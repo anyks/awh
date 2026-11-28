@@ -54,6 +54,13 @@
 #include "../../../sys/macro/global.hpp"
 
 /**
+ * Подавляем системные макросы, занявшие имена членов перечислений ниже:
+ * DELETE и ERROR у MS Windows, CS и PRIVATE у Sun Solaris, CS5 у termios.
+ * Имена снимаются лишь на время объявлений - возврат в конце файла
+ */
+#include "../../../sys/macro/suppress.hpp"
+
+/**
  * \~russian
  * @brief основное пространство имён
  *
