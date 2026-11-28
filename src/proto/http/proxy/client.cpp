@@ -215,6 +215,13 @@ awh::http::proxy::Client::Context::Context() noexcept :
  * @brief Конструктор
  *
  */
+awh::http::proxy::Client::Callbacks::Callbacks() noexcept :
+ trailer(nullptr), response(nullptr), completed(nullptr), data(nullptr) {}
+
+/**
+ * @brief Конструктор
+ *
+ */
 awh::http::proxy::Client::Forward_Request::Forward_Request() noexcept :
  sent(false), retries(0), method(method_t::NONE),
  uri{""}, body{""}, wire{""}, methodName{""} {}
@@ -376,6 +383,8 @@ bool awh::http::proxy::Client::connect(ctx_t & ctx) noexcept {
  *
  */
 void awh::http::proxy::Client::complete(ctx_t & ctx) noexcept {
+	// Флаг доставки финального ответа вызывающей стороне
+	bool delivered = false;
 	// Если ответ промежуточный (1xx)
 	if((ctx.code >= 100) && (ctx.code < 200))
 		// Сбрасываем парсер для разбора финального ответа
@@ -425,20 +434,29 @@ void awh::http::proxy::Client::complete(ctx_t & ctx) noexcept {
 				// Повторная авторизация невозможна
 				} else {
 					// Если функция обратного вызова установлена
-					if(this->_response)
+					if(this->_callbacks.response)
 						// Выдаём голову ответа 407 вызывающей стороне
-						this->_response(ctx.code, ctx.headers);
+						this->_callbacks.response(ctx.code, ctx.headers);
 					// Устанавливаем состояние ошибки обмена
 					ctx.state = state_t::BROKEN;
 				}
 			// Финальный ответ доставлен (голова и тело выданы колбэками)
-			} else ctx.state = (this->_queue.empty() ? state_t::NONE : state_t::REQUEST);
+			} else {
+				// Устанавливаем состояние ожидания следующего обмена
+				ctx.state = (this->_queue.empty() ? state_t::NONE : state_t::REQUEST);
+				// Помечаем финальный ответ доставленным
+				delivered = true;
+			}
 		}
 	}
 	// Если трейлеры ответа получены и функция обратного вызова установлена
-	if(!this->_suppress && !ctx.trailers.empty() && this->_trailer)
+	if(!this->_suppress && !ctx.trailers.empty() && this->_callbacks.trailer)
 		// Выдаём трейлеры ответа вызывающей стороне
-		this->_trailer(ctx.trailers);
+		this->_callbacks.trailer(ctx.trailers);
+	// Если финальный ответ доставлен и функция обратного вызова установлена
+	if(delivered && this->_callbacks.completed)
+		// Выдаём признак полного завершения ответа вызывающей стороне
+		this->_callbacks.completed();
 }
 /**
  * @brief Метод повторной авторизации по ответу 407
@@ -458,9 +476,9 @@ bool awh::http::proxy::Client::reauthorize(ctx_t & ctx) noexcept {
 		return true;
 	}
 	// Если функция обратного вызова готовности головы ответа установлена
-	if(this->_response)
+	if(this->_callbacks.response)
 		// Выдаём голову ответа 407 вызывающей стороне
-		this->_response(ctx.code, ctx.headers);
+		this->_callbacks.response(ctx.code, ctx.headers);
 	// Устанавливаем состояние ошибки обмена
 	ctx.state = state_t::BROKEN;
 	// Повторная авторизация невозможна
@@ -737,9 +755,9 @@ bool awh::http::proxy::Client::responseProvider(const uint32_t, const provider_t
 	// Устанавливаем флаг подавления тела: ответы 407 и неуспешные ответы туннеля не выдаются
 	this->_suppress = ((code == 407) || ((this->_ctx->mode == mode_t::TUNNEL) && ((code < 200) || (code >= 300))));
 	// Если ответ финальный и не 407, а функция обратного вызова установлена
-	if((code >= 200) && (code != 407) && this->_response)
+	if((code >= 200) && (code != 407) && this->_callbacks.response)
 		// Вызываем функцию обратного вызова готовности головы ответа
-		this->_response(code, this->_ctx->headers);
+		this->_callbacks.response(code, this->_ctx->headers);
 	// Продолжаем разбор
 	return true;
 }
@@ -755,9 +773,9 @@ bool awh::http::proxy::Client::responseProvider(const uint32_t, const provider_t
  */
 bool awh::http::proxy::Client::responseData(const uint32_t id, const void * buffer, const size_t size, const bool end) noexcept {
 	// Если выдача тела не подавлена и функция обратного вызова установлена
-	if(!this->_suppress && this->_data)
+	if(!this->_suppress && this->_callbacks.data)
 		// Вызываем функцию обратного вызова обработки тела ответа
-		return this->_data(id, buffer, size, end);
+		return this->_callbacks.data(id, buffer, size, end);
 	// Продолжаем разбор
 	return true;
 }
@@ -1229,7 +1247,7 @@ bool awh::http::proxy::Client::forward(const void * buffer, const size_t size, c
  */
 void awh::http::proxy::Client::on(trailer_callback_t callback) noexcept {
 	// Устанавливаем функцию обратного вызова готовности трейлеров ответа
-	this->_trailer = ::move(callback);
+	this->_callbacks.trailer = ::move(callback);
 }
 /**
  * @brief Метод установки функции обратного вызова готовности головы ответа
@@ -1239,7 +1257,17 @@ void awh::http::proxy::Client::on(trailer_callback_t callback) noexcept {
  */
 void awh::http::proxy::Client::on(response_callback_t callback) noexcept {
 	// Устанавливаем функцию обратного вызова готовности головы ответа
-	this->_response = ::move(callback);
+	this->_callbacks.response = ::move(callback);
+}
+/**
+ * @brief Метод установки функции обратного вызова завершения финального ответа
+ *
+ * @param callback функция обратного вызова завершения финального ответа прокси
+ *
+ */
+void awh::http::proxy::Client::on(completed_callback_t callback) noexcept {
+	// Устанавливаем функцию обратного вызова завершения финального ответа
+	this->_callbacks.completed = ::move(callback);
 }
 /**
  * @brief Метод установки функции обратного вызова обработки тела ответа
@@ -1249,7 +1277,7 @@ void awh::http::proxy::Client::on(response_callback_t callback) noexcept {
  */
 void awh::http::proxy::Client::on(parser_http_t::data_callback_t callback) noexcept {
 	// Устанавливаем функцию обратного вызова обработки тела ответа
-	this->_data = ::move(callback);
+	this->_callbacks.data = ::move(callback);
 }
 /**
  * @brief Конструктор
@@ -1259,9 +1287,8 @@ awh::http::proxy::Client::Client() noexcept :
  _suppress(false), _preemptive(false), _challenged(false),
  _auth(auth_t::owner_t::CLIENT), _method(method_t::NONE),
  _rx(direct_t::RESPONSE), _tx(direct_t::REQUEST),
- _uri{""}, _body{""}, _token{""},
- _username{""}, _password{""}, _methodName{""},
- _ctx(nullptr), _trailer(nullptr), _response(nullptr), _data(nullptr) {
+ _uri{""}, _body{""}, _token{""},  _username{""},
+ _password{""}, _methodName{""}, _ctx(nullptr) {
 	// Настраиваем парсеры и подписываемся на их события
 	this->setup();
 	// Устанавливаем режим работы через прокси для объекта авторизации

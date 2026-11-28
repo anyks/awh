@@ -183,6 +183,26 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
+					 * @brief Функция обратного вызова завершения финального ответа прокси
+					 *
+					 * @details Вызывается в режиме FORWARD после полной доставки финального
+					 *          ответа: голова, тело и трейлеры уже выданы соответствующими
+					 *          функциями обратного вызова. Промежуточные ответы 1xx и ответ 407,
+					 *          по которому выполняется повторная авторизация, вызова не порождают.
+					 *
+					 * \~english
+					 * @brief Callback function of the completion of the final answer of the proxy
+					 *
+					 * @details Called in the mode FORWARD after the full delivery of the final
+					 *          answer: the head, the body and the trailers are already issued
+					 *          by the corresponding callbacks. The intermediate answers 1xx and an answer 407
+					 *          on which the repeated authorization is performed do not generate a call.
+					 *
+					 * \~
+					 */
+					using completed_callback_t = function <void ()>;
+					/**
+					 * \~russian
 					 * @brief Функция обратного вызова готовности трейлеров ответа прокси
 					 *
 					 * @details Вызывается по завершении разбора финального ответа прокси,
@@ -256,6 +276,35 @@ namespace awh {
 						explicit Context() noexcept;
 					} ctx_t;
 				private:
+					/**
+					 * \~russian
+					 * @brief Структура функция обратного вызова
+					 *
+					 * \~english
+					 * @brief Callback function structure
+					 *
+					 * \~
+					 */
+					typedef struct __AWH_SHARED_EXPORT__ Callbacks {
+						// Функция обратного вызова готовности трейлеров ответа прокси
+						trailer_callback_t trailer;
+						// Функция обратного вызова готовности головы ответа прокси
+						response_callback_t response;
+						// Функция обратного вызова завершения финального ответа прокси
+						completed_callback_t completed;
+						// Функция обратного вызова обработки тела пересылаемого ответа
+						parser_http_t::data_callback_t data;
+						/**
+						 * \~russian
+						 * @brief Конструктор
+						 *
+						 * \~english
+						 * @brief Constructor
+						 *
+						 * \~
+						 */
+						explicit Callbacks() noexcept;
+					} callbacks_t;
 					/**
 					 * \~russian
 					 * @brief Структура пересылаемого запроса в очереди конвейера
@@ -340,12 +389,8 @@ namespace awh {
 					// Активный контекст на время разбора ответа
 					ctx_t * _ctx;
 				private:
-					// Функция обратного вызова готовности трейлеров ответа прокси
-					trailer_callback_t _trailer;
-					// Функция обратного вызова готовности головы ответа прокси
-					response_callback_t _response;
-					// Функция обратного вызова обработки тела пересылаемого ответа
-					parser_http_t::data_callback_t _data;
+					// Объект функций обратного вызова
+					callbacks_t _callbacks;
 				private:
 					// Очередь пересылаемых запросов конвейера (FIFO)
 					deque <forward_request_t> _queue;
@@ -956,6 +1001,20 @@ namespace awh {
 					 * \~
 					 */
 					void on(response_callback_t callback) noexcept;
+					/**
+					 * \~russian
+					 * @brief Метод установки функции обратного вызова завершения финального ответа
+					 *
+					 * @param callback функция обратного вызова завершения финального ответа прокси
+					 *
+					 * \~english
+					 * @brief Method of the setting of the callback function of the completion of the final answer
+					 *
+					 * @param callback callback function of the completion of the final answer of the proxy
+					 *
+					 * \~
+					 */
+					void on(completed_callback_t callback) noexcept;
 					/**
 					 * \~russian
 					 * @brief Метод установки функции обратного вызова обработки тела ответа

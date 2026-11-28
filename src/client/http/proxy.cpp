@@ -1611,6 +1611,11 @@ awh::client::HttpProxy::HttpProxy(const tls::coder::id_t ctl) noexcept : HttpPro
  */
 awh::client::HttpProxy::HttpProxy(const tls::coder::id_t ctl, unit::dns_t * dns) noexcept :
  client_t(ctl, dns), _plain(false), _ctl(0), _endpoint(nullptr) {
+	// Подписываем кодек на выдачу признака завершения ответа прикладному обмену
+	this->_proxy.on(http::proxy::client_t::completed_callback_t([this]() noexcept {
+		// Вызываем функцию обратного вызова завершения ответа
+		this->_callback.call <void ()> ("completed");
+	}));
 	// Подписываем кодек на выдачу трейлеров ответа прокси прикладному обмену
 	this->_proxy.on(http::proxy::client_t::trailer_callback_t([this](const vector <pair <string, string>> & trailers) noexcept {
 		// Вызываем функцию обратного вызова готовности трейлеров ответа
