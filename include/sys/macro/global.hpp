@@ -62,10 +62,10 @@
 #if defined(_MSC_VER)
 	/**
 	 * \~russian
-	 * Системные заголовочные файлы: размеры типов и работа с процессами
+	 * @brief Системные заголовочные файлы: размеры типов и работа с процессами
 	 *
 	 * \~english
-	 * System header files: the type sizes and the work with processes
+	 * @brief System header files: the type sizes and the work with processes
 	 *
 	 * \~
 	 */
@@ -74,30 +74,30 @@
 
 	/**
 	 * \~russian
-	 * Своего ssize_t у MSVC нет, потому тип заводим один раз под охраной признака
+	 * @brief Своего ssize_t у MSVC нет, потому тип заводим один раз под охраной признака
 	 *
 	 * \~english
-	 * MSVC has no ssize_t of its own, hence the type is created once under the guard of an indication
+	 * @brief MSVC has no ssize_t of its own, hence the type is created once under the guard of an indication
 	 *
 	 * \~
 	 */
 	#if !defined(__AWH_MSVC_SSIZE_T__)
 		/**
 		 * \~russian
-		 * Признак не даёт объявить тип повторно: заголовок подключают многие
+		 * @brief Признак не даёт объявить тип повторно: заголовок подключают многие
 		 *
 		 * \~english
-		 * The indication does not let the type be declared twice: many include this header
+		 * @brief The indication does not let the type be declared twice: many include this header
 		 *
 		 * \~
 		 */
 		#define __AWH_MSVC_SSIZE_T__
 		/**
 		 * \~russian
-		 * ssize_t берётся из SSIZE_T: так его отдаёт BaseTsd.h
+		 * @brief ssize_t берётся из SSIZE_T: так его отдаёт BaseTsd.h
 		 *
 		 * \~english
-		 * ssize_t is taken from SSIZE_T: that is what BaseTsd.h gives
+		 * @brief ssize_t is taken from SSIZE_T: that is what BaseTsd.h gives
 		 *
 		 * \~
 		 */
@@ -105,41 +105,41 @@
 	#endif
 	/**
 	 * \~russian
-	 * Своего pid_t у MSVC тоже нет, потому тип заводим тем же порядком
+	 * @brief Своего pid_t у MSVC тоже нет, потому тип заводим тем же порядком
 	 *
 	 * \~english
-	 * MSVC has no pid_t either, hence the type is created in the same way
+	 * @brief MSVC has no pid_t either, hence the type is created in the same way
 	 *
 	 * \~
 	 */
 	#if !defined(__AWH_MSVC_PID_T__)
 		/**
 		 * \~russian
-		 * Признак не даёт объявить тип повторно: заголовок подключают многие
+		 * @brief Признак не даёт объявить тип повторно: заголовок подключают многие
 		 *
 		 * \~english
-		 * The indication does not let the type be declared twice: many include this header
+		 * @brief The indication does not let the type be declared twice: many include this header
 		 *
 		 * \~
 		 */
 		#define __AWH_MSVC_PID_T__
 		/**
 		 * \~russian
-		 * pid_t сводится к int: `_getpid` отдаёт именно его
+		 * @brief pid_t сводится к int: `_getpid` отдаёт именно его
 		 *
 		 * \~english
-		 * pid_t comes down to int: `_getpid` gives exactly that
+		 * @brief pid_t comes down to int: `_getpid` gives exactly that
 		 *
 		 * \~
 		 */
-		typedef int pid_t;
+		using pid_t = int;
 	#endif
 	/**
 	 * \~russian
-	 * getpid подменяем на _getpid: иного имени MSVC не даёт
+	 * @brief getpid подменяем на _getpid: иного имени MSVC не даёт
 	 *
 	 * \~english
-	 * getpid is substituted by _getpid: MSVC gives no other name
+	 * @brief getpid is substituted by _getpid: MSVC gives no other name
 	 *
 	 * \~
 	 */
@@ -183,30 +183,30 @@
 #if defined(DEBUG_MODE)
 	/**
 	 * \~russian
-	 * Приведение идёт с проверкой: ошибка видна в отладке
+	 * @brief Приведение идёт с проверкой: ошибка видна в отладке
 	 *
 	 * \~english
-	 * The cast goes with a check: the mistake shows up in debugging
+	 * @brief The cast goes with a check: the mistake shows up in debugging
 	 *
 	 * \~
 	 */
 	#define awh_cast dynamic_cast
 /**
  * \~russian
- * Если режим отладки не включён
+ * @brief Если режим отладки не включён
  *
  * \~english
- * If the debug mode has not been enabled
+ * @brief If the debug mode has not been enabled
  *
  * \~
  */
 #else
 	/**
 	 * \~russian
-	 * Приведение идёт без проверки: выпускная сборка отлажена и требует скорости
+	 * @brief Приведение идёт без проверки: выпускная сборка отлажена и требует скорости
 	 *
 	 * \~english
-	 * The cast goes without a check: the release build has been debugged and requires speed
+	 * @brief The cast goes without a check: the release build has been debugged and requires speed
 	 *
 	 * \~
 	 */
@@ -215,14 +215,14 @@
 
 /**
  * \~russian
- * Для операционной системы MS Windows
+ * @brief Для операционной системы MS Windows
  *
  * @note Проверка ведётся через defined, а не значением: заголовок <windows.h> у mingw-w64
  *       определяет WIN32 пустым макросом, отчего условие вида «|| WIN32 ||» теряет операнд
  *       и сборка отвечает отказом «operator '||' has no right operand»
  *
  * \~english
- * For the MS Windows operating system
+ * @brief For the MS Windows operating system
  *
  * @note The check is driven by defined rather than by the value: the <windows.h> header of mingw-w64
  *       defines WIN32 as an empty macro, which is why a condition of the «|| WIN32 ||» form loses an operand
@@ -280,30 +280,30 @@
 	#if defined(_MSC_VER)
 		/**
 		 * \~russian
-		 * Указание отдачи пусто: перечень отдаваемого собирает описание сборки
+		 * @brief Указание отдачи пусто: перечень отдаваемого собирает описание сборки
 		 *
 		 * \~english
-		 * The export directive is empty: the build description collects the list of what is exported
+		 * @brief The export directive is empty: the build description collects the list of what is exported
 		 *
 		 * \~
 		 */
 		#define __AWH_DECL_EXPORT__
 	/**
 	 * \~russian
-	 * Оснастки, где отдача символов задаётся при самом объявлении
+	 * @brief Оснастки, где отдача символов задаётся при самом объявлении
 	 *
 	 * \~english
-	 * The toolchains where the export of the symbols is set by the very declaration
+	 * @brief The toolchains where the export of the symbols is set by the very declaration
 	 *
 	 * \~
 	 */
 	#else
 		/**
 		 * \~russian
-		 * Отдача символов через __declspec(dllexport) — так её ведёт MinGW
+		 * @brief Отдача символов через __declspec(dllexport) — так её ведёт MinGW
 		 *
 		 * \~english
-		 * The export of the symbols through __declspec(dllexport) — that is how MinGW drives it
+		 * @brief The export of the symbols through __declspec(dllexport) — that is how MinGW drives it
 		 *
 		 * \~
 		 */
@@ -311,40 +311,40 @@
 	#endif
 	/**
 	 * \~russian
-	 * Взятие символов через __declspec(dllimport): берущая сторона о перечне не знает
+	 * @brief Взятие символов через __declspec(dllimport): берущая сторона о перечне не знает
 	 *
 	 * \~english
-	 * Taking the symbols through __declspec(dllimport): the taking side knows nothing of the list
+	 * @brief Taking the symbols through __declspec(dllimport): the taking side knows nothing of the list
 	 *
 	 * \~
 	 */
 	#define __AWH_DECL_IMPORT__ __declspec(dllimport)
 /**
  * \~russian
- * Для операционной системы не являющейся MS Windows
+ * @brief Для операционной системы не являющейся MS Windows
  *
  * \~english
- * For the operating system that is not MS Windows
+ * @brief For the operating system that is not MS Windows
  *
  * \~
  */
 #else
 	/**
 	 * \~russian
-	 * Отдача символов сводится к видимости по умолчанию
+	 * @brief Отдача символов сводится к видимости по умолчанию
 	 *
 	 * \~english
-	 * The export of the symbols comes down to the default visibility
+	 * @brief The export of the symbols comes down to the default visibility
 	 *
 	 * \~
 	 */
 	#define __AWH_DECL_EXPORT__ __attribute__((visibility("default")))
 	/**
 	 * \~russian
-	 * Взятие символов сводится к той же видимости по умолчанию
+	 * @brief Взятие символов сводится к той же видимости по умолчанию
 	 *
 	 * \~english
-	 * Taking the symbols comes down to the same default visibility
+	 * @brief Taking the symbols comes down to the same default visibility
 	 *
 	 * \~
 	 */
@@ -353,7 +353,7 @@
 
 /**
  * \~russian
- * Если активирован экспорт динамической библиотеки
+ * @brief Если активирован экспорт динамической библиотеки
  *
  * @details Признак ставится сборкой САМОЙ библиотеки, а признак импорта — сборкой
  *          приложения, которое к ней присоединяется. Порознь они нужны оттого, что
@@ -368,7 +368,7 @@
  *          разворачивался в пустоту у всех объявлений открытого договора разом.
  *
  * \~english
- * If the export of the dynamic library has been enabled
+ * @brief If the export of the dynamic library has been enabled
  *
  * @details The indication is set by the build of the LIBRARY itself, while the indication of the import
  *          — by the build of the application that attaches to it. They are needed separately because
@@ -387,50 +387,50 @@
 #if defined(__AWH_SHARED_LIBRARY_EXPORT__)
 	/**
 	 * \~russian
-	 * Отдача символов берётся от оснастки: у MS Windows это __declspec(dllexport)
+	 * @brief Отдача символов берётся от оснастки: у MS Windows это __declspec(dllexport)
 	 *
 	 * \~english
-	 * The export of the symbols is taken from the toolchain: under MS Windows it is __declspec(dllexport)
+	 * @brief The export of the symbols is taken from the toolchain: under MS Windows it is __declspec(dllexport)
 	 *
 	 * \~
 	 */
 	#define __AWH_SHARED_EXPORT__ __AWH_DECL_EXPORT__
 /**
  * \~russian
- * Сборка приложения берёт символы
+ * @brief Сборка приложения берёт символы
  *
  * \~english
- * The build of the application takes the symbols
+ * @brief The build of the application takes the symbols
  *
  * \~
  */
 #elif defined(__AWH_SHARED_LIBRARY_IMPORT__)
 	/**
 	 * \~russian
-	 * Взятие символов берётся от оснастки: у MS Windows это __declspec(dllimport)
+	 * @brief Взятие символов берётся от оснастки: у MS Windows это __declspec(dllimport)
 	 *
 	 * \~english
-	 * Taking the symbols is taken from the toolchain: under MS Windows it is __declspec(dllimport)
+	 * @brief Taking the symbols is taken from the toolchain: under MS Windows it is __declspec(dllimport)
 	 *
 	 * \~
 	 */
 	#define __AWH_SHARED_EXPORT__ __AWH_DECL_IMPORT__
 /**
  * \~russian
- * Если мы работаем со статической библиотекой
+ * @brief Если мы работаем со статической библиотекой
  *
  * \~english
- * If we work with a static library
+ * @brief If we work with a static library
  *
  * \~
  */
 #else
 	/**
 	 * \~russian
-	 * Статическая сборка: отдавать и брать символы не требуется
+	 * @brief Статическая сборка: отдавать и брать символы не требуется
 	 *
 	 * \~english
-	 * A static build: there is no need to export or take the symbols
+	 * @brief A static build: there is no need to export or take the symbols
 	 *
 	 * \~
 	 */
@@ -439,22 +439,22 @@
 
 /**
  * \~russian
- * Полное имя текущей функции
+ * @brief Полное имя текущей функции
  *
  * @details Имя это уходит в журнал отладки при всяком сообщении об отказе и служит
  *          опознавателем места. Оснастки зовут его по-разному, но смысл один -
- *          подпись функции со всеми доводами и пространствами имён
+ *          подпись функции со всеми доводами и пространствами имён.
  *
  * @note У MSVC имя своё, `__FUNCSIG__`, и объявляется оно здесь именем GCC: мест
  *       обращения свыше шести тысяч, и подстановка в каждом означала бы правку,
  *       какую нечем проверить, ради написания одного и того же
  *
  * \~english
- * The full name of the current function
+ * @brief The full name of the current function
  *
  * @details That name goes into the debug log with every failure report and serves as the
  *          identifier of the place. The toolchains call it differently, but the meaning is one -
- *          the signature of the function with all its arguments and namespaces
+ *          the signature of the function with all its arguments and namespaces.
  *
  * @note MSVC has its own name, `__FUNCSIG__`, and it is declared here under the GCC name: there
  *       are over six thousand places of use, and substituting in each would mean an edit with
@@ -465,12 +465,12 @@
 #if defined(_MSC_VER) && !defined(__PRETTY_FUNCTION__)
 	/**
 	 * \~russian
-	 * Имя GCC объявляется через имя MSVC, а не наоборот: править шесть тысяч обращений
-	 * незачем, да и нечем проверить такую правку
+	 * @brief Имя GCC объявляется через имя MSVC, а не наоборот: править шесть тысяч обращений
+	 *        незачем, да и нечем проверить такую правку
 	 *
 	 * \~english
-	 * The GCC name is declared through the MSVC name rather than the other way round: there is
-	 * no point in editing six thousand references, and such an edit cannot be verified anyway
+	 * @brief The GCC name is declared through the MSVC name rather than the other way round: there is
+	 *        no point in editing six thousand references, and such an edit cannot be verified anyway
 	 *
 	 * \~
 	 */
@@ -479,97 +479,30 @@
 
 /**
  * \~russian
- * Подсчёт взведённых разрядов машинного слова
- *
- * @details Оснастки GCC и clang несут для этого встроенный приём, переводимый в одну
- *          команду вычислителя. У MSVC приёма с тем же именем нет, а имеющиеся зависят
- *          от набора команд: у x86-64 это `__popcnt64`, требующий поддержки POPCNT, у
- *          ARM64 - свои. Оттого здесь берётся счёт без обращения к набору команд:
- *          место это не горячее, а верность важнее одной команды
+ * @brief Если компилятор принадлежит к Visual Studio
  *
  * \~english
- * Counting the set bits of a machine word
- *
- * @details GCC and clang carry a built-in for this, translated into a single instruction of the
- *          processor. MSVC has no built-in of the same name, and the ones it has depend on the
- *          instruction set. Hence a count that does not address the instruction set is used here:
- *          this place is not hot, and correctness matters more than a single instruction
+ * @brief If the compiler belongs to Visual Studio
  *
  * \~
  */
 #if defined(_MSC_VER)
 	/**
 	 * \~russian
-	 * Счёт сводится к сложению разрядов блоками и последнему умножению
+	 * @brief Принудительная подстановка средствами Visual Studio
 	 *
 	 * \~english
-	 * The count comes down to summing the bits in blocks and to a final multiplication
+	 * @brief Forced substitution using Visual Studio tools
 	 *
 	 * \~
 	 */
-	static inline int __awh_popcount64__(const unsigned long long value) noexcept {
-		// Счётчик взведённых разрядов
-		unsigned long long count = value;
-		// Складываем разряды попарами
-		count = (count - ((count >> 1) & 0x5555555555555555ull));
-		// Складываем разряды четвёрками
-		count = ((count & 0x3333333333333333ull) + ((count >> 2) & 0x3333333333333333ull));
-		// Складываем разряды восьмёрками
-		count = ((count + (count >> 4)) & 0x0F0F0F0F0F0F0F0Full);
-		// Собираем итог старшим байтом произведения
-		return static_cast <int> ((count * 0x0101010101010101ull) >> 56);
-	}
-/**
- * \~russian
- * У GCC и clang есть встроенный приём, переводимый в одну команду вычислителя
- *
- * \~english
- * GCC and clang carry a built-in translated into a single instruction of the processor
- *
- * \~
- */
-#else
+	#define __AWH_INLINE__ inline __declspec(inline)
 	/**
 	 * \~russian
-	 * Счёт ведёт встроенный приём оснастки
+	 * @brief Обозначение вызова, встраивание которого запрещено
 	 *
 	 * \~english
-	 * The count is driven by the built-in of the toolchain
-	 *
-	 * \~
-	 */
-	static inline int __awh_popcount64__(const unsigned long long value) noexcept {
-		// Счёт ведёт встроенный приём оснастки
-		return __builtin_popcountll(value);
-	}
-#endif
-
-/**
- * \~russian
- * Если компилятор принадлежит к Visual Studio
- *
- * \~english
- * If the compiler belongs to Visual Studio
- *
- * \~
- */
-#if defined(_MSC_VER)
-	/**
-	 * \~russian
-	 * Принудительная подстановка средствами Visual Studio
-	 *
-	 * \~english
-	 * Forced substitution using Visual Studio tools
-	 *
-	 * \~
-	 */
-	#define __AWH_INLINE__ __forceinline
-	/**
-	 * \~russian
-	 * Обозначение вызова, встраивание которого запрещено
-	 *
-	 * \~english
-	 * Designation of a call that is prohibited from being embedded
+	 * @brief Designation of a call that is prohibited from being embedded
 	 *
 	 * \~
 	 */
@@ -586,20 +519,20 @@
 #else
 	/**
 	 * \~russian
-	 * Принудительная подстановка средствами GCC и Clang
+	 * @brief Принудительная подстановка средствами GCC и Clang
 	 *
 	 * \~english
-	 * Forced inlining via GCC and Clang
+	 * @brief Forced inlining via GCC and Clang
 	 *
 	 * \~
 	 */
 	#define __AWH_INLINE__ inline __attribute__((always_inline))
 	/**
 	 * \~russian
-	 * Обозначение вызова, встраивание которого запрещено
+	 * @brief Обозначение вызова, встраивание которого запрещено
 	 *
 	 * \~english
-	 * Designation of a call that is prohibited from being embedded
+	 * @brief Designation of a call that is prohibited from being embedded
 	 *
 	 * \~
 	 */
@@ -608,7 +541,74 @@
 
 /**
  * \~russian
- * Плотная укладка полей структуры
+ * @brief Подсчёт взведённых разрядов машинного слова
+ *
+ * @details Оснастки GCC и clang несут для этого встроенный приём, переводимый в одну
+ *          команду вычислителя. У MSVC приёма с тем же именем нет, а имеющиеся зависят
+ *          от набора команд: у x86-64 это `__popcnt64`, требующий поддержки POPCNT, у
+ *          ARM64 - свои. Оттого здесь берётся счёт без обращения к набору команд:
+ *          место это не горячее, а верность важнее одной команды.
+ *
+ * \~english
+ * @brief Counting the set bits of a machine word
+ *
+ * @details GCC and clang carry a built-in for this, translated into a single instruction of the
+ *          processor. MSVC has no built-in of the same name, and the ones it has depend on the
+ *          instruction set. Hence a count that does not address the instruction set is used here:
+ *          this place is not hot, and correctness matters more than a single instruction.
+ *
+ * \~
+ */
+#if defined(_MSC_VER)
+	/**
+	 * \~russian
+	 * @brief Счёт сводится к сложению разрядов блоками и последнему умножению
+	 *
+	 * \~english
+	 * @brief The count comes down to summing the bits in blocks and to a final multiplication
+	 *
+	 * \~
+	 */
+	static __AWH_NO_INLINE__ int __awh_popcount64__(const unsigned long long value) noexcept {
+		// Счётчик взведённых разрядов
+		unsigned long long count = value;
+		// Складываем разряды попарами
+		count = (count - ((count >> 1) & 0x5555555555555555ull));
+		// Складываем разряды четвёрками
+		count = ((count & 0x3333333333333333ull) + ((count >> 2) & 0x3333333333333333ull));
+		// Складываем разряды восьмёрками
+		count = ((count + (count >> 4)) & 0x0F0F0F0F0F0F0F0Full);
+		// Собираем итог старшим байтом произведения
+		return static_cast <int> ((count * 0x0101010101010101ull) >> 56);
+	}
+/**
+ * \~russian
+ * @brief У GCC и clang есть встроенный приём, переводимый в одну команду вычислителя
+ *
+ * \~english
+ * @brief GCC and clang carry a built-in translated into a single instruction of the processor
+ *
+ * \~
+ */
+#else
+	/**
+	 * \~russian
+	 * @brief Счёт ведёт встроенный приём оснастки
+	 *
+	 * \~english
+	 * @brief The count is driven by the built-in of the toolchain
+	 *
+	 * \~
+	 */
+	static __AWH_NO_INLINE__ int __awh_popcount64__(const unsigned long long value) noexcept {
+		// Счёт ведёт встроенный приём оснастки
+		return __builtin_popcountll(value);
+	}
+#endif
+
+/**
+ * \~russian
+ * @brief Плотная укладка полей структуры
  *
  * @details Оснастки расходятся не написанием, а УСТРОЙСТВОМ указания: у GCC и clang
  *          плотность задаётся признаком, стоящим ПОСЛЕ объявления, а у MSVC — парой
@@ -625,7 +625,7 @@
  *          уже в сети, а не при сборке.
  *
  * \~english
- * Tight packing of structure fields
+ * @brief Tight packing of structure fields
  *
  * @details The toolchains differ not in spelling but in the STRUCTURE of the directive: GCC and clang
  *          express packing by an attribute placed AFTER the declaration, while MSVC uses a pair of
@@ -645,70 +645,70 @@
 #if defined(_MSC_VER)
 	/**
 	 * \~russian
-	 * Начало области плотной укладки: кладём единицу в pack
+	 * @brief Начало области плотной укладки: кладём единицу в pack
 	 *
 	 * \~english
-	 * The beginning of the tight packing area: we put the one into pack
+	 * @brief The beginning of the tight packing area: we put the one into pack
 	 *
 	 * \~
 	 */
 	#define __AWH_PACK_BEGIN__ __pragma(pack(push, 1))
 	/**
 	 * \~russian
-	 * Конец области плотной укладки: снимаем прежнюю настройку pack
+	 * @brief Конец области плотной укладки: снимаем прежнюю настройку pack
 	 *
 	 * \~english
-	 * The end of the tight packing area: we take the former pack setting off
+	 * @brief The end of the tight packing area: we take the former pack setting off
 	 *
 	 * \~
 	 */
 	#define __AWH_PACK_END__ __pragma(pack(pop))
 	/**
 	 * \~russian
-	 * Признак плотной укладки у объявления пуст: у MSVC её несёт область вокруг
+	 * @brief Признак плотной укладки у объявления пуст: у MSVC её несёт область вокруг
 	 *
 	 * \~english
-	 * The tight packing mark at the declaration is empty: under MSVC the area around carries it
+	 * @brief The tight packing mark at the declaration is empty: under MSVC the area around carries it
 	 *
 	 * \~
 	 */
 	#define __AWH_PACKED__
 /**
  * \~russian
- * Плотность задаётся признаком у самого объявления
+ * @brief Плотность задаётся признаком у самого объявления
  *
  * \~english
- * The packing is set by an attribute at the very declaration
+ * @brief The packing is set by an attribute at the very declaration
  *
  * \~
  */
 #else
 	/**
 	 * \~russian
-	 * Начало области плотной укладки пусто: у GCC и clang её несёт признак объявления
+	 * @brief Начало области плотной укладки пусто: у GCC и clang её несёт признак объявления
 	 *
 	 * \~english
-	 * The beginning of the tight packing area is empty: for GCC and clang the attribute of the declaration carries it
+	 * @brief The beginning of the tight packing area is empty: for GCC and clang the attribute of the declaration carries it
 	 *
 	 * \~
 	 */
 	#define __AWH_PACK_BEGIN__
 	/**
 	 * \~russian
-	 * Конец области плотной укладки пуст по той же причине
+	 * @brief Конец области плотной укладки пуст по той же причине
 	 *
 	 * \~english
-	 * The end of the tight packing area is empty for the same reason
+	 * @brief The end of the tight packing area is empty for the same reason
 	 *
 	 * \~
 	 */
 	#define __AWH_PACK_END__
 	/**
 	 * \~russian
-	 * Признак плотной укладки у объявления — атрибут packed
+	 * @brief Признак плотной укладки у объявления — атрибут packed
 	 *
 	 * \~english
-	 * The tight packing mark at the declaration is the packed attribute
+	 * @brief The tight packing mark at the declaration is the packed attribute
 	 *
 	 * \~
 	 */
@@ -717,7 +717,7 @@
 
 /**
  * \~russian
- * Признак того, что size_t и ssize_t являются самостоятельными типами
+ * @brief Признак того, что size_t и ssize_t являются самостоятельными типами
  *
  * @details Шаблоны создаются явно, для каждого типа порознь. Обыкновенно size_t совпадает
  *          с uint64_t, а ssize_t с int64_t, и создание их отдельно оказалось бы повторным
@@ -740,7 +740,7 @@
  *          Linux следует убрать из перечня вовсе, что здесь и сделано
  *
  * \~english
- * Indication that size_t and ssize_t are types of their own
+ * @brief Indication that size_t and ssize_t are types of their own
  *
  * @details The templates are instantiated explicitly, for every type separately. Ordinarily size_t coincides
  *          with uint64_t, and ssize_t with int64_t, and instantiating them separately would turn out to be a repetition
@@ -766,10 +766,10 @@
 #if defined(__APPLE__) || defined(__MACH__) || defined(__OpenBSD__)
 	/**
 	 * \~russian
-	 * Признак ставится лишь на macOS и OpenBSD — там типы самостоятельны
+	 * @brief Признак ставится лишь на macOS и OpenBSD — там типы самостоятельны
 	 *
 	 * \~english
-	 * The indication is set only on macOS and OpenBSD — there the types are of their own
+	 * @brief The indication is set only on macOS and OpenBSD — there the types are of their own
 	 *
 	 * \~
 	 */
@@ -778,7 +778,7 @@
 
 /**
  * \~russian
- * Признак того, что ядро само разводит подключения между процессами кластера
+ * @brief Признак того, что ядро само разводит подключения между процессами кластера
  *
  * @details Кластер держит по слушающему сокету на процесс, все они встают на один и тот
  *          же порт, а ядро раздаёт им входящие подключения. Так поступают лишь три
@@ -823,7 +823,7 @@
  *       src/net/backend/win/README.md
  *
  * \~english
- * Indication that the kernel itself distributes the connections between the processes of the cluster
+ * @brief Indication that the kernel itself distributes the connections between the processes of the cluster
  *
  * @details The cluster keeps one listening socket per process, all of them stand on one and the same
  *          port, and the kernel hands the incoming connections out to them. Only three systems
@@ -872,52 +872,52 @@
 #if defined(__linux__) || (defined(__sun) && !defined(__illumos__))
 	/**
 	 * \~russian
-	 * Разводящая настройка заведена в Linux 3.9 и Solaris 11.4
+	 * @brief Разводящая настройка заведена в Linux 3.9 и Solaris 11.4
 	 *
 	 * \~english
-	 * The distributing setting was introduced in Linux 3.9 and Solaris 11.4
+	 * @brief The distributing setting was introduced in Linux 3.9 and Solaris 11.4
 	 *
 	 * \~
 	 */
 	#define __AWH_CLUSTER_BALANCE__ 1
 /**
  * \~russian
- * Число версии FreeBSD объявляет не компилятор, а заголовок: без его подключения
- * проверка версии молча не срабатывает, и разводящая настройка теряется
+ * @brief Число версии FreeBSD объявляет не компилятор, а заголовок: без его подключения
+ *        проверка версии молча не срабатывает, и разводящая настройка теряется
  *
  * \~english
- * The version number of FreeBSD is declared not by the compiler but by the header: without its inclusion
- * the version check silently fails, and the distributing setting is lost
+ * @brief The version number of FreeBSD is declared not by the compiler but by the header: without its inclusion
+ *        the version check silently fails, and the distributing setting is lost
  *
  * \~
  */
 #elif defined(__FreeBSD__)
 	/**
 	 * \~russian
-	 * Подключаем заголовок, несущий число версии FreeBSD
+	 * @brief Подключаем заголовок, несущий число версии FreeBSD
 	 *
 	 * \~english
-	 * We include the header that carries the version number of FreeBSD
+	 * @brief We include the header that carries the version number of FreeBSD
 	 *
 	 * \~
 	 */
 	#include <sys/param.h>
 	/**
 	 * \~russian
-	 * Проверка версии по числу, какого компилятор не даёт
+	 * @brief Проверка версии по числу, какого компилятор не даёт
 	 *
 	 * \~english
-	 * The version check by the number the compiler does not give
+	 * @brief The version check by the number the compiler does not give
 	 *
 	 * \~
 	 */
 	#if defined(__FreeBSD_version) && (__FreeBSD_version >= 1200000)
 		/**
 		 * \~russian
-		 * Разводящая настройка заведена в FreeBSD 12.0 и выше
+		 * @brief Разводящая настройка заведена в FreeBSD 12.0 и выше
 		 *
 		 * \~english
-		 * The distributing setting was introduced in FreeBSD 12.0 and above
+		 * @brief The distributing setting was introduced in FreeBSD 12.0 and above
 		 *
 		 * \~
 		 */
