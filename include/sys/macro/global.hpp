@@ -496,7 +496,7 @@
 	 *
 	 * \~
 	 */
-	#define __AWH_INLINE__ inline __declspec(inline)
+	#define __AWH_INLINE__ inline
 	/**
 	 * \~russian
 	 * @brief Обозначение вызова, встраивание которого запрещено
