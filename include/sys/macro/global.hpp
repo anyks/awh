@@ -146,10 +146,10 @@
 	#if !defined(getpid)
 		/**
 		 * \~russian
-		 * Имя getpid остаётся прежним для кода, а уходит к _getpid
+		 * @brief Имя getpid остаётся прежним для кода, а уходит к _getpid
 		 *
 		 * \~english
-		 * The getpid name stays the same for the code, yet goes to _getpid
+		 * @brief The getpid name stays the same for the code, yet goes to _getpid
 		 *
 		 * \~
 		 */
@@ -509,10 +509,10 @@
 	#define __AWH_NO_INLINE__ __declspec(noinline)
 /**
  * \~russian
- * Если компилятор принадлежит к семейству GCC или Clang
+ * @brief Если компилятор принадлежит к семейству GCC или Clang
  *
  * \~english
- * If the compiler belongs to the GCC or Clang family
+ * @brief If the compiler belongs to the GCC or Clang family
  *
  * \~
  */
