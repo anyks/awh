@@ -1661,9 +1661,14 @@ uint16_t awh::server::HttpProxy::getOptions(const event::id_t eid) const noexcep
 			// Ищем идентификатор события подключённого пира
 			auto entry = this->_peers.find(eid);
 			// Если идентификатор события подключённого пира найден
-			if(entry != this->_peers.end())
+			if(entry != this->_peers.end()){
+				// Если соединение цели идёт через вышестоящий прокси — опции принадлежат его клиенту
+				if(entry->second.upstream != nullptr)
+					// Извлекаем опции события клиента вышестоящего прокси
+					return entry->second.upstream->getOptions();
 				// Извлекаем опции события исходящего клиента, принадлежащего пиру
 				return this->_client.getOptions(entry->second.eid);
+			}
 		}
 	/**
 	 * Если возникает ошибка
@@ -1713,6 +1718,10 @@ bool awh::server::HttpProxy::setOptions(const event::id_t eid, const uint16_t op
 				if(options & event::options::AUTO_RECONNECT)
 					// Сбрасываем опцию AUTO_RECONNECT для события исходящего клиента
 					const_cast <uint16_t &> (options) &= ~event::options::AUTO_RECONNECT;
+				// Если соединение цели идёт через вышестоящий прокси — опции принадлежат его клиенту
+				if(entry->second.upstream != nullptr)
+					// Устанавливаем опции события клиента вышестоящего прокси
+					return entry->second.upstream->setOptions(options);
 				// Устанавливаем опции события исходящего клиента, принадлежащего пиру
 				return this->_client.setOptions(entry->second.eid, options);
 			}
@@ -1765,9 +1774,14 @@ bool awh::server::HttpProxy::setOption(const event::id_t eid, const uint16_t opt
 			// Ищем идентификатор события подключённого пира
 			auto entry = this->_peers.find(eid);
 			// Если идентификатор события подключённого пира найден
-			if(entry != this->_peers.end())
+			if(entry != this->_peers.end()){
+				// Если соединение цели идёт через вышестоящий прокси — опция принадлежит его клиенту
+				if(entry->second.upstream != nullptr)
+					// Устанавливаем опцию события клиента вышестоящего прокси
+					return entry->second.upstream->setOption(option, mode);
 				// Устанавливаем опцию события исходящего клиента, принадлежащего пиру
 				return this->_client.setOption(entry->second.eid, option, mode);
+			}
 		}
 	/**
 	 * Если возникает ошибка
@@ -1805,9 +1819,14 @@ string awh::server::HttpProxy::getTarget(const event::id_t eid) const noexcept {
 		// Ищем идентификатор события подключённого пира
 		auto entry = this->_peers.find(eid);
 		// Если идентификатор события подключённого пира найден
-		if(entry != this->_peers.end())
+		if(entry != this->_peers.end()){
+			// Если соединение цели идёт через вышестоящий прокси — возвращаем сохранённый хост цели пира
+			if(entry->second.upstream != nullptr)
+				// Возвращаем адрес хоста целевой машины пира
+				return entry->second.host;
 			// Извлекаем адрес хоста целевой машины исходящего клиента, принадлежащего пиру
 			return this->_client.getTarget(entry->second.eid);
+		}
 	/**
 	 * Если возникает ошибка
 	 */
@@ -1840,9 +1859,14 @@ uint16_t awh::server::HttpProxy::getTargetPort(const event::id_t eid) const noex
 	// Ищем идентификатор события подключённого пира
 	auto entry = this->_peers.find(eid);
 	// Если идентификатор события подключённого пира найден
-	if(entry != this->_peers.end())
+	if(entry != this->_peers.end()){
+		// Если соединение цели идёт через вышестоящий прокси — возвращаем сохранённый порт цели пира
+		if(entry->second.upstream != nullptr)
+			// Возвращаем порт целевой машины пира
+			return entry->second.port;
 		// Получаем порт целевого узла исходящего клиента, принадлежащего пиру
 		return this->_client.getTargetPort(entry->second.eid);
+	}
 	// Возвращаем значение по умолчанию
 	return 0;
 }
@@ -1862,9 +1886,24 @@ bool awh::server::HttpProxy::getTarget(const event::id_t eid, unique_ptr <net::a
 		// Ищем идентификатор события подключённого пира
 		auto entry = this->_peers.find(eid);
 		// Если идентификатор события подключённого пира найден
-		if(entry != this->_peers.end())
+		if(entry != this->_peers.end()){
+			// Если соединение цели идёт через вышестоящий прокси — адрес берём из литерала хоста пира
+			if(entry->second.upstream != nullptr){
+				// Создаём локальный конвертер сетевых адресов
+				net_addr_t addr;
+				// Если хост пира является литералом IP-адреса
+				if(addr.parse(entry->second.host)){
+					// Извлекаем адрес целевой машины пира в объектном виде
+					target = addr.source();
+					// Возвращаем результат извлечения адреса
+					return (target != nullptr);
+				}
+				// Возвращаем отрицательный результат: доменное имя разрешает вышестоящий прокси
+				return false;
+			}
 			// Извлекаем адрес хоста целевой машины исходящего клиента, принадлежащего пиру
 			return this->_client.getTarget(entry->second.eid, target);
+		}
 	/**
 	 * Если возникает ошибка
 	 */

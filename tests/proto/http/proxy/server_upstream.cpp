@@ -113,6 +113,22 @@ namespace {
 		size_t sendReturn = 0;
 		// Накопленное клиентом принятое
 		std::string received;
+		// Контроль проброса настроек пира к вышестоящему фасаду проведён
+		bool routingChecked = false;
+		// Установка опций пира принята вышестоящим фасадом
+		bool optionsApplied = false;
+		// Установка отдельной опции пира принята вышестоящим фасадом
+		bool optionApplied = false;
+		// Опции события вышестоящего фасада
+		uint16_t peerOptions = 0;
+		// Хост целевой машины пира
+		std::string peerTarget;
+		// Порт целевой машины пира
+		uint16_t peerTargetPort = 0;
+		// Порт целевого узла, заданный окружением цепочки
+		uint16_t originPort = 0;
+		// Объектный адрес целевой машины пира извлечён
+		bool peerTargetObject = false;
 	};
 	// Предел ожидания отклика цикла событий на остановку в секундах
 	static constexpr uint32_t SHUTDOWN_TIMEOUT = 5;
@@ -171,6 +187,8 @@ namespace {
 			bool _authOk;
 			// Способ кадрирования тела ответа целевого узла
 			reply_t _reply;
+			// Порт недоступного вышестоящего звена (0 — звено доступно)
+			uint16_t _downPort;
 		private:
 			// Объект DNS-резолвера клиента туннеля (обязан переживать фасад клиента)
 			std::unique_ptr <awh::unit::dns_t> _dns;
@@ -454,7 +472,43 @@ namespace {
 			 */
 			void proxyAccept(const event::id_t, const event::id_t cid) noexcept {
 				// Устанавливаем опции принятого клиента
-				this->_proxy->setOptions(cid, (event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY));
+				const bool applied = this->_proxy->setOptions(cid, (event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY));
+				// Если вышестоящий фасад ещё не закреплён за пиром — контроль преждевременен
+				if(this->_proxy->getTargetPort(cid) == 0)
+					// Выходим из метода, не снимая показания
+					return;
+				// Помечаем, что контроль проброса настроек пира выполнен
+				this->_result.routingChecked = true;
+				// Запоминаем порт целевого узла, заданный окружением цепочки
+				this->_result.originPort = this->_originPort;
+				// Сохраняем результат установки опций вышестоящему фасаду
+				this->_result.optionsApplied = applied;
+				// Сохраняем опции события вышестоящего фасада
+				this->_result.peerOptions = this->_proxy->getOptions(cid);
+				// Сохраняем хост целевой машины пира
+				this->_result.peerTarget = this->_proxy->getTarget(cid);
+				// Сохраняем порт целевой машины пира
+				this->_result.peerTargetPort = this->_proxy->getTargetPort(cid);
+				// Создаём объект для извлечения адреса целевой машины пира
+				std::unique_ptr <awh::net::addr_t> target;
+				// Извлекаем объектный адрес целевой машины пира
+				this->_result.peerTargetObject = this->_proxy->getTarget(cid, target);
+			}
+			/**
+			 * @brief Метод обработки установки соединения через вышестоящий прокси
+			 *
+			 * @param eid идентификатор события сервера
+			 * @param cid идентификатор пира
+			 * @param ok  результат установки соединения
+			 *
+			 */
+			void proxyConnect(const event::id_t, const event::id_t cid, const bool ok) noexcept {
+				// Если соединение через вышестоящий прокси не установлено — контроль не проводим
+				if(!ok)
+					// Выходим из метода, не снимая показания
+					return;
+				// Проверяем установку отдельной опции вышестоящему фасаду на готовом соединении
+				this->_result.optionApplied = this->_proxy->setOption(cid, event::options::TCP_NO_DELAY, true);
 			}
 		private:
 			/**
@@ -498,6 +552,18 @@ namespace {
 			void clientRead(const uint8_t * buffer, const size_t size) noexcept {
 				// Накапливаем принятое клиентом
 				this->_result.received.append(reinterpret_cast <const char *> (buffer), size);
+				// Если вышестоящее звено недоступно — ждём ответ 502 и завершаем обмен по нему
+				if(this->_downPort != 0){
+					// Если принят ответ о недоступности вышестоящего звена
+					if(this->_result.received.find("502 Bad Gateway") != std::string::npos){
+						// Запоминаем совпадение с ожидаемым отказом
+						this->_result.matched = true;
+						// Завершаем обмен и останавливаем цикл событий
+						this->finish();
+					}
+					// Выходим из метода
+					return;
+				}
 				// Если проверяется туннель — сверяем эхо с эталоном
 				if(this->_tunnel){
 					// Если клиент принял всё ожидаемое целиком
@@ -556,10 +622,6 @@ namespace {
 				this->_origin->on <void (const event::id_t, const event::id_t, const tls::coder::id_t)> ("accept", &UpstreamHarness::originAccept, this, _1, _2, _3);
 				// Регистрируем коллбэк принятых целевым узлом данных
 				this->_origin->on <void (const event::id_t, const uint8_t *, const size_t, void *)> ("read", &UpstreamHarness::originRead, this, _1, _2, _3, _4);
-				// Если тело ответа кадрируется закрытием — задаём таймаут чтения слушающего сокета
-				if(this->_reply == reply_t::CLOSE)
-					// Пробуждаем цикл таймаутом чтения: закрытие сокета движок откладывает на следующий оборот, и на опустевшем цикле без таймеров оно не завершается само
-					this->_origin->setTimeout(event::action_t::READ, 50);
 				// Если тело ответа кадрируется закрытием — создаём сырое перекачивающее звено
 				if(this->_reply == reply_t::CLOSE){
 					// Создаём фасад сервера сырого вышестоящего звена без транспортного шифрования
@@ -654,7 +716,7 @@ namespace {
 				// Устанавливаем порт прослушивания прокси
 				this->_proxy->setPort(this->_proxyPort);
 				// Настраиваем цепочку через вышестоящий прокси на локальной петле
-				this->_proxy->upstream(this->_upstream, "127.0.0.1", this->_middlePort);
+				this->_proxy->upstream(this->_upstream, "127.0.0.1", (this->_downPort != 0 ? this->_downPort : this->_middlePort));
 				// Если вышестоящий прокси требует авторизацию — предъявляем пару имя/пароль
 				if(this->_middleAuth)
 					// Устанавливаем пару имя/пароль для вышестоящего прокси (верную либо заведомо неверную)
@@ -663,6 +725,8 @@ namespace {
 				this->_proxy->on <void (const event::status_t)> ("status", &UpstreamHarness::proxyStatus, this, _1);
 				// Регистрируем коллбэк приёма подключения клиента прокси
 				this->_proxy->on <void (const event::id_t, const event::id_t)> ("accept", &UpstreamHarness::proxyAccept, this, _1, _2);
+				// Регистрируем коллбэк установки соединения через вышестоящий прокси
+				this->_proxy->on <void (const event::id_t, const event::id_t, const bool)> ("connect", &UpstreamHarness::proxyConnect, this, _1, _2, _3);
 				/**
 				 * Создаём фасад клиента цепочки: для туннеля CONNECT — клиент HTTP-прокси
 				 * на собственном DNS-резолвере, для пересылки FORWARD — сырой TCP-клиент,
@@ -757,10 +821,11 @@ namespace {
 			 * @param middlePort порт прослушивания вышестоящего прокси на локальной петле
 			 * @param proxyPort  порт прослушивания прокси на локальной петле
 			 * @param reply      способ кадрирования тела ответа целевого узла
+			 * @param downPort   порт недоступного вышестоящего звена (0 — звено доступно)
 			 *
 			 */
-			UpstreamHarness(const server::http_proxy_t::upstream_t upstream, const bool tunnel, const bool pipeline, const bool middleAuth, const bool authOk, const uint16_t originPort, const uint16_t middlePort, const uint16_t proxyPort, const reply_t reply = reply_t::LENGTH) noexcept :
-			 _originPort(originPort), _middlePort(middlePort), _proxyPort(proxyPort), _upstream(upstream), _tunnel(tunnel), _pipeline(pipeline), _middleAuth(middleAuth), _authOk(authOk), _reply(reply),
+			UpstreamHarness(const server::http_proxy_t::upstream_t upstream, const bool tunnel, const bool pipeline, const bool middleAuth, const bool authOk, const uint16_t originPort, const uint16_t middlePort, const uint16_t proxyPort, const reply_t reply = reply_t::LENGTH, const uint16_t downPort = 0) noexcept :
+			 _originPort(originPort), _middlePort(middlePort), _proxyPort(proxyPort), _upstream(upstream), _tunnel(tunnel), _pipeline(pipeline), _middleAuth(middleAuth), _authOk(authOk), _reply(reply), _downPort(downPort),
 			 _dns(nullptr), _origin(nullptr), _middle(nullptr), _proxy(nullptr), _client(nullptr), _relay(nullptr), _relayCid(0), _payload{""}, _expected{""}, _originRx(), _relayRx(""), _relayReady(false), _finishing(false) {
 				// Если проверяется туннель CONNECT
 				if(this->_tunnel){
@@ -1154,4 +1219,104 @@ TEST_F(HttpProxyUpstreamTest, ForwardViaHttpClose){
 	EXPECT_GT(result.sendReturn, 0u);
 	// Проверяем, что принятый клиентом ответ совпал с эталоном пересылки
 	EXPECT_TRUE(result.matched);
+}
+
+/**
+ * @brief Тест проброса настроек пира к фасаду вышестоящего SOCKS5-прокси
+ *
+ * @details Проверяет, что публичные getOptions/setOptions/setOption/getTarget/
+ *          getTargetPort и объектная перегрузка getTarget фасада сервера при
+ *          работе через вышестоящий прокси обращаются к закреплённому за пиром
+ *          клиенту вышестоящего прокси, а не к неактивному слоту прямого
+ *          исходящего соединения. Целевая машина пира возвращается без подмены
+ *          адресом вышестоящего прокси
+ *
+ */
+TEST_F(HttpProxyUpstreamTest, RoutingViaSocks5){
+	// Создаём интеграционное окружение туннеля через вышестоящий прокси SOCKS5
+	UpstreamHarness harness(server::http_proxy_t::upstream_t::SOCKS5, true, false, false, true, this->pickPort(), this->pickPort(), this->pickPort());
+	// Запускаем прогон обмена через цепочку прокси
+	const result_t result = harness.execute(20000);
+	// Проверяем, что прогон не прерван сторожевым таймаутом
+	ASSERT_FALSE(result.timedOut) << "routing via socks5 upstream exchange timed out";
+	// Проверяем, что туннель через цепочку установлен
+	ASSERT_TRUE(result.connected);
+	// Проверяем, что контроль проброса настроек выполнен
+	ASSERT_TRUE(result.routingChecked);
+	// Проверяем, что опции пира приняты вышестоящим фасадом
+	EXPECT_TRUE(result.optionsApplied);
+	// Проверяем, что отдельная опция пира принята вышестоящим фасадом
+	EXPECT_TRUE(result.optionApplied);
+	// Проверяем, что опции события вышестоящего фасада читаются
+	EXPECT_NE(result.peerOptions, 0u);
+	EXPECT_NE(result.peerOptions & event::options::TCP_NO_DELAY, 0u);
+	// Проверяем, что возвращена целевая машина пира, а не адрес вышестоящего прокси
+	EXPECT_EQ(result.peerTarget, "127.0.0.1");
+	EXPECT_EQ(result.peerTargetPort, result.originPort);
+	// Проверяем, что объектный адрес целевой машины пира извлечён
+	EXPECT_TRUE(result.peerTargetObject);
+}
+
+/**
+ * @brief Тест отказа недоступного вышестоящего звена
+ *
+ * @details Вышестоящий прокси цепочки поднят, но прокси настроен на порт,
+ *          на котором никто не слушает: исходящее соединение через вышестоящий
+ *          прокси не устанавливается. Сервер обязан выдать клиенту ответ
+ *          502 Bad Gateway, а не оставить обмен виснуть до сторожевого таймаута
+ *
+ */
+TEST_F(HttpProxyUpstreamTest, ForwardViaHttpUpstreamDown){
+	// Подбираем заведомо свободный порт для недоступного вышестоящего звена
+	const uint16_t downPort = pickTestPort(58900);
+	// Создаём интеграционное окружение пересылки с недоступным вышестоящим звеном
+	UpstreamHarness harness(server::http_proxy_t::upstream_t::HTTP, false, false, false, true, this->pickPort(), this->pickPort(), this->pickPort(), reply_t::LENGTH, downPort);
+	// Запускаем прогон обмена через цепочку прокси
+	const result_t result = harness.execute(20000);
+	// Проверяем, что прогон не прерван сторожевым таймаутом
+	ASSERT_FALSE(result.timedOut) << "upstream-down exchange timed out, received: " << result.received;
+	// Проверяем, что соединение клиента с прокси установлено
+	ASSERT_TRUE(result.connected);
+	// Проверяем, что обмен завершён штатно
+	ASSERT_TRUE(result.completed);
+	// Проверяем, что клиент получил ответ о недоступности вышестоящего звена
+	EXPECT_TRUE(result.matched);
+	// Проверяем, что ответ начинается со статуса 502 Bad Gateway
+	EXPECT_EQ(result.received.rfind("HTTP/1.1 502 Bad Gateway", 0), 0u);
+}
+
+/**
+ * @brief Тест проброса настроек пира к фасаду вышестоящего HTTP-прокси
+ *
+ * @details Те же проверки, что и RoutingViaSocks5, но в режиме пересылки
+ *          FORWARD: вышестоящий HTTP-прокси восстанавливает проводное
+ *          представление ответа, а публичные методы обязаны работать с
+ *          закреплённым за пиром клиентом вышестоящего прокси
+ *
+ */
+TEST_F(HttpProxyUpstreamTest, RoutingViaHttp){
+	// Создаём интеграционное окружение пересылки через вышестоящий HTTP-прокси
+	UpstreamHarness harness(server::http_proxy_t::upstream_t::HTTP, false, false, false, true, this->pickPort(), this->pickPort(), this->pickPort());
+	// Запускаем прогон обмена через цепочку прокси
+	const result_t result = harness.execute(20000);
+	// Проверяем, что прогон не прерван сторожевым таймаутом
+	ASSERT_FALSE(result.timedOut) << "routing via http upstream exchange timed out";
+	// Проверяем, что соединение клиента с прокси установлено
+	ASSERT_TRUE(result.connected);
+	// Проверяем, что обмен завершён штатно
+	ASSERT_TRUE(result.completed);
+	// Проверяем, что контроль проброса настроек выполнен
+	ASSERT_TRUE(result.routingChecked);
+	// Проверяем, что опции пира приняты вышестоящим фасадом
+	EXPECT_TRUE(result.optionsApplied);
+	// Проверяем, что отдельная опция пира принята вышестоящим фасадом
+	EXPECT_TRUE(result.optionApplied);
+	// Проверяем, что опции события вышестоящего фасада читаются
+	EXPECT_NE(result.peerOptions, 0u);
+	EXPECT_NE(result.peerOptions & event::options::TCP_NO_DELAY, 0u);
+	// Проверяем, что возвращена целевая машина пира, а не адрес вышестоящего прокси
+	EXPECT_EQ(result.peerTarget, "127.0.0.1");
+	EXPECT_EQ(result.peerTargetPort, result.originPort);
+	// Проверяем, что объектный адрес целевой машины пира извлечён
+	EXPECT_TRUE(result.peerTargetObject);
 }

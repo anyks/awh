@@ -80921,6 +80921,9 @@ bool awh::engine::io::poll(const int32_t timeout) noexcept {
 			 *       указывать на освобождаемый узел
 			 *
 			 */
+			// Отмечаем разбор отложенных узлов на этом обороте
+			const bool graveyardPending = !::local::graveyard.empty();
+			// Если список отложенных узлов не пуст
 			if(!::local::graveyard.empty()){
 				// Получаем количество узлов, накопленных к началу оборота
 				const size_t count = ::local::graveyard.size();
@@ -81193,6 +81196,14 @@ bool awh::engine::io::poll(const int32_t timeout) noexcept {
 			if(!::originout::__awh_waiting__.empty() && (wait != 0))
 				// Ограничиваем ожидание повторной попытки без непрерывного вращения
 				wait = ((wait < 0) ? 1 : ((wait > 1) ? 1 : wait));
+			/**
+			 * Узлы, отложенные на уничтожение, обязаны получить свои два оборота и на
+			 * пустом цикле: бесконечное ожидание оставило бы fd открытым, а DESTROYED
+			 * недоставленным
+			 */
+			if((wait < 0) && (graveyardPending || !::local::graveyard.empty() || !::local::graveyardNext.empty()))
+				// Ожидание не выполняем вовсе: разбирать есть что уже сейчас
+				wait = 0;
 			// Количество полученных событий
 			ssize_t events = 0;
 			/**

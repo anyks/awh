@@ -215,6 +215,9 @@ namespace awh {
 	 *       - записи подписки уходят в ядро вместе с ожиданием следующего
 	 *       оборота, и закрой движок дескриптор раньше, его номер
 	 *       операционная система успела бы выдать другому объекту.
+	 *       Пока список отложенных узлов не пуст, движок сам снимает
+	 *       бесконечное ожидание `poll(-1)` до одного оборота, чтобы
+	 *       финализация состоялась и на цикле без событий и таймеров.
 	 *
 	 * @note Движок рассчитан на один поток опроса. Обращаться к событиям из
 	 *       других потоков нельзя; для передачи работы в поток цикла заведено
@@ -324,6 +327,9 @@ namespace awh {
 	 *       — the records of the subscription go into the kernel together with the waiting for the next
 	 *       turn, and were the engine to close the descriptor earlier, its number
 	 *       the operating system would manage to give out to another object.
+	 *       While deferred nodes remain, the engine itself shortens an infinite
+	 *       `poll(-1)` wait to one turn so the release completes even on a loop
+	 *       without events or timers.
 	 *
 	 * @note The engine is reckoned on one thread of the polling. Addressing the events from
 	 *       the other threads is not allowed; for the passing of the work into the thread of the loop the
@@ -3734,7 +3740,8 @@ namespace awh {
 				 *       просил ждать дольше или бесконечно
 				 *
 				 * @note Отрицательный таймаут означает ожидание без предела, но с
-				 *       учётом таймеров; нулевой - опрос без ожидания вовсе,
+				 *       учётом таймеров и отложенных на уничтожение узлов;
+				 *       нулевой - опрос без ожидания вовсе,
 				 *       пригодный для встраивания в чужой цикл событий
 				 *
 				 * @note Отрицательный результат означает отказ опроса, а не
@@ -3788,7 +3795,8 @@ namespace awh {
 				 *       has asked to wait longer or infinitely
 				 *
 				 * @note A negative timeout means the waiting without a limit, but with
-				 *       the timers taken into account; a zero one — a polling without a waiting at all,
+				 *       the timers and the nodes deferred for destruction taken into account;
+				 *       a zero one — a polling without a waiting at all,
 				 *       fit for the embedding into a foreign loop of the events
 				 *
 				 * @note A negative result means a refusal of the polling, and not

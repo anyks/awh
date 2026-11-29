@@ -499,6 +499,24 @@
 	#define __AWH_INLINE__ inline
 	/**
 	 * \~russian
+	 * @brief Принудительное встраивание для точечно отобранных функций
+	 *
+	 * @details Под MSVC обычное встраивание оставлено оптимизатору: принудительное
+	 *          на тяжёлых шаблонных помощниках раздувало сборку до часов. Этот
+	 *          макрос возвращает его только там, где замер показал потерю скорости.
+	 *
+	 * \~english
+	 * @brief Forced inlining for individually selected functions
+	 *
+	 * @details Under MSVC ordinary inlining is left to the optimizer: forcing it on
+	 *          heavy template helpers inflated builds to hours. This macro restores
+	 *          it only where measurement showed a speed loss.
+	 *
+	 * \~
+	 */
+	#define __AWH_FORCE_INLINE__ __forceinline
+	/**
+	 * \~russian
 	 * @brief Обозначение вызова, встраивание которого запрещено
 	 *
 	 * \~english
@@ -527,6 +545,22 @@
 	 * \~
 	 */
 	#define __AWH_INLINE__ inline __attribute__((always_inline))
+	/**
+	 * \~russian
+	 * @brief Принудительное встраивание для точечно отобранных функций
+	 *
+	 * @details На GCC и Clang совпадает с обычным макросом встраивания: поведение
+	 *          этих собирателей не менялось.
+	 *
+	 * \~english
+	 * @brief Forced inlining for individually selected functions
+	 *
+	 * @details On GCC and Clang it matches the ordinary inlining macro: the behavior
+	 *          of these compilers is unchanged.
+	 *
+	 * \~
+	 */
+	#define __AWH_FORCE_INLINE__ __AWH_INLINE__
 	/**
 	 * \~russian
 	 * @brief Обозначение вызова, встраивание которого запрещено
