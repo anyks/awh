@@ -4173,7 +4173,7 @@ namespace io {
 	 *          общий набор неоткуда.
 	 *
 	 */
-	static const bandwidth_t __awh_bandwidth_none__;
+	static const bandwidth_t emptyBandwidth;
 
 	/**
 	 * @brief Структура обратных вызовов события
@@ -4985,7 +4985,7 @@ namespace io {
 		 */
 		const bandwidth_t & bandwidth() const noexcept {
 			// Возвращаем собственный набор, а при его отсутствии - общий пустой
-			return ((this->_bandwidth != nullptr) ? (* this->_bandwidth) : __awh_bandwidth_none__);
+			return ((this->_bandwidth != nullptr) ? (* this->_bandwidth) : emptyBandwidth);
 		}
 		/**
 		 * @brief Метод проверки того, что чтению задано ограничение полосы
@@ -5144,7 +5144,7 @@ namespace io {
 		 */
 		const bandwidth_t & bandwidth() const noexcept {
 			// Возвращаем собственный набор, а при его отсутствии - общий пустой
-			return ((this->_bandwidth != nullptr) ? (* this->_bandwidth) : __awh_bandwidth_none__);
+			return ((this->_bandwidth != nullptr) ? (* this->_bandwidth) : emptyBandwidth);
 		}
 		/**
 		 * @brief Метод проверки того, что чтению задано ограничение полосы
@@ -11039,7 +11039,7 @@ namespace drain {
 	 * @return       наличие поданной отправки либо ещё не разобранного исхода
 	 *
 	 */
-	static bool __awh_submit__(const net::socket_t sock, const void * buffer, const size_t size) noexcept {
+	static bool submitSend(const net::socket_t sock, const void * buffer, const size_t size) noexcept {
 		// Если родная отправка невозможна
 		if((::port::handle == nullptr) || !::post::owned())
 			// Передаём отправку обработчику готовности
@@ -11171,7 +11171,7 @@ namespace drain {
 			return -1;
 		}
 		// Если подать отправку ядру не удалось
-		if(!::drain::__awh_submit__(sock, buffer, size))
+		if(!::drain::submitSend(sock, buffer, size))
 			// Выполняем синхронную отправку с передачей результата потребителю
 			return ::__awh_send__(sock, buffer, size, MSG_NOSIGNAL);
 		/**
@@ -15267,11 +15267,11 @@ namespace originout {
 	using namespace awh;
 
 	// Записи сессий, ожидающие следующего оборота опроса
-	static vector <pair <event::id_t, uint64_t>> __awh_waiting__;
+	static vector <pair <event::id_t, uint64_t>> waitingSessions;
 	// Действующие поколения отложенных записей сессий
-	static unordered_map <event::id_t, uint64_t> __awh_pending__;
+	static unordered_map <event::id_t, uint64_t> pendingSessions;
 	// Последнее выданное поколение записи
-	static uint64_t __awh_generation__ = 0;
+	static uint64_t sessionGeneration = 0;
 	/**
 	 * @brief Функция постановки сессии на отложенную запись
 	 *
@@ -15281,11 +15281,11 @@ namespace originout {
 	 */
 	static bool arm(const event::id_t id) noexcept {
 		// Если сессия уже ожидает записи
-		if(::originout::__awh_pending__.find(id) != ::originout::__awh_pending__.end())
+		if(::originout::pendingSessions.find(id) != ::originout::pendingSessions.end())
 			// Повторную запись не добавляем
 			return true;
 		// Если все значения поколений исчерпаны
-		if(::originout::__awh_generation__ == UINT64_MAX)
+		if(::originout::sessionGeneration == UINT64_MAX)
 			// Не допускаем совпадения с прежним поколением
 			return false;
 		/**
@@ -15293,11 +15293,11 @@ namespace originout {
 		 */
 		try {
 			// Выдаём новое поколение записи
-			const uint64_t generation = ++::originout::__awh_generation__;
+			const uint64_t generation = ++::originout::sessionGeneration;
 			// Сохраняем действующее поколение сессии
-			::originout::__awh_pending__.emplace(id, generation);
+			::originout::pendingSessions.emplace(id, generation);
 			// Добавляем запись в конец очереди следующего оборота
-			::originout::__awh_waiting__.emplace_back(id, generation);
+			::originout::waitingSessions.emplace_back(id, generation);
 			// Сообщаем об успешной постановке
 			return true;
 		/**
@@ -15305,7 +15305,7 @@ namespace originout {
 		 */
 		} catch(const exception & error) {
 			// Удаляем поколение, для которого не удалось сохранить запись
-			::originout::__awh_pending__.erase(id);
+			::originout::pendingSessions.erase(id);
 			/**
 			 * Если включён режим отладки
 			 */
@@ -15331,7 +15331,7 @@ namespace originout {
 	 */
 	static void disarm(const event::id_t id) noexcept {
 		// Отменяем поколение также в уже разбираемой пачке
-		::originout::__awh_pending__.erase(id);
+		::originout::pendingSessions.erase(id);
 	}
 	/**
 	 * @brief Функция очистки отложенных записей сессий
@@ -15342,9 +15342,9 @@ namespace originout {
 	 */
 	static void clear() noexcept {
 		// Отменяем все действующие поколения
-		::originout::__awh_pending__.clear();
+		::originout::pendingSessions.clear();
 		// Удаляем записи следующего оборота опроса
-		::originout::__awh_waiting__.clear();
+		::originout::waitingSessions.clear();
 	}
 }
 
@@ -16294,7 +16294,7 @@ namespace timer {
 	 *          ядро не взведено ни на что.
 	 *
 	 */
-	static uint64_t __awh_armed__ = UINT64_MAX;
+	static uint64_t armedDeadline = UINT64_MAX;
 
 	/**
 	 * @brief Отметка о продолженном договором ожидании
@@ -16343,7 +16343,7 @@ namespace timer {
 		 */
 		explicit Continued() noexcept :
 		 tid(0), dtid(0), left(0), eid(0), did(0) {}
-	} __awh_continued__;
+	} continuedTimer;
 
 	/**
 	 * @brief Функция запоминания остатка снимаемого срока ожидания
@@ -16361,9 +16361,9 @@ namespace timer {
 	 */
 	static __AWH_INLINE__ void __remember__(const uint8_t tid, const event::id_t eid, const uint64_t deadline) noexcept {
 		// Запоминаем идентификатор события, чей срок снимается
-		__awh_continued__.did = eid;
+		continuedTimer.did = eid;
 		// Запоминаем идентификатор самого снимаемого срока
-		__awh_continued__.dtid = tid;
+		continuedTimer.dtid = tid;
 		// Получаем текущее время
 		const uint64_t now = ::timer::now();
 		/**
@@ -16373,7 +16373,7 @@ namespace timer {
 		 *       такому выставляется нулевым, чтобы продолжение ответило отказом
 		 *
 		 */
-		__awh_continued__.left = ((deadline > now) ? (deadline - now) : 0);
+		continuedTimer.left = ((deadline > now) ? (deadline - now) : 0);
 	}
 
 	/**
@@ -16386,11 +16386,11 @@ namespace timer {
 	 */
 	static __AWH_INLINE__ uint64_t __dropped__(const uint8_t tid, const event::id_t eid) noexcept {
 		// Если запись принадлежит иному событию либо иному сроку, остатка нет
-		if((__awh_continued__.did != eid) || (__awh_continued__.dtid != tid))
+		if((continuedTimer.did != eid) || (continuedTimer.dtid != tid))
 			// Выводим отсутствие остатка
 			return 0;
 		// Запоминаем остаток срока для выдачи
-		const uint64_t result = __awh_continued__.left;
+		const uint64_t result = continuedTimer.left;
 		/**
 		 * Снимаем запись, так-как она одноразовая
 		 *
@@ -16403,11 +16403,11 @@ namespace timer {
 		 *          срока от этого не спасает: запись-то своя, она лишь устарела
 		 *
 		 */
-		__awh_continued__.did = 0;
+		continuedTimer.did = 0;
 		// Сбрасываем идентификатор снятого срока
-		__awh_continued__.dtid = 0;
+		continuedTimer.dtid = 0;
 		// Сбрасываем остаток снятого срока
-		__awh_continued__.left = 0;
+		continuedTimer.left = 0;
 		// Выводим запомненный остаток срока
 		return result;
 	}
@@ -16421,9 +16421,9 @@ namespace timer {
 	 */
 	static __AWH_INLINE__ void __continue__(const uint8_t tid, const event::id_t eid) noexcept {
 		// Запоминаем идентификатор события, чьё ожидание продолжается
-		__awh_continued__.eid = eid;
+		continuedTimer.eid = eid;
 		// Запоминаем идентификатор самого продолжаемого срока
-		__awh_continued__.tid = tid;
+		continuedTimer.tid = tid;
 	}
 
 	/**
@@ -16439,13 +16439,13 @@ namespace timer {
 	 */
 	static __AWH_INLINE__ bool __continued__(const uint8_t tid, const event::id_t eid) noexcept {
 		// Если отметка принадлежит иному событию либо иному сроку
-		if((__awh_continued__.eid != eid) || (__awh_continued__.tid != tid))
+		if((continuedTimer.eid != eid) || (continuedTimer.tid != tid))
 			// Выводим отсутствие отметки
 			return false;
 		// Снимаем отметку, так-как она одноразовая
-		__awh_continued__.eid = 0;
+		continuedTimer.eid = 0;
 		// Сбрасываем идентификатор продолженного срока
-		__awh_continued__.tid = 0;
+		continuedTimer.tid = 0;
 		// Выводим наличие отметки
 		return true;
 	}
@@ -16586,13 +16586,13 @@ namespace timer {
 		 * @brief Приоритетная очередь для хранения таймеров, отсортированных по сроку истечения (наименьший срок истечения имеет наивысший приоритет)
 		 *
 		 */
-		static set <Timer> __awh_heap__;
+		static set <Timer> timerHeap;
 
 		/**
 		 * @brief Список активных таймеров, ожидающих истечения
 		 *
 		 */
-		static unordered_map <Key, set <Timer>::iterator, Hash> __awh_lookup__;
+		static unordered_map <Key, set <Timer>::iterator, Hash> timerLookup;
 
 		// ─────────────────────────────────────────────────────────────
 		// Внутренние утилиты (не экспортируются)
@@ -16621,18 +16621,18 @@ namespace timer {
 			 *       эта выполнялась на каждое снятие срока чтения, то есть на каждый
 			 *       принятый пакет
 			 *
-			 * @note Отметка о взведённом сроке (`__awh_armed__`) при этом сохранена и
+			 * @note Отметка о взведённом сроке (`armedDeadline`) при этом сохранена и
 			 *       обслуживается: на ней держится отсечение повторных взводов, а
 			 *       снимается она наравне с прочим при снятии очереди
 			 *
 			 */
 			(void) rate;
 			// Если структура дедлайнов пуста, запоминать нечего
-			if(__awh_heap__.empty())
+			if(timerHeap.empty())
 				// Выходим из функции
 				return;
 			// Запоминаем ближайший срок истечения, на который взведён опрос
-			__awh_armed__ = __awh_heap__.begin()->deadline;
+			armedDeadline = timerHeap.begin()->deadline;
 			/**
 			 * Будим опрос, если новый срок наступает раньше того, до которого он спит
 			 *
@@ -16652,7 +16652,7 @@ namespace timer {
 				// Получаем срок, до которого опрос сейчас спит
 				const uint64_t sleeping = ::kernel::sleeping.load(memory_order_acquire);
 				// Если опрос спит и новый срок наступает раньше его пробуждения
-				if((sleeping > 0) && (__awh_armed__ < sleeping))
+				if((sleeping > 0) && (armedDeadline < sleeping))
 					// Прерываем ожидание: время его подлежит пересчёту
 					::kernel::kick();
 			}
@@ -16681,16 +16681,16 @@ namespace timer {
 		 */
 		static __AWH_INLINE__ void __rearm__(const event::rate_t rate) noexcept {
 			// Если дедлайнов нет вовсе, взводить ядро не на что
-			if(__awh_heap__.empty()){
+			if(timerHeap.empty()){
 				// Если очереди событий больше нет, снимаем запомненный срок истечения
 				if(::__awh_ep__ == net::invalid_socket_t)
 					// Сбрасываем запомненный срок истечения, так-как очереди событий больше нет
-					__awh_armed__ = UINT64_MAX;
+					armedDeadline = UINT64_MAX;
 				// Выходим из функции, так-как взводить нечего
 				return;
 			}
 			// Если ядро уже взведено ровно на ближайший дедлайн, обращаться к нему не нужно
-			if(__awh_heap__.begin()->deadline == __awh_armed__)
+			if(timerHeap.begin()->deadline == armedDeadline)
 				// Выходим из функции, так-как ближайший дедлайн не изменился
 				return;
 			// Перезапускаем таймер ядра операционной системы
@@ -16709,7 +16709,7 @@ namespace timer {
 		 */
 		[[maybe_unused]] static bool empty() noexcept {
 			// Проверяем, пуста ли очередь таймеров
-			return __awh_heap__.empty();
+			return timerHeap.empty();
 		}
 
 		/**
@@ -16720,7 +16720,7 @@ namespace timer {
 		 */
 		[[maybe_unused]] static size_t size() noexcept {
 			// Получаем количество активных таймеров в очереди таймеров
-			return __awh_heap__.size();
+			return timerHeap.size();
 		}
 
 		/**
@@ -16731,7 +16731,7 @@ namespace timer {
 		 */
 		static uint64_t deadline() noexcept {
 			// Возвращаем дедлайн ближайшего таймера, если очередь пуста, возвращаем UINT64_MAX для обозначения отсутствия таймеров
-			return (__awh_heap__.empty() ? UINT64_MAX : __awh_heap__.begin()->deadline);
+			return (timerHeap.empty() ? UINT64_MAX : timerHeap.begin()->deadline);
 		}
 
 		/**
@@ -16740,11 +16740,11 @@ namespace timer {
 		 */
 		static void clear() noexcept {
 			// Очищаем очередь таймеров
-			__awh_heap__.clear();
+			timerHeap.clear();
 			// Очищаем список активных таймеров
-			__awh_lookup__.clear();
+			timerLookup.clear();
 			// Снимаем запомненный срок истечения, так-как взводить теперь нечего
-			__awh_armed__ = UINT64_MAX;
+			armedDeadline = UINT64_MAX;
 		}
 
 		/**
@@ -16758,7 +16758,7 @@ namespace timer {
 		 */
 		static void disarm() noexcept {
 			// Снимаем запомненный срок истечения, так-как таймер ядра операционной системы уже сработал
-			__awh_armed__ = UINT64_MAX;
+			armedDeadline = UINT64_MAX;
 		}
 
 		/**
@@ -16787,15 +16787,15 @@ namespace timer {
 			// Если таймаут ожидания уже активирован для данного события
 			if(tm.status == event::status_t::PENDING){
 				// Ищем таймер в списке активных таймеров по ключу таймера
-				if(auto i = __awh_lookup__.find({tm.id, eid}); i != __awh_lookup__.end()){
+				if(auto i = timerLookup.find({tm.id, eid}); i != timerLookup.end()){
 					// Снимаем статус таймаута (отключаем таймер)
 					tm.status = event::status_t::NONE;
 					// Запоминаем остаток снимаемого срока, чтобы ожидание можно было продолжить
 					__remember__(tm.id, eid, i->second->deadline);
 					// Удаляем таймер из приоритетной очереди таймеров
-					__awh_heap__.erase(i->second);
+					timerHeap.erase(i->second);
 					// Удаляем таймер из списка активных таймеров
-					__awh_lookup__.erase(i);
+					timerLookup.erase(i);
 					/**
 					 * Перезапускаем таймер ядра операционной системы. Обращение к ядру
 					 * на этой машине стоит 0.29 мкс - больше, чем вся остальная работа
@@ -16833,21 +16833,21 @@ namespace timer {
 				// Выводим отрицательный результат
 				return false;
 			// Ищем таймер в списке активных таймеров по ключу таймера
-			auto i = __awh_lookup__.find({tm.id, eid});
+			auto i = timerLookup.find({tm.id, eid});
 			// Если таймер в списке активных не найден
-			if(i == __awh_lookup__.end())
+			if(i == timerLookup.end())
 				// Выводим отрицательный результат
 				return false;
 			// Удаляем таймер с прежним дедлайном из приоритетной очереди
-			__awh_heap__.erase(i->second);
+			timerHeap.erase(i->second);
 			// Вставляем таймер со сдвинутым дедлайном
-			auto [iter, inserted] = __awh_heap__.insert({tm.id, eid, (::timer::now() + static_cast <uint64_t> (tm.delay))});
+			auto [iter, inserted] = timerHeap.insert({tm.id, eid, (::timer::now() + static_cast <uint64_t> (tm.delay))});
 			// Если таймер был успешно вставлен
 			if(inserted)
 				// Обновляем итератор в списке активных таймеров без повторного поиска
 				i->second = iter;
 			// Если таймер вставить не удалось, снимаем его с учёта
-			else __awh_lookup__.erase(i);
+			else timerLookup.erase(i);
 			/**
 			 * Перезапускаем таймер ядра операционной системы. Вызов безусловный: нужен ли
 			 * системный вызов, решается внутри по запомненному сроку истечения, на который
@@ -16998,29 +16998,29 @@ namespace timer {
 									// Устанавливаем статус таймаута в ожидание
 									tm.status = event::status_t::PENDING;
 									// Вставляем новую версию и сохраняем итератор
-									auto [iter, inserted] = __awh_heap__.insert({tm.id, eid, (now + static_cast <uint64_t> (tm.delay))});
+									auto [iter, inserted] = timerHeap.insert({tm.id, eid, (now + static_cast <uint64_t> (tm.delay))});
 									// Если таймер был успешно вставлен
 									if(inserted)
 										// Обновляем список активных таймеров
-										__awh_lookup__[{tm.id, eid}] = iter;
+										timerLookup[{tm.id, eid}] = iter;
 								} break;
 								// Если таймаут ожидания уже активирован для данного события
 								case static_cast <uint8_t> (event::status_t::PENDING): {
 									// Формируем ключ таймера для поиска в списке активных таймеров
 									Key key{tm.id, eid};
 									// Ищем таймер в списке активных таймеров по ключу таймера
-									if(auto i = __awh_lookup__.find(key); i != __awh_lookup__.end()){
+									if(auto i = timerLookup.find(key); i != timerLookup.end()){
 										// Удаляем таймер из приоритетной очереди таймеров
-										__awh_heap__.erase(i->second);
+										timerHeap.erase(i->second);
 										// Удаляем таймер из списка активных таймеров
-										__awh_lookup__.erase(i);
+										timerLookup.erase(i);
 									}
 									// Вставляем новую версию и сохраняем итератор
-									auto [iter, inserted] = __awh_heap__.insert({tm.id, eid, (now + static_cast <uint64_t> (tm.delay))});
+									auto [iter, inserted] = timerHeap.insert({tm.id, eid, (now + static_cast <uint64_t> (tm.delay))});
 									// Если таймер был успешно вставлен
 									if(inserted)
 										// Обновляем список активных таймеров
-										__awh_lookup__[key] = iter;
+										timerLookup[key] = iter;
 								} break;
 							}
 						}
@@ -17036,18 +17036,18 @@ namespace timer {
 						// Формируем ключ таймера для поиска в списке активных таймеров
 						Key key{tm.id, eid};
 						// Ищем таймер в списке активных таймеров по ключу таймера
-						if(auto i = __awh_lookup__.find(key); i != __awh_lookup__.end()){
+						if(auto i = timerLookup.find(key); i != timerLookup.end()){
 							// Удаляем таймер из приоритетной очереди таймеров
-							__awh_heap__.erase(i->second);
+							timerHeap.erase(i->second);
 							// Удаляем таймер из списка активных таймеров
-							__awh_lookup__.erase(i);
+							timerLookup.erase(i);
 						}
 						// Вставляем новую версию и сохраняем итератор
-						auto [iter, inserted] = __awh_heap__.insert({tm.id, eid, (now + static_cast <uint64_t> (tm.delay))});
+						auto [iter, inserted] = timerHeap.insert({tm.id, eid, (now + static_cast <uint64_t> (tm.delay))});
 						// Если таймер был успешно вставлен
 						if(inserted)
 							// Обновляем список активных таймеров
-							__awh_lookup__[key] = iter;
+							timerLookup[key] = iter;
 					} break;
 				}
 			/**
@@ -17302,9 +17302,9 @@ namespace timer {
 				/**
 				 * Выгребаем истёкшие таймеры до исчерпания
 				 */
-				while(!__awh_heap__.empty() && (__awh_heap__.begin()->deadline <= moment)){
+				while(!timerHeap.empty() && (timerHeap.begin()->deadline <= moment)){
 					// Получаем таймер с наивысшим приоритетом (наименьшим сроком истечения)
-					auto i = __awh_heap__.begin();
+					auto i = timerHeap.begin();
 					/**
 					 * Извлекаем таймер из приоритетной очереди таймеров
 					 *
@@ -17316,11 +17316,11 @@ namespace timer {
 					 *       (`-Wredundant-move`)
 					 *
 					 */
-					auto node = __awh_heap__.extract(i);
+					auto node = timerHeap.extract(i);
 					// Забираем таймер из извлечённого узла
 					Timer timer = ::move(node.value());
 					// Удаляем таймер из списка активных таймеров
-					__awh_lookup__.erase({timer.id, timer.eid});
+					timerLookup.erase({timer.id, timer.eid});
 					// Выполняем поиск узла в глобальном списке узлов событий
 					auto j = ::__awh_nodes__.find(timer.eid);
 					// Если узел найден в куче
@@ -17940,19 +17940,19 @@ namespace timer {
 		 * @brief Бинарная куча по deadline
 		 *
 		 */
-		static vector <Timer> __awh_heap__;
+		static vector <Timer> timerHeap;
 
 		/**
 		 * @brief Карта чанков: индекс = (eid / AWH_CHUNK_EIDS_INTERNAL_TIMER)
 		 *
 		 */
-		static vector <unique_ptr <Chunk>> __awh_chunks__;
+		static vector <unique_ptr <Chunk>> timerChunks;
 
 		/**
 		 * @brief Пул освобождённых чанков (переиспользование)
 		 *
 		 */
-		static vector <unique_ptr <Chunk>> __awh_chunk_pool__;
+		static vector <unique_ptr <Chunk>> timerChunkPool;
 
 		// ─────────────────────────────────────────────────────────────
 		// Внутренние утилиты (не экспортируются)
@@ -17969,15 +17969,15 @@ namespace timer {
 			// Вычисляем индекс чанка для данного идентификатора события
 			const size_t index = (eid >> 10);
 			// Если индекс чанка превышает текущий размер вектора чанков, расширяем его
-			if(index >= __awh_chunks__.size())
+			if(index >= timerChunks.size())
 				// Расширяем вектор чанков до нужного размера, заполняя новые позиции nullptr
-				__awh_chunks__.resize(index + 1);
+				timerChunks.resize(index + 1);
 			// Получаем объект чанка для данного индекса
-			auto & chunk = __awh_chunks__[index];
+			auto & chunk = timerChunks[index];
 			// Если чанк для данного индекса не существует, создаём его
 			if(chunk == nullptr){
 				// Если пул чанков пуст, создаём новый чанк
-				if(__awh_chunk_pool__.empty()){
+				if(timerChunkPool.empty()){
 					// Создаём новый чанк для хранения информации о таймерах
 					chunk = make_unique <Chunk> ();
 					/**
@@ -17994,9 +17994,9 @@ namespace timer {
 				// Если пул чанков не пуст, переиспользуем чанк из пула
 				} else {
 					// Берём чанк из пула и добавляем его в список чанков
-					chunk = ::move(__awh_chunk_pool__.back());
+					chunk = ::move(timerChunkPool.back());
 					// Удаляем последний элемент из пула чанков, так как он теперь используется
-					__awh_chunk_pool__.pop_back();
+					timerChunkPool.pop_back();
 					/**
 					 * Перебираем все слоты в чанке
 					 */
@@ -18024,13 +18024,13 @@ namespace timer {
 			// Вычисляем индекс чанка для данного идентификатора события
 			const size_t index = (eid >> 10);
 			// Если индекс чанка меньше размера вектора чанков, проверяем его на возможность освобождения
-			if(index < __awh_chunks__.size()){
+			if(index < timerChunks.size()){
 				// Получаем объект чанка для данного индекса
-				auto & ptr = __awh_chunks__[index];
+				auto & ptr = timerChunks[index];
 				// Если чанк существует и в нём нет активных таймеров, освобождаем его
 				if((ptr != nullptr) && (ptr->count == 0))
 					// Добавляем чанк в пул для переиспользования
-					__awh_chunk_pool__.push_back(::move(ptr));
+					timerChunkPool.push_back(::move(ptr));
 			}
 		}
 
@@ -18042,11 +18042,11 @@ namespace timer {
 			/**
 			 * Перебираем все активные чанки
 			 */
-			for(auto & ptr : __awh_chunks__){
+			for(auto & ptr : timerChunks){
 				// Если чанк существует и в нём нет активных таймеров, освобождаем его
 				if((ptr != nullptr) && (ptr->count == 0))
 					// Добавляем чанк в пул для переиспользования
-					__awh_chunk_pool__.push_back(::move(ptr));
+					timerChunkPool.push_back(::move(ptr));
 			}
 		}
 
@@ -18061,11 +18061,11 @@ namespace timer {
 			// Вычисляем индекс чанка для данного идентификатора события
 			const size_t index = (timer.eid >> 10);
 			// Если индекс чанка превышает текущий размер вектора чанков, слот обновить нельзя
-			if(index >= __awh_chunks__.size())
+			if(index >= timerChunks.size())
 				// Выходим из функции
 				return;
 			// Получаем объект чанка для данного индекса
-			auto & ptr = __awh_chunks__[index];
+			auto & ptr = timerChunks[index];
 			// Если чанк для данного индекса не существует, слот обновить нельзя
 			if(ptr == nullptr)
 				// Выходим из функции
@@ -18083,10 +18083,10 @@ namespace timer {
 		 */
 		static void __swap_heap__(const int32_t a, const int32_t b) noexcept {
 			// Обмениваем два элемента в куче
-			::swap(__awh_heap__[a], __awh_heap__[b]);
+			::swap(timerHeap[a], timerHeap[b]);
 			// Синхронизируем индексы обоих таймеров в слотах чанков
-			__set_slot__(__awh_heap__[a], a);
-			__set_slot__(__awh_heap__[b], b);
+			__set_slot__(timerHeap[a], a);
+			__set_slot__(timerHeap[b], b);
 		}
 
 		/**
@@ -18112,7 +18112,7 @@ namespace timer {
 			 *          таблицу слотов и втрое по перемещениям элементов.
 			 *
 			 */
-			const Timer carried = __awh_heap__[index];
+			const Timer carried = timerHeap[index];
 			// Индексы ямы и родительского элемента
 			int32_t hole = index, parent = 0;
 			/**
@@ -18125,22 +18125,22 @@ namespace timer {
 				// Вычисляем индекс родительского элемента в куче
 				parent = ((hole - 1) / 2);
 				// Если дедлайн просеиваемого элемента не меньше дедлайна родительского, подъём завершается
-				if(!(carried.deadline < __awh_heap__[parent].deadline))
+				if(!(carried.deadline < timerHeap[parent].deadline))
 					// Выходим из цикла, так-как яма находится на правильной позиции в куче
 					break;
 				// Опускаем родительский элемент в яму
-				__awh_heap__[hole] = __awh_heap__[parent];
+				timerHeap[hole] = timerHeap[parent];
 				// Синхронизируем слот перемещённого элемента
-				__set_slot__(__awh_heap__[hole], hole);
+				__set_slot__(timerHeap[hole], hole);
 				// Переносим яму на место родителя
 				hole = parent;
 			}
 			// Если яма сдвинулась, укладываем просеиваемый элемент на её итоговое место
 			if(hole != index){
 				// Укладываем просеиваемый элемент в яму
-				__awh_heap__[hole] = carried;
+				timerHeap[hole] = carried;
 				// Синхронизируем слот уложенного элемента
-				__set_slot__(__awh_heap__[hole], hole);
+				__set_slot__(timerHeap[hole], hole);
 			}
 		}
 
@@ -18152,7 +18152,7 @@ namespace timer {
 		 */
 		static void __sift_down__(int32_t index) noexcept {
 			// Получаем размер кучи, который будет использоваться для определения границ при опускании элемента вниз по куче
-			const int32_t size = static_cast <int32_t> (__awh_heap__.size());
+			const int32_t size = static_cast <int32_t> (timerHeap.size());
 			// Если элемента с таким индексом в куче нет, опускать нечего
 			if((index < 0) || (index >= size))
 				// Выходим из функции
@@ -18164,7 +18164,7 @@ namespace timer {
 			 *          те же, что и при подъёме.
 			 *
 			 */
-			const Timer carried = __awh_heap__[index];
+			const Timer carried = timerHeap[index];
 			// Индексы ямы и выбранного потомка
 			int32_t hole = index, child = 0;
 			/**
@@ -18181,26 +18181,26 @@ namespace timer {
 					// Выходим из цикла, так-как яма достигла листа
 					break;
 				// Если правый потомок существует и имеет более ранний дедлайн, выбираем его
-				if(((child + 1) < size) && (__awh_heap__[child + 1].deadline < __awh_heap__[child].deadline))
+				if(((child + 1) < size) && (timerHeap[child + 1].deadline < timerHeap[child].deadline))
 					// Выбираем правого потомка, так-как он имеет более ранний дедлайн
 					child++;
 				// Если дедлайн выбранного потомка не раньше дедлайна просеиваемого элемента, опускание завершается
-				if(!(__awh_heap__[child].deadline < carried.deadline))
+				if(!(timerHeap[child].deadline < carried.deadline))
 					// Выходим из цикла, так-как яма находится на правильной позиции в куче
 					break;
 				// Поднимаем выбранного потомка в яму
-				__awh_heap__[hole] = __awh_heap__[child];
+				timerHeap[hole] = timerHeap[child];
 				// Синхронизируем слот перемещённого элемента
-				__set_slot__(__awh_heap__[hole], hole);
+				__set_slot__(timerHeap[hole], hole);
 				// Переносим яму на место потомка
 				hole = child;
 			}
 			// Если яма сдвинулась, укладываем просеиваемый элемент на её итоговое место
 			if(hole != index){
 				// Укладываем просеиваемый элемент в яму
-				__awh_heap__[hole] = carried;
+				timerHeap[hole] = carried;
 				// Синхронизируем слот уложенного элемента
-				__set_slot__(__awh_heap__[hole], hole);
+				__set_slot__(timerHeap[hole], hole);
 			}
 		}
 
@@ -18227,18 +18227,18 @@ namespace timer {
 			 *       эта выполнялась на каждое снятие срока чтения, то есть на каждый
 			 *       принятый пакет
 			 *
-			 * @note Отметка о взведённом сроке (`__awh_armed__`) при этом сохранена и
+			 * @note Отметка о взведённом сроке (`armedDeadline`) при этом сохранена и
 			 *       обслуживается: на ней держится отсечение повторных взводов, а
 			 *       снимается она наравне с прочим при снятии очереди
 			 *
 			 */
 			(void) rate;
 			// Если структура дедлайнов пуста, запоминать нечего
-			if(__awh_heap__.empty())
+			if(timerHeap.empty())
 				// Выходим из функции
 				return;
 			// Запоминаем ближайший срок истечения, на который взведён опрос
-			__awh_armed__ = __awh_heap__.begin()->deadline;
+			armedDeadline = timerHeap.begin()->deadline;
 			/**
 			 * Будим опрос, если новый срок наступает раньше того, до которого он спит
 			 *
@@ -18258,7 +18258,7 @@ namespace timer {
 				// Получаем срок, до которого опрос сейчас спит
 				const uint64_t sleeping = ::kernel::sleeping.load(memory_order_acquire);
 				// Если опрос спит и новый срок наступает раньше его пробуждения
-				if((sleeping > 0) && (__awh_armed__ < sleeping))
+				if((sleeping > 0) && (armedDeadline < sleeping))
 					// Прерываем ожидание: время его подлежит пересчёту
 					::kernel::kick();
 			}
@@ -18287,16 +18287,16 @@ namespace timer {
 		 */
 		static __AWH_INLINE__ void __rearm__(const event::rate_t rate) noexcept {
 			// Если дедлайнов нет вовсе, взводить ядро не на что
-			if(__awh_heap__.empty()){
+			if(timerHeap.empty()){
 				// Если очереди событий больше нет, снимаем запомненный срок истечения
 				if(::__awh_ep__ == net::invalid_socket_t)
 					// Сбрасываем запомненный срок истечения, так-как очереди событий больше нет
-					__awh_armed__ = UINT64_MAX;
+					armedDeadline = UINT64_MAX;
 				// Выходим из функции, так-как взводить нечего
 				return;
 			}
 			// Если ядро уже взведено ровно на ближайший дедлайн, обращаться к нему не нужно
-			if(__awh_heap__[0].deadline == __awh_armed__)
+			if(timerHeap[0].deadline == armedDeadline)
 				// Выходим из функции, так-как ближайший дедлайн не изменился
 				return;
 			// Перезапускаем таймер ядра операционной системы
@@ -18315,7 +18315,7 @@ namespace timer {
 		 */
 		[[maybe_unused]] static bool empty() noexcept {
 			// Проверяем, пуста ли очередь таймеров
-			return __awh_heap__.empty();
+			return timerHeap.empty();
 		}
 
 		/**
@@ -18326,7 +18326,7 @@ namespace timer {
 		 */
 		[[maybe_unused]] static size_t size() noexcept {
 			// Получаем количество активных таймеров в очереди таймеров
-			return __awh_heap__.size();
+			return timerHeap.size();
 		}
 
 		/**
@@ -18335,9 +18335,9 @@ namespace timer {
 		 */
 		static void init() noexcept {
 			// Выделяем память под пиковую нагрузку
-			__awh_heap__.reserve(AWH_HEAP_SIZE_INTERNAL_TIMER);
+			timerHeap.reserve(AWH_HEAP_SIZE_INTERNAL_TIMER);
 			// Выделяем память под ~256k уникальных идентификаторов событий
-			__awh_chunks__.reserve(AWH_BATCH_SIZE_INTERNAL_TIMER);
+			timerChunks.reserve(AWH_BATCH_SIZE_INTERNAL_TIMER);
 		}
 
 		/**
@@ -18346,13 +18346,13 @@ namespace timer {
 		 */
 		static void clear() noexcept {
 			// Очищаем очередь таймеров
-			__awh_heap__.clear();
+			timerHeap.clear();
 			// Очищаем карту активных чанков
-			__awh_chunks__.clear();
+			timerChunks.clear();
 			// Очищаем пул чанков, удаляя все объекты чанков и освобождая память, возвращая её операционной системе
-			__awh_chunk_pool__.clear();
+			timerChunkPool.clear();
 			// Снимаем запомненный срок истечения, так-как взводить теперь нечего
-			__awh_armed__ = UINT64_MAX;
+			armedDeadline = UINT64_MAX;
 		}
 
 		/**
@@ -18366,7 +18366,7 @@ namespace timer {
 		 */
 		static void disarm() noexcept {
 			// Снимаем запомненный срок истечения, так-как таймер ядра операционной системы уже сработал
-			__awh_armed__ = UINT64_MAX;
+			armedDeadline = UINT64_MAX;
 		}
 
 		/**
@@ -18390,7 +18390,7 @@ namespace timer {
 		 */
 		static void shrink() noexcept {
 			// Очищаем пул чанков, удаляя все объекты чанков и освобождая память, возвращая её операционной системе
-			__awh_chunk_pool__.clear();
+			timerChunkPool.clear();
 		}
 
 		/**
@@ -18401,7 +18401,7 @@ namespace timer {
 		 */
 		static uint64_t deadline() noexcept {
 			// Возвращаем дедлайн ближайшего таймера, если куча пуста, возвращаем UINT64_MAX для обозначения отсутствия таймеров
-			return (__awh_heap__.empty() ? UINT64_MAX : __awh_heap__[0].deadline);
+			return (timerHeap.empty() ? UINT64_MAX : timerHeap[0].deadline);
 		}
 
 		/**
@@ -18417,14 +18417,14 @@ namespace timer {
 				// Вычисляем индекс чанка для данного идентификатора события
 				const size_t index = (eid >> 10);
 				// Если индекс чанка превышает текущий размер вектора чанков, таймер для данного события не существует
-				if(index >= __awh_chunks__.size()){
+				if(index >= timerChunks.size()){
 					// Снимаем локальный статус таймаута
 					tm.status = event::status_t::NONE;
 					// Выходим из функции, так-как отменять нечего
 					return;
 				}
 				// Получаем объект чанка для данного индекса
-				auto & ptr = __awh_chunks__[index];
+				auto & ptr = timerChunks[index];
 				// Если чанк для данного индекса не существует, таймер для данного события не существует
 				if(ptr == nullptr){
 					// Снимаем локальный статус таймаута
@@ -18444,7 +18444,7 @@ namespace timer {
 					return;
 				}
 				// Если индекс в куче повреждён, восстанавливаем слот и снимаем статус
-				if((idx < 0) || (static_cast <size_t> (idx) >= __awh_heap__.size())){
+				if((idx < 0) || (static_cast <size_t> (idx) >= timerHeap.size())){
 					// Сбрасываем повреждённый слот
 					ptr->slots[offset][tm.id] = -1;
 					// Снимаем локальный статус таймаута
@@ -18455,15 +18455,15 @@ namespace timer {
 				// Снимаем статус таймаута (отключаем таймер)
 				tm.status = event::status_t::NONE;
 				// Запоминаем остаток снимаемого срока, чтобы ожидание можно было продолжить
-				__remember__(tm.id, eid, __awh_heap__[idx].deadline);
+				__remember__(tm.id, eid, timerHeap[idx].deadline);
 				// Получаем индекс последнего элемента в куче, который будет использоваться для замены удаляемого элемента
-				const int32_t last = (static_cast <int32_t> (__awh_heap__.size()) - 1);
+				const int32_t last = (static_cast <int32_t> (timerHeap.size()) - 1);
 				// Если удаляемый элемент не является последним, обмениваем его с последним элементом кучи
 				if(idx != last)
 					// Обмениваем элементы и синхронизируем слоты lookup
 					__swap_heap__(idx, last);
 				// Удаляем последний элемент из кучи
-				__awh_heap__.pop_back();
+				timerHeap.pop_back();
 				// Устанавливаем значение слота в чанке для данного идентификатора таймера и смещения внутри чанка в -1, что означает отсутствие таймера
 				ptr->slots[offset][tm.id] = -1;
 				// Уменьшаем счётчик активных таймеров в чанке, так-как мы удалили таймер
@@ -18515,11 +18515,11 @@ namespace timer {
 			// Вычисляем индекс чанка для данного идентификатора события
 			const size_t index = (eid >> 10);
 			// Если индекс чанка превышает текущий размер вектора чанков
-			if(index >= __awh_chunks__.size())
+			if(index >= timerChunks.size())
 				// Выводим отрицательный результат
 				return false;
 			// Получаем объект чанка для данного индекса
-			auto & ptr = __awh_chunks__[index];
+			auto & ptr = timerChunks[index];
 			// Если чанк для данного индекса не существует
 			if(ptr == nullptr)
 				// Выводим отрицательный результат
@@ -18529,15 +18529,15 @@ namespace timer {
 			// Получаем индекс таймера в куче
 			const int32_t idx = ptr->slots[offset][tm.id];
 			// Если индекс таймера в куче недействителен
-			if((idx < 0) || (static_cast <size_t> (idx) >= __awh_heap__.size()))
+			if((idx < 0) || (static_cast <size_t> (idx) >= timerHeap.size()))
 				// Выводим отрицательный результат
 				return false;
 			// Запоминаем прежний дедлайн перевзводимого таймера
-			const uint64_t previous = __awh_heap__[idx].deadline;
+			const uint64_t previous = timerHeap[idx].deadline;
 			// Вычисляем сдвинутый дедлайн таймера
 			const uint64_t deadline = (::timer::now() + static_cast <uint64_t> (tm.delay));
 			// Устанавливаем сдвинутый дедлайн прямо на месте
-			__awh_heap__[idx].deadline = deadline;
+			timerHeap[idx].deadline = deadline;
 			// Если дедлайн приблизился, элемент поднимается вверх по куче
 			if(deadline < previous)
 				// Выполняем подъём элемента вверх по куче
@@ -18709,7 +18709,7 @@ namespace timer {
 									// Если индекс таймера в куче не равен -1, таймер уже существует, и нам нужно обновить его дедлайн
 									if(index != -1){
 										// Таймер уже существует: обновляем дедлайн
-										Timer & timer = __awh_heap__[index];
+										Timer & timer = timerHeap[index];
 										// Сохраняем старый дедлайн для оптимизации перестройки кучи
 										const uint64_t old = timer.deadline;
 										// Обновляем дедлайн таймера на новый рассчитанный дедлайн
@@ -18731,9 +18731,9 @@ namespace timer {
 									// Если индекс таймера в куче равен -1, таймер не существует, и нам нужно создать новый таймер
 									} else {
 										// Добавляем новый таймер в кучу с заданным идентификатором таймера
-										__awh_heap__.push_back({tm.id, eid, deadline});
+										timerHeap.push_back({tm.id, eid, deadline});
 										// Получаем индекс нового таймера в куче, который будет использоваться для обновления слота в чанке
-										index = static_cast <int32_t> (__awh_heap__.size() - 1);
+										index = static_cast <int32_t> (timerHeap.size() - 1);
 										// Увеличиваем счётчик активных таймеров в чанке, так-как мы добавили новый таймер
 										chunk->count++;
 										// Выполняем подъём элемента вверх по куче для восстановления свойства кучи после добавления нового таймера
@@ -18762,7 +18762,7 @@ namespace timer {
 						// Если индекс таймера в куче не равен -1, таймер уже существует, и нам нужно обновить его дедлайн
 						if(index != -1){
 							// Таймер уже существует: обновляем дедлайн
-							Timer & timer = __awh_heap__[index];
+							Timer & timer = timerHeap[index];
 							// Сохраняем старый дедлайн для оптимизации перестройки кучи
 							const uint64_t old = timer.deadline;
 							// Обновляем дедлайн таймера на новый рассчитанный дедлайн
@@ -18784,9 +18784,9 @@ namespace timer {
 						// Если индекс таймера в куче равен -1, таймер не существует, и нам нужно создать новый таймер
 						} else {
 							// Добавляем новый таймер в кучу с заданным идентификатором таймера
-							__awh_heap__.push_back({tm.id, eid, deadline});
+							timerHeap.push_back({tm.id, eid, deadline});
 							// Получаем индекс нового таймера в куче, который будет использоваться для обновления слота в чанке
-							index = static_cast <int32_t> (__awh_heap__.size() - 1);
+							index = static_cast <int32_t> (timerHeap.size() - 1);
 							// Увеличиваем счётчик активных таймеров в чанке, так-как мы добавили новый таймер
 							chunk->count++;
 							// Выполняем подъём элемента вверх по куче для восстановления свойства кучи после добавления нового таймера
@@ -19046,25 +19046,25 @@ namespace timer {
 				/**
 				 * Выгребаем истёкшие таймеры до исчерпания
 				 */
-				while(!__awh_heap__.empty() && (__awh_heap__[0].deadline <= moment)){
+				while(!timerHeap.empty() && (timerHeap[0].deadline <= moment)){
 					// Извлекаем таймер с истёкшим дедлайном из кучи
-					Timer timer = ::move(__awh_heap__[0]);
+					Timer timer = ::move(timerHeap[0]);
 					// Вычисляем индекс чанка для данного идентификатора события
 					index = (timer.eid >> 10);
 					// Вычисляем смещение внутри чанка для данного идентификатора события
 					offset = (timer.eid & (AWH_CHUNK_EIDS_INTERNAL_TIMER - 1));
 					// Получаем индекс последнего элемента в куче, который будет использоваться для замены удаляемого элемента
-					const int32_t last = (static_cast <int32_t> (__awh_heap__.size()) - 1);
+					const int32_t last = (static_cast <int32_t> (timerHeap.size()) - 1);
 					// Если в куче больше одного элемента, заменяем корень последним элементом
 					if(last > 0){
 						// Обмениваем корень с последним элементом и синхронизируем слоты lookup
 						__swap_heap__(0, last);
 						// Удаляем последний элемент из кучи
-						__awh_heap__.pop_back();
+						timerHeap.pop_back();
 						// Восстанавливаем свойство кучи после замены корня
 						__sift_down__(0);
 					// Если в куче остался единственный элемент, удаляем последний элемент из кучи
-					} else __awh_heap__.pop_back();
+					} else timerHeap.pop_back();
 					/**
 					 * Снимаем сработавший таймер с учёта в чанке
 					 *
@@ -19081,11 +19081,11 @@ namespace timer {
 					 *       при двух и более таймерах - обмена при единственном не бывает
 					 *
 					 */
-					if((index < __awh_chunks__.size()) && (__awh_chunks__[index] != nullptr)){
+					if((index < timerChunks.size()) && (timerChunks[index] != nullptr)){
 						// Устанавливаем значение слота в чанке для данного идентификатора таймера и смещения внутри чанка в -1, что означает отсутствие таймера
-						__awh_chunks__[index]->slots[offset][timer.id] = -1;
+						timerChunks[index]->slots[offset][timer.id] = -1;
 						// Уменьшаем счётчик активных таймеров в чанке, так-как мы удалили таймер
-						__awh_chunks__[index]->count--;
+						timerChunks[index]->count--;
 					}
 					// Выполняем поиск узла в глобальном списке узлов событий
 					auto i = ::__awh_nodes__.find(timer.eid);
@@ -25934,7 +25934,7 @@ namespace io {
 												// Указатель на данные в очереди
 												const void * chunk = nullptr;
 												// Если очередь содержит данные, а подать отправку не удалось
-												if(peer->transfer.queue.front(&chunk, length) && !::drain::__awh_submit__(peer->transfer.fd, chunk, length)){
+												if(peer->transfer.queue.front(&chunk, length) && !::drain::submitSend(peer->transfer.fd, chunk, length)){
 													// Отмечаем активность записи для обработки остатка очереди
 													peer->activity |= ::activity::WRITE;
 													// Передаём отправку обработчику, который учитывает её результат
@@ -27555,7 +27555,7 @@ namespace io {
 												// Указатель на данные в очереди
 												const void * chunk = nullptr;
 												// Если очередь содержит данные, а подать отправку не удалось
-												if(client->transfer.queue.front(&chunk, length) && !::drain::__awh_submit__(client->transfer.fd, chunk, length)){
+												if(client->transfer.queue.front(&chunk, length) && !::drain::submitSend(client->transfer.fd, chunk, length)){
 													// Отмечаем активность записи для обработки остатка очереди
 													client->activity |= ::activity::WRITE;
 													// Передаём отправку обработчику, который учитывает её результат
@@ -28864,9 +28864,9 @@ namespace io {
 	 */
 	static constexpr size_t __AWH_SEND_BUDGET__ = 0x40000;
 	// Поколение внешнего опроса текущего потока
-	static thread_local uint64_t __awh_write_cycle__ = 0;
+	static thread_local uint64_t writeCycleCounter = 0;
 	// Признак выполняющегося внешнего опроса текущего потока
-	static thread_local bool __awh_write_poll__ = false;
+	static thread_local bool writePollGuard = false;
 	/**
 	 * @brief Структура охранника поколения прямой записи
 	 *
@@ -28882,13 +28882,13 @@ namespace io {
 		 * @brief Конструктор
 		 *
 		 */
-		explicit Write_Poll_Guard() noexcept : owner(!::io::__awh_write_poll__) {
+		explicit Write_Poll_Guard() noexcept : owner(!::io::writePollGuard) {
 			// Новое поколение заводит только внешний заход
 			if(this->owner){
 				// Отмечаем внешний заход до исполнения вложенных вызовов
-				::io::__awh_write_poll__ = true;
+				::io::writePollGuard = true;
 				// Начинаем новое поколение бюджета
-				::io::__awh_write_cycle__++;
+				::io::writeCycleCounter++;
 			}
 		}
 		/**
@@ -28899,7 +28899,7 @@ namespace io {
 			// Вложенный заход не снимает чужой маркер
 			if(this->owner)
 				// Разрешаем новое поколение следующему внешнему опросу
-				::io::__awh_write_poll__ = false;
+				::io::writePollGuard = false;
 		}
 	} write_poll_guard_t;
 	/**
@@ -28910,7 +28910,7 @@ namespace io {
 	 * @return       признак применения бюджета
 	 *
 	 */
-	static bool __awh_budgeted__(::io::client_t * client, const size_t size) noexcept {
+	static bool withinBudget(::io::client_t * client, const size_t size) noexcept {
 		// Короткая порция не расходует бюджет и не требует проверки потока
 		if(size <= ::drain::INLINE_LIMIT)
 			// Сохраняем прежний выбор пути
@@ -28924,9 +28924,9 @@ namespace io {
 			// Сохраняем прежнюю обработку остальных режимов
 			return false;
 		// Начинаем бюджет узла лениво, без обхода списка событий
-		if(client->writeCycle != ::io::__awh_write_cycle__){
+		if(client->writeCycle != ::io::writeCycleCounter){
 			// Запоминаем поколение опроса
-			client->writeCycle = ::io::__awh_write_cycle__;
+			client->writeCycle = ::io::writeCycleCounter;
 			// Обнуляем использованный бюджет
 			client->writeBytes = 0;
 		}
@@ -30310,7 +30310,7 @@ namespace io {
 									// Указатель на данные в очереди
 									const void * chunk = nullptr;
 									// Если очередь содержит данные, а подать отправку не удалось
-									if(peer->transfer.queue.front(&chunk, length) && !::drain::__awh_submit__(peer->transfer.fd, chunk, length)){
+									if(peer->transfer.queue.front(&chunk, length) && !::drain::submitSend(peer->transfer.fd, chunk, length)){
 										// Отмечаем активность записи для обработки остатка очереди
 										peer->activity |= ::activity::WRITE;
 										// Передаём отправку обработчику, который учитывает её результат
@@ -33554,7 +33554,7 @@ namespace io {
 					// Если событие является неблокирующим
 					if(client->state.options & event::options::NO_IO_BLOCK){
 						// Проверяем бюджет крупной прямой записи этого клиента
-						const bool budgeted = ::io::__awh_budgeted__(client, size);
+						const bool budgeted = ::io::withinBudget(client, size);
 						/**
 						 * Если очередь передачи данных пустая и родной путь неприменим
 						 *
@@ -34006,7 +34006,7 @@ namespace io {
 									// Указатель на данные в очереди
 									const void * chunk = nullptr;
 									// Если очередь содержит данные, а подать отправку не удалось
-									if(client->transfer.queue.front(&chunk, length) && !::drain::__awh_submit__(client->transfer.fd, chunk, length)){
+									if(client->transfer.queue.front(&chunk, length) && !::drain::submitSend(client->transfer.fd, chunk, length)){
 										// Отмечаем активность записи для обработки остатка очереди
 										client->activity |= ::activity::WRITE;
 										// Передаём отправку обработчику, который учитывает её результат
@@ -80970,25 +80970,25 @@ bool awh::engine::io::poll(const int32_t timeout) noexcept {
 			 */
 			::timer::release();
 			// Запоминаем наличие записей до обработки функций обратного вызова
-			const bool originReady = !::originout::__awh_waiting__.empty();
+			const bool originReady = !::originout::waitingSessions.empty();
 			// Если сессии общего сокета ожидают записи
 			if(originReady){
 				// Создаём отдельную пачку без указателей на узлы
 				vector <pair <event::id_t, uint64_t>> ready;
 				// Отделяем пачку от записей, добавляемых функциями обратного вызова
-				ready.swap(::originout::__awh_waiting__);
+				ready.swap(::originout::waitingSessions);
 				/**
 				 * Обрабатываем каждую запись не более одного раза за пачку
 				 */
 				for(const auto & item : ready){
 					// Находим действующее поколение записи
-					auto pending = ::originout::__awh_pending__.find(item.first);
+					auto pending = ::originout::pendingSessions.find(item.first);
 					// Если запись отменена либо сессия уже взведена повторно
-					if((pending == ::originout::__awh_pending__.end()) || (pending->second != item.second))
+					if((pending == ::originout::pendingSessions.end()) || (pending->second != item.second))
 						// Пропускаем устаревшую запись
 						continue;
 					// Снимаем одноразовую запись до вызова обработчика
-					::originout::__awh_pending__.erase(pending);
+					::originout::pendingSessions.erase(pending);
 					// Заново находим узел после возможного уничтожения из предыдущего обработчика
 					auto i = ::__awh_nodes__.find(item.first);
 					// Если узел отсутствует, уничтожен либо не является сессией
@@ -81023,7 +81023,7 @@ bool awh::engine::io::poll(const int32_t timeout) noexcept {
 			// Если обработаны отложенные записи сессий
 			if(originReady){
 				// Если повторных записей не осталось
-				if(::originout::__awh_waiting__.empty())
+				if(::originout::waitingSessions.empty())
 					// Возвращаем управление после уже выполненной работы
 					wait = 0;
 			}
@@ -81193,7 +81193,7 @@ bool awh::engine::io::poll(const int32_t timeout) noexcept {
 					wait = ((wait < 0) ? 1 : ((wait > 1) ? 1 : wait));
 			}
 			// Если записи сессий остались либо появились при фиксации изменений
-			if(!::originout::__awh_waiting__.empty() && (wait != 0))
+			if(!::originout::waitingSessions.empty() && (wait != 0))
 				// Ограничиваем ожидание повторной попытки без непрерывного вращения
 				wait = ((wait < 0) ? 1 : ((wait > 1) ? 1 : wait));
 			/**

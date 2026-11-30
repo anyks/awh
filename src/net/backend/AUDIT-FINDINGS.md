@@ -1005,7 +1005,7 @@ Event Ports 19, io_uring 17.
 |---|---|---|
 | io_uring | `fetched`, `sent`, `registry` | `fetched` НЕ снимался — исправлено; прочие снимаются |
 | epoll | `registry` | снимается |
-| Event Ports | `__awh_wanted__`, `__awh_watches__` | снимаются |
+| Event Ports | `wantedSockets`, `watches` | снимаются |
 | kqueue | — | таких хранилищ нет |
 
 Занятно, что очередь ОТПРАВКИ на кольце снималась исправно (`drain::reset`), а
@@ -1415,7 +1415,7 @@ OpenIndiana 217.x, FreeBSD 212.8x, NetBSD 212.8x, OpenBSD 174.2x.
 | движок | где счёт | снимался | вывод |
 |---|---|---|---|
 | kqueue | `::local::unknown`, переменная процесса | **НИГДЕ** | дефект, исправлен |
-| Event Ports | `::events::__awh_unknown__` и `__awh_deferred_assoc__` | **НИГДЕ** | дефект, исправлен |
+| Event Ports | `::events::unknownSockets` и `::events::deferredAssoc` | **НИГДЕ** | дефект, исправлен |
 | epoll | внутри записи о дескрипторе (`state.unknown`) | вместе с записью | **устройство верное, изъяна нет** |
 | io_uring | счёта нет вовсе | - | по устройству, см. ниже |
 

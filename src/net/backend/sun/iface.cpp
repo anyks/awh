@@ -1393,7 +1393,7 @@ namespace iface {
 	 * @brief Перечень связей, розданных туннелям этого процесса
 	 *
 	 */
-	static std::set <string> __awh_iface_tunnel_taken__;
+	static std::set <string> tunnelTaken;
 	
 	/**
 	 * @brief Шаблон структуры состояния блокировок, погашенное при заведении
@@ -1442,7 +1442,7 @@ namespace iface {
 	 *          ветвление, и оно же умеет блокировки отключать
 	 *
 	 */
-	static muted_state_t <std::mutex> __awh_iface_tunnel_lock__;
+	static muted_state_t <std::mutex> tunnelLock;
 	/**
 	 * @brief Режим безопасности работы потоков
 	 *
@@ -1450,7 +1450,7 @@ namespace iface {
 	 *       как это сделано у записей об адресах с выходом во внешнюю сеть
 	 *
 	 */
-	static event::mode_t __awh_iface_tunnel_safety__ = event::mode_t::DISABLED;
+	static event::mode_t tunnelSafety = event::mode_t::DISABLED;
 
 	/**
 	 * @brief Функция занятия связи в учёте процесса
@@ -1461,9 +1461,9 @@ namespace iface {
 	 */
 	static __AWH_INLINE__ bool occupy(const string & name) noexcept {
 		// Выполняем блокировку перечня розданных связей
-		const locker_t <> lock(::iface::__awh_iface_tunnel_lock__);
+		const locker_t <> lock(::iface::tunnelLock);
 		// Выводим признак того, что связь прежде роздана не была
-		return ::iface::__awh_iface_tunnel_taken__.emplace(name).second;
+		return ::iface::tunnelTaken.emplace(name).second;
 	}
 	/**
 	 * @brief Функция освобождения связи в учёте процесса
@@ -1473,9 +1473,9 @@ namespace iface {
 	 */
 	static __AWH_INLINE__ void release(const string & name) noexcept {
 		// Выполняем блокировку перечня розданных связей
-		const locker_t <> lock(::iface::__awh_iface_tunnel_lock__);
+		const locker_t <> lock(::iface::tunnelLock);
 		// Освобождаем связь в перечне розданных
-		::iface::__awh_iface_tunnel_taken__.erase(name);
+		::iface::tunnelTaken.erase(name);
 	}
 	/**
 	 * @brief Функция открытия устройства переноса данных туннеля
@@ -3966,7 +3966,7 @@ bool awh::eth::iface::configure(string_view name, const net::addr_t * ip, const 
  */
 void awh::eth::iface::threadSafety(const bool mode) noexcept {
 	// Устанавливаем режим безопасности потоков
-	::iface::__awh_iface_tunnel_safety__ = (mode ? event::mode_t::ENABLED : event::mode_t::DISABLED);
+	::iface::tunnelSafety = (mode ? event::mode_t::ENABLED : event::mode_t::DISABLED);
 	// Активируем работу мьютекса блокировки потока при работе с учётом розданных связей
-	::iface::__awh_iface_tunnel_lock__.enabled = (::iface::__awh_iface_tunnel_safety__ == event::mode_t::ENABLED);
+	::iface::tunnelLock.enabled = (::iface::tunnelSafety == event::mode_t::ENABLED);
 }
