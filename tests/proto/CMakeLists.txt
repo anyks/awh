@@ -155,6 +155,7 @@ if (${GTest_FOUND})
                 http/proxy/server_forward_facade.cpp
                 http/proxy/server_tunnel_tls.cpp
                 http/proxy/server_upstream.cpp
+                http/proxy/server_h2.cpp
             )
         # Если не нужно собрать тесты для подмодуля клиента HTTP-прокси
         else()

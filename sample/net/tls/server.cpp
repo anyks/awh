@@ -260,13 +260,13 @@ int32_t main(){
 				}
 			});
 			// Устанавливаем функцию обратного вызова на принятие события
-			engine::io::on(eid, static_cast <engine::callback::accept_t> ([cts, &fgp](const event::id_t sid, const event::id_t cid) noexcept -> void {
+			engine::io::on(eid, static_cast <engine::callback::accept_t> ([cts](const event::id_t sid, const event::id_t cid) noexcept -> void {
 				// Записываем в лог сообщение о принятии события
 				log::print("Событие принято: ID=%u, Клиентский ID=%u", log::flag_t::INFO, sid, cid);
 				// Создаём идентификатор транспортного уровня DTLS
 				tls::coder::id_t ctl = tls::coder::transport(cts);
 				// Регистрируем функцию обратного вызова на получение снимка браузера приславшего ClientHello
-				tls::coder::on(ctl, [&fgp](const tls::coder::id_t id, const nts::fingerprint::profile_t & browser) noexcept -> void {
+				tls::coder::on(ctl, [](const tls::coder::id_t id, const nts::fingerprint::profile_t & browser) noexcept -> void {
 					// Записываем в лог информацию о браузере, который прислал ClientHello
 					// Текст профиля отпечатка
 					string text = "";

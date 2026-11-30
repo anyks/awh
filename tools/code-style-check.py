@@ -410,7 +410,8 @@ def anon_ns_lines(lines):
     in_block = False
     for n, raw in enumerate(lines, 1):
         code, in_block = strip_comments_strings(raw.rstrip("\n"), in_block)
-        if 'anon' in stack:
+        namespaces = [entry for entry in stack if entry in ("anon", "named")]
+        if namespaces and namespaces[-1] == "anon":
             held.add(n)
         delta = code.count("{") - code.count("}")
         if delta > 0:

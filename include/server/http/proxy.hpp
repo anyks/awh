@@ -49,6 +49,7 @@
 #include "../../unit/client.hpp"
 #include "../../client/client.hpp"
 #include "../../proto/http/proxy/server.hpp"
+#include "../../proto/http/parser/http2/http.hpp"
 
 /**
  * \~russian
@@ -138,48 +139,177 @@ namespace awh {
 				} callbacks_t;
 				/**
 				 * \~russian
-				 * @brief Структура для хранения информации о пирах
+				 * @brief Структура состояния одного запроса прокси-сервера
 				 *
-				 * @details Пир — это удалённый клиент, подключившийся к прокси-серверу. Каждый пир
-				 *          владеет собственным экземпляром протокольного модуля: разбор запросов и
-				 *          сборка ответов ведутся независимо по каждому соединению.
+				 * @details Объединяет состояние протокольного модуля HTTP/1.x и исходящего
+				 *          соединения. HTTP/1.x использует экземпляр в пире, HTTP/2 — отдельный
+				 *          экземпляр на каждый поток.
 				 *
 				 * \~english
-				 * @brief Structure for storing the information about peers
+				 * @brief Structure of the state of a single proxy server request
 				 *
-				 * @details A peer is a remote client connected to the proxy server. Each peer
-				 *          owns its own instance of the protocol module: the parsing of requests and
-				 *          the assembly of answers are conducted independently per each connection.
+				 * @details Joins the HTTP/1.x protocol module state and the outgoing connection.
+				 *          HTTP/1.x uses an instance in the peer, HTTP/2 uses a separate instance
+				 *          for each stream.
 				 *
 				 * \~
 				 */
-				typedef struct __AWH_SHARED_EXPORT__ Peer {
-					// Признак выдачи ответа через вышестоящий прокси клиенту пира
-					bool upAnswer;
-					// Признак пересылки запроса через вышестоящий HTTP-прокси (режим FORWARD)
+				typedef struct __AWH_SHARED_EXPORT__ Request {
+					// Признак пересылки запроса через вышестоящий HTTP-прокси
 					bool upForward;
 					// Признак кадрирования тела ответа вышестоящего прокси механизмом chunked
 					bool upChunked;
+					// Признак выдачи ответа через вышестоящий прокси клиенту пира
+					bool upResponse;
 					// Порт адресата
 					uint16_t port;
 					// Идентификатор события исходящего клиента к целевому узлу
 					event::id_t eid;
 					// Идентификатор DNS-резолвера
 					unit::dns_t::id_t did;
-					// Контекст обмена текущего запроса пира
+					// Контекст обмена текущего запроса
 					http::proxy::server_t::ctx_t ctx;
-					// Имя узла адресата (FQDN либо литерал IP)
+					// Имя узла адресата
 					string host;
 					// Трейлеры ответа вышестоящего прокси в проводном представлении
 					string upTrailers;
-					// Буфер накопления входящих данных пира
+					// Буфер ранних данных туннеля
 					vector <uint8_t> rx;
-					// Фасад клиента вышестоящего прокси (SOCKS5 либо HTTP)
+					// Фасад клиента вышестоящего прокси
 					unique_ptr <client_t> upstream;
 					// Объект DNS-резолвера соединения через вышестоящий прокси
 					unique_ptr <unit::dns_t> resolver;
-					// Протокольный модуль обслуживания соединения пира
+					// Протокольный модуль обслуживания запроса
 					unique_ptr <http::proxy::server_t> module;
+					/**
+					 * \~russian
+					 * @brief Конструктор
+					 *
+					 * \~english
+					 * @brief Constructor
+					 *
+					 * \~
+					 */
+					explicit Request() noexcept;
+				} request_t;
+				/**
+				 * \~russian
+				 * @brief Структура для хранения информации о пирах
+				 *
+				 * @details Пир — это удалённый клиент, подключившийся к прокси-серверу. Каждый пир
+				 *          владеет состоянием HTTP/1.x и адаптером HTTP/2; разбор запросов и
+				 *          сборка ответов ведутся независимо по каждому соединению.
+				 *
+				 * \~english
+				 * @brief Structure for storing the information about peers
+				 *
+				 * @details A peer is a remote client connected to the proxy server. Each peer
+				 *          owns the HTTP/1.x state and the HTTP/2 adapter; request parsing and
+				 *          answer assembly are conducted independently per each connection.
+				 *
+				 * \~
+				 */
+				typedef struct __AWH_SHARED_EXPORT__ Peer : request_t {
+					/**
+					 * \~russian
+					 * @brief Структура состояния буфера DATA
+					 *
+					 * \~english
+					 * @brief Structure of the DATA buffer state
+					 *
+					 * \~
+					 */
+					typedef struct __AWH_SHARED_EXPORT__ TX {
+						// Признак завершения потока после выдачи буфера DATA
+						bool end;
+						// Признак сброса потока после выдачи буфера DATA
+						bool reset;
+						// Признак повторной передачи после реентерабельного сигнала writable
+						bool wakeup;
+						// Признак активной передачи буфера DATA
+						bool sending;
+						/**
+						 * \~russian
+						 * @brief Конструктор
+						 *
+						 * \~english
+						 * @brief Constructor
+						 *
+						 * \~
+						 */
+						explicit TX() noexcept;
+					} tx_t;
+					/**
+					 * \~russian
+					 * @brief Структура состояния отдельного потока HTTP/2
+					 *
+					 * \~english
+					 * @brief Structure of the state of a separate HTTP/2 stream
+					 *
+					 * \~
+					 */
+					typedef struct __AWH_SHARED_EXPORT__ H2_Stream : request_t {
+						// Объект состояния буфера DATA
+						tx_t tx;
+						// Поток переключён в туннельный обмен
+						bool tunnel;
+						// Признак приостановки исходящего соединения из-за backpressure
+						bool paused;
+						// Поток получил событие begin
+						bool started;
+						// Поток ожидает безопасного разрушения
+						bool retired;
+						// Ответ HEADERS уже выдан
+						bool answered;
+						// Запрос передан протокольному модулю HTTP/1.x
+						bool submitted;
+						// Клиент завершил поток
+						bool endStream;
+						// Идентификатор потока HTTP/2
+						uint32_t sid;
+						// Путь запроса HTTP/2
+						string path;
+						// Тело запроса, собранное из DATA-кадров
+						string body;
+						// Метод запроса в проводном представлении
+						string method;
+						// Схема запроса HTTP/2
+						string scheme;
+						// Протокол расширенного CONNECT RFC 8441
+						string protocol;
+						// Полномочия запроса HTTP/2
+						string authority;
+						// Буфер данных, ожидающих отправки кадром DATA
+						string dataQueue;
+						// Ранние данные туннеля до выдачи ответа
+						string earlyTunnel;
+						// Заголовки запроса в проводном представлении
+						vector <http::h2::hpack::field_t> headers;
+						/**
+						 * \~russian
+						 * @brief Конструктор
+						 *
+						 * \~english
+						 * @brief Constructor
+						 *
+						 * \~
+						 */
+						explicit H2_Stream() noexcept;
+					} h2_stream_t;
+					// Признак обмена с клиентом по протоколу HTTP/2
+					bool active;
+					// Признак ошибки отправки исходящих кадров HTTP/2
+					bool failed;
+					// Признак определения протокола подключившегося клиента
+					bool checked;
+					// Идентификатор активного потока HTTP/2
+					uint32_t sid;
+					// Буфер накопления преамбулы соединения HTTP/2
+					string preface;
+					// Парсер сессии HTTP/2 для пира
+					unique_ptr <http::parser_http2_t> parser;
+					// Состояния потоков HTTP/2 по идентификаторам
+					unordered_map <uint32_t, h2_stream_t> streams;
 					/**
 					 * \~russian
 					 * @brief Конструктор
@@ -220,30 +350,36 @@ namespace awh {
 				string _upstreamPass;
 			private:
 				// Список выведенных из работы клиентов вышестоящих прокси, ожидающих безопасного разрушения
-				vector <peer_t> _retired;
+				vector <request_t> _retired;
+			private:
+				// Состояния потоков HTTP/2, ожидающие безопасного разрушения
+				vector <peer_t::h2_stream_t> _retiredStreams;
 			private:
 				// Список для сопоставления идентификаторов пиров с их параметрами
 				unordered_map <event::id_t, peer_t> _peers;
 				// Список для сопоставления идентификаторов исходящих клиентов с пирами
 				unordered_map <event::id_t, event::id_t> _clients;
+				// Список для сопоставления идентификаторов исходящих клиентов с потоками HTTP/2
+				unordered_map <event::id_t, uint32_t> _clientStreams;
 				// Список для сопоставления идентификаторов DNS-запросов с пирами
 				unordered_map <unit::dns_t::id_t, event::id_t> _resolves;
+				// Список для сопоставления идентификаторов DNS-запросов с потоками HTTP/2
+				unordered_map <unit::dns_t::id_t, uint32_t> _resolveStreams;
 			private:
 				/**
 				 * \~russian
-				 * @brief Метод завершения клиента вышестоящего прокси пира
+				 * @brief Метод завершения клиента вышестоящего прокси запроса
 				 *
-				 * @param peer параметры пира с фасадом клиента вышестоящего прокси
+				 * @param request состояние запроса с фасадом клиента вышестоящего прокси
 				 *
 				 * \~english
-				 * @brief Method terminating the upstream proxy client of a peer
+				 * @brief Method terminating the upstream proxy client of a request
 				 *
-				 * @param peer peer parameters with the client facade of the upstream proxy
+				 * @param request request state with the client facade of the upstream proxy
 				 *
 				 * \~
 				 */
-				void dropUpstream(peer_t & peer) noexcept;
-			private:
+				void dropUpstream(request_t & request) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод удаления связи DNS-запроса с пиром
@@ -258,6 +394,96 @@ namespace awh {
 				 * \~
 				 */
 				void dropResolve(const unit::dns_t::id_t did) noexcept;
+			private:
+				/**
+				 * \~russian
+				 * @brief Метод настройки протокольного модуля состояния запроса
+				 *
+				 * @param request состояние запроса
+				 *
+				 * \~english
+				 * @brief Method configuring the protocol module of a request state
+				 *
+				 * @param request request state
+				 *
+				 * \~
+				 */
+				void setupRequest(request_t & request) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод выбора состояния запроса пира или потока HTTP/2
+				 *
+				 * @param peer параметры пира
+				 * @param sid  идентификатор потока HTTP/2, ноль для HTTP/1.x
+				 * @return     состояние выбранного запроса
+				 *
+				 * \~english
+				 * @brief Method selecting the request state of a peer or HTTP/2 stream
+				 *
+				 * @param peer peer parameters
+				 * @param sid  HTTP/2 stream identifier, zero for HTTP/1.x
+				 * @return     selected request state
+				 *
+				 * \~
+				 */
+				request_t & requestState(peer_t & peer, const uint32_t sid = 0) noexcept;
+			private:
+				/**
+				 * \~russian
+				 * @brief Метод обслуживания отложенных состояний потоков HTTP/2
+				 *
+				 * @details Разрушает состояния предыдущего прохода и переносит помеченные потоки
+				 *          из карты пиров в хранилище отложенного разрушения.
+				 *
+				 * \~english
+				 * @brief Method servicing deferred HTTP/2 stream states
+				 *
+				 * @details Destroys states from the previous pass and moves retired streams from
+				 *          the peer map into the deferred destruction storage.
+				 *
+				 * \~
+				 */
+				void sweepHTTP2Streams() noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод отложенного закрытия потока HTTP/2
+				 *
+				 * @details Помечает состояние потока выведенным из работы; разрушение выполняется
+				 *          в безопасной точке вне функций обратного вызова парсера.
+				 *
+				 * @param peer параметры пира
+				 * @param sid  идентификатор потока HTTP/2
+				 *
+				 * \~english
+				 * @brief Method deferring the closure of an HTTP/2 stream
+				 *
+				 * @details Marks the stream state as retired; destruction is performed at a safe
+				 *          point outside the parser callbacks.
+				 *
+				 * @param peer peer parameters
+				 * @param sid  HTTP/2 stream identifier
+				 *
+				 * \~
+				 */
+				void retireHTTP2Stream(peer_t & peer, const uint32_t sid) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод проверки признака отложенного закрытия потока HTTP/2
+				 *
+				 * @param peer параметры пира
+				 * @param sid  идентификатор потока HTTP/2, ноль для активного потока
+				 * @return     признак отложенного закрытия потока
+				 *
+				 * \~english
+				 * @brief Method checking the deferred closure flag of an HTTP/2 stream
+				 *
+				 * @param peer peer parameters
+				 * @param sid  HTTP/2 stream identifier, zero for the active stream
+				 * @return     deferred closure flag of the stream
+				 *
+				 * \~
+				 */
+				bool http2StreamRetired(const peer_t & peer, const uint32_t sid) const noexcept;
 			private:
 				/**
 				 * \~russian
@@ -282,7 +508,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void serveRequest(const event::id_t eid, peer_t & peer) noexcept;
+				void serveRequest(const event::id_t eid, peer_t & peer, const uint32_t sid = 0) noexcept;
 			private:
 				/**
 				 * \~russian
@@ -309,7 +535,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void forwardAnswer(const event::id_t eid, peer_t & peer) noexcept;
+				void forwardResponse(const event::id_t eid, peer_t & peer, const uint32_t sid = 0) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод отправки собранного ответа прокси-клиенту
@@ -329,7 +555,147 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				bool sendAnswer(const event::id_t eid, peer_t & peer, const bool dropPeer = false) noexcept;
+				bool sendResponse(const event::id_t eid, peer_t & peer, const bool dropPeer = false, const uint32_t sid = 0) noexcept;
+			private:
+				/**
+				 * \~russian
+				 * @brief Метод выдачи накопленных данных потока кадрами DATA HTTP/2
+				 *
+				 * @details Передаёт парсеру очередную часть буфера с учётом короткого приёма,
+				 *          окон flow control и сигналов готовности writable.
+				 *
+				 * @param peer параметры пира
+				 * @param sid  идентификатор потока HTTP/2
+				 * @return     результат выдачи данных
+				 *
+				 * \~english
+				 * @brief Method sending queued stream data by HTTP/2 DATA frames
+				 *
+				 * @details Passes the next part of the buffer to the parser with short acceptance,
+				 *          flow-control windows and writable readiness signals taken into account.
+				 *
+				 * @param peer peer parameters
+				 * @param sid  HTTP/2 stream identifier
+				 * @return     data sending result
+				 *
+				 * \~
+				 */
+				bool flushHTTP2Stream(peer_t & peer, const uint32_t sid) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод передачи разобранного запроса HTTP/2 в модуль HTTP/1.x
+				 *
+				 * @param eid  идентификатор пира
+				 * @param peer параметры пира
+				 * @param sid  идентификатор потока HTTP/2
+				 * @return     результат постановки запроса на обслуживание
+				 *
+				 * \~english
+				 * @brief Method passing a parsed HTTP/2 request into the HTTP/1.x module
+				 *
+				 * @param eid  peer identifier
+				 * @param peer peer parameters
+				 * @param sid  HTTP/2 stream identifier
+				 * @return     request submission result
+				 *
+				 * \~
+				 */
+				bool submitHTTP2Request(const event::id_t eid, peer_t & peer, const uint32_t sid) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод выдачи собранного ответа кадрами HTTP/2
+				 *
+				 * @param peer     параметры пира с собранным ответом модуля
+				 * @param dropPeer закрыть пира после отправки ответа об ошибке
+				 * @return         результат отправки ответа
+				 *
+				 * \~english
+				 * @brief Method sending the assembled answer by HTTP/2 frames
+				 *
+				 * @param peer     peer parameters with the assembled answer of the module
+				 * @param dropPeer close the peer after the sending of an error answer
+				 * @return         answer sending result
+				 *
+				 * \~
+				 */
+				bool sendHTTP2Response(peer_t & peer, const bool dropPeer, const uint32_t sid = 0) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод постановки данных потока в очередь кадров DATA HTTP/2
+				 *
+				 * @details Буферизует данные, не принятые парсером из-за ограничений окон или
+				 *          выходного буфера, и продолжает выдачу по сигналу writable.
+				 *
+				 * @param peer      параметры пира
+				 * @param buffer    буфер данных потока
+				 * @param size      размер данных потока
+				 * @param endStream признак завершения потока
+				 * @param sid       идентификатор потока HTTP/2, ноль для активного потока
+				 * @return          результат постановки данных в очередь
+				 *
+				 * \~english
+				 * @brief Method queuing stream data for HTTP/2 DATA frames
+				 *
+				 * @details Buffers data not accepted by the parser because of flow-control windows or
+				 *          output-buffer limits and resumes delivery on the writable signal.
+				 *
+				 * @param peer      peer parameters
+				 * @param buffer    stream data buffer
+				 * @param size      stream data size
+				 * @param endStream stream completion flag
+				 * @param sid       HTTP/2 stream identifier, zero for the active stream
+				 * @return          data queueing result
+				 *
+				 * \~
+				 */
+				bool queueHTTP2Data(peer_t & peer, const uint8_t * buffer, const size_t size, const bool endStream, const uint32_t sid = 0) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод выдачи данных туннеля кадром DATA HTTP/2
+				 *
+				 * @param eid       идентификатор пира
+				 * @param peer      параметры пира
+				 * @param buffer    буфер данных туннеля
+				 * @param size      размер данных туннеля
+				 * @param endStream признак завершения потока
+				 * @return          результат отправки данных
+				 *
+				 * \~english
+				 * @brief Method sending tunnel data by an HTTP/2 DATA frame
+				 *
+				 * @param eid       peer identifier
+				 * @param peer      peer parameters
+				 * @param buffer    tunnel data buffer
+				 * @param size      tunnel data size
+				 * @param endStream stream completion flag
+				 * @return          data sending result
+				 *
+				 * \~
+				 */
+				bool sendHTTP2Data(const event::id_t eid, peer_t & peer, const uint8_t * buffer, const size_t size, const bool endStream, const uint32_t sid = 0) noexcept;
+			private:
+				/**
+				 * \~russian
+				 * @brief Метод обработки истечения таймаута события сервера
+				 *
+				 * @param eid    идентификатор клиента
+				 * @param action тип действия истёкшего таймаута
+				 * @param delay  задержка таймаута в миллисекундах
+				 * @param ctx    промежуточный контекст для передачи в функцию обратного вызова
+				 * @return       нужно ли завершить клиента после истечения таймаута
+				 *
+				 * \~english
+				 * @brief Method processing the expiration of a server event timeout
+				 *
+				 * @param eid    client identifier
+				 * @param action expired timeout action type
+				 * @param delay  timeout delay in milliseconds
+				 * @param ctx    intermediate context for passing into the callback function
+				 * @return       whether the client should be terminated after the timeout expires
+				 *
+				 * \~
+				 */
+				bool timeout(const event::id_t eid, const event::action_t action, const uint32_t delay, void * ctx) noexcept;
 			private:
 				/**
 				 * \~russian
@@ -350,7 +716,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void openTarget(const event::id_t eid, peer_t & peer, const event::family_t family, const net::addr_t * addr) noexcept;
+				void openTarget(const event::id_t eid, peer_t & peer, const event::family_t family, const net::addr_t * addr, const uint32_t sid = 0) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод открытия соединения через вышестоящий прокси
@@ -376,7 +742,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void openUpstream(const event::id_t eid, peer_t & peer, const event::family_t family, const net::addr_t * addr) noexcept;
+				void openUpstream(const event::id_t eid, peer_t & peer, const event::family_t family, const net::addr_t * addr, const uint32_t sid = 0) noexcept;
 			private:
 				/**
 				 * \~russian
@@ -477,6 +843,7 @@ namespace awh {
 				 *
 				 * @param eid    идентификатор пира
 				 * @param source указатель на фасад клиента вышестоящего прокси, выдавший событие
+				 * @param sid    идентификатор потока HTTP/2, ноль для HTTP/1.x
 				 *
 				 * \~english
 				 * @brief Method processing the events of the completion of an answer of the upstream HTTP proxy
@@ -487,16 +854,18 @@ namespace awh {
 				 *
 				 * @param eid    peer identifier
 				 * @param source pointer to the client facade of the upstream proxy that issued the event
+				 * @param sid    HTTP/2 stream identifier, zero for HTTP/1.x
 				 *
 				 * \~
 				 */
-				void completedUpstream(const event::id_t eid, client_t * source) noexcept;
+				void completedUpstream(const event::id_t eid, client_t * source, const uint32_t sid) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод обработки событий подключения через вышестоящий прокси
 				 *
 				 * @param eid    идентификатор пира
 				 * @param source указатель на фасад клиента вышестоящего прокси, выдавший событие
+				 * @param sid    идентификатор потока HTTP/2, ноль для HTTP/1.x
 				 * @param ok     результат установки туннеля через вышестоящий прокси
 				 *
 				 * \~english
@@ -504,17 +873,19 @@ namespace awh {
 				 *
 				 * @param eid    peer identifier
 				 * @param source pointer to the client facade of the upstream proxy that issued the event
+				 * @param sid    HTTP/2 stream identifier, zero for HTTP/1.x
 				 * @param ok     result of the tunnel establishing through the upstream proxy
 				 *
 				 * \~
 				 */
-				void connectUpstream(const event::id_t eid, client_t * source, const bool ok) noexcept;
+				void connectUpstream(const event::id_t eid, client_t * source, const uint32_t sid, const bool ok) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод обработки событий изменения состояния клиента вышестоящего прокси
 				 *
 				 * @param eid    идентификатор пира
 				 * @param source указатель на фасад клиента вышестоящего прокси, выдавший событие
+				 * @param sid    идентификатор потока HTTP/2, ноль для HTTP/1.x
 				 * @param status новый статус события
 				 *
 				 * \~english
@@ -522,16 +893,18 @@ namespace awh {
 				 *
 				 * @param eid    peer identifier
 				 * @param source pointer to the client facade of the upstream proxy that issued the event
+				 * @param sid    HTTP/2 stream identifier, zero for HTTP/1.x
 				 * @param status new event status
 				 *
 				 * \~
 				 */
-				void statusUpstream(const event::id_t eid, client_t * source, const event::status_t status) noexcept;
+				void statusUpstream(const event::id_t eid, client_t * source, const uint32_t sid, const event::status_t status) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод получения события ошибок клиента вышестоящего прокси
 				 *
 				 * @param eid     идентификатор пира
+				 * @param sid     идентификатор потока HTTP/2, ноль для HTTP/1.x
 				 * @param error   код ошибки
 				 * @param message сообщение об ошибке
 				 *
@@ -539,17 +912,19 @@ namespace awh {
 				 * @brief Method obtaining the error event of the upstream proxy client
 				 *
 				 * @param eid     peer identifier
+				 * @param sid     HTTP/2 stream identifier, zero for HTTP/1.x
 				 * @param error   error code
 				 * @param message error message
 				 *
 				 * \~
 				 */
-				void errorUpstream(const event::id_t eid, const event::error_t error, const string & message) noexcept;
+				void errorUpstream(const event::id_t eid, const uint32_t sid, const event::error_t error, const string & message) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод обработки событий истечения таймаута клиента вышестоящего прокси
 				 *
 				 * @param eid    идентификатор пира
+				 * @param sid    идентификатор потока HTTP/2, ноль для HTTP/1.x
 				 * @param action тип действия для истекшего таймаута
 				 * @param delay  задержка таймаута в миллисекундах
 				 * @return       нужно ли завершить клиента после истечения таймаута
@@ -558,19 +933,21 @@ namespace awh {
 				 * @brief Method processing the events of the upstream proxy client timeout expiring
 				 *
 				 * @param eid    peer identifier
+				 * @param sid    HTTP/2 stream identifier, zero for HTTP/1.x
 				 * @param action action type for the expired timeout
 				 * @param delay  timeout delay in milliseconds
 				 * @return       whether the client should be terminated after the timeout expires
 				 *
 				 * \~
 				 */
-				bool timeoutUpstream(const event::id_t eid, const event::action_t action, const uint32_t delay) noexcept;
+				bool timeoutUpstream(const event::id_t eid, const uint32_t sid, const event::action_t action, const uint32_t delay) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод обработки событий получения данных от вышестоящего прокси
 				 *
 				 * @param eid    идентификатор пира
 				 * @param source указатель на фасад клиента вышестоящего прокси, выдавший событие
+				 * @param sid    идентификатор потока HTTP/2, ноль для HTTP/1.x
 				 * @param buffer буфер данных клиента
 				 * @param size   размер данных клиента
 				 *
@@ -579,12 +956,13 @@ namespace awh {
 				 *
 				 * @param eid    peer identifier
 				 * @param source pointer to the client facade of the upstream proxy that issued the event
+				 * @param sid    HTTP/2 stream identifier, zero for HTTP/1.x
 				 * @param buffer client data buffer
 				 * @param size   client data size
 				 *
 				 * \~
 				 */
-				void readUpstream(const event::id_t eid, client_t * source, const uint8_t * buffer, const size_t size) noexcept;
+				void readUpstream(const event::id_t eid, client_t * source, const uint32_t sid, const uint8_t * buffer, const size_t size) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод обработки событий готовности трейлеров ответа вышестоящего HTTP-прокси
@@ -594,6 +972,7 @@ namespace awh {
 				 *
 				 * @param eid      идентификатор пира
 				 * @param source   указатель на фасад клиента вышестоящего прокси, выдавший событие
+				 * @param sid      идентификатор потока HTTP/2, ноль для HTTP/1.x
 				 * @param trailers трейлеры ответа
 				 *
 				 * \~english
@@ -604,11 +983,12 @@ namespace awh {
 				 *
 				 * @param eid      peer identifier
 				 * @param source   pointer to the client facade of the upstream proxy that issued the event
+				 * @param sid      HTTP/2 stream identifier, zero for HTTP/1.x
 				 * @param trailers trailers of the answer
 				 *
 				 * \~
 				 */
-				void trailerUpstream(const event::id_t eid, client_t * source, const vector <pair <string, string>> & trailers) noexcept;
+				void trailerUpstream(const event::id_t eid, client_t * source, const uint32_t sid, const vector <pair <string, string>> & trailers) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод обработки событий готовности головы ответа вышестоящего HTTP-прокси
@@ -618,6 +998,7 @@ namespace awh {
 				 *
 				 * @param eid     идентификатор пира
 				 * @param source  указатель на фасад клиента вышестоящего прокси, выдавший событие
+				 * @param sid     идентификатор потока HTTP/2, ноль для HTTP/1.x
 				 * @param code    код состояния ответа
 				 * @param headers заголовки ответа
 				 *
@@ -629,12 +1010,13 @@ namespace awh {
 				 *
 				 * @param eid     peer identifier
 				 * @param source  pointer to the client facade of the upstream proxy that issued the event
+				 * @param sid     HTTP/2 stream identifier, zero for HTTP/1.x
 				 * @param code    status code of the answer
 				 * @param headers headers of the answer
 				 *
 				 * \~
 				 */
-				void responseUpstream(const event::id_t eid, client_t * source, const uint16_t code, const vector <pair <string, string>> & headers) noexcept;
+				void responseUpstream(const event::id_t eid, client_t * source, const uint32_t sid, const uint16_t code, const vector <pair <string, string>> & headers) noexcept;
 			private:
 				/**
 				 * \~russian
@@ -729,6 +1111,49 @@ namespace awh {
 				 * \~
 				 */
 				void resolve(const unit::dns_t::id_t id, const event::family_t family, const string & domain, const net::addr_t * addr) noexcept;
+			private:
+				/**
+				 * \~russian
+				 * @brief Метод распознавания и обслуживания соединения HTTP/2 пира
+				 *
+				 * @param eid    идентификатор пира
+				 * @param peer   параметры пира
+				 * @param buffer буфер входящих данных
+				 * @param size   размер входящих данных
+				 * @return       признак обработки данных адаптером HTTP/2
+				 *
+				 * \~english
+				 * @brief Method detecting and serving the HTTP/2 connection of a peer
+				 *
+				 * @param eid    peer identifier
+				 * @param peer   peer parameters
+				 * @param buffer incoming data buffer
+				 * @param size   incoming data size
+				 * @return       flag of data processing by the HTTP/2 adapter
+				 *
+				 * \~
+				 */
+				bool readHTTP2(const event::id_t eid, peer_t & peer, const uint8_t * buffer, const size_t size) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод разбора входящих данных HTTP/1.x пира
+				 *
+				 * @param eid    идентификатор пира
+				 * @param peer   параметры пира
+				 * @param buffer буфер входящих данных
+				 * @param size   размер входящих данных
+				 *
+				 * \~english
+				 * @brief Method parsing the incoming HTTP/1.x data of a peer
+				 *
+				 * @param eid    peer identifier
+				 * @param peer   peer parameters
+				 * @param buffer incoming data buffer
+				 * @param size   incoming data size
+				 *
+				 * \~
+				 */
+				void readHTTP1(const event::id_t eid, peer_t & peer, const uint8_t * buffer, const size_t size, const uint32_t sid = 0) noexcept;
 			public:
 				/**
 				 * \~russian

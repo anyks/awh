@@ -603,7 +603,7 @@
 	 *
 	 * \~
 	 */
-	static __AWH_NO_INLINE__ int __awh_popcount64__(const unsigned long long value) noexcept {
+	[[maybe_unused]] static __AWH_NO_INLINE__ int __awh_popcount64__(const unsigned long long value) noexcept {
 		// Счётчик взведённых разрядов
 		unsigned long long count = value;
 		// Складываем разряды попарами
@@ -634,7 +634,7 @@
 	 *
 	 * \~
 	 */
-	static __AWH_NO_INLINE__ int __awh_popcount64__(const unsigned long long value) noexcept {
+	[[maybe_unused]] static __AWH_NO_INLINE__ int __awh_popcount64__(const unsigned long long value) noexcept {
 		// Счёт ведёт встроенный приём оснастки
 		return __builtin_popcountll(value);
 	}

@@ -177,7 +177,7 @@ class Executor {
 		 * @param fgp     объект отпечатка браузера
 		 *
 		 */
-		void fingerprintTLS(const tls::coder::id_t id, const event::id_t eid, const nts::fingerprint::profile_t & browser, nts::fingerprint::Store * fgp) noexcept {
+		void fingerprintTLS(const tls::coder::id_t id, const event::id_t eid, const nts::fingerprint::profile_t & browser, [[maybe_unused]] nts::fingerprint::Store * fgp) noexcept {
 			// Записываем в лог информацию о браузере клиента, который подключился к серверу
 			// Текст профиля отпечатка
 			string text = "";
