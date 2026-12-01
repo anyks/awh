@@ -70,6 +70,31 @@
 #include "../../../posix.hpp"
 
 /**
+ * @brief Функция получения идентификатора текущего процесса
+ *
+ * @return идентификатор текущего процесса
+ *
+ * @note У MS Windows системный вызов process identifier предоставляется через
+ *       GetCurrentProcessId(), у остальных операционных систем — через getpid()
+ *
+ */
+inline uint32_t testProcessId() noexcept {
+	/**
+	 * Для операционной системы MS Windows
+	 */
+	#if defined(_WIN32) || defined(_WIN64)
+		// Возвращаем идентификатор текущего процесса MS Windows
+		return static_cast <uint32_t> (::GetCurrentProcessId());
+	/**
+	 * Для всех остальных операционных систем
+	 */
+	#else
+		// Возвращаем идентификатор текущего процесса POSIX
+		return static_cast <uint32_t> (::getpid());
+	#endif
+}
+
+/**
  * @brief Функция подбора свободного порта прослушивания на локальной петле
  *
  * @param base нижняя граница разряда портов, отведённого набору
@@ -92,7 +117,7 @@ inline uint16_t pickTestPort(const uint16_t base) noexcept {
 	 */
 	for(uint16_t attempt = 0; attempt < ATTEMPTS; attempt++){
 		// Выводим очередной порт-кандидат в разряде из 800 портов от нижней границы
-		const uint16_t result = static_cast <uint16_t> (base + ((static_cast <uint32_t> (::getpid()) + (offset++)) % 800));
+		const uint16_t result = static_cast <uint16_t> (base + ((static_cast <uint32_t> (::testProcessId()) + (offset++)) % 800));
 		// Заводим пробный потоковый сокет для проверки занятости порта
 		const int32_t probe = ::socket(AF_INET, SOCK_STREAM, 0);
 		// Если пробный сокет не заведён — судить о занятости нечем
@@ -119,5 +144,5 @@ inline uint16_t pickTestPort(const uint16_t base) noexcept {
 			return result;
 	}
 	// Если свободный порт не найден — выдаём последний порт-кандидат
-	return static_cast <uint16_t> (base + ((static_cast <uint32_t> (::getpid()) + (offset++)) % 800));
+	return static_cast <uint16_t> (base + ((static_cast <uint32_t> (::testProcessId()) + (offset++)) % 800));
 }

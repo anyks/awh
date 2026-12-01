@@ -459,18 +459,20 @@ void awh::http::proxy::Server::setup() noexcept {
 	this->_rx.limits(limits);
 	// Устанавливаем ёмкость выходного буфера отправки ответов
 	this->_tx.sendWaterMarks(HTTP_PROXY_SRV_TX_HIGH_WATER, parser_http_t::SEND_LOW_WATER);
+	// Подписываемся на событие смены фазы разбора запроса клиента
+	this->_rx.on(parser_http_t::phase_callback_t(std::bind(&server_t::requestPhase, this, _1, _2, _3)));
 	// Подписываемся на событие обработки тела запроса клиента
 	this->_rx.on(parser_http_t::data_callback_t(std::bind(&server_t::requestBody, this, _1, _2, _3, _4)));
 	// Подписываемся на событие готовности провайдера запроса клиента
 	this->_rx.on(parser_http_t::provider_callback_t(std::bind(&server_t::requestProvider, this, _1, _2, _3)));
 	// Подписываемся на событие обработки заголовков запроса клиента
 	this->_rx.on(parser_http_t::header_callback_t(std::bind(&server_t::requestHeader, this, _1, _2, _3, _4)));
-	// Подписываемся на событие смены фазы разбора запроса клиента
-	this->_rx.on(parser_http_t::phase_callback_t(std::bind(&server_t::requestPhase, this, _1, _2, _3)));
 	// Устанавливаем протокол работы парсера ответов целевого узла
 	this->_originRx.proto(proto_t::PROXY1);
 	// Применяем лимиты безопасности к парсеру ответов целевого узла
 	this->_originRx.limits(limits);
+	// Подписываемся на событие смены фазы разбора ответа целевого узла
+	this->_originRx.on(parser_http_t::phase_callback_t(std::bind(&server_t::originPhase, this, _1, _2, _3)));
 	// Подписываемся на событие обработки тела ответа целевого узла
 	this->_originRx.on(parser_http_t::data_callback_t(std::bind(&server_t::originData, this, _1, _2, _3, _4)));
 	// Подписываемся на событие готовности провайдера ответа целевого узла
@@ -608,11 +610,15 @@ void awh::http::proxy::Server::surface(ctx_t & ctx) noexcept {
  * @return         результат обработки
  *
  */
-bool awh::http::proxy::Server::requestProvider(const uint32_t, const provider_t * provider, const bool) noexcept {
+bool awh::http::proxy::Server::requestProvider(const uint32_t, const provider_t * provider, const bool end) noexcept {
 	// Если провайдер не установлен
 	if(provider == nullptr)
 		// Продолжаем разбор
 		return true;
+	// Устанавливаем признак потоковой передачи тела запроса
+	this->_streamingRequest = (this->_streaming && this->_requestBody && !end);
+	// Сбрасываем признак завершения потоковой передачи тела запроса
+	this->_streamingRequestCompleted = false;
 	// Получаем объект провайдера запроса клиента
 	const request_t * request = awh_cast <const request_t *> (provider);
 	// Сохраняем цель URI запроса клиента
@@ -636,7 +642,17 @@ bool awh::http::proxy::Server::requestProvider(const uint32_t, const provider_t 
  * @return       результат обработки
  *
  */
-bool awh::http::proxy::Server::requestBody(const uint32_t, const void * buffer, const size_t size, const bool) noexcept {
+bool awh::http::proxy::Server::requestBody(const uint32_t, const void * buffer, const size_t size, const bool end) noexcept {
+	// Если потоковый режим включён и функция выдачи установлена — отдаём фрагмент сразу
+	if(this->_streaming && this->_requestBody && ((buffer != nullptr) || end)){
+		// Помечаем завершение потоковой передачи тела запроса
+		if(end){
+			// Устанавливаем признак завершения потоковой передачи тела запроса
+			this->_streamingRequestCompleted = true;
+		}
+		// Возвращаем результат обработки фрагмента потребителем
+		return this->_requestBody(buffer, size, end);
+	}
 	// Если фрагмент тела не пустой
 	if((buffer != nullptr) && (size > 0))
 		// Добавляем фрагмент тела к телу запроса клиента
@@ -657,6 +673,16 @@ bool awh::http::proxy::Server::requestPhase(const uint32_t, const parser_t::phas
 	if((phase == parser_t::phase_t::END) && (part == parser_t::part_t::HEADERS) && this->_expectContinue)
 		// Отмечаем необходимость выдачи промежуточного ответа 100 Continue
 		this->_continuePending = true;
+	// Если завершено потоковое тело запроса без собственного признака завершения
+	if(this->_streamingRequest && (phase == parser_t::phase_t::END) &&
+	 ((part == parser_t::part_t::BODY) || (part == parser_t::part_t::NONE)) && !this->_streamingRequestCompleted){
+		// Сообщаем потребителю о завершении тела запроса
+		if(!this->_requestBody(nullptr, 0, true))
+			// Прерываем разбор
+			return false;
+		// Помечаем завершение потокового тела запроса
+		this->_streamingRequestCompleted = true;
+	}
 	// Продолжаем разбор
 	return true;
 }
@@ -694,11 +720,15 @@ bool awh::http::proxy::Server::requestHeader(const uint32_t, const string_view n
  * @return         результат обработки
  *
  */
-bool awh::http::proxy::Server::originProvider(const uint32_t, const provider_t * provider, const bool) noexcept {
+bool awh::http::proxy::Server::originProvider(const uint32_t, const provider_t * provider, const bool end) noexcept {
 	// Если провайдер не установлен
 	if(provider == nullptr)
 		// Продолжаем разбор
 		return true;
+	// Сбрасываем признак завершения потоковой передачи тела ответа
+	this->_streamingResponseCompleted = false;
+	// Устанавливаем признак потоковой передачи тела ответа
+	this->_streamingResponse = (this->_streaming && this->_responseBody && !end);
 	// Сохраняем код состояния ответа целевого узла
 	this->_respCode = awh_cast <const response_t *> (provider)->code;
 	// Продолжаем разбор
@@ -712,11 +742,43 @@ bool awh::http::proxy::Server::originProvider(const uint32_t, const provider_t *
  * @return       результат обработки
  *
  */
-bool awh::http::proxy::Server::originData(const uint32_t, const void * buffer, const size_t size, const bool) noexcept {
+bool awh::http::proxy::Server::originData(const uint32_t, const void * buffer, const size_t size, const bool end) noexcept {
+	// Если потоковый режим включён и функция выдачи установлена — отдаём фрагмент сразу
+	if(this->_streaming && this->_responseBody && ((buffer != nullptr) || end)){
+		// Помечаем завершение потоковой передачи тела ответа
+		if(end)
+			// Устанавливаем признак завершения потоковой передачи тела ответа
+			this->_streamingResponseCompleted = end;
+		// Возвращаем результат обработки фрагмента потребителем
+		return this->_responseBody(buffer, size, end);
+	}
 	// Если фрагмент тела не пустой
 	if((buffer != nullptr) && (size > 0))
 		// Добавляем фрагмент тела к телу ответа целевого узла
 		this->_respBody.append(static_cast <const char *> (buffer), size);
+	// Продолжаем разбор
+	return true;
+}
+/**
+ * @brief Метод обработки фазы разбора ответа целевого узла
+ *
+ * @param id    идентификатор потока
+ * @param phase фаза разбора части сообщения
+ * @param part  часть сообщения (заголовки/тело/трейлеры)
+ * @return      результат обработки
+ *
+ */
+bool awh::http::proxy::Server::originPhase(const uint32_t, const parser_t::phase_t phase, const parser_t::part_t part) noexcept {
+	// Если завершено потоковое тело ответа без собственного признака завершения
+	if(this->_streamingResponse && (phase == parser_t::phase_t::END) &&
+	 ((part == parser_t::part_t::BODY) || (part == parser_t::part_t::NONE)) && !this->_streamingResponseCompleted){
+		// Сообщаем потребителю о завершении тела ответа
+		if(!this->_responseBody(nullptr, 0, true))
+			// Прерываем разбор
+			return false;
+		// Помечаем завершение потокового тела ответа
+		this->_streamingResponseCompleted = true;
+	}
 	// Продолжаем разбор
 	return true;
 }
@@ -835,6 +897,14 @@ void awh::http::proxy::Server::reset(ctx_t & ctx) noexcept {
 	this->_expectContinue = false;
 	// Сбрасываем флаг необходимости выдачи промежуточного ответа 100 Continue
 	this->_continuePending = false;
+	// Сбрасываем признак потоковой передачи тела запроса
+	this->_streamingRequest = false;
+	// Сбрасываем признак потоковой передачи тела ответа
+	this->_streamingResponse = false;
+	// Сбрасываем признак завершения потоковой передачи тела запроса
+	this->_streamingRequestCompleted = false;
+	// Сбрасываем признак завершения потоковой передачи тела ответа
+	this->_streamingResponseCompleted = false;
 	// Сбрасываем метод запроса
 	this->_method = method_t::NONE;
 	// Сбрасываем версию HTTP запроса
@@ -873,6 +943,16 @@ void awh::http::proxy::Server::reset(ctx_t & ctx) noexcept {
 string_view awh::http::proxy::Server::error() const noexcept {
 	// Возвращаем название текущей ошибки разбора запроса клиента
 	return this->_rx.errorName();
+}
+/**
+ * @brief Метод установки лимитов безопасности парсеров модуля
+ *
+ */
+void awh::http::proxy::Server::limits(const parser_http_t::limits_t & limits) noexcept {
+	// Применяем лимиты безопасности к парсеру запросов клиента
+	this->_rx.limits(limits);
+	// Применяем лимиты безопасности к парсеру ответов целевого узла
+	this->_originRx.limits(limits);
 }
 /**
  * @brief Метод освобождения отправленных байтов ответа
@@ -1181,50 +1261,6 @@ bool awh::http::proxy::Server::continueResponse(ctx_t & ctx) noexcept {
 	return true;
 }
 /**
- * @brief Метод сборки ответа ошибки прокси
- *
- * @param ctx  объект контекста для установки параметров сообщения
- * @param code код состояния ответа ошибки
- * @return     результат сборки ответа
- *
- */
-bool awh::http::proxy::Server::failure(ctx_t & ctx, const uint16_t code) noexcept {
-	// Стандартное пояснение к коду состояния ошибки
-	const string_view reason = ::__awh_reason__(code);
-	// Контейнер заголовков ответа ошибки
-	headers_t headers(make_unique <response_t> (version_t::HTTP1_1, code, string(reason)));
-	// Тело ответа ошибки
-	const string body = (::to_string(code) + " " + string(reason));
-	// Добавляем обязательный заголовок даты ответа
-	headers.emplace("Date", ::__awh_http_date__());
-	// Объявляем тип тела ответа
-	headers.emplace("Content-Type", "text/plain");
-	// Объявляем размер тела ответа
-	headers.emplace("Content-Length", ::to_string(body.size()));
-	// Закрываем соединение после отправки ответа ошибки
-	headers.emplace("Connection", "close");
-	// Устанавливаем метод запроса для кадрирования тела ответа
-	this->_tx.method(ctx.method);
-	// Готовим отправитель к сборке ответа
-	this->_tx.resetSender();
-	// Отправляем блок заголовков ответа
-	this->_tx.sendHeaders(headers, false);
-	// Отправляем тело ответа, завершая сообщение
-	if(this->_tx.sendData(body.data(), body.size(), true) != body.size())
-		// Ответ не собран
-		return false;
-	// Если исходящий буфер пуст
-	if(this->_tx.pending().empty())
-		// Ответ не собран
-		return false;
-	// Устанавливаем код состояния ответа
-	ctx.code = code;
-	// Устанавливаем состояние ошибки обмена
-	ctx.state = state_t::BROKEN;
-	// Ответ собран
-	return true;
-}
-/**
  * @brief Метод сборки пересылаемого запроса к целевому узлу в origin-form
  *
  * @param ctx  объект контекста с параметрами запроса клиента
@@ -1364,6 +1400,72 @@ bool awh::http::proxy::Server::forwardRequest(ctx_t & ctx, string & wire) noexce
 	this->_originTx.consumePending(wire.size());
 	// Запрос собран
 	return true;
+}
+/**
+ * @brief Метод сборки ответа ошибки прокси
+ *
+ * @param ctx  объект контекста для установки параметров сообщения
+ * @param code код состояния ответа ошибки
+ * @return     результат сборки ответа
+ *
+ */
+bool awh::http::proxy::Server::failure(ctx_t & ctx, const uint16_t code) noexcept {
+	// Стандартное пояснение к коду состояния ошибки
+	const string_view reason = ::__awh_reason__(code);
+	// Контейнер заголовков ответа ошибки
+	headers_t headers(make_unique <response_t> (version_t::HTTP1_1, code, string(reason)));
+	// Ищем пользовательскую страницу ошибки для кода состояния
+	auto page = this->_errorPages.find(code);
+	// Тело ответа ошибки: пользовательская страница либо стандартный текст
+	const string body = ((page != this->_errorPages.end()) ? page->second : (::to_string(code) + " " + string(reason)));
+	// Добавляем обязательный заголовок даты ответа
+	headers.emplace("Date", ::__awh_http_date__());
+	// Объявляем тип тела ответа
+	headers.emplace("Content-Type", "text/plain");
+	// Объявляем размер тела ответа
+	headers.emplace("Content-Length", ::to_string(body.size()));
+	// Закрываем соединение после отправки ответа ошибки
+	headers.emplace("Connection", "close");
+	// Устанавливаем метод запроса для кадрирования тела ответа
+	this->_tx.method(ctx.method);
+	// Готовим отправитель к сборке ответа
+	this->_tx.resetSender();
+	// Отправляем блок заголовков ответа
+	this->_tx.sendHeaders(headers, false);
+	// Отправляем тело ответа, завершая сообщение
+	if(this->_tx.sendData(body.data(), body.size(), true) != body.size())
+		// Ответ не собран
+		return false;
+	// Если исходящий буфер пуст
+	if(this->_tx.pending().empty())
+		// Ответ не собран
+		return false;
+	// Устанавливаем код состояния ответа
+	ctx.code = code;
+	// Устанавливаем состояние ошибки обмена
+	ctx.state = state_t::BROKEN;
+	// Ответ собран
+	return true;
+}
+/**
+ * @brief Метод установки страницы ошибки для кода состояния
+ *
+ */
+void awh::http::proxy::Server::errorPage(const uint16_t code, const string & body) noexcept {
+	// Запоминаем пользовательскую страницу ошибки
+	this->_errorPages[code] = body;
+}
+/**
+ * @brief Метод включения потокового режима тела
+ *
+ */
+void awh::http::proxy::Server::streaming(const bool mode, body_callback_t request, body_callback_t response) noexcept {
+	// Запоминаем признак потокового режима
+	this->_streaming = mode;
+	// Запоминаем функцию выдачи фрагментов тела запроса
+	this->_requestBody = ::move(request);
+	// Запоминаем функцию выдачи фрагментов тела ответа
+	this->_responseBody = ::move(response);
 }
 /**
  * @brief Метод сборки пересылаемого ответа целевого узла
@@ -1527,32 +1629,32 @@ size_t awh::http::proxy::Server::parse(const void * buffer, const size_t size, c
 			this->_rx.reset();
 		// Если парсер находится в чистом состоянии — начинается новое сообщение
 		if(this->_rx.status() == parser_t::status_t::NONE){
+			// Сбрасываем порт адресата
+			this->_port = 0;
 			// Очищаем цель URI текущего запроса
 			this->_uri.clear();
 			// Очищаем накопленное тело запроса
 			this->_body.clear();
+			// Очищаем имя узла адресата
+			this->_host.clear();
 			// Очищаем накопленные заголовки запроса
 			this->_fields.clear();
 			// Очищаем накопленные трейлеры запроса
 			this->_trailers.clear();
 			// Очищаем оригинальное написание метода запроса
 			this->_methodName.clear();
-			// Очищаем имя узла адресата
-			this->_host.clear();
-			// Сбрасываем порт адресата
-			this->_port = 0;
-			// Сбрасываем метод запроса
-			this->_method = method_t::NONE;
-			// Сбрасываем версию HTTP запроса
-			this->_version = version_t::NONE;
+			// Сбрасываем флаг запроса переключения протокола
+			this->_upgrade = false;
 			// Устанавливаем флаг сохранения соединения по умолчанию
 			this->_keepAlive = true;
 			// Сбрасываем флаг ожидания 100 Continue
 			this->_expectContinue = false;
 			// Сбрасываем флаг необходимости выдачи промежуточного ответа 100 Continue
 			this->_continuePending = false;
-			// Сбрасываем флаг запроса переключения протокола
-			this->_upgrade = false;
+			// Сбрасываем метод запроса
+			this->_method = method_t::NONE;
+			// Сбрасываем версию HTTP запроса
+			this->_version = version_t::NONE;
 		}
 		// Разбираем очередную порцию данных запроса
 		const size_t consumed = this->_rx.parse(data + offset, size - offset);
@@ -1629,10 +1731,10 @@ size_t awh::http::proxy::Server::parseResponse(const void * buffer, const size_t
 	if(this->_originRx.status() == parser_t::status_t::NONE){
 		// Сбрасываем код состояния ответа целевого узла
 		this->_respCode = 0;
-		// Очищаем накопленные заголовки ответа целевого узла
-		this->_respFields.clear();
 		// Очищаем накопленное тело ответа целевого узла
 		this->_respBody.clear();
+		// Очищаем накопленные заголовки ответа целевого узла
+		this->_respFields.clear();
 		// Очищаем накопленные трейлеры ответа целевого узла
 		this->_respTrailers.clear();
 	}
@@ -1651,10 +1753,10 @@ size_t awh::http::proxy::Server::parseResponse(const void * buffer, const size_t
 	if(this->_originRx.status() == parser_t::status_t::COMPLETE){
 		// Переносим код состояния ответа в контекст
 		ctx.code = this->_respCode;
-		// Переносим заголовки ответа в контекст
-		ctx.headers = ::move(this->_respFields);
 		// Переносим тело ответа в контекст
 		ctx.body = ::move(this->_respBody);
+		// Переносим заголовки ответа в контекст
+		ctx.headers = ::move(this->_respFields);
 		// Переносим трейлеры ответа в контекст
 		ctx.trailers = ::move(this->_respTrailers);
 		// Устанавливаем состояние завершённого обмена с целевым узлом
@@ -1672,7 +1774,9 @@ size_t awh::http::proxy::Server::parseResponse(const void * buffer, const size_t
  *
  */
 awh::http::proxy::Server::Server() noexcept :
- _upgrade(false), _keepAlive(true), _expectContinue(false), _continuePending(false),
+ _upgrade(false), _keepAlive(true), _streaming(false), _expectContinue(false),
+ _continuePending(false), _streamingRequest(false), _streamingResponse(false),
+ _streamingRequestCompleted(false), _streamingResponseCompleted(false),
  _port(0), _respCode(0), _auth(auth_t::owner_t::SERVER), _method(method_t::NONE),
  _version(version_t::NONE), _rx(direct_t::REQUEST), _tx(direct_t::RESPONSE),
  _originRx(direct_t::RESPONSE), _originTx(direct_t::REQUEST),

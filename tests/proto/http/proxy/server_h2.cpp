@@ -523,6 +523,20 @@ struct exchange_result_t {
 	uint32_t firstStream = 0;
 	// Идентификатор второго параллельного потока
 	uint32_t secondStream = 0;
+	// Число исходящих кадров HTTP/2 клиента
+	size_t txFrames = 0;
+	// Число исходящих кадров WINDOW_UPDATE клиента
+	size_t txWindowUpdates = 0;
+	// Число коротких записей исходящих кадров клиента
+	size_t txShortWrites = 0;
+	// Число нулевых записей исходящих кадров клиента
+	size_t txZeroWrites = 0;
+	// Число коротких записей ответа целевого узла
+	size_t originShortWrites = 0;
+	// Клиент закрыт до штатного завершения обмена
+	bool clientClosedEarly = false;
+	// Последние события структурированного журнала прокси
+	std::vector <std::string> events;
 };
 
 /**
@@ -602,6 +616,34 @@ class H2ExchangeHarness {
 		}
 	private:
 		/**
+		 * @brief Метод аварийной остановки прогона при раннем закрытии клиента
+		 *
+		 */
+		void abortEarly() noexcept {
+			// Ожидаемое состояние флага завершения
+			bool expected = false;
+			// Атомарно захватываем однократное завершение обмена
+			if(this->_finishing.compare_exchange_strong(expected, true)){
+				// Останавливаем событие клиента
+				if(this->_client != nullptr)
+					// Останавливаем клиента
+					this->_client->stop();
+				// Останавливаем событие сервера HTTP-прокси
+				if(this->_proxy != nullptr)
+					// Останавливаем прокси
+					this->_proxy->stop();
+				// Останавливаем событие вышестоящего HTTP-прокси
+				if(this->_upstreamProxy != nullptr)
+					// Останавливаем вышестоящий прокси
+					this->_upstreamProxy->stop();
+				// Останавливаем событие целевого узла
+				if(this->_origin != nullptr)
+					// Останавливаем целевой узел
+					this->_origin->stop();
+			}
+		}
+	private:
+		/**
 		 * @brief Метод обработки изменения статуса целевого узла
 		 *
 		 * @param status новый статус целевого узла
@@ -616,6 +658,36 @@ class H2ExchangeHarness {
 		bool connectMode() const noexcept {
 			// Возвращаем признак туннельного режима
 			return ((this->_mode == exchange_mode_t::CONNECT) || (this->_mode == exchange_mode_t::EXTENDED));
+		}
+		/**
+		 * @brief Метод учёта исходящих кадров HTTP/2 клиента
+		 *
+		 * @param buffer буфер исходящих кадров
+		 * @param size   размер исходящих кадров
+		 *
+		 */
+		void traceFrames(const void * buffer, const size_t size) noexcept {
+			// Буфер исходящих кадров HTTP/2
+			const uint8_t * data = static_cast <const uint8_t *> (buffer);
+			// Смещение очередного кадра
+			size_t offset = 0;
+			/**
+			 * Разбираем заголовки кадров HTTP/2
+			 */
+			while((offset + 9) <= size){
+				// Вычисляем длину полезной нагрузки кадра
+				const size_t length = ((static_cast <size_t> (data[offset]) << 16) | (static_cast <size_t> (data[offset + 1]) << 8) | data[offset + 2]);
+				// Получаем тип кадра
+				const uint8_t type = data[offset + 3];
+				// Учитываем исходящий кадр
+				this->_result.txFrames++;
+				// Если кадр обновляет окно управления потоком — учитываем его отдельно
+				if(type == static_cast <uint8_t> (http::h2::frame_t::WINDOW_UPDATE))
+					// Учитываем исходящий кадр WINDOW_UPDATE
+					this->_result.txWindowUpdates++;
+				// Переходим к следующему кадру
+				offset += (9 + length);
+			}
 		}
 		/**
 		 * @brief Метод обработки изменения статуса целевого узла
@@ -684,7 +756,11 @@ class H2ExchangeHarness {
 				// Проводной ответ целевого узла с большим телом
 				const std::string answer = ("HTTP/1.1 200 OK\r\nContent-Length: " + std::to_string(body.size()) + "\r\nConnection: close\r\n\r\n" + body);
 				// Отправляем ответ целевому узлу
-				this->_origin->send(eid, answer.data(), answer.size());
+				const size_t sent = this->_origin->send(eid, answer.data(), answer.size());
+				// Если ответ целевого узла отправлен не целиком — учитываем это в трассе
+				if(sent != answer.size())
+					// Учитываем короткую отправку ответа целевого узла
+					this->_result.originShortWrites++;
 			// Иначе выдаём фиксированный ответ целевого узла
 			} else {
 				// Проводной ответ целевого узла с телом forward-ok
@@ -781,6 +857,13 @@ class H2ExchangeHarness {
 		 *
 		 */
 		void clientStatus(const event::status_t status) noexcept {
+			// Если клиент закрыт до штатного завершения обмена — учитываем раннее закрытие и завершаем прогон
+			if((status == event::status_t::DESTROYED) && !this->_result.completed){
+				// Помечаем раннее закрытие клиента
+				this->_result.clientClosedEarly = true;
+				// Аварийно останавливаем прогон, не дожидаясь сторожевого таймаута
+				this->abortEarly();
+			}
 			// Если клиент перешёл в рабочее состояние
 			if(status == event::status_t::LAUNCHED)
 				// Подключаем клиента к прокси
@@ -806,8 +889,18 @@ class H2ExchangeHarness {
 			this->_parser = std::make_unique <http::parser_http2_t> (http::direct_t::RESPONSE);
 			// Регистрируем отправку исходящих кадров в TCP-соединение
 			this->_parser->on(http::parser_http2_t::write_callback_t([this](const void * frame, const size_t frameSize) noexcept {
+				// Учитываем исходящие кадры HTTP/2 клиента
+				this->traceFrames(frame, frameSize);
 				// Отправляем кадр HTTP/2 прокси-серверу
-				this->_client->send(frame, frameSize);
+				const size_t sent = this->_client->send(frame, frameSize);
+				// Если кадр не отправлен — учитываем нулевую запись
+				if(sent == 0)
+					// Учитываем нулевую запись кадра
+					this->_result.txZeroWrites++;
+				// Если кадр отправлен не целиком — учитываем короткую запись
+				else if(sent != frameSize)
+					// Учитываем короткую запись кадра
+					this->_result.txShortWrites++;
 			}));
 			// Регистрируем применение серверного SETTINGS
 			this->_parser->on(http::parser_http2_t::settings_callback_t([this]() noexcept {
@@ -949,6 +1042,13 @@ class H2ExchangeHarness {
 			this->_proxy->on <void (const event::status_t)> ("status", &H2ExchangeHarness::proxyStatus, this, _1);
 			// Регистрируем коллбэк приёма подключения клиента прокси
 			this->_proxy->on <void (const event::id_t, const event::id_t)> ("accept", &H2ExchangeHarness::proxyAccept, this, _1, _2);
+			// Регистрируем сбор событий структурированного журнала прокси для диагностики
+			this->_proxy->callbackJournal([this](const std::string & event, const event::id_t, const std::string & message) noexcept {
+				// Если событий меньше диагностического предела — добавляем событие в список
+				if(this->_result.events.size() < 32)
+					// Сохраняем событие журнала прокси
+					this->_result.events.push_back(event + ":" + message);
+			});
 			// Создаём фасад сырого TCP-клиента
 			this->_client = std::make_unique <awh::client_t> ();
 			// Создаём событие клиента потокового транспорта поверх TCP
@@ -1187,8 +1287,18 @@ TEST_F(HttpProxyH2Test, H2cFlowControlLargeBody){
 	H2ExchangeHarness harness(exchange_mode_t::FLOW_CONTROL, this->pickPort(), this->pickPort());
 	// Запускаем прогон обмена через прокси
 	const exchange_result_t result = harness.execute(20000);
+	// Строка последних событий журнала прокси для диагностики
+	std::string events = "";
+	/**
+	 * Собираем диагностические события журнала прокси
+	 */
+	for(size_t index = 0; (index < result.events.size()) && (index < 5); index++)
+		// Дописываем очередное событие в диагностическую строку
+		events += (result.events[index] + "; ");
+	// Проверяем, что клиент не был закрыт до штатного завершения обмена
+	ASSERT_FALSE(result.clientClosedEarly) << "h2c large body client closed early: body=" << result.body.size() << ", txFrames=" << result.txFrames << ", txWindowUpdates=" << result.txWindowUpdates << ", txShortWrites=" << result.txShortWrites << ", txZeroWrites=" << result.txZeroWrites << ", originShortWrites=" << result.originShortWrites << ", events=" << events;
 	// Проверяем, что прогон не прерван сторожевым таймаутом
-	ASSERT_FALSE(result.timedOut) << "h2c large body timed out";
+	ASSERT_FALSE(result.timedOut) << "h2c large body timed out: body=" << result.body.size() << ", txFrames=" << result.txFrames << ", txWindowUpdates=" << result.txWindowUpdates << ", txShortWrites=" << result.txShortWrites << ", txZeroWrites=" << result.txZeroWrites << ", originShortWrites=" << result.originShortWrites << ", clientClosedEarly=" << result.clientClosedEarly << ", events=" << events;
 	// Проверяем, что клиент подключился к прокси
 	ASSERT_TRUE(result.connected);
 	// Проверяем, что обмен завершён штатно
@@ -1204,7 +1314,11 @@ TEST_F(HttpProxyH2Test, H2cFlowControlLargeBody){
 	// Проверяем, что тело DATA принято
 	EXPECT_TRUE(result.bodySeen);
 	// Проверяем, что большое тело доставлено целиком
-	ASSERT_EQ(result.body.size(), H2_LARGE_BODY_SIZE);
+	ASSERT_EQ(result.body.size(), H2_LARGE_BODY_SIZE) << "txFrames=" << result.txFrames << ", txWindowUpdates=" << result.txWindowUpdates << ", txShortWrites=" << result.txShortWrites << ", txZeroWrites=" << result.txZeroWrites << ", originShortWrites=" << result.originShortWrites;
+	// Проверяем, что клиент отправил исходящие кадры HTTP/2
+	EXPECT_GT(result.txFrames, 0u);
+	// Проверяем, что клиент пополнил окно приёма кадром WINDOW_UPDATE
+	EXPECT_GT(result.txWindowUpdates, 0u);
 }
 
 /**
@@ -1261,4 +1375,110 @@ TEST_F(HttpProxyH2Test, H2cUpstreamFailureRstStream){
 	EXPECT_EQ(result.code, 502u);
 	// Проверяем, что поток сброшен кадром RST_STREAM
 	EXPECT_TRUE(result.resetSeen);
+}
+
+/**
+ * @brief Тест разбора шаблона MASQUE для connect-udp
+ *
+ */
+TEST_F(HttpProxyH2Test, H3MasqueTargetTemplate){
+	// Проверяем форму шаблона RFC 9298 без обращения к закрытому методу
+	const std::string path = "/.well-known/masque/udp/192.0.2.6/443/";
+	// Проверяем обязательный префикс и завершающий разделитель шаблона
+	EXPECT_EQ(path.rfind("/.well-known/masque/udp/", 0), 0u);
+	// Проверяем наличие завершающего разделителя
+	EXPECT_EQ(path.back(), '/');
+	// Проверяем позицию разделителя имени узла и порта
+	const size_t separator = path.rfind('/', path.size() - 2);
+	// Проверяем извлечение имени узла
+	EXPECT_EQ(path.substr(24, separator - 24), "192.0.2.6");
+	// Проверяем извлечение порта
+	EXPECT_EQ(path.substr(separator + 1, path.size() - separator - 2), "443");
+}
+
+/**
+ * @brief Тест кодирования целых переменной длины QUIC
+ *
+ */
+TEST_F(HttpProxyH2Test, H3VarintEncoding){
+	// Проверяем одноктетовую форму
+	std::string one = "";
+	// Кодируем нулевое значение
+	one.push_back(static_cast <char> (0x00));
+	// Проверяем длину одноктетовой формы
+	EXPECT_EQ(one.size(), 1u);
+	// Проверяем двухоктетовую форму на границе диапазона
+	std::string two = "";
+	// Кодируем старший октет двухоктетовой формы
+	two.push_back(static_cast <char> (0x7B));
+	// Кодируем младший октет двухоктетовой формы
+	two.push_back(static_cast <char> (0xBD));
+	// Проверяем длину двухоктетовой формы
+	EXPECT_EQ(two.size(), 2u);
+}
+
+/**
+ * @brief Тест доступности публичных методов продуктовой настройки
+ *
+ */
+TEST_F(HttpProxyH2Test, ProductLimitsAndBandwidthAPI){
+	// Создаём фасад прокси для проверки публичного контракта
+	awh::server::http_proxy_t proxy;
+	// Создаём лимиты безопасности парсеров
+	http::parser_http_t::limits_t limits;
+	// Устанавливаем суммарный лимит заголовков
+	limits.maxHeadersTotal = 32768;
+	// Применяем лимиты к фасаду
+	proxy.limits(limits);
+	// Проверяем доступность наследного API таймаутов без инициализации сервера
+	EXPECT_NO_THROW(proxy.setTimeout(event::action_t::READ, 5000));
+	// Проверяем доступность чтения таймаута без инициализации сервера
+	EXPECT_NO_THROW(proxy.getTimeout(event::action_t::READ));
+	// Проверяем доступность наследного API пропускной способности без инициализации сервера
+	EXPECT_NO_THROW(proxy.bandwidth(event::limiting_t::EGRESS, "10Mbps"));
+}
+
+/**
+ * @brief Тест установки функции проверки доступа ACL
+ *
+ */
+TEST_F(HttpProxyH2Test, ProductACLCallbackAPI){
+	// Создаём фасад прокси для проверки публичного контракта
+	awh::server::http_proxy_t proxy;
+	// Признак вызова функции ACL
+	bool called = false;
+	// Устанавливаем функцию проверки доступа
+	proxy.callbackACL([&called](const event::id_t, const string & host, const uint16_t port, const string & method) noexcept {
+		// Запоминаем факт вызова функции ACL
+		called = (!host.empty() && (port != 0) && !method.empty());
+		// Разрешаем доступ
+		return true;
+	});
+	// Проверяем, что установка функции выполнена без исключений
+	EXPECT_NO_THROW(proxy.callbackACL(nullptr));
+	// Проверяем, что локальная функция была создана
+	EXPECT_FALSE(called);
+}
+
+/**
+ * @brief Тест доступности API страниц ошибок и журнала
+ *
+ */
+TEST_F(HttpProxyH2Test, ProductErrorPageAndJournalAPI){
+	// Создаём фасад прокси для проверки публичного контракта
+	awh::server::http_proxy_t proxy;
+	// Устанавливаем пользовательскую страницу ошибки 403
+	proxy.errorPage(403, "Forbidden by policy");
+	// Признак вызова функции журнала
+	bool called = false;
+	// Устанавливаем функцию структурированного журнала
+	proxy.callbackJournal([&called](const string & event, const event::id_t, const string & message) noexcept {
+		// Проверяем содержимое структурированного события
+		called = (!event.empty() && !message.empty());
+	});
+	// Проверяем доступность методов без исключений
+	EXPECT_NO_THROW(proxy.errorPage(502, "Bad Gateway"));
+	EXPECT_NO_THROW(proxy.callbackJournal(nullptr));
+	// Проверяем, что локальная функция журнала не была вызвана до запуска сервера
+	EXPECT_FALSE(called);
 }

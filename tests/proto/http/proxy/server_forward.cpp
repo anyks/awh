@@ -374,3 +374,169 @@ TEST_F(HttpProxyServerFixture, ForwardUpgradeTest){
 	// Проверяем что заголовок Upgrade сохранён в ответе клиенту
 	ASSERT_NE(answer.find("Upgrade: websocket\r\n"), std::string::npos);
 }
+
+/**
+ * @brief Метод проверки потоковой передачи фрагментов тела запроса
+ *
+ */
+TEST_F(HttpProxyServerFixture, ForwardRequestBodyStreamingTest){
+	// Создаём объект сервера HTTP-прокси
+	std::unique_ptr <srv_t> server = this->make();
+	// Накопитель потоковых фрагментов тела запроса
+	std::string chunks = "";
+	// Признак завершения потокового тела запроса
+	bool completed = false;
+	// Включаем потоковый режим и запоминаем фрагменты тела запроса
+	server->streaming(true, [&chunks, &completed](const void * buffer, const size_t size, const bool end) noexcept {
+		// Дописываем фрагмент тела запроса
+		chunks.append(static_cast <const char *> (buffer), size);
+		// Запоминаем признак завершения тела
+		completed = end;
+		// Продолжаем разбор
+		return true;
+	});
+	// Создаём контекст обмена
+	ctx_t ctx;
+	// Формируем запрос POST в absolute-form с телом
+	const std::string wire = "POST http://example.com/submit HTTP/1.1\r\nHost: example.com\r\nContent-Length: 5\r\n\r\nhello";
+	// Разбираем запрос клиента
+	this->feed(* server, ctx, wire);
+	// Проверяем что фрагмент тела выдан потоково
+	ASSERT_EQ(chunks, "hello");
+	// Проверяем что тело запроса не буферизовано в контексте
+	ASSERT_TRUE(ctx.body.empty());
+	// Проверяем что завершение тела передано потребителю
+	ASSERT_TRUE(completed);
+}
+
+/**
+ * @brief Метод проверки потоковой передачи фрагментов тела ответа
+ *
+ */
+TEST_F(HttpProxyServerFixture, ParseResponseBodyStreamingTest){
+	// Создаём объект сервера HTTP-прокси
+	std::unique_ptr <srv_t> server = this->make();
+	// Накопитель потоковых фрагментов тела ответа
+	std::string chunks = "";
+	// Признак завершения потокового тела ответа
+	bool completed = false;
+	// Включаем потоковый режим и запоминаем фрагменты тела ответа
+	server->streaming(true, nullptr, [&chunks, &completed](const void * buffer, const size_t size, const bool end) noexcept {
+		// Дописываем фрагмент тела ответа
+		chunks.append(static_cast <const char *> (buffer), size);
+		// Запоминаем признак завершения тела
+		completed = end;
+		// Продолжаем разбор
+		return true;
+	});
+	// Создаём контекст обмена
+	ctx_t ctx;
+	// Формируем ответ целевого узла с телом, кадрируемым Content-Length
+	const std::string wire = "HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello";
+	// Разбираем ответ целевого узла
+	server->parseResponse(wire.data(), wire.size(), ctx);
+	// Проверяем что фрагмент тела выдан потоково
+	ASSERT_EQ(chunks, "hello");
+	// Проверяем что тело ответа не буферизовано в контексте
+	ASSERT_TRUE(ctx.body.empty());
+	// Проверяем что завершение тела передано потребителю
+	ASSERT_TRUE(completed);
+}
+
+/**
+ * @brief Метод проверки возврата к буферизации после выключения потокового режима
+ *
+ */
+TEST_F(HttpProxyServerFixture, ForwardRequestBodyStreamingDisabledTest){
+	// Создаём объект сервера HTTP-прокси
+	std::unique_ptr <srv_t> server = this->make();
+	// Счётчик вызовов функции выдачи фрагментов тела
+	size_t calls = 0;
+	// Включаем потоковый режим
+	server->streaming(true, [&calls](const void *, const size_t, const bool) noexcept {
+		// Учитываем вызов функции выдачи фрагмента
+		++calls;
+		// Продолжаем разбор
+		return true;
+	});
+	// Выключаем потоковый режим
+	server->streaming(false);
+	// Создаём контекст обмена
+	ctx_t ctx;
+	// Формируем запрос POST в absolute-form с телом
+	const std::string wire = "POST http://example.com/submit HTTP/1.1\r\nHost: example.com\r\nContent-Length: 5\r\n\r\nhello";
+	// Разбираем запрос клиента
+	this->feed(* server, ctx, wire);
+	// Проверяем что потоковый колбэк не вызывался
+	ASSERT_EQ(calls, 0u);
+	// Проверяем что тело запроса буферизовано обычным путём
+	ASSERT_EQ(ctx.body, "hello");
+}
+
+/**
+ * @brief Метод проверки завершения потокового тела запроса при кадрировании chunked
+ *
+ */
+TEST_F(HttpProxyServerFixture, ForwardRequestChunkedBodyStreamingTest){
+	// Создаём объект сервера HTTP-прокси
+	std::unique_ptr <srv_t> server = this->make();
+	// Накопитель потоковых фрагментов тела запроса
+	std::string chunks = "";
+	// Число сигналов завершения потокового тела запроса
+	size_t completions = 0;
+	// Включаем потоковый режим и запоминаем фрагменты тела запроса
+	server->streaming(true, [&chunks, &completions](const void * buffer, const size_t size, const bool end) noexcept {
+		// Дописываем фрагмент тела запроса
+		chunks.append(static_cast <const char *> (buffer), size);
+		// Учитываем сигнал завершения тела
+		completions += (end ? 1u : 0u);
+		// Продолжаем разбор
+		return true;
+	});
+	// Создаём контекст обмена
+	ctx_t ctx;
+	// Формируем запрос POST в absolute-form с телом chunked
+	const std::string wire = "POST http://example.com/submit HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n";
+	// Разбираем запрос клиента
+	this->feed(* server, ctx, wire);
+	// Проверяем что фрагменты тела выданы потоково
+	ASSERT_EQ(chunks, "hello");
+	// Проверяем что тело запроса не буферизовано в контексте
+	ASSERT_TRUE(ctx.body.empty());
+	// Проверяем что завершение тела передано потребителю один раз
+	ASSERT_EQ(completions, 1u);
+}
+
+/**
+ * @brief Метод проверки завершения потокового тела ответа при кадрировании chunked
+ *
+ */
+TEST_F(HttpProxyServerFixture, ParseResponseChunkedBodyStreamingTest){
+	// Создаём объект сервера HTTP-прокси
+	std::unique_ptr <srv_t> server = this->make();
+	// Накопитель потоковых фрагментов тела ответа
+	std::string chunks = "";
+	// Число сигналов завершения потокового тела ответа
+	size_t completions = 0;
+	// Включаем потоковый режим и запоминаем фрагменты тела ответа
+	server->streaming(true, nullptr, [&chunks, &completions](const void * buffer, const size_t size, const bool end) noexcept {
+		// Дописываем фрагмент тела ответа
+		chunks.append(static_cast <const char *> (buffer), size);
+		// Учитываем сигнал завершения тела
+		completions += (end ? 1u : 0u);
+		// Продолжаем разбор
+		return true;
+	});
+	// Создаём контекст обмена
+	ctx_t ctx;
+	// Формируем ответ целевого узла с телом chunked
+	const std::string wire = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n";
+	// Разбираем ответ целевого узла
+	server->parseResponse(wire.data(), wire.size(), ctx);
+	// Проверяем что фрагменты тела выданы потоково
+	ASSERT_EQ(chunks, "hello");
+	// Проверяем что тело ответа не буферизовано в контексте
+	ASSERT_TRUE(ctx.body.empty());
+	// Проверяем что завершение тела передано потребителю один раз
+	ASSERT_EQ(completions, 1u);
+}

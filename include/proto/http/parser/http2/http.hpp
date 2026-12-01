@@ -547,6 +547,30 @@ namespace awh {
 				using write_callback_t = function <void (const void *, const size_t)>;
 				/**
 				 * \~russian
+				 * @brief Тип функции обратного вызова записи исходящих байтов с возвратом принятого числа байт
+				 *
+				 * @details Как write_callback_t, но возвращает число принятых сетью байт (0..size).
+				 *          Непринятый хвост остаётся во внутреннем буфере и досылается позже.
+				 *
+				 * @param buffer буфер исходящих данных
+				 * @param size   размер исходящих данных
+				 * @return       число принятых байт
+				 *
+				 * \~english
+				 * @brief Type of the callback function of the writing of the outgoing octets returning the accepted number of octets
+				 *
+				 * @details Like write_callback_t, but returns the number of the octets accepted by the network (0..size).
+				 *          The unaccepted tail stays in the internal buffer and is sent later.
+				 *
+				 * @param buffer buffer of the outgoing data
+				 * @param size   size of the outgoing data
+				 * @return       number of the accepted octets
+				 *
+				 * \~
+				 */
+				using written_callback_t = function <size_t (const void *, const size_t)>;
+				/**
+				 * \~russian
 				 * @brief Тип функции обратного вызова для обработки анонса server push (только клиент)
 				 *
 				 * @details Заголовки обещанного запроса придут через header_callback_t /
@@ -1691,6 +1715,16 @@ namespace awh {
 					write_callback_t write;
 					/**
 					 * \~russian
+					 * @brief Функция обратного вызова записи исходящих байтов с возвратом принятого числа байт
+					 *
+					 * \~english
+					 * @brief Callback function of the writing of the outgoing octets returning the accepted number of octets
+					 *
+					 * \~
+					 */
+					written_callback_t written;
+					/**
+					 * \~russian
 					 * @brief Функция обратного вызова для обработки открытия нового потока
 					 *
 					 * \~english
@@ -1898,6 +1932,25 @@ namespace awh {
 				 * \~
 				 */
 				void flush() noexcept;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод повторной передачи неотправленного хвоста исходящих байтов
+				 *
+				 * @details Используется после сигнала готовности сокета к записи: если
+				 *          предыдущая запись была короткой, неотправленные байты остаются
+				 *          во внутреннем буфере и досылаются этим методом.
+				 *
+				 * \~english
+				 * @brief Method of the repeated transmission of the unsent tail of the outgoing octets
+				 *
+				 * @details It is used after the signal of the socket readiness for the writing: if
+				 *          the previous writing was short, the unsent octets stay in the internal
+				 *          buffer and are sent by this method.
+				 *
+				 * \~
+				 */
+				void drain() noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод очистки буфера незавершённого фрейма
@@ -3870,6 +3923,20 @@ namespace awh {
 				 * \~
 				 */
 				void on(write_callback_t callback) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод установки функции обратного вызова записи исходящих байтов с возвратом принятого числа байт
+				 *
+				 * @param callback функция обратного вызова записи исходящих байтов с возвратом принятого числа байт
+				 *
+				 * \~english
+				 * @brief Method of setting the callback function of the writing of the outgoing octets returning the accepted number of octets
+				 *
+				 * @param callback callback function of the writing of the outgoing octets returning the accepted number of octets
+				 *
+				 * \~
+				 */
+				void on(written_callback_t callback) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод установки функции обратного вызова для обработки открытия нового потока

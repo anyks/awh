@@ -27,9 +27,9 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <proto/http/parser/http2/http.hpp>
 #include <sys/fmk.hpp>
 #include <sys/log.hpp>
+#include <proto/http/parser/http2/http.hpp>
 
 /**
  * Используем стандартное пространство имён
@@ -1177,7 +1177,7 @@ awh::http::Parser_HTTP2::Transfer::Pending::Pending() noexcept :
  */
 awh::http::Parser_HTTP2::Callbacks::Callbacks() noexcept :
  data(nullptr), limit(nullptr), push(nullptr),
- write(nullptr), begin(nullptr),
+ write(nullptr), written(nullptr), begin(nullptr),
  close(nullptr), error(nullptr),
  phase(nullptr), header(nullptr),
  goaway(nullptr), writable(nullptr),
@@ -1191,8 +1191,8 @@ awh::http::Parser_HTTP2::Callbacks::Callbacks() noexcept :
  *
  */
 void awh::http::Parser_HTTP2::flush() noexcept {
-	// Если функция обратного вызова записи не установлена - работаем в pull-модели
-	if(this->_callbacks.write == nullptr)
+	// Если обе функции обратного вызова записи не установлены - работаем в pull-модели
+	if((this->_callbacks.write == nullptr) && (this->_callbacks.written == nullptr))
 		// Выходим из метода
 		return;
 	/**
@@ -1208,12 +1208,23 @@ void awh::http::Parser_HTTP2::flush() noexcept {
 		const size_t offset = this->_buffer.outputPos;
 		// Сбрасываем отданный префикс нового (пустого) буфера
 		this->_buffer.outputPos = 0;
+		// Число принятых сетью байт
+		size_t accepted = 0;
 		/**
 		 * Выполняем отлов ошибок
 		 */
 		try {
-			// Отдаём исходящие байты сетевому слою
-			this->_callbacks.write(buffer.data() + offset, buffer.size() - offset);
+			// Если установлена функция записи с возвратом принятого числа байт — используем её
+			if(this->_callbacks.written != nullptr)
+				// Отдаём исходящие байты сетевому слою и запоминаем принятое число байт
+				accepted = this->_callbacks.written(buffer.data() + offset, buffer.size() - offset);
+			// Иначе используем обратно совместимую функцию записи без возврата
+			else {
+				// Отдаём исходящие байты сетевому слою
+				this->_callbacks.write(buffer.data() + offset, buffer.size() - offset);
+				// Совместимый колбэк не сообщает число принятых байт — считаем принятым весь буфер
+				accepted = (buffer.size() - offset);
+			}
 		/**
 		 * Если возникает ошибка
 		 */
@@ -1231,7 +1242,16 @@ void awh::http::Parser_HTTP2::flush() noexcept {
 				// Записываем ошибку в лог
 				log::print("%s", log::flag_t::CRITICAL, error.what());
 			#endif
+			// Возвращаем весь буфер обратно во внутренний выходной буфер
+			this->_buffer.output.insert(0, buffer.data() + offset, buffer.size() - offset);
 			// Прерываем передачу исходящих байтов
+			return;
+		}
+		// Если сетью принято меньше, чем было отдано — возвращаем неотправленный хвост во внутренний буфер
+		if(accepted < (buffer.size() - offset)){
+			// Восстанавливаем неотправленный хвост в начало внутреннего буфера
+			this->_buffer.output.insert(0, buffer.data() + offset + accepted, (buffer.size() - offset) - accepted);
+			// Прерываем передачу до следующего сигнала готовности
 			return;
 		}
 	}
@@ -6730,6 +6750,24 @@ void awh::http::Parser_HTTP2::on(error_callback_t callback) noexcept {
 void awh::http::Parser_HTTP2::on(write_callback_t callback) noexcept {
 	// Устанавливаем функцию обратного вызова
 	this->_callbacks.write = ::move(callback);
+}
+/**
+ * @brief Метод установки функции обратного вызова записи исходящих байтов с возвратом принятого числа байт
+ *
+ * @param callback функция обратного вызова записи исходящих байтов с возвратом принятого числа байт
+ *
+ */
+void awh::http::Parser_HTTP2::on(written_callback_t callback) noexcept {
+	// Устанавливаем функцию обратного вызова
+	this->_callbacks.written = ::move(callback);
+}
+/**
+ * @brief Метод повторной передачи неотправленного хвоста исходящих байтов
+ *
+ */
+void awh::http::Parser_HTTP2::drain() noexcept {
+	// Передаём неотправленные исходящие байты сетевому слою
+	this->flush();
 }
 /**
  * @brief Метод установки функции обратного вызова для обработки открытия нового потока

@@ -413,7 +413,8 @@ namespace awh {
 				QPACK_MAX_TABLE_CAPACITY = 0x01, // Размер динамической таблицы QPACK (по умолчанию 0)
 				MAX_FIELD_SECTION_SIZE   = 0x06, // Лимит размера секции полей (по умолчанию без лимита)
 				QPACK_BLOCKED_STREAMS    = 0x07, // Число потоков, ожидающих пополнения таблицы (по умолчанию 0)
-				ENABLE_CONNECT_PROTOCOL  = 0x08  // Разрешён ли расширенный CONNECT (0/1, по умолчанию 0) - RFC 9220 §3
+				ENABLE_CONNECT_PROTOCOL  = 0x08, // Разрешён ли расширенный CONNECT (0/1, по умолчанию 0) - RFC 9220 §3
+				H3_DATAGRAM              = 0x33  // Разрешены ли HTTP/3 Datagram (0/1, по умолчанию 0) - RFC 9297 §2.1.1
 			};
 			/**
 			 * \~russian

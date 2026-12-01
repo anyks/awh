@@ -169,16 +169,6 @@ namespace {
 		return TABLE[static_cast <uint8_t> (letter)];
 	}
 	/**
-	 * @brief Функция проверки названия поля (RFC 9114 §4.2)
-	 *
-	 * @details Название обязано состоять из символов набора token и не содержать
-	 *          прописных букв. Пустое название недопустимо
-	 *
-	 * @param name проверяемое название поля
-	 * @return     результат проверки
-	 *
-	 */
-	/**
 	 * @brief Функция проверки принадлежности схемы запроса протоколу HTTP
 	 *
 	 * @details Форму цели запроса задают только схемы [http] и [https]: для прочих
@@ -205,6 +195,16 @@ namespace {
 		// Выводим результат сравнения схемы с проверяемыми
 		return ((string_view(letters, scheme.size()) == "http") || (string_view(letters, scheme.size()) == "https"));
 	}
+	/**
+	 * @brief Функция проверки названия поля (RFC 9114 §4.2)
+	 *
+	 * @details Название обязано состоять из символов набора token и не содержать
+	 *          прописных букв. Пустое название недопустимо
+	 *
+	 * @param name проверяемое название поля
+	 * @return     результат проверки
+	 *
+	 */
 	bool validName(string_view name) noexcept {
 		// Если название поля пустое
 		if(name.empty())
@@ -511,18 +511,6 @@ namespace {
 		return true;
 	}
 	/**
-	 * @brief Класс временного изъятия списка идентификаторов потоков из накопителя
-	 *
-	 * @details Обходы карты потоков сначала собирают список идентификаторов, а затем
-	 *          выходят в пользовательские функции обратного вызова. Те вправе вызвать
-	 *          разбор повторно, и вложенный обход собрал бы свой список поверх нашего:
-	 *          внешний цикл продолжился бы по чужим потокам, а свои недообработал.
-	 *          Список поэтому изымается из накопителя на время обхода, а по выходу
-	 *          возвращается туда - переиспользование ёмкости сохраняется, вложенный
-	 *          обход получает пустой накопитель и заводит собственный список
-	 *
-	 */
-	/**
 	 * @brief Класс временного изъятия буфера нагрузки принятого кадра
 	 *
 	 * @details Нагрузка, собранная по кускам, обрабатывается вне буфера накопления:
@@ -566,6 +554,18 @@ namespace {
 					this->buffer.swap(this->_pool);
 			}
 	};
+	/**
+	 * @brief Класс временного изъятия списка идентификаторов потоков из накопителя
+	 *
+	 * @details Обходы карты потоков сначала собирают список идентификаторов, а затем
+	 *          выходят в пользовательские функции обратного вызова. Те вправе вызвать
+	 *          разбор повторно, и вложенный обход собрал бы свой список поверх нашего:
+	 *          внешний цикл продолжился бы по чужим потокам, а свои недообработал.
+	 *          Список поэтому изымается из накопителя на время обхода, а по выходу
+	 *          возвращается туда - переиспользование ёмкости сохраняется, вложенный
+	 *          обход получает пустой накопитель и заводит собственный список
+	 *
+	 */
 	class Borrowed {
 		private:
 			// Накопитель, из которого изъят список
@@ -599,8 +599,7 @@ namespace {
 					this->list.swap(this->_pool);
 			}
 	};
-}
-
+};
 
 /**
  * @brief Конструктор
@@ -689,6 +688,7 @@ void awh::http::Parser_HTTP3::Ring::clear() noexcept {
 	// Сбрасываем позицию записи в кольце
 	this->cursor = 0;
 }
+
 /**
  * @brief Конструктор
  *
@@ -698,15 +698,17 @@ awh::http::Parser_HTTP3::Limits::Limits() noexcept :
  maxBlockedTail(256 * 1024), maxStreams(128),
  ctrlLimitRate(CTRL_LIMIT_RATE), ctrlLimitBurst(CTRL_LIMIT_BURST),
  prioLimitRate(PRIORITY_LIMIT_RATE), prioLimitBurst(PRIORITY_LIMIT_BURST) {}
+
 /**
  * @brief Конструктор
  *
  */
 awh::http::Parser_HTTP3::Settings::Settings() noexcept :
- qpackMaxTableCapacity(h3::proto::QPACK_TABLE_CAPACITY),
- qpackBlockedStreams(h3::proto::QPACK_BLOCKED_STREAMS),
+ datagram(false), enableConnectProtocol(false),
  maxFieldSectionSize(h3::proto::MAX_FIELD_SECTION_SIZE),
- enableConnectProtocol(false) {}
+ qpackBlockedStreams(h3::proto::QPACK_BLOCKED_STREAMS),
+ qpackMaxTableCapacity(h3::proto::QPACK_TABLE_CAPACITY) {}
+
 /**
  * @brief Конструктор
  *
@@ -2627,6 +2629,15 @@ awh::http::h3::status_t awh::http::Parser_HTTP3::applySettings(const vector <h3:
 				// Запоминаем максимальный размер секции полей пира
 				this->_remote.maxFieldSectionSize = item.value;
 			break;
+			// Поддержка HTTP/3 Datagram
+			case static_cast <uint64_t> (h3::setting_t::H3_DATAGRAM): {
+				// Параметр логический, поэтому иных значений не принимает (RFC 9297 §2.1.1)
+				if(item.value > 1)
+					// Фиксируем ошибку уровня соединения
+					return this->fail(error_t::H3_SETTINGS_ERROR, "недопустимое значение SETTINGS_H3_DATAGRAM");
+				// Запоминаем поддержку HTTP/3 Datagram удалённой стороной
+				this->_remote.datagram = (item.value == 1);
+			} break;
 			// Разрешение расширенного CONNECT
 			case static_cast <uint64_t> (h3::setting_t::ENABLE_CONNECT_PROTOCOL): {
 				// Параметр логический, поэтому иных значений не принимает (RFC 9220 §3)
@@ -4759,6 +4770,15 @@ void awh::http::Parser_HTTP3::sendSettings() noexcept {
 		// Устанавливаем идентификатор параметра расширенного CONNECT
 		item.id = static_cast <uint64_t> (h3::setting_t::ENABLE_CONNECT_PROTOCOL);
 		// Устанавливаем значение параметра расширенного CONNECT
+		item.value = 1;
+		// Дописываем параметр в набор
+		items.push_back(item);
+	}
+	// Если поддержка HTTP/3 Datagram разрешена — анонсируем её пиру
+	if(this->_settings.datagram){
+		// Устанавливаем идентификатор параметра HTTP/3 Datagram
+		item.id = static_cast <uint64_t> (h3::setting_t::H3_DATAGRAM);
+		// Устанавливаем значение параметра HTTP/3 Datagram
 		item.value = 1;
 		// Дописываем параметр в набор
 		items.push_back(item);

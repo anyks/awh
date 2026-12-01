@@ -413,14 +413,16 @@ namespace awh {
 				 */
 				typedef struct __AWH_SHARED_EXPORT__ Settings {
 					public:
-						// Размер динамической таблицы QPACK
-						uint64_t qpackMaxTableCapacity;
-						// Число потоков, которым разрешено ожидать пополнения таблицы QPACK
-						uint64_t qpackBlockedStreams;
-						// Максимальный размер секции полей (0 - без лимита)
-						uint64_t maxFieldSectionSize;
+						// Разрешены ли HTTP/3 Datagram (RFC 9297 §2.1.1)
+						bool datagram;
 						// Разрешён ли расширенный CONNECT (RFC 9220 §3)
 						bool enableConnectProtocol;
+						// Максимальный размер секции полей (0 - без лимита)
+						uint64_t maxFieldSectionSize;
+						// Число потоков, которым разрешено ожидать пополнения таблицы QPACK
+						uint64_t qpackBlockedStreams;
+						// Размер динамической таблицы QPACK
+						uint64_t qpackMaxTableCapacity;
 					public:
 						/**
 						 * \~russian

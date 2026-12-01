@@ -43,6 +43,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <unordered_map>
 
 /**
  * Подключаем заголовочные файлы проекта
@@ -171,6 +172,16 @@ namespace awh {
 					 * \~
 					 */
 					using fields_t = vector <pair <string, string>>;
+					/**
+					 * \~russian
+					 * @brief Тип функции обратного вызова потокового фрагмента тела
+					 *
+					 * \~english
+					 * @brief Type of callback function for a streaming body fragment
+					 *
+					 * \~
+					 */
+					using body_callback_t = function <bool (const void *, const size_t, const bool)>;
 				public:
 					/**
 					 * \~russian
@@ -324,10 +335,20 @@ namespace awh {
 					bool _upgrade;
 					// Флаг сохранения соединения текущего запроса
 					bool _keepAlive;
+					// Признак потокового режима без полной буферизации тела
+					bool _streaming;
 					// Флаг ожидания 100 Continue текущего запроса
 					bool _expectContinue;
 					// Флаг необходимости выдачи промежуточного ответа 100 Continue
 					bool _continuePending;
+					// Признак потоковой передачи тела запроса
+					bool _streamingRequest;
+					// Признак потоковой передачи тела ответа
+					bool _streamingResponse;
+					// Признак завершения потоковой передачи тела запроса
+					bool _streamingRequestCompleted;
+					// Признак завершения потоковой передачи тела ответа
+					bool _streamingResponseCompleted;
 				private:
 					// Порт адресата текущего запроса
 					uint16_t _port;
@@ -369,9 +390,16 @@ namespace awh {
 					fields_t _respFields;
 					// Трейлеры разбираемого ответа целевого узла
 					fields_t _respTrailers;
+					// Функция выдачи фрагмента тела запроса клиента
+					body_callback_t _requestBody;
+					// Функция выдачи фрагмента тела ответа целевого узла
+					body_callback_t _responseBody;
 				private:
 					// Очередь конвейера разобранных запросов
 					deque <parsed_request_t> _queue;
+				private:
+					// Пользовательские страницы ошибок по кодам состояния
+					unordered_map <uint16_t, string> _errorPages;
 				private:
 					// Активный контекст разбора
 					ctx_t * _ctx;
@@ -568,6 +596,26 @@ namespace awh {
 					bool originData(const uint32_t id, const void * buffer, const size_t size, const bool end) noexcept;
 					/**
 					 * \~russian
+					 * @brief Метод обработки фазы разбора ответа целевого узла
+					 *
+					 * @param id    идентификатор потока
+					 * @param phase фаза разбора части сообщения
+					 * @param part  часть сообщения (заголовки/тело/трейлеры)
+					 * @return      результат обработки
+					 *
+					 * \~english
+					 * @brief Method of the processing of a phase of the parsing of an answer of the target node
+					 *
+					 * @param id    stream identifier
+					 * @param phase phase of the parsing of the part of the message
+					 * @param part  part of the message (headers/body/trailers)
+					 * @return      result of the processing
+					 *
+					 * \~
+					 */
+					bool originPhase(const uint32_t id, const parser_t::phase_t phase, const parser_t::part_t part) noexcept;
+					/**
+					 * \~russian
 					 * @brief Метод обработки заголовков разобранного ответа целевого узла
 					 *
 					 * @param id    идентификатор потока
@@ -678,6 +726,20 @@ namespace awh {
 					 * \~
 					 */
 					void consume(const size_t size) noexcept;
+					/**
+					 * \~russian
+					 * @brief Метод установки лимитов безопасности парсеров модуля
+					 *
+					 * @param limits лимиты безопасности парсеров
+					 *
+					 * \~english
+					 * @brief Method setting security limits of the module parsers
+					 *
+					 * @param limits security limits of the parsers
+					 *
+					 * \~
+					 */
+					void limits(const parser_http_t::limits_t & limits) noexcept;
 				public:
 					/**
 					 * \~russian
@@ -910,6 +972,7 @@ namespace awh {
 					 * \~
 					 */
 					bool switchProtocol(ctx_t & ctx) noexcept;
+				public:
 					/**
 					 * \~russian
 					 * @brief Метод сборки промежуточного ответа 100 Continue
@@ -936,32 +999,6 @@ namespace awh {
 					 * \~
 					 */
 					bool continueResponse(ctx_t & ctx) noexcept;
-					/**
-					 * \~russian
-					 * @brief Метод сборки ответа ошибки прокси
-					 *
-					 * @details Собирает ответ ошибки (400/403/502/504/505 и др.) с кратким телом
-					 *          и заголовком Connection: close и переводит контекст в состояние ошибки
-					 *          обмена: соединение подлежит закрытию после отправки ответа.
-					 *
-					 * @param ctx  объект контекста для установки параметров сообщения
-					 * @param code код состояния ответа ошибки
-					 * @return     результат сборки ответа
-					 *
-					 * \~english
-					 * @brief Method of the assembly of an answer of an error of the proxy
-					 *
-					 * @details Assembles the answer of an error (400/403/502/504/505 and others) with a short body
-					 *          and the header Connection: close and transfers the context into the state of the error
-					 *          of the exchange: the connection is subject to the closing after the sending of the answer.
-					 *
-					 * @param ctx  object of the context for the setting of the parameters of the message
-					 * @param code code of the state of the answer of the error
-					 * @return     result of the assembly of the answer
-					 *
-					 * \~
-					 */
-					bool failure(ctx_t & ctx, const uint16_t code) noexcept;
 					/**
 					 * \~russian
 					 * @brief Метод сборки пересылаемого запроса к целевому узлу в origin-form
@@ -994,6 +1031,54 @@ namespace awh {
 					 * \~
 					 */
 					bool forwardRequest(ctx_t & ctx, string & wire) noexcept;
+				public:
+					/**
+					 * \~russian
+					 * @brief Метод сборки ответа ошибки прокси
+					 *
+					 * @details Собирает ответ ошибки (400/403/502/504/505 и др.) с кратким телом
+					 *          и заголовком Connection: close и переводит контекст в состояние ошибки
+					 *          обмена: соединение подлежит закрытию после отправки ответа.
+					 *
+					 * @param ctx  объект контекста для установки параметров сообщения
+					 * @param code код состояния ответа ошибки
+					 * @return     результат сборки ответа
+					 *
+					 * \~english
+					 * @brief Method of the assembly of an answer of an error of the proxy
+					 *
+					 * @details Assembles the answer of an error (400/403/502/504/505 and others) with a short body
+					 *          and the header Connection: close and transfers the context into the state of the error
+					 *          of the exchange: the connection is subject to the closing after the sending of the answer.
+					 *
+					 * @param ctx  object of the context for the setting of the parameters of the message
+					 * @param code code of the state of the answer of the error
+					 * @return     result of the assembly of the answer
+					 *
+					 * \~
+					 */
+					bool failure(ctx_t & ctx, const uint16_t code) noexcept;
+					/**
+					 * \~russian
+					 * @brief Метод установки страницы ошибки для кода состояния
+					 *
+					 * \~english
+					 * @brief Method setting an error page for a status code
+					 *
+					 * \~
+					 */
+					void errorPage(const uint16_t code, const string & body) noexcept;
+				public:
+					/**
+					 * \~russian
+					 * @brief Метод включения потокового режима тела
+					 *
+					 * \~english
+					 * @brief Method enabling streaming body mode
+					 *
+					 * \~
+					 */
+					void streaming(const bool mode, body_callback_t request = nullptr, body_callback_t response = nullptr) noexcept;
 					/**
 					 * \~russian
 					 * @brief Метод сборки пересылаемого ответа целевого узла
