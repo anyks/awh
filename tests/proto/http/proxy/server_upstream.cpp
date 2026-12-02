@@ -184,7 +184,7 @@ namespace {
 			// Порт прослушивания HTTP-прокси на локальной петле
 			uint16_t _proxyPort;
 			// Тип вышестоящего прокси цепочки (SOCKS5 либо HTTP)
-			server::http_proxy_t::upstream_t _upstream;
+			server::http_proxy_t::upstream_type_t _upstream;
 			// Признак туннеля CONNECT (иначе — пересылка FORWARD)
 			bool _tunnel;
 			// Признак конвейера из двух запросов FORWARD на одном соединении клиента
@@ -202,7 +202,7 @@ namespace {
 			// Порт прослушивания второго вышестоящего прокси на локальной петле
 			uint16_t _middle2Port;
 			// Тип второго вышестоящего прокси цепочки (NONE — одиночное звено)
-			server::http_proxy_t::upstream_t _hop2;
+			server::http_proxy_t::upstream_type_t _hop2;
 			// Признак предъявления учётных данных второму звену цепочки
 			bool _hopCreds;
 		private:
@@ -836,7 +836,7 @@ namespace {
 					 */
 					switch(static_cast <uint8_t> (this->_upstream)){
 						// Если цепочка идёт через вышестоящий прокси SOCKS5
-						case static_cast <uint8_t> (server::http_proxy_t::upstream_t::SOCKS5): {
+						case static_cast <uint8_t> (server::http_proxy_t::upstream_type_t::SOCKS5): {
 							// Создаём фасад сервера SOCKS5 без транспортного шифрования
 							auto middle = std::make_unique <awh::server::socks5_t> ();
 							// Если вышестоящий прокси требует авторизацию
@@ -892,9 +892,9 @@ namespace {
 					}
 				}
 				// Если цепочка несёт второе звено — создаём фасад второго вышестоящего прокси
-				if(this->_hop2 != server::http_proxy_t::upstream_t::NONE){
+				if(this->_hop2 != server::http_proxy_t::upstream_type_t::NONE){
 					// Если второе звено работает по протоколу SOCKS5
-					if(this->_hop2 == server::http_proxy_t::upstream_t::SOCKS5){
+					if(this->_hop2 == server::http_proxy_t::upstream_type_t::SOCKS5){
 						// Создаём фасад сервера SOCKS5 без транспортного шифрования
 						auto middle = std::make_unique <awh::server::socks5_t> ();
 						// Создаём событие второго звена потокового транспорта поверх TCP
@@ -949,9 +949,9 @@ namespace {
 				// Устанавливаем порт прослушивания прокси
 				this->_proxy->setPort(this->_proxyPort);
 				// Если цепочка несёт второе звено — настраиваем двухзвенную цепочку
-				if(this->_hop2 != server::http_proxy_t::upstream_t::NONE){
+				if(this->_hop2 != server::http_proxy_t::upstream_type_t::NONE){
 					// Звенья цепочки в порядке прохождения
-					std::vector <server::http_proxy_t::upstream_hop_t> hops;
+					std::vector <server::http_proxy_t::upstream_t> hops;
 					// Добавляем первое звено цепочки
 					hops.emplace_back(this->_upstream, "127.0.0.1", (this->_downPort != 0 ? this->_downPort : this->_middlePort));
 					// Добавляем второе звено цепочки
@@ -1080,7 +1080,7 @@ namespace {
 			 * @param hopCreds   признак предъявления учётных данных второму звену
 			 *
 			 */
-			UpstreamHarness(const server::http_proxy_t::upstream_t upstream, const bool tunnel, const bool pipeline, const bool middleAuth, const bool authOk, const uint16_t originPort, const uint16_t middlePort, const uint16_t proxyPort, const reply_t reply = reply_t::LENGTH, const uint16_t downPort = 0, const bool hostName = false, const server::http_proxy_t::upstream_t hop2 = server::http_proxy_t::upstream_t::NONE, const uint16_t middle2Port = 0, const bool hopCreds = false) noexcept :
+			UpstreamHarness(const server::http_proxy_t::upstream_type_t upstream, const bool tunnel, const bool pipeline, const bool middleAuth, const bool authOk, const uint16_t originPort, const uint16_t middlePort, const uint16_t proxyPort, const reply_t reply = reply_t::LENGTH, const uint16_t downPort = 0, const bool hostName = false, const server::http_proxy_t::upstream_type_t hop2 = server::http_proxy_t::upstream_type_t::NONE, const uint16_t middle2Port = 0, const bool hopCreds = false) noexcept :
 			 _originPort(originPort), _middlePort(middlePort), _proxyPort(proxyPort), _upstream(upstream), _tunnel(tunnel), _pipeline(pipeline), _middleAuth(middleAuth), _authOk(authOk), _reply(reply), _downPort(downPort), _hostName(hostName), _middle2Port(middle2Port), _hop2(hop2), _hopCreds(hopCreds),
 			 _dns(nullptr), _origin(nullptr), _middle(nullptr), _middle2(nullptr), _proxy(nullptr), _client(nullptr), _relay(nullptr), _relayCid(0), _payload{""}, _expected{""}, _originRx(), _relayRx(""), _relayReady(false), _socksRx(""), _socksReady(false), _socksDone(false), _finishing(false) {
 				// Если проверяется туннель CONNECT
@@ -1181,7 +1181,7 @@ class HttpProxyUpstreamTest : public testing::Test {
  */
 TEST_F(HttpProxyUpstreamTest, TunnelViaSocks5){
 	// Создаём интеграционное окружение цепочки с открытым вышестоящим прокси SOCKS5
-	UpstreamHarness harness(server::http_proxy_t::upstream_t::SOCKS5, true, false, false, true, this->pickPort(), this->pickPort(), this->pickPort());
+	UpstreamHarness harness(server::http_proxy_t::upstream_type_t::SOCKS5, true, false, false, true, this->pickPort(), this->pickPort(), this->pickPort());
 	// Запускаем прогон обмена через цепочку прокси
 	const result_t result = harness.execute(20000);
 	// Проверяем, что прогон не прерван сторожевым таймаутом
@@ -1206,7 +1206,7 @@ TEST_F(HttpProxyUpstreamTest, TunnelViaSocks5){
  */
 TEST_F(HttpProxyUpstreamTest, TunnelViaSocks5Auth){
 	// Создаём интеграционное окружение цепочки с авторизацией на вышестоящем прокси SOCKS5
-	UpstreamHarness harness(server::http_proxy_t::upstream_t::SOCKS5, true, false, true, true, this->pickPort(), this->pickPort(), this->pickPort());
+	UpstreamHarness harness(server::http_proxy_t::upstream_type_t::SOCKS5, true, false, true, true, this->pickPort(), this->pickPort(), this->pickPort());
 	// Запускаем прогон обмена через цепочку прокси
 	const result_t result = harness.execute(20000);
 	// Проверяем, что прогон не прерван сторожевым таймаутом
@@ -1233,7 +1233,7 @@ TEST_F(HttpProxyUpstreamTest, TunnelViaSocks5Auth){
  */
 TEST_F(HttpProxyUpstreamTest, TunnelViaSocks5Hostname){
 	// Создаём интеграционное окружение цепочки с целью-неразрешимым доменным именем
-	UpstreamHarness harness(server::http_proxy_t::upstream_t::SOCKS5, true, false, false, true, this->pickPort(), this->pickPort(), this->pickPort(), reply_t::LENGTH, 0, true);
+	UpstreamHarness harness(server::http_proxy_t::upstream_type_t::SOCKS5, true, false, false, true, this->pickPort(), this->pickPort(), this->pickPort(), reply_t::LENGTH, 0, true);
 	// Запускаем прогон обмена через цепочку прокси
 	const result_t result = harness.execute(20000);
 	// Проверяем, что прогон не прерван сторожевым таймаутом
@@ -1263,7 +1263,7 @@ TEST_F(HttpProxyUpstreamTest, TunnelViaSocks5Hostname){
  */
 TEST_F(HttpProxyUpstreamTest, TunnelViaHttp){
 	// Создаём интеграционное окружение цепочки с открытым вышестоящим HTTP-прокси
-	UpstreamHarness harness(server::http_proxy_t::upstream_t::HTTP, true, false, false, true, this->pickPort(), this->pickPort(), this->pickPort());
+	UpstreamHarness harness(server::http_proxy_t::upstream_type_t::HTTP, true, false, false, true, this->pickPort(), this->pickPort(), this->pickPort());
 	// Запускаем прогон обмена через цепочку прокси
 	const result_t result = harness.execute(20000);
 	// Проверяем, что прогон не прерван сторожевым таймаутом
@@ -1288,7 +1288,7 @@ TEST_F(HttpProxyUpstreamTest, TunnelViaHttp){
  */
 TEST_F(HttpProxyUpstreamTest, TunnelViaHttpAuth){
 	// Создаём интеграционное окружение цепочки с авторизацией Basic на вышестоящем HTTP-прокси
-	UpstreamHarness harness(server::http_proxy_t::upstream_t::HTTP, true, false, true, true, this->pickPort(), this->pickPort(), this->pickPort());
+	UpstreamHarness harness(server::http_proxy_t::upstream_type_t::HTTP, true, false, true, true, this->pickPort(), this->pickPort(), this->pickPort());
 	// Запускаем прогон обмена через цепочку прокси
 	const result_t result = harness.execute(20000);
 	// Проверяем, что прогон не прерван сторожевым таймаутом
@@ -1314,7 +1314,7 @@ TEST_F(HttpProxyUpstreamTest, TunnelViaHttpAuth){
  */
 TEST_F(HttpProxyUpstreamTest, TunnelViaSocks5AuthFailure){
 	// Создаём интеграционное окружение цепочки с заведомо неверным паролем для вышестоящего прокси
-	UpstreamHarness harness(server::http_proxy_t::upstream_t::SOCKS5, true, false, true, false, this->pickPort(), this->pickPort(), this->pickPort());
+	UpstreamHarness harness(server::http_proxy_t::upstream_type_t::SOCKS5, true, false, true, false, this->pickPort(), this->pickPort(), this->pickPort());
 	// Запускаем прогон обмена через цепочку прокси
 	const result_t result = harness.execute(20000);
 	// Проверяем, что прогон не прерван сторожевым таймаутом
@@ -1338,7 +1338,7 @@ TEST_F(HttpProxyUpstreamTest, TunnelViaSocks5AuthFailure){
  */
 TEST_F(HttpProxyUpstreamTest, ForwardViaSocks5){
 	// Создаём интеграционное окружение цепочки пересылки с вышестоящим прокси SOCKS5
-	UpstreamHarness harness(server::http_proxy_t::upstream_t::SOCKS5, false, false, false, true, this->pickPort(), this->pickPort(), this->pickPort());
+	UpstreamHarness harness(server::http_proxy_t::upstream_type_t::SOCKS5, false, false, false, true, this->pickPort(), this->pickPort(), this->pickPort());
 	// Запускаем прогон обмена через цепочку прокси
 	const result_t result = harness.execute(20000);
 	// Проверяем, что прогон не прерван сторожевым таймаутом
@@ -1364,7 +1364,7 @@ TEST_F(HttpProxyUpstreamTest, ForwardViaSocks5){
  */
 TEST_F(HttpProxyUpstreamTest, ForwardViaSocks5Pipeline){
 	// Создаём интеграционное окружение цепочки пересылки с конвейером из двух запросов
-	UpstreamHarness harness(server::http_proxy_t::upstream_t::SOCKS5, false, true, false, true, this->pickPort(), this->pickPort(), this->pickPort());
+	UpstreamHarness harness(server::http_proxy_t::upstream_type_t::SOCKS5, false, true, false, true, this->pickPort(), this->pickPort(), this->pickPort());
 	// Запускаем прогон обмена через цепочку прокси
 	const result_t result = harness.execute(20000);
 	// Проверяем, что прогон не прерван сторожевым таймаутом
@@ -1390,7 +1390,7 @@ TEST_F(HttpProxyUpstreamTest, ForwardViaSocks5Pipeline){
  */
 TEST_F(HttpProxyUpstreamTest, ForwardViaHttp){
 	// Создаём интеграционное окружение цепочки пересылки с вышестоящим HTTP-прокси
-	UpstreamHarness harness(server::http_proxy_t::upstream_t::HTTP, false, false, false, true, this->pickPort(), this->pickPort(), this->pickPort());
+	UpstreamHarness harness(server::http_proxy_t::upstream_type_t::HTTP, false, false, false, true, this->pickPort(), this->pickPort(), this->pickPort());
 	// Запускаем прогон обмена через цепочку прокси
 	const result_t result = harness.execute(20000);
 	// Проверяем, что прогон не прерван сторожевым таймаутом
@@ -1415,7 +1415,7 @@ TEST_F(HttpProxyUpstreamTest, ForwardViaHttp){
  */
 TEST_F(HttpProxyUpstreamTest, ForwardViaHttpAuth){
 	// Создаём интеграционное окружение цепочки пересылки с авторизацией Basic на вышестоящем прокси
-	UpstreamHarness harness(server::http_proxy_t::upstream_t::HTTP, false, false, true, true, this->pickPort(), this->pickPort(), this->pickPort());
+	UpstreamHarness harness(server::http_proxy_t::upstream_type_t::HTTP, false, false, true, true, this->pickPort(), this->pickPort(), this->pickPort());
 	// Запускаем прогон обмена через цепочку прокси
 	const result_t result = harness.execute(20000);
 	// Проверяем, что прогон не прерван сторожевым таймаутом
@@ -1441,7 +1441,7 @@ TEST_F(HttpProxyUpstreamTest, ForwardViaHttpAuth){
  */
 TEST_F(HttpProxyUpstreamTest, ForwardViaHttpPipeline){
 	// Создаём интеграционное окружение цепочки пересылки с конвейером из двух запросов
-	UpstreamHarness harness(server::http_proxy_t::upstream_t::HTTP, false, true, false, true, this->pickPort(), this->pickPort(), this->pickPort());
+	UpstreamHarness harness(server::http_proxy_t::upstream_type_t::HTTP, false, true, false, true, this->pickPort(), this->pickPort(), this->pickPort());
 	// Запускаем прогон обмена через цепочку прокси
 	const result_t result = harness.execute(20000);
 	// Проверяем, что прогон не прерван сторожевым таймаутом
@@ -1467,7 +1467,7 @@ TEST_F(HttpProxyUpstreamTest, ForwardViaHttpPipeline){
  */
 TEST_F(HttpProxyUpstreamTest, ForwardViaHttpChunked){
 	// Создаём интеграционное окружение цепочки пересылки с кадрированием тела chunked
-	UpstreamHarness harness(server::http_proxy_t::upstream_t::HTTP, false, false, false, true, this->pickPort(), this->pickPort(), this->pickPort(), reply_t::CHUNKED);
+	UpstreamHarness harness(server::http_proxy_t::upstream_type_t::HTTP, false, false, false, true, this->pickPort(), this->pickPort(), this->pickPort(), reply_t::CHUNKED);
 	// Запускаем прогон обмена через цепочку прокси
 	const result_t result = harness.execute(20000);
 	// Проверяем, что прогон не прерван сторожевым таймаутом
@@ -1495,7 +1495,7 @@ TEST_F(HttpProxyUpstreamTest, ForwardViaHttpChunked){
  */
 TEST_F(HttpProxyUpstreamTest, ForwardViaHttpClose){
 	// Создаём интеграционное окружение цепочки пересылки с кадрированием тела закрытием
-	UpstreamHarness harness(server::http_proxy_t::upstream_t::HTTP, false, false, false, true, this->pickPort(), this->pickPort(), this->pickPort(), reply_t::CLOSE);
+	UpstreamHarness harness(server::http_proxy_t::upstream_type_t::HTTP, false, false, false, true, this->pickPort(), this->pickPort(), this->pickPort(), reply_t::CLOSE);
 	// Запускаем прогон обмена через цепочку прокси
 	const result_t result = harness.execute(20000);
 	// Проверяем, что прогон не прерван сторожевым таймаутом
@@ -1523,7 +1523,7 @@ TEST_F(HttpProxyUpstreamTest, ForwardViaHttpClose){
  */
 TEST_F(HttpProxyUpstreamTest, RoutingViaSocks5){
 	// Создаём интеграционное окружение туннеля через вышестоящий прокси SOCKS5
-	UpstreamHarness harness(server::http_proxy_t::upstream_t::SOCKS5, true, false, false, true, this->pickPort(), this->pickPort(), this->pickPort());
+	UpstreamHarness harness(server::http_proxy_t::upstream_type_t::SOCKS5, true, false, false, true, this->pickPort(), this->pickPort(), this->pickPort());
 	// Запускаем прогон обмена через цепочку прокси
 	const result_t result = harness.execute(20000);
 	// Проверяем, что прогон не прерван сторожевым таймаутом
@@ -1559,7 +1559,7 @@ TEST_F(HttpProxyUpstreamTest, ForwardViaHttpUpstreamDown){
 	// Подбираем заведомо свободный порт для недоступного вышестоящего звена
 	const uint16_t downPort = pickTestPort(58900);
 	// Создаём интеграционное окружение пересылки с недоступным вышестоящим звеном
-	UpstreamHarness harness(server::http_proxy_t::upstream_t::HTTP, false, false, false, true, this->pickPort(), this->pickPort(), this->pickPort(), reply_t::LENGTH, downPort);
+	UpstreamHarness harness(server::http_proxy_t::upstream_type_t::HTTP, false, false, false, true, this->pickPort(), this->pickPort(), this->pickPort(), reply_t::LENGTH, downPort);
 	// Запускаем прогон обмена через цепочку прокси
 	const result_t result = harness.execute(20000);
 	// Проверяем, что прогон не прерван сторожевым таймаутом
@@ -1585,7 +1585,7 @@ TEST_F(HttpProxyUpstreamTest, ForwardViaHttpUpstreamDown){
  */
 TEST_F(HttpProxyUpstreamTest, RoutingViaHttp){
 	// Создаём интеграционное окружение пересылки через вышестоящий HTTP-прокси
-	UpstreamHarness harness(server::http_proxy_t::upstream_t::HTTP, false, false, false, true, this->pickPort(), this->pickPort(), this->pickPort());
+	UpstreamHarness harness(server::http_proxy_t::upstream_type_t::HTTP, false, false, false, true, this->pickPort(), this->pickPort(), this->pickPort());
 	// Запускаем прогон обмена через цепочку прокси
 	const result_t result = harness.execute(20000);
 	// Проверяем, что прогон не прерван сторожевым таймаутом
@@ -1619,7 +1619,7 @@ TEST_F(HttpProxyUpstreamTest, RoutingViaHttp){
  */
 TEST_F(HttpProxyUpstreamTest, TunnelViaSocks5Chain){
 	// Создаём окружение двухзвенной цепочки SOCKS5 → SOCKS5
-	UpstreamHarness harness(server::http_proxy_t::upstream_t::SOCKS5, true, false, false, true, this->pickPort(), this->pickPort(), this->pickPort(), reply_t::LENGTH, 0, false, server::http_proxy_t::upstream_t::SOCKS5, this->pickPort());
+	UpstreamHarness harness(server::http_proxy_t::upstream_type_t::SOCKS5, true, false, false, true, this->pickPort(), this->pickPort(), this->pickPort(), reply_t::LENGTH, 0, false, server::http_proxy_t::upstream_type_t::SOCKS5, this->pickPort());
 	// Запускаем прогон обмена через цепочку прокси
 	const result_t result = harness.execute(20000);
 	// Проверяем, что прогон не прерван сторожевым таймаутом
@@ -1642,7 +1642,7 @@ TEST_F(HttpProxyUpstreamTest, TunnelViaSocks5Chain){
  */
 TEST_F(HttpProxyUpstreamTest, TunnelViaHttpChain){
 	// Создаём окружение двухзвенной цепочки SOCKS5 → HTTP
-	UpstreamHarness harness(server::http_proxy_t::upstream_t::SOCKS5, true, false, false, true, this->pickPort(), this->pickPort(), this->pickPort(), reply_t::LENGTH, 0, false, server::http_proxy_t::upstream_t::HTTP, this->pickPort());
+	UpstreamHarness harness(server::http_proxy_t::upstream_type_t::SOCKS5, true, false, false, true, this->pickPort(), this->pickPort(), this->pickPort(), reply_t::LENGTH, 0, false, server::http_proxy_t::upstream_type_t::HTTP, this->pickPort());
 	// Запускаем прогон обмена через цепочку прокси
 	const result_t result = harness.execute(20000);
 	// Проверяем, что прогон не прерван сторожевым таймаутом
@@ -1664,7 +1664,7 @@ TEST_F(HttpProxyUpstreamTest, TunnelViaHttpChain){
  */
 TEST_F(HttpProxyUpstreamTest, ForwardViaSocks5Chain){
 	// Создаём окружение пересылки через двухзвенную цепочку SOCKS5 → SOCKS5
-	UpstreamHarness harness(server::http_proxy_t::upstream_t::SOCKS5, false, false, false, true, this->pickPort(), this->pickPort(), this->pickPort(), reply_t::LENGTH, 0, false, server::http_proxy_t::upstream_t::SOCKS5, this->pickPort());
+	UpstreamHarness harness(server::http_proxy_t::upstream_type_t::SOCKS5, false, false, false, true, this->pickPort(), this->pickPort(), this->pickPort(), reply_t::LENGTH, 0, false, server::http_proxy_t::upstream_type_t::SOCKS5, this->pickPort());
 	// Запускаем прогон обмена через цепочку прокси
 	const result_t result = harness.execute(20000);
 	// Проверяем, что прогон не прерван сторожевым таймаутом
@@ -1687,7 +1687,7 @@ TEST_F(HttpProxyUpstreamTest, ForwardViaSocks5Chain){
  */
 TEST_F(HttpProxyUpstreamTest, ChainUpstreamDown){
 	// Создаём окружение цепочки с заведомо недоступным первым звеном
-	UpstreamHarness harness(server::http_proxy_t::upstream_t::SOCKS5, true, false, false, true, this->pickPort(), this->pickPort(), this->pickPort(), reply_t::LENGTH, this->pickPort(), false, server::http_proxy_t::upstream_t::SOCKS5, this->pickPort());
+	UpstreamHarness harness(server::http_proxy_t::upstream_type_t::SOCKS5, true, false, false, true, this->pickPort(), this->pickPort(), this->pickPort(), reply_t::LENGTH, this->pickPort(), false, server::http_proxy_t::upstream_type_t::SOCKS5, this->pickPort());
 	// Запускаем прогон обмена через цепочку прокси
 	const result_t result = harness.execute(20000);
 	// Проверяем, что прогон не прерван сторожевым таймаутом
@@ -1707,7 +1707,7 @@ TEST_F(HttpProxyUpstreamTest, ChainUpstreamDown){
  */
 TEST_F(HttpProxyUpstreamTest, ChainHopAuthRejected){
 	// Создаём окружение цепочки SOCKS5 → HTTP с требованием авторизации на звеньях
-	UpstreamHarness harness(server::http_proxy_t::upstream_t::SOCKS5, true, false, true, true, this->pickPort(), this->pickPort(), this->pickPort(), reply_t::LENGTH, 0, false, server::http_proxy_t::upstream_t::HTTP, this->pickPort());
+	UpstreamHarness harness(server::http_proxy_t::upstream_type_t::SOCKS5, true, false, true, true, this->pickPort(), this->pickPort(), this->pickPort(), reply_t::LENGTH, 0, false, server::http_proxy_t::upstream_type_t::HTTP, this->pickPort());
 	// Запускаем прогон обмена через цепочку прокси
 	const result_t result = harness.execute(20000);
 	// Проверяем, что прогон не прерван сторожевым таймаутом
@@ -1726,7 +1726,7 @@ TEST_F(HttpProxyUpstreamTest, ChainHopAuthRejected){
  */
 TEST_F(HttpProxyUpstreamTest, TunnelViaHttpChainAuth){
 	// Создаём окружение цепочки с авторизацией и верными данными обоих звеньев
-	UpstreamHarness harness(server::http_proxy_t::upstream_t::SOCKS5, true, false, true, true, this->pickPort(), this->pickPort(), this->pickPort(), reply_t::LENGTH, 0, false, server::http_proxy_t::upstream_t::HTTP, this->pickPort(), true);
+	UpstreamHarness harness(server::http_proxy_t::upstream_type_t::SOCKS5, true, false, true, true, this->pickPort(), this->pickPort(), this->pickPort(), reply_t::LENGTH, 0, false, server::http_proxy_t::upstream_type_t::HTTP, this->pickPort(), true);
 	// Запускаем прогон обмена через цепочку прокси
 	const result_t result = harness.execute(20000);
 	// Проверяем, что прогон не прерван сторожевым таймаутом

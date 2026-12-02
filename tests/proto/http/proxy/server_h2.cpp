@@ -1044,7 +1044,7 @@ class H2ExchangeHarness {
 			// Если проверяется цепочка либо её отказ — настраиваем вышестоящий HTTP-прокси
 			if((this->_mode == exchange_mode_t::UPSTREAM) || (this->_mode == exchange_mode_t::UPSTREAM_FAILURE))
 				// Устанавливаем вышестоящий HTTP-прокси для основного прокси
-				this->_proxy->upstream(awh::server::http_proxy_t::upstream_t::HTTP, "127.0.0.1", this->_upstreamPort);
+				this->_proxy->upstream(awh::server::http_proxy_t::upstream_type_t::HTTP, "127.0.0.1", this->_upstreamPort);
 			// Регистрируем коллбэк изменения статуса прокси
 			this->_proxy->on <void (const event::status_t)> ("status", &H2ExchangeHarness::proxyStatus, this, _1);
 			// Регистрируем коллбэк приёма подключения клиента прокси
@@ -1592,4 +1592,39 @@ TEST_F(HttpProxyH2TlsTest, H2cConnectOverInboundTls){
 	EXPECT_TRUE(result.bodySeen);
 	// Проверяем эхо данных туннеля
 	EXPECT_NE(result.body.find("ping"), std::string::npos);
+}
+
+/**
+ * @brief Тест пересылки HTTP-запроса поверх h2c с входящим TLS на прокси
+ *
+ * @details Клиент поднимает TLS к прокси и уже по нему ведёт h2c: преамбула,
+ *          SETTINGS и HEADERS запроса; входящие кадры расшифровываются, ответ
+ *          целевого узла возвращается зашифрованными кадрами HEADERS и DATA
+ *
+ */
+TEST_F(HttpProxyH2TlsTest, H2cForwardOverInboundTls){
+	// Проверяем готовность тестового окружения транспортной безопасности
+	ASSERT_TRUE(this->_security->ready()) << "security environment is not ready";
+	// Создаём окружение одиночной пересылки поверх h2c с входящим TLS
+	H2ExchangeHarness harness(exchange_mode_t::FORWARD, this->pickPort(), this->pickPort(), this->_security.get());
+	// Запускаем прогон обмена через прокси
+	const exchange_result_t result = harness.execute(20000);
+	// Проверяем, что прогон не прерван сторожевым таймаутом
+	ASSERT_FALSE(result.timedOut) << "h2c forward over inbound TLS timed out, requestSent=" << result.requestSent << ", answerSeen=" << result.answerSeen << ", code=" << result.code << ", bodySeen=" << result.bodySeen << ", body=" << result.body;
+	// Проверяем, что клиент подключился к прокси
+	ASSERT_TRUE(result.connected);
+	// Проверяем, что обмен завершён штатно
+	ASSERT_TRUE(result.completed);
+	// Проверяем, что цикл событий остановлен
+	ASSERT_FALSE(result.unstoppable);
+	// Проверяем, что запрос HEADERS отправлен
+	EXPECT_TRUE(result.requestSent);
+	// Проверяем, что ответ HEADERS принят
+	EXPECT_TRUE(result.answerSeen);
+	// Проверяем код состояния ответа
+	EXPECT_EQ(result.code, 200u);
+	// Проверяем, что тело DATA принято
+	EXPECT_TRUE(result.bodySeen);
+	// Проверяем тело ответа целевого узла
+	EXPECT_NE(result.body.find("forward-ok"), std::string::npos);
 }
