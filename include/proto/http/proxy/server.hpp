@@ -337,10 +337,14 @@ namespace awh {
 					bool _keepAlive;
 					// Признак потокового режима без полной буферизации тела
 					bool _streaming;
+					// Признак готовности заголовков потокового запроса к ранней постановке
+					bool _streamingHead;
 					// Флаг ожидания 100 Continue текущего запроса
 					bool _expectContinue;
 					// Флаг необходимости выдачи промежуточного ответа 100 Continue
 					bool _continuePending;
+					// Признак ранней постановки потокового запроса в очередь
+					bool _streamingQueued;
 					// Признак потоковой передачи тела запроса
 					bool _streamingRequest;
 					// Признак потоковой передачи тела ответа
@@ -460,6 +464,31 @@ namespace awh {
 					 * \~
 					 */
 					void surface(ctx_t & ctx) noexcept;
+				private:
+					/**
+					 * \~russian
+					 * @brief Метод сборки заголовков пересылаемого запроса
+					 *
+					 * @details Формирует провайдер запроса в origin-form и контейнер заголовков
+					 *          для режима FORWARD: Host по адресату, заголовки клиента без
+					 *          hop-by-hop, Via и Connection.
+					 *
+					 * @param ctx объект контекста с параметрами запроса клиента
+					 * @return    контейнер заголовков пересылаемого запроса
+					 *
+					 * \~english
+					 * @brief Method of the assembly of the headers of a forwarded request
+					 *
+					 * @details Builds the request provider in origin-form and the header container
+					 *          for the mode FORWARD: Host by the addressee, the headers of the client
+					 *          without hop-by-hop ones, Via and Connection.
+					 *
+					 * @param ctx object of the context with the parameters of the request of the client
+					 * @return    header container of the forwarded request
+					 *
+					 * \~
+					 */
+					headers_t requestHeaders(ctx_t & ctx) noexcept;
 				private:
 					/**
 					 * \~russian
@@ -975,30 +1004,32 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Метод сборки промежуточного ответа 100 Continue
+					 * @brief Метод сборки заголовков пересылаемого запроса
 					 *
-					 * @details Собирает информационный ответ 100 Continue для клиента, ожидающего
-					 *          продолжения передачи тела запроса (Expect: 100-continue). Ответ тела
-					 *          не несёт; после отправки вызывается consume(). Вызывается до получения
-					 *          тела запроса, когда заголовки уже разобраны.
+					 * @details Собирает блок заголовков запроса для режима FORWARD без тела:
+					 *          заголовок Host по адресату, заголовки клиента без hop-by-hop,
+					 *          Via и Connection. Применяется в потоковом режиме, когда тело
+					 *          передаётся дальше фрагментами через forwardChunk.
 					 *
-					 * @param ctx объект контекста для установки параметров сообщения
-					 * @return    результат сборки ответа
+					 * @param ctx  объект контекста с параметрами запроса клиента
+					 * @param wire ссылка на строку для приёма собранных байтов заголовков
+					 * @return     результат сборки заголовков
 					 *
 					 * \~english
-					 * @brief Method of the assembly of the interim answer 100 Continue
+					 * @brief Method of the assembly of the headers of a forwarded request
 					 *
-					 * @details Assembles the informational answer 100 Continue for the client expecting
-					 *          the continuation of the transmission of the body of the request (Expect: 100-continue). The answer carries
-					 *          no body; after the sending consume() is called. It is called before the receipt
-					 *          of the body of the request, when the headers are already parsed.
+					 * @details Assembles the header block of a request for the mode FORWARD without
+					 *          a body: the header Host by the addressee, the headers of the client
+					 *          without hop-by-hop ones, Via and Connection. Used in the streaming mode,
+					 *          when the body is passed further in fragments via forwardChunk.
 					 *
-					 * @param ctx object of the context for the setting of the parameters of the message
-					 * @return    result of the assembly of the answer
+					 * @param ctx  object of the context with the parameters of the request of the client
+					 * @param wire reference to the string for the reception of the assembled header octets
+					 * @return     result of the assembly of the headers
 					 *
 					 * \~
 					 */
-					bool continueResponse(ctx_t & ctx) noexcept;
+					bool forwardHead(ctx_t & ctx, string & wire) noexcept;
 					/**
 					 * \~russian
 					 * @brief Метод сборки пересылаемого запроса к целевому узлу в origin-form
@@ -1031,6 +1062,185 @@ namespace awh {
 					 * \~
 					 */
 					bool forwardRequest(ctx_t & ctx, string & wire) noexcept;
+					/**
+					 * \~russian
+					 * @brief Метод сборки завершения пересылаемого запроса
+					 *
+					 * @details Завершает тело запроса: закрывает chunked-кадрирование либо
+					 *          выдаёт завершающий блок трейлеров.
+					 *
+					 * @param trailers трейлеры запроса клиента
+					 * @param wire     ссылка на строку для приёма собранных октетов
+					 * @return         результат сборки завершения
+					 *
+					 * \~english
+					 * @brief Method of the assembly of the completion of a forwarded request
+					 *
+					 * @details Completes the request body: closes the chunked framing or emits
+					 *          the final trailer block.
+					 *
+					 * @param trailers trailers of the request of the client
+					 * @param wire     reference to the string for the reception of the assembled octets
+					 * @return         result of the assembly of the completion
+					 *
+					 * \~
+					 */
+					bool forwardTail(const fields_t & trailers, string & wire) noexcept;
+					/**
+					 * \~russian
+					 * @brief Метод сборки фрагмента тела пересылаемого запроса
+					 *
+					 * @details Передаёт фрагмент тела отправителю с кадрированием, заданным
+					 *          заголовками forwardHead (Content-Length либо chunked), и возвращает
+					 *          готовые к отправке октеты.
+					 *
+					 * @param buffer буфер фрагмента тела
+					 * @param size   размер фрагмента тела
+					 * @param wire   ссылка на строку для приёма собранных октетов
+					 * @return       результат сборки фрагмента
+					 *
+					 * \~english
+					 * @brief Method of the assembly of a body fragment of a forwarded request
+					 *
+					 * @details Passes a body fragment to the sender with the framing set by the
+					 *          forwardHead headers (Content-Length or chunked) and returns the octets
+					 *          ready for sending.
+					 *
+					 * @param buffer buffer of the body fragment
+					 * @param size   size of the body fragment
+					 * @param wire   reference to the string for the reception of the assembled octets
+					 * @return       result of the assembly of the fragment
+					 *
+					 * \~
+					 */
+					bool forwardChunk(const void * buffer, const size_t size, string & wire) noexcept;
+				public:
+					/**
+					 * \~russian
+					 * @brief Метод завершения потокового обмена ответа
+					 *
+					 * @details Фиксирует код ответа, переводит контекст в ожидание нового запроса
+					 *          при сохранении соединения (с выдачей головы конвейера) либо в ошибку
+					 *          обмена при закрытии.
+					 *
+					 * @param ctx объект контекста обмена
+					 * @return    результат завершения обмена
+					 *
+					 * \~english
+					 * @brief Method of the completion of the streaming answer exchange
+					 *
+					 * @details Fixes the answer code, moves the context to the waiting for a new request
+					 *          on a kept-alive connection (surfacing the pipeline head) or to an exchange
+					 *          error on closure.
+					 *
+					 * @param ctx object of the exchange context
+					 * @return    exchange completion result
+					 *
+					 * \~
+					 */
+					bool streamComplete(ctx_t & ctx) noexcept;
+					/**
+					 * \~russian
+					 * @brief Метод сборки промежуточного ответа 100 Continue
+					 *
+					 * @details Собирает информационный ответ 100 Continue для клиента, ожидающего
+					 *          продолжения передачи тела запроса (Expect: 100-continue). Ответ тела
+					 *          не несёт; после отправки вызывается consume(). Вызывается до получения
+					 *          тела запроса, когда заголовки уже разобраны.
+					 *
+					 * @param ctx объект контекста для установки параметров сообщения
+					 * @return    результат сборки ответа
+					 *
+					 * \~english
+					 * @brief Method of the assembly of the interim answer 100 Continue
+					 *
+					 * @details Assembles the informational answer 100 Continue for the client expecting
+					 *          the continuation of the transmission of the body of the request (Expect: 100-continue). The answer carries
+					 *          no body; after the sending consume() is called. It is called before the receipt
+					 *          of the body of the request, when the headers are already parsed.
+					 *
+					 * @param ctx object of the context for the setting of the parameters of the message
+					 * @return    result of the assembly of the answer
+					 *
+					 * \~
+					 */
+					bool continueResponse(ctx_t & ctx) noexcept;
+					/**
+					 * \~russian
+					 * @brief Метод сборки заголовков пересылаемого ответа
+					 *
+					 * @details Собирает блок заголовков ответа клиенту без тела по разобранному
+					 *          ответу целевого узла: код состояния, заголовки без hop-by-hop,
+					 *          Date и chunked-кадрирование потокового тела.
+					 *
+					 * @param ctx  объект контекста обмена
+					 * @param wire ссылка на строку для приёма собранных байтов заголовков
+					 * @return     результат сборки заголовков ответа
+					 *
+					 * \~english
+					 * @brief Method of the assembly of the headers of a forwarded answer
+					 *
+					 * @details Assembles the response header block to the client without a body
+					 *          from the parsed answer of the target node: the status code, the headers
+					 *          without hop-by-hop ones, Date and the chunked framing of the streaming body.
+					 *
+					 * @param ctx  object of the exchange context
+					 * @param wire reference to the string for the reception of the assembled header octets
+					 * @return     result of the assembly of the answer headers
+					 *
+					 * \~
+					 */
+					bool responseHead(ctx_t & ctx, string & wire) noexcept;
+					/**
+					 * \~russian
+					 * @brief Метод сборки завершения пересылаемого ответа
+					 *
+					 * @details Завершает тело ответа: закрывает chunked-кадрирование либо
+					 *          выдаёт завершающий блок трейлеров.
+					 *
+					 * @param trailers трейлеры ответа целевого узла
+					 * @param wire     ссылка на строку для приёма собранных октетов
+					 * @return         результат сборки завершения
+					 *
+					 * \~english
+					 * @brief Method of the assembly of the completion of a forwarded answer
+					 *
+					 * @details Completes the response body: closes the chunked framing or emits
+					 *          the final trailer block.
+					 *
+					 * @param trailers trailers of the answer of the target node
+					 * @param wire     reference to the string for the reception of the assembled octets
+					 * @return         result of the assembly of the completion
+					 *
+					 * \~
+					 */
+					bool responseTail(const fields_t & trailers, string & wire) noexcept;
+					/**
+					 * \~russian
+					 * @brief Метод сборки фрагмента тела пересылаемого ответа
+					 *
+					 * @details Передаёт фрагмент тела ответа отправителю с chunked-кадрированием
+					 *          и возвращает готовые к отправке октеты.
+					 *
+					 * @param buffer буфер фрагмента тела
+					 * @param size   размер фрагмента тела
+					 * @param wire   ссылка на строку для приёма собранных октетов
+					 * @return       результат сборки фрагмента
+					 *
+					 * \~english
+					 * @brief Method of the assembly of a body fragment of a forwarded answer
+					 *
+					 * @details Passes a response body fragment to the sender with the chunked framing
+					 *          and returns the octets ready for sending.
+					 *
+					 * @param buffer buffer of the body fragment
+					 * @param size   size of the body fragment
+					 * @param wire   reference to the string for the reception of the assembled octets
+					 * @return       result of the assembly of the fragment
+					 *
+					 * \~
+					 */
+					bool responseChunk(const void * buffer, const size_t size, string & wire) noexcept;
 				public:
 					/**
 					 * \~russian
@@ -1071,6 +1281,34 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
+					 * @brief Метод получения признака потоковой передачи тела запроса
+					 *
+					 * @return признак потоковой передачи тела запроса
+					 *
+					 * \~english
+					 * @brief Method obtaining the streaming flag of the request body
+					 *
+					 * @return streaming flag of the request body
+					 *
+					 * \~
+					 */
+					bool streamingRequest() const noexcept;
+					/**
+					 * \~russian
+					 * @brief Метод получения признака потоковой передачи тела ответа
+					 *
+					 * @return признак потоковой передачи тела ответа
+					 *
+					 * \~english
+					 * @brief Method obtaining the streaming flag of the response body
+					 *
+					 * @return streaming flag of the response body
+					 *
+					 * \~
+					 */
+					bool streamingResponse() const noexcept;
+					/**
+					 * \~russian
 					 * @brief Метод включения потокового режима тела
 					 *
 					 * \~english
@@ -1079,6 +1317,7 @@ namespace awh {
 					 * \~
 					 */
 					void streaming(const bool mode, body_callback_t request = nullptr, body_callback_t response = nullptr) noexcept;
+				public:
 					/**
 					 * \~russian
 					 * @brief Метод сборки пересылаемого ответа целевого узла

@@ -22,6 +22,7 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
+#include "chain.hpp"
 #include "../../../../../include/server/http/proxy.hpp"
 #include "../../../../../include/proto/http/parser/http2/http.hpp"
 #include "../../../../../include/proto/http/parser/http3/http.hpp"
@@ -285,6 +286,25 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
+				 * @brief Метод выдачи заголовков потокового ответа кадрами
+				 *
+				 * @param peer параметры пира
+				 * @param sid  идентификатор потока, ноль для активного потока
+				 * @return     результат выдачи заголовков
+				 *
+				 * \~english
+				 * @brief Method sending the headers of a streaming answer by frames
+				 *
+				 * @param peer peer parameters
+				 * @param sid  stream identifier, zero for the active stream
+				 * @return     header sending result
+				 *
+				 * \~
+				 */
+				virtual bool streamHead(peer_t & peer, const uint32_t sid = 0) noexcept;
+			public:
+				/**
+				 * \~russian
 				 * @brief Метод обработки собранных данных потока
 				 *
 				 * @param sid  идентификатор потока транспорта
@@ -522,6 +542,25 @@ namespace awh {
 				void start(peer_t & peer, const string & input) noexcept;
 				/**
 				 * \~russian
+				 * @brief Метод передачи заголовков потокового запроса в модуль HTTP/1.x
+				 *
+				 * @param peer параметры пира
+				 * @param sid  идентификатор потока
+				 * @return     результат постановки заголовков запроса
+				 *
+				 * \~english
+				 * @brief Method passing the headers of a streaming request into the HTTP/1.x module
+				 *
+				 * @param peer peer parameters
+				 * @param sid  stream identifier
+				 * @return     request header submission result
+				 *
+				 * \~
+				 */
+				bool submitHead(peer_t & peer, const uint32_t sid) noexcept;
+			public:
+				/**
+				 * \~russian
 				 * @brief Метод разбора кадров HTTP/2
 				 *
 				 * @param buffer буфер входящих данных
@@ -597,6 +636,7 @@ namespace awh {
 				 * \~
 				 */
 				bool flush(const uint32_t sid) noexcept override;
+			public:
 				/**
 				 * \~russian
 				 * @brief Метод передачи разобранного запроса в модуль HTTP/1.x
@@ -615,6 +655,24 @@ namespace awh {
 				 * \~
 				 */
 				bool submit(peer_t & peer, const uint32_t sid) noexcept override;
+				/**
+				 * \~russian
+				 * @brief Метод выдачи заголовков потокового ответа кадрами
+				 *
+				 * @param peer параметры пира
+				 * @param sid  идентификатор потока, ноль для активного потока
+				 * @return     результат выдачи заголовков
+				 *
+				 * \~english
+				 * @brief Method sending the headers of a streaming answer by frames
+				 *
+				 * @param peer peer parameters
+				 * @param sid  stream identifier, zero for the active stream
+				 * @return     header sending result
+				 *
+				 * \~
+				 */
+				bool streamHead(peer_t & peer, const uint32_t sid = 0) noexcept override;
 			public:
 				/**
 				 * \~russian
@@ -784,6 +842,24 @@ namespace awh {
 				 * \~
 				 */
 				bool openUDP(peer_t & peer, const uint32_t sid) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод передачи заголовков потокового запроса в модуль HTTP/1.x
+				 *
+				 * @param peer параметры пира
+				 * @param sid  идентификатор потока
+				 * @return     результат постановки заголовков запроса
+				 *
+				 * \~english
+				 * @brief Method passing the headers of a streaming request into the HTTP/1.x module
+				 *
+				 * @param peer peer parameters
+				 * @param sid  stream identifier
+				 * @return     request header submission result
+				 *
+				 * \~
+				 */
+				bool submitHead(peer_t & peer, const uint32_t sid) noexcept;
 			private:
 				/**
 				 * \~russian
@@ -963,6 +1039,7 @@ namespace awh {
 				 * \~
 				 */
 				bool flush(const uint32_t sid) noexcept override;
+			public:
 				/**
 				 * \~russian
 				 * @brief Метод передачи разобранного запроса в модуль HTTP/1.x
@@ -981,6 +1058,24 @@ namespace awh {
 				 * \~
 				 */
 				bool submit(peer_t & peer, const uint32_t sid) noexcept override;
+				/**
+				 * \~russian
+				 * @brief Метод выдачи заголовков потокового ответа кадрами
+				 *
+				 * @param peer параметры пира
+				 * @param sid  идентификатор потока, ноль для активного потока
+				 * @return     результат выдачи заголовков
+				 *
+				 * \~english
+				 * @brief Method sending the headers of a streaming answer by frames
+				 *
+				 * @param peer peer parameters
+				 * @param sid  stream identifier, zero for the active stream
+				 * @return     header sending result
+				 *
+				 * \~
+				 */
+				bool streamHead(peer_t & peer, const uint32_t sid = 0) noexcept override;
 			public:
 				/**
 				 * \~russian

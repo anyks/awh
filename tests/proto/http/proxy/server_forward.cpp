@@ -540,3 +540,173 @@ TEST_F(HttpProxyServerFixture, ParseResponseChunkedBodyStreamingTest){
 	// Проверяем что завершение тела передано потребителю один раз
 	ASSERT_EQ(completions, 1u);
 }
+/**
+ * @brief Метод проверки ранней сборки заголовков и фрагментов тела запроса
+ *
+ */
+TEST_F(HttpProxyServerFixture, ForwardStreamingHeadAndChunksTest){
+	// Создаём объект сервера HTTP-прокси
+	std::unique_ptr <srv_t> server = this->make();
+	// Включаем потоковый режим тела запроса
+	server->streaming(true, [](const void *, const size_t, const bool) noexcept {
+		// Продолжаем разбор
+		return true;
+	});
+	// Создаём контекст обмена
+	ctx_t ctx;
+	// Формируем блок заголовков запроса с телом Content-Length
+	const std::string head = "POST http://example.com/submit HTTP/1.1\r\nHost: example.com\r\nContent-Length: 5\r\n\r\n";
+	// Разбираем блок заголовков запроса клиента
+	this->feed(* server, ctx, head);
+	// Накопитель собранных октетов запроса к целевому узлу
+	std::string wire = "";
+	// Собираем заголовки пересылаемого запроса до получения тела
+	ASSERT_TRUE(server->forwardHead(ctx, wire));
+	// Проверяем что длина тела объявлена по заголовкам клиента
+	ASSERT_NE(wire.find("Content-Length: 5\r\n"), std::string::npos) << wire;
+	// Очищаем накопитель октетов
+	wire.clear();
+	// Собираем первый фрагмент тела запроса
+	ASSERT_TRUE(server->forwardChunk("he", 2, wire));
+	// Проверяем что фрагмент тела выдан без кадрирования
+	ASSERT_EQ(wire, "he");
+	// Очищаем накопитель октетов
+	wire.clear();
+	// Собираем второй фрагмент тела запроса
+	ASSERT_TRUE(server->forwardChunk("llo", 3, wire));
+	// Проверяем что фрагмент тела выдан без кадрирования
+	ASSERT_EQ(wire, "llo");
+	// Очищаем накопитель октетов
+	wire.clear();
+	// Завершаем тело запроса без трейлеров
+	ASSERT_TRUE(server->forwardTail(ctx.trailers, wire));
+	// Проверяем что для Content-Length завершение не добавляет октетов
+	ASSERT_TRUE(wire.empty());
+}
+/**
+ * @brief Метод проверки ранней сборки заголовков и chunked-фрагментов тела запроса
+ *
+ */
+TEST_F(HttpProxyServerFixture, ForwardStreamingChunkedHeadTest){
+	// Создаём объект сервера HTTP-прокси
+	std::unique_ptr <srv_t> server = this->make();
+	// Включаем потоковый режим тела запроса
+	server->streaming(true, [](const void *, const size_t, const bool) noexcept {
+		// Продолжаем разбор
+		return true;
+	});
+	// Создаём контекст обмена
+	ctx_t ctx;
+	// Формируем блок заголовков запроса с chunked-телом
+	const std::string head = "POST http://example.com/submit HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked\r\n\r\n";
+	// Разбираем блок заголовков запроса клиента
+	this->feed(* server, ctx, head);
+	// Накопитель собранных октетов запроса к целевому узлу
+	std::string wire = "";
+	// Собираем заголовки пересылаемого запроса до получения тела
+	ASSERT_TRUE(server->forwardHead(ctx, wire));
+	// Проверяем что chunked-кадрирование перенесено в запрос к целевому узлу
+	ASSERT_NE(wire.find("Transfer-Encoding: chunked\r\n"), std::string::npos);
+	// Очищаем накопитель октетов
+	wire.clear();
+	// Собираем фрагмент тела запроса
+	ASSERT_TRUE(server->forwardChunk("hello", 5, wire));
+	// Проверяем что фрагмент тела выдан chunked-кадром
+	ASSERT_EQ(wire, "5\r\nhello\r\n");
+	// Очищаем накопитель октетов
+	wire.clear();
+	// Завершаем тело запроса без трейлеров
+	ASSERT_TRUE(server->forwardTail(ctx.trailers, wire));
+	// Проверяем что тело закрыто завершающим chunked-кадром
+	ASSERT_EQ(wire, "0\r\n\r\n");
+}
+/**
+ * @brief Метод проверки ранней сборки заголовков и фрагментов тела ответа
+ *
+ */
+TEST_F(HttpProxyServerFixture, ParseResponseStreamingHeadAndChunksTest){
+	// Создаём объект сервера HTTP-прокси
+	std::unique_ptr <srv_t> server = this->make();
+	// Включаем потоковый режим тела ответа
+	server->streaming(true, nullptr, [](const void *, const size_t, const bool) noexcept {
+		// Продолжаем разбор
+		return true;
+	});
+	// Создаём контекст обмена
+	ctx_t ctx;
+	// Формируем запрос клиента для определения версии обмена
+	const std::string request = "GET http://example.com/ HTTP/1.1\r\nHost: example.com\r\n\r\n";
+	// Разбираем запрос клиента
+	this->feed(* server, ctx, request);
+	// Формируем блок заголовков ответа с телом Content-Length
+	const std::string head = "HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\n";
+	// Разбираем блок заголовков ответа целевого узла
+	server->parseResponse(head.data(), head.size(), ctx);
+	// Проверяем что потоковая передача тела ответа активна
+	ASSERT_TRUE(server->streamingResponse());
+	// Накопитель собранных октетов ответа клиенту
+	std::string wire = "";
+	// Собираем заголовки пересылаемого ответа до получения тела
+	ASSERT_TRUE(server->responseHead(ctx, wire));
+	// Проверяем что ответ начинается со строки состояния
+	ASSERT_EQ(wire.rfind("HTTP/1.1 200 OK\r\n", 0), 0u);
+	// Проверяем что известная длина тела ответа сохранена
+	ASSERT_NE(wire.find("Content-Length: 5\r\n"), std::string::npos);
+	// Проверяем что кадрирование chunked не добавлено при известной длине
+	ASSERT_EQ(wire.find("Transfer-Encoding"), std::string::npos);
+	// Очищаем накопитель октетов
+	wire.clear();
+	// Собираем фрагмент тела ответа
+	ASSERT_TRUE(server->responseChunk("hello", 5, wire));
+	// Проверяем что фрагмент тела выдан без кадрирования
+	ASSERT_EQ(wire, "hello");
+	// Очищаем накопитель октетов
+	wire.clear();
+	// Завершаем тело ответа без трейлеров
+	ASSERT_TRUE(server->responseTail(ctx.trailers, wire));
+	// Проверяем что для известной длины завершение не добавляет октетов
+	ASSERT_TRUE(wire.empty());
+}
+/**
+ * @brief Метод проверки ранней сборки chunked-ответа целевого узла
+ *
+ */
+TEST_F(HttpProxyServerFixture, ParseResponseStreamingChunkedHeadTest){
+	// Создаём объект сервера HTTP-прокси
+	std::unique_ptr <srv_t> server = this->make();
+	// Включаем потоковый режим тела ответа
+	server->streaming(true, nullptr, [](const void *, const size_t, const bool) noexcept {
+		// Продолжаем разбор
+		return true;
+	});
+	// Создаём контекст обмена
+	ctx_t ctx;
+	// Формируем запрос клиента для определения версии обмена
+	const std::string request = "GET http://example.com/ HTTP/1.1\r\nHost: example.com\r\n\r\n";
+	// Разбираем запрос клиента
+	this->feed(* server, ctx, request);
+	// Формируем блок заголовков ответа с chunked-телом
+	const std::string head = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n";
+	// Разбираем блок заголовков ответа целевого узла
+	server->parseResponse(head.data(), head.size(), ctx);
+	// Проверяем что потоковая передача тела ответа активна
+	ASSERT_TRUE(server->streamingResponse());
+	// Накопитель собранных октетов ответа клиенту
+	std::string wire = "";
+	// Собираем заголовки пересылаемого ответа до получения тела
+	ASSERT_TRUE(server->responseHead(ctx, wire));
+	// Проверяем что тело ответа объявлено chunked-кадрированием
+	ASSERT_NE(wire.find("Transfer-Encoding: chunked\r\n"), std::string::npos);
+	// Очищаем накопитель октетов
+	wire.clear();
+	// Собираем фрагмент тела ответа
+	ASSERT_TRUE(server->responseChunk("hello", 5, wire));
+	// Проверяем что фрагмент тела выдан chunked-кадром
+	ASSERT_EQ(wire, "5\r\nhello\r\n");
+	// Очищаем накопитель октетов
+	wire.clear();
+	// Завершаем тело ответа без трейлеров
+	ASSERT_TRUE(server->responseTail(ctx.trailers, wire));
+	// Проверяем что тело закрыто завершающим chunked-кадром
+	ASSERT_EQ(wire, "0\r\n\r\n");
+}

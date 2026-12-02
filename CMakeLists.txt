@@ -1511,6 +1511,7 @@ SET(SOURCE_FILES
     "${CMAKE_SOURCE_DIR}/src/server/server.cpp"
     "${CMAKE_SOURCE_DIR}/src/server/socks5.cpp"
     "${CMAKE_SOURCE_DIR}/src/server/http/proxy.cpp"
+    "${CMAKE_SOURCE_DIR}/src/server/http/proxy/chain.cpp"
     "${CMAKE_SOURCE_DIR}/src/server/http/proxy/front.cpp"
     "${CMAKE_SOURCE_DIR}/src/server/http/proxy/http2.cpp"
     "${CMAKE_SOURCE_DIR}/src/server/http/proxy/http3.cpp"

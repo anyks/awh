@@ -27,6 +27,7 @@
  * Подключаем заголовочный файл проекта
  */
 #include "../../../../include/sys/fmk.hpp"
+#include "../../../../include/proto/http/parser/http1/http.hpp"
 
 /**
  * Подключаем внутренний заголовочный файл модуля
@@ -133,8 +134,8 @@ void awh::server::HttpProxy::Http2::start([[maybe_unused]] peer_t & peer, const 
 		if(linked == this->_server._peers.end())
 			// Возвращаем нулевой результат
 			return 0;
-		// Отправляем исходящий кадр пиру
-		const size_t sent = this->_server._unit->server.send(this->_eid, frame, frameSize);
+		// Отправляем исходящий кадр пиру с учётом входящего транспортного шифрования
+		const size_t sent = this->_server.sendWire(this->_eid, frame, frameSize);
 		// Если кадр отправлен не целиком — помечаем ошибку фронта и пишем событие в журнал
 		if(sent != frameSize){
 			// Запоминаем ошибку отправки исходящего кадра
@@ -179,7 +180,7 @@ void awh::server::HttpProxy::Http2::start([[maybe_unused]] peer_t & peer, const 
 			// Отвергаем поток
 			return false;
 		// Настраиваем протокольный модуль состояния потока
-		this->_server.setupRequest(stream.first->second);
+		this->_server.setupRequest(stream.first->second, this->_eid, sid, true);
 		// Помечаем поток получившим событие begin
 		stream.first->second.started = true;
 		// Запоминаем идентификатор потока
@@ -290,6 +291,14 @@ void awh::server::HttpProxy::Http2::start([[maybe_unused]] peer_t & peer, const 
 			if(auto linked = this->_server._peers.find(this->_eid); (linked != this->_server._peers.end()) && !this->submit(linked->second, sid))
 				// Отвергаем поток
 				return false;
+		// Иначе запускаем потоковую передачу: заголовки выдаются до тела
+		} else {
+			// Помечаем поток незавершённым клиентом
+			stream->endStream = false;
+			// Выдаём заголовки запроса в модуль до получения тела
+			if(auto linked = this->_server._peers.find(this->_eid); (linked == this->_server._peers.end()) || !this->submitHead(linked->second, sid))
+				// Отвергаем поток
+				return false;
 		}
 		// Продолжаем разбор
 		return true;
@@ -319,6 +328,43 @@ void awh::server::HttpProxy::Http2::start([[maybe_unused]] peer_t & peer, const 
 				// Сохраняем ранние данные туннеля до подключения
 				stream->earlyTunnel.append(reinterpret_cast <const char *> (data), length);
 		// До ответа DATA-кадры образуют тело запроса HTTP/1.1
+		} else if(stream->submitted) {
+			// Ищем пира, которому принадлежит поток
+			auto linked = this->_server._peers.find(this->_eid);
+			// Если пир не найден — прекращаем разбор потока
+			if(linked == this->_server._peers.end())
+				// Отвергаем поток
+				return false;
+			/**
+			 * Если тело кадрируется chunked — подаём DATA-кадр модуля в chunked-кадре
+			 */
+			if(stream->chunked){
+				// Заголовок размера chunked-кадра
+				string frame = fmk::format("%zx", length);
+				// Дописываем разделитель заголовка кадра
+				frame += "\r\n";
+				// Дописываем данные кадра
+				frame.append(reinterpret_cast <const char *> (data), length);
+				// Дописываем завершитель кадра
+				frame += "\r\n";
+				// Подаём DATA-кадр тела в модуль HTTP/1.x
+				this->_server.read(this->_eid, linked->second, reinterpret_cast <const uint8_t *> (frame.data()), frame.size(), stream->sid);
+			// Иначе подаём сырые данные тела в модуль HTTP/1.x
+			} else
+				// Подаём DATA-кадр тела в модуль HTTP/1.x
+				this->_server.read(this->_eid, linked->second, reinterpret_cast <const uint8_t *> (data), length, stream->sid);
+			/**
+			 * Если клиент завершил поток и тело кадрируется chunked — закрываем тело
+			 */
+			if(endStream && stream->chunked){
+				// Завершающий chunked-кадр тела
+				const string tail = "0\r\n\r\n";
+				// Подаём завершающий кадр тела в модуль HTTP/1.x
+				this->_server.read(this->_eid, linked->second, reinterpret_cast <const uint8_t *> (tail.data()), tail.size(), stream->sid);
+			}
+			// Помечаем завершение тела клиентом
+			stream->endStream = endStream;
+		// Иначе накапливаем тело до завершения потока
 		} else {
 			// Накапливаем тело запроса
 			stream->body.append(reinterpret_cast <const char *> (data), length);
@@ -360,6 +406,97 @@ void awh::server::HttpProxy::Http2::start([[maybe_unused]] peer_t & peer, const 
 	this->_parser->sendPreface();
 	// Разбираем преамбулу и первые кадры клиента
 	this->parse(reinterpret_cast <const uint8_t *> (input.data()), input.size());
+}
+/**
+ * @brief Метод передачи заголовков потокового запроса в модуль HTTP/1.x
+ *
+ * @param peer параметры пира
+ * @param sid  идентификатор потока
+ * @return     результат постановки заголовков запроса
+ *
+ */
+bool awh::server::HttpProxy::Http2::submitHead(peer_t & peer, const uint32_t sid) noexcept {
+	// Искомое состояние потока
+	peer_t::stream_t * stream = this->state(sid);
+	// Если состояние не найдено, выведено из работы либо запрос уже передан
+	if((stream == nullptr) || stream->retired || stream->submitted)
+		// Возвращаем отрицательный результат
+		return false;
+	// Проводное представление заголовков запроса HTTP/1.1
+	string wire = "";
+	// Цель запроса в absolute-form
+	string target = "";
+	// Если путь уже absolute-form — оставляем его без изменений
+	if((stream->path.rfind("http://", 0) == 0) || (stream->path.rfind("https://", 0) == 0))
+		// Устанавливаем цель из пути запроса
+		target = stream->path;
+	// Иначе собираем absolute-form из схемы, полномочий и пути
+	else {
+		// Устанавливаем схему по умолчанию
+		const string scheme = (stream->scheme.empty() ? "http" : stream->scheme);
+		// Устанавливаем путь по умолчанию
+		const string path = (stream->path.empty() ? "/" : stream->path);
+		// Собираем absolute-form цель запроса
+		target = (scheme + "://" + stream->authority + path);
+	}
+	// Если цель запроса пустая — заголовки не выдаём
+	if(target.empty()){
+		// Собираем ответ о некорректном запросе
+		request_t & state = *stream; state.module->failure(state.ctx, 400);
+		// Выдаём ответ кадрами HTTP/2
+		this->answer(peer, true, stream->sid);
+		// Возвращаем отрицательный результат
+		return false;
+	}
+	// Формируем стартовую строку HTTP/1.1
+	wire = (stream->method + " " + target + " HTTP/1.1\r\n");
+	// Если полномочия получены — формируем заголовок Host
+	if(!stream->authority.empty())
+		// Дописываем заголовок Host
+		wire += ("Host: " + stream->authority + "\r\n");
+	// Если заявлен протокол расширенного CONNECT — переносим его в проводной запрос
+	if(!stream->protocol.empty())
+		// Дописываем заголовок протокола туннеля
+		wire += ("X-AWH-Tunnel-Protocol: " + stream->protocol + "\r\n");
+	// Признак объявленной длины тела запроса
+	bool lengthSeen = false;
+	// Признак chunked-кадрирования тела запроса
+	bool chunked = false;
+	/**
+	 * Переносим обычные заголовки запроса в проводное представление
+	 */
+	for(const field_t & field : stream->headers){
+		// Если заголовок объявляет длину тела
+		if(fmk::compare(field.name, "content-length"))
+			// Помечаем объявленную длину тела
+			lengthSeen = true;
+		// Если заголовок объявляет chunked-кадрирование
+		else if(fmk::compare(field.name, "transfer-encoding") && (field.value.find("chunked") != string::npos))
+			// Помечаем chunked-кадрирование тела
+			chunked = true;
+		// Дописываем очередной заголовок запроса
+		wire += (field.name + ": " + field.value + "\r\n");
+	}
+	/**
+	 * Если кадрирование тела не задано — объявляем chunked для потоковой передачи
+	 */
+	if(!lengthSeen && !chunked){
+		// Объявляем chunked-кадрирование потокового тела запроса
+		wire += "Transfer-Encoding: chunked\r\n";
+		// Помечаем chunked-кадрирование тела потока
+		stream->chunked = true;
+	// Иначе запоминаем chunked-кадрирование заголовков клиента
+	} else stream->chunked = chunked;
+	// Завершаем блок заголовков запроса
+	wire += "\r\n";
+	// Помечаем запрос переданным в модуль HTTP/1.x
+	stream->submitted = true;
+	// Готовим протокольный модуль к новому запросу
+	request_t & state = *stream; state.module->reset(state.ctx);
+	// Разбираем проводные заголовки запроса модулем HTTP/1.x
+	this->_server.read(this->_eid, peer, reinterpret_cast <const uint8_t *> (wire.data()), wire.size(), stream->sid);
+	// Возвращаем положительный результат
+	return true;
 }
 /**
  * @brief Метод разбора кадров HTTP/2
@@ -489,6 +626,17 @@ bool awh::server::HttpProxy::Http2::flush(const uint32_t sid) noexcept {
 		// Повторяем выдачу с актуальным состоянием очереди
 		return this->flush(stream->sid);
 	}
+	/**
+	 * Если очередь опустошена и поток помечен к завершению — закрываем поток пустым кадром DATA
+	 */
+	if(stream->dataQueue.empty() && stream->state.end && !stream->retired){
+		// Отправляем пустой кадр DATA с признаком завершения потока
+		this->_parser->sendData(stream->sid, nullptr, 0, true);
+		// Снимаем признак завершения потока
+		stream->state.end = false;
+		// Откладываем разрушение завершённого потока
+		this->retire(stream->sid);
+	}
 	// Если очередь опустошена и поток помечен к завершению либо сбросу — выполняем отложенную реакцию
 	if(stream->dataQueue.empty() && (stream->state.end || stream->state.reset)){
 		// Если после ответа об ошибке требуется сбросить поток — отправляем RST_STREAM
@@ -612,6 +760,76 @@ bool awh::server::HttpProxy::Http2::submit(peer_t & peer, const uint32_t sid) no
 	state.module->reset(state.ctx);
 	// Разбираем проводное представление запроса модулем HTTP/1.x
 	this->_server.read(this->_eid, peer, reinterpret_cast <const uint8_t *> (wire.data()), wire.size(), stream->sid);
+	// Возвращаем положительный результат
+	return true;
+}
+/**
+ * @brief Метод выдачи заголовков потокового ответа кадрами
+ *
+ * @param peer параметры пира
+ * @param sid  идентификатор потока, ноль для активного потока
+ * @return     результат выдачи заголовков
+ *
+ */
+bool awh::server::HttpProxy::Http2::streamHead(peer_t & peer, const uint32_t sid) noexcept {
+	// Искомое состояние потока
+	peer_t::stream_t * stream = this->state(sid);
+	// Если состояние не найдено либо выведено из работы — заголовки не выдаём
+	if((stream == nullptr) || stream->retired || (this->_parser == nullptr))
+		// Возвращаем отрицательный результат
+		return false;
+	// Идентификатор потока для выдачи заголовков
+	const uint32_t streamId = stream->sid;
+	// Состояние выбранного запроса
+	request_t & state = this->_server.requestState(peer, streamId);
+	// Если протокольный модуль отсутствует либо ответ не потоковый — заголовки не выдаём
+	if((state.module == nullptr) || !state.module->streamingResponse())
+		// Возвращаем отрицательный результат
+		return false;
+	// Собранные октеты заголовков потокового ответа
+	string wire = "";
+	// Если заголовки ответа не собраны — прекращаем выдачу
+	if(!state.module->responseHead(state.ctx, wire) || wire.empty())
+		// Возвращаем отрицательный результат
+		return false;
+	// Код состояния потокового ответа
+	uint16_t code = 0;
+	// Поля заголовков потокового ответа HTTP/2
+	vector <http::h2::hpack::field_t> fields;
+	// Парсер проводного ответа HTTP/1.x
+	http::parser_http_t response(http::direct_t::RESPONSE);
+	// Регистрируем извлечение кода состояния из провайдера ответа
+	response.on(http::parser_http_t::provider_callback_t([&code](const uint32_t, const http::provider_t * provider, const bool) noexcept -> bool {
+		// Если получен провайдер финальных заголовков ответа
+		if((provider != nullptr) && (provider->direct == http::direct_t::RESPONSE))
+			// Запоминаем код состояния ответа
+			code = static_cast <const http::response_t *> (provider)->code;
+		// Продолжаем разбор
+		return true;
+	}));
+	// Регистрируем перенос обычных заголовков ответа в HTTP/2
+	response.on(http::parser_http_t::header_callback_t([&fields](const uint32_t, const string_view name, const string_view value, const http::parser_t::part_t part) noexcept -> bool {
+		// Если заголовок не трейлер и не относится к служебным полям соединения — переносим его
+		if((part != http::parser_t::part_t::TRAILER) && !::__awh_forbidden_http2_header__(name))
+			// Дописываем поле в набор заголовков HTTP/2
+			fields.emplace_back(::__awh_lower_http2_header__(name), string(value));
+		// Продолжаем разбор
+		return true;
+	}));
+	// Разбираем проводную голову потокового ответа
+	response.parse(reinterpret_cast <const uint8_t *> (wire.data()), wire.size());
+	// Финализируем разбор головы ответа
+	response.eof();
+	// Если код состояния не извлечён — заголовки не выдаём
+	if(code == 0)
+		// Возвращаем отрицательный результат
+		return false;
+	// Дописываем псевдо-заголовок статуса перед обычными полями
+	fields.insert(fields.begin(), http::h2::hpack::field_t(":status", ::to_string(code)));
+	// Помечаем ответ HEADERS выданным
+	stream->answered = true;
+	// Отправляем заголовки ответа кадром HEADERS без завершения потока
+	this->_parser->sendHeaders(streamId, fields, false);
 	// Возвращаем положительный результат
 	return true;
 }

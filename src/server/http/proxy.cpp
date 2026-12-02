@@ -46,6 +46,7 @@
  * Подключаем внутренние заголовочные файлы модуля
  */
 #include "proxy/internal/front.hpp"
+#include "proxy/internal/chain.hpp"
 #include "../../net/internal/eth.inc"
 
 /**
@@ -57,6 +58,25 @@ using namespace std;
  * Используем пространство имён placeholders
  */
 using namespace placeholders;
+
+/**
+ * @brief Конструктор
+ *
+ */
+awh::server::HttpProxy::Upstream::Upstream() noexcept :
+ type(upstream_type_t::NONE), port(0), host{""}, user{""}, pass{""} {}
+/**
+ * @brief Конструктор звена цепочки
+ *
+ * @param type тип вышестоящего прокси звена
+ * @param host имя узла вышестоящего прокси
+ * @param port порт вышестоящего прокси
+ * @param user имя пользователя для авторизации
+ * @param pass пароль для авторизации
+ *
+ */
+awh::server::HttpProxy::Upstream::Upstream(const upstream_type_t type, string_view host, const uint16_t port, string_view user, string_view pass) noexcept :
+ type(type), port(port), host{host}, user{user}, pass{pass} {}
 
 /**
  * @brief Конструктор
@@ -91,10 +111,22 @@ awh::server::HttpProxy::Field::Field(const string & name, const string & value) 
  * @brief Конструктор
  *
  */
+awh::server::HttpProxy::TX::TX() noexcept : end(false), head(false), body{""} {}
+
+/**
+ * @brief Конструктор
+ *
+ */
+awh::server::HttpProxy::RX::RX() noexcept : end(false), head(false), tail(false), body{""} {}
+
+/**
+ * @brief Конструктор
+ *
+ */
 awh::server::HttpProxy::Request::Request() noexcept :
- forward(false), chunked(false), response(false),
- eid(0), did(0), trailers{""},
- upstream(nullptr), resolver(nullptr), module(nullptr) {}
+ served(false), forward(false), chunked(false),
+ response(false), eid(0), did(0), trailers{""},
+ chain(nullptr), upstream(nullptr), resolver(nullptr), module(nullptr) {}
 
 /**
  * @brief Конструктор
@@ -108,10 +140,10 @@ awh::server::HttpProxy::Peer::State::State() noexcept :
  *
  */
 awh::server::HttpProxy::Peer::Stream::Stream() noexcept :
- tunnel(false), paused(false), started(false), retired(false),
- answered(false), submitted(false), endStream(false), sid(0), qsid(0),
- path{""}, body{""}, method{""}, scheme{""}, capsule{""},
- protocol{""}, authority{""}, dataQueue{""}, earlyTunnel{""} {}
+ tunnel(false), paused(false), chunked(false), started(false),
+ retired(false), answered(false), submitted(false), endStream(false),
+ sid(0), qsid(0), path{""}, body{""}, method{""}, scheme{""},
+ capsule{""}, protocol{""}, authority{""}, dataQueue{""}, earlyTunnel{""} {}
 
 /**
  * @brief Конструктор
@@ -157,12 +189,106 @@ void awh::server::HttpProxy::dropResolve(const unit::dns_t::id_t did) noexcept {
 	this->_resolveStreams.erase(did);
 }
 /**
+ * @brief Метод выбора состояния запроса пира или потока HTTP/2
+ *
+ * @param peer параметры пира
+ * @param sid  идентификатор потока, ноль для HTTP/1.x
+ * @return     состояние выбранного запроса
+ *
+ */
+awh::server::HttpProxy::request_t & awh::server::HttpProxy::requestState(peer_t & peer, const uint32_t sid) noexcept {
+	// Если за пиром закреплён протокольный фронт — ищем состояние потока
+	if(peer.front != nullptr){
+		// Искомое состояние запроса потока
+		request_t * state = peer.front->request(sid);
+		// Если состояние потока найдено и не выведено из работы — возвращаем его
+		if(state != nullptr)
+			// Возвращаем состояние потока
+			return *state;
+	}
+	// Возвращаем состояние соединения HTTP/1.x
+	return peer;
+}
+/**
+ * @brief Метод постановки потокового фрагмента тела запроса
+ *
+ * @param peer   параметры пира
+ * @param buffer буфер фрагмента тела
+ * @param size   размер фрагмента тела
+ * @param end    признак завершения тела
+ * @return       результат обработки фрагмента
+ *
+ */
+bool awh::server::HttpProxy::streamRequest(peer_t & peer, const uint32_t sid, const void * buffer, const size_t size, const bool end) noexcept {
+	// Состояние обслуживаемого запроса
+	request_t & state = this->requestState(peer, sid);
+	// Если протокольный модуль отсутствует либо запрос не потоковый — фрагмент не принимаем
+	if((state.module == nullptr) || !state.module->streamingRequest())
+		// Возвращаем отрицательный результат
+		return false;
+	// Если заголовки запроса уже отправлены целевому узлу — досылаем фрагмент сразу
+	if(state.tx.head){
+		/**
+		 * Если получен непустой фрагмент тела — кадрируем и отправляем его цели
+		 */
+		if((buffer != nullptr) && (size > 0)){
+			// Собранные октеты фрагмента тела запроса
+			string wire = "";
+			// Если кадрирование фрагмента не выполнено — прекращаем разбор
+			if(!state.module->forwardChunk(buffer, size, wire))
+				// Отвергаем фрагмент
+				return false;
+			/**
+			 * Если октеты фрагмента сформированы — отправляем их целевому узлу
+			 */
+			if(!wire.empty())
+				// Отправляем фрагмент тела запроса целевому узлу
+				this->sendOrigin(state, wire);
+		}
+		/**
+		 * Если клиент завершил тело — завершаем пересылаемый запрос
+		 */
+		if(end){
+			// Трейлеры пересылаемого запроса
+			http::proxy::server_t::fields_t trailers;
+			// Собранные октеты завершения запроса
+			string wire = "";
+			// Если завершение запроса не собрано — прекращаем разбор
+			if(!state.module->forwardTail(trailers, wire))
+				// Отвергаем фрагмент
+				return false;
+			/**
+			 * Если октеты завершения сформированы — отправляем их целевому узлу
+			 */
+			if(!wire.empty())
+				// Отправляем завершение запроса целевому узлу
+				this->sendOrigin(state, wire);
+		}
+	// Иначе накапливаем тело до готовности заголовков запроса
+	} else {
+		/**
+		 * Если получен непустой фрагмент тела — дописываем его в накопитель
+		 */
+		if((buffer != nullptr) && (size > 0))
+			// Дописываем фрагмент тела в накопитель запроса
+			state.tx.body.append(static_cast <const char *> (buffer), size);
+		/**
+		 * Если клиент завершил тело — запоминаем завершение до отправки заголовков
+		 */
+		if(end)
+			// Помечаем завершение тела запроса
+			state.tx.end = true;
+	}
+	// Возвращаем положительный результат
+	return true;
+}
+/**
  * @brief Метод настройки протокольного модуля состояния запроса
  *
  * @param request состояние запроса
  *
  */
-void awh::server::HttpProxy::setupRequest(request_t & request) noexcept {
+void awh::server::HttpProxy::setupRequest(request_t & request, const event::id_t eid, const uint32_t sid, const bool stream) noexcept {
 	// Создаём протокольный модуль обслуживания запроса
 	request.module = make_unique <http::proxy::server_t> ();
 	// Применяем лимиты безопасности парсеров модуля
@@ -195,27 +321,355 @@ void awh::server::HttpProxy::setupRequest(request_t & request) noexcept {
 	if(this->_callbacks.checkToken != nullptr)
 		// Передаём функцию проверки токена для схемы Bearer в модуль запроса
 		request.module->callbackCheckToken(this->_callbacks.checkToken);
+	/**
+	 * Если запрос обслуживается потоково — подключаем выдачу фрагментов тела
+	 */
+	if(stream){
+		// Идентификатор пира для маршрутизации потоковых фрагментов
+		const event::id_t peer = eid;
+		// Идентификатор потока для маршрутизации потоковых фрагментов
+		const uint32_t stream = sid;
+		// Включаем потоковый режим тела запроса и тела ответа
+		request.module->streaming(true, [this, peer, stream](const void * buffer, const size_t size, const bool end) noexcept -> bool {
+			// Ищем пира, которому принадлежит потоковый запрос
+			auto entry = this->_peers.find(peer);
+			// Если пир не найден — прекращаем разбор
+			if(entry == this->_peers.end())
+				// Отвергаем фрагмент
+				return false;
+			// Передаём фрагмент тела запроса в маршрутизатор
+			return this->streamRequest(entry->second, stream, buffer, size, end);
+		}, [this, peer, stream](const void * buffer, const size_t size, const bool end) noexcept -> bool {
+			// Ищем пира, которому принадлежит потоковый ответ
+			auto entry = this->_peers.find(peer);
+			// Если пир не найден — прекращаем разбор
+			if(entry == this->_peers.end())
+				// Отвергаем фрагмент
+				return false;
+			// Передаём фрагмент тела ответа в маршрутизатор
+			return this->streamResponse(peer, entry->second, stream, buffer, size, end);
+		});
+	}
 }
 /**
- * @brief Метод выбора состояния запроса пира или потока HTTP/2
+ * @brief Метод отправки октетов запроса целевому узлу
  *
- * @param peer параметры пира
- * @param sid  идентификатор потока HTTP/2, ноль для HTTP/1.x
- * @return     состояние выбранного запроса
+ * @param state состояние запроса
+ * @param data  октеты запроса
  *
  */
-awh::server::HttpProxy::request_t & awh::server::HttpProxy::requestState(peer_t & peer, const uint32_t sid) noexcept {
-	// Если за пиром закреплён протокольный фронт — ищем состояние потока
-	if(peer.front != nullptr){
-		// Искомое состояние запроса потока
-		request_t * state = peer.front->request(sid);
-		// Если состояние потока найдено и не выведено из работы — возвращаем его
-		if(state != nullptr)
-			// Возвращаем состояние потока
-			return *state;
+void awh::server::HttpProxy::sendOrigin(request_t & state, const string & data) noexcept {
+	// Пустые октеты не отправляются
+	if(data.empty())
+		// Выходим из функции
+		return;
+	// Если соединение цели идёт через вышестоящий прокси — отправляем октеты его клиенту
+	if(state.upstream != nullptr)
+		// Отправляем октеты через вышестоящий прокси
+		state.upstream->send(data.data(), data.size());
+	// Если исходящий клиент цели создан — отправляем октеты напрямую
+	else if(state.eid != 0)
+		// Отправляем октеты целевому узлу
+		this->_client.send(state.eid, data.data(), data.size());
+}
+/**
+ * @brief Метод завершения потокового обмена ответа
+ *
+ * @param eid  идентификатор пира
+ * @param peer параметры пира
+ * @param sid  идентификатор потока, ноль для HTTP/1.x
+ *
+ */
+void awh::server::HttpProxy::forwardStream(const event::id_t eid, peer_t & peer, const uint32_t sid) noexcept {
+	// Состояние выбранного запроса
+	request_t & state = this->requestState(peer, sid);
+	// Помечаем ответ выданным клиенту пира
+	state.response = true;
+	/**
+	 * Если потоковый ответ не выдан полностью — выдаём накопленное клиенту
+	 */
+	if((state.module != nullptr) && state.module->streamingResponse() && !this->flushResponse(eid, peer, sid))
+		// Закрываем подключённого пира
+		return this->_unit->server.destroy(eid);
+	/**
+	 * Завершаем потоковый обмен в протокольном модуле
+	 */
+	if((state.module != nullptr) && state.module->streamingResponse())
+		// Фиксируем код ответа и переводим контекст к следующему запросу
+		state.module->streamComplete(state.ctx);
+	// Если исходящий клиент целевого узла создан — завершаем одноразовое соединение
+	if(state.eid != 0){
+		// Удаляем исходящего клиента целевого узла
+		this->_client.destroy(state.eid);
+		// Удаляем связь между исходящим клиентом и пиром
+		this->_clients.erase(state.eid); this->_clientStreams.erase(state.eid);
+		// Обнуляем идентификатор исходящего клиента пира
+		state.eid = 0;
+	// Если соединение цели идёт через вышестоящий прокси — останавливаем его
+	} else if(state.upstream != nullptr)
+		// Останавливаем клиента вышестоящего прокси
+		state.upstream->stop();
+	// Если обмен сломан — закрываем поток либо клиента
+	if(state.ctx.state == http::proxy::server_t::state_t::BROKEN){
+		/**
+		 * Если соединение мультиплексировано — сбрасываем только поток
+		 */
+		if((peer.front != nullptr) && peer.front->active()){
+			// Идентификатор потока для сброса
+			const uint32_t streamId = ((sid != 0) ? sid : peer.front->sid());
+			// Сбрасываем поток мультиплексированного соединения
+			if(streamId != 0)
+				// Сбрасываем поток кадром протокола фронта
+				peer.front->reset(streamId);
+		// Иначе закрываем подключённого клиента
+		} else
+			// Удаляем подключённого пира
+			this->_unit->server.destroy(eid);
+	// Если модуль выдал следующий запрос конвейера — обслуживаем его
+	} else if(state.ctx.state == http::proxy::server_t::state_t::REQUEST) {
+		// Снимаем признак обслуживания предыдущего запроса
+		state.served = false;
+		// Обслуживаем следующий разобранный запрос пира
+		this->serveRequest(eid, peer, sid);
 	}
-	// Возвращаем состояние соединения HTTP/1.x
-	return peer;
+}
+/**
+ * @brief Метод выдачи накопленного потокового ответа клиенту
+ *
+ * @param eid  идентификатор пира
+ * @param peer параметры пира
+ * @return     результат выдачи ответа
+ *
+ */
+bool awh::server::HttpProxy::flushResponse(const event::id_t eid, peer_t & peer, const uint32_t sid) noexcept {
+	// Состояние обслуживаемого запроса
+	request_t & state = this->requestState(peer, sid);
+	// Если протокольный модуль отсутствует либо ответ не потоковый — выдавать нечего
+	if((state.module == nullptr) || !state.module->streamingResponse())
+		// Возвращаем отрицательный результат
+		return false;
+	// Признак выдачи ответа кадрами протокольного фронта
+	const bool frame = (peer.front != nullptr) && peer.front->active();
+	// Идентификатор потока для выдачи кадрами
+	const uint32_t streamId = (frame ? ((sid != 0) ? sid : peer.front->sid()) : 0);
+	// Кадровая выдача требует выбранного потока
+	if(frame && (streamId == 0))
+		// Возвращаем отрицательный результат
+		return false;
+	/**
+	 * Если заголовки ответа ещё не отправлены — собираем и отправляем их клиенту
+	 */
+	if(!state.rx.head){
+		/**
+		 * Если ответ выдаётся кадрами фронта — выдаём заголовки кадром HEADERS
+		 */
+		if(frame){
+			// Если заголовки потокового ответа не выданы — прекращаем выдачу
+			if(!peer.front->streamHead(peer, streamId))
+				// Возвращаем отрицательный результат
+				return false;
+		// Иначе собираем и отправляем проводные заголовки ответа HTTP/1.x
+		} else {
+			// Собранные октеты заголовков ответа клиенту
+			string wire = "";
+			// Если заголовки ответа не собраны — прекращаем выдачу
+			if(!state.module->responseHead(state.ctx, wire) || wire.empty())
+				// Возвращаем отрицательный результат
+				return false;
+			// Отправляем заголовки ответа клиенту
+			this->sendWire(eid, wire.data(), wire.size());
+		}
+		// Помечаем заголовки ответа отправленными
+		state.rx.head = true;
+	}
+	/**
+	 * Если накоплено тело ответа — досылаем его одним фрагментом
+	 */
+	if(!state.rx.body.empty()){
+		/**
+		 * Если ответ выдаётся кадрами фронта — отправляем фрагмент кадром
+		 */
+		if(frame){
+			// Отправляем накопленное тело ответа кадром фронта
+			if(!peer.front->data(reinterpret_cast <const uint8_t *> (state.rx.body.data()), state.rx.body.size(), false, streamId))
+				// Возвращаем отрицательный результат
+				return false;
+		// Иначе кадрируем накопленное тело проводным представлением HTTP/1.x
+		} else {
+			// Собранные октеты накопленного тела ответа
+			string wire = "";
+			// Если кадрирование накопленного тела не выполнено — прекращаем выдачу
+			if(!state.module->responseChunk(state.rx.body.data(), state.rx.body.size(), wire))
+				// Возвращаем отрицательный результат
+				return false;
+			/**
+			 * Если октеты накопленного тела сформированы — отправляем их клиенту
+			 */
+			if(!wire.empty())
+				// Отправляем накопленное тело ответа клиенту
+				this->sendWire(eid, wire.data(), wire.size());
+		}
+		// Очищаем накопитель тела ответа
+		state.rx.body.clear();
+	}
+	/**
+	 * Если ответ целевого узла завершён — закрываем тело ответа клиенту
+	 */
+	if(state.rx.end && !state.rx.tail){
+		/**
+		 * Если ответ выдаётся кадрами фронта — завершаем поток пустым кадром
+		 */
+		if(frame){
+			// Завершаем поток ответа пустым кадром фронта
+			if(!peer.front->data(nullptr, 0, true, streamId))
+				// Возвращаем отрицательный результат
+				return false;
+		// Иначе закрываем проводное тело ответа HTTP/1.x
+		} else {
+			// Трейлеры пересылаемого ответа
+			http::proxy::server_t::fields_t trailers;
+			// Собранные октеты завершения ответа
+			string wire = "";
+			// Если завершение ответа не собрано — прекращаем выдачу
+			if(!state.module->responseTail(trailers, wire))
+				// Возвращаем отрицательный результат
+				return false;
+			/**
+			 * Если октеты завершения сформированы — отправляем их клиенту
+			 */
+			if(!wire.empty())
+				// Отправляем завершение ответа клиенту
+				this->sendWire(eid, wire.data(), wire.size());
+		}
+		// Помечаем завершение ответа отправленным
+		state.rx.tail = true;
+	}
+	// Возвращаем положительный результат
+	return true;
+}
+/**
+ * @brief Метод постановки потокового фрагмента тела ответа
+ *
+ * @param eid    идентификатор пира
+ * @param peer   параметры пира
+ * @param buffer буфер фрагмента тела
+ * @param size   размер фрагмента тела
+ * @param end    признак завершения тела
+ * @return       результат обработки фрагмента
+ *
+ */
+bool awh::server::HttpProxy::streamResponse(const event::id_t eid, peer_t & peer, const uint32_t sid, const void * buffer, const size_t size, const bool end) noexcept {
+	// Состояние обслуживаемого запроса
+	request_t & state = this->requestState(peer, sid);
+	// Если протокольный модуль отсутствует либо ответ не потоковый — фрагмент не принимаем
+	if((state.module == nullptr) || !state.module->streamingResponse())
+		// Возвращаем отрицательный результат
+		return false;
+	// Признак выдачи ответа кадрами протокольного фронта
+	const bool frame = (peer.front != nullptr) && peer.front->active();
+	// Идентификатор потока для выдачи кадрами
+	const uint32_t streamId = (frame ? ((sid != 0) ? sid : peer.front->sid()) : 0);
+	// Кадровая выдача требует выбранного потока
+	if(frame && (streamId == 0))
+		// Возвращаем отрицательный результат
+		return false;
+	// Если заголовки ответа уже отправлены клиенту — досылаем фрагмент сразу
+	if(state.rx.head){
+		/**
+		 * Если получен непустой фрагмент тела — кадрируем и отправляем его клиенту
+		 */
+		if((buffer != nullptr) && (size > 0)){
+			/**
+			 * Если ответ выдаётся кадрами фронта — отправляем фрагмент кадром
+			 */
+			if(frame){
+				// Отправляем фрагмент тела ответа кадром фронта
+				if(!peer.front->data(static_cast <const uint8_t *> (buffer), size, false, streamId))
+					// Отвергаем фрагмент
+					return false;
+			// Иначе кадрируем фрагмент проводным представлением HTTP/1.x
+			} else {
+				// Собранные октеты фрагмента тела ответа
+				string wire = "";
+				// Если кадрирование фрагмента не выполнено — прекращаем разбор
+				if(!state.module->responseChunk(buffer, size, wire))
+					// Отвергаем фрагмент
+					return false;
+				/**
+				 * Если октеты фрагмента сформированы — отправляем их клиенту
+				 */
+				if(!wire.empty())
+					// Отправляем фрагмент тела ответа клиенту
+					this->sendWire(eid, wire.data(), wire.size());
+			}
+		}
+		/**
+		 * Если ответ целевого узла завершён — закрываем тело ответа клиенту
+		 */
+		if(end && !state.rx.tail){
+			/**
+			 * Если ответ выдаётся кадрами фронта — завершаем поток пустым кадром
+			 */
+			if(frame){
+				// Завершаем поток ответа пустым кадром фронта
+				if(!peer.front->data(nullptr, 0, true, streamId))
+					// Отвергаем фрагмент
+					return false;
+			// Иначе закрываем проводное тело ответа HTTP/1.x
+			} else {
+				// Трейлеры пересылаемого ответа
+				http::proxy::server_t::fields_t trailers;
+				// Собранные октеты завершения ответа
+				string wire = "";
+				// Если завершение ответа не собрано — прекращаем разбор
+				if(!state.module->responseTail(trailers, wire))
+					// Отвергаем фрагмент
+					return false;
+				/**
+				 * Если октеты завершения сформированы — отправляем их клиенту
+				 */
+				if(!wire.empty())
+					// Отправляем завершение ответа клиенту
+					this->sendWire(eid, wire.data(), wire.size());
+			}
+			// Помечаем завершение ответа отправленным
+			state.rx.tail = true;
+		}
+	// Иначе накапливаем тело до отправки заголовков ответа
+	} else {
+		/**
+		 * Если получен непустой фрагмент тела — дописываем его в накопитель
+		 */
+		if((buffer != nullptr) && (size > 0))
+			// Дописываем фрагмент тела в накопитель ответа
+			state.rx.body.append(static_cast <const char *> (buffer), size);
+		/**
+		 * Если ответ целевого узла завершён — запоминаем завершение до отправки заголовков
+		 */
+		if(end)
+			// Помечаем завершение тела ответа
+			state.rx.end = true;
+	}
+	// Возвращаем положительный результат
+	return true;
+}
+/**
+ * @brief Метод проверки готовности сетевого сервиса фасада
+ *
+ * @return признак рабочего состояния сервиса
+ *
+ */
+bool awh::server::HttpProxy::serving() const noexcept {
+	// При внешнем DNS-резолвере готовность определяется его работой
+	if(this->_dns.client != nullptr)
+		// Возвращаем признак работы внешнего резолвера
+		return this->_dns.client->working();
+	// Без юнита сервис не готов
+	if(this->_unit == nullptr)
+		// Возвращаем отрицательный результат
+		return false;
+	// Сервис готов при работе TCP-сервера либо QUIC-сервера
+	return (this->_unit->server.working() || this->_unit->quic.working());
 }
 /**
  * @brief Метод обработки установленного соединения QUIC
@@ -235,7 +689,7 @@ void awh::server::HttpProxy::opened(const event::id_t cid) noexcept {
 		// Если пир добавлен успешно — создаём протокольный фронт соединения
 		if(ret.second){
 			// Настраиваем протокольный модуль состояния пира
-			this->setupRequest(ret.first->second);
+			this->setupRequest(ret.first->second, cid, 0, true);
 			// Создаём протокольный фронт соединения HTTP/3
 			ret.first->second.front = make_unique <Http3> (*this, cid);
 		}
@@ -315,6 +769,12 @@ void awh::server::HttpProxy::stream(const event::id_t cid, const uint64_t sid, c
 void awh::server::HttpProxy::serveRequest(const event::id_t eid, peer_t & peer, const uint32_t sid) noexcept {
 	// Состояние выбранного запроса
 	request_t & state = this->requestState(peer, sid);
+	// Помечаем запрос запущенным в обслуживание
+	state.served = true;
+	// Сбрасываем признаки потоковой отправки запроса
+	state.tx.body.clear(); state.tx.head = false; state.tx.end = false;
+	// Сбрасываем признаки потоковой выдачи ответа
+	state.rx.body.clear(); state.rx.head = false; state.rx.end = false; state.rx.tail = false;
 	// Если авторизация клиентов на прокси настроена
 	if(this->_scheme != http::auth_t::type_t::NONE){
 		// Если учётные данные запроса не прошли проверку
@@ -367,6 +827,13 @@ void awh::server::HttpProxy::serveRequest(const event::id_t eid, peer_t & peer, 
 		break;
 		// Если адресат является доменным именем
 		default: {
+			// Если исходящие соединения идут через вышестоящий прокси
+			if(this->_upstream != upstream_type_t::NONE){
+				// Открываем исходящее соединение по неразрешённому имени: DNS выполняет вышестоящий прокси
+				this->openTarget(eid, peer, family, nullptr, sid);
+				// Выходим из функции
+				return;
+			}
 			// Если DNS-резолвер не установлен или не находится в рабочем состоянии
 			if((this->_dns.client == nullptr) || !this->_dns.client->working()){
 				// Собираем ответ о недоступности целевого узла
@@ -420,8 +887,8 @@ void awh::server::HttpProxy::forwardResponse(const event::id_t eid, peer_t & pee
 				if(state.upstream != nullptr)
 					// Вызываем функцию обратного вызова на событие успешного подключения
 					this->_callback.call <void (const event::id_t, const event::id_t, const bool)> ("connect", static_cast <event::id_t> (this->_id.eid), eid, true);
-				// Если соединение мультиплексировано — splicing общего соединения запрещён
-				else if((peer.front != nullptr) && peer.front->active())
+				// Если соединение мультиплексировано либо входящий транспорт зашифрован — splicing соединения запрещён
+				else if(((peer.front != nullptr) && peer.front->active()) || this->activeTLS(eid))
 					// Вызываем функцию обратного вызова на событие успешного подключения
 					this->_callback.call <void (const event::id_t, const event::id_t, const bool)> ("connect", static_cast <event::id_t> (this->_id.eid), eid, true);
 				// Если объединение событий пира и исходящего клиента не выполнено
@@ -474,9 +941,12 @@ void awh::server::HttpProxy::forwardResponse(const event::id_t eid, peer_t & pee
 		// Останавливаем клиента вышестоящего прокси (разрушение отложено до безопасного момента)
 		state.upstream->stop();
 	// Если модуль выдал следующий запрос конвейера — обслуживаем его
-	if(state.ctx.state == http::proxy::server_t::state_t::REQUEST)
+	if(state.ctx.state == http::proxy::server_t::state_t::REQUEST){
+		// Снимаем признак обслуживания предыдущего запроса
+		state.served = false;
 		// Обслуживаем следующий разобранный запрос пира
 		this->serveRequest(eid, peer, sid);
+	}
 }
 /**
  * @brief Метод отправки собранного ответа прокси-клиенту
@@ -513,7 +983,7 @@ bool awh::server::HttpProxy::sendResponse(const event::id_t eid, peer_t & peer, 
 		return false;
 	}
 	// Отправляем ответ прокси-клиенту
-	const size_t sent = this->_unit->server.send(eid, buffer, size);
+	const size_t sent = this->sendWire(eid, buffer, size);
 	// Потребляем отправленные байты ответа в модуле
 	state.module->consume(size);
 	// Если отправка ответа прокси-клиенту не выполнена
@@ -566,7 +1036,7 @@ void awh::server::HttpProxy::openTarget(const event::id_t eid, peer_t & peer, co
 	// Состояние выбранного запроса
 	request_t & state = this->requestState(peer, sid);
 	// Если исходящие соединения идут через вышестоящий прокси
-	if(this->_upstream != upstream_t::NONE){
+	if(this->_upstream != upstream_type_t::NONE){
 		// Открываем соединение через фасад клиента вышестоящего прокси
 		this->openUpstream(eid, peer, family, addr, sid);
 		// Выходим из функции
@@ -724,6 +1194,17 @@ void awh::server::HttpProxy::openUpstream(const event::id_t eid, peer_t & peer, 
 		// Получаем строковый литерал разрешённого адреса
 		target = static_cast <string> (this->_unit->addr);
 	}
+	// Порт конечной точки туннеля
+	uint16_t port = state.target.port;
+	// Если цепочка несёт звенья после первого — первая труба ведёт ко второму звену
+	if(!this->_chain.empty()){
+		// Устанавливаем адрес следующего звена цепочки
+		target = this->_chain.front().host;
+		// Устанавливаем порт следующего звена цепочки
+		port = this->_chain.front().port;
+		// Создаём исполнитель переговоров со звеньями после первого
+		state.chain = make_unique <Chain> (this->_chain, state.target.host, state.target.port);
+	}
 	// Создаём собственный DNS-резолвер соединения через вышестоящий прокси
 	state.resolver = make_unique <unit::dns_t> (family);
 	/**
@@ -731,11 +1212,11 @@ void awh::server::HttpProxy::openUpstream(const event::id_t eid, peer_t & peer, 
 	 */
 	switch(static_cast <uint8_t> (this->_upstream)){
 		// Если цепочка идёт через вышестоящий прокси SOCKS5
-		case static_cast <uint8_t> (upstream_t::SOCKS5): {
+		case static_cast <uint8_t> (upstream_type_t::SOCKS5): {
 			// Создаём фасад клиента SOCKS5 на собственном резолвере пира
 			auto client = make_unique <client::socks5_t> (state.resolver.get());
 			// Устанавливаем конечную точку туннеля: целевой узел за вышестоящим прокси
-			client->endpoint(target, state.target.port);
+			client->endpoint(target, port);
 			// Если учётные данные для вышестоящего прокси заданы
 			if(!this->_upstreamUser.empty())
 				// Устанавливаем пару имя/пароль для авторизации на вышестоящем прокси
@@ -752,7 +1233,7 @@ void awh::server::HttpProxy::openUpstream(const event::id_t eid, peer_t & peer, 
 				// Устанавливаем режим пересылки запросов через вышестоящий прокси
 				client->mode(http::proxy::client_t::mode_t::FORWARD);
 			// Устанавливаем конечную точку туннеля: целевой узел за вышестоящим прокси
-			client->endpoint(target, state.target.port);
+			client->endpoint(target, port);
 			// Если учётные данные для вышестоящего прокси заданы
 			if(!this->_upstreamUser.empty())
 				// Устанавливаем пару имя/пароль для авторизации на вышестоящем прокси
@@ -768,7 +1249,7 @@ void awh::server::HttpProxy::openUpstream(const event::id_t eid, peer_t & peer, 
 	// Очищаем накопленные трейлеры ответа вышестоящего прокси
 	state.trailers.clear();
 	// Помечаем пересылку через вышестоящий HTTP-прокси в режиме FORWARD
-	state.forward = ((this->_upstream == upstream_t::HTTP) && (state.ctx.mode == http::proxy::server_t::mode_t::FORWARD));
+	state.forward = ((this->_upstream == upstream_type_t::HTTP) && (state.ctx.mode == http::proxy::server_t::mode_t::FORWARD) && this->_chain.empty());
 	// Создаём событие клиента вышестоящего прокси потокового транспорта поверх TCP
 	state.upstream->init(family, event::type_t::STREAM, event::protocol_t::TCP);
 	// Устанавливаем опции события клиента вышестоящего прокси
@@ -817,7 +1298,7 @@ void awh::server::HttpProxy::openUpstream(const event::id_t eid, peer_t & peer, 
  */
 void awh::server::HttpProxy::connectClient(const event::id_t eid, const bool ok) noexcept {
 	// Если DNS-резолвер находится в рабочем состоянии или сервер находится в рабочем состоянии
-	if(this->_dns.client != nullptr ? this->_dns.client->working() : (this->_unit != nullptr ? this->_unit->server.working() : false)){
+	if(this->serving()){
 		/**
 		 * Выполняем перехват ошибок
 		 */
@@ -864,6 +1345,73 @@ void awh::server::HttpProxy::connectClient(const event::id_t eid, const bool ok)
 					}
 					// Если запрос клиента требует пересылки обычного HTTP-запроса
 					if(state.ctx.mode == http::proxy::server_t::mode_t::FORWARD){
+						/**
+						 * Если тело запроса передаётся потоково — выдаём голову и накопленное тело
+						 */
+						if(state.module->streamingRequest()){
+							// Собранные октеты заголовков пересылаемого запроса
+							string head = "";
+							/**
+							 * Если заголовки пересылаемого запроса не собраны — выдаём ошибку
+							 */
+							if(!state.module->forwardHead(state.ctx, head)){
+								// Собираем ответ о недоступности целевого узла
+								state.module->failure(state.ctx, 502);
+								// Отправляем ответ и закрываем пира
+								this->sendResponse(entry->second, linked->second, true, sid);
+								// Выходим из функции
+								return;
+							}
+							// Отправляем заголовки запроса целевому узлу
+							this->sendOrigin(state, head);
+							// Помечаем заголовки пересылаемого запроса отправленными
+							state.tx.head = true;
+							/**
+							 * Если накоплено тело запроса — досылаем его одним фрагментом
+							 */
+							if(!state.tx.body.empty()){
+								// Собранные октеты накопленного тела
+								string wire = "";
+								/**
+								 * Если кадрирование накопленного тела не выполнено — выдаём ошибку
+								 */
+								if(!state.module->forwardChunk(state.tx.body.data(), state.tx.body.size(), wire)){
+									// Собираем ответ о недоступности целевого узла
+									state.module->failure(state.ctx, 502);
+									// Отправляем ответ и закрываем пира
+									this->sendResponse(entry->second, linked->second, true, sid);
+									// Выходим из функции
+									return;
+								}
+								// Очищаем накопитель тела запроса
+								state.tx.body.clear();
+								/**
+								 * Если октеты накопленного тела сформированы — отправляем их цели
+								 */
+								if(!wire.empty())
+									// Отправляем накопленное тело целевому узлу
+									this->sendOrigin(state, wire);
+							}
+							/**
+							 * Если клиент уже завершил тело — завершаем пересылаемый запрос
+							 */
+							if(state.tx.end){
+								// Трейлеры пересылаемого запроса
+								http::proxy::server_t::fields_t trailers;
+								// Собранные октеты завершения запроса
+								string wire = "";
+								// Если завершение запроса собрано — отправляем его целевому узлу
+								if(state.module->forwardTail(trailers, wire) && !wire.empty())
+									// Отправляем завершение запроса целевому узлу
+									this->sendOrigin(state, wire);
+								// Снимаем признак завершения тела
+								state.tx.end = false;
+							}
+							// Вызываем функцию обратного вызова на событие успешного подключения
+							this->_callback.call <void (const event::id_t, const event::id_t, const bool)> ("connect", static_cast <event::id_t> (this->_id.eid), entry->second, true);
+							// Выходим из функции
+							return;
+						}
 						// Буфер собранного запроса к целевому узлу в origin-form
 						string request = "";
 						// Если запрос к целевому узлу собран
@@ -888,14 +1436,14 @@ void awh::server::HttpProxy::connectClient(const event::id_t eid, const bool ok)
 							// Выходим из функции
 							return;
 						}
-						// Если соединение мультиплексировано — splicing общего соединения запрещён
-						if((linked->second.front != nullptr) && linked->second.front->active()){
+						// Если соединение мультиплексировано либо входящий транспорт зашифрован — splicing соединения запрещён
+						if(((linked->second.front != nullptr) && linked->second.front->active()) || this->activeTLS(entry->second)){
 							// Если накоплены ранние данные туннеля — пересылаем их целевому узлу
-							if(!state.rx.empty()){
+							if(!state.rx.buffer.empty()){
 								// Отправляем ранние данные туннеля целевому узлу
-								this->_client.send(state.eid, state.rx.data(), state.rx.size());
+								this->_client.send(state.eid, state.rx.buffer.data(), state.rx.buffer.size());
 								// Очищаем буфер накопления ранних данных туннеля
-								state.rx.clear();
+								state.rx.buffer.clear();
 							}
 							// Вызываем функцию обратного вызова на событие успешного подключения
 							this->_callback.call <void (const event::id_t, const event::id_t, const bool)> ("connect", static_cast <event::id_t> (this->_id.eid), entry->second, true);
@@ -922,11 +1470,11 @@ void awh::server::HttpProxy::connectClient(const event::id_t eid, const bool ok)
 						// Если объединение событий пира и исходящего клиента выполнено
 						} else {
 							// Если накоплены ранние данные туннеля — пересылаем их целевому узлу
-							if(!state.rx.empty()){
+							if(!state.rx.buffer.empty()){
 								// Отправляем ранние данные туннеля целевому узлу
-								this->_client.send(state.eid, state.rx.data(), state.rx.size());
+								this->_client.send(state.eid, state.rx.buffer.data(), state.rx.buffer.size());
 								// Очищаем буфер накопления ранних данных туннеля
-								state.rx.clear();
+								state.rx.buffer.clear();
 							}
 							// Вызываем функцию обратного вызова на событие успешного подключения
 							this->_callback.call <void (const event::id_t, const event::id_t, const bool)> ("connect", static_cast <event::id_t> (this->_id.eid), entry->second, true);
@@ -1006,8 +1554,23 @@ void awh::server::HttpProxy::statusClient(const event::id_t eid, const event::st
 						this->_clients.erase(eid); this->_clientStreams.erase(eid);
 						// Обнуляем идентификатор исходящего клиента пира
 						state.eid = 0;
-						// Выдаём пересылаемый ответ клиенту
-						this->forwardResponse(peer, linked->second, sid);
+						/**
+						 * Если ответ обслуживается потоково — выдаём накопленное и завершаем обмен
+						 */
+						if(state.module->streamingResponse()){
+							// Если выдача потокового ответа не выполнена — закрываем клиента
+							if(!this->flushResponse(peer, linked->second, sid)){
+								// Удаляем подключённого пира
+								this->_unit->server.destroy(peer);
+								// Выходим из функции
+								return;
+							}
+							// Завершаем потоковый обмен ответа
+							this->forwardStream(peer, linked->second, sid);
+						// Иначе выдаём пересылаемый ответ клиенту
+						} else
+							// Выдаём пересылаемый ответ клиенту
+							this->forwardResponse(peer, linked->second, sid);
 					// Если соединение мультиплексировано — сбрасываем только поток
 					} else if((sid != 0) && (linked->second.front != nullptr) && linked->second.front->reset(sid))
 						// Удаляем привязку исходящего клиента к потоку
@@ -1056,6 +1619,26 @@ void awh::server::HttpProxy::readClient(const event::id_t eid, const uint8_t * b
 			if(state.ctx.mode == http::proxy::server_t::mode_t::FORWARD){
 				// Разбираем входящие данные ответа целевого узла
 				const size_t consumed = state.module->parseResponse(buffer, size, state.ctx);
+				/**
+				 * Если ответ целевого узла обслуживается потоково — выдаём накопленное клиенту
+				 */
+				if(state.module->streamingResponse()){
+					// Если выдача потокового ответа не выполнена — закрываем клиента
+					if(!this->flushResponse(entry->second, linked->second, sid)){
+						// Записываем отказ выдачи потокового ответа в журнал
+						this->journal("stream_flush_failed", entry->second, "");
+						// Удаляем подключённого пира
+						this->_unit->server.destroy(entry->second);
+						// Выходим из функции
+						return;
+					}
+					// Если ответ целевого узла завершён либо обмен сломан — завершаем обмен
+					if((state.ctx.state == http::proxy::server_t::state_t::COMPLETED) || (state.ctx.state == http::proxy::server_t::state_t::BROKEN))
+						// Завершаем потоковый обмен ответа
+						this->forwardStream(entry->second, linked->second, sid);
+					// Выходим из функции
+					return;
+				}
 				// Если ответ целевого узла разобран полностью либо обмен сломан
 				if((state.ctx.state == http::proxy::server_t::state_t::COMPLETED) || (state.ctx.state == http::proxy::server_t::state_t::BROKEN))
 					// Выдаём пересылаемый ответ клиенту и завершаем соединение с целевым узлом
@@ -1106,7 +1689,7 @@ void awh::server::HttpProxy::errorClient(const event::id_t eid, const event::err
  */
 bool awh::server::HttpProxy::timeoutClient(const event::id_t eid, const event::action_t action, const uint32_t delay) noexcept {
 	// Если DNS-резолвер находится в рабочем состоянии или сервер находится в рабочем состоянии
-	if(this->_dns.client != nullptr ? this->_dns.client->working() : (this->_unit != nullptr ? this->_unit->server.working() : false)){
+	if(this->serving()){
 		// Получаем идентификатор функции обратного вызова таймаута
 		const callback_t::id_t fid = this->_callback.id("timeout");
 		// Если функция обратного вызова таймаута установлена
@@ -1160,8 +1743,23 @@ void awh::server::HttpProxy::completedUpstream(const event::id_t eid, client_t *
 		if((state.ctx.state != http::proxy::server_t::state_t::COMPLETED) && (state.ctx.state != http::proxy::server_t::state_t::BROKEN))
 			// Уведомляем модуль о закрытии соединения целевым узлом
 			state.module->eofResponse(state.ctx);
-		// Выдаём пересылаемый ответ клиенту пира
-		this->forwardResponse(eid, linked->second, sid);
+		/**
+		 * Если ответ обслуживается потоково — выдаём накопленное и завершаем обмен
+		 */
+		if(state.module->streamingResponse()){
+			// Если выдача потокового ответа не выполнена — закрываем клиента
+			if(!this->flushResponse(eid, linked->second, sid)){
+				// Удаляем подключённого пира
+				this->_unit->server.destroy(eid);
+				// Выходим из функции
+				return;
+			}
+			// Завершаем потоковый обмен ответа
+			this->forwardStream(eid, linked->second, sid);
+		// Иначе выдаём пересылаемый ответ клиенту пира
+		} else
+			// Выдаём пересылаемый ответ клиенту пира
+			this->forwardResponse(eid, linked->second, sid);
 	}
 }
 /**
@@ -1175,7 +1773,7 @@ void awh::server::HttpProxy::completedUpstream(const event::id_t eid, client_t *
  */
 void awh::server::HttpProxy::connectUpstream(const event::id_t eid, client_t * source, const uint32_t sid, const bool ok) noexcept {
 	// Если DNS-резолвер находится в рабочем состоянии или сервер находится в рабочем состоянии
-	if(this->_dns.client != nullptr ? this->_dns.client->working() : (this->_unit != nullptr ? this->_unit->server.working() : false)){
+	if(this->serving()){
 		/**
 		 * Выполняем перехват ошибок
 		 */
@@ -1209,8 +1807,82 @@ void awh::server::HttpProxy::connectUpstream(const event::id_t eid, client_t * s
 					// Выходим из функции
 					return;
 				}
+				// Если переговоры со звеньями цепочки не завершены — продвигаем их
+				if((state.chain != nullptr) && !state.chain->finished()){
+					// Продвигаем переговоры со звеньями цепочки
+					this->runChain(eid, linked->second, sid, nullptr, 0);
+					// Выходим из функции
+					return;
+				}
 				// Если запрос клиента требует пересылки обычного HTTP-запроса
 				if(state.ctx.mode == http::proxy::server_t::mode_t::FORWARD){
+					/**
+					 * Если тело запроса передаётся потоково — выдаём голову и накопленное тело
+					 */
+					if(state.module->streamingRequest()){
+						// Собранные октеты заголовков пересылаемого запроса
+						string head = "";
+						/**
+						 * Если заголовки пересылаемого запроса не собраны — выдаём ошибку
+						 */
+						if(!state.module->forwardHead(state.ctx, head)){
+							// Собираем ответ о недоступности целевого узла
+							state.module->failure(state.ctx, 502);
+							// Отправляем ответ и закрываем пира
+							this->sendResponse(eid, linked->second, true, sid);
+							// Выходим из функции
+							return;
+						}
+						// Отправляем заголовки запроса целевому узлу через вышестоящий прокси
+						this->sendOrigin(state, head);
+						// Помечаем заголовки пересылаемого запроса отправленными
+						state.tx.head = true;
+						/**
+						 * Если накоплено тело запроса — досылаем его одним фрагментом
+						 */
+						if(!state.tx.body.empty()){
+							// Собранные октеты накопленного тела
+							string wire = "";
+							/**
+							 * Если кадрирование накопленного тела не выполнено — выдаём ошибку
+							 */
+							if(!state.module->forwardChunk(state.tx.body.data(), state.tx.body.size(), wire)){
+								// Собираем ответ о недоступности целевого узла
+								state.module->failure(state.ctx, 502);
+								// Отправляем ответ и закрываем пира
+								this->sendResponse(eid, linked->second, true, sid);
+								// Выходим из функции
+								return;
+							}
+							// Очищаем накопитель тела запроса
+							state.tx.body.clear();
+							/**
+							 * Если октеты накопленного тела сформированы — отправляем их цели
+							 */
+							if(!wire.empty())
+								// Отправляем накопленное тело целевому узлу
+								this->sendOrigin(state, wire);
+						}
+						/**
+						 * Если клиент уже завершил тело — завершаем пересылаемый запрос
+						 */
+						if(state.tx.end){
+							// Собранные октеты завершения запроса
+							string wire = "";
+							// Трейлеры пересылаемого запроса
+							http::proxy::server_t::fields_t trailers;
+							// Если завершение запроса собрано — отправляем его целевому узлу
+							if(state.module->forwardTail(trailers, wire) && !wire.empty())
+								// Отправляем завершение запроса целевому узлу
+								this->sendOrigin(state, wire);
+							// Снимаем признак завершения тела
+							state.tx.end = false;
+						}
+						// Вызываем функцию обратного вызова на событие успешного подключения
+						this->_callback.call <void (const event::id_t, const event::id_t, const bool)> ("connect", static_cast <event::id_t> (this->_id.eid), eid, true);
+						// Выходим из функции
+						return;
+					}
 					// Буфер собранного запроса к целевому узлу в origin-form
 					string request = "";
 					// Если запрос к целевому узлу собран
@@ -1236,11 +1908,11 @@ void awh::server::HttpProxy::connectUpstream(const event::id_t eid, client_t * s
 						return;
 					}
 					// Если накоплены ранние данные туннеля — пересылаем их целевому узлу
-					if(!state.rx.empty()){
+					if(!state.rx.buffer.empty()){
 						// Отправляем ранние данные туннеля сквозь туннель вышестоящего прокси
-						state.upstream->send(state.rx.data(), state.rx.size());
+						state.upstream->send(state.rx.buffer.data(), state.rx.buffer.size());
 						// Очищаем буфер накопления ранних данных туннеля
-						state.rx.clear();
+						state.rx.buffer.clear();
 					}
 					// Вызываем функцию обратного вызова на событие успешного подключения
 					this->_callback.call <void (const event::id_t, const event::id_t, const bool)> ("connect", static_cast <event::id_t> (this->_id.eid), eid, true);
@@ -1304,8 +1976,23 @@ void awh::server::HttpProxy::statusUpstream(const event::id_t eid, client_t * so
 						if((state.ctx.state != http::proxy::server_t::state_t::COMPLETED) && (state.ctx.state != http::proxy::server_t::state_t::BROKEN))
 							// Уведомляем модуль о закрытии соединения целевым узлом
 							state.module->eofResponse(state.ctx);
-						// Выдаём пересылаемый ответ клиенту
-						this->forwardResponse(eid, linked->second, sid);
+						/**
+						 * Если ответ обслуживается потоково — выдаём накопленное и завершаем обмен
+						 */
+						if(state.module->streamingResponse()){
+							// Если выдача потокового ответа не выполнена — закрываем клиента
+							if(!this->flushResponse(eid, linked->second, sid)){
+								// Удаляем подключённого пира
+								this->_unit->server.destroy(eid);
+								// Выходим из функции
+								return;
+							}
+							// Завершаем потоковый обмен ответа
+							this->forwardStream(eid, linked->second, sid);
+						// Иначе выдаём пересылаемый ответ клиенту
+						} else
+							// Выдаём пересылаемый ответ клиенту
+							this->forwardResponse(eid, linked->second, sid);
 					}
 				// Удаляем подключённого пира
 				} else this->_unit->server.destroy(eid);
@@ -1350,7 +2037,7 @@ void awh::server::HttpProxy::errorUpstream(const event::id_t eid, const uint32_t
  */
 bool awh::server::HttpProxy::timeoutUpstream(const event::id_t eid, const uint32_t sid, const event::action_t action, const uint32_t delay) noexcept {
 	// Если DNS-резолвер находится в рабочем состоянии или сервер находится в рабочем состоянии
-	if(this->_dns.client != nullptr ? this->_dns.client->working() : (this->_unit != nullptr ? this->_unit->server.working() : false)){
+	if(this->serving()){
 		// Ищем пира, которому принадлежит клиент вышестоящего прокси
 		auto linked = this->_peers.find(eid);
 		// Если поток уже выведен из работы — завершаем клиента без внешнего уведомления
@@ -1392,6 +2079,13 @@ void awh::server::HttpProxy::readUpstream(const event::id_t eid, client_t * sour
 		if(source != state.upstream.get())
 			// Выходим из функции
 			return;
+		// Если идут переговоры со звеньями цепочки — кормим их данными звена
+		if(state.chain != nullptr){
+			// Продвигаем переговоры со звеньями цепочки
+			this->runChain(eid, linked->second, sid, buffer, size);
+			// Выходим из функции
+			return;
+		}
 		// Если запрос клиента требует пересылки обычного HTTP-запроса
 		if(state.ctx.mode == http::proxy::server_t::mode_t::FORWARD){
 			// Если тело ответа вышестоящего HTTP-прокси кадрируется механизмом chunked
@@ -1404,6 +2098,24 @@ void awh::server::HttpProxy::readUpstream(const event::id_t eid, client_t * sour
 			} else
 				// Разбираем входящие данные ответа целевого узла
 				state.module->parseResponse(buffer, size, state.ctx);
+			/**
+			 * Если ответ обслуживается потоково — выдаём накопленное клиенту
+			 */
+			if(state.module->streamingResponse()){
+				// Если выдача потокового ответа не выполнена — закрываем клиента
+				if(!this->flushResponse(eid, linked->second, sid)){
+					// Удаляем подключённого пира
+					this->_unit->server.destroy(eid);
+					// Выходим из функции
+					return;
+				}
+				// Если ответ целевого узла завершён либо обмен сломан — завершаем обмен
+				if((state.ctx.state == http::proxy::server_t::state_t::COMPLETED) || (state.ctx.state == http::proxy::server_t::state_t::BROKEN))
+					// Завершаем потоковый обмен ответа
+					this->forwardStream(eid, linked->second, sid);
+				// Выходим из функции
+				return;
+			}
 			// Если ответ целевого узла разобран полностью либо обмен сломан
 			if((state.ctx.state == http::proxy::server_t::state_t::COMPLETED) || (state.ctx.state == http::proxy::server_t::state_t::BROKEN))
 				// Выдаём пересылаемый ответ клиенту и завершаем соединение с целевым узлом
@@ -1512,12 +2224,81 @@ void awh::server::HttpProxy::responseUpstream(const event::id_t eid, client_t * 
  *
  */
 void awh::server::HttpProxy::accept(const event::id_t eid, const event::id_t cid) noexcept {
+	// Если настроен входящий транспорт TLS — запускаем рукопожатие с клиентом
+	if((this->_unit != nullptr) && (this->_id.cts > 0)){
+		// Создаём идентификатор транспортного уровня TLS
+		tls::coder::id_t ctl = tls::coder::transport(this->_id.cts);
+		/**
+		 * Если сопоставление клиента с транспортом TLS зарегистрировано
+		 */
+		if(this->_tls.safety.emplace(cid, ctl).second){
+			// Назначаем клиенту источник шифротекста для сетевого движка
+			this->_unit->server.source(cid, [this](const event::id_t id, const uint8_t ** buffer, size_t & size) noexcept -> bool {
+				// Выдаём движку очередную порцию шифротекста клиента
+				return this->source(id, buffer, size);
+			});
+			/**
+			 * Определяем семейство адресов, с которым работает клиент
+			 */
+			switch(static_cast <uint8_t> (this->_unit->server.family(cid))){
+				// Если клиент работает с адресами IPv4
+				case static_cast <uint8_t> (event::family_t::IPV4):
+					// Устанавливаем клиента TLS для события
+					tls::coder::peer(ctl, this->_unit->server.getAddress(cid, event::address_t::IPV4), this->_unit->server.getPort(cid));
+				break;
+				// Если клиент работает с адресами IPv6
+				case static_cast <uint8_t> (event::family_t::IPV6):
+					// Устанавливаем клиента TLS для события
+					tls::coder::peer(ctl, this->_unit->server.getAddress(cid, event::address_t::IPV6), this->_unit->server.getPort(cid));
+				break;
+			}
+			// Регистрируем функцию обратного вызова на изменение состояния TLS
+			tls::coder::on(ctl, [this, cid](const tls::coder::id_t id, const tls::coder::state_t state) noexcept {
+				// Передаём изменение состояния транспортного уровня TLS
+				this->stateTLS(id, cid, state);
+			});
+			// Регистрируем функцию обратного вызова на получение ошибок TLS
+			tls::coder::on(ctl, [this, cid](const tls::coder::id_t id, const tls::coder::error_t error, const string & message) noexcept {
+				// Передаём ошибку транспортного уровня TLS
+				this->errorTLS(id, cid, error, message);
+			});
+			// Регистрируем функцию обратного вызова на получение снимка браузера отправившего ClientHello
+			tls::coder::on(ctl, [this, cid](const tls::coder::id_t id, const nts::fingerprint::profile_t & browser) noexcept {
+				// Передаём снимок браузера отправившего ClientHello
+				this->fingerprintTLS(id, cid, browser);
+			});
+			// Устанавливаем функцию обратного вызова на событие шифрования/дешифрования данных TLS
+			tls::coder::on(ctl, [this, cid](const tls::coder::id_t id, const tls::coder::event_t event, const uint8_t * buffer, const size_t size) noexcept {
+				// Передаём событие шифрования/дешифрования транспортного уровня TLS
+				this->processTLS(id, cid, event, buffer, size, nullptr);
+			});
+			// Если рукопожатие TLS выполнено — ждём события его завершения
+			if(tls::coder::handshake(ctl))
+				// Выходим из функции
+				return;
+		}
+		// Уничтожаем подключившегося клиента при отказе рукопожатия
+		this->_unit->server.destroy(cid);
+		// Выходим из функции
+		return;
+	}
+	// Принимаем клиента без транспортного шифрования
+	this->acceptClient(eid, cid);
+}
+/**
+ * @brief Метод приёма клиента без транспортного шифрования либо после рукопожатия TLS
+ *
+ * @param eid идентификатор сервера
+ * @param cid идентификатор клиента
+ *
+ */
+void awh::server::HttpProxy::acceptClient(const event::id_t eid, const event::id_t cid) noexcept {
 	/**
 	 * Выполняем перехват ошибок
 	 */
 	try {
 		// Если DNS-резолвер находится в рабочем состоянии или сервер находится в рабочем состоянии
-		if(this->_dns.client != nullptr ? this->_dns.client->working() : (this->_unit != nullptr ? this->_unit->server.working() : false)){
+		if(this->serving()){
 			// Если накоплены выведенные из работы клиенты вышестоящих прокси
 			if(!this->_retired.empty())
 				// Разрушаем отложенные фасады вне их собственных функций обратного вызова
@@ -1577,7 +2358,7 @@ void awh::server::HttpProxy::state(const event::id_t eid, const event::status_t 
 	 */
 	try {
 		// Если DNS-резолвер находится в рабочем состоянии или сервер находится в рабочем состоянии
-		if(this->_dns.client != nullptr ? this->_dns.client->working() : (this->_unit != nullptr ? this->_unit->server.working() : false)){
+		if(this->serving()){
 			// Разрушаем отложенные состояния потоков HTTP/2 вне колбэков парсера
 			this->sweepStreams();
 			// Вызываем функцию обратного вызова на событие изменения состояния
@@ -1614,17 +2395,41 @@ void awh::server::HttpProxy::state(const event::id_t eid, const event::status_t 
 	}
 }
 /**
- * @brief Метод обработки событий получения данных сервером
+ * @brief Метод отправки октетов клиенту с учётом входящего транспортного шифрования
  *
  * @param eid    идентификатор клиента
- * @param buffer буфер данных сервера
- * @param size   размер данных сервера
+ * @param buffer буфер данных для отправки
+ * @param size   размер данных для отправки
+ * @return       количество отправленных данных
+ *
+ */
+size_t awh::server::HttpProxy::sendWire(const event::id_t eid, const void * buffer, const size_t size) noexcept {
+	// Ищем идентификатор TLS по идентификатору события клиента
+	auto record = this->_tls.safety.find(eid);
+	// Если для клиента установлен транспорт TLS — шифруем исходящие данные
+	if(record != this->_tls.safety.end()){
+		// Шифруем данные клиента; шифротекст уйдёт в сокет через событие шифрования TLS
+		if(!tls::coder::encrypt(record->second, buffer, size))
+			// Возвращаем нулевой результат при отказе шифрования
+			return 0;
+		// Возвращаем размер принятых к шифрованию данных
+		return size;
+	}
+	// Отправляем данные клиента напрямую в сетевой движок
+	return this->_unit->server.send(eid, buffer, size);
+}
+/**
+ * @brief Метод разбора открытых октетов клиента
+ *
+ * @param eid    идентификатор клиента
+ * @param buffer буфер открытых данных клиента
+ * @param size   размер открытых данных клиента
  * @param ctx    промежуточный контекст для передачи в функцию обратного вызова
  *
  */
-void awh::server::HttpProxy::read(const event::id_t eid, const uint8_t * buffer, const size_t size, [[maybe_unused]] void * ctx) noexcept {
+void awh::server::HttpProxy::readPlain(const event::id_t eid, const uint8_t * buffer, const size_t size, [[maybe_unused]] void * ctx) noexcept {
 	// Если DNS-резолвер находится в рабочем состоянии или сервер находится в рабочем состоянии
-	if(this->_dns.client != nullptr ? this->_dns.client->working() : (this->_unit != nullptr ? this->_unit->server.working() : false)){
+	if(this->serving()){
 		// Если накоплены выведенные из работы клиенты вышестоящих прокси
 		if(!this->_retired.empty())
 			// Разрушаем отложенные фасады вне их собственных функций обратного вызова
@@ -1691,6 +2496,48 @@ void awh::server::HttpProxy::read(const event::id_t eid, const uint8_t * buffer,
 	}
 }
 /**
+ * @brief Метод обработки событий получения данных сервером
+ *
+ * @param eid    идентификатор клиента
+ * @param buffer буфер данных сервера
+ * @param size   размер данных сервера
+ * @param ctx    промежуточный контекст для передачи в функцию обратного вызова
+ *
+ */
+void awh::server::HttpProxy::read(const event::id_t eid, const uint8_t * buffer, const size_t size, [[maybe_unused]] void * ctx) noexcept {
+	// Если DNS-резолвер находится в рабочем состоянии или сервер находится в рабочем состоянии
+	if(this->serving()){
+		/**
+		 * Если для клиента установлен транспорт TLS — данные приходят в шифротексте
+		 */
+		if(this->activeTLS(eid)){
+			// Если данные клиента не расшифрованы — сообщаем об ошибке транспортного уровня
+			if(!tls::coder::decrypt(this->_tls.safety[eid], buffer, size)){
+				// Если функция обратного вызова не установлена
+				if(!this->_callback.is("error_tls")){
+					/**
+					 * Если включён режим отладки
+					 */
+					#if defined(DEBUG_MODE)
+						// Записываем ошибку в лог
+						log::debug("TLS data decryption failed", __PRETTY_FUNCTION__, {eid, buffer, size, ctx}, log::flag_t::WARNING);
+					/**
+					 * Если режим отладки не включён
+					 */
+					#else
+						// Записываем ошибку в лог
+						log::print("TLS data decryption failed", log::flag_t::WARNING);
+					#endif
+				}
+			}
+			// Выходим из функции: расшифрованные октеты придут событием дешифрования TLS
+			return;
+		}
+		// Разбираем открытые октеты клиента без повторного дешифрования
+		this->readPlain(eid, buffer, size, ctx);
+	}
+}
+/**
  * @brief Метод разбора входящих данных HTTP/1.x пира
  *
  * @param eid    идентификатор пира
@@ -1702,8 +2549,16 @@ void awh::server::HttpProxy::read(const event::id_t eid, const uint8_t * buffer,
 void awh::server::HttpProxy::read(const event::id_t eid, peer_t & peer, const uint8_t * buffer, const size_t size, const uint32_t sid) noexcept {
 	// Состояние выбранного запроса
 	request_t & state = this->requestState(peer, sid);
+	// Состояние контекста до разбора порции данных
+	const auto prior = state.ctx.state;
 	// Разбираем входящие данные запросов клиента
 	const size_t consumed = state.module->parse(buffer, size, state.ctx);
+	/**
+	 * Если разбор вывел новый запрос — снимаем признак обслуживания предыдущего
+	 */
+	if((state.ctx.state == http::proxy::server_t::state_t::REQUEST) && (prior != http::proxy::server_t::state_t::REQUEST))
+		// Снимаем признак обслуживания предыдущего запроса
+		state.served = false;
 	// Если заголовки запроса завершены с ожиданием 100 Continue, а тело ещё не получено
 	if((state.ctx.state == http::proxy::server_t::state_t::NONE) && state.ctx.expectContinue){
 		// Собираем промежуточный ответ 100 Continue
@@ -1723,13 +2578,123 @@ void awh::server::HttpProxy::read(const event::id_t eid, peer_t & peer, const ui
 		return;
 	}
 	// Если запрос клиента разобран и ожидает решения
-	if(state.ctx.state == http::proxy::server_t::state_t::REQUEST){
+	if((state.ctx.state == http::proxy::server_t::state_t::REQUEST) && !state.served){
 		// Если запрос устанавливает туннель и за ним остались ранние данные
 		if((state.ctx.mode == http::proxy::server_t::mode_t::TUNNEL) && (consumed < size))
 			// Сохраняем ранние данные туннеля для пересылки после подключения
-			state.rx.assign(buffer + consumed, buffer + size);
+			state.rx.buffer.assign(buffer + consumed, buffer + size);
 		// Обслуживаем разобранный запрос пира
 		this->serveRequest(eid, peer, sid);
+	}
+}
+/**
+ * @brief Метод проверки активного входящего транспортного шифрования пира
+ *
+ * @param eid идентификатор клиента
+ * @return    результат проверки
+ *
+ */
+bool awh::server::HttpProxy::activeTLS(const event::id_t eid) const noexcept {
+	// Если входящий транспорт TLS не настроен — шифрования нет
+	if(this->_id.cts == 0)
+		// Возвращаем отрицательный результат проверки
+		return false;
+	// Ищем идентификатор TLS по идентификатору события клиента
+	return (this->_tls.safety.find(eid) != this->_tls.safety.end());
+}
+/**
+ * @brief Метод обработки событий состояния транспортного шифрования TLS
+ *
+ * @param id    идентификатор транспортного уровня TLS
+ * @param eid   идентификатор клиента
+ * @param state состояние транспортного уровня TLS
+ *
+ */
+void awh::server::HttpProxy::stateTLS(const tls::coder::id_t id, const event::id_t eid, const tls::coder::state_t state) noexcept {
+	// Если DNS-резолвер находится в рабочем состоянии или сервер находится в рабочем состоянии
+	if(this->serving()){
+		// Вызываем функцию обратного вызова на изменение состояния TLS
+		this->_callback.call <void (const tls::coder::id_t, const event::id_t, const tls::coder::state_t)> ("state_tls", id, eid, state);
+		/**
+		 * Обрабатываем входящие состояния транспортного уровня TLS
+		 */
+		switch(static_cast <uint8_t> (state)){
+			// Если состояние ошибки транспортного уровня
+			case static_cast <uint8_t> (tls::coder::state_t::FAILED):
+				// Уничтожаем подключившегося клиента
+				this->_unit->server.destroy(eid);
+			break;
+			// Если состояние уничтожения объекта транспортного уровня
+			case static_cast <uint8_t> (tls::coder::state_t::DESTROYED): {
+				// Если сервер ещё живой
+				if(this->_unit != nullptr){
+					// Ищем идентификатор TLS по идентификатору события клиента
+					auto record = this->_tls.safety.find(eid);
+					// Если для данного идентификатора события клиента найден идентификатор TLS
+					if(record != this->_tls.safety.end()){
+						// Удаляем ожидающий отправки шифротекст клиента
+						this->_tls.residue.erase(eid);
+						// Удаляем сопоставление идентификатора клиента с идентификатором TLS
+						this->_tls.safety.erase(record);
+					}
+					// Уничтожаем подключившегося клиента
+					this->_unit->server.destroy(eid);
+				}
+			} break;
+			// Если состояние рукопожатия успешно завершено
+			case static_cast <uint8_t> (tls::coder::state_t::HANDSHAKED):
+				// Принимаем клиента после завершения рукопожатия
+				this->acceptClient(static_cast <event::id_t> (this->_id.eid), eid);
+			break;
+		}
+	}
+}
+/**
+ * @brief Метод обработки событий шифрования/дешифрования транспортного уровня TLS
+ *
+ * @param id     идентификатор транспортного уровня TLS
+ * @param eid    идентификатор клиента
+ * @param event  тип события TLS
+ * @param buffer буфер данных события TLS
+ * @param size   размер данных события TLS
+ * @param ctx    промежуточный контекст для передачи в функцию обратного вызова
+ *
+ */
+void awh::server::HttpProxy::processTLS([[maybe_unused]] const tls::coder::id_t id, const event::id_t eid, const tls::coder::event_t event, const uint8_t * buffer, const size_t size, void * ctx) noexcept {
+	// Если DNS-резолвер находится в рабочем состоянии или сервер находится в рабочем состоянии
+	if(this->serving()){
+		/**
+		 * Обрабатываем тип события TLS
+		 */
+		switch(static_cast <uint8_t> (event)){
+			// Если событие шифрования данных TLS
+			case static_cast <uint8_t> (tls::coder::event_t::ENCRYPTION): {
+				// Получаем ожидающий отправки шифротекст клиента
+				auto & residue = this->_tls.residue[eid];
+				// Если выданный сетевому движку шифротекст уже отправлен целиком
+				if(residue.offset >= residue.buffer.size()){
+					// Освобождаем буфер шифротекста
+					residue.buffer.clear();
+					// Сбрасываем позицию чтения шифротекста
+					residue.offset = 0;
+				// Иначе освобождаем буфер от уже отправленного шифротекста
+				} else if(residue.offset > 0) {
+					// Удаляем из буфера отправленную часть шифротекста
+					residue.buffer.erase(0, residue.offset);
+					// Сбрасываем позицию чтения шифротекста
+					residue.offset = 0;
+				}
+				// Накапливаем шифротекст в буфере отправки клиента
+				residue.buffer.append(reinterpret_cast <const char *> (buffer), size);
+				// Заводим вытягивание шифротекста сетевым движком
+				this->_unit->server.send(eid, nullptr, 0);
+			} break;
+			// Если событие дешифрования данных TLS
+			case static_cast <uint8_t> (tls::coder::event_t::DECRYPTION):
+				// Разбираем расшифрованные октеты без повторного дешифрования
+				this->readPlain(eid, buffer, size, ctx);
+			break;
+		}
 	}
 }
 /**
@@ -1902,7 +2867,7 @@ bool awh::server::HttpProxy::sendData(const event::id_t eid, peer_t & peer, cons
 			return peer.front->data(buffer, size, endStream, streamId);
 	}
 	// Отправляем данные туннеля клиенту в проводном виде HTTP/1.x
-	return (this->_unit->server.send(eid, buffer, size) == size);
+	return (this->sendWire(eid, buffer, size) == size);
 }
 /**
  * @brief Метод обслуживания отложенных состояний потоков
@@ -2350,6 +3315,28 @@ bool awh::server::HttpProxy::setOption(const event::id_t eid, const uint16_t opt
 	return false;
 }
 /**
+ * @brief Метод получения порта удалённого узла пира
+ *
+ * @param eid идентификатор события пира
+ * @return    порт удалённого узла
+ *
+ */
+uint16_t awh::server::HttpProxy::getTargetPort(const event::id_t eid) const noexcept {
+	// Ищем идентификатор события подключённого пира
+	auto entry = this->_peers.find(eid);
+	// Если идентификатор события подключённого пира найден
+	if(entry != this->_peers.end()){
+		// Если соединение цели идёт через вышестоящий прокси — возвращаем сохранённый порт цели пира
+		if(entry->second.upstream != nullptr)
+			// Возвращаем порт целевой машины пира
+			return entry->second.target.port;
+		// Получаем порт целевого узла исходящего клиента, принадлежащего пиру
+		return this->_client.getTargetPort(entry->second.eid);
+	}
+	// Возвращаем значение по умолчанию
+	return 0;
+}
+/**
  * @brief Метод получения адреса хоста целевой машины пира
  *
  * @param eid идентификатор события пира
@@ -2392,28 +3379,6 @@ string awh::server::HttpProxy::getTarget(const event::id_t eid) const noexcept {
 	}
 	// Возвращаем значение по умолчанию
 	return "";
-}
-/**
- * @brief Метод получения порта удалённого узла пира
- *
- * @param eid идентификатор события пира
- * @return    порт удалённого узла
- *
- */
-uint16_t awh::server::HttpProxy::getTargetPort(const event::id_t eid) const noexcept {
-	// Ищем идентификатор события подключённого пира
-	auto entry = this->_peers.find(eid);
-	// Если идентификатор события подключённого пира найден
-	if(entry != this->_peers.end()){
-		// Если соединение цели идёт через вышестоящий прокси — возвращаем сохранённый порт цели пира
-		if(entry->second.upstream != nullptr)
-			// Возвращаем порт целевой машины пира
-			return entry->second.target.port;
-		// Получаем порт целевого узла исходящего клиента, принадлежащего пиру
-		return this->_client.getTargetPort(entry->second.eid);
-	}
-	// Возвращаем значение по умолчанию
-	return 0;
 }
 /**
  * @brief Метод получения адреса хоста целевой машины пира
@@ -2520,6 +3485,56 @@ void awh::server::HttpProxy::upstreamUser(string_view user, string_view pass) no
 	this->_upstreamPass = pass;
 }
 /**
+ * @brief Метод установки цепочки вышестоящих прокси
+ *
+ * @param hops звенья цепочки в порядке прохождения
+ * @return     результат установки
+ *
+ */
+bool awh::server::HttpProxy::upstream(const vector <upstream_t> & hops) noexcept {
+	// Если цепочка пуста — возвращаем прямые соединения
+	if(hops.empty()){
+		// Сбрасываем звенья цепочки после первого
+		this->_chain.clear();
+		// Сбрасываем имя узла вышестоящего прокси
+		this->_upstreamHost.clear();
+		// Сбрасываем порт вышестоящего прокси
+		this->_upstreamPort = 0;
+		// Сбрасываем первое звено цепочки
+		this->_upstream = upstream_type_t::NONE;
+		// Выводим положительный результат установки
+		return true;
+	}
+	/**
+	 * Проверяем корректность звеньев цепочки: у каждого звена с типом
+	 * прокси обязаны быть заданы имя узла и порт
+	 */
+	for(const auto & hop : hops){
+		// Если тип звена NONE — проверка не требуется
+		if(hop.type == upstream_type_t::NONE)
+			// Переходим к следующему звену
+			continue;
+		// Если имя узла либо порт звена не заданы
+		if(hop.host.empty() || (hop.port == 0))
+			// Выводим отрицательный результат установки
+			return false;
+	}
+	// Сохраняем тип первого звена цепочки
+	this->_upstream = hops.front().type;
+	// Сохраняем имя узла первого звена цепочки
+	this->_upstreamHost = hops.front().host;
+	// Сохраняем порт первого звена цепочки
+	this->_upstreamPort = hops.front().port;
+	// Сохраняем учётные данные первого звена цепочки
+	this->_upstreamUser = hops.front().user;
+	// Сохраняем пароль первого звена цепочки
+	this->_upstreamPass = hops.front().pass;
+	// Копируем звенья цепочки после первого
+	this->_chain.assign(hops.begin() + 1, hops.end());
+	// Выводим положительный результат установки
+	return true;
+}
+/**
  * @brief Метод установки вышестоящего прокси для исходящих соединений
  *
  * @param type тип вышестоящего прокси
@@ -2528,9 +3543,9 @@ void awh::server::HttpProxy::upstreamUser(string_view user, string_view pass) no
  * @return     результат установки
  *
  */
-bool awh::server::HttpProxy::upstream(const upstream_t type, string_view host, const uint16_t port) noexcept {
+bool awh::server::HttpProxy::upstream(const upstream_type_t type, string_view host, const uint16_t port) noexcept {
 	// Если выбран режим цепочки через вышестоящий прокси
-	if(type != upstream_t::NONE){
+	if(type != upstream_type_t::NONE){
 		// Если имя узла либо порт вышестоящего прокси не заданы
 		if(host.empty() || (port == 0))
 			// Выводим отрицательный результат установки
@@ -2542,6 +3557,8 @@ bool awh::server::HttpProxy::upstream(const upstream_t type, string_view host, c
 	this->_upstreamHost = host;
 	// Сохраняем порт вышестоящего прокси
 	this->_upstreamPort = port;
+	// Сбрасываем звенья цепочки после первого
+	this->_chain.clear();
 	// Выводим положительный результат установки
 	return true;
 }
@@ -2630,7 +3647,7 @@ void awh::server::HttpProxy::callbackACL(function <bool (const event::id_t, cons
  */
 awh::server::HttpProxy::HttpProxy() noexcept :
  _upstreamPort(0),
- _upstream(upstream_t::NONE),
+ _upstream(upstream_type_t::NONE),
  _hash(http::auth_t::hash_t::MD5),
  _mode(http::auth_t::mode_t::SIMPLE),
  _scheme(http::auth_t::type_t::NONE), 
@@ -2657,7 +3674,7 @@ awh::server::HttpProxy::HttpProxy() noexcept :
  */
 awh::server::HttpProxy::HttpProxy(unit::dns_t * dns) noexcept :
  server_t(dns), _upstreamPort(0),
- _upstream(upstream_t::NONE),
+ _upstream(upstream_type_t::NONE),
  _hash(http::auth_t::hash_t::MD5),
  _mode(http::auth_t::mode_t::SIMPLE),
  _scheme(http::auth_t::type_t::NONE), 
@@ -2684,7 +3701,7 @@ awh::server::HttpProxy::HttpProxy(unit::dns_t * dns) noexcept :
  */
 awh::server::HttpProxy::HttpProxy(const tls::coder::id_t cts) noexcept :
  server_t(cts), _upstreamPort(0),
- _upstream(upstream_t::NONE),
+ _upstream(upstream_type_t::NONE),
  _hash(http::auth_t::hash_t::MD5),
  _mode(http::auth_t::mode_t::SIMPLE),
  _scheme(http::auth_t::type_t::NONE), 
@@ -2712,7 +3729,7 @@ awh::server::HttpProxy::HttpProxy(const tls::coder::id_t cts) noexcept :
  */
 awh::server::HttpProxy::HttpProxy(const tls::coder::id_t cts, unit::dns_t * dns) noexcept :
  server_t(cts, dns), _upstreamPort(0),
- _upstream(upstream_t::NONE),
+ _upstream(upstream_type_t::NONE),
  _hash(http::auth_t::hash_t::MD5),
  _mode(http::auth_t::mode_t::SIMPLE),
  _scheme(http::auth_t::type_t::NONE), 

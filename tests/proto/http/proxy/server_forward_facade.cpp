@@ -37,6 +37,7 @@
 /**
  * Стандартные заголовочные файлы
  */
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -141,6 +142,10 @@ namespace {
 			bool _continue;
 			// Признак проверки переключения протокола по запросу Upgrade
 			bool _upgrade;
+			// Признак проверки потоковой пересылки большого тела запроса
+			bool _stream;
+			// Признак проверки потоковой выдачи большого тела ответа
+			bool _streamDown;
 		private:
 			// Фасад HTTP-сервера в роли целевого узла пересылки
 			std::unique_ptr <awh::server_t> _origin;
@@ -243,6 +248,42 @@ namespace {
 					// Выходим из метода
 					return;
 				}
+				// Если проверяется потоковая выдача большого тела ответа
+				if(this->_streamDown){
+					// Если заголовки запроса целевого узла приняты
+					if(request.find("\r\n\r\n") != std::string::npos){
+						// Тело ответа целевого узла
+						std::string body(65536, 'd');
+						// Дописываем маркер завершения тела ответа
+						body += "down-ok";
+						// Формируем ответ целевого узла с телом Content-Length
+						const std::string reply = "HTTP/1.1 200 OK\r\nContent-Length: " + std::to_string(body.size()) + "\r\nConnection: close\r\n\r\n" + body;
+						// Отправляем ответ целевого узла прокси
+						const size_t sent = this->_origin->send(eid, reply.data(), reply.size());
+						// Удаляем накопление запроса принятого клиента
+						this->_originRx.erase(eid);
+					}
+					// Выходим из метода
+					return;
+				}
+				// Если проверяется потоковая пересылка большого тела запроса
+				if(this->_stream){
+					// Позиция завершения заголовков принятого запроса
+					const size_t headEnd = request.find("\r\n\r\n");
+					// Если заголовки приняты и тело запроса получено целиком
+					if((headEnd != std::string::npos) && (request.size() >= (headEnd + 4 + this->_body.size()))){
+						// Принятое тело запроса
+						const std::string body = request.substr(headEnd + 4, this->_body.size());
+						// Формируем ответ целевого узла по результату сверки тела
+						const std::string reply = ((body == this->_body) ? std::string("HTTP/1.1 200 OK\r\nContent-Length: 9\r\nConnection: close\r\n\r\nstream-ok") : std::string("HTTP/1.1 500 Bad Body\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"));
+						// Отправляем ответ целевого узла прокси
+						this->_origin->send(eid, reply.data(), reply.size());
+						// Удаляем накопление запроса принятого клиента
+						this->_originRx.erase(eid);
+					}
+					// Выходим из метода
+					return;
+				}
 				// Если запрос целевого узла принят целиком (завершён пустой строкой)
 				if(request.find("\r\n\r\n") != std::string::npos){
 					// Формируем ответ целевого узла с телом, кадрируемым Content-Length
@@ -321,6 +362,20 @@ namespace {
 			void clientRead(const uint8_t * buffer, const size_t size) noexcept {
 				// Накапливаем принятое клиентом
 				this->_result.received.append(reinterpret_cast <const char *> (buffer), size);
+				// Если проверяется потоковая выдача большого тела ответа
+				if(this->_streamDown){
+					// Если маркер завершения тела ответа принят
+					if(this->_result.received.find("down-ok") != std::string::npos){
+						// Число принятых байтов тела ответа до маркера
+						const size_t count = static_cast <size_t> (std::count(this->_result.received.begin(), (this->_result.received.end() - 7), 'd'));
+						// Запоминаем совпадение принятого тела с эталоном
+						this->_result.matched = ((count >= 65536) && (this->_result.received.find("200 OK") != std::string::npos));
+						// Завершаем обмен и останавливаем цикл событий
+						this->finish();
+					}
+					// Выходим из метода
+					return;
+				}
 				// Если проверяется переключение протокола
 				if(this->_upgrade){
 					// Если ответ 101 получен и кадр туннеля ещё не отправлен
@@ -341,7 +396,7 @@ namespace {
 					return;
 				}
 				// Если проверяется ожидание 100 Continue и промежуточный ответ получен
-				if(this->_continue && !this->_bodySent && (this->_result.received.find("100 Continue") != std::string::npos)){
+				if((this->_continue || this->_stream) && !this->_bodySent && (this->_result.received.find("100 Continue") != std::string::npos)){
 					// Отмечаем отправку тела запроса
 					this->_bodySent = true;
 					// Отправляем тело запроса после промежуточного ответа 100 Continue
@@ -353,14 +408,16 @@ namespace {
 				size_t seen = 0;
 				// Смещение поиска очередного тела целевого узла
 				size_t pos = 0;
+				// Эталонное тело ответа целевого узла
+				const std::string marker = (this->_stream ? "stream-ok" : "forward-ok");
 				/**
 				 * Подсчитываем принятые тела целевого узла в накопленном ответе
 				 */
-				while((pos = this->_result.received.find("forward-ok", pos)) != std::string::npos){
+				while((pos = this->_result.received.find(marker, pos)) != std::string::npos){
 					// Учитываем очередное принятое тело целевого узла
 					++seen;
 					// Продвигаем смещение поиска за найденное тело
-					pos += 10;
+					pos += marker.size();
 				}
 				// Если приняты все ожидаемые ответы целевого узла
 				if(seen >= need){
@@ -475,10 +532,12 @@ namespace {
 			 * @param proxyPort    порт прослушивания прокси на локальной петле
 			 * @param continueMode признак проверки ожидания промежуточного ответа 100 Continue
 			 * @param upgradeMode  признак проверки переключения протокола по запросу Upgrade
+			 * @param streamMode   признак проверки потоковой пересылки большого тела запроса
+			 * @param downMode     признак проверки потоковой выдачи большого тела ответа
 			 *
 			 */
-			ForwardHarness(const bool pipeline, const uint16_t originPort, const uint16_t proxyPort, const bool continueMode = false, const bool upgradeMode = false) noexcept :
-			 _originPort(originPort), _proxyPort(proxyPort), _pipeline(pipeline), _continue(continueMode), _upgrade(upgradeMode), _originRx(), _originUpgraded(), _payload{""}, _body{""}, _bodySent(false), _finishing(false) {
+			ForwardHarness(const bool pipeline, const uint16_t originPort, const uint16_t proxyPort, const bool continueMode = false, const bool upgradeMode = false, const bool streamMode = false, const bool downMode = false) noexcept :
+			 _originPort(originPort), _proxyPort(proxyPort), _pipeline(pipeline), _continue(continueMode), _upgrade(upgradeMode), _stream(streamMode), _streamDown(downMode), _originRx(), _originUpgraded(), _payload{""}, _body{""}, _bodySent(false), _finishing(false) {
 				// Формируем цель запроса в absolute-form на целевой узел локальной петли
 				const std::string target = "http://127.0.0.1:" + std::to_string(this->_originPort) + "/path";
 				// Заголовок Host обязан совпадать с авторитетом цели absolute-form (RFC 7230 §5.4)
@@ -487,6 +546,18 @@ namespace {
 				if(this->_upgrade){
 					// Устанавливаем запрос GET с переключением протокола на websocket
 					this->_payload = "GET " + target + " HTTP/1.1\r\nHost: " + host + "\r\nConnection: upgrade\r\nUpgrade: websocket\r\n\r\n";
+				// Если проверяется потоковая выдача большого тела ответа
+				} else if(this->_streamDown){
+					// Устанавливаем запрос GET в absolute-form с закрытием соединения
+					this->_payload = "GET " + target + " HTTP/1.1\r\nHost: " + host + "\r\nConnection: close\r\n\r\n";
+				// Если проверяется потоковая пересылка большого тела запроса
+				} else if(this->_stream){
+					// Размер потокового тела запроса
+					const size_t streamBody = 65536;
+					// Устанавливаем заголовки запроса POST с ожиданием 100 Continue без тела
+					this->_payload = "POST " + target + " HTTP/1.1\r\nHost: " + host + "\r\nExpect: 100-continue\r\nContent-Length: " + std::to_string(streamBody) + "\r\nConnection: close\r\n\r\n";
+					// Устанавливаем потоковое тело запроса
+					this->_body = std::string(streamBody, 'x');
 				// Если проверяется ожидание промежуточного ответа 100 Continue
 				} else if(this->_continue){
 					// Устанавливаем заголовки запроса POST с ожиданием 100 Continue без тела
@@ -632,6 +703,50 @@ TEST_F(HttpProxyForwardFacadeTest, ForwardExpectContinue){
 	EXPECT_TRUE(result.matched);
 }
 
+/**
+ * @brief Тест потоковой пересылки большого тела запроса через HTTP-прокси
+ *
+ * @details Клиент отправляет заголовки POST с ожиданием 100 Continue, затем тело
+ *          в 64 КБ; прокси выдаёт заголовки целевому узлу до получения тела и
+ *          пересылает тело фрагментами. Целевой узел отвечает только после сверки
+ *          всего тела, что подтверждает отсутствие полной буферизации на стороне прокси.
+ *
+ */
+TEST_F(HttpProxyForwardFacadeTest, ForwardStreamingBody){
+	// Создаём интеграционное окружение пересылки с потоковым телом
+	ForwardHarness harness(false, this->pickPort(), this->pickPort(), false, false, true);
+	// Запускаем прогон пересылки через HTTP-прокси
+	const result_t result = harness.execute(30000);
+	// Проверяем, что прогон не прерван сторожевым таймаутом
+	ASSERT_FALSE(result.timedOut) << "forward streaming exchange timed out";
+	// Проверяем, что клиент подключился к прокси
+	ASSERT_TRUE(result.connected);
+	// Проверяем, что обмен завершён штатно
+	ASSERT_TRUE(result.completed);
+	// Проверяем, что целевой узел принял потоковое тело целиком
+	EXPECT_TRUE(result.matched);
+}
+/**
+ * @brief Тест потоковой выдачи большого тела ответа через HTTP-прокси
+ *
+ * @details Целевой узел отдаёт тело в 64 КБ с известной длиной; прокси пересылает
+ *          его клиенту потоково кадрами chunked, не собирая ответ целиком.
+ *
+ */
+TEST_F(HttpProxyForwardFacadeTest, ForwardStreamingResponseBody){
+	// Создаём интеграционное окружение пересылки с потоковым ответом
+	ForwardHarness harness(false, this->pickPort(), this->pickPort(), false, false, false, true);
+	// Запускаем прогон пересылки через HTTP-прокси
+	const result_t result = harness.execute(30000);
+	// Проверяем, что прогон не прерван сторожевым таймаутом
+	ASSERT_FALSE(result.timedOut) << "forward streaming answer timed out";
+	// Проверяем, что клиент подключился к прокси
+	ASSERT_TRUE(result.connected);
+	// Проверяем, что обмен завершён штатно
+	ASSERT_TRUE(result.completed);
+	// Проверяем, что клиент принял потоковое тело ответа целиком
+	EXPECT_TRUE(result.matched);
+}
 /**
  * @brief Тест переключения протокола по запросу Upgrade через HTTP-прокси
  *

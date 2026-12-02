@@ -146,3 +146,81 @@ inline uint16_t pickTestPort(const uint16_t base) noexcept {
 	// Если свободный порт не найден — выдаём последний порт-кандидат
 	return static_cast <uint16_t> (base + ((static_cast <uint32_t> (::testProcessId()) + (offset++)) % 800));
 }
+/**
+ * @brief Функция подбора свободного диапазона UDP-портов на локальной петле
+ *
+ * @param base  нижняя граница разряда портов, отведённого набору
+ * @param count число смежных портов диапазона
+ * @return      подобранный базовый порт свободного диапазона
+ *
+ * @note Проба привязывает все порты диапазона одновременно без SO_REUSEADDR:
+ *       так отвергаются и живые сокеты, и порты, удерживаемые прежним прогоном
+ *
+ */
+inline uint16_t pickTestUdpRange(const uint16_t base, const uint16_t count) noexcept {
+	// Счётчик выданных базовых портов со стартом от монотонного времени
+	static uint16_t offset = static_cast <uint16_t> (std::chrono::steady_clock::now().time_since_epoch().count() & 0x7FFF);
+	// Наибольшее число попыток подобрать свободный диапазон
+	constexpr uint16_t ATTEMPTS = 800;
+	// Предел изменения базового порта с учётом длины диапазона
+	const uint32_t span = static_cast <uint32_t> (800 - count);
+	/**
+	 * Подбираем диапазон, свободный на момент выдачи
+	 */
+	for(uint16_t attempt = 0; attempt < ATTEMPTS; attempt++){
+		// Выводим очередной базовый порт-кандидат
+		const uint16_t candidate = static_cast <uint16_t> (base + ((static_cast <uint32_t> (::testProcessId()) + (offset++)) % span));
+		// Пробные сокеты диапазона
+		int32_t probes[64];
+		// Число заведённых пробных сокетов
+		uint16_t opened = 0;
+		// Признак свободного диапазона
+		bool vacant = true;
+		/**
+		 * Заводим и привязываем пробные сокеты всего диапазона
+		 */
+		for(uint16_t index = 0; (index < count) && (index < 64); index++){
+			// Заводим пробный датаграммный сокет
+			const int32_t probe = ::socket(AF_INET, SOCK_DGRAM, 0);
+			// Если сокет не заведён — судить о занятости нечем
+			if(probe < 0){
+				// Считаем диапазон непроверенным
+				vacant = false;
+				// Прекращаем привязку
+				break;
+			}
+			// Запоминаем пробный сокет
+			probes[opened++] = probe;
+			// Параметры привязки пробного сокета
+			struct sockaddr_in address;
+			// Обнуляем параметры привязки
+			::memset(&address, 0, sizeof(address));
+			// Устанавливаем семейство адреса
+			address.sin_family = AF_INET;
+			// Проверяем занятость на всех адресах
+			address.sin_addr.s_addr = htonl(INADDR_ANY);
+			// Устанавливаем проверяемый порт диапазона
+			address.sin_port = htons(static_cast <uint16_t> (candidate + index));
+			// Пробная привязка без SO_REUSEADDR отвечает отказом на занятый порт
+			if(::bind(probe, reinterpret_cast <struct sockaddr *> (&address), sizeof(address)) != 0){
+				// Помечаем диапазон занятым
+				vacant = false;
+				// Прекращаем привязку
+				break;
+			}
+		}
+		/**
+		 * Закрываем все заведённые пробные сокеты
+		 */
+		for(uint16_t index = 0; index < opened; index++)
+			// Закрываем очередной пробный сокет
+			::closesocket(probes[index]);
+		// Если диапазон свободен — выдаём его базовый порт
+		if(vacant && (opened == count))
+			// Выводим проверенный свободный диапазон
+			return candidate;
+	}
+	// Если свободный диапазон не найден — выдаём последний базовый порт-кандидат
+	return static_cast <uint16_t> (base + ((static_cast <uint32_t> (::testProcessId()) + (offset++)) % span));
+}
+

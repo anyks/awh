@@ -46,6 +46,7 @@
  * Подключаем заголовочный файл подбора свободного порта прослушивания
  */
 #include "port.hpp"
+#include "security.hpp"
 
 /**
  * Подключаем заголовочные файлы проекта
@@ -574,6 +575,10 @@ class H2ExchangeHarness {
 		uint32_t _streamId;
 		// Идентификатор второго параллельного потока
 		uint32_t _streamSecond;
+		// Тестовое окружение транспортной безопасности (nullptr — без TLS)
+		Security * _security;
+		// Опознаватель транспортного уровня TLS клиента, заведённого прогоном
+		tls::coder::id_t _ctl;
 	private:
 		// Фасад целевого узла
 		std::unique_ptr <awh::server_t> _origin;
@@ -1013,8 +1018,10 @@ class H2ExchangeHarness {
 			this->_origin->on <void (const event::id_t, const event::id_t, const tls::coder::id_t)> ("accept", &H2ExchangeHarness::originAccept, this, _1, _2, _3);
 			// Регистрируем коллбэк данных целевого узла
 			this->_origin->on <void (const event::id_t, const uint8_t *, const size_t, void *)> ("read", &H2ExchangeHarness::originRead, this, _1, _2, _3, _4);
-			// Создаём фасад сервера HTTP-прокси
-			this->_proxy = std::make_unique <awh::server::http_proxy_t> ();
+			// Создаём фасад сервера HTTP-прокси, терминирующего входящий TLS при заданном окружении
+			this->_proxy = ((this->_security != nullptr) ?
+			                std::make_unique <awh::server::http_proxy_t> (this->_security->server()) :
+			                std::make_unique <awh::server::http_proxy_t> ());
 			// Создаём событие прокси потокового транспорта поверх TCP
 			this->_proxy->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
 			// Устанавливаем хост прокси на локальной петле
@@ -1049,8 +1056,14 @@ class H2ExchangeHarness {
 					// Сохраняем событие журнала прокси
 					this->_result.events.push_back(event + ":" + message);
 			});
-			// Создаём фасад сырого TCP-клиента
-			this->_client = std::make_unique <awh::client_t> ();
+			// Если проверяется входящий TLS — заводим транспортный уровень клиента к прокси
+			if(this->_security != nullptr)
+				// Заводим транспортный уровень TLS клиента к прокси
+				this->_ctl = awh::tls::coder::transport(this->_security->client());
+			// Создаём фасад сырого TCP-клиента (с TLS к прокси при заданном окружении)
+			this->_client = ((this->_ctl > 0) ?
+			                 std::make_unique <awh::client_t> (this->_ctl) :
+			                 std::make_unique <awh::client_t> ());
 			// Создаём событие клиента потокового транспорта поверх TCP
 			this->_client->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
 			// Устанавливаем опции клиента для неблокирующего обмена
@@ -1098,6 +1111,11 @@ class H2ExchangeHarness {
 					worker.detach();
 					// Продлеваем жизнь фасадов до конца работы процесса
 					abandonedExchange().emplace_back(std::move(this->_origin), std::move(this->_proxy), std::move(this->_upstreamProxy), std::move(this->_client), std::move(this->_parser));
+					/**
+					 * Транспортный уровень не снимаем: фасады оставлены работать,
+					 * и снятие отдало бы память участника, которым они ещё пользуются
+					 */
+					this->_ctl = 0;
 					// Выводим итоги прогона
 					return this->_result;
 				}
@@ -1118,7 +1136,7 @@ class H2ExchangeHarness {
 		 */
 		H2ExchangeHarness(const bool connect, const uint16_t originPort, const uint16_t proxyPort) noexcept :
 		 _originPort(originPort), _proxyPort(proxyPort), _upstreamPort(0), _mode(connect ? exchange_mode_t::CONNECT : exchange_mode_t::FORWARD), _streamId(0), _streamSecond(0),
-		 _finishing(false), _tunnelSent(false) {}
+		 _security(nullptr), _ctl(0), _finishing(false), _tunnelSent(false) {}
 		/**
 		 * @brief Конструктор расширенного и параллельного режимов
 		 *
@@ -1129,7 +1147,7 @@ class H2ExchangeHarness {
 		 */
 		H2ExchangeHarness(const exchange_mode_t mode, const uint16_t originPort, const uint16_t proxyPort) noexcept :
 		 _originPort(originPort), _proxyPort(proxyPort), _upstreamPort(0), _mode(mode), _streamId(0), _streamSecond(0),
-		 _finishing(false), _tunnelSent(false) {}
+		 _security(nullptr), _ctl(0), _finishing(false), _tunnelSent(false) {}
 		/**
 		 * @brief Конструктор режимов с вышестоящим HTTP-прокси
 		 *
@@ -1141,12 +1159,28 @@ class H2ExchangeHarness {
 		 */
 		H2ExchangeHarness(const exchange_mode_t mode, const uint16_t originPort, const uint16_t proxyPort, const uint16_t upstreamPort) noexcept :
 		 _originPort(originPort), _proxyPort(proxyPort), _upstreamPort(upstreamPort), _mode(mode), _streamId(0), _streamSecond(0),
-		 _finishing(false), _tunnelSent(false) {}
+		 _security(nullptr), _ctl(0), _finishing(false), _tunnelSent(false) {}
+		/**
+		 * @brief Конструктор прогона поверх входящего TLS
+		 *
+		 * @param mode       режим обмена поверх h2c
+		 * @param originPort порт прослушивания целевого узла
+		 * @param proxyPort  порт прослушивания прокси
+		 * @param security   тестовое окружение транспортной безопасности
+		 *
+		 */
+		H2ExchangeHarness(const exchange_mode_t mode, const uint16_t originPort, const uint16_t proxyPort, Security * security) noexcept :
+		 _originPort(originPort), _proxyPort(proxyPort), _upstreamPort(0), _mode(mode), _streamId(0), _streamSecond(0),
+		 _security(security), _ctl(0), _finishing(false), _tunnelSent(false) {}
 		/**
 		 * @brief Деструктор
 		 *
 		 */
 		~H2ExchangeHarness() noexcept {
+			// Если транспортный уровень заводился прогоном — снимаем его до фасадов
+			if(this->_ctl > 0)
+				// Снимаем транспортный уровень клиента
+				awh::tls::coder::destroy(this->_ctl);
 			// Разрушаем парсер HTTP/2 клиента
 			this->_parser.reset(nullptr);
 			// Разрушаем фасад сырого TCP-клиента
@@ -1481,4 +1515,81 @@ TEST_F(HttpProxyH2Test, ProductErrorPageAndJournalAPI){
 	EXPECT_NO_THROW(proxy.callbackJournal(nullptr));
 	// Проверяем, что локальная функция журнала не была вызвана до запуска сервера
 	EXPECT_FALSE(called);
+}
+
+/**
+ * @brief Класс фикстуры интеграционных тестов h2c поверх входящего TLS
+ *
+ */
+class HttpProxyH2TlsTest : public testing::Test {
+	protected:
+		// Тестовое окружение транспортной безопасности
+		std::unique_ptr <Security> _security;
+	protected:
+		/**
+		 * @brief Метод подбора порта прослушивания на локальной петле
+		 *
+		 * @note Диапазон отличается от диапазонов прочих наборов фасадов HTTP-прокси:
+		 *       наборы идут в одном процессе, а слушающий сокет предыдущей проверки
+		 *       уходит в TIME_WAIT
+		 *
+		 * @return подобранный свободный порт
+		 *
+		 */
+		uint16_t pickPort() const noexcept {
+			// Подбираем свободный порт в отдельном разряде набора
+			return pickTestPort(61000);
+		}
+	public:
+		/**
+		 * @brief Метод настройки тестового окружения
+		 *
+		 */
+		void SetUp() override {
+			// Отключаем вывод логов в тестовом окружении
+			awh::log::level(awh::log::level_t::NONE);
+			// Инициализируем тестовое окружение транспортной безопасности
+			this->_security = std::make_unique <Security> ();
+		}
+		/**
+		 * @brief Метод очистки тестового окружения
+		 *
+		 */
+		void TearDown() override {}
+};
+
+/**
+ * @brief Тест CONNECT поверх h2c с входящим TLS на прокси
+ *
+ * @details Клиент поднимает TLS к прокси и уже по нему ведёт h2c: преамбула,
+ *          SETTINGS, HEADERS CONNECT и DATA; все кадры в обе стороны идут через
+ *          терминированный транспорт — расшифрование на входе и шифрование
+ *          исходящих кадров фронта HTTP/2
+ *
+ */
+TEST_F(HttpProxyH2TlsTest, H2cConnectOverInboundTls){
+	// Проверяем готовность тестового окружения транспортной безопасности
+	ASSERT_TRUE(this->_security->ready()) << "security environment is not ready";
+	// Создаём окружение одиночного CONNECT поверх h2c с входящим TLS
+	H2ExchangeHarness harness(exchange_mode_t::CONNECT, this->pickPort(), this->pickPort(), this->_security.get());
+	// Запускаем прогон обмена через прокси
+	const exchange_result_t result = harness.execute(20000);
+	// Проверяем, что прогон не прерван сторожевым таймаутом
+	ASSERT_FALSE(result.timedOut) << "h2c connect over inbound TLS timed out, requestSent=" << result.requestSent << ", answerSeen=" << result.answerSeen << ", code=" << result.code << ", bodySeen=" << result.bodySeen << ", body=" << result.body;
+	// Проверяем, что клиент подключился к прокси
+	ASSERT_TRUE(result.connected);
+	// Проверяем, что обмен завершён штатно
+	ASSERT_TRUE(result.completed);
+	// Проверяем, что цикл событий остановлен
+	ASSERT_FALSE(result.unstoppable);
+	// Проверяем, что запрос HEADERS отправлен
+	EXPECT_TRUE(result.requestSent);
+	// Проверяем, что ответ HEADERS принят
+	EXPECT_TRUE(result.answerSeen);
+	// Проверяем код состояния установки туннеля
+	EXPECT_EQ(result.code, 200u);
+	// Проверяем, что эхо туннеля принято кадром DATA
+	EXPECT_TRUE(result.bodySeen);
+	// Проверяем эхо данных туннеля
+	EXPECT_NE(result.body.find("ping"), std::string::npos);
 }

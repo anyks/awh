@@ -36,27 +36,6 @@
  */
 
 /**
- * Подключаем заголовочные файлы операционной системы MS Windows
- *
- * @note Путь к временному каталогу берётся у самой системы вызовом GetTempPathA,
- *       а он вместе с MAX_PATH и DWORD объявлен здесь: без этого заголовка ветка
- *       Windows не собирается вовсе, тогда как прочие системы её не разбирают
- *
- * @note Признак NOCRYPT обязателен: без него заголовок тянет wincrypt.h, а тот
- *       объявляет X509_NAME, X509_EXTENSIONS и PKCS7_SIGNER_INFO макросами, и
- *       заголовки OpenSSL следом за ним не разбираются вовсе
- *
- */
-#if defined(_WIN32) || defined(_WIN64)
-	/**
-	 * Запрещаем включение wincrypt.h: его макросы X509_NAME, X509_EXTENSIONS
-	 * и PKCS7_SIGNER_INFO ломают разбор заголовков OpenSSL
-	 */
-	#define NOCRYPT
-	#include <windows.h>
-#endif
-
-/**
  * Стандартные заголовочные файлы
  */
 #include <atomic>
@@ -88,6 +67,11 @@
 #include "../../../cert.hpp"
 
 /**
+ * Подключаем общие средства тестового окружения транспортной безопасности TLS
+ */
+#include "security.hpp"
+
+/**
  * Подключаем заголовочные файлы фасадов клиента HTTP-прокси, сервера HTTP-прокси и сервера
  */
 #include "../../../include/client/http/proxy.hpp"
@@ -111,218 +95,6 @@ using namespace std::placeholders;
  *
  */
 namespace {
-	/**
-	 * @brief Функция получения пути к временному каталогу
-	 *
-	 * @note У MS Windows путь берётся у самой системы, а не из окружения: оболочка MSYS2
-	 *       выставляет TEMP и TMP по правилам POSIX, а собранный под MinGW двоичный файл
-	 *       родной для Windows, и такой путь ему непонятен
-	 *
-	 * @return путь к временному каталогу
-	 *
-	 */
-	static std::string __awh_directory__() noexcept {
-		/**
-		 * Для операционной системы MS Windows
-		 */
-		#if defined(_WIN32) || defined(_WIN64)
-			// Буфер под путь к временному каталогу
-			char buffer[MAX_PATH + 1]{0};
-			// Получаем путь к временному каталогу у системы
-			const DWORD size = ::GetTempPathA(static_cast <DWORD> (sizeof(buffer)), buffer);
-			// Если путь к временному каталогу получен
-			if((size > 0) && (size <= MAX_PATH)){
-				// Формируем путь к временному каталогу
-				std::string result(buffer, static_cast <size_t> (size));
-				/**
-				 * Удаляем завершающий разделитель, добавляемый системой
-				 */
-				while(!result.empty() && ((result.back() == '\\') || (result.back() == '/')))
-					// Удаляем завершающий разделитель
-					result.pop_back();
-				// Выводим путь к временному каталогу
-				return result;
-			}
-			// Выводим запасной путь к временному каталогу
-			return std::string(".");
-		/**
-		 * Для всех остальных операционных систем
-		 */
-		#else
-			// Получаем путь к временному каталогу из окружения
-			const char * result = ::getenv("TMPDIR");
-			// Выводим путь к временному каталогу
-			return ((result != nullptr) ? std::string(result) : std::string("/tmp"));
-		#endif
-	}
-	/**
-	 * @brief Функция записи данных во временный файл
-	 *
-	 * @param path путь к создаваемому файлу
-	 * @param data записываемые данные
-	 * @return     результат записи
-	 *
-	 */
-	static bool __awh_store__(const std::string & path, const std::string & data) noexcept {
-		// Открываем файл на запись
-		FILE * file = ::fopen(path.c_str(), "wb");
-		// Если файл не открыт
-		if(file == nullptr)
-			// Выводим признак неудачной записи
-			return false;
-		// Записываем данные в файл
-		const size_t written = ::fwrite(data.data(), 1, data.size(), file);
-		// Закрываем файл
-		::fclose(file);
-		// Выводим признак записи данных целиком
-		return (written == data.size());
-	}
-	/**
-	 * @brief Функция генерации самоподписанного сертификата тестового узла
-	 *
-	 * @param certificate вывод сертификата в формате PEM
-	 * @param privateKey  вывод приватного ключа в формате PEM
-	 * @return            результат генерации
-	 *
-	 */
-	static bool __awh_make_certificate__(std::string & certificate, std::string & privateKey) noexcept {
-		// Получаем сертификат тестового узла в формате PEM
-		certificate = testCertificate();
-		// Получаем приватный ключ тестового узла в формате PEM
-		privateKey = testPrivateKey();
-		// Выводим признак наличия обоих материалов
-		return (!certificate.empty() && !privateKey.empty());
-	}
-	/**
-	 * @brief Класс тестового окружения транспортной безопасности
-	 *
-	 * @details Владеет временными файлами сертификата и приватного ключа тестового
-	 *          узла, а также шаблонами контекста безопасности сервера и клиента.
-	 *          Шаблоны живут всё время прогона, транспортные уровни заводятся
-	 *          от них отдельными вызовами
-	 *
-	 */
-	class Security {
-		private:
-			// Путь к файлу сертификата тестового узла
-			std::string _certificate;
-			// Путь к файлу приватного ключа тестового узла
-			std::string _privateKey;
-		private:
-			// Опознаватель шаблона контекста безопасности клиента
-			tls::coder::id_t _client;
-			// Опознаватель шаблона контекста безопасности сервера
-			tls::coder::id_t _server;
-		public:
-			/**
-			 * @brief Метод получения шаблона контекста безопасности клиента
-			 *
-			 * @return опознаватель шаблона контекста безопасности клиента
-			 *
-			 */
-			tls::coder::id_t client() const noexcept {
-				// Выводим шаблон контекста безопасности клиента
-				return this->_client;
-			}
-			/**
-			 * @brief Метод получения шаблона контекста безопасности сервера
-			 *
-			 * @return опознаватель шаблона контекста безопасности сервера
-			 *
-			 */
-			tls::coder::id_t server() const noexcept {
-				// Выводим шаблон контекста безопасности сервера
-				return this->_server;
-			}
-			/**
-			 * @brief Метод готовности тестового окружения безопасности
-			 *
-			 * @return признак готовности окружения
-			 *
-			 */
-			bool ready() const noexcept {
-				// Выводим признак создания обоих шаблонов контекста безопасности
-				return ((this->_client > 0) && (this->_server > 0));
-			}
-		public:
-			/**
-			 * Запрещаем копирование и перемещение (окружение владеет контекстами кодера)
-			 */
-			Security(const Security &) = delete;
-			// Запрещаем конструктор перемещения
-			Security(Security &&) = delete;
-			// Запрещаем копирующее присваивание
-			Security & operator = (const Security &) = delete;
-			// Запрещаем перемещающее присваивание
-			Security & operator = (Security &&) = delete;
-		public:
-			/**
-			 * @brief Конструктор
-			 *
-			 */
-			explicit Security() noexcept :
-			 _client(0), _server(0) {
-				// Сертификат тестового узла в формате PEM
-				std::string certificate = "";
-				// Приватный ключ тестового узла в формате PEM
-				std::string privateKey = "";
-				// Если генерация самоподписанного сертификата не выполнена
-				if(!::__awh_make_certificate__(certificate, privateKey))
-					// Выходим из конструктора - контексты останутся несозданными
-					return;
-				// Формируем основу пути к временным файлам
-				const std::string base = (::__awh_directory__() + "/awh-httpproxy-tunnel-" + std::to_string(reinterpret_cast <uintptr_t> (this)));
-				// Устанавливаем путь к файлу сертификата
-				this->_certificate = (base + ".crt");
-				// Устанавливаем путь к файлу приватного ключа
-				this->_privateKey = (base + ".key");
-				// Если запись сертификата и приватного ключа во временные файлы не выполнена
-				if(!::__awh_store__(this->_certificate, certificate) || !::__awh_store__(this->_privateKey, privateKey))
-					// Выходим из конструктора - контексты останутся несозданными
-					return;
-				// Создаём шаблон контекста безопасности сервера поверх TCP
-				this->_server = awh::tls::coder::context(awh::event::node_t::SERVER, awh::event::protocol_t::TCP);
-				// Если шаблон контекста безопасности сервера создан
-				if(this->_server > 0){
-					// Устанавливаем сертификат тестового узла
-					awh::tls::coder::certificate(this->_server, this->_certificate);
-					// Устанавливаем приватный ключ тестового узла
-					awh::tls::coder::privateKey(this->_server, this->_privateKey);
-					/**
-					 * Снимаем проверку на сервере: шаблон контекста создаётся с включённой
-					 * проверкой, а на серверном узле это означает требование клиентского
-					 * сертификата, то есть взаимную аутентификацию. Проверяется односторонний
-					 * TLS, поэтому требование снимается явно
-					 */
-					awh::tls::coder::validateServerNameIndication(this->_server, false);
-				}
-				// Создаём шаблон контекста безопасности клиента поверх TCP
-				this->_client = awh::tls::coder::context(awh::event::node_t::CLIENT, awh::event::protocol_t::TCP);
-				// Если шаблон контекста безопасности клиента создан
-				if(this->_client > 0){
-					// Устанавливаем доменное имя удалённого узла
-					awh::tls::coder::serverNameIndication(this->_client, "localhost");
-					// Устанавливаем доверенный центр сертификации тестового узла
-					awh::tls::coder::ca(this->_client, this->_certificate);
-					// Снимаем проверку сертификата удалённого узла (сертификат самоподписанный)
-					awh::tls::coder::validateServerNameIndication(this->_client, false);
-				}
-			}
-			/**
-			 * @brief Деструктор
-			 *
-			 */
-			~Security() noexcept {
-				// Если файл сертификата создан
-				if(!this->_certificate.empty())
-					// Удаляем файл сертификата
-					::remove(this->_certificate.c_str());
-				// Если файл приватного ключа создан
-				if(!this->_privateKey.empty())
-					// Удаляем файл приватного ключа
-					::remove(this->_privateKey.c_str());
-			}
-	};
 	/**
 	 * @brief Структура итогов прогона обмена сквозь туннель HTTP-прокси
 	 *
@@ -703,6 +475,446 @@ namespace {
 				this->_origin.reset(nullptr);
 			}
 	};
+	/**
+	 * @brief Класс интеграционного окружения входящего TLS на HTTP-прокси (loopback клиент ↔ TLS ↔ прокси ↔ эхо)
+	 *
+	 * @details Прокси терминирует входящий TLS клиента и пересылает прикладной
+	 *          обмен туннеля конечному узлу открытым текстом; перекачка ведётся
+	 *          в пространстве пользователя, потому что объединение событий ядром
+	 *          для зашифрованного соединения неприменимо
+	 *
+	 */
+	class InboundHarness {
+		private:
+			// Тестовое окружение транспортной безопасности
+			Security * _security;
+		private:
+			// Итоги прогона
+			result_t _result;
+		private:
+			// Порт прослушивания сервера-эхо на локальной петле
+			uint16_t _originPort;
+			// Порт прослушивания HTTP-прокси на локальной петле
+			uint16_t _proxyPort;
+		private:
+			// Объект DNS-резолвера клиента (обязан переживать фасад клиента)
+			awh::unit::dns_t _dns;
+		private:
+			// Фасад сервера-эхо в роли конечного узла туннеля (без TLS)
+			std::unique_ptr <awh::server_t> _origin;
+			// Фасад сервера HTTP-прокси, терминирующего входящий TLS клиента
+			std::unique_ptr <awh::server::http_proxy_t> _proxy;
+			// Фасад клиента с TLS к самому прокси (сырой TCP-клиент с транспортом TLS)
+			std::unique_ptr <awh::client_t> _client;
+		private:
+			// Опознаватель транспортного уровня TLS клиента к прокси, заведённого прогоном
+			tls::coder::id_t _ctl;
+		private:
+			// Отправленный клиентом запрос (эталон эха сквозь туннель)
+			std::string _payload;
+			// Ожидаемое принятое клиентом (эхо запроса)
+			std::string _expected;
+			// Запрос установки туннеля CONNECT
+			std::string _connect;
+			// Накопление входящих запросов целевого узла по идентификаторам клиентов
+			std::unordered_map <event::id_t, std::string> _originRx;
+			// Признак установленного туннеля
+			bool _tunnelOpen;
+			// Признак пересылки FORWARD (иначе — туннель CONNECT)
+			bool _forward;
+			// Признак рукопожатия h2c поверх входящего TLS
+			bool _h2;
+		private:
+			// Флаг однократной остановки цикла (защита от повторного stop)
+			std::atomic <bool> _finishing;
+		private:
+			/**
+			 * @brief Метод завершения обмена и остановки цикла событий
+			 *
+			 * @note Вызывается из коллбэка на потоке цикла: помечает обмен завершённым
+			 *       и будит базу через stop(). Защищён от повторного вызова
+			 *
+			 */
+			void finish() noexcept {
+				// Ожидаемое состояние флага завершения (обмен ещё не завершён)
+				bool expected = false;
+				// Атомарно захватываем однократное завершение обмена
+				if(this->_finishing.compare_exchange_strong(expected, true)){
+					// Помечаем обмен завершённым штатно
+					this->_result.completed = true;
+					// Останавливаем событие клиента (останавливает и DNS-резолвер)
+					this->_client->stop();
+					// Останавливаем событие сервера HTTP-прокси в роли прокси
+					this->_proxy->stop();
+					// Останавливаем работу цикла событий сервера-лаунчера
+					this->_origin->stop();
+				}
+			}
+		private:
+			/**
+			 * @brief Метод обработки изменения статуса сервера-эхо
+			 *
+			 * @param status новый статус сервера
+			 *
+			 */
+			void originStatus(const event::status_t status) noexcept {
+				// Если сервер-эхо перешёл в рабочее состояние (лаунчер запустил цикл событий)
+				if(status == event::status_t::LAUNCHED){
+					// Переводим сервер-эхо в режим прослушивания входящих соединений
+					this->_origin->listen(100);
+					// Поднимаем прокси: его статус-коллбэк продолжит цепочку запуска
+					this->_proxy->start();
+				}
+			}
+			/**
+			 * @brief Метод обработки приёма подключения сервером-эхо
+			 *
+			 * @param cid идентификатор принятого клиента
+			 *
+			 */
+			void originAccept(const event::id_t, const event::id_t cid, const tls::coder::id_t) noexcept {
+				// Устанавливаем опции принятого клиента
+				this->_origin->setOptions(cid, (event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY));
+			}
+			/**
+			 * @brief Метод обработки принятых сервером-эхо данных туннеля
+			 *
+			 * @param eid    идентификатор клиента
+			 * @param buffer буфер принятых данных
+			 * @param size   размер принятых данных
+			 *
+			 */
+			void originRead(const event::id_t eid, const uint8_t * buffer, const size_t size, void *) noexcept {
+				// Если проверяется пересылка FORWARD — отвечаем телом фиксированной длины один раз
+				if(this->_forward){
+					// Накапливаем принятый запрос целевого узла
+					std::string & request = this->_originRx[eid];
+					// Добавляем принятые байты к накопленному запросу
+					request.append(reinterpret_cast <const char *> (buffer), size);
+					// Если запрос целевого узла принят целиком (завершён пустой строкой)
+					if(request.find("\r\n\r\n") != std::string::npos){
+						// Формируем ответ целевого узла с телом, кадрируемым Content-Length
+						const std::string reply = "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 10\r\nConnection: close\r\n\r\nforward-ok";
+						// Отправляем ответ целевого узла через прокси
+						this->_origin->send(eid, reply.data(), reply.size());
+						// Удаляем накопление запроса принятого клиента
+						this->_originRx.erase(eid);
+					}
+					// Выходим из метода
+					return;
+				}
+				// Возвращаем принятое эхом отправителю
+				this->_origin->send(eid, buffer, size);
+			}
+		private:
+			/**
+			 * @brief Метод обработки изменения статуса сервера HTTP-прокси в роли прокси
+			 *
+			 * @param status новый статус сервера
+			 *
+			 */
+			void proxyStatus(const event::status_t status) noexcept {
+				// Если прокси перешёл в рабочее состояние
+				if(status == event::status_t::LAUNCHED){
+					// Переводим прокси в режим прослушивания входящих соединений
+					this->_proxy->listen(100);
+					// Поднимаем клиента: его статус-коллбэк инициирует подключение
+					this->_client->start();
+				}
+			}
+			/**
+			 * @brief Метод обработки приёма подключения клиента прокси
+			 *
+			 * @param cid идентификатор принятого клиента
+			 *
+			 */
+			void proxyAccept(const event::id_t, const event::id_t cid) noexcept {
+				// Устанавливаем опции принятого клиента
+				this->_proxy->setOptions(cid, (event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY));
+			}
+		private:
+			/**
+			 * @brief Метод обработки изменения статуса клиента
+			 *
+			 * @param status новый статус клиента
+			 *
+			 */
+			void clientStatus(const event::status_t status) noexcept {
+				// Если клиент перешёл в рабочее состояние - подключаемся к прокси
+				if(status == event::status_t::LAUNCHED)
+					// Подключаем клиента к прокси на локальной петле
+					this->_client->connect();
+			}
+			/**
+			 * @brief Метод обработки установки туннеля клиентом через прокси
+			 *
+			 * @param ok результат установки туннеля
+			 *
+			 */
+			void clientConnect(const bool ok) noexcept {
+				// Если соединение с прокси не установлено
+				if(!ok){
+					// Завершаем обмен и останавливаем цикл событий
+					this->finish();
+					// Выходим из метода
+					return;
+				}
+				// Если проверяется рукопожатие h2c — отправляем преамбулу и SETTINGS зашифрованными
+				if(this->_h2){
+					// Отправляем преамбулу и первый кадр SETTINGS
+					this->_result.sendReturn = this->_client->send(this->_payload.data(), this->_payload.size());
+					// Выходим из метода
+					return;
+				}
+				// Если проверяется пересылка FORWARD — отправляем запрос пользователя сразу
+				if(this->_forward){
+					// Отправляем запрос в absolute-form зашифрованным
+					this->_result.sendReturn = this->_client->send(this->_payload.data(), this->_payload.size());
+					// Выходим из метода
+					return;
+				}
+				// Отправляем запрос установки туннеля CONNECT зашифрованным
+				this->_result.sendReturn = this->_client->send(this->_connect.data(), this->_connect.size());
+			}
+			/**
+			 * @brief Метод обработки принятого клиентом расшифрованного ответа
+			 *
+			 * @param buffer буфер принятых данных
+			 * @param size   размер принятых данных
+			 *
+			 */
+			void clientRead(const uint8_t * buffer, const size_t size) noexcept {
+				// Если проверяется рукопожатие h2c — разбираем кадры прокси
+				if(this->_h2){
+					// Накапливаем принятые клиентом кадры
+					this->_result.received.append(reinterpret_cast <const char *> (buffer), size);
+					// Признаки принятого SETTINGS и подтверждения SETTINGS ACK
+					bool settings = false, ack = false;
+					/**
+					 * Разбираем накопленные кадры прокси по заголовкам
+					 */
+					for(size_t i = 0; (i + 9) <= this->_result.received.size();){
+						// Длина полезной нагрузки кадра в сетевом порядке байт
+						const size_t length = ((static_cast <uint8_t> (this->_result.received[i]) << 16) |
+						                      (static_cast <uint8_t> (this->_result.received[i + 1]) << 8) |
+						                       static_cast <uint8_t> (this->_result.received[i + 2]));
+						// Тип кадра прокси
+						const uint8_t type = static_cast <uint8_t> (this->_result.received[i + 3]);
+						// Флаги кадра прокси
+						const uint8_t flags = static_cast <uint8_t> (this->_result.received[i + 4]);
+						// Кадр SETTINGS без подтверждения
+						if((type == 0x04) && (flags == 0x00))
+							// Отмечаем принятый SETTINGS прокси
+							settings = true;
+						// Кадр SETTINGS с подтверждением
+						if((type == 0x04) && (flags == 0x01))
+							// Отмечаем принятое подтверждение SETTINGS клиента
+							ack = true;
+						// Переходим к следующему кадру
+						i += 9 + length;
+					}
+					// Если приняты и SETTINGS прокси, и подтверждение SETTINGS клиента
+					if(settings && ack){
+						// Помечаем соединение и совпадение рукопожатия с эталоном
+						this->_result.connected = this->_result.matched = true;
+						// Завершаем обмен и останавливаем цикл событий
+						this->finish();
+					}
+					// Выходим из метода
+					return;
+				}
+				// Если проверяется пересылка FORWARD — накапливаем ответ прокси
+				if(this->_forward){
+					// Накапливаем принятое клиентом
+					this->_result.received.append(reinterpret_cast <const char *> (buffer), size);
+					// Если ответ прокси принят целиком
+					if((this->_result.received.find("200 OK") != std::string::npos) &&
+					   (this->_result.received.find("forward-ok") != std::string::npos)){
+						// Помечаем соединение и совпадение ответа с эталоном
+						this->_result.connected = this->_result.matched = true;
+						// Завершаем обмен и останавливаем цикл событий
+						this->finish();
+					}
+					// Выходим из метода
+					return;
+				}
+				// Если туннель ещё не установлен
+				if(!this->_tunnelOpen){
+					// Накапливаем принятое клиентом
+					this->_result.received.append(reinterpret_cast <const char *> (buffer), size);
+					// Если блок заголовков ответа прокси принят целиком
+					if(this->_result.received.find("\r\n\r\n") != std::string::npos){
+						// Запоминаем установку туннеля по коду 200
+						this->_result.connected = (this->_result.received.rfind("HTTP/1.1 200", 0) == 0);
+						// Очищаем накопитель принятой головы ответа
+						this->_result.received.clear();
+						// Помечаем туннель установленным
+						this->_tunnelOpen = true;
+						// Отправляем запрос пользователя сквозь туннель зашифрованным
+						this->_result.sendReturn = this->_client->send(this->_payload.data(), this->_payload.size());
+					}
+					// Выходим из метода
+					return;
+				}
+				// Накапливаем принятое клиентом эхо туннеля
+				this->_result.received.append(reinterpret_cast <const char *> (buffer), size);
+				// Если клиент принял всё ожидаемое целиком
+				if(this->_result.received.size() >= this->_expected.size()){
+					// Запоминаем совпадение принятого клиентом с эталоном
+					this->_result.matched = (this->_result.received == this->_expected);
+					// Завершаем обмен и останавливаем цикл событий
+					this->finish();
+				}
+			}
+		public:
+			/**
+			 * @brief Метод выполнения прогона обмена через прокси с входящим TLS
+			 *
+			 * @param timeout сторожевой таймаут прогона в миллисекундах
+			 * @return        итоги прогона
+			 *
+			 */
+			result_t execute(const uint32_t timeout) noexcept {
+				// Создаём фасад сервера-эхо без транспортного шифрования
+				this->_origin = std::make_unique <awh::server_t> ();
+				// Создаём событие сервера-эхо потокового транспорта поверх TCP
+				this->_origin->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+				// Устанавливаем хост сервера-эхо на локальной петле
+				this->_origin->setHost("127.0.0.1");
+				// Устанавливаем порт прослушивания сервера-эхо
+				this->_origin->setPort(this->_originPort);
+				// Регистрируем коллбэк изменения статуса сервера-эхо
+				this->_origin->on <void (const event::status_t)> ("status", &InboundHarness::originStatus, this, _1);
+				// Регистрируем коллбэк приёма подключения клиента сервером-эхо
+				this->_origin->on <void (const event::id_t, const event::id_t, const tls::coder::id_t)> ("accept", &InboundHarness::originAccept, this, _1, _2, _3);
+				// Регистрируем коллбэк принятых сервером-эхо данных туннеля
+				this->_origin->on <void (const event::id_t, const uint8_t *, const size_t, void *)> ("read", &InboundHarness::originRead, this, _1, _2, _3, _4);
+				/**
+				 * Создаём фасад сервера HTTP-прокси на серверном шаблоне контекста
+				 * безопасности: прокси терминирует входящий TLS клиента
+				 */
+				this->_proxy = std::make_unique <awh::server::http_proxy_t> (this->_security->server());
+				// Создаём событие прокси потокового транспорта поверх TCP
+				this->_proxy->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+				// Устанавливаем хост прокси на локальной петле
+				this->_proxy->setHost("127.0.0.1");
+				// Устанавливаем порт прослушивания прокси
+				this->_proxy->setPort(this->_proxyPort);
+				// Регистрируем коллбэк изменения статуса прокси
+				this->_proxy->on <void (const event::status_t)> ("status", &InboundHarness::proxyStatus, this, _1);
+				// Регистрируем коллбэк приёма подключения клиента прокси
+				this->_proxy->on <void (const event::id_t, const event::id_t)> ("accept", &InboundHarness::proxyAccept, this, _1, _2);
+				// Заводим транспортный уровень TLS клиента к прокси по клиентскому шаблону
+				this->_ctl = awh::tls::coder::transport(this->_security->client());
+				// Создаём сырой TCP-клиент с транспортом TLS к самому прокси
+				this->_client = std::make_unique <awh::client_t> (this->_ctl);
+				// Создаём событие клиента потокового транспорта поверх TCP
+				this->_client->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+				// Устанавливаем опции клиента: все стороны на одном потоке цикла, блокирующая запись встала бы намертво
+				this->_client->setOptions(event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY);
+				// Устанавливаем адрес прокси на локальной петле
+				this->_client->setTarget("127.0.0.1");
+				// Устанавливаем порт прокси
+				this->_client->setTargetPort(this->_proxyPort);
+				// Регистрируем коллбэк изменения статуса клиента
+				this->_client->on <void (const event::status_t)> ("status", &InboundHarness::clientStatus, this, _1);
+				// Регистрируем коллбэк установки соединения и рукопожатия TLS с прокси
+				this->_client->on <void (const bool)> ("connect", &InboundHarness::clientConnect, this, _1);
+				// Регистрируем коллбэк принятого клиентом расшифрованного ответа
+				this->_client->on <void (const uint8_t *, const size_t)> ("read", &InboundHarness::clientRead, this, _1, _2);
+				// Обещание завершения работы фонового потока цикла событий
+				std::promise <void> finished;
+				// Ожидание завершения работы фонового потока цикла событий
+				std::future <void> waiter = finished.get_future();
+				// Запускаем сервер-лаунчер в фоновом потоке (start блокирует до остановки цикла)
+				std::thread worker([this, &finished]() noexcept {
+					// Запускаем цикл событий сервера-эхо (блокирует поток до вызова stop)
+					this->_origin->start();
+					// Сигнализируем завершение работы фонового потока
+					finished.set_value();
+				});
+				// Ожидаем завершения обмена в пределах сторожевого таймаута
+				if(waiter.wait_for(std::chrono::milliseconds(timeout)) == std::future_status::timeout){
+					// Помечаем прерывание прогона сторожевым таймаутом
+					this->_result.timedOut = true;
+					// Останавливаем событие клиента (останавливает и DNS-резолвер)
+					this->_client->stop();
+					// Останавливаем событие сервера HTTP-прокси в роли прокси
+					this->_proxy->stop();
+					// Будим цикл событий сервера-лаунчера для завершения фонового потока
+					this->_origin->stop();
+					// Дожидаемся завершения фонового потока
+					worker.join();
+					// Выводим итоги прогона
+					return this->_result;
+				}
+				// Дожидаемся завершения фонового потока
+				worker.join();
+				// Выводим итоги прогона
+				return this->_result;
+			}
+		public:
+			/**
+			 * @brief Конструктор
+			 *
+			 * @param originPort порт прослушивания сервера-эхо на локальной петле
+			 * @param proxyPort  порт прослушивания прокси на локальной петле
+			 * @param security   тестовое окружение транспортной безопасности
+			 * @param forward    признак пересылки FORWARD (иначе — туннель CONNECT)
+			 * @param h2         признак рукопожатия h2c поверх входящего TLS
+			 *
+			 */
+			InboundHarness(const uint16_t originPort, const uint16_t proxyPort, Security * security, const bool forward = false, const bool h2 = false) noexcept :
+			 _security(security), _originPort(originPort), _proxyPort(proxyPort),
+			 _dns(awh::event::family_t::IPV4), _origin(nullptr), _proxy(nullptr), _client(nullptr), _ctl(0),
+			 _payload{""}, _expected{""}, _connect{""}, _originRx(), _tunnelOpen(false), _forward(forward), _h2(h2), _finishing(false) {
+				// Если проверяется рукопожатие h2c поверх TLS
+				if(this->_h2){
+					// Формируем преамбулу клиента HTTP/2
+					this->_payload = "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n";
+					// Дописываем пустой кадр SETTINGS клиента
+					this->_payload.append("\x00\x00\x00\x04\x00\x00\x00\x00\x00", 9);
+				// Если проверяется пересылка FORWARD
+				} else if(this->_forward){
+					// Формируем цель запроса в absolute-form на целевой узел локальной петли
+					const std::string target = "http://127.0.0.1:" + std::to_string(originPort) + "/path";
+					// Заголовок Host обязан совпадать с авторитетом цели absolute-form (RFC 7230 §5.4)
+					const std::string host = "127.0.0.1:" + std::to_string(originPort);
+					// Устанавливаем запрос GET в absolute-form с закрытием соединения
+					this->_payload = "GET " + target + " HTTP/1.1\r\nHost: " + host + "\r\nConnection: close\r\n\r\n";
+					// Устанавливаем эталон ответа целевого узла
+					this->_expected = "forward-ok";
+				// Если проверяется туннель CONNECT
+				} else {
+					// Устанавливаем запрос установки туннеля CONNECT
+					this->_connect = ("CONNECT 127.0.0.1:" + std::to_string(originPort) + " HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n");
+					// Устанавливаем запрос пользователя через туннель
+					this->_payload = "GET / HTTP/1.1\r\nHost: tunnel.target\r\nConnection: close\r\n\r\n";
+					// Устанавливаем эталон принятого: эхо запроса через туннель
+					this->_expected = this->_payload;
+				}
+			}
+			/**
+			 * @brief Деструктор
+			 *
+			 * @details Снимает транспортный уровень, заведённый прогоном. Порядок обязателен: снятие
+			 *          зовёт отклик состояния, привязанный к фасаду клиента, поэтому фасады
+			 *          разрушаются после снятия участника
+			 *
+			 */
+			~InboundHarness() noexcept {
+				// Если транспортный уровень заводился прогоном
+				if(this->_ctl > 0)
+					// Снимаем транспортный уровень клиента
+					awh::tls::coder::destroy(this->_ctl);
+				// Разрушаем фасад клиента HTTP-прокси
+				this->_client.reset(nullptr);
+				// Разрушаем фасад сервера HTTP-прокси в роли прокси
+				this->_proxy.reset(nullptr);
+				// Разрушаем фасад сервера-эхо
+				this->_origin.reset(nullptr);
+			}
+	};
 };
 
 /**
@@ -736,7 +948,7 @@ class HttpProxyTunnelTlsTest : public testing::Test {
 		 */
 		void SetUp() override {
 			// Отключаем вывод логов в тестовом окружении
-			awh::log::level(awh::log::level_t::NONE);
+			awh::log::level(awh::log::level_t::ALL);
 			// Инициализируем тестовое окружение транспортной безопасности
 			this->_security = std::make_unique <Security> ();
 		}
@@ -775,5 +987,87 @@ TEST_F(HttpProxyTunnelTlsTest, TunnelOverConnectTls){
 	// Проверяем, что клиентский send() принял запрос целиком
 	EXPECT_GT(result.sendReturn, 0u);
 	// Проверяем, что принятое клиентом эхо туннеля побайтово совпало с запросом
+	EXPECT_TRUE(result.matched);
+}
+/**
+ * @brief Тест туннеля CONNECT через прокси с входящим TLS
+ *
+ * @details Клиент поднимает TLS к самому прокси и уже зашифрованным выдаёт
+ *          CONNECT, получает 200 и побайтовое эхо цели. Прокси терминирует
+ *          входящий TLS и перекачивает туннель в пространстве пользователя:
+ *          объединение событий ядром для зашифрованного соединения неприменимо
+ *
+ */
+TEST_F(HttpProxyTunnelTlsTest, TunnelOverInboundTls){
+	// Проверяем готовность тестового окружения транспортной безопасности
+	ASSERT_TRUE(this->_security->ready()) << "security environment is not ready";
+	// Создаём интеграционное окружение входящего TLS на прокси
+	InboundHarness harness(this->pickPort(), this->pickPort(), this->_security.get());
+	// Запускаем прогон обмена через прокси с входящим TLS
+	const result_t result = harness.execute(20000);
+	// Проверяем, что прогон не прерван сторожевым таймаутом
+	ASSERT_FALSE(result.timedOut) << "inbound TLS handshake or tunnel exchange timed out";
+	// Проверяем, что туннель через прокси установлен
+	ASSERT_TRUE(result.connected);
+	// Проверяем, что обмен завершён штатно
+	ASSERT_TRUE(result.completed);
+	// Проверяем, что клиентский send() принял запрос целиком
+	EXPECT_GT(result.sendReturn, 0u);
+	// Проверяем, что принятое клиентом эхо туннеля побайтово совпало с запросом
+	EXPECT_TRUE(result.matched);
+}
+
+/**
+ * @brief Тест пересылки FORWARD через прокси с входящим TLS
+ *
+ * @details Клиент поднимает TLS к прокси и уже зашифрованным выдаёт запрос
+ *          в absolute-form; прокси пересылает его обычному целевому узлу,
+ *          а ответ возвращает клиенту по зашифрованному соединению
+ *
+ */
+TEST_F(HttpProxyTunnelTlsTest, TunnelOverInboundTlsForward){
+	// Проверяем готовность тестового окружения транспортной безопасности
+	ASSERT_TRUE(this->_security->ready()) << "security environment is not ready";
+	// Создаём интеграционное окружение пересылки через прокси с входящим TLS
+	InboundHarness harness(this->pickPort(), this->pickPort(), this->_security.get(), true);
+	// Запускаем прогон обмена через прокси с входящим TLS
+	const result_t result = harness.execute(20000);
+	// Проверяем, что прогон не прерван сторожевым таймаутом
+	ASSERT_FALSE(result.timedOut) << "inbound TLS forward exchange timed out";
+	// Проверяем, что обмен с прокси установлен
+	ASSERT_TRUE(result.connected);
+	// Проверяем, что обмен завершён штатно
+	ASSERT_TRUE(result.completed);
+	// Проверяем, что клиентский send() принял запрос целиком
+	EXPECT_GT(result.sendReturn, 0u);
+	// Проверяем, что ответ целевого узла совпал с эталоном пересылки
+	EXPECT_TRUE(result.matched);
+}
+
+/**
+ * @brief Тест рукопожатия h2c поверх входящего TLS
+ *
+ * @details Клиент поднимает TLS к прокси и уже зашифрованными выдаёт преамбулу
+ *          HTTP/2 и пустой SETTINGS; прокси обязан распознать преамбулу после
+ *          расшифрования, ответить собственным SETTINGS и подтвердить SETTINGS
+ *          клиента кадром ACK — все кадры уходят по зашифрованному соединению
+ *
+ */
+TEST_F(HttpProxyTunnelTlsTest, TunnelOverInboundTlsH2Handshake){
+	// Проверяем готовность тестового окружения транспортной безопасности
+	ASSERT_TRUE(this->_security->ready()) << "security environment is not ready";
+	// Создаём интеграционное окружение рукопожатия h2c поверх входящего TLS
+	InboundHarness harness(this->pickPort(), this->pickPort(), this->_security.get(), false, true);
+	// Запускаем прогон рукопожатия поверх входящего TLS
+	const result_t result = harness.execute(20000);
+	// Проверяем, что прогон не прерван сторожевым таймаутом
+	ASSERT_FALSE(result.timedOut) << "inbound TLS h2c handshake timed out";
+	// Проверяем, что обмен с прокси установлен
+	ASSERT_TRUE(result.connected);
+	// Проверяем, что обмен завершён штатно
+	ASSERT_TRUE(result.completed);
+	// Проверяем, что клиентский send() принял преамбулу и SETTINGS
+	EXPECT_GT(result.sendReturn, 0u);
+	// Проверяем, что приняты SETTINGS прокси и подтверждение SETTINGS клиента
 	EXPECT_TRUE(result.matched);
 }

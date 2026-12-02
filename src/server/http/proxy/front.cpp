@@ -17,6 +17,7 @@
  * @copyright Copyright © 2026
  *
  */
+
 /**
  * Подключаем внутренний заголовочный файл модуля
  */
@@ -276,6 +277,18 @@ void awh::server::HttpProxy::Front::message([[maybe_unused]] const string & data
  */
 bool awh::server::HttpProxy::Front::timeout([[maybe_unused]] const event::action_t action) noexcept {
 	// Базовый фронт таймауты соединения не обслуживает
+	return false;
+}
+/**
+ * @brief Метод выдачи заголовков потокового ответа кадрами
+ *
+ * @param peer параметры пира
+ * @param sid  идентификатор потока, ноль для активного потока
+ * @return     результат выдачи заголовков
+ *
+ */
+bool awh::server::HttpProxy::Front::streamHead([[maybe_unused]] peer_t & peer, [[maybe_unused]] const uint32_t sid) noexcept {
+	// Базовый фронт потоковые заголовки кадрами не выдаёт
 	return false;
 }
 /**

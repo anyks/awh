@@ -85,27 +85,6 @@ namespace awh {
 		 * \~
 		 */
 		typedef class __AWH_SHARED_EXPORT__ HttpProxy : public server_t {
-			public:
-				/**
-				 * \~russian
-				 * @brief Тип вышестоящего прокси для исходящих соединений
-				 *
-				 * @details NONE — прямое соединение с целевым узлом; SOCKS5 и HTTP —
-				 *          цепочка через вышестоящий прокси соответствующего протокола.
-				 *
-				 * \~english
-				 * @brief Type of the upstream proxy for outgoing connections
-				 *
-				 * @details NONE — direct connection to the target node; SOCKS5 and HTTP —
-				 *          a chain through an upstream proxy of the corresponding protocol.
-				 *
-				 * \~
-				 */
-				enum class upstream_t : uint8_t {
-					NONE   = 0x00, // Прямое соединение с целевым узлом
-					SOCKS5 = 0x01, // Цепочка через вышестоящий прокси SOCKS5
-					HTTP   = 0x02  // Цепочка через вышестоящий HTTP-прокси
-				};
 			private:
 				/**
 				 * \~russian
@@ -137,6 +116,97 @@ namespace awh {
 				 * \~
 				 */
 				class Http3;
+				/**
+				 * \~russian
+				 * @brief Исполнитель переговоров со звеньями цепочки вышестоящих прокси
+				 *
+				 * \~english
+				 * @brief Executor of the negotiations with the hops of the upstream proxy chain
+				 *
+				 * \~
+				 */
+				class Chain;
+			public:
+				/**
+				 * \~russian
+				 * @brief Тип вышестоящего прокси для исходящих соединений
+				 *
+				 * @details NONE — прямое соединение с целевым узлом; SOCKS5 и HTTP —
+				 *          цепочка через вышестоящий прокси соответствующего протокола.
+				 *
+				 * \~english
+				 * @brief Type of the upstream proxy for outgoing connections
+				 *
+				 * @details NONE — direct connection to the target node; SOCKS5 and HTTP —
+				 *          a chain through an upstream proxy of the corresponding protocol.
+				 *
+				 * \~
+				 */
+				enum class upstream_type_t : uint8_t {
+					NONE   = 0x00, // Прямое соединение с целевым узлом
+					SOCKS5 = 0x01, // Цепочка через вышестоящий прокси SOCKS5
+					HTTP   = 0x02  // Цепочка через вышестоящий HTTP-прокси
+				};
+			public:
+				/**
+				 * \~russian
+				 * @brief Звено цепочки вышестоящих прокси
+				 *
+				 * @details Каждое звено несёт собственные тип, адрес и учётные данные;
+				 *          порядок звеньев в цепочке соответствует порядку прохождения.
+				 *
+				 * \~english
+				 * @brief Hop of the upstream proxy chain
+				 *
+				 * @details Each hop carries its own type, address and credentials;
+				 *          the order of the hops matches the order of traversal.
+				 *
+				 * \~
+				 */
+				typedef struct __AWH_SHARED_EXPORT__ Upstream {
+					// Тип вышестоящего прокси звена
+					upstream_type_t type;
+					// Порт вышестоящего прокси
+					uint16_t port;
+					// Имя узла вышестоящего прокси (FQDN либо литерал IP)
+					string host;
+					// Имя пользователя для авторизации на звене
+					string user;
+					// Пароль для авторизации на звене
+					string pass;
+					/**
+					 * \~russian
+					 * @brief Конструктор
+					 *
+					 * \~english
+					 * @brief Constructor
+					 *
+					 * \~
+					 */
+					explicit Upstream() noexcept;
+					/**
+					 * \~russian
+					 * @brief Конструктор звена цепочки
+					 *
+					 * @param type тип вышестоящего прокси звена
+					 * @param host имя узла вышестоящего прокси
+					 * @param port порт вышестоящего прокси
+					 * @param user имя пользователя для авторизации
+					 * @param pass пароль для авторизации
+					 *
+					 * \~english
+					 * @brief Constructor of a chain hop
+					 *
+					 * @param type upstream proxy type of the hop
+					 * @param host upstream proxy host name
+					 * @param port upstream proxy port
+					 * @param user user name for the authorization
+					 * @param pass password for the authorization
+					 *
+					 * \~
+					 */
+					explicit Upstream(const upstream_type_t type, string_view host, const uint16_t port, string_view user = "", string_view pass = "") noexcept;
+				} upstream_t;
 			private:
 				/**
 				 * \~russian
@@ -239,6 +309,64 @@ namespace awh {
 				} field_t;
 				/**
 				 * \~russian
+				 * @brief Структура контекста обмена текущего запроса
+				 *
+				 * \~english
+				 * @brief Structure of the context of the exchange of the current request
+				 *
+				 * \~
+				 */
+				typedef struct __AWH_SHARED_EXPORT__ TX {
+					// Признак завершения потокового тела запроса
+					bool end;
+					// Признак отправки заголовков потокового запроса целевому узлу
+					bool head;
+					// Накопитель тела потокового запроса до готовности исходящего соединения
+					string body;
+					/**
+					 * \~russian
+					 * @brief Конструктор
+					 *
+					 * \~english
+					 * @brief Constructor
+					 *
+					 * \~
+					 */
+					explicit TX() noexcept;
+				} tx_t;
+				/**
+				 * \~russian
+				 * @brief Структура контекста обмена текущего запроса
+				 *
+				 * \~english
+				 * @brief Structure of the context of the exchange of the current request
+				 *
+				 * \~
+				 */
+				typedef struct __AWH_SHARED_EXPORT__ RX {
+					// Признак завершения потокового тела ответа
+					bool end;
+					// Признак отправки заголовков потокового ответа клиенту
+					bool head;
+					// Признак отправки завершения потокового ответа
+					bool tail;
+					// Накопитель тела потокового ответа до отправки заголовков клиенту
+					string body;
+					// Буфер ранних данных туннеля
+					vector <uint8_t> buffer;
+					/**
+					 * \~russian
+					 * @brief Конструктор
+					 *
+					 * \~english
+					 * @brief Constructor
+					 *
+					 * \~
+					 */
+					explicit RX() noexcept;
+				} rx_t;
+				/**
+				 * \~russian
 				 * @brief Структура состояния одного запроса прокси-сервера
 				 *
 				 * @details Объединяет состояние протокольного модуля HTTP/1.x и исходящего
@@ -255,6 +383,12 @@ namespace awh {
 				 * \~
 				 */
 				typedef struct __AWH_SHARED_EXPORT__ Request {
+					// Контекст исходящего запроса
+					tx_t tx;
+					// Контекст входящего ответа
+					rx_t rx;
+					// Признак запуска обслуживания запроса
+					bool served;
 					// Признак пересылки запроса через вышестоящий HTTP-прокси
 					bool forward;
 					// Признак кадрирования тела ответа вышестоящего прокси механизмом chunked
@@ -273,8 +407,8 @@ namespace awh {
 					http::proxy::server_t::ctx_t ctx;
 					// Трейлеры ответа вышестоящего прокси в проводном представлении
 					string trailers;
-					// Буфер ранних данных туннеля
-					vector <uint8_t> rx;
+					// Исполнитель переговоров со звеньями цепочки вышестоящих прокси
+					unique_ptr <Chain> chain;
 					// Фасад клиента вышестоящего прокси
 					unique_ptr <client_t> upstream;
 					// Объект DNS-резолвера соединения через вышестоящий прокси
@@ -356,6 +490,8 @@ namespace awh {
 							bool tunnel;
 							// Признак приостановки исходящего соединения из-за backpressure
 							bool paused;
+							// Признак chunked-кадрирования тела потокового запроса
+							bool chunked;
 							// Поток получил событие begin
 							bool started;
 							// Поток ожидает безопасного разрушения
@@ -457,10 +593,10 @@ namespace awh {
 				// Объект функций обратного вызова
 				callbacks_t _callbacks;
 			private:
-				// Тип вышестоящего прокси для исходящих соединений (NONE — прямое соединение)
-				upstream_t _upstream;
 				// Объект юнита клиента для исходящих соединений к целевым узлам
 				unit::client_t _client;
+				// Тип вышестоящего прокси для исходящих соединений (NONE — прямое соединение)
+				upstream_type_t _upstream;
 			private:
 				// Хеш-функция схем Digest/HMAC
 				http::auth_t::hash_t _hash;
@@ -481,6 +617,8 @@ namespace awh {
 				// Пароль для авторизации на вышестоящем прокси
 				string _upstreamPass;
 			private:
+				// Звенья цепочки вышестоящих прокси после первого
+				vector <upstream_t> _chain;
 				// Список выведенных из работы клиентов вышестоящих прокси, ожидающих безопасного разрушения
 				vector <request_t> _retired;
 			private:
@@ -528,20 +666,6 @@ namespace awh {
 			private:
 				/**
 				 * \~russian
-				 * @brief Метод настройки протокольного модуля состояния запроса
-				 *
-				 * @param request состояние запроса
-				 *
-				 * \~english
-				 * @brief Method configuring the protocol module of a request state
-				 *
-				 * @param request request state
-				 *
-				 * \~
-				 */
-				void setupRequest(request_t & request) noexcept;
-				/**
-				 * \~russian
 				 * @brief Метод выбора состояния запроса пира или потока
 				 *
 				 * @param peer параметры пира
@@ -558,6 +682,134 @@ namespace awh {
 				 * \~
 				 */
 				request_t & requestState(peer_t & peer, const uint32_t sid = 0) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод постановки потокового фрагмента тела запроса
+				 *
+				 * @param peer   параметры пира
+				 * @param buffer буфер фрагмента тела
+				 * @param size   размер фрагмента тела
+				 * @param end    признак завершения тела
+				 * @return       результат обработки фрагмента
+				 *
+				 * \~english
+				 * @brief Method of the queuing of a streaming request body fragment
+				 *
+				 * @param peer   peer parameters
+				 * @param buffer body fragment buffer
+				 * @param size   body fragment size
+				 * @param end    body completion flag
+				 * @return       fragment processing result
+				 *
+				 * \~
+				 */
+				bool streamRequest(peer_t & peer, const uint32_t sid, const void * buffer, const size_t size, const bool end) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод настройки протокольного модуля состояния запроса
+				 *
+				 * @param request состояние запроса
+				 *
+				 * \~english
+				 * @brief Method configuring the protocol module of a request state
+				 *
+				 * @param request request state
+				 *
+				 * \~
+				 */
+				void setupRequest(request_t & request, const event::id_t eid = 0, const uint32_t sid = 0, const bool stream = false) noexcept;
+			private:
+				/**
+				 * \~russian
+				 * @brief Метод отправки октетов запроса целевому узлу
+				 *
+				 * @param state состояние запроса
+				 * @param data  октеты запроса
+				 *
+				 * \~english
+				 * @brief Method sending request octets to the target node
+				 *
+				 * @param state request state
+				 * @param data  request octets
+				 *
+				 * \~
+				 */
+				void sendOrigin(request_t & state, const string & data) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод завершения потокового обмена ответа
+				 *
+				 * @param eid  идентификатор пира
+				 * @param peer параметры пира
+				 * @param sid  идентификатор потока, ноль для HTTP/1.x
+				 *
+				 * \~english
+				 * @brief Method of the completion of the streaming answer exchange
+				 *
+				 * @param eid  peer identifier
+				 * @param peer peer parameters
+				 * @param sid  stream identifier, zero for HTTP/1.x
+				 *
+				 * \~
+				 */
+				void forwardStream(const event::id_t eid, peer_t & peer, const uint32_t sid) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод выдачи накопленного потокового ответа клиенту
+				 *
+				 * @param eid  идентификатор пира
+				 * @param peer параметры пира
+				 * @return     результат выдачи ответа
+				 *
+				 * \~english
+				 * @brief Method of the sending of the queued streaming answer to the client
+				 *
+				 * @param eid  peer identifier
+				 * @param peer peer parameters
+				 * @return     answer sending result
+				 *
+				 * \~
+				 */
+				bool flushResponse(const event::id_t eid, peer_t & peer, const uint32_t sid = 0) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод постановки потокового фрагмента тела ответа
+				 *
+				 * @param eid    идентификатор пира
+				 * @param peer   параметры пира
+				 * @param buffer буфер фрагмента тела
+				 * @param size   размер фрагмента тела
+				 * @param end    признак завершения тела
+				 * @return       результат обработки фрагмента
+				 *
+				 * \~english
+				 * @brief Method of the queuing of a streaming answer body fragment
+				 *
+				 * @param eid    peer identifier
+				 * @param peer   peer parameters
+				 * @param buffer body fragment buffer
+				 * @param size   body fragment size
+				 * @param end    body completion flag
+				 * @return       fragment processing result
+				 *
+				 * \~
+				 */
+				bool streamResponse(const event::id_t eid, peer_t & peer, const uint32_t sid, const void * buffer, const size_t size, const bool end) noexcept;
+			private:
+				/**
+				 * \~russian
+				 * @brief Метод проверки готовности сетевого сервиса фасада
+				 *
+				 * @return признак рабочего состояния сервиса
+				 *
+				 * \~english
+				 * @brief Method checking the readiness of the network service of the facade
+				 *
+				 * @return working state flag of the service
+				 *
+				 * \~
+				 */
+				bool serving() const noexcept;
 			private:
 				/**
 				 * \~russian
@@ -720,6 +972,38 @@ namespace awh {
 				 * \~
 				 */
 				bool timeout(const event::id_t eid, const event::action_t action, const uint32_t delay, void * ctx) noexcept;
+			private:
+				/**
+				 * \~russian
+				 * @brief Метод продвижения переговоров со звеньями цепочки вышестоящих прокси
+				 *
+				 * @details Стартует переговоры со следующим звеном (buffer = nullptr)
+				 *          либо скармливает им данные ответа текущего звена; по завершении
+				 *          цепочки продолжает обслуживание запроса, при отказе — выдаёт 502.
+				 *
+				 * @param eid    идентификатор пира
+				 * @param peer   параметры пира
+				 * @param sid    идентификатор потока HTTP/2, ноль для HTTP/1.x
+				 * @param buffer буфер данных ответа звена (nullptr — старт переговоров)
+				 * @param size   размер данных ответа звена
+				 *
+				 * \~english
+				 * @brief Method advancing the negotiations with the upstream proxy chain hops
+				 *
+				 * @details Starts the negotiations with the next hop (buffer = nullptr)
+				 *          or feeds them with the answer data of the current hop; after
+				 *          the chain completes it resumes the request servicing, on
+				 *          a failure it answers 502.
+				 *
+				 * @param eid    peer identifier
+				 * @param peer   peer parameters
+				 * @param sid    HTTP/2 stream identifier, zero for HTTP/1.x
+				 * @param buffer answer data buffer of the hop (nullptr — to start the negotiations)
+				 * @param size   size of the answer data of the hop
+				 *
+				 * \~
+				 */
+				void runChain(const event::id_t eid, peer_t & peer, const uint32_t sid, const uint8_t * buffer, const size_t size) noexcept;
 			private:
 				/**
 				 * \~russian
@@ -1060,6 +1344,29 @@ namespace awh {
 				void accept(const event::id_t eid, const event::id_t cid) noexcept;
 				/**
 				 * \~russian
+				 * @brief Метод приёма клиента без транспортного шифрования либо после рукопожатия TLS
+				 *
+				 * @details Регистрирует пира, настраивает протокольный модуль и выдаёт
+				 *          потребителю событие разрешения подключения
+				 *
+				 * @param eid идентификатор сервера
+				 * @param cid идентификатор клиента
+				 *
+				 * \~english
+				 * @brief Method of accepting a client without transport encryption or after the TLS handshake
+				 *
+				 * @details Registers the peer, sets up the protocol module and issues
+				 *          the connection acceptance event to the consumer
+				 *
+				 * @param eid server identifier
+				 * @param cid client identifier
+				 *
+				 * \~
+				 */
+				void acceptClient(const event::id_t eid, const event::id_t cid) noexcept;
+			private:
+				/**
+				 * \~russian
 				 * @brief Метод обработки событий изменения состояния сервера
 				 *
 				 * @param eid    идентификатор клиента
@@ -1076,6 +1383,64 @@ namespace awh {
 				 * \~
 				 */
 				void state(const event::id_t eid, const event::status_t status, void * ctx) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод отправки октетов клиенту с учётом входящего транспортного шифрования
+				 *
+				 * @details При активном TLS октеты шифруются, а шифротекст уходит в сокет
+				 *          через событие шифрования TLS; без TLS октеты отправляются напрямую
+				 *
+				 * @param eid    идентификатор клиента
+				 * @param buffer буфер данных для отправки
+				 * @param size   размер данных для отправки
+				 * @return       количество отправленных данных
+				 *
+				 * \~english
+				 * @brief Method of sending the octets to a client taking the incoming transport encryption into account
+				 *
+				 * @details With the active TLS the octets are encrypted and the ciphertext
+				 *          goes to the socket through the TLS encryption event; without TLS
+				 *          the octets are sent directly
+				 *
+				 * @param eid    client identifier
+				 * @param buffer data buffer for the sending
+				 * @param size   size of the data for the sending
+				 * @return       amount of the sent data
+				 *
+				 * \~
+				 */
+				size_t sendWire(const event::id_t eid, const void * buffer, const size_t size) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод разбора открытых октетов клиента
+				 *
+				 * @details Обслуживает октеты, уже прошедшие транспортный уровень:
+				 *          без TLS это данные сетевого движка, при TLS — расшифрованные
+				 *          событием дешифрования половины, и повторное дешифрование
+				 *          здесь не выполняется
+				 *
+				 * @param eid    идентификатор клиента
+				 * @param buffer буфер открытых данных клиента
+				 * @param size   размер открытых данных клиента
+				 * @param ctx    промежуточный контекст для передачи в функцию обратного вызова
+				 *
+				 * \~english
+				 * @brief Method of parsing the plaintext octets of a client
+				 *
+				 * @details Serves the octets that have already passed the transport layer:
+				 *          without TLS these are the network engine data, with TLS they are
+				 *          decrypted by the decryption event, and the repeated decryption
+				 *          is not performed here
+				 *
+				 * @param eid    client identifier
+				 * @param buffer plaintext client data buffer
+				 * @param size   plaintext client data size
+				 * @param ctx    intermediate context for passing into the callback function
+				 *
+				 * \~
+				 */
+				void readPlain(const event::id_t eid, const uint8_t * buffer, const size_t size, void * ctx) noexcept;
+			private:
 				/**
 				 * \~russian
 				 * @brief Метод обработки событий получения данных сервером
@@ -1116,6 +1481,77 @@ namespace awh {
 				 * \~
 				 */
 				void read(const event::id_t eid, peer_t & peer, const uint8_t * buffer, const size_t size, const uint32_t sid = 0) noexcept;
+			private:
+				/**
+				 * \~russian
+				 * @brief Метод проверки активного входящего транспортного шифрования пира
+				 *
+				 * @param eid идентификатор клиента
+				 * @return    результат проверки
+				 *
+				 * \~english
+				 * @brief Method checking the active incoming transport encryption of a peer
+				 *
+				 * @param eid client identifier
+				 * @return    check result
+				 *
+				 * \~
+				 */
+				bool activeTLS(const event::id_t eid) const noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод обработки событий состояния транспортного шифрования TLS
+				 *
+				 * @details После рукопожатия клиент принимается обычным путём фасада,
+				 *          при отказе либо разрушении транспорта клиент уничтожается
+				 *
+				 * @param id    идентификатор транспортного уровня TLS
+				 * @param eid   идентификатор клиента
+				 * @param state состояние транспортного уровня TLS
+				 *
+				 * \~english
+				 * @brief Method processing the events of the TLS transport state
+				 *
+				 * @details After the handshake the client is accepted by the usual facade path,
+				 *          on a failure or transport destruction the client is destroyed
+				 *
+				 * @param id    TLS transport identifier
+				 * @param eid   client identifier
+				 * @param state TLS transport state
+				 *
+				 * \~
+				 */
+				void stateTLS(const tls::coder::id_t id, const event::id_t eid, const tls::coder::state_t state) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод обработки событий шифрования/дешифрования транспортного уровня TLS
+				 *
+				 * @details Расшифрованные октеты клиента уходят в обычный разбор фасада,
+				 *          шифротекст ответа накапливается и выдаётся сетевому движку
+				 *
+				 * @param id     идентификатор транспортного уровня TLS
+				 * @param eid    идентификатор клиента
+				 * @param event  тип события TLS
+				 * @param buffer буфер данных события TLS
+				 * @param size   размер данных события TLS
+				 * @param ctx    промежуточный контекст для передачи в функцию обратного вызова
+				 *
+				 * \~english
+				 * @brief Method processing the events of the TLS transport encryption/decryption
+				 *
+				 * @details The decrypted client octets go to the usual facade parsing,
+				 *          the answer ciphertext is accumulated and given out to the network engine
+				 *
+				 * @param id     TLS transport identifier
+				 * @param eid    client identifier
+				 * @param event  TLS event type
+				 * @param buffer TLS event data buffer
+				 * @param size   TLS event data size
+				 * @param ctx    intermediate context for passing into the callback function
+				 *
+				 * \~
+				 */
+				void processTLS(const tls::coder::id_t id, const event::id_t eid, const tls::coder::event_t event, const uint8_t * buffer, const size_t size, void * ctx) noexcept;
 			private:
 				/**
 				 * \~russian
@@ -1407,22 +1843,6 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Метод получения адреса хоста целевой машины пира
-				 *
-				 * @param eid идентификатор события пира
-				 * @return    адрес хоста целевой машины
-				 *
-				 * \~english
-				 * @brief Method obtaining the host address of the target machine of a peer
-				 *
-				 * @param eid peer event identifier
-				 * @return    host address of the target machine
-				 *
-				 * \~
-				 */
-				string getTarget(const event::id_t eid) const noexcept;
-				/**
-				 * \~russian
 				 * @brief Метод получения порта удалённого узла пира
 				 *
 				 * @param eid идентификатор события пира
@@ -1437,6 +1857,23 @@ namespace awh {
 				 * \~
 				 */
 				uint16_t getTargetPort(const event::id_t eid) const noexcept;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод получения адреса хоста целевой машины пира
+				 *
+				 * @param eid идентификатор события пира
+				 * @return    адрес хоста целевой машины
+				 *
+				 * \~english
+				 * @brief Method obtaining the host address of the target machine of a peer
+				 *
+				 * @param eid peer event identifier
+				 * @return    host address of the target machine
+				 *
+				 * \~
+				 */
+				string getTarget(const event::id_t eid) const noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод получения адреса хоста целевой машины пира
@@ -1525,6 +1962,33 @@ namespace awh {
 				 * \~
 				 */
 				void upstreamUser(string_view user, string_view pass) noexcept;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод установки цепочки вышестоящих прокси
+				 *
+				 * @details Звенья проходятся в порядке перечисления, каждое звено
+				 *          несёт собственные тип и учётные данные; пустая цепочка
+				 *          либо цепочка с первым звеном NONE возвращает прямые соединения.
+				 *          Учётные данные первого звена дублируют upstreamUser() при
+				 *          его вызове после установки цепочки.
+				 *
+				 * @param hops звенья цепочки в порядке прохождения
+				 * @return     результат установки
+				 *
+				 * \~english
+				 * @brief Method setting the upstream proxy chain
+				 *
+				 * @details The hops are traversed in the listed order, each hop carries
+				 *          its own type and credentials; an empty chain or a chain with
+				 *          the first hop NONE restores the direct connections.
+				 *
+				 * @param hops chain hops in the order of traversal
+				 * @return     setting result
+				 *
+				 * \~
+				 */
+				bool upstream(const vector <upstream_t> & hops) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод установки вышестоящего прокси для исходящих соединений
@@ -1552,7 +2016,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				bool upstream(const upstream_t type, string_view host, const uint16_t port) noexcept;
+				bool upstream(const upstream_type_t type, string_view host, const uint16_t port) noexcept;
 			public:
 				/**
 				 * \~russian

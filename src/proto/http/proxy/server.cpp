@@ -602,6 +602,101 @@ void awh::http::proxy::Server::surface(ctx_t & ctx) noexcept {
 	ctx.methodName = ::move(request.methodName);
 }
 /**
+ * @brief Метод сборки заголовков пересылаемого запроса
+ *
+ * @param ctx объект контекста с параметрами запроса клиента
+ * @return    контейнер заголовков пересылаемого запроса
+ *
+ */
+awh::http::headers_t awh::http::proxy::Server::requestHeaders(ctx_t & ctx) noexcept {
+	// Цель запроса к целевому узлу в origin-form
+	string target = ctx.uri;
+	// Если цель запроса задана в absolute-form
+	if((target.size() >= 7) && ::__awh_iequals__(string_view(target.data(), 7), "http://")){
+		// Позиция первого символа пути в цели запроса
+		const size_t end = target.find('/', 7);
+		// Переписываем цель в origin-form (путь и запрос, либо корень)
+		target = ((end == string::npos) ? string("/") : target.substr(end));
+	}
+	// Объект провайдера пересылаемого запроса
+	auto provider = make_unique <request_t> (version_t::HTTP1_1, ctx.method, target);
+	// Если метод запроса не распознан парсером
+	if(ctx.method == method_t::UNKNOWN)
+		// Устанавливаем оригинальное написание метода
+		provider->methodName = ctx.methodName;
+	// Контейнер заголовков пересылаемого запроса
+	headers_t headers(::move(provider));
+	// Токены заголовков, названных заголовком Connection запроса клиента
+	vector <string_view> nominated;
+	/**
+	 * Собираем токены заголовка Connection запроса клиента
+	 */
+	for(const auto & field : ctx.headers){
+		// Если заголовок является заголовком Connection
+		if(::__awh_iequals__(field.first, "connection"))
+			// Собираем токены значения заголовка
+			::__awh_connection_tokens__(field.second, nominated);
+	}
+	// Флаг наличия заголовка Host в запросе клиента
+	bool hasHost = false;
+	// Значение заголовка Host запроса клиента
+	string hostHeader = "";
+	/**
+	 * Копируем заголовки запроса клиента, исключая не пересылаемые
+	 */
+	for(const auto & field : ctx.headers){
+		// Если запрос требует переключения протокола — заголовки Connection и Upgrade пересылаются дословно
+		if(ctx.upgrade && (::__awh_iequals__(field.first, "connection") || ::__awh_iequals__(field.first, "upgrade"))){
+			// Добавляем заголовок переключения протокола
+			headers.emplace(field.first, field.second, headers_t::mode_t::APPEND);
+			// Переходим к следующему заголовку
+			continue;
+		}
+		// Если заголовок не пересылается через прокси
+		if(::__awh_hop_by_hop__(field.first) || ::__awh_nominated__(field.first, nominated))
+			// Переходим к следующему заголовку
+			continue;
+		// Если заголовок является учётными данными на прокси
+		if(::__awh_iequals__(field.first, "proxy-authorization") || ::__awh_iequals__(field.first, "proxy-connection"))
+			// Переходим к следующему заголовку
+			continue;
+		// Если заголовок объявляет ожидание 100 Continue (прокси обслужил его самостоятельно)
+		if(::__awh_iequals__(field.first, "expect"))
+			// Переходим к следующему заголовку
+			continue;
+		// Если заголовок является заголовком Host
+		if(::__awh_iequals__(field.first, "host")){
+			// Помечаем наличие заголовка Host
+			hasHost = true;
+			// Сохраняем значение заголовка Host
+			hostHeader = field.second;
+			// Переходим к следующему заголовку
+			continue;
+		}
+		// Добавляем заголовок запроса клиента
+		headers.emplace(field.first, field.second, headers_t::mode_t::APPEND);
+	}
+	// Если запрос клиента не содержит заголовка Host
+	if(!hasHost){
+		// Формируем authority адресата для заголовка Host
+		hostHeader = ctx.host;
+		// Если порт адресата отличен от порта HTTP по умолчанию
+		if((ctx.port != 0) && (ctx.port != 80))
+			// Добавляем порт к authority заголовка Host
+			hostHeader += (":" + ::to_string(ctx.port));
+	}
+	// Добавляем заголовок Host по адресату запроса
+	headers.emplace("Host", hostHeader);
+	// Добавляем заголовок Via с отметкой о прохождении через прокси
+	headers.emplace("Via", "1.1 awh");
+	// Если запрос не требует переключения протокола — закрываем соединение с целевым узлом после ответа
+	if(!ctx.upgrade)
+		// Управляем соединением с целевым узлом: закрываем его после ответа
+		headers.emplace("Connection", "close");
+	// Возвращаем контейнер заголовков пересылаемого запроса
+	return headers;
+}
+/**
  * @brief Метод обработки провайдера разобранного запроса клиента
  *
  * @param id       идентификатор потока
@@ -617,6 +712,10 @@ bool awh::http::proxy::Server::requestProvider(const uint32_t, const provider_t 
 		return true;
 	// Устанавливаем признак потоковой передачи тела запроса
 	this->_streamingRequest = (this->_streaming && this->_requestBody && !end);
+	// Сбрасываем признаки ранней постановки потокового запроса
+	this->_streamingHead = false;
+	// Сбрасываем признак ранней постановки потокового запроса
+	this->_streamingQueued = false;
 	// Сбрасываем признак завершения потоковой передачи тела запроса
 	this->_streamingRequestCompleted = false;
 	// Получаем объект провайдера запроса клиента
@@ -673,6 +772,10 @@ bool awh::http::proxy::Server::requestPhase(const uint32_t, const parser_t::phas
 	if((phase == parser_t::phase_t::END) && (part == parser_t::part_t::HEADERS) && this->_expectContinue)
 		// Отмечаем необходимость выдачи промежуточного ответа 100 Continue
 		this->_continuePending = true;
+	// Если завершён блок заголовков потокового запроса — разрешаем раннюю постановку
+	if(this->_streamingRequest && (phase == parser_t::phase_t::END) && (part == parser_t::part_t::HEADERS))
+		// Помечаем готовность заголовков потокового запроса к ранней постановке
+		this->_streamingHead = true;
 	// Если завершено потоковое тело запроса без собственного признака завершения
 	if(this->_streamingRequest && (phase == parser_t::phase_t::END) &&
 	 ((part == parser_t::part_t::BODY) || (part == parser_t::part_t::NONE)) && !this->_streamingRequestCompleted){
@@ -945,16 +1048,6 @@ string_view awh::http::proxy::Server::error() const noexcept {
 	return this->_rx.errorName();
 }
 /**
- * @brief Метод установки лимитов безопасности парсеров модуля
- *
- */
-void awh::http::proxy::Server::limits(const parser_http_t::limits_t & limits) noexcept {
-	// Применяем лимиты безопасности к парсеру запросов клиента
-	this->_rx.limits(limits);
-	// Применяем лимиты безопасности к парсеру ответов целевого узла
-	this->_originRx.limits(limits);
-}
-/**
  * @brief Метод освобождения отправленных байтов ответа
  *
  * @param size число отправленных байтов
@@ -963,6 +1056,16 @@ void awh::http::proxy::Server::limits(const parser_http_t::limits_t & limits) no
 void awh::http::proxy::Server::consume(const size_t size) noexcept {
 	// Освобождаем отправленные байты ответа отправителя
 	this->_tx.consumePending(size);
+}
+/**
+ * @brief Метод установки лимитов безопасности парсеров модуля
+ *
+ */
+void awh::http::proxy::Server::limits(const parser_http_t::limits_t & limits) noexcept {
+	// Применяем лимиты безопасности к парсеру запросов клиента
+	this->_rx.limits(limits);
+	// Применяем лимиты безопасности к парсеру ответов целевого узла
+	this->_originRx.limits(limits);
 }
 /**
  * @brief Метод установки области авторизации (realm)
@@ -1197,10 +1300,10 @@ void awh::http::proxy::Server::eofResponse(ctx_t & ctx) noexcept {
  *
  */
 bool awh::http::proxy::Server::switchProtocol(ctx_t & ctx) noexcept {
-	// Контейнер заголовков ответа переключения протокола
-	headers_t fields(make_unique <response_t> (version_t::HTTP1_1, 101, string(::__awh_reason__(101))));
 	// Флаг наличия заголовка даты в ответе узла
 	bool hasDate = false;
+	// Контейнер заголовков ответа переключения протокола
+	headers_t fields(make_unique <response_t> (version_t::HTTP1_1, 101, string(::__awh_reason__(101))));
 	/**
 	 * Копируем заголовки ответа узла, сохраняя заголовки переключения протокола
 	 */
@@ -1238,27 +1341,69 @@ bool awh::http::proxy::Server::switchProtocol(ctx_t & ctx) noexcept {
 	return true;
 }
 /**
- * @brief Метод сборки промежуточного ответа 100 Continue
+ * @brief Метод сборки заголовков пересылаемого запроса
  *
- * @param ctx объект контекста для установки параметров сообщения
- * @return    результат сборки ответа
+ * @param ctx  объект контекста с параметрами запроса клиента
+ * @param wire ссылка на строку для приёма собранных байтов заголовков
+ * @return     результат сборки заголовков
  *
  */
-bool awh::http::proxy::Server::continueResponse(ctx_t & ctx) noexcept {
-	// Контейнер заголовков промежуточного ответа
-	headers_t fields(make_unique <response_t> (version_t::HTTP1_1, 100, string(::__awh_reason__(100))));
-	// Устанавливаем метод запроса для кадрирования ответа
-	this->_tx.method(ctx.method);
-	// Готовим отправитель к сборке ответа
-	this->_tx.resetSender();
-	// Отправляем блок заголовков промежуточного ответа без тела
-	this->_tx.sendHeaders(fields, true);
-	// Если исходящий буфер пуст
-	if(this->_tx.pending().empty())
-		// Ответ не собран
+bool awh::http::proxy::Server::forwardHead(ctx_t & ctx, string & wire) noexcept {
+	// Потоковая передача тела запроса должна быть активна
+	if(!this->_streamingRequest)
+		// Возвращаем отрицательный результат
 		return false;
-	// Ответ собран
-	return true;
+	// Признак chunked-кадрирования тела запроса клиента
+	bool chunked = false;
+	// Признак объявленной длины тела запроса клиента
+	bool lengthSeen = false;
+	// Объявленная длина тела запроса клиента
+	string lengthValue = "";
+	/**
+	 * Ищем объявление кадрирования тела в заголовках клиента
+	 */
+	for(const auto & field : ctx.headers){
+		// Если заголовок объявляет chunked-кадрирование
+		if(::__awh_iequals__(field.first, "transfer-encoding") && (field.second.find("chunked") != string::npos))
+			// Помечаем chunked-кадрирование тела
+			chunked = true;
+		// Если заголовок объявляет длину тела
+		else if(::__awh_iequals__(field.first, "content-length")) {
+			// Помечаем наличие объявленной длины тела
+			lengthSeen = true;
+			// Запоминаем объявленную длину тела
+			lengthValue = field.second;
+		}
+	}
+	// Собираем заголовки пересылаемого запроса
+	headers_t headers = this->requestHeaders(ctx);
+	// Переносим chunked-кадрирование в запрос к целевому узлу
+	if(chunked)
+		// Объявляем chunked-кадрирование пересылаемого тела
+		headers.emplace("Transfer-Encoding", "chunked");
+	// Иначе переносим объявленную длину тела в запрос к целевому узлу
+	else if(lengthSeen)
+		// Объявляем длину пересылаемого тела
+		headers.emplace("Content-Length", lengthValue);
+	// Устанавливаем метод запроса для кадрирования тела
+	this->_originTx.method(ctx.method);
+	// Готовим отправитель к сборке заголовков
+	this->_originTx.resetSender();
+	// Отправляем блок заголовков без завершения сообщения
+	this->_originTx.sendHeaders(headers, false);
+	// Извлекаем готовые октеты заголовков
+	const auto & pending = this->_originTx.pending();
+	/**
+	 * Если октеты заголовков сформированы
+	 */
+	if(!pending.empty()){
+		// Сохраняем сформированные октеты заголовков
+		wire.assign(pending.data(), pending.size());
+		// Освобождаем исходящий буфер отправителя
+		this->_originTx.consumePending(wire.size());
+	}
+	// Возвращаем результат сборки заголовков
+	return !wire.empty();
 }
 /**
  * @brief Метод сборки пересылаемого запроса к целевому узлу в origin-form
@@ -1269,90 +1414,8 @@ bool awh::http::proxy::Server::continueResponse(ctx_t & ctx) noexcept {
  *
  */
 bool awh::http::proxy::Server::forwardRequest(ctx_t & ctx, string & wire) noexcept {
-	// Цель запроса к целевому узлу в origin-form
-	string target = ctx.uri;
-	// Если цель запроса задана в absolute-form
-	if((target.size() >= 7) && ::__awh_iequals__(string_view(target.data(), 7), "http://")){
-		// Позиция первого символа пути в цели запроса
-		const size_t end = target.find('/', 7);
-		// Переписываем цель в origin-form (путь и запрос, либо корень)
-		target = ((end == string::npos) ? string("/") : target.substr(end));
-	}
-	// Объект провайдера пересылаемого запроса
-	auto provider = make_unique <request_t> (version_t::HTTP1_1, ctx.method, target);
-	// Если метод запроса не распознан парсером
-	if(ctx.method == method_t::UNKNOWN)
-		// Устанавливаем оригинальное написание метода
-		provider->methodName = ctx.methodName;
-	// Контейнер заголовков пересылаемого запроса
-	headers_t headers(::move(provider));
-	// Токены заголовков, названных заголовком Connection запроса клиента
-	vector <string_view> nominated;
-	/**
-	 * Собираем токены заголовка Connection запроса клиента
-	 */
-	for(const auto & field : ctx.headers){
-		// Если заголовок является заголовком Connection
-		if(::__awh_iequals__(field.first, "connection"))
-			// Собираем токены значения заголовка
-			::__awh_connection_tokens__(field.second, nominated);
-	}
-	// Флаг наличия заголовка Host в запросе клиента
-	bool hasHost = false;
-	// Значение заголовка Host запроса клиента
-	string hostHeader = "";
-	/**
-	 * Копируем заголовки запроса клиента, исключая не пересылаемые
-	 */
-	for(const auto & field : ctx.headers){
-		// Если запрос требует переключения протокола — заголовки Connection и Upgrade пересылаются дословно
-		if(ctx.upgrade && (::__awh_iequals__(field.first, "connection") || ::__awh_iequals__(field.first, "upgrade"))){
-			// Добавляем заголовок переключения протокола
-			headers.emplace(field.first, field.second, headers_t::mode_t::APPEND);
-			// Переходим к следующему заголовку
-			continue;
-		}
-		// Если заголовок не пересылается через прокси
-		if(::__awh_hop_by_hop__(field.first) || ::__awh_nominated__(field.first, nominated))
-			// Переходим к следующему заголовку
-			continue;
-		// Если заголовок является учётными данными на прокси
-		if(::__awh_iequals__(field.first, "proxy-authorization") || ::__awh_iequals__(field.first, "proxy-connection"))
-			// Переходим к следующему заголовку
-			continue;
-		// Если заголовок объявляет ожидание 100 Continue (прокси обслужил его самостоятельно)
-		if(::__awh_iequals__(field.first, "expect"))
-			// Переходим к следующему заголовку
-			continue;
-		// Если заголовок является заголовком Host
-		if(::__awh_iequals__(field.first, "host")){
-			// Сохраняем значение заголовка Host
-			hostHeader = field.second;
-			// Помечаем наличие заголовка Host
-			hasHost = true;
-			// Переходим к следующему заголовку
-			continue;
-		}
-		// Добавляем заголовок запроса клиента
-		headers.emplace(field.first, field.second, headers_t::mode_t::APPEND);
-	}
-	// Если запрос клиента не содержит заголовка Host
-	if(!hasHost){
-		// Формируем authority адресата для заголовка Host
-		hostHeader = ctx.host;
-		// Если порт адресата отличен от порта HTTP по умолчанию
-		if((ctx.port != 0) && (ctx.port != 80))
-			// Добавляем порт к authority заголовка Host
-			hostHeader += (":" + ::to_string(ctx.port));
-	}
-	// Добавляем заголовок Host по адресату запроса
-	headers.emplace("Host", hostHeader);
-	// Добавляем заголовок Via с отметкой о прохождении через прокси
-	headers.emplace("Via", "1.1 awh");
-	// Если запрос не требует переключения протокола — закрываем соединение с целевым узлом после ответа
-	if(!ctx.upgrade)
-		// Управляем соединением с целевым узлом: закрываем его после ответа
-		headers.emplace("Connection", "close");
+	// Собираем заголовки пересылаемого запроса
+	headers_t headers = this->requestHeaders(ctx);
 	// Устанавливаем метод запроса для кадрирования тела
 	this->_originTx.method(ctx.method);
 	// Готовим отправитель к сборке запроса
@@ -1399,6 +1462,356 @@ bool awh::http::proxy::Server::forwardRequest(ctx_t & ctx, string & wire) noexce
 	// Освобождаем исходящий буфер отправителя
 	this->_originTx.consumePending(wire.size());
 	// Запрос собран
+	return true;
+}
+/**
+ * @brief Метод сборки завершения пересылаемого запроса
+ *
+ * @param trailers трейлеры запроса клиента
+ * @param wire     ссылка на строку для приёма собранных октетов
+ * @return         результат сборки завершения
+ *
+ */
+bool awh::http::proxy::Server::forwardTail(const fields_t & trailers, string & wire) noexcept {
+	// Потоковая передача тела запроса должна быть активна
+	if(!this->_streamingRequest)
+		// Возвращаем отрицательный результат
+		return false;
+	// Если у запроса клиента есть трейлеры — выдаём завершающий блок трейлеров
+	if(!trailers.empty()){
+		// Контейнер трейлеров пересылаемого запроса
+		headers_t fields;
+		/**
+		 * Копируем трейлеры запроса клиента
+		 */
+		for(const auto & field : trailers)
+			// Добавляем трейлер запроса клиента
+			fields.emplace(field.first, field.second, headers_t::mode_t::APPEND);
+		// Отправляем блок трейлеров, завершающий тело сообщения
+		this->_originTx.sendHeaders(fields, true);
+	// Иначе закрываем тело запроса без трейлеров
+	} else
+		// Завершаем тело запроса
+		this->_originTx.sendData(nullptr, 0, true);
+	// Извлекаем готовые октеты завершения
+	const auto & pending = this->_originTx.pending();
+	/**
+	 * Если октеты завершения сформированы
+	 */
+	if(!pending.empty()){
+		// Сохраняем сформированные октеты завершения
+		wire.assign(pending.data(), pending.size());
+		// Освобождаем исходящий буфер отправителя
+		this->_originTx.consumePending(wire.size());
+	}
+	// Возвращаем положительный результат
+	return true;
+}
+/**
+ * @brief Метод сборки фрагмента тела пересылаемого запроса
+ *
+ * @param buffer буфер фрагмента тела
+ * @param size   размер фрагмента тела
+ * @param wire   ссылка на строку для приёма собранных октетов
+ * @return       результат сборки фрагмента
+ *
+ */
+bool awh::http::proxy::Server::forwardChunk(const void * buffer, const size_t size, string & wire) noexcept {
+	// Потоковая передача тела запроса должна быть активна
+	if(!this->_streamingRequest)
+		// Возвращаем отрицательный результат
+		return false;
+	// Пустой указатель при непустом размере недопустим
+	if((buffer == nullptr) && (size > 0))
+		// Возвращаем отрицательный результат
+		return false;
+	/**
+	 * Если фрагмент тела не пустой — передаём его отправителю без завершения сообщения
+	 */
+	if(size > 0){
+		// Смещение переданной части фрагмента
+		size_t offset = 0;
+		/**
+		 * Передаём фрагмент до полного приёма отправителем
+		 */
+		while(offset < size){
+			// Число принятых отправителем октетов
+			const size_t sent = this->_originTx.sendData((static_cast <const uint8_t *> (buffer) + offset), (size - offset), false);
+			// Если отправитель не принял данных — прекращаем передачу
+			if(sent == 0)
+				// Возвращаем отрицательный результат
+				return false;
+			// Продвигаем смещение переданной части
+			offset += sent;
+			// Извлекаем готовые октеты очередной части
+			const auto & pending = this->_originTx.pending();
+			/**
+			 * Если октеты части сформированы — дописываем их в результат
+			 */
+			if(!pending.empty()){
+				// Дописываем сформированные октеты части
+				wire.append(pending.data(), pending.size());
+				// Освобождаем исходящий буфер отправителя
+				this->_originTx.consumePending(pending.size());
+			}
+		}
+	}
+	// Извлекаем готовые октеты фрагмента
+	const auto & pending = this->_originTx.pending();
+	/**
+	 * Если октеты фрагмента сформированы
+	 */
+	if(!pending.empty()){
+		// Сохраняем сформированные октеты фрагмента
+		wire.assign(pending.data(), pending.size());
+		// Освобождаем исходящий буфер отправителя
+		this->_originTx.consumePending(wire.size());
+	}
+	// Возвращаем положительный результат
+	return true;
+}
+/**
+ * @brief Метод завершения потокового обмена ответа
+ *
+ * @param ctx объект контекста обмена
+ * @return    результат завершения обмена
+ *
+ */
+bool awh::http::proxy::Server::streamComplete(ctx_t & ctx) noexcept {
+	// Устанавливаем код состояния пересылаемого ответа
+	ctx.code = this->_respCode;
+	// Если соединение сохраняется
+	if(ctx.keepAlive){
+		// Устанавливаем состояние ожидания нового запроса
+		ctx.state = state_t::NONE;
+		// Если очередь конвейера не пуста — выдаём следующий запрос
+		if(!this->_queue.empty())
+			// Выдаём голову очереди конвейера в контекст
+			this->surface(ctx);
+	// Соединение подлежит закрытию
+	} else ctx.state = state_t::BROKEN;
+	// Обмен завершён
+	return true;
+}
+/**
+ * @brief Метод сборки промежуточного ответа 100 Continue
+ *
+ * @param ctx объект контекста для установки параметров сообщения
+ * @return    результат сборки ответа
+ *
+ */
+bool awh::http::proxy::Server::continueResponse(ctx_t & ctx) noexcept {
+	// Контейнер заголовков промежуточного ответа
+	headers_t fields(make_unique <response_t> (version_t::HTTP1_1, 100, string(::__awh_reason__(100))));
+	// Устанавливаем метод запроса для кадрирования ответа
+	this->_tx.method(ctx.method);
+	// Готовим отправитель к сборке ответа
+	this->_tx.resetSender();
+	// Отправляем блок заголовков промежуточного ответа без тела
+	this->_tx.sendHeaders(fields, true);
+	// Если исходящий буфер пуст
+	if(this->_tx.pending().empty())
+		// Ответ не собран
+		return false;
+	// Ответ собран
+	return true;
+}
+/**
+ * @brief Метод сборки заголовков пересылаемого ответа
+ *
+ * @param ctx  объект контекста обмена
+ * @param wire ссылка на строку для приёма собранных байтов заголовков
+ * @return     результат сборки заголовков ответа
+ *
+ */
+bool awh::http::proxy::Server::responseHead(ctx_t & ctx, string & wire) noexcept {
+	// Потоковая передача тела ответа должна быть активна
+	if(!this->_streamingResponse)
+		// Возвращаем отрицательный результат
+		return false;
+	// Токены заголовков, названных заголовком Connection ответа узла
+	vector <string_view> nominated;
+	// Контейнер заголовков пересылаемого ответа
+	headers_t fields(make_unique <response_t> (version_t::HTTP1_1, this->_respCode, string(::__awh_reason__(this->_respCode))));
+	/**
+	 * Собираем токены заголовка Connection ответа целевого узла
+	 */
+	for(const auto & field : this->_respFields){
+		// Если заголовок является заголовком Connection
+		if(::__awh_iequals__(field.first, "connection"))
+			// Собираем токены значения заголовка
+			::__awh_connection_tokens__(field.second, nominated);
+	}
+	// Флаг наличия заголовка даты в ответе узла
+	bool hasDate = false;
+	// Признак объявленной длины тела ответа узла
+	bool lengthSeen = false;
+	// Объявленная длина тела ответа узла
+	string lengthValue = "";
+	/**
+	 * Копируем заголовки ответа узла, исключая не пересылаемые
+	 */
+	for(const auto & field : this->_respFields){
+		/**
+		 * Если заголовок объявляет длину тела ответа узла
+		 */
+		if(::__awh_iequals__(field.first, "content-length")){
+			// Помечаем наличие объявленной длины тела
+			lengthSeen = true;
+			// Запоминаем объявленную длину тела
+			lengthValue = field.second;
+		}
+		// Если заголовок не пересылается через прокси
+		if(::__awh_hop_by_hop__(field.first) || ::__awh_nominated__(field.first, nominated))
+			// Переходим к следующему заголовку
+			continue;
+		// Если заголовок является заголовком даты
+		if(::__awh_iequals__(field.first, "date"))
+			// Помечаем наличие заголовка даты
+			hasDate = true;
+		// Добавляем заголовок ответа узла
+		fields.emplace(field.first, field.second, headers_t::mode_t::APPEND);
+	}
+	// Если ответ узла не содержит заголовка даты
+	if(!hasDate)
+		// Добавляем обязательный заголовок даты ответа
+		fields.emplace("Date", ::__awh_http_date__());
+	// Если клиент работает по HTTP/1.0 — тело ограничивается закрытием соединения
+	if(ctx.version == version_t::HTTP1_0)
+		// Закрываем соединение после потокового тела ответа
+		fields.emplace("Connection", "close");
+	// Если длина тела ответа известна — объявляем её для потоковой выдачи
+	else if(lengthSeen)
+		// Объявляем длину потокового тела ответа
+		fields.emplace("Content-Length", lengthValue);
+	// Иначе объявляем chunked-кадрирование потокового тела ответа
+	else
+		// Объявляем chunked-кадрирование потокового тела ответа
+		fields.emplace("Transfer-Encoding", "chunked");
+	// Устанавливаем метод запроса для кадрирования тела ответа
+	this->_tx.method(ctx.method);
+	// Готовим отправитель к сборке заголовков ответа
+	this->_tx.resetSender();
+	// Отправляем блок заголовков без завершения сообщения
+	this->_tx.sendHeaders(fields, false);
+	// Извлекаем готовые октеты заголовков
+	const auto & pending = this->_tx.pending();
+	/**
+	 * Если октеты заголовков сформированы
+	 */
+	if(!pending.empty()){
+		// Сохраняем сформированные октеты заголовков
+		wire.assign(pending.data(), pending.size());
+		// Освобождаем исходящий буфер отправителя
+		this->_tx.consumePending(wire.size());
+	}
+	// Возвращаем результат сборки заголовков ответа
+	return !wire.empty();
+}
+/**
+ * @brief Метод сборки завершения пересылаемого ответа
+ *
+ * @param trailers трейлеры ответа целевого узла
+ * @param wire     ссылка на строку для приёма собранных октетов
+ * @return         результат сборки завершения
+ *
+ */
+bool awh::http::proxy::Server::responseTail(const fields_t & trailers, string & wire) noexcept {
+	// Потоковая передача тела ответа должна быть активна
+	if(!this->_streamingResponse)
+		// Возвращаем отрицательный результат
+		return false;
+	// Если у ответа узла есть трейлеры — выдаём завершающий блок трейлеров
+	if(!trailers.empty()){
+		// Контейнер трейлеров пересылаемого ответа
+		headers_t fields;
+		/**
+		 * Копируем трейлеры ответа целевого узла
+		 */
+		for(const auto & field : trailers)
+			// Добавляем трейлер ответа целевого узла
+			fields.emplace(field.first, field.second, headers_t::mode_t::APPEND);
+		// Отправляем блок трейлеров, завершающий тело сообщения
+		this->_tx.sendHeaders(fields, true);
+	// Иначе закрываем тело ответа без трейлеров
+	} else
+		// Завершаем тело ответа
+		this->_tx.sendData(nullptr, 0, true);
+	// Извлекаем готовые октеты завершения
+	const auto & pending = this->_tx.pending();
+	/**
+	 * Если октеты завершения сформированы
+	 */
+	if(!pending.empty()){
+		// Сохраняем сформированные октеты завершения
+		wire.assign(pending.data(), pending.size());
+		// Освобождаем исходящий буфер отправителя
+		this->_tx.consumePending(wire.size());
+	}
+	// Возвращаем положительный результат
+	return true;
+}
+/**
+ * @brief Метод сборки фрагмента тела пересылаемого ответа
+ *
+ * @param buffer буфер фрагмента тела
+ * @param size   размер фрагмента тела
+ * @param wire   ссылка на строку для приёма собранных октетов
+ * @return       результат сборки фрагмента
+ *
+ */
+bool awh::http::proxy::Server::responseChunk(const void * buffer, const size_t size, string & wire) noexcept {
+	// Потоковая передача тела ответа должна быть активна
+	if(!this->_streamingResponse)
+		// Возвращаем отрицательный результат
+		return false;
+	// Пустой указатель при непустом размере недопустим
+	if((buffer == nullptr) && (size > 0))
+		// Возвращаем отрицательный результат
+		return false;
+	/**
+	 * Если фрагмент тела не пустой — передаём его отправителю без завершения сообщения
+	 */
+	if(size > 0){
+		// Смещение переданной части фрагмента
+		size_t offset = 0;
+		/**
+		 * Передаём фрагмент до полного приёма отправителем
+		 */
+		while(offset < size){
+			// Число принятых отправителем октетов
+			const size_t sent = this->_tx.sendData((static_cast <const uint8_t *> (buffer) + offset), (size - offset), false);
+			// Если отправитель не принял данных — прекращаем передачу
+			if(sent == 0)
+				// Возвращаем отрицательный результат
+				return false;
+			// Продвигаем смещение переданной части
+			offset += sent;
+			// Извлекаем готовые октеты очередной части
+			const auto & pending = this->_tx.pending();
+			/**
+			 * Если октеты части сформированы — дописываем их в результат
+			 */
+			if(!pending.empty()){
+				// Дописываем сформированные октеты части
+				wire.append(pending.data(), pending.size());
+				// Освобождаем исходящий буфер отправителя
+				this->_tx.consumePending(pending.size());
+			}
+		}
+	}
+	// Извлекаем готовые октеты фрагмента
+	const auto & pending = this->_tx.pending();
+	/**
+	 * Если октеты фрагмента сформированы
+	 */
+	if(!pending.empty()){
+		// Сохраняем сформированные октеты фрагмента
+		wire.assign(pending.data(), pending.size());
+		// Освобождаем исходящий буфер отправителя
+		this->_tx.consumePending(wire.size());
+	}
+	// Возвращаем положительный результат
 	return true;
 }
 /**
@@ -1454,6 +1867,26 @@ bool awh::http::proxy::Server::failure(ctx_t & ctx, const uint16_t code) noexcep
 void awh::http::proxy::Server::errorPage(const uint16_t code, const string & body) noexcept {
 	// Запоминаем пользовательскую страницу ошибки
 	this->_errorPages[code] = body;
+}
+/**
+ * @brief Метод получения признака потоковой передачи тела запроса
+ *
+ * @return признак потоковой передачи тела запроса
+ *
+ */
+bool awh::http::proxy::Server::streamingRequest() const noexcept {
+	// Возвращаем признак потоковой передачи тела запроса
+	return this->_streamingRequest;
+}
+/**
+ * @brief Метод получения признака потоковой передачи тела ответа
+ *
+ * @return признак потоковой передачи тела ответа
+ *
+ */
+bool awh::http::proxy::Server::streamingResponse() const noexcept {
+	// Возвращаем признак потоковой передачи тела ответа
+	return this->_streamingResponse;
 }
 /**
  * @brief Метод включения потокового режима тела
@@ -1670,9 +2103,21 @@ size_t awh::http::proxy::Server::parse(const void * buffer, const size_t size, c
 			break;
 		}
 		// Если сообщение ещё не завершено — ожидаем продолжение
-		if(this->_rx.status() != parser_t::status_t::COMPLETE)
+		if(this->_rx.status() != parser_t::status_t::COMPLETE){
+			/**
+			 * Если получены заголовки потокового запроса — ставим его в очередь до тела
+			 */
+			if(this->_streamingHead && (ctx.state == state_t::NONE)){
+				// Ставим потоковый запрос в очередь конвейера по заголовкам
+				if(this->enqueue(ctx))
+					// Помечаем запрос поставленным в очередь по заголовкам
+					this->_streamingQueued = true;
+				// Снимаем признак готовности заголовков
+				this->_streamingHead = false;
+			}
 			// Выходим из цикла разбора
 			break;
+		}
 		// Получаем флаги состояния разобранного сообщения
 		const auto & message = this->_rx.message();
 		// Сохраняем флаг сохранения соединения
@@ -1681,10 +2126,12 @@ size_t awh::http::proxy::Server::parse(const void * buffer, const size_t size, c
 		this->_expectContinue = message.flags.expectContinue;
 		// Сохраняем флаг запроса переключения протокола
 		this->_upgrade = message.flags.upgrade;
-		// Ставим разобранный запрос в очередь конвейера
-		if(!this->enqueue(ctx))
+		// Ставим разобранный запрос в очередь конвейера, если он не поставлен по заголовкам
+		if(!this->_streamingQueued && !this->enqueue(ctx))
 			// Выходим из цикла разбора
 			break;
+		// Сбрасываем признаки ранней постановки потокового запроса
+		this->_streamingHead = false; this->_streamingQueued = false;
 		// Если запрос устанавливает туннель — последующие байты принадлежат прикладному обмену
 		if(this->_method == method_t::CONNECT)
 			// Выходим из цикла разбора, оставляя хвост буфера туннелю
@@ -1774,8 +2221,9 @@ size_t awh::http::proxy::Server::parseResponse(const void * buffer, const size_t
  *
  */
 awh::http::proxy::Server::Server() noexcept :
- _upgrade(false), _keepAlive(true), _streaming(false), _expectContinue(false),
- _continuePending(false), _streamingRequest(false), _streamingResponse(false),
+ _upgrade(false), _keepAlive(true), _streaming(false),
+ _streamingHead(false), _expectContinue(false), _continuePending(false),
+ _streamingQueued(false), _streamingRequest(false), _streamingResponse(false),
  _streamingRequestCompleted(false), _streamingResponseCompleted(false),
  _port(0), _respCode(0), _auth(auth_t::owner_t::SERVER), _method(method_t::NONE),
  _version(version_t::NONE), _rx(direct_t::REQUEST), _tx(direct_t::RESPONSE),

@@ -129,6 +129,14 @@ namespace {
 		uint16_t originPort = 0;
 		// Объектный адрес целевой машины пира извлечён
 		bool peerTargetObject = false;
+		// Хост цели, запрошенный у вышестоящего прокси SOCKS5
+		std::string middleHost;
+		// Порт цели, запрошенный у вышестоящего прокси SOCKS5
+		uint16_t middlePort = 0;
+		// Тип адреса цели в запросе SOCKS5
+		uint8_t socksAtyp = 0;
+		// Сообщение об ошибке фасада прокси
+		std::string proxyError;
 	};
 	// Предел ожидания отклика цикла событий на остановку в секундах
 	static constexpr uint32_t SHUTDOWN_TIMEOUT = 5;
@@ -154,9 +162,9 @@ namespace {
 	 * @return хранилище фасадов, оставленных работать
 	 *
 	 */
-	static std::vector <std::tuple <std::unique_ptr <awh::server_t>, std::unique_ptr <awh::server_t>, std::unique_ptr <awh::server::http_proxy_t>, std::unique_ptr <awh::client_t>, std::unique_ptr <awh::unit::dns_t>, std::unique_ptr <awh::client_t>>> & abandoned() noexcept {
+	static std::vector <std::tuple <std::unique_ptr <awh::server_t>, std::unique_ptr <awh::server_t>, std::unique_ptr <awh::server_t>, std::unique_ptr <awh::server::http_proxy_t>, std::unique_ptr <awh::client_t>, std::unique_ptr <awh::unit::dns_t>, std::unique_ptr <awh::client_t>>> & abandoned() noexcept {
 		// Хранилище фасадов, оставленных работать до конца работы процесса
-		static std::vector <std::tuple <std::unique_ptr <awh::server_t>, std::unique_ptr <awh::server_t>, std::unique_ptr <awh::server::http_proxy_t>, std::unique_ptr <awh::client_t>, std::unique_ptr <awh::unit::dns_t>, std::unique_ptr <awh::client_t>>> result;
+		static std::vector <std::tuple <std::unique_ptr <awh::server_t>, std::unique_ptr <awh::server_t>, std::unique_ptr <awh::server_t>, std::unique_ptr <awh::server::http_proxy_t>, std::unique_ptr <awh::client_t>, std::unique_ptr <awh::unit::dns_t>, std::unique_ptr <awh::client_t>>> result;
 		// Выводим хранилище фасадов
 		return result;
 	}
@@ -189,6 +197,14 @@ namespace {
 			reply_t _reply;
 			// Порт недоступного вышестоящего звена (0 — звено доступно)
 			uint16_t _downPort;
+			// Признак задания цели туннеля доменным именем (иначе — литералом локальной петли)
+			bool _hostName;
+			// Порт прослушивания второго вышестоящего прокси на локальной петле
+			uint16_t _middle2Port;
+			// Тип второго вышестоящего прокси цепочки (NONE — одиночное звено)
+			server::http_proxy_t::upstream_t _hop2;
+			// Признак предъявления учётных данных второму звену цепочки
+			bool _hopCreds;
 		private:
 			// Объект DNS-резолвера клиента туннеля (обязан переживать фасад клиента)
 			std::unique_ptr <awh::unit::dns_t> _dns;
@@ -197,6 +213,8 @@ namespace {
 			std::unique_ptr <awh::server_t> _origin;
 			// Фасад вышестоящего прокси (SOCKS5 либо HTTP)
 			std::unique_ptr <awh::server_t> _middle;
+			// Фасад второго вышестоящего прокси цепочки (SOCKS5 либо HTTP)
+			std::unique_ptr <awh::server_t> _middle2;
 			// Фасад сервера HTTP-прокси в роли прокси с настроенной цепочкой
 			std::unique_ptr <awh::server::http_proxy_t> _proxy;
 			// Фасад клиента цепочки (клиент HTTP-прокси для туннеля либо сырой TCP для пересылки)
@@ -216,6 +234,12 @@ namespace {
 			std::string _relayRx;
 			// Признак установленного соединения клиента перекачки с целевым узлом
 			bool _relayReady;
+			// Накопление кадров SOCKS5 от клиента цепочки
+			std::string _socksRx;
+			// Признак разобранного приветствия SOCKS5
+			bool _socksReady;
+			// Признак разобранного запроса SOCKS5
+			bool _socksDone;
 		private:
 			// Флаг однократной остановки цикла (защита от повторного stop)
 			std::atomic <bool> _finishing;
@@ -244,6 +268,10 @@ namespace {
 					this->_proxy->stop();
 					// Останавливаем событие вышестоящего прокси
 					this->_middle->stop();
+					// Если создан второй вышестоящий прокси — останавливаем его событие
+					if(this->_middle2 != nullptr)
+						// Останавливаем событие второго вышестоящего прокси
+						this->_middle2->stop();
 					// Останавливаем работу цикла событий сервера-лаунчера
 					this->_origin->stop();
 				}
@@ -260,9 +288,38 @@ namespace {
 				if(status == event::status_t::LAUNCHED){
 					// Переводим целевой узел в режим прослушивания входящих соединений
 					this->_origin->listen(100);
-					// Поднимаем вышестоящий прокси: его статус-коллбэк продолжит цепочку запуска
+					// Если цепочка несёт второе звено — поднимаем его первым
+					if(this->_middle2 != nullptr)
+						// Поднимаем второй вышестоящий прокси: его коллбэк продолжит цепочку запуска
+						this->_middle2->start();
+					// Иначе поднимаем единственное звено цепочки
+					else this->_middle->start();
+				}
+			}
+			/**
+			 * @brief Метод обработки изменения статуса второго вышестоящего прокси
+			 *
+			 * @param status новый статус сервера
+			 *
+			 */
+			void middle2Status(const event::status_t status) noexcept {
+				// Если второй вышестоящий прокси перешёл в рабочее состояние
+				if(status == event::status_t::LAUNCHED){
+					// Переводим второй вышестоящий прокси в режим прослушивания входящих соединений
+					this->_middle2->listen(100);
+					// Поднимаем первое звено цепочки: его коллбэк продолжит цепочку запуска
 					this->_middle->start();
 				}
+			}
+			/**
+			 * @brief Метод обработки приёма подключения вторым вышестоящим прокси
+			 *
+			 * @param cid идентификатор принятого клиента
+			 *
+			 */
+			void middle2Accept(const event::id_t, const event::id_t cid) noexcept {
+				// Устанавливаем опции принятого клиента
+				this->_middle2->setOptions(cid, (event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY));
 			}
 			/**
 			 * @brief Метод обработки приёма подключения целевым узлом
@@ -346,6 +403,7 @@ namespace {
 				// Устанавливаем опции принятого клиента
 				this->_middle->setOptions(cid, (event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY));
 			}
+
 			/**
 			 * @brief Метод обработки приёма подключения сырым перекачивающим звеном
 			 *
@@ -396,6 +454,125 @@ namespace {
 				else
 					// Добавляем принятые байты к накоплению для перекачки
 					this->_relayRx.append(reinterpret_cast <const char *> (buffer), size);
+			}
+			/**
+			 * @brief Метод обработки данных сырого SOCKS5-звена с разбором запроса цели
+			 *
+			 * @details Звено отвечает на рукопожатие SOCKS5 и разбирает запрос CONNECT,
+			 *          фиксируя тип адреса цели и доменное имя в итогах прогона,
+			 *          после чего перекачивает прикладные данные целевому узлу
+			 *
+			 * @param eid    идентификатор принятого соединения
+			 * @param buffer буфер принятых данных
+			 * @param size   размер принятых данных
+			 *
+			 */
+			void middleSocksRead(const event::id_t eid, const uint8_t * buffer, const size_t size, void *) noexcept {
+				// Если рукопожатие и запрос SOCKS5 разобраны — перекачиваем прикладные данные
+				if(this->_socksDone){
+					// Перекачиваем данные принятого соединения целевому узлу
+					this->middleReadRaw(0, buffer, size, nullptr);
+					// Выходим из метода
+					return;
+				}
+				// Накапливаем кадры SOCKS5 от клиента цепочки
+				this->_socksRx.append(reinterpret_cast <const char *> (buffer), size);
+				/**
+				 * Разбираем накопление, пока в нём есть полные кадры
+				 */
+				while(!this->_socksRx.empty()){
+					// Если приветствие SOCKS5 ещё не разобрано
+					if(!this->_socksReady){
+						// Проверяем полноту заголовка приветствия
+						if(this->_socksRx.size() < 2)
+							// Выходим до получения полного кадра
+							return;
+						// Полная длина приветствия с перечнем методов
+						const size_t need = 2 + static_cast <size_t> (static_cast <uint8_t> (this->_socksRx[1]));
+						// Проверяем полноту кадра приветствия с перечнем методов
+						if(this->_socksRx.size() < need)
+							// Выходим до получения полного кадра
+							return;
+						// Формируем ответ о выборе метода без аутентификации
+						const uint8_t reply[2] = {0x05, 0x00};
+						// Отправляем клиенту цепочки выбор метода без аутентификации
+						this->_middle->send(eid, reply, sizeof(reply));
+						// Вырезаем приветствие из накопления
+						this->_socksRx.erase(0, need);
+						// Помечаем приветствие разобранным
+						this->_socksReady = true;
+						// Переходим к разбору запроса
+						continue;
+					}
+					// Проверяем полноту заголовка запроса CONNECT
+					if(this->_socksRx.size() < 5)
+						// Выходим до получения полного кадра
+						return;
+					// Тип адреса цели запроса
+					const uint8_t atyp = static_cast <uint8_t> (this->_socksRx[3]);
+					// Длина адресной части запроса
+					size_t addr = 0;
+					/**
+					 * Определяем длину адресной части по типу адреса цели
+					 */
+					switch(atyp){
+						// Если цель задана литералом IPv4
+						case 0x01: {
+							// Длина адреса IPv4
+							addr = 4;
+						} break;
+						// Если цель задана доменным именем
+						case 0x03: {
+							// Длина доменного имени с байтом длины
+							addr = 1 + static_cast <size_t> (static_cast <uint8_t> (this->_socksRx[4]));
+						} break;
+						// Если цель задана литералом IPv6
+						case 0x04: {
+							// Длина адреса IPv6
+							addr = 16;
+						} break;
+						// Иначе тип адреса не поддерживается
+						default: {
+							// Формируем ответ об отказе на неподдерживаемый тип адреса
+							const uint8_t error[10] = {0x05, 0x08, 0x00, 0x01, 0, 0, 0, 0, 0, 0};
+							// Отправляем клиенту цепочки отказ на неподдерживаемый тип адреса
+							this->_middle->send(eid, error, sizeof(error));
+							// Закрываем принятое соединение звена
+							this->_middle->destroy(eid);
+							// Выходим из метода
+							return;
+						}
+					}
+					// Полная длина запроса с портом цели
+					const size_t need = 4 + addr + 2;
+					// Проверяем полноту кадра запроса с портом цели
+					if(this->_socksRx.size() < need)
+						// Выходим до получения полного кадра
+						return;
+					// Фиксируем тип адреса цели запроса
+					this->_result.socksAtyp = atyp;
+					// Если цель запроса передана доменным именем
+					if(atyp == 0x03){
+						// Извлекаем доменное имя цели
+						this->_result.middleHost = this->_socksRx.substr(5, addr - 1);
+						// Извлекаем порт цели из сетевого порядка байт
+						this->_result.middlePort = static_cast <uint16_t> ((static_cast <uint8_t> (this->_socksRx[need - 2]) << 8) | static_cast <uint8_t> (this->_socksRx[need - 1]));
+					}
+					// Формируем ответ об успехе установки соединения на нулевой адрес
+					const uint8_t success[10] = {0x05, 0x00, 0x00, 0x01, 0, 0, 0, 0, 0, 0};
+					// Отправляем клиенту цепочки ответ об успехе установки соединения
+					this->_middle->send(eid, success, sizeof(success));
+					// Вырезаем запрос из накопления
+					this->_socksRx.erase(0, need);
+					// Помечаем запрос разобранным
+					this->_socksDone = true;
+					// Перекачиваем остаток накопления целевому узлу
+					this->middleReadRaw(0, reinterpret_cast <const uint8_t *> (this->_socksRx.data()), this->_socksRx.size(), nullptr);
+					// Очищаем накопление после перекачки остатка
+					this->_socksRx.clear();
+					// Выходим из метода
+					return;
+				}
 			}
 			/**
 			 * @brief Метод обработки изменения статуса клиента перекачки
@@ -510,6 +687,16 @@ namespace {
 				// Проверяем установку отдельной опции вышестоящему фасаду на готовом соединении
 				this->_result.optionApplied = this->_proxy->setOption(cid, event::options::TCP_NO_DELAY, true);
 			}
+			/**
+			 * @brief Метод обработки ошибки фасада прокси
+			 *
+			 * @param message текст ошибки
+			 *
+			 */
+			void proxyError(const event::id_t, const event::error_t, const std::string & message) noexcept {
+				// Запоминаем текст ошибки фасада прокси
+				this->_result.proxyError = message;
+			}
 		private:
 			/**
 			 * @brief Метод обработки изменения статуса клиента цепочки
@@ -622,8 +809,8 @@ namespace {
 				this->_origin->on <void (const event::id_t, const event::id_t, const tls::coder::id_t)> ("accept", &UpstreamHarness::originAccept, this, _1, _2, _3);
 				// Регистрируем коллбэк принятых целевым узлом данных
 				this->_origin->on <void (const event::id_t, const uint8_t *, const size_t, void *)> ("read", &UpstreamHarness::originRead, this, _1, _2, _3, _4);
-				// Если тело ответа кадрируется закрытием — создаём сырое перекачивающее звено
-				if(this->_reply == reply_t::CLOSE){
+				// Если нужен сырой SOCKS5-разбор либо тело ответа кадрируется закрытием — создаём сырое перекачивающее звено
+				if((this->_reply == reply_t::CLOSE) || this->_hostName){
 					// Создаём фасад сервера сырого вышестоящего звена без транспортного шифрования
 					auto middle = std::make_unique <awh::server_t> ();
 					// Создаём событие сырого звена потокового транспорта поверх TCP
@@ -637,7 +824,7 @@ namespace {
 					// Регистрируем коллбэк приёма подключения клиента сырым звеном
 					middle->on <void (const event::id_t, const event::id_t)> ("accept", &UpstreamHarness::middleAcceptRaw, this, _1, _2);
 					// Регистрируем коллбэк принятых сырым звеном данных
-					middle->on <void (const event::id_t, const uint8_t *, const size_t, void *)> ("read", &UpstreamHarness::middleReadRaw, this, _1, _2, _3, _4);
+					middle->on <void (const event::id_t, const uint8_t *, const size_t, void *)> ("read", (this->_hostName ? &UpstreamHarness::middleSocksRead : &UpstreamHarness::middleReadRaw), this, _1, _2, _3, _4);
 					// Передаём фасад сырого вышестоящего звена в базовый указатель
 					this->_middle = std::move(middle);
 				// Иначе создаём фасад вышестоящего прокси по типу цепочки
@@ -704,6 +891,52 @@ namespace {
 						} break;
 					}
 				}
+				// Если цепочка несёт второе звено — создаём фасад второго вышестоящего прокси
+				if(this->_hop2 != server::http_proxy_t::upstream_t::NONE){
+					// Если второе звено работает по протоколу SOCKS5
+					if(this->_hop2 == server::http_proxy_t::upstream_t::SOCKS5){
+						// Создаём фасад сервера SOCKS5 без транспортного шифрования
+						auto middle = std::make_unique <awh::server::socks5_t> ();
+						// Создаём событие второго звена потокового транспорта поверх TCP
+						middle->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+						// Устанавливаем хост второго звена на локальной петле
+						middle->setHost("127.0.0.1");
+						// Устанавливаем порт прослушивания второго звена
+						middle->setPort(this->_middle2Port);
+						// Регистрируем коллбэк изменения статуса второго звена
+						middle->on <void (const event::status_t)> ("status", &UpstreamHarness::middle2Status, this, _1);
+						// Регистрируем коллбэк приёма подключения клиента вторым звеном
+						middle->on <void (const event::id_t, const event::id_t)> ("accept", &UpstreamHarness::middle2Accept, this, _1, _2);
+						// Передаём фасад второго звена SOCKS5 в базовый указатель
+						this->_middle2 = std::move(middle);
+					// Если второе звено работает по протоколу HTTP
+					} else {
+						// Создаём фасад сервера HTTP-прокси без транспортного шифрования
+						auto middle = std::make_unique <awh::server::http_proxy_t> ();
+						// Если второе звено требует авторизацию
+						if(this->_middleAuth){
+							// Устанавливаем схему авторизации Basic на втором звене
+							middle->scheme(http::auth_t::type_t::BASIC);
+							// Устанавливаем проверку пары логин/пароль на втором звене
+							middle->callbackCheckUser([](const std::string & user, const std::string & pass) noexcept -> bool {
+								// Выводим результат сверки предъявленной пары с эталонной
+								return ((user == "testuser") && (pass == "testpass"));
+							});
+						}
+						// Создаём событие второго звена потокового транспорта поверх TCP
+						middle->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+						// Устанавливаем хост второго звена на локальной петле
+						middle->setHost("127.0.0.1");
+						// Устанавливаем порт прослушивания второго звена
+						middle->setPort(this->_middle2Port);
+						// Регистрируем коллбэк изменения статуса второго звена
+						middle->on <void (const event::status_t)> ("status", &UpstreamHarness::middle2Status, this, _1);
+						// Регистрируем коллбэк приёма подключения клиента вторым звеном
+						middle->on <void (const event::id_t, const event::id_t)> ("accept", &UpstreamHarness::middle2Accept, this, _1, _2);
+						// Передаём фасад второго звена HTTP в базовый указатель
+						this->_middle2 = std::move(middle);
+					}
+				}
 				/**
 				 * Создаём фасад сервера HTTP-прокси без DNS-резолвера: целевой узел
 				 * цепочки задан IP-литералом локальной петли, и разрешение имён не нужно
@@ -715,8 +948,25 @@ namespace {
 				this->_proxy->setHost("127.0.0.1");
 				// Устанавливаем порт прослушивания прокси
 				this->_proxy->setPort(this->_proxyPort);
-				// Настраиваем цепочку через вышестоящий прокси на локальной петле
-				this->_proxy->upstream(this->_upstream, "127.0.0.1", (this->_downPort != 0 ? this->_downPort : this->_middlePort));
+				// Если цепочка несёт второе звено — настраиваем двухзвенную цепочку
+				if(this->_hop2 != server::http_proxy_t::upstream_t::NONE){
+					// Звенья цепочки в порядке прохождения
+					std::vector <server::http_proxy_t::upstream_hop_t> hops;
+					// Добавляем первое звено цепочки
+					hops.emplace_back(this->_upstream, "127.0.0.1", (this->_downPort != 0 ? this->_downPort : this->_middlePort));
+					// Добавляем второе звено цепочки
+					hops.emplace_back(this->_hop2, "127.0.0.1", this->_middle2Port);
+					// Если учётные данные второго звена заданы — предъявляем их звену
+					if(this->_hopCreds){
+						// Устанавливаем имя пользователя второго звена
+						hops.back().user = "testuser";
+						// Устанавливаем пароль второго звена
+						hops.back().pass = "testpass";
+					}
+					// Настраиваем цепочку через два вышестоящих прокси
+					this->_proxy->upstream(hops);
+				// Иначе настраиваем одиночное звено вышестоящего прокси
+				} else this->_proxy->upstream(this->_upstream, "127.0.0.1", (this->_downPort != 0 ? this->_downPort : this->_middlePort));
 				// Если вышестоящий прокси требует авторизацию — предъявляем пару имя/пароль
 				if(this->_middleAuth)
 					// Устанавливаем пару имя/пароль для вышестоящего прокси (верную либо заведомо неверную)
@@ -727,6 +977,8 @@ namespace {
 				this->_proxy->on <void (const event::id_t, const event::id_t)> ("accept", &UpstreamHarness::proxyAccept, this, _1, _2);
 				// Регистрируем коллбэк установки соединения через вышестоящий прокси
 				this->_proxy->on <void (const event::id_t, const event::id_t, const bool)> ("connect", &UpstreamHarness::proxyConnect, this, _1, _2, _3);
+				// Регистрируем коллбэк ошибок фасада прокси
+				this->_proxy->on <void (const event::id_t, const event::error_t, const std::string &)> ("error", &UpstreamHarness::proxyError, this, _1, _2, _3);
 				/**
 				 * Создаём фасад клиента цепочки: для туннеля CONNECT — клиент HTTP-прокси
 				 * на собственном DNS-резолвере, для пересылки FORWARD — сырой TCP-клиент,
@@ -737,8 +989,8 @@ namespace {
 					this->_dns = std::make_unique <awh::unit::dns_t> (awh::event::family_t::IPV4);
 					// Создаём фасад клиента HTTP-прокси без транспортного шифрования
 					auto client = std::make_unique <awh::client::http_proxy_t> (this->_dns.get());
-					// Устанавливаем конечную точку туннеля: целевой узел на локальной петле
-					client->endpoint("127.0.0.1", this->_originPort);
+					// Устанавливаем конечную точку туннеля литералом локальной петли либо неразрешимым доменным именем
+					client->endpoint((this->_hostName ? "remote.test" : "127.0.0.1"), this->_originPort);
 					// Передаём фасад клиента HTTP-прокси в базовый указатель
 					this->_client = std::move(client);
 				// Если проверяется пересылка FORWARD — создаём сырой TCP-клиент
@@ -798,7 +1050,7 @@ namespace {
 						// Отпускаем фоновый поток, не дожидаясь его завершения
 						worker.detach();
 						// Продлеваем жизнь фасадов до конца работы процесса
-						abandoned().emplace_back(std::move(this->_origin), std::move(this->_middle), std::move(this->_proxy), std::move(this->_client), std::move(this->_dns), std::move(this->_relay));
+						abandoned().emplace_back(std::move(this->_origin), std::move(this->_middle), std::move(this->_middle2), std::move(this->_proxy), std::move(this->_client), std::move(this->_dns), std::move(this->_relay));
 						// Выводим итоги прогона
 						return this->_result;
 					}
@@ -822,11 +1074,15 @@ namespace {
 			 * @param proxyPort  порт прослушивания прокси на локальной петле
 			 * @param reply      способ кадрирования тела ответа целевого узла
 			 * @param downPort   порт недоступного вышестоящего звена (0 — звено доступно)
+			 * @param hostName   признак задания цели туннеля доменным именем
+			 * @param hop2       тип второго вышестоящего прокси цепочки (NONE — одиночное звено)
+			 * @param middle2Port порт прослушивания второго вышестоящего прокси
+			 * @param hopCreds   признак предъявления учётных данных второму звену
 			 *
 			 */
-			UpstreamHarness(const server::http_proxy_t::upstream_t upstream, const bool tunnel, const bool pipeline, const bool middleAuth, const bool authOk, const uint16_t originPort, const uint16_t middlePort, const uint16_t proxyPort, const reply_t reply = reply_t::LENGTH, const uint16_t downPort = 0) noexcept :
-			 _originPort(originPort), _middlePort(middlePort), _proxyPort(proxyPort), _upstream(upstream), _tunnel(tunnel), _pipeline(pipeline), _middleAuth(middleAuth), _authOk(authOk), _reply(reply), _downPort(downPort),
-			 _dns(nullptr), _origin(nullptr), _middle(nullptr), _proxy(nullptr), _client(nullptr), _relay(nullptr), _relayCid(0), _payload{""}, _expected{""}, _originRx(), _relayRx(""), _relayReady(false), _finishing(false) {
+			UpstreamHarness(const server::http_proxy_t::upstream_t upstream, const bool tunnel, const bool pipeline, const bool middleAuth, const bool authOk, const uint16_t originPort, const uint16_t middlePort, const uint16_t proxyPort, const reply_t reply = reply_t::LENGTH, const uint16_t downPort = 0, const bool hostName = false, const server::http_proxy_t::upstream_t hop2 = server::http_proxy_t::upstream_t::NONE, const uint16_t middle2Port = 0, const bool hopCreds = false) noexcept :
+			 _originPort(originPort), _middlePort(middlePort), _proxyPort(proxyPort), _upstream(upstream), _tunnel(tunnel), _pipeline(pipeline), _middleAuth(middleAuth), _authOk(authOk), _reply(reply), _downPort(downPort), _hostName(hostName), _middle2Port(middle2Port), _hop2(hop2), _hopCreds(hopCreds),
+			 _dns(nullptr), _origin(nullptr), _middle(nullptr), _middle2(nullptr), _proxy(nullptr), _client(nullptr), _relay(nullptr), _relayCid(0), _payload{""}, _expected{""}, _originRx(), _relayRx(""), _relayReady(false), _socksRx(""), _socksReady(false), _socksDone(false), _finishing(false) {
 				// Если проверяется туннель CONNECT
 				if(this->_tunnel){
 					// Устанавливаем запрос пользователя сквозь туннель
@@ -867,6 +1123,8 @@ namespace {
 				this->_proxy.reset(nullptr);
 				// Разрушаем фасад вышестоящего прокси
 				this->_middle.reset(nullptr);
+				// Разрушаем фасад второго вышестоящего прокси
+				this->_middle2.reset(nullptr);
 				// Разрушаем фасад целевого узла
 				this->_origin.reset(nullptr);
 				// Разрушаем DNS-резолвер клиента туннеля
@@ -959,6 +1217,37 @@ TEST_F(HttpProxyUpstreamTest, TunnelViaSocks5Auth){
 	ASSERT_TRUE(result.completed);
 	// Проверяем, что клиентский send() принял запрос целиком
 	EXPECT_GT(result.sendReturn, 0u);
+	// Проверяем, что принятое клиентом эхо туннеля побайтово совпало с запросом
+	EXPECT_TRUE(result.matched);
+}
+
+/**
+ * @brief Тест передачи доменного имени цели вышестоящему прокси SOCKS5 без локального разрешения
+ *
+ * @details Клиент запрашивает туннель к неразрешимому имени remote.test, а прокси
+ *          не имеет DNS-резолвера вовсе. Сырое вышестоящее звено разбирает запрос
+ *          SOCKS5 и подтверждает, что имя передано неразрешённым (ATYP=3 RFC 1928)
+ *          с сохранением порта цели: разрешение имён остаётся выходному узлу
+ *          цепочки, и через него доступны имена, видимые лишь за цепочкой
+ *
+ */
+TEST_F(HttpProxyUpstreamTest, TunnelViaSocks5Hostname){
+	// Создаём интеграционное окружение цепочки с целью-неразрешимым доменным именем
+	UpstreamHarness harness(server::http_proxy_t::upstream_t::SOCKS5, true, false, false, true, this->pickPort(), this->pickPort(), this->pickPort(), reply_t::LENGTH, 0, true);
+	// Запускаем прогон обмена через цепочку прокси
+	const result_t result = harness.execute(20000);
+	// Проверяем, что прогон не прерван сторожевым таймаутом
+	ASSERT_FALSE(result.timedOut) << "tunnel via socks5 upstream with hostname target timed out";
+	// Проверяем, что вышестоящий прокси получил доменное имя цели неразрешённым
+	EXPECT_EQ(result.middleHost, "remote.test") << result.proxyError;
+	// Проверяем, что тип адреса цели в запросе SOCKS5 соответствует доменному имени
+	EXPECT_EQ(result.socksAtyp, 0x03);
+	// Проверяем, что вышестоящий прокси получил порт цели
+	EXPECT_EQ(result.middlePort, result.originPort) << "middle port " << result.middlePort << ", origin port " << result.originPort;
+	// Проверяем, что туннель через цепочку установлен
+	ASSERT_TRUE(result.connected);
+	// Проверяем, что обмен завершён штатно
+	ASSERT_TRUE(result.completed);
 	// Проверяем, что принятое клиентом эхо туннеля побайтово совпало с запросом
 	EXPECT_TRUE(result.matched);
 }
@@ -1319,4 +1608,133 @@ TEST_F(HttpProxyUpstreamTest, RoutingViaHttp){
 	EXPECT_EQ(result.peerTargetPort, result.originPort);
 	// Проверяем, что объектный адрес целевой машины пира извлечён
 	EXPECT_TRUE(result.peerTargetObject);
+}
+/**
+ * @brief Тест туннеля CONNECT через двухзвенную цепочку SOCKS5 → SOCKS5
+ *
+ * @details Клиент выдаёт CONNECT прокси, прокси поднимает трубу через первое
+ *          звено SOCKS5 ко второму, ведёт переговоры со вторым звеном поверх
+ *          этой трубы и получает эхо цели сквозь два туннеля подряд
+ *
+ */
+TEST_F(HttpProxyUpstreamTest, TunnelViaSocks5Chain){
+	// Создаём окружение двухзвенной цепочки SOCKS5 → SOCKS5
+	UpstreamHarness harness(server::http_proxy_t::upstream_t::SOCKS5, true, false, false, true, this->pickPort(), this->pickPort(), this->pickPort(), reply_t::LENGTH, 0, false, server::http_proxy_t::upstream_t::SOCKS5, this->pickPort());
+	// Запускаем прогон обмена через цепочку прокси
+	const result_t result = harness.execute(20000);
+	// Проверяем, что прогон не прерван сторожевым таймаутом
+	ASSERT_FALSE(result.timedOut) << "tunnel via socks5 chain exchange timed out";
+	// Проверяем, что туннель через цепочку установлен
+	ASSERT_TRUE(result.connected);
+	// Проверяем, что обмен завершён штатно
+	ASSERT_TRUE(result.completed);
+	// Проверяем, что принятое клиентом эхо туннеля побайтово совпало с запросом
+	EXPECT_TRUE(result.matched);
+}
+
+/**
+ * @brief Тест туннеля CONNECT через двухзвенную цепочку SOCKS5 → HTTP
+ *
+ * @details Клиент выдаёт CONNECT прокси, прокси поднимает трубу через первое
+ *          звено SOCKS5 ко второму звену HTTP и запрашивает у него CONNECT
+ *          к цели; переговоры второго звена ведутся поверх трубы первого
+ *
+ */
+TEST_F(HttpProxyUpstreamTest, TunnelViaHttpChain){
+	// Создаём окружение двухзвенной цепочки SOCKS5 → HTTP
+	UpstreamHarness harness(server::http_proxy_t::upstream_t::SOCKS5, true, false, false, true, this->pickPort(), this->pickPort(), this->pickPort(), reply_t::LENGTH, 0, false, server::http_proxy_t::upstream_t::HTTP, this->pickPort());
+	// Запускаем прогон обмена через цепочку прокси
+	const result_t result = harness.execute(20000);
+	// Проверяем, что прогон не прерван сторожевым таймаутом
+	ASSERT_FALSE(result.timedOut) << "tunnel via http chain exchange timed out";
+	// Проверяем, что туннель через цепочку установлен
+	ASSERT_TRUE(result.connected);
+	// Проверяем, что обмен завершён штатно
+	ASSERT_TRUE(result.completed);
+	// Проверяем, что принятое клиентом эхо туннеля побайтово совпало с запросом
+	EXPECT_TRUE(result.matched);
+}
+
+/**
+ * @brief Тест пересылки FORWARD через двухзвенную цепочку SOCKS5 → SOCKS5
+ *
+ * @details Запрос в absolute-form пересылается через две трубы SOCKS5 подряд;
+ *          ответ целевого узла возвращается клиенту без искажений
+ *
+ */
+TEST_F(HttpProxyUpstreamTest, ForwardViaSocks5Chain){
+	// Создаём окружение пересылки через двухзвенную цепочку SOCKS5 → SOCKS5
+	UpstreamHarness harness(server::http_proxy_t::upstream_t::SOCKS5, false, false, false, true, this->pickPort(), this->pickPort(), this->pickPort(), reply_t::LENGTH, 0, false, server::http_proxy_t::upstream_t::SOCKS5, this->pickPort());
+	// Запускаем прогон обмена через цепочку прокси
+	const result_t result = harness.execute(20000);
+	// Проверяем, что прогон не прерван сторожевым таймаутом
+	ASSERT_FALSE(result.timedOut) << "forward via socks5 chain exchange timed out";
+	// Проверяем, что соединение клиента с прокси установлено
+	ASSERT_TRUE(result.connected);
+	// Проверяем, что обмен завершён штатно
+	ASSERT_TRUE(result.completed);
+	// Проверяем, что принятый ответ совпал с эталоном пересылки
+	EXPECT_TRUE(result.matched);
+}
+
+/**
+ * @brief Тест отказа первого звена двухзвенной цепочки
+ *
+ * @details Первое звено цепочки недоступно; прокси обязан выдать клиенту ответ
+ *          о недоступности целевого узла, а клиент — откликнуться неудачей
+ *          установки туннеля, а не зависнуть в ожидании ответа
+ *
+ */
+TEST_F(HttpProxyUpstreamTest, ChainUpstreamDown){
+	// Создаём окружение цепочки с заведомо недоступным первым звеном
+	UpstreamHarness harness(server::http_proxy_t::upstream_t::SOCKS5, true, false, false, true, this->pickPort(), this->pickPort(), this->pickPort(), reply_t::LENGTH, this->pickPort(), false, server::http_proxy_t::upstream_t::SOCKS5, this->pickPort());
+	// Запускаем прогон обмена через цепочку прокси
+	const result_t result = harness.execute(20000);
+	// Проверяем, что прогон не прерван сторожевым таймаутом
+	ASSERT_FALSE(result.timedOut) << "chain with down upstream hung";
+	// Проверяем, что соединение через цепочку не установлено
+	EXPECT_FALSE(result.connected);
+}
+
+/**
+ * @brief Тест отказа второго звена двухзвенной цепочки SOCKS5 → HTTP
+ *
+ * @details Первое звено SOCKS5 трубу к второму звену поднимает, но второе звено
+ *          HTTP требует авторизацию, а учётные данные звена не заданы. Переговоры
+ *          цепочки обязаны завершиться отказом, а клиент — откликнуться неудачей
+ *          установки туннеля, а не зависнуть в ожидании ответа
+ *
+ */
+TEST_F(HttpProxyUpstreamTest, ChainHopAuthRejected){
+	// Создаём окружение цепочки SOCKS5 → HTTP с требованием авторизации на звеньях
+	UpstreamHarness harness(server::http_proxy_t::upstream_t::SOCKS5, true, false, true, true, this->pickPort(), this->pickPort(), this->pickPort(), reply_t::LENGTH, 0, false, server::http_proxy_t::upstream_t::HTTP, this->pickPort());
+	// Запускаем прогон обмена через цепочку прокси
+	const result_t result = harness.execute(20000);
+	// Проверяем, что прогон не прерван сторожевым таймаутом
+	ASSERT_FALSE(result.timedOut) << "chain with rejected hop authorization hung";
+	// Проверяем, что соединение через цепочку не установлено
+	EXPECT_FALSE(result.connected);
+}
+
+/**
+ * @brief Тест туннеля CONNECT через цепочку SOCKS5 → HTTP с авторизацией на звеньях
+ *
+ * @details Первое звено SOCKS5 и второе звено HTTP требуют пары имя/пароль;
+ *          прокси предъявляет учётные данные каждому звену из настроек цепочки
+ *          и получает эхо цели сквозь два туннеля подряд
+ *
+ */
+TEST_F(HttpProxyUpstreamTest, TunnelViaHttpChainAuth){
+	// Создаём окружение цепочки с авторизацией и верными данными обоих звеньев
+	UpstreamHarness harness(server::http_proxy_t::upstream_t::SOCKS5, true, false, true, true, this->pickPort(), this->pickPort(), this->pickPort(), reply_t::LENGTH, 0, false, server::http_proxy_t::upstream_t::HTTP, this->pickPort(), true);
+	// Запускаем прогон обмена через цепочку прокси
+	const result_t result = harness.execute(20000);
+	// Проверяем, что прогон не прерван сторожевым таймаутом
+	ASSERT_FALSE(result.timedOut) << "tunnel via http chain with auth exchange timed out";
+	// Проверяем, что туннель через цепочку установлен
+	ASSERT_TRUE(result.connected);
+	// Проверяем, что обмен завершён штатно
+	ASSERT_TRUE(result.completed);
+	// Проверяем, что принятое клиентом эхо туннеля побайтово совпало с запросом
+	EXPECT_TRUE(result.matched);
 }
