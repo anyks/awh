@@ -1628,3 +1628,76 @@ TEST_F(HttpProxyH2TlsTest, H2cForwardOverInboundTls){
 	// Проверяем тело ответа целевого узла
 	EXPECT_NE(result.body.find("forward-ok"), std::string::npos);
 }
+
+/**
+ * @brief Тест расширенного CONNECT RFC 8441 поверх h2c с входящим TLS на прокси
+ *
+ * @details Клиент поднимает TLS к прокси и уже по нему ведёт h2c: преамбула,
+ *          SETTINGS, HEADERS с псевдозаголовком :protocol и DATA туннеля;
+ *          расширенный CONNECT проходит после расшифрования входящих кадров,
+ *          а эхо возвращается зашифрованными кадрами
+ *
+ */
+TEST_F(HttpProxyH2TlsTest, H2cExtendedConnectOverInboundTls){
+	// Проверяем готовность тестового окружения транспортной безопасности
+	ASSERT_TRUE(this->_security->ready()) << "security environment is not ready";
+	// Создаём окружение расширенного CONNECT поверх h2c с входящим TLS
+	H2ExchangeHarness harness(exchange_mode_t::EXTENDED, this->pickPort(), this->pickPort(), this->_security.get());
+	// Запускаем прогон обмена через прокси
+	const exchange_result_t result = harness.execute(20000);
+	// Проверяем, что прогон не прерван сторожевым таймаутом
+	ASSERT_FALSE(result.timedOut) << "h2c extended connect over inbound TLS timed out";
+	// Проверяем, что клиент подключился к прокси
+	ASSERT_TRUE(result.connected);
+	// Проверяем, что обмен завершён штатно
+	ASSERT_TRUE(result.completed);
+	// Проверяем, что цикл событий остановлен
+	ASSERT_FALSE(result.unstoppable);
+	// Проверяем, что HEADERS с :protocol отправлен
+	EXPECT_TRUE(result.requestSent);
+	// Проверяем, что ответ HEADERS принят
+	EXPECT_TRUE(result.answerSeen);
+	// Проверяем код состояния расширенного CONNECT
+	EXPECT_EQ(result.code, 200u);
+	// Проверяем, что эхо туннеля принято кадром DATA
+	EXPECT_TRUE(result.bodySeen);
+	// Проверяем эхо данных туннеля
+	EXPECT_NE(result.body.find("ping"), std::string::npos);
+}
+
+/**
+ * @brief Тест двух параллельных FORWARD-потоков поверх h2c с входящим TLS на прокси
+ *
+ * @details Клиент поднимает TLS к прокси и уже по нему ведёт два параллельных
+ *          потока пересылки; все кадры в обе стороны идут через терминированный
+ *          транспорт, потоки не смешиваются
+ *
+ */
+TEST_F(HttpProxyH2TlsTest, H2cParallelForwardOverInboundTls){
+	// Проверяем готовность тестового окружения транспортной безопасности
+	ASSERT_TRUE(this->_security->ready()) << "security environment is not ready";
+	// Создаём окружение двух параллельных FORWARD-потоков поверх h2c с входящим TLS
+	H2ExchangeHarness harness(exchange_mode_t::PARALLEL, this->pickPort(), this->pickPort(), this->_security.get());
+	// Запускаем прогон обмена через прокси
+	const exchange_result_t result = harness.execute(20000);
+	// Проверяем, что прогон не прерван сторожевым таймаутом
+	ASSERT_FALSE(result.timedOut) << "h2c parallel forward over inbound TLS timed out";
+	// Проверяем, что клиент подключился к прокси
+	ASSERT_TRUE(result.connected);
+	// Проверяем, что обмен завершён штатно
+	ASSERT_TRUE(result.completed);
+	// Проверяем, что цикл событий остановлен
+	ASSERT_FALSE(result.unstoppable);
+	// Проверяем, что оба HEADERS отправлены
+	EXPECT_TRUE(result.requestSent);
+	// Проверяем, что оба потока получили код 200
+	ASSERT_EQ(result.codes.size(), 2u);
+	// Проверяем код первого потока
+	EXPECT_EQ(result.codes.at(result.firstStream), 200u);
+	// Проверяем код второго потока
+	EXPECT_EQ(result.codes.at(result.secondStream), 200u);
+	// Проверяем тело первого потока
+	EXPECT_NE(result.bodies.at(result.firstStream).find("forward-ok"), std::string::npos);
+	// Проверяем тело второго потока
+	EXPECT_NE(result.bodies.at(result.secondStream).find("forward-ok"), std::string::npos);
+}
