@@ -1952,7 +1952,14 @@ if (${CMAKE_BUILD_SAMPLES})
     SET(CLIENT_APP_HTTPPROXY-TLS_NAME client-httpproxy-tls)
     # Устанавливаем имя приложения работы с HTTP-прокси клиентом для пересылки запросов
     SET(CLIENT_APP_HTTPPROXY-FORWARD_NAME client-httpproxy-forward)
-    # Указываем что нужно собрать приложение работы с HTTP-прокси клиентом
+    # Устанавливаем имена приложений работы с сервером HTTP-прокси HTTP/1.1, HTTP/2 и HTTP/3
+    SET(SERVER_APP_HTTP11_CONNECT_NAME server-http11-connect)
+    SET(SERVER_APP_HTTP11_FORWARD_NAME server-http11-forward)
+    SET(SERVER_APP_HTTP2_CONNECT_NAME server-http2-connect)
+    SET(SERVER_APP_HTTP2_FORWARD_NAME server-http2-forward)
+    SET(SERVER_APP_HTTP3_CONNECT_NAME server-http3-connect)
+    SET(SERVER_APP_HTTP3_FORWARD_NAME server-http3-forward)
+    # Указываем что нужно собрать приложение работы с HTTP-прокси клиентом и сервером
     option(CMAKE_BUILD_HTTPPROXY_APP_SAMPLE "Build HTTP proxy app sample" ON)
 
     # Устанавливаем имя приложения работы с юнитом файловой системы
@@ -2613,6 +2620,25 @@ if (${CMAKE_BUILD_SAMPLES})
         add_sample(${CLIENT_APP_HTTPPROXY-TLS_NAME} sample/client/httpproxy-tls.cpp client)
         # Создаём приложение работы с HTTP-прокси клиентом для пересылки запросов
         add_sample(${CLIENT_APP_HTTPPROXY-FORWARD_NAME} sample/client/httpproxy-forward.cpp client)
+        # Выполняем создание приложений работы с HTTP-прокси сервером HTTP/1.1, HTTP/2 и HTTP/3
+        add_sample(${SERVER_APP_HTTP11_CONNECT_NAME} sample/server/http/proxy/http11-connect.cpp server)
+        add_sample(${SERVER_APP_HTTP11_FORWARD_NAME} sample/server/http/proxy/http11-forward.cpp server)
+        add_sample(${SERVER_APP_HTTP2_CONNECT_NAME} sample/server/http/proxy/http2-connect.cpp server)
+        add_sample(${SERVER_APP_HTTP2_FORWARD_NAME} sample/server/http/proxy/http2-forward.cpp server)
+        add_sample(${SERVER_APP_HTTP3_CONNECT_NAME} sample/server/http/proxy/http3-connect.cpp server)
+        add_sample(${SERVER_APP_HTTP3_FORWARD_NAME} sample/server/http/proxy/http3-forward.cpp server)
+        # Подключаем общие средства примеров сервера HTTP-прокси к каждой цели
+        foreach(httpproxy_sample IN ITEMS
+            ${SERVER_APP_HTTP11_CONNECT_NAME}
+            ${SERVER_APP_HTTP11_FORWARD_NAME}
+            ${SERVER_APP_HTTP2_CONNECT_NAME}
+            ${SERVER_APP_HTTP2_FORWARD_NAME}
+            ${SERVER_APP_HTTP3_CONNECT_NAME}
+            ${SERVER_APP_HTTP3_FORWARD_NAME}
+        )
+            # Добавляем общий исходный файл примера сервера HTTP-прокси
+            target_sources(${httpproxy_sample} PRIVATE sample/server/http/proxy/common.cpp)
+        endforeach()
     # Если не нужно собирать семплы для работы с HTTP-прокси
     else()
         # Выводим сообщение о сборке семпла
@@ -3770,6 +3796,48 @@ if (CMAKE_SHARED_BUILD_LIB)
             # Выполняем сборку приложения работы с юнитом HTTP-прокси клиентом для пересылки запросов
             target_link_libraries(
                 ${CLIENT_APP_HTTPPROXY-FORWARD_NAME}
+                ${AWH_LIB_NAME}
+                ${AWH_FLAGS}
+            )
+
+            # Выполняем сборку приложения работы с юнитом HTTP-прокси сервером HTTP/1.1 в режиме CONNECT
+            target_link_libraries(
+                ${SERVER_APP_HTTP11_CONNECT_NAME}
+                ${AWH_LIB_NAME}
+                ${AWH_FLAGS}
+            )
+
+            # Выполняем сборку приложения работы с юнитом HTTP-прокси сервером HTTP/1.1 в режиме FORWARD
+            target_link_libraries(
+                ${SERVER_APP_HTTP11_FORWARD_NAME}
+                ${AWH_LIB_NAME}
+                ${AWH_FLAGS}
+            )
+
+            # Выполняем сборку приложения работы с юнитом HTTP-прокси сервером HTTP/2 в режиме CONNECT
+            target_link_libraries(
+                ${SERVER_APP_HTTP2_CONNECT_NAME}
+                ${AWH_LIB_NAME}
+                ${AWH_FLAGS}
+            )
+
+            # Выполняем сборку приложения работы с юнитом HTTP-прокси сервером HTTP/2 в режиме FORWARD
+            target_link_libraries(
+                ${SERVER_APP_HTTP2_FORWARD_NAME}
+                ${AWH_LIB_NAME}
+                ${AWH_FLAGS}
+            )
+
+            # Выполняем сборку приложения работы с юнитом HTTP-прокси сервером HTTP/3 в режиме CONNECT
+            target_link_libraries(
+                ${SERVER_APP_HTTP3_CONNECT_NAME}
+                ${AWH_LIB_NAME}
+                ${AWH_FLAGS}
+            )
+
+            # Выполняем сборку приложения работы с юнитом HTTP-прокси сервером HTTP/3 в режиме FORWARD
+            target_link_libraries(
+                ${SERVER_APP_HTTP3_FORWARD_NAME}
                 ${AWH_LIB_NAME}
                 ${AWH_FLAGS}
             )
@@ -5075,6 +5143,54 @@ else (CMAKE_SHARED_BUILD_LIB)
             # Выполняем сборку приложения работы с юнитом HTTP-прокси клиентом для пересылки запросов
             target_link_libraries(
                 ${CLIENT_APP_HTTPPROXY-FORWARD_NAME}
+                ${AWH_LIB_NAME}
+                ${DEPEND_LIBRARY}
+                ${AWH_FLAGS}
+            )
+
+            # Выполняем сборку приложения работы с юнитом HTTP-прокси сервером HTTP/1.1 в режиме CONNECT
+            target_link_libraries(
+                ${SERVER_APP_HTTP11_CONNECT_NAME}
+                ${AWH_LIB_NAME}
+                ${DEPEND_LIBRARY}
+                ${AWH_FLAGS}
+            )
+
+            # Выполняем сборку приложения работы с юнитом HTTP-прокси сервером HTTP/1.1 в режиме FORWARD
+            target_link_libraries(
+                ${SERVER_APP_HTTP11_FORWARD_NAME}
+                ${AWH_LIB_NAME}
+                ${DEPEND_LIBRARY}
+                ${AWH_FLAGS}
+            )
+
+            # Выполняем сборку приложения работы с юнитом HTTP-прокси сервером HTTP/2 в режиме CONNECT
+            target_link_libraries(
+                ${SERVER_APP_HTTP2_CONNECT_NAME}
+                ${AWH_LIB_NAME}
+                ${DEPEND_LIBRARY}
+                ${AWH_FLAGS}
+            )
+
+            # Выполняем сборку приложения работы с юнитом HTTP-прокси сервером HTTP/2 в режиме FORWARD
+            target_link_libraries(
+                ${SERVER_APP_HTTP2_FORWARD_NAME}
+                ${AWH_LIB_NAME}
+                ${DEPEND_LIBRARY}
+                ${AWH_FLAGS}
+            )
+
+            # Выполняем сборку приложения работы с юнитом HTTP-прокси сервером HTTP/3 в режиме CONNECT
+            target_link_libraries(
+                ${SERVER_APP_HTTP3_CONNECT_NAME}
+                ${AWH_LIB_NAME}
+                ${DEPEND_LIBRARY}
+                ${AWH_FLAGS}
+            )
+
+            # Выполняем сборку приложения работы с юнитом HTTP-прокси сервером HTTP/3 в режиме FORWARD
+            target_link_libraries(
+                ${SERVER_APP_HTTP3_FORWARD_NAME}
                 ${AWH_LIB_NAME}
                 ${DEPEND_LIBRARY}
                 ${AWH_FLAGS}
@@ -6473,6 +6589,48 @@ if (${CMAKE_BUILD_SAMPLES})
                     COMMENT "Sign target \"${CLIENT_APP_HTTPPROXY-FORWARD_NAME}\" to enable core dump on macOS"
                     VERBATIM
                 )
+
+                # Выполняем сборку приложения работы с юнитом HTTP-прокси сервером HTTP/1.1 в режиме CONNECT
+                add_custom_command(TARGET "${SERVER_APP_HTTP11_CONNECT_NAME}" POST_BUILD
+                    COMMAND bash "${CMAKE_SOURCE_DIR}/sh/core_dump.sh" "$<TARGET_FILE:${SERVER_APP_HTTP11_CONNECT_NAME}>" "${entitlements_file}"
+                    COMMENT "Sign target "${SERVER_APP_HTTP11_CONNECT_NAME}" to enable core dump on macOS"
+                    VERBATIM
+                )
+
+                # Выполняем сборку приложения работы с юнитом HTTP-прокси сервером HTTP/1.1 в режиме FORWARD
+                add_custom_command(TARGET "${SERVER_APP_HTTP11_FORWARD_NAME}" POST_BUILD
+                    COMMAND bash "${CMAKE_SOURCE_DIR}/sh/core_dump.sh" "$<TARGET_FILE:${SERVER_APP_HTTP11_FORWARD_NAME}>" "${entitlements_file}"
+                    COMMENT "Sign target "${SERVER_APP_HTTP11_FORWARD_NAME}" to enable core dump on macOS"
+                    VERBATIM
+                )
+
+                # Выполняем сборку приложения работы с юнитом HTTP-прокси сервером HTTP/2 в режиме CONNECT
+                add_custom_command(TARGET "${SERVER_APP_HTTP2_CONNECT_NAME}" POST_BUILD
+                    COMMAND bash "${CMAKE_SOURCE_DIR}/sh/core_dump.sh" "$<TARGET_FILE:${SERVER_APP_HTTP2_CONNECT_NAME}>" "${entitlements_file}"
+                    COMMENT "Sign target "${SERVER_APP_HTTP2_CONNECT_NAME}" to enable core dump on macOS"
+                    VERBATIM
+                )
+
+                # Выполняем сборку приложения работы с юнитом HTTP-прокси сервером HTTP/2 в режиме FORWARD
+                add_custom_command(TARGET "${SERVER_APP_HTTP2_FORWARD_NAME}" POST_BUILD
+                    COMMAND bash "${CMAKE_SOURCE_DIR}/sh/core_dump.sh" "$<TARGET_FILE:${SERVER_APP_HTTP2_FORWARD_NAME}>" "${entitlements_file}"
+                    COMMENT "Sign target "${SERVER_APP_HTTP2_FORWARD_NAME}" to enable core dump on macOS"
+                    VERBATIM
+                )
+
+                # Выполняем сборку приложения работы с юнитом HTTP-прокси сервером HTTP/3 в режиме CONNECT
+                add_custom_command(TARGET "${SERVER_APP_HTTP3_CONNECT_NAME}" POST_BUILD
+                    COMMAND bash "${CMAKE_SOURCE_DIR}/sh/core_dump.sh" "$<TARGET_FILE:${SERVER_APP_HTTP3_CONNECT_NAME}>" "${entitlements_file}"
+                    COMMENT "Sign target "${SERVER_APP_HTTP3_CONNECT_NAME}" to enable core dump on macOS"
+                    VERBATIM
+                )
+
+                # Выполняем сборку приложения работы с юнитом HTTP-прокси сервером HTTP/3 в режиме FORWARD
+                add_custom_command(TARGET "${SERVER_APP_HTTP3_FORWARD_NAME}" POST_BUILD
+                    COMMAND bash "${CMAKE_SOURCE_DIR}/sh/core_dump.sh" "$<TARGET_FILE:${SERVER_APP_HTTP3_FORWARD_NAME}>" "${entitlements_file}"
+                    COMMENT "Sign target "${SERVER_APP_HTTP3_FORWARD_NAME}" to enable core dump on macOS"
+                    VERBATIM
+                )
             endif (${CMAKE_BUILD_HTTPPROXY_APP_SAMPLE})
 
             # Если нужно собрать семплы для работы с юнитом файловой системы
@@ -7174,6 +7332,18 @@ if (${CMAKE_BUILD_SAMPLES})
                 pvs_studio_add_target(TARGET ${CLIENT_APP_HTTPPROXY-TLS_NAME}.analyze ALL OUTPUT FORMAT json ANALYZE ${CLIENT_APP_HTTPPROXY-TLS_NAME} MODE GA:1,2 LOG target.err ARGS -e ${CMAKE_CURRENT_BINARY_DIR})
                 # Выполняем анализ приложения работы с юнитом HTTP-прокси клиентом для пересылки запросов
                 pvs_studio_add_target(TARGET ${CLIENT_APP_HTTPPROXY-FORWARD_NAME}.analyze ALL OUTPUT FORMAT json ANALYZE ${CLIENT_APP_HTTPPROXY-FORWARD_NAME} MODE GA:1,2 LOG target.err ARGS -e ${CMAKE_CURRENT_BINARY_DIR})
+                # Выполняем анализ приложения работы с юнитом HTTP-прокси сервером HTTP/1.1 в режиме CONNECT
+                pvs_studio_add_target(TARGET ${SERVER_APP_HTTP11_CONNECT_NAME}.analyze ALL OUTPUT FORMAT json ANALYZE ${SERVER_APP_HTTP11_CONNECT_NAME} MODE GA:1,2 LOG target.err ARGS -e ${CMAKE_CURRENT_BINARY_DIR})
+                # Выполняем анализ приложения работы с юнитом HTTP-прокси сервером HTTP/1.1 в режиме FORWARD
+                pvs_studio_add_target(TARGET ${SERVER_APP_HTTP11_FORWARD_NAME}.analyze ALL OUTPUT FORMAT json ANALYZE ${SERVER_APP_HTTP11_FORWARD_NAME} MODE GA:1,2 LOG target.err ARGS -e ${CMAKE_CURRENT_BINARY_DIR})
+                # Выполняем анализ приложения работы с юнитом HTTP-прокси сервером HTTP/2 в режиме CONNECT
+                pvs_studio_add_target(TARGET ${SERVER_APP_HTTP2_CONNECT_NAME}.analyze ALL OUTPUT FORMAT json ANALYZE ${SERVER_APP_HTTP2_CONNECT_NAME} MODE GA:1,2 LOG target.err ARGS -e ${CMAKE_CURRENT_BINARY_DIR})
+                # Выполняем анализ приложения работы с юнитом HTTP-прокси сервером HTTP/2 в режиме FORWARD
+                pvs_studio_add_target(TARGET ${SERVER_APP_HTTP2_FORWARD_NAME}.analyze ALL OUTPUT FORMAT json ANALYZE ${SERVER_APP_HTTP2_FORWARD_NAME} MODE GA:1,2 LOG target.err ARGS -e ${CMAKE_CURRENT_BINARY_DIR})
+                # Выполняем анализ приложения работы с юнитом HTTP-прокси сервером HTTP/3 в режиме CONNECT
+                pvs_studio_add_target(TARGET ${SERVER_APP_HTTP3_CONNECT_NAME}.analyze ALL OUTPUT FORMAT json ANALYZE ${SERVER_APP_HTTP3_CONNECT_NAME} MODE GA:1,2 LOG target.err ARGS -e ${CMAKE_CURRENT_BINARY_DIR})
+                # Выполняем анализ приложения работы с юнитом HTTP-прокси сервером HTTP/3 в режиме FORWARD
+                pvs_studio_add_target(TARGET ${SERVER_APP_HTTP3_FORWARD_NAME}.analyze ALL OUTPUT FORMAT json ANALYZE ${SERVER_APP_HTTP3_FORWARD_NAME} MODE GA:1,2 LOG target.err ARGS -e ${CMAKE_CURRENT_BINARY_DIR})
             endif (${CMAKE_BUILD_HTTPPROXY_APP_SAMPLE})
 
             # Если нужно собрать семплы для работы с юнитом файловой системы
@@ -7751,6 +7921,18 @@ if (${CMAKE_BUILD_SAMPLES})
         install(TARGETS ${CLIENT_APP_HTTPPROXY-TLS_NAME} DESTINATION "${CMAKE_INSTALL_PREFIX}/bin/${CMAKE_PROJECT_NAME}")
         # Устанавливаем приложение работы с юнитом HTTP-прокси клиентом для пересылки запросов
         install(TARGETS ${CLIENT_APP_HTTPPROXY-FORWARD_NAME} DESTINATION "${CMAKE_INSTALL_PREFIX}/bin/${CMAKE_PROJECT_NAME}")
+        # Устанавливаем приложение работы с юнитом HTTP-прокси сервером HTTP/1.1 в режиме CONNECT
+        install(TARGETS ${SERVER_APP_HTTP11_CONNECT_NAME} DESTINATION "${CMAKE_INSTALL_PREFIX}/bin/${CMAKE_PROJECT_NAME}")
+        # Устанавливаем приложение работы с юнитом HTTP-прокси сервером HTTP/1.1 в режиме FORWARD
+        install(TARGETS ${SERVER_APP_HTTP11_FORWARD_NAME} DESTINATION "${CMAKE_INSTALL_PREFIX}/bin/${CMAKE_PROJECT_NAME}")
+        # Устанавливаем приложение работы с юнитом HTTP-прокси сервером HTTP/2 в режиме CONNECT
+        install(TARGETS ${SERVER_APP_HTTP2_CONNECT_NAME} DESTINATION "${CMAKE_INSTALL_PREFIX}/bin/${CMAKE_PROJECT_NAME}")
+        # Устанавливаем приложение работы с юнитом HTTP-прокси сервером HTTP/2 в режиме FORWARD
+        install(TARGETS ${SERVER_APP_HTTP2_FORWARD_NAME} DESTINATION "${CMAKE_INSTALL_PREFIX}/bin/${CMAKE_PROJECT_NAME}")
+        # Устанавливаем приложение работы с юнитом HTTP-прокси сервером HTTP/3 в режиме CONNECT
+        install(TARGETS ${SERVER_APP_HTTP3_CONNECT_NAME} DESTINATION "${CMAKE_INSTALL_PREFIX}/bin/${CMAKE_PROJECT_NAME}")
+        # Устанавливаем приложение работы с юнитом HTTP-прокси сервером HTTP/3 в режиме FORWARD
+        install(TARGETS ${SERVER_APP_HTTP3_FORWARD_NAME} DESTINATION "${CMAKE_INSTALL_PREFIX}/bin/${CMAKE_PROJECT_NAME}")
     endif (${CMAKE_BUILD_HTTPPROXY_APP_SAMPLE})
 
     # Если нужно собрать семплы для работы с юнитом файловой системы

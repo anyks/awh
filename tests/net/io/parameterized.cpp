@@ -396,6 +396,8 @@ TEST_P(IoPingParameterizedFixture, IoPingTest){
 	const uint16_t identifier = htons(static_cast <uint16_t> (::getpid() & 0xFFFF));
 	// Номер последовательности, отклика на который мы ждём
 	uint16_t expected = 0;
+	// Полезная нагрузка отправленного эхо-запроса
+	uint64_t expectedPayload = 0;
 	/**
 	 * Признак сырого сокета
 	 *
@@ -458,7 +460,7 @@ TEST_P(IoPingParameterizedFixture, IoPingTest){
 	 *       постоянности признака перенесён к самому его объявлению - лечится
 	 *       предупреждение там, а не здесь
 	 */
-	awh::engine::io::on(eid, [&raw, identifier, &expected, &replies](const awh::event::id_t eid, const uint8_t * data, const size_t size) noexcept -> void {
+	awh::engine::io::on(eid, [&raw, identifier, &expected, &expectedPayload, &replies](const awh::event::id_t eid, const uint8_t * data, const size_t size) noexcept -> void {
 		// Если принятого не хватает даже на заголовок
 		if((data == nullptr) || (size == 0))
 			// Выходим из разбора отклика
@@ -542,6 +544,8 @@ TEST_P(IoPingParameterizedFixture, IoPingTest){
 		if(icmp->meta.echo.sequence != htons(expected))
 			// Выходим из разбора отклика
 			return;
+		// Сверяем полезную нагрузку отклика с отправленной
+		EXPECT_EQ(expectedPayload, icmp->meta.echo.payload);
 		// Увеличиваем количество принятых откликов на эхо-запрос
 		replies++;
 	});
@@ -746,6 +750,8 @@ TEST_P(IoPingParameterizedFixture, IoPingTest){
 		icmp.meta.echo.identifier = identifier;
 		// Устанавливаем данные полезной нагрузки
 		icmp.meta.echo.payload = static_cast <uint64_t> (dist6(generator));
+		// Запоминаем полезную нагрузку до отправки запроса
+		expectedPayload = icmp.meta.echo.payload;
 		// Обнуляем структуру (ОЧЕНЬ ВАЖНО ТАК-КАК РАСЧЁТ КОНТРОЛЬНОЙ СУММЫ НАЧИНАЕТСЯ С НУЛЯ!!!)
 		icmp.checksum = 0;
 		// Выполняем подсчёт контрольной суммы
@@ -849,7 +855,7 @@ class IoTimerParameterizedFixture : public IoFixture, public ::testing::WithPara
 		IoTimerTestParameter _parameter = GetParam();
 	public:
 		// Замеряем время начала работы для таймера
-		std::chrono::time_point <std::chrono::system_clock> ts;
+		std::chrono::time_point <std::chrono::steady_clock> ts;
 };
 
 /**
@@ -865,6 +871,8 @@ TEST_P(IoTimerParameterizedFixture, IoTimerTest){
 	 * событий, то есть переживает ветку настройки события
 	 */
 	uint8_t count = 0;
+	// Ожидаем четыре успешных интервала или одно срабатывание таймаута
+	const uint8_t expected = ((this->_parameter.node == awh::event::node_t::INTERVAL) ? 4 : 1);
 	// Добавляем новое событие таймера
 	awh::event::id_t eid = awh::engine::io::event(this->_parameter.node, awh::event::family_t::TIMER);
 	// Проверяем, что идентификатор события больше нуля
@@ -875,27 +883,20 @@ TEST_P(IoTimerParameterizedFixture, IoTimerTest){
 	ASSERT_TRUE(awh::engine::io::initialize());
 	// Выполняем фиксацию настроек события сервера
 	ASSERT_TRUE(awh::engine::io::commit(eid));
-	// Запоминаем текущее значение времени
-	this->ts = std::chrono::system_clock::now();
-	/**
-	 * Запоминаем время начала теста отдельно: обработчик интервала сдвигает метку
-	 * времени на каждом срабатывании, а проверить нужно суммарную длительность
-	 */
-	const auto start = this->ts;
 	// Если таймер является интервалом
 	if(this->_parameter.node == awh::event::node_t::INTERVAL){
 		// Устанавливаем функцию обратного вызова на событие интервала
-		awh::engine::io::on(eid, [&count, &stop, this](const awh::event::id_t eid, const awh::event::status_t status) noexcept -> void {
+		awh::engine::io::on(eid, [&count, &stop, expected, this](const awh::event::id_t eid, const awh::event::status_t status) noexcept -> void {
 			// Замеряем время начала работы для интервала времени
-			auto shift = std::chrono::system_clock::now();
+			auto shift = std::chrono::steady_clock::now();
 			// Если статус события успешен
 			if(status == awh::event::status_t::SUCCESS){
 				// Записываем в лог сообщение о срабатывании интервала
-				awh::log::print("Интервал сработал: ID=%u, %u seconds", awh::log::flag_t::INFO, eid, std::chrono::duration_cast <std::chrono::seconds> (shift - ts).count());
+				awh::log::print("Интервал сработал: ID=%u, %u seconds", awh::log::flag_t::INFO, eid, std::chrono::duration_cast <std::chrono::seconds> (shift - this->ts).count());
 				// Замеряем время начала работы для интервала времени
 				this->ts = std::move(shift);
-				// Если таймер отработал 10 раз, выходим
-				if((count++) >= 3)
+				// Завершаем опрос после последнего ожидаемого интервала
+				if(++count >= expected)
 					// Останавливаем тест
 					stop = true;
 			}
@@ -912,7 +913,7 @@ TEST_P(IoTimerParameterizedFixture, IoTimerTest){
 		 */
 		awh::engine::io::on(eid, [&count, &stop, this](const awh::event::id_t eid, const awh::event::status_t status) noexcept -> void {
 			// Замеряем время начала работы для интервала времени
-			auto shift = std::chrono::system_clock::now();
+			auto shift = std::chrono::steady_clock::now();
 			// Если статус события успешен
 			if(status == awh::event::status_t::SUCCESS){
 				// Записываем в лог сообщение о срабатывании таймера
@@ -924,6 +925,10 @@ TEST_P(IoTimerParameterizedFixture, IoTimerTest){
 			}
 		});
 	}
+	// Замеряем полную длительность от запуска события
+	const auto start = std::chrono::steady_clock::now();
+	// От этой же метки отсчитываем первый интервал
+	this->ts = start;
 	// Выполняем запуск события
 	ASSERT_TRUE(awh::engine::io::launch(eid));
 	/**
@@ -941,19 +946,18 @@ TEST_P(IoTimerParameterizedFixture, IoTimerTest){
 		 * секунд круглый срок в двадцать секунд обрубал бы проверку ровно на последнем
 		 * срабатывании. Запас шестикратный плюс пять секунд на планировщик
 		 */
-		const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds((this->_parameter.timeout * 6) + 5000);
+		const auto deadline = start + std::chrono::milliseconds((this->_parameter.timeout * 6) + 5000);
 		// Выполняем опрос активных событий
 		while(!stop && (std::chrono::steady_clock::now() < deadline) && awh::engine::io::poll(__AWH_TEST_POLL_SLICE__));
 		// Если срок вышел, событие через устройство так и не пришло
 		EXPECT_LT(std::chrono::steady_clock::now(), deadline) << "опрос не завершился за отведённый срок";
 	}
-	// Проверяем, что таймер действительно срабатывал, а не просто завершился опрос
-	ASSERT_GT(count, 0);
-	/**
-	 * Проверяем, что таймер отработал заданную задержку, а не сработал немедленно.
-	 * Допускаем погрешность планировщика в четверть заданной задержки
-	 */
-	ASSERT_GE(std::chrono::duration_cast <std::chrono::milliseconds> (std::chrono::system_clock::now() - start).count(), (this->_parameter.timeout - (this->_parameter.timeout / 4)));
+	// Проверяем точное количество успешных срабатываний
+	EXPECT_EQ(count, expected);
+	// Вычисляем ожидаемую суммарную длительность в миллисекундах
+	const auto duration = std::chrono::milliseconds(this->_parameter.timeout) * expected;
+	// Допускаем отклонение на четверть ожидаемой суммарной длительности
+	EXPECT_GE(std::chrono::duration_cast <std::chrono::milliseconds> (std::chrono::steady_clock::now() - start).count(), (duration - (duration / 4)).count());
 	// Уничтожаем все события после получения ответа
 	ASSERT_TRUE(awh::engine::io::deinitialize());
 }
@@ -1119,20 +1123,24 @@ TEST_P(IoIPCTestParameterizedFixture, IoIPCTest){
 				// Выполняем оборот опроса
 				ASSERT_TRUE(awh::engine::io::poll(__AWH_TEST_POLL_SLICE__));
 			// Дожидаемся завершения работника
-			::WaitForSingleObject(process.hProcess, 5000);
+			const DWORD waited = ::WaitForSingleObject(process.hProcess, 5000);
+			// Код завершения работника
+			DWORD code = STILL_ACTIVE;
+			// Читаем код завершения, пока описатель завершившегося процесса открыт
+			const bool queried = ((waited == WAIT_OBJECT_0) && (::GetExitCodeProcess(process.hProcess, &code) != 0));
 			// Закрываем описатели порождённого процесса
 			::CloseHandle(process.hThread);
 			::CloseHandle(process.hProcess);
 			// Доклад работника обязан прийти
 			ASSERT_TRUE(stop) << "работник не доложился за отведённый срок";
-			/**
-			 * Опознаватель работника обязан отличаться от своего
-			 *
-			 * @note Проверка эта не придирка: без неё доклад, пришедший от самого себя,
-			 *       выглядел бы межпроцессным обменом, каким он не является
-			 */
-			ASSERT_NE(reported, static_cast <uint32_t> (::GetCurrentProcessId()));
-			ASSERT_GT(reported, 0u);
+			// Сверяем опознаватель из доклада с опознавателем порождённого работника
+			ASSERT_EQ(reported, static_cast <uint32_t> (process.dwProcessId));
+			// Работник обязан завершиться за отведённый срок
+			ASSERT_EQ(waited, static_cast <DWORD> (WAIT_OBJECT_0));
+			// Система обязана вернуть код завершения работника
+			ASSERT_TRUE(queried);
+			// Работник обязан завершиться успешно
+			ASSERT_EQ(code, static_cast <DWORD> (EXIT_SUCCESS));
 			// Сносим свой конец канала обмена
 			ASSERT_TRUE(awh::engine::io::destroy(channels[0]));
 			// Сворачиваем движок
