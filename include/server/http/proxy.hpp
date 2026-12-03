@@ -540,6 +540,11 @@ namespace awh {
 							explicit Stream() noexcept;
 						} stream_t;
 					public:
+						// Признак закрытия пира после опустошения очереди отправки
+						bool closing;
+						// Признак незавершённой выдачи данных источником TLS
+						bool pulling;
+					public:
 						// Протокольный фронт соединения HTTP/2 либо HTTP/3
 						unique_ptr <Front> front;
 					public:
@@ -1365,6 +1370,52 @@ namespace awh {
 				 */
 				void acceptClient(const event::id_t eid, const event::id_t cid) noexcept;
 			private:
+				/**
+				 * \~russian
+				 * @brief Метод закрытия HTTP/1 после досылки ответа
+				 *
+				 * @details Закрывает пира только после исчерпания очереди отправки движка
+				 *          и остатка шифротекста TLS
+				 *
+				 * @param eid идентификатор клиента
+				 *
+				 * \~english
+				 * @brief Method of closing HTTP/1 after draining the response
+				 *
+				 * @details Closes the peer only after the engine send queue and
+				 *          the remaining TLS ciphertext are exhausted
+				 *
+				 * @param eid client identifier
+				 *
+				 * \~
+				 */
+				void drainResponse(const event::id_t eid) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод выдачи шифротекста TLS клиента
+				 *
+				 * @details Вызывает базовый источник и обновляет признак незавершённой
+				 *          выдачи данных пира перед возможным закрытием соединения
+				 *
+				 * @param eid    идентификатор клиента
+				 * @param buffer адрес указателя на буфер выдаваемых данных
+				 * @param size   ёмкость запроса на входе и размер выданных данных на выходе
+				 * @return       признак продолжения вытягивания данных
+				 *
+				 * \~english
+				 * @brief Method of supplying the client TLS ciphertext
+				 *
+				 * @details Calls the base source and updates the peer pending supply flag
+				 *          before a possible connection close
+				 *
+				 * @param eid    client identifier
+				 * @param buffer address of the supplied data buffer pointer
+				 * @param size   request capacity on input and supplied data size on output
+				 * @return       data pull continuation flag
+				 *
+				 * \~
+				 */
+				bool source(const event::id_t eid, const uint8_t ** buffer, size_t & size) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод обработки событий изменения состояния сервера

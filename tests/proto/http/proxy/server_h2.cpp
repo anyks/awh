@@ -595,6 +595,10 @@ class H2ExchangeHarness {
 		std::atomic <bool> _finishing;
 		// Признак отправки данных туннеля после ответа CONNECT
 		bool _tunnelSent;
+		// Недоотправленные ответы целевого узла по идентификаторам клиентов
+		std::unordered_map <event::id_t, std::string> _originPending;
+		// Позиции выдачи остатка ответа целевого узла
+		std::unordered_map <event::id_t, size_t> _originOffset;
 	private:
 		/**
 		 * @brief Метод завершения обмена и остановки цикла событий
@@ -741,6 +745,69 @@ class H2ExchangeHarness {
 			this->_origin->setOptions(cid, (event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY));
 		}
 		/**
+		 * @brief Метод отправки ответа целевого узла с досылкой короткого остатка
+		 *
+		 * @param eid   идентификатор клиента
+		 * @param reply проводной ответ целевого узла
+		 *
+		 */
+		void originSend(const event::id_t eid, const std::string & reply) noexcept {
+			// Сохраняем полный ответ целевого узла для вытягивающей отправки
+			this->_originPending[eid] = reply;
+			// Сбрасываем позицию выдачи ответа целевого узла
+			this->_originOffset[eid] = 0;
+			// Назначаем клиенту источник данных для вытягивающей отправки
+			engine::io::on(eid, [this](const event::id_t id, const uint8_t ** buffer, size_t & size) noexcept -> bool {
+				// Выдаём движку очередную часть ответа целевого узла
+				return this->originPull(id, buffer, size);
+			});
+			// Запускаем вытягивание ответа целевого узла пустой отправкой
+			this->_origin->send(eid, nullptr, 0);
+		}
+		/**
+		 * @brief Метод выдачи остатка ответа целевого узла сетевому движку
+		 *
+		 * @param eid    идентификатор клиента
+		 * @param buffer адрес указателя на буфер выдаваемых данных
+		 * @param size   ёмкость запроса на входе и размер выданных данных на выходе
+		 * @return       признак продолжения вытягивания данных
+		 *
+		 */
+		bool originPull(const event::id_t eid, const uint8_t ** buffer, size_t & size) noexcept {
+			// Ищем ожидающий отправки ответ целевого узла
+			auto record = this->_originPending.find(eid);
+			// Если ответ уже выдан целиком — вытягивание окончено
+			if(record == this->_originPending.end()){
+				// Помечаем отсутствие данных
+				size = 0;
+				// Завершаем вытягивание
+				return false;
+			}
+			// Текущая позиция выдачи ответа целевого узла
+			size_t & offset = this->_originOffset[eid];
+			// Буфер освобождается только при следующем запросе, после чтения выданного указателя движком.
+			if(offset >= record->second.size()){
+				// Удаляем выданный ответ целевого узла
+				this->_originPending.erase(record);
+				// Удаляем позицию выдачи ответа
+				this->_originOffset.erase(eid);
+				// Помечаем отсутствие данных
+				size = 0;
+				// Завершаем вытягивание
+				return false;
+			}
+			// Размер части ответа, выдаваемой движку за один запрос
+			const size_t actual = ((size < (record->second.size() - offset)) ? size : (record->second.size() - offset));
+			// Выдаём указатель на текущую часть ответа целевого узла
+			(* buffer) = reinterpret_cast <const uint8_t *> (record->second.data()) + offset;
+			// Сдвигаем позицию выдачи ответа
+			offset += actual;
+			// Выдаём размер выданных данных
+			size = actual;
+			// Следующий вызов освободит буфер после чтения последней порции.
+			return true;
+		}
+		/**
 		 * @brief Метод обработки данных, принятых целевым узлом
 		 *
 		 * @param eid    идентификатор клиента
@@ -760,12 +827,8 @@ class H2ExchangeHarness {
 				const std::string body(H2_LARGE_BODY_SIZE, 'x');
 				// Проводной ответ целевого узла с большим телом
 				const std::string answer = ("HTTP/1.1 200 OK\r\nContent-Length: " + std::to_string(body.size()) + "\r\nConnection: close\r\n\r\n" + body);
-				// Отправляем ответ целевому узлу
-				const size_t sent = this->_origin->send(eid, answer.data(), answer.size());
-				// Если ответ целевого узла отправлен не целиком — учитываем это в трассе
-				if(sent != answer.size())
-					// Учитываем короткую отправку ответа целевого узла
-					this->_result.originShortWrites++;
+				// Отправляем ответ целевого узла с досылкой короткого остатка
+				this->originSend(eid, answer);
 			// Иначе выдаём фиксированный ответ целевого узла
 			} else {
 				// Проводной ответ целевого узла с телом forward-ok

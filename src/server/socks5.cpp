@@ -2356,8 +2356,12 @@ void awh::server::Socks5::read(const event::id_t eid, const uint8_t * buffer, co
 					} else this->_callback.call <void (const event::id_t, const event::error_t, const string &, void *)> ("error", eid, event::error_t::NOT_FOUND, error, nullptr);
 				// Если текущее состояние находится ещё в процессе общения с SOCKS5-прокси-клиентом
 				} else {
-					// Добавляем данные в буфер накопления SOCKS5-кадров
-					i->second.rx.insert(i->second.rx.end(), buffer, buffer + size);
+					// Смещение принятых данных в буфере накопления SOCKS5-кадров
+					const size_t offset = i->second.rx.size();
+					// Наращиваем буфер накопления под принятые данные
+					i->second.rx.resize(offset + size);
+					// Переносим принятые данные в буфер накопления
+					::memcpy(i->second.rx.data() + offset, buffer, size);
 					/**
 					 * Разбираем все полные кадры, накопленные в буфере
 					 */

@@ -75761,8 +75761,11 @@ size_t awh::engine::buffer::available(const event::id_t id) noexcept {
 	try {
 		// Сверяем идентификатор с реестром узлов, прежде чем трогать его поля
 		auto nodeItem = ::__awh_nodes__.find(id);
-		// Если идентификатор события найден и событие не подлежит уничтожению
-		if((nodeItem != ::__awh_nodes__.end()) && (nodeItem->second->state.status == event::status_t::PENDING)){
+		// Если найдено ожидающее событие, подключённый клиент, принятый узел или сессия
+		if((nodeItem != ::__awh_nodes__.end()) && ((nodeItem->second->state.status == event::status_t::PENDING) ||
+		   ((nodeItem->second->state.node == event::node_t::PEER) && (nodeItem->second->state.status == event::status_t::SUCCESS)) ||
+		   ((nodeItem->second->state.node == event::node_t::ORIGIN) && (nodeItem->second->state.status == event::status_t::SUCCESS)) ||
+		   ((nodeItem->second->state.node == event::node_t::CLIENT) && (nodeItem->second->state.status == event::status_t::CONNECTED)))){
 			/**
 			 * Определяем чем является текущий узел
 			 */

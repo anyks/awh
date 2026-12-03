@@ -430,8 +430,12 @@ void awh::client::Socks5::read(const event::id_t eid, const uint8_t * buffer, co
 				}
 			// Если текущее состояние находится ещё в процессе общения с socks5 прокси-сервером
 			} else {
-				// Добавляем данные в буфер накопления SOCKS5-кадров
-				this->_rx.insert(this->_rx.end(), buffer, buffer + size);
+				// Смещение принятых данных в буфере накопления SOCKS5-кадров
+				const size_t offset = this->_rx.size();
+				// Наращиваем буфер накопления под принятые данные
+				this->_rx.resize(offset + size);
+				// Переносим принятые данные в буфер накопления
+				::memcpy(this->_rx.data() + offset, buffer, size);
 				// Если размер буфера превышает допустимый
 				if(this->_rx.size() > proto::socks5_t::SOCKS5_RX_MAX_FRAME)
 					// Выходим из функции

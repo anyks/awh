@@ -33,6 +33,7 @@
  */
 #include <sys/fmk.hpp>
 #include <sys/log.hpp>
+#include <net/queue.hpp>
 #include <client/socks5.hpp>
 #include <client/http/proxy.hpp>
 #include <proto/http/parser/http1/http.hpp>
@@ -149,7 +150,7 @@ awh::server::HttpProxy::Peer::Stream::Stream() noexcept :
  * @brief Конструктор
  *
  */
-awh::server::HttpProxy::Peer::Peer() noexcept : front(nullptr) {}
+awh::server::HttpProxy::Peer::Peer() noexcept : closing(false), pulling(false), front(nullptr) {}
 
 /**
  * @brief Метод завершения клиента вышестоящего прокси пира
@@ -422,9 +423,12 @@ void awh::server::HttpProxy::forwardStream(const event::id_t eid, peer_t & peer,
 				// Сбрасываем поток кадром протокола фронта
 				peer.front->reset(streamId);
 		// Иначе закрываем подключённого клиента
-		} else
-			// Удаляем подключённого пира
-			this->_unit->server.destroy(eid);
+		} else {
+			// Завершённый ответ больше не допускает запросов на этом соединении.
+			peer.closing = true;
+			// Принятые движком байты могут ещё находиться в очереди.
+			this->drainResponse(eid);
+		}
 	// Если модуль выдал следующий запрос конвейера — обслуживаем его
 	} else if(state.ctx.state == http::proxy::server_t::state_t::REQUEST) {
 		// Снимаем признак обслуживания предыдущего запроса
@@ -994,9 +998,12 @@ bool awh::server::HttpProxy::sendResponse(const event::id_t eid, peer_t & peer, 
 		return false;
 	}
 	// Если требуется закрыть пира после ответа об ошибке
-	if(dropPeer)
-		// Удаляем подключённого пира
-		this->_unit->server.destroy(eid);
+	if(dropPeer){
+		// Флаг ставится после sendWire, чтобы синхронный write не оборвал укладку хвоста.
+		peer.closing = true;
+		// Принятые движком байты могут ещё находиться в очереди.
+		this->drainResponse(eid);
+	}
 	// Возвращаем положительный результат
 	return true;
 }
@@ -2345,6 +2352,56 @@ void awh::server::HttpProxy::acceptClient(const event::id_t eid, const event::id
 	}
 }
 /**
+ * @brief Метод закрытия HTTP/1 после досылки ответа
+ *
+ * @param eid идентификатор клиента
+ *
+ */
+void awh::server::HttpProxy::drainResponse(const event::id_t eid) noexcept {
+	// Внешний обработчик записи мог уже удалить пира.
+	auto peer = this->_peers.find(eid);
+	// Внутри выдачи источника короткий хвост ещё может не попасть в очередь.
+	if((peer == this->_peers.end()) || !peer->second.closing || peer->second.pulling)
+		// Отсутствие работы либо незавершённая отправка запрещают закрытие.
+		return;
+	// Шифротекст вне очереди движка также удерживает соединение.
+	auto residue = this->_tls.residue.find(eid);
+	// Выдача указателя источником ещё не означает отправку всего шифротекста.
+	if((residue != this->_tls.residue.end()) && (residue->second.offset < residue->second.buffer.size()))
+		// Остаток будет выдан движку следующим запросом источника.
+		return;
+	// Для TCP полная непрерывная ёмкость означает отсутствие данных в обоих регионах очереди.
+	if(engine::buffer::available(eid) == static_cast <size_t> (AWH_NETWORK_QUEUE_BUFFER_SIZE))
+		// Теперь закрытие сокета не отбрасывает очередь приложения.
+		this->_unit->server.destroy(eid);
+}
+/**
+ * @brief Метод выдачи шифротекста TLS клиента
+ *
+ * @param eid    идентификатор клиента
+ * @param buffer адрес указателя на буфер выдаваемых данных
+ * @param size   ёмкость запроса на входе и размер выданных данных на выходе
+ * @return       признак продолжения вытягивания данных
+ *
+ */
+bool awh::server::HttpProxy::source(const event::id_t eid, const uint8_t ** buffer, size_t & size) noexcept {
+	// Базовый источник сохраняет владение буфером после возврата указателя.
+	const bool result = server_t::source(eid, buffer, size);
+	// При рукопожатии TLS состояние HTTP-пира ещё не создано.
+	auto peer = this->_peers.find(eid);
+	// Закрытие HTTP относится только к уже принятому пиру.
+	if(peer != this->_peers.end()){
+		// write вызывается до укладки короткого хвоста; следующий запрос источника идёт уже после неё.
+		peer->second.pulling = (size > 0);
+		// Последняя порция могла уйти синхронно без будущего события записи.
+		if(!peer->second.pulling)
+			// Проверка здесь не даст такому соединению остаться незакрытым.
+			this->drainResponse(eid);
+	}
+	// Признак продолжения принадлежит базовому источнику TLS.
+	return result;
+}
+/**
  * @brief Метод обработки событий изменения состояния сервера
  *
  * @param eid    идентификатор клиента
@@ -2444,6 +2501,10 @@ void awh::server::HttpProxy::readPlain(const event::id_t eid, const uint8_t * bu
 			auto entry = this->_peers.find(eid);
 			// Если пир для этого идентификатора найден
 			if(entry != this->_peers.end()){
+				// После Connection: close новые запросы не должны добавлять ответы за завершающим.
+				if(entry->second.closing)
+					// Досылка ответа продолжится независимо от новых входящих данных.
+					return;
 				// Создаём фронт HTTP/2 для соединения, если он ещё не создан
 				if(entry->second.front == nullptr)
 					// Создаём фронт распознавания протокола соединения
@@ -2970,6 +3031,8 @@ void awh::server::HttpProxy::write(const event::id_t eid, const size_t, [[maybe_
 			entry->second.front->drain();
 		// Вызываем обработчик события записи базового сервера
 		server_t::write(eid, 0, ctx);
+		// После асинхронной досылки больше может не быть событий этого пира.
+		this->drainResponse(eid);
 	/**
 	 * Если возникает ошибка
 	 */

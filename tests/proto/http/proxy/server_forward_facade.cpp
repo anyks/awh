@@ -60,6 +60,7 @@
  * Подключаем заголовочный файл подбора свободного порта прослушивания
  */
 #include "port.hpp"
+#include "security.hpp"
 
 /**
  * Подключаем заголовочные файлы фасадов клиента, сервера HTTP-прокси и сервера
@@ -99,6 +100,10 @@ namespace {
 		bool unstoppable = false;
 		// Принятый клиентом ответ совпал с эталоном пересылки
 		bool matched = false;
+		// Ограничение полосы отправки установлено
+		bool limited = false;
+		// Соединение закрыто прокси после досылки ответа
+		bool closed = false;
 		// Накопленное клиентом принятое
 		std::string received;
 	};
@@ -146,6 +151,12 @@ namespace {
 			bool _stream;
 			// Признак проверки потоковой выдачи большого тела ответа
 			bool _streamDown;
+			// Признак проверки досылки при непустой очереди отправки
+			bool _drain;
+			// Окружение транспортной безопасности TLS
+			Security * _security;
+			// Идентификатор транспортного уровня TLS клиента
+			tls::coder::id_t _ctl;
 		private:
 			// Фасад HTTP-сервера в роли целевого узла пересылки
 			std::unique_ptr <awh::server_t> _origin;
@@ -158,6 +169,10 @@ namespace {
 			std::unordered_map <event::id_t, std::string> _originRx;
 			// Признак выданного ответа 101 по идентификаторам клиентов HTTP-сервера
 			std::unordered_map <event::id_t, bool> _originUpgraded;
+			// Недоотправленные ответы целевого узла по идентификаторам клиентов
+			std::unordered_map <event::id_t, std::string> _originPending;
+			// Позиции выдачи остатка ответа целевого узла
+			std::unordered_map <event::id_t, size_t> _originOffset;
 			// Отправленный клиентом запрос (запросы) в absolute-form
 			std::string _payload;
 			// Тело запроса, отправляемое клиентом после промежуточного ответа 100 Continue
@@ -216,6 +231,69 @@ namespace {
 				this->_origin->setOptions(cid, (event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY));
 			}
 			/**
+			 * @brief Метод отправки ответа целевого узла с досылкой короткого остатка
+			 *
+			 * @param eid   идентификатор клиента
+			 * @param reply проводной ответ целевого узла
+			 *
+			 */
+			void originSend(const event::id_t eid, const std::string & reply) noexcept {
+				// Сохраняем полный ответ целевого узла для вытягивающей отправки
+				this->_originPending[eid] = reply;
+				// Сбрасываем позицию выдачи ответа целевого узла
+				this->_originOffset[eid] = 0;
+				// Назначаем клиенту источник данных для вытягивающей отправки
+				engine::io::on(eid, [this](const event::id_t id, const uint8_t ** buffer, size_t & size) noexcept -> bool {
+					// Выдаём движку очередную часть ответа целевого узла
+					return this->originPull(id, buffer, size);
+				});
+				// Запускаем вытягивание ответа целевого узла пустой отправкой
+				this->_origin->send(eid, nullptr, 0);
+			}
+			/**
+			 * @brief Метод выдачи остатка ответа целевого узла сетевому движку
+			 *
+			 * @param eid    идентификатор клиента
+			 * @param buffer адрес указателя на буфер выдаваемых данных
+			 * @param size   ёмкость запроса на входе и размер выданных данных на выходе
+			 * @return       признак продолжения вытягивания данных
+			 *
+			 */
+			bool originPull(const event::id_t eid, const uint8_t ** buffer, size_t & size) noexcept {
+				// Ищем ожидающий отправки ответ целевого узла
+				auto record = this->_originPending.find(eid);
+				// Если ответ уже выдан целиком — вытягивание окончено
+				if(record == this->_originPending.end()){
+					// Помечаем отсутствие данных
+					size = 0;
+					// Завершаем вытягивание
+					return false;
+				}
+				// Текущая позиция выдачи ответа целевого узла
+				size_t & offset = this->_originOffset[eid];
+				// Буфер освобождается только при следующем запросе, после чтения выданного указателя движком.
+				if(offset >= record->second.size()){
+					// Удаляем выданный ответ целевого узла
+					this->_originPending.erase(record);
+					// Удаляем позицию выдачи ответа
+					this->_originOffset.erase(eid);
+					// Помечаем отсутствие данных
+					size = 0;
+					// Завершаем вытягивание
+					return false;
+				}
+				// Размер части ответа, выдаваемой движку за один запрос
+				const size_t actual = ((size < (record->second.size() - offset)) ? size : (record->second.size() - offset));
+				// Выдаём указатель на текущую часть ответа целевого узла
+				(* buffer) = reinterpret_cast <const uint8_t *> (record->second.data()) + offset;
+				// Сдвигаем позицию выдачи ответа
+				offset += actual;
+				// Выдаём размер выданных данных
+				size = actual;
+				// Следующий вызов освободит буфер после чтения последней порции.
+				return true;
+			}
+			/**
 			 * @brief Метод обработки принятых HTTP-сервером данных
 			 *
 			 * @param eid    идентификатор клиента
@@ -258,8 +336,8 @@ namespace {
 						body += "down-ok";
 						// Формируем ответ целевого узла с телом Content-Length
 						const std::string reply = "HTTP/1.1 200 OK\r\nContent-Length: " + std::to_string(body.size()) + "\r\nConnection: close\r\n\r\n" + body;
-						// Отправляем ответ целевого узла прокси
-						const size_t sent = this->_origin->send(eid, reply.data(), reply.size());
+						// Отправляем ответ целевого узла с досылкой короткого остатка
+						this->originSend(eid, reply);
 						// Удаляем накопление запроса принятого клиента
 						this->_originRx.erase(eid);
 					}
@@ -276,8 +354,8 @@ namespace {
 						const std::string body = request.substr(headEnd + 4, this->_body.size());
 						// Формируем ответ целевого узла по результату сверки тела
 						const std::string reply = ((body == this->_body) ? std::string("HTTP/1.1 200 OK\r\nContent-Length: 9\r\nConnection: close\r\n\r\nstream-ok") : std::string("HTTP/1.1 500 Bad Body\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"));
-						// Отправляем ответ целевого узла прокси
-						this->_origin->send(eid, reply.data(), reply.size());
+						// Отправляем ответ целевого узла с досылкой короткого остатка
+						this->originSend(eid, reply);
 						// Удаляем накопление запроса принятого клиента
 						this->_originRx.erase(eid);
 					}
@@ -288,8 +366,8 @@ namespace {
 				if(request.find("\r\n\r\n") != std::string::npos){
 					// Формируем ответ целевого узла с телом, кадрируемым Content-Length
 					const std::string reply = "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 10\r\nConnection: close\r\n\r\nforward-ok";
-					// Отправляем ответ целевого узла прокси
-					this->_origin->send(eid, reply.data(), reply.size());
+					// Отправляем ответ целевого узла с досылкой короткого остатка
+					this->originSend(eid, reply);
 					// Удаляем накопление запроса принятого клиента
 					this->_originRx.erase(eid);
 				}
@@ -319,6 +397,10 @@ namespace {
 			void proxyAccept(const event::id_t, const event::id_t cid) noexcept {
 				// Устанавливаем опции принятого клиента
 				this->_proxy->setOptions(cid, (event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY));
+				// Ограничение оставляет хвост ответа в очереди даже на быстрой локальной петле.
+				if(this->_drain)
+					// Запоминаем, что ограничение полосы установлено
+					this->_result.limited = engine::io::bandwidth(cid, event::limiting_t::EGRESS, "1Mbps");
 			}
 		private:
 			/**
@@ -366,12 +448,16 @@ namespace {
 				if(this->_streamDown){
 					// Если маркер завершения тела ответа принят
 					if(this->_result.received.find("down-ok") != std::string::npos){
-						// Число принятых байтов тела ответа до маркера
-						const size_t count = static_cast <size_t> (std::count(this->_result.received.begin(), (this->_result.received.end() - 7), 'd'));
-						// Запоминаем совпадение принятого тела с эталоном
-						this->_result.matched = ((count >= 65536) && (this->_result.received.find("200 OK") != std::string::npos));
-						// Завершаем обмен и останавливаем цикл событий
-						this->finish();
+						// Позиция конца заголовков ответа
+						const size_t head = this->_result.received.find("\r\n\r\n");
+						// Запоминаем совпадение тела и головы ответа с эталоном
+						this->_result.matched = ((head != std::string::npos) &&
+						 (this->_result.received.substr(head + 4) == (std::string(65536, 'd') + "down-ok")) &&
+						 (this->_result.received.find("200 OK") != std::string::npos));
+						// Проверка досылки ждёт закрытия соединения, а не только маркера тела.
+						if(!this->_drain)
+							// Завершаем обмен и останавливаем цикл событий
+							this->finish();
 					}
 					// Выходим из метода
 					return;
@@ -454,7 +540,11 @@ namespace {
 				 * Создаём фасад сервера HTTP-прокси без DNS-резолвера: целевой узел
 				 * пересылки задан IP-литералом локальной петли, и разрешение имён не нужно
 				 */
-				this->_proxy = std::make_unique <awh::server::http_proxy_t> ();
+				if(this->_security != nullptr)
+					// Создаём прокси со входящим TLS
+					this->_proxy = std::make_unique <awh::server::http_proxy_t> (this->_security->server());
+				// Создаём прокси без транспортного шифрования
+				else this->_proxy = std::make_unique <awh::server::http_proxy_t> ();
 				// Создаём событие прокси потокового транспорта поверх TCP
 				this->_proxy->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
 				// Устанавливаем хост прокси на локальной петле
@@ -466,7 +556,13 @@ namespace {
 				// Регистрируем коллбэк приёма подключения клиента прокси
 				this->_proxy->on <void (const event::id_t, const event::id_t)> ("accept", &ForwardHarness::proxyAccept, this, _1, _2);
 				// Создаём фасад сырого TCP-клиента без транспортного шифрования
-				this->_client = std::make_unique <awh::client_t> ();
+				if(this->_security != nullptr){
+					// Создаём транспортный уровень TLS клиента
+					this->_ctl = tls::coder::transport(this->_security->client());
+					// Создаём клиента поверх TLS
+					this->_client = std::make_unique <awh::client_t> (this->_ctl);
+				// Создаём клиента без транспортного шифрования
+				} else this->_client = std::make_unique <awh::client_t> ();
 				// Создаём событие клиента потокового транспорта поверх TCP
 				this->_client->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
 				// Устанавливаем опции клиента: все стороны на одном потоке цикла, блокирующая запись встала бы намертво
@@ -481,6 +577,15 @@ namespace {
 				this->_client->on <void (const bool)> ("connect", &ForwardHarness::clientConnect, this, _1);
 				// Регистрируем коллбэк принятого клиентом ответа от прокси
 				this->_client->on <void (const uint8_t *, const size_t)> ("read", &ForwardHarness::clientRead, this, _1, _2);
+				// Регистрируем коллбэк состояния клиента для проверки закрытия после досылки
+				this->_client->on <void (const event::status_t)> ("state", [this](const event::status_t status) noexcept {
+					// Закрытие прокси фиксируется только в проверке досылки
+					if(this->_drain && (status == event::status_t::DESTROYED) && !this->_finishing.load()){
+						// Отмечаем состоявшееся закрытие соединения
+						this->_result.closed = true;
+						this->finish();
+					}
+				}, _1);
 				// Обещание завершения работы фонового потока цикла событий
 				std::promise <void> finished;
 				// Ожидание завершения работы фонового потока цикла событий
@@ -536,8 +641,8 @@ namespace {
 			 * @param downMode     признак проверки потоковой выдачи большого тела ответа
 			 *
 			 */
-			ForwardHarness(const bool pipeline, const uint16_t originPort, const uint16_t proxyPort, const bool continueMode = false, const bool upgradeMode = false, const bool streamMode = false, const bool downMode = false) noexcept :
-			 _originPort(originPort), _proxyPort(proxyPort), _pipeline(pipeline), _continue(continueMode), _upgrade(upgradeMode), _stream(streamMode), _streamDown(downMode), _originRx(), _originUpgraded(), _payload{""}, _body{""}, _bodySent(false), _finishing(false) {
+			ForwardHarness(const bool pipeline, const uint16_t originPort, const uint16_t proxyPort, const bool continueMode = false, const bool upgradeMode = false, const bool streamMode = false, const bool downMode = false, const bool drainMode = false, Security * security = nullptr) noexcept :
+			 _originPort(originPort), _proxyPort(proxyPort), _pipeline(pipeline), _continue(continueMode), _upgrade(upgradeMode), _stream(streamMode), _streamDown(downMode), _drain(drainMode), _security(security), _ctl(0), _originRx(), _originUpgraded(), _payload{""}, _body{""}, _bodySent(false), _finishing(false) {
 				// Формируем цель запроса в absolute-form на целевой узел локальной петли
 				const std::string target = "http://127.0.0.1:" + std::to_string(this->_originPort) + "/path";
 				// Заголовок Host обязан совпадать с авторитетом цели absolute-form (RFC 7230 §5.4)
@@ -583,6 +688,10 @@ namespace {
 			 *
 			 */
 			~ForwardHarness() noexcept {
+				// Транспорт TLS уведомляет фасад о разрушении, поэтому фасад должен ещё существовать.
+				if(this->_ctl != 0)
+					// Уничтожаем транспортный уровень TLS при живом фасаде
+					tls::coder::destroy(this->_ctl);
 				// Разрушаем фасад сырого TCP-клиента
 				this->_client.reset(nullptr);
 				// Разрушаем фасад сервера HTTP-прокси в роли прокси
@@ -746,6 +855,60 @@ TEST_F(HttpProxyForwardFacadeTest, ForwardStreamingResponseBody){
 	ASSERT_TRUE(result.completed);
 	// Проверяем, что клиент принял потоковое тело ответа целиком
 	EXPECT_TRUE(result.matched);
+}
+/**
+ * @brief Тест полной доставки ответа перед закрытием при ограничении полосы
+ *
+ * @details Ограничение отправки оставляет хвост ответа в очереди прокси; клиент
+ *          обязан принять тело целиком и лишь затем получить закрытие соединения.
+ *
+ */
+TEST_F(HttpProxyForwardFacadeTest, ForwardResponseDrain){
+	// Создаём окружение пересылки с ограничением полосы отправки
+	ForwardHarness harness(false, this->pickPort(), this->pickPort(), false, false, false, true, true);
+	// Запускаем прогон пересылки через HTTP-прокси
+	const result_t result = harness.execute(5000);
+	// Проверяем, что прогон не прерван сторожевым таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем, что клиент подключился к прокси
+	ASSERT_TRUE(result.connected);
+	// Проверяем, что ограничение полосы установлено
+	ASSERT_TRUE(result.limited);
+	// Проверяем, что обмен завершён штатно
+	ASSERT_TRUE(result.completed);
+	// Проверяем, что прокси закрыл соединение после досылки ответа
+	EXPECT_TRUE(result.closed);
+	// Проверяем, что тело ответа принято целиком до закрытия
+	EXPECT_TRUE(result.matched) << "received " << result.received.size() << " bytes before close";
+}
+/**
+ * @brief Тест досылки очереди и остатка шифротекста перед закрытием TLS
+ *
+ * @details Повторяет проверку ограничения полосы поверх входящего TLS: закрытие
+ *          соединения обязано ждать и очередь движка, и выдачу шифротекста.
+ *
+ */
+TEST_F(HttpProxyForwardFacadeTest, ForwardResponseDrainTLS){
+	// Создаём окружение транспортной безопасности
+	Security security;
+	// Проверяем готовность окружения
+	ASSERT_TRUE(security.ready());
+	// Создаём окружение пересылки поверх TLS с ограничением полосы отправки
+	ForwardHarness harness(false, this->pickPort(), this->pickPort(), false, false, false, true, true, &security);
+	// Запускаем прогон пересылки через HTTP-прокси
+	const result_t result = harness.execute(5000);
+	// Проверяем, что прогон не прерван сторожевым таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем, что клиент подключился к прокси
+	ASSERT_TRUE(result.connected);
+	// Проверяем, что ограничение полосы установлено
+	ASSERT_TRUE(result.limited);
+	// Проверяем, что обмен завершён штатно
+	ASSERT_TRUE(result.completed);
+	// Проверяем, что прокси закрыл соединение после досылки шифротекста
+	EXPECT_TRUE(result.closed);
+	// Проверяем, что тело ответа принято целиком до закрытия
+	EXPECT_TRUE(result.matched) << "received " << result.received.size() << " bytes before close";
 }
 /**
  * @brief Тест переключения протокола по запросу Upgrade через HTTP-прокси

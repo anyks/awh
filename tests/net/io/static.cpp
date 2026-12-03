@@ -1452,7 +1452,7 @@ TEST_F(IoFixture, IoSuiteTest){
 			// Проверяем, что MAC-адрес не совпадает с извлечённым ранее
 			ASSERT_NE(mac, awh::engine::address::get(eid5, awh::event::address_t::MAC));
 			// Проверяем, что адрес назначения получен
-			ASSERT_FALSE(awh::engine::target::get(eid4).empty());
+			ASSERT_FALSE(awh::engine::target::get(eid5).empty());
 			// Проверяем, что UDS-адрес установлен и правильный
 			ASSERT_EQ(::uds("awh.sock"), awh::engine::address::get(eid5, awh::event::address_t::UDS));
 			// Добавляем новое событие клиента TCP
@@ -1555,145 +1555,342 @@ TEST_F(IoFixture, IoSuiteTest){
  *
  */
 TEST_F(IoFixture, IoSuiteIPv6Test){
-	// Создаём объект работы с Ethernet
-	// Временный объект для извлечения сетевого интерфейса
-	awh::net::src_t source(std::make_unique <awh::net::addr_net_ipv4_t> ());
-	// Извлекаем сетевые параметры
+	// Определяем интерфейс источника IPv6
+	awh::net::src_t source(std::make_unique <awh::net::addr_net_ipv6_t> ());
+	// Извлекаем сетевые параметры источника
 	awh::eth::addr::fillSource(source);
-	// Проверяем, что название сетевого интерфейса получено
-	ASSERT_FALSE(source.iface.empty());
+	// Если сеть IPv6 на машине не настроена
+	if(source.iface.empty())
+		// Пропускаем проверку свойств интерфейса
+		GTEST_SKIP() << "IPv6 network is not configured on this machine";
+	// Если интерфейс принадлежит к исключённым туннельным устройствам
+	if(source.iface.compare(0, 2, "ut") == 0)
+		// Указываем интерфейс, для которого пропущена проверка
+		GTEST_SKIP() << "Туннельный интерфейс IPv6: " << source.iface;
 	// Устанавливаем тип таймера для событий сетевого движка
 	awh::engine::timer::internal::set(awh::event::timer_t::DIFFICULT);
-	// Если сетевой интерфейс не принадлежит к VPN
-	if(::memcmp("ut", source.iface.c_str(), 2) != 0){
-		// MAC-адрес и IP-адрес сетевого интерфейса
-		std::string mac = "", ip = "";
-		/**
-		 * @par Намеренные решения
-		 *
-		 * Проверка ведётся лишь на машине, у которой сеть IPv6 действительно
-		 * настроена. Название устройства события выводится из маршрута к
-		 * источнику, и там, где маршрута IPv6 по умолчанию нет вовсе, выводить
-		 * его не из чего: пустой ответ - правда о такой машине, а не дефект.
-		 * Признаком служит опыт - попытка определить источник IPv6, а не
-		 * наличие адреса на устройстве: связный адрес есть и у машины без
-		 * выхода наружу, а маршрута к ней нет
-		 *
-		 */
-		// Атрибуты источника IPv6 для проверки настроенности сети
-		awh::net::src_t probe(std::make_unique <awh::net::addr_net_ipv6_t> ());
-		// Создаём объект работы с Ethernet для проверки настроенности сети
-		// Извлекаем сетевые параметры источника IPv6
-		awh::eth::addr::fillSource(probe);
-		// Если сеть IPv6 на машине не настроена, проверять нечего
-		if(probe.iface.empty())
-			// Пропускаем проверку событий IPv6
-			GTEST_SKIP() << "IPv6 network is not configured on this machine";
-		// Добавляем новое событие клиента TCP
-		awh::event::id_t eid1 = awh::engine::io::event(awh::event::node_t::CLIENT, awh::event::family_t::IPV6, awh::event::type_t::STREAM, awh::event::protocol_t::TCP);
-		// Проверяем, что идентификатор события больше нуля
-		ASSERT_GT(eid1, 0);
-		// Устанавливаем порт события
-		ASSERT_TRUE(awh::engine::target::port::set(eid1, 8080));
-		// Проверяем что порт получен
-		ASSERT_EQ(8080, awh::engine::target::port::get(eid1));
-		// Устанавливаем сетевой интерфейс события
-		ASSERT_TRUE(awh::engine::iface::set(eid1, source.iface));
-		// Проверяем, что название сетевого интерфейса получено
-		ASSERT_FALSE(awh::engine::iface::get(eid1).empty());
-		// Проверяем, что название сетевого интерфейса совпадает с извлечённым ранее
-		ASSERT_EQ(source.iface, awh::engine::iface::get(eid1));
-		// Извлекаем IP-адрес сетевого интерфейса
-		ip = awh::engine::address::get(eid1, awh::event::address_t::IPV6);
-		// Извлекаем MAC-адрес сетевого интерфейса
-		mac = awh::engine::address::get(eid1, awh::event::address_t::MAC);
-		// Проверяем, что IP-адрес получен
-		ASSERT_FALSE(ip.empty());
-		// Проверяем, что MAC-адрес получен
-		ASSERT_FALSE(mac.empty());
-		// Проверяем, что адрес назначения получен
-		ASSERT_FALSE(awh::engine::target::get(eid1).empty());
-		// Проверяем, что UDS-адрес не установлен
-		ASSERT_TRUE(awh::engine::address::get(eid1, awh::event::address_t::UDS).empty());
-		// Добавляем новое событие клиента TCP
-		awh::event::id_t eid2 = awh::engine::io::event(awh::event::node_t::CLIENT, awh::event::family_t::IPV6, awh::event::type_t::STREAM, awh::event::protocol_t::TCP);
-		// Проверяем, что идентификатор события больше нуля
-		ASSERT_GT(eid2, 0);
-		// Устанавливаем порт события
-		ASSERT_TRUE(awh::engine::target::port::set(eid2, 8080));
-		// Проверяем что порт получен
-		ASSERT_EQ(8080, awh::engine::target::port::get(eid2));
-		// Устанавливаем MAC-адрес события
-		ASSERT_TRUE(awh::engine::address::set(eid2, awh::event::address_t::MAC, mac));
-		// Проверяем, что название сетевого интерфейса получено
-		ASSERT_FALSE(awh::engine::iface::get(eid2).empty());
-		// Проверяем, что название сетевого интерфейса совпадает с извлечённым ранее
-		ASSERT_EQ(source.iface, awh::engine::iface::get(eid2));
-		// Проверяем, что IP-адрес совпадает с извлечённым ранее
-		ASSERT_EQ(ip, awh::engine::address::get(eid2, awh::event::address_t::IPV6));
-		// Проверяем, что MAC-адрес совпадает с извлечённым ранее
-		ASSERT_EQ(mac, awh::engine::address::get(eid2, awh::event::address_t::MAC));
-		// Проверяем, что адрес назначения получен
-		ASSERT_FALSE(awh::engine::target::get(eid2).empty());
-		// Проверяем, что UDS-адрес не установлен
-		ASSERT_TRUE(awh::engine::address::get(eid2, awh::event::address_t::UDS).empty());
-		// Добавляем новое событие клиента TCP
-		awh::event::id_t eid3 = awh::engine::io::event(awh::event::node_t::CLIENT, awh::event::family_t::IPV6, awh::event::type_t::STREAM, awh::event::protocol_t::TCP);
-		// Проверяем, что идентификатор события больше нуля
-		ASSERT_GT(eid3, 0);
-		// Устанавливаем порт события
-		ASSERT_TRUE(awh::engine::target::port::set(eid3, 8080));
-		// Проверяем что порт получен
-		ASSERT_EQ(8080, awh::engine::target::port::get(eid3));
-		// Устанавливаем IP-адрес события
-		ASSERT_TRUE(awh::engine::address::set(eid3, awh::event::address_t::IPV6, ip));
-		// Проверяем, что название сетевого интерфейса получено
-		ASSERT_FALSE(awh::engine::iface::get(eid3).empty());
-		// Проверяем, что название сетевого интерфейса совпадает с извлечённым ранее
-		ASSERT_EQ(source.iface, awh::engine::iface::get(eid3));
-		// Проверяем, что IP-адрес совпадает с извлечённым ранее
-		ASSERT_EQ(ip, awh::engine::address::get(eid3, awh::event::address_t::IPV6));
-		// Проверяем, что MAC-адрес совпадает с извлечённым ранее
-		ASSERT_EQ(mac, awh::engine::address::get(eid3, awh::event::address_t::MAC));
-		// Проверяем, что адрес назначения получен
-		ASSERT_FALSE(awh::engine::target::get(eid3).empty());
-		// Проверяем, что UDS-адрес не установлен
-		ASSERT_TRUE(awh::engine::address::get(eid3, awh::event::address_t::UDS).empty());
-		// Добавляем новое событие клиента TCP
-		awh::event::id_t eid4 = awh::engine::io::event(awh::event::node_t::CLIENT, awh::event::family_t::IPV6, awh::event::type_t::STREAM, awh::event::protocol_t::TCP);
-		// Проверяем, что идентификатор события больше нуля
-		ASSERT_GT(eid4, 0);
-		// Устанавливаем порт события
-		ASSERT_TRUE(awh::engine::target::port::set(eid4, 8080));
-		// Проверяем что порт получен
-		ASSERT_EQ(8080, awh::engine::target::port::get(eid4));
-		// Устанавливаем IP-адрес события
-		ASSERT_TRUE(awh::engine::address::set(eid4, awh::event::address_t::NETWORK, ip + "/64"));
-		// Проверяем, что название сетевого интерфейса получено
-		ASSERT_FALSE(awh::engine::iface::get(eid4).empty());
-		// Проверяем, что IP-адрес совпадает с извлечённым ранее
-		ASSERT_FALSE(awh::engine::address::get(eid4, awh::event::address_t::IPV6).empty());
-		// Проверяем, что адрес назначения получен
-		ASSERT_FALSE(awh::engine::target::get(eid4).empty());
-		// Проверяем, что UDS-адрес не установлен
-		ASSERT_TRUE(awh::engine::address::get(eid4, awh::event::address_t::UDS).empty());
-		// Добавляем новое событие клиента TCP
-		awh::event::id_t eid7 = awh::engine::io::event(awh::event::node_t::CLIENT, awh::event::family_t::IPV6, awh::event::type_t::STREAM, awh::event::protocol_t::TCP);
-		// Проверяем, что идентификатор события больше нуля
-		ASSERT_GT(eid7, 0);
-		// Устанавливаем порт события
-		ASSERT_TRUE(awh::engine::target::port::set(eid7, 8080));
-		// Проверяем что порт получен
-		ASSERT_EQ(8080, awh::engine::target::port::get(eid7));
-		// Устанавливаем IP-адрес назначения для события
-		ASSERT_TRUE(awh::engine::target::set(eid7, ip));
-		// Проверяем, что IP-адрес совпадает с извлечённым ранее
-		ASSERT_FALSE(awh::engine::address::get(eid4, awh::event::address_t::IPV6).empty());
-		// Проверяем, что адрес назначения получен и соответствует
-		ASSERT_EQ(ip, awh::engine::target::get(eid7));
-		// Проверяем, что UDS-адрес не установлен
-		ASSERT_TRUE(awh::engine::address::get(eid7, awh::event::address_t::UDS).empty());
+	// MAC-адрес и IP-адрес сетевого интерфейса
+	std::string mac = "", ip = "";
+	// Добавляем новое событие клиента TCP
+	awh::event::id_t eid1 = awh::engine::io::event(awh::event::node_t::CLIENT, awh::event::family_t::IPV6, awh::event::type_t::STREAM, awh::event::protocol_t::TCP);
+	// Проверяем, что идентификатор события больше нуля
+	ASSERT_GT(eid1, 0);
+	// Устанавливаем порт события
+	ASSERT_TRUE(awh::engine::target::port::set(eid1, 8080));
+	// Проверяем что порт получен
+	ASSERT_EQ(8080, awh::engine::target::port::get(eid1));
+	// Устанавливаем сетевой интерфейс события
+	ASSERT_TRUE(awh::engine::iface::set(eid1, source.iface));
+	// Проверяем, что название сетевого интерфейса получено
+	ASSERT_FALSE(awh::engine::iface::get(eid1).empty());
+	// Проверяем, что название сетевого интерфейса совпадает с извлечённым ранее
+	ASSERT_EQ(source.iface, awh::engine::iface::get(eid1));
+	// Извлекаем IP-адрес сетевого интерфейса
+	ip = awh::engine::address::get(eid1, awh::event::address_t::IPV6);
+	// Извлекаем MAC-адрес сетевого интерфейса
+	mac = awh::engine::address::get(eid1, awh::event::address_t::MAC);
+	// Проверяем, что IP-адрес получен
+	ASSERT_FALSE(ip.empty());
+	// Проверяем, что MAC-адрес получен
+	ASSERT_FALSE(mac.empty());
+	// Проверяем, что адрес назначения получен
+	ASSERT_FALSE(awh::engine::target::get(eid1).empty());
+	// Проверяем, что UDS-адрес не установлен
+	ASSERT_TRUE(awh::engine::address::get(eid1, awh::event::address_t::UDS).empty());
+	// Добавляем новое событие клиента TCP
+	awh::event::id_t eid2 = awh::engine::io::event(awh::event::node_t::CLIENT, awh::event::family_t::IPV6, awh::event::type_t::STREAM, awh::event::protocol_t::TCP);
+	// Проверяем, что идентификатор события больше нуля
+	ASSERT_GT(eid2, 0);
+	// Устанавливаем порт события
+	ASSERT_TRUE(awh::engine::target::port::set(eid2, 8080));
+	// Проверяем что порт получен
+	ASSERT_EQ(8080, awh::engine::target::port::get(eid2));
+	// Устанавливаем MAC-адрес события
+	ASSERT_TRUE(awh::engine::address::set(eid2, awh::event::address_t::MAC, mac));
+	// Проверяем, что название сетевого интерфейса получено
+	ASSERT_FALSE(awh::engine::iface::get(eid2).empty());
+	// Проверяем, что название сетевого интерфейса совпадает с извлечённым ранее
+	ASSERT_EQ(source.iface, awh::engine::iface::get(eid2));
+	// Проверяем, что IP-адрес совпадает с извлечённым ранее
+	ASSERT_EQ(ip, awh::engine::address::get(eid2, awh::event::address_t::IPV6));
+	// Проверяем, что MAC-адрес совпадает с извлечённым ранее
+	ASSERT_EQ(mac, awh::engine::address::get(eid2, awh::event::address_t::MAC));
+	// Проверяем, что адрес назначения получен
+	ASSERT_FALSE(awh::engine::target::get(eid2).empty());
+	// Проверяем, что UDS-адрес не установлен
+	ASSERT_TRUE(awh::engine::address::get(eid2, awh::event::address_t::UDS).empty());
+	// Добавляем новое событие клиента TCP
+	awh::event::id_t eid3 = awh::engine::io::event(awh::event::node_t::CLIENT, awh::event::family_t::IPV6, awh::event::type_t::STREAM, awh::event::protocol_t::TCP);
+	// Проверяем, что идентификатор события больше нуля
+	ASSERT_GT(eid3, 0);
+	// Устанавливаем порт события
+	ASSERT_TRUE(awh::engine::target::port::set(eid3, 8080));
+	// Проверяем что порт получен
+	ASSERT_EQ(8080, awh::engine::target::port::get(eid3));
+	// Устанавливаем IP-адрес события
+	ASSERT_TRUE(awh::engine::address::set(eid3, awh::event::address_t::IPV6, ip));
+	// Проверяем, что название сетевого интерфейса получено
+	ASSERT_FALSE(awh::engine::iface::get(eid3).empty());
+	// Проверяем, что название сетевого интерфейса совпадает с извлечённым ранее
+	ASSERT_EQ(source.iface, awh::engine::iface::get(eid3));
+	// Проверяем, что IP-адрес совпадает с извлечённым ранее
+	ASSERT_EQ(ip, awh::engine::address::get(eid3, awh::event::address_t::IPV6));
+	// Проверяем, что MAC-адрес совпадает с извлечённым ранее
+	ASSERT_EQ(mac, awh::engine::address::get(eid3, awh::event::address_t::MAC));
+	// Проверяем, что адрес назначения получен
+	ASSERT_FALSE(awh::engine::target::get(eid3).empty());
+	// Проверяем, что UDS-адрес не установлен
+	ASSERT_TRUE(awh::engine::address::get(eid3, awh::event::address_t::UDS).empty());
+	// Добавляем новое событие клиента TCP
+	awh::event::id_t eid4 = awh::engine::io::event(awh::event::node_t::CLIENT, awh::event::family_t::IPV6, awh::event::type_t::STREAM, awh::event::protocol_t::TCP);
+	// Проверяем, что идентификатор события больше нуля
+	ASSERT_GT(eid4, 0);
+	// Устанавливаем порт события
+	ASSERT_TRUE(awh::engine::target::port::set(eid4, 8080));
+	// Проверяем что порт получен
+	ASSERT_EQ(8080, awh::engine::target::port::get(eid4));
+	// Устанавливаем IP-адрес события
+	ASSERT_TRUE(awh::engine::address::set(eid4, awh::event::address_t::NETWORK, ip + "/64"));
+	// Проверяем, что название сетевого интерфейса получено
+	ASSERT_FALSE(awh::engine::iface::get(eid4).empty());
+	// Проверяем, что IP-адрес совпадает с извлечённым ранее
+	ASSERT_FALSE(awh::engine::address::get(eid4, awh::event::address_t::IPV6).empty());
+	// Проверяем, что адрес назначения получен
+	ASSERT_FALSE(awh::engine::target::get(eid4).empty());
+	// Проверяем, что UDS-адрес не установлен
+	ASSERT_TRUE(awh::engine::address::get(eid4, awh::event::address_t::UDS).empty());
+	// Добавляем новое событие клиента TCP
+	awh::event::id_t eid7 = awh::engine::io::event(awh::event::node_t::CLIENT, awh::event::family_t::IPV6, awh::event::type_t::STREAM, awh::event::protocol_t::TCP);
+	// Проверяем, что идентификатор события больше нуля
+	ASSERT_GT(eid7, 0);
+	// Устанавливаем порт события
+	ASSERT_TRUE(awh::engine::target::port::set(eid7, 8080));
+	// Проверяем что порт получен
+	ASSERT_EQ(8080, awh::engine::target::port::get(eid7));
+	// Устанавливаем IP-адрес назначения для события
+	ASSERT_TRUE(awh::engine::target::set(eid7, ip));
+	// Проверяем, что IP-адрес совпадает с извлечённым ранее
+	ASSERT_FALSE(awh::engine::address::get(eid7, awh::event::address_t::IPV6).empty());
+	// Проверяем, что адрес назначения получен и соответствует
+	ASSERT_EQ(ip, awh::engine::target::get(eid7));
+	// Проверяем, что UDS-адрес не установлен
+	ASSERT_TRUE(awh::engine::address::get(eid7, awh::event::address_t::UDS).empty());
+}
+
+/**
+ * @brief Тест независимости адресов двух клиентов TCP по IPv6 до подключения
+ *
+ */
+TEST_F(IoFixture, IoIPv6ClientAddressesTest){
+	// Создаём первое событие клиента TCP
+	const awh::event::id_t first = awh::engine::io::event(awh::event::node_t::CLIENT, awh::event::family_t::IPV6, awh::event::type_t::STREAM, awh::event::protocol_t::TCP);
+	// Проверяем идентификатор первого клиента
+	ASSERT_GT(first, 0u);
+	// Создаём второе событие клиента TCP
+	const awh::event::id_t second = awh::engine::io::event(awh::event::node_t::CLIENT, awh::event::family_t::IPV6, awh::event::type_t::STREAM, awh::event::protocol_t::TCP);
+	// Проверяем идентификатор второго клиента
+	ASSERT_GT(second, 0u);
+	// Проверяем, что события различаются
+	ASSERT_NE(first, second);
+	// Устанавливаем адрес назначения первого клиента
+	ASSERT_TRUE(awh::engine::target::set(first, "2001:db8::11"));
+	// Устанавливаем адрес источника первого клиента
+	ASSERT_TRUE(awh::engine::address::set(first, awh::event::address_t::IPV6, "fd00::1"));
+	// Устанавливаем адрес назначения второго клиента
+	ASSERT_TRUE(awh::engine::target::set(second, "2001:db8::22"));
+	// Устанавливаем адрес источника второго клиента
+	ASSERT_TRUE(awh::engine::address::set(second, awh::event::address_t::IPV6, "fd00::2"));
+	// Проверяем адрес источника первого клиента
+	ASSERT_STRCASEEQ("fd00::1", awh::engine::address::get(first, awh::event::address_t::IPV6).c_str());
+	// Проверяем адрес назначения первого клиента
+	ASSERT_STRCASEEQ("2001:db8::11", awh::engine::target::get(first).c_str());
+	// Проверяем адрес источника второго клиента
+	ASSERT_STRCASEEQ("fd00::2", awh::engine::address::get(second, awh::event::address_t::IPV6).c_str());
+	// Проверяем адрес назначения второго клиента
+	ASSERT_STRCASEEQ("2001:db8::22", awh::engine::target::get(second).c_str());
+}
+
+/**
+ * @brief Тест двустороннего обмена по TCP через петлевой адрес IPv6
+ *
+ */
+TEST_F(IoFixture, IoIPv6LoopbackExchangeTest){
+	// Инициализируем движок перед открытием сокетов
+	ASSERT_TRUE(awh::engine::io::initialize());
+	// Создаём клиента и сервер TCP в семействе IPv6
+	const auto events = awh::engine::io::events(awh::event::family_t::IPV6, awh::event::type_t::STREAM, awh::event::protocol_t::TCP);
+	/**
+	 * Привязываем обе стороны к петлевому адресу
+	 */
+	for(const auto id : events){
+		// Проверяем, что событие создано
+		ASSERT_GT(id, 0);
+		// Устанавливаем неблокирующий режим обмена
+		ASSERT_TRUE(awh::engine::options::set(id, awh::event::options::NO_SIGILL | awh::event::options::NO_SIGPIPE | awh::event::options::NO_IO_BLOCK));
+		// Задаём локальный адрес события
+		ASSERT_TRUE(awh::engine::address::set(id, awh::event::address_t::IPV6, "::1"));
 	}
+	// Открываем сокет, чтобы система выбрала свободный порт TCP на том же адресе
+	const auto probe = ::socket(AF_INET6, SOCK_STREAM, IPPROTO_TCP);
+	// Проверяем открытие сокета
+	ASSERT_NE(awh::net::invalid_socket_t, probe);
+	// Адрес с нулевым портом для выбора системой
+	struct sockaddr_in6 endpoint{};
+	// Задаём семейство адреса
+	endpoint.sin6_family = AF_INET6;
+	// Задаём петлевой адрес
+	endpoint.sin6_addr = in6addr_loopback;
+	// Размер адреса, возвращаемого ядром
+	socklen_t length = sizeof(endpoint);
+	// Привязываем сокет и запрашиваем назначенный порт
+	const bool assigned = ((::bind(probe, reinterpret_cast <struct sockaddr *> (&endpoint), sizeof(endpoint)) == 0) && (::getsockname(probe, reinterpret_cast <struct sockaddr *> (&endpoint), &length) == 0));
+	// Освобождаем порт для сервера движка
+	::closesocket(probe);
+	// Проверяем получение адреса сокета
+	ASSERT_TRUE(assigned);
+	// Переводим назначенный порт в порядок байтов узла
+	const uint16_t port = ntohs(endpoint.sin6_port);
+	// Проверяем, что система назначила порт
+	ASSERT_GT(port, 0);
+	// Указываем порт прослушивания
+	ASSERT_TRUE(awh::engine::source::port::set(events[1], port));
+	// Привязываем сокет сервера к выбранному порту
+	ASSERT_TRUE(awh::engine::io::commit(events[1]));
+	// Запрос и ответ различаются и содержат нулевой байт внутри сообщения
+	const std::string request("IPv6\0request", 12), response("IPv6\0response", 13);
+	// Запрос, собранный из всех уведомлений принятого узла
+	const auto received = std::make_shared <std::string> ();
+	// Ответ, собранный из всех уведомлений клиента
+	const auto returned = std::make_shared <std::string> ();
+	// Устанавливаем обработчик приёма соединения
+	awh::engine::io::on(events[1], static_cast <awh::engine::callback::accept_t> ([received, request, response]([[maybe_unused]] const awh::event::id_t id, const awh::event::id_t peer) noexcept -> void {
+		// Устанавливаем обработчик чтения принятого узла
+		awh::engine::io::on(peer, [received, request, response](const awh::event::id_t eid, const uint8_t * data, const size_t size) noexcept -> void {
+			// Дописываем принятые байты запроса
+			received->append(reinterpret_cast <const char *> (data), size);
+			// Если запрос полностью получен
+			if(*received == request)
+				// Отправляем клиенту ответ
+				(void) awh::engine::io::send(eid, response.data(), response.size());
+		});
+	}));
+	// Открываем очередь подключений
+	ASSERT_TRUE(awh::engine::io::listen(events[1], 8));
+	// Включаем приём подключений
+	ASSERT_TRUE(awh::engine::io::launch(events[1]));
+	// Указываем клиенту адрес сервера
+	ASSERT_TRUE(awh::engine::target::set(events[0], "::1"));
+	// Указываем клиенту порт сервера
+	ASSERT_TRUE(awh::engine::target::port::set(events[0], port));
+	// Устанавливаем обработчик подключения клиента
+	awh::engine::io::on(events[0], static_cast <awh::engine::callback::connect_t> ([request](const awh::event::id_t eid, const bool ok) noexcept -> void {
+		// Если подключение состоялось
+		if(ok)
+			// Отправляем запрос серверу
+			(void) awh::engine::io::send(eid, request.data(), request.size());
+	}));
+	// Устанавливаем обработчик чтения клиента
+	awh::engine::io::on(events[0], [returned]([[maybe_unused]] const awh::event::id_t eid, const uint8_t * data, const size_t size) noexcept -> void {
+		// Дописываем принятые байты ответа
+		returned->append(reinterpret_cast <const char *> (data), size);
+	});
+	// Фиксируем настройки клиента
+	ASSERT_TRUE(awh::engine::io::commit(events[0]));
+	// Подключаем клиента к серверу
+	ASSERT_TRUE(awh::engine::io::connect(events[0]));
+	// Запускаем обработку событий клиента
+	ASSERT_TRUE(awh::engine::io::launch(events[0]));
+	// Ограничиваем время ожидания двустороннего обмена
+	const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+	/**
+	 * Обрабатываем события до получения ответа или истечения срока
+	 */
+	while((returned->size() < response.size()) && (std::chrono::steady_clock::now() < deadline))
+		// Опрашиваем движок короткими интервалами
+		awh::engine::io::poll(10);
+	// Проверяем все байты, полученные принятым узлом
+	EXPECT_EQ(request, *received);
+	// Проверяем все байты, полученные клиентом
+	EXPECT_EQ(response, *returned);
+}
+
+/**
+ * @brief Тест сохранения границ датаграмм при двустороннем обмене по UDP через петлевой адрес IPv6
+ *
+ */
+TEST_F(IoFixture, IoIPv6DatagramExchangeTest){
+	// Инициализируем движок перед открытием сокетов
+	ASSERT_TRUE(awh::engine::io::initialize());
+	// Создаём клиентское и серверное события UDP
+	const auto events = awh::engine::io::events(awh::event::family_t::IPV6, awh::event::type_t::DATAGRAM, awh::event::protocol_t::UDP);
+	/**
+	 * Подготавливаем оба конца соединения
+	 */
+	for(const auto id : events){
+		// Проверяем идентификатор события
+		ASSERT_GT(id, 0);
+		// Включаем неблокирующий ввод-вывод
+		ASSERT_TRUE(awh::engine::options::set(id, awh::event::options::NO_SIGILL | awh::event::options::NO_SIGPIPE | awh::event::options::NO_IO_BLOCK));
+		// Привязываем сокет к петлевому адресу
+		ASSERT_TRUE(awh::engine::address::set(id, awh::event::address_t::IPV6, "::1"));
+	}
+	// Сохраняем каждое уведомление чтения отдельной строкой
+	const auto received = std::make_shared <std::vector <std::string>> ();
+	// Сохраняем ответы, полученные клиентом
+	const auto returned = std::make_shared <std::vector <std::string>> ();
+	// Устанавливаем обработчик чтения при создании серверной сессии
+	awh::engine::io::on(events[1], static_cast <awh::engine::callback::accept_t> ([received]([[maybe_unused]] const awh::event::id_t id, const awh::event::id_t peer) noexcept -> void {
+		// Возвращаем клиенту содержимое каждой принятой датаграммы
+		awh::engine::io::on(peer, [received](const awh::event::id_t eid, const uint8_t * data, const size_t size) noexcept -> void {
+			// Запоминаем границу сообщения и все его байты
+			received->emplace_back(reinterpret_cast <const char *> (data), size);
+			// Отправляем ответ через ту же сессию
+			EXPECT_TRUE(awh::engine::io::send(eid, received->back().data(), size));
+		});
+	}));
+	// Передаём выбор порта операционной системе
+	ASSERT_TRUE(awh::engine::source::port::set(events[1], 0));
+	// Применяем настройки сервера
+	ASSERT_TRUE(awh::engine::io::commit(events[1]));
+	// Запускаем приём датаграмм
+	ASSERT_TRUE(awh::engine::io::launch(events[1]));
+	// Извлекаем порт привязанного серверного сокета
+	const uint16_t port = awh::engine::source::port::get(events[1]);
+	// Проверяем назначение порта
+	ASSERT_GT(port, 0);
+	// Устанавливаем адрес назначения клиента
+	ASSERT_TRUE(awh::engine::target::set(events[0], "::1"));
+	// Направляем датаграммы на порт работающего сервера
+	ASSERT_TRUE(awh::engine::target::port::set(events[0], port));
+	// Устанавливаем обработчик ответных датаграмм
+	awh::engine::io::on(events[0], [returned]([[maybe_unused]] const awh::event::id_t eid, const uint8_t * data, const size_t size) noexcept -> void {
+		// Записываем ответ вместе с его фактической длиной
+		returned->emplace_back(reinterpret_cast <const char *> (data), size);
+	});
+	// Применяем настройки клиента
+	ASSERT_TRUE(awh::engine::io::commit(events[0]));
+	// Запускаем клиентское событие
+	ASSERT_TRUE(awh::engine::io::launch(events[0]));
+	// Готовим двоичные сообщения разной длины с нулевыми байтами
+	const std::vector <std::string> messages = {std::string("\0A\xFF", 3), std::string("B\0C\x80\0", 5)};
+	/**
+	 * Отправляем каждое сообщение отдельной датаграммой
+	 */
+	for(const auto & message : messages)
+		// Проверяем принятие сообщения движком
+		ASSERT_TRUE(awh::engine::io::send(events[0], message.data(), message.size()));
+	// Ограничиваем ожидание ответов
+	const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+	/**
+	 * Обрабатываем события до получения ответов
+	 */
+	while((returned->size() < messages.size()) && (std::chrono::steady_clock::now() < deadline))
+		// Ожидаем следующую порцию событий
+		awh::engine::io::poll(10);
+	// Проверяем число и состав целых датаграмм у сервера независимо от порядка доставки
+	EXPECT_TRUE(std::is_permutation(messages.begin(), messages.end(), received->begin(), received->end()));
+	// Проверяем число и состав целых датаграмм у клиента
+	EXPECT_TRUE(std::is_permutation(messages.begin(), messages.end(), returned->begin(), returned->end()));
 }
 
 /**
@@ -29109,6 +29306,140 @@ TEST_F(IoFixture, IoQueueAvailableTest){
 	::closesocket(stranger);
 	// Уничтожаем событие сервера
 	awh::engine::io::destroy(server);
+}
+
+/**
+ * @brief Проверка доступности очереди для принятого и подключённого узлов
+ *
+ * @details `available` обязан отвечать не только ожидающему `PENDING`, но и принятому
+ *          `PEER` со статусом `SUCCESS` и подключённому `CLIENT` со статусом `CONNECTED`.
+ *          Иначе отправитель видит нулевое место при живой очереди и не может решить,
+ *          когда доливать отправку. Проверяются оба состояния на петлевых TCP-соединениях.
+ *
+ */
+TEST_F(IoFixture, IoBufferAvailableStatesTest){
+	// Инициализируем сетевой движок
+	ASSERT_TRUE(awh::engine::io::initialize());
+	// Признак принятого подключения
+	bool accepted = false;
+	// Идентификатор принятого узла
+	awh::event::id_t peer = 0;
+	// Порт сервера, принимающего подключение
+	const uint16_t serverPort = ::port();
+	// Создаём событие сервера
+	const awh::event::id_t server = awh::engine::io::event(awh::event::node_t::SERVER, awh::event::family_t::IPV4, awh::event::type_t::STREAM, awh::event::protocol_t::TCP);
+	// Проверяем, что идентификатор события сервера создан
+	ASSERT_GT(server, 0);
+	// Устанавливаем опции события сервера
+	ASSERT_TRUE(awh::engine::options::set(server, awh::event::options::NO_SIGILL | awh::event::options::NO_SIGPIPE | awh::event::options::REUSE_ADDR | awh::event::options::NO_IO_BLOCK));
+	// Устанавливаем адрес события сервера
+	ASSERT_TRUE(awh::engine::address::set(server, awh::event::address_t::IPV4, "127.0.0.1"));
+	// Устанавливаем порт события сервера
+	ASSERT_TRUE(awh::engine::source::port::set(server, serverPort));
+	// Устанавливаем функцию обратного вызова на приём подключения
+	awh::engine::io::on(server, static_cast <awh::engine::callback::accept_t> ([&accepted, &peer]([[maybe_unused]] const awh::event::id_t eid, const awh::event::id_t cid) noexcept -> void {
+		// Запоминаем идентификатор принятого узла
+		peer = cid;
+		// Отмечаем состоявшееся подключение
+		accepted = true;
+	}));
+	// Фиксируем настройки события сервера
+	ASSERT_TRUE(awh::engine::io::commit(server));
+	// Переводим событие сервера в прослушивание
+	ASSERT_TRUE(awh::engine::io::listen(server, 8));
+	// Запускаем событие сервера
+	ASSERT_TRUE(awh::engine::io::launch(server));
+	// Заводим сырой сокет клиента
+	const int32_t raw = ::socket(AF_INET, SOCK_STREAM, 0);
+	// Проверяем, что сырой сокет клиента создан
+	ASSERT_GT(raw, 0);
+	// Адрес сервера, к которому выполняется подключение
+	struct sockaddr_in target{};
+	// Устанавливаем семейство адреса
+	target.sin_family = AF_INET;
+	// Устанавливаем порт сервера
+	target.sin_port = htons(serverPort);
+	// Устанавливаем адрес сервера
+	target.sin_addr.s_addr = ::inet_addr("127.0.0.1");
+	// Подключаем сырой сокет клиента к серверу
+	ASSERT_EQ(::connect(raw, reinterpret_cast <struct sockaddr *> (&target), sizeof(target)), 0);
+	/**
+	 * Крутим обороты цикла, покуда подключение не будет принято
+	 */
+	for(uint16_t round = 0; (round < 300) && !accepted; ++round)
+		// Опрашиваем события одним оборотом цикла
+		awh::engine::io::poll(10);
+	// Проверяем, что подключение принято
+	ASSERT_TRUE(accepted) << "сервер не принял подключение";
+	// Проверяем состояние принятого узла
+	ASSERT_EQ(awh::event::status_t::SUCCESS, awh::engine::io::status(peer));
+	// Проверяем, что очередь принятого узла доступна для записи
+	EXPECT_GT(awh::engine::buffer::available(peer), static_cast <size_t> (0));
+	// Закрываем сырой сокет клиента
+	::closesocket(raw);
+	// Уничтожаем событие сервера
+	awh::engine::io::destroy(server);
+	// Порт встречного слушателя для проверки подключённого клиента
+	const uint16_t clientPort = ::port();
+	// Заводим сырой слушающий сокет встречной стороны
+	const int32_t listener = ::socket(AF_INET, SOCK_STREAM, 0);
+	// Проверяем, что сырой слушающий сокет создан
+	ASSERT_GT(listener, 0);
+	// Адрес слушающего сокета встречной стороны
+	struct sockaddr_in side{};
+	// Устанавливаем семейство адреса
+	side.sin_family = AF_INET;
+	// Устанавливаем порт слушающего сокета
+	side.sin_port = htons(clientPort);
+	// Устанавливаем адрес слушающего сокета
+	side.sin_addr.s_addr = ::inet_addr("127.0.0.1");
+	// Привязываем слушающий сокет встречной стороны
+	ASSERT_EQ(::bind(listener, reinterpret_cast <struct sockaddr *> (&side), sizeof(side)), 0);
+	// Переводим слушающий сокет в прослушивание
+	ASSERT_EQ(::listen(listener, 8), 0);
+	// Признак подключения клиента
+	bool connected = false;
+	// Создаём событие клиента
+	const awh::event::id_t client = awh::engine::io::event(awh::event::node_t::CLIENT, awh::event::family_t::IPV4, awh::event::type_t::STREAM, awh::event::protocol_t::TCP);
+	// Проверяем, что идентификатор события клиента создан
+	ASSERT_GT(client, 0);
+	// Устанавливаем опции события клиента
+	ASSERT_TRUE(awh::engine::options::set(client, awh::event::options::NO_SIGILL | awh::event::options::NO_SIGPIPE | awh::event::options::NO_IO_BLOCK));
+	// Устанавливаем адрес события клиента
+	ASSERT_TRUE(awh::engine::address::set(client, awh::event::address_t::IPV4, "0.0.0.0"));
+	// Устанавливаем адрес встречной стороны
+	ASSERT_TRUE(awh::engine::target::set(client, "127.0.0.1"));
+	// Устанавливаем порт встречной стороны
+	ASSERT_TRUE(awh::engine::target::port::set(client, clientPort));
+	// Устанавливаем функцию обратного вызова на изменение состояния клиента
+	awh::engine::io::on(client, static_cast <awh::engine::callback::status_t> ([&connected]([[maybe_unused]] const awh::event::id_t eid, const awh::event::status_t status) noexcept -> void {
+		// Если подключение установлено
+		if(status == awh::event::status_t::CONNECTED)
+			// Отмечаем подключение клиента
+			connected = true;
+	}));
+	// Фиксируем настройки события клиента
+	ASSERT_TRUE(awh::engine::io::commit(client));
+	// Подключаем событие клиента
+	ASSERT_TRUE(awh::engine::io::connect(client));
+	// Запускаем событие клиента
+	ASSERT_TRUE(awh::engine::io::launch(client));
+	/**
+	 * Крутим обороты цикла, покуда клиент не подключится
+	 */
+	for(uint16_t round = 0; (round < 300) && !connected; ++round)
+		// Опрашиваем события одним оборотом цикла
+		awh::engine::io::poll(10);
+	// Проверяем, что клиент подключился
+	ASSERT_TRUE(connected) << "клиент не подключился к встречной стороне";
+	// Проверяем состояние подключённого клиента
+	ASSERT_EQ(awh::event::status_t::CONNECTED, awh::engine::io::status(client));
+	// Проверяем, что очередь подключённого клиента доступна для записи
+	EXPECT_GT(awh::engine::buffer::available(client), static_cast <size_t> (0));
+	// Закрываем сырой слушающий сокет
+	::closesocket(listener);
+	// Уничтожаем событие клиента
+	awh::engine::io::destroy(client);
 }
 
 /**

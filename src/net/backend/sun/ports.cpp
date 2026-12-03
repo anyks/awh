@@ -77001,8 +77001,11 @@ size_t awh::engine::buffer::available(const event::id_t id) noexcept {
 	try {
 		// Ищем идентификатор события
 		auto node = ::__awh_nodes__.find(id);
-		// Если идентификатор события найден и событие не подлежит уничтожению
-		if((node != ::__awh_nodes__.end()) && (node->second->state.status == event::status_t::PENDING)){
+		// Если найдено ожидающее событие, подключённый клиент, принятый узел или сессия
+		if((node != ::__awh_nodes__.end()) && ((node->second->state.status == event::status_t::PENDING) ||
+		   ((node->second->state.node == event::node_t::PEER) && (node->second->state.status == event::status_t::SUCCESS)) ||
+		   ((node->second->state.node == event::node_t::ORIGIN) && (node->second->state.status == event::status_t::SUCCESS)) ||
+		   ((node->second->state.node == event::node_t::CLIENT) && (node->second->state.status == event::status_t::CONNECTED)))){
 			/**
 			 * Определяем чем является текущий узел
 			 */
