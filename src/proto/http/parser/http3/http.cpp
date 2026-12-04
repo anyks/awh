@@ -826,7 +826,8 @@ void awh::http::Parser_HTTP3::Framing::clear() noexcept {
 awh::http::Parser_HTTP3::Stream::Stream() noexcept :
  state(h3::stream_state_t::IDLE), generation(0),
  headers(false), trailers(false), body(false),
- completed(false), headless(false), headlessSend(false), trailerless(false), trailerlessSend(false), localFin(false), length(0), declared(UINT64_MAX),
+ completed(false), headless(false), headlessSend(false), trailerless(false),
+ trailerlessSend(false), localFin(false), tunnel(false), length(0), declared(UINT64_MAX),
  urgency(h3::proto::DEFAULT_URGENCY), incremental(false), prioritized(false),
  blockedActive(false), blockedType(0), blockedPushId(UINT64_MAX), blockedFin(false),
  sendOffset(0), sourceEof(false), endStreamPending(false), writableNotified(false), trailersPending(false), headersSent(false) {}
@@ -1742,6 +1743,10 @@ void awh::http::Parser_HTTP3::maybeClose(const uint64_t sid) noexcept {
 	stream_t * stream = this->findStream(sid);
 	// Если поток уже закрыт
 	if(stream == nullptr)
+		// Выходим из метода
+		return;
+	// Завершение секций CONNECT не закрывает туннель (RFC 9114 §4.4)
+	if(stream->tunnel)
 		// Выходим из метода
 		return;
 	/**
@@ -3318,6 +3323,11 @@ awh::http::h3::status_t awh::http::Parser_HTTP3::deliverSection(const uint64_t s
 	}
 	// Собираем провайдер полей потока: для секции трейлеров провайдера нет
 	unique_ptr <provider_t> provider = (trailer ? nullptr : this->buildProvider(this->_direct == direct_t::REQUEST));
+	// Если принят запрос туннеля CONNECT
+	if(!trailer && (this->_direct == direct_t::REQUEST) &&
+	   (static_cast <const request_t *> (provider.get())->method == method_t::CONNECT))
+		// Помечаем поток как туннель CONNECT
+		stream->tunnel = true;
 	// Отдаём провайдер полей потребителю
 	if(!this->fireProvider(sid, provider.get(), fin)){
 		// Если состояние соединения пережило обработчик
@@ -4912,8 +4922,14 @@ void awh::http::Parser_HTTP3::sendHeaders(const uint64_t sid, const vector <h3::
 	 * трейлеры ушли бы на провод раньше, чем запрет на них начал действовать
 	 */
 	for(const auto & field : fields){
+		// Если запрос отправляется методом CONNECT
+		if((field.name == header::METHOD) && (field.value == value::CONNECT)){
+			// Помечаем поток как туннель CONNECT
+			stream.tunnel = true;
+			// Прекращаем перебор полей секции
+			break;
 		// Если запрос отправляется методом HEAD
-		if((field.name == header::METHOD) && (field.value == value::HEAD)){
+		} else if((field.name == header::METHOD) && (field.value == value::HEAD)) {
 			// Запоминаем безтелесность ожидаемого ответа
 			stream.headless = true;
 			// Прекращаем перебор полей секции
@@ -5141,8 +5157,8 @@ size_t awh::http::Parser_HTTP3::sendData(const uint64_t sid, const void * buffer
 	if(stream == nullptr)
 		// Выводим число принятых байт
 		return result;
-	// Нельзя слать тело после уже поставленного завершения потока
-	if(stream->endStreamPending || stream->localFin)
+	// Завершение после FIN запрещено всем потокам, кроме туннеля CONNECT
+	if(stream->endStreamPending || (stream->localFin && !stream->tunnel))
 		// Выводим число принятых байт
 		return result;
 	// Если секция трейлеров уже отложена - тело после неё не принимается
@@ -5545,12 +5561,13 @@ void awh::http::Parser_HTTP3::pumpStream(const uint64_t sid) noexcept {
 			return;
 		/**
 		 * Наше направление потока уже завершено признаком FIN, либо завершено само
-		 * соединение: слать больше нечего и некуда (RFC 9114 §4.1). Проверка стоит
+		 * соединение: слать больше нечего и некуда (RFC 9114 §4.1). Исключение —
+		 * туннель CONNECT, данные которого разрешены после FIN запроса (§4.4).
 		 * до обращения к источнику данных - тянуть тело в поток, который отправлять
 		 * его уже не может, значит вычитать приложение впустую, а затем ещё и
 		 * выпустить вычитанное на провод следом за FIN
 		 */
-		if(this->_closed || stream->localFin)
+		if(this->_closed || (stream->localFin && !stream->tunnel))
 			// Выходим из метода
 			return;
 		// Дозагружаем буфер отправки из источника данных

@@ -1711,186 +1711,374 @@ TEST_F(IoFixture, IoIPv6ClientAddressesTest){
 }
 
 /**
- * @brief Тест двустороннего обмена по TCP через петлевой адрес IPv6
+ * @brief Инкапсулируем локальные функции проверки петлевого обмена в пространство имён
  *
  */
-TEST_F(IoFixture, IoIPv6LoopbackExchangeTest){
-	// Инициализируем движок перед открытием сокетов
-	ASSERT_TRUE(awh::engine::io::initialize());
-	// Создаём клиента и сервер TCP в семействе IPv6
-	const auto events = awh::engine::io::events(awh::event::family_t::IPV6, awh::event::type_t::STREAM, awh::event::protocol_t::TCP);
+namespace {
 	/**
-	 * Привязываем обе стороны к петлевому адресу
+	 * @brief Функция проверки двустороннего обмена по TCP через петлевой адрес
+	 * @param family     семейство сокета
+	 * @param address    тип локального адреса
+	 * @param host       петлевой адрес узла
+	 * @param configured порт сервера до привязки
+	 *
 	 */
-	for(const auto id : events){
-		// Проверяем, что событие создано
-		ASSERT_GT(id, 0);
-		// Устанавливаем неблокирующий режим обмена
-		ASSERT_TRUE(awh::engine::options::set(id, awh::event::options::NO_SIGILL | awh::event::options::NO_SIGPIPE | awh::event::options::NO_IO_BLOCK));
-		// Задаём локальный адрес события
-		ASSERT_TRUE(awh::engine::address::set(id, awh::event::address_t::IPV6, "::1"));
-	}
-	// Открываем сокет, чтобы система выбрала свободный порт TCP на том же адресе
-	const auto probe = ::socket(AF_INET6, SOCK_STREAM, IPPROTO_TCP);
-	// Проверяем открытие сокета
-	ASSERT_NE(awh::net::invalid_socket_t, probe);
-	// Адрес с нулевым портом для выбора системой
-	struct sockaddr_in6 endpoint{};
-	// Задаём семейство адреса
-	endpoint.sin6_family = AF_INET6;
-	// Задаём петлевой адрес
-	endpoint.sin6_addr = in6addr_loopback;
-	// Размер адреса, возвращаемого ядром
-	socklen_t length = sizeof(endpoint);
-	// Привязываем сокет и запрашиваем назначенный порт
-	const bool assigned = ((::bind(probe, reinterpret_cast <struct sockaddr *> (&endpoint), sizeof(endpoint)) == 0) && (::getsockname(probe, reinterpret_cast <struct sockaddr *> (&endpoint), &length) == 0));
-	// Освобождаем порт для сервера движка
-	::closesocket(probe);
-	// Проверяем получение адреса сокета
-	ASSERT_TRUE(assigned);
-	// Переводим назначенный порт в порядок байтов узла
-	const uint16_t port = ntohs(endpoint.sin6_port);
-	// Проверяем, что система назначила порт
-	ASSERT_GT(port, 0);
-	// Указываем порт прослушивания
-	ASSERT_TRUE(awh::engine::source::port::set(events[1], port));
-	// Привязываем сокет сервера к выбранному порту
-	ASSERT_TRUE(awh::engine::io::commit(events[1]));
-	// Запрос и ответ различаются и содержат нулевой байт внутри сообщения
-	const std::string request("IPv6\0request", 12), response("IPv6\0response", 13);
-	// Запрос, собранный из всех уведомлений принятого узла
-	const auto received = std::make_shared <std::string> ();
-	// Ответ, собранный из всех уведомлений клиента
-	const auto returned = std::make_shared <std::string> ();
-	// Устанавливаем обработчик приёма соединения
-	awh::engine::io::on(events[1], static_cast <awh::engine::callback::accept_t> ([received, request, response]([[maybe_unused]] const awh::event::id_t id, const awh::event::id_t peer) noexcept -> void {
-		// Устанавливаем обработчик чтения принятого узла
-		awh::engine::io::on(peer, [received, request, response](const awh::event::id_t eid, const uint8_t * data, const size_t size) noexcept -> void {
-			// Дописываем принятые байты запроса
-			received->append(reinterpret_cast <const char *> (data), size);
-			// Если запрос полностью получен
-			if(*received == request)
-				// Отправляем клиенту ответ
-				(void) awh::engine::io::send(eid, response.data(), response.size());
+	void __awh_tcp_loopback__(const awh::event::family_t family, const awh::event::address_t address, const std::string & host, const uint16_t configured) {
+		// Инициализируем движок перед открытием сокетов
+		ASSERT_TRUE(awh::engine::io::initialize());
+		// Создаём клиента и сервер TCP
+		const auto events = awh::engine::io::events(family, awh::event::type_t::STREAM, awh::event::protocol_t::TCP);
+		/**
+		 * Привязываем обе стороны к петлевому адресу
+		 */
+		for(const auto id : events){
+			// Проверяем, что событие создано
+			ASSERT_GT(id, 0);
+			// Устанавливаем неблокирующий режим обмена
+			ASSERT_TRUE(awh::engine::options::set(id, awh::event::options::NO_SIGILL | awh::event::options::NO_SIGPIPE | awh::event::options::NO_IO_BLOCK));
+			// Задаём локальный адрес события
+			ASSERT_TRUE(awh::engine::address::set(id, address, host));
+		}
+		// Устанавливаем исходный порт сервера
+		ASSERT_TRUE(awh::engine::source::port::set(events[1], configured));
+		// Проверяем заданный порт до привязки сокета
+		ASSERT_EQ(configured, awh::engine::source::port::get(events[1]));
+		// Применяем настройки сервера
+		ASSERT_TRUE(awh::engine::io::commit(events[1]));
+		// Запрос и ответ различаются и содержат нулевой байт внутри сообщения
+		const std::string request("test\0request", 12), response("test\0response", 13);
+		// Запрос, собранный из всех уведомлений принятого узла
+		const auto received = std::make_shared <std::string> ();
+		// Ответ, собранный из всех уведомлений клиента
+		const auto returned = std::make_shared <std::string> ();
+		// Устанавливаем обработчик приёма соединения
+		awh::engine::io::on(events[1], static_cast <awh::engine::callback::accept_t> ([received, request, response]([[maybe_unused]] const awh::event::id_t id, const awh::event::id_t peer) noexcept -> void {
+			// Устанавливаем обработчик чтения принятого узла
+			awh::engine::io::on(peer, [received, request, response](const awh::event::id_t eid, const uint8_t * data, const size_t size) noexcept -> void {
+				// Дописываем принятые байты запроса
+				received->append(reinterpret_cast <const char *> (data), size);
+				// Если запрос полностью получен
+				if(*received == request)
+					// Отправляем клиенту ответ
+					(void) awh::engine::io::send(eid, response.data(), response.size());
+			});
+		}));
+		// Открываем очередь подключений
+		ASSERT_TRUE(awh::engine::io::listen(events[1], 8));
+		// Получаем локальный порт после открытия очереди подключений
+		const uint16_t port = awh::engine::source::port::get(events[1]);
+		// Проверяем назначение порта до запуска клиента
+		ASSERT_GT(port, 0);
+		// Проверяем сохранение явно заданного порта
+		if(configured > 0)
+			// Сверяем порт слушающего сервера
+			EXPECT_EQ(configured, port);
+		// Включаем приём подключений
+		ASSERT_TRUE(awh::engine::io::launch(events[1]));
+		// Указываем клиенту адрес сервера
+		ASSERT_TRUE(awh::engine::target::set(events[0], host));
+		// Указываем клиенту порт сервера
+		ASSERT_TRUE(awh::engine::target::port::set(events[0], port));
+		// Устанавливаем обработчик подключения клиента
+		awh::engine::io::on(events[0], static_cast <awh::engine::callback::connect_t> ([request](const awh::event::id_t eid, const bool ok) noexcept -> void {
+			// Если подключение состоялось
+			if(ok)
+				// Отправляем запрос серверу
+				(void) awh::engine::io::send(eid, request.data(), request.size());
+		}));
+		// Устанавливаем обработчик чтения клиента
+		awh::engine::io::on(events[0], [returned]([[maybe_unused]] const awh::event::id_t eid, const uint8_t * data, const size_t size) noexcept -> void {
+			// Дописываем принятые байты ответа
+			returned->append(reinterpret_cast <const char *> (data), size);
 		});
-	}));
-	// Открываем очередь подключений
-	ASSERT_TRUE(awh::engine::io::listen(events[1], 8));
-	// Включаем приём подключений
-	ASSERT_TRUE(awh::engine::io::launch(events[1]));
-	// Указываем клиенту адрес сервера
-	ASSERT_TRUE(awh::engine::target::set(events[0], "::1"));
-	// Указываем клиенту порт сервера
-	ASSERT_TRUE(awh::engine::target::port::set(events[0], port));
-	// Устанавливаем обработчик подключения клиента
-	awh::engine::io::on(events[0], static_cast <awh::engine::callback::connect_t> ([request](const awh::event::id_t eid, const bool ok) noexcept -> void {
-		// Если подключение состоялось
-		if(ok)
-			// Отправляем запрос серверу
-			(void) awh::engine::io::send(eid, request.data(), request.size());
-	}));
-	// Устанавливаем обработчик чтения клиента
-	awh::engine::io::on(events[0], [returned]([[maybe_unused]] const awh::event::id_t eid, const uint8_t * data, const size_t size) noexcept -> void {
-		// Дописываем принятые байты ответа
-		returned->append(reinterpret_cast <const char *> (data), size);
-	});
-	// Фиксируем настройки клиента
-	ASSERT_TRUE(awh::engine::io::commit(events[0]));
-	// Подключаем клиента к серверу
-	ASSERT_TRUE(awh::engine::io::connect(events[0]));
-	// Запускаем обработку событий клиента
-	ASSERT_TRUE(awh::engine::io::launch(events[0]));
-	// Ограничиваем время ожидания двустороннего обмена
-	const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+		// Фиксируем настройки клиента
+		ASSERT_TRUE(awh::engine::io::commit(events[0]));
+		// Подключаем клиента к серверу
+		ASSERT_TRUE(awh::engine::io::connect(events[0]));
+		// Запускаем обработку событий клиента
+		ASSERT_TRUE(awh::engine::io::launch(events[0]));
+		// Ограничиваем время ожидания двустороннего обмена
+		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+		/**
+		 * Обрабатываем события до получения ответа или истечения срока
+		 */
+		while((returned->size() < response.size()) && (std::chrono::steady_clock::now() < deadline))
+			// Опрашиваем движок короткими интервалами
+			awh::engine::io::poll(10);
+		// Проверяем все байты, полученные принятым узлом
+		EXPECT_EQ(request, *received);
+		// Проверяем все байты, полученные клиентом
+		EXPECT_EQ(response, *returned);
+	}
+
 	/**
-	 * Обрабатываем события до получения ответа или истечения срока
+	 * @brief Функция проверки двустороннего обмена по UDP через петлевой адрес
+	 * @param family     семейство сокета
+	 * @param address    тип локального адреса
+	 * @param host       петлевой адрес узла
+	 *
 	 */
-	while((returned->size() < response.size()) && (std::chrono::steady_clock::now() < deadline))
-		// Опрашиваем движок короткими интервалами
-		awh::engine::io::poll(10);
-	// Проверяем все байты, полученные принятым узлом
-	EXPECT_EQ(request, *received);
-	// Проверяем все байты, полученные клиентом
-	EXPECT_EQ(response, *returned);
+	void __awh_udp_loopback__(const awh::event::family_t family, const awh::event::address_t address, const std::string & host) {
+		// Инициализируем движок перед открытием сокетов
+		ASSERT_TRUE(awh::engine::io::initialize());
+		// Создаём клиентское и серверное события UDP
+		const auto events = awh::engine::io::events(family, awh::event::type_t::DATAGRAM, awh::event::protocol_t::UDP);
+		/**
+		 * Подготавливаем оба конца соединения
+		 */
+		for(const auto id : events){
+			// Проверяем идентификатор события
+			ASSERT_GT(id, 0);
+			// Включаем неблокирующий ввод-вывод
+			ASSERT_TRUE(awh::engine::options::set(id, awh::event::options::NO_SIGILL | awh::event::options::NO_SIGPIPE | awh::event::options::NO_IO_BLOCK));
+			// Привязываем сокет к петлевому адресу
+			ASSERT_TRUE(awh::engine::address::set(id, address, host));
+		}
+		// Сохраняем каждое уведомление чтения отдельной строкой
+		const auto received = std::make_shared <std::vector <std::string>> ();
+		// Сохраняем ответы, полученные клиентом
+		const auto returned = std::make_shared <std::vector <std::string>> ();
+		// Устанавливаем обработчик чтения при создании серверной сессии
+		awh::engine::io::on(events[1], static_cast <awh::engine::callback::accept_t> ([received]([[maybe_unused]] const awh::event::id_t id, const awh::event::id_t peer) noexcept -> void {
+			// Возвращаем клиенту содержимое каждой принятой датаграммы
+			awh::engine::io::on(peer, [received](const awh::event::id_t eid, const uint8_t * data, const size_t size) noexcept -> void {
+				// Запоминаем границу сообщения и все его байты
+				received->emplace_back(reinterpret_cast <const char *> (data), size);
+				// Отправляем ответ через ту же сессию
+				EXPECT_TRUE(awh::engine::io::send(eid, received->back().data(), size));
+			});
+		}));
+		// Передаём выбор порта операционной системе
+		ASSERT_TRUE(awh::engine::source::port::set(events[1], 0));
+		// Применяем настройки сервера
+		ASSERT_TRUE(awh::engine::io::commit(events[1]));
+		// Запускаем приём датаграмм
+		ASSERT_TRUE(awh::engine::io::launch(events[1]));
+		// Извлекаем порт привязанного серверного сокета
+		const uint16_t port = awh::engine::source::port::get(events[1]);
+		// Проверяем назначение порта
+		ASSERT_GT(port, 0);
+		// Устанавливаем адрес назначения клиента
+		ASSERT_TRUE(awh::engine::target::set(events[0], host));
+		// Направляем датаграммы на порт работающего сервера
+		ASSERT_TRUE(awh::engine::target::port::set(events[0], port));
+		// Устанавливаем обработчик ответных датаграмм
+		awh::engine::io::on(events[0], [returned]([[maybe_unused]] const awh::event::id_t eid, const uint8_t * data, const size_t size) noexcept -> void {
+			// Записываем ответ вместе с его фактической длиной
+			returned->emplace_back(reinterpret_cast <const char *> (data), size);
+		});
+		// Применяем настройки клиента
+		ASSERT_TRUE(awh::engine::io::commit(events[0]));
+		// Запускаем клиентское событие
+		ASSERT_TRUE(awh::engine::io::launch(events[0]));
+		// Готовим двоичные сообщения разной длины с нулевыми байтами
+		const std::vector <std::string> messages = {std::string("\0A\xFF", 3), std::string("B\0C\x80\0", 5)};
+		/**
+		 * Отправляем каждое сообщение отдельной датаграммой
+		 */
+		for(const auto & message : messages)
+			// Проверяем принятие сообщения движком
+			ASSERT_TRUE(awh::engine::io::send(events[0], message.data(), message.size()));
+		// Ограничиваем ожидание ответов
+		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+		/**
+		 * Обрабатываем события до получения ответов
+		 */
+		while((returned->size() < messages.size()) && (std::chrono::steady_clock::now() < deadline))
+			// Ожидаем следующую порцию событий
+			awh::engine::io::poll(10);
+		// Проверяем число и состав целых датаграмм у сервера независимо от порядка доставки
+		EXPECT_TRUE(std::is_permutation(messages.begin(), messages.end(), received->begin(), received->end()));
+		// Проверяем число и состав целых датаграмм у клиента
+		EXPECT_TRUE(std::is_permutation(messages.begin(), messages.end(), returned->begin(), returned->end()));
+	}
+	/**
+	 * @brief Функция сверки порта принятого узла с локальным портом клиентского сокета
+	 * @param client клиентский сокет
+	 * @param type   тип сокета
+	 *
+	 */
+	void __awh_remote_port__(const awh::net::socket_t client, const awh::event::type_t type) {
+		// Привязываем клиента к свободному порту петлевого адреса
+		struct sockaddr_in address{};
+		// Устанавливаем семейство адреса клиента
+		address.sin_family = AF_INET;
+		// Ограничиваем обмен петлевым интерфейсом
+		address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+		// Оставляем выбор клиентского порта системе
+		ASSERT_EQ(0, ::bind(client, reinterpret_cast <struct sockaddr *> (&address), sizeof(address)));
+		// Размер адреса, записываемого системой
+		socklen_t length = sizeof(address);
+		// Получаем назначенный клиенту порт независимо от движка
+		ASSERT_EQ(0, ::getsockname(client, reinterpret_cast <struct sockaddr *> (&address), &length));
+		// Сохраняем номер порта в порядке байтов узла
+		const uint16_t clientPort = ntohs(address.sin_port);
+		// Проверяем назначение порта клиенту
+		ASSERT_GT(clientPort, 0);
+		// Выбираем протокол создаваемого сервера
+		const bool stream = (type == awh::event::type_t::STREAM);
+		// Создаём сервер соответствующего протокола
+		const auto server = awh::engine::io::event(awh::event::node_t::SERVER, awh::event::family_t::IPV4, type, (stream ? awh::event::protocol_t::TCP : awh::event::protocol_t::UDP));
+		// Проверяем создание события
+		ASSERT_GT(server, 0);
+		// Настраиваем неблокирующий обмен
+		ASSERT_TRUE(awh::engine::options::set(server, awh::event::options::NO_SIGILL | awh::event::options::NO_SIGPIPE | awh::event::options::NO_IO_BLOCK));
+		// Задаём серверу тот же петлевой адрес
+		ASSERT_TRUE(awh::engine::address::set(server, awh::event::address_t::IPV4, "127.0.0.1"));
+		// Выбираем отдельный порт сервера из диапазона тестов
+		const uint16_t serverPort = ::port();
+		// Проверяем выбор порта в диапазоне тестов
+		ASSERT_GT(serverPort, 0);
+		// Проверяем, что два конца различимы по номеру порта
+		ASSERT_NE(clientPort, serverPort);
+		// Назначаем выбранный порт серверу
+		ASSERT_TRUE(awh::engine::source::port::set(server, serverPort));
+		// Применяем настройки сервера
+		ASSERT_TRUE(awh::engine::io::commit(server));
+		// Проверяем порт принятого узла в момент его создания
+		awh::engine::io::on(server, static_cast <awh::engine::callback::accept_t> ([clientPort]([[maybe_unused]] const awh::event::id_t id, const awh::event::id_t peer) noexcept -> void {
+			// Сверяем порт встречной стороны с результатом системного вызова
+			EXPECT_EQ(clientPort, awh::engine::source::port::get(peer));
+			// Отвечаем на запрос через тот же принятый узел
+			awh::engine::io::on(peer, [](const awh::event::id_t eid, const uint8_t * data, const size_t size) noexcept -> void {
+				// Проверяем размер запроса
+				ASSERT_EQ(1U, size);
+				// Проверяем содержимое запроса
+				ASSERT_EQ('Q', data[0]);
+				// Отправляем клиенту подтверждение
+				EXPECT_TRUE(awh::engine::io::send(eid, "R", 1));
+			});
+		}));
+		// Если сервер принимает потоковые подключения
+		if(stream)
+			// Открываем очередь подключений TCP
+			ASSERT_TRUE(awh::engine::io::listen(server, 8));
+		// Запускаем обработку входящих запросов
+		ASSERT_TRUE(awh::engine::io::launch(server));
+		// Проверяем локальный порт работающего сервера
+		ASSERT_EQ(serverPort, awh::engine::source::port::get(server));
+		// Направляем клиентский сокет на настроенный порт сервера
+		address.sin_port = htons(serverPort);
+		// Устанавливаем адрес назначения для обоих протоколов
+		ASSERT_EQ(0, ::connect(client, reinterpret_cast <struct sockaddr *> (&address), sizeof(address)));
+		// Передаём однобайтовый запрос
+		ASSERT_EQ(1, ::send(client, "Q", 1, 0));
+		/**
+		 * Если набор дескрипторов индексируется номером сокета
+		 */
+		#if !defined(_WIN32) && !defined(_WIN64)
+			// Проверяем допустимость дескриптора для FD_SET
+			ASSERT_LT(client, FD_SETSIZE);
+		#endif
+		// Ограничиваем ожидание ответа
+		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+		// Результат проверки готовности клиентского сокета
+		int32_t ready = 0;
+		/**
+		 * Обрабатываем события до поступления ответа
+		 */
+		while((ready == 0) && (std::chrono::steady_clock::now() < deadline)){
+			// Даём серверу обработать входящие события
+			awh::engine::io::poll(10);
+			// Набор сокетов для проверки готовности к чтению
+			fd_set readers;
+			// Очищаем набор перед проверкой
+			FD_ZERO(&readers);
+			// Добавляем клиентский сокет
+			FD_SET(client, &readers);
+			// Проверяем готовность без ожидания
+			struct timeval timeout{};
+			// Определяем, можно ли прочитать ответ
+			ready = ::select(static_cast <int32_t> (client + 1), &readers, nullptr, nullptr, &timeout);
+		}
+		// Проверяем готовность единственного наблюдаемого сокета
+		ASSERT_EQ(1, ready);
+		// Байт ответа сервера
+		char reply = 0;
+		// Получаем ответ через клиентский сокет
+		ASSERT_EQ(1, ::recv(client, &reply, 1, 0));
+		// Проверяем доставку подтверждения
+		EXPECT_EQ('R', reply);
+	}
+};
+
+/**
+ * @brief Тест получения порта узла TCP при приёме на петлевом адресе IPv4
+ *
+ */
+TEST_F(IoFixture, IoIPv4PeerSourcePortTest){
+	// Инициализируем сетевую подсистему перед созданием сокета
+	ASSERT_TRUE(awh::engine::io::initialize());
+	// Создаём независимый клиентский сокет
+	const awh::net::socket_t client = ::socket(AF_INET, SOCK_STREAM, 0);
+	// Проверяем создание сокета
+	ASSERT_NE(awh::net::invalid_socket_t, client);
+	// Сверяем порт удалённого узла и проверяем доставку ответа
+	::__awh_remote_port__(client, awh::event::type_t::STREAM);
+	// Освобождаем сокет после проверки
+	::closesocket(client);
 }
 
 /**
- * @brief Тест сохранения границ датаграмм при двустороннем обмене по UDP через петлевой адрес IPv6
+ * @brief Тест получения порта отправителя UDP при приёме на петлевом адресе IPv4
+ *
+ */
+TEST_F(IoFixture, IoIPv4OriginSourcePortTest){
+	// Инициализируем сетевую подсистему перед созданием сокета
+	ASSERT_TRUE(awh::engine::io::initialize());
+	// Создаём независимый клиентский сокет
+	const awh::net::socket_t client = ::socket(AF_INET, SOCK_DGRAM, 0);
+	// Проверяем создание сокета
+	ASSERT_NE(awh::net::invalid_socket_t, client);
+	// Сверяем порт удалённого узла и проверяем доставку ответа
+	::__awh_remote_port__(client, awh::event::type_t::DATAGRAM);
+	// Освобождаем сокет после проверки
+	::closesocket(client);
+}
+
+/**
+ * @brief Тест двустороннего обмена по TCP через петлевой адрес IPv6 с автоматически назначенным портом
+ *
+ */
+TEST_F(IoFixture, IoIPv6LoopbackExchangeTest){
+	// Проверяем обмен через порт, возвращённый движком
+	::__awh_tcp_loopback__(awh::event::family_t::IPV6, awh::event::address_t::IPV6, "::1", 0);
+}
+
+/**
+ * @brief Тест двустороннего обмена по TCP через петлевой адрес IPv4 с автоматически назначенным портом
+ *
+ */
+TEST_F(IoFixture, IoIPv4LoopbackExchangeTest){
+	// Проверяем обмен через порт, возвращённый движком
+	::__awh_tcp_loopback__(awh::event::family_t::IPV4, awh::event::address_t::IPV4, "127.0.0.1", 0);
+}
+
+/**
+ * @brief Тест двустороннего обмена по TCP через петлевой адрес IPv4 с заданным портом
+ *
+ */
+TEST_F(IoFixture, IoIPv4ConfiguredLoopbackExchangeTest){
+	// Проверяем обмен через порт, возвращённый движком
+	::__awh_tcp_loopback__(awh::event::family_t::IPV4, awh::event::address_t::IPV4, "127.0.0.1", ::port());
+}
+
+/**
+ * @brief Тест двустороннего обмена по UDP через петлевой адрес IPv6 с автоматически назначенным портом
  *
  */
 TEST_F(IoFixture, IoIPv6DatagramExchangeTest){
-	// Инициализируем движок перед открытием сокетов
-	ASSERT_TRUE(awh::engine::io::initialize());
-	// Создаём клиентское и серверное события UDP
-	const auto events = awh::engine::io::events(awh::event::family_t::IPV6, awh::event::type_t::DATAGRAM, awh::event::protocol_t::UDP);
-	/**
-	 * Подготавливаем оба конца соединения
-	 */
-	for(const auto id : events){
-		// Проверяем идентификатор события
-		ASSERT_GT(id, 0);
-		// Включаем неблокирующий ввод-вывод
-		ASSERT_TRUE(awh::engine::options::set(id, awh::event::options::NO_SIGILL | awh::event::options::NO_SIGPIPE | awh::event::options::NO_IO_BLOCK));
-		// Привязываем сокет к петлевому адресу
-		ASSERT_TRUE(awh::engine::address::set(id, awh::event::address_t::IPV6, "::1"));
-	}
-	// Сохраняем каждое уведомление чтения отдельной строкой
-	const auto received = std::make_shared <std::vector <std::string>> ();
-	// Сохраняем ответы, полученные клиентом
-	const auto returned = std::make_shared <std::vector <std::string>> ();
-	// Устанавливаем обработчик чтения при создании серверной сессии
-	awh::engine::io::on(events[1], static_cast <awh::engine::callback::accept_t> ([received]([[maybe_unused]] const awh::event::id_t id, const awh::event::id_t peer) noexcept -> void {
-		// Возвращаем клиенту содержимое каждой принятой датаграммы
-		awh::engine::io::on(peer, [received](const awh::event::id_t eid, const uint8_t * data, const size_t size) noexcept -> void {
-			// Запоминаем границу сообщения и все его байты
-			received->emplace_back(reinterpret_cast <const char *> (data), size);
-			// Отправляем ответ через ту же сессию
-			EXPECT_TRUE(awh::engine::io::send(eid, received->back().data(), size));
-		});
-	}));
-	// Передаём выбор порта операционной системе
-	ASSERT_TRUE(awh::engine::source::port::set(events[1], 0));
-	// Применяем настройки сервера
-	ASSERT_TRUE(awh::engine::io::commit(events[1]));
-	// Запускаем приём датаграмм
-	ASSERT_TRUE(awh::engine::io::launch(events[1]));
-	// Извлекаем порт привязанного серверного сокета
-	const uint16_t port = awh::engine::source::port::get(events[1]);
-	// Проверяем назначение порта
-	ASSERT_GT(port, 0);
-	// Устанавливаем адрес назначения клиента
-	ASSERT_TRUE(awh::engine::target::set(events[0], "::1"));
-	// Направляем датаграммы на порт работающего сервера
-	ASSERT_TRUE(awh::engine::target::port::set(events[0], port));
-	// Устанавливаем обработчик ответных датаграмм
-	awh::engine::io::on(events[0], [returned]([[maybe_unused]] const awh::event::id_t eid, const uint8_t * data, const size_t size) noexcept -> void {
-		// Записываем ответ вместе с его фактической длиной
-		returned->emplace_back(reinterpret_cast <const char *> (data), size);
-	});
-	// Применяем настройки клиента
-	ASSERT_TRUE(awh::engine::io::commit(events[0]));
-	// Запускаем клиентское событие
-	ASSERT_TRUE(awh::engine::io::launch(events[0]));
-	// Готовим двоичные сообщения разной длины с нулевыми байтами
-	const std::vector <std::string> messages = {std::string("\0A\xFF", 3), std::string("B\0C\x80\0", 5)};
-	/**
-	 * Отправляем каждое сообщение отдельной датаграммой
-	 */
-	for(const auto & message : messages)
-		// Проверяем принятие сообщения движком
-		ASSERT_TRUE(awh::engine::io::send(events[0], message.data(), message.size()));
-	// Ограничиваем ожидание ответов
-	const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
-	/**
-	 * Обрабатываем события до получения ответов
-	 */
-	while((returned->size() < messages.size()) && (std::chrono::steady_clock::now() < deadline))
-		// Ожидаем следующую порцию событий
-		awh::engine::io::poll(10);
-	// Проверяем число и состав целых датаграмм у сервера независимо от порядка доставки
-	EXPECT_TRUE(std::is_permutation(messages.begin(), messages.end(), received->begin(), received->end()));
-	// Проверяем число и состав целых датаграмм у клиента
-	EXPECT_TRUE(std::is_permutation(messages.begin(), messages.end(), returned->begin(), returned->end()));
+	// Проверяем обмен через порт, возвращённый движком
+	::__awh_udp_loopback__(awh::event::family_t::IPV6, awh::event::address_t::IPV6, "::1");
+}
+
+/**
+ * @brief Тест двустороннего обмена по UDP через петлевой адрес IPv4 с автоматически назначенным портом
+ *
+ */
+TEST_F(IoFixture, IoIPv4DatagramExchangeTest){
+	// Проверяем обмен через порт, возвращённый движком
+	::__awh_udp_loopback__(awh::event::family_t::IPV4, awh::event::address_t::IPV4, "127.0.0.1");
 }
 
 /**

@@ -1630,8 +1630,10 @@ void awh::server::HttpProxy::readClient(const event::id_t eid, const uint8_t * b
 				 * Если ответ целевого узла обслуживается потоково — выдаём накопленное клиенту
 				 */
 				if(state.module->streamingResponse()){
-					// Если выдача потокового ответа не выполнена — закрываем клиента
-					if(!this->flushResponse(entry->second, linked->second, sid)){
+					// Если ответ ещё не завершён — выдаём накопленное клиенту
+					if((state.ctx.state != http::proxy::server_t::state_t::BROKEN) &&
+					   (state.ctx.state != http::proxy::server_t::state_t::COMPLETED) &&
+					   !this->flushResponse(entry->second, linked->second, sid)){
 						// Записываем отказ выдачи потокового ответа в журнал
 						this->journal("stream_flush_failed", entry->second, "");
 						// Удаляем подключённого пира

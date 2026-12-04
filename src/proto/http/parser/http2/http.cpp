@@ -1087,7 +1087,7 @@ awh::http::Parser_HTTP2::Stream::Stream() noexcept :
  localWindow(h2::proto::DEFAULT_WINDOW_SIZE),
  remoteWindow(h2::proto::DEFAULT_WINDOW_SIZE),
  sendOffset(0), sendBuffer{""},
- headersSent(false), trailersPending(false),
+ headersSent(false), tunnel(false), trailersPending(false),
  state(h2::stream_state_t::IDLE),
  source(nullptr), headers(nullptr) {}
 
@@ -1712,6 +1712,10 @@ awh::http::h2::status_t awh::http::Parser_HTTP2::deliverHeaders() noexcept {
 		}
 		// Выполняем построение провайдера заголовков потока
 		stream->headers = this->buildProvider(fields, isRequest);
+		// Если принят запрос туннеля CONNECT
+		if(isRequest && (static_cast <const request_t *> (stream->headers.get())->method == method_t::CONNECT))
+			// Помечаем поток как туннель CONNECT
+			stream->tunnel = true;
 		// Если блок является финальным - уведомляем о начале приёма сообщения потока
 		if(!informational && !this->firePhase(streamId, phase_t::BEGIN, part_t::NONE))
 			// Обработка блока завершена (поток сброшен, соединение живёт)
@@ -3220,6 +3224,10 @@ awh::http::Parser_HTTP2::stream_t * awh::http::Parser_HTTP2::findStream(const ui
  *
  */
 void awh::http::Parser_HTTP2::applyLocalEndStream(stream_t & stream) noexcept {
+	// Туннель CONNECT сохраняет поток после END_STREAM запроса (RFC 9113 §8.5)
+	if(stream.tunnel)
+		// Завершение секции запроса не закрывает туннель
+		return;
 	// RFC 9113 §5.1: отправка END_STREAM закрывает локальную половину потока
 	if(stream.state == h2::stream_state_t::OPEN)
 		// Переводим поток в состояние HALF_CLOSED_LOCAL
@@ -3241,6 +3249,10 @@ void awh::http::Parser_HTTP2::applyLocalEndStream(stream_t & stream) noexcept {
  *
  */
 void awh::http::Parser_HTTP2::applyRemoteEndStream(stream_t & stream) noexcept {
+	// Туннель CONNECT сохраняет поток после END_STREAM ответа (RFC 9113 §8.5)
+	if(stream.tunnel)
+		// Завершение секции ответа не закрывает туннель
+		return;
 	// RFC 9113 §5.1: получение END_STREAM закрывает удалённую половину потока
 	if(stream.state == h2::stream_state_t::OPEN)
 		// Переводим поток в состояние HALF_CLOSED_REMOTE
@@ -3954,11 +3966,13 @@ void awh::http::Parser_HTTP2::pump() noexcept {
 			this->_transfer.readyIds[keep++] = id;
 			/**
 			 * Данные тела отправляются только из состояний open и half-closed(remote)
-			 * (RFC 9113 §5.1). Из очереди такой поток не снимается: содержимое при нём
-			 * остаётся, а состояние ещё вправе смениться - зарезервированный под push
+			 * (RFC 9113 §5.1), а также из half-closed(local) для туннеля CONNECT (§8.5).
+			 * Из очереди такой поток не снимается: содержимое при нём остаётся,
+			 * а состояние ещё вправе смениться - зарезервированный под push
 			 * поток отправит своё тело сразу после собственных заголовков
 			 */
-			if((stream->state != h2::stream_state_t::OPEN) && (stream->state != h2::stream_state_t::HALF_CLOSED_REMOTE))
+			if((stream->state != h2::stream_state_t::OPEN) && (stream->state != h2::stream_state_t::HALF_CLOSED_REMOTE) &&
+			   !(stream->tunnel && (stream->state == h2::stream_state_t::HALF_CLOSED_LOCAL)))
 				// Переходим к следующей записи очереди
 				continue;
 			// Формируем ячейку снимка планировщика
@@ -4054,12 +4068,14 @@ bool awh::http::Parser_HTTP2::pumpStream(stream_t & stream) noexcept {
 	const uint32_t id = stream.id;
 	/**
 	 * Данные тела мы вправе слать только из состояний open и half-closed(remote)
-	 * (RFC 9113 §5.1). Зарезервированный под push поток до отправки своих заголовков
+	 * (RFC 9113 §5.1), а также из half-closed(local) для туннеля CONNECT (§8.5).
+	 * Зарезервированный под push поток до отправки своих заголовков
 	 * в это множество не входит - иначе DATA ушёл бы раньше блока заголовков.
 	 * Проверка стоит до обращения к источнику данных: тянуть тело в поток,
 	 * который отправлять его не может, бессмысленно
 	 */
-	if((stream.state != h2::stream_state_t::OPEN) && (stream.state != h2::stream_state_t::HALF_CLOSED_REMOTE))
+	if((stream.state != h2::stream_state_t::OPEN) && (stream.state != h2::stream_state_t::HALF_CLOSED_REMOTE) &&
+	   !(stream.tunnel && (stream.state == h2::stream_state_t::HALF_CLOSED_LOCAL)))
 		// Прогресса отправки нет
 		return false;
 	// Дозагружаем буфер отправки из pull-источника данных (источник может сбросить и удалить поток)
@@ -5934,10 +5950,10 @@ size_t awh::http::Parser_HTTP2::sendData(const uint32_t sid, const void * buffer
 			// Выводим число принятых байт
 			return result;
 		/**
-		 * Нельзя слать тело после уже поставленного/отправленного END_STREAM, а также
-		 * из состояний, где наша половина закрыта (half-closed(local)/closed)
+		 * Нельзя слать тело после уже поставленного/отправленного END_STREAM, кроме
+		 * туннеля CONNECT: его данные разрешены после END_STREAM запроса (RFC 9113 §8.5)
 		 */
-		if(stream->endStreamPending || stream->endStreamSent)
+		if(stream->endStreamPending || (stream->endStreamSent && !stream->tunnel))
 			// Выводим число принятых байт
 			return result;
 		/**
@@ -5945,7 +5961,8 @@ size_t awh::http::Parser_HTTP2::sendData(const uint32_t sid, const void * buffer
 		 * (RFC 9113 §5.1): в зарезервированный под push поток до отправки его
 		 * заголовков тело слать нельзя
 		 */
-		if((stream->state != h2::stream_state_t::OPEN) && (stream->state != h2::stream_state_t::HALF_CLOSED_REMOTE)){
+		if((stream->state != h2::stream_state_t::OPEN) && (stream->state != h2::stream_state_t::HALF_CLOSED_REMOTE) &&
+		   !(stream->tunnel && (stream->state == h2::stream_state_t::HALF_CLOSED_LOCAL))){
 			// Записываем сообщение об ошибке в лог
 			log::print("HTTP/2 stream %u does not accept body in its current state", log::flag_t::WARNING, sid);
 			// Выводим число принятых байт
@@ -6482,6 +6499,16 @@ void awh::http::Parser_HTTP2::sendHeaders(const uint32_t sid, const headers_t & 
 			if(current != nullptr)
 				// Снимаем признак объявления приоритета
 				current->announce = false;
+		}
+		// Если провайдер задаёт запрос методом CONNECT
+		if((provider != nullptr) && (provider->direct == direct_t::REQUEST) &&
+		   (static_cast <const request_t *> (provider)->method == method_t::CONNECT)){
+			// Находим поток туннеля CONNECT
+			stream_t * stream = this->findStream(sid);
+			// Если поток найден
+			if(stream != nullptr)
+				// Помечаем поток как туннель CONNECT
+				stream->tunnel = true;
 		}
 		// Если провайдер контейнера задаёт запрос методом HEAD
 		if((provider != nullptr) && (provider->direct == direct_t::REQUEST) &&

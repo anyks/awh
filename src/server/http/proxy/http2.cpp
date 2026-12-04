@@ -136,13 +136,10 @@ void awh::server::HttpProxy::Http2::start([[maybe_unused]] peer_t & peer, const 
 			return 0;
 		// Отправляем исходящий кадр пиру с учётом входящего транспортного шифрования
 		const size_t sent = this->_server.sendWire(this->_eid, frame, frameSize);
-		// Если кадр отправлен не целиком — помечаем ошибку фронта и пишем событие в журнал
-		if(sent != frameSize){
-			// Запоминаем ошибку отправки исходящего кадра
-			this->_failed = true;
-			// Записываем отказ отправки кадра в структурированный журнал
-			this->_server.journal("h2_write_failed", this->_eid, fmk::format("%zu/%zu", frameSize, sent));
-		}
+		// Если кадр принят не целиком — парсер сохранит хвост до следующей дочистки
+		if(sent != frameSize)
+			// Записываем короткую отправку кадра в структурированный журнал
+			this->_server.journal("h2_write_short", this->_eid, fmk::format("%zu/%zu", frameSize, sent));
 		// Возвращаем число байт, принятых сетевым слоем
 		return sent;
 	}));

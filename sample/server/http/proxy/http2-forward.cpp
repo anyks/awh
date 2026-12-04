@@ -48,5 +48,5 @@ int32_t main(){
 	// Устанавливаем путь к приватному ключу сервера
 	const string key = "../sh/certificates/server/key.pem";
 	// Запускаем пример сервера HTTP-прокси
-	return sample::proxy::http2(sample::proxy::mode_t::FORWARD, 3139, cert, key);
+	return sample::server::proxy::http2(sample::server::proxy::mode_t::FORWARD, 3139, cert, key);
 }

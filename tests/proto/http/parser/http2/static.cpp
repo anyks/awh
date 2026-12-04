@@ -1127,6 +1127,56 @@ TEST_F(ParserHttp2Fixture, ConnectRequestTest){
 }
 
 /**
+ * @brief Метод проверки данных туннеля после END_STREAM запроса CONNECT
+ *
+ * @details Завершение запроса закрывает только локальную половину потока;
+ *          данные туннеля остаются допустимы в обоих направлениях (RFC 9113 §8.5)
+ *
+ */
+TEST_F(ParserHttp2Fixture, ConnectTunnelAfterEndStream){
+	// Создаём объект парсера сервера
+	auto server = this->make(direct_t::REQUEST);
+	// Создаём объект парсера клиента
+	auto client = this->make(direct_t::RESPONSE);
+	// Создаём объекты сборщиков событий парсеров
+	events_t serverEvents, clientEvents;
+	// Подписываем сборщики событий на все функции обратного вызова парсеров
+	this->attach(* server, serverEvents);
+	// Подписываем сборщик событий клиента
+	this->attach(* client, clientEvents);
+	// Соединяем парсеры каналами записи
+	this->connect(* client, * server);
+	// Устанавливаем соединение HTTP/2
+	this->handshake(* client, * server);
+	// Выделяем идентификатор нового потока клиента
+	const uint32_t sid = client->nextStreamId();
+	// Формируем контейнер заголовков CONNECT-запроса
+	headers_t request(std::make_unique <request_t> (version_t::HTTP2, method_t::CONNECT));
+	// Дописываем заголовок Host
+	request.emplace("Host", "anyks.com:443");
+	// Завершаем запрос вместе с заголовками
+	client->sendHeaders(sid, request, true);
+	// Проверяем распознавание завершённого CONNECT-запроса
+	ASSERT_EQ(serverEvents.method, method_t::CONNECT);
+	// Отправляем данные туннеля после END_STREAM
+	ASSERT_EQ(client->sendData(sid, "hello", 5, false), 5u);
+	// Отправляем ответ на установление туннеля
+	headers_t response(std::make_unique <response_t> (version_t::HTTP2, 200));
+	// Завершаем секцию ответа, не закрывая туннель
+	server->sendHeaders(sid, response, true);
+	// Отправляем данные туннеля в обратном направлении
+	ASSERT_EQ(server->sendData(sid, "world", 5, false), 5u);
+	// Проверяем приём данных туннеля сервером
+	ASSERT_EQ(serverEvents.bodies[sid], "hello") << "closes=" << serverEvents.closes.size();
+	// Проверяем приём данных туннеля клиентом
+	ASSERT_EQ(clientEvents.bodies[sid], "world");
+	// Проверяем отсутствие ошибок уровня соединения
+	ASSERT_FALSE(serverEvents.errorFired);
+	// Проверяем отсутствие ошибок уровня соединения
+	ASSERT_FALSE(clientEvents.errorFired);
+}
+
+/**
  * @brief Метод проверки отправки трейлеров (контейнер без провайдера)
  *
  */

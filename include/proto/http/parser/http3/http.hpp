@@ -1306,6 +1306,22 @@ namespace awh {
 						 * \~
 						 */
 						bool localFin;
+						/**
+						 * \~russian
+						 * @brief Поток переносит туннель CONNECT
+						 *
+						 * @details После FIN в секции запроса данные туннеля остаются
+						 *          допустимы в обоих направлениях (RFC 9114 §4.4).
+						 *
+						 * \~english
+						 * @brief The stream carries a CONNECT tunnel
+						 *
+						 * @details After FIN in the request section tunnel data remains
+						 *          allowed in both directions (RFC 9114 §4.4).
+						 *
+						 * \~
+						 */
+						bool tunnel;
 					public:
 						// Суммарный размер принятого тела потока
 						uint64_t length;

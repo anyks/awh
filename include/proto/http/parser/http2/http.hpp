@@ -1145,6 +1145,22 @@ namespace awh {
 						string sendBuffer;
 						// Блок заголовков потока уже отправлен нами
 						bool headersSent;
+						/**
+						 * \~russian
+						 * @brief Поток переносит туннель CONNECT
+						 *
+						 * @details После END_STREAM в секции запроса данные туннеля
+						 *          остаются допустимы в обоих направлениях (RFC 9113 §8.5).
+						 *
+						 * \~english
+						 * @brief The stream carries a CONNECT tunnel
+						 *
+						 * @details After END_STREAM in the request section tunnel data
+						 *          remains allowed in both directions (RFC 9113 §8.5).
+						 *
+						 * \~
+						 */
+						bool tunnel;
 						// На завершение тела отложена секция трейлеров
 						bool trailersPending;
 						/**

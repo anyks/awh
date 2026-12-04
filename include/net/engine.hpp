@@ -1520,26 +1520,30 @@ namespace awh {
 			namespace source {
 				/**
 				 * \~russian
-				 * @brief Пространство имён локального порта события
+				 * @brief Пространство имён порта события
 				 *
 				 * \~english
-				 * @brief Namespace of the local port of an event
+				 * @brief Namespace of the port of an event
 				 *
 				 * \~
 				 */
 				namespace port {
 					/**
 					 * \~russian
-					 * @brief Функция получения локального порта события
+					 * @brief Функция получения порта события
+					 *
+					 * @details Для связанного MEDIATOR возвращается порт события назначения.
 					 *
 					 * @param id идентификатор события
-					 * @return   локальный порт события
+					 * @return   для CLIENT и SERVER — локальный порт, для PEER — порт подключившегося клиента TCP, для ORIGIN — порт отправителя UDP
 					 *
 					 * \~english
-					 * @brief Function of getting the local port of an event
+					 * @brief Function of getting the port of an event
+					 *
+					 * @details A linked MEDIATOR returns the port of its destination event.
 					 *
 					 * @param id identifier of the event
-					 * @return   local port of the event
+					 * @return   local port for CLIENT and SERVER, connecting TCP client port for PEER, or UDP sender port for ORIGIN
 					 *
 					 * \~
 					 */

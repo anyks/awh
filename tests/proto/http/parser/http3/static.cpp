@@ -3642,6 +3642,91 @@ TEST_F(ParserHttp3Fixture, WebSocketTargetSchemeNotSent){
 	}
 }
 /**
+ * @brief Проверка данных туннеля после FIN запроса CONNECT
+ *
+ * @details Завершение запроса закрывает только локальную половину потока;
+ *          данные туннеля остаются допустимы в обоих направлениях (RFC 9114 §4.4)
+ *
+ */
+TEST_F(ParserHttp3Fixture, ConnectTunnelAfterFin){
+	// Стороны соединения
+	endpoint_t client, server;
+	// Подготавливаем сторону клиента
+	this->setup(client, direct_t::RESPONSE);
+	// Подготавливаем сторону сервера
+	this->setup(server, direct_t::REQUEST);
+	// Устанавливаем соединение HTTP/3
+	this->handshake(client, server);
+	// Формируем поля классического CONNECT-запроса
+	std::vector <awh::http::h3::qpack::field_t> request;
+	// Дописываем метод запроса
+	request.emplace_back(":method", "CONNECT");
+	// Дописываем целевой узел
+	request.emplace_back(":authority", "anyks.com:443");
+	// Завершаем запрос вместе с секцией полей
+	client.parser->sendHeaders(0, request, true);
+	// Прокачиваем исходящие данные
+	this->pump(client, server);
+	// Отправляем данные туннеля после FIN
+	ASSERT_EQ(client.parser->sendData(0, "hello", 5, false), 5u);
+	// Формируем поля успешного ответа
+	auto response = this->response("200");
+	// Завершаем секцию ответа, не закрывая туннель
+	server.parser->sendHeaders(0, response, true);
+	// Отправляем данные туннеля в обратном направлении
+	ASSERT_EQ(server.parser->sendData(0, "world", 5, false), 5u);
+	// Прокачием исходящие данные
+	this->pump(client, server);
+	// Проверяем приём данных туннеля сервером
+	ASSERT_EQ(server.events.bodies[0], "hello");
+	// Проверяем приём данных туннеля клиентом
+	ASSERT_EQ(client.events.bodies[0], "world");
+	// Проверяем отсутствие обрывов потока
+	ASSERT_TRUE(server.events.aborts.empty());
+	// Проверяем отсутствие обрывов потока
+	ASSERT_TRUE(client.events.aborts.empty());
+}
+
+/**
+ * @brief Проверка завершения тела отдельным признаком FIN
+ *
+ * @details Последний кадр DATA может быть передан без FIN, а завершение потока
+ *          приходит следующим пустым кадром: фаза END/NONE обязана всё равно
+ *          сообщить приложнику о полном завершении сообщения
+ *
+ */
+TEST_F(ParserHttp3Fixture, SeparateFinCompletesBody){
+	// Стороны соединения
+	endpoint_t client, server;
+	// Подготавливаем сторону клиента
+	this->setup(client, direct_t::RESPONSE);
+	// Подготавливаем сторону сервера
+	this->setup(server, direct_t::REQUEST);
+	// Устанавливаем соединение между сторонами
+	this->handshake(client, server);
+	// Отправляем секцию полей запроса
+	client.parser->sendHeaders(0, this->request("GET", "/index.html"), true);
+	// Передаём исходящие кадры между сторонами
+	this->pump(client, server);
+	// Отправляем секцию полей ответа, не закрывая поток
+	server.parser->sendHeaders(0, this->response("200"), false);
+	// Отправляем последние данные тела без FIN
+	ASSERT_EQ(server.parser->sendData(0, "hello", 5, false), 5u);
+	// Передаём исходящие кадры между сторонами
+	this->pump(client, server);
+	// Завершаем поток отдельным пустым кадром
+	ASSERT_EQ(server.parser->sendData(0, nullptr, 0, true), 0u);
+	// Передаём исходящие кадры между сторонами
+	this->pump(client, server);
+	// Тело обязано дойти до клиента целиком
+	ASSERT_EQ(client.events.bodies[0], "hello");
+	// Фаза завершения сообщения обязана присутствовать
+	ASSERT_NE(this->phases(client.events, 0).find("END:NONE"), std::string::npos);
+	// Ошибок уровня соединения быть не должно
+	ASSERT_TRUE(client.events.errors.empty());
+}
+
+/**
  * @brief Проверка выдачи тела ответа из pull-источника
  *
  * @details Источник опрашивается парсером сам, пока буфер отправки не заполнен

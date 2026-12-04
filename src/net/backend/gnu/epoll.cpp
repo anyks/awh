@@ -47364,6 +47364,8 @@ uint16_t awh::engine::source::port::get(const event::id_t id) noexcept {
 									 * Определяем тип сокета
 									 */
 									switch(static_cast <uint8_t> (server->state.type)){
+										// Если событие принадлежит к типу STREAM
+										case static_cast <uint8_t> (event::type_t::STREAM):
 										// Если событие принадлежит к типу DATAGRAM
 										case static_cast <uint8_t> (event::type_t::DATAGRAM): {
 											// Объект структуры адреса IPv4
@@ -47388,6 +47390,8 @@ uint16_t awh::engine::source::port::get(const event::id_t id) noexcept {
 									 * Определяем тип сокета
 									 */
 									switch(static_cast <uint8_t> (server->state.type)){
+										// Если событие принадлежит к типу STREAM
+										case static_cast <uint8_t> (event::type_t::STREAM):
 										// Если событие принадлежит к типу DATAGRAM
 										case static_cast <uint8_t> (event::type_t::DATAGRAM): {
 											// Объект структуры адреса IPv6

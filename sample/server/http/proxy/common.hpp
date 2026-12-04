@@ -39,48 +39,54 @@ namespace sample {
 	using namespace awh;
 
 	/**
-	 * @brief Пространство имён примеров сервера HTTP-прокси
+	 * @brief Пространство имён примеров сервера
 	 *
 	 */
-	namespace proxy {
+	namespace server {
 		/**
-		 * @brief Режим демонстрации сервера HTTP-прокси
+		 * @brief Пространство имён примеров сервера HTTP-прокси
 		 *
 		 */
-		enum class mode_t : uint8_t {
-			CONNECT = 0x00, // Туннель CONNECT к целевому узлу
-			FORWARD = 0x01  // Пересылка запросов в absolute-form
+		namespace proxy {
+			/**
+			 * @brief Режим демонстрации сервера HTTP-прокси
+			 *
+			 */
+			enum class mode_t : uint8_t {
+				CONNECT = 0x00, // Туннель CONNECT к целевому узлу
+				FORWARD = 0x01  // Пересылка запросов в absolute-form
+			};
+			/**
+			 * @brief Функция запуска примера HTTP/1.1 без транспортного шифрования
+			 *
+			 * @param mode режим демонстрации
+			 * @param port порт прослушивания прокси
+			 * @return     код выхода из приложения
+			 *
+			 */
+			int32_t http(const mode_t mode, const uint16_t port) noexcept;
+			/**
+			 * @brief Функция запуска примера HTTP/2 поверх TLS
+			 *
+			 * @param mode режим демонстрации
+			 * @param port порт прослушивания прокси
+			 * @param cert путь к сертификату сервера
+			 * @param key  путь к приватному ключу сервера
+			 * @return     код выхода из приложения
+			 *
+			 */
+			int32_t http2(const mode_t mode, const uint16_t port, const string & cert, const string & key) noexcept;
+			/**
+			 * @brief Функция запуска примера HTTP/3 поверх QUIC
+			 *
+			 * @param mode режим демонстрации
+			 * @param port порт прослушивания прокси
+			 * @param cert путь к сертификату сервера
+			 * @param key  путь к приватному ключу сервера
+			 * @return     код выхода из приложения
+			 *
+			 */
+			int32_t http3(const mode_t mode, const uint16_t port, const string & cert, const string & key) noexcept;
 		};
-		/**
-		 * @brief Функция запуска примера HTTP/1.1 без транспортного шифрования
-		 *
-		 * @param mode режим демонстрации
-		 * @param port порт прослушивания прокси
-		 * @return     код выхода из приложения
-		 *
-		 */
-		int32_t http(const mode_t mode, const uint16_t port) noexcept;
-		/**
-		 * @brief Функция запуска примера HTTP/2 поверх TLS
-		 *
-		 * @param mode режим демонстрации
-		 * @param port порт прослушивания прокси
-		 * @param cert путь к сертификату сервера
-		 * @param key  путь к приватному ключу сервера
-		 * @return     код выхода из приложения
-		 *
-		 */
-		int32_t http2(const mode_t mode, const uint16_t port, const string & cert, const string & key) noexcept;
-		/**
-		 * @brief Функция запуска примера HTTP/3 поверх QUIC
-		 *
-		 * @param mode режим демонстрации
-		 * @param port порт прослушивания прокси
-		 * @param cert путь к сертификату сервера
-		 * @param key  путь к приватному ключу сервера
-		 * @return     код выхода из приложения
-		 *
-		 */
-		int32_t http3(const mode_t mode, const uint16_t port, const string & cert, const string & key) noexcept;
 	};
 };

@@ -972,9 +972,36 @@ $ cmake --build .
 ---
 
 ### Example client
-```c++
 
+`awh::client::HttpProxy` supports HTTP/1.1, HTTP/2 and HTTP/3 in CONNECT
+and FORWARD modes. The client samples in `sample/client/http/proxy` run against
+the corresponding server samples:
+
+```bash
+$ ./client-http-connect proxy-host proxy-port target-host target-port user password [ca-file]
+$ ./client-http-forward proxy-host proxy-port target-host target-port user password [ca-file]
+$ ./client-http2-connect proxy-host proxy-port target-host target-port user password [ca-file]
+$ ./client-http2-forward proxy-host proxy-port target-host target-port user password [ca-file]
+$ ./client-http3-connect proxy-host proxy-port target-host target-port user password [ca-file]
+$ ./client-http3-forward proxy-host proxy-port target-host target-port user password [ca-file]
 ```
+
+HTTP/2 and HTTP/3 use TLS and ALPN `h2` and `h3`; the optional CA file defaults
+to `../sh/certificates/ca.pem`. Pass credentials as command-line arguments and
+do not store them in files.
+
+The CONNECT samples also raise TLS to the target host on top of the established
+tunnel, so the application request travels encrypted end to end:
+
+```bash
+$ ./client-http-connect-tls proxy-host proxy-port target-host target-port user password [ca-file]
+$ ./client-http2-connect-tls proxy-host proxy-port target-host target-port user password [ca-file]
+$ ./client-http3-connect-tls proxy-host proxy-port target-host target-port user password [ca-file]
+```
+
+These three use ALPN `http/1.1` and the host name verification against the
+target host; the CA file is the same optional argument and defaults to
+`../sh/certificates/ca.pem`.
 
 ---
 

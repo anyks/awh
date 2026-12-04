@@ -1,5 +1,5 @@
 /**
- * @file httpproxy.hpp
+ * @file proxy.hpp
  * @date 2026-11-23
  *
  * @license{LicenseRef-AWH-1.0}
@@ -96,20 +96,75 @@ namespace awh {
 		 */
 		typedef class __AWH_SHARED_EXPORT__ HttpProxy : public client_t {
 			private:
+				/**
+				 * \~russian
+				 * @brief Внутренний фронт потоковых протоколов HTTP
+				 *
+				 * \~english
+				 * @brief Internal front of the HTTP streaming protocols
+				 *
+				 * \~
+				 */
+				class Front;
+				/**
+				 * \~russian
+				 * @brief Протокольный фронт соединения HTTP/2
+				 *
+				 * \~english
+				 * @brief Protocol front of an HTTP/2 connection
+				 *
+				 * \~
+				 */
+				class Http2;
+				/**
+				 * \~russian
+				 * @brief Протокольный фронт соединения HTTP/3
+				 *
+				 * \~english
+				 * @brief Protocol front of an HTTP/3 connection
+				 *
+				 * \~
+				 */
+				class Http3;
+			private:
 				// Признак повторного входа с уже расшифрованными данными обмена с прокси
 				bool _plain;
 			private:
 				// Идентификатор контекста безопасности TLS к целевому хосту
 				tls::coder::id_t _ctl;
 			private:
+				// Выбранная версия HTTP-протокола обмена с прокси
+				http::version_t _version;
 				// Объект для работы с протоколом HTTP-прокси
 				http::proxy::client_t _proxy;
-			private:
 				// Контекст для хранения параметров обмена с прокси
 				http::proxy::client_t::ctx_t _ctx;
 			private:
+				// Объект фронта потоковых протоколов HTTP
+				unique_ptr <Front> _front;
 				// Конечная точка клиента, работающего через прокси
 				unique_ptr <net::attr_t> _endpoint;
+			private:
+				/**
+				 * \~russian
+				 * @brief Метод активации установленного туннеля
+				 *
+				 * \~english
+				 * @brief Method of activating the established tunnel
+				 *
+				 * \~
+				 */
+				void handshake() noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод подготовки конечной точки туннеля
+				 *
+				 * \~english
+				 * @brief Method of preparing the tunnel endpoint
+				 *
+				 * \~
+				 */
+				void prepareTarget() noexcept;
 			private:
 				/**
 				 * \~russian
@@ -162,6 +217,38 @@ namespace awh {
 				void write(const event::id_t eid, const size_t size) noexcept;
 				/**
 				 * \~russian
+				 * @brief Метод обработки готовности потока QUIC к отправке данных
+				 *
+				 * @param eid идентификатор клиента
+				 * @param sid идентификатор потока
+				 *
+				 * \~english
+				 * @brief Method of processing QUIC stream readiness to send data
+				 *
+				 * @param eid client identifier
+				 * @param sid stream identifier
+				 *
+				 * \~
+				 */
+				void writable(const event::id_t eid, const uint64_t sid) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод обработки завершения соединения QUIC
+				 *
+				 * @param eid   идентификатор клиента
+				 * @param error код ошибки завершения
+				 *
+				 * \~english
+				 * @brief Method of processing QUIC connection completion
+				 *
+				 * @param eid   client identifier
+				 * @param error completion error code
+				 *
+				 * \~
+				 */
+				void closed(const event::id_t eid, const quic::error_t error) noexcept;
+				/**
+				 * \~russian
 				 * @brief Метод обработки событий изменения состояния клиента
 				 *
 				 * @param eid    идентификатор клиента
@@ -194,6 +281,26 @@ namespace awh {
 				 * \~
 				 */
 				void read(const event::id_t eid, const uint8_t * buffer, const size_t size) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод обработки данных потока QUIC
+				 *
+				 * @param eid  идентификатор клиента
+				 * @param sid  идентификатор потока
+				 * @param data данные потока
+				 * @param fin  признак завершения потока
+				 *
+				 * \~english
+				 * @brief Method of processing QUIC stream data
+				 *
+				 * @param eid  client identifier
+				 * @param sid  stream identifier
+				 * @param data stream data
+				 * @param fin  stream completion flag
+				 *
+				 * \~
+				 */
+				void stream(const event::id_t eid, const uint64_t sid, const string & data, const bool fin) noexcept;
 			private:
 				/**
 				 * \~russian
@@ -578,6 +685,37 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
+				 * @brief Метод получения версии HTTP обмена с прокси-сервером
+				 *
+				 * @return выбранная версия HTTP-протокола
+				 *
+				 * \~english
+				 * @brief Method of getting the HTTP version of the exchange with the proxy server
+				 *
+				 * @return selected HTTP protocol version
+				 *
+				 * \~
+				 */
+				http::version_t version() const noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод установки версии HTTP обмена с прокси-сервером
+				 *
+				 * @details Выбор допустим до запуска клиента. HTTP/2 требует TLS к прокси,
+				 *          HTTP/3 требует транспорт QUIC и ALPN h3
+				 *
+				 * \~english
+				 * @brief Method of setting the HTTP version of the exchange with the proxy server
+				 *
+				 * @details The choice is allowed before starting the client. HTTP/2 requires TLS
+				 *          to the proxy, HTTP/3 requires the QUIC transport and the h3 ALPN
+				 *
+				 * \~
+				 */
+				void version(const http::version_t version) noexcept;
+			public:
+				/**
+				 * \~russian
 				 * @brief Метод установки режима превентивной авторизации на прокси
 				 *
 				 * @param mode флаг превентивной отправки учётных данных
@@ -693,12 +831,12 @@ namespace awh {
 				 * \~russian
 				 * @brief Конструктор
 				 *
-				 * @param ctl идентификатор контекста безопасности TLS к прокси-серверу
+				 * @param ctl идентификатор транспортного контекста безопасности TLS к прокси-серверу
 				 *
 				 * \~english
 				 * @brief Constructor
 				 *
-				 * @param ctl security context identifier of TLS to the proxy server
+				 * @param ctl TLS transport security context identifier to the proxy server
 				 *
 				 * \~
 				 */
@@ -707,13 +845,13 @@ namespace awh {
 				 * \~russian
 				 * @brief Конструктор
 				 *
-				 * @param ctl идентификатор контекста безопасности TLS к прокси-серверу
+				 * @param ctl идентификатор транспортного контекста безопасности TLS к прокси-серверу
 				 * @param dns объект DNS-резолвера
 				 *
 				 * \~english
 				 * @brief Constructor
 				 *
-				 * @param ctl security context identifier of TLS to the proxy server
+				 * @param ctl TLS transport security context identifier to the proxy server
 				 * @param dns DNS resolver object
 				 *
 				 * \~

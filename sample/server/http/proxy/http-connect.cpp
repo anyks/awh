@@ -1,5 +1,5 @@
 /**
- * @file http11-forward.cpp
+ * @file http11-connect.cpp
  * @date 2026-12-02
  *
  * @license{LicenseRef-AWH-1.0}
@@ -12,7 +12,7 @@
  * @email forman@anyks.com
  * @site https://anyks.com
  *
- * @brief Пример сервера HTTP-прокси HTTP/1.1 в режиме FORWARD — приём и пересылка запросов в absolute-form
+ * @brief Пример сервера HTTP-прокси HTTP/1.1 в режиме CONNECT — приём клиентов, авторизация Basic и установка туннеля к целевому узлу
  *
  * @copyright Copyright © 2026
  *
@@ -44,5 +44,5 @@ int32_t main(){
 	 */
 	fmk::initialize();
 	// Запускаем пример сервера HTTP-прокси
-	return sample::proxy::http(sample::proxy::mode_t::FORWARD, 3138);
+	return sample::server::proxy::http(sample::server::proxy::mode_t::CONNECT, 3128);
 }

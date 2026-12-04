@@ -13,8 +13,9 @@
  * @site https://anyks.com
  *
  * @brief Реализация клиента HTTP-прокси — установка туннеля через прокси-сервер методом CONNECT,
- *        пересылка обычных HTTP-запросов в absolute-form, авторизация на прокси (Basic/Digest/Bearer)
- *        и прозрачное проксирование прикладного трафика поверх базового клиента
+ *        пересылка обычных HTTP-запросов в absolute-form, авторизация на прокси (Basic/Digest/Bearer),
+ *        обмен по HTTP/1.1, HTTP/2 и HTTP/3 и прозрачное проксирование прикладного трафика
+ *        поверх базового клиента
  *
  * @copyright Copyright © 2026
  *
@@ -37,6 +38,11 @@
 #include <client/http/proxy.hpp>
 
 /**
+ * Подключаем внутренний заголовочный файл модуля
+ */
+#include "proxy/internal/front.hpp"
+
+/**
  * Используем стандартное пространство имён
  */
 using namespace std;
@@ -47,6 +53,152 @@ using namespace std;
 using namespace placeholders;
 
 /**
+ * @brief Метод активации установленного туннеля
+ *
+ */
+void awh::client::HttpProxy::handshake() noexcept {
+	// Порт хоста для подключения к удалённому серверу
+	uint16_t port = 0;
+	// Адрес хоста для подключения к удалённому серверу
+	string target = "";
+	// Если конечная точка клиента установлена
+	if(this->_endpoint != nullptr){
+		/**
+		 * Определяем тип данных адреса конечной точки
+		 */
+		switch(static_cast <uint8_t> (this->_endpoint->type)){
+			// Если тип данных соответствует FQDN
+			case static_cast <uint8_t> (net::type_t::FQDN): {
+				// Устанавливаем порт хоста для дальнейшего использования
+				port = awh_cast <net::attr_fqdn_t *> (this->_endpoint.get())->port;
+				// Устанавливаем доменное имя хоста для дальнейшего использования
+				target = awh_cast <net::attr_fqdn_t *> (this->_endpoint.get())->domain;
+			} break;
+			// Если тип данных соответствует IPv4
+			case static_cast <uint8_t> (net::type_t::IPV4):
+			// Если тип данных соответствует IPv6
+			case static_cast <uint8_t> (net::type_t::IPV6): {
+				// Устанавливаем IP-адрес хоста для дальнейшего использования
+				this->_unit->addr.source(awh_cast <net::attr_net_t *> (this->_endpoint.get())->ip.get());
+				// Устанавливаем адрес хоста для дальнейшего использования
+				target = static_cast <string> (this->_unit->addr);
+				// Устанавливаем порт хоста для дальнейшего использования
+				port = awh_cast <net::attr_net_t *> (this->_endpoint.get())->port;
+			} break;
+		}
+	}
+	// Если адрес хоста для подключения к удалённому серверу получен успешно
+	if(!target.empty()){
+		// Доменное имя хоста для callback ready
+		string domain = target;
+		// Если конечная точка клиента установлена как FQDN
+		if((this->_endpoint != nullptr) && (this->_endpoint->type == net::type_t::FQDN))
+			// Устанавливаем доменное имя хоста
+			domain = awh_cast <net::attr_fqdn_t *> (this->_endpoint.get())->domain;
+		// Устанавливаем состояние обмена как "завершённый"
+		this->_ctx.state = http::proxy::client_t::state_t::COMPLETED;
+		// Отключаем переподключение: туннель установлен, далее идёт прикладной обмен
+		(this->_params.protocol == event::protocol_t::QUIC ? this->_unit->quic.setOption(this->_id.eid, event::options::AUTO_RECONNECT, false) : this->_unit->client.setOption(this->_id.eid, event::options::AUTO_RECONNECT, false));
+		// Вызываем функцию обратного вызова
+		this->_callback.call <void (const event::family_t, const string &, const string &)> ("ready", (this->_params.protocol == event::protocol_t::QUIC ? this->_unit->quic.family(this->_id.eid) : this->_unit->client.family(this->_id.eid)), domain, target);
+		// Вызываем функцию обратного вызова
+		this->_callback.call <void (const string &, const uint16_t)> ("launch", target, port);
+		// Если объект транспортного уровня безопасности к цели установлен
+		if(this->_ctl > 0){
+			// Если рукопожатие TLS к цели не выполнено
+			if(!tls::coder::handshake(this->_ctl)){
+				// Если функция обратного вызова не установлена
+				if(!this->_callback.is("error_tls")){
+					/**
+					 * Если включён режим отладки
+					 */
+					#if defined(DEBUG_MODE)
+						// Записываем ошибку в лог
+						log::debug("TLS handshake is failed", __PRETTY_FUNCTION__, {}, log::flag_t::WARNING);
+					/**
+					 * Если режим отладки не включён
+					 */
+					#else
+						// Записываем ошибку в лог
+						log::print("TLS handshake is failed", log::flag_t::WARNING);
+					#endif
+				}
+			}
+		// Если объект транспортного уровня безопасности к цели не установлен
+		} else
+			// Вызываем функцию обратного вызова
+			this->_callback.call <void (const bool)> ("connect", true);
+	// Если адрес хоста для подключения к удалённому серверу не получен
+	} else {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Client endpoint is not set", __PRETTY_FUNCTION__, {}, log::flag_t::WARNING);
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Client endpoint is not set", log::flag_t::WARNING);
+		#endif
+		// Вызываем функцию обратного вызова
+		this->_callback.call <void (const bool)> ("connect", false);
+	}
+}
+/**
+ * @brief Метод подготовки конечной точки туннеля
+ *
+ */
+void awh::client::HttpProxy::prepareTarget() noexcept {
+	// Если конечная точка установлена, а хост в контексте ещё не заполнен
+	if((this->_endpoint != nullptr) && (this->_ctx.host == nullptr)){
+		/**
+		 * Определяем тип адреса конечной точки
+		 */
+		switch(static_cast <uint8_t> (this->_endpoint->type)){
+			// Если тип данных соответствует FQDN
+			case static_cast <uint8_t> (net::type_t::FQDN): {
+				// Создаём объект параметров адреса целевого хоста
+				this->_ctx.host = make_unique <net::attr_fqdn_t> ();
+				// Устанавливаем тип адреса целевого хоста
+				this->_ctx.host->type = net::type_t::FQDN;
+				// Устанавливаем порт целевого хоста
+				awh_cast <net::attr_fqdn_t *> (this->_ctx.host.get())->port = awh_cast <net::attr_fqdn_t *> (this->_endpoint.get())->port;
+				// Устанавливаем доменное имя целевого хоста
+				awh_cast <net::attr_fqdn_t *> (this->_ctx.host.get())->domain = awh_cast <net::attr_fqdn_t *> (this->_endpoint.get())->domain;
+			} break;
+			// Если тип данных соответствует IPv4
+			case static_cast <uint8_t> (net::type_t::IPV4): {
+				// Создаём объект параметров адреса целевого хоста
+				this->_ctx.host = make_unique <net::attr_net_t> ();
+				// Устанавливаем тип адреса целевого хоста
+				this->_ctx.host->type = net::type_t::IPV4;
+				// Устанавливаем порт целевого хоста
+				awh_cast <net::attr_net_t *> (this->_ctx.host.get())->port = awh_cast <net::attr_net_t *> (this->_endpoint.get())->port;
+				// Создаём новый объект адреса IPv4
+				awh_cast <net::attr_net_t *> (this->_ctx.host.get())->ip = make_unique <net::addr_net_ipv4_t> ();
+				// Устанавливаем IP-адрес целевого хоста
+				awh_cast <net::addr_net_ipv4_t *> (awh_cast <net::attr_net_t *> (this->_ctx.host.get())->ip.get())->address = awh_cast <net::addr_net_ipv4_t *> (awh_cast <net::attr_net_t *> (this->_endpoint.get())->ip.get())->address;
+			} break;
+			// Если тип данных соответствует IPv6
+			case static_cast <uint8_t> (net::type_t::IPV6): {
+				// Создаём объект параметров адреса целевого хоста
+				this->_ctx.host = make_unique <net::attr_net_t> ();
+				// Устанавливаем тип адреса целевого хоста
+				this->_ctx.host->type = net::type_t::IPV6;
+				// Устанавливаем порт целевого хоста
+				awh_cast <net::attr_net_t *> (this->_ctx.host.get())->port = awh_cast <net::attr_net_t *> (this->_endpoint.get())->port;
+				// Создаём новый объект адреса IPv6
+				awh_cast <net::attr_net_t *> (this->_ctx.host.get())->ip = make_unique <net::addr_net_ipv6_t> ();
+				// Устанавливаем IP-адрес целевого хоста
+				::memcpy(&awh_cast <net::addr_net_ipv6_t *> (awh_cast <net::attr_net_t *> (this->_ctx.host.get())->ip.get())->address[0], &awh_cast <net::addr_net_ipv6_t *> (awh_cast <net::attr_net_t *> (this->_endpoint.get())->ip.get())->address[0], 16);
+			} break;
+		}
+	}
+}
+/**
  * @brief Метод изменения статуса клиента
  *
  * @param index  индекс очереди запускаемого события
@@ -54,6 +206,20 @@ using namespace placeholders;
  *
  */
 void awh::client::HttpProxy::status(const uint8_t index, const event::status_t status) noexcept {
+	// Для транспорта QUIC используем штатную обработку базового клиента
+	if(this->_params.protocol == event::protocol_t::QUIC){
+		// До запуска события инициируем подключение к прокси-серверу
+		if((status == event::status_t::LAUNCHED) && !this->client_t::connect()){
+			// Вызываем функцию обратного вызова отказа
+			this->_callback.call <void (const bool)> ("connect", false);
+			// Прекращаем обработку статуса
+			return;
+		}
+		// Передаём статус события базовому клиенту
+		this->client_t::status(index, status);
+		// Выходим из метода
+		return;
+	}
 	/**
 	 * Временное состояние клиента
 	 */
@@ -209,14 +375,38 @@ void awh::client::HttpProxy::status(const uint8_t index, const event::status_t s
  *
  */
 void awh::client::HttpProxy::connect(const event::id_t eid, const bool ok) noexcept {
+	// Для транспорта QUIC рукопожатие TLS выполняет само соединение
+	if(this->_params.protocol == event::protocol_t::QUIC){
+		// Если подключение выполнено
+		if(ok){
+			// Запускаем фронт HTTP/3 и отправляет первый запрос
+			if(!this->_front->start())
+				// Вызываем функцию обратного вызова отказа
+				this->_callback.call <void (const bool)> ("connect", false);
+			// Иначе отправляем запрос CONNECT либо очередь пересылки
+			else {
+				// Если очередь пуста, соединение готово к приёму запросов
+				if((this->_ctx.mode == http::proxy::client_t::mode_t::FORWARD) && (this->_ctx.state == http::proxy::client_t::state_t::NONE))
+					// Вызываем функцию обратного вызова готовности
+					this->_callback.call <void (const bool)> ("connect", true);
+				// Иначе отправляем накопленный запрос
+				else this->sendRequest();
+			}
+		// Если подключение не выполнено
+		} else this->_callback.call <void (const bool)> ("connect", false);
+		// Выходим из метода
+		return;
+	}
 	// Если DNS-резолвер находится в рабочем состоянии или клиент находится в рабочем состоянии
-	if(((this->_dns.client != nullptr && this->_dns.client->working()) || (this->_unit != nullptr && this->_unit->client.working()))){
+	if(this->active()){
 		// Если подключение выполнено успешно
 		if(ok){
 			// Если объект транспортного уровня безопасности к прокси установлен
 			if(this->_id.ctl > 0){
-				// Финализируем ответ предыдущего соединения, кадрируемый закрытием (407 без Content-Length)
-				this->_proxy.eof(this->_ctx);
+				// Для HTTP/1.x завершаем ответ предыдущего соединения, кадрируемый закрытием
+				if(this->_version == http::version_t::HTTP1_1)
+					// Финализируем ответ предыдущего соединения, кадрируемый закрытием (407 без Content-Length)
+					this->_proxy.eof(this->_ctx);
 				// Если обмен с прокси завершён ошибкой либо туннель уже установлен
 				if((this->_ctx.state == http::proxy::client_t::state_t::BROKEN) || (this->_ctx.state == http::proxy::client_t::state_t::COMPLETED))
 					// Отключаем переподключение: обмен завершён, новый запрос к прокси не собираем
@@ -253,8 +443,10 @@ void awh::client::HttpProxy::connect(const event::id_t eid, const bool ok) noexc
 				}
 			// Если объект транспортного уровня безопасности к прокси не установлен
 			} else {
-				// Финализируем ответ предыдущего соединения, кадрируемый закрытием (407 без Content-Length)
-				this->_proxy.eof(this->_ctx);
+				// Для HTTP/1.x завершаем ответ предыдущего соединения, кадрируемый закрытием
+				if(this->_version == http::version_t::HTTP1_1)
+					// Финализируем ответ предыдущего соединения, кадрируемый закрытием (407 без Content-Length)
+					this->_proxy.eof(this->_ctx);
 				// Если обмен с прокси завершён ошибкой либо туннель уже установлен
 				if((this->_ctx.state == http::proxy::client_t::state_t::BROKEN) || (this->_ctx.state == http::proxy::client_t::state_t::COMPLETED))
 					// Отключаем переподключение: обмен завершён, новый запрос к прокси не собираем
@@ -265,6 +457,16 @@ void awh::client::HttpProxy::connect(const event::id_t eid, const bool ok) noexc
 					this->_unit->client.setOption(this->_id.eid, event::options::AUTO_RECONNECT, true);
 					// Задаём задержку переподключения после обрыва соединения прокси
 					this->_unit->client.setTimeout(this->_id.eid, event::action_t::RECONNECT, 100);
+					// Для HTTP/2 без TLS запускаем фронт перед отправкой запроса
+					if(this->_version == http::version_t::HTTP2){
+						// Если парсер HTTP/2 не запущен
+						if(!this->_front->start()){
+							// Вызываем функцию обратного вызова отказа
+							this->_callback.call <void (const bool)> ("connect", false);
+							// Выходим из метода
+							return;
+						}
+					}
 					// Если режим работы — туннель
 					if(this->_ctx.mode == http::proxy::client_t::mode_t::TUNNEL)
 						// Отправляем запрос CONNECT к прокси-серверу (с учётными данными после вызова 407)
@@ -289,10 +491,46 @@ void awh::client::HttpProxy::connect(const event::id_t eid, const bool ok) noexc
  *
  */
 void awh::client::HttpProxy::write(const event::id_t, const size_t size) noexcept {
+	// Для транспорта QUIC используем штатную обработку базового клиента
+	if(this->_params.protocol == event::protocol_t::QUIC){
+		// Вызываем функцию обратного вызова базового клиента
+		this->client_t::write(this->_id.eid, size);
+		// Выходим из метода
+		return;
+	}
 	// Если DNS-резолвер находится в рабочем состоянии или клиент находится в рабочем состоянии
-	if(((this->_dns.client != nullptr && this->_dns.client->working()) || (this->_unit != nullptr && this->_unit->client.working())))
+	if(this->active()){
+		// Дочищаем неотправленный хвост кадров HTTP/2
+		this->_front->drain();
 		// Вызываем функцию обратного вызова
 		this->_callback.call <void (const size_t)> ("write", size);
+	}
+}
+/**
+ * @brief Метод обработки готовности потока QUIC к отправке данных
+ *
+ * @param eid идентификатор клиента
+ * @param sid идентификатор потока
+ *
+ */
+void awh::client::HttpProxy::writable(const event::id_t eid, const uint64_t sid) noexcept {
+	// Вызываем функцию обратного вызова базового клиента
+	this->client_t::writable(eid, sid);
+	// Возобновляем досылку фронта после освобождения буфера QUIC
+	this->_front->writable(sid);
+}
+/**
+ * @brief Метод обработки завершения соединения QUIC
+ *
+ * @param eid   идентификатор клиента
+ * @param error код ошибки завершения
+ *
+ */
+void awh::client::HttpProxy::closed(const event::id_t eid, const quic::error_t error) noexcept {
+	// Сбрасываем парсеры фронта
+	this->_front->stop();
+	// Вызываем функцию обратного вызова базового клиента
+	this->client_t::closed(eid, error);
 }
 /**
  * @brief Метод обработки событий изменения состояния клиента
@@ -302,14 +540,28 @@ void awh::client::HttpProxy::write(const event::id_t, const size_t size) noexcep
  *
  */
 void awh::client::HttpProxy::state(const event::id_t eid, const event::status_t status) noexcept {
+	// Для транспорта QUIC используем штатную обработку базового клиента
+	if(this->_params.protocol == event::protocol_t::QUIC){
+		// Передаём состояние события базовому клиенту
+		this->client_t::state(eid, status);
+		// Если соединение уничтожено, останавливаем фронт
+		if(status == event::status_t::DESTROYED)
+			// Сбрасываем парсеры фронта
+			this->_front->stop();
+		// Выходим из метода
+		return;
+	}
 	// Если DNS-резолвер находится в рабочем состоянии или клиент находится в рабочем состоянии
-	if(((this->_dns.client != nullptr && this->_dns.client->working()) || (this->_unit != nullptr && this->_unit->client.working()))){
+	if(this->active()){
 		// Вызываем функцию обратного вызова
 		this->_callback.call <void (const event::status_t)> ("state", status);
 		// Если статус клиента изменился на "уничтожен"
 		if((eid == this->_id.eid) && (status == event::status_t::DESTROYED)){
-			// Если режим работы — пересылка, уведомляем парсер о закрытии соединения
-			if(this->_ctx.mode == http::proxy::client_t::mode_t::FORWARD)
+			// Сбрасываем парсеры фронта
+			this->_front->stop();
+			// Если режим работы — пересылка и протокол кадрирует ответы явно
+			if((this->_version == http::version_t::HTTP1_1) &&
+			   (this->_ctx.mode == http::proxy::client_t::mode_t::FORWARD))
 				// Завершаем разбор тела, кадрируемого закрытием соединения
 				this->_proxy.eof();
 			// Обнуляем идентификатор клиента
@@ -331,9 +583,9 @@ void awh::client::HttpProxy::state(const event::id_t eid, const event::status_t 
  * @param size   размер данных клиента
  *
  */
-void awh::client::HttpProxy::read(const event::id_t eid, const uint8_t * buffer, const size_t size) noexcept {
+void awh::client::HttpProxy::read([[maybe_unused]] const event::id_t eid, const uint8_t * buffer, const size_t size) noexcept {
 	// Если DNS-резолвер находится в рабочем состоянии или клиент находится в рабочем состоянии
-	if(((this->_dns.client != nullptr && this->_dns.client->working()) || (this->_unit != nullptr && this->_unit->client.working()))){
+	if(this->active()){
 		/**
 		 * Выполняем перехват ошибок
 		 */
@@ -360,6 +612,13 @@ void awh::client::HttpProxy::read(const event::id_t eid, const uint8_t * buffer,
 					}
 				}
 				// Выходим: расшифрованные данные вернутся повторным входом через processTLS
+				return;
+			}
+			// Если выбран протокол HTTP/2, разбираем расшифрованные кадры фронтом
+			if(this->_version == http::version_t::HTTP2){
+				// Передаём расшифрованные данные парсеру HTTP/2
+				this->_front->parse(buffer, size);
+				// Выходим из HTTP/1-разбора
 				return;
 			}
 			// Если туннель установлен и активен
@@ -421,99 +680,12 @@ void awh::client::HttpProxy::read(const event::id_t eid, const uint8_t * buffer,
 						break;
 						// Если текущее состояние соответствует успешной установке туннеля
 						case static_cast <uint8_t> (http::proxy::client_t::state_t::HANDSHAKE): {
-							// Порт хоста для подключения к удалённому серверу
-							uint16_t port = 0;
-							// Адрес хоста для подключения к удалённому серверу
-							string target = "";
-							// Если конечная точка клиента установлена
-							if(this->_endpoint != nullptr){
-								/**
-								 * Определяем тип данных адреса конечной точки
-								 */
-								switch(static_cast <uint8_t> (this->_endpoint->type)){
-									// Если тип данных соответствует FQDN
-									case static_cast <uint8_t> (net::type_t::FQDN): {
-										// Устанавливаем порт хоста для дальнейшего использования
-										port = awh_cast <net::attr_fqdn_t *> (this->_endpoint.get())->port;
-										// Устанавливаем доменное имя хоста для дальнейшего использования
-										target = awh_cast <net::attr_fqdn_t *> (this->_endpoint.get())->domain;
-									} break;
-									// Если тип данных соответствует IPv4
-									case static_cast <uint8_t> (net::type_t::IPV4):
-									// Если тип данных соответствует IPv6
-									case static_cast <uint8_t> (net::type_t::IPV6): {
-										// Устанавливаем IP-адрес хоста для дальнейшего использования
-										this->_unit->addr.source(awh_cast <net::attr_net_t *> (this->_endpoint.get())->ip.get());
-										// Устанавливаем адрес хоста для дальнейшего использования
-										target = static_cast <string> (this->_unit->addr);
-										// Устанавливаем порт хоста для дальнейшего использования
-										port = awh_cast <net::attr_net_t *> (this->_endpoint.get())->port;
-									} break;
-								}
-							}
-							// Если адрес хоста для подключения к удалённому серверу получен успешно
-							if(!target.empty()){
-								// Доменное имя хоста для callback ready
-								string domain = target;
-								// Если конечная точка клиента установлена как FQDN
-								if((this->_endpoint != nullptr) && (this->_endpoint->type == net::type_t::FQDN))
-									// Устанавливаем доменное имя хоста
-									domain = awh_cast <net::attr_fqdn_t *> (this->_endpoint.get())->domain;
-								// Устанавливаем состояние обмена как "завершённый"
-								this->_ctx.state = http::proxy::client_t::state_t::COMPLETED;
-								// Отключаем переподключение: туннель установлен, далее идёт прикладной обмен
-								this->_unit->client.setOption(this->_id.eid, event::options::AUTO_RECONNECT, false);
-								// Вызываем функцию обратного вызова
-								this->_callback.call <void (const event::family_t, const string &, const string &)> ("ready", this->_unit->client.family(eid), domain, target);
-								// Вызываем функцию обратного вызова
-								this->_callback.call <void (const string &, const uint16_t)> ("launch", target, port);
-								// Если объект транспортного уровня безопасности к цели установлен
-								if(this->_ctl > 0){
-									// Если рукопожатие TLS к цели не выполнено
-									if(!tls::coder::handshake(this->_ctl)){
-										// Если функция обратного вызова не установлена
-										if(!this->_callback.is("error_tls")){
-											/**
-											 * Если включён режим отладки
-											 */
-											#if defined(DEBUG_MODE)
-												// Записываем ошибку в лог
-												log::debug("TLS handshake is failed", __PRETTY_FUNCTION__, {eid, buffer, size}, log::flag_t::WARNING);
-											/**
-											 * Если режим отладки не включён
-											 */
-											#else
-												// Записываем ошибку в лог
-												log::print("TLS handshake is failed", log::flag_t::WARNING);
-											#endif
-										}
-									}
-								// Если объект транспортного уровня безопасности к цели не установлен
-								} else
-									// Вызываем функцию обратного вызова
-									this->_callback.call <void (const bool)> ("connect", true);
-								// Если в хвосте буфера присутствуют ранние данные туннеля
-								if(rest > 0)
-									// Выдаём ранние данные туннеля прикладному обмену
-									this->tunnel(tail, rest);
-							// Если адрес хоста для подключения к удалённому серверу не получен
-							} else {
-								/**
-								 * Если включён режим отладки
-								 */
-								#if defined(DEBUG_MODE)
-									// Записываем ошибку в лог
-									log::debug("Client endpoint is not set", __PRETTY_FUNCTION__, {eid, buffer, size}, log::flag_t::WARNING);
-								/**
-								 * Если режим отладки не включён
-								 */
-								#else
-									// Записываем ошибку в лог
-									log::print("Client endpoint is not set", log::flag_t::WARNING);
-								#endif
-								// Вызываем функцию обратного вызова
-								this->_callback.call <void (const bool)> ("connect", false);
-							}
+							// Активируем установленный туннель
+							this->handshake();
+							// Байты за головой ответа относятся к туннелю
+							if(rest > 0)
+								// Выдаём ранние данные туннеля прикладному обмену
+								this->tunnel(tail, rest);
 						} break;
 					}
 					// Если режим пересылки и очередь ждёт ответа — отправляем неотправленные запросы
@@ -552,6 +724,19 @@ void awh::client::HttpProxy::read(const event::id_t eid, const uint8_t * buffer,
 			#endif
 		}
 	}
+}
+/**
+ * @brief Метод обработки данных потока QUIC
+ *
+ * @param eid  идентификатор клиента
+ * @param sid  идентификатор потока
+ * @param data данные потока
+ * @param fin  признак завершения потока
+ *
+ */
+void awh::client::HttpProxy::stream(const event::id_t, const uint64_t sid, const string & data, const bool fin) noexcept {
+	// Передаём данные потока фронту HTTP/3
+	this->_front->parse(sid, data.data(), data.size(), fin);
 }
 /**
  * @brief Метод разрешения доменного имени прокси-сервера в сетевой адрес
@@ -611,11 +796,21 @@ void awh::client::HttpProxy::resolve(const unit::dns_t::id_t, const event::famil
  */
 void awh::client::HttpProxy::stateTLS(const tls::coder::id_t, const tls::coder::state_t state) noexcept {
 	// Если DNS-резолвер находится в рабочем состоянии или клиент находится в рабочем состоянии
-	if(((this->_dns.client != nullptr && this->_dns.client->working()) || (this->_unit != nullptr && this->_unit->client.working()))){
+	if(this->active()){
 		// Вызываем функцию обратного вызова
 		this->_callback.call <void (const tls::coder::state_t)> ("state_tls", state);
 		// Если состояние рукопожатия TLS к прокси успешно завершено
 		if(state == tls::coder::state_t::HANDSHAKED){
+			// Для HTTP/2 запускаем фронт после рукопожатия TLS
+			if(this->_version == http::version_t::HTTP2){
+				// Если парсер HTTP/2 не запущен
+				if(!this->_front->start()){
+					// Вызываем функцию обратного вызова отказа
+					this->_callback.call <void (const bool)> ("connect", false);
+					// Выходим из метода
+					return;
+				}
+			}
 			// Если режим работы — туннель
 			if(this->_ctx.mode == http::proxy::client_t::mode_t::TUNNEL)
 				// Отправляем запрос CONNECT к прокси-серверу
@@ -640,7 +835,7 @@ void awh::client::HttpProxy::stateTLS(const tls::coder::id_t, const tls::coder::
  */
 void awh::client::HttpProxy::processTLS(const tls::coder::id_t, const tls::coder::event_t event, const uint8_t * buffer, const size_t size) noexcept {
 	// Если DNS-резолвер находится в рабочем состоянии или клиент находится в рабочем состоянии
-	if(((this->_dns.client != nullptr && this->_dns.client->working()) || (this->_unit != nullptr && this->_unit->client.working()))){
+	if(this->active()){
 		/**
 		 * Выполняем перехват ошибок
 		 */
@@ -693,7 +888,7 @@ void awh::client::HttpProxy::processTLS(const tls::coder::id_t, const tls::coder
  */
 void awh::client::HttpProxy::stateTargetTLS(const tls::coder::id_t, const tls::coder::state_t state) noexcept {
 	// Если DNS-резолвер находится в рабочем состоянии или клиент находится в рабочем состоянии
-	if(((this->_dns.client != nullptr && this->_dns.client->working()) || (this->_unit != nullptr && this->_unit->client.working()))){
+	if(this->active()){
 		// Если состояние рукопожатия TLS к цели успешно завершено
 		if(state == tls::coder::state_t::HANDSHAKED)
 			// Вызываем функцию обратного вызова
@@ -710,7 +905,7 @@ void awh::client::HttpProxy::stateTargetTLS(const tls::coder::id_t, const tls::c
  */
 void awh::client::HttpProxy::errorTargetTLS(const tls::coder::id_t, const tls::coder::error_t error, const string & message) noexcept {
 	// Если DNS-резолвер находится в рабочем состоянии или клиент находится в рабочем состоянии
-	if(((this->_dns.client != nullptr && this->_dns.client->working()) || (this->_unit != nullptr && this->_unit->client.working()))){
+	if(this->active()){
 		// Если функция обратного вызова не установлена
 		if(!this->_callback.is("error_tls")){
 			/**
@@ -741,7 +936,7 @@ void awh::client::HttpProxy::errorTargetTLS(const tls::coder::id_t, const tls::c
  */
 void awh::client::HttpProxy::processTargetTLS(const tls::coder::id_t, const tls::coder::event_t event, const uint8_t * buffer, const size_t size) noexcept {
 	// Если DNS-резолвер находится в рабочем состоянии или клиент находится в рабочем состоянии
-	if(((this->_dns.client != nullptr && this->_dns.client->working()) || (this->_unit != nullptr && this->_unit->client.working()))){
+	if(this->active()){
 		/**
 		 * Выполняем перехват ошибок
 		 */
@@ -752,8 +947,16 @@ void awh::client::HttpProxy::processTargetTLS(const tls::coder::id_t, const tls:
 			switch(static_cast <uint8_t> (event)){
 				// Если событие шифрования данных TLS к цели
 				case static_cast <uint8_t> (tls::coder::event_t::ENCRYPTION): {
+					// Размер отправленного шифротекста
+					size_t sent = 0;
+					// Для HTTP/2 и HTTP/3 шифротекст цели передаётся активному потоку
+					if((this->_version == http::version_t::HTTP2) || (this->_version == http::version_t::HTTP3))
+						// Передаём шифротекст потоковому фронту
+						sent = (this->_front->tunnel(buffer, size) ? size : 0);
+					// Для HTTP/1.1 шифротекст уходит соединению прокси
+					else sent = this->sendToProxy(buffer, size);
 					// Если отправка шифротекста через туннель не выполнена
-					if(this->sendToProxy(buffer, size) != size){
+					if(sent != size){
 						// Если функция обратного вызова не установлена
 						if(!this->_callback.is("error")){
 							/**
@@ -835,6 +1038,15 @@ void awh::client::HttpProxy::tunnel(const uint8_t * buffer, const size_t size) n
  *
  */
 void awh::client::HttpProxy::sendRequest() noexcept {
+	// Для HTTP/2 и HTTP/3 запрос формирует внутренний фронт
+	if(this->_version != http::version_t::HTTP1_1){
+		// Если запрос не принят фронтом и не ожидает ответа активного потока
+		if(!this->_front->send() && !this->_front->pending())
+			// Вызываем функцию обратного вызова отказа
+			this->_callback.call <void (const bool)> ("connect", false);
+		// Выходим из HTTP/1-отправки
+		return;
+	}
 	// Если режим работы — пересылка, отправляем все неотправленные запросы конвейера
 	if(this->_ctx.mode == http::proxy::client_t::mode_t::FORWARD){
 		// Размер буфера данных запроса
@@ -872,51 +1084,8 @@ void awh::client::HttpProxy::sendRequest() noexcept {
 		// Выходим из функции
 		return;
 	}
-	// Если конечная точка установлена, а хост в контексте ещё не заполнен
-	if((this->_endpoint != nullptr) && (this->_ctx.host == nullptr)){
-		/**
-		 * Определяем тип адреса конечной точки
-		 */
-		switch(static_cast <uint8_t> (this->_endpoint->type)){
-			// Если тип данных соответствует FQDN
-			case static_cast <uint8_t> (net::type_t::FQDN): {
-				// Создаём объект параметров адреса целевого хоста
-				this->_ctx.host = make_unique <net::attr_fqdn_t> ();
-				// Устанавливаем тип адреса целевого хоста
-				this->_ctx.host->type = net::type_t::FQDN;
-				// Устанавливаем порт целевого хоста
-				awh_cast <net::attr_fqdn_t *> (this->_ctx.host.get())->port = awh_cast <net::attr_fqdn_t *> (this->_endpoint.get())->port;
-				// Устанавливаем доменное имя целевого хоста
-				awh_cast <net::attr_fqdn_t *> (this->_ctx.host.get())->domain = awh_cast <net::attr_fqdn_t *> (this->_endpoint.get())->domain;
-			} break;
-			// Если тип данных соответствует IPv4
-			case static_cast <uint8_t> (net::type_t::IPV4): {
-				// Создаём объект параметров адреса целевого хоста
-				this->_ctx.host = make_unique <net::attr_net_t> ();
-				// Устанавливаем тип адреса целевого хоста
-				this->_ctx.host->type = net::type_t::IPV4;
-				// Устанавливаем порт целевого хоста
-				awh_cast <net::attr_net_t *> (this->_ctx.host.get())->port = awh_cast <net::attr_net_t *> (this->_endpoint.get())->port;
-				// Создаём новый объект адреса IPv4
-				awh_cast <net::attr_net_t *> (this->_ctx.host.get())->ip = make_unique <net::addr_net_ipv4_t> ();
-				// Устанавливаем IP-адрес целевого хоста
-				awh_cast <net::addr_net_ipv4_t *> (awh_cast <net::attr_net_t *> (this->_ctx.host.get())->ip.get())->address = awh_cast <net::addr_net_ipv4_t *> (awh_cast <net::attr_net_t *> (this->_endpoint.get())->ip.get())->address;
-			} break;
-			// Если тип данных соответствует IPv6
-			case static_cast <uint8_t> (net::type_t::IPV6): {
-				// Создаём объект параметров адреса целевого хоста
-				this->_ctx.host = make_unique <net::attr_net_t> ();
-				// Устанавливаем тип адреса целевого хоста
-				this->_ctx.host->type = net::type_t::IPV6;
-				// Устанавливаем порт целевого хоста
-				awh_cast <net::attr_net_t *> (this->_ctx.host.get())->port = awh_cast <net::attr_net_t *> (this->_endpoint.get())->port;
-				// Создаём новый объект адреса IPv6
-				awh_cast <net::attr_net_t *> (this->_ctx.host.get())->ip = make_unique <net::addr_net_ipv6_t> ();
-				// Устанавливаем IP-адрес целевого хоста
-				::memcpy(&awh_cast <net::addr_net_ipv6_t *> (awh_cast <net::attr_net_t *> (this->_ctx.host.get())->ip.get())->address[0], &awh_cast <net::addr_net_ipv6_t *> (awh_cast <net::attr_net_t *> (this->_endpoint.get())->ip.get())->address[0], 16);
-			} break;
-		}
-	}
+	// Подготавливаем конечную точку туннеля
+	this->prepareTarget();
 	// Размер буфера данных запроса
 	size_t size = 0;
 	// Буфер данных запроса
@@ -999,7 +1168,7 @@ bool awh::client::HttpProxy::pause() noexcept {
 	// Переменная результата
 	bool result = false;
 	// Если DNS-резолвер или клиент находятся в рабочем состоянии
-	if(((this->_dns.client != nullptr && this->_dns.client->working()) || (this->_unit != nullptr && this->_unit->client.working()))){
+	if(this->active()){
 		/**
 		 * Выполняем перехват ошибок
 		 */
@@ -1007,7 +1176,11 @@ bool awh::client::HttpProxy::pause() noexcept {
 			// Если идентификатор клиента установлен
 			if(this->_id.eid > 0)
 				// Приостанавливаем событие клиента
-				result = this->_unit->client.pause(this->_id.eid);
+				result = (
+					(this->_params.protocol == event::protocol_t::QUIC) ?
+					this->_unit->quic.pause(this->_id.eid) :
+					this->_unit->client.pause(this->_id.eid)
+				);
 			// Если идентификатор клиента не установлен
 			else {
 				/**
@@ -1056,7 +1229,7 @@ bool awh::client::HttpProxy::resume() noexcept {
 	// Переменная результата
 	bool result = false;
 	// Если DNS-резолвер или клиент находятся в рабочем состоянии
-	if(((this->_dns.client != nullptr && this->_dns.client->working()) || (this->_unit != nullptr && this->_unit->client.working()))){
+	if(this->active()){
 		/**
 		 * Выполняем перехват ошибок
 		 */
@@ -1064,7 +1237,11 @@ bool awh::client::HttpProxy::resume() noexcept {
 			// Если идентификатор клиента установлен
 			if(this->_id.eid > 0)
 				// Возобновляем работу события клиента
-				result = this->_unit->client.resume(this->_id.eid);
+				result = (
+					(this->_params.protocol == event::protocol_t::QUIC) ?
+					this->_unit->quic.resume(this->_id.eid) :
+					this->_unit->client.resume(this->_id.eid)
+				);
 			// Если идентификатор клиента не установлен
 			else {
 				/**
@@ -1131,13 +1308,17 @@ bool awh::client::HttpProxy::disconnect() noexcept {
  */
 bool awh::client::HttpProxy::recv() noexcept {
 	// Если DNS-резолвер или клиент находятся в рабочем состоянии
-	if(((this->_dns.client != nullptr && this->_dns.client->working()) || (this->_unit != nullptr && this->_unit->client.working()))){
+	if(this->active()){
 		/**
 		 * Выполняем перехват ошибок
 		 */
 		try {
 			// Получаем данные от прокси-сервера
-			return this->_unit->client.recv(this->_id.eid);
+			return (
+				(this->_params.protocol == event::protocol_t::QUIC) ?
+				this->_unit->quic.recv(this->_id.eid) :
+				this->_unit->client.recv(this->_id.eid)
+			);
 		/**
 		 * Если возникает ошибка
 		 */
@@ -1170,7 +1351,7 @@ bool awh::client::HttpProxy::recv() noexcept {
  */
 size_t awh::client::HttpProxy::send(const void * buffer, const size_t size) noexcept {
 	// Если DNS-резолвер или клиент находятся в рабочем состоянии
-	if(((this->_dns.client != nullptr && this->_dns.client->working()) || (this->_unit != nullptr && this->_unit->client.working()))){
+	if(this->active()){
 		/**
 		 * Выполняем перехват ошибок
 		 */
@@ -1190,6 +1371,10 @@ size_t awh::client::HttpProxy::send(const void * buffer, const size_t size) noex
 					// Возвращаем значение по умолчанию
 					return 0;
 				}
+				// Для потоковых протоколов данные туннеля принимает парсер фронта
+				if(this->_version != http::version_t::HTTP1_1)
+					// Возвращаем результат отправки данных потоком
+					return (this->_front->tunnel(buffer, size) ? size : 0);
 				// Отправляем данные через туннель прокси-серверу
 				return this->sendToProxy(buffer, size);
 			// Если режим работы — пересылка
@@ -1320,7 +1505,7 @@ bool awh::client::HttpProxy::membership(const event::mode_t, const net::addr_t *
  */
 bool awh::client::HttpProxy::targetTLS(const tls::coder::id_t ctl) noexcept {
 	// Если DNS-резолвер или клиент находятся в нерабочем состоянии
-	if(!((this->_dns.client != nullptr && this->_dns.client->working()) || (this->_unit != nullptr && this->_unit->client.working()))){
+	if(!this->active()){
 		// Если идентификатор контекста безопасности установлен
 		if(ctl > 0){
 			// Устанавливаем идентификатор контекста безопасности TLS к цели
@@ -1346,7 +1531,7 @@ bool awh::client::HttpProxy::targetTLS(const tls::coder::id_t ctl) noexcept {
  */
 void awh::client::HttpProxy::setToken(const string & token) noexcept {
 	// Если DNS-резолвер или клиент находятся в нерабочем состоянии
-	if(!((this->_dns.client != nullptr && this->_dns.client->working()) || (this->_unit != nullptr && this->_unit->client.working())))
+	if(!this->active())
 		// Устанавливаем токен доступа для объекта клиента
 		this->_proxy.setToken(token);
 }
@@ -1359,9 +1544,38 @@ void awh::client::HttpProxy::setToken(const string & token) noexcept {
  */
 void awh::client::HttpProxy::setUser(const string & username, const string & password) noexcept {
 	// Если DNS-резолвер или клиент находятся в нерабочем состоянии
-	if(!((this->_dns.client != nullptr && this->_dns.client->working()) || (this->_unit != nullptr && this->_unit->client.working())))
+	if(!this->active())
 		// Устанавливаем параметры авторизации для объекта клиента
 		this->_proxy.setUser(username, password);
+}
+/**
+ * @brief Метод получения версии HTTP обмена с прокси-сервером
+ *
+ * @return выбранная версия HTTP-протокола
+ *
+ */
+awh::http::version_t awh::client::HttpProxy::version() const noexcept {
+	// Возвращаем выбранную версию HTTP обмена с прокси
+	return this->_version;
+}
+/**
+ * @brief Метод установки версии HTTP обмена с прокси-сервером
+ *
+ * @param version версия HTTP-протокола
+ *
+ */
+void awh::client::HttpProxy::version(const http::version_t version) noexcept {
+	// Если DNS-резолвер или клиент находятся в нерабочем состоянии
+	if(!this->active()){
+		// Устанавливаем версию HTTP обмена с прокси
+		this->_version = version;
+		// Выбираем протокольный фронт соответствующей версии
+		if(version == http::version_t::HTTP3)
+			// Создаём фронт HTTP/3
+			this->_front = make_unique <Http3> (* this);
+		// Для HTTP/1.1 и HTTP/2 используется фронт HTTP/2
+		else this->_front = make_unique <Http2> (* this);
+	}
 }
 /**
  * @brief Метод установки режима превентивной авторизации на прокси
@@ -1371,7 +1585,7 @@ void awh::client::HttpProxy::setUser(const string & username, const string & pas
  */
 void awh::client::HttpProxy::preemptive(const bool mode) noexcept {
 	// Если DNS-резолвер или клиент находятся в нерабочем состоянии
-	if(!((this->_dns.client != nullptr && this->_dns.client->working()) || (this->_unit != nullptr && this->_unit->client.working())))
+	if(!this->active())
 		// Устанавливаем режим превентивной авторизации для объекта клиента
 		this->_proxy.preemptive(mode);
 }
@@ -1383,7 +1597,7 @@ void awh::client::HttpProxy::preemptive(const bool mode) noexcept {
  */
 void awh::client::HttpProxy::mode(const http::proxy::client_t::mode_t mode) noexcept {
 	// Если DNS-резолвер или клиент находятся в нерабочем состоянии
-	if(!((this->_dns.client != nullptr && this->_dns.client->working()) || (this->_unit != nullptr && this->_unit->client.working())))
+	if(!this->active())
 		// Устанавливаем режим работы через прокси
 		this->_ctx.mode = mode;
 }
@@ -1396,7 +1610,7 @@ void awh::client::HttpProxy::mode(const http::proxy::client_t::mode_t mode) noex
  */
 bool awh::client::HttpProxy::endpoint(const net::attr_t * attr) noexcept {
 	// Если DNS-резолвер или клиент находятся в нерабочем состоянии
-	if(!((this->_dns.client != nullptr && this->_dns.client->working()) || (this->_unit != nullptr && this->_unit->client.working()))){
+	if(!this->active()){
 		/**
 		 * Выполняем перехват ошибок
 		 */
@@ -1496,7 +1710,7 @@ bool awh::client::HttpProxy::endpoint(const net::attr_t * attr) noexcept {
  */
 bool awh::client::HttpProxy::endpoint(string_view addr, const uint16_t port) noexcept {
 	// Если DNS-резолвер или клиент находятся в нерабочем состоянии
-	if(!((this->_dns.client != nullptr && this->_dns.client->working()) || (this->_unit != nullptr && this->_unit->client.working()))){
+	if(!this->active()){
 		/**
 		 * Выполняем перехват ошибок
 		 */
@@ -1610,7 +1824,8 @@ awh::client::HttpProxy::HttpProxy(const tls::coder::id_t ctl) noexcept : HttpPro
  *
  */
 awh::client::HttpProxy::HttpProxy(const tls::coder::id_t ctl, unit::dns_t * dns) noexcept :
- client_t(ctl, dns), _plain(false), _ctl(0), _endpoint(nullptr) {
+ client_t(ctl, dns), _plain(false), _ctl(0), _version(http::version_t::HTTP1_1),
+ _front(make_unique <Http2> (* this)), _endpoint(nullptr) {
 	// Подписываем кодек на выдачу признака завершения ответа прикладному обмену
 	this->_proxy.on(http::proxy::client_t::completed_callback_t([this]() noexcept {
 		// Вызываем функцию обратного вызова завершения ответа

@@ -17,6 +17,10 @@
  * @copyright Copyright © 2026
  *
  */
+
+/**
+ * Защита от повторного включения заголовка
+ */
 #pragma once
 
 /**
@@ -48,13 +52,13 @@ namespace awh {
 	namespace server {
 		/**
 		 * \~russian
-		 * @brief Базовый протокольный фронт мультиплексированного соединения
+		 * @brief Класс базового протокольного фронта мультиплексированного соединения
 		 *
 		 * @details Хранит общее для HTTP/2 и HTTP/3 состояние соединения: карту потоков
 		 *          по внутреннему идентификатору, активный поток и отложенные состояния.
 		 *
 		 * \~english
-		 * @brief Base protocol front of a multiplexed connection
+		 * @brief Class of the base protocol front-end for a multiplexed connection
 		 *
 		 * @details Stores the connection state common for HTTP/2 and HTTP/3: the stream map
 		 *          keyed by the internal identifier, the active stream and deferred states.
@@ -67,14 +71,18 @@ namespace awh {
 				bool _active;
 				// Признак ошибки отправки исходящих кадров
 				bool _failed;
+			protected:
 				// Идентификатор активного потока
 				uint32_t _sid;
 				// Следующий внутренний идентификатор потока
 				uint32_t _nsid;
+			protected:
 				// Идентификатор события соединения
 				event::id_t _eid;
+			protected:
 				// Фасад прокси-сервера, которому принадлежит соединение
 				http_proxy_t & _server;
+			protected:
 				// Состояния потоков, ожидающие безопасного разрушения
 				vector <peer_t::stream_t> _retired;
 				// Состояния потоков по внутренним идентификаторам
