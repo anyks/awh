@@ -1,5 +1,5 @@
 /**
- * @file http11-connect-tls.cpp
+ * @file http-connect-tls.cpp
  * @date 2026-12-04
  *
  * @license{LicenseRef-AWH-1.0}
@@ -35,7 +35,7 @@ using namespace awh;
  */
 int32_t main(int32_t argc, char ** argv){
 	// Заводим модуль ядра первым делом
-	awh::fmk::initialize();
+	fmk::initialize();
 	// Запускаем пример клиента HTTP/1.1 в режиме CONNECT с TLS к целевому хосту
 	return sample::client::proxy::run(http::version_t::HTTP1_1, http::proxy::client_t::mode_t::TUNNEL, true, argc, argv);
 }

@@ -1290,7 +1290,10 @@ void awh::http::proxy::Server::eofResponse(ctx_t & ctx) noexcept {
 		ctx.headers = ::move(this->_respFields);
 		// Переносим трейлеры ответа в контекст
 		ctx.trailers = ::move(this->_respTrailers);
-	}
+	// Если ответ оборван закрытием соединения — обмен с целевым узлом сломан
+	} else if(this->_originRx.status() == parser_t::status_t::ERROR)
+		// Устанавливаем состояние ошибки обмена
+		ctx.state = state_t::BROKEN;
 }
 /**
  * @brief Метод сборки ответа 101 Switching Protocols
@@ -1580,6 +1583,10 @@ bool awh::http::proxy::Server::forwardChunk(const void * buffer, const size_t si
 bool awh::http::proxy::Server::streamComplete(ctx_t & ctx) noexcept {
 	// Устанавливаем код состояния пересылаемого ответа
 	ctx.code = this->_respCode;
+	// Если обмен с целевым узлом сломан — состояние обмена не меняем
+	if(ctx.state == state_t::BROKEN)
+		// Обмен завершён
+		return true;
 	// Если соединение сохраняется
 	if(ctx.keepAlive){
 		// Устанавливаем состояние ожидания нового запроса
@@ -1950,6 +1957,12 @@ bool awh::http::proxy::Server::response(ctx_t & ctx, const uint16_t code, const 
 	this->_tx.method(ctx.method);
 	// Готовим отправитель к сборке ответа
 	this->_tx.resetSender();
+	/**
+	 * Тело ответа целевого узла уже находится в памяти целиком, поэтому на время
+	 * сборки ёмкость выходного буфера расширяется под него: тело больше high-water
+	 * иначе принимается частично, а его остаток терялся бы без следа
+	 */
+	this->_tx.sendWaterMarks((body.size() + HTTP_PROXY_SRV_TX_HIGH_WATER), parser_http_t::SEND_LOW_WATER);
 	// Если запрос клиента — HEAD (ответ тела не несёт)
 	if(ctx.method == method_t::HEAD)
 		// Отправляем блок заголовков ответа без тела
@@ -1959,9 +1972,12 @@ bool awh::http::proxy::Server::response(ctx_t & ctx, const uint16_t code, const 
 		// Отправляем блок заголовков ответа (тело кадрируется chunked)
 		this->_tx.sendHeaders(fields, false);
 		// Отправляем тело ответа без завершения сообщения
-		if(this->_tx.sendData(body.data(), body.size(), false) != body.size())
+		if(this->_tx.sendData(body.data(), body.size(), false) != body.size()){
+			// Возвращаем ёмкость выходного буфера отправки
+			this->_tx.sendWaterMarks(HTTP_PROXY_SRV_TX_HIGH_WATER, parser_http_t::SEND_LOW_WATER);
 			// Ответ не собран
 			return false;
+		}
 		// Контейнер трейлеров пересылаемого ответа
 		headers_t last;
 		/**
@@ -1983,10 +1999,15 @@ bool awh::http::proxy::Server::response(ctx_t & ctx, const uint16_t code, const 
 		// Отправляем блок заголовков ответа
 		this->_tx.sendHeaders(fields, false);
 		// Отправляем тело ответа, завершая сообщение
-		if(this->_tx.sendData(body.data(), body.size(), true) != body.size())
+		if(this->_tx.sendData(body.data(), body.size(), true) != body.size()){
+			// Возвращаем ёмкость выходного буфера отправки
+			this->_tx.sendWaterMarks(HTTP_PROXY_SRV_TX_HIGH_WATER, parser_http_t::SEND_LOW_WATER);
 			// Ответ не собран
 			return false;
+		}
 	}
+	// Возвращаем ёмкость выходного буфера отправки
+	this->_tx.sendWaterMarks(HTTP_PROXY_SRV_TX_HIGH_WATER, parser_http_t::SEND_LOW_WATER);
 	// Если исходящий буфер пуст
 	if(this->_tx.pending().empty())
 		// Ответ не собран

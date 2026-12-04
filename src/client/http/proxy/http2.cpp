@@ -78,6 +78,11 @@ bool awh::client::http_proxy_t::Http2::start() noexcept {
 		// Увеличиваем начальное окно приёма соединения
 		this->_parser->sendWindowUpdate(0, static_cast <uint32_t> (http::h2::proto::MAX_WINDOW_SIZE - http::h2::proto::DEFAULT_WINDOW_SIZE));
 	}));
+	// Подписываем закрытие потока прокси
+	this->_parser->on(http::parser_http2_t::close_callback_t([this](const uint32_t sid, [[maybe_unused]] const http::parser_http2_t::error_t) noexcept {
+		// Обрабатываем обрыв потока до завершения ответа
+		this->abort(sid);
+	}));
 	// Подписываем готовность головы ответа
 	this->_parser->on(http::parser_http2_t::provider_callback_t([this](const uint32_t sid, const http::provider_t * provider, const bool endStream) noexcept -> bool {
 		// Ищем состояние активного потока
@@ -231,6 +236,13 @@ void awh::client::http_proxy_t::Http2::parse(const void * buffer, const size_t s
 	if(this->_failed)
 		// Завершаем соединение с прокси
 		this->_owner.close();
+	// Если поток оборван прокси до завершения ответа — уведомляем модуль об обрыве
+	else if(this->_aborted) {
+		// Сбрасываем признак обрыва потока
+		this->_aborted = false;
+		// Уведомляем модуль HTTP/1.x об обрыве недоставленного ответа
+		this->_owner.eof();
+	}
 }
 /**
  * @brief Метод открытия потока и отправки заголовков HTTP/2

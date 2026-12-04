@@ -150,7 +150,9 @@ awh::server::HttpProxy::Peer::Stream::Stream() noexcept :
  * @brief Конструктор
  *
  */
-awh::server::HttpProxy::Peer::Peer() noexcept : closing(false), pulling(false), front(nullptr) {}
+awh::server::HttpProxy::Peer::Peer() noexcept :
+ paused(false), closing(false), pulling(false),
+ pending{""}, front(nullptr) {}
 
 /**
  * @brief Метод завершения клиента вышестоящего прокси пира
@@ -418,10 +420,15 @@ void awh::server::HttpProxy::forwardStream(const event::id_t eid, peer_t & peer,
 		if((peer.front != nullptr) && peer.front->active()){
 			// Идентификатор потока для сброса
 			const uint32_t streamId = ((sid != 0) ? sid : peer.front->sid());
-			// Сбрасываем поток мультиплексированного соединения
-			if(streamId != 0)
-				// Сбрасываем поток кадром протокола фронта
-				peer.front->reset(streamId);
+			// Если поток сбросить не удалось — закрываем соединение целиком
+			if((streamId == 0) || !peer.front->reset(streamId)){
+				// Если транспорт пира — QUIC, завершаем соединение приложением
+				if(this->_params.protocol == event::protocol_t::QUIC)
+					// Завершаем соединение QUIC внутренней ошибкой HTTP/3
+					this->close(eid, static_cast <uint64_t> (http::parser_http3_t::error_t::H3_INTERNAL_ERROR), "");
+				// Иначе удаляем подключённого пира
+				else this->_unit->server.destroy(eid);
+			}
 		// Иначе закрываем подключённого клиента
 		} else {
 			// Завершённый ответ больше не допускает запросов на этом соединении.
@@ -925,7 +932,9 @@ void awh::server::HttpProxy::forwardResponse(const event::id_t eid, peer_t & pee
 	// Если ответ целевого узла разобран полностью
 	if(state.ctx.state == http::proxy::server_t::state_t::COMPLETED){
 		// Собираем пересылаемый ответ клиенту из ответа целевого узла
-		state.module->response(state.ctx, state.ctx.code, state.ctx.headers, state.ctx.body, state.ctx.trailers);
+		if(!state.module->response(state.ctx, state.ctx.code, state.ctx.headers, state.ctx.body, state.ctx.trailers))
+			// Ответ не собран — соединение клиента подлежит закрытию
+			state.ctx.state = http::proxy::server_t::state_t::BROKEN;
 	// Если ответ целевого узла не собран
 	} else
 		// Собираем ответ о недоступности целевого узла
@@ -2354,6 +2363,50 @@ void awh::server::HttpProxy::acceptClient(const event::id_t eid, const event::id
 	}
 }
 /**
+ * @brief Метод приостановки исходящего соединения пира
+ *
+ * @param peer параметры пира
+ *
+ */
+void awh::server::HttpProxy::holdOrigin(peer_t & peer) noexcept {
+	// Если исходящее соединение уже приостановлено — повторная приостановка не нужна
+	if(peer.paused)
+		// Выходим из функции
+		return;
+	// Помечаем исходящее соединение приостановленным
+	peer.paused = true;
+	// Если соединение цели идёт через вышестоящий прокси — приостанавливаем его клиент
+	if(peer.upstream != nullptr)
+		// Приостанавливаем работу клиента вышестоящего прокси
+		peer.upstream->pause();
+	// Если исходящий клиент целевого узла создан — приостанавливаем его событие
+	else if(peer.eid != 0)
+		// Приостанавливаем работу события исходящего клиента
+		this->_client.pause(peer.eid);
+}
+/**
+ * @brief Метод возобновления исходящего соединения пира
+ *
+ * @param peer параметры пира
+ *
+ */
+void awh::server::HttpProxy::releaseOrigin(peer_t & peer) noexcept {
+	// Если исходящее соединение не приостанавливалось — возобновлять нечего
+	if(!peer.paused)
+		// Выходим из функции
+		return;
+	// Снимаем признак приостановки исходящего соединения
+	peer.paused = false;
+	// Если соединение цели идёт через вышестоящий прокси — возобновляем его клиент
+	if(peer.upstream != nullptr)
+		// Возобновляем работу клиента вышестоящего прокси
+		peer.upstream->resume();
+	// Если исходящий клиент целевого узла создан — возобновляем его событие
+	else if(peer.eid != 0)
+		// Возобновляем работу события исходящего клиента
+		this->_client.resume(peer.eid);
+}
+/**
  * @brief Метод закрытия HTTP/1 после досылки ответа
  *
  * @param eid идентификатор клиента
@@ -2372,10 +2425,55 @@ void awh::server::HttpProxy::drainResponse(const event::id_t eid) noexcept {
 	if((residue != this->_tls.residue.end()) && (residue->second.offset < residue->second.buffer.size()))
 		// Остаток будет выдан движку следующим запросом источника.
 		return;
+	// Неотправленный хвост проводных данных пира также удерживает соединение.
+	if(!peer->second.pending.empty())
+		// Остаток будет дослан по освобождении очереди отправки движка.
+		return;
 	// Для TCP полная непрерывная ёмкость означает отсутствие данных в обоих регионах очереди.
 	if(engine::buffer::available(eid) == static_cast <size_t> (AWH_NETWORK_QUEUE_BUFFER_SIZE))
 		// Теперь закрытие сокета не отбрасывает очередь приложения.
 		this->_unit->server.destroy(eid);
+}
+/**
+ * @brief Метод досылки накопленного хвоста проводных данных пира
+ *
+ * @param eid  идентификатор клиента
+ * @param peer параметры пира
+ *
+ */
+void awh::server::HttpProxy::flushWire(const event::id_t eid, peer_t & peer) noexcept {
+	// Если накопитель пира пуст — досылать нечего
+	if(peer.pending.empty())
+		// Выходим из функции
+		return;
+	// Отправляем накопленный хвост клиента в сетевой движок
+	const size_t sent = this->sendEngine(eid, peer.pending.data(), peer.pending.size());
+	// Удаляем из накопителя принятую сетевым движком часть хвоста
+	peer.pending.erase(0, sent);
+	// Если накопитель пира опустел — возобновляем исходящее соединение пира
+	if(peer.pending.empty()){
+		// Возобновляем исходящее соединение пира
+		this->releaseOrigin(peer);
+		// Досылка хвоста могла стать последней записью соединения
+		this->drainResponse(eid);
+	}
+}
+/**
+ * @brief Метод накопления неотправленного хвоста проводных данных пира
+ *
+ * @param peer   параметры пира
+ * @param buffer буфер данных для отправки
+ * @param size   размер данных для отправки
+ * @return       количество принятых приложением данных
+ *
+ */
+size_t awh::server::HttpProxy::queueWire(peer_t & peer, const void * buffer, const size_t size) noexcept {
+	// Накапливаем данные в буфере отправки пира
+	peer.pending.append(static_cast <const char *> (buffer), size);
+	// Приостанавливаем исходящее соединение пира
+	this->holdOrigin(peer);
+	// Возвращаем размер принятых приложением данных
+	return size;
 }
 /**
  * @brief Метод выдачи шифротекста TLS клиента
@@ -2387,10 +2485,10 @@ void awh::server::HttpProxy::drainResponse(const event::id_t eid) noexcept {
  *
  */
 bool awh::server::HttpProxy::source(const event::id_t eid, const uint8_t ** buffer, size_t & size) noexcept {
+	// Ищем пира, которому принадлежит идентификатор события
+	auto peer = this->_peers.find(eid);
 	// Базовый источник сохраняет владение буфером после возврата указателя.
 	const bool result = server_t::source(eid, buffer, size);
-	// При рукопожатии TLS состояние HTTP-пира ещё не создано.
-	auto peer = this->_peers.find(eid);
 	// Закрытие HTTP относится только к уже принятому пиру.
 	if(peer != this->_peers.end()){
 		// write вызывается до укладки короткого хвоста; следующий запрос источника идёт уже после неё.
@@ -2463,6 +2561,43 @@ void awh::server::HttpProxy::state(const event::id_t eid, const event::status_t 
  *
  */
 size_t awh::server::HttpProxy::sendWire(const event::id_t eid, const void * buffer, const size_t size) noexcept {
+	// Ищем идентификатор TLS по идентификатору события клиента
+	auto record = this->_tls.safety.find(eid);
+	// Если для клиента установлен транспорт TLS — шифруем исходящие данные
+	if(record != this->_tls.safety.end())
+		// Возвращаем размер принятых к шифрованию данных
+		return this->sendEngine(eid, buffer, size);
+	// Ищем пира, которому принадлежит идентификатор события
+	auto entry = this->_peers.find(eid);
+	// Если пир не найден — отправляем данные напрямую в сетевой движок
+	if(entry == this->_peers.end())
+		// Возвращаем размер принятых движком данных
+		return this->sendEngine(eid, buffer, size);
+	// Параметры найденного пира
+	peer_t & peer = entry->second;
+	// Если у пира накоплен неотправленный хвост — дописываем данные в него
+	if(!peer.pending.empty())
+		// Возвращаем размер принятых приложением данных
+		return this->queueWire(peer, buffer, size);
+	// Отправляем данные клиента в сетевой движок
+	const size_t sent = this->sendEngine(eid, buffer, size);
+	// Если сетевой движок принял не все данные — остаток ставим в накопитель пира
+	if(sent < size)
+		// Накапливаем неотправленный остаток проводных данных пира
+		this->queueWire(peer, static_cast <const char *> (buffer) + sent, size - sent);
+	// Возвращаем размер принятых приложением данных
+	return size;
+}
+/**
+ * @brief Метод отправки октетов клиенту без накопления неотправленного хвоста
+ *
+ * @param eid    идентификатор клиента
+ * @param buffer буфер данных для отправки
+ * @param size   размер данных для отправки
+ * @return       количество принятых к отправке данных
+ *
+ */
+size_t awh::server::HttpProxy::sendEngine(const event::id_t eid, const void * buffer, const size_t size) noexcept {
 	// Ищем идентификатор TLS по идентификатору события клиента
 	auto record = this->_tls.safety.find(eid);
 	// Если для клиента установлен транспорт TLS — шифруем исходящие данные
@@ -2556,6 +2691,50 @@ void awh::server::HttpProxy::readPlain(const event::id_t eid, const uint8_t * bu
 				log::print("%s", log::flag_t::CRITICAL, error.what());
 			#endif
 		}
+	}
+}
+/**
+ * @brief Метод обработки событий доступности очереди отправки сервера
+ *
+ * @param eid    идентификатор клиента
+ * @param status новый статус очереди отправки
+ * @param size   размер доступного места в очереди отправки
+ * @param ctx    промежуточный контекст для передачи в функцию обратного вызова
+ *
+ */
+void awh::server::HttpProxy::available(const event::id_t eid, const event::status_t status, const size_t size, void * ctx) noexcept {
+	/**
+	 * Выполняем перехват ошибок
+	 */
+	try {
+		// Вызываем обработчик доступности очереди отправки базового сервера
+		server_t::available(eid, status, size, ctx);
+		// Если очередь отправки сетевого движка освободилась — досылаем накопленный хвост пира
+		if(status == event::status_t::QUEUE_AVAILABLE){
+			// Ищем пира, которому принадлежит идентификатор события
+			auto entry = this->_peers.find(eid);
+			// Если пир найден — досылаем накопленный хвост проводных данных
+			if(entry != this->_peers.end())
+				// Досылаем накопленный хвост проводных данных пира
+				this->flushWire(eid, entry->second);
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {eid, static_cast <uint16_t> (status)}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
 	}
 }
 /**

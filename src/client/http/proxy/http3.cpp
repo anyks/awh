@@ -82,22 +82,6 @@ bool awh::client::http_proxy_t::Http3::start() noexcept {
 		// Досылаем данные выбранного потока
 		this->flush(sid);
 	}));
-	// Подписываем запрос обрыва потока
-	this->_parser->on(http::parser_http3_t::abort_callback_t([this](const uint64_t sid, const http::parser_http3_t::error_t, const bool) noexcept {
-		// Ищем состояние обрываемого потока
-		stream_t * stream = this->state(sid);
-		// Если поток найден — откладываем его разрушение
-		if((stream != nullptr) && !stream->retired){
-			// Помечаем поток выведенным из работы
-			stream->retired = true;
-			// Если поток был активным — сбрасываем идентификатор
-			if(this->_sid == sid)
-				// Сбрасываем идентификатор активного потока
-				this->_sid = quic::connection_t::INVALID_STREAM;
-			// Откладываем разрушение состояния до выхода из парсера
-			this->_retired.push_back(::move(*stream));
-		}
-	}));
 	// Подписываем ошибку уровня соединения
 	this->_parser->on(http::parser_http3_t::error_callback_t([this](const http::parser_http3_t::error_t error, const string_view message) noexcept {
 		// Запоминаем ошибку уровня соединения
@@ -153,6 +137,11 @@ bool awh::client::http_proxy_t::Http3::start() noexcept {
 			this->finish(*stream);
 		// Продолжаем разбор
 		return true;
+	}));
+	// Подписываем запрос обрыва потока
+	this->_parser->on(http::parser_http3_t::abort_callback_t([this](const uint64_t sid, [[maybe_unused]] const http::parser_http3_t::error_t, [[maybe_unused]] const bool) noexcept {
+		// Обрабатываем обрыв потока до завершения ответа
+		this->abort(sid);
 	}));
 	// Подписываем получение полей заголовков и трейлеров ответа
 	this->_parser->on(http::parser_http3_t::header_callback_t([this](const uint64_t sid, const string_view name, const string_view value, const http::parser_t::part_t part) noexcept -> bool {
@@ -321,6 +310,13 @@ void awh::client::http_proxy_t::Http3::parse(const uint64_t sid, const void * da
 		this->_parser->parse(sid, static_cast <const uint8_t *> (data), size, fin);
 		// Обслуживаем отложенные состояния потока
 		this->service();
+	}
+	// Если поток оборван прокси до завершения ответа — уведомляем модуль об обрыве
+	if(this->_aborted){
+		// Сбрасываем признак обрыва потока
+		this->_aborted = false;
+		// Уведомляем модуль HTTP/1.x об обрыве недоставленного ответа
+		this->_owner.eof();
 	}
 }
 /**

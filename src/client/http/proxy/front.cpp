@@ -108,6 +108,28 @@ void awh::client::HttpProxy::Front::finish(stream_t & stream) noexcept {
 	this->_resume = true;
 }
 /**
+ * @brief Метод обработки обрыва потока прокси до завершения ответа
+ *
+ * @param sid идентификатор оборванного потока
+ *
+ */
+void awh::client::HttpProxy::Front::abort(const uint64_t sid) noexcept {
+	// Ищем состояние оборванного потока
+	stream_t * stream = this->state(sid);
+	// Если состояние не найдено либо ответ уже завершён — обрывать нечего
+	if((stream == nullptr) || stream->ended)
+		// Выходим из метода
+		return;
+	// Помечаем поток выведенным из работы
+	stream->retired = true;
+	// Сбрасываем идентификатор активного потока
+	this->_sid = quic::connection_t::INVALID_STREAM;
+	// Откладываем разрушение состояния потока до выхода из парсера
+	this->_retired.push_back(::move(*stream));
+	// Запоминаем обрыв недоставленного ответа
+	this->_aborted = true;
+}
+/**
  * @brief Метод досылки байтов потока транспорта
  *
  * @param sid идентификатор потока транспорта
@@ -412,6 +434,8 @@ void awh::client::HttpProxy::Front::stop() noexcept {
 	this->_active = false;
 	// Сбрасываем признак ошибки обмена
 	this->_failed = false;
+	// Сбрасываем признак обрыва потока
+	this->_aborted = false;
 	// Сбрасываем признак отправки следующего запроса
 	this->_resume = false;
 	// Сбрасываем признак выполнения досылки
@@ -462,7 +486,8 @@ void awh::client::HttpProxy::Front::parse([[maybe_unused]] const uint64_t sid, [
  *
  */
 awh::client::HttpProxy::Front::Front(http_proxy_t & owner) noexcept :
- _active(false), _failed(false), _resume(false), _flushing(false),
+ _active(false), _resume(false),
+ _failed(false), _aborted(false), _flushing(false),
  _sid(quic::connection_t::INVALID_STREAM), _owner(owner) {}
 /**
  * @brief Деструктор

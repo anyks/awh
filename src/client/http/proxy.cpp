@@ -53,6 +53,66 @@ using namespace std;
 using namespace placeholders;
 
 /**
+ * @brief Метод уведомления модуля HTTP/1.x об обрыве соединения с прокси
+ *
+ */
+void awh::client::HttpProxy::eof() noexcept {
+	// Если ответ прокси ещё не доставлен полностью — уведомляем модуль об обрыве
+	if(this->_ctx.state == http::proxy::client_t::state_t::REQUEST){
+		// Уведомляем модуль HTTP/1.x о закрытии соединения прокси
+		this->_proxy.eof(this->_ctx);
+		// Если ответ прокси так и не доставлен — обмен с прокси сломан
+		if(this->_ctx.state == http::proxy::client_t::state_t::REQUEST)
+			// Устанавливаем состояние ошибки обмена
+			this->_ctx.state = http::proxy::client_t::state_t::BROKEN;
+		// Если разбор ответа завершён ошибкой — доставляем отказ потребителю
+		if(this->_ctx.state == http::proxy::client_t::state_t::BROKEN)
+			// Доставляем потребителю отказ оборванного обмена
+			this->broken();
+	}
+}
+/**
+ * @brief Метод доставки потребителю отказа оборванного обмена с прокси
+ *
+ */
+void awh::client::HttpProxy::broken() noexcept {
+	// Текст ошибки обмена с прокси
+	string error = "";
+	// Название текущей ошибки разбора ответа прокси
+	const string_view reason = this->_proxy.error();
+	// Если разбор ответа прокси завершён ошибкой — сообщаем именно её
+	if(reason != "NONE")
+		// Создаём текст ошибки разбора ответа прокси
+		error = fmk::format("Failed to parse data from proxy server: %s", string(reason).c_str());
+	// Если прокси вернул код состояния — сообщаем его
+	else if(this->_ctx.code > 0)
+		// Создаём текст кода состояния ответа прокси
+		error = fmk::format("Proxy server returned status %u", this->_ctx.code);
+	// Иначе ответ прокси не был доставлен вовсе
+	else
+		// Создаём текст обрыва обмена с прокси
+		error = "Proxy server closed the connection before the response";
+	// Если функция обратного вызова не установлена
+	if(!this->_callback.is("error")){
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL, error.c_str());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.c_str());
+		#endif
+	// Вызываем функцию обратного вызова
+	} else this->_callback.call <void (const event::error_t, const string &)> ("error", event::error_t::CONNECTION_FAIL, error);
+	// Вызываем функцию обратного вызова
+	this->_callback.call <void (const bool)> ("connect", false);
+}
+/**
  * @brief Метод активации установленного туннеля
  *
  */
@@ -527,6 +587,8 @@ void awh::client::HttpProxy::writable(const event::id_t eid, const uint64_t sid)
  *
  */
 void awh::client::HttpProxy::closed(const event::id_t eid, const quic::error_t error) noexcept {
+	// Уведомляем модуль об обрыве недоставленного ответа
+	this->eof();
 	// Сбрасываем парсеры фронта
 	this->_front->stop();
 	// Вызываем функцию обратного вызова базового клиента
@@ -545,9 +607,12 @@ void awh::client::HttpProxy::state(const event::id_t eid, const event::status_t 
 		// Передаём состояние события базовому клиенту
 		this->client_t::state(eid, status);
 		// Если соединение уничтожено, останавливаем фронт
-		if(status == event::status_t::DESTROYED)
+		if(status == event::status_t::DESTROYED){
+			// Уведомляем модуль об обрыве недоставленного ответа
+			this->eof();
 			// Сбрасываем парсеры фронта
 			this->_front->stop();
+		}
 		// Выходим из метода
 		return;
 	}
@@ -557,13 +622,15 @@ void awh::client::HttpProxy::state(const event::id_t eid, const event::status_t 
 		this->_callback.call <void (const event::status_t)> ("state", status);
 		// Если статус клиента изменился на "уничтожен"
 		if((eid == this->_id.eid) && (status == event::status_t::DESTROYED)){
-			// Сбрасываем парсеры фронта
-			this->_front->stop();
 			// Если режим работы — пересылка и протокол кадрирует ответы явно
 			if((this->_version == http::version_t::HTTP1_1) &&
 			   (this->_ctx.mode == http::proxy::client_t::mode_t::FORWARD))
 				// Завершаем разбор тела, кадрируемого закрытием соединения
 				this->_proxy.eof();
+			// Иначе уведомляем модуль об обрыве недоставленного ответа
+			else this->eof();
+			// Сбрасываем парсеры фронта
+			this->_front->stop();
 			// Обнуляем идентификатор клиента
 			this->_id.eid = 0;
 			// Если объект DNS-резолвера установлен
@@ -649,27 +716,8 @@ void awh::client::HttpProxy::read([[maybe_unused]] const event::id_t eid, const 
 					switch(static_cast <uint8_t> (this->_ctx.state)){
 						// Если текущее состояние соответствует ошибке обмена с прокси
 						case static_cast <uint8_t> (http::proxy::client_t::state_t::BROKEN): {
-							// Создаём текст ошибки обмена с прокси
-							const string error = ((this->_ctx.code > 0) ? fmk::format("Proxy server returned status %u", this->_ctx.code) : fmk::format("Failed to parse data from proxy server: %s", string(this->_proxy.error()).c_str()));
-							// Если функция обратного вызова не установлена
-							if(!this->_callback.is("error")){
-								/**
-								 * Если включён режим отладки
-								 */
-								#if defined(DEBUG_MODE)
-									// Записываем ошибку в лог
-									log::debug("%s", __PRETTY_FUNCTION__, {eid, buffer, size}, log::flag_t::CRITICAL, error.c_str());
-								/**
-								 * Если режим отладки не включён
-								 */
-								#else
-									// Записываем ошибку в лог
-									log::print("%s", log::flag_t::CRITICAL, error.c_str());
-								#endif
-							// Вызываем функцию обратного вызова
-							} else this->_callback.call <void (const event::error_t, const string &)> ("error", event::error_t::CONNECTION_FAIL, error);
-							// Вызываем функцию обратного вызова
-							this->_callback.call <void (const bool)> ("connect", false);
+							// Доставляем потребителю отказ оборванного обмена
+							this->broken();
 							// Отключаем переподключение: обмен с прокси завершён ошибкой
 							this->_unit->client.setOption(this->_id.eid, event::options::AUTO_RECONNECT, false);
 						} break;

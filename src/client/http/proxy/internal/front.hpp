@@ -119,10 +119,12 @@ namespace awh {
 			protected:
 				// Признак активного протокольного обмена
 				bool _active;
-				// Признак ошибки протокольного обмена
-				bool _failed;
 				// Признак необходимости отправить следующий запрос
 				bool _resume;
+				// Признак ошибки протокольного обмена
+				bool _failed;
+				// Признак обрыва потока прокси до завершения ответа
+				bool _aborted;
 				// Признак выполнения досылки транспорта
 				bool _flushing;
 			protected:
@@ -165,6 +167,20 @@ namespace awh {
 				 * \~
 				 */
 				void finish(stream_t & stream) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод обработки обрыва потока прокси до завершения ответа
+				 *
+				 * @param sid идентификатор оборванного потока
+				 *
+				 * \~english
+				 * @brief Method processing the proxy stream abort before the response completion
+				 *
+				 * @param sid identifier of the aborted stream
+				 *
+				 * \~
+				 */
+				void abort(const uint64_t sid) noexcept;
 			protected:
 				/**
 				 * \~russian

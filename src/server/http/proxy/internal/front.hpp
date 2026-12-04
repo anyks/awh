@@ -796,10 +796,30 @@ namespace awh {
 		 */
 		typedef class http_proxy_t::Http3 : public front_t {
 			private:
+				// Проводные данные потоков QUIC, не принятые транспортом
+				unordered_map <uint64_t, string> _wire;
+				// Признаки завершения потоков QUIC, ожидающие опустошения проводного буфера
+				unordered_map <uint64_t, bool> _wireFin;
 				// Соответствие идентификаторов QUIC и внутренних потоков
 				unordered_map <uint64_t, uint32_t> _quic;
+			private:
 				// Парсер сессии HTTP/3
 				unique_ptr <http::parser_http3_t> _parser;
+			private:
+				/**
+				 * \~russian
+				 * @brief Метод досылки проводного буфера потока QUIC
+				 *
+				 * @param sid идентификатор потока QUIC
+				 *
+				 * \~english
+				 * @brief Method sending the remainder of the wire buffer of a QUIC stream
+				 *
+				 * @param sid QUIC stream identifier
+				 *
+				 * \~
+				 */
+				void drainWire(const uint64_t sid) noexcept;
 			private:
 				/**
 				 * \~russian

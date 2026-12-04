@@ -147,6 +147,26 @@ namespace awh {
 			private:
 				/**
 				 * \~russian
+				 * @brief Метод уведомления модуля HTTP/1.x об обрыве соединения с прокси
+				 *
+				 * \~english
+				 * @brief Method of notifying the HTTP/1.x module about the interruption of the connection with the proxy
+				 *
+				 * \~
+				 */
+				void eof() noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод доставки потребителю отказа оборванного обмена с прокси
+				 *
+				 * \~english
+				 * @brief Method of delivering to the consumer the failure of the interrupted exchange with the proxy
+				 *
+				 * \~
+				 */
+				void broken() noexcept;
+				/**
+				 * \~russian
 				 * @brief Метод активации установленного туннеля
 				 *
 				 * \~english

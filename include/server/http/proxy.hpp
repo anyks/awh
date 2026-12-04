@@ -540,10 +540,15 @@ namespace awh {
 							explicit Stream() noexcept;
 						} stream_t;
 					public:
+						// Признак приостановки исходящего соединения из-за переполнения очереди отправки
+						bool paused;
 						// Признак закрытия пира после опустошения очереди отправки
 						bool closing;
 						// Признак незавершённой выдачи данных источником TLS
 						bool pulling;
+					public:
+						// Буфер проводных данных, ожидающих отправки клиенту
+						string pending;
 					public:
 						// Протокольный фронт соединения HTTP/2 либо HTTP/3
 						unique_ptr <Front> front;
@@ -1372,6 +1377,45 @@ namespace awh {
 			private:
 				/**
 				 * \~russian
+				 * @brief Метод приостановки исходящего соединения пира
+				 *
+				 * @details Приостановка выполняется один раз: повторная приостановка уже
+				 *          приостановленного соединения не нужна
+				 *
+				 * @param peer параметры пира
+				 *
+				 * \~english
+				 * @brief Method of pausing the outgoing connection of a peer
+				 *
+				 * @details The pausing is performed once: the repeated pausing of the already
+				 *          paused connection is not needed
+				 *
+				 * @param peer peer parameters
+				 *
+				 * \~
+				 */
+				void holdOrigin(peer_t & peer) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод возобновления исходящего соединения пира
+				 *
+				 * @details Возобновление выполняется только для приостановленного соединения
+				 *
+				 * @param peer параметры пира
+				 *
+				 * \~english
+				 * @brief Method of resuming the outgoing connection of a peer
+				 *
+				 * @details The resuming is performed only for the paused connection
+				 *
+				 * @param peer peer parameters
+				 *
+				 * \~
+				 */
+				void releaseOrigin(peer_t & peer) noexcept;
+			private:
+				/**
+				 * \~russian
 				 * @brief Метод закрытия HTTP/1 после досылки ответа
 				 *
 				 * @details Закрывает пира только после исчерпания очереди отправки движка
@@ -1390,6 +1434,62 @@ namespace awh {
 				 * \~
 				 */
 				void drainResponse(const event::id_t eid) noexcept;
+			private:
+				/**
+				 * \~russian
+				 * @brief Метод досылки накопленного хвоста проводных данных пира
+				 *
+				 * @details Досылка выполняется по событию освобождения очереди отправки
+				 *          сетевого движка: принятая им часть хвоста из накопителя удаляется,
+				 *          а по опустошении накопителя исходящее соединение пира возобновляется
+				 *
+				 * @param eid  идентификатор клиента
+				 * @param peer параметры пира
+				 *
+				 * \~english
+				 * @brief Method of sending the accumulated tail of the wire data of a peer
+				 *
+				 * @details The sending is performed on the event of the network engine send
+				 *          queue freeing up: the part of the tail accepted by the engine is
+				 *          removed from the accumulator, and when the accumulator is emptied
+				 *          the outgoing connection of the peer is resumed
+				 *
+				 * @param eid  client identifier
+				 * @param peer peer parameters
+				 *
+				 * \~
+				 */
+				void flushWire(const event::id_t eid, peer_t & peer) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод накопления неотправленного хвоста проводных данных пира
+				 *
+				 * @details Непринятые сетевым движком октеты не теряются: они накапливаются
+				 *          в буфере пира и досылаются движку по мере освобождения его очереди,
+				 *          а исходящее соединение пира приостанавливается до полной досылки
+				 *
+				 * @param peer   параметры пира
+				 * @param buffer буфер данных для отправки
+				 * @param size   размер данных для отправки
+				 * @return       количество принятых приложением данных
+				 *
+				 * \~english
+				 * @brief Method of accumulating the unsent tail of the wire data of a peer
+				 *
+				 * @details The octets not accepted by the network engine are not lost: they
+				 *          are accumulated in the buffer of the peer and are sent to the engine
+				 *          as its queue frees up, and the outgoing connection of the peer is
+				 *          paused until the tail is sent completely
+				 *
+				 * @param peer   peer parameters
+				 * @param buffer data buffer for the sending
+				 * @param size   size of the data for the sending
+				 * @return       amount of the data accepted by the application
+				 *
+				 * \~
+				 */
+				size_t queueWire(peer_t & peer, const void * buffer, const size_t size) noexcept;
+			private:
 				/**
 				 * \~russian
 				 * @brief Метод выдачи шифротекста TLS клиента
@@ -1434,6 +1534,7 @@ namespace awh {
 				 * \~
 				 */
 				void state(const event::id_t eid, const event::status_t status, void * ctx) noexcept;
+			private:
 				/**
 				 * \~russian
 				 * @brief Метод отправки октетов клиенту с учётом входящего транспортного шифрования
@@ -1461,6 +1562,37 @@ namespace awh {
 				 * \~
 				 */
 				size_t sendWire(const event::id_t eid, const void * buffer, const size_t size) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод отправки октетов клиенту без накопления неотправленного хвоста
+				 *
+				 * @details Отправка выполняется напрямую: при активном TLS октеты шифруются,
+				 *          а шифротекст уходит в сокет через событие шифрования TLS; без TLS
+				 *          октеты отправляются в сетевой движок, который вправе принять
+				 *          меньше заказанного
+				 *
+				 * @param eid    идентификатор клиента
+				 * @param buffer буфер данных для отправки
+				 * @param size   размер данных для отправки
+				 * @return       количество принятых к отправке данных
+				 *
+				 * \~english
+				 * @brief Method of sending the octets to a client without accumulating the unsent tail
+				 *
+				 * @details The sending is performed directly: with the active TLS the octets
+				 *          are encrypted and the ciphertext goes to the socket through the TLS
+				 *          encryption event; without TLS the octets are sent to the network
+				 *          engine, which is entitled to accept less than requested
+				 *
+				 * @param eid    client identifier
+				 * @param buffer data buffer for the sending
+				 * @param size   size of the data for the sending
+				 * @return       amount of the data accepted for the sending
+				 *
+				 * \~
+				 */
+				size_t sendEngine(const event::id_t eid, const void * buffer, const size_t size) noexcept;
+			private:
 				/**
 				 * \~russian
 				 * @brief Метод разбора открытых октетов клиента
@@ -1491,6 +1623,32 @@ namespace awh {
 				 * \~
 				 */
 				void readPlain(const event::id_t eid, const uint8_t * buffer, const size_t size, void * ctx) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод обработки событий доступности очереди отправки сервера
+				 *
+				 * @details По освобождении очереди отправки сетевого движка досылает
+				 *          накопленный хвост проводных данных пира
+				 *
+				 * @param eid    идентификатор клиента
+				 * @param status новый статус очереди отправки
+				 * @param size   размер доступного места в очереди отправки
+				 * @param ctx    промежуточный контекст для передачи в функцию обратного вызова
+				 *
+				 * \~english
+				 * @brief Method processing the events of the server send queue availability
+				 *
+				 * @details When the network engine send queue frees up, sends the accumulated
+				 *          tail of the wire data of the peer
+				 *
+				 * @param eid    client identifier
+				 * @param status new send queue status
+				 * @param size   size of the available space in the send queue
+				 * @param ctx    intermediate context for passing into the callback function
+				 *
+				 * \~
+				 */
+				void available(const event::id_t eid, const event::status_t status, const size_t size, void * ctx) noexcept;
 			private:
 				/**
 				 * \~russian

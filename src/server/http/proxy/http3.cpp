@@ -175,6 +175,48 @@ namespace {
 };
 
 /**
+ * @brief Метод досылки проводного буфера потока QUIC
+ *
+ * @param sid идентификатор потока QUIC
+ *
+ */
+void awh::server::HttpProxy::Http3::drainWire(const uint64_t sid) noexcept {
+	// Ищем проводный буфер потока QUIC
+	auto item = this->_wire.find(sid);
+	// Если проводный буфер отсутствует — досылать нечего
+	if(item == this->_wire.end())
+		// Выходим из метода
+		return;
+	/**
+	 * Досылаем накопленные октеты до короткого приёма транспортом
+	 */
+	while(!item->second.empty()){
+		// Число октетов, принятых транспортом QUIC
+		const size_t sent = this->_server.server_t::send(this->_eid, sid, item->second.data(), item->second.size(), false);
+		// Если транспорт ничего не принял — ожидаем следующего сигнала готовности
+		if(sent == 0)
+			// Выходим из метода
+			return;
+		// Удаляем принятую часть проводного буфера
+		item->second.erase(0, sent);
+	}
+	// Ищем отложенный признак завершения потока
+	auto fin = this->_wireFin.find(sid);
+	// Если завершение потока было отложено — выдаём его пустой записью
+	if((fin != this->_wireFin.end()) && fin->second){
+		// Снимаем отложенный признак завершения потока
+		fin->second = false;
+		// Отправляем признак завершения потока транспорту QUIC
+		this->_server.server_t::send(this->_eid, sid, nullptr, 0, true);
+	}
+	// Освобождаем опустевший проводный буфер потока
+	this->_wire.erase(item);
+	// Освобождаем снятый признак завершения потока
+	if(fin != this->_wireFin.end())
+		// Удаляем запись отложенного завершения потока
+		this->_wireFin.erase(fin);
+}
+/**
  * @brief Метод отложенного закрытия потока QUIC
  *
  * @param sid идентификатор потока QUIC
@@ -506,6 +548,8 @@ bool awh::server::HttpProxy::Http3::sendDatagram(const uint64_t qsid, const void
  *
  */
 void awh::server::HttpProxy::Http3::writable(const uint64_t sid) noexcept {
+	// Досылаем октеты, не принятые транспортом QUIC в прошлом проходе
+	this->drainWire(sid);
 	// Ищем внутренний идентификатор потока HTTP/3
 	const uint32_t streamId = this->streamId(sid);
 	// Если поток найден — передаём накопленные данные парсеру
@@ -620,6 +664,12 @@ bool awh::server::HttpProxy::Http3::flush(const uint32_t sid) noexcept {
 	while(!stream->dataQueue.empty()){
 		// Сбрасываем признак повторной выдачи перед очередным обращением к парсеру
 		stream->state.wakeup = false;
+		// Ищем проводный буфер потока QUIC
+		auto wire = this->_wire.find(stream->qsid);
+		// Если транспорт не принял прежние кадры — новые кадры собирать рано
+		if((wire != this->_wire.end()) && (wire->second.size() >= static_cast <size_t> (http::parser_http3_t::SEND_HIGH_WATER)))
+			// Прекращаем выдачу до сигнала готовности транспорта
+			break;
 		// Размер очередной порции данных с учётом верхнего порога парсера
 		const size_t chunk = ::min(stream->dataQueue.size(), static_cast <size_t> (http::parser_http3_t::SEND_HIGH_WATER));
 		// Признак финальной порции данных потока
@@ -1068,10 +1118,38 @@ awh::server::HttpProxy::Http3::Http3(http_proxy_t & server, const event::id_t ei
 	}));
 	// Регистрируем запись исходящих кадров в потоки QUIC
 	this->_parser->on(http::parser_http3_t::write_callback_t([this](const uint64_t sid, const void * buffer, const size_t size, const bool fin) noexcept {
-		// Если кадр отправлен не целиком — помечаем ошибку фронта
-		if(this->_server.server_t::send(this->_eid, sid, buffer, size, fin) != size)
-			// Запоминаем ошибку отправки исходящего кадра
-			this->_failed = true;
+		// Ищем проводный буфер потока QUIC
+		auto item = this->_wire.find(sid);
+		// Если прежние кадры потока ещё не приняты транспортом — порядок кадров нарушать нельзя
+		if((item != this->_wire.end()) && !item->second.empty()){
+			// Если кадр непустой — дописываем его в проводный буфер потока
+			if(size > 0)
+				// Дописываем октеты кадра в проводный буфер потока
+				item->second.append(reinterpret_cast <const char *> (buffer), size);
+			// Если кадр завершает поток — откладываем признак завершения
+			if(fin)
+				// Помечаем завершение потока отложенным до опустошения проводного буфера
+				this->_wireFin[sid] = true;
+			// Выходим из функции
+			return;
+		}
+		// Число октетов, принятых транспортом QUIC
+		const size_t sent = this->_server.server_t::send(this->_eid, sid, buffer, size, false);
+		// Если транспорт принял не весь кадр — остаток уходит в проводный буфер потока
+		if(sent < size)
+			// Дописываем непринятый остаток кадра в проводный буфер потока
+			this->_wire[sid].append(reinterpret_cast <const char *> (buffer) + sent, (size - sent));
+		// Если кадр завершает поток
+		if(fin){
+			// Если кадр принят целиком — признак завершения выдаём отдельной пустой записью
+			if(sent == size)
+				// Отправляем признак завершения потока транспорту QUIC
+				this->_server.server_t::send(this->_eid, sid, nullptr, 0, true);
+			// Иначе завершение откладывается до опустошения проводного буфера
+			else
+				// Помечаем завершение потока отложенным
+				this->_wireFin[sid] = true;
+		}
 	}));
 	// Регистрируем применение SETTINGS удалённой стороны
 	this->_parser->on(http::parser_http3_t::settings_callback_t([]() noexcept {}));

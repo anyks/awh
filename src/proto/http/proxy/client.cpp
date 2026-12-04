@@ -887,6 +887,10 @@ void awh::http::proxy::Client::eof(ctx_t & ctx) noexcept {
 	if(this->_rx.status() == parser_t::status_t::COMPLETE)
 		// Обрабатываем полностью разобранный ответ прокси
 		this->complete(ctx);
+	// Если ответ оборван закрытием соединения — обмен с прокси сломан
+	else if(this->_rx.status() == parser_t::status_t::ERROR)
+		// Устанавливаем состояние ошибки обмена
+		ctx.state = state_t::BROKEN;
 }
 /**
  * @brief Метод полной очистки для нового соединения
