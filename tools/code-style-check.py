@@ -558,6 +558,8 @@ DECL_OPEN = re.compile(r"^(?:namespace\b|(?:extern\s+\"[^\"]*\"\s*)?(?:typedef\s
 STMT_OPEN = re.compile(r"^(?:if|for|while|switch|else|try|catch|do)\b|\b(?:if|for|while|switch)\s*\(")
 # Конструктор со списком инициализации: «) modifiers :» — скобка тела стоит за списком
 INIT_COLON = re.compile(r"\)\s*(?:(?:const|noexcept|override|volatile|mutable|final)\s+|&\s*|\*\s*)*:")
+# Тот же список, когда двоеточие остаётся в конце строки заголовка, а члены перенесены ниже
+INIT_COLON_TAIL = re.compile(INIT_COLON.pattern + r"\s*$")
 
 # Модули без файла реализации по архитектуре — §5.5.1 (перечислены в своде).
 # Запись с '/' на конце — префикс каталога, прочее — точное имя под include/.
@@ -1001,6 +1003,7 @@ def check_file(path, lines, members, report, fixes=None):
     class_body = class_body_lines(lines)
     blank_ctx = None
     prev_code = ""
+    init_list = False
     static_names = set(re.findall(r"^\s*(?:\[\[.*?\]\]\s*)?static\s+(?:[\w:<>]+\s+)+?[*&]?\s*(\w+)\s*\(", "\n".join(lines), re.M))
     # Имена местных лямбд: `auto open = [this](...)` связывает вызываемый объект,
     # и вызов `open(...)` ниже относится к нему, а не к системной open (§6.2).
@@ -1229,8 +1232,9 @@ def check_file(path, lines, members, report, fixes=None):
                     continue
                 # Общепринятые аббревиатуры протоколов в публичных полях/методах:
                 # dh (Diffie-Hellman), sm2 (кривая SM2), ja3/ja4 (отпечатки TLS),
-                # iv (вектор инициализации), hp (защита заголовка, «quic hp»)
-                if short in ("ok", "id", "to", "in", "on", "no", "do", "if", "dh", "sm2", "ja3", "ja4", "iv", "hp"):
+                # iv (вектор инициализации), hp (защита заголовка, «quic hp»),
+                # tx/rx (направление передачи и приёма)
+                if short in ("ok", "id", "to", "in", "on", "no", "do", "if", "dh", "sm2", "ja3", "ja4", "iv", "hp", "tx", "rx"):
                     continue
                 # Рабочие имена стандартов криптографии (FIPS 180-4 и родственные)
                 # в ядрах криптомодулей названы текстом стандарта — §4.3 молчит
@@ -1243,6 +1247,12 @@ def check_file(path, lines, members, report, fixes=None):
                     continue
                 report(path, n, "ERROR", "§4.3", f"имя '{short}' из 1-2 знаков ничего не сообщает (§4.3) — только счётчикам цикла i/j/k")
         # this-> для известных членов
+        # Список инициализации, перенесённый на следующие строки: двоеточие остаётся
+        # в конце заголовка, продолжение опознаётся по запятой в конце предыдущей строки
+        if INIT_COLON_TAIL.search(prev_code) and "?" not in prev_code:
+            init_list = True
+        elif not prev_code.rstrip().endswith(","):
+            init_list = False
         for mm in re.finditer(r"(?<![\w_])(_\w+)(?![\w_])", code):
             name = mm.group(1)
             # Инициализатор конструктора пишется без this-> по синтаксису языка
@@ -1257,6 +1267,11 @@ def check_file(path, lines, members, report, fixes=None):
             # «{» либо «(», а тернарник («?») и присваивание («=») до двоеточия исключают список
             cm = INIT_COLON.search(before)
             if cm is not None and re.match(r"^\s*[({]", after) and "?" not in before[:cm.end()] and "=" not in before[:cm.end()]:
+                continue
+            # То же продолжение списка на следующей строке: двоеточие осталось выше,
+            # до члена на этой строке — только запись через запятую либо начало строки
+            if cm is None and init_list and re.match(r"^\s*[({]", after) and "?" not in before and "=" not in before \
+                    and (not before.strip() or before.rstrip().endswith(",")):
                 continue
             if re.search(r"(this\s*->|->|::|\.\s*)$", before.rstrip()) or re.search(r"^(?:\s*(?:\+=|-=|\*=|/=|\+\+|--|;|\)|,|\.|->|\[|&&|\|\||\?|\())", after):
                 continue
