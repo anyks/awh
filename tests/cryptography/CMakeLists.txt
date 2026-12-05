@@ -125,6 +125,31 @@ if(${GTest_FOUND})
             message(STATUS "Build tests TLS module: No\n")
         endif (${CMAKE_BUILD_${UNIT_TEST_NAME}_TLS_TEST})
 
+        # Указываем что нужно собрать тесты для модуля honey-контейнера
+        option(CMAKE_BUILD_${UNIT_TEST_NAME}_HONEY_TEST "Build unit HONEY test for ${UNIT_TEST_NAME}" ON)
+
+        # Если нужно собрать тесты для модуля honey-контейнера
+        if (${CMAKE_BUILD_${UNIT_TEST_NAME}_HONEY_TEST})
+            # Выводим сообщение о сборке тестов для модуля honey-контейнера
+            message(STATUS "Build tests HONEY module: Yes\n")
+            # Дополняем список источников тестами для модуля honey-контейнера
+            list(APPEND ${PROJECT_NAME}_UNITTEST_SOURCES
+                honey/honey.cpp
+                honey/corpus.cpp
+                honey/model.cpp
+                honey/coder.cpp
+                honey/text.cpp
+                honey/crypto.cpp
+                honey/container.cpp
+                honey/distinguisher.cpp
+                honey/timing.cpp
+            )
+        # Если не нужно собрать тесты для модуля honey-контейнера
+        else()
+            # Выводим сообщение о сборке тестов для модуля honey-контейнера
+            message(STATUS "Build tests HONEY module: No\n")
+        endif (${CMAKE_BUILD_${UNIT_TEST_NAME}_HONEY_TEST})
+
 
         ##
          # Библиотеки GTest для линковки

@@ -1950,9 +1950,10 @@ namespace {
 			});
 		}));
 		// Если сервер принимает потоковые подключения
-		if(stream)
+		if(stream){
 			// Открываем очередь подключений TCP
 			ASSERT_TRUE(awh::engine::io::listen(server, 8));
+		}
 		// Запускаем обработку входящих запросов
 		ASSERT_TRUE(awh::engine::io::launch(server));
 		// Проверяем локальный порт работающего сервера
