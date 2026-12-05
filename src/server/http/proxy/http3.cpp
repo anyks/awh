@@ -629,9 +629,23 @@ bool awh::server::HttpProxy::Http3::datagram(const uint32_t sid, const void * bu
  * @return    признак обслуживания сброса фронтом
  *
  */
-bool awh::server::HttpProxy::Http3::reset([[maybe_unused]] const uint32_t sid) noexcept {
-	// Фронт HTTP/3 сброс отдельного потока не обслуживает
-	return false;
+bool awh::server::HttpProxy::Http3::reset(const uint32_t sid) noexcept {
+	// Искомое состояние потока
+	peer_t::stream_t * stream = this->state(sid);
+	// Если состояние потока не найдено либо выведено из работы — сбрасывать нечего
+	if((stream == nullptr) || stream->retired)
+		// Возвращаем отрицательный результат
+		return false;
+	// Идентификатор потока QUIC для сброса
+	const uint64_t qsid = stream->qsid;
+	// Сбрасываем поток QUIC без закрытия соединения
+	if(!this->_server.reset(this->_eid, qsid, static_cast <uint64_t> (http::parser_http3_t::error_t::H3_INTERNAL_ERROR)))
+		// Возвращаем отрицательный результат
+		return false;
+	// Откладываем разрушение состояния потока
+	this->retireQuic(qsid);
+	// Возвращаем положительный результат
+	return true;
 }
 /**
  * @brief Метод выдачи накопленных данных потока

@@ -35544,15 +35544,15 @@ namespace io {
 						// Выполняем инициализацию объекта IP-адреса
 						remote->ip = make_unique <net::addr_net_ipv6_t> ();
 						// Устанавливаем порт
-						remote->port = ntohs(::__awh_trust_cast__ <struct sockaddr_in6> (server->endpoint.client).sin6_port);
+						remote->port = ntohs(::__awh_trust_cast__ <struct sockaddr_in6> (origin->endpoint.client).sin6_port);
 						// Устанавливаем IP-адрес
-						::memcpy(&awh_cast <net::addr_net_ipv6_t *> (remote->ip.get())->address[0], &::__awh_trust_cast__ <struct sockaddr_in6> (server->endpoint.client).sin6_addr, 16);
+						::memcpy(&awh_cast <net::addr_net_ipv6_t *> (remote->ip.get())->address[0], &::__awh_trust_cast__ <struct sockaddr_in6> (origin->endpoint.client).sin6_addr, 16);
 						// Если чёрный или белый список адресов не пустой
 						if(server->blacklistActive() || server->whitelistActive()){
 							// Временный объект для извлечения сетевого интерфейса
 							net::src_t src(::make_unique <net::addr_net_ipv6_t> ());
 							// Устанавливаем полученный IP-адрес во временный объект
-							::memcpy(&awh_cast <net::addr_net_ipv6_t *> (src.ip.get())->address[0], &::__awh_trust_cast__ <struct sockaddr_in6> (server->endpoint.client).sin6_addr, 16);
+							::memcpy(&awh_cast <net::addr_net_ipv6_t *> (src.ip.get())->address[0], &::__awh_trust_cast__ <struct sockaddr_in6> (origin->endpoint.client).sin6_addr, 16);
 							/**
 							 * Выполняем извлечение сетевых параметров
 							 *

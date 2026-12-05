@@ -35171,8 +35171,21 @@ namespace io {
 								}
 								// Если протокол интернета установлен как SCTP
 								if(peer->state.protocol == event::protocol_t::SCTP){
+									// Набор событий подписки принятого подключения
+									net::sctp::event_types_t subscription = peer->transfer.sctp.use().events;
+									/**
+									 * Оповещение о входящих сообщениях заказываем сверх запрошенного
+									 *
+									 * @details Чтение метаданных на этих системах идёт из служебного
+									 *          сообщения SCTP_SNDRCV, а его ядро прикладывает лишь при
+									 *          взведённом оповещении о входящих сообщениях. Пустой же
+									 *          набор подписки eth::sctp::eventsSubscribe отвергает,
+									 *          оттого оповещение добавляем здесь явно
+									 *
+									 */
+									subscription.emplace(net::sctp::event_type_t::DATA_IO);
 									// Активируем события SCTP
-									eth::sctp::eventsSubscribe(peer->transfer.sock, peer->transfer.sctp.use().events);
+									eth::sctp::eventsSubscribe(peer->transfer.sock, subscription);
 									/**
 									 * Если установлен любой из откликов, которым нужны метаданные
 									 *
@@ -35372,8 +35385,21 @@ namespace io {
 								}
 								// Если протокол интернета установлен как SCTP
 								if(peer->state.protocol == event::protocol_t::SCTP){
+									// Набор событий подписки принятого подключения
+									net::sctp::event_types_t subscription = peer->transfer.sctp.use().events;
+									/**
+									 * Оповещение о входящих сообщениях заказываем сверх запрошенного
+									 *
+									 * @details Чтение метаданных на этих системах идёт из служебного
+									 *          сообщения SCTP_SNDRCV, а его ядро прикладывает лишь при
+									 *          взведённом оповещении о входящих сообщениях. Пустой же
+									 *          набор подписки eth::sctp::eventsSubscribe отвергает,
+									 *          оттого оповещение добавляем здесь явно
+									 *
+									 */
+									subscription.emplace(net::sctp::event_type_t::DATA_IO);
 									// Активируем события SCTP
-									eth::sctp::eventsSubscribe(peer->transfer.sock, peer->transfer.sctp.use().events);
+									eth::sctp::eventsSubscribe(peer->transfer.sock, subscription);
 									/**
 									 * Если установлен любой из откликов, которым нужны метаданные
 									 *
@@ -36997,17 +37023,17 @@ namespace io {
 						// Получаем объект хоста IPv6-адреса
 						net::attr_net_t * remote = awh_cast <net::attr_net_t *> (origin->remote.get());
 						// Инициализируем объект IP-адреса
-						remote->ip = make_unique <net::addr_net_ipv6_t> ();
+						remote->ip = make_unique <net::addr_net_ipv6_t> ();						
 						// Устанавливаем порт
-						remote->port = ntohs(::__awh_trust_cast__ <struct sockaddr_in6> (server->endpoint.client).sin6_port);
+						remote->port = ntohs(::__awh_trust_cast__ <struct sockaddr_in6> (origin->endpoint.client).sin6_port);
 						// Устанавливаем IP-адрес
-						::memcpy(&awh_cast <net::addr_net_ipv6_t *> (remote->ip.get())->address[0], &::__awh_trust_cast__ <struct sockaddr_in6> (server->endpoint.client).sin6_addr, 16);
+						::memcpy(&awh_cast <net::addr_net_ipv6_t *> (remote->ip.get())->address[0], &::__awh_trust_cast__ <struct sockaddr_in6> (origin->endpoint.client).sin6_addr, 16);
 						// Если чёрный или белый список адресов не пустой
 						if(server->blacklistActive() || server->whitelistActive()){
 							// Временный объект для извлечения сетевого интерфейса
 							net::src_t src(::make_unique <net::addr_net_ipv6_t> ());
 							// Устанавливаем полученный IP-адрес во временный объект
-							::memcpy(&awh_cast <net::addr_net_ipv6_t *> (src.ip.get())->address[0], &::__awh_trust_cast__ <struct sockaddr_in6> (server->endpoint.client).sin6_addr, 16);
+							::memcpy(&awh_cast <net::addr_net_ipv6_t *> (src.ip.get())->address[0], &::__awh_trust_cast__ <struct sockaddr_in6> (origin->endpoint.client).sin6_addr, 16);
 							/**
 							 * Извлекаем сетевые параметры
 							 *

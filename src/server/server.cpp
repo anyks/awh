@@ -1741,6 +1741,23 @@ bool awh::Server::datagram(const event::id_t cid, const void * buffer, const siz
 	return false;
 }
 /**
+ * @brief Метод аварийного завершения потока QUIC
+ *
+ * @param cid  идентификатор сессии соединения
+ * @param sid  идентификатор потока приложения
+ * @param code код ошибки приложения
+ * @return     результат сброса
+ *
+ */
+bool awh::Server::reset(const event::id_t cid, const uint64_t sid, const uint64_t code) noexcept {
+	// Если сервер находится в рабочем состоянии и работает по протоколу QUIC
+	if(this->active() && (this->_params.protocol == event::protocol_t::QUIC))
+		// Сбрасываем поток соединения
+		return this->_unit->quic.reset(cid, sid, code);
+	// Возвращаем отрицательный результат
+	return false;
+}
+/**
  * @brief Метод открытия потока приложения соединения QUIC
  *
  * @param cid  идентификатор сессии соединения

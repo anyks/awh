@@ -302,9 +302,9 @@ void awh::unit::Server::launch(const event::status_t status) noexcept {
 					// Выполняем функцию обратного вызова
 					this->_callback.call <void (const event::status_t)> ("server_status", status);
 			/**
-			 * Для операционной системы OpenBSD, NetBSD, Sun Solaris или macOS
+			 * Для операционной системы OpenBSD, NetBSD, DragonFly, Sun Solaris или macOS
 			 */
-			#elif defined(__OpenBSD__) || defined(__NetBSD__) || defined(__sun__) || defined(__APPLE__) || defined(__MACH__)
+			#elif defined(__OpenBSD__) || defined(__NetBSD__) || defined(__sun__) || defined(__APPLE__) || defined(__MACH__) || defined(__DragonFly__)
 				/**
 				 * Проверяем требуется ли активировать кластер
 				 */
@@ -380,9 +380,9 @@ void awh::unit::Server::launch(const event::status_t status) noexcept {
 				this->_callback.set(fid, this->_callback.id("status"), this->_callback);
 			}
 			/**
-			 * Для операционной системы OpenBSD, NetBSD, Sun Solaris или macOS
+			 * Для операционной системы OpenBSD, NetBSD, DragonFly, Sun Solaris или macOS
 			 */
-			#if defined(__OpenBSD__) || defined(__NetBSD__) || defined(__sun__) || defined(__APPLE__) || defined(__MACH__)
+			#if defined(__OpenBSD__) || defined(__NetBSD__) || defined(__sun__) || defined(__APPLE__) || defined(__MACH__) || defined(__DragonFly__)
 				// Если необходимо деактивировать кластер
 				if(this->_clusterParams.mode == event::mode_t::ENABLED){
 					// Если кластер инициализирован
@@ -616,9 +616,9 @@ void awh::unit::Server::cluster(const pid_t pid, const unit::cluster_t::event_t 
 					unit_t::start();
 				}
 			/**
-			 * Для операционной системы OpenBSD, NetBSD, Sun Solaris или macOS
+			 * Для операционной системы OpenBSD, NetBSD, DragonFly, Sun Solaris или macOS
 			 */
-			#elif defined(__OpenBSD__) || defined(__NetBSD__) || defined(__sun__) || defined(__APPLE__) || defined(__MACH__)
+			#elif defined(__OpenBSD__) || defined(__NetBSD__) || defined(__sun__) || defined(__APPLE__) || defined(__MACH__) || defined(__DragonFly__)
 				// Если процесс является дочерним
 				if(!this->_cluster->master())
 					// Выполняем функцию обратного вызова
@@ -2335,9 +2335,9 @@ void awh::unit::Server::stop() noexcept {
 				break;
 			}
 		/**
-		 * Для операционной системы OpenBSD, NetBSD, Sun Solaris или macOS
+		 * Для операционной системы OpenBSD, NetBSD, DragonFly, Sun Solaris или macOS
 		 */
-		#elif defined(__OpenBSD__) || defined(__NetBSD__) || defined(__sun__) || defined(__APPLE__) || defined(__MACH__)
+		#elif defined(__OpenBSD__) || defined(__NetBSD__) || defined(__sun__) || defined(__APPLE__) || defined(__MACH__) || defined(__DragonFly__)
 			// Выполняем остановку работы основного юнита
 			unit_t::stop();
 		/**
@@ -2456,9 +2456,9 @@ void awh::unit::Server::start() noexcept {
 				} break;
 			}
 		/**
-		 * Для операционной системы OpenBSD, NetBSD, Sun Solaris или macOS
+		 * Для операционной системы OpenBSD, NetBSD, DragonFly, Sun Solaris или macOS
 		 */
-		#elif defined(__OpenBSD__) || defined(__NetBSD__) || defined(__sun__) || defined(__APPLE__) || defined(__MACH__)
+		#elif defined(__OpenBSD__) || defined(__NetBSD__) || defined(__sun__) || defined(__APPLE__) || defined(__MACH__) || defined(__DragonFly__)
 			// Выполняем получение идентификатора функции обратного вызова
 			const callback_t::id_t fid = this->_callback.id("status");
 			// Если функция обратного вызова установлена

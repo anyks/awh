@@ -2142,6 +2142,31 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
+				 * @brief Метод аварийного завершения потока
+				 *
+				 * @details Отправляет RESET_STREAM и STOP_SENDING, не закрывая соединение
+				 *
+				 * @param oid  идентификатор события сессии
+				 * @param sid  идентификатор потока приложения
+				 * @param code код ошибки приложения
+				 * @return     результат сброса (false — сессия или соединение не найдены)
+				 *
+				 * \~english
+				 * @brief Method of the emergency completion of a stream
+				 *
+				 * @details Sends RESET_STREAM and STOP_SENDING without closing the connection
+				 *
+				 * @param oid  event identifier of the session
+				 * @param sid  identifier of the application stream
+				 * @param code error code of the application
+				 * @return     reset result (false — the session or the connection is not found)
+				 *
+				 * \~
+				 */
+				bool reset(const event::id_t oid, const uint64_t sid, const uint64_t code = 0) noexcept;
+			public:
+				/**
+				 * \~russian
 				 * @brief Метод получения данных от клиента
 				 *
 				 * @param eid идентификатор события клиента

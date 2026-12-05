@@ -1286,6 +1286,31 @@ namespace awh {
 		public:
 			/**
 			 * \~russian
+			 * @brief Метод аварийного завершения потока QUIC
+			 *
+			 * @details Отправляет RESET_STREAM и STOP_SENDING, не закрывая соединение
+			 *
+			 * @param cid  идентификатор сессии соединения
+			 * @param sid  идентификатор потока приложения
+			 * @param code код ошибки приложения
+			 * @return     результат сброса (false — сессия не найдена либо транспорт не QUIC)
+			 *
+			 * \~english
+			 * @brief Method of the emergency completion of a QUIC stream
+			 *
+			 * @details Sends RESET_STREAM and STOP_SENDING without closing the connection
+			 *
+			 * @param cid  connection session identifier
+			 * @param sid  identifier of the application stream
+			 * @param code error code of the application
+			 * @return     reset result (false — the session is not found or the transport is not QUIC)
+			 *
+			 * \~
+			 */
+			virtual bool reset(const event::id_t cid, const uint64_t sid, const uint64_t code = 0) noexcept;
+		public:
+			/**
+			 * \~russian
 			 * @brief Метод открытия потока приложения соединения QUIC
 			 *
 			 * @param cid  идентификатор сессии соединения

@@ -2518,10 +2518,21 @@ bool awh::unit::QuicServer::launch(const event::id_t eid) noexcept {
 	 *       подключённые сокеты соединений, а от события сервера работнику нужен
 	 *       лишь опознаватель для обращений фасада
 	 *
+	 * @note Таймер соединений работник поднимает сам, когда заводит собственные
+	 *       события и просит мастера о передаче соединений: повторный запуск
+	 *       вернул бы отказ, и фасад не получил бы отклика о запуске сервера
+	 *
 	 */
-	if((this->_cluster != nullptr) && !this->_cluster->master())
+	if((this->_cluster != nullptr) && !this->_cluster->master()){
+		// Получаем статус события интервала таймеров соединений
+		const event::status_t status = engine::io::status(this->_tid);
+		// Если таймер соединений работник уже запустил сам — запуск ему не требуется
+		if((status == event::status_t::PENDING) || (status == event::status_t::LAUNCHED))
+			// Возвращаем положительный результат
+			return true;
 		// Запускаем событие интервала таймеров соединений
 		return engine::io::launch(this->_tid);
+	}
 	// Если запуск события сервера и события интервала таймеров соединений не выполнен
 	if(!engine::io::launch(this->_eid) || !engine::io::launch(this->_tid))
 		// Возвращаем значение по умолчанию
@@ -2939,6 +2950,31 @@ bool awh::unit::QuicServer::setCountHops(const event::id_t eid, const uint8_t ho
 		return engine::hops::count::set(this->_eid, hops);
 	// Возвращаем значение по умолчанию
 	return false;
+}
+/**
+ * @brief Метод аварийного завершения потока
+ *
+ * @param oid  идентификатор события сессии
+ * @param sid  идентификатор потока приложения
+ * @param code код ошибки приложения
+ * @return     результат сброса
+ *
+ */
+bool awh::unit::QuicServer::reset(const event::id_t oid, const uint64_t sid, const uint64_t code) noexcept {
+	// Ищем сессию соединения по идентификатору события
+	auto session = this->_sessions.find(oid);
+	// Если сессия соединения не найдена либо соединение не создано
+	if((session == this->_sessions.end()) || (session->second.connection == nullptr))
+		// Возвращаем отрицательный результат
+		return false;
+	// Аварийно завершаем отправку потока
+	session->second.connection->reset(sid, code);
+	// Запрашиваем прекращение передачи потока удалённым эндпоинтом
+	session->second.connection->stop(sid, code);
+	// Отправляем готовые управляющие кадры
+	this->flush(oid, session->second);
+	// Возвращаем положительный результат
+	return true;
 }
 /**
  * @brief Метод получения данных от клиента
