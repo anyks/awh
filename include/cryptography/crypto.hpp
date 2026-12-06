@@ -98,25 +98,7 @@ namespace awh {
 	 *
 	 * \~
 	 */
-	struct State;
-	/**
-	 * \~russian
-	 * @brief Предварительное объявление непрозрачного контекста ключа RSA
-	 *
-	 * @details Полное определение скрыто в модуле реализации,
-	 *          что позволяет не подключать заголовочные файлы
-	 *          стороннего криптопровайдера (OpenSSL) в публичный интерфейс.
-	 *
-	 * \~english
-	 * @brief Forward declaration of the opaque context of the RSA key
-	 *
-	 * @details The full definition is hidden in the implementation module,
-	 *          which makes it possible not to include the header files of
-	 *          the third-party cryptographic provider (OpenSSL) in the public interface.
-	 *
-	 * \~
-	 */
-	struct Key_RSA;
+	class State;
 	/**
 	 * \~russian
 	 * @brief Упреждающее объявление непрозрачной связки ключей подписи
@@ -134,7 +116,25 @@ namespace awh {
 	 *
 	 * \~
 	 */
-	struct Keyring;
+	class Keyring;
+	/**
+	 * \~russian
+	 * @brief Предварительное объявление непрозрачного контекста ключа RSA
+	 *
+	 * @details Полное определение скрыто в модуле реализации,
+	 *          что позволяет не подключать заголовочные файлы
+	 *          стороннего криптопровайдера (OpenSSL) в публичный интерфейс.
+	 *
+	 * \~english
+	 * @brief Forward declaration of the opaque context of the RSA key
+	 *
+	 * @details The full definition is hidden in the implementation module,
+	 *          which makes it possible not to include the header files of
+	 *          the third-party cryptographic provider (OpenSSL) in the public interface.
+	 *
+	 * \~
+	 */
+	class Key_RSA;
 
 	/**
 	 * \~russian
@@ -286,6 +286,30 @@ namespace awh {
 			 */
 			explicit Concealed(const Concealed <U> &) noexcept {}
 	};
+	/**
+	 * \~russian
+	 * @brief Шаблон распределителя укрытой памяти
+	 *
+	 * @tparam T тип хранимого значения
+	 *
+	 * \~english
+	 * @brief Template of the concealed memory allocator
+	 *
+	 * @tparam T type of the stored value
+	 *
+	 * \~
+	 */
+	template <typename T>
+	/**
+	 * \~russian
+	 * @brief Создаём тип данных распределителя укрытой памяти
+	 *
+	 * \~english
+	 * @brief Creating a data type for a hidden-memory allocator
+	 *
+	 * \~
+	 */
+	using concealed_t = Concealed <T>;
 
 	/**
 	 * \~russian
@@ -322,7 +346,7 @@ namespace awh {
 	 *
 	 * \~
 	 */
-	static constexpr bool operator == (const Concealed <T> &, const Concealed <U> &) noexcept {
+	static constexpr bool operator == (const concealed_t <T> &, const concealed_t <U> &) noexcept {
 		// Распределители равны всегда
 		return true;
 	}
@@ -355,7 +379,7 @@ namespace awh {
 	 *
 	 * \~
 	 */
-	static constexpr bool operator != (const Concealed <T> &, const Concealed <U> &) noexcept {
+	static constexpr bool operator != (const concealed_t <T> &, const concealed_t <U> &) noexcept {
 		// Распределители не равны никогда
 		return false;
 	}
@@ -375,7 +399,7 @@ namespace awh {
 	 *
 	 * \~
 	 */
-	using bytes_t = vector <uint8_t, Concealed <uint8_t>>;
+	using bytes_t = vector <uint8_t, concealed_t <uint8_t>>;
 
 	/**
 	 * \~russian
@@ -575,22 +599,22 @@ namespace awh {
 				SHA512 = 0x06, // Хэш SHA512
 				/**
 				 * \~russian
-				 * Хэш-функции ГОСТ Р 34.11-2012 (Streebog)
+				 * @brief Хэш-функции ГОСТ Р 34.11-2012 (Streebog)
 				 *
 				 * @details Считаются своими силами: библиотека криптографии их не знает.
 				 *          Годны для выработки хэш-суммы, имитовставки и вывода ключа
 				 *          шифрования; подписи RSA и ECDSA с ними не вырабатываются -
 				 *          сочетание это ни одним сводом не описано, а схема ГОСТ Р 34.10
-				 *          предписывает себе хэш-функцию сама
+				 *          предписывает себе хэш-функцию сама.
 				 *
 				 * \~english
-				 * Hash functions of GOST R 34.11-2012 (Streebog)
+				 * @brief Hash functions of GOST R 34.11-2012 (Streebog)
 				 *
 				 * @details They are computed by our own means: the cryptography library does not know them.
 				 *          They are suitable for producing a hash sum, a message authentication code and for deriving
 				 *          an encryption key; RSA and ECDSA signatures are not produced with them -
 				 *          such a combination is not described by any standard, and the GOST R 34.10 scheme
-				 *          prescribes its own hash function
+				 *          prescribes its own hash function.
 				 *
 				 * \~
 				 */
@@ -606,7 +630,7 @@ namespace awh {
 			 *          согласия с работами, её ожидающими - проверка подлинности
 			 *          Digest по RFC 7616 сличает именно её, - но подписи сообщений
 			 *          по RFC 9421 кодируют BASE64 двоичный вид, и шестнадцатеричная
-			 *          запись дала бы подпись, чужими работами не принимаемую
+			 *          запись дала бы подпись, чужими работами не принимаемую.
 			 *
 			 * \~english
 			 * @brief Kind of the record of the produced hash sum
@@ -616,7 +640,7 @@ namespace awh {
 			 *          of agreement with the works expecting it - the Digest authenticity check
 			 *          per RFC 7616 compares exactly it, - but the message signatures
 			 *          per RFC 9421 encode the binary form in BASE64, and the hexadecimal
-			 *          record would give a signature not accepted by foreign works
+			 *          record would give a signature not accepted by foreign works.
 			 *
 			 * \~
 			 */
@@ -794,7 +818,7 @@ namespace awh {
 			 *          По умолчанию заведён режим с проверкой подлинности: он
 			 *          обнаруживает подделку шифротекста, тогда как гаммирование её
 			 *          пропускает. Ценой служит длина - шифротекст растёт на вектор
-			 *          инициализации и имитовставку
+			 *          инициализации и имитовставку.
 			 *
 			 * @warning Ни режим, ни разрядность шифра в шифротексте не хранятся - их
 			 *          ставят обе стороны сами, - и расхождение сторон ловится одной лишь
@@ -802,7 +826,7 @@ namespace awh {
 			 *          кончается отказом, а в режиме гаммирования ловить его нечем: чужой
 			 *          шифротекст расшифровывается в мусор, выданный успехом. Согласие
 			 *          сторон о режиме и разрядности лежит на вызывающей стороне - его
-			 *          несёт запись потребителя, а не шифр
+			 *          несёт запись потребителя, а не шифр.
 			 *
 			 * @param mode режим блочного шифрования
 			 *
@@ -815,7 +839,7 @@ namespace awh {
 			 *          By default the mode with the authenticity check is provided: it
 			 *          detects a forgery of the ciphertext, whereas the stream cipher lets it
 			 *          through. The price is the length - the ciphertext grows by the initialization
-			 *          vector and the message authentication code
+			 *          vector and the message authentication code.
 			 *
 			 * @warning Neither the mode nor the width of the cipher is stored in the ciphertext - both
 			 *          sides set them themselves, - and a divergence of the sides is caught by the message
@@ -823,7 +847,7 @@ namespace awh {
 			 *          ends in a refusal, while in the stream cipher mode there is nothing to catch it with:
 			 *          a foreign ciphertext is decrypted into garbage given out as a success. The agreement
 			 *          of the sides about the mode and the width lies upon the calling side - it is carried
-			 *          by the record of the consumer rather than by the cipher
+			 *          by the record of the consumer rather than by the cipher.
 			 *
 			 * @param mode mode of the block encryption
 			 *
@@ -854,7 +878,7 @@ namespace awh {
 			 *          не принимающими.
 			 *
 			 *          Шифрования данных ключом RSA схема не касается - оно
-			 *          выполняется дополнением OAEP всегда
+			 *          выполняется дополнением OAEP всегда.
 			 *
 			 * @param padding схема дополнения подписи RSA
 			 *
@@ -867,7 +891,7 @@ namespace awh {
 			 *          no other.
 			 *
 			 *          The scheme does not concern the encryption of data by an RSA key - that
-			 *          is performed by the OAEP padding always
+			 *          is performed by the OAEP padding always.
 			 *
 			 * @param padding padding scheme of the RSA signature
 			 *
@@ -899,7 +923,7 @@ namespace awh {
 			 *          данные - утрата одного означала утрату и другого.
 			 *
 			 *          Незаданный пароль означает, что приватный ключ выписывается
-			 *          и вычитывается незащищённым
+			 *          и вычитывается незащищённым.
 			 *
 			 * @param password пароль защиты приватного ключа RSA
 			 *
@@ -913,7 +937,7 @@ namespace awh {
 			 *          is encrypted - the loss of one meant the loss of the other as well.
 			 *
 			 *          An unset password means that the private key is written out
-			 *          and read out unprotected
+			 *          and read out unprotected.
 			 *
 			 * @param password password protecting the private RSA key
 			 *
@@ -2345,7 +2369,7 @@ namespace awh {
 			 *          требует двух проходов по сообщению, и поточная её разновидность
 			 *          (Ed25519ph по RFC 8032) - схема отдельная, дающая иную подпись. Схемы
 			 *          RSA, ECDSA и ГОСТ Р 34.10-2012 обеих разрядностей подписывают хэш-сумму,
-			 *          а та набирается порциями
+			 *          а та набирается порциями.
 			 *
 			 * @param type вид подписи
 			 * @return     признак поточной работы вида подписи
@@ -2362,7 +2386,7 @@ namespace awh {
 			 *          requires two passes over the message, and its streaming variety
 			 *          (Ed25519ph by RFC 8032) is a separate scheme giving a different signature. The RSA,
 			 *          ECDSA and GOST R 34.10-2012 schemes of both bit widths sign the hash sum, and that
-			 *          one is gathered by portions
+			 *          one is gathered by portions.
 			 *
 			 * @param type kind of the signature
 			 * @return     sign of the streaming work of the signature kind
@@ -2376,7 +2400,7 @@ namespace awh {
 			 * @brief Метод выработки ключа подписи
 			 *
 			 * @details Вырабатывает пару ключей указанного вида и кладёт её в связку под
-			 *          указанным именем. Ключ, лежавший под этим именем прежде, заменяется
+			 *          указанным именем. Ключ, лежавший под этим именем прежде, заменяется.
 			 *
 			 * @param name имя ключа в связке
 			 * @param type вид подписи
@@ -2387,7 +2411,7 @@ namespace awh {
 			 * @brief Method of the production of a signature key
 			 *
 			 * @details Produces a pair of keys of the specified kind and puts it into the keyring under
-			 *          the specified name. A key that lay under this name before is replaced
+			 *          the specified name. A key that lay under this name before is replaced.
 			 *
 			 * @param name name of the key in the keyring
 			 * @param type kind of the signature
@@ -2435,7 +2459,7 @@ namespace awh {
 			 * @brief Метод получения записи ключа подписи
 			 *
 			 * @details Запись выдаётся в виде PEM. Закрытый ключ выдаётся защищённым паролем,
-			 *          если пароль защиты ключа установлен
+			 *          если пароль защиты ключа установлен.
 			 *
 			 * @param name имя ключа в связке
 			 * @param type тип выдаваемого ключа
@@ -2445,7 +2469,7 @@ namespace awh {
 			 * @brief Method of the obtaining of the record of a signature key
 			 *
 			 * @details The record is given out in the PEM form. The private key is given out protected by a password,
-			 *          if the password of the protection of the key is set
+			 *          if the password of the protection of the key is set.
 			 *
 			 * @param name name of the key in the keyring
 			 * @param type type of the key being given out
@@ -2460,7 +2484,7 @@ namespace awh {
 			 *
 			 * @details Вид подписи определяется по самому ключу, а не подаётся отдельно:
 			 *          запись ключа его несёт, и подача вида вторым доводом позволила бы
-			 *          им разойтись
+			 *          им разойтись.
 			 *
 			 * @param name имя ключа в связке
 			 * @param key  запись ключа в виде PEM
@@ -2472,7 +2496,7 @@ namespace awh {
 			 *
 			 * @details The kind of the signature is determined by the key itself rather than passed separately:
 			 *          the record of the key carries it, and passing the kind as a second argument would allow
-			 *          them to diverge
+			 *          them to diverge.
 			 *
 			 * @param name name of the key in the keyring
 			 * @param key  record of the key in the PEM form
@@ -2508,7 +2532,7 @@ namespace awh {
 			 * @brief Метод записи ключа подписи в файл
 			 *
 			 * @details Файл закрытого ключа заводится правами одного лишь владельца и
-			 *          ставится на место переименованием - тем же порядком, что и у ключа RSA
+			 *          ставится на место переименованием - тем же порядком, что и у ключа RSA.
 			 *
 			 * @param name     имя ключа в связке
 			 * @param filename адрес файла ключа
@@ -2519,7 +2543,7 @@ namespace awh {
 			 * @brief Method of the writing of a signature key into a file
 			 *
 			 * @details The file of the private key is set up with the rights of the owner alone and
-			 *          is put into place by a renaming - by the same order as for the RSA key
+			 *          is put into place by a renaming - by the same order as for the RSA key.
 			 *
 			 * @param name     name of the key in the keyring
 			 * @param filename address of the file of the key
@@ -2543,7 +2567,7 @@ namespace awh {
 			 *          на 512, у RSA - разрядности ключа, а у ECDSA плавает: запись DER несёт
 			 *          два числа переменной длины, и старший разряд числа требует нулевого
 			 *          предшествования. Вид, постоянной длины не имеющий, отвечает нулём, и
-			 *          место под подпись резервируется по верхнему пределу
+			 *          место под подпись резервируется по верхнему пределу.
 			 *
 			 * @param name имя ключа в связке
 			 * @return     точная длина подписи в октетах, либо ноль если длина непостоянна
@@ -2562,7 +2586,7 @@ namespace awh {
 			 *          equals the bit width of the key, and for ECDSA it floats: the DER record carries two
 			 *          numbers of a variable length, and the high bit of a number requires a leading zero.
 			 *          A kind that has no constant length answers with a zero, and the place for the signature
-			 *          is reserved by the upper limit
+			 *          is reserved by the upper limit.
 			 *
 			 * @param name name of the key in the keyring
 			 * @return     exact length of the signature in octets, or zero if the length is not constant
@@ -2577,7 +2601,7 @@ namespace awh {
 			 * @brief Метод получения верхнего предела длины подписи
 			 *
 			 * @details Предел выдаётся всяким видом подписи и годен для резервирования места
-			 *          под подпись, длина которой непостоянна
+			 *          под подпись, длина которой непостоянна.
 			 *
 			 * @param name имя ключа в связке
 			 * @return     верхний предел длины подписи в октетах
@@ -2588,7 +2612,7 @@ namespace awh {
 			 * @brief Method of the obtaining of the upper limit of the length of a signature
 			 *
 			 * @details The limit is given out by every kind of the signature and is fit for the reservation of the place
-			 *          for a signature whose length is not constant
+			 *          for a signature whose length is not constant.
 			 *
 			 * @param name name of the key in the keyring
 			 * @return     upper limit of the length of the signature in octets
@@ -2626,7 +2650,7 @@ namespace awh {
 			 *          отпечаток, смена заголовка потребителя требовала бы правки этого модуля.
 			 *
 			 *          Отпечаток считается от открытой части ключа и выдаётся тогда, когда
-			 *          закрытый ключ не введён вовсе: проверяющая сторона закрытого ключа не имеет
+			 *          закрытый ключ не введён вовсе: проверяющая сторона закрытого ключа не имеет.
 			 *
 			 * @param name   имя ключа в связке
 			 * @param format вид записи выдаваемого отпечатка
@@ -2644,7 +2668,7 @@ namespace awh {
 			 *          fingerprint, a change of the header of the consumer would require a correction of this module.
 			 *
 			 *          The fingerprint is computed from the public part of the key and is given out when
-			 *          the private key is not input at all: the verifying side has no private key
+			 *          the private key is not input at all: the verifying side has no private key.
 			 *
 			 * @param name   name of the key in the keyring
 			 * @param format form of the record of the fingerprint being given out
@@ -2663,7 +2687,7 @@ namespace awh {
 			 *          ГОСТ Р 34.10-2012, предписывающим себе хэш-функцию собою. Подача
 			 *          неуместного отвергается, а не сглаживается: вызывающая сторона, подавшая
 			 *          хэш-сумму схеме Ed25519, подписи хэш-суммы не получит, и молчание об
-			 *          этом выдало бы одно за другое
+			 *          этом выдало бы одно за другое.
 			 *
 			 * @note Первая подпись схемой ГОСТ Р 34.10-2012 снимает таблицу кратных точки
 			 *       основания - 98 килооктетов на набор свойств кривой, - и удерживает её до
@@ -2685,7 +2709,7 @@ namespace awh {
 			 *          to the GOST R 34.10-2012 schemes prescribing the hash function by themselves. Passing
 			 *          the inapplicable is rejected rather than smoothed over: a calling side that has passed
 			 *          a hash sum to the Ed25519 scheme will get no signature of the hash sum, and keeping silent about
-			 *          that would pass off one thing for another
+			 *          that would pass off one thing for another.
 			 *
 			 * @note The first signature by the GOST R 34.10-2012 scheme builds the table of the multiples
 			 *       of the base point - 98 kilooctets per set of the curve properties, - and holds it until
@@ -2708,7 +2732,7 @@ namespace awh {
 			 *
 			 * @details Работа изменяемого состояния объекта не трогает вовсе и потому годна
 			 *          для одновременного вызова из нескольких потоков выполнения на одном
-			 *          объекте: связка ключей при проверке лишь читается
+			 *          объекте: связка ключей при проверке лишь читается.
 			 *
 			 * @param name      имя ключа в связке
 			 * @param buffer    буфер данных для проверки
@@ -2722,7 +2746,7 @@ namespace awh {
 			 *
 			 * @details The work does not touch the mutable state of the object at all and therefore is fit
 			 *          for a simultaneous call from several threads of execution on one
-			 *          object: the keyring is only read during the verification
+			 *          object: the keyring is only read during the verification.
 			 *
 			 * @param name      name of the key in the keyring
 			 * @param buffer    data buffer for the verification
@@ -2747,7 +2771,7 @@ namespace awh {
 			 *
 			 *          Вид подписи берётся у самого ключа. Вид, поточным не бывающий,
 			 *          отвечает отказом с названной причиной, а не общим «нельзя»: спросить
-			 *          о поточности можно и наперёд - см. streamable
+			 *          о поточности можно и наперёд - см. streamable.
 			 *
 			 * @param name имя ключа в связке
 			 * @param hash тип хэш-суммы, NONE для схем Ed25519 и ГОСТ Р 34.10-2012
@@ -2766,7 +2790,7 @@ namespace awh {
 			 *
 			 *          The kind of the signature is taken from the key itself. A kind that does not happen to be streaming
 			 *          answers with a failure naming the reason rather than with a general "it is impossible": it is possible to ask
-			 *          about the streaming ability beforehand as well - see streamable
+			 *          about the streaming ability beforehand as well - see streamable.
 			 *
 			 * @param name name of the key in the keyring
 			 * @param hash type of the hash sum, NONE for the Ed25519 and GOST R 34.10-2012 schemes
@@ -2802,7 +2826,7 @@ namespace awh {
 			 * @details Работа выдаёт подпись всего поданного потока и освобождает его
 			 *          контекст. Подпись эта число в число совпадает с подписью тех же
 			 *          данных буфером целиком у схем, подпись которых от случайности не
-			 *          зависит
+			 *          зависит.
 			 *
 			 * @param result буфер куда следует положить результат
 			 * @return       признак успешно выполненной работы
@@ -2813,7 +2837,7 @@ namespace awh {
 			 * @details The work gives out the signature of the whole fed stream and releases its
 			 *          context. That signature coincides octet for octet with the signature of the same
 			 *          data by a whole buffer for the schemes whose signature does not depend on
-			 *          randomness
+			 *          randomness.
 			 *
 			 * @param result buffer the result should be placed into
 			 * @return       sign of the successfully performed work
@@ -2833,7 +2857,7 @@ namespace awh {
 			 *
 			 *          Поток проверки и поток подписи на объекте один: заведение одного поверх
 			 *          другого прежний сбрасывает, а подача не в свой поток отвергается. Вид,
-			 *          поточным не бывающий, отвечает отказом с названной причиной
+			 *          поточным не бывающий, отвечает отказом с названной причиной.
 			 *
 			 * @param name имя ключа в связке
 			 * @param hash тип хэш-суммы, NONE для схем Ed25519 и ГОСТ Р 34.10-2012
@@ -2851,7 +2875,7 @@ namespace awh {
 			 *
 			 *          The verification stream and the signature stream on an object are one: the setting up of one over
 			 *          another resets the previous one, and the feeding into the wrong stream is rejected. A kind that
-			 *          does not happen to be streaming answers with a failure naming the reason
+			 *          does not happen to be streaming answers with a failure naming the reason.
 			 *
 			 * @param name name of the key in the keyring
 			 * @param hash type of the hash sum, NONE for the Ed25519 and GOST R 34.10-2012 schemes
@@ -2887,7 +2911,7 @@ namespace awh {
 			 * @details Работа сличает поданный поток с подписью и освобождает контекст потока.
 			 *          Несовпадение подписи отказом работы не является - оно есть законный
 			 *          исход проверки, и от сбоя самой работы по признаку не отличается: судить
-			 *          о причине следует по журналу, где сбой записан, а подделка нет
+			 *          о причине следует по журналу, где сбой записан, а подделка нет.
 			 *
 			 * @param signature буфер с подписью данных
 			 * @return          результат проверки подписи
@@ -2898,7 +2922,7 @@ namespace awh {
 			 * @details The work matches the fed stream against the signature and releases the context of the stream.
 			 *          A mismatch of the signature is not a failure of the work - it is a legitimate
 			 *          outcome of the verification, and is not distinguished from a failure of the work itself by the sign: the reason
-			 *          should be judged by the log, where a failure is recorded and a forgery is not
+			 *          should be judged by the log, where a failure is recorded and a forgery is not.
 			 *
 			 * @param signature buffer with the signature of the data
 			 * @return          result of the verification of the signature

@@ -203,12 +203,12 @@ using namespace std;
 		 *          с правами «S_IRUSR | S_IWUSR»: приватный ключ не должен ложиться на
 		 *          диск доступным прочим в системе. Разрядов прав POSIX у MS Windows нет
 		 *          вовсе, и та же защита выражается там списком управления доступом, где
-		 *          дозволение выдано одному лишь заводящему
+		 *          дозволение выдано одному лишь заводящему.
 		 *
 		 *          Заводимому файлу выдаётся список из единственной записи, дозволяющей
 		 *          чтение, запись и снятие тому пользователю, от имени которого работает
 		 *          процесс. Наследование дозволений от каталога при этом пресекается:
-		 *          список подаётся заведению своим, а не берётся у родителя
+		 *          список подаётся заведению своим, а не берётся у родителя.
 		 *
 		 * @note Список ставится дважды - при заведении и уже заведённому файлу. Причина
 		 *       та же, по которой у POSIX права ставятся ещё и снятому дескриптору:
@@ -389,7 +389,7 @@ namespace secret {
 	 *          гасит.
 	 *
 	 *          Длина буфера работой этой не меняется - удерживаемый вектор
-	 *          инициализации на том и стоит
+	 *          инициализации на том и стоит.
 	 *
 	 * @param buffer буфер, подлежащий затиранию
 	 *
@@ -454,7 +454,7 @@ template <typename T>
  * @return      адрес выданной памяти
  *
  */
-T * awh::Concealed<T>::allocate(const size_t count) {
+T * awh::Concealed<T>::allocate(const size_t count){
 	// Если выдавать нечего
 	if(count == 0)
 		// Выводим пустоту
@@ -464,7 +464,7 @@ T * awh::Concealed<T>::allocate(const size_t count) {
 		// Отвечаем отказом языку
 		throw std::bad_alloc();
 	// Берём участок укрытого хранилища
-	void * result = nts::sys::Vault::instance().take(count * sizeof(T));
+	void * result = nts::sys::vault_t::instance().take(count * sizeof(T));
 	// Если участок не выдан
 	if(result == nullptr)
 		// Отвечаем отказом языку
@@ -490,7 +490,7 @@ template <typename T>
  */
 void awh::Concealed<T>::deallocate(T * addr, const size_t count) noexcept {
 	// Возвращаем участок укрытому хранилищу: возврат затирает содержимое
-	nts::sys::Vault::instance().give(addr, count * sizeof(T));
+	nts::sys::vault_t::instance().give(addr, count * sizeof(T));
 }
 /**
  * @brief Явный специализированный шаблон распределителя укрытой памяти
@@ -507,38 +507,171 @@ template class awh::Concealed <uint8_t>;
  */
 namespace awh {
 	/**
-	 * @brief Структура полного определения непрозрачного контекста ключа RSA
+	 * @brief Класс полного определения непрозрачного контекста стейта AES-шифрования
 	 *
 	 * @details Обёртка над контекстом OpenSSL, скрывающая
 	 *          прямую зависимость от OpenSSL в публичном заголовке.
 	 *
 	 */
-	typedef struct Key_RSA {
-		// Примитив RSA с установленным ключом
-		nts::sign::rsa_t rsa;
-		// Тип RSA ключа
-		crypto_t::key_type_t type;
-		/**
-		 * @brief Конструктор
-		 *
-		 */
-		explicit Key_RSA() noexcept :
-		 type(crypto_t::key_type_t::NONE) {}
-		/**
-		 * @brief Деструктор
-		 *
-		 * @details Секретные составляющие ключа затираются здесь: владеет им эта
-		 *          структура, и затирание, вынесенное наружу, держалось бы на том,
-		 *          что наружное место о нём не забудет
-		 *
-		 */
-		~Key_RSA() noexcept {
-			// Выполняем затирание секретных составляющих ключа RSA
-			this->rsa.clear();
-		}
-	} key_rsa_t;
+	typedef class State {
+		public:
+			/**
+			 * @brief Количество итераций вывода ключа
+			 *
+			 * @details Ключ выводится из пароля и соли за это число итераций, и от него
+			 *          зависит наравне с ними. Хранится здесь затем, чтобы условие
+			 *          перевывода судило обо всех приметах вывода, а не о части из них.
+			 *
+			 */
+			uint32_t rounds;
+		public:
+			// Ключ шифрования, выводимый из пароля и соли
+			bytes_t key;
+		public:
+			// Тип хэш-суммы
+			crypto_t::hash_t hash;
+			// Режим блочного шифрования
+			crypto_t::mode_t mode;
+			// Тип шифрования
+			crypto_t::cipher_t cipher;
+		public:
+			/**
+			 * @brief Направление работы потокового шифрования
+			 *
+			 * @details Направление задаётся при заведении контекста и им же
+			 *          определяется: контекст, заведённый на шифрование, расшифровать
+			 *          не может. Прежде оно нигде не хранилось, и вызов расшифровки
+			 *          поверх контекста шифрования молча шифровал ещё раз.
+			 *
+			 */
+			crypto_t::event_t event;
+		public:
+			/**
+			 * @brief Базовый шифр AES с развёрнутым ключом
+			 *
+			 * @details Раундовые ключи живут здесь и затираются сбросом: выведенный из
+			 *          пароля ключ не должен оставаться в памяти после освобождения.
+			 *
+			 */
+			nts::cipher::aes_t aes;
+			/**
+			 * @brief Поточная обёртка шифрования
+			 *
+			 * @details Ведёт вектор инициализации и удерживаемый хвост сама по договору
+			 *          поточного шифрования: при шифровании вектор уходит первым в выход,
+			 *          имитовставка GCM дописывается в хвост на завершении; при расшифровке
+			 *          вектор копится из головы, метка удерживается и сличается лишь на
+			 *          завершении. Ручное накопление хвоста более не нужно.
+			 *
+			 */
+			nts::cipher::stream_t stream;
+			/**
+			 * @brief Базовый шифр «Кузнечик» с развёрнутым ключом
+			 *
+			 * @details Шифр по ГОСТ Р 34.12-2015 с блоком в 128 разрядов и ключом в 256:
+			 *          договор потока его не различает и принимает наравне с AES.
+			 *
+			 */
+			nts::cipher::kuznyechik_t kuznyechik;
+		public:
+			/**
+			 * @brief Метод сброса стейта AES-шифрования
+			 *
+			 * @details Стейт сбрасывался присвоением заново созданного объекта, а
+			 *          контекст шифрования принадлежит библиотеке криптографии и
+			 *          присвоением не освобождается: смена пароля, соли либо числа
+			 *          итераций после начала потокового шифрования теряла контекст
+			 *          безвозвратно.
+			 *
+			 *          Ключ и вектор инициализации затираются, а не просто
+			 *          освобождаются: выведенный из пароля ключ остаётся в памяти
+			 *          после освобождения набора и достаётся тому, кому эта память
+			 *          выдана следующей.
+			 *
+			 */
+			void reset() noexcept {
+				// Сбрасываем количество итераций вывода ключа
+				this->rounds = 0;
+				// Освобождаем ключ шифрования
+				this->key.clear();
+				// Затираем раундовые ключи базового шифра
+				this->aes.clear();
+				// Сбрасываем поточную обёртку шифрования
+				this->stream.clear();
+				// Затираем раундовые ключи шифра «Кузнечик»
+				this->kuznyechik.clear();
+				/**
+				 * @brief Выполняем затирание ключа шифрования
+				 *
+				 * @details Гасится вся отведённая ёмкость, а не длина: укорочение набора
+				 *          содержимое его не трогает, и хвост прежнего значения оставался
+				 *          бы лежать за длиной.
+				 *
+				 */
+				secret::erase(this->key);
+				// Сбрасываем режим блочного шифрования
+				this->mode = crypto_t::mode_t::NONE;
+				// Сбрасываем тип хэш-суммы
+				this->hash = crypto_t::hash_t::NONE;
+				// Сбрасываем направление работы потокового шифрования
+				this->event = crypto_t::event_t::NONE;
+				// Сбрасываем тип шифрования
+				this->cipher = crypto_t::cipher_t::NONE;
+			}
+			/**
+			 * @brief Метод сброса примет потока при сохранении выведенного ключа
+			 *
+			 * @details Заведение потока сбрасывало стейт целиком и выводило ключ заново,
+			 *          а вывод ключа стоит ста тысяч итераций - на замере 6.69 мс против
+			 *          сотых долей у самого шифрования. Пароль, соль и число итераций
+			 *          своими установками стейт сбрасывают, и уцелевший ключ означает,
+			 *          что выведен он из них же: сбрасывать довольно приметы одного лишь
+			 *          потока - поточную обёртку и направление работы.
+			 *
+			 */
+			void renew() noexcept {
+				// Сбрасываем поточную обёртку шифрования, сохраняя выведенный ключ
+				this->stream.clear();
+				// Сбрасываем направление работы потокового шифрования
+				this->event = crypto_t::event_t::NONE;
+			}
+		public:
+			/**
+			 * @brief Метод получения базового шифра под текущий тип шифрования
+			 *
+			 * @return базовый шифр в обёртке блочного шифра
+			 *
+			 */
+			nts::cipher::block_t block() const noexcept {
+				// Если шифрование ведётся шифром «Кузнечик»
+				if(this->cipher == crypto_t::cipher_t::KUZNECHIK)
+					// Выводим шифр «Кузнечик»
+					return nts::cipher::block_t(this->kuznyechik);
+				// Выводим шифр AES
+				return nts::cipher::block_t(this->aes);
+			}
+		public:
+			/**
+			 * @brief Конструктор
+			 *
+			 */
+			explicit State() noexcept :
+			 rounds(0),
+			 hash(crypto_t::hash_t::NONE),
+			 mode(crypto_t::mode_t::NONE),
+			 cipher(crypto_t::cipher_t::NONE),
+			 event(crypto_t::event_t::NONE) {}
+			/**
+			 * @brief Деструктор
+			 *
+			 */
+			~State() noexcept {
+				// Выполняем сброс стейта AES-шифрования
+				this->reset();
+			}
+	} state_t;
 	/**
-	 * @brief Структура полного определения непрозрачной связки ключей подписи
+	 * @brief Касс полного определения непрозрачной связки ключей подписи
 	 *
 	 * @details Ключи держатся под своими именами: один контейнер подписывают владелец и
 	 *          заверитель, а проверяющая сторона сличает с несколькими открытыми ключами
@@ -546,251 +679,154 @@ namespace awh {
 	 *          раз: выводится он при вводе ключа, и вывод этот один на всю его жизнь.
 	 *
 	 */
-	typedef struct Keyring {
-		/**
-		 * @brief Запись ключа подписи в связке
-		 *
-		 */
-		typedef struct Record {
-			// Разобранный ключ подписи
-			nts::keys::key_t key;
-			// Кривая ключа у ECDSA и ГОСТ: в куче, чтобы адрес её был устойчив для модуля
-			unique_ptr <nts::curve::curve_t> curve;
-			// Модуль подписи RSA
-			unique_ptr <nts::sign::rsa_t> rsa;
-			// Модуль подписи ECDSA
-			unique_ptr <nts::sign::ecdsa_t> ecdsa;
-			// Модуль подписи Ed25519
-			unique_ptr <nts::sign::ed25519_t> ed25519;
-			// Модуль подписи ГОСТ
-			unique_ptr <nts::sign::gost_t> gost;
-			// Вид подписи ключа
-			crypto_t::signature_t type;
+	typedef class Keyring {
+		public:
 			/**
-			 * @brief Метод проверки наличия подготовленного ключа
+			 * @brief Класс записи ключа подписи в связке
+			 *
+			 */
+			typedef class Record {
+				public:
+					// Разобранный ключ подписи
+					nts::keys::key_t key;
+					// Вид подписи ключа
+					crypto_t::signature_t type;
+					// Модуль подписи RSA
+					unique_ptr <nts::sign::rsa_t> rsa;
+					// Модуль подписи ГОСТ
+					unique_ptr <nts::sign::gost_t> gost;
+					// Модуль подписи ECDSA
+					unique_ptr <nts::sign::ecdsa_t> ecdsa;
+					// Кривая ключа у ECDSA и ГОСТ: в куче, чтобы адрес её был устойчив для модуля
+					unique_ptr <nts::curve::curve_t> curve;
+					// Модуль подписи Ed25519
+					unique_ptr <nts::sign::ed25519_t> ed25519;
+				public:
+					/**
+					 * @brief Метод проверки наличия подготовленного ключа
+					 *
+					 * @return результат проверки
+					 *
+					 */
+					bool ready() const noexcept {
+						// Выводим признак наличия подготовленного ключа
+						return (
+							(this->rsa != nullptr) ||
+							(this->gost != nullptr) ||
+							(this->ecdsa != nullptr) ||
+							(this->ed25519 != nullptr)
+						);
+					}
+				public:
+					/**
+					 * @brief Конструктор
+					 *
+					 */
+					explicit Record() noexcept :
+					 type(crypto_t::signature_t::NONE),
+					 rsa(nullptr), gost(nullptr),
+					 ecdsa(nullptr), curve(nullptr), ed25519(nullptr) {}
+			} record_t;
+		public:
+			/**
+			 * Признак потока проверки подписи
+			 *
+			 * Поток на объекте один, а работы у него две - выработка подписи и её проверка, -
+			 * и хэшер их между собой не взаимозаменяем: подача проверяемого в поток выработки
+			 * принята была бы молча, а подпись вышла бы не той, которой ждут
+			 */
+			bool checking;
+		public:
+			// Имя ключа, которым заведён поток подписи
+			string name;
+		public:
+			// Ключи подписи, заведённые под своими именами
+			map <string, record_t> keys;
+		public:
+			// Хэшер потока подписи
+			nts::digest::hasher_t stream;
+		public:
+			/**
+			 * @brief Метод проверки наличия заведённого потока
+			 *
+			 * @details Наличие потока сводится к заведённому алгоритму хэшера: у хэшера без
+			 *          алгоритма поток не заведён, а сверка его с пустотой объявляла бы
+			 *          заведённый поток отсутствующим.
 			 *
 			 * @return результат проверки
 			 *
 			 */
-			bool ready() const noexcept {
-				// Выводим признак наличия подготовленного ключа
-				return ((this->rsa != nullptr) || (this->ecdsa != nullptr) || (this->ed25519 != nullptr) || (this->gost != nullptr));
+			bool live() const noexcept {
+				// Выводим признак наличия заведённого потока
+				return (this->stream.type() != nts::digest::hash_t::NONE);
 			}
+		public:
+			/**
+			 * @brief Метод сброса потока подписи
+			 *
+			 */
+			void reset() noexcept {
+				// Выполняем сброс хэшера потока подписи
+				this->stream.reset(nts::digest::hash_t::NONE);
+				// Сбрасываем признак потока проверки подписи
+				this->checking = false;
+				// Выполняем очистку имени ключа потока подписи
+				this->name.clear();
+			}
+		public:
 			/**
 			 * @brief Конструктор
 			 *
 			 */
-			explicit Record() noexcept : type(crypto_t::signature_t::NONE) {}
-		} record_t;
-		// Ключи подписи, заведённые под своими именами
-		std::map <string, record_t> keys;
-		// Хэшер потока подписи
-		nts::digest::hasher_t stream;
-		/**
-		 * Признак потока проверки подписи
-		 *
-		 * Поток на объекте один, а работы у него две - выработка подписи и её проверка, -
-		 * и хэшер их между собой не взаимозаменяем: подача проверяемого в поток выработки
-		 * принята была бы молча, а подпись вышла бы не той, которой ждут
-		 */
-		bool checking;
-		// Имя ключа, которым заведён поток подписи
-		string name;
-		/**
-		 * @brief Конструктор
-		 *
-		 */
-		explicit Keyring() noexcept : checking(false) {}
-		/**
-		 * @brief Метод проверки наличия заведённого потока
-		 *
-		 * @return результат проверки
-		 *
-		 * @details Наличие потока сводится к заведённому алгоритму хэшера: у хэшера без
-		 *          алгоритма поток не заведён, а сверка его с пустотой объявляла бы
-		 *          заведённый поток отсутствующим
-		 */
-		bool live() const noexcept {
-			// Выводим признак наличия заведённого потока
-			return (this->stream.type() != nts::digest::hash_t::NONE);
-		}
-		/**
-		 * @brief Метод сброса потока подписи
-		 *
-		 */
-		void reset() noexcept {
-			// Выполняем сброс хэшера потока подписи
-			this->stream.reset(nts::digest::hash_t::NONE);
-			// Сбрасываем признак потока проверки подписи
-			this->checking = false;
-			// Выполняем очистку имени ключа потока подписи
-			this->name.clear();
-		}
-		/**
-		 * @brief Деструктор
-		 *
-		 * @details Ключи освобождаются здесь по тому же доводу, что и ключ RSA: владеет
-		 *          ими эта структура, и освобождение, вынесенное наружу, держалось бы на
-		 *          том, что наружное место о нём не забудет
-		 *
-		 */
-		~Keyring() noexcept {
-			// Выполняем сброс потока подписи
-			this->reset();
-			// Выполняем очистку связки ключей
-			this->keys.clear();
-		}
+			explicit Keyring() noexcept : checking(false), name{""} {}
+			/**
+			 * @brief Деструктор
+			 *
+			 * @details Ключи освобождаются здесь по тому же доводу, что и ключ RSA: владеет
+			 *          ими эта структура, и освобождение, вынесенное наружу, держалось бы на
+			 *          том, что наружное место о нём не забудет.
+			 *
+			 */
+			~Keyring() noexcept {
+				// Выполняем сброс потока подписи
+				this->reset();
+				// Выполняем очистку связки ключей
+				this->keys.clear();
+			}
 	} keyring_t;
 	/**
-	 * @brief Структура полного определения непрозрачного контекста стейта AES-шифрования
+	 * @brief Класс полного определения непрозрачного контекста ключа RSA
 	 *
 	 * @details Обёртка над контекстом OpenSSL, скрывающая
 	 *          прямую зависимость от OpenSSL в публичном заголовке.
 	 *
 	 */
-	typedef struct State {
-		// Тип хэш-суммы
-		crypto_t::hash_t hash;
-		// Тип шифрования
-		crypto_t::cipher_t cipher;
-		// Режим блочного шифрования
-		crypto_t::mode_t mode;
-		/**
-		 * Количество итераций вывода ключа
-		 *
-		 * @details Ключ выводится из пароля и соли за это число итераций, и от него
-		 *          зависит наравне с ними. Хранится здесь затем, чтобы условие
-		 *          перевывода судило обо всех приметах вывода, а не о части из них
-		 *
-		 */
-		uint32_t rounds;
-		/**
-		 * Направление работы потокового шифрования
-		 *
-		 * @details Направление задаётся при заведении контекста и им же
-		 *          определяется: контекст, заведённый на шифрование, расшифровать
-		 *          не может. Прежде оно нигде не хранилось, и вызов расшифровки
-		 *          поверх контекста шифрования молча шифровал ещё раз
-		 *
-		 */
-		crypto_t::event_t event;
-		// Ключ шифрования, выводимый из пароля и соли
-		bytes_t key;
-		/**
-		 * Базовый шифр AES с развёрнутым ключом
-		 *
-		 * @details Раундовые ключи живут здесь и затираются сбросом: выведенный из
-		 *          пароля ключ не должен оставаться в памяти после освобождения
-		 */
-		nts::cipher::aes_t aes;
-		/**
-		 * Базовый шифр «Кузнечик» с развёрнутым ключом
-		 *
-		 * @details Шифр по ГОСТ Р 34.12-2015 с блоком в 128 разрядов и ключом в 256:
-		 *          договор потока его не различает и принимает наравне с AES
-		 */
-		nts::cipher::kuznyechik_t kuznyechik;
-		/**
-		 * Поточная обёртка шифрования
-		 *
-		 * @details Ведёт вектор инициализации и удерживаемый хвост сама по договору
-		 *          поточного шифрования: при шифровании вектор уходит первым в выход,
-		 *          имитовставка GCM дописывается в хвост на завершении; при расшифровке
-		 *          вектор копится из головы, метка удерживается и сличается лишь на
-		 *          завершении. Ручное накопление хвоста более не нужно
-		 */
-		nts::cipher::Stream stream;
-		/**
-		 * @brief Метод сброса стейта AES-шифрования
-		 *
-		 * @details Стейт сбрасывался присвоением заново созданного объекта, а
-		 *          контекст шифрования принадлежит библиотеке криптографии и
-		 *          присвоением не освобождается: смена пароля, соли либо числа
-		 *          итераций после начала потокового шифрования теряла контекст
-		 *          безвозвратно.
-		 *
-		 *          Ключ и вектор инициализации затираются, а не просто
-		 *          освобождаются: выведенный из пароля ключ остаётся в памяти
-		 *          после освобождения набора и достаётся тому, кому эта память
-		 *          выдана следующей
-		 *
-		 */
-		void reset() noexcept {
-			// Сбрасываем поточную обёртку шифрования
-			this->stream.clear();
-			// Затираем раундовые ключи базового шифра
-			this->aes.clear();
-			// Затираем раундовые ключи шифра «Кузнечик»
-			this->kuznyechik.clear();
+	typedef class Key_RSA {
+		public:
+			// Примитив RSA с установленным ключом
+			nts::sign::rsa_t rsa;
+			// Тип RSA ключа
+			crypto_t::key_type_t type;
+		public:
 			/**
-			 * Гасится вся отведённая ёмкость, а не длина: укорочение набора
-			 * содержимое его не трогает, и хвост прежнего значения оставался
-			 * бы лежать за длиной
+			 * @brief Конструктор
+			 *
 			 */
-			// Выполняем затирание ключа шифрования
-			secret::erase(this->key);
-			// Освобождаем ключ шифрования
-			this->key.clear();
-			// Сбрасываем тип хэш-суммы
-			this->hash = crypto_t::hash_t::NONE;
-			// Сбрасываем тип шифрования
-			this->cipher = crypto_t::cipher_t::NONE;
-			// Сбрасываем режим блочного шифрования
-			this->mode = crypto_t::mode_t::NONE;
-			// Сбрасываем количество итераций вывода ключа
-			this->rounds = 0;
-			// Сбрасываем направление работы потокового шифрования
-			this->event = crypto_t::event_t::NONE;
-		}
-		/**
-		 * @brief Метод сброса примет потока при сохранении выведенного ключа
-		 *
-		 * @details Заведение потока сбрасывало стейт целиком и выводило ключ заново,
-		 *          а вывод ключа стоит ста тысяч итераций - на замере 6.69 мс против
-		 *          сотых долей у самого шифрования. Пароль, соль и число итераций
-		 *          своими установками стейт сбрасывают, и уцелевший ключ означает,
-		 *          что выведен он из них же: сбрасывать довольно приметы одного лишь
-		 *          потока - поточную обёртку и направление работы
-		 *
-		 */
-		void renew() noexcept {
-			// Сбрасываем поточную обёртку шифрования, сохраняя выведенный ключ
-			this->stream.clear();
-			// Сбрасываем направление работы потокового шифрования
-			this->event = crypto_t::event_t::NONE;
-		}
-		/**
-		 * @brief Метод получения базового шифра под текущий тип шифрования
-		 *
-		 * @return базовый шифр в обёртке блочного шифра
-		 *
-		 */
-		nts::cipher::block_t block() const noexcept {
-			// Если шифрование ведётся шифром «Кузнечик»
-			if(this->cipher == crypto_t::cipher_t::KUZNECHIK)
-				// Выводим шифр «Кузнечик»
-				return nts::cipher::block_t(this->kuznyechik);
-			// Выводим шифр AES
-			return nts::cipher::block_t(this->aes);
-		}
-		/**
-		 * @brief Конструктор
-		 *
-		 */
-		explicit State() noexcept :
-		 hash(crypto_t::hash_t::NONE),
-		 cipher(crypto_t::cipher_t::NONE),
-		 mode(crypto_t::mode_t::NONE), rounds(0),
-		 event(crypto_t::event_t::NONE) {}
-		/**
-		 * @brief Деструктор
-		 *
-		 */
-		~State() noexcept {
-			// Выполняем сброс стейта AES-шифрования
-			this->reset();
-		}
-	} state_t;
+			explicit Key_RSA() noexcept :
+			 type(crypto_t::key_type_t::NONE) {}
+			/**
+			 * @brief Деструктор
+			 *
+			 * @details Секретные составляющие ключа затираются здесь: владеет им эта
+			 *          структура, и затирание, вынесенное наружу, держалось бы на том,
+			 *          что наружное место о нём не забудет.
+			 *
+			 */
+			~Key_RSA() noexcept {
+				// Выполняем затирание секретных составляющих ключа RSA
+				this->rsa.clear();
+			}
+	} key_rsa_t;
 };
 
 /**
@@ -821,7 +857,7 @@ namespace driver {
 	 * @param result буфер результата, подлежащий затиранию
 	 *
 	 */
-	static void wipe(T & result) noexcept {
+	static __AWH_INLINE__ void wipe(T & result) noexcept {
 		// Выполняем затирание всего отведённого буфером результата
 		secret::erase(result);
 		// Выполняем очистку буфера результата
@@ -833,12 +869,12 @@ namespace driver {
 	 * @details Библиотека криптографии пишет числа половин подписи от старшего байта
 	 *          к младшему и кладёт первой половиной r, а провод схемы - числа тем же
 	 *          порядком, но первой половиной s (раздел 5.3 RFC 7091): выработанная
-	 *          подпись обменивается половинами на выдачу, принятая - на вход
+	 *          подпись обменивается половинами на выдачу, принятая - на вход.
 	 *
 	 * @param signature подпись с обмениваемыми половинами
 	 *
 	 */
-	static void swapHalves(vector <uint8_t> & signature) noexcept {
+	static __AWH_INLINE__ void swapHalves(vector <uint8_t> & signature) noexcept {
 		// Размер половины подписи
 		const size_t half = (signature.size() / 2);
 		/**
@@ -860,14 +896,14 @@ namespace driver {
 	 *          к старшему, - тогда как хэш-сумма выдаётся от старшего байта к младшему
 	 *          (раздел 7 ГОСТ Р 34.11-2012). Чужие работы (gost-engine) подают числом
 	 *          уравнения всю хэш-сумму без усечения и у схемы на 512 разрядов, и этому
-	 *          порядку записи сторон сверяются взаимно
+	 *          порядку записи сторон сверяются взаимно.
 	 *
 	 * @param digest хэш-сумма, вычисленная от старшего байта к младшему
 	 * @param result место, в которое помещается развёрнутая хэш-сумма
 	 * @return       размер развёрнутой хэш-суммы
 	 *
 	 */
-	static size_t alphaOf(const vector <uint8_t> & digest, uint8_t * result) noexcept {
+	static __AWH_INLINE__ size_t alphaOf(const vector <uint8_t> & digest, uint8_t * result) noexcept {
 		// Размер развёрнутой хэш-суммы
 		const size_t size = digest.size();
 		/**
@@ -901,7 +937,7 @@ namespace driver {
 	 * @param whole  признак снятия содержимого буфера целиком
 	 *
 	 */
-	static void truncate(T & result, const size_t origin, const bool whole) noexcept {
+	static __AWH_INLINE__ void truncate(T & result, const size_t origin, const bool whole) noexcept {
 		// Если работа буфер дописала
 		if(result.size() > origin)
 			// Выполняем затирание дописанного работой
@@ -928,7 +964,7 @@ namespace driver {
 	 * @param result результирующий буфер (должен быть выделен под length * 2 байт)
 	 *
 	 */
-	static void hex(const uint8_t * digest, const size_t length, T & result) noexcept {
+	static __AWH_INLINE__ void hex(const uint8_t * digest, const size_t length, T & result) noexcept {
 		// Таблица символов для формирования HEX-строки (кросс-платформенно, без sprintf/snprintf)
 		static constexpr char alphabet[] = "0123456789abcdef";
 		/**
@@ -949,7 +985,7 @@ namespace driver {
 	 * @return       длина записи хэш-суммы в октетах
 	 *
 	 */
-	static size_t width(const size_t length, const crypto_t::format_t format) noexcept {
+	static __AWH_INLINE__ size_t width(const size_t length, const crypto_t::format_t format) noexcept {
 		// Выводим длину записи: шестнадцатеричная вдвое длиннее двоичного вида
 		return ((format == crypto_t::format_t::HEX) ? (length * 2) : length);
 	}
@@ -965,7 +1001,7 @@ namespace driver {
 	 *
 	 * @details Вид записи выбирается вызывающим: шестнадцатеричная запись нужна
 	 *          проверке подлинности Digest, двоичный вид - подписи сообщений,
-	 *          кодирующей BASE64 саму имитовставку, а не её запись
+	 *          кодирующей BASE64 саму имитовставку, а не её запись.
 	 *
 	 * @param digest двоичный вид выработанной хэш-суммы
 	 * @param length размер двоичного вида хэш-суммы в октетах
@@ -973,7 +1009,7 @@ namespace driver {
 	 * @param result результирующий буфер, отведённый под длину записи
 	 *
 	 */
-	static void emit(const uint8_t * digest, const size_t length, const crypto_t::format_t format, T & result) noexcept {
+	static __AWH_INLINE__ void emit(const uint8_t * digest, const size_t length, const crypto_t::format_t format, T & result) noexcept {
 		// Если запись выполняется шестнадцатеричным видом
 		if(format == crypto_t::format_t::HEX)
 			// Выполняем формирование шестнадцатеричной записи
@@ -1002,7 +1038,7 @@ namespace driver {
 	 * @param result результат хэширования
 	 *
 	 */
-	static void hash(const B & buffer, const crypto_t::hash_t hash, const crypto_t::format_t format, A & result) noexcept {
+	static __AWH_INLINE__ void hash(const B & buffer, const crypto_t::hash_t hash, const crypto_t::format_t format, A & result) noexcept {
 		/**
 		 * @brief Если вид записи разбору не знаком
 		 *
@@ -1013,8 +1049,19 @@ namespace driver {
 		 *
 		 */
 		if((format != crypto_t::format_t::HEX) && (format != crypto_t::format_t::RAW)){
-			// Записываем ошибку в лог
-			log::print("Digest format is unsupported", log::flag_t::CRITICAL);
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("Digest format is unsupported", __PRETTY_FUNCTION__, {buffer.size(), static_cast <uint16_t> (hash), static_cast <uint16_t> (format)}, log::flag_t::CRITICAL);
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем ошибку в лог
+				log::print("Digest format is unsupported", log::flag_t::CRITICAL);
+			#endif
 			// Выходим из функции
 			return;
 		}
@@ -1039,7 +1086,7 @@ namespace driver {
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						log::debug("Unsupported hash type", __PRETTY_FUNCTION__, {buffer.size(), static_cast <uint16_t> (hash)}, log::flag_t::CRITICAL);
+						log::debug("Unsupported hash type", __PRETTY_FUNCTION__, {buffer.size(), static_cast <uint16_t> (hash), static_cast <uint16_t> (format)}, log::flag_t::CRITICAL);
 					/**
 					 * Если режим отладки не включён
 					 */
@@ -1088,8 +1135,19 @@ namespace driver {
 				 *
 				 */
 				driver::wipe(result);
-				// Записываем ошибку в лог в лог
-				log::print("%s", log::flag_t::CRITICAL, error.what());
+				/**
+				 * Если включён режим отладки
+				 */
+				#if defined(DEBUG_MODE)
+					// Записываем ошибку в лог
+					log::debug("%s", __PRETTY_FUNCTION__, {buffer.size(), static_cast <uint16_t> (hash), static_cast <uint16_t> (format)}, log::flag_t::CRITICAL, error.what());
+				/**
+				 * Если режим отладки не включён
+				 */
+				#else
+					// Записываем ошибку в лог в лог
+					log::print("%s", log::flag_t::CRITICAL, error.what());
+				#endif
 			}
 		}
 	}
@@ -1111,7 +1169,7 @@ namespace driver {
 	 * @param result результат хэширования
 	 *
 	 */
-	static void hmac(const C & key, const B & buffer, const crypto_t::hash_t hash, const crypto_t::format_t format, A & result) noexcept {
+	static __AWH_INLINE__ void hmac(const C & key, const B & buffer, const crypto_t::hash_t hash, const crypto_t::format_t format, A & result) noexcept {
 		/**
 		 * @brief Если вид записи разбору не знаком
 		 *
@@ -1122,8 +1180,19 @@ namespace driver {
 		 *
 		 */
 		if((format != crypto_t::format_t::HEX) && (format != crypto_t::format_t::RAW)){
-			// Записываем ошибку в лог
-			log::print("Digest format is unsupported", log::flag_t::CRITICAL);
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("Digest format is unsupported", __PRETTY_FUNCTION__, {key.size(), buffer.size(), static_cast <uint16_t> (hash), static_cast <uint16_t> (format)}, log::flag_t::CRITICAL);
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем ошибку в лог
+				log::print("Digest format is unsupported", log::flag_t::CRITICAL);
+			#endif
 			// Выходим из функции
 			return;
 		}
@@ -1136,8 +1205,19 @@ namespace driver {
 		 *
 		 */
 		if(key.size() > static_cast <size_t> (INT32_MAX)){
-			// Записываем ошибку в лог
-			log::print("Key size exceeds the limit of the cryptography library", log::flag_t::CRITICAL);
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("Key size exceeds the limit of the cryptography library", __PRETTY_FUNCTION__, {key.size(), buffer.size(), static_cast <uint16_t> (hash), static_cast <uint16_t> (format)}, log::flag_t::CRITICAL);
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем ошибку в лог
+				log::print("Key size exceeds the limit of the cryptography library", log::flag_t::CRITICAL);
+			#endif
 			// Выходим из функции
 			return;
 		}
@@ -1151,8 +1231,19 @@ namespace driver {
 		 *
 		 */
 		if(key.empty() && !buffer.empty()){
-			// Записываем ошибку в лог
-			log::print("Key of the signature is not set", log::flag_t::CRITICAL);
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("Key of the signature is not set", __PRETTY_FUNCTION__, {key.size(), buffer.size(), static_cast <uint16_t> (hash), static_cast <uint16_t> (format)}, log::flag_t::CRITICAL);
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем ошибку в лог
+				log::print("Key of the signature is not set", log::flag_t::CRITICAL);
+			#endif
 			// Выходим из функции
 			return;
 		}
@@ -1175,7 +1266,7 @@ namespace driver {
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						log::debug("Unsupported hash type", __PRETTY_FUNCTION__, {key.size(), buffer.size(), static_cast <uint16_t> (hash)}, log::flag_t::CRITICAL);
+						log::debug("Unsupported hash type", __PRETTY_FUNCTION__, {key.size(), buffer.size(), static_cast <uint16_t> (hash), static_cast <uint16_t> (format)}, log::flag_t::CRITICAL);
 					/**
 					 * Если режим отладки не включён
 					 */
@@ -1217,8 +1308,19 @@ namespace driver {
 				 *
 				 */
 				driver::wipe(result);
-				// Записываем ошибку в лог в лог
-				log::print("%s", log::flag_t::CRITICAL, error.what());
+				/**
+				 * Если включён режим отладки
+				 */
+				#if defined(DEBUG_MODE)
+					// Записываем ошибку в лог
+					log::debug("%s", __PRETTY_FUNCTION__, {key.size(), buffer.size(), static_cast <uint16_t> (hash), static_cast <uint16_t> (format)}, log::flag_t::CRITICAL, error.what());
+				/**
+				 * Если режим отладки не включён
+				 */
+				#else
+					// Записываем ошибку в лог в лог
+					log::print("%s", log::flag_t::CRITICAL, error.what());
+				#endif
 			}
 		}
 	}
@@ -1240,13 +1342,15 @@ namespace driver {
 	 *
 	 * @return       признак успешно выполненной работы
 	 */
-	static bool hash(const char * buffer, const size_t size, const crypto_t::cipher_t cipher, const crypto_t::event_t event, state_t & state, T & result) noexcept {
+	static __AWH_INLINE__ bool hash(const char * buffer, const size_t size, const crypto_t::cipher_t cipher, const crypto_t::event_t event, state_t & state, T & result) noexcept {
 		/**
-		 * Предел разрядности довода библиотеки криптографии отвергается явно:
-		 * приведение размера к знаковому 32-битному числу молча обрезало буфер,
-		 * и работа выдавала шифротекст части поданных данных за шифротекст всех
+		 * @brief Если размер данных превышает предел разрядности библиотеки криптографии
+		 *
+		 * @details Предел разрядности довода библиотеки криптографии отвергается явно:
+		 *          приведение размера к знаковому 32-битному числу молча обрезало буфер,
+		 *          и работа выдавала шифротекст части поданных данных за шифротекст всех.
+		 *
 		 */
-		// Если размер данных превышает предел разрядности библиотеки криптографии
 		if(size > static_cast <size_t> (INT32_MAX)){
 			/**
 			 * Если включён режим отладки
@@ -1265,11 +1369,13 @@ namespace driver {
 			return false;
 		}
 		/**
-		 * Пустое сообщение работой принимается: у него есть шифротекст - вектор
-		 * инициализации и имитовставка, - и разовая работа обязана выдать его так же,
-		 * как выдаёт потоковая
+		 * @brief Если буфер данных передан
+		 *
+		 * @details Пустое сообщение работой принимается: у него есть шифротекст - вектор
+		 *          инициализации и имитовставка, - и разовая работа обязана выдать его так же,
+		 *          как выдаёт потоковая.
+		 *
 		 */
-		// Если буфер данных передан
 		if((buffer != nullptr) || (size == 0)){
 			/**
 			 * Выполняем отлов ошибок
@@ -1284,11 +1390,13 @@ namespace driver {
 					// Если производится работы с BASE64
 					case static_cast <uint16_t> (crypto_t::cipher_t::BASE64): {
 						/**
-						 * Признак работы выводится и здесь: прежде ветвь BASE64 доходила
-						 * до общего успешного выхода при любом исходе, и негодный BASE64
-						 * был неотличим от разбора в пустоту
+						 * @brief Признак успешно выполненной работы
+						 *
+						 * @details Признак работы выводится и здесь: прежде ветвь BASE64 доходила
+						 *          до общего успешного выхода при любом исходе, и негодный BASE64
+						 *          был неотличим от разбора в пустоту.
+						 *
 						 */
-						// Признак успешно выполненной работы
 						bool success = false;
 						/**
 						 * Определяем событие кодирование или декодирование
@@ -1299,10 +1407,12 @@ namespace driver {
 								// Буфер текстового представления BASE64
 								string encoded;
 								/**
-								 * Пустое сообщение кодируется в пустоту: работы здесь нет
-								 * вовсе, и отказом это звать нельзя - договор пустого входа
+								 * @brief Если сообщение пусто либо кодирование выполнено
+								 *
+								 * @details Пустое сообщение кодируется в пустоту: работы здесь нет
+								 *          вовсе, и отказом это звать нельзя - договор пустого входа.
+								 *
 								 */
-								// Если сообщение пусто либо кодирование выполнено
 								if((size == 0) || nts::codec::encode(nts::view_t(reinterpret_cast <const uint8_t *> (buffer), size), encoded)){
 									// Переносим запись в буфер результата
 									result.assign(encoded.begin(), encoded.end());
@@ -1316,10 +1426,12 @@ namespace driver {
 								// Буфер двоичного содержания записи BASE64
 								vector <uint8_t> decoded;
 								/**
-								 * Пустая запись разбирается в пустоту: работы здесь нет
-								 * вовсе, и отказом это звать нельзя - договор пустого входа
+								 * @brief Если запись пуста либо декодирование выполнено
+								 *
+								 * @details Пустая запись разбирается в пустоту: работы здесь нет
+								 *          вовсе, и отказом это звать нельзя - договор пустого входа.
+								 *
 								 */
-								// Если запись пуста либо декодирование выполнено
 								if((size == 0) || nts::codec::decode(nts::view_t(reinterpret_cast <const uint8_t *> (buffer), size), decoded)){
 									// Переносим содержание в буфер результата
 									result.assign(decoded.begin(), decoded.end());
@@ -1338,10 +1450,10 @@ namespace driver {
 					case static_cast <uint16_t> (crypto_t::cipher_t::AES128):
 					// Если производится работы с AES192
 					case static_cast <uint16_t> (crypto_t::cipher_t::AES192):
-					// Если производится работа шифром «Кузнечик»
-					case static_cast <uint16_t> (crypto_t::cipher_t::KUZNECHIK):
 					// Если производится работы с AES256
-					case static_cast <uint16_t> (crypto_t::cipher_t::AES256): {
+					case static_cast <uint16_t> (crypto_t::cipher_t::AES256):
+					// Если производится работа шифром «Кузнечик»
+					case static_cast <uint16_t> (crypto_t::cipher_t::KUZNECHIK): {
 						// Режим потока по режиму блочного шифрования
 						const nts::cipher::regime_t regime = ((state.mode == crypto_t::mode_t::GCM) ? nts::cipher::regime_t::GCM : nts::cipher::regime_t::FEEDBACK);
 						// Направление потока по событию
@@ -1350,17 +1462,19 @@ namespace driver {
 						const bool tampered = ((event == crypto_t::event_t::DECODE) && (state.mode == crypto_t::mode_t::GCM));
 						// Если поток шифрования не заведён (разовая работа)
 						if(!state.stream.ready()){
-							// Локальная поточная обёртка разовой работы
-							nts::cipher::Stream once;
 							// Буфер выхода разовой работы
 							vector <uint8_t> out;
+							// Локальная поточная обёртка разовой работы
+							nts::cipher::Stream once;
 							/**
-							 * Разовая работа заводит локальный поток и прогоняет через него
-							 * весь буфер: вектор инициализации при зашифровании вырабатывается
-							 * из энтропии и уходит первым в выход, при расшифровании копится
-							 * из головы; имитовставку GCM обёртка ведёт сама
+							 * @brief Заводим локальный поток разовой работы
+							 *
+							 * @details Разовая работа заводит локальный поток и прогоняет через него
+							 *          весь буфер: вектор инициализации при зашифровании вырабатывается
+							 *          из энтропии и уходит первым в выход, при расшифровании копится
+							 *          из головы; имитовставку GCM обёртка ведёт сама.
+							 *
 							 */
-							// Заводим локальный поток разовой работы
 							if(!once.start(direction, state.block(), regime)){
 								// Затираем и очищаем выходной буфер
 								wipe(result);
@@ -1427,11 +1541,13 @@ namespace driver {
 							// Очищаем выходной буфер
 							result.clear();
 							/**
-							 * Направление работы сверяется с тем, на которое заведён поток:
-							 * поток, заведённый на шифрование, расшифровать не может, и
-							 * расшифровка поверх него молча шифровала бы ещё раз
+							 * @brief Если направление работы не совпадает с направлением потока
+							 *
+							 * @details Направление работы сверяется с тем, на которое заведён поток:
+							 *          поток, заведённый на шифрование, расшифровать не может, и
+							 *          расшифровка поверх него молча шифровала бы ещё раз.
+							 *
 							 */
-							// Если направление работы не совпадает с направлением потока
 							if(state.event != event){
 								/**
 								 * Если включён режим отладки
@@ -1452,20 +1568,24 @@ namespace driver {
 							// Буфер выхода порции потока
 							vector <uint8_t> out;
 							/**
-							 * Порция подаётся в поточную обёртку: вектор инициализации и
-							 * удерживаемый хвост имитовставки GCM обёртка ведёт сама,
-							 * пустая выдача - законный успех
+							 * @brief Подаём порцию в поточную обёртку
+							 *
+							 * @details Порция подаётся в поточную обёртку: вектор инициализации и
+							 *          удерживаемый хвост имитовставки GCM обёртка ведёт сама,
+							 *          пустая выдача - законный успех.
+							 *
 							 */
-							// Подаём порцию в поточную обёртку
 							if(!state.stream.update(nts::view_t(reinterpret_cast <const uint8_t *> (buffer), size), out)){
 								// Затираем и очищаем выходной буфер
 								wipe(result);
 								/**
-								 * Стейт сбрасывается: часть потока обёрткой уже поглощена,
-								 * и продолжать работу поверх неё нельзя - поток разошёлся бы
-								 * с шифротекстом безвозвратно
+								 * @brief Выполняем сброс стейта шифрования
+								 *
+								 * @details Стейт сбрасывается: часть потока обёрткой уже поглощена,
+								 *          и продолжать работу поверх неё нельзя - поток разошёлся бы
+								 *          с шифротекстом безвозвратно.
+								 *
 								 */
-								// Выполняем сброс стейта шифрования
 								state.reset();
 								/**
 								 * Если включён режим отладки
@@ -1490,12 +1610,6 @@ namespace driver {
 					// Если тип шифрования не установлен либо разбору не знаком
 					default: {
 						/**
-						 * Тип шифрования, разбору не знакомый, отвергается явно: прежде
-						 * отбор шёл по младшему октету значения, а разрядность AES256 в него
-						 * не умещается - его метка совпадала с меткой незаданного шифрования,
-						 * и работа без шифрования уходила в ветвь AES
-						 */
-						/**
 						 * Если включён режим отладки
 						 */
 						#if defined(DEBUG_MODE)
@@ -1517,16 +1631,18 @@ namespace driver {
 			 */
 			} catch(const exception & error) {
 				/**
-				 * Стейт сбрасывается наравне с прочими отказами потокового пути (4.6):
-				 * сбой отведения памяти мог застать поток посреди работы - с частью
-				 * порции, уже поглощённой контекстом, либо с испорченным удерживаемым
-				 * хвостом, - и следующая порция разошлась бы с шифротекстом.
+				 * @brief Затираем и очищаем блок с результатом
 				 *
-				 * Сбрасывается он лишь при работе с симметричным ключом: работа с
-				 * BASE64 стейта не касается вовсе, и сбой её сносил бы заведённый
-				 * поток заодно - при том, что поток этот к сбою отношения не имеет
+				 * @details Стейт сбрасывается наравне с прочими отказами потокового пути (4.6):
+				 *          сбой отведения памяти мог застать поток посреди работы - с частью
+				 *          порции, уже поглощённой контекстом, либо с испорченным удерживаемым
+				 *          хвостом, - и следующая порция разошлась бы с шифротекстом.
+				 *
+				 * @details Сбрасывается он лишь при работе с симметричным ключом: работа с
+				 *          BASE64 стейта не касается вовсе, и сбой её сносил бы заведённый
+				 *          поток заодно - при том, что поток этот к сбою отношения не имеет.
+				 *
 				 */
-				// Затираем и очищаем блок с результатом
 				wipe(result);
 				/**
 				 * Определяем тип шифрования
@@ -1536,10 +1652,10 @@ namespace driver {
 					case static_cast <uint16_t> (crypto_t::cipher_t::AES128):
 					// Если производится работы с AES192
 					case static_cast <uint16_t> (crypto_t::cipher_t::AES192):
-					// Если производится работа шифром «Кузнечик»
-					case static_cast <uint16_t> (crypto_t::cipher_t::KUZNECHIK):
 					// Если производится работы с AES256
-					case static_cast <uint16_t> (crypto_t::cipher_t::AES256): {
+					case static_cast <uint16_t> (crypto_t::cipher_t::AES256):
+					// Если производится работа шифром «Кузнечик»
+					case static_cast <uint16_t> (crypto_t::cipher_t::KUZNECHIK): {
 						// Если поток шифрования заведён
 						if(state.stream.ready())
 							// Выполняем сброс стейта шифрования
@@ -1581,13 +1697,13 @@ namespace driver {
 		 *          оказаться файл пустой либо недописанный - переименование прошло, а
 		 *          содержимое ещё лежало в кэше системы. Доводятся оба: сам файл прежде
 		 *          переименования и каталог после - имя в каталоге хранится наравне с
-		 *          содержимым и своего доведения требует
+		 *          содержимым и своего доведения требует.
 		 *
 		 * @param path путь к файлу, чей каталог доводится
 		 * @return     признак доведения записи каталога
 		 *
 		 */
-		static bool settled(const string & path) noexcept {
+		static __AWH_INLINE__ bool settled(const string & path) noexcept {
 			// Выполняем поиск конца имени каталога
 			const size_t pos = path.rfind('/');
 			// Получаем имя каталога, в котором лежит файл
@@ -1615,7 +1731,7 @@ namespace driver {
 	 * @return     признак успешности чтения файла
 	 *
 	 */
-	static bool read(const string & path, string & text) noexcept {
+	static __AWH_INLINE__ bool read(const string & path, string & text) noexcept {
 		// Очищаем строку содержимого
 		text.clear();
 		// Файл для чтения
@@ -1625,7 +1741,7 @@ namespace driver {
 		 */
 		#if defined(_WIN32) || defined(_WIN64)
 			// Открываем файл
-			file = ::_wfopen(awh::fmk::convert(path).c_str(), L"rb");
+			file = ::_wfopen(fmk::convert(path).c_str(), L"rb");
 		/**
 		 * Для других операционных систем
 		 */
@@ -1657,7 +1773,6 @@ namespace driver {
 		// Выводим признак отказа чтения
 		return false;
 	}
-
 	/**
 	 * @brief Функция оглашения разрядности ввозимого ключа RSA
 	 *
@@ -1670,13 +1785,13 @@ namespace driver {
 	 *          принадлежит не модулю, а тому, кто ключ подаёт.
 	 *
 	 *          Прежде того ключ вводился молча, и слабость его наружу ничем не
-	 *          выказывалась. Порог оглашения задан меткой сборки и потому переменен
+	 *          выказывалась. Порог оглашения задан меткой сборки и потому переменен.
 	 *
 	 * @param bits разрядность ввозимого ключа RSA
 	 * @param type род ввозимого ключа
 	 *
 	 */
-	static void strength(const size_t bits, const crypto_t::key_type_t type) noexcept {
+	static __AWH_INLINE__ void strength(const size_t bits, const crypto_t::key_type_t type) noexcept {
 		// Если разрядность ключа порога достигает
 		if(bits >= static_cast <size_t> (AWH_CRYPTO_RSA_BITS))
 			// Выходим из функции
@@ -1688,7 +1803,7 @@ namespace driver {
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем предупреждение в лог
-				log::debug("Private key size %zu bits is below the recommended limit", __PRETTY_FUNCTION__, {bits}, log::flag_t::WARNING, bits);
+				log::debug("Private key size %zu bits is below the recommended limit", __PRETTY_FUNCTION__, {bits, static_cast <uint16_t> (type)}, log::flag_t::WARNING, bits);
 			/**
 			 * Если режим отладки не включён
 			 */
@@ -1704,7 +1819,7 @@ namespace driver {
 		 */
 		#if defined(DEBUG_MODE)
 			// Записываем предупреждение в лог
-			log::debug("Public key size %zu bits is below the recommended limit", __PRETTY_FUNCTION__, {bits}, log::flag_t::WARNING, bits);
+			log::debug("Public key size %zu bits is below the recommended limit", __PRETTY_FUNCTION__, {bits, static_cast <uint16_t> (type)}, log::flag_t::WARNING, bits);
 		/**
 		 * Если режим отладки не включён
 		 */
@@ -1725,7 +1840,7 @@ namespace driver {
 	 * @return       результат инициализации
 	 *
 	 */
-	static bool cipher(const crypto_t::cipher_t cipher, const crypto_t::mode_t mode, const crypto_t::hash_t hash, const bytes_t & pass, const bytes_t & salt, const uint32_t rounds, state_t & state) noexcept {
+	static __AWH_INLINE__ bool cipher(const crypto_t::cipher_t cipher, const crypto_t::mode_t mode, const crypto_t::hash_t hash, const bytes_t & pass, const bytes_t & salt, const uint32_t rounds, state_t & state) noexcept {
 		// Переменная результата
 		bool result = false;
 		// Если пароль для шифрования не пустой
@@ -1752,25 +1867,25 @@ namespace driver {
 				 */
 				switch(static_cast <uint16_t> (cipher)){
 					// Устанавливаем шифрование в 128
-					case static_cast <uint16_t> (crypto_t::cipher_t::AES128): {
+					case static_cast <uint16_t> (crypto_t::cipher_t::AES128):
 						// Устанавливаем размер массива KEY
 						state.key.resize(16, 0);
-					} break;
+					break;
 					// Устанавливаем шифрование в 192
-					case static_cast <uint16_t> (crypto_t::cipher_t::AES192): {
+					case static_cast <uint16_t> (crypto_t::cipher_t::AES192):
 						// Устанавливаем размер массива KEY
 						state.key.resize(24, 0);
-					} break;
+					break;
 					// Устанавливаем шифрование в 256
-					case static_cast <uint16_t> (crypto_t::cipher_t::AES256): {
+					case static_cast <uint16_t> (crypto_t::cipher_t::AES256):
 						// Устанавливаем размер массива KEY
 						state.key.resize(32, 0);
-					} break;
+					break;
 					// Устанавливаем шифр «Кузнечик» по ГОСТ Р 34.12-2015
-					case static_cast <uint16_t> (crypto_t::cipher_t::KUZNECHIK): {
+					case static_cast <uint16_t> (crypto_t::cipher_t::KUZNECHIK):
 						// Устанавливаем размер массива KEY
 						state.key.resize(32, 0);
-					} break;
+					break;
 					// Если ничего не выбрано
 					default: {
 						/**
@@ -1778,7 +1893,7 @@ namespace driver {
 						 */
 						#if defined(DEBUG_MODE)
 							// Записываем ошибку в лог
-							log::debug("Unsupported cipher type", __PRETTY_FUNCTION__, {static_cast <uint16_t> (cipher), static_cast <uint16_t> (hash), rounds}, log::flag_t::CRITICAL);
+							log::debug("Unsupported cipher type", __PRETTY_FUNCTION__, {static_cast <uint16_t> (cipher), static_cast <uint16_t> (mode), static_cast <uint16_t> (hash), rounds}, log::flag_t::CRITICAL);
 						/**
 						 * Если режим отладки не включён
 						 */
@@ -1818,7 +1933,7 @@ namespace driver {
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						log::debug("Block cipher mode is not set or is unsupported", __PRETTY_FUNCTION__, {static_cast <uint16_t> (cipher), static_cast <uint16_t> (hash), rounds}, log::flag_t::CRITICAL);
+						log::debug("Block cipher mode is not set or is unsupported", __PRETTY_FUNCTION__, {static_cast <uint16_t> (cipher), static_cast <uint16_t> (mode), static_cast <uint16_t> (hash), rounds}, log::flag_t::CRITICAL);
 					/**
 					 * Если режим отладки не включён
 					 */
@@ -1846,7 +1961,7 @@ namespace driver {
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						log::debug("Unsupported hash type", __PRETTY_FUNCTION__, {static_cast <uint16_t> (cipher), static_cast <uint16_t> (hash), rounds}, log::flag_t::CRITICAL);
+						log::debug("Unsupported hash type", __PRETTY_FUNCTION__, {static_cast <uint16_t> (cipher), static_cast <uint16_t> (mode), static_cast <uint16_t> (hash), rounds}, log::flag_t::CRITICAL);
 					/**
 					 * Если режим отладки не включён
 					 */
@@ -1888,7 +2003,7 @@ namespace driver {
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						log::debug("Password or salt size exceeds the limit of the cryptography library", __PRETTY_FUNCTION__, {static_cast <uint16_t> (cipher), static_cast <uint16_t> (hash), rounds}, log::flag_t::CRITICAL);
+						log::debug("Password or salt size exceeds the limit of the cryptography library", __PRETTY_FUNCTION__, {static_cast <uint16_t> (cipher), static_cast <uint16_t> (mode), static_cast <uint16_t> (hash), rounds}, log::flag_t::CRITICAL);
 					/**
 					 * Если режим отладки не включён
 					 */
@@ -1923,7 +2038,7 @@ namespace driver {
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем предупреждение в лог
-						log::debug("Key derivation without a salt is vulnerable to precomputed tables", __PRETTY_FUNCTION__, {static_cast <uint16_t> (cipher), static_cast <uint16_t> (hash), rounds}, log::flag_t::WARNING);
+						log::debug("Key derivation without a salt is vulnerable to precomputed tables", __PRETTY_FUNCTION__, {static_cast <uint16_t> (cipher), static_cast <uint16_t> (mode), static_cast <uint16_t> (hash), rounds}, log::flag_t::WARNING);
 					/**
 					 * Если режим отладки не включён
 					 */
@@ -1955,7 +2070,7 @@ namespace driver {
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						log::debug("Generate key and IV failed", __PRETTY_FUNCTION__, {static_cast <uint16_t> (cipher), static_cast <uint16_t> (hash), rounds}, log::flag_t::CRITICAL);
+						log::debug("Generate key and IV failed", __PRETTY_FUNCTION__, {static_cast <uint16_t> (cipher), static_cast <uint16_t> (mode), static_cast <uint16_t> (hash), rounds}, log::flag_t::CRITICAL);
 					/**
 					 * Если режим отладки не включён
 					 */
@@ -1973,10 +2088,10 @@ namespace driver {
 					else result = state.aes.key(nts::view_t(state.key.data(), state.key.size()));
 					// Устанавливаем тип хэш-суммы в стейт
 					state.hash = hash;
-					// Устанавливаем тип шифрования в стейт
-					state.cipher = cipher;
 					// Устанавливаем режим блочного шифрования в стейт
 					state.mode = mode;
+					// Устанавливаем тип шифрования в стейт
+					state.cipher = cipher;
 					// Устанавливаем количество итераций вывода ключа в стейт
 					state.rounds = rounds;
 				}
@@ -2000,7 +2115,7 @@ namespace driver {
 				 */
 				#if defined(DEBUG_MODE)
 					// Записываем ошибку в лог
-					log::debug("%s", __PRETTY_FUNCTION__, {static_cast <uint16_t> (cipher), static_cast <uint16_t> (hash), rounds}, log::flag_t::CRITICAL, error.what());
+					log::debug("%s", __PRETTY_FUNCTION__, {static_cast <uint16_t> (cipher), static_cast <uint16_t> (mode), static_cast <uint16_t> (hash), rounds}, log::flag_t::CRITICAL, error.what());
 				/**
 				 * Если режим отладки не включён
 				 */
@@ -2069,13 +2184,15 @@ void awh::Crypto::roundAES(const uint32_t round) noexcept {
 	 */
 	try {
 		/**
-		 * Негодное количество итераций отвергается здесь, а не в глубине вывода
-		 * ключа: оттуда пришёл бы отказ OpenSSL без указания на настоящую причину.
-		 * Отвергается и превышение предела разрядности: количество приводится к
-		 * знаковому 32-битному числу, и большее обращалось бы в отрицательное -
-		 * работа думала бы, что задала перебору цену, а задала бы отказ
+		 * @brief Если количество итераций не задано либо предел разрядности превышает
+		 *
+		 * @details Негодное количество итераций отвергается здесь, а не в глубине вывода
+		 *          ключа: оттуда пришёл бы отказ OpenSSL без указания на настоящую причину.
+		 *          Отвергается и превышение предела разрядности: количество приводится к
+		 *          знаковому 32-битному числу, и большее обращалось бы в отрицательное -
+		 *          работа думала бы, что задала перебору цену, а задала бы отказ.
+		 *
 		 */
-		// Если количество итераций не задано либо предел разрядности превышает
 		if((round == 0) || (round > static_cast <uint32_t> (INT32_MAX))){
 			/**
 			 * Если включён режим отладки
@@ -2132,19 +2249,21 @@ void awh::Crypto::salt(string_view salt) noexcept {
 	 */
 	try {
 		/**
-		 * Предел разрядности довода библиотеки криптографии отвергается на самом
-		 * установщике наравне с паролем защиты ключа (5.13): длина приводится к
-		 * знаковому 32-битному числу при выводе ключа, и отказ, случись он там,
-		 * пришёл бы много позже самой ошибки вызывающего
+		 * @brief Если длина соли вывода ключа превышает предел разрядности библиотеки криптографии
+		 *
+		 * @details Предел разрядности довода библиотеки криптографии отвергается на самом
+		 *          установщике наравне с паролем защиты ключа (5.13): длина приводится к
+		 *          знаковому 32-битному числу при выводе ключа, и отказ, случись он там,
+		 *          пришёл бы много позже самой ошибки вызывающего.
+		 *
 		 */
-		// Если длина соли вывода ключа превышает предел разрядности библиотеки криптографии
 		if(salt.size() > static_cast <size_t> (INT32_MAX)){
 			/**
 			 * Если включён режим отладки
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в лог
-				log::debug("Salt size exceeds the limit of the cryptography library", __PRETTY_FUNCTION__, {salt.size()}, log::flag_t::CRITICAL);
+				log::debug("Salt size exceeds the limit of the cryptography library", __PRETTY_FUNCTION__, {salt}, log::flag_t::CRITICAL);
 			/**
 			 * Если режим отладки не включён
 			 */
@@ -2156,32 +2275,38 @@ void awh::Crypto::salt(string_view salt) noexcept {
 			return;
 		}
 		/**
-		 * Новое значение собирается прежде правки объекта, а не поверх затёртого:
-		 * присвоение отводит память и потому способно отказать, а к поре отказа
-		 * прежнее значение было уже погашено и стейт ещё не сброшен. Объект оставался
-		 * с нулями в поле и с прежним выведенным ключом в стейте, и следующий вывод
-		 * ключа пошёл бы от нулей, никому о том не сообщив
+		 * @brief Собираем новое значение прежде правки объекта
+		 *
+		 * @details Новое значение собирается прежде правки объекта, а не поверх затёртого:
+		 *          присвоение отводит память и потому способно отказать, а к поре отказа
+		 *          прежнее значение было уже погашено и стейт ещё не сброшен. Объект оставался
+		 *          с нулями в поле и с прежним выведенным ключом в стейте, и следующий вывод
+		 *          ключа пошёл бы от нулей, никому о том не сообщив.
+		 *
 		 */
-		// Собираем новое значение прежде правки объекта
 		bytes_t value(reinterpret_cast <const uint8_t *> (salt.data()), reinterpret_cast <const uint8_t *> (salt.data()) + salt.size());
 		// Сбрасываем стейт шифрования
 		this->_params.state->reset();
 		/**
-		 * Прежняя соль вывода ключа затирается: строка стандартной библиотеки при записи
-		 * поверх содержимое не гасит, и прежнее значение оставалось лежать в памяти
-		 * до тех пор, покуда её не выдадут кому-то ещё. Гасится вся ёмкость, а не
-		 * длина: короткое значение поверх длинного оставило бы хвост прежнего
+		 * @brief Выполняем затирание прежнего значения
+		 *
+		 * @details Прежняя соль вывода ключа затирается: строка стандартной библиотеки при записи
+		 *          поверх содержимое не гасит, и прежнее значение оставалось лежать в памяти
+		 *          до тех пор, покуда её не выдадут кому-то ещё. Гасится вся ёмкость, а не
+		 *          длина: короткое значение поверх длинного оставило бы хвост прежнего.
+		 *
 		 */
-		// Выполняем затирание прежнего значения
 		secret::erase(this->_params.salt);
 		/**
-		 * Перенос отведения памяти не требует и отказать не может, поэтому объект
-		 * правится им одним. Собранное значение затирается следом по всей его ёмкости,
-		 * а не по длине: короткие строки лежат внутри самого объекта строки, и перенос
-		 * оттуда их не убирает, а длину при этом обнуляет - затирание по длине не
-		 * тронуло бы ничего
+		 * @brief Переносим собранное значение
+		 *
+		 * @details Перенос отведения памяти не требует и отказать не может, поэтому объект
+		 *          правится им одним. Собранное значение затирается следом по всей его ёмкости,
+		 *          а не по длине: короткие строки лежат внутри самого объекта строки, и перенос
+		 *          оттуда их не убирает, а длину при этом обнуляет - затирание по длине не
+		 *          тронуло бы ничего.
+		 *
 		 */
-		// Переносим собранное значение
 		this->_params.salt = ::move(value);
 		// Выполняем затирание собранного значения
 		secret::erase(value);
@@ -2194,7 +2319,7 @@ void awh::Crypto::salt(string_view salt) noexcept {
 		 */
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {salt.size()}, log::flag_t::CRITICAL, error.what());
+			log::debug("%s", __PRETTY_FUNCTION__, {salt}, log::flag_t::CRITICAL, error.what());
 		/**
 		 * Если режим отладки не включён
 		 */
@@ -2220,19 +2345,21 @@ void awh::Crypto::password(string_view password) noexcept {
 	 */
 	try {
 		/**
-		 * Предел разрядности довода библиотеки криптографии отвергается на самом
-		 * установщике наравне с паролем защиты ключа (5.13): длина приводится к
-		 * знаковому 32-битному числу при выводе ключа, и отказ, случись он там,
-		 * пришёл бы много позже самой ошибки вызывающего
+		 * @brief Если длина пароля шифрования превышает предел разрядности библиотеки криптографии
+		 *
+		 * @details Предел разрядности довода библиотеки криптографии отвергается на самом
+		 *          установщике наравне с паролем защиты ключа (5.13): длина приводится к
+		 *          знаковому 32-битному числу при выводе ключа, и отказ, случись он там,
+		 *          пришёл бы много позже самой ошибки вызывающего.
+		 *
 		 */
-		// Если длина пароля шифрования превышает предел разрядности библиотеки криптографии
 		if(password.size() > static_cast <size_t> (INT32_MAX)){
 			/**
 			 * Если включён режим отладки
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в лог
-				log::debug("Password size exceeds the limit of the cryptography library", __PRETTY_FUNCTION__, {password.size()}, log::flag_t::CRITICAL);
+				log::debug("Password size exceeds the limit of the cryptography library", __PRETTY_FUNCTION__, {password}, log::flag_t::CRITICAL);
 			/**
 			 * Если режим отладки не включён
 			 */
@@ -2244,32 +2371,38 @@ void awh::Crypto::password(string_view password) noexcept {
 			return;
 		}
 		/**
-		 * Новое значение собирается прежде правки объекта, а не поверх затёртого:
-		 * присвоение отводит память и потому способно отказать, а к поре отказа
-		 * прежнее значение было уже погашено и стейт ещё не сброшен. Объект оставался
-		 * с нулями в поле и с прежним выведенным ключом в стейте, и следующий вывод
-		 * ключа пошёл бы от нулей, никому о том не сообщив
+		 * @brief Собираем новое значение прежде правки объекта
+		 *
+		 * @details Новое значение собирается прежде правки объекта, а не поверх затёртого:
+		 *          присвоение отводит память и потому способно отказать, а к поре отказа
+		 *          прежнее значение было уже погашено и стейт ещё не сброшен. Объект оставался
+		 *          с нулями в поле и с прежним выведенным ключом в стейте, и следующий вывод
+		 *          ключа пошёл бы от нулей, никому о том не сообщив.
+		 *
 		 */
-		// Собираем новое значение прежде правки объекта
 		bytes_t value(reinterpret_cast <const uint8_t *> (password.data()), reinterpret_cast <const uint8_t *> (password.data()) + password.size());
 		// Сбрасываем стейт шифрования
 		this->_params.state->reset();
 		/**
-		 * Прежний пароль шифрования затирается: строка стандартной библиотеки при записи
-		 * поверх содержимое не гасит, и прежнее значение оставалось лежать в памяти
-		 * до тех пор, покуда её не выдадут кому-то ещё. Гасится вся ёмкость, а не
-		 * длина: короткое значение поверх длинного оставило бы хвост прежнего
+		 * @brief Выполняем затирание прежнего значения
+		 *
+		 * @details Прежний пароль шифрования затирается: строка стандартной библиотеки при записи
+		 *          поверх содержимое не гасит, и прежнее значение оставалось лежать в памяти
+		 *          до тех пор, покуда её не выдадут кому-то ещё. Гасится вся ёмкость, а не
+		 *          длина: короткое значение поверх длинного оставило бы хвост прежнего.
+		 *
 		 */
-		// Выполняем затирание прежнего значения
 		secret::erase(this->_params.password);
 		/**
-		 * Перенос отведения памяти не требует и отказать не может, поэтому объект
-		 * правится им одним. Собранное значение затирается следом по всей его ёмкости,
-		 * а не по длине: короткие строки лежат внутри самого объекта строки, и перенос
-		 * оттуда их не убирает, а длину при этом обнуляет - затирание по длине не
-		 * тронуло бы ничего
+		 * @brief Переносим собранное значение
+		 *
+		 * @details Перенос отведения памяти не требует и отказать не может, поэтому объект
+		 *          правится им одним. Собранное значение затирается следом по всей его ёмкости,
+		 *          а не по длине: короткие строки лежат внутри самого объекта строки, и перенос
+		 *          оттуда их не убирает, а длину при этом обнуляет - затирание по длине не
+		 *          тронуло бы ничего.
+		 *
 		 */
-		// Переносим собранное значение
 		this->_params.password = ::move(value);
 		// Выполняем затирание собранного значения
 		secret::erase(value);
@@ -2282,7 +2415,7 @@ void awh::Crypto::password(string_view password) noexcept {
 		 */
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {password.size()}, log::flag_t::CRITICAL, error.what());
+			log::debug("%s", __PRETTY_FUNCTION__, {password}, log::flag_t::CRITICAL, error.what());
 		/**
 		 * Если режим отладки не включён
 		 */
@@ -2376,25 +2509,27 @@ void awh::Crypto::passwordRSA(string_view password) noexcept {
 		// Выходим из метода
 		return;
 	/**
-	 * Предел выдачи пароля отвергается установкой: пароль длиннее защитил бы ключ
-	 * целиком, а обратно подавался бы обрезанным - и ключ, только что выписанный,
-	 * тем же объектом не открывался. Установка отвергается, а прежний пароль
-	 * сохраняется: объектом и дальше открываются ключи, им защищённые
+	 * @brief Если длина пароля защиты приватного ключа предел выдачи превышает
+	 *
+	 * @details Предел выдачи пароля отвергается установкой: пароль длиннее защитил бы ключ
+	 *          целиком, а обратно подавался бы обрезанным - и ключ, только что выписанный,
+	 *          тем же объектом не открывался. Установка отвергается, а прежний пароль
+	 *          сохраняется: объектом и дальше открываются ключи, им защищённые.
+	 *
 	 */
-	// Если длина пароля защиты приватного ключа предел выдачи превышает
 	if(password.size() > static_cast <size_t> (1024)){
 		/**
 		 * Если включён режим отладки
 		 */
 		#if defined(DEBUG_MODE)
-		// Записываем ошибку в лог
-		log::debug("Private key password size exceeds the limit of the cryptography library", __PRETTY_FUNCTION__, {password.size()}, log::flag_t::CRITICAL);
+			// Записываем ошибку в лог
+			log::debug("Private key password size exceeds the limit of the cryptography library", __PRETTY_FUNCTION__, {password}, log::flag_t::CRITICAL);
 		/**
 		 * Если режим отладки не включён
 		 */
 		#else
-		// Записываем ошибку в лог
-		log::print("Private key password size exceeds the limit of the cryptography library", log::flag_t::CRITICAL);
+			// Записываем ошибку в лог
+			log::print("Private key password size exceeds the limit of the cryptography library", log::flag_t::CRITICAL);
 		#endif
 		// Выходим из метода
 		return;
@@ -2404,31 +2539,37 @@ void awh::Crypto::passwordRSA(string_view password) noexcept {
 	 */
 	try {
 		/**
-		 * Новое значение собирается прежде правки объекта, а не поверх затёртого:
-		 * присвоение отводит память и потому способно отказать, а к поре отказа
-		 * прежнее значение было уже погашено. Объект оставался с нулями в поле, и
-		 * следующая выдача ключа защитила бы его нулевым паролем, никому о том не
-		 * сообщив. Стейт AES этот пароль не трогает вовсе и сбрасывать его незачем -
-		 * тем и отличается порядок здесь от порядка у пароля шифрования данных (3.9)
+		 * @brief Собираем новое значение прежде правки объекта
+		 *
+		 * @details Новое значение собирается прежде правки объекта, а не поверх затёртого:
+		 *          присвоение отводит память и потому способно отказать, а к поре отказа
+		 *          прежнее значение было уже погашено. Объект оставался с нулями в поле, и
+		 *          следующая выдача ключа защитила бы его нулевым паролем, никому о том не
+		 *          сообщив. Стейт AES этот пароль не трогает вовсе и сбрасывать его незачем -
+		 *          тем и отличается порядок здесь от порядка у пароля шифрования данных (3.9).
+		 *
 		 */
-		// Собираем новое значение прежде правки объекта
 		bytes_t value(reinterpret_cast <const uint8_t *> (password.data()), reinterpret_cast <const uint8_t *> (password.data()) + password.size());
 		/**
-		 * Прежний пароль защиты приватного ключа затирается: строка стандартной библиотеки при записи
-		 * поверх содержимое не гасит, и прежнее значение оставалось лежать в памяти
-		 * до тех пор, покуда её не выдадут кому-то ещё. Гасится вся ёмкость, а не
-		 * длина: короткое значение поверх длинного оставило бы хвост прежнего
+		 * @brief Выполняем затирание прежнего значения
+		 *
+		 * @details Прежний пароль защиты приватного ключа затирается: строка стандартной библиотеки при записи
+		 *          поверх содержимое не гасит, и прежнее значение оставалось лежать в памяти
+		 *          до тех пор, покуда её не выдадут кому-то ещё. Гасится вся ёмкость, а не
+		 *          длина: короткое значение поверх длинного оставило бы хвост прежнего.
+		 *
 		 */
-		// Выполняем затирание прежнего значения
 		secret::erase(this->_params.passwordRSA);
 		/**
-		 * Перенос отведения памяти не требует и отказать не может, поэтому объект
-		 * правится им одним. Собранное значение затирается следом по всей его ёмкости,
-		 * а не по длине: короткие строки лежат внутри самого объекта строки, и перенос
-		 * оттуда их не убирает, а длину при этом обнуляет - затирание по длине не
-		 * тронуло бы ничего
+		 * @brief Переносим собранное значение
+		 *
+		 * @details Перенос отведения памяти не требует и отказать не может, поэтому объект
+		 *          правится им одним. Собранное значение затирается следом по всей его ёмкости,
+		 *          а не по длине: короткие строки лежат внутри самого объекта строки, и перенос
+		 *          оттуда их не убирает, а длину при этом обнуляет - затирание по длине не
+		 *          тронуло бы ничего.
+		 *
 		 */
-		// Переносим собранное значение
 		this->_params.passwordRSA = ::move(value);
 		// Выполняем затирание собранного значения
 		secret::erase(value);
@@ -2441,7 +2582,7 @@ void awh::Crypto::passwordRSA(string_view password) noexcept {
 		 */
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL, error.what());
+			log::debug("%s", __PRETTY_FUNCTION__, {password}, log::flag_t::CRITICAL, error.what());
 		/**
 		 * Если режим отладки не включён
 		 */
@@ -2504,7 +2645,8 @@ auto awh::Crypto::hash(string_view buffer, const hash_t hash, const format_t for
 					"Hashing of the text of %zu octets could not be performed",
 					__PRETTY_FUNCTION__, {
 						buffer.size(),
-						static_cast <uint16_t> (hash)
+						static_cast <uint16_t> (hash),
+						static_cast <uint16_t> (format)
 					}, log::flag_t::WARNING,
 					buffer.size()
 				);
@@ -2574,7 +2716,8 @@ auto awh::Crypto::hash(const B & buffer, const hash_t hash, const format_t forma
 					"Hashing of the text of %zu octets could not be performed",
 					__PRETTY_FUNCTION__, {
 						buffer.size(),
-						static_cast <uint16_t> (hash)
+						static_cast <uint16_t> (hash),
+						static_cast <uint16_t> (format)
 					}, log::flag_t::WARNING,
 					buffer.size()
 				);
@@ -2673,9 +2816,9 @@ auto awh::Crypto::hmac(string_view key, string_view buffer, const hash_t hash, c
 				log::debug(
 					"Hashing of the text of %zu octets with the key of %zu octets could not be performed",
 					__PRETTY_FUNCTION__, {
-						key.size(),
-						buffer.size(),
-						static_cast <uint16_t> (hash)
+						key, buffer,
+						static_cast <uint16_t> (hash),
+						static_cast <uint16_t> (format)
 					}, log::flag_t::WARNING,
 					buffer.size(),
 					key.size()
@@ -2746,9 +2889,9 @@ auto awh::Crypto::hmac(const string & key, string_view buffer, const hash_t hash
 				log::debug(
 					"Hashing of the text of %zu octets with the key of %zu octets could not be performed",
 					__PRETTY_FUNCTION__, {
-						key.size(),
-						buffer.size(),
-						static_cast <uint16_t> (hash)
+						key, buffer,
+						static_cast <uint16_t> (hash),
+						static_cast <uint16_t> (format)
 					}, log::flag_t::WARNING,
 					buffer.size(),
 					key.size()
@@ -2820,9 +2963,9 @@ auto awh::Crypto::hmac(string_view key, const B & buffer, const hash_t hash, con
 				log::debug(
 					"Hashing of the text of %zu octets with the key of %zu octets could not be performed",
 					__PRETTY_FUNCTION__, {
-						key.size(),
-						buffer.size(),
-						static_cast <uint16_t> (hash)
+						key, buffer.size(),
+						static_cast <uint16_t> (hash),
+						static_cast <uint16_t> (format)
 					}, log::flag_t::WARNING,
 					buffer.size(),
 					key.size()
@@ -2924,9 +3067,9 @@ auto awh::Crypto::hmac(const string & key, const B & buffer, const hash_t hash, 
 				log::debug(
 					"Hashing of the text of %zu octets with the key of %zu octets could not be performed",
 					__PRETTY_FUNCTION__, {
-						key.size(),
-						buffer.size(),
-						static_cast <uint16_t> (hash)
+						key, buffer.size(),
+						static_cast <uint16_t> (hash),
+						static_cast <uint16_t> (format)
 					}, log::flag_t::WARNING,
 					buffer.size(),
 					key.size()
@@ -3015,11 +3158,13 @@ bool awh::Crypto::finalize(T & buffer) noexcept {
 	// Переменная результата
 	bool result = false;
 	/**
-	 * Размер поданного буфера запоминается до всякой работы: завершение буфер
-	 * лишь дополняет (4.34), и при отказе трогать оно вправе только то, что само
-	 * же и дописало
+	 * @brief Размер поданного буфера до работы завершения
+	 *
+	 * @details Размер поданного буфера запоминается до всякой работы: завершение буфер
+	 *          лишь дополняет (4.34), и при отказе трогать оно вправе только то, что само
+	 *          же и дописало.
+	 *
 	 */
-	// Размер поданного буфера до работы завершения
 	const size_t origin = buffer.size();
 	/**
 	 * Выполняем отлов ошибок
@@ -3029,37 +3174,37 @@ bool awh::Crypto::finalize(T & buffer) noexcept {
 		state_t & state = (* this->_params.state);
 		// Если поток шифрования заведён
 		if((result = state.stream.ready())){
-			/**
-			 * Признак проверки подлинности снимается до сброса стейта: сброс
-			 * обнуляет направление работы, и сообщение об отказе читало уже
-			 * сброшенное значение - подделка объявлялась сбоем завершения
-			 */
-			// Признак того, что отказ завершения означает подделку шифротекста
-			const bool tampered = ((state.event == event_t::DECODE) && (state.mode == mode_t::GCM));
 			// Буфер завершающих данных потока
 			vector <uint8_t> ending;
 			/**
-			 * Завершение потока ведёт поточная обёртка: при расшифровке она
-			 * сличает удержанную имитовставку GCM и отказывает при подделке,
-			 * при зашифровании дописывает имитовставку в хвост; вектор
-			 * инициализации, не выписанный ни одной порцией, уходит здесь же
+			 * @brief Признак того, что отказ завершения означает подделку шифротекста
+			 *
+			 * @details Признак проверки подлинности снимается до сброса стейта: сброс
+			 *          обнуляет направление работы, и сообщение об отказе читало уже
+			 *          сброшенное значение - подделка объявлялась сбоем завершения.
+			 *
 			 */
-			// Выполняем завершение работы шифрования
+			const bool tampered = ((state.event == event_t::DECODE) && (state.mode == mode_t::GCM));
+			/**
+			 * @brief Выполняем завершение работы шифрования
+			 *
+			 * @details Завершение потока ведёт поточная обёртка: при расшифровке она
+			 *          сличает удержанную имитовставку GCM и отказывает при подделке,
+			 *          при зашифровании дописывает имитовставку в хвост; вектор
+			 *          инициализации, не выписанный ни одной порцией, уходит здесь же.
+			 *
+			 */
 			if(!(result = state.stream.finish(ending))){
 				// Снимаем с буфера то, что дописала работа завершения
 				driver::truncate(buffer, origin, (state.event == event_t::DECODE));
 				// Выполняем сброс стейта шифрования
 				state.reset();
 				/**
-				 * Отказ завершения при расшифровке в режиме с проверкой подлинности
-				 * означает подделку шифротекста, а не сбой
-				 */
-				/**
 				 * Если включён режим отладки
 				 */
 				#if defined(DEBUG_MODE)
 					// Записываем ошибку в лог
-					log::debug((tampered ? "Authentication of the ciphertext failed" : "Error cipher final"), __PRETTY_FUNCTION__, {}, log::flag_t::WARNING);
+					log::debug((tampered ? "Authentication of the ciphertext failed" : "Error cipher final"), __PRETTY_FUNCTION__, {buffer.size()}, log::flag_t::WARNING);
 				/**
 				 * Если режим отладки не включён
 				 */
@@ -3071,26 +3216,32 @@ bool awh::Crypto::finalize(T & buffer) noexcept {
 				return result;
 			}
 			/**
-			 * Завершающие данные дописываются в конец поданного буфера, а не
-			 * вставляются в начало: работа завершения буфер лишь дополняет,
-			 * а что в нём лежало до неё - дело вызывающего
+			 * @brief Дописываем завершающие данные потока в конец поданного буфера
+			 *
+			 * @details Завершающие данные дописываются в конец поданного буфера, а не
+			 *          вставляются в начало: работа завершения буфер лишь дополняет,
+			 *          а что в нём лежало до неё - дело вызывающего.
+			 *
 			 */
-			// Дописываем завершающие данные потока в конец поданного буфера
 			buffer.insert(buffer.end(), ending.begin(), ending.end());
 			/**
-			 * Успешно завершённый поток снимает приметы одного лишь потока, а ключ
-			 * удерживает: без этого всякий новый поток выводил бы его заново - сто
-			 * тысяч итераций, 6.4 мс на замере, - тогда как разовое шифрование ключ
-			 * удерживало всегда. Отказы же сбрасывают стейт целиком - см. 4.26
+			 * @brief Выполняем сброс примет одного лишь потока
+			 *
+			 * @details Успешно завершённый поток снимает приметы одного лишь потока, а ключ
+			 *          удерживает: без этого всякий новый поток выводил бы его заново - сто
+			 *          тысяч итераций, 6.4 мс на замере, - тогда как разовое шифрование ключ
+			 *          удерживало всегда. Отказы же сбрасывают стейт целиком - см. 4.26.
+			 *
 			 */
-			// Выполняем сброс примет одного лишь потока
 			state.renew();
 		/**
-		 * Завершение потока, не заведённого вовсе, называет свою причину: прежде оно
-		 * отказывало молча, а отказ этот от прочих отличить нечем - буфер завершение
-		 * не трогает, и признак остаётся единственной приметой
+		 * @brief Если контекст потокового шифрования не заведён
+		 *
+		 * @details Завершение потока, не заведённого вовсе, называет свою причину: прежде оно
+		 *          отказывало молча, а отказ этот от прочих отличить нечем - буфер завершение
+		 *          не трогает, и признак остаётся единственной приметой.
+		 *
 		 */
-		// Если контекст потокового шифрования не заведён
 		} else {
 			/**
 			 * Если включён режим отладки
@@ -3111,12 +3262,14 @@ bool awh::Crypto::finalize(T & buffer) noexcept {
 	 */
 	} catch(const exception & error) {
 		/**
-		 * Признак работы гасится, буфер затирается, а стейт сбрасывается: признак
-		 * взводился наперёд, по одному лишь наличию контекста, и сбой посреди
-		 * завершения выдавался бы за успех - при живом контексте и открытом тексте,
-		 * подлинности не прошедшем
+		 * @brief Снимаем признак успешно выполненной работы
+		 *
+		 * @details Признак работы гасится, буфер затирается, а стейт сбрасывается: признак
+		 *          взводился наперёд, по одному лишь наличию контекста, и сбой посреди
+		 *          завершения выдавался бы за успех - при живом контексте и открытом тексте,
+		 *          подлинности не прошедшем.
+		 *
 		 */
-		// Снимаем признак успешно выполненной работы
 		result = false;
 		// Снимаем с буфера то, что дописала работа завершения
 		driver::truncate(buffer, origin, (this->_params.state->event == event_t::DECODE));
@@ -3127,7 +3280,7 @@ bool awh::Crypto::finalize(T & buffer) noexcept {
 		 */
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL, error.what());
+			log::debug("%s", __PRETTY_FUNCTION__, {buffer.size()}, log::flag_t::CRITICAL, error.what());
 		/**
 		 * Если режим отладки не включён
 		 */
@@ -3171,21 +3324,23 @@ bool awh::Crypto::initialize(const event_t event, const hash_t hash, const ciphe
 	// Переменная результата
 	bool result = false;
 	/**
-	 * Кодирование BASE64 потоком не выполняется и отвергается здесь по имени, а не
-	 * в глубине заведения ключа: там оно попадало в отбор разрядности шифра, своей
-	 * разрядности среди них не находило и отвергалось как шифрование неизвестного
-	 * вида. Потоком оно не выполняется потому, что записью BASE64 три октета входа
-	 * дают четыре знака выхода: разрежь поток не по трём октетам - и стыки порций
-	 * дадут запись, которую обратно не разобрать
+	 * @brief Если работа заводится кодированием BASE64
+	 *
+	 * @details Кодирование BASE64 потоком не выполняется и отвергается здесь по имени, а не
+	 *          в глубине заведения ключа: там оно попадало в отбор разрядности шифра, своей
+	 *          разрядности среди них не находило и отвергалось как шифрование неизвестного
+	 *          вида. Потоком оно не выполняется потому, что записью BASE64 три октета входа
+	 *          дают четыре знака выхода: разрежь поток не по трём октетам - и стыки порций
+	 *          дадут запись, которую обратно не разобрать.
+	 *
 	 */
-	// Если работа заводится кодированием BASE64
 	if(cipher == cipher_t::BASE64){
 		/**
 		 * Если включён режим отладки
 		 */
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
-			log::debug("BASE64 encoding is performed by a single call and has no stream", __PRETTY_FUNCTION__, {static_cast <uint16_t> (hash), static_cast <uint16_t> (cipher)}, log::flag_t::CRITICAL);
+			log::debug("BASE64 encoding is performed by a single call and has no stream", __PRETTY_FUNCTION__, {static_cast <uint16_t> (event), static_cast <uint16_t> (hash), static_cast <uint16_t> (cipher)}, log::flag_t::CRITICAL);
 		/**
 		 * Если режим отладки не включён
 		 */
@@ -3206,20 +3361,11 @@ bool awh::Crypto::initialize(const event_t event, const hash_t hash, const ciphe
 			state_t & state = (* this->_params.state);
 			{
 				/**
-				 * Заведённый прежде контекст шифрования сбрасывается, а не отменяет
-				 * работу: повторная инициализация иначе всегда отвечала отказом, и
-				 * сменить направление либо шифр после первого раза было нечем
-				 */
-				/**
-				 * Ключ, выведенный теми же приметами, выводится не заново, а удерживается:
-				 * вывод его стоит ста тысяч итераций, и всякий новый поток платил их сполна.
-				 * Разовое шифрование ключ удерживало и прежде, поток же - нет, и та же самая
-				 * работа обходилась ему в тысячи раз дороже. Пароль, соль и число итераций
-				 * своими установками стейт сбрасывают, и уцелевший ключ означает, что выведен
-				 * он из них же (5.21)
-				 */
-				/**
-				 * Если контекст шифрования уцелел, прежний поток завершён не был
+				 * @brief Если контекст шифрования уцелел, прежний поток завершён не был
+				 *
+				 * @note Заведённый прежде контекст шифрования сбрасывается, а не отменяет
+				 *       работу: повторная инициализация иначе всегда отвечала отказом, и
+				 *       сменить направление либо шифр после первого раза было нечем
 				 *
 				 * @details Завершение потока состояние сбрасывает, оттого уцелевший
 				 *          контекст означает поток, брошенный на середине. Сброс его
@@ -3227,7 +3373,15 @@ bool awh::Crypto::initialize(const event_t event, const hash_t hash, const ciphe
 				 *          вызывающая сторона, забывшая завершить поток, получала бы
 				 *          верную работу нового потока и никакого признака того, что
 				 *          написанное прежде пропало. Оглашается тем же словом, что и
-				 *          у потока подписи (5а.18)
+				 *          у потока подписи (5а.18).
+				 *
+				 * @details Ключ, выведенный теми же приметами, выводится не заново, а удерживается:
+				 *          вывод его стоит ста тысяч итераций, и всякий новый поток платил их сполна.
+				 *          Разовое шифрование ключ удерживало и прежде, поток же - нет, и та же самая
+				 *          работа обходилась ему в тысячи раз дороже. Пароль, соль и число итераций
+				 *          своими установками стейт сбрасывают, и уцелевший ключ означает, что выведен
+				 *          он из них же (5.21).
+				 *
 				 */
 				if(state.stream.ready()){
 					/**
@@ -3235,7 +3389,7 @@ bool awh::Crypto::initialize(const event_t event, const hash_t hash, const ciphe
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем предупреждение в лог
-						log::debug("Unfinished stream is discarded by the new initialization", __PRETTY_FUNCTION__, {static_cast <uint16_t> (event), static_cast <uint16_t> (cipher)}, log::flag_t::WARNING);
+						log::debug("Unfinished stream is discarded by the new initialization", __PRETTY_FUNCTION__, {static_cast <uint16_t> (event), static_cast <uint16_t> (hash), static_cast <uint16_t> (cipher)}, log::flag_t::WARNING);
 					/**
 					 * Если режим отладки не включён
 					 */
@@ -3263,7 +3417,7 @@ bool awh::Crypto::initialize(const event_t event, const hash_t hash, const ciphe
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						log::debug("Unable to initialize AES cipher for encoding data", __PRETTY_FUNCTION__, {static_cast <uint16_t> (hash), static_cast <uint16_t> (cipher)}, log::flag_t::CRITICAL);
+						log::debug("Unable to initialize AES cipher for encoding data", __PRETTY_FUNCTION__, {static_cast <uint16_t> (event), static_cast <uint16_t> (hash), static_cast <uint16_t> (cipher)}, log::flag_t::CRITICAL);
 					/**
 					 * Если режим отладки не включён
 					 */
@@ -3293,17 +3447,19 @@ bool awh::Crypto::initialize(const event_t event, const hash_t hash, const ciphe
 					// Если направление работы не задано
 					default: {
 						/**
-						 * Направление, разбору не знакомое, отменяет инициализацию:
-						 * поток без направления не заводится и работу не продолжает
+						 * @brief Выполняем сброс стейта шифрования
+						 *
+						 * @details Направление, разбору не знакомое, отменяет инициализацию:
+						 *          поток без направления не заводится и работу не продолжает.
+						 *
 						 */
-						// Выполняем сброс стейта шифрования
 						state.reset();
 						/**
 						 * Если включён режим отладки
 						 */
 						#if defined(DEBUG_MODE)
 							// Записываем ошибку в лог
-							log::debug("Direction of the stream cipher is not set", __PRETTY_FUNCTION__, {static_cast <uint16_t> (cipher), static_cast <uint16_t> (event)}, log::flag_t::CRITICAL);
+							log::debug("Direction of the stream cipher is not set", __PRETTY_FUNCTION__, {static_cast <uint16_t> (event), static_cast <uint16_t> (hash), static_cast <uint16_t> (cipher)}, log::flag_t::CRITICAL);
 						/**
 						 * Если режим отладки не включён
 						 */
@@ -3318,26 +3474,30 @@ bool awh::Crypto::initialize(const event_t event, const hash_t hash, const ciphe
 				// Определяем режим потока по режиму блочного шифрования
 				const nts::cipher::regime_t regime = ((this->_params.mode == crypto_t::mode_t::GCM) ? nts::cipher::regime_t::GCM : nts::cipher::regime_t::FEEDBACK);
 				/**
-				 * Заводим поточную обёртку шифрования: вектор инициализации при
-				 * зашифровании вырабатывается из энтропии и уходит первым в выход,
-				 * при расшифровании копится из головы потока; имитовставку GCM
-				 * обёртка ведёт сама, дополнение блока потоковым режимам не нужно
+				 * @brief Выполняем заведение потока шифрования
+				 *
+				 * @details Заводим поточную обёртку шифрования: вектор инициализации при
+				 *          зашифровании вырабатывается из энтропии и уходит первым в выход,
+				 *          при расшифровании копится из головы потока; имитовставку GCM
+				 *          обёртка ведёт сама, дополнение блока потоковым режимам не нужно.
+				 *
 				 */
-				// Выполняем заведение потока шифрования
 				if(!(result = state.stream.start(direction, state.block(), regime))){
 					/**
-					 * Стейт сбрасывается наравне с прочими отказами заведения потока:
-					 * ключ к этой поре уже выведен, и состояние «ключ есть, потока
-					 * нет» расходилось бы с прочими отказами (4.26)
+					 * @brief Выполняем сброс стейта шифрования
+					 *
+					 * @details Стейт сбрасывается наравне с прочими отказами заведения потока:
+					 *          ключ к этой поре уже выведен, и состояние «ключ есть, потока
+					 *          нет» расходилось бы с прочими отказами (4.26).
+					 *
 					 */
-					// Выполняем сброс стейта шифрования
 					state.reset();
 					/**
 					 * Если включён режим отладки
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						log::debug("Error during AES context initialization", __PRETTY_FUNCTION__, {static_cast <uint16_t> (cipher), static_cast <uint16_t> (event)}, log::flag_t::CRITICAL);
+						log::debug("Error during AES context initialization", __PRETTY_FUNCTION__, {static_cast <uint16_t> (event), static_cast <uint16_t> (hash), static_cast <uint16_t> (cipher)}, log::flag_t::CRITICAL);
 					/**
 					 * Если режим отладки не включён
 					 */
@@ -3360,7 +3520,7 @@ bool awh::Crypto::initialize(const event_t event, const hash_t hash, const ciphe
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в лог
-				log::debug("Password of the stream cipher is not set", __PRETTY_FUNCTION__, {static_cast <uint16_t> (hash), static_cast <uint16_t> (cipher)}, log::flag_t::CRITICAL);
+				log::debug("Password of the stream cipher is not set", __PRETTY_FUNCTION__, {static_cast <uint16_t> (event), static_cast <uint16_t> (hash), static_cast <uint16_t> (cipher)}, log::flag_t::CRITICAL);
 			/**
 			 * Если режим отладки не включён
 			 */
@@ -3374,11 +3534,13 @@ bool awh::Crypto::initialize(const event_t event, const hash_t hash, const ciphe
 	 */
 	} catch(const exception & error) {
 		/**
-		 * Стейт сбрасывается наравне с прочими отказами заведения потока (4.26,
-		 * 4.31): сбой отведения памяти мог застать работу после заведения контекста
-		 * и вывода ключа - поток остался бы заведённым наполовину
+		 * @brief Снимаем признак успешно выполненной работы
+		 *
+		 * @details Стейт сбрасывается наравне с прочими отказами заведения потока (4.26,
+		 *          4.31): сбой отведения памяти мог застать работу после заведения контекста
+		 *          и вывода ключа - поток остался бы заведённым наполовину.
+		 *
 		 */
-		// Снимаем признак успешно выполненной работы
 		result = false;
 		// Выполняем сброс стейта AES-шифрования
 		this->_params.state->reset();
@@ -3387,7 +3549,7 @@ bool awh::Crypto::initialize(const event_t event, const hash_t hash, const ciphe
 		 */
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {static_cast <uint16_t> (hash), static_cast <uint16_t> (cipher)}, log::flag_t::CRITICAL, error.what());
+			log::debug("%s", __PRETTY_FUNCTION__, {static_cast <uint16_t> (event), static_cast <uint16_t> (hash), static_cast <uint16_t> (cipher)}, log::flag_t::CRITICAL, error.what());
 		/**
 		 * Если режим отладки не включён
 		 */
@@ -3524,21 +3686,25 @@ bool awh::Crypto::encrypt(const void * buffer, const size_t size, T & result, co
 		// Выходим из метода
 		return false;
 	/**
-	 * Признак работы выводится наружу отдельно от буфера: пустой буфер отказом
-	 * не является - расшифровка сообщения, октетов не имеющего (4.9), даёт
-	 * пустой открытый текст, - и судить по нему об удаче нельзя
+	 * @brief Признак успешно выполненной работы
+	 *
+	 * @details Признак работы выводится наружу отдельно от буфера: пустой буфер отказом
+	 *          не является - расшифровка сообщения, октетов не имеющего (4.9), даёт
+	 *          пустой открытый текст, - и судить по нему об удаче нельзя.
+	 *
 	 */
-	// Признак успешно выполненной работы
 	bool outcome = false;
 	// Затираем и очищаем буфер результата
 	driver::wipe(result);
 	/**
-	 * Пустое сообщение работой принимается: в режиме с проверкой подлинности
-	 * у него есть шифротекст - вектор инициализации и имитовставка, а потоковый
-	 * путь пустое сообщение принимал и прежде. Отказ по одному лишь нулевому
-	 * размеру расходил one-shot с потоком
+	 * @brief Если буфер данных не передан, а размер его заявлен
+	 *
+	 * @details Пустое сообщение работой принимается: в режиме с проверкой подлинности
+	 *          у него есть шифротекст - вектор инициализации и имитовставка, а потоковый
+	 *          путь пустое сообщение принимал и прежде. Отказ по одному лишь нулевому
+	 *          размеру расходил one-shot с потоком.
+	 *
 	 */
-	// Если буфер данных не передан, а размер его заявлен
 	if((buffer == nullptr) && (size > 0)){
 		/**
 		 * Если включён режим отладки
@@ -3559,30 +3725,36 @@ bool awh::Crypto::encrypt(const void * buffer, const size_t size, T & result, co
 	// Если буфер данных передан
 	if((buffer != nullptr) || (size == 0)){
 		/**
-		 * Состояние берётся изменяемой ссылкой: постоянство работы относится к
-		 * самому объекту, а состояние потока живёт за указателем и его постоянством
-		 * не связано - приведение постоянства здесь лишь скрывало это правило
+		 * @brief Получаем состояние объекта
+		 *
+		 * @details Состояние берётся изменяемой ссылкой: постоянство работы относится к
+		 *          самому объекту, а состояние потока живёт за указателем и его постоянством
+		 *          не связано - приведение постоянства здесь лишь скрывало это правило.
+		 *
 		 */
-		// Получаем состояние объекта
 		state_t & state = (* this->_params.state);
 		/**
-		 * Тип шифрования и тип хэш-суммы берутся у заведённого контекста, когда
-		 * самим вызовом они не заданы: потоковый режим держался на том, что метка
-		 * незаданного шифрования совпадала с меткой AES256 по младшему октету, и
-		 * работа после инициализации попадала в ветвь AES по совпадению значений.
-		 * Теперь она попадает туда по существу - потому что контекст заведён
+		 * @brief Признак работы поверх заведённого контекста потокового шифрования
+		 *
+		 * @details Тип шифрования и тип хэш-суммы берутся у заведённого контекста, когда
+		 *          самим вызовом они не заданы: потоковый режим держался на том, что метка
+		 *          незаданного шифрования совпадала с меткой AES256 по младшему октету, и
+		 *          работа после инициализации попадала в ветвь AES по совпадению значений.
+		 *          Теперь она попадает туда по существу - потому что контекст заведён.
+		 *
 		 */
-		// Признак работы поверх заведённого контекста потокового шифрования
 		const bool stream = state.stream.ready();
 		/**
-		 * Доводы разбираются порознь, а не разом: незаданный берётся у потока,
-		 * заданный с потоком сверяется (4.4). Прежде признаком потока служило
-		 * незадание одного лишь типа шифрования, отчего правило применялось неровно -
-		 * вызов с иной хэш-суммой и незаданным шифром признавался работой по потоку
-		 * и хэш-сумму молча отбрасывал, а вызов со сходящимся шифром и незаданной
-		 * хэш-суммой отвергался, хотя брать её у потока и следовало
+		 * @brief Тип шифрования, которым выполняется работа
+		 *
+		 * @details Доводы разбираются порознь, а не разом: незаданный берётся у потока,
+		 *          заданный с потоком сверяется (4.4). Прежде признаком потока служило
+		 *          незадание одного лишь типа шифрования, отчего правило применялось неровно -
+		 *          вызов с иной хэш-суммой и незаданным шифром признавался работой по потоку
+		 *          и хэш-сумму молча отбрасывал, а вызов со сходящимся шифром и незаданной
+		 *          хэш-суммой отвергался, хотя брать её у потока и следовало.
+		 *
 		 */
-		// Тип шифрования, которым выполняется работа
 		const cipher_t actual = ((stream && (cipher == cipher_t::NONE)) ? state.cipher : cipher);
 		// Тип хэш-суммы, которым выводится ключ шифрования
 		const hash_t digest = ((stream && (hash == hash_t::NONE)) ? state.hash : hash);
@@ -3595,18 +3767,20 @@ bool awh::Crypto::encrypt(const void * buffer, const size_t size, T & result, co
 				// Выполняем кодирование строки BASE64 и получаем признак успеха
 				outcome = driver::hash(reinterpret_cast <const char *> (buffer), size, actual, event_t::ENCODE, state, result);
 				/**
-				 * В лог выводится размер поданных данных, а не сами данные: BASE64
-				 * ходит и по открытому тексту, и запись его в лог выносила тайну
-				 * туда, где ей не место
+				 * @brief Если кодирование не вышло
+				 *
+				 * @details В лог выводится размер поданных данных, а не сами данные: BASE64
+				 *          ходит и по открытому тексту, и запись его в лог выносила тайну
+				 *          туда, где ей не место.
+				 *
 				 */
-				// Если кодирование не вышло
 				if(!outcome){
 					/**
 					 * Если включён режим отладки
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						log::debug("Unable to encrypt string data of %zu octets into BASE64 format", __PRETTY_FUNCTION__, {size, static_cast <uint16_t> (digest), static_cast <uint16_t> (actual)}, log::flag_t::WARNING, size);
+						log::debug("Unable to encrypt string data of %zu octets into BASE64 format", __PRETTY_FUNCTION__, {size, static_cast <uint16_t> (hash), static_cast <uint16_t> (cipher)}, log::flag_t::WARNING, size);
 					/**
 					 * Если режим отладки не включён
 					 */
@@ -3625,23 +3799,27 @@ bool awh::Crypto::encrypt(const void * buffer, const size_t size, T & result, co
 			// Если производится работы с AES256
 			case static_cast <uint16_t> (cipher_t::AES256): {
 				/**
-				 * Отказ определяется признаком работы, а не пустотой выхода: в потоке
-				 * порция без выхода законна - контекст накапливает вектор инициализации
-				 * либо удерживает хвост, - и звать её отказом значило бы засорять лог
-				 * ложными предупреждениями. Пустой выход законен и у разовой работы:
-				 * расшифровка пустого сообщения даёт пустой открытый текст
+				 * @brief Если пароль установлен
+				 *
+				 * @details Отказ определяется признаком работы, а не пустотой выхода: в потоке
+				 *          порция без выхода законна - контекст накапливает вектор инициализации
+				 *          либо удерживает хвост, - и звать её отказом значило бы засорять лог
+				 *          ложными предупреждениями. Пустой выход законен и у разовой работы:
+				 *          расшифровка пустого сообщения даёт пустой открытый текст.
+				 *
 				 */
-				// Если пароль установлен
 				if(!this->_params.password.empty()){
 					// Если поток шифрования не заведён
 					if(!state.stream.ready()){
-						// Проверяем текущее состояние
 						/**
-						 * Режим блочного шифрования входит в сличение наравне с
-						 * разрядностью и хэш-суммой: он задаёт длину вектора
-						 * инициализации и наличие имитовставки, и полагаться тут на
-						 * то, что установщик режима сбрасывает состояние сам, значит
-						 * держать правильность на связи двух работ вместо одной
+						 * @brief Проверяем текущее состояние
+						 *
+						 * @details Режим блочного шифрования входит в сличение наравне с
+						 *          разрядностью и хэш-суммой: он задаёт длину вектора
+						 *          инициализации и наличие имитовставки, и полагаться тут на
+						 *          то, что установщик режима сбрасывает состояние сам, значит
+						 *          держать правильность на связи двух работ вместо одной.
+						 *
 						 */
 						if((state.hash != digest) || (state.cipher != actual) || (state.mode != this->_params.mode) || (state.rounds != this->_params.rounds)){
 							// Если инициализация ключей не выполнена
@@ -3651,7 +3829,7 @@ bool awh::Crypto::encrypt(const void * buffer, const size_t size, T & result, co
 								 */
 								#if defined(DEBUG_MODE)
 									// Записываем ошибку в лог
-									log::debug("Unable to initialize AES cipher for encoding data", __PRETTY_FUNCTION__, {size, static_cast <uint16_t> (digest), static_cast <uint16_t> (actual)}, log::flag_t::CRITICAL);
+									log::debug("Unable to initialize AES cipher for encoding data", __PRETTY_FUNCTION__, {size, static_cast <uint16_t> (hash), static_cast <uint16_t> (cipher)}, log::flag_t::CRITICAL);
 								/**
 								 * Если режим отладки не включён
 								 */
@@ -3668,20 +3846,21 @@ bool awh::Crypto::encrypt(const void * buffer, const size_t size, T & result, co
 					// Если контекст шифрования уже создан
 					} else {
 						/**
-						 * Заведённый контекст потокового шифрования переопределить
-						 * доводами вызова нельзя: разрядность и тип хэш-суммы задаются
-						 * при инициализации потока и живут в самом контексте. Прежде
-						 * доводы вызова здесь молча отбрасывались - работа думала, что
-						 * шифрует одной разрядностью, а шифровала другой
+						 * @brief Признак расхождения доводов вызова с заведённым контекстом
+						 *
+						 * @details Заведённый контекст потокового шифрования переопределить
+						 *          доводами вызова нельзя: разрядность и тип хэш-суммы задаются
+						 *          при инициализации потока и живут в самом контексте. Прежде
+						 *          доводы вызова здесь молча отбрасывались - работа думала, что
+						 *          шифрует одной разрядностью, а шифровала другой.
+						 *
+						 * @details Довод, заданный вызывающей стороной, сверяется с контекстом и тогда,
+						 *          когда задан он один: вызов с иной хэш-суммой и незаданным шифром
+						 *          признавался работой поверх потока, и хэш-сумма его молча отбрасывалась -
+						 *          работа думала, что вывела ключ одной хэш-суммой, а вывела другой.
+						 *          Незаданные доводы берутся из потока по-прежнему (4.4).
+						 *
 						 */
-						/**
-						 * Довод, заданный вызывающей стороной, сверяется с контекстом и тогда,
-						 * когда задан он один: вызов с иной хэш-суммой и незаданным шифром
-						 * признавался работой поверх потока, и хэш-сумма его молча отбрасывалась -
-						 * работа думала, что вывела ключ одной хэш-суммой, а вывела другой.
-						 * Незаданные доводы берутся из потока по-прежнему (4.4)
-						 */
-						// Признак расхождения доводов вызова с заведённым контекстом
 						const bool mismatch = (
 							stream && (((cipher != cipher_t::NONE) && (cipher != state.cipher)) ||
 							((hash != hash_t::NONE) && (hash != state.hash)))
@@ -3693,7 +3872,7 @@ bool awh::Crypto::encrypt(const void * buffer, const size_t size, T & result, co
 							 */
 							#if defined(DEBUG_MODE)
 								// Записываем ошибку в лог
-								log::debug("Cipher of the call does not match the one the stream was initialized with", __PRETTY_FUNCTION__, {size, static_cast <uint16_t> (digest), static_cast <uint16_t> (actual)}, log::flag_t::CRITICAL);
+								log::debug("Cipher of the call does not match the one the stream was initialized with", __PRETTY_FUNCTION__, {size, static_cast <uint16_t> (hash), static_cast <uint16_t> (cipher)}, log::flag_t::CRITICAL);
 							/**
 							 * Если режим отладки не включён
 							 */
@@ -3708,18 +3887,20 @@ bool awh::Crypto::encrypt(const void * buffer, const size_t size, T & result, co
 						outcome = driver::hash(reinterpret_cast <const char *> (buffer), size, state.cipher, event_t::ENCODE, state, result);
 					}
 				/**
-				 * Пустой пароль отвергается своей записью в лог наравне с заведением
-				 * потока: прежде разовая работа выводила лишь общий отказ, и причину
-				 * его - незаданный пароль - было не отличить от прочих
+				 * @brief Если пароль шифрования не установлен
+				 *
+				 * @details Пустой пароль отвергается своей записью в лог наравне с заведением
+				 *          потока: прежде разовая работа выводила лишь общий отказ, и причину
+				 *          его - незаданный пароль - было не отличить от прочих.
+				 *
 				 */
-				// Если пароль шифрования не установлен
 				} else {
 					/**
 					 * Если включён режим отладки
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						log::debug("Password of the cipher is not set", __PRETTY_FUNCTION__, {size, static_cast <uint16_t> (digest), static_cast <uint16_t> (actual)}, log::flag_t::CRITICAL);
+						log::debug("Password of the cipher is not set", __PRETTY_FUNCTION__, {size, static_cast <uint16_t> (hash), static_cast <uint16_t> (cipher)}, log::flag_t::CRITICAL);
 					/**
 					 * Если режим отладки не включён
 					 */
@@ -3732,13 +3913,12 @@ bool awh::Crypto::encrypt(const void * buffer, const size_t size, T & result, co
 				}
 				// Если кодирование не вышло
 				if(!outcome){
-					// Не возвращаем открытый текст: при неудаче шифрования результат остаётся пустым
 					/**
 					 * Если включён режим отладки
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						log::debug("Unable to encrypt data into AES", __PRETTY_FUNCTION__, {size, static_cast <uint16_t> (digest), static_cast <uint16_t> (actual)}, log::flag_t::WARNING);
+						log::debug("Unable to encrypt data into AES", __PRETTY_FUNCTION__, {size, static_cast <uint16_t> (hash), static_cast <uint16_t> (cipher)}, log::flag_t::WARNING);
 					/**
 					 * Если режим отладки не включён
 					 */
@@ -3751,17 +3931,11 @@ bool awh::Crypto::encrypt(const void * buffer, const size_t size, T & result, co
 			// Если тип шифрования не установлен либо разбору не знаком
 			default: {
 				/**
-				 * Тип шифрования, разбору не знакомый, отвергается явно: прежде
-				 * отбор шёл по младшему октету значения, а разрядность AES256 в него
-				 * не умещается - его метка совпадала с меткой незаданного шифрования,
-				 * и работа без шифрования уходила в ветвь AES
-				 */
-				/**
 				 * Если включён режим отладки
 				 */
 				#if defined(DEBUG_MODE)
 					// Записываем ошибку в лог
-					log::debug("Unable to encrypt data, cipher type is not set", __PRETTY_FUNCTION__, {size, static_cast <uint16_t> (digest), static_cast <uint16_t> (actual)}, log::flag_t::WARNING);
+					log::debug("Unable to encrypt data, cipher type is not set", __PRETTY_FUNCTION__, {size, static_cast <uint16_t> (hash), static_cast <uint16_t> (cipher)}, log::flag_t::WARNING);
 				/**
 				 * Если режим отладки не включён
 				 */
@@ -3966,21 +4140,25 @@ bool awh::Crypto::decrypt(const void * buffer, const size_t size, T & result, co
 		// Выходим из метода
 		return false;
 	/**
-	 * Признак работы выводится наружу отдельно от буфера: пустой буфер отказом
-	 * не является - расшифровка сообщения, октетов не имеющего (4.9), даёт
-	 * пустой открытый текст, - и судить по нему об удаче нельзя
+	 * @brief Признак успешно выполненной работы
+	 *
+	 * @details Признак работы выводится наружу отдельно от буфера: пустой буфер отказом
+	 *          не является - расшифровка сообщения, октетов не имеющего (4.9), даёт
+	 *          пустой открытый текст, - и судить по нему об удаче нельзя.
+	 *
 	 */
-	// Признак успешно выполненной работы
 	bool outcome = false;
 	// Затираем и очищаем буфер результата
 	driver::wipe(result);
 	/**
-	 * Пустое сообщение работой принимается: в режиме с проверкой подлинности
-	 * у него есть шифротекст - вектор инициализации и имитовставка, а потоковый
-	 * путь пустое сообщение принимал и прежде. Отказ по одному лишь нулевому
-	 * размеру расходил one-shot с потоком
+	 * @brief Если буфер данных не передан, а размер его заявлен
+	 *
+	 * @details Пустое сообщение работой принимается: в режиме с проверкой подлинности
+	 *          у него есть шифротекст - вектор инициализации и имитовставка, а потоковый
+	 *          путь пустое сообщение принимал и прежде. Отказ по одному лишь нулевому
+	 *          размеру расходил one-shot с потоком.
+	 *
 	 */
-	// Если буфер данных не передан, а размер его заявлен
 	if((buffer == nullptr) && (size > 0)){
 		/**
 		 * Если включён режим отладки
@@ -4001,30 +4179,36 @@ bool awh::Crypto::decrypt(const void * buffer, const size_t size, T & result, co
 	// Если буфер данных передан
 	if((buffer != nullptr) || (size == 0)){
 		/**
-		 * Состояние берётся изменяемой ссылкой: постоянство работы относится к
-		 * самому объекту, а состояние потока живёт за указателем и его постоянством
-		 * не связано - приведение постоянства здесь лишь скрывало это правило
+		 * @brief Получаем состояние объекта
+		 *
+		 * @details Состояние берётся изменяемой ссылкой: постоянство работы относится к
+		 *          самому объекту, а состояние потока живёт за указателем и его постоянством
+		 *          не связано - приведение постоянства здесь лишь скрывало это правило.
+		 *
 		 */
-		// Получаем состояние объекта
 		state_t & state = (* this->_params.state);
 		/**
-		 * Тип шифрования и тип хэш-суммы берутся у заведённого контекста, когда
-		 * самим вызовом они не заданы: потоковый режим держался на том, что метка
-		 * незаданного шифрования совпадала с меткой AES256 по младшему октету, и
-		 * работа после инициализации попадала в ветвь AES по совпадению значений.
-		 * Теперь она попадает туда по существу - потому что контекст заведён
+		 * @brief Признак работы поверх заведённого контекста потокового шифрования
+		 *
+		 * @details Тип шифрования и тип хэш-суммы берутся у заведённого контекста, когда
+		 *          самим вызовом они не заданы: потоковый режим держался на том, что метка
+		 *          незаданного шифрования совпадала с меткой AES256 по младшему октету, и
+		 *          работа после инициализации попадала в ветвь AES по совпадению значений.
+		 *          Теперь она попадает туда по существу - потому что контекст заведён.
+		 *
 		 */
-		// Признак работы поверх заведённого контекста потокового шифрования
 		const bool stream = state.stream.ready();
 		/**
-		 * Доводы разбираются порознь, а не разом: незаданный берётся у потока,
-		 * заданный с потоком сверяется (4.4). Прежде признаком потока служило
-		 * незадание одного лишь типа шифрования, отчего правило применялось неровно -
-		 * вызов с иной хэш-суммой и незаданным шифром признавался работой по потоку
-		 * и хэш-сумму молча отбрасывал, а вызов со сходящимся шифром и незаданной
-		 * хэш-суммой отвергался, хотя брать её у потока и следовало
+		 * @brief Тип шифрования, которым выполняется работа
+		 *
+		 * @details Доводы разбираются порознь, а не разом: незаданный берётся у потока,
+		 *          заданный с потоком сверяется (4.4). Прежде признаком потока служило
+		 *          незадание одного лишь типа шифрования, отчего правило применялось неровно -
+		 *          вызов с иной хэш-суммой и незаданным шифром признавался работой по потоку
+		 *          и хэш-сумму молча отбрасывал, а вызов со сходящимся шифром и незаданной
+		 *          хэш-суммой отвергался, хотя брать её у потока и следовало.
+		 *
 		 */
-		// Тип шифрования, которым выполняется работа
 		const cipher_t actual = ((stream && (cipher == cipher_t::NONE)) ? state.cipher : cipher);
 		// Тип хэш-суммы, которым выводится ключ шифрования
 		const hash_t digest = ((stream && (hash == hash_t::NONE)) ? state.hash : hash);
@@ -4043,7 +4227,7 @@ bool awh::Crypto::decrypt(const void * buffer, const size_t size, T & result, co
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						log::debug("Unable to extract data from BASE64 encoded digest of %zu octets", __PRETTY_FUNCTION__, {size, static_cast <uint16_t> (digest), static_cast <uint16_t> (actual)}, log::flag_t::WARNING, size);
+						log::debug("Unable to extract data from BASE64 encoded digest of %zu octets", __PRETTY_FUNCTION__, {size, static_cast <uint16_t> (hash), static_cast <uint16_t> (cipher)}, log::flag_t::WARNING, size);
 					/**
 					 * Если режим отладки не включён
 					 */
@@ -4057,28 +4241,32 @@ bool awh::Crypto::decrypt(const void * buffer, const size_t size, T & result, co
 			case static_cast <uint16_t> (cipher_t::AES128):
 			// Если производится работы с AES192
 			case static_cast <uint16_t> (cipher_t::AES192):
-			// Если производится работа шифром «Кузнечик»
-			case static_cast <uint16_t> (cipher_t::KUZNECHIK):
 			// Если производится работы с AES256
-			case static_cast <uint16_t> (cipher_t::AES256): {
+			case static_cast <uint16_t> (cipher_t::AES256):
+			// Если производится работа шифром «Кузнечик»
+			case static_cast <uint16_t> (cipher_t::KUZNECHIK): {
 				/**
-				 * Отказ определяется признаком работы, а не пустотой выхода: в потоке
-				 * порция без выхода законна - контекст накапливает вектор инициализации
-				 * либо удерживает хвост, - и звать её отказом значило бы засорять лог
-				 * ложными предупреждениями. Пустой выход законен и у разовой работы:
-				 * расшифровка пустого сообщения даёт пустой открытый текст
+				 * @brief Если пароль установлен
+				 *
+				 * @details Отказ определяется признаком работы, а не пустотой выхода: в потоке
+				 *          порция без выхода законна - контекст накапливает вектор инициализации
+				 *          либо удерживает хвост, - и звать её отказом значило бы засорять лог
+				 *          ложными предупреждениями. Пустой выход законен и у разовой работы:
+				 *          расшифровка пустого сообщения даёт пустой открытый текст.
+				 *
 				 */
-				// Если пароль установлен
 				if(!this->_params.password.empty()){
 					// Если поток шифрования не заведён
 					if(!state.stream.ready()){
-						// Проверяем текущее состояние
 						/**
-						 * Режим блочного шифрования входит в сличение наравне с
-						 * разрядностью и хэш-суммой: он задаёт длину вектора
-						 * инициализации и наличие имитовставки, и полагаться тут на
-						 * то, что установщик режима сбрасывает состояние сам, значит
-						 * держать правильность на связи двух работ вместо одной
+						 * @brief Проверяем текущее состояние
+						 *
+						 * @details Режим блочного шифрования входит в сличение наравне с
+						 *          разрядностью и хэш-суммой: он задаёт длину вектора
+						 *          инициализации и наличие имитовставки, и полагаться тут на
+						 *          то, что установщик режима сбрасывает состояние сам, значит
+						 *          держать правильность на связи двух работ вместо одной.
+						 *
 						 */
 						if((state.hash != digest) || (state.cipher != actual) || (state.mode != this->_params.mode) || (state.rounds != this->_params.rounds)){
 							// Если инициализация ключей не выполнена
@@ -4088,7 +4276,7 @@ bool awh::Crypto::decrypt(const void * buffer, const size_t size, T & result, co
 								 */
 								#if defined(DEBUG_MODE)
 									// Записываем ошибку в лог
-									log::debug("Unable to initialize AES cipher for decoding data", __PRETTY_FUNCTION__, {size, static_cast <uint16_t> (digest), static_cast <uint16_t> (actual)}, log::flag_t::CRITICAL);
+									log::debug("Unable to initialize AES cipher for decoding data", __PRETTY_FUNCTION__, {size, static_cast <uint16_t> (hash), static_cast <uint16_t> (cipher)}, log::flag_t::CRITICAL);
 								/**
 								 * Если режим отладки не включён
 								 */
@@ -4105,20 +4293,21 @@ bool awh::Crypto::decrypt(const void * buffer, const size_t size, T & result, co
 					// Если контекст шифрования уже создан
 					} else {
 						/**
-						 * Заведённый контекст потокового шифрования переопределить
-						 * доводами вызова нельзя: разрядность и тип хэш-суммы задаются
-						 * при инициализации потока и живут в самом контексте. Прежде
-						 * доводы вызова здесь молча отбрасывались - работа думала, что
-						 * расшифровывает одной разрядностью, а расшифровывала другой
+						 * @brief Признак расхождения доводов вызова с заведённым контекстом
+						 *
+						 * @details Заведённый контекст потокового шифрования переопределить
+						 *          доводами вызова нельзя: разрядность и тип хэш-суммы задаются
+						 *          при инициализации потока и живут в самом контексте. Прежде
+						 *          доводы вызова здесь молча отбрасывались - работа думала, что
+						 *          расшифровывает одной разрядностью, а расшифровывала другой.
+						 *
+						 * @details Довод, заданный вызывающей стороной, сверяется с контекстом и тогда,
+						 *          когда задан он один: вызов с иной хэш-суммой и незаданным шифром
+						 *          признавался работой поверх потока, и хэш-сумма его молча отбрасывалась -
+						 *          работа думала, что вывела ключ одной хэш-суммой, а вывела другой.
+						 *          Незаданные доводы берутся из потока по-прежнему (4.4).
+						 *
 						 */
-						/**
-						 * Довод, заданный вызывающей стороной, сверяется с контекстом и тогда,
-						 * когда задан он один: вызов с иной хэш-суммой и незаданным шифром
-						 * признавался работой поверх потока, и хэш-сумма его молча отбрасывалась -
-						 * работа думала, что вывела ключ одной хэш-суммой, а вывела другой.
-						 * Незаданные доводы берутся из потока по-прежнему (4.4)
-						 */
-						// Признак расхождения доводов вызова с заведённым контекстом
 						const bool mismatch = (
 							stream && (((cipher != cipher_t::NONE) && (cipher != state.cipher)) ||
 						    ((hash != hash_t::NONE) && (hash != state.hash)))
@@ -4130,7 +4319,7 @@ bool awh::Crypto::decrypt(const void * buffer, const size_t size, T & result, co
 							 */
 							#if defined(DEBUG_MODE)
 								// Записываем ошибку в лог
-								log::debug("Cipher of the call does not match the one the stream was initialized with", __PRETTY_FUNCTION__, {size, static_cast <uint16_t> (digest), static_cast <uint16_t> (actual)}, log::flag_t::CRITICAL);
+								log::debug("Cipher of the call does not match the one the stream was initialized with", __PRETTY_FUNCTION__, {size, static_cast <uint16_t> (hash), static_cast <uint16_t> (cipher)}, log::flag_t::CRITICAL);
 							/**
 							 * Если режим отладки не включён
 							 */
@@ -4145,18 +4334,20 @@ bool awh::Crypto::decrypt(const void * buffer, const size_t size, T & result, co
 						outcome = driver::hash(reinterpret_cast <const char *> (buffer), size, state.cipher, event_t::DECODE, state, result);
 					}
 				/**
-				 * Пустой пароль отвергается своей записью в лог наравне с заведением
-				 * потока: прежде разовая работа выводила лишь общий отказ, и причину
-				 * его - незаданный пароль - было не отличить от прочих
+				 * @brief Если пароль шифрования не установлен
+				 *
+				 * @details Пустой пароль отвергается своей записью в лог наравне с заведением
+				 *          потока: прежде разовая работа выводила лишь общий отказ, и причину
+				 *          его - незаданный пароль - было не отличить от прочих.
+				 *
 				 */
-				// Если пароль шифрования не установлен
 				} else {
 					/**
 					 * Если включён режим отладки
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						log::debug("Password of the cipher is not set", __PRETTY_FUNCTION__, {size, static_cast <uint16_t> (digest), static_cast <uint16_t> (actual)}, log::flag_t::CRITICAL);
+						log::debug("Password of the cipher is not set", __PRETTY_FUNCTION__, {size, static_cast <uint16_t> (hash), static_cast <uint16_t> (cipher)}, log::flag_t::CRITICAL);
 					/**
 					 * Если режим отладки не включён
 					 */
@@ -4169,13 +4360,12 @@ bool awh::Crypto::decrypt(const void * buffer, const size_t size, T & result, co
 				}
 				// Если дешифрование не вышло
 				if(!outcome){
-					// Не возвращаем зашифрованные данные: при неудаче дешифрования результат остаётся пустым
 					/**
 					 * Если включён режим отладки
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						log::debug("Unable to decrypt data from AES", __PRETTY_FUNCTION__, {size, static_cast <uint16_t> (digest), static_cast <uint16_t> (actual)}, log::flag_t::WARNING);
+						log::debug("Unable to decrypt data from AES", __PRETTY_FUNCTION__, {size, static_cast <uint16_t> (hash), static_cast <uint16_t> (cipher)}, log::flag_t::WARNING);
 					/**
 					 * Если режим отладки не включён
 					 */
@@ -4188,17 +4378,11 @@ bool awh::Crypto::decrypt(const void * buffer, const size_t size, T & result, co
 			// Если тип шифрования не установлен либо разбору не знаком
 			default: {
 				/**
-				 * Тип шифрования, разбору не знакомый, отвергается явно: прежде
-				 * отбор шёл по младшему октету значения, а разрядность AES256 в него
-				 * не умещается - его метка совпадала с меткой незаданного шифрования,
-				 * и работа без шифрования уходила в ветвь AES
-				 */
-				/**
 				 * Если включён режим отладки
 				 */
 				#if defined(DEBUG_MODE)
 					// Записываем ошибку в лог
-					log::debug("Unable to decrypt data, cipher type is not set", __PRETTY_FUNCTION__, {size, static_cast <uint16_t> (digest), static_cast <uint16_t> (actual)}, log::flag_t::WARNING);
+					log::debug("Unable to decrypt data, cipher type is not set", __PRETTY_FUNCTION__, {size, static_cast <uint16_t> (hash), static_cast <uint16_t> (cipher)}, log::flag_t::WARNING);
 				/**
 				 * Если режим отладки не включён
 				 */
@@ -4297,11 +4481,13 @@ bool awh::Crypto::generatePrivateKeyRSA(const size_t size) noexcept {
 	 */
 	try {
 		/**
-		 * Разрядность ключа отвергается здесь, а не в глубине выработки: ключ
-		 * короче двух тысяч разрядов стойкости не имеет, а незаданная разрядность
-		 * означает разрядность по умолчанию, а не отказ
+		 * @brief Разрядность вырабатываемого ключа
+		 *
+		 * @details Разрядность ключа отвергается здесь, а не в глубине выработки: ключ
+		 *          короче двух тысяч разрядов стойкости не имеет, а незаданная разрядность
+		 *          означает разрядность по умолчанию, а не отказ.
+		 *
 		 */
-		// Разрядность вырабатываемого ключа
 		const size_t bits = ((size == 0) ? AWH_CRYPTO_RSA_BITS : size);
 		// Если разрядность ключа стойкости не имеет
 		if(bits < AWH_CRYPTO_RSA_BITS){
@@ -4324,17 +4510,19 @@ bool awh::Crypto::generatePrivateKeyRSA(const size_t size) noexcept {
 		// Получаем ссылку на объект ключа RSA
 		key_rsa_t & key = (* this->_params.key);
 		/**
-		 * Генерация сбрасывает прежний ключ примитива: разрядность проверена выше,
-		 * и отказ выработки при годной разрядности — отказ памяти, а не стойкости
+		 * @brief Выполняем генерацию ключа RSA
+		 *
+		 * @details Генерация сбрасывает прежний ключ примитива: разрядность проверена выше,
+		 *          и отказ выработки при годной разрядности — отказ памяти, а не стойкости.
+		 *
 		 */
-		// Выполняем генерацию ключа RSA
 		if(!key.rsa.generate(bits)){
 			/**
 			 * Если включён режим отладки
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в лог
-				log::debug("Private key generation failed", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL);
+				log::debug("Private key generation failed", __PRETTY_FUNCTION__, {size}, log::flag_t::CRITICAL);
 			/**
 			 * Если режим отладки не включён
 			 */
@@ -4358,7 +4546,7 @@ bool awh::Crypto::generatePrivateKeyRSA(const size_t size) noexcept {
 		 */
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL, error.what());
+			log::debug("%s", __PRETTY_FUNCTION__, {size}, log::flag_t::CRITICAL, error.what());
 		/**
 		 * Если режим отладки не включён
 		 */
@@ -4406,10 +4594,12 @@ string awh::Crypto::getPublicKeyRSA() const noexcept {
 			// Буфер DER записи SubjectPublicKeyInfo
 			vector <uint8_t> der;
 			/**
-			 * Итог снимается только по удавшейся выписке: отказ кодирования оставлял
-			 * бы наружу непустой итог - как будто ключ выписан целиком
+			 * @brief Кодируем открытый ключ в SubjectPublicKeyInfo
+			 *
+			 * @details Итог снимается только по удавшейся выписке: отказ кодирования оставлял
+			 *          бы наружу непустой итог - как будто ключ выписан целиком.
+			 *
 			 */
-			// Кодируем открытый ключ в SubjectPublicKeyInfo
 			if(nts::keys::encodeSubjectPublicKeyInfo(pub, der) != nts::keys::error_t::NONE){
 				/**
 				 * Если включён режим отладки
@@ -4431,7 +4621,7 @@ string awh::Crypto::getPublicKeyRSA() const noexcept {
 				// Устанавливаем метку записи PUBLIC KEY
 				block.label = "PUBLIC KEY";
 				// Переносим тело DER в запись
-				block.data = std::move(der);
+				block.data = ::move(der);
 				// Выписываем запись PEM в результат
 				if(nts::pem::encode(block, result) != nts::pem::error_t::NONE){
 					/**
@@ -4501,22 +4691,24 @@ bool awh::Crypto::setPublicKeyRSA(string_view key) noexcept {
 	// Переменная результата
 	bool result = false;
 	/**
-	 * Предел разрядности довода библиотеки криптографии отвергается и здесь:
-	 * длина ключа приводится к знаковому 32-битному числу, и ключ свыше двух
-	 * гигаоктетов разбирался бы по своей обрезанной части
+	 * @brief Если публичный ключ передан и предела разрядности не превышает
+	 *
+	 * @details Предел разрядности довода библиотеки криптографии отвергается и здесь:
+	 *          длина ключа приводится к знаковому 32-битному числу, и ключ свыше двух
+	 *          гигаоктетов разбирался бы по своей обрезанной части.
+	 *
 	 */
-	// Если публичный ключ передан и предела разрядности не превышает
 	if(!key.empty() && (key.size() <= static_cast <size_t> (INT32_MAX))){
 		/**
 		 * Выполняем перехват ошибок
 		 */
 		try {
+			// Признак удавшегося ввоза открытого ключа
+			bool imported = false;
 			// Текст PEM ключа
 			const string text(key.data(), key.size());
 			// Буфер записей DER открытого ключа
 			vector <vector <uint8_t>> blocks;
-			// Признак удавшегося ввоза открытого ключа
-			bool imported = false;
 			// Если текст PEM по метке PUBLIC KEY разобран
 			if((nts::pem::decode(text, "PUBLIC KEY", blocks) == nts::pem::error_t::NONE) && !blocks.empty()){
 				// Разобранный ключ RSA
@@ -4547,7 +4739,7 @@ bool awh::Crypto::setPublicKeyRSA(string_view key) noexcept {
 				 */
 				#if defined(DEBUG_MODE)
 					// Записываем ошибку в лог
-					log::debug("Public key import failed", __PRETTY_FUNCTION__, {key.size()}, log::flag_t::CRITICAL);
+					log::debug("Public key import failed", __PRETTY_FUNCTION__, {key}, log::flag_t::CRITICAL);
 				/**
 				 * Если режим отладки не включён
 				 */
@@ -4565,7 +4757,7 @@ bool awh::Crypto::setPublicKeyRSA(string_view key) noexcept {
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в лог
-				log::debug("%s", __PRETTY_FUNCTION__, {key.size()}, log::flag_t::CRITICAL, error.what());
+				log::debug("%s", __PRETTY_FUNCTION__, {key}, log::flag_t::CRITICAL, error.what());
 			/**
 			 * Если режим отладки не включён
 			 */
@@ -4581,7 +4773,7 @@ bool awh::Crypto::setPublicKeyRSA(string_view key) noexcept {
 		 */
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
-			log::debug("Public key is empty or its size exceeds the limit of the cryptography library", __PRETTY_FUNCTION__, {key.size()}, log::flag_t::CRITICAL);
+			log::debug("Public key is empty or its size exceeds the limit of the cryptography library", __PRETTY_FUNCTION__, {key}, log::flag_t::CRITICAL);
 		/**
 		 * Если режим отладки не включён
 		 */
@@ -4608,11 +4800,13 @@ bool awh::Crypto::setPrivateKeyRSA(string_view key) noexcept {
 	// Переменная результата
 	bool result = false;
 	/**
-	 * Предел разрядности довода библиотеки криптографии отвергается и здесь:
-	 * длина ключа приводится к знаковому 32-битному числу, и ключ свыше двух
-	 * гигаоктетов разбирался бы по своей обрезанной части
+	 * @brief Если приватный ключ передан и предела разрядности не превышает
+	 *
+	 * @details Предел разрядности довода библиотеки криптографии отвергается и здесь:
+	 *          длина ключа приводится к знаковому 32-битному числу, и ключ свыше двух
+	 *          гигаоктетов разбирался бы по своей обрезанной части.
+	 *
 	 */
-	// Если приватный ключ передан и предела разрядности не превышает
 	if(!key.empty() && (key.size() <= static_cast <size_t> (INT32_MAX))){
 		/**
 		 * Выполняем перехват ошибок
@@ -4661,7 +4855,7 @@ bool awh::Crypto::setPrivateKeyRSA(string_view key) noexcept {
 				 */
 				#if defined(DEBUG_MODE)
 					// Записываем ошибку в лог
-					log::debug("Private key import failed", __PRETTY_FUNCTION__, {key.size()}, log::flag_t::CRITICAL);
+					log::debug("Private key import failed", __PRETTY_FUNCTION__, {key}, log::flag_t::CRITICAL);
 				/**
 				 * Если режим отладки не включён
 				 */
@@ -4679,7 +4873,7 @@ bool awh::Crypto::setPrivateKeyRSA(string_view key) noexcept {
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в лог
-				log::debug("%s", __PRETTY_FUNCTION__, {key.size()}, log::flag_t::CRITICAL, error.what());
+				log::debug("%s", __PRETTY_FUNCTION__, {key}, log::flag_t::CRITICAL, error.what());
 			/**
 			 * Если режим отладки не включён
 			 */
@@ -4695,7 +4889,7 @@ bool awh::Crypto::setPrivateKeyRSA(string_view key) noexcept {
 		 */
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
-			log::debug("Private key is empty or its size exceeds the limit of the cryptography library", __PRETTY_FUNCTION__, {key.size()}, log::flag_t::CRITICAL);
+			log::debug("Private key is empty or its size exceeds the limit of the cryptography library", __PRETTY_FUNCTION__, {key}, log::flag_t::CRITICAL);
 		/**
 		 * Если режим отладки не включён
 		 */
@@ -4778,7 +4972,7 @@ string awh::Crypto::getPrivateKeyRSA(const cipher_t cipher) const noexcept {
 						 */
 						#if defined(DEBUG_MODE)
 							// Записываем ошибку в лог
-							log::debug("Private key export failed", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL);
+							log::debug("Private key export failed", __PRETTY_FUNCTION__, {static_cast <uint16_t> (cipher)}, log::flag_t::CRITICAL);
 						/**
 						 * Если режим отладки не включён
 						 */
@@ -4786,13 +4980,14 @@ string awh::Crypto::getPrivateKeyRSA(const cipher_t cipher) const noexcept {
 							// Записываем ошибку в лог
 							log::print("Private key export failed", log::flag_t::CRITICAL);
 						#endif
+					// Если приватный ключ удачно закодировался в PrivateKeyInfo
 					} else {
 						// Запись PEM приватного ключа
 						nts::pem::block_t block;
 						// Устанавливаем метку записи PRIVATE KEY
 						block.label = "PRIVATE KEY";
 						// Переносим тело DER в запись
-						block.data = std::move(der);
+						block.data = ::move(der);
 						// Выписываем запись PEM в результат
 						if(nts::pem::encode(block, result) != nts::pem::error_t::NONE){
 							/**
@@ -4800,7 +4995,7 @@ string awh::Crypto::getPrivateKeyRSA(const cipher_t cipher) const noexcept {
 							 */
 							#if defined(DEBUG_MODE)
 								// Записываем ошибку в лог
-								log::debug("Private key export failed", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL);
+								log::debug("Private key export failed", __PRETTY_FUNCTION__, {static_cast <uint16_t> (cipher)}, log::flag_t::CRITICAL);
 							/**
 							 * Если режим отладки не включён
 							 */
@@ -4812,10 +5007,10 @@ string awh::Crypto::getPrivateKeyRSA(const cipher_t cipher) const noexcept {
 					}
 				// Если пароль установлен
 				} else {
-					// Признак годности типа шифрования
-					bool suitable = true;
 					// Разрядность шифрования ключа
 					size_t bits = 256;
+					// Признак годности типа шифрования
+					bool suitable = true;
 					/**
 					 * Определяем длину шифрования
 					 */
@@ -4831,17 +5026,19 @@ string awh::Crypto::getPrivateKeyRSA(const cipher_t cipher) const noexcept {
 							bits = 192;
 						break;
 						// Разрядность шифрования по умолчанию равна наибольшей
-						case static_cast <uint16_t> (cipher_t::AES256):
 						case static_cast <uint16_t> (cipher_t::NONE):
+						case static_cast <uint16_t> (cipher_t::AES256):
 							// Устанавливаем разрядность шифрования
 							bits = 256;
 						break;
 						/**
-						 * Тип шифрования, защите ключа не подходящий, отвергается явно: прежде
-						 * он молча подменялся наибольшей разрядностью, и работа думала, что ключ
-						 * защищён тем шифром, который она назвала
+						 * @brief Если тип шифрования разбору не знаком
+						 *
+						 * @details Тип шифрования, защите ключа не подходящий, отвергается явно: прежде
+						 *          он молча подменялся наибольшей разрядностью, и работа думала, что ключ
+						 *          защищён тем шифром, который она назвала.
+						 *
 						 */
-						// Если тип шифрования разбору не знаком
 						default:
 							// Снимаем признак годности типа шифрования
 							suitable = false;
@@ -4868,7 +5065,7 @@ string awh::Crypto::getPrivateKeyRSA(const cipher_t cipher) const noexcept {
 							 */
 							#if defined(DEBUG_MODE)
 								// Записываем ошибку в лог
-								log::debug("Private key export failed", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL);
+								log::debug("Private key export failed", __PRETTY_FUNCTION__, {static_cast <uint16_t> (cipher)}, log::flag_t::CRITICAL);
 							/**
 							 * Если режим отладки не включён
 							 */
@@ -4880,10 +5077,10 @@ string awh::Crypto::getPrivateKeyRSA(const cipher_t cipher) const noexcept {
 						} else {
 							// Запись PEM приватного ключа
 							nts::pem::block_t block;
+							// Переносим тело DER в запись
+							block.data = ::move(der);
 							// Устанавливаем метку записи ENCRYPTED PRIVATE KEY
 							block.label = "ENCRYPTED PRIVATE KEY";
-							// Переносим тело DER в запись
-							block.data = std::move(der);
 							// Выписываем запись PEM в результат
 							if(nts::pem::encode(block, result) != nts::pem::error_t::NONE){
 								/**
@@ -4891,7 +5088,7 @@ string awh::Crypto::getPrivateKeyRSA(const cipher_t cipher) const noexcept {
 								 */
 								#if defined(DEBUG_MODE)
 									// Записываем ошибку в лог
-									log::debug("Private key export failed", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL);
+									log::debug("Private key export failed", __PRETTY_FUNCTION__, {static_cast <uint16_t> (cipher)}, log::flag_t::CRITICAL);
 								/**
 								 * Если режим отладки не включён
 								 */
@@ -4910,7 +5107,7 @@ string awh::Crypto::getPrivateKeyRSA(const cipher_t cipher) const noexcept {
 				 */
 				#if defined(DEBUG_MODE)
 					// Записываем ошибку в лог
-					log::debug("Key cannot be export because it is not private", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL);
+					log::debug("Key cannot be export because it is not private", __PRETTY_FUNCTION__, {static_cast <uint16_t> (cipher)}, log::flag_t::CRITICAL);
 				/**
 				 * Если режим отладки не включён
 				 */
@@ -4926,7 +5123,7 @@ string awh::Crypto::getPrivateKeyRSA(const cipher_t cipher) const noexcept {
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в лог
-				log::debug("Private key is not loaded", __PRETTY_FUNCTION__, {}, log::flag_t::WARNING);
+				log::debug("Private key is not loaded", __PRETTY_FUNCTION__, {static_cast <uint16_t> (cipher)}, log::flag_t::WARNING);
 			/**
 			 * Если режим отладки не включён
 			 */
@@ -4944,7 +5141,7 @@ string awh::Crypto::getPrivateKeyRSA(const cipher_t cipher) const noexcept {
 		 */
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL, error.what());
+			log::debug("%s", __PRETTY_FUNCTION__, {static_cast <uint16_t> (cipher)}, log::flag_t::CRITICAL, error.what());
 		/**
 		 * Если режим отладки не включён
 		 */
@@ -4977,13 +5174,13 @@ bool awh::Crypto::loadPublicKeyRSA(string_view path) noexcept {
 		// Если путь к файлу передан правильно
 		if(!path.empty()){
 			// Текст PEM ключа
-			string text;
+			string text = "";
 			// Если файл прочитан
 			if(driver::read(string(path), text)){
-				// Буфер записей DER открытого ключа
-				vector <vector <uint8_t>> blocks;
 				// Признак удавшегося ввоза открытого ключа
 				bool imported = false;
+				// Буфер записей DER открытого ключа
+				vector <vector <uint8_t>> blocks;
 				// Если текст PEM по метке PUBLIC KEY разобран
 				if((nts::pem::decode(text, "PUBLIC KEY", blocks) == nts::pem::error_t::NONE) && !blocks.empty()){
 					// Разобранный ключ RSA
@@ -4993,13 +5190,11 @@ bool awh::Crypto::loadPublicKeyRSA(string_view path) noexcept {
 						// Получаем ссылку на объект ключа RSA
 						key_rsa_t & key = (* this->_params.key);
 						// Если открытый ключ в примитив RSA установлен
-						if(pub.load(key.rsa)){
+						if((imported = pub.load(key.rsa))){
 							// Оглашаем разрядность ввозимого ключа
 							driver::strength(key.rsa.bits(), key_type_t::PUBLIC);
 							// Устанавливаем тип ключа
 							key.type = key_type_t::PUBLIC;
-							// Запоминаем признак удавшегося ввоза ключа
-							imported = true;
 						}
 					}
 				}
@@ -5097,13 +5292,13 @@ bool awh::Crypto::loadPrivateKeyRSA(string_view path) noexcept {
 		// Если путь к файлу передан правильно
 		if(!path.empty()){
 			// Текст PEM ключа
-			string text;
+			string text = "";
 			// Если файл прочитан
 			if(driver::read(string(path), text)){
-				// Разобранный ключ RSA
-				nts::keys::key_t priv;
 				// Признак удавшегося ввоза приватного ключа
 				bool imported = false;
+				// Разобранный ключ RSA
+				nts::keys::key_t priv;
 				// Буфер записей DER приватного ключа
 				vector <vector <uint8_t>> blocks;
 				// Если текст PEM по метке PRIVATE KEY разобран
@@ -5126,13 +5321,11 @@ bool awh::Crypto::loadPrivateKeyRSA(string_view path) noexcept {
 					// Получаем ссылку на объект ключа RSA
 					key_rsa_t & key = (* this->_params.key);
 					// Если приватный ключ в примитив RSA установлен
-					if(priv.load(key.rsa)){
+					if((result = priv.load(key.rsa))){
 						// Оглашаем разрядность ввозимого ключа
 						driver::strength(key.rsa.bits(), key_type_t::PRIVATE);
 						// Устанавливаем тип ключа
 						key.type = key_type_t::PRIVATE;
-						// Формируем итоговый результат
-						result = true;
 					}
 				// Если приватный ключ не разобран
 				} else {
@@ -5226,7 +5419,9 @@ bool awh::Crypto::savePublicKeyRSA(string_view path) const noexcept {
 		// Если путь к файлу передан правильно
 		if(!path.empty() && key.rsa.ready()){
 			// Текст PEM открытого ключа
-			string text;
+			string text = "";
+			// Буфер DER записи SubjectPublicKeyInfo
+			vector <uint8_t> der;
 			// Разобранный ключ RSA
 			nts::keys::key_t pub;
 			// Устанавливаем вид ключа RSA
@@ -5239,16 +5434,14 @@ bool awh::Crypto::savePublicKeyRSA(string_view path) const noexcept {
 			pub.e.resize(key.rsa.length(nts::sign::part_t::PUBLIC));
 			// Выписываем открытый показатель e
 			key.rsa.part(nts::sign::part_t::PUBLIC, pub.e.data(), pub.e.size());
-			// Буфер DER записи SubjectPublicKeyInfo
-			vector <uint8_t> der;
 			// Если открытый ключ в SubjectPublicKeyInfo закодирован
 			if(nts::keys::encodeSubjectPublicKeyInfo(pub, der) == nts::keys::error_t::NONE){
 				// Запись PEM открытого ключа
 				nts::pem::block_t block;
+				// Переносим тело DER в запись
+				block.data = ::move(der);
 				// Устанавливаем метку записи PUBLIC KEY
 				block.label = "PUBLIC KEY";
-				// Переносим тело DER в запись
-				block.data = std::move(der);
 				// Если запись PEM выписана
 				if(nts::pem::encode(block, text) == nts::pem::error_t::NONE){
 					/**
@@ -5256,7 +5449,7 @@ bool awh::Crypto::savePublicKeyRSA(string_view path) const noexcept {
 					 */
 					#if defined(_WIN32) || defined(_WIN64)
 						// Имя файла открытого ключа в широкой записи
-						const wstring filename = awh::fmk::convert(path);
+						const wstring filename = fmk::convert(path);
 						// Имя отдельного файла, в который ключ выписывается
 						const wstring temporary(filename + L".tmp");
 						// Сохраняем публичный ключ
@@ -5393,7 +5586,7 @@ bool awh::Crypto::savePublicKeyRSA(string_view path) const noexcept {
 									// Запоминаем признак отказа работы
 									result = false;
 								// Если довести запись каталога до носителя не удалось
-								} else if(!driver::settled(filename)){
+								} else if(!driver::settled(filename)) {
 									/**
 									 * Если включён режим отладки
 									 */
@@ -5521,13 +5714,21 @@ bool awh::Crypto::savePrivateKeyRSA(string_view path, const cipher_t cipher) con
 		if(!path.empty() && key.rsa.ready()){
 			// Если ключ является приватным
 			if(key.type == key_type_t::PRIVATE){
+				// Текст PEM приватного ключа
+				string text = "";
+				// Буфер DER записи приватного ключа
+				vector <uint8_t> der;
+				// Признак удавшейся выписки ключа
+				bool exported = false;
 				/**
-				 * Выписка ключа готовится прежде открытия файла: открытие усекает прежний файл
-				 * сразу, а отказ выписки - негодный тип шифрования, отказ кодирования -
-				 * отвергался бы уже после, и годный ключ, на диске лежавший, погибал бы от
-				 * вызова, который и работы не начал
+				 * @brief Разобранный ключ RSA
+				 *
+				 * @details Выписка ключа готовится прежде открытия файла: открытие усекает прежний файл
+				 *          сразу, а отказ выписки - негодный тип шифрования, отказ кодирования -
+				 *          отвергался бы уже после, и годный ключ, на диске лежавший, погибал бы от
+				 *          вызова, который и работы не начал.
+				 *
 				 */
-				// Разобранный ключ RSA
 				nts::keys::key_t priv;
 				// Устанавливаем вид ключа RSA
 				priv.kind = nts::keys::kind_t::RSA;
@@ -5563,22 +5764,16 @@ bool awh::Crypto::savePrivateKeyRSA(string_view path, const cipher_t cipher) con
 				priv.qInv.resize(key.rsa.length(nts::sign::part_t::COEFFICIENT));
 				// Выписываем коэффициент qInv
 				key.rsa.part(nts::sign::part_t::COEFFICIENT, priv.qInv.data(), priv.qInv.size());
-				// Текст PEM приватного ключа
-				string text;
-				// Буфер DER записи приватного ключа
-				vector <uint8_t> der;
-				// Признак удавшейся выписки ключа
-				bool exported = false;
 				// Если пароль защиты приватного ключа не установлен
 				if(this->_params.passwordRSA.empty()){
 					// Если приватный ключ в PrivateKeyInfo закодирован
 					if(nts::keys::encodePrivateKeyInfo(priv, der) == nts::keys::error_t::NONE){
 						// Запись PEM приватного ключа
 						nts::pem::block_t block;
+						// Переносим тело DER в запись
+						block.data = ::move(der);
 						// Устанавливаем метку записи PRIVATE KEY
 						block.label = "PRIVATE KEY";
-						// Переносим тело DER в запись
-						block.data = std::move(der);
 						// Выписываем запись PEM в текст
 						exported = (nts::pem::encode(block, text) == nts::pem::error_t::NONE);
 					}
@@ -5601,24 +5796,26 @@ bool awh::Crypto::savePrivateKeyRSA(string_view path, const cipher_t cipher) con
 							bits = 192;
 						break;
 						// Разрядность шифрования по умолчанию равна наибольшей
-						case static_cast <uint16_t> (cipher_t::AES256):
 						case static_cast <uint16_t> (cipher_t::NONE):
+						case static_cast <uint16_t> (cipher_t::AES256):
 							// Устанавливаем разрядность шифрования
 							bits = 256;
 						break;
 						/**
-						 * Тип шифрования, защите ключа не подходящий, отвергается явно: прежде
-						 * он молча подменялся наибольшей разрядностью, и работа думала, что ключ
-						 * защищён тем шифром, который она назвала
+						 * @brief Если тип шифрования разбору не знаком
+						 *
+						 * @details Тип шифрования, защите ключа не подходящий, отвергается явно: прежде
+						 *          он молча подменялся наибольшей разрядностью, и работа думала, что ключ
+						 *          защищён тем шифром, который она назвала.
+						 *
 						 */
-						// Если тип шифрования разбору не знаком
 						default:
 							/**
 							 * Если включён режим отладки
 							 */
 							#if defined(DEBUG_MODE)
 								// Записываем ошибку в лог
-								log::debug("Cipher type is not suitable for private key protection", __PRETTY_FUNCTION__, {static_cast <uint16_t> (cipher)}, log::flag_t::CRITICAL);
+								log::debug("Cipher type is not suitable for private key protection", __PRETTY_FUNCTION__, {path, static_cast <uint16_t> (cipher)}, log::flag_t::CRITICAL);
 							/**
 							 * Если режим отладки не включён
 							 */
@@ -5633,10 +5830,10 @@ bool awh::Crypto::savePrivateKeyRSA(string_view path, const cipher_t cipher) con
 					if(nts::keys::encodeEncryptedPrivateKeyInfo(priv, nts::view_t(reinterpret_cast <const uint8_t *> (this->_params.passwordRSA.data()), this->_params.passwordRSA.size()), der, bits) == nts::keys::error_t::NONE){
 						// Запись PEM приватного ключа
 						nts::pem::block_t block;
+						// Переносим тело DER в запись
+						block.data = ::move(der);
 						// Устанавливаем метку записи ENCRYPTED PRIVATE KEY
 						block.label = "ENCRYPTED PRIVATE KEY";
-						// Переносим тело DER в запись
-						block.data = std::move(der);
 						// Выписываем запись PEM в текст
 						exported = (nts::pem::encode(block, text) == nts::pem::error_t::NONE);
 					}
@@ -5648,7 +5845,7 @@ bool awh::Crypto::savePrivateKeyRSA(string_view path, const cipher_t cipher) con
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						log::debug("Private key saving failed", __PRETTY_FUNCTION__, {path}, log::flag_t::CRITICAL);
+						log::debug("Private key saving failed", __PRETTY_FUNCTION__, {path, static_cast <uint16_t> (cipher)}, log::flag_t::CRITICAL);
 					/**
 					 * Если режим отладки не включён
 					 */
@@ -5664,22 +5861,26 @@ bool awh::Crypto::savePrivateKeyRSA(string_view path, const cipher_t cipher) con
 				 */
 				#if defined(_WIN32) || defined(_WIN64)
 					// Имя файла приватного ключа в широкой записи
-					const wstring filename = awh::fmk::convert(path);
+					const wstring filename = fmk::convert(path);
 					/**
-					 * Ключ выписывается в отдельный файл, а на место его ставится
-					 * переименованием - тем же порядком и по тем же доводам, что и у
-					 * прочих операционных систем: запись прямо в конечный файл усекает
-					 * прежний ключ первым же открытием, и всякий отказ письма оставлял
-					 * бы вызывающего вовсе без ключа
+					 * @brief Имя отдельного файла, в который ключ выписывается
+					 *
+					 * @details Ключ выписывается в отдельный файл, а на место его ставится
+					 *          переименованием - тем же порядком и по тем же доводам, что и у
+					 *          прочих операционных систем: запись прямо в конечный файл усекает
+					 *          прежний ключ первым же открытием, и всякий отказ письма оставлял
+					 *          бы вызывающего вовсе без ключа.
+					 *
 					 */
-					// Имя отдельного файла, в который ключ выписывается
 					const wstring temporary(filename + L".tmp");
 					/**
-					 * Файл заводится дозволением одному лишь заводящему: обычное открытие
-					 * берёт дозволения у каталога, а те у многих дозволяют чтение прочим,
-					 * и приватный ключ ложился бы на диск доступным им
+					 * @brief Сохраняем приватный ключ
+					 *
+					 * @details Файл заводится дозволением одному лишь заводящему: обычное открытие
+					 *          берёт дозволения у каталога, а те у многих дозволяют чтение прочим,
+					 *          и приватный ключ ложился бы на диск доступным им.
+					 *
 					 */
-					// Сохраняем приватный ключ
 					FILE * file = ::__awh_open_private_file__(temporary);
 					// Если файл открыт удачно
 					if(file != nullptr){
@@ -5690,7 +5891,7 @@ bool awh::Crypto::savePrivateKeyRSA(string_view path, const cipher_t cipher) con
 							 */
 							#if defined(DEBUG_MODE)
 								// Записываем ошибку в лог
-								log::debug("Private key saving failed", __PRETTY_FUNCTION__, {path}, log::flag_t::CRITICAL);
+								log::debug("Private key saving failed", __PRETTY_FUNCTION__, {path, static_cast <uint16_t> (cipher)}, log::flag_t::CRITICAL);
 							/**
 							 * Если режим отладки не включён
 							 */
@@ -5702,28 +5903,32 @@ bool awh::Crypto::savePrivateKeyRSA(string_view path, const cipher_t cipher) con
 						// Закрываем файл
 						::fclose(file);
 						/**
-						 * Файл, записанный не до конца, снимается тем же порядком, что
-						 * и у прочих операционных систем: наполовину выписанный ключ
-						 * ключом не является, а лежит он под тем же именем, под которым
-						 * вызывающий ждёт годный
+						 * @brief Если запись ключа удалась
+						 *
+						 * @details Файл, записанный не до конца, снимается тем же порядком, что
+						 *          и у прочих операционных систем: наполовину выписанный ключ
+						 *          ключом не является, а лежит он под тем же именем, под которым
+						 *          вызывающий ждёт годный.
+						 *
 						 */
-						// Если запись ключа удалась
 						if(result){
 							/**
-							 * Признак MOVEFILE_REPLACE_EXISTING дозволяет замену на месте:
-							 * без него переименование поверх existing файла отвечает отказом.
-							 * Признак MOVEFILE_WRITE_THROUGH велит вернуться лишь по
-							 * достижении записью диска - без него отказ питания между
-							 * возвратом и сбросом кэша оставлял бы на месте ни то ни сё
+							 * @brief Если поставить ключ на место переименованием не удалось
+							 *
+							 * @details Признак MOVEFILE_REPLACE_EXISTING дозволяет замену на месте:
+							 *          без него переименование поверх existing файла отвечает отказом.
+							 *          Признак MOVEFILE_WRITE_THROUGH велит вернуться лишь по
+							 *          достижении записью диска - без него отказ питания между
+							 *          возвратом и сбросом кэша оставлял бы на месте ни то ни сё.
+							 *
 							 */
-							// Если поставить ключ на место переименованием не удалось
 							if(!::MoveFileExW(temporary.c_str(), filename.c_str(), (MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))){
 								/**
 								 * Если включён режим отладки
 								 */
 								#if defined(DEBUG_MODE)
 									// Записываем ошибку в лог
-									log::debug("Private key file renaming failed", __PRETTY_FUNCTION__, {path}, log::flag_t::CRITICAL);
+									log::debug("Private key file renaming failed", __PRETTY_FUNCTION__, {path, static_cast <uint16_t> (cipher)}, log::flag_t::CRITICAL);
 								/**
 								 * Если режим отладки не включён
 								 */
@@ -5747,7 +5952,7 @@ bool awh::Crypto::savePrivateKeyRSA(string_view path, const cipher_t cipher) con
 						 */
 						#if defined(DEBUG_MODE)
 							// Записываем ошибку в лог
-							log::debug("Private key file opening failed", __PRETTY_FUNCTION__, {path}, log::flag_t::WARNING);
+							log::debug("Private key file opening failed", __PRETTY_FUNCTION__, {path, static_cast <uint16_t> (cipher)}, log::flag_t::WARNING);
 						/**
 						 * Если режим отладки не включён
 						 */
@@ -5761,50 +5966,57 @@ bool awh::Crypto::savePrivateKeyRSA(string_view path, const cipher_t cipher) con
 				 */
 				#else
 					/**
-					 * Путь снимается в свою строку: обозрение строки завершающего нуля
-					 * не обещает, и подача его указателя открывала бы не тот файл либо
-					 * уводила чтение за границу обозреваемого
+					 * @brief Имя файла, завершающим нулём оканчивающееся
+					 *
+					 * @details Путь снимается в свою строку: обозрение строки завершающего нуля
+					 *          не обещает, и подача его указателя открывала бы не тот файл либо
+					 *          уводила чтение за границу обозреваемого.
+					 *
 					 */
-					// Имя файла, завершающим нулём оканчивающееся
 					const string filename(path);
 					/**
-					 * Ключ выписывается в отдельный файл, а на место его ставится
-					 * переименованием. Запись прямо в конечный файл усекает прежний
-					 * ключ первым же открытием, и всякий отказ письма - негодный тип
-					 * шифрования, отказ самой выписки, нехватка места - оставлял бы
-					 * вызывающего вовсе без ключа: прежний уничтожен, новый не
-					 * записан. Переименование же в пределах одной файловой системы
-					 * неделимо: до него на месте лежит прежний ключ, после - новый,
-					 * и промежутка между ними нет
+					 * @brief Имя отдельного файла, в который ключ выписывается
+					 *
+					 * @details Ключ выписывается в отдельный файл, а на место его ставится
+					 *          переименованием. Запись прямо в конечный файл усекает прежний
+					 *          ключ первым же открытием, и всякий отказ письма - негодный тип
+					 *          шифрования, отказ самой выписки, нехватка места - оставлял бы
+					 *          вызывающего вовсе без ключа: прежний уничтожен, новый не
+					 *          записан. Переименование же в пределах одной файловой системы
+					 *          неделимо: до него на месте лежит прежний ключ, после - новый,
+					 *          и промежутка между ними нет.
+					 *
 					 */
-					// Имя отдельного файла, в который ключ выписывается
 					const string temporary(filename + ".tmp");
 					/**
-					 * Файл заводится правами на чтение и запись одному лишь владельцу:
-					 * обычное открытие берёт права у маски создания, а та у многих
-					 * дозволяет чтение всем, и приватный ключ ложился бы на диск
-					 * доступным любому в системе. Права задаются при самом заведении,
-					 * а не правкой после: между заведением и правкой файл был бы
-					 * доступен, и того довольно
+					 * @brief Заводим файл приватного ключа правами владельца
+					 *
+					 * @details Файл заводится правами на чтение и запись одному лишь владельцу:
+					 *          обычное открытие берёт права у маски создания, а та у многих
+					 *          дозволяет чтение всем, и приватный ключ ложился бы на диск
+					 *          доступным любому в системе. Права задаются при самом заведении,
+					 *          а не правкой после: между заведением и правкой файл был бы
+					 *          доступен, и того довольно.
+					 *
 					 */
-					// Заводим файл приватного ключа правами владельца
 					const int32_t fd = ::open(temporary.c_str(), O_WRONLY | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR);
 					/**
-					 * Права, поданные открытию, берутся им лишь при заведении нового
-					 * файла: перезапись прежнего усекает его содержимое, а права
-					 * оставляет как есть, и ключ ложился бы в файл, доступный всем.
-					 * Оттого права ставятся ещё и снятому дескриптору - к этой поре
-					 * файл усечён и ключа в нём нет, а стало быть открытым он не
-					 * побывал
+					 * @brief Если файл заведён, ставим права владельца и перезаписанному файлу
+					 *
+					 * @details Права, поданные открытию, берутся им лишь при заведении нового
+					 *          файла: перезапись прежнего усекает его содержимое, а права
+					 *          оставляет как есть, и ключ ложился бы в файл, доступный всем.
+					 *          Оттого права ставятся ещё и снятому дескриптору - к этой поре
+					 *          файл усечён и ключа в нём нет, а стало быть открытым он не побывал.
+					 *
 					 */
-					// Если файл заведён, ставим права владельца и перезаписанному файлу
 					if((fd >= 0) && (::fchmod(fd, S_IRUSR | S_IWUSR) != 0)){
 						/**
 						 * Если включён режим отладки
 						 */
 						#if defined(DEBUG_MODE)
 							// Записываем ошибку в лог
-							log::debug("Private key file rights setting failed", __PRETTY_FUNCTION__, {path}, log::flag_t::CRITICAL);
+							log::debug("Private key file rights setting failed", __PRETTY_FUNCTION__, {path, static_cast <uint16_t> (cipher)}, log::flag_t::CRITICAL);
 						/**
 						 * Если режим отладки не включён
 						 */
@@ -5822,12 +6034,14 @@ bool awh::Crypto::savePrivateKeyRSA(string_view path, const cipher_t cipher) con
 					// Сохраняем приватный ключ
 					FILE * file = ((fd < 0) ? nullptr : ::fdopen(fd, "wb"));
 					/**
-					 * Заведённый файл снимается и здесь: отказ открытия потока записи
-					 * оставлял на диске пустой файл под именем отдельного, а снятие его
-					 * стояло лишь у отказа правки прав. Файл этот вызывающему не нужен
-					 * и убран быть должен всяким путём отказа
+					 * @brief Если файл заведён, но поток записи по нему не открылся
+					 *
+					 * @details Заведённый файл снимается и здесь: отказ открытия потока записи
+					 *          оставлял на диске пустой файл под именем отдельного, а снятие его
+					 *          стояло лишь у отказа правки прав. Файл этот вызывающему не нужен
+					 *          и убран быть должен всяким путём отказа.
+					 *
 					 */
-					// Если файл заведён, но поток записи по нему не открылся
 					if((fd >= 0) && (file == nullptr)){
 						// Закрываем заведённый файловый дескриптор
 						::close(fd);
@@ -5843,7 +6057,7 @@ bool awh::Crypto::savePrivateKeyRSA(string_view path, const cipher_t cipher) con
 							 */
 							#if defined(DEBUG_MODE)
 								// Записываем ошибку в лог
-								log::debug("Private key saving failed", __PRETTY_FUNCTION__, {path}, log::flag_t::CRITICAL);
+								log::debug("Private key saving failed", __PRETTY_FUNCTION__, {path, static_cast <uint16_t> (cipher)}, log::flag_t::CRITICAL);
 							/**
 							 * Если режим отладки не включён
 							 */
@@ -5863,7 +6077,7 @@ bool awh::Crypto::savePrivateKeyRSA(string_view path, const cipher_t cipher) con
 								 */
 								#if defined(DEBUG_MODE)
 									// Записываем ошибку в лог
-									log::debug("Private key file renaming failed", __PRETTY_FUNCTION__, {path}, log::flag_t::CRITICAL);
+									log::debug("Private key file renaming failed", __PRETTY_FUNCTION__, {path, static_cast <uint16_t> (cipher)}, log::flag_t::CRITICAL);
 								/**
 								 * Если режим отладки не включён
 								 */
@@ -5876,13 +6090,13 @@ bool awh::Crypto::savePrivateKeyRSA(string_view path, const cipher_t cipher) con
 								// Запоминаем признак отказа работы
 								result = false;
 							// Если довести запись каталога до носителя не удалось
-							} else if(!driver::settled(filename)){
+							} else if(!driver::settled(filename)) {
 								/**
 								 * Если включён режим отладки
 								 */
 								#if defined(DEBUG_MODE)
 									// Записываем ошибку в лог
-									log::debug("Private key folder syncing failed", __PRETTY_FUNCTION__, {path}, log::flag_t::WARNING);
+									log::debug("Private key folder syncing failed", __PRETTY_FUNCTION__, {path, static_cast <uint16_t> (cipher)}, log::flag_t::WARNING);
 								/**
 								 * Если режим отладки не включён
 								 */
@@ -5892,11 +6106,13 @@ bool awh::Crypto::savePrivateKeyRSA(string_view path, const cipher_t cipher) con
 								#endif
 							}
 						/**
-						 * Файл, записанный не до конца, снимается: наполовину выписанный
-						 * ключ ключом не является, а прежний, на месте лежащий, остаётся
-						 * нетронутым - его этот вызов не касался вовсе
+						 * @brief Если запись ключа не удалась
+						 *
+						 * @details Файл, записанный не до конца, снимается: наполовину выписанный
+						 *          ключ ключом не является, а прежний, на месте лежащий, остаётся
+						 *          нетронутым - его этот вызов не касался вовсе.
+						 *
 						 */
-						// Если запись ключа не удалась
 						} else ::remove(temporary.c_str());
 					// Если файл не открыт
 					} else {
@@ -5905,7 +6121,7 @@ bool awh::Crypto::savePrivateKeyRSA(string_view path, const cipher_t cipher) con
 						 */
 						#if defined(DEBUG_MODE)
 							// Записываем ошибку в лог
-							log::debug("Private key file opening failed", __PRETTY_FUNCTION__, {path}, log::flag_t::WARNING);
+							log::debug("Private key file opening failed", __PRETTY_FUNCTION__, {path, static_cast <uint16_t> (cipher)}, log::flag_t::WARNING);
 						/**
 						 * Если режим отладки не включён
 						 */
@@ -5922,7 +6138,7 @@ bool awh::Crypto::savePrivateKeyRSA(string_view path, const cipher_t cipher) con
 				 */
 				#if defined(DEBUG_MODE)
 					// Записываем ошибку в лог
-					log::debug("Key cannot be saved because it is not private", __PRETTY_FUNCTION__, {path}, log::flag_t::CRITICAL);
+					log::debug("Key cannot be saved because it is not private", __PRETTY_FUNCTION__, {path, static_cast <uint16_t> (cipher)}, log::flag_t::CRITICAL);
 				/**
 				 * Если режим отладки не включён
 				 */
@@ -5938,7 +6154,7 @@ bool awh::Crypto::savePrivateKeyRSA(string_view path, const cipher_t cipher) con
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в лог
-				log::debug("Invalid path or private key is not generated", __PRETTY_FUNCTION__, {path}, log::flag_t::WARNING);
+				log::debug("Invalid path or private key is not generated", __PRETTY_FUNCTION__, {path, static_cast <uint16_t> (cipher)}, log::flag_t::WARNING);
 			/**
 			 * Если режим отладки не включён
 			 */
@@ -5956,7 +6172,7 @@ bool awh::Crypto::savePrivateKeyRSA(string_view path, const cipher_t cipher) con
 		 */
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {path}, log::flag_t::CRITICAL, error.what());
+			log::debug("%s", __PRETTY_FUNCTION__, {path, static_cast <uint16_t> (cipher)}, log::flag_t::CRITICAL, error.what());
 		/**
 		 * Если режим отладки не включён
 		 */
@@ -5993,27 +6209,33 @@ bool awh::Crypto::encryptWithPublicKey(const uint8_t * buffer, const size_t size
 		// Выходим из метода
 		return false;
 	/**
-	 * Буфер результата затирается и очищается на входе: отказ, случившийся до
-	 * отведения буфера, оставлял в нём итог прежней работы - подпись прежних
-	 * данных выглядела бы подписью нынешних. Затирается он наравне с буферами
-	 * работы по симметричному ключу (4.18): очистка содержимого не гасит, а
-	 * расшифровка ключом RSA держит в нём открытый текст
+	 * @brief Затираем и очищаем буфер результата
+	 *
+	 * @details Буфер результата затирается и очищается на входе: отказ, случившийся до
+	 *          отведения буфера, оставлял в нём итог прежней работы - подпись прежних
+	 *          данных выглядела бы подписью нынешних. Затирается он наравне с буферами
+	 *          работы по симметричному ключу (4.18): очистка содержимого не гасит, а
+	 *          расшифровка ключом RSA держит в нём открытый текст.
+	 *
 	 */
-	// Затираем и очищаем буфер результата
 	driver::wipe(result);
 	/**
-	 * Признак работы выводится наружу отдельно от буфера наравне с разовой
-	 * работой по симметричному ключу (4.22): пустой буфер отказом не является,
-	 * и судить по нему об удаче нельзя
+	 * @brief Признак успешно выполненной работы
+	 *
+	 * @details Признак работы выводится наружу отдельно от буфера наравне с разовой
+	 *          работой по симметричному ключу (4.22): пустой буфер отказом не является,
+	 *          и судить по нему об удаче нельзя.
+	 *
 	 */
-	// Признак успешно выполненной работы
 	bool outcome = false;
 	/**
-	 * Отсутствующий буфер при заявленном размере отвергается с записью в лог
-	 * наравне с работой по симметричному ключу (4.27): молчаливый отказ не давал
-	 * отличить негодный довод вызова от отказа самой работы
+	 * @brief Если буфер данных не передан, а размер его заявлен
+	 *
+	 * @details Отсутствующий буфер при заявленном размере отвергается с записью в лог
+	 *          наравне с работой по симметричному ключу (4.27): молчаливый отказ не давал
+	 *          отличить негодный довод вызова от отказа самой работы.
+	 *
 	 */
-	// Если буфер данных не передан, а размер его заявлен
 	if((buffer == nullptr) && (size > 0)){
 		/**
 		 * Если включён режим отладки
@@ -6042,28 +6264,32 @@ bool awh::Crypto::encryptWithPublicKey(const uint8_t * buffer, const size_t size
 			// Если публичный ключ сгенерирован
 			if(key.rsa.ready()){
 				/**
-				 * Дополнение OAEP отводит под себя две хэш-суммы и ещё два октета,
-				 * и сообщение длиннее остатка ключом RSA не шифруется вовсе. Предел
-				 * этот отвергается здесь, а не в глубине библиотеки: оттуда пришёл
-				 * бы отказ без указания на настоящую причину и без самого предела
+				 * @brief Определяем размер ключа RSA в октетах: модуль и длина шифротекста
+				 *
+				 * @details Дополнение OAEP отводит под себя две хэш-суммы и ещё два октета,
+				 *          и сообщение длиннее остатка ключом RSA не шифруется вовсе. Предел
+				 *          этот отвергается здесь, а не в глубине библиотеки: оттуда пришёл
+				 *          бы отказ без указания на настоящую причину и без самого предела.
+				 *
 				 */
-				// Определяем размер ключа RSA в октетах: модуль и длина шифротекста
 				const size_t width = key.rsa.size();
 				/**
-				 * Ключ, под одно дополнение слишком короткий, отвергается до вычитания:
-				 * разность считается беззнаковой, и у ключа короче 66 октетов - а такой
-				 * приходит вводом со стороны, где разрядность не проверяется, - она
-				 * обращалась в число огромное. Предел переставал отвергать что бы то ни
-				 * было, и отказ приходил из глубины библиотеки без внятной причины
+				 * @brief Если размер ключа RSA под одно дополнение OAEP недостаточен
+				 *
+				 * @details Ключ, под одно дополнение слишком короткий, отвергается до вычитания:
+				 *          разность считается беззнаковой, и у ключа короче 66 октетов - а такой
+				 *          приходит вводом со стороны, где разрядность не проверяется, - она
+				 *          обращалась в число огромное. Предел переставал отвергать что бы то ни
+				 *          было, и отказ приходил из глубины библиотеки без внятной причины.
+				 *
 				 */
-				// Если размер ключа RSA под одно дополнение OAEP недостаточен
 				if(width <= ((2 * AWH_CRYPTO_OAEP_HASH_SIZE) + 2)){
 					/**
 					 * Если включён режим отладки
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						log::debug("RSA key of %zu octets is too short for OAEP padding, at least %zu octets are required", __PRETTY_FUNCTION__, {width, static_cast <size_t> ((2 * AWH_CRYPTO_OAEP_HASH_SIZE) + 3)}, log::flag_t::CRITICAL, width, static_cast <size_t> ((2 * AWH_CRYPTO_OAEP_HASH_SIZE) + 3));
+						log::debug("RSA key of %zu octets is too short for OAEP padding, at least %zu octets are required", __PRETTY_FUNCTION__, {size}, log::flag_t::CRITICAL, width, static_cast <size_t> ((2 * AWH_CRYPTO_OAEP_HASH_SIZE) + 3));
 					/**
 					 * Если режим отладки не включён
 					 */
@@ -6083,7 +6309,7 @@ bool awh::Crypto::encryptWithPublicKey(const uint8_t * buffer, const size_t size
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						log::debug("Message of %zu octets exceeds the limit of %zu octets for the RSA key in use", __PRETTY_FUNCTION__, {size, limit}, log::flag_t::CRITICAL, size, limit);
+						log::debug("Message of %zu octets exceeds the limit of %zu octets for the RSA key in use", __PRETTY_FUNCTION__, {size}, log::flag_t::CRITICAL, size, limit);
 					/**
 					 * Если режим отладки не включён
 					 */
@@ -6101,11 +6327,13 @@ bool awh::Crypto::encryptWithPublicKey(const uint8_t * buffer, const size_t size
 				// Шифруем сообщение дополнением OAEP по хэшу SHA-256
 				if(!key.rsa.encrypt(nts::sign::scheme_t::OAEP, nts::digest::hash_t::SHA256, nts::view_t(reinterpret_cast <const uint8_t *> (buffer), size), reinterpret_cast <uint8_t *> (result.data()))){
 					/**
-					 * Результат очищается: буфер под него уже отведён и заполнен нулями,
-					 * и работа, судящая об удаче по его непустоте, приняла бы нули за
-					 * готовый результат
+					 * @brief Затираем и очищаем буфер результата
+					 *
+					 * @details Результат очищается: буфер под него уже отведён и заполнен нулями,
+					 *          и работа, судящая об удаче по его непустоте, приняла бы нули за
+					 *          готовый результат.
+					 *
 					 */
-					// Затираем и очищаем буфер результата
 					driver::wipe(result);
 					/**
 					 * Если включён режим отладки
@@ -6162,11 +6390,13 @@ bool awh::Crypto::encryptWithPublicKey(const uint8_t * buffer, const size_t size
 	 */
 	} catch(const exception & error) {
 		/**
-		 * Буфер результата затирается наравне с прочими отказами (4.18, 5.11):
-		 * сбой отведения памяти мог застать работу после того, как в буфер уже
-		 * лёг открытый текст либо подпись
+		 * @brief Затираем и очищаем буфер результата
+		 *
+		 * @details Буфер результата затирается наравне с прочими отказами (4.18, 5.11):
+		 *          сбой отведения памяти мог застать работу после того, как в буфер уже
+		 *          лёг открытый текст либо подпись.
+		 *
 		 */
-		// Затираем и очищаем буфер результата
 		driver::wipe(result);
 		/**
 		 * Если включён режим отладки
@@ -6210,27 +6440,33 @@ bool awh::Crypto::decryptWithPrivateKey(const uint8_t * buffer, const size_t siz
 		// Выходим из метода
 		return false;
 	/**
-	 * Буфер результата затирается и очищается на входе: отказ, случившийся до
-	 * отведения буфера, оставлял в нём итог прежней работы - подпись прежних
-	 * данных выглядела бы подписью нынешних. Затирается он наравне с буферами
-	 * работы по симметричному ключу (4.18): очистка содержимого не гасит, а
-	 * расшифровка ключом RSA держит в нём открытый текст
+	 * @brief Затираем и очищаем буфер результата
+	 *
+	 * @details Буфер результата затирается и очищается на входе: отказ, случившийся до
+	 *          отведения буфера, оставлял в нём итог прежней работы - подпись прежних
+	 *          данных выглядела бы подписью нынешних. Затирается он наравне с буферами
+	 *          работы по симметричному ключу (4.18): очистка содержимого не гасит, а
+	 *          расшифровка ключом RSA держит в нём открытый текст.
+	 *
 	 */
-	// Затираем и очищаем буфер результата
 	driver::wipe(result);
 	/**
-	 * Признак работы выводится наружу отдельно от буфера наравне с разовой
-	 * работой по симметричному ключу (4.22): пустой буфер отказом не является,
-	 * и судить по нему об удаче нельзя
+	 * @brief Признак успешно выполненной работы
+	 *
+	 * @details Признак работы выводится наружу отдельно от буфера наравне с разовой
+	 *          работой по симметричному ключу (4.22): пустой буфер отказом не является,
+	 *          и судить по нему об удаче нельзя.
+	 *
 	 */
-	// Признак успешно выполненной работы
 	bool outcome = false;
 	/**
-	 * Отсутствующий буфер при заявленном размере отвергается с записью в лог
-	 * наравне с работой по симметричному ключу (4.27): молчаливый отказ не давал
-	 * отличить негодный довод вызова от отказа самой работы
-	 */
-	// Если буфер данных не передан, а размер его заявлен
+	 * @brief Если буфер данных не передан, а размер его заявлен
+	 *
+	 * @details Отсутствующий буфер при заявленном размере отвергается с записью в лог
+	 *          наравне с работой по симметричному ключу (4.27): молчаливый отказ не давал
+	 *          отличить негодный довод вызова от отказа самой работы.
+	 *
+	 */ 
 	if((buffer == nullptr) && (size > 0)){
 		/**
 		 * Если включён режим отладки
@@ -6260,22 +6496,24 @@ bool awh::Crypto::decryptWithPrivateKey(const uint8_t * buffer, const size_t siz
 			if(key.rsa.ready()){
 				// Если ключ является приватным
 				if(key.type == key_type_t::PRIVATE){
+					// Длина расшифрованного сообщения
+					size_t length = 0;
 					// Размер ключа RSA в октетах: модуль и длина шифротекста
 					const size_t width = key.rsa.size();
 					// Затираем и очищаем буфер результата
 					driver::wipe(result);
 					// Выделяем память под сообщение не больше модуля RSA
 					result.resize(width, 0);
-					// Длина расшифрованного сообщения
-					size_t length = 0;
 					// Расшифровываем сообщение дополнением OAEP по хэшу SHA-256
 					if(!key.rsa.decrypt(nts::sign::scheme_t::OAEP, nts::digest::hash_t::SHA256, nts::view_t(reinterpret_cast <const uint8_t *> (buffer), size), reinterpret_cast <uint8_t *> (result.data()), length)){
 						/**
-						 * Результат очищается: буфер под него уже отведён и заполнен нулями,
-						 * и работа, судящая об удаче по его непустоте, приняла бы нули за
-						 * готовый результат
+						 * @brief Затираем и очищаем буфер результата
+						 *
+						 * @details Результат очищается: буфер под него уже отведён и заполнен нулями,
+						 *          и работа, судящая об удаче по его непустоте, приняла бы нули за
+						 *          готовый результат.
+						 *
 						 */
-						// Затираем и очищаем буфер результата
 						driver::wipe(result);
 						/**
 						 * Если включён режим отладки
@@ -6350,11 +6588,13 @@ bool awh::Crypto::decryptWithPrivateKey(const uint8_t * buffer, const size_t siz
 	 */
 	} catch(const exception & error) {
 		/**
-		 * Буфер результата затирается наравне с прочими отказами (4.18, 5.11):
-		 * сбой отведения памяти мог застать работу после того, как в буфер уже
-		 * лёг открытый текст либо подпись
+		 * @brief Затираем и очищаем буфер результата
+		 *
+		 * @details Буфер результата затирается наравне с прочими отказами (4.18, 5.11):
+		 *          сбой отведения памяти мог застать работу после того, как в буфер уже
+		 *          лёг открытый текст либо подпись.
+		 *
 		 */
-		// Затираем и очищаем буфер результата
 		driver::wipe(result);
 		/**
 		 * Если включён режим отладки
@@ -6400,34 +6640,40 @@ bool awh::Crypto::signWithPrivateKey(const uint8_t * buffer, const size_t size, 
 		// Выходим из метода
 		return false;
 	/**
-	 * Буфер результата затирается и очищается на входе: отказ, случившийся до
-	 * отведения буфера, оставлял в нём итог прежней работы - подпись прежних
-	 * данных выглядела бы подписью нынешних. Затирается он наравне с буферами
-	 * работы по симметричному ключу (4.18): очистка содержимого не гасит, а
-	 * расшифровка ключом RSA держит в нём открытый текст
+	 * @brief Затираем и очищаем буфер результата
+	 *
+	 * @details Буфер результата затирается и очищается на входе: отказ, случившийся до
+	 *          отведения буфера, оставлял в нём итог прежней работы - подпись прежних
+	 *          данных выглядела бы подписью нынешних. Затирается он наравне с буферами
+	 *          работы по симметричному ключу (4.18): очистка содержимого не гасит, а
+	 *          расшифровка ключом RSA держит в нём открытый текст.
+	 *
 	 */
-	// Затираем и очищаем буфер результата
 	driver::wipe(result);
 	/**
-	 * Признак работы выводится наружу отдельно от буфера наравне с разовой
-	 * работой по симметричному ключу (4.22): пустой буфер отказом не является,
-	 * и судить по нему об удаче нельзя
+	 * @brief Признак успешно выполненной работы
+	 *
+	 * @details Признак работы выводится наружу отдельно от буфера наравне с разовой
+	 *          работой по симметричному ключу (4.22): пустой буфер отказом не является,
+	 *          и судить по нему об удаче нельзя.
+	 *
 	 */
-	// Признак успешно выполненной работы
 	bool outcome = false;
 	/**
-	 * Отсутствующий буфер при заявленном размере отвергается с записью в лог
-	 * наравне с работой по симметричному ключу (4.27): молчаливый отказ не давал
-	 * отличить негодный довод вызова от отказа самой работы
+	 * @brief Если буфер данных не передан, а размер его заявлен
+	 *
+	 * @details Отсутствующий буфер при заявленном размере отвергается с записью в лог
+	 *          наравне с работой по симметричному ключу (4.27): молчаливый отказ не давал
+	 *          отличить негодный довод вызова от отказа самой работы.
+	 *
 	 */
-	// Если буфер данных не передан, а размер его заявлен
 	if((buffer == nullptr) && (size > 0)){
 		/**
 		 * Если включён режим отладки
 		 */
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
-			log::debug("Data buffer is not passed while its size is declared as %zu octets", __PRETTY_FUNCTION__, {size}, log::flag_t::CRITICAL, size);
+			log::debug("Data buffer is not passed while its size is declared as %zu octets", __PRETTY_FUNCTION__, {size, static_cast <uint16_t> (hash)}, log::flag_t::CRITICAL, size);
 		/**
 		 * Если режим отладки не включён
 		 */
@@ -6507,7 +6753,7 @@ bool awh::Crypto::signWithPrivateKey(const uint8_t * buffer, const size_t size, 
 						 */
 						#if defined(DEBUG_MODE)
 							// Записываем ошибку в лог
-							log::debug("Signature padding scheme is not set or is unsupported", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL);
+							log::debug("Signature padding scheme is not set or is unsupported", __PRETTY_FUNCTION__, {size, static_cast <uint16_t> (hash)}, log::flag_t::CRITICAL);
 						/**
 						 * Если режим отладки не включён
 						 */
@@ -6525,11 +6771,13 @@ bool awh::Crypto::signWithPrivateKey(const uint8_t * buffer, const size_t size, 
 					// Вырабатываем подпись данных по хэш-сумме (соль PSS по умолчанию равна хэшу)
 					if(!key.rsa.make(scheme, static_cast <nts::digest::hash_t> (hash), nts::view_t(digest.data(), dlen), reinterpret_cast <uint8_t *> (result.data()))){
 						/**
-						 * Результат очищается: буфер под него уже отведён и заполнен нулями,
-						 * и работа, судящая об удаче по его непустоте, приняла бы нули за
-						 * готовый результат
+						 * @brief Затираем и очищаем буфер результата
+						 *
+						 * @details Результат очищается: буфер под него уже отведён и заполнен нулями,
+						 *          и работа, судящая об удаче по его непустоте, приняла бы нули за
+						 *          готовый результат.
+						 *
 						 */
-						// Затираем и очищаем буфер результата
 						driver::wipe(result);
 						/**
 						 * Если включён режим отладки
@@ -6602,11 +6850,13 @@ bool awh::Crypto::signWithPrivateKey(const uint8_t * buffer, const size_t size, 
 	 */
 	} catch(const exception & error) {
 		/**
-		 * Буфер результата затирается наравне с прочими отказами (4.18, 5.11):
-		 * сбой отведения памяти мог застать работу после того, как в буфер уже
-		 * лёг открытый текст либо подпись
+		 * @brief Затираем и очищаем буфер результата
+		 *
+		 * @details Буфер результата затирается наравне с прочими отказами (4.18, 5.11):
+		 *          сбой отведения памяти мог застать работу после того, как в буфер уже
+		 *          лёг открытый текст либо подпись.
+		 *
 		 */
-		// Затираем и очищаем буфер результата
 		driver::wipe(result);
 		/**
 		 * Если включён режим отладки
@@ -6656,18 +6906,20 @@ bool awh::Crypto::verifyWithPublicKey(const uint8_t * buffer, const size_t size,
 	// Переменная результата
 	bool result = false;
 	/**
-	 * Отсутствующий буфер при заявленном размере отвергается с записью в лог
-	 * наравне с работой по симметричному ключу (4.27): молчаливый отказ не давал
-	 * отличить негодный довод вызова от отказа самой работы
+	 * @brief Если буфер данных не передан, а размер его заявлен
+	 *
+	 * @details Отсутствующий буфер при заявленном размере отвергается с записью в лог
+	 *          наравне с работой по симметричному ключу (4.27): молчаливый отказ не давал
+	 *          отличить негодный довод вызова от отказа самой работы.
+	 *
 	 */
-	// Если буфер данных не передан, а размер его заявлен
 	if((buffer == nullptr) && (size > 0)){
 		/**
 		 * Если включён режим отладки
 		 */
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
-			log::debug("Data buffer is not passed while its size is declared as %zu octets", __PRETTY_FUNCTION__, {size}, log::flag_t::CRITICAL, size);
+			log::debug("Data buffer is not passed while its size is declared as %zu octets", __PRETTY_FUNCTION__, {size, signature.size(), static_cast <uint16_t> (hash)}, log::flag_t::CRITICAL, size);
 		/**
 		 * Если режим отладки не включён
 		 */
@@ -6745,7 +6997,7 @@ bool awh::Crypto::verifyWithPublicKey(const uint8_t * buffer, const size_t size,
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						log::debug("Signature padding scheme is not set or is unsupported", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL);
+						log::debug("Signature padding scheme is not set or is unsupported", __PRETTY_FUNCTION__, {size, signature.size(), static_cast <uint16_t> (hash)}, log::flag_t::CRITICAL);
 					/**
 					 * Если режим отладки не включён
 					 */
@@ -6757,10 +7009,12 @@ bool awh::Crypto::verifyWithPublicKey(const uint8_t * buffer, const size_t size,
 					return result;
 				}
 				/**
-				 * Несовпадение подписи — законный ответ работы, и записывать его в лог
-				 * незачем; сбой заведения ответом не является и оглашается выше
+				 * @brief Выполняем проверку подписи по хэш-сумме
+				 *
+				 * @details Несовпадение подписи — законный ответ работы, и записывать его в лог
+				 *          незачем; сбой заведения ответом не является и оглашается выше.
+				 *
 				 */
-				// Выполняем проверку подписи по хэш-сумме
 				result = key.rsa.check(scheme, static_cast <nts::digest::hash_t> (hash), nts::view_t(digest.data(), dlen), nts::view_t(signature.data(), signature.size()));
 			// Если публичный ключ не сгенерирован или не загружен
 			} else {
@@ -6824,13 +7078,20 @@ bool awh::Crypto::verifyWithPublicKey(const uint8_t * buffer, const size_t size,
  */
 bool awh::Crypto::streamable(const signature_t type) const noexcept {
 	/**
-	 * Поточной подписи Ed25519 не имеет по своему устройству: выработка его подписи
-	 * требует двух проходов по сообщению, и поточная её разновидность - схема
-	 * отдельная (Ed25519ph по RFC 8032), дающая иную подпись. Схемы RSA, ECDSA и
-	 * ГОСТ Р 34.10 подписывают хэш-сумму, а та набирается порциями
-	 */
-	// Выводим признак поточной работы вида подписи
-	return ((type == signature_t::RSA) || (type == signature_t::ECDSA) || (type == signature_t::GOST) || (type == signature_t::GOST512));
+	 * @brief Выводим признак поточной работы вида подписи
+	 *
+	 * @details Поточной подписи Ed25519 не имеет по своему устройству: выработка его подписи
+	 *          требует двух проходов по сообщению, и поточная её разновидность - схема
+	 *          отдельная (Ed25519ph по RFC 8032), дающая иную подпись. Схемы RSA, ECDSA и
+	 *          ГОСТ Р 34.10 подписывают хэш-сумму, а та набирается порциями.
+	 *
+	 */ 
+	return (
+		(type == signature_t::RSA) ||
+		(type == signature_t::GOST) ||
+		(type == signature_t::ECDSA) ||
+		(type == signature_t::GOST512)
+	);
 }
 /**
  * @brief Метод получения вида подписи ключа из связки
@@ -6894,16 +7155,16 @@ bool awh::Crypto::generateKey(const string & name, const signature_t type, const
 	bool outcome = false;
 	// Разобранный ключ подписи
 	nts::keys::key_t key;
-	// Кривая ключа у ECDSA и ГОСТ
-	unique_ptr <nts::curve::curve_t> curve;
 	// Модуль подписи RSA
-	unique_ptr <nts::sign::rsa_t> rsa;
-	// Модуль подписи ECDSA
-	unique_ptr <nts::sign::ecdsa_t> ecdsa;
-	// Модуль подписи Ed25519
-	unique_ptr <nts::sign::ed25519_t> ed25519;
+	unique_ptr <nts::sign::rsa_t> rsa = nullptr;
 	// Модуль подписи ГОСТ
-	unique_ptr <nts::sign::gost_t> gost;
+	unique_ptr <nts::sign::gost_t> gost = nullptr;
+	// Модуль подписи ECDSA
+	unique_ptr <nts::sign::ecdsa_t> ecdsa = nullptr;
+	// Кривая ключа у ECDSA и ГОСТ
+	unique_ptr <nts::curve::curve_t> curve = nullptr;
+	// Модуль подписи Ed25519
+	unique_ptr <nts::sign::ed25519_t> ed25519 = nullptr;
 	/**
 	 * Выполняем отлов ошибок
 	 */
@@ -6917,17 +7178,19 @@ bool awh::Crypto::generateKey(const string & name, const signature_t type, const
 				// Разрядность вырабатываемого ключа
 				const size_t width = ((bits > 0) ? static_cast <size_t> (bits) : static_cast <size_t> (AWH_CRYPTO_RSA_BITS));
 				/**
-				 * Разрядность ниже порога отвергается тем же порядком, что и у выработки
-				 * ключа RSA прежним договором (5.20): ключ короче стойкости не имеет
+				 * @brief Если разрядность вырабатываемого ключа ниже порога
+				 *
+				 * @details Разрядность ниже порога отвергается тем же порядком, что и у выработки
+				 *          ключа RSA прежним договором (5.20): ключ короче стойкости не имеет.
+				 *
 				 */
-				// Если разрядность вырабатываемого ключа ниже порога
 				if(width < static_cast <size_t> (AWH_CRYPTO_RSA_BITS)){
 					/**
 					 * Если включён режим отладки
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						log::debug("Signature key width is below the threshold", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (bits)}, log::flag_t::WARNING);
+						log::debug("Signature key width is below the threshold", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (type), bits}, log::flag_t::WARNING);
 					/**
 					 * Если режим отладки не включён
 					 */
@@ -6939,7 +7202,7 @@ bool awh::Crypto::generateKey(const string & name, const signature_t type, const
 					return false;
 				}
 				// Заводим модуль подписи RSA
-				rsa = std::make_unique <nts::sign::rsa_t> ();
+				rsa = make_unique <nts::sign::rsa_t> ();
 				// Если ключ RSA не выработан
 				if(!rsa->generate(width)){
 					/**
@@ -6947,7 +7210,7 @@ bool awh::Crypto::generateKey(const string & name, const signature_t type, const
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						log::debug("Generate signature key failed", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (type)}, log::flag_t::WARNING);
+						log::debug("Generate signature key failed", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (type), bits}, log::flag_t::WARNING);
 					/**
 					 * Если режим отладки не включён
 					 */
@@ -6996,7 +7259,7 @@ bool awh::Crypto::generateKey(const string & name, const signature_t type, const
 			// Если вид подписи указан как ECDSA
 			case static_cast <uint8_t> (signature_t::ECDSA): {
 				// Заводим кривую P-256
-				curve = std::make_unique <nts::curve::curve_t> ();
+				curve = make_unique <nts::curve::curve_t> ();
 				// Если кривую по опознавателю установить не удалось
 				if(!nts::curve::parameters(string("1.2.840.10045.3.1.7"), *curve)){
 					/**
@@ -7004,7 +7267,7 @@ bool awh::Crypto::generateKey(const string & name, const signature_t type, const
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						log::debug("Generate signature key failed", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (type)}, log::flag_t::WARNING);
+						log::debug("Generate signature key failed", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (type), bits}, log::flag_t::WARNING);
 					/**
 					 * Если режим отладки не включён
 					 */
@@ -7016,7 +7279,7 @@ bool awh::Crypto::generateKey(const string & name, const signature_t type, const
 					return false;
 				}
 				// Заводим модуль подписи ECDSA
-				ecdsa = std::make_unique <nts::sign::ecdsa_t> ();
+				ecdsa = make_unique <nts::sign::ecdsa_t> ();
 				// Если кривую в модуль установить не удалось
 				if(!ecdsa->start(*curve)){
 					/**
@@ -7024,7 +7287,7 @@ bool awh::Crypto::generateKey(const string & name, const signature_t type, const
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						log::debug("Generate signature key failed", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (type)}, log::flag_t::WARNING);
+						log::debug("Generate signature key failed", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (type), bits}, log::flag_t::WARNING);
 					/**
 					 * Если режим отладки не включён
 					 */
@@ -7035,10 +7298,10 @@ bool awh::Crypto::generateKey(const string & name, const signature_t type, const
 					// Выходим из метода
 					return false;
 				}
-				// Размер порядка подгруппы кривой
-				const size_t size = curve->order().size();
 				// Место ключа подписи
 				uint8_t secret[64];
+				// Размер порядка подгруппы кривой
+				const size_t size = curve->order().size();
 				// Если ключ подписи не выработан
 				if(!ecdsa->generate(secret, size)){
 					/**
@@ -7046,7 +7309,7 @@ bool awh::Crypto::generateKey(const string & name, const signature_t type, const
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						log::debug("Generate signature key failed", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (type)}, log::flag_t::WARNING);
+						log::debug("Generate signature key failed", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (type), bits}, log::flag_t::WARNING);
 					/**
 					 * Если режим отладки не включён
 					 */
@@ -7074,7 +7337,7 @@ bool awh::Crypto::generateKey(const string & name, const signature_t type, const
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						log::debug("Generate signature key failed", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (type)}, log::flag_t::WARNING);
+						log::debug("Generate signature key failed", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (type), bits}, log::flag_t::WARNING);
 					/**
 					 * Если режим отладки не включён
 					 */
@@ -7088,10 +7351,10 @@ bool awh::Crypto::generateKey(const string & name, const signature_t type, const
 			} break;
 			// Если вид подписи указан как Ed25519
 			case static_cast <uint8_t> (signature_t::ED25519): {
-				// Заводим модуль подписи Ed25519
-				ed25519 = std::make_unique <nts::sign::ed25519_t> ();
 				// Место ключа подписи
 				uint8_t secret[32];
+				// Заводим модуль подписи Ed25519
+				ed25519 = make_unique <nts::sign::ed25519_t> ();
 				// Если ключ подписи не выработан
 				if(!ed25519->generate(secret, sizeof(secret))){
 					/**
@@ -7099,7 +7362,7 @@ bool awh::Crypto::generateKey(const string & name, const signature_t type, const
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						log::debug("Generate signature key failed", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (type)}, log::flag_t::WARNING);
+						log::debug("Generate signature key failed", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (type), bits}, log::flag_t::WARNING);
 					/**
 					 * Если режим отладки не включён
 					 */
@@ -7123,7 +7386,7 @@ bool awh::Crypto::generateKey(const string & name, const signature_t type, const
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						log::debug("Generate signature key failed", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (type)}, log::flag_t::WARNING);
+						log::debug("Generate signature key failed", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (type), bits}, log::flag_t::WARNING);
 					/**
 					 * Если режим отладки не включён
 					 */
@@ -7136,16 +7399,18 @@ bool awh::Crypto::generateKey(const string & name, const signature_t type, const
 				}
 			} break;
 			/**
-			 * Ключ ГОСТ вырабатывается на кривой, отвечающей разрядности: у схемы на
-			 * 256 разрядов это CryptoPro-A, у схемы на 512 - ТК26 A
+			 * @brief Если вид подписи указан как ГОСТ Р 34.10-2012
+			 *
+			 * @details Ключ ГОСТ вырабатывается на кривой, отвечающей разрядности: у схемы на
+			 *          256 разрядов это CryptoPro-A, у схемы на 512 - ТК26 A.
+			 *
 			 */
-			// Если вид подписи указан как ГОСТ Р 34.10-2012
 			case static_cast <uint8_t> (signature_t::GOST):
 			case static_cast <uint8_t> (signature_t::GOST512): {
 				// Признак схемы подписи на 512 разрядов
 				const bool wide = (type == signature_t::GOST512);
 				// Заводим кривую ГОСТ
-				curve = std::make_unique <nts::curve::curve_t> ();
+				curve = make_unique <nts::curve::curve_t> ();
 				// Если кривую по опознавателю установить не удалось
 				if(!nts::curve::parameters(string(wide ? "1.2.643.7.1.2.1.2.1" : "1.2.643.2.2.35.1"), *curve)){
 					/**
@@ -7153,7 +7418,7 @@ bool awh::Crypto::generateKey(const string & name, const signature_t type, const
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						log::debug("Generate signature key failed", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (type)}, log::flag_t::WARNING);
+						log::debug("Generate signature key failed", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (type), bits}, log::flag_t::WARNING);
 					/**
 					 * Если режим отладки не включён
 					 */
@@ -7165,7 +7430,7 @@ bool awh::Crypto::generateKey(const string & name, const signature_t type, const
 					return false;
 				}
 				// Заводим модуль подписи ГОСТ
-				gost = std::make_unique <nts::sign::gost_t> ();
+				gost = make_unique <nts::sign::gost_t> ();
 				// Если кривую в модуль установить не удалось
 				if(!gost->start(*curve)){
 					/**
@@ -7173,7 +7438,7 @@ bool awh::Crypto::generateKey(const string & name, const signature_t type, const
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						log::debug("Generate signature key failed", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (type)}, log::flag_t::WARNING);
+						log::debug("Generate signature key failed", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (type), bits}, log::flag_t::WARNING);
 					/**
 					 * Если режим отладки не включён
 					 */
@@ -7184,10 +7449,10 @@ bool awh::Crypto::generateKey(const string & name, const signature_t type, const
 					// Выходим из метода
 					return false;
 				}
-				// Размер порядка подгруппы кривой
-				const size_t size = curve->order().size();
 				// Место ключа подписи
 				uint8_t secret[64];
+				// Размер порядка подгруппы кривой
+				const size_t size = curve->order().size();
 				// Если ключ подписи не выработан
 				if(!gost->generate(secret, size)){
 					/**
@@ -7195,7 +7460,7 @@ bool awh::Crypto::generateKey(const string & name, const signature_t type, const
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						log::debug("Generate signature key failed", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (type)}, log::flag_t::WARNING);
+						log::debug("Generate signature key failed", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (type), bits}, log::flag_t::WARNING);
 					/**
 					 * Если режим отладки не включён
 					 */
@@ -7210,16 +7475,16 @@ bool awh::Crypto::generateKey(const string & name, const signature_t type, const
 				key.kind = nts::keys::kind_t::GOST;
 				// Устанавливаем опознаватель кривой ГОСТ
 				key.oid = (wide ? "1.2.643.7.1.2.1.2.1" : "1.2.643.2.2.35.1");
-				// Устанавливаем опознаватель схемы подписи ГОСТ
-				key.algorithm = (wide ? "1.2.643.7.1.1.1.2" : "1.2.643.7.1.1.1.1");
 				// Устанавливаем опознаватель хэш-функции схемы ГОСТ
 				key.digest = (wide ? "1.2.643.7.1.1.2.3" : "1.2.643.7.1.1.2.2");
-				// Переносим секретный скаляр
-				key.d.assign(secret, secret + size);
+				// Устанавливаем опознаватель схемы подписи ГОСТ
+				key.algorithm = (wide ? "1.2.643.7.1.1.1.2" : "1.2.643.7.1.1.1.1");
 				// Отводим буфер первой координаты точки
 				key.x.resize(size);
 				// Отводим буфер второй координаты точки
 				key.y.resize(size);
+				// Переносим секретный скаляр
+				key.d.assign(secret, secret + size);
 				// Если ключ проверки подписи не получен
 				if(!gost->key(key.x.data(), key.y.data(), size)){
 					/**
@@ -7227,7 +7492,7 @@ bool awh::Crypto::generateKey(const string & name, const signature_t type, const
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						log::debug("Generate signature key failed", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (type)}, log::flag_t::WARNING);
+						log::debug("Generate signature key failed", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (type), bits}, log::flag_t::WARNING);
 					/**
 					 * Если режим отладки не включён
 					 */
@@ -7240,17 +7505,19 @@ bool awh::Crypto::generateKey(const string & name, const signature_t type, const
 				}
 			} break;
 			/**
-			 * Вид подписи, работой не заведённый, отвергается с названной причиной:
-			 * молчаливый отказ не дал бы отличить незаведённую схему от сбоя работы
+			 * @brief Если вид подписи разбору не знаком либо работой не заведён
+			 *
+			 * @details Вид подписи, работой не заведённый, отвергается с названной причиной:
+			 *          молчаливый отказ не дал бы отличить незаведённую схему от сбоя работы.
+			 *
 			 */
-			// Если вид подписи разбору не знаком либо работой не заведён
 			default: {
 				/**
 				 * Если включён режим отладки
 				 */
 				#if defined(DEBUG_MODE)
 					// Записываем ошибку в лог
-					log::debug("Signature kind is unsupported", __PRETTY_FUNCTION__, {static_cast <uint16_t> (type)}, log::flag_t::WARNING);
+					log::debug("Signature kind is unsupported", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (type), bits}, log::flag_t::WARNING);
 				/**
 				 * Если режим отладки не включён
 				 */
@@ -7270,15 +7537,28 @@ bool awh::Crypto::generateKey(const string & name, const signature_t type, const
 	} catch(const exception & error) {
 		// Снимаем признак успешно выполненной работы
 		outcome = false;
-		// Записываем ошибку в лог
-		log::print("%s", log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (type), bits}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
 	}
 	/**
-	 * Ключ кладётся в связку одним лишь успехом работы: отказ, случившийся после
-	 * снятия прежнего ключа, оставил бы имя пустым, а вызывающая сторона считала бы
-	 * ключ прежним. Прежний ключ потому снимается здесь, а не в начале работы
+	 * @brief Если ключ подписи выработан
+	 *
+	 * @details Ключ кладётся в связку одним лишь успехом работы: отказ, случившийся после
+	 *          снятия прежнего ключа, оставил бы имя пустым, а вызывающая сторона считала бы
+	 *          ключ прежним. Прежний ключ потому снимается здесь, а не в начале работы.
+	 *
 	 */
-	// Если ключ подписи выработан
 	if(outcome){
 		// Выполняем снятие ключа, лежавшего под этим именем прежде
 		this->removeKey(name);
@@ -7286,18 +7566,18 @@ bool awh::Crypto::generateKey(const string & name, const signature_t type, const
 		keyring_t::record_t & record = this->_keyring->keys[name];
 		// Переносим разобранный ключ
 		record.key = key;
-		// Переносим кривую ключа
-		record.curve = std::move(curve);
-		// Переносим модуль подписи RSA
-		record.rsa = std::move(rsa);
-		// Переносим модуль подписи ECDSA
-		record.ecdsa = std::move(ecdsa);
-		// Переносим модуль подписи Ed25519
-		record.ed25519 = std::move(ed25519);
-		// Переносим модуль подписи ГОСТ
-		record.gost = std::move(gost);
 		// Устанавливаем вид подписи выработанного ключа
 		record.type = type;
+		// Переносим модуль подписи RSA
+		record.rsa = ::move(rsa);
+		// Переносим модуль подписи ГОСТ
+		record.gost = ::move(gost);
+		// Переносим кривую ключа
+		record.curve = ::move(curve);
+		// Переносим модуль подписи ECDSA
+		record.ecdsa = ::move(ecdsa);
+		// Переносим модуль подписи Ed25519
+		record.ed25519 = ::move(ed25519);
 	}
 	// Выводим признак успешно выполненной работы
 	return outcome;
@@ -7325,37 +7605,45 @@ size_t awh::Crypto::length(const string & name) const noexcept {
 	 */
 	switch(static_cast <uint8_t> (i->second.type)){
 		/**
-		 * Подпись Ed25519 длину имеет постоянную и от ключа не зависящую вовсе:
-		 * шестьдесят четыре октета по RFC 8032
-		 */
-		// Если вид подписи указан как Ed25519
+		 * @brief Если вид подписи указан как Ed25519
+		 *
+		 * @details Подпись Ed25519 длину имеет постоянную и от ключа не зависящую вовсе:
+		 *          шестьдесят четыре октета по RFC 8032.
+		 *
+		 */ 
 		case static_cast <uint8_t> (signature_t::ED25519):
 			// Выводим постоянную длину подписи Ed25519
 			return 64;
 		/**
-		 * Подпись ГОСТ Р 34.10-2012 длину имеет постоянную: два числа шириною с
-		 * порядок подгруппы, оттого длина от сообщения не зависит - в отличие от
-		 * записи DER у схемы ECDSA
-		 */
-		// Если вид подписи указан как ГОСТ Р 34.10-2012
+		 * @brief Если вид подписи указан как ГОСТ Р 34.10-2012
+		 *
+		 * @details Подпись ГОСТ Р 34.10-2012 длину имеет постоянную: два числа шириною с
+		 *          порядок подгруппы, оттого длина от сообщения не зависит - в отличие от
+		 *          записи DER у схемы ECDSA.
+		 *
+		 */ 
 		case static_cast <uint8_t> (signature_t::GOST):
 		case static_cast <uint8_t> (signature_t::GOST512):
 			// Выводим постоянную длину подписи ГОСТ
 			return i->second.gost->size();
 		/**
-		 * Подпись RSA равна разрядности ключа и от подписываемого не зависит
+		 * @brief Если вид подписи указан как RSA
+		 *
+		 * @details Подпись RSA равна разрядности ключа и от подписываемого не зависит.
+		 *
 		 */
-		// Если вид подписи указан как RSA
 		case static_cast <uint8_t> (signature_t::RSA):
 			// Выводим длину подписи, равную разрядности ключа
 			return i->second.rsa->size();
 		/**
-		 * Подпись ECDSA постоянной длины не имеет: запись DER несёт два числа
-		 * переменной длины, и старший разряд числа требует нулевого предшествования -
-		 * оттого одна и та же пара ключей даёт подписи разной длины на разных
-		 * сообщениях. Место под такую подпись резервируется по верхнему пределу
+		 * @brief Если вид подписи указан как ECDSA
+		 *
+		 * @details Подпись ECDSA постоянной длины не имеет: запись DER несёт два числа
+		 *          переменной длины, и старший разряд числа требует нулевого предшествования -
+		 *          оттого одна и та же пара ключей даёт подписи разной длины на разных
+		 *          сообщениях. Место под такую подпись резервируется по верхнему пределу.
+		 *
 		 */
-		// Если вид подписи указан как ECDSA
 		case static_cast <uint8_t> (signature_t::ECDSA):
 			// Выводим отсутствие постоянной длины подписи
 			return 0;
@@ -7390,10 +7678,12 @@ size_t awh::Crypto::limit(const string & name) const noexcept {
 	 */
 	switch(static_cast <uint8_t> (i->second.type)){
 		/**
-		 * Подпись ГОСТ Р 34.10-2012 длину имеет постоянную, оттого предел равен ей
-		 * самой - двум числам шириною с порядок подгруппы
+		 * @brief Если вид подписи указан как ГОСТ Р 34.10-2012
+		 *
+		 * @details Подпись ГОСТ Р 34.10-2012 длину имеет постоянную, оттого предел равен ей
+		 *          самой - двум числам шириною с порядок подгруппы.
+		 *
 		 */
-		// Если вид подписи указан как ГОСТ Р 34.10-2012
 		case static_cast <uint8_t> (signature_t::GOST):
 		case static_cast <uint8_t> (signature_t::GOST512):
 			// Выводим постоянную длину подписи ГОСТ
@@ -7403,9 +7693,11 @@ size_t awh::Crypto::limit(const string & name) const noexcept {
 			// Выводим предел, равный разрядности ключа
 			return i->second.rsa->limit();
 		/**
-		 * Предел ECDSA учитывает наибольшую запись DER - подпись переменной длины
-		 */
-		// Если вид подписи указан как ECDSA
+		 * @brief Если вид подписи указан как ECDSA
+		 *
+		 * @details Предел ECDSA учитывает наибольшую запись DER - подпись переменной длины.
+		 *
+		 */ 
 		case static_cast <uint8_t> (signature_t::ECDSA):
 			// Выводим верхний предел длины подписи ECDSA
 			return i->second.ecdsa->limit();
@@ -7528,7 +7820,7 @@ string awh::Crypto::getKey(const string & name, const key_type_t type) const noe
 		// Устанавливаем метку записи
 		block.label = label;
 		// Переносим тело DER в запись
-		block.data = std::move(der);
+		block.data = ::move(der);
 		// Если запись PEM не выписана
 		if(nts::pem::encode(block, result) != nts::pem::error_t::NONE){
 			/**
@@ -7553,8 +7845,19 @@ string awh::Crypto::getKey(const string & name, const key_type_t type) const noe
 		secret::erase(result);
 		// Выполняем очистку записи ключа
 		result.clear();
-		// Записываем ошибку в лог
-		log::print("%s", log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (type)}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
 	}
 	// Выводим полученную запись ключа
 	return result;
@@ -7583,10 +7886,10 @@ bool awh::Crypto::setKey(const string & name, const string & key, const key_type
 	 * Выполняем отлов ошибок
 	 */
 	try {
-		// Разобранный ключ подписи
-		nts::keys::key_t parsed;
 		// Признак удавшегося разбора ключа
 		bool imported = false;
+		// Разобранный ключ подписи
+		nts::keys::key_t parsed;
 		// Буфер записей DER ключа
 		vector <vector <uint8_t>> blocks;
 		// Если вводу подлежит открытый ключ
@@ -7598,20 +7901,19 @@ bool awh::Crypto::setKey(const string & name, const string & key, const key_type
 		// Если вводу подлежит закрытый ключ
 		} else if(type == key_type_t::PRIVATE) {
 			// Если текст PEM по метке PRIVATE KEY разобран
-			if((nts::pem::decode(key, "PRIVATE KEY", blocks) == nts::pem::error_t::NONE) && !blocks.empty()){
+			if((nts::pem::decode(key, "PRIVATE KEY", blocks) == nts::pem::error_t::NONE) && !blocks.empty())
 				// Разбираем запись PrivateKeyInfo
 				imported = (nts::keys::decodePrivateKeyInfo(nts::view_t(blocks.front().data(), blocks.front().size()), parsed) == nts::keys::error_t::NONE);
 			// Если записи PRIVATE KEY нет
-			} else {
+			else {
 				// Если текст PEM по метке RSA PRIVATE KEY разобран
-				if((nts::pem::decode(key, "RSA PRIVATE KEY", blocks) == nts::pem::error_t::NONE) && !blocks.empty()){
+				if((nts::pem::decode(key, "RSA PRIVATE KEY", blocks) == nts::pem::error_t::NONE) && !blocks.empty())
 					// Разбираем запись RSAPrivateKey
 					imported = (nts::keys::decodeRSAPrivateKey(nts::view_t(blocks.front().data(), blocks.front().size()), parsed) == nts::keys::error_t::NONE);
 				// Если записи RSA PRIVATE KEY нет
-				} else if((nts::pem::decode(key, "ENCRYPTED PRIVATE KEY", blocks) == nts::pem::error_t::NONE) && !blocks.empty()){
+				else if((nts::pem::decode(key, "ENCRYPTED PRIVATE KEY", blocks) == nts::pem::error_t::NONE) && !blocks.empty())
 					// Разбираем запись EncryptedPrivateKeyInfo по паролю
 					imported = (nts::keys::decodeEncryptedPrivateKeyInfo(nts::view_t(blocks.front().data(), blocks.front().size()), nts::view_t(reinterpret_cast <const uint8_t *> (this->_params.passwordRSA.data()), this->_params.passwordRSA.size()), parsed) == nts::keys::error_t::NONE);
-				}
 			}
 		}
 		// Если ключ не разобран
@@ -7621,7 +7923,7 @@ bool awh::Crypto::setKey(const string & name, const string & key, const key_type
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в лог
-				log::debug("Signature key import failed", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (type)}, log::flag_t::CRITICAL);
+				log::debug("Signature key import failed", __PRETTY_FUNCTION__, {name, key, static_cast <uint16_t> (type)}, log::flag_t::CRITICAL);
 			/**
 			 * Если режим отладки не включён
 			 */
@@ -7649,12 +7951,12 @@ bool awh::Crypto::setKey(const string & name, const string & key, const key_type
 				kind = signature_t::ED25519;
 			break;
 			// Если ключ является ключом на кривой Вейерштрасса
-			case static_cast <uint8_t> (nts::keys::kind_t::EC):
+			case static_cast <uint8_t> (nts::keys::kind_t::EC): {
 				// Если кривая ключа является кривой P-256
 				if(parsed.oid.compare("1.2.840.10045.3.1.7") == 0)
 					// Устанавливаем вид подписи ECDSA
 					kind = signature_t::ECDSA;
-			break;
+			} break;
 			// Если ключ является ключом ГОСТ Р 34.10-2012
 			case static_cast <uint8_t> (nts::keys::kind_t::GOST):
 				// Устанавливаем вид подписи по разрядности ключа
@@ -7662,18 +7964,20 @@ bool awh::Crypto::setKey(const string & name, const string & key, const key_type
 			break;
 		}
 		/**
-		 * Ключ, договору не отвечающий, отвергается с названной причиной: вид подписи
-		 * выводится у самого ключа, и ключ на иной кривой либо иной схемы подписывался
-		 * бы тем, чего вызывающая сторона не просила
-		 */
-		// Если вид подписи разобранного ключа договору не отвечает
+		 * @brief Если вид подписи разобранного ключа договору не отвечает
+		 *
+		 * @details Ключ, договору не отвечающий, отвергается с названной причиной: вид подписи
+		 *          выводится у самого ключа, и ключ на иной кривой либо иной схемы подписывался
+		 *          бы тем, чего вызывающая сторона не просила.
+		 *
+		 */ 
 		if(kind == signature_t::NONE){
 			/**
 			 * Если включён режим отладки
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в лог
-				log::debug("Signature key kind is unsupported", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (type)}, log::flag_t::WARNING);
+				log::debug("Signature key kind is unsupported", __PRETTY_FUNCTION__, {name, key, static_cast <uint16_t> (type)}, log::flag_t::WARNING);
 			/**
 			 * Если режим отладки не включён
 			 */
@@ -7697,7 +8001,7 @@ bool awh::Crypto::setKey(const string & name, const string & key, const key_type
 			// Если ключ является ключом RSA
 			case static_cast <uint8_t> (signature_t::RSA): {
 				// Заводим модуль подписи RSA
-				record.rsa = std::make_unique <nts::sign::rsa_t> ();
+				record.rsa = make_unique <nts::sign::rsa_t> ();
 				// Если ключ в модуль подписи RSA не установлен
 				if(!parsed.load(* record.rsa)){
 					/**
@@ -7705,7 +8009,7 @@ bool awh::Crypto::setKey(const string & name, const string & key, const key_type
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						log::debug("Signature key import failed", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (type)}, log::flag_t::CRITICAL);
+						log::debug("Signature key import failed", __PRETTY_FUNCTION__, {name, key, static_cast <uint16_t> (type)}, log::flag_t::CRITICAL);
 					/**
 					 * Если режим отладки не включён
 					 */
@@ -7719,9 +8023,12 @@ bool awh::Crypto::setKey(const string & name, const string & key, const key_type
 			} break;
 			// Если ключ является ключом ECDSA
 			case static_cast <uint8_t> (signature_t::ECDSA): {
-				// Заводим кривую и модуль подписи ECDSA
-				record.curve = std::make_unique <nts::curve::curve_t> ();
-				record.ecdsa = std::make_unique <nts::sign::ecdsa_t> ();
+				/**
+				 * @brief Заводим кривую и модуль подписи ECDSA
+				 *
+				 */
+				record.ecdsa = make_unique <nts::sign::ecdsa_t> ();
+				record.curve = make_unique <nts::curve::curve_t> ();
 				// Если ключ в модуль подписи ECDSA не установлен
 				if(!parsed.load(* record.ecdsa, * record.curve)){
 					/**
@@ -7729,7 +8036,7 @@ bool awh::Crypto::setKey(const string & name, const string & key, const key_type
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						log::debug("Signature key import failed", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (type)}, log::flag_t::CRITICAL);
+						log::debug("Signature key import failed", __PRETTY_FUNCTION__, {name, key, static_cast <uint16_t> (type)}, log::flag_t::CRITICAL);
 					/**
 					 * Если режим отладки не включён
 					 */
@@ -7744,7 +8051,7 @@ bool awh::Crypto::setKey(const string & name, const string & key, const key_type
 			// Если ключ является ключом Ed25519
 			case static_cast <uint8_t> (signature_t::ED25519): {
 				// Заводим модуль подписи Ed25519
-				record.ed25519 = std::make_unique <nts::sign::ed25519_t> ();
+				record.ed25519 = make_unique <nts::sign::ed25519_t> ();
 				// Если ключ в модуль подписи Ed25519 не установлен
 				if(!parsed.load(* record.ed25519)){
 					/**
@@ -7752,7 +8059,7 @@ bool awh::Crypto::setKey(const string & name, const string & key, const key_type
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						log::debug("Signature key import failed", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (type)}, log::flag_t::CRITICAL);
+						log::debug("Signature key import failed", __PRETTY_FUNCTION__, {name, key, static_cast <uint16_t> (type)}, log::flag_t::CRITICAL);
 					/**
 					 * Если режим отладки не включён
 					 */
@@ -7767,9 +8074,12 @@ bool awh::Crypto::setKey(const string & name, const string & key, const key_type
 			// Если ключ является ключом ГОСТ Р 34.10-2012
 			case static_cast <uint8_t> (signature_t::GOST):
 			case static_cast <uint8_t> (signature_t::GOST512): {
-				// Заводим кривую и модуль подписи ГОСТ
-				record.curve = std::make_unique <nts::curve::curve_t> ();
-				record.gost = std::make_unique <nts::sign::gost_t> ();
+				/**
+				 * @brief Заводим кривую и модуль подписи ГОСТ
+				 *
+				 */
+				record.gost = make_unique <nts::sign::gost_t> ();
+				record.curve = make_unique <nts::curve::curve_t> ();
 				// Если ключ в модуль подписи ГОСТ не установлен
 				if(!parsed.load(* record.gost, * record.curve)){
 					/**
@@ -7777,7 +8087,7 @@ bool awh::Crypto::setKey(const string & name, const string & key, const key_type
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						log::debug("Signature key import failed", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (type)}, log::flag_t::CRITICAL);
+						log::debug("Signature key import failed", __PRETTY_FUNCTION__, {name, key, static_cast <uint16_t> (type)}, log::flag_t::CRITICAL);
 					/**
 					 * Если режим отладки не включён
 					 */
@@ -7791,18 +8101,20 @@ bool awh::Crypto::setKey(const string & name, const string & key, const key_type
 			} break;
 		}
 		/**
-		 * Разрядность оглашается одному лишь ключу RSA: порог её взят у RSA и прочим
-		 * схемам не отвечает вовсе. Ключ Ed25519 имеет 253 разряда, а ключ на кривой
-		 * P-256 - 256, и оба заведомо ниже порога RSA, хотя стойкость их с ним сравнима
+		 * @brief Если введённый ключ является ключом RSA
+		 *
+		 * @details Разрядность оглашается одному лишь ключу RSA: порог её взят у RSA и прочим
+		 *          схемам не отвечает вовсе. Ключ Ed25519 имеет 253 разряда, а ключ на кривой
+		 *          P-256 - 256, и оба заведомо ниже порога RSA, хотя стойкость их с ним сравнима.
+		 *
 		 */
-		// Если введённый ключ является ключом RSA
 		if(kind == signature_t::RSA)
 			// Выполняем оглашение разрядности введённого ключа
 			driver::strength(record.rsa->bits(), type);
 		// Выполняем снятие ключа, лежавшего под этим именем прежде
 		this->removeKey(name);
 		// Добавляем ключ подписи в связку
-		this->_keyring->keys[name] = std::move(record);
+		this->_keyring->keys[name] = ::move(record);
 		// Устанавливаем признак успешно выполненной работы
 		outcome = true;
 	/**
@@ -7811,8 +8123,19 @@ bool awh::Crypto::setKey(const string & name, const string & key, const key_type
 	} catch(const exception & error) {
 		// Снимаем признак успешно выполненной работы
 		outcome = false;
-		// Записываем ошибку в лог
-		log::print("%s", log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {name, key, static_cast <uint16_t> (type)}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
 	}
 	// Выводим признак успешно выполненной работы
 	return outcome;
@@ -7876,7 +8199,7 @@ T awh::Crypto::fingerprint(const string & name, const format_t format) const noe
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в лог
-				log::debug("Public key canonical form export failed", __PRETTY_FUNCTION__, {name}, log::flag_t::CRITICAL);
+				log::debug("Public key canonical form export failed", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (format)}, log::flag_t::CRITICAL);
 			/**
 			 * Если режим отладки не включён
 			 */
@@ -7896,7 +8219,7 @@ T awh::Crypto::fingerprint(const string & name, const format_t format) const noe
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в лог
-				log::debug("Public key canonical form export failed", __PRETTY_FUNCTION__, {name}, log::flag_t::CRITICAL);
+				log::debug("Public key canonical form export failed", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (format)}, log::flag_t::CRITICAL);
 			/**
 			 * Если режим отладки не включён
 			 */
@@ -7917,8 +8240,19 @@ T awh::Crypto::fingerprint(const string & name, const format_t format) const noe
 	} catch(const exception & error) {
 		// Выполняем очистку буфера результата
 		driver::wipe(result);
-		// Записываем ошибку в лог
-		log::print("%s", log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (format)}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
 	}
 	// Выводим полученный отпечаток открытого ключа
 	return result;
@@ -7969,7 +8303,7 @@ bool awh::Crypto::sign(const string & name, const uint8_t * buffer, const size_t
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в лог
-				log::debug("Data buffer for the signature is not passed", __PRETTY_FUNCTION__, {name, size}, log::flag_t::WARNING);
+				log::debug("Data buffer for the signature is not passed", __PRETTY_FUNCTION__, {name, size, static_cast <uint16_t> (hash)}, log::flag_t::WARNING);
 			/**
 			 * Если режим отладки не включён
 			 */
@@ -7989,7 +8323,7 @@ bool awh::Crypto::sign(const string & name, const uint8_t * buffer, const size_t
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в лог
-				log::debug("Signature key is not found in the keyring", __PRETTY_FUNCTION__, {name}, log::flag_t::WARNING);
+				log::debug("Signature key is not found in the keyring", __PRETTY_FUNCTION__,  {name, size, static_cast <uint16_t> (hash)}, log::flag_t::WARNING);
 			/**
 			 * Если режим отладки не включён
 			 */
@@ -8011,7 +8345,7 @@ bool awh::Crypto::sign(const string & name, const uint8_t * buffer, const size_t
 				 */
 				#if defined(DEBUG_MODE)
 					// Записываем ошибку в лог
-					log::debug("Hash type is inapplicable to the GOST signature", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (hash)}, log::flag_t::WARNING);
+					log::debug("Hash type is inapplicable to the GOST signature", __PRETTY_FUNCTION__,  {name, size, static_cast <uint16_t> (hash)}, log::flag_t::WARNING);
 				/**
 				 * Если режим отладки не включён
 				 */
@@ -8037,7 +8371,7 @@ bool awh::Crypto::sign(const string & name, const uint8_t * buffer, const size_t
 				 */
 				#if defined(DEBUG_MODE)
 					// Записываем ошибку в лог
-					log::debug("Signature is not produced", __PRETTY_FUNCTION__, {name}, log::flag_t::WARNING);
+					log::debug("Signature is not produced", __PRETTY_FUNCTION__,  {name, size, static_cast <uint16_t> (hash)}, log::flag_t::WARNING);
 				/**
 				 * Если режим отладки не включён
 				 */
@@ -8048,10 +8382,10 @@ bool awh::Crypto::sign(const string & name, const uint8_t * buffer, const size_t
 				// Выходим из метода
 				return outcome;
 			}
-			// Отводим место под подпись
-			result.resize(i->second.gost->size(), 0);
 			// Развёрнутая хэш-сумма числом уравнения схемы ГОСТ
 			uint8_t alpha[64];
+			// Отводим место под подпись
+			result.resize(i->second.gost->size(), 0);
 			// Приводим хэш-сумму к числу уравнения схемы ГОСТ (раздел 6.1 ГОСТ Р 34.10-2012)
 			const size_t width = driver::alphaOf(digest, alpha);
 			// Вырабатываем подпись по хэш-сумме
@@ -8063,7 +8397,7 @@ bool awh::Crypto::sign(const string & name, const uint8_t * buffer, const size_t
 				 */
 				#if defined(DEBUG_MODE)
 					// Записываем ошибку в лог
-					log::debug("Signature is not produced", __PRETTY_FUNCTION__, {name}, log::flag_t::WARNING);
+					log::debug("Signature is not produced", __PRETTY_FUNCTION__,  {name, size, static_cast <uint16_t> (hash)}, log::flag_t::WARNING);
 				/**
 				 * Если режим отладки не включён
 				 */
@@ -8090,7 +8424,7 @@ bool awh::Crypto::sign(const string & name, const uint8_t * buffer, const size_t
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в лог
-				log::debug(pure ? "Hash type is inapplicable to the Ed25519 signature" : "Hash type is required for the signature kind", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (type), static_cast <uint16_t> (hash)}, log::flag_t::WARNING);
+				log::debug(pure ? "Hash type is inapplicable to the Ed25519 signature" : "Hash type is required for the signature kind", __PRETTY_FUNCTION__,  {name, size, static_cast <uint16_t> (hash)}, log::flag_t::WARNING);
 			/**
 			 * Если режим отладки не включён
 			 */
@@ -8114,7 +8448,7 @@ bool awh::Crypto::sign(const string & name, const uint8_t * buffer, const size_t
 				 */
 				#if defined(DEBUG_MODE)
 					// Записываем ошибку в лог
-					log::debug("Data signing failed", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (type)}, log::flag_t::WARNING);
+					log::debug("Data signing failed", __PRETTY_FUNCTION__,  {name, size, static_cast <uint16_t> (hash)}, log::flag_t::WARNING);
 				/**
 				 * Если режим отладки не включён
 				 */
@@ -8131,18 +8465,20 @@ bool awh::Crypto::sign(const string & name, const uint8_t * buffer, const size_t
 			return outcome;
 		}
 		/**
-		 * Хэш-функция ГОСТ подписям не своей схемы не положена: сочетание не описано
-		 * сводами, а подмена запрошенной хэш-функции иной выдавала бы подпись
-		 * за запрошенную
+		 * @brief Если хэш-функция ГОСТ запрошена схеме подписи не ГОСТ
+		 *
+		 * @details Хэш-функция ГОСТ подписям не своей схемы не положена: сочетание не описано
+		 *          сводами, а подмена запрошенной хэш-функции иной выдавала бы подпись
+		 *          за запрошенную.
+		 *
 		 */
-		// Если хэш-функция ГОСТ запрошена схеме подписи не ГОСТ
 		if((hash == hash_t::STREEBOG256) || (hash == hash_t::STREEBOG512)){
 			/**
 			 * Если включён режим отладки
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в лог
-				log::debug("Hash type is inapplicable to the signature kind", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (type), static_cast <uint16_t> (hash)}, log::flag_t::WARNING);
+				log::debug("Hash type is inapplicable to the signature kind", __PRETTY_FUNCTION__,  {name, size, static_cast <uint16_t> (hash)}, log::flag_t::WARNING);
 			/**
 			 * Если режим отладки не включён
 			 */
@@ -8162,7 +8498,7 @@ bool awh::Crypto::sign(const string & name, const uint8_t * buffer, const size_t
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в лог
-				log::debug("Unsupported hash type", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (hash)}, log::flag_t::WARNING);
+				log::debug("Unsupported hash type", __PRETTY_FUNCTION__,  {name, size, static_cast <uint16_t> (hash)}, log::flag_t::WARNING);
 			/**
 			 * Если режим отладки не включён
 			 */
@@ -8184,7 +8520,7 @@ bool awh::Crypto::sign(const string & name, const uint8_t * buffer, const size_t
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в лог
-				log::debug("Data signing failed", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (type)}, log::flag_t::WARNING);
+				log::debug("Data signing failed", __PRETTY_FUNCTION__,  {name, size, static_cast <uint16_t> (hash)}, log::flag_t::WARNING);
 			/**
 			 * Если режим отладки не включён
 			 */
@@ -8214,7 +8550,7 @@ bool awh::Crypto::sign(const string & name, const uint8_t * buffer, const size_t
 				 */
 				#if defined(DEBUG_MODE)
 					// Записываем ошибку в лог
-					log::debug("Signature padding scheme is not set or is unsupported", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL);
+					log::debug("Signature padding scheme is not set or is unsupported", __PRETTY_FUNCTION__,  {name, size, static_cast <uint16_t> (hash)}, log::flag_t::CRITICAL);
 				/**
 				 * Если режим отладки не включён
 				 */
@@ -8236,7 +8572,7 @@ bool awh::Crypto::sign(const string & name, const uint8_t * buffer, const size_t
 				 */
 				#if defined(DEBUG_MODE)
 					// Записываем ошибку в лог
-					log::debug("Data signing failed", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (type)}, log::flag_t::WARNING);
+					log::debug("Data signing failed", __PRETTY_FUNCTION__,  {name, size, static_cast <uint16_t> (hash)}, log::flag_t::WARNING);
 				/**
 				 * Если режим отладки не включён
 				 */
@@ -8265,7 +8601,7 @@ bool awh::Crypto::sign(const string & name, const uint8_t * buffer, const size_t
 				 */
 				#if defined(DEBUG_MODE)
 					// Записываем ошибку в лог
-					log::debug("Data signing failed", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (type)}, log::flag_t::WARNING);
+					log::debug("Data signing failed", __PRETTY_FUNCTION__,  {name, size, static_cast <uint16_t> (hash)}, log::flag_t::WARNING);
 				/**
 				 * Если режим отладки не включён
 				 */
@@ -8287,7 +8623,7 @@ bool awh::Crypto::sign(const string & name, const uint8_t * buffer, const size_t
 				 */
 				#if defined(DEBUG_MODE)
 					// Записываем ошибку в лог
-					log::debug("Data signing failed", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (type)}, log::flag_t::WARNING);
+					log::debug("Data signing failed", __PRETTY_FUNCTION__,  {name, size, static_cast <uint16_t> (hash)}, log::flag_t::WARNING);
 				/**
 				 * Если режим отладки не включён
 				 */
@@ -8299,7 +8635,7 @@ bool awh::Crypto::sign(const string & name, const uint8_t * buffer, const size_t
 				return outcome;
 			}
 			// Переносим запись DER в результат
-			result = std::move(der);
+			result = ::move(der);
 			// Запоминаем признак успешно выполненной работы
 			outcome = true;
 			// Выходим из метода
@@ -8310,7 +8646,7 @@ bool awh::Crypto::sign(const string & name, const uint8_t * buffer, const size_t
 		 */
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
-			log::debug("Signature kind is unsupported", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (type)}, log::flag_t::WARNING);
+			log::debug("Signature kind is unsupported", __PRETTY_FUNCTION__,  {name, size, static_cast <uint16_t> (hash)}, log::flag_t::WARNING);
 		/**
 		 * Если режим отладки не включён
 		 */
@@ -8328,8 +8664,19 @@ bool awh::Crypto::sign(const string & name, const uint8_t * buffer, const size_t
 		outcome = false;
 		// Затираем и очищаем буфер результата
 		driver::wipe(result);
-		// Записываем ошибку в лог
-		log::print("%s", log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {name, size, static_cast <uint16_t> (hash)}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
 	}
 	// Выводим признак успешно выполненной работы
 	return outcome;
@@ -8363,7 +8710,7 @@ bool awh::Crypto::verify(const string & name, const uint8_t * buffer, const size
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в лог
-				log::debug("Data buffer for the verification is not passed", __PRETTY_FUNCTION__, {name, size}, log::flag_t::WARNING);
+				log::debug("Data buffer for the verification is not passed", __PRETTY_FUNCTION__, {name, size, signature.size(), static_cast <uint16_t> (hash)}, log::flag_t::WARNING);
 			/**
 			 * Если режим отладки не включён
 			 */
@@ -8387,7 +8734,7 @@ bool awh::Crypto::verify(const string & name, const uint8_t * buffer, const size
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в лог
-				log::debug("Signature key is not found in the keyring", __PRETTY_FUNCTION__, {name}, log::flag_t::WARNING);
+				log::debug("Signature key is not found in the keyring", __PRETTY_FUNCTION__, {name, size, signature.size(), static_cast <uint16_t> (hash)}, log::flag_t::WARNING);
 			/**
 			 * Если режим отладки не включён
 			 */
@@ -8409,7 +8756,7 @@ bool awh::Crypto::verify(const string & name, const uint8_t * buffer, const size
 				 */
 				#if defined(DEBUG_MODE)
 					// Записываем ошибку в лог
-					log::debug("Hash type is inapplicable to the GOST signature", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (hash)}, log::flag_t::WARNING);
+					log::debug("Hash type is inapplicable to the GOST signature", __PRETTY_FUNCTION__, {name, size, signature.size(), static_cast <uint16_t> (hash)}, log::flag_t::WARNING);
 				/**
 				 * Если режим отладки не включён
 				 */
@@ -8427,7 +8774,7 @@ bool awh::Crypto::verify(const string & name, const uint8_t * buffer, const size
 				 */
 				#if defined(DEBUG_MODE)
 					// Записываем ошибку в лог
-					log::debug("Signature size does not match the GOST signature kind", __PRETTY_FUNCTION__, {name, signature.size()}, log::flag_t::WARNING);
+					log::debug("Signature size does not match the GOST signature kind", __PRETTY_FUNCTION__, {name, size, signature.size(), static_cast <uint16_t> (hash)}, log::flag_t::WARNING);
 				/**
 				 * Если режим отладки не включён
 				 */
@@ -8448,12 +8795,12 @@ bool awh::Crypto::verify(const string & name, const uint8_t * buffer, const size
 			if(!nts::digest::hash(algorithm, nts::view_t(reinterpret_cast <const uint8_t *> (buffer), size), digest.data(), dlen))
 				// Выходим из метода
 				return outcome;
+			// Развёрнутая хэш-сумма числом уравнения схемы ГОСТ
+			uint8_t alpha[64];
 			// Подпись с половинами, развёрнутыми порядком байт библиотеки криптографии
 			vector <uint8_t> foreign(signature);
 			// Обмениваем половины подписи из порядка провода схемы (раздел 5.3 RFC 7091)
 			driver::swapHalves(foreign);
-			// Развёрнутая хэш-сумма числом уравнения схемы ГОСТ
-			uint8_t alpha[64];
 			// Приводим хэш-сумму к числу уравнения схемы ГОСТ (раздел 6.1 ГОСТ Р 34.10-2012)
 			const size_t width = driver::alphaOf(digest, alpha);
 			// Выполняем проверку подписи по хэш-сумме
@@ -8468,7 +8815,7 @@ bool awh::Crypto::verify(const string & name, const uint8_t * buffer, const size
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в лог
-				log::debug(pure ? "Hash type is inapplicable to the Ed25519 signature" : "Hash type is required for the signature kind", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (type), static_cast <uint16_t> (hash)}, log::flag_t::WARNING);
+				log::debug(pure ? "Hash type is inapplicable to the Ed25519 signature" : "Hash type is required for the signature kind", __PRETTY_FUNCTION__, {name, size, signature.size(), static_cast <uint16_t> (hash)}, log::flag_t::WARNING);
 			/**
 			 * Если режим отладки не включён
 			 */
@@ -8484,18 +8831,20 @@ bool awh::Crypto::verify(const string & name, const uint8_t * buffer, const size
 			// Выполняем проверку подписи одним вызовом
 			return i->second.ed25519->check(nts::view_t(reinterpret_cast <const uint8_t *> (buffer), size), nts::view_t(signature.data(), signature.size()));
 		/**
-		 * Хэш-функция ГОСТ подписям не своей схемы не положена: сочетание не описано
-		 * сводами, а подмена запрошенной хэш-функции иной выдавала бы подпись
-		 * за запрошенную
+		 * @brief Если хэш-функция ГОСТ запрошена схеме подписи не ГОСТ
+		 *
+		 * @details Хэш-функция ГОСТ подписям не своей схемы не положена: сочетание не описано
+		 *          сводами, а подмена запрошенной хэш-функции иной выдавала бы подпись
+		 *          за запрошенную.
+		 *
 		 */
-		// Если хэш-функция ГОСТ запрошена схеме подписи не ГОСТ
 		if((hash == hash_t::STREEBOG256) || (hash == hash_t::STREEBOG512)){
 			/**
 			 * Если включён режим отладки
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в лог
-				log::debug("Hash type is inapplicable to the signature kind", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (type), static_cast <uint16_t> (hash)}, log::flag_t::WARNING);
+				log::debug("Hash type is inapplicable to the signature kind", __PRETTY_FUNCTION__, {name, size, signature.size(), static_cast <uint16_t> (hash)}, log::flag_t::WARNING);
 			/**
 			 * Если режим отладки не включён
 			 */
@@ -8537,7 +8886,7 @@ bool awh::Crypto::verify(const string & name, const uint8_t * buffer, const size
 				 */
 				#if defined(DEBUG_MODE)
 					// Записываем ошибку в лог
-					log::debug("Signature padding scheme is not set or is unsupported", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL);
+					log::debug("Signature padding scheme is not set or is unsupported", __PRETTY_FUNCTION__, {name, size, signature.size(), static_cast <uint16_t> (hash)}, log::flag_t::CRITICAL);
 				/**
 				 * Если режим отладки не включён
 				 */
@@ -8568,8 +8917,19 @@ bool awh::Crypto::verify(const string & name, const uint8_t * buffer, const size
 	} catch(const exception & error) {
 		// Снимаем признак успешно выполненной работы
 		outcome = false;
-		// Записываем ошибку в лог
-		log::print("%s", log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {name, size, signature.size(), static_cast <uint16_t> (hash)}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
 	}
 	// Выводим результат проверки подписи
 	return outcome;
@@ -8588,21 +8948,23 @@ bool awh::Crypto::loadKey(const string & name, const string & filename, const ke
 	if(!this->ready())
 		// Выходим из метода
 		return false;
-	// Признак успешно выполненной работы
-	bool outcome = false;
 	// Запись прочитанного ключа
 	string key = "";
+	// Признак успешно выполненной работы
+	bool outcome = false;
 	/**
 	 * Выполняем отлов ошибок
 	 */
 	try {
 		/**
-		 * Файл читается целиком в память и вводится тем же разбором, каким вводится
-		 * поданная запись: разбор ключа один на оба пути, и второй его список
-		 * разошёлся бы с первым при всякой правке
+		 * @brief Выполняем открытие файла ключа
+		 *
+		 * @details Файл читается целиком в память и вводится тем же разбором, каким вводится
+		 *          поданная запись: разбор ключа один на оба пути, и второй его список
+		 *          разошёлся бы с первым при всякой правке.
+		 *
 		 */
-		// Выполняем открытие файла ключа
-		std::ifstream file(filename, std::ios::binary);
+		ifstream file(filename, ios::binary);
 		// Если файл ключа открыт
 		if(file.is_open()){
 			// Выполняем чтение записи ключа целиком
@@ -8616,7 +8978,7 @@ bool awh::Crypto::loadKey(const string & name, const string & filename, const ke
 		 */
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
-			} else log::debug("Signature key file is not found", __PRETTY_FUNCTION__, {name, filename}, log::flag_t::CRITICAL);
+			} else log::debug("Signature key file is not found", __PRETTY_FUNCTION__, {name, filename, static_cast <uint16_t> (type)}, log::flag_t::CRITICAL);
 		/**
 		 * Если режим отладки не включён
 		 */
@@ -8630,14 +8992,27 @@ bool awh::Crypto::loadKey(const string & name, const string & filename, const ke
 	} catch(const exception & error) {
 		// Снимаем признак успешно выполненной работы
 		outcome = false;
-		// Записываем ошибку в лог
-		log::print("%s", log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {name, filename, static_cast <uint16_t> (type)}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
 	}
 	/**
-	 * Запись прочитанного ключа гасится: в ней лежит закрытый ключ, а освобождение
-	 * строки содержимого её не гасит (3.9)
+	 * @brief Выполняем затирание записи прочитанного ключа
+	 *
+	 * @details Запись прочитанного ключа гасится: в ней лежит закрытый ключ, а освобождение
+	 *          строки содержимого её не гасит (3.9).
+	 *
 	 */
-	// Выполняем затирание записи прочитанного ключа
 	secret::erase(key);
 	// Выводим признак успешно выполненной работы
 	return outcome;
@@ -8669,18 +9044,20 @@ bool awh::Crypto::saveKey(const string & name, const string & filename, const ke
 	 */
 	try {
 		/**
-		 * Ключ выписывается в отдельный файл и ставится на место переименованием
-		 * (5.29a): запись прямо в конечный файл усекает прежний ключ первым же
-		 * открытием, и отказ выписки оставлял бы вызывающего вовсе без ключа
+		 * @brief Имя отдельного файла, в который ключ выписывается
+		 *
+		 * @details Ключ выписывается в отдельный файл и ставится на место переименованием
+		 *         (5.29a): запись прямо в конечный файл усекает прежний ключ первым же
+		 *         открытием, и отказ выписки оставлял бы вызывающего вовсе без ключа.
+		 *
 		 */
-		// Имя отдельного файла, в который ключ выписывается
 		const string temporary(filename + ".tmp");
 		/**
 		 * Для операционной системы MS Windows
 		 */
 		#if defined(_WIN32) || defined(_WIN64)
 			// Выполняем заведение файла, доступного одному лишь заводящему
-			FILE * file = ((type == key_type_t::PRIVATE) ? __awh_open_private_file__(awh::fmk::convert(temporary)) : ::_wfopen(awh::fmk::convert(temporary).c_str(), L"wb"));
+			FILE * file = ((type == key_type_t::PRIVATE) ? ::__awh_open_private_file__(fmk::convert(temporary)) : ::_wfopen(fmk::convert(temporary).c_str(), L"wb"));
 		/**
 		 * Для операционных систем семейства POSIX
 		 */
@@ -8690,19 +9067,23 @@ bool awh::Crypto::saveKey(const string & name, const string & filename, const ke
 			// Выполняем заведение потока записи файла ключа
 			FILE * file = ((fd >= 0) ? ::fdopen(fd, "wb") : nullptr);
 			/**
-			 * Дескриптор закрывается при отказе заведения потока записи: поток им
-			 * тогда не владеет, и дескриптор оставался бы висеть до конца работы
+			 * @brief Если поток записи файла ключа завести не удалось
+			 *
+			 * @details Дескриптор закрывается при отказе заведения потока записи: поток им
+			 *          тогда не владеет, и дескриптор оставался бы висеть до конца работы.
+			 *
 			 */
-			// Если поток записи файла ключа завести не удалось
 			if((fd >= 0) && (file == nullptr))
 				// Выполняем закрытие дескриптора файла ключа
 				::close(fd);
 			/**
-			 * Права ставятся ещё и заведённому файлу: маска процесса разряды прав
-			 * при заведении снимает, и файл закрытого ключа мог выйти доступным
-			 * прочим в системе (5.29)
+			 * @brief Если файл закрытого ключа заведён
+			 *
+			 * @details Права ставятся ещё и заведённому файлу: маска процесса разряды прав
+			 *          при заведении снимает, и файл закрытого ключа мог выйти доступным
+			 *          прочим в системе (5.29).
+			 *
 			 */
-			// Если файл закрытого ключа заведён
 			if((file != nullptr) && (type == key_type_t::PRIVATE))
 				// Выполняем установку прав одного лишь владельца
 				outcome = (::fchmod(::fileno(file), S_IRUSR | S_IWUSR) == 0);
@@ -8721,20 +9102,24 @@ bool awh::Crypto::saveKey(const string & name, const string & filename, const ke
 			// Выполняем запись ключа в файл
 			outcome = (::fwrite(key.data(), sizeof(char), key.size(), file) == key.size());
 			/**
-			 * Запись доводится до носителя прежде переименования (5.33): переименование
-			 * ставит на место запись, но не обещает, что запись эта на носителе есть
+			 * @brief Если довести запись файла до носителя не удалось
+			 *
+			 * @details Запись доводится до носителя прежде переименования (5.33): переименование
+			 *          ставит на место запись, но не обещает, что запись эта на носителе есть.
+			 *
 			 */
-			// Если довести запись файла до носителя не удалось
 			if(outcome){
 				/**
 				 * Для операционной системы MS Windows
 				 */
 				#if defined(_WIN32) || defined(_WIN64)
 					/**
-					 * Доведение записи до носителя у MS Windows зовётся иначе: работы
-					 * «fsync» там нет вовсе, и её место занимает «_commit»
+					 * @brief Выполняем доведение записи файла до носителя
+					 *
+					 * @details Доведение записи до носителя у MS Windows зовётся иначе: работы
+					 *          «fsync» там нет вовсе, и её место занимает «_commit».
+					 *
 					 */
-					// Выполняем доведение записи файла до носителя
 					outcome = ((::fflush(file) == 0) && (::_commit(::_fileno(file)) == 0));
 				/**
 				 * Для операционных систем семейства POSIX
@@ -8753,12 +9138,14 @@ bool awh::Crypto::saveKey(const string & name, const string & filename, const ke
 				 */
 				#if defined(_WIN32) || defined(_WIN64)
 					/**
-					 * Переименование поверх существующего файла у MS Windows отказывает,
-					 * и постановка ключа на место идёт своим средством системы: оно и
-					 * заменяет существующий файл, и доводит замену до носителя
+					 * @brief Выполняем постановку записанного ключа на место
+					 *
+					 * @details Переименование поверх существующего файла у MS Windows отказывает,
+					 *          и постановка ключа на место идёт своим средством системы: оно и
+					 *          заменяет существующий файл, и доводит замену до носителя.
+					 *
 					 */
-					// Выполняем постановку записанного ключа на место
-					outcome = (::MoveFileExW(awh::fmk::convert(temporary).c_str(), awh::fmk::convert(filename).c_str(), (MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) != 0);
+					outcome = (::MoveFileExW(fmk::convert(temporary).c_str(), fmk::convert(filename).c_str(), (MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) != 0);
 				/**
 				 * Для операционных систем семейства POSIX
 				 */
@@ -8768,10 +9155,12 @@ bool awh::Crypto::saveKey(const string & name, const string & filename, const ke
 				#endif
 			}
 			/**
-			 * Отдельный файл снимается на всяком отказе: он несёт закрытый ключ, и
-			 * оставленный на диске давал бы его тому, кто до каталога дотянулся
+			 * @brief Если запись ключа не удалась
+			 *
+			 * @details Отдельный файл снимается на всяком отказе: он несёт закрытый ключ, и
+			 *          оставленный на диске давал бы его тому, кто до каталога дотянулся.
+			 *
 			 */
-			// Если запись ключа не удалась
 			if(!outcome)
 				// Выполняем снятие отдельного файла
 				::remove(temporary.c_str());
@@ -8806,13 +9195,26 @@ bool awh::Crypto::saveKey(const string & name, const string & filename, const ke
 	} catch(const exception & error) {
 		// Снимаем признак успешно выполненной работы
 		outcome = false;
-		// Записываем ошибку в лог
-		log::print("%s", log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {name, filename, static_cast <uint16_t> (type)}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
 	}
 	/**
-	 * Запись выписанного ключа гасится: в ней лежит закрытый ключ
-	 */
-	// Выполняем затирание записи выписанного ключа
+	 * @brief Выполняем затирание записи выписанного ключа
+	 *
+	 * @details Запись выписанного ключа гасится: в ней лежит закрытый ключ.
+	 *
+	 */ 
 	secret::erase(key);
 	// Выводим признак успешно выполненной работы
 	return outcome;
@@ -8837,7 +9239,7 @@ bool awh::Crypto::signInitialize(const string & name, const hash_t hash) noexcep
 		 */
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
-			log::debug("Unfinished stream is discarded by the new initialization", __PRETTY_FUNCTION__, {this->_keyring->name, name}, log::flag_t::WARNING);
+			log::debug("Unfinished stream is discarded by the new initialization", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (hash)}, log::flag_t::WARNING);
 		/**
 		 * Если режим отладки не включён
 		 */
@@ -8846,10 +9248,10 @@ bool awh::Crypto::signInitialize(const string & name, const hash_t hash) noexcep
 			log::print("Unfinished stream is discarded by the new initialization", log::flag_t::WARNING);
 		#endif
 	}
-	// Выполняем сброс потока, заведённого прежде
-	this->_keyring->reset();
 	// Признак успешно выполненной работы
 	bool outcome = false;
+	// Выполняем сброс потока, заведённого прежде
+	this->_keyring->reset();
 	/**
 	 * Выполняем отлов ошибок
 	 */
@@ -8863,7 +9265,7 @@ bool awh::Crypto::signInitialize(const string & name, const hash_t hash) noexcep
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в лог
-				log::debug("Signature key is not found in the keyring", __PRETTY_FUNCTION__, {name}, log::flag_t::WARNING);
+				log::debug("Signature key is not found in the keyring", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (hash)}, log::flag_t::WARNING);
 			/**
 			 * Если режим отладки не включён
 			 */
@@ -8881,7 +9283,7 @@ bool awh::Crypto::signInitialize(const string & name, const hash_t hash) noexcep
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в лог
-				log::debug("Signature kind has no streaming mode", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (i->second.type)}, log::flag_t::WARNING);
+				log::debug("Signature kind has no streaming mode", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (hash)}, log::flag_t::WARNING);
 			/**
 			 * Если режим отладки не включён
 			 */
@@ -8914,32 +9316,34 @@ bool awh::Crypto::signInitialize(const string & name, const hash_t hash) noexcep
 			}
 			// Устанавливаем хэш-функцию схемы ГОСТ
 			this->_keyring->stream.reset(((i->second.type == signature_t::GOST512) ? nts::digest::hash_t::STREEBOG512 : nts::digest::hash_t::STREEBOG256));
-			// Устанавливаем признак потока проверки подписи
-			this->_keyring->checking = false;
 			// Запоминаем имя ключа потока подписи
 			this->_keyring->name = name;
+			// Устанавливаем признак потока проверки подписи
+			this->_keyring->checking = false;
 			// Выводим признак успешно выполненной работы
 			return true;
 		}
 		/**
-		 * Хэш-функция ГОСТ подписям не своей схемы не положена: сочетание не описано
-		 * сводами, а подмена запрошенной хэш-функции иной выдавала бы подпись
-		 * за запрошенную
+		 * @brief Если хэш-функция ГОСТ запрошена схеме подписи не ГОСТ
+		 *
+		 * @details Хэш-функция ГОСТ подписям не своей схемы не положена: сочетание не описано
+		 *          сводами, а подмена запрошенной хэш-функции иной выдавала бы подпись
+		 *          за запрошенную.
+		 *
 		 */
-		// Если хэш-функция ГОСТ запрошена схеме подписи не ГОСТ
 		if((hash == hash_t::STREEBOG256) || (hash == hash_t::STREEBOG512)){
 			/**
 			 * Если включён режим отладки
 			 */
 			#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("Hash type is inapplicable to the signature kind", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (hash)}, log::flag_t::WARNING);
+				// Записываем ошибку в лог
+				log::debug("Hash type is inapplicable to the signature kind", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (hash)}, log::flag_t::WARNING);
 			/**
 			 * Если режим отладки не включён
 			 */
 			#else
-			// Записываем ошибку в лог
-			log::print("Hash type is inapplicable to the signature kind", log::flag_t::WARNING);
+				// Записываем ошибку в лог
+				log::print("Hash type is inapplicable to the signature kind", log::flag_t::WARNING);
 			#endif
 			// Выходим из метода
 			return outcome;
@@ -8964,10 +9368,10 @@ bool awh::Crypto::signInitialize(const string & name, const hash_t hash) noexcep
 		}
 		// Устанавливаем хэш-функцию потока подписи
 		this->_keyring->stream.reset(static_cast <nts::digest::hash_t> (hash));
-		// Устанавливаем признак потока проверки подписи
-		this->_keyring->checking = false;
 		// Запоминаем имя ключа потока подписи
 		this->_keyring->name = name;
+		// Устанавливаем признак потока проверки подписи
+		this->_keyring->checking = false;
 		// Запоминаем признак успешно выполненной работы
 		outcome = true;
 	/**
@@ -8978,8 +9382,19 @@ bool awh::Crypto::signInitialize(const string & name, const hash_t hash) noexcep
 		outcome = false;
 		// Выполняем сброс потока подписи
 		this->_keyring->reset();
-		// Записываем ошибку в лог
-		log::print("%s", log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (hash)}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
 	}
 	// Выводим признак успешно выполненной работы
 	return outcome;
@@ -9028,6 +9443,13 @@ bool awh::Crypto::signUpdate(const uint8_t * buffer, const size_t size) noexcept
 	// Выводим признак успешно выполненной работы
 	return true;
 }
+/**
+ * @brief Метод завершения потока подписи
+ *
+ * @param result буфер куда следует положить результат
+ * @return       признак успешно выполненной работы
+ *
+ */
 bool awh::Crypto::signFinalize(vector <uint8_t> & result) noexcept {
 	// Если объект собран не был
 	if(!this->ready())
@@ -9042,7 +9464,7 @@ bool awh::Crypto::signFinalize(vector <uint8_t> & result) noexcept {
 		 */
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
-			log::debug(this->_keyring->checking ? "Stream is initialized for the verification, not for the signing" : "Signature stream is not initialized", __PRETTY_FUNCTION__, {}, log::flag_t::WARNING);
+			log::debug(this->_keyring->checking ? "Stream is initialized for the verification, not for the signing" : "Signature stream is not initialized", __PRETTY_FUNCTION__, {result.size()}, log::flag_t::WARNING);
 		/**
 		 * Если режим отладки не включён
 		 */
@@ -9070,7 +9492,7 @@ bool awh::Crypto::signFinalize(vector <uint8_t> & result) noexcept {
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в лог
-				log::debug("Signature key is not found in the keyring", __PRETTY_FUNCTION__, {this->_keyring->name}, log::flag_t::WARNING);
+				log::debug("Signature key is not found in the keyring", __PRETTY_FUNCTION__, {result.size()}, log::flag_t::WARNING);
 			/**
 			 * Если режим отладки не включён
 			 */
@@ -9098,7 +9520,7 @@ bool awh::Crypto::signFinalize(vector <uint8_t> & result) noexcept {
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в лог
-				log::debug("Signature stream finalization failed", __PRETTY_FUNCTION__, {this->_keyring->name}, log::flag_t::CRITICAL);
+				log::debug("Signature stream finalization failed", __PRETTY_FUNCTION__, {result.size()}, log::flag_t::CRITICAL);
 			/**
 			 * Если режим отладки не включён
 			 */
@@ -9147,7 +9569,7 @@ bool awh::Crypto::signFinalize(vector <uint8_t> & result) noexcept {
 				 */
 				#if defined(DEBUG_MODE)
 					// Записываем ошибку в лог
-					log::debug("Signature padding scheme is not set or is unsupported", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL);
+					log::debug("Signature padding scheme is not set or is unsupported", __PRETTY_FUNCTION__, {result.size()}, log::flag_t::CRITICAL);
 				/**
 				 * Если режим отладки не включён
 				 */
@@ -9167,7 +9589,7 @@ bool awh::Crypto::signFinalize(vector <uint8_t> & result) noexcept {
 			// Запоминаем признак успешно выполненной работы
 			else outcome = true;
 		// Если подпись вырабатывается ключом ECDSA
-		} else if(type == signature_t::ECDSA){
+		} else if(type == signature_t::ECDSA) {
 			// Буфер сырой подписи
 			vector <uint8_t> raw(i->second.ecdsa->size(), 0);
 			// Вырабатываем сырую подпись по хэш-сумме
@@ -9185,7 +9607,7 @@ bool awh::Crypto::signFinalize(vector <uint8_t> & result) noexcept {
 				// Запоминаем признак успешно выполненной работы
 				else {
 					// Переносим запись DER в результат
-					result = std::move(der);
+					result = ::move(der);
 					// Запоминаем признак успешно выполненной работы
 					outcome = true;
 				}
@@ -9200,7 +9622,7 @@ bool awh::Crypto::signFinalize(vector <uint8_t> & result) noexcept {
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в лог
-				log::debug("Signature stream finalization failed", __PRETTY_FUNCTION__, {this->_keyring->name}, log::flag_t::CRITICAL);
+				log::debug("Signature stream finalization failed", __PRETTY_FUNCTION__, {result.size()}, log::flag_t::CRITICAL);
 			/**
 			 * Если режим отладки не включён
 			 */
@@ -9217,8 +9639,19 @@ bool awh::Crypto::signFinalize(vector <uint8_t> & result) noexcept {
 		outcome = false;
 		// Затираем и очищаем буфер результата
 		driver::wipe(result);
-		// Записываем ошибку в лог
-		log::print("%s", log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {result.size()}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
 	}
 	// Выполняем сброс потока подписи
 	this->_keyring->reset();
@@ -9245,7 +9678,7 @@ bool awh::Crypto::verifyInitialize(const string & name, const hash_t hash) noexc
 		 */
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
-			log::debug("Unfinished stream is discarded by the new initialization", __PRETTY_FUNCTION__, {this->_keyring->name, name}, log::flag_t::WARNING);
+			log::debug("Unfinished stream is discarded by the new initialization", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (hash)}, log::flag_t::WARNING);
 		/**
 		 * Если режим отладки не включён
 		 */
@@ -9254,10 +9687,10 @@ bool awh::Crypto::verifyInitialize(const string & name, const hash_t hash) noexc
 			log::print("Unfinished stream is discarded by the new initialization", log::flag_t::WARNING);
 		#endif
 	}
-	// Выполняем сброс потока, заведённого прежде
-	this->_keyring->reset();
 	// Признак успешно выполненной работы
 	bool outcome = false;
+	// Выполняем сброс потока, заведённого прежде
+	this->_keyring->reset();
 	/**
 	 * Выполняем отлов ошибок
 	 */
@@ -9271,7 +9704,7 @@ bool awh::Crypto::verifyInitialize(const string & name, const hash_t hash) noexc
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в лог
-				log::debug("Signature key is not found in the keyring", __PRETTY_FUNCTION__, {name}, log::flag_t::WARNING);
+				log::debug("Signature key is not found in the keyring", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (hash)}, log::flag_t::WARNING);
 			/**
 			 * Если режим отладки не включён
 			 */
@@ -9289,7 +9722,7 @@ bool awh::Crypto::verifyInitialize(const string & name, const hash_t hash) noexc
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в лог
-				log::debug("Signature kind has no streaming mode", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (i->second.type)}, log::flag_t::WARNING);
+				log::debug("Signature kind has no streaming mode", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (hash)}, log::flag_t::WARNING);
 			/**
 			 * Если режим отладки не включён
 			 */
@@ -9322,19 +9755,21 @@ bool awh::Crypto::verifyInitialize(const string & name, const hash_t hash) noexc
 			}
 			// Устанавливаем хэш-функцию схемы ГОСТ
 			this->_keyring->stream.reset(((i->second.type == signature_t::GOST512) ? nts::digest::hash_t::STREEBOG512 : nts::digest::hash_t::STREEBOG256));
-			// Устанавливаем признак потока проверки подписи
-			this->_keyring->checking = true;
 			// Запоминаем имя ключа потока проверки подписи
 			this->_keyring->name = name;
+			// Устанавливаем признак потока проверки подписи
+			this->_keyring->checking = true;
 			// Выводим признак успешно выполненной работы
 			return true;
 		}
 		/**
-		 * Хэш-функция ГОСТ подписям не своей схемы не положена: сочетание не описано
-		 * сводами, а подмена запрошенной хэш-функции иной выдавала бы подпись
-		 * за запрошенную
+		 * @brief Если хэш-функция ГОСТ запрошена схеме подписи не ГОСТ
+		 *
+		 * @details Хэш-функция ГОСТ подписям не своей схемы не положена: сочетание не описано
+		 *          сводами, а подмена запрошенной хэш-функции иной выдавала бы подпись
+		 *          за запрошенную.
+		 *
 		 */
-		// Если хэш-функция ГОСТ запрошена схеме подписи не ГОСТ
 		if((hash == hash_t::STREEBOG256) || (hash == hash_t::STREEBOG512)){
 			/**
 			 * Если включён режим отладки
@@ -9372,10 +9807,10 @@ bool awh::Crypto::verifyInitialize(const string & name, const hash_t hash) noexc
 		}
 		// Устанавливаем хэш-функцию потока проверки подписи
 		this->_keyring->stream.reset(static_cast <nts::digest::hash_t> (hash));
-		// Устанавливаем признак потока проверки подписи
-		this->_keyring->checking = true;
 		// Запоминаем имя ключа потока проверки подписи
 		this->_keyring->name = name;
+		// Устанавливаем признак потока проверки подписи
+		this->_keyring->checking = true;
 		// Запоминаем признак успешно выполненной работы
 		outcome = true;
 	/**
@@ -9386,8 +9821,19 @@ bool awh::Crypto::verifyInitialize(const string & name, const hash_t hash) noexc
 		outcome = false;
 		// Выполняем сброс потока проверки подписи
 		this->_keyring->reset();
-		// Записываем ошибку в лог
-		log::print("%s", log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (hash)}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
 	}
 	// Выводим признак успешно выполненной работы
 	return outcome;
@@ -9455,7 +9901,7 @@ bool awh::Crypto::verifyFinalize(const vector <uint8_t> & signature) noexcept {
 		 */
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
-			log::debug(this->_keyring->live() ? "Stream is initialized for the signing, not for the verification" : "Verification stream is not initialized", __PRETTY_FUNCTION__, {}, log::flag_t::WARNING);
+			log::debug(this->_keyring->live() ? "Stream is initialized for the signing, not for the verification" : "Verification stream is not initialized", __PRETTY_FUNCTION__, {signature.size()}, log::flag_t::WARNING);
 		/**
 		 * Если режим отладки не включён
 		 */
@@ -9537,7 +9983,7 @@ bool awh::Crypto::verifyFinalize(const vector <uint8_t> & signature) noexcept {
 				 */
 				#if defined(DEBUG_MODE)
 					// Записываем ошибку в лог
-					log::debug("Signature padding scheme is not set or is unsupported", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL);
+					log::debug("Signature padding scheme is not set or is unsupported", __PRETTY_FUNCTION__, {signature.size()}, log::flag_t::CRITICAL);
 				/**
 				 * Если режим отладки не включён
 				 */
@@ -9565,8 +10011,19 @@ bool awh::Crypto::verifyFinalize(const vector <uint8_t> & signature) noexcept {
 	} catch(const exception & error) {
 		// Снимаем признак успешно выполненной работы
 		outcome = false;
-		// Записываем ошибку в лог
-		log::print("%s", log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {signature.size()}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
 	}
 	// Выполняем сброс потока проверки подписи
 	this->_keyring->reset();
@@ -9593,11 +10050,13 @@ awh::Crypto::Crypto() noexcept : _keyring(nullptr) {
 	 */
 	} catch(const exception & error) {
 		/**
-		 * Отведённое до сбоя освобождается: второе отведение, отказав, уносило
-		 * работу мимо деструктора - объект собран не был, а первое отведение
-		 * оставалось висеть
+		 * @brief Если стейт шифрования отведён
+		 *
+		 * @details Отведённое до сбоя освобождается: второе отведение, отказав, уносило
+		 *          работу мимо деструктора - объект собран не был, а первое отведение
+		 *          оставалось висеть.
+		 *
 		 */
-		// Если стейт шифрования отведён
 		if(this->_params.state != nullptr){
 			// Освобождаем память контекста стейта AES-шифрования
 			delete this->_params.state;
@@ -9618,8 +10077,19 @@ awh::Crypto::Crypto() noexcept : _keyring(nullptr) {
 			// Снимаем указатель освобождённой связки ключей
 			this->_keyring = nullptr;
 		}
-		// Записываем ошибку в лог
-		log::print("%s", log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
 	}
 }
 /**
@@ -9628,39 +10098,49 @@ awh::Crypto::Crypto() noexcept : _keyring(nullptr) {
  */
 awh::Crypto::~Crypto() noexcept {
 	/**
-	 * Затирание идёт по ёмкости строки, а не по её длине: короткое значение,
-	 * записанное поверх длинного, длину укорачивает, а хвост прежнего оставляет
-	 * лежать за ней. Ёмкость же строке принадлежит целиком - тем же порядком
-	 * гасится и собранное значение в установках (3.9)
+	 * @brief Выполняем затирание соли вывода ключа
+	 *
+	 * @details Соль затирается наравне с паролями: сама по себе она тайной не является,
+	 *          но вместе с паролем она составляет всё, из чего выводится ключ.
+	 *
 	 */
-	// Выполняем затирание пароля шифрования
+	secret::erase(this->_params.salt);
+	/**
+	 * @brief Выполняем затирание пароля шифрования
+	 *
+	 * @details Затирание идёт по ёмкости строки, а не по её длине: короткое значение,
+	 *          записанное поверх длинного, длину укорачивает, а хвост прежнего оставляет
+	 *          лежать за ней. Ёмкость же строке принадлежит целиком - тем же порядком
+	 *          гасится и собранное значение в установках (3.9).
+	 *
+	 */ 
 	secret::erase(this->_params.password);
 	// Выполняем затирание пароля защиты приватного ключа RSA
 	secret::erase(this->_params.passwordRSA);
 	/**
-	 * Соль затирается наравне с паролями: сама по себе она тайной не является,
-	 * но вместе с паролем она составляет всё, из чего выводится ключ
+	 * @brief Освобождаем память связки ключей подписи
+	 *
+	 * @details Связка ключей подписи освобождает свои ключи собственным деструктором,
+	 *          поэтому делать это здесь не требуется.
+	 *
 	 */
-	// Выполняем затирание соли вывода ключа
-	secret::erase(this->_params.salt);
-	/**
-	 * Ключевые данные освобождают свой ключ RSA собственным деструктором, поэтому
-	 * делать это здесь не требуется. Проверка указателя не нужна: сбой отведения
-	 * памяти в конструкторе оставляет его пустым, а разрушение пустого указателя
-	 * законно и ничего не делает
-	 */
-	// Освобождаем память контекста ключа RSA
-	delete this->_params.key;
-	/**
-	 * Связка ключей подписи освобождает свои ключи собственным деструктором,
-	 * поэтому делать это здесь не требуется
-	 */
-	// Освобождаем память связки ключей подписи
 	delete this->_keyring;
 	/**
-	 * Стейт AES-шифрования освобождает свой контекст и затирает ключ
-	 * собственным деструктором, поэтому делать это здесь не требуется
+	 * @brief Освобождаем память контекста ключа RSA
+	 *
+	 * @details Ключевые данные освобождают свой ключ RSA собственным деструктором, поэтому
+	 *          делать это здесь не требуется. Проверка указателя не нужна: сбой отведения
+	 *          памяти в конструкторе оставляет его пустым, а разрушение пустого указателя
+	 *          законно и ничего не делает.
+	 *
 	 */
-	// Освобождаем память контекста стейта AES-шифрования
+	delete this->_params.key;
+	/**
+	 * @brief Освобождаем память контекста стейта AES-шифрования
+	 *
+	 * @details Стейт AES-шифрования освобождает свой контекст и затирает ключ
+	 *          собственным деструктором, поэтому делать это здесь не требуется.
+	 *
+	 */
 	delete this->_params.state;
 }

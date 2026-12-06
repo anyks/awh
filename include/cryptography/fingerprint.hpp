@@ -111,6 +111,21 @@ namespace awh {
 
 		/**
 		 * \~russian
+		 * @brief Внутренний доступ к складу отпечатков
+		 *
+		 * @details Тело описано в реализации: потребителю доступ не нужен
+		 *
+		 * \~english
+		 * @brief Internal access to the fingerprint repository
+		 *
+		 * @details The body is described in the implementation: the consumer does not need the access
+		 *
+		 * \~
+		 */
+		struct Access;
+
+		/**
+		 * \~russian
 		 * @brief Класс склада отпечатков приветствия клиента
 		 *
 		 * @details Тело склада описано в реализации: склад A-NTS наружу не выходит
@@ -189,6 +204,6 @@ namespace awh {
 		 *
 		 * \~
 		 */
-		__AWH_SHARED_EXPORT__ bool print(const profile_t & profile, std::string & text) noexcept;
+		__AWH_SHARED_EXPORT__ bool print(const profile_t & profile, string & text) noexcept;
 	};
 };
