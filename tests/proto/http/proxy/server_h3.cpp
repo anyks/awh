@@ -40,7 +40,6 @@
 /**
  * Подключаем заголовочные файлы тестового фреймворка и окружения QUIC
  */
-#include <gtest/gtest.h>
 #include "../../quic/quic.hpp"
 #include "port.hpp"
 

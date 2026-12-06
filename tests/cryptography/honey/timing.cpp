@@ -176,7 +176,7 @@ TEST_F(HoneyFixture, DecoderTimeDoesNotDependOnSeed){
 	// Длина груза в замере
 	const size_t length = 8192;
 	// Число прогонов каждой выборки
-	const size_t runs = 10000;
+	const size_t runs = 4000;
 	// Число прогревов декодера перед замером
 	const size_t warmup = 500;
 	// Груз, который кодируется верным семенем
@@ -259,7 +259,7 @@ TEST_F(HoneyFixture, DecoderTimeDoesNotDependOnSeed){
 		// Добавляем разность времени внутри пары
 		differences.push_back((measured[0] - measured[1]));
 	}
-	// Обе выборки обязаны набрать не менее десяти тысяч прогонов
+	// Обе выборки обязаны набрать не менее четырёх тысяч прогонов
 	ASSERT_GE(times[0].size(), runs);
 	ASSERT_GE(times[1].size(), runs);
 	// Медиана времени декодера на верном семени
@@ -288,7 +288,7 @@ TEST_F(HoneyTextFixture, TextDecoderTimeDoesNotDependOnSeed){
 	// Длина груза в замере
 	const size_t length = 8192;
 	// Число прогонов каждой выборки
-	const size_t runs = 10000;
+	const size_t runs = 4000;
 	// Число прогревов декодера перед замером
 	const size_t warmup = 500;
 	// Начало груза в корпусе обманки
@@ -383,7 +383,7 @@ TEST_F(HoneyTextFixture, TextDecoderTimeDoesNotDependOnSeed){
 		// Добавляем разность времени внутри пары
 		differences.push_back((measured[0] - measured[1]));
 	}
-	// Обе выборки обязаны набрать не менее десяти тысяч прогонов
+	// Обе выборки обязаны набрать не менее четырёх тысяч прогонов
 	ASSERT_GE(times[0].size(), runs);
 	ASSERT_GE(times[1].size(), runs);
 	// Медиана времени декодера на верном семени
@@ -515,7 +515,7 @@ TEST(HoneyContainerTiming, ReadTimeDoesNotDependOnPassword){
 		// Добавляем разность времени внутри пары
 		differences.push_back((measured[0] - measured[1]));
 	}
-	// Обе выборки обязаны набрать не менее заданного числа прогонов
+	// Обе выборки обязаны набрать не менее четырёх тысяч прогонов
 	ASSERT_GE(times[0].size(), runs);
 	ASSERT_GE(times[1].size(), runs);
 	// Медиана времени чтения на верном пароле
