@@ -2281,7 +2281,7 @@ void awh::server::HttpProxy::accept(const event::id_t eid, const event::id_t cid
 				this->errorTLS(id, cid, error, message);
 			});
 			// Регистрируем функцию обратного вызова на получение снимка браузера отправившего ClientHello
-			tls::coder::on(ctl, [this, cid](const tls::coder::id_t id, const nts::fingerprint::profile_t & browser) noexcept {
+			tls::coder::on(ctl, [this, cid](const tls::coder::id_t id, const fingerprint::profile_t & browser) noexcept {
 				// Передаём снимок браузера отправившего ClientHello
 				this->fingerprintTLS(id, cid, browser);
 			});

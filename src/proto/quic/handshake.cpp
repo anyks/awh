@@ -43,6 +43,41 @@
 using namespace std;
 
 /**
+ * @brief Связь клиента TLS
+ *
+ * @details Тело связи живёт в реализации: публичный заголовок AWH типов A-NTS не тянет
+ *
+ */
+struct awh::quic::Client_Context {
+	// Связь клиента TLS
+	unique_ptr <nts::client::context_t> link;
+	/**
+	 * @brief Конструктор
+	 *
+	 * @param context связь клиента TLS, принимаемая во владение
+	 *
+	 */
+	explicit Client_Context(nts::client::context_t * context) noexcept : link(context) {}
+};
+/**
+ * @brief Связь сервера TLS
+ *
+ * @details Тело связи живёт в реализации: публичный заголовок AWH типов A-NTS не тянет
+ *
+ */
+struct awh::quic::Server_Context {
+	// Связь сервера TLS
+	unique_ptr <nts::server::context_t> link;
+	/**
+	 * @brief Конструктор
+	 *
+	 * @param context связь сервера TLS, принимаемая во владение
+	 *
+	 */
+	explicit Server_Context(nts::server::context_t * context) noexcept : link(context) {}
+};
+
+/**
  * @brief Внутреннее пространство имён вспомогательных функций
  *
  */
@@ -54,7 +89,7 @@ namespace {
 	 * @return      уровень защиты A-NTS
 	 *
 	 */
-	static nts::context::level_t __awh_level_to_nts__(const awh::quic::level_t level) noexcept {
+	static constexpr nts::context::level_t __awh_level_to_nts__(const awh::quic::level_t level) noexcept {
 		/**
 		 * Определяем внутренний уровень шифрования
 		 */
@@ -86,7 +121,7 @@ namespace {
 	 * @return      определённый криптографический набор
 	 *
 	 */
-	static awh::quic::crypto::suite_t __awh_suite_from_code__(const nts::protect::suite_t suite) noexcept {
+	static constexpr awh::quic::crypto::suite_t __awh_suite_from_code__(const nts::protect::suite_t suite) noexcept {
 		/**
 		 * Определяем набор шифрования IANA
 		 */
@@ -118,13 +153,19 @@ namespace {
 awh::quic::Handshake::Level::Level() noexcept : hasRead(false), hasWrite(false), data{""} {}
 
 /**
+ * @brief Шаблон метода продвижения TLS-хендшейка по связи
+ *
+ * @tparam T тип данных контекста связи TLS
+ *
+ */
+template <typename T>
+/**
  * @brief Метод продвижения TLS-хендшейка по связи
  *
  * @param ctx связь TLS
  * @return   результат продвижения (OK - хендшейк продолжается или завершён)
  *
  */
-template <typename T>
 awh::quic::status_t awh::quic::Handshake::processImpl(T & ctx) noexcept {
 	// Получаем криптографический набор связи
 	const crypto::suite_t suite = ::__awh_suite_from_code__(ctx.suite());
@@ -135,7 +176,7 @@ awh::quic::status_t awh::quic::Handshake::processImpl(T & ctx) noexcept {
 	 * поэтому ключи уровня ранних данных сбрасываются и повторно не выводятся
 	 * (RFC 9001 §4.6.2)
 	 */
-	if((this->_endpoint == endpoint_t::CLIENT) && !this->_rejected && (this->_client != nullptr) && this->_client->rejected()){
+	if((this->_endpoint == endpoint_t::CLIENT) && !this->_rejected && (this->_client != nullptr) && this->_client->link->rejected()){
 		// Запоминаем отказ удалённого узла в ранних данных
 		this->_rejected = true;
 		// Сбрасываем ключи уровня ранних данных
@@ -193,7 +234,7 @@ awh::quic::status_t awh::quic::Handshake::processImpl(T & ctx) noexcept {
 			// Устанавливаем состояние ошибки хендшейка
 			this->_state = state_t::FAILED;
 			// Записываем ошибку в лог
-			awh::log::print("QUIC TLS certificate is not trusted", awh::log::flag_t::CRITICAL);
+			log::print("QUIC TLS certificate is not trusted", log::flag_t::CRITICAL);
 			// Выводим отрицательный результат
 			return status_t::ERROR;
 		}
@@ -235,7 +276,7 @@ awh::quic::status_t awh::quic::Handshake::processImpl(T & ctx) noexcept {
 							tls::coder::ticket(this->_ctx, string_view(reinterpret_cast <const char *> (record.data()), record.size()), this->_early);
 					}
 				// Иначе записываем предупреждение в лог
-				} else awh::log::print("QUIC TLS ticket is not issued", awh::log::flag_t::WARNING);
+				} else log::print("QUIC TLS ticket is not issued", log::flag_t::WARNING);
 			}
 		}
 		// Выводим положительный результат
@@ -246,14 +287,13 @@ awh::quic::status_t awh::quic::Handshake::processImpl(T & ctx) noexcept {
 		// Устанавливаем состояние ошибки хендшейка
 		this->_state = state_t::FAILED;
 		// Записываем ошибку в лог
-		awh::log::print("QUIC TLS handshake failed", awh::log::flag_t::CRITICAL);
+		log::print("QUIC TLS handshake failed", log::flag_t::CRITICAL);
 		// Выводим отрицательный результат
 		return status_t::ERROR;
 	}
 	// Выводим положительный результат - хендшейк продолжается
 	return status_t::OK;
 }
-
 /**
  * @brief Метод продвижения TLS-хендшейка
  *
@@ -264,11 +304,10 @@ awh::quic::status_t awh::quic::Handshake::process() noexcept {
 	// Если локальный эндпоинт является клиентом
 	if(this->_endpoint == endpoint_t::CLIENT)
 		// Продвигаем хендшейк по связи клиента
-		return this->processImpl(* this->_client);
+		return this->processImpl(* this->_client->link);
 	// Продвигаем хендшейк по связи сервера
-	return this->processImpl(* this->_server);
+	return this->processImpl(* this->_server->link);
 }
-
 /**
  * @brief Метод извлечения согласованного ALPN-протокола
  *
@@ -283,7 +322,7 @@ awh::tls::coder::alpn_t awh::quic::Handshake::alpn() const noexcept {
 		// Выводим пустой результат
 		return result;
 	// Название согласованного протокола
-	const string & protocol = (this->_endpoint == endpoint_t::CLIENT) ? this->_client->protocol() : this->_server->protocol();
+	const string & protocol = (this->_endpoint == endpoint_t::CLIENT) ? this->_client->link->protocol() : this->_server->link->protocol();
 	// Если ALPN-протокол не согласован
 	if(protocol.empty())
 		// Выводим пустой результат
@@ -307,7 +346,6 @@ awh::tls::coder::alpn_t awh::quic::Handshake::alpn() const noexcept {
 	// Выводим согласованный ALPN-протокол
 	return result;
 }
-
 /**
  * @brief Метод извлечения возобновляемой сессии хендшейка (RFC 9001 §4.6)
  *
@@ -318,7 +356,6 @@ string awh::quic::Handshake::session() const noexcept {
 	// Выводим принятый от удалённого узла билет возобновления
 	return this->_ticket;
 }
-
 /**
  * @brief Метод установки возобновляемой сессии хендшейка (RFC 9001 §4.6)
  *
@@ -336,7 +373,6 @@ bool awh::quic::Handshake::session(string_view session) noexcept {
 	// Выводим положительный результат
 	return true;
 }
-
 /**
  * @brief Метод проверки принятия ранних данных удалённым узлом
  *
@@ -349,9 +385,8 @@ bool awh::quic::Handshake::early() const noexcept {
 		// Выводим отрицательный результат
 		return false;
 	// Выводим результат принятия ранних данных удалённым узлом
-	return this->_client->accepted();
+	return this->_client->link->accepted();
 }
-
 /**
  * @brief Метод проверки отказа удалённого узла в ранних данных (RFC 9001 §4.6.2)
  *
@@ -364,9 +399,8 @@ bool awh::quic::Handshake::rejected() const noexcept {
 		// Выводим отрицательный результат
 		return false;
 	// Выводим флаг отказа удалённого узла в ранних данных
-	return this->_client->rejected();
+	return this->_client->link->rejected();
 }
-
 /**
  * @brief Метод установки локальных транспортных параметров (RFC 9000 §7.4)
  *
@@ -386,7 +420,6 @@ bool awh::quic::Handshake::params(const quic::params::params_t & params) noexcep
 	// Собираем контекст ранних данных и выводим результат
 	return quic::params::serialize::early(this->_early, params);
 }
-
 /**
  * @brief Метод извлечения транспортных параметров удалённого узла (RFC 9000 §7.4)
  *
@@ -401,7 +434,11 @@ awh::quic::status_t awh::quic::Handshake::peer(quic::params::params_t & params, 
 		// Выводим результат отсутствия данных
 		return status_t::INCOMPLETE;
 	// Параметры переноса удалённого узла
-	const vector <uint8_t> & data = (this->_endpoint == endpoint_t::CLIENT) ? this->_client->parameters() : this->_server->parameters();
+	const vector <uint8_t> & data = (
+		(this->_endpoint == endpoint_t::CLIENT) ?
+		this->_client->link->parameters() :
+		this->_server->link->parameters()
+	);
 	// Если транспортные параметры ещё не получены
 	if(data.empty())
 		// Выводим результат отсутствия данных
@@ -411,7 +448,6 @@ awh::quic::status_t awh::quic::Handshake::peer(quic::params::params_t & params, 
 	// Разбираем транспортные параметры удалённого узла и выводим результат
 	return quic::params::parser::decode(data.data(), data.size(), sender, params, error);
 }
-
 /**
  * @brief Метод вывода ключей уровня Initial (RFC 9001 §5.2)
  *
@@ -450,7 +486,6 @@ bool awh::quic::Handshake::initial(const cid_t & dcid) noexcept {
 	// Выводим положительный результат
 	return true;
 }
-
 /**
  * @brief Метод начала хендшейка
  *
@@ -461,7 +496,7 @@ awh::quic::status_t awh::quic::Handshake::start() noexcept {
 	// Если хендшейк уже начат либо не установлены транспортные параметры
 	if((this->_state != state_t::NONE) || this->_params.empty()){
 		// Записываем ошибку в лог
-		awh::log::print("QUIC TLS start rejected: %s", awh::log::flag_t::CRITICAL,
+		log::print("QUIC TLS start rejected: %s", log::flag_t::CRITICAL,
 		 (this->_state != state_t::NONE ? "handshake is already started" : "transport parameters are not set"));
 		// Выводим отрицательный результат
 		return status_t::ERROR;
@@ -471,7 +506,7 @@ awh::quic::status_t awh::quic::Handshake::start() noexcept {
 		// Устанавливаем состояние ошибки хендшейка
 		this->_state = state_t::FAILED;
 		// Записываем ошибку в лог
-		awh::log::print("QUIC TLS context is not set", awh::log::flag_t::CRITICAL);
+		log::print("QUIC TLS context is not set", log::flag_t::CRITICAL);
 		// Выводим отрицательный результат
 		return status_t::ERROR;
 	}
@@ -480,7 +515,7 @@ awh::quic::status_t awh::quic::Handshake::start() noexcept {
 	// Если локальный эндпоинт является клиентом
 	if(this->_endpoint == endpoint_t::CLIENT){
 		// Устанавливаем локальные транспортные параметры
-		this->_client->parameters(parameters);
+		this->_client->link->parameters(parameters);
 		// Если сессия возобновления установлена
 		if(!this->_session.empty()){
 			// Билет возобновления связи
@@ -490,27 +525,27 @@ awh::quic::status_t awh::quic::Handshake::start() noexcept {
 				// Предел ранних данных, дозволенный билетом
 				const uint32_t advance = ticket.advance;
 				// Подаём билет возобновления связи
-				this->_client->resume(::move(ticket));
+				this->_client->link->resume(::move(ticket));
 				// Если билет дозволяет ранние данные (RFC 9001 §4.6)
 				if(advance > 0)
 					// Предлагаем ранние данные серверу под пределом билета
-					this->_client->advance(true, advance);
+					this->_client->link->advance(true, advance);
 			// Иначе записываем предупреждение в лог
-			} else awh::log::print("QUIC session is not restored", awh::log::flag_t::WARNING);
+			} else log::print("QUIC session is not restored", log::flag_t::WARNING);
 		}
 		// Заводим связь
-		if(this->_client->start() != nts::context::error_t::NONE){
+		if(this->_client->link->start() != nts::context::error_t::NONE){
 			// Устанавливаем состояние ошибки хендшейка
 			this->_state = state_t::FAILED;
 			// Записываем ошибку в лог
-			awh::log::print("QUIC TLS connection is not started", awh::log::flag_t::CRITICAL);
+			log::print("QUIC TLS connection is not started", log::flag_t::CRITICAL);
 			// Выводим отрицательный результат
 			return status_t::ERROR;
 		}
 	// Если локальный эндпоинт является сервером
 	} else {
 		// Устанавливаем локальные транспортные параметры
-		this->_server->parameters(parameters);
+		this->_server->link->parameters(parameters);
 		/**
 		 * Признаём билеты, выданные прежним связям шаблона контекста под тем же
 		 * контекстом ранних данных: без признания возобновление не состоится,
@@ -539,17 +574,17 @@ awh::quic::status_t awh::quic::Handshake::start() noexcept {
 				// Признаём билеты возобновления связью
 				if(!recognized.empty())
 					// Отдаём список признаваемых билетов связи сервера
-					this->_server->resume(recognized);
+					this->_server->link->resume(recognized);
 			}
 		}
 		// Разрешаем приём ранних данных клиента (RFC 9001 §4.6.2)
-		this->_server->advance(true);
+		this->_server->link->advance(true);
 		// Заводим связь
-		if(this->_server->start() != nts::context::error_t::NONE){
+		if(this->_server->link->start() != nts::context::error_t::NONE){
 			// Устанавливаем состояние ошибки хендшейка
 			this->_state = state_t::FAILED;
 			// Записываем ошибку в лог
-			awh::log::print("QUIC TLS connection is not started", awh::log::flag_t::CRITICAL);
+			log::print("QUIC TLS connection is not started", log::flag_t::CRITICAL);
 			// Выводим отрицательный результат
 			return status_t::ERROR;
 		}
@@ -563,7 +598,13 @@ awh::quic::status_t awh::quic::Handshake::start() noexcept {
 	// Выводим положительный результат - сервер ожидает данных клиента
 	return status_t::OK;
 }
-
+/**
+ * @brief Шаблон метод обработки входящих данных CRYPTO-фреймов по связи
+ *
+ * @tparam T тип данных контекста связи TLS
+ *
+ */
+template <typename T>
 /**
  * @brief Метод обработки входящих данных CRYPTO-фреймов по связи
  *
@@ -574,7 +615,6 @@ awh::quic::status_t awh::quic::Handshake::start() noexcept {
  * @return      результат обработки (OK/ERROR)
  *
  */
-template <typename T>
 awh::quic::status_t awh::quic::Handshake::cryptoImpl(T & ctx, const level_t level, const uint8_t * data, const size_t size) noexcept {
 	// Передаём данные CRYPTO-фрейма связи
 	if(ctx.push(::__awh_level_to_nts__(level), nts::view_t(data, size)) != nts::context::error_t::NONE){
@@ -586,7 +626,6 @@ awh::quic::status_t awh::quic::Handshake::cryptoImpl(T & ctx, const level_t leve
 	// Продвигаем хендшейк и выводим результат
 	return this->processImpl(ctx);
 }
-
 /**
  * @brief Метод обработки входящих данных CRYPTO-фреймов
  *
@@ -604,11 +643,10 @@ awh::quic::status_t awh::quic::Handshake::crypto(const level_t level, const uint
 	// Если локальный эндпоинт является клиентом
 	if(this->_endpoint == endpoint_t::CLIENT)
 		// Обрабатываем данные CRYPTO-фрейма по связи клиента
-		return this->cryptoImpl(* this->_client, level, data, size);
+		return this->cryptoImpl(* this->_client->link, level, data, size);
 	// Обрабатываем данные CRYPTO-фрейма по связи сервера
-	return this->cryptoImpl(* this->_server, level, data, size);
+	return this->cryptoImpl(* this->_server->link, level, data, size);
 }
-
 /**
  * @brief Метод проверки наличия исходящих CRYPTO-данных уровня
  *
@@ -620,11 +658,10 @@ bool awh::quic::Handshake::pending(const level_t level) const noexcept {
 	// Если локальный эндпоинт является клиентом
 	if(this->_endpoint == endpoint_t::CLIENT)
 		// Выводим результат проверки наличия исходящих CRYPTO-данных уровня
-		return (this->_client != nullptr) && (this->_client->output(::__awh_level_to_nts__(level)).size > 0);
+		return (this->_client != nullptr) && (this->_client->link->output(::__awh_level_to_nts__(level)).size > 0);
 	// Выводим результат проверки наличия исходящих CRYPTO-данных уровня
-	return (this->_server != nullptr) && (this->_server->output(::__awh_level_to_nts__(level)).size > 0);
+	return (this->_server != nullptr) && (this->_server->link->output(::__awh_level_to_nts__(level)).size > 0);
 }
-
 /**
  * @brief Метод извлечения исходящих CRYPTO-данных уровня
  *
@@ -640,24 +677,24 @@ string awh::quic::Handshake::data(const level_t level) noexcept {
 	// Если локальный эндпоинт является клиентом
 	if(this->_endpoint == endpoint_t::CLIENT){
 		// Получаем накопленные байты уровня
-		const nts::view_t view = this->_client->output(ntsLevel);
+		const nts::view_t view = this->_client->link->output(ntsLevel);
 		// Если байты накоплены
 		if(view.size > 0){
 			// Переносим байты в результат
 			result.assign(reinterpret_cast <const char *> (view.data), view.size);
 			// Снимаем отправленные байты с накопителя
-			this->_client->consume(ntsLevel, view.size);
+			this->_client->link->consume(ntsLevel, view.size);
 		}
 	// Если локальный эндпоинт является сервером
 	} else {
 		// Получаем накопленные байты уровня
-		const nts::view_t view = this->_server->output(ntsLevel);
+		const nts::view_t view = this->_server->link->output(ntsLevel);
 		// Если байты накоплены
 		if(view.size > 0){
 			// Переносим байты в результат
 			result.assign(reinterpret_cast <const char *> (view.data), view.size);
 			// Снимаем отправленные байты с накопителя
-			this->_server->consume(ntsLevel, view.size);
+			this->_server->link->consume(ntsLevel, view.size);
 		}
 	}
 	// Продвигаем хендшейк: секреты уровня становятся доступны после снятия его данных
@@ -665,7 +702,6 @@ string awh::quic::Handshake::data(const level_t level) noexcept {
 	// Выводим результат
 	return result;
 }
-
 /**
  * @brief Метод извлечения ключей защиты исходящих пакетов уровня
  *
@@ -679,7 +715,6 @@ const awh::quic::crypto::keys_t * awh::quic::Handshake::encryption(const level_t
 	// Выводим ключи защиты исходящих пакетов уровня
 	return (item.hasWrite ? &item.write : nullptr);
 }
-
 /**
  * @brief Метод извлечения ключей снятия защиты входящих пакетов уровня
  *
@@ -693,7 +728,6 @@ const awh::quic::crypto::keys_t * awh::quic::Handshake::decryption(const level_t
 	// Выводим ключи снятия защиты входящих пакетов уровня
 	return (item.hasRead ? &item.read : nullptr);
 }
-
 /**
  * @brief Метод замены ключей уровня шифрования (RFC 9001 §6)
  *
@@ -714,7 +748,6 @@ void awh::quic::Handshake::install(const level_t level, const crypto::keys_t & r
 	// Устанавливаем флаг наличия ключей записи
 	item.hasWrite = true;
 }
-
 /**
  * @brief Метод сброса ключей уровня шифрования (RFC 9001 §4.9)
  *
@@ -735,7 +768,6 @@ void awh::quic::Handshake::discard(const level_t level) noexcept {
 	// Очищаем очередь исходящих CRYPTO-данных уровня
 	item.data.clear();
 }
-
 /**
  * @brief Метод получения состояния хендшейка
  *
@@ -746,7 +778,6 @@ awh::quic::Handshake::state_t awh::quic::Handshake::state() const noexcept {
 	// Выводим состояние хендшейка
 	return this->_state;
 }
-
 /**
  * @brief Метод получения кода ошибки транспорта (RFC 9001 §4.8)
  *
@@ -757,20 +788,19 @@ awh::quic::error_t awh::quic::Handshake::error() const noexcept {
 	// Если хендшейк завершился ошибкой
 	if(this->_state == state_t::FAILED){
 		// Если связь оборвана фатальным извещением
-		if((this->_endpoint == endpoint_t::CLIENT) && (this->_client != nullptr) && nts::alert::fatal(this->_client->alert()))
+		if((this->_endpoint == endpoint_t::CLIENT) && (this->_client != nullptr) && nts::alert::fatal(this->_client->link->alert()))
 			// Выводим код ошибки транспорта диапазона CRYPTO_ERROR (0x0100 + код алерта)
-			return static_cast <error_t> (static_cast <uint64_t> (error_t::CRYPTO_ERROR) + static_cast <uint64_t> (this->_client->alert().description));
+			return static_cast <error_t> (static_cast <uint64_t> (error_t::CRYPTO_ERROR) + static_cast <uint64_t> (this->_client->link->alert().description));
 		// Если связь оборвана фатальным извещением
-		if((this->_endpoint == endpoint_t::SERVER) && (this->_server != nullptr) && nts::alert::fatal(this->_server->alert()))
+		if((this->_endpoint == endpoint_t::SERVER) && (this->_server != nullptr) && nts::alert::fatal(this->_server->link->alert()))
 			// Выводим код ошибки транспорта диапазона CRYPTO_ERROR (0x0100 + код алерта)
-			return static_cast <error_t> (static_cast <uint64_t> (error_t::CRYPTO_ERROR) + static_cast <uint64_t> (this->_server->alert().description));
+			return static_cast <error_t> (static_cast <uint64_t> (error_t::CRYPTO_ERROR) + static_cast <uint64_t> (this->_server->link->alert().description));
 		// Выводим код внутренней ошибки реализации
 		return error_t::INTERNAL_ERROR;
 	}
 	// Выводим код отсутствия ошибки
 	return error_t::NO_ERROR;
 }
-
 /**
  * @brief Конструктор
  *
@@ -779,8 +809,9 @@ awh::quic::error_t awh::quic::Handshake::error() const noexcept {
  *
  */
 awh::quic::Handshake::Handshake(const endpoint_t endpoint, const tls::coder::id_t ctx) noexcept :
- _endpoint(endpoint), _state(state_t::NONE), _ctx(ctx),
- _params{""}, _early{""}, _session{""}, _ticket{""}, _rejected(false), _issued(false), _protocols(tls::coder::protocols(ctx)) {
+ _issued(false), _rejected(false), _state(state_t::NONE), _endpoint(endpoint),
+ _ctx(ctx), _params{""}, _early{""}, _ticket{""}, _session{""},
+ _protocols(tls::coder::protocols(ctx)) {
 	// Создаём связь TLS по уровням из шаблона контекста безопасности
 	void * context = tls::coder::quicContext(ctx);
 	// Если связь создана
@@ -788,16 +819,13 @@ awh::quic::Handshake::Handshake(const endpoint_t endpoint, const tls::coder::id_
 		// Если локальный эндпоинт является клиентом
 		if(endpoint == endpoint_t::CLIENT)
 			// Принимаем связь клиента во владение
-			this->_client.reset(reinterpret_cast <nts::client::context_t *> (context));
+			this->_client = make_unique <Client_Context> (reinterpret_cast <nts::client::context_t *> (context));
 		// Если локальный эндпоинт является сервером
-		else this->_server.reset(reinterpret_cast <nts::server::context_t *> (context));
+		else this->_server = make_unique <Server_Context> (reinterpret_cast <nts::server::context_t *> (context));
 	}
 }
-
 /**
  * @brief Деструктор
  *
  */
-awh::quic::Handshake::~Handshake() noexcept {
-	// Связи TLS освобождаются умными указателями
-}
+awh::quic::Handshake::~Handshake() noexcept = default;

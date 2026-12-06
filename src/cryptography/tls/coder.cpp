@@ -123,6 +123,11 @@
 #include <cryptography/tls/coder.hpp>
 
 /**
+ * Подключаем внутренний заголовочный файл модуля
+ */
+#include "../internal/fingerprint.hpp"
+
+/**
  * Используем стандартное пространство имён
  */
 using namespace std;
@@ -211,7 +216,7 @@ namespace {
 	 *          который его задал: у каждого потока свой обмен и свои отпечатки
 	 *
 	 */
-	static thread_local const nts::fingerprint::Store * __awh_fgp__ = nullptr;
+	static thread_local const awh::fingerprint::Store * __awh_fgp__ = nullptr;
 };
 
 /**
@@ -1230,8 +1235,10 @@ namespace ssl {
 				ctx.timestamps(true);
 			// Если идентификатор цифрового отпечатка браузера установлен и хранилище отпечатков задано
 			if((cts->fid != 0) && (::__awh_fgp__ != nullptr)){
+				// Получаем склад отпечатков приветствия клиента
+				const nts::fingerprint::Store * store = awh::fingerprint::access_t::store(::__awh_fgp__);
 				// Получаем профиль отпечатка браузера из хранилища
-				const nts::fingerprint::profile_t * profile = ::__awh_fgp__->get(cts->fid);
+				const nts::fingerprint::profile_t * profile = ((store == nullptr) ? nullptr : store->get(cts->fid));
 				// Если профиль отпечатка получен
 				if(profile != nullptr)
 					// Накладываем профиль отпечатка на приветствие клиента
@@ -2327,7 +2334,7 @@ void awh::tls::coder::threadSafety(const bool mode) noexcept {
  * @param fgp объект для работы с отпечатками TLS
  *
  */
-void awh::tls::coder::fingerprint(const nts::fingerprint::Store * fgp) noexcept {
+void awh::tls::coder::fingerprint(const awh::fingerprint::Store * fgp) noexcept {
 	// Сохраняем объект для работы с отпечатками TLS
 	::__awh_fgp__ = fgp;
 }
@@ -4057,9 +4064,12 @@ bool awh::tls::coder::handshake(const id_t id) noexcept {
 							// Профиль отпечатка браузера
 							nts::fingerprint::profile_t profile;
 							// Если профиль отпечатка извлечён
-							if(member->server->profile(profile) == nts::context::error_t::NONE)
+							if(member->server->profile(profile) == nts::context::error_t::NONE){
+								// Профиль отпечатка приветствия клиента для потребителя
+								const awh::fingerprint::profile_t wrapped{&profile};
 								// Вызываем функцию обратного вызова отпечатка браузера
-								member->callback.fingerprint(id, profile);
+								member->callback.fingerprint(id, wrapped);
+							}
 						}
 					}
 				}
@@ -5372,8 +5382,10 @@ void awh::tls::coder::browser(const id_t id, const uint8_t fid) noexcept {
 				if((cts->node == event::node_t::CLIENT) && (::__awh_fgp__ != nullptr)){
 					// Устанавливаем идентификатор цифрового отпечатка браузера
 					cts->fid = fid;
+					// Получаем склад отпечатков приветствия клиента
+					const nts::fingerprint::Store * store = awh::fingerprint::access_t::store(::__awh_fgp__);
 					// Если шаблон отпечатка браузера пустой
-					if((fid != 0) && (::__awh_fgp__->get(fid) == nullptr)){
+					if((fid != 0) && ((store == nullptr) || (store->get(fid) == nullptr))){
 						/**
 						 * Если включён режим отладки
 						 */

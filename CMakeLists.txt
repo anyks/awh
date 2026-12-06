@@ -1503,6 +1503,7 @@ SET(SOURCE_FILES
     "${CMAKE_SOURCE_DIR}/src/cryptography/crypto.cpp"
     "${CMAKE_SOURCE_DIR}/src/cryptography/vault.cpp"
     "${CMAKE_SOURCE_DIR}/src/cryptography/tls/coder.cpp"
+    "${CMAKE_SOURCE_DIR}/src/cryptography/fingerprint.cpp"
     "${CMAKE_SOURCE_DIR}/src/cryptography/honey.cpp"
     "${CMAKE_SOURCE_DIR}/src/cryptography/honey/corpus.cpp"
     "${CMAKE_SOURCE_DIR}/src/cryptography/honey/model.cpp"

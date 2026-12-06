@@ -45,6 +45,23 @@ A-NTS уже в сборке AWH — подмодуль `submodules/a-nts` со�
 и `include/proto/quic/handshake.hpp`: там `nts::fingerprint::profile_t`,
 `nts::fingerprint::Store`, `nts::client::Context` и `nts::server::Context`.
 
+**Сделано 06.12.2026: A-NTS из публичных заголовков убран полностью.** Проверка по
+`include/` не находит ни одного включения заголовков A-NTS и ни одного типа `nts::`:
+
+* отпечатки приветствия клиента — новый публичный заголовок
+  `include/cryptography/fingerprint.hpp` с непрозрачным `awh::fingerprint::profile_t`
+  (тело — `struct Profile` с указателем на профиль A-NTS) и классом
+  `awh::fingerprint::Store` (тело склада — `nts::fingerprint::Store` за `impl_t`).
+  Тела и печать профиля лежат в `src/cryptography/fingerprint.cpp`, внутренний доступ к
+  складу — `awh::fingerprint::access_t` из `src/cryptography/internal/fingerprint.hpp`.
+  Публичный API `tls::coder` и `awh::Server` переведён на эти типы;
+* `include/proto/quic/handshake.hpp` — связи TLS закрыты непрозрачными
+  `awh::quic::client_context_t` и `awh::quic::server_context_t`, тела которых описаны в
+  `src/proto/quic/handshake.cpp` и владеют `nts::client::Context` и
+  `nts::server::Context`.
+
+Примеры и тесты переведены на типы AWH; `nts::fingerprint` остался только в реализации.
+
 ## Порядок приёмки
 
 Каждый кусок принимается тремя ступенями, и ни одна не заменяет другую.

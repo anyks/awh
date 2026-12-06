@@ -136,6 +136,38 @@ namespace awh {
 	namespace quic {
 		/**
 		 * \~russian
+		 * @brief Связь клиента TLS: тело в реализации
+		 *
+		 * @details Публичный заголовок AWH типов A-NTS не тянет: тело связи и владение ею
+		 *          описаны в `src/proto/quic/handshake.cpp`
+		 *
+		 * \~english
+		 * @brief Client TLS link: the body is in the implementation
+		 *
+		 * @details A public AWH header does not pull A-NTS types: the body of the link and its
+		 *          ownership are described in `src/proto/quic/handshake.cpp`
+		 *
+		 * \~
+		 */
+		struct Client_Context;
+		/**
+		 * \~russian
+		 * @brief Связь сервера TLS: тело в реализации
+		 *
+		 * @details Публичный заголовок AWH типов A-NTS не тянет: тело связи и владение ею
+		 *          описаны в `src/proto/quic/handshake.cpp`
+		 *
+		 * \~english
+		 * @brief Server TLS link: the body is in the implementation
+		 *
+		 * @details A public AWH header does not pull A-NTS types: the body of the link and its
+		 *          ownership are described in `src/proto/quic/handshake.cpp`
+		 *
+		 * \~
+		 */
+		struct Server_Context;
+		/**
+		 * \~russian
 		 * @brief Класс криптографического хендшейка QUIC (RFC 9001 §4)
 		 *
 		 * @details Машина TLS 1.3 хендшейка поверх связи A-NTS переносом сообщениями по уровням.
@@ -222,18 +254,18 @@ namespace awh {
 					explicit Level() noexcept;
 				} level_data_t;
 			private:
-				// Роль локального эндпоинта на соединении
-				endpoint_t _endpoint;
+				// Флаг выполненной выдачи билета возобновления клиенту (RFC 9001 §4.6)
+				bool _issued;
+				// Флаг отказа удалённого узла в ранних данных (RFC 9001 §4.6.2)
+				bool _rejected;
+			private:
 				// Состояние хендшейка
 				state_t _state;
+				// Роль локального эндпоинта на соединении
+				endpoint_t _endpoint;
 			private:
 				// Идентификатор шаблона контекста безопасности кодера
 				tls::coder::id_t _ctx;
-			private:
-				// Связь клиента TLS
-				unique_ptr <nts::client::Context> _client;
-				// Связь сервера TLS
-				unique_ptr <nts::server::Context> _server;
 			private:
 				// Сериализованные локальные транспортные параметры
 				string _params;
@@ -253,14 +285,16 @@ namespace awh {
 				 * \~
 				 */
 				string _early;
-				// Сериализованная сессия возобновления хендшейка (RFC 9001 §4.6)
-				string _session;
 				// Сериализованный билет возобновления, присланный удалённым узлом
 				string _ticket;
-				// Флаг отказа удалённого узла в ранних данных (RFC 9001 §4.6.2)
-				bool _rejected;
-				// Флаг выполненной выдачи билета возобновления клиенту (RFC 9001 §4.6)
-				bool _issued;
+				// Сериализованная сессия возобновления хендшейка (RFC 9001 §4.6)
+				string _session;
+			private:
+				// Связь клиента TLS
+				unique_ptr <Client_Context> _client;
+				// Связь сервера TLS
+				unique_ptr <Server_Context> _server;
+			private:
 				// Список поддерживаемых ALPN-протоколов из контекста TLS
 				vector <tls::coder::alpn_t> _protocols;
 			private:
@@ -283,6 +317,20 @@ namespace awh {
 				status_t process() noexcept;
 				/**
 				 * \~russian
+				 * @brief Шаблон метода продвижения TLS-хендшейка по связи
+				 *
+				 * @tparam T тип данных контекста связи TLS
+				 *
+				 * \~english
+				 * @brief Template for the TLS handshake progression method over a connection
+				 *
+				 * @tparam T TLS connection context data type
+				 *
+				 * \~
+				 */
+				template <typename T>
+				/**
+				 * \~russian
 				 * @brief Метод продвижения TLS-хендшейка по связи
 				 *
 				 * @param ctx связь TLS
@@ -296,8 +344,21 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				template <typename T>
 				status_t processImpl(T & ctx) noexcept;
+				/**
+				 * \~russian
+				 * @brief Шаблон метода обработки входящих данных CRYPTO-фреймов по связи
+				 *
+				 * @tparam T тип данных контекста связи TLS
+				 *
+				 * \~english
+				 * @brief Template for a method to process incoming CRYPTO-frame data over a communication link
+				 *
+				 * @tparam T TLS connection context data type
+				 *
+				 * \~
+				 */
+				template <typename T>
 				/**
 				 * \~russian
 				 * @brief Метод обработки входящих данных CRYPTO-фреймов по связи
@@ -319,7 +380,6 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				template <typename T>
 				status_t cryptoImpl(T & ctx, const level_t level, const uint8_t * data, const size_t size) noexcept;
 			public:
 				/**
@@ -716,6 +776,37 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
+				 * @brief Запрещаем перенос присваиванием
+				 *
+				 * \~english
+				 * @brief We prohibit transfer by assignment
+				 *
+				 * \~
+				 */
+				Handshake & operator = (Handshake &&) = delete;
+				/**
+				 * \~russian
+				 * @brief Запрещаем копирование присваиванием
+				 *
+				 * \~english
+				 * @brief We prohibit copying via assignment.
+				 *
+				 * \~
+				 */
+				Handshake & operator = (const Handshake &) = delete;
+			public:
+				/**
+				 * \~russian
+				 * @brief Запрещаем перенос конструктором
+				 *
+				 * \~english
+				 * @brief We prohibit moving [elements] using the builder
+				 *
+				 * \~
+				 */
+				Handshake(Handshake &&) = delete;
+				/**
+				 * \~russian
 				 * @brief Запрещаем копирование и перемещение (объект владеет TLS-соединением,
 				 *        которым владеет связь A-NTS)
 				 *
@@ -726,12 +817,6 @@ namespace awh {
 				 * \~
 				 */
 				Handshake(const Handshake &) = delete;
-				// Запрещаем перенос конструктором
-				Handshake(Handshake &&) = delete;
-				// Запрещаем копирование присваиванием
-				Handshake & operator = (const Handshake &) = delete;
-				// Запрещаем перенос присваиванием
-				Handshake & operator = (Handshake &&) = delete;
 			public:
 				/**
 				 * \~russian

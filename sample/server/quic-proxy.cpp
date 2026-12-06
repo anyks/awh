@@ -336,7 +336,7 @@ int32_t main([[maybe_unused]] int32_t argc, [[maybe_unused]] char * argv[]){
 	 */
 	fmk::initialize();
 	// Создаём объект отпечатка браузера
-	nts::fingerprint::Store fgp;
+	awh::fingerprint::Store fgp;
 	// Устанавливаем объект для работы с отпечатками TLS
 	tls::coder::fingerprint(&fgp);
 	// Регистрируем шаблон контекста безопасности для транспорта QUIC

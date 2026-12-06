@@ -42,7 +42,7 @@
  * Подключаем заголовочные файлы проекта
  */
 #include "tls.hpp"
-#include <fingerprint/fingerprint.hpp>
+#include "../fingerprint.hpp"
 #include "../../net/addr.hpp"
 #include "../../net/event.hpp"
 #include "../../compressor/block.hpp"
@@ -460,7 +460,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			using fingerprint_callback_t = function <void (const id_t, const nts::fingerprint::profile_t &)>;
+			using fingerprint_callback_t = function <void (const id_t, const fingerprint::profile_t &)>;
 			/**
 			 * \~russian
 			 * @brief Функция обратного вызова срабатывающая при чтении
@@ -549,7 +549,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			__AWH_SHARED_EXPORT__ void fingerprint(const nts::fingerprint::Store * fgp) noexcept;
+			__AWH_SHARED_EXPORT__ void fingerprint(const fingerprint::Store * fgp) noexcept;
 			/**
 			 * \~russian
 			 * @brief Функция получения общей информации о TLS соединении

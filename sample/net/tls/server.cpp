@@ -59,7 +59,7 @@ int32_t main(){
 	 */
 	fmk::initialize();
 	// Создаём объект отпечатка браузера
-	nts::fingerprint::Store fgp;
+	awh::fingerprint::Store fgp;
 	// Устанавливаем объект для работы с отпечатками TLS
 	tls::coder::fingerprint(&fgp);
 	// Добавляем новое событие сервера TCP
@@ -266,12 +266,12 @@ int32_t main(){
 				// Создаём идентификатор транспортного уровня DTLS
 				tls::coder::id_t ctl = tls::coder::transport(cts);
 				// Регистрируем функцию обратного вызова на получение снимка браузера приславшего ClientHello
-				tls::coder::on(ctl, [](const tls::coder::id_t id, const nts::fingerprint::profile_t & browser) noexcept -> void {
+				tls::coder::on(ctl, [](const tls::coder::id_t id, const awh::fingerprint::profile_t & browser) noexcept -> void {
 					// Записываем в лог информацию о браузере, который прислал ClientHello
 					// Текст профиля отпечатка
 					string text = "";
 					// Печатаем профиль отпечатка в текст
-					nts::fingerprint::print(browser, text);
+					awh::fingerprint::print(browser, text);
 					log::print("Отпечаток браузера TLS: ID=%" PRIu64 ", Сообщение:\n%s", log::flag_t::INFO, id, text.c_str());
 				});
 				// Регистрируем функцию обратного вызова на получение ошибок TLS
