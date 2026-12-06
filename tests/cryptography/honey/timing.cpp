@@ -12,8 +12,9 @@
  * @email forman@anyks.com
  * @site https://anyks.com
  *
- * @brief Проверка независимости времени декодера от семени — две выборки времени на верном
- *        и неверном семени сравниваются двухвыборочным критерием Колмогорова–Смирнова
+ * @brief Проверка независимости времени декодера от семени — время на верном и неверном семени
+ *        собирается парами, а разности внутри пар проверяются критерием Уилкоксона для связанных
+ *        выборок
  *
  * @copyright Copyright © 2026
  *
@@ -68,78 +69,106 @@ static double median(std::vector <double> values) noexcept {
 	return (((size % 2) == 1) ? values[size / 2] : ((values[(size / 2) - 1] + values[size / 2]) / 2.0));
 }
 /**
- * @brief Функция вычисления вероятности неразличимости двух выборок
+ * @brief Функция вероятности симметрии разностей внутри пар относительно нуля
  *
- * @details Применяется двухвыборочный критерий Колмогорова–Смирнова: статистика есть
- *          наибольшее расхождение эмпирических функций распределения, а её вероятность
- *          считается асимптотическим рядом Колмогорова
+ * @details Применяется критерий Уилкоксона для связанных выборок: модули разностей ранжируются
+ *          по возрастанию, сумма рангов положительных разностей сравнивается с ожиданием при
+ *          симметрии относительно нуля, а вероятность считается нормальным приближением
+ *          с поправкой на совпадения рангов и на непрерывность
  *
- * @param first  первая выборка
- * @param second вторая выборка
- * @return       вероятность неразличимости выборок
+ * @param differences разности времени внутри пар
+ * @return            вероятность симметрии разностей относительно нуля
  *
  */
-static double ksTwoSample(std::vector <double> first, std::vector <double> second) noexcept {
-	// Упорядочиваем первую выборку по возрастанию
-	std::sort(first.begin(), first.end());
-	// Упорядочиваем вторую выборку по возрастанию
-	std::sort(second.begin(), second.end());
-	// Размер первой выборки
-	const size_t firstSize = first.size();
-	// Размер второй выборки
-	const size_t secondSize = second.size();
-	// Позиция в первой выборке
-	size_t firstIndex = 0;
-	// Позиция во второй выборке
-	size_t secondIndex = 0;
-	// Наибольшее расхождение эмпирических функций распределения
-	double distance = 0.0;
+static double wilcoxon(const std::vector <double> & differences) noexcept {
+	// Число пар
+	const size_t count = differences.size();
+	// Если пар нет
+	if(count == 0)
+		// Разности симметричны по определению
+		return 1.0;
+	// Модули разностей
+	std::vector <double> modules;
+	// Резервируем место под модули разностей
+	modules.reserve(count);
 	/**
-	 * Перебираем обе выборки, пока не дойдём до конца одной из них
+	 * Перебираем разности внутри пар
 	 */
-	while((firstIndex < firstSize) && (secondIndex < secondSize)){
-		// Меньшее из очередных значений выборок
-		const double value = std::min(first[firstIndex], second[secondIndex]);
-		/**
-		 * Перебираем значения первой выборки, не превосходящие найденное
-		 */
-		while((firstIndex < firstSize) && (first[firstIndex] <= value)) firstIndex++;
-		/**
-		 * Перебираем значения второй выборки, не превосходящие найденное
-		 */
-		while((secondIndex < secondSize) && (second[secondIndex] <= value)) secondIndex++;
-		// Доля первой выборки, не превосходящая найденное значение
-		const double left = (static_cast <double> (firstIndex) / static_cast <double> (firstSize));
-		// Доля второй выборки, не превосходящая найденное значение
-		const double right = (static_cast <double> (secondIndex) / static_cast <double> (secondSize));
-		// Обновляем наибольшее расхождение функций распределения
-		distance = std::max(distance, std::fabs(left - right));
-	}
-	// Эффективный размер обеих выборок
-	const double effective = ((static_cast <double> (firstSize) * static_cast <double> (secondSize)) / static_cast <double> (firstSize + secondSize));
-	// Поправка на размер выборок
-	const double lambda = ((std::sqrt(effective) + 0.12 + (0.11 / std::sqrt(effective))) * distance);
-	// Сумма асимптотического ряда Колмогорова
-	double sum = 0.0;
+	for(size_t i = 0; i < count; i++)
+		// Записываем модуль очередной разности
+		modules.push_back(std::fabs(differences[i]));
+	// Упорядочиваем модули разностей по возрастанию
+	std::sort(modules.begin(), modules.end());
+	// Сумма рангов положительных разностей
+	double positive = 0.0;
 	/**
-	 * Перебираем члены асимптотического ряда Колмогорова
+	 * Перебираем разности внутри пар
 	 */
-	for(size_t k = 1; k <= 100; k++){
-		// Очередной член ряда
-		const double term = std::exp(-2.0 * static_cast <double> (k * k) * lambda * lambda);
-		// Добавляем очередной член ряда с чередованием знака
-		sum += (((k % 2) == 1) ? term : -term);
+	for(size_t i = 0; i < count; i++){
+		// Модуль очередной разности
+		const double module = std::fabs(differences[i]);
+		// Границы группы совпавших модулей
+		const auto range = std::equal_range(modules.begin(), modules.end(), module);
+		// Начало группы совпавших модулей
+		const size_t start = static_cast <size_t> (range.first - modules.begin());
+		// Конец группы совпавших модулей
+		const size_t finish = static_cast <size_t> (range.second - modules.begin());
+		// Ранг разности как среднее по группе совпадений
+		const double rank = ((static_cast <double> (start + finish) + 1.0) / 2.0);
+		// Если разность положительна
+		if(differences[i] > 0.0)
+			// Добавляем её ранг к сумме положительных
+			positive += rank;
 	}
-	// Выводим вероятность неразличимости выборок
-	return std::max(0.0, std::min(1.0, 2.0 * sum));
+	// Поправка на совпадения рангов
+	double ties = 0.0;
+	// Позиция в упорядоченных модулях
+	size_t position = 0;
+	/**
+	 * Перебираем упорядоченные модули, собирая группы совпадений
+	 */
+	while(position < count){
+		// Граница очередной группы совпадений
+		size_t finish = position;
+		/**
+		 * Пока модули совпадают, сдвигаем границу группы
+		 */
+		while((finish < count) && (modules[finish] == modules[position])) finish++;
+		// Размер группы совпадений
+		const double group = static_cast <double> (finish - position);
+		// Добавляем поправку на совпадения рангов
+		ties += ((group * group * group) - group);
+		// Переходим к следующей группе совпадений
+		position = finish;
+	}
+	// Ожидание суммы рангов при симметрии разностей
+	const double expected = ((static_cast <double> (count) * static_cast <double> (count + 1)) / 4.0);
+	// Разброс суммы рангов при симметрии разностей
+	const double variance = (((static_cast <double> (count) * static_cast <double> (count + 1) * static_cast <double> ((2 * count) + 1)) / 24.0) - (ties / 48.0));
+	// Если разброс вырожден
+	if(variance <= 0.0)
+		// Разности симметричны по определению
+		return 1.0;
+	// Отклонение суммы рангов от ожидания с поправкой на непрерывность
+	const double deviation = (std::fabs(positive - expected) - 0.5);
+	// Если отклонение не положительно
+	if(deviation <= 0.0)
+		// Разности симметричны по определению
+		return 1.0;
+	// Статистика критерия
+	const double statistic = (deviation / std::sqrt(variance));
+	// Выводим вероятность симметрии разностей относительно нуля
+	return std::erfc(statistic / std::sqrt(2.0));
 }
 
 /**
  * @brief Проверка независимости времени декодера от семени
  *
  * @details Верное семя есть семя груза, взятого из корпуса обманки, неверное — случайные
- *          октеты того же размера. Обе выборки собираются в одном цикле со случайным
- *          порядком, а семя перед замером копируется в общий буфер, чтобы раскладка памяти
+ *          октеты того же размера. Замер идёт парами: оба семени идут вплотную друг к другу
+ *          в случайном порядке внутри пары, поэтому дрейф среды измерения из разности
+ *          вычитается. Разности внутри пар проверяются критерием Уилкоксона для связанных
+ *          выборок, а семя перед замером копируется в общий буфер, чтобы раскладка памяти
  *          у выборок была одна и та же
  *
  */
@@ -175,47 +204,60 @@ TEST_F(HoneyFixture, DecoderTimeDoesNotDependOnSeed){
 		// Декодируем семя в груз
 		ASSERT_TRUE(this->_honey->decode(scratch.data(), scratch.size(), length, back));
 	}
-	// Порядок прогонов: половина на верном семени, половина на неверном
-	std::vector <uint8_t> order(2 * runs);
-	/**
-	 * Заполняем порядок прогонов чередованием выборок
-	 */
-	for(size_t i = 0; i < order.size(); i++)
-		// Чередуем выборки в порядке прогонов
-		order[i] = static_cast <uint8_t> (i & 0x01);
-	// Состояние генератора перемешивания порядка прогонов
+	// Порядок прогонов: пары из верного и неверного семени
+	std::vector <uint8_t> order((2 * runs), 0x00);
+	// Состояние генератора порядка внутри пары
 	uint64_t state = 0x243F6A8885A308D3;
 	/**
-	 * Перемешиваем порядок прогонов
+	 * Заполняем порядок прогонов: обе выборки внутри пары в случайном порядке
 	 */
-	for(size_t i = (order.size() - 1); i > 0; i--){
-		// Получаем очередное число генератора перемешивания
+	for(size_t i = 0; i < runs; i++){
+		// Получаем очередное число генератора порядка
 		const uint64_t value = next(state);
-		// Позиция, с которой меняется очередной элемент порядка
-		const size_t place = static_cast <size_t> ((value >> 16) % (i + 1));
-		// Меняем местами очередной элемент порядка и выбранный
-		std::swap(order[i], order[place]);
+		// Номер выборки, которая идёт первой в паре
+		const uint8_t leading = static_cast <uint8_t> ((value >> 16) & 0x01);
+		// Номер выборки, которая идёт второй в паре
+		const uint8_t trailing = (leading ^ 0x01);
+		// Записываем первое семя пары
+		order[(2 * i)] = leading;
+		// Записываем второе семя пары
+		order[(2 * i) + 1] = trailing;
 	}
 	// Выборки времени декодера на верном и неверном семени
 	std::vector <double> times[2];
+	// Разности времени внутри пар
+	std::vector <double> differences;
 	/**
-	 * Перебираем все прогоны замера
+	 * Перебираем все пары замера
 	 */
-	for(size_t i = 0; i < order.size(); i++){
-		// Номер выборки, к которой относится прогон
-		const size_t which = order[i];
-		// Семя, которое декодируется в прогоне
-		const std::vector <uint8_t> & origin = ((which == 0) ? right : wrong);
-		// Копируем семя в буфер замера, чтобы раскладка памяти у выборок была общей
-		scratch.assign(origin.begin(), origin.end());
-		// Момент начала работы декодера
-		const auto begin = std::chrono::steady_clock::now();
-		// Декодируем семя в груз
-		this->_honey->decode(scratch.data(), scratch.size(), length, back);
-		// Момент завершения работы декодера
-		const auto end = std::chrono::steady_clock::now();
-		// Добавляем время прогона в выборку
-		times[which].push_back(std::chrono::duration <double, std::micro> (end - begin).count());
+	for(size_t i = 0; i < runs; i++){
+		// Время декодера на верном и неверном семени в паре
+		double measured[2] = {0.0, 0.0};
+		/**
+		 * Перебираем оба прогона пары
+		 */
+		for(size_t step = 0; step < 2; step++){
+			// Номер выборки, к которой относится прогон
+			const size_t which = order[(2 * i) + step];
+			// Семя, которое декодируется в прогоне
+			const std::vector <uint8_t> & origin = ((which == 0) ? right : wrong);
+			// Копируем семя в буфер замера, чтобы раскладка памяти у выборок была общей
+			scratch.assign(origin.begin(), origin.end());
+			// Момент начала работы декодера
+			const auto beginTime = std::chrono::steady_clock::now();
+			// Декодируем семя в груз
+			this->_honey->decode(scratch.data(), scratch.size(), length, back);
+			// Момент завершения работы декодера
+			const auto endTime = std::chrono::steady_clock::now();
+			// Записываем время прогона в пару
+			measured[which] = std::chrono::duration <double, std::micro> (endTime - beginTime).count();
+		}
+		// Добавляем время верного семени в первую выборку
+		times[0].push_back(measured[0]);
+		// Добавляем время неверного семени во вторую выборку
+		times[1].push_back(measured[1]);
+		// Добавляем разность времени внутри пары
+		differences.push_back((measured[0] - measured[1]));
 	}
 	// Обе выборки обязаны набрать не менее десяти тысяч прогонов
 	ASSERT_GE(times[0].size(), runs);
@@ -226,9 +268,9 @@ TEST_F(HoneyFixture, DecoderTimeDoesNotDependOnSeed){
 	const double second = median(times[1]);
 	// Относительная разница медиан
 	const double difference = (std::fabs(first - second) / first);
-	// Вероятность неразличимости выборок
-	const double probability = ksTwoSample(times[0], times[1]);
-	// Выборки обязаны быть статистически неразличимы
+	// Вероятность симметрии разностей внутри пар
+	const double probability = wilcoxon(differences);
+	// Разности внутри пар обязаны быть симметричны относительно нуля
 	EXPECT_GE(probability, 0.01) << "верное " << first << " мкс, неверное " << second << " мкс";
 	// Разница медиан обязана укладываться в два процента
 	EXPECT_LE(difference, 0.02) << "верное " << first << " мкс, неверное " << second << " мкс";
@@ -238,8 +280,8 @@ TEST_F(HoneyFixture, DecoderTimeDoesNotDependOnSeed){
  *
  * @details Верное семя есть семя груза, взятого из текстового корпуса обманки, неверное —
  *          случайные октеты того же размера. Метод и порог те же, что и у двоичного профиля:
- *          двухвыборочный критерий Колмогорова–Смирнова при p не ниже сотой и разница медиан
- *          не более двух процентов
+ *          парный замер, критерий Уилкоксона для связанных выборок при p не ниже сотой и
+ *          разница медиан не более двух процентов
  *
  */
 TEST_F(HoneyTextFixture, TextDecoderTimeDoesNotDependOnSeed){
@@ -286,47 +328,60 @@ TEST_F(HoneyTextFixture, TextDecoderTimeDoesNotDependOnSeed){
 		// Декодируем семя в груз
 		ASSERT_TRUE(this->_honey->decode(scratch.data(), scratch.size(), payload.size(), back));
 	}
-	// Порядок прогонов: половина на верном семени, половина на неверном
-	std::vector <uint8_t> order(2 * runs);
-	/**
-	 * Заполняем порядок прогонов чередованием выборок
-	 */
-	for(size_t i = 0; i < order.size(); i++)
-		// Чередуем выборки в порядке прогонов
-		order[i] = static_cast <uint8_t> (i & 0x01);
-	// Состояние генератора перемешивания порядка прогонов
+	// Порядок прогонов: пары из верного и неверного семени
+	std::vector <uint8_t> order((2 * runs), 0x00);
+	// Состояние генератора порядка внутри пары
 	uint64_t state = 0x243F6A8885A308D3;
 	/**
-	 * Перемешиваем порядок прогонов
+	 * Заполняем порядок прогонов: обе выборки внутри пары в случайном порядке
 	 */
-	for(size_t i = (order.size() - 1); i > 0; i--){
-		// Получаем очередное число генератора перемешивания
+	for(size_t i = 0; i < runs; i++){
+		// Получаем очередное число генератора порядка
 		const uint64_t value = next(state);
-		// Позиция, с которой меняется очередной элемент порядка
-		const size_t place = static_cast <size_t> ((value >> 16) % (i + 1));
-		// Меняем местами очередной элемент порядка и выбранный
-		std::swap(order[i], order[place]);
+		// Номер выборки, которая идёт первой в паре
+		const uint8_t leading = static_cast <uint8_t> ((value >> 16) & 0x01);
+		// Номер выборки, которая идёт второй в паре
+		const uint8_t trailing = (leading ^ 0x01);
+		// Записываем первое семя пары
+		order[(2 * i)] = leading;
+		// Записываем второе семя пары
+		order[(2 * i) + 1] = trailing;
 	}
 	// Выборки времени декодера на верном и неверном семени
 	std::vector <double> times[2];
+	// Разности времени внутри пар
+	std::vector <double> differences;
 	/**
-	 * Перебираем все прогоны замера
+	 * Перебираем все пары замера
 	 */
-	for(size_t i = 0; i < order.size(); i++){
-		// Номер выборки, к которой относится прогон
-		const size_t which = order[i];
-		// Семя, которое декодируется в прогоне
-		const std::vector <uint8_t> & origin = ((which == 0) ? right : wrong);
-		// Копируем семя в буфер замера, чтобы раскладка памяти у выборок была общей
-		scratch.assign(origin.begin(), origin.end());
-		// Момент начала работы декодера
-		const auto beginTime = std::chrono::steady_clock::now();
-		// Декодируем семя в груз
-		this->_honey->decode(scratch.data(), scratch.size(), payload.size(), back);
-		// Момент завершения работы декодера
-		const auto endTime = std::chrono::steady_clock::now();
-		// Добавляем время прогона в выборку
-		times[which].push_back(std::chrono::duration <double, std::micro> (endTime - beginTime).count());
+	for(size_t i = 0; i < runs; i++){
+		// Время декодера на верном и неверном семени в паре
+		double measured[2] = {0.0, 0.0};
+		/**
+		 * Перебираем оба прогона пары
+		 */
+		for(size_t step = 0; step < 2; step++){
+			// Номер выборки, к которой относится прогон
+			const size_t which = order[(2 * i) + step];
+			// Семя, которое декодируется в прогоне
+			const std::vector <uint8_t> & origin = ((which == 0) ? right : wrong);
+			// Копируем семя в буфер замера, чтобы раскладка памяти у выборок была общей
+			scratch.assign(origin.begin(), origin.end());
+			// Момент начала работы декодера
+			const auto beginTime = std::chrono::steady_clock::now();
+			// Декодируем семя в груз
+			this->_honey->decode(scratch.data(), scratch.size(), payload.size(), back);
+			// Момент завершения работы декодера
+			const auto endTime = std::chrono::steady_clock::now();
+			// Записываем время прогона в пару
+			measured[which] = std::chrono::duration <double, std::micro> (endTime - beginTime).count();
+		}
+		// Добавляем время верного семени в первую выборку
+		times[0].push_back(measured[0]);
+		// Добавляем время неверного семени во вторую выборку
+		times[1].push_back(measured[1]);
+		// Добавляем разность времени внутри пары
+		differences.push_back((measured[0] - measured[1]));
 	}
 	// Обе выборки обязаны набрать не менее десяти тысяч прогонов
 	ASSERT_GE(times[0].size(), runs);
@@ -337,9 +392,9 @@ TEST_F(HoneyTextFixture, TextDecoderTimeDoesNotDependOnSeed){
 	const double second = median(times[1]);
 	// Относительная разница медиан
 	const double difference = (std::fabs(first - second) / first);
-	// Вероятность неразличимости выборок
-	const double probability = ksTwoSample(times[0], times[1]);
-	// Выборки обязаны быть статистически неразличимы
+	// Вероятность симметрии разностей внутри пар
+	const double probability = wilcoxon(differences);
+	// Разности внутри пар обязаны быть симметричны относительно нуля
 	EXPECT_GE(probability, 0.01) << "верное " << first << " мкс, неверное " << second << " мкс";
 	// Разница медиан обязана укладываться в два процента
 	EXPECT_LE(difference, 0.02) << "верное " << first << " мкс, неверное " << second << " мкс";
@@ -349,7 +404,7 @@ TEST_F(HoneyTextFixture, TextDecoderTimeDoesNotDependOnSeed){
  *
  * @details Оба пароля проходят один и тот же вывод ключа Argon2id на одной соли и одно и то же
  *          покрытие поля семени гаммой, различаясь только выводом декодера, время которого от семени
- *          не зависит. Выборки собираются в одном цикле со случайным порядком, метод и порог те же,
+ *          не зависит. Замер идёт парами в случайном порядке внутри пары, метод и порог те же,
  *          что и у замера декодера
  *
  */
@@ -407,45 +462,58 @@ TEST(HoneyContainerTiming, ReadTimeDoesNotDependOnPassword){
 	for(size_t i = 0; i < warmup; i++)
 		// Читаем контейнер на верном пароле
 		awh::honey::read(container.data(), container.size(), right, back);
-	// Порядок прогонов: половина на верном пароле, половина на неверном
-	std::vector <uint8_t> order(2 * runs);
-	/**
-	 * Заполняем порядок прогонов чередованием выборок
-	 */
-	for(size_t i = 0; i < order.size(); i++)
-		// Чередуем выборки в порядке прогонов
-		order[i] = static_cast <uint8_t> (i & 0x01);
-	// Состояние генератора перемешивания порядка прогонов
+	// Порядок прогонов: пары из верного и неверного пароля
+	std::vector <uint8_t> order((2 * runs), 0x00);
+	// Состояние генератора порядка внутри пары
 	uint64_t orderState = 0x243F6A8885A308D3;
 	/**
-	 * Перемешиваем порядок прогонов
+	 * Заполняем порядок прогонов: обе выборки внутри пары в случайном порядке
 	 */
-	for(size_t i = (order.size() - 1); i > 0; i--){
-		// Получаем очередное число генератора перемешивания
+	for(size_t i = 0; i < runs; i++){
+		// Получаем очередное число генератора порядка
 		const uint64_t value = next(orderState);
-		// Позиция, с которой меняется очередной элемент порядка
-		const size_t place = static_cast <size_t> ((value >> 16) % (i + 1));
-		// Меняем местами очередной элемент порядка и выбранный
-		std::swap(order[i], order[place]);
+		// Номер выборки, которая идёт первой в паре
+		const uint8_t leading = static_cast <uint8_t> ((value >> 16) & 0x01);
+		// Номер выборки, которая идёт второй в паре
+		const uint8_t trailing = (leading ^ 0x01);
+		// Записываем первый пароль пары
+		order[(2 * i)] = leading;
+		// Записываем второй пароль пары
+		order[(2 * i) + 1] = trailing;
 	}
 	// Выборки времени чтения на верном и неверном пароле
 	std::vector <double> times[2];
+	// Разности времени внутри пар
+	std::vector <double> differences;
 	/**
-	 * Перебираем все прогоны замера
+	 * Перебираем все пары замера
 	 */
-	for(size_t i = 0; i < order.size(); i++){
-		// Номер выборки, к которой относится прогон
-		const size_t which = order[i];
-		// Пароль, на котором читается контейнер
-		const nts::view_t & password = ((which == 0) ? right : wrong);
-		// Момент начала чтения контейнера
-		const auto beginTime = std::chrono::steady_clock::now();
-		// Читаем контейнер
-		awh::honey::read(container.data(), container.size(), password, back);
-		// Момент завершения чтения контейнера
-		const auto endTime = std::chrono::steady_clock::now();
-		// Добавляем время прогона в выборку
-		times[which].push_back(std::chrono::duration <double, std::micro> (endTime - beginTime).count());
+	for(size_t i = 0; i < runs; i++){
+		// Время чтения на верном и неверном пароле в паре
+		double measured[2] = {0.0, 0.0};
+		/**
+		 * Перебираем оба прогона пары
+		 */
+		for(size_t step = 0; step < 2; step++){
+			// Номер выборки, к которой относится прогон
+			const size_t which = order[(2 * i) + step];
+			// Пароль, на котором читается контейнер
+			const nts::view_t & password = ((which == 0) ? right : wrong);
+			// Момент начала чтения контейнера
+			const auto beginTime = std::chrono::steady_clock::now();
+			// Читаем контейнер
+			awh::honey::read(container.data(), container.size(), password, back);
+			// Момент завершения чтения контейнера
+			const auto endTime = std::chrono::steady_clock::now();
+			// Записываем время прогона в пару
+			measured[which] = std::chrono::duration <double, std::micro> (endTime - beginTime).count();
+		}
+		// Добавляем время верного пароля в первую выборку
+		times[0].push_back(measured[0]);
+		// Добавляем время неверного пароля во вторую выборку
+		times[1].push_back(measured[1]);
+		// Добавляем разность времени внутри пары
+		differences.push_back((measured[0] - measured[1]));
 	}
 	// Обе выборки обязаны набрать не менее заданного числа прогонов
 	ASSERT_GE(times[0].size(), runs);
@@ -456,9 +524,9 @@ TEST(HoneyContainerTiming, ReadTimeDoesNotDependOnPassword){
 	const double second = median(times[1]);
 	// Относительная разница медиан
 	const double difference = (std::fabs(first - second) / first);
-	// Вероятность неразличимости выборок
-	const double probability = ksTwoSample(times[0], times[1]);
-	// Выборки обязаны быть статистически неразличимы
+	// Вероятность симметрии разностей внутри пар
+	const double probability = wilcoxon(differences);
+	// Разности внутри пар обязаны быть симметричны относительно нуля
 	EXPECT_GE(probability, 0.01) << "верный " << first << " мкс, неверный " << second << " мкс";
 	// Разница медиан обязана укладываться в два процента
 	EXPECT_LE(difference, 0.02) << "верный " << first << " мкс, неверный " << second << " мкс";

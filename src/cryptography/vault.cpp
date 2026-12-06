@@ -26,8 +26,26 @@
  */
 #include <sys/log.hpp>
 #include <sys/wipe.hpp>
+#include <sys/vault.hpp>
 #include <entropy/entropy.hpp>
 #include <cryptography/vault.hpp>
+
+/**
+ * Если сборка идёт под DragonFly с подъёмом предела закреплённой памяти
+ */
+#if defined(__DragonFly__) && defined(AWH_BOOSTING_VAULT)
+	/**
+	 * Подключаем заголовочный файл средств операционной системы
+	 */
+	#include <sys/os.hpp>
+	/**
+	 * Системные заголовочные файлы доступа к памяти ядра и счётчика страниц
+	 */
+	#include <fcntl.h>
+	#include <kvm.h>
+	#include <nlist.h>
+	#include <sys/sysctl.h>
+#endif
 
 /**
  * Используем стандартное пространство имён
@@ -40,12 +58,19 @@ using namespace std;
  */
 namespace {
 	/**
-	 * Длина случайного ключа склада
+	 * Пространство имён библиотеки
+	 */
+	using namespace awh;
+
+	/**
+	 * @brief Длина случайного ключа склада
 	 *
-	 * Ключ этот наружу не выдаётся и человеком не читается, оттого длина его выбрана
-	 * не удобством записи, а запасом стойкости
+	 * @details Ключ этот наружу не выдаётся и человеком не читается, оттого длина его выбрана
+	 *          не удобством записи, а запасом стойкости.
+	 *
 	 */
 	static constexpr size_t KEYSIZE = 32;
+
 	/**
 	 * @brief Функция получения случайных октетов
 	 *
@@ -54,7 +79,7 @@ namespace {
 	 * @return       признак удавшегося набора
 	 *
 	 */
-	static bool entropy(uint8_t * buffer, const size_t size) noexcept {
+	static __AWH_INLINE__ bool __awh_entropy__(uint8_t * buffer, const size_t size) noexcept {
 		// Выводим признак удавшегося набора случайных октетов
 		return nts::entropy::bytes(buffer, size);
 	}
@@ -69,11 +94,11 @@ namespace {
 	 * @return       текст шестнадцатеричной записи
 	 *
 	 */
-	static std::string hexify(const uint8_t * buffer, const size_t size) noexcept {
+	static __AWH_INLINE__ string __awh_hexify__(const uint8_t * buffer, const size_t size) noexcept {
 		// Знаки шестнадцатеричной записи
-		static const char DIGITS[] = "0123456789abcdef";
+		static constexpr const char DIGITS[] = "0123456789abcdef";
 		// Текст шестнадцатеричной записи
-		std::string result;
+		string result = "";
 		// Отводим место под запись
 		result.reserve(size * 2);
 		/**
@@ -88,6 +113,120 @@ namespace {
 		// Выводим текст шестнадцатеричной записи
 		return result;
 	}
+
+	/**
+	 * Если сборка идёт под DragonFly с подъёмом предела закреплённой памяти
+	 */
+	#if defined(__DragonFly__) && defined(AWH_BOOSTING_VAULT)
+		/**
+		 * @brief Функция подъёма общесистемного предела закреплённых страниц
+		 *
+		 * @details Ядро DragonFly 6.4 выставляет предел vm_page_max_wired единожды при
+		 *          первой настройке pageout-демона как треть свободных страниц того
+		 *          момента и более его не пересчитывает; ни sysctl, ни tunable у предела
+		 *          нет. За месяцы работы ядро закрепляет больше этого числа, и mlock
+		 *          отвечает EAGAIN всякому, включая root, на любом размере. Предел
+		 *          поднимается записью одного числа в память ядра через kvm - иного
+		 *          интерфейса у него нет. Подъём идёт только вверх и только до трети
+		 *          всех страниц машины. Сам mlock на DragonFly доступен лишь root,
+		 *          потому без прав суперпользователя подъём не делается вовсе
+		 *
+		 * @return признак того, что предел не ниже нужного
+		 *
+		 */
+		static __AWH_INLINE__ bool __awh_wiredboost__() noexcept {
+			// Если права суперпользователя не получены
+			if(!os::isAdmin())
+				// Выводим отказ подъёма
+				return false;
+			/**
+			 * Выполняем перехват ошибок
+			 */
+			try {
+				// Число всех страниц машины
+				int32_t pages = 0;
+				// Длина выданного значения
+				size_t length = sizeof(pages);
+				// Если число страниц не прочитано
+				if(::sysctlbyname("vm.stats.vm.v_page_count", &pages, &length, nullptr, 0) != 0 || pages <= 0)
+					// Выводим отказ подъёма
+					return false;
+				// Нужный предел: треть всех страниц машины
+				const int32_t fresh = pages / 3;
+				// Текст ошибки доступа к памяти ядра
+				char error[1024];
+				// Открываем доступ к памяти ядра на чтение и запись
+				kvm_t * access = ::kvm_openfiles(nullptr, nullptr, nullptr, O_RDWR, error);
+				// Если доступ не открыт
+				if(access == nullptr){
+					// Записываем отказ в журнал
+					log::print("Vault wired boost: kernel memory access is unavailable", log::flag_t::WARNING);
+					// Выводим отказ подъёма
+					return false;
+				}
+				// Признак того, что предел не ниже нужного
+				bool raised = false;
+				// Таблица искомых символов ядра
+				struct nlist symbols[2];
+				// Ищем предел закреплённых страниц
+				symbols[0].n_name = "vm_page_max_wired";
+				// Завершаем таблицу символов
+				symbols[1].n_name = nullptr;
+				// Если символ предела найден
+				if(::kvm_nlist(access, symbols) >= 0 && symbols[0].n_type != 0){
+					// Текущее значение предела
+					int32_t current = 0;
+					// Если текущее значение прочитано и разумно
+					if(::kvm_read(access, symbols[0].n_value, &current, sizeof(current)) == static_cast <ssize_t> (sizeof(current)) && current >= 0 && current < pages){
+						// Если предел уже не ниже нужного
+						if(current >= fresh)
+							// Отмечаем, что подъём не требуется
+							raised = true;
+						// Если предел ниже нужного
+						else {
+							// Если новое значение записано
+							if(::kvm_write(access, symbols[0].n_value, &fresh, sizeof(fresh)) == static_cast <ssize_t> (sizeof(fresh))){
+								// Значение предела после записи
+								int32_t check = 0;
+								// Перечитываем записанное и сверяем
+								raised = (::kvm_read(access, symbols[0].n_value, &check, sizeof(check)) == static_cast <ssize_t> (sizeof(check)) && check == fresh);
+							}
+						}
+					}
+				}
+				// Закрываем доступ к памяти ядра
+				::kvm_close(access);
+				// Если предел не поднят
+				if(!raised){
+					// Записываем отказ в журнал
+					log::print("Vault wired boost: wired pages limit was not raised", log::flag_t::WARNING);
+					// Выводим отказ подъёма
+					return false;
+				}
+				// Выводим успешность подъёма
+				return true;
+			/**
+			 * Если возникает ошибка
+			 */
+			} catch(const exception & error) {
+				/**
+				 * Если включён режим отладки
+				 */
+				#if defined(DEBUG_MODE)
+					// Записываем ошибку в лог
+					log::debug("%s", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL, error.what());
+				/**
+				 * Если режим отладки не включён
+				 */
+				#else
+					// Записываем ошибку в лог
+					log::print("%s", log::flag_t::CRITICAL, error.what());
+				#endif
+				// Выводим отказ подъёма
+				return false;
+			}
+		}
+	#endif
 };
 
 /**
@@ -117,7 +256,7 @@ bool awh::Vault::Handle::valid() const noexcept {
  * @return       текущая рукоять
  *
  */
-awh::Vault::Handle & awh::Vault::Handle::operator = (Handle && handle) noexcept {
+awh::Vault::Handle & awh::Vault::Handle::operator = (handle_t && handle) noexcept {
 	// Если переносится не сама рукоять
 	if(this != &handle){
 		// Затираем открытый текст, лежавший в рукояти прежде
@@ -147,7 +286,7 @@ awh::Vault::Handle::Handle() noexcept : _valid(false) {}
  * @param handle переносимая рукоять
  *
  */
-awh::Vault::Handle::Handle(Handle && handle) noexcept :
+awh::Vault::Handle::Handle(handle_t && handle) noexcept :
  _valid(handle._valid), _plain(::move(handle._plain)) {
 	// Отмечаем отданную рукоять негодной
 	handle._valid = false;
@@ -194,7 +333,7 @@ bool awh::Vault::ready() const noexcept {
  * @return сведения о состоявшейся защите
  *
  */
-const nts::sys::shelter_t & awh::Vault::shelter() const noexcept {
+const awh::Vault::shelter_t & awh::Vault::shelter() const noexcept {
 	// Выводим сведения о состоявшейся защите
 	return this->_shelter;
 }
@@ -207,16 +346,18 @@ const nts::sys::shelter_t & awh::Vault::shelter() const noexcept {
  * @return     признак удавшейся укладки
  *
  */
-bool awh::Vault::store(const std::string & name, const void * data, const size_t size) noexcept {
+bool awh::Vault::store(const string & name, const void * data, const size_t size) noexcept {
 	/**
-	 * Замок ведётся лишь у склада, поделённого между потоками
+	 * @brief Охранник состава склада
 	 *
-	 * Склад, принадлежащий одному потоку, делить не с кем, и замок на горячем пути
-	 * стоил бы дороже того, что стережёт. Стережёт он СОГЛАСОВАННОСТЬ СОСТАВА, а не
-	 * страницы: доступность области считает сам распределитель
+	 * @note Замок ведётся лишь у склада, поделённого между потоками
+	 *
+	 * @details Склад, принадлежащий одному потоку, делить не с кем, и замок на горячем пути
+	 *          стоил бы дороже того, что стережёт. Стережёт он СОГЛАСОВАННОСТЬ СОСТАВА, а не
+	 *          страницы: доступность области считает сам распределитель.
+	 *
 	 */
-	// Охранник состава склада
-	std::unique_lock <std::mutex> lock(this->_mutex, std::defer_lock);
+	unique_lock <std::mutex> lock(this->_mutex, std::defer_lock);
 	// Если склад делится между потоками
 	if(this->_threading == threading_t::SHARED)
 		// Берём замок состава склада
@@ -230,7 +371,7 @@ bool awh::Vault::store(const std::string & name, const void * data, const size_t
 		// Отвечаем отказом
 		return false;
 	// Шифротекст тайны
-	std::vector <char> cipher;
+	vector <char> cipher;
 	// Шифруем содержимое тайны
 	if(!this->_crypto.encrypt(data, size, cipher, awh::Crypto::hash_t::SHA256, awh::Crypto::cipher_t::AES256)){
 		// Затираем то, что успело лечь в буфер
@@ -241,14 +382,16 @@ bool awh::Vault::store(const std::string & name, const void * data, const size_t
 		return false;
 	}
 	/**
-	 * Прежний шифротекст затирается ПРЕЖДЕ перезаписи
+	 * @brief Выполняем поиск прежней тайны того же названия
 	 *
-	 * Перенос поверх прежнего значения возвращает старый буфер куче незатёртым, и
-	 * шифротекст, снятый со склада перезаписью, остался бы лежать в памяти - тогда
-	 * как снятие через `erase` и роспуск склада его затирают. Перезапись была
-	 * единственным путём, каким содержимое покидало склад нетронутым
+	 * @note Прежний шифротекст затирается ПРЕЖДЕ перезаписи
+	 *
+	 * @details Перенос поверх прежнего значения возвращает старый буфер куче незатёртым, и
+	 *          шифротекст, снятый со склада перезаписью, остался бы лежать в памяти - тогда
+	 *          как снятие через `erase` и роспуск склада его затирают. Перезапись была
+	 *          единственным путём, каким содержимое покидало склад нетронутым.
+	 *
 	 */
-	// Выполняем поиск прежней тайны того же названия
 	auto i = this->_secrets.find(name);
 	// Если тайна того же названия на складе уже лежит
 	if((i != this->_secrets.end()) && !i->second.empty())
@@ -267,15 +410,16 @@ bool awh::Vault::store(const std::string & name, const void * data, const size_t
  * @return       признак удавшейся укладки
  *
  */
-bool awh::Vault::store(const std::string & name, alloc::vessel_t & vessel) noexcept {
+bool awh::Vault::store(const string & name, alloc::vessel_t & vessel) noexcept {
 	// Признак удавшейся укладки
 	bool result = false;
 	/**
-	 * Содержимое берётся из защищённой области приёмника
+	 * @brief Содержимое берётся из защищённой области приёмника
 	 *
-	 * Обращение через обработчик здесь не удобство, а суть дела: приёмник раскрывает
-	 * область лишь на время вызова и запечатывает её обратно сам, и содержимое нигде
-	 * не ложится вместилищем языка по дороге
+	 * @details Обращение через обработчик здесь не удобство, а суть дела: приёмник раскрывает
+	 *          область лишь на время вызова и запечатывает её обратно сам, и содержимое нигде
+	 *          не ложится вместилищем языка по дороге.
+	 *
 	 */
 	static_cast <void> (vessel.apply([this, &name, &result](const uint8_t * data, const size_t size) noexcept -> void {
 		// Укладываем содержимое приёмника на склад
@@ -291,16 +435,18 @@ bool awh::Vault::store(const std::string & name, alloc::vessel_t & vessel) noexc
  * @return     рукоять тайны
  *
  */
-awh::Vault::Handle awh::Vault::borrow(const std::string & name) noexcept {
+awh::Vault::handle_t awh::Vault::borrow(const string & name) noexcept {
 	/**
-	 * Замок ведётся лишь у склада, поделённого между потоками
+	 * @brief Охранник состава склада
 	 *
-	 * Склад, принадлежащий одному потоку, делить не с кем, и замок на горячем пути
-	 * стоил бы дороже того, что стережёт. Стережёт он СОГЛАСОВАННОСТЬ СОСТАВА, а не
-	 * страницы: доступность области считает сам распределитель
+	 * @note Замок ведётся лишь у склада, поделённого между потоками
+	 *
+	 * @details Склад, принадлежащий одному потоку, делить не с кем, и замок на горячем пути
+	 *          стоил бы дороже того, что стережёт. Стережёт он СОГЛАСОВАННОСТЬ СОСТАВА, а не
+	 *          страницы: доступность области считает сам распределитель.
+	 *
 	 */
-	// Охранник состава склада
-	std::unique_lock <std::mutex> lock(this->_mutex, std::defer_lock);
+	unique_lock <std::mutex> lock(this->_mutex, std::defer_lock);
 	// Если склад делится между потоками
 	if(this->_threading == threading_t::SHARED)
 		// Берём замок состава склада
@@ -308,19 +454,20 @@ awh::Vault::Handle awh::Vault::borrow(const std::string & name) noexcept {
 	// Если склад заведён не был
 	if(!this->ready())
 		// Выводим негодную рукоять
-		return Handle();
+		return handle_t();
 	// Выполняем поиск тайны на складе
 	auto i = this->_secrets.find(name);
 	// Если тайна на складе не найдена
 	if(i == this->_secrets.end())
 		// Выводим негодную рукоять
-		return Handle();
+		return handle_t();
 	/**
-	 * Открытый текст ложится в УКРЫТУЮ память
+	 * @brief Открытый текст ложится в УКРЫТУЮ память
 	 *
-	 * Обычное хранилище языка отдало бы его в общую кучу - оттуда он ушёл бы в
-	 * подкачку и попал бы в снимок памяти при падении, то есть ровно туда, ради чего
-	 * склад и заведён
+	 * @details Обычное хранилище языка отдало бы его в общую кучу - оттуда он ушёл бы в
+	 *          подкачку и попал бы в снимок памяти при падении, то есть ровно туда, ради чего
+	 *          склад и заведён.
+	 *
 	 */
 	buffer_t plain;
 	// Расшифровываем содержимое тайны
@@ -330,10 +477,10 @@ awh::Vault::Handle awh::Vault::borrow(const std::string & name) noexcept {
 			// Затираем буфер открытого текста
 			nts::sys::wipe(plain.data(), plain.size());
 		// Выводим негодную рукоять
-		return Handle();
+		return handle_t();
 	}
 	// Выводим рукоять тайны
-	return Handle(::move(plain));
+	return handle_t(::move(plain));
 }
 /**
  * @brief Метод снятия тайны со склада
@@ -342,16 +489,18 @@ awh::Vault::Handle awh::Vault::borrow(const std::string & name) noexcept {
  * @return     признак снятой тайны
  *
  */
-bool awh::Vault::erase(const std::string & name) noexcept {
+bool awh::Vault::erase(const string & name) noexcept {
 	/**
-	 * Замок ведётся лишь у склада, поделённого между потоками
+	 * @brief Охранник состава склада
 	 *
-	 * Склад, принадлежащий одному потоку, делить не с кем, и замок на горячем пути
-	 * стоил бы дороже того, что стережёт. Стережёт он СОГЛАСОВАННОСТЬ СОСТАВА, а не
-	 * страницы: доступность области считает сам распределитель
+	 * @note Замок ведётся лишь у склада, поделённого между потоками
+	 *
+	 * @details Склад, принадлежащий одному потоку, делить не с кем, и замок на горячем пути
+	 *          стоил бы дороже того, что стережёт. Стережёт он СОГЛАСОВАННОСТЬ СОСТАВА, а не
+	 *          страницы: доступность области считает сам распределитель.
+	 *
 	 */
-	// Охранник состава склада
-	std::unique_lock <std::mutex> lock(this->_mutex, std::defer_lock);
+	unique_lock <std::mutex> lock(this->_mutex, std::defer_lock);
 	// Если склад делится между потоками
 	if(this->_threading == threading_t::SHARED)
 		// Берём замок состава склада
@@ -379,16 +528,18 @@ bool awh::Vault::erase(const std::string & name) noexcept {
  * @return       признак снятого шифротекста
  *
  */
-bool awh::Vault::sealed(const std::string & name, std::vector <char> & cipher) const noexcept {
+bool awh::Vault::sealed(const string & name, vector <char> & cipher) const noexcept {
 	/**
-	 * Замок ведётся лишь у склада, поделённого между потоками
+	 * @brief Охранник состава склада
 	 *
-	 * Склад, принадлежащий одному потоку, делить не с кем, и замок на горячем пути
-	 * стоил бы дороже того, что стережёт. Стережёт он СОГЛАСОВАННОСТЬ СОСТАВА, а не
-	 * страницы: доступность области считает сам распределитель
+	 * @note Замок ведётся лишь у склада, поделённого между потоками
+	 *
+	 * @details Склад, принадлежащий одному потоку, делить не с кем, и замок на горячем пути
+	 *          стоил бы дороже того, что стережёт. Стережёт он СОГЛАСОВАННОСТЬ СОСТАВА, а не
+	 *          страницы: доступность области считает сам распределитель.
+	 *
 	 */
-	// Охранник состава склада
-	std::unique_lock <std::mutex> lock(this->_mutex, std::defer_lock);
+	unique_lock <std::mutex> lock(this->_mutex, std::defer_lock);
 	// Если склад делится между потоками
 	if(this->_threading == threading_t::SHARED)
 		// Берём замок состава склада
@@ -411,16 +562,18 @@ bool awh::Vault::sealed(const std::string & name, std::vector <char> & cipher) c
  * @return     признак наличия тайны
  *
  */
-bool awh::Vault::has(const std::string & name) const noexcept {
+bool awh::Vault::has(const string & name) const noexcept {
 	/**
-	 * Замок ведётся лишь у склада, поделённого между потоками
+	 * @brief Охранник состава склада
 	 *
-	 * Склад, принадлежащий одному потоку, делить не с кем, и замок на горячем пути
-	 * стоил бы дороже того, что стережёт. Стережёт он СОГЛАСОВАННОСТЬ СОСТАВА, а не
-	 * страницы: доступность области считает сам распределитель
+	 * @note Замок ведётся лишь у склада, поделённого между потоками
+	 *
+	 * @details Склад, принадлежащий одному потоку, делить не с кем, и замок на горячем пути
+	 *          стоил бы дороже того, что стережёт. Стережёт он СОГЛАСОВАННОСТЬ СОСТАВА, а не
+	 *          страницы: доступность области считает сам распределитель.
+	 *
 	 */
-	// Охранник состава склада
-	std::unique_lock <std::mutex> lock(this->_mutex, std::defer_lock);
+	unique_lock <std::mutex> lock(this->_mutex, std::defer_lock);
 	// Если склад делится между потоками
 	if(this->_threading == threading_t::SHARED)
 		// Берём замок состава склада
@@ -436,14 +589,16 @@ bool awh::Vault::has(const std::string & name) const noexcept {
  */
 size_t awh::Vault::count() const noexcept {
 	/**
-	 * Замок ведётся лишь у склада, поделённого между потоками
+	 * @brief Охранник состава склада
 	 *
-	 * Склад, принадлежащий одному потоку, делить не с кем, и замок на горячем пути
-	 * стоил бы дороже того, что стережёт. Стережёт он СОГЛАСОВАННОСТЬ СОСТАВА, а не
-	 * страницы: доступность области считает сам распределитель
+	 * @note Замок ведётся лишь у склада, поделённого между потоками
+	 *
+	 * @details Склад, принадлежащий одному потоку, делить не с кем, и замок на горячем пути
+	 *          стоил бы дороже того, что стережёт. Стережёт он СОГЛАСОВАННОСТЬ СОСТАВА, а не
+	 *          страницы: доступность области считает сам распределитель.
+	 *
 	 */
-	// Охранник состава склада
-	std::unique_lock <std::mutex> lock(this->_mutex, std::defer_lock);
+	unique_lock <std::mutex> lock(this->_mutex, std::defer_lock);
 	// Если склад делится между потоками
 	if(this->_threading == threading_t::SHARED)
 		// Берём замок состава склада
@@ -459,12 +614,13 @@ size_t awh::Vault::count() const noexcept {
  */
 awh::Vault & awh::Vault::shared() noexcept {
 	/**
-	 * Заводится склад при первом обращении и живёт до конца работы программы
+	 * @brief Заводится склад при первом обращении и живёт до конца работы программы
 	 *
-	 * Заведение это потокобезопасно само по себе: языком положено, что статический
-	 * объект внутри хода заводится единожды, а прочие потоки ждут окончания заведения
+	 * @details Заведение это потокобезопасно само по себе: языком положено, что статический
+	 *          объект внутри хода заводится единожды, а прочие потоки ждут окончания заведения.
+	 *
 	 */
-	static Vault vault(alloc::secrecy_t::STRICT, threading_t::SHARED);
+	static vault_t vault(alloc::secrecy_t::STRICT, threading_t::SHARED);
 	// Выводим склад, общий на процесс
 	return vault;
 }
@@ -474,14 +630,15 @@ awh::Vault & awh::Vault::shared() noexcept {
  * @return склад, свой у каждого потока
  *
  */
-awh::Vault & awh::Vault::local() noexcept {
+awh::vault_t & awh::Vault::local() noexcept {
 	/**
-	 * Свой склад у каждого потока замка не ведёт: делить его не с кем
+	 * @brief Свой склад у каждого потока замка не ведёт: делить его не с кем
 	 *
-	 * Память тем взята по числу потоков, обратившихся к нему, - это и есть плата за
-	 * снятие замка с горячего пути, и назначена она намеренно
+	 * @details Память тем взята по числу потоков, обратившихся к нему, - это и есть плата за
+	 *          снятие замка с горячего пути, и назначена она намеренно.
+	 *
 	 */
-	static thread_local Vault vault(alloc::secrecy_t::STRICT, threading_t::LOCAL);
+	static thread_local vault_t vault(alloc::secrecy_t::STRICT, threading_t::LOCAL);
 	// Выводим склад, свой у текущего потока
 	return vault;
 }
@@ -493,61 +650,78 @@ awh::Vault & awh::Vault::local() noexcept {
  *
  */
 awh::Vault::Vault(const alloc::secrecy_t secrecy, const threading_t threading) noexcept :
- _secrets(), _crypto(), _ready(false), _threading(threading), _secrecy(secrecy), _mutex(), _shelter() {
+ _ready(false), _threading(threading), _secrecy(secrecy) {
 	/**
-	 * Спрашиваем у распределителя, какая защита состоялась НА ДЕЛЕ
+	 * @brief Спрашиваем у распределителя, какая защита состоялась НА ДЕЛЕ
 	 *
-	 * Спрашивается это единожды при заведении склада пробной выдачей: обещания у
-	 * систем разные, а само хранилище языка спросить об этом неоткуда - оно передаёт
-	 * распределителю пустоту вместо сведений. Не спроси склад здесь, о молчаливом
-	 * понижении защиты не узнал бы никто
+	 * @details Спрашивается это единожды при заведении склада пробной выдачей: обещания у
+	 *          систем разные, а само хранилище языка спросить об этом неоткуда - оно передаёт
+	 *          распределителю пустоту вместо сведений. Не спроси склад здесь, о молчаливом
+	 *          понижении защиты не узнал бы никто.
+	 *
 	 */
 	{
+		/**
+		 * Если сборка идёт под DragonFly с подъёмом предела закреплённой памяти:
+		 * поднимаем предел ДО пробной выдачи, иначе проба откажет по пределу ядра
+		 */
+		#if defined(__DragonFly__) && defined(AWH_BOOSTING_VAULT)
+			// Поднимаем общесистемный предел закреплённых страниц
+			::__awh_wiredboost__();
+		#endif
 		// Устанавливаем требование укрытия по строгости склада
-		nts::sys::Vault::instance().demand(this->_secrecy == alloc::secrecy_t::STRICT);
+		nts::sys::vault_t::instance().demand(this->_secrecy == alloc::secrecy_t::STRICT);
 		// Выполняем пробную укрытую выдачу
-		void * probe = nts::sys::Vault::instance().take(KEYSIZE);
+		void * probe = nts::sys::vault_t::instance().take(KEYSIZE);
 		// Если пробная выдача удалась
 		if(probe != nullptr)
 			// Возвращаем пробную выдачу хранилищу
-			nts::sys::Vault::instance().give(probe, KEYSIZE);
+			nts::sys::vault_t::instance().give(probe, KEYSIZE);
 		// Снимаем сведения о состоявшейся защите памяти
-		this->_shelter = nts::sys::Vault::instance().shelter();
+		const nts::sys::shelter_t shelter = nts::sys::vault_t::instance().shelter();
+		// Переносим признак запрета подкачки
+		this->_shelter.wired = shelter.wired;
+		// Переносим признак затёртости у потомка процесса
+		this->_shelter.forked = shelter.forked;
+		// Переносим признак укрытия от снимков памяти
+		this->_shelter.hidden = shelter.hidden;
 	}
 	/**
-	 * Строгий склад отвечает отказом, не получив обещанной защиты
+	 * @brief Строгий склад отвечает отказом, не получив обещанной защиты
 	 *
-	 * Молчаливое понижение защиты хуже честного отказа: заводящий склад вправе знать,
-	 * что тайны его уйдут в подкачку, ПРЕЖДЕ чем он туда что-то положит. Судится это
-	 * запретом подкачки, а не укрытием от снимка: укрытие даётся не всюду, и требовать
-	 * его значило бы закрыть склад на системах, где защита лишь ниже, а не отсутствует
+	 * @details Молчаливое понижение защиты хуже честного отказа: заводящий склад вправе знать,
+	 *          что тайны его уйдут в подкачку, ПРЕЖДЕ чем он туда что-то положит. Судится это
+	 *          запретом подкачки, а не укрытием от снимка: укрытие даётся не всюду, и требовать
+	 *          его значило бы закрыть склад на системах, где защита лишь ниже, а не отсутствует.
+	 *
 	 */
 	if(!this->_shelter.wired){
 		// Если склад заведён строгим
 		if(this->_secrecy == alloc::secrecy_t::STRICT){
 			// Записываем отказ заведения в журнал
-			awh::log::print("Vault is not prepared: memory locking is unavailable, strict vault refuses to hold the secrets", awh::log::flag_t::CRITICAL);
+			log::print("Vault is not prepared: memory locking is unavailable, strict vault refuses to hold the secrets", log::flag_t::CRITICAL);
 			// Склад заведённым не отмечаем: работать он отказывается целиком
 			return;
 		}
 		// Записываем понижение защиты в журнал
-		awh::log::print("Vault: memory locking is unavailable, the secrets may reach the swap", awh::log::flag_t::WARNING);
+		log::print("Vault: memory locking is unavailable, the secrets may reach the swap", log::flag_t::WARNING);
 	}
 	// Случайный ключ склада
 	uint8_t key[KEYSIZE];
 	// Случайная соль склада
 	uint8_t salt[KEYSIZE];
 	/**
-	 * Ключ берётся случайным при заведении склада
+	 * @brief Ключ берётся случайным при заведении склада
 	 *
-	 * Пароля, заданного человеком, здесь нет намеренно: склад переживает лишь работу
-	 * программы, и хранить его между запусками нечем
+	 * @details Пароля, заданного человеком, здесь нет намеренно: склад переживает лишь работу
+	 *          программы, и хранить его между запусками нечем.
+	 *
 	 */
-	if(::entropy(key, sizeof(key)) && ::entropy(salt, sizeof(salt))){
+	if(::__awh_entropy__(key, sizeof(key)) && ::__awh_entropy__(salt, sizeof(salt))){
 		// Записываем ключ шестнадцатеричным текстом
-		std::string password = ::hexify(key, sizeof(key));
+		string password = ::__awh_hexify__(key, sizeof(key));
 		// Записываем соль шестнадцатеричным текстом
-		std::string flavour = ::hexify(salt, sizeof(salt));
+		string flavour = ::__awh_hexify__(salt, sizeof(salt));
 		// Устанавливаем соль шифрования
 		this->_crypto.salt(flavour);
 		// Устанавливаем пароль шифрования
@@ -563,7 +737,7 @@ awh::Vault::Vault(const alloc::secrecy_t secrecy, const threading_t threading) n
 	 */
 	} else
 		// Выводим сообщение об ошибке
-		awh::log::print("Vault is not prepared: the source of randomness is not available", awh::log::flag_t::CRITICAL);
+		log::print("Vault is not prepared: the source of randomness is not available", log::flag_t::CRITICAL);
 	// Затираем случайные октеты
 	nts::sys::wipe(key, sizeof(key));
 	// Затираем случайные октеты соли

@@ -91,7 +91,6 @@
 /**
  * Наши модули
  */
-#include <sys/vault.hpp>
 #include "crypto.hpp"
 #include "../alloc/vessel.hpp"
 
@@ -127,8 +126,55 @@ namespace awh {
 	 */
 	typedef class __AWH_SHARED_EXPORT__ Vault {
 		public:
-			// Тип укрытого буфера: содержимое его не уходит в подкачку и затирается при возврате
-			typedef nts::sys::bytes_t buffer_t;
+			/**
+			 * \~russian
+			 * @brief Тип укрытого буфера: содержимое его не уходит в подкачку и затирается при возврате
+			 *
+			 * \~english
+			 * @brief Type of protected buffer: its contents are not swapped out to disk and are overwritten upon return
+			 *
+			 * \~
+			 */
+			using buffer_t = bytes_t;
+		public:
+			/**
+			 * \~russian
+			 * @brief Структура сведений о состоявшейся защите памяти склада
+			 *
+			 * @note Признаки отвечают о том, что состоялось НА ДЕЛЕ, а не о том, о чём
+			 *       просили: умеет такое не всякая система, а право на запрет подкачки к
+			 *       тому же ограничено пределом. Молчаливое понижение защиты хуже честного
+			 *       отказа - решать, годится ли она, обязан звавший
+			 *
+			 * \~english
+			 * @brief Structure of the information about the achieved protection of the vault memory
+			 *
+			 * @note The flags report what has happened IN FACT, and not what was asked for: not every
+			 *       system is able to do it, and the right to forbid the swapping is besides limited
+			 *       by a bound. A silent lowering of a protection is worse than an honest refusal -
+			 *       to solve, whether it is fit, is due to the one who called
+			 *
+			 * \~
+			 */
+			typedef struct Shelter {
+				// Признак памяти, которой запрещено уходить в подкачку
+				bool wired;
+				// Признак памяти, которую потомок процесса получает затёртой
+				bool forked;
+				// Признак памяти, укрытой от снимков памяти процесса
+				bool hidden;
+				/**
+				 * \~russian
+				 * @brief Конструктор
+				 *
+				 * \~english
+				 * @brief Constructor
+				 *
+				 * \~
+				 */
+				constexpr Shelter() noexcept :
+				 wired(false), forked(false), hidden(false) {}
+			} shelter_t;
 		public:
 			/**
 			 * \~russian
@@ -167,7 +213,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			class __AWH_SHARED_EXPORT__ Handle {
+			typedef class __AWH_SHARED_EXPORT__ Handle {
 				private:
 					// Признак удавшегося взятия
 					bool _valid;
@@ -389,7 +435,7 @@ namespace awh {
 					 * \~
 					 */
 					~Handle() noexcept;
-			};
+			} handle_t;
 		private:
 			// Шифротекст тайн склада
 			map <string, vector <char>> _secrets;
@@ -399,6 +445,8 @@ namespace awh {
 		private:
 			// Признак заведённого склада
 			bool _ready;
+			// Сведения о защите, состоявшейся у укрытой памяти склада
+			shelter_t _shelter;
 			// Вид многопоточности склада
 			threading_t _threading;
 			// Строгость склада
@@ -425,8 +473,6 @@ namespace awh {
 			 * \~
 			 */
 			mutable std::mutex _mutex;
-			// Сведения о защите, состоявшейся у укрытой памяти склада
-			nts::sys::shelter_t _shelter;
 		public:
 			/**
 			 * \~russian
@@ -488,7 +534,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			const nts::sys::shelter_t & shelter() const noexcept;
+			const shelter_t & shelter() const noexcept;
 			/**
 			 * \~russian
 			 * @brief Метод укладки тайны на склад
@@ -508,7 +554,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			bool store(const std::string & name, const void * data, const size_t size) noexcept;
+			bool store(const string & name, const void * data, const size_t size) noexcept;
 			/**
 			 * \~russian
 			 * @brief Метод укладки тайны на склад из приёмника тайн
@@ -546,7 +592,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			bool store(const std::string & name, alloc::vessel_t & vessel) noexcept;
+			bool store(const string & name, alloc::vessel_t & vessel) noexcept;
 			/**
 			 * \~russian
 			 * @brief Метод взятия тайны со склада
@@ -566,7 +612,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			Handle borrow(const std::string & name) noexcept;
+			Handle borrow(const string & name) noexcept;
 			/**
 			 * \~russian
 			 * @brief Метод снятия тайны со склада
@@ -582,7 +628,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			bool erase(const std::string & name) noexcept;
+			bool erase(const string & name) noexcept;
 			/**
 			 * \~russian
 			 * @brief Метод снятия шифротекста тайны
@@ -608,7 +654,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			bool sealed(const std::string & name, std::vector <char> & cipher) const noexcept;
+			bool sealed(const string & name, vector <char> & cipher) const noexcept;
 		public:
 			/**
 			 * \~russian
@@ -625,7 +671,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			bool has(const std::string & name) const noexcept;
+			bool has(const string & name) const noexcept;
 			/**
 			 * \~russian
 			 * @brief Метод получения числа тайн на складе

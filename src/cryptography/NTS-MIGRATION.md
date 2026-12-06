@@ -21,6 +21,30 @@ A-NTS уже в сборке AWH — подмодуль `submodules/a-nts` со�
 Исключение касается только нового кода; переписывание `awh::Crypto` и TLS идёт своим
 порядком.
 
+**Граница поставки: публичные заголовки A-NTS не тянут (06.12.2026).** В поставку AWH
+идут только его собственные заголовки (`install(DIRECTORY include/ ... PATTERN "*.hpp")`),
+а заголовки A-NTS из `third_party/include/anyks/nts` не ставятся. Публичный заголовок,
+подключающий `<sys/vault.hpp>` либо `<fingerprint/fingerprint.hpp>`, у потребителя не
+собирается вовсе, поэтому типы A-NTS из публичных заголовков убраны:
+
+* `include/cryptography/honey.hpp` — вид пароля и ключа переведён на `string_view`;
+  внутренний API держит `nts::view_t` и подключает A-NTS сам
+  (`src/cryptography/honey/internal/honey.hpp`).
+* `include/cryptography/crypto.hpp` — поля `params_rsa_t` и явные инстанции
+  `encrypt`/`decrypt` переведены на `awh::bytes_t`, то есть
+  `vector <uint8_t, awh::Concealed <uint8_t>>`. Сам `Concealed` объявлен в публичном
+  заголовке, а тела его методов живут в `src/cryptography/crypto.cpp` и зовут
+  `nts::sys::Vault`: память тайн осталась прежней — запрет подкачки, укрытие от снимков,
+  затёртость у потомка процесса и затирание при возврате.
+* `include/cryptography/vault.hpp` — `buffer_t` это тот же `awh::bytes_t`, а сведения о
+  состоявшейся защите отдаются своим `awh::Vault::shelter_t` (`wired`, `forked`,
+  `hidden`), который `src/cryptography/vault.cpp` заполняет из
+  `nts::sys::Vault::instance().shelter()`.
+
+Осталось убрать A-NTS из `include/cryptography/tls/coder.hpp`, `include/server/server.hpp`
+и `include/proto/quic/handshake.hpp`: там `nts::fingerprint::profile_t`,
+`nts::fingerprint::Store`, `nts::client::Context` и `nts::server::Context`.
+
 ## Порядок приёмки
 
 Каждый кусок принимается тремя ступенями, и ни одна не заменяет другую.

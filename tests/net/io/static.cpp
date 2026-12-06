@@ -1893,38 +1893,56 @@ namespace {
 		EXPECT_TRUE(std::is_permutation(messages.begin(), messages.end(), returned->begin(), returned->end()));
 	}
 	/**
-	 * @brief Функция сверки порта принятого узла с локальным портом клиентского сокета
+	 * @brief Функция сверки параметров принятого узла с адресом клиентского сокета
 	 * @param client клиентский сокет
+	 * @param family семейство адресов
 	 * @param type   тип сокета
+	 * @param list   проверяемый список доступа
 	 *
 	 */
-	void __awh_remote_port__(const awh::net::socket_t client, const awh::event::type_t type) {
-		// Привязываем клиента к свободному порту петлевого адреса
-		struct sockaddr_in address{};
-		// Устанавливаем семейство адреса клиента
-		address.sin_family = AF_INET;
-		// Ограничиваем обмен петлевым интерфейсом
-		address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+	void __awh_remote_port__(const awh::net::socket_t client, const awh::event::family_t family, const awh::event::type_t type, const awh::event::control_list_t list = awh::event::control_list_t::NONE) {
+		// Определяем семейство петлевого адреса
+		const bool ipv6 = (family == awh::event::family_t::IPV6);
+		// Петлевой адрес клиента IPv4
+		struct sockaddr_in addr4{};
+		// Петлевой адрес клиента IPv6
+		struct sockaddr_in6 addr6{};
+		// Задаём семейство адреса IPv4
+		addr4.sin_family = AF_INET;
+		// Ограничиваем обмен IPv4 петлевым интерфейсом
+		addr4.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+		// Задаём семейство адреса IPv6
+		addr6.sin6_family = AF_INET6;
+		// Ограничиваем обмен IPv6 петлевым интерфейсом
+		addr6.sin6_addr = in6addr_loopback;
+		// Выбираем структуру адреса для системных вызовов
+		auto * address = (ipv6 ? reinterpret_cast <struct sockaddr *> (&addr6) : reinterpret_cast <struct sockaddr *> (&addr4));
+		// Размер выбранной структуры адреса
+		const socklen_t size = (ipv6 ? sizeof(addr6) : sizeof(addr4));
+		// Поле порта выбранного семейства в сетевом порядке байтов
+		uint16_t & port = (ipv6 ? addr6.sin6_port : addr4.sin_port);
 		// Оставляем выбор клиентского порта системе
-		ASSERT_EQ(0, ::bind(client, reinterpret_cast <struct sockaddr *> (&address), sizeof(address)));
-		// Размер адреса, записываемого системой
-		socklen_t length = sizeof(address);
+		ASSERT_EQ(0, ::bind(client, address, size));
+		// Размер буфера для чтения назначенного адреса
+		socklen_t length = size;
 		// Получаем назначенный клиенту порт независимо от движка
-		ASSERT_EQ(0, ::getsockname(client, reinterpret_cast <struct sockaddr *> (&address), &length));
+		ASSERT_EQ(0, ::getsockname(client, address, &length));
+		// Проверяем размер возвращённой структуры адреса
+		ASSERT_EQ(size, length);
 		// Сохраняем номер порта в порядке байтов узла
-		const uint16_t clientPort = ntohs(address.sin_port);
+		const uint16_t clientPort = ntohs(port);
 		// Проверяем назначение порта клиенту
 		ASSERT_GT(clientPort, 0);
 		// Выбираем протокол создаваемого сервера
 		const bool stream = (type == awh::event::type_t::STREAM);
 		// Создаём сервер соответствующего протокола
-		const auto server = awh::engine::io::event(awh::event::node_t::SERVER, awh::event::family_t::IPV4, type, (stream ? awh::event::protocol_t::TCP : awh::event::protocol_t::UDP));
+		const auto server = awh::engine::io::event(awh::event::node_t::SERVER, family, type, (stream ? awh::event::protocol_t::TCP : awh::event::protocol_t::UDP));
 		// Проверяем создание события
 		ASSERT_GT(server, 0);
 		// Настраиваем неблокирующий обмен
 		ASSERT_TRUE(awh::engine::options::set(server, awh::event::options::NO_SIGILL | awh::event::options::NO_SIGPIPE | awh::event::options::NO_IO_BLOCK));
 		// Задаём серверу тот же петлевой адрес
-		ASSERT_TRUE(awh::engine::address::set(server, awh::event::address_t::IPV4, "127.0.0.1"));
+		ASSERT_TRUE(awh::engine::address::set(server, (ipv6 ? awh::event::address_t::IPV6 : awh::event::address_t::IPV4), (ipv6 ? "::1" : "127.0.0.1")));
 		// Выбираем отдельный порт сервера из диапазона тестов
 		const uint16_t serverPort = ::port();
 		// Проверяем выбор порта в диапазоне тестов
@@ -1935,10 +1953,88 @@ namespace {
 		ASSERT_TRUE(awh::engine::source::port::set(server, serverPort));
 		// Применяем настройки сервера
 		ASSERT_TRUE(awh::engine::io::commit(server));
+		/**
+		 * Если обмен проверяется с активным списком доступа
+		 */
+		if(list != awh::event::control_list_t::NONE){
+			// Определяем, требуется ли разрешить адрес отправителя явно
+			const bool white = (list == awh::event::control_list_t::WHITE);
+			// В чёрный список помещаем отдельный адрес из диапазона документации
+			const std::string entry = (white ? "::1" : "2001:db8::1");
+			// Выбираем незадействованный список
+			const auto other = (white ? awh::event::control_list_t::BLACK : awh::event::control_list_t::WHITE);
+			// Проверяем исходное состояние выбранного списка
+			ASSERT_TRUE(awh::engine::control_list::get(server, list).empty());
+			// Добавляем проверяемый адрес
+			ASSERT_TRUE(awh::engine::control_list::add(server, list, entry));
+			// Получаем записи выбранного списка
+			const auto & entries = awh::engine::control_list::get(server, list);
+			// Проверяем количество записей до добавления канального адреса
+			ASSERT_EQ(1U, entries.size());
+			// Проверяем тип добавленного адреса
+			ASSERT_EQ(awh::event::address_t::IPV6, entries.begin()->second);
+			// Буфер ожидаемого IPv6-адреса
+			uint8_t expected[sizeof(addr6.sin6_addr)]{};
+			// Буфер IPv6-адреса из списка
+			uint8_t actual[sizeof(addr6.sin6_addr)]{};
+			// Разбираем добавленный адрес
+			ASSERT_EQ(1, ::inet_pton(AF_INET6, entry.c_str(), expected));
+			// Разбираем ключ единственной записи списка
+			ASSERT_EQ(1, ::inet_pton(AF_INET6, entries.begin()->first.c_str(), actual));
+			// Сверяем все байты IPv6-адреса
+			ASSERT_EQ(0, ::memcmp(expected, actual, sizeof(expected)));
+			/**
+			 * Если требуется учесть канальный адрес разрешённого клиента
+			 */
+			if(white){
+				// Сведения об отправителе по адресу клиентского сокета
+				awh::net::src_t source(std::make_unique <awh::net::addr_net_ipv6_t> ());
+				// Сохраняем системный адрес до запроса сведений о соседе
+				::memcpy(&static_cast <awh::net::addr_net_ipv6_t *> (source.ip.get())->address[0], &addr6.sin6_addr, sizeof(addr6.sin6_addr));
+				// Запрашиваем канальный адрес встречной стороны
+				awh::eth::addr::fillSource(awh::event::node_t::PEER, source);
+				// Пустой канальный адрес для сравнения
+				const uint8_t zero[6]{};
+				// Проверяем наличие буфера под канальный адрес
+				ASSERT_NE(nullptr, source.mac.get());
+				/**
+				 * Если система сообщила канальный адрес петлевого узла
+				 */
+				if(::memcmp(&static_cast <awh::net::addr_mac_t *> (source.mac.get())->address[0], zero, sizeof(zero)) != 0){
+					// Подготавливаем преобразование канального адреса
+					awh::net_addr_t address;
+					// Устанавливаем полученный канальный адрес
+					address.source(source.mac.get());
+					// Получаем текст записи для списка
+					const auto mac = static_cast <std::string> (address);
+					// Разрешаем также известный системе канальный адрес
+					ASSERT_TRUE(awh::engine::control_list::add(server, list, mac));
+					// Проверяем наличие канального адреса в списке
+					ASSERT_EQ(1U, awh::engine::control_list::get(server, list).count(mac));
+				}
+			}
+			// Включаем выбранный список доступа
+			ASSERT_TRUE(awh::engine::control_list::mode(server, list, awh::event::mode_t::ENABLED));
+			// Проверяем изоляцию правил двух списков
+			ASSERT_TRUE(awh::engine::control_list::get(server, other).empty());
+		}
 		// Проверяем порт принятого узла в момент его создания
-		awh::engine::io::on(server, static_cast <awh::engine::callback::accept_t> ([clientPort]([[maybe_unused]] const awh::event::id_t id, const awh::event::id_t peer) noexcept -> void {
+		awh::engine::io::on(server, static_cast <awh::engine::callback::accept_t> ([clientPort, ipv6, addr6]([[maybe_unused]] const awh::event::id_t id, const awh::event::id_t peer) noexcept -> void {
 			// Сверяем порт встречной стороны с результатом системного вызова
 			EXPECT_EQ(clientPort, awh::engine::source::port::get(peer));
+			/**
+			 * Если требуется проверить адрес отправителя
+			 */
+			if(ipv6){
+				// Получаем адрес отправителя через открытый интерфейс движка
+				const auto result = awh::engine::address::get(peer, awh::event::address_t::IPV6);
+				// Двоичный IPv6-адрес принятого узла
+				struct in6_addr actual{};
+				// Проверяем представление адреса принятого узла
+				EXPECT_EQ(1, ::inet_pton(AF_INET6, result.c_str(), &actual)) << result;
+				// Сверяем адрес с результатом системного вызова
+				EXPECT_EQ(0, ::memcmp(&addr6.sin6_addr, &actual, sizeof(actual))) << result;
+			}
 			// Отвечаем на запрос через тот же принятый узел
 			awh::engine::io::on(peer, [](const awh::event::id_t eid, const uint8_t * data, const size_t size) noexcept -> void {
 				// Проверяем размер запроса
@@ -1959,9 +2055,9 @@ namespace {
 		// Проверяем локальный порт работающего сервера
 		ASSERT_EQ(serverPort, awh::engine::source::port::get(server));
 		// Направляем клиентский сокет на настроенный порт сервера
-		address.sin_port = htons(serverPort);
+		port = htons(serverPort);
 		// Устанавливаем адрес назначения для обоих протоколов
-		ASSERT_EQ(0, ::connect(client, reinterpret_cast <struct sockaddr *> (&address), sizeof(address)));
+		ASSERT_EQ(0, ::connect(client, address, size));
 		// Передаём однобайтовый запрос
 		ASSERT_EQ(1, ::send(client, "Q", 1, 0));
 		/**
@@ -2015,7 +2111,7 @@ TEST_F(IoFixture, IoIPv4PeerSourcePortTest){
 	// Проверяем создание сокета
 	ASSERT_NE(awh::net::invalid_socket_t, client);
 	// Сверяем порт удалённого узла и проверяем доставку ответа
-	::__awh_remote_port__(client, awh::event::type_t::STREAM);
+	::__awh_remote_port__(client, awh::event::family_t::IPV4, awh::event::type_t::STREAM);
 	// Освобождаем сокет после проверки
 	::closesocket(client);
 }
@@ -2032,7 +2128,41 @@ TEST_F(IoFixture, IoIPv4OriginSourcePortTest){
 	// Проверяем создание сокета
 	ASSERT_NE(awh::net::invalid_socket_t, client);
 	// Сверяем порт удалённого узла и проверяем доставку ответа
-	::__awh_remote_port__(client, awh::event::type_t::DATAGRAM);
+	::__awh_remote_port__(client, awh::event::family_t::IPV4, awh::event::type_t::DATAGRAM);
+	// Освобождаем сокет после проверки
+	::closesocket(client);
+}
+
+/**
+ * @brief Тест получения адреса отправителя UDP при обмене через петлевой адрес IPv6 с активным белым списком
+ *
+ */
+TEST_F(IoFixture, IoIPv6OriginWhiteListDeliveryTest){
+	// Инициализируем сетевую подсистему перед созданием сокета
+	ASSERT_TRUE(awh::engine::io::initialize());
+	// Создаём независимый клиентский сокет
+	const awh::net::socket_t client = ::socket(AF_INET6, SOCK_DGRAM, 0);
+	// Проверяем создание сокета
+	ASSERT_NE(awh::net::invalid_socket_t, client);
+	// Сверяем адрес отправителя и проверяем доставку ответа
+	::__awh_remote_port__(client, awh::event::family_t::IPV6, awh::event::type_t::DATAGRAM, awh::event::control_list_t::WHITE);
+	// Освобождаем сокет после проверки
+	::closesocket(client);
+}
+
+/**
+ * @brief Тест получения адреса отправителя UDP при обмене через петлевой адрес IPv6 с активным чёрным списком
+ *
+ */
+TEST_F(IoFixture, IoIPv6OriginBlackListDeliveryTest){
+	// Инициализируем сетевую подсистему перед созданием сокета
+	ASSERT_TRUE(awh::engine::io::initialize());
+	// Создаём независимый клиентский сокет
+	const awh::net::socket_t client = ::socket(AF_INET6, SOCK_DGRAM, 0);
+	// Проверяем создание сокета
+	ASSERT_NE(awh::net::invalid_socket_t, client);
+	// Сверяем адрес отправителя и проверяем доставку ответа
+	::__awh_remote_port__(client, awh::event::family_t::IPV6, awh::event::type_t::DATAGRAM, awh::event::control_list_t::BLACK);
 	// Освобождаем сокет после проверки
 	::closesocket(client);
 }

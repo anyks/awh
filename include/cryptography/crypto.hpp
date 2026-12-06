@@ -41,7 +41,6 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/vault.hpp>
 #include "hash.hpp"
 
 /**
@@ -87,51 +86,297 @@ namespace awh {
 	 * @brief Предварительное объявление непрозрачного контекста стейта AES-шифрования
 	 *
 	 * @details Полное определение скрыто в модуле реализации,
-	 *          что позволяет не подключать заголовочные файлы стороннего криптопровайдера (OpenSSL) в публичный интерфейс.
+	 *          что позволяет не подключать заголовочные файлы
+	 *          стороннего криптопровайдера (OpenSSL) в публичный интерфейс.
 	 *
 	 * \~english
 	 * @brief Forward declaration of the opaque context of the AES encryption state
 	 *
 	 * @details The full definition is hidden in the implementation module,
-	 *          which makes it possible not to include the header files of the third-party cryptographic provider (OpenSSL) in the public interface.
+	 *          which makes it possible not to include the header files of
+	 *          the third-party cryptographic provider (OpenSSL) in the public interface.
 	 *
 	 * \~
 	 */
-	struct state_t;
+	struct State;
 	/**
 	 * \~russian
 	 * @brief Предварительное объявление непрозрачного контекста ключа RSA
 	 *
 	 * @details Полное определение скрыто в модуле реализации,
-	 *          что позволяет не подключать заголовочные файлы стороннего криптопровайдера (OpenSSL) в публичный интерфейс.
+	 *          что позволяет не подключать заголовочные файлы
+	 *          стороннего криптопровайдера (OpenSSL) в публичный интерфейс.
 	 *
 	 * \~english
 	 * @brief Forward declaration of the opaque context of the RSA key
 	 *
 	 * @details The full definition is hidden in the implementation module,
-	 *          which makes it possible not to include the header files of the third-party cryptographic provider (OpenSSL) in the public interface.
+	 *          which makes it possible not to include the header files of
+	 *          the third-party cryptographic provider (OpenSSL) in the public interface.
 	 *
 	 * \~
 	 */
-	struct key_rsa_t;
+	struct Key_RSA;
 	/**
 	 * \~russian
 	 * @brief Упреждающее объявление непрозрачной связки ключей подписи
 	 *
 	 * @details Полное определение скрыто в модуле реализации по тому же доводу, что и у
 	 *          ключа RSA: заголовочные файлы стороннего криптопровайдера в открытый
-	 *          договор не подключаются
+	 *          договор не подключаются.
 	 *
 	 * \~english
 	 * @brief Forward declaration of the opaque keyring of the signature keys
 	 *
 	 * @details The full definition is hidden in the implementation module by the same reason as for
 	 *          the RSA key: the header files of the third-party cryptographic provider are not included into
-	 *          the public contract
+	 *          the public contract.
 	 *
 	 * \~
 	 */
-	struct keyring_t;
+	struct Keyring;
+
+	/**
+	 * \~russian
+	 * @brief Шаблон распределителя укрытой памяти
+	 *
+	 * @details Память берётся у укрытого хранилища криптографической библиотеки: она не
+	 *          уходит в подкачку, укрыта от снимков памяти, достаётся потомку процесса
+	 *          затёртой и затирается при возврате. Тела методов вынесены в модуль
+	 *          реализации, чтобы заголовки криптографической библиотеки не попадали в
+	 *          открытый договор, - оттого распределитель задан здесь лишь объявлениями
+	 *          и инстанциируется в модуле реализации.
+	 *
+	 * @tparam T тип хранимого значения
+	 *
+	 * \~english
+	 * @brief Template of the concealed memory allocator
+	 *
+	 * @details The memory is taken from the concealed storage of the cryptographic library: it
+	 *          does not go to a swap, is concealed from memory snapshots, is given to a child of
+	 *          a process wiped and is wiped at a return. The bodies of the methods are carried out
+	 *          to the implementation module, so that the headers of the cryptographic library do not
+	 *          get into an open contract, - hence the allocator is given here by declarations only
+	 *          and is instantiated in the implementation module.
+	 *
+	 * @tparam T type of the stored value
+	 *
+	 * \~
+	 */
+	template <typename T>
+	/**
+	 * \~russian
+	 * @brief Класс распределителя укрытой памяти
+	 *
+	 * \~english
+	 * @brief Class of the concealed memory allocator
+	 *
+	 * \~
+	 */
+	class __AWH_SHARED_EXPORT__ Concealed {
+		public:
+			// Тип хранимого значения
+			typedef T value_type;
+		public:
+			/**
+			 * \~russian
+			 * @brief Шаблон переноса распределителя на иной тип значения
+			 *
+			 * @tparam U иной тип значения
+			 *
+			 * \~english
+			 * @brief Template of rebinding the allocator to another value type
+			 *
+			 * @tparam U another value type
+			 *
+			 * \~
+			 */
+			template <typename U>
+			/**
+			 * \~russian
+			 * @brief Структура переноса распределителя на иной тип значения
+			 *
+			 * \~english
+			 * @brief Structure of rebinding the allocator to another value type
+			 *
+			 * \~
+			 */
+			struct Rebind {
+				/**
+				 * \~russian
+				 * @brief Распределитель для иного типа значения
+				 *
+				 * \~english
+				 * @brief Allocator for a different value type
+				 *
+				 * \~
+				 */
+				using other = Concealed <U>;
+			};
+		public:
+			/**
+			 * \~russian
+			 * @brief Метод выдачи укрытой памяти под значения
+			 *
+			 * @param count число значений
+			 * @return      адрес выданной памяти
+			 *
+			 * \~english
+			 * @brief Method of allocating the concealed memory for the values
+			 *
+			 * @param count number of values
+			 * @return      address of the allocated memory
+			 *
+			 * \~
+			 */
+			T * allocate(const size_t count);
+			/**
+			 * \~russian
+			 * @brief Метод возврата укрытой памяти
+			 *
+			 * @note Затирание содержимого обещано самим укрытым хранилищем
+			 *
+			 * @param addr  адрес возвращаемой памяти
+			 * @param count число значений
+			 *
+			 * \~english
+			 * @brief Method of deallocating the concealed memory
+			 *
+			 * @note Wiping the content is promised by the concealed storage itself
+			 *
+			 * @param addr  address of the memory to return
+			 * @param count number of values
+			 *
+			 * \~
+			 */
+			void deallocate(T * addr, const size_t count) noexcept;
+		public:
+			/**
+			 * \~russian
+			 * @brief Конструктор
+			 *
+			 * \~english
+			 * @brief Constructor
+			 *
+			 * \~
+			 */
+			explicit Concealed() noexcept = default;
+			/**
+			 * \~russian
+			 * @brief Шаблон конструктора переноса на иной тип значения
+			 *
+			 * @tparam U иной тип значения
+			 *
+			 * \~english
+			 * @brief Template of the rebinding constructor
+			 *
+			 * @tparam U another value type
+			 *
+			 * \~
+			 */
+			template <typename U>
+			/**
+			 * \~russian
+			 * @brief Конструктор
+			 *
+			 * \~english
+			 * @brief Constructor
+			 *
+			 * \~
+			 */
+			explicit Concealed(const Concealed <U> &) noexcept {}
+	};
+
+	/**
+	 * \~russian
+	 * @brief Шаблон оператора сравнения распределителей
+	 *
+	 * @tparam T тип первого сравниваемого значения
+	 * @tparam U тип второго сравниваемого значения
+	 *
+	 * \~english
+	 * @brief Allocator comparison operator template
+	 *
+	 * @tparam T type of first value compared
+	 * @tparam U type of the second value being compared
+	 *
+	 * \~
+	 */
+	template <typename T, typename U>
+	/**
+	 * \~russian
+	 * @brief Оператор сравнения распределителей
+	 *
+	 * @note Распределители эти состояния не имеют, оттого равны всегда: память,
+	 *       выданная одним, возвращается другим без последствий
+	 *
+	 * @return признак равенства распределителей
+	 *
+	 * \~english
+	 * @brief Comparison operator of the allocators
+	 *
+	 * @note These allocators have no state, hence they are always equal: memory
+	 *       issued by one is returned by the other without consequences
+	 *
+	 * @return flag of allocator equality
+	 *
+	 * \~
+	 */
+	static constexpr bool operator == (const Concealed <T> &, const Concealed <U> &) noexcept {
+		// Распределители равны всегда
+		return true;
+	}
+	/**
+	 * \~russian
+	 * @brief Шаблон оператора сравнения распределителей
+	 *
+	 * @tparam T тип первого сравниваемого значения
+	 * @tparam U тип второго сравниваемого значения
+	 *
+	 * \~english
+	 * @brief Allocator comparison operator template
+	 *
+	 * @tparam T type of first value compared
+	 * @tparam U type of the second value being compared
+	 *
+	 * \~
+	 */
+	template <typename T, typename U>
+	/**
+	 * \~russian
+	 * @brief Оператор сравнения распределителей
+	 *
+	 * @return признак неравенства распределителей
+	 *
+	 * \~english
+	 * @brief Comparison operator of the allocators
+	 *
+	 * @return flag of allocator inequality
+	 *
+	 * \~
+	 */
+	static constexpr bool operator != (const Concealed <T> &, const Concealed <U> &) noexcept {
+		// Распределители не равны никогда
+		return false;
+	}
+
+	/**
+	 * \~russian
+	 * @brief Тип укрытого буфера октетов
+	 *
+	 * @details Содержимое его не уходит в подкачку, укрыто от снимков памяти и
+	 *          затирается при возврате.
+	 *
+	 * \~english
+	 * @brief Type of the concealed octet buffer
+	 *
+	 * @details Its content does not go to a swap, is concealed from memory snapshots and
+	 *          is wiped at a return.
+	 *
+	 * \~
+	 */
+	using bytes_t = vector <uint8_t, Concealed <uint8_t>>;
+
 	/**
 	 * \~russian
 	 * @brief Класс криптографии
@@ -401,15 +646,15 @@ namespace awh {
 				// Схема дополнения подписи RSA
 				padding_t padding;
 				// Соль шифрования
-				nts::sys::bytes_t salt;
+				bytes_t salt;
 				// Пароль шифрования
-				nts::sys::bytes_t password;
+				bytes_t password;
 				// Пароль защиты приватного ключа RSA
-				nts::sys::bytes_t passwordRSA;
+				bytes_t passwordRSA;
 				// Стейт AES шифрования
-				state_t * state;
+				State * state;
 				// Объект RSA ключа
-				key_rsa_t * key;
+				Key_RSA * key;
 				/**
 				 * \~russian
 				 * @brief Конструктор
@@ -461,7 +706,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			keyring_t * _keyring;
+			Keyring * _keyring;
 		private:
 			/**
 			 * \~russian

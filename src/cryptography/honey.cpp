@@ -45,6 +45,24 @@
 using namespace std;
 
 /**
+ * @brief Пространство имён вспомогательных средств
+ *
+ */
+namespace {
+	/**
+	 * @brief Функция перевода вида пароля во внутренний вид
+	 *
+	 * @param view вид пароля либо ключа
+	 * @return     внутренний вид
+	 *
+	 */
+	static __AWH_INLINE__ nts::view_t __awh_view_of__(const string_view view) noexcept {
+		// Выводим внутренний вид
+		return nts::view_t(reinterpret_cast <const uint8_t *> (view.data()), view.size());
+	}
+};
+
+/**
  * @brief Метод обучения модели на корпусе обманки
  *
  * @return признак того, что модель обучена
@@ -233,9 +251,26 @@ bool awh::Honey::decode(const void * seed, const size_t size, const size_t lengt
  * @return          признак того, что груз сформирован
  *
  */
-bool awh::Honey::read(const void * container, const size_t size, const nts::view_t & password, vector <uint8_t> & payload, const nts::view_t & verify) noexcept {
-	// Читаем контейнер
-	return honey::read(container, size, password, payload, verify);
+bool awh::Honey::read(const void * container, const size_t size, const string_view password, vector <uint8_t> & payload, const string_view verify) noexcept {
+	// Результат чтения
+	bool result = false;
+	// Контейнер, извлечённый из каркаса
+	vector <uint8_t> inner;
+	// Разновидность каркаса
+	honey::frame_t frame = honey::frame_t::NONE;
+	// Если файл разобран
+	if(honey::unwrap(container, size, inner, frame)){
+		// Если это голый контейнер
+		if(frame == honey::frame_t::NONE)
+			// Читаем контейнер
+			result = honey::read(container, size, ::__awh_view_of__(password), payload, ::__awh_view_of__(verify));
+		// Иначе читаем контейнер из каркаса
+		else
+			// Читаем контейнер
+			result = honey::read(inner.data(), inner.size(), ::__awh_view_of__(password), payload, ::__awh_view_of__(verify));
+	}
+	// Выводим результат
+	return result;
 }
 /**
  * @brief Метод записи контейнера
@@ -248,12 +283,39 @@ bool awh::Honey::read(const void * container, const size_t size, const nts::view
  * @param policy    поля политики: криптографией не обеспечены и на вывод не влияют
  * @param params    параметры вывода ключа из пароля
  * @param secret    закрытый ключ подписи Ed25519 в 32 октета либо пустой вид
+ * @param frame     разновидность открытого каркаса вокруг контейнера
  * @return          признак того, что контейнер записан
  *
  */
-bool awh::Honey::write(const void * payload, const size_t length, const nts::view_t & password, vector <uint8_t> & container, const size_t limit, const uint32_t policy, const honey::params_t & params, const nts::view_t & secret) noexcept {
-	// Записываем контейнер
-	return honey::write(this->_profile, this->_model, payload, length, password, container, limit, policy, params, secret);
+bool awh::Honey::write(const void * payload, const size_t length, const string_view password, vector <uint8_t> & container, const size_t limit, const uint32_t policy, const honey::params_t & params, const string_view secret, const honey::frame_t frame) noexcept {
+	// Результат записи
+	bool result = false;
+	// Контейнер без каркаса
+	vector <uint8_t> inner;
+	// Очищаем файл
+	container.clear();
+	// Если контейнер записан
+	if(honey::write(this->_profile, this->_model, payload, length, ::__awh_view_of__(password), inner, limit, policy, params, ::__awh_view_of__(secret))){
+		// Если каркас не задан
+		if(frame == honey::frame_t::NONE){
+			// Отдаём голый контейнер
+			container.swap(inner);
+			// Признак записанного контейнера
+			result = true;
+		// Иначе упаковываем контейнер в каркас
+		} else {
+			// Если каркас построен и файл помещается в предел
+			if(honey::wrap(frame, inner.data(), inner.size(), container) && (container.size() <= limit))
+				// Признак записанного контейнера
+				result = true;
+			// Иначе файл не пишется вовсе
+			else
+				// Очищаем файл
+				container.clear();
+		}
+	}
+	// Выводим результат
+	return result;
 }
 /**
  * @brief Конструктор

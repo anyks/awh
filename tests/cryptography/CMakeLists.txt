@@ -141,6 +141,7 @@ if(${GTest_FOUND})
                 honey/text.cpp
                 honey/crypto.cpp
                 honey/container.cpp
+                honey/frame.cpp
                 honey/distinguisher.cpp
                 honey/timing.cpp
             )

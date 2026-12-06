@@ -22,6 +22,7 @@
  * Подключаем заголовочный файлы проекта
  */
 #include "vault.hpp"
+#include <sys/vault.hpp>
 
 /**
  * Стандартные заголовочные файлы
@@ -260,7 +261,7 @@ TEST_F(VaultFixture, RewrittenSecretReplacesTheFormerOne){
  */
 TEST_F(VaultFixture, VaultReportsAchievedShelter){
 	// Снимаем сведения о состоявшейся защите
-	const nts::sys::shelter_t & shelter = this->_vault->shelter();
+	const awh::vault_t::shelter_t & shelter = this->_vault->shelter();
 	// Сведения обязаны совпасть с тем, что отвечает само укрытое хранилище
 	const nts::sys::shelter_t & expected = nts::sys::Vault::instance().shelter();
 	// Склад обязан отвечать то же, что и укрытое хранилище

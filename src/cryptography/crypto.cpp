@@ -99,11 +99,16 @@
 #endif
 
 /**
- * Системные заголовочные файлы
+ * Стандартные заголовочные файлы
  */
 #include <cstdio>
 #include <cstring>
 #include <csignal>
+
+/**
+ * Стандартный заголовочный файл отказа выдачи памяти
+ */
+#include <new>
 
 /**
  * Стандартный заголовочный файл словаря
@@ -116,7 +121,7 @@
 #include <fstream>
 
 /**
- * Если собиратель даёт набор команд SSE2
+ * @brief Если собиратель даёт набор команд SSE2
  *
  * @note Набор этот есть у всякого процессора x86-64 по своду самой архитектуры, оттого
  *       ни проверки во время работы, ни запасного пути под x86-64 не требуется. У
@@ -131,7 +136,7 @@
 #endif
 
 /**
- * Стандартный заголовочный файл однократного выполнения
+ * @brief Стандартный заголовочный файл однократного выполнения
  *
  * @note Требуется одним лишь счётом предвычисленных кратных точки основания схемы
  *       ГОСТ Р 34.10-2012: таблица снимается при первом обращении к набору свойств
@@ -140,6 +145,9 @@
  */
 #include <mutex>
 
+/**
+ * Системные заголовочные файлы
+ */
 #include <sys/stat.h>
 #include <sys/types.h>
 
@@ -183,12 +191,13 @@ using namespace std;
  * Для операционной системы MS Windows
  */
 #if defined(_WIN32) || defined(_WIN64)
+	/**
+	 * @brief Пространство имён вспомогательных средств
+	 *
+	 */
 	namespace {
 		/**
 		 * @brief Функция заведения файла, доступного одному лишь заводящему
-		 *
-		 * @param path путь к заводимому файлу
-		 * @return     поток записи заведённого файла, либо nullptr при отказе
 		 *
 		 * @details Средство это отвечает у MS Windows тому, чем у POSIX служит открытие
 		 *          с правами «S_IRUSR | S_IWUSR»: приватный ключ не должен ложиться на
@@ -206,8 +215,11 @@ using namespace std;
 		 *       поданный заведению список берётся лишь при появлении нового файла, а
 		 *       перезапись прежнего усекает содержимое, оставляя дозволения как есть
 		 *
+		 * @param path путь к заводимому файлу
+		 * @return     поток записи заведённого файла, либо nullptr при отказе
+		 *
 		 */
-		FILE * openPrivateFile(const wstring & path) noexcept {
+		static __AWH_INLINE__ FILE * __awh_open_private_file__(const wstring & path) noexcept {
 			// Дескриптор маркера доступа процесса
 			HANDLE token = nullptr;
 			// Если маркер доступа процесса получить не удалось
@@ -246,10 +258,12 @@ using namespace std;
 				// Выводим признак отказа
 				return nullptr;
 			/**
-			 * Размер списка складывается из его заголовка и единственной записи. Разряд
-			 * SidStart записи уже отведён её объявлением, оттого он и вычитается
+			 * @brief Размер списка управления доступом
+			 *
+			 * @details Размер списка складывается из его заголовка и единственной записи. Разряд
+			 *          SidStart записи уже отведён её объявлением, оттого он и вычитается.
+			 *
 			 */
-			// Размер списка управления доступом
 			const DWORD length = static_cast <DWORD> (sizeof(ACL) + sizeof(ACCESS_ALLOWED_ACE) - sizeof(DWORD) + ::GetLengthSid(sid));
 			// Буфер списка управления доступом
 			vector <uint8_t> buffer(static_cast <size_t> (length), 0);
@@ -270,10 +284,12 @@ using namespace std;
 				// Выводим признак отказа
 				return nullptr;
 			/**
-			 * Последним доводом подаётся ложь: список задан явно, а не унаследован, и
-			 * помечать его унаследованным нельзя
+			 * @brief Если список управления доступом описателю защиты задать не удалось
+			 *
+			 * @details Последним доводом подаётся ложь: список задан явно, а не унаследован, и
+			 *          помечать его унаследованным нельзя.
+			 *
 			 */
-			// Если список управления доступом описателю защиты задать не удалось
 			if(!::SetSecurityDescriptorDacl(&descriptor, TRUE, dacl, FALSE))
 				// Выводим признак отказа
 				return nullptr;
@@ -286,20 +302,24 @@ using namespace std;
 			// Запрещаем наследование дескриптора порождаемыми процессами
 			attributes.bInheritHandle = FALSE;
 			/**
-			 * Право WRITE_DAC запрашивается затем, что список ставится ещё и заведённому
-			 * файлу, а без этого права поставить его дескриптору нельзя
+			 * @brief Заводим файл приватного ключа
+			 *
+			 * @details Право WRITE_DAC запрашивается затем, что список ставится ещё и заведённому
+			 *          файлу, а без этого права поставить его дескриптору нельзя.
+			 *
 			 */
-			// Заводим файл приватного ключа
 			HANDLE handle = ::CreateFileW(path.c_str(), (GENERIC_WRITE | WRITE_DAC | DELETE), 0, &attributes, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
 			// Если файл приватного ключа завести не удалось
 			if(handle == INVALID_HANDLE_VALUE)
 				// Выводим признак отказа
 				return nullptr;
 			/**
-			 * Список ставится ещё и заведённому файлу - к этой поре файл усечён и ключа
-			 * в нём нет, а стало быть доступным с прежними дозволениями он не побывал
+			 * @brief Если список управления доступом заведённому файлу поставить не удалось
+			 *
+			 * @details Список ставится ещё и заведённому файлу - к этой поре файл усечён и ключа
+			 *          в нём нет, а стало быть доступным с прежними дозволениями он не побывал.
+			 *
 			 */
-			// Если список управления доступом заведённому файлу поставить не удалось
 			if(::SetSecurityInfo(handle, SE_FILE_OBJECT, (DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION), nullptr, nullptr, dacl, nullptr) != ERROR_SUCCESS){
 				// Закрываем дескриптор заведённого файла
 				::CloseHandle(handle);
@@ -320,10 +340,12 @@ using namespace std;
 				return nullptr;
 			}
 			/**
-			 * Дескриптор системы дальше не закрывается: он перешёл во владение файлового
-			 * дескриптора, и закрытие его здесь оставило бы тот указывать в никуда
+			 * @brief Получаем поток записи заведённого файла
+			 *
+			 * @details Дескриптор системы дальше не закрывается: он перешёл во владение файлового
+			 *          дескриптора, и закрытие его здесь оставило бы тот указывать в никуда.
+			 *
 			 */
-			// Получаем поток записи заведённого файла
 			FILE * result = ::_fdopen(fd, "wb");
 			// Если поток записи получить не удалось
 			if(result == nullptr){
@@ -419,17 +441,79 @@ namespace secret {
 };
 
 /**
+ * @brief Шаблон распределителя укрытой памяти
+ *
+ * @tparam T тип хранимого значения
+ *
+ */
+template <typename T>
+/**
+ * @brief Метод выдачи укрытой памяти под значения
+ *
+ * @param count число значений
+ * @return      адрес выданной памяти
+ *
+ */
+T * awh::Concealed<T>::allocate(const size_t count) {
+	// Если выдавать нечего
+	if(count == 0)
+		// Выводим пустоту
+		return nullptr;
+	// Если размер выдачи переполняет счётчик
+	if(count > (static_cast <size_t> (-1) / sizeof(T)))
+		// Отвечаем отказом языку
+		throw std::bad_alloc();
+	// Берём участок укрытого хранилища
+	void * result = nts::sys::Vault::instance().take(count * sizeof(T));
+	// Если участок не выдан
+	if(result == nullptr)
+		// Отвечаем отказом языку
+		throw std::bad_alloc();
+	// Выводим выданную память
+	return reinterpret_cast <T *> (result);
+}
+/**
+ * @brief Шаблон распределителя укрытой памяти
+ *
+ * @tparam T тип хранимого значения
+ *
+ */
+template <typename T>
+/**
+ * @brief Метод возврата укрытой памяти
+ *
+ * @note Затирание содержимого обещано самим укрытым хранилищем
+ *
+ * @param addr  адрес возвращаемой памяти
+ * @param count число значений
+ *
+ */
+void awh::Concealed<T>::deallocate(T * addr, const size_t count) noexcept {
+	// Возвращаем участок укрытому хранилищу: возврат затирает содержимое
+	nts::sys::Vault::instance().give(addr, count * sizeof(T));
+}
+/**
+ * @brief Явный специализированный шаблон распределителя укрытой памяти
+ *
+ * @note Инстанциируется здесь, а не у потребителя: телам методов нужен заголовок
+ *       укрытого хранилища, а в открытый договор он не входит
+ *
+ */
+template class awh::Concealed <uint8_t>;
+
+/**
  * @brief Пространство имён AWH
  *
  */
 namespace awh {
 	/**
-	 * @brief Полное определение непрозрачного контекста ключа RSA
+	 * @brief Структура полного определения непрозрачного контекста ключа RSA
 	 *
-	 * @details Обёртка над контекстом OpenSSL, скрывающая прямую зависимость от OpenSSL в публичном заголовке
+	 * @details Обёртка над контекстом OpenSSL, скрывающая
+	 *          прямую зависимость от OpenSSL в публичном заголовке.
 	 *
 	 */
-	struct key_rsa_t {
+	typedef struct Key_RSA {
 		// Примитив RSA с установленным ключом
 		nts::sign::rsa_t rsa;
 		// Тип RSA ключа
@@ -438,7 +522,7 @@ namespace awh {
 		 * @brief Конструктор
 		 *
 		 */
-		explicit key_rsa_t() noexcept :
+		explicit Key_RSA() noexcept :
 		 type(crypto_t::key_type_t::NONE) {}
 		/**
 		 * @brief Деструктор
@@ -448,26 +532,26 @@ namespace awh {
 		 *          что наружное место о нём не забудет
 		 *
 		 */
-		~key_rsa_t() noexcept {
+		~Key_RSA() noexcept {
 			// Выполняем затирание секретных составляющих ключа RSA
 			this->rsa.clear();
 		}
-	};
+	} key_rsa_t;
 	/**
-	 * @brief Полное определение непрозрачной связки ключей подписи
+	 * @brief Структура полного определения непрозрачной связки ключей подписи
 	 *
 	 * @details Ключи держатся под своими именами: один контейнер подписывают владелец и
 	 *          заверитель, а проверяющая сторона сличает с несколькими открытыми ключами
 	 *          подряд. Вид подписи хранится рядом с ключом, а не выводится из него всякий
-	 *          раз: выводится он при вводе ключа, и вывод этот один на всю его жизнь
+	 *          раз: выводится он при вводе ключа, и вывод этот один на всю его жизнь.
 	 *
 	 */
-	struct keyring_t {
+	typedef struct Keyring {
 		/**
 		 * @brief Запись ключа подписи в связке
 		 *
 		 */
-		struct record_t {
+		typedef struct Record {
 			// Разобранный ключ подписи
 			nts::keys::key_t key;
 			// Кривая ключа у ECDSA и ГОСТ: в куче, чтобы адрес её был устойчив для модуля
@@ -483,11 +567,6 @@ namespace awh {
 			// Вид подписи ключа
 			crypto_t::signature_t type;
 			/**
-			 * @brief Конструктор
-			 *
-			 */
-			explicit record_t() noexcept : type(crypto_t::signature_t::NONE) {}
-			/**
 			 * @brief Метод проверки наличия подготовленного ключа
 			 *
 			 * @return результат проверки
@@ -497,73 +576,79 @@ namespace awh {
 				// Выводим признак наличия подготовленного ключа
 				return ((this->rsa != nullptr) || (this->ecdsa != nullptr) || (this->ed25519 != nullptr) || (this->gost != nullptr));
 			}
-		};
-			// Ключи подписи, заведённые под своими именами
-			std::map <string, record_t> keys;
-			// Хэшер потока подписи
-			nts::digest::hasher_t stream;
-			/**
-			 * Признак потока проверки подписи
-			 *
-			 * Поток на объекте один, а работы у него две - выработка подписи и её проверка, -
-			 * и хэшер их между собой не взаимозаменяем: подача проверяемого в поток выработки
-			 * принята была бы молча, а подпись вышла бы не той, которой ждут
-			 */
-			bool checking;
-			// Имя ключа, которым заведён поток подписи
-			string name;
 			/**
 			 * @brief Конструктор
 			 *
 			 */
-			explicit keyring_t() noexcept : checking(false) {}
-			/**
-			 * @brief Метод проверки наличия заведённого потока
-			 *
-			 * @return результат проверки
-			 *
-			 * @details Наличие потока сводится к заведённому алгоритму хэшера: у хэшера без
-			 *          алгоритма поток не заведён, а сверка его с пустотой объявляла бы
-			 *          заведённый поток отсутствующим
-			 */
-			bool live() const noexcept {
-					// Выводим признак наличия заведённого потока
-					return (this->stream.type() != nts::digest::hash_t::NONE);
-			}
-			/**
-			 * @brief Метод сброса потока подписи
-			 *
-			 */
-			void reset() noexcept {
-					// Выполняем сброс хэшера потока подписи
-					this->stream.reset(nts::digest::hash_t::NONE);
-					// Сбрасываем признак потока проверки подписи
-					this->checking = false;
-					// Выполняем очистку имени ключа потока подписи
-					this->name.clear();
-			}
-			/**
-			 * @brief Деструктор
-			 *
-			 * @details Ключи освобождаются здесь по тому же доводу, что и ключ RSA: владеет
-			 *          ими эта структура, и освобождение, вынесенное наружу, держалось бы на
-			 *          том, что наружное место о нём не забудет
-			 *
-			 */
-			~keyring_t() noexcept {
-					// Выполняем сброс потока подписи
-					this->reset();
-					// Выполняем очистку связки ключей
-					this->keys.clear();
-			}
-	};
+			explicit Record() noexcept : type(crypto_t::signature_t::NONE) {}
+		} record_t;
+		// Ключи подписи, заведённые под своими именами
+		std::map <string, record_t> keys;
+		// Хэшер потока подписи
+		nts::digest::hasher_t stream;
+		/**
+		 * Признак потока проверки подписи
+		 *
+		 * Поток на объекте один, а работы у него две - выработка подписи и её проверка, -
+		 * и хэшер их между собой не взаимозаменяем: подача проверяемого в поток выработки
+		 * принята была бы молча, а подпись вышла бы не той, которой ждут
+		 */
+		bool checking;
+		// Имя ключа, которым заведён поток подписи
+		string name;
+		/**
+		 * @brief Конструктор
+		 *
+		 */
+		explicit Keyring() noexcept : checking(false) {}
+		/**
+		 * @brief Метод проверки наличия заведённого потока
+		 *
+		 * @return результат проверки
+		 *
+		 * @details Наличие потока сводится к заведённому алгоритму хэшера: у хэшера без
+		 *          алгоритма поток не заведён, а сверка его с пустотой объявляла бы
+		 *          заведённый поток отсутствующим
+		 */
+		bool live() const noexcept {
+			// Выводим признак наличия заведённого потока
+			return (this->stream.type() != nts::digest::hash_t::NONE);
+		}
+		/**
+		 * @brief Метод сброса потока подписи
+		 *
+		 */
+		void reset() noexcept {
+			// Выполняем сброс хэшера потока подписи
+			this->stream.reset(nts::digest::hash_t::NONE);
+			// Сбрасываем признак потока проверки подписи
+			this->checking = false;
+			// Выполняем очистку имени ключа потока подписи
+			this->name.clear();
+		}
+		/**
+		 * @brief Деструктор
+		 *
+		 * @details Ключи освобождаются здесь по тому же доводу, что и ключ RSA: владеет
+		 *          ими эта структура, и освобождение, вынесенное наружу, держалось бы на
+		 *          том, что наружное место о нём не забудет
+		 *
+		 */
+		~Keyring() noexcept {
+			// Выполняем сброс потока подписи
+			this->reset();
+			// Выполняем очистку связки ключей
+			this->keys.clear();
+		}
+	} keyring_t;
 	/**
-	 * @brief Полное определение непрозрачного контекста стейта AES-шифрования
+	 * @brief Структура полного определения непрозрачного контекста стейта AES-шифрования
 	 *
-	 * @details Обёртка над контекстом OpenSSL, скрывающая прямую зависимость от OpenSSL в публичном заголовке
+	 * @details Обёртка над контекстом OpenSSL, скрывающая
+	 *          прямую зависимость от OpenSSL в публичном заголовке.
 	 *
 	 */
-	struct state_t {
+	typedef struct State {
 		// Тип хэш-суммы
 		crypto_t::hash_t hash;
 		// Тип шифрования
@@ -590,7 +675,7 @@ namespace awh {
 		 */
 		crypto_t::event_t event;
 		// Ключ шифрования, выводимый из пароля и соли
-		nts::sys::bytes_t key;
+		bytes_t key;
 		/**
 		 * Базовый шифр AES с развёрнутым ключом
 		 *
@@ -692,7 +777,7 @@ namespace awh {
 		 * @brief Конструктор
 		 *
 		 */
-		explicit state_t() noexcept :
+		explicit State() noexcept :
 		 hash(crypto_t::hash_t::NONE),
 		 cipher(crypto_t::cipher_t::NONE),
 		 mode(crypto_t::mode_t::NONE), rounds(0),
@@ -701,11 +786,11 @@ namespace awh {
 		 * @brief Деструктор
 		 *
 		 */
-		~state_t() noexcept {
+		~State() noexcept {
 			// Выполняем сброс стейта AES-шифрования
 			this->reset();
 		}
-	};
+	} state_t;
 };
 
 /**
@@ -1640,7 +1725,7 @@ namespace driver {
 	 * @return       результат инициализации
 	 *
 	 */
-	static bool cipher(const crypto_t::cipher_t cipher, const crypto_t::mode_t mode, const crypto_t::hash_t hash, const nts::sys::bytes_t & pass, const nts::sys::bytes_t & salt, const uint32_t rounds, state_t & state) noexcept {
+	static bool cipher(const crypto_t::cipher_t cipher, const crypto_t::mode_t mode, const crypto_t::hash_t hash, const bytes_t & pass, const bytes_t & salt, const uint32_t rounds, state_t & state) noexcept {
 		// Переменная результата
 		bool result = false;
 		// Если пароль для шифрования не пустой
@@ -2078,7 +2163,7 @@ void awh::Crypto::salt(string_view salt) noexcept {
 		 * ключа пошёл бы от нулей, никому о том не сообщив
 		 */
 		// Собираем новое значение прежде правки объекта
-		nts::sys::bytes_t value(reinterpret_cast <const uint8_t *> (salt.data()), reinterpret_cast <const uint8_t *> (salt.data()) + salt.size());
+		bytes_t value(reinterpret_cast <const uint8_t *> (salt.data()), reinterpret_cast <const uint8_t *> (salt.data()) + salt.size());
 		// Сбрасываем стейт шифрования
 		this->_params.state->reset();
 		/**
@@ -2166,7 +2251,7 @@ void awh::Crypto::password(string_view password) noexcept {
 		 * ключа пошёл бы от нулей, никому о том не сообщив
 		 */
 		// Собираем новое значение прежде правки объекта
-		nts::sys::bytes_t value(reinterpret_cast <const uint8_t *> (password.data()), reinterpret_cast <const uint8_t *> (password.data()) + password.size());
+		bytes_t value(reinterpret_cast <const uint8_t *> (password.data()), reinterpret_cast <const uint8_t *> (password.data()) + password.size());
 		// Сбрасываем стейт шифрования
 		this->_params.state->reset();
 		/**
@@ -2327,7 +2412,7 @@ void awh::Crypto::passwordRSA(string_view password) noexcept {
 		 * тем и отличается порядок здесь от порядка у пароля шифрования данных (3.9)
 		 */
 		// Собираем новое значение прежде правки объекта
-		nts::sys::bytes_t value(reinterpret_cast <const uint8_t *> (password.data()), reinterpret_cast <const uint8_t *> (password.data()) + password.size());
+		bytes_t value(reinterpret_cast <const uint8_t *> (password.data()), reinterpret_cast <const uint8_t *> (password.data()) + password.size());
 		/**
 		 * Прежний пароль защиты приватного ключа затирается: строка стандартной библиотеки при записи
 		 * поверх содержимое не гасит, и прежнее значение оставалось лежать в памяти
@@ -3160,9 +3245,11 @@ bool awh::Crypto::initialize(const event_t event, const hash_t hash, const ciphe
 					#endif
 				}
 				// Определяем, выведен ли ключ теми же приметами
-				const bool derived = (!state.key.empty() && (state.hash == hash) &&
-				                      (state.cipher == cipher) && (state.mode == this->_params.mode) &&
-				                      (state.rounds == this->_params.rounds));
+				const bool derived = (
+					!state.key.empty() && (state.hash == hash) &&
+					(state.cipher == cipher) && (state.mode == this->_params.mode) &&
+					(state.rounds == this->_params.rounds)
+				);
 				// Если ключ выведен теми же приметами
 				if(derived)
 					// Выполняем сброс примет одного лишь потока
@@ -3595,9 +3682,10 @@ bool awh::Crypto::encrypt(const void * buffer, const size_t size, T & result, co
 						 * Незаданные доводы берутся из потока по-прежнему (4.4)
 						 */
 						// Признак расхождения доводов вызова с заведённым контекстом
-						const bool mismatch = (stream &&
-						                       (((cipher != cipher_t::NONE) && (cipher != state.cipher)) ||
-						                        ((hash != hash_t::NONE) && (hash != state.hash))));
+						const bool mismatch = (
+							stream && (((cipher != cipher_t::NONE) && (cipher != state.cipher)) ||
+							((hash != hash_t::NONE) && (hash != state.hash)))
+						);
 						// Если доводы вызова расходятся с заведённым контекстом
 						if(mismatch){
 							/**
@@ -3708,7 +3796,7 @@ template bool awh::Crypto::encrypt(const void *, const size_t, vector <uint8_t> 
  * @note Нужен складу тайн: открытый текст там не вправе лечь в общую кучу
  *
  */
-template bool awh::Crypto::encrypt(const void *, const size_t, nts::sys::bytes_t &, const hash_t, const cipher_t) const noexcept;
+template bool awh::Crypto::encrypt(const void *, const size_t, awh::bytes_t &, const hash_t, const cipher_t) const noexcept;
 /**
  * @brief Шаблон метода кодирования
  *
@@ -4031,9 +4119,10 @@ bool awh::Crypto::decrypt(const void * buffer, const size_t size, T & result, co
 						 * Незаданные доводы берутся из потока по-прежнему (4.4)
 						 */
 						// Признак расхождения доводов вызова с заведённым контекстом
-						const bool mismatch = (stream &&
-						                       (((cipher != cipher_t::NONE) && (cipher != state.cipher)) ||
-						                        ((hash != hash_t::NONE) && (hash != state.hash))));
+						const bool mismatch = (
+							stream && (((cipher != cipher_t::NONE) && (cipher != state.cipher)) ||
+						    ((hash != hash_t::NONE) && (hash != state.hash)))
+						);
 						// Если доводы вызова расходятся с заведённым контекстом
 						if(mismatch){
 							/**
@@ -4144,7 +4233,7 @@ template bool awh::Crypto::decrypt(const void *, const size_t, vector <uint8_t> 
  * @note Нужен складу тайн: открытый текст там не вправе лечь в общую кучу
  *
  */
-template bool awh::Crypto::decrypt(const void *, const size_t, nts::sys::bytes_t &, const hash_t, const cipher_t) const noexcept;
+template bool awh::Crypto::decrypt(const void *, const size_t, awh::bytes_t &, const hash_t, const cipher_t) const noexcept;
 /**
  * @brief Шаблон метода декодирования
  *
@@ -4335,6 +4424,7 @@ string awh::Crypto::getPublicKeyRSA() const noexcept {
 					// Записываем ошибку в лог
 					log::print("Public key export failed", log::flag_t::CRITICAL);
 				#endif
+			// Если открытый ключ удачно закодирован в SubjectPublicKeyInfo
 			} else {
 				// Запись PEM открытого ключа
 				nts::pem::block_t block;
@@ -4537,20 +4627,19 @@ bool awh::Crypto::setPrivateKeyRSA(string_view key) noexcept {
 			// Буфер записей DER приватного ключа
 			vector <vector <uint8_t>> blocks;
 			// Если текст PEM по метке PRIVATE KEY разобран
-			if((nts::pem::decode(text, "PRIVATE KEY", blocks) == nts::pem::error_t::NONE) && !blocks.empty()){
+			if((nts::pem::decode(text, "PRIVATE KEY", blocks) == nts::pem::error_t::NONE) && !blocks.empty())
 				// Разбираем запись PrivateKeyInfo
 				imported = (nts::keys::decodePrivateKeyInfo(nts::view_t(blocks.front().data(), blocks.front().size()), priv) == nts::keys::error_t::NONE);
 			// Если записи PRIVATE KEY нет
-			} else {
+			else {
 				// Если текст PEM по метке RSA PRIVATE KEY разобран
-				if((nts::pem::decode(text, "RSA PRIVATE KEY", blocks) == nts::pem::error_t::NONE) && !blocks.empty()){
+				if((nts::pem::decode(text, "RSA PRIVATE KEY", blocks) == nts::pem::error_t::NONE) && !blocks.empty())
 					// Разбираем запись RSAPrivateKey
 					imported = (nts::keys::decodeRSAPrivateKey(nts::view_t(blocks.front().data(), blocks.front().size()), priv) == nts::keys::error_t::NONE);
 				// Если записи RSA PRIVATE KEY нет
-				} else if((nts::pem::decode(text, "ENCRYPTED PRIVATE KEY", blocks) == nts::pem::error_t::NONE) && !blocks.empty()){
+				else if((nts::pem::decode(text, "ENCRYPTED PRIVATE KEY", blocks) == nts::pem::error_t::NONE) && !blocks.empty())
 					// Разбираем запись EncryptedPrivateKeyInfo по паролю
 					imported = (nts::keys::decodeEncryptedPrivateKeyInfo(nts::view_t(blocks.front().data(), blocks.front().size()), nts::view_t(reinterpret_cast <const uint8_t *> (this->_params.passwordRSA.data()), this->_params.passwordRSA.size()), priv) == nts::keys::error_t::NONE);
-				}
 			}
 			// Если приватный ключ разобран
 			if(imported){
@@ -4787,6 +4876,7 @@ string awh::Crypto::getPrivateKeyRSA(const cipher_t cipher) const noexcept {
 								// Записываем ошибку в лог
 								log::print("Private key export failed", log::flag_t::CRITICAL);
 							#endif
+						// Если приватный ключ закодирован удачно в EncryptedPrivateKeyInfo
 						} else {
 							// Запись PEM приватного ключа
 							nts::pem::block_t block;
@@ -4986,6 +5076,13 @@ bool awh::Crypto::loadPublicKeyRSA(string_view path) noexcept {
 	// Возвращаем результат
 	return result;
 }
+/**
+ * @brief Метод загрузки приватного ключа RSA из файла
+ *
+ * @param path путь к файлу с приватным ключом
+ * @return     результат загрузки ключа
+ *
+ */
 bool awh::Crypto::loadPrivateKeyRSA(string_view path) noexcept {
 	// Если объект собран не был
 	if(!this->ready())
@@ -5010,20 +5107,19 @@ bool awh::Crypto::loadPrivateKeyRSA(string_view path) noexcept {
 				// Буфер записей DER приватного ключа
 				vector <vector <uint8_t>> blocks;
 				// Если текст PEM по метке PRIVATE KEY разобран
-				if((nts::pem::decode(text, "PRIVATE KEY", blocks) == nts::pem::error_t::NONE) && !blocks.empty()){
+				if((nts::pem::decode(text, "PRIVATE KEY", blocks) == nts::pem::error_t::NONE) && !blocks.empty())
 					// Разбираем запись PrivateKeyInfo
 					imported = (nts::keys::decodePrivateKeyInfo(nts::view_t(blocks.front().data(), blocks.front().size()), priv) == nts::keys::error_t::NONE);
 				// Если записи PRIVATE KEY нет
-				} else {
+				else {
 					// Если текст PEM по метке RSA PRIVATE KEY разобран
-					if((nts::pem::decode(text, "RSA PRIVATE KEY", blocks) == nts::pem::error_t::NONE) && !blocks.empty()){
+					if((nts::pem::decode(text, "RSA PRIVATE KEY", blocks) == nts::pem::error_t::NONE) && !blocks.empty())
 						// Разбираем запись RSAPrivateKey
 						imported = (nts::keys::decodeRSAPrivateKey(nts::view_t(blocks.front().data(), blocks.front().size()), priv) == nts::keys::error_t::NONE);
 					// Если записи RSA PRIVATE KEY нет
-					} else if((nts::pem::decode(text, "ENCRYPTED PRIVATE KEY", blocks) == nts::pem::error_t::NONE) && !blocks.empty()){
+					else if((nts::pem::decode(text, "ENCRYPTED PRIVATE KEY", blocks) == nts::pem::error_t::NONE) && !blocks.empty())
 						// Разбираем запись EncryptedPrivateKeyInfo по паролю
 						imported = (nts::keys::decodeEncryptedPrivateKeyInfo(nts::view_t(blocks.front().data(), blocks.front().size()), nts::view_t(reinterpret_cast <const uint8_t *> (this->_params.passwordRSA.data()), this->_params.passwordRSA.size()), priv) == nts::keys::error_t::NONE);
-					}
 				}
 				// Если приватный ключ разобран
 				if(imported){
@@ -5107,6 +5203,13 @@ bool awh::Crypto::loadPrivateKeyRSA(string_view path) noexcept {
 	// Возвращаем результат
 	return result;
 }
+/**
+ * @brief Метод сохранения публичного ключа RSA в файл
+ *
+ * @param path путь к файлу для сохранения публичного ключа
+ * @return     результат сохранения ключа
+ *
+ */
 bool awh::Crypto::savePublicKeyRSA(string_view path) const noexcept {
 	// Если объект собран не был
 	if(!this->ready())
@@ -5393,6 +5496,14 @@ bool awh::Crypto::savePublicKeyRSA(string_view path) const noexcept {
 	// Возвращаем результат
 	return result;
 }
+/**
+ * @brief Метод сохранения приватного ключа RSA в файл
+ *
+ * @param path   путь к файлу для сохранения приватного ключа
+ * @param cipher тип шифрования приватного ключа
+ * @return       результат сохранения ключа
+ *
+ */
 bool awh::Crypto::savePrivateKeyRSA(string_view path, const cipher_t cipher) const noexcept {
 	// Если объект собран не был
 	if(!this->ready())
@@ -5548,6 +5659,9 @@ bool awh::Crypto::savePrivateKeyRSA(string_view path, const cipher_t cipher) con
 					// Выходим из метода с признаком отказа
 					return result;
 				}
+				/**
+				 * Для операционной системы MS Windows
+				 */
 				#if defined(_WIN32) || defined(_WIN64)
 					// Имя файла приватного ключа в широкой записи
 					const wstring filename = awh::fmk::convert(path);
@@ -5566,7 +5680,7 @@ bool awh::Crypto::savePrivateKeyRSA(string_view path, const cipher_t cipher) con
 					 * и приватный ключ ложился бы на диск доступным им
 					 */
 					// Сохраняем приватный ключ
-					FILE * file = openPrivateFile(temporary);
+					FILE * file = ::__awh_open_private_file__(temporary);
 					// Если файл открыт удачно
 					if(file != nullptr){
 						// Если файл не может быть записан
@@ -7188,6 +7302,13 @@ bool awh::Crypto::generateKey(const string & name, const signature_t type, const
 	// Выводим признак успешно выполненной работы
 	return outcome;
 }
+/**
+ * @brief Метод получения точной длины подписи
+ *
+ * @param name имя ключа в связке
+ * @return     точная длина подписи в октетах, либо ноль если длина непостоянна
+ *
+ */
 size_t awh::Crypto::length(const string & name) const noexcept {
 	// Если объект собран не был
 	if(!this->ready())
@@ -7242,6 +7363,13 @@ size_t awh::Crypto::length(const string & name) const noexcept {
 	// Выводим отсутствие постоянной длины подписи
 	return 0;
 }
+/**
+ * @brief Метод получения верхнего предела длины подписи
+ *
+ * @param name имя ключа в связке
+ * @return     верхний предел длины подписи в октетах
+ *
+ */
 size_t awh::Crypto::limit(const string & name) const noexcept {
 	// Если объект собран не был
 	if(!this->ready())
@@ -7345,7 +7473,7 @@ string awh::Crypto::getKey(const string & name, const key_type_t type) const noe
 				return result;
 			}
 		// Если выдаче подлежит закрытый ключ
-		} else if(type == key_type_t::PRIVATE){
+		} else if(type == key_type_t::PRIVATE) {
 			// Если пароль защиты закрытого ключа установлен
 			if(!this->_params.passwordRSA.empty()){
 				// Устанавливаем метку записи ENCRYPTED PRIVATE KEY
@@ -7468,7 +7596,7 @@ bool awh::Crypto::setKey(const string & name, const string & key, const key_type
 				// Разбираем запись SubjectPublicKeyInfo
 				imported = (nts::keys::decodeSubjectPublicKeyInfo(nts::view_t(blocks.front().data(), blocks.front().size()), parsed) == nts::keys::error_t::NONE);
 		// Если вводу подлежит закрытый ключ
-		} else if(type == key_type_t::PRIVATE){
+		} else if(type == key_type_t::PRIVATE) {
 			// Если текст PEM по метке PRIVATE KEY разобран
 			if((nts::pem::decode(key, "PRIVATE KEY", blocks) == nts::pem::error_t::NONE) && !blocks.empty()){
 				// Разбираем запись PrivateKeyInfo
@@ -8013,14 +8141,14 @@ bool awh::Crypto::sign(const string & name, const uint8_t * buffer, const size_t
 			 * Если включён режим отладки
 			 */
 			#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("Hash type is inapplicable to the signature kind", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (type), static_cast <uint16_t> (hash)}, log::flag_t::WARNING);
+				// Записываем ошибку в лог
+				log::debug("Hash type is inapplicable to the signature kind", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (type), static_cast <uint16_t> (hash)}, log::flag_t::WARNING);
 			/**
 			 * Если режим отладки не включён
 			 */
 			#else
-			// Записываем ошибку в лог
-			log::print("Hash type is inapplicable to the signature kind", log::flag_t::WARNING);
+				// Записываем ошибку в лог
+				log::print("Hash type is inapplicable to the signature kind", log::flag_t::WARNING);
 			#endif
 			// Выходим из метода
 			return outcome;
@@ -8366,14 +8494,14 @@ bool awh::Crypto::verify(const string & name, const uint8_t * buffer, const size
 			 * Если включён режим отладки
 			 */
 			#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("Hash type is inapplicable to the signature kind", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (type), static_cast <uint16_t> (hash)}, log::flag_t::WARNING);
+				// Записываем ошибку в лог
+				log::debug("Hash type is inapplicable to the signature kind", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (type), static_cast <uint16_t> (hash)}, log::flag_t::WARNING);
 			/**
 			 * Если режим отладки не включён
 			 */
 			#else
-			// Записываем ошибку в лог
-			log::print("Hash type is inapplicable to the signature kind", log::flag_t::WARNING);
+				// Записываем ошибку в лог
+				log::print("Hash type is inapplicable to the signature kind", log::flag_t::WARNING);
 			#endif
 			// Выходим из метода
 			return outcome;
@@ -8552,7 +8680,7 @@ bool awh::Crypto::saveKey(const string & name, const string & filename, const ke
 		 */
 		#if defined(_WIN32) || defined(_WIN64)
 			// Выполняем заведение файла, доступного одному лишь заводящему
-			FILE * file = ((type == key_type_t::PRIVATE) ? openPrivateFile(awh::fmk::convert(temporary)) : ::_wfopen(awh::fmk::convert(temporary).c_str(), L"wb"));
+			FILE * file = ((type == key_type_t::PRIVATE) ? __awh_open_private_file__(awh::fmk::convert(temporary)) : ::_wfopen(awh::fmk::convert(temporary).c_str(), L"wb"));
 		/**
 		 * Для операционных систем семейства POSIX
 		 */
@@ -8856,6 +8984,14 @@ bool awh::Crypto::signInitialize(const string & name, const hash_t hash) noexcep
 	// Выводим признак успешно выполненной работы
 	return outcome;
 }
+/**
+ * @brief Метод подачи порции данных в поток подписи
+ *
+ * @param buffer буфер порции данных
+ * @param size   размер порции данных
+ * @return       признак успешно выполненной работы
+ *
+ */
 bool awh::Crypto::signUpdate(const uint8_t * buffer, const size_t size) noexcept {
 	// Если объект собран не был
 	if(!this->ready())
@@ -8993,7 +9129,7 @@ bool awh::Crypto::signFinalize(vector <uint8_t> & result) noexcept {
 				outcome = true;
 			}
 		// Если подпись вырабатывается ключом RSA
-		} else if(type == signature_t::RSA){
+		} else if(type == signature_t::RSA) {
 			// Схема дополнения подписи RSA
 			nts::sign::scheme_t scheme;
 			// Если схема дополнения подписи вероятностная
@@ -9089,6 +9225,14 @@ bool awh::Crypto::signFinalize(vector <uint8_t> & result) noexcept {
 	// Выводим признак успешно выполненной работы
 	return outcome;
 }
+/**
+ * @brief Метод заведения потока проверки подписи
+ *
+ * @param name имя ключа в связке
+ * @param hash тип хэш-суммы, NONE для схем Ed25519 и ГОСТ Р 34.10-2012
+ * @return     признак успешно выполненной работы
+ *
+ */
 bool awh::Crypto::verifyInitialize(const string & name, const hash_t hash) noexcept {
 	// Если объект собран не был
 	if(!this->ready())
@@ -9196,14 +9340,14 @@ bool awh::Crypto::verifyInitialize(const string & name, const hash_t hash) noexc
 			 * Если включён режим отладки
 			 */
 			#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("Hash type is inapplicable to the signature kind", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (hash)}, log::flag_t::WARNING);
+				// Записываем ошибку в лог
+				log::debug("Hash type is inapplicable to the signature kind", __PRETTY_FUNCTION__, {name, static_cast <uint16_t> (hash)}, log::flag_t::WARNING);
 			/**
 			 * Если режим отладки не включён
 			 */
 			#else
-			// Записываем ошибку в лог
-			log::print("Hash type is inapplicable to the signature kind", log::flag_t::WARNING);
+				// Записываем ошибку в лог
+				log::print("Hash type is inapplicable to the signature kind", log::flag_t::WARNING);
 			#endif
 			// Выходим из метода
 			return outcome;
@@ -9248,6 +9392,14 @@ bool awh::Crypto::verifyInitialize(const string & name, const hash_t hash) noexc
 	// Выводим признак успешно выполненной работы
 	return outcome;
 }
+/**
+ * @brief Метод подачи порции данных в поток проверки подписи
+ *
+ * @param buffer буфер порции данных
+ * @param size   размер порции данных
+ * @return       признак успешно выполненной работы
+ *
+ */
 bool awh::Crypto::verifyUpdate(const uint8_t * buffer, const size_t size) noexcept {
 	// Если объект собран не был
 	if(!this->ready())
@@ -9284,6 +9436,13 @@ bool awh::Crypto::verifyUpdate(const uint8_t * buffer, const size_t size) noexce
 	// Выводим признак успешно выполненной работы
 	return true;
 }
+/**
+ * @brief Метод завершения потока проверки подписи
+ *
+ * @param signature буфер с подписью данных
+ * @return          результат проверки подписи
+ *
+ */
 bool awh::Crypto::verifyFinalize(const vector <uint8_t> & signature) noexcept {
 	// Если объект собран не был
 	if(!this->ready())
@@ -9360,7 +9519,7 @@ bool awh::Crypto::verifyFinalize(const vector <uint8_t> & signature) noexcept {
 				outcome = i->second.gost->check(nts::view_t(alpha, width), nts::view_t(foreign.data(), foreign.size()));
 			}
 		// Если подпись проверяется ключом RSA
-		} else if(type == signature_t::RSA){
+		} else if(type == signature_t::RSA) {
 			// Схема дополнения подписи RSA
 			nts::sign::scheme_t scheme;
 			// Если схема дополнения подписи вероятностная
@@ -9392,7 +9551,7 @@ bool awh::Crypto::verifyFinalize(const vector <uint8_t> & signature) noexcept {
 			// Выполняем проверку подписи по хэш-сумме
 			outcome = i->second.rsa->check(scheme, algorithm, nts::view_t(digest.data(), dlen), nts::view_t(signature.data(), signature.size()));
 		// Если подпись проверяется ключом ECDSA
-		} else if(type == signature_t::ECDSA){
+		} else if(type == signature_t::ECDSA) {
 			// Буфер сырой подписи
 			vector <uint8_t> raw(i->second.ecdsa->size(), 0);
 			// Если запись DER подписи в сырой вид разобрана
@@ -9415,13 +9574,6 @@ bool awh::Crypto::verifyFinalize(const vector <uint8_t> & signature) noexcept {
 	return outcome;
 }
 /**
-
-
-
-
-
-
-
  * @brief Конструктор
  *
  */

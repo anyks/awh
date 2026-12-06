@@ -445,17 +445,17 @@ namespace awh {
 				// Размер контейнера без заголовка
 				const uint64_t rest = (size - HEADER);
 				// Ожидаемый размер таблицы модели в октетах
-				const uint64_t expected = ((raw == 0x01) ? (TABLE_TEXT * sizeof(uint16_t)) : (TABLE * sizeof(uint16_t)));
+				const uint64_t expected = ((raw == 0x01) ? (TABLE * sizeof(uint16_t)) : (TABLE_TEXT * sizeof(uint16_t)));
+				// Число дорожек вывода ключа
+				params.lanes = static_cast <uint32_t> (getNumber((data + OFFSET_LANES), 4));
 				// Память вывода ключа
 				params.memory = static_cast <uint32_t> (getNumber((data + OFFSET_MEMORY), 4));
 				// Число проходов вывода ключа
 				params.passes = static_cast <uint32_t> (getNumber((data + OFFSET_PASSES), 4));
-				// Число дорожек вывода ключа
-				params.lanes = static_cast <uint32_t> (getNumber((data + OFFSET_LANES), 4));
 				// Соль вывода ключа
 				const nts::view_t salt((data + OFFSET_SALT), SALT);
 				// Профиль модели
-				profile = ((raw == 0x01) ? profile_t::TEXT : profile_t::BINARY);
+				profile = ((raw == 0x01) ? profile_t::BINARY : profile_t::TEXT);
 				// Если заголовок цел, а размеры сходятся
 				if(magic && (version == VERSION) && (raw <= 0x01) && (kind == KIND) && (signing <= 0x01) && (length <= static_cast <uint64_t> (SIZE_MAX)) && (table == expected) && (table <= rest) && (field == (rest - table)) && (field == honey::field(static_cast <size_t> (length))) && (field > 0) && allowed(params)){
 					// Признак сошедшейся подписи

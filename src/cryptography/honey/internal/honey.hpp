@@ -36,6 +36,7 @@
 /**
  * Подключаем заголовочный файл проекта
  */
+#include <sys/global.hpp>
 #include <cryptography/honey.hpp>
 
 /**
@@ -205,7 +206,7 @@ namespace awh {
 		static constexpr uint32_t MEMORY_LIMIT = 262144;
 		
 		/**
-		 * @brief Прототип функции проверки допустимости параметров вывода ключа
+		 * @brief Функция проверки допустимости параметров вывода ключа
 		 *
 		 * @param params параметры вывода ключа
 		 * @return       признак того, что параметры допустимы
@@ -213,7 +214,7 @@ namespace awh {
 		 */
 		bool allowed(const params_t & params) noexcept;
 		/**
-		 * @brief Прототип функции получения случайных октетов
+		 * @brief Функция получения случайных октетов
 		 *
 		 * @param data буфер под случайные октеты
 		 * @param size размер буфера в октетах
@@ -222,7 +223,7 @@ namespace awh {
 		 */
 		bool entropy(uint8_t * data, const size_t size) noexcept;
 		/**
-		 * @brief Прототип функции проверки пригодности квантованной статистики модели
+		 * @brief Функция проверки пригодности квантованной статистики модели
 		 *
 		 * @details Статистика приходит из открытого заголовка контейнера, поэтому проверяется не
 		 *          только её размер. У профиля TEXT запрещённые ветви обязаны иметь вероятность
@@ -236,7 +237,7 @@ namespace awh {
 		 */
 		bool valid(const profile_t profile, const vector <uint16_t> & model) noexcept;
 		/**
-		 * @brief Прототип функции обучения модели на корпусе обманки
+		 * @brief Функция обучения модели на корпусе обманки
 		 *
 		 * @param profile профиль модели
 		 * @param data    буфер данных корпуса
@@ -246,7 +247,22 @@ namespace awh {
 		 */
 		bool train(const profile_t profile, const vector <uint8_t> & data, vector <uint16_t> & model) noexcept;
 		/**
-		 * @brief Прототип функции сбора корпуса обманки
+		 * @brief Функция извлечения контейнера из открытого каркаса
+		 *
+		 * @details Разновидность каркаса определяется по магии файла. Голый контейнер каркасом не считается:
+		 *          функция отдаёт признак успеха, пустой буфер и каркас NONE. Битый каркас отвергается
+		 *          до всякой работы с паролем, поэтому отказ одинаков при любом пароле
+		 *
+		 * @param data      буфер данных файла
+		 * @param size      размер файла в октетах
+		 * @param container контейнер, извлечённый из каркаса
+		 * @param frame     разновидность найденного каркаса
+		 * @return          признак того, что файл разобран
+		 *
+		 */
+		bool unwrap(const void * data, const size_t size, vector <uint8_t> & container, frame_t & frame) noexcept;
+		/**
+		 * @brief Функция сбора корпуса обманки
 		 *
 		 * @param profile профиль модели
 		 * @param path    путь к каталогу или файлу корпуса, пустая строка - автогенерация
@@ -257,7 +273,22 @@ namespace awh {
 		 */
 		bool corpus(const profile_t profile, string_view path, vector <uint8_t> & data, uint64_t & binding) noexcept;
 		/**
-		 * @brief Прототип функции покрытия поля гаммой XChaCha20 по ключу из пароля
+		 * @brief Функция упаковки контейнера в открытый каркас
+		 *
+		 * @details Каркас строится только из размера контейнера: одни и те же байты контейнера всегда дают
+		 *          один и тот же файл. Сам контейнер внутри каркаса не меняется, а тип файла раскрывается
+		 *          открыто. Каркас, который не может вместить контейнер, не пишется вовсе
+		 *
+		 * @param frame     разновидность каркаса
+		 * @param container буфер данных контейнера
+		 * @param size      размер контейнера в октетах
+		 * @param output    файл, в который пишется каркас вместе с контейнером
+		 * @return          признак того, что каркас построен
+		 *
+		 */
+		bool wrap(const frame_t frame, const void * container, const size_t size, vector <uint8_t> & output) noexcept;
+		/**
+		 * @brief Функция покрытия поля гаммой XChaCha20 по ключу из пароля
 		 *
 		 * @details Ключ выводится Argon2id, укладывается на склад тайн и затирается в обычной памяти;
 		 *          гамма накладывается по блокам, у каждого из которых своё начальное заполнение из
@@ -275,7 +306,7 @@ namespace awh {
 		 */
 		bool gamma(const params_t & params, const nts::view_t & password, const nts::view_t & salt, uint8_t * data, const size_t size, const size_t offset) noexcept;
 		/**
-		 * @brief Прототип функции чтения контейнера
+		 * @brief Функция чтения контейнера
 		 *
 		 * @param container буфер данных контейнера
 		 * @param size      размер контейнера в октетах
@@ -287,7 +318,7 @@ namespace awh {
 		 */
 		bool read(const void * container, const size_t size, const nts::view_t & password, vector <uint8_t> & payload, const nts::view_t & verify = nts::view_t()) noexcept;
 		/**
-		 * @brief Прототип функции кодирования груза в семя
+		 * @brief Функция кодирования груза в семя
 		 *
 		 * @param profile профиль модели
 		 * @param model   квантованная статистика модели
@@ -300,7 +331,7 @@ namespace awh {
 		 */
 		bool encode(const profile_t profile, const vector <uint16_t> & model, const void * payload, const size_t length, vector <uint8_t> & seed, const size_t limit) noexcept;
 		/**
-		 * @brief Прототип функции декодирования семени в груз
+		 * @brief Функция декодирования семени в груз
 		 *
 		 * @param profile профиль модели
 		 * @param model   квантованная статистика модели
@@ -314,7 +345,7 @@ namespace awh {
 		 */
 		bool decode(const profile_t profile, const vector <uint16_t> & model, const void * seed, const size_t size, const size_t length, const size_t offset, vector <uint8_t> & payload) noexcept;
 		/**
-		 * @brief Прототип функции записи контейнера
+		 * @brief Функция записи контейнера
 		 *
 		 * @param profile   профиль модели
 		 * @param model     квантованная статистика модели

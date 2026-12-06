@@ -13,7 +13,8 @@
  * @site https://anyks.com
  *
  * @brief Пример работы с honey-контейнером — сбор корпуса обманки, обучение модели, запись
- *        контейнера, чтение на верном и неверном пароле, отказ по пределу размера и подпись
+ *        контейнера, чтение на верном и неверном пароле, отказ по пределу размера, подпись
+ *        и упаковка контейнера в каркас файла
  *
  * @copyright Copyright © 2026
  *
@@ -24,6 +25,7 @@
  */
 #include <iomanip>
 #include <iostream>
+#include <string_view>
 
 /**
  * Подключаем заголовочные файлы проекта
@@ -78,9 +80,9 @@ static void print(const string & title, const vector <uint8_t> & data) noexcept 
  * @return      вид пароля
  *
  */
-static nts::view_t viewOf(const string & text) noexcept {
+static string_view viewOf(const string & text) noexcept {
 	// Вид пароля
-	return nts::view_t(reinterpret_cast <const uint8_t *> (text.data()), text.size());
+	return string_view(text.data(), text.size());
 }
 /**
  * @brief Точка входа приложения
@@ -215,13 +217,13 @@ int32_t main(int32_t argc, char * argv[]){
 		// Подписанный контейнер
 		vector <uint8_t> signed_;
 		// Записываем подписанный контейнер
-		if(honey.write(payload.data(), payload.size(), viewOf(right), signed_, honey::CONTAINER_LIMIT, 0, honey::params_t(), nts::view_t(secret, sizeof(secret)))){
+		if(honey.write(payload.data(), payload.size(), viewOf(right), signed_, honey::CONTAINER_LIMIT, 0, honey::params_t(), string_view(reinterpret_cast <const char *> (secret), sizeof(secret)))){
 			// Выводим размер подписанного контейнера
 			cout << "Signed container: " << signed_.size() << " octets" << endl;
 			// Груз чтения подписанного контейнера
 			vector <uint8_t> verified;
 			// Читаем подписанный контейнер на открытом ключе проверки
-			if(honey.read(signed_.data(), signed_.size(), viewOf(right), verified, nts::view_t(key, sizeof(key))))
+			if(honey.read(signed_.data(), signed_.size(), viewOf(right), verified, string_view(reinterpret_cast <const char *> (key), sizeof(key))))
 				// Выводим результат проверки подписи
 				cout << "Signature accepted, shipment matches the original: " << ((verified == payload) ? "Yes" : "No") << endl;
 			// Читаем подписанный контейнер без ключа проверки
@@ -230,6 +232,38 @@ int32_t main(int32_t argc, char * argv[]){
 				cout << "Reading a signed container without a verification key: denied" << endl;
 		}
 	}
+	// Возвращаем пустую строку
+	cout << endl;
+	// Печатаем заголовок вывода каркаса файла
+	cout << " ======== FILE FRAME ======== " << endl;
+	// Контейнер, упакованный в каркас файла JPEG
+	vector <uint8_t> framed;
+	// Записываем контейнер в каркасе файла JPEG
+	if(!honey.write(payload.data(), payload.size(), viewOf(right), framed, honey::CONTAINER_LIMIT, 0, honey::params_t(), string_view(), honey::frame_t::JPEG)){
+		// Выводим сообщение об отказе записи контейнера в каркасе
+		cout << "Failed to write the container in the file frame" << endl;
+		// Возвращаем код отказа
+		return EXIT_FAILURE;
+	}
+	// Выводим размер файла с каркасом и размер контейнера внутри него
+	cout << "JPEG file with a container inside: " << framed.size() << " octets, container: " << container.size() << " octets" << endl;
+	// Груз чтения из каркаса на верном пароле
+	vector <uint8_t> framedBack;
+	// Читаем контейнер из каркаса на верном пароле
+	if(!honey.read(framed.data(), framed.size(), viewOf(right), framedBack)){
+		// Выводим сообщение об отказе чтения контейнера из каркаса
+		cout << "Could not read the container from the file frame" << endl;
+		// Возвращаем код отказа
+		return EXIT_FAILURE;
+	}
+	// Выводим результат сравнения груза из каркаса с исходным
+	cout << "The shipment from the file frame matched the original: " << ((framedBack == payload) ? "Yes" : "No") << endl;
+	// Вывод чтения из каркаса на неверном пароле
+	vector <uint8_t> framedDecoy;
+	// Читаем контейнер из каркаса на неверном пароле
+	if(honey.read(framed.data(), framed.size(), viewOf(wrong), framedDecoy))
+		// Выводим длину вывода на неверном пароле
+		cout << "Output length for an incorrect password: " << framedDecoy.size() << " octets" << endl;
 	// Возвращаем пустую строку
 	cout << endl;
 	// Возвращаем результат

@@ -152,6 +152,12 @@ if (CMAKE_BOOSTING_NET)
     message(STATUS "Build with NET boosting: YES\n")
 endif (CMAKE_BOOSTING_NET)
 
+# Если активирован флаг подъёма предела закреплённой памяти склада
+if (CMAKE_BOOSTING_VAULT)
+    add_compile_definitions(AWH_BOOSTING_VAULT)
+    message(STATUS "Build with VAULT boosting: YES\n")
+endif (CMAKE_BOOSTING_VAULT)
+
 # Сборка с установкой количества доступных файловых дескрипторов (по умолчанию: 131072)
 if (CMAKE_MAX_COUNT_FDS)
     add_compile_definitions(AWH_MAX_COUNT_FDS=${CMAKE_MAX_COUNT_FDS})
@@ -722,6 +728,13 @@ elseif (${CMAKE_SYSTEM_NAME} STREQUAL "FreeBSD" OR ${CMAKE_SYSTEM_NAME} STREQUAL
 else()
     SET(AWH_PARAMS "-Wno-unknown-attributes")
 endif()
+
+# Если сборка идёт под DragonFly с подъёмом предела закреплённой памяти склада
+if (CMAKE_BOOSTING_VAULT AND "${CMAKE_SYSTEM_NAME}" STREQUAL "DragonFly")
+    # Подключаем библиотеку доступа к памяти ядра: предел закреплённых страниц
+    # DragonFly не выставлен ни sysctl, ни tunable, и поднимается лишь записью в ядро
+    SET(AWH_PARAMS "${AWH_PARAMS} -lkvm")
+endif (CMAKE_BOOSTING_VAULT AND "${CMAKE_SYSTEM_NAME}" STREQUAL "DragonFly")
 
 ##
  # Флаги оснастки MSVC заводятся порознь: написание у неё своё («/O2» вместо «-O3»), и
@@ -1496,6 +1509,7 @@ SET(SOURCE_FILES
     "${CMAKE_SOURCE_DIR}/src/cryptography/honey/coder.cpp"
     "${CMAKE_SOURCE_DIR}/src/cryptography/honey/crypto.cpp"
     "${CMAKE_SOURCE_DIR}/src/cryptography/honey/container.cpp"
+    "${CMAKE_SOURCE_DIR}/src/cryptography/honey/frame.cpp"
     "${CMAKE_SOURCE_DIR}/src/unit/fs.cpp"
     "${CMAKE_SOURCE_DIR}/src/unit/dns.cpp"
     "${CMAKE_SOURCE_DIR}/src/unit/ntp.cpp"

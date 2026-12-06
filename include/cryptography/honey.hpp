@@ -104,6 +104,34 @@ namespace awh {
 			TEXT   = 0x00, // Профиль текстовых данных
 			BINARY = 0x01  // Профиль двоичных данных
 		};
+		/**
+		 * \~russian
+		 * @brief Разновидность открытого каркаса вокруг контейнера
+		 *
+		 * @details Каркас - это синтаксически верная оболочка файла известного типа, внутри которой лежит
+		 *          сам контейнер. Тип файла раскрывается открыто: по магии каркаса видно, что это JPEG, MP3,
+		 *          PE либо ELF, и скрыть тип каркас не берётся. Байты каркаса зависят только от размера
+		 *          контейнера, сам контейнер внутри каркаса не меняется. Каркас NONE означает голый
+		 *          контейнер без оболочки.
+		 *
+		 * \~english
+		 * @brief Kind of the open frame around the container
+		 *
+		 * @details The frame is a syntactically valid shell of a file of a known type, inside which the container itself lies.
+		 *          The type of the file is disclosed openly: by the magic of the frame it is visible that this is JPEG, MP3,
+		 *          PE or ELF, and the frame does not undertake to hide the type. The bytes of the frame depend only on the size
+		 *          of the container, the container itself inside the frame does not change. The frame NONE means a bare
+		 *          container without a shell.
+		 *
+		 * \~
+		 */
+		enum class frame_t : uint8_t {
+			NONE = 0x00, // Голый контейнер без каркаса
+			JPEG = 0x01, // Каркас файла JPEG
+			MP3  = 0x02, // Каркас файла MP3
+			PE   = 0x03, // Каркас исполняемого файла PE
+			ELF  = 0x04  // Каркас исполняемого файла ELF
+		};
 
 		/**
 		 * \~russian
@@ -111,14 +139,14 @@ namespace awh {
 		 *
 		 * @details Хвост дописывается за кодом и декодером не читается. Он нужен затем,
 		 *          чтобы семя не заканчивалось ровно там, где кончается код: каноническое
-		 *          завершение запрещено, а длина семени не должна выдавать границу кода
+		 *          завершение запрещено, а длина семени не должна выдавать границу кода.
 		 *
 		 * \~english
 		 * @brief Size of the random tail of the seed in octets
 		 *
 		 * @details The tail is appended after the code and is not read by the decoder. It is needed so that
 		 *          the seed does not end exactly where the code ends: the canonical completion is prohibited,
-		 *          and the length of the seed must not give away the border of the code
+		 *          and the length of the seed must not give away the border of the code.
 		 *
 		 * \~
 		 */
@@ -129,14 +157,14 @@ namespace awh {
 		 *
 		 * @details Корпус собирается в память целиком, поэтому его объём ограничен. Файлы
 		 *          берутся в отсортированном порядке, и при достижении предела сбор останавливается:
-		 *          один и тот же каталог всегда даёт один и тот же корпус и один и тот же хэш привязки
+		 *          один и тот же каталог всегда даёт один и тот же корпус и один и тот же хэш привязки.
 		 *
 		 * \~english
 		 * @brief Limit volume of the decoy corpus in octets
 		 *
 		 * @details The corpus is collected into the memory entirely, therefore its volume is limited. The files
 		 *          are taken in the sorted order, and upon reaching the limit the collection stops: the very same
-		 *          directory always gives the very same corpus and the very same binding hash
+		 *          directory always gives the very same corpus and the very same binding hash.
 		 *
 		 * \~
 		 */
@@ -147,14 +175,14 @@ namespace awh {
 		 *
 		 * @details Предел задаёт пользователь, а умолчание равно пределу корпуса обманки: статистика
 		 *          обманки набирается на том же объёме, который потом кодируется. Усечения нет:
-		 *          контейнер, который в предел не помещается, не пишется вовсе
+		 *          контейнер, который в предел не помещается, не пишется вовсе.
 		 *
 		 * \~english
 		 * @brief Limit size of the container in octets by default
 		 *
 		 * @details The limit is set by the user, and the default is equal to the limit of the decoy corpus: the statistics
 		 *          of the decoy is collected on the same volume which is encoded afterwards. There is no truncation:
-		 *          a container which does not fit into the limit is not written at all
+		 *          a container which does not fit into the limit is not written at all.
 		 *
 		 * \~
 		 */
@@ -188,7 +216,7 @@ namespace awh {
 		 *          пишутся в открытый заголовок контейнера и читаются оттуда. Память задаётся в
 		 *          кибибайтах и обязана быть не меньше 8·lanes; проходов и дорожек - не меньше одной.
 		 *          Верхние границы у модуля свои: контейнер, который просит больше, отвергается
-		 *          одинаково при любом пароле, иначе чтение стало бы отказом в обслуживании
+		 *          одинаково при любом пароле, иначе чтение стало бы отказом в обслуживании.
 		 *
 		 * \~english
 		 * @brief Parameters of the derivation of a key from a password
@@ -197,7 +225,7 @@ namespace awh {
 		 *          are written into the open header of the container and are read from there. The memory is set in
 		 *          kibibytes and must be at least 8·lanes; the passes and the lanes - at least one.
 		 *          The upper bounds of the module are its own: a container which asks for more is rejected
-		 *          equally at any password, otherwise the reading would become a denial of service
+		 *          equally at any password, otherwise the reading would become a denial of service.
 		 *
 		 * \~
 		 */
@@ -558,7 +586,9 @@ namespace awh {
 			 *          ключа, выводит ключ из пароля и покрывает поле семени гаммой. Неверный пароль даёт
 			 *          вывод, а не отказ: профиль и длина вывода одинаковы при любом пароле. Отказ возможен
 			 *          лишь на битом заголовке, на подписи, на параметрах вывода ключа сверх границ модуля
-			 *          и при нехватке памяти - и он одинаков при любом пароле.
+			 *          и при нехватке памяти - и он одинаков при любом пароле. Каркас вокруг контейнера
+			 *          определяется по магии файла и снимается до чтения: битый каркас даёт тот же отказ,
+			 *          что и битый заголовок, и от пароля он не зависит.
 			 *
 			 * @param container буфер данных контейнера
 			 * @param size      размер контейнера в октетах
@@ -574,7 +604,9 @@ namespace awh {
 			 *          of the key, derives the key from the password and covers the field of the seed with the gamma. A wrong password gives
 			 *          an output, and not a refusal: the profile and the length of the output are the same at any password. A refusal is possible
 			 *          only on a broken header, on the signature, on the parameters of the key derivation beyond the bounds of the module
-			 *          and at a lack of memory - and it is the same at any password.
+			 *          and at a lack of memory - and it is the same at any password. The frame around the container
+			 *          is determined by the magic of the file and is removed before the reading: a broken frame gives the same refusal
+			 *          as a broken header, and it does not depend on the password.
 			 *
 			 * @param container buffer of the container data
 			 * @param size      size of the container in octets
@@ -585,7 +617,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			bool read(const void * container, const size_t size, const nts::view_t & password, vector <uint8_t> & payload, const nts::view_t & verify = nts::view_t()) noexcept;
+			bool read(const void * container, const size_t size, const string_view password, vector <uint8_t> & payload, const string_view verify = string_view()) noexcept;
 			/**
 			 * \~russian
 			 * @brief Метод записи контейнера
@@ -595,7 +627,8 @@ namespace awh {
 			 *          берётся случайной внутри записи, поэтому две записи одного груза дают разные
 			 *          контейнеры. Поле семени имеет размер, зависящий только от длины груза, а остаток
 			 *          заполняется случайностью. Контейнер, который не помещается в предел, не пишется
-			 *          вовсе: усечённого контейнера не бывает.
+			 *          вовсе: усечённого контейнера не бывает. Предел относится к итоговому файлу вместе
+			 *          с каркасом.
 			 *
 			 * @param payload   буфер данных груза
 			 * @param length    размер груза в октетах
@@ -605,6 +638,7 @@ namespace awh {
 			 * @param policy    поля политики: криптографией не обеспечены и на вывод не влияют
 			 * @param params    параметры вывода ключа из пароля
 			 * @param secret    закрытый ключ подписи Ed25519 в 32 октета либо пустой вид
+			 * @param frame     разновидность открытого каркаса вокруг контейнера
 			 * @return          признак того, что контейнер записан
 			 *
 			 * \~english
@@ -615,7 +649,7 @@ namespace awh {
 			 *          is taken random inside the writing, therefore two writings of one payload give different
 			 *          containers. The field of the seed has a size depending only on the length of the payload, and the rest
 			 *          is filled with randomness. A container which does not fit into the limit is not written
-			 *          at all: there is no truncated container.
+			 *          at all: there is no truncated container. The limit applies to the resulting file together with the frame.
 			 *
 			 * @param payload   buffer of the payload data
 			 * @param length    size of the payload in octets
@@ -625,11 +659,12 @@ namespace awh {
 			 * @param policy    policy fields: not provided by the cryptography and not influencing the output
 			 * @param params    parameters of the derivation of a key from a password
 			 * @param secret    secret key of the Ed25519 signature in 32 octets or an empty view
+			 * @param frame     kind of the open frame around the container
 			 * @return          sign that the container is written
 			 *
 			 * \~
 			 */
-			bool write(const void * payload, const size_t length, const nts::view_t & password, vector <uint8_t> & container, const size_t limit = honey::CONTAINER_LIMIT, const uint32_t policy = 0, const honey::params_t & params = honey::params_t(), const nts::view_t & secret = nts::view_t()) noexcept;
+			bool write(const void * payload, const size_t length, const string_view password, vector <uint8_t> & container, const size_t limit = honey::CONTAINER_LIMIT, const uint32_t policy = 0, const honey::params_t & params = honey::params_t(), const string_view secret = string_view(), const honey::frame_t frame = honey::frame_t::NONE) noexcept;
 		public:
 			/**
 			 * \~russian
