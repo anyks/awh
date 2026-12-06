@@ -132,6 +132,11 @@ static nts::view_t viewOf(const std::string & text) {
 /**
  * @brief Функция получения копии контейнера с изменённым октетом
  *
+ * @details Если октет уже равен заданному значению, запись была бы пустой мутацией: контейнер
+ *          не меняется, и проверка приняла бы исходный контейнер за изменённый. Поля соли и
+ *          подписи случайны, поэтому совпадение там возможно - в таком случае пишется соседнее
+ *          значение, у которого переключён младший разряд
+ *
  * @param container контейнер, копию которого берём
  * @param offset    смещение изменяемого октета
  * @param value     новое значение октета
@@ -141,8 +146,10 @@ static nts::view_t viewOf(const std::string & text) {
 static std::vector <uint8_t> mutated(const std::vector <uint8_t> & container, const size_t offset, const uint8_t value) {
 	// Копия контейнера
 	std::vector <uint8_t> copy = container;
+	// Значение, которое пишется в октет: пустая мутация недопустима
+	const uint8_t fresh = ((container[offset] == value) ? static_cast <uint8_t> (value ^ 0x01) : value);
 	// Правим октет копии контейнера
-	copy[offset] = value;
+	copy[offset] = fresh;
 	// Выводим копию контейнера
 	return copy;
 }
