@@ -37031,35 +37031,68 @@ TEST_F(IoFixture, IoSoakPlateauTest){
 		if(id <= 0)
 			// Выводим отказ заведения
 			return 0;
+		/**
+		 * @brief Функция сноса незавершённого события клиента
+		 *
+		 * @details Отказ на любом шаге после заведения события обязан снести его:
+		 *          движок по договору оставляет узел живым при отказе подключения,
+		 *          а вызывающая сторона владеет сносом. Без сноса отказной оборот
+		 *          короткоживущего клиента оставляет узел и описатель навсегда -
+		 *          на OpenBSD случайный выбор эфемерного порта даёт редкие отказы
+		 *          «Address already in use», и выдержка копит их часами
+		 *
+		 */
+		auto drop = [id]() noexcept -> void {
+			// Сносим событие клиента, не дошедшее до обмена
+			awh::engine::io::destroy(id);
+		};
 		// Устанавливаем опции события клиента
-		if(!awh::engine::options::set(id, awh::event::options::NO_SIGILL | awh::event::options::NO_SIGPIPE | awh::event::options::REUSE_ADDR | awh::event::options::NO_IO_BLOCK | awh::event::options::CLOSE_ON_EXEC))
+		if(!awh::engine::options::set(id, awh::event::options::NO_SIGILL | awh::event::options::NO_SIGPIPE | awh::event::options::REUSE_ADDR | awh::event::options::NO_IO_BLOCK | awh::event::options::CLOSE_ON_EXEC)){
+			// Сносим незавершённое событие клиента
+			drop();
 			// Выводим отказ заведения
 			return 0;
+		}
 		// Устанавливаем адрес цели события клиента
-		if(!awh::engine::target::set(id, "127.0.0.1"))
+		if(!awh::engine::target::set(id, "127.0.0.1")){
+			// Сносим незавершённое событие клиента
+			drop();
 			// Выводим отказ заведения
 			return 0;
+		}
 		// Устанавливаем порт цели события клиента
-		if(!awh::engine::target::port::set(id, listenPort))
+		if(!awh::engine::target::port::set(id, listenPort)){
+			// Сносим незавершённое событие клиента
+			drop();
 			// Выводим отказ заведения
 			return 0;
+		}
 		// Устанавливаем функцию обратного вызова на чтение из события
 		awh::engine::io::on(id, static_cast <awh::engine::callback::read_t> ([&echoes]([[maybe_unused]] const awh::event::id_t eid, [[maybe_unused]] const uint8_t * data, [[maybe_unused]] const size_t size) noexcept -> void {
 			// Подсчитываем полученный отклик
 			echoes++;
 		}));
 		// Фиксируем настройки события клиента
-		if(!awh::engine::io::commit(id))
+		if(!awh::engine::io::commit(id)){
+			// Сносим незавершённое событие клиента
+			drop();
 			// Выводим отказ заведения
 			return 0;
+		}
 		// Подключаемся к серверу
-		if(!awh::engine::io::connect(id))
+		if(!awh::engine::io::connect(id)){
+			// Сносим незавершённое событие клиента
+			drop();
 			// Выводим отказ заведения
 			return 0;
+		}
 		// Запускаем событие клиента
-		if(!awh::engine::io::launch(id))
+		if(!awh::engine::io::launch(id)){
+			// Сносим незавершённое событие клиента
+			drop();
 			// Выводим отказ заведения
 			return 0;
+		}
 		// Выводим идентификатор заведённого клиента
 		return id;
 	};

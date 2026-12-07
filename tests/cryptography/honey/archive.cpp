@@ -857,3 +857,188 @@ TEST(HoneyArchive, EmptyArchiveRoundTrip){
 	// Содержимого быть не должно
 	EXPECT_TRUE(back.empty());
 }
+/**
+ * @brief Функция чтения беззнакового числа из октетов архива
+ *
+ * @param data   буфер чтения
+ * @param offset смещение числа в буфере
+ * @param size   размер числа в октетах
+ * @return       прочитанное число
+ *
+ */
+static uint64_t numberOf(const std::vector <uint8_t> & data, const size_t offset, const size_t size){
+	// Прочитанное число
+	uint64_t result = 0;
+	/**
+	 * Перебираем октеты числа от младшего к старшему
+	 */
+	for(size_t i = 0; i < size; i++)
+		// Дописываем очередной октет в число
+		result |= (static_cast <uint64_t> (data[offset + i]) << (i * 8));
+	// Выводим прочитанное число
+	return result;
+}
+/**
+ * @brief Функция записи беззнакового числа в октеты архива
+ *
+ * @param data   буфер записи
+ * @param offset смещение числа в буфере
+ * @param value  записываемое число
+ * @param size   размер числа в октетах
+ *
+ */
+static void numberTo(std::vector <uint8_t> & data, const size_t offset, const uint64_t value, const size_t size){
+	/**
+	 * Перебираем октеты числа от младшего к старшему
+	 */
+	for(size_t i = 0; i < size; i++)
+		// Записываем очередной октет числа
+		data[offset + i] = static_cast <uint8_t> ((value >> (i * 8)) & 0xFF);
+}
+/**
+ * @brief Проверка враждебного индекса архива
+ *
+ * @details Индекс приходит от постороннего: запись, у которой число чанков не совпадает с размером
+ *          содержимого, настоящей не считается — архив отдаёт обманку и за пределы поля чанков не
+ *          выходит. Отказа при этом нет: по отказу пароль проверить нельзя
+ *
+ */
+TEST(HoneyArchive, HostileIndexIsNotAccepted){
+	// Модель имён
+	const awh::honey::model_t names = ::namesModelOf();
+	// Модель содержимого
+	const awh::honey::model_t content = ::contentModelOf();
+	// Параметры вывода ключа
+	const awh::honey::params_t params(8, 1, 1);
+	// Пароль архива
+	const std::string password = "пароль архива";
+	// Вид пароля архива
+	const nts::view_t view(reinterpret_cast <const uint8_t *> (password.data()), password.size());
+	// Записи индекса архива
+	std::vector <awh::honey::entry_t> entries;
+	// Содержимое файлов архива
+	std::vector <std::vector <uint8_t>> contents;
+	// Файл архива
+	entries.push_back(::entryOf(1, false, "файл.bin"));
+	// Содержимое файла архива
+	contents.push_back(std::vector <uint8_t> (10, 0x55));
+	// Размер содержимого записи
+	entries[0].size = contents[0].size();
+	// Число чанков содержимого записи
+	entries[0].chunks = awh::honey::chunks(contents[0].size());
+	// Буфер собранного архива
+	std::vector <uint8_t> archive;
+	// Собираем архив
+	ASSERT_TRUE(awh::honey::pack(names, content, entries, contents, params, view, archive, awh::honey::CONTAINER_LIMIT, 0));
+	// Размер поля индекса собранного архива
+	const size_t indexField = static_cast <size_t> (::numberOf(archive, awh::honey::OFFSET_ARCHIVE_INDEX, 8));
+	// Суммарный размер полей чанков собранного архива
+	const size_t chunkField = static_cast <size_t> (::numberOf(archive, awh::honey::OFFSET_ARCHIVE_CHUNKS, 8));
+	// Размер таблиц моделей собранного архива
+	const size_t tables = (archive.size() - awh::honey::ARCHIVE_HEADER - indexField - chunkField);
+	// Враждебные записи индекса архива
+	std::vector <awh::honey::entry_t> hostile;
+	// Враждебная запись индекса архива
+	hostile.push_back(::entryOf(1, false, "hostile.bin"));
+	// Размер содержимого враждебной записи совпадает с настоящим
+	hostile[0].size = contents[0].size();
+	// Число чанков враждебной записи размер содержимого превышает
+	hostile[0].chunks = 0xFFFFFFFF;
+	// Сериализованный враждебный индекс архива
+	std::vector <uint8_t> data;
+	// Сериализуем враждебный индекс архива
+	ASSERT_TRUE(awh::honey::index(hostile, data));
+	// Поле семени враждебного индекса архива
+	std::vector <uint8_t> seed;
+	// Кодируем враждебный индекс архива
+	ASSERT_TRUE(awh::honey::encode(awh::honey::profile_t::TEXT, names, data.data(), data.size(), seed, awh::honey::CONTAINER_LIMIT));
+	// Размер поля семени враждебного индекса архива
+	const size_t hostileField = awh::honey::field(data.size());
+	// Семя враждебного индекса обязано поместиться в поле
+	ASSERT_LE(seed.size(), hostileField);
+	// Дополняем поле семени враждебного индекса до размера поля
+	seed.resize(hostileField, 0x00);
+	// Вид соли вывода ключа
+	const nts::view_t saltView((archive.data() + awh::honey::OFFSET_ARCHIVE_SALT), awh::honey::SALT);
+	// Открываем сессию архива
+	ASSERT_TRUE(awh::honey::sessionOpen(params, view, saltView));
+	// Кроем поле семени враждебного индекса ключом архива
+	ASSERT_TRUE(awh::honey::sessionCover(seed.data(), seed.size(), 0));
+	// Закрываем сессию архива
+	awh::honey::sessionClose();
+	// Буфер враждебного архива
+	std::vector <uint8_t> forged;
+	// Переносим заголовок собранного архива
+	forged.assign(archive.begin(), (archive.begin() + awh::honey::ARCHIVE_HEADER));
+	// Переносим таблицы моделей собранного архива
+	forged.insert(forged.end(), (archive.begin() + awh::honey::ARCHIVE_HEADER), (archive.begin() + awh::honey::ARCHIVE_HEADER + tables));
+	// Дописываем поле семени враждебного индекса
+	forged.insert(forged.end(), seed.begin(), seed.end());
+	// Дописываем поля чанков собранного архива
+	forged.insert(forged.end(), (archive.end() - chunkField), archive.end());
+	// Записываем размер поля индекса враждебного архива
+	::numberTo(forged, awh::honey::OFFSET_ARCHIVE_INDEX, hostileField, 8);
+	// Разобранные записи индекса архива
+	std::vector <awh::honey::entry_t> parsed;
+	// Разобранное содержимое файлов архива
+	std::vector <std::vector <uint8_t>> back;
+	// Разбираем враждебный архив
+	ASSERT_TRUE(awh::honey::unpack(forged.data(), forged.size(), view, parsed, back));
+	// Число записей обманки обязано совпасть с числом записей архива
+	ASSERT_EQ(parsed.size(), entries.size());
+	// Враждебный индекс настоящим считаться не должен
+	EXPECT_NE(parsed[0].name, hostile[0].name);
+}
+/**
+ * @brief Проверка отказа по пределу числа записей архива
+ *
+ * @details Число записей приходит из заголовка от постороннего и проверяется до вывода ключа:
+ *          отказ одинаков при любом пароле
+ *
+ */
+TEST(HoneyArchive, TooManyEntriesAreRefused){
+	// Модель имён
+	const awh::honey::model_t names = ::namesModelOf();
+	// Модель содержимого
+	const awh::honey::model_t content = ::contentModelOf();
+	// Параметры вывода ключа
+	const awh::honey::params_t params(8, 1, 1);
+	// Верный пароль архива
+	const std::string right = "верный пароль";
+	// Неверный пароль архива
+	const std::string wrong = "чужой пароль";
+	// Вид верного пароля
+	const nts::view_t rightView(reinterpret_cast <const uint8_t *> (right.data()), right.size());
+	// Вид неверного пароля
+	const nts::view_t wrongView(reinterpret_cast <const uint8_t *> (wrong.data()), wrong.size());
+	// Записи индекса архива
+	std::vector <awh::honey::entry_t> entries;
+	// Содержимое файлов архива
+	std::vector <std::vector <uint8_t>> contents;
+	// Файл архива
+	entries.push_back(::entryOf(1, false, "файл.bin"));
+	// Содержимое файла архива
+	contents.push_back(std::vector <uint8_t> (2048, 0x66));
+	// Размер содержимого записи
+	entries[0].size = contents[0].size();
+	// Число чанков содержимого записи
+	entries[0].chunks = awh::honey::chunks(contents[0].size());
+	// Буфер собранного архива
+	std::vector <uint8_t> archive;
+	// Собираем архив
+	ASSERT_TRUE(awh::honey::pack(names, content, entries, contents, params, rightView, archive, awh::honey::CONTAINER_LIMIT, 0));
+	// Архив с числом записей сверх предела
+	std::vector <uint8_t> hostile = archive;
+	// Записываем число записей сверх предела архива
+	::numberTo(hostile, awh::honey::OFFSET_ARCHIVE_ENTRIES, awh::honey::ARCHIVE_FILES, 8);
+	// Разобранные записи индекса архива
+	std::vector <awh::honey::entry_t> parsed;
+	// Разобранное содержимое файлов архива
+	std::vector <std::vector <uint8_t>> back;
+	// На верном пароле архив с числом записей сверх предела обязан быть отвергнут
+	EXPECT_FALSE(awh::honey::unpack(hostile.data(), hostile.size(), rightView, parsed, back));
+	// На неверном пароле отказ обязан быть тем же
+	EXPECT_FALSE(awh::honey::unpack(hostile.data(), hostile.size(), wrongView, parsed, back));
+	// Собранный архив обязан читаться
+	EXPECT_TRUE(awh::honey::unpack(archive.data(), archive.size(), rightView, parsed, back));
+}

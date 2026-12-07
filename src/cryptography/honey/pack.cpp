@@ -309,6 +309,10 @@ namespace awh {
 					return false;
 				// Число записей индекса
 				const uint64_t count = getNumber((data + OFFSET_ARCHIVE_ENTRIES), 8);
+				// Если число записей индекса превышает предел архива
+				if(count >= ARCHIVE_FILES)
+					// Разобрать архив нельзя
+					return false;
 				// Размер поля семени индекса
 				const uint64_t indexField = getNumber((data + OFFSET_ARCHIVE_INDEX), 8);
 				// Суммарный размер полей чанков
@@ -374,18 +378,33 @@ namespace awh {
 				if(covered && decode(static_cast <profile_t> (namesProfile), names, indexSeed.data(), indexSeed.size(), static_cast <size_t> (indexLength), 0, indexData))
 					// Индекс считается настоящим, если разобрался и число записей сошлось
 					real = parse(indexData, entries) && (entries.size() == count);
-				// Если индекс настоящий, проверяем сумму полей чанков
+				// Если индекс настоящий, проверяем записи индекса и сумму полей чанков
 				if(real){
 					// Сумма полей чанков записей
 					uint64_t sum = 0;
+					// Признак согласованности записей индекса
+					bool consistent = true;
 					/**
 					 * Перебираем записи индекса архива
 					 */
-					for(const entry_t & entry : entries)
-						// Дополняем сумму областью полей чанков записи
-						sum += ((entry.directory ? 0 : regionOf(entry.size)));
-					// Если сумма полей чанков не совпала с заголовком
-					if(sum != chunkField)
+					for(const entry_t & entry : entries){
+						// Если запись каталог
+						if(entry.directory){
+							// У каталога чанков содержимого быть не должно
+							if(entry.chunks != 0)
+								// Записи индекса не согласованы
+								consistent = false;
+						// Иначе если число чанков не совпало с размером содержимого либо не помещается в поле чанков
+						} else if((entry.chunks != chunks(entry.size)) || (entry.chunks > (chunkField / FIELD)))
+							// Записи индекса не согласованы
+							consistent = false;
+						// Иначе запись файла согласована
+						else
+							// Дополняем сумму областью полей чанков записи
+							sum += regionOf(entry.size);
+					}
+					// Если записи индекса не согласованы либо сумма полей чанков не совпала с заголовком
+					if(!consistent || (sum != chunkField))
 						// Индекс настоящим не считается
 						real = false;
 				}
