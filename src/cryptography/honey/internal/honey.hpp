@@ -204,7 +204,149 @@ namespace awh {
 		 *
 		 */
 		static constexpr uint32_t MEMORY_LIMIT = 262144;
-		
+
+		/**
+		 * @brief Размер чанка содержимого архива
+		 *
+		 */
+		static constexpr size_t CHUNK = 0x10000;
+		/**
+		 * @brief Длина заголовка архива
+		 *
+		 */
+		static constexpr size_t ARCHIVE_HEADER = 0x88;
+		/**
+		 * @brief Издание архива
+		 *
+		 */
+		static constexpr uint8_t ARCHIVE_VERSION = 0x01;
+		/**
+		 * @brief Смещение магии архива
+		 *
+		 */
+		static constexpr size_t OFFSET_ARCHIVE_MAGIC = 0x00;
+		/**
+		 * @brief Смещение издания архива
+		 *
+		 */
+		static constexpr size_t OFFSET_ARCHIVE_VERSION = 0x0A;
+		/**
+		 * @brief Смещение профиля модели имён
+		 *
+		 */
+		static constexpr size_t OFFSET_ARCHIVE_NAMES = 0x0B;
+		/**
+		 * @brief Смещение профиля модели содержимого
+		 *
+		 */
+		static constexpr size_t OFFSET_ARCHIVE_CONTENT = 0x0C;
+		/**
+		 * @brief Смещение признака подписи
+		 *
+		 */
+		static constexpr size_t OFFSET_ARCHIVE_SIGNED = 0x0D;
+		/**
+		 * @brief Смещение полей политики
+		 *
+		 */
+		static constexpr size_t OFFSET_ARCHIVE_POLICY = 0x10;
+		/**
+		 * @brief Смещение памяти вывода ключа
+		 *
+		 */
+		static constexpr size_t OFFSET_ARCHIVE_MEMORY = 0x14;
+		/**
+		 * @brief Смещение числа проходов вывода ключа
+		 *
+		 */
+		static constexpr size_t OFFSET_ARCHIVE_PASSES = 0x18;
+		/**
+		 * @brief Смещение числа дорожек вывода ключа
+		 *
+		 */
+		static constexpr size_t OFFSET_ARCHIVE_LANES = 0x1C;
+		/**
+		 * @brief Смещение соли вывода ключа
+		 *
+		 */
+		static constexpr size_t OFFSET_ARCHIVE_SALT = 0x20;
+		/**
+		 * @brief Смещение числа записей индекса
+		 *
+		 */
+		static constexpr size_t OFFSET_ARCHIVE_ENTRIES = 0x30;
+		/**
+		 * @brief Смещение размера поля индекса
+		 *
+		 */
+		static constexpr size_t OFFSET_ARCHIVE_INDEX = 0x38;
+		/**
+		 * @brief Смещение суммарного размера полей чанков
+		 *
+		 */
+		static constexpr size_t OFFSET_ARCHIVE_CHUNKS = 0x40;
+		/**
+		 * @brief Смещение подписи архива
+		 *
+		 */
+		static constexpr size_t OFFSET_ARCHIVE_SIGNATURE = 0x48;
+		/**
+		 * @brief Магия архива
+		 *
+		 */
+		static constexpr char ARCHIVE_MAGIC[] = "A-HONEY";
+
+		/**
+		 * @brief Структура записи индекса архива
+		 *
+		 * @details Индекс архива несёт имена записей, дерево каталогов и метаданные. Имена
+		 *          файлов и каталогов утечкой не являются только когда индекс скрыт, поэтому
+		 *          он кодируется honey-моделью имён, а не лежит открыто.
+		 *
+		 */
+		typedef struct Entry {
+			// Признак каталога
+			bool directory;
+			// Права доступа записи
+			uint32_t mode;
+			// Размер содержимого файла в октетах
+			uint64_t size;
+			// Время изменения записи
+			uint64_t mtime;
+			// Число чанков содержимого файла
+			uint64_t chunks;
+			// Порядковый номер записи в архиве: по нему выводится ключ файла
+			uint64_t ordinal;
+			// Имя записи относительно корня архива
+			string name;
+			// Имя владельца записи
+			string user;
+			// Имя группы владельца записи
+			string group;
+			// Расширенные атрибуты записи
+			vector <pair <string, string>> xattrs;
+			/**
+			 * @brief Конструктор
+			 *
+			 */
+			explicit Entry() noexcept;
+		} entry_t;
+
+		/**
+		 * @brief Функция закрытия сессии архива
+		 *
+		 * @details Ключ архива снимается со склада тайн: после закрытия сессии покрытие невозможно
+		 *
+		 */
+		void sessionClose() noexcept;
+		/**
+		 * @brief Функция получения числа чанков содержимого файла
+		 *
+		 * @param size размер содержимого файла в октетах
+		 * @return     число чанков содержимого файла
+		 *
+		 */
+		uint64_t chunks(const uint64_t size) noexcept;
 		/**
 		 * @brief Функция проверки допустимости параметров вывода ключа
 		 *
@@ -237,6 +379,52 @@ namespace awh {
 		 */
 		bool valid(const profile_t profile, const vector <uint16_t> & model) noexcept;
 		/**
+		 * @brief Функция разбора индекса архива
+		 *
+		 * @param data    буфер сериализованного индекса
+		 * @param entries записи индекса архива
+		 * @return        признак того, что индекс разобран
+		 *
+		 */
+		bool parse(const vector <uint8_t> & data, vector <entry_t> & entries) noexcept;
+		/**
+		 * @brief Функция сериализации индекса архива
+		 *
+		 * @details Индекс пишется текстом в кодировке UTF-8, чтобы его можно было кодировать
+		 *          текстовым профилем модели. Октеты вне печатного диапазона и служебные
+		 *          символы экранируются, поэтому индекс валидным UTF-8 остаётся при любом имени.
+		 *
+		 * @param entries записи индекса архива
+		 * @param data    буфер сериализованного индекса
+		 * @return        признак того, что индекс сериализован
+		 *
+		 */
+		bool index(const vector <entry_t> & entries, vector <uint8_t> & data) noexcept;
+		/**
+		 * @brief Функция покрытия поля гаммой ключа архива
+		 *
+		 * @param data   буфер поля
+		 * @param size   размер покрываемой части поля в октетах
+		 * @param offset смещение начала покрываемой части в поле
+		 * @return       признак того, что поле покрыто
+		 *
+		 */
+		bool sessionCover(uint8_t * data, const size_t size, const size_t offset) noexcept;
+		/**
+		 * @brief Функция сбора корпуса имён
+		 *
+		 * @details Корпус имён собирается обходом файловой системы, а при отсутствии пути
+		 *          генерируется детерминированно. Имена сортируются, поэтому привязка модели
+		 *          к корпусу воспроизводима.
+		 *
+		 * @param path    путь каталога либо файла, из которого берутся имена
+		 * @param data    буфер корпуса имён
+		 * @param binding хэш привязки модели к корпусу
+		 * @return        признак того, что корпус имён собран
+		 *
+		 */
+		bool names(string_view path, vector <uint8_t> & data, uint64_t & binding) noexcept;
+		/**
 		 * @brief Функция обучения модели на корпусе обманки
 		 *
 		 * @param profile профиль модели
@@ -261,6 +449,33 @@ namespace awh {
 		 *
 		 */
 		bool unwrap(const void * data, const size_t size, vector <uint8_t> & container, frame_t & frame) noexcept;
+		/**
+		 * @brief Функция покрытия поля гаммой ключа файла
+		 *
+		 * @details Ключ файла выводится из ключа архива по порядковому номеру файла, поэтому
+		 *          чанки разных файлов покрыты разными ключами
+		 *
+		 * @param ordinal порядковый номер файла в архиве
+		 * @param data    буфер поля
+		 * @param size    размер покрываемой части поля в октетах
+		 * @param offset  смещение начала покрываемой части в поле
+		 * @return        признак того, что поле покрыто
+		 *
+		 */
+		bool sessionFile(const uint64_t ordinal, uint8_t * data, const size_t size, const size_t offset) noexcept;
+		/**
+		 * @brief Функция открытия сессии архива
+		 *
+		 * @details Ключ архива выводится Argon2id из пароля и укладывается на склад тайн на всё
+		 *          время работы с архивом: ключ файла выводится из него без повторного вывода
+		 *
+		 * @param params   параметры вывода ключа
+		 * @param password пароль вывода ключа
+		 * @param salt     соль вывода ключа
+		 * @return         признак того, что сессия архива открыта
+		 *
+		 */
+		bool sessionOpen(const params_t & params, const nts::view_t & password, const nts::view_t & salt) noexcept;
 		/**
 		 * @brief Функция сбора корпуса обманки
 		 *
@@ -361,5 +576,44 @@ namespace awh {
 		 *
 		 */
 		bool write(const profile_t profile, const vector <uint16_t> & model, const void * payload, const size_t length, const nts::view_t & password, vector <uint8_t> & container, const size_t limit, const uint32_t policy, const params_t & params, const nts::view_t & secret = nts::view_t()) noexcept;
+		/**
+		 * @brief Функция разборки архива
+		 *
+		 * @details Структура архива проверяется до вывода ключа, поэтому отказ на ней одинаков при
+		 *          любом пароле. После вывода ключа отказа нет: если индекс не разобрался, архив
+		 *          отдаёт обманку — записи и содержимое собираются по объявленным в заголовке
+		 *          размерам
+		 *
+		 * @param archive  буфер архива
+		 * @param size     размер архива в октетах
+		 * @param password пароль вывода ключа
+		 * @param entries  записи индекса архива
+		 * @param contents содержимое файлов архива
+		 * @param verify   ключ проверки подписи либо пустой вид
+		 * @return         признак того, что архив разобран
+		 *
+		 */
+		bool unpack(const void * archive, const size_t size, const nts::view_t & password, vector <entry_t> & entries, vector <vector <uint8_t>> & contents, const nts::view_t & verify = nts::view_t()) noexcept;
+		/**
+		 * @brief Функция сборки архива
+		 *
+		 * @details Заголовок, таблицы моделей имён и содержимого, поле семени индекса и поля семян
+		 *          чанков собираются в один буфер. Поле индекса покрывается гаммой ключа архива,
+		 *          поля чанков файла — гаммой ключа этого файла
+		 *
+		 * @param names    квантованная статистика модели имён
+		 * @param content  квантованная статистика модели содержимого
+		 * @param entries  записи индекса архива
+		 * @param contents содержимое файлов архива
+		 * @param params   параметры вывода ключа
+		 * @param password пароль вывода ключа
+		 * @param archive  буфер собранного архива
+		 * @param limit    предельный размер архива в октетах
+		 * @param policy   поля политики
+		 * @param secret   закрытый ключ подписи либо пустой вид
+		 * @return         признак того, что архив собран
+		 *
+		 */
+		bool pack(const vector <uint16_t> & names, const vector <uint16_t> & content, const vector <entry_t> & entries, const vector <vector <uint8_t>> & contents, const params_t & params, const nts::view_t & password, vector <uint8_t> & archive, const size_t limit, const uint32_t policy, const nts::view_t & secret = nts::view_t()) noexcept;
 	};
 };

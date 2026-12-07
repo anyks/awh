@@ -38,6 +38,7 @@
 #include <sys/wipe.hpp>
 #include <cipher/chacha.hpp>
 #include <digest/argon2.hpp>
+#include <digest/hkdf.hpp>
 #include <entropy/entropy.hpp>
 #include <cryptography/vault.hpp>
 
@@ -74,6 +75,24 @@ namespace awh {
 		 *
 		 */
 		static constexpr char LABEL[] = "awh::honey::v1";
+		/**
+		 * @brief Метка вывода ключа файла
+		 *
+		 */
+		static constexpr char FILE_LABEL[] = "awh::honey::file";
+		/**
+		 * @brief Название тайны ключа архива на складе
+		 *
+		 */
+		static constexpr char SECRET_ARCHIVE[] = "honey::archive";
+
+		/**
+		 * @brief Конструктор структуры записи индекса архива
+		 *
+		 */
+		Entry::Entry() noexcept :
+		 directory(false), mode(0), size(0), mtime(0),
+		 chunks(0), ordinal(0), name{""}, user{""}, group{""} {}
 
 		/**
 		 * @brief Конструктор: 64 МиБ, три прохода, четыре дорожки (второй набор раздела 4 RFC 9106)
@@ -177,6 +196,43 @@ namespace awh {
 			// Выводим результат
 			return result;
 		}
+
+		/**
+		 * @brief Функция закрытия сессии архива
+		 *
+		 * @details Ключ архива снимается со склада тайн: после закрытия сессии покрытие невозможно.
+		 *
+		 */
+		void sessionClose() noexcept {
+			// Склад тайн
+			vault_t & vault = vault_t::local();
+			/**
+			 * Выполняем перехват ошибок
+			 */
+			try {
+				// Название тайны ключа на складе
+				const string name = SECRET_ARCHIVE;
+				// Снимаем тайну ключа со склада
+				vault.erase(name);
+			/**
+			 * Если возникает ошибка
+			 */
+			} catch(const exception & error) {
+				/**
+				 * Если включён режим отладки
+				 */
+				#if defined(DEBUG_MODE)
+					// Записываем ошибку в журнал
+					log::debug("%s", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL, error.what());
+				/**
+				 * Если режим отладки не включён
+				 */
+				#else
+					// Записываем ошибку в журнал
+					log::print("%s", log::flag_t::CRITICAL, error.what());
+				#endif
+			}
+		}
 		/**
 		 * @brief Функция проверки допустимости параметров вывода ключа
 		 *
@@ -196,11 +252,11 @@ namespace awh {
 				// Параметры вывода ключа недопустимы
 				result = false;
 			// Если параметры выходят за верхние границы модуля
-			else if((params.memory > MEMORY_LIMIT) || (params.passes > PASSES_LIMIT) || (params.lanes > LANES_LIMIT)){
+			else if((params.memory > MEMORY_LIMIT) || (params.passes > PASSES_LIMIT) || (params.lanes > LANES_LIMIT))
 				// Параметры вывода ключа недопустимы
 				result = false;
 			// Если памяти на дорожки не хватает
-			} else if(params.memory < (8 * params.lanes))
+			else if(params.memory < (8 * params.lanes))
 				// Параметры вывода ключа недопустимы
 				result = false;
 			// Выводим результат
@@ -225,6 +281,214 @@ namespace awh {
 			return result;
 		}
 		/**
+		 * @brief Функция покрытия поля гаммой ключа архива
+		 *
+		 * @param data   буфер поля
+		 * @param size   размер покрываемой части поля в октетах
+		 * @param offset смещение начала покрываемой части в поле
+		 * @return       признак того, что поле покрыто
+		 *
+		 */
+		bool sessionCover(uint8_t * data, const size_t size, const size_t offset) noexcept {
+			// Результат наложения гаммы на поле
+			bool result = false;
+			// Склад тайн
+			vault_t & vault = vault_t::local();
+			// Если поле на месте
+			if((data != nullptr) && (size > 0)){
+				/**
+				 * Выполняем перехват ошибок
+				 */
+				try {
+					// Название тайны ключа на складе
+					const string name = SECRET_ARCHIVE;
+					// Если тайна ключа на складе лежит
+					if(vault.has(name)){
+						// Берём тайну ключа со склада
+						const vault_t::handle_t handle = vault.borrow(name);
+						/**
+						 * Накладываем гамму, пока ключ лежит на складе
+						 */
+						handle.apply([&](const uint8_t * secret, const size_t length) noexcept -> void {
+							// Если ключ на складе цел
+							if(length == KEY)
+								// Накладываем гамму на поле
+								result = cover(nts::view_t(secret, length), data, size, offset);
+						});
+					}
+				/**
+				 * Если возникает ошибка
+				 */
+				} catch(const exception & error) {
+					// Снимаем признак наложенной гаммы
+					result = false;
+					/**
+					 * Если включён режим отладки
+					 */
+					#if defined(DEBUG_MODE)
+						// Записываем ошибку в журнал
+						log::debug("%s", __PRETTY_FUNCTION__, {data, size, offset}, log::flag_t::CRITICAL, error.what());
+					/**
+					 * Если режим отладки не включён
+					 */
+					#else
+						// Записываем ошибку в журнал
+						log::print("%s", log::flag_t::CRITICAL, error.what());
+					#endif
+				}
+			}
+			// Выводим результат
+			return result;
+		}
+		/**
+		 * @brief Функция покрытия поля гаммой ключа файла
+		 *
+		 * @details Ключ файла выводится из ключа архива по порядковому номеру файла, поэтому
+		 *          чанки разных файлов покрыты разными ключами.
+		 *
+		 * @param ordinal порядковый номер файла в архиве
+		 * @param data    буфер поля
+		 * @param size    размер покрываемой части поля в октетах
+		 * @param offset  смещение начала покрываемой части в поле
+		 * @return        признак того, что поле покрыто
+		 *
+		 */
+		bool sessionFile(const uint64_t ordinal, uint8_t * data, const size_t size, const size_t offset) noexcept {
+			// Результат наложения гаммы на поле
+			bool result = false;
+			// Склад тайн
+			vault_t & vault = vault_t::local();
+			// Если поле на месте
+			if((data != nullptr) && (size > 0)){
+				/**
+				 * Выполняем перехват ошибок
+				 */
+				try {
+					// Название тайны ключа на складе
+					const string name = SECRET_ARCHIVE;
+					// Если тайна ключа на складе лежит
+					if(vault.has(name)){
+						// Берём тайну ключа со склада
+						const vault_t::handle_t handle = vault.borrow(name);
+						/**
+						 * Выводим ключ файла и накладываем гамму, пока ключ архива лежит на складе
+						 */
+						handle.apply([&](const uint8_t * secret, const size_t length) noexcept -> void {
+							// Если ключ на складе цел
+							if(length == KEY){
+								// Ключ файла
+								uint8_t key[KEY];
+								// Сведения вывода ключа файла
+								uint8_t info[sizeof(FILE_LABEL) + sizeof(ordinal)];
+								// Переносим метку вывода ключа файла
+								::memcpy(info, FILE_LABEL, sizeof(FILE_LABEL));
+								/**
+								 * Записываем порядковый номер файла в сведения вывода
+								 */
+								for(size_t i = 0; i < sizeof(ordinal); i++)
+									// Записываем очередной октет порядкового номера
+									info[(sizeof(FILE_LABEL) + i)] = static_cast <uint8_t> ((ordinal >> (i * 8)) & 0xFF);
+								// Выводим ключ файла из ключа архива
+								if(nts::digest::hkdf(nts::digest::hash_t::SHA256, nts::view_t(), nts::view_t(secret, length), nts::view_t(info, sizeof(info)), key, KEY))
+									// Накладываем гамму на поле
+									result = cover(nts::view_t(key, KEY), data, size, offset);
+								// Затираем ключ файла в обычной памяти
+								nts::sys::wipe(key, KEY);
+							}
+						});
+					}
+				/**
+				 * Если возникает ошибка
+				 */
+				} catch(const exception & error) {
+					// Снимаем признак наложенной гаммы
+					result = false;
+					/**
+					 * Если включён режим отладки
+					 */
+					#if defined(DEBUG_MODE)
+						// Записываем ошибку в журнал
+						log::debug("%s", __PRETTY_FUNCTION__, {ordinal, data, size, offset}, log::flag_t::CRITICAL, error.what());
+					/**
+					 * Если режим отладки не включён
+					 */
+					#else
+						// Записываем ошибку в журнал
+						log::print("%s", log::flag_t::CRITICAL, error.what());
+					#endif
+				}
+			}
+			// Выводим результат
+			return result;
+		}
+		/**
+		 * @brief Функция открытия сессии архива
+		 *
+		 * @details Ключ архива выводится Argon2id из пароля и укладывается на склад тайн на всё
+		 *          время работы с архивом: ключ файла выводится из него без повторного вывода.
+		 *
+		 * @param params   параметры вывода ключа
+		 * @param password пароль вывода ключа
+		 * @param salt     соль вывода ключа
+		 * @return         признак того, что сессия архива открыта
+		 *
+		 */
+		bool sessionOpen(const params_t & params, const nts::view_t & password, const nts::view_t & salt) noexcept {
+			// Ключ вывода гаммы
+			uint8_t key[KEY];
+			// Результат открытия сессии архива
+			bool result = false;
+			// Признак выведенного ключа
+			bool derived = false;
+			// Склад тайн
+			vault_t & vault = vault_t::local();
+			// Если параметры допустимы, а пароль и соль на месте
+			if(allowed(params) && (password.size > 0) && (salt.size >= 8)){
+				// Выводим ключ из пароля
+				derived = nts::digest::argon2(
+					nts::digest::argon_params_t(nts::digest::argon_t::ARGON2ID, params.memory, params.passes, params.lanes),
+					password, salt, nts::view_t(), nts::view_t(), key, KEY
+				);
+			}
+			// Если ключ выведен
+			if(derived){
+				/**
+				 * Выполняем перехват ошибок
+				 */
+				try {
+					// Название тайны ключа на складе
+					const string name = SECRET_ARCHIVE;
+					// Если тайна ключа на склад уложена
+					if(vault.store(name, key, KEY))
+						// Сессия архива открыта
+						result = true;
+				/**
+				 * Если возникает ошибка
+				 */
+				} catch(const exception & error) {
+					// Снимаем признак открытой сессии архива
+					result = false;
+					/**
+					 * Если включён режим отладки
+					 */
+					#if defined(DEBUG_MODE)
+						// Записываем ошибку в журнал
+						log::debug("%s", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL, error.what());
+					/**
+					 * Если режим отладки не включён
+					 */
+					#else
+						// Записываем ошибку в журнал
+						log::print("%s", log::flag_t::CRITICAL, error.what());
+					#endif
+				}
+			}
+			// Затираем ключ в обычной памяти
+			nts::sys::wipe(key, KEY);
+			// Выводим результат
+			return result;
+		}
+		/**
 		 * @brief Функция покрытия поля гаммой XChaCha20 по ключу из пароля
 		 *
 		 * @details Ключ выводится Argon2id и сразу укладывается на склад тайн, а в обычной памяти
@@ -242,10 +506,10 @@ namespace awh {
 		 *
 		 */
 		bool gamma(const params_t & params, const nts::view_t & password, const nts::view_t & salt, uint8_t * data, const size_t size, const size_t offset) noexcept {
-			// Результат покрытия поля гаммой
-			bool result = false;
 			// Ключ вывода гаммы
 			uint8_t key[KEY];
+			// Результат покрытия поля гаммой
+			bool result = false;
 			// Признак выведенного ключа
 			bool derived = false;
 			// Склад тайн
@@ -271,7 +535,7 @@ namespace awh {
 						// Затираем ключ в обычной памяти
 						nts::sys::wipe(key, KEY);
 						// Берём тайну ключа со склада
-						const Vault::Handle handle = vault.borrow(name);
+						const vault_t::handle_t handle = vault.borrow(name);
 						/**
 						 * Накладываем гамму, пока ключ лежит на складе
 						 */

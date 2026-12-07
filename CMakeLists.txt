@@ -1510,6 +1510,8 @@ SET(SOURCE_FILES
     "${CMAKE_SOURCE_DIR}/src/cryptography/honey/coder.cpp"
     "${CMAKE_SOURCE_DIR}/src/cryptography/honey/crypto.cpp"
     "${CMAKE_SOURCE_DIR}/src/cryptography/honey/container.cpp"
+    "${CMAKE_SOURCE_DIR}/src/cryptography/honey/archive.cpp"
+    "${CMAKE_SOURCE_DIR}/src/cryptography/honey/pack.cpp"
     "${CMAKE_SOURCE_DIR}/src/cryptography/honey/frame.cpp"
     "${CMAKE_SOURCE_DIR}/src/unit/fs.cpp"
     "${CMAKE_SOURCE_DIR}/src/unit/dns.cpp"
