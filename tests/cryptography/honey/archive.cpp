@@ -247,20 +247,29 @@ TEST(HoneyArchive, BrokenIndexIsRefused){
 	std::vector <uint8_t> empty;
 	// Пустой индекс обязан быть отвергнут
 	EXPECT_FALSE(awh::honey::parse(empty, parsed));
-	// Индекс чужого издания
-	std::vector <uint8_t> alien(data);
+	// Текст сериализованного индекса
+	const std::string text(data.begin(), data.end());
+	// Позиция знака издания в тексте индекса
+	const size_t version = (text.find(' ') + 1);
+	// Текст индекса чужого издания
+	std::string alienText = text;
 	// Меняем издание индекса
-	alien[18] = '2';
+	alienText[version] = '2';
+	// Буфер индекса чужого издания
+	const std::vector <uint8_t> alien(alienText.begin(), alienText.end());
 	// Индекс чужого издания обязан быть отвергнут
 	EXPECT_FALSE(awh::honey::parse(alien, parsed));
-	// Индекс с несошедшимся числом записей
-	std::vector <uint8_t> counted(data);
+	// Позиция числа записей в тексте индекса
+	const size_t counted = (text.find('\n') + 1);
+	// Текст индекса с несошедшимся числом записей
+	std::string countedText = text;
 	// Меняем число записей индекса
-	counted[20] = '2';
+	countedText[counted] = '2';
+	// Буфер индекса с несошедшимся числом записей
+	const std::vector <uint8_t> countedIndex(countedText.begin(), countedText.end());
 	// Индекс с несошедшимся числом записей обязан быть отвергнут
-	EXPECT_FALSE(awh::honey::parse(counted, parsed));
+	EXPECT_FALSE(awh::honey::parse(countedIndex, parsed));
 	// Индекс с лишним полем
-	std::string text(data.begin(), data.end());
 	// Позиция последнего перевода строки
 	const size_t place = text.rfind('\n');
 	// Индекс с лишним полем в последней записи

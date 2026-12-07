@@ -63,6 +63,12 @@ namespace awh {
 	 */
 	namespace honey {
 		/**
+		 * @brief Шестнадцатеричные знаки записи
+		 *
+		 */
+		static constexpr string_view HEX = "0123456789ABCDEF";
+
+		/**
 		 * @brief Функция получения размера таблицы модели
 		 *
 		 * @param profile профиль модели
@@ -74,6 +80,58 @@ namespace awh {
 			const size_t nodes = ((profile == profile_t::TEXT) ? TABLE_TEXT : TABLE);
 			// Выводим размер таблицы модели
 			return (nodes * sizeof(uint16_t));
+		}
+		/**
+		 * @brief Функция приведения имени записи к безопасному виду
+		 *
+		 * @details Имя записи обязано лежать внутри корня архива: пустые части, точка и две точки
+		 *          отбрасываются. Так архив не может записать файл за пределами каталога, а
+		 *          обманка при неверном пароле остаётся того же вида.
+		 *
+		 * @param name имя записи архива
+		 *
+		 */
+		static __AWH_INLINE__ void safeName(string & name) noexcept {
+			// Очередная часть имени
+			string part = "";
+			// Части имени записи
+			vector <string> parts;
+			/**
+			 * Перебираем знаки имени записи
+			 */
+			for(const char sign : name){
+				// Если знак является разделителем
+				if(sign == '/'){
+					// Добавляем очередную часть имени
+					parts.push_back(part);
+					// Очищаем очередную часть имени
+					part.clear();
+				// Иначе знак относится к части имени
+				} else
+					// Дописываем знак в очередную часть имени
+					part.push_back(sign);
+			}
+			// Добавляем последнюю часть имени
+			parts.push_back(part);
+			// Безопасное имя записи
+			string result = "";
+			/**
+			 * Перебираем части имени записи
+			 */
+			for(const string & item : parts){
+				// Если часть имени пуста либо является точкой или двумя точками
+				if(item.empty() || (item == ".") || (item == ".."))
+					// Часть имени отбрасывается
+					continue;
+				// Если безопасное имя не пусто
+				if(!result.empty())
+					// Дописываем разделитель
+					result.push_back('/');
+				// Дописываем часть имени
+				result.append(item);
+			}
+			// Если безопасное имя опустело, ставим заглушку
+			name = (result.empty() ? string("unnamed") : result);
 		}
 		/**
 		 * @brief Функция записи таблицы модели в октеты
@@ -178,6 +236,356 @@ namespace awh {
 				result = signer.check(nts::view_t(message.data(), message.size()), nts::view_t((data + OFFSET_ARCHIVE_SIGNATURE), SIGNATURE));
 			// Сбрасываем модуль подписи с затиранием состояния
 			signer.clear();
+			// Выводим результат
+			return result;
+		}
+
+		/**
+		 * @brief Функция разборки архива
+		 *
+		 * @details Структура архива проверяется до вывода ключа, поэтому отказ на ней одинаков при
+		 *          любом пароле. После вывода ключа отказа нет: если индекс не разобрался, архив
+		 *          отдаёт обманку — записи и содержимое собираются по объявленным в заголовке размерам.
+		 *
+		 * @param archive  буфер архива
+		 * @param size     размер архива в октетах
+		 * @param password пароль вывода ключа
+		 * @param entries  записи индекса архива
+		 * @param contents содержимое файлов архива
+		 * @param verify   ключ проверки подписи либо пустой вид
+		 * @return         признак того, что архив разобран
+		 *
+		 */
+		bool unpack(const void * archive, const size_t size, const nts::view_t & password, vector <entry_t> & entries, vector <vector <uint8_t>> & contents, const nts::view_t & verify) noexcept {
+			// Результат разборки архива
+			bool result = false;
+			// Очищаем записи индекса архива
+			entries.clear();
+			// Очищаем содержимое файлов архива
+			contents.clear();
+			/**
+			 * Выполняем перехват ошибок
+			 */
+			try {
+				// Данные архива
+				const uint8_t * data = static_cast <const uint8_t *> (archive);
+				// Если архива нет либо он короче заголовка
+				if((data == nullptr) || (size < ARCHIVE_HEADER))
+					// Разобрать архив нельзя
+					return false;
+				// Если магия архива не совпала
+				if(::memcmp((data + OFFSET_ARCHIVE_MAGIC), ARCHIVE_MAGIC, (sizeof(ARCHIVE_MAGIC) - 1)) != 0)
+					// Разобрать архив нельзя
+					return false;
+				// Если издание архива чужое
+				if(data[OFFSET_ARCHIVE_VERSION] != ARCHIVE_VERSION)
+					// Разобрать архив нельзя
+					return false;
+				// Профиль модели имён
+				const uint8_t namesProfile = data[OFFSET_ARCHIVE_NAMES];
+				// Профиль модели содержимого
+				const uint8_t contentProfile = data[OFFSET_ARCHIVE_CONTENT];
+				// Если профили моделей недопустимы
+				if((namesProfile > 0x01) || (contentProfile > 0x01))
+					// Разобрать архив нельзя
+					return false;
+				// Признак подписи архива
+				const uint8_t signed_ = data[OFFSET_ARCHIVE_SIGNED];
+				// Если признак подписи недопустим
+				if(signed_ > 0x01)
+					// Разобрать архив нельзя
+					return false;
+				// Параметры вывода ключа
+				params_t params;
+				// Читаем память вывода ключа
+				params.memory = static_cast <uint32_t> (getNumber((data + OFFSET_ARCHIVE_MEMORY), 4));
+				// Читаем число проходов вывода ключа
+				params.passes = static_cast <uint32_t> (getNumber((data + OFFSET_ARCHIVE_PASSES), 4));
+				// Читаем число дорожек вывода ключа
+				params.lanes = static_cast <uint32_t> (getNumber((data + OFFSET_ARCHIVE_LANES), 4));
+				// Если параметры вывода ключа недопустимы
+				if(!allowed(params))
+					// Разобрать архив нельзя
+					return false;
+				// Число записей индекса
+				const uint64_t count = getNumber((data + OFFSET_ARCHIVE_ENTRIES), 8);
+				// Размер поля семени индекса
+				const uint64_t indexField = getNumber((data + OFFSET_ARCHIVE_INDEX), 8);
+				// Суммарный размер полей чанков
+				const uint64_t chunkField = getNumber((data + OFFSET_ARCHIVE_CHUNKS), 8);
+				// Размер таблицы модели имён
+				const size_t namesTable = tableOf(static_cast <profile_t> (namesProfile));
+				// Размер таблицы модели содержимого
+				const size_t contentTable = tableOf(static_cast <profile_t> (contentProfile));
+				// Если размеры полей недопустимы
+				if((indexField < FIELD) || ((indexField % 2) != 0) || ((chunkField % 2) != 0))
+					// Разобрать архив нельзя
+					return false;
+				// Если число записей и поля чанков не согласуются
+				if(((count == 0) && (chunkField != 0)) || ((count != 0) && (chunkField == 0)))
+					// Разобрать архив нельзя
+					return false;
+				// Ожидаемый размер архива
+				const uint64_t total = (ARCHIVE_HEADER + namesTable + contentTable + indexField + chunkField);
+				// Если размер архива не сошёлся
+				if(total != size)
+					// Разобрать архив нельзя
+					return false;
+				// Если архив подписан
+				if(signed_ == 0x01){
+					// Если ключ проверки подписи не подан либо подпись не сошлась
+					if((verify.size != nts::sign::Ed25519::KEY_SIZE) || !checkArchive(archive, size, verify))
+						// Разобрать архив нельзя
+						return false;
+				}
+				// Квантованная статистика модели имён
+				vector <uint16_t> names;
+				// Квантованная статистика модели содержимого
+				vector <uint16_t> content;
+				// Читаем таблицу модели имён
+				if(!getModel((data + ARCHIVE_HEADER), namesTable, names) || !valid(static_cast <profile_t> (namesProfile), names))
+					// Разобрать архив нельзя
+					return false;
+				// Читаем таблицу модели содержимого
+				if(!getModel((data + ARCHIVE_HEADER + namesTable), contentTable, content) || !valid(static_cast <profile_t> (contentProfile), content))
+					// Разобрать архив нельзя
+					return false;
+				// Поле семени индекса в архиве
+				const uint8_t * index = (data + ARCHIVE_HEADER + namesTable + contentTable);
+				// Поля семян чанков в архиве
+				const uint8_t * chunkSeeds = (index + indexField);
+				// Вид соли вывода ключа
+				const nts::view_t saltView((data + OFFSET_ARCHIVE_SALT), SALT);
+				// Открываем сессию архива
+				if(!sessionOpen(params, password, saltView))
+					// Разобрать архив нельзя
+					return false;
+				// Поле семени индекса
+				vector <uint8_t> indexSeed(index, (index + indexField));
+				// Снимаем гамму с поля семени индекса
+				bool covered = sessionCover(indexSeed.data(), indexSeed.size(), 0);
+				// Сериализованный индекс архива
+				vector <uint8_t> indexData;
+				// Длина груза индекса
+				const uint64_t indexLength = ((indexField - FIELD) / 2);
+				// Признак разобранного индекса
+				bool real = false;
+				// Если гамма с поля индекса снята и индекс декодирован
+				if(covered && decode(static_cast <profile_t> (namesProfile), names, indexSeed.data(), indexSeed.size(), static_cast <size_t> (indexLength), 0, indexData))
+					// Индекс считается настоящим, если разобрался и число записей сошлось
+					real = parse(indexData, entries) && (entries.size() == count);
+				// Если индекс настоящий, проверяем сумму полей чанков
+				if(real){
+					// Сумма полей чанков записей
+					uint64_t sum = 0;
+					/**
+					 * Перебираем записи индекса архива
+					 */
+					for(const entry_t & entry : entries)
+						// Дополняем сумму областью полей чанков записи
+						sum += ((entry.directory ? 0 : regionOf(entry.size)));
+					// Если сумма полей чанков не совпала с заголовком
+					if(sum != chunkField)
+						// Индекс настоящим не считается
+						real = false;
+				}
+				// Если индекс настоящий
+				if(real){
+					// Смещение очередной области полей чанков
+					size_t offset = 0;
+					/**
+					 * Перебираем записи индекса архива
+					 */
+					for(size_t i = 0; i < entries.size(); i++){
+						// Содержимое очередного файла
+						vector <uint8_t> payload;
+						// Если запись не каталог
+						if(!entries[i].directory){
+							// Размер области полей чанков файла
+							const uint64_t region = regionOf(entries[i].size);
+							// Поля семян чанков файла
+							vector <uint8_t> seeds((chunkSeeds + offset), (chunkSeeds + offset + region));
+							// Снимаем гамму с полей семян чанков ключом файла
+							if(sessionFile(entries[i].ordinal, seeds.data(), seeds.size(), 0)){
+								// Смещение очередного поля семени чанка
+								size_t inner = 0;
+								/**
+								 * Перебираем чанки содержимого файла
+								 */
+								for(uint64_t j = 0; j < entries[i].chunks; j++){
+									// Длина очередного чанка
+									const size_t length = static_cast <size_t> (min(static_cast <uint64_t> (CHUNK), (entries[i].size - (j * CHUNK))));
+									// Поле семени очередного чанка
+									const size_t field = static_cast <size_t> (awh::honey::field(length));
+									// Декодированный чанк
+									vector <uint8_t> chunk;
+									// Декодируем чанк из поля семени
+									if(decode(static_cast <profile_t> (contentProfile), content, (seeds.data() + inner), field, length, 0, chunk))
+										// Дописываем чанк в содержимое файла
+										payload.insert(payload.end(), chunk.begin(), chunk.end());
+									// Смещаемся на поле семени чанка
+									inner += field;
+								}
+							}
+							// Смещаемся на область полей чанков файла
+							offset += static_cast <size_t> (region);
+						}
+						// Добавляем содержимое очередного файла
+						contents.push_back(payload);
+					}
+				// Иначе архив отдаёт обманку
+				} else {
+					// Очищаем записи индекса архива
+					entries.clear();
+					// Очищаем содержимое файлов архива
+					contents.clear();
+					// Число чанков обманки
+					uint64_t total = 0;
+					// Если поля чанков в архиве есть
+					if(chunkField > 0){
+						// Минимальное число чанков, при котором длина чанка не превышает предел
+						const uint64_t minimal = ((chunkField + (2 * CHUNK + FIELD) - 1) / (2 * CHUNK + FIELD));
+						// Суммарная длина содержимого чанков
+						total = ((chunkField - (minimal * FIELD)) / 2);
+						/**
+						 * Перебираем записи обманки
+						 */
+						for(uint64_t i = 0; i < count; i++){
+							// Запись обманки
+							entry_t entry;
+							// Порядковый номер записи обманки
+							entry.ordinal = (i + 1);
+							// Признак каталога
+							entry.directory = false;
+							// Начало имени записи обманки в декодированном индексе
+							const size_t begin = static_cast <size_t> (min(static_cast <uint64_t> (indexData.size()), (i * 16)));
+							// Длина имени записи обманки
+							const size_t length = static_cast <size_t> (min(static_cast <uint64_t> (16), (static_cast <uint64_t> (indexData.size()) - begin)));
+							// Имя записи обманки в шестнадцатеричной записи
+							string name = "";
+							/**
+							 * Перебираем октеты имени записи обманки
+							 */
+							for(size_t j = begin; j < (begin + length); j++){
+								// Дописываем старший разряд октета
+								name.push_back(HEX[(indexData[j] >> 4) & 0x0F]);
+								// Дописываем младший разряд октета
+								name.push_back(HEX[indexData[j] & 0x0F]);
+							}
+							// Записываем имя записи обманки
+							entry.name = name;
+							// Права доступа записи обманки
+							entry.mode = 0;
+							// Размер содержимого файла обманки
+							entry.size = 0;
+							// Время изменения записи обманки
+							entry.mtime = 0;
+							// Число чанков содержимого файла обманки
+							entry.chunks = 0;
+							// Добавляем запись обманки
+							entries.push_back(entry);
+						}
+						// Если записи обманки есть
+						if(!entries.empty()){
+							// Смещение очередного поля семени чанка
+							size_t offset = 0;
+							// Остаток длины содержимого чанков
+							uint64_t rest = total;
+							// Содержимое первой записи обманки
+							vector <uint8_t> payload;
+							/**
+							 * Перебираем чанки обманки
+							 */
+							for(uint64_t j = 0; j < minimal; j++){
+								// Длина очередного чанка обманки
+								const uint64_t length = min(static_cast <uint64_t> (CHUNK), rest);
+								// Поле семени очередного чанка обманки
+								const size_t field = static_cast <size_t> (awh::honey::field(length));
+								// Декодированный чанк обманки
+								vector <uint8_t> chunk;
+								// Декодируем чанк обманки из поля семени
+								if(decode(static_cast <profile_t> (contentProfile), content, (chunkSeeds + offset), field, static_cast <size_t> (length), 0, chunk))
+									// Дописываем чанк в содержимое обманки
+									payload.insert(payload.end(), chunk.begin(), chunk.end());
+								// Смещаемся на поле семени чанка
+								offset += field;
+								// Уменьшаем остаток длины содержимого
+								rest -= length;
+							}
+							// Число чанков первой записи обманки
+							entries[0].chunks = minimal;
+							// Размер содержимого первой записи обманки
+							entries[0].size = payload.size();
+							// Содержимое первой записи обманки
+							contents.push_back(payload);
+							/**
+							 * Дополняем остальные записи обманки пустым содержимым
+							 */
+							for(uint64_t i = 1; i < count; i++)
+								// Добавляем пустое содержимое
+								contents.push_back(vector <uint8_t> ());
+						}
+					// Иначе полей чанков в архиве нет
+					} else {
+						/**
+						 * Перебираем записи обманки
+						 */
+						for(uint64_t i = 0; i < count; i++){
+							// Запись обманки
+							entry_t entry;
+							// Права доступа записи обманки
+							entry.mode = 0;
+							// Размер содержимого файла обманки
+							entry.size = 0;
+							// Время изменения записи обманки
+							entry.mtime = 0;
+							// Число чанков содержимого файла обманки
+							entry.chunks = 0;
+							// Порядковый номер записи обманки
+							entry.ordinal = (i + 1);
+							// Признак каталога
+							entry.directory = false;
+							// Добавляем запись обманки
+							entries.push_back(entry);
+							// Добавляем пустое содержимое
+							contents.push_back(vector <uint8_t> ());
+						}
+					}
+				}
+				/**
+				 * Перебираем записи индекса архива
+				 */
+				for(entry_t & entry : entries)
+					// Приводим имя записи к безопасному виду
+					safeName(entry.name);
+				// Закрываем сессию архива
+				sessionClose();
+				// Разборка архива удалась
+				result = true;
+			/**
+			 * Если возникает ошибка
+			 */
+			} catch(const exception & error) {
+				// Очищаем записи индекса архива
+				entries.clear();
+				// Очищаем содержимое файлов архива
+				contents.clear();
+				// Снимаем признак разобранного архива
+				result = false;
+				/**
+				 * Если включён режим отладки
+				 */
+				#if defined(DEBUG_MODE)
+					// Записываем ошибку в журнал
+					log::debug("%s", __PRETTY_FUNCTION__, {archive, size}, log::flag_t::CRITICAL, error.what());
+				/**
+				 * Если режим отладки не включён
+				 */
+				#else
+					// Записываем ошибку в журнал
+					log::print("%s", log::flag_t::CRITICAL, error.what());
+				#endif
+			}
 			// Выводим результат
 			return result;
 		}
@@ -423,340 +831,11 @@ namespace awh {
 				 */
 				#if defined(DEBUG_MODE)
 					// Записываем ошибку в журнал
-					log::debug("%s", __PRETTY_FUNCTION__, {entries.size(), contents.size()}, log::flag_t::CRITICAL, error.what());
-				/**
-				 * Если режим отладки не включён
-				 */
-				#else
-					// Записываем ошибку в журнал
-					log::print("%s", log::flag_t::CRITICAL, error.what());
-				#endif
-			}
-			// Выводим результат
-			return result;
-		}
-		/**
-		 * @brief Функция разборки архива
-		 *
-		 * @details Структура архива проверяется до вывода ключа, поэтому отказ на ней одинаков при
-		 *          любом пароле. После вывода ключа отказа нет: если индекс не разобрался, архив
-		 *          отдаёт обманку — записи и содержимое собираются по объявленным в заголовке
-		 *          размерам.
-		 *
-		 * @param archive  буфер архива
-		 * @param size     размер архива в октетах
-		 * @param password пароль вывода ключа
-		 * @param entries  записи индекса архива
-		 * @param contents содержимое файлов архива
-		 * @param verify   ключ проверки подписи либо пустой вид
-		 * @return         признак того, что архив разобран
-		 *
-		 */
-		bool unpack(const void * archive, const size_t size, const nts::view_t & password, vector <entry_t> & entries, vector <vector <uint8_t>> & contents, const nts::view_t & verify) noexcept {
-			// Результат разборки архива
-			bool result = false;
-			// Очищаем записи индекса архива
-			entries.clear();
-			// Очищаем содержимое файлов архива
-			contents.clear();
-			/**
-			 * Выполняем перехват ошибок
-			 */
-			try {
-				// Данные архива
-				const uint8_t * data = static_cast <const uint8_t *> (archive);
-				// Если архива нет либо он короче заголовка
-				if((data == nullptr) || (size < ARCHIVE_HEADER))
-					// Разобрать архив нельзя
-					return false;
-				// Если магия архива не совпала
-				if(::memcmp((data + OFFSET_ARCHIVE_MAGIC), ARCHIVE_MAGIC, (sizeof(ARCHIVE_MAGIC) - 1)) != 0)
-					// Разобрать архив нельзя
-					return false;
-				// Если издание архива чужое
-				if(data[OFFSET_ARCHIVE_VERSION] != ARCHIVE_VERSION)
-					// Разобрать архив нельзя
-					return false;
-				// Профиль модели имён
-				const uint8_t namesProfile = data[OFFSET_ARCHIVE_NAMES];
-				// Профиль модели содержимого
-				const uint8_t contentProfile = data[OFFSET_ARCHIVE_CONTENT];
-				// Если профили моделей недопустимы
-				if((namesProfile > 0x01) || (contentProfile > 0x01))
-					// Разобрать архив нельзя
-					return false;
-				// Признак подписи архива
-				const uint8_t signed_ = data[OFFSET_ARCHIVE_SIGNED];
-				// Если признак подписи недопустим
-				if(signed_ > 0x01)
-					// Разобрать архив нельзя
-					return false;
-				// Параметры вывода ключа
-				params_t params;
-				// Читаем память вывода ключа
-				params.memory = static_cast <uint32_t> (getNumber((data + OFFSET_ARCHIVE_MEMORY), 4));
-				// Читаем число проходов вывода ключа
-				params.passes = static_cast <uint32_t> (getNumber((data + OFFSET_ARCHIVE_PASSES), 4));
-				// Читаем число дорожек вывода ключа
-				params.lanes = static_cast <uint32_t> (getNumber((data + OFFSET_ARCHIVE_LANES), 4));
-				// Если параметры вывода ключа недопустимы
-				if(!allowed(params))
-					// Разобрать архив нельзя
-					return false;
-				// Число записей индекса
-				const uint64_t count = getNumber((data + OFFSET_ARCHIVE_ENTRIES), 8);
-				// Размер поля семени индекса
-				const uint64_t indexField = getNumber((data + OFFSET_ARCHIVE_INDEX), 8);
-				// Суммарный размер полей чанков
-				const uint64_t chunkField = getNumber((data + OFFSET_ARCHIVE_CHUNKS), 8);
-				// Размер таблицы модели имён
-				const size_t namesTable = tableOf(static_cast <profile_t> (namesProfile));
-				// Размер таблицы модели содержимого
-				const size_t contentTable = tableOf(static_cast <profile_t> (contentProfile));
-				// Если размеры полей недопустимы
-				if((indexField < FIELD) || ((indexField % 2) != 0) || ((chunkField % 2) != 0))
-					// Разобрать архив нельзя
-					return false;
-				// Если число записей и поля чанков не согласуются
-				if(((count == 0) && (chunkField != 0)) || ((count != 0) && (chunkField == 0)))
-					// Разобрать архив нельзя
-					return false;
-				// Ожидаемый размер архива
-				const uint64_t total = (ARCHIVE_HEADER + namesTable + contentTable + indexField + chunkField);
-				// Если размер архива не сошёлся
-				if(total != size)
-					// Разобрать архив нельзя
-					return false;
-				// Если архив подписан
-				if(signed_ == 0x01){
-					// Если ключ проверки подписи не подан либо подпись не сошлась
-					if((verify.size != nts::sign::Ed25519::KEY_SIZE) || !checkArchive(archive, size, verify))
-						// Разобрать архив нельзя
-						return false;
-				}
-				// Квантованная статистика модели имён
-				vector <uint16_t> names;
-				// Квантованная статистика модели содержимого
-				vector <uint16_t> content;
-				// Читаем таблицу модели имён
-				if(!getModel((data + ARCHIVE_HEADER), namesTable, names) || !valid(static_cast <profile_t> (namesProfile), names))
-					// Разобрать архив нельзя
-					return false;
-				// Читаем таблицу модели содержимого
-				if(!getModel((data + ARCHIVE_HEADER + namesTable), contentTable, content) || !valid(static_cast <profile_t> (contentProfile), content))
-					// Разобрать архив нельзя
-					return false;
-				// Поле семени индекса в архиве
-				const uint8_t * index = (data + ARCHIVE_HEADER + namesTable + contentTable);
-				// Поля семян чанков в архиве
-				const uint8_t * chunkSeeds = (index + indexField);
-				// Вид соли вывода ключа
-				const nts::view_t saltView((data + OFFSET_ARCHIVE_SALT), SALT);
-				// Открываем сессию архива
-				if(!sessionOpen(params, password, saltView))
-					// Разобрать архив нельзя
-					return false;
-				// Поле семени индекса
-				vector <uint8_t> indexSeed(index, (index + indexField));
-				// Снимаем гамму с поля семени индекса
-				bool covered = sessionCover(indexSeed.data(), indexSeed.size(), 0);
-				// Сериализованный индекс архива
-				vector <uint8_t> indexData;
-				// Длина груза индекса
-				const uint64_t indexLength = ((indexField - FIELD) / 2);
-				// Признак разобранного индекса
-				bool real = false;
-				// Если гамма с поля индекса снята и индекс декодирован
-				if(covered && decode(static_cast <profile_t> (namesProfile), names, indexSeed.data(), indexSeed.size(), static_cast <size_t> (indexLength), 0, indexData))
-					// Индекс считается настоящим, если разобрался и число записей сошлось
-					real = parse(indexData, entries) && (entries.size() == count);
-				// Если индекс настоящий, проверяем сумму полей чанков
-				if(real){
-					// Сумма полей чанков записей
-					uint64_t sum = 0;
-					/**
-					 * Перебираем записи индекса архива
-					 */
-					for(const entry_t & entry : entries)
-						// Дополняем сумму областью полей чанков записи
-						sum += ((entry.directory ? 0 : regionOf(entry.size)));
-					// Если сумма полей чанков не совпала с заголовком
-					if(sum != chunkField)
-						// Индекс настоящим не считается
-						real = false;
-				}
-				// Если индекс настоящий
-				if(real){
-					// Смещение очередной области полей чанков
-					size_t offset = 0;
-					/**
-					 * Перебираем записи индекса архива
-					 */
-					for(size_t i = 0; i < entries.size(); i++){
-						// Содержимое очередного файла
-						vector <uint8_t> payload;
-						// Если запись не каталог
-						if(!entries[i].directory){
-							// Размер области полей чанков файла
-							const uint64_t region = regionOf(entries[i].size);
-							// Поля семян чанков файла
-							vector <uint8_t> seeds((chunkSeeds + offset), (chunkSeeds + offset + region));
-							// Снимаем гамму с полей семян чанков ключом файла
-							if(sessionFile(entries[i].ordinal, seeds.data(), seeds.size(), 0)){
-								// Смещение очередного поля семени чанка
-								size_t inner = 0;
-								/**
-								 * Перебираем чанки содержимого файла
-								 */
-								for(uint64_t j = 0; j < entries[i].chunks; j++){
-									// Длина очередного чанка
-									const size_t length = static_cast <size_t> (min(static_cast <uint64_t> (CHUNK), (entries[i].size - (j * CHUNK))));
-									// Поле семени очередного чанка
-									const size_t field = static_cast <size_t> (awh::honey::field(length));
-									// Декодированный чанк
-									vector <uint8_t> chunk;
-									// Декодируем чанк из поля семени
-									if(decode(static_cast <profile_t> (contentProfile), content, (seeds.data() + inner), field, length, 0, chunk))
-										// Дописываем чанк в содержимое файла
-										payload.insert(payload.end(), chunk.begin(), chunk.end());
-									// Смещаемся на поле семени чанка
-									inner += field;
-								}
-							}
-							// Смещаемся на область полей чанков файла
-							offset += static_cast <size_t> (region);
-						}
-						// Добавляем содержимое очередного файла
-						contents.push_back(payload);
-					}
-				// Иначе архив отдаёт обманку
-				} else {
-					// Очищаем записи индекса архива
-					entries.clear();
-					// Очищаем содержимое файлов архива
-					contents.clear();
-					// Число чанков обманки
-					uint64_t total = 0;
-					// Если поля чанков в архиве есть
-					if(chunkField > 0){
-						// Минимальное число чанков, при котором длина чанка не превышает предел
-						const uint64_t minimal = ((chunkField + (2 * CHUNK + FIELD) - 1) / (2 * CHUNK + FIELD));
-						// Суммарная длина содержимого чанков
-						total = ((chunkField - (minimal * FIELD)) / 2);
-						/**
-						 * Перебираем записи обманки
-						 */
-						for(uint64_t i = 0; i < count; i++){
-							// Запись обманки
-							entry_t entry;
-							// Порядковый номер записи обманки
-							entry.ordinal = (i + 1);
-							// Признак каталога
-							entry.directory = false;
-							// Начало имени записи обманки в декодированном индексе
-							const size_t begin = static_cast <size_t> (min(static_cast <uint64_t> (indexData.size()), (i * 16)));
-							// Длина имени записи обманки
-							const size_t length = static_cast <size_t> (min(static_cast <uint64_t> (16), (static_cast <uint64_t> (indexData.size()) - begin)));
-							// Записываем имя записи обманки
-							entry.name.assign((indexData.begin() + begin), (indexData.begin() + begin + length));
-							// Права доступа записи обманки
-							entry.mode = 0;
-							// Размер содержимого файла обманки
-							entry.size = 0;
-							// Время изменения записи обманки
-							entry.mtime = 0;
-							// Число чанков содержимого файла обманки
-							entry.chunks = 0;
-							// Добавляем запись обманки
-							entries.push_back(entry);
-						}
-						// Если записи обманки есть
-						if(!entries.empty()){
-							// Смещение очередного поля семени чанка
-							size_t offset = 0;
-							// Остаток длины содержимого чанков
-							uint64_t rest = total;
-							// Содержимое первой записи обманки
-							vector <uint8_t> payload;
-							/**
-							 * Перебираем чанки обманки
-							 */
-							for(uint64_t j = 0; j < minimal; j++){
-								// Длина очередного чанка обманки
-								const uint64_t length = min(static_cast <uint64_t> (CHUNK), rest);
-								// Поле семени очередного чанка обманки
-								const size_t field = static_cast <size_t> (awh::honey::field(length));
-								// Декодированный чанк обманки
-								vector <uint8_t> chunk;
-								// Декодируем чанк обманки из поля семени
-								if(decode(static_cast <profile_t> (contentProfile), content, (chunkSeeds + offset), field, static_cast <size_t> (length), 0, chunk))
-									// Дописываем чанк в содержимое обманки
-									payload.insert(payload.end(), chunk.begin(), chunk.end());
-								// Смещаемся на поле семени чанка
-								offset += field;
-								// Уменьшаем остаток длины содержимого
-								rest -= length;
-							}
-							// Число чанков первой записи обманки
-							entries[0].chunks = minimal;
-							// Размер содержимого первой записи обманки
-							entries[0].size = payload.size();
-							// Содержимое первой записи обманки
-							contents.push_back(payload);
-							/**
-							 * Дополняем остальные записи обманки пустым содержимым
-							 */
-							for(uint64_t i = 1; i < count; i++)
-								// Добавляем пустое содержимое
-								contents.push_back(vector <uint8_t> ());
-						}
-					// Иначе полей чанков в архиве нет
-					} else {
-						/**
-						 * Перебираем записи обманки
-						 */
-						for(uint64_t i = 0; i < count; i++){
-							// Запись обманки
-							entry_t entry;
-							// Права доступа записи обманки
-							entry.mode = 0;
-							// Размер содержимого файла обманки
-							entry.size = 0;
-							// Время изменения записи обманки
-							entry.mtime = 0;
-							// Число чанков содержимого файла обманки
-							entry.chunks = 0;
-							// Порядковый номер записи обманки
-							entry.ordinal = (i + 1);
-							// Признак каталога
-							entry.directory = false;
-							// Добавляем запись обманки
-							entries.push_back(entry);
-							// Добавляем пустое содержимое
-							contents.push_back(vector <uint8_t> ());
-						}
-					}
-				}
-				// Закрываем сессию архива
-				sessionClose();
-				// Разборка архива удалась
-				result = true;
-			/**
-			 * Если возникает ошибка
-			 */
-			} catch(const exception & error) {
-				// Очищаем записи индекса архива
-				entries.clear();
-				// Очищаем содержимое файлов архива
-				contents.clear();
-				// Снимаем признак разобранного архива
-				result = false;
-				/**
-				 * Если включён режим отладки
-				 */
-				#if defined(DEBUG_MODE)
-					// Записываем ошибку в журнал
-					log::debug("%s", __PRETTY_FUNCTION__, {size}, log::flag_t::CRITICAL, error.what());
+					log::debug("%s", __PRETTY_FUNCTION__, {
+						names.size(), content.size(),
+						entries.size(), contents.size(),
+						limit, policy
+					}, log::flag_t::CRITICAL, error.what());
 				/**
 				 * Если режим отладки не включён
 				 */

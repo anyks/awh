@@ -687,4 +687,78 @@ namespace awh {
 			 */
 			~Honey() noexcept;
 	} honey_t;
+	/**
+	 * \~russian
+	 * @brief Структура архива именованных файлов
+	 *
+	 * @details Архив собирается обходом файловой системы через `awh::fs` и читается обратно в
+	 *          каталог: имена и дерево каталогов скрыты моделью имён, содержимое файлов режется
+	 *          на чанки, метаданные записей сохраняются.
+	 *
+	 * \~english
+	 * @brief Structure of the archive of named files
+	 *
+	 * @details The archive is assembled by walking the file system through `awh::fs` and is read
+	 *          back into a directory: the names and the tree of directories are hidden by the
+	 *          model of names, the content of files is cut into chunks, the metadata of entries
+	 *          is preserved.
+	 *
+	 * \~
+	 */
+	typedef struct __AWH_SHARED_EXPORT__ Archive {
+		/**
+		 * \~russian
+		 * @brief Метод чтения архива в файловую систему
+		 *
+		 * @param archive  буфер архива
+		 * @param size     размер архива в октетах
+		 * @param password пароль вывода ключа
+		 * @param path     путь каталога, в который распаковывается архив
+		 * @param verify   ключ проверки подписи Ed25519 в 32 октетах либо пустой вид
+		 * @return         признак того, что архив прочитан
+		 *
+		 * \~english
+		 * @brief Method of reading the archive into the file system
+		 *
+		 * @param archive  buffer of the archive
+		 * @param size     size of the archive in octets
+		 * @param password password of the key derivation
+		 * @param path     path of the directory the archive is unpacked into
+		 * @param verify   key of the verification of the Ed25519 signature in 32 octets or an empty view
+		 * @return         sign that the archive is read
+		 *
+		 * \~
+		 */
+		bool read(const void * archive, const size_t size, const string_view password, const string_view path, const string_view verify = "") noexcept;
+		/**
+		 * \~russian
+		 * @brief Метод записи архива из файловой системы
+		 *
+		 * @param path     путь каталога либо файла, из которого собирается архив
+		 * @param password пароль вывода ключа
+		 * @param archive  буфер, в который пишется архив
+		 * @param corpus   путь корпуса обманки либо пустой вид
+		 * @param limit    предельный размер архива в октетах
+		 * @param policy   поля политики: криптографией не обеспечены и на вывод не влияют
+		 * @param params   параметры вывода ключа из пароля
+		 * @param secret   закрытый ключ подписи Ed25519 в 32 октетах либо пустой вид
+		 * @return         признак того, что архив записан
+		 *
+		 * \~english
+		 * @brief Method of writing the archive from the file system
+		 *
+		 * @param path     path of the directory or the file the archive is assembled from
+		 * @param password password of the key derivation
+		 * @param archive  buffer the archive is written into
+		 * @param corpus   path of the decoy corpus or an empty view
+		 * @param limit    limit size of the archive in octets
+		 * @param policy   policy fields: not provided by the cryptography and not influencing the output
+		 * @param params   parameters of the derivation of a key from a password
+		 * @param secret   secret key of the Ed25519 signature in 32 octets or an empty view
+		 * @return         sign that the archive is written
+		 *
+		 * \~
+		 */
+		bool write(const string_view path, const string_view password, vector <uint8_t> & archive, const string_view corpus = "", const size_t limit = honey::CONTAINER_LIMIT, const uint32_t policy = 0, const honey::params_t & params = honey::params_t(), const string_view secret = "") noexcept;
+	} archive_t;
 };

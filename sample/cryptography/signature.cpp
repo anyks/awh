@@ -50,7 +50,7 @@ using namespace std;
  */
 static void print(const string & title, const vector <uint8_t> & data) noexcept {
 	// Выводим название буфера
-	cout << title << " (" << data.size() << " октетов): ";
+	cout << title << " (" << data.size() << " octets): ";
 	/**
 	 * Выполняем перебор октетов буфера
 	 */
@@ -73,12 +73,10 @@ static void print(const string & title, const vector <uint8_t> & data) noexcept 
 /**
  * @brief Главная функция приложения
  *
- * @param argc длина массива параметров
- * @param argv массив параметров
- * @return     код выхода из приложения
+ * @return код выхода из приложения
  *
  */
-int32_t main(int32_t argc, char * argv[]){
+int32_t main(){
 	/**
 	 * Выполняем заведение модуля ядра первым делом
 	 *
@@ -86,21 +84,19 @@ int32_t main(int32_t argc, char * argv[]){
 	 *       ДО всякой выдачи и ДО порождения потоков
 	 */
 	fmk::initialize();
-	// Снимаем предупреждения о неиспользуемых параметрах
-	(void) argc;
-	(void) argv;
-	// Создаём объект для работы с логами
 	// Создаём объект для работы с криптографией
 	crypto_t crypto;
 	// Подписываемые данные
-	const string data = "ANYKS Framework, электронная подпись";
+	const string data = "ANYKS Framework, electronic signature";
 	/**
-	 * Ключей на объекте держится несколько, и всякий зовётся своим именем: один
-	 * документ подписывают владелец и заверитель, а проверяющая сторона сличает с
-	 * несколькими открытыми ключами подряд
+	 * @brief Печатаем заголовок вывода видов подписи
+	 *
+	 * @details Ключей на объекте держится несколько, и всякий зовётся своим именем: один
+	 *          документ подписывают владелец и заверитель, а проверяющая сторона сличает с
+	 *          несколькими открытыми ключами подряд.
+	 *
 	 */
-	// Печатаем заголовок вывода видов подписи
-	cout << " ======== ВИДЫ ПОДПИСИ ======== " << endl;
+	cout << " ======== TYPES OF SIGNATURES ======== " << endl;
 	/**
 	 * Выполняем перебор всех заведённых видов подписи
 	 */
@@ -110,58 +106,66 @@ int32_t main(int32_t argc, char * argv[]){
 		// Выполняем выработку ключа подписи
 		if(!crypto.generateKey(name, kind)){
 			// Выводим сообщение об отказе выработки ключа
-			cout << "Ключ " << name << " выработать не удалось" << endl;
+			cout << "Key " << name << " it was not possible to develop" << endl;
 			// Переходим к следующему виду подписи
 			continue;
 		}
 		/**
-		 * Тип хэш-суммы обязателен схемам, подписывающим хэш-сумму, и неуместен схеме
-		 * Ed25519: она подписывает сообщение сама, и поданная ей хэш-сумма будет
-		 * отвергнута - договор различие это выражает прямо, а не сглаживает
+		 * @brief Тип хэш-суммы, схеме подписи отвечающий
+		 *
+		 * @details Тип хэш-суммы обязателен схемам, подписывающим хэш-сумму, и неуместен схеме
+		 *          Ed25519: она подписывает сообщение сама, и поданная ей хэш-сумма будет
+		 *          отвергнута - договор различие это выражает прямо, а не сглаживает.
+		 *
 		 */
-		// Тип хэш-суммы, схеме подписи отвечающий
 		const crypto_t::hash_t hash = ((kind == crypto_t::signature_t::ED25519) ? crypto_t::hash_t::NONE : crypto_t::hash_t::SHA256);
 		// Буфер подписи
 		vector <uint8_t> signature;
 		// Выполняем подписание данных
 		if(crypto.sign(name, reinterpret_cast <const uint8_t *> (data.data()), data.size(), hash, signature)){
 			// Выводим название вида подписи
-			cout << "Вид подписи: " << name << endl;
+			cout << "Type of signature: " << name << endl;
 			/**
-			 * Длина подписи спрашивается наперёд: работам, правящим запись на месте,
-			 * место под подпись приходится резервировать заранее. Точной длины схема
-			 * ECDSA не имеет - запись её несёт два числа переменной длины, - и такая
-			 * схема отвечает нулём, а место резервируется по верхнему пределу
+			 * @brief Выводим длину подписи, объявленную наперёд
+			 *
+			 * @details Длина подписи спрашивается наперёд: работам, правящим запись на месте,
+			 *          место под подпись приходится резервировать заранее. Точной длины схема
+			 *          ECDSA не имеет - запись её несёт два числа переменной длины, - и такая
+			 *          схема отвечает нулём, а место резервируется по верхнему пределу.
+			 *
 			 */
-			// Выводим длину подписи, объявленную наперёд
-			cout << "  длина наперёд: " << crypto.length(name) << ", верхний предел: " << crypto.limit(name) << endl;
+			cout << "  length at the front: " << crypto.length(name) << ", upper limit: " << crypto.limit(name) << endl;
 			// Выводим выработанную подпись
-			print("  подпись", signature);
+			print("  signature", signature);
 			/**
-			 * Отпечаток открытого ключа отвечает на вопрос «чей это документ» прежде
-			 * всякой проверки подписи. Считается он от открытой части и выдаётся тогда,
-			 * когда закрытого ключа нет вовсе
+			 * @brief Выводим отпечаток открытого ключа
+			 *
+			 * @details Отпечаток открытого ключа отвечает на вопрос «чей это документ» прежде
+			 *          всякой проверки подписи. Считается он от открытой части и выдаётся тогда,
+			 *          когда закрытого ключа нет вовсе.
+			 *
 			 */
-			// Выводим отпечаток открытого ключа
-			print("  отпечаток", crypto.fingerprint <vector <uint8_t>> (name));
+			print("  imprint", crypto.fingerprint <vector <uint8_t>> (name));
 			// Выводим результат проверки подписи
-			cout << "  проверка: " << (crypto.verify(name, reinterpret_cast <const uint8_t *> (data.data()), data.size(), signature, hash) ? "принята" : "отвергнута") << endl;
+			cout << "  examination: " << (crypto.verify(name, reinterpret_cast <const uint8_t *> (data.data()), data.size(), signature, hash) ? "accepted" : "rejected") << endl;
 			// Выполняем порчу одного разряда подписи
 			signature[signature.size() / 2] ^= 0x01;
 			// Выводим результат проверки испорченной подписи
-			cout << "  проверка испорченной: " << (crypto.verify(name, reinterpret_cast <const uint8_t *> (data.data()), data.size(), signature, hash) ? "принята" : "отвергнута") << endl;
+			cout << "  checking the damaged item: " << (crypto.verify(name, reinterpret_cast <const uint8_t *> (data.data()), data.size(), signature, hash) ? "accepted" : "rejected") << endl;
 			// Выводим поточность вида подписи
-			cout << "  поточная работа: " << (crypto.streamable(kind) ? "есть" : "нет") << endl;
+			cout << "  routine work: " << (crypto.streamable(kind) ? "there is" : "not") << endl;
 		}
 	}
 	// Возвращаем пустую строку
 	cout << endl;
 	/**
-	 * Проверяющая сторона закрытого ключа не имеет: ей довольно открытого, и подписать
-	 * им она не сможет
+	 * @brief Печатаем заголовок вывода проверки одним открытым ключом
+	 *
+	 * @details Проверяющая сторона закрытого ключа не имеет: ей довольно открытого, и подписать
+	 *          им она не сможет.
+	 *
 	 */
-	// Печатаем заголовок вывода проверки одним открытым ключом
-	cout << " ======== ПРОВЕРКА ОДНИМ ОТКРЫТЫМ КЛЮЧОМ ======== " << endl;
+	cout << " ======== VERIFICATION USING A SINGLE OPEN-ENDED WRENCH ======== " << endl;
 	// Буфер подписи владельца
 	vector <uint8_t> signature;
 	// Выполняем подписание данных ключом владельца
@@ -173,24 +177,26 @@ int32_t main(int32_t argc, char * argv[]){
 		// Выполняем ввод одного лишь открытого ключа
 		if(verifier.setKey("owner", key, crypto_t::key_type_t::PUBLIC)){
 			// Выводим отпечаток введённого открытого ключа
-			print("Отпечаток владельца", verifier.fingerprint <vector <uint8_t>> ("owner"));
+			print("Owner's imprint", verifier.fingerprint <vector <uint8_t>> ("owner"));
 			// Выводим результат проверки подписи одним открытым ключом
-			cout << "Проверка открытым ключом: " << (verifier.verify("owner", reinterpret_cast <const uint8_t *> (data.data()), data.size(), signature, crypto_t::hash_t::NONE) ? "принята" : "отвергнута") << endl;
+			cout << "Verification via public key: " << (verifier.verify("owner", reinterpret_cast <const uint8_t *> (data.data()), data.size(), signature, crypto_t::hash_t::NONE) ? "accepted" : "rejected") << endl;
 			// Буфер подписи проверяющей стороны
 			vector <uint8_t> denied;
 			// Выводим результат попытки подписать одним открытым ключом
-			cout << "Подпись открытым ключом: " << (verifier.sign("owner", reinterpret_cast <const uint8_t *> (data.data()), data.size(), crypto_t::hash_t::NONE, denied) ? "выработана" : "отвергнута") << endl;
+			cout << "Public key signature: " << (verifier.sign("owner", reinterpret_cast <const uint8_t *> (data.data()), data.size(), crypto_t::hash_t::NONE, denied) ? "developed" : "rejected") << endl;
 		}
 	}
 	// Возвращаем пустую строку
 	cout << endl;
 	/**
-	 * Поточная работа нужна записи, в память не поднимающейся. Схема Ed25519 поточной
-	 * работы не имеет вовсе - спросить об этом можно наперёд через streamable, - а
-	 * схемы RSA и ECDSA подписывают хэш-сумму, и та набирается порциями
+	 * @brief Печатаем заголовок вывода поточной работы
+	 *
+	 * @details Поточная работа нужна записи, в память не поднимающейся. Схема Ed25519 поточной
+	 *          работы не имеет вовсе - спросить об этом можно наперёд через streamable, - а
+	 *          схемы RSA и ECDSA подписывают хэш-сумму, и та набирается порциями.
+	 *
 	 */
-	// Печатаем заголовок вывода поточной работы
-	cout << " ======== ПОТОЧНАЯ ПОДПИСЬ И ПРОВЕРКА ======== " << endl;
+	cout << " ======== STREAMING SIGNATURE AND VERIFICATION ======== " << endl;
 	// Буфер подписи потока
 	vector <uint8_t> streamed;
 	// Выполняем заведение потока подписи
@@ -204,7 +210,7 @@ int32_t main(int32_t argc, char * argv[]){
 		// Выполняем завершение потока подписи
 		if(crypto.signFinalize(streamed))
 			// Выводим выработанную поточно подпись
-			print("Подпись потоком", streamed);
+			print("Continuous signature", streamed);
 	}
 	// Выполняем заведение потока проверки подписи
 	if(crypto.verifyInitialize("ecdsa", crypto_t::hash_t::SHA256)){
@@ -215,26 +221,30 @@ int32_t main(int32_t argc, char * argv[]){
 			// Выполняем подачу очередной порции потоку проверки
 			crypto.verifyUpdate(reinterpret_cast <const uint8_t *> (data.data() + offset), ((data.size() - offset) < 8 ? (data.size() - offset) : 8));
 		// Выводим результат поточной проверки подписи
-		cout << "Проверка потоком: " << (crypto.verifyFinalize(streamed) ? "принята" : "отвергнута") << endl;
+		cout << "Stream-based verification: " << (crypto.verifyFinalize(streamed) ? "accepted" : "rejected") << endl;
 	}
 	/**
-	 * Поток на объекте один, а работы у него две: подача не в свой поток отвергается, а
-	 * заведение поверх незавершённого потока прежний сбрасывает и оглашает это
+	 * @brief Выполняем заведение потока подписи
+	 *
+	 * @details Поток на объекте один, а работы у него две: подача не в свой поток отвергается, а
+	 *          заведение поверх незавершённого потока прежний сбрасывает и оглашает это.
+	 *
 	 */
-	// Выполняем заведение потока подписи
 	if(crypto.signInitialize("ecdsa", crypto_t::hash_t::SHA256))
 		// Выводим результат подачи в поток проверки, заведённый выработкой
-		cout << "Подача в чужой поток: " << (crypto.verifyUpdate(reinterpret_cast <const uint8_t *> (data.data()), data.size()) ? "принята" : "отвергнута") << endl;
+		cout << "Feeding into another person's flow: " << (crypto.verifyUpdate(reinterpret_cast <const uint8_t *> (data.data()), data.size()) ? "accepted" : "rejected") << endl;
 	// Выводим результат заведения потока подписи схемой, поточной работы не имеющей
-	cout << "Поток у Ed25519: " << (crypto.signInitialize("ed25519", crypto_t::hash_t::SHA256) ? "заведён" : "отвергнут") << endl;
+	cout << "Ed25519 stream: " << (crypto.signInitialize("ed25519", crypto_t::hash_t::SHA256) ? "wound up" : "rejected") << endl;
 	// Возвращаем пустую строку
 	cout << endl;
 	/**
-	 * Ключи хранятся записью PEM: закрытый выдаётся защищённым паролем, если пароль
-	 * защиты установлен, а файл его заводится доступным одному лишь владельцу
+	 * @brief Печатаем заголовок вывода хранения ключей
+	 *
+	 * @details Ключи хранятся записью PEM: закрытый выдаётся защищённым паролем, если пароль
+	 *          защиты установлен, а файл его заводится доступным одному лишь владельцу.
+	 *
 	 */
-	// Печатаем заголовок вывода хранения ключей
-	cout << " ======== ХРАНЕНИЕ КЛЮЧЕЙ ======== " << endl;
+	cout << " ======== KEY STORAGE ======== " << endl;
 	// Устанавливаем пароль защиты закрытого ключа
 	crypto.passwordRSA("password");
 	// Выполняем запись закрытого ключа в файл
@@ -246,14 +256,14 @@ int32_t main(int32_t argc, char * argv[]){
 		// Выполняем чтение закрытого ключа из файла
 		if(reader.loadKey("owner", "signature_private.pem", crypto_t::key_type_t::PRIVATE))
 			// Выводим отпечаток прочитанного ключа
-			print("Отпечаток прочитанного", reader.fingerprint <vector <uint8_t>> ("owner"));
+			print("The imprint of what has been read", reader.fingerprint <vector <uint8_t>> ("owner"));
 		// Выполняем снятие файла закрытого ключа
 		::remove("signature_private.pem");
 	}
 	// Выполняем снятие ключа из связки
-	cout << "Снятие ключа из связки: " << (crypto.removeKey("rsa") ? "выполнено" : "отказано") << endl;
+	cout << "Removing a key from a keyring: " << (crypto.removeKey("rsa") ? "completed" : "denied") << endl;
 	// Выводим вид подписи снятого ключа
-	cout << "Вид снятого ключа: " << static_cast <uint16_t> (crypto.signature("rsa")) << " (0 значит, что ключа нет)" << endl;
+	cout << "View of the removed key: " << static_cast <uint16_t> (crypto.signature("rsa")) << " (0 means that the key is missing)" << endl;
 	// Возвращаем пустую строку
 	cout << endl;
 	// Возвращаем результат

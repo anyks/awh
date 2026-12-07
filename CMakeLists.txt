@@ -1505,6 +1505,7 @@ SET(SOURCE_FILES
     "${CMAKE_SOURCE_DIR}/src/cryptography/tls/coder.cpp"
     "${CMAKE_SOURCE_DIR}/src/cryptography/fingerprint.cpp"
     "${CMAKE_SOURCE_DIR}/src/cryptography/honey.cpp"
+    "${CMAKE_SOURCE_DIR}/src/cryptography/archive.cpp"
     "${CMAKE_SOURCE_DIR}/src/cryptography/honey/corpus.cpp"
     "${CMAKE_SOURCE_DIR}/src/cryptography/honey/model.cpp"
     "${CMAKE_SOURCE_DIR}/src/cryptography/honey/coder.cpp"
@@ -2143,6 +2144,11 @@ if (${CMAKE_BUILD_SAMPLES})
     SET(HONEY_APP_CRYPTOGRAPHY_NAME cryptography-honey)
     # Указываем что нужно собрать приложение работы с honey-контейнером
     option(CMAKE_BUILD_HONEY_CRYPTOGRAPHY_APP_SAMPLE "Build Honey app sample" ON)
+
+    # Устанавливаем имя приложения работы с архивом honey
+    SET(ARCHIVE_APP_CRYPTOGRAPHY_NAME cryptography-archive)
+    # Указываем что нужно собрать приложение работы с архивом honey
+    option(CMAKE_BUILD_ARCHIVE_CRYPTOGRAPHY_APP_SAMPLE "Build Honey Archive app sample" ON)
 
     # Устанавливаем имя приложения работы с HTTP-авторизацией
     SET(AUTH_APP_PROTO_NAME proto-auth)
@@ -3015,6 +3021,18 @@ if (${CMAKE_BUILD_SAMPLES})
         # Выводим сообщение о сборке семпла
         message(STATUS "Build sample Honey: No\n")
     endif (${CMAKE_BUILD_HONEY_CRYPTOGRAPHY_APP_SAMPLE})
+
+    # Если нужно собрать семплы для работы с архивом honey
+    if (${CMAKE_BUILD_ARCHIVE_CRYPTOGRAPHY_APP_SAMPLE})
+        # Выводим сообщение о сборке семпла
+        message(STATUS "Build sample Honey Archive: Yes\n")
+        # Выполняем создание приложения работы с архивом honey
+        add_sample(${ARCHIVE_APP_CRYPTOGRAPHY_NAME} sample/cryptography/archive.cpp cryptography)
+    # Если не нужно собирать семплы для работы с архивом honey
+    else()
+        # Выводим сообщение о сборке семпла
+        message(STATUS "Build sample Honey Archive: No\n")
+    endif (${CMAKE_BUILD_ARCHIVE_CRYPTOGRAPHY_APP_SAMPLE})
 
     # Если нужно собрать семплы для работы с HTTP-авторизацией
     if (${CMAKE_BUILD_AUTH_PROTO_APP_SAMPLE})
@@ -4199,6 +4217,16 @@ if (CMAKE_SHARED_BUILD_LIB)
                 ${AWH_FLAGS}
             )
         endif (${CMAKE_BUILD_HONEY_CRYPTOGRAPHY_APP_SAMPLE})
+
+        # Если нужно собрать семплы для работы с архивом honey
+        if (${CMAKE_BUILD_ARCHIVE_CRYPTOGRAPHY_APP_SAMPLE})
+            # Выполняем сборку приложения работы с архивом honey
+            target_link_libraries(
+                ${ARCHIVE_APP_CRYPTOGRAPHY_NAME}
+                ${AWH_LIB_NAME}
+                ${AWH_FLAGS}
+            )
+        endif (${CMAKE_BUILD_ARCHIVE_CRYPTOGRAPHY_APP_SAMPLE})
 
         # Если нужно собрать семплы для работы с HTTP-авторизацией
         if (${CMAKE_BUILD_AUTH_PROTO_APP_SAMPLE})
@@ -5570,6 +5598,17 @@ else (CMAKE_SHARED_BUILD_LIB)
                 ${AWH_FLAGS}
             )
         endif (${CMAKE_BUILD_HONEY_CRYPTOGRAPHY_APP_SAMPLE})
+
+        # Если нужно собрать семплы для работы с архивом honey
+        if (${CMAKE_BUILD_ARCHIVE_CRYPTOGRAPHY_APP_SAMPLE})
+            # Выполняем сборку приложения работы с архивом honey
+            target_link_libraries(
+                ${ARCHIVE_APP_CRYPTOGRAPHY_NAME}
+                ${AWH_LIB_NAME}
+                ${DEPEND_LIBRARY}
+                ${AWH_FLAGS}
+            )
+        endif (${CMAKE_BUILD_ARCHIVE_CRYPTOGRAPHY_APP_SAMPLE})
 
         # Если нужно собрать семплы для работы с HTTP-авторизацией
         if (${CMAKE_BUILD_AUTH_PROTO_APP_SAMPLE})

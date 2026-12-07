@@ -177,6 +177,11 @@ namespace awh {
 		 */
 		static constexpr size_t SIGNATURE = 64;
 		/**
+		 * @brief Размер чанка содержимого архива
+		 *
+		 */
+		static constexpr size_t CHUNK = 0x10000;
+		/**
 		 * @brief Верхняя граница числа дорожек вывода ключа
 		 *
 		 */
@@ -206,20 +211,36 @@ namespace awh {
 		static constexpr uint32_t MEMORY_LIMIT = 262144;
 
 		/**
-		 * @brief Размер чанка содержимого архива
+		 * @brief Предельная глубина дерева архива
 		 *
 		 */
-		static constexpr size_t CHUNK = 0x10000;
+		static constexpr size_t ARCHIVE_DEPTH = 0x40;
 		/**
 		 * @brief Длина заголовка архива
 		 *
 		 */
 		static constexpr size_t ARCHIVE_HEADER = 0x88;
 		/**
+		 * @brief Предельная длина имени записи архива в октетах
+		 *
+		 */
+		static constexpr size_t ARCHIVE_NAME = 0x1000;
+		/**
+		 * @brief Предельное число записей архива
+		 *
+		 */
+		static constexpr size_t ARCHIVE_FILES = 0x10000;
+		/**
 		 * @brief Издание архива
 		 *
 		 */
 		static constexpr uint8_t ARCHIVE_VERSION = 0x01;
+		/**
+		 * @brief Магия архива
+		 *
+		 */
+		static constexpr char ARCHIVE_MAGIC[] = "A-HONEY";
+
 		/**
 		 * @brief Смещение магии архива
 		 *
@@ -290,11 +311,6 @@ namespace awh {
 		 *
 		 */
 		static constexpr size_t OFFSET_ARCHIVE_SIGNATURE = 0x48;
-		/**
-		 * @brief Магия архива
-		 *
-		 */
-		static constexpr char ARCHIVE_MAGIC[] = "A-HONEY";
 
 		/**
 		 * @brief Структура записи индекса архива
