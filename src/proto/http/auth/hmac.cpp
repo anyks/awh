@@ -64,7 +64,7 @@ namespace {
 	 * @param nonce одноразовое значение
 	 *
 	 */
-	void rememberNonce(http::auth_t::sign_t & sign, const string & nonce) noexcept {
+	void rememberNonce(awh::proto::http::auth_t::sign_t & sign, const string & nonce) noexcept {
 		// Если nonce уже сохранён — повторно не добавляем
 		if(sign.usedNonces.find(nonce) != sign.usedNonces.end())
 			// Завершаем сохранение
@@ -142,7 +142,7 @@ namespace {
  * @return название алгоритма подписи (hmac-sha256 и т.д.)
  *
  */
-string awh::http::Hmac::algName() const noexcept {
+string awh::proto::http::Hmac::algName() const noexcept {
 	/**
 	 * Определяем алгоритм хэширования
 	 */
@@ -182,7 +182,7 @@ string awh::http::Hmac::algName() const noexcept {
  * @return     значение компонента (пустая строка, если не найден)
  *
  */
-string awh::http::Hmac::value(string_view name) const noexcept {
+string awh::proto::http::Hmac::value(string_view name) const noexcept {
 	// Формируем ключ компонента в нижнем регистре
 	string search(name);
 	// Приводим ключ компонента к нижнему регистру
@@ -200,7 +200,7 @@ string awh::http::Hmac::value(string_view name) const noexcept {
  * @return значение параметров подписи
  *
  */
-string awh::http::Hmac::params() noexcept {
+string awh::proto::http::Hmac::params() noexcept {
 	// Результат работы функции
 	string result = "";
 	/**
@@ -284,7 +284,7 @@ string awh::http::Hmac::params() noexcept {
  * @return       каноническая база подписи
  *
  */
-string awh::http::Hmac::base(const string & params) const noexcept {
+string awh::proto::http::Hmac::base(const string & params) const noexcept {
 	// Результат работы функции
 	string result = "";
 	/**
@@ -333,7 +333,7 @@ string awh::http::Hmac::base(const string & params) const noexcept {
  * @return     подпись в формате BASE64
  *
  */
-string awh::http::Hmac::sign(const string & base, const string & key) const noexcept {
+string awh::proto::http::Hmac::sign(const string & base, const string & key) const noexcept {
 	// Результат работы функции
 	string result = "";
 	// Если данные для подписи переданы
@@ -388,7 +388,7 @@ string awh::http::Hmac::sign(const string & base, const string & key) const noex
  * @return          результат формирования
  *
  */
-bool awh::http::Hmac::build(string & input, string & signature) noexcept {
+bool awh::proto::http::Hmac::build(string & input, string & signature) noexcept {
 	// Получаем ссылку на параметры подписи
 	auth_t::sign_t & sign = this->_params.sign;
 	// Если секретный ключ или покрываемые компоненты не заданы
@@ -419,7 +419,7 @@ bool awh::http::Hmac::build(string & input, string & signature) noexcept {
  * @return       результат разбора
  *
  */
-bool awh::http::Hmac::parse(const string_view header) noexcept {
+bool awh::proto::http::Hmac::parse(const string_view header) noexcept {
 	// Если заголовок содержит список покрываемых компонентов - это Signature-Input
 	if(header.find('(') != string::npos)
 		// Выполняем разбор как заголовка Signature-Input
@@ -435,7 +435,7 @@ bool awh::http::Hmac::parse(const string_view header) noexcept {
  * @return       результат разбора
  *
  */
-bool awh::http::Hmac::parse(const string_view name, const string_view header) noexcept {
+bool awh::proto::http::Hmac::parse(const string_view name, const string_view header) noexcept {
 	// Результат работы функции
 	bool result = false;
 	// Если имя и значение заголовка переданы
@@ -653,7 +653,7 @@ bool awh::http::Hmac::parse(const string_view name, const string_view header) no
  * @return результат проверки
  *
  */
-bool awh::http::Hmac::check() noexcept {
+bool awh::proto::http::Hmac::check() noexcept {
 	// На стороне клиента проверка не требуется
 	if(this->_owner == auth_t::owner_t::CLIENT)
 		// Подтверждаем корректность
@@ -736,7 +736,7 @@ bool awh::http::Hmac::check() noexcept {
  * @return     значение заголовка (заголовков) авторизации
  *
  */
-string awh::http::Hmac::header(const bool full) noexcept {
+string awh::proto::http::Hmac::header(const bool full) noexcept {
 	// Результат работы функции
 	string result = "";
 	// Подпись формируется только на стороне клиента
@@ -762,7 +762,7 @@ string awh::http::Hmac::header(const bool full) noexcept {
  * @param result контейнер для набора заголовков (Signature-Input и Signature)
  *
  */
-void awh::http::Hmac::headers(vector <pair <string, string>> & result) noexcept {
+void awh::proto::http::Hmac::headers(vector <pair <string, string>> & result) noexcept {
 	// Подпись формируется только на стороне клиента
 	if(this->_owner == auth_t::owner_t::CLIENT){
 		// Значения заголовков Signature-Input и Signature
@@ -784,10 +784,10 @@ void awh::http::Hmac::headers(vector <pair <string, string>> & result) noexcept 
  * @param crypto объект криптографии
  *
  */
-awh::http::Hmac::Hmac(const auth_t::owner_t owner, auth_t::params_t & params, const crypto_t * crypto) noexcept :
+awh::proto::http::Hmac::Hmac(const auth_t::owner_t owner, auth_t::params_t & params, const crypto_t * crypto) noexcept :
  auth_t::scheme_t(owner, params, crypto) {}
 /**
  * @brief Деструктор
  *
  */
-awh::http::Hmac::~Hmac() noexcept {}
+awh::proto::http::Hmac::~Hmac() noexcept {}

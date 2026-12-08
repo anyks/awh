@@ -37,5 +37,5 @@ int32_t main(int32_t argc, char ** argv){
 	// Заводим модуль ядра первым делом
 	fmk::initialize();
 	// Запускаем пример клиента HTTP/1.1 в режиме FORWARD
-	return sample::client::proxy::run(http::version_t::HTTP1_1, http::proxy::client_t::mode_t::FORWARD, false, argc, argv);
+	return sample::client::proxy::run(awh::proto::http::version_t::HTTP1_1, awh::proto::http::proxy::client_t::mode_t::FORWARD, false, argc, argv);
 }

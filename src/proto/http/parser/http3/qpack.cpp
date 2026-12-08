@@ -40,7 +40,7 @@
  */
 using namespace std;
 using namespace awh;
-using namespace awh::http;
+using namespace awh::proto::http;
 
 /**
  * @brief Пространство имён внутренних функций кодека
@@ -278,7 +278,7 @@ namespace {
  * @return      указатель на запись либо nullptr
  *
  */
-const awh::http::h3::qpack::static_entry_t * awh::http::h3::qpack::staticTable(const size_t index) noexcept {
+const awh::proto::http::h3::qpack::static_entry_t * awh::proto::http::h3::qpack::staticTable(const size_t index) noexcept {
 	// Если индекс записи вышел за границы таблицы
 	if(index >= STATIC_TABLE_SIZE)
 		// Выводим признак отсутствия записи
@@ -296,7 +296,7 @@ const awh::http::h3::qpack::static_entry_t * awh::http::h3::qpack::staticTable(c
  * @return         признак найденного полного совпадения
  *
  */
-bool awh::http::h3::qpack::stat::find(string_view name, string_view value, size_t & index, size_t & nameOnly) noexcept {
+bool awh::proto::http::h3::qpack::stat::find(string_view name, string_view value, size_t & index, size_t & nameOnly) noexcept {
 	// Сбрасываем индекс совпадения только по названию
 	nameOnly = STATIC_TABLE_SIZE;
 	// Получаем индекс статической таблицы по названию поля
@@ -341,7 +341,7 @@ bool awh::http::h3::qpack::stat::find(string_view name, string_view value, size_
  * @return количество живых записей
  *
  */
-size_t awh::http::h3::qpack::DynamicTable::count() const noexcept {
+size_t awh::proto::http::h3::qpack::DynamicTable::count() const noexcept {
 	// Выводим количество живых записей таблицы
 	return (this->_entries.size() - this->_retained);
 }
@@ -349,7 +349,7 @@ size_t awh::http::h3::qpack::DynamicTable::count() const noexcept {
  * @brief Метод снятия удерживаемых вытесненных записей
  *
  */
-void awh::http::h3::qpack::DynamicTable::release() noexcept {
+void awh::proto::http::h3::qpack::DynamicTable::release() noexcept {
 	// Если удерживаемых записей нет
 	if(this->_retained == 0)
 		// Выходим из метода
@@ -365,7 +365,7 @@ void awh::http::h3::qpack::DynamicTable::release() noexcept {
  * @return количество удерживаемых записей
  *
  */
-void awh::http::h3::qpack::DynamicTable::holding(const bool holding) noexcept {
+void awh::proto::http::h3::qpack::DynamicTable::holding(const bool holding) noexcept {
 	// Запоминаем признак выданных наружу представлений
 	this->_holding = holding;
 }
@@ -375,7 +375,7 @@ void awh::http::h3::qpack::DynamicTable::holding(const bool holding) noexcept {
  * @return количество удерживаемых записей
  *
  */
-size_t awh::http::h3::qpack::DynamicTable::retained() const noexcept {
+size_t awh::proto::http::h3::qpack::DynamicTable::retained() const noexcept {
 	// Выводим количество удерживаемых вытесненных записей
 	return this->_retained;
 }
@@ -385,7 +385,7 @@ size_t awh::http::h3::qpack::DynamicTable::retained() const noexcept {
  * @return суммарный размер живых записей с накладными расходами
  *
  */
-uint64_t awh::http::h3::qpack::DynamicTable::size() const noexcept {
+uint64_t awh::proto::http::h3::qpack::DynamicTable::size() const noexcept {
 	// Выводим текущий суммарный размер таблицы
 	return this->_size;
 }
@@ -395,7 +395,7 @@ uint64_t awh::http::h3::qpack::DynamicTable::size() const noexcept {
  * @return текущая ёмкость таблицы
  *
  */
-uint64_t awh::http::h3::qpack::DynamicTable::capacity() const noexcept {
+uint64_t awh::proto::http::h3::qpack::DynamicTable::capacity() const noexcept {
 	// Выводим текущую ёмкость таблицы
 	return this->_capacity;
 }
@@ -405,7 +405,7 @@ uint64_t awh::http::h3::qpack::DynamicTable::capacity() const noexcept {
  * @return общее количество вставленных записей
  *
  */
-uint64_t awh::http::h3::qpack::DynamicTable::inserts() const noexcept {
+uint64_t awh::proto::http::h3::qpack::DynamicTable::inserts() const noexcept {
 	// Выводим общее количество вставок
 	return this->_inserts;
 }
@@ -415,7 +415,7 @@ uint64_t awh::http::h3::qpack::DynamicTable::inserts() const noexcept {
  * @return количество вытесненных записей
  *
  */
-uint64_t awh::http::h3::qpack::DynamicTable::dropped() const noexcept {
+uint64_t awh::proto::http::h3::qpack::DynamicTable::dropped() const noexcept {
 	// Выводим количество вытесненных записей
 	return this->_dropped;
 }
@@ -427,7 +427,7 @@ uint64_t awh::http::h3::qpack::DynamicTable::dropped() const noexcept {
  * @return      размер записи с накладными расходами
  *
  */
-uint64_t awh::http::h3::qpack::DynamicTable::entrySize(string_view name, string_view value) noexcept {
+uint64_t awh::proto::http::h3::qpack::DynamicTable::entrySize(string_view name, string_view value) noexcept {
 	// Выводим размер записи с накладными расходами
 	return (static_cast <uint64_t> (name.size()) + static_cast <uint64_t> (value.size()) + ENTRY_OVERHEAD);
 }
@@ -437,7 +437,7 @@ uint64_t awh::http::h3::qpack::DynamicTable::entrySize(string_view name, string_
  * @param mode режим сопровождения индекса
  *
  */
-void awh::http::h3::qpack::DynamicTable::indexing(const bool mode) noexcept {
+void awh::proto::http::h3::qpack::DynamicTable::indexing(const bool mode) noexcept {
 	// Устанавливаем режим сопровождения индекса записей
 	this->_indexing = mode;
 	// Если сопровождение индекса выключено
@@ -454,7 +454,7 @@ void awh::http::h3::qpack::DynamicTable::indexing(const bool mode) noexcept {
  * @param capacity новая ёмкость таблицы
  *
  */
-void awh::http::h3::qpack::DynamicTable::setCapacity(const uint64_t capacity) noexcept {
+void awh::proto::http::h3::qpack::DynamicTable::setCapacity(const uint64_t capacity) noexcept {
 	// Устанавливаем новую ёмкость таблицы
 	this->_capacity = capacity;
 	// Приводим таблицу в соответствие с новой ёмкостью
@@ -466,7 +466,7 @@ void awh::http::h3::qpack::DynamicTable::setCapacity(const uint64_t capacity) no
  * @param room требуемое свободное место в октетах
  *
  */
-void awh::http::h3::qpack::DynamicTable::evict(const uint64_t room) noexcept {
+void awh::proto::http::h3::qpack::DynamicTable::evict(const uint64_t room) noexcept {
 	/**
 	 * Выполняем вытеснение записей с самых старых, пока в таблице не освободится
 	 * требуемое место
@@ -532,7 +532,7 @@ void awh::http::h3::qpack::DynamicTable::evict(const uint64_t room) noexcept {
  * @return       признак возможности вставки
  *
  */
-bool awh::http::h3::qpack::DynamicTable::insertable(string_view name, string_view value, const uint64_t hold) const noexcept {
+bool awh::proto::http::h3::qpack::DynamicTable::insertable(string_view name, string_view value, const uint64_t hold) const noexcept {
 	// Вычисляем размер вставляемой записи
 	const uint64_t required = entrySize(name, value);
 	// Если запись не помещается в ёмкость таблицы целиком
@@ -563,7 +563,7 @@ bool awh::http::h3::qpack::DynamicTable::insertable(string_view name, string_vie
  * @return      признак успешной вставки
  *
  */
-bool awh::http::h3::qpack::DynamicTable::add(string_view name, string_view value) noexcept {
+bool awh::proto::http::h3::qpack::DynamicTable::add(string_view name, string_view value) noexcept {
 	// Вычисляем размер вставляемой записи
 	const uint64_t required = entrySize(name, value);
 	/**
@@ -604,7 +604,7 @@ bool awh::http::h3::qpack::DynamicTable::add(string_view name, string_view value
  * @return          указатель на запись либо nullptr, если запись вытеснена либо ещё не вставлена
  *
  */
-const awh::http::h3::qpack::field_t * awh::http::h3::qpack::DynamicTable::at(const uint64_t absolute) const noexcept {
+const awh::proto::http::h3::qpack::field_t * awh::proto::http::h3::qpack::DynamicTable::at(const uint64_t absolute) const noexcept {
 	// Если запись вытеснена либо ещё не вставлена
 	if((absolute < this->_dropped) || (absolute >= this->_inserts))
 		// Выводим признак отсутствия записи
@@ -622,7 +622,7 @@ const awh::http::h3::qpack::field_t * awh::http::h3::qpack::DynamicTable::at(con
  * @return          признак найденного полного совпадения
  *
  */
-bool awh::http::h3::qpack::DynamicTable::find(string_view name, string_view value, uint64_t & absolute, uint64_t & nameOnly) const noexcept {
+bool awh::proto::http::h3::qpack::DynamicTable::find(string_view name, string_view value, uint64_t & absolute, uint64_t & nameOnly) const noexcept {
 	// Сбрасываем абсолютный номер совпадения только по названию
 	nameOnly = UINT64_MAX;
 	// Если таблица пуста либо индекс не сопровождается
@@ -687,7 +687,7 @@ bool awh::http::h3::qpack::DynamicTable::find(string_view name, string_view valu
  * @return         признак найденного совпадения
  *
  */
-bool awh::http::h3::qpack::DynamicTable::findName(string_view name, uint64_t & absolute) const noexcept {
+bool awh::proto::http::h3::qpack::DynamicTable::findName(string_view name, uint64_t & absolute) const noexcept {
 	// Если таблица пуста либо индекс не сопровождается
 	if((this->count() == 0) || !this->_indexing)
 		// Выводим признак отсутствия совпадения
@@ -713,7 +713,7 @@ bool awh::http::h3::qpack::DynamicTable::findName(string_view name, uint64_t & a
  * @brief Метод очистки таблицы
  *
  */
-void awh::http::h3::qpack::DynamicTable::clear() noexcept {
+void awh::proto::http::h3::qpack::DynamicTable::clear() noexcept {
 	// Выполняем очистку списка записей таблицы
 	this->_entries.clear();
 	// Сбрасываем количество удерживаемых записей
@@ -735,7 +735,7 @@ void awh::http::h3::qpack::DynamicTable::clear() noexcept {
  * @param capacity начальная ёмкость таблицы
  *
  */
-awh::http::h3::qpack::DynamicTable::DynamicTable(const uint64_t capacity) noexcept :
+awh::proto::http::h3::qpack::DynamicTable::DynamicTable(const uint64_t capacity) noexcept :
  _retained(0), _holding(false), _size(0),
  _capacity(capacity), _inserts(0), _dropped(0), _indexing(false) {}
 
@@ -743,7 +743,7 @@ awh::http::h3::qpack::DynamicTable::DynamicTable(const uint64_t capacity) noexce
  * @brief Конструктор
  *
  */
-awh::http::h3::qpack::Decoder::Slice::Slice() noexcept :
+awh::proto::http::h3::qpack::Decoder::Slice::Slice() noexcept :
  sensitive(false), name{""}, value{""} {}
 
 /**
@@ -757,7 +757,7 @@ awh::http::h3::qpack::Decoder::Slice::Slice() noexcept :
  * @return           результат декодирования
  *
  */
-awh::http::h3::status_t awh::http::h3::qpack::Decoder::decodeString(const uint8_t * data, const size_t size, const uint8_t prefixBits, string & output, size_t & consumed) noexcept {
+awh::proto::http::h3::status_t awh::proto::http::h3::qpack::Decoder::decodeString(const uint8_t * data, const size_t size, const uint8_t prefixBits, string & output, size_t & consumed) noexcept {
 	// Если данных для разбора нет
 	if((data == nullptr) || (size < 1))
 		// Выводим признак нехватки данных
@@ -812,7 +812,7 @@ awh::http::h3::status_t awh::http::h3::qpack::Decoder::decodeString(const uint8_
  * @return           результат декодирования
  *
  */
-awh::http::h3::status_t awh::http::h3::qpack::Decoder::decodeString(const uint8_t * data, const size_t size, const uint8_t prefixBits, size_t & consumed) noexcept {
+awh::proto::http::h3::status_t awh::proto::http::h3::qpack::Decoder::decodeString(const uint8_t * data, const size_t size, const uint8_t prefixBits, size_t & consumed) noexcept {
 	// Если данных для разбора нет
 	if((data == nullptr) || (size < 1))
 		// Выводим признак нехватки данных
@@ -876,7 +876,7 @@ awh::http::h3::status_t awh::http::h3::qpack::Decoder::decodeString(const uint8_
  * @return         признак успешного разрешения
  *
  */
-bool awh::http::h3::qpack::Decoder::resolve(const uint64_t absolute, const field_t *& entry) const noexcept {
+bool awh::proto::http::h3::qpack::Decoder::resolve(const uint64_t absolute, const field_t *& entry) const noexcept {
 	// Выполняем поиск записи по абсолютному номеру
 	entry = this->_table.at(absolute);
 	// Выводим признак успешного разрешения
@@ -892,7 +892,7 @@ bool awh::http::h3::qpack::Decoder::resolve(const uint64_t absolute, const field
  * @param maxListSize лимит размера списка полей
  *
  */
-void awh::http::h3::qpack::Decoder::emit(string_view name, string_view value, const bool sensitive, const size_t mark, uint64_t & listSize, const uint64_t maxListSize) noexcept {
+void awh::proto::http::h3::qpack::Decoder::emit(string_view name, string_view value, const bool sensitive, const size_t mark, uint64_t & listSize, const uint64_t maxListSize) noexcept {
 	// Наращиваем размер списка полей по правилу RFC 9114 §4.2.2
 	listSize += (static_cast <uint64_t> (name.size()) + static_cast <uint64_t> (value.size()) + ENTRY_OVERHEAD);
 	// Если лимит списка полей превышен
@@ -945,7 +945,7 @@ void awh::http::h3::qpack::Decoder::emit(string_view name, string_view value, co
  * @return      смещение дописанной строки в арене
  *
  */
-size_t awh::http::h3::qpack::Decoder::append(string_view value) noexcept {
+size_t awh::proto::http::h3::qpack::Decoder::append(string_view value) noexcept {
 	// Запоминаем смещение дописываемой строки в арене
 	const size_t result = this->_arenaLength;
 	// Дописываем строку в арену
@@ -960,7 +960,7 @@ size_t awh::http::h3::qpack::Decoder::append(string_view value) noexcept {
  * @return     указатель на выделенное место
  *
  */
-char * awh::http::h3::qpack::Decoder::reserve(const size_t size) noexcept {
+char * awh::proto::http::h3::qpack::Decoder::reserve(const size_t size) noexcept {
 	// Требуемый размер арены
 	const size_t required = (this->_arenaLength + size);
 	// Если места в арене не хватает
@@ -983,7 +983,7 @@ char * awh::http::h3::qpack::Decoder::reserve(const size_t size) noexcept {
  * @return динамическая таблица кодера пира
  *
  */
-awh::http::h3::qpack::dynamic_table_t & awh::http::h3::qpack::Decoder::table() noexcept {
+awh::proto::http::h3::qpack::dynamic_table_t & awh::proto::http::h3::qpack::Decoder::table() noexcept {
 	// Выводим динамическую таблицу кодера пира
 	return this->_table;
 }
@@ -993,7 +993,7 @@ awh::http::h3::qpack::dynamic_table_t & awh::http::h3::qpack::Decoder::table() n
  * @param capacity верхняя граница ёмкости таблицы
  *
  */
-void awh::http::h3::qpack::Decoder::maxCapacity(const uint64_t capacity) noexcept {
+void awh::proto::http::h3::qpack::Decoder::maxCapacity(const uint64_t capacity) noexcept {
 	// Устанавливаем верхнюю границу ёмкости таблицы
 	this->_maxCapacity = capacity;
 }
@@ -1003,7 +1003,7 @@ void awh::http::h3::qpack::Decoder::maxCapacity(const uint64_t capacity) noexcep
  * @param count число потоков
  *
  */
-void awh::http::h3::qpack::Decoder::maxBlocked(const uint64_t count) noexcept {
+void awh::proto::http::h3::qpack::Decoder::maxBlocked(const uint64_t count) noexcept {
 	// Устанавливаем число потоков, которым разрешено ожидать пополнения таблицы
 	this->_maxBlocked = count;
 }
@@ -1013,7 +1013,7 @@ void awh::http::h3::qpack::Decoder::maxBlocked(const uint64_t count) noexcept {
  * @return количество заблокированных потоков
  *
  */
-size_t awh::http::h3::qpack::Decoder::blocked() const noexcept {
+size_t awh::proto::http::h3::qpack::Decoder::blocked() const noexcept {
 	// Выводим количество заблокированных потоков
 	return this->_blocked.size();
 }
@@ -1026,7 +1026,7 @@ size_t awh::http::h3::qpack::Decoder::blocked() const noexcept {
  * @return         результат обработки (OK/ERROR)
  *
  */
-awh::http::h3::status_t awh::http::h3::qpack::Decoder::decodeEncoderStream(string_view data, size_t & consumed, error_t & error) noexcept {
+awh::proto::http::h3::status_t awh::proto::http::h3::qpack::Decoder::decodeEncoderStream(string_view data, size_t & consumed, error_t & error) noexcept {
 	/**
 	 * Снимаем записи, вытесненные прошлым разбором: инструкции этого потока вправе
 	 * вытеснить записи, представления в которые уже выданы наружу, поэтому граница
@@ -1289,7 +1289,7 @@ awh::http::h3::status_t awh::http::h3::qpack::Decoder::decodeEncoderStream(strin
  * @return            результат декодирования (OK/BLOCKED/ERROR)
  *
  */
-awh::http::h3::status_t awh::http::h3::qpack::Decoder::decode(const uint64_t sid, string_view section, vector <field_view_t> & output, const uint64_t maxListSize, error_t & error) noexcept {
+awh::proto::http::h3::status_t awh::proto::http::h3::qpack::Decoder::decode(const uint64_t sid, string_view section, vector <field_view_t> & output, const uint64_t maxListSize, error_t & error) noexcept {
 	// Выполняем очистку списка декодированных полей
 	output.clear();
 	// Сбрасываем признак превышения лимита списка полей
@@ -1733,7 +1733,7 @@ awh::http::h3::status_t awh::http::h3::qpack::Decoder::decode(const uint64_t sid
  * @return признак превышения лимита последней декодированной секцией
  *
  */
-bool awh::http::h3::qpack::Decoder::overflowed() const noexcept {
+bool awh::proto::http::h3::qpack::Decoder::overflowed() const noexcept {
 	// Выводим признак превышения лимита списка полей
 	return this->_overflow;
 }
@@ -1743,7 +1743,7 @@ bool awh::http::h3::qpack::Decoder::overflowed() const noexcept {
  * @param sid идентификатор отменяемого потока
  *
  */
-void awh::http::h3::qpack::Decoder::cancel(const uint64_t sid) noexcept {
+void awh::proto::http::h3::qpack::Decoder::cancel(const uint64_t sid) noexcept {
 	// Снимаем блокировку потока
 	this->_blocked.erase(sid);
 	// Записываем инструкцию отмены потока
@@ -1755,7 +1755,7 @@ void awh::http::h3::qpack::Decoder::cancel(const uint64_t sid) noexcept {
  * @return представление накопленных инструкций
  *
  */
-string_view awh::http::h3::qpack::Decoder::pending() const noexcept {
+string_view awh::proto::http::h3::qpack::Decoder::pending() const noexcept {
 	// Выводим представление накопленных инструкций
 	return string_view(this->_output).substr(this->_consumed);
 }
@@ -1765,7 +1765,7 @@ string_view awh::http::h3::qpack::Decoder::pending() const noexcept {
  * @param size количество отправленных октетов
  *
  */
-void awh::http::h3::qpack::Decoder::consumePending(const size_t size) noexcept {
+void awh::proto::http::h3::qpack::Decoder::consumePending(const size_t size) noexcept {
 	// Наращиваем количество выданных наружу октетов
 	this->_consumed += ::min(size, (this->_output.size() - this->_consumed));
 	// Если буфер инструкций выдан наружу целиком
@@ -1780,7 +1780,7 @@ void awh::http::h3::qpack::Decoder::consumePending(const size_t size) noexcept {
  * @brief Метод сброса состояния декодера
  *
  */
-void awh::http::h3::qpack::Decoder::clear() noexcept {
+void awh::proto::http::h3::qpack::Decoder::clear() noexcept {
 	// Выполняем очистку динамической таблицы
 	this->_table.clear();
 	// Выполняем очистку арены декодированных строк
@@ -1811,7 +1811,7 @@ void awh::http::h3::qpack::Decoder::clear() noexcept {
  * @param maxBlocked  число потоков, которым разрешено ожидать пополнения таблицы
  *
  */
-awh::http::h3::qpack::Decoder::Decoder(const uint64_t maxCapacity, const uint64_t maxBlocked) noexcept :
+awh::proto::http::h3::qpack::Decoder::Decoder(const uint64_t maxCapacity, const uint64_t maxBlocked) noexcept :
  _arenaLength(0), _consumed(0), _maxCapacity(maxCapacity), _maxBlocked(maxBlocked), _acked(0), _overflow(false) {}
 
 /**
@@ -1820,7 +1820,7 @@ awh::http::h3::qpack::Decoder::Decoder(const uint64_t maxCapacity, const uint64_
  * @return наименьший абсолютный номер удерживаемой ссылками записи
  *
  */
-uint32_t awh::http::h3::qpack::Encoder::acquire() noexcept {
+uint32_t awh::proto::http::h3::qpack::Encoder::acquire() noexcept {
 	// Если в пуле есть свободная запись
 	if(this->_spare != NO_SECTION){
 		// Получаем позицию свободной записи
@@ -1841,7 +1841,7 @@ uint32_t awh::http::h3::qpack::Encoder::acquire() noexcept {
  * @param position позиция возвращаемой записи в пуле
  *
  */
-void awh::http::h3::qpack::Encoder::release(const uint32_t position) noexcept {
+void awh::proto::http::h3::qpack::Encoder::release(const uint32_t position) noexcept {
 	// Связываем освобождаемую запись с прежней головой списка свободных
 	this->_pool[position].next = this->_spare;
 	// Освобождённая запись становится головой списка свободных
@@ -1853,7 +1853,7 @@ void awh::http::h3::qpack::Encoder::release(const uint32_t position) noexcept {
  * @return наименьший абсолютный номер удерживаемой ссылками записи
  *
  */
-uint64_t awh::http::h3::qpack::Encoder::hold() const noexcept {
+uint64_t awh::proto::http::h3::qpack::Encoder::hold() const noexcept {
 	// Наименьший абсолютный номер удерживаемой записи
 	uint64_t result = UINT64_MAX;
 	/**
@@ -1879,7 +1879,7 @@ uint64_t awh::http::h3::qpack::Encoder::hold() const noexcept {
  * @return количество заблокированных потоков
  *
  */
-size_t awh::http::h3::qpack::Encoder::blocking() const noexcept {
+size_t awh::proto::http::h3::qpack::Encoder::blocking() const noexcept {
 	// Количество заблокированных потоков
 	size_t result = 0;
 	/**
@@ -1913,7 +1913,7 @@ size_t awh::http::h3::qpack::Encoder::blocking() const noexcept {
  * @return      признак необходимости занести поле в таблицу
  *
  */
-bool awh::http::h3::qpack::Encoder::indexable(string_view name, string_view value) noexcept {
+bool awh::proto::http::h3::qpack::Encoder::indexable(string_view name, string_view value) noexcept {
 	// Если адаптивная индексация выключена - индексируем всё подряд
 	if(this->_history.empty())
 		// Поле подлежит индексации
@@ -1965,7 +1965,7 @@ bool awh::http::h3::qpack::Encoder::indexable(string_view name, string_view valu
  * @param useHuffman  применять Huffman-кодирование
  *
  */
-void awh::http::h3::qpack::Encoder::encodeString(string & output, string_view input, const uint8_t prefixBits, const uint8_t prefixValue, const bool useHuffman) noexcept {
+void awh::proto::http::h3::qpack::Encoder::encodeString(string & output, string_view input, const uint8_t prefixBits, const uint8_t prefixValue, const bool useHuffman) noexcept {
 	// Вычисляем длину строки после Huffman-кодирования
 	const size_t length = (useHuffman ? h2::hpack::huffman::length(input) : 0);
 	/**
@@ -1995,7 +1995,7 @@ void awh::http::h3::qpack::Encoder::encodeString(string & output, string_view in
  * @param useHuffman применять Huffman-кодирование к строкам
  *
  */
-void awh::http::h3::qpack::Encoder::insertInstruction(string_view name, string_view value, const size_t nameStatic, const uint64_t nameEntry, const bool useHuffman) noexcept {
+void awh::proto::http::h3::qpack::Encoder::insertInstruction(string_view name, string_view value, const size_t nameStatic, const uint64_t nameEntry, const bool useHuffman) noexcept {
 	// Если название есть в статической таблице (RFC 9204 §4.3.2)
 	if(nameStatic < STATIC_TABLE_SIZE){
 		// Записываем номер названия со ссылкой на статическую таблицу
@@ -2028,7 +2028,7 @@ void awh::http::h3::qpack::Encoder::insertInstruction(string_view name, string_v
  * @param useHuffman применять Huffman-кодирование к строкам
  *
  */
-void awh::http::h3::qpack::Encoder::encodeSection(const uint64_t sid, const vector <field_view_t> & fields, string & output, const bool useHuffman) noexcept {
+void awh::proto::http::h3::qpack::Encoder::encodeSection(const uint64_t sid, const vector <field_view_t> & fields, string & output, const bool useHuffman) noexcept {
 	// Сбрасываем размер закодированного списка полей до сжатия
 	this->_listSize = 0;
 	// Выполняем очистку буфера сборки представлений полей
@@ -2269,7 +2269,7 @@ void awh::http::h3::qpack::Encoder::encodeSection(const uint64_t sid, const vect
  * @return собственная динамическая таблица
  *
  */
-awh::http::h3::qpack::dynamic_table_t & awh::http::h3::qpack::Encoder::table() noexcept {
+awh::proto::http::h3::qpack::dynamic_table_t & awh::proto::http::h3::qpack::Encoder::table() noexcept {
 	// Выводим собственную динамическую таблицу
 	return this->_table;
 }
@@ -2279,7 +2279,7 @@ awh::http::h3::qpack::dynamic_table_t & awh::http::h3::qpack::Encoder::table() n
  * @param capacity верхняя граница ёмкости таблицы
  *
  */
-void awh::http::h3::qpack::Encoder::maxCapacity(const uint64_t capacity) noexcept {
+void awh::proto::http::h3::qpack::Encoder::maxCapacity(const uint64_t capacity) noexcept {
 	// Устанавливаем верхнюю границу ёмкости таблицы
 	this->_maxCapacity = capacity;
 	// Устанавливаем ёмкость собственной динамической таблицы
@@ -2308,7 +2308,7 @@ void awh::http::h3::qpack::Encoder::maxCapacity(const uint64_t capacity) noexcep
  * @param count число потоков
  *
  */
-void awh::http::h3::qpack::Encoder::maxBlocked(const uint64_t count) noexcept {
+void awh::proto::http::h3::qpack::Encoder::maxBlocked(const uint64_t count) noexcept {
 	// Устанавливаем число потоков, которым пир разрешил ожидать пополнения таблицы
 	this->_maxBlocked = count;
 }
@@ -2318,7 +2318,7 @@ void awh::http::h3::qpack::Encoder::maxBlocked(const uint64_t count) noexcept {
  * @return размер списка полей последней секции до сжатия
  *
  */
-uint64_t awh::http::h3::qpack::Encoder::listSize() const noexcept {
+uint64_t awh::proto::http::h3::qpack::Encoder::listSize() const noexcept {
 	// Выводим размер закодированного списка полей до сжатия
 	return this->_listSize;
 }
@@ -2328,7 +2328,7 @@ uint64_t awh::http::h3::qpack::Encoder::listSize() const noexcept {
  * @param mode режим автоматического определения
  *
  */
-void awh::http::h3::qpack::Encoder::sensitiveHeuristic(const bool mode) noexcept {
+void awh::proto::http::h3::qpack::Encoder::sensitiveHeuristic(const bool mode) noexcept {
 	// Устанавливаем режим автоматического определения чувствительных полей
 	this->_sensitiveHeuristic = mode;
 }
@@ -2338,7 +2338,7 @@ void awh::http::h3::qpack::Encoder::sensitiveHeuristic(const bool mode) noexcept
  * @param mode режим адаптивной индексации
  *
  */
-void awh::http::h3::qpack::Encoder::adaptiveIndexing(const bool mode) noexcept {
+void awh::proto::http::h3::qpack::Encoder::adaptiveIndexing(const bool mode) noexcept {
 	// Сбрасываем позицию записи кольца хешей
 	this->_historyIndex = 0;
 	// Сбрасываем признак заполненности кольца хешей
@@ -2369,7 +2369,7 @@ void awh::http::h3::qpack::Encoder::adaptiveIndexing(const bool mode) noexcept {
  * @return         результат обработки (OK/ERROR)
  *
  */
-awh::http::h3::status_t awh::http::h3::qpack::Encoder::decodeDecoderStream(string_view data, size_t & consumed, error_t & error) noexcept {
+awh::proto::http::h3::status_t awh::proto::http::h3::qpack::Encoder::decodeDecoderStream(string_view data, size_t & consumed, error_t & error) noexcept {
 	// Сбрасываем количество разобранных октетов
 	consumed = 0;
 	// Получаем указатель на входной буфер
@@ -2495,7 +2495,7 @@ awh::http::h3::status_t awh::http::h3::qpack::Encoder::decodeDecoderStream(strin
  * @param useHuffman применять Huffman-кодирование к строкам
  *
  */
-void awh::http::h3::qpack::Encoder::encode(const uint64_t sid, const vector <field_t> & fields, string & output, const bool useHuffman) noexcept {
+void awh::proto::http::h3::qpack::Encoder::encode(const uint64_t sid, const vector <field_t> & fields, string & output, const bool useHuffman) noexcept {
 	// Выполняем очистку списка представлений кодируемых полей
 	this->_views.clear();
 	// Выделяем место под представления кодируемых полей
@@ -2527,7 +2527,7 @@ void awh::http::h3::qpack::Encoder::encode(const uint64_t sid, const vector <fie
  * @param useHuffman применять Huffman-кодирование к строкам
  *
  */
-void awh::http::h3::qpack::Encoder::encode(const uint64_t sid, const vector <field_view_t> & fields, string & output, const bool useHuffman) noexcept {
+void awh::proto::http::h3::qpack::Encoder::encode(const uint64_t sid, const vector <field_view_t> & fields, string & output, const bool useHuffman) noexcept {
 	// Выполняем кодирование секции полей
 	this->encodeSection(sid, fields, output, useHuffman);
 }
@@ -2537,7 +2537,7 @@ void awh::http::h3::qpack::Encoder::encode(const uint64_t sid, const vector <fie
  * @param sid идентификатор отменяемого потока
  *
  */
-void awh::http::h3::qpack::Encoder::cancel(const uint64_t sid) noexcept {
+void awh::proto::http::h3::qpack::Encoder::cancel(const uint64_t sid) noexcept {
 	// Выполняем поиск неподтверждённых секций потока
 	auto stream = this->_sections.find(sid);
 	// Если неподтверждённых секций у потока нет
@@ -2565,7 +2565,7 @@ void awh::http::h3::qpack::Encoder::cancel(const uint64_t sid) noexcept {
  * @param sid идентификатор потока
  *
  */
-void awh::http::h3::qpack::Encoder::rollback(const uint64_t sid) noexcept {
+void awh::proto::http::h3::qpack::Encoder::rollback(const uint64_t sid) noexcept {
 	// Выполняем поиск неподтверждённых секций потока
 	auto stream = this->_sections.find(sid);
 	// Если неподтверждённых секций у потока нет
@@ -2606,7 +2606,7 @@ void awh::http::h3::qpack::Encoder::rollback(const uint64_t sid) noexcept {
  * @return представление накопленных инструкций
  *
  */
-string_view awh::http::h3::qpack::Encoder::pending() const noexcept {
+string_view awh::proto::http::h3::qpack::Encoder::pending() const noexcept {
 	// Выводим представление накопленных инструкций
 	return string_view(this->_output).substr(this->_consumed);
 }
@@ -2616,7 +2616,7 @@ string_view awh::http::h3::qpack::Encoder::pending() const noexcept {
  * @param size количество отправленных октетов
  *
  */
-void awh::http::h3::qpack::Encoder::consumePending(const size_t size) noexcept {
+void awh::proto::http::h3::qpack::Encoder::consumePending(const size_t size) noexcept {
 	// Наращиваем количество выданных наружу октетов
 	this->_consumed += ::min(size, (this->_output.size() - this->_consumed));
 	// Если буфер инструкций выдан наружу целиком
@@ -2631,7 +2631,7 @@ void awh::http::h3::qpack::Encoder::consumePending(const size_t size) noexcept {
  * @brief Метод сброса состояния кодера
  *
  */
-void awh::http::h3::qpack::Encoder::clear() noexcept {
+void awh::proto::http::h3::qpack::Encoder::clear() noexcept {
 	// Выполняем очистку динамической таблицы
 	this->_table.clear();
 	// Выполняем очистку буфера инструкций
@@ -2671,7 +2671,7 @@ void awh::http::h3::qpack::Encoder::clear() noexcept {
  * @param maxBlocked  число потоков, которым разрешено ожидать пополнения таблицы
  *
  */
-awh::http::h3::qpack::Encoder::Encoder(const uint64_t maxCapacity, const uint64_t maxBlocked) noexcept :
+awh::proto::http::h3::qpack::Encoder::Encoder(const uint64_t maxCapacity, const uint64_t maxBlocked) noexcept :
  _table(maxCapacity), _consumed(0), _spare(NO_SECTION), _maxCapacity(maxCapacity), _maxBlocked(maxBlocked),
  _known(0), _listSize(0), _historyIndex(0), _historyWrapped(false), _sensitiveHeuristic(true) {
 	// Включаем сопровождение индекса записей, если таблица используется

@@ -45,7 +45,7 @@ using namespace std;
 /**
  * Подписываемся на пространство имён HTTP-протокола
  */
-using namespace awh::http;
+using namespace awh::proto::http;
 
 /**
  * @brief Инкапсулируем статические параметры в пространство имён
@@ -99,14 +99,14 @@ namespace {
  * @brief Конструктор
  *
  */
-awh::http::Authorization::Mode_Digest::Mode_Digest() noexcept :
+awh::proto::http::Authorization::Mode_Digest::Mode_Digest() noexcept :
  qop(false), sess(false), authInt(false), stamp(0) {}
 
 /**
  * @brief Конструктор
  *
  */
-awh::http::Authorization::Digest::Digest() noexcept :
+awh::proto::http::Authorization::Digest::Digest() noexcept :
  nc{"00000000"}, uri{""},
  qop{"auth"}, realm{""},
  nonce{""}, issued{""},
@@ -118,13 +118,13 @@ awh::http::Authorization::Digest::Digest() noexcept :
  * @brief Конструктор
  *
  */
-awh::http::Authorization::Sign_Date::Sign_Date() noexcept : created(0), expires(0) {}
+awh::proto::http::Authorization::Sign_Date::Sign_Date() noexcept : created(0), expires(0) {}
 
 /**
  * @brief Конструктор
  *
  */
-awh::http::Authorization::Sign::Sign() noexcept :
+awh::proto::http::Authorization::Sign::Sign() noexcept :
  key{""}, tag{""},
  keyId{""}, label{"sig1"},
  nonce{""}, params{""},
@@ -134,7 +134,7 @@ awh::http::Authorization::Sign::Sign() noexcept :
  * @brief Конструктор
  *
  */
-awh::http::Authorization::Callback::Callback() noexcept :
+awh::proto::http::Authorization::Callback::Callback() noexcept :
  checkToken(nullptr), extractKey(nullptr),
  extractPass(nullptr), checkUser(nullptr) {}
 
@@ -142,7 +142,7 @@ awh::http::Authorization::Callback::Callback() noexcept :
  * @brief Конструктор
  *
  */
-awh::http::Authorization::Mode_Params::Mode_Params() noexcept :
+awh::proto::http::Authorization::Mode_Params::Mode_Params() noexcept :
  proxy(false),
  validation(mode_t::SIMPLE),
  clockSkew(60), signMaxAge(0),
@@ -152,7 +152,7 @@ awh::http::Authorization::Mode_Params::Mode_Params() noexcept :
  * @brief Конструктор
  *
  */
-awh::http::Authorization::Params::Params() noexcept :
+awh::proto::http::Authorization::Params::Params() noexcept :
  user{""}, pass{""},
  token{""}, method{"GET"},
  hash(hash_t::MD5), scheme(hash_t::MD5) {}
@@ -168,7 +168,7 @@ awh::http::Authorization::Params::Params() noexcept :
  * @return имя заголовка авторизации
  *
  */
-string awh::http::Authorization::Scheme::name() const noexcept {
+string awh::proto::http::Authorization::Scheme::name() const noexcept {
 	// На стороне клиента формируем имя заголовка учётных данных
 	if(this->_owner == owner_t::CLIENT)
 		// Учитываем режим работы через прокси
@@ -188,7 +188,7 @@ string awh::http::Authorization::Scheme::name() const noexcept {
  * @return      результат сравнения
  *
  */
-bool awh::http::Authorization::Scheme::secureCompare(const string_view left, const string_view right) noexcept {
+bool awh::proto::http::Authorization::Scheme::secureCompare(const string_view left, const string_view right) noexcept {
 	// Если длины строк не совпадают
 	if(left.size() != right.size())
 		// Сообщаем о несовпадении
@@ -217,7 +217,7 @@ bool awh::http::Authorization::Scheme::secureCompare(const string_view left, con
  * @return        результат извлечения
  *
  */
-bool awh::http::Authorization::Scheme::schemePayload(const string_view header, const string_view scheme, string & payload) const noexcept {
+bool awh::proto::http::Authorization::Scheme::schemePayload(const string_view header, const string_view scheme, string & payload) const noexcept {
 	// Если заголовок или схема не переданы
 	if(header.empty() || scheme.empty())
 		// Сообщаем о неудачном извлечении
@@ -264,7 +264,7 @@ bool awh::http::Authorization::Scheme::schemePayload(const string_view header, c
  * @param result контейнер для набора заголовков (имя -> значение)
  *
  */
-void awh::http::Authorization::Scheme::headers(vector <pair <string, string>> & result) noexcept {
+void awh::proto::http::Authorization::Scheme::headers(vector <pair <string, string>> & result) noexcept {
 	// Формируем значение заголовка авторизации
 	const string & value = this->header(false);
 	// Если значение заголовка сформировано
@@ -283,7 +283,7 @@ void awh::http::Authorization::Scheme::headers(vector <pair <string, string>> & 
  * @return       результат разбора
  *
  */
-bool awh::http::Authorization::Scheme::parse([[maybe_unused]] const string_view name, const string_view header) noexcept {
+bool awh::proto::http::Authorization::Scheme::parse([[maybe_unused]] const string_view name, const string_view header) noexcept {
 	// Делегируем разбор значению заголовка
 	return this->parse(header);
 }
@@ -295,13 +295,13 @@ bool awh::http::Authorization::Scheme::parse([[maybe_unused]] const string_view 
  * @param crypto объект криптографии
  *
  */
-awh::http::Authorization::Scheme::Scheme(const owner_t owner, params_t & params, const crypto_t * crypto) noexcept :
+awh::proto::http::Authorization::Scheme::Scheme(const owner_t owner, params_t & params, const crypto_t * crypto) noexcept :
  _owner(owner), _params(params), _crypto(crypto) {}
 /**
  * @brief Деструктор
  *
  */
-awh::http::Authorization::Scheme::~Scheme() noexcept {}
+awh::proto::http::Authorization::Scheme::~Scheme() noexcept {}
 
 /**
  * @brief Метод получения стороны работы модуля
@@ -309,7 +309,7 @@ awh::http::Authorization::Scheme::~Scheme() noexcept {}
  * @return сторона работы (клиент/сервер)
  *
  */
-awh::http::Authorization::owner_t awh::http::Authorization::owner() const noexcept {
+awh::proto::http::Authorization::owner_t awh::proto::http::Authorization::owner() const noexcept {
 	// Выводим сторону работы модуля
 	return this->_owner;
 }
@@ -319,7 +319,7 @@ awh::http::Authorization::owner_t awh::http::Authorization::owner() const noexce
  * @return тип авторизации
  *
  */
-awh::http::Authorization::type_t awh::http::Authorization::type() const noexcept {
+awh::proto::http::Authorization::type_t awh::proto::http::Authorization::type() const noexcept {
 	// Выводим тип авторизации
 	return this->_type;
 }
@@ -332,7 +332,7 @@ awh::http::Authorization::type_t awh::http::Authorization::type() const noexcept
  * @param hash алгоритм хэширования (для DIGEST/HMAC)
  *
  */
-void awh::http::Authorization::type(const type_t type, const hash_t hash) noexcept {
+void awh::proto::http::Authorization::type(const type_t type, const hash_t hash) noexcept {
 	// Временная стратегия выбранной схемы авторизации
 	unique_ptr <scheme_t> scheme = nullptr;
 	/**
@@ -399,7 +399,7 @@ void awh::http::Authorization::type(const type_t type, const hash_t hash) noexce
  * @param user логин пользователя
  *
  */
-void awh::http::Authorization::user(string_view user) noexcept {
+void awh::proto::http::Authorization::user(string_view user) noexcept {
 	// Устанавливаем логин пользователя
 	this->_params.user = user;
 }
@@ -412,7 +412,7 @@ void awh::http::Authorization::user(string_view user) noexcept {
  * @param pass пароль пользователя
  *
  */
-void awh::http::Authorization::pass(string_view pass) noexcept {
+void awh::proto::http::Authorization::pass(string_view pass) noexcept {
 	// Устанавливаем пароль пользователя
 	this->_params.pass = pass;
 }
@@ -422,7 +422,7 @@ void awh::http::Authorization::pass(string_view pass) noexcept {
  * @param token токен доступа
  *
  */
-void awh::http::Authorization::token(string_view token) noexcept {
+void awh::proto::http::Authorization::token(string_view token) noexcept {
 	// Устанавливаем токен доступа
 	this->_params.token = token;
 }
@@ -435,7 +435,7 @@ void awh::http::Authorization::token(string_view token) noexcept {
  * @param mode флаг работы через прокси
  *
  */
-void awh::http::Authorization::proxy(const bool mode) noexcept {
+void awh::proto::http::Authorization::proxy(const bool mode) noexcept {
 	// Устанавливаем режим работы через прокси
 	this->_params.mode.proxy = mode;
 }
@@ -445,7 +445,7 @@ void awh::http::Authorization::proxy(const bool mode) noexcept {
  * @return режим строгости проверки (SIMPLE/STRICT)
  *
  */
-awh::http::Authorization::mode_t awh::http::Authorization::mode() const noexcept {
+awh::proto::http::Authorization::mode_t awh::proto::http::Authorization::mode() const noexcept {
 	// Выводим режим строгости проверки учётных данных
 	return this->_params.mode.validation;
 }
@@ -461,7 +461,7 @@ awh::http::Authorization::mode_t awh::http::Authorization::mode() const noexcept
  * @param mode режим строгости проверки (SIMPLE/STRICT)
  *
  */
-void awh::http::Authorization::mode(const mode_t mode) noexcept {
+void awh::proto::http::Authorization::mode(const mode_t mode) noexcept {
 	// Устанавливаем режим строгости проверки учётных данных
 	this->_params.mode.validation = mode;
 }
@@ -471,7 +471,7 @@ void awh::http::Authorization::mode(const mode_t mode) noexcept {
  * @param key секретный ключ подписи
  *
  */
-void awh::http::Authorization::key(string_view key) noexcept {
+void awh::proto::http::Authorization::key(string_view key) noexcept {
 	// Устанавливаем секретный ключ подписи
 	this->_params.sign.key = key;
 }
@@ -481,7 +481,7 @@ void awh::http::Authorization::key(string_view key) noexcept {
  * @param keyId идентификатор ключа подписи
  *
  */
-void awh::http::Authorization::keyId(string_view keyId) noexcept {
+void awh::proto::http::Authorization::keyId(string_view keyId) noexcept {
 	// Устанавливаем идентификатор ключа подписи
 	this->_params.sign.keyId = keyId;
 }
@@ -491,7 +491,7 @@ void awh::http::Authorization::keyId(string_view keyId) noexcept {
  * @param label метка подписи (например, sig1)
  *
  */
-void awh::http::Authorization::label(string_view label) noexcept {
+void awh::proto::http::Authorization::label(string_view label) noexcept {
 	// Если метка подписи передана
 	if(!label.empty())
 		// Устанавливаем метку подписи
@@ -507,7 +507,7 @@ void awh::http::Authorization::label(string_view label) noexcept {
  * @param nonce одноразовое значение
  *
  */
-void awh::http::Authorization::signNonce(string_view nonce) noexcept {
+void awh::proto::http::Authorization::signNonce(string_view nonce) noexcept {
 	// Устанавливаем одноразовое значение подписи
 	this->_params.sign.nonce = nonce;
 }
@@ -522,7 +522,7 @@ void awh::http::Authorization::signNonce(string_view nonce) noexcept {
  * @param stamp штамп времени в секундах (0 — автоматически при формировании)
  *
  */
-void awh::http::Authorization::signCreated(const uint64_t stamp) noexcept {
+void awh::proto::http::Authorization::signCreated(const uint64_t stamp) noexcept {
 	// Устанавливаем штамп времени создания подписи
 	this->_params.sign.date.created = stamp;
 }
@@ -536,7 +536,7 @@ void awh::http::Authorization::signCreated(const uint64_t stamp) noexcept {
  * @param stamp штамп времени в секундах (0 — не задано)
  *
  */
-void awh::http::Authorization::signExpires(const uint64_t stamp) noexcept {
+void awh::proto::http::Authorization::signExpires(const uint64_t stamp) noexcept {
 	// Устанавливаем штамп времени истечения подписи
 	this->_params.sign.date.expires = stamp;
 }
@@ -550,7 +550,7 @@ void awh::http::Authorization::signExpires(const uint64_t stamp) noexcept {
  * @param value значение компонента
  *
  */
-void awh::http::Authorization::component(string_view name, string_view value) noexcept {
+void awh::proto::http::Authorization::component(string_view name, string_view value) noexcept {
 	// Если имя компонента передано
 	if(!name.empty()){
 		// Формируем ключ компонента в нижнем регистре
@@ -576,7 +576,7 @@ void awh::http::Authorization::component(string_view name, string_view value) no
  * @param uri параметры HTTP-запроса (request-uri)
  *
  */
-void awh::http::Authorization::uri(string_view uri) noexcept {
+void awh::proto::http::Authorization::uri(string_view uri) noexcept {
 	// Если параметры HTTP-запроса переданы
 	if(!uri.empty())
 		// Устанавливаем параметры HTTP-запроса
@@ -588,7 +588,7 @@ void awh::http::Authorization::uri(string_view uri) noexcept {
  * @param method HTTP-метод запроса
  *
  */
-void awh::http::Authorization::method(string_view method) noexcept {
+void awh::proto::http::Authorization::method(string_view method) noexcept {
 	// Если HTTP-метод запроса передан
 	if(!method.empty())
 		// Устанавливаем HTTP-метод запроса
@@ -603,7 +603,7 @@ void awh::http::Authorization::method(string_view method) noexcept {
  * @param entity тело HTTP-запроса (entity-body)
  *
  */
-void awh::http::Authorization::entity(string_view entity) noexcept {
+void awh::proto::http::Authorization::entity(string_view entity) noexcept {
 	// Устанавливаем тело HTTP-запроса
 	this->_params.digest.entity = entity;
 }
@@ -613,7 +613,7 @@ void awh::http::Authorization::entity(string_view entity) noexcept {
  * @param realm название сервера
  *
  */
-void awh::http::Authorization::realm(string_view realm) noexcept {
+void awh::proto::http::Authorization::realm(string_view realm) noexcept {
 	// Устанавливаем название сервера
 	this->_params.digest.realm = realm;
 }
@@ -623,7 +623,7 @@ void awh::http::Authorization::realm(string_view realm) noexcept {
  * @param nonce уникальный ключ, выдаваемый сервером
  *
  */
-void awh::http::Authorization::nonce(string_view nonce) noexcept {
+void awh::proto::http::Authorization::nonce(string_view nonce) noexcept {
 	// Если уникальный ключ сервера передан
 	if(!nonce.empty()){
 		// Устанавливаем уникальный ключ сервера
@@ -640,7 +640,7 @@ void awh::http::Authorization::nonce(string_view nonce) noexcept {
  * @param opaque временный ключ сессии сервера
  *
  */
-void awh::http::Authorization::opaque(string_view opaque) noexcept {
+void awh::proto::http::Authorization::opaque(string_view opaque) noexcept {
 	// Если временный ключ сессии сервера передан
 	if(!opaque.empty()){
 		// Устанавливаем временный ключ сессии сервера
@@ -661,7 +661,7 @@ void awh::http::Authorization::opaque(string_view opaque) noexcept {
  * @param mode флаг сессионного режима алгоритма
  *
  */
-void awh::http::Authorization::session(const bool mode) noexcept {
+void awh::proto::http::Authorization::session(const bool mode) noexcept {
 	// Устанавливаем сессионный режим алгоритма Digest
 	this->_params.digest.mode.sess = mode;
 }
@@ -671,7 +671,7 @@ void awh::http::Authorization::session(const bool mode) noexcept {
  * @return допуск в секундах (по умолчанию 60)
  *
  */
-uint64_t awh::http::Authorization::clockSkew() const noexcept {
+uint64_t awh::proto::http::Authorization::clockSkew() const noexcept {
 	// Выводим допуск расхождения локальных часов
 	return this->_params.mode.clockSkew;
 }
@@ -687,7 +687,7 @@ uint64_t awh::http::Authorization::clockSkew() const noexcept {
  * @param seconds допуск при проверке created/expires (0 — только точное совпадение)
  *
  */
-void awh::http::Authorization::clockSkew(const uint64_t seconds) noexcept {
+void awh::proto::http::Authorization::clockSkew(const uint64_t seconds) noexcept {
 	// Устанавливаем допуск расхождения локальных часов
 	this->_params.mode.clockSkew = seconds;
 }
@@ -697,7 +697,7 @@ void awh::http::Authorization::clockSkew(const uint64_t seconds) noexcept {
  * @return лимит в секундах (0 — не ограничен)
  *
  */
-uint64_t awh::http::Authorization::signMaxAge() const noexcept {
+uint64_t awh::proto::http::Authorization::signMaxAge() const noexcept {
 	// Выводим максимальный возраст подписи без expires
 	return this->_params.mode.signMaxAge;
 }
@@ -712,7 +712,7 @@ uint64_t awh::http::Authorization::signMaxAge() const noexcept {
  * @param seconds максимальный возраст подписи (0 — без ограничения)
  *
  */
-void awh::http::Authorization::signMaxAge(const uint64_t seconds) noexcept {
+void awh::proto::http::Authorization::signMaxAge(const uint64_t seconds) noexcept {
 	// Устанавливаем максимальный возраст подписи без expires
 	this->_params.mode.signMaxAge = seconds;
 }
@@ -722,7 +722,7 @@ void awh::http::Authorization::signMaxAge(const uint64_t seconds) noexcept {
  * @return лимит в секундах (0 — без ограничения по времени)
  *
  */
-uint64_t awh::http::Authorization::nonceMaxAge() const noexcept {
+uint64_t awh::proto::http::Authorization::nonceMaxAge() const noexcept {
 	// Выводим максимальный возраст Digest-nonce
 	return this->_params.mode.nonceMaxAge;
 }
@@ -738,7 +738,7 @@ uint64_t awh::http::Authorization::nonceMaxAge() const noexcept {
  * @param seconds максимальный возраст nonce (0 — без ограничения)
  *
  */
-void awh::http::Authorization::nonceMaxAge(const uint64_t seconds) noexcept {
+void awh::proto::http::Authorization::nonceMaxAge(const uint64_t seconds) noexcept {
 	// Устанавливаем максимальный возраст Digest-nonce
 	this->_params.mode.nonceMaxAge = seconds;
 }
@@ -748,7 +748,7 @@ void awh::http::Authorization::nonceMaxAge(const uint64_t seconds) noexcept {
  * @return лимит в секундах (0 — не ограничен)
  *
  */
-uint64_t awh::http::Authorization::signStrictMaxAge() const noexcept {
+uint64_t awh::proto::http::Authorization::signStrictMaxAge() const noexcept {
 	// Выводим максимальный возраст подписи без expires для строгого режима
 	return this->_params.mode.signStrictMaxAge;
 }
@@ -762,7 +762,7 @@ uint64_t awh::http::Authorization::signStrictMaxAge() const noexcept {
  * @param seconds максимальный возраст подписи в строгом режиме (0 — без ограничения)
  *
  */
-void awh::http::Authorization::signStrictMaxAge(const uint64_t seconds) noexcept {
+void awh::proto::http::Authorization::signStrictMaxAge(const uint64_t seconds) noexcept {
 	// Устанавливаем максимальный возраст подписи без expires для строгого режима
 	this->_params.mode.signStrictMaxAge = seconds;
 }
@@ -774,7 +774,7 @@ void awh::http::Authorization::signStrictMaxAge(const uint64_t seconds) noexcept
  * @return результат проверки
  *
  */
-bool awh::http::Authorization::check() noexcept {
+bool awh::proto::http::Authorization::check() noexcept {
 	// Если активная стратегия установлена - делегируем проверку ей
 	if(this->_scheme != nullptr)
 		// Выполняем проверку учётных данных активной стратегией
@@ -799,7 +799,7 @@ bool awh::http::Authorization::check() noexcept {
  *          при повторном цикле авторизации на том же auth_t без смены схемы.
  *
  */
-void awh::http::Authorization::reset() noexcept {
+void awh::proto::http::Authorization::reset() noexcept {
 	/**
 	 * Сбрасываем временное состояние Digest (realm, uri, entity и mode.sess сохраняются)
 	 */
@@ -843,7 +843,7 @@ void awh::http::Authorization::reset() noexcept {
  * @return     значение заголовка авторизации
  *
  */
-string awh::http::Authorization::header(const bool full) noexcept {
+string awh::proto::http::Authorization::header(const bool full) noexcept {
 	// Если активная стратегия установлена - делегируем формирование ей
 	if(this->_scheme != nullptr)
 		// Выполняем формирование заголовка активной стратегией
@@ -861,7 +861,7 @@ string awh::http::Authorization::header(const bool full) noexcept {
  * @param result контейнер для набора заголовков (имя -> значение)
  *
  */
-void awh::http::Authorization::headers(vector <pair <string, string>> & result) noexcept {
+void awh::proto::http::Authorization::headers(vector <pair <string, string>> & result) noexcept {
 	// Если активная стратегия установлена - делегируем формирование ей
 	if(this->_scheme != nullptr)
 		// Выполняем формирование набора заголовков активной стратегией
@@ -884,7 +884,7 @@ void awh::http::Authorization::headers(vector <pair <string, string>> & result) 
  * @return       результат разбора
  *
  */
-bool awh::http::Authorization::parse(const string_view header) noexcept {
+bool awh::proto::http::Authorization::parse(const string_view header) noexcept {
 	// На сервере очищаем учётные данные предыдущего запроса перед разбором
 	if((this->_owner == owner_t::SERVER) && (this->_scheme != nullptr)){
 		// HMAC: очистка только перед Signature-Input (значение содержит список компонентов)
@@ -913,7 +913,7 @@ bool awh::http::Authorization::parse(const string_view header) noexcept {
  * @return       результат разбора
  *
  */
-bool awh::http::Authorization::parse(const string_view name, const string_view header) noexcept {
+bool awh::proto::http::Authorization::parse(const string_view name, const string_view header) noexcept {
 	// На сервере очищаем stale-данные в начале разбора Signature-Input
 	if((this->_owner == owner_t::SERVER) && (this->_scheme != nullptr)){
 		// Устанавливаем имя заголовка в нижнем регистре для сравнения
@@ -938,7 +938,7 @@ bool awh::http::Authorization::parse(const string_view name, const string_view h
  * @param callback функция проверки токена доступа
  *
  */
-void awh::http::Authorization::callbackCheckToken(function <bool (const string &)> callback) noexcept {
+void awh::proto::http::Authorization::callbackCheckToken(function <bool (const string &)> callback) noexcept {
 	// Устанавливаем функцию проверки токена доступа
 	this->_params.callback.checkToken = ::move(callback);
 }
@@ -948,7 +948,7 @@ void awh::http::Authorization::callbackCheckToken(function <bool (const string &
  * @param callback функция извлечения секретного ключа по идентификатору
  *
  */
-void awh::http::Authorization::callbackExtractKey(function <string (const string &)> callback) noexcept {
+void awh::proto::http::Authorization::callbackExtractKey(function <string (const string &)> callback) noexcept {
 	// Устанавливаем функцию извлечения секретного ключа
 	this->_params.callback.extractKey = ::move(callback);
 }
@@ -958,7 +958,7 @@ void awh::http::Authorization::callbackExtractKey(function <string (const string
  * @param callback функция извлечения пароля по логину
  *
  */
-void awh::http::Authorization::callbackExtractPass(function <string (const string &)> callback) noexcept {
+void awh::proto::http::Authorization::callbackExtractPass(function <string (const string &)> callback) noexcept {
 	// Устанавливаем функцию извлечения пароля
 	this->_params.callback.extractPass = ::move(callback);
 }
@@ -968,7 +968,7 @@ void awh::http::Authorization::callbackExtractPass(function <string (const strin
  * @param callback функция проверки пары «логин/пароль»
  *
  */
-void awh::http::Authorization::callbackCheckUser(function <bool (const string &, const string &)> callback) noexcept {
+void awh::proto::http::Authorization::callbackCheckUser(function <bool (const string &, const string &)> callback) noexcept {
 	// Устанавливаем функцию проверки пары «логин/пароль»
 	this->_params.callback.checkUser = ::move(callback);
 }
@@ -978,10 +978,10 @@ void awh::http::Authorization::callbackCheckUser(function <bool (const string &,
  * @param owner сторона работы (клиент/сервер)
  *
  */
-awh::http::Authorization::Authorization(const owner_t owner) noexcept :
+awh::proto::http::Authorization::Authorization(const owner_t owner) noexcept :
  _type(type_t::NONE), _owner(owner), _crypto(), _scheme(nullptr) {}
 /**
  * @brief Деструктор
  *
  */
-awh::http::Authorization::~Authorization() noexcept {}
+awh::proto::http::Authorization::~Authorization() noexcept {}

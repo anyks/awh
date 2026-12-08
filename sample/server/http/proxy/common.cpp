@@ -179,7 +179,7 @@ namespace sample {
 			 */
 			static __AWH_INLINE__ void configure(awh::server::http_proxy_t & proxy, const mode_t mode) noexcept {
 				// Устанавливаем схему авторизации Basic для клиентов прокси
-				proxy.scheme(http::auth_t::type_t::BASIC);
+				proxy.scheme(awh::proto::http::auth_t::type_t::BASIC);
 				// Регистрируем проверку пары имя/пароль клиентов прокси
 				proxy.callbackCheckUser([](const string & user, const string & pass) noexcept -> bool {
 					// Возвращаем результат сверки предъявленной пары с эталонной

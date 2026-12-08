@@ -76,7 +76,7 @@ class HttpProxyFixture : public testing::Test {
 		 * @return сформированный объект клиента HTTP-прокси
 		 *
 		 */
-		std::unique_ptr <awh::http::proxy::client_t> make() const noexcept;
+		std::unique_ptr <awh::proto::http::proxy::client_t> make() const noexcept;
 		/**
 		 * @brief Метод подписки сборщика событий на функции обратного вызова клиента
 		 *
@@ -84,7 +84,7 @@ class HttpProxyFixture : public testing::Test {
 		 * @param events объект сборщика событий
 		 *
 		 */
-		void attach(awh::http::proxy::client_t & proxy, events_t & events) const noexcept;
+		void attach(awh::proto::http::proxy::client_t & proxy, events_t & events) const noexcept;
 		/**
 		 * @brief Метод установки целевого хоста в контекст обмена
 		 *
@@ -93,7 +93,7 @@ class HttpProxyFixture : public testing::Test {
 		 * @param port порт целевого хоста
 		 *
 		 */
-		void host(awh::http::proxy::client_t::ctx_t & ctx, const std::string & addr, const uint16_t port) const noexcept;
+		void host(awh::proto::http::proxy::client_t::ctx_t & ctx, const std::string & addr, const uint16_t port) const noexcept;
 		/**
 		 * @brief Метод извлечения сформированного запроса к прокси
 		 *
@@ -102,5 +102,5 @@ class HttpProxyFixture : public testing::Test {
 		 * @return      сформированный запрос к прокси (пустая строка, если запрос не собран)
 		 *
 		 */
-		std::string request(awh::http::proxy::client_t & proxy, awh::http::proxy::client_t::ctx_t & ctx) const noexcept;
+		std::string request(awh::proto::http::proxy::client_t & proxy, awh::proto::http::proxy::client_t::ctx_t & ctx) const noexcept;
 };

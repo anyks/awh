@@ -49,7 +49,7 @@ namespace {
 	/**
 	 * Используем пространство имён внутренних слоёв протокола HTTP/2
 	 */
-	using namespace awh::http::h2;
+	using namespace awh::proto::http::h2;
 
 	/**
 	 * @brief Статическая таблица HPACK (RFC 7541, Appendix A)
@@ -577,7 +577,7 @@ namespace {
 	 * @return       результат декодирования (OK/INCOMPLETE/ERROR)
 	 *
 	 */
-	static __AWH_INLINE__ status_t decodeString(const uint8_t * data, const size_t size, size_t & pos, string & arena, size_t & filled, string_view & output, awh::http::h2::error_t & error) noexcept {
+	static __AWH_INLINE__ status_t decodeString(const uint8_t * data, const size_t size, size_t & pos, string & arena, size_t & filled, string_view & output, awh::proto::http::h2::error_t & error) noexcept {
 		// Запоминаем смещение начала строки в арене
 		const size_t offset = filled;
 		// Сбрасываем представление декодированной строки
@@ -599,7 +599,7 @@ namespace {
 			// Если зафиксирована ошибка декодирования
 			if(status == status_t::ERROR)
 				// Фиксируем ошибку состояния HPACK
-				error = awh::http::h2::error_t::COMPRESSION_ERROR;
+				error = awh::proto::http::h2::error_t::COMPRESSION_ERROR;
 			// Выводим статус декодирования
 			return status;
 		}
@@ -629,7 +629,7 @@ namespace {
 				// Возвращаем арене занятое под строку место
 				filled = offset;
 				// Фиксируем ошибку состояния HPACK
-				error = awh::http::h2::error_t::COMPRESSION_ERROR;
+				error = awh::proto::http::h2::error_t::COMPRESSION_ERROR;
 				// Выводим ошибку декодирования
 				return status_t::ERROR;
 			}
@@ -769,7 +769,7 @@ namespace {
  * @return      указатель на запись либо nullptr
  *
  */
-const awh::http::h2::hpack::static_entry_t * awh::http::h2::hpack::staticTable(const size_t index) noexcept {
+const awh::proto::http::h2::hpack::static_entry_t * awh::proto::http::h2::hpack::staticTable(const size_t index) noexcept {
 	// Если индекс за пределами статической таблицы
 	if((index == 0) || (index > STATIC_TABLE_SIZE))
 		// Запись не найдена
@@ -782,14 +782,14 @@ const awh::http::h2::hpack::static_entry_t * awh::http::h2::hpack::staticTable(c
  * @brief Конструктор
  *
  */
-awh::http::h2::hpack::Field_View::Field_View() noexcept :
+awh::proto::http::h2::hpack::Field_View::Field_View() noexcept :
  name{""}, value{""}, sensitive(false) {}
 
 /**
  * @brief Конструктор
  *
  */
-awh::http::h2::hpack::Field::Field() noexcept :
+awh::proto::http::h2::hpack::Field::Field() noexcept :
  name{""}, value{""}, sensitive(false) {}
 /**
  * @brief Конструктор
@@ -798,7 +798,7 @@ awh::http::h2::hpack::Field::Field() noexcept :
  * @param value значение заголовка
  *
  */
-awh::http::h2::hpack::Field::Field(string name, string value) noexcept :
+awh::proto::http::h2::hpack::Field::Field(string name, string value) noexcept :
  name(::move(name)), value(::move(value)), sensitive(false) {}
 /**
  * @brief Конструктор
@@ -808,7 +808,7 @@ awh::http::h2::hpack::Field::Field(string name, string value) noexcept :
  * @param sensitive флаг чувствительного значения
  *
  */
-awh::http::h2::hpack::Field::Field(string name, string value, const bool sensitive) noexcept :
+awh::proto::http::h2::hpack::Field::Field(string name, string value, const bool sensitive) noexcept :
  name(::move(name)), value(::move(value)), sensitive(sensitive) {}
 
 /**
@@ -818,7 +818,7 @@ awh::http::h2::hpack::Field::Field(string name, string value, const bool sensiti
  * @return      длина строки после кодирования
  *
  */
-size_t awh::http::h2::hpack::huffman::length(string_view input) noexcept {
+size_t awh::proto::http::h2::hpack::huffman::length(string_view input) noexcept {
 	// Суммарная длина кодов в битах
 	size_t bits = 0;
 	/**
@@ -837,7 +837,7 @@ size_t awh::http::h2::hpack::huffman::length(string_view input) noexcept {
  * @param output выходной буфер закодированной строки
  *
  */
-void awh::http::h2::hpack::huffman::encode(string_view input, string & output) noexcept {
+void awh::proto::http::h2::hpack::huffman::encode(string_view input, string & output) noexcept {
 	// Выполняем кодирование с вычисленной длиной результата
 	::huffmanEncode(input, output, length(input));
 }
@@ -848,7 +848,7 @@ void awh::http::h2::hpack::huffman::encode(string_view input, string & output) n
  * @return     требуемое количество октетов выходного буфера
  *
  */
-size_t awh::http::h2::hpack::huffman::space(const size_t size) noexcept {
+size_t awh::proto::http::h2::hpack::huffman::space(const size_t size) noexcept {
 	/**
 	 * Оценка сверху: кодов короче пяти бит в таблице RFC 7541 Appendix B нет, значит
 	 * символов не больше, чем бит делённых на пять. Сверх оценки берётся запас под шаг
@@ -866,7 +866,7 @@ size_t awh::http::h2::hpack::huffman::space(const size_t size) noexcept {
  * @return       длина декодированной строки, либо SIZE_MAX при некорректной последовательности
  *
  */
-size_t awh::http::h2::hpack::huffman::decode(const uint8_t * data, const size_t size, char * output) noexcept {
+size_t awh::proto::http::h2::hpack::huffman::decode(const uint8_t * data, const size_t size, char * output) noexcept {
 	// Получаем табличный декодер Huffman
 	const ::huff_table_t & table = ::huffTable();
 	// Получаем дерево декодирования Huffman
@@ -999,7 +999,7 @@ size_t awh::http::h2::hpack::huffman::decode(const uint8_t * data, const size_t 
  * @return       результат декодирования (false - некорректная последовательность, COMPRESSION_ERROR)
  *
  */
-bool awh::http::h2::hpack::huffman::decode(const uint8_t * data, const size_t size, string & output) noexcept {
+bool awh::proto::http::h2::hpack::huffman::decode(const uint8_t * data, const size_t size, string & output) noexcept {
 	// Вычисляем место, требуемое под декодированную строку
 	const size_t bound = space(size);
 	// Если разрядности буфера не хватает - расширяем его
@@ -1030,7 +1030,7 @@ bool awh::http::h2::hpack::huffman::decode(const uint8_t * data, const size_t si
  * @param prefixValue значение старших бит первого байта
  *
  */
-void awh::http::h2::hpack::prefixed::encode(string & output, uint64_t value, const uint8_t prefixBits, const uint8_t prefixValue) noexcept {
+void awh::proto::http::h2::hpack::prefixed::encode(string & output, uint64_t value, const uint8_t prefixBits, const uint8_t prefixValue) noexcept {
 	// Максимальное значение, помещающееся в префикс
 	const uint8_t prefixMax = static_cast <uint8_t> ((1u << prefixBits) - 1);
 	// Старшие биты первого байта (за пределами префикса)
@@ -1083,7 +1083,7 @@ void awh::http::h2::hpack::prefixed::encode(string & output, uint64_t value, con
  * @return           результат декодирования (OK / INCOMPLETE - мало данных / ERROR - переполнение)
  *
  */
-awh::http::h2::status_t awh::http::h2::hpack::prefixed::decode(const uint8_t * data, const size_t size, const uint8_t prefixBits, uint64_t & value, size_t & consumed) noexcept {
+awh::proto::http::h2::status_t awh::proto::http::h2::hpack::prefixed::decode(const uint8_t * data, const size_t size, const uint8_t prefixBits, uint64_t & value, size_t & consumed) noexcept {
 	// Если данных для разбора нет
 	if(size < 1)
 		// Данных недостаточно
@@ -1155,7 +1155,7 @@ awh::http::h2::status_t awh::http::h2::hpack::prefixed::decode(const uint8_t * d
  * @brief Метод вытеснения записей с конца, пока размер не уложится в лимит
  *
  */
-void awh::http::h2::hpack::DynamicTable::evict() noexcept {
+void awh::proto::http::h2::hpack::DynamicTable::evict() noexcept {
 	/**
 	 * Выполняем вытеснение записей, пока размер таблицы превышает лимит
 	 */
@@ -1208,7 +1208,7 @@ void awh::http::h2::hpack::DynamicTable::evict() noexcept {
  * @brief Метод освобождения вытесненных записей
  *
  */
-void awh::http::h2::hpack::DynamicTable::release() noexcept {
+void awh::proto::http::h2::hpack::DynamicTable::release() noexcept {
 	// Если вытесненные записи есть
 	if(this->_entries.size() > this->_live)
 		// Снимаем вытесненные записи с хвоста списка
@@ -1220,7 +1220,7 @@ void awh::http::h2::hpack::DynamicTable::release() noexcept {
  * @return количество записей таблицы
  *
  */
-size_t awh::http::h2::hpack::DynamicTable::count() const noexcept {
+size_t awh::proto::http::h2::hpack::DynamicTable::count() const noexcept {
 	// Выводим количество живых записей таблицы
 	return this->_live;
 }
@@ -1230,7 +1230,7 @@ size_t awh::http::h2::hpack::DynamicTable::count() const noexcept {
  * @return количество вытесненных, но ещё удерживаемых записей
  *
  */
-size_t awh::http::h2::hpack::DynamicTable::retained() const noexcept {
+size_t awh::proto::http::h2::hpack::DynamicTable::retained() const noexcept {
 	// Выводим количество вытесненных, но ещё не снятых записей
 	return (this->_entries.size() - this->_live);
 }
@@ -1240,7 +1240,7 @@ size_t awh::http::h2::hpack::DynamicTable::retained() const noexcept {
  * @return текущий суммарный размер таблицы
  *
  */
-uint32_t awh::http::h2::hpack::DynamicTable::size() const noexcept {
+uint32_t awh::proto::http::h2::hpack::DynamicTable::size() const noexcept {
 	// Выводим текущий суммарный размер таблицы
 	return this->_size;
 }
@@ -1250,7 +1250,7 @@ uint32_t awh::http::h2::hpack::DynamicTable::size() const noexcept {
  * @return лимит размера таблицы
  *
  */
-uint32_t awh::http::h2::hpack::DynamicTable::maxSize() const noexcept {
+uint32_t awh::proto::http::h2::hpack::DynamicTable::maxSize() const noexcept {
 	// Выводим лимит размера таблицы
 	return this->_maxSize;
 }
@@ -1260,7 +1260,7 @@ uint32_t awh::http::h2::hpack::DynamicTable::maxSize() const noexcept {
  * @param maxSize новый максимальный размер таблицы
  *
  */
-void awh::http::h2::hpack::DynamicTable::setMaxSize(const uint32_t maxSize) noexcept {
+void awh::proto::http::h2::hpack::DynamicTable::setMaxSize(const uint32_t maxSize) noexcept {
 	// Устанавливаем новый лимит размера таблицы
 	this->_maxSize = maxSize;
 	// Вытесняем лишние записи
@@ -1273,7 +1273,7 @@ void awh::http::h2::hpack::DynamicTable::setMaxSize(const uint32_t maxSize) noex
  * @return      указатель на запись либо nullptr
  *
  */
-const awh::http::h2::hpack::field_t * awh::http::h2::hpack::DynamicTable::at(const size_t index) const noexcept {
+const awh::proto::http::h2::hpack::field_t * awh::proto::http::h2::hpack::DynamicTable::at(const size_t index) const noexcept {
 	// Если индекс за пределами таблицы
 	if((index < 1) || (index > this->_live))
 		// Запись не найдена
@@ -1288,7 +1288,7 @@ const awh::http::h2::hpack::field_t * awh::http::h2::hpack::DynamicTable::at(con
  * @param value значение заголовка
  *
  */
-uint64_t awh::http::h2::hpack::DynamicTable::findName(const size_t hashName, string_view name) const noexcept {
+uint64_t awh::proto::http::h2::hpack::DynamicTable::findName(const size_t hashName, string_view name) const noexcept {
 	// Получаем запись индекса названий с искомым хешем названия заголовка
 	const auto i = this->_names.find(hashName);
 	// Если запись индекса названий не найдена
@@ -1316,7 +1316,7 @@ uint64_t awh::http::h2::hpack::DynamicTable::findName(const size_t hashName, str
  * @param value значение заголовка
  *
  */
-void awh::http::h2::hpack::DynamicTable::add(string_view name, string_view value) noexcept {
+void awh::proto::http::h2::hpack::DynamicTable::add(string_view name, string_view value) noexcept {
 	// Вычисляем размер добавляемой записи (RFC 7541 §4.1)
 	const uint32_t entrySize = static_cast <uint32_t> (name.size() + value.size() + 32);
 	// Если запись больше всей таблицы - таблица очищается, запись не добавляется (RFC 7541 §4.4)
@@ -1367,7 +1367,7 @@ void awh::http::h2::hpack::DynamicTable::add(string_view name, string_view value
  * @return          индекс полного совпадения либо 0
  *
  */
-uint64_t awh::http::h2::hpack::DynamicTable::find(string_view name, string_view value, uint64_t & nameIndex) const noexcept {
+uint64_t awh::proto::http::h2::hpack::DynamicTable::find(string_view name, string_view value, uint64_t & nameIndex) const noexcept {
 	// Выполняем поиск с вычисленным хешем названия заголовка
 	return this->find(std::hash <string_view> {}(name), name, value, nameIndex, true);
 }
@@ -1381,7 +1381,7 @@ uint64_t awh::http::h2::hpack::DynamicTable::find(string_view name, string_view 
  * @return          индекс полного совпадения либо 0
  *
  */
-uint64_t awh::http::h2::hpack::DynamicTable::find(const size_t hashName, string_view name, string_view value, uint64_t & nameIndex, const bool needName) const noexcept {
+uint64_t awh::proto::http::h2::hpack::DynamicTable::find(const size_t hashName, string_view name, string_view value, uint64_t & nameIndex, const bool needName) const noexcept {
 	// Результат работы функции - индекс полного совпадения
 	uint64_t result = 0;
 	// Получаем диапазон записей индекса с искомым хешем пары название-значение
@@ -1430,14 +1430,14 @@ uint64_t awh::http::h2::hpack::DynamicTable::find(const size_t hashName, string_
  * @param indexing сопровождать индекс записей для поиска по названию
  *
  */
-awh::http::h2::hpack::DynamicTable::DynamicTable(const uint32_t maxSize, const bool indexing) noexcept :
+awh::proto::http::h2::hpack::DynamicTable::DynamicTable(const uint32_t maxSize, const bool indexing) noexcept :
  _live(0), _size(0), _maxSize(maxSize), _inserts(0), _indexing(indexing) {}
 
 /**
  * @brief Конструктор
  *
  */
-awh::http::h2::hpack::Decoder::Slice::Slice() noexcept :
+awh::proto::http::h2::hpack::Decoder::Slice::Slice() noexcept :
  sensitive(false), name{""}, value{""} {}
 
 /**
@@ -1446,7 +1446,7 @@ awh::http::h2::hpack::Decoder::Slice::Slice() noexcept :
  * @return динамическая таблица пира
  *
  */
-awh::http::h2::hpack::dynamic_table_t & awh::http::h2::hpack::Decoder::table() noexcept {
+awh::proto::http::h2::hpack::dynamic_table_t & awh::proto::http::h2::hpack::Decoder::table() noexcept {
 	// Выводим динамическую таблицу пира
 	return this->_table;
 }
@@ -1459,7 +1459,7 @@ awh::http::h2::hpack::dynamic_table_t & awh::http::h2::hpack::Decoder::table() n
  * @param size верхняя граница размера таблицы
  *
  */
-void awh::http::h2::hpack::Decoder::setProtocolMaxSize(const uint32_t size) noexcept {
+void awh::proto::http::h2::hpack::Decoder::setProtocolMaxSize(const uint32_t size) noexcept {
 	// Устанавливаем верхнюю границу размера таблицы
 	this->_protocolMaxSize = size;
 }
@@ -1473,7 +1473,7 @@ void awh::http::h2::hpack::Decoder::setProtocolMaxSize(const uint32_t size) noex
  * @return            результат декодирования (OK/ERROR)
  *
  */
-awh::http::h2::status_t awh::http::h2::hpack::Decoder::decode(string_view block, vector <field_view_t> & output, const uint64_t maxListSize, error_t & error) noexcept {
+awh::proto::http::h2::status_t awh::proto::http::h2::hpack::Decoder::decode(string_view block, vector <field_view_t> & output, const uint64_t maxListSize, error_t & error) noexcept {
 	// Текущая позиция разбора
 	size_t pos = 0;
 	// Суммарный размер распакованного списка заголовков
@@ -1833,7 +1833,7 @@ awh::http::h2::status_t awh::http::h2::hpack::Decoder::decode(string_view block,
  * @return признак превышения лимита последним декодированным блоком
  *
  */
-bool awh::http::h2::hpack::Decoder::overflowed() const noexcept {
+bool awh::proto::http::h2::hpack::Decoder::overflowed() const noexcept {
 	// Выводим признак превышения лимита последним декодированным блоком
 	return this->_overflow;
 }
@@ -1843,7 +1843,7 @@ bool awh::http::h2::hpack::Decoder::overflowed() const noexcept {
  * @param maxTableSize максимальный размер динамической таблицы
  *
  */
-awh::http::h2::hpack::Decoder::Decoder(const uint32_t maxTableSize) noexcept :
+awh::proto::http::h2::hpack::Decoder::Decoder(const uint32_t maxTableSize) noexcept :
  _table(maxTableSize), _arenaLength(0), _protocolMaxSize(maxTableSize), _overflow(false) {}
 
 /**
@@ -1858,7 +1858,7 @@ awh::http::h2::hpack::Decoder::Decoder(const uint32_t maxTableSize) noexcept :
  * @return          индекс полного совпадения (имя+значение)
  *
  */
-uint64_t awh::http::h2::hpack::Encoder::lookupName(string_view name) const noexcept {
+uint64_t awh::proto::http::h2::hpack::Encoder::lookupName(string_view name) const noexcept {
 	// Вычисляем хеш названия заголовка
 	const size_t hashName = std::hash <string_view> {}(name);
 	// Получаем индекс статической таблицы по хешу названия заголовка
@@ -1883,7 +1883,7 @@ uint64_t awh::http::h2::hpack::Encoder::lookupName(string_view name) const noexc
  * @return          индекс полного совпадения (имя+значение)
  *
  */
-uint64_t awh::http::h2::hpack::Encoder::lookup(string_view name, string_view value, uint64_t & nameIndex) const noexcept {
+uint64_t awh::proto::http::h2::hpack::Encoder::lookup(string_view name, string_view value, uint64_t & nameIndex) const noexcept {
 	// Сбрасываем индекс совпадения по имени
 	nameIndex = 0;
 	/**
@@ -1936,7 +1936,7 @@ uint64_t awh::http::h2::hpack::Encoder::lookup(string_view name, string_view val
  * @param output выходной буфер блока заголовков
  *
  */
-void awh::http::h2::hpack::Encoder::begin(string & output) noexcept {
+void awh::proto::http::h2::hpack::Encoder::begin(string & output) noexcept {
 	// Сбрасываем размер списка заголовков блока (счёт начинается заново)
 	this->_listSize = 0;
 	// Если требуется отправить Dynamic Table Size Update (RFC 7541 §4.2: обязан идти в самом начале блока)
@@ -1960,7 +1960,7 @@ void awh::http::h2::hpack::Encoder::begin(string & output) noexcept {
  * @return размер списка заголовков текущего блока до сжатия
  *
  */
-uint64_t awh::http::h2::hpack::Encoder::listSize() const noexcept {
+uint64_t awh::proto::http::h2::hpack::Encoder::listSize() const noexcept {
 	// Выводим размер списка заголовков текущего блока до сжатия
 	return this->_listSize;
 }
@@ -1970,7 +1970,7 @@ uint64_t awh::http::h2::hpack::Encoder::listSize() const noexcept {
  * @return собственная динамическая таблица
  *
  */
-awh::http::h2::hpack::dynamic_table_t & awh::http::h2::hpack::Encoder::table() noexcept {
+awh::proto::http::h2::hpack::dynamic_table_t & awh::proto::http::h2::hpack::Encoder::table() noexcept {
 	// Выводим собственную динамическую таблицу
 	return this->_table;
 }
@@ -1980,7 +1980,7 @@ awh::http::h2::hpack::dynamic_table_t & awh::http::h2::hpack::Encoder::table() n
  * @param size новый максимальный размер таблицы
  *
  */
-void awh::http::h2::hpack::Encoder::setMaxTableSize(const uint32_t size) noexcept {
+void awh::proto::http::h2::hpack::Encoder::setMaxTableSize(const uint32_t size) noexcept {
 	// Если размер таблицы не изменился - ничего не делаем
 	if(size == this->_table.maxSize())
 		// Выходим из метода
@@ -2006,7 +2006,7 @@ void awh::http::h2::hpack::Encoder::setMaxTableSize(const uint32_t size) noexcep
  * @param mode режим автоматического определения
  *
  */
-void awh::http::h2::hpack::Encoder::sensitiveHeuristic(const bool mode) noexcept {
+void awh::proto::http::h2::hpack::Encoder::sensitiveHeuristic(const bool mode) noexcept {
 	// Устанавливаем режим автоматического определения чувствительных заголовков
 	this->_sensitiveHeuristic = mode;
 }
@@ -2016,7 +2016,7 @@ void awh::http::h2::hpack::Encoder::sensitiveHeuristic(const bool mode) noexcept
  * @param mode режим адаптивной индексации
  *
  */
-void awh::http::h2::hpack::Encoder::adaptiveIndexing(const bool mode) noexcept {
+void awh::proto::http::h2::hpack::Encoder::adaptiveIndexing(const bool mode) noexcept {
 	// Сбрасываем позицию записи кольца хешей
 	this->_historyIndex = 0;
 	// Сбрасываем признак заполненности кольца хешей
@@ -2048,7 +2048,7 @@ void awh::http::h2::hpack::Encoder::adaptiveIndexing(const bool mode) noexcept {
  * @param useHuffman применять Huffman-кодирование к строкам
  *
  */
-void awh::http::h2::hpack::Encoder::encode(const vector <field_t> & fields, string & output, const bool useHuffman) noexcept {
+void awh::proto::http::h2::hpack::Encoder::encode(const vector <field_t> & fields, string & output, const bool useHuffman) noexcept {
 	// Дописываем отложенный Dynamic Table Size Update (если требуется)
 	this->begin(output);
 	/**
@@ -2066,7 +2066,7 @@ void awh::http::h2::hpack::Encoder::encode(const vector <field_t> & fields, stri
  * @param useHuffman применять Huffman-кодирование к строкам
  *
  */
-void awh::http::h2::hpack::Encoder::encode(const vector <field_view_t> & fields, string & output, const bool useHuffman) noexcept {
+void awh::proto::http::h2::hpack::Encoder::encode(const vector <field_view_t> & fields, string & output, const bool useHuffman) noexcept {
 	// Дописываем отложенный Dynamic Table Size Update (если требуется)
 	this->begin(output);
 	/**
@@ -2089,7 +2089,7 @@ void awh::http::h2::hpack::Encoder::encode(const vector <field_view_t> & fields,
  * @param useHuffman применять Huffman-кодирование к строкам
  *
  */
-void awh::http::h2::hpack::Encoder::encode(string_view name, string_view value, string & output, const bool sensitive, const bool useHuffman) noexcept {
+void awh::proto::http::h2::hpack::Encoder::encode(string_view name, string_view value, string & output, const bool sensitive, const bool useHuffman) noexcept {
 	// Наращиваем размер списка заголовков блока до сжатия (RFC 9113 §6.5.2)
 	this->_listSize += (name.size() + value.size() + 32);
 	// Индекс совпадения только по имени
@@ -2168,7 +2168,7 @@ void awh::http::h2::hpack::Encoder::encode(string_view name, string_view value, 
  * @return      признак необходимости занести заголовок в динамическую таблицу
  *
  */
-bool awh::http::h2::hpack::Encoder::indexable(const string_view name, const string_view value) noexcept {
+bool awh::proto::http::h2::hpack::Encoder::indexable(const string_view name, const string_view value) noexcept {
 	// Если адаптивная индексация выключена - индексируем всё подряд
 	if(this->_history.empty())
 		// Заголовок подлежит индексации
@@ -2218,7 +2218,7 @@ bool awh::http::h2::hpack::Encoder::indexable(const string_view name, const stri
  * @param maxTableSize максимальный размер динамической таблицы
  *
  */
-awh::http::h2::hpack::Encoder::Encoder(const uint32_t maxTableSize) noexcept :
+awh::proto::http::h2::hpack::Encoder::Encoder(const uint32_t maxTableSize) noexcept :
  _table(maxTableSize, true), _pendingSize(0), _pendingMinSize(0), _listSize(0),
  _historyIndex(0), _historyWrapped(false),
  _sizeUpdatePending(false), _sensitiveHeuristic(true) {

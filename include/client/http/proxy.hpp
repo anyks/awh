@@ -134,11 +134,11 @@ namespace awh {
 				tls::coder::id_t _ctl;
 			private:
 				// Выбранная версия HTTP-протокола обмена с прокси
-				http::version_t _version;
+				awh::proto::http::version_t _version;
 				// Объект для работы с протоколом HTTP-прокси
-				http::proxy::client_t _proxy;
+				awh::proto::http::proxy::client_t _proxy;
 				// Контекст для хранения параметров обмена с прокси
-				http::proxy::client_t::ctx_t _ctx;
+				awh::proto::http::proxy::client_t::ctx_t _ctx;
 			private:
 				// Объект фронта потоковых протоколов HTTP
 				unique_ptr <Front> _front;
@@ -716,7 +716,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				http::version_t version() const noexcept;
+				awh::proto::http::version_t version() const noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод установки версии HTTP обмена с прокси-сервером
@@ -732,7 +732,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void version(const http::version_t version) noexcept;
+				void version(const awh::proto::http::version_t version) noexcept;
 			public:
 				/**
 				 * \~russian
@@ -761,7 +761,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void mode(const http::proxy::client_t::mode_t mode) noexcept;
+				void mode(const awh::proto::http::proxy::client_t::mode_t mode) noexcept;
 			public:
 				/**
 				 * \~russian

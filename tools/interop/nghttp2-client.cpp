@@ -41,7 +41,7 @@
 #include <sys/fmk.hpp>
 
 using namespace awh;
-using namespace awh::http;
+using namespace awh::proto::http;
 
 // Тело ответа сервера nghttp2
 static std::string responseBody;

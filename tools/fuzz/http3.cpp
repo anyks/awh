@@ -48,7 +48,7 @@ using namespace std;
 /**
  * Подписываемся на пространство имён HTTP-протокола
  */
-using namespace awh::http;
+using namespace awh::proto::http;
 
 /**
  * @brief Внутренние вспомогательные функции генератора (внутренняя компоновка)
@@ -318,7 +318,7 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 				 */
 				for(const auto sid : streams){
 					// Список полей запроса
-					vector <awh::http::h3::qpack::field_t> fields;
+					vector <awh::proto::http::h3::qpack::field_t> fields;
 					// Дописываем псевдо-поле метода запроса
 					fields.emplace_back(":method", (((rng() & 1) != 0) ? "GET" : "POST"));
 					// Дописываем псевдо-поле схемы запроса
@@ -334,7 +334,7 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 				}
 			}
 			// Создаём объект кодера полей пира, синхронный с декодером парсера
-			awh::http::h3::qpack::encoder_t encoder;
+			awh::proto::http::h3::qpack::encoder_t encoder;
 			/**
 			 * Ёмкость таблицы задаётся методом, а не конструктором: только метод ставит
 			 * в поток кодера инструкцию изменения ёмкости, без которой таблица декодера
@@ -426,7 +426,7 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 						// Выбираем поток запроса
 						sid = ready[rng() % ready.size()];
 						// Список полей секции
-						vector <awh::http::h3::qpack::field_t> fields;
+						vector <awh::proto::http::h3::qpack::field_t> fields;
 						// Если формируется запрос клиента
 						if(server){
 							// Дописываем псевдо-поле метода запроса
@@ -583,7 +583,7 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 						// Формируем поток инструкций кодера пира
 						sid = encoderStream;
 						// Список полей вспомогательной секции
-						vector <awh::http::h3::qpack::field_t> fields;
+						vector <awh::proto::http::h3::qpack::field_t> fields;
 						// Дописываем поле с ранее не встречавшимся значением
 						fields.emplace_back("x-fuzz", string(1 + (rng() % 96), static_cast <char> ('a' + (rng() % 26))));
 						// Буфер закодированной вспомогательной секции
@@ -683,7 +683,7 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 			 */
 			for(const auto sid : streams){
 				// Список полей исходящего сообщения
-				vector <awh::http::h3::qpack::field_t> fields;
+				vector <awh::proto::http::h3::qpack::field_t> fields;
 				// Если проверяется сервер - формируем ответ
 				if(server)
 					// Дописываем псевдо-поле статуса ответа
@@ -721,7 +721,7 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 				// Изредка завершаем поток секцией трейлеров
 				if((rng() % 3) == 0){
 					// Список полей секции трейлеров
-					vector <awh::http::h3::qpack::field_t> trailers;
+					vector <awh::proto::http::h3::qpack::field_t> trailers;
 					// Дописываем поле секции трейлеров
 					trailers.emplace_back("x-checksum", string(1 + (rng() % 32), 'c'));
 					// Отправляем секцию трейлеров с завершением потока
@@ -733,7 +733,7 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 				// Изредка анонсируем server push
 				if(server && ((rng() % 4) == 0)){
 					// Список полей обещанного запроса
-					vector <awh::http::h3::qpack::field_t> promise;
+					vector <awh::proto::http::h3::qpack::field_t> promise;
 					// Дописываем псевдо-поле метода обещанного запроса
 					promise.emplace_back(":method", "GET");
 					// Дописываем псевдо-поле схемы обещанного запроса

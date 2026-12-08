@@ -164,7 +164,7 @@ namespace {
 			 */
 			bool checkHandshake() noexcept {
 				// Если приняты не все два обязательных заголовка кадров
-				if(this->_result.received.size() < (2u * http::h2::proto::FRAME_HEADER_SIZE))
+				if(this->_result.received.size() < (2u * awh::proto::http::h2::proto::FRAME_HEADER_SIZE))
 					// Выходим из функции
 					return false;
 				// Указатель на принятые октеты кадров
@@ -178,23 +178,23 @@ namespace {
 				// Идентификатор потока серверного кадра
 				const uint32_t stream = ((static_cast <uint32_t> (bytes[5]) << 24) | (static_cast <uint32_t> (bytes[6]) << 16) | (static_cast <uint32_t> (bytes[7]) << 8) | bytes[8]);
 				// Позиция кадра подтверждения после полезной нагрузки SETTINGS
-				const size_t ackOffset = (http::h2::proto::FRAME_HEADER_SIZE + length);
+				const size_t ackOffset = (awh::proto::http::h2::proto::FRAME_HEADER_SIZE + length);
 				// Если подтверждение ещё не принято целиком
-				if(this->_result.received.size() < (ackOffset + http::h2::proto::FRAME_HEADER_SIZE))
+				if(this->_result.received.size() < (ackOffset + awh::proto::http::h2::proto::FRAME_HEADER_SIZE))
 					// Выходим из функции
 					return false;
 				// Отмечаем корректный серверный кадр SETTINGS
-				this->_result.settings = ((length > 0u) && ((length % 6u) == 0u) && (type == static_cast <uint8_t> (http::h2::frame_t::SETTINGS)) && (flags == http::h2::flag::NONE) && (stream == 0u));
+				this->_result.settings = ((length > 0u) && ((length % 6u) == 0u) && (type == static_cast <uint8_t> (awh::proto::http::h2::frame_t::SETTINGS)) && (flags == awh::proto::http::h2::flag::NONE) && (stream == 0u));
 				/**
 				 * Проверяем параметры серверного SETTINGS
 				 */
-				for(size_t offset = http::h2::proto::FRAME_HEADER_SIZE; (offset + 6u) <= ackOffset; offset += 6u){
+				for(size_t offset = awh::proto::http::h2::proto::FRAME_HEADER_SIZE; (offset + 6u) <= ackOffset; offset += 6u){
 					// Идентификатор параметра SETTINGS
 					const uint16_t id = ((static_cast <uint16_t> (bytes[offset]) << 8) | bytes[offset + 1u]);
 					// Значение параметра SETTINGS
 					const uint32_t value = ((static_cast <uint32_t> (bytes[offset + 2u]) << 24) | (static_cast <uint32_t> (bytes[offset + 3u]) << 16) | (static_cast <uint32_t> (bytes[offset + 4u]) << 8) | bytes[offset + 5u]);
 					// Если расширенный CONNECT разрешён — запоминаем параметр
-					if((id == static_cast <uint16_t> (http::h2::setting_t::ENABLE_CONNECT_PROTOCOL)) && (value == 1u))
+					if((id == static_cast <uint16_t> (awh::proto::http::h2::setting_t::ENABLE_CONNECT_PROTOCOL)) && (value == 1u))
 						// Помечаем разрешение расширенного CONNECT
 						this->_result.connectProtocol = true;
 				}
@@ -207,7 +207,7 @@ namespace {
 				// Идентификатор потока кадра подтверждения
 				const uint32_t ackStream = ((static_cast <uint32_t> (bytes[ackOffset + 5u]) << 24) | (static_cast <uint32_t> (bytes[ackOffset + 6u]) << 16) | (static_cast <uint32_t> (bytes[ackOffset + 7u]) << 8) | bytes[ackOffset + 8u]);
 				// Отмечаем корректный кадр SETTINGS ACK
-				this->_result.ack = ((ackLength == 0u) && (ackType == static_cast <uint8_t> (http::h2::frame_t::SETTINGS)) && (ackFlags == http::h2::flag::ACK) && (ackStream == 0u));
+				this->_result.ack = ((ackLength == 0u) && (ackType == static_cast <uint8_t> (awh::proto::http::h2::frame_t::SETTINGS)) && (ackFlags == awh::proto::http::h2::flag::ACK) && (ackStream == 0u));
 				// Формируем общий вердикт рукопожатия
 				this->_result.matched = (this->_result.settings && this->_result.connectProtocol && this->_result.ack);
 				// Выводим признак достаточности принятых данных
@@ -377,7 +377,7 @@ namespace {
 			H2Harness(const bool split, const uint16_t proxyPort) noexcept :
 			 _proxyPort(proxyPort), _split(split), _payload{""}, _finishing(false) {
 				// Дописываем клиентскую преамбулу соединения HTTP/2
-				this->_payload.assign(http::h2::proto::PREFACE.data(), http::h2::proto::PREFACE.size());
+				this->_payload.assign(awh::proto::http::h2::proto::PREFACE.data(), awh::proto::http::h2::proto::PREFACE.size());
 				// Дописываем пустой кадр SETTINGS с нулевым идентификатором потока
 				this->_payload.append("\x00\x00\x00\x04\x00\x00\x00\x00\x00", 9u);
 			}
@@ -546,9 +546,9 @@ struct exchange_result_t {
  * @return хранилище фасадов, оставленных работать до конца процесса
  *
  */
-static std::vector <std::tuple <std::unique_ptr <awh::server_t>, std::unique_ptr <awh::server::http_proxy_t>, std::unique_ptr <awh::server::http_proxy_t>, std::unique_ptr <awh::client_t>, std::unique_ptr <http::parser_http2_t>>> & abandonedExchange() noexcept {
+static std::vector <std::tuple <std::unique_ptr <awh::server_t>, std::unique_ptr <awh::server::http_proxy_t>, std::unique_ptr <awh::server::http_proxy_t>, std::unique_ptr <awh::client_t>, std::unique_ptr <awh::proto::http::parser_http2_t>>> & abandonedExchange() noexcept {
 	// Хранилище фасадов, оставленных работать до конца процесса
-	static std::vector <std::tuple <std::unique_ptr <awh::server_t>, std::unique_ptr <awh::server::http_proxy_t>, std::unique_ptr <awh::server::http_proxy_t>, std::unique_ptr <awh::client_t>, std::unique_ptr <http::parser_http2_t>>> result;
+	static std::vector <std::tuple <std::unique_ptr <awh::server_t>, std::unique_ptr <awh::server::http_proxy_t>, std::unique_ptr <awh::server::http_proxy_t>, std::unique_ptr <awh::client_t>, std::unique_ptr <awh::proto::http::parser_http2_t>>> result;
 	// Выводим хранилище фасадов
 	return result;
 }
@@ -589,7 +589,7 @@ class H2ExchangeHarness {
 		// Фасад сырого TCP-клиента
 		std::unique_ptr <awh::client_t> _client;
 		// Парсер HTTP/2 в роли клиента
-		std::unique_ptr <http::parser_http2_t> _parser;
+		std::unique_ptr <awh::proto::http::parser_http2_t> _parser;
 	private:
 		// Флаг однократной остановки цикла
 		std::atomic <bool> _finishing;
@@ -691,7 +691,7 @@ class H2ExchangeHarness {
 				// Учитываем исходящий кадр
 				this->_result.txFrames++;
 				// Если кадр обновляет окно управления потоком — учитываем его отдельно
-				if(type == static_cast <uint8_t> (http::h2::frame_t::WINDOW_UPDATE))
+				if(type == static_cast <uint8_t> (awh::proto::http::h2::frame_t::WINDOW_UPDATE))
 					// Учитываем исходящий кадр WINDOW_UPDATE
 					this->_result.txWindowUpdates++;
 				// Переходим к следующему кадру
@@ -871,7 +871,7 @@ class H2ExchangeHarness {
 			// Выделяем идентификатор клиентского потока
 			this->_streamId = this->_parser->nextStreamId();
 			// Поля заголовков запроса
-			std::vector <http::h2::hpack::field_t> fields;
+			std::vector <awh::proto::http::h2::hpack::field_t> fields;
 			// Если проверяется CONNECT — собираем authority-form
 			if(this->connectMode()){
 				// Дописываем псевдо-заголовок метода CONNECT
@@ -954,9 +954,9 @@ class H2ExchangeHarness {
 				return;
 			}
 			// Создаём парсер HTTP/2 в роли клиента
-			this->_parser = std::make_unique <http::parser_http2_t> (http::direct_t::RESPONSE);
+			this->_parser = std::make_unique <awh::proto::http::parser_http2_t> (awh::proto::http::direct_t::RESPONSE);
 			// Регистрируем отправку исходящих кадров в TCP-соединение
-			this->_parser->on(http::parser_http2_t::write_callback_t([this](const void * frame, const size_t frameSize) noexcept {
+			this->_parser->on(awh::proto::http::parser_http2_t::write_callback_t([this](const void * frame, const size_t frameSize) noexcept {
 				// Учитываем исходящие кадры HTTP/2 клиента
 				this->traceFrames(frame, frameSize);
 				// Отправляем кадр HTTP/2 прокси-серверу
@@ -971,18 +971,18 @@ class H2ExchangeHarness {
 					this->_result.txShortWrites++;
 			}));
 			// Регистрируем применение серверного SETTINGS
-			this->_parser->on(http::parser_http2_t::settings_callback_t([this]() noexcept {
+			this->_parser->on(awh::proto::http::parser_http2_t::settings_callback_t([this]() noexcept {
 				// Если запрос ещё не отправлен — отправляем HEADERS
 				if(!this->_result.requestSent)
 					// Отправляем запрос поверх h2c
 					this->sendRequest();
 			}));
 			// Регистрируем получение провайдера ответа
-			this->_parser->on(http::parser_http2_t::provider_callback_t([this](const uint32_t sid, const http::provider_t * provider, const bool) noexcept -> bool {
+			this->_parser->on(awh::proto::http::parser_http2_t::provider_callback_t([this](const uint32_t sid, const awh::proto::http::provider_t * provider, const bool) noexcept -> bool {
 				// Если провайдер ответа получен — запоминаем код состояния
-				if((provider != nullptr) && (provider->direct == http::direct_t::RESPONSE)){
+				if((provider != nullptr) && (provider->direct == awh::proto::http::direct_t::RESPONSE)){
 					// Запоминаем код состояния ответа
-					this->_result.code = static_cast <const http::response_t *> (provider)->code;
+					this->_result.code = static_cast <const awh::proto::http::response_t *> (provider)->code;
 					// Запоминаем код состояния ответа потока
 					this->_result.codes[sid] = this->_result.code;
 					// Помечаем ответ HEADERS принятым
@@ -1003,9 +1003,9 @@ class H2ExchangeHarness {
 				return true;
 			}));
 			// Регистрируем закрытие потока кадром RST_STREAM
-			this->_parser->on(http::parser_http2_t::close_callback_t([this](const uint32_t, const http::parser_http2_t::error_t code) noexcept {
+			this->_parser->on(awh::proto::http::parser_http2_t::close_callback_t([this](const uint32_t, const awh::proto::http::parser_http2_t::error_t code) noexcept {
 				// Если поток сброшен внутренней ошибкой — запоминаем кадр RST_STREAM
-				if(code == http::parser_http2_t::error_t::INTERNAL_ERROR)
+				if(code == awh::proto::http::parser_http2_t::error_t::INTERNAL_ERROR)
 					// Помечаем потоковый сброс принятым
 					this->_result.resetSeen = true;
 				// Если ответ 502 уже принят — завершаем обмен
@@ -1014,7 +1014,7 @@ class H2ExchangeHarness {
 					this->finish();
 			}));
 			// Регистрируем получение DATA-кадров ответа
-			this->_parser->on(http::parser_http2_t::data_callback_t([this](const uint32_t sid, const void * data, const size_t size, const bool) noexcept -> bool {
+			this->_parser->on(awh::proto::http::parser_http2_t::data_callback_t([this](const uint32_t sid, const void * data, const size_t size, const bool) noexcept -> bool {
 				// Накапливаем тело ответа активного потока
 				this->_result.body.append(reinterpret_cast <const char *> (data), size);
 				// Накапливаем тело ответа потока
@@ -1522,7 +1522,7 @@ TEST_F(HttpProxyH2Test, ProductLimitsAndBandwidthAPI){
 	// Создаём фасад прокси для проверки публичного контракта
 	awh::server::http_proxy_t proxy;
 	// Создаём лимиты безопасности парсеров
-	http::parser_http_t::limits_t limits;
+	awh::proto::http::parser_http_t::limits_t limits;
 	// Устанавливаем суммарный лимит заголовков
 	limits.maxHeadersTotal = 32768;
 	// Применяем лимиты к фасаду

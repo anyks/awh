@@ -39,7 +39,7 @@
 #include <sys/log.hpp>
 #include <sys/fmk.hpp>
 
-using namespace awh::http;
+using namespace awh::proto::http;
 
 namespace {
 	// Размер порции подачи данных приёмнику

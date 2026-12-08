@@ -46,7 +46,7 @@
 /**
  * Подписываемся на пространство имён HTTP-протокола
  */
-using namespace awh::http;
+using namespace awh::proto::http;
 
 /**
  * @brief Метод создания и сброса контейнера заголовков

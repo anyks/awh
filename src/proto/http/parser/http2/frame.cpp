@@ -43,7 +43,7 @@ namespace {
 	/**
 	 * Используем пространство имён внутренних слоёв протокола HTTP/2
 	 */
-	using namespace awh::http::h2;
+	using namespace awh::proto::http::h2;
 
 	/**
 	 * @brief Функция чтения 16-битного числа в сетевом порядке байт
@@ -191,41 +191,41 @@ namespace {
  * @brief Конструктор
  *
  */
-awh::http::h2::frame::Setting::Setting() noexcept :
+awh::proto::http::h2::frame::Setting::Setting() noexcept :
  id(setting_t::HEADER_TABLE_SIZE), value(0) {}
 
 /**
  * @brief Конструктор
  *
  */
-awh::http::h2::frame::Data::Data() noexcept : endStream(false), data{""} {}
+awh::proto::http::h2::frame::Data::Data() noexcept : endStream(false), data{""} {}
 
 /**
  * @brief Конструктор
  *
  */
-awh::http::h2::frame::Priority::Priority() noexcept :
+awh::proto::http::h2::frame::Priority::Priority() noexcept :
  exclusive(false), weight(0), streamDep(0) {}
 
 /**
  * @brief Конструктор
  *
  */
-awh::http::h2::frame::Goaway::Goaway() noexcept :
+awh::proto::http::h2::frame::Goaway::Goaway() noexcept :
  code(error_t::NO_ERROR), lastStreamId(0), debugData{""} {}
 
 /**
  * @brief Конструктор
  *
  */
-awh::http::h2::frame::Header::Header() noexcept :
+awh::proto::http::h2::frame::Header::Header() noexcept :
  type(frame_t::DATA), flags(flag::NONE), length(0), streamId(0) {}
 
 /**
  * @brief Конструктор
  *
  */
-awh::http::h2::frame::Headers::Headers() noexcept :
+awh::proto::http::h2::frame::Headers::Headers() noexcept :
  exclusive(false),
  endStream(false),
  endHeaders(false),
@@ -237,7 +237,7 @@ awh::http::h2::frame::Headers::Headers() noexcept :
  * @brief Конструктор
  *
  */
-awh::http::h2::frame::Push_Promise::Push_Promise() noexcept :
+awh::proto::http::h2::frame::Push_Promise::Push_Promise() noexcept :
  endHeaders(false), promisedStreamId(0), block{""} {}
 
 /**
@@ -249,7 +249,7 @@ awh::http::h2::frame::Push_Promise::Push_Promise() noexcept :
  * @return       результат разбора (true - в буфере было достаточно байт и заголовок разобран)
  *
  */
-bool awh::http::h2::frame::parser::header(const uint8_t * data, const size_t size, header_t & output) noexcept {
+bool awh::proto::http::h2::frame::parser::header(const uint8_t * data, const size_t size, header_t & output) noexcept {
 	// Если в буфере недостаточно байт для заголовка фрейма
 	if(size < proto::FRAME_HEADER_SIZE)
 		// Заголовок разобрать невозможно
@@ -275,7 +275,7 @@ bool awh::http::h2::frame::parser::header(const uint8_t * data, const size_t siz
  * @return        результат разбора (OK/ERROR)
  *
  */
-awh::http::h2::status_t awh::http::h2::frame::parser::data(const header_t & header, const uint8_t * payload, data_t & output, error_t & error) noexcept {
+awh::proto::http::h2::status_t awh::proto::http::h2::frame::parser::data(const header_t & header, const uint8_t * payload, data_t & output, error_t & error) noexcept {
 	// Если фрейм не принадлежит потоку (DATA обязан иметь stream id != 0)
 	if(header.streamId == 0){
 		// Фиксируем нарушение протокола
@@ -311,7 +311,7 @@ awh::http::h2::status_t awh::http::h2::frame::parser::data(const header_t & head
  * @return        результат разбора (OK/ERROR)
  *
  */
-awh::http::h2::status_t awh::http::h2::frame::parser::ping(const header_t & header, const uint8_t * payload, uint8_t opaque[8], error_t & error) noexcept {
+awh::proto::http::h2::status_t awh::proto::http::h2::frame::parser::ping(const header_t & header, const uint8_t * payload, uint8_t opaque[8], error_t & error) noexcept {
 	// Если фрейм принадлежит потоку (PING относится к соединению, stream id == 0)
 	if(header.streamId != 0){
 		// Фиксируем нарушение протокола
@@ -345,7 +345,7 @@ awh::http::h2::status_t awh::http::h2::frame::parser::ping(const header_t & head
  * @return        результат разбора (OK/ERROR)
  *
  */
-awh::http::h2::status_t awh::http::h2::frame::parser::rstStream(const header_t & header, const uint8_t * payload, error_t & code, error_t & error) noexcept {
+awh::proto::http::h2::status_t awh::proto::http::h2::frame::parser::rstStream(const header_t & header, const uint8_t * payload, error_t & code, error_t & error) noexcept {
 	// Если фрейм не принадлежит потоку (RST_STREAM обязан иметь stream id != 0)
 	if(header.streamId == 0){
 		// Фиксируем нарушение протокола
@@ -375,7 +375,7 @@ awh::http::h2::status_t awh::http::h2::frame::parser::rstStream(const header_t &
  * @return        результат разбора (OK/ERROR)
  *
  */
-awh::http::h2::status_t awh::http::h2::frame::parser::goaway(const header_t & header, const uint8_t * payload, goaway_t & output, error_t & error) noexcept {
+awh::proto::http::h2::status_t awh::proto::http::h2::frame::parser::goaway(const header_t & header, const uint8_t * payload, goaway_t & output, error_t & error) noexcept {
 	// Если фрейм принадлежит потоку (GOAWAY относится к соединению, stream id == 0)
 	if(header.streamId != 0){
 		// Фиксируем нарушение протокола
@@ -409,7 +409,7 @@ awh::http::h2::status_t awh::http::h2::frame::parser::goaway(const header_t & he
  * @return        результат разбора (OK/ERROR)
  *
  */
-awh::http::h2::status_t awh::http::h2::frame::parser::headers(const header_t & header, const uint8_t * payload, headers_t & output, error_t & error) noexcept {
+awh::proto::http::h2::status_t awh::proto::http::h2::frame::parser::headers(const header_t & header, const uint8_t * payload, headers_t & output, error_t & error) noexcept {
 	// Если фрейм не принадлежит потоку (HEADERS обязан иметь stream id != 0)
 	if(header.streamId == 0){
 		// Фиксируем нарушение протокола
@@ -471,7 +471,7 @@ awh::http::h2::status_t awh::http::h2::frame::parser::headers(const header_t & h
  * @return        результат разбора (OK/ERROR)
  *
  */
-awh::http::h2::status_t awh::http::h2::frame::parser::priority(const header_t & header, const uint8_t * payload, priority_t & output, error_t & error) noexcept {
+awh::proto::http::h2::status_t awh::proto::http::h2::frame::parser::priority(const header_t & header, const uint8_t * payload, priority_t & output, error_t & error) noexcept {
 	// Если фрейм не принадлежит потоку (PRIORITY обязан иметь stream id != 0)
 	if(header.streamId == 0){
 		// Фиксируем нарушение протокола
@@ -507,7 +507,7 @@ awh::http::h2::status_t awh::http::h2::frame::parser::priority(const header_t & 
  * @return          результат разбора (OK/ERROR)
  *
  */
-awh::http::h2::status_t awh::http::h2::frame::parser::windowUpdate(const header_t & header, const uint8_t * payload, uint32_t & increment, error_t & error) noexcept {
+awh::proto::http::h2::status_t awh::proto::http::h2::frame::parser::windowUpdate(const header_t & header, const uint8_t * payload, uint32_t & increment, error_t & error) noexcept {
 	// Если размер нагрузки не равен ровно 4 байтам
 	if(header.length != 4){
 		// Фиксируем некорректный размер фрейма
@@ -537,7 +537,7 @@ awh::http::h2::status_t awh::http::h2::frame::parser::windowUpdate(const header_
  * @return        результат разбора (OK/ERROR)
  *
  */
-awh::http::h2::status_t awh::http::h2::frame::parser::pushPromise(const header_t & header, const uint8_t * payload, push_promise_t & output, error_t & error) noexcept {
+awh::proto::http::h2::status_t awh::proto::http::h2::frame::parser::pushPromise(const header_t & header, const uint8_t * payload, push_promise_t & output, error_t & error) noexcept {
 	// Если фрейм не принадлежит потоку (PUSH_PROMISE обязан иметь stream id != 0)
 	if(header.streamId == 0){
 		// Фиксируем нарушение протокола
@@ -582,7 +582,7 @@ awh::http::h2::status_t awh::http::h2::frame::parser::pushPromise(const header_t
  * @return        результат разбора (OK/ERROR)
  *
  */
-awh::http::h2::status_t awh::http::h2::frame::parser::settings(const header_t & header, const uint8_t * payload, vector <setting_entry_t> & output, error_t & error) noexcept {
+awh::proto::http::h2::status_t awh::proto::http::h2::frame::parser::settings(const header_t & header, const uint8_t * payload, vector <setting_entry_t> & output, error_t & error) noexcept {
 	// Если фрейм принадлежит потоку (SETTINGS относится к соединению, stream id == 0)
 	if(header.streamId != 0){
 		// Фиксируем нарушение протокола
@@ -644,7 +644,7 @@ awh::http::h2::status_t awh::http::h2::frame::parser::settings(const header_t & 
  * @return           результат разбора (OK/ERROR)
  *
  */
-awh::http::h2::status_t awh::http::h2::frame::parser::continuation(const header_t & header, const uint8_t * payload, string_view & block, bool & endHeaders, error_t & error) noexcept {
+awh::proto::http::h2::status_t awh::proto::http::h2::frame::parser::continuation(const header_t & header, const uint8_t * payload, string_view & block, bool & endHeaders, error_t & error) noexcept {
 	// Если фрейм не принадлежит потоку (CONTINUATION обязан иметь stream id != 0)
 	if(header.streamId == 0){
 		// Фиксируем нарушение протокола
@@ -668,7 +668,7 @@ awh::http::h2::status_t awh::http::h2::frame::parser::continuation(const header_
  * @param ack    флаг подтверждения получения PING пира
  *
  */
-void awh::http::h2::frame::serialize::ping(string & output, const uint8_t opaque[8], const bool ack) noexcept {
+void awh::proto::http::h2::frame::serialize::ping(string & output, const uint8_t opaque[8], const bool ack) noexcept {
 	// Дописываем заголовок фрейма PING
 	::wrHeader(output, 8, frame_t::PING, (ack ? flag::ACK : flag::NONE), 0);
 	// Дописываем opaque-данные
@@ -682,7 +682,7 @@ void awh::http::h2::frame::serialize::ping(string & output, const uint8_t opaque
  * @param error    код ошибки, с которым сбрасывается поток
  *
  */
-void awh::http::h2::frame::serialize::rstStream(string & output, const uint32_t streamId, const error_t error) noexcept {
+void awh::proto::http::h2::frame::serialize::rstStream(string & output, const uint32_t streamId, const error_t error) noexcept {
 	// Дописываем заголовок фрейма RST_STREAM
 	::wrHeader(output, 4, frame_t::RST_STREAM, flag::NONE, streamId);
 	// Дописываем код ошибки сброса потока
@@ -696,7 +696,7 @@ void awh::http::h2::frame::serialize::rstStream(string & output, const uint32_t 
  * @param increment инкремент окна flow control
  *
  */
-void awh::http::h2::frame::serialize::windowUpdate(string & output, const uint32_t streamId, const uint32_t increment) noexcept {
+void awh::proto::http::h2::frame::serialize::windowUpdate(string & output, const uint32_t streamId, const uint32_t increment) noexcept {
 	// Дописываем заголовок фрейма WINDOW_UPDATE
 	::wrHeader(output, 4, frame_t::WINDOW_UPDATE, flag::NONE, streamId);
 	// Дописываем инкремент окна (сбрасывая reserved-бит)
@@ -711,7 +711,7 @@ void awh::http::h2::frame::serialize::windowUpdate(string & output, const uint32
  * @param endStream флаг завершения потока
  *
  */
-void awh::http::h2::frame::serialize::data(string & output, const uint32_t streamId, string_view data, const bool endStream) noexcept {
+void awh::proto::http::h2::frame::serialize::data(string & output, const uint32_t streamId, string_view data, const bool endStream) noexcept {
 	// Дописываем заголовок фрейма DATA
 	::wrHeader(output, static_cast <uint32_t> (data.size()), frame_t::DATA, (endStream ? flag::END_STREAM : flag::NONE), streamId);
 	// Дописываем данные тела
@@ -726,7 +726,7 @@ void awh::http::h2::frame::serialize::data(string & output, const uint32_t strea
  * @param ack    флаг подтверждения получения SETTINGS пира
  *
  */
-void awh::http::h2::frame::serialize::settings(string & output, const setting_entry_t * items, const size_t count, const bool ack) noexcept {
+void awh::proto::http::h2::frame::serialize::settings(string & output, const setting_entry_t * items, const size_t count, const bool ack) noexcept {
 	// Если требуется подтверждение получения SETTINGS пира
 	if(ack){
 		// Дописываем пустой фрейм SETTINGS с флагом ACK
@@ -755,7 +755,7 @@ void awh::http::h2::frame::serialize::settings(string & output, const setting_en
  * @param debugData    необязательные отладочные данные
  *
  */
-void awh::http::h2::frame::serialize::goaway(string & output, const uint32_t lastStreamId, const error_t error, string_view debugData) noexcept {
+void awh::proto::http::h2::frame::serialize::goaway(string & output, const uint32_t lastStreamId, const error_t error, string_view debugData) noexcept {
 	// Дописываем заголовок фрейма GOAWAY
 	::wrHeader(output, static_cast <uint32_t> (debugData.size() + 8), frame_t::GOAWAY, flag::NONE, 0);
 	// Дописываем наибольший идентификатор обработанного потока (сбрасывая reserved-бит)
@@ -774,7 +774,7 @@ void awh::http::h2::frame::serialize::goaway(string & output, const uint32_t las
  * @param endHeaders флаг завершения блока заголовков
  *
  */
-void awh::http::h2::frame::serialize::continuation(string & output, const uint32_t streamId, string_view block, const bool endHeaders) noexcept {
+void awh::proto::http::h2::frame::serialize::continuation(string & output, const uint32_t streamId, string_view block, const bool endHeaders) noexcept {
 	// Дописываем заголовок фрейма CONTINUATION
 	::wrHeader(output, static_cast <uint32_t> (block.size()), frame_t::CONTINUATION, (endHeaders ? flag::END_HEADERS : flag::NONE), streamId);
 	// Дописываем фрагмент блока заголовков
@@ -790,7 +790,7 @@ void awh::http::h2::frame::serialize::continuation(string & output, const uint32
  * @param endHeaders флаг завершения блока заголовков
  *
  */
-void awh::http::h2::frame::serialize::headers(string & output, const uint32_t streamId, string_view block, const bool endStream, const bool endHeaders) noexcept {
+void awh::proto::http::h2::frame::serialize::headers(string & output, const uint32_t streamId, string_view block, const bool endStream, const bool endHeaders) noexcept {
 	// Собираем флаги фрейма
 	uint8_t flags = flag::NONE;
 	// Если требуется завершение потока
@@ -816,7 +816,7 @@ void awh::http::h2::frame::serialize::headers(string & output, const uint32_t st
  * @param weight    вес потока
  *
  */
-void awh::http::h2::frame::serialize::priority(string & output, const uint32_t streamId, const bool exclusive, const uint32_t streamDep, const uint8_t weight) noexcept {
+void awh::proto::http::h2::frame::serialize::priority(string & output, const uint32_t streamId, const bool exclusive, const uint32_t streamDep, const uint8_t weight) noexcept {
 	// Дописываем заголовок фрейма PRIORITY
 	::wrHeader(output, 5, frame_t::PRIORITY, flag::NONE, streamId);
 	// Дописываем зависимость потока с флагом эксклюзивности в старшем бите
@@ -834,7 +834,7 @@ void awh::http::h2::frame::serialize::priority(string & output, const uint32_t s
  * @param maxFramePayload максимальный размер полезной нагрузки одного фрейма (SETTINGS_MAX_FRAME_SIZE пира)
  *
  */
-void awh::http::h2::frame::serialize::headerBlock(string & output, const uint32_t streamId, string_view block, const bool endStream, uint32_t maxFramePayload) noexcept {
+void awh::proto::http::h2::frame::serialize::headerBlock(string & output, const uint32_t streamId, string_view block, const bool endStream, uint32_t maxFramePayload) noexcept {
 	// Если максимальный размер нагрузки не задан или превышает допустимый протоколом
 	if((maxFramePayload == 0) || (maxFramePayload > proto::MAX_FRAME_LENGTH))
 		// Используем размер нагрузки по умолчанию
@@ -884,7 +884,7 @@ void awh::http::h2::frame::serialize::headerBlock(string & output, const uint32_
  * @param endHeaders       флаг завершения блока заголовков
  *
  */
-void awh::http::h2::frame::serialize::pushPromise(string & output, const uint32_t streamId, const uint32_t promisedStreamId, string_view block, const bool endHeaders) noexcept {
+void awh::proto::http::h2::frame::serialize::pushPromise(string & output, const uint32_t streamId, const uint32_t promisedStreamId, string_view block, const bool endHeaders) noexcept {
 	// Дописываем заголовок фрейма PUSH_PROMISE (нагрузка включает 4 октета Promised Stream ID)
 	::wrHeader(output, static_cast <uint32_t> (block.size() + 4), frame_t::PUSH_PROMISE, (endHeaders ? flag::END_HEADERS : flag::NONE), streamId);
 	// Дописываем идентификатор обещанного потока (сбрасывая reserved-бит)
@@ -902,7 +902,7 @@ void awh::http::h2::frame::serialize::pushPromise(string & output, const uint32_
  * @param maxFramePayload  максимальный размер полезной нагрузки одного фрейма
  *
  */
-void awh::http::h2::frame::serialize::pushPromiseBlock(string & output, const uint32_t streamId, const uint32_t promisedStreamId, string_view block, uint32_t maxFramePayload) noexcept {
+void awh::proto::http::h2::frame::serialize::pushPromiseBlock(string & output, const uint32_t streamId, const uint32_t promisedStreamId, string_view block, uint32_t maxFramePayload) noexcept {
 	// Если максимальный размер нагрузки не задан или превышает допустимый протоколом
 	if((maxFramePayload == 0) || (maxFramePayload > proto::MAX_FRAME_LENGTH))
 		// Используем размер нагрузки по умолчанию
@@ -953,7 +953,7 @@ void awh::http::h2::frame::serialize::pushPromiseBlock(string & output, const ui
  * @return         результат разбора (OK/ERROR)
  *
  */
-awh::http::h2::status_t awh::http::h2::frame::parser::priorityUpdate(const header_t & header, const uint8_t * payload, uint32_t & streamId, string_view & value, error_t & error) noexcept {
+awh::proto::http::h2::status_t awh::proto::http::h2::frame::parser::priorityUpdate(const header_t & header, const uint8_t * payload, uint32_t & streamId, string_view & value, error_t & error) noexcept {
 	// Если фрейм принадлежит потоку (PRIORITY_UPDATE относится к соединению, stream id == 0)
 	if(header.streamId != 0){
 		// Фиксируем нарушение протокола
@@ -983,7 +983,7 @@ awh::http::h2::status_t awh::http::h2::frame::parser::priorityUpdate(const heade
  * @param value    значение поля приоритета (структурированный словарь, например "u=2, i")
  *
  */
-void awh::http::h2::frame::serialize::priorityUpdate(string & output, const uint32_t streamId, string_view value) noexcept {
+void awh::proto::http::h2::frame::serialize::priorityUpdate(string & output, const uint32_t streamId, string_view value) noexcept {
 	// Дописываем заголовок фрейма PRIORITY_UPDATE (нагрузка включает 4 октета идентификатора потока)
 	::wrHeader(output, static_cast <uint32_t> (value.size() + 4), frame_t::PRIORITY_UPDATE, flag::NONE, 0);
 	// Дописываем идентификатор приоритизируемого потока (сбрасывая reserved-бит)
@@ -1001,7 +1001,7 @@ void awh::http::h2::frame::serialize::priorityUpdate(string & output, const uint
  * @return        признак пригодности кадра к обработке
  *
  */
-bool awh::http::h2::frame::parser::altsvc(const header_t & header, const uint8_t * payload, string_view & origin, string_view & value) noexcept {
+bool awh::proto::http::h2::frame::parser::altsvc(const header_t & header, const uint8_t * payload, string_view & origin, string_view & value) noexcept {
 	// Если нагрузка не содержит обязательные два октета длины origin
 	if(header.length < 2)
 		// Кадр подлежит игнорированию
@@ -1036,7 +1036,7 @@ bool awh::http::h2::frame::parser::altsvc(const header_t & header, const uint8_t
  * @return        признак пригодности кадра к обработке
  *
  */
-bool awh::http::h2::frame::parser::origin(const header_t & header, const uint8_t * payload, vector <string_view> & origins) noexcept {
+bool awh::proto::http::h2::frame::parser::origin(const header_t & header, const uint8_t * payload, vector <string_view> & origins) noexcept {
 	// Выполняем очистку набора origin
 	origins.clear();
 	/**
@@ -1087,7 +1087,7 @@ bool awh::http::h2::frame::parser::origin(const header_t & header, const uint8_t
  * @param value    значение поля Alt-Svc (RFC 7838 §3)
  *
  */
-void awh::http::h2::frame::serialize::altsvc(string & output, const uint32_t streamId, string_view origin, string_view value) noexcept {
+void awh::proto::http::h2::frame::serialize::altsvc(string & output, const uint32_t streamId, string_view origin, string_view value) noexcept {
 	// Дописываем заголовок фрейма ALTSVC (нагрузка включает 2 октета длины origin)
 	::wrHeader(output, static_cast <uint32_t> (origin.size() + value.size() + 2), frame_t::ALTSVC, flag::NONE, streamId);
 	// Дописываем длину origin анонсируемого сервиса
@@ -1104,7 +1104,7 @@ void awh::http::h2::frame::serialize::altsvc(string & output, const uint32_t str
  * @param origins набор origin, обслуживаемых соединением
  *
  */
-void awh::http::h2::frame::serialize::origin(string & output, const vector <string> & origins) noexcept {
+void awh::proto::http::h2::frame::serialize::origin(string & output, const vector <string> & origins) noexcept {
 	// Размер полезной нагрузки кадра
 	size_t length = 0;
 	/**

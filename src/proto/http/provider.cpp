@@ -35,7 +35,7 @@ using namespace std;
  * @param direct направление трафика (запрос/ответ)
  *
  */
-awh::http::Provider::Provider(const direct_t direct) noexcept :
+awh::proto::http::Provider::Provider(const direct_t direct) noexcept :
  version(version_t::HTTP1_1), direct(direct) {}
 /**
  * @brief Конструктор
@@ -44,7 +44,7 @@ awh::http::Provider::Provider(const direct_t direct) noexcept :
  * @param version версия протокола
  *
  */
-awh::http::Provider::Provider(const direct_t direct, const version_t version) noexcept :
+awh::proto::http::Provider::Provider(const direct_t direct, const version_t version) noexcept :
  version(version), direct(direct) {}
 
 /**
@@ -53,7 +53,7 @@ awh::http::Provider::Provider(const direct_t direct, const version_t version) no
  * @return копия объекта запроса
  *
  */
-unique_ptr <awh::http::provider_t> awh::http::Request::clone() const noexcept {
+unique_ptr <awh::proto::http::provider_t> awh::proto::http::Request::clone() const noexcept {
 	// Результат работы функции - копия объекта запроса
 	unique_ptr <provider_t> result = nullptr;
 	/**
@@ -74,7 +74,7 @@ unique_ptr <awh::http::provider_t> awh::http::Request::clone() const noexcept {
  * @return        текущие параметры запроса клиента
  *
  */
-awh::http::Request & awh::http::Request::operator = (request_t && request) noexcept {
+awh::proto::http::Request & awh::proto::http::Request::operator = (request_t && request) noexcept {
 	// Перемещаем параметры URI-запроса
 	this->uri = ::move(request.uri);
 	// Перемещаем оригинальное написание метода HTTP-запроса
@@ -99,7 +99,7 @@ awh::http::Request & awh::http::Request::operator = (request_t && request) noexc
  * @return        текущие параметры запроса клиента
  *
  */
-awh::http::Request & awh::http::Request::operator = (const request_t & request) noexcept {
+awh::proto::http::Request & awh::proto::http::Request::operator = (const request_t & request) noexcept {
 	// Копируем параметры URI-запроса
 	this->uri = request.uri;
 	// Копируем оригинальное написание метода HTTP-запроса
@@ -120,7 +120,7 @@ awh::http::Request & awh::http::Request::operator = (const request_t & request) 
  * @return        результат сравнения
  *
  */
-bool awh::http::Request::operator == (const request_t & request) const noexcept {
+bool awh::proto::http::Request::operator == (const request_t & request) const noexcept {
 	// Выполняем сравнение параметров запроса клиента
 	return (
 		(this->method == request.method) &&
@@ -137,7 +137,7 @@ bool awh::http::Request::operator == (const request_t & request) const noexcept 
  * @return        результат сравнения
  *
  */
-bool awh::http::Request::operator != (const request_t & request) const noexcept {
+bool awh::proto::http::Request::operator != (const request_t & request) const noexcept {
 	// Выполняем сравнение параметров запроса клиента
 	return !((* this) == request);
 }
@@ -147,7 +147,7 @@ bool awh::http::Request::operator != (const request_t & request) const noexcept 
  * @param request объект параметров запроса клиента
  *
  */
-awh::http::Request::Request(request_t && request) noexcept : provider_t(direct_t::REQUEST) {
+awh::proto::http::Request::Request(request_t && request) noexcept : provider_t(direct_t::REQUEST) {
 	// Перемещаем параметры URI-запроса
 	this->uri = ::move(request.uri);
 	// Перемещаем оригинальное написание метода HTTP-запроса
@@ -169,7 +169,7 @@ awh::http::Request::Request(request_t && request) noexcept : provider_t(direct_t
  * @param request объект параметров запроса клиента
  *
  */
-awh::http::Request::Request(const request_t & request) noexcept : provider_t(direct_t::REQUEST) {
+awh::proto::http::Request::Request(const request_t & request) noexcept : provider_t(direct_t::REQUEST) {
 	// Копируем параметры URI-запроса
 	this->uri = request.uri;
 	// Копируем оригинальное написание метода HTTP-запроса
@@ -185,7 +185,7 @@ awh::http::Request::Request(const request_t & request) noexcept : provider_t(dir
  * @brief Конструктор
  *
  */
-awh::http::Request::Request() noexcept :
+awh::proto::http::Request::Request() noexcept :
  provider_t(direct_t::REQUEST, version_t::HTTP1_1), uri{""}, method(method_t::NONE), methodName{""}, protocol{""} {}
 /**
  * @brief Конструктор
@@ -193,7 +193,7 @@ awh::http::Request::Request() noexcept :
  * @param uri параметры URI-запроса
  *
  */
-awh::http::Request::Request(const string & uri) noexcept :
+awh::proto::http::Request::Request(const string & uri) noexcept :
  provider_t(direct_t::REQUEST, version_t::HTTP1_1), uri{uri}, method(method_t::NONE), methodName{""}, protocol{""} {}
 /**
  * @brief Конструктор
@@ -201,7 +201,7 @@ awh::http::Request::Request(const string & uri) noexcept :
  * @param method метод запроса клиента
  *
  */
-awh::http::Request::Request(const method_t method) noexcept :
+awh::proto::http::Request::Request(const method_t method) noexcept :
  provider_t(direct_t::REQUEST, version_t::HTTP1_1), uri{""}, method(method), methodName{""}, protocol{""} {}
 /**
  * @brief Конструктор
@@ -209,7 +209,7 @@ awh::http::Request::Request(const method_t method) noexcept :
  * @param version версия протокола
  *
  */
-awh::http::Request::Request(const version_t version) noexcept :
+awh::proto::http::Request::Request(const version_t version) noexcept :
  provider_t(direct_t::REQUEST, version), uri{""}, method(method_t::NONE), methodName{""}, protocol{""} {}
 /**
  * @brief Конструктор
@@ -218,7 +218,7 @@ awh::http::Request::Request(const version_t version) noexcept :
  * @param uri    параметры URI-запроса
  *
  */
-awh::http::Request::Request(const method_t method, const string & uri) noexcept :
+awh::proto::http::Request::Request(const method_t method, const string & uri) noexcept :
  provider_t(direct_t::REQUEST, version_t::HTTP1_1), uri{uri}, method(method), methodName{""}, protocol{""} {}
 /**
  * @brief Конструктор
@@ -227,7 +227,7 @@ awh::http::Request::Request(const method_t method, const string & uri) noexcept 
  * @param uri     параметры URI-запроса
  *
  */
-awh::http::Request::Request(const version_t version, const string & uri) noexcept :
+awh::proto::http::Request::Request(const version_t version, const string & uri) noexcept :
  provider_t(direct_t::REQUEST, version), uri{uri}, method(method_t::NONE), methodName{""}, protocol{""} {}
 /**
  * @brief Конструктор
@@ -236,7 +236,7 @@ awh::http::Request::Request(const version_t version, const string & uri) noexcep
  * @param method  метод запроса клиента
  *
  */
-awh::http::Request::Request(const version_t version, const method_t method) noexcept :
+awh::proto::http::Request::Request(const version_t version, const method_t method) noexcept :
  provider_t(direct_t::REQUEST, version), uri{""}, method(method), methodName{""}, protocol{""} {}
 /**
  * @brief Конструктор
@@ -246,7 +246,7 @@ awh::http::Request::Request(const version_t version, const method_t method) noex
  * @param uri     параметры URI-запроса
  *
  */
-awh::http::Request::Request(const version_t version, const method_t method, const string & uri) noexcept :
+awh::proto::http::Request::Request(const version_t version, const method_t method, const string & uri) noexcept :
  provider_t(direct_t::REQUEST, version), uri{uri}, method(method), methodName{""}, protocol{""} {}
 
 /**
@@ -255,7 +255,7 @@ awh::http::Request::Request(const version_t version, const method_t method, cons
  * @return копия объекта ответа
  *
  */
-unique_ptr <awh::http::provider_t> awh::http::Response::clone() const noexcept {
+unique_ptr <awh::proto::http::provider_t> awh::proto::http::Response::clone() const noexcept {
 	// Результат работы функции - копия объекта ответа
 	unique_ptr <provider_t> result = nullptr;
 	/**
@@ -276,7 +276,7 @@ unique_ptr <awh::http::provider_t> awh::http::Response::clone() const noexcept {
  * @return         текущие параметры ответа сервера
  *
  */
-awh::http::Response & awh::http::Response::operator = (response_t && response) noexcept {
+awh::proto::http::Response & awh::proto::http::Response::operator = (response_t && response) noexcept {
 	// Перемещаем сообщение сервера
 	this->message = ::move(response.message);
 	// Копируем код ответа сервера
@@ -297,7 +297,7 @@ awh::http::Response & awh::http::Response::operator = (response_t && response) n
  * @return         текущие параметры ответа сервера
  *
  */
-awh::http::Response & awh::http::Response::operator = (const response_t & response) noexcept {
+awh::proto::http::Response & awh::proto::http::Response::operator = (const response_t & response) noexcept {
 	// Копируем сообщение сервера
 	this->message = response.message;
 	// Копируем код ответа сервера
@@ -314,7 +314,7 @@ awh::http::Response & awh::http::Response::operator = (const response_t & respon
  * @return         результат сравнения
  *
  */
-bool awh::http::Response::operator == (const response_t & response) const noexcept {
+bool awh::proto::http::Response::operator == (const response_t & response) const noexcept {
 	// Выполняем сравнение параметров ответа сервера
 	return (
 		(this->code == response.code) &&
@@ -329,7 +329,7 @@ bool awh::http::Response::operator == (const response_t & response) const noexce
  * @return         результат сравнения
  *
  */
-bool awh::http::Response::operator != (const response_t & response) const noexcept {
+bool awh::proto::http::Response::operator != (const response_t & response) const noexcept {
 	// Выполняем сравнение параметров ответа сервера
 	return !((* this) == response);
 }
@@ -339,7 +339,7 @@ bool awh::http::Response::operator != (const response_t & response) const noexce
  * @param response объект параметров ответа сервера
  *
  */
-awh::http::Response::Response(response_t && response) noexcept : provider_t(direct_t::RESPONSE, version_t::HTTP1_1) {
+awh::proto::http::Response::Response(response_t && response) noexcept : provider_t(direct_t::RESPONSE, version_t::HTTP1_1) {
 	// Перемещаем сообщение сервера
 	this->message = ::move(response.message);
 	// Копируем код ответа сервера
@@ -357,7 +357,7 @@ awh::http::Response::Response(response_t && response) noexcept : provider_t(dire
  * @param response объект параметров ответа сервера
  *
  */
-awh::http::Response::Response(const response_t & response) noexcept : provider_t(direct_t::RESPONSE, version_t::HTTP1_1) {
+awh::proto::http::Response::Response(const response_t & response) noexcept : provider_t(direct_t::RESPONSE, version_t::HTTP1_1) {
 	// Копируем сообщение сервера
 	this->message = response.message;
 	// Копируем код ответа сервера
@@ -369,7 +369,7 @@ awh::http::Response::Response(const response_t & response) noexcept : provider_t
  * @brief Конструктор
  *
  */
-awh::http::Response::Response() noexcept :
+awh::proto::http::Response::Response() noexcept :
  provider_t(direct_t::RESPONSE, version_t::HTTP1_1), code(0), message{""} {}
 /**
  * @brief Конструктор
@@ -377,7 +377,7 @@ awh::http::Response::Response() noexcept :
  * @param code код ответа сервера
  *
  */
-awh::http::Response::Response(const uint16_t code) noexcept :
+awh::proto::http::Response::Response(const uint16_t code) noexcept :
  provider_t(direct_t::RESPONSE, version_t::HTTP1_1), code(code), message{""} {}
 /**
  * @brief Конструктор
@@ -385,7 +385,7 @@ awh::http::Response::Response(const uint16_t code) noexcept :
  * @param message сообщение сервера
  *
  */
-awh::http::Response::Response(const string & message) noexcept :
+awh::proto::http::Response::Response(const string & message) noexcept :
  provider_t(direct_t::RESPONSE, version_t::HTTP1_1), code(0), message{message} {}
 /**
  * @brief Конструктор
@@ -393,7 +393,7 @@ awh::http::Response::Response(const string & message) noexcept :
  * @param version версия протокола
  *
  */
-awh::http::Response::Response(const version_t version) noexcept :
+awh::proto::http::Response::Response(const version_t version) noexcept :
  provider_t(direct_t::RESPONSE, version), code(0), message{""} {}
 /**
  * @brief Конструктор
@@ -402,7 +402,7 @@ awh::http::Response::Response(const version_t version) noexcept :
  * @param message сообщение сервера
  *
  */
-awh::http::Response::Response(const uint16_t code, const string & message) noexcept :
+awh::proto::http::Response::Response(const uint16_t code, const string & message) noexcept :
  provider_t(direct_t::RESPONSE, version_t::HTTP1_1), code(code), message{message} {}
 /**
  * @brief Конструктор
@@ -411,7 +411,7 @@ awh::http::Response::Response(const uint16_t code, const string & message) noexc
  * @param code    код ответа сервера
  *
  */
-awh::http::Response::Response(const version_t version, const uint16_t code) noexcept :
+awh::proto::http::Response::Response(const version_t version, const uint16_t code) noexcept :
  provider_t(direct_t::RESPONSE, version), code(code), message{""} {}
 /**
  * @brief Конструктор
@@ -420,7 +420,7 @@ awh::http::Response::Response(const version_t version, const uint16_t code) noex
  * @param message сообщение сервера
  *
  */
-awh::http::Response::Response(const version_t version, const string & message) noexcept :
+awh::proto::http::Response::Response(const version_t version, const string & message) noexcept :
  provider_t(direct_t::RESPONSE, version), code(0), message{message} {}
 /**
  * @brief Конструктор
@@ -430,7 +430,7 @@ awh::http::Response::Response(const version_t version, const string & message) n
  * @param message сообщение сервера
  *
  */
-awh::http::Response::Response(const version_t version, const uint16_t code, const string & message) noexcept :
+awh::proto::http::Response::Response(const version_t version, const uint16_t code, const string & message) noexcept :
  provider_t(direct_t::RESPONSE, version), code(code), message{message} {}
 
 /**
@@ -445,7 +445,7 @@ awh::http::Response::Response(const version_t version, const uint16_t code, cons
  * @return     стандартное сообщение либо пустое представление, если код неизвестен
  *
  */
-string_view awh::http::statusMessage(const uint16_t code) noexcept {
+string_view awh::proto::http::statusMessage(const uint16_t code) noexcept {
 	/**
 	 * @brief Структура записи таблицы стандартных сообщений HTTP-ответов сервера
 	 *
@@ -526,7 +526,7 @@ string_view awh::http::statusMessage(const uint16_t code) noexcept {
  * @return       распознанный метод запроса либо method_t::NONE
  *
  */
-awh::http::method_t awh::http::classifyMethod(string_view method) noexcept {
+awh::proto::http::method_t awh::proto::http::classifyMethod(string_view method) noexcept {
 	/**
 	 * @brief Структура записи таблицы соответствия имён методов запроса
 	 *
@@ -535,45 +535,45 @@ awh::http::method_t awh::http::classifyMethod(string_view method) noexcept {
 		// Имя метода запроса
 		const char * name;
 		// Распознанный метод запроса
-		http::method_t method;
+		awh::proto::http::method_t method;
 	};
 	// Таблица соответствия имён методов запроса (указатели на строковые литералы в .rodata)
 	static constexpr Entry methods[] = {
-		{"GET", http::method_t::GET},
-		{"PUT", http::method_t::PUT},
-		{"ACL", http::method_t::ACL},
-		{"PRI", http::method_t::PRI},
-		{"HEAD", http::method_t::HEAD},
-		{"POST", http::method_t::POST},
-		{"COPY", http::method_t::COPY},
-		{"LOCK", http::method_t::LOCK},
-		{"MOVE", http::method_t::MOVE},
-		{"BIND", http::method_t::BIND},
-		{"LINK", http::method_t::LINK},
-		{"TRACE", http::method_t::TRACE},
-		{"PATCH", http::method_t::PATCH},
-		{"MKCOL", http::method_t::MKCOL},
-		{"MERGE", http::method_t::MERGE},
-		{"PURGE", http::method_t::PURGE},
-		{"DELETE", http::method_t::DELETE},
-		{"SEARCH", http::method_t::SEARCH},
-		{"UNLOCK", http::method_t::UNLOCK},
-		{"REBIND", http::method_t::REBIND},
-		{"UNBIND", http::method_t::UNBIND},
-		{"REPORT", http::method_t::REPORT},
-		{"NOTIFY", http::method_t::NOTIFY},
-		{"SOURCE", http::method_t::SOURCE},
-		{"UNLINK", http::method_t::UNLINK},
-		{"CONNECT", http::method_t::CONNECT},
-		{"OPTIONS", http::method_t::OPTIONS},
-		{"PROPFIND", http::method_t::PROPFIND},
-		{"CHECKOUT", http::method_t::CHECKOUT},
-		{"M-SEARCH", http::method_t::MSEARCH},
-		{"PROPPATCH", http::method_t::PROPPATCH},
-		{"SUBSCRIBE", http::method_t::SUBSCRIBE},
-		{"MKACTIVITY", http::method_t::MKACTIVITY},
-		{"MKCALENDAR", http::method_t::MKCALENDAR},
-		{"UNSUBSCRIBE", http::method_t::UNSUBSCRIBE}
+		{"GET", awh::proto::http::method_t::GET},
+		{"PUT", awh::proto::http::method_t::PUT},
+		{"ACL", awh::proto::http::method_t::ACL},
+		{"PRI", awh::proto::http::method_t::PRI},
+		{"HEAD", awh::proto::http::method_t::HEAD},
+		{"POST", awh::proto::http::method_t::POST},
+		{"COPY", awh::proto::http::method_t::COPY},
+		{"LOCK", awh::proto::http::method_t::LOCK},
+		{"MOVE", awh::proto::http::method_t::MOVE},
+		{"BIND", awh::proto::http::method_t::BIND},
+		{"LINK", awh::proto::http::method_t::LINK},
+		{"TRACE", awh::proto::http::method_t::TRACE},
+		{"PATCH", awh::proto::http::method_t::PATCH},
+		{"MKCOL", awh::proto::http::method_t::MKCOL},
+		{"MERGE", awh::proto::http::method_t::MERGE},
+		{"PURGE", awh::proto::http::method_t::PURGE},
+		{"DELETE", awh::proto::http::method_t::DELETE},
+		{"SEARCH", awh::proto::http::method_t::SEARCH},
+		{"UNLOCK", awh::proto::http::method_t::UNLOCK},
+		{"REBIND", awh::proto::http::method_t::REBIND},
+		{"UNBIND", awh::proto::http::method_t::UNBIND},
+		{"REPORT", awh::proto::http::method_t::REPORT},
+		{"NOTIFY", awh::proto::http::method_t::NOTIFY},
+		{"SOURCE", awh::proto::http::method_t::SOURCE},
+		{"UNLINK", awh::proto::http::method_t::UNLINK},
+		{"CONNECT", awh::proto::http::method_t::CONNECT},
+		{"OPTIONS", awh::proto::http::method_t::OPTIONS},
+		{"PROPFIND", awh::proto::http::method_t::PROPFIND},
+		{"CHECKOUT", awh::proto::http::method_t::CHECKOUT},
+		{"M-SEARCH", awh::proto::http::method_t::MSEARCH},
+		{"PROPPATCH", awh::proto::http::method_t::PROPPATCH},
+		{"SUBSCRIBE", awh::proto::http::method_t::SUBSCRIBE},
+		{"MKACTIVITY", awh::proto::http::method_t::MKACTIVITY},
+		{"MKCALENDAR", awh::proto::http::method_t::MKCALENDAR},
+		{"UNSUBSCRIBE", awh::proto::http::method_t::UNSUBSCRIBE}
 	};
 	/**
 	 * Выполняем перебор таблицы соответствия имён методов запроса
@@ -585,7 +585,7 @@ awh::http::method_t awh::http::classifyMethod(string_view method) noexcept {
 			return item.method;
 	}
 	// Метод запроса не распознан
-	return http::method_t::NONE;
+	return awh::proto::http::method_t::NONE;
 }
 /**
  * @brief Функция получения имени метода запроса для псевдо-заголовка [:method]
@@ -594,7 +594,7 @@ awh::http::method_t awh::http::classifyMethod(string_view method) noexcept {
  * @return        имя метода запроса (для UNKNOWN - оригинальное написание метода)
  *
  */
-string_view awh::http::methodName(const http::request_t * request) noexcept {
+string_view awh::proto::http::methodName(const awh::proto::http::request_t * request) noexcept {
 	/**
 	 * Определяем метод запроса клиента
 	 */
@@ -603,153 +603,153 @@ string_view awh::http::methodName(const http::request_t * request) noexcept {
 		 * Основные методы (RFC 7231) + PATCH (RFC 5789)
 		 */
 		// Если метод запроса установлен как GET
-		case static_cast <uint8_t> (http::method_t::GET):
+		case static_cast <uint8_t> (awh::proto::http::method_t::GET):
 			// Выводим название метода запроса
 			return "GET";
 		// Если метод запроса установлен как PUT
-		case static_cast <uint8_t> (http::method_t::PUT):
+		case static_cast <uint8_t> (awh::proto::http::method_t::PUT):
 			// Выводим название метода запроса
 			return "PUT";
 		// Если метод запроса установлен как POST
-		case static_cast <uint8_t> (http::method_t::POST):
+		case static_cast <uint8_t> (awh::proto::http::method_t::POST):
 			// Выводим название метода запроса
 			return "POST";
 		// Если метод запроса установлен как HEAD
-		case static_cast <uint8_t> (http::method_t::HEAD):
+		case static_cast <uint8_t> (awh::proto::http::method_t::HEAD):
 			// Выводим название метода запроса
 			return "HEAD";
 		// Если метод запроса установлен как PATCH
-		case static_cast <uint8_t> (http::method_t::PATCH):
+		case static_cast <uint8_t> (awh::proto::http::method_t::PATCH):
 			// Выводим название метода запроса
 			return "PATCH";
 		// Если метод запроса установлен как TRACE
-		case static_cast <uint8_t> (http::method_t::TRACE):
+		case static_cast <uint8_t> (awh::proto::http::method_t::TRACE):
 			// Выводим название метода запроса
 			return "TRACE";
 		// Если метод запроса установлен как DELETE
-		case static_cast <uint8_t> (http::method_t::DELETE):
+		case static_cast <uint8_t> (awh::proto::http::method_t::DELETE):
 			// Выводим название метода запроса
 			return "DELETE";
 		// Если метод запроса установлен как OPTIONS
-		case static_cast <uint8_t> (http::method_t::OPTIONS):
+		case static_cast <uint8_t> (awh::proto::http::method_t::OPTIONS):
 			// Выводим название метода запроса
 			return "OPTIONS";
 		// Если метод запроса установлен как CONNECT
-		case static_cast <uint8_t> (http::method_t::CONNECT):
+		case static_cast <uint8_t> (awh::proto::http::method_t::CONNECT):
 			// Выводим название метода запроса
 			return "CONNECT";
 		/**
 		 * WebDAV (RFC 4918) и расширения версионирования (RFC 3253)
 		 */
 		// Если метод запроса установлен как ACL
-		case static_cast <uint8_t> (http::method_t::ACL):
+		case static_cast <uint8_t> (awh::proto::http::method_t::ACL):
 			// Выводим название метода запроса
 			return "ACL";
 		// Если метод запроса установлен как COPY
-		case static_cast <uint8_t> (http::method_t::COPY):
+		case static_cast <uint8_t> (awh::proto::http::method_t::COPY):
 			// Выводим название метода запроса
 			return "COPY";
 		// Если метод запроса установлен как LOCK
-		case static_cast <uint8_t> (http::method_t::LOCK):
+		case static_cast <uint8_t> (awh::proto::http::method_t::LOCK):
 			// Выводим название метода запроса
 			return "LOCK";
 		// Если метод запроса установлен как MOVE
-		case static_cast <uint8_t> (http::method_t::MOVE):
+		case static_cast <uint8_t> (awh::proto::http::method_t::MOVE):
 			// Выводим название метода запроса
 			return "MOVE";
 		// Если метод запроса установлен как BIND
-		case static_cast <uint8_t> (http::method_t::BIND):
+		case static_cast <uint8_t> (awh::proto::http::method_t::BIND):
 			// Выводим название метода запроса
 			return "BIND";
 		// Если метод запроса установлен как MKCOL
-		case static_cast <uint8_t> (http::method_t::MKCOL):
+		case static_cast <uint8_t> (awh::proto::http::method_t::MKCOL):
 			// Выводим название метода запроса
 			return "MKCOL";
 		// Если метод запроса установлен как MERGE
-		case static_cast <uint8_t> (http::method_t::MERGE):
+		case static_cast <uint8_t> (awh::proto::http::method_t::MERGE):
 			// Выводим название метода запроса
 			return "MERGE";
 		// Если метод запроса установлен как REPORT
-		case static_cast <uint8_t> (http::method_t::REPORT):
+		case static_cast <uint8_t> (awh::proto::http::method_t::REPORT):
 			// Выводим название метода запроса
 			return "REPORT";
 		// Если метод запроса установлен как SEARCH
-		case static_cast <uint8_t> (http::method_t::SEARCH):
+		case static_cast <uint8_t> (awh::proto::http::method_t::SEARCH):
 			// Выводим название метода запроса
 			return "SEARCH";
 		// Если метод запроса установлен как UNLOCK
-		case static_cast <uint8_t> (http::method_t::UNLOCK):
+		case static_cast <uint8_t> (awh::proto::http::method_t::UNLOCK):
 			// Выводим название метода запроса
 			return "UNLOCK";
 		// Если метод запроса установлен как REBIND
-		case static_cast <uint8_t> (http::method_t::REBIND):
+		case static_cast <uint8_t> (awh::proto::http::method_t::REBIND):
 			// Выводим название метода запроса
 			return "REBIND";
 		// Если метод запроса установлен как UNBIND
-		case static_cast <uint8_t> (http::method_t::UNBIND):
+		case static_cast <uint8_t> (awh::proto::http::method_t::UNBIND):
 			// Выводим название метода запроса
 			return "UNBIND";
 		// Если метод запроса установлен как CHECKOUT
-		case static_cast <uint8_t> (http::method_t::CHECKOUT):
+		case static_cast <uint8_t> (awh::proto::http::method_t::CHECKOUT):
 			// Выводим название метода запроса
 			return "CHECKOUT";
 		// Если метод запроса установлен как PROPFIND
-		case static_cast <uint8_t> (http::method_t::PROPFIND):
+		case static_cast <uint8_t> (awh::proto::http::method_t::PROPFIND):
 			// Выводим название метода запроса
 			return "PROPFIND";
 		// Если метод запроса установлен как PROPPATCH
-		case static_cast <uint8_t> (http::method_t::PROPPATCH):
+		case static_cast <uint8_t> (awh::proto::http::method_t::PROPPATCH):
 			// Выводим название метода запроса
 			return "PROPPATCH";
 		// Если метод запроса установлен как MKACTIVITY
-		case static_cast <uint8_t> (http::method_t::MKACTIVITY):
+		case static_cast <uint8_t> (awh::proto::http::method_t::MKACTIVITY):
 			// Выводим название метода запроса
 			return "MKACTIVITY";
 		/**
 		 * Прочие распространённые расширения
 		 */
 		// Если метод запроса установлен как PRI
-		case static_cast <uint8_t> (http::method_t::PRI):
+		case static_cast <uint8_t> (awh::proto::http::method_t::PRI):
 			// Выводим название метода запроса
 			return "PRI";
 		// Если метод запроса установлен как LINK
-		case static_cast <uint8_t> (http::method_t::LINK):
+		case static_cast <uint8_t> (awh::proto::http::method_t::LINK):
 			// Выводим название метода запроса
 			return "LINK";
 		// Если метод запроса установлен как PURGE
-		case static_cast <uint8_t> (http::method_t::PURGE):
+		case static_cast <uint8_t> (awh::proto::http::method_t::PURGE):
 			// Выводим название метода запроса
 			return "PURGE";
 		// Если метод запроса установлен как NOTIFY
-		case static_cast <uint8_t> (http::method_t::NOTIFY):
+		case static_cast <uint8_t> (awh::proto::http::method_t::NOTIFY):
 			// Выводим название метода запроса
 			return "NOTIFY";
 		// Если метод запроса установлен как UNLINK
-		case static_cast <uint8_t> (http::method_t::UNLINK):
+		case static_cast <uint8_t> (awh::proto::http::method_t::UNLINK):
 			// Выводим название метода запроса
 			return "UNLINK";
 		// Если метод запроса установлен как SOURCE
-		case static_cast <uint8_t> (http::method_t::SOURCE):
+		case static_cast <uint8_t> (awh::proto::http::method_t::SOURCE):
 			// Выводим название метода запроса
 			return "SOURCE";
 		// Если метод запроса установлен как M-SEARCH
-		case static_cast <uint8_t> (http::method_t::MSEARCH):
+		case static_cast <uint8_t> (awh::proto::http::method_t::MSEARCH):
 			// Выводим название метода запроса
 			return "M-SEARCH";
 		// Если метод запроса установлен как SUBSCRIBE
-		case static_cast <uint8_t> (http::method_t::SUBSCRIBE):
+		case static_cast <uint8_t> (awh::proto::http::method_t::SUBSCRIBE):
 			// Выводим название метода запроса
 			return "SUBSCRIBE";
 		// Если метод запроса установлен как MKCALENDAR
-		case static_cast <uint8_t> (http::method_t::MKCALENDAR):
+		case static_cast <uint8_t> (awh::proto::http::method_t::MKCALENDAR):
 			// Выводим название метода запроса
 			return "MKCALENDAR";
 		// Если метод запроса установлен как UNSUBSCRIBE
-		case static_cast <uint8_t> (http::method_t::UNSUBSCRIBE):
+		case static_cast <uint8_t> (awh::proto::http::method_t::UNSUBSCRIBE):
 			// Выводим название метода запроса
 			return "UNSUBSCRIBE";
 		// Нераспознанный метод - используем оригинальное написание
-		case static_cast <uint8_t> (http::method_t::UNKNOWN):
+		case static_cast <uint8_t> (awh::proto::http::method_t::UNKNOWN):
 			// Выводим оригинальное написание метода запроса
 			return request->methodName;
 	}
@@ -764,7 +764,7 @@ string_view awh::http::methodName(const http::request_t * request) noexcept {
  * @return       путь, пригодный для псевдо-заголовка
  *
  */
-string_view awh::http::targetPath(const string_view path, string & buffer) noexcept {
+string_view awh::proto::http::targetPath(const string_view path, string & buffer) noexcept {
 	// Если путь цели запроса отсутствует - псевдо-заголовок принимает корневой путь
 	if(path.empty())
 		// Выводим корневой путь запроса
@@ -803,7 +803,7 @@ string_view awh::http::targetPath(const string_view path, string & buffer) noexc
  * @return          признак того, что цель задана в абсолютной форме
  *
  */
-bool awh::http::splitTarget(const string_view target, string_view & scheme, string_view & authority, string_view & path) noexcept {
+bool awh::proto::http::splitTarget(const string_view target, string_view & scheme, string_view & authority, string_view & path) noexcept {
 	// Выполняем сброс выдаваемых составляющих цели запроса
 	scheme = string_view{};
 	// Выполняем сброс авторитета цели запроса

@@ -44,9 +44,9 @@ void ParserFixture::TearDown() {}
  * @return       сформированный объект парсера
  *
  */
-std::unique_ptr <awh::http::parser_http_t> ParserFixture::make(const awh::http::direct_t direct) const noexcept {
+std::unique_ptr <awh::proto::http::parser_http_t> ParserFixture::make(const awh::proto::http::direct_t direct) const noexcept {
 	// Создаём и возвращаем объект парсера
-	return std::make_unique <awh::http::parser_http_t> (direct);
+	return std::make_unique <awh::proto::http::parser_http_t> (direct);
 }
 
 /**
@@ -56,32 +56,32 @@ std::unique_ptr <awh::http::parser_http_t> ParserFixture::make(const awh::http::
  * @param events объект сборщика событий парсера
  *
  */
-void ParserFixture::attach(awh::http::parser_http_t & parser, events_t & events) const noexcept {
+void ParserFixture::attach(awh::proto::http::parser_http_t & parser, events_t & events) const noexcept {
 	// Устанавливаем функцию обратного вызова для обработки фрагмента тела сообщения
-	parser.on(awh::http::parser_http_t::data_callback_t([&events](const uint32_t, const void * buffer, const size_t size, const bool) noexcept -> bool {
+	parser.on(awh::proto::http::parser_http_t::data_callback_t([&events](const uint32_t, const void * buffer, const size_t size, const bool) noexcept -> bool {
 		// Собираем фрагмент тела сообщения
 		events.body.append(static_cast <const char *> (buffer), size);
 		// Продолжаем разбор
 		return true;
 	}));
 	// Устанавливаем функцию обратного вызова для обработки фазы разбора HTTP-сообщения
-	parser.on(awh::http::parser_http_t::phase_callback_t([&events](const uint32_t, const awh::http::parser_t::phase_t phase, const awh::http::parser_t::part_t part) noexcept -> bool {
+	parser.on(awh::proto::http::parser_http_t::phase_callback_t([&events](const uint32_t, const awh::proto::http::parser_t::phase_t phase, const awh::proto::http::parser_t::part_t part) noexcept -> bool {
 		// Собираем фазовое событие
 		events.phases.emplace_back(phase, part);
 		// Продолжаем разбор
 		return true;
 	}));
 	// Устанавливаем функцию обратного вызова для обработки границ чанков
-	parser.on(awh::http::parser_http_t::chunk_callback_t([&events](const awh::http::parser_t::phase_t phase, const uint64_t size, const std::string_view extension) noexcept -> bool {
+	parser.on(awh::proto::http::parser_http_t::chunk_callback_t([&events](const awh::proto::http::parser_t::phase_t phase, const uint64_t size, const std::string_view extension) noexcept -> bool {
 		// Собираем событие границы чанка
 		events.chunks.emplace_back(phase, size, std::string(extension));
 		// Продолжаем разбор
 		return true;
 	}));
 	// Устанавливаем функцию обратного вызова для обработки заголовков или трейлеров сообщения
-	parser.on(awh::http::parser_http_t::header_callback_t([&events](const uint32_t, const std::string_view name, const std::string_view value, const awh::http::parser_t::part_t part) noexcept -> bool {
+	parser.on(awh::proto::http::parser_http_t::header_callback_t([&events](const uint32_t, const std::string_view name, const std::string_view value, const awh::proto::http::parser_t::part_t part) noexcept -> bool {
 		// Если получен трейлер сообщения
-		if(part == awh::http::parser_t::part_t::TRAILER)
+		if(part == awh::proto::http::parser_t::part_t::TRAILER)
 			// Собираем трейлер сообщения
 			events.trailers.emplace_back(std::string(name), std::string(value));
 		// Если получен заголовок сообщения
@@ -90,7 +90,7 @@ void ParserFixture::attach(awh::http::parser_http_t & parser, events_t & events)
 		return true;
 	}));
 	// Устанавливаем функцию обратного вызова для обработки провайдера заголовков сообщения
-	parser.on(awh::http::parser_http_t::provider_callback_t([&events](const uint32_t, const awh::http::provider_t * provider, const bool) noexcept -> bool {
+	parser.on(awh::proto::http::parser_http_t::provider_callback_t([&events](const uint32_t, const awh::proto::http::provider_t * provider, const bool) noexcept -> bool {
 		// Помечаем что функция обратного вызова обработки провайдера вызвана (для трейлеров провайдер - nullptr)
 		if(provider != nullptr)
 			// Помечаем что функция обратного вызова обработки провайдера вызвана

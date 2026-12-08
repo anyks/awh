@@ -15,7 +15,7 @@
  * @brief Стенд сравнения контейнера HTTP-заголовков — реализация Boost.Beast
  *
  * @details Boost.Beast выбран эталоном как прямой ровесник по задаче: его
- *          [http::fields] хранит поля с сохранением порядка и кратности,
+ *          [awh::proto::http::fields] хранит поля с сохранением порядка и кратности,
  *          ищет их без учёта регистра и умеет отдавать сообщение в виде,
  *          пригодном для передачи. Это тот же набор обязанностей, что и у
  *          нашего контейнера, а не выборка из него
@@ -88,7 +88,7 @@ int32_t main(int32_t argc, char ** argv) noexcept {
 	// Выполняем сценарий наполнения контейнера полями запроса
 	driver::execute("headers/build/request", "наборов/с", scenarios::ROUNDS, mask, []([[maybe_unused]] const size_t index) noexcept -> uint64_t {
 		// Создаём контейнер полей
-		http::fields fields;
+		awh::proto::http::fields fields;
 		// Наполняем контейнер полями образца
 		::fill(fields);
 		// Выводим итог наполнения контейнера
@@ -99,7 +99,7 @@ int32_t main(int32_t argc, char ** argv) noexcept {
 	 */
 	{
 		// Создаём контейнер полей сценария
-		static http::fields fields;
+		static awh::proto::http::fields fields;
 		// Наполняем контейнер полями образца
 		::fill(fields);
 		// Выполняем сценарий поиска поля по названию
@@ -113,9 +113,9 @@ int32_t main(int32_t argc, char ** argv) noexcept {
 	 */
 	{
 		// Создаём объект запроса клиента
-		static http::request <http::empty_body> request;
+		static awh::proto::http::request <awh::proto::http::empty_body> request;
 		// Устанавливаем метод запроса
-		request.method(http::verb::get);
+		request.method(awh::proto::http::verb::get);
 		// Устанавливаем цель запроса
 		request.target("/index.html");
 		// Устанавливаем версию протокола
@@ -137,7 +137,7 @@ int32_t main(int32_t argc, char ** argv) noexcept {
 	 */
 	{
 		// Создаём контейнер полей сценария
-		static http::fields fields;
+		static awh::proto::http::fields fields;
 		// Наполняем контейнер полями образца
 		::fill(fields);
 		// Выполняем сценарий замены значения поля

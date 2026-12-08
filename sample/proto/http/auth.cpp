@@ -40,7 +40,7 @@ using namespace awh;
 /**
  * Используем пространство имён HTTP-протокола
  */
-using namespace awh::http;
+using namespace awh::proto::http;
 
 /**
  * @brief Демонстрация схемы BASIC-авторизации (клиент/сервер)

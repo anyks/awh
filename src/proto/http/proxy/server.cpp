@@ -91,25 +91,25 @@ namespace {
 	 * @return     токен схемы авторизации
 	 *
 	 */
-	static constexpr string_view __awh_scheme_name__(const http::auth_t::type_t type) noexcept {
+	static constexpr string_view __awh_scheme_name__(const awh::proto::http::auth_t::type_t type) noexcept {
 		/**
 		 * Определяем токен схемы по её типу
 		 */
 		switch(static_cast <uint8_t> (type)){
 			// Для схемы Basic
-			case static_cast <uint8_t> (http::auth_t::type_t::BASIC):
+			case static_cast <uint8_t> (awh::proto::http::auth_t::type_t::BASIC):
 				// Возвращаем токен схемы Basic
 				return "basic";
 			// Для схемы Digest
-			case static_cast <uint8_t> (http::auth_t::type_t::DIGEST):
+			case static_cast <uint8_t> (awh::proto::http::auth_t::type_t::DIGEST):
 				// Возвращаем токен схемы Digest
 				return "digest";
 			// Для схемы Bearer
-			case static_cast <uint8_t> (http::auth_t::type_t::BEARER):
+			case static_cast <uint8_t> (awh::proto::http::auth_t::type_t::BEARER):
 				// Возвращаем токен схемы Bearer
 				return "bearer";
 			// Для схемы HMAC
-			case static_cast <uint8_t> (http::auth_t::type_t::HMAC):
+			case static_cast <uint8_t> (awh::proto::http::auth_t::type_t::HMAC):
 				// Возвращаем токен схемы HMAC
 				return "hmac";
 			// Для прочих типов
@@ -426,7 +426,7 @@ namespace {
  * @brief Конструктор
  *
  */
-awh::http::proxy::Server::Context::Context() noexcept :
+awh::proto::http::proxy::Server::Context::Context() noexcept :
  upgrade(false), keepAlive(true), expectContinue(false),
  retries(0), code(0), port(0),
  mode(mode_t::TUNNEL), state(state_t::NONE),
@@ -437,7 +437,7 @@ awh::http::proxy::Server::Context::Context() noexcept :
  * @brief Конструктор
  *
  */
-awh::http::proxy::Server::Parsed_Request::Parsed_Request() noexcept :
+awh::proto::http::proxy::Server::Parsed_Request::Parsed_Request() noexcept :
  upgrade(false), keepAlive(true), expectContinue(false),
  port(0), method(method_t::NONE), version(version_t::NONE),
  uri{""}, host{""}, body{""}, methodName{""} {}
@@ -446,7 +446,7 @@ awh::http::proxy::Server::Parsed_Request::Parsed_Request() noexcept :
  * @brief Метод настройки парсеров и подписки на их события
  *
  */
-void awh::http::proxy::Server::setup() noexcept {
+void awh::proto::http::proxy::Server::setup() noexcept {
 	// Устанавливаем протокол работы парсера запросов — соединение с прокси-сервером
 	this->_rx.proto(proto_t::PROXY1);
 	// Устанавливаем протокол работы парсера ответов — соединение с прокси-сервером
@@ -491,7 +491,7 @@ void awh::http::proxy::Server::setup() noexcept {
  * @return    результат постановки запроса в очередь
  *
  */
-bool awh::http::proxy::Server::enqueue(ctx_t & ctx) noexcept {
+bool awh::proto::http::proxy::Server::enqueue(ctx_t & ctx) noexcept {
 	// Если метод запроса клиента не определён
 	if((this->_method == method_t::NONE) && this->_methodName.empty()){
 		// Устанавливаем код ошибки разбора запроса
@@ -561,7 +561,7 @@ bool awh::http::proxy::Server::enqueue(ctx_t & ctx) noexcept {
  * @param ctx объект контекста для установки параметров сообщения
  *
  */
-void awh::http::proxy::Server::surface(ctx_t & ctx) noexcept {
+void awh::proto::http::proxy::Server::surface(ctx_t & ctx) noexcept {
 	// Если очередь конвейера пуста
 	if(this->_queue.empty())
 		// Выдавать нечего
@@ -608,7 +608,7 @@ void awh::http::proxy::Server::surface(ctx_t & ctx) noexcept {
  * @return    контейнер заголовков пересылаемого запроса
  *
  */
-awh::http::headers_t awh::http::proxy::Server::requestHeaders(ctx_t & ctx) noexcept {
+awh::proto::http::headers_t awh::proto::http::proxy::Server::requestHeaders(ctx_t & ctx) noexcept {
 	// Цель запроса к целевому узлу в origin-form
 	string target = ctx.uri;
 	// Если цель запроса задана в absolute-form
@@ -705,7 +705,7 @@ awh::http::headers_t awh::http::proxy::Server::requestHeaders(ctx_t & ctx) noexc
  * @return         результат обработки
  *
  */
-bool awh::http::proxy::Server::requestProvider(const uint32_t, const provider_t * provider, const bool end) noexcept {
+bool awh::proto::http::proxy::Server::requestProvider(const uint32_t, const provider_t * provider, const bool end) noexcept {
 	// Если провайдер не установлен
 	if(provider == nullptr)
 		// Продолжаем разбор
@@ -741,7 +741,7 @@ bool awh::http::proxy::Server::requestProvider(const uint32_t, const provider_t 
  * @return       результат обработки
  *
  */
-bool awh::http::proxy::Server::requestBody(const uint32_t, const void * buffer, const size_t size, const bool end) noexcept {
+bool awh::proto::http::proxy::Server::requestBody(const uint32_t, const void * buffer, const size_t size, const bool end) noexcept {
 	// Если потоковый режим включён и функция выдачи установлена — отдаём фрагмент сразу
 	if(this->_streaming && this->_requestBody && ((buffer != nullptr) || end)){
 		// Помечаем завершение потоковой передачи тела запроса
@@ -767,7 +767,7 @@ bool awh::http::proxy::Server::requestBody(const uint32_t, const void * buffer, 
  * @return      результат обработки
  *
  */
-bool awh::http::proxy::Server::requestPhase(const uint32_t, const parser_t::phase_t phase, const parser_t::part_t part) noexcept {
+bool awh::proto::http::proxy::Server::requestPhase(const uint32_t, const parser_t::phase_t phase, const parser_t::part_t part) noexcept {
 	// Если завершён блок заголовков запроса с ожиданием 100 Continue
 	if((phase == parser_t::phase_t::END) && (part == parser_t::part_t::HEADERS) && this->_expectContinue)
 		// Отмечаем необходимость выдачи промежуточного ответа 100 Continue
@@ -799,7 +799,7 @@ bool awh::http::proxy::Server::requestPhase(const uint32_t, const parser_t::phas
  * @return      результат обработки
  *
  */
-bool awh::http::proxy::Server::requestHeader(const uint32_t, const string_view name, const string_view value, const parser_t::part_t part) noexcept {
+bool awh::proto::http::proxy::Server::requestHeader(const uint32_t, const string_view name, const string_view value, const parser_t::part_t part) noexcept {
 	// Если получен трейлер запроса клиента
 	if(part == parser_t::part_t::TRAILER)
 		// Сохраняем трейлер запроса
@@ -823,7 +823,7 @@ bool awh::http::proxy::Server::requestHeader(const uint32_t, const string_view n
  * @return         результат обработки
  *
  */
-bool awh::http::proxy::Server::originProvider(const uint32_t, const provider_t * provider, const bool end) noexcept {
+bool awh::proto::http::proxy::Server::originProvider(const uint32_t, const provider_t * provider, const bool end) noexcept {
 	// Если провайдер не установлен
 	if(provider == nullptr)
 		// Продолжаем разбор
@@ -845,7 +845,7 @@ bool awh::http::proxy::Server::originProvider(const uint32_t, const provider_t *
  * @return       результат обработки
  *
  */
-bool awh::http::proxy::Server::originData(const uint32_t, const void * buffer, const size_t size, const bool end) noexcept {
+bool awh::proto::http::proxy::Server::originData(const uint32_t, const void * buffer, const size_t size, const bool end) noexcept {
 	// Если потоковый режим включён и функция выдачи установлена — отдаём фрагмент сразу
 	if(this->_streaming && this->_responseBody && ((buffer != nullptr) || end)){
 		// Помечаем завершение потоковой передачи тела ответа
@@ -871,7 +871,7 @@ bool awh::http::proxy::Server::originData(const uint32_t, const void * buffer, c
  * @return      результат обработки
  *
  */
-bool awh::http::proxy::Server::originPhase(const uint32_t, const parser_t::phase_t phase, const parser_t::part_t part) noexcept {
+bool awh::proto::http::proxy::Server::originPhase(const uint32_t, const parser_t::phase_t phase, const parser_t::part_t part) noexcept {
 	// Если завершено потоковое тело ответа без собственного признака завершения
 	if(this->_streamingResponse && (phase == parser_t::phase_t::END) &&
 	 ((part == parser_t::part_t::BODY) || (part == parser_t::part_t::NONE)) && !this->_streamingResponseCompleted){
@@ -894,7 +894,7 @@ bool awh::http::proxy::Server::originPhase(const uint32_t, const parser_t::phase
  * @return      результат обработки
  *
  */
-bool awh::http::proxy::Server::originHeader(const uint32_t, const string_view name, const string_view value, const parser_t::part_t part) noexcept {
+bool awh::proto::http::proxy::Server::originHeader(const uint32_t, const string_view name, const string_view value, const parser_t::part_t part) noexcept {
 	// Если получен трейлер ответа целевого узла
 	if(part == parser_t::part_t::TRAILER)
 		// Сохраняем трейлер ответа целевого узла
@@ -912,7 +912,7 @@ bool awh::http::proxy::Server::originHeader(const uint32_t, const string_view na
  * @param ctx объект контекста для установки параметров сообщения
  *
  */
-void awh::http::proxy::Server::eof(ctx_t & ctx) noexcept {
+void awh::proto::http::proxy::Server::eof(ctx_t & ctx) noexcept {
 	// Уведомляем парсер запросов о закрытии соединения клиентом
 	this->_rx.eof();
 	// Если туннель установлен — завершение потока принадлежит прикладному обмену
@@ -933,7 +933,7 @@ void awh::http::proxy::Server::eof(ctx_t & ctx) noexcept {
  * @param ctx объект контекста для сброса параметров сообщения
  *
  */
-void awh::http::proxy::Server::clear(ctx_t & ctx) noexcept {
+void awh::proto::http::proxy::Server::clear(ctx_t & ctx) noexcept {
 	// Очищаем парсер запросов полностью
 	this->_rx.clear();
 	// Очищаем парсер ответов полностью
@@ -959,7 +959,7 @@ void awh::http::proxy::Server::clear(ctx_t & ctx) noexcept {
  * @param ctx объект контекста для сброса параметров сообщения
  *
  */
-void awh::http::proxy::Server::reset(ctx_t & ctx) noexcept {
+void awh::proto::http::proxy::Server::reset(ctx_t & ctx) noexcept {
 	// Сбрасываем код состояния ответа
 	ctx.code = 0;
 	// Сбрасываем порт адресата в контексте
@@ -1043,7 +1043,7 @@ void awh::http::proxy::Server::reset(ctx_t & ctx) noexcept {
  * @return название текущей ошибки разбора запроса клиента
  *
  */
-string_view awh::http::proxy::Server::error() const noexcept {
+string_view awh::proto::http::proxy::Server::error() const noexcept {
 	// Возвращаем название текущей ошибки разбора запроса клиента
 	return this->_rx.errorName();
 }
@@ -1053,7 +1053,7 @@ string_view awh::http::proxy::Server::error() const noexcept {
  * @param size число отправленных байтов
  *
  */
-void awh::http::proxy::Server::consume(const size_t size) noexcept {
+void awh::proto::http::proxy::Server::consume(const size_t size) noexcept {
 	// Освобождаем отправленные байты ответа отправителя
 	this->_tx.consumePending(size);
 }
@@ -1061,7 +1061,7 @@ void awh::http::proxy::Server::consume(const size_t size) noexcept {
  * @brief Метод установки лимитов безопасности парсеров модуля
  *
  */
-void awh::http::proxy::Server::limits(const parser_http_t::limits_t & limits) noexcept {
+void awh::proto::http::proxy::Server::limits(const parser_http_t::limits_t & limits) noexcept {
 	// Применяем лимиты безопасности к парсеру запросов клиента
 	this->_rx.limits(limits);
 	// Применяем лимиты безопасности к парсеру ответов целевого узла
@@ -1073,7 +1073,7 @@ void awh::http::proxy::Server::limits(const parser_http_t::limits_t & limits) no
  * @param realm область авторизации для вызова клиенту
  *
  */
-void awh::http::proxy::Server::realm(const string & realm) noexcept {
+void awh::proto::http::proxy::Server::realm(const string & realm) noexcept {
 	// Устанавливаем область авторизации в объект авторизации
 	this->_auth.realm(realm);
 }
@@ -1083,7 +1083,7 @@ void awh::http::proxy::Server::realm(const string & realm) noexcept {
  * @param mode режим строгости (SIMPLE/STRICT)
  *
  */
-void awh::http::proxy::Server::mode(const auth_t::mode_t mode) noexcept {
+void awh::proto::http::proxy::Server::mode(const auth_t::mode_t mode) noexcept {
 	// Устанавливаем режим строгости в объект авторизации
 	this->_auth.mode(mode);
 }
@@ -1093,7 +1093,7 @@ void awh::http::proxy::Server::mode(const auth_t::mode_t mode) noexcept {
  * @param callback функция обратного вызова проверки токена доступа (схема Bearer)
  *
  */
-void awh::http::proxy::Server::callbackCheckToken(function <bool (const string &)> callback) noexcept {
+void awh::proto::http::proxy::Server::callbackCheckToken(function <bool (const string &)> callback) noexcept {
 	// Устанавливаем функцию обратного вызова проверки токена доступа
 	this->_auth.callbackCheckToken(::move(callback));
 }
@@ -1103,7 +1103,7 @@ void awh::http::proxy::Server::callbackCheckToken(function <bool (const string &
  * @param callback функция обратного вызова извлечения ключа по идентификатору (схема HMAC)
  *
  */
-void awh::http::proxy::Server::callbackExtractKey(function <string (const string &)> callback) noexcept {
+void awh::proto::http::proxy::Server::callbackExtractKey(function <string (const string &)> callback) noexcept {
 	// Устанавливаем функцию обратного вызова извлечения ключа по идентификатору
 	this->_auth.callbackExtractKey(::move(callback));
 }
@@ -1113,7 +1113,7 @@ void awh::http::proxy::Server::callbackExtractKey(function <string (const string
  * @param callback функция обратного вызова извлечения пароля по логину (схема Digest)
  *
  */
-void awh::http::proxy::Server::callbackExtractPass(function <string (const string &)> callback) noexcept {
+void awh::proto::http::proxy::Server::callbackExtractPass(function <string (const string &)> callback) noexcept {
 	// Устанавливаем функцию обратного вызова извлечения пароля по логину
 	this->_auth.callbackExtractPass(::move(callback));
 }
@@ -1123,7 +1123,7 @@ void awh::http::proxy::Server::callbackExtractPass(function <string (const strin
  * @param callback функция обратного вызова проверки пары логин/пароль (схема Basic)
  *
  */
-void awh::http::proxy::Server::callbackCheckUser(function <bool (const string &, const string &)> callback) noexcept {
+void awh::proto::http::proxy::Server::callbackCheckUser(function <bool (const string &, const string &)> callback) noexcept {
 	// Устанавливаем функцию обратного вызова проверки пары логин/пароль
 	this->_auth.callbackCheckUser(::move(callback));
 }
@@ -1134,7 +1134,7 @@ void awh::http::proxy::Server::callbackCheckUser(function <bool (const string &,
  * @param hash алгоритм хэш-суммы для схемы Digest
  *
  */
-void awh::http::proxy::Server::scheme(const auth_t::type_t type, const auth_t::hash_t hash) noexcept {
+void awh::proto::http::proxy::Server::scheme(const auth_t::type_t type, const auth_t::hash_t hash) noexcept {
 	// Устанавливаем схему авторизации в объект авторизации
 	this->_auth.type(type, hash);
 }
@@ -1145,7 +1145,7 @@ void awh::http::proxy::Server::scheme(const auth_t::type_t type, const auth_t::h
  * @return    результат сборки ответа
  *
  */
-bool awh::http::proxy::Server::challenge(ctx_t & ctx) noexcept {
+bool awh::proto::http::proxy::Server::challenge(ctx_t & ctx) noexcept {
 	// Контейнер заголовков вызова авторизации настроенной схемы
 	fields_t authenticate;
 	// Формируем заголовки вызова авторизации
@@ -1198,7 +1198,7 @@ bool awh::http::proxy::Server::challenge(ctx_t & ctx) noexcept {
  * @return    результат проверки учётных данных
  *
  */
-bool awh::http::proxy::Server::authorize(ctx_t & ctx) noexcept {
+bool awh::proto::http::proxy::Server::authorize(ctx_t & ctx) noexcept {
 	// Если схема авторизации не установлена
 	if(this->_auth.type() == auth_t::type_t::NONE)
 		// Учётные данные не проверены
@@ -1247,7 +1247,7 @@ bool awh::http::proxy::Server::authorize(ctx_t & ctx) noexcept {
  * @return    результат сборки ответа
  *
  */
-bool awh::http::proxy::Server::established(ctx_t & ctx) noexcept {
+bool awh::proto::http::proxy::Server::established(ctx_t & ctx) noexcept {
 	// Контейнер заголовков успешного ответа на CONNECT
 	headers_t headers(make_unique <response_t> (version_t::HTTP1_1, 200, "Connection established"));
 	// Добавляем обязательный заголовок даты ответа
@@ -1275,7 +1275,7 @@ bool awh::http::proxy::Server::established(ctx_t & ctx) noexcept {
  * @param ctx объект контекста для установки параметров ответа
  *
  */
-void awh::http::proxy::Server::eofResponse(ctx_t & ctx) noexcept {
+void awh::proto::http::proxy::Server::eofResponse(ctx_t & ctx) noexcept {
 	// Уведомляем парсер ответов о закрытии соединения целевым узлом
 	this->_originRx.eof();
 	// Если ответ кадрируемый закрытием соединения дочитан полностью
@@ -1302,7 +1302,7 @@ void awh::http::proxy::Server::eofResponse(ctx_t & ctx) noexcept {
  * @return    результат сборки ответа
  *
  */
-bool awh::http::proxy::Server::switchProtocol(ctx_t & ctx) noexcept {
+bool awh::proto::http::proxy::Server::switchProtocol(ctx_t & ctx) noexcept {
 	// Флаг наличия заголовка даты в ответе узла
 	bool hasDate = false;
 	// Контейнер заголовков ответа переключения протокола
@@ -1351,7 +1351,7 @@ bool awh::http::proxy::Server::switchProtocol(ctx_t & ctx) noexcept {
  * @return     результат сборки заголовков
  *
  */
-bool awh::http::proxy::Server::forwardHead(ctx_t & ctx, string & wire) noexcept {
+bool awh::proto::http::proxy::Server::forwardHead(ctx_t & ctx, string & wire) noexcept {
 	// Потоковая передача тела запроса должна быть активна
 	if(!this->_streamingRequest)
 		// Возвращаем отрицательный результат
@@ -1416,7 +1416,7 @@ bool awh::http::proxy::Server::forwardHead(ctx_t & ctx, string & wire) noexcept 
  * @return     результат сборки запроса
  *
  */
-bool awh::http::proxy::Server::forwardRequest(ctx_t & ctx, string & wire) noexcept {
+bool awh::proto::http::proxy::Server::forwardRequest(ctx_t & ctx, string & wire) noexcept {
 	// Собираем заголовки пересылаемого запроса
 	headers_t headers = this->requestHeaders(ctx);
 	// Устанавливаем метод запроса для кадрирования тела
@@ -1475,7 +1475,7 @@ bool awh::http::proxy::Server::forwardRequest(ctx_t & ctx, string & wire) noexce
  * @return         результат сборки завершения
  *
  */
-bool awh::http::proxy::Server::forwardTail(const fields_t & trailers, string & wire) noexcept {
+bool awh::proto::http::proxy::Server::forwardTail(const fields_t & trailers, string & wire) noexcept {
 	// Потоковая передача тела запроса должна быть активна
 	if(!this->_streamingRequest)
 		// Возвращаем отрицательный результат
@@ -1519,7 +1519,7 @@ bool awh::http::proxy::Server::forwardTail(const fields_t & trailers, string & w
  * @return       результат сборки фрагмента
  *
  */
-bool awh::http::proxy::Server::forwardChunk(const void * buffer, const size_t size, string & wire) noexcept {
+bool awh::proto::http::proxy::Server::forwardChunk(const void * buffer, const size_t size, string & wire) noexcept {
 	// Потоковая передача тела запроса должна быть активна
 	if(!this->_streamingRequest)
 		// Возвращаем отрицательный результат
@@ -1580,7 +1580,7 @@ bool awh::http::proxy::Server::forwardChunk(const void * buffer, const size_t si
  * @return    результат завершения обмена
  *
  */
-bool awh::http::proxy::Server::streamComplete(ctx_t & ctx) noexcept {
+bool awh::proto::http::proxy::Server::streamComplete(ctx_t & ctx) noexcept {
 	// Устанавливаем код состояния пересылаемого ответа
 	ctx.code = this->_respCode;
 	// Если обмен с целевым узлом сломан — состояние обмена не меняем
@@ -1607,7 +1607,7 @@ bool awh::http::proxy::Server::streamComplete(ctx_t & ctx) noexcept {
  * @return    результат сборки ответа
  *
  */
-bool awh::http::proxy::Server::continueResponse(ctx_t & ctx) noexcept {
+bool awh::proto::http::proxy::Server::continueResponse(ctx_t & ctx) noexcept {
 	// Контейнер заголовков промежуточного ответа
 	headers_t fields(make_unique <response_t> (version_t::HTTP1_1, 100, string(::__awh_reason__(100))));
 	// Устанавливаем метод запроса для кадрирования ответа
@@ -1631,7 +1631,7 @@ bool awh::http::proxy::Server::continueResponse(ctx_t & ctx) noexcept {
  * @return     результат сборки заголовков ответа
  *
  */
-bool awh::http::proxy::Server::responseHead(ctx_t & ctx, string & wire) noexcept {
+bool awh::proto::http::proxy::Server::responseHead(ctx_t & ctx, string & wire) noexcept {
 	// Потоковая передача тела ответа должна быть активна
 	if(!this->_streamingResponse)
 		// Возвращаем отрицательный результат
@@ -1723,7 +1723,7 @@ bool awh::http::proxy::Server::responseHead(ctx_t & ctx, string & wire) noexcept
  * @return         результат сборки завершения
  *
  */
-bool awh::http::proxy::Server::responseTail(const fields_t & trailers, string & wire) noexcept {
+bool awh::proto::http::proxy::Server::responseTail(const fields_t & trailers, string & wire) noexcept {
 	// Потоковая передача тела ответа должна быть активна
 	if(!this->_streamingResponse)
 		// Возвращаем отрицательный результат
@@ -1767,7 +1767,7 @@ bool awh::http::proxy::Server::responseTail(const fields_t & trailers, string & 
  * @return       результат сборки фрагмента
  *
  */
-bool awh::http::proxy::Server::responseChunk(const void * buffer, const size_t size, string & wire) noexcept {
+bool awh::proto::http::proxy::Server::responseChunk(const void * buffer, const size_t size, string & wire) noexcept {
 	// Потоковая передача тела ответа должна быть активна
 	if(!this->_streamingResponse)
 		// Возвращаем отрицательный результат
@@ -1829,7 +1829,7 @@ bool awh::http::proxy::Server::responseChunk(const void * buffer, const size_t s
  * @return     результат сборки ответа
  *
  */
-bool awh::http::proxy::Server::failure(ctx_t & ctx, const uint16_t code) noexcept {
+bool awh::proto::http::proxy::Server::failure(ctx_t & ctx, const uint16_t code) noexcept {
 	// Стандартное пояснение к коду состояния ошибки
 	const string_view reason = ::__awh_reason__(code);
 	// Контейнер заголовков ответа ошибки
@@ -1871,7 +1871,7 @@ bool awh::http::proxy::Server::failure(ctx_t & ctx, const uint16_t code) noexcep
  * @brief Метод установки страницы ошибки для кода состояния
  *
  */
-void awh::http::proxy::Server::errorPage(const uint16_t code, const string & body) noexcept {
+void awh::proto::http::proxy::Server::errorPage(const uint16_t code, const string & body) noexcept {
 	// Запоминаем пользовательскую страницу ошибки
 	this->_errorPages[code] = body;
 }
@@ -1881,7 +1881,7 @@ void awh::http::proxy::Server::errorPage(const uint16_t code, const string & bod
  * @return признак потоковой передачи тела запроса
  *
  */
-bool awh::http::proxy::Server::streamingRequest() const noexcept {
+bool awh::proto::http::proxy::Server::streamingRequest() const noexcept {
 	// Возвращаем признак потоковой передачи тела запроса
 	return this->_streamingRequest;
 }
@@ -1891,7 +1891,7 @@ bool awh::http::proxy::Server::streamingRequest() const noexcept {
  * @return признак потоковой передачи тела ответа
  *
  */
-bool awh::http::proxy::Server::streamingResponse() const noexcept {
+bool awh::proto::http::proxy::Server::streamingResponse() const noexcept {
 	// Возвращаем признак потоковой передачи тела ответа
 	return this->_streamingResponse;
 }
@@ -1899,7 +1899,7 @@ bool awh::http::proxy::Server::streamingResponse() const noexcept {
  * @brief Метод включения потокового режима тела
  *
  */
-void awh::http::proxy::Server::streaming(const bool mode, body_callback_t request, body_callback_t response) noexcept {
+void awh::proto::http::proxy::Server::streaming(const bool mode, body_callback_t request, body_callback_t response) noexcept {
 	// Запоминаем признак потокового режима
 	this->_streaming = mode;
 	// Запоминаем функцию выдачи фрагментов тела запроса
@@ -1918,7 +1918,7 @@ void awh::http::proxy::Server::streaming(const bool mode, body_callback_t reques
  * @return         результат сборки ответа
  *
  */
-bool awh::http::proxy::Server::response(ctx_t & ctx, const uint16_t code, const fields_t & headers, const string & body, const fields_t & trailers) noexcept {
+bool awh::proto::http::proxy::Server::response(ctx_t & ctx, const uint16_t code, const fields_t & headers, const string & body, const fields_t & trailers) noexcept {
 	// Контейнер заголовков пересылаемого ответа
 	headers_t fields(make_unique <response_t> (version_t::HTTP1_1, code, string(::__awh_reason__(code))));
 	// Токены заголовков, названных заголовком Connection ответа узла
@@ -2035,7 +2035,7 @@ bool awh::http::proxy::Server::response(ctx_t & ctx, const uint16_t code, const 
  * @return       результат извлечения данных в буфер
  *
  */
-bool awh::http::proxy::Server::buffer(uint8_t ** buffer, size_t & size, ctx_t &) noexcept {
+bool awh::proto::http::proxy::Server::buffer(uint8_t ** buffer, size_t & size, ctx_t &) noexcept {
 	// Если указатель на буфер не установлен
 	if(buffer == nullptr)
 		// Буфер не извлечён
@@ -2062,7 +2062,7 @@ bool awh::http::proxy::Server::buffer(uint8_t ** buffer, size_t & size, ctx_t &)
  * @return       количество потреблённых байт данных
  *
  */
-size_t awh::http::proxy::Server::parse(const void * buffer, const size_t size, ctx_t & ctx) noexcept {
+size_t awh::proto::http::proxy::Server::parse(const void * buffer, const size_t size, ctx_t & ctx) noexcept {
 	// Если данные не переданы, туннель установлен либо обмен сломан
 	if((buffer == nullptr) || (size == 0) || (ctx.state == state_t::COMPLETED) || (ctx.state == state_t::BROKEN))
 		// Данные не потребляются
@@ -2186,7 +2186,7 @@ size_t awh::http::proxy::Server::parse(const void * buffer, const size_t size, c
  * @return       количество потреблённых байт данных
  *
  */
-size_t awh::http::proxy::Server::parseResponse(const void * buffer, const size_t size, ctx_t & ctx) noexcept {
+size_t awh::proto::http::proxy::Server::parseResponse(const void * buffer, const size_t size, ctx_t & ctx) noexcept {
 	// Если буфер не установлен или пуст
 	if((buffer == nullptr) || (size == 0))
 		// Потреблённых байтов нет
@@ -2241,7 +2241,7 @@ size_t awh::http::proxy::Server::parseResponse(const void * buffer, const size_t
  * @brief Конструктор
  *
  */
-awh::http::proxy::Server::Server() noexcept :
+awh::proto::http::proxy::Server::Server() noexcept :
  _upgrade(false), _keepAlive(true), _streaming(false),
  _streamingHead(false), _expectContinue(false), _continuePending(false),
  _streamingQueued(false), _streamingRequest(false), _streamingResponse(false),
@@ -2261,4 +2261,4 @@ awh::http::proxy::Server::Server() noexcept :
  * @brief Деструктор
  *
  */
-awh::http::proxy::Server::~Server() noexcept = default;
+awh::proto::http::proxy::Server::~Server() noexcept = default;

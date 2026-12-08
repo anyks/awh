@@ -63,7 +63,7 @@ namespace {
 	 * @brief Добавка к начальному окну приёма соединения HTTP/2
 	 *
 	 */
-	static constexpr uint32_t H2_WINDOW_INCREMENT = static_cast <uint32_t> (awh::http::h2::proto::MAX_WINDOW_SIZE - awh::http::h2::proto::DEFAULT_WINDOW_SIZE);
+	static constexpr uint32_t H2_WINDOW_INCREMENT = static_cast <uint32_t> (awh::proto::http::h2::proto::MAX_WINDOW_SIZE - awh::proto::http::h2::proto::DEFAULT_WINDOW_SIZE);
 	/**
 	 * @brief Функция проверки заголовка, запрещённого в HTTP/2
 	 *
@@ -117,9 +117,9 @@ void awh::server::HttpProxy::Http2::start([[maybe_unused]] peer_t & peer, const 
 	// Помечаем протокол соединения как определённый
 	this->_checked = true;
 	// Создаём парсер сессии HTTP/2 в роли сервера
-	this->_parser = make_unique <http::parser_http2_t> (http::direct_t::REQUEST);
+	this->_parser = make_unique <awh::proto::http::parser_http2_t> (awh::proto::http::direct_t::REQUEST);
 	// Создаём собственные параметры SETTINGS соединения
-	http::parser_http2_t::settings_t settings;
+	awh::proto::http::parser_http2_t::settings_t settings;
 	// Разрешаем расширенный CONNECT RFC 8441
 	settings.enableConnectProtocol = 1;
 	// Ограничиваем число одновременно обслуживаемых потоков
@@ -127,7 +127,7 @@ void awh::server::HttpProxy::Http2::start([[maybe_unused]] peer_t & peer, const 
 	// Применяем собственные параметры SETTINGS соединения
 	this->_parser->settings(settings);
 	// Регистрируем отправку исходящих кадров HTTP/2 пиру
-	this->_parser->on(http::parser_http2_t::written_callback_t([this](const void * frame, const size_t frameSize) noexcept -> size_t {
+	this->_parser->on(awh::proto::http::parser_http2_t::written_callback_t([this](const void * frame, const size_t frameSize) noexcept -> size_t {
 		// Ищем пира, которому принадлежит исходящий кадр
 		auto linked = this->_server._peers.find(this->_eid);
 		// Если пир уже выведен из работы — кадр никуда не отправляем
@@ -144,7 +144,7 @@ void awh::server::HttpProxy::Http2::start([[maybe_unused]] peer_t & peer, const 
 		return sent;
 	}));
 	// Регистрируем готовность потока принять очередную часть данных DATA
-	this->_parser->on(http::parser_http2_t::writable_callback_t([this](const uint32_t sid) noexcept {
+	this->_parser->on(awh::proto::http::parser_http2_t::writable_callback_t([this](const uint32_t sid) noexcept {
 		// Ищем пира, которому принадлежит готовый поток
 		auto linked = this->_server._peers.find(this->_eid);
 		// Если пир уже выведен из работы — данные никуда не отправляем
@@ -159,7 +159,7 @@ void awh::server::HttpProxy::Http2::start([[maybe_unused]] peer_t & peer, const 
 		this->flush(sid);
 	}));
 	// Регистрируем открытие нового потока HTTP/2
-	this->_parser->on(http::parser_http2_t::begin_callback_t([this](const uint32_t sid) noexcept -> bool {
+	this->_parser->on(awh::proto::http::parser_http2_t::begin_callback_t([this](const uint32_t sid) noexcept -> bool {
 		// Ищем пира, которому принадлежит новый поток
 		auto linked = this->_server._peers.find(this->_eid);
 		// Если пир уже выведен из работы — поток не обслуживаем
@@ -188,7 +188,7 @@ void awh::server::HttpProxy::Http2::start([[maybe_unused]] peer_t & peer, const 
 		return true;
 	}));
 	// Регистрируем перенос заголовков потока в проводное представление
-	this->_parser->on(http::parser_http2_t::header_callback_t([this](const uint32_t sid, const string_view name, const string_view value, const http::parser_t::part_t part) noexcept -> bool {
+	this->_parser->on(awh::proto::http::parser_http2_t::header_callback_t([this](const uint32_t sid, const string_view name, const string_view value, const awh::proto::http::parser_t::part_t part) noexcept -> bool {
 		// Ищем состояние потока
 		peer_t::stream_t * stream = this->state(sid);
 		// Если состояние потока не найдено либо выведено из работы — прекращаем разбор
@@ -196,7 +196,7 @@ void awh::server::HttpProxy::Http2::start([[maybe_unused]] peer_t & peer, const 
 			// Отвергаем поток
 			return false;
 		// Трейлеры запроса в текущем фронте не транслируются
-		if(part == http::parser_t::part_t::TRAILER)
+		if(part == awh::proto::http::parser_t::part_t::TRAILER)
 			// Продолжаем разбор
 			return true;
 		// Если получен псевдо-заголовок метода
@@ -254,7 +254,7 @@ void awh::server::HttpProxy::Http2::start([[maybe_unused]] peer_t & peer, const 
 		return true;
 	}));
 	// Регистрируем завершение блока заголовков запроса
-	this->_parser->on(http::parser_http2_t::provider_callback_t([this](const uint32_t sid, const http::provider_t * provider, const bool endStream) noexcept -> bool {
+	this->_parser->on(awh::proto::http::parser_http2_t::provider_callback_t([this](const uint32_t sid, const awh::proto::http::provider_t * provider, const bool endStream) noexcept -> bool {
 		// Провайдер трейлеров в текущем фронте не обслуживается
 		if(provider == nullptr)
 			// Продолжаем разбор
@@ -266,11 +266,11 @@ void awh::server::HttpProxy::Http2::start([[maybe_unused]] peer_t & peer, const 
 			// Отвергаем поток
 			return false;
 		// Если провайдер запроса получен — уточняем метод, путь и протокол
-		if(provider->direct == http::direct_t::REQUEST){
+		if(provider->direct == awh::proto::http::direct_t::REQUEST){
 			// Провайдер разобранного запроса HTTP/2
-			const http::request_t * request = static_cast <const http::request_t *> (provider);
+			const awh::proto::http::request_t * request = static_cast <const awh::proto::http::request_t *> (provider);
 			// Уточняем метод запроса по провайдеру
-			stream->method = string(http::methodName(request));
+			stream->method = string(awh::proto::http::methodName(request));
 			// Уточняем путь запроса по провайдеру
 			if(!request->uri.empty())
 				// Запоминаем путь запроса
@@ -301,7 +301,7 @@ void awh::server::HttpProxy::Http2::start([[maybe_unused]] peer_t & peer, const 
 		return true;
 	}));
 	// Регистрируем приём DATA-кадров запроса либо туннеля
-	this->_parser->on(http::parser_http2_t::data_callback_t([this](const uint32_t sid, const void * data, const size_t length, const bool endStream) noexcept -> bool {
+	this->_parser->on(awh::proto::http::parser_http2_t::data_callback_t([this](const uint32_t sid, const void * data, const size_t length, const bool endStream) noexcept -> bool {
 		// Ищем состояние потока
 		peer_t::stream_t * stream = this->state(sid);
 		// Если состояние потока не найдено либо выведено из работы — прекращаем разбор
@@ -381,17 +381,17 @@ void awh::server::HttpProxy::Http2::start([[maybe_unused]] peer_t & peer, const 
 		return true;
 	}));
 	// Регистрируем закрытие потока HTTP/2
-	this->_parser->on(http::parser_http2_t::close_callback_t([this](const uint32_t sid, [[maybe_unused]] const http::parser_http2_t::error_t) noexcept {
+	this->_parser->on(awh::proto::http::parser_http2_t::close_callback_t([this](const uint32_t sid, [[maybe_unused]] const awh::proto::http::parser_http2_t::error_t) noexcept {
 		// Откладываем разрушение состояния закрытого потока
 		this->retire(sid);
 	}));
 	// Регистрируем применение параметров SETTINGS пира
-	this->_parser->on(http::parser_http2_t::settings_callback_t([this]() noexcept {
+	this->_parser->on(awh::proto::http::parser_http2_t::settings_callback_t([this]() noexcept {
 		// Поднимаем начальное окно приёма соединения
 		this->_parser->sendWindowUpdate(0, H2_WINDOW_INCREMENT);
 	}));
 	// Регистрируем ошибку уровня соединения HTTP/2
-	this->_parser->on(http::parser_http2_t::error_callback_t([this]([[maybe_unused]] const http::parser_http2_t::error_t, [[maybe_unused]] const string_view) noexcept {
+	this->_parser->on(awh::proto::http::parser_http2_t::error_callback_t([this]([[maybe_unused]] const awh::proto::http::parser_http2_t::error_t, [[maybe_unused]] const string_view) noexcept {
 		// Запоминаем ошибку уровня соединения
 		this->_failed = true;
 	}));
@@ -510,9 +510,9 @@ void awh::server::HttpProxy::Http2::parse(const uint8_t * buffer, const size_t s
 		// Снимаем таймер ожидания подтверждения SETTINGS
 		this->_server._unit->server.setTimeout(this->_eid, event::action_t::READ, 0);
 	// Если отправка кадров не удалась или сессия завершилась — закрываем соединение
-	if(this->_failed || (this->_parser->status() != http::parser_t::status_t::PARTIAL)){
+	if(this->_failed || (this->_parser->status() != awh::proto::http::parser_t::status_t::PARTIAL)){
 		// Отправляем GOAWAY с кодом ошибки протокола
-		this->_parser->sendGoaway(http::parser_http2_t::error_t::PROTOCOL_ERROR);
+		this->_parser->sendGoaway(awh::proto::http::parser_http2_t::error_t::PROTOCOL_ERROR);
 		// Удаляем подключённого пира
 		this->_server._unit->server.destroy(this->_eid);
 	}
@@ -538,7 +538,7 @@ bool awh::server::HttpProxy::Http2::timeout(const event::action_t action) noexce
 	// Если таймаут SETTINGS HTTP/2 истёк до подтверждения — закрываем соединение
 	if(this->_active && (this->_parser != nullptr) && (action == event::action_t::READ) && !this->_parser->isSettingsAcked()){
 		// Отправляем GOAWAY с кодом SETTINGS_TIMEOUT
-		this->_parser->sendGoaway(http::parser_http2_t::error_t::SETTINGS_TIMEOUT);
+		this->_parser->sendGoaway(awh::proto::http::parser_http2_t::error_t::SETTINGS_TIMEOUT);
 		// Возвращаем признак обслуживания таймаута фронтом
 		return true;
 	}
@@ -560,7 +560,7 @@ bool awh::server::HttpProxy::Http2::reset(const uint32_t sid) noexcept {
 		// Возвращаем отрицательный результат
 		return false;
 	// Отправляем RST_STREAM для закрытого потока HTTP/2
-	this->_parser->sendRstStream(stream->sid, http::parser_http2_t::error_t::INTERNAL_ERROR);
+	this->_parser->sendRstStream(stream->sid, awh::proto::http::parser_http2_t::error_t::INTERNAL_ERROR);
 	// Откладываем разрушение состояния потока
 	this->retire(stream->sid);
 	// Возвращаем положительный результат
@@ -598,7 +598,7 @@ bool awh::server::HttpProxy::Http2::flush(const uint32_t sid) noexcept {
 		// Сбрасываем признак повторной выдачи перед очередным обращением к парсеру
 		stream->state.wakeup = false;
 		// Размер очередной порции данных с учётом верхнего порога парсера
-		const size_t chunk = ::min(stream->dataQueue.size(), static_cast <size_t> (http::parser_http2_t::SEND_HIGH_WATER));
+		const size_t chunk = ::min(stream->dataQueue.size(), static_cast <size_t> (awh::proto::http::parser_http2_t::SEND_HIGH_WATER));
 		// Признак финальной порции данных потока
 		const bool last = (stream->state.end && (chunk == stream->dataQueue.size()));
 		// Число октетов, принятых парсером в кадры DATA
@@ -639,7 +639,7 @@ bool awh::server::HttpProxy::Http2::flush(const uint32_t sid) noexcept {
 		// Если после ответа об ошибке требуется сбросить поток — отправляем RST_STREAM
 		if(stream->state.reset && !stream->retired){
 			// Отправляем RST_STREAM для потока с ошибкой
-			this->_parser->sendRstStream(stream->sid, http::parser_http2_t::error_t::INTERNAL_ERROR);
+			this->_parser->sendRstStream(stream->sid, awh::proto::http::parser_http2_t::error_t::INTERNAL_ERROR);
 			// Откладываем разрушение состояния потока
 			this->retire(stream->sid);
 		}
@@ -647,7 +647,7 @@ bool awh::server::HttpProxy::Http2::flush(const uint32_t sid) noexcept {
 		stream->state.end = false; stream->state.reset = false;
 	}
 	// Если очередь выросла выше high-water — приостанавливаем исходящий источник
-	if((stream->dataQueue.size() >= static_cast <size_t> (http::parser_http2_t::SEND_HIGH_WATER)) && !stream->paused){
+	if((stream->dataQueue.size() >= static_cast <size_t> (awh::proto::http::parser_http2_t::SEND_HIGH_WATER)) && !stream->paused){
 		// Если соединение цели идёт через вышестоящий прокси — приостанавливаем его клиента
 		if(state.upstream != nullptr)
 			// Приостанавливаем клиента вышестоящего прокси
@@ -657,7 +657,7 @@ bool awh::server::HttpProxy::Http2::flush(const uint32_t sid) noexcept {
 			// Приостанавливаем прямой исходящий клиент
 			stream->paused = this->_server._client.pause(state.eid);
 	// Если очередь опустилась ниже low-water — возобновляем ранее приостановленный источник
-	} else if(stream->paused && (stream->dataQueue.size() <= static_cast <size_t> (http::parser_http2_t::SEND_LOW_WATER))) {
+	} else if(stream->paused && (stream->dataQueue.size() <= static_cast <size_t> (awh::proto::http::parser_http2_t::SEND_LOW_WATER))) {
 		// Если соединение цели идёт через вышестоящий прокси — возобновляем его клиента
 		if(state.upstream != nullptr)
 			// Возобновляем клиента вышестоящего прокси
@@ -792,22 +792,22 @@ bool awh::server::HttpProxy::Http2::streamHead(peer_t & peer, const uint32_t sid
 	// Код состояния потокового ответа
 	uint16_t code = 0;
 	// Поля заголовков потокового ответа HTTP/2
-	vector <http::h2::hpack::field_t> fields;
+	vector <awh::proto::http::h2::hpack::field_t> fields;
 	// Парсер проводного ответа HTTP/1.x
-	http::parser_http_t response(http::direct_t::RESPONSE);
+	awh::proto::http::parser_http_t response(awh::proto::http::direct_t::RESPONSE);
 	// Регистрируем извлечение кода состояния из провайдера ответа
-	response.on(http::parser_http_t::provider_callback_t([&code](const uint32_t, const http::provider_t * provider, const bool) noexcept -> bool {
+	response.on(awh::proto::http::parser_http_t::provider_callback_t([&code](const uint32_t, const awh::proto::http::provider_t * provider, const bool) noexcept -> bool {
 		// Если получен провайдер финальных заголовков ответа
-		if((provider != nullptr) && (provider->direct == http::direct_t::RESPONSE))
+		if((provider != nullptr) && (provider->direct == awh::proto::http::direct_t::RESPONSE))
 			// Запоминаем код состояния ответа
-			code = static_cast <const http::response_t *> (provider)->code;
+			code = static_cast <const awh::proto::http::response_t *> (provider)->code;
 		// Продолжаем разбор
 		return true;
 	}));
 	// Регистрируем перенос обычных заголовков ответа в HTTP/2
-	response.on(http::parser_http_t::header_callback_t([&fields](const uint32_t, const string_view name, const string_view value, const http::parser_t::part_t part) noexcept -> bool {
+	response.on(awh::proto::http::parser_http_t::header_callback_t([&fields](const uint32_t, const string_view name, const string_view value, const awh::proto::http::parser_t::part_t part) noexcept -> bool {
 		// Если заголовок не трейлер и не относится к служебным полям соединения — переносим его
-		if((part != http::parser_t::part_t::TRAILER) && !::__awh_forbidden_http2_header__(name))
+		if((part != awh::proto::http::parser_t::part_t::TRAILER) && !::__awh_forbidden_http2_header__(name))
 			// Дописываем поле в набор заголовков HTTP/2
 			fields.emplace_back(::__awh_lower_http2_header__(name), string(value));
 		// Продолжаем разбор
@@ -822,7 +822,7 @@ bool awh::server::HttpProxy::Http2::streamHead(peer_t & peer, const uint32_t sid
 		// Возвращаем отрицательный результат
 		return false;
 	// Дописываем псевдо-заголовок статуса перед обычными полями
-	fields.insert(fields.begin(), http::h2::hpack::field_t(":status", ::to_string(code)));
+	fields.insert(fields.begin(), awh::proto::http::h2::hpack::field_t(":status", ::to_string(code)));
 	// Помечаем ответ HEADERS выданным
 	stream->answered = true;
 	// Отправляем заголовки ответа кадром HEADERS без завершения потока
@@ -845,11 +845,11 @@ bool awh::server::HttpProxy::Http2::read(peer_t & peer, const uint8_t * buffer, 
 	// Если протокол соединения ещё не определён — накапливаем преамбулу HTTP/2
 	if(!this->_checked){
 		// Добавляем доступные октеты до полного размера преамбулы HTTP/2
-		const size_t count = ::min(size, (http::h2::proto::PREFACE.size() - this->_preface.size()));
+		const size_t count = ::min(size, (awh::proto::http::h2::proto::PREFACE.size() - this->_preface.size()));
 		// Накапливаем октеты преамбулы из текущей порции
 		this->_preface.append(reinterpret_cast <const char *> (buffer), count);
 		// Сверяем накопленные октеты с началом преамбулы HTTP/2
-		const bool matched = (::memcmp(this->_preface.data(), http::h2::proto::PREFACE.data(), this->_preface.size()) == 0);
+		const bool matched = (::memcmp(this->_preface.data(), awh::proto::http::h2::proto::PREFACE.data(), this->_preface.size()) == 0);
 		// Если накопленные октеты не принадлежат преамбуле HTTP/2 — возвращаем их в HTTP/1.x
 		if(!matched){
 			// Помечаем протокол соединения как HTTP/1.x
@@ -865,7 +865,7 @@ bool awh::server::HttpProxy::Http2::read(peer_t & peer, const uint8_t * buffer, 
 			// Данные обработаны фронтом
 			return true;
 		// Если преамбула получена целиком — поднимаем адаптер HTTP/2
-		} else if(this->_preface.size() == http::h2::proto::PREFACE.size()) {
+		} else if(this->_preface.size() == awh::proto::http::h2::proto::PREFACE.size()) {
 			// Собираем преамбулу и хвост текущей порции для разбора кадров
 			input.assign(this->_preface);
 			// Дописываем хвост текущей порции после преамбулы
@@ -920,7 +920,7 @@ bool awh::server::HttpProxy::Http2::answer(peer_t &, const bool dropPeer, const 
 		// Если требуется закрыть поток после ответа об ошибке
 		if(dropPeer){
 			// Отправляем RST_STREAM для потока с ошибкой
-			this->_parser->sendRstStream(streamId, http::parser_http2_t::error_t::INTERNAL_ERROR);
+			this->_parser->sendRstStream(streamId, awh::proto::http::parser_http2_t::error_t::INTERNAL_ERROR);
 			// Откладываем разрушение состояния потока
 			this->retire(streamId);
 		}
@@ -932,29 +932,29 @@ bool awh::server::HttpProxy::Http2::answer(peer_t &, const bool dropPeer, const 
 	// Код состояния проводного ответа
 	uint16_t code = 0;
 	// Поля заголовков ответа HTTP/2
-	vector <http::h2::hpack::field_t> fields;
+	vector <awh::proto::http::h2::hpack::field_t> fields;
 	// Парсер проводного ответа HTTP/1.x
-	http::parser_http_t response(http::direct_t::RESPONSE);
+	awh::proto::http::parser_http_t response(awh::proto::http::direct_t::RESPONSE);
 	// Регистрируем извлечение кода состояния из провайдера ответа
-	response.on(http::parser_http_t::provider_callback_t([&code](const uint32_t, const http::provider_t * provider, const bool) noexcept -> bool {
+	response.on(awh::proto::http::parser_http_t::provider_callback_t([&code](const uint32_t, const awh::proto::http::provider_t * provider, const bool) noexcept -> bool {
 		// Если получен провайдер финальных заголовков ответа
-		if((provider != nullptr) && (provider->direct == http::direct_t::RESPONSE))
+		if((provider != nullptr) && (provider->direct == awh::proto::http::direct_t::RESPONSE))
 			// Запоминаем код состояния ответа
-			code = static_cast <const http::response_t *> (provider)->code;
+			code = static_cast <const awh::proto::http::response_t *> (provider)->code;
 		// Продолжаем разбор
 		return true;
 	}));
 	// Регистрируем перенос обычных заголовков ответа в HTTP/2
-	response.on(http::parser_http_t::header_callback_t([&fields](const uint32_t, const string_view name, const string_view value, const http::parser_t::part_t part) noexcept -> bool {
+	response.on(awh::proto::http::parser_http_t::header_callback_t([&fields](const uint32_t, const string_view name, const string_view value, const awh::proto::http::parser_t::part_t part) noexcept -> bool {
 		// Если заголовок не трейлер и не относится к служебным полям соединения — переносим его
-		if((part != http::parser_t::part_t::TRAILER) && !::__awh_forbidden_http2_header__(name))
+		if((part != awh::proto::http::parser_t::part_t::TRAILER) && !::__awh_forbidden_http2_header__(name))
 			// Дописываем поле в набор заголовков HTTP/2
 			fields.emplace_back(::__awh_lower_http2_header__(name), string(value));
 		// Продолжаем разбор
 		return true;
 	}));
 	// Регистрируем накопление тела проводного ответа
-	response.on(http::parser_http_t::data_callback_t([&body](const uint32_t, const void * data, const size_t length, const bool) noexcept -> bool {
+	response.on(awh::proto::http::parser_http_t::data_callback_t([&body](const uint32_t, const void * data, const size_t length, const bool) noexcept -> bool {
 		// Накапливаем очередной фрагмент тела ответа
 		body.append(reinterpret_cast <const char *> (data), length);
 		// Продолжаем разбор
@@ -969,9 +969,9 @@ bool awh::server::HttpProxy::Http2::answer(peer_t &, const bool dropPeer, const 
 		// Устанавливаем код недоступности шлюза
 		code = 502;
 	// Дописываем псевдо-заголовок статуса перед обычными полями
-	fields.insert(fields.begin(), http::h2::hpack::field_t(":status", ::to_string(code)));
+	fields.insert(fields.begin(), awh::proto::http::h2::hpack::field_t(":status", ::to_string(code)));
 	// Признак установленного туннеля поверх потока HTTP/2
-	const bool tunnel = ((state.ctx.mode == http::proxy::server_t::mode_t::TUNNEL) && (state.ctx.state == http::proxy::server_t::state_t::COMPLETED));
+	const bool tunnel = ((state.ctx.mode == awh::proto::http::proxy::server_t::mode_t::TUNNEL) && (state.ctx.state == awh::proto::http::proxy::server_t::state_t::COMPLETED));
 	// Помечаем ответ HEADERS выданным
 	stream->answered = true;
 	// Запоминаем туннельный режим потока
@@ -1004,7 +1004,7 @@ bool awh::server::HttpProxy::Http2::answer(peer_t &, const bool dropPeer, const 
 		// Если данные не поставлены в очередь — сбрасываем поток
 		if(!queued){
 			// Отправляем RST_STREAM для потока с ошибкой
-			this->_parser->sendRstStream(streamId, http::parser_http2_t::error_t::INTERNAL_ERROR);
+			this->_parser->sendRstStream(streamId, awh::proto::http::parser_http2_t::error_t::INTERNAL_ERROR);
 			// Откладываем разрушение состояния потока
 			this->retire(streamId);
 			// Возвращаем отрицательный результат
@@ -1018,7 +1018,7 @@ bool awh::server::HttpProxy::Http2::answer(peer_t &, const bool dropPeer, const 
 	// Если требуется закрыть поток после ответа об ошибке
 	if(dropPeer){
 		// Отправляем RST_STREAM для потока с ошибкой
-		this->_parser->sendRstStream(streamId, http::parser_http2_t::error_t::INTERNAL_ERROR);
+		this->_parser->sendRstStream(streamId, awh::proto::http::parser_http2_t::error_t::INTERNAL_ERROR);
 		// Откладываем разрушение состояния потока
 		this->retire(streamId);
 	}

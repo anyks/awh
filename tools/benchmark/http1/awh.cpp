@@ -39,7 +39,7 @@
 /**
  * Подписываемся на пространство имён HTTP-протокола
  */
-using namespace awh::http;
+using namespace awh::proto::http;
 
 /**
  * @brief Обвязка парсера библиотеки AWH под интерфейс прогона сценариев

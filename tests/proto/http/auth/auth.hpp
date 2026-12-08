@@ -51,5 +51,5 @@ class AuthFixture : public testing::Test {
 		 * @return      сформированный объект модуля авторизации
 		 *
 		 */
-		std::unique_ptr <awh::http::auth_t> make(const awh::http::auth_t::owner_t owner) const noexcept;
+		std::unique_ptr <awh::proto::http::auth_t> make(const awh::proto::http::auth_t::owner_t owner) const noexcept;
 };

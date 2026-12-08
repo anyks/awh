@@ -43,9 +43,9 @@ void HttpProxyServerFixture::TearDown() {}
  * @return сформированный объект сервера HTTP-прокси
  *
  */
-std::unique_ptr <awh::http::proxy::server_t> HttpProxyServerFixture::make() const noexcept {
+std::unique_ptr <awh::proto::http::proxy::server_t> HttpProxyServerFixture::make() const noexcept {
 	// Создаём и возвращаем объект сервера HTTP-прокси
-	return std::make_unique <awh::http::proxy::server_t> ();
+	return std::make_unique <awh::proto::http::proxy::server_t> ();
 }
 
 /**
@@ -57,7 +57,7 @@ std::unique_ptr <awh::http::proxy::server_t> HttpProxyServerFixture::make() cons
  * @return       количество потреблённых байтов
  *
  */
-size_t HttpProxyServerFixture::feed(awh::http::proxy::server_t & server, awh::http::proxy::server_t::ctx_t & ctx, const std::string & wire) const noexcept {
+size_t HttpProxyServerFixture::feed(awh::proto::http::proxy::server_t & server, awh::proto::http::proxy::server_t::ctx_t & ctx, const std::string & wire) const noexcept {
 	// Разбираем входящие данные запроса клиента и возвращаем число потреблённых байтов
 	return server.parse(wire.data(), wire.size(), ctx);
 }
@@ -70,7 +70,7 @@ size_t HttpProxyServerFixture::feed(awh::http::proxy::server_t & server, awh::ht
  * @return       собранный ответ клиенту (пустая строка, если ответ не собран)
  *
  */
-std::string HttpProxyServerFixture::answer(awh::http::proxy::server_t & server, awh::http::proxy::server_t::ctx_t & ctx) const noexcept {
+std::string HttpProxyServerFixture::answer(awh::proto::http::proxy::server_t & server, awh::proto::http::proxy::server_t::ctx_t & ctx) const noexcept {
 	// Буфер собранного ответа
 	uint8_t * buffer = nullptr;
 	// Размер собранного ответа

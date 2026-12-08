@@ -44,7 +44,7 @@
 #include <sys/fmk.hpp>
 
 using namespace awh;
-using namespace awh::http;
+using namespace awh::proto::http;
 
 // Количество обнаруженных расхождений
 static size_t failures = 0;

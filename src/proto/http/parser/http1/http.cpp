@@ -1247,7 +1247,7 @@ namespace {
 	 * @return       распознанный метод запроса либо method_t::NONE
 	 *
 	 */
-	http::method_t classifyMethod(const string_view method) noexcept {
+	awh::proto::http::method_t classifyMethod(const string_view method) noexcept {
 		/**
 		 * Диспетчеризация по длине имени метода (несовпадение размера отсекается без сравнения)
 		 */
@@ -1257,171 +1257,171 @@ namespace {
 				// Если метод совпадает с известным методом запроса GET
 				if(::equalsMethod(method, "GET"))
 					// Выводим распознанный метод запроса
-					return http::method_t::GET;
+					return awh::proto::http::method_t::GET;
 				// Если метод совпадает с известным методом запроса PUT
 				if(::equalsMethod(method, "PUT"))
 					// Выводим распознанный метод запроса
-					return http::method_t::PUT;
+					return awh::proto::http::method_t::PUT;
 				// Если метод совпадает с известным методом запроса ACL
 				if(::equalsMethod(method, "ACL"))
 					// Выводим распознанный метод запроса
-					return http::method_t::ACL;
+					return awh::proto::http::method_t::ACL;
 				// Если метод совпадает с известным методом запроса PRI
 				if(::equalsMethod(method, "PRI"))
 					// Выводим распознанный метод запроса
-					return http::method_t::PRI;
+					return awh::proto::http::method_t::PRI;
 			} break;
 			// Методы с длиной имени 4 символа
 			case 4: {
 				// Если метод совпадает с известным методом запроса HEAD
 				if(::equalsMethod(method, "HEAD"))
 					// Выводим распознанный метод запроса
-					return http::method_t::HEAD;
+					return awh::proto::http::method_t::HEAD;
 				// Если метод совпадает с известным методом запроса POST
 				if(::equalsMethod(method, "POST"))
 					// Выводим распознанный метод запроса
-					return http::method_t::POST;
+					return awh::proto::http::method_t::POST;
 				// Если метод совпадает с известным методом запроса COPY
 				if(::equalsMethod(method, "COPY"))
 					// Выводим распознанный метод запроса
-					return http::method_t::COPY;
+					return awh::proto::http::method_t::COPY;
 				// Если метод совпадает с известным методом запроса LOCK
 				if(::equalsMethod(method, "LOCK"))
 					// Выводим распознанный метод запроса
-					return http::method_t::LOCK;
+					return awh::proto::http::method_t::LOCK;
 				// Если метод совпадает с известным методом запроса MOVE
 				if(::equalsMethod(method, "MOVE"))
 					// Выводим распознанный метод запроса
-					return http::method_t::MOVE;
+					return awh::proto::http::method_t::MOVE;
 				// Если метод совпадает с известным методом запроса BIND
 				if(::equalsMethod(method, "BIND"))
 					// Выводим распознанный метод запроса
-					return http::method_t::BIND;
+					return awh::proto::http::method_t::BIND;
 				// Если метод совпадает с известным методом запроса LINK
 				if(::equalsMethod(method, "LINK"))
 					// Выводим распознанный метод запроса
-					return http::method_t::LINK;
+					return awh::proto::http::method_t::LINK;
 			} break;
 			// Методы с длиной имени 5 символов
 			case 5: {
 				// Если метод совпадает с известным методом запроса TRACE
 				if(::equalsMethod(method, "TRACE"))
 					// Выводим распознанный метод запроса
-					return http::method_t::TRACE;
+					return awh::proto::http::method_t::TRACE;
 				// Если метод совпадает с известным методом запроса PATCH
 				if(::equalsMethod(method, "PATCH"))
 					// Выводим распознанный метод запроса
-					return http::method_t::PATCH;
+					return awh::proto::http::method_t::PATCH;
 				// Если метод совпадает с известным методом запроса MKCOL
 				if(::equalsMethod(method, "MKCOL"))
 					// Выводим распознанный метод запроса
-					return http::method_t::MKCOL;
+					return awh::proto::http::method_t::MKCOL;
 				// Если метод совпадает с известным методом запроса MERGE
 				if(::equalsMethod(method, "MERGE"))
 					// Выводим распознанный метод запроса
-					return http::method_t::MERGE;
+					return awh::proto::http::method_t::MERGE;
 				// Если метод совпадает с известным методом запроса PURGE
 				if(::equalsMethod(method, "PURGE"))
 					// Выводим распознанный метод запроса
-					return http::method_t::PURGE;
+					return awh::proto::http::method_t::PURGE;
 			} break;
 			// Методы с длиной имени 6 символов
 			case 6: {
 				// Если метод совпадает с известным методом запроса DELETE
 				if(::equalsMethod(method, "DELETE"))
 					// Выводим распознанный метод запроса
-					return http::method_t::DELETE;
+					return awh::proto::http::method_t::DELETE;
 				// Если метод совпадает с известным методом запроса SEARCH
 				if(::equalsMethod(method, "SEARCH"))
 					// Выводим распознанный метод запроса
-					return http::method_t::SEARCH;
+					return awh::proto::http::method_t::SEARCH;
 				// Если метод совпадает с известным методом запроса UNLOCK
 				if(::equalsMethod(method, "UNLOCK"))
 					// Выводим распознанный метод запроса
-					return http::method_t::UNLOCK;
+					return awh::proto::http::method_t::UNLOCK;
 				// Если метод совпадает с известным методом запроса REBIND
 				if(::equalsMethod(method, "REBIND"))
 					// Выводим распознанный метод запроса
-					return http::method_t::REBIND;
+					return awh::proto::http::method_t::REBIND;
 				// Если метод совпадает с известным методом запроса UNBIND
 				if(::equalsMethod(method, "UNBIND"))
 					// Выводим распознанный метод запроса
-					return http::method_t::UNBIND;
+					return awh::proto::http::method_t::UNBIND;
 				// Если метод совпадает с известным методом запроса REPORT
 				if(::equalsMethod(method, "REPORT"))
 					// Выводим распознанный метод запроса
-					return http::method_t::REPORT;
+					return awh::proto::http::method_t::REPORT;
 				// Если метод совпадает с известным методом запроса NOTIFY
 				if(::equalsMethod(method, "NOTIFY"))
 					// Выводим распознанный метод запроса
-					return http::method_t::NOTIFY;
+					return awh::proto::http::method_t::NOTIFY;
 				// Если метод совпадает с известным методом запроса SOURCE
 				if(::equalsMethod(method, "SOURCE"))
 					// Выводим распознанный метод запроса
-					return http::method_t::SOURCE;
+					return awh::proto::http::method_t::SOURCE;
 				// Если метод совпадает с известным методом запроса UNLINK
 				if(::equalsMethod(method, "UNLINK"))
 					// Выводим распознанный метод запроса
-					return http::method_t::UNLINK;
+					return awh::proto::http::method_t::UNLINK;
 			} break;
 			// Методы с длиной имени 7 символов
 			case 7: {
 				// Если метод совпадает с известным методом запроса CONNECT
 				if(::equalsMethod(method, "CONNECT"))
 					// Выводим распознанный метод запроса
-					return http::method_t::CONNECT;
+					return awh::proto::http::method_t::CONNECT;
 				// Если метод совпадает с известным методом запроса OPTIONS
 				if(::equalsMethod(method, "OPTIONS"))
 					// Выводим распознанный метод запроса
-					return http::method_t::OPTIONS;
+					return awh::proto::http::method_t::OPTIONS;
 			} break;
 			// Методы с длиной имени 8 символов
 			case 8: {
 				// Если метод совпадает с известным методом запроса PROPFIND
 				if(::equalsMethod(method, "PROPFIND"))
 					// Выводим распознанный метод запроса
-					return http::method_t::PROPFIND;
+					return awh::proto::http::method_t::PROPFIND;
 				// Если метод совпадает с известным методом запроса CHECKOUT
 				if(::equalsMethod(method, "CHECKOUT"))
 					// Выводим распознанный метод запроса
-					return http::method_t::CHECKOUT;
+					return awh::proto::http::method_t::CHECKOUT;
 				// Если метод совпадает с известным методом запроса M-SEARCH
 				if(::equalsMethod(method, "M-SEARCH"))
 					// Выводим распознанный метод запроса
-					return http::method_t::MSEARCH;
+					return awh::proto::http::method_t::MSEARCH;
 			} break;
 			// Методы с длиной имени 9 символов
 			case 9: {
 				// Если метод совпадает с известным методом запроса PROPPATCH
 				if(::equalsMethod(method, "PROPPATCH"))
 					// Выводим распознанный метод запроса
-					return http::method_t::PROPPATCH;
+					return awh::proto::http::method_t::PROPPATCH;
 				// Если метод совпадает с известным методом запроса SUBSCRIBE
 				if(::equalsMethod(method, "SUBSCRIBE"))
 					// Выводим распознанный метод запроса
-					return http::method_t::SUBSCRIBE;
+					return awh::proto::http::method_t::SUBSCRIBE;
 			} break;
 			// Методы с длиной имени 10 символов
 			case 10: {
 				// Если метод совпадает с известным методом запроса MKACTIVITY
 				if(::equalsMethod(method, "MKACTIVITY"))
 					// Выводим распознанный метод запроса
-					return http::method_t::MKACTIVITY;
+					return awh::proto::http::method_t::MKACTIVITY;
 				// Если метод совпадает с известным методом запроса MKCALENDAR
 				if(::equalsMethod(method, "MKCALENDAR"))
 					// Выводим распознанный метод запроса
-					return http::method_t::MKCALENDAR;
+					return awh::proto::http::method_t::MKCALENDAR;
 			} break;
 			// Методы с длиной имени 11 символов
 			case 11: {
 				// Если метод совпадает с известным методом запроса UNSUBSCRIBE
 				if(::equalsMethod(method, "UNSUBSCRIBE"))
 					// Выводим распознанный метод запроса
-					return http::method_t::UNSUBSCRIBE;
+					return awh::proto::http::method_t::UNSUBSCRIBE;
 			} break;
 		}
 		// Метод не распознан
-		return http::method_t::NONE;
+		return awh::proto::http::method_t::NONE;
 	}
 };
 
@@ -1429,7 +1429,7 @@ namespace {
  * @brief Конструктор
  *
  */
-awh::http::Parser_HTTP::Limits awh::http::Parser_HTTP::Limits::strict() noexcept {
+awh::proto::http::Parser_HTTP::Limits awh::proto::http::Parser_HTTP::Limits::strict() noexcept {
 	// Результат работы функции - строгий набор ограничений
 	Limits result;
 	// Требуем строгого окончания строк CRLF
@@ -1446,7 +1446,7 @@ awh::http::Parser_HTTP::Limits awh::http::Parser_HTTP::Limits::strict() noexcept
  * @brief Конструктор
  *
  */
-awh::http::Parser_HTTP::Limits::Limits() noexcept :
+awh::proto::http::Parser_HTTP::Limits::Limits() noexcept :
  parser_t::limits_t(),
  strictEOL(STRICT_EOL),
  strictSpaces(STRICT_SPACES),
@@ -1459,7 +1459,7 @@ awh::http::Parser_HTTP::Limits::Limits() noexcept :
  * @brief Конструктор
  *
  */
-awh::http::Parser_HTTP::Message::Flags::Flags() noexcept :
+awh::proto::http::Parser_HTTP::Message::Flags::Flags() noexcept :
  chunked(false), upgrade(false),
  complete(false), keepAlive(true),
  expectContinue(false) {}
@@ -1471,7 +1471,7 @@ awh::http::Parser_HTTP::Message::Flags::Flags() noexcept :
  * @return        текущее сообщение
  *
  */
-awh::http::Parser_HTTP::Message & awh::http::Parser_HTTP::Message::operator = (Message && message) noexcept {
+awh::proto::http::Parser_HTTP::Message & awh::proto::http::Parser_HTTP::Message::operator = (Message && message) noexcept {
 	// Если перемещаемое сообщение не является текущим объектом
 	if(this != &message){
 		// Выполняем копирование партиции текущего состояния парсера
@@ -1503,7 +1503,7 @@ awh::http::Parser_HTTP::Message & awh::http::Parser_HTTP::Message::operator = (M
  * @return        текущее сообщение
  *
  */
-awh::http::Parser_HTTP::Message & awh::http::Parser_HTTP::Message::operator = (const Message & message) noexcept {
+awh::proto::http::Parser_HTTP::Message & awh::proto::http::Parser_HTTP::Message::operator = (const Message & message) noexcept {
 	// Если копируемое сообщение не является текущим объектом
 	if(this != &message){
 		// Выполняем копирование партиции текущего состояния парсера
@@ -1527,7 +1527,7 @@ awh::http::Parser_HTTP::Message & awh::http::Parser_HTTP::Message::operator = (c
  * @return        результат сравнения
  *
  */
-bool awh::http::Parser_HTTP::Message::operator == (const Message & message) const noexcept {
+bool awh::proto::http::Parser_HTTP::Message::operator == (const Message & message) const noexcept {
 	// Выполняем сравнение всех параметров сообщения кроме провайдера
 	const bool result = (
 		(this->part == message.part) &&
@@ -1578,7 +1578,7 @@ bool awh::http::Parser_HTTP::Message::operator == (const Message & message) cons
  * @return        результат сравнения
  *
  */
-bool awh::http::Parser_HTTP::Message::operator != (const Message & message) const noexcept {
+bool awh::proto::http::Parser_HTTP::Message::operator != (const Message & message) const noexcept {
 	// Выполняем сравнение всех параметров сообщения
 	return !((* this) == message);
 }
@@ -1588,7 +1588,7 @@ bool awh::http::Parser_HTTP::Message::operator != (const Message & message) cons
  * @param message объект сообщения для перемещения
  *
  */
-awh::http::Parser_HTTP::Message::Message(Message && message) noexcept :
+awh::proto::http::Parser_HTTP::Message::Message(Message && message) noexcept :
  part(message.part),
  phase(message.phase),
  flags(message.flags),
@@ -1600,7 +1600,7 @@ awh::http::Parser_HTTP::Message::Message(Message && message) noexcept :
  * @param message объект сообщения для копирования
  *
  */
-awh::http::Parser_HTTP::Message::Message(const Message & message) noexcept :
+awh::proto::http::Parser_HTTP::Message::Message(const Message & message) noexcept :
  part(message.part),
  phase(message.phase),
  flags(message.flags),
@@ -1610,21 +1610,21 @@ awh::http::Parser_HTTP::Message::Message(const Message & message) noexcept :
  * @brief Конструктор
  *
  */
-awh::http::Parser_HTTP::Message::Message() noexcept :
+awh::proto::http::Parser_HTTP::Message::Message() noexcept :
  part(part_t::NONE), phase(phase_t::NONE), bodySize(-1), provider(nullptr) {}
 
 /**
  * @brief Конструктор
  *
  */
-awh::http::Parser_HTTP::Header::Header() noexcept :
+awh::proto::http::Parser_HTTP::Header::Header() noexcept :
  name{""}, value{""}, chunkExt{""} {}
 
 /**
  * @brief Конструктор
  *
  */
-awh::http::Parser_HTTP::Statistics_Body::Statistics_Body() noexcept :
+awh::proto::http::Parser_HTTP::Statistics_Body::Statistics_Body() noexcept :
  bytes(0), digits(0), chunkSize(0),
  contentLength(0), bytesRemaining(0) {}
 
@@ -1632,14 +1632,14 @@ awh::http::Parser_HTTP::Statistics_Body::Statistics_Body() noexcept :
  * @brief Конструктор
  *
  */
-awh::http::Parser_HTTP::Statistics_Headers::Statistics_Headers() noexcept :
+awh::proto::http::Parser_HTTP::Statistics_Headers::Statistics_Headers() noexcept :
  count(0), bytes(0), lineBytes(0), chunkLineBytes(0) {}
 
 /**
  * @brief Конструктор
  *
  */
-awh::http::Parser_HTTP::Flags::Flags() noexcept :
+awh::proto::http::Parser_HTTP::Flags::Flags() noexcept :
  inTrailers(false), upgradeSeen(false), hostCount(0), leadingBlanks(0),
  connectionClose(false), connectionUpgrade(false),
  contentLengthSeen(false), connectionKeepAlive(false),
@@ -1650,7 +1650,7 @@ awh::http::Parser_HTTP::Flags::Flags() noexcept :
  * @brief Конструктор
  *
  */
-awh::http::Parser_HTTP::Sender::Sender() noexcept :
+awh::proto::http::Parser_HTTP::Sender::Sender() noexcept :
  endSent(false),
  sourceEof(false),
  sourceRunning(false),
@@ -1667,7 +1667,7 @@ awh::http::Parser_HTTP::Sender::Sender() noexcept :
  * @brief Конструктор
  *
  */
-awh::http::Parser_HTTP::Callbacks::Callbacks() noexcept :
+awh::proto::http::Parser_HTTP::Callbacks::Callbacks() noexcept :
  data(nullptr), limit(nullptr), phase(nullptr),
  chunk(nullptr), write(nullptr),
  header(nullptr), provider(nullptr),
@@ -1677,7 +1677,7 @@ awh::http::Parser_HTTP::Callbacks::Callbacks() noexcept :
  * @brief Метод выбора способа кадрирования тела после завершения заголовков
  *
  */
-void awh::http::Parser_HTTP::beginBody() noexcept {
+void awh::proto::http::Parser_HTTP::beginBody() noexcept {
 	// Получаем версию протокола из провайдера заголовков сообщения
 	const version_t version = this->_message.provider->version;
 	/**
@@ -2036,7 +2036,7 @@ void awh::http::Parser_HTTP::beginBody() noexcept {
  * @return результат обработки (false - разбор прерван)
  *
  */
-bool awh::http::Parser_HTTP::commitHeader(const string_view name, string_view value) noexcept {
+bool awh::proto::http::Parser_HTTP::commitHeader(const string_view name, string_view value) noexcept {
 	// Размер значения заголовка до отсечения хвостовых OWS
 	const size_t received = value.size();
 	/**
@@ -2223,7 +2223,7 @@ bool awh::http::Parser_HTTP::commitHeader(const string_view name, string_view va
  * @return     число потреблённых байт либо 0, если быстрый путь неприменим
  *
  */
-size_t awh::http::Parser_HTTP::parseStatusLine(const char * data, const size_t size) noexcept {
+size_t awh::proto::http::Parser_HTTP::parseStatusLine(const char * data, const size_t size) noexcept {
 	// Выполняем поиск окончания стартовой строки
 	const void * found = ::memchr(data, '\n', size);
 	// Если стартовая строка присутствует во входном буфере не целиком
@@ -2324,7 +2324,7 @@ size_t awh::http::Parser_HTTP::parseStatusLine(const char * data, const size_t s
  * @return     число потреблённых байт либо 0, если быстрый путь неприменим
  *
  */
-size_t awh::http::Parser_HTTP::parseHeaderLine(const char * data, const size_t size) noexcept {
+size_t awh::proto::http::Parser_HTTP::parseHeaderLine(const char * data, const size_t size) noexcept {
 	// Выполняем поиск окончания строки заголовка
 	const void * found = ::memchr(data, '\n', size);
 	// Если строка заголовка присутствует во входном буфере не целиком
@@ -2430,7 +2430,7 @@ size_t awh::http::Parser_HTTP::parseHeaderLine(const char * data, const size_t s
  * @return результат обработки (false - разбор прерван)
  *
  */
-bool awh::http::Parser_HTTP::commitStartLine() noexcept {
+bool awh::proto::http::Parser_HTTP::commitStartLine() noexcept {
 	// Переходим к разбору заголовков
 	this->_state = static_cast <uint8_t> (state_t::S_HEADER_START);
 	// Продолжаем разбор (провайдер отдаётся по завершению блока заголовков, как END_HEADERS у HTTP/2)
@@ -2440,7 +2440,7 @@ bool awh::http::Parser_HTTP::commitStartLine() noexcept {
  * @brief Метод завершения разбора всего сообщения
  *
  */
-void awh::http::Parser_HTTP::completeMessage() noexcept {
+void awh::proto::http::Parser_HTTP::completeMessage() noexcept {
 	// Сбрасываем партицию текущего состояния парсера
 	this->_message.part = part_t::NONE;
 	// Устанавливаем фазу окончания разбора сообщения
@@ -2460,7 +2460,7 @@ void awh::http::Parser_HTTP::completeMessage() noexcept {
  * @brief Метод завершения разбора строки размера чанка
  *
  */
-void awh::http::Parser_HTTP::chunkSizeComplete() noexcept {
+void awh::proto::http::Parser_HTTP::chunkSizeComplete() noexcept {
 	// Если в размере чанка не было ни одной hex-цифры
 	if(this->_statsBody.digits == 0){
 		// Фиксируем ошибку некорректного размера чанка
@@ -2526,7 +2526,7 @@ void awh::http::Parser_HTTP::chunkSizeComplete() noexcept {
  * @return результат проверки
  *
  */
-bool awh::http::Parser_HTTP::responseHasNoBody() const noexcept {
+bool awh::proto::http::Parser_HTTP::responseHasNoBody() const noexcept {
 	// Получаем статус-код ответа сервера
 	const uint16_t code = static_cast <const response_t *> (this->_message.provider.get())->code;
 	// Ответ на запрос методом HEAD тела не имеет (даже при наличии Content-Length)
@@ -2554,7 +2554,7 @@ bool awh::http::Parser_HTTP::responseHasNoBody() const noexcept {
  * @param error код ошибки разбора
  *
  */
-void awh::http::Parser_HTTP::fail(const error_t error) noexcept {
+void awh::proto::http::Parser_HTTP::fail(const error_t error) noexcept {
 	// Фиксируем код ошибки разбора
 	this->_error = error;
 	// Устанавливаем итоговый статус разбора
@@ -2580,7 +2580,7 @@ void awh::http::Parser_HTTP::fail(const error_t error) noexcept {
  *          буфере до выборки через pending()/consumePending().
  *
  */
-void awh::http::Parser_HTTP::flush() noexcept {
+void awh::proto::http::Parser_HTTP::flush() noexcept {
 	// Если функция обратного вызова записи не установлена - работаем в pull-модели
 	if(this->_callbacks.write == nullptr)
 		// Выходим из метода
@@ -2652,7 +2652,7 @@ void awh::http::Parser_HTTP::flush() noexcept {
  * @return объём не отправленных исходящих байтов
  *
  */
-size_t awh::http::Parser_HTTP::outputPending() const noexcept {
+size_t awh::proto::http::Parser_HTTP::outputPending() const noexcept {
 	// Выводим объём ещё не отданных исходящих байтов
 	return this->_sender.output.size();
 }
@@ -2665,7 +2665,7 @@ size_t awh::http::Parser_HTTP::outputPending() const noexcept {
  * @return число полученных от источника байт тела
  *
  */
-size_t awh::http::Parser_HTTP::refillFromSource() noexcept {
+size_t awh::proto::http::Parser_HTTP::refillFromSource() noexcept {
 	// Результат работы функции - число полученных от источника байт тела
 	size_t result = 0;
 	// Если источник данных не задан либо его тело уже закончилось - дозагружать нечего
@@ -2862,7 +2862,7 @@ size_t awh::http::Parser_HTTP::refillFromSource() noexcept {
  *          досылка происходит по мере выборки consumePending().
  *
  */
-void awh::http::Parser_HTTP::pumpSource() noexcept {
+void awh::proto::http::Parser_HTTP::pumpSource() noexcept {
 	// Если сообщение не находится в фазе отправки тела - качать нечего
 	if(!this->_sender.headersSent || this->_sender.endSent)
 		// Выходим из метода
@@ -2909,7 +2909,7 @@ void awh::http::Parser_HTTP::pumpSource() noexcept {
  * @return признак незавершённой отправки тела
  *
  */
-bool awh::http::Parser_HTTP::sourcePending() const noexcept {
+bool awh::proto::http::Parser_HTTP::sourcePending() const noexcept {
 	// Если источник данных не назначен либо его тело исчерпано - отправка завершена
 	if((this->_sender.source == nullptr) || this->_sender.sourceEof)
 		// Выводим признак завершённой отправки тела
@@ -2937,7 +2937,7 @@ bool awh::http::Parser_HTTP::sourcePending() const noexcept {
  * @return признак того, что тело источника ещё не исчерпано
  *
  */
-bool awh::http::Parser_HTTP::resumeSource() noexcept {
+bool awh::proto::http::Parser_HTTP::resumeSource() noexcept {
 	// Если отправка тела из источника уже завершена - продолжать нечего
 	if(!this->sourcePending())
 		// Выводим признак завершения отправки тела
@@ -2953,7 +2953,7 @@ bool awh::http::Parser_HTTP::resumeSource() noexcept {
  * @param size максимальный объём тела, выкачиваемый за одну прокачку
  *
  */
-void awh::http::Parser_HTTP::pumpLimit(const uint64_t size) noexcept {
+void awh::proto::http::Parser_HTTP::pumpLimit(const uint64_t size) noexcept {
 	// Устанавливаем объём одной прокачки (нулевое значение сняло бы ограничение целиком)
 	this->_sender.pumpLimit = ((size > 0) ? size : SOURCE_PUMP_LIMIT);
 }
@@ -2961,7 +2961,7 @@ void awh::http::Parser_HTTP::pumpLimit(const uint64_t size) noexcept {
  * @brief Метод сигнализации о готовности принимать данные (один раз на провал буфера)
  *
  */
-void awh::http::Parser_HTTP::maybeNotifyWritable() noexcept {
+void awh::proto::http::Parser_HTTP::maybeNotifyWritable() noexcept {
 	// Сигнал отдаём только для push-модели (sendData), не для pull-источника данных
 	if((this->_sender.source != nullptr) || (this->_callbacks.writable == nullptr))
 		// Выходим из метода
@@ -2982,7 +2982,7 @@ void awh::http::Parser_HTTP::maybeNotifyWritable() noexcept {
  * @brief Метод завершения тела исходящего сообщения (финализация кадрирования)
  *
  */
-void awh::http::Parser_HTTP::finishBody() noexcept {
+void awh::proto::http::Parser_HTTP::finishBody() noexcept {
 	// Если тело кадрируется chunked - завершаем его последним (нулевым) чанком
 	if(this->_sender.framing == sender_t::framing_t::CHUNKED)
 		// Дописываем последний чанк и пустой блок трейлеров
@@ -2997,7 +2997,7 @@ void awh::http::Parser_HTTP::finishBody() noexcept {
  * @param size   размер данных тела
  *
  */
-void awh::http::Parser_HTTP::frameBody(const void * buffer, const size_t size) noexcept {
+void awh::proto::http::Parser_HTTP::frameBody(const void * buffer, const size_t size) noexcept {
 	// Если данных для кадрирования нет
 	if(size == 0)
 		// Выходим из метода
@@ -3035,7 +3035,7 @@ void awh::http::Parser_HTTP::frameBody(const void * buffer, const size_t size) n
  * @param limit    разрешённый лимит тела сообщения
  *
  */
-void awh::http::Parser_HTTP::fireLimit(const uint64_t id, const uint64_t received, const uint64_t limit) noexcept {
+void awh::proto::http::Parser_HTTP::fireLimit(const uint64_t id, const uint64_t received, const uint64_t limit) noexcept {
 	// Если функция обратного вызова не установлена - выходим
 	if(this->_callbacks.limit == nullptr)
 		// Выходим из метода
@@ -3073,7 +3073,7 @@ void awh::http::Parser_HTTP::fireLimit(const uint64_t id, const uint64_t receive
  * @return      результат обработки (false - разбор прерван)
  *
  */
-bool awh::http::Parser_HTTP::firePhase(const phase_t phase, const part_t part) noexcept {
+bool awh::proto::http::Parser_HTTP::firePhase(const phase_t phase, const part_t part) noexcept {
 	// Если функция обратного вызова установлена
 	if(this->_callbacks.phase != nullptr){
 		/**
@@ -3135,7 +3135,7 @@ bool awh::http::Parser_HTTP::firePhase(const phase_t phase, const part_t part) n
  * @return      результат обработки (false - разбор прерван)
  *
  */
-bool awh::http::Parser_HTTP::fireChunk(const phase_t phase, const uint64_t size) noexcept {
+bool awh::proto::http::Parser_HTTP::fireChunk(const phase_t phase, const uint64_t size) noexcept {
 	// Если функция обратного вызова установлена
 	if(this->_callbacks.chunk != nullptr){
 		/**
@@ -3197,7 +3197,7 @@ bool awh::http::Parser_HTTP::fireChunk(const phase_t phase, const uint64_t size)
  * @return          результат обработки (false - разбор прерван с ошибкой ABORTED)
  *
  */
-bool awh::http::Parser_HTTP::fireProvider(const provider_t * provider, const bool endStream) noexcept {
+bool awh::proto::http::Parser_HTTP::fireProvider(const provider_t * provider, const bool endStream) noexcept {
 	// Если функция обратного вызова установлена
 	if(this->_callbacks.provider != nullptr){
 		/**
@@ -3258,7 +3258,7 @@ bool awh::http::Parser_HTTP::fireProvider(const provider_t * provider, const boo
  * @param end   конец значения заголовка
  *
  */
-void awh::http::Parser_HTTP::applyConnection(const char * begin, const char * end) noexcept {
+void awh::proto::http::Parser_HTTP::applyConnection(const char * begin, const char * end) noexcept {
 	// Указатель на текущую позицию разбора
 	const char * current = begin;
 	/**
@@ -3323,7 +3323,7 @@ void awh::http::Parser_HTTP::applyConnection(const char * begin, const char * en
  * @return      результат интерпретации
  *
  */
-bool awh::http::Parser_HTTP::applyHost(const char * begin, const char * end) noexcept {
+bool awh::proto::http::Parser_HTTP::applyHost(const char * begin, const char * end) noexcept {
 	// Указатели на границы значения заголовка
 	const char * hb = begin;
 	// Указатель на конец значения заголовка
@@ -3368,7 +3368,7 @@ bool awh::http::Parser_HTTP::applyHost(const char * begin, const char * end) noe
  * @return      результат сверки
  *
  */
-bool awh::http::Parser_HTTP::checkTargetHost(const char * begin, const char * end) noexcept {
+bool awh::proto::http::Parser_HTTP::checkTargetHost(const char * begin, const char * end) noexcept {
 	// Если объект провайдера сообщения ещё не сформирован - сверять не с чем
 	if(this->_message.provider == nullptr)
 		// Выводим результат сверки
@@ -3395,7 +3395,7 @@ bool awh::http::Parser_HTTP::checkTargetHost(const char * begin, const char * en
  * @param end   конец значения заголовка
  *
  */
-void awh::http::Parser_HTTP::applyExpect(const char * begin, const char * end) noexcept {
+void awh::proto::http::Parser_HTTP::applyExpect(const char * begin, const char * end) noexcept {
 	// Указатель на текущую позицию разбора
 	const char * current = begin;
 	/**
@@ -3434,7 +3434,7 @@ void awh::http::Parser_HTTP::applyExpect(const char * begin, const char * end) n
  * @return      результат интерпретации
  *
  */
-bool awh::http::Parser_HTTP::applyContentLength(const char * begin, const char * end) noexcept {
+bool awh::proto::http::Parser_HTTP::applyContentLength(const char * begin, const char * end) noexcept {
 	// Первое полученное значение
 	uint64_t first = 0;
 	// Флаг получения первого значения
@@ -3512,7 +3512,7 @@ bool awh::http::Parser_HTTP::applyContentLength(const char * begin, const char *
  * @param end   конец значения заголовка
  *
  */
-void awh::http::Parser_HTTP::applyTransferEncoding(const char * begin, const char * end) noexcept {
+void awh::proto::http::Parser_HTTP::applyTransferEncoding(const char * begin, const char * end) noexcept {
 	// Помечаем что заголовок Transfer-Encoding получен
 	this->_flags.transferEncodingSeen = true;
 	/**
@@ -3582,7 +3582,7 @@ void awh::http::Parser_HTTP::applyTransferEncoding(const char * begin, const cha
  *          к значениям по умолчанию и удаляет установленные функции обратного вызова.
  *
  */
-void awh::http::Parser_HTTP::clear() noexcept {
+void awh::proto::http::Parser_HTTP::clear() noexcept {
 	/**
 	 * Если pull-источник исполняется прямо сейчас - полная очистка недопустима
 	 *
@@ -3626,7 +3626,7 @@ void awh::http::Parser_HTTP::clear() noexcept {
  *          не пересоздаётся, а очищается (переиспользуется выделенная память).
  *
  */
-void awh::http::Parser_HTTP::reset() noexcept {
+void awh::proto::http::Parser_HTTP::reset() noexcept {
 	// Выполняем сброс состояния базового парсера (итоговый статус разбора)
 	parser_t::reset();
 	// Сбрасываем размер тела сообщения
@@ -3743,7 +3743,7 @@ void awh::http::Parser_HTTP::reset() noexcept {
  * @param method метод запроса клиента
  *
  */
-void awh::http::Parser_HTTP::method(const method_t method) noexcept {
+void awh::proto::http::Parser_HTTP::method(const method_t method) noexcept {
 	// Устанавливаем метод запроса, которому соответствует ожидаемый ответ
 	this->_method = method;
 }
@@ -3753,7 +3753,7 @@ void awh::http::Parser_HTTP::method(const method_t method) noexcept {
  * @return протокол работы парсера
  *
  */
-awh::http::proto_t awh::http::Parser_HTTP::proto() const noexcept {
+awh::proto::http::proto_t awh::proto::http::Parser_HTTP::proto() const noexcept {
 	// Выводим протокол работы парсера
 	return this->_proto;
 }
@@ -3763,7 +3763,7 @@ awh::http::proto_t awh::http::Parser_HTTP::proto() const noexcept {
  * @param proto протокол работы парсера
  *
  */
-void awh::http::Parser_HTTP::proto(const proto_t proto) noexcept {
+void awh::proto::http::Parser_HTTP::proto(const proto_t proto) noexcept {
 	/**
 	 * Определяем принадлежность указанного протокола к семейству HTTP/1.x
 	 */
@@ -3795,7 +3795,7 @@ void awh::http::Parser_HTTP::proto(const proto_t proto) noexcept {
  * @return копия объекта парсера
  *
  */
-unique_ptr <awh::http::parser_t> awh::http::Parser_HTTP::clone() const noexcept {
+unique_ptr <awh::proto::http::parser_t> awh::proto::http::Parser_HTTP::clone() const noexcept {
 	// Результат работы функции - копия объекта парсера
 	unique_ptr <parser_t> result = nullptr;
 	/**
@@ -3867,7 +3867,7 @@ unique_ptr <awh::http::parser_t> awh::http::Parser_HTTP::clone() const noexcept 
  *            с Content-Length) - фиксируется ошибка PREMATURE_EOF (обрыв соединения).
  *
  */
-void awh::http::Parser_HTTP::eof() noexcept {
+void awh::proto::http::Parser_HTTP::eof() noexcept {
 	// Если ранее зафиксирована ошибка разбора - ничего не делаем
 	if(this->_error != error_t::NONE)
 		// Выходим из метода
@@ -3921,7 +3921,7 @@ void awh::http::Parser_HTTP::eof() noexcept {
  * @return       количество обработанных байт данных
  *
  */
-size_t awh::http::Parser_HTTP::parse(const void * buffer, const size_t size) noexcept {
+size_t awh::proto::http::Parser_HTTP::parse(const void * buffer, const size_t size) noexcept {
 	// Если ранее зафиксирована ошибка разбора
 	if(this->_error != error_t::NONE){
 		// Устанавливаем итоговый статус разбора
@@ -5919,7 +5919,7 @@ size_t awh::http::Parser_HTTP::parse(const void * buffer, const size_t size) noe
  * @return код ошибки
  *
  */
-awh::http::Parser_HTTP::error_t awh::http::Parser_HTTP::error() const noexcept {
+awh::proto::http::Parser_HTTP::error_t awh::proto::http::Parser_HTTP::error() const noexcept {
 	// Выводим код ошибки разбора
 	return this->_error;
 }
@@ -5929,7 +5929,7 @@ awh::http::Parser_HTTP::error_t awh::http::Parser_HTTP::error() const noexcept {
  * @return название текущей ошибки разбора
  *
  */
-string_view awh::http::Parser_HTTP::errorName() const noexcept {
+string_view awh::proto::http::Parser_HTTP::errorName() const noexcept {
 	// Выводим название текущего кода ошибки разбора
 	return errorName(this->_error);
 }
@@ -5940,7 +5940,7 @@ string_view awh::http::Parser_HTTP::errorName() const noexcept {
  * @return      название кода ошибки
  *
  */
-string_view awh::http::Parser_HTTP::errorName(const error_t error) noexcept {
+string_view awh::proto::http::Parser_HTTP::errorName(const error_t error) noexcept {
 	/**
 	 * В зависимости от кода ошибки разбора, выводим соответствующее название
 	 */
@@ -6043,7 +6043,7 @@ string_view awh::http::Parser_HTTP::errorName(const error_t error) noexcept {
  * @return лимиты безопасности
  *
  */
-const awh::http::Parser_HTTP::limits_t & awh::http::Parser_HTTP::limits() const noexcept {
+const awh::proto::http::Parser_HTTP::limits_t & awh::proto::http::Parser_HTTP::limits() const noexcept {
 	// Выводим настроенные лимиты безопасности
 	return this->_limits;
 }
@@ -6053,7 +6053,7 @@ const awh::http::Parser_HTTP::limits_t & awh::http::Parser_HTTP::limits() const 
  * @param limits лимиты безопасности
  *
  */
-void awh::http::Parser_HTTP::limits(const limits_t & limits) noexcept {
+void awh::proto::http::Parser_HTTP::limits(const limits_t & limits) noexcept {
 	// Устанавливаем новые лимиты безопасности
 	this->_limits = limits;
 }
@@ -6063,7 +6063,7 @@ void awh::http::Parser_HTTP::limits(const limits_t & limits) noexcept {
  * @return разобранное сообщение
  *
  */
-const awh::http::Parser_HTTP::message_t & awh::http::Parser_HTTP::message() const noexcept {
+const awh::proto::http::Parser_HTTP::message_t & awh::proto::http::Parser_HTTP::message() const noexcept {
 	// Выводим результат разбора сообщения
 	return this->_message;
 }
@@ -6074,7 +6074,7 @@ const awh::http::Parser_HTTP::message_t & awh::http::Parser_HTTP::message() cons
  * @return        результат проверки
  *
  */
-bool awh::http::Parser_HTTP::checkOutgoingFields(const headers_t & headers) const noexcept {
+bool awh::proto::http::Parser_HTTP::checkOutgoingFields(const headers_t & headers) const noexcept {
 	/**
 	 * Выполняем перебор всех полей контейнера
 	 */
@@ -6114,7 +6114,7 @@ bool awh::http::Parser_HTTP::checkOutgoingFields(const headers_t & headers) cons
  * @return        результат проверки
  *
  */
-bool awh::http::Parser_HTTP::checkOutgoingStartLine(const headers_t & headers) const noexcept {
+bool awh::proto::http::Parser_HTTP::checkOutgoingStartLine(const headers_t & headers) const noexcept {
 	// Получаем объект провайдера контейнера заголовков
 	const provider_t * provider = headers.provider();
 	// Если объект провайдера не установлен - стартовую строку формировать не из чего
@@ -6135,7 +6135,7 @@ bool awh::http::Parser_HTTP::checkOutgoingStartLine(const headers_t & headers) c
 			 * и оно проверяется наравне с полями: пробел внутри него добавил бы
 			 * стартовой строке лишний разделитель
 			 */
-			if(!::isSendableName(awh::http::methodName(request))){
+			if(!::isSendableName(awh::proto::http::methodName(request))){
 				// Записываем сообщение о непригодном методе запроса в лог
 				awh::log::print(
 					"HTTP/1.x outgoing request method is empty or is not a valid token: message dropped",
@@ -6297,7 +6297,7 @@ bool awh::http::Parser_HTTP::checkOutgoingStartLine(const headers_t & headers) c
  *          для него используется reset().
  *
  */
-void awh::http::Parser_HTTP::resetSender() noexcept {
+void awh::proto::http::Parser_HTTP::resetSender() noexcept {
 	/**
 	 * Если предыдущее сообщение не завершено - подготовка к следующему недопустима
 	 *
@@ -6350,7 +6350,7 @@ void awh::http::Parser_HTTP::resetSender() noexcept {
  * @param source pull-источник данных тела
  *
  */
-void awh::http::Parser_HTTP::dataSource(data_source_callback_t source) noexcept {
+void awh::proto::http::Parser_HTTP::dataSource(data_source_callback_t source) noexcept {
 	/**
 	 * Если источник исполняется прямо сейчас - назначать новый недопустимо
 	 *
@@ -6389,7 +6389,7 @@ void awh::http::Parser_HTTP::dataSource(data_source_callback_t source) noexcept 
  * @param low  порог сигнала writable (low-water)
  *
  */
-void awh::http::Parser_HTTP::sendWaterMarks(const size_t high, const size_t low) noexcept {
+void awh::proto::http::Parser_HTTP::sendWaterMarks(const size_t high, const size_t low) noexcept {
 	// Устанавливаем порог сигнала writable
 	this->_sender.lowWater = low;
 	// Устанавливаем ёмкость выходного буфера отправки (не меньше порога сигнала writable)
@@ -6434,7 +6434,7 @@ void awh::http::Parser_HTTP::sendWaterMarks(const size_t high, const size_t low)
  * @param endStream флаг завершения сообщения (тела не будет)
  *
  */
-void awh::http::Parser_HTTP::sendHeaders(const headers_t & headers, const bool endStream) noexcept {
+void awh::proto::http::Parser_HTTP::sendHeaders(const headers_t & headers, const bool endStream) noexcept {
 	/**
 	 * Выполняем отлов ошибок
 	 */
@@ -7036,7 +7036,7 @@ void awh::http::Parser_HTTP::sendHeaders(const headers_t & headers, const bool e
  * @return          число принятых байт (0..size)
  *
  */
-size_t awh::http::Parser_HTTP::sendData(const void * buffer, const size_t size, const bool endStream) noexcept {
+size_t awh::proto::http::Parser_HTTP::sendData(const void * buffer, const size_t size, const bool endStream) noexcept {
 	// Результат работы функции - число принятых байт
 	size_t result = 0;
 	// Если заголовки ещё не отправлены либо сообщение уже завершено - тело не принимается
@@ -7159,7 +7159,7 @@ size_t awh::http::Parser_HTTP::sendData(const void * buffer, const size_t size, 
  * @return ещё не отправленные исходящие байты (zero-copy view во внутренний буфер)
  *
  */
-string_view awh::http::Parser_HTTP::pending() const noexcept {
+string_view awh::proto::http::Parser_HTTP::pending() const noexcept {
 	// Если ещё не отправленных исходящих байтов нет
 	if(this->_sender.output.empty())
 		// Выводим пустое представление
@@ -7173,7 +7173,7 @@ string_view awh::http::Parser_HTTP::pending() const noexcept {
  * @param size число отправленных байт
  *
  */
-void awh::http::Parser_HTTP::consumePending(const size_t size) noexcept {
+void awh::proto::http::Parser_HTTP::consumePending(const size_t size) noexcept {
 	/**
 	 * Освобождаем отданные байты: смартбуфер сдвигает начало полезных данных, а
 	 * физическую компактизацию выполняет сам при нехватке места в хвосте
@@ -7192,7 +7192,7 @@ void awh::http::Parser_HTTP::consumePending(const size_t size) noexcept {
  * @param callback функция обратного вызова для обработки фрагмента тела сообщения
  *
  */
-void awh::http::Parser_HTTP::on(data_callback_t callback) noexcept {
+void awh::proto::http::Parser_HTTP::on(data_callback_t callback) noexcept {
 	// Устанавливаем функцию обратного вызова для обработки фрагмента тела сообщения
 	this->_callbacks.data = ::move(callback);
 }
@@ -7202,7 +7202,7 @@ void awh::http::Parser_HTTP::on(data_callback_t callback) noexcept {
  * @param callback функция обратного вызова превышения лимита тела сообщения
  *
  */
-void awh::http::Parser_HTTP::on(limit_callback_t callback) noexcept {
+void awh::proto::http::Parser_HTTP::on(limit_callback_t callback) noexcept {
 	// Устанавливаем функцию обратного вызова превышения лимита тела сообщения
 	this->_callbacks.limit = ::move(callback);
 }
@@ -7212,7 +7212,7 @@ void awh::http::Parser_HTTP::on(limit_callback_t callback) noexcept {
  * @param callback функция обратного вызова для обработки фазы разбора HTTP-сообщения
  *
  */
-void awh::http::Parser_HTTP::on(phase_callback_t callback) noexcept {
+void awh::proto::http::Parser_HTTP::on(phase_callback_t callback) noexcept {
 	// Устанавливаем функцию обратного вызова для обработки фазы разбора HTTP-сообщения
 	this->_callbacks.phase = ::move(callback);
 }
@@ -7222,7 +7222,7 @@ void awh::http::Parser_HTTP::on(phase_callback_t callback) noexcept {
  * @param callback функция обратного вызова для обработки границ чанков
  *
  */
-void awh::http::Parser_HTTP::on(chunk_callback_t callback) noexcept {
+void awh::proto::http::Parser_HTTP::on(chunk_callback_t callback) noexcept {
 	// Устанавливаем функцию обратного вызова для обработки границ чанков
 	this->_callbacks.chunk = ::move(callback);
 }
@@ -7232,7 +7232,7 @@ void awh::http::Parser_HTTP::on(chunk_callback_t callback) noexcept {
  * @param callback функция обратного вызова записи исходящих байтов в сеть
  *
  */
-void awh::http::Parser_HTTP::on(write_callback_t callback) noexcept {
+void awh::proto::http::Parser_HTTP::on(write_callback_t callback) noexcept {
 	// Устанавливаем функцию обратного вызова записи исходящих байтов в сеть
 	this->_callbacks.write = ::move(callback);
 	// Передаём накопленные исходящие байты сетевому слою
@@ -7244,7 +7244,7 @@ void awh::http::Parser_HTTP::on(write_callback_t callback) noexcept {
  * @param callback функция обратного вызова для обработки заголовков или трейлеров сообщения
  *
  */
-void awh::http::Parser_HTTP::on(header_callback_t callback) noexcept {
+void awh::proto::http::Parser_HTTP::on(header_callback_t callback) noexcept {
 	// Устанавливаем функцию обратного вызова для обработки заголовков или трейлеров сообщения
 	this->_callbacks.header = ::move(callback);
 }
@@ -7254,7 +7254,7 @@ void awh::http::Parser_HTTP::on(header_callback_t callback) noexcept {
  * @param callback функция обратного вызова для обработки провайдера заголовков сообщения
  *
  */
-void awh::http::Parser_HTTP::on(provider_callback_t callback) noexcept {
+void awh::proto::http::Parser_HTTP::on(provider_callback_t callback) noexcept {
 	// Устанавливаем функцию обратного вызова для обработки провайдера заголовков сообщения
 	this->_callbacks.provider = ::move(callback);
 }
@@ -7264,7 +7264,7 @@ void awh::http::Parser_HTTP::on(provider_callback_t callback) noexcept {
  * @param callback функция обратного вызова о готовности принимать данные тела
  *
  */
-void awh::http::Parser_HTTP::on(writable_callback_t callback) noexcept {
+void awh::proto::http::Parser_HTTP::on(writable_callback_t callback) noexcept {
 	// Устанавливаем функцию обратного вызова о готовности принимать данные тела
 	this->_callbacks.writable = ::move(callback);
 }
@@ -7274,7 +7274,7 @@ void awh::http::Parser_HTTP::on(writable_callback_t callback) noexcept {
  * @param direct направление трафика (запрос/ответ)
  *
  */
-awh::http::Parser_HTTP::Parser_HTTP(const direct_t direct) noexcept :
+awh::proto::http::Parser_HTTP::Parser_HTTP(const direct_t direct) noexcept :
  parser_t(direct), _error(error_t::NONE), _recycled(false),
  _state(static_cast <uint8_t> (S_START)), _method(method_t::NONE), _proto(proto_t::HTTP1) {
 	// Согласуем лимит памяти смартбуферов с порогами выходного буфера по умолчанию
@@ -7284,12 +7284,12 @@ awh::http::Parser_HTTP::Parser_HTTP(const direct_t direct) noexcept :
 	 */
 	switch(static_cast <uint8_t> (direct)){
 		// Если передан запрос клиента
-		case static_cast <uint8_t> (http::direct_t::REQUEST):
+		case static_cast <uint8_t> (awh::proto::http::direct_t::REQUEST):
 			// Формируем объект провайдера заголовков запроса клиента
 			this->_message.provider = make_unique <request_t> ();
 		break;
 		// Если передан ответ сервера
-		case static_cast <uint8_t> (http::direct_t::RESPONSE):
+		case static_cast <uint8_t> (awh::proto::http::direct_t::RESPONSE):
 			// Формируем объект провайдера заголовков ответа сервера
 			this->_message.provider = make_unique <response_t> ();
 		break;
@@ -7299,4 +7299,4 @@ awh::http::Parser_HTTP::Parser_HTTP(const direct_t direct) noexcept :
  * @brief Деструктор
  *
  */
-awh::http::Parser_HTTP::~Parser_HTTP() noexcept {}
+awh::proto::http::Parser_HTTP::~Parser_HTTP() noexcept {}

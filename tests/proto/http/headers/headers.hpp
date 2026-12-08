@@ -35,7 +35,7 @@
 class HeadersFixture : public testing::Test {
 	protected:
 		// Объект контейнера HTTP-заголовков
-		std::unique_ptr <awh::http::headers_t> _headers;
+		std::unique_ptr <awh::proto::http::headers_t> _headers;
 	public:
 		/**
 		 * @brief Метод настройки тестового окружения
@@ -56,5 +56,5 @@ class HeadersFixture : public testing::Test {
 		 * @return      сформированный объект HTTP-заголовка
 		 *
 		 */
-		awh::http::headers_t::header_t header(const std::string & name, const std::string & value) const noexcept;
+		awh::proto::http::headers_t::header_t header(const std::string & name, const std::string & value) const noexcept;
 };

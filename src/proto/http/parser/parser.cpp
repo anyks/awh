@@ -33,7 +33,7 @@ using namespace std;
  * @brief Конструктор
  *
  */
-awh::http::Parser::Limits::Limits() noexcept :
+awh::proto::http::Parser::Limits::Limits() noexcept :
  maxHeaderName(MAX_HEADER_NAME),
  maxHeaderValue(MAX_HEADER_VALUE),
  maxHeaderCount(MAX_HEADER_COUNT),
@@ -46,7 +46,7 @@ awh::http::Parser::Limits::Limits() noexcept :
  * @return итоговый статус разбора
  *
  */
-awh::http::Parser::status_t awh::http::Parser::status() const noexcept {
+awh::proto::http::Parser::status_t awh::proto::http::Parser::status() const noexcept {
 	// Выводим итоговый статус разбора
 	return this->_status;
 }
@@ -58,7 +58,7 @@ awh::http::Parser::status_t awh::http::Parser::status() const noexcept {
  *          по умолчанию — детали определяются классом-наследником
  *
  */
-void awh::http::Parser::clear() noexcept {
+void awh::proto::http::Parser::clear() noexcept {
 	// Выполняем сброс состояния разбора
 	this->reset();
 }
@@ -71,7 +71,7 @@ void awh::http::Parser::clear() noexcept {
  *          для мультиплексируемых протоколов — полный сброс соединения
  *
  */
-void awh::http::Parser::reset() noexcept {
+void awh::proto::http::Parser::reset() noexcept {
 	// Сбрасываем итоговый статус разбора
 	this->_status = status_t::NONE;
 }
@@ -81,10 +81,10 @@ void awh::http::Parser::reset() noexcept {
  * @param direct направление потока данных
  *
  */
-awh::http::Parser::Parser(const direct_t direct) noexcept :
+awh::proto::http::Parser::Parser(const direct_t direct) noexcept :
  _status(status_t::NONE), _direct(direct) {}
 /**
  * @brief Деструктор
  *
  */
-awh::http::Parser::~Parser() noexcept {}
+awh::proto::http::Parser::~Parser() noexcept {}

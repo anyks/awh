@@ -43,9 +43,9 @@ void HttpProxyFixture::TearDown() {}
  * @return сформированный объект клиента HTTP-прокси
  *
  */
-std::unique_ptr <awh::http::proxy::client_t> HttpProxyFixture::make() const noexcept {
+std::unique_ptr <awh::proto::http::proxy::client_t> HttpProxyFixture::make() const noexcept {
 	// Создаём и возвращаем объект клиента HTTP-прокси
-	return std::make_unique <awh::http::proxy::client_t> ();
+	return std::make_unique <awh::proto::http::proxy::client_t> ();
 }
 
 /**
@@ -55,16 +55,16 @@ std::unique_ptr <awh::http::proxy::client_t> HttpProxyFixture::make() const noex
  * @param events объект сборщика событий
  *
  */
-void HttpProxyFixture::attach(awh::http::proxy::client_t & proxy, events_t & events) const noexcept {
+void HttpProxyFixture::attach(awh::proto::http::proxy::client_t & proxy, events_t & events) const noexcept {
 	// Подписываем сборщик событий на обработку тела ответа прокси
-	proxy.on(awh::http::parser_http_t::data_callback_t([&events](const uint32_t, const void * buffer, const size_t size, const bool) noexcept -> bool {
+	proxy.on(awh::proto::http::parser_http_t::data_callback_t([&events](const uint32_t, const void * buffer, const size_t size, const bool) noexcept -> bool {
 		// Собираем фрагмент тела ответа прокси
 		events.body.append(static_cast <const char *> (buffer), size);
 		// Продолжаем разбор
 		return true;
 	}));
 	// Подписываем сборщик событий на готовность головы ответа прокси
-	proxy.on(awh::http::proxy::client_t::response_callback_t([&events](const uint16_t code, const std::vector <std::pair <std::string, std::string>> & headers) noexcept {
+	proxy.on(awh::proto::http::proxy::client_t::response_callback_t([&events](const uint16_t code, const std::vector <std::pair <std::string, std::string>> & headers) noexcept {
 		// Помечаем что голова ответа выдана
 		events.headFired = true;
 		// Сохраняем код состояния ответа прокси
@@ -73,7 +73,7 @@ void HttpProxyFixture::attach(awh::http::proxy::client_t & proxy, events_t & eve
 		events.headers = headers;
 	}));
 	// Подписываем сборщик событий на готовность трейлеров ответа прокси
-	proxy.on(awh::http::proxy::client_t::trailer_callback_t([&events](const std::vector <std::pair <std::string, std::string>> & trailers) noexcept {
+	proxy.on(awh::proto::http::proxy::client_t::trailer_callback_t([&events](const std::vector <std::pair <std::string, std::string>> & trailers) noexcept {
 		// Сохраняем трейлеры ответа прокси
 		events.trailers = trailers;
 	}));
@@ -87,7 +87,7 @@ void HttpProxyFixture::attach(awh::http::proxy::client_t & proxy, events_t & eve
  * @param port порт целевого хоста
  *
  */
-void HttpProxyFixture::host(awh::http::proxy::client_t::ctx_t & ctx, const std::string & addr, const uint16_t port) const noexcept {
+void HttpProxyFixture::host(awh::proto::http::proxy::client_t::ctx_t & ctx, const std::string & addr, const uint16_t port) const noexcept {
 	// Объект сетевых адресов для распознавания адреса хоста
 	awh::net_addr_t parser;
 	// Если адрес распознан как IP-адрес
@@ -121,7 +121,7 @@ void HttpProxyFixture::host(awh::http::proxy::client_t::ctx_t & ctx, const std::
  * @return      сформированный запрос к прокси (пустая строка, если запрос не собран)
  *
  */
-std::string HttpProxyFixture::request(awh::http::proxy::client_t & proxy, awh::http::proxy::client_t::ctx_t & ctx) const noexcept {
+std::string HttpProxyFixture::request(awh::proto::http::proxy::client_t & proxy, awh::proto::http::proxy::client_t::ctx_t & ctx) const noexcept {
 	// Буфер сформированного запроса
 	uint8_t * buffer = nullptr;
 	// Размер сформированного запроса

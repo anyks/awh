@@ -2464,7 +2464,7 @@ void awh::unit::Portmap::prepare() noexcept {
 	 *       приходит кусками, и собрать его иначе неоткуда
 	 *
 	 */
-	this->_parser.on(http::parser_http_t::data_callback_t([this](const uint32_t, const void * data, const size_t size, const bool) noexcept -> bool {
+	this->_parser.on(awh::proto::http::parser_http_t::data_callback_t([this](const uint32_t, const void * data, const size_t size, const bool) noexcept -> bool {
 		// Выполняем накопление полученного тела ответа
 		this->_payload.append(reinterpret_cast <const char *> (data), size);
 		// Разрешаем продолжение разбора
@@ -2704,7 +2704,7 @@ void awh::unit::Portmap::incoming(const event::id_t eid, const uint8_t * data, c
 		 *       COMPLETE говорит о том, что сообщение прочитано целиком
 		 *
 		 */
-		if(this->_parser.status() != http::parser_http_t::status_t::COMPLETE){
+		if(this->_parser.status() != awh::proto::http::parser_http_t::status_t::COMPLETE){
 			/**
 			 * @brief Выполняем продолжение прерванного ожидания ответа
 			 *
@@ -2743,7 +2743,7 @@ void awh::unit::Portmap::incoming(const event::id_t eid, const uint8_t * data, c
 		/**
 		 * Если разбор ответа устройства завершился отказом
 		 */
-		if(this->_parser.error() != http::parser_http_t::error_t::NONE){
+		if(this->_parser.error() != awh::proto::http::parser_http_t::error_t::NONE){
 			// Выполняем завершение обмена отказом
 			this->failure(type_t::UPNP, error_t::MALFORMED);
 			// Завершаем обработку полученных данных
@@ -2759,7 +2759,7 @@ void awh::unit::Portmap::incoming(const event::id_t eid, const uint8_t * data, c
 			return;
 		}
 		// Получаем код ответа устройства
-		const uint32_t code = static_cast <const http::response_t *> (this->_parser.message().provider.get())->code;
+		const uint32_t code = static_cast <const awh::proto::http::response_t *> (this->_parser.message().provider.get())->code;
 		/**
 		 * @brief Если устройство ответило отказом
 		 *
@@ -3696,7 +3696,7 @@ awh::unit::Portmap::Portmap() noexcept :
  _hops(event::hops_t::NETWORK), _stream(0), _announcer(0), _stage(stage_t::NONE),
  _link{""}, _iface{""}, _router{""}, _request{""}, _payload{""},
  _control{""}, _service{""}, _location{""},
- _parser(http::direct_t::RESPONSE), _address(nullptr) {}
+ _parser(awh::proto::http::direct_t::RESPONSE), _address(nullptr) {}
 /**
  * @brief Деструктор
  *

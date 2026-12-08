@@ -305,13 +305,13 @@ namespace awh {
 				 * \~russian
 				 * @brief Структура параметров рукопожатия
 				 *
-				 * @details Параметры передаются сборщику HTTP-сообщений (http::Provider);
+				 * @details Параметры передаются сборщику HTTP-сообщений (awh::proto::http::Provider);
 				 *          кодек не формирует байты HTTP самостоятельно.
 				 *
 				 * \~english
 				 * @brief Structure of the parameters of the handshake
 				 *
-				 * @details The parameters are passed to the assembler of the HTTP messages (http::Provider);
+				 * @details The parameters are passed to the assembler of the HTTP messages (awh::proto::http::Provider);
 				 *          the codec does not form the bytes of HTTP on its own.
 				 *
 				 * \~

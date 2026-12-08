@@ -58,15 +58,15 @@ using namespace placeholders;
  */
 void awh::client::HttpProxy::eof() noexcept {
 	// Если ответ прокси ещё не доставлен полностью — уведомляем модуль об обрыве
-	if(this->_ctx.state == http::proxy::client_t::state_t::REQUEST){
+	if(this->_ctx.state == awh::proto::http::proxy::client_t::state_t::REQUEST){
 		// Уведомляем модуль HTTP/1.x о закрытии соединения прокси
 		this->_proxy.eof(this->_ctx);
 		// Если ответ прокси так и не доставлен — обмен с прокси сломан
-		if(this->_ctx.state == http::proxy::client_t::state_t::REQUEST)
+		if(this->_ctx.state == awh::proto::http::proxy::client_t::state_t::REQUEST)
 			// Устанавливаем состояние ошибки обмена
-			this->_ctx.state = http::proxy::client_t::state_t::BROKEN;
+			this->_ctx.state = awh::proto::http::proxy::client_t::state_t::BROKEN;
 		// Если разбор ответа завершён ошибкой — доставляем отказ потребителю
-		if(this->_ctx.state == http::proxy::client_t::state_t::BROKEN)
+		if(this->_ctx.state == awh::proto::http::proxy::client_t::state_t::BROKEN)
 			// Доставляем потребителю отказ оборванного обмена
 			this->broken();
 	}
@@ -156,7 +156,7 @@ void awh::client::HttpProxy::handshake() noexcept {
 			// Устанавливаем доменное имя хоста
 			domain = awh_cast <net::attr_fqdn_t *> (this->_endpoint.get())->domain;
 		// Устанавливаем состояние обмена как "завершённый"
-		this->_ctx.state = http::proxy::client_t::state_t::COMPLETED;
+		this->_ctx.state = awh::proto::http::proxy::client_t::state_t::COMPLETED;
 		// Отключаем переподключение: туннель установлен, далее идёт прикладной обмен
 		(this->_params.protocol == event::protocol_t::QUIC ? this->_unit->quic.setOption(this->_id.eid, event::options::AUTO_RECONNECT, false) : this->_unit->client.setOption(this->_id.eid, event::options::AUTO_RECONNECT, false));
 		// Вызываем функцию обратного вызова
@@ -446,7 +446,7 @@ void awh::client::HttpProxy::connect(const event::id_t eid, const bool ok) noexc
 			// Иначе отправляем запрос CONNECT либо очередь пересылки
 			else {
 				// Если очередь пуста, соединение готово к приёму запросов
-				if((this->_ctx.mode == http::proxy::client_t::mode_t::FORWARD) && (this->_ctx.state == http::proxy::client_t::state_t::NONE))
+				if((this->_ctx.mode == awh::proto::http::proxy::client_t::mode_t::FORWARD) && (this->_ctx.state == awh::proto::http::proxy::client_t::state_t::NONE))
 					// Вызываем функцию обратного вызова готовности
 					this->_callback.call <void (const bool)> ("connect", true);
 				// Иначе отправляем накопленный запрос
@@ -464,11 +464,11 @@ void awh::client::HttpProxy::connect(const event::id_t eid, const bool ok) noexc
 			// Если объект транспортного уровня безопасности к прокси установлен
 			if(this->_id.ctl > 0){
 				// Для HTTP/1.x завершаем ответ предыдущего соединения, кадрируемый закрытием
-				if(this->_version == http::version_t::HTTP1_1)
+				if(this->_version == awh::proto::http::version_t::HTTP1_1)
 					// Финализируем ответ предыдущего соединения, кадрируемый закрытием (407 без Content-Length)
 					this->_proxy.eof(this->_ctx);
 				// Если обмен с прокси завершён ошибкой либо туннель уже установлен
-				if((this->_ctx.state == http::proxy::client_t::state_t::BROKEN) || (this->_ctx.state == http::proxy::client_t::state_t::COMPLETED))
+				if((this->_ctx.state == awh::proto::http::proxy::client_t::state_t::BROKEN) || (this->_ctx.state == awh::proto::http::proxy::client_t::state_t::COMPLETED))
 					// Отключаем переподключение: обмен завершён, новый запрос к прокси не собираем
 					this->_unit->client.setOption(this->_id.eid, event::options::AUTO_RECONNECT, false);
 				// Обмен с прокси продолжается — допускаем переподключение и новое рукопожатие TLS
@@ -504,11 +504,11 @@ void awh::client::HttpProxy::connect(const event::id_t eid, const bool ok) noexc
 			// Если объект транспортного уровня безопасности к прокси не установлен
 			} else {
 				// Для HTTP/1.x завершаем ответ предыдущего соединения, кадрируемый закрытием
-				if(this->_version == http::version_t::HTTP1_1)
+				if(this->_version == awh::proto::http::version_t::HTTP1_1)
 					// Финализируем ответ предыдущего соединения, кадрируемый закрытием (407 без Content-Length)
 					this->_proxy.eof(this->_ctx);
 				// Если обмен с прокси завершён ошибкой либо туннель уже установлен
-				if((this->_ctx.state == http::proxy::client_t::state_t::BROKEN) || (this->_ctx.state == http::proxy::client_t::state_t::COMPLETED))
+				if((this->_ctx.state == awh::proto::http::proxy::client_t::state_t::BROKEN) || (this->_ctx.state == awh::proto::http::proxy::client_t::state_t::COMPLETED))
 					// Отключаем переподключение: обмен завершён, новый запрос к прокси не собираем
 					this->_unit->client.setOption(this->_id.eid, event::options::AUTO_RECONNECT, false);
 				// Обмен с прокси продолжается — допускаем переподключение и отправку запроса
@@ -518,7 +518,7 @@ void awh::client::HttpProxy::connect(const event::id_t eid, const bool ok) noexc
 					// Задаём задержку переподключения после обрыва соединения прокси
 					this->_unit->client.setTimeout(this->_id.eid, event::action_t::RECONNECT, 100);
 					// Для HTTP/2 без TLS запускаем фронт перед отправкой запроса
-					if(this->_version == http::version_t::HTTP2){
+					if(this->_version == awh::proto::http::version_t::HTTP2){
 						// Если парсер HTTP/2 не запущен
 						if(!this->_front->start()){
 							// Вызываем функцию обратного вызова отказа
@@ -528,11 +528,11 @@ void awh::client::HttpProxy::connect(const event::id_t eid, const bool ok) noexc
 						}
 					}
 					// Если режим работы — туннель
-					if(this->_ctx.mode == http::proxy::client_t::mode_t::TUNNEL)
+					if(this->_ctx.mode == awh::proto::http::proxy::client_t::mode_t::TUNNEL)
 						// Отправляем запрос CONNECT к прокси-серверу (с учётными данными после вызова 407)
 						this->sendRequest();
 					// Если режим работы — пересылка и очередь ждёт отправки (повторная авторизация)
-					else if(this->_ctx.state == http::proxy::client_t::state_t::REQUEST)
+					else if(this->_ctx.state == awh::proto::http::proxy::client_t::state_t::REQUEST)
 						// Отправляем запросы конвейера (в т.ч. повторную авторизацию)
 						this->sendRequest();
 					// Если режим работы — пересылка, соединение готово к приёму запросов
@@ -623,8 +623,8 @@ void awh::client::HttpProxy::state(const event::id_t eid, const event::status_t 
 		// Если статус клиента изменился на "уничтожен"
 		if((eid == this->_id.eid) && (status == event::status_t::DESTROYED)){
 			// Если режим работы — пересылка и протокол кадрирует ответы явно
-			if((this->_version == http::version_t::HTTP1_1) &&
-			   (this->_ctx.mode == http::proxy::client_t::mode_t::FORWARD))
+			if((this->_version == awh::proto::http::version_t::HTTP1_1) &&
+			   (this->_ctx.mode == awh::proto::http::proxy::client_t::mode_t::FORWARD))
 				// Завершаем разбор тела, кадрируемого закрытием соединения
 				this->_proxy.eof();
 			// Иначе уведомляем модуль об обрыве недоставленного ответа
@@ -682,14 +682,14 @@ void awh::client::HttpProxy::read([[maybe_unused]] const event::id_t eid, const 
 				return;
 			}
 			// Если выбран протокол HTTP/2, разбираем расшифрованные кадры фронтом
-			if(this->_version == http::version_t::HTTP2){
+			if(this->_version == awh::proto::http::version_t::HTTP2){
 				// Передаём расшифрованные данные парсеру HTTP/2
 				this->_front->parse(buffer, size);
 				// Выходим из HTTP/1-разбора
 				return;
 			}
 			// Если туннель установлен и активен
-			if(this->_ctx.state == http::proxy::client_t::state_t::COMPLETED)
+			if(this->_ctx.state == awh::proto::http::proxy::client_t::state_t::COMPLETED)
 				// Выдаём данные туннеля прикладному обмену
 				this->tunnel(buffer, size);
 			// Если текущее состояние находится ещё в процессе общения с прокси-сервером
@@ -715,19 +715,19 @@ void awh::client::HttpProxy::read([[maybe_unused]] const event::id_t eid, const 
 					 */
 					switch(static_cast <uint8_t> (this->_ctx.state)){
 						// Если текущее состояние соответствует ошибке обмена с прокси
-						case static_cast <uint8_t> (http::proxy::client_t::state_t::BROKEN): {
+						case static_cast <uint8_t> (awh::proto::http::proxy::client_t::state_t::BROKEN): {
 							// Доставляем потребителю отказ оборванного обмена
 							this->broken();
 							// Отключаем переподключение: обмен с прокси завершён ошибкой
 							this->_unit->client.setOption(this->_id.eid, event::options::AUTO_RECONNECT, false);
 						} break;
 						// Если текущее состояние соответствует повторной авторизации
-						case static_cast <uint8_t> (http::proxy::client_t::state_t::AUTH):
+						case static_cast <uint8_t> (awh::proto::http::proxy::client_t::state_t::AUTH):
 							// Отправляем повторный запрос с учётными данными
 							this->sendRequest();
 						break;
 						// Если текущее состояние соответствует успешной установке туннеля
-						case static_cast <uint8_t> (http::proxy::client_t::state_t::HANDSHAKE): {
+						case static_cast <uint8_t> (awh::proto::http::proxy::client_t::state_t::HANDSHAKE): {
 							// Активируем установленный туннель
 							this->handshake();
 							// Байты за головой ответа относятся к туннелю
@@ -737,21 +737,21 @@ void awh::client::HttpProxy::read([[maybe_unused]] const event::id_t eid, const 
 						} break;
 					}
 					// Если режим пересылки и очередь ждёт ответа — отправляем неотправленные запросы
-					if((this->_ctx.mode == http::proxy::client_t::mode_t::FORWARD) && (this->_ctx.state == http::proxy::client_t::state_t::REQUEST))
+					if((this->_ctx.mode == awh::proto::http::proxy::client_t::mode_t::FORWARD) && (this->_ctx.state == awh::proto::http::proxy::client_t::state_t::REQUEST))
 						// Отправляем запросы конвейера (в т.ч. повторную авторизацию)
 						this->sendRequest();
 					// Если режим пересылки и финальный ответ доставлен — обмен с прокси завершён
-					if((this->_ctx.mode == http::proxy::client_t::mode_t::FORWARD) && (this->_ctx.state == http::proxy::client_t::state_t::NONE))
+					if((this->_ctx.mode == awh::proto::http::proxy::client_t::mode_t::FORWARD) && (this->_ctx.state == awh::proto::http::proxy::client_t::state_t::NONE))
 						// Отключаем переподключение: очередь конвейера пуста
 						this->_unit->client.setOption(this->_id.eid, event::options::AUTO_RECONNECT, false);
 					// В режиме туннеля разбирается один ответ, хвост уходит в туннель
-					if(this->_ctx.mode == http::proxy::client_t::mode_t::TUNNEL)
+					if(this->_ctx.mode == awh::proto::http::proxy::client_t::mode_t::TUNNEL)
 						// Выходим из цикла разбора
 						break;
 				/**
 				 * Продолжаем разбор конвейера, пока есть байты и очередь ждёт ответа
 				 */
-				} while((offset < size) && (this->_ctx.state == http::proxy::client_t::state_t::REQUEST) && (consumed > 0));
+				} while((offset < size) && (this->_ctx.state == awh::proto::http::proxy::client_t::state_t::REQUEST) && (consumed > 0));
 			}
 		/**
 		 * Если возникает ошибка
@@ -850,7 +850,7 @@ void awh::client::HttpProxy::stateTLS(const tls::coder::id_t, const tls::coder::
 		// Если состояние рукопожатия TLS к прокси успешно завершено
 		if(state == tls::coder::state_t::HANDSHAKED){
 			// Для HTTP/2 запускаем фронт после рукопожатия TLS
-			if(this->_version == http::version_t::HTTP2){
+			if(this->_version == awh::proto::http::version_t::HTTP2){
 				// Если парсер HTTP/2 не запущен
 				if(!this->_front->start()){
 					// Вызываем функцию обратного вызова отказа
@@ -860,11 +860,11 @@ void awh::client::HttpProxy::stateTLS(const tls::coder::id_t, const tls::coder::
 				}
 			}
 			// Если режим работы — туннель
-			if(this->_ctx.mode == http::proxy::client_t::mode_t::TUNNEL)
+			if(this->_ctx.mode == awh::proto::http::proxy::client_t::mode_t::TUNNEL)
 				// Отправляем запрос CONNECT к прокси-серверу
 				this->sendRequest();
 			// Если режим работы — пересылка и очередь ждёт отправки (повторная авторизация)
-			else if(this->_ctx.state == http::proxy::client_t::state_t::REQUEST)
+			else if(this->_ctx.state == awh::proto::http::proxy::client_t::state_t::REQUEST)
 				// Отправляем запросы конвейера (в т.ч. повторную авторизацию)
 				this->sendRequest();
 			// Если режим работы — пересылка, соединение готово к приёму запросов
@@ -998,7 +998,7 @@ void awh::client::HttpProxy::processTargetTLS(const tls::coder::id_t, const tls:
 					// Размер отправленного шифротекста
 					size_t sent = 0;
 					// Для HTTP/2 и HTTP/3 шифротекст цели передаётся активному потоку
-					if((this->_version == http::version_t::HTTP2) || (this->_version == http::version_t::HTTP3))
+					if((this->_version == awh::proto::http::version_t::HTTP2) || (this->_version == awh::proto::http::version_t::HTTP3))
 						// Передаём шифротекст потоковому фронту
 						sent = (this->_front->tunnel(buffer, size) ? size : 0);
 					// Для HTTP/1.1 шифротекст уходит соединению прокси
@@ -1087,7 +1087,7 @@ void awh::client::HttpProxy::tunnel(const uint8_t * buffer, const size_t size) n
  */
 void awh::client::HttpProxy::sendRequest() noexcept {
 	// Для HTTP/2 и HTTP/3 запрос формирует внутренний фронт
-	if(this->_version != http::version_t::HTTP1_1){
+	if(this->_version != awh::proto::http::version_t::HTTP1_1){
 		// Если запрос не принят фронтом и не ожидает ответа активного потока
 		if(!this->_front->send() && !this->_front->pending())
 			// Вызываем функцию обратного вызова отказа
@@ -1096,7 +1096,7 @@ void awh::client::HttpProxy::sendRequest() noexcept {
 		return;
 	}
 	// Если режим работы — пересылка, отправляем все неотправленные запросы конвейера
-	if(this->_ctx.mode == http::proxy::client_t::mode_t::FORWARD){
+	if(this->_ctx.mode == awh::proto::http::proxy::client_t::mode_t::FORWARD){
 		// Размер буфера данных запроса
 		size_t size = 0;
 		// Буфер данных запроса
@@ -1405,9 +1405,9 @@ size_t awh::client::HttpProxy::send(const void * buffer, const size_t size) noex
 		 */
 		try {
 			// Если режим работы — туннель
-			if(this->_ctx.mode == http::proxy::client_t::mode_t::TUNNEL){
+			if(this->_ctx.mode == awh::proto::http::proxy::client_t::mode_t::TUNNEL){
 				// Если туннель ещё не установлен
-				if(this->_ctx.state != http::proxy::client_t::state_t::COMPLETED)
+				if(this->_ctx.state != awh::proto::http::proxy::client_t::state_t::COMPLETED)
 					// Данные не отправлены
 					return 0;
 				// Если объект транспортного уровня безопасности к цели установлен
@@ -1420,7 +1420,7 @@ size_t awh::client::HttpProxy::send(const void * buffer, const size_t size) noex
 					return 0;
 				}
 				// Для потоковых протоколов данные туннеля принимает парсер фронта
-				if(this->_version != http::version_t::HTTP1_1)
+				if(this->_version != awh::proto::http::version_t::HTTP1_1)
 					// Возвращаем результат отправки данных потоком
 					return (this->_front->tunnel(buffer, size) ? size : 0);
 				// Отправляем данные через туннель прокси-серверу
@@ -1602,7 +1602,7 @@ void awh::client::HttpProxy::setUser(const string & username, const string & pas
  * @return выбранная версия HTTP-протокола
  *
  */
-awh::http::version_t awh::client::HttpProxy::version() const noexcept {
+awh::proto::http::version_t awh::client::HttpProxy::version() const noexcept {
 	// Возвращаем выбранную версию HTTP обмена с прокси
 	return this->_version;
 }
@@ -1612,13 +1612,13 @@ awh::http::version_t awh::client::HttpProxy::version() const noexcept {
  * @param version версия HTTP-протокола
  *
  */
-void awh::client::HttpProxy::version(const http::version_t version) noexcept {
+void awh::client::HttpProxy::version(const awh::proto::http::version_t version) noexcept {
 	// Если DNS-резолвер или клиент находятся в нерабочем состоянии
 	if(!this->active()){
 		// Устанавливаем версию HTTP обмена с прокси
 		this->_version = version;
 		// Выбираем протокольный фронт соответствующей версии
-		if(version == http::version_t::HTTP3)
+		if(version == awh::proto::http::version_t::HTTP3)
 			// Создаём фронт HTTP/3
 			this->_front = make_unique <Http3> (* this);
 		// Для HTTP/1.1 и HTTP/2 используется фронт HTTP/2
@@ -1643,7 +1643,7 @@ void awh::client::HttpProxy::preemptive(const bool mode) noexcept {
  * @param mode режим работы (TUNNEL — туннель CONNECT, FORWARD — пересылка запросов)
  *
  */
-void awh::client::HttpProxy::mode(const http::proxy::client_t::mode_t mode) noexcept {
+void awh::client::HttpProxy::mode(const awh::proto::http::proxy::client_t::mode_t mode) noexcept {
 	// Если DNS-резолвер или клиент находятся в нерабочем состоянии
 	if(!this->active())
 		// Устанавливаем режим работы через прокси
@@ -1872,27 +1872,27 @@ awh::client::HttpProxy::HttpProxy(const tls::coder::id_t ctl) noexcept : HttpPro
  *
  */
 awh::client::HttpProxy::HttpProxy(const tls::coder::id_t ctl, unit::dns_t * dns) noexcept :
- client_t(ctl, dns), _plain(false), _ctl(0), _version(http::version_t::HTTP1_1),
+ client_t(ctl, dns), _plain(false), _ctl(0), _version(awh::proto::http::version_t::HTTP1_1),
  _front(make_unique <Http2> (* this)), _endpoint(nullptr) {
 	// Подписываем кодек на выдачу признака завершения ответа прикладному обмену
-	this->_proxy.on(http::proxy::client_t::completed_callback_t([this]() noexcept {
+	this->_proxy.on(awh::proto::http::proxy::client_t::completed_callback_t([this]() noexcept {
 		// Вызываем функцию обратного вызова завершения ответа
 		this->_callback.call <void ()> ("completed");
 	}));
 	// Подписываем кодек на выдачу трейлеров ответа прокси прикладному обмену
-	this->_proxy.on(http::proxy::client_t::trailer_callback_t([this](const vector <pair <string, string>> & trailers) noexcept {
+	this->_proxy.on(awh::proto::http::proxy::client_t::trailer_callback_t([this](const vector <pair <string, string>> & trailers) noexcept {
 		// Вызываем функцию обратного вызова готовности трейлеров ответа
 		this->_callback.call <void (const vector <pair <string, string>> &)> ("trailer", trailers);
 	}));
 	// Подписываем кодек на выдачу тела ответа прокси прикладному обмену
-	this->_proxy.on(http::parser_http_t::data_callback_t([this](const uint32_t, const void * buffer, const size_t size, const bool) noexcept -> bool {
+	this->_proxy.on(awh::proto::http::parser_http_t::data_callback_t([this](const uint32_t, const void * buffer, const size_t size, const bool) noexcept -> bool {
 		// Вызываем функцию обратного вызова чтения данных
 		this->_callback.call <void (const uint8_t *, const size_t)> ("read", static_cast <const uint8_t *> (buffer), size);
 		// Продолжаем разбор
 		return true;
 	}));
 	// Подписываем кодек на выдачу головы ответа прокси прикладному обмену
-	this->_proxy.on(http::proxy::client_t::response_callback_t([this](const uint16_t code, const vector <pair <string, string>> & headers) noexcept {
+	this->_proxy.on(awh::proto::http::proxy::client_t::response_callback_t([this](const uint16_t code, const vector <pair <string, string>> & headers) noexcept {
 		// Вызываем функцию обратного вызова готовности головы ответа
 		this->_callback.call <void (const uint16_t, const vector <pair <string, string>> &)> ("response", code, headers);
 	}));

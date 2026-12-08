@@ -37,7 +37,7 @@ using namespace std;
  * @return      признак принадлежности зарезервированной последовательности
  *
  */
-bool awh::http::h3::reserved(const uint64_t value) noexcept {
+bool awh::proto::http::h3::reserved(const uint64_t value) noexcept {
 	// Если идентификатор меньше начала последовательности
 	if(value < proto::GREASE_BASE)
 		// Выводим отрицательный результат
@@ -54,7 +54,7 @@ bool awh::http::h3::reserved(const uint64_t value) noexcept {
  * @return     признак изъятого из употребления типа кадра
  *
  */
-bool awh::http::h3::retired(const uint64_t type) noexcept {
+bool awh::proto::http::h3::retired(const uint64_t type) noexcept {
 	/**
 	 * Типы кадров, занятые в HTTP/2 кадрами PRIORITY, PING, WINDOW_UPDATE и CONTINUATION
 	 */
@@ -67,7 +67,7 @@ bool awh::http::h3::retired(const uint64_t type) noexcept {
  * @return           признак изъятого из употребления параметра
  *
  */
-bool awh::http::h3::retiredSetting(const uint64_t identifier) noexcept {
+bool awh::proto::http::h3::retiredSetting(const uint64_t identifier) noexcept {
 	/**
 	 * Параметры, занятые в HTTP/2 ENABLE_PUSH, MAX_CONCURRENT_STREAMS,
 	 * INITIAL_WINDOW_SIZE и MAX_FRAME_SIZE
@@ -81,7 +81,7 @@ bool awh::http::h3::retiredSetting(const uint64_t identifier) noexcept {
  * @return     название типа кадра
  *
  */
-string_view awh::http::h3::frameName(const frame_t type) noexcept {
+string_view awh::proto::http::h3::frameName(const frame_t type) noexcept {
 	/**
 	 * В зависимости от типа кадра, выводим соответствующее название
 	 */
@@ -137,7 +137,7 @@ string_view awh::http::h3::frameName(const frame_t type) noexcept {
  * @return     название типа потока
  *
  */
-string_view awh::http::h3::unistreamName(const unistream_t type) noexcept {
+string_view awh::proto::http::h3::unistreamName(const unistream_t type) noexcept {
 	/**
 	 * В зависимости от типа потока, выводим соответствующее название
 	 */
@@ -173,7 +173,7 @@ string_view awh::http::h3::unistreamName(const unistream_t type) noexcept {
  * @return     название кода ошибки
  *
  */
-string_view awh::http::h3::errorName(const error_t code) noexcept {
+string_view awh::proto::http::h3::errorName(const error_t code) noexcept {
 	/**
 	 * В зависимости от кода ошибки протокола, выводим соответствующее название
 	 */

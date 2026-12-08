@@ -52,15 +52,15 @@ class ParserHttp2Fixture : public testing::Test {
 			// Идентификаторы открытых пиром потоков
 			std::vector <uint32_t> begins;
 			// Собранные заголовки и трейлеры (поток, название, значение, часть сообщения)
-			std::vector <std::tuple <uint32_t, std::string, std::string, awh::http::parser_t::part_t>> headers;
+			std::vector <std::tuple <uint32_t, std::string, std::string, awh::proto::http::parser_t::part_t>> headers;
 			// События провайдеров заголовков (поток, трейлеры (провайдер = nullptr), завершение потока)
 			std::vector <std::tuple <uint32_t, bool, bool>> providers;
 			// Собранные фазовые события приёма сообщений (поток, фаза, часть сообщения)
-			std::vector <std::tuple <uint32_t, awh::http::parser_t::phase_t, awh::http::parser_t::part_t>> phases;
+			std::vector <std::tuple <uint32_t, awh::proto::http::parser_t::phase_t, awh::proto::http::parser_t::part_t>> phases;
 			// Собранные тела потоков
 			std::map <uint32_t, std::string> bodies;
 			// События закрытия потоков (поток, код ошибки закрытия)
-			std::vector <std::pair <uint32_t, awh::http::parser_http2_t::error_t>> closes;
+			std::vector <std::pair <uint32_t, awh::proto::http::parser_http2_t::error_t>> closes;
 			// События анонса server push (поток клиента, обещанный поток)
 			std::vector <std::pair <uint32_t, uint32_t>> pushes;
 			// События готовности потоков принимать данные тела
@@ -72,17 +72,17 @@ class ParserHttp2Fixture : public testing::Test {
 			// Наибольший идентификатор обработанного пиром потока из GOAWAY
 			uint32_t goawayLast = 0;
 			// Код ошибки завершения соединения из GOAWAY
-			awh::http::parser_http2_t::error_t goawayCode = awh::http::parser_http2_t::error_t::NO_ERROR;
+			awh::proto::http::parser_http2_t::error_t goawayCode = awh::proto::http::parser_http2_t::error_t::NO_ERROR;
 			// Отладочные данные из GOAWAY
 			std::string goawayDebug;
 			// Флаг ошибки уровня соединения
 			bool errorFired = false;
 			// Код ошибки уровня соединения
-			awh::http::parser_http2_t::error_t errorCode = awh::http::parser_http2_t::error_t::NO_ERROR;
+			awh::proto::http::parser_http2_t::error_t errorCode = awh::proto::http::parser_http2_t::error_t::NO_ERROR;
 			// Текстовое описание ошибки уровня соединения
 			std::string errorMessage;
 			// Разобранный из провайдера метод запроса клиента
-			awh::http::method_t method = awh::http::method_t::NONE;
+			awh::proto::http::method_t method = awh::proto::http::method_t::NONE;
 			// Разобранные из провайдера параметры URI-запроса
 			std::string uri;
 			// Разобранный из провайдера статус-код ответа сервера
@@ -107,7 +107,7 @@ class ParserHttp2Fixture : public testing::Test {
 		 * @return       сформированный объект парсера
 		 *
 		 */
-		std::unique_ptr <awh::http::parser_http2_t> make(const awh::http::direct_t direct) const noexcept;
+		std::unique_ptr <awh::proto::http::parser_http2_t> make(const awh::proto::http::direct_t direct) const noexcept;
 		/**
 		 * @brief Метод подписки сборщика событий на все функции обратного вызова парсера
 		 *
@@ -115,7 +115,7 @@ class ParserHttp2Fixture : public testing::Test {
 		 * @param events объект сборщика событий парсера
 		 *
 		 */
-		void attach(awh::http::parser_http2_t & parser, events_t & events) const noexcept;
+		void attach(awh::proto::http::parser_http2_t & parser, events_t & events) const noexcept;
 		/**
 		 * @brief Метод соединения двух парсеров каналами записи (эмуляция сети)
 		 *
@@ -126,7 +126,7 @@ class ParserHttp2Fixture : public testing::Test {
 		 * @param server объект парсера сервера
 		 *
 		 */
-		void connect(awh::http::parser_http2_t & client, awh::http::parser_http2_t & server) const noexcept;
+		void connect(awh::proto::http::parser_http2_t & client, awh::proto::http::parser_http2_t & server) const noexcept;
 		/**
 		 * @brief Метод выполнения рукопожатия соединения (preface + обмен SETTINGS)
 		 *
@@ -134,5 +134,5 @@ class ParserHttp2Fixture : public testing::Test {
 		 * @param server объект парсера сервера
 		 *
 		 */
-		void handshake(awh::http::parser_http2_t & client, awh::http::parser_http2_t & server) const noexcept;
+		void handshake(awh::proto::http::parser_http2_t & client, awh::proto::http::parser_http2_t & server) const noexcept;
 };

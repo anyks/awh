@@ -36,7 +36,7 @@ using namespace std;
  * @return     название типа фрейма
  *
  */
-string_view awh::http::h2::frameName(const frame_t type) noexcept {
+string_view awh::proto::http::h2::frameName(const frame_t type) noexcept {
 	/**
 	 * В зависимости от типа фрейма, выводим соответствующее название
 	 */
@@ -96,7 +96,7 @@ string_view awh::http::h2::frameName(const frame_t type) noexcept {
  * @return     название кода ошибки
  *
  */
-string_view awh::http::h2::errorName(const error_t code) noexcept {
+string_view awh::proto::http::h2::errorName(const error_t code) noexcept {
 	/**
 	 * В зависимости от кода ошибки протокола, выводим соответствующее название
 	 */

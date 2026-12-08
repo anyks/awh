@@ -571,7 +571,7 @@ namespace {
 	 * @return                код ошибки протокола (NO_ERROR - блок корректен, PROTOCOL_ERROR - malformed)
 	 *
 	 */
-	http::h2::error_t validateHeaders(const vector <http::h2::hpack::field_view_t> & fields, const bool isRequest, const bool isTrailers, const bool connectProtocol, const bool proxy, const bool websocket) noexcept {
+	awh::proto::http::h2::error_t validateHeaders(const vector <awh::proto::http::h2::hpack::field_view_t> & fields, const bool isRequest, const bool isTrailers, const bool connectProtocol, const bool proxy, const bool websocket) noexcept {
 		// Значение псевдо-заголовка [:method]
 		string_view method{""};
 		// Значение псевдо-заголовка [:authority]
@@ -614,7 +614,7 @@ namespace {
 			 */
 			if(!::isValidHeaderName(name) || !::isValidHeaderValue(field.value))
 				// Блок заголовков некорректен
-				return http::h2::error_t::PROTOCOL_ERROR;
+				return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
 			/**
 			 * Узел, передающий сообщение дальше по цепочке, проверяет значение по
 			 * грамматике field-content целиком: конечному получателю достаточно
@@ -622,17 +622,17 @@ namespace {
 			 */
 			if(proxy && !::isTranslatableValue(field.value))
 				// Блок заголовков некорректен
-				return http::h2::error_t::PROTOCOL_ERROR;
+				return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
 			// Если заголовок является псевдо-заголовком
 			if(name.front() == ':'){
 				// Псевдо-заголовок после обычного заголовка недопустим (RFC 9113 §8.3)
 				if(seenRegular)
 					// Блок заголовков некорректен
-					return http::h2::error_t::PROTOCOL_ERROR;
+					return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
 				// Псевдо-заголовки запрещены в трейлерах (RFC 9113 §8.1)
 				if(isTrailers)
 					// Блок заголовков некорректен
-					return http::h2::error_t::PROTOCOL_ERROR;
+					return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
 				// Если блок принадлежит запросу клиента
 				if(isRequest){
 					// Если получен псевдо-заголовок [:method]
@@ -640,13 +640,13 @@ namespace {
 						// Повторный псевдо-заголовок недопустим
 						if(hasMethod)
 							// Блок заголовков некорректен
-							return http::h2::error_t::PROTOCOL_ERROR;
+							return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
 						// Помечаем что псевдо-заголовок получен
 						hasMethod = true;
 						// Пустой метод запроса недопустим - это токен (RFC 9110 §9.1)
 						if(field.value.empty())
 							// Блок заголовков некорректен
-							return http::h2::error_t::PROTOCOL_ERROR;
+							return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
 						// Запоминаем значение метода запроса
 						method = field.value;
 					// Если получен псевдо-заголовок [:scheme]
@@ -654,7 +654,7 @@ namespace {
 						// Повторный псевдо-заголовок недопустим
 						if(hasScheme)
 							// Блок заголовков некорректен
-							return http::h2::error_t::PROTOCOL_ERROR;
+							return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
 						// Помечаем что псевдо-заголовок получен
 						hasScheme = true;
 						// Запоминаем значение схемы запроса
@@ -662,13 +662,13 @@ namespace {
 						// Пустая схема запроса недопустима (RFC 9113 §8.3.1)
 						if(field.value.empty())
 							// Блок заголовков некорректен
-							return http::h2::error_t::PROTOCOL_ERROR;
+							return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
 					// Если получен псевдо-заголовок [:path]
 					} else if(name == header::PATH) {
 						// Повторный псевдо-заголовок недопустим
 						if(hasPath)
 							// Блок заголовков некорректен
-							return http::h2::error_t::PROTOCOL_ERROR;
+							return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
 						// Помечаем что псевдо-заголовок получен
 						hasPath = true;
 						// Запоминаем значение пути запроса
@@ -676,13 +676,13 @@ namespace {
 						// Пустое значение [:path] недопустимо (RFC 9113 §8.3.1)
 						if(field.value.empty())
 							// Блок заголовков некорректен
-							return http::h2::error_t::PROTOCOL_ERROR;
+							return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
 					// Если получен псевдо-заголовок [:authority]
 					} else if(name == header::AUTHORITY) {
 						// Повторный псевдо-заголовок недопустим
 						if(hasAuthority)
 							// Блок заголовков некорректен
-							return http::h2::error_t::PROTOCOL_ERROR;
+							return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
 						// Помечаем что псевдо-заголовок получен
 						hasAuthority = true;
 						// Запоминаем значение авторитета запроса
@@ -695,21 +695,21 @@ namespace {
 						 */
 						if(!connectProtocol)
 							// Блок заголовков некорректен
-							return http::h2::error_t::PROTOCOL_ERROR;
+							return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
 						// Повторный псевдо-заголовок недопустим
 						if(hasProtocol)
 							// Блок заголовков некорректен
-							return http::h2::error_t::PROTOCOL_ERROR;
+							return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
 						// Пустое значение протокола недопустимо
 						if(field.value.empty())
 							// Блок заголовков некорректен
-							return http::h2::error_t::PROTOCOL_ERROR;
+							return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
 						// Помечаем что псевдо-заголовок получен
 						hasProtocol = true;
 						// Запоминаем значение протокола туннеля
 						protocol = field.value;
 					// Неизвестный/неуместный псевдо-заголовок недопустим
-					} else return http::h2::error_t::PROTOCOL_ERROR;
+					} else return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
 				// Если блок принадлежит ответу сервера
 				} else {
 					// Если получен псевдо-заголовок [:status]
@@ -717,7 +717,7 @@ namespace {
 						// Повторный псевдо-заголовок недопустим
 						if(hasStatus)
 							// Блок заголовков некорректен
-							return http::h2::error_t::PROTOCOL_ERROR;
+							return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
 						// Помечаем что псевдо-заголовок получен
 						hasStatus = true;
 						// Запоминаем значение статус-кода ответа
@@ -725,11 +725,11 @@ namespace {
 						// Статус-код обязан состоять ровно из трёх цифр (RFC 9113 §8.3.2)
 						if(field.value.size() != 3)
 							// Блок заголовков некорректен
-							return http::h2::error_t::PROTOCOL_ERROR;
+							return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
 						// Статус 101 в HTTP/2 не определён - апгрейд протокола выполняется иначе (RFC 9113 §8.1)
 						if(field.value == value::SWITCHING)
 							// Блок заголовков некорректен
-							return http::h2::error_t::PROTOCOL_ERROR;
+							return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
 						/**
 						 * Выполняем перебор всех символов статус-кода
 						 */
@@ -737,10 +737,10 @@ namespace {
 							// Если найден символ не являющийся цифрой - блок некорректен
 							if((letter < '0') || (letter > '9'))
 								// Блок заголовков некорректен
-								return http::h2::error_t::PROTOCOL_ERROR;
+								return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
 						}
 					// Неизвестный псевдо-заголовок недопустим в ответе
-					} else return http::h2::error_t::PROTOCOL_ERROR;
+					} else return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
 				}
 			// Если заголовок является обычным заголовком
 			} else {
@@ -749,15 +749,15 @@ namespace {
 				// В секции трейлеров допустимы не все заголовки (RFC 9110 §6.5.1)
 				if(isTrailers && ::isForbiddenTrailer(name))
 					// Блок заголовков некорректен
-					return http::h2::error_t::PROTOCOL_ERROR;
+					return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
 				// Connection-specific заголовки запрещены в HTTP/2 (RFC 9113 §8.2.2)
 				if(::isConnectionSpecific(name))
 					// Блок заголовков некорректен
-					return http::h2::error_t::PROTOCOL_ERROR;
+					return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
 				// Заголовок [te] допускает только значение [trailers] (RFC 9113 §8.2.2)
 				if((name == header::TE) && !fmk::compare(value::TRAILERS, field.value))
 					// Блок заголовков некорректен
-					return http::h2::error_t::PROTOCOL_ERROR;
+					return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
 				// Если получен заголовок [host] - запоминаем его для сверки с [:authority]
 				if(name == header::HOST){
 					// Помечаем что заголовок получен
@@ -769,7 +769,7 @@ namespace {
 					// Пустое значение длины тела недопустимо (RFC 9110 §8.6)
 					if(field.value.empty())
 						// Блок заголовков некорректен
-						return http::h2::error_t::PROTOCOL_ERROR;
+						return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
 					/**
 					 * Выполняем перебор всех символов длины тела
 					 */
@@ -777,12 +777,12 @@ namespace {
 						// Если найден символ не являющийся цифрой
 						if((letter < '0') || (letter > '9'))
 							// Блок заголовков некорректен
-							return http::h2::error_t::PROTOCOL_ERROR;
+							return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
 					}
 					// Повторный content-length допустим только с тем же значением (RFC 9110 §8.6)
 					if(hasLength && (length.compare(field.value) != 0))
 						// Блок заголовков некорректен
-						return http::h2::error_t::PROTOCOL_ERROR;
+						return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
 					// Помечаем что заголовок получен
 					hasLength = true;
 					// Запоминаем объявленную длину тела
@@ -793,7 +793,7 @@ namespace {
 		// В трейлерах обязательных псевдо-заголовков нет
 		if(isTrailers)
 			// Блок заголовков корректен
-			return http::h2::error_t::NO_ERROR;
+			return awh::proto::http::h2::error_t::NO_ERROR;
 		/**
 		 * Заголовок [host] и псевдо-заголовок [:authority] обязаны указывать на один
 		 * и тот же ресурс, иначе запрос считается малформированным (RFC 9113 §8.3.1):
@@ -801,7 +801,7 @@ namespace {
 		 */
 		if(hasHost && hasAuthority && !fmk::compare(host, authority))
 			// Блок заголовков некорректен
-			return http::h2::error_t::PROTOCOL_ERROR;
+			return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
 		// Если блок принадлежит запросу клиента
 		if(isRequest){
 			/**
@@ -816,11 +816,11 @@ namespace {
 				// Если метод запроса токеном не является
 				if(hasMethod && !::isToken(method))
 					// Блок заголовков некорректен
-					return http::h2::error_t::PROTOCOL_ERROR;
+					return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
 				// Если схема, адресат либо путь запроса к сборке стартовой строки непригодны
 				if(!::isTranslatablePseudo(scheme) || !::isTranslatablePseudo(authority) || !::isTranslatablePseudo(path))
 					// Блок заголовков некорректен
-					return http::h2::error_t::PROTOCOL_ERROR;
+					return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
 			}
 			/**
 			 * Метод запроса - регистрозависимый токен (RFC 9110 §9.1), поэтому
@@ -834,7 +834,7 @@ namespace {
 				 */
 				if(!hasAuthority || authority.empty())
 					// Блок заголовков некорректен
-					return http::h2::error_t::PROTOCOL_ERROR;
+					return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
 				/**
 				 * Расширенный CONNECT (RFC 8441 §4), напротив, ОБЯЗАН нести [:scheme] и [:path]:
 				 * туннель поднимается к конкретному ресурсу, а не к хосту целиком
@@ -843,19 +843,19 @@ namespace {
 					// Отсутствие [:scheme] либо [:path] делает запрос некорректным
 					if(!hasScheme || !hasPath)
 						// Блок заголовков некорректен
-						return http::h2::error_t::PROTOCOL_ERROR;
+						return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
 				// Классический CONNECT запрещает [:scheme]/[:path]
 				} else if(hasScheme || hasPath)
 					// Блок заголовков некорректен
-					return http::h2::error_t::PROTOCOL_ERROR;
+					return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
 			// Псевдо-заголовок [:protocol] допустим только с методом CONNECT (RFC 8441 §4)
 			} else if(hasProtocol)
 				// Блок заголовков некорректен
-				return http::h2::error_t::PROTOCOL_ERROR;
+				return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
 			// Для остальных методов обязательны [:method]/[:scheme]/[:path]
 			else if(!hasMethod || !hasScheme || !hasPath)
 				// Блок заголовков некорректен
-				return http::h2::error_t::PROTOCOL_ERROR;
+				return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
 			/**
 			 * Схемы [http] и [https] задают форму цели запроса (RFC 9113 §8.3.1):
 			 * путь либо начинается с косой черты, либо равен звёздочке, и звёздочка
@@ -868,7 +868,7 @@ namespace {
 					// Звёздочка допустима только методу OPTIONS
 					if((path != "*") || (method != value::OPTIONS))
 						// Блок заголовков некорректен
-						return http::h2::error_t::PROTOCOL_ERROR;
+						return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
 				}
 			}
 			/**
@@ -881,15 +881,15 @@ namespace {
 				// Если адресат не задан ни псевдо-заголовком, ни полем Host
 				if(!hasAuthority && !hasHost)
 					// Блок заголовков некорректен
-					return http::h2::error_t::PROTOCOL_ERROR;
+					return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
 				// Если псевдо-заголовок адресата присутствует пустым
 				if(hasAuthority && authority.empty())
 					// Блок заголовков некорректен
-					return http::h2::error_t::PROTOCOL_ERROR;
+					return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
 				// Если поле Host присутствует пустым
 				if(hasHost && host.empty())
 					// Блок заголовков некорректен
-					return http::h2::error_t::PROTOCOL_ERROR;
+					return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
 			}
 			/**
 			 * Устаревший подкомпонент userinfo в адресате запрещён для схем [http]
@@ -898,7 +898,7 @@ namespace {
 			 */
 			if(::isHttpScheme(scheme) && (authority.find('@') != string_view::npos))
 				// Блок заголовков некорректен
-				return http::h2::error_t::PROTOCOL_ERROR;
+				return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
 			/**
 			 * Схему цели запроса WebSocket задаёт RFC 8441 §5: [https] для адресов
 			 * [wss] и [http] для адресов [ws]. Схема самого адреса WebSocket в
@@ -911,13 +911,13 @@ namespace {
 			 */
 			if(websocket && hasProtocol && fmk::compare("websocket", protocol) && !::isHttpScheme(scheme))
 				// Блок заголовков некорректен
-				return http::h2::error_t::PROTOCOL_ERROR;
+				return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
 		// Если блок принадлежит ответу сервера
 		} else {
 			// Ответ сервера обязан содержать [:status]
 			if(!hasStatus)
 				// Блок заголовков некорректен
-				return http::h2::error_t::PROTOCOL_ERROR;
+				return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
 			/**
 			 * Ответы 1xx и [204 No Content] тела не несут по определению, и в HTTP/2
 			 * объявленная у них длина попросту игнорируется (RFC 9113 §8.1.1 разрешает
@@ -933,10 +933,10 @@ namespace {
 			 */
 			if(proxy && hasLength && ((status.front() == '1') || (status == value::NO_CONTENT)))
 				// Блок заголовков некорректен
-				return http::h2::error_t::PROTOCOL_ERROR;
+				return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
 		}
 		// Блок заголовков корректен
-		return http::h2::error_t::NO_ERROR;
+		return awh::proto::http::h2::error_t::NO_ERROR;
 	}
 };
 
@@ -944,7 +944,7 @@ namespace {
  * @brief Конструктор
  *
  */
-awh::http::Parser_HTTP2::Limits::Limits() noexcept :
+awh::proto::http::Parser_HTTP2::Limits::Limits() noexcept :
  parser_t::limits_t(),
  rstLimitRate(RST_LIMIT_RATE),
  rstLimitBurst(RST_LIMIT_BURST),
@@ -959,7 +959,7 @@ awh::http::Parser_HTTP2::Limits::Limits() noexcept :
  * @brief Конструктор
  *
  */
-awh::http::Parser_HTTP2::Settings::Settings() noexcept :
+awh::proto::http::Parser_HTTP2::Settings::Settings() noexcept :
  windowSize(h2::proto::DEFAULT_WINDOW_SIZE),
  enablePush(h2::proto::DEFAULT_ENABLE_PUSH),
  maxFrameSize(h2::proto::DEFAULT_MAX_FRAME_SIZE),
@@ -975,7 +975,7 @@ awh::http::Parser_HTTP2::Settings::Settings() noexcept :
  * @return      результат списания (false - токенов не хватает, превышение лимита)
  *
  */
-bool awh::http::Parser_HTTP2::Ratelim::drain(const uint64_t value) noexcept {
+bool awh::proto::http::Parser_HTTP2::Ratelim::drain(const uint64_t value) noexcept {
 	// Если токенов не хватает - фиксируем превышение лимита
 	if(this->value < value)
 		// Токенов не хватает
@@ -991,7 +991,7 @@ bool awh::http::Parser_HTTP2::Ratelim::drain(const uint64_t value) noexcept {
  * @param stamp текущее время (секунды)
  *
  */
-void awh::http::Parser_HTTP2::Ratelim::update(const uint64_t stamp) noexcept {
+void awh::proto::http::Parser_HTTP2::Ratelim::update(const uint64_t stamp) noexcept {
 	// Если время не продвинулось вперёд - пополнять нечего
 	if(stamp <= this->stamp)
 		// Выходим из метода
@@ -1029,7 +1029,7 @@ void awh::http::Parser_HTTP2::Ratelim::update(const uint64_t stamp) noexcept {
  * @param rate  пополнение токенов в секунду
  *
  */
-void awh::http::Parser_HTTP2::Ratelim::init(const uint64_t burst, const uint64_t rate) noexcept {
+void awh::proto::http::Parser_HTTP2::Ratelim::init(const uint64_t burst, const uint64_t rate) noexcept {
 	// Сбрасываем последний момент обновления
 	this->stamp = 0;
 	// Устанавливаем скорость пополнения токенов
@@ -1041,7 +1041,7 @@ void awh::http::Parser_HTTP2::Ratelim::init(const uint64_t burst, const uint64_t
  * @brief Конструктор
  *
  */
-awh::http::Parser_HTTP2::Ratelim::Ratelim() noexcept :
+awh::proto::http::Parser_HTTP2::Ratelim::Ratelim() noexcept :
  rate(0), burst(0), value(0), stamp(0) {}
 
 /**
@@ -1050,7 +1050,7 @@ awh::http::Parser_HTTP2::Ratelim::Ratelim() noexcept :
  * @return объём не отправленных данных (без учтённого префикса)
  *
  */
-size_t awh::http::Parser_HTTP2::Stream::pending() const noexcept {
+size_t awh::proto::http::Parser_HTTP2::Stream::pending() const noexcept {
 	// Выводим объём буфера отправки без уже отправленного префикса
 	return (this->sendBuffer.size() - this->sendOffset);
 }
@@ -1060,7 +1060,7 @@ size_t awh::http::Parser_HTTP2::Stream::pending() const noexcept {
  * @details Очистка при полном расходе, иначе амортизированная компактификация
  *
  */
-void awh::http::Parser_HTTP2::Stream::compactSendBuffer() noexcept {
+void awh::proto::http::Parser_HTTP2::Stream::compactSendBuffer() noexcept {
 	// Если буфер отправки израсходован полностью
 	if(this->sendOffset == this->sendBuffer.size()){
 		// Сбрасываем отправленный префикс
@@ -1079,7 +1079,7 @@ void awh::http::Parser_HTTP2::Stream::compactSendBuffer() noexcept {
  * @brief Конструктор
  *
  */
-awh::http::Parser_HTTP2::Stream::Stream() noexcept :
+awh::proto::http::Parser_HTTP2::Stream::Stream() noexcept :
  id(0), sourceEof(false), headersDone(false),
  endStreamSent(false), endStreamPending(false),
  writableNotified(false), queued(false), recvBody(0), contentLength(-1), bodyless(false), bodylessSend(false), trailerless(false), trailerlessSend(false),
@@ -1095,13 +1095,13 @@ awh::http::Parser_HTTP2::Stream::Stream() noexcept :
  * @brief Конструктор
  *
  */
-awh::http::Parser_HTTP2::Ratelims::Ratelims() noexcept : now(0) {}
+awh::proto::http::Parser_HTTP2::Ratelims::Ratelims() noexcept : now(0) {}
 
 /**
  * @brief Конструктор
  *
  */
-awh::http::Parser_HTTP2::Window::Window() noexcept :
+awh::proto::http::Parser_HTTP2::Window::Window() noexcept :
  local(h2::proto::DEFAULT_WINDOW_SIZE),
  remote(h2::proto::DEFAULT_WINDOW_SIZE),
  localMax(h2::proto::DEFAULT_WINDOW_SIZE),
@@ -1111,21 +1111,21 @@ awh::http::Parser_HTTP2::Window::Window() noexcept :
  * @brief Конструктор
  *
  */
-awh::http::Parser_HTTP2::Buffer::Buffer() noexcept :
+awh::proto::http::Parser_HTTP2::Buffer::Buffer() noexcept :
  input{""}, deferred{""}, output{""}, outputPos(0) {}
 
 /**
  * @brief Конструктор
  *
  */
-awh::http::Parser_HTTP2::Header_Block::Header_Block() noexcept :
+awh::proto::http::Parser_HTTP2::Header_Block::Header_Block() noexcept :
  stream(0), frames(0), promised(0), buffer{""} {}
 
 /**
  * @brief Конструктор
  *
  */
-awh::http::Parser_HTTP2::Flags::Flags() noexcept :
+awh::proto::http::Parser_HTTP2::Flags::Flags() noexcept :
  inPump(false), inParse(false),
  goawaySent(false), goawayGraceful(false), hbcRefused(false),
  hbcEndStream(false), settingsAcked(false),
@@ -1136,14 +1136,14 @@ awh::http::Parser_HTTP2::Flags::Flags() noexcept :
  * @brief Конструктор
  *
  */
-awh::http::Parser_HTTP2::Reset::Reset() noexcept :
+awh::proto::http::Parser_HTTP2::Reset::Reset() noexcept :
  id(0), local(false) {}
 
 /**
  * @brief Конструктор
  *
  */
-awh::http::Parser_HTTP2::Transfer::Transfer() noexcept :
+awh::proto::http::Parser_HTTP2::Transfer::Transfer() noexcept :
  lastStreamId(0),
  resetStreams(RESET_STREAMS_CACHE),
  resetCursor(0),
@@ -1161,21 +1161,21 @@ awh::http::Parser_HTTP2::Transfer::Transfer() noexcept :
  * @brief Конструктор
  *
  */
-awh::http::Parser_HTTP2::Transfer::Slot::Slot() noexcept :
+awh::proto::http::Parser_HTTP2::Transfer::Slot::Slot() noexcept :
  urgency(0), incremental(false), id(0) {}
 
 /**
  * @brief Конструктор
  *
  */
-awh::http::Parser_HTTP2::Transfer::Pending::Pending() noexcept :
+awh::proto::http::Parser_HTTP2::Transfer::Pending::Pending() noexcept :
  urgency(0), incremental(false), id(0) {}
 
 /**
  * @brief Конструктор
  *
  */
-awh::http::Parser_HTTP2::Callbacks::Callbacks() noexcept :
+awh::proto::http::Parser_HTTP2::Callbacks::Callbacks() noexcept :
  data(nullptr), limit(nullptr), push(nullptr),
  write(nullptr), written(nullptr), begin(nullptr),
  close(nullptr), error(nullptr),
@@ -1190,7 +1190,7 @@ awh::http::Parser_HTTP2::Callbacks::Callbacks() noexcept :
  *          буфере до выборки через pending()/consumePending().
  *
  */
-void awh::http::Parser_HTTP2::flush() noexcept {
+void awh::proto::http::Parser_HTTP2::flush() noexcept {
 	// Если обе функции обратного вызова записи не установлены - работаем в pull-модели
 	if((this->_callbacks.write == nullptr) && (this->_callbacks.written == nullptr))
 		// Выходим из метода
@@ -1262,7 +1262,7 @@ void awh::http::Parser_HTTP2::flush() noexcept {
  * @return объём не отправленных исходящих байтов
  *
  */
-size_t awh::http::Parser_HTTP2::outputPending() const noexcept {
+size_t awh::proto::http::Parser_HTTP2::outputPending() const noexcept {
 	// Выводим объём буфера исходящих байтов без уже отданного префикса
 	return (this->_buffer.output.size() - this->_buffer.outputPos);
 }
@@ -1270,7 +1270,7 @@ size_t awh::http::Parser_HTTP2::outputPending() const noexcept {
  * @brief Метод очистки буфера незавершённого фрейма
  *
  */
-void awh::http::Parser_HTTP2::clearInput() noexcept {
+void awh::proto::http::Parser_HTTP2::clearInput() noexcept {
 	// Очищаем буфер незавершённого фрейма
 	this->_buffer.input.clear();
 }
@@ -1280,7 +1280,7 @@ void awh::http::Parser_HTTP2::clearInput() noexcept {
  * @return объём накопленной части незавершённого фрейма
  *
  */
-size_t awh::http::Parser_HTTP2::inputPending() const noexcept {
+size_t awh::proto::http::Parser_HTTP2::inputPending() const noexcept {
 	// Выводим объём накопленной части незавершённого фрейма
 	return this->_buffer.input.size();
 }
@@ -1292,7 +1292,7 @@ size_t awh::http::Parser_HTTP2::inputPending() const noexcept {
  * @return        результат обработки (OK/ERROR)
  *
  */
-awh::http::h2::status_t awh::http::Parser_HTTP2::parseFrame(const h2::frame::header_t & header, const uint8_t * payload) noexcept {
+awh::proto::http::h2::status_t awh::proto::http::Parser_HTTP2::parseFrame(const h2::frame::header_t & header, const uint8_t * payload) noexcept {
 	/**
 	 * Пока идёт сборка блока заголовков, допустим только CONTINUATION того же потока
 	 * (RFC 9113 §6.10) - иначе PROTOCOL_ERROR (защита от перемешивания блоков)
@@ -1320,7 +1320,7 @@ awh::http::h2::status_t awh::http::Parser_HTTP2::parseFrame(const h2::frame::hea
  * @return       результат разбора (OK/ERROR)
  *
  */
-awh::http::h2::status_t awh::http::Parser_HTTP2::parseInput(const uint8_t * buffer, const size_t size) noexcept {
+awh::proto::http::h2::status_t awh::proto::http::Parser_HTTP2::parseInput(const uint8_t * buffer, const size_t size) noexcept {
 	// Позиция разбора в переданной порции
 	size_t pos = 0;
 	// Запоминаем поколение состояния соединения на входе в разбор
@@ -1477,7 +1477,7 @@ awh::http::h2::status_t awh::http::Parser_HTTP2::parseInput(const uint8_t * buff
  * @return результат обработки (OK/ERROR)
  *
  */
-awh::http::h2::status_t awh::http::Parser_HTTP2::deliverHeaders() noexcept {
+awh::proto::http::h2::status_t awh::proto::http::Parser_HTTP2::deliverHeaders() noexcept {
 	// Запоминаем идентификатор потока собираемого блока
 	const uint32_t streamId = this->_hbc.stream;
 	// Запоминаем идентификатор обещанного потока
@@ -1855,7 +1855,7 @@ awh::http::h2::status_t awh::http::Parser_HTTP2::deliverHeaders() noexcept {
  * @return        статус ошибки (для проброса из обработчиков)
  *
  */
-awh::http::h2::status_t awh::http::Parser_HTTP2::fail(const error_t code, const char * message) noexcept {
+awh::proto::http::h2::status_t awh::proto::http::Parser_HTTP2::fail(const error_t code, const char * message) noexcept {
 	/**
 	 * Сбрасываем незавершённую сборку блока заголовков: иначе после ошибки любой
 	 * следующий не-CONTINUATION фрейм залипал бы в PROTOCOL_ERROR без восстановления
@@ -1949,7 +1949,7 @@ awh::http::h2::status_t awh::http::Parser_HTTP2::fail(const error_t code, const 
  * @return    результат проверки (OK/ERROR)
  *
  */
-awh::http::h2::status_t awh::http::Parser_HTTP2::validateNewStream(const uint32_t id, error_t & err) noexcept {
+awh::proto::http::h2::status_t awh::proto::http::Parser_HTTP2::validateNewStream(const uint32_t id, error_t & err) noexcept {
 	/**
 	 * Поток инициирует пир: для нас-сервера это клиент (нечётные идентификаторы),
 	 * для нас-клиента это сервер (чётные идентификаторы, server push) - RFC 9113 §5.1.1
@@ -1980,7 +1980,7 @@ awh::http::h2::status_t awh::http::Parser_HTTP2::validateNewStream(const uint32_
  * @return        результат обработки (OK/ERROR)
  *
  */
-awh::http::h2::status_t awh::http::Parser_HTTP2::dispatch(const h2::frame::header_t & header, const uint8_t * payload) noexcept {
+awh::proto::http::h2::status_t awh::proto::http::Parser_HTTP2::dispatch(const h2::frame::header_t & header, const uint8_t * payload) noexcept {
 	// Код ошибки протокола
 	error_t err = error_t::NO_ERROR;
 	/**
@@ -3077,7 +3077,7 @@ awh::http::h2::status_t awh::http::Parser_HTTP2::dispatch(const h2::frame::heade
  * @return            результат обработки (OK/ERROR)
  *
  */
-awh::http::h2::status_t awh::http::Parser_HTTP2::deliverPushPromise(const uint32_t sid, const uint32_t promisedSid, const vector <h2::hpack::field_view_t> & fields) noexcept {
+awh::proto::http::h2::status_t awh::proto::http::Parser_HTTP2::deliverPushPromise(const uint32_t sid, const uint32_t promisedSid, const vector <h2::hpack::field_view_t> & fields) noexcept {
 	// Выполняем поиск обещанного потока
 	stream_t * stream = this->findStream(promisedSid);
 	// Если обещанный поток исчез - внутренняя ошибка
@@ -3189,7 +3189,7 @@ awh::http::h2::status_t awh::http::Parser_HTTP2::deliverPushPromise(const uint32
  * @return   объект потока
  *
  */
-awh::http::Parser_HTTP2::stream_t & awh::http::Parser_HTTP2::stream(const uint32_t id) noexcept {
+awh::proto::http::Parser_HTTP2::stream_t & awh::proto::http::Parser_HTTP2::stream(const uint32_t id) noexcept {
 	// Получаем существующий либо создаём новый объект потока
 	stream_t & result = this->_transfer.streams[id];
 	// Если поток создан только что (идентификатор ещё не установлен)
@@ -3211,7 +3211,7 @@ awh::http::Parser_HTTP2::stream_t & awh::http::Parser_HTTP2::stream(const uint32
  * @return   объект потока либо nullptr
  *
  */
-awh::http::Parser_HTTP2::stream_t * awh::http::Parser_HTTP2::findStream(const uint32_t id) noexcept {
+awh::proto::http::Parser_HTTP2::stream_t * awh::proto::http::Parser_HTTP2::findStream(const uint32_t id) noexcept {
 	// Выполняем поиск потока в карте активных потоков
 	const auto i = this->_transfer.streams.find(id);
 	// Выводим найденный объект потока либо nullptr
@@ -3223,7 +3223,7 @@ awh::http::Parser_HTTP2::stream_t * awh::http::Parser_HTTP2::findStream(const ui
  * @param stream объект потока (ссылка может стать недействительной после вызова)
  *
  */
-void awh::http::Parser_HTTP2::applyLocalEndStream(stream_t & stream) noexcept {
+void awh::proto::http::Parser_HTTP2::applyLocalEndStream(stream_t & stream) noexcept {
 	// Туннель CONNECT сохраняет поток после END_STREAM запроса (RFC 9113 §8.5)
 	if(stream.tunnel)
 		// Завершение секции запроса не закрывает туннель
@@ -3248,7 +3248,7 @@ void awh::http::Parser_HTTP2::applyLocalEndStream(stream_t & stream) noexcept {
  * @param stream объект потока (ссылка может стать недействительной после вызова)
  *
  */
-void awh::http::Parser_HTTP2::applyRemoteEndStream(stream_t & stream) noexcept {
+void awh::proto::http::Parser_HTTP2::applyRemoteEndStream(stream_t & stream) noexcept {
 	// Туннель CONNECT сохраняет поток после END_STREAM ответа (RFC 9113 §8.5)
 	if(stream.tunnel)
 		// Завершение секции ответа не закрывает туннель
@@ -3274,7 +3274,7 @@ void awh::http::Parser_HTTP2::applyRemoteEndStream(stream_t & stream) noexcept {
  * @return   результат проверки
  *
  */
-bool awh::http::Parser_HTTP2::peerInitiated(const uint32_t id) const noexcept {
+bool awh::proto::http::Parser_HTTP2::peerInitiated(const uint32_t id) const noexcept {
 	// Пир инициирует нечётные потоки, если мы - сервер (разбираем запросы)
 	const bool peerOdd = (this->_direct == direct_t::REQUEST);
 	// Выполняем сравнение чётности идентификатора потока
@@ -3287,7 +3287,7 @@ bool awh::http::Parser_HTTP2::peerInitiated(const uint32_t id) const noexcept {
  * @return   результат проверки
  *
  */
-bool awh::http::Parser_HTTP2::idleStream(const uint32_t id) const noexcept {
+bool awh::proto::http::Parser_HTTP2::idleStream(const uint32_t id) const noexcept {
 	// Если поток инициирован пиром - он не использован, пока превышает наибольший принятый
 	if(this->peerInitiated(id))
 		// Выводим признак неиспользованного потока
@@ -3305,7 +3305,7 @@ bool awh::http::Parser_HTTP2::idleStream(const uint32_t id) const noexcept {
  * @param id идентификатор потока
  *
  */
-void awh::http::Parser_HTTP2::markReset(const uint32_t id, const bool local) noexcept {
+void awh::proto::http::Parser_HTTP2::markReset(const uint32_t id, const bool local) noexcept {
 	// Нулевой идентификатор не принадлежит потоку и служит признаком пустой ячейки
 	if(id == 0)
 		// Выходим из метода
@@ -3347,7 +3347,7 @@ void awh::http::Parser_HTTP2::markReset(const uint32_t id, const bool local) noe
  * @return   результат проверки
  *
  */
-bool awh::http::Parser_HTTP2::wasReset(const uint32_t id) const noexcept {
+bool awh::proto::http::Parser_HTTP2::wasReset(const uint32_t id) const noexcept {
 	// Нулевой идентификатор не принадлежит потоку и служит признаком пустой ячейки
 	if(id == 0)
 		// Выводим отрицательный результат
@@ -3381,7 +3381,7 @@ bool awh::http::Parser_HTTP2::wasReset(const uint32_t id) const noexcept {
  * @return   результат проверки
  *
  */
-bool awh::http::Parser_HTTP2::resetLocally(const uint32_t id) const noexcept {
+bool awh::proto::http::Parser_HTTP2::resetLocally(const uint32_t id) const noexcept {
 	// Нулевой идентификатор не принадлежит потоку и служит признаком пустой ячейки
 	if(id == 0)
 		// Выводим отрицательный результат
@@ -3405,7 +3405,7 @@ bool awh::http::Parser_HTTP2::resetLocally(const uint32_t id) const noexcept {
  * @param code код ошибки, с которым обрывается поток
  *
  */
-void awh::http::Parser_HTTP2::rejectStream(const uint32_t id, const error_t code) noexcept {
+void awh::proto::http::Parser_HTTP2::rejectStream(const uint32_t id, const error_t code) noexcept {
 	// Запоминаем поток, оборванный нашим сбросом: кадры на нём ещё могут быть в полёте
 	this->markReset(id, true);
 	// Отправляем фрейм сброса потока
@@ -3417,7 +3417,7 @@ void awh::http::Parser_HTTP2::rejectStream(const uint32_t id, const error_t code
  * @param id идентификатор потока
  *
  */
-void awh::http::Parser_HTTP2::eraseStream(const uint32_t id) noexcept {
+void awh::proto::http::Parser_HTTP2::eraseStream(const uint32_t id) noexcept {
 	// Выполняем поиск потока в карте активных потоков
 	const auto i = this->_transfer.streams.find(id);
 	// Если поток не найден - удалять нечего
@@ -3444,7 +3444,7 @@ void awh::http::Parser_HTTP2::eraseStream(const uint32_t id) noexcept {
  * @param code код ошибки закрытия
  *
  */
-void awh::http::Parser_HTTP2::closeStream(const uint32_t id, const error_t code) noexcept {
+void awh::proto::http::Parser_HTTP2::closeStream(const uint32_t id, const error_t code) noexcept {
 	/**
 	 * Если поток отсутствует в карте - закрывать нечего: метод идемпотентен, чтобы
 	 * повторный сброс уже закрытого потока не порождал лишнего события закрытия
@@ -3496,7 +3496,7 @@ void awh::http::Parser_HTTP2::closeStream(const uint32_t id, const error_t code)
  * @return      результат обработки (false - поток сброшен)
  *
  */
-bool awh::http::Parser_HTTP2::firePhase(const uint32_t id, const phase_t phase, const part_t part) noexcept {
+bool awh::proto::http::Parser_HTTP2::firePhase(const uint32_t id, const phase_t phase, const part_t part) noexcept {
 	// Если функция обратного вызова установлена
 	if(this->_callbacks.phase != nullptr){
 		// Результат обработки пользовательской функцией
@@ -3545,7 +3545,7 @@ bool awh::http::Parser_HTTP2::firePhase(const uint32_t id, const phase_t phase, 
  * @brief Метод вызова функции обратного вызова обработки применённого SETTINGS пира
  *
  */
-void awh::http::Parser_HTTP2::fireSettings() noexcept {
+void awh::proto::http::Parser_HTTP2::fireSettings() noexcept {
 	// Если функция обратного вызова не установлена - вызывать нечего
 	if(this->_callbacks.settings == nullptr)
 		// Выходим из метода
@@ -3581,7 +3581,7 @@ void awh::http::Parser_HTTP2::fireSettings() noexcept {
  * @param id идентификатор потока
  *
  */
-void awh::http::Parser_HTTP2::fireWritable(const uint32_t id) noexcept {
+void awh::proto::http::Parser_HTTP2::fireWritable(const uint32_t id) noexcept {
 	// Если функция обратного вызова не установлена - вызывать нечего
 	if(this->_callbacks.writable == nullptr)
 		// Выходим из метода
@@ -3618,7 +3618,7 @@ void awh::http::Parser_HTTP2::fireWritable(const uint32_t id) noexcept {
  * @return   результат обработки (false - поток требуется сбросить)
  *
  */
-bool awh::http::Parser_HTTP2::fireBegin(const uint32_t id) noexcept {
+bool awh::proto::http::Parser_HTTP2::fireBegin(const uint32_t id) noexcept {
 	// Если функция обратного вызова не установлена - поток принимается
 	if(this->_callbacks.begin == nullptr)
 		// Продолжаем обработку
@@ -3658,7 +3658,7 @@ bool awh::http::Parser_HTTP2::fireBegin(const uint32_t id) noexcept {
  * @return            результат обработки (false - push требуется отклонить)
  *
  */
-bool awh::http::Parser_HTTP2::firePush(const uint32_t sid, const uint32_t promisedSid) noexcept {
+bool awh::proto::http::Parser_HTTP2::firePush(const uint32_t sid, const uint32_t promisedSid) noexcept {
 	// Если функция обратного вызова не установлена - push принимается
 	if(this->_callbacks.push == nullptr)
 		// Продолжаем обработку
@@ -3698,7 +3698,7 @@ bool awh::http::Parser_HTTP2::firePush(const uint32_t sid, const uint32_t promis
  * @param debug отладочные данные пира
  *
  */
-void awh::http::Parser_HTTP2::fireGoaway(const uint32_t sid, const error_t code, const string_view debug) noexcept {
+void awh::proto::http::Parser_HTTP2::fireGoaway(const uint32_t sid, const error_t code, const string_view debug) noexcept {
 	// Если функция обратного вызова не установлена - вызывать нечего
 	if(this->_callbacks.goaway == nullptr)
 		// Выходим из метода
@@ -3737,7 +3737,7 @@ void awh::http::Parser_HTTP2::fireGoaway(const uint32_t sid, const error_t code,
  * @return          результат обработки (false - поток требуется сбросить)
  *
  */
-bool awh::http::Parser_HTTP2::fireProvider(const uint32_t id, const provider_t * provider, const bool endStream) noexcept {
+bool awh::proto::http::Parser_HTTP2::fireProvider(const uint32_t id, const provider_t * provider, const bool endStream) noexcept {
 	// Если функция обратного вызова не установлена - продолжаем обработку
 	if(this->_callbacks.provider == nullptr)
 		// Продолжаем обработку
@@ -3779,7 +3779,7 @@ bool awh::http::Parser_HTTP2::fireProvider(const uint32_t id, const provider_t *
  * @return          результат обработки (false - поток требуется сбросить)
  *
  */
-bool awh::http::Parser_HTTP2::fireData(const uint32_t id, const void * buffer, const size_t size, const bool endStream) noexcept {
+bool awh::proto::http::Parser_HTTP2::fireData(const uint32_t id, const void * buffer, const size_t size, const bool endStream) noexcept {
 	// Если функция обратного вызова не установлена - продолжаем обработку
 	if(this->_callbacks.data == nullptr)
 		// Продолжаем обработку
@@ -3819,7 +3819,7 @@ bool awh::http::Parser_HTTP2::fireData(const uint32_t id, const void * buffer, c
  * @param limit    разрешённый лимит тела потока
  *
  */
-void awh::http::Parser_HTTP2::fireLimit(const uint64_t id, const uint64_t received, const uint64_t limit) noexcept {
+void awh::proto::http::Parser_HTTP2::fireLimit(const uint64_t id, const uint64_t received, const uint64_t limit) noexcept {
 	// Если функция обратного вызова не установлена - выходим
 	if(this->_callbacks.limit == nullptr)
 		// Выходим из метода
@@ -3859,7 +3859,7 @@ void awh::http::Parser_HTTP2::fireLimit(const uint64_t id, const uint64_t receiv
  * @return      результат обработки (false - поток требуется сбросить)
  *
  */
-bool awh::http::Parser_HTTP2::fireHeader(const uint32_t id, const string_view name, const string_view value, const part_t part) noexcept {
+bool awh::proto::http::Parser_HTTP2::fireHeader(const uint32_t id, const string_view name, const string_view value, const part_t part) noexcept {
 	// Если функция обратного вызова не установлена - продолжаем обработку
 	if(this->_callbacks.header == nullptr)
 		// Продолжаем обработку
@@ -3897,7 +3897,7 @@ bool awh::http::Parser_HTTP2::fireHeader(const uint32_t id, const string_view na
  * @param stream объект потока
  *
  */
-void awh::http::Parser_HTTP2::markReady(stream_t & stream) noexcept {
+void awh::proto::http::Parser_HTTP2::markReady(stream_t & stream) noexcept {
 	// Если поток уже стоит в очереди готовых - добавлять нечего
 	if(stream.queued)
 		// Выходим из метода
@@ -3915,7 +3915,7 @@ void awh::http::Parser_HTTP2::markReady(stream_t & stream) noexcept {
  *          потоков (head-of-line blocking).
  *
  */
-void awh::http::Parser_HTTP2::pump() noexcept {
+void awh::proto::http::Parser_HTTP2::pump() noexcept {
 	// Защита от реентерабельности (writable -> sendData -> pump)
 	if(this->_flags.inPump)
 		// Выходим из метода
@@ -4063,7 +4063,7 @@ void awh::http::Parser_HTTP2::pump() noexcept {
  * @return       признак прогресса отправки
  *
  */
-bool awh::http::Parser_HTTP2::pumpStream(stream_t & stream) noexcept {
+bool awh::proto::http::Parser_HTTP2::pumpStream(stream_t & stream) noexcept {
 	// Запоминаем идентификатор потока
 	const uint32_t id = stream.id;
 	/**
@@ -4174,7 +4174,7 @@ bool awh::http::Parser_HTTP2::pumpStream(stream_t & stream) noexcept {
  * @param stream объект потока
  *
  */
-void awh::http::Parser_HTTP2::refillFromSource(stream_t & stream) noexcept {
+void awh::proto::http::Parser_HTTP2::refillFromSource(stream_t & stream) noexcept {
 	// Если источник данных не задан либо его тело уже закончилось - дозагружать нечего
 	if((stream.source == nullptr) || stream.sourceEof)
 		// Выходим из метода
@@ -4280,7 +4280,7 @@ void awh::http::Parser_HTTP2::refillFromSource(stream_t & stream) noexcept {
  * @param stream объект потока
  *
  */
-void awh::http::Parser_HTTP2::maybeNotifyWritable(stream_t & stream) noexcept {
+void awh::proto::http::Parser_HTTP2::maybeNotifyWritable(stream_t & stream) noexcept {
 	// Сигнал отдаём только для push-модели (sendData), не для pull-источника данных
 	if((stream.source != nullptr) || (this->_callbacks.writable == nullptr))
 		// Выходим из метода
@@ -4300,7 +4300,7 @@ void awh::http::Parser_HTTP2::maybeNotifyWritable(stream_t & stream) noexcept {
  * @return       результат проверки (нет источника данных или достигнут его eof)
  *
  */
-bool awh::http::Parser_HTTP2::sourceDone(const stream_t & stream) const noexcept {
+bool awh::proto::http::Parser_HTTP2::sourceDone(const stream_t & stream) const noexcept {
 	// Источник данных не задан либо конец его тела достигнут
 	return ((stream.source == nullptr) || stream.sourceEof);
 }
@@ -4311,7 +4311,7 @@ bool awh::http::Parser_HTTP2::sourceDone(const stream_t & stream) const noexcept
  * @param consumed число принятых байт
  *
  */
-void awh::http::Parser_HTTP2::replenishReceiveWindow(stream_t * stream, const uint32_t consumed) noexcept {
+void awh::proto::http::Parser_HTTP2::replenishReceiveWindow(stream_t * stream, const uint32_t consumed) noexcept {
 	// Списываем принятые байты из окна приёма соединения
 	this->_window.local -= static_cast <int32_t> (consumed);
 	// Если окно приёма соединения просело ниже половины целевого размера
@@ -4345,7 +4345,7 @@ void awh::http::Parser_HTTP2::replenishReceiveWindow(stream_t * stream, const ui
  * @param value  значение поля приоритета
  *
  */
-void awh::http::Parser_HTTP2::applyPriority(stream_t & stream, string_view value) noexcept {
+void awh::proto::http::Parser_HTTP2::applyPriority(stream_t & stream, string_view value) noexcept {
 	// Разбираем сигнал приоритета прямо в признаки потока
 	this->parsePriority(value, stream.urgency, stream.incremental);
 }
@@ -4357,7 +4357,7 @@ void awh::http::Parser_HTTP2::applyPriority(stream_t & stream, string_view value
  * @param incremental признак инкрементальной доставки (выходной параметр)
  *
  */
-void awh::http::Parser_HTTP2::parsePriority(const string_view value, uint8_t & urgency, bool & incremental) const noexcept {
+void awh::proto::http::Parser_HTTP2::parsePriority(const string_view value, uint8_t & urgency, bool & incremental) const noexcept {
 	/**
 	 * Сигнал приоритета задаёт его целиком: параметр, в сигнале отсутствующий,
 	 * принимает значение по умолчанию, а не сохраняет прежнее (RFC 9218 §4).
@@ -4444,7 +4444,7 @@ void awh::http::Parser_HTTP2::parsePriority(const string_view value, uint8_t & u
  * @return      результат запоминания (false - исчерпан лимит одновременных потоков)
  *
  */
-bool awh::http::Parser_HTTP2::deferPriority(const uint32_t id, const string_view value) noexcept {
+bool awh::proto::http::Parser_HTTP2::deferPriority(const uint32_t id, const string_view value) noexcept {
 	// Формируем запись отложенного приоритета
 	transfer_t::pending_t pending;
 	// Запоминаем идентификатор приоритизируемого потока
@@ -4491,7 +4491,7 @@ bool awh::http::Parser_HTTP2::deferPriority(const uint32_t id, const string_view
  * @param stream объект открываемого потока
  *
  */
-void awh::http::Parser_HTTP2::applyPendingPriority(stream_t & stream) noexcept {
+void awh::proto::http::Parser_HTTP2::applyPendingPriority(stream_t & stream) noexcept {
 	// Если отложенных приоритетов нет - применять нечего
 	if(this->_transfer.pendingPriorities.empty())
 		// Выходим из метода
@@ -4525,7 +4525,7 @@ void awh::http::Parser_HTTP2::applyPendingPriority(stream_t & stream) noexcept {
  * @brief Метод предупреждения о полностью снятом лимите списка заголовков
  *
  */
-void awh::http::Parser_HTTP2::checkHeaderListLimits() const noexcept {
+void awh::proto::http::Parser_HTTP2::checkHeaderListLimits() const noexcept {
 	/**
 	 * Оба лимита распакованного списка сняты. Блок заголовков ограничен размером
 	 * на проводе, но каждая индексная ссылка длиной в байт разворачивается в арене
@@ -4545,7 +4545,7 @@ void awh::http::Parser_HTTP2::checkHeaderListLimits() const noexcept {
  * @param sid идентификатор потока
  *
  */
-void awh::http::Parser_HTTP2::checkPeerHeaderList(const uint32_t sid) const noexcept {
+void awh::proto::http::Parser_HTTP2::checkPeerHeaderList(const uint32_t sid) const noexcept {
 	// Если пир лимит списка заголовков не анонсировал - сверять не с чем
 	if(this->_remote.maxHeaderListSize == 0)
 		// Выходим из метода
@@ -4573,7 +4573,7 @@ void awh::http::Parser_HTTP2::checkPeerHeaderList(const uint32_t sid) const noex
  * @return    результат проверки (false - поток сброшен)
  *
  */
-bool awh::http::Parser_HTTP2::checkBodyLength(const uint32_t sid) noexcept {
+bool awh::proto::http::Parser_HTTP2::checkBodyLength(const uint32_t sid) noexcept {
 	// Выполняем поиск потока
 	stream_t * stream = this->findStream(sid);
 	// Если поток отсутствует либо длина тела не объявлена - проверять нечего
@@ -4608,7 +4608,7 @@ bool awh::http::Parser_HTTP2::checkBodyLength(const uint32_t sid) noexcept {
  * @return       результат проверки (false - лимиты превышены)
  *
  */
-bool awh::http::Parser_HTTP2::checkHeaderLimits(const vector <h2::hpack::field_view_t> & fields) const noexcept {
+bool awh::proto::http::Parser_HTTP2::checkHeaderLimits(const vector <h2::hpack::field_view_t> & fields) const noexcept {
 	// Если число заголовков в блоке превышает лимит
 	if(fields.size() > this->_limits.maxHeaderCount)
 		// Лимиты превышены
@@ -4636,7 +4636,7 @@ bool awh::http::Parser_HTTP2::checkHeaderLimits(const vector <h2::hpack::field_v
  * @return    результат проверки
  *
  */
-bool awh::http::Parser_HTTP2::canSendHeaders(const uint32_t sid) noexcept {
+bool awh::proto::http::Parser_HTTP2::canSendHeaders(const uint32_t sid) noexcept {
 	// Нулевой идентификатор потока не принадлежит ни одному потоку (RFC 9113 §5.1.1)
 	if(sid == 0){
 		// Записываем сообщение об ошибке в лог
@@ -4734,7 +4734,7 @@ bool awh::http::Parser_HTTP2::canSendHeaders(const uint32_t sid) noexcept {
  * @return          результат откладывания (true - отправка отложена)
  *
  */
-bool awh::http::Parser_HTTP2::deferTrailers(const uint32_t sid, const vector <h2::hpack::field_t> & fields, const bool endStream) noexcept {
+bool awh::proto::http::Parser_HTTP2::deferTrailers(const uint32_t sid, const vector <h2::hpack::field_t> & fields, const bool endStream) noexcept {
 	// Выполняем поиск потока
 	stream_t * stream = this->findStream(sid);
 	// Если поток отсутствует либо его заголовки ещё не отправлены - откладывать нечего
@@ -4794,7 +4794,7 @@ bool awh::http::Parser_HTTP2::deferTrailers(const uint32_t sid, const vector <h2
  * @return       признак отправки секции трейлеров
  *
  */
-bool awh::http::Parser_HTTP2::flushTrailers(stream_t & stream) noexcept {
+bool awh::proto::http::Parser_HTTP2::flushTrailers(stream_t & stream) noexcept {
 	// Если отложенной секции трейлеров нет - отправлять нечего
 	if(!stream.trailersPending)
 		// Секция трейлеров не отправлена
@@ -4850,7 +4850,7 @@ bool awh::http::Parser_HTTP2::flushTrailers(stream_t & stream) noexcept {
  * @param endStream флаг завершения потока (тела не будет)
  *
  */
-void awh::http::Parser_HTTP2::commitHeaders(const uint32_t sid, const string & block, const bool endStream) {
+void awh::proto::http::Parser_HTTP2::commitHeaders(const uint32_t sid, const string & block, const bool endStream) {
 	// Сверяем размер блока заголовков с лимитом списка заголовков пира
 	this->checkPeerHeaderList(sid);
 	// Отправляем блок заголовков (с автоматической нарезкой на HEADERS + CONTINUATION)
@@ -4893,7 +4893,7 @@ void awh::http::Parser_HTTP2::commitHeaders(const uint32_t sid, const string & b
  * @return        собранный провайдер заголовков
  *
  */
-unique_ptr <awh::http::provider_t> awh::http::Parser_HTTP2::buildProvider(const vector <h2::hpack::field_view_t> & fields, const bool request) const noexcept {
+unique_ptr <awh::proto::http::provider_t> awh::proto::http::Parser_HTTP2::buildProvider(const vector <h2::hpack::field_view_t> & fields, const bool request) const noexcept {
 	// Результат работы функции - собранный провайдер заголовков
 	unique_ptr <provider_t> result = nullptr;
 	/**
@@ -4911,7 +4911,7 @@ unique_ptr <awh::http::provider_t> awh::http::Parser_HTTP2::buildProvider(const 
 				// Если получен псевдо-заголовок [:method] (имена уже провалидированы, сравнение строгое)
 				if(field.name == header::METHOD){
 					// Выполняем классификацию метода запроса по его имени
-					provider->method = awh::http::classifyMethod(field.value);
+					provider->method = awh::proto::http::classifyMethod(field.value);
 					// Если метод запроса синтаксически корректен, но не распознан
 					if(provider->method == method_t::NONE){
 						// Помечаем метод запроса как нераспознанный
@@ -4986,7 +4986,7 @@ unique_ptr <awh::http::provider_t> awh::http::Parser_HTTP2::buildProvider(const 
  *          и удаляет установленные функции обратного вызова.
  *
  */
-void awh::http::Parser_HTTP2::clear() noexcept {
+void awh::proto::http::Parser_HTTP2::clear() noexcept {
 	// Возвращаем протокол работы парсера к значению по умолчанию
 	this->_proto = proto_t::HTTP2;
 	// Возвращаем лимиты безопасности к значениям по умолчанию
@@ -5014,7 +5014,7 @@ void awh::http::Parser_HTTP2::clear() noexcept {
  *          вызова сохраняются.
  *
  */
-void awh::http::Parser_HTTP2::reset() noexcept {
+void awh::proto::http::Parser_HTTP2::reset() noexcept {
 	/**
 	 * Сдвигаем поколение состояния: если сброс пришёл из пользовательской функции,
 	 * это признак для всех идущих разборов немедленно свернуться, не обращаясь
@@ -5137,7 +5137,7 @@ void awh::http::Parser_HTTP2::reset() noexcept {
  * @return копия объекта парсера
  *
  */
-unique_ptr <awh::http::parser_t> awh::http::Parser_HTTP2::clone() const noexcept {
+unique_ptr <awh::proto::http::parser_t> awh::proto::http::Parser_HTTP2::clone() const noexcept {
 	// Результат работы функции - копия объекта парсера
 	unique_ptr <parser_t> result = nullptr;
 	/**
@@ -5193,7 +5193,7 @@ unique_ptr <awh::http::parser_t> awh::http::Parser_HTTP2::clone() const noexcept
  *          (обрыв соединения).
  *
  */
-void awh::http::Parser_HTTP2::eof() noexcept {
+void awh::proto::http::Parser_HTTP2::eof() noexcept {
 	// Если разбор уже завершился ошибкой - состояние не меняем
 	if(this->_status == status_t::ERROR)
 		// Выходим из метода
@@ -5223,7 +5223,7 @@ void awh::http::Parser_HTTP2::eof() noexcept {
  * @return       количество обработанных байт данных
  *
  */
-size_t awh::http::Parser_HTTP2::parse(const void * buffer, const size_t size) noexcept {
+size_t awh::proto::http::Parser_HTTP2::parse(const void * buffer, const size_t size) noexcept {
 	// Если разбор уже завершился ошибкой уровня соединения - данные игнорируются
 	if(this->_status == status_t::ERROR)
 		// Выводим количество обработанных байт данных
@@ -5314,7 +5314,7 @@ size_t awh::http::Parser_HTTP2::parse(const void * buffer, const size_t size) no
  * @return код ошибки протокола
  *
  */
-awh::http::Parser_HTTP2::error_t awh::http::Parser_HTTP2::error() const noexcept {
+awh::proto::http::Parser_HTTP2::error_t awh::proto::http::Parser_HTTP2::error() const noexcept {
 	// Выводим код ошибки уровня соединения
 	return this->_error;
 }
@@ -5324,7 +5324,7 @@ awh::http::Parser_HTTP2::error_t awh::http::Parser_HTTP2::error() const noexcept
  * @return название текущей ошибки разбора
  *
  */
-string_view awh::http::Parser_HTTP2::errorName() const noexcept {
+string_view awh::proto::http::Parser_HTTP2::errorName() const noexcept {
 	// Выводим название текущей ошибки разбора
 	return errorName(this->_error);
 }
@@ -5335,7 +5335,7 @@ string_view awh::http::Parser_HTTP2::errorName() const noexcept {
  * @return      название кода ошибки
  *
  */
-string_view awh::http::Parser_HTTP2::errorName(const error_t error) noexcept {
+string_view awh::proto::http::Parser_HTTP2::errorName(const error_t error) noexcept {
 	// Выводим название кода ошибки
 	return h2::errorName(error);
 }
@@ -5345,7 +5345,7 @@ string_view awh::http::Parser_HTTP2::errorName(const error_t error) noexcept {
  * @return протокол работы парсера
  *
  */
-awh::http::proto_t awh::http::Parser_HTTP2::proto() const noexcept {
+awh::proto::http::proto_t awh::proto::http::Parser_HTTP2::proto() const noexcept {
 	// Выводим протокол работы парсера
 	return this->_proto;
 }
@@ -5355,7 +5355,7 @@ awh::http::proto_t awh::http::Parser_HTTP2::proto() const noexcept {
  * @param proto протокол работы парсера
  *
  */
-void awh::http::Parser_HTTP2::proto(const proto_t proto) noexcept {
+void awh::proto::http::Parser_HTTP2::proto(const proto_t proto) noexcept {
 	/**
 	 * Определяем принадлежность указанного протокола к семейству HTTP/2
 	 */
@@ -5389,7 +5389,7 @@ void awh::http::Parser_HTTP2::proto(const proto_t proto) noexcept {
  * @return признак разрешения расширенного CONNECT
  *
  */
-bool awh::http::Parser_HTTP2::connectProtocol() const noexcept {
+bool awh::proto::http::Parser_HTTP2::connectProtocol() const noexcept {
 	// Выводим признак разрешения расширенного CONNECT
 	return ((this->_local.enableConnectProtocol != 0) || (this->_proto == proto_t::WEBSOCKET2));
 }
@@ -5399,7 +5399,7 @@ bool awh::http::Parser_HTTP2::connectProtocol() const noexcept {
  * @return лимиты безопасности
  *
  */
-const awh::http::Parser_HTTP2::limits_t & awh::http::Parser_HTTP2::limits() const noexcept {
+const awh::proto::http::Parser_HTTP2::limits_t & awh::proto::http::Parser_HTTP2::limits() const noexcept {
 	// Выводим лимиты безопасности
 	return this->_limits;
 }
@@ -5409,7 +5409,7 @@ const awh::http::Parser_HTTP2::limits_t & awh::http::Parser_HTTP2::limits() cons
  * @param limits лимиты безопасности
  *
  */
-void awh::http::Parser_HTTP2::limits(const limits_t & limits) noexcept {
+void awh::proto::http::Parser_HTTP2::limits(const limits_t & limits) noexcept {
 	// Устанавливаем лимиты безопасности
 	this->_limits = limits;
 	// Применяем новые параметры лимита частоты входящих RST_STREAM
@@ -5427,7 +5427,7 @@ void awh::http::Parser_HTTP2::limits(const limits_t & limits) noexcept {
  * @return наши параметры SETTINGS
  *
  */
-const awh::http::Parser_HTTP2::settings_t & awh::http::Parser_HTTP2::settings() const noexcept {
+const awh::proto::http::Parser_HTTP2::settings_t & awh::proto::http::Parser_HTTP2::settings() const noexcept {
 	// Выводим наши параметры SETTINGS
 	return this->_local;
 }
@@ -5439,7 +5439,7 @@ const awh::http::Parser_HTTP2::settings_t & awh::http::Parser_HTTP2::settings() 
  * @param settings наши параметры SETTINGS
  *
  */
-void awh::http::Parser_HTTP2::settings(const settings_t & settings) noexcept {
+void awh::proto::http::Parser_HTTP2::settings(const settings_t & settings) noexcept {
 	// Устанавливаем наши параметры SETTINGS
 	this->_local = settings;
 	/**
@@ -5490,7 +5490,7 @@ void awh::http::Parser_HTTP2::settings(const settings_t & settings) noexcept {
  * @return параметры SETTINGS пира
  *
  */
-const awh::http::Parser_HTTP2::settings_t & awh::http::Parser_HTTP2::remoteSettings() const noexcept {
+const awh::proto::http::Parser_HTTP2::settings_t & awh::proto::http::Parser_HTTP2::remoteSettings() const noexcept {
 	// Выводим параметры SETTINGS пира
 	return this->_remote;
 }
@@ -5500,7 +5500,7 @@ const awh::http::Parser_HTTP2::settings_t & awh::http::Parser_HTTP2::remoteSetti
  * @return признак завершения (отправлен или получен GOAWAY)
  *
  */
-bool awh::http::Parser_HTTP2::isClosed() const noexcept {
+bool awh::proto::http::Parser_HTTP2::isClosed() const noexcept {
 	// Соединение помечено на завершение, если GOAWAY отправлен или получен
 	return (this->_flags.goawaySent || this->_flags.goawayReceived);
 }
@@ -5510,7 +5510,7 @@ bool awh::http::Parser_HTTP2::isClosed() const noexcept {
  * @return признак получения ACK на наш SETTINGS
  *
  */
-bool awh::http::Parser_HTTP2::isSettingsAcked() const noexcept {
+bool awh::proto::http::Parser_HTTP2::isSettingsAcked() const noexcept {
 	// Выводим признак получения ACK на наш SETTINGS
 	return this->_flags.settingsAcked;
 }
@@ -5521,7 +5521,7 @@ bool awh::http::Parser_HTTP2::isSettingsAcked() const noexcept {
  *          Обязан быть первым исходящим сообщением соединения.
  *
  */
-void awh::http::Parser_HTTP2::sendPreface() noexcept {
+void awh::proto::http::Parser_HTTP2::sendPreface() noexcept {
 	// Если мы - клиент (разбираем ответы сервера) - отправляем magic-строку preface
 	if(this->_direct == direct_t::RESPONSE)
 		// Дописываем magic-строку preface в буфер исходящих байтов
@@ -5533,7 +5533,7 @@ void awh::http::Parser_HTTP2::sendPreface() noexcept {
  * @brief Метод отправки нашего SETTINGS-фрейма (текущие параметры)
  *
  */
-void awh::http::Parser_HTTP2::sendSettings() noexcept {
+void awh::proto::http::Parser_HTTP2::sendSettings() noexcept {
 	/**
 	 * Наш декодер обязан держать таблицу не больше, чем мы анонсируем, и отвергать
 	 * Dynamic Table Size Update пира свыше этого значения (RFC 7541 §6.3)
@@ -5646,7 +5646,7 @@ void awh::http::Parser_HTTP2::sendSettings() noexcept {
  * @param code код ошибки, с которым сбрасывается поток
  *
  */
-void awh::http::Parser_HTTP2::sendRstStream(const uint32_t sid, const error_t code) noexcept {
+void awh::proto::http::Parser_HTTP2::sendRstStream(const uint32_t sid, const error_t code) noexcept {
 	// Отправляем фрейм RST_STREAM
 	this->rejectStream(sid, code);
 	// Закрываем поток с вызовом функции обратного вызова закрытия (как и при входящем сбросе)
@@ -5661,7 +5661,7 @@ void awh::http::Parser_HTTP2::sendRstStream(const uint32_t sid, const error_t co
  * @param debug необязательные отладочные данные
  *
  */
-void awh::http::Parser_HTTP2::sendGoaway(const error_t code, string_view debug) noexcept {
+void awh::proto::http::Parser_HTTP2::sendGoaway(const error_t code, string_view debug) noexcept {
 	// Отправляем фрейм GOAWAY с наибольшим принятым идентификатором потока
 	h2::frame::serialize::goaway(this->_buffer.output, this->_transfer.lastStreamId, code, debug);
 	// Помечаем что GOAWAY отправлен
@@ -5675,7 +5675,7 @@ void awh::http::Parser_HTTP2::sendGoaway(const error_t code, string_view debug) 
  * @param debug необязательные отладочные данные
  *
  */
-void awh::http::Parser_HTTP2::sendShutdown(string_view debug) noexcept {
+void awh::proto::http::Parser_HTTP2::sendShutdown(string_view debug) noexcept {
 	// Если соединение уже завершается - повторное предупреждение не требуется
 	if(this->_flags.goawaySent || this->_flags.goawayGraceful)
 		// Выходим из метода
@@ -5699,7 +5699,7 @@ void awh::http::Parser_HTTP2::sendShutdown(string_view debug) noexcept {
  * @param increment инкремент окна flow control
  *
  */
-void awh::http::Parser_HTTP2::sendPriority(const uint32_t sid, const uint8_t urgency, const bool incremental) noexcept {
+void awh::proto::http::Parser_HTTP2::sendPriority(const uint32_t sid, const uint8_t urgency, const bool incremental) noexcept {
 	/**
 	 * Кадр отправляет только клиент: серверу это запрещено прямо, а получивший
 	 * его клиент обязан оборвать соединение (RFC 9218 §7.1). Приоритет своего
@@ -5744,7 +5744,7 @@ void awh::http::Parser_HTTP2::sendPriority(const uint32_t sid, const uint8_t urg
  * @param incremental признак инкрементальной доставки
  *
  */
-void awh::http::Parser_HTTP2::priority(const uint32_t sid, const uint8_t urgency, const bool incremental) noexcept {
+void awh::proto::http::Parser_HTTP2::priority(const uint32_t sid, const uint8_t urgency, const bool incremental) noexcept {
 	/**
 	 * Объявлять приоритет чужого потока заголовком нельзя: заголовок уходит
 	 * в нашу секцию, а её у потока пира не будет вовсе. Для чужого потока есть
@@ -5785,7 +5785,7 @@ void awh::http::Parser_HTTP2::priority(const uint32_t sid, const uint8_t urgency
  * @param value  значение поля Alt-Svc (RFC 7838 §3)
  *
  */
-void awh::http::Parser_HTTP2::sendAltSvc(const uint32_t sid, const string & origin, const string & value) noexcept {
+void awh::proto::http::Parser_HTTP2::sendAltSvc(const uint32_t sid, const string & origin, const string & value) noexcept {
 	/**
 	 * Кадр отправляет только сервер: клиенту это запрещено прямо, а сервер
 	 * присланный клиентом кадр обязан игнорировать (RFC 7838 §4)
@@ -5835,7 +5835,7 @@ void awh::http::Parser_HTTP2::sendAltSvc(const uint32_t sid, const string & orig
  * @param origins набор origin
  *
  */
-void awh::http::Parser_HTTP2::sendOrigin(const vector <string> & origins) noexcept {
+void awh::proto::http::Parser_HTTP2::sendOrigin(const vector <string> & origins) noexcept {
 	/**
 	 * Кадр отправляет только сервер: набор origin объявляет тот, кто соединение
 	 * обслуживает, и присланный клиентом кадр получатель игнорирует (RFC 8336 §2.1)
@@ -5880,7 +5880,7 @@ void awh::http::Parser_HTTP2::sendOrigin(const vector <string> & origins) noexce
  * @param increment инкремент окна flow control
  *
  */
-void awh::http::Parser_HTTP2::sendWindowUpdate(const uint32_t sid, const uint32_t increment) noexcept {
+void awh::proto::http::Parser_HTTP2::sendWindowUpdate(const uint32_t sid, const uint32_t increment) noexcept {
 	/**
 	 * Инкремент вне диапазона 1..2^31-1 (RFC 9113 §6.9) не отправляем. Нулевой пир
 	 * обязан считать ошибкой, а у вышедшего за диапазон сборка кадра снимает
@@ -5936,7 +5936,7 @@ void awh::http::Parser_HTTP2::sendWindowUpdate(const uint32_t sid, const uint32_
  * @return          число принятых байт (0..size)
  *
  */
-size_t awh::http::Parser_HTTP2::sendData(const uint32_t sid, const void * buffer, const size_t size, const bool endStream) noexcept {
+size_t awh::proto::http::Parser_HTTP2::sendData(const uint32_t sid, const void * buffer, const size_t size, const bool endStream) noexcept {
 	// Результат работы функции - число принятых байт
 	size_t result = 0;
 	/**
@@ -6050,7 +6050,7 @@ size_t awh::http::Parser_HTTP2::sendData(const uint32_t sid, const void * buffer
  * @return       идентификатор зарезервированного push-потока либо 0, если push невозможен
  *
  */
-uint32_t awh::http::Parser_HTTP2::sendPushPromise(const uint32_t sid, const vector <h2::hpack::field_t> & fields) noexcept {
+uint32_t awh::proto::http::Parser_HTTP2::sendPushPromise(const uint32_t sid, const vector <h2::hpack::field_t> & fields) noexcept {
 	// Результат работы функции - идентификатор зарезервированного push-потока
 	uint32_t result = 0;
 	// Push инициирует только сервер (мы - сервер, если разбираем запросы)
@@ -6152,7 +6152,7 @@ uint32_t awh::http::Parser_HTTP2::sendPushPromise(const uint32_t sid, const vect
  * @param endStream флаг завершения потока (тела не будет)
  *
  */
-void awh::http::Parser_HTTP2::sendHeaders(const uint32_t sid, const vector <h2::hpack::field_t> & fields, const bool endStream) noexcept {
+void awh::proto::http::Parser_HTTP2::sendHeaders(const uint32_t sid, const vector <h2::hpack::field_t> & fields, const bool endStream) noexcept {
 	// Если отправка блока заголовков в этот поток недопустима
 	if(!this->canSendHeaders(sid))
 		// Выходим из метода
@@ -6279,7 +6279,7 @@ void awh::http::Parser_HTTP2::sendHeaders(const uint32_t sid, const vector <h2::
  * @param scheme    схема запроса для псевдо-заголовка [:scheme] (для ответа не используется)
  *
  */
-void awh::http::Parser_HTTP2::sendHeaders(const uint32_t sid, const headers_t & headers, const bool endStream, string_view scheme) noexcept {
+void awh::proto::http::Parser_HTTP2::sendHeaders(const uint32_t sid, const headers_t & headers, const bool endStream, string_view scheme) noexcept {
 	// Если отправка блока заголовков в этот поток недопустима
 	if(!this->canSendHeaders(sid))
 		// Выходим из метода
@@ -6381,7 +6381,7 @@ void awh::http::Parser_HTTP2::sendHeaders(const uint32_t sid, const headers_t & 
 					// Получаем объект провайдера запроса клиента
 					const request_t * request = static_cast <const request_t *> (provider);
 					// Кодируем псевдо-заголовок [:method]
-					this->_encoder.encode(":method", awh::http::methodName(request), block);
+					this->_encoder.encode(":method", awh::proto::http::methodName(request), block);
 					/**
 					 * Расширенный CONNECT (RFC 8441 §4) обязан нести [:scheme] и [:path],
 					 * тогда как классический CONNECT их запрещает (RFC 9113 §8.5)
@@ -6398,7 +6398,7 @@ void awh::http::Parser_HTTP2::sendHeaders(const uint32_t sid, const headers_t & 
 					 * Целью классического CONNECT служит [host:port] - разделителя схемы
 					 * там нет, и разбор её не трогает
 					 */
-					const bool absolute = awh::http::splitTarget(request->uri, uriScheme, uriAuthority, uriPath);
+					const bool absolute = awh::proto::http::splitTarget(request->uri, uriScheme, uriAuthority, uriPath);
 					// Если псевдо-заголовки схемы и пути допустимы для этого запроса
 					if((request->method != method_t::CONNECT) || extended)
 						/**
@@ -6430,7 +6430,7 @@ void awh::http::Parser_HTTP2::sendHeaders(const uint32_t sid, const headers_t & 
 						// Буфер под путь цели запроса, требующий дополнения
 						string target = "";
 						// Кодируем псевдо-заголовок [:path] (пустой путь запрещён - подставляем "/")
-						this->_encoder.encode(":path", awh::http::targetPath((absolute ? uriPath : string_view(request->uri)), target), block);
+						this->_encoder.encode(":path", awh::proto::http::targetPath((absolute ? uriPath : string_view(request->uri)), target), block);
 					}
 					// Если запрос поднимает туннель расширенным методом CONNECT
 					if(extended)
@@ -6569,7 +6569,7 @@ void awh::http::Parser_HTTP2::sendHeaders(const uint32_t sid, const headers_t & 
  * @return идентификатор нового потока
  *
  */
-uint32_t awh::http::Parser_HTTP2::nextStreamId() noexcept {
+uint32_t awh::proto::http::Parser_HTTP2::nextStreamId() noexcept {
 	// Запоминаем выделяемый идентификатор потока
 	const uint32_t result = this->_transfer.nextStreamId;
 	/**
@@ -6596,7 +6596,7 @@ uint32_t awh::http::Parser_HTTP2::nextStreamId() noexcept {
  * @param source pull-источник данных тела
  *
  */
-void awh::http::Parser_HTTP2::dataSource(const uint32_t sid, data_source_callback_t source) noexcept {
+void awh::proto::http::Parser_HTTP2::dataSource(const uint32_t sid, data_source_callback_t source) noexcept {
 	// Выполняем поиск потока
 	stream_t * stream = this->findStream(sid);
 	// Если поток не найден - назначать источник данных некому
@@ -6620,7 +6620,7 @@ void awh::http::Parser_HTTP2::dataSource(const uint32_t sid, data_source_callbac
  * @param high порог выходного буфера соединения
  *
  */
-void awh::http::Parser_HTTP2::outputHighWater(const size_t high) noexcept {
+void awh::proto::http::Parser_HTTP2::outputHighWater(const size_t high) noexcept {
 	// Устанавливаем порог выходного буфера соединения
 	this->_transfer.outputHighWater = high;
 }
@@ -6631,7 +6631,7 @@ void awh::http::Parser_HTTP2::outputHighWater(const size_t high) noexcept {
  * @param low  порог сигнала writable (low-water)
  *
  */
-void awh::http::Parser_HTTP2::sendWaterMarks(const size_t high, const size_t low) noexcept {
+void awh::proto::http::Parser_HTTP2::sendWaterMarks(const size_t high, const size_t low) noexcept {
 	// Устанавливаем порог сигнала writable
 	this->_transfer.sendLowWater = low;
 	// Устанавливаем ёмкость буфера отправки потока
@@ -6646,7 +6646,7 @@ void awh::http::Parser_HTTP2::sendWaterMarks(const size_t high, const size_t low
  * @param seconds текущее монотонное время (секунды)
  *
  */
-void awh::http::Parser_HTTP2::updateTime(const uint64_t seconds) noexcept {
+void awh::proto::http::Parser_HTTP2::updateTime(const uint64_t seconds) noexcept {
 	// Устанавливаем текущее время rate-лимитов
 	this->_ratelims.now = seconds;
 }
@@ -6660,7 +6660,7 @@ void awh::http::Parser_HTTP2::updateTime(const uint64_t seconds) noexcept {
  * @param size новый целевой размер окна приёма соединения
  *
  */
-void awh::http::Parser_HTTP2::connectionReceiveWindow(const int32_t size) noexcept {
+void awh::proto::http::Parser_HTTP2::connectionReceiveWindow(const int32_t size) noexcept {
 	// Допускается только увеличение окна
 	if(size <= this->_window.localMax)
 		// Выходим из метода
@@ -6687,7 +6687,7 @@ void awh::http::Parser_HTTP2::connectionReceiveWindow(const int32_t size) noexce
  * @return ещё не отправленные исходящие байты (zero-copy view во внутренний буфер)
  *
  */
-string_view awh::http::Parser_HTTP2::pending() const noexcept {
+string_view awh::proto::http::Parser_HTTP2::pending() const noexcept {
 	// Выводим ещё не отправленные исходящие байты
 	return string_view(this->_buffer.output.data() + this->_buffer.outputPos, this->_buffer.output.size() - this->_buffer.outputPos);
 }
@@ -6697,7 +6697,7 @@ string_view awh::http::Parser_HTTP2::pending() const noexcept {
  * @param size число отправленных байт
  *
  */
-void awh::http::Parser_HTTP2::consumePending(const size_t size) noexcept {
+void awh::proto::http::Parser_HTTP2::consumePending(const size_t size) noexcept {
 	// Сдвигаем отданный префикс вместо удаления; физическую память освобождаем амортизированно
 	this->_buffer.outputPos += ::min(size, this->outputPending());
 	// Если весь буфер исходящих байтов отдан
@@ -6724,7 +6724,7 @@ void awh::http::Parser_HTTP2::consumePending(const size_t size) noexcept {
  * @param callback функция обратного вызова для обработки анонса server push
  *
  */
-void awh::http::Parser_HTTP2::on(push_callback_t callback) noexcept {
+void awh::proto::http::Parser_HTTP2::on(push_callback_t callback) noexcept {
 	// Устанавливаем функцию обратного вызова
 	this->_callbacks.push = ::move(callback);
 }
@@ -6734,7 +6734,7 @@ void awh::http::Parser_HTTP2::on(push_callback_t callback) noexcept {
  * @param callback функция обратного вызова для обработки фрагмента тела потока
  *
  */
-void awh::http::Parser_HTTP2::on(data_callback_t callback) noexcept {
+void awh::proto::http::Parser_HTTP2::on(data_callback_t callback) noexcept {
 	// Устанавливаем функцию обратного вызова
 	this->_callbacks.data = ::move(callback);
 }
@@ -6744,7 +6744,7 @@ void awh::http::Parser_HTTP2::on(data_callback_t callback) noexcept {
  * @param callback функция обратного вызова превышения лимита тела потока
  *
  */
-void awh::http::Parser_HTTP2::on(limit_callback_t callback) noexcept {
+void awh::proto::http::Parser_HTTP2::on(limit_callback_t callback) noexcept {
 	// Устанавливаем функцию обратного вызова
 	this->_callbacks.limit = ::move(callback);
 }
@@ -6754,7 +6754,7 @@ void awh::http::Parser_HTTP2::on(limit_callback_t callback) noexcept {
  * @param callback функция обратного вызова для обработки закрытия потока
  *
  */
-void awh::http::Parser_HTTP2::on(close_callback_t callback) noexcept {
+void awh::proto::http::Parser_HTTP2::on(close_callback_t callback) noexcept {
 	// Устанавливаем функцию обратного вызова
 	this->_callbacks.close = ::move(callback);
 }
@@ -6764,7 +6764,7 @@ void awh::http::Parser_HTTP2::on(close_callback_t callback) noexcept {
  * @param callback функция обратного вызова для обработки ошибки уровня соединения
  *
  */
-void awh::http::Parser_HTTP2::on(error_callback_t callback) noexcept {
+void awh::proto::http::Parser_HTTP2::on(error_callback_t callback) noexcept {
 	// Устанавливаем функцию обратного вызова
 	this->_callbacks.error = ::move(callback);
 }
@@ -6774,7 +6774,7 @@ void awh::http::Parser_HTTP2::on(error_callback_t callback) noexcept {
  * @param callback функция обратного вызова записи исходящих байтов в сеть
  *
  */
-void awh::http::Parser_HTTP2::on(write_callback_t callback) noexcept {
+void awh::proto::http::Parser_HTTP2::on(write_callback_t callback) noexcept {
 	// Устанавливаем функцию обратного вызова
 	this->_callbacks.write = ::move(callback);
 }
@@ -6784,7 +6784,7 @@ void awh::http::Parser_HTTP2::on(write_callback_t callback) noexcept {
  * @param callback функция обратного вызова записи исходящих байтов с возвратом принятого числа байт
  *
  */
-void awh::http::Parser_HTTP2::on(written_callback_t callback) noexcept {
+void awh::proto::http::Parser_HTTP2::on(written_callback_t callback) noexcept {
 	// Устанавливаем функцию обратного вызова
 	this->_callbacks.written = ::move(callback);
 }
@@ -6792,7 +6792,7 @@ void awh::http::Parser_HTTP2::on(written_callback_t callback) noexcept {
  * @brief Метод повторной передачи неотправленного хвоста исходящих байтов
  *
  */
-void awh::http::Parser_HTTP2::drain() noexcept {
+void awh::proto::http::Parser_HTTP2::drain() noexcept {
 	// Передаём неотправленные исходящие байты сетевому слою
 	this->flush();
 }
@@ -6802,7 +6802,7 @@ void awh::http::Parser_HTTP2::drain() noexcept {
  * @param callback функция обратного вызова для обработки открытия нового потока
  *
  */
-void awh::http::Parser_HTTP2::on(begin_callback_t callback) noexcept {
+void awh::proto::http::Parser_HTTP2::on(begin_callback_t callback) noexcept {
 	// Устанавливаем функцию обратного вызова
 	this->_callbacks.begin = ::move(callback);
 }
@@ -6812,7 +6812,7 @@ void awh::http::Parser_HTTP2::on(begin_callback_t callback) noexcept {
  * @param callback функция обратного вызова для обработки фазы приёма сообщения потока
  *
  */
-void awh::http::Parser_HTTP2::on(phase_callback_t callback) noexcept {
+void awh::proto::http::Parser_HTTP2::on(phase_callback_t callback) noexcept {
 	// Устанавливаем функцию обратного вызова
 	this->_callbacks.phase = ::move(callback);
 }
@@ -6822,7 +6822,7 @@ void awh::http::Parser_HTTP2::on(phase_callback_t callback) noexcept {
  * @param callback функция обратного вызова для обработки полученного GOAWAY
  *
  */
-void awh::http::Parser_HTTP2::on(goaway_callback_t callback) noexcept {
+void awh::proto::http::Parser_HTTP2::on(goaway_callback_t callback) noexcept {
 	// Устанавливаем функцию обратного вызова
 	this->_callbacks.goaway = ::move(callback);
 }
@@ -6832,7 +6832,7 @@ void awh::http::Parser_HTTP2::on(goaway_callback_t callback) noexcept {
  * @param callback функция обратного вызова
  *
  */
-void awh::http::Parser_HTTP2::on(altsvc_callback_t callback) noexcept {
+void awh::proto::http::Parser_HTTP2::on(altsvc_callback_t callback) noexcept {
 	// Устанавливаем функцию обратного вызова
 	this->_callbacks.altsvc = ::move(callback);
 }
@@ -6842,7 +6842,7 @@ void awh::http::Parser_HTTP2::on(altsvc_callback_t callback) noexcept {
  * @param callback функция обратного вызова
  *
  */
-void awh::http::Parser_HTTP2::on(origin_callback_t callback) noexcept {
+void awh::proto::http::Parser_HTTP2::on(origin_callback_t callback) noexcept {
 	// Устанавливаем функцию обратного вызова
 	this->_callbacks.origin = ::move(callback);
 }
@@ -6852,7 +6852,7 @@ void awh::http::Parser_HTTP2::on(origin_callback_t callback) noexcept {
  * @param callback функция обратного вызова для обработки заголовков или трейлеров потока
  *
  */
-void awh::http::Parser_HTTP2::on(header_callback_t callback) noexcept {
+void awh::proto::http::Parser_HTTP2::on(header_callback_t callback) noexcept {
 	// Устанавливаем функцию обратного вызова
 	this->_callbacks.header = ::move(callback);
 }
@@ -6862,7 +6862,7 @@ void awh::http::Parser_HTTP2::on(header_callback_t callback) noexcept {
  * @param callback функция обратного вызова о готовности потока принимать данные тела
  *
  */
-void awh::http::Parser_HTTP2::on(writable_callback_t callback) noexcept {
+void awh::proto::http::Parser_HTTP2::on(writable_callback_t callback) noexcept {
 	// Устанавливаем функцию обратного вызова
 	this->_callbacks.writable = ::move(callback);
 }
@@ -6872,7 +6872,7 @@ void awh::http::Parser_HTTP2::on(writable_callback_t callback) noexcept {
  * @param callback функция обратного вызова для обработки применённого SETTINGS пира
  *
  */
-void awh::http::Parser_HTTP2::on(settings_callback_t callback) noexcept {
+void awh::proto::http::Parser_HTTP2::on(settings_callback_t callback) noexcept {
 	// Устанавливаем функцию обратного вызова
 	this->_callbacks.settings = ::move(callback);
 }
@@ -6882,7 +6882,7 @@ void awh::http::Parser_HTTP2::on(settings_callback_t callback) noexcept {
  * @param callback функция обратного вызова для обработки провайдера заголовков потока
  *
  */
-void awh::http::Parser_HTTP2::on(provider_callback_t callback) noexcept {
+void awh::proto::http::Parser_HTTP2::on(provider_callback_t callback) noexcept {
 	// Устанавливаем функцию обратного вызова
 	this->_callbacks.provider = ::move(callback);
 }
@@ -6892,7 +6892,7 @@ void awh::http::Parser_HTTP2::on(provider_callback_t callback) noexcept {
  * @param direct направление трафика (REQUEST - мы сервер, RESPONSE - мы клиент)
  *
  */
-awh::http::Parser_HTTP2::Parser_HTTP2(const direct_t direct) noexcept :
+awh::proto::http::Parser_HTTP2::Parser_HTTP2(const direct_t direct) noexcept :
  parser_t(direct), _epoch(0), _error(error_t::NO_ERROR), _proto(proto_t::HTTP2) {
 	// Лимит одновременных потоков пира по умолчанию не задан (RFC 9113 §6.5.2)
 	this->_remote.maxConcurrentStreams = 0xFFFFFFFF;
@@ -6913,4 +6913,4 @@ awh::http::Parser_HTTP2::Parser_HTTP2(const direct_t direct) noexcept :
  * @brief Деструктор
  *
  */
-awh::http::Parser_HTTP2::~Parser_HTTP2() noexcept {}
+awh::proto::http::Parser_HTTP2::~Parser_HTTP2() noexcept {}

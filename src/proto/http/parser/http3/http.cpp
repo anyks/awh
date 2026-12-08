@@ -605,7 +605,7 @@ namespace {
  * @brief Конструктор
  *
  */
-awh::http::Parser_HTTP3::Ring::Ring() noexcept : items(PUSH_HISTORY_CACHE, UINT64_MAX), cursor(0) {}
+awh::proto::http::Parser_HTTP3::Ring::Ring() noexcept : items(PUSH_HISTORY_CACHE, UINT64_MAX), cursor(0) {}
 /**
  * @brief Метод проверки наличия идентификатора в кольце
  *
@@ -613,7 +613,7 @@ awh::http::Parser_HTTP3::Ring::Ring() noexcept : items(PUSH_HISTORY_CACHE, UINT6
  * @return      результат проверки
  *
  */
-bool awh::http::Parser_HTTP3::Ring::has(const uint64_t value) const noexcept {
+bool awh::proto::http::Parser_HTTP3::Ring::has(const uint64_t value) const noexcept {
 	// Пустая ячейка идентификатором не является
 	if(value == UINT64_MAX)
 		// Выводим отрицательный результат
@@ -637,7 +637,7 @@ bool awh::http::Parser_HTTP3::Ring::has(const uint64_t value) const noexcept {
  * @param value записываемый идентификатор
  *
  */
-void awh::http::Parser_HTTP3::Ring::put(const uint64_t value) noexcept {
+void awh::proto::http::Parser_HTTP3::Ring::put(const uint64_t value) noexcept {
 	// Пустая ячейка идентификатором не является
 	if(value == UINT64_MAX)
 		// Выходим из метода
@@ -660,7 +660,7 @@ void awh::http::Parser_HTTP3::Ring::put(const uint64_t value) noexcept {
  * @param value удаляемый идентификатор
  *
  */
-void awh::http::Parser_HTTP3::Ring::drop(const uint64_t value) noexcept {
+void awh::proto::http::Parser_HTTP3::Ring::drop(const uint64_t value) noexcept {
 	// Пустая ячейка идентификатором не является
 	if(value == UINT64_MAX)
 		// Выходим из метода
@@ -682,7 +682,7 @@ void awh::http::Parser_HTTP3::Ring::drop(const uint64_t value) noexcept {
  * @brief Метод очистки кольца
  *
  */
-void awh::http::Parser_HTTP3::Ring::clear() noexcept {
+void awh::proto::http::Parser_HTTP3::Ring::clear() noexcept {
 	// Освобождаем все ячейки кольца
 	std::fill(this->items.begin(), this->items.end(), UINT64_MAX);
 	// Сбрасываем позицию записи в кольце
@@ -693,7 +693,7 @@ void awh::http::Parser_HTTP3::Ring::clear() noexcept {
  * @brief Конструктор
  *
  */
-awh::http::Parser_HTTP3::Limits::Limits() noexcept :
+awh::proto::http::Parser_HTTP3::Limits::Limits() noexcept :
  parser_t::limits_t(), maxHeaderSection(64 * 1024), maxControlFrame(16 * 1024),
  maxBlockedTail(256 * 1024), maxStreams(128),
  ctrlLimitRate(CTRL_LIMIT_RATE), ctrlLimitBurst(CTRL_LIMIT_BURST),
@@ -703,7 +703,7 @@ awh::http::Parser_HTTP3::Limits::Limits() noexcept :
  * @brief Конструктор
  *
  */
-awh::http::Parser_HTTP3::Settings::Settings() noexcept :
+awh::proto::http::Parser_HTTP3::Settings::Settings() noexcept :
  datagram(false), enableConnectProtocol(false),
  maxFieldSectionSize(h3::proto::MAX_FIELD_SECTION_SIZE),
  qpackBlockedStreams(h3::proto::QPACK_BLOCKED_STREAMS),
@@ -713,7 +713,7 @@ awh::http::Parser_HTTP3::Settings::Settings() noexcept :
  * @brief Конструктор
  *
  */
-awh::http::Parser_HTTP3::Ratelim::Ratelim() noexcept : rate(0), burst(0), value(0), stamp(0) {}
+awh::proto::http::Parser_HTTP3::Ratelim::Ratelim() noexcept : rate(0), burst(0), value(0), stamp(0) {}
 /**
  * @brief Метод инициализации лимита
  *
@@ -721,7 +721,7 @@ awh::http::Parser_HTTP3::Ratelim::Ratelim() noexcept : rate(0), burst(0), value(
  * @param rate  пополнение токенов в секунду
  *
  */
-void awh::http::Parser_HTTP3::Ratelim::init(const uint64_t burst, const uint64_t rate) noexcept {
+void awh::proto::http::Parser_HTTP3::Ratelim::init(const uint64_t burst, const uint64_t rate) noexcept {
 	// Устанавливаем пополнение токенов в секунду
 	this->rate = rate;
 	// Устанавливаем максимум токенов
@@ -737,7 +737,7 @@ void awh::http::Parser_HTTP3::Ratelim::init(const uint64_t burst, const uint64_t
  * @param stamp текущий момент времени в секундах
  *
  */
-void awh::http::Parser_HTTP3::Ratelim::update(const uint64_t stamp) noexcept {
+void awh::proto::http::Parser_HTTP3::Ratelim::update(const uint64_t stamp) noexcept {
 	// Если момент времени ещё не устанавливался
 	if(this->stamp == 0){
 		// Запоминаем момент времени
@@ -774,7 +774,7 @@ void awh::http::Parser_HTTP3::Ratelim::update(const uint64_t stamp) noexcept {
  * @return      результат списания (false - токенов не хватает)
  *
  */
-bool awh::http::Parser_HTTP3::Ratelim::drain(const uint64_t value) noexcept {
+bool awh::proto::http::Parser_HTTP3::Ratelim::drain(const uint64_t value) noexcept {
 	// Если токенов в корзине не хватает
 	if(this->value < value)
 		// Выводим признак превышения лимита
@@ -788,26 +788,26 @@ bool awh::http::Parser_HTTP3::Ratelim::drain(const uint64_t value) noexcept {
  * @brief Конструктор
  *
  */
-awh::http::Parser_HTTP3::Signal::Signal() noexcept :
+awh::proto::http::Parser_HTTP3::Signal::Signal() noexcept :
  urgency(0), incremental(false), id(0) {}
 
 /**
  * @brief Конструктор
  *
  */
-awh::http::Parser_HTTP3::Promise::Promise() noexcept :
+awh::proto::http::Parser_HTTP3::Promise::Promise() noexcept :
  id(UINT64_MAX), digest(0) {}
 
 /**
  * @brief Конструктор
  *
  */
-awh::http::Parser_HTTP3::Framing::Framing() noexcept : active(false), type(0), length(0), remain(0) {}
+awh::proto::http::Parser_HTTP3::Framing::Framing() noexcept : active(false), type(0), length(0), remain(0) {}
 /**
  * @brief Метод сброса состояния разбора
  *
  */
-void awh::http::Parser_HTTP3::Framing::clear() noexcept {
+void awh::proto::http::Parser_HTTP3::Framing::clear() noexcept {
 	// Сбрасываем признак разбора нагрузки
 	this->active = false;
 	// Сбрасываем тип разбираемого кадра
@@ -823,7 +823,7 @@ void awh::http::Parser_HTTP3::Framing::clear() noexcept {
  * @brief Конструктор
  *
  */
-awh::http::Parser_HTTP3::Stream::Stream() noexcept :
+awh::proto::http::Parser_HTTP3::Stream::Stream() noexcept :
  state(h3::stream_state_t::IDLE), generation(0),
  headers(false), trailers(false), body(false),
  completed(false), headless(false), headlessSend(false), trailerless(false),
@@ -837,7 +837,7 @@ awh::http::Parser_HTTP3::Stream::Stream() noexcept :
  * @return объём данных буфера отправки
  *
  */
-size_t awh::http::Parser_HTTP3::Stream::pending() const noexcept {
+size_t awh::proto::http::Parser_HTTP3::Stream::pending() const noexcept {
 	// Выводим объём данных буфера отправки за вычетом уже обёрнутого
 	return (this->sendBuffer.size() - this->sendOffset);
 }
@@ -849,7 +849,7 @@ size_t awh::http::Parser_HTTP3::Stream::pending() const noexcept {
  *          Буфер уплотняется, когда обёрнутая часть занимает половину и больше
  *
  */
-void awh::http::Parser_HTTP3::Stream::compactSendBuffer() noexcept {
+void awh::proto::http::Parser_HTTP3::Stream::compactSendBuffer() noexcept {
 	// Если буфер выдан целиком - очищаем его без сдвига остатка
 	if(this->sendOffset >= this->sendBuffer.size()){
 		// Выполняем очистку буфера отправки
@@ -868,18 +868,18 @@ void awh::http::Parser_HTTP3::Stream::compactSendBuffer() noexcept {
  * @brief Конструктор
  *
  */
-awh::http::Parser_HTTP3::Outgoing::Outgoing() noexcept : consumed(0), fin(false) {}
+awh::proto::http::Parser_HTTP3::Outgoing::Outgoing() noexcept : consumed(0), fin(false) {}
 /**
  * @brief Конструктор
  *
  */
-awh::http::Parser_HTTP3::Unistream::Unistream() noexcept :
+awh::proto::http::Parser_HTTP3::Unistream::Unistream() noexcept :
  known(false), type(0), pushId(UINT64_MAX), identified(false) {}
 /**
  * @brief Конструктор
  *
  */
-awh::http::Parser_HTTP3::Callbacks::Callbacks() noexcept {}
+awh::proto::http::Parser_HTTP3::Callbacks::Callbacks() noexcept {}
 
 /**
  * @brief Метод фиксации ошибки уровня соединения
@@ -889,7 +889,7 @@ awh::http::Parser_HTTP3::Callbacks::Callbacks() noexcept {}
  * @return        результат обработки (всегда ERROR)
  *
  */
-awh::http::h3::status_t awh::http::Parser_HTTP3::fail(const error_t code, const char * message) noexcept {
+awh::proto::http::h3::status_t awh::proto::http::Parser_HTTP3::fail(const error_t code, const char * message) noexcept {
 	// Если соединение уже завершено - повторно не сообщаем
 	if(this->_closed)
 		// Выводим результат обработки
@@ -932,7 +932,7 @@ awh::http::h3::status_t awh::http::Parser_HTTP3::fail(const error_t code, const 
  * @param fin    признак завершения потока в исходящем направлении
  *
  */
-void awh::http::Parser_HTTP3::emit(const uint64_t sid, const void * buffer, const size_t size, const bool fin) noexcept {
+void awh::proto::http::Parser_HTTP3::emit(const uint64_t sid, const void * buffer, const size_t size, const bool fin) noexcept {
 	// Если функция обратного вызова записи установлена
 	if(this->_callbacks.write){
 		/**
@@ -965,7 +965,7 @@ void awh::http::Parser_HTTP3::emit(const uint64_t sid, const void * buffer, cons
  * @brief Метод выгрузки накопленных инструкций кодека QPACK
  *
  */
-void awh::http::Parser_HTTP3::flushQpack() noexcept {
+void awh::proto::http::Parser_HTTP3::flushQpack() noexcept {
 	/**
 	 * Инструкции снимаются с кодека ДО отправки, а не после, и отправляются
 	 * из собственной копии.
@@ -1012,7 +1012,7 @@ void awh::http::Parser_HTTP3::flushQpack() noexcept {
  * @return признак готовности служебных потоков
  *
  */
-bool awh::http::Parser_HTTP3::prepare() noexcept {
+bool awh::proto::http::Parser_HTTP3::prepare() noexcept {
 	// Если служебные потоки уже открыты
 	if((this->_controlLocal != UINT64_MAX) && (this->_encoderLocal != UINT64_MAX) && (this->_decoderLocal != UINT64_MAX))
 		// Выводим признак готовности служебных потоков
@@ -1089,7 +1089,7 @@ bool awh::http::Parser_HTTP3::prepare() noexcept {
  * @return    признак двунаправленного потока
  *
  */
-bool awh::http::Parser_HTTP3::bidirectional(const uint64_t sid) noexcept {
+bool awh::proto::http::Parser_HTTP3::bidirectional(const uint64_t sid) noexcept {
 	/**
 	 * Второй младший бит идентификатора потока QUIC различает двунаправленные
 	 * и однонаправленные потоки (RFC 9000 §2.1)
@@ -1103,7 +1103,7 @@ bool awh::http::Parser_HTTP3::bidirectional(const uint64_t sid) noexcept {
  * @return    признак того, что поток инициирован пиром
  *
  */
-bool awh::http::Parser_HTTP3::peerInitiated(const uint64_t sid) const noexcept {
+bool awh::proto::http::Parser_HTTP3::peerInitiated(const uint64_t sid) const noexcept {
 	/**
 	 * Младший бит идентификатора потока QUIC различает инициатора: ноль - клиент,
 	 * единица - сервер (RFC 9000 §2.1)
@@ -1119,7 +1119,7 @@ bool awh::http::Parser_HTTP3::peerInitiated(const uint64_t sid) const noexcept {
  * @return    состояние потока запроса
  *
  */
-awh::http::Parser_HTTP3::stream_t & awh::http::Parser_HTTP3::stream(const uint64_t sid) noexcept {
+awh::proto::http::Parser_HTTP3::stream_t & awh::proto::http::Parser_HTTP3::stream(const uint64_t sid) noexcept {
 	// Выполняем поиск состояния потока запроса, создавая его при необходимости
 	stream_t & result = this->_streams[sid];
 	// Если состояние потока только что создано - выдаём ему новое поколение
@@ -1136,7 +1136,7 @@ awh::http::Parser_HTTP3::stream_t & awh::http::Parser_HTTP3::stream(const uint64
  * @return    состояние потока запроса либо nullptr
  *
  */
-awh::http::Parser_HTTP3::stream_t * awh::http::Parser_HTTP3::findStream(const uint64_t sid) noexcept {
+awh::proto::http::Parser_HTTP3::stream_t * awh::proto::http::Parser_HTTP3::findStream(const uint64_t sid) noexcept {
 	// Выполняем поиск состояния потока запроса
 	auto i = this->_streams.find(sid);
 	// Выводим найденное состояние потока запроса
@@ -1155,7 +1155,7 @@ awh::http::Parser_HTTP3::stream_t * awh::http::Parser_HTTP3::findStream(const ui
  * @return           признак того, что поток жив и не пересоздан
  *
  */
-bool awh::http::Parser_HTTP3::aliveStream(const uint64_t sid, const uint64_t generation) noexcept {
+bool awh::proto::http::Parser_HTTP3::aliveStream(const uint64_t sid, const uint64_t generation) noexcept {
 	// Выполняем поиск состояния потока запроса
 	const stream_t * stream = this->findStream(sid);
 	// Поток жив, только если он существует и остался тем же самым
@@ -1168,7 +1168,7 @@ bool awh::http::Parser_HTTP3::aliveStream(const uint64_t sid, const uint64_t gen
  * @param code код ошибки закрытия
  *
  */
-void awh::http::Parser_HTTP3::closeStream(const uint64_t sid, const error_t code) noexcept {
+void awh::proto::http::Parser_HTTP3::closeStream(const uint64_t sid, const error_t code) noexcept {
 	// Выполняем поиск состояния потока запроса
 	auto i = this->_streams.find(sid);
 	// Если поток уже закрыт
@@ -1224,7 +1224,7 @@ void awh::http::Parser_HTTP3::closeStream(const uint64_t sid, const error_t code
  * @return       результат разбора (OK/ERROR)
  *
  */
-awh::http::h3::status_t awh::http::Parser_HTTP3::parse(const uint64_t sid, const void * buffer, const size_t size, const bool fin) noexcept {
+awh::proto::http::h3::status_t awh::proto::http::Parser_HTTP3::parse(const uint64_t sid, const void * buffer, const size_t size, const bool fin) noexcept {
 	// Если соединение уже завершено
 	if(this->_closed)
 		// Выводим результат разбора
@@ -1253,7 +1253,7 @@ awh::http::h3::status_t awh::http::Parser_HTTP3::parse(const uint64_t sid, const
  * @return     результат разбора
  *
  */
-awh::http::h3::status_t awh::http::Parser_HTTP3::parseRequest(const uint64_t sid, const uint8_t * data, const size_t size, const bool fin) noexcept {
+awh::proto::http::h3::status_t awh::proto::http::Parser_HTTP3::parseRequest(const uint64_t sid, const uint8_t * data, const size_t size, const bool fin) noexcept {
 	// Выполняем поиск состояния потока
 	stream_t * found = this->findStream(sid);
 	// Если поток встречен впервые
@@ -1658,7 +1658,7 @@ awh::http::h3::status_t awh::http::Parser_HTTP3::parseRequest(const uint64_t sid
  * @return        результат обработки
  *
  */
-awh::http::h3::status_t awh::http::Parser_HTTP3::dispatchMessage(const uint64_t sid, const uint64_t type, const uint8_t * payload, const size_t size, const bool last) noexcept {
+awh::proto::http::h3::status_t awh::proto::http::Parser_HTTP3::dispatchMessage(const uint64_t sid, const uint64_t type, const uint8_t * payload, const size_t size, const bool last) noexcept {
 	/**
 	 * Выполняем обработку принятого кадра
 	 */
@@ -1738,7 +1738,7 @@ awh::http::h3::status_t awh::http::Parser_HTTP3::dispatchMessage(const uint64_t 
  * @param sid идентификатор потока
  *
  */
-void awh::http::Parser_HTTP3::maybeClose(const uint64_t sid) noexcept {
+void awh::proto::http::Parser_HTTP3::maybeClose(const uint64_t sid) noexcept {
 	// Выполняем поиск состояния потока
 	stream_t * stream = this->findStream(sid);
 	// Если поток уже закрыт
@@ -1764,7 +1764,7 @@ void awh::http::Parser_HTTP3::maybeClose(const uint64_t sid) noexcept {
  * @return    результат применения
  *
  */
-awh::http::h3::status_t awh::http::Parser_HTTP3::applyFin(const uint64_t sid) noexcept {
+awh::proto::http::h3::status_t awh::proto::http::Parser_HTTP3::applyFin(const uint64_t sid) noexcept {
 	// Выполняем поиск состояния потока
 	stream_t * stream = this->findStream(sid);
 	// Если поток уже закрыт либо приём уже завершён
@@ -1863,7 +1863,7 @@ awh::http::h3::status_t awh::http::Parser_HTTP3::applyFin(const uint64_t sid) no
  * @return     результат разбора
  *
  */
-awh::http::h3::status_t awh::http::Parser_HTTP3::parseUnistream(const uint64_t sid, const uint8_t * data, const size_t size, const bool fin) noexcept {
+awh::proto::http::h3::status_t awh::proto::http::Parser_HTTP3::parseUnistream(const uint64_t sid, const uint8_t * data, const size_t size, const bool fin) noexcept {
 	// Получаем состояние однонаправленного потока
 	unistream_t & stream = this->_unistreams[sid];
 	// Запоминаем поколение состояния соединения перед выходами в обработчики
@@ -2222,7 +2222,7 @@ awh::http::h3::status_t awh::http::Parser_HTTP3::parseUnistream(const uint64_t s
  * @return       результат разбора
  *
  */
-awh::http::h3::status_t awh::http::Parser_HTTP3::parseControl(const uint64_t sid, unistream_t & stream, const uint8_t * data, const size_t size) noexcept {
+awh::proto::http::h3::status_t awh::proto::http::Parser_HTTP3::parseControl(const uint64_t sid, unistream_t & stream, const uint8_t * data, const size_t size) noexcept {
 	/**
 	 * Обработка управляющего кадра выходит в пользовательские функции обратного
 	 * вызова (SETTINGS и GOAWAY), а те вправе сбросить парсер прямо изнутри
@@ -2386,7 +2386,7 @@ awh::http::h3::status_t awh::http::Parser_HTTP3::parseControl(const uint64_t sid
  * @return        результат обработки
  *
  */
-awh::http::h3::status_t awh::http::Parser_HTTP3::dispatchControl(const uint64_t type, const uint8_t * payload, const size_t size) noexcept {
+awh::proto::http::h3::status_t awh::proto::http::Parser_HTTP3::dispatchControl(const uint64_t type, const uint8_t * payload, const size_t size) noexcept {
 	// Код ошибки протокола
 	error_t error = error_t::H3_NO_ERROR;
 	/**
@@ -2602,7 +2602,7 @@ awh::http::h3::status_t awh::http::Parser_HTTP3::dispatchControl(const uint64_t 
  * @return      результат применения
  *
  */
-awh::http::h3::status_t awh::http::Parser_HTTP3::applySettings(const vector <h3::frame::setting_entry_t> & items) noexcept {
+awh::proto::http::h3::status_t awh::proto::http::Parser_HTTP3::applySettings(const vector <h3::frame::setting_entry_t> & items) noexcept {
 	/**
 	 * Выполняем применение всех полученных параметров
 	 */
@@ -2702,7 +2702,7 @@ awh::http::h3::status_t awh::http::Parser_HTTP3::applySettings(const vector <h3:
  * @return результат разбора
  *
  */
-awh::http::h3::status_t awh::http::Parser_HTTP3::retryBlocked() noexcept {
+awh::proto::http::h3::status_t awh::proto::http::Parser_HTTP3::retryBlocked() noexcept {
 	// Изымаем список разбираемых потоков из накопителя на время обхода
 	::Borrowed outgoing(this->_outgoing);
 	/**
@@ -2864,7 +2864,7 @@ awh::http::h3::status_t awh::http::Parser_HTTP3::retryBlocked() noexcept {
  * @param value  значение заголовка приоритета
  *
  */
-void awh::http::Parser_HTTP3::applyPriority(stream_t & stream, string_view value) noexcept {
+void awh::proto::http::Parser_HTTP3::applyPriority(stream_t & stream, string_view value) noexcept {
 	// Разбираем сигнал приоритета прямо в признаки потока
 	this->parsePriority(value, stream.urgency, stream.incremental);
 }
@@ -2876,7 +2876,7 @@ void awh::http::Parser_HTTP3::applyPriority(stream_t & stream, string_view value
  * @param incremental признак инкрементальной доставки (выходной параметр)
  *
  */
-void awh::http::Parser_HTTP3::parsePriority(const string_view value, uint8_t & urgency, bool & incremental) const noexcept {
+void awh::proto::http::Parser_HTTP3::parsePriority(const string_view value, uint8_t & urgency, bool & incremental) const noexcept {
 	/**
 	 * Сигнал приоритета задаёт его целиком: параметр, в сигнале отсутствующий,
 	 * принимает значение по умолчанию, а не сохраняет прежнее (RFC 9218 §4).
@@ -2959,7 +2959,7 @@ void awh::http::Parser_HTTP3::parsePriority(const string_view value, uint8_t & u
  * @param value значение поля приоритета
  *
  */
-void awh::http::Parser_HTTP3::deferPriority(const uint64_t sid, const string_view value) noexcept {
+void awh::proto::http::Parser_HTTP3::deferPriority(const uint64_t sid, const string_view value) noexcept {
 	// Формируем запись отложенного приоритета
 	signal_t signal;
 	// Запоминаем идентификатор приоритизируемого потока
@@ -2992,7 +2992,7 @@ void awh::http::Parser_HTTP3::deferPriority(const uint64_t sid, const string_vie
  * @param stream состояние открываемого потока
  *
  */
-void awh::http::Parser_HTTP3::applyPendingPriority(const uint64_t sid, stream_t & stream) noexcept {
+void awh::proto::http::Parser_HTTP3::applyPendingPriority(const uint64_t sid, stream_t & stream) noexcept {
 	// Если отложенных приоритетов нет - применять нечего
 	if(this->_pendingPriorities.empty())
 		// Выходим из метода
@@ -3029,7 +3029,7 @@ void awh::http::Parser_HTTP3::applyPendingPriority(const uint64_t sid, stream_t 
  * @param value  значение поля приоритета
  *
  */
-void awh::http::Parser_HTTP3::applyPushPriority(const uint64_t pushId, const string_view value) noexcept {
+void awh::proto::http::Parser_HTTP3::applyPushPriority(const uint64_t pushId, const string_view value) noexcept {
 	// Формируем запись приоритета обещания push
 	signal_t signal;
 	// Запоминаем идентификатор обещания push
@@ -3066,7 +3066,7 @@ void awh::http::Parser_HTTP3::applyPushPriority(const uint64_t pushId, const str
  * @return     результат накопления
  *
  */
-awh::http::h3::status_t awh::http::Parser_HTTP3::deferTail(const uint64_t sid, const uint8_t * data, const size_t size, const bool fin) noexcept {
+awh::proto::http::h3::status_t awh::proto::http::Parser_HTTP3::deferTail(const uint64_t sid, const uint8_t * data, const size_t size, const bool fin) noexcept {
 	// Выполняем поиск состояния потока
 	stream_t * stream = this->findStream(sid);
 	// Если поток уже закрыт
@@ -3116,7 +3116,7 @@ awh::http::h3::status_t awh::http::Parser_HTTP3::deferTail(const uint64_t sid, c
  * @return        результат обработки
  *
  */
-awh::http::h3::status_t awh::http::Parser_HTTP3::commitSection(const uint64_t sid, string_view section, const bool fin) noexcept {
+awh::proto::http::h3::status_t awh::proto::http::Parser_HTTP3::commitSection(const uint64_t sid, string_view section, const bool fin) noexcept {
 	// Код ошибки протокола
 	error_t error = error_t::H3_NO_ERROR;
 	// Выполняем декодирование секции полей
@@ -3171,7 +3171,7 @@ awh::http::h3::status_t awh::http::Parser_HTTP3::commitSection(const uint64_t si
  * @return    результат доставки
  *
  */
-awh::http::h3::status_t awh::http::Parser_HTTP3::deliverSection(const uint64_t sid, const bool fin) noexcept {
+awh::proto::http::h3::status_t awh::proto::http::Parser_HTTP3::deliverSection(const uint64_t sid, const bool fin) noexcept {
 	// Выполняем поиск состояния потока
 	stream_t * stream = this->findStream(sid);
 	// Если поток уже закрыт
@@ -3431,7 +3431,7 @@ awh::http::h3::status_t awh::http::Parser_HTTP3::deliverSection(const uint64_t s
  * @return       результат сверки
  *
  */
-awh::http::h3::status_t awh::http::Parser_HTTP3::checkPromise(const uint64_t pushId) noexcept {
+awh::proto::http::h3::status_t awh::proto::http::Parser_HTTP3::checkPromise(const uint64_t pushId) noexcept {
 	// Отпечаток секции полей обещания
 	size_t digest = this->_fields.size();
 	/**
@@ -3485,7 +3485,7 @@ awh::http::h3::status_t awh::http::Parser_HTTP3::checkPromise(const uint64_t pus
  * @return       результат доставки
  *
  */
-awh::http::h3::status_t awh::http::Parser_HTTP3::deliverPromise(const uint64_t sid, const uint64_t pushId) noexcept {
+awh::proto::http::h3::status_t awh::proto::http::Parser_HTTP3::deliverPromise(const uint64_t sid, const uint64_t pushId) noexcept {
 	/**
 	 * Поля обещания ссылаются в арену декодера, а обработчик вправе снести её,
 	 * вызвав clear() либо reset() прямо изнутри. Поэтому после каждого выхода
@@ -3568,7 +3568,7 @@ awh::http::h3::status_t awh::http::Parser_HTTP3::deliverPromise(const uint64_t s
  * @return лимит распакованной секции полей (0 - без лимита)
  *
  */
-uint64_t awh::http::Parser_HTTP3::sectionLimit() const noexcept {
+uint64_t awh::proto::http::Parser_HTTP3::sectionLimit() const noexcept {
 	/**
 	 * Лимит суммарного размера распакованной секции полей (защита от decompression
 	 * bomb). В обоих источниках 0 означает "без лимита", поэтому берётся не минимум,
@@ -3590,7 +3590,7 @@ uint64_t awh::http::Parser_HTTP3::sectionLimit() const noexcept {
  * @brief Метод предупреждения о полностью снятом лимите секции полей
  *
  */
-void awh::http::Parser_HTTP3::checkFieldSectionLimits() const noexcept {
+void awh::proto::http::Parser_HTTP3::checkFieldSectionLimits() const noexcept {
 	/**
 	 * Оба лимита распакованной секции сняты. Секция полей ограничена размером
 	 * на проводе, но каждая индексная ссылка длиной в байт разворачивается в арене
@@ -3614,7 +3614,7 @@ void awh::http::Parser_HTTP3::checkFieldSectionLimits() const noexcept {
  * @return        результат проверки
  *
  */
-bool awh::http::Parser_HTTP3::validateSection(const uint64_t sid, const bool trailer, error_t & error, const bool promise) noexcept {
+bool awh::proto::http::Parser_HTTP3::validateSection(const uint64_t sid, const bool trailer, error_t & error, const bool promise) noexcept {
 	// Устанавливаем код ошибки семантики сообщения
 	error = error_t::H3_MESSAGE_ERROR;
 	/**
@@ -4019,7 +4019,7 @@ bool awh::http::Parser_HTTP3::validateSection(const uint64_t sid, const bool tra
  * @return        собранный провайдер полей потока
  *
  */
-unique_ptr <awh::http::provider_t> awh::http::Parser_HTTP3::buildProvider(const bool request) const noexcept {
+unique_ptr <awh::proto::http::provider_t> awh::proto::http::Parser_HTTP3::buildProvider(const bool request) const noexcept {
 	// Собираемый провайдер полей потока
 	unique_ptr <provider_t> result = nullptr;
 	/**
@@ -4037,7 +4037,7 @@ unique_ptr <awh::http::provider_t> awh::http::Parser_HTTP3::buildProvider(const 
 				// Если получен псевдо-заголовок метода запроса
 				if(field.name == header::METHOD){
 					// Выполняем классификацию метода запроса по его имени
-					provider->method = awh::http::classifyMethod(field.value);
+					provider->method = awh::proto::http::classifyMethod(field.value);
 					// Если метод запроса синтаксически корректен, но не распознан
 					if(provider->method == method_t::NONE){
 						// Помечаем метод запроса как нераспознанный
@@ -4102,7 +4102,7 @@ unique_ptr <awh::http::provider_t> awh::http::Parser_HTTP3::buildProvider(const 
  * @return      результат вызова (false - поток обрывается)
  *
  */
-bool awh::http::Parser_HTTP3::firePhase(const uint64_t sid, const phase_t phase, const part_t part) noexcept {
+bool awh::proto::http::Parser_HTTP3::firePhase(const uint64_t sid, const phase_t phase, const part_t part) noexcept {
 	// Если функция обратного вызова не установлена
 	if(!this->_callbacks.phase)
 		// Разбор продолжается
@@ -4131,7 +4131,7 @@ bool awh::http::Parser_HTTP3::firePhase(const uint64_t sid, const phase_t phase,
  * @return    результат вызова (false - поток обрывается)
  *
  */
-bool awh::http::Parser_HTTP3::fireBegin(const uint64_t sid) noexcept {
+bool awh::proto::http::Parser_HTTP3::fireBegin(const uint64_t sid) noexcept {
 	// Если функция обратного вызова не установлена
 	if(!this->_callbacks.begin)
 		// Разбор продолжается
@@ -4158,7 +4158,7 @@ bool awh::http::Parser_HTTP3::fireBegin(const uint64_t sid) noexcept {
  * @return       результат вызова (false - push отклоняется)
  *
  */
-bool awh::http::Parser_HTTP3::firePush(const uint64_t sid, const uint64_t pushId) noexcept {
+bool awh::proto::http::Parser_HTTP3::firePush(const uint64_t sid, const uint64_t pushId) noexcept {
 	// Если функция обратного вызова не установлена - push отклоняется
 	if(!this->_callbacks.push)
 		// Обещанный push отклоняется
@@ -4186,7 +4186,7 @@ bool awh::http::Parser_HTTP3::firePush(const uint64_t sid, const uint64_t pushId
  * @return          результат вызова (false - поток обрывается)
  *
  */
-bool awh::http::Parser_HTTP3::fireProvider(const uint64_t sid, const provider_t * provider, const bool endStream) noexcept {
+bool awh::proto::http::Parser_HTTP3::fireProvider(const uint64_t sid, const provider_t * provider, const bool endStream) noexcept {
 	// Если функция обратного вызова не установлена
 	if(!this->_callbacks.provider)
 		// Разбор продолжается
@@ -4215,7 +4215,7 @@ bool awh::http::Parser_HTTP3::fireProvider(const uint64_t sid, const provider_t 
  * @return      результат вызова (false - поток обрывается)
  *
  */
-bool awh::http::Parser_HTTP3::fireHeader(const uint64_t sid, const string_view name, const string_view value, const part_t part) noexcept {
+bool awh::proto::http::Parser_HTTP3::fireHeader(const uint64_t sid, const string_view name, const string_view value, const part_t part) noexcept {
 	// Если функция обратного вызова не установлена
 	if(!this->_callbacks.header)
 		// Разбор продолжается
@@ -4242,7 +4242,7 @@ bool awh::http::Parser_HTTP3::fireHeader(const uint64_t sid, const string_view n
  * @param limit    разрешённый лимит тела потока
  *
  */
-void awh::http::Parser_HTTP3::fireLimit(const uint64_t sid, const uint64_t received, const uint64_t limit) noexcept {
+void awh::proto::http::Parser_HTTP3::fireLimit(const uint64_t sid, const uint64_t received, const uint64_t limit) noexcept {
 	// Если функция обратного вызова не установлена - выходим
 	if(this->_callbacks.limit == nullptr)
 		// Выходим из метода
@@ -4282,7 +4282,7 @@ void awh::http::Parser_HTTP3::fireLimit(const uint64_t sid, const uint64_t recei
  * @return          результат вызова (false - поток обрывается)
  *
  */
-bool awh::http::Parser_HTTP3::fireData(const uint64_t sid, const void * buffer, const size_t size, const bool endStream) noexcept {
+bool awh::proto::http::Parser_HTTP3::fireData(const uint64_t sid, const void * buffer, const size_t size, const bool endStream) noexcept {
 	// Если функция обратного вызова не установлена
 	if(!this->_callbacks.data)
 		// Разбор продолжается
@@ -4309,7 +4309,7 @@ bool awh::http::Parser_HTTP3::fireData(const uint64_t sid, const void * buffer, 
  * @return       количество разобранных байт (всегда 0)
  *
  */
-size_t awh::http::Parser_HTTP3::parse(const void * buffer, const size_t size) noexcept {
+size_t awh::proto::http::Parser_HTTP3::parse(const void * buffer, const size_t size) noexcept {
 	// Буфер и его размер в разборе не участвуют
 	(void) buffer;
 	(void) size;
@@ -4326,7 +4326,7 @@ size_t awh::http::Parser_HTTP3::parse(const void * buffer, const size_t size) no
  * @brief Метод обработки завершения ввода
  *
  */
-void awh::http::Parser_HTTP3::eof() noexcept {
+void awh::proto::http::Parser_HTTP3::eof() noexcept {
 	/**
 	 * Завершение ввода означает обрыв соединения транспортом: потоки, не успевшие
 	 * принять сообщение целиком, закрываются с признаком неполноты
@@ -4367,7 +4367,7 @@ void awh::http::Parser_HTTP3::eof() noexcept {
  * @brief Метод сброса состояния парсера
  *
  */
-void awh::http::Parser_HTTP3::reset() noexcept {
+void awh::proto::http::Parser_HTTP3::reset() noexcept {
 	/**
 	 * Сдвигаем поколение состояния: если сброс пришёл из пользовательской функции,
 	 * это признак для всех идущих разборов немедленно свернуться, не обращаясь
@@ -4447,7 +4447,7 @@ void awh::http::Parser_HTTP3::reset() noexcept {
  * @brief Метод очистки состояния парсера
  *
  */
-void awh::http::Parser_HTTP3::clear() noexcept {
+void awh::proto::http::Parser_HTTP3::clear() noexcept {
 	// Выполняем очистку базового состояния разбора
 	parser_t::clear();
 	// Возвращаем протокол работы парсера к значению по умолчанию
@@ -4467,7 +4467,7 @@ void awh::http::Parser_HTTP3::clear() noexcept {
  * @return копия парсера
  *
  */
-unique_ptr <awh::http::parser_t> awh::http::Parser_HTTP3::clone() const noexcept {
+unique_ptr <awh::proto::http::parser_t> awh::proto::http::Parser_HTTP3::clone() const noexcept {
 	/**
 	 * Выполняем отлов ошибок
 	 */
@@ -4499,7 +4499,7 @@ unique_ptr <awh::http::parser_t> awh::http::Parser_HTTP3::clone() const noexcept
  * @return название кода последней ошибки
  *
  */
-string_view awh::http::Parser_HTTP3::errorName() const noexcept {
+string_view awh::proto::http::Parser_HTTP3::errorName() const noexcept {
 	// Выводим название кода последней ошибки
 	return h3::errorName(this->_error);
 }
@@ -4510,7 +4510,7 @@ string_view awh::http::Parser_HTTP3::errorName() const noexcept {
  * @return      название кода ошибки протокола
  *
  */
-string_view awh::http::Parser_HTTP3::errorName(const error_t error) noexcept {
+string_view awh::proto::http::Parser_HTTP3::errorName(const error_t error) noexcept {
 	// Выводим название кода ошибки протокола
 	return h3::errorName(error);
 }
@@ -4520,7 +4520,7 @@ string_view awh::http::Parser_HTTP3::errorName(const error_t error) noexcept {
  * @return код последней ошибки протокола
  *
  */
-awh::http::Parser_HTTP3::error_t awh::http::Parser_HTTP3::error() const noexcept {
+awh::proto::http::Parser_HTTP3::error_t awh::proto::http::Parser_HTTP3::error() const noexcept {
 	// Выводим код последней ошибки протокола
 	return this->_error;
 }
@@ -4531,7 +4531,7 @@ awh::http::Parser_HTTP3::error_t awh::http::Parser_HTTP3::error() const noexcept
  * @param code код ошибки, с которым поток оборван
  *
  */
-void awh::http::Parser_HTTP3::aborted(const uint64_t sid, const uint64_t code) noexcept {
+void awh::proto::http::Parser_HTTP3::aborted(const uint64_t sid, const uint64_t code) noexcept {
 	/**
 	 * Обрыв управляющего потока либо потока QPACK лишает соединение управления
 	 * (RFC 9114 §6.2.1, RFC 9204 §4.2)
@@ -4559,7 +4559,7 @@ void awh::http::Parser_HTTP3::aborted(const uint64_t sid, const uint64_t code) n
  * @return признак разрешения расширенного CONNECT
  *
  */
-bool awh::http::Parser_HTTP3::connectProtocol() const noexcept {
+bool awh::proto::http::Parser_HTTP3::connectProtocol() const noexcept {
 	// Выводим признак разрешения расширенного CONNECT
 	return (this->_settings.enableConnectProtocol || (this->_proto == proto_t::WEBSOCKET3));
 }
@@ -4569,7 +4569,7 @@ bool awh::http::Parser_HTTP3::connectProtocol() const noexcept {
  * @return протокол работы парсера
  *
  */
-awh::http::proto_t awh::http::Parser_HTTP3::proto() const noexcept {
+awh::proto::http::proto_t awh::proto::http::Parser_HTTP3::proto() const noexcept {
 	// Выводим протокол работы парсера
 	return this->_proto;
 }
@@ -4579,7 +4579,7 @@ awh::http::proto_t awh::http::Parser_HTTP3::proto() const noexcept {
  * @param proto протокол работы парсера
  *
  */
-void awh::http::Parser_HTTP3::proto(const proto_t proto) noexcept {
+void awh::proto::http::Parser_HTTP3::proto(const proto_t proto) noexcept {
 	/**
 	 * Определяем принадлежность указанного протокола к семейству HTTP/3
 	 */
@@ -4608,7 +4608,7 @@ void awh::http::Parser_HTTP3::proto(const proto_t proto) noexcept {
  * @return лимиты безопасности парсера
  *
  */
-const awh::http::Parser_HTTP3::limits_t & awh::http::Parser_HTTP3::limits() const noexcept {
+const awh::proto::http::Parser_HTTP3::limits_t & awh::proto::http::Parser_HTTP3::limits() const noexcept {
 	// Выводим лимиты безопасности парсера
 	return this->_limits;
 }
@@ -4618,7 +4618,7 @@ const awh::http::Parser_HTTP3::limits_t & awh::http::Parser_HTTP3::limits() cons
  * @param limits лимиты безопасности парсера
  *
  */
-void awh::http::Parser_HTTP3::limits(const limits_t & limits) noexcept {
+void awh::proto::http::Parser_HTTP3::limits(const limits_t & limits) noexcept {
 	// Устанавливаем лимиты безопасности парсера
 	this->_limits = limits;
 	// Переинициализируем лимит частоты управляющих кадров
@@ -4634,7 +4634,7 @@ void awh::http::Parser_HTTP3::limits(const limits_t & limits) noexcept {
  * @return наши параметры SETTINGS
  *
  */
-const awh::http::Parser_HTTP3::settings_t & awh::http::Parser_HTTP3::settings() const noexcept {
+const awh::proto::http::Parser_HTTP3::settings_t & awh::proto::http::Parser_HTTP3::settings() const noexcept {
 	// Выводим наши параметры SETTINGS
 	return this->_settings;
 }
@@ -4644,7 +4644,7 @@ const awh::http::Parser_HTTP3::settings_t & awh::http::Parser_HTTP3::settings() 
  * @param settings наши параметры SETTINGS
  *
  */
-void awh::http::Parser_HTTP3::settings(const settings_t & settings) noexcept {
+void awh::proto::http::Parser_HTTP3::settings(const settings_t & settings) noexcept {
 	/**
 	 * Кадр SETTINGS в соединении единственный, поэтому менять параметры после
 	 * его отправки поздно: пир согласовал уже отправленные (RFC 9114 §7.2.4)
@@ -4674,7 +4674,7 @@ void awh::http::Parser_HTTP3::settings(const settings_t & settings) noexcept {
  * @return параметры SETTINGS пира
  *
  */
-const awh::http::Parser_HTTP3::settings_t & awh::http::Parser_HTTP3::remoteSettings() const noexcept {
+const awh::proto::http::Parser_HTTP3::settings_t & awh::proto::http::Parser_HTTP3::remoteSettings() const noexcept {
 	// Выводим параметры SETTINGS пира
 	return this->_remote;
 }
@@ -4684,7 +4684,7 @@ const awh::http::Parser_HTTP3::settings_t & awh::http::Parser_HTTP3::remoteSetti
  * @return признак получения SETTINGS от пира
  *
  */
-bool awh::http::Parser_HTTP3::isSettingsReceived() const noexcept {
+bool awh::proto::http::Parser_HTTP3::isSettingsReceived() const noexcept {
 	// Выводим признак получения параметров пира
 	return this->_settingsReceived;
 }
@@ -4694,7 +4694,7 @@ bool awh::http::Parser_HTTP3::isSettingsReceived() const noexcept {
  * @return признак завершённости соединения
  *
  */
-bool awh::http::Parser_HTTP3::isClosed() const noexcept {
+bool awh::proto::http::Parser_HTTP3::isClosed() const noexcept {
 	// Выводим признак завершённости соединения
 	return this->_closed;
 }
@@ -4704,7 +4704,7 @@ bool awh::http::Parser_HTTP3::isClosed() const noexcept {
  * @param seconds текущий момент времени в секундах
  *
  */
-void awh::http::Parser_HTTP3::updateTime(const uint64_t seconds) noexcept {
+void awh::proto::http::Parser_HTTP3::updateTime(const uint64_t seconds) noexcept {
 	// Обновляем момент времени лимита управляющих кадров
 	this->_ctrlLimit.update(seconds);
 	// Обновляем момент времени лимита кадров приоритета
@@ -4714,7 +4714,7 @@ void awh::http::Parser_HTTP3::updateTime(const uint64_t seconds) noexcept {
  * @brief Метод отправки параметров соединения
  *
  */
-void awh::http::Parser_HTTP3::sendSettings() noexcept {
+void awh::proto::http::Parser_HTTP3::sendSettings() noexcept {
 	// Если параметры уже отправлены либо соединение завершено
 	if(this->_settingsSent || this->_closed)
 		// Выходим из метода
@@ -4820,7 +4820,7 @@ void awh::http::Parser_HTTP3::sendSettings() noexcept {
  * @param endStream признак завершения потока
  *
  */
-void awh::http::Parser_HTTP3::sendHeaders(const uint64_t sid, const vector <h3::qpack::field_t> & fields, const bool endStream) noexcept {
+void awh::proto::http::Parser_HTTP3::sendHeaders(const uint64_t sid, const vector <h3::qpack::field_t> & fields, const bool endStream) noexcept {
 	// Если соединение завершено
 	if(this->_closed)
 		// Выходим из метода
@@ -4969,7 +4969,7 @@ void awh::http::Parser_HTTP3::sendHeaders(const uint64_t sid, const vector <h3::
  * @param scheme    схема запроса для псевдо-заголовка [:scheme]
  *
  */
-void awh::http::Parser_HTTP3::sendHeaders(const uint64_t sid, const headers_t & headers, const bool endStream, string_view scheme) noexcept {
+void awh::proto::http::Parser_HTTP3::sendHeaders(const uint64_t sid, const headers_t & headers, const bool endStream, string_view scheme) noexcept {
 	// Если соединение завершено
 	if(this->_closed)
 		// Выходим из метода
@@ -5023,7 +5023,7 @@ void awh::http::Parser_HTTP3::sendHeaders(const uint64_t sid, const headers_t & 
 					return;
 				}
 				// Дописываем псевдо-заголовок метода запроса
-				fields.emplace_back(string(header::METHOD), string(awh::http::methodName(request)));
+				fields.emplace_back(string(header::METHOD), string(awh::proto::http::methodName(request)));
 				// Составляющие цели запроса, заданной в абсолютной форме
 				string_view uriScheme{}, uriAuthority{}, uriPath{};
 				/**
@@ -5035,7 +5035,7 @@ void awh::http::Parser_HTTP3::sendHeaders(const uint64_t sid, const headers_t & 
 				 * Целью классического CONNECT служит [host:port] - разделителя схемы
 				 * там нет, и разбор её не трогает
 				 */
-				const bool absolute = awh::http::splitTarget(request->uri, uriScheme, uriAuthority, uriPath);
+				const bool absolute = awh::proto::http::splitTarget(request->uri, uriScheme, uriAuthority, uriPath);
 				// Если псевдо-заголовки схемы и пути допустимы для этого запроса
 				if((request->method != method_t::CONNECT) || extended)
 					/**
@@ -5068,7 +5068,7 @@ void awh::http::Parser_HTTP3::sendHeaders(const uint64_t sid, const headers_t & 
 					// Буфер под путь цели запроса, требующий дополнения
 					string target = "";
 					// Дописываем псевдо-заголовок пути запроса (пустой путь запрещён)
-					fields.emplace_back(string(header::PATH), string(awh::http::targetPath((absolute ? uriPath : string_view(request->uri)), target)));
+					fields.emplace_back(string(header::PATH), string(awh::proto::http::targetPath((absolute ? uriPath : string_view(request->uri)), target)));
 				}
 				// Если запрос поднимает туннель расширенным методом CONNECT
 				if(extended)
@@ -5144,7 +5144,7 @@ void awh::http::Parser_HTTP3::sendHeaders(const uint64_t sid, const headers_t & 
  * @return          количество принятых к отправке байт
  *
  */
-size_t awh::http::Parser_HTTP3::sendData(const uint64_t sid, const void * buffer, const size_t size, const bool endStream) noexcept {
+size_t awh::proto::http::Parser_HTTP3::sendData(const uint64_t sid, const void * buffer, const size_t size, const bool endStream) noexcept {
 	// Результат работы функции - число принятых байт
 	size_t result = 0;
 	// Если соединение завершено
@@ -5235,7 +5235,7 @@ size_t awh::http::Parser_HTTP3::sendData(const uint64_t sid, const void * buffer
  * @param source pull-источник данных тела
  *
  */
-void awh::http::Parser_HTTP3::dataSource(const uint64_t sid, data_source_callback_t source) noexcept {
+void awh::proto::http::Parser_HTTP3::dataSource(const uint64_t sid, data_source_callback_t source) noexcept {
 	// Выполняем поиск состояния потока
 	stream_t * stream = this->findStream(sid);
 	// Если поток закрыт - назначать источник некуда
@@ -5255,7 +5255,7 @@ void awh::http::Parser_HTTP3::dataSource(const uint64_t sid, data_source_callbac
  * @param sid идентификатор потока
  *
  */
-void awh::http::Parser_HTTP3::resume(const uint64_t sid) noexcept {
+void awh::proto::http::Parser_HTTP3::resume(const uint64_t sid) noexcept {
 	// Если соединение завершено - возобновлять нечего
 	if(this->_closed)
 		// Выходим из метода
@@ -5270,7 +5270,7 @@ void awh::http::Parser_HTTP3::resume(const uint64_t sid) noexcept {
  * @param low  порог сигнала готовности (low-water)
  *
  */
-void awh::http::Parser_HTTP3::sendWaterMarks(const size_t high, const size_t low) noexcept {
+void awh::proto::http::Parser_HTTP3::sendWaterMarks(const size_t high, const size_t low) noexcept {
 	// Ёмкость буфера отправки не может быть нулевой: приём тела встал бы совсем
 	this->_sendHighWater = ((high > 0) ? high : SEND_HIGH_WATER);
 	// Порог сигнала готовности не может превышать ёмкость буфера
@@ -5282,7 +5282,7 @@ void awh::http::Parser_HTTP3::sendWaterMarks(const size_t high, const size_t low
  * @param high порог накопленных исходящих данных потока
  *
  */
-void awh::http::Parser_HTTP3::outputHighWater(const size_t high) noexcept {
+void awh::proto::http::Parser_HTTP3::outputHighWater(const size_t high) noexcept {
 	// Порог накопленных исходящих данных не может быть нулевым: выдача встала бы совсем
 	this->_outputHighWater = ((high > 0) ? high : OUTPUT_HIGH_WATER);
 }
@@ -5299,7 +5299,7 @@ void awh::http::Parser_HTTP3::outputHighWater(const size_t high) noexcept {
  * @return          признак откладывания секции
  *
  */
-bool awh::http::Parser_HTTP3::deferTrailers(const uint64_t sid, const vector <h3::qpack::field_t> & fields, const bool endStream) noexcept {
+bool awh::proto::http::Parser_HTTP3::deferTrailers(const uint64_t sid, const vector <h3::qpack::field_t> & fields, const bool endStream) noexcept {
 	// Выполняем поиск состояния потока
 	stream_t * stream = this->findStream(sid);
 	// Если поток закрыт либо его секция полей ещё не отправлена - откладывать нечего
@@ -5355,7 +5355,7 @@ bool awh::http::Parser_HTTP3::deferTrailers(const uint64_t sid, const vector <h3
  * @param sid идентификатор потока
  *
  */
-void awh::http::Parser_HTTP3::flushTrailers(const uint64_t sid) noexcept {
+void awh::proto::http::Parser_HTTP3::flushTrailers(const uint64_t sid) noexcept {
 	// Выполняем поиск состояния потока
 	stream_t * stream = this->findStream(sid);
 	// Если поток закрыт либо секция трейлеров не откладывалась
@@ -5378,7 +5378,7 @@ void awh::http::Parser_HTTP3::flushTrailers(const uint64_t sid) noexcept {
  * @return    объём ещё не выданных наружу октетов
  *
  */
-size_t awh::http::Parser_HTTP3::outputPending(const uint64_t sid) const noexcept {
+size_t awh::proto::http::Parser_HTTP3::outputPending(const uint64_t sid) const noexcept {
 	// Выполняем поиск буфера исходящих данных потока
 	auto i = this->_pending.find(sid);
 	// Если буфер исходящих данных не найден - копить нечего
@@ -5395,7 +5395,7 @@ size_t awh::http::Parser_HTTP3::outputPending(const uint64_t sid) const noexcept
  * @return       результат проверки (источника нет либо достигнут его конец)
  *
  */
-bool awh::http::Parser_HTTP3::sourceDone(const stream_t & stream) const noexcept {
+bool awh::proto::http::Parser_HTTP3::sourceDone(const stream_t & stream) const noexcept {
 	// Выводим признак отсутствия источника либо достижения его конца
 	return ((stream.source == nullptr) || stream.sourceEof);
 }
@@ -5406,7 +5406,7 @@ bool awh::http::Parser_HTTP3::sourceDone(const stream_t & stream) const noexcept
  * @param room свободное место в буфере отправки потока
  *
  */
-void awh::http::Parser_HTTP3::fireWritable(const uint64_t sid, const size_t room) noexcept {
+void awh::proto::http::Parser_HTTP3::fireWritable(const uint64_t sid, const size_t room) noexcept {
 	// Если функция обратного вызова готовности не установлена - сообщать некому
 	if(this->_callbacks.writable == nullptr)
 		// Выходим из метода
@@ -5431,7 +5431,7 @@ void awh::http::Parser_HTTP3::fireWritable(const uint64_t sid, const size_t room
  * @param stream объект потока
  *
  */
-void awh::http::Parser_HTTP3::maybeNotifyWritable(const uint64_t sid, stream_t & stream) noexcept {
+void awh::proto::http::Parser_HTTP3::maybeNotifyWritable(const uint64_t sid, stream_t & stream) noexcept {
 	/**
 	 * Сигнал предназначен push-модели: при назначенном источнике парсер опрашивает
 	 * его сам, и приложению нечего досылать по сигналу
@@ -5454,7 +5454,7 @@ void awh::http::Parser_HTTP3::maybeNotifyWritable(const uint64_t sid, stream_t &
  * @param stream объект потока (ссылка может стать недействительной)
  *
  */
-void awh::http::Parser_HTTP3::refillFromSource(const uint64_t sid, stream_t & stream) noexcept {
+void awh::proto::http::Parser_HTTP3::refillFromSource(const uint64_t sid, stream_t & stream) noexcept {
 	// Если источник данных не задан либо его тело уже закончилось - дозагружать нечего
 	if((stream.source == nullptr) || stream.sourceEof)
 		// Выходим из метода
@@ -5547,7 +5547,7 @@ void awh::http::Parser_HTTP3::refillFromSource(const uint64_t sid, stream_t & st
  * @param sid идентификатор потока
  *
  */
-void awh::http::Parser_HTTP3::pumpStream(const uint64_t sid) noexcept {
+void awh::proto::http::Parser_HTTP3::pumpStream(const uint64_t sid) noexcept {
 	/**
 	 * Выполняем выдачу, пока у потока есть что отправить и есть куда: в push-модели
 	 * место наружу неограниченно, в pull-модели его освобождает consumePending()
@@ -5645,7 +5645,7 @@ void awh::http::Parser_HTTP3::pumpStream(const uint64_t sid) noexcept {
  * @return       идентификатор обещанного push либо UINT64_MAX при отказе
  *
  */
-uint64_t awh::http::Parser_HTTP3::sendPushPromise(const uint64_t sid, const vector <h3::qpack::field_t> & fields) noexcept {
+uint64_t awh::proto::http::Parser_HTTP3::sendPushPromise(const uint64_t sid, const vector <h3::qpack::field_t> & fields) noexcept {
 	// Если соединение завершено либо мы не сервер
 	if(this->_closed || (this->_endpoint != h3::endpoint_t::SERVER))
 		// Выводим признак отказа
@@ -5711,7 +5711,7 @@ uint64_t awh::http::Parser_HTTP3::sendPushPromise(const uint64_t sid, const vect
  * @param pushId идентификатор отменяемого push
  *
  */
-void awh::http::Parser_HTTP3::sendCancelPush(const uint64_t pushId) noexcept {
+void awh::proto::http::Parser_HTTP3::sendCancelPush(const uint64_t pushId) noexcept {
 	// Если соединение завершено либо управляющий поток не открыт
 	if(this->_closed || (this->_controlLocal == UINT64_MAX))
 		// Выходим из метода
@@ -5737,7 +5737,7 @@ void awh::http::Parser_HTTP3::sendCancelPush(const uint64_t pushId) noexcept {
  * @return       признак отменённости обещания
  *
  */
-bool awh::http::Parser_HTTP3::pushCancelled(const uint64_t pushId) const noexcept {
+bool awh::proto::http::Parser_HTTP3::pushCancelled(const uint64_t pushId) const noexcept {
 	// Выводим признак отменённости обещания
 	return this->_cancelledPush.has(pushId);
 }
@@ -5745,7 +5745,7 @@ bool awh::http::Parser_HTTP3::pushCancelled(const uint64_t pushId) const noexcep
  * @brief Конструктор
  *
  */
-awh::http::Parser_HTTP3::Priority::Priority() noexcept :
+awh::proto::http::Parser_HTTP3::Priority::Priority() noexcept :
  urgency(h3::proto::DEFAULT_URGENCY), incremental(false) {}
 /**
  * @brief Метод получения расширенного приоритета потока (RFC 9218 §4)
@@ -5754,7 +5754,7 @@ awh::http::Parser_HTTP3::Priority::Priority() noexcept :
  * @return    расширенный приоритет потока
  *
  */
-awh::http::Parser_HTTP3::priority_t awh::http::Parser_HTTP3::priority(const uint64_t sid) const noexcept {
+awh::proto::http::Parser_HTTP3::priority_t awh::proto::http::Parser_HTTP3::priority(const uint64_t sid) const noexcept {
 	// Результат работы функции - расширенный приоритет потока
 	priority_t result;
 	// Выполняем поиск состояния потока
@@ -5776,7 +5776,7 @@ awh::http::Parser_HTTP3::priority_t awh::http::Parser_HTTP3::priority(const uint
  * @return       расширенный приоритет обещания push
  *
  */
-awh::http::Parser_HTTP3::priority_t awh::http::Parser_HTTP3::pushPriority(const uint64_t pushId) const noexcept {
+awh::proto::http::Parser_HTTP3::priority_t awh::proto::http::Parser_HTTP3::pushPriority(const uint64_t pushId) const noexcept {
 	// Результат работы функции - расширенный приоритет обещания push
 	priority_t result;
 	/**
@@ -5802,7 +5802,7 @@ awh::http::Parser_HTTP3::priority_t awh::http::Parser_HTTP3::pushPriority(const 
  * @param pushId наибольший разрешённый идентификатор push
  *
  */
-void awh::http::Parser_HTTP3::sendMaxPushId(const uint64_t pushId) noexcept {
+void awh::proto::http::Parser_HTTP3::sendMaxPushId(const uint64_t pushId) noexcept {
 	// Если соединение завершено либо мы не клиент
 	if(this->_closed || (this->_endpoint != h3::endpoint_t::CLIENT))
 		// Выходим из метода
@@ -5839,7 +5839,7 @@ void awh::http::Parser_HTTP3::sendMaxPushId(const uint64_t pushId) noexcept {
  * @param incremental признак инкрементального потока
  *
  */
-void awh::http::Parser_HTTP3::sendPriority(const uint64_t sid, const uint8_t urgency, const bool incremental) noexcept {
+void awh::proto::http::Parser_HTTP3::sendPriority(const uint64_t sid, const uint8_t urgency, const bool incremental) noexcept {
 	// Если соединение завершено
 	if(this->_closed)
 		// Выходим из метода
@@ -5888,7 +5888,7 @@ void awh::http::Parser_HTTP3::sendPriority(const uint64_t sid, const uint8_t urg
  * @param incremental признак инкрементальной доставки
  *
  */
-void awh::http::Parser_HTTP3::sendPushPriority(const uint64_t pushId, const uint8_t urgency, const bool incremental) noexcept {
+void awh::proto::http::Parser_HTTP3::sendPushPriority(const uint64_t pushId, const uint8_t urgency, const bool incremental) noexcept {
 	// Если соединение завершено
 	if(this->_closed)
 		// Выходим из метода
@@ -5935,7 +5935,7 @@ void awh::http::Parser_HTTP3::sendPushPriority(const uint64_t pushId, const uint
  * @param code код ошибки, с которым обрывается поток
  *
  */
-void awh::http::Parser_HTTP3::sendReset(const uint64_t sid, const error_t code) noexcept {
+void awh::proto::http::Parser_HTTP3::sendReset(const uint64_t sid, const error_t code) noexcept {
 	// Если функция обратного вызова обрыва потока установлена
 	if(this->_callbacks.abort){
 		/**
@@ -5968,7 +5968,7 @@ void awh::http::Parser_HTTP3::sendReset(const uint64_t sid, const error_t code) 
  * @param id идентификатор потока запроса (от сервера) либо push (от клиента)
  *
  */
-void awh::http::Parser_HTTP3::sendGoaway(const uint64_t id) noexcept {
+void awh::proto::http::Parser_HTTP3::sendGoaway(const uint64_t id) noexcept {
 	// Если соединение завершено
 	if(this->_closed)
 		// Выходим из метода
@@ -6001,7 +6001,7 @@ void awh::http::Parser_HTTP3::sendGoaway(const uint64_t id) noexcept {
  * @brief Метод плавного завершения соединения
  *
  */
-void awh::http::Parser_HTTP3::sendShutdown() noexcept {
+void awh::proto::http::Parser_HTTP3::sendShutdown() noexcept {
 	/**
 	 * Предупреждающий GOAWAY с предельным идентификатором прекращает открытие
 	 * новых потоков, оставляя уже открытые дожить штатно (RFC 9114 §5.2)
@@ -6014,7 +6014,7 @@ void awh::http::Parser_HTTP3::sendShutdown() noexcept {
  * @param output список идентификаторов потоков
  *
  */
-void awh::http::Parser_HTTP3::outgoing(vector <uint64_t> & output) noexcept {
+void awh::proto::http::Parser_HTTP3::outgoing(vector <uint64_t> & output) noexcept {
 	// Выполняем очистку списка потоков
 	output.clear();
 	/**
@@ -6034,7 +6034,7 @@ void awh::http::Parser_HTTP3::outgoing(vector <uint64_t> & output) noexcept {
  * @return    представление накопленных исходящих данных
  *
  */
-string_view awh::http::Parser_HTTP3::pending(const uint64_t sid) noexcept {
+string_view awh::proto::http::Parser_HTTP3::pending(const uint64_t sid) noexcept {
 	// Выполняем поиск буфера исходящих данных потока
 	auto i = this->_pending.find(sid);
 	// Если буфер исходящих данных не найден
@@ -6051,7 +6051,7 @@ string_view awh::http::Parser_HTTP3::pending(const uint64_t sid) noexcept {
  * @param size количество отправленных октетов
  *
  */
-void awh::http::Parser_HTTP3::consumePending(const uint64_t sid, const size_t size) noexcept {
+void awh::proto::http::Parser_HTTP3::consumePending(const uint64_t sid, const size_t size) noexcept {
 	// Выполняем поиск буфера исходящих данных потока
 	auto i = this->_pending.find(sid);
 	// Если буфер исходящих данных не найден
@@ -6085,7 +6085,7 @@ void awh::http::Parser_HTTP3::consumePending(const uint64_t sid, const size_t si
  * @return    признак того, что поток закрыт нами и данных больше не будет
  *
  */
-bool awh::http::Parser_HTTP3::finished(const uint64_t sid) noexcept {
+bool awh::proto::http::Parser_HTTP3::finished(const uint64_t sid) noexcept {
 	// Выполняем поиск буфера исходящих данных потока
 	auto i = this->_pending.find(sid);
 	// Если буфер исходящих данных не найден - данных больше не будет
@@ -6101,7 +6101,7 @@ bool awh::http::Parser_HTTP3::finished(const uint64_t sid) noexcept {
  * @param callback функция обратного вызова
  *
  */
-void awh::http::Parser_HTTP3::on(open_callback_t callback) noexcept {
+void awh::proto::http::Parser_HTTP3::on(open_callback_t callback) noexcept {
 	// Устанавливаем функцию обратного вызова открытия однонаправленного потока
 	this->_callbacks.open = ::move(callback);
 }
@@ -6111,7 +6111,7 @@ void awh::http::Parser_HTTP3::on(open_callback_t callback) noexcept {
  * @param callback функция обратного вызова
  *
  */
-void awh::http::Parser_HTTP3::on(write_callback_t callback) noexcept {
+void awh::proto::http::Parser_HTTP3::on(write_callback_t callback) noexcept {
 	// Устанавливаем функцию обратного вызова записи исходящих байтов
 	this->_callbacks.write = ::move(callback);
 }
@@ -6121,7 +6121,7 @@ void awh::http::Parser_HTTP3::on(write_callback_t callback) noexcept {
  * @param callback функция обратного вызова
  *
  */
-void awh::http::Parser_HTTP3::on(abort_callback_t callback) noexcept {
+void awh::proto::http::Parser_HTTP3::on(abort_callback_t callback) noexcept {
 	// Устанавливаем функцию обратного вызова обрыва потока
 	this->_callbacks.abort = ::move(callback);
 }
@@ -6131,7 +6131,7 @@ void awh::http::Parser_HTTP3::on(abort_callback_t callback) noexcept {
  * @param callback функция обратного вызова
  *
  */
-void awh::http::Parser_HTTP3::on(settings_callback_t callback) noexcept {
+void awh::proto::http::Parser_HTTP3::on(settings_callback_t callback) noexcept {
 	// Устанавливаем функцию обратного вызова применённых параметров пира
 	this->_callbacks.settings = ::move(callback);
 }
@@ -6141,7 +6141,7 @@ void awh::http::Parser_HTTP3::on(settings_callback_t callback) noexcept {
  * @param callback функция обратного вызова
  *
  */
-void awh::http::Parser_HTTP3::on(begin_callback_t callback) noexcept {
+void awh::proto::http::Parser_HTTP3::on(begin_callback_t callback) noexcept {
 	// Устанавливаем функцию обратного вызова открытия нового потока
 	this->_callbacks.begin = ::move(callback);
 }
@@ -6151,7 +6151,7 @@ void awh::http::Parser_HTTP3::on(begin_callback_t callback) noexcept {
  * @param callback функция обратного вызова
  *
  */
-void awh::http::Parser_HTTP3::on(close_callback_t callback) noexcept {
+void awh::proto::http::Parser_HTTP3::on(close_callback_t callback) noexcept {
 	// Устанавливаем функцию обратного вызова закрытия потока
 	this->_callbacks.close = ::move(callback);
 }
@@ -6161,7 +6161,7 @@ void awh::http::Parser_HTTP3::on(close_callback_t callback) noexcept {
  * @param callback функция обратного вызова
  *
  */
-void awh::http::Parser_HTTP3::on(error_callback_t callback) noexcept {
+void awh::proto::http::Parser_HTTP3::on(error_callback_t callback) noexcept {
 	// Устанавливаем функцию обратного вызова ошибки уровня соединения
 	this->_callbacks.error = ::move(callback);
 }
@@ -6171,7 +6171,7 @@ void awh::http::Parser_HTTP3::on(error_callback_t callback) noexcept {
  * @param callback функция обратного вызова
  *
  */
-void awh::http::Parser_HTTP3::on(goaway_callback_t callback) noexcept {
+void awh::proto::http::Parser_HTTP3::on(goaway_callback_t callback) noexcept {
 	// Устанавливаем функцию обратного вызова завершения соединения пиром
 	this->_callbacks.goaway = ::move(callback);
 }
@@ -6181,7 +6181,7 @@ void awh::http::Parser_HTTP3::on(goaway_callback_t callback) noexcept {
  * @param callback функция обратного вызова
  *
  */
-void awh::http::Parser_HTTP3::on(push_callback_t callback) noexcept {
+void awh::proto::http::Parser_HTTP3::on(push_callback_t callback) noexcept {
 	// Устанавливаем функцию обратного вызова анонса server push
 	this->_callbacks.push = ::move(callback);
 }
@@ -6191,7 +6191,7 @@ void awh::http::Parser_HTTP3::on(push_callback_t callback) noexcept {
  * @param callback функция обратного вызова
  *
  */
-void awh::http::Parser_HTTP3::on(phase_callback_t callback) noexcept {
+void awh::proto::http::Parser_HTTP3::on(phase_callback_t callback) noexcept {
 	// Устанавливаем функцию обратного вызова фазы приёма сообщения потока
 	this->_callbacks.phase = ::move(callback);
 }
@@ -6201,7 +6201,7 @@ void awh::http::Parser_HTTP3::on(phase_callback_t callback) noexcept {
  * @param callback функция обратного вызова
  *
  */
-void awh::http::Parser_HTTP3::on(provider_callback_t callback) noexcept {
+void awh::proto::http::Parser_HTTP3::on(provider_callback_t callback) noexcept {
 	// Устанавливаем функцию обратного вызова провайдера полей потока
 	this->_callbacks.provider = ::move(callback);
 }
@@ -6211,7 +6211,7 @@ void awh::http::Parser_HTTP3::on(provider_callback_t callback) noexcept {
  * @param callback функция обратного вызова
  *
  */
-void awh::http::Parser_HTTP3::on(header_callback_t callback) noexcept {
+void awh::proto::http::Parser_HTTP3::on(header_callback_t callback) noexcept {
 	// Устанавливаем функцию обратного вызова поля секции
 	this->_callbacks.header = ::move(callback);
 }
@@ -6221,7 +6221,7 @@ void awh::http::Parser_HTTP3::on(header_callback_t callback) noexcept {
  * @param callback функция обратного вызова
  *
  */
-void awh::http::Parser_HTTP3::on(data_callback_t callback) noexcept {
+void awh::proto::http::Parser_HTTP3::on(data_callback_t callback) noexcept {
 	// Устанавливаем функцию обратного вызова фрагмента тела потока
 	this->_callbacks.data = ::move(callback);
 }
@@ -6231,7 +6231,7 @@ void awh::http::Parser_HTTP3::on(data_callback_t callback) noexcept {
  * @param callback функция обратного вызова превышения лимита тела потока
  *
  */
-void awh::http::Parser_HTTP3::on(limit_callback_t callback) noexcept {
+void awh::proto::http::Parser_HTTP3::on(limit_callback_t callback) noexcept {
 	// Устанавливаем функцию обратного вызова превышения лимита тела потока
 	this->_callbacks.limit = ::move(callback);
 }
@@ -6241,7 +6241,7 @@ void awh::http::Parser_HTTP3::on(limit_callback_t callback) noexcept {
  * @param callback функция обратного вызова
  *
  */
-void awh::http::Parser_HTTP3::on(writable_callback_t callback) noexcept {
+void awh::proto::http::Parser_HTTP3::on(writable_callback_t callback) noexcept {
 	// Устанавливаем функцию обратного вызова готовности потока
 	this->_callbacks.writable = ::move(callback);
 }
@@ -6251,7 +6251,7 @@ void awh::http::Parser_HTTP3::on(writable_callback_t callback) noexcept {
  * @param direct направление разбора сообщений
  *
  */
-awh::http::Parser_HTTP3::Parser_HTTP3(const direct_t direct) noexcept :
+awh::proto::http::Parser_HTTP3::Parser_HTTP3(const direct_t direct) noexcept :
  parser_t(direct),
  _endpoint((direct == direct_t::REQUEST) ? h3::endpoint_t::SERVER : h3::endpoint_t::CLIENT),
  _encoder(0, 0), _decoder(h3::proto::QPACK_TABLE_CAPACITY, h3::proto::QPACK_BLOCKED_STREAMS),

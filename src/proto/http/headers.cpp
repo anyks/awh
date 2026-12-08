@@ -368,18 +368,18 @@ namespace {
 	 * @return      результат проверки
 	 *
 	 */
-	bool isBinaryProto(const http::proto_t proto) noexcept {
+	bool isBinaryProto(const awh::proto::http::proto_t proto) noexcept {
 		/**
 		 * Определяем принадлежность протокола к семейству HTTP/2
 		 */
 		switch(static_cast <uint8_t> (proto)){
 			// Протоколы семейства HTTP/2 и их модификации
-			case static_cast <uint8_t> (http::proto_t::HTTP2):
-			case static_cast <uint8_t> (http::proto_t::HTTP3):
-			case static_cast <uint8_t> (http::proto_t::PROXY2):
-			case static_cast <uint8_t> (http::proto_t::PROXY3):
-			case static_cast <uint8_t> (http::proto_t::WEBSOCKET2):
-			case static_cast <uint8_t> (http::proto_t::WEBSOCKET3):
+			case static_cast <uint8_t> (awh::proto::http::proto_t::HTTP2):
+			case static_cast <uint8_t> (awh::proto::http::proto_t::HTTP3):
+			case static_cast <uint8_t> (awh::proto::http::proto_t::PROXY2):
+			case static_cast <uint8_t> (awh::proto::http::proto_t::PROXY3):
+			case static_cast <uint8_t> (awh::proto::http::proto_t::WEBSOCKET2):
+			case static_cast <uint8_t> (awh::proto::http::proto_t::WEBSOCKET3):
 				// Выводим положительный результат проверки
 				return true;
 		}
@@ -429,15 +429,15 @@ namespace {
 	 * @return       метод HTTP-запроса
 	 *
 	 */
-	http::method_t method(string_view method) noexcept {
+	awh::proto::http::method_t method(string_view method) noexcept {
 		// Выполняем распознавание метода запроса по канонической таблице провайдера
-		const http::method_t result = http::classifyMethod(method);
+		const awh::proto::http::method_t result = awh::proto::http::classifyMethod(method);
 		// Если метод запроса распознан - выводим его
-		if(result != http::method_t::NONE)
+		if(result != awh::proto::http::method_t::NONE)
 			// Выводим распознанный метод запроса
 			return result;
 		// Если название метода является корректным токеном - считаем метод нераспознанным, но допустимым
-		return (::isToken(method) ? http::method_t::UNKNOWN : http::method_t::NONE);
+		return (::isToken(method) ? awh::proto::http::method_t::UNKNOWN : awh::proto::http::method_t::NONE);
 	}
 	/**
 	 * @brief Функция форматирования версии протокола HTTP в текстовый вид
@@ -453,33 +453,33 @@ namespace {
 	 * @return        версия протокола HTTP в текстовом виде (например "1.1")
 	 *
 	 */
-	string versionName(const http::version_t version) noexcept {
+	string versionName(const awh::proto::http::version_t version) noexcept {
 		/**
 		 * Определяем текстовое представление версии протокола HTTP
 		 */
 		switch(static_cast <uint8_t> (version)){
 			// Если версия протокола соответствует HTTP/1.0
-			case static_cast <uint8_t> (http::version_t::HTTP1_0):
+			case static_cast <uint8_t> (awh::proto::http::version_t::HTTP1_0):
 				// Возвращаем текстовое представление версии протокола
 				return "1.0";
 			// Если версия протокола соответствует HTTP/1.1
-			case static_cast <uint8_t> (http::version_t::HTTP1_1):
+			case static_cast <uint8_t> (awh::proto::http::version_t::HTTP1_1):
 				// Возвращаем текстовое представление версии протокола
 				return "1.1";
 			// Если версия протокола соответствует HTTP/2
-			case static_cast <uint8_t> (http::version_t::HTTP2):
+			case static_cast <uint8_t> (awh::proto::http::version_t::HTTP2):
 				// Возвращаем текстовое представление версии протокола
 				return "2.0";
 			// Если версия протокола соответствует HTTP/3
-			case static_cast <uint8_t> (http::version_t::HTTP3):
+			case static_cast <uint8_t> (awh::proto::http::version_t::HTTP3):
 				// Возвращаем текстовое представление версии протокола
 				return "3.0";
 			// Если версия протокола соответствует HTTP/4
-			case static_cast <uint8_t> (http::version_t::HTTP4):
+			case static_cast <uint8_t> (awh::proto::http::version_t::HTTP4):
 				// Возвращаем текстовое представление версии протокола
 				return "4.0";
 			// Если версия протокола соответствует HTTP/5
-			case static_cast <uint8_t> (http::version_t::HTTP5):
+			case static_cast <uint8_t> (awh::proto::http::version_t::HTTP5):
 				// Возвращаем текстовое представление версии протокола
 				return "5.0";
 		}
@@ -506,7 +506,7 @@ namespace {
 	 * @param proto  версия протокола HTTP-запроса/ответа
 	 *
 	 */
-	void applyCaseRange(char * data, const size_t length, const http::proto_t proto) noexcept {
+	void applyCaseRange(char * data, const size_t length, const awh::proto::http::proto_t proto) noexcept {
 		/**
 		 * Определяем версию протокола передачи данных
 		 *
@@ -518,12 +518,12 @@ namespace {
 		 */
 		switch(proto){
 			// Для протоколов HTTP/2, HTTP/3 и их модификаций (Proxy, Websocket) названия заголовков обязаны быть в нижнем регистре
-			case http::proto_t::HTTP2:
-			case http::proto_t::HTTP3:
-			case http::proto_t::PROXY2:
-			case http::proto_t::PROXY3:
-			case http::proto_t::WEBSOCKET2:
-			case http::proto_t::WEBSOCKET3: {
+			case awh::proto::http::proto_t::HTTP2:
+			case awh::proto::http::proto_t::HTTP3:
+			case awh::proto::http::proto_t::PROXY2:
+			case awh::proto::http::proto_t::PROXY3:
+			case awh::proto::http::proto_t::WEBSOCKET2:
+			case awh::proto::http::proto_t::WEBSOCKET3: {
 				/**
 				 * Приводим каждый символ названия заголовка к нижнему регистру по месту
 				 */
@@ -566,7 +566,7 @@ namespace {
 	 * @param proto версия протокола HTTP-запроса/ответа
 	 *
 	 */
-	void applyCaseName(string & name, const http::proto_t proto) noexcept {
+	void applyCaseName(string & name, const awh::proto::http::proto_t proto) noexcept {
 		// Приводим название заголовка к канонической форме протокола по месту
 		applyCaseRange(&name[0], name.size(), proto);
 	}
@@ -586,7 +586,7 @@ namespace {
 	 * @param proto  версия протокола HTTP-запроса/ответа
 	 *
 	 */
-	void appendCasedName(string & result, string_view name, const http::proto_t proto) noexcept {
+	void appendCasedName(string & result, string_view name, const awh::proto::http::proto_t proto) noexcept {
 		// Запоминаем позицию, с которой начинается дописанное название
 		const size_t offset = result.size();
 		// Дописываем название заголовка в исходном виде одним куском
@@ -605,7 +605,7 @@ namespace {
 	 * @param proto  версия протокола HTTP-запроса/ответа
 	 *
 	 */
-	void appendHeader(string & result, const http::Headers::header_t & header, const http::proto_t proto) noexcept {
+	void appendHeader(string & result, const awh::proto::http::Headers::header_t & header, const awh::proto::http::proto_t proto) noexcept {
 		// Дописываем название заголовка в канонической для протокола форме
 		appendCasedName(result, header.name, proto);
 		// Дописываем разделитель названия и значения заголовка
@@ -633,7 +633,7 @@ namespace {
 	 * @return        определённая версия протокола HTTP
 	 *
 	 */
-	http::proto_t detectProto(const Range & headers) noexcept {
+	awh::proto::http::proto_t detectProto(const Range & headers) noexcept {
 		// Флаг наличия хотя бы одного заголовка для анализа
 		bool hasHeaders = false;
 		/**
@@ -645,14 +645,14 @@ namespace {
 			// Если название заголовка является псевдозаголовком HTTP/2 (начинается с двоеточия)
 			if(!header.name.empty() && (header.name.front() == ':'))
 				// Заголовки соответствуют семейству протоколов HTTP/2
-				return http::proto_t::HTTP2;
+				return awh::proto::http::proto_t::HTTP2;
 		}
 		// Если заголовки отсутствуют - протокол не определён
 		if(!hasHeaders)
 			// Возвращаем значение по умолчанию
-			return http::proto_t::NONE;
+			return awh::proto::http::proto_t::NONE;
 		// Псевдозаголовки не обнаружены - заголовки соответствуют протоколу HTTP/1.1
-		return http::proto_t::HTTP1;
+		return awh::proto::http::proto_t::HTTP1;
 	}
 	/**
 	 * @brief Функция очистки компонента авторитета
@@ -715,7 +715,7 @@ namespace {
 	 * @return       результат сравнения
 	 *
 	 */
-	bool equalsProvider(const http::provider_t * first, const http::provider_t * second) noexcept {
+	bool equalsProvider(const awh::proto::http::provider_t * first, const awh::proto::http::provider_t * second) noexcept {
 		// Если оба провайдера отсутствуют - они равны
 		if((first == nullptr) && (second == nullptr))
 			// Выводим положительный результат сравнения
@@ -733,13 +733,13 @@ namespace {
 		 */
 		switch(static_cast <uint8_t> (first->direct)){
 			// Если провайдеры являются запросами клиента
-			case static_cast <uint8_t> (http::direct_t::REQUEST):
+			case static_cast <uint8_t> (awh::proto::http::direct_t::REQUEST):
 				// Выводим результат сравнения запросов клиента
-				return ((* static_cast <const http::request_t *> (first)) == (* static_cast <const http::request_t *> (second)));
+				return ((* static_cast <const awh::proto::http::request_t *> (first)) == (* static_cast <const awh::proto::http::request_t *> (second)));
 			// Если провайдеры являются ответами сервера
-			case static_cast <uint8_t> (http::direct_t::RESPONSE):
+			case static_cast <uint8_t> (awh::proto::http::direct_t::RESPONSE):
 				// Выводим результат сравнения ответов сервера
-				return ((* static_cast <const http::response_t *> (first)) == (* static_cast <const http::response_t *> (second)));
+				return ((* static_cast <const awh::proto::http::response_t *> (first)) == (* static_cast <const awh::proto::http::response_t *> (second)));
 		}
 		// Направление трафика не распознано - провайдеры не равны
 		return false;
@@ -758,7 +758,7 @@ namespace {
 	 * @return        результат разбора
 	 *
 	 */
-	bool parseVersion(string_view text, http::version_t & version) noexcept {
+	bool parseVersion(string_view text, awh::proto::http::version_t & version) noexcept {
 		/**
 		 * Запись без младшего номера ("HTTP/2") тоже допустима: так записывают версию
 		 * протоколы с бинарным кадрированием, у которых стартовой строки нет вовсе,
@@ -792,16 +792,16 @@ namespace {
 					// Выводим отрицательный результат разбора
 					return false;
 				// Устанавливаем версию протокола по младшему номеру
-				version = ((minor == '1') ? http::version_t::HTTP1_1 : http::version_t::HTTP1_0);
+				version = ((minor == '1') ? awh::proto::http::version_t::HTTP1_1 : awh::proto::http::version_t::HTTP1_0);
 			} break;
 			// Если версия протокола относится к HTTP/2
-			case '2': version = http::version_t::HTTP2; break;
+			case '2': version = awh::proto::http::version_t::HTTP2; break;
 			// Если версия протокола относится к HTTP/3
-			case '3': version = http::version_t::HTTP3; break;
+			case '3': version = awh::proto::http::version_t::HTTP3; break;
 			// Если версия протокола относится к HTTP/4
-			case '4': version = http::version_t::HTTP4; break;
+			case '4': version = awh::proto::http::version_t::HTTP4; break;
 			// Если версия протокола относится к HTTP/5
-			case '5': version = http::version_t::HTTP5; break;
+			case '5': version = awh::proto::http::version_t::HTTP5; break;
 			// Прочие старшие номера версии не поддерживаются
 			default: return false;
 		}
@@ -826,7 +826,7 @@ namespace {
 	 * @return         уточнённый протокол
 	 *
 	 */
-	http::proto_t refineProto(const http::proto_t current, const http::proto_t detected) noexcept {
+	awh::proto::http::proto_t refineProto(const awh::proto::http::proto_t current, const awh::proto::http::proto_t detected) noexcept {
 		// Если контейнер уже настроен на протокол семейства HTTP/2 - сохраняем настроенный протокол
 		if(isBinaryProto(current))
 			// Выводим текущий протокол контейнера
@@ -844,9 +844,9 @@ namespace {
 	 * @return         список псевдозаголовков протокола HTTP/2
 	 *
 	 */
-	vector <http::Headers::header_t> pseudoHeaders(const http::provider_t * provider) noexcept {
+	vector <awh::proto::http::Headers::header_t> pseudoHeaders(const awh::proto::http::provider_t * provider) noexcept {
 		// Результат работы функции - список псевдозаголовков
-		vector <http::Headers::header_t> result;
+		vector <awh::proto::http::Headers::header_t> result;
 		// Если объект провайдера установлен
 		if(provider != nullptr){
 			/**
@@ -854,9 +854,9 @@ namespace {
 			 */
 			switch(static_cast <uint8_t> (provider->direct)){
 				// Если передан запрос клиента
-				case static_cast <uint8_t> (http::direct_t::REQUEST): {
+				case static_cast <uint8_t> (awh::proto::http::direct_t::REQUEST): {
 					// Приводим провайдер к типу запроса клиента (безопасно, так как тип подтверждён флагом direct)
-					const auto * request = static_cast <const http::request_t *> (provider);
+					const auto * request = static_cast <const awh::proto::http::request_t *> (provider);
 					/**
 					 * Получаем текстовое название метода запроса у канонической функции
 					 * провайдера: она знает весь набор method_t, включая методы WebDAV и
@@ -864,11 +864,11 @@ namespace {
 					 * method_t::UNKNOWN. Локальная таблица знала только основные методы, и
 					 * запрос любым другим оставался без обязательного псевдозаголовка
 					 */
-					const string_view methodName = http::methodName(request);
+					const string_view methodName = awh::proto::http::methodName(request);
 					// Формируем псевдозаголовок метода запроса (:method) - обязателен и следует первым согласно RFC 9113
 					if(!methodName.empty()){
 						// Создаём псевдозаголовок метода запроса
-						http::Headers::header_t header{};
+						awh::proto::http::Headers::header_t header{};
 						// Формируем псевдозаголовок метода запроса
 						header.from(":method", methodName);
 						// Если псевдозаголовок сформирован корректно - добавляем его в результат
@@ -891,12 +891,12 @@ namespace {
 					 */
 					const string_view protocol = ::trim(request->protocol);
 					// Определяем принадлежность запроса к расширенному методу CONNECT
-					const bool extended = (!protocol.empty() && (request->method == http::method_t::CONNECT));
+					const bool extended = (!protocol.empty() && (request->method == awh::proto::http::method_t::CONNECT));
 					/**
 					 * Для классического метода CONNECT формируется только псевдозаголовок
 					 * :authority (RFC 9113 §8.5), а :scheme и :path должны отсутствовать
 					 */
-					if((request->method == http::method_t::CONNECT) && !extended){
+					if((request->method == awh::proto::http::method_t::CONNECT) && !extended){
 						/**
 						 * Формируем псевдозаголовок авторитета (:authority) из URI запроса:
 						 * для метода CONNECT цель записывается authority-формой "host:port"
@@ -913,7 +913,7 @@ namespace {
 							 * авторитета целиком, а он несёт только узел и порт (RFC 9113 §8.5).
 							 * Разбор ведёт та же общая функция, что и для обычного запроса
 							 */
-							const bool absolute = awh::http::splitTarget(request->uri, uriScheme, uriAuthority, uriPath);
+							const bool absolute = awh::proto::http::splitTarget(request->uri, uriScheme, uriAuthority, uriPath);
 							// Очищаем цель запроса от сведений о пользователе и якоря
 							const string authority = ::cleanAuthority(absolute ? uriAuthority : string_view(request->uri));
 							/**
@@ -925,7 +925,7 @@ namespace {
 							 */
 							if(!authority.empty()){
 								// Создаём псевдозаголовок авторитета
-								http::Headers::header_t header{};
+								awh::proto::http::Headers::header_t header{};
 								// Формируем псевдозаголовок авторитета
 								header.from(":authority", authority);
 								// Если псевдозаголовок сформирован корректно - добавляем его в результат
@@ -947,7 +947,7 @@ namespace {
 					 * означал бы две записи одних правил RFC 3986 §3.2, расходящиеся
 					 * при первой же правке одной из них
 					 */
-					if(awh::http::splitTarget(request->uri, uriScheme, uriAuthority, uriPath)){
+					if(awh::proto::http::splitTarget(request->uri, uriScheme, uriAuthority, uriPath)){
 						/**
 						 * Приводим схему к нижнему регистру: схема регистронезависима,
 						 * и канонической считается запись строчными буквами (RFC 3986 §3.1).
@@ -987,7 +987,7 @@ namespace {
 					 */
 					string buffer = "";
 					// Дополняем путь корневым разделителем, если он того требует
-					const string_view target = awh::http::targetPath(path, buffer);
+					const string_view target = awh::proto::http::targetPath(path, buffer);
 					/**
 					 * Неизменённый путь выдаётся представлением на само значение, и присваивать
 					 * его себе же незачем; дополненный приходит из буфера либо из постоянной
@@ -1015,7 +1015,7 @@ namespace {
 					// Формируем псевдозаголовок схемы (:scheme), только если она определена
 					if(!scheme.empty()){
 						// Создаём псевдозаголовок схемы
-						http::Headers::header_t header{};
+						awh::proto::http::Headers::header_t header{};
 						// Формируем псевдозаголовок схемы
 						header.from(":scheme", scheme);
 						// Если псевдозаголовок сформирован корректно - добавляем его в результат
@@ -1026,7 +1026,7 @@ namespace {
 					// Формируем псевдозаголовок авторитета (:authority), только если он определён
 					if(!authority.empty()){
 						// Создаём псевдозаголовок авторитета
-						http::Headers::header_t header{};
+						awh::proto::http::Headers::header_t header{};
 						// Формируем псевдозаголовок авторитета
 						header.from(":authority", authority);
 						// Если псевдозаголовок сформирован корректно - добавляем его в результат
@@ -1037,7 +1037,7 @@ namespace {
 					// Формируем псевдозаголовок пути запроса (:path) - обязателен для всех методов, кроме CONNECT
 					if(!path.empty()){
 						// Создаём псевдозаголовок пути запроса
-						http::Headers::header_t header{};
+						awh::proto::http::Headers::header_t header{};
 						// Формируем псевдозаголовок пути запроса
 						header.from(":path", path);
 						// Если псевдозаголовок сформирован корректно - добавляем его в результат
@@ -1053,7 +1053,7 @@ namespace {
 					 */
 					if(extended){
 						// Создаём псевдозаголовок протокола туннеля
-						http::Headers::header_t header{};
+						awh::proto::http::Headers::header_t header{};
 						// Формируем псевдозаголовок протокола туннеля
 						header.from(":protocol", protocol);
 						// Если псевдозаголовок сформирован корректно - добавляем его в результат
@@ -1063,11 +1063,11 @@ namespace {
 					}
 				} break;
 				// Если передан ответ сервера
-				case static_cast <uint8_t> (http::direct_t::RESPONSE): {
+				case static_cast <uint8_t> (awh::proto::http::direct_t::RESPONSE): {
 					// Приводим провайдер к типу ответа сервера (безопасно, так как тип подтверждён флагом direct)
-					const auto * response = static_cast <const http::response_t *> (provider);
+					const auto * response = static_cast <const awh::proto::http::response_t *> (provider);
 					// Формируем псевдозаголовок кода ответа сервера
-					http::Headers::header_t header{};
+					awh::proto::http::Headers::header_t header{};
 					// Формируем псевдозаголовок кода ответа сервера
 					header.from(":status", ::to_string(response->code));
 					// Если псевдозаголовок сформирован корректно - добавляем его в результат
@@ -1087,9 +1087,9 @@ namespace {
 	 * @return        набор заголовков
 	 *
 	 */
-	http::Headers::fields_t convert(const http::Headers::multimap_t & headers) noexcept {
+	awh::proto::http::Headers::fields_t convert(const awh::proto::http::Headers::multimap_t & headers) noexcept {
 		// Результирующий список заголовков
-		http::Headers::fields_t result;
+		awh::proto::http::Headers::fields_t result;
 		/**
 		 * Отказ выделения здесь намеренно не перехватывается. Перехват оставил бы набор
 		 * собранным наполовину, и контейнер завёлся бы с потерянной частью полей, ничего
@@ -1106,7 +1106,7 @@ namespace {
 		 */
 		for(const auto & item : headers){
 			// Создаём новый заголовок на основе пары ключ-значение
-			http::Headers::header_t header{};
+			awh::proto::http::Headers::header_t header{};
 			// Заполняем название и значение заголовка через фабричный метод
 			header.from(item.first, item.second);
 			// Если заголовок сформирован корректно (название не пустое) - добавляем его в результирующий список
@@ -1153,7 +1153,7 @@ namespace {
  * @return      ссылка на текущий объект заголовка
  *
  */
-awh::http::Headers::Header & awh::http::Headers::Header::from(string_view name, string_view value) noexcept {
+awh::proto::http::Headers::Header & awh::proto::http::Headers::Header::from(string_view name, string_view value) noexcept {
 	// Если название заголовка передано (пустое значение допустимо согласно RFC 9110)
 	if(!name.empty()){
 		// Устанавливаем название заголовка
@@ -1177,7 +1177,7 @@ awh::http::Headers::Header & awh::http::Headers::Header::from(string_view name, 
  * @return      результат сравнения
  *
  */
-bool awh::http::Headers::Header::operator == (const header_t & other) const noexcept {
+bool awh::proto::http::Headers::Header::operator == (const header_t & other) const noexcept {
 	/**
 	 * Сравниваем название без учёта регистра, а значение - как есть: названия полей
 	 * регистронезависимы (RFC 9110 §5.1), значения - нет. Сравнение по одному лишь
@@ -1200,7 +1200,7 @@ bool awh::http::Headers::Header::operator == (const header_t & other) const noex
  * @return       хеш-код объекта
  *
  */
-size_t awh::http::Headers::Header_Hash::operator()(const header_t & header) const noexcept {
+size_t awh::proto::http::Headers::Header_Hash::operator()(const header_t & header) const noexcept {
 	// Вычисляем хеш-код названия заголовка без учёта регистра
 	return ::hashing(header.name);
 }
@@ -1212,7 +1212,7 @@ size_t awh::http::Headers::Header_Hash::operator()(const header_t & header) cons
  * @return     хеш-код названия заголовка
  *
  */
-size_t awh::http::Headers::Header_Name_Hash::operator()(const string & name) const noexcept {
+size_t awh::proto::http::Headers::Header_Name_Hash::operator()(const string & name) const noexcept {
 	// Вычисляем хеш-код названия заголовка без учёта регистра
 	return ::hashing(name);
 }
@@ -1225,7 +1225,7 @@ size_t awh::http::Headers::Header_Name_Hash::operator()(const string & name) con
  * @return       результат сравнения без учёта регистра
  *
  */
-bool awh::http::Headers::Header_Name_Equal::operator()(const string & first, const string & second) const noexcept {
+bool awh::proto::http::Headers::Header_Name_Equal::operator()(const string & first, const string & second) const noexcept {
 	// Выполняем регистронезависимое сравнение названий заголовков
 	return ::equals(first, second);
 }
@@ -1238,7 +1238,7 @@ bool awh::http::Headers::Header_Name_Equal::operator()(const string & first, con
  * @param flag    флаг важности сообщения
  *
  */
-void awh::http::Headers::Iterator::_error(const char * func, const char * message, const awh::log::flag_t flag) const noexcept {
+void awh::proto::http::Headers::Iterator::_error(const char * func, const char * message, const awh::log::flag_t flag) const noexcept {
 	// Выводим сообщение об ошибке в лог через общую функцию логирования
 	::printError(func, message, flag);
 }
@@ -1248,7 +1248,7 @@ void awh::http::Headers::Iterator::_error(const char * func, const char * messag
  * @return iterator итератор для преобразования
  *
  */
-awh::http::Headers::Iterator::operator awh::http::Headers::Iterator::iterator() noexcept {
+awh::proto::http::Headers::Iterator::operator awh::proto::http::Headers::Iterator::iterator() noexcept {
 	// Выводим текущее значение итератора
 	return this->_it;
 }
@@ -1258,7 +1258,7 @@ awh::http::Headers::Iterator::operator awh::http::Headers::Iterator::iterator() 
  * @return указатель заголовка
  *
  */
-awh::http::Headers::Iterator::pointer awh::http::Headers::Iterator::operator -> () noexcept {
+awh::proto::http::Headers::Iterator::pointer awh::proto::http::Headers::Iterator::operator -> () noexcept {
 	// Выводим результат
 	return &(* this->_it);
 }
@@ -1268,7 +1268,7 @@ awh::http::Headers::Iterator::pointer awh::http::Headers::Iterator::operator -> 
  * @return значение заголовка
  *
  */
-awh::http::Headers::Iterator::reference awh::http::Headers::Iterator::operator * () noexcept {
+awh::proto::http::Headers::Iterator::reference awh::proto::http::Headers::Iterator::operator * () noexcept {
 	// Выводим результат
 	return (* this->_it);
 }
@@ -1278,7 +1278,7 @@ awh::http::Headers::Iterator::reference awh::http::Headers::Iterator::operator *
  * @return значение текущего итератора
  *
  */
-awh::http::Headers::Iterator & awh::http::Headers::Iterator::operator ++ () noexcept {
+awh::proto::http::Headers::Iterator & awh::proto::http::Headers::Iterator::operator ++ () noexcept {
 	/**
 	 * Выполняем отлов ошибок
 	 */
@@ -1302,7 +1302,7 @@ awh::http::Headers::Iterator & awh::http::Headers::Iterator::operator ++ () noex
  * @return      результат сравнения
  *
  */
-bool awh::http::Headers::Iterator::operator == (const iterator_t & other) const noexcept {
+bool awh::proto::http::Headers::Iterator::operator == (const iterator_t & other) const noexcept {
 	// Выводим результат
 	return (this->_it == other._it);
 }
@@ -1313,7 +1313,7 @@ bool awh::http::Headers::Iterator::operator == (const iterator_t & other) const 
  * @return      результат сравнения
  *
  */
-bool awh::http::Headers::Iterator::operator != (const iterator_t & other) const noexcept {
+bool awh::proto::http::Headers::Iterator::operator != (const iterator_t & other) const noexcept {
 	// Выводим результат
 	return (this->_it != other._it);
 }
@@ -1324,7 +1324,7 @@ bool awh::http::Headers::Iterator::operator != (const iterator_t & other) const 
  * @return      результат сравнения
  *
  */
-bool awh::http::Headers::Iterator::operator == (const const_iterator_t & other) const noexcept {
+bool awh::proto::http::Headers::Iterator::operator == (const const_iterator_t & other) const noexcept {
 	// Выводим результат
 	return (this->_it == other._it);
 }
@@ -1335,7 +1335,7 @@ bool awh::http::Headers::Iterator::operator == (const const_iterator_t & other) 
  * @return      результат сравнения
  *
  */
-bool awh::http::Headers::Iterator::operator != (const const_iterator_t & other) const noexcept {
+bool awh::proto::http::Headers::Iterator::operator != (const const_iterator_t & other) const noexcept {
 	// Выводим результат
 	return (this->_it != other._it);
 }
@@ -1345,7 +1345,7 @@ bool awh::http::Headers::Iterator::operator != (const const_iterator_t & other) 
  * @param it  итератор для установки
  *
  */
-awh::http::Headers::Iterator::Iterator(iterator it) noexcept :
+awh::proto::http::Headers::Iterator::Iterator(iterator it) noexcept :
  _it(it) {}
 
 /**
@@ -1356,7 +1356,7 @@ awh::http::Headers::Iterator::Iterator(iterator it) noexcept :
  * @param flag    флаг важности сообщения
  *
  */
-void awh::http::Headers::Const_Iterator::_error(const char * func, const char * message, const awh::log::flag_t flag) const noexcept {
+void awh::proto::http::Headers::Const_Iterator::_error(const char * func, const char * message, const awh::log::flag_t flag) const noexcept {
 	// Выводим сообщение об ошибке в лог через общую функцию логирования
 	::printError(func, message, flag);
 }
@@ -1366,7 +1366,7 @@ void awh::http::Headers::Const_Iterator::_error(const char * func, const char * 
  * @return const_iterator итератор для преобразования
  *
  */
-awh::http::Headers::Const_Iterator::operator const_iterator() const noexcept {
+awh::proto::http::Headers::Const_Iterator::operator const_iterator() const noexcept {
 	// Выводим текущее значение итератора
 	return this->_it;
 }
@@ -1376,7 +1376,7 @@ awh::http::Headers::Const_Iterator::operator const_iterator() const noexcept {
  * @return указатель заголовка
  *
  */
-awh::http::Headers::Const_Iterator::pointer awh::http::Headers::Const_Iterator::operator -> () const noexcept {
+awh::proto::http::Headers::Const_Iterator::pointer awh::proto::http::Headers::Const_Iterator::operator -> () const noexcept {
 	// Выводим результат
 	return &(* this->_it);
 }
@@ -1386,7 +1386,7 @@ awh::http::Headers::Const_Iterator::pointer awh::http::Headers::Const_Iterator::
  * @return значение заголовка
  *
  */
-awh::http::Headers::Const_Iterator::reference awh::http::Headers::Const_Iterator::operator * () const noexcept {
+awh::proto::http::Headers::Const_Iterator::reference awh::proto::http::Headers::Const_Iterator::operator * () const noexcept {
 	// Выводим результат
 	return (* this->_it);
 }
@@ -1396,7 +1396,7 @@ awh::http::Headers::Const_Iterator::reference awh::http::Headers::Const_Iterator
  * @return значение текущего итератора
  *
  */
-awh::http::Headers::Const_Iterator & awh::http::Headers::Const_Iterator::operator ++ () noexcept {
+awh::proto::http::Headers::Const_Iterator & awh::proto::http::Headers::Const_Iterator::operator ++ () noexcept {
 	/**
 	 * Выполняем отлов ошибок
 	 */
@@ -1420,7 +1420,7 @@ awh::http::Headers::Const_Iterator & awh::http::Headers::Const_Iterator::operato
  * @return      результат сравнения
  *
  */
-bool awh::http::Headers::Const_Iterator::operator == (const iterator_t & other) const noexcept {
+bool awh::proto::http::Headers::Const_Iterator::operator == (const iterator_t & other) const noexcept {
 	// Выводим результат
 	return (this->_it == other._it);
 }
@@ -1431,7 +1431,7 @@ bool awh::http::Headers::Const_Iterator::operator == (const iterator_t & other) 
  * @return      результат сравнения
  *
  */
-bool awh::http::Headers::Const_Iterator::operator != (const iterator_t & other) const noexcept {
+bool awh::proto::http::Headers::Const_Iterator::operator != (const iterator_t & other) const noexcept {
 	// Выводим результат
 	return (this->_it != other._it);
 }
@@ -1442,7 +1442,7 @@ bool awh::http::Headers::Const_Iterator::operator != (const iterator_t & other) 
  * @return      результат сравнения
  *
  */
-bool awh::http::Headers::Const_Iterator::operator == (const const_iterator_t & other) const noexcept {
+bool awh::proto::http::Headers::Const_Iterator::operator == (const const_iterator_t & other) const noexcept {
 	// Выводим результат
 	return (this->_it == other._it);
 }
@@ -1453,7 +1453,7 @@ bool awh::http::Headers::Const_Iterator::operator == (const const_iterator_t & o
  * @return      результат сравнения
  *
  */
-bool awh::http::Headers::Const_Iterator::operator != (const const_iterator_t & other) const noexcept {
+bool awh::proto::http::Headers::Const_Iterator::operator != (const const_iterator_t & other) const noexcept {
 	// Выводим результат
 	return (this->_it != other._it);
 }
@@ -1463,14 +1463,14 @@ bool awh::http::Headers::Const_Iterator::operator != (const const_iterator_t & o
  * @param it  итератор для установки
  *
  */
-awh::http::Headers::Const_Iterator::Const_Iterator(const_iterator it) noexcept :
+awh::proto::http::Headers::Const_Iterator::Const_Iterator(const_iterator it) noexcept :
  _it(it) {}
 
 /**
  * @brief Конструктор
  *
  */
-awh::http::Headers::Ident::Ident() noexcept :
+awh::proto::http::Headers::Ident::Ident() noexcept :
  id{AWH_SHORT_NAME},
  name{AWH_NAME},
  version{AWH_VERSION} {}
@@ -1479,7 +1479,7 @@ awh::http::Headers::Ident::Ident() noexcept :
  * @brief Конструктор
  *
  */
-awh::http::Headers::Max::Max() noexcept :
+awh::proto::http::Headers::Max::Max() noexcept :
  memory(AWH_MAX_MEMORY_HTTP_HEADERS),
  records(AWH_MAX_COUNT_HTTP_HEADERS) {}
 
@@ -1491,7 +1491,7 @@ awh::http::Headers::Max::Max() noexcept :
  *          регистра соблюдалась при любом способе доступа к заголовкам (не только при печати).
  *
  */
-void awh::http::Headers::_recase() noexcept {
+void awh::proto::http::Headers::_recase() noexcept {
 	/**
 	 * Выполняем отлов ошибок
 	 */
@@ -1526,7 +1526,7 @@ template <typename Name, typename Content>
  * @return        общее количество заголовков
  *
  */
-size_t awh::http::Headers::_emplace(Name && name, Content && content) noexcept {
+size_t awh::proto::http::Headers::_emplace(Name && name, Content && content) noexcept {
 	/**
 	 * Выполняем отлов ошибок
 	 */
@@ -1607,10 +1607,10 @@ size_t awh::http::Headers::_emplace(Name && name, Content && content) noexcept {
 /**
  * Объявляем прототипы для метода добавления нового заголовка
  */
-template size_t awh::http::Headers::_emplace <string &&, string &&> (string &&, string &&) noexcept;
-template size_t awh::http::Headers::_emplace <string &&, const string &> (string &&, const string &) noexcept;
-template size_t awh::http::Headers::_emplace <const string &, string &&> (const string &, string &&) noexcept;
-template size_t awh::http::Headers::_emplace <const string &, const string &> (const string &, const string &) noexcept;
+template size_t awh::proto::http::Headers::_emplace <string &&, string &&> (string &&, string &&) noexcept;
+template size_t awh::proto::http::Headers::_emplace <string &&, const string &> (string &&, const string &) noexcept;
+template size_t awh::proto::http::Headers::_emplace <const string &, string &&> (const string &, string &&) noexcept;
+template size_t awh::proto::http::Headers::_emplace <const string &, const string &> (const string &, const string &) noexcept;
 /**
  * @brief Метод проверки, поместится ли заголовок при замене одноимённых
  *
@@ -1619,7 +1619,7 @@ template size_t awh::http::Headers::_emplace <const string &, const string &> (c
  * @return        результат проверки
  *
  */
-bool awh::http::Headers::_fits(string_view name, const size_t payload) const noexcept {
+bool awh::proto::http::Headers::_fits(string_view name, const size_t payload) const noexcept {
 	// Количество прежних вхождений заголовка с указанным названием
 	size_t records = 0;
 	// Объём полезной нагрузки, освобождаемый удалением прежних вхождений
@@ -1653,7 +1653,7 @@ bool awh::http::Headers::_fits(string_view name, const size_t payload) const noe
  * @return      собранный набор заголовков
  *
  */
-awh::http::Headers::fields_t awh::http::Headers::_compose(const http::proto_t proto) const noexcept {
+awh::proto::http::Headers::fields_t awh::proto::http::Headers::_compose(const awh::proto::http::proto_t proto) const noexcept {
 	// Результат работы функции - собранный набор заголовков
 	fields_t result;
 	/**
@@ -1752,7 +1752,7 @@ awh::http::Headers::fields_t awh::http::Headers::_compose(const http::proto_t pr
 				// Приводим объект провайдера к запросу клиента
 				const request_t * source = static_cast <const request_t *> (this->_provider.get());
 				// Запоминаем принадлежность запроса к туннелю
-				connect = (source->method == http::method_t::CONNECT);
+				connect = (source->method == awh::proto::http::method_t::CONNECT);
 				// Запоминаем принадлежность туннеля к расширенной разновидности
 				extended = (connect && !::trim(source->protocol).empty());
 			// Если объект провайдера отсутствует - метод берётся из набора
@@ -1936,7 +1936,7 @@ awh::http::Headers::fields_t awh::http::Headers::_compose(const http::proto_t pr
 						// Буфер под дополненный путь запроса
 						string buffer = "";
 						// Приводим путь к виду псевдозаголовка общей функцией приведения
-						const string_view target = awh::http::targetPath(value, buffer);
+						const string_view target = awh::proto::http::targetPath(value, buffer);
 						/**
 						 * Неизменённый путь выдаётся представлением на само значение, и присваивать
 						 * его себе же незачем; дополненный приходит из буфера либо из постоянной
@@ -2029,7 +2029,7 @@ awh::http::Headers::fields_t awh::http::Headers::_compose(const http::proto_t pr
  * @brief Метод приведения набора заголовков в соответствие ограничениям
  *
  */
-void awh::http::Headers::_trim() noexcept {
+void awh::proto::http::Headers::_trim() noexcept {
 	// Количество отброшенных заголовков
 	size_t dropped = 0;
 	/**
@@ -2067,7 +2067,7 @@ void awh::http::Headers::_trim() noexcept {
  * @param flag    флаг важности сообщения
  *
  */
-void awh::http::Headers::_error(const char * func, const char * message, const awh::log::flag_t flag) const noexcept {
+void awh::proto::http::Headers::_error(const char * func, const char * message, const awh::log::flag_t flag) const noexcept {
 	// Выводим сообщение об ошибке в лог через общую функцию логирования
 	::printError(func, message, flag);
 }
@@ -2075,7 +2075,7 @@ void awh::http::Headers::_error(const char * func, const char * message, const a
  * @brief Метод очистки всех данных заголовков
  *
  */
-void awh::http::Headers::clear() noexcept {
+void awh::proto::http::Headers::clear() noexcept {
 	// Сбрасываем счётчик потребляемой памяти
 	this->_memory = 0;
 	// Выполняем сброс списка заголовков
@@ -2093,7 +2093,7 @@ void awh::http::Headers::clear() noexcept {
  * @brief Метод полной очистки памяти
  *
  */
-void awh::http::Headers::reset() noexcept {
+void awh::proto::http::Headers::reset() noexcept {
 	// Сбрасываем счётчик потребляемой памяти
 	this->_memory = 0;
 	// Выполняем освобождение памяти индекса
@@ -2111,7 +2111,7 @@ void awh::http::Headers::reset() noexcept {
  * @return результат проверки
  *
  */
-bool awh::http::Headers::empty() const noexcept {
+bool awh::proto::http::Headers::empty() const noexcept {
 	// Выводим проверку на пустоту заголовков
 	return this->_headers.empty();
 }
@@ -2124,7 +2124,7 @@ bool awh::http::Headers::empty() const noexcept {
  * @return результат выполнения операции
  *
  */
-bool awh::http::Headers::addDefaultHeaders() noexcept {
+bool awh::proto::http::Headers::addDefaultHeaders() noexcept {
 	// Результат работы функции
 	bool result = false;
 	// Проверяем наличие объекта провайдера HTTP-запроса/ответа
@@ -2197,7 +2197,7 @@ bool awh::http::Headers::addDefaultHeaders() noexcept {
  * @return     штамп времени в текстовом виде
  *
  */
-string awh::http::Headers::date(const uint64_t date) const noexcept {
+string awh::proto::http::Headers::date(const uint64_t date) const noexcept {
 	// Результат работы функции
 	string result = "";
 	/**
@@ -2302,7 +2302,7 @@ string awh::http::Headers::date(const uint64_t date) const noexcept {
  * @return протокол HTTP-запроса/ответа
  *
  */
-awh::http::proto_t awh::http::Headers::proto() const noexcept {
+awh::proto::http::proto_t awh::proto::http::Headers::proto() const noexcept {
 	// Выводим протокол HTTP-запроса/ответа
 	return this->_proto;
 }
@@ -2312,7 +2312,7 @@ awh::http::proto_t awh::http::Headers::proto() const noexcept {
  * @param proto протокол HTTP-запроса/ответа
  *
  */
-void awh::http::Headers::proto(const proto_t proto) noexcept {
+void awh::proto::http::Headers::proto(const proto_t proto) noexcept {
 	// Если протокол действительно изменился
 	if(this->_proto != proto){
 		// Устанавливаем протокол HTTP-запроса/ответа
@@ -2327,7 +2327,7 @@ void awh::http::Headers::proto(const proto_t proto) noexcept {
  * @return сформированный агент
  *
  */
-string awh::http::Headers::ident() const noexcept {
+string awh::proto::http::Headers::ident() const noexcept {
 	// Результат работы функции
 	string result = "";
 	// Проверяем наличие объекта провайдера HTTP-запроса/ответа
@@ -2437,7 +2437,7 @@ string awh::http::Headers::ident() const noexcept {
  * @param version версия сервиса
  *
  */
-void awh::http::Headers::ident(string_view id, string_view name, string_view version) noexcept {
+void awh::proto::http::Headers::ident(string_view id, string_view name, string_view version) noexcept {
 	/**
 	 * Составляющие идентификации попадают в значение поля целиком: у запроса - в
 	 * User-Agent, у ответа - в X-Powered-By. Приложение берёт их извне, поэтому
@@ -2491,7 +2491,7 @@ void awh::http::Headers::ident(string_view id, string_view name, string_view ver
  * @return объект провайдера HTTP-запроса/ответа
  *
  */
-const awh::http::provider_t * awh::http::Headers::provider() const noexcept {
+const awh::proto::http::provider_t * awh::proto::http::Headers::provider() const noexcept {
 	// Выводим объект провайдера HTTP-запроса/ответа
 	return this->_provider.get();
 }
@@ -2502,7 +2502,7 @@ const awh::http::provider_t * awh::http::Headers::provider() const noexcept {
  * @return         результат выполнения операции
  *
  */
-bool awh::http::Headers::provider(unique_ptr <provider_t> & provider) const noexcept {
+bool awh::proto::http::Headers::provider(unique_ptr <provider_t> & provider) const noexcept {
 	// Результат работы функции
 	bool result = false;
 	/**
@@ -2533,7 +2533,7 @@ bool awh::http::Headers::provider(unique_ptr <provider_t> & provider) const noex
  * @param provider объект провайдера HTTP-запроса/ответа
  *
  */
-void awh::http::Headers::provider(const provider_t * provider) noexcept {
+void awh::proto::http::Headers::provider(const provider_t * provider) noexcept {
 	/**
 	 * Выполняем отлов ошибок
 	 */
@@ -2560,7 +2560,7 @@ void awh::http::Headers::provider(const provider_t * provider) noexcept {
  * @param provider объект провайдера HTTP-запроса/ответа
  *
  */
-void awh::http::Headers::provider(unique_ptr <provider_t> && provider) noexcept {
+void awh::proto::http::Headers::provider(unique_ptr <provider_t> && provider) noexcept {
 	// Устанавливаем объект провайдера HTTP-запроса/ответа
 	this->_provider = ::move(provider);
 }
@@ -2570,7 +2570,7 @@ void awh::http::Headers::provider(unique_ptr <provider_t> && provider) noexcept 
  * @return стартовая строка HTTP-запроса/ответа
  *
  */
-string awh::http::Headers::startline() const noexcept {
+string awh::proto::http::Headers::startline() const noexcept {
 	// Результат работы функции - собранная стартовая строка HTTP-запроса/ответа
 	string result = "";
 	/**
@@ -2597,7 +2597,7 @@ string awh::http::Headers::startline() const noexcept {
 					 * только основные методы, и запрос любым другим уходил на провод со
 					 * стартовой строкой без метода вовсе
 					 */
-					result.append(http::methodName(request));
+					result.append(awh::proto::http::methodName(request));
 					// Добавляем разделитель между методом и URI запроса
 					result.append(1, ' ');
 					// Добавляем URI запроса
@@ -2648,7 +2648,7 @@ string awh::http::Headers::startline() const noexcept {
  * @param startline стартовая строка HTTP-запроса/ответа
  *
  */
-void awh::http::Headers::startline(const string_view startline) noexcept {
+void awh::proto::http::Headers::startline(const string_view startline) noexcept {
 	/**
 	 * Выполняем отлов ошибок
 	 */
@@ -2826,7 +2826,7 @@ void awh::http::Headers::startline(const string_view startline) noexcept {
  * @param name название удаляемого заголовка
  *
  */
-void awh::http::Headers::erase(string_view name) noexcept {
+void awh::proto::http::Headers::erase(string_view name) noexcept {
 	/**
 	 * Выполняем отлов ошибок
 	 */
@@ -2884,7 +2884,7 @@ void awh::http::Headers::erase(string_view name) noexcept {
  * @return   следующий итератор
  *
  */
-awh::http::Headers::iterator_t awh::http::Headers::erase(const iterator_t & it) noexcept {
+awh::proto::http::Headers::iterator_t awh::proto::http::Headers::erase(const iterator_t & it) noexcept {
 	// Результат работы функции - итератор следующий за удалённым элементом
 	iterator_t result = this->end();
 	/**
@@ -2923,7 +2923,7 @@ awh::http::Headers::iterator_t awh::http::Headers::erase(const iterator_t & it) 
  * @return     результат выполнения проверки
  *
  */
-bool awh::http::Headers::has(string_view name) const noexcept {
+bool awh::proto::http::Headers::has(string_view name) const noexcept {
 	/**
 	 * Выполняем перебор всех заголовков для проверки существования заголовка с указанным названием без учёта регистра (O(n) в худшем случае)
 	 */
@@ -2942,7 +2942,7 @@ bool awh::http::Headers::has(string_view name) const noexcept {
  * @return общее количество заголовков
  *
  */
-size_t awh::http::Headers::size() const noexcept {
+size_t awh::proto::http::Headers::size() const noexcept {
 	// Выводим общее количество установленных заголовков
 	return this->_headers.size();
 }
@@ -2953,7 +2953,7 @@ size_t awh::http::Headers::size() const noexcept {
  * @return     количество добавленных заголовков
  *
  */
-size_t awh::http::Headers::count(string_view name) const noexcept {
+size_t awh::proto::http::Headers::count(string_view name) const noexcept {
 	// Если название заголовка не указано - возвращаем общее количество всех заголовков
 	if(name.empty())
 		// Выводим общее количество установленных заголовков
@@ -2979,7 +2979,7 @@ size_t awh::http::Headers::count(string_view name) const noexcept {
  * @return     содержимое заголовка
  *
  */
-const string & awh::http::Headers::at(string_view name) const noexcept {
+const string & awh::proto::http::Headers::at(string_view name) const noexcept {
 	// Статическая пустая строка, возвращаемая если заголовок с указанным названием не найден
 	static const string result = "";
 	/**
@@ -3000,7 +3000,7 @@ const string & awh::http::Headers::at(string_view name) const noexcept {
  * @return список названий заголовков
  *
  */
-vector <string> awh::http::Headers::names() const noexcept {
+vector <string> awh::proto::http::Headers::names() const noexcept {
 	// Результат работы функции - список уникальных названий заголовков
 	vector <string> result;
 	/**
@@ -3039,7 +3039,7 @@ vector <string> awh::http::Headers::names() const noexcept {
  * @return     список значений одинаковых заголовков
  *
  */
-vector <string> awh::http::Headers::range(string_view name) const noexcept {
+vector <string> awh::proto::http::Headers::range(string_view name) const noexcept {
 	// Результат работы функции - список значений заголовков с указанным названием
 	vector <string> result;
 	/**
@@ -3077,7 +3077,7 @@ vector <string> awh::http::Headers::range(string_view name) const noexcept {
  * @return        общее количество заголовков
  *
  */
-size_t awh::http::Headers::emplace(string && name, string && content, const mode_t mode) noexcept {
+size_t awh::proto::http::Headers::emplace(string && name, string && content, const mode_t mode) noexcept {
 	// Если выбран режим замены и название заголовка указано - удаляем все его прежние вхождения перед заменой
 	if((mode == mode_t::REPLACE) && !name.empty()){
 		/**
@@ -3106,7 +3106,7 @@ size_t awh::http::Headers::emplace(string && name, string && content, const mode
  * @return        общее количество заголовков
  *
  */
-size_t awh::http::Headers::emplace(const char * name, string && content, const mode_t mode) noexcept {
+size_t awh::proto::http::Headers::emplace(const char * name, string && content, const mode_t mode) noexcept {
 	/**
 	 * Собираем название и содержимое во владеющие строки до изменения набора и передаём
 	 * их переносящей перегрузке - единственной, где замена выполняется на самом деле.
@@ -3129,7 +3129,7 @@ size_t awh::http::Headers::emplace(const char * name, string && content, const m
  * @return        общее количество заголовков
  *
  */
-size_t awh::http::Headers::emplace(string && name, const char * content, const mode_t mode) noexcept {
+size_t awh::proto::http::Headers::emplace(string && name, const char * content, const mode_t mode) noexcept {
 	/**
 	 * Собираем название и содержимое во владеющие строки до изменения набора и передаём
 	 * их переносящей перегрузке - единственной, где замена выполняется на самом деле.
@@ -3152,7 +3152,7 @@ size_t awh::http::Headers::emplace(string && name, const char * content, const m
  * @return        общее количество заголовков
  *
  */
-size_t awh::http::Headers::emplace(string_view name, string_view content, const mode_t mode) noexcept {
+size_t awh::proto::http::Headers::emplace(string_view name, string_view content, const mode_t mode) noexcept {
 	/**
 	 * Собираем название и содержимое во владеющие строки до изменения набора и передаём
 	 * их переносящей перегрузке - единственной, где замена выполняется на самом деле.
@@ -3175,7 +3175,7 @@ size_t awh::http::Headers::emplace(string_view name, string_view content, const 
  * @return        общее количество заголовков
  *
  */
-size_t awh::http::Headers::emplace(string && name, const string & content, const mode_t mode) noexcept {
+size_t awh::proto::http::Headers::emplace(string && name, const string & content, const mode_t mode) noexcept {
 	/**
 	 * Собираем название и содержимое во владеющие строки до изменения набора и передаём
 	 * их переносящей перегрузке - единственной, где замена выполняется на самом деле.
@@ -3198,7 +3198,7 @@ size_t awh::http::Headers::emplace(string && name, const string & content, const
  * @return        общее количество заголовков
  *
  */
-size_t awh::http::Headers::emplace(const string & name, string && content, const mode_t mode) noexcept {
+size_t awh::proto::http::Headers::emplace(const string & name, string && content, const mode_t mode) noexcept {
 	/**
 	 * Собираем название и содержимое во владеющие строки до изменения набора и передаём
 	 * их переносящей перегрузке - единственной, где замена выполняется на самом деле.
@@ -3221,7 +3221,7 @@ size_t awh::http::Headers::emplace(const string & name, string && content, const
  * @return        общее количество заголовков
  *
  */
-size_t awh::http::Headers::emplace(const char * name, const char * content, const mode_t mode) noexcept {
+size_t awh::proto::http::Headers::emplace(const char * name, const char * content, const mode_t mode) noexcept {
 	/**
 	 * Собираем название и содержимое во владеющие строки до изменения набора и передаём
 	 * их переносящей перегрузке - единственной, где замена выполняется на самом деле.
@@ -3244,7 +3244,7 @@ size_t awh::http::Headers::emplace(const char * name, const char * content, cons
  * @return        общее количество заголовков
  *
  */
-size_t awh::http::Headers::emplace(const char * name, const string & content, const mode_t mode) noexcept {
+size_t awh::proto::http::Headers::emplace(const char * name, const string & content, const mode_t mode) noexcept {
 	/**
 	 * Собираем название и содержимое во владеющие строки до изменения набора и передаём
 	 * их переносящей перегрузке - единственной, где замена выполняется на самом деле.
@@ -3267,7 +3267,7 @@ size_t awh::http::Headers::emplace(const char * name, const string & content, co
  * @return        общее количество заголовков
  *
  */
-size_t awh::http::Headers::emplace(const string & name, const char * content, const mode_t mode) noexcept {
+size_t awh::proto::http::Headers::emplace(const string & name, const char * content, const mode_t mode) noexcept {
 	/**
 	 * Собираем название и содержимое во владеющие строки до изменения набора и передаём
 	 * их переносящей перегрузке - единственной, где замена выполняется на самом деле.
@@ -3290,7 +3290,7 @@ size_t awh::http::Headers::emplace(const string & name, const char * content, co
  * @return        общее количество заголовков
  *
  */
-size_t awh::http::Headers::emplace(const string & name, const string & content, const mode_t mode) noexcept {
+size_t awh::proto::http::Headers::emplace(const string & name, const string & content, const mode_t mode) noexcept {
 	/**
 	 * Собираем название и содержимое во владеющие строки до изменения набора и передаём
 	 * их переносящей перегрузке - единственной, где замена выполняется на самом деле.
@@ -3307,7 +3307,7 @@ size_t awh::http::Headers::emplace(const string & name, const string & content, 
  * @return заголовки в формате HTTP
  *
  */
-string awh::http::Headers::print(const http::proto_t proto) const noexcept {
+string awh::proto::http::Headers::print(const awh::proto::http::proto_t proto) const noexcept {
 	// Результат работы функции - все заголовки в текстовом виде
 	string result = "";
 	/**
@@ -3321,18 +3321,18 @@ string awh::http::Headers::print(const http::proto_t proto) const noexcept {
 		 */
 		switch(static_cast <uint8_t> (proto)){
 			// Для протоколов HTTP/2, HTTP/3 и их модификаций (proxy/websocket) вместо стартовой строки формируются псевдозаголовки
-			case static_cast <uint8_t> (http::proto_t::HTTP2):
-			case static_cast <uint8_t> (http::proto_t::HTTP3):
-			case static_cast <uint8_t> (http::proto_t::PROXY2):
-			case static_cast <uint8_t> (http::proto_t::PROXY3):
-			case static_cast <uint8_t> (http::proto_t::WEBSOCKET2):
-			case static_cast <uint8_t> (http::proto_t::WEBSOCKET3): {
+			case static_cast <uint8_t> (awh::proto::http::proto_t::HTTP2):
+			case static_cast <uint8_t> (awh::proto::http::proto_t::HTTP3):
+			case static_cast <uint8_t> (awh::proto::http::proto_t::PROXY2):
+			case static_cast <uint8_t> (awh::proto::http::proto_t::PROXY3):
+			case static_cast <uint8_t> (awh::proto::http::proto_t::WEBSOCKET2):
+			case static_cast <uint8_t> (awh::proto::http::proto_t::WEBSOCKET3): {
 				// Псевдозаголовки формируются общим сборщиком набора вместе с отсевом непригодных полей
 			} break;
 			// Для протокола HTTP/1.1 и его модификаций (proxy/websocket) формируется классическая стартовая строка
-			case static_cast <uint8_t> (http::proto_t::HTTP1):
-			case static_cast <uint8_t> (http::proto_t::PROXY1):
-			case static_cast <uint8_t> (http::proto_t::WEBSOCKET1): {
+			case static_cast <uint8_t> (awh::proto::http::proto_t::HTTP1):
+			case static_cast <uint8_t> (awh::proto::http::proto_t::PROXY1):
+			case static_cast <uint8_t> (awh::proto::http::proto_t::WEBSOCKET1): {
 				// Формируем стартовую строку HTTP-запроса/ответа на основе объекта провайдера
 				const string startline = this->startline();
 				// Если стартовая строка сформирована корректно - добавляем её к результату
@@ -3386,7 +3386,7 @@ string awh::http::Headers::print(const http::proto_t proto) const noexcept {
  * @return заголовки в формате HTTP
  *
  */
-string awh::http::Headers::print() const noexcept {
+string awh::proto::http::Headers::print() const noexcept {
 	// Печатаем заголовки в формате протокола, установленного контейнеру
 	return this->print(this->_proto);
 }
@@ -3397,7 +3397,7 @@ string awh::http::Headers::print() const noexcept {
  * @return     распечатанный заголовок
  *
  */
-string awh::http::Headers::print(string_view name) const noexcept {
+string awh::proto::http::Headers::print(string_view name) const noexcept {
 	// Печатаем заголовок в формате протокола, установленного контейнеру
 	return this->print(name, this->_proto);
 }
@@ -3409,7 +3409,7 @@ string awh::http::Headers::print(string_view name) const noexcept {
  * @return      распечатанный заголовок
  *
  */
-string awh::http::Headers::print(string_view name, const http::proto_t proto) const noexcept {
+string awh::proto::http::Headers::print(string_view name, const awh::proto::http::proto_t proto) const noexcept {
 	// Результат работы функции - отформатированные строки заголовков с указанным названием
 	string result = "";
 	/**
@@ -3466,7 +3466,7 @@ string awh::http::Headers::print(string_view name, const http::proto_t proto) co
  * @return текущий размер потребляемой памяти
  *
  */
-size_t awh::http::Headers::memory() const noexcept {
+size_t awh::proto::http::Headers::memory() const noexcept {
 	// Выводим накопленный объём полезной нагрузки (payload) всех заголовков за время O(1)
 	return this->_memory;
 }
@@ -3476,7 +3476,7 @@ size_t awh::http::Headers::memory() const noexcept {
  * @return максимальный размер потребления памяти
  *
  */
-size_t awh::http::Headers::maxMemory() const noexcept {
+size_t awh::proto::http::Headers::maxMemory() const noexcept {
 	// Выводим максимальный размер потребления памяти под полезную нагрузку заголовков
 	return this->_max.memory;
 }
@@ -3486,7 +3486,7 @@ size_t awh::http::Headers::maxMemory() const noexcept {
  * @param size максимальный размер потребления памяти
  *
  */
-void awh::http::Headers::maxMemory(const size_t size) noexcept {
+void awh::proto::http::Headers::maxMemory(const size_t size) noexcept {
 	// Устанавливаем максимальный размер потребления памяти под полезную нагрузку заголовков
 	this->_max.memory = size;
 	// Приводим набор заголовков в соответствие установленным ограничениям
@@ -3498,7 +3498,7 @@ void awh::http::Headers::maxMemory(const size_t size) noexcept {
  * @return максимальное количество заголовков
  *
  */
-size_t awh::http::Headers::maxRecords() const noexcept {
+size_t awh::proto::http::Headers::maxRecords() const noexcept {
 	// Выводим максимальное количество допустимых заголовков
 	return this->_max.records;
 }
@@ -3508,7 +3508,7 @@ size_t awh::http::Headers::maxRecords() const noexcept {
  * @param count максимальное количество заголовков
  *
  */
-void awh::http::Headers::maxRecords(const size_t count) noexcept {
+void awh::proto::http::Headers::maxRecords(const size_t count) noexcept {
 	// Устанавливаем максимальное количество допустимых заголовков
 	this->_max.records = count;
 	// Приводим набор заголовков в соответствие установленным ограничениям
@@ -3520,7 +3520,7 @@ void awh::http::Headers::maxRecords(const size_t count) noexcept {
  * @param headers заголовки для обмена
  *
  */
-void awh::http::Headers::swap(Headers & headers) noexcept {
+void awh::proto::http::Headers::swap(Headers & headers) noexcept {
 	// Обмениваем местами наборы заголовков
 	this->_headers.swap(headers._headers);
 	// Обмениваем местами объекты провайдера HTTP-запроса/ответа
@@ -3559,7 +3559,7 @@ void awh::http::Headers::swap(Headers & headers) noexcept {
  * @param headers заголовки для слияния
  *
  */
-void awh::http::Headers::merge(const Headers & headers, const mode_t mode) noexcept {
+void awh::proto::http::Headers::merge(const Headers & headers, const mode_t mode) noexcept {
 	// Если сливать нечего либо контейнер передан сам себе - слияние не выполняется
 	if((&headers == this) || headers._headers.empty())
 		// Выходим из метода
@@ -3685,7 +3685,7 @@ void awh::http::Headers::merge(const Headers & headers, const mode_t mode) noexc
  * @return конечный итератор
  *
  */
-awh::http::Headers::iterator_t awh::http::Headers::end() noexcept {
+awh::proto::http::Headers::iterator_t awh::proto::http::Headers::end() noexcept {
 	// Возвращаем обёртку конечного сырого итератора набора заголовков
 	return iterator_t(this->_headers.end());
 }
@@ -3695,7 +3695,7 @@ awh::http::Headers::iterator_t awh::http::Headers::end() noexcept {
  * @return конечный константный итератор
  *
  */
-awh::http::Headers::const_iterator_t awh::http::Headers::end() const noexcept {
+awh::proto::http::Headers::const_iterator_t awh::proto::http::Headers::end() const noexcept {
 	// Возвращаем обёртку конечного сырого константного итератора набора заголовков
 	return const_iterator_t(this->_headers.cend());
 }
@@ -3705,7 +3705,7 @@ awh::http::Headers::const_iterator_t awh::http::Headers::end() const noexcept {
  * @return конечный константный итератор
  *
  */
-awh::http::Headers::const_iterator_t awh::http::Headers::cend() const noexcept {
+awh::proto::http::Headers::const_iterator_t awh::proto::http::Headers::cend() const noexcept {
 	// Возвращаем обёртку конечного сырого константного итератора набора заголовков
 	return const_iterator_t(this->_headers.cend());
 }
@@ -3715,7 +3715,7 @@ awh::http::Headers::const_iterator_t awh::http::Headers::cend() const noexcept {
  * @return начальный итератор
  *
  */
-awh::http::Headers::iterator_t awh::http::Headers::begin() noexcept {
+awh::proto::http::Headers::iterator_t awh::proto::http::Headers::begin() noexcept {
 	// Возвращаем обёртку начального сырого итератора набора заголовков
 	return iterator_t(this->_headers.begin());
 }
@@ -3725,7 +3725,7 @@ awh::http::Headers::iterator_t awh::http::Headers::begin() noexcept {
  * @return начальный константный итератор
  *
  */
-awh::http::Headers::const_iterator_t awh::http::Headers::begin() const noexcept {
+awh::proto::http::Headers::const_iterator_t awh::proto::http::Headers::begin() const noexcept {
 	// Возвращаем обёртку начального сырого константного итератора набора заголовков
 	return const_iterator_t(this->_headers.cbegin());
 }
@@ -3735,7 +3735,7 @@ awh::http::Headers::const_iterator_t awh::http::Headers::begin() const noexcept 
  * @return начальный константный итератор
  *
  */
-awh::http::Headers::const_iterator_t awh::http::Headers::cbegin() const noexcept {
+awh::proto::http::Headers::const_iterator_t awh::proto::http::Headers::cbegin() const noexcept {
 	// Возвращаем обёртку начального сырого константного итератора набора заголовков
 	return const_iterator_t(this->_headers.cbegin());
 }
@@ -3746,7 +3746,7 @@ awh::http::Headers::const_iterator_t awh::http::Headers::cbegin() const noexcept
  * @return     итератор указанного заголовка
  *
  */
-awh::http::Headers::iterator_t awh::http::Headers::find(string_view name) noexcept {
+awh::proto::http::Headers::iterator_t awh::proto::http::Headers::find(string_view name) noexcept {
 	// Выполняем поиск заголовка линейным перебором без учёта регистра
 	return iterator_t(::findByName(this->_headers.begin(), this->_headers.end(), name));
 }
@@ -3757,7 +3757,7 @@ awh::http::Headers::iterator_t awh::http::Headers::find(string_view name) noexce
  * @return     константный итератор указанного заголовка
  *
  */
-awh::http::Headers::const_iterator_t awh::http::Headers::find(string_view name) const noexcept {
+awh::proto::http::Headers::const_iterator_t awh::proto::http::Headers::find(string_view name) const noexcept {
 	// Выполняем поиск заголовка линейным перебором без учёта регистра
 	return const_iterator_t(::findByName(this->_headers.cbegin(), this->_headers.cend(), name));
 }
@@ -3767,7 +3767,7 @@ awh::http::Headers::const_iterator_t awh::http::Headers::find(string_view name) 
  * @return количество заголовков
  *
  */
-awh::http::Headers::operator size_t() const noexcept {
+awh::proto::http::Headers::operator size_t() const noexcept {
 	// Возвращаем общее количество установленных заголовков
 	return this->_headers.size();
 }
@@ -3777,7 +3777,7 @@ awh::http::Headers::operator size_t() const noexcept {
  * @return заголовки в формате HTTP
  *
  */
-awh::http::Headers::operator string() const noexcept {
+awh::proto::http::Headers::operator string() const noexcept {
 	// Возвращаем текстовое представление всех заголовков с учётом текущего протокола
 	return this->print(this->_proto);
 }
@@ -3787,7 +3787,7 @@ awh::http::Headers::operator string() const noexcept {
  * @return протокол HTTP-запроса/ответа
  *
  */
-awh::http::Headers::operator awh::http::proto_t() const noexcept {
+awh::proto::http::Headers::operator awh::proto::http::proto_t() const noexcept {
 	// Возвращаем текущий протокол HTTP-запроса/ответа
 	return this->_proto;
 }
@@ -3797,7 +3797,7 @@ awh::http::Headers::operator awh::http::proto_t() const noexcept {
  * @return объект провайдера HTTP-запроса/ответа
  *
  */
-awh::http::Headers::operator const awh::http::provider_t * () const noexcept {
+awh::proto::http::Headers::operator const awh::proto::http::provider_t * () const noexcept {
 	// Возвращаем указатель на текущий объект провайдера HTTP-запроса/ответа
 	return this->_provider.get();
 }
@@ -3807,7 +3807,7 @@ awh::http::Headers::operator const awh::http::provider_t * () const noexcept {
  * @return объект провайдера HTTP-запроса/ответа
  *
  */
-awh::http::Headers::operator unique_ptr <awh::http::provider_t> () const noexcept {
+awh::proto::http::Headers::operator unique_ptr <awh::proto::http::provider_t> () const noexcept {
 	// Результат работы функции - копия объекта провайдера HTTP-запроса/ответа
 	unique_ptr <provider_t> result = nullptr;
 	/**
@@ -3839,7 +3839,7 @@ awh::http::Headers::operator unique_ptr <awh::http::provider_t> () const noexcep
  * @return список заголовков, собранный под текущий протокол
  *
  */
-awh::http::Headers::operator fields_t() const noexcept {
+awh::proto::http::Headers::operator fields_t() const noexcept {
 	// Результат работы функции - список всех добавленных заголовков
 	fields_t result;
 	/**
@@ -3873,7 +3873,7 @@ awh::http::Headers::operator fields_t() const noexcept {
  * @return список пар названия и значения, собранный под текущий протокол
  *
  */
-awh::http::Headers::operator entries_t() const noexcept {
+awh::proto::http::Headers::operator entries_t() const noexcept {
 	// Результат работы функции - набор заголовков
 	entries_t result;
 	/**
@@ -3932,7 +3932,7 @@ awh::http::Headers::operator entries_t() const noexcept {
  * @return отображение названий заголовков на значения
  *
  */
-awh::http::Headers::operator map_t() const noexcept {
+awh::proto::http::Headers::operator map_t() const noexcept {
 	// Результат работы функции - карта заголовков (при дублирующихся именах сохраняется первое встретившееся значение)
 	map_t result;
 	/**
@@ -3967,7 +3967,7 @@ awh::http::Headers::operator map_t() const noexcept {
  * @return отображение названий заголовков на все их значения
  *
  */
-awh::http::Headers::operator multimap_t() const noexcept {
+awh::proto::http::Headers::operator multimap_t() const noexcept {
 	// Результат работы функции - множественная карта заголовков
 	multimap_t result;
 	/**
@@ -4004,7 +4004,7 @@ awh::http::Headers::operator multimap_t() const noexcept {
  * @return     содержимое заголовка
  *
  */
-const string & awh::http::Headers::operator[](string_view name) const noexcept {
+const string & awh::proto::http::Headers::operator[](string_view name) const noexcept {
 	// Возвращаем значение заголовка через метод at()
 	return this->at(name);
 }
@@ -4015,7 +4015,7 @@ const string & awh::http::Headers::operator[](string_view name) const noexcept {
  * @return        текущий контейнер заголовков
  *
  */
-awh::http::Headers & awh::http::Headers::operator += (const Headers & headers) noexcept {
+awh::proto::http::Headers & awh::proto::http::Headers::operator += (const Headers & headers) noexcept {
 	// Выполняем слияние заголовков текущего контейнера с переданным
 	this->merge(headers);
 	// Возвращаем текущий контейнер заголовков
@@ -4028,7 +4028,7 @@ awh::http::Headers & awh::http::Headers::operator += (const Headers & headers) n
  * @return        результат сравнения
  *
  */
-bool awh::http::Headers::operator == (const Headers & headers) const noexcept {
+bool awh::proto::http::Headers::operator == (const Headers & headers) const noexcept {
 	// Если количество заголовков в списках не совпадает - контейнеры точно не равны
 	if(this->_headers.size() != headers._headers.size())
 		// Возвращаем результат сравнения
@@ -4098,7 +4098,7 @@ bool awh::http::Headers::operator == (const Headers & headers) const noexcept {
  * @return        результат сравнения
  *
  */
-bool awh::http::Headers::operator != (const Headers & headers) const noexcept {
+bool awh::proto::http::Headers::operator != (const Headers & headers) const noexcept {
 	// Инвертируем результат сравнения на равенство
 	return !(* this == headers);
 }
@@ -4109,7 +4109,7 @@ bool awh::http::Headers::operator != (const Headers & headers) const noexcept {
  * @return        текущий контейнер заголовков
  *
  */
-awh::http::Headers & awh::http::Headers::operator = (Headers && headers) noexcept {
+awh::proto::http::Headers & awh::proto::http::Headers::operator = (Headers && headers) noexcept {
 	// Если передан не текущий объект
 	if(this != &headers){
 		// Перемещаем набор заголовков
@@ -4139,7 +4139,7 @@ awh::http::Headers & awh::http::Headers::operator = (Headers && headers) noexcep
  * @return        текущий контейнер заголовков
  *
  */
-awh::http::Headers & awh::http::Headers::operator = (const Headers & headers) noexcept {
+awh::proto::http::Headers & awh::proto::http::Headers::operator = (const Headers & headers) noexcept {
 	// Если передан не текущий объект
 	if(this != &headers){
 		/**
@@ -4187,7 +4187,7 @@ awh::http::Headers & awh::http::Headers::operator = (const Headers & headers) no
  * @return      текущий контейнер заголовков
  *
  */
-awh::http::Headers & awh::http::Headers::operator = (const proto_t proto) noexcept {
+awh::proto::http::Headers & awh::proto::http::Headers::operator = (const proto_t proto) noexcept {
 	/**
 	 * Устанавливаем протокол через общий метод: прямая запись поля оставила бы названия
 	 * уже добавленных заголовков в регистре прежнего протокола, и оператор расходился бы
@@ -4204,7 +4204,7 @@ awh::http::Headers & awh::http::Headers::operator = (const proto_t proto) noexce
  * @return         текущий контейнер заголовков
  *
  */
-awh::http::Headers & awh::http::Headers::operator = (const provider_t * provider) noexcept {
+awh::proto::http::Headers & awh::proto::http::Headers::operator = (const provider_t * provider) noexcept {
 	// Устанавливаем объект провайдера HTTP-запроса/ответа через соответствующий метод
 	this->provider(provider);
 	// Возвращаем текущий контейнер заголовков
@@ -4217,7 +4217,7 @@ awh::http::Headers & awh::http::Headers::operator = (const provider_t * provider
  * @return         текущий контейнер заголовков
  *
  */
-awh::http::Headers & awh::http::Headers::operator = (unique_ptr <provider_t> && provider) noexcept {
+awh::proto::http::Headers & awh::proto::http::Headers::operator = (unique_ptr <provider_t> && provider) noexcept {
 	// Перемещаем объект провайдера HTTP-запроса/ответа через соответствующий метод
 	this->provider(::move(provider));
 	// Возвращаем текущий контейнер заголовков
@@ -4230,7 +4230,7 @@ awh::http::Headers & awh::http::Headers::operator = (unique_ptr <provider_t> && 
  * @return        текущий контейнер заголовков
  *
  */
-awh::http::Headers & awh::http::Headers::operator = (const fields_t & headers) noexcept {
+awh::proto::http::Headers & awh::proto::http::Headers::operator = (const fields_t & headers) noexcept {
 	// Очищаем текущий набор заголовков перед копированием
 	this->clear();
 	/**
@@ -4271,7 +4271,7 @@ awh::http::Headers & awh::http::Headers::operator = (const fields_t & headers) n
  * @return        текущий контейнер заголовков
  *
  */
-awh::http::Headers & awh::http::Headers::operator = (const entries_t & headers) noexcept {
+awh::proto::http::Headers & awh::proto::http::Headers::operator = (const entries_t & headers) noexcept {
 	// Очищаем текущий набор заголовков перед копированием
 	this->clear();
 	/**
@@ -4305,7 +4305,7 @@ awh::http::Headers & awh::http::Headers::operator = (const entries_t & headers) 
  * @return        текущий контейнер заголовков
  *
  */
-awh::http::Headers & awh::http::Headers::operator = (const multimap_t & headers) noexcept {
+awh::proto::http::Headers & awh::proto::http::Headers::operator = (const multimap_t & headers) noexcept {
 	// Очищаем текущий набор заголовок перед копированием
 	this->clear();
 	/**
@@ -4346,7 +4346,7 @@ awh::http::Headers & awh::http::Headers::operator = (const multimap_t & headers)
  * @return        текущий контейнер заголовков
  *
  */
-awh::http::Headers & awh::http::Headers::operator = (initializer_list <header_t> headers) noexcept {
+awh::proto::http::Headers & awh::proto::http::Headers::operator = (initializer_list <header_t> headers) noexcept {
 	// Очищаем текущий набор заголовков перед копированием
 	this->clear();
 	/**
@@ -4386,7 +4386,7 @@ awh::http::Headers & awh::http::Headers::operator = (initializer_list <header_t>
  * @param headers заголовки для перемещения
  *
  */
-awh::http::Headers::Headers(Headers && headers) noexcept :
+awh::proto::http::Headers::Headers(Headers && headers) noexcept :
  _max(headers._max), _ident(::move(headers._ident)), _headers(::move(headers._headers)),
  _memory(headers._memory), _proto(headers._proto),
  _provider(::move(headers._provider))  {
@@ -4401,7 +4401,7 @@ awh::http::Headers::Headers(Headers && headers) noexcept :
  * @param headers заголовки для копирования
  *
  */
-awh::http::Headers::Headers(const Headers & headers) noexcept :
+awh::proto::http::Headers::Headers(const Headers & headers) noexcept :
  _max(headers._max), _ident(headers._ident), _headers(headers._headers),
  _memory(headers._memory), _proto(headers._proto),
  _provider((headers._provider != nullptr) ? headers._provider->clone() : nullptr) {}
@@ -4411,7 +4411,7 @@ awh::http::Headers::Headers(const Headers & headers) noexcept :
  * @param proto протокол HTTP-запроса/ответа
  *
  */
-awh::http::Headers::Headers(const proto_t proto) noexcept :
+awh::proto::http::Headers::Headers(const proto_t proto) noexcept :
  Headers(proto, static_cast <const provider_t *> (nullptr), fields_t {}) {}
 /**
  * @brief Конструктор
@@ -4419,7 +4419,7 @@ awh::http::Headers::Headers(const proto_t proto) noexcept :
  * @param provider объект провайдера HTTP-запроса/ответа
  *
  */
-awh::http::Headers::Headers(const provider_t * provider) noexcept :
+awh::proto::http::Headers::Headers(const provider_t * provider) noexcept :
  Headers(proto_t::NONE, provider, fields_t {}) {}
 /**
  * @brief Конструктор
@@ -4427,7 +4427,7 @@ awh::http::Headers::Headers(const provider_t * provider) noexcept :
  * @param provider объект провайдера HTTP-запроса/ответа
  *
  */
-awh::http::Headers::Headers(unique_ptr <provider_t> && provider) noexcept :
+awh::proto::http::Headers::Headers(unique_ptr <provider_t> && provider) noexcept :
  Headers(proto_t::NONE, ::move(provider), fields_t {}) {}
 /**
  * @brief Конструктор
@@ -4435,7 +4435,7 @@ awh::http::Headers::Headers(unique_ptr <provider_t> && provider) noexcept :
  * @param headers список заголовков инициализации
  *
  */
-awh::http::Headers::Headers(const fields_t & headers) noexcept :
+awh::proto::http::Headers::Headers(const fields_t & headers) noexcept :
  Headers(proto_t::NONE, static_cast <const provider_t *> (nullptr), headers) {}
 /**
  * @brief Конструктор
@@ -4443,7 +4443,7 @@ awh::http::Headers::Headers(const fields_t & headers) noexcept :
  * @param headers список заголовков инициализации
  *
  */
-awh::http::Headers::Headers(const entries_t & headers) noexcept :
+awh::proto::http::Headers::Headers(const entries_t & headers) noexcept :
  Headers(proto_t::NONE, static_cast <const provider_t *> (nullptr), headers) {}
 /**
  * @brief Конструктор
@@ -4451,7 +4451,7 @@ awh::http::Headers::Headers(const entries_t & headers) noexcept :
  * @param headers список заголовков инициализации
  *
  */
-awh::http::Headers::Headers(const multimap_t & headers) noexcept :
+awh::proto::http::Headers::Headers(const multimap_t & headers) noexcept :
  Headers(proto_t::NONE, static_cast <const provider_t *> (nullptr), ::convert(headers)) {}
 /**
  * @brief Конструктор
@@ -4459,7 +4459,7 @@ awh::http::Headers::Headers(const multimap_t & headers) noexcept :
  * @param headers список заголовков инициализации
  *
  */
-awh::http::Headers::Headers(initializer_list <header_t> headers) noexcept :
+awh::proto::http::Headers::Headers(initializer_list <header_t> headers) noexcept :
  Headers(proto_t::NONE, static_cast <const provider_t *> (nullptr), fields_t (headers)) {}
 /**
  * @brief Конструктор
@@ -4468,7 +4468,7 @@ awh::http::Headers::Headers(initializer_list <header_t> headers) noexcept :
  * @param headers список заголовков инициализации
  *
  */
-awh::http::Headers::Headers(const proto_t proto, const fields_t & headers) noexcept :
+awh::proto::http::Headers::Headers(const proto_t proto, const fields_t & headers) noexcept :
  Headers(proto, static_cast <const provider_t *> (nullptr), headers) {}
 /**
  * @brief Конструктор
@@ -4477,7 +4477,7 @@ awh::http::Headers::Headers(const proto_t proto, const fields_t & headers) noexc
  * @param headers список заголовков инициализации
  *
  */
-awh::http::Headers::Headers(const proto_t proto, const entries_t & headers) noexcept :
+awh::proto::http::Headers::Headers(const proto_t proto, const entries_t & headers) noexcept :
  Headers(proto, static_cast <const provider_t *> (nullptr), headers) {}
 /**
  * @brief Конструктор
@@ -4486,7 +4486,7 @@ awh::http::Headers::Headers(const proto_t proto, const entries_t & headers) noex
  * @param headers список заголовков инициализации
  *
  */
-awh::http::Headers::Headers(const proto_t proto, const multimap_t & headers) noexcept :
+awh::proto::http::Headers::Headers(const proto_t proto, const multimap_t & headers) noexcept :
  Headers(proto, static_cast <const provider_t *> (nullptr), ::convert(headers)) {}
 /**
  * @brief Конструктор
@@ -4495,7 +4495,7 @@ awh::http::Headers::Headers(const proto_t proto, const multimap_t & headers) noe
  * @param headers список заголовков инициализации
  *
  */
-awh::http::Headers::Headers(const proto_t proto, initializer_list <header_t> headers) noexcept :
+awh::proto::http::Headers::Headers(const proto_t proto, initializer_list <header_t> headers) noexcept :
  Headers(proto, static_cast <const provider_t *> (nullptr), fields_t (headers)) {}
 /**
  * @brief Конструктор
@@ -4504,7 +4504,7 @@ awh::http::Headers::Headers(const proto_t proto, initializer_list <header_t> hea
  * @param headers  список заголовков инициализации
  *
  */
-awh::http::Headers::Headers(const provider_t * provider, const fields_t & headers) noexcept :
+awh::proto::http::Headers::Headers(const provider_t * provider, const fields_t & headers) noexcept :
  Headers(proto_t::NONE, provider, headers) {}
 /**
  * @brief Конструктор
@@ -4513,7 +4513,7 @@ awh::http::Headers::Headers(const provider_t * provider, const fields_t & header
  * @param headers  список заголовков инициализации
  *
  */
-awh::http::Headers::Headers(const provider_t * provider, const entries_t & headers) noexcept :
+awh::proto::http::Headers::Headers(const provider_t * provider, const entries_t & headers) noexcept :
  Headers(proto_t::NONE, provider, headers) {}
 /**
  * @brief Конструктор
@@ -4522,7 +4522,7 @@ awh::http::Headers::Headers(const provider_t * provider, const entries_t & heade
  * @param headers  список заголовков инициализации
  *
  */
-awh::http::Headers::Headers(const provider_t * provider, const multimap_t & headers) noexcept :
+awh::proto::http::Headers::Headers(const provider_t * provider, const multimap_t & headers) noexcept :
  Headers(proto_t::NONE, provider, ::convert(headers)) {}
 /**
  * @brief Конструктор
@@ -4531,7 +4531,7 @@ awh::http::Headers::Headers(const provider_t * provider, const multimap_t & head
  * @param headers  список заголовков инициализации
  *
  */
-awh::http::Headers::Headers(const provider_t * provider, initializer_list <header_t> headers) noexcept :
+awh::proto::http::Headers::Headers(const provider_t * provider, initializer_list <header_t> headers) noexcept :
  Headers(proto_t::NONE, provider, fields_t (headers)) {}
 /**
  * @brief Конструктор
@@ -4540,7 +4540,7 @@ awh::http::Headers::Headers(const provider_t * provider, initializer_list <heade
  * @param headers  список заголовков инициализации
  *
  */
-awh::http::Headers::Headers(unique_ptr <provider_t> && provider, const fields_t & headers) noexcept :
+awh::proto::http::Headers::Headers(unique_ptr <provider_t> && provider, const fields_t & headers) noexcept :
  Headers(proto_t::NONE, ::move(provider), headers) {}
 /**
  * @brief Конструктор
@@ -4549,7 +4549,7 @@ awh::http::Headers::Headers(unique_ptr <provider_t> && provider, const fields_t 
  * @param headers  список заголовков инициализации
  *
  */
-awh::http::Headers::Headers(unique_ptr <provider_t> && provider, const entries_t & headers) noexcept :
+awh::proto::http::Headers::Headers(unique_ptr <provider_t> && provider, const entries_t & headers) noexcept :
  Headers(proto_t::NONE, ::move(provider), headers) {}
 /**
  * @brief Конструктор
@@ -4558,7 +4558,7 @@ awh::http::Headers::Headers(unique_ptr <provider_t> && provider, const entries_t
  * @param headers  список заголовков инициализации
  *
  */
-awh::http::Headers::Headers(unique_ptr <provider_t> && provider, const multimap_t & headers) noexcept :
+awh::proto::http::Headers::Headers(unique_ptr <provider_t> && provider, const multimap_t & headers) noexcept :
  Headers(proto_t::NONE, ::move(provider), ::convert(headers)) {}
 /**
  * @brief Конструктор
@@ -4567,7 +4567,7 @@ awh::http::Headers::Headers(unique_ptr <provider_t> && provider, const multimap_
  * @param headers  список заголовков инициализации
  *
  */
-awh::http::Headers::Headers(unique_ptr <provider_t> && provider, initializer_list <header_t> headers) noexcept :
+awh::proto::http::Headers::Headers(unique_ptr <provider_t> && provider, initializer_list <header_t> headers) noexcept :
  Headers(proto_t::NONE, ::move(provider), fields_t (headers)) {}
 /**
  * @brief Конструктор
@@ -4577,7 +4577,7 @@ awh::http::Headers::Headers(unique_ptr <provider_t> && provider, initializer_lis
  * @param headers  список заголовков инициализации
  *
  */
-awh::http::Headers::Headers(const proto_t proto, const provider_t * provider, const fields_t & headers) noexcept :
+awh::proto::http::Headers::Headers(const proto_t proto, const provider_t * provider, const fields_t & headers) noexcept :
  _memory(0), _proto(proto), _provider(nullptr) {
 	/**
 	 * Выполняем отлов ошибок
@@ -4616,7 +4616,7 @@ awh::http::Headers::Headers(const proto_t proto, const provider_t * provider, co
  * @param headers  список заголовков инициализации
  *
  */
-awh::http::Headers::Headers(const proto_t proto, const provider_t * provider, const entries_t & headers) noexcept :
+awh::proto::http::Headers::Headers(const proto_t proto, const provider_t * provider, const entries_t & headers) noexcept :
  _memory(0), _proto(proto), _provider(nullptr) {
 	/**
 	 * Выполняем отлов ошибок
@@ -4655,7 +4655,7 @@ awh::http::Headers::Headers(const proto_t proto, const provider_t * provider, co
  * @param headers  список заголовков инициализации
  *
  */
-awh::http::Headers::Headers(const proto_t proto, const provider_t * provider, const multimap_t & headers) noexcept :
+awh::proto::http::Headers::Headers(const proto_t proto, const provider_t * provider, const multimap_t & headers) noexcept :
  Headers(proto, provider, ::convert(headers)) {}
 /**
  * @brief Конструктор
@@ -4665,7 +4665,7 @@ awh::http::Headers::Headers(const proto_t proto, const provider_t * provider, co
  * @param headers  список заголовков инициализации
  *
  */
-awh::http::Headers::Headers(const proto_t proto, const provider_t * provider, initializer_list <header_t> headers) noexcept :
+awh::proto::http::Headers::Headers(const proto_t proto, const provider_t * provider, initializer_list <header_t> headers) noexcept :
  Headers(proto, provider, fields_t (headers)) {}
 /**
  * @brief Конструктор
@@ -4675,7 +4675,7 @@ awh::http::Headers::Headers(const proto_t proto, const provider_t * provider, in
  * @param headers  список заголовков инициализации
  *
  */
-awh::http::Headers::Headers(const proto_t proto, unique_ptr <provider_t> && provider, const fields_t & headers) noexcept :
+awh::proto::http::Headers::Headers(const proto_t proto, unique_ptr <provider_t> && provider, const fields_t & headers) noexcept :
  _memory(0), _proto(proto), _provider(::move(provider)) {
 	/**
 	 * Выполняем отлов ошибок
@@ -4710,7 +4710,7 @@ awh::http::Headers::Headers(const proto_t proto, unique_ptr <provider_t> && prov
  * @param headers  список заголовков инициализации
  *
  */
-awh::http::Headers::Headers(const proto_t proto, unique_ptr <provider_t> && provider, const entries_t & headers) noexcept :
+awh::proto::http::Headers::Headers(const proto_t proto, unique_ptr <provider_t> && provider, const entries_t & headers) noexcept :
  _memory(0), _proto(proto), _provider(::move(provider)) {
 	/**
 	 * Выполняем отлов ошибок
@@ -4745,7 +4745,7 @@ awh::http::Headers::Headers(const proto_t proto, unique_ptr <provider_t> && prov
  * @param headers  список заголовков инициализации
  *
  */
-awh::http::Headers::Headers(const proto_t proto, unique_ptr <provider_t> && provider, const multimap_t & headers) noexcept :
+awh::proto::http::Headers::Headers(const proto_t proto, unique_ptr <provider_t> && provider, const multimap_t & headers) noexcept :
  Headers(proto, ::move(provider), ::convert(headers)) {}
 /**
  * @brief Конструктор
@@ -4755,13 +4755,13 @@ awh::http::Headers::Headers(const proto_t proto, unique_ptr <provider_t> && prov
  * @param headers  список заголовков инициализации
  *
  */
-awh::http::Headers::Headers(const proto_t proto, unique_ptr <provider_t> && provider, initializer_list <header_t> headers) noexcept :
+awh::proto::http::Headers::Headers(const proto_t proto, unique_ptr <provider_t> && provider, initializer_list <header_t> headers) noexcept :
  Headers(proto, ::move(provider), fields_t (headers)) {}
 /**
  * @brief Деструктор
  *
  */
-awh::http::Headers::~Headers() noexcept {
+awh::proto::http::Headers::~Headers() noexcept {
 	// Очищаем набор заголовков и сбрасываем объект провайдера HTTP-запроса/ответа
 	this->_headers.clear();
 	// Освобождаем память, выделенную под объект провайдера
@@ -4775,9 +4775,9 @@ awh::http::Headers::~Headers() noexcept {
  * @param headers контейнер заголовков
  *
  */
-ostream & awh::operator << (ostream & os, const http::headers_t & headers) noexcept {
+ostream & awh::operator << (ostream & os, const awh::proto::http::headers_t & headers) noexcept {
 	// Записываем в поток текстовое представление всех заголовков в формате протокола HTTP
-	os << headers.print(static_cast <http::proto_t> (headers));
+	os << headers.print(static_cast <awh::proto::http::proto_t> (headers));
 	// Выводим результат
 	return os;
 }

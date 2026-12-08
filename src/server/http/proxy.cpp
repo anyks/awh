@@ -253,7 +253,7 @@ bool awh::server::HttpProxy::streamRequest(peer_t & peer, const uint32_t sid, co
 		 */
 		if(end){
 			// Трейлеры пересылаемого запроса
-			http::proxy::server_t::fields_t trailers;
+			awh::proto::http::proxy::server_t::fields_t trailers;
 			// Собранные октеты завершения запроса
 			string wire = "";
 			// Если завершение запроса не собрано — прекращаем разбор
@@ -293,7 +293,7 @@ bool awh::server::HttpProxy::streamRequest(peer_t & peer, const uint32_t sid, co
  */
 void awh::server::HttpProxy::setupRequest(request_t & request, const event::id_t eid, const uint32_t sid, const bool stream) noexcept {
 	// Создаём протокольный модуль обслуживания запроса
-	request.module = make_unique <http::proxy::server_t> ();
+	request.module = make_unique <awh::proto::http::proxy::server_t> ();
 	// Применяем лимиты безопасности парсеров модуля
 	request.module->limits(this->_limits);
 	/**
@@ -413,7 +413,7 @@ void awh::server::HttpProxy::forwardStream(const event::id_t eid, peer_t & peer,
 		// Останавливаем клиента вышестоящего прокси
 		state.upstream->stop();
 	// Если обмен сломан — закрываем поток либо клиента
-	if(state.ctx.state == http::proxy::server_t::state_t::BROKEN){
+	if(state.ctx.state == awh::proto::http::proxy::server_t::state_t::BROKEN){
 		/**
 		 * Если соединение мультиплексировано — сбрасываем только поток
 		 */
@@ -425,7 +425,7 @@ void awh::server::HttpProxy::forwardStream(const event::id_t eid, peer_t & peer,
 				// Если транспорт пира — QUIC, завершаем соединение приложением
 				if(this->_params.protocol == event::protocol_t::QUIC)
 					// Завершаем соединение QUIC внутренней ошибкой HTTP/3
-					this->close(eid, static_cast <uint64_t> (http::parser_http3_t::error_t::H3_INTERNAL_ERROR), "");
+					this->close(eid, static_cast <uint64_t> (awh::proto::http::parser_http3_t::error_t::H3_INTERNAL_ERROR), "");
 				// Иначе удаляем подключённого пира
 				else this->_unit->server.destroy(eid);
 			}
@@ -437,7 +437,7 @@ void awh::server::HttpProxy::forwardStream(const event::id_t eid, peer_t & peer,
 			this->drainResponse(eid);
 		}
 	// Если модуль выдал следующий запрос конвейера — обслуживаем его
-	} else if(state.ctx.state == http::proxy::server_t::state_t::REQUEST) {
+	} else if(state.ctx.state == awh::proto::http::proxy::server_t::state_t::REQUEST) {
 		// Снимаем признак обслуживания предыдущего запроса
 		state.served = false;
 		// Обслуживаем следующий разобранный запрос пира
@@ -538,7 +538,7 @@ bool awh::server::HttpProxy::flushResponse(const event::id_t eid, peer_t & peer,
 		// Иначе закрываем проводное тело ответа HTTP/1.x
 		} else {
 			// Трейлеры пересылаемого ответа
-			http::proxy::server_t::fields_t trailers;
+			awh::proto::http::proxy::server_t::fields_t trailers;
 			// Собранные октеты завершения ответа
 			string wire = "";
 			// Если завершение ответа не собрано — прекращаем выдачу
@@ -629,7 +629,7 @@ bool awh::server::HttpProxy::streamResponse(const event::id_t eid, peer_t & peer
 			// Иначе закрываем проводное тело ответа HTTP/1.x
 			} else {
 				// Трейлеры пересылаемого ответа
-				http::proxy::server_t::fields_t trailers;
+				awh::proto::http::proxy::server_t::fields_t trailers;
 				// Собранные октеты завершения ответа
 				string wire = "";
 				// Если завершение ответа не собрано — прекращаем разбор
@@ -787,7 +787,7 @@ void awh::server::HttpProxy::serveRequest(const event::id_t eid, peer_t & peer, 
 	// Сбрасываем признаки потоковой выдачи ответа
 	state.rx.body.clear(); state.rx.head = false; state.rx.end = false; state.rx.tail = false;
 	// Если авторизация клиентов на прокси настроена
-	if(this->_scheme != http::auth_t::type_t::NONE){
+	if(this->_scheme != awh::proto::http::auth_t::type_t::NONE){
 		// Если учётные данные запроса не прошли проверку
 		if(!state.module->authorize(state.ctx)){
 			// Собираем ответ 407 с вызовом авторизации
@@ -805,13 +805,13 @@ void awh::server::HttpProxy::serveRequest(const event::id_t eid, peer_t & peer, 
 	// Сохраняем имя узла адресата для исходящего соединения
 	state.target.host = state.ctx.host;
 	// Порт адресата по умолчанию зависит от режима: туннель CONNECT — 443, пересылка FORWARD — 80
-	const uint16_t defport = ((state.ctx.mode == http::proxy::server_t::mode_t::FORWARD) ? static_cast <uint16_t> (80) : static_cast <uint16_t> (443));
+	const uint16_t defport = ((state.ctx.mode == awh::proto::http::proxy::server_t::mode_t::FORWARD) ? static_cast <uint16_t> (80) : static_cast <uint16_t> (443));
 	// Сохраняем порт адресата (явный порт запроса либо порт по умолчанию для режима)
 	state.target.port = ((state.ctx.port != 0) ? state.ctx.port : defport);
 	// Провайдер метода запроса для получения проводного названия
-	http::request_t provider(state.ctx.method);
+	awh::proto::http::request_t provider(state.ctx.method);
 	// Название метода запроса в проводном представлении
-	const string method = ((!state.ctx.methodName.empty()) ? state.ctx.methodName : string(http::methodName(& provider)));
+	const string method = ((!state.ctx.methodName.empty()) ? state.ctx.methodName : string(awh::proto::http::methodName(& provider)));
 	// Если внешняя проверка доступа к цели запрещает запрос — выдаём 403
 	if((this->_callbacks.acl != nullptr) && !this->_callbacks.acl(eid, state.target.host, state.target.port, method)){
 		// Записываем отказ ACL в структурированный журнал
@@ -889,7 +889,7 @@ void awh::server::HttpProxy::forwardResponse(const event::id_t eid, peer_t & pee
 	// Помечаем ответ через вышестоящий прокси выданным клиенту пира
 	state.response = true;
 	// Если целевой узел переключил протокол (101) — устанавливаем туннель, сохраняя соединение цели
-	if((state.ctx.mode == http::proxy::server_t::mode_t::TUNNEL) && (state.ctx.code == 101)){
+	if((state.ctx.mode == awh::proto::http::proxy::server_t::mode_t::TUNNEL) && (state.ctx.code == 101)){
 		// Собираем ответ 101 Switching Protocols клиенту
 		if(state.module->switchProtocol(state.ctx)){
 			// Отправляем ответ переключения протокола клиенту, не закрывая пира
@@ -930,17 +930,17 @@ void awh::server::HttpProxy::forwardResponse(const event::id_t eid, peer_t & pee
 	// Сохраняем идентификатор исходящего клиента целевого узла до возможного удаления пира
 	const event::id_t origin = state.eid;
 	// Если ответ целевого узла разобран полностью
-	if(state.ctx.state == http::proxy::server_t::state_t::COMPLETED){
+	if(state.ctx.state == awh::proto::http::proxy::server_t::state_t::COMPLETED){
 		// Собираем пересылаемый ответ клиенту из ответа целевого узла
 		if(!state.module->response(state.ctx, state.ctx.code, state.ctx.headers, state.ctx.body, state.ctx.trailers))
 			// Ответ не собран — соединение клиента подлежит закрытию
-			state.ctx.state = http::proxy::server_t::state_t::BROKEN;
+			state.ctx.state = awh::proto::http::proxy::server_t::state_t::BROKEN;
 	// Если ответ целевого узла не собран
 	} else
 		// Собираем ответ о недоступности целевого узла
 		state.module->failure(state.ctx, 502);
 	// Отправляем ответ клиенту; закрываем пира, если модуль отметил соединение закрытым
-	this->sendResponse(eid, peer, (state.ctx.state == http::proxy::server_t::state_t::BROKEN), sid);
+	this->sendResponse(eid, peer, (state.ctx.state == awh::proto::http::proxy::server_t::state_t::BROKEN), sid);
 	// Если исходящий клиент целевого узла создан — завершаем одноразовое соединение
 	if(origin != 0){
 		// Удаляем исходящего клиента целевого узла
@@ -954,7 +954,7 @@ void awh::server::HttpProxy::forwardResponse(const event::id_t eid, peer_t & pee
 		// Останавливаем клиента вышестоящего прокси (разрушение отложено до безопасного момента)
 		state.upstream->stop();
 	// Если модуль выдал следующий запрос конвейера — обслуживаем его
-	if(state.ctx.state == http::proxy::server_t::state_t::REQUEST){
+	if(state.ctx.state == awh::proto::http::proxy::server_t::state_t::REQUEST){
 		// Снимаем признак обслуживания предыдущего запроса
 		state.served = false;
 		// Обслуживаем следующий разобранный запрос пира
@@ -1245,9 +1245,9 @@ void awh::server::HttpProxy::openUpstream(const event::id_t eid, peer_t & peer, 
 			// Создаём фасад клиента HTTP-прокси на собственном резолвере пира
 			auto client = make_unique <client::http_proxy_t> (state.resolver.get());
 			// Если запрос клиента требует пересылки обычного HTTP-запроса
-			if(state.ctx.mode == http::proxy::server_t::mode_t::FORWARD)
+			if(state.ctx.mode == awh::proto::http::proxy::server_t::mode_t::FORWARD)
 				// Устанавливаем режим пересылки запросов через вышестоящий прокси
-				client->mode(http::proxy::client_t::mode_t::FORWARD);
+				client->mode(awh::proto::http::proxy::client_t::mode_t::FORWARD);
 			// Устанавливаем конечную точку туннеля: целевой узел за вышестоящим прокси
 			client->endpoint(target, port);
 			// Если учётные данные для вышестоящего прокси заданы
@@ -1265,7 +1265,7 @@ void awh::server::HttpProxy::openUpstream(const event::id_t eid, peer_t & peer, 
 	// Очищаем накопленные трейлеры ответа вышестоящего прокси
 	state.trailers.clear();
 	// Помечаем пересылку через вышестоящий HTTP-прокси в режиме FORWARD
-	state.forward = ((this->_upstream == upstream_type_t::HTTP) && (state.ctx.mode == http::proxy::server_t::mode_t::FORWARD) && this->_chain.empty());
+	state.forward = ((this->_upstream == upstream_type_t::HTTP) && (state.ctx.mode == awh::proto::http::proxy::server_t::mode_t::FORWARD) && this->_chain.empty());
 	// Создаём событие клиента вышестоящего прокси потокового транспорта
 	state.upstream->init(family, event::type_t::STREAM, this->_targetProtocol);
 	// Устанавливаем опции события клиента вышестоящего прокси
@@ -1360,7 +1360,7 @@ void awh::server::HttpProxy::connectClient(const event::id_t eid, const bool ok)
 						return;
 					}
 					// Если запрос клиента требует пересылки обычного HTTP-запроса
-					if(state.ctx.mode == http::proxy::server_t::mode_t::FORWARD){
+					if(state.ctx.mode == awh::proto::http::proxy::server_t::mode_t::FORWARD){
 						/**
 						 * Если тело запроса передаётся потоково — выдаём голову и накопленное тело
 						 */
@@ -1413,7 +1413,7 @@ void awh::server::HttpProxy::connectClient(const event::id_t eid, const bool ok)
 							 */
 							if(state.tx.end){
 								// Трейлеры пересылаемого запроса
-								http::proxy::server_t::fields_t trailers;
+								awh::proto::http::proxy::server_t::fields_t trailers;
 								// Собранные октеты завершения запроса
 								string wire = "";
 								// Если завершение запроса собрано — отправляем его целевому узлу
@@ -1561,9 +1561,9 @@ void awh::server::HttpProxy::statusClient(const event::id_t eid, const event::st
 					// Состояние выбранного запроса
 					request_t & state = this->requestState(linked->second, sid);
 					// Если запрос требует пересылки обычного HTTP-запроса
-					if(state.ctx.mode == http::proxy::server_t::mode_t::FORWARD){
+					if(state.ctx.mode == awh::proto::http::proxy::server_t::mode_t::FORWARD){
 						// Если ответ целевого узла ещё не собран — дочитываем тело, кадрируемое закрытием
-						if((state.ctx.state != http::proxy::server_t::state_t::COMPLETED) && (state.ctx.state != http::proxy::server_t::state_t::BROKEN))
+						if((state.ctx.state != awh::proto::http::proxy::server_t::state_t::COMPLETED) && (state.ctx.state != awh::proto::http::proxy::server_t::state_t::BROKEN))
 							// Уведомляем модуль о закрытии соединения целевым узлом
 							state.module->eofResponse(state.ctx);
 						// Соединение целевого узла уже закрыто движком — снимаем связь без повторного удаления клиента
@@ -1632,7 +1632,7 @@ void awh::server::HttpProxy::readClient(const event::id_t eid, const uint8_t * b
 			// Состояние выбранного запроса
 			request_t & state = this->requestState(linked->second, sid);
 			// Если запрос клиента требует пересылки обычного HTTP-запроса
-			if(state.ctx.mode == http::proxy::server_t::mode_t::FORWARD){
+			if(state.ctx.mode == awh::proto::http::proxy::server_t::mode_t::FORWARD){
 				// Разбираем входящие данные ответа целевого узла
 				const size_t consumed = state.module->parseResponse(buffer, size, state.ctx);
 				/**
@@ -1640,8 +1640,8 @@ void awh::server::HttpProxy::readClient(const event::id_t eid, const uint8_t * b
 				 */
 				if(state.module->streamingResponse()){
 					// Если ответ ещё не завершён — выдаём накопленное клиенту
-					if((state.ctx.state != http::proxy::server_t::state_t::BROKEN) &&
-					   (state.ctx.state != http::proxy::server_t::state_t::COMPLETED) &&
+					if((state.ctx.state != awh::proto::http::proxy::server_t::state_t::BROKEN) &&
+					   (state.ctx.state != awh::proto::http::proxy::server_t::state_t::COMPLETED) &&
 					   !this->flushResponse(entry->second, linked->second, sid)){
 						// Записываем отказ выдачи потокового ответа в журнал
 						this->journal("stream_flush_failed", entry->second, "");
@@ -1651,25 +1651,25 @@ void awh::server::HttpProxy::readClient(const event::id_t eid, const uint8_t * b
 						return;
 					}
 					// Если ответ целевого узла завершён либо обмен сломан — завершаем обмен
-					if((state.ctx.state == http::proxy::server_t::state_t::COMPLETED) || (state.ctx.state == http::proxy::server_t::state_t::BROKEN))
+					if((state.ctx.state == awh::proto::http::proxy::server_t::state_t::COMPLETED) || (state.ctx.state == awh::proto::http::proxy::server_t::state_t::BROKEN))
 						// Завершаем потоковый обмен ответа
 						this->forwardStream(entry->second, linked->second, sid);
 					// Выходим из функции
 					return;
 				}
 				// Если ответ целевого узла разобран полностью либо обмен сломан
-				if((state.ctx.state == http::proxy::server_t::state_t::COMPLETED) || (state.ctx.state == http::proxy::server_t::state_t::BROKEN))
+				if((state.ctx.state == awh::proto::http::proxy::server_t::state_t::COMPLETED) || (state.ctx.state == awh::proto::http::proxy::server_t::state_t::BROKEN))
 					// Выдаём пересылаемый ответ клиенту и завершаем соединение с целевым узлом
 					this->forwardResponse(entry->second, linked->second, sid);
 				// Если протокол переключён и за ответом 101 остались ранние данные туннеля
-				if((state.ctx.mode == http::proxy::server_t::mode_t::TUNNEL) && (state.ctx.state == http::proxy::server_t::state_t::COMPLETED) && (consumed < size))
+				if((state.ctx.mode == awh::proto::http::proxy::server_t::mode_t::TUNNEL) && (state.ctx.state == awh::proto::http::proxy::server_t::state_t::COMPLETED) && (consumed < size))
 					// Отправляем ранние данные туннеля прокси-клиенту кадром DATA
 					this->sendData(entry->second, linked->second, buffer + consumed, size - consumed, false, sid);
 				// Выходим из функции
 				return;
 			}
 			// Если туннель установлен — перекачиваем данные целевого узла клиенту
-			if(state.ctx.state == http::proxy::server_t::state_t::COMPLETED)
+			if(state.ctx.state == awh::proto::http::proxy::server_t::state_t::COMPLETED)
 				// Отправляем данные целевого узла прокси-клиенту кадром DATA
 				this->sendData(entry->second, linked->second, buffer, size, false, sid);
 		}
@@ -1751,14 +1751,14 @@ void awh::server::HttpProxy::completedUpstream(const event::id_t eid, client_t *
 			// Выходим из функции
 			return;
 		// Если тело ответа кадрируется chunked и ответ ещё не собран полностью
-		if(state.chunked && (state.ctx.state != http::proxy::server_t::state_t::COMPLETED) && (state.ctx.state != http::proxy::server_t::state_t::BROKEN)){
+		if(state.chunked && (state.ctx.state != awh::proto::http::proxy::server_t::state_t::COMPLETED) && (state.ctx.state != awh::proto::http::proxy::server_t::state_t::BROKEN)){
 			// Собираем завершающий чанк с накопленными трейлерами ответа
 			const string tail = ("0\r\n" + state.trailers + "\r\n");
 			// Разбираем завершающий чанк ответа целевого узла
 			state.module->parseResponse(tail.data(), tail.size(), state.ctx);
 		}
 		// Если ответ ещё не собран полностью — кадрирование закрытием соединения
-		if((state.ctx.state != http::proxy::server_t::state_t::COMPLETED) && (state.ctx.state != http::proxy::server_t::state_t::BROKEN))
+		if((state.ctx.state != awh::proto::http::proxy::server_t::state_t::COMPLETED) && (state.ctx.state != awh::proto::http::proxy::server_t::state_t::BROKEN))
 			// Уведомляем модуль о закрытии соединения целевым узлом
 			state.module->eofResponse(state.ctx);
 		/**
@@ -1833,7 +1833,7 @@ void awh::server::HttpProxy::connectUpstream(const event::id_t eid, client_t * s
 					return;
 				}
 				// Если запрос клиента требует пересылки обычного HTTP-запроса
-				if(state.ctx.mode == http::proxy::server_t::mode_t::FORWARD){
+				if(state.ctx.mode == awh::proto::http::proxy::server_t::mode_t::FORWARD){
 					/**
 					 * Если тело запроса передаётся потоково — выдаём голову и накопленное тело
 					 */
@@ -1888,7 +1888,7 @@ void awh::server::HttpProxy::connectUpstream(const event::id_t eid, client_t * s
 							// Собранные октеты завершения запроса
 							string wire = "";
 							// Трейлеры пересылаемого запроса
-							http::proxy::server_t::fields_t trailers;
+							awh::proto::http::proxy::server_t::fields_t trailers;
 							// Если завершение запроса собрано — отправляем его целевому узлу
 							if(state.module->forwardTail(trailers, wire) && !wire.empty())
 								// Отправляем завершение запроса целевому узлу
@@ -1987,11 +1987,11 @@ void awh::server::HttpProxy::statusUpstream(const event::id_t eid, client_t * so
 			// Если статус уничтожения
 			case static_cast <uint8_t> (event::status_t::DESTROYED): {
 				// Если запрос клиента требует пересылки обычного HTTP-запроса
-				if(state.ctx.mode == http::proxy::server_t::mode_t::FORWARD){
+				if(state.ctx.mode == awh::proto::http::proxy::server_t::mode_t::FORWARD){
 					// Если ответ через вышестоящий прокси ещё не выдан клиенту пира
 					if(!state.response){
 						// Если ответ целевого узла ещё не собран — дочитываем тело, кадрируемое закрытием
-						if((state.ctx.state != http::proxy::server_t::state_t::COMPLETED) && (state.ctx.state != http::proxy::server_t::state_t::BROKEN))
+						if((state.ctx.state != awh::proto::http::proxy::server_t::state_t::COMPLETED) && (state.ctx.state != awh::proto::http::proxy::server_t::state_t::BROKEN))
 							// Уведомляем модуль о закрытии соединения целевым узлом
 							state.module->eofResponse(state.ctx);
 						/**
@@ -2105,7 +2105,7 @@ void awh::server::HttpProxy::readUpstream(const event::id_t eid, client_t * sour
 			return;
 		}
 		// Если запрос клиента требует пересылки обычного HTTP-запроса
-		if(state.ctx.mode == http::proxy::server_t::mode_t::FORWARD){
+		if(state.ctx.mode == awh::proto::http::proxy::server_t::mode_t::FORWARD){
 			// Если тело ответа вышестоящего HTTP-прокси кадрируется механизмом chunked
 			if(state.forward && state.chunked){
 				// Восстанавливаем проводное представление фрагмента тела ответа (чанк)
@@ -2128,25 +2128,25 @@ void awh::server::HttpProxy::readUpstream(const event::id_t eid, client_t * sour
 					return;
 				}
 				// Если ответ целевого узла завершён либо обмен сломан — завершаем обмен
-				if((state.ctx.state == http::proxy::server_t::state_t::COMPLETED) || (state.ctx.state == http::proxy::server_t::state_t::BROKEN))
+				if((state.ctx.state == awh::proto::http::proxy::server_t::state_t::COMPLETED) || (state.ctx.state == awh::proto::http::proxy::server_t::state_t::BROKEN))
 					// Завершаем потоковый обмен ответа
 					this->forwardStream(eid, linked->second, sid);
 				// Выходим из функции
 				return;
 			}
 			// Если ответ целевого узла разобран полностью либо обмен сломан
-			if((state.ctx.state == http::proxy::server_t::state_t::COMPLETED) || (state.ctx.state == http::proxy::server_t::state_t::BROKEN))
+			if((state.ctx.state == awh::proto::http::proxy::server_t::state_t::COMPLETED) || (state.ctx.state == awh::proto::http::proxy::server_t::state_t::BROKEN))
 				// Выдаём пересылаемый ответ клиенту и завершаем соединение с целевым узлом
 				this->forwardResponse(eid, linked->second, sid);
 			// Выходим из функции
 			return;
 		}
 		// Если фронт обслужил полезную нагрузку UDP — выходим из функции
-		if((linked->second.front != nullptr) && (state.ctx.state == http::proxy::server_t::state_t::COMPLETED) && linked->second.front->datagram(sid, buffer, size))
+		if((linked->second.front != nullptr) && (state.ctx.state == awh::proto::http::proxy::server_t::state_t::COMPLETED) && linked->second.front->datagram(sid, buffer, size))
 			// Выходим из функции
 			return;
 		// Если туннель установлен — перекачиваем данные целевого узла клиенту
-		if(state.ctx.state == http::proxy::server_t::state_t::COMPLETED)
+		if(state.ctx.state == awh::proto::http::proxy::server_t::state_t::COMPLETED)
 			// Отправляем данные целевого узла прокси-клиенту потоком
 			this->sendData(eid, linked->second, buffer, size, false, sid);
 	}
@@ -2229,7 +2229,7 @@ void awh::server::HttpProxy::responseUpstream(const event::id_t eid, client_t * 
 		// Разбираем восстановленную голову ответа целевого узла
 		state.module->parseResponse(head.data(), head.size(), state.ctx);
 		// Если обмен сломан на голове ответа целевого узла
-		if(state.ctx.state == http::proxy::server_t::state_t::BROKEN)
+		if(state.ctx.state == awh::proto::http::proxy::server_t::state_t::BROKEN)
 			// Выдаём ответ о недоступности целевого узла и завершаем соединение
 			this->forwardResponse(eid, linked->second, sid);
 	}
@@ -2654,7 +2654,7 @@ void awh::server::HttpProxy::readPlain(const event::id_t eid, const uint8_t * bu
 					return;
 				}
 				// Если туннель HTTP/1.x установлен — последующие байты принадлежат прикладному обмену
-				if(entry->second.ctx.state == http::proxy::server_t::state_t::COMPLETED){
+				if(entry->second.ctx.state == awh::proto::http::proxy::server_t::state_t::COMPLETED){
 					// Если соединение цели идёт через вышестоящий прокси — пересылаем данные сквозь его туннель
 					if(entry->second.upstream != nullptr)
 						// Отправляем данные туннеля целевому узлу через вышестоящий прокси
@@ -2798,11 +2798,11 @@ void awh::server::HttpProxy::read(const event::id_t eid, peer_t & peer, const ui
 	/**
 	 * Если разбор вывел новый запрос — снимаем признак обслуживания предыдущего
 	 */
-	if((state.ctx.state == http::proxy::server_t::state_t::REQUEST) && (prior != http::proxy::server_t::state_t::REQUEST))
+	if((state.ctx.state == awh::proto::http::proxy::server_t::state_t::REQUEST) && (prior != awh::proto::http::proxy::server_t::state_t::REQUEST))
 		// Снимаем признак обслуживания предыдущего запроса
 		state.served = false;
 	// Если заголовки запроса завершены с ожиданием 100 Continue, а тело ещё не получено
-	if((state.ctx.state == http::proxy::server_t::state_t::NONE) && state.ctx.expectContinue){
+	if((state.ctx.state == awh::proto::http::proxy::server_t::state_t::NONE) && state.ctx.expectContinue){
 		// Собираем промежуточный ответ 100 Continue
 		if(state.module->continueResponse(state.ctx))
 			// Отправляем промежуточный ответ клиенту, не закрывая пира
@@ -2811,7 +2811,7 @@ void awh::server::HttpProxy::read(const event::id_t eid, peer_t & peer, const ui
 		state.ctx.expectContinue = false;
 	}
 	// Если разбор завершён ошибкой обмена
-	if(state.ctx.state == http::proxy::server_t::state_t::BROKEN){
+	if(state.ctx.state == awh::proto::http::proxy::server_t::state_t::BROKEN){
 		// Собираем ответ ошибки разбора запроса
 		state.module->failure(state.ctx, ((state.ctx.code != 0) ? state.ctx.code : static_cast <uint16_t> (400)));
 		// Отправляем ответ и закрываем пира
@@ -2820,9 +2820,9 @@ void awh::server::HttpProxy::read(const event::id_t eid, peer_t & peer, const ui
 		return;
 	}
 	// Если запрос клиента разобран и ожидает решения
-	if((state.ctx.state == http::proxy::server_t::state_t::REQUEST) && !state.served){
+	if((state.ctx.state == awh::proto::http::proxy::server_t::state_t::REQUEST) && !state.served){
 		// Если запрос устанавливает туннель и за ним остались ранние данные
-		if((state.ctx.mode == http::proxy::server_t::mode_t::TUNNEL) && (consumed < size))
+		if((state.ctx.mode == awh::proto::http::proxy::server_t::mode_t::TUNNEL) && (consumed < size))
 			// Сохраняем ранние данные туннеля для пересылки после подключения
 			state.rx.buffer.assign(buffer + consumed, buffer + size);
 		// Обслуживаем разобранный запрос пира
@@ -3705,7 +3705,7 @@ void awh::server::HttpProxy::realm(const string & realm) noexcept {
  * @param mode режим строгости проверки
  *
  */
-void awh::server::HttpProxy::mode(const http::auth_t::mode_t mode) noexcept {
+void awh::server::HttpProxy::mode(const awh::proto::http::auth_t::mode_t mode) noexcept {
 	// Сохраняем режим строгости проверки учётных данных
 	this->_mode = mode;
 }
@@ -3721,7 +3721,7 @@ void awh::server::HttpProxy::errorPage(const uint16_t code, const string & body)
  * @brief Метод установки лимитов безопасности парсеров
  *
  */
-void awh::server::HttpProxy::limits(const http::parser_http_t::limits_t & limits) noexcept {
+void awh::server::HttpProxy::limits(const awh::proto::http::parser_http_t::limits_t & limits) noexcept {
 	// Запоминаем лимиты для новых протокольных модулей
 	this->_limits = limits;
 }
@@ -3833,7 +3833,7 @@ void awh::server::HttpProxy::journal(const string & event, const event::id_t eid
  * @param hash хеш-функция схем Digest/HMAC
  *
  */
-void awh::server::HttpProxy::scheme(const http::auth_t::type_t type, const http::auth_t::hash_t hash) noexcept {
+void awh::server::HttpProxy::scheme(const awh::proto::http::auth_t::type_t type, const awh::proto::http::auth_t::hash_t hash) noexcept {
 	// Сохраняем хеш-функцию схем Digest/HMAC
 	this->_hash = hash;
 	// Сохраняем схему авторизации клиентов на прокси
@@ -3903,9 +3903,9 @@ awh::server::HttpProxy::HttpProxy() noexcept :
  _upstreamPort(0),
  _upstream(upstream_type_t::NONE),
  _targetProtocol(event::protocol_t::TCP),
- _hash(http::auth_t::hash_t::MD5),
- _mode(http::auth_t::mode_t::SIMPLE),
- _scheme(http::auth_t::type_t::NONE), 
+ _hash(awh::proto::http::auth_t::hash_t::MD5),
+ _mode(awh::proto::http::auth_t::mode_t::SIMPLE),
+ _scheme(awh::proto::http::auth_t::type_t::NONE), 
  _realm{""}, _upstreamHost{""},
  _upstreamUser{""}, _upstreamPass{""} {
 	// Настраиваем сетевые параметры операционной системы
@@ -3931,9 +3931,9 @@ awh::server::HttpProxy::HttpProxy(unit::dns_t * dns) noexcept :
  server_t(dns), _upstreamPort(0),
  _upstream(upstream_type_t::NONE),
  _targetProtocol(event::protocol_t::TCP),
- _hash(http::auth_t::hash_t::MD5),
- _mode(http::auth_t::mode_t::SIMPLE),
- _scheme(http::auth_t::type_t::NONE), 
+ _hash(awh::proto::http::auth_t::hash_t::MD5),
+ _mode(awh::proto::http::auth_t::mode_t::SIMPLE),
+ _scheme(awh::proto::http::auth_t::type_t::NONE), 
  _realm{""}, _upstreamHost{""},
  _upstreamUser{""}, _upstreamPass{""} {
 	// Настраиваем сетевые параметры операционной системы
@@ -3959,9 +3959,9 @@ awh::server::HttpProxy::HttpProxy(const tls::coder::id_t cts) noexcept :
  server_t(cts), _upstreamPort(0),
  _upstream(upstream_type_t::NONE),
  _targetProtocol(event::protocol_t::TCP),
- _hash(http::auth_t::hash_t::MD5),
- _mode(http::auth_t::mode_t::SIMPLE),
- _scheme(http::auth_t::type_t::NONE), 
+ _hash(awh::proto::http::auth_t::hash_t::MD5),
+ _mode(awh::proto::http::auth_t::mode_t::SIMPLE),
+ _scheme(awh::proto::http::auth_t::type_t::NONE), 
  _realm{""}, _upstreamHost{""},
  _upstreamUser{""}, _upstreamPass{""} {
 	// Настраиваем сетевые параметры операционной системы
@@ -3988,9 +3988,9 @@ awh::server::HttpProxy::HttpProxy(const tls::coder::id_t cts, unit::dns_t * dns)
  server_t(cts, dns), _upstreamPort(0),
  _upstream(upstream_type_t::NONE),
  _targetProtocol(event::protocol_t::TCP),
- _hash(http::auth_t::hash_t::MD5),
- _mode(http::auth_t::mode_t::SIMPLE),
- _scheme(http::auth_t::type_t::NONE), 
+ _hash(awh::proto::http::auth_t::hash_t::MD5),
+ _mode(awh::proto::http::auth_t::mode_t::SIMPLE),
+ _scheme(awh::proto::http::auth_t::type_t::NONE), 
  _realm{""}, _upstreamHost{""},
  _upstreamUser{""}, _upstreamPass{""} {
 	// Настраиваем сетевые параметры операционной системы

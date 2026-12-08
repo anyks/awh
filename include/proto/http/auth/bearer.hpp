@@ -53,100 +53,111 @@ namespace awh {
 
 	/**
 	 * \~russian
-	 * @brief Пространство имён HTTP-протокола
+	 * @brief Пространство имён протоколов
 	 *
 	 * \~english
-	 * @brief HTTP protocol namespace
+	 * @brief Protocols namespace
 	 *
 	 * \~
 	 */
-	namespace http {
+	namespace proto {
 		/**
 		 * \~russian
-		 * @brief Схема BEARER/Token-авторизации (RFC 6750)
+		 * @brief Пространство имён HTTP-протокола
 		 *
 		 * \~english
-		 * @brief BEARER/Token authorization scheme (RFC 6750)
+		 * @brief HTTP protocol namespace
 		 *
 		 * \~
 		 */
-		typedef class Bearer : public auth_t::scheme_t {
-			public:
-				/**
-				 * \~russian
-				 * @brief Метод проверки учётных данных (только для сервера)
-				 *
-				 * @return результат проверки
-				 *
-				 * \~english
-				 * @brief Method of checking the credentials (for the server only)
-				 *
-				 * @return result of the check
-				 *
-				 * \~
-				 */
-				bool check() noexcept override;
-				/**
-				 * \~russian
-				 * @brief Метод разбора входящего заголовка авторизации
-				 *
-				 * @param header значение заголовка (клиент: вызов, сервер: учётные данные)
-				 * @return       результат разбора
-				 *
-				 * \~english
-				 * @brief Method of parsing an incoming authorization header
-				 *
-				 * @param header value of the header (client: the challenge, server: the credentials)
-				 * @return       result of the parsing
-				 *
-				 * \~
-				 */
-				bool parse(const string_view header) noexcept override;
-				/**
-				 * \~russian
-				 * @brief Метод формирования исходящего заголовка авторизации
-				 *
-				 * @param full режим вывода вместе с именем заголовка
-				 * @return     значение заголовка авторизации
-				 *
-				 * \~english
-				 * @brief Method of forming an outgoing authorization header
-				 *
-				 * @param full mode of the output together with the name of the header
-				 * @return     value of the authorization header
-				 *
-				 * \~
-				 */
-				string header(const bool full = false) noexcept override;
-			public:
-				/**
-				 * \~russian
-				 * @brief Конструктор
-				 *
-				 * @param owner  сторона работы (клиент/сервер)
-				 * @param params общие параметры авторизации
-				 * @param crypto объект криптографии
-				 *
-				 * \~english
-				 * @brief Constructor
-				 *
-				 * @param owner  side of the work (client/server)
-				 * @param params common parameters of the authorization
-				 * @param crypto cryptography object
-				 *
-				 * \~
-				 */
-				explicit Bearer(const auth_t::owner_t owner, auth_t::params_t & params, const crypto_t * crypto) noexcept;
-				/**
-				 * \~russian
-				 * @brief Деструктор
-				 *
-				 * \~english
-				 * @brief Destructor
-				 *
-				 * \~
-				 */
-				~Bearer() noexcept;
-		} bearer_t;
+		namespace http {
+			/**
+			 * \~russian
+			 * @brief Схема BEARER/Token-авторизации (RFC 6750)
+			 *
+			 * \~english
+			 * @brief BEARER/Token authorization scheme (RFC 6750)
+			 *
+			 * \~
+			 */
+			typedef class Bearer : public auth_t::scheme_t {
+				public:
+					/**
+					 * \~russian
+					 * @brief Метод проверки учётных данных (только для сервера)
+					 *
+					 * @return результат проверки
+					 *
+					 * \~english
+					 * @brief Method of checking the credentials (for the server only)
+					 *
+					 * @return result of the check
+					 *
+					 * \~
+					 */
+					bool check() noexcept override;
+					/**
+					 * \~russian
+					 * @brief Метод разбора входящего заголовка авторизации
+					 *
+					 * @param header значение заголовка (клиент: вызов, сервер: учётные данные)
+					 * @return       результат разбора
+					 *
+					 * \~english
+					 * @brief Method of parsing an incoming authorization header
+					 *
+					 * @param header value of the header (client: the challenge, server: the credentials)
+					 * @return       result of the parsing
+					 *
+					 * \~
+					 */
+					bool parse(const string_view header) noexcept override;
+					/**
+					 * \~russian
+					 * @brief Метод формирования исходящего заголовка авторизации
+					 *
+					 * @param full режим вывода вместе с именем заголовка
+					 * @return     значение заголовка авторизации
+					 *
+					 * \~english
+					 * @brief Method of forming an outgoing authorization header
+					 *
+					 * @param full mode of the output together with the name of the header
+					 * @return     value of the authorization header
+					 *
+					 * \~
+					 */
+					string header(const bool full = false) noexcept override;
+				public:
+					/**
+					 * \~russian
+					 * @brief Конструктор
+					 *
+					 * @param owner  сторона работы (клиент/сервер)
+					 * @param params общие параметры авторизации
+					 * @param crypto объект криптографии
+					 *
+					 * \~english
+					 * @brief Constructor
+					 *
+					 * @param owner  side of the work (client/server)
+					 * @param params common parameters of the authorization
+					 * @param crypto cryptography object
+					 *
+					 * \~
+					 */
+					explicit Bearer(const auth_t::owner_t owner, auth_t::params_t & params, const crypto_t * crypto) noexcept;
+					/**
+					 * \~russian
+					 * @brief Деструктор
+					 *
+					 * \~english
+					 * @brief Destructor
+					 *
+					 * \~
+					 */
+					~Bearer() noexcept;
+			} bearer_t;
+		};
 	};
 };

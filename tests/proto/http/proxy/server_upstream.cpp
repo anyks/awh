@@ -869,7 +869,7 @@ namespace {
 								// Устанавливаем область авторизации вышестоящего прокси
 								middle->realm("test");
 								// Устанавливаем схему авторизации Basic на вышестоящем прокси
-								middle->scheme(http::auth_t::type_t::BASIC);
+								middle->scheme(awh::proto::http::auth_t::type_t::BASIC);
 								// Устанавливаем проверку пары логин/пароль вышестоящего прокси
 								middle->callbackCheckUser([](const std::string & user, const std::string & pass) noexcept -> bool {
 									// Выводим результат сверки предъявленной пары с эталонной
@@ -916,7 +916,7 @@ namespace {
 						// Если второе звено требует авторизацию
 						if(this->_middleAuth){
 							// Устанавливаем схему авторизации Basic на втором звене
-							middle->scheme(http::auth_t::type_t::BASIC);
+							middle->scheme(awh::proto::http::auth_t::type_t::BASIC);
 							// Устанавливаем проверку пары логин/пароль на втором звене
 							middle->callbackCheckUser([](const std::string & user, const std::string & pass) noexcept -> bool {
 								// Выводим результат сверки предъявленной пары с эталонной

@@ -47,8 +47,8 @@
 
 using namespace std;
 using namespace awh;
-using namespace awh::http;
-using namespace awh::http::h3;
+using namespace awh::proto::http;
+using namespace awh::proto::http::h3;
 
 /**
  * @brief Структура порции байт одного потока

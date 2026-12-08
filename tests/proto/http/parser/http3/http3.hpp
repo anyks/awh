@@ -52,19 +52,19 @@ class ParserHttp3Fixture : public testing::Test {
 			// Идентификаторы открытых пиром потоков
 			std::vector <uint64_t> begins;
 			// Собранные поля секций (поток, название, значение, часть сообщения)
-			std::vector <std::tuple <uint64_t, std::string, std::string, awh::http::parser_t::part_t>> headers;
+			std::vector <std::tuple <uint64_t, std::string, std::string, awh::proto::http::parser_t::part_t>> headers;
 			// События провайдеров полей (поток, трейлеры (провайдер = nullptr), завершение потока)
 			std::vector <std::tuple <uint64_t, bool, bool>> providers;
 			// Собранные фазовые события приёма сообщений (поток, фаза, часть сообщения)
-			std::vector <std::tuple <uint64_t, awh::http::parser_t::phase_t, awh::http::parser_t::part_t>> phases;
+			std::vector <std::tuple <uint64_t, awh::proto::http::parser_t::phase_t, awh::proto::http::parser_t::part_t>> phases;
 			// Собранные тела потоков
 			std::map <uint64_t, std::string> bodies;
 			// События закрытия потоков (поток, код ошибки закрытия)
-			std::vector <std::pair <uint64_t, awh::http::Parser_HTTP3::error_t>> closes;
+			std::vector <std::pair <uint64_t, awh::proto::http::Parser_HTTP3::error_t>> closes;
 			// События обрыва потоков (поток, код ошибки, признак остановки приёма)
-			std::vector <std::tuple <uint64_t, awh::http::Parser_HTTP3::error_t, bool>> aborts;
+			std::vector <std::tuple <uint64_t, awh::proto::http::Parser_HTTP3::error_t, bool>> aborts;
 			// События ошибок уровня соединения (код ошибки, описание)
-			std::vector <std::pair <awh::http::Parser_HTTP3::error_t, std::string>> errors;
+			std::vector <std::pair <awh::proto::http::Parser_HTTP3::error_t, std::string>> errors;
 			// Анонсы server push (ассоциированный поток, идентификатор push)
 			std::vector <std::pair <uint64_t, uint64_t>> pushes;
 			// Идентификаторы, объявленные пиром в кадре GOAWAY
@@ -90,7 +90,7 @@ class ParserHttp3Fixture : public testing::Test {
 		typedef class Endpoint {
 			public:
 				// Объект парсера стороны соединения
-				std::unique_ptr <awh::http::parser_http3_t> parser;
+				std::unique_ptr <awh::proto::http::parser_http3_t> parser;
 				// Сборщик событий парсера стороны соединения
 				events_t events;
 			public:
@@ -133,7 +133,7 @@ class ParserHttp3Fixture : public testing::Test {
 		 * @param direct   направление трафика (REQUEST - мы сервер, RESPONSE - мы клиент)
 		 *
 		 */
-		void setup(endpoint_t & endpoint, const awh::http::direct_t direct) const noexcept;
+		void setup(endpoint_t & endpoint, const awh::proto::http::direct_t direct) const noexcept;
 		/**
 		 * @brief Метод прокачки очередей исходящих данных между сторонами соединения
 		 *
@@ -166,7 +166,7 @@ class ParserHttp3Fixture : public testing::Test {
 		 * @return         результат разбора
 		 *
 		 */
-		awh::http::h3::status_t feed(endpoint_t & endpoint, const uint64_t sid, const std::string & data, const bool fin = false) const noexcept;
+		awh::proto::http::h3::status_t feed(endpoint_t & endpoint, const uint64_t sid, const std::string & data, const bool fin = false) const noexcept;
 		/**
 		 * @brief Метод сборки набора полей запроса клиента
 		 *
@@ -175,7 +175,7 @@ class ParserHttp3Fixture : public testing::Test {
 		 * @return       собранный набор полей
 		 *
 		 */
-		std::vector <awh::http::h3::qpack::field_t> request(const std::string & method, const std::string & path) const noexcept;
+		std::vector <awh::proto::http::h3::qpack::field_t> request(const std::string & method, const std::string & path) const noexcept;
 		/**
 		 * @brief Метод сборки набора полей ответа сервера
 		 *
@@ -183,7 +183,7 @@ class ParserHttp3Fixture : public testing::Test {
 		 * @return       собранный набор полей
 		 *
 		 */
-		std::vector <awh::http::h3::qpack::field_t> response(const std::string & status) const noexcept;
+		std::vector <awh::proto::http::h3::qpack::field_t> response(const std::string & status) const noexcept;
 		/**
 		 * @brief Метод поиска значения поля в собранных событиях
 		 *

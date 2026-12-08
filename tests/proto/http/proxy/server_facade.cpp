@@ -140,7 +140,7 @@ namespace {
 			// Порт прослушивания HTTP-прокси на локальной петле
 			uint16_t _proxyPort;
 			// Схема авторизации прокси (NONE — открытый прокси)
-			http::auth_t::type_t _scheme;
+			awh::proto::http::auth_t::type_t _scheme;
 			// Признак предъявления клиентом верной пары имя/пароль
 			bool _authOk;
 			// Протокол транспорта прогона (TCP либо SCTP)
@@ -349,11 +349,11 @@ namespace {
 				 */
 				switch(static_cast <uint8_t> (this->_scheme)){
 					// Если схема авторизации Basic
-					case static_cast <uint8_t> (http::auth_t::type_t::BASIC): {
+					case static_cast <uint8_t> (awh::proto::http::auth_t::type_t::BASIC): {
 						// Устанавливаем область авторизации
 						this->_proxy->realm("test");
 						// Устанавливаем схему авторизации Basic
-						this->_proxy->scheme(http::auth_t::type_t::BASIC);
+						this->_proxy->scheme(awh::proto::http::auth_t::type_t::BASIC);
 						// Устанавливаем проверку пары логин/пароль
 						this->_proxy->callbackCheckUser([](const std::string & user, const std::string & pass) noexcept -> bool {
 							// Выводим результат сверки предъявленной пары с эталонной
@@ -361,11 +361,11 @@ namespace {
 						});
 					} break;
 					// Если схема авторизации Digest
-					case static_cast <uint8_t> (http::auth_t::type_t::DIGEST): {
+					case static_cast <uint8_t> (awh::proto::http::auth_t::type_t::DIGEST): {
 						// Устанавливаем область авторизации
 						this->_proxy->realm("test");
 						// Устанавливаем схему авторизации Digest
-						this->_proxy->scheme(http::auth_t::type_t::DIGEST);
+						this->_proxy->scheme(awh::proto::http::auth_t::type_t::DIGEST);
 						// Устанавливаем извлечение пароля пользователя для сверки дайджеста
 						this->_proxy->callbackExtractPass([](const std::string & user) noexcept -> std::string {
 							// Выводим пароль эталонного пользователя либо пустую строку
@@ -373,11 +373,11 @@ namespace {
 						});
 					} break;
 					// Если схема авторизации Bearer
-					case static_cast <uint8_t> (http::auth_t::type_t::BEARER): {
+					case static_cast <uint8_t> (awh::proto::http::auth_t::type_t::BEARER): {
 						// Устанавливаем область авторизации
 						this->_proxy->realm("test");
 						// Устанавливаем схему авторизации Bearer
-						this->_proxy->scheme(http::auth_t::type_t::BEARER);
+						this->_proxy->scheme(awh::proto::http::auth_t::type_t::BEARER);
 						// Устанавливаем проверку токена доступа
 						this->_proxy->callbackCheckToken([](const std::string & token) noexcept -> bool {
 							// Выводим результат сверки предъявленного токена с эталонным
@@ -398,7 +398,7 @@ namespace {
 				// Устанавливаем порт прокси
 				this->_client->setTargetPort(this->_proxyPort);
 				// Если схема авторизации Bearer — предъявляем токен доступа
-				if(this->_scheme == http::auth_t::type_t::BEARER)
+				if(this->_scheme == awh::proto::http::auth_t::type_t::BEARER)
 					// Устанавливаем токен доступа Bearer (верный либо заведомо неверный)
 					this->_client->setToken((this->_authOk ? "good-token" : "bad-token"));
 				// Прочие схемы авторизации — предъявляем пару имя/пароль
@@ -464,7 +464,7 @@ namespace {
 			 * @param transport  протокол транспорта прогона (TCP либо SCTP)
 			 *
 			 */
-			Harness(const http::auth_t::type_t scheme, const bool authOk, const uint16_t originPort, const uint16_t proxyPort, const event::protocol_t transport = event::protocol_t::TCP) noexcept :
+			Harness(const awh::proto::http::auth_t::type_t scheme, const bool authOk, const uint16_t originPort, const uint16_t proxyPort, const event::protocol_t transport = event::protocol_t::TCP) noexcept :
 			 _originPort(originPort), _proxyPort(proxyPort), _scheme(scheme), _authOk(authOk), _transport(transport),
 			 _dns(awh::event::family_t::IPV4), _payload{""}, _expected{""}, _finishing(false) {
 				// Устанавливаем запрос пользователя сквозь туннель
@@ -538,7 +538,7 @@ class HttpProxyServerFacadeTest : public testing::Test {
  */
 TEST_F(HttpProxyServerFacadeTest, TunnelOpen){
 	// Создаём интеграционное окружение фасада с открытым прокси без авторизации
-	Harness harness(http::auth_t::type_t::NONE, true, this->pickPort(), this->pickPort());
+	Harness harness(awh::proto::http::auth_t::type_t::NONE, true, this->pickPort(), this->pickPort());
 	// Запускаем прогон обмена через HTTP-прокси
 	const result_t result = harness.execute(20000);
 	// Проверяем, что прогон не прерван сторожевым таймаутом
@@ -566,7 +566,7 @@ TEST_F(HttpProxyServerFacadeTest, TunnelOpen){
  */
 TEST_F(HttpProxyServerFacadeTest, TunnelOpenSctp){
 	// Создаём интеграционное окружение фасада с открытым прокси без авторизации поверх SCTP
-	Harness harness(http::auth_t::type_t::NONE, true, this->pickPort(), this->pickPort(), event::protocol_t::SCTP);
+	Harness harness(awh::proto::http::auth_t::type_t::NONE, true, this->pickPort(), this->pickPort(), event::protocol_t::SCTP);
 	// Запускаем прогон обмена через HTTP-прокси
 	const result_t result = harness.execute(20000);
 	// Проверяем, что прогон не прерван сторожевым таймаутом
@@ -592,7 +592,7 @@ TEST_F(HttpProxyServerFacadeTest, TunnelOpenSctp){
  */
 TEST_F(HttpProxyServerFacadeTest, TunnelBasic){
 	// Создаём интеграционное окружение фасада с авторизацией Basic и верной парой
-	Harness harness(http::auth_t::type_t::BASIC, true, this->pickPort(), this->pickPort());
+	Harness harness(awh::proto::http::auth_t::type_t::BASIC, true, this->pickPort(), this->pickPort());
 	// Запускаем прогон обмена через HTTP-прокси
 	const result_t result = harness.execute(20000);
 	// Проверяем, что прогон не прерван сторожевым таймаутом
@@ -620,7 +620,7 @@ TEST_F(HttpProxyServerFacadeTest, TunnelBasic){
  */
 TEST_F(HttpProxyServerFacadeTest, TunnelDigest){
 	// Создаём интеграционное окружение фасада с авторизацией Digest и верной парой
-	Harness harness(http::auth_t::type_t::DIGEST, true, this->pickPort(), this->pickPort());
+	Harness harness(awh::proto::http::auth_t::type_t::DIGEST, true, this->pickPort(), this->pickPort());
 	// Запускаем прогон обмена через HTTP-прокси
 	const result_t result = harness.execute(20000);
 	// Проверяем, что прогон не прерван сторожевым таймаутом
@@ -647,7 +647,7 @@ TEST_F(HttpProxyServerFacadeTest, TunnelDigest){
  */
 TEST_F(HttpProxyServerFacadeTest, TunnelBearer){
 	// Создаём интеграционное окружение фасада с авторизацией Bearer и верным токеном
-	Harness harness(http::auth_t::type_t::BEARER, true, this->pickPort(), this->pickPort());
+	Harness harness(awh::proto::http::auth_t::type_t::BEARER, true, this->pickPort(), this->pickPort());
 	// Запускаем прогон обмена через HTTP-прокси
 	const result_t result = harness.execute(20000);
 	// Проверяем, что прогон не прерван сторожевым таймаутом
@@ -675,7 +675,7 @@ TEST_F(HttpProxyServerFacadeTest, TunnelBearer){
  */
 TEST_F(HttpProxyServerFacadeTest, AuthFailure){
 	// Создаём интеграционное окружение фасада с заведомо неверным паролем
-	Harness harness(http::auth_t::type_t::BASIC, false, this->pickPort(), this->pickPort());
+	Harness harness(awh::proto::http::auth_t::type_t::BASIC, false, this->pickPort(), this->pickPort());
 	// Запускаем прогон обмена через HTTP-прокси
 	const result_t result = harness.execute(20000);
 	// Проверяем, что прогон не прерван сторожевым таймаутом

@@ -44,7 +44,7 @@ void AuthFixture::TearDown() {}
  * @return      сформированный объект модуля авторизации
  *
  */
-std::unique_ptr <awh::http::auth_t> AuthFixture::make(const awh::http::auth_t::owner_t owner) const noexcept {
+std::unique_ptr <awh::proto::http::auth_t> AuthFixture::make(const awh::proto::http::auth_t::owner_t owner) const noexcept {
 	// Создаём и возвращаем объект модуля авторизации
-	return std::make_unique <awh::http::auth_t> (owner);
+	return std::make_unique <awh::proto::http::auth_t> (owner);
 }

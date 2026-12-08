@@ -47,7 +47,7 @@ using namespace std;
 /**
  * Подписываемся на пространство имён HTTP-протокола
  */
-using namespace awh::http;
+using namespace awh::proto::http;
 
 /**
  * @brief Внутренние вспомогательные функции генератора (внутренняя компоновка)
@@ -265,13 +265,13 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 			// Отправляем свой connection preface
 			parser->sendPreface();
 			// Создаём объект кодера заголовков, синхронный с декодером парсера
-			awh::http::h2::hpack::encoder_t encoder;
+			awh::proto::http::h2::hpack::encoder_t encoder;
 			// Буфер формируемого входящего потока байт
 			string input;
 			// Если проверяется сервер - дописываем клиентскую magic-строку
 			if(server)
 				// Дописываем magic-строку connection preface
-				input.append(awh::http::h2::proto::PREFACE.data(), awh::http::h2::proto::PREFACE.size());
+				input.append(awh::proto::http::h2::proto::PREFACE.data(), awh::proto::http::h2::proto::PREFACE.size());
 			// Дописываем корректный SETTINGS первым кадром (иначе разбор оборвётся сразу)
 			input.append(::frame(0x04, 0x00, 0, ""));
 			// Идентификатор следующего потока, инициируемого пиром
@@ -295,7 +295,7 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 					// Блок заголовков, открывающий новый поток
 					case 0: case 1: case 2: {
 						// Список заголовков блока
-						vector <awh::http::h2::hpack::field_t> fields;
+						vector <awh::proto::http::h2::hpack::field_t> fields;
 						// Если формируется запрос клиента
 						if(server){
 							// Дописываем псевдо-заголовок метода запроса
@@ -466,7 +466,7 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 					// Запрос расширенного метода CONNECT
 					case 11: {
 						// Список заголовков блока
-						vector <awh::http::h2::hpack::field_t> fields;
+						vector <awh::proto::http::h2::hpack::field_t> fields;
 						// Если формируется запрос клиента
 						if(server){
 							// Дописываем псевдо-заголовок метода запроса
@@ -637,7 +637,7 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 			// Если идентификатор выделен
 			if(own != 0){
 				// Список заголовков исходящего сообщения
-				vector <awh::http::h2::hpack::field_t> fields;
+				vector <awh::proto::http::h2::hpack::field_t> fields;
 				// Если проверяется сервер - формируем ответ
 				if(server)
 					// Дописываем псевдо-заголовок статуса ответа
@@ -673,7 +673,7 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 				// Изредка завершаем поток секцией трейлеров вместо флага на теле
 				if((rng() % 3) == 0){
 					// Список заголовков секции трейлеров
-					vector <awh::http::h2::hpack::field_t> trailers;
+					vector <awh::proto::http::h2::hpack::field_t> trailers;
 					// Дописываем заголовок секции трейлеров
 					trailers.emplace_back("x-checksum", string(1 + (rng() % 32), 'c'));
 					// Отправляем секцию трейлеров с завершением потока
@@ -682,7 +682,7 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 				// Изредка анонсируем server push
 				if(server && (assoc != 0) && ((rng() % 3) == 0)){
 					// Список заголовков обещанного запроса
-					vector <awh::http::h2::hpack::field_t> promise;
+					vector <awh::proto::http::h2::hpack::field_t> promise;
 					// Дописываем псевдо-заголовок метода обещанного запроса
 					promise.emplace_back(":method", "GET");
 					// Дописываем псевдо-заголовок схемы обещанного запроса

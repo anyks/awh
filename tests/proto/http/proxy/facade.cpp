@@ -376,7 +376,7 @@ namespace {
 			// Порт прослушивания прокси на локальной петле
 			uint16_t _port;
 			// Режим работы клиента через прокси
-			awh::http::proxy::client_t::mode_t _mode;
+			awh::proto::http::proxy::client_t::mode_t _mode;
 		private:
 			// Объект DNS-резолвера клиента (обязан переживать фасад клиента)
 			awh::unit::dns_t _dns;
@@ -465,7 +465,7 @@ namespace {
 				// Накапливаем принятое до конца головы запроса
 				this->_serverBuf.append(reinterpret_cast <const char *> (buffer), size);
 				// Если режим работы — туннель
-				if(this->_mode == awh::http::proxy::client_t::mode_t::TUNNEL){
+				if(this->_mode == awh::proto::http::proxy::client_t::mode_t::TUNNEL){
 					// Если туннель ещё не открыт
 					if(!this->_tunnelOpen){
 						// Позиция конца головы запроса CONNECT
@@ -606,11 +606,11 @@ namespace {
 				// Устанавливаем порт прокси
 				this->_client->setTargetPort(this->_port);
 				// Если режим работы — туннель
-				if(this->_mode == awh::http::proxy::client_t::mode_t::TUNNEL)
+				if(this->_mode == awh::proto::http::proxy::client_t::mode_t::TUNNEL)
 					// Устанавливаем конечную точку туннеля
 					this->_client->endpoint("127.0.0.1", 9);
 				// Если режим работы — пересылка
-				else this->_client->mode(awh::http::proxy::client_t::mode_t::FORWARD);
+				else this->_client->mode(awh::proto::http::proxy::client_t::mode_t::FORWARD);
 				// Регистрируем коллбэк изменения статуса клиента
 				this->_client->on <void (const event::status_t)> ("status", &Harness::clientStatus, this, _1);
 				// Регистрируем коллбэк подключения клиента к прокси
@@ -674,13 +674,13 @@ namespace {
 			 * @param security тестовое окружение транспортной безопасности
 			 *
 			 */
-			Harness(const awh::http::proxy::client_t::mode_t mode, const uint16_t port, Security * security) noexcept :
+			Harness(const awh::proto::http::proxy::client_t::mode_t mode, const uint16_t port, Security * security) noexcept :
 			 _security(security), _port(port), _mode(mode),
 			 _dns(awh::event::family_t::IPV4), _ctl(0),
 			 _payload{""}, _expected{""}, _serverBuf{""},
 			 _tunnelOpen(false), _answered(false), _finishing(false) {
 				// Если режим работы — туннель
-				if(this->_mode == awh::http::proxy::client_t::mode_t::TUNNEL){
+				if(this->_mode == awh::proto::http::proxy::client_t::mode_t::TUNNEL){
 					// Устанавливаем запрос пользователя через туннель
 					this->_payload = "GET / HTTP/1.1\r\nHost: tunnel.target\r\nConnection: close\r\n\r\n";
 					// Устанавливаем эталон принятого: эхо запроса через туннель
@@ -771,7 +771,7 @@ TEST_F(HttpProxyFacadeTest, TunnelOverTls){
 	// Проверяем готовность тестового окружения транспортной безопасности
 	ASSERT_TRUE(this->_security->ready()) << "security environment is not ready";
 	// Создаём интеграционное окружение фасада в режиме туннеля
-	Harness harness(awh::http::proxy::client_t::mode_t::TUNNEL, this->pickPort(), this->_security.get());
+	Harness harness(awh::proto::http::proxy::client_t::mode_t::TUNNEL, this->pickPort(), this->_security.get());
 	// Запускаем прогон обмена через прокси
 	const result_t result = harness.execute(20000);
 	// Проверяем, что прогон не прерван сторожевым таймаутом
@@ -800,7 +800,7 @@ TEST_F(HttpProxyFacadeTest, ForwardOverTls){
 	// Проверяем готовность тестового окружения транспортной безопасности
 	ASSERT_TRUE(this->_security->ready()) << "security environment is not ready";
 	// Создаём интеграционное окружение фасада в режиме пересылки
-	Harness harness(awh::http::proxy::client_t::mode_t::FORWARD, this->pickPort(), this->_security.get());
+	Harness harness(awh::proto::http::proxy::client_t::mode_t::FORWARD, this->pickPort(), this->_security.get());
 	// Запускаем прогон обмена через прокси
 	const result_t result = harness.execute(20000);
 	// Проверяем, что прогон не прерван сторожевым таймаутом

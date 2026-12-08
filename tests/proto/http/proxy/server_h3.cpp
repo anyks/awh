@@ -108,9 +108,9 @@ namespace {
 	 * @return хранилище фасадов, оставленных работать до конца процесса
 	 *
 	 */
-	static std::vector <std::tuple <std::unique_ptr <awh::server_t>, std::unique_ptr <awh::server::http_proxy_t>, std::unique_ptr <awh::client_t>, std::unique_ptr <awh::http::parser_http3_t>>> & abandoned() noexcept {
+	static std::vector <std::tuple <std::unique_ptr <awh::server_t>, std::unique_ptr <awh::server::http_proxy_t>, std::unique_ptr <awh::client_t>, std::unique_ptr <awh::proto::http::parser_http3_t>>> & abandoned() noexcept {
 		// Хранилище фасадов, оставленных работать до конца процесса
-		static std::vector <std::tuple <std::unique_ptr <awh::server_t>, std::unique_ptr <awh::server::http_proxy_t>, std::unique_ptr <awh::client_t>, std::unique_ptr <awh::http::parser_http3_t>>> result;
+		static std::vector <std::tuple <std::unique_ptr <awh::server_t>, std::unique_ptr <awh::server::http_proxy_t>, std::unique_ptr <awh::client_t>, std::unique_ptr <awh::proto::http::parser_http3_t>>> result;
 		// Выводим хранилище фасадов
 		return result;
 	}
@@ -141,7 +141,7 @@ namespace {
 			// Фасад QUIC-клиента
 			std::unique_ptr <awh::client_t> _client;
 			// Парсер HTTP/3 в роли клиента
-			std::unique_ptr <awh::http::parser_http3_t> _parser;
+			std::unique_ptr <awh::proto::http::parser_http3_t> _parser;
 			// Накопление запроса источника по идентификаторам клиентов
 			std::string _originRx;
 			// Идентификатор запроса клиента
@@ -373,7 +373,7 @@ namespace {
 					}
 				}
 				// Поля заголовков запроса
-				std::vector <awh::http::h3::qpack::field_t> fields;
+				std::vector <awh::proto::http::h3::qpack::field_t> fields;
 				/**
 				 * Если проверяется CONNECT-туннель — собираем authority-form
 				 */
@@ -499,30 +499,30 @@ namespace {
 				// Регистрируем коллбэк завершения соединения клиента
 				this->_client->on <void (const awh::proto::quic::error_t)> ("disconnect", &H3Harness::clientDisconnect, this, _1);
 				// Создаём клиентский парсер HTTP/3
-				this->_parser = std::make_unique <awh::http::parser_http3_t> (awh::http::direct_t::RESPONSE);
+				this->_parser = std::make_unique <awh::proto::http::parser_http3_t> (awh::proto::http::direct_t::RESPONSE);
 				// Регистрируем открытие служебного потока QUIC
-				this->_parser->on(awh::http::parser_http3_t::open_callback_t([this]() noexcept -> int64_t {
+				this->_parser->on(awh::proto::http::parser_http3_t::open_callback_t([this]() noexcept -> int64_t {
 					// Открываем однонаправленный поток приложения
 					const uint64_t sid = this->_client->open(true);
 					// Возвращаем идентификатор потока либо отказ
 					return ((sid == awh::proto::quic::connection_t::INVALID_STREAM) ? -1 : static_cast <int64_t> (sid));
 				}));
 				// Регистрируем запись исходящих кадров клиента
-				this->_parser->on(awh::http::parser_http3_t::write_callback_t([this](const uint64_t sid, const void * buffer, const size_t size, const bool fin) noexcept {
+				this->_parser->on(awh::proto::http::parser_http3_t::write_callback_t([this](const uint64_t sid, const void * buffer, const size_t size, const bool fin) noexcept {
 					// Отправляем кадр в поток QUIC
 					this->_client->send(sid, buffer, size, fin);
 				}));
 				// Регистрируем открытие потока ответа
-				this->_parser->on(awh::http::parser_http3_t::begin_callback_t([](const uint64_t) noexcept -> bool {
+				this->_parser->on(awh::proto::http::parser_http3_t::begin_callback_t([](const uint64_t) noexcept -> bool {
 					// Продолжаем разбор
 					return true;
 				}));
 				// Регистрируем провайдера ответа
-				this->_parser->on(awh::http::parser_http3_t::provider_callback_t([this](const uint64_t, const awh::http::provider_t * provider, const bool) noexcept -> bool {
+				this->_parser->on(awh::proto::http::parser_http3_t::provider_callback_t([this](const uint64_t, const awh::proto::http::provider_t * provider, const bool) noexcept -> bool {
 					// Если получен провайдер ответа — запоминаем код
-					if((provider != nullptr) && (provider->direct == awh::http::direct_t::RESPONSE)){
+					if((provider != nullptr) && (provider->direct == awh::proto::http::direct_t::RESPONSE)){
 						// Запоминаем код состояния
-						this->_result.code = static_cast <const awh::http::response_t *> (provider)->code;
+						this->_result.code = static_cast <const awh::proto::http::response_t *> (provider)->code;
 						/**
 						 * Если проверяется CONNECT-туннель — отправляем данные после ответа 200
 						 */
@@ -537,7 +537,7 @@ namespace {
 					return true;
 				}));
 				// Регистрируем приём DATA-кадров ответа
-				this->_parser->on(awh::http::parser_http3_t::data_callback_t([this](const uint64_t sid, const void * data, const size_t size, const bool) noexcept -> bool {
+				this->_parser->on(awh::proto::http::parser_http3_t::data_callback_t([this](const uint64_t sid, const void * data, const size_t size, const bool) noexcept -> bool {
 					// Накапливаем тело ответа потока
 					std::string & body = this->_result.bodies[sid];
 					// Дописываем данные тела ответа

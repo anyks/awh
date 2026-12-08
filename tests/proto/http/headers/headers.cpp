@@ -30,7 +30,7 @@
  */
 void HeadersFixture::SetUp(){
 	// Создаём объект контейнера HTTP-заголовков
-	this->_headers = std::make_unique <awh::http::headers_t> ();
+	this->_headers = std::make_unique <awh::proto::http::headers_t> ();
 }
 
 /**
@@ -47,9 +47,9 @@ void HeadersFixture::TearDown() {}
  * @return      сформированный объект HTTP-заголовка
  *
  */
-awh::http::headers_t::header_t HeadersFixture::header(const std::string & name, const std::string & value) const noexcept {
+awh::proto::http::headers_t::header_t HeadersFixture::header(const std::string & name, const std::string & value) const noexcept {
 	// Результирующий объект HTTP-заголовка
-	awh::http::headers_t::header_t result;
+	awh::proto::http::headers_t::header_t result;
 	// Заполняем название и значение заголовка через фабричный метод
 	result.from(name, value);
 	// Выводим сформированный заголовок

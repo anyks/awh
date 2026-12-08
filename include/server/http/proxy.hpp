@@ -404,7 +404,7 @@ namespace awh {
 					// Идентификатор DNS-резолвера
 					unit::dns_t::id_t did;
 					// Контекст обмена текущего запроса
-					http::proxy::server_t::ctx_t ctx;
+					awh::proto::http::proxy::server_t::ctx_t ctx;
 					// Трейлеры ответа вышестоящего прокси в проводном представлении
 					string trailers;
 					// Исполнитель переговоров со звеньями цепочки вышестоящих прокси
@@ -414,7 +414,7 @@ namespace awh {
 					// Объект DNS-резолвера соединения через вышестоящий прокси
 					unique_ptr <unit::dns_t> resolver;
 					// Протокольный модуль обслуживания запроса
-					unique_ptr <http::proxy::server_t> module;
+					unique_ptr <awh::proto::http::proxy::server_t> module;
 					/**
 					 * \~russian
 					 * @brief Конструктор
@@ -612,14 +612,14 @@ namespace awh {
 				event::protocol_t _targetProtocol;
 			private:
 				// Хеш-функция схем Digest/HMAC
-				http::auth_t::hash_t _hash;
+				awh::proto::http::auth_t::hash_t _hash;
 				// Режим строгости проверки учётных данных
-				http::auth_t::mode_t _mode;
+				awh::proto::http::auth_t::mode_t _mode;
 				// Схема авторизации клиентов на прокси (NONE — открытый прокси)
-				http::auth_t::type_t _scheme;
+				awh::proto::http::auth_t::type_t _scheme;
 			private:
 				// Лимиты безопасности парсеров протокольных модулей
-				http::parser_http_t::limits_t _limits;
+				awh::proto::http::parser_http_t::limits_t _limits;
 			private:
 				// Область авторизации (realm) вызова 407
 				string _realm;
@@ -2155,7 +2155,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void mode(const http::auth_t::mode_t mode) noexcept;
+				void mode(const awh::proto::http::auth_t::mode_t mode) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод установки пользовательской страницы ошибки
@@ -2179,7 +2179,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void limits(const http::parser_http_t::limits_t & limits) noexcept;
+				void limits(const awh::proto::http::parser_http_t::limits_t & limits) noexcept;
 			public:
 				/**
 				 * \~russian
@@ -2279,7 +2279,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void scheme(const http::auth_t::type_t type, const http::auth_t::hash_t hash = http::auth_t::hash_t::MD5) noexcept;
+				void scheme(const awh::proto::http::auth_t::type_t type, const awh::proto::http::auth_t::hash_t hash = awh::proto::http::auth_t::hash_t::MD5) noexcept;
 			public:
 				/**
 				 * \~russian

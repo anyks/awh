@@ -212,35 +212,35 @@ namespace {
 	 * @return     контейнер заголовков запроса
 	 *
 	 */
-	static awh::http::headers_t __awh_make_headers__(const std::string & wire, std::string & body) noexcept {
+	static awh::proto::http::headers_t __awh_make_headers__(const std::string & wire, std::string & body) noexcept {
 		// Очищаем тело разобранного запроса
 		body.clear();
 		// Поля заголовков разобранного запроса
 		std::vector <std::pair <std::string, std::string>> fields;
 		// Провайдер разобранного запроса
-		std::unique_ptr <awh::http::provider_t> provider;
+		std::unique_ptr <awh::proto::http::provider_t> provider;
 		// Парсер проводного запроса HTTP/1.1
-		awh::http::parser_http_t request(awh::http::direct_t::REQUEST);
+		awh::proto::http::parser_http_t request(awh::proto::http::direct_t::REQUEST);
 		// Устанавливаем протокол соединения с прокси
-		request.proto(awh::http::proto_t::PROXY1);
+		request.proto(awh::proto::http::proto_t::PROXY1);
 		// Подписываем готовность провайдера запроса
-		request.on(awh::http::parser_http_t::provider_callback_t([&provider](const uint32_t, const awh::http::provider_t * item, const bool) noexcept -> bool {
+		request.on(awh::proto::http::parser_http_t::provider_callback_t([&provider](const uint32_t, const awh::proto::http::provider_t * item, const bool) noexcept -> bool {
 			// Сохраняем копию провайдера запроса
 			provider = item->clone();
 			// Продолжаем разбор
 			return true;
 		}));
 		// Подписываем получение полей заголовков запроса
-		request.on(awh::http::parser_http_t::header_callback_t([&fields](const uint32_t, const std::string_view name, const std::string_view value, const awh::http::parser_t::part_t part) noexcept -> bool {
+		request.on(awh::proto::http::parser_http_t::header_callback_t([&fields](const uint32_t, const std::string_view name, const std::string_view value, const awh::proto::http::parser_t::part_t part) noexcept -> bool {
 			// Если поле относится к заголовкам запроса
-			if(part == awh::http::parser_t::part_t::HEADERS)
+			if(part == awh::proto::http::parser_t::part_t::HEADERS)
 				// Сохраняем очередное поле заголовка
 				fields.emplace_back(std::string(name), std::string(value));
 			// Продолжаем разбор
 			return true;
 		}));
 		// Подписываем получение тела запроса
-		request.on(awh::http::parser_http_t::data_callback_t([&body](const uint32_t, const void * data, const size_t size, const bool) noexcept -> bool {
+		request.on(awh::proto::http::parser_http_t::data_callback_t([&body](const uint32_t, const void * data, const size_t size, const bool) noexcept -> bool {
 			// Дописываем порцию тела запроса
 			body.append(reinterpret_cast <const char *> (data), size);
 			// Продолжаем разбор
@@ -249,7 +249,7 @@ namespace {
 		// Разбираем проводной запрос
 		request.parse(wire.data(), wire.size());
 		// Контейнер заголовков потокового запроса
-		awh::http::headers_t headers(std::move(provider));
+		awh::proto::http::headers_t headers(std::move(provider));
 		/**
 		 * Переносим поля заголовков в контейнер
 		 */
@@ -375,7 +375,7 @@ TEST_F(ClientFrontsFixture, AbortLiveStreamRetiresIt){
 	// Тело разобранного запроса
 	std::string body = "";
 	// Контейнер заголовков запроса
-	const awh::http::headers_t headers = __awh_make_headers__(REQUEST_WIRE, body);
+	const awh::proto::http::headers_t headers = __awh_make_headers__(REQUEST_WIRE, body);
 	// Открываем поток запроса
 	ASSERT_TRUE(front.request(headers, body));
 	// Идентификатор активного потока
@@ -410,7 +410,7 @@ TEST_F(ClientFrontsFixture, Http2ResetStreamAbortsStream){
 	// Тело разобранного запроса
 	std::string body = "";
 	// Контейнер заголовков запроса
-	const awh::http::headers_t headers = __awh_make_headers__(REQUEST_WIRE, body);
+	const awh::proto::http::headers_t headers = __awh_make_headers__(REQUEST_WIRE, body);
 	// Открываем поток запроса
 	ASSERT_TRUE(front.request(headers, body));
 	// Идентификатор активного потока
@@ -439,7 +439,7 @@ TEST_F(ClientFrontsFixture, Http3AbortLiveStreamRetiresIt){
 	// Тело разобранного запроса
 	std::string body = "";
 	// Контейнер заголовков запроса
-	const awh::http::headers_t headers = __awh_make_headers__(REQUEST_WIRE, body);
+	const awh::proto::http::headers_t headers = __awh_make_headers__(REQUEST_WIRE, body);
 	// Открываем поток запроса
 	ASSERT_TRUE(front.request(headers, body));
 	// Идентификатор активного потока

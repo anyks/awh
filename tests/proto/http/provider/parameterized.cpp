@@ -35,7 +35,7 @@
 /**
  * Подписываемся на пространство имён HTTP-протокола
  */
-using namespace awh::http;
+using namespace awh::proto::http;
 
 /**
  * @brief Структура параметров теста объекта запроса клиента

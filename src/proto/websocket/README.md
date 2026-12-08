@@ -18,7 +18,7 @@
 Кодек работает поверх любого транспорта, отдающего байты либо сообщения:
 
 - **HTTP/1.1** — после ответа `101 Switching Protocols` поток байтов несёт кадры WebSocket.
-  Сборку запроса Upgrade и ответа выполняет `http::Provider`/парсер в режиме `proto_t::WEBSOCKET1`.
+  Сборку запроса Upgrade и ответа выполняет `awh::proto::http::Provider`/парсер в режиме `proto_t::WEBSOCKET1`.
 - **HTTP/2** — кадры идут полезной нагрузкой DATA расширенного CONNECT (RFC 8441),
   режим парсера `proto_t::WEBSOCKET2`, `enableConnectProtocol`.
 - **HTTP/3** — кадры идут полезной нагрузкой DATA расширенного CONNECT (RFC 9220),

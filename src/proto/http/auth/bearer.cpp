@@ -37,7 +37,7 @@ using namespace std;
  * @return результат проверки
  *
  */
-bool awh::http::Bearer::check() noexcept {
+bool awh::proto::http::Bearer::check() noexcept {
 	// На стороне клиента проверка не требуется
 	if(this->_owner == auth_t::owner_t::CLIENT)
 		// Подтверждаем корректность
@@ -56,7 +56,7 @@ bool awh::http::Bearer::check() noexcept {
  * @return       результат разбора
  *
  */
-bool awh::http::Bearer::parse(const string_view header) noexcept {
+bool awh::proto::http::Bearer::parse(const string_view header) noexcept {
 	// Результат работы функции
 	bool result = false;
 	// Если заголовок передан
@@ -112,7 +112,7 @@ bool awh::http::Bearer::parse(const string_view header) noexcept {
  * @return     значение заголовка авторизации
  *
  */
-string awh::http::Bearer::header(const bool full) noexcept {
+string awh::proto::http::Bearer::header(const bool full) noexcept {
 	// Результат работы функции
 	string result = "";
 	/**
@@ -174,10 +174,10 @@ string awh::http::Bearer::header(const bool full) noexcept {
  * @param crypto объект криптографии
  *
  */
-awh::http::Bearer::Bearer(const auth_t::owner_t owner, auth_t::params_t & params, const crypto_t * crypto) noexcept :
+awh::proto::http::Bearer::Bearer(const auth_t::owner_t owner, auth_t::params_t & params, const crypto_t * crypto) noexcept :
  auth_t::scheme_t(owner, params, crypto) {}
 /**
  * @brief Деструктор
  *
  */
-awh::http::Bearer::~Bearer() noexcept {}
+awh::proto::http::Bearer::~Bearer() noexcept {}

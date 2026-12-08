@@ -599,7 +599,7 @@ void awh::server::HttpProxy::Http3::stream(const uint64_t sid, const string & da
 	// Если соединение завершено ошибкой — закрываем соединение QUIC
 	if(this->_failed || this->_parser->isClosed())
 		// Завершаем соединение QUIC с внутренней ошибкой HTTP/3
-		this->_server.close(this->_eid, static_cast <uint64_t> (http::parser_http3_t::error_t::H3_INTERNAL_ERROR), "");
+		this->_server.close(this->_eid, static_cast <uint64_t> (awh::proto::http::parser_http3_t::error_t::H3_INTERNAL_ERROR), "");
 }
 /**
  * @brief Метод маршрутизации полезной нагрузки UDP
@@ -639,7 +639,7 @@ bool awh::server::HttpProxy::Http3::reset(const uint32_t sid) noexcept {
 	// Идентификатор потока QUIC для сброса
 	const uint64_t qsid = stream->qsid;
 	// Сбрасываем поток QUIC без закрытия соединения
-	if(!this->_server.reset(this->_eid, qsid, static_cast <uint64_t> (http::parser_http3_t::error_t::H3_INTERNAL_ERROR)))
+	if(!this->_server.reset(this->_eid, qsid, static_cast <uint64_t> (awh::proto::http::parser_http3_t::error_t::H3_INTERNAL_ERROR)))
 		// Возвращаем отрицательный результат
 		return false;
 	// Откладываем разрушение состояния потока
@@ -681,11 +681,11 @@ bool awh::server::HttpProxy::Http3::flush(const uint32_t sid) noexcept {
 		// Ищем проводный буфер потока QUIC
 		auto wire = this->_wire.find(stream->qsid);
 		// Если транспорт не принял прежние кадры — новые кадры собирать рано
-		if((wire != this->_wire.end()) && (wire->second.size() >= static_cast <size_t> (http::parser_http3_t::SEND_HIGH_WATER)))
+		if((wire != this->_wire.end()) && (wire->second.size() >= static_cast <size_t> (awh::proto::http::parser_http3_t::SEND_HIGH_WATER)))
 			// Прекращаем выдачу до сигнала готовности транспорта
 			break;
 		// Размер очередной порции данных с учётом верхнего порога парсера
-		const size_t chunk = ::min(stream->dataQueue.size(), static_cast <size_t> (http::parser_http3_t::SEND_HIGH_WATER));
+		const size_t chunk = ::min(stream->dataQueue.size(), static_cast <size_t> (awh::proto::http::parser_http3_t::SEND_HIGH_WATER));
 		// Признак финальной порции данных потока
 		const bool last = (stream->state.end && (chunk == stream->dataQueue.size()));
 		// Число октетов, принятых парсером в кадры DATA
@@ -731,7 +731,7 @@ bool awh::server::HttpProxy::Http3::flush(const uint32_t sid) noexcept {
 		stream->state.end = false; stream->state.reset = false;
 	}
 	// Если очередь выросла выше верхнего порога — приостанавливаем исходящий источник
-	if((stream->dataQueue.size() >= static_cast <size_t> (http::parser_http3_t::SEND_HIGH_WATER)) && !stream->paused){
+	if((stream->dataQueue.size() >= static_cast <size_t> (awh::proto::http::parser_http3_t::SEND_HIGH_WATER)) && !stream->paused){
 		// Если соединение цели идёт через вышестоящий прокси — приостанавливаем его клиента
 		if(state.upstream != nullptr)
 			// Приостанавливаем клиента вышестоящего прокси
@@ -741,7 +741,7 @@ bool awh::server::HttpProxy::Http3::flush(const uint32_t sid) noexcept {
 			// Приостанавливаем прямой исходящий клиент
 			stream->paused = this->_server._client.pause(state.eid);
 	// Если очередь опустилась ниже нижнего порога — возобновляем ранее приостановленный источник
-	} else if(stream->paused && (stream->dataQueue.size() <= static_cast <size_t> (http::parser_http3_t::SEND_LOW_WATER))) {
+	} else if(stream->paused && (stream->dataQueue.size() <= static_cast <size_t> (awh::proto::http::parser_http3_t::SEND_LOW_WATER))) {
 		// Если соединение цели идёт через вышестоящий прокси — возобновляем его клиента
 		if(state.upstream != nullptr)
 			// Возобновляем клиента вышестоящего прокси
@@ -876,22 +876,22 @@ bool awh::server::HttpProxy::Http3::streamHead(peer_t & peer, const uint32_t sid
 	// Код состояния потокового ответа
 	uint16_t code = 0;
 	// Поля заголовков потокового ответа HTTP/3
-	vector <http::h3::qpack::field_t> fields;
+	vector <awh::proto::http::h3::qpack::field_t> fields;
 	// Парсер проводного ответа HTTP/1.x
-	http::parser_http_t response(http::direct_t::RESPONSE);
+	awh::proto::http::parser_http_t response(awh::proto::http::direct_t::RESPONSE);
 	// Регистрируем извлечение кода состояния из провайдера ответа
-	response.on(http::parser_http_t::provider_callback_t([&code](const uint32_t, const http::provider_t * provider, const bool) noexcept -> bool {
+	response.on(awh::proto::http::parser_http_t::provider_callback_t([&code](const uint32_t, const awh::proto::http::provider_t * provider, const bool) noexcept -> bool {
 		// Если получен провайдер финальных заголовков ответа
-		if((provider != nullptr) && (provider->direct == http::direct_t::RESPONSE))
+		if((provider != nullptr) && (provider->direct == awh::proto::http::direct_t::RESPONSE))
 			// Запоминаем код состояния ответа
-			code = static_cast <const http::response_t *> (provider)->code;
+			code = static_cast <const awh::proto::http::response_t *> (provider)->code;
 		// Продолжаем разбор
 		return true;
 	}));
 	// Регистрируем перенос обычных заголовков ответа в HTTP/3
-	response.on(http::parser_http_t::header_callback_t([&fields](const uint32_t, const string_view name, const string_view value, const http::parser_t::part_t part) noexcept -> bool {
+	response.on(awh::proto::http::parser_http_t::header_callback_t([&fields](const uint32_t, const string_view name, const string_view value, const awh::proto::http::parser_t::part_t part) noexcept -> bool {
 		// Если заголовок не трейлер и не относится к служебным полям соединения — переносим его
-		if((part != http::parser_t::part_t::TRAILER) && !::__awh_forbidden_http3_header__(name))
+		if((part != awh::proto::http::parser_t::part_t::TRAILER) && !::__awh_forbidden_http3_header__(name))
 			// Дописываем поле в набор заголовков HTTP/3
 			fields.emplace_back(::__awh_lower_http3_header__(name), string(value));
 		// Продолжаем разбор
@@ -906,7 +906,7 @@ bool awh::server::HttpProxy::Http3::streamHead(peer_t & peer, const uint32_t sid
 		// Возвращаем отрицательный результат
 		return false;
 	// Дописываем псевдо-заголовок статуса перед обычными полями
-	fields.insert(fields.begin(), http::h3::qpack::field_t(":status", ::to_string(code)));
+	fields.insert(fields.begin(), awh::proto::http::h3::qpack::field_t(":status", ::to_string(code)));
 	// Помечаем ответ HEADERS выданным
 	stream->answered = true;
 	// Отправляем заголовки ответа кадром HEADERS без завершения потока
@@ -965,29 +965,29 @@ bool awh::server::HttpProxy::Http3::answer(peer_t &, const bool dropPeer, const 
 	// Код состояния проводного ответа
 	uint16_t code = 0;
 	// Поля заголовков ответа HTTP/3
-	vector <http::h3::qpack::field_t> fields;
+	vector <awh::proto::http::h3::qpack::field_t> fields;
 	// Парсер проводного ответа HTTP/1.x
-	http::parser_http_t response(http::direct_t::RESPONSE);
+	awh::proto::http::parser_http_t response(awh::proto::http::direct_t::RESPONSE);
 	// Регистрируем извлечение кода состояния из провайдера ответа
-	response.on(http::parser_http_t::provider_callback_t([&code](const uint32_t, const http::provider_t * provider, const bool) noexcept -> bool {
+	response.on(awh::proto::http::parser_http_t::provider_callback_t([&code](const uint32_t, const awh::proto::http::provider_t * provider, const bool) noexcept -> bool {
 		// Если получен провайдер финальных заголовков ответа
-		if((provider != nullptr) && (provider->direct == http::direct_t::RESPONSE))
+		if((provider != nullptr) && (provider->direct == awh::proto::http::direct_t::RESPONSE))
 			// Запоминаем код состояния ответа
-			code = static_cast <const http::response_t *> (provider)->code;
+			code = static_cast <const awh::proto::http::response_t *> (provider)->code;
 		// Продолжаем разбор
 		return true;
 	}));
 	// Регистрируем перенос обычных заголовков ответа в HTTP/3
-	response.on(http::parser_http_t::header_callback_t([&fields](const uint32_t, const string_view name, const string_view value, const http::parser_t::part_t part) noexcept -> bool {
+	response.on(awh::proto::http::parser_http_t::header_callback_t([&fields](const uint32_t, const string_view name, const string_view value, const awh::proto::http::parser_t::part_t part) noexcept -> bool {
 		// Если заголовок не трейлер и не относится к служебным полям соединения — переносим его
-		if((part != http::parser_t::part_t::TRAILER) && !::__awh_forbidden_http3_header__(name))
+		if((part != awh::proto::http::parser_t::part_t::TRAILER) && !::__awh_forbidden_http3_header__(name))
 			// Дописываем поле в набор заголовков HTTP/3
 			fields.emplace_back(::__awh_lower_http3_header__(name), string(value));
 		// Продолжаем разбор
 		return true;
 	}));
 	// Регистрируем накопление тела проводного ответа
-	response.on(http::parser_http_t::data_callback_t([&body](const uint32_t, const void * data, const size_t length, const bool) noexcept -> bool {
+	response.on(awh::proto::http::parser_http_t::data_callback_t([&body](const uint32_t, const void * data, const size_t length, const bool) noexcept -> bool {
 		// Накапливаем очередной фрагмент тела ответа
 		body.append(reinterpret_cast <const char *> (data), length);
 		// Продолжаем разбор
@@ -1002,9 +1002,9 @@ bool awh::server::HttpProxy::Http3::answer(peer_t &, const bool dropPeer, const 
 		// Устанавливаем код недоступности шлюза
 		code = 502;
 	// Дописываем псевдо-заголовок статуса перед обычными полями
-	fields.insert(fields.begin(), http::h3::qpack::field_t(":status", ::to_string(code)));
+	fields.insert(fields.begin(), awh::proto::http::h3::qpack::field_t(":status", ::to_string(code)));
 	// Признак установленного туннеля поверх потока HTTP/3
-	const bool tunnel = ((state.ctx.mode == http::proxy::server_t::mode_t::TUNNEL) && (state.ctx.state == http::proxy::server_t::state_t::COMPLETED));
+	const bool tunnel = ((state.ctx.mode == awh::proto::http::proxy::server_t::mode_t::TUNNEL) && (state.ctx.state == awh::proto::http::proxy::server_t::state_t::COMPLETED));
 	// Помечаем ответ HEADERS выданным
 	stream->answered = true;
 	// Запоминаем туннельный режим потока
@@ -1106,9 +1106,9 @@ awh::server::HttpProxy::Http3::Http3(http_proxy_t & server, const event::id_t ei
 	// Помечаем соединение как работающее по HTTP/3
 	this->_active = true;
 	// Создаём парсер HTTP/3 в роли сервера
-	this->_parser = make_unique <http::parser_http3_t> (http::direct_t::REQUEST);
+	this->_parser = make_unique <awh::proto::http::parser_http3_t> (awh::proto::http::direct_t::REQUEST);
 	// Создаём собственные параметры SETTINGS соединения
-	http::parser_http3_t::settings_t settings;
+	awh::proto::http::parser_http3_t::settings_t settings;
 	// Разрешаем HTTP/3 Datagram для RFC 9297 и RFC 9298
 	settings.datagram = true;
 	// Разрешаем расширенный CONNECT RFC 9220
@@ -1116,11 +1116,11 @@ awh::server::HttpProxy::Http3::Http3(http_proxy_t & server, const event::id_t ei
 	// Применяем параметры до отправки SETTINGS
 	this->_parser->settings(settings);
 	// Устанавливаем пороги выдачи данных парсера HTTP/3
-	this->_parser->sendWaterMarks(http::parser_http3_t::SEND_HIGH_WATER, http::parser_http3_t::SEND_LOW_WATER);
+	this->_parser->sendWaterMarks(awh::proto::http::parser_http3_t::SEND_HIGH_WATER, awh::proto::http::parser_http3_t::SEND_LOW_WATER);
 	// Устанавливаем пороги буфера отправки потоков QUIC
-	this->_server.sendWaterMarks(this->_eid, http::parser_http3_t::SEND_HIGH_WATER, http::parser_http3_t::SEND_LOW_WATER);
+	this->_server.sendWaterMarks(this->_eid, awh::proto::http::parser_http3_t::SEND_HIGH_WATER, awh::proto::http::parser_http3_t::SEND_LOW_WATER);
 	// Регистрируем открытие однонаправленных потоков QUIC
-	this->_parser->on(http::parser_http3_t::open_callback_t([this]() noexcept -> int64_t {
+	this->_parser->on(awh::proto::http::parser_http3_t::open_callback_t([this]() noexcept -> int64_t {
 		// Открываем однонаправленный поток приложения QUIC
 		const uint64_t sid = this->_server.open(this->_eid, true);
 		// Если поток открыть не удалось — сообщаем парсеру о повторе позже
@@ -1131,7 +1131,7 @@ awh::server::HttpProxy::Http3::Http3(http_proxy_t & server, const event::id_t ei
 		return static_cast <int64_t> (sid);
 	}));
 	// Регистрируем запись исходящих кадров в потоки QUIC
-	this->_parser->on(http::parser_http3_t::write_callback_t([this](const uint64_t sid, const void * buffer, const size_t size, const bool fin) noexcept {
+	this->_parser->on(awh::proto::http::parser_http3_t::write_callback_t([this](const uint64_t sid, const void * buffer, const size_t size, const bool fin) noexcept {
 		// Ищем проводный буфер потока QUIC
 		auto item = this->_wire.find(sid);
 		// Если прежние кадры потока ещё не приняты транспортом — порядок кадров нарушать нельзя
@@ -1166,9 +1166,9 @@ awh::server::HttpProxy::Http3::Http3(http_proxy_t & server, const event::id_t ei
 		}
 	}));
 	// Регистрируем применение SETTINGS удалённой стороны
-	this->_parser->on(http::parser_http3_t::settings_callback_t([]() noexcept {}));
+	this->_parser->on(awh::proto::http::parser_http3_t::settings_callback_t([]() noexcept {}));
 	// Регистрируем открытие нового потока HTTP/3
-	this->_parser->on(http::parser_http3_t::begin_callback_t([this](const uint64_t sid) noexcept -> bool {
+	this->_parser->on(awh::proto::http::parser_http3_t::begin_callback_t([this](const uint64_t sid) noexcept -> bool {
 		// Если достигнут предел параллельных потоков — отвергаем новый поток
 		if(this->_quic.size() >= H3_MAX_STREAMS)
 			// Отвергаем поток
@@ -1197,7 +1197,7 @@ awh::server::HttpProxy::Http3::Http3(http_proxy_t & server, const event::id_t ei
 		return true;
 	}));
 	// Регистрируем перенос полей потока в проводное представление
-	this->_parser->on(http::parser_http3_t::header_callback_t([this](const uint64_t sid, const string_view name, const string_view value, const http::parser_t::part_t part) noexcept -> bool {
+	this->_parser->on(awh::proto::http::parser_http3_t::header_callback_t([this](const uint64_t sid, const string_view name, const string_view value, const awh::proto::http::parser_t::part_t part) noexcept -> bool {
 		// Ищем внутренний идентификатор потока HTTP/3
 		const uint32_t streamId = this->streamId(sid);
 		// Если поток не найден — прекращаем разбор
@@ -1211,7 +1211,7 @@ awh::server::HttpProxy::Http3::Http3(http_proxy_t & server, const event::id_t ei
 			// Отвергаем поток
 			return false;
 		// Трейлеры запроса в текущем фронте не переносятся
-		if(part == http::parser_t::part_t::TRAILER)
+		if(part == awh::proto::http::parser_t::part_t::TRAILER)
 			// Продолжаем разбор
 			return true;
 		// Если получен псевдо-заголовок метода
@@ -1242,7 +1242,7 @@ awh::server::HttpProxy::Http3::Http3(http_proxy_t & server, const event::id_t ei
 		return true;
 	}));
 	// Регистрируем завершение блока полей запроса
-	this->_parser->on(http::parser_http3_t::provider_callback_t([this](const uint64_t sid, const http::provider_t * provider, const bool endStream) noexcept -> bool {
+	this->_parser->on(awh::proto::http::parser_http3_t::provider_callback_t([this](const uint64_t sid, const awh::proto::http::provider_t * provider, const bool endStream) noexcept -> bool {
 		// Провайдер трейлеров не обслуживается
 		if(provider == nullptr)
 			// Продолжаем разбор
@@ -1260,11 +1260,11 @@ awh::server::HttpProxy::Http3::Http3(http_proxy_t & server, const event::id_t ei
 			// Отвергаем поток
 			return false;
 		// Если провайдер запроса получен — уточняем метод, путь и протокол
-		if((provider != nullptr) && (provider->direct == http::direct_t::REQUEST)){
+		if((provider != nullptr) && (provider->direct == awh::proto::http::direct_t::REQUEST)){
 			// Провайдер разобранного запроса HTTP/3
-			const http::request_t * request = static_cast <const http::request_t *> (provider);
+			const awh::proto::http::request_t * request = static_cast <const awh::proto::http::request_t *> (provider);
 			// Уточняем метод запроса по провайдеру
-			stream->method = string(http::methodName(request));
+			stream->method = string(awh::proto::http::methodName(request));
 			// Уточняем путь запроса по провайдеру
 			if(!request->uri.empty())
 				// Запоминаем путь запроса
@@ -1297,7 +1297,7 @@ awh::server::HttpProxy::Http3::Http3(http_proxy_t & server, const event::id_t ei
 		return true;
 	}));
 	// Регистрируем приём DATA-кадров запроса либо туннеля
-	this->_parser->on(http::parser_http3_t::data_callback_t([this](const uint64_t sid, const void * data, const size_t size, const bool endStream) noexcept -> bool {
+	this->_parser->on(awh::proto::http::parser_http3_t::data_callback_t([this](const uint64_t sid, const void * data, const size_t size, const bool endStream) noexcept -> bool {
 		// Ищем внутренний идентификатор потока HTTP/3
 		const uint32_t streamId = this->streamId(sid);
 		// Если поток не найден — прекращаем разбор
@@ -1387,19 +1387,19 @@ awh::server::HttpProxy::Http3::Http3(http_proxy_t & server, const event::id_t ei
 		return true;
 	}));
 	// Регистрируем закрытие потока HTTP/3
-	this->_parser->on(http::parser_http3_t::close_callback_t([this](const uint64_t sid, [[maybe_unused]] const http::parser_http3_t::error_t code) noexcept {
+	this->_parser->on(awh::proto::http::parser_http3_t::close_callback_t([this](const uint64_t sid, [[maybe_unused]] const awh::proto::http::parser_http3_t::error_t code) noexcept {
 		// Откладываем разрушение состояния потока
 		this->retireQuic(sid);
 	}));
 	// Регистрируем ошибку уровня соединения HTTP/3
-	this->_parser->on(http::parser_http3_t::error_callback_t([this](const http::parser_http3_t::error_t code, const string_view message) noexcept {
+	this->_parser->on(awh::proto::http::parser_http3_t::error_callback_t([this](const awh::proto::http::parser_http3_t::error_t code, const string_view message) noexcept {
 		// Запоминаем ошибку уровня соединения
 		this->_failed = true;
 		// Закрываем соединение QUIC с кодом ошибки протокола HTTP/3
 		this->_server.close(this->_eid, static_cast <uint64_t> (code), message);
 	}));
 	// Регистрируем готовность потока принимать данные DATA
-	this->_parser->on(http::parser_http3_t::writable_callback_t([this](const uint64_t sid, [[maybe_unused]] const size_t room) noexcept {
+	this->_parser->on(awh::proto::http::parser_http3_t::writable_callback_t([this](const uint64_t sid, [[maybe_unused]] const size_t room) noexcept {
 		// Ищем внутренний идентификатор потока HTTP/3
 		const uint32_t streamId = this->streamId(sid);
 		// Если поток найден — передаём накопленные данные парсеру
@@ -1408,7 +1408,7 @@ awh::server::HttpProxy::Http3::Http3(http_proxy_t & server, const event::id_t ei
 			this->flush(streamId);
 	}));
 	// Регистрируем обрыв потока HTTP/3 транспортом QUIC
-	this->_parser->on(http::parser_http3_t::abort_callback_t([this](const uint64_t sid, [[maybe_unused]] const http::parser_http3_t::error_t code, [[maybe_unused]] const bool stop) noexcept {
+	this->_parser->on(awh::proto::http::parser_http3_t::abort_callback_t([this](const uint64_t sid, [[maybe_unused]] const awh::proto::http::parser_http3_t::error_t code, [[maybe_unused]] const bool stop) noexcept {
 		// Откладываем разрушение состояния потока
 		this->retireQuic(sid);
 	}));

@@ -38,7 +38,7 @@
 /**
  * Подписываемся на пространство имён HTTP-протокола
  */
-using namespace awh::http;
+using namespace awh::proto::http;
 
 /**
  * @brief Метод проверки разбора простого GET-запроса без тела

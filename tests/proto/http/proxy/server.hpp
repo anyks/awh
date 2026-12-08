@@ -57,7 +57,7 @@ class HttpProxyServerFixture : public testing::Test {
 		 * @return сформированный объект сервера HTTP-прокси
 		 *
 		 */
-		std::unique_ptr <awh::http::proxy::server_t> make() const noexcept;
+		std::unique_ptr <awh::proto::http::proxy::server_t> make() const noexcept;
 		/**
 		 * @brief Метод подачи входящих данных клиента в сервер
 		 *
@@ -67,7 +67,7 @@ class HttpProxyServerFixture : public testing::Test {
 		 * @return       количество потреблённых байтов
 		 *
 		 */
-		size_t feed(awh::http::proxy::server_t & server, awh::http::proxy::server_t::ctx_t & ctx, const std::string & wire) const noexcept;
+		size_t feed(awh::proto::http::proxy::server_t & server, awh::proto::http::proxy::server_t::ctx_t & ctx, const std::string & wire) const noexcept;
 		/**
 		 * @brief Метод извлечения собранного ответа клиенту
 		 *
@@ -76,5 +76,5 @@ class HttpProxyServerFixture : public testing::Test {
 		 * @return       собранный ответ клиенту (пустая строка, если ответ не собран)
 		 *
 		 */
-		std::string answer(awh::http::proxy::server_t & server, awh::http::proxy::server_t::ctx_t & ctx) const noexcept;
+		std::string answer(awh::proto::http::proxy::server_t & server, awh::proto::http::proxy::server_t::ctx_t & ctx) const noexcept;
 };

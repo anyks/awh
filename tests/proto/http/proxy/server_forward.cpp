@@ -37,7 +37,7 @@
 /**
  * Подписываемся на пространство имён HTTP-протокола
  */
-using namespace awh::http;
+using namespace awh::proto::http;
 
 /**
  * Псевдонимы вложенных типов сервера HTTP-прокси

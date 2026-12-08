@@ -530,7 +530,7 @@ namespace awh {
 				// Буфер накопления преамбулы соединения HTTP/2
 				string _preface;
 				// Парсер сессии HTTP/2
-				unique_ptr <http::parser_http2_t> _parser;
+				unique_ptr <awh::proto::http::parser_http2_t> _parser;
 			private:
 				/**
 				 * \~russian
@@ -804,7 +804,7 @@ namespace awh {
 				unordered_map <uint64_t, uint32_t> _quic;
 			private:
 				// Парсер сессии HTTP/3
-				unique_ptr <http::parser_http3_t> _parser;
+				unique_ptr <awh::proto::http::parser_http3_t> _parser;
 			private:
 				/**
 				 * \~russian

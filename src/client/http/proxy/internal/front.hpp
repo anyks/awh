@@ -247,7 +247,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				bool head(stream_t & stream, const http::provider_t * provider, const bool endStream) noexcept;
+				bool head(stream_t & stream, const awh::proto::http::provider_t * provider, const bool endStream) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод передачи тела ответа в модуль HTTP/1.x
@@ -455,7 +455,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				virtual bool request(const http::headers_t & headers, const string & body) noexcept = 0;
+				virtual bool request(const awh::proto::http::headers_t & headers, const string & body) noexcept = 0;
 				/**
 				 * \~russian
 				 * @brief Метод постановки данных потока в очередь
@@ -516,7 +516,7 @@ namespace awh {
 		typedef class http_proxy_t::Http2 : public front_t {
 			private:
 				// Парсер сессии HTTP/2
-				unique_ptr <http::parser_http2_t> _parser;
+				unique_ptr <awh::proto::http::parser_http2_t> _parser;
 			public:
 				/**
 				 * \~russian
@@ -604,7 +604,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				bool request(const http::headers_t & headers, const string & body) noexcept;
+				bool request(const awh::proto::http::headers_t & headers, const string & body) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод постановки данных потока HTTP/2 в очередь
@@ -655,7 +655,7 @@ namespace awh {
 		typedef class http_proxy_t::Http3 : public front_t {
 			private:
 				// Парсер сессии HTTP/3
-				unique_ptr <http::parser_http3_t> _parser;
+				unique_ptr <awh::proto::http::parser_http3_t> _parser;
 			public:
 				/**
 				 * \~russian
@@ -715,7 +715,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				bool request(const http::headers_t & headers, const string & body) noexcept;
+				bool request(const awh::proto::http::headers_t & headers, const string & body) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод разбора данных потока HTTP/3

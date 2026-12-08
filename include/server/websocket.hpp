@@ -94,9 +94,9 @@ namespace awh {
 					// Признак выполненного переключения протокола
 					bool upgraded;
 					// Заголовки запроса переключения протокола
-					http::headers_t fields;
+					awh::proto::http::headers_t fields;
 					// Парсер HTTP/1.1 запроса переключения протокола
-					http::parser_http_t parser;
+					awh::proto::http::parser_http_t parser;
 					// Контекст разбора кадров кодека
 					proto::websocket_t::ctx_t ctx;
 					// Кодек кадров WebSocket серверной стороны
@@ -201,7 +201,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				bool requestPhase(const event::id_t cid, const uint32_t sid, const http::parser_t::phase_t phase, const http::parser_t::part_t part) noexcept;
+				bool requestPhase(const event::id_t cid, const uint32_t sid, const awh::proto::http::parser_t::phase_t phase, const awh::proto::http::parser_t::part_t part) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод обработки заголовка запроса переключения протокола
@@ -225,7 +225,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				bool requestHeader(const event::id_t cid, const uint32_t sid, const string_view name, const string_view value, const http::parser_t::part_t part) noexcept;
+				bool requestHeader(const event::id_t cid, const uint32_t sid, const string_view name, const string_view value, const awh::proto::http::parser_t::part_t part) noexcept;
 			protected:
 				/**
 				 * \~russian

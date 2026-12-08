@@ -901,7 +901,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				http::parser_http_t _parser;
+				awh::proto::http::parser_http_t _parser;
 			private:
 				// Кодек описания устройства UPnP
 				proto::portmap::device_t _device;

@@ -57,9 +57,9 @@ class ParserFixture : public testing::Test {
 			// Собранные трейлеры сообщения
 			std::vector <std::pair <std::string, std::string>> trailers;
 			// Собранные фазовые события (фаза, часть сообщения)
-			std::vector <std::pair <awh::http::parser_t::phase_t, awh::http::parser_t::part_t>> phases;
+			std::vector <std::pair <awh::proto::http::parser_t::phase_t, awh::proto::http::parser_t::part_t>> phases;
 			// Собранные события границ чанков (фаза, размер, расширения)
-			std::vector <std::tuple <awh::http::parser_t::phase_t, uint64_t, std::string>> chunks;
+			std::vector <std::tuple <awh::proto::http::parser_t::phase_t, uint64_t, std::string>> chunks;
 		} events_t;
 	public:
 		/**
@@ -80,7 +80,7 @@ class ParserFixture : public testing::Test {
 		 * @return       сформированный объект парсера
 		 *
 		 */
-		std::unique_ptr <awh::http::parser_http_t> make(const awh::http::direct_t direct) const noexcept;
+		std::unique_ptr <awh::proto::http::parser_http_t> make(const awh::proto::http::direct_t direct) const noexcept;
 		/**
 		 * @brief Метод подписки сборщика событий на все функции обратного вызова парсера
 		 *
@@ -88,5 +88,5 @@ class ParserFixture : public testing::Test {
 		 * @param events объект сборщика событий парсера
 		 *
 		 */
-		void attach(awh::http::parser_http_t & parser, events_t & events) const noexcept;
+		void attach(awh::proto::http::parser_http_t & parser, events_t & events) const noexcept;
 };

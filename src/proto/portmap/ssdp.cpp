@@ -216,7 +216,7 @@ bool awh::proto::portmap::ssdp::parse(const string_view text, response_t & respo
 	 */
 	const bool result = ((text.length() > 5) && (text.compare(0, 5, "HTTP/") == 0));
 	// Создаём объект разбора сообщения договора HTTP
-	http::parser_http_t parser((result ? http::direct_t::RESPONSE : http::direct_t::REQUEST));
+	awh::proto::http::parser_http_t parser((result ? awh::proto::http::direct_t::RESPONSE : awh::proto::http::direct_t::REQUEST));
 	/**
 	 * Устанавливаем обработчик полей заголовка сообщения
 	 *
@@ -224,7 +224,7 @@ bool awh::proto::portmap::ssdp::parse(const string_view text, response_t & respo
 	 *       построен, и заводить под него собственный разбор незачем
 	 *
 	 */
-	parser.on(http::parser_http_t::header_callback_t([&response](const uint32_t, const string_view name, const string_view value, const http::parser_t::part_t) noexcept -> bool {
+	parser.on(awh::proto::http::parser_http_t::header_callback_t([&response](const uint32_t, const string_view name, const string_view value, const awh::proto::http::parser_t::part_t) noexcept -> bool {
 		/**
 		 * Если полем является обозначение искомой службы
 		 *
@@ -319,7 +319,7 @@ bool awh::proto::portmap::ssdp::parse(const string_view text, response_t & respo
 	/**
 	 * Если разбор сообщения выполнить не удалось
 	 */
-	if(parser.error() != http::parser_http_t::error_t::NONE){
+	if(parser.error() != awh::proto::http::parser_http_t::error_t::NONE){
 		// Запоминаем код причины отказа
 		error = error_t::MALFORMED;
 		/**
@@ -375,7 +375,7 @@ bool awh::proto::portmap::ssdp::parse(const string_view text, response_t & respo
 		 *       обнаружено, но искомой службы не имеет либо занято
 		 *
 		 */
-		if(static_cast <const http::response_t *> (parser.message().provider.get())->code != 200){
+		if(static_cast <const awh::proto::http::response_t *> (parser.message().provider.get())->code != 200){
 			// Запоминаем код причины отказа
 			error = error_t::BAD_STATUS;
 			/**
@@ -402,11 +402,11 @@ bool awh::proto::portmap::ssdp::parse(const string_view text, response_t & respo
 		/**
 		 * Определяем действие разобранного запроса
 		 */
-		switch(static_cast <uint8_t> (static_cast <const http::request_t *> (parser.message().provider.get())->method)){
+		switch(static_cast <uint8_t> (static_cast <const awh::proto::http::request_t *> (parser.message().provider.get())->method)){
 			/**
 			 * Если запрос является оповещением устройства
 			 */
-			case static_cast <uint8_t> (http::method_t::NOTIFY):
+			case static_cast <uint8_t> (awh::proto::http::method_t::NOTIFY):
 				// Запоминаем вид полученного сообщения
 				response.kind = kind_t::NOTIFY;
 			break;
@@ -418,7 +418,7 @@ bool awh::proto::portmap::ssdp::parse(const string_view text, response_t & respo
 			 *       не является
 			 *
 			 */
-			case static_cast <uint8_t> (http::method_t::MSEARCH):
+			case static_cast <uint8_t> (awh::proto::http::method_t::MSEARCH):
 				// Запоминаем вид полученного сообщения
 				response.kind = kind_t::SEARCH;
 			break;

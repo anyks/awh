@@ -40,7 +40,7 @@
 #include <sys/fmk.hpp>
 
 using namespace awh;
-using namespace awh::http;
+using namespace awh::proto::http;
 
 /**
  * @brief Структура сверяемого заголовка

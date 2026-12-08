@@ -54,7 +54,7 @@ namespace sample {
 			 * @return          код выхода из приложения
 			 *
 			 */
-			int32_t run(const http::version_t version, const http::proxy::client_t::mode_t mode, const bool targetTLS, const int32_t argc, char ** argv) noexcept;
+			int32_t run(const awh::proto::http::version_t version, const awh::proto::http::proxy::client_t::mode_t mode, const bool targetTLS, const int32_t argc, char ** argv) noexcept;
 		};
 	};
 };

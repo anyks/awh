@@ -46,7 +46,7 @@ using namespace std::placeholders;
  *
  */
 awh::server::Websocket::Peer::Peer() noexcept :
- upgraded(false), parser(http::direct_t::REQUEST) {}
+ upgraded(false), parser(awh::proto::http::direct_t::REQUEST) {}
 
 /**
  * @brief Метод выполнения переключения протокола на WebSocket
@@ -252,7 +252,7 @@ bool awh::server::Websocket::sendFrame(const event::id_t cid, const proto::webso
  * @return      результат обработки фазы
  *
  */
-bool awh::server::Websocket::requestPhase(const event::id_t cid, const uint32_t sid, const http::parser_t::phase_t phase, const http::parser_t::part_t part) noexcept {
+bool awh::server::Websocket::requestPhase(const event::id_t cid, const uint32_t sid, const awh::proto::http::parser_t::phase_t phase, const awh::proto::http::parser_t::part_t part) noexcept {
 	// Результат работы функции
 	bool result = false;
 	/**
@@ -297,7 +297,7 @@ bool awh::server::Websocket::requestPhase(const event::id_t cid, const uint32_t 
  * @return      результат обработки заголовка
  *
  */
-bool awh::server::Websocket::requestHeader(const event::id_t cid, const uint32_t sid, const string_view name, const string_view value, const http::parser_t::part_t part) noexcept {
+bool awh::server::Websocket::requestHeader(const event::id_t cid, const uint32_t sid, const string_view name, const string_view value, const awh::proto::http::parser_t::part_t part) noexcept {
 	// Результат работы функции
 	bool result = false;
 	/**
@@ -307,9 +307,9 @@ bool awh::server::Websocket::requestHeader(const event::id_t cid, const uint32_t
 		// Ищем состояние соединения по идентификатору
 		auto entry = this->_peers.find(cid);
 		// Если соединение найдено и заголовок относится к шапке запроса
-		if((result = (entry != this->_peers.end()) && (part == http::parser_t::part_t::HEADERS)))
+		if((result = (entry != this->_peers.end()) && (part == awh::proto::http::parser_t::part_t::HEADERS)))
 			// Запоминаем заголовок запроса переключения протокола
-			entry->second.fields.emplace(string(name), string(value), http::headers_t::mode_t::APPEND);
+			entry->second.fields.emplace(string(name), string(value), awh::proto::http::headers_t::mode_t::APPEND);
 	/**
 	 * Если возникает ошибка
 	 */
@@ -354,7 +354,7 @@ void awh::server::Websocket::accept(const event::id_t eid, const event::id_t cid
 				// Устанавливаем опции события соединения
 				this->_unit->server.setOptions(cid, event::options::NO_SIGILL | event::options::NO_SIGPIPE | event::options::REUSE_ADDR | event::options::REUSE_PORT | event::options::NO_IO_BLOCK | event::options::CLOSE_ON_EXEC | event::options::TCP_NO_DELAY);
 				// Устанавливаем режим строгого кадрирования переключения протокола
-				ret.first->second.parser.proto(http::proto_t::WEBSOCKET1);
+				ret.first->second.parser.proto(awh::proto::http::proto_t::WEBSOCKET1);
 				// Устанавливаем кодеку объект криптографии фасада
 				ret.first->second.codec.crypto(&this->_crypto);
 				// Передаём кодеку поддерживаемые подпротоколы
@@ -362,9 +362,9 @@ void awh::server::Websocket::accept(const event::id_t eid, const event::id_t cid
 				// Устанавливаем потоковое кадрирование транспорта TCP
 				ret.first->second.ctx.framing = proto::websocket_t::framing_t::STREAM;
 				// Подписываем парсер на обработку фаз разбора запроса
-				ret.first->second.parser.on(http::parser_http_t::phase_callback_t(std::bind(&server::websocket_t::requestPhase, this, cid, _1, _2, _3)));
+				ret.first->second.parser.on(awh::proto::http::parser_http_t::phase_callback_t(std::bind(&server::websocket_t::requestPhase, this, cid, _1, _2, _3)));
 				// Подписываем парсер на обработку заголовков запроса
-				ret.first->second.parser.on(http::parser_http_t::header_callback_t(std::bind(&server::websocket_t::requestHeader, this, cid, _1, _2, _3, _4)));
+				ret.first->second.parser.on(awh::proto::http::parser_http_t::header_callback_t(std::bind(&server::websocket_t::requestHeader, this, cid, _1, _2, _3, _4)));
 			}
 		}
 	/**
@@ -449,7 +449,7 @@ void awh::server::Websocket::read(const event::id_t eid, const uint8_t * buffer,
 				// Кормим парсер HTTP запросом переключения протокола
 				const size_t consumed = entry->second.parser.parse(buffer, size);
 				// Если запрос переключения протокола разобран целиком
-				if(entry->second.parser.status() == http::parser_t::status_t::COMPLETE){
+				if(entry->second.parser.status() == awh::proto::http::parser_t::status_t::COMPLETE){
 					// Переключаем протокол соединения на WebSocket
 					this->upgrade(eid, entry->second);
 					// Если переключение выполнено и за запросом остались октеты кадров

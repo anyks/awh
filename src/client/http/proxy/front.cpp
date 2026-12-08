@@ -57,12 +57,12 @@ void awh::client::HttpProxy::Front::service() noexcept {
 	this->_retired.clear();
 	// Если очередь FORWARD пуста, повторное подключение не требуется
 	if((this->_owner._params.type == event::type_t::STREAM) &&
-	   (this->_owner._ctx.state == http::proxy::client_t::state_t::NONE) &&
-	   (this->_owner._ctx.mode == http::proxy::client_t::mode_t::FORWARD))
+	   (this->_owner._ctx.state == awh::proto::http::proxy::client_t::state_t::NONE) &&
+	   (this->_owner._ctx.mode == awh::proto::http::proxy::client_t::mode_t::FORWARD))
 		// Отключаем переподключение после завершения очереди
 		this->_owner._unit->client.setOption(this->_owner._id.eid, event::options::AUTO_RECONNECT, false);
 	// Если накоплен следующий запрос или требуется повторная авторизация
-	if(this->_resume && ((this->_owner._ctx.state == http::proxy::client_t::state_t::REQUEST) || (this->_owner._ctx.state == http::proxy::client_t::state_t::AUTH))){
+	if(this->_resume && ((this->_owner._ctx.state == awh::proto::http::proxy::client_t::state_t::REQUEST) || (this->_owner._ctx.state == awh::proto::http::proxy::client_t::state_t::AUTH))){
 		// Сбрасываем признак отправки следующего запроса
 		this->_resume = false;
 		// Отправляем следующий запрос
@@ -216,13 +216,13 @@ bool awh::client::HttpProxy::Front::forbidden(const string_view name) noexcept {
  * @return          результат обработки головы
  *
  */
-bool awh::client::HttpProxy::Front::head(stream_t & stream, const http::provider_t * provider, const bool endStream) noexcept {
+bool awh::client::HttpProxy::Front::head(stream_t & stream, const awh::proto::http::provider_t * provider, const bool endStream) noexcept {
 	// Если провайдер не является ответом
-	if(provider->direct != http::direct_t::RESPONSE)
+	if(provider->direct != awh::proto::http::direct_t::RESPONSE)
 		// Продолжаем разбор
 		return true;
 	// Получаем ответ прокси
-	const http::response_t & response = * static_cast <const http::response_t *> (provider);
+	const awh::proto::http::response_t & response = * static_cast <const awh::proto::http::response_t *> (provider);
 	// Ответы informational не передаются прикладному HTTP/1-модулю
 	if((response.code >= 100) && (response.code < 200)){
 		// Очищаем поля информационного ответа
@@ -237,7 +237,7 @@ bool awh::client::HttpProxy::Front::head(stream_t & stream, const http::provider
 	// Формируем стартовую строку HTTP/1.1
 	string wire = fmk::format("HTTP/1.1 %u %s\r\n", response.code, message.c_str());
 	// Признак туннеля CONNECT
-	stream.tunnel = ((this->_owner._ctx.mode == http::proxy::client_t::mode_t::TUNNEL) && (response.code >= 200) && (response.code < 300));
+	stream.tunnel = ((this->_owner._ctx.mode == awh::proto::http::proxy::client_t::mode_t::TUNNEL) && (response.code >= 200) && (response.code < 300));
 	// Признак ответа без тела
 	const bool empty = (response.code == 204) || (response.code == 205) || (response.code == 304) || stream.head;
 	// Запоминаем признак ответа без тела
@@ -316,8 +316,8 @@ void awh::client::HttpProxy::Front::data(stream_t & stream, const void * data, c
  */
 bool awh::client::HttpProxy::Front::send() noexcept {
 	// Если туннель уже установлен либо активный поток ещё не завершён
-	if((this->_owner._ctx.state == http::proxy::client_t::state_t::HANDSHAKE) ||
-	   (this->_owner._ctx.state == http::proxy::client_t::state_t::COMPLETED) || this->pending())
+	if((this->_owner._ctx.state == awh::proto::http::proxy::client_t::state_t::HANDSHAKE) ||
+	   (this->_owner._ctx.state == awh::proto::http::proxy::client_t::state_t::COMPLETED) || this->pending())
 		// Новый запрос отправлять нельзя
 		return false;
 	// Разрушаем состояния потоков предыдущего ответа
@@ -333,33 +333,33 @@ bool awh::client::HttpProxy::Front::send() noexcept {
 		// Возвращаем отрицательный результат
 		return false;
 	// Парсер проводного запроса HTTP/1.1
-	http::parser_http_t request(http::direct_t::REQUEST);
+	awh::proto::http::parser_http_t request(awh::proto::http::direct_t::REQUEST);
 	// Устанавливаем протокол соединения с прокси
-	request.proto(http::proto_t::PROXY1);
+	request.proto(awh::proto::http::proto_t::PROXY1);
 	// Тело разобранного запроса
 	string body = "";
 	// Поля заголовков разобранного запроса
 	vector <pair <string, string>> fields;
 	// Провайдер разобранного запроса
-	unique_ptr <http::provider_t> provider;
+	unique_ptr <awh::proto::http::provider_t> provider;
 	// Подписываем готовность провайдера запроса
-	request.on(http::parser_http_t::provider_callback_t([&provider](const uint32_t, const http::provider_t * item, const bool) noexcept -> bool {
+	request.on(awh::proto::http::parser_http_t::provider_callback_t([&provider](const uint32_t, const awh::proto::http::provider_t * item, const bool) noexcept -> bool {
 		// Сохраняем копию провайдера
 		provider = item->clone();
 		// Продолжаем разбор
 		return true;
 	}));
 	// Подписываем получение полей заголовков
-	request.on(http::parser_http_t::header_callback_t([&fields](const uint32_t, const string_view name, const string_view value, const http::parser_t::part_t part) noexcept -> bool {
+	request.on(awh::proto::http::parser_http_t::header_callback_t([&fields](const uint32_t, const string_view name, const string_view value, const awh::proto::http::parser_t::part_t part) noexcept -> bool {
 		// Дописываем поля заголовков запроса
-		if(part == http::parser_t::part_t::HEADERS)
+		if(part == awh::proto::http::parser_t::part_t::HEADERS)
 			// Сохраняем очередное поле
 			fields.emplace_back(string(name), string(value));
 		// Продолжаем разбор
 		return true;
 	}));
 	// Подписываем получение тела запроса
-	request.on(http::parser_http_t::data_callback_t([&body](const uint32_t, const void * data, const size_t length, const bool) noexcept -> bool {
+	request.on(awh::proto::http::parser_http_t::data_callback_t([&body](const uint32_t, const void * data, const size_t length, const bool) noexcept -> bool {
 		// Дописываем порцию тела запроса
 		body.append(reinterpret_cast <const char *> (data), length);
 		// Продолжаем разбор
@@ -368,11 +368,11 @@ bool awh::client::HttpProxy::Front::send() noexcept {
 	// Разбираем сформированный запрос
 	request.parse(buffer, size);
 	// Если провайдер не получен
-	if((provider == nullptr) || (provider->direct != http::direct_t::REQUEST))
+	if((provider == nullptr) || (provider->direct != awh::proto::http::direct_t::REQUEST))
 		// Возвращаем отрицательный результат
 		return false;
 	// Контейнер заголовков потокового запроса
-	http::headers_t headers(::move(provider));
+	awh::proto::http::headers_t headers(::move(provider));
 	/**
 	 * Переносим обычные поля заголовков в контейнер
 	 */

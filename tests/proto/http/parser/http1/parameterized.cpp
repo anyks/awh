@@ -39,7 +39,7 @@
 /**
  * Подписываемся на пространство имён HTTP-протокола
  */
-using namespace awh::http;
+using namespace awh::proto::http;
 
 /**
  * @brief Класс фикстуры теста инкрементального разбора при разных размерах фрагментов
@@ -210,7 +210,7 @@ struct ErrorTestParameter {
 	// Направление трафика (запрос/ответ)
 	direct_t direct;
 	// Ожидаемый код ошибки разбора
-	awh::http::parser_http_t::error_t error;
+	awh::proto::http::parser_http_t::error_t error;
 };
 
 /**

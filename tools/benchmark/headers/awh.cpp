@@ -41,13 +41,13 @@ namespace {
 	 * @param headers наполняемый контейнер заголовков
 	 *
 	 */
-	static void fill(awh::http::headers_t & headers) noexcept {
+	static void fill(awh::proto::http::headers_t & headers) noexcept {
 		/**
 		 * Проходим по всем полям образца
 		 */
 		for(size_t i = 0; i < scenarios::FIELDS; i++)
 			// Добавляем очередное поле образца, сохраняя одноимённые
-			headers.emplace(scenarios::NAMES[i], scenarios::VALUES[i], awh::http::headers_t::mode_t::APPEND);
+			headers.emplace(scenarios::NAMES[i], scenarios::VALUES[i], awh::proto::http::headers_t::mode_t::APPEND);
 	}
 };
 
@@ -72,7 +72,7 @@ int32_t main(int32_t argc, char ** argv) noexcept {
 	// Выполняем сценарий наполнения контейнера полями запроса
 	driver::execute("headers/build/request", "наборов/с", scenarios::ROUNDS, mask, []([[maybe_unused]] const size_t index) noexcept -> uint64_t {
 		// Создаём контейнер заголовков
-		awh::http::headers_t headers(awh::http::proto_t::HTTP1);
+		awh::proto::http::headers_t headers(awh::proto::http::proto_t::HTTP1);
 		// Наполняем контейнер полями образца
 		::fill(headers);
 		// Выводим итог наполнения контейнера
@@ -83,7 +83,7 @@ int32_t main(int32_t argc, char ** argv) noexcept {
 	 */
 	{
 		// Создаём контейнер заголовков сценария
-		static awh::http::headers_t headers(awh::http::proto_t::HTTP1);
+		static awh::proto::http::headers_t headers(awh::proto::http::proto_t::HTTP1);
 		// Наполняем контейнер полями образца
 		::fill(headers);
 		// Выполняем сценарий поиска поля по названию
@@ -97,9 +97,9 @@ int32_t main(int32_t argc, char ** argv) noexcept {
 	 */
 	{
 		// Создаём контейнер заголовков сценария
-		static awh::http::headers_t headers(awh::http::proto_t::HTTP1);
+		static awh::proto::http::headers_t headers(awh::proto::http::proto_t::HTTP1);
 		// Создаём объект запроса клиента
-		static awh::http::request_t request(awh::http::version_t::HTTP1_1, awh::http::method_t::GET, std::string("/index.html"));
+		static awh::proto::http::request_t request(awh::proto::http::version_t::HTTP1_1, awh::proto::http::method_t::GET, std::string("/index.html"));
 		// Устанавливаем провайдер запроса
 		headers.provider(&request);
 		// Наполняем контейнер полями образца
@@ -107,7 +107,7 @@ int32_t main(int32_t argc, char ** argv) noexcept {
 		// Выполняем сценарий сборки сообщения
 		driver::execute("headers/serialize/request", "сборок/с", scenarios::ROUNDS, mask, []([[maybe_unused]] const size_t index) noexcept -> uint64_t {
 			// Выводим длину собранного сообщения
-			return static_cast <uint64_t> (headers.print(awh::http::proto_t::HTTP1).size());
+			return static_cast <uint64_t> (headers.print(awh::proto::http::proto_t::HTTP1).size());
 		});
 	}
 	/**
@@ -115,7 +115,7 @@ int32_t main(int32_t argc, char ** argv) noexcept {
 	 */
 	{
 		// Создаём контейнер заголовков сценария
-		static awh::http::headers_t headers(awh::http::proto_t::HTTP1);
+		static awh::proto::http::headers_t headers(awh::proto::http::proto_t::HTTP1);
 		// Наполняем контейнер полями образца
 		::fill(headers);
 		// Выполняем сценарий замены значения поля
@@ -123,7 +123,7 @@ int32_t main(int32_t argc, char ** argv) noexcept {
 			// Выполняем замену значения поля очередным образцом
 			return static_cast <uint64_t> (headers.emplace(
 				scenarios::REPLACE, scenarios::REPLACEMENTS[index & 1],
-				awh::http::headers_t::mode_t::REPLACE
+				awh::proto::http::headers_t::mode_t::REPLACE
 			));
 		});
 	}

@@ -138,7 +138,7 @@ namespace nc {
 	 * @param value  последний принятый nc
 	 *
 	 */
-	static void touchLRU(http::auth_t::digest_t & digest, const string & key, const string & value) noexcept {
+	static void touchLRU(awh::proto::http::auth_t::digest_t & digest, const string & key, const string & value) noexcept {
 		// Если запись уже существует — обновляем nc и переносим ключ в конец очереди
 		if(const auto i = digest.lncs.find(key); i != digest.lncs.end()){
 			// Сохраняем последний принятый nc
@@ -168,7 +168,7 @@ namespace nc {
  * @return название алгоритма хэширования (MD5, SHA-256 и т.д.)
  *
  */
-string awh::http::Digest::algorithm() const noexcept {
+string awh::proto::http::Digest::algorithm() const noexcept {
 	// Название базового алгоритма (по умолчанию MD5)
 	string result = "MD5";
 	/**
@@ -221,7 +221,7 @@ string awh::http::Digest::algorithm() const noexcept {
  * @return     ответ в шестнадцатеричном виде
  *
  */
-string awh::http::Digest::response(const string & user, const string & pass) const noexcept {
+string awh::proto::http::Digest::response(const string & user, const string & pass) const noexcept {
 	// Результат работы функции
 	string result = "";
 	// Получаем ссылку на параметры Digest-авторизации
@@ -323,7 +323,7 @@ string awh::http::Digest::response(const string & user, const string & pass) con
  * @return результат проверки
  *
  */
-bool awh::http::Digest::check() noexcept {
+bool awh::proto::http::Digest::check() noexcept {
 	/**
 	 * Выполняем отлов ошибок
 	 */
@@ -564,7 +564,7 @@ bool awh::http::Digest::check() noexcept {
  * @return       результат разбора
  *
  */
-bool awh::http::Digest::parse(const string_view header) noexcept {
+bool awh::proto::http::Digest::parse(const string_view header) noexcept {
 	// Результат работы функции
 	bool result = false;
 	// Если заголовок передан
@@ -754,7 +754,7 @@ bool awh::http::Digest::parse(const string_view header) noexcept {
  * @return     значение заголовка авторизации
  *
  */
-string awh::http::Digest::header(const bool full) noexcept {
+string awh::proto::http::Digest::header(const bool full) noexcept {
 	// Результат работы функции
 	string result = "";
 	/**
@@ -920,10 +920,10 @@ string awh::http::Digest::header(const bool full) noexcept {
  * @param crypto объект криптографии
  *
  */
-awh::http::Digest::Digest(const auth_t::owner_t owner, auth_t::params_t & params, const crypto_t * crypto) noexcept :
+awh::proto::http::Digest::Digest(const auth_t::owner_t owner, auth_t::params_t & params, const crypto_t * crypto) noexcept :
  auth_t::scheme_t(owner, params, crypto) {}
 /**
  * @brief Деструктор
  *
  */
-awh::http::Digest::~Digest() noexcept {}
+awh::proto::http::Digest::~Digest() noexcept {}
