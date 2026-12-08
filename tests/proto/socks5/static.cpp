@@ -69,9 +69,9 @@ static std::unique_ptr <awh::net::attr_t> makeFQDN(const std::string & domain, c
  */
 TEST_F(Socks5Fixture, HandshakeNoAuthTest){
 	// Создаём объект клиента SOCKS5
-	std::unique_ptr <client_socks5_t> client = this->makeClient();
+	std::unique_ptr <socks5::client_t> client = this->makeClient();
 	// Создаём объект сервера SOCKS5
-	std::unique_ptr <server_socks5_t> server = this->makeServer();
+	std::unique_ptr <socks5::server_t> server = this->makeServer();
 	// Создаём контексты обмена данными клиента и сервера
 	socks5_t::ctx_t cctx, sctx;
 	// Буфер и размер сформированного кадра
@@ -155,9 +155,9 @@ TEST_F(Socks5Fixture, HandshakeNoAuthTest){
  */
 TEST_F(Socks5Fixture, AuthSuccessTest){
 	// Создаём объект клиента SOCKS5
-	std::unique_ptr <client_socks5_t> client = this->makeClient();
+	std::unique_ptr <socks5::client_t> client = this->makeClient();
 	// Создаём объект сервера SOCKS5
-	std::unique_ptr <server_socks5_t> server = this->makeServer();
+	std::unique_ptr <socks5::server_t> server = this->makeServer();
 	// Устанавливаем параметры авторизации клиента
 	client->setUser("forman", "12345");
 	// Устанавливаем функцию проверки авторизации на сервере
@@ -218,9 +218,9 @@ TEST_F(Socks5Fixture, AuthSuccessTest){
  */
 TEST_F(Socks5Fixture, AuthWrongPasswordTest){
 	// Создаём объект клиента SOCKS5
-	std::unique_ptr <client_socks5_t> client = this->makeClient();
+	std::unique_ptr <socks5::client_t> client = this->makeClient();
 	// Создаём объект сервера SOCKS5
-	std::unique_ptr <server_socks5_t> server = this->makeServer();
+	std::unique_ptr <socks5::server_t> server = this->makeServer();
 	// Устанавливаем неверные параметры авторизации клиента
 	client->setUser("forman", "wrong-password");
 	// Устанавливаем функцию проверки авторизации на сервере
@@ -263,9 +263,9 @@ TEST_F(Socks5Fixture, AuthWrongPasswordTest){
  */
 TEST_F(Socks5Fixture, NoAcceptableMethodTest){
 	// Создаём объект клиента SOCKS5 без учётных данных
-	std::unique_ptr <client_socks5_t> client = this->makeClient();
+	std::unique_ptr <socks5::client_t> client = this->makeClient();
 	// Создаём объект сервера SOCKS5 с обязательной аутентификацией
-	std::unique_ptr <server_socks5_t> server = this->makeServer();
+	std::unique_ptr <socks5::server_t> server = this->makeServer();
 	// Устанавливаем функцию проверки авторизации на сервере
 	server->on([](const std::string &, const std::string &) noexcept -> bool {
 		// Подтверждаем любую пару учётных данных
@@ -300,7 +300,7 @@ TEST_F(Socks5Fixture, NoAcceptableMethodTest){
  */
 TEST_F(Socks5Fixture, ClientMissingCredentialsTest){
 	// Создаём объект клиента SOCKS5 без учётных данных
-	std::unique_ptr <client_socks5_t> client = this->makeClient();
+	std::unique_ptr <socks5::client_t> client = this->makeClient();
 	// Создаём контекст обмена данными клиента
 	socks5_t::ctx_t cctx;
 	// Устанавливаем состояние ожидания выбора метода
@@ -321,7 +321,7 @@ TEST_F(Socks5Fixture, ClientMissingCredentialsTest){
  */
 TEST_F(Socks5Fixture, GreetingWrongVersionTest){
 	// Создаём объект сервера SOCKS5
-	std::unique_ptr <server_socks5_t> server = this->makeServer();
+	std::unique_ptr <socks5::server_t> server = this->makeServer();
 	// Создаём контекст обмена данными сервера
 	socks5_t::ctx_t sctx;
 	// Формируем приветствие с версией протокола SOCKS4
@@ -340,7 +340,7 @@ TEST_F(Socks5Fixture, GreetingWrongVersionTest){
  */
 TEST_F(Socks5Fixture, ResponseWrongVersionTest){
 	// Создаём объект клиента SOCKS5
-	std::unique_ptr <client_socks5_t> client = this->makeClient();
+	std::unique_ptr <socks5::client_t> client = this->makeClient();
 	// Создаём контекст обмена данными клиента
 	socks5_t::ctx_t cctx;
 	// Устанавливаем состояние ожидания выбора метода
@@ -361,9 +361,9 @@ TEST_F(Socks5Fixture, ResponseWrongVersionTest){
  */
 TEST_F(Socks5Fixture, EmptyBufferTest){
 	// Создаём объект клиента SOCKS5
-	std::unique_ptr <client_socks5_t> client = this->makeClient();
+	std::unique_ptr <socks5::client_t> client = this->makeClient();
 	// Создаём объект сервера SOCKS5
-	std::unique_ptr <server_socks5_t> server = this->makeServer();
+	std::unique_ptr <socks5::server_t> server = this->makeServer();
 	// Создаём контексты обмена данными клиента и сервера
 	socks5_t::ctx_t cctx, sctx;
 	// Устанавливаем состояние ожидания выбора метода
@@ -386,9 +386,9 @@ TEST_F(Socks5Fixture, EmptyBufferTest){
  */
 TEST_F(Socks5Fixture, BindNotSupportedTest){
 	// Создаём объект клиента SOCKS5
-	std::unique_ptr <client_socks5_t> client = this->makeClient();
+	std::unique_ptr <socks5::client_t> client = this->makeClient();
 	// Создаём объект сервера SOCKS5
-	std::unique_ptr <server_socks5_t> server = this->makeServer();
+	std::unique_ptr <socks5::server_t> server = this->makeServer();
 	// Создаём контексты обмена данными клиента и сервера
 	socks5_t::ctx_t cctx, sctx;
 	// Устанавливаем состояние отправки запроса подключения на клиенте
@@ -426,7 +426,7 @@ TEST_F(Socks5Fixture, BindNotSupportedTest){
  */
 TEST_F(Socks5Fixture, UserCredentialsTruncationTest){
 	// Создаём объект клиента SOCKS5
-	std::unique_ptr <client_socks5_t> client = this->makeClient();
+	std::unique_ptr <socks5::client_t> client = this->makeClient();
 	// Устанавливаем учётные данные превышающие максимальную длину (255 байт)
 	client->setUser(std::string(300, 'u'), std::string(300, 'p'));
 	// Создаём контекст обмена данными клиента
@@ -452,9 +452,9 @@ TEST_F(Socks5Fixture, UserCredentialsTruncationTest){
  */
 TEST_F(Socks5Fixture, UDPRoundTripTest){
 	// Создаём объект клиента SOCKS5
-	std::unique_ptr <client_socks5_t> client = this->makeClient();
+	std::unique_ptr <socks5::client_t> client = this->makeClient();
 	// Создаём объект сервера SOCKS5
-	std::unique_ptr <server_socks5_t> server = this->makeServer();
+	std::unique_ptr <socks5::server_t> server = this->makeServer();
 	// Создаём объект UDP заголовка исходящей датаграммы
 	socks5_t::udp_head_t udpOut;
 	// Устанавливаем хост конечного получателя датаграммы
@@ -498,7 +498,7 @@ TEST_F(Socks5Fixture, UDPRoundTripTest){
  */
 TEST_F(Socks5Fixture, UDPFragmentRejectedTest){
 	// Создаём объект сервера SOCKS5
-	std::unique_ptr <server_socks5_t> server = this->makeServer();
+	std::unique_ptr <socks5::server_t> server = this->makeServer();
 	// Формируем датаграмму с признаком фрагментации (FRAG = 0x01)
 	const uint8_t datagram[] = {
 		0x00, 0x00, 0x01, 0x01,
@@ -517,7 +517,7 @@ TEST_F(Socks5Fixture, UDPFragmentRejectedTest){
  */
 TEST_F(Socks5Fixture, UDPTruncatedTest){
 	// Создаём объект сервера SOCKS5
-	std::unique_ptr <server_socks5_t> server = this->makeServer();
+	std::unique_ptr <socks5::server_t> server = this->makeServer();
 	// Формируем усечённую датаграмму с IPv4-адресом (не хватает порта)
 	const uint8_t datagram[] = {0x00, 0x00, 0x00, 0x01, 0x7F, 0x00, 0x00, 0x01};
 	// Создаём объект UDP заголовка входящей датаграммы
@@ -532,7 +532,7 @@ TEST_F(Socks5Fixture, UDPTruncatedTest){
  */
 TEST_F(Socks5Fixture, ConnectDomainTooLongTest){
 	// Создаём объект клиента SOCKS5
-	std::unique_ptr <client_socks5_t> client = this->makeClient();
+	std::unique_ptr <socks5::client_t> client = this->makeClient();
 	// Создаём контекст обмена данными клиента
 	socks5_t::ctx_t cctx;
 	// Устанавливаем состояние отправки запроса подключения
@@ -554,7 +554,7 @@ TEST_F(Socks5Fixture, ConnectDomainTooLongTest){
  */
 TEST_F(Socks5Fixture, ConnectWithoutHostTest){
 	// Создаём объект клиента SOCKS5
-	std::unique_ptr <client_socks5_t> client = this->makeClient();
+	std::unique_ptr <socks5::client_t> client = this->makeClient();
 	// Создаём контекст обмена данными клиента
 	socks5_t::ctx_t cctx;
 	// Устанавливаем состояние отправки запроса подключения

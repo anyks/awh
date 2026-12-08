@@ -43,9 +43,9 @@ void Socks5Fixture::TearDown() {}
  * @return сформированный объект клиента SOCKS5
  *
  */
-std::unique_ptr <awh::proto::client_socks5_t> Socks5Fixture::makeClient() const noexcept {
+std::unique_ptr <awh::proto::socks5::client_t> Socks5Fixture::makeClient() const noexcept {
 	// Создаём и возвращаем объект клиента SOCKS5
-	return std::make_unique <awh::proto::client_socks5_t> ();
+	return std::make_unique <awh::proto::socks5::client_t> ();
 }
 
 /**
@@ -54,7 +54,7 @@ std::unique_ptr <awh::proto::client_socks5_t> Socks5Fixture::makeClient() const 
  * @return сформированный объект сервера SOCKS5
  *
  */
-std::unique_ptr <awh::proto::server_socks5_t> Socks5Fixture::makeServer() const noexcept {
+std::unique_ptr <awh::proto::socks5::server_t> Socks5Fixture::makeServer() const noexcept {
 	// Создаём и возвращаем объект сервера SOCKS5
-	return std::make_unique <awh::proto::server_socks5_t> ();
+	return std::make_unique <awh::proto::socks5::server_t> ();
 }

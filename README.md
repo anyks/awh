@@ -1005,6 +1005,30 @@ target host; the CA file is the same optional argument and defaults to
 
 ---
 
+### Transport selection (TCP and SCTP)
+
+The proxy facades run over a stream transport. TCP is the default; SCTP in the
+`SOCK_STREAM` one-to-one style is available as an additional transport and is
+selected when the facade is initialised:
+
+```c++
+proxy.init(awh::event::family_t::IPV4, awh::event::type_t::STREAM, awh::event::protocol_t::SCTP);
+```
+
+The server facades `awh::server::HttpProxy` and `awh::server::Socks5` open their
+outgoing connections to the target nodes over TCP by default; `targetProtocol()`
+switches them to SCTP:
+
+```c++
+proxy.targetProtocol(awh::event::protocol_t::SCTP);
+```
+
+SCTP runs only where the operating system carries it natively: Linux, FreeBSD,
+Solaris and illumos, and one-to-one associations on NetBSD, OpenBSD and
+DragonFly. macOS and MS Windows have no native SCTP and refuse such a transport.
+
+---
+
 ### Example server
 ```c++
 

@@ -2480,7 +2480,7 @@ void awh::server::Socks5::read(const event::id_t eid, const uint8_t * buffer, co
 													// Получаем семейство адресов для подключения к удалённому серверу
 													const event::family_t family = this->_unit->server.family(eid);
 													// Выполняем создание клиента для подключения к удалённому серверу
-													i->second.eid = this->_client.issue(family, event::type_t::STREAM, event::protocol_t::TCP);
+													i->second.eid = this->_client.issue(family, event::type_t::STREAM, this->_targetProtocol);
 													// Устанавливаем опции события
 													if(this->_client.setOptions(i->second.eid, event::options::NO_SIGILL | event::options::NO_SIGPIPE | event::options::REUSE_ADDR | event::options::NO_IO_BLOCK | event::options::CLOSE_ON_EXEC | event::options::TCP_NO_DELAY)){
 														// Извлекаем сетевой интерфейс для подключения к удалённому серверу
@@ -3299,7 +3299,7 @@ void awh::server::Socks5::resolve(const unit::dns_t::id_t id, const event::famil
 						// Ссылка на параметры пира
 						auto j = peerIt;
 						// Выполняем создание клиента для подключения к удалённому серверу
-						j->second.eid = this->_client.issue(this->_unit->server.family(i->second), event::type_t::STREAM, event::protocol_t::TCP);
+						j->second.eid = this->_client.issue(this->_unit->server.family(i->second), event::type_t::STREAM, this->_targetProtocol);
 						// Устанавливаем опции события
 						if(this->_client.setOptions(j->second.eid, event::options::NO_SIGILL | event::options::NO_SIGPIPE | event::options::REUSE_ADDR | event::options::REUSE_PORT | event::options::NO_IO_BLOCK | event::options::CLOSE_ON_EXEC | event::options::TCP_NO_DELAY)){
 							// Извлекаем сетевой интерфейс для подключения к удалённому серверу
@@ -4173,6 +4173,16 @@ bool awh::server::Socks5::setSourcePort(const uint16_t port) noexcept {
 	}
 	// Возвращаем значение по умолчанию
 	return false;
+}
+/**
+ * @brief Метод установки протокола транспорта исходящих соединений
+ *
+ * @param protocol протокол транспорта исходящих соединений (TCP либо SCTP)
+ *
+ */
+void awh::server::Socks5::targetProtocol(const event::protocol_t protocol) noexcept {
+	// Сохраняем протокол транспорта исходящих соединений, прочие протоколы заменяем на TCP
+	this->_targetProtocol = ((protocol == event::protocol_t::SCTP) ? event::protocol_t::SCTP : event::protocol_t::TCP);
 }
 /**
  * @brief Метод получения порта удалённого клиента или текущего сервера
@@ -5733,7 +5743,7 @@ void awh::server::Socks5::setAlias(string_view addr, const uint16_t intPort, str
  * @brief Конструктор
  *
  */
-awh::server::Socks5::Socks5() noexcept : server_t() {
+awh::server::Socks5::Socks5() noexcept : server_t(), _targetProtocol(event::protocol_t::TCP) {
 	// Выполняем настройку сетевых параметров операционной системы
 	net::netboost();
 	// Устанавливаем функцию обратного вызова на событие подключения клиента к удалённому серверу
@@ -5757,7 +5767,7 @@ awh::server::Socks5::Socks5() noexcept : server_t() {
  * @param dns объект DNS-резолвера
  *
  */
-awh::server::Socks5::Socks5(unit::dns_t * dns) noexcept : server_t(dns) {
+awh::server::Socks5::Socks5(unit::dns_t * dns) noexcept : server_t(dns), _targetProtocol(event::protocol_t::TCP) {
 	// Выполняем настройку сетевых параметров операционной системы
 	net::netboost();
 	// Устанавливаем функцию обратного вызова на событие подключения клиента к удалённому серверу

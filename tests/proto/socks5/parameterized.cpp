@@ -132,9 +132,9 @@ class ConnectAddressParameterizedFixture : public Socks5Fixture, public ::testin
  */
 TEST_P(ConnectAddressParameterizedFixture, ConnectAddressRoundTripTest){
 	// Создаём объект клиента SOCKS5
-	std::unique_ptr <client_socks5_t> client = this->makeClient();
+	std::unique_ptr <socks5::client_t> client = this->makeClient();
 	// Создаём объект сервера SOCKS5
-	std::unique_ptr <server_socks5_t> server = this->makeServer();
+	std::unique_ptr <socks5::server_t> server = this->makeServer();
 	// Создаём контексты обмена данными клиента и сервера
 	socks5_t::ctx_t cctx, sctx;
 	// Устанавливаем состояние отправки запроса подключения на клиенте
@@ -428,16 +428,17 @@ class UDPAddressParameterizedFixture : public Socks5Fixture, public ::testing::W
  */
 TEST_P(UDPAddressParameterizedFixture, UDPAddressRoundTripTest){
 	// Создаём объект клиента SOCKS5
-	std::unique_ptr <client_socks5_t> client = this->makeClient();
+	std::unique_ptr <socks5::client_t> client = this->makeClient();
 	// Создаём объект сервера SOCKS5
-	std::unique_ptr <server_socks5_t> server = this->makeServer();
+	std::unique_ptr <socks5::server_t> server = this->makeServer();
 	// Создаём объект UDP заголовка исходящей датаграммы
 	socks5_t::udp_head_t udpOut;
 	// Устанавливаем хост конечного получателя согласно параметрам теста
 	udpOut.host = this->makeHost();
-	// Буфер и размер сформированного UDP заголовка
+	// Резамер сформированного UDP заголовка
+	size_t size = 0;
+	// Буфер сформированного UDP заголовка
 	uint8_t * header = nullptr;
-	size_t size      = 0;
 	// Формируем UDP заголовок датаграммы
 	ASSERT_TRUE(client->buffer(&header, size, udpOut));
 	// Проверяем ожидаемый размер UDP заголовка

@@ -129,7 +129,7 @@ namespace awh {
 				proto::socks5_t::ctx_t _ctx;
 			private:
 				// Объект для работы с протоколом SOCKS5
-				proto::client_socks5_t _socks5;
+				proto::socks5::client_t _socks5;
 			private:
 				// Буфер накопления входящих SOCKS5-кадров по TCP
 				vector <uint8_t> _rx;

@@ -381,6 +381,8 @@ namespace {
 			bool _tls;
 			// Признак предъявления клиентом верной пары имя/пароль
 			bool _authOk;
+			// Протокол транспорта прогона (TCP либо SCTP)
+			event::protocol_t _transport;
 		private:
 			// Объект DNS-резолвера клиента (обязан переживать фасад клиента)
 			awh::unit::dns_t _dns;
@@ -560,8 +562,8 @@ namespace {
 					this->_origin = std::make_unique <awh::server_t> (this->_security->server());
 				// Прогон без TLS к конечному узлу
 				else this->_origin = std::make_unique <awh::server_t> ();
-				// Создаём событие сервера-эхо потокового транспорта поверх TCP
-				this->_origin->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+				// Создаём событие сервера-эхо потокового транспорта
+				this->_origin->init(event::family_t::IPV4, event::type_t::STREAM, this->_transport);
 				// Устанавливаем хост сервера-эхо на локальной петле
 				this->_origin->setHost("127.0.0.1");
 				// Устанавливаем порт прослушивания сервера-эхо
@@ -577,8 +579,10 @@ namespace {
 				 * задан IP-литералом локальной петли, и разрешение имён прокси не нужно
 				 */
 				this->_proxy = std::make_unique <awh::server::socks5_t> ();
-				// Создаём событие прокси потокового транспорта поверх TCP
-				this->_proxy->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+				// Создаём событие прокси потокового транспорта
+				this->_proxy->init(event::family_t::IPV4, event::type_t::STREAM, this->_transport);
+				// Устанавливаем протокол транспорта исходящих соединений прокси
+				this->_proxy->targetProtocol(this->_transport);
 				// Устанавливаем хост прокси на локальной петле
 				this->_proxy->setHost("127.0.0.1");
 				// Устанавливаем порт прослушивания прокси
@@ -601,8 +605,8 @@ namespace {
 					this->_ctl = awh::tls::coder::transport(this->_security->client());
 				// Создаём фасад клиента SOCKS5 на транспорте клиентского шаблона контекста безопасности
 				this->_client = std::make_unique <awh::client::socks5_t> (this->_ctl, &this->_dns);
-				// Создаём событие клиента потокового транспорта поверх TCP
-				this->_client->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+				// Создаём событие клиента потокового транспорта
+				this->_client->init(event::family_t::IPV4, event::type_t::STREAM, this->_transport);
 				// Устанавливаем опции клиента: все стороны на одном потоке цикла, блокирующая запись встала бы намертво
 				this->_client->setOptions(event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY);
 				// Устанавливаем адрес прокси на локальной петле
@@ -674,11 +678,12 @@ namespace {
 			 * @param originPort порт прослушивания сервера-эхо на локальной петле
 			 * @param proxyPort  порт прослушивания прокси на локальной петле
 			 * @param security   тестовое окружение транспортной безопасности
+			 * @param transport  протокол транспорта прогона (TCP либо SCTP)
 			 *
 			 */
-			Harness(const bool tls, const bool authOk, const uint16_t originPort, const uint16_t proxyPort, Security * security) noexcept :
+			Harness(const bool tls, const bool authOk, const uint16_t originPort, const uint16_t proxyPort, Security * security, const event::protocol_t transport = event::protocol_t::TCP) noexcept :
 			 _security(security), _originPort(originPort), _proxyPort(proxyPort),
-			 _tls(tls), _authOk(authOk), _dns(awh::event::family_t::IPV4), _ctl(0),
+			 _tls(tls), _authOk(authOk), _transport(transport), _dns(awh::event::family_t::IPV4), _ctl(0),
 			 _payload{""}, _expected{""}, _finishing(false) {
 				// Устанавливаем запрос пользователя сквозь туннель
 				this->_payload = "GET / HTTP/1.1\r\nHost: tunnel.target\r\nConnection: close\r\n\r\n";
@@ -1163,6 +1168,39 @@ TEST_F(Socks5FacadeTest, TunnelOverSocks5Plain){
 	// Проверяем, что принятое клиентом эхо туннеля побайтово совпало с запросом
 	EXPECT_TRUE(result.matched);
 }
+
+/**
+ * Для операционных систем с поддержкой SCTP: Linux, FreeBSD, Solaris и illumos
+ */
+#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+/**
+ * @brief Тест туннеля сквозь SOCKS5-прокси поверх SCTP
+ *
+ * @details Тот же обмен, что и в TunnelOverSocks5Plain, но сервер-эхо, прокси и клиент
+ *          работают потоковым транспортом SCTP
+ *
+ */
+TEST_F(Socks5FacadeTest, TunnelOverSocks5Sctp){
+	// Проверяем готовность тестового окружения транспортной безопасности
+	ASSERT_TRUE(this->_security->ready()) << "security environment is not ready";
+	// Создаём интеграционное окружение фасада без TLS к конечному узлу поверх SCTP
+	Harness harness(false, true, this->pickPort(), this->pickPort(), this->_security.get(), event::protocol_t::SCTP);
+	// Запускаем прогон обмена через SOCKS5-прокси
+	const result_t result = harness.execute(20000);
+	// Проверяем, что прогон не прерван сторожевым таймаутом
+	ASSERT_FALSE(result.timedOut) << "socks5 negotiation or tunnel exchange timed out";
+	// Проверяем, что туннель через прокси установлен
+	ASSERT_TRUE(result.connected);
+	// Проверяем, что обмен завершён штатно
+	ASSERT_TRUE(result.completed);
+	// Проверяем, что прокси вызвал коллбэк аутентификации клиента
+	EXPECT_TRUE(result.authSeen);
+	// Проверяем, что клиентский send() принял запрос целиком
+	EXPECT_GT(result.sendReturn, 0u);
+	// Проверяем, что принятое клиентом эхо туннеля побайтово совпало с запросом
+	EXPECT_TRUE(result.matched);
+}
+#endif
 
 /**
  * @brief Тест отказа аутентификации на SOCKS5-прокси

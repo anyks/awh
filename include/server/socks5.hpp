@@ -319,17 +319,20 @@ namespace awh {
 				unit::client_t _client;
 			private:
 				// Объект для работы с протоколом SOCKS5
-				proto::server_socks5_t _socks5;
+				proto::socks5::server_t _socks5;
+			private:
+				// Протокол транспорта исходящих соединений к целевым узлам
+				event::protocol_t _targetProtocol;
 			private:
 				// Список для сопоставления идентификаторов пиров с удалёнными клиентами
 				unordered_map <event::id_t, peer_t> _peers;
+				// Отображение идентификаторов событий клиентов для конечных точек
+				unordered_map <event::id_t, origin_t> _mapping;
 				// Список для сопоставления идентификаторов клиентов с пирами, которым они принадлежат
 				unordered_map <event::id_t, event::id_t> _clients;
 				// Список для сопоставления идентификаторов DNS-запросов с пирами
 				unordered_map <unit::dns_t::id_t, event::id_t> _resolves;
 			private:
-				// Отображение идентификаторов событий клиентов для конечных точек
-				unordered_map <event::id_t, origin_t> _mapping;
 				// Алиасы для внутренних адресов если мы работаем за NAT
 				unordered_map <origin_t, unique_ptr <net::attr_t>, origin_hash_t> _aliases;
 				// Активные сессии клиентов, работающих через прокси
@@ -900,6 +903,29 @@ namespace awh {
 				 * \~
 				 */
 				bool setSourcePort(const uint16_t port) noexcept;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод установки протокола транспорта исходящих соединений
+				 *
+				 * @details По умолчанию исходящие соединения к целевым узлам открываются потоковым
+				 *          транспортом TCP; SCTP добавляется как дополнительный транспорт. Прочие
+				 *          протоколы потоковому сокету не соответствуют и заменяются на TCP.
+				 *
+				 * @param protocol протокол транспорта исходящих соединений (TCP либо SCTP)
+				 *
+				 * \~english
+				 * @brief Method setting the transport protocol of the outgoing connections
+				 *
+				 * @details By default the outgoing connections to the target nodes are opened by the
+				 *          stream transport TCP; SCTP is added as an additional transport. The other
+				 *          protocols do not correspond to a stream socket and are replaced by TCP.
+				 *
+				 * @param protocol transport protocol of the outgoing connections (TCP or SCTP)
+				 *
+				 * \~
+				 */
+				void targetProtocol(const event::protocol_t protocol) noexcept;
 			public:
 				/**
 				 * \~russian

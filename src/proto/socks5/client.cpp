@@ -20,15 +20,12 @@
  */
 
 /**
- * Стандартный заголовочный файл
+ * Стандартные заголовочные файлы
  */
-#include <cstring>
 #include <cmath>
 #include <array>
+#include <cstring>
 
-/**
- * Системный заголовочный файл
- */
 /**
  * Для операционной системы MS Windows
  *
@@ -55,8 +52,12 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <proto/socks5/client.hpp>
 #include <sys/log.hpp>
+
+/**
+ * Подключаем заголовочный файл модуля
+ */
+#include <proto/socks5/client.hpp>
 
 /**
  * Используем стандартное пространство имён
@@ -78,7 +79,6 @@ namespace {
 		FQDN = 0x03, // Поддерживается доменное имя
 		IPV6 = 0x04  // Поддерживается IPv6 IP адрес
 	};
-
 	/**
 	 * @brief Основные методы
 	 *
@@ -93,31 +93,38 @@ namespace {
 	};
 
 	/**
-	 * @brief Структура заголовка пакета для UDP протокола
+	 * @brief Упаковка структуры заголовка пакета для UDP протокола
 	 *
 	 */
 	__AWH_PACK_BEGIN__
+	/**
+	 * @brief Структура заголовка пакета для UDP протокола
+	 *
+	 */
 	typedef struct UDP {
-		// Зарезервировано, всегда 0x0000
-		uint16_t rsv;
 		// Номер фрагмента (0x00 = нет фрагментации)
 		uint8_t frag;
 		// Тип адреса
 		uint8_t atyp;
+		// Зарезервировано, всегда 0x0000
+		uint16_t rsv;
 		/**
 		 * @brief Конструктор
 		 *
 		 */
 		explicit UDP() noexcept :
-		 rsv(0x0000), frag(0x00), atyp(0x00) {}
+		 frag(0x00), atyp(0x00), rsv(0x0000) {}
 	} __AWH_PACKED__ udp_t;
 	__AWH_PACK_END__
-
+	/**
+	 * @brief Упаковка структуры заголовка авторизации
+	 *
+	 */
+	__AWH_PACK_BEGIN__
 	/**
 	 * @brief Структура заголовка авторизации
 	 *
 	 */
-	__AWH_PACK_BEGIN__
 	typedef struct Auth {
 		// Версия прокси-протокола
 		uint8_t ver;
@@ -127,16 +134,19 @@ namespace {
 		 * @brief Конструктор
 		 *
 		 */
-		Auth() noexcept :
+		explicit Auth() noexcept :
 		 ver(0x00), status(0x00) {}
 	} __AWH_PACKED__ auth_t;
 	__AWH_PACK_END__
-
+	/**
+	 * @brief Упаковка структуры заголовка пакета
+	 *
+	 */
+	__AWH_PACK_BEGIN__
 	/**
 	 * @brief Структура заголовка пакета
 	 *
 	 */
-	__AWH_PACK_BEGIN__
 	typedef struct Header {
 		// Версия прокси-протокола
 		uint8_t ver;
@@ -146,52 +156,61 @@ namespace {
 		 * @brief Конструктор
 		 *
 		 */
-		Header() noexcept :
+		explicit Header() noexcept :
 		 ver(0x00), method(0x00) {}
 	} __AWH_PACKED__ header_t;
 	__AWH_PACK_END__
-
 	/**
-	 * @brief Структура ip адреса сервера
+	 * @brief Упаковка структуры IPv4 адреса сервера
 	 *
 	 */
 	__AWH_PACK_BEGIN__
+	/**
+	 * @brief Структура IPv4 адреса сервера
+	 *
+	 */
 	typedef struct IPv4 {
+		// Порт сервера
+		uint16_t port;
 		// Хост сервера
 		uint32_t host;
-		// Порт сервера
-		uint16_t port;
 		/**
 		 * @brief Конструктор
 		 *
 		 */
-		IPv4() noexcept : host(0), port(0) {}
+		explicit IPv4() noexcept : port(0), host(0) {}
 	} __AWH_PACKED__ ip4_t;
 	__AWH_PACK_END__
-
 	/**
-	 * @brief Структура ip адреса сервера
+	 * @brief Упаковка структуры IPv6 адреса сервера
 	 *
 	 */
 	__AWH_PACK_BEGIN__
+	/**
+	 * @brief Структура IPv6 адреса сервера
+	 *
+	 */
 	typedef struct IPv6 {
-		// Хост сервера
-		array <uint8_t, 16> host;
 		// Порт сервера
 		uint16_t port;
+		// Хост сервера
+		array <uint8_t, 16> host;
 		/**
 		 * @brief Конструктор
 		 *
 		 */
-		IPv6() noexcept : host{0}, port(0) {}
+		explicit IPv6() noexcept : port(0), host{0} {}
 	} __AWH_PACKED__ ip6_t;
 	__AWH_PACK_END__
-
 	/**
-	 * @brief Структура ответа
+	 * @brief Упаковка структуры ответа прокси-сервера
 	 *
 	 */
 	__AWH_PACK_BEGIN__
+	/**
+	 * @brief Структура ответа прокси-сервера
+	 *
+	 */
 	typedef struct Response {
 		// Версия прокси-протокола
 		uint8_t ver;
@@ -205,7 +224,7 @@ namespace {
 		 * @brief Конструктор
 		 *
 		 */
-		Response() noexcept :
+		explicit Response() noexcept :
 		 ver(0x00), rep(0x00),
 		 rsv(0x00), type(0x00) {}
 	} __AWH_PACKED__ response_t;
@@ -226,13 +245,12 @@ namespace {
 	 * @brief Размер данных в буфере
 	 *
 	 */
-	thread_local size_t __awh_size__ = 0;
-
+	static thread_local size_t __awh_size__ = 0;
 	/**
 	 * @brief Буфер временного хранения данных
 	 *
 	 */
-	thread_local uint8_t __awh_buffer__[proto::socks5_t::SOCKS5_TX_BUFFER_SIZE] = {0};
+	static thread_local uint8_t __awh_buffer__[proto::socks5_t::SOCKS5_TX_BUFFER_SIZE] = {0};
 };
 
 /**
@@ -258,7 +276,7 @@ namespace {
 	 * @param data данные для добавления в буфер
 	 *
 	 */
-	void addPayload(const T & data) noexcept {
+	static __AWH_INLINE__ void __awh_add_payload__(const T & data) noexcept {
 		// Получаем размер данных для добавления в буфер
 		const size_t size = sizeof(data);
 		// Если данных слишком много для буфера
@@ -276,7 +294,7 @@ namespace {
 	 * @param data данные для добавления в буфер
 	 *
 	 */
-	void addPayload(const string & data) noexcept {
+	static __AWH_INLINE__ void __awh_add_payload__(const string & data) noexcept {
 		// Если данных слишком много для буфера
 		if((::__awh_size__ + data.length()) > proto::socks5_t::SOCKS5_TX_BUFFER_SIZE)
 			// Выходим из функции
@@ -297,7 +315,7 @@ namespace {
  * @return       результат парсинга входящих данных
  *
  */
-bool awh::proto::Client_Socks5::parse(const void * buffer, const size_t size, ctx_t & ctx) noexcept {
+bool awh::proto::socks5::Client::parse(const void * buffer, const size_t size, ctx_t & ctx) noexcept {
 	// Переменная результата
 	bool result = false;
 	/**
@@ -529,13 +547,13 @@ bool awh::proto::Client_Socks5::parse(const void * buffer, const size_t size, ct
 		 */
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
-			awh::log::debug("%s", __PRETTY_FUNCTION__, {buffer, size}, awh::log::flag_t::CRITICAL, error.what());
+			log::debug("%s", __PRETTY_FUNCTION__, {buffer, size}, log::flag_t::CRITICAL, error.what());
 		/**
 		 * Если режим отладки не включён
 		 */
 		#else
 			// Записываем ошибку в лог
-			awh::log::print("%s", awh::log::flag_t::CRITICAL, error.what());
+			log::print("%s", log::flag_t::CRITICAL, error.what());
 		#endif
 	}
 	// Возвращаем результат
@@ -550,7 +568,7 @@ bool awh::proto::Client_Socks5::parse(const void * buffer, const size_t size, ct
  * @return       результат парсинга входящих данных
  *
  */
-bool awh::proto::Client_Socks5::parse(const void * buffer, const size_t size, udp_head_t & udp) noexcept {
+bool awh::proto::socks5::Client::parse(const void * buffer, const size_t size, udp_head_t & udp) noexcept {
 	// Переменная результата
 	bool result = false;
 	/**
@@ -665,13 +683,13 @@ bool awh::proto::Client_Socks5::parse(const void * buffer, const size_t size, ud
 		 */
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
-			awh::log::debug("%s", __PRETTY_FUNCTION__, {buffer, size}, awh::log::flag_t::CRITICAL, error.what());
+			log::debug("%s", __PRETTY_FUNCTION__, {buffer, size}, log::flag_t::CRITICAL, error.what());
 		/**
 		 * Если режим отладки не включён
 		 */
 		#else
 			// Записываем ошибку в лог
-			awh::log::print("%s", awh::log::flag_t::CRITICAL, error.what());
+			log::print("%s", log::flag_t::CRITICAL, error.what());
 		#endif
 	}
 	// Возвращаем результат
@@ -686,7 +704,7 @@ bool awh::proto::Client_Socks5::parse(const void * buffer, const size_t size, ud
  * @return 	     результат извлечения данных в буфер
  *
  */
-bool awh::proto::Client_Socks5::buffer(uint8_t ** buffer, size_t & size, ctx_t & ctx) const noexcept {
+bool awh::proto::socks5::Client::buffer(uint8_t ** buffer, size_t & size, ctx_t & ctx) const noexcept {
 	// Переменная результата
 	bool result = false;
 	/**
@@ -706,21 +724,21 @@ bool awh::proto::Client_Socks5::buffer(uint8_t ** buffer, size_t & size, ctx_t &
 				// Устанавливаем состояние клиента как "выполнение запроса"
 				ctx.state = state_t::REQUEST;
 				// Добавляем версию прокси-протокола в буфер для отправки данных
-				::addPayload(static_cast <uint8_t> (0x05));
+				::__awh_add_payload__(static_cast <uint8_t> (0x05));
 				// Если имя пользователя для авторизации на сервере или пароль пользователя для авторизации на сервере не установлены
 				if(this->_username.empty() || this->_password.empty()) {
 					// Добавляем количество поддерживаемых методов аутентификации в буфер для отправки данных
-					::addPayload(static_cast <uint8_t> (0x01));
+					::__awh_add_payload__(static_cast <uint8_t> (0x01));
 					// Добавляем метод аутентификации "без аутентификации" в буфер для отправки данных
-					::addPayload(method_t::NOAUTH);
+					::__awh_add_payload__(method_t::NOAUTH);
 				// Если имя пользователя для авторизации на сервере и пароль пользователя для авторизации на сервере установлены
 				} else {
 					// Добавляем количество поддерживаемых методов аутентификации в буфер для отправки данных
-					::addPayload(static_cast <uint8_t> (0x02));
+					::__awh_add_payload__(static_cast <uint8_t> (0x02));
 					// Добавляем метод аутентификации "без аутентификации" в буфер для отправки данных
-					::addPayload(method_t::NOAUTH);
+					::__awh_add_payload__(method_t::NOAUTH);
 					// Добавляем метод аутентификации "по USERNAME/PASSWORD" в буфер для отправки данных
-					::addPayload(method_t::PASSWD);
+					::__awh_add_payload__(method_t::PASSWD);
 				}
 			} break;
 			// Если текущее состояние соответствует этапу аутентификации
@@ -730,15 +748,15 @@ bool awh::proto::Client_Socks5::buffer(uint8_t ** buffer, size_t & size, ctx_t &
 					// Устанавливаем состояние клиента как "ожидание получения ответа от сервера"
 					ctx.state = state_t::RESPONSE;
 					// Добавляем версию соглашения авторизации в буфер для отправки данных
-					::addPayload(static_cast <uint8_t> (0x01));
+					::__awh_add_payload__(static_cast <uint8_t> (0x01));
 					// Добавляем размер имени пользователя для авторизации на сервере в буфер для отправки данных
-					::addPayload(static_cast <uint8_t> (this->_username.length()));
+					::__awh_add_payload__(static_cast <uint8_t> (this->_username.length()));
 					// Устанавливаем имя пользователя для авторизации на сервере в буфер для отправки данных
-					::addPayload(this->_username);
+					::__awh_add_payload__(this->_username);
 					// Добавляем размер пароля пользователя для авторизации на сервере в буфер для отправки данных
-					::addPayload(static_cast <uint8_t> (this->_password.length()));
+					::__awh_add_payload__(static_cast <uint8_t> (this->_password.length()));
 					// Устанавливаем пароль пользователя для авторизации на сервере в буфер для отправки данных
-					::addPayload(this->_password);
+					::__awh_add_payload__(this->_password);
 				}
 			} break;
 			// Если текущее состояние соответствует ожиданию выполнения подключения
@@ -748,11 +766,11 @@ bool awh::proto::Client_Socks5::buffer(uint8_t ** buffer, size_t & size, ctx_t &
 					// Устанавливаем состояние клиента как "ожидание разрешения на подключение"
 					ctx.state = state_t::SUCCESS;
 					// Добавляем версию прокси-протокола в буфер для отправки данных
-					::addPayload(static_cast <uint8_t> (0x05));
+					::__awh_add_payload__(static_cast <uint8_t> (0x05));
 					// Добавляем код команду запроса к серверу в буфер для отправки данных
-					::addPayload(ctx.command);
+					::__awh_add_payload__(ctx.command);
 					// Добавляем зарезервированный октет в буфер для отправки данных
-					::addPayload(static_cast <uint8_t> (0x00));
+					::__awh_add_payload__(static_cast <uint8_t> (0x00));
 					/**
 					 * Определяем тип адреса хоста для подключения
 					 */
@@ -771,43 +789,43 @@ bool awh::proto::Client_Socks5::buffer(uint8_t ** buffer, size_t & size, ctx_t &
 							// Устанавливаем результат для отправки данных
 							result = true;
 							// Добавляем тип адреса "доменные имена" в буфер для отправки данных
-							::addPayload(addr_type_t::FQDN);
+							::__awh_add_payload__(addr_type_t::FQDN);
 							// Добавляем размер доменного имени хоста для подключения в буфер для отправки данных
-							::addPayload(static_cast <uint8_t> (fqdn.length()));
+							::__awh_add_payload__(static_cast <uint8_t> (fqdn.length()));
 							// Устанавливаем доменное имя хоста для подключения в буфер для отправки данных
-							::addPayload(fqdn);
+							::__awh_add_payload__(fqdn);
 							// Добавляем порт хоста для подключения в буфер для отправки данных
-							::addPayload(htons(awh_cast <net::attr_fqdn_t *> (ctx.host.get())->port));
+							::__awh_add_payload__(htons(awh_cast <net::attr_fqdn_t *> (ctx.host.get())->port));
 						} break;
 						// Если тип адреса соответствует IPv4
 						case static_cast <uint8_t> (net::type_t::IPV4): {
 							// Добавляем тип адреса "IPv4" в буфер для отправки данных
-							::addPayload(addr_type_t::IPV4);
+							::__awh_add_payload__(addr_type_t::IPV4);
 							// Получаем объект атрибутов хоста для подключения
 							net::attr_net_t * host = awh_cast <net::attr_net_t *> (ctx.host.get());
 							// Если IP-адрес хоста для подключения установлен
 							if(host->ip != nullptr)
 								// Добавляем IP адрес хоста для подключения в буфер для отправки данных
-								::addPayload(awh_cast <net::addr_net_ipv4_t *> (host->ip.get())->address);
+								::__awh_add_payload__(awh_cast <net::addr_net_ipv4_t *> (host->ip.get())->address);
 							// Добавляем нулевой IP-адрес в буфер для отправки данных, если адрес хоста не установлен (RFC 1928)
-							else ::addPayload(static_cast <uint32_t> (0));
+							else ::__awh_add_payload__(static_cast <uint32_t> (0));
 							// Добавляем порт хоста для подключения в буфер для отправки данных
-							::addPayload(htons(awh_cast <net::attr_net_t *> (ctx.host.get())->port));
+							::__awh_add_payload__(htons(awh_cast <net::attr_net_t *> (ctx.host.get())->port));
 						} break;
 						// Если тип адреса соответствует IPv6
 						case static_cast <uint8_t> (net::type_t::IPV6): {
 							// Добавляем тип адреса "IPv6" в буфер для отправки данных
-							::addPayload(addr_type_t::IPV6);
+							::__awh_add_payload__(addr_type_t::IPV6);
 							// Получаем объект атрибутов хоста для подключения
 							net::attr_net_t * host = awh_cast <net::attr_net_t *> (ctx.host.get());
 							// Если IP-адрес хоста для подключения установлен
 							if(host->ip != nullptr)
 								// Добавляем IP адрес хоста для подключения в буфер для отправки данных
-								::addPayload(awh_cast <net::addr_net_ipv6_t *> (host->ip.get())->address);
+								::__awh_add_payload__(awh_cast <net::addr_net_ipv6_t *> (host->ip.get())->address);
 							// Добавляем нулевой IP-адрес в буфер для отправки данных, если адрес хоста не установлен (RFC 1928)
-							else ::addPayload(array <uint8_t, 16> {});
+							else ::__awh_add_payload__(array <uint8_t, 16> {});
 							// Добавляем порт хоста для подключения в буфер для отправки данных
-							::addPayload(htons(awh_cast <net::attr_net_t *> (ctx.host.get())->port));
+							::__awh_add_payload__(htons(awh_cast <net::attr_net_t *> (ctx.host.get())->port));
 						} break;
 					}
 				}
@@ -826,13 +844,13 @@ bool awh::proto::Client_Socks5::buffer(uint8_t ** buffer, size_t & size, ctx_t &
 		 */
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
-			awh::log::debug("%s", __PRETTY_FUNCTION__, {}, awh::log::flag_t::CRITICAL, error.what());
+			log::debug("%s", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL, error.what());
 		/**
 		 * Если режим отладки не включён
 		 */
 		#else
 			// Записываем ошибку в лог
-			awh::log::print("%s", awh::log::flag_t::CRITICAL, error.what());
+			log::print("%s", log::flag_t::CRITICAL, error.what());
 		#endif
 	}
 	// Возвращаем результат
@@ -847,7 +865,7 @@ bool awh::proto::Client_Socks5::buffer(uint8_t ** buffer, size_t & size, ctx_t &
  * @return 	     результат извлечения данных в буфер
  *
  */
-bool awh::proto::Client_Socks5::buffer(uint8_t ** buffer, size_t & size, const udp_head_t & udp) const noexcept {
+bool awh::proto::socks5::Client::buffer(uint8_t ** buffer, size_t & size, const udp_head_t & udp) const noexcept {
 	// Переменная результата
 	bool result = false;
 	/**
@@ -857,9 +875,9 @@ bool awh::proto::Client_Socks5::buffer(uint8_t ** buffer, size_t & size, const u
 		// Обнуляем размер буфера для отправки данных
 		::__awh_size__ = 0;
 		// Добавляем зарезервированный октет в буфер для отправки данных
-		::addPayload(static_cast <uint16_t> (0x0000));
+		::__awh_add_payload__(static_cast <uint16_t> (0x0000));
 		// Добавляем фрагментацию в буфер для отправки данных
-		::addPayload(udp.frag);
+		::__awh_add_payload__(udp.frag);
 		/**
 		 * Определяем тип адреса хоста для подключения
 		 */
@@ -869,49 +887,49 @@ bool awh::proto::Client_Socks5::buffer(uint8_t ** buffer, size_t & size, const u
 				// Устанавливаем результат для отправки данных
 				result = true;
 				// Добавляем тип адреса "доменные имена" в буфер для отправки данных
-				::addPayload(addr_type_t::FQDN);
+				::__awh_add_payload__(addr_type_t::FQDN);
 				// Извлекаем доменное имя хоста для подключения
 				const string & fqdn = awh_cast <net::attr_fqdn_t *> (udp.host.get())->domain;
 				// Добавляем размер доменного имени хоста для подключения в буфер для отправки данных
-				::addPayload(static_cast <uint8_t> (fqdn.length()));
+				::__awh_add_payload__(static_cast <uint8_t> (fqdn.length()));
 				// Устанавливаем доменное имя хоста для подключения в буфер для отправки данных
-				::addPayload(fqdn);
+				::__awh_add_payload__(fqdn);
 				// Добавляем порт хоста для подключения в буфер для отправки данных
-				::addPayload(htons(awh_cast <net::attr_fqdn_t *> (udp.host.get())->port));
+				::__awh_add_payload__(htons(awh_cast <net::attr_fqdn_t *> (udp.host.get())->port));
 			} break;
 			// Если тип адреса соответствует IPv4
 			case static_cast <uint8_t> (net::type_t::IPV4): {
 				// Устанавливаем результат для отправки данных
 				result = true;
 				// Добавляем тип адреса "IPv4" в буфер для отправки данных
-				::addPayload(addr_type_t::IPV4);
+				::__awh_add_payload__(addr_type_t::IPV4);
 				// Получаем объект атрибутов хоста для подключения
 				net::attr_net_t * host = awh_cast <net::attr_net_t *> (udp.host.get());
 				// Если IP-адрес хоста для подключения установлен
 				if(host->ip != nullptr)
 					// Добавляем IP адрес хоста для подключения в буфер для отправки данных
-					::addPayload(awh_cast <net::addr_net_ipv4_t *> (host->ip.get())->address);
+					::__awh_add_payload__(awh_cast <net::addr_net_ipv4_t *> (host->ip.get())->address);
 				// Добавляем нулевой IP-адрес в буфер для отправки данных, если адрес хоста не установлен (RFC 1928)
-				else ::addPayload(static_cast <uint32_t> (0));
+				else ::__awh_add_payload__(static_cast <uint32_t> (0));
 				// Добавляем порт хоста для подключения в буфер для отправки данных
-				::addPayload(htons(awh_cast <net::attr_net_t *> (udp.host.get())->port));
+				::__awh_add_payload__(htons(awh_cast <net::attr_net_t *> (udp.host.get())->port));
 			} break;
 			// Если тип адреса соответствует IPv6
 			case static_cast <uint8_t> (net::type_t::IPV6): {
 				// Устанавливаем результат для отправки данных
 				result = true;
 				// Добавляем тип адреса "IPv6" в буфер для отправки данных
-				::addPayload(addr_type_t::IPV6);
+				::__awh_add_payload__(addr_type_t::IPV6);
 				// Получаем объект атрибутов хоста для подключения
 				net::attr_net_t * host = awh_cast <net::attr_net_t *> (udp.host.get());
 				// Если IP-адрес хоста для подключения установлен
 				if(host->ip != nullptr)
 					// Добавляем IP адрес хоста для подключения в буфер для отправки данных
-					::addPayload(awh_cast <net::addr_net_ipv6_t *> (host->ip.get())->address);
+					::__awh_add_payload__(awh_cast <net::addr_net_ipv6_t *> (host->ip.get())->address);
 				// Добавляем нулевой IP-адрес в буфер для отправки данных, если адрес хоста не установлен (RFC 1928)
-				else ::addPayload(array <uint8_t, 16> {});
+				else ::__awh_add_payload__(array <uint8_t, 16> {});
 				// Добавляем порт хоста для подключения в буфер для отправки данных
-				::addPayload(htons(awh_cast <net::attr_net_t *> (udp.host.get())->port));
+				::__awh_add_payload__(htons(awh_cast <net::attr_net_t *> (udp.host.get())->port));
 			} break;
 		}
 		// Устанавливаем результат для отправки размера данных
@@ -927,13 +945,13 @@ bool awh::proto::Client_Socks5::buffer(uint8_t ** buffer, size_t & size, const u
 		 */
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
-			awh::log::debug("%s", __PRETTY_FUNCTION__, {}, awh::log::flag_t::CRITICAL, error.what());
+			log::debug("%s", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL, error.what());
 		/**
 		 * Если режим отладки не включён
 		 */
 		#else
 			// Записываем ошибку в лог
-			awh::log::print("%s", awh::log::flag_t::CRITICAL, error.what());
+			log::print("%s", log::flag_t::CRITICAL, error.what());
 		#endif
 	}
 	// Возвращаем результат
@@ -946,7 +964,7 @@ bool awh::proto::Client_Socks5::buffer(uint8_t ** buffer, size_t & size, const u
  * @param password пароль пользователя для авторизации на сервере
  *
  */
-void awh::proto::Client_Socks5::setUser(const string & username, const string & password) noexcept {
+void awh::proto::socks5::Client::setUser(const string & username, const string & password) noexcept {
 	// Устанавливаем имя пользователя для авторизации на сервере
 	this->_username = (username.length() <= 0xFF) ? username : username.substr(0, 0xFF);
 	// Устанавливаем пароль пользователя для авторизации на сервере
@@ -956,10 +974,10 @@ void awh::proto::Client_Socks5::setUser(const string & username, const string & 
  * @brief Конструктор
  *
  */
-awh::proto::Client_Socks5::Client_Socks5() noexcept :
+awh::proto::socks5::Client::Client() noexcept :
  socks5_t(), _username{""}, _password{""} {}
 /**
  * @brief Деструктор
  *
  */
-awh::proto::Client_Socks5::~Client_Socks5() noexcept {}
+awh::proto::socks5::Client::~Client() noexcept = default;

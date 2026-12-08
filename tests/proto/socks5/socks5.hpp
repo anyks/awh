@@ -51,12 +51,12 @@ class Socks5Fixture : public testing::Test {
 		 * @return сформированный объект клиента SOCKS5
 		 *
 		 */
-		std::unique_ptr <awh::proto::client_socks5_t> makeClient() const noexcept;
+		std::unique_ptr <awh::proto::socks5::client_t> makeClient() const noexcept;
 		/**
 		 * @brief Фабричный метод создания сервера SOCKS5
 		 *
 		 * @return сформированный объект сервера SOCKS5
 		 *
 		 */
-		std::unique_ptr <awh::proto::server_socks5_t> makeServer() const noexcept;
+		std::unique_ptr <awh::proto::socks5::server_t> makeServer() const noexcept;
 };

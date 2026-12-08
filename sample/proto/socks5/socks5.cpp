@@ -103,7 +103,7 @@ static string hostToString(const net::attr_t * host) noexcept {
 			// Получаем объект FQDN-адреса подключения
 			const net::attr_fqdn_t * fqdn = static_cast <const net::attr_fqdn_t *> (host);
 			// Возвращаем доменное имя и порт хоста
-			return fqdn->domain + ":" + to_string(fqdn->port);
+			return (fqdn->domain + ":" + ::to_string(fqdn->port));
 		}
 		// Если тип адреса соответствует IPv4
 		case static_cast <uint8_t> (net::type_t::IPV4): {
@@ -112,10 +112,12 @@ static string hostToString(const net::attr_t * host) noexcept {
 			// Извлекаем IP-адрес хоста в порядке байт хоста
 			const uint32_t address = ntohl(static_cast <const net::addr_net_ipv4_t *> (attr->ip.get())->address);
 			// Возвращаем IP-адрес и порт хоста
-			return to_string((address >> 24) & 0xFF) + "." +
-			       to_string((address >> 16) & 0xFF) + "." +
-			       to_string((address >> 8) & 0xFF) + "." +
-			       to_string(address & 0xFF) + ":" + to_string(attr->port);
+			return (
+				::to_string((address >> 24) & 0xFF) + "." +
+				::to_string((address >> 16) & 0xFF) + "." +
+				::to_string((address >> 8) & 0xFF) + "." +
+				::to_string(address & 0xFF) + ":" + ::to_string(attr->port)
+			);
 		}
 		// Если тип адреса соответствует IPv6
 		case static_cast <uint8_t> (net::type_t::IPV6):
@@ -133,9 +135,9 @@ static void sampleHandshake() noexcept {
 	// Печатаем заголовок демонстрации
 	cout << " ======== HANDSHAKE (NO AUTH) ======== " << endl;
 	// Создаём объект клиента SOCKS5
-	client_socks5_t client;
+	socks5::client_t client;
 	// Создаём объект сервера SOCKS5
-	server_socks5_t server;
+	socks5::server_t server;
 	// Создаём контекст обмена данными клиента
 	socks5_t::ctx_t cctx;
 	// Создаём контекст обмена данными сервера
@@ -198,9 +200,9 @@ static void sampleAuth() noexcept {
 	// Печатаем заголовок демонстрации
 	cout << " ======== AUTH USER/PASS ======== " << endl;
 	// Создаём объект клиента SOCKS5
-	client_socks5_t client;
+	socks5::client_t client;
 	// Создаём объект сервера SOCKS5
-	server_socks5_t server;
+	socks5::server_t server;
 	// Устанавливаем параметры авторизации клиента на сервере
 	client.setUser("forman", "12345");
 	// Устанавливаем функцию обратного вызова для проверки авторизации на сервере
@@ -253,9 +255,9 @@ static void sampleAuthFailed() noexcept {
 	// Печатаем заголовок демонстрации
 	cout << " ======== AUTH FAILED ======== " << endl;
 	// Создаём объект клиента SOCKS5
-	client_socks5_t client;
+	socks5::client_t client;
 	// Создаём объект сервера SOCKS5
-	server_socks5_t server;
+	socks5::server_t server;
 	// Устанавливаем неверные параметры авторизации клиента на сервере
 	client.setUser("forman", "wrong-password");
 	// Устанавливаем функцию обратного вызова для проверки авторизации на сервере
@@ -311,7 +313,7 @@ static void sampleFraming() noexcept {
 		// Определяем полный размер кадра для текущего количества данных
 		const size_t need = socks5_t::frameSize(socks5_t::state_t::NONE, greeting, i);
 		// Выводим результат определения размера кадра
-		cout << "Greeting bytes=" << i << " => " << (need == 0 ? "incomplete" : ("frame size " + to_string(need))) << endl;
+		cout << "Greeting bytes=" << i << " => " << (need == 0 ? "incomplete" : ("frame size " + ::to_string(need))) << endl;
 	}
 	// Формируем данные запроса CONNECT с FQDN-адресом (anyks.com:443)
 	const uint8_t request[] = {
@@ -336,9 +338,9 @@ static void sampleUDP() noexcept {
 	// Печатаем заголовок демонстрации
 	cout << " ======== UDP ASSOCIATE ======== " << endl;
 	// Создаём объект клиента SOCKS5
-	client_socks5_t client;
+	socks5::client_t client;
 	// Создаём объект сервера SOCKS5
-	server_socks5_t server;
+	socks5::server_t server;
 	// Создаём объект UDP заголовка исходящей датаграммы
 	socks5_t::udp_head_t udpOut;
 	// Устанавливаем хост конечного получателя датаграммы

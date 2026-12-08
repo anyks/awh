@@ -1537,6 +1537,7 @@ SET(SOURCE_FILES
     "${CMAKE_SOURCE_DIR}/src/client/http/proxy/http3.cpp"
     "${CMAKE_SOURCE_DIR}/src/server/server.cpp"
     "${CMAKE_SOURCE_DIR}/src/server/socks5.cpp"
+    "${CMAKE_SOURCE_DIR}/src/server/websocket.cpp"
     "${CMAKE_SOURCE_DIR}/src/server/http/proxy.cpp"
     "${CMAKE_SOURCE_DIR}/src/server/http/proxy/chain.cpp"
     "${CMAKE_SOURCE_DIR}/src/server/http/proxy/front.cpp"
@@ -1554,6 +1555,9 @@ SET(SOURCE_FILES
     "${CMAKE_SOURCE_DIR}/src/proto/socks5/socks5.cpp"
     "${CMAKE_SOURCE_DIR}/src/proto/socks5/client.cpp"
     "${CMAKE_SOURCE_DIR}/src/proto/socks5/server.cpp"
+    "${CMAKE_SOURCE_DIR}/src/proto/websocket/websocket.cpp"
+    "${CMAKE_SOURCE_DIR}/src/proto/websocket/client.cpp"
+    "${CMAKE_SOURCE_DIR}/src/proto/websocket/server.cpp"
     "${CMAKE_SOURCE_DIR}/src/proto/http/headers.cpp"
     "${CMAKE_SOURCE_DIR}/src/proto/http/provider.cpp"
     "${CMAKE_SOURCE_DIR}/src/proto/http/auth/auth.cpp"
@@ -1972,6 +1976,10 @@ if (${CMAKE_BUILD_SAMPLES})
     SET(SERVER_APP_SOCKS5_NAME server-socks5)
     # Указываем что нужно собрать приложение работы с SOCKS5 клиентом и сервером
     option(CMAKE_BUILD_SOCKS5_APP_SAMPLE "Build SOCKS5 app sample" ON)
+    # Устанавливаем имя приложения работы с WebSocket сервером
+    SET(SERVER_APP_WEBSOCKET_NAME server-websocket)
+    # Указываем что нужно собрать приложение работы с WebSocket сервером
+    option(CMAKE_BUILD_WEBSOCKET_SERVER_APP_SAMPLE "Build WebSocket server app sample" ON)
 
     # Устанавливаем имена приложений работы с клиентом HTTP-прокси HTTP/1.1, HTTP/2 и HTTP/3
     SET(CLIENT_APP_HTTP11_CONNECT_NAME client-http-connect)
@@ -2173,6 +2181,10 @@ if (${CMAKE_BUILD_SAMPLES})
     SET(SOCKS5_APP_PROTO_NAME proto-socks5)
     # Указываем что нужно собрать приложение работы с протоколом SOCKS5
     option(CMAKE_BUILD_SOCKS5_PROTO_APP_SAMPLE "Build SOCKS5 Protocol app sample" ON)
+    # Устанавливаем имя приложения работы с протоколом WebSocket
+    SET(WEBSOCKET_APP_PROTO_NAME proto-websocket)
+    # Указываем что нужно собрать приложение работы с протоколом WebSocket
+    option(CMAKE_BUILD_WEBSOCKET_PROTO_APP_SAMPLE "Build WebSocket Protocol app sample" ON)
 
     # Устанавливаем имя клиентского приложения работы с протоколом QUIC
     SET(QUIC_CLIENT_APP_PROTO_NAME client-quic)
@@ -2646,6 +2658,8 @@ if (${CMAKE_BUILD_SAMPLES})
         add_sample(${CLIENT_APP_SOCKS5-DTLS_NAME} sample/client/socks5-dtls.cpp client)
         # Выполняем создание приложения работы с SOCKS5 сервером
         add_sample(${SERVER_APP_SOCKS5_NAME} sample/server/socks5.cpp server)
+        # Выполняем создание приложения работы с WebSocket сервером
+        add_sample(${SERVER_APP_WEBSOCKET_NAME} sample/server/websocket.cpp server)
     # Если не нужно собирать семплы для работы с SOCKS5
     else()
         # Выводим сообщение о сборке семпла
@@ -3093,6 +3107,18 @@ if (${CMAKE_BUILD_SAMPLES})
         # Выводим сообщение о сборке семпла
         message(STATUS "Build sample SOCKS5 Protocol: No\n")
     endif (${CMAKE_BUILD_SOCKS5_PROTO_APP_SAMPLE})
+
+    # Если нужно собрать семплы для работы с протоколом WebSocket
+    if (${CMAKE_BUILD_WEBSOCKET_PROTO_APP_SAMPLE})
+        # Выводим сообщение о сборке семпла
+        message(STATUS "Build sample WebSocket Protocol: Yes\n")
+        # Выполняем создание приложения работы с протоколом WebSocket
+        add_sample(${WEBSOCKET_APP_PROTO_NAME} sample/proto/websocket/websocket.cpp proto)
+    # Если не нужно собирать семплы для работы с протоколом WebSocket
+    else()
+        # Выводим сообщение о сборке семпла
+        message(STATUS "Build sample WebSocket Protocol: No\n")
+    endif (${CMAKE_BUILD_WEBSOCKET_PROTO_APP_SAMPLE})
 
     # Если нужно собрать семплы для работы с протоколом QUIC
     if (${CMAKE_BUILD_QUIC_PROTO_APP_SAMPLE})
@@ -3865,6 +3891,13 @@ if (CMAKE_SHARED_BUILD_LIB)
                ${AWH_LIB_NAME}
                ${AWH_FLAGS}
             )
+
+            # Выполняем сборку приложения работы с WebSocket сервером
+            target_link_libraries(
+               ${SERVER_APP_WEBSOCKET_NAME}
+               ${AWH_LIB_NAME}
+               ${AWH_FLAGS}
+            )
         endif (${CMAKE_BUILD_SOCKS5_APP_SAMPLE})
 
         # Если нужно собрать семплы для работы с юнитом HTTP-прокси
@@ -4277,6 +4310,16 @@ if (CMAKE_SHARED_BUILD_LIB)
                 ${AWH_FLAGS}
             )
         endif (${CMAKE_BUILD_SOCKS5_PROTO_APP_SAMPLE})
+
+        # Если нужно собрать семплы для работы с протоколом WebSocket
+        if (${CMAKE_BUILD_WEBSOCKET_PROTO_APP_SAMPLE})
+            # Выполняем сборку приложения работы с протоколом WebSocket
+            target_link_libraries(
+                ${WEBSOCKET_APP_PROTO_NAME}
+                ${AWH_LIB_NAME}
+                ${AWH_FLAGS}
+            )
+        endif (${CMAKE_BUILD_WEBSOCKET_PROTO_APP_SAMPLE})
 
         # Если нужно собрать семплы для работы с протоколом QUIC
         if (${CMAKE_BUILD_QUIC_PROTO_APP_SAMPLE})
@@ -5209,6 +5252,14 @@ else (CMAKE_SHARED_BUILD_LIB)
                ${DEPEND_LIBRARY}
                ${AWH_FLAGS}
             )
+
+            # Выполняем сборку приложения работы с WebSocket сервером
+            target_link_libraries(
+               ${SERVER_APP_WEBSOCKET_NAME}
+               ${AWH_LIB_NAME}
+               ${DEPEND_LIBRARY}
+               ${AWH_FLAGS}
+            )
         endif (${CMAKE_BUILD_SOCKS5_APP_SAMPLE})
 
         # Если нужно собрать семплы для работы с юнитом HTTP-прокси
@@ -5664,6 +5715,17 @@ else (CMAKE_SHARED_BUILD_LIB)
                 ${AWH_FLAGS}
             )
         endif (${CMAKE_BUILD_SOCKS5_PROTO_APP_SAMPLE})
+
+        # Если нужно собрать семплы для работы с протоколом WebSocket
+        if (${CMAKE_BUILD_WEBSOCKET_PROTO_APP_SAMPLE})
+            # Выполняем сборку приложения работы с протоколом WebSocket
+            target_link_libraries(
+                ${WEBSOCKET_APP_PROTO_NAME}
+                ${AWH_LIB_NAME}
+                ${DEPEND_LIBRARY}
+                ${AWH_FLAGS}
+            )
+        endif (${CMAKE_BUILD_WEBSOCKET_PROTO_APP_SAMPLE})
 
         # Если нужно собрать семплы для работы с протоколом QUIC
         if (${CMAKE_BUILD_QUIC_PROTO_APP_SAMPLE})
@@ -6652,6 +6714,13 @@ if (${CMAKE_BUILD_SAMPLES})
                     COMMENT "Sign target \"${SERVER_APP_SOCKS5_NAME}\" to enable core dump on macOS"
                     VERBATIM
                 )
+
+                # Выполняем сборку приложения работы с WebSocket сервером
+                add_custom_command(TARGET "${SERVER_APP_WEBSOCKET_NAME}" POST_BUILD
+                    COMMAND bash "${CMAKE_SOURCE_DIR}/sh/core_dump.sh" "$<TARGET_FILE:${SERVER_APP_WEBSOCKET_NAME}>" "${entitlements_file}"
+                    COMMENT "Sign target \"${SERVER_APP_WEBSOCKET_NAME}\" to enable core dump on macOS"
+                    VERBATIM
+                )
             endif (${CMAKE_BUILD_SOCKS5_APP_SAMPLE})
 
             # Если нужно собрать семплы для работы с юнитом HTTP-прокси
@@ -6961,6 +7030,15 @@ if (${CMAKE_BUILD_SAMPLES})
                     VERBATIM
                 )
             endif (${CMAKE_BUILD_SOCKS5_PROTO_APP_SAMPLE})
+            # Если нужно собрать семплы для работы с протоколом WebSocket
+            if (${CMAKE_BUILD_WEBSOCKET_PROTO_APP_SAMPLE})
+                # Выполняем сборку приложения работы с протоколом WebSocket
+                add_custom_command(TARGET "${WEBSOCKET_APP_PROTO_NAME}" POST_BUILD
+                    COMMAND bash "${CMAKE_SOURCE_DIR}/sh/core_dump.sh" "$<TARGET_FILE:${WEBSOCKET_APP_PROTO_NAME}>" "${entitlements_file}"
+                    COMMENT "Sign target \"${WEBSOCKET_APP_PROTO_NAME}\" to enable core dump on macOS"
+                    VERBATIM
+                )
+            endif (${CMAKE_BUILD_WEBSOCKET_PROTO_APP_SAMPLE})
 
             # Если нужно собрать семплы для работы с протоколом QUIC
             if (${CMAKE_BUILD_QUIC_PROTO_APP_SAMPLE})
@@ -7971,6 +8049,8 @@ if (${CMAKE_BUILD_SAMPLES})
         install(TARGETS ${CLIENT_APP_SOCKS5-DTLS_NAME} DESTINATION "${CMAKE_INSTALL_PREFIX}/bin/${CMAKE_PROJECT_NAME}")
         # Устанавливаем приложение работы с юнитом SOCKS5 сервером
         install(TARGETS ${SERVER_APP_SOCKS5_NAME} DESTINATION "${CMAKE_INSTALL_PREFIX}/bin/${CMAKE_PROJECT_NAME}")
+        # Устанавливаем приложение работы с WebSocket сервером
+        install(TARGETS ${SERVER_APP_WEBSOCKET_NAME} DESTINATION "${CMAKE_INSTALL_PREFIX}/bin/${CMAKE_PROJECT_NAME}")
     endif (${CMAKE_BUILD_SOCKS5_APP_SAMPLE})
 
     # Если нужно собрать семплы для работы с юнитом HTTP-прокси
@@ -8148,6 +8228,11 @@ if (${CMAKE_BUILD_SAMPLES})
         # Устанавливаем приложение работы с протоколом SOCKS5
         install(TARGETS ${SOCKS5_APP_PROTO_NAME} DESTINATION "${CMAKE_INSTALL_PREFIX}/bin/${CMAKE_PROJECT_NAME}")
     endif (${CMAKE_BUILD_SOCKS5_PROTO_APP_SAMPLE})
+    # Если нужно собрать семплы для работы с протоколом WebSocket
+    if (${CMAKE_BUILD_WEBSOCKET_PROTO_APP_SAMPLE})
+        # Устанавливаем приложение работы с протоколом WebSocket
+        install(TARGETS ${WEBSOCKET_APP_PROTO_NAME} DESTINATION "${CMAKE_INSTALL_PREFIX}/bin/${CMAKE_PROJECT_NAME}")
+    endif (${CMAKE_BUILD_WEBSOCKET_PROTO_APP_SAMPLE})
 
     # Если нужно собрать семплы для работы с протоколом QUIC
     if (${CMAKE_BUILD_QUIC_PROTO_APP_SAMPLE})
