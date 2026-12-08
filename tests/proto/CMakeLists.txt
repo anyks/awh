@@ -82,6 +82,8 @@ if (${GTest_FOUND})
         option(CMAKE_BUILD_${UNIT_TEST_NAME}_PORTMAP_TEST "Build unit port mapping protocols test for ${UNIT_TEST_NAME}" ON)
         # Указываем что нужно собрать тесты для подмодуля протокола SOCKS5
         option(CMAKE_BUILD_${UNIT_TEST_NAME}_SOCKS5_TEST "Build unit SOCKS5 protocol test for ${UNIT_TEST_NAME}" ON)
+        # Указываем что нужно собрать тесты для подмодуля протокола WebSocket
+        option(CMAKE_BUILD_${UNIT_TEST_NAME}_WEBSOCKET_TEST "Build unit WebSocket protocol test for ${UNIT_TEST_NAME}" ON)
         # Указываем что нужно собрать тесты для подмодуля протокола QUIC
         option(CMAKE_BUILD_${UNIT_TEST_NAME}_QUIC_TEST "Build unit QUIC protocol test for ${UNIT_TEST_NAME}" ON)
         # Указываем что нужно собрать тесты фасадов клиента и сервера поверх TLS
@@ -250,6 +252,22 @@ if (${GTest_FOUND})
             # Выводим сообщение о сборке тестов для подмодуля протокола SOCKS5
             message(STATUS "Build tests SOCKS5 protocol submodule: No\n")
         endif (${CMAKE_BUILD_${UNIT_TEST_NAME}_SOCKS5_TEST})
+
+        # Если нужно собрать тесты для подмодуля протокола WebSocket
+        if (${CMAKE_BUILD_${UNIT_TEST_NAME}_WEBSOCKET_TEST})
+            # Выводим сообщение о сборке тестов для подмодуля протокола WebSocket
+            message(STATUS "Build tests WebSocket protocol submodule: Yes\n")
+            # Дополняем список источников тестами для подмодуля протокола WebSocket
+            list(APPEND ${PROJECT_NAME}_UNITTEST_SOURCES
+                websocket/websocket.cpp
+                websocket/static.cpp
+                websocket/facade.cpp
+            )
+        # Если не нужно собрать тесты для подмодуля протокола WebSocket
+        else()
+            # Выводим сообщение о сборке тестов для подмодуля протокола WebSocket
+            message(STATUS "Build tests WebSocket protocol submodule: No\n")
+        endif (${CMAKE_BUILD_${UNIT_TEST_NAME}_WEBSOCKET_TEST})
 
         # Если нужно собрать тесты для подмодуля протокола QUIC
         if (${CMAKE_BUILD_${UNIT_TEST_NAME}_QUIC_TEST})

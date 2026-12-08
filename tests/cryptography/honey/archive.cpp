@@ -1042,3 +1042,204 @@ TEST(HoneyArchive, TooManyEntriesAreRefused){
 	// Собранный архив обязан читаться
 	EXPECT_TRUE(awh::honey::unpack(archive.data(), archive.size(), rightView, parsed, back));
 }
+/**
+ * @brief Проверка отказа по слишком короткому полю чанков
+ *
+ * @details Суммарное поле чанков либо пусто, либо не короче поля одного чанка: иначе обманка
+ *          посчитала бы длину содержимого из разности, ушедшей в переполнение. Проверка идёт до
+ *          вывода ключа, поэтому отказ одинаков при любом пароле
+ *
+ */
+TEST(HoneyArchive, TooSmallChunkFieldIsRefused){
+	// Модель имён
+	const awh::honey::model_t names = ::namesModelOf();
+	// Модель содержимого
+	const awh::honey::model_t content = ::contentModelOf();
+	// Параметры вывода ключа
+	const awh::honey::params_t params(8, 1, 1);
+	// Верный пароль архива
+	const std::string right = "верный пароль";
+	// Неверный пароль архива
+	const std::string wrong = "чужой пароль";
+	// Вид верного пароля
+	const nts::view_t rightView(reinterpret_cast <const uint8_t *> (right.data()), right.size());
+	// Вид неверного пароля
+	const nts::view_t wrongView(reinterpret_cast <const uint8_t *> (wrong.data()), wrong.size());
+	// Записи индекса архива
+	std::vector <awh::honey::entry_t> entries;
+	// Содержимое файлов архива
+	std::vector <std::vector <uint8_t>> contents;
+	// Файл архива
+	entries.push_back(::entryOf(1, false, "файл.bin"));
+	// Содержимое файла архива
+	contents.push_back(std::vector <uint8_t> (2048, 0x66));
+	// Размер содержимого записи
+	entries[0].size = contents[0].size();
+	// Число чанков содержимого записи
+	entries[0].chunks = awh::honey::chunks(contents[0].size());
+	// Буфер собранного архива
+	std::vector <uint8_t> archive;
+	// Собираем архив
+	ASSERT_TRUE(awh::honey::pack(names, content, entries, contents, params, rightView, archive, awh::honey::CONTAINER_LIMIT, 0));
+	// Размер поля индекса собранного архива
+	const size_t indexField = static_cast <size_t> (::numberOf(archive, awh::honey::OFFSET_ARCHIVE_INDEX, 8));
+	// Суммарный размер полей чанков собранного архива
+	const size_t chunkField = static_cast <size_t> (::numberOf(archive, awh::honey::OFFSET_ARCHIVE_CHUNKS, 8));
+	// Размер таблиц моделей собранного архива
+	const size_t tables = (archive.size() - awh::honey::ARCHIVE_HEADER - indexField - chunkField);
+	// Архив с полем чанков короче поля одного чанка
+	std::vector <uint8_t> hostile(archive.begin(), (archive.begin() + awh::honey::ARCHIVE_HEADER + tables + indexField + 2));
+	// Записываем суммарный размер полей чанков
+	::numberTo(hostile, awh::honey::OFFSET_ARCHIVE_CHUNKS, 2, 8);
+	// Разобранные записи индекса архива
+	std::vector <awh::honey::entry_t> parsed;
+	// Разобранное содержимое файлов архива
+	std::vector <std::vector <uint8_t>> back;
+	// На верном пароле архив со слишком коротким полем чанков обязан быть отвергнут
+	EXPECT_FALSE(awh::honey::unpack(hostile.data(), hostile.size(), rightView, parsed, back));
+	// На неверном пароле отказ обязан быть тем же
+	EXPECT_FALSE(awh::honey::unpack(hostile.data(), hostile.size(), wrongView, parsed, back));
+}
+/**
+ * @brief Функция проверки имени записи на выход за корень архива
+ *
+ * @param name имя записи архива
+ * @return     признак того, что имя записи лежит внутри корня архива
+ *
+ */
+static bool insideRoot(const std::string & name){
+	// Очередная часть имени записи
+	std::string part = "";
+	// Признак имени внутри корня архива
+	bool result = true;
+	/**
+	 * Перебираем знаки имени записи вместе с завершающим разделителем
+	 */
+	for(size_t i = 0; i <= name.size(); i++){
+		// Если знак является разделителем либо имя закончилось
+		if((i == name.size()) || (name[i] == '/') || (name[i] == '\\')){
+			// Если часть имени пуста либо является точкой или двумя точками
+			if(part.empty() || (part == ".") || (part == ".."))
+				// Имя записи выходит за корень архива
+				result = false;
+			// Очищаем очередную часть имени
+			part.clear();
+		// Иначе знак относится к части имени
+		} else
+			// Дописываем знак в очередную часть имени
+			part.push_back(name[i]);
+	}
+	// Выводим результат
+	return result;
+}
+/**
+ * @brief Проверка имён записей на выход за корень архива
+ *
+ * @details Имена приходят из индекса от постороннего: ни одна часть имени не должна быть точкой,
+ *          двумя точками или пустой — ни по прямому, ни по обратному разделителю
+ *
+ */
+TEST(HoneyArchive, NamesCannotEscapeRoot){
+	// Модель имён
+	const awh::honey::model_t names = ::namesModelOf();
+	// Модель содержимого
+	const awh::honey::model_t content = ::contentModelOf();
+	// Параметры вывода ключа
+	const awh::honey::params_t params(8, 1, 1);
+	// Пароль архива
+	const std::string password = "пароль архива";
+	// Вид пароля архива
+	const nts::view_t view(reinterpret_cast <const uint8_t *> (password.data()), password.size());
+	// Враждебные имена записей архива
+	const std::vector <std::string> hostile = {
+		"../../evil.txt",
+		"..\\..\\evil.txt",
+		"/etc/passwd",
+		"a/../../b.txt",
+		"..",
+		".",
+		"a//b.txt",
+		"..\\evil.txt",
+		"a\\..\\b.txt"
+	};
+	// Записи индекса архива
+	std::vector <awh::honey::entry_t> entries;
+	// Содержимое файлов архива
+	std::vector <std::vector <uint8_t>> contents;
+	/**
+	 * Перебираем враждебные имена записей архива
+	 */
+	for(size_t i = 0; i < hostile.size(); i++){
+		// Запись индекса архива
+		entries.push_back(::entryOf((i + 1), false, hostile[i]));
+		// Содержимое файла архива
+		contents.push_back(std::vector <uint8_t> (16, 0x2A));
+		// Размер содержимого записи
+		entries[i].size = contents[i].size();
+		// Число чанков содержимого записи
+		entries[i].chunks = awh::honey::chunks(contents[i].size());
+	}
+	// Буфер собранного архива
+	std::vector <uint8_t> archive;
+	// Собираем архив
+	ASSERT_TRUE(awh::honey::pack(names, content, entries, contents, params, view, archive, awh::honey::CONTAINER_LIMIT, 0));
+	// Разобранные записи индекса архива
+	std::vector <awh::honey::entry_t> parsed;
+	// Разобранное содержимое файлов архива
+	std::vector <std::vector <uint8_t>> back;
+	// Разбираем архив
+	ASSERT_TRUE(awh::honey::unpack(archive.data(), archive.size(), view, parsed, back));
+	// Число записей обязано совпасть
+	ASSERT_EQ(parsed.size(), entries.size());
+	/**
+	 * Перебираем разобранные записи индекса архива
+	 */
+	for(const awh::honey::entry_t & entry : parsed)
+		// Имя записи обязано лежать внутри корня архива
+		EXPECT_TRUE(::insideRoot(entry.name));
+}
+/**
+ * @brief Проверка сохранения имени с обратным разделителем
+ *
+ * @details Обратный разделитель в имени записи остаётся прежним, когда имя за корень архива не
+ *          выходит: на системе, где он разделителем не служит, имя меняться не должно
+ *
+ */
+TEST(HoneyArchive, BackslashNameSurvives){
+	// Модель имён
+	const awh::honey::model_t names = ::namesModelOf();
+	// Модель содержимого
+	const awh::honey::model_t content = ::contentModelOf();
+	// Параметры вывода ключа
+	const awh::honey::params_t params(8, 1, 1);
+	// Пароль архива
+	const std::string password = "пароль архива";
+	// Вид пароля архива
+	const nts::view_t view(reinterpret_cast <const uint8_t *> (password.data()), password.size());
+	// Записи индекса архива
+	std::vector <awh::honey::entry_t> entries;
+	// Содержимое файлов архива
+	std::vector <std::vector <uint8_t>> contents;
+	// Файл архива с обратным разделителем в имени
+	entries.push_back(::entryOf(1, false, "отчёт\\2026.txt"));
+	// Содержимое файла архива
+	contents.push_back(std::vector <uint8_t> (32, 0x3C));
+	// Размер содержимого записи
+	entries[0].size = contents[0].size();
+	// Число чанков содержимого записи
+	entries[0].chunks = awh::honey::chunks(contents[0].size());
+	// Буфер собранного архива
+	std::vector <uint8_t> archive;
+	// Собираем архив
+	ASSERT_TRUE(awh::honey::pack(names, content, entries, contents, params, view, archive, awh::honey::CONTAINER_LIMIT, 0));
+	// Разобранные записи индекса архива
+	std::vector <awh::honey::entry_t> parsed;
+	// Разобранное содержимое файлов архива
+	std::vector <std::vector <uint8_t>> back;
+	// Разбираем архив
+	ASSERT_TRUE(awh::honey::unpack(archive.data(), archive.size(), view, parsed, back));
+	// Число записей обязано совпасть
+	ASSERT_EQ(parsed.size(), entries.size());
+	// Имя записи обязано остаться прежним
+	EXPECT_EQ(parsed[0].name, entries[0].name);
+}

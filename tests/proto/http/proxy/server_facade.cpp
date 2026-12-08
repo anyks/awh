@@ -143,6 +143,8 @@ namespace {
 			http::auth_t::type_t _scheme;
 			// Признак предъявления клиентом верной пары имя/пароль
 			bool _authOk;
+			// Протокол транспорта прогона (TCP либо SCTP)
+			event::protocol_t _transport;
 		private:
 			// Объект DNS-резолвера клиента (обязан переживать фасад клиента)
 			awh::unit::dns_t _dns;
@@ -309,8 +311,8 @@ namespace {
 			result_t execute(const uint32_t timeout) noexcept {
 				// Создаём фасад сервера-эхо без транспортного шифрования
 				this->_origin = std::make_unique <awh::server_t> ();
-				// Создаём событие сервера-эхо потокового транспорта поверх TCP
-				this->_origin->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+				// Создаём событие сервера-эхо потокового транспорта
+				this->_origin->init(event::family_t::IPV4, event::type_t::STREAM, this->_transport);
 				// Устанавливаем хост сервера-эхо на локальной петле
 				this->_origin->setHost("127.0.0.1");
 				// Устанавливаем порт прослушивания сервера-эхо
@@ -326,8 +328,10 @@ namespace {
 				 * задан IP-литералом локальной петли, и разрешение имён прокси не нужно
 				 */
 				this->_proxy = std::make_unique <awh::server::http_proxy_t> ();
-				// Создаём событие прокси потокового транспорта поверх TCP
-				this->_proxy->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+				// Создаём событие прокси потокового транспорта
+				this->_proxy->init(event::family_t::IPV4, event::type_t::STREAM, this->_transport);
+				// Устанавливаем протокол транспорта исходящих соединений прокси
+				this->_proxy->targetProtocol(this->_transport);
 				// Устанавливаем хост прокси на локальной петле
 				this->_proxy->setHost("127.0.0.1");
 				// Устанавливаем порт прослушивания прокси
@@ -385,8 +389,8 @@ namespace {
 				}
 				// Создаём фасад клиента HTTP-прокси без транспортного шифрования
 				this->_client = std::make_unique <awh::client::http_proxy_t> (&this->_dns);
-				// Создаём событие клиента потокового транспорта поверх TCP
-				this->_client->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+				// Создаём событие клиента потокового транспорта
+				this->_client->init(event::family_t::IPV4, event::type_t::STREAM, this->_transport);
 				// Устанавливаем опции клиента: все стороны на одном потоке цикла, блокирующая запись встала бы намертво
 				this->_client->setOptions(event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY);
 				// Устанавливаем адрес прокси на локальной петле
@@ -457,10 +461,11 @@ namespace {
 			 * @param authOk     признак предъявления клиентом верной пары имя/пароль
 			 * @param originPort порт прослушивания сервера-эхо на локальной петле
 			 * @param proxyPort  порт прослушивания прокси на локальной петле
+			 * @param transport  протокол транспорта прогона (TCP либо SCTP)
 			 *
 			 */
-			Harness(const http::auth_t::type_t scheme, const bool authOk, const uint16_t originPort, const uint16_t proxyPort) noexcept :
-			 _originPort(originPort), _proxyPort(proxyPort), _scheme(scheme), _authOk(authOk),
+			Harness(const http::auth_t::type_t scheme, const bool authOk, const uint16_t originPort, const uint16_t proxyPort, const event::protocol_t transport = event::protocol_t::TCP) noexcept :
+			 _originPort(originPort), _proxyPort(proxyPort), _scheme(scheme), _authOk(authOk), _transport(transport),
 			 _dns(awh::event::family_t::IPV4), _payload{""}, _expected{""}, _finishing(false) {
 				// Устанавливаем запрос пользователя сквозь туннель
 				this->_payload = "GET / HTTP/1.1\r\nHost: tunnel.target\r\nConnection: close\r\n\r\n";
@@ -547,6 +552,35 @@ TEST_F(HttpProxyServerFacadeTest, TunnelOpen){
 	// Проверяем, что принятое клиентом эхо туннеля побайтово совпало с запросом
 	EXPECT_TRUE(result.matched);
 }
+
+/**
+ * Для операционных систем с поддержкой SCTP: Linux, FreeBSD, Solaris и illumos
+ */
+#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+/**
+ * @brief Тест туннеля CONNECT через открытый HTTP-прокси поверх SCTP
+ *
+ * @details Тот же обмен, что и в TunnelOpen, но сервер-эхо, прокси и клиент работают
+ *          потоковым транспортом SCTP
+ *
+ */
+TEST_F(HttpProxyServerFacadeTest, TunnelOpenSctp){
+	// Создаём интеграционное окружение фасада с открытым прокси без авторизации поверх SCTP
+	Harness harness(http::auth_t::type_t::NONE, true, this->pickPort(), this->pickPort(), event::protocol_t::SCTP);
+	// Запускаем прогон обмена через HTTP-прокси
+	const result_t result = harness.execute(20000);
+	// Проверяем, что прогон не прерван сторожевым таймаутом
+	ASSERT_FALSE(result.timedOut) << "connect tunnel exchange timed out";
+	// Проверяем, что туннель через прокси установлен
+	ASSERT_TRUE(result.connected);
+	// Проверяем, что обмен завершён штатно
+	ASSERT_TRUE(result.completed);
+	// Проверяем, что клиентский send() принял запрос целиком
+	EXPECT_GT(result.sendReturn, 0u);
+	// Проверяем, что принятое клиентом эхо туннеля побайтово совпало с запросом
+	EXPECT_TRUE(result.matched);
+}
+#endif
 
 /**
  * @brief Тест туннеля CONNECT через HTTP-прокси с авторизацией Basic
