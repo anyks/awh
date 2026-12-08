@@ -22,11 +22,11 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
+#include "../../../../../include/sys/fmk.hpp"
 #include "../../../../../include/server/http/proxy.hpp"
 #include "../../../../../include/proto/socks5/client.hpp"
 #include "../../../../../include/cryptography/crypto.hpp"
 #include "../../../../../include/num/lexical/lexical.hpp"
-#include "../../../../../include/sys/fmk.hpp"
 
 /**
  * Объявляем класс исполнителя цепочки
@@ -111,7 +111,7 @@ namespace awh {
 				// Контекст переговоров со звеном SOCKS5
 				proto::socks5_t::ctx_t _ctx;
 				// Парсер клиентской стороны протокола SOCKS5
-				proto::client_socks5_t _socks5;
+				proto::socks5::client_t _socks5;
 			private:
 				// Звенья цепочки после первого в порядке прохождения
 				vector <upstream_t> _hops;

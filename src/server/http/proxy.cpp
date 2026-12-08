@@ -1059,7 +1059,7 @@ void awh::server::HttpProxy::openTarget(const event::id_t eid, peer_t & peer, co
 		return;
 	}
 	// Создаём исходящего клиента для подключения к целевому узлу
-	state.eid = this->_client.issue(family, event::type_t::STREAM, event::protocol_t::TCP);
+	state.eid = this->_client.issue(family, event::type_t::STREAM, this->_targetProtocol);
 	// Устанавливаем опции события исходящего клиента
 	if(this->_client.setOptions(state.eid, event::options::NO_SIGILL | event::options::NO_SIGPIPE | event::options::REUSE_ADDR | event::options::NO_IO_BLOCK | event::options::CLOSE_ON_EXEC | event::options::TCP_NO_DELAY)){
 		// Извлекаем сетевой интерфейс пира для подключения к целевому узлу
@@ -1266,8 +1266,8 @@ void awh::server::HttpProxy::openUpstream(const event::id_t eid, peer_t & peer, 
 	state.trailers.clear();
 	// Помечаем пересылку через вышестоящий HTTP-прокси в режиме FORWARD
 	state.forward = ((this->_upstream == upstream_type_t::HTTP) && (state.ctx.mode == http::proxy::server_t::mode_t::FORWARD) && this->_chain.empty());
-	// Создаём событие клиента вышестоящего прокси потокового транспорта поверх TCP
-	state.upstream->init(family, event::type_t::STREAM, event::protocol_t::TCP);
+	// Создаём событие клиента вышестоящего прокси потокового транспорта
+	state.upstream->init(family, event::type_t::STREAM, this->_targetProtocol);
 	// Устанавливаем опции события клиента вышестоящего прокси
 	state.upstream->setOptions(event::options::NO_SIGILL | event::options::NO_SIGPIPE | event::options::REUSE_ADDR | event::options::NO_IO_BLOCK | event::options::CLOSE_ON_EXEC | event::options::TCP_NO_DELAY);
 	// Извлекаем сетевой интерфейс пира для подключения к вышестоящему прокси
@@ -3559,6 +3559,16 @@ bool awh::server::HttpProxy::setOption(const event::id_t eid, const uint16_t opt
 	return false;
 }
 /**
+ * @brief Метод установки протокола транспорта исходящих соединений
+ *
+ * @param protocol протокол транспорта исходящих соединений (TCP либо SCTP)
+ *
+ */
+void awh::server::HttpProxy::targetProtocol(const event::protocol_t protocol) noexcept {
+	// Сохраняем протокол транспорта исходящих соединений, прочие протоколы заменяем на TCP
+	this->_targetProtocol = ((protocol == event::protocol_t::SCTP) ? event::protocol_t::SCTP : event::protocol_t::TCP);
+}
+/**
  * @brief Метод получения порта удалённого узла пира
  *
  * @param eid идентификатор события пира
@@ -3892,6 +3902,7 @@ void awh::server::HttpProxy::callbackACL(function <bool (const event::id_t, cons
 awh::server::HttpProxy::HttpProxy() noexcept :
  _upstreamPort(0),
  _upstream(upstream_type_t::NONE),
+ _targetProtocol(event::protocol_t::TCP),
  _hash(http::auth_t::hash_t::MD5),
  _mode(http::auth_t::mode_t::SIMPLE),
  _scheme(http::auth_t::type_t::NONE), 
@@ -3919,6 +3930,7 @@ awh::server::HttpProxy::HttpProxy() noexcept :
 awh::server::HttpProxy::HttpProxy(unit::dns_t * dns) noexcept :
  server_t(dns), _upstreamPort(0),
  _upstream(upstream_type_t::NONE),
+ _targetProtocol(event::protocol_t::TCP),
  _hash(http::auth_t::hash_t::MD5),
  _mode(http::auth_t::mode_t::SIMPLE),
  _scheme(http::auth_t::type_t::NONE), 
@@ -3946,6 +3958,7 @@ awh::server::HttpProxy::HttpProxy(unit::dns_t * dns) noexcept :
 awh::server::HttpProxy::HttpProxy(const tls::coder::id_t cts) noexcept :
  server_t(cts), _upstreamPort(0),
  _upstream(upstream_type_t::NONE),
+ _targetProtocol(event::protocol_t::TCP),
  _hash(http::auth_t::hash_t::MD5),
  _mode(http::auth_t::mode_t::SIMPLE),
  _scheme(http::auth_t::type_t::NONE), 
@@ -3974,6 +3987,7 @@ awh::server::HttpProxy::HttpProxy(const tls::coder::id_t cts) noexcept :
 awh::server::HttpProxy::HttpProxy(const tls::coder::id_t cts, unit::dns_t * dns) noexcept :
  server_t(cts, dns), _upstreamPort(0),
  _upstream(upstream_type_t::NONE),
+ _targetProtocol(event::protocol_t::TCP),
  _hash(http::auth_t::hash_t::MD5),
  _mode(http::auth_t::mode_t::SIMPLE),
  _scheme(http::auth_t::type_t::NONE), 

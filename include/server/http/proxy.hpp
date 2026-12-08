@@ -608,6 +608,9 @@ namespace awh {
 				// Тип вышестоящего прокси для исходящих соединений (NONE — прямое соединение)
 				upstream_type_t _upstream;
 			private:
+				// Протокол транспорта исходящих соединений к целевым узлам
+				event::protocol_t _targetProtocol;
+			private:
 				// Хеш-функция схем Digest/HMAC
 				http::auth_t::hash_t _hash;
 				// Режим строгости проверки учётных данных
@@ -2049,6 +2052,29 @@ namespace awh {
 				 * \~
 				 */
 				bool setOption(const event::id_t eid, const uint16_t option, const bool mode) noexcept;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод установки протокола транспорта исходящих соединений
+				 *
+				 * @details По умолчанию исходящие соединения к целевым узлам открываются потоковым
+				 *          транспортом TCP; SCTP добавляется как дополнительный транспорт. Прочие
+				 *          протоколы потоковому сокету не соответствуют и заменяются на TCP.
+				 *
+				 * @param protocol протокол транспорта исходящих соединений (TCP либо SCTP)
+				 *
+				 * \~english
+				 * @brief Method setting the transport protocol of the outgoing connections
+				 *
+				 * @details By default the outgoing connections to the target nodes are opened by the
+				 *          stream transport TCP; SCTP is added as an additional transport. The other
+				 *          protocols do not correspond to a stream socket and are replaced by TCP.
+				 *
+				 * @param protocol transport protocol of the outgoing connections (TCP or SCTP)
+				 *
+				 * \~
+				 */
+				void targetProtocol(const event::protocol_t protocol) noexcept;
 			public:
 				/**
 				 * \~russian

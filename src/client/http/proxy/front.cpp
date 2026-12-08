@@ -56,7 +56,7 @@ void awh::client::HttpProxy::Front::service() noexcept {
 	// Освобождаем отложенные состояния
 	this->_retired.clear();
 	// Если очередь FORWARD пуста, повторное подключение не требуется
-	if((this->_owner._params.protocol == event::protocol_t::TCP) &&
+	if((this->_owner._params.type == event::type_t::STREAM) &&
 	   (this->_owner._ctx.state == http::proxy::client_t::state_t::NONE) &&
 	   (this->_owner._ctx.mode == http::proxy::client_t::mode_t::FORWARD))
 		// Отключаем переподключение после завершения очереди
