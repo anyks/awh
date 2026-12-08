@@ -44,7 +44,7 @@ namespace {
 	/**
 	 * Используем пространство имён протокола QUIC
 	 */
-	using namespace awh::quic;
+	using namespace awh::proto::quic;
 
 	/**
 	 * @brief Функция чтения 32-битного числа в сетевом порядке байт
@@ -95,7 +95,7 @@ namespace {
 		// Извлекаем длину идентификатора соединения
 		const size_t length = static_cast <size_t> (data[0]);
 		// Если длина превышает лимит QUIC v1
-		if(length > proto::MAX_CID_SIZE){
+		if(length > MAX_CID_SIZE){
 			// Длина идентификатора некорректна
 			valid = false;
 			// Разбор невозможен
@@ -151,7 +151,7 @@ namespace {
  * @brief Конструктор
  *
  */
-awh::quic::packet::Header::Header() noexcept :
+awh::proto::quic::packet::Header::Header() noexcept :
  type(packet_t::UNKNOWN), first(0), version(0),
  token{""}, length(0), pnOffset(0), size(0), payload{""} {}
 
@@ -163,7 +163,7 @@ awh::quic::packet::Header::Header() noexcept :
  * @return             размер кодирования номера пакета в октетах (1-4)
  *
  */
-size_t awh::quic::packet::packetNumberSize(const uint64_t pn, const uint64_t largestAcked) noexcept {
+size_t awh::proto::quic::packet::packetNumberSize(const uint64_t pn, const uint64_t largestAcked) noexcept {
 	// Количество неподтверждённых пакетов (если подтверждений не было - весь диапазон от нуля)
 	const uint64_t unacked = ((pn >= largestAcked) ? ((pn - largestAcked) + 1) : (pn + 1));
 	// Если диапазон представим семью битами
@@ -190,13 +190,13 @@ size_t awh::quic::packet::packetNumberSize(const uint64_t pn, const uint64_t lar
  * @return          восстановленный полный номер пакета
  *
  */
-uint64_t awh::quic::packet::decodePacketNumber(const uint64_t largestPn, const uint64_t truncated, const size_t pnSize) noexcept {
+uint64_t awh::proto::quic::packet::decodePacketNumber(const uint64_t largestPn, const uint64_t truncated, const size_t pnSize) noexcept {
 	/**
 	 * Отсекаем недопустимую длину номера пакета: сдвиг на pnSize*8 при pnSize вне 1..4
 	 * даёт неопределённое поведение (сдвиг на >= 64). Штатные вызывающие длину уже
 	 * ограничивают, проверка защищает экспортируемую функцию от прочих (RFC 9000 §17.1)
 	 */
-	if((pnSize < 1) || (pnSize > proto::MAX_PKT_NUM_SIZE))
+	if((pnSize < 1) || (pnSize > MAX_PKT_NUM_SIZE))
 		// Восстановить номер невозможно - возвращаем усечённое значение как есть
 		return truncated;
 	// Ожидаемый номер следующего пакета
@@ -231,7 +231,7 @@ uint64_t awh::quic::packet::decodePacketNumber(const uint64_t largestPn, const u
  * @return         результат разбора (OK/INCOMPLETE/ERROR)
  *
  */
-awh::quic::status_t awh::quic::packet::parser::header(const uint8_t * data, const size_t size, const size_t dcidSize, header_t & output, error_t & error) noexcept {
+awh::proto::quic::status_t awh::proto::quic::packet::parser::header(const uint8_t * data, const size_t size, const size_t dcidSize, header_t & output, error_t & error) noexcept {
 	// Если в буфере нет даже первого октета
 	if(size < 1)
 		// Данных недостаточно
@@ -281,7 +281,7 @@ awh::quic::status_t awh::quic::packet::parser::header(const uint8_t * data, cons
 		// Сдвигаем смещение разбора
 		offset += count;
 		// Если версия пакета - Version Negotiation
-		if(output.version == proto::VERSION_NEGOTIATION){
+		if(output.version == VERSION_NEGOTIATION){
 			// Устанавливаем тип пакета
 			output.type = packet_t::VERSION_NEGOTIATION;
 			// Пакет занимает датаграмму целиком
@@ -381,7 +381,7 @@ awh::quic::status_t awh::quic::packet::parser::header(const uint8_t * data, cons
 	// Устанавливаем тип пакета с коротким заголовком
 	output.type = packet_t::ONE_RTT;
 	// Если длина идентификатора соединения превышает лимит QUIC v1
-	if(dcidSize > proto::MAX_CID_SIZE){
+	if(dcidSize > MAX_CID_SIZE){
 		// Устанавливаем код ошибки транспорта
 		error = error_t::PROTOCOL_VIOLATION;
 		// Разбор невозможен
@@ -416,9 +416,9 @@ awh::quic::status_t awh::quic::packet::parser::header(const uint8_t * data, cons
  * @return       результат чтения (true - в буфере было достаточно байт)
  *
  */
-bool awh::quic::packet::parser::packetNumber(const uint8_t * data, const size_t size, const size_t pnSize, uint64_t & output) noexcept {
+bool awh::proto::quic::packet::parser::packetNumber(const uint8_t * data, const size_t size, const size_t pnSize, uint64_t & output) noexcept {
 	// Если размер номера пакета некорректен или номер не помещается в буфер
-	if((pnSize < 1) || (pnSize > proto::MAX_PKT_NUM_SIZE) || (size < pnSize))
+	if((pnSize < 1) || (pnSize > MAX_PKT_NUM_SIZE) || (size < pnSize))
 		// Чтение невозможно
 		return false;
 	// Обнуляем прочитанный номер пакета
@@ -441,7 +441,7 @@ bool awh::quic::packet::parser::packetNumber(const uint8_t * data, const size_t 
  * @return       результат разбора (OK/ERROR)
  *
  */
-awh::quic::status_t awh::quic::packet::parser::versions(const header_t & header, vector <uint32_t> & output, error_t & error) noexcept {
+awh::proto::quic::status_t awh::proto::quic::packet::parser::versions(const header_t & header, vector <uint32_t> & output, error_t & error) noexcept {
 	// Если тип пакета не соответствует или список версий пуст или не кратен четырём октетам
 	if((header.type != packet_t::VERSION_NEGOTIATION) || header.payload.empty() || ((header.payload.size() % 4) != 0)){
 		// Устанавливаем код ошибки транспорта
@@ -470,18 +470,18 @@ awh::quic::status_t awh::quic::packet::parser::versions(const header_t & header,
  * @return       результат разбора (OK/ERROR)
  *
  */
-awh::quic::status_t awh::quic::packet::parser::retry(const header_t & header, string_view & token, uint8_t tag[proto::RETRY_TAG_SIZE], error_t & error) noexcept {
+awh::proto::quic::status_t awh::proto::quic::packet::parser::retry(const header_t & header, string_view & token, uint8_t tag[RETRY_TAG_SIZE], error_t & error) noexcept {
 	// Если тип пакета не соответствует или нагрузка не содержит тег целостности и хотя бы октет токена
-	if((header.type != packet_t::RETRY) || (header.payload.size() <= proto::RETRY_TAG_SIZE)){
+	if((header.type != packet_t::RETRY) || (header.payload.size() <= RETRY_TAG_SIZE)){
 		// Устанавливаем код ошибки транспорта
 		error = error_t::PROTOCOL_VIOLATION;
 		// Разбор невозможен
 		return status_t::ERROR;
 	}
 	// Извлекаем токен для повторного пакета Initial
-	token = header.payload.substr(0, header.payload.size() - proto::RETRY_TAG_SIZE);
+	token = header.payload.substr(0, header.payload.size() - RETRY_TAG_SIZE);
 	// Копируем тег целостности пакета Retry
-	::memcpy(tag, header.payload.data() + (header.payload.size() - proto::RETRY_TAG_SIZE), proto::RETRY_TAG_SIZE);
+	::memcpy(tag, header.payload.data() + (header.payload.size() - RETRY_TAG_SIZE), RETRY_TAG_SIZE);
 	// Разбор завершён
 	return status_t::OK;
 }
@@ -500,17 +500,17 @@ awh::quic::status_t awh::quic::packet::parser::retry(const header_t & header, st
  * @return        результат сборки (false - некорректные параметры)
  *
  */
-bool awh::quic::packet::serialize::longHeader(string & output, const packet_t type, const uint32_t version, const cid_t & dcid, const cid_t & scid, string_view token, const uint64_t length, const uint64_t pn, const size_t pnSize) noexcept {
+bool awh::proto::quic::packet::serialize::longHeader(string & output, const packet_t type, const uint32_t version, const cid_t & dcid, const cid_t & scid, string_view token, const uint64_t length, const uint64_t pn, const size_t pnSize) noexcept {
 	// Если размер кодирования номера пакета некорректен
-	if((pnSize < 1) || (pnSize > proto::MAX_PKT_NUM_SIZE))
+	if((pnSize < 1) || (pnSize > MAX_PKT_NUM_SIZE))
 		// Сборка невозможна
 		return false;
 	// Если длина идентификаторов соединения превышает лимит QUIC v1
-	if((dcid.size > proto::MAX_CID_SIZE) || (scid.size > proto::MAX_CID_SIZE))
+	if((dcid.size > MAX_CID_SIZE) || (scid.size > MAX_CID_SIZE))
 		// Сборка невозможна
 		return false;
 	// Если поле Length не включает даже номер пакета или превышает лимит кодирования
-	if((length < pnSize) || (length > proto::VARINT_MAX))
+	if((length < pnSize) || (length > VARINT_MAX))
 		// Сборка невозможна
 		return false;
 	// Биты типа пакета в первом октете
@@ -579,9 +579,9 @@ bool awh::quic::packet::serialize::longHeader(string & output, const packet_t ty
  * @return         результат сборки (false - некорректные параметры)
  *
  */
-bool awh::quic::packet::serialize::shortHeader(string & output, const cid_t & dcid, const uint64_t pn, const size_t pnSize, const bool keyPhase, const bool spin) noexcept {
+bool awh::proto::quic::packet::serialize::shortHeader(string & output, const cid_t & dcid, const uint64_t pn, const size_t pnSize, const bool keyPhase, const bool spin) noexcept {
 	// Если размер кодирования номера пакета или длина идентификатора некорректны
-	if((pnSize < 1) || (pnSize > proto::MAX_PKT_NUM_SIZE) || (dcid.size > proto::MAX_CID_SIZE))
+	if((pnSize < 1) || (pnSize > MAX_PKT_NUM_SIZE) || (dcid.size > MAX_CID_SIZE))
 		// Сборка невозможна
 		return false;
 	// Первый октет: fixed-бит и биты размера номера пакета
@@ -616,15 +616,15 @@ bool awh::quic::packet::serialize::shortHeader(string & output, const cid_t & dc
  * @return         результат сборки (false - некорректные параметры)
  *
  */
-bool awh::quic::packet::serialize::versionNegotiation(string & output, const cid_t & dcid, const cid_t & scid, const uint32_t * versions, const size_t count) noexcept {
+bool awh::proto::quic::packet::serialize::versionNegotiation(string & output, const cid_t & dcid, const cid_t & scid, const uint32_t * versions, const size_t count) noexcept {
 	// Если список версий пуст или длина идентификаторов превышает лимит QUIC v1
-	if((count == 0) || (versions == nullptr) || (dcid.size > proto::MAX_CID_SIZE) || (scid.size > proto::MAX_CID_SIZE))
+	if((count == 0) || (versions == nullptr) || (dcid.size > MAX_CID_SIZE) || (scid.size > MAX_CID_SIZE))
 		// Сборка невозможна
 		return false;
 	// Дописываем первый октет пакета (форма и fixed-бит)
 	output.push_back(static_cast <char> (0xC0));
 	// Дописываем нулевую версию протокола
-	wr32(output, proto::VERSION_NEGOTIATION);
+	wr32(output, VERSION_NEGOTIATION);
 	// Дописываем идентификатор соединения получателя
 	wrCid(output, dcid);
 	// Дописываем идентификатор соединения отправителя
@@ -650,9 +650,9 @@ bool awh::quic::packet::serialize::versionNegotiation(string & output, const cid
  * @return        результат сборки (false - некорректные параметры)
  *
  */
-bool awh::quic::packet::serialize::retry(string & output, const uint32_t version, const cid_t & dcid, const cid_t & scid, string_view token, const uint8_t tag[proto::RETRY_TAG_SIZE]) noexcept {
+bool awh::proto::quic::packet::serialize::retry(string & output, const uint32_t version, const cid_t & dcid, const cid_t & scid, string_view token, const uint8_t tag[RETRY_TAG_SIZE]) noexcept {
 	// Если токен пуст или длина идентификаторов превышает лимит QUIC v1
-	if(token.empty() || (tag == nullptr) || (dcid.size > proto::MAX_CID_SIZE) || (scid.size > proto::MAX_CID_SIZE))
+	if(token.empty() || (tag == nullptr) || (dcid.size > MAX_CID_SIZE) || (scid.size > MAX_CID_SIZE))
 		// Сборка невозможна
 		return false;
 	// Дописываем первый октет пакета (форма, fixed-бит и тип Retry)
@@ -666,7 +666,7 @@ bool awh::quic::packet::serialize::retry(string & output, const uint32_t version
 	// Дописываем токен для повторного пакета Initial
 	output.append(token);
 	// Дописываем тег целостности пакета Retry
-	output.append(reinterpret_cast <const char *> (tag), proto::RETRY_TAG_SIZE);
+	output.append(reinterpret_cast <const char *> (tag), RETRY_TAG_SIZE);
 	// Сборка выполнена успешно
 	return true;
 }

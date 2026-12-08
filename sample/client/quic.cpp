@@ -159,7 +159,7 @@ class Executor {
 			// Открываем двунаправленный поток приложения для обмена нагрузкой (RFC 9000 §2.1)
 			this->_sid = client->open(false);
 			// Если поток приложения открыть не удалось
-			if(this->_sid == quic::connection_t::INVALID_STREAM){
+			if(this->_sid == awh::proto::quic::connection_t::INVALID_STREAM){
 				// Записываем ошибку в лог
 				log::print("Failed to open QUIC stream", log::flag_t::CRITICAL);
 				// Выходим из метода
@@ -301,7 +301,7 @@ class Executor {
 		 * @brief Конструктор
 		 *
 		 */
-		Executor() : _sid(quic::connection_t::INVALID_STREAM), _streamDone(false), _datagramDone(false) {}
+		Executor() : _sid(awh::proto::quic::connection_t::INVALID_STREAM), _streamDone(false), _datagramDone(false) {}
 };
 
 /**
@@ -344,7 +344,7 @@ int32_t main([[maybe_unused]] int32_t argc, [[maybe_unused]] char * argv[]){
 	// Создаём событие клиента транспорта QUIC поверх UDP
 	client.init(event::family_t::IPV4, event::type_t::DATAGRAM, event::protocol_t::QUIC);
 	// Локальные транспортные параметры соединения QUIC (RFC 9000 §7.4)
-	quic::params::params_t params;
+	awh::proto::quic::params::params_t params;
 	// Устанавливаем таймаут простоя соединения в миллисекундах
 	params.maxIdleTimeout = 30000;
 	// Устанавливаем лимит данных соединения

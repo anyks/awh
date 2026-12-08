@@ -1884,7 +1884,7 @@ awh::http::h3::status_t awh::http::Parser_HTTP3::parseUnistream(const uint64_t s
 			// Тип однонаправленного потока
 			uint64_t type = 0;
 			// Выполняем чтение типа однонаправленного потока
-			const size_t used = quic::varint::read(reinterpret_cast <const uint8_t *> (stream.buffer.data()), stream.buffer.size(), type);
+			const size_t used = awh::proto::quic::varint::read(reinterpret_cast <const uint8_t *> (stream.buffer.data()), stream.buffer.size(), type);
 			// Если тип потока прочитан целиком
 			if((used > 0) && (used == stream.buffer.size())){
 				// Устанавливаем тип однонаправленного потока
@@ -2057,7 +2057,7 @@ awh::http::h3::status_t awh::http::Parser_HTTP3::parseUnistream(const uint64_t s
 					// Идентификатор push
 					uint64_t pushId = 0;
 					// Выполняем чтение идентификатора push
-					const size_t used = quic::varint::read(reinterpret_cast <const uint8_t *> (stream.buffer.data()), stream.buffer.size(), pushId);
+					const size_t used = awh::proto::quic::varint::read(reinterpret_cast <const uint8_t *> (stream.buffer.data()), stream.buffer.size(), pushId);
 					// Если идентификатор push прочитан целиком
 					if((used > 0) && (used == stream.buffer.size())){
 						// Устанавливаем идентификатор push

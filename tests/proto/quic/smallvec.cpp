@@ -12,7 +12,7 @@
  * @email forman@anyks.com
  * @site https://anyks.com
  *
- * @brief Тесты вектора с малым инлайн-хранилищем (awh::quic::small_vector_t) —
+ * @brief Тесты вектора с малым инлайн-хранилищем (awh::proto::quic::small_vector_t) —
  *        покрытие инлайн- и кучевого путей, перемещения, обмена и очистки с
  *        детектором утечек и двойных освобождений через счётчик живых экземпляров
  *
@@ -93,7 +93,7 @@ namespace {
 	 *
 	 */
 	template <size_t N>
-	std::vector <int> ids(awh::quic::small_vector_t <Tracker, N> & vec) noexcept {
+	std::vector <int> ids(awh::proto::quic::small_vector_t <Tracker, N> & vec) noexcept {
 		// Результирующий вектор идентификаторов
 		std::vector <int> result;
 		// Обходим элементы вектора диапазонным циклом (как в движке)
@@ -114,7 +114,7 @@ TEST(QuicSmallVector, InlineBasics){
 	Tracker::live = 0;
 	{
 		// Создаём вектор с инлайн-хранилищем на 2 элемента
-		awh::quic::small_vector_t <Tracker, 2> vec;
+		awh::proto::quic::small_vector_t <Tracker, 2> vec;
 		// Проверяем исходную пустоту
 		EXPECT_TRUE(vec.empty());
 		EXPECT_EQ(vec.size(), 0u);
@@ -139,7 +139,7 @@ TEST(QuicSmallVector, GrowToHeapPreservesOrder){
 	Tracker::live = 0;
 	{
 		// Создаём вектор с инлайн-хранилищем на 2 элемента
-		awh::quic::small_vector_t <Tracker, 2> vec;
+		awh::proto::quic::small_vector_t <Tracker, 2> vec;
 		// Добавляем пять элементов - переход инлайн -> куча на третьем
 		for(int i = 1; i <= 5; i++)
 			vec.push(Tracker(i * 100));
@@ -162,7 +162,7 @@ TEST(QuicSmallVector, ClearAndReuse){
 	Tracker::live = 0;
 	{
 		// Создаём вектор с инлайн-хранилищем на 2 элемента
-		awh::quic::small_vector_t <Tracker, 2> vec;
+		awh::proto::quic::small_vector_t <Tracker, 2> vec;
 		// Заполняем до кучевого хранилища
 		for(int i = 1; i <= 4; i++)
 			vec.push(Tracker(i));
@@ -192,11 +192,11 @@ TEST(QuicSmallVector, MoveConstruct){
 	Tracker::live = 0;
 	{
 		// Источник в инлайн-хранилище
-		awh::quic::small_vector_t <Tracker, 2> src;
+		awh::proto::quic::small_vector_t <Tracker, 2> src;
 		src.push(Tracker(1));
 		src.push(Tracker(2));
 		// Перемещаем в новый вектор
-		awh::quic::small_vector_t <Tracker, 2> dst(std::move(src));
+		awh::proto::quic::small_vector_t <Tracker, 2> dst(std::move(src));
 		// Источник опустошён, приёмник получил элементы
 		EXPECT_TRUE(src.empty());
 		EXPECT_EQ(ids(dst), (std::vector <int> {1, 2}));
@@ -204,11 +204,11 @@ TEST(QuicSmallVector, MoveConstruct){
 	EXPECT_EQ(Tracker::live, 0);
 	{
 		// Источник в кучевом хранилище
-		awh::quic::small_vector_t <Tracker, 2> src;
+		awh::proto::quic::small_vector_t <Tracker, 2> src;
 		for(int i = 1; i <= 5; i++)
 			src.push(Tracker(i));
 		// Перемещаем в новый вектор (кража кучевого буфера)
-		awh::quic::small_vector_t <Tracker, 2> dst(std::move(src));
+		awh::proto::quic::small_vector_t <Tracker, 2> dst(std::move(src));
 		// Источник опустошён, приёмник получил все элементы в порядке
 		EXPECT_TRUE(src.empty());
 		EXPECT_EQ(ids(dst), (std::vector <int> {1, 2, 3, 4, 5}));
@@ -225,7 +225,7 @@ TEST(QuicSmallVector, MoveAssign){
 	Tracker::live = 0;
 	{
 		// Приёмник в куче, источник в куче
-		awh::quic::small_vector_t <Tracker, 2> dst, src;
+		awh::proto::quic::small_vector_t <Tracker, 2> dst, src;
 		for(int i = 1; i <= 5; i++) dst.push(Tracker(i));
 		for(int i = 1; i <= 3; i++) src.push(Tracker(i * 10));
 		dst = std::move(src);
@@ -235,7 +235,7 @@ TEST(QuicSmallVector, MoveAssign){
 	EXPECT_EQ(Tracker::live, 0);
 	{
 		// Приёмник в куче, источник в инлайне (приёмник должен освободить кучу и вернуться в инлайн)
-		awh::quic::small_vector_t <Tracker, 2> dst, src;
+		awh::proto::quic::small_vector_t <Tracker, 2> dst, src;
 		for(int i = 1; i <= 5; i++) dst.push(Tracker(i));
 		src.push(Tracker(99));
 		dst = std::move(src);
@@ -257,10 +257,10 @@ TEST(QuicSmallVector, SelfMoveAssignIsSafe){
 	Tracker::live = 0;
 	{
 		// Создаём и заполняем вектор
-		awh::quic::small_vector_t <Tracker, 2> vec;
+		awh::proto::quic::small_vector_t <Tracker, 2> vec;
 		for(int i = 1; i <= 3; i++) vec.push(Tracker(i));
 		// Самоперемещение через ссылку не должно разрушать содержимое
-		awh::quic::small_vector_t <Tracker, 2> & ref = vec;
+		awh::proto::quic::small_vector_t <Tracker, 2> & ref = vec;
 		vec = std::move(ref);
 		// Содержимое сохранено
 		EXPECT_EQ(ids(vec), (std::vector <int> {1, 2, 3}));
@@ -278,7 +278,7 @@ TEST(QuicSmallVector, Swap){
 	Tracker::live = 0;
 	{
 		// Инлайн <-> инлайн
-		awh::quic::small_vector_t <Tracker, 2> a, b;
+		awh::proto::quic::small_vector_t <Tracker, 2> a, b;
 		a.push(Tracker(1));
 		b.push(Tracker(2));
 		b.push(Tracker(3));
@@ -289,7 +289,7 @@ TEST(QuicSmallVector, Swap){
 	EXPECT_EQ(Tracker::live, 0);
 	{
 		// Инлайн <-> куча
-		awh::quic::small_vector_t <Tracker, 2> a, b;
+		awh::proto::quic::small_vector_t <Tracker, 2> a, b;
 		a.push(Tracker(1));
 		for(int i = 1; i <= 5; i++) b.push(Tracker(i * 10));
 		a.swap(b);
@@ -299,7 +299,7 @@ TEST(QuicSmallVector, Swap){
 	EXPECT_EQ(Tracker::live, 0);
 	{
 		// Куча <-> куча
-		awh::quic::small_vector_t <Tracker, 2> a, b;
+		awh::proto::quic::small_vector_t <Tracker, 2> a, b;
 		for(int i = 1; i <= 4; i++) a.push(Tracker(i));
 		for(int i = 1; i <= 6; i++) b.push(Tracker(i + 100));
 		a.swap(b);
@@ -318,11 +318,11 @@ TEST(QuicSmallVector, VectorOfSmallVectorsRealloc){
 	Tracker::live = 0;
 	{
 		// Контейнер векторов с малым инлайн-хранилищем
-		std::vector <awh::quic::small_vector_t <Tracker, 2>> box;
+		std::vector <awh::proto::quic::small_vector_t <Tracker, 2>> box;
 		// Множественная вставка вызывает реаллокации контейнера (перемещение элементов)
 		for(int n = 0; n < 32; n++){
 			// Создаём вектор с кучевым и инлайн-содержимым попеременно
-			awh::quic::small_vector_t <Tracker, 2> vec;
+			awh::proto::quic::small_vector_t <Tracker, 2> vec;
 			const int count = ((n % 2 == 0) ? 5 : 1);
 			for(int i = 0; i < count; i++) vec.push(Tracker(n * 1000 + i));
 			// Перемещаем в контейнер

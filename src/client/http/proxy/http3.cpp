@@ -71,7 +71,7 @@ bool awh::client::http_proxy_t::Http3::start() noexcept {
 		// Открываем однонаправленный поток QUIC
 		const uint64_t sid = this->_owner.open(true);
 		// Если поток не открыт — сообщаем парсеру о повторе позже
-		if(sid == quic::connection_t::INVALID_STREAM)
+		if(sid == awh::proto::quic::connection_t::INVALID_STREAM)
 			// Возвращаем отрицательный результат
 			return -1;
 		// Возвращаем идентификатор открытого потока
@@ -252,7 +252,7 @@ bool awh::client::http_proxy_t::Http3::request(const http::headers_t & headers, 
 	// Открываем двунаправленный поток запроса
 	const uint64_t sid = this->_owner.open(false);
 	// Если поток не открыт
-	if(sid == quic::connection_t::INVALID_STREAM)
+	if(sid == awh::proto::quic::connection_t::INVALID_STREAM)
 		// Возвращаем отрицательный результат
 		return false;
 	// Создаём состояние нового потока

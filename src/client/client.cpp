@@ -55,7 +55,7 @@ awh::Client::Identifier::Identifier() noexcept : eid(0), ctl(0) {}
  *
  */
 awh::Client::Params::Params() noexcept :
- stream(quic::connection_t::INVALID_STREAM),
+ stream(awh::proto::quic::connection_t::INVALID_STREAM),
  type(event::type_t::NONE),
  protocol(event::protocol_t::NONE) {}
 
@@ -278,7 +278,7 @@ void awh::Client::connect(const event::id_t, const bool ok) noexcept {
 			// При установлении соединения сбрасываем поток по умолчанию (началась новая сессия)
 			if(ok)
 				// Устанавливаем параметры потока
-				this->_params.stream = quic::connection_t::INVALID_STREAM;
+				this->_params.stream = awh::proto::quic::connection_t::INVALID_STREAM;
 			// Выполняем функцию обратного вызова о подключении к удалённому серверу
 			this->_callback.call <void (const bool)> ("connect", ok);
 			// Выходим из метода
@@ -380,11 +380,11 @@ void awh::Client::writable(const event::id_t, const uint64_t sid) noexcept {
  * @param error код ошибки завершения соединения
  *
  */
-void awh::Client::closed(const event::id_t, const quic::error_t error) noexcept {
+void awh::Client::closed(const event::id_t, const awh::proto::quic::error_t error) noexcept {
 	// Если DNS-резолвер находится в рабочем состоянии или клиент находится в рабочем состоянии
 	if(this->active())
 		// Выполняем функцию обратного вызова
-		this->_callback.call <void (const quic::error_t)> ("disconnect", error);
+		this->_callback.call <void (const awh::proto::quic::error_t)> ("disconnect", error);
 }
 /**
  * @brief Метод обработки событий изменения состояния клиента
@@ -1206,7 +1206,7 @@ size_t awh::Client::send(const void * buffer, const size_t size) noexcept {
 			 */
 			if(this->_params.protocol == event::protocol_t::QUIC){
 				// Если поток по умолчанию ещё не открыт - открываем двунаправленный поток
-				if(this->_params.stream == quic::connection_t::INVALID_STREAM)
+				if(this->_params.stream == awh::proto::quic::connection_t::INVALID_STREAM)
 					this->_params.stream = this->open(false);
 				// Отправляем данные в поток по умолчанию
 				return this->send(this->_params.stream, buffer, size, false);
@@ -1272,7 +1272,7 @@ void awh::Client::ecn(const bool mode) noexcept {
  * @param params локальные транспортные параметры
  *
  */
-void awh::Client::params(const quic::params::params_t & params) noexcept {
+void awh::Client::params(const awh::proto::quic::params::params_t & params) noexcept {
 	// Устанавливаем локальные транспортные параметры соединения QUIC
 	this->_unit->quic.params(params);
 }
@@ -1438,7 +1438,7 @@ void awh::Client::sendWaterMarks(const size_t high, const size_t low) noexcept {
  * @param source pull-источник данных тела потока
  *
  */
-void awh::Client::dataSource(const uint64_t sid, quic::connection_t::data_source_callback_t source) noexcept {
+void awh::Client::dataSource(const uint64_t sid, awh::proto::quic::connection_t::data_source_callback_t source) noexcept {
 	// Определяем протокол транспорта клиента
 	switch(static_cast <uint8_t> (this->_params.protocol)){
 		// Для транспорта QUIC назначаем pull-источник данных потока
@@ -3004,7 +3004,7 @@ awh::event::id_t awh::Client::init(const event::family_t family, const event::ty
 		 */
 		this->_params.protocol = protocol;
 		// Сбрасываем идентификатор потока по умолчанию
-		this->_params.stream = quic::connection_t::INVALID_STREAM;
+		this->_params.stream = awh::proto::quic::connection_t::INVALID_STREAM;
 		// Запоминаем тип сокета транспорта клиента (для QUIC соединение работает поверх дейтаграммного сокета)
 		this->_params.type = ((protocol == event::protocol_t::QUIC) ? event::type_t::DATAGRAM : type);
 		/**
@@ -3099,7 +3099,7 @@ awh::Client::Client() noexcept :
 	// Устанавливаем функцию обратного вызова на событие принятой датаграммы приложения QUIC
 	this->_unit->quic.on <void (const event::id_t, const string &)> ("datagram", &client_t::message, this, _1, _2);
 	// Устанавливаем функцию обратного вызова на событие завершения соединения QUIC
-	this->_unit->quic.on <void (const event::id_t, const quic::error_t)> ("close", &client_t::closed, this, _1, _2);
+	this->_unit->quic.on <void (const event::id_t, const awh::proto::quic::error_t)> ("close", &client_t::closed, this, _1, _2);
 	// Устанавливаем функцию обратного вызова на освобождение буфера отправки потока
 	this->_unit->quic.on <void (const event::id_t, const uint64_t)> ("writable", &client_t::writable, this, _1, _2);
 	// Устанавливаем функцию обратного вызова на событие собранных данных потока соединения QUIC
@@ -3153,7 +3153,7 @@ awh::Client::Client(unit::dns_t * dns) noexcept :
 	// Устанавливаем функцию обратного вызова на событие принятой датаграммы приложения QUIC
 	this->_unit->quic.on <void (const event::id_t, const string &)> ("datagram", &client_t::message, this, _1, _2);
 	// Устанавливаем функцию обратного вызова на событие завершения соединения QUIC
-	this->_unit->quic.on <void (const event::id_t, const quic::error_t)> ("close", &client_t::closed, this, _1, _2);
+	this->_unit->quic.on <void (const event::id_t, const awh::proto::quic::error_t)> ("close", &client_t::closed, this, _1, _2);
 	// Устанавливаем функцию обратного вызова на освобождение буфера отправки потока
 	this->_unit->quic.on <void (const event::id_t, const uint64_t)> ("writable", &client_t::writable, this, _1, _2);
 	// Устанавливаем функцию обратного вызова на событие собранных данных потока соединения QUIC
@@ -3254,7 +3254,7 @@ awh::Client::Client(const tls::coder::id_t ctl) noexcept :
 	// Устанавливаем функцию обратного вызова на событие принятой датаграммы приложения QUIC
 	this->_unit->quic.on <void (const event::id_t, const string &)> ("datagram", &client_t::message, this, _1, _2);
 	// Устанавливаем функцию обратного вызова на событие завершения соединения QUIC
-	this->_unit->quic.on <void (const event::id_t, const quic::error_t)> ("close", &client_t::closed, this, _1, _2);
+	this->_unit->quic.on <void (const event::id_t, const awh::proto::quic::error_t)> ("close", &client_t::closed, this, _1, _2);
 	// Устанавливаем функцию обратного вызова на освобождение буфера отправки потока
 	this->_unit->quic.on <void (const event::id_t, const uint64_t)> ("writable", &client_t::writable, this, _1, _2);
 	// Устанавливаем функцию обратного вызова на событие собранных данных потока соединения QUIC
@@ -3324,7 +3324,7 @@ awh::Client::Client(const tls::coder::id_t ctl, unit::dns_t * dns) noexcept :
 	// Устанавливаем функцию обратного вызова на событие принятой датаграммы приложения QUIC
 	this->_unit->quic.on <void (const event::id_t, const string &)> ("datagram", &client_t::message, this, _1, _2);
 	// Устанавливаем функцию обратного вызова на событие завершения соединения QUIC
-	this->_unit->quic.on <void (const event::id_t, const quic::error_t)> ("close", &client_t::closed, this, _1, _2);
+	this->_unit->quic.on <void (const event::id_t, const awh::proto::quic::error_t)> ("close", &client_t::closed, this, _1, _2);
 	// Устанавливаем функцию обратного вызова на освобождение буфера отправки потока
 	this->_unit->quic.on <void (const event::id_t, const uint64_t)> ("writable", &client_t::writable, this, _1, _2);
 	// Устанавливаем функцию обратного вызова на событие собранных данных потока соединения QUIC

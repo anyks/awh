@@ -37,7 +37,7 @@
 /**
  * Подписываемся на пространство имён протокола QUIC
  */
-using namespace awh::quic;
+using namespace awh::proto::quic;
 
 /**
  * @brief Внутренние вспомогательные средства фаззинга парсеров
@@ -153,7 +153,7 @@ TEST_F(QuicFixture, FuzzFrameParsersTest){
 		// Количество потреблённых октетов
 		size_t consumed = 0;
 		// Код ошибки транспорта
-		awh::quic::error_t error = awh::quic::error_t::NO_ERROR;
+		awh::proto::quic::error_t error = awh::proto::quic::error_t::NO_ERROR;
 		// Разобранный фрейм подтверждения приёма пакетов
 		frame::ack_t ack;
 		// Выполняем разбор фрейма ACK
@@ -197,7 +197,7 @@ TEST_F(QuicFixture, FuzzFrameParsersTest){
 			ASSERT_LE(consumed, size);
 			// Проверяем что длина идентификатора соединения в допустимом диапазоне
 			ASSERT_GE(cid.cid.size, 1u);
-			ASSERT_LE(cid.cid.size, proto::MAX_CID_SIZE);
+			ASSERT_LE(cid.cid.size, awh::proto::quic::MAX_CID_SIZE);
 		}
 		// Разобранный фрейм завершения соединения
 		frame::connection_close_t close;
@@ -231,7 +231,7 @@ TEST_F(QuicFixture, FuzzFrameParsersTest){
 			ASSERT_LE(token.size(), size);
 		}
 		// Данные проверки достижимости пути
-		uint8_t path[proto::PATH_DATA_SIZE];
+		uint8_t path[awh::proto::quic::PATH_DATA_SIZE];
 		// Выполняем разбор фрейма PATH_CHALLENGE
 		if(frame::parser::path(data, size, frame_t::PATH_CHALLENGE, path, consumed, error) == status_t::OK)
 			// Проверяем что разбор не вышел за границу буфера
@@ -275,7 +275,7 @@ TEST_F(QuicFixture, FuzzFrameBodiesTest){
 		// Количество потреблённых октетов
 		size_t consumed = 0;
 		// Код ошибки транспорта
-		awh::quic::error_t error = awh::quic::error_t::NO_ERROR;
+		awh::proto::quic::error_t error = awh::proto::quic::error_t::NO_ERROR;
 		// Генерируем буфер фрейма ACK с корректным октетом типа
 		const std::string ackBuffer = ::generate(random, std::string(1, static_cast <char> (frame_t::ACK)));
 		// Разобранный фрейм подтверждения приёма пакетов
@@ -304,7 +304,7 @@ TEST_F(QuicFixture, FuzzFrameBodiesTest){
 			// Проверяем что данные потока лежат в пределах буфера
 			ASSERT_LE(stream.data.size(), streamBuffer.size());
 			// Проверяем что сумма смещения и длины данных представима целым числом переменной длины
-			ASSERT_LE(stream.offset + stream.data.size(), proto::VARINT_MAX);
+			ASSERT_LE(stream.offset + stream.data.size(), awh::proto::quic::VARINT_MAX);
 		}
 		// Генерируем буфер фрейма CRYPTO с корректным октетом типа
 		const std::string cryptoBuffer = ::generate(random, std::string(1, static_cast <char> (frame_t::CRYPTO)));
@@ -327,7 +327,7 @@ TEST_F(QuicFixture, FuzzFrameBodiesTest){
 			ASSERT_LE(consumed, cidBuffer.size());
 			// Проверяем что длина идентификатора соединения в допустимом диапазоне
 			ASSERT_GE(cid.cid.size, 1u);
-			ASSERT_LE(cid.cid.size, proto::MAX_CID_SIZE);
+			ASSERT_LE(cid.cid.size, awh::proto::quic::MAX_CID_SIZE);
 			// Проверяем соотношение порядковых номеров идентификатора
 			ASSERT_LE(cid.retirePriorTo, cid.seq);
 		}
@@ -380,7 +380,7 @@ TEST_F(QuicFixture, FuzzTransportParamsTest){
 			// Разобранные транспортные параметры
 			params::params_t output;
 			// Код ошибки транспорта
-			awh::quic::error_t error = awh::quic::error_t::NO_ERROR;
+			awh::proto::quic::error_t error = awh::proto::quic::error_t::NO_ERROR;
 			// Выполняем разбор транспортных параметров
 			if(params::parser::decode(reinterpret_cast <const uint8_t *> (buffer.data()), buffer.size(), sender, output, error) != status_t::OK)
 				// Переходим к следующей роли отправителя
@@ -397,9 +397,9 @@ TEST_F(QuicFixture, FuzzTransportParamsTest){
 			ASSERT_LE(output.initialMaxStreamsBidi, (static_cast <uint64_t> (1) << 60));
 			ASSERT_LE(output.initialMaxStreamsUni, (static_cast <uint64_t> (1) << 60));
 			// Проверяем длину идентификаторов соединения по лимиту QUIC v1
-			ASSERT_LE(output.odcid.size, proto::MAX_CID_SIZE);
-			ASSERT_LE(output.initialScid.size, proto::MAX_CID_SIZE);
-			ASSERT_LE(output.retryScid.size, proto::MAX_CID_SIZE);
+			ASSERT_LE(output.odcid.size, awh::proto::quic::MAX_CID_SIZE);
+			ASSERT_LE(output.initialScid.size, awh::proto::quic::MAX_CID_SIZE);
+			ASSERT_LE(output.retryScid.size, awh::proto::quic::MAX_CID_SIZE);
 			// Если параметры закодированы клиентом
 			if(sender == endpoint_t::CLIENT){
 				// Проверяем отсутствие параметров, допустимых только для сервера (RFC 9000 §18.2)
@@ -412,7 +412,7 @@ TEST_F(QuicFixture, FuzzTransportParamsTest){
 			if(output.hasPreferredAddress){
 				// Проверяем длину идентификатора соединения предпочтительного адреса
 				ASSERT_GE(output.preferredAddress.cid.size, 1u);
-				ASSERT_LE(output.preferredAddress.cid.size, proto::MAX_CID_SIZE);
+				ASSERT_LE(output.preferredAddress.cid.size, awh::proto::quic::MAX_CID_SIZE);
 			}
 			// Считаем успешный разбор транспортных параметров
 			accepted++;
@@ -443,7 +443,7 @@ TEST_F(QuicFixture, FuzzPacketHeaderTest){
 		// Разобранный заголовок пакета
 		packet::header_t header;
 		// Код ошибки транспорта
-		awh::quic::error_t error = awh::quic::error_t::NO_ERROR;
+		awh::proto::quic::error_t error = awh::proto::quic::error_t::NO_ERROR;
 		// Выполняем разбор заголовка пакета с типовой длиной идентификатора соединения
 		if(packet::parser::header(reinterpret_cast <const uint8_t *> (buffer.data()), buffer.size(), 8, header, error) != status_t::OK)
 			// Переходим к следующей итерации
@@ -453,8 +453,8 @@ TEST_F(QuicFixture, FuzzPacketHeaderTest){
 		// Проверяем что смещение поля Packet Number не выходит за границу датаграммы
 		ASSERT_LE(header.pnOffset, buffer.size());
 		// Проверяем длину идентификаторов соединения по лимиту QUIC v1
-		ASSERT_LE(header.dcid.size, proto::MAX_CID_SIZE);
-		ASSERT_LE(header.scid.size, proto::MAX_CID_SIZE);
+		ASSERT_LE(header.dcid.size, awh::proto::quic::MAX_CID_SIZE);
+		ASSERT_LE(header.scid.size, awh::proto::quic::MAX_CID_SIZE);
 		// Проверяем что токен пакета Initial лежит в пределах датаграммы
 		ASSERT_LE(header.token.size(), buffer.size());
 		// Проверяем что нагрузка пакета лежит в пределах датаграммы

@@ -369,7 +369,7 @@ namespace sample {
 				// Если используется QUIC, устанавливаем его параметры
 				if(protocol == event::protocol_t::QUIC){
 					// Создаём объект параметров QUIC
-					quic::params::params_t params;
+					awh::proto::quic::params::params_t params;
 					// Устанавливаем таймаут простоя QUIC
 					params.maxIdleTimeout = 30000;
 					// Устанавливаем начальный лимит данных соединения

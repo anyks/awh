@@ -13,7 +13,7 @@
  * @site https://anyks.com
  *
  * @brief Тесты сегментированного FIFO-буфера собранных данных потока
- *        (awh::quic::chunked_fifo_t) — дозапись через границы блоков, слив и
+ *        (awh::proto::quic::chunked_fifo_t) — дозапись через границы блоков, слив и
  *        отбрасывание с возвратом блоков в пул, переиспользование блоков между
  *        буферами и сверка содержимого с эталонной непрерывной строкой
  *
@@ -90,7 +90,7 @@ TEST(QuicChunkedFifo, EmptyState){
 	// Пул переиспользуемых блоков
 	std::vector <std::string> pool;
 	// Создаём буфер собранных данных потока
-	awh::quic::chunked_fifo_t fifo;
+	awh::proto::quic::chunked_fifo_t fifo;
 	// Проверяем исходную пустоту буфера
 	EXPECT_TRUE(fifo.empty());
 	EXPECT_EQ(fifo.size(), 0u);
@@ -109,7 +109,7 @@ TEST(QuicChunkedFifo, AppendWithinBlock){
 	// Пул переиспользуемых блоков
 	std::vector <std::string> pool;
 	// Создаём буфер собранных данных потока
-	awh::quic::chunked_fifo_t fifo;
+	awh::proto::quic::chunked_fifo_t fifo;
 	// Эталонная строка
 	const std::string data = pattern(100, 'A');
 	// Дописываем данные в буфер
@@ -133,9 +133,9 @@ TEST(QuicChunkedFifo, AppendAcrossBlocks){
 	// Пул переиспользуемых блоков
 	std::vector <std::string> pool;
 	// Создаём буфер собранных данных потока
-	awh::quic::chunked_fifo_t fifo;
+	awh::proto::quic::chunked_fifo_t fifo;
 	// Эталонная строка размером в 3.5 блока (форсирует разбиение по границам)
-	const std::string data = pattern(awh::quic::chunked_fifo_t::BLOCK * 3 + 777, 'a');
+	const std::string data = pattern(awh::proto::quic::chunked_fifo_t::BLOCK * 3 + 777, 'a');
 	// Дописываем данные несколькими кусками, пересекающими границы блоков
 	std::string_view view = data;
 	while(!view.empty()){
@@ -163,16 +163,16 @@ TEST(QuicChunkedFifo, DrainReturnsBlocksToPool){
 	// Пул переиспользуемых блоков
 	std::vector <std::string> pool;
 	// Создаём буфер собранных данных потока
-	awh::quic::chunked_fifo_t fifo;
+	awh::proto::quic::chunked_fifo_t fifo;
 	// Первый цикл: наполняем на несколько блоков и сливаем - блоки уходят в пул
-	fifo.append(pool, pattern(awh::quic::chunked_fifo_t::BLOCK * 2 + 10, 'x'));
+	fifo.append(pool, pattern(awh::proto::quic::chunked_fifo_t::BLOCK * 2 + 10, 'x'));
 	std::string first;
 	fifo.drain(pool, first);
 	// После слива пул удерживает освобождённые блоки
 	const size_t retained = pool.size();
 	EXPECT_GT(retained, 0u);
 	// Второй цикл того же объёма: должен переиспользовать блоки, не увеличивая пул сверх удержанного
-	fifo.append(pool, pattern(awh::quic::chunked_fifo_t::BLOCK * 2 + 10, 'y'));
+	fifo.append(pool, pattern(awh::proto::quic::chunked_fifo_t::BLOCK * 2 + 10, 'y'));
 	// Пока данные в буфере - взятые блоки изъяты из пула
 	EXPECT_LT(pool.size(), retained);
 	std::string second;
@@ -189,9 +189,9 @@ TEST(QuicChunkedFifo, ClearDiscardsAndReuses){
 	// Пул переиспользуемых блоков
 	std::vector <std::string> pool;
 	// Создаём буфер собранных данных потока
-	awh::quic::chunked_fifo_t fifo;
+	awh::proto::quic::chunked_fifo_t fifo;
 	// Наполняем буфер и отбрасываем данные без выдачи
-	fifo.append(pool, pattern(awh::quic::chunked_fifo_t::BLOCK + 5, 'q'));
+	fifo.append(pool, pattern(awh::proto::quic::chunked_fifo_t::BLOCK + 5, 'q'));
 	fifo.clear(pool);
 	// После отбрасывания буфер пуст
 	EXPECT_TRUE(fifo.empty());
@@ -212,7 +212,7 @@ TEST(QuicChunkedFifo, SharedPoolManyBuffers){
 	// Общий пул переиспользуемых блоков
 	std::vector <std::string> pool;
 	// Множество одновременно живущих буферов (конкурентная буферизация)
-	std::vector <awh::quic::chunked_fifo_t> buffers(40);
+	std::vector <awh::proto::quic::chunked_fifo_t> buffers(40);
 	// Эталонные строки по каждому буферу
 	std::vector <std::string> oracles(40);
 	// Несколько раундов дозаписи во все буферы
@@ -249,7 +249,7 @@ TEST(QuicChunkedFifo, OracleRandomizedAppendDrain){
 	// Множество прогонов с разным числом и размером кусков
 	for(int trial = 0; trial < 300; trial++){
 		// Буфер собранных данных потока
-		awh::quic::chunked_fifo_t fifo;
+		awh::proto::quic::chunked_fifo_t fifo;
 		// Эталонная строка
 		std::string oracle;
 		// Число кусков прогона

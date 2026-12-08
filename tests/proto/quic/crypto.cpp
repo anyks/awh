@@ -36,7 +36,7 @@
 /**
  * Подписываемся на пространство имён протокола QUIC
  */
-using namespace awh::quic;
+using namespace awh::proto::quic;
 
 /**
  * @brief нутренние константы эталонных данных RFC 9001 Appendix A
@@ -202,7 +202,7 @@ TEST_F(QuicFixture, CryptoOpenClientInitialTest){
 	// Разобранный заголовок пакета
 	packet::header_t header;
 	// Код ошибки транспорта
-	awh::quic::error_t error = awh::quic::error_t::NO_ERROR;
+	awh::proto::quic::error_t error = awh::proto::quic::error_t::NO_ERROR;
 	// Разбираем заголовок защищённого пакета
 	ASSERT_EQ(packet::parser::header(reinterpret_cast <const uint8_t *> (packet.data()), packet.size(), 0, header, error), status_t::OK);
 	// Восстановленный полный номер пакета
@@ -247,7 +247,7 @@ TEST_F(QuicFixture, CryptoServerInitialTest){
 	// Разобранный заголовок пакета
 	packet::header_t header;
 	// Код ошибки транспорта
-	awh::quic::error_t error = awh::quic::error_t::NO_ERROR;
+	awh::proto::quic::error_t error = awh::proto::quic::error_t::NO_ERROR;
 	// Разбираем заголовок защищённого пакета
 	ASSERT_EQ(packet::parser::header(reinterpret_cast <const uint8_t *> (output.data()), output.size(), 0, header, error), status_t::OK);
 	// Восстановленный полный номер пакета
@@ -274,11 +274,11 @@ TEST_F(QuicFixture, CryptoRetryTagTest){
 	// Проверяем тег целостности эталонного пакета
 	ASSERT_TRUE(crypto::retryVerify(odcid, packet));
 	// Вычисляем тег целостности по пакету без тега
-	uint8_t tag[proto::RETRY_TAG_SIZE];
+	uint8_t tag[awh::proto::quic::RETRY_TAG_SIZE];
 	// Проверяем вычисление тега целостности
-	ASSERT_TRUE(crypto::retryTag(odcid, std::string_view(packet).substr(0, packet.size() - proto::RETRY_TAG_SIZE), tag));
+	ASSERT_TRUE(crypto::retryTag(odcid, std::string_view(packet).substr(0, packet.size() - awh::proto::quic::RETRY_TAG_SIZE), tag));
 	// Проверяем совпадение с эталонным тегом
-	ASSERT_EQ(this->hex(std::string(reinterpret_cast <const char *> (tag), proto::RETRY_TAG_SIZE)), "04a265ba2eff4d829058fb3f0f2496ba");
+	ASSERT_EQ(this->hex(std::string(reinterpret_cast <const char *> (tag), awh::proto::quic::RETRY_TAG_SIZE)), "04a265ba2eff4d829058fb3f0f2496ba");
 	// Повреждаем один октет токена пакета
 	std::string tampered = packet;
 	// Инвертируем октет токена
@@ -325,7 +325,7 @@ TEST_F(QuicFixture, CryptoChaChaShortHeaderTest){
 	// Разобранный заголовок пакета
 	packet::header_t header;
 	// Код ошибки транспорта
-	awh::quic::error_t error = awh::quic::error_t::NO_ERROR;
+	awh::proto::quic::error_t error = awh::proto::quic::error_t::NO_ERROR;
 	// Разбираем заголовок защищённого пакета (пустой идентификатор соединения)
 	ASSERT_EQ(packet::parser::header(reinterpret_cast <const uint8_t *> (output.data()), output.size(), 0, header, error), status_t::OK);
 	// Восстановленный полный номер пакета
@@ -356,7 +356,7 @@ TEST_F(QuicFixture, CryptoOpenTamperedTest){
 	// Разобранный заголовок пакета
 	packet::header_t header;
 	// Код ошибки транспорта
-	awh::quic::error_t error = awh::quic::error_t::NO_ERROR;
+	awh::proto::quic::error_t error = awh::proto::quic::error_t::NO_ERROR;
 	// Разбираем заголовок повреждённого пакета
 	ASSERT_EQ(packet::parser::header(reinterpret_cast <const uint8_t *> (packet.data()), packet.size(), 0, header, error), status_t::OK);
 	// Восстановленный полный номер пакета
@@ -403,7 +403,7 @@ TEST_F(QuicFixture, CryptoReservedBitsTest){
 	// Расшифрованная нагрузка пакета
 	std::string plain;
 	// Код ошибки транспорта
-	awh::quic::error_t error = awh::quic::error_t::NO_ERROR;
+	awh::proto::quic::error_t error = awh::proto::quic::error_t::NO_ERROR;
 	// Смещение поля Packet Number соответствует длине заголовка без номера пакета
 	const size_t pnOffset = (header.size() - 4);
 	// Выполняем снятие защиты пакета ключами клиента
@@ -411,7 +411,7 @@ TEST_F(QuicFixture, CryptoReservedBitsTest){
 	// Проверяем что снятие защиты отвергнуто
 	ASSERT_EQ(status, status_t::ERROR);
 	// Проверяем что причиной отказа названо нарушение протокола, а не ошибка расшифровки
-	ASSERT_EQ(error, awh::quic::error_t::PROTOCOL_VIOLATION);
+	ASSERT_EQ(error, awh::proto::quic::error_t::PROTOCOL_VIOLATION);
 }
 
 /**
@@ -474,7 +474,7 @@ TEST_F(QuicFixture, CryptoOpenWithoutKeysTest){
 	// Расшифрованная нагрузка пакета
 	std::string plain;
 	// Код ошибки транспорта
-	awh::quic::error_t error = awh::quic::error_t::NO_ERROR;
+	awh::proto::quic::error_t error = awh::proto::quic::error_t::NO_ERROR;
 	// Выполняем снятие защиты пакета незаполненными ключами
 	const status_t status = crypto::open(reinterpret_cast <uint8_t *> (&packet[0]), packet.size(), 18, 0, crypto::keys_t(), pn, plain, error);
 	// Проверяем что снятие защиты отвергнуто

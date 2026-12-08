@@ -421,7 +421,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			virtual void closed(const event::id_t cid, const quic::error_t error) noexcept;
+			virtual void closed(const event::id_t cid, const awh::proto::quic::error_t error) noexcept;
 			/**
 			 * \~russian
 			 * @brief Метод обработки информационных метаданных о дейтаграммном пакете
@@ -1245,7 +1245,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			virtual void params(const quic::params::params_t & params) noexcept;
+			virtual void params(const awh::proto::quic::params::params_t & params) noexcept;
 		public:
 			/**
 			 * \~russian
@@ -1410,7 +1410,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			virtual void dataSource(const event::id_t cid, const uint64_t sid, quic::connection_t::data_source_callback_t source) noexcept;
+			virtual void dataSource(const event::id_t cid, const uint64_t sid, awh::proto::quic::connection_t::data_source_callback_t source) noexcept;
 		public:
 			/**
 			 * \~russian

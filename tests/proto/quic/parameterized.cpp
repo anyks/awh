@@ -34,7 +34,7 @@
 /**
  * Подписываемся на пространство имён протокола QUIC
  */
-using namespace awh::quic;
+using namespace awh::proto::quic;
 
 /**
  * @brief Структура параметров теста границ кодека целых чисел переменной длины
@@ -147,7 +147,7 @@ TEST_P(QuicStreamFrameParameterizedFixture, RoundTrip){
 	// Количество потреблённых октетов
 	size_t consumed = 0;
 	// Код ошибки транспорта
-	awh::quic::error_t error = awh::quic::error_t::NO_ERROR;
+	awh::proto::quic::error_t error = awh::proto::quic::error_t::NO_ERROR;
 	// Разбираем собранный фрейм
 	ASSERT_EQ(frame::parser::stream(reinterpret_cast <const uint8_t *> (output.data()), output.size(), parsed, consumed, error), status_t::OK);
 	// Проверяем что фрейм потреблён целиком

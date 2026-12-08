@@ -1124,7 +1124,7 @@ awh::server::HttpProxy::Http3::Http3(http_proxy_t & server, const event::id_t ei
 		// Открываем однонаправленный поток приложения QUIC
 		const uint64_t sid = this->_server.open(this->_eid, true);
 		// Если поток открыть не удалось — сообщаем парсеру о повторе позже
-		if(sid == quic::connection_t::INVALID_STREAM)
+		if(sid == awh::proto::quic::connection_t::INVALID_STREAM)
 			// Возвращаем отрицательный результат
 			return -1;
 		// Возвращаем идентификатор открытого потока

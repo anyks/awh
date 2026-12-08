@@ -355,7 +355,7 @@ namespace {
 			 * @param error код завершения соединения
 			 *
 			 */
-			void serverDisconnect([[maybe_unused]] const event::id_t cid, [[maybe_unused]] const quic::error_t error) noexcept {
+			void serverDisconnect([[maybe_unused]] const event::id_t cid, [[maybe_unused]] const awh::proto::quic::error_t error) noexcept {
 				// Запоминаем оповещение сервера о завершении соединения
 				this->_result.serverDisconnectFired = true;
 				// Для сценария закрытия клиентом обмен завершается по этому оповещению
@@ -395,7 +395,7 @@ namespace {
 				// Открываем двунаправленный поток приложения для обмена нагрузкой
 				this->_sid = this->_client->open(false);
 				// Если поток приложения открыть не удалось - завершаем обмен
-				if(this->_sid == awh::quic::connection_t::INVALID_STREAM){
+				if(this->_sid == awh::proto::quic::connection_t::INVALID_STREAM){
 					// Завершаем обмен и останавливаем цикл событий
 					this->finish();
 					// Выходим из метода
@@ -546,7 +546,7 @@ namespace {
 			 * @param error код завершения соединения
 			 *
 			 */
-			void clientDisconnect([[maybe_unused]] const quic::error_t error) noexcept {
+			void clientDisconnect([[maybe_unused]] const awh::proto::quic::error_t error) noexcept {
 				// Запоминаем оповещение клиента о завершении соединения
 				this->_result.clientDisconnectFired = true;
 				// Обмен завершается по этому оповещению для закрытия сервером и для неудачного подключения
@@ -561,9 +561,9 @@ namespace {
 			 * @return сформированные транспортные параметры
 			 *
 			 */
-			awh::quic::params::params_t makeParams() const noexcept {
+			awh::proto::quic::params::params_t makeParams() const noexcept {
 				// Локальные транспортные параметры соединения QUIC
-				awh::quic::params::params_t params;
+				awh::proto::quic::params::params_t params;
 				// Устанавливаем таймаут простоя соединения в миллисекундах
 				params.maxIdleTimeout = this->_config.idleTimeout;
 				// Устанавливаем лимит данных соединения
@@ -597,9 +597,9 @@ namespace {
 				// Формируем нагрузку датаграммы приложения
 				this->_datagram = std::string("AWH QUIC facade datagram echo probe");
 				// Локальные транспортные параметры соединения
-				const awh::quic::params::params_t params = this->makeParams();
+				const awh::proto::quic::params::params_t params = this->makeParams();
 				// Создаём фасад сервера QUIC на серверном шаблоне контекста безопасности
-				this->_server = std::make_unique <awh::server_t> (this->_security->context(awh::quic::endpoint_t::SERVER));
+				this->_server = std::make_unique <awh::server_t> (this->_security->context(awh::proto::quic::endpoint_t::SERVER));
 				// Создаём событие сервера транспорта QUIC поверх UDP
 				this->_server->init(event::family_t::IPV4, event::type_t::DATAGRAM, event::protocol_t::QUIC);
 				// Устанавливаем локальные транспортные параметры соединений сервера
@@ -617,9 +617,9 @@ namespace {
 				// Регистрируем коллбэк принятой сервером датаграммы приложения
 				this->_server->on <void (const event::id_t, const std::string &)> ("datagram", &Harness::serverDatagram, this, _1, _2);
 				// Регистрируем коллбэк завершения соединения на стороне сервера
-				this->_server->on <void (const event::id_t, const quic::error_t)> ("disconnect", &Harness::serverDisconnect, this, _1, _2);
+				this->_server->on <void (const event::id_t, const awh::proto::quic::error_t)> ("disconnect", &Harness::serverDisconnect, this, _1, _2);
 				// Создаём фасад клиента QUIC на транспорте клиентского шаблона контекста безопасности
-				this->_client = std::make_unique <awh::client_t> (awh::tls::coder::transport(this->_security->context(awh::quic::endpoint_t::CLIENT)));
+				this->_client = std::make_unique <awh::client_t> (awh::tls::coder::transport(this->_security->context(awh::proto::quic::endpoint_t::CLIENT)));
 				// Создаём событие клиента транспорта QUIC поверх UDP
 				this->_client->init(event::family_t::IPV4, event::type_t::DATAGRAM, event::protocol_t::QUIC);
 				// Устанавливаем локальные транспортные параметры соединения клиента
@@ -641,7 +641,7 @@ namespace {
 				// Регистрируем коллбэк принятой клиентом датаграммы приложения
 				this->_client->on <void (const std::string &)> ("datagram", &Harness::clientDatagram, this, _1);
 				// Регистрируем коллбэк завершения соединения на стороне клиента
-				this->_client->on <void (const quic::error_t)> ("disconnect", &Harness::clientDisconnect, this, _1);
+				this->_client->on <void (const awh::proto::quic::error_t)> ("disconnect", &Harness::clientDisconnect, this, _1);
 				// Обещание завершения работы фонового потока цикла событий
 				std::promise <void> finished;
 				// Ожидание завершения работы фонового потока цикла событий
@@ -698,7 +698,7 @@ namespace {
 			 */
 			Harness(const config_t & config, const uint16_t port, QuicSecurity * security) noexcept :
 			 _security(security), _config(config), _port(port),
-			 _sid(awh::quic::connection_t::INVALID_STREAM), _offset(0), _recvOffset(0),
+			 _sid(awh::proto::quic::connection_t::INVALID_STREAM), _offset(0), _recvOffset(0),
 			 _streamDone(false), _datagramDone(false), _finishing(false) {}
 	};
 };

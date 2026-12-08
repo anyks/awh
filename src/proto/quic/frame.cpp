@@ -43,7 +43,7 @@ namespace {
 	/**
 	 * Используем пространство имён протокола QUIC
 	 */
-	using namespace awh::quic;
+	using namespace awh::proto::quic;
 
 	/**
 	 * @brief Функция чтения типа фрейма с проверкой соответствия ожидаемому
@@ -97,54 +97,54 @@ namespace {
  * @brief Конструктор
  *
  */
-awh::quic::frame::Range::Range() noexcept : low(0), high(0) {}
+awh::proto::quic::frame::Range::Range() noexcept : low(0), high(0) {}
 
 /**
  * @brief Конструктор
  *
  */
-awh::quic::frame::Ack::Ack() noexcept :
+awh::proto::quic::frame::Ack::Ack() noexcept :
  hasEcn(false), delay(0), ect0(0), ect1(0), ce(0) {}
 
 /**
  * @brief Конструктор
  *
  */
-awh::quic::frame::Reset_Stream::Reset_Stream() noexcept :
+awh::proto::quic::frame::Reset_Stream::Reset_Stream() noexcept :
  streamId(0), code(0), finalSize(0) {}
 
 /**
  * @brief Конструктор
  *
  */
-awh::quic::frame::Stop_Sending::Stop_Sending() noexcept :
+awh::proto::quic::frame::Stop_Sending::Stop_Sending() noexcept :
  streamId(0), code(0) {}
 
 /**
  * @brief Конструктор
  *
  */
-awh::quic::frame::Crypto::Crypto() noexcept : offset(0), data{""} {}
+awh::proto::quic::frame::Crypto::Crypto() noexcept : offset(0), data{""} {}
 
 /**
  * @brief Конструктор
  *
  */
-awh::quic::frame::Stream::Stream() noexcept :
+awh::proto::quic::frame::Stream::Stream() noexcept :
  fin(false), streamId(0), offset(0), data{""} {}
 
 /**
  * @brief Конструктор
  *
  */
-awh::quic::frame::New_Connection_Id::New_Connection_Id() noexcept :
+awh::proto::quic::frame::New_Connection_Id::New_Connection_Id() noexcept :
  seq(0), retirePriorTo(0), resetToken{0} {}
 
 /**
  * @brief Конструктор
  *
  */
-awh::quic::frame::Connection_Close::Connection_Close() noexcept :
+awh::proto::quic::frame::Connection_Close::Connection_Close() noexcept :
  app(false), code(0), frameType(0), reason{""} {}
 
 /**
@@ -156,7 +156,7 @@ awh::quic::frame::Connection_Close::Connection_Close() noexcept :
  * @return       результат определения (true - в буфере было достаточно байт)
  *
  */
-bool awh::quic::frame::parser::type(const uint8_t * data, const size_t size, frame_t & output) noexcept {
+bool awh::proto::quic::frame::parser::type(const uint8_t * data, const size_t size, frame_t & output) noexcept {
 	// Прочитанное значение типа фрейма
 	uint64_t value = 0;
 	// Читаем тип фрейма
@@ -196,7 +196,7 @@ bool awh::quic::frame::parser::type(const uint8_t * data, const size_t size, fra
  * @return         результат разбора (OK/ERROR)
  *
  */
-awh::quic::status_t awh::quic::frame::parser::padding(const uint8_t * data, const size_t size, size_t & consumed, error_t & error) noexcept {
+awh::proto::quic::status_t awh::proto::quic::frame::parser::padding(const uint8_t * data, const size_t size, size_t & consumed, error_t & error) noexcept {
 	// Если буфер не начинается с фрейма PADDING
 	if((size < 1) || (data[0] != static_cast <uint8_t> (frame_t::PADDING))){
 		// Устанавливаем код ошибки транспорта
@@ -225,7 +225,7 @@ awh::quic::status_t awh::quic::frame::parser::padding(const uint8_t * data, cons
  * @return         результат разбора (OK/ERROR)
  *
  */
-awh::quic::status_t awh::quic::frame::parser::ping(const uint8_t * data, const size_t size, size_t & consumed, error_t & error) noexcept {
+awh::proto::quic::status_t awh::proto::quic::frame::parser::ping(const uint8_t * data, const size_t size, size_t & consumed, error_t & error) noexcept {
 	// Если буфер не начинается с фрейма PING
 	if(!rdType(data, size, frame_t::PING, consumed)){
 		// Устанавливаем код ошибки транспорта
@@ -247,7 +247,7 @@ awh::quic::status_t awh::quic::frame::parser::ping(const uint8_t * data, const s
  * @return         результат разбора (OK/ERROR)
  *
  */
-awh::quic::status_t awh::quic::frame::parser::ack(const uint8_t * data, const size_t size, ack_t & output, size_t & consumed, error_t & error) noexcept {
+awh::proto::quic::status_t awh::proto::quic::frame::parser::ack(const uint8_t * data, const size_t size, ack_t & output, size_t & consumed, error_t & error) noexcept {
 	// Устанавливаем код ошибки транспорта на случай неудачи разбора
 	error = error_t::FRAME_ENCODING_ERROR;
 	// Очищаем список диапазонов от результатов предыдущего разбора
@@ -372,7 +372,7 @@ awh::quic::status_t awh::quic::frame::parser::ack(const uint8_t * data, const si
  * @return         результат разбора (OK/ERROR)
  *
  */
-awh::quic::status_t awh::quic::frame::parser::resetStream(const uint8_t * data, const size_t size, reset_stream_t & output, size_t & consumed, error_t & error) noexcept {
+awh::proto::quic::status_t awh::proto::quic::frame::parser::resetStream(const uint8_t * data, const size_t size, reset_stream_t & output, size_t & consumed, error_t & error) noexcept {
 	// Устанавливаем код ошибки транспорта на случай неудачи разбора
 	error = error_t::FRAME_ENCODING_ERROR;
 	// Смещение разбора
@@ -409,7 +409,7 @@ awh::quic::status_t awh::quic::frame::parser::resetStream(const uint8_t * data, 
  * @return         результат разбора (OK/ERROR)
  *
  */
-awh::quic::status_t awh::quic::frame::parser::stopSending(const uint8_t * data, const size_t size, stop_sending_t & output, size_t & consumed, error_t & error) noexcept {
+awh::proto::quic::status_t awh::proto::quic::frame::parser::stopSending(const uint8_t * data, const size_t size, stop_sending_t & output, size_t & consumed, error_t & error) noexcept {
 	// Устанавливаем код ошибки транспорта на случай неудачи разбора
 	error = error_t::FRAME_ENCODING_ERROR;
 	// Смещение разбора
@@ -442,7 +442,7 @@ awh::quic::status_t awh::quic::frame::parser::stopSending(const uint8_t * data, 
  * @return         результат разбора (OK/ERROR)
  *
  */
-awh::quic::status_t awh::quic::frame::parser::crypto(const uint8_t * data, const size_t size, crypto_t & output, size_t & consumed, error_t & error) noexcept {
+awh::proto::quic::status_t awh::proto::quic::frame::parser::crypto(const uint8_t * data, const size_t size, crypto_t & output, size_t & consumed, error_t & error) noexcept {
 	// Устанавливаем код ошибки транспорта на случай неудачи разбора
 	error = error_t::FRAME_ENCODING_ERROR;
 	// Смещение разбора
@@ -462,7 +462,7 @@ awh::quic::status_t awh::quic::frame::parser::crypto(const uint8_t * data, const
 		// Разбор невозможен
 		return status_t::ERROR;
 	// Если сумма смещения и длины превышает лимит кодирования (RFC 9000 §19.6)
-	if((output.offset + length) > proto::VARINT_MAX)
+	if((output.offset + length) > VARINT_MAX)
 		// Разбор невозможен
 		return status_t::ERROR;
 	// Если данные целиком не помещаются в буфер
@@ -487,7 +487,7 @@ awh::quic::status_t awh::quic::frame::parser::crypto(const uint8_t * data, const
  * @return         результат разбора (OK/ERROR)
  *
  */
-awh::quic::status_t awh::quic::frame::parser::newToken(const uint8_t * data, const size_t size, string_view & token, size_t & consumed, error_t & error) noexcept {
+awh::proto::quic::status_t awh::proto::quic::frame::parser::newToken(const uint8_t * data, const size_t size, string_view & token, size_t & consumed, error_t & error) noexcept {
 	// Устанавливаем код ошибки транспорта на случай неудачи разбора
 	error = error_t::FRAME_ENCODING_ERROR;
 	// Смещение разбора
@@ -524,7 +524,7 @@ awh::quic::status_t awh::quic::frame::parser::newToken(const uint8_t * data, con
  * @return         результат разбора (OK/ERROR)
  *
  */
-awh::quic::status_t awh::quic::frame::parser::datagram(const uint8_t * data, const size_t size, string_view & output, size_t & consumed, error_t & error) noexcept {
+awh::proto::quic::status_t awh::proto::quic::frame::parser::datagram(const uint8_t * data, const size_t size, string_view & output, size_t & consumed, error_t & error) noexcept {
 	// Устанавливаем код ошибки транспорта на случай неудачи разбора
 	error = error_t::FRAME_ENCODING_ERROR;
 	// Смещение разбора
@@ -574,7 +574,7 @@ awh::quic::status_t awh::quic::frame::parser::datagram(const uint8_t * data, con
  * @return         результат разбора (OK/ERROR)
  *
  */
-awh::quic::status_t awh::quic::frame::parser::stream(const uint8_t * data, const size_t size, stream_t & output, size_t & consumed, error_t & error) noexcept {
+awh::proto::quic::status_t awh::proto::quic::frame::parser::stream(const uint8_t * data, const size_t size, stream_t & output, size_t & consumed, error_t & error) noexcept {
 	// Устанавливаем код ошибки транспорта на случай неудачи разбора
 	error = error_t::FRAME_ENCODING_ERROR;
 	// Смещение разбора
@@ -618,7 +618,7 @@ awh::quic::status_t awh::quic::frame::parser::stream(const uint8_t * data, const
 	// Данные потока занимают буфер до конца
 	} else length = (size - offset);
 	// Если сумма смещения и длины превышает лимит кодирования (RFC 9000 §19.8)
-	if((output.offset + length) > proto::VARINT_MAX){
+	if((output.offset + length) > VARINT_MAX){
 		// Устанавливаем код ошибки транспорта
 		error = error_t::FRAME_ENCODING_ERROR;
 		// Разбор невозможен
@@ -643,7 +643,7 @@ awh::quic::status_t awh::quic::frame::parser::stream(const uint8_t * data, const
  * @return         результат разбора (OK/ERROR)
  *
  */
-awh::quic::status_t awh::quic::frame::parser::single(const uint8_t * data, const size_t size, const frame_t type, uint64_t & value, size_t & consumed, error_t & error) noexcept {
+awh::proto::quic::status_t awh::proto::quic::frame::parser::single(const uint8_t * data, const size_t size, const frame_t type, uint64_t & value, size_t & consumed, error_t & error) noexcept {
 	// Устанавливаем код ошибки транспорта на случай неудачи разбора
 	error = error_t::FRAME_ENCODING_ERROR;
 	// Смещение разбора
@@ -674,7 +674,7 @@ awh::quic::status_t awh::quic::frame::parser::single(const uint8_t * data, const
  * @return         результат разбора (OK/ERROR)
  *
  */
-awh::quic::status_t awh::quic::frame::parser::pair(const uint8_t * data, const size_t size, const frame_t type, uint64_t & streamId, uint64_t & value, size_t & consumed, error_t & error) noexcept {
+awh::proto::quic::status_t awh::proto::quic::frame::parser::pair(const uint8_t * data, const size_t size, const frame_t type, uint64_t & streamId, uint64_t & value, size_t & consumed, error_t & error) noexcept {
 	// Устанавливаем код ошибки транспорта на случай неудачи разбора
 	error = error_t::FRAME_ENCODING_ERROR;
 	// Смещение разбора
@@ -707,7 +707,7 @@ awh::quic::status_t awh::quic::frame::parser::pair(const uint8_t * data, const s
  * @return         результат разбора (OK/ERROR)
  *
  */
-awh::quic::status_t awh::quic::frame::parser::newConnectionId(const uint8_t * data, const size_t size, new_connection_id_t & output, size_t & consumed, error_t & error) noexcept {
+awh::proto::quic::status_t awh::proto::quic::frame::parser::newConnectionId(const uint8_t * data, const size_t size, new_connection_id_t & output, size_t & consumed, error_t & error) noexcept {
 	// Устанавливаем код ошибки транспорта на случай неудачи разбора
 	error = error_t::FRAME_ENCODING_ERROR;
 	// Смещение разбора
@@ -740,14 +740,14 @@ awh::quic::status_t awh::quic::frame::parser::newConnectionId(const uint8_t * da
 	// Сдвигаем смещение разбора за октетом длины
 	offset++;
 	// Если длина идентификатора вне диапазона 1-20 (RFC 9000 §19.15)
-	if((length < 1) || (length > proto::MAX_CID_SIZE)){
+	if((length < 1) || (length > MAX_CID_SIZE)){
 		// Устанавливаем код ошибки транспорта
 		error = error_t::FRAME_ENCODING_ERROR;
 		// Разбор невозможен
 		return status_t::ERROR;
 	}
 	// Если идентификатор с токеном сброса целиком не помещаются в буфер
-	if((length + proto::RESET_TOKEN_SIZE) > (size - offset))
+	if((length + RESET_TOKEN_SIZE) > (size - offset))
 		// Разбор невозможен
 		return status_t::ERROR;
 	// Устанавливаем длину нового идентификатора соединения
@@ -757,9 +757,9 @@ awh::quic::status_t awh::quic::frame::parser::newConnectionId(const uint8_t * da
 	// Сдвигаем смещение разбора за идентификатором
 	offset += length;
 	// Копируем токен сброса без сохранения состояния
-	::memcpy(output.resetToken, data + offset, proto::RESET_TOKEN_SIZE);
+	::memcpy(output.resetToken, data + offset, RESET_TOKEN_SIZE);
 	// Сдвигаем смещение разбора за токеном сброса
-	offset += proto::RESET_TOKEN_SIZE;
+	offset += RESET_TOKEN_SIZE;
 	// Устанавливаем количество потреблённых октетов
 	consumed = offset;
 	// Разбор завершён
@@ -777,7 +777,7 @@ awh::quic::status_t awh::quic::frame::parser::newConnectionId(const uint8_t * da
  * @return         результат разбора (OK/ERROR)
  *
  */
-awh::quic::status_t awh::quic::frame::parser::path(const uint8_t * data, const size_t size, const frame_t type, uint8_t output[proto::PATH_DATA_SIZE], size_t & consumed, error_t & error) noexcept {
+awh::proto::quic::status_t awh::proto::quic::frame::parser::path(const uint8_t * data, const size_t size, const frame_t type, uint8_t output[PATH_DATA_SIZE], size_t & consumed, error_t & error) noexcept {
 	// Устанавливаем код ошибки транспорта на случай неудачи разбора
 	error = error_t::FRAME_ENCODING_ERROR;
 	// Если ожидаемый тип не является фреймом проверки пути
@@ -791,13 +791,13 @@ awh::quic::status_t awh::quic::frame::parser::path(const uint8_t * data, const s
 		// Разбор невозможен
 		return status_t::ERROR;
 	// Если данные проверки пути целиком не помещаются в буфер
-	if(proto::PATH_DATA_SIZE > (size - offset))
+	if(PATH_DATA_SIZE > (size - offset))
 		// Разбор невозможен
 		return status_t::ERROR;
 	// Копируем данные проверки пути
-	::memcpy(output, data + offset, proto::PATH_DATA_SIZE);
+	::memcpy(output, data + offset, PATH_DATA_SIZE);
 	// Устанавливаем количество потреблённых октетов
-	consumed = (offset + proto::PATH_DATA_SIZE);
+	consumed = (offset + PATH_DATA_SIZE);
 	// Разбор завершён
 	return status_t::OK;
 }
@@ -812,7 +812,7 @@ awh::quic::status_t awh::quic::frame::parser::path(const uint8_t * data, const s
  * @return         результат разбора (OK/ERROR)
  *
  */
-awh::quic::status_t awh::quic::frame::parser::connectionClose(const uint8_t * data, const size_t size, connection_close_t & output, size_t & consumed, error_t & error) noexcept {
+awh::proto::quic::status_t awh::proto::quic::frame::parser::connectionClose(const uint8_t * data, const size_t size, connection_close_t & output, size_t & consumed, error_t & error) noexcept {
 	// Устанавливаем код ошибки транспорта на случай неудачи разбора
 	error = error_t::FRAME_ENCODING_ERROR;
 	// Смещение разбора
@@ -868,7 +868,7 @@ awh::quic::status_t awh::quic::frame::parser::connectionClose(const uint8_t * da
  * @return         результат разбора (OK/ERROR)
  *
  */
-awh::quic::status_t awh::quic::frame::parser::handshakeDone(const uint8_t * data, const size_t size, size_t & consumed, error_t & error) noexcept {
+awh::proto::quic::status_t awh::proto::quic::frame::parser::handshakeDone(const uint8_t * data, const size_t size, size_t & consumed, error_t & error) noexcept {
 	// Если буфер не начинается с фрейма HANDSHAKE_DONE
 	if(!rdType(data, size, frame_t::HANDSHAKE_DONE, consumed)){
 		// Устанавливаем код ошибки транспорта
@@ -886,7 +886,7 @@ awh::quic::status_t awh::quic::frame::parser::handshakeDone(const uint8_t * data
  * @param count  количество октетов заполнения
  *
  */
-void awh::quic::frame::serialize::padding(string & output, const size_t count) noexcept {
+void awh::proto::quic::frame::serialize::padding(string & output, const size_t count) noexcept {
 	// Дописываем заполнение нулевыми октетами
 	output.append(count, '\0');
 }
@@ -896,7 +896,7 @@ void awh::quic::frame::serialize::padding(string & output, const size_t count) n
  * @param output выходной буфер нагрузки пакета
  *
  */
-void awh::quic::frame::serialize::ping(string & output) noexcept {
+void awh::proto::quic::frame::serialize::ping(string & output) noexcept {
 	// Дописываем тип фрейма PING
 	output.push_back(static_cast <char> (frame_t::PING));
 }
@@ -908,7 +908,7 @@ void awh::quic::frame::serialize::ping(string & output) noexcept {
  * @return       результат сборки (false - некорректные диапазоны)
  *
  */
-bool awh::quic::frame::serialize::ack(string & output, const ack_t & frame) noexcept {
+bool awh::proto::quic::frame::serialize::ack(string & output, const ack_t & frame) noexcept {
 	// Если список диапазонов пуст
 	if(frame.ranges.empty())
 		// Сборка невозможна
@@ -966,7 +966,7 @@ bool awh::quic::frame::serialize::ack(string & output, const ack_t & frame) noex
  * @param finalSize финальный размер потока в октетах
  *
  */
-void awh::quic::frame::serialize::resetStream(string & output, const uint64_t streamId, const uint64_t code, const uint64_t finalSize) noexcept {
+void awh::proto::quic::frame::serialize::resetStream(string & output, const uint64_t streamId, const uint64_t code, const uint64_t finalSize) noexcept {
 	// Дописываем тип фрейма RESET_STREAM
 	varint::write(output, static_cast <uint64_t> (frame_t::RESET_STREAM));
 	// Дописываем идентификатор потока
@@ -984,7 +984,7 @@ void awh::quic::frame::serialize::resetStream(string & output, const uint64_t st
  * @param code     код ошибки приложения
  *
  */
-void awh::quic::frame::serialize::stopSending(string & output, const uint64_t streamId, const uint64_t code) noexcept {
+void awh::proto::quic::frame::serialize::stopSending(string & output, const uint64_t streamId, const uint64_t code) noexcept {
 	// Дописываем тип фрейма STOP_SENDING
 	varint::write(output, static_cast <uint64_t> (frame_t::STOP_SENDING));
 	// Дописываем идентификатор потока
@@ -1000,7 +1000,7 @@ void awh::quic::frame::serialize::stopSending(string & output, const uint64_t st
  * @param data   данные криптографического хендшейка
  *
  */
-void awh::quic::frame::serialize::crypto(string & output, const uint64_t offset, string_view data) noexcept {
+void awh::proto::quic::frame::serialize::crypto(string & output, const uint64_t offset, string_view data) noexcept {
 	// Дописываем тип фрейма CRYPTO
 	varint::write(output, static_cast <uint64_t> (frame_t::CRYPTO));
 	// Дописываем смещение данных в потоке хендшейка
@@ -1020,7 +1020,7 @@ void awh::quic::frame::serialize::crypto(string & output, const uint64_t offset,
  * @return       результат сборки (false - пустой токен запрещён)
  *
  */
-bool awh::quic::frame::serialize::newToken(string & output, string_view token) noexcept {
+bool awh::proto::quic::frame::serialize::newToken(string & output, string_view token) noexcept {
 	// Если токен пуст (RFC 9000 §19.7)
 	if(token.empty())
 		// Сборка невозможна
@@ -1041,7 +1041,7 @@ bool awh::quic::frame::serialize::newToken(string & output, string_view token) n
  * @param data   данные датаграммы приложения
  *
  */
-void awh::quic::frame::serialize::datagram(string & output, string_view data) noexcept {
+void awh::proto::quic::frame::serialize::datagram(string & output, string_view data) noexcept {
 	// Дописываем тип фрейма с признаком наличия поля Length
 	varint::write(output, static_cast <uint64_t> (frame_t::DATAGRAM) | 0x01);
 	// Дописываем длину данных датаграммы приложения
@@ -1059,7 +1059,7 @@ void awh::quic::frame::serialize::datagram(string & output, string_view data) no
  * @param fin      флаг завершения потока (FIN)
  *
  */
-void awh::quic::frame::serialize::stream(string & output, const uint64_t streamId, const uint64_t offset, string_view data, const bool fin) noexcept {
+void awh::proto::quic::frame::serialize::stream(string & output, const uint64_t streamId, const uint64_t offset, string_view data, const bool fin) noexcept {
 	// Тип фрейма STREAM с битом наличия поля Length
 	uint64_t type = (static_cast <uint64_t> (frame_t::STREAM) | 0x02);
 	// Если смещение данных ненулевое
@@ -1093,7 +1093,7 @@ void awh::quic::frame::serialize::stream(string & output, const uint64_t streamI
  * @param value  значение целочисленного поля
  *
  */
-void awh::quic::frame::serialize::single(string & output, const frame_t type, const uint64_t value) noexcept {
+void awh::proto::quic::frame::serialize::single(string & output, const frame_t type, const uint64_t value) noexcept {
 	// Дописываем тип фрейма
 	varint::write(output, static_cast <uint64_t> (type));
 	// Дописываем значение целочисленного поля
@@ -1108,7 +1108,7 @@ void awh::quic::frame::serialize::single(string & output, const frame_t type, co
  * @param value    значение лимита
  *
  */
-void awh::quic::frame::serialize::pair(string & output, const frame_t type, const uint64_t streamId, const uint64_t value) noexcept {
+void awh::proto::quic::frame::serialize::pair(string & output, const frame_t type, const uint64_t streamId, const uint64_t value) noexcept {
 	// Дописываем тип фрейма
 	varint::write(output, static_cast <uint64_t> (type));
 	// Дописываем идентификатор потока
@@ -1124,9 +1124,9 @@ void awh::quic::frame::serialize::pair(string & output, const frame_t type, cons
  * @return       результат сборки (false - некорректная длина идентификатора)
  *
  */
-bool awh::quic::frame::serialize::newConnectionId(string & output, const new_connection_id_t & frame) noexcept {
+bool awh::proto::quic::frame::serialize::newConnectionId(string & output, const new_connection_id_t & frame) noexcept {
 	// Если длина идентификатора вне диапазона 1-20 или порядковые номера некорректны
-	if((frame.cid.size < 1) || (frame.cid.size > proto::MAX_CID_SIZE) || (frame.retirePriorTo > frame.seq))
+	if((frame.cid.size < 1) || (frame.cid.size > MAX_CID_SIZE) || (frame.retirePriorTo > frame.seq))
 		// Сборка невозможна
 		return false;
 	// Дописываем тип фрейма NEW_CONNECTION_ID
@@ -1140,7 +1140,7 @@ bool awh::quic::frame::serialize::newConnectionId(string & output, const new_con
 	// Дописываем данные нового идентификатора соединения
 	output.append(reinterpret_cast <const char *> (frame.cid.data), frame.cid.size);
 	// Дописываем токен сброса без сохранения состояния
-	output.append(reinterpret_cast <const char *> (frame.resetToken), proto::RESET_TOKEN_SIZE);
+	output.append(reinterpret_cast <const char *> (frame.resetToken), RESET_TOKEN_SIZE);
 	// Сборка выполнена успешно
 	return true;
 }
@@ -1152,11 +1152,11 @@ bool awh::quic::frame::serialize::newConnectionId(string & output, const new_con
  * @param data   данные проверки пути (8 октетов)
  *
  */
-void awh::quic::frame::serialize::path(string & output, const frame_t type, const uint8_t data[proto::PATH_DATA_SIZE]) noexcept {
+void awh::proto::quic::frame::serialize::path(string & output, const frame_t type, const uint8_t data[PATH_DATA_SIZE]) noexcept {
 	// Дописываем тип фрейма проверки пути
 	varint::write(output, static_cast <uint64_t> (type));
 	// Дописываем данные проверки пути
-	output.append(reinterpret_cast <const char *> (data), proto::PATH_DATA_SIZE);
+	output.append(reinterpret_cast <const char *> (data), PATH_DATA_SIZE);
 }
 /**
  * @brief Функция сборки фрейма CONNECTION_CLOSE (фрейм дописывается в output)
@@ -1168,7 +1168,7 @@ void awh::quic::frame::serialize::path(string & output, const frame_t type, cons
  * @param app       флаг ошибки приложения (тип фрейма 0x1D)
  *
  */
-void awh::quic::frame::serialize::connectionClose(string & output, const uint64_t code, const uint64_t frameType, string_view reason, const bool app) noexcept {
+void awh::proto::quic::frame::serialize::connectionClose(string & output, const uint64_t code, const uint64_t frameType, string_view reason, const bool app) noexcept {
 	// Дописываем тип фрейма CONNECTION_CLOSE соответствующего варианта
 	varint::write(output, static_cast <uint64_t> (app ? frame_t::CONNECTION_CLOSE_APP : frame_t::CONNECTION_CLOSE));
 	// Дописываем код ошибки
@@ -1190,7 +1190,7 @@ void awh::quic::frame::serialize::connectionClose(string & output, const uint64_
  * @param output выходной буфер нагрузки пакета
  *
  */
-void awh::quic::frame::serialize::handshakeDone(string & output) noexcept {
+void awh::proto::quic::frame::serialize::handshakeDone(string & output) noexcept {
 	// Дописываем тип фрейма HANDSHAKE_DONE
 	varint::write(output, static_cast <uint64_t> (frame_t::HANDSHAKE_DONE));
 }

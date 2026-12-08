@@ -51,7 +51,7 @@
 /**
  * Подписываемся на пространство имён протокола QUIC
  */
-using namespace awh::quic;
+using namespace awh::proto::quic;
 
 /**
  * @brief Функция прогона передачи данных между клиентом и сервером

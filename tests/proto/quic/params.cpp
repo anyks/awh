@@ -35,7 +35,7 @@
 /**
  * Подписываемся на пространство имён протокола QUIC
  */
-using namespace awh::quic;
+using namespace awh::proto::quic;
 
 /**
  * @brief Метод проверки полного цикла сборки и разбора параметров клиента
@@ -72,7 +72,7 @@ TEST_F(QuicFixture, ParamsClientRoundTripTest){
 	// Разобранные параметры транспорта
 	params::params_t parsed;
 	// Код ошибки транспорта
-	awh::quic::error_t error = awh::quic::error_t::NO_ERROR;
+	awh::proto::quic::error_t error = awh::proto::quic::error_t::NO_ERROR;
 	// Разбираем собранные параметры
 	ASSERT_EQ(params::parser::decode(reinterpret_cast <const uint8_t *> (output.data()), output.size(), endpoint_t::CLIENT, parsed, error), status_t::OK);
 	// Проверяем SCID первого пакета клиента
@@ -124,7 +124,7 @@ TEST_F(QuicFixture, ParamsServerRoundTripTest){
 	// Устанавливаем токен сброса без сохранения состояния
 	source.hasResetToken = true;
 	// Заполняем токен сброса тестовыми данными
-	::memset(source.resetToken, 0x3C, proto::RESET_TOKEN_SIZE);
+	::memset(source.resetToken, 0x3C, awh::proto::quic::RESET_TOKEN_SIZE);
 	// Устанавливаем предпочтительный адрес сервера
 	source.hasPreferredAddress = true;
 	// Заполняем IPv4-адрес сервера (192.168.1.10:4433)
@@ -139,13 +139,13 @@ TEST_F(QuicFixture, ParamsServerRoundTripTest){
 	// Устанавливаем идентификатор соединения предпочтительного адреса
 	source.preferredAddress.cid = this->makeCid(this->unhex("cafebabe"));
 	// Заполняем токен сброса предпочтительного адреса
-	::memset(source.preferredAddress.resetToken, 0x9E, proto::RESET_TOKEN_SIZE);
+	::memset(source.preferredAddress.resetToken, 0x9E, awh::proto::quic::RESET_TOKEN_SIZE);
 	// Собираем параметры транспорта сервера
 	ASSERT_TRUE(params::serialize::encode(output, source, endpoint_t::SERVER));
 	// Разобранные параметры транспорта
 	params::params_t parsed;
 	// Код ошибки транспорта
-	awh::quic::error_t error = awh::quic::error_t::NO_ERROR;
+	awh::proto::quic::error_t error = awh::proto::quic::error_t::NO_ERROR;
 	// Разбираем собранные параметры
 	ASSERT_EQ(params::parser::decode(reinterpret_cast <const uint8_t *> (output.data()), output.size(), endpoint_t::SERVER, parsed, error), status_t::OK);
 	// Проверяем исходный DCID первого пакета Initial клиента
@@ -159,7 +159,7 @@ TEST_F(QuicFixture, ParamsServerRoundTripTest){
 	ASSERT_TRUE(parsed.retryScid == source.retryScid);
 	// Проверяем токен сброса без сохранения состояния
 	ASSERT_TRUE(parsed.hasResetToken);
-	ASSERT_EQ(::memcmp(parsed.resetToken, source.resetToken, proto::RESET_TOKEN_SIZE), 0);
+	ASSERT_EQ(::memcmp(parsed.resetToken, source.resetToken, awh::proto::quic::RESET_TOKEN_SIZE), 0);
 	// Проверяем предпочтительный адрес сервера
 	ASSERT_TRUE(parsed.hasPreferredAddress);
 	// Проверяем IPv4-адрес и порт сервера
@@ -171,7 +171,7 @@ TEST_F(QuicFixture, ParamsServerRoundTripTest){
 	// Проверяем идентификатор соединения предпочтительного адреса
 	ASSERT_TRUE(parsed.preferredAddress.cid == source.preferredAddress.cid);
 	// Проверяем токен сброса предпочтительного адреса
-	ASSERT_EQ(::memcmp(parsed.preferredAddress.resetToken, source.preferredAddress.resetToken, proto::RESET_TOKEN_SIZE), 0);
+	ASSERT_EQ(::memcmp(parsed.preferredAddress.resetToken, source.preferredAddress.resetToken, awh::proto::quic::RESET_TOKEN_SIZE), 0);
 }
 
 /**
@@ -182,7 +182,7 @@ TEST_F(QuicFixture, ParamsDefaultsTest){
 	// Разобранные параметры транспорта
 	params::params_t parsed;
 	// Код ошибки транспорта
-	awh::quic::error_t error = awh::quic::error_t::NO_ERROR;
+	awh::proto::quic::error_t error = awh::proto::quic::error_t::NO_ERROR;
 	// Разбираем пустой набор параметров
 	ASSERT_EQ(params::parser::decode(nullptr, 0, endpoint_t::CLIENT, parsed, error), status_t::OK);
 	// Проверяем значения по умолчанию из RFC 9000 §18.2
@@ -206,7 +206,7 @@ TEST_F(QuicFixture, ParamsReferenceTest){
 	// Разобранные параметры транспорта
 	params::params_t parsed;
 	// Код ошибки транспорта
-	awh::quic::error_t error = awh::quic::error_t::NO_ERROR;
+	awh::proto::quic::error_t error = awh::proto::quic::error_t::NO_ERROR;
 	// Разбираем эталонную запись
 	ASSERT_EQ(params::parser::decode(reinterpret_cast <const uint8_t *> (reference.data()), reference.size(), endpoint_t::CLIENT, parsed, error), status_t::OK);
 	// Проверяем эталонное значение параметра
@@ -233,7 +233,7 @@ TEST_F(QuicFixture, ParamsUnknownIgnoredTest){
 	// Разобранные параметры транспорта
 	params::params_t parsed;
 	// Код ошибки транспорта
-	awh::quic::error_t error = awh::quic::error_t::NO_ERROR;
+	awh::proto::quic::error_t error = awh::proto::quic::error_t::NO_ERROR;
 	// Разбираем набор параметров
 	ASSERT_EQ(params::parser::decode(reinterpret_cast <const uint8_t *> (input.data()), input.size(), endpoint_t::CLIENT, parsed, error), status_t::OK);
 	// Проверяем что известный параметр разобран
@@ -248,13 +248,13 @@ TEST_F(QuicFixture, ParamsMalformedTest){
 	// Разобранные параметры транспорта
 	params::params_t parsed;
 	// Код ошибки транспорта
-	awh::quic::error_t error = awh::quic::error_t::NO_ERROR;
+	awh::proto::quic::error_t error = awh::proto::quic::error_t::NO_ERROR;
 	// Дубликат параметра initial_max_data (RFC 9000 §7.4)
 	const std::string duplicate = this->unhex("040243e8040243e8");
 	// Проверяем отклонение дубликата
 	ASSERT_EQ(params::parser::decode(reinterpret_cast <const uint8_t *> (duplicate.data()), duplicate.size(), endpoint_t::CLIENT, parsed, error), status_t::ERROR);
 	// Проверяем код ошибки транспорта
-	ASSERT_EQ(error, awh::quic::error_t::TRANSPORT_PARAMETER_ERROR);
+	ASSERT_EQ(error, awh::proto::quic::error_t::TRANSPORT_PARAMETER_ERROR);
 	// Параметр только для сервера в параметрах клиента (original_destination_connection_id)
 	const std::string serverOnly = this->unhex("00088394c8f03e515708");
 	// Проверяем отклонение параметров клиента

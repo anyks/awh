@@ -496,11 +496,11 @@ void awh::Server::message(const event::id_t cid, const string & data) noexcept {
  * @param error код ошибки завершения соединения
  *
  */
-void awh::Server::closed(const event::id_t cid, const quic::error_t error) noexcept {
+void awh::Server::closed(const event::id_t cid, const awh::proto::quic::error_t error) noexcept {
 	// Если сервер находится в рабочем состоянии
 	if(this->active())
 		// Выполняем функцию обратного вызова
-		this->_callback.call <void (const event::id_t, const quic::error_t)> ("disconnect", cid, error);
+		this->_callback.call <void (const event::id_t, const awh::proto::quic::error_t)> ("disconnect", cid, error);
 }
 /**
  * @brief Метод обработки информационных метаданных о дейтаграммном пакете
@@ -1704,7 +1704,7 @@ void awh::Server::retry(const bool mode) noexcept {
  * @param params локальные транспортные параметры
  *
  */
-void awh::Server::params(const quic::params::params_t & params) noexcept {
+void awh::Server::params(const awh::proto::quic::params::params_t & params) noexcept {
 	// Устанавливаем локальные транспортные параметры соединений QUIC
 	this->_unit->quic.params(params);
 }
@@ -1850,7 +1850,7 @@ void awh::Server::sendWaterMarks(const event::id_t cid, const size_t high, const
  * @param source pull-источник данных тела потока
  *
  */
-void awh::Server::dataSource(const event::id_t cid, const uint64_t sid, quic::connection_t::data_source_callback_t source) noexcept {
+void awh::Server::dataSource(const event::id_t cid, const uint64_t sid, awh::proto::quic::connection_t::data_source_callback_t source) noexcept {
 	// Если сервер в рабочем состоянии и транспорт является QUIC
 	if(this->active() && (this->_params.protocol == event::protocol_t::QUIC))
 		// Назначаем pull-источник данных тела потока сессии соединения
@@ -4168,7 +4168,7 @@ awh::Server::Server() noexcept :
 	// Устанавливаем функцию обратного вызова на событие принятой датаграммы приложения QUIC
 	this->_unit->quic.on <void (const event::id_t, const string &)> ("datagram", &server_t::message, this, _1, _2);
 	// Устанавливаем функцию обратного вызова на событие завершения соединения QUIC
-	this->_unit->quic.on <void (const event::id_t, const quic::error_t)> ("close", &server_t::closed, this, _1, _2);
+	this->_unit->quic.on <void (const event::id_t, const awh::proto::quic::error_t)> ("close", &server_t::closed, this, _1, _2);
 	// Устанавливаем функцию обратного вызова на событие информационных метаданных о дейтаграммном пакете
 	this->_unit->server.on <void (const event::id_t, const net::dgram_info_t &)> ("traffic", &server_t::traffic, this, _1, _2);
 	// Устанавливаем функцию обратного вызова на событие записи данных!
@@ -4245,7 +4245,7 @@ awh::Server::Server(unit::dns_t * dns) noexcept :
 	// Устанавливаем функцию обратного вызова на событие принятой датаграммы приложения QUIC
 	this->_unit->quic.on <void (const event::id_t, const string &)> ("datagram", &server_t::message, this, _1, _2);
 	// Устанавливаем функцию обратного вызова на событие завершения соединения QUIC
-	this->_unit->quic.on <void (const event::id_t, const quic::error_t)> ("close", &server_t::closed, this, _1, _2);
+	this->_unit->quic.on <void (const event::id_t, const awh::proto::quic::error_t)> ("close", &server_t::closed, this, _1, _2);
 	// Устанавливаем функцию обратного вызова на событие информационных метаданных о дейтаграммном пакете
 	this->_unit->server.on <void (const event::id_t, const net::dgram_info_t &)> ("traffic", &server_t::traffic, this, _1, _2);
 	// Устанавливаем функцию обратного вызова на событие записи данных!
@@ -4347,7 +4347,7 @@ awh::Server::Server(const tls::coder::id_t cts) noexcept :
 	// Устанавливаем функцию обратного вызова на событие принятой датаграммы приложения QUIC
 	this->_unit->quic.on <void (const event::id_t, const string &)> ("datagram", &server_t::message, this, _1, _2);
 	// Устанавливаем функцию обратного вызова на событие завершения соединения QUIC
-	this->_unit->quic.on <void (const event::id_t, const quic::error_t)> ("close", &server_t::closed, this, _1, _2);
+	this->_unit->quic.on <void (const event::id_t, const awh::proto::quic::error_t)> ("close", &server_t::closed, this, _1, _2);
 	// Устанавливаем функцию обратного вызова на событие информационных метаданных о дейтаграммном пакете
 	this->_unit->server.on <void (const event::id_t, const net::dgram_info_t &)> ("traffic", &server_t::traffic, this, _1, _2);
 	// Устанавливаем функцию обратного вызова на событие записи данных!
@@ -4427,7 +4427,7 @@ awh::Server::Server(const tls::coder::id_t cts, unit::dns_t * dns) noexcept :
 	// Устанавливаем функцию обратного вызова на событие принятой датаграммы приложения QUIC
 	this->_unit->quic.on <void (const event::id_t, const string &)> ("datagram", &server_t::message, this, _1, _2);
 	// Устанавливаем функцию обратного вызова на событие завершения соединения QUIC
-	this->_unit->quic.on <void (const event::id_t, const quic::error_t)> ("close", &server_t::closed, this, _1, _2);
+	this->_unit->quic.on <void (const event::id_t, const awh::proto::quic::error_t)> ("close", &server_t::closed, this, _1, _2);
 	// Устанавливаем функцию обратного вызова на событие информационных метаданных о дейтаграммном пакете
 	this->_unit->server.on <void (const event::id_t, const net::dgram_info_t &)> ("traffic", &server_t::traffic, this, _1, _2);
 	// Устанавливаем функцию обратного вызова на событие записи данных!

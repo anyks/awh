@@ -104,7 +104,7 @@ class QuicFixture : public testing::Test {
 		 * @return     сформированный идентификатор соединения
 		 *
 		 */
-		awh::quic::cid_t makeCid(const std::string & data) const noexcept;
+		awh::proto::quic::cid_t makeCid(const std::string & data) const noexcept;
 };
 
 /**
@@ -136,7 +136,7 @@ class QuicSecurity {
 		 * @return         идентификатор шаблона контекста безопасности
 		 *
 		 */
-		awh::tls::coder::id_t context(const awh::quic::endpoint_t endpoint) const noexcept;
+		awh::tls::coder::id_t context(const awh::proto::quic::endpoint_t endpoint) const noexcept;
 		/**
 		 * @brief Метод создания отдельного шаблона контекста безопасности
 		 *
@@ -150,7 +150,7 @@ class QuicSecurity {
 		 * @return          идентификатор созданного шаблона контекста безопасности
 		 *
 		 */
-		awh::tls::coder::id_t make(const awh::quic::endpoint_t endpoint, const std::vector <awh::tls::coder::alpn_t> & protocols, const bool validate = false) noexcept;
+		awh::tls::coder::id_t make(const awh::proto::quic::endpoint_t endpoint, const std::vector <awh::tls::coder::alpn_t> & protocols, const bool validate = false) noexcept;
 	public:
 		/**
 		 * Запрещаем копирование и перемещение (окружение владеет контекстами кодера)

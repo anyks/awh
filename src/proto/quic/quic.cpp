@@ -45,7 +45,7 @@ using namespace std;
  * @brief Конструктор
  *
  */
-awh::quic::Cid::Cid() noexcept : size(0), data{0} {}
+awh::proto::quic::Cid::Cid() noexcept : size(0), data{0} {}
 
 /**
  * @brief Оператор сравнения идентификаторов соединения
@@ -55,7 +55,7 @@ awh::quic::Cid::Cid() noexcept : size(0), data{0} {}
  * @return  результат сравнения
  *
  */
-bool awh::quic::operator == (const cid_t & a, const cid_t & b) noexcept {
+bool awh::proto::quic::operator == (const cid_t & a, const cid_t & b) noexcept {
 	// Идентификаторы равны при совпадении длины и содержимого
 	return ((a.size == b.size) && (::memcmp(a.data, b.data, a.size) == 0));
 }
@@ -69,7 +69,7 @@ bool awh::quic::operator == (const cid_t & a, const cid_t & b) noexcept {
  * @return       результат извлечения (false - датаграмма не является пакетом QUIC)
  *
  */
-bool awh::quic::route(const uint8_t * data, const size_t size, const uint8_t length, net::origin_key_t & key) noexcept {
+bool awh::proto::quic::route(const uint8_t * data, const size_t size, const uint8_t length, net::origin_key_t & key) noexcept {
 	// Если данные датаграммы не переданы либо она пустая
 	if((data == nullptr) || (size == 0))
 		// Выводим отрицательный результат
@@ -87,7 +87,7 @@ bool awh::quic::route(const uint8_t * data, const size_t size, const uint8_t len
 		// Извлекаем длину идентификатора соединения получателя
 		const uint8_t size_ = data[5];
 		// Если длина идентификатора превышает допустимую либо не укладывается в датаграмму
-		if((size_ > proto::MAX_CID_SIZE) || (size < (6u + static_cast <size_t> (size_))))
+		if((size_ > MAX_CID_SIZE) || (size < (6u + static_cast <size_t> (size_))))
 			// Выводим отрицательный результат
 			return false;
 		// Если идентификатор соединения получателя пустой
@@ -107,7 +107,7 @@ bool awh::quic::route(const uint8_t * data, const size_t size, const uint8_t len
 	 * Пакет несёт короткий заголовок: длины идентификатора соединения получателя
 	 * в нём нет, и известна она только выдавшему идентификатор эндпоинту
 	 */
-	if((length == 0) || (length > proto::MAX_CID_SIZE) || (size < (1u + static_cast <size_t> (length))))
+	if((length == 0) || (length > MAX_CID_SIZE) || (size < (1u + static_cast <size_t> (length))))
 		// Выводим отрицательный результат
 		return false;
 	// Формируем ключ маршрутизации из идентификатора соединения получателя
@@ -123,7 +123,7 @@ bool awh::quic::route(const uint8_t * data, const size_t size, const uint8_t len
  * @return     название типа пакета
  *
  */
-string_view awh::quic::packetName(const packet_t type) noexcept {
+string_view awh::proto::quic::packetName(const packet_t type) noexcept {
 	/**
 	 * В зависимости от типа пакета, выводим соответствующее название
 	 */
@@ -163,7 +163,7 @@ string_view awh::quic::packetName(const packet_t type) noexcept {
  * @return     название типа фрейма
  *
  */
-string_view awh::quic::frameName(const frame_t type) noexcept {
+string_view awh::proto::quic::frameName(const frame_t type) noexcept {
 	// Значение типа фрейма
 	const uint64_t value = static_cast <uint64_t> (type);
 	// Если тип фрейма принадлежит диапазону STREAM (0x08-0x0F)
@@ -281,7 +281,7 @@ string_view awh::quic::frameName(const frame_t type) noexcept {
  * @return     название кода ошибки
  *
  */
-string_view awh::quic::errorName(const error_t code) noexcept {
+string_view awh::proto::quic::errorName(const error_t code) noexcept {
 	// Значение кода ошибки транспорта
 	const uint64_t value = static_cast <uint64_t> (code);
 	// Если код ошибки принадлежит диапазону ошибок TLS-хендшейка (0x0100-0x01FF)
@@ -378,7 +378,7 @@ string_view awh::quic::errorName(const error_t code) noexcept {
  * @return      результат вывода (false - пустой ключ либо ошибка кода аутентичности)
  *
  */
-bool awh::quic::resetToken(string_view key, const cid_t & cid, uint8_t token[proto::RESET_TOKEN_SIZE]) noexcept {
+bool awh::proto::quic::resetToken(string_view key, const cid_t & cid, uint8_t token[RESET_TOKEN_SIZE]) noexcept {
 	// Если общий ключ вывода токенов не задан
 	if(key.empty())
 		// Выводим отрицательный результат - вывод токена невозможен
@@ -392,7 +392,7 @@ bool awh::quic::resetToken(string_view key, const cid_t & cid, uint8_t token[pro
 		nts::digest::hash_t::SHA256,
 		nts::view_t(reinterpret_cast <const uint8_t *> (key.data()), key.size()),
 		nts::view_t(cid.data, cid.size),
-		token, proto::RESET_TOKEN_SIZE
+		token, RESET_TOKEN_SIZE
 	);
 }
 /**
@@ -405,13 +405,13 @@ bool awh::quic::resetToken(string_view key, const cid_t & cid, uint8_t token[pro
  * @return        результат сборки (false - датаграмма слишком мала либо ошибка вывода токена)
  *
  */
-bool awh::quic::reset(string & output, string_view key, const cid_t & cid, const size_t trigger) noexcept {
+bool awh::proto::quic::reset(string & output, string_view key, const cid_t & cid, const size_t trigger) noexcept {
 	/**
 	 * Минимальный размер пакета сброса: октет заголовка, непредсказуемые октеты
 	 * и токен сброса. Более короткий пакет удалённый узел отличит от пакета 1-RTT
 	 * по одному только размеру (RFC 9000 §10.3)
 	 */
-	static constexpr size_t MINIMUM = (1 + 4 + proto::RESET_TOKEN_SIZE);
+	static constexpr size_t MINIMUM = (1 + 4 + RESET_TOKEN_SIZE);
 	/**
 	 * Предельный размер пакета сброса: наполнять его сверх меры незачем -
 	 * от пакета 1-RTT он неотличим и в минимальном размере
@@ -425,7 +425,7 @@ bool awh::quic::reset(string & output, string_view key, const cid_t & cid, const
 		// Выводим отрицательный результат - отправка сброса невозможна
 		return false;
 	// Выведенный токен сброса без сохранения состояния
-	uint8_t token[proto::RESET_TOKEN_SIZE];
+	uint8_t token[RESET_TOKEN_SIZE];
 	// Если вывод токена сброса не выполнен
 	if(!resetToken(key, cid, token))
 		// Выводим отрицательный результат
@@ -437,7 +437,7 @@ bool awh::quic::reset(string & output, string_view key, const cid_t & cid, const
 	// Резервируем память под пакет сброса
 	output.resize(size);
 	// Если генерация непредсказуемых октетов пакета не выполнена
-	if(!nts::entropy::bytes(reinterpret_cast <uint8_t *> (&output[0]), size - proto::RESET_TOKEN_SIZE)){
+	if(!nts::entropy::bytes(reinterpret_cast <uint8_t *> (&output[0]), size - RESET_TOKEN_SIZE)){
 		// Очищаем выходной буфер пакета сброса
 		output.clear();
 		// Выводим отрицательный результат
@@ -450,7 +450,7 @@ bool awh::quic::reset(string & output, string_view key, const cid_t & cid, const
 	 */
 	output[0] = static_cast <char> ((static_cast <uint8_t> (output[0]) & 0x3F) | 0x40);
 	// Дописываем токен сброса в хвост пакета
-	::memcpy(&output[size - proto::RESET_TOKEN_SIZE], token, proto::RESET_TOKEN_SIZE);
+	::memcpy(&output[size - RESET_TOKEN_SIZE], token, RESET_TOKEN_SIZE);
 	// Выводим положительный результат
 	return true;
 }
@@ -462,7 +462,7 @@ bool awh::quic::reset(string & output, string_view key, const cid_t & cid, const
  * @return       результат генерации (false - ошибка генератора случайных чисел)
  *
  */
-bool awh::quic::resetKey(string & output) noexcept {
+bool awh::proto::quic::resetKey(string & output) noexcept {
 	// Размер общего ключа вывода токенов сброса
 	static constexpr size_t SIZE = 32;
 	// Резервируем память под общий ключ вывода токенов сброса

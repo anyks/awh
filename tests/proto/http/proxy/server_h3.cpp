@@ -178,9 +178,9 @@ namespace {
 			 * @return сформированные транспортные параметры
 			 *
 			 */
-			awh::quic::params::params_t makeParams() const noexcept {
+			awh::proto::quic::params::params_t makeParams() const noexcept {
 				// Локальные транспортные параметры соединения
-				awh::quic::params::params_t params;
+				awh::proto::quic::params::params_t params;
 				// Устанавливаем таймаут простоя соединения
 				params.maxIdleTimeout = 30000;
 				// Устанавливаем лимит данных соединения
@@ -352,7 +352,7 @@ namespace {
 				// Открываем двунаправленный поток запроса
 				this->_stream = this->_client->open(false);
 				// Если поток открыть не удалось — завершаем обмен
-				if(this->_stream == awh::quic::connection_t::INVALID_STREAM){
+				if(this->_stream == awh::proto::quic::connection_t::INVALID_STREAM){
 					// Завершаем обмен
 					this->finish();
 					// Выходим из метода
@@ -365,7 +365,7 @@ namespace {
 					// Открываем второй двунаправленный поток
 					this->_streamSecond = this->_client->open(false);
 					// Если второй поток открыть не удалось — завершаем обмен
-					if(this->_streamSecond == awh::quic::connection_t::INVALID_STREAM){
+					if(this->_streamSecond == awh::proto::quic::connection_t::INVALID_STREAM){
 						// Завершаем обмен
 						this->finish();
 						// Выходим из метода
@@ -427,7 +427,7 @@ namespace {
 			 * @param error код ошибки транспорта
 			 *
 			 */
-			void clientDisconnect([[maybe_unused]] const awh::quic::error_t error) noexcept {
+			void clientDisconnect([[maybe_unused]] const awh::proto::quic::error_t error) noexcept {
 				// Если обмен не завершён — останавливаем прогон
 				if(!this->_result.completed)
 					// Завершаем обмен
@@ -455,7 +455,7 @@ namespace {
 			 */
 			h3_result_t execute(const uint32_t timeout) noexcept {
 				// Транспортные параметры QUIC
-				const awh::quic::params::params_t params = this->makeParams();
+				const awh::proto::quic::params::params_t params = this->makeParams();
 				// Создаём сервер-источник HTTP/1
 				this->_origin = std::make_unique <awh::server_t> ();
 				// Создаём событие источника поверх TCP
@@ -471,7 +471,7 @@ namespace {
 				// Регистрируем коллбэк принятых источником данных
 				this->_origin->on <void (const event::id_t, const uint8_t *, const size_t, void *)> ("read", &H3Harness::originRead, this, _1, _2, _3, _4);
 				// Создаём QUIC-сервер HTTP-прокси на серверном контексте безопасности
-				this->_proxy = std::make_unique <awh::server::http_proxy_t> (this->_security->context(awh::quic::endpoint_t::SERVER));
+				this->_proxy = std::make_unique <awh::server::http_proxy_t> (this->_security->context(awh::proto::quic::endpoint_t::SERVER));
 				// Создаём событие прокси транспорта QUIC
 				this->_proxy->init(event::family_t::IPV4, event::type_t::DATAGRAM, event::protocol_t::QUIC);
 				// Устанавливаем транспортные параметры соединений
@@ -483,7 +483,7 @@ namespace {
 				// Регистрируем коллбэк статуса прокси
 				this->_proxy->on <void (const event::status_t)> ("status", &H3Harness::proxyStatus, this, _1);
 				// Создаём QUIC-клиента на клиентском контексте безопасности
-				this->_client = std::make_unique <awh::client_t> (awh::tls::coder::transport(this->_security->context(awh::quic::endpoint_t::CLIENT)));
+				this->_client = std::make_unique <awh::client_t> (awh::tls::coder::transport(this->_security->context(awh::proto::quic::endpoint_t::CLIENT)));
 				// Создаём событие клиента транспорта QUIC
 				this->_client->init(event::family_t::IPV4, event::type_t::DATAGRAM, event::protocol_t::QUIC);
 				// Устанавливаем транспортные параметры соединения клиента
@@ -497,7 +497,7 @@ namespace {
 				// Регистрируем коллбэк подключения клиента
 				this->_client->on <void (const bool)> ("connect", &H3Harness::clientConnect, this, _1);
 				// Регистрируем коллбэк завершения соединения клиента
-				this->_client->on <void (const awh::quic::error_t)> ("disconnect", &H3Harness::clientDisconnect, this, _1);
+				this->_client->on <void (const awh::proto::quic::error_t)> ("disconnect", &H3Harness::clientDisconnect, this, _1);
 				// Создаём клиентский парсер HTTP/3
 				this->_parser = std::make_unique <awh::http::parser_http3_t> (awh::http::direct_t::RESPONSE);
 				// Регистрируем открытие служебного потока QUIC
@@ -505,7 +505,7 @@ namespace {
 					// Открываем однонаправленный поток приложения
 					const uint64_t sid = this->_client->open(true);
 					// Возвращаем идентификатор потока либо отказ
-					return ((sid == awh::quic::connection_t::INVALID_STREAM) ? -1 : static_cast <int64_t> (sid));
+					return ((sid == awh::proto::quic::connection_t::INVALID_STREAM) ? -1 : static_cast <int64_t> (sid));
 				}));
 				// Регистрируем запись исходящих кадров клиента
 				this->_parser->on(awh::http::parser_http3_t::write_callback_t([this](const uint64_t sid, const void * buffer, const size_t size, const bool fin) noexcept {
@@ -628,7 +628,7 @@ namespace {
 			 */
 			H3Harness(const uint16_t originPort, const uint16_t proxyPort, QuicSecurity * security, const bool requestMode = false, const bool parallelMode = false, const bool connectMode = false) noexcept :
 			 _originPort(originPort), _proxyPort(proxyPort), _requestMode(requestMode), _parallelMode(parallelMode), _connectMode(connectMode), _security(security),
-			 _originRx{""}, _stream(awh::quic::connection_t::INVALID_STREAM), _streamSecond(awh::quic::connection_t::INVALID_STREAM), _tunnelSent(false), _finishing(false) {}
+			 _originRx{""}, _stream(awh::proto::quic::connection_t::INVALID_STREAM), _streamSecond(awh::proto::quic::connection_t::INVALID_STREAM), _tunnelSent(false), _finishing(false) {}
 			/**
 			 * @brief Деструктор
 			 *

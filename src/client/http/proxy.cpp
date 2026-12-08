@@ -586,7 +586,7 @@ void awh::client::HttpProxy::writable(const event::id_t eid, const uint64_t sid)
  * @param error код ошибки завершения
  *
  */
-void awh::client::HttpProxy::closed(const event::id_t eid, const quic::error_t error) noexcept {
+void awh::client::HttpProxy::closed(const event::id_t eid, const awh::proto::quic::error_t error) noexcept {
 	// Уведомляем модуль об обрыве недоставленного ответа
 	this->eof();
 	// Сбрасываем парсеры фронта

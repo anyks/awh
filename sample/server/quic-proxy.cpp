@@ -177,9 +177,9 @@ class Proxy {
 		 * @param error код ошибки завершения соединения
 		 *
 		 */
-		void disconnect(const event::id_t cid, const quic::error_t error) noexcept {
+		void disconnect(const event::id_t cid, const awh::proto::quic::error_t error) noexcept {
 			// Записываем в лог сообщение о завершении соединения QUIC
-			log::print("QUIC connection closed: ID=%u, Error=%s", log::flag_t::INFO, cid, quic::errorName(error).data());
+			log::print("QUIC connection closed: ID=%u, Error=%s", log::flag_t::INFO, cid, awh::proto::quic::errorName(error).data());
 			// Выполняем поиск события бэкенда, связанного с этой сессией QUIC
 			auto i = this->_sessionToBackend.find(cid);
 			// Если событие бэкенда найдено
@@ -365,7 +365,7 @@ int32_t main([[maybe_unused]] int32_t argc, [[maybe_unused]] char * argv[]){
 	// Создаём событие сервера транспорта QUIC поверх UDP
 	server.init(event::family_t::IPV4, event::type_t::DATAGRAM, event::protocol_t::QUIC);
 	// Локальные транспортные параметры соединений QUIC (RFC 9000 §7.4)
-	quic::params::params_t params;
+	awh::proto::quic::params::params_t params;
 	// Устанавливаем таймаут простоя соединения в миллисекундах
 	params.maxIdleTimeout = 30000;
 	// Устанавливаем лимит данных соединения
@@ -395,7 +395,7 @@ int32_t main([[maybe_unused]] int32_t argc, [[maybe_unused]] char * argv[]){
 		// Регистрируем функцию обратного вызова на событие установленного соединения QUIC
 		server.on <void (const event::id_t, const event::id_t, const tls::coder::id_t)> ("accept", &Proxy::accept, &proxy, _1, _2, _3);
 		// Регистрируем функцию обратного вызова на завершённое соединение QUIC
-		server.on <void (const event::id_t, const quic::error_t)> ("disconnect", &Proxy::disconnect, &proxy, _1, _2);
+		server.on <void (const event::id_t, const awh::proto::quic::error_t)> ("disconnect", &Proxy::disconnect, &proxy, _1, _2);
 		// Регистрируем функцию обратного вызова на событие готовности сервера к работе
 		server.on <void (const event::id_t, const event::family_t, const string &, const string &)> ("ready", &Proxy::ready, &proxy, _1, _2, _3, _4);
 		// Регистрируем функцию обратного вызова на событие ошибок сервера

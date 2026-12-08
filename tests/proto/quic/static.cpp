@@ -37,7 +37,7 @@
 /**
  * Подписываемся на пространство имён протокола QUIC
  */
-using namespace awh::quic;
+using namespace awh::proto::quic;
 
 /**
  * @brief Метод проверки эталонных значений кодека целых чисел переменной длины (RFC 9000 §A.1)
@@ -110,9 +110,9 @@ TEST_F(QuicFixture, VarintWriteTest){
 	// Очищаем выходной буфер
 	output.clear();
 	// Записываем максимальное представимое число
-	ASSERT_EQ(varint::write(output, proto::VARINT_MAX), 8u);
+	ASSERT_EQ(varint::write(output, awh::proto::quic::VARINT_MAX), 8u);
 	// Записываем непредставимое число
-	ASSERT_EQ(varint::write(output, proto::VARINT_MAX + 1), 0u);
+	ASSERT_EQ(varint::write(output, awh::proto::quic::VARINT_MAX + 1), 0u);
 }
 
 /**
@@ -155,13 +155,13 @@ TEST_F(QuicFixture, ParseClientInitialTest){
 	// Разобранный заголовок пакета
 	packet::header_t header;
 	// Код ошибки транспорта
-	awh::quic::error_t error = awh::quic::error_t::NO_ERROR;
+	awh::proto::quic::error_t error = awh::proto::quic::error_t::NO_ERROR;
 	// Разбираем заголовок пакета
 	ASSERT_EQ(packet::parser::header(reinterpret_cast <const uint8_t *> (packet.data()), packet.size(), 0, header, error), status_t::OK);
 	// Проверяем тип пакета
 	ASSERT_EQ(header.type, packet_t::INITIAL);
 	// Проверяем версию протокола
-	ASSERT_EQ(header.version, proto::VERSION_1);
+	ASSERT_EQ(header.version, awh::proto::quic::VERSION_1);
 	// Проверяем длину идентификатора соединения получателя
 	ASSERT_EQ(header.dcid.size, 8u);
 	// Проверяем данные идентификатора соединения получателя
@@ -175,7 +175,7 @@ TEST_F(QuicFixture, ParseClientInitialTest){
 	// Проверяем смещение поля Packet Number (граница защиты заголовка)
 	ASSERT_EQ(header.pnOffset, 18u);
 	// Проверяем полный размер пакета (минимальная датаграмма Initial)
-	ASSERT_EQ(header.size, proto::MIN_INITIAL_SIZE);
+	ASSERT_EQ(header.size, awh::proto::quic::MIN_INITIAL_SIZE);
 	// Проверяем размер защищённой нагрузки
 	ASSERT_EQ(header.payload.size(), 1182u);
 }
@@ -193,19 +193,19 @@ TEST_F(QuicFixture, LongHeaderRoundTripTest){
 	// Токен пакета Initial
 	const std::string token = "sample-token";
 	// Собираем длинный заголовок пакета Initial (Length: 2 октета PN + 100 нагрузки)
-	ASSERT_TRUE(packet::serialize::longHeader(output, packet_t::INITIAL, proto::VERSION_1, dcid, scid, token, 102, 0x1234, 2));
+	ASSERT_TRUE(packet::serialize::longHeader(output, packet_t::INITIAL, awh::proto::quic::VERSION_1, dcid, scid, token, 102, 0x1234, 2));
 	// Дополняем пакет нагрузкой (Length за вычетом номера пакета)
 	output.append(100, '\x00');
 	// Разобранный заголовок пакета
 	packet::header_t header;
 	// Код ошибки транспорта
-	awh::quic::error_t error = awh::quic::error_t::NO_ERROR;
+	awh::proto::quic::error_t error = awh::proto::quic::error_t::NO_ERROR;
 	// Разбираем собранный заголовок
 	ASSERT_EQ(packet::parser::header(reinterpret_cast <const uint8_t *> (output.data()), output.size(), 0, header, error), status_t::OK);
 	// Проверяем тип пакета
 	ASSERT_EQ(header.type, packet_t::INITIAL);
 	// Проверяем версию протокола
-	ASSERT_EQ(header.version, proto::VERSION_1);
+	ASSERT_EQ(header.version, awh::proto::quic::VERSION_1);
 	// Проверяем идентификаторы соединения
 	ASSERT_TRUE(header.dcid == dcid);
 	ASSERT_TRUE(header.scid == scid);
@@ -224,9 +224,9 @@ TEST_F(QuicFixture, LongHeaderRoundTripTest){
 	// Собираем заголовок пакета Handshake без токена
 	std::string handshake;
 	// Проверяем что токен для Handshake запрещён
-	ASSERT_FALSE(packet::serialize::longHeader(handshake, packet_t::HANDSHAKE, proto::VERSION_1, dcid, scid, token, 102, 1, 1));
+	ASSERT_FALSE(packet::serialize::longHeader(handshake, packet_t::HANDSHAKE, awh::proto::quic::VERSION_1, dcid, scid, token, 102, 1, 1));
 	// Проверяем что сборка без токена успешна
-	ASSERT_TRUE(packet::serialize::longHeader(handshake, packet_t::HANDSHAKE, proto::VERSION_1, dcid, scid, "", 102, 1, 1));
+	ASSERT_TRUE(packet::serialize::longHeader(handshake, packet_t::HANDSHAKE, awh::proto::quic::VERSION_1, dcid, scid, "", 102, 1, 1));
 }
 
 /**
@@ -245,7 +245,7 @@ TEST_F(QuicFixture, ShortHeaderRoundTripTest){
 	// Разобранный заголовок пакета
 	packet::header_t header;
 	// Код ошибки транспорта
-	awh::quic::error_t error = awh::quic::error_t::NO_ERROR;
+	awh::proto::quic::error_t error = awh::proto::quic::error_t::NO_ERROR;
 	// Разбираем собранный заголовок (длина идентификатора известна эндпоинту)
 	ASSERT_EQ(packet::parser::header(reinterpret_cast <const uint8_t *> (output.data()), output.size(), dcid.size, header, error), status_t::OK);
 	// Проверяем тип пакета
@@ -277,13 +277,13 @@ TEST_F(QuicFixture, VersionNegotiationRoundTripTest){
 	const cid_t dcid = this->makeCid(this->unhex("0102030405060708"));
 	const cid_t scid = this->makeCid(this->unhex("f0e0d0c0"));
 	// Список поддерживаемых версий
-	const uint32_t versions[] = {proto::VERSION_1, 0x709A50C4};
+	const uint32_t versions[] = {awh::proto::quic::VERSION_1, 0x709A50C4};
 	// Собираем пакет Version Negotiation
 	ASSERT_TRUE(packet::serialize::versionNegotiation(output, dcid, scid, versions, 2));
 	// Разобранный заголовок пакета
 	packet::header_t header;
 	// Код ошибки транспорта
-	awh::quic::error_t error = awh::quic::error_t::NO_ERROR;
+	awh::proto::quic::error_t error = awh::proto::quic::error_t::NO_ERROR;
 	// Разбираем собранный пакет
 	ASSERT_EQ(packet::parser::header(reinterpret_cast <const uint8_t *> (output.data()), output.size(), 0, header, error), status_t::OK);
 	// Проверяем тип пакета
@@ -298,7 +298,7 @@ TEST_F(QuicFixture, VersionNegotiationRoundTripTest){
 	// Проверяем количество версий
 	ASSERT_EQ(parsed.size(), 2u);
 	// Проверяем значения версий
-	ASSERT_EQ(parsed[0], proto::VERSION_1);
+	ASSERT_EQ(parsed[0], awh::proto::quic::VERSION_1);
 	ASSERT_EQ(parsed[1], 0x709A50C4u);
 }
 
@@ -315,28 +315,28 @@ TEST_F(QuicFixture, RetryRoundTripTest){
 	// Токен для повторного пакета Initial
 	const std::string token = "retry-token-data";
 	// Тег целостности пакета Retry
-	uint8_t tag[proto::RETRY_TAG_SIZE];
+	uint8_t tag[awh::proto::quic::RETRY_TAG_SIZE];
 	// Заполняем тег целостности тестовыми данными
-	::memset(tag, 0x5A, proto::RETRY_TAG_SIZE);
+	::memset(tag, 0x5A, awh::proto::quic::RETRY_TAG_SIZE);
 	// Собираем пакет Retry
-	ASSERT_TRUE(packet::serialize::retry(output, proto::VERSION_1, dcid, scid, token, tag));
+	ASSERT_TRUE(packet::serialize::retry(output, awh::proto::quic::VERSION_1, dcid, scid, token, tag));
 	// Разобранный заголовок пакета
 	packet::header_t header;
 	// Код ошибки транспорта
-	awh::quic::error_t error = awh::quic::error_t::NO_ERROR;
+	awh::proto::quic::error_t error = awh::proto::quic::error_t::NO_ERROR;
 	// Разбираем собранный пакет
 	ASSERT_EQ(packet::parser::header(reinterpret_cast <const uint8_t *> (output.data()), output.size(), 0, header, error), status_t::OK);
 	// Проверяем тип пакета
 	ASSERT_EQ(header.type, packet_t::RETRY);
 	// Разобранный токен и тег целостности
 	std::string_view parsedToken;
-	uint8_t parsedTag[proto::RETRY_TAG_SIZE];
+	uint8_t parsedTag[awh::proto::quic::RETRY_TAG_SIZE];
 	// Разбираем нагрузку пакета Retry
 	ASSERT_EQ(packet::parser::retry(header, parsedToken, parsedTag, error), status_t::OK);
 	// Проверяем токен для повторного пакета Initial
 	ASSERT_EQ(parsedToken, token);
 	// Проверяем тег целостности пакета Retry
-	ASSERT_EQ(::memcmp(parsedTag, tag, proto::RETRY_TAG_SIZE), 0);
+	ASSERT_EQ(::memcmp(parsedTag, tag, awh::proto::quic::RETRY_TAG_SIZE), 0);
 }
 
 /**
@@ -347,13 +347,13 @@ TEST_F(QuicFixture, MalformedPacketTest){
 	// Разобранный заголовок пакета
 	packet::header_t header;
 	// Код ошибки транспорта
-	awh::quic::error_t error = awh::quic::error_t::NO_ERROR;
+	awh::proto::quic::error_t error = awh::proto::quic::error_t::NO_ERROR;
 	// Пакет со сброшенным fixed-битом длинного заголовка
 	const std::string badFixed = this->unhex("8000000001088394c8f03e51570800000a");
 	// Проверяем отклонение пакета
 	ASSERT_EQ(packet::parser::header(reinterpret_cast <const uint8_t *> (badFixed.data()), badFixed.size(), 0, header, error), status_t::ERROR);
 	// Проверяем код ошибки транспорта
-	ASSERT_EQ(error, awh::quic::error_t::PROTOCOL_VIOLATION);
+	ASSERT_EQ(error, awh::proto::quic::error_t::PROTOCOL_VIOLATION);
 	// Пакет с длиной идентификатора соединения больше лимита QUIC v1
 	const std::string badCid = this->unhex("c000000001ff");
 	// Проверяем отклонение пакета
@@ -403,7 +403,7 @@ TEST_F(QuicFixture, AckFrameRoundTripTest){
 	// Количество потреблённых октетов
 	size_t consumed = 0;
 	// Код ошибки транспорта
-	awh::quic::error_t error = awh::quic::error_t::NO_ERROR;
+	awh::proto::quic::error_t error = awh::proto::quic::error_t::NO_ERROR;
 	// Разбираем собранный фрейм
 	ASSERT_EQ(frame::parser::ack(reinterpret_cast <const uint8_t *> (output.data()), output.size(), parsed, consumed, error), status_t::OK);
 	// Проверяем что фрейм потреблён целиком
@@ -456,7 +456,7 @@ TEST_F(QuicFixture, AckEcnFrameRoundTripTest){
 	// Количество потреблённых октетов
 	size_t consumed = 0;
 	// Код ошибки транспорта
-	awh::quic::error_t error = awh::quic::error_t::NO_ERROR;
+	awh::proto::quic::error_t error = awh::proto::quic::error_t::NO_ERROR;
 	// Разбираем собранный фрейм
 	ASSERT_EQ(frame::parser::ack(reinterpret_cast <const uint8_t *> (output.data()), output.size(), parsed, consumed, error), status_t::OK);
 	// Проверяем наличие счётчиков ECN
@@ -479,11 +479,11 @@ TEST_F(QuicFixture, AckFrameMalformedTest){
 	// Количество потреблённых октетов
 	size_t consumed = 0;
 	// Код ошибки транспорта
-	awh::quic::error_t error = awh::quic::error_t::NO_ERROR;
+	awh::proto::quic::error_t error = awh::proto::quic::error_t::NO_ERROR;
 	// Проверяем отклонение фрейма
 	ASSERT_EQ(frame::parser::ack(reinterpret_cast <const uint8_t *> (underflow.data()), underflow.size(), parsed, consumed, error), status_t::ERROR);
 	// Проверяем код ошибки транспорта
-	ASSERT_EQ(error, awh::quic::error_t::FRAME_ENCODING_ERROR);
+	ASSERT_EQ(error, awh::proto::quic::error_t::FRAME_ENCODING_ERROR);
 }
 
 /**
@@ -502,14 +502,14 @@ TEST_F(QuicFixture, StreamFrameFinalSizeTest){
 	// Количество потреблённых октетов
 	size_t consumed = 0;
 	// Код ошибки транспорта
-	awh::quic::error_t error = awh::quic::error_t::NO_ERROR;
+	awh::proto::quic::error_t error = awh::proto::quic::error_t::NO_ERROR;
 	// Проверяем отклонение фрейма
 	ASSERT_EQ(frame::parser::stream(reinterpret_cast <const uint8_t *> (overflow.data()), overflow.size(), parsed, consumed, error), status_t::ERROR);
 	/**
 	 * Проверяем код ошибки транспорта: RFC 9000 §19.8 допускает лишь FRAME_ENCODING_ERROR
 	 * либо FLOW_CONTROL_ERROR, но не FINAL_SIZE_ERROR
 	 */
-	ASSERT_EQ(error, awh::quic::error_t::FRAME_ENCODING_ERROR);
+	ASSERT_EQ(error, awh::proto::quic::error_t::FRAME_ENCODING_ERROR);
 }
 
 /**
@@ -528,7 +528,7 @@ TEST_F(QuicFixture, CryptoFrameRoundTripTest){
 	// Количество потреблённых октетов
 	size_t consumed = 0;
 	// Код ошибки транспорта
-	awh::quic::error_t error = awh::quic::error_t::NO_ERROR;
+	awh::proto::quic::error_t error = awh::proto::quic::error_t::NO_ERROR;
 	// Разбираем собранный фрейм
 	ASSERT_EQ(frame::parser::crypto(reinterpret_cast <const uint8_t *> (output.data()), output.size(), parsed, consumed, error), status_t::OK);
 	// Проверяем что фрейм потреблён целиком
@@ -554,7 +554,7 @@ TEST_F(QuicFixture, NewConnectionIdFrameRoundTripTest){
 	// Устанавливаем новый идентификатор соединения
 	source.cid = this->makeCid(this->unhex("deadbeefcafe"));
 	// Заполняем токен сброса тестовыми данными
-	::memset(source.resetToken, 0x77, proto::RESET_TOKEN_SIZE);
+	::memset(source.resetToken, 0x77, awh::proto::quic::RESET_TOKEN_SIZE);
 	// Собираем фрейм NEW_CONNECTION_ID
 	ASSERT_TRUE(frame::serialize::newConnectionId(output, source));
 	// Разобранный фрейм NEW_CONNECTION_ID
@@ -562,7 +562,7 @@ TEST_F(QuicFixture, NewConnectionIdFrameRoundTripTest){
 	// Количество потреблённых октетов
 	size_t consumed = 0;
 	// Код ошибки транспорта
-	awh::quic::error_t error = awh::quic::error_t::NO_ERROR;
+	awh::proto::quic::error_t error = awh::proto::quic::error_t::NO_ERROR;
 	// Разбираем собранный фрейм
 	ASSERT_EQ(frame::parser::newConnectionId(reinterpret_cast <const uint8_t *> (output.data()), output.size(), parsed, consumed, error), status_t::OK);
 	// Проверяем что фрейм потреблён целиком
@@ -573,7 +573,7 @@ TEST_F(QuicFixture, NewConnectionIdFrameRoundTripTest){
 	// Проверяем новый идентификатор соединения
 	ASSERT_TRUE(parsed.cid == source.cid);
 	// Проверяем токен сброса без сохранения состояния
-	ASSERT_EQ(::memcmp(parsed.resetToken, source.resetToken, proto::RESET_TOKEN_SIZE), 0);
+	ASSERT_EQ(::memcmp(parsed.resetToken, source.resetToken, awh::proto::quic::RESET_TOKEN_SIZE), 0);
 	// Проверяем отклонение фрейма с retirePriorTo больше seq
 	frame::new_connection_id_t invalid = source;
 	// Устанавливаем некорректный порядковый номер вывода
@@ -594,19 +594,19 @@ TEST_F(QuicFixture, ConnectionCloseFrameRoundTripTest){
 	// Причина завершения соединения
 	const std::string reason = "protocol violation detected";
 	// Собираем фрейм CONNECTION_CLOSE с ошибкой транспорта
-	frame::serialize::connectionClose(output, static_cast <uint64_t> (awh::quic::error_t::PROTOCOL_VIOLATION), static_cast <uint64_t> (frame_t::CRYPTO), reason, false);
+	frame::serialize::connectionClose(output, static_cast <uint64_t> (awh::proto::quic::error_t::PROTOCOL_VIOLATION), static_cast <uint64_t> (frame_t::CRYPTO), reason, false);
 	// Разобранный фрейм CONNECTION_CLOSE
 	frame::connection_close_t parsed;
 	// Количество потреблённых октетов
 	size_t consumed = 0;
 	// Код ошибки транспорта
-	awh::quic::error_t error = awh::quic::error_t::NO_ERROR;
+	awh::proto::quic::error_t error = awh::proto::quic::error_t::NO_ERROR;
 	// Разбираем собранный фрейм
 	ASSERT_EQ(frame::parser::connectionClose(reinterpret_cast <const uint8_t *> (output.data()), output.size(), parsed, consumed, error), status_t::OK);
 	// Проверяем что фрейм содержит ошибку транспорта
 	ASSERT_FALSE(parsed.app);
 	// Проверяем код ошибки
-	ASSERT_EQ(parsed.code, static_cast <uint64_t> (awh::quic::error_t::PROTOCOL_VIOLATION));
+	ASSERT_EQ(parsed.code, static_cast <uint64_t> (awh::proto::quic::error_t::PROTOCOL_VIOLATION));
 	// Проверяем тип фрейма, вызвавшего ошибку
 	ASSERT_EQ(parsed.frameType, static_cast <uint64_t> (frame_t::CRYPTO));
 	// Проверяем причину завершения
@@ -647,7 +647,7 @@ TEST_F(QuicFixture, FrameSequenceTest){
 	// Количество потреблённых октетов
 	size_t consumed = 0;
 	// Код ошибки транспорта
-	awh::quic::error_t error = awh::quic::error_t::NO_ERROR;
+	awh::proto::quic::error_t error = awh::proto::quic::error_t::NO_ERROR;
 	// Определённый тип фрейма
 	frame_t type = frame_t::UNKNOWN;
 	// Определяем тип первого фрейма
@@ -713,7 +713,7 @@ TEST_F(QuicFixture, RouteLongHeaderTest){
 	// Формируем пакет Initial с восьмиоктетным идентификатором получателя
 	const std::string datagram = this->unhex("c000000001080011223344556677051122334455");
 	// Проверяем что идентификатор соединения извлечён
-	ASSERT_TRUE(awh::quic::route(reinterpret_cast <const uint8_t *> (datagram.data()), datagram.size(), 8, key));
+	ASSERT_TRUE(awh::proto::quic::route(reinterpret_cast <const uint8_t *> (datagram.data()), datagram.size(), 8, key));
 	// Проверяем длину извлечённого идентификатора соединения
 	ASSERT_EQ(key.size, 8u);
 	// Проверяем содержимое извлечённого идентификатора соединения
@@ -724,7 +724,7 @@ TEST_F(QuicFixture, RouteLongHeaderTest){
 	 */
 	awh::net::origin_key_t other;
 	// Проверяем что идентификатор соединения извлечён при иной локальной политике
-	ASSERT_TRUE(awh::quic::route(reinterpret_cast <const uint8_t *> (datagram.data()), datagram.size(), 20, other));
+	ASSERT_TRUE(awh::proto::quic::route(reinterpret_cast <const uint8_t *> (datagram.data()), datagram.size(), 20, other));
 	// Проверяем что извлечённый идентификатор соединения не изменился
 	ASSERT_EQ(this->hex(std::string(reinterpret_cast <const char *> (other.data), other.size)), "0011223344556677");
 }
@@ -742,7 +742,7 @@ TEST_F(QuicFixture, RouteShortHeaderTest){
 	// Формируем пакет с коротким заголовком и восьмиоктетным идентификатором получателя
 	const std::string datagram = this->unhex("4100112233445566770a0b0c0d");
 	// Проверяем что идентификатор соединения извлечён
-	ASSERT_TRUE(awh::quic::route(reinterpret_cast <const uint8_t *> (datagram.data()), datagram.size(), 8, key));
+	ASSERT_TRUE(awh::proto::quic::route(reinterpret_cast <const uint8_t *> (datagram.data()), datagram.size(), 8, key));
 	// Проверяем длину извлечённого идентификатора соединения
 	ASSERT_EQ(key.size, 8u);
 	// Проверяем содержимое извлечённого идентификатора соединения
@@ -750,7 +750,7 @@ TEST_F(QuicFixture, RouteShortHeaderTest){
 	// Ключ маршрутизации при иной локальной политике
 	awh::net::origin_key_t other;
 	// Проверяем что идентификатор соединения извлечён при длине в четыре октета
-	ASSERT_TRUE(awh::quic::route(reinterpret_cast <const uint8_t *> (datagram.data()), datagram.size(), 4, other));
+	ASSERT_TRUE(awh::proto::quic::route(reinterpret_cast <const uint8_t *> (datagram.data()), datagram.size(), 4, other));
 	// Проверяем что длина извлечённого идентификатора соответствует политике
 	ASSERT_EQ(this->hex(std::string(reinterpret_cast <const char *> (other.data), other.size)), "00112233");
 }
@@ -766,33 +766,33 @@ TEST_F(QuicFixture, RouteMalformedTest){
 	// Ключ маршрутизации датаграммы
 	awh::net::origin_key_t key;
 	// Проверяем отказ извлечения из непереданной датаграммы
-	ASSERT_FALSE(awh::quic::route(nullptr, 16, 8, key));
+	ASSERT_FALSE(awh::proto::quic::route(nullptr, 16, 8, key));
 	// Формируем пустую датаграмму
 	const std::string empty = "";
 	// Проверяем отказ извлечения из пустой датаграммы
-	ASSERT_FALSE(awh::quic::route(reinterpret_cast <const uint8_t *> (empty.data()), empty.size(), 8, key));
+	ASSERT_FALSE(awh::proto::quic::route(reinterpret_cast <const uint8_t *> (empty.data()), empty.size(), 8, key));
 	// Формируем усечённый длинный заголовок
 	const std::string truncated = this->unhex("c0000000");
 	// Проверяем отказ извлечения из усечённого длинного заголовка
-	ASSERT_FALSE(awh::quic::route(reinterpret_cast <const uint8_t *> (truncated.data()), truncated.size(), 8, key));
+	ASSERT_FALSE(awh::proto::quic::route(reinterpret_cast <const uint8_t *> (truncated.data()), truncated.size(), 8, key));
 	// Формируем длинный заголовок с длиной идентификатора сверх допустимой (RFC 9000 §17.2)
 	const std::string oversized = this->unhex("c0000000011500112233445566778899aabbccddeeff0011223344");
 	// Проверяем отказ извлечения при недопустимой длине идентификатора
-	ASSERT_FALSE(awh::quic::route(reinterpret_cast <const uint8_t *> (oversized.data()), oversized.size(), 8, key));
+	ASSERT_FALSE(awh::proto::quic::route(reinterpret_cast <const uint8_t *> (oversized.data()), oversized.size(), 8, key));
 	// Формируем длинный заголовок с длиной идентификатора сверх размера датаграммы
 	const std::string overflow = this->unhex("c000000001100011223344556677");
 	// Проверяем отказ извлечения при выходе идентификатора за границы датаграммы
-	ASSERT_FALSE(awh::quic::route(reinterpret_cast <const uint8_t *> (overflow.data()), overflow.size(), 8, key));
+	ASSERT_FALSE(awh::proto::quic::route(reinterpret_cast <const uint8_t *> (overflow.data()), overflow.size(), 8, key));
 	// Формируем длинный заголовок с нулевой длиной идентификатора получателя
 	const std::string anonymous = this->unhex("c00000000100051122334455");
 	// Проверяем отказ извлечения при нулевом идентификаторе - маршрутизировать нечего
-	ASSERT_FALSE(awh::quic::route(reinterpret_cast <const uint8_t *> (anonymous.data()), anonymous.size(), 8, key));
+	ASSERT_FALSE(awh::proto::quic::route(reinterpret_cast <const uint8_t *> (anonymous.data()), anonymous.size(), 8, key));
 	// Формируем короткий заголовок, усечённый до длины идентификатора
 	const std::string cropped = this->unhex("41001122");
 	// Проверяем отказ извлечения из усечённого короткого заголовка
-	ASSERT_FALSE(awh::quic::route(reinterpret_cast <const uint8_t *> (cropped.data()), cropped.size(), 8, key));
+	ASSERT_FALSE(awh::proto::quic::route(reinterpret_cast <const uint8_t *> (cropped.data()), cropped.size(), 8, key));
 	// Проверяем отказ извлечения короткого заголовка при нулевой локальной политике
-	ASSERT_FALSE(awh::quic::route(reinterpret_cast <const uint8_t *> (cropped.data()), cropped.size(), 0, key));
+	ASSERT_FALSE(awh::proto::quic::route(reinterpret_cast <const uint8_t *> (cropped.data()), cropped.size(), 0, key));
 }
 
 /**
@@ -808,20 +808,20 @@ TEST_F(QuicFixture, DiagnosticNamesTest){
 	/**
 	 * Перебираем известные типы фреймов, включая базовые типы диапазонов
 	 */
-	const awh::quic::frame_t frames[] = {
-		awh::quic::frame_t::PADDING, awh::quic::frame_t::PING,
-		awh::quic::frame_t::ACK, awh::quic::frame_t::ACK_ECN,
-		awh::quic::frame_t::RESET_STREAM, awh::quic::frame_t::STOP_SENDING,
-		awh::quic::frame_t::CRYPTO, awh::quic::frame_t::NEW_TOKEN,
-		awh::quic::frame_t::STREAM, awh::quic::frame_t::MAX_DATA,
-		awh::quic::frame_t::MAX_STREAM_DATA, awh::quic::frame_t::MAX_STREAMS_BIDI,
-		awh::quic::frame_t::MAX_STREAMS_UNI, awh::quic::frame_t::DATA_BLOCKED,
-		awh::quic::frame_t::STREAM_DATA_BLOCKED, awh::quic::frame_t::STREAMS_BLOCKED_BIDI,
-		awh::quic::frame_t::STREAMS_BLOCKED_UNI, awh::quic::frame_t::NEW_CONNECTION_ID,
-		awh::quic::frame_t::RETIRE_CONNECTION_ID, awh::quic::frame_t::PATH_CHALLENGE,
-		awh::quic::frame_t::PATH_RESPONSE, awh::quic::frame_t::CONNECTION_CLOSE,
-		awh::quic::frame_t::CONNECTION_CLOSE_APP, awh::quic::frame_t::HANDSHAKE_DONE,
-		awh::quic::frame_t::DATAGRAM
+	const awh::proto::quic::frame_t frames[] = {
+		awh::proto::quic::frame_t::PADDING, awh::proto::quic::frame_t::PING,
+		awh::proto::quic::frame_t::ACK, awh::proto::quic::frame_t::ACK_ECN,
+		awh::proto::quic::frame_t::RESET_STREAM, awh::proto::quic::frame_t::STOP_SENDING,
+		awh::proto::quic::frame_t::CRYPTO, awh::proto::quic::frame_t::NEW_TOKEN,
+		awh::proto::quic::frame_t::STREAM, awh::proto::quic::frame_t::MAX_DATA,
+		awh::proto::quic::frame_t::MAX_STREAM_DATA, awh::proto::quic::frame_t::MAX_STREAMS_BIDI,
+		awh::proto::quic::frame_t::MAX_STREAMS_UNI, awh::proto::quic::frame_t::DATA_BLOCKED,
+		awh::proto::quic::frame_t::STREAM_DATA_BLOCKED, awh::proto::quic::frame_t::STREAMS_BLOCKED_BIDI,
+		awh::proto::quic::frame_t::STREAMS_BLOCKED_UNI, awh::proto::quic::frame_t::NEW_CONNECTION_ID,
+		awh::proto::quic::frame_t::RETIRE_CONNECTION_ID, awh::proto::quic::frame_t::PATH_CHALLENGE,
+		awh::proto::quic::frame_t::PATH_RESPONSE, awh::proto::quic::frame_t::CONNECTION_CLOSE,
+		awh::proto::quic::frame_t::CONNECTION_CLOSE_APP, awh::proto::quic::frame_t::HANDSHAKE_DONE,
+		awh::proto::quic::frame_t::DATAGRAM
 	};
 	// Список уже встреченных названий типов фреймов
 	std::vector <std::string> names;
@@ -830,7 +830,7 @@ TEST_F(QuicFixture, DiagnosticNamesTest){
 	 */
 	for(auto & frame : frames){
 		// Извлекаем название типа фрейма
-		const std::string name(awh::quic::frameName(frame));
+		const std::string name(awh::proto::quic::frameName(frame));
 		// Проверяем что известный тип фрейма в таблице присутствует
 		ASSERT_NE(name, "UNKNOWN");
 		// Проверяем что название типа фрейма уникально
@@ -839,21 +839,21 @@ TEST_F(QuicFixture, DiagnosticNamesTest){
 		names.push_back(name);
 	}
 	// Проверяем что старший тип диапазона STREAM опознаётся наравне с базовым
-	ASSERT_EQ(awh::quic::frameName(static_cast <awh::quic::frame_t> (0x0F)), "STREAM");
+	ASSERT_EQ(awh::proto::quic::frameName(static_cast <awh::proto::quic::frame_t> (0x0F)), "STREAM");
 	/**
 	 * Проверяем что старший тип диапазона DATAGRAM опознаётся наравне с базовым:
 	 * фрейм с полем длины несёт тип 0x31 и в логе обязан быть различим (RFC 9221 §4)
 	 */
-	ASSERT_EQ(awh::quic::frameName(static_cast <awh::quic::frame_t> (0x31)), "DATAGRAM");
+	ASSERT_EQ(awh::proto::quic::frameName(static_cast <awh::proto::quic::frame_t> (0x31)), "DATAGRAM");
 	// Проверяем что неизвестный тип фрейма опознаётся как неизвестный
-	ASSERT_EQ(awh::quic::frameName(static_cast <awh::quic::frame_t> (0x7F)), "UNKNOWN");
+	ASSERT_EQ(awh::proto::quic::frameName(static_cast <awh::proto::quic::frame_t> (0x7F)), "UNKNOWN");
 	/**
 	 * Перебираем известные типы пакетов
 	 */
-	const awh::quic::packet_t packets[] = {
-		awh::quic::packet_t::INITIAL, awh::quic::packet_t::ZERO_RTT,
-		awh::quic::packet_t::HANDSHAKE, awh::quic::packet_t::RETRY,
-		awh::quic::packet_t::VERSION_NEGOTIATION, awh::quic::packet_t::ONE_RTT
+	const awh::proto::quic::packet_t packets[] = {
+		awh::proto::quic::packet_t::INITIAL, awh::proto::quic::packet_t::ZERO_RTT,
+		awh::proto::quic::packet_t::HANDSHAKE, awh::proto::quic::packet_t::RETRY,
+		awh::proto::quic::packet_t::VERSION_NEGOTIATION, awh::proto::quic::packet_t::ONE_RTT
 	};
 	// Очищаем список встреченных названий
 	names.clear();
@@ -862,7 +862,7 @@ TEST_F(QuicFixture, DiagnosticNamesTest){
 	 */
 	for(auto & packet : packets){
 		// Извлекаем название типа пакета
-		const std::string name(awh::quic::packetName(packet));
+		const std::string name(awh::proto::quic::packetName(packet));
 		// Проверяем что известный тип пакета в таблице присутствует
 		ASSERT_NE(name, "UNKNOWN");
 		// Проверяем что название типа пакета уникально
@@ -873,16 +873,16 @@ TEST_F(QuicFixture, DiagnosticNamesTest){
 	/**
 	 * Перебираем известные коды ошибок транспорта
 	 */
-	const awh::quic::error_t errors[] = {
-		awh::quic::error_t::NO_ERROR, awh::quic::error_t::INTERNAL_ERROR,
-		awh::quic::error_t::CONNECTION_REFUSED, awh::quic::error_t::FLOW_CONTROL_ERROR,
-		awh::quic::error_t::STREAM_LIMIT_ERROR, awh::quic::error_t::STREAM_STATE_ERROR,
-		awh::quic::error_t::FINAL_SIZE_ERROR, awh::quic::error_t::FRAME_ENCODING_ERROR,
-		awh::quic::error_t::TRANSPORT_PARAMETER_ERROR, awh::quic::error_t::CONNECTION_ID_LIMIT_ERROR,
-		awh::quic::error_t::PROTOCOL_VIOLATION, awh::quic::error_t::INVALID_TOKEN,
-		awh::quic::error_t::APPLICATION_ERROR, awh::quic::error_t::CRYPTO_BUFFER_EXCEEDED,
-		awh::quic::error_t::KEY_UPDATE_ERROR, awh::quic::error_t::AEAD_LIMIT_REACHED,
-		awh::quic::error_t::NO_VIABLE_PATH, awh::quic::error_t::VERSION_NEGOTIATION_ERROR
+	const awh::proto::quic::error_t errors[] = {
+		awh::proto::quic::error_t::NO_ERROR, awh::proto::quic::error_t::INTERNAL_ERROR,
+		awh::proto::quic::error_t::CONNECTION_REFUSED, awh::proto::quic::error_t::FLOW_CONTROL_ERROR,
+		awh::proto::quic::error_t::STREAM_LIMIT_ERROR, awh::proto::quic::error_t::STREAM_STATE_ERROR,
+		awh::proto::quic::error_t::FINAL_SIZE_ERROR, awh::proto::quic::error_t::FRAME_ENCODING_ERROR,
+		awh::proto::quic::error_t::TRANSPORT_PARAMETER_ERROR, awh::proto::quic::error_t::CONNECTION_ID_LIMIT_ERROR,
+		awh::proto::quic::error_t::PROTOCOL_VIOLATION, awh::proto::quic::error_t::INVALID_TOKEN,
+		awh::proto::quic::error_t::APPLICATION_ERROR, awh::proto::quic::error_t::CRYPTO_BUFFER_EXCEEDED,
+		awh::proto::quic::error_t::KEY_UPDATE_ERROR, awh::proto::quic::error_t::AEAD_LIMIT_REACHED,
+		awh::proto::quic::error_t::NO_VIABLE_PATH, awh::proto::quic::error_t::VERSION_NEGOTIATION_ERROR
 	};
 	// Очищаем список встреченных названий
 	names.clear();
@@ -891,7 +891,7 @@ TEST_F(QuicFixture, DiagnosticNamesTest){
 	 */
 	for(auto & error : errors){
 		// Извлекаем название кода ошибки транспорта
-		const std::string name(awh::quic::errorName(error));
+		const std::string name(awh::proto::quic::errorName(error));
 		// Проверяем что известный код ошибки в таблице присутствует
 		ASSERT_NE(name, "UNKNOWN_ERROR");
 		// Проверяем что название кода ошибки уникально
@@ -900,5 +900,5 @@ TEST_F(QuicFixture, DiagnosticNamesTest){
 		names.push_back(name);
 	}
 	// Проверяем что неизвестный код ошибки опознаётся как неизвестный
-	ASSERT_EQ(awh::quic::errorName(static_cast <awh::quic::error_t> (0x7FFF)), "UNKNOWN_ERROR");
+	ASSERT_EQ(awh::proto::quic::errorName(static_cast <awh::proto::quic::error_t> (0x7FFF)), "UNKNOWN_ERROR");
 }

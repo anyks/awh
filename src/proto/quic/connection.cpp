@@ -60,7 +60,7 @@ namespace {
 	 * @brief Длина генерируемых идентификаторов соединения (RFC 9000 §7.2 требует не менее 8 для DCID клиента)
 	 *
 	 */
-	static constexpr size_t CID_SIZE = awh::quic::Connection::LOCAL_CID_SIZE;
+	static constexpr size_t CID_SIZE = awh::proto::quic::Connection::LOCAL_CID_SIZE;
 	/**
 	 * @brief Битовые флаги состояния соединения, упакованные в поле _core.flags
 	 *
@@ -397,7 +397,7 @@ namespace {
 	 *          идентификатор соединения предельной длины и токен сброса
 	 *
 	 */
-	static constexpr size_t NEW_CID_OVERHEAD = (1 + 8 + 8 + 1 + awh::quic::proto::MAX_CID_SIZE + awh::quic::proto::RESET_TOKEN_SIZE);
+	static constexpr size_t NEW_CID_OVERHEAD = (1 + 8 + 8 + 1 + awh::proto::quic::MAX_CID_SIZE + awh::proto::quic::RESET_TOKEN_SIZE);
 	/**
 	 * @brief Функция генерации случайного идентификатора соединения
 	 *
@@ -405,7 +405,7 @@ namespace {
 	 * @return    результат генерации (false - ошибка генератора случайных чисел)
 	 *
 	 */
-	static bool makeCid(awh::quic::cid_t & cid) noexcept {
+	static bool makeCid(awh::proto::quic::cid_t & cid) noexcept {
 		// Устанавливаем длину идентификатора соединения
 		cid.size = CID_SIZE;
 		// Выполняем генерацию случайных данных идентификатора
@@ -420,7 +420,7 @@ namespace {
  * @return     блок с сохранённой либо зарезервированной ёмкостью
  *
  */
-string awh::quic::Chunked_FIFO::acquire(vector <string> & pool) noexcept {
+string awh::proto::quic::Chunked_FIFO::acquire(vector <string> & pool) noexcept {
 	// Если в пуле есть освобождённый блок
 	if(!pool.empty()){
 		// Забираем блок из пула с сохранённой ёмкостью
@@ -446,7 +446,7 @@ string awh::quic::Chunked_FIFO::acquire(vector <string> & pool) noexcept {
  * @param block возвращаемый блок
  *
  */
-void awh::quic::Chunked_FIFO::release(vector <string> & pool, string && block) noexcept {
+void awh::proto::quic::Chunked_FIFO::release(vector <string> & pool, string && block) noexcept {
 	// Если пул ещё не достиг предела удержания блоков
 	if(pool.size() < POOL_LIMIT){
 		// Сбрасываем размер блока (ёмкость сохраняется для переиспользования)
@@ -461,7 +461,7 @@ void awh::quic::Chunked_FIFO::release(vector <string> & pool, string && block) n
  * @return признак отсутствия данных
  *
  */
-bool awh::quic::Chunked_FIFO::empty() const noexcept {
+bool awh::proto::quic::Chunked_FIFO::empty() const noexcept {
 	// Выводим признак отсутствия накопленных данных
 	return (this->_bytes == 0);
 }
@@ -471,7 +471,7 @@ bool awh::quic::Chunked_FIFO::empty() const noexcept {
  * @return суммарный размер данных в октетах
  *
  */
-size_t awh::quic::Chunked_FIFO::size() const noexcept {
+size_t awh::proto::quic::Chunked_FIFO::size() const noexcept {
 	// Выводим суммарный размер накопленных данных
 	return this->_bytes;
 }
@@ -482,7 +482,7 @@ size_t awh::quic::Chunked_FIFO::size() const noexcept {
  * @param data дописываемые данные
  *
  */
-void awh::quic::Chunked_FIFO::append(vector <string> & pool, string_view data) noexcept {
+void awh::proto::quic::Chunked_FIFO::append(vector <string> & pool, string_view data) noexcept {
 	/**
 	 * Пока есть данные для записи
 	 */
@@ -512,7 +512,7 @@ void awh::quic::Chunked_FIFO::append(vector <string> & pool, string_view data) n
  * @param output выходной буфер (данные дописываются)
  *
  */
-void awh::quic::Chunked_FIFO::drain(vector <string> & pool, string & output) noexcept {
+void awh::proto::quic::Chunked_FIFO::drain(vector <string> & pool, string & output) noexcept {
 	/**
 	 * Перебираем накопленные блоки в порядке записи
 	 */
@@ -533,7 +533,7 @@ void awh::quic::Chunked_FIFO::drain(vector <string> & pool, string & output) noe
  * @param pool пул переиспользуемых блоков (блоки возвращаются в него)
  *
  */
-void awh::quic::Chunked_FIFO::clear(vector <string> & pool) noexcept {
+void awh::proto::quic::Chunked_FIFO::clear(vector <string> & pool) noexcept {
 	/**
 	 * Перебираем накопленные блоки
 	 */
@@ -549,19 +549,19 @@ void awh::quic::Chunked_FIFO::clear(vector <string> & pool) noexcept {
  * @brief Конструктор
  *
  */
-awh::quic::Chunked_FIFO::Chunked_FIFO() noexcept : _bytes(0) {}
+awh::proto::quic::Chunked_FIFO::Chunked_FIFO() noexcept : _bytes(0) {}
 
 /**
  * @brief Конструктор отправленного блока данных потока приложения
  *
  */
-awh::quic::Connection::Chunk::Chunk() noexcept : sid(0), offset(0), size(0), fin(false), data{""} {}
+awh::proto::quic::Connection::Chunk::Chunk() noexcept : sid(0), offset(0), size(0), fin(false), data{""} {}
 
 /**
  * @brief Конструктор учётной записи отправленного пакета
  *
  */
-awh::quic::Connection::Sent::Sent() noexcept :
+awh::proto::quic::Connection::Sent::Sent() noexcept :
  pn(0), time(0), size(0), handshakeDone(false), early(false),
  ecn(false), pmtu(false), stale(false) {}
 
@@ -573,22 +573,22 @@ awh::quic::Connection::Sent::Sent() noexcept :
  * @brief Конструктор
  *
  */
-awh::quic::Connection::Congestion::Congestion() noexcept :
- window(INITIAL_WINDOW), threshold(proto::VARINT_MAX), inflight(0), recovery(0),
+awh::proto::quic::Connection::Congestion::Congestion() noexcept :
+ window(INITIAL_WINDOW), threshold(VARINT_MAX), inflight(0), recovery(0),
  inRecovery(false), probes(0), acked(0), hasAcked(false) {}
 
 /**
  * @brief Конструктор
  *
  */
-awh::quic::Connection::Rtt::Rtt() noexcept :
+awh::proto::quic::Connection::Rtt::Rtt() noexcept :
  latest(0), minimum(0), smoothed(0), variation(0), sampled(false), ptoCount(0) {}
 
 /**
  * @brief Конструктор
  *
  */
-awh::quic::Connection::Path::Path() noexcept :
+awh::proto::quic::Connection::Path::Path() noexcept :
  pending(false), queued(false), validated(false), probe{0},
  relocating(false), alternate(false), deadline(0), address{""},
  previous{""}, migrations(0) {}
@@ -597,7 +597,7 @@ awh::quic::Connection::Path::Path() noexcept :
  * @brief Конструктор
  *
  */
-awh::quic::Connection::Close::Close() noexcept :
+awh::proto::quic::Connection::Close::Close() noexcept :
  code(0), app(false), queued(false), sent(false), received(0),
  threshold(1), deadline(0), reason{""} {}
 
@@ -605,35 +605,35 @@ awh::quic::Connection::Close::Close() noexcept :
  * @brief Конструктор
  *
  */
-awh::quic::Connection::Token::Token() noexcept :
+awh::proto::quic::Connection::Token::Token() noexcept :
  retry(false), queued(false), initial{""}, retried{""}, address{""}, reset{""} {}
 
 /**
  * @brief Конструктор
  *
  */
-awh::quic::Connection::Phase::Phase() noexcept :
+awh::proto::quic::Connection::Phase::Phase() noexcept :
  current(false), ready(false), hasPrevious(false), sent(0), packets(0), discard(0) {}
 
 /**
  * @brief Конструктор
  *
  */
-awh::quic::Connection::Routing::Routing() noexcept :
+awh::proto::quic::Connection::Routing::Routing() noexcept :
  sequence(0), retirePrior(0), issuedSeq(1), retired(false) {}
 
 /**
  * @brief Конструктор
  *
  */
-awh::quic::Connection::Marking::Marking() noexcept :
+awh::proto::quic::Connection::Marking::Marking() noexcept :
  received(event::ecn_t::NOT_ECT), enabled(false), failed(false) {}
 
 /**
  * @brief Конструктор
  *
  */
-awh::quic::Connection::Limits::Limits() noexcept :
+awh::proto::quic::Connection::Limits::Limits() noexcept :
  openedBidi(0), openedUni(0), maxBidiRemote(0), maxUniRemote(0), acceptedBidi(0),
  acceptedUni(0), maxBidiLocal(0), maxUniLocal(0), bidiQueued(false), uniQueued(false),
  bidiBlocked(false), uniBlocked(false), bidiBlockedAt(numeric_limits <uint64_t>::max()),
@@ -643,7 +643,7 @@ awh::quic::Connection::Limits::Limits() noexcept :
  * @brief Конструктор
  *
  */
-awh::quic::Connection::Flow::Flow() noexcept :
+awh::proto::quic::Connection::Flow::Flow() noexcept :
  txData(0), txMax(0), txBlocked(false), txBlockedAt(numeric_limits <uint64_t>::max()),
  rxData(0), rxConsumed(0), rxMax(0), rxQueued(false) {}
 
@@ -651,20 +651,20 @@ awh::quic::Connection::Flow::Flow() noexcept :
  * @brief Конструктор
  *
  */
-awh::quic::Connection::Buffers::Buffers() noexcept :
+awh::proto::quic::Connection::Buffers::Buffers() noexcept :
  datagram{""}, plain{""}, header{""} {}
 
 /**
  * @brief Конструктор
  *
  */
-awh::quic::Connection::Dgram::Dgram() noexcept {}
+awh::proto::quic::Connection::Dgram::Dgram() noexcept {}
 
 /**
  * @brief Конструктор
  *
  */
-awh::quic::Connection::Identity::Identity() noexcept :
+awh::proto::quic::Connection::Identity::Identity() noexcept :
  updated(false), retried(false), relocated(false) {}
 
 /**
@@ -673,13 +673,13 @@ awh::quic::Connection::Identity::Identity() noexcept :
  * @param endpoint роль локального эндпоинта на соединении
  *
  */
-awh::quic::Connection::Amplify::Amplify(const endpoint_t endpoint) noexcept :
+awh::proto::quic::Connection::Amplify::Amplify(const endpoint_t endpoint) noexcept :
  received(0), sent(0), validated(endpoint == endpoint_t::CLIENT) {}
 /**
  * @brief Конструктор
  *
  */
-awh::quic::Connection::AEAD::AEAD() noexcept :
+awh::proto::quic::Connection::AEAD::AEAD() noexcept :
  failures(0), confidentiality(AEAD_CONFIDENTIALITY_LIMIT), integrity(AEAD_INTEGRITY_LIMIT) {}
 /**
  * @brief Конструктор
@@ -687,25 +687,25 @@ awh::quic::Connection::AEAD::AEAD() noexcept :
  * @param endpoint роль локального эндпоинта на соединении
  *
  */
-awh::quic::Connection::Core::Core(const endpoint_t endpoint) noexcept :
+awh::proto::quic::Connection::Core::Core(const endpoint_t endpoint) noexcept :
  endpoint(endpoint), state(state_t::NONE), error(error_t::NO_ERROR),
  flags(flags::NONE), options(options::ROAMING), address{""} {}
 /**
  * @brief Конструктор
  *
  */
-awh::quic::Connection::Times::Times() noexcept :
+awh::proto::quic::Connection::Times::Times() noexcept :
  now(0), idle(0) {}
 /**
  * @brief Конструктор
  *
  */
-awh::quic::Connection::Transport::Transport() noexcept : resumed(false) {}
+awh::proto::quic::Connection::Transport::Transport() noexcept : resumed(false) {}
 /**
  * @brief Конструктор
  *
  */
-awh::quic::Connection::Cids::Cids() noexcept {}
+awh::proto::quic::Connection::Cids::Cids() noexcept {}
 /**
  * @brief Конструктор
  *
@@ -713,20 +713,20 @@ awh::quic::Connection::Cids::Cids() noexcept {}
  * @param ctx      идентификатор шаблона контекста безопасности
  *
  */
-awh::quic::Connection::Crypto::Crypto(const endpoint_t endpoint, const tls::coder::id_t ctx) noexcept :
+awh::proto::quic::Connection::Crypto::Crypto(const endpoint_t endpoint, const tls::coder::id_t ctx) noexcept :
  handshake(endpoint, ctx) {}
 
 /**
  * @brief Конструктор
  *
  */
-awh::quic::Connection::Streams::Streams() noexcept : cursor(0) {}
+awh::proto::quic::Connection::Streams::Streams() noexcept : cursor(0) {}
 
 /**
  * @brief Конструктор
  *
  */
-awh::quic::Connection::Pmtu::Pmtu() noexcept :
+awh::proto::quic::Connection::Pmtu::Pmtu() noexcept :
  size(MAX_DATAGRAM_SIZE), high(MAX_PROBE_SIZE), limit(MAX_PROBE_SIZE),
  probe(0), count(0), blackhole(0), queued(false) {}
 
@@ -734,13 +734,13 @@ awh::quic::Connection::Pmtu::Pmtu() noexcept :
  * @brief Конструктор
  *
  */
-awh::quic::Connection::RemoteCid::RemoteCid() noexcept : seq(0), used(false), hasToken(false), resetToken{0} {}
+awh::proto::quic::Connection::RemoteCid::RemoteCid() noexcept : seq(0), used(false), hasToken(false), resetToken{0} {}
 
 /**
  * @brief Конструктор состояния потока приложения
  *
  */
-awh::quic::Connection::Stream::Stream() noexcept :
+awh::proto::quic::Connection::Stream::Stream() noexcept :
  txOffset(0), txBuffer{""}, txCursor(0), txAcked(0), txMax(0), txFin(false), txFinSent(false),
  txReset(false), txResetSent(false), txResetCode(0), txBlocked(false),
  txBlockedAt(numeric_limits <uint64_t>::max()), writableNotified(true),
@@ -753,7 +753,7 @@ awh::quic::Connection::Stream::Stream() noexcept :
  * @brief Конструктор состояния пространства номеров пакетов
  *
  */
-awh::quic::Connection::Space::Space() noexcept :
+awh::proto::quic::Connection::Space::Space() noexcept :
  txPn(0), largestAcked(0), hasAcked(false), largestRx(0), hasRx(false), dedup(0),
  ackElicited(false), ackImmediate(false), ackTime(0), ect0(0), ect1(0), ce(0), peerCe(0), peerEct0(0), peerEct1(0), hasPeerEcn(false), ecnSent(0),
  txOffset(0), txBuffer{""}, rxOffset(0), rxBuffered(0), lossTime(0),
@@ -766,7 +766,7 @@ awh::quic::Connection::Space::Space() noexcept :
  * @return      пространство номеров пакетов
  *
  */
-awh::quic::Connection::space_t awh::quic::Connection::space(const level_t level) const noexcept {
+awh::proto::quic::Connection::space_t awh::proto::quic::Connection::space(const level_t level) const noexcept {
 	/**
 	 * Определяем уровень шифрования
 	 */
@@ -795,7 +795,7 @@ awh::quic::Connection::space_t awh::quic::Connection::space(const level_t level)
  * @param pn    принятый номер пакета
  *
  */
-void awh::quic::Connection::record(const space_t space, const uint64_t pn) noexcept {
+void awh::proto::quic::Connection::record(const space_t space, const uint64_t pn) noexcept {
 	// Получаем состояние пространства номеров пакетов
 	auto & item = this->_spaces[static_cast <size_t> (space)];
 	/**
@@ -938,7 +938,7 @@ void awh::quic::Connection::record(const space_t space, const uint64_t pn) noexc
  * @return      результат проверки (true - пакет уже был принят)
  *
  */
-bool awh::quic::Connection::duplicate(const space_t space, const uint64_t pn) const noexcept {
+bool awh::proto::quic::Connection::duplicate(const space_t space, const uint64_t pn) const noexcept {
 	// Получаем состояние пространства номеров пакетов
 	const auto & item = this->_spaces[static_cast <size_t> (space)];
 	// Если пакетов в пространстве ещё не принималось
@@ -969,7 +969,7 @@ bool awh::quic::Connection::duplicate(const space_t space, const uint64_t pn) co
  * @brief Метод перекладывания исходящих CRYPTO-данных хендшейка в буферы пространств
  *
  */
-void awh::quic::Connection::pull() noexcept {
+void awh::proto::quic::Connection::pull() noexcept {
 	// Список уровней шифрования с собственными CRYPTO-потоками
 	static const level_t levels[] = {level_t::INITIAL, level_t::HANDSHAKE, level_t::APPLICATION};
 	/**
@@ -988,7 +988,7 @@ void awh::quic::Connection::pull() noexcept {
  * @param error код ошибки транспорта
  *
  */
-void awh::quic::Connection::fail(const error_t error) noexcept {
+void awh::proto::quic::Connection::fail(const error_t error) noexcept {
 	/**
 	 * Если завершение соединения ещё не поставлено в очередь и не выполнено удалённым
 	 * эндпоинтом: завершённое им соединение своим завершением не перекрывается -
@@ -1025,7 +1025,7 @@ void awh::quic::Connection::fail(const error_t error) noexcept {
  * @param level уровень шифрования
  *
  */
-void awh::quic::Connection::discard(const level_t level) noexcept {
+void awh::proto::quic::Connection::discard(const level_t level) noexcept {
 	// Сбрасываем ключи уровня шифрования
 	this->_crypto.handshake.discard(level);
 	// Получаем состояние пространства номеров пакетов
@@ -1064,7 +1064,7 @@ void awh::quic::Connection::discard(const level_t level) noexcept {
  * @param delay  задержка подтверждения удалённого эндпоинта
  *
  */
-void awh::quic::Connection::rtt(const uint64_t sample, const uint64_t delay) noexcept {
+void awh::proto::quic::Connection::rtt(const uint64_t sample, const uint64_t delay) noexcept {
 	// Устанавливаем последнюю измеренную задержку приёма-передачи
 	this->_rtt.latest = sample;
 	// Если это первое измерение задержки приёма-передачи
@@ -1101,7 +1101,7 @@ void awh::quic::Connection::rtt(const uint64_t sample, const uint64_t delay) noe
  * @return учётная запись со свежими полями и сохранённой ёмкостью векторов
  *
  */
-awh::quic::Connection::sent_t awh::quic::Connection::acquire() noexcept {
+awh::proto::quic::Connection::sent_t awh::proto::quic::Connection::acquire() noexcept {
 	// Создаём запись со свежими скалярными полями (конструктор по умолчанию)
 	sent_t record;
 	// Если в пуле есть освобождённые записи
@@ -1122,7 +1122,7 @@ awh::quic::Connection::sent_t awh::quic::Connection::acquire() noexcept {
  * @param record освобождаемая учётная запись отправленного пакета
  *
  */
-void awh::quic::Connection::recycle(sent_t & record) noexcept {
+void awh::proto::quic::Connection::recycle(sent_t & record) noexcept {
 	// Предел размера пула: не удерживаем больше записей, чем бывает пакетов в полёте
 	if(this->_sentPool.size() >= SENT_POOL_LIMIT)
 		// Сверх предела запись просто освобождается
@@ -1141,7 +1141,7 @@ void awh::quic::Connection::recycle(sent_t & record) noexcept {
  * @param packet учётная запись потерянного либо зондируемого пакета
  *
  */
-void awh::quic::Connection::requeue(const space_t space, const sent_t & packet) noexcept {
+void awh::proto::quic::Connection::requeue(const space_t space, const sent_t & packet) noexcept {
 	// Получаем состояние пространства номеров пакетов
 	auto & item = this->_spaces[static_cast <size_t> (space)];
 	/**
@@ -1316,7 +1316,7 @@ void awh::quic::Connection::requeue(const space_t space, const sent_t & packet) 
  * @param chunk отправленный блок данных потока из учётной записи пакета
  *
  */
-void awh::quic::Connection::settle(const chunk_t & chunk) noexcept {
+void awh::proto::quic::Connection::settle(const chunk_t & chunk) noexcept {
 	// Блок без данных (пустой фрейм с FIN) в буфере отправки освобождать нечего
 	if(chunk.size == 0)
 		// Выходим из метода
@@ -1373,7 +1373,7 @@ void awh::quic::Connection::settle(const chunk_t & chunk) noexcept {
  * @param sid идентификатор потока
  *
  */
-void awh::quic::Connection::schedule(const uint64_t sid) noexcept {
+void awh::proto::quic::Connection::schedule(const uint64_t sid) noexcept {
 	// Ищем поток по идентификатору
 	auto i = this->_stream.list.find(sid);
 	// Если поток не найден - ставить в очередь нечего
@@ -1394,7 +1394,7 @@ void awh::quic::Connection::schedule(const uint64_t sid) noexcept {
  * @param sid идентификатор потока
  *
  */
-void awh::quic::Connection::pending(const uint64_t sid) noexcept {
+void awh::proto::quic::Connection::pending(const uint64_t sid) noexcept {
 	// Позиция вставки в отсортированном наборе потоков с данными
 	auto pos = lower_bound(this->_stream.writable.begin(), this->_stream.writable.end(), sid);
 	// Если поток ещё не в наборе - вставляем с сохранением порядка (ёмкость вектора переиспользуется, узлы не выделяются)
@@ -1407,7 +1407,7 @@ void awh::quic::Connection::pending(const uint64_t sid) noexcept {
  * @param sid идентификатор потока
  *
  */
-void awh::quic::Connection::dequeue(const uint64_t sid) noexcept {
+void awh::proto::quic::Connection::dequeue(const uint64_t sid) noexcept {
 	// Позиция потока в отсортированном наборе потоков с данными
 	auto pos = lower_bound(this->_stream.writable.begin(), this->_stream.writable.end(), sid);
 	// Если поток присутствует в наборе - удаляем его
@@ -1418,7 +1418,7 @@ void awh::quic::Connection::dequeue(const uint64_t sid) noexcept {
  * @brief Метод возврата содержимого отправленных ранних данных в очереди отправки (RFC 9001 §4.6.2)
  *
  */
-void awh::quic::Connection::restore() noexcept {
+void awh::proto::quic::Connection::restore() noexcept {
 	/**
 	 * Сбрасываем ключи уровня ранних данных: отправка ранних пакетов после отказа
 	 * запрещена, а их содержимое уходит защитой уровня приложения. Общий метод
@@ -1466,7 +1466,7 @@ void awh::quic::Connection::restore() noexcept {
  * @return       результат обнаружения прироста счётчика перегрузки
  *
  */
-bool awh::quic::Connection::validate(const space_t space, const frame::ack_t & frame, const uint64_t marked) noexcept {
+bool awh::proto::quic::Connection::validate(const space_t space, const frame::ack_t & frame, const uint64_t marked) noexcept {
 	/**
 	 * Если маркировка исходящих датаграмм не ведётся либо проверка пути уже не
 	 * пройдена: счётчики маркировок удалённого узла в обоих случаях недостоверны,
@@ -1549,7 +1549,7 @@ bool awh::quic::Connection::validate(const space_t space, const frame::ack_t & f
  * @brief Метод учёта потери полноразмерной датаграммы для детекции чёрной дыры пути (RFC 8899 §5.4)
  *
  */
-void awh::quic::Connection::deflate() noexcept {
+void awh::proto::quic::Connection::deflate() noexcept {
 	// Если серия подряд потерянных полноразмерных датаграмм не исчерпала предел проб
 	if((++this->_pmtu.blackhole) < PMTU_PROBES)
 		// Продолжаем накапливать серию - одиночная потеря чёрной дырой ещё не является
@@ -1573,7 +1573,7 @@ void awh::quic::Connection::deflate() noexcept {
  * @brief Метод продвижения поиска размера пути (RFC 8899 §5.3)
  *
  */
-void awh::quic::Connection::discover() noexcept {
+void awh::proto::quic::Connection::discover() noexcept {
 	/**
 	 * Если хендшейк не подтверждён либо адрес удалённого узла ещё не проверен:
 	 * зондирование до завершения хендшейка только мешает - пакеты хендшейка и без
@@ -1622,7 +1622,7 @@ void awh::quic::Connection::discover() noexcept {
  * @param space пространство номеров пакетов
  *
  */
-void awh::quic::Connection::detect(const space_t space, const vector <uint64_t> & ackedTimes) noexcept {
+void awh::proto::quic::Connection::detect(const space_t space, const vector <uint64_t> & ackedTimes) noexcept {
 	// Получаем состояние пространства номеров пакетов
 	auto & item = this->_spaces[static_cast <size_t> (space)];
 	// Сбрасываем флаг взведённого таймера детекта потерь
@@ -1820,7 +1820,7 @@ void awh::quic::Connection::detect(const space_t space, const vector <uint64_t> 
  * @param space пространство номеров пакетов
  *
  */
-void awh::quic::Connection::probe(const space_t space) noexcept {
+void awh::proto::quic::Connection::probe(const space_t space) noexcept {
 	// Получаем состояние пространства номеров пакетов
 	auto & item = this->_spaces[static_cast <size_t> (space)];
 	// Если есть неподтверждённые отправленные пакеты
@@ -1845,7 +1845,7 @@ void awh::quic::Connection::probe(const space_t space) noexcept {
  * @return     интервал таймера PTO в миллисекундах
  *
  */
-uint64_t awh::quic::Connection::interval(const space_t space) const noexcept {
+uint64_t awh::proto::quic::Connection::interval(const space_t space) const noexcept {
 	// Базовый интервал таймера PTO: сглаженная задержка + максимум из учетверённой вариативности и гранулярности
 	uint64_t result = (this->_rtt.sampled ? (this->_rtt.smoothed + ::max(4 * this->_rtt.variation, GRANULARITY)) : (3 * INITIAL_RTT));
 	// Если пространство пакетов приложения и хендшейк подтверждён (RFC 9002 §6.2.1)
@@ -1862,7 +1862,7 @@ uint64_t awh::quic::Connection::interval(const space_t space) const noexcept {
  * @return      дедлайн таймера PTO в миллисекундах (0 - таймер не взведён)
  *
  */
-uint64_t awh::quic::Connection::deadline(const space_t space) const noexcept {
+uint64_t awh::proto::quic::Connection::deadline(const space_t space) const noexcept {
 	// Получаем состояние пространства номеров пакетов
 	const auto & item = this->_spaces[static_cast <size_t> (space)];
 	// Если неподтверждённых ack-eliciting пакетов нет
@@ -1899,7 +1899,7 @@ uint64_t awh::quic::Connection::deadline(const space_t space) const noexcept {
  * @return длительность периода устойчивой перегрузки в миллисекундах
  *
  */
-uint64_t awh::quic::Connection::persistence() const noexcept {
+uint64_t awh::proto::quic::Connection::persistence() const noexcept {
 	// Базовый интервал таймера PTO без экспоненциальной выдержки
 	const uint64_t base = (this->_rtt.sampled ? (this->_rtt.smoothed + ::max(4 * this->_rtt.variation, GRANULARITY)) : (3 * INITIAL_RTT));
 	/**
@@ -1915,7 +1915,7 @@ uint64_t awh::quic::Connection::persistence() const noexcept {
  * @return дедлайн таймаута простоя в миллисекундах (0 - таймаут не согласован)
  *
  */
-uint64_t awh::quic::Connection::idle() const noexcept {
+uint64_t awh::proto::quic::Connection::idle() const noexcept {
 	// Таймаут простоя локального эндпоинта
 	uint64_t result = this->_transport.local.maxIdleTimeout;
 	// Таймаут простоя удалённого эндпоинта (известен после завершения хендшейка)
@@ -1938,7 +1938,7 @@ uint64_t awh::quic::Connection::idle() const noexcept {
  * @param target учтённое смещение данных потока в октетах
  *
  */
-void awh::quic::Connection::consume(stream_data_t & stream, const uint64_t target) noexcept {
+void awh::proto::quic::Connection::consume(stream_data_t & stream, const uint64_t target) noexcept {
 	// Если смещение ещё не учтено потреблённым (защита от повторных фреймов)
 	if(target > stream.rxCounted){
 		// Учитываем неучтённую часть данных потока в flow control соединения
@@ -1967,12 +1967,12 @@ void awh::quic::Connection::consume(stream_data_t & stream, const uint64_t targe
  * @return     результат обнаружения (true - датаграмма является сбросом)
  *
  */
-bool awh::quic::Connection::stateless(const uint8_t * data, const size_t size) const noexcept {
+bool awh::proto::quic::Connection::stateless(const uint8_t * data, const size_t size) const noexcept {
 	/**
 	 * Сброс имитирует пакет с коротким заголовком и не может быть короче суммы
 	 * минимального заголовка и токена: более короткие датаграммы сбросом не являются
 	 */
-	if(size < (5 + proto::RESET_TOKEN_SIZE))
+	if(size < (5 + RESET_TOKEN_SIZE))
 		// Выводим отрицательный результат
 		return false;
 	// Если датаграмма начинается с длинного заголовка - это не сброс (RFC 9000 §10.3)
@@ -1980,7 +1980,7 @@ bool awh::quic::Connection::stateless(const uint8_t * data, const size_t size) c
 		// Выводим отрицательный результат
 		return false;
 	// Буфер предполагаемого токена сброса в хвосте датаграммы
-	const uint8_t * candidate = (data + (size - proto::RESET_TOKEN_SIZE));
+	const uint8_t * candidate = (data + (size - RESET_TOKEN_SIZE));
 	/**
 	 * Перебираем список идентификаторов соединения удалённого эндпоинта
 	 */
@@ -1991,8 +1991,8 @@ bool awh::quic::Connection::stateless(const uint8_t * data, const size_t size) c
 		 * идентификаторов в опознании не участвуют (RFC 9000 §10.3.1)
 		 */
 		if(item.used && item.hasToken && nts::message::compare(
-			nts::view_t(candidate, proto::RESET_TOKEN_SIZE),
-			nts::view_t(item.resetToken, proto::RESET_TOKEN_SIZE)
+			nts::view_t(candidate, RESET_TOKEN_SIZE),
+			nts::view_t(item.resetToken, RESET_TOKEN_SIZE)
 		))
 			// Выводим положительный результат
 			return true;
@@ -2008,7 +2008,7 @@ bool awh::quic::Connection::stateless(const uint8_t * data, const size_t size) c
  * @return       результат формирования (false - ошибка генератора либо кода аутентичности)
  *
  */
-bool awh::quic::Connection::token(const uint8_t mark, const cid_t & odcid, string & output) const noexcept {
+bool awh::proto::quic::Connection::token(const uint8_t mark, const cid_t & odcid, string & output) const noexcept {
 	/**
 	 * Отказываемся выдавать токен без адреса клиента: адрес входит в код аутентичности,
 	 * но при неизвестном семействе адреса опаковое представление пусто, и код заверил бы
@@ -2059,7 +2059,7 @@ bool awh::quic::Connection::token(const uint8_t mark, const cid_t & odcid, strin
 	// Дописываем адрес клиента в заверяемые данные
 	signed_.append(address);
 	// Буфер усечённого кода аутентичности
-	uint8_t mac[proto::RESET_TOKEN_SIZE];
+	uint8_t mac[RESET_TOKEN_SIZE];
 	// Вычисляем код аутентичности содержимого токена
 	if(!nts::digest::hmac(
 		nts::digest::hash_t::SHA256,
@@ -2070,7 +2070,7 @@ bool awh::quic::Connection::token(const uint8_t mark, const cid_t & odcid, strin
 		// Формирование невозможно
 		return false;
 	// Дописываем усечённый код аутентичности в токен
-	output.append(reinterpret_cast <const char *> (mac), proto::RESET_TOKEN_SIZE);
+	output.append(reinterpret_cast <const char *> (mac), RESET_TOKEN_SIZE);
 	// Формирование выполнено успешно
 	return true;
 }
@@ -2082,7 +2082,7 @@ bool awh::quic::Connection::token(const uint8_t mark, const cid_t & odcid, strin
  * @return      результат проверки (true - токен выдан этому адресу и не истёк)
  *
  */
-bool awh::quic::Connection::validate(string_view token, cid_t & odcid, bool & retried) const noexcept {
+bool awh::proto::quic::Connection::validate(string_view token, cid_t & odcid, bool & retried) const noexcept {
 	/**
 	 * Без адреса клиента проверку не проходим: код аутентичности заверяет адрес, и с
 	 * пустым опаковым представлением любой токен подтвердился бы с произвольного IP
@@ -2092,7 +2092,7 @@ bool awh::quic::Connection::validate(string_view token, cid_t & odcid, bool & re
 		// Проверка не пройдена
 		return false;
 	// Если токен короче суммы фиксированной части и кода аутентичности
-	if(token.size() < (RETRY_TOKEN_PREFIX + proto::RESET_TOKEN_SIZE))
+	if(token.size() < (RETRY_TOKEN_PREFIX + RESET_TOKEN_SIZE))
 		// Проверка не пройдена
 		return false;
 	// Извлекаем метку формата токена
@@ -2106,7 +2106,7 @@ bool awh::quic::Connection::validate(string_view token, cid_t & odcid, bool & re
 	// Извлекаем длину исходного DCID
 	const size_t length = static_cast <size_t> (static_cast <uint8_t> (token[9]));
 	// Если длина исходного DCID превышает лимит QUIC v1
-	if(length > proto::MAX_CID_SIZE)
+	if(length > MAX_CID_SIZE)
 		// Проверка не пройдена
 		return false;
 	/**
@@ -2118,7 +2118,7 @@ bool awh::quic::Connection::validate(string_view token, cid_t & odcid, bool & re
 		// Проверка не пройдена
 		return false;
 	// Если объявленная длина не соответствует размеру токена
-	if(token.size() != (RETRY_TOKEN_PREFIX + length + proto::RESET_TOKEN_SIZE))
+	if(token.size() != (RETRY_TOKEN_PREFIX + length + RESET_TOKEN_SIZE))
 		// Проверка не пройдена
 		return false;
 	// Ключ подписи токенов проверки адреса
@@ -2142,7 +2142,7 @@ bool awh::quic::Connection::validate(string_view token, cid_t & odcid, bool & re
 	// Дописываем адрес клиента в заверяемые данные
 	signed_.append(address);
 	// Буфер ожидаемого кода аутентичности
-	uint8_t mac[proto::RESET_TOKEN_SIZE];
+	uint8_t mac[RESET_TOKEN_SIZE];
 	// Вычисляем ожидаемый код аутентичности содержимого токена
 	if(!nts::digest::hmac(
 		nts::digest::hash_t::SHA256,
@@ -2154,8 +2154,8 @@ bool awh::quic::Connection::validate(string_view token, cid_t & odcid, bool & re
 		return false;
 	// Сравниваем коды аутентичности за постоянное время
 	if(!nts::message::compare(
-		nts::view_t(mac, proto::RESET_TOKEN_SIZE),
-		nts::view_t(reinterpret_cast <const uint8_t *> (token.data() + (token.size() - proto::RESET_TOKEN_SIZE)), proto::RESET_TOKEN_SIZE)
+		nts::view_t(mac, RESET_TOKEN_SIZE),
+		nts::view_t(reinterpret_cast <const uint8_t *> (token.data() + (token.size() - RESET_TOKEN_SIZE)), RESET_TOKEN_SIZE)
 	))
 		// Проверка не пройдена - токен выдан не этому адресу либо подделан
 		return false;
@@ -2188,7 +2188,7 @@ bool awh::quic::Connection::validate(string_view token, cid_t & odcid, bool & re
  * @return доступный к отправке объём данных в октетах
  *
  */
-size_t awh::quic::Connection::allowance() const noexcept {
+size_t awh::proto::quic::Connection::allowance() const noexcept {
 	/**
 	 * Если адрес удалённого эндпоинта подтверждён: лимит относится к адресу, а не
 	 * к роли эндпоинта - усилителем трафика на чужой адрес соединение становится
@@ -2212,7 +2212,7 @@ size_t awh::quic::Connection::allowance() const noexcept {
  * @return результат проверки
  *
  */
-bool awh::quic::Connection::stalled() const noexcept {
+bool awh::proto::quic::Connection::stalled() const noexcept {
 	// Если адрес удалённого эндпоинта подтверждён - лимит отправку не ограничивает
 	if(this->_amplify.validated)
 		// Выводим отрицательный результат
@@ -2228,7 +2228,7 @@ bool awh::quic::Connection::stalled() const noexcept {
  * @brief Метод удаления завершённых потоков приложения
  *
  */
-void awh::quic::Connection::collect() noexcept {
+void awh::proto::quic::Connection::collect() noexcept {
 	// Если количество потоков не достигло порога сборки
 	if(this->_stream.list.size() <= COLLECT_THRESHOLD)
 		// Выходим из метода - обход списка не окупается
@@ -2307,7 +2307,7 @@ void awh::quic::Connection::collect() noexcept {
  * @brief Метод вывода ключей следующей фазы уровня приложения (RFC 9001 §6)
  *
  */
-void awh::quic::Connection::prepare() noexcept {
+void awh::proto::quic::Connection::prepare() noexcept {
 	// Если хендшейк не подтверждён либо ключи следующей фазы уже выведены
 	if(!(this->_core.flags & flags::CONFIRMED) || this->_crypto.phase.ready)
 		// Выходим из метода
@@ -2327,7 +2327,7 @@ void awh::quic::Connection::prepare() noexcept {
  * @brief Метод переключения на следующую фазу ключей уровня приложения (RFC 9001 §6)
  *
  */
-void awh::quic::Connection::promote() noexcept {
+void awh::proto::quic::Connection::promote() noexcept {
 	// Получаем текущие ключи снятия защиты пакетов уровня приложения
 	const crypto::keys_t * read = this->_crypto.handshake.decryption(level_t::APPLICATION);
 	// Если ключи уровня приложения недоступны либо ключи следующей фазы не выведены
@@ -2369,7 +2369,7 @@ void awh::quic::Connection::promote() noexcept {
  * @param packet учётная запись подтверждённого пакета
  *
  */
-void awh::quic::Connection::acked(const sent_t & packet) noexcept {
+void awh::proto::quic::Connection::acked(const sent_t & packet) noexcept {
 	/**
 	 * Если подтверждён пакет прежнего пути: октеты в полёте по нему уже списаны
 	 * сменой пути, а ёмкость нового пути его подтверждение не характеризует -
@@ -2419,7 +2419,7 @@ void awh::quic::Connection::acked(const sent_t & packet) noexcept {
  * @param time время отправки наиболее позднего потерянного пакета
  *
  */
-void awh::quic::Connection::congestion(const uint64_t time) noexcept {
+void awh::proto::quic::Connection::congestion(const uint64_t time) noexcept {
 	// Если потерянный пакет отправлен в текущем периоде восстановления
 	if(this->_congestion.inRecovery && (time <= this->_congestion.recovery))
 		// Выходим из метода - окно уже уменьшено (RFC 9002 §7.3.2)
@@ -2437,7 +2437,7 @@ void awh::quic::Connection::congestion(const uint64_t time) noexcept {
  * @brief Метод выдачи дополнительных идентификаторов соединения (RFC 9000 §5.1.1)
  *
  */
-void awh::quic::Connection::issue() noexcept {
+void awh::proto::quic::Connection::issue() noexcept {
 	// Вычисляем целевое количество активных идентификаторов (включая идентификатор хендшейка)
 	const uint64_t target = ::min(this->_transport.remote.activeConnectionIdLimit, MAX_ISSUED_CIDS);
 	/**
@@ -2460,9 +2460,9 @@ void awh::quic::Connection::issue() noexcept {
 		 * ключа токен генерируется случайно - соединение работает обычным порядком,
 		 * но сброс без сохранения состояния для него невозможен (RFC 9000 §10.3.2)
 		 */
-		if(!quic::resetToken(this->_token.reset, frame.cid, frame.resetToken)){
+		if(!proto::quic::resetToken(this->_token.reset, frame.cid, frame.resetToken)){
 			// Выполняем генерацию случайного токена сброса без сохранения состояния
-			if(!nts::entropy::bytes(frame.resetToken, proto::RESET_TOKEN_SIZE))
+			if(!nts::entropy::bytes(frame.resetToken, RESET_TOKEN_SIZE))
 				// Выходим из метода - ошибка генератора случайных чисел
 				return;
 		}
@@ -2483,7 +2483,7 @@ void awh::quic::Connection::issue() noexcept {
  * @return    результат проверки
  *
  */
-bool awh::quic::Connection::reserved(const uint64_t seq) const noexcept {
+bool awh::proto::quic::Connection::reserved(const uint64_t seq) const noexcept {
 	// Выводим результат проверки закреплённости идентификатора за предпочтительным адресом
 	return ((seq == 1) && this->_transport.remote.hasPreferredAddress && !this->_cids.identity.relocated);
 }
@@ -2494,7 +2494,7 @@ bool awh::quic::Connection::reserved(const uint64_t seq) const noexcept {
  * @return    результат проверки (true - отправка допустима)
  *
  */
-bool awh::quic::Connection::sendable(const uint64_t sid) const noexcept {
+bool awh::proto::quic::Connection::sendable(const uint64_t sid) const noexcept {
 	// Если поток двунаправленный - отправка допустима всегда
 	if((sid & 0x02) == 0)
 		// Выводим положительный результат
@@ -2509,7 +2509,7 @@ bool awh::quic::Connection::sendable(const uint64_t sid) const noexcept {
  * @return    результат проверки (true - приём допустим)
  *
  */
-bool awh::quic::Connection::receivable(const uint64_t sid) const noexcept {
+bool awh::proto::quic::Connection::receivable(const uint64_t sid) const noexcept {
 	// Если поток двунаправленный - приём допустим всегда
 	if((sid & 0x02) == 0)
 		// Выводим положительный результат
@@ -2524,7 +2524,7 @@ bool awh::quic::Connection::receivable(const uint64_t sid) const noexcept {
  * @return    начальный лимит приёма потока в октетах
  *
  */
-uint64_t awh::quic::Connection::rxWindow(const uint64_t sid) const noexcept {
+uint64_t awh::proto::quic::Connection::rxWindow(const uint64_t sid) const noexcept {
 	// Определяем инициатора потока
 	const bool local = ((sid & 0x01) == ((this->_core.endpoint == endpoint_t::SERVER) ? 0x01 : 0x00));
 	// Если поток однонаправленный
@@ -2541,7 +2541,7 @@ uint64_t awh::quic::Connection::rxWindow(const uint64_t sid) const noexcept {
  * @return    начальный лимит отправки потока в октетах
  *
  */
-uint64_t awh::quic::Connection::txWindow(const uint64_t sid) const noexcept {
+uint64_t awh::proto::quic::Connection::txWindow(const uint64_t sid) const noexcept {
 	// Определяем инициатора потока
 	const bool local = ((sid & 0x01) == ((this->_core.endpoint == endpoint_t::SERVER) ? 0x01 : 0x00));
 	// Если поток однонаправленный
@@ -2559,7 +2559,7 @@ uint64_t awh::quic::Connection::txWindow(const uint64_t sid) const noexcept {
  * @return      состояние потока (nullptr - нарушение протокола)
  *
  */
-awh::quic::Connection::stream_data_t * awh::quic::Connection::accept(const uint64_t sid, error_t & error) noexcept {
+awh::proto::quic::Connection::stream_data_t * awh::proto::quic::Connection::accept(const uint64_t sid, error_t & error) noexcept {
 	// Ищем поток по идентификатору
 	auto i = this->_stream.list.find(sid);
 	// Если поток найден
@@ -2626,7 +2626,7 @@ awh::quic::Connection::stream_data_t * awh::quic::Connection::accept(const uint6
  * @return    результат проверки (true - поток был открыт и уже собран)
  *
  */
-bool awh::quic::Connection::closed(const uint64_t sid) const noexcept {
+bool awh::proto::quic::Connection::closed(const uint64_t sid) const noexcept {
 	// Если поток присутствует в списке - он не собран, обрабатывается штатно
 	if(this->_stream.list.find(sid) != this->_stream.list.end())
 		// Выводим отрицательный результат
@@ -2656,7 +2656,7 @@ bool awh::quic::Connection::closed(const uint64_t sid) const noexcept {
  * @return      результат обработки (OK/ERROR)
  *
  */
-awh::quic::status_t awh::quic::Connection::inputStream(const frame::stream_t & frame) noexcept {
+awh::proto::quic::status_t awh::proto::quic::Connection::inputStream(const frame::stream_t & frame) noexcept {
 	// Если приём данных потока локальным эндпоинтом недопустим (RFC 9000 §4.6)
 	if(!this->receivable(frame.streamId)){
 		// Ставим завершение соединения с ошибкой состояния потока в очередь
@@ -2835,7 +2835,7 @@ awh::quic::status_t awh::quic::Connection::inputStream(const frame::stream_t & f
  * @return результат применения (true - параметры применены)
  *
  */
-bool awh::quic::Connection::established() noexcept {
+bool awh::proto::quic::Connection::established() noexcept {
 	// Код ошибки транспорта
 	error_t error = error_t::NO_ERROR;
 	// Извлекаем транспортные параметры удалённого эндпоинта
@@ -2909,7 +2909,7 @@ bool awh::quic::Connection::established() noexcept {
 	 */
 	if(this->_transport.remote.hasResetToken){
 		// Копируем токен сброса без сохранения состояния
-		::memcpy(cid.resetToken, this->_transport.remote.resetToken, proto::RESET_TOKEN_SIZE);
+		::memcpy(cid.resetToken, this->_transport.remote.resetToken, RESET_TOKEN_SIZE);
 		// Устанавливаем флаг наличия токена сброса
 		cid.hasToken = true;
 	}
@@ -2928,7 +2928,7 @@ bool awh::quic::Connection::established() noexcept {
 		// Устанавливаем идентификатор соединения предпочтительного адреса
 		preferred.cid = this->_transport.remote.preferredAddress.cid;
 		// Копируем токен сброса без сохранения состояния идентификатора
-		::memcpy(preferred.resetToken, this->_transport.remote.preferredAddress.resetToken, proto::RESET_TOKEN_SIZE);
+		::memcpy(preferred.resetToken, this->_transport.remote.preferredAddress.resetToken, RESET_TOKEN_SIZE);
 		// Устанавливаем флаг наличия токена сброса
 		preferred.hasToken = true;
 		// Добавляем идентификатор предпочтительного адреса в список
@@ -2951,7 +2951,7 @@ bool awh::quic::Connection::established() noexcept {
 		// Устанавливаем идентификатор соединения предпочтительного адреса
 		preferred.cid = this->_transport.local.preferredAddress.cid;
 		// Копируем токен сброса без сохранения состояния идентификатора
-		::memcpy(preferred.resetToken, this->_transport.local.preferredAddress.resetToken, proto::RESET_TOKEN_SIZE);
+		::memcpy(preferred.resetToken, this->_transport.local.preferredAddress.resetToken, RESET_TOKEN_SIZE);
 		// Сохраняем выданный идентификатор предпочтительного адреса
 		this->_cids.routing.issued.emplace(preferred.seq, preferred);
 		// Отмечаем идентификатор введённым в обращение для маршрутизации
@@ -2979,7 +2979,7 @@ bool awh::quic::Connection::established() noexcept {
  * @param stream состояние потока
  *
  */
-void awh::quic::Connection::credit(const uint64_t sid, stream_data_t & stream) noexcept {
+void awh::proto::quic::Connection::credit(const uint64_t sid, stream_data_t & stream) noexcept {
 	// Если завершение потока уже учтено
 	if(stream.credited)
 		// Выходим из метода
@@ -3011,7 +3011,7 @@ void awh::quic::Connection::credit(const uint64_t sid, stream_data_t & stream) n
  * @return       результат проверки (true - есть что выдать приложению)
  *
  */
-bool awh::quic::Connection::ready(const stream_data_t & stream) const noexcept {
+bool awh::proto::quic::Connection::ready(const stream_data_t & stream) const noexcept {
 	/**
 	 * Поток готов к выдаче, когда он не сброшен удалённым эндпоинтом и содержит
 	 * собранные данные либо ещё не выданное приложению завершение
@@ -3026,7 +3026,7 @@ bool awh::quic::Connection::ready(const stream_data_t & stream) const noexcept {
  * @param stream состояние потока
  *
  */
-void awh::quic::Connection::notify(const uint64_t sid, stream_data_t & stream) noexcept {
+void awh::proto::quic::Connection::notify(const uint64_t sid, stream_data_t & stream) noexcept {
 	// Если поток готов к выдаче и в списке готовых ещё не числится
 	if(this->ready(stream) && !stream.queued){
 		// Отмечаем поток числящимся в списке готовых
@@ -3044,7 +3044,7 @@ void awh::quic::Connection::notify(const uint64_t sid, stream_data_t & stream) n
  * @return       результат обработки (OK/ERROR)
  *
  */
-awh::quic::status_t awh::quic::Connection::input(const level_t level, const uint64_t offset, string_view data) noexcept {
+awh::proto::quic::status_t awh::proto::quic::Connection::input(const level_t level, const uint64_t offset, string_view data) noexcept {
 	// Получаем состояние пространства номеров пакетов
 	auto & item = this->_spaces[static_cast <size_t> (this->space(level))];
 	// Вычисляем конечное смещение данных фрейма
@@ -3146,7 +3146,7 @@ awh::quic::status_t awh::quic::Connection::input(const level_t level, const uint
  * @return      результат разбора (OK/ERROR)
  *
  */
-awh::quic::status_t awh::quic::Connection::frames(const level_t level, const uint8_t * data, const size_t size, bool & nonProbing) noexcept {
+awh::proto::quic::status_t awh::proto::quic::Connection::frames(const level_t level, const uint8_t * data, const size_t size, bool & nonProbing) noexcept {
 	// Смещение в буфере расшифрованной нагрузки
 	size_t offset = 0;
 	// Флаг приёма ack-eliciting фрейма (RFC 9000 §13.2.1)
@@ -3407,7 +3407,7 @@ awh::quic::status_t awh::quic::Connection::frames(const level_t level, const uin
 								// Получаем показатель степени задержки удалённого эндпоинта (RFC 9000 §18.2)
 								const uint64_t exponent = this->_transport.remote.ackDelayExponent;
 								// Если сдвиг не переполняет разрядность
-								if(frame.delay <= (proto::VARINT_MAX >> exponent))
+								if(frame.delay <= (VARINT_MAX >> exponent))
 									// Вычисляем задержку подтверждения в миллисекундах
 									delay = ((frame.delay << exponent) / 1000);
 								// Задержка закодирована некорректно - используем максимальную
@@ -3933,7 +3933,7 @@ awh::quic::status_t awh::quic::Connection::frames(const level_t level, const uin
 						// Устанавливаем идентификатор соединения
 						item.cid = frame.cid;
 						// Копируем токен сброса без сохранения состояния
-						::memcpy(item.resetToken, frame.resetToken, proto::RESET_TOKEN_SIZE);
+						::memcpy(item.resetToken, frame.resetToken, RESET_TOKEN_SIZE);
 						// Устанавливаем флаг наличия токена сброса
 						item.hasToken = true;
 						// Добавляем идентификатор в список
@@ -3986,7 +3986,7 @@ awh::quic::status_t awh::quic::Connection::frames(const level_t level, const uin
 			// Фрейм проверки достижимости пути PATH_CHALLENGE
 			case frame_t::PATH_CHALLENGE: {
 				// Данные принятой проверки достижимости пути
-				uint8_t buffer[proto::PATH_DATA_SIZE];
+				uint8_t buffer[PATH_DATA_SIZE];
 				// Выполняем разбор фрейма PATH_CHALLENGE
 				status = frame::parser::path(data + offset, size - offset, type, buffer, consumed, error);
 				// Если фрейм разобран успешно
@@ -4000,7 +4000,7 @@ awh::quic::status_t awh::quic::Connection::frames(const level_t level, const uin
 						// Отбрасываем данные наиболее старой принятой проверки
 						this->_path.responses.pop_front();
 					// Ставим данные принятой проверки в очередь ответов (RFC 9000 §8.2.2)
-					this->_path.responses.emplace_back(reinterpret_cast <const char *> (buffer), proto::PATH_DATA_SIZE);
+					this->_path.responses.emplace_back(reinterpret_cast <const char *> (buffer), PATH_DATA_SIZE);
 				}
 				// Устанавливаем флаг приёма ack-eliciting фрейма
 				elicit = true;
@@ -4008,7 +4008,7 @@ awh::quic::status_t awh::quic::Connection::frames(const level_t level, const uin
 			// Фрейм ответа на проверку достижимости пути PATH_RESPONSE
 			case frame_t::PATH_RESPONSE: {
 				// Данные проверки пути
-				uint8_t buffer[proto::PATH_DATA_SIZE];
+				uint8_t buffer[PATH_DATA_SIZE];
 				// Выполняем разбор фрейма PATH_RESPONSE
 				status = frame::parser::path(data + offset, size - offset, type, buffer, consumed, error);
 				// Если фрейм разобран успешно и проверка пути выполняется
@@ -4018,7 +4018,7 @@ awh::quic::status_t awh::quic::Connection::frames(const level_t level, const uin
 					 * ровно те же данные, иначе он не подтверждает достижимость пути
 					 * и является нарушением протокола (RFC 9000 §8.2.3)
 					 */
-					if(::memcmp(buffer, this->_path.probe, proto::PATH_DATA_SIZE) != 0){
+					if(::memcmp(buffer, this->_path.probe, PATH_DATA_SIZE) != 0){
 						// Ставим завершение соединения с нарушением протокола в очередь
 						this->fail(error_t::PROTOCOL_VIOLATION);
 						// Выводим отрицательный результат
@@ -4145,7 +4145,7 @@ awh::quic::status_t awh::quic::Connection::frames(const level_t level, const uin
  * @return        результат сборки (true - нагрузка не пустая)
  *
  */
-bool awh::quic::Connection::payload(const level_t level, const size_t budget, string & output, sent_t & meta, bool & elicit, const bool limited) noexcept {
+bool awh::proto::quic::Connection::payload(const level_t level, const size_t budget, string & output, sent_t & meta, bool & elicit, const bool limited) noexcept {
 	// Получаем состояние пространства номеров пакетов
 	auto & item = this->_spaces[static_cast <size_t> (this->space(level))];
 	/**
@@ -4850,7 +4850,7 @@ bool awh::quic::Connection::payload(const level_t level, const size_t budget, st
  * @return       размер заголовка пакета в октетах
  *
  */
-size_t awh::quic::Connection::headerSize(const level_t level, const uint64_t length, const size_t pnSize, const cid_t & dcid) const noexcept {
+size_t awh::proto::quic::Connection::headerSize(const level_t level, const uint64_t length, const size_t pnSize, const cid_t & dcid) const noexcept {
 	// Если пакет уровня приложения (короткий заголовок)
 	if(level == level_t::APPLICATION)
 		// Выводим размер короткого заголовка: первый октет + DCID + номер пакета
@@ -4876,7 +4876,7 @@ size_t awh::quic::Connection::headerSize(const level_t level, const uint64_t len
  * @return        результат сборки (false - ошибка криптографической библиотеки)
  *
  */
-bool awh::quic::Connection::seal(string & output, const level_t level, string_view payload, const cid_t & dcid) noexcept {
+bool awh::proto::quic::Connection::seal(string & output, const level_t level, string_view payload, const cid_t & dcid) noexcept {
 	// Получаем ключи защиты исходящих пакетов уровня
 	const crypto::keys_t * keys = this->_crypto.handshake.encryption(level);
 	// Если ключи защиты пакетов уровня не выведены
@@ -4902,14 +4902,14 @@ bool awh::quic::Connection::seal(string & output, const level_t level, string_vi
 		// Пакет уровня Initial
 		case level_t::INITIAL: {
 			// Выполняем сборку длинного заголовка пакета Initial с токеном проверки адреса
-			if(!packet::serialize::longHeader(header, packet_t::INITIAL, proto::VERSION_1, dcid, this->_cids.identity.source, this->_token.initial, length, pn, pnSize))
+			if(!packet::serialize::longHeader(header, packet_t::INITIAL, VERSION_1, dcid, this->_cids.identity.source, this->_token.initial, length, pn, pnSize))
 				// Выводим отрицательный результат
 				return false;
 		} break;
 		// Пакет уровня Handshake
 		case level_t::HANDSHAKE: {
 			// Выполняем сборку длинного заголовка пакета Handshake
-			if(!packet::serialize::longHeader(header, packet_t::HANDSHAKE, proto::VERSION_1, dcid, this->_cids.identity.source, "", length, pn, pnSize))
+			if(!packet::serialize::longHeader(header, packet_t::HANDSHAKE, VERSION_1, dcid, this->_cids.identity.source, "", length, pn, pnSize))
 				// Выводим отрицательный результат
 				return false;
 		} break;
@@ -4919,7 +4919,7 @@ bool awh::quic::Connection::seal(string & output, const level_t level, string_vi
 		 */
 		case level_t::EARLY_DATA: {
 			// Выполняем сборку длинного заголовка пакета ранних данных
-			if(!packet::serialize::longHeader(header, packet_t::ZERO_RTT, proto::VERSION_1, dcid, this->_cids.identity.source, "", length, pn, pnSize))
+			if(!packet::serialize::longHeader(header, packet_t::ZERO_RTT, VERSION_1, dcid, this->_cids.identity.source, "", length, pn, pnSize))
 				// Выводим отрицательный результат
 				return false;
 		} break;
@@ -4968,7 +4968,7 @@ bool awh::quic::Connection::seal(string & output, const level_t level, string_vi
  * @return согласованный ALPN-протокол (пустое название - согласование не выполнено)
  *
  */
-awh::tls::coder::alpn_t awh::quic::Connection::alpn() const noexcept {
+awh::tls::coder::alpn_t awh::proto::quic::Connection::alpn() const noexcept {
 	// Выводим согласованный ALPN-протокол хендшейк-машины
 	return this->_crypto.handshake.alpn();
 }
@@ -4978,7 +4978,7 @@ awh::tls::coder::alpn_t awh::quic::Connection::alpn() const noexcept {
  * @param params локальные транспортные параметры
  *
  */
-void awh::quic::Connection::params(const quic::params::params_t & params) noexcept {
+void awh::proto::quic::Connection::params(const proto::quic::params::params_t & params) noexcept {
 	// Устанавливаем локальные транспортные параметры
 	this->_transport.local = params;
 	/**
@@ -5012,7 +5012,7 @@ void awh::quic::Connection::params(const quic::params::params_t & params) noexce
  * @return       результат извлечения (OK/INCOMPLETE/ERROR)
  *
  */
-awh::quic::status_t awh::quic::Connection::peer(quic::params::params_t & params, error_t & error) const noexcept {
+awh::proto::quic::status_t awh::proto::quic::Connection::peer(proto::quic::params::params_t & params, error_t & error) const noexcept {
 	// Извлекаем транспортные параметры удалённого узла у хендшейк-машины
 	return this->_crypto.handshake.peer(params, error);
 }
@@ -5023,7 +5023,7 @@ awh::quic::status_t awh::quic::Connection::peer(quic::params::params_t & params,
  * @param port порт удалённого эндпоинта
  *
  */
-void awh::quic::Connection::address(const net::addr_t * addr, const uint16_t port) noexcept {
+void awh::proto::quic::Connection::address(const net::addr_t * addr, const uint16_t port) noexcept {
 	// Сбрасываем ранее установленное опаковое представление адреса эндпоинта
 	this->_core.address.clear();
 	// Если структура сетевого адреса не передана — оставляем представление пустым
@@ -5062,7 +5062,7 @@ void awh::quic::Connection::address(const net::addr_t * addr, const uint16_t por
  * @param attr структура атрибутов подключения удалённого эндпоинта
  *
  */
-void awh::quic::Connection::address(const net::attr_t * attr) noexcept {
+void awh::proto::quic::Connection::address(const net::attr_t * attr) noexcept {
 	// Если структура атрибутов подключения не передана — сбрасываем адрес эндпоинта
 	if(attr == nullptr){
 		// Сбрасываем ранее установленное опаковое представление адреса эндпоинта
@@ -5093,7 +5093,7 @@ void awh::quic::Connection::address(const net::attr_t * attr) noexcept {
  * @param mode режим проверки адреса клиента
  *
  */
-void awh::quic::Connection::retry(const bool mode) noexcept {
+void awh::proto::quic::Connection::retry(const bool mode) noexcept {
 	// Если эндпоинт является сервером и соединение не начато
 	if((this->_core.endpoint == endpoint_t::SERVER) && (this->_core.state == state_t::NONE))
 		// Устанавливаем режим проверки адреса клиента
@@ -5105,7 +5105,7 @@ void awh::quic::Connection::retry(const bool mode) noexcept {
  * @param token токен проверки адреса
  *
  */
-void awh::quic::Connection::token(string_view token) noexcept {
+void awh::proto::quic::Connection::token(string_view token) noexcept {
 	// Если соединение уже начато
 	if(this->_core.state != state_t::NONE)
 		// Выходим из метода - токен помещается в первый пакет соединения
@@ -5119,7 +5119,7 @@ void awh::quic::Connection::token(string_view token) noexcept {
  * @param key общий ключ вывода токенов сброса
  *
  */
-void awh::quic::Connection::resetKey(string_view key) noexcept {
+void awh::proto::quic::Connection::resetKey(string_view key) noexcept {
 	// Если соединение уже начато
 	if(this->_core.state != state_t::NONE)
 		// Выходим из метода - токены выдаваемых идентификаторов уже выведены
@@ -5133,7 +5133,7 @@ void awh::quic::Connection::resetKey(string_view key) noexcept {
  * @return токен проверки адреса (пусто - токен не присылался)
  *
  */
-const string & awh::quic::Connection::token() const noexcept {
+const string & awh::proto::quic::Connection::token() const noexcept {
 	// Выводим принятый от удалённого узла токен проверки адреса
 	return this->_token.address;
 }
@@ -5143,7 +5143,7 @@ const string & awh::quic::Connection::token() const noexcept {
  * @param mode режим маркировки исходящих датаграмм
  *
  */
-void awh::quic::Connection::ecn(const bool mode) noexcept {
+void awh::proto::quic::Connection::ecn(const bool mode) noexcept {
 	// Устанавливаем режим маркировки исходящих датаграмм
 	this->_marking.enabled = mode;
 	// Сбрасываем флаг непройденной проверки пути - проверка начинается заново
@@ -5155,7 +5155,7 @@ void awh::quic::Connection::ecn(const bool mode) noexcept {
  * @param mode режим следования за миграцией удалённого эндпоинта
  *
  */
-void awh::quic::Connection::roaming(const bool mode) noexcept {
+void awh::proto::quic::Connection::roaming(const bool mode) noexcept {
 	// Если следование за миграцией включается
 	if(mode)
 		// Устанавливаем флаг следования за миграцией удалённого эндпоинта
@@ -5169,7 +5169,7 @@ void awh::quic::Connection::roaming(const bool mode) noexcept {
  * @return маркировка ECN для исходящих датаграмм
  *
  */
-awh::event::ecn_t awh::quic::Connection::marking() const noexcept {
+awh::event::ecn_t awh::proto::quic::Connection::marking() const noexcept {
 	/**
 	 * Выводим маркировку поддержки ECN, пока проверка пути не провалена: код ECT(1)
 	 * не применяется - он предназначен для схем с раздельным учётом, которых
@@ -5183,7 +5183,7 @@ awh::event::ecn_t awh::quic::Connection::marking() const noexcept {
  * @return результат начала соединения (OK/ERROR)
  *
  */
-awh::quic::status_t awh::quic::Connection::connect() noexcept {
+awh::proto::quic::status_t awh::proto::quic::Connection::connect() noexcept {
 	// Если эндпоинт не является клиентом либо соединение уже начато
 	if((this->_core.endpoint != endpoint_t::CLIENT) || (this->_core.state != state_t::NONE))
 		// Выводим отрицательный результат
@@ -5245,7 +5245,7 @@ awh::quic::status_t awh::quic::Connection::connect() noexcept {
  * @return     результат обработки (OK/ERROR)
  *
  */
-awh::quic::status_t awh::quic::Connection::read(const uint8_t * data, const size_t size, const uint64_t now, const event::ecn_t ecn) noexcept {
+awh::proto::quic::status_t awh::proto::quic::Connection::read(const uint8_t * data, const size_t size, const uint64_t now, const event::ecn_t ecn) noexcept {
 	// Запоминаем маркировку ECN принимаемой датаграммы
 	this->_marking.received = ecn;
 	// Выполняем обработку входящей датаграммы
@@ -5264,7 +5264,7 @@ awh::quic::status_t awh::quic::Connection::read(const uint8_t * data, const size
  * @return     результат обработки (OK/ERROR)
  *
  */
-awh::quic::status_t awh::quic::Connection::read(const uint8_t * data, const size_t size, const uint64_t now) noexcept {
+awh::proto::quic::status_t awh::proto::quic::Connection::read(const uint8_t * data, const size_t size, const uint64_t now) noexcept {
 	// Если данные датаграммы отсутствуют
 	if((data == nullptr) || (size == 0))
 		// Выводим отрицательный результат
@@ -5336,17 +5336,17 @@ awh::quic::status_t awh::quic::Connection::read(const uint8_t * data, const size
 			const uint32_t version = ((static_cast <uint32_t> (bytes[1]) << 24) | (static_cast <uint32_t> (bytes[2]) << 16) |
 			                          (static_cast <uint32_t> (bytes[3]) << 8) | static_cast <uint32_t> (bytes[4]));
 			// Если версия пакета не поддерживается
-			if((version != proto::VERSION_NEGOTIATION) && (version != proto::VERSION_1)){
+			if((version != VERSION_NEGOTIATION) && (version != VERSION_1)){
 				// Если сервер принял первый пакет достаточного размера (RFC 9000 §5.2.2/§6.1)
-				if((this->_core.endpoint == endpoint_t::SERVER) && (this->_core.state == state_t::NONE) && (size >= proto::MIN_INITIAL_SIZE)){
+				if((this->_core.endpoint == endpoint_t::SERVER) && (this->_core.state == state_t::NONE) && (size >= MIN_INITIAL_SIZE)){
 					// Извлекаем длину идентификатора соединения получателя (инварианты RFC 8999)
 					const size_t dcidSize = static_cast <size_t> (bytes[5]);
 					// Если идентификатор получателя с октетом длины отправителя помещаются в пакет
-					if((dcidSize <= proto::MAX_CID_SIZE) && (avail >= (7 + dcidSize))){
+					if((dcidSize <= MAX_CID_SIZE) && (avail >= (7 + dcidSize))){
 						// Извлекаем длину идентификатора соединения отправителя
 						const size_t scidSize = static_cast <size_t> (bytes[6 + dcidSize]);
 						// Если идентификатор отправителя помещается в пакет
-						if((scidSize <= proto::MAX_CID_SIZE) && (avail >= (7 + dcidSize + scidSize))){
+						if((scidSize <= MAX_CID_SIZE) && (avail >= (7 + dcidSize + scidSize))){
 							// Идентификатор соединения получателя пакета Version Negotiation
 							cid_t dcid;
 							// Идентификатор соединения отправителя пакета Version Negotiation
@@ -5360,7 +5360,7 @@ awh::quic::status_t awh::quic::Connection::read(const uint8_t * data, const size
 							// Копируем данные идентификатора отправителя
 							::memcpy(scid.data, bytes + 6, dcidSize);
 							// Поддерживаемые локальным эндпоинтом версии
-							static const uint32_t versions[] = {proto::VERSION_1};
+							static const uint32_t versions[] = {VERSION_1};
 							// Очищаем буфер датаграммы без состояния
 							this->_dgram.stateless.clear();
 							// Выполняем сборку пакета Version Negotiation (RFC 9000 §6.1)
@@ -5434,7 +5434,7 @@ awh::quic::status_t awh::quic::Connection::read(const uint8_t * data, const size
 				 */
 				for(auto & version : versions)
 					// Определяем наличие локальной версии в списке
-					found = (found || (version == proto::VERSION_1));
+					found = (found || (version == VERSION_1));
 				// Если локальная версия присутствует в списке (RFC 9000 §6.2)
 				if(found){
 					// Регистрируем отброшенный пакет
@@ -5452,7 +5452,7 @@ awh::quic::status_t awh::quic::Connection::read(const uint8_t * data, const size
 			// Токен пакета Retry
 			string_view token = "";
 			// Тег целостности пакета Retry
-			uint8_t tag[proto::RETRY_TAG_SIZE];
+			uint8_t tag[RETRY_TAG_SIZE];
 			// Код ошибки транспорта разбора пакета Retry
 			error_t rerror = error_t::NO_ERROR;
 			// Выполняем разбор нагрузки пакета Retry
@@ -5509,7 +5509,7 @@ awh::quic::status_t awh::quic::Connection::read(const uint8_t * data, const size
 			break;
 		}
 		// Если версия пакета с длинным заголовком не поддерживается
-		if((header.type != packet_t::ONE_RTT) && (header.version != proto::VERSION_1))
+		if((header.type != packet_t::ONE_RTT) && (header.version != VERSION_1))
 			// Прекращаем разбор датаграммы - границы пакета ненадёжны
 			break;
 		// Уровень шифрования пакета
@@ -5557,7 +5557,7 @@ awh::quic::status_t awh::quic::Connection::read(const uint8_t * data, const size
 			}
 		}
 		// Если сервер принял пакет Initial в датаграмме меньше 1200 октетов (RFC 9000 §14.1)
-		if((this->_core.endpoint == endpoint_t::SERVER) && (header.type == packet_t::INITIAL) && (size < proto::MIN_INITIAL_SIZE))
+		if((this->_core.endpoint == endpoint_t::SERVER) && (header.type == packet_t::INITIAL) && (size < MIN_INITIAL_SIZE))
 			// Отбрасываем датаграмму целиком - защита от амплификации
 			break;
 		// Если сервер принимает первый пакет соединения
@@ -5602,22 +5602,22 @@ awh::quic::status_t awh::quic::Connection::read(const uint8_t * data, const size
 						// Выводим отрицательный результат
 						return status_t::ERROR;
 					// Нулевой тег целостности для сборки пакета
-					uint8_t tag[proto::RETRY_TAG_SIZE] = {0};
+					uint8_t tag[RETRY_TAG_SIZE] = {0};
 					// Очищаем буфер датаграммы без состояния
 					this->_dgram.stateless.clear();
 					// Выполняем сборку пакета Retry с нулевым тегом (RFC 9000 §17.2.5)
-					if(!packet::serialize::retry(this->_dgram.stateless, proto::VERSION_1, header.scid, this->_cids.identity.retry, this->_token.retried, tag))
+					if(!packet::serialize::retry(this->_dgram.stateless, VERSION_1, header.scid, this->_cids.identity.retry, this->_token.retried, tag))
 						// Выводим отрицательный результат
 						return status_t::ERROR;
 					// Вычисляем тег целостности по пакету без тега (RFC 9001 §5.8)
-					if(!crypto::retryTag(this->_cids.identity.original, string_view(this->_dgram.stateless.data(), this->_dgram.stateless.size() - proto::RETRY_TAG_SIZE), tag)){
+					if(!crypto::retryTag(this->_cids.identity.original, string_view(this->_dgram.stateless.data(), this->_dgram.stateless.size() - RETRY_TAG_SIZE), tag)){
 						// Очищаем буфер датаграммы без состояния
 						this->_dgram.stateless.clear();
 						// Выводим отрицательный результат
 						return status_t::ERROR;
 					}
 					// Заменяем нулевой тег вычисленным тегом целостности
-					this->_dgram.stateless.replace(this->_dgram.stateless.size() - proto::RETRY_TAG_SIZE, proto::RETRY_TAG_SIZE, reinterpret_cast <const char *> (tag), proto::RETRY_TAG_SIZE);
+					this->_dgram.stateless.replace(this->_dgram.stateless.size() - RETRY_TAG_SIZE, RETRY_TAG_SIZE, reinterpret_cast <const char *> (tag), RETRY_TAG_SIZE);
 					// Прекращаем разбор датаграммы - соединение продолжится по токену
 					break;
 				}
@@ -5699,7 +5699,7 @@ awh::quic::status_t awh::quic::Connection::read(const uint8_t * data, const size
 			 */
 			if(!this->_transport.local.hasResetToken)
 				// Выводим токен сброса идентификатора хендшейка на общем ключе
-				this->_transport.local.hasResetToken = quic::resetToken(this->_token.reset, this->_cids.identity.source, this->_transport.local.resetToken);
+				this->_transport.local.hasResetToken = proto::quic::resetToken(this->_token.reset, this->_cids.identity.source, this->_transport.local.resetToken);
 			// Устанавливаем флаг наличия исходного DCID первого пакета Initial клиента
 			this->_transport.local.hasOdcid = true;
 			// Устанавливаем исходный DCID первого пакета Initial клиента (RFC 9000 §7.3)
@@ -5756,15 +5756,15 @@ awh::quic::status_t awh::quic::Connection::read(const uint8_t * data, const size
 		// Код ошибки транспорта снятия защиты
 		error_t oerror = error_t::NO_ERROR;
 		// Флаг возможности сохранения защищённых октетов заголовка
-		const bool snapshot = ((header.pnOffset + proto::MAX_PKT_NUM_SIZE) <= header.size);
+		const bool snapshot = ((header.pnOffset + MAX_PKT_NUM_SIZE) <= header.size);
 		// Сохраняем защищённые октеты заголовка для повторных попыток расшифровки
-		uint8_t guarded[1 + proto::MAX_PKT_NUM_SIZE] = {0};
+		uint8_t guarded[1 + MAX_PKT_NUM_SIZE] = {0};
 		// Если октеты номера пакета помещаются в датаграмму
 		if(snapshot){
 			// Копируем первый октет пакета
 			guarded[0] = static_cast <uint8_t> (buffer[offset]);
 			// Копируем октеты номера пакета
-			::memcpy(guarded + 1, buffer.data() + offset + header.pnOffset, proto::MAX_PKT_NUM_SIZE);
+			::memcpy(guarded + 1, buffer.data() + offset + header.pnOffset, MAX_PKT_NUM_SIZE);
 		}
 		// Выполняем снятие защиты пакета: защита заголовка и AEAD-расшифровка
 		if(crypto::open(reinterpret_cast <uint8_t *> (buffer.data()) + offset, header.size, header.pnOffset, (item.hasRx ? item.largestRx : 0), * keys, pn, plain, oerror) != status_t::OK){
@@ -5785,7 +5785,7 @@ awh::quic::status_t awh::quic::Connection::read(const uint8_t * data, const size
 					// Восстанавливаем первый защищённый октет пакета
 					buffer[offset] = static_cast <char> (guarded[0]);
 					// Восстанавливаем защищённые октеты номера пакета
-					::memcpy(&buffer[offset + header.pnOffset], guarded + 1, proto::MAX_PKT_NUM_SIZE);
+					::memcpy(&buffer[offset + header.pnOffset], guarded + 1, MAX_PKT_NUM_SIZE);
 					// Выполняем снятие защиты ключами следующей фазы (обновление ключей пиром)
 					if(crypto::open(reinterpret_cast <uint8_t *> (buffer.data()) + offset, header.size, header.pnOffset, (item.hasRx ? item.largestRx : 0), this->_crypto.phase.nextRead, pn, plain, oerror) == status_t::OK){
 						// Выполняем переключение на следующую фазу ключей (RFC 9001 §6.2)
@@ -5799,7 +5799,7 @@ awh::quic::status_t awh::quic::Connection::read(const uint8_t * data, const size
 					// Восстанавливаем первый защищённый октет пакета
 					buffer[offset] = static_cast <char> (guarded[0]);
 					// Восстанавливаем защищённые октеты номера пакета
-					::memcpy(&buffer[offset + header.pnOffset], guarded + 1, proto::MAX_PKT_NUM_SIZE);
+					::memcpy(&buffer[offset + header.pnOffset], guarded + 1, MAX_PKT_NUM_SIZE);
 					// Выполняем снятие защиты ключами предыдущей фазы (отставший пакет)
 					unsealed = (crypto::open(reinterpret_cast <uint8_t *> (buffer.data()) + offset, header.size, header.pnOffset, (item.hasRx ? item.largestRx : 0), this->_crypto.phase.prevRead, pn, plain, oerror) == status_t::OK);
 				}
@@ -6054,7 +6054,7 @@ awh::quic::status_t awh::quic::Connection::read(const uint8_t * data, const size
  * @return       результат сборки (true - датаграмма готова к отправке)
  *
  */
-bool awh::quic::Connection::write(string & output, const uint64_t now) noexcept {
+bool awh::proto::quic::Connection::write(string & output, const uint64_t now) noexcept {
 	// Очищаем буфер исходящей датаграммы
 	output.clear();
 	// Сбрасываем признак адресации датаграммы предпочтительному адресу
@@ -6166,19 +6166,19 @@ bool awh::quic::Connection::write(string & output, const uint64_t now) noexcept 
 			 * соответствующий стандарту сервер отбрасывает (RFC 9000 §14.1). Под лимитом
 			 * анти-амплификации дополнение не выполняется - лимит имеет приоритет
 			 */
-			if(((i + 1) == total) && initial && (capacity >= proto::MIN_INITIAL_SIZE)){
+			if(((i + 1) == total) && initial && (capacity >= MIN_INITIAL_SIZE)){
 				// Получаем состояние пространства номеров пакетов уровня
 				const auto & item = this->_spaces[static_cast <size_t> (this->space(level))];
 				// Вычисляем размер кодирования номера пакета
 				const size_t pnSize = packet::packetNumberSize(item.txPn, (item.hasAcked ? item.largestAcked : item.txPn));
 				// Вычисляем размер заголовка при двухоктетном поле Length (верно для датаграмм ~1200 октетов)
-				const size_t header = this->headerSize(level, proto::MIN_INITIAL_SIZE, pnSize, this->_cids.identity.destination);
+				const size_t header = this->headerSize(level, MIN_INITIAL_SIZE, pnSize, this->_cids.identity.destination);
 				// Вычисляем накладной размер датаграммы без нагрузки последнего пакета
 				const size_t overhead = (output.size() + header + crypto::AEAD_TAG_SIZE);
 				// Если нагрузку требуется нарастить до минимального размера датаграммы
-				if((overhead < proto::MIN_INITIAL_SIZE) && ((proto::MIN_INITIAL_SIZE - overhead) > payload.size()))
+				if((overhead < MIN_INITIAL_SIZE) && ((MIN_INITIAL_SIZE - overhead) > payload.size()))
 					// Дополняем нагрузку фреймами PADDING до минимального размера датаграммы
-					frame::serialize::padding(payload, (proto::MIN_INITIAL_SIZE - overhead) - payload.size());
+					frame::serialize::padding(payload, (MIN_INITIAL_SIZE - overhead) - payload.size());
 			}
 			// Выполняем сборку и защиту пакета завершения, дописывая его в датаграмму
 			if(!this->seal(output, level, payload, this->_cids.identity.destination)){
@@ -6239,15 +6239,15 @@ bool awh::quic::Connection::write(string & output, const uint64_t now) noexcept 
 		 * и тег AEAD. Оценка с запасом здесь неприменима - датаграмма обязана
 		 * достичь минимального размера ровно (RFC 9000 §8.2.1)
 		 */
-		const size_t reserve = (this->headerSize(level_t::APPLICATION, proto::MIN_INITIAL_SIZE, pnSize, this->_path.relocation) + crypto::AEAD_TAG_SIZE);
+		const size_t reserve = (this->headerSize(level_t::APPLICATION, MIN_INITIAL_SIZE, pnSize, this->_path.relocation) + crypto::AEAD_TAG_SIZE);
 		/**
 		 * Если датаграмма не достигает минимального размера: датаграмма с фреймом
 		 * проверки дополняется до него - проверка подтверждает пригодность пути
 		 * к переносу датаграмм именно такого размера (RFC 9000 §8.2.1)
 		 */
-		if((reserve + buffer.size()) < proto::MIN_INITIAL_SIZE)
+		if((reserve + buffer.size()) < MIN_INITIAL_SIZE)
 			// Дополняем нагрузку фреймами PADDING до минимального размера датаграммы
-			frame::serialize::padding(buffer, proto::MIN_INITIAL_SIZE - reserve - buffer.size());
+			frame::serialize::padding(buffer, MIN_INITIAL_SIZE - reserve - buffer.size());
 		// Учётная запись пробирующего пакета
 		sent_t meta;
 		// Устанавливаем номер отправляемого пакета
@@ -6314,7 +6314,7 @@ bool awh::quic::Connection::write(string & output, const uint64_t now) noexcept 
 		 * Вычисляем накладные расходы пакета: заголовок с номером пакета
 		 * максимальной длины и тег AEAD
 		 */
-		const size_t reserve = (this->headerSize(level_t::APPLICATION, this->_pmtu.probe, proto::MAX_PKT_NUM_SIZE, this->_cids.identity.destination) + crypto::AEAD_TAG_SIZE);
+		const size_t reserve = (this->headerSize(level_t::APPLICATION, this->_pmtu.probe, MAX_PKT_NUM_SIZE, this->_cids.identity.destination) + crypto::AEAD_TAG_SIZE);
 		// Если зонд вместе с накладными расходами в датаграмму не помещается
 		if((reserve + buffer.size()) < this->_pmtu.probe)
 			// Дополняем нагрузку фреймами PADDING до размера зонда
@@ -6405,7 +6405,7 @@ bool awh::quic::Connection::write(string & output, const uint64_t now) noexcept 
 		 * токен проверки адреса, который бывает длиннее сотни октетов, поэтому
 		 * фиксированный запас здесь неприменим
 		 */
-		const size_t reserve = (this->headerSize(level, capacity, proto::MAX_PKT_NUM_SIZE, this->_cids.identity.destination) + crypto::AEAD_TAG_SIZE);
+		const size_t reserve = (this->headerSize(level, capacity, MAX_PKT_NUM_SIZE, this->_cids.identity.destination) + crypto::AEAD_TAG_SIZE);
 		// Если в датаграмме не осталось места на пакет уровня
 		if((used + reserve) >= capacity)
 			// Прекращаем сборку датаграммы
@@ -6462,7 +6462,7 @@ bool awh::quic::Connection::write(string & output, const uint64_t now) noexcept 
 	 * на минимальный размер: под лимитом анти-амплификации дополнение не выполняется,
 	 * лимит имеет приоритет над требованием минимального размера (RFC 9000 §14.1)
 	 */
-	if(expand && (capacity >= proto::MIN_INITIAL_SIZE)){
+	if(expand && (capacity >= MIN_INITIAL_SIZE)){
 		// Количество добавленных октетов PADDING
 		size_t added = 0;
 		/**
@@ -6485,17 +6485,17 @@ bool awh::quic::Connection::write(string & output, const uint64_t now) noexcept 
 				total += (this->headerSize(spec.level, pnSize + length + crypto::AEAD_TAG_SIZE, pnSize, this->_cids.identity.destination) + length + crypto::AEAD_TAG_SIZE);
 			}
 			// Если датаграмма меньше минимального размера
-			if(total < proto::MIN_INITIAL_SIZE){
+			if(total < MIN_INITIAL_SIZE){
 				// Учитываем количество добавленных октетов PADDING
-				added += (proto::MIN_INITIAL_SIZE - total);
+				added += (MIN_INITIAL_SIZE - total);
 				// Дополняем нагрузку последнего пакета фреймами PADDING
-				frame::serialize::padding(this->_buffer.payload[static_cast <size_t> (specs[count - 1].level)], proto::MIN_INITIAL_SIZE - total);
+				frame::serialize::padding(this->_buffer.payload[static_cast <size_t> (specs[count - 1].level)], MIN_INITIAL_SIZE - total);
 			// Если датаграмма превысила минимум из-за роста поля Length (varint)
-			} else if((total > proto::MIN_INITIAL_SIZE) && (added >= (total - proto::MIN_INITIAL_SIZE))){
+			} else if((total > MIN_INITIAL_SIZE) && (added >= (total - MIN_INITIAL_SIZE))){
 				// Учитываем количество удаляемых октетов PADDING
-				added -= (total - proto::MIN_INITIAL_SIZE);
+				added -= (total - MIN_INITIAL_SIZE);
 				// Удаляем излишек фреймов PADDING из конца нагрузки
-				this->_buffer.payload[static_cast <size_t> (specs[count - 1].level)].erase(this->_buffer.payload[static_cast <size_t> (specs[count - 1].level)].size() - (total - proto::MIN_INITIAL_SIZE));
+				this->_buffer.payload[static_cast <size_t> (specs[count - 1].level)].erase(this->_buffer.payload[static_cast <size_t> (specs[count - 1].level)].size() - (total - MIN_INITIAL_SIZE));
 			// Если датаграмма достигла минимального размера
 			} else
 				// Прекращаем дополнение
@@ -6630,7 +6630,7 @@ bool awh::quic::Connection::write(string & output, const uint64_t now) noexcept 
  * @return дедлайн ближайшего события в миллисекундах (0 - таймер не требуется)
  *
  */
-uint64_t awh::quic::Connection::timeout() const noexcept {
+uint64_t awh::proto::quic::Connection::timeout() const noexcept {
 	/**
 	 * Если локальный эндпоинт выдерживает период завершения соединения: до его
 	 * истечения соединение живо ради повтора фрейма CONNECTION_CLOSE, поэтому
@@ -6712,7 +6712,7 @@ uint64_t awh::quic::Connection::timeout() const noexcept {
  * @param now текущее время в миллисекундах
  *
  */
-void awh::quic::Connection::tick(const uint64_t now) noexcept {
+void awh::proto::quic::Connection::tick(const uint64_t now) noexcept {
 	/**
 	 * Если локальный эндпоинт выдерживает период завершения соединения: по его
 	 * истечении состояние соединения подлежит освобождению, о чём вызывающий код
@@ -6868,7 +6868,7 @@ void awh::quic::Connection::tick(const uint64_t now) noexcept {
  * @return результат инициирования (OK/ERROR)
  *
  */
-awh::quic::status_t awh::quic::Connection::rekey(const uint64_t now) noexcept {
+awh::proto::quic::status_t awh::proto::quic::Connection::rekey(const uint64_t now) noexcept {
 	// Обновляем текущее время последнего вызова
 	this->_times.now = now;
 	// Если соединение не установлено, хендшейк не подтверждён либо ключи не выведены
@@ -6892,7 +6892,7 @@ awh::quic::status_t awh::quic::Connection::rekey(const uint64_t now) noexcept {
  * @return бит фазы ключей
  *
  */
-bool awh::quic::Connection::phase() const noexcept {
+bool awh::proto::quic::Connection::phase() const noexcept {
 	// Выводим бит фазы ключей уровня приложения
 	return this->_crypto.phase.current;
 }
@@ -6903,7 +6903,7 @@ bool awh::quic::Connection::phase() const noexcept {
  * @param integrity       предельное число неудачных снятий защиты
  *
  */
-void awh::quic::Connection::aeadLimits(const uint64_t confidentiality, const uint64_t integrity) noexcept {
+void awh::proto::quic::Connection::aeadLimits(const uint64_t confidentiality, const uint64_t integrity) noexcept {
 	/**
 	 * Лимиты ограничиваются сверху пределами спецификации: метод способен только
 	 * ужесточить проверку, но не ослабить её ниже гарантий набора (RFC 9001 §6.6)
@@ -6916,7 +6916,7 @@ void awh::quic::Connection::aeadLimits(const uint64_t confidentiality, const uin
  * @brief Метод сброса состояния пути соединения (RFC 9000 §9.4)
  *
  */
-void awh::quic::Connection::repath(const bool remote) noexcept {
+void awh::proto::quic::Connection::repath(const bool remote) noexcept {
 	/**
 	 * Окно перегрузки и оценка задержки характеризуют конкретный сетевой путь:
 	 * на новом пути прежние значения неприменимы и приводят к отправке заведомо
@@ -6943,7 +6943,7 @@ void awh::quic::Connection::repath(const bool remote) noexcept {
 			packet.stale = true;
 	}
 	// Восстанавливаем начальный порог замедленного старта
-	this->_congestion.threshold = proto::VARINT_MAX;
+	this->_congestion.threshold = VARINT_MAX;
 	// Завершаем период восстановления
 	this->_congestion.inRecovery = false;
 	// Сбрасываем время начала периода восстановления
@@ -7025,13 +7025,13 @@ void awh::quic::Connection::repath(const bool remote) noexcept {
  * @return результат инициирования (false - проверка уже выполняется либо соединение не установлено)
  *
  */
-bool awh::quic::Connection::probe() noexcept {
+bool awh::proto::quic::Connection::probe() noexcept {
 	// Если соединение не установлено либо проверка пути уже выполняется
 	if((this->_core.state != state_t::CONNECTED) || this->_path.pending)
 		// Выводим отрицательный результат
 		return false;
 	// Выполняем генерацию случайных данных проверки достижимости пути
-	if(!nts::entropy::bytes(this->_path.probe, proto::PATH_DATA_SIZE))
+	if(!nts::entropy::bytes(this->_path.probe, PATH_DATA_SIZE))
 		// Выводим отрицательный результат - ошибка генератора случайных чисел
 		return false;
 	// Устанавливаем флаг ожидания ответа на проверку пути
@@ -7056,7 +7056,7 @@ bool awh::quic::Connection::probe() noexcept {
  * @param revert признак возврата на последний проверенный адрес
  *
  */
-void awh::quic::Connection::abandon(const bool revert) noexcept {
+void awh::proto::quic::Connection::abandon(const bool revert) noexcept {
 	// Сбрасываем флаг ожидания ответа на проверку пути
 	this->_path.pending = false;
 	// Сбрасываем флаг необходимости отправки фрейма PATH_CHALLENGE
@@ -7115,7 +7115,7 @@ void awh::quic::Connection::abandon(const bool revert) noexcept {
  * @return состояние проверки (true - путь подтверждён ответом удалённого эндпоинта)
  *
  */
-bool awh::quic::Connection::validated() const noexcept {
+bool awh::proto::quic::Connection::validated() const noexcept {
 	// Выводим состояние проверки достижимости пути
 	return this->_path.validated;
 }
@@ -7125,7 +7125,7 @@ bool awh::quic::Connection::validated() const noexcept {
  * @return результат инициирования (false - соединение не установлено либо нет неиспользованных идентификаторов)
  *
  */
-bool awh::quic::Connection::migrate() noexcept {
+bool awh::proto::quic::Connection::migrate() noexcept {
 	// Если соединение не установлено
 	if(this->_core.state != state_t::CONNECTED)
 		// Выводим отрицательный результат
@@ -7174,7 +7174,7 @@ bool awh::quic::Connection::migrate() noexcept {
  * @return результат проверки
  *
  */
-bool awh::quic::Connection::relocatable() const noexcept {
+bool awh::proto::quic::Connection::relocatable() const noexcept {
 	/**
 	 * Предпочтительный адрес анонсирует только сервер и применяет только клиент:
 	 * переезд возможен единожды на установленном соединении, повторный переезд
@@ -7192,7 +7192,7 @@ bool awh::quic::Connection::relocatable() const noexcept {
  * @return     результат извлечения (false - адрес семейства не анонсирован)
  *
  */
-bool awh::quic::Connection::preferred(const bool ipv6, string & ip, uint16_t & port) const noexcept {
+bool awh::proto::quic::Connection::preferred(const bool ipv6, string & ip, uint16_t & port) const noexcept {
 	// Если предпочтительный адрес сервера не анонсирован
 	if(!this->_transport.remote.hasPreferredAddress)
 		// Выводим отрицательный результат
@@ -7240,7 +7240,7 @@ bool awh::quic::Connection::preferred(const bool ipv6, string & ip, uint16_t & p
  * @return результат инициирования переезда (false - переезд невозможен)
  *
  */
-bool awh::quic::Connection::relocate() noexcept {
+bool awh::proto::quic::Connection::relocate() noexcept {
 	// Если переезд на предпочтительный адрес невозможен
 	if(!this->relocatable())
 		// Выводим отрицательный результат
@@ -7298,7 +7298,7 @@ bool awh::quic::Connection::relocate() noexcept {
  * @brief Метод завершения переезда на предпочтительный адрес (RFC 9000 §9.6.2)
  *
  */
-void awh::quic::Connection::settle() noexcept {
+void awh::proto::quic::Connection::settle() noexcept {
 	// Сбрасываем флаг выполняемой проверки предпочтительного адреса
 	this->_path.relocating = false;
 	// Ставим прежний идентификатор в очередь вывода из обращения (RFC 9000 §5.1.2)
@@ -7360,7 +7360,7 @@ void awh::quic::Connection::settle() noexcept {
  * @return адрес удалённого эндпоинта в заданном вызывающим кодом представлении
  *
  */
-const awh::string & awh::quic::Connection::path() const noexcept {
+const awh::string & awh::proto::quic::Connection::path() const noexcept {
 	// Выводим адрес удалённого эндпоинта текущего пути
 	return this->_path.address;
 }
@@ -7370,7 +7370,7 @@ const awh::string & awh::quic::Connection::path() const noexcept {
  * @return результат проверки (true - датаграмма адресована предпочтительному адресу)
  *
  */
-bool awh::quic::Connection::alternate() const noexcept {
+bool awh::proto::quic::Connection::alternate() const noexcept {
 	// Выводим признак адресации собранной датаграммы предпочтительному адресу
 	return this->_path.alternate;
 }
@@ -7380,7 +7380,7 @@ bool awh::quic::Connection::alternate() const noexcept {
  * @return подтверждённый размер исходящей датаграммы в октетах
  *
  */
-size_t awh::quic::Connection::pmtu() const noexcept {
+size_t awh::proto::quic::Connection::pmtu() const noexcept {
 	// Выводим подтверждённый размер исходящей датаграммы
 	return this->_pmtu.size;
 }
@@ -7390,7 +7390,7 @@ size_t awh::quic::Connection::pmtu() const noexcept {
  * @param limit верхняя граница размера исходящей датаграммы в октетах
  *
  */
-void awh::quic::Connection::pmtu(const size_t limit) noexcept {
+void awh::proto::quic::Connection::pmtu(const size_t limit) noexcept {
 	/**
 	 * Опускаем заданную вызывающим кодом границу поиска: размер, который обязан
 	 * пропускать любой путь, границей снизу остаётся в любом случае (RFC 9000 §14.1)
@@ -7407,7 +7407,7 @@ void awh::quic::Connection::pmtu(const size_t limit) noexcept {
  * @return количество обслуживаемых потоков приложения
  *
  */
-size_t awh::quic::Connection::streams() const noexcept {
+size_t awh::proto::quic::Connection::streams() const noexcept {
 	// Выводим количество обслуживаемых потоков приложения
 	return this->_stream.list.size();
 }
@@ -7417,7 +7417,7 @@ size_t awh::quic::Connection::streams() const noexcept {
  * @param limit верхняя граница анонсируемого начального лимита потоков одного направления
  *
  */
-void awh::quic::Connection::streams(const uint64_t limit) noexcept {
+void awh::proto::quic::Connection::streams(const uint64_t limit) noexcept {
 	/**
 	 * Ограничиваем границу протокольным максимумом кодируемого лимита: значение
 	 * задаёт окно конкурентности потоков удалённого эндпоинта и должно применяться
@@ -7431,7 +7431,7 @@ void awh::quic::Connection::streams(const uint64_t limit) noexcept {
  * @return количество выполненных смен пути
  *
  */
-uint64_t awh::quic::Connection::migrations() const noexcept {
+uint64_t awh::proto::quic::Connection::migrations() const noexcept {
 	// Выводим количество выполненных смен пути соединения
 	return this->_path.migrations;
 }
@@ -7441,7 +7441,7 @@ uint64_t awh::quic::Connection::migrations() const noexcept {
  * @return результат ротации (false - неиспользованных идентификаторов нет)
  *
  */
-bool awh::quic::Connection::rotate() noexcept {
+bool awh::proto::quic::Connection::rotate() noexcept {
 	// Если соединение не установлено
 	if(this->_core.state != state_t::CONNECTED)
 		// Выводим отрицательный результат
@@ -7510,7 +7510,7 @@ bool awh::quic::Connection::rotate() noexcept {
  * @return ключ сервера для кэша билетов возобновления
  *
  */
-string awh::quic::Connection::sessionKey() const noexcept {
+string awh::proto::quic::Connection::sessionKey() const noexcept {
 	// Извлекаем доменное имя сервера (SNI) шаблона контекста безопасности
 	const string sni = tls::coder::serverNameIndication(this->_ctx);
 	// Если доменное имя сервера установлено - используем его как ключ сервера
@@ -7524,7 +7524,7 @@ string awh::quic::Connection::sessionKey() const noexcept {
  * @brief Метод сохранения полученного билета возобновления в кэш кодера (RFC 9001 §4.6)
  *
  */
-void awh::quic::Connection::persist() noexcept {
+void awh::proto::quic::Connection::persist() noexcept {
 	// Если билет возобновления уже сохранён либо эндпоинт не является клиентом
 	if(this->_persisted || (this->_core.endpoint != endpoint_t::CLIENT))
 		// Выходим из метода
@@ -7546,7 +7546,7 @@ void awh::quic::Connection::persist() noexcept {
  * @return сериализованная сессия (пусто - сессия недоступна)
  *
  */
-string awh::quic::Connection::session() const noexcept {
+string awh::proto::quic::Connection::session() const noexcept {
 	// Извлекаем билет возобновления хендшейк-машины
 	const string ticket = this->_crypto.handshake.session();
 	// Если билет возобновления недоступен
@@ -7571,9 +7571,9 @@ string awh::quic::Connection::session() const noexcept {
 	 * (напр. retry_source_connection_id) при возобновлении сессии выдержали бы проверку
 	 * транспортных параметров нового соединения (§7.3) с чужими значениями
 	 */
-	quic::params::params_t remembered = this->_transport.remote;
+	proto::quic::params::params_t remembered = this->_transport.remote;
 	// Значения по умолчанию для сброса непереносимых скалярных параметров
-	const quic::params::params_t defaults;
+	const proto::quic::params::params_t defaults;
 	// Исключаем идентификаторы соединения и токен сброса, специфичные для соединения
 	remembered.hasOdcid = false;
 	remembered.hasInitialScid = false;
@@ -7584,7 +7584,7 @@ string awh::quic::Connection::session() const noexcept {
 	remembered.ackDelayExponent = defaults.ackDelayExponent;
 	remembered.maxAckDelay = defaults.maxAckDelay;
 	// Если сериализация транспортных параметров удалённого узла не выполнена
-	if(!quic::params::serialize::encode(params, remembered, sender))
+	if(!proto::quic::params::serialize::encode(params, remembered, sender))
 		// Выводим пустой результат
 		return string();
 	// Результирующий билет возобновления с транспортными параметрами
@@ -7611,7 +7611,7 @@ string awh::quic::Connection::session() const noexcept {
  * @return        результат установки
  *
  */
-bool awh::quic::Connection::session(string_view session) noexcept {
+bool awh::proto::quic::Connection::session(string_view session) noexcept {
 	// Если соединение уже начато
 	if(this->_core.state != state_t::NONE)
 		// Выводим отрицательный результат
@@ -7635,11 +7635,11 @@ bool awh::quic::Connection::session(string_view session) noexcept {
 	// Код ошибки разбора транспортных параметров
 	error_t error = error_t::NO_ERROR;
 	// Транспортные параметры удалённого узла прошлого соединения
-	quic::params::params_t params;
+	proto::quic::params::params_t params;
 	// Определяем роль удалённого узла (противоположна локальной)
 	const endpoint_t sender = ((this->_core.endpoint == endpoint_t::CLIENT) ? endpoint_t::SERVER : endpoint_t::CLIENT);
 	// Если разбор транспортных параметров удалённого узла не выполнен
-	if(quic::params::parser::decode(reinterpret_cast <const uint8_t *> (session.data() + 4), size, sender, params, error) != status_t::OK)
+	if(proto::quic::params::parser::decode(reinterpret_cast <const uint8_t *> (session.data() + 4), size, sender, params, error) != status_t::OK)
 		// Выводим отрицательный результат
 		return false;
 	/**
@@ -7668,7 +7668,7 @@ bool awh::quic::Connection::session(string_view session) noexcept {
  * @return результат проверки
  *
  */
-bool awh::quic::Connection::early() const noexcept {
+bool awh::proto::quic::Connection::early() const noexcept {
 	// Выводим результат принятия ранних данных хендшейк-машиной
 	return this->_crypto.handshake.early();
 }
@@ -7678,7 +7678,7 @@ bool awh::quic::Connection::early() const noexcept {
  * @return окно перегрузки в октетах
  *
  */
-uint64_t awh::quic::Connection::cwnd() const noexcept {
+uint64_t awh::proto::quic::Connection::cwnd() const noexcept {
 	// Выводим окно перегрузки
 	return this->_congestion.window;
 }
@@ -7688,7 +7688,7 @@ uint64_t awh::quic::Connection::cwnd() const noexcept {
  * @return количество неподтверждённых октетов в полёте
  *
  */
-uint64_t awh::quic::Connection::inflight() const noexcept {
+uint64_t awh::proto::quic::Connection::inflight() const noexcept {
 	// Выводим количество неподтверждённых октетов в полёте
 	return this->_congestion.inflight;
 }
@@ -7699,7 +7699,7 @@ uint64_t awh::quic::Connection::inflight() const noexcept {
  * @param reason человекочитаемая причина завершения
  *
  */
-void awh::quic::Connection::close(const uint64_t code, string_view reason) noexcept {
+void awh::proto::quic::Connection::close(const uint64_t code, string_view reason) noexcept {
 	// Если завершение соединения ещё не поставлено в очередь
 	if(!this->_close.queued && (this->_core.state != state_t::NONE) && (this->_core.state != state_t::DRAINING)){
 		// Устанавливаем код ошибки завершения соединения
@@ -7720,7 +7720,7 @@ void awh::quic::Connection::close(const uint64_t code, string_view reason) noexc
  * @param reason причина отбрасывания пакета
  *
  */
-void awh::quic::Connection::drop([[maybe_unused]] const char * reason) const noexcept {
+void awh::proto::quic::Connection::drop([[maybe_unused]] const char * reason) const noexcept {
 	/**
 	 * Если включён режим отладки
 	 */
@@ -7744,7 +7744,7 @@ void awh::quic::Connection::drop([[maybe_unused]] const char * reason) const noe
  * @return результат проверки
  *
  */
-bool awh::quic::Connection::writable() const noexcept {
+bool awh::proto::quic::Connection::writable() const noexcept {
 	// Если соединение установлено
 	if(this->_core.state == state_t::CONNECTED)
 		// Выводим положительный результат
@@ -7763,7 +7763,7 @@ bool awh::quic::Connection::writable() const noexcept {
  * @param low  нижняя водяная метка (порог сигнала возобновления writable)
  *
  */
-void awh::quic::Connection::sendWaterMarks(const size_t high, const size_t low) noexcept {
+void awh::proto::quic::Connection::sendWaterMarks(const size_t high, const size_t low) noexcept {
 	// Устанавливаем верхнюю водяную метку буфера отправки одного потока
 	this->_sendHigh = high;
 	// Нижнюю метку удерживаем не выше верхней: иначе сигнал возобновления не подать
@@ -7776,7 +7776,7 @@ void awh::quic::Connection::sendWaterMarks(const size_t high, const size_t low) 
  * @param source pull-источник данных тела потока
  *
  */
-void awh::quic::Connection::dataSource(const uint64_t sid, data_source_callback_t source) noexcept {
+void awh::proto::quic::Connection::dataSource(const uint64_t sid, data_source_callback_t source) noexcept {
 	// Если отправка данных в поток локальным эндпоинтом недопустима
 	if(!this->sendable(sid))
 		// Выходим из метода
@@ -7801,7 +7801,7 @@ void awh::quic::Connection::dataSource(const uint64_t sid, data_source_callback_
  * @return               идентификатор потока (INVALID_STREAM - открытие невозможно)
  *
  */
-uint64_t awh::quic::Connection::open(const bool unidirectional) noexcept {
+uint64_t awh::proto::quic::Connection::open(const bool unidirectional) noexcept {
 	// Если соединение к отправке данных приложения не готово
 	if(!this->writable())
 		// Выводим недопустимый идентификатор потока
@@ -7851,7 +7851,7 @@ uint64_t awh::quic::Connection::open(const bool unidirectional) noexcept {
  * @return     результат постановки (OK/ERROR)
  *
  */
-size_t awh::quic::Connection::send(const uint64_t sid, string_view data, const bool fin) noexcept {
+size_t awh::proto::quic::Connection::send(const uint64_t sid, string_view data, const bool fin) noexcept {
 	// Если соединение к отправке данных приложения не готово
 	if(!this->writable())
 		// Ничего не принято
@@ -7927,7 +7927,7 @@ size_t awh::quic::Connection::send(const uint64_t sid, string_view data, const b
  * @return     результат постановки (ERROR - датаграммы не поддерживаются либо размер превышен)
  *
  */
-awh::quic::status_t awh::quic::Connection::datagram(string_view data) noexcept {
+awh::proto::quic::status_t awh::proto::quic::Connection::datagram(string_view data) noexcept {
 	// Если соединение к отправке данных приложения не готово
 	if(!this->writable())
 		// Выводим отрицательный результат
@@ -7958,7 +7958,7 @@ awh::quic::status_t awh::quic::Connection::datagram(string_view data) noexcept {
  * @return       результат извлечения (false - принятых датаграмм нет)
  *
  */
-bool awh::quic::Connection::datagram(string & output) noexcept {
+bool awh::proto::quic::Connection::datagram(string & output) noexcept {
 	// Если принятых датаграмм приложения нет
 	if(this->_dgram.rx.empty())
 		// Выводим отрицательный результат
@@ -7976,7 +7976,7 @@ bool awh::quic::Connection::datagram(string & output) noexcept {
  * @return предельный размер данных отправляемой датаграммы в октетах
  *
  */
-size_t awh::quic::Connection::datagrams() const noexcept {
+size_t awh::proto::quic::Connection::datagrams() const noexcept {
 	// Получаем анонсированный удалённым узлом предел размера фрейма
 	const uint64_t limit = this->_transport.remote.maxDatagramFrameSize;
 	// Если удалённый узел приём датаграмм не анонсировал
@@ -8004,7 +8004,7 @@ size_t awh::quic::Connection::datagrams() const noexcept {
  * @return список идентификаторов потоков с собранными данными либо завершением
  *
  */
-void awh::quic::Connection::readable(vector <uint64_t> & output) noexcept {
+void awh::proto::quic::Connection::readable(vector <uint64_t> & output) noexcept {
 	// Очищаем список идентификаторов потоков
 	output.clear();
 	// Позиция записи сохраняемых записей списка готовых
@@ -8043,7 +8043,7 @@ void awh::quic::Connection::readable(vector <uint64_t> & output) noexcept {
  * @param output список идентификаторов потоков, готовых принять данные
  *
  */
-void awh::quic::Connection::drained(vector <uint64_t> & output) noexcept {
+void awh::proto::quic::Connection::drained(vector <uint64_t> & output) noexcept {
 	// Очищаем выходной список идентификаторов потоков
 	output.clear();
 	// Если сигналов возобновления нет - список пуст
@@ -8066,7 +8066,7 @@ void awh::quic::Connection::drained(vector <uint64_t> & output) noexcept {
  * @return       результат выдачи (OK/ERROR - поток неизвестен либо сброшен)
  *
  */
-awh::quic::status_t awh::quic::Connection::receive(const uint64_t sid, string & output, bool & fin) noexcept {
+awh::proto::quic::status_t awh::proto::quic::Connection::receive(const uint64_t sid, string & output, bool & fin) noexcept {
 	// Сбрасываем флаг завершения потока
 	fin = false;
 	// Ищем поток по идентификатору
@@ -8135,7 +8135,7 @@ awh::quic::status_t awh::quic::Connection::receive(const uint64_t sid, string & 
  * @param code код ошибки приложения
  *
  */
-void awh::quic::Connection::reset(const uint64_t sid, const uint64_t code) noexcept {
+void awh::proto::quic::Connection::reset(const uint64_t sid, const uint64_t code) noexcept {
 	// Если отправка данных в поток локальным эндпоинтом недопустима
 	if(!this->sendable(sid))
 		// Выходим из метода
@@ -8166,7 +8166,7 @@ void awh::quic::Connection::reset(const uint64_t sid, const uint64_t code) noexc
  * @param code код ошибки приложения
  *
  */
-void awh::quic::Connection::stop(const uint64_t sid, const uint64_t code) noexcept {
+void awh::proto::quic::Connection::stop(const uint64_t sid, const uint64_t code) noexcept {
 	// Если приём данных потока локальным эндпоинтом недопустим
 	if(!this->receivable(sid))
 		// Выходим из метода
@@ -8209,7 +8209,7 @@ void awh::quic::Connection::stop(const uint64_t sid, const uint64_t code) noexce
  * @return     результат проверки (true - поток сброшен удалённым эндпоинтом)
  *
  */
-bool awh::quic::Connection::aborted(const uint64_t sid, uint64_t & code) const noexcept {
+bool awh::proto::quic::Connection::aborted(const uint64_t sid, uint64_t & code) const noexcept {
 	// Ищем поток по идентификатору
 	auto i = this->_stream.list.find(sid);
 	// Если поток найден и сброшен удалённым эндпоинтом
@@ -8228,7 +8228,7 @@ bool awh::quic::Connection::aborted(const uint64_t sid, uint64_t & code) const n
  * @return состояние соединения
  *
  */
-awh::quic::Connection::state_t awh::quic::Connection::state() const noexcept {
+awh::proto::quic::Connection::state_t awh::proto::quic::Connection::state() const noexcept {
 	// Выводим состояние соединения
 	return this->_core.state;
 }
@@ -8238,7 +8238,7 @@ awh::quic::Connection::state_t awh::quic::Connection::state() const noexcept {
  * @return код ошибки транспорта (NO_ERROR - ошибки нет)
  *
  */
-awh::quic::error_t awh::quic::Connection::error() const noexcept {
+awh::proto::quic::error_t awh::proto::quic::Connection::error() const noexcept {
 	// Выводим код ошибки транспорта соединения
 	return this->_core.error;
 }
@@ -8248,7 +8248,7 @@ awh::quic::error_t awh::quic::Connection::error() const noexcept {
  * @return идентификатор соединения локального эндпоинта
  *
  */
-const awh::quic::cid_t & awh::quic::Connection::scid() const noexcept {
+const awh::proto::quic::cid_t & awh::proto::quic::Connection::scid() const noexcept {
 	// Выводим идентификатор соединения локального эндпоинта
 	return this->_cids.identity.source;
 }
@@ -8259,7 +8259,7 @@ const awh::quic::cid_t & awh::quic::Connection::scid() const noexcept {
  * @param removed идентификаторы, выведенные из обращения
  *
  */
-void awh::quic::Connection::issued(vector <cid_t> & added, vector <cid_t> & removed) noexcept {
+void awh::proto::quic::Connection::issued(vector <cid_t> & added, vector <cid_t> & removed) noexcept {
 	// Выполняем очистку списка введённых в обращение идентификаторов
 	added.clear();
 	// Выполняем очистку списка выведенных из обращения идентификаторов
@@ -8279,7 +8279,7 @@ void awh::quic::Connection::issued(vector <cid_t> & added, vector <cid_t> & remo
  * @return идентификатор соединения удалённого эндпоинта
  *
  */
-const awh::quic::cid_t & awh::quic::Connection::dcid() const noexcept {
+const awh::proto::quic::cid_t & awh::proto::quic::Connection::dcid() const noexcept {
 	// Выводим идентификатор соединения удалённого эндпоинта
 	return this->_cids.identity.destination;
 }
@@ -8289,7 +8289,7 @@ const awh::quic::cid_t & awh::quic::Connection::dcid() const noexcept {
  * @return машина криптографического хендшейка
  *
  */
-const awh::quic::handshake_t & awh::quic::Connection::handshake() const noexcept {
+const awh::proto::quic::handshake_t & awh::proto::quic::Connection::handshake() const noexcept {
 	// Выводим машину криптографического хендшейка
 	return this->_crypto.handshake;
 }
@@ -8300,5 +8300,5 @@ const awh::quic::handshake_t & awh::quic::Connection::handshake() const noexcept
  * @param ctx      идентификатор шаблона контекста безопасности
  *
  */
-awh::quic::Connection::Connection(const endpoint_t endpoint, const tls::coder::id_t ctx) noexcept :
+awh::proto::quic::Connection::Connection(const endpoint_t endpoint, const tls::coder::id_t ctx) noexcept :
  _core(endpoint), _amplify(endpoint), _ctx(ctx), _persisted(false), _crypto(endpoint, ctx) {}

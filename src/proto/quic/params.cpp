@@ -43,7 +43,7 @@ namespace {
 	/**
 	 * Используем пространство имён протокола QUIC
 	 */
-	using namespace awh::quic;
+	using namespace awh::proto::quic;
 
 	/**
 	 * @brief Значение max_udp_payload_size по умолчанию (RFC 9000 §18.2)
@@ -172,14 +172,14 @@ namespace {
  * @brief Конструктор
  *
  */
-awh::quic::params::Preferred_Address::Preferred_Address() noexcept :
+awh::proto::quic::params::Preferred_Address::Preferred_Address() noexcept :
  ipv4Port(0), ipv6Port(0), ipv4{0}, ipv6{0}, resetToken{0} {}
 
 /**
  * @brief Конструктор
  *
  */
-awh::quic::params::Params::Params() noexcept :
+awh::proto::quic::params::Params::Params() noexcept :
  hasOdcid(false), hasInitialScid(false), hasRetryScid(false),
  hasResetToken(false), hasPreferredAddress(false), disableActiveMigration(false),
  maxIdleTimeout(0), maxUdpPayloadSize(DEFAULT_MAX_UDP_PAYLOAD_SIZE),
@@ -200,7 +200,7 @@ awh::quic::params::Params::Params() noexcept :
  * @return       результат разбора (OK/ERROR)
  *
  */
-awh::quic::status_t awh::quic::params::parser::decode(const uint8_t * data, const size_t size, const endpoint_t sender, params_t & output, error_t & error) noexcept {
+awh::proto::quic::status_t awh::proto::quic::params::parser::decode(const uint8_t * data, const size_t size, const endpoint_t sender, params_t & output, error_t & error) noexcept {
 	// Устанавливаем код ошибки транспорта на случай неудачи разбора
 	error = error_t::TRANSPORT_PARAMETER_ERROR;
 	/**
@@ -267,7 +267,7 @@ awh::quic::status_t awh::quic::params::parser::decode(const uint8_t * data, cons
 			// Исходный DCID первого пакета Initial клиента
 			case static_cast <uint64_t> (id_t::ORIGINAL_DESTINATION_CONNECTION_ID): {
 				// Если параметр прислал клиент или длина превышает лимит QUIC v1
-				if((sender == endpoint_t::CLIENT) || (length > proto::MAX_CID_SIZE))
+				if((sender == endpoint_t::CLIENT) || (length > MAX_CID_SIZE))
 					// Разбор невозможен
 					return status_t::ERROR;
 				// Устанавливаем флаг наличия параметра
@@ -289,13 +289,13 @@ awh::quic::status_t awh::quic::params::parser::decode(const uint8_t * data, cons
 			// Токен сброса без сохранения состояния
 			case static_cast <uint64_t> (id_t::STATELESS_RESET_TOKEN): {
 				// Если параметр прислал клиент или длина не соответствует размеру токена
-				if((sender == endpoint_t::CLIENT) || (length != proto::RESET_TOKEN_SIZE))
+				if((sender == endpoint_t::CLIENT) || (length != RESET_TOKEN_SIZE))
 					// Разбор невозможен
 					return status_t::ERROR;
 				// Устанавливаем флаг наличия параметра
 				output.hasResetToken = true;
 				// Копируем токен сброса без сохранения состояния
-				::memcpy(output.resetToken, value, proto::RESET_TOKEN_SIZE);
+				::memcpy(output.resetToken, value, RESET_TOKEN_SIZE);
 			} break;
 			// Максимальный размер принимаемой UDP-нагрузки
 			case static_cast <uint64_t> (id_t::MAX_UDP_PAYLOAD_SIZE): {
@@ -398,7 +398,7 @@ awh::quic::status_t awh::quic::params::parser::decode(const uint8_t * data, cons
 			// Предпочтительный адрес сервера
 			case static_cast <uint64_t> (id_t::PREFERRED_ADDRESS): {
 				// Если параметр прислал клиент или значение короче фиксированной части
-				if((sender == endpoint_t::CLIENT) || (length < (PREFERRED_ADDRESS_FIXED_SIZE + proto::RESET_TOKEN_SIZE)))
+				if((sender == endpoint_t::CLIENT) || (length < (PREFERRED_ADDRESS_FIXED_SIZE + RESET_TOKEN_SIZE)))
 					// Разбор невозможен
 					return status_t::ERROR;
 				// Смещение разбора значения параметра
@@ -424,11 +424,11 @@ awh::quic::status_t awh::quic::params::parser::decode(const uint8_t * data, cons
 				// Сдвигаем смещение за октетом длины
 				position += 1;
 				// Если длина идентификатора вне диапазона 1-20 (RFC 9000 §18.2)
-				if((cidLength < 1) || (cidLength > proto::MAX_CID_SIZE))
+				if((cidLength < 1) || (cidLength > MAX_CID_SIZE))
 					// Разбор невозможен
 					return status_t::ERROR;
 				// Если значение не соответствует объявленной длине идентификатора
-				if(length != (position + cidLength + proto::RESET_TOKEN_SIZE))
+				if(length != (position + cidLength + RESET_TOKEN_SIZE))
 					// Разбор невозможен
 					return status_t::ERROR;
 				// Устанавливаем длину идентификатора соединения
@@ -438,7 +438,7 @@ awh::quic::status_t awh::quic::params::parser::decode(const uint8_t * data, cons
 				// Сдвигаем смещение за идентификатором
 				position += cidLength;
 				// Копируем токен сброса без сохранения состояния
-				::memcpy(output.preferredAddress.resetToken, value + position, proto::RESET_TOKEN_SIZE);
+				::memcpy(output.preferredAddress.resetToken, value + position, RESET_TOKEN_SIZE);
 				// Устанавливаем флаг наличия параметра
 				output.hasPreferredAddress = true;
 			} break;
@@ -463,7 +463,7 @@ awh::quic::status_t awh::quic::params::parser::decode(const uint8_t * data, cons
 			// SCID первого пакета эндпоинта
 			case static_cast <uint64_t> (id_t::INITIAL_SOURCE_CONNECTION_ID): {
 				// Если длина превышает лимит QUIC v1
-				if(length > proto::MAX_CID_SIZE)
+				if(length > MAX_CID_SIZE)
 					// Разбор невозможен
 					return status_t::ERROR;
 				// Устанавливаем флаг наличия параметра
@@ -478,7 +478,7 @@ awh::quic::status_t awh::quic::params::parser::decode(const uint8_t * data, cons
 			// SCID пакета Retry
 			case static_cast <uint64_t> (id_t::RETRY_SOURCE_CONNECTION_ID): {
 				// Если параметр прислал клиент или длина превышает лимит QUIC v1
-				if((sender == endpoint_t::CLIENT) || (length > proto::MAX_CID_SIZE))
+				if((sender == endpoint_t::CLIENT) || (length > MAX_CID_SIZE))
 					// Разбор невозможен
 					return status_t::ERROR;
 				// Устанавливаем флаг наличия параметра
@@ -504,7 +504,7 @@ awh::quic::status_t awh::quic::params::parser::decode(const uint8_t * data, cons
  * @return       результат сборки (false - некорректные параметры)
  *
  */
-bool awh::quic::params::serialize::encode(string & output, const params_t & params, const endpoint_t sender) noexcept {
+bool awh::proto::quic::params::serialize::encode(string & output, const params_t & params, const endpoint_t sender) noexcept {
 	// Если клиент пытается закодировать параметры только для сервера (RFC 9000 §18.2)
 	if((sender == endpoint_t::CLIENT) && (params.hasOdcid || params.hasResetToken || params.hasRetryScid || params.hasPreferredAddress))
 		// Сборка невозможна
@@ -516,13 +516,13 @@ bool awh::quic::params::serialize::encode(string & output, const params_t & para
 		// Сборка невозможна
 		return false;
 	// Если длина идентификаторов соединения превышает лимит QUIC v1
-	if((params.hasOdcid && (params.odcid.size > proto::MAX_CID_SIZE)) ||
-	   (params.hasInitialScid && (params.initialScid.size > proto::MAX_CID_SIZE)) ||
-	   (params.hasRetryScid && (params.retryScid.size > proto::MAX_CID_SIZE)))
+	if((params.hasOdcid && (params.odcid.size > MAX_CID_SIZE)) ||
+	   (params.hasInitialScid && (params.initialScid.size > MAX_CID_SIZE)) ||
+	   (params.hasRetryScid && (params.retryScid.size > MAX_CID_SIZE)))
 		// Сборка невозможна
 		return false;
 	// Если предпочтительный адрес содержит некорректный идентификатор соединения
-	if(params.hasPreferredAddress && ((params.preferredAddress.cid.size < 1) || (params.preferredAddress.cid.size > proto::MAX_CID_SIZE)))
+	if(params.hasPreferredAddress && ((params.preferredAddress.cid.size < 1) || (params.preferredAddress.cid.size > MAX_CID_SIZE)))
 		// Сборка невозможна
 		return false;
 	// Если задан исходный DCID первого пакета Initial клиента
@@ -538,9 +538,9 @@ bool awh::quic::params::serialize::encode(string & output, const params_t & para
 		// Дописываем идентификатор параметра
 		varint::write(output, static_cast <uint64_t> (id_t::STATELESS_RESET_TOKEN));
 		// Дописываем длину токена сброса
-		varint::write(output, proto::RESET_TOKEN_SIZE);
+		varint::write(output, RESET_TOKEN_SIZE);
 		// Дописываем токен сброса без сохранения состояния
-		output.append(reinterpret_cast <const char *> (params.resetToken), proto::RESET_TOKEN_SIZE);
+		output.append(reinterpret_cast <const char *> (params.resetToken), RESET_TOKEN_SIZE);
 	}
 	// Если максимальный размер UDP-нагрузки отличается от значения по умолчанию
 	if(params.maxUdpPayloadSize != DEFAULT_MAX_UDP_PAYLOAD_SIZE)
@@ -590,7 +590,7 @@ bool awh::quic::params::serialize::encode(string & output, const params_t & para
 		// Дописываем идентификатор параметра
 		varint::write(output, static_cast <uint64_t> (id_t::PREFERRED_ADDRESS));
 		// Дописываем длину значения параметра
-		varint::write(output, PREFERRED_ADDRESS_FIXED_SIZE + params.preferredAddress.cid.size + proto::RESET_TOKEN_SIZE);
+		varint::write(output, PREFERRED_ADDRESS_FIXED_SIZE + params.preferredAddress.cid.size + RESET_TOKEN_SIZE);
 		// Дописываем IPv4-адрес сервера
 		output.append(reinterpret_cast <const char *> (params.preferredAddress.ipv4), 4);
 		// Дописываем порт IPv4-адреса сервера
@@ -604,7 +604,7 @@ bool awh::quic::params::serialize::encode(string & output, const params_t & para
 		// Дописываем данные идентификатора соединения
 		output.append(reinterpret_cast <const char *> (params.preferredAddress.cid.data), params.preferredAddress.cid.size);
 		// Дописываем токен сброса без сохранения состояния
-		output.append(reinterpret_cast <const char *> (params.preferredAddress.resetToken), proto::RESET_TOKEN_SIZE);
+		output.append(reinterpret_cast <const char *> (params.preferredAddress.resetToken), RESET_TOKEN_SIZE);
 	}
 	/**
 	 * Если приём фреймов DATAGRAM поддерживается: нулевое значение равносильно
@@ -636,7 +636,7 @@ bool awh::quic::params::serialize::encode(string & output, const params_t & para
  * @return       результат сборки (false - некорректные параметры)
  *
  */
-bool awh::quic::params::serialize::early(string & output, const params_t & params) noexcept {
+bool awh::proto::quic::params::serialize::early(string & output, const params_t & params) noexcept {
 	/**
 	 * Список лимитов, запоминаемых клиентом вместе с билетом возобновления
 	 * в порядке кодирования (RFC 9000 §7.4.1)

@@ -141,9 +141,9 @@ class Executor {
 		 * @param error код ошибки завершения соединения
 		 *
 		 */
-		void disconnect(const event::id_t cid, const quic::error_t error) noexcept {
+		void disconnect(const event::id_t cid, const awh::proto::quic::error_t error) noexcept {
 			// Записываем в лог сообщение о завершении соединения
-			log::print("QUIC connection closed: ID=%u, Error=%s", log::flag_t::INFO, cid, quic::errorName(error).data());
+			log::print("QUIC connection closed: ID=%u, Error=%s", log::flag_t::INFO, cid, awh::proto::quic::errorName(error).data());
 		}
 		/**
 		 * @brief Метод обработки готовности сервера к работе
@@ -236,7 +236,7 @@ int32_t main([[maybe_unused]] int32_t argc, [[maybe_unused]] char * argv[]){
 	// Включаем режим кластера для сервера
 	server.clusterMode(event::mode_t::ENABLED);
 	// Локальные транспортные параметры соединений QUIC (RFC 9000 §7.4)
-	quic::params::params_t params;
+	awh::proto::quic::params::params_t params;
 	// Устанавливаем таймаут простоя соединения в миллисекундах
 	params.maxIdleTimeout = 30000;
 	// Устанавливаем лимит данных соединения
@@ -270,7 +270,7 @@ int32_t main([[maybe_unused]] int32_t argc, [[maybe_unused]] char * argv[]){
 		// Регистрируем функцию обратного вызова на принятую датаграмму приложения QUIC
 		server.on <void (const event::id_t, const string &)> ("datagram", &Executor::datagram, &executor, _1, _2, &server);
 		// Регистрируем функцию обратного вызова на завершённое соединение QUIC
-		server.on <void (const event::id_t, const quic::error_t)> ("disconnect", &Executor::disconnect, &executor, _1, _2);
+		server.on <void (const event::id_t, const awh::proto::quic::error_t)> ("disconnect", &Executor::disconnect, &executor, _1, _2);
 		// Регистрируем функцию обратного вызова на событие готовности сервера к работе
 		server.on <void (const event::id_t, const event::family_t, const string &, const string &)> ("ready", &Executor::ready, &executor, _1, _2, _3, _4);
 		// Регистрируем функцию обратного вызова на событие ошибок сервера

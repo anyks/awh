@@ -869,7 +869,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void closed(const event::id_t cid, const quic::error_t error) noexcept;
+				void closed(const event::id_t cid, const awh::proto::quic::error_t error) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод обработки собранных данных потока QUIC

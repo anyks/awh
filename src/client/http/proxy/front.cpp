@@ -101,7 +101,7 @@ void awh::client::HttpProxy::Front::finish(stream_t & stream) noexcept {
 	// Помечаем поток выведенным из работы
 	stream.retired = true;
 	// Сбрасываем идентификатор активного потока
-	this->_sid = quic::connection_t::INVALID_STREAM;
+	this->_sid = awh::proto::quic::connection_t::INVALID_STREAM;
 	// Откладываем разрушение состояния потока до выхода из парсера
 	this->_retired.push_back(::move(stream));
 	// Следующий запрос отправляется после выхода из парсера
@@ -123,7 +123,7 @@ void awh::client::HttpProxy::Front::abort(const uint64_t sid) noexcept {
 	// Помечаем поток выведенным из работы
 	stream->retired = true;
 	// Сбрасываем идентификатор активного потока
-	this->_sid = quic::connection_t::INVALID_STREAM;
+	this->_sid = awh::proto::quic::connection_t::INVALID_STREAM;
 	// Откладываем разрушение состояния потока до выхода из парсера
 	this->_retired.push_back(::move(*stream));
 	// Запоминаем обрыв недоставленного ответа
@@ -406,7 +406,7 @@ bool awh::client::HttpProxy::Front::active() const noexcept {
  */
 bool awh::client::HttpProxy::Front::pending() const noexcept {
 	// Возвращаем признак наличия активного потока
-	return (this->_sid != quic::connection_t::INVALID_STREAM);
+	return (this->_sid != awh::proto::quic::connection_t::INVALID_STREAM);
 }
 /**
  * @brief Метод отправки данных туннеля
@@ -447,7 +447,7 @@ void awh::client::HttpProxy::Front::stop() noexcept {
 	// Разрушаем отложенные состояния потоков
 	this->_retired.clear();
 	// Сбрасываем идентификатор активного потока
-	this->_sid = quic::connection_t::INVALID_STREAM;
+	this->_sid = awh::proto::quic::connection_t::INVALID_STREAM;
 }
 /**
  * @brief Метод возобновления отправки после освобождения буфера
@@ -488,7 +488,7 @@ void awh::client::HttpProxy::Front::parse([[maybe_unused]] const uint64_t sid, [
 awh::client::HttpProxy::Front::Front(http_proxy_t & owner) noexcept :
  _active(false), _resume(false),
  _failed(false), _aborted(false), _flushing(false),
- _sid(quic::connection_t::INVALID_STREAM), _owner(owner) {}
+ _sid(awh::proto::quic::connection_t::INVALID_STREAM), _owner(owner) {}
 /**
  * @brief Деструктор
  *

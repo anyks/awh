@@ -745,7 +745,7 @@ void awh::server::HttpProxy::message(const event::id_t cid, const string & data)
  * @brief Метод обработки завершения соединения QUIC
  *
  */
-void awh::server::HttpProxy::closed(const event::id_t cid, const quic::error_t error) noexcept {
+void awh::server::HttpProxy::closed(const event::id_t cid, const awh::proto::quic::error_t error) noexcept {
 	// Удаляем состояние пира и останавливаем связанные исходящие соединения
 	this->dropPeer(cid);
 	// Передаём завершение соединения внешним функциям обратного вызова

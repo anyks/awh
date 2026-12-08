@@ -57,43 +57,49 @@ using namespace std;
  */
 namespace awh {
 	/**
-	 * @brief Пространство имён транспортного протокола QUIC
+	 * @brief Пространство имён протоколов
 	 *
 	 */
-	namespace quic {
+	namespace proto {
 		/**
-		 * @brief Пространство имён слоя защиты пакетов QUIC
+		 * @brief Пространство имён транспортного протокола QUIC
 		 *
 		 */
-		namespace crypto {
+		namespace quic {
 			/**
-			 * @brief Полное определение непрозрачного контекста AEAD-защиты пакетов
-			 *
-			 * @details Держит оба режима AEAD набора: GCM для AES-128/256-GCM и ChaCha20-Poly1305.
-			 *          Активен один из них - по набору шифрования ключей направления. Режим запускается
-			 *          один раз на время жизни ключей, нонс каждого пакета ставится перезапуском
+			 * @brief Пространство имён слоя защиты пакетов QUIC
 			 *
 			 */
-			struct aead_t {
-				// Набор шифрования (определяет используемый режим AEAD)
-				suite_t suite;
-				// Блочный шифр AES с ключом AEAD (режим GCM держит на него указатель)
-				nts::cipher::Aes aes;
-				// Режим GCM (AES-128/256-GCM)
-				nts::cipher::Gcm gcm;
-				// Режим ChaCha20-Poly1305
-				nts::cipher::Chachapoly chacha;
-			};
-			/**
-			 * @brief Полное определение непрозрачного развёрнутого ключа защиты заголовка
-			 *
-			 * @details Держит блочный шифр AES с развёрнутым ключом защиты заголовка для наборов
-			 *          на основе AES. У ChaCha20 развёртки ключа нет - контекст не создаётся
-			 *
-			 */
-			struct mask_t {
-				// Блочный шифр AES с развёрнутым ключом защиты заголовка
-				nts::cipher::Aes aes;
+			namespace crypto {
+				/**
+				 * @brief Полное определение непрозрачного контекста AEAD-защиты пакетов
+				 *
+				 * @details Держит оба режима AEAD набора: GCM для AES-128/256-GCM и ChaCha20-Poly1305.
+				 *          Активен один из них - по набору шифрования ключей направления. Режим запускается
+				 *          один раз на время жизни ключей, нонс каждого пакета ставится перезапуском
+				 *
+				 */
+				struct aead_t {
+					// Набор шифрования (определяет используемый режим AEAD)
+					suite_t suite;
+					// Блочный шифр AES с ключом AEAD (режим GCM держит на него указатель)
+					nts::cipher::Aes aes;
+					// Режим GCM (AES-128/256-GCM)
+					nts::cipher::Gcm gcm;
+					// Режим ChaCha20-Poly1305
+					nts::cipher::Chachapoly chacha;
+				};
+				/**
+				 * @brief Полное определение непрозрачного развёрнутого ключа защиты заголовка
+				 *
+				 * @details Держит блочный шифр AES с развёрнутым ключом защиты заголовка для наборов
+				 *          на основе AES. У ChaCha20 развёртки ключа нет - контекст не создаётся
+				 *
+				 */
+				struct mask_t {
+					// Блочный шифр AES с развёрнутым ключом защиты заголовка
+					nts::cipher::Aes aes;
+				};
 			};
 		};
 	};
@@ -107,7 +113,7 @@ namespace {
 	/**
 	 * Используем пространство имён протокола QUIC
 	 */
-	using namespace awh::quic;
+	using namespace awh::proto::quic;
 
 	/**
 	 * @brief Соль вывода ключей Initial для QUIC v1 (RFC 9001 §5.2)
@@ -241,7 +247,7 @@ namespace {
 	 * @return       результат вычисления
 	 *
 	 */
-	static bool __awh_retry_tag__(const cid_t & odcid, string_view packet, uint8_t tag[proto::RETRY_TAG_SIZE]) noexcept {
+	static bool __awh_retry_tag__(const cid_t & odcid, string_view packet, uint8_t tag[RETRY_TAG_SIZE]) noexcept {
 		// Формируем псевдопакет Retry: октет длины ODCID, ODCID и пакет без тега
 		string pseudo;
 		// Резервируем память под псевдопакет
@@ -257,7 +263,7 @@ namespace {
 		// Режим GCM тега целостности
 		nts::cipher::Gcm gcm;
 		// Устанавливаем ключ Retry блочному шифру и запускаем режим
-		if(!aes.key(nts::view_t(RETRY_KEY, sizeof(RETRY_KEY))) || !gcm.start(nts::cipher::block_t(aes), nts::view_t(RETRY_NONCE, sizeof(RETRY_NONCE)), proto::RETRY_TAG_SIZE))
+		if(!aes.key(nts::view_t(RETRY_KEY, sizeof(RETRY_KEY))) || !gcm.start(nts::cipher::block_t(aes), nts::view_t(RETRY_NONCE, sizeof(RETRY_NONCE)), RETRY_TAG_SIZE))
 			// Вычисление невозможно
 			return false;
 		// Вычисляем тег целостности по пустой нагрузке с псевдопакетом в качестве связанных данных
@@ -285,7 +291,7 @@ namespace {
  * @brief Конструктор
  *
  */
-awh::quic::crypto::Keys::Keys() noexcept : suite(suite_t::AES_128_GCM_SHA256) {}
+awh::proto::quic::crypto::Keys::Keys() noexcept : suite(suite_t::AES_128_GCM_SHA256) {}
 /**
  * @brief Оператор копирующего присваивания
  *
@@ -293,7 +299,7 @@ awh::quic::crypto::Keys::Keys() noexcept : suite(suite_t::AES_128_GCM_SHA256) {}
  * @return     набор ключей текущего объекта
  *
  */
-awh::quic::crypto::Keys & awh::quic::crypto::Keys::operator = (const Keys & keys) noexcept {
+awh::proto::quic::crypto::Keys & awh::proto::quic::crypto::Keys::operator = (const Keys & keys) noexcept {
 	// Если присваивание выполняется не самому себе
 	if(this != &keys){
 		// Затираем прежний ключевой материал до его перезаписи
@@ -323,7 +329,7 @@ awh::quic::crypto::Keys & awh::quic::crypto::Keys::operator = (const Keys & keys
  * @return     набор ключей текущего объекта
  *
  */
-awh::quic::crypto::Keys & awh::quic::crypto::Keys::operator = (Keys && keys) noexcept {
+awh::proto::quic::crypto::Keys & awh::proto::quic::crypto::Keys::operator = (Keys && keys) noexcept {
 	// Если присваивание выполняется не самому себе
 	if(this != &keys){
 		// Затираем прежний ключевой материал до его перезаписи
@@ -350,7 +356,7 @@ awh::quic::crypto::Keys & awh::quic::crypto::Keys::operator = (Keys && keys) noe
  * @brief Деструктор
  *
  */
-awh::quic::crypto::Keys::~Keys() noexcept {
+awh::proto::quic::crypto::Keys::~Keys() noexcept {
 	// Затираем ключевой материал набора до освобождения его буферов
 	::__awh_wipe_keys__(* this);
 }
@@ -366,7 +372,7 @@ awh::quic::crypto::Keys::~Keys() noexcept {
  * @return       результат вывода
  *
  */
-bool awh::quic::crypto::hkdfExpandLabel(const suite_t suite, string_view secret, string_view label, const size_t length, string & output) noexcept {
+bool awh::proto::quic::crypto::hkdfExpandLabel(const suite_t suite, string_view secret, string_view label, const size_t length, string & output) noexcept {
 	// Выделяем память под выводимый материал
 	output.resize(length);
 	// Выводим ключевой материал HKDF-Expand-Label
@@ -385,7 +391,7 @@ bool awh::quic::crypto::hkdfExpandLabel(const suite_t suite, string_view secret,
  * @return     результат вывода
  *
  */
-bool awh::quic::crypto::derive(keys_t & keys) noexcept {
+bool awh::proto::quic::crypto::derive(keys_t & keys) noexcept {
 	// Длина ключа AEAD криптографического набора
 	const size_t length = ::__awh_key_size__(keys.suite);
 	// Сбрасываем кэш контекстов предыдущего ключевого материала
@@ -453,7 +459,7 @@ bool awh::quic::crypto::derive(keys_t & keys) noexcept {
  * @return       результат вывода
  *
  */
-bool awh::quic::crypto::initial(const cid_t & dcid, keys_t & client, keys_t & server) noexcept {
+bool awh::proto::quic::crypto::initial(const cid_t & dcid, keys_t & client, keys_t & server) noexcept {
 	// Общий секрет Initial (размер выхода SHA-256)
 	uint8_t secret[32];
 	// Извлекаем общий секрет HKDF-Extract с солью QUIC v1
@@ -485,7 +491,7 @@ bool awh::quic::crypto::initial(const cid_t & dcid, keys_t & client, keys_t & se
  * @return        результат обновления
  *
  */
-bool awh::quic::crypto::update(const keys_t & current, keys_t & next) noexcept {
+bool awh::proto::quic::crypto::update(const keys_t & current, keys_t & next) noexcept {
 	// Криптографический набор не меняется
 	next.suite = current.suite;
 	// Длина секрета соответствует размеру выхода хеш-функции набора
@@ -514,7 +520,7 @@ bool awh::quic::crypto::update(const keys_t & current, keys_t & next) noexcept {
  * @return       результат вычисления
  *
  */
-bool awh::quic::crypto::hpMask(const keys_t & keys, const uint8_t sample[HP_SAMPLE_SIZE], uint8_t mask[HP_MASK_SIZE]) noexcept {
+bool awh::proto::quic::crypto::hpMask(const keys_t & keys, const uint8_t sample[HP_SAMPLE_SIZE], uint8_t mask[HP_MASK_SIZE]) noexcept {
 	// Если набор использует ChaCha20 (RFC 9001 §5.4.4)
 	if(keys.suite == suite_t::CHACHA20_POLY1305_SHA256){
 		// Счётчик ChaCha20 - первые четыре октета выборки в порядке little-endian
@@ -557,7 +563,7 @@ bool awh::quic::crypto::hpMask(const keys_t & keys, const uint8_t sample[HP_SAMP
  * @return        результат защиты
  *
  */
-bool awh::quic::crypto::seal(string & output, const keys_t & keys, const uint64_t pn, string_view header, string_view payload) noexcept {
+bool awh::proto::quic::crypto::seal(string & output, const keys_t & keys, const uint64_t pn, string_view header, string_view payload) noexcept {
 	// Если заголовок пуст либо AEAD-контекст не подготовлен выводом ключей
 	if(header.empty() || !keys.aead || (keys.iv.size() < 12))
 		// Защита невозможна
@@ -574,7 +580,7 @@ bool awh::quic::crypto::seal(string & output, const keys_t & keys, const uint64_
 	 * Если выборка защиты заголовка выходит за пределы собираемого пакета (RFC 9001 §5.4.2):
 	 * нагрузка обязана содержать не менее 4 - pnSize октетов сверх тега AEAD
 	 */
-	if((pnOffset + proto::MAX_PKT_NUM_SIZE + HP_SAMPLE_SIZE) > (header.size() + payload.size() + AEAD_TAG_SIZE))
+	if((pnOffset + MAX_PKT_NUM_SIZE + HP_SAMPLE_SIZE) > (header.size() + payload.size() + AEAD_TAG_SIZE))
 		// Защита невозможна
 		return false;
 	// Нонс AEAD-шифрования
@@ -605,7 +611,7 @@ bool awh::quic::crypto::seal(string & output, const keys_t & keys, const uint64_
 		return false;
 	}
 	// Выборка защищённой нагрузки для защиты заголовка (RFC 9001 §5.4.2)
-	const uint8_t * sample = reinterpret_cast <const uint8_t *> (output.data() + start + pnOffset + proto::MAX_PKT_NUM_SIZE);
+	const uint8_t * sample = reinterpret_cast <const uint8_t *> (output.data() + start + pnOffset + MAX_PKT_NUM_SIZE);
 	// Маска защиты заголовка
 	uint8_t mask[HP_MASK_SIZE];
 	// Вычисляем маску защиты заголовка
@@ -644,7 +650,7 @@ bool awh::quic::crypto::seal(string & output, const keys_t & keys, const uint64_
  * @return          результат снятия защиты (OK/ERROR)
  *
  */
-awh::quic::status_t awh::quic::crypto::open(uint8_t * packet, const size_t size, const size_t pnOffset, const uint64_t largestPn, const keys_t & keys, uint64_t & pn, string & output, error_t & error) noexcept {
+awh::proto::quic::status_t awh::proto::quic::crypto::open(uint8_t * packet, const size_t size, const size_t pnOffset, const uint64_t largestPn, const keys_t & keys, uint64_t & pn, string & output, error_t & error) noexcept {
 	// Устанавливаем код ошибки транспорта на случай неудачи снятия защиты
 	error = static_cast <error_t> (static_cast <uint64_t> (error_t::CRYPTO_ERROR));
 	// Если AEAD-контекст не подготовлен выводом ключей
@@ -652,11 +658,11 @@ awh::quic::status_t awh::quic::crypto::open(uint8_t * packet, const size_t size,
 		// Снятие защиты невозможно
 		return status_t::ERROR;
 	// Если выборка защиты заголовка не помещается в пакет (сравнение без сложения - защита от переполнения pnOffset)
-	if((pnOffset > size) || ((size - pnOffset) < (proto::MAX_PKT_NUM_SIZE + HP_SAMPLE_SIZE)))
+	if((pnOffset > size) || ((size - pnOffset) < (MAX_PKT_NUM_SIZE + HP_SAMPLE_SIZE)))
 		// Снятие защиты невозможно
 		return status_t::ERROR;
 	// Выборка защищённой нагрузки для защиты заголовка (RFC 9001 §5.4.2)
-	const uint8_t * sample = (packet + pnOffset + proto::MAX_PKT_NUM_SIZE);
+	const uint8_t * sample = (packet + pnOffset + MAX_PKT_NUM_SIZE);
 	// Маска защиты заголовка
 	uint8_t mask[HP_MASK_SIZE];
 	// Вычисляем маску защиты заголовка
@@ -736,7 +742,7 @@ awh::quic::status_t awh::quic::crypto::open(uint8_t * packet, const size_t size,
  * @return       результат вычисления
  *
  */
-bool awh::quic::crypto::retryTag(const cid_t & odcid, string_view packet, uint8_t tag[proto::RETRY_TAG_SIZE]) noexcept {
+bool awh::proto::quic::crypto::retryTag(const cid_t & odcid, string_view packet, uint8_t tag[RETRY_TAG_SIZE]) noexcept {
 	// Вычисляем тег целостности по псевдопакету
 	return ::__awh_retry_tag__(odcid, packet, tag);
 }
@@ -748,20 +754,20 @@ bool awh::quic::crypto::retryTag(const cid_t & odcid, string_view packet, uint8_
  * @return       результат проверки (true - тег целостности корректен)
  *
  */
-bool awh::quic::crypto::retryVerify(const cid_t & odcid, string_view packet) noexcept {
+bool awh::proto::quic::crypto::retryVerify(const cid_t & odcid, string_view packet) noexcept {
 	// Если пакет не содержит даже тега целостности
-	if(packet.size() <= proto::RETRY_TAG_SIZE)
+	if(packet.size() <= RETRY_TAG_SIZE)
 		// Проверка невозможна
 		return false;
 	// Ожидаемый тег целостности
-	uint8_t expected[proto::RETRY_TAG_SIZE];
+	uint8_t expected[RETRY_TAG_SIZE];
 	// Вычисляем тег целостности по пакету без тега
-	if(!::__awh_retry_tag__(odcid, packet.substr(0, packet.size() - proto::RETRY_TAG_SIZE), expected))
+	if(!::__awh_retry_tag__(odcid, packet.substr(0, packet.size() - RETRY_TAG_SIZE), expected))
 		// Проверка невозможна
 		return false;
 	// Сравниваем теги целостности за постоянное время
 	return nts::message::compare(
-		nts::view_t(expected, proto::RETRY_TAG_SIZE),
-		nts::view_t(reinterpret_cast <const uint8_t *> (packet.data() + (packet.size() - proto::RETRY_TAG_SIZE)), proto::RETRY_TAG_SIZE)
+		nts::view_t(expected, RETRY_TAG_SIZE),
+		nts::view_t(reinterpret_cast <const uint8_t *> (packet.data() + (packet.size() - RETRY_TAG_SIZE)), RETRY_TAG_SIZE)
 	);
 }

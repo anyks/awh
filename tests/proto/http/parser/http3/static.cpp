@@ -436,13 +436,13 @@ TEST_F(ParserHttp3Fixture, FrameSettingsDuplicate){
 	// Собираемая нагрузка кадра параметров
 	std::string payload;
 	// Записываем идентификатор первого параметра
-	quic::varint::write(payload, static_cast <uint64_t> (setting_t::QPACK_MAX_TABLE_CAPACITY));
+	awh::proto::quic::varint::write(payload, static_cast <uint64_t> (setting_t::QPACK_MAX_TABLE_CAPACITY));
 	// Записываем значение первого параметра
-	quic::varint::write(payload, 4096);
+	awh::proto::quic::varint::write(payload, 4096);
 	// Записываем идентификатор второго параметра
-	quic::varint::write(payload, static_cast <uint64_t> (setting_t::QPACK_BLOCKED_STREAMS));
+	awh::proto::quic::varint::write(payload, static_cast <uint64_t> (setting_t::QPACK_BLOCKED_STREAMS));
 	// Записываем значение второго параметра
-	quic::varint::write(payload, 16);
+	awh::proto::quic::varint::write(payload, 16);
 	// Набор параметров обязан разбираться
 	ASSERT_EQ(frame::parser::settings(reinterpret_cast <const uint8_t *> (payload.data()), payload.size(), items, error), status_t::OK);
 	// Количество разобранных параметров обязано совпасть
@@ -451,9 +451,9 @@ TEST_F(ParserHttp3Fixture, FrameSettingsDuplicate){
 	 * Повторное объявление параметра - ошибка уровня соединения
 	 * (RFC 9114 §7.2.4.1)
 	 */
-	quic::varint::write(payload, static_cast <uint64_t> (setting_t::QPACK_MAX_TABLE_CAPACITY));
+	awh::proto::quic::varint::write(payload, static_cast <uint64_t> (setting_t::QPACK_MAX_TABLE_CAPACITY));
 	// Записываем значение повторного параметра
-	quic::varint::write(payload, 8192);
+	awh::proto::quic::varint::write(payload, 8192);
 	// Набор с повторным параметром разбираться не должен
 	ASSERT_EQ(frame::parser::settings(reinterpret_cast <const uint8_t *> (payload.data()), payload.size(), items, error), status_t::ERROR);
 	// Код ошибки обязан указывать на недопустимое содержимое кадра параметров
@@ -470,18 +470,18 @@ TEST_F(ParserHttp3Fixture, FrameSettingsDuplicate){
 	 */
 	for(uint64_t id = 64; id < (64 + 4 * frame::SETTINGS_LOOKUP_THRESHOLD); id++){
 		// Записываем идентификатор очередного параметра
-		quic::varint::write(wide, id);
+		awh::proto::quic::varint::write(wide, id);
 		// Записываем значение очередного параметра
-		quic::varint::write(wide, 1);
+		awh::proto::quic::varint::write(wide, 1);
 	}
 	// Набор различных параметров обязан разбираться
 	ASSERT_EQ(frame::parser::settings(reinterpret_cast <const uint8_t *> (wide.data()), wide.size(), items, error), status_t::OK);
 	// Количество разобранных параметров обязано совпасть
 	ASSERT_EQ(items.size(), (4 * frame::SETTINGS_LOOKUP_THRESHOLD));
 	// Повторяем самый первый идентификатор набора - тот, что лёг ещё до порога
-	quic::varint::write(wide, 64);
+	awh::proto::quic::varint::write(wide, 64);
 	// Записываем значение повторного параметра
-	quic::varint::write(wide, 2);
+	awh::proto::quic::varint::write(wide, 2);
 	// Набор с повторным параметром разбираться не должен
 	ASSERT_EQ(frame::parser::settings(reinterpret_cast <const uint8_t *> (wide.data()), wide.size(), items, error), status_t::ERROR);
 	// Код ошибки обязан указывать на недопустимое содержимое кадра параметров
@@ -493,7 +493,7 @@ TEST_F(ParserHttp3Fixture, FrameSettingsDuplicate){
 	// Собираем нагрузку из одного идентификатора без значения
 	std::string truncated;
 	// Записываем идентификатор параметра без его значения
-	quic::varint::write(truncated, static_cast <uint64_t> (setting_t::QPACK_MAX_TABLE_CAPACITY));
+	awh::proto::quic::varint::write(truncated, static_cast <uint64_t> (setting_t::QPACK_MAX_TABLE_CAPACITY));
 	// Оборванный набор параметров разбираться не должен
 	ASSERT_EQ(frame::parser::settings(reinterpret_cast <const uint8_t *> (truncated.data()), truncated.size(), items, error), status_t::ERROR);
 	// Код ошибки обязан указывать на нарушение требований к нагрузке кадра
@@ -525,7 +525,7 @@ TEST_F(ParserHttp3Fixture, ConnectionHandshake){
 	// Ошибок уровня соединения на стороне сервера быть не должно
 	ASSERT_TRUE(server.events.errors.empty());
 	// Ёмкость таблицы QPACK пира обязана быть принята
-	ASSERT_EQ(server.parser->remoteSettings().qpackMaxTableCapacity, proto::QPACK_TABLE_CAPACITY);
+	ASSERT_EQ(server.parser->remoteSettings().qpackMaxTableCapacity, h3::proto::QPACK_TABLE_CAPACITY);
 }
 /**
  * @brief Проверка сквозного обмена запросом и ответом
@@ -1207,9 +1207,9 @@ TEST_F(ParserHttp3Fixture, RetiredSettingRejected){
 	// Собираем нагрузку кадра параметров с изъятым параметром
 	std::string payload;
 	// Записываем идентификатор параметра ENABLE_PUSH из HTTP/2
-	quic::varint::write(payload, 0x02);
+	awh::proto::quic::varint::write(payload, 0x02);
 	// Записываем значение изъятого параметра
-	quic::varint::write(payload, 1);
+	awh::proto::quic::varint::write(payload, 1);
 	// Собираем управляющий поток
 	std::string stream = ::unistream(static_cast <uint64_t> (unistream_t::CONTROL));
 	// Дописываем заголовок кадра параметров
@@ -1233,7 +1233,7 @@ TEST_F(ParserHttp3Fixture, UnknownUnidirectionalStream){
 	// Подготавливаем сторону сервера
 	this->setup(server, direct_t::REQUEST);
 	// Собираем однонаправленный поток зарезервированного типа
-	std::string stream = ::unistream(proto::GREASE_BASE);
+	std::string stream = ::unistream(h3::proto::GREASE_BASE);
 	// Дописываем произвольное содержимое потока
 	stream.append("произвольное содержимое");
 	/**
@@ -1726,7 +1726,7 @@ TEST_F(ParserHttp3Fixture, CancelledPushStreamAborted){
 	// Собираем поток push с идентификатором отменённого обещания
 	std::string stream = ::unistream(static_cast <uint64_t> (unistream_t::PUSH));
 	// Дописываем идентификатор обещанного push
-	quic::varint::write(stream, 0);
+	awh::proto::quic::varint::write(stream, 0);
 	// Дописываем кадр секции полей ответа
 	frame::serialize::headers(stream, std::string(1, '\x00') + std::string(1, '\x00') + std::string(1, '\xD9'));
 	// Подаём поток отменённого push
@@ -1975,7 +1975,7 @@ TEST_F(ParserHttp3Fixture, DuplicatePushStreamRejected){
 	// Собираем заголовок потока push с идентификатором обещания
 	std::string stream = ::unistream(static_cast <uint64_t> (unistream_t::PUSH));
 	// Дописываем идентификатор обещанного push
-	quic::varint::write(stream, 0);
+	awh::proto::quic::varint::write(stream, 0);
 	// Первый поток обещания обязан приниматься
 	ASSERT_EQ(this->feed(client, 7, stream), status_t::OK);
 	// Соединение обязано остаться живым
@@ -2018,13 +2018,13 @@ TEST_F(ParserHttp3Fixture, PushStreamsCountedInStreamLimit){
 	// Собираем заголовок первого потока push
 	std::string first = ::unistream(static_cast <uint64_t> (unistream_t::PUSH));
 	// Дописываем идентификатор первого обещанного push
-	quic::varint::write(first, 0);
+	awh::proto::quic::varint::write(first, 0);
 	// Первый поток обещания обязан приниматься
 	ASSERT_EQ(this->feed(client, 7, first), status_t::OK);
 	// Собираем заголовок второго потока push
 	std::string second = ::unistream(static_cast <uint64_t> (unistream_t::PUSH));
 	// Дописываем идентификатор второго обещанного push
-	quic::varint::write(second, 1);
+	awh::proto::quic::varint::write(second, 1);
 	// Подаём второй поток обещания
 	ASSERT_EQ(this->feed(client, 11, second), status_t::OK);
 	// Соединение обязано остаться живым: это причина отвергнуть один поток
@@ -2149,7 +2149,7 @@ TEST_F(ParserHttp3Fixture, RepeatedPushPromiseSectionMismatch){
 	// Буфер нагрузки кадра обещания
 	std::string payload;
 	// Дописываем идентификатор обещанного push
-	quic::varint::write(payload, 0);
+	awh::proto::quic::varint::write(payload, 0);
 	// Дописываем секцию полей обещанного запроса
 	payload.append(section);
 	// Буфер потока запроса клиента
@@ -2180,7 +2180,7 @@ TEST_F(ParserHttp3Fixture, RepeatedPushPromiseSectionMismatch){
 	// Буфер нагрузки расходящегося обещания
 	std::string mismatch;
 	// Дописываем тот же идентификатор обещанного push
-	quic::varint::write(mismatch, 0);
+	awh::proto::quic::varint::write(mismatch, 0);
 	// Дописываем расходящуюся секцию полей
 	mismatch.append(other);
 	// Буфер потока запроса с расходящимся обещанием
@@ -2256,7 +2256,7 @@ TEST_F(ParserHttp3Fixture, PushPromiseSectionValidatedAsRequest){
 		// Буфер нагрузки кадра обещания
 		std::string payload;
 		// Дописываем идентификатор обещанного push
-		quic::varint::write(payload, 0);
+		awh::proto::quic::varint::write(payload, 0);
 		// Дописываем секцию полей обещания
 		payload.append(section);
 		// Буфер потока запроса клиента
@@ -2448,7 +2448,7 @@ TEST_F(ParserHttp3Fixture, PushStreamAfterLocalGoaway){
 	// Собираем поток push с отвергаемым идентификатором обещания
 	std::string stream = ::unistream(static_cast <uint64_t> (unistream_t::PUSH));
 	// Дописываем идентификатор обещанного push
-	quic::varint::write(stream, 0);
+	awh::proto::quic::varint::write(stream, 0);
 	// Дописываем кадр секции полей ответа
 	frame::serialize::headers(stream, std::string(1, '\x00') + std::string(1, '\x00') + std::string(1, '\xD9'));
 	// Подаём поток отвергаемого push

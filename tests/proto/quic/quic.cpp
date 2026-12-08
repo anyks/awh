@@ -158,9 +158,9 @@ std::string QuicFixture::hex(const std::string & data) const noexcept {
  * @return     сформированный идентификатор соединения
  *
  */
-awh::quic::cid_t QuicFixture::makeCid(const std::string & data) const noexcept {
+awh::proto::quic::cid_t QuicFixture::makeCid(const std::string & data) const noexcept {
 	// Результирующий идентификатор соединения
-	awh::quic::cid_t result;
+	awh::proto::quic::cid_t result;
 	// Устанавливаем длину идентификатора соединения
 	result.size = data.size();
 	// Если буфер не пустой
@@ -265,9 +265,9 @@ namespace {
  * @return         идентификатор шаблона контекста безопасности
  *
  */
-awh::tls::coder::id_t QuicSecurity::context(const awh::quic::endpoint_t endpoint) const noexcept {
+awh::tls::coder::id_t QuicSecurity::context(const awh::proto::quic::endpoint_t endpoint) const noexcept {
 	// Выводим шаблон контекста безопасности запрошенной роли
-	return ((endpoint == awh::quic::endpoint_t::CLIENT) ? this->_client : this->_server);
+	return ((endpoint == awh::proto::quic::endpoint_t::CLIENT) ? this->_client : this->_server);
 }
 /**
  * @brief Метод создания отдельного шаблона контекста безопасности
@@ -278,9 +278,9 @@ awh::tls::coder::id_t QuicSecurity::context(const awh::quic::endpoint_t endpoint
  * @return          идентификатор созданного шаблона контекста безопасности
  *
  */
-awh::tls::coder::id_t QuicSecurity::make(const awh::quic::endpoint_t endpoint, const std::vector <awh::tls::coder::alpn_t> & protocols, const bool validate) noexcept {
+awh::tls::coder::id_t QuicSecurity::make(const awh::proto::quic::endpoint_t endpoint, const std::vector <awh::tls::coder::alpn_t> & protocols, const bool validate) noexcept {
 	// Определяем роль узла кодера
-	const awh::event::node_t node = ((endpoint == awh::quic::endpoint_t::CLIENT) ? awh::event::node_t::CLIENT : awh::event::node_t::SERVER);
+	const awh::event::node_t node = ((endpoint == awh::proto::quic::endpoint_t::CLIENT) ? awh::event::node_t::CLIENT : awh::event::node_t::SERVER);
 	// Создаём шаблон контекста безопасности протокола QUIC
 	const awh::tls::coder::id_t result = awh::tls::coder::context(node, awh::event::protocol_t::QUIC);
 	// Если шаблон контекста безопасности не создан
@@ -290,7 +290,7 @@ awh::tls::coder::id_t QuicSecurity::make(const awh::quic::endpoint_t endpoint, c
 	// Устанавливаем список поддерживаемых ALPN-протоколов
 	awh::tls::coder::alpn(result, protocols);
 	// Если эндпоинт является сервером
-	if(endpoint == awh::quic::endpoint_t::SERVER){
+	if(endpoint == awh::proto::quic::endpoint_t::SERVER){
 		// Устанавливаем сертификат тестового узла
 		awh::tls::coder::certificate(result, this->_certificate);
 		// Устанавливаем приватный ключ тестового узла
@@ -339,9 +339,9 @@ QuicSecurity::QuicSecurity() noexcept :
 		// Выходим из конструктора - контексты останутся несозданными
 		return;
 	// Создаём шаблон контекста безопасности клиента
-	this->_client = this->make(awh::quic::endpoint_t::CLIENT, {awh::tls::coder::alpn_t{0, "h3"}});
+	this->_client = this->make(awh::proto::quic::endpoint_t::CLIENT, {awh::tls::coder::alpn_t{0, "h3"}});
 	// Создаём шаблон контекста безопасности сервера
-	this->_server = this->make(awh::quic::endpoint_t::SERVER, {awh::tls::coder::alpn_t{0, "h3"}});
+	this->_server = this->make(awh::proto::quic::endpoint_t::SERVER, {awh::tls::coder::alpn_t{0, "h3"}});
 }
 /**
  * @brief Деструктор

@@ -37,7 +37,7 @@ using namespace std;
  * @return      размер в октетах (1/2/4/8) или 0, если число превышает 2^62-1
  *
  */
-size_t awh::quic::varint::size(const uint64_t value) noexcept {
+size_t awh::proto::quic::varint::size(const uint64_t value) noexcept {
 	// Если число помещается в 6 бит
 	if(value < 0x40)
 		// Кодирование одним октетом
@@ -51,7 +51,7 @@ size_t awh::quic::varint::size(const uint64_t value) noexcept {
 		// Кодирование четырьмя октетами
 		return 4;
 	// Если число помещается в 62 бита
-	if(value <= proto::VARINT_MAX)
+	if(value <= VARINT_MAX)
 		// Кодирование восемью октетами
 		return 8;
 	// Число не представимо целым числом переменной длины
@@ -64,7 +64,7 @@ size_t awh::quic::varint::size(const uint64_t value) noexcept {
  * @return      размер числа в октетах (1/2/4/8)
  *
  */
-size_t awh::quic::varint::sizeAt(const uint8_t first) noexcept {
+size_t awh::proto::quic::varint::sizeAt(const uint8_t first) noexcept {
 	// Два старших бита первого октета кодируют логарифм длины числа
 	return (static_cast <size_t> (1) << (first >> 6));
 }
@@ -77,7 +77,7 @@ size_t awh::quic::varint::sizeAt(const uint8_t first) noexcept {
  * @return      количество прочитанных октетов или 0, если данных недостаточно
  *
  */
-size_t awh::quic::varint::read(const uint8_t * data, const size_t size, uint64_t & value) noexcept {
+size_t awh::proto::quic::varint::read(const uint8_t * data, const size_t size, uint64_t & value) noexcept {
 	// Если в буфере нет даже первого октета
 	if(size < 1)
 		// Данных недостаточно
@@ -107,7 +107,7 @@ size_t awh::quic::varint::read(const uint8_t * data, const size_t size, uint64_t
  * @return       количество записанных октетов или 0, если число превышает 2^62-1
  *
  */
-size_t awh::quic::varint::write(string & output, const uint64_t value) noexcept {
+size_t awh::proto::quic::varint::write(string & output, const uint64_t value) noexcept {
 	// Определяем минимальный размер кодирования числа
 	const size_t count = size(value);
 	// Если число не представимо целым числом переменной длины

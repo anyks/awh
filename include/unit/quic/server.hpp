@@ -347,7 +347,7 @@ namespace awh {
 						string datagram;
 					public:
 						// Объект соединения QUIC
-						unique_ptr <quic::connection_t> connection;
+						unique_ptr <awh::proto::quic::connection_t> connection;
 					public:
 						/**
 						 * \~russian
@@ -549,7 +549,7 @@ namespace awh {
 				string _handoverKey;
 			private:
 				// Локальные транспортные параметры соединений
-				quic::params::params_t _params;
+				awh::proto::quic::params::params_t _params;
 			private:
 				/**
 				 * \~russian
@@ -1229,7 +1229,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void endpoint(const event::id_t oid, quic::connection_t * connection) const noexcept;
+				void endpoint(const event::id_t oid, awh::proto::quic::connection_t * connection) const noexcept;
 			private:
 				/**
 				 * \~russian
@@ -1916,7 +1916,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void params(const quic::params::params_t & params) noexcept;
+				void params(const awh::proto::quic::params::params_t & params) noexcept;
 			public:
 				/**
 				 * \~russian
@@ -2281,7 +2281,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void dataSource(const event::id_t oid, const uint64_t sid, quic::connection_t::data_source_callback_t source) noexcept;
+				void dataSource(const event::id_t oid, const uint64_t sid, awh::proto::quic::connection_t::data_source_callback_t source) noexcept;
 			public:
 				/**
 				 * \~russian

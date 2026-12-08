@@ -91,7 +91,7 @@ __AWH_PACK_END__
 awh::unit::QuicServer::Session::Session() noexcept :
  handed(false), connected(false), dest(0),
  marking(event::ecn_t::NOT_ECT),
- tunnel(quic::connection_t::INVALID_STREAM),
+ tunnel(awh::proto::quic::connection_t::INVALID_STREAM),
  carried{""}, datagram{""}, connection(nullptr) {}
 
 /**
@@ -331,7 +331,7 @@ void awh::unit::QuicServer::erase(const event::id_t oid) noexcept {
 	// Признак оповещения приложения об установленном соединении
 	const bool connected = i->second.connected;
 	// Код ошибки завершения соединения для оповещения приложения
-	const quic::error_t error = (connected ? i->second.connection->error() : quic::error_t::NO_ERROR);
+	const awh::proto::quic::error_t error = (connected ? i->second.connection->error() : awh::proto::quic::error_t::NO_ERROR);
 	/**
 	 * Удаляем сессию из карты ДО функции обратного вызова "close": приложение вправе
 	 * реентрантно из неё вызвать destroy(oid) на этой же сессии, а раннее удаление
@@ -341,7 +341,7 @@ void awh::unit::QuicServer::erase(const event::id_t oid) noexcept {
 	// Если приложение было оповещено об установленном соединении
 	if(connected)
 		// Выполняем функцию обратного вызова о завершённом соединении
-		this->_callback.call <void (const event::id_t, const quic::error_t)> ("close", oid, error);
+		this->_callback.call <void (const event::id_t, const awh::proto::quic::error_t)> ("close", oid, error);
 	/**
 	 * @brief Снимаем маршруты завершённого соединения
 	 *
@@ -450,7 +450,7 @@ void awh::unit::QuicServer::process(const event::id_t oid) noexcept {
 			// Собранные данные потока приложения
 			string data = "";
 			// Если выдача собранных данных потока не выполнена
-			if(i->second.connection->receive(sid, data, fin) != quic::status_t::OK)
+			if(i->second.connection->receive(sid, data, fin) != awh::proto::quic::status_t::OK)
 				// Пропускаем поток с ошибкой выдачи
 				continue;
 			// Если данные получены либо поток завершён
@@ -1357,8 +1357,8 @@ void awh::unit::QuicServer::accept([[maybe_unused]] const event::id_t eid, const
 	// Получаем созданную сессию соединения
 	session_t & session = ret.first->second;
 	// Создаём соединение QUIC на шаблоне контекста безопасности
-	session.connection = make_unique <quic::connection_t> (
-		quic::endpoint_t::SERVER, this->_ctx
+	session.connection = make_unique <awh::proto::quic::connection_t> (
+		awh::proto::quic::endpoint_t::SERVER, this->_ctx
 	);
 	// Устанавливаем локальные транспортные параметры соединения
 	session.connection->params(this->_params);
@@ -1427,7 +1427,7 @@ void awh::unit::QuicServer::tick([[maybe_unused]] const event::id_t eid, const e
 			this->flush(item.first, item.second);
 		}
 		// Если соединение завершено
-		if(item.second.connection->state() == quic::connection_t::state_t::DRAINING)
+		if(item.second.connection->state() == awh::proto::quic::connection_t::state_t::DRAINING)
 			// Запоминаем сессию с завершённым соединением
 			completed.push_back(item.first);
 	}
@@ -1543,7 +1543,7 @@ void awh::unit::QuicServer::read(const event::id_t oid, const uint8_t * data, co
 	// Синхронизируем маршрутизацию по идентификаторам соединения
 	this->reroute(oid, * session);
 	// Если соединение установлено и приложение об этом ещё не оповещено
-	if(!session->connected && (session->connection->state() == quic::connection_t::state_t::CONNECTED)){
+	if(!session->connected && (session->connection->state() == awh::proto::quic::connection_t::state_t::CONNECTED)){
 		// Устанавливаем флаг оповещения приложения об установленном соединении
 		session->connected = true;
 		// Выполняем функцию обратного вызова об установленном соединении
@@ -1578,7 +1578,7 @@ void awh::unit::QuicServer::read(const event::id_t oid, const uint8_t * data, co
 	 * состояния и снимаем сессию - иначе удалённый узел будет слать датаграммы
 	 * до самого таймаута простоя (RFC 9000 §10.3)
 	 */
-	if(!sent && (session->connection->state() == quic::connection_t::state_t::NONE)){
+	if(!sent && (session->connection->state() == awh::proto::quic::connection_t::state_t::NONE)){
 		// Отправляем сброс без сохранения состояния
 		this->drop(oid, data, size);
 		// Выполняем завершение сессии соединения
@@ -1587,7 +1587,7 @@ void awh::unit::QuicServer::read(const event::id_t oid, const uint8_t * data, co
 		return;
 	}
 	// Если удалённый эндпоинт завершил соединение
-	if(session->connection->state() == quic::connection_t::state_t::DRAINING)
+	if(session->connection->state() == awh::proto::quic::connection_t::state_t::DRAINING)
 		// Выполняем завершение сессии соединения
 		this->erase(oid);
 }
@@ -1618,9 +1618,9 @@ void awh::unit::QuicServer::forward(const event::id_t dest, string_view data) no
  */
 void awh::unit::QuicServer::reroute(const event::id_t oid, session_t & session) noexcept {
 	// Идентификаторы, введённые в обращение
-	vector <quic::cid_t> added;
+	vector <awh::proto::quic::cid_t> added;
 	// Идентификаторы, выведенные из обращения
-	vector <quic::cid_t> removed;
+	vector <awh::proto::quic::cid_t> removed;
 	// Извлекаем изменения набора идентификаторов соединения
 	session.connection->issued(added, removed);
 	/**
@@ -1932,7 +1932,7 @@ void awh::unit::QuicServer::error(const pid_t pid, const event::error_t error, c
  * @param connection соединение, которому устанавливается адрес эндпоинта
  *
  */
-void awh::unit::QuicServer::endpoint(const event::id_t oid, quic::connection_t * connection) const noexcept {
+void awh::unit::QuicServer::endpoint(const event::id_t oid, awh::proto::quic::connection_t * connection) const noexcept {
 	// Структура сетевого адреса удалённого эндпоинта сессии
 	unique_ptr <net::addr_t> addr = nullptr;
 	// Порт удалённого эндпоинта сессии
@@ -1976,11 +1976,11 @@ bool awh::unit::QuicServer::inject(const event::id_t oid, const uint8_t * data, 
 		// Возвращаем значение по умолчанию
 		return false;
 	// Если туннельный поток входящих объединённых данных ещё не открыт
-	if(i->second.tunnel == quic::connection_t::INVALID_STREAM)
+	if(i->second.tunnel == awh::proto::quic::connection_t::INVALID_STREAM)
 		// Открываем двунаправленный туннельный поток приложения (RFC 9000 §2.1)
 		i->second.tunnel = i->second.connection->open(false);
 	// Если туннельный поток открыть не удалось
-	if(i->second.tunnel == quic::connection_t::INVALID_STREAM)
+	if(i->second.tunnel == awh::proto::quic::connection_t::INVALID_STREAM)
 		// Возвращаем значение по умолчанию
 		return false;
 	// Если постановка байт в очередь отправки туннельного потока не выполнена
@@ -2005,13 +2005,13 @@ bool awh::unit::QuicServer::drop(const event::id_t oid, const uint8_t * data, co
 	// Ключ маршрутизации вызвавшей сброс датаграммы
 	net::origin_key_t key;
 	// Если идентификатор соединения получателя извлечь не удалось
-	if(!quic::route(data, size, quic::connection_t::LOCAL_CID_SIZE, key))
+	if(!awh::proto::quic::route(data, size, awh::proto::quic::connection_t::LOCAL_CID_SIZE, key))
 		// Выводим отрицательный результат
 		return false;
 	// Идентификатор соединения получателя вызвавшей сброс датаграммы
-	quic::cid_t cid;
+	awh::proto::quic::cid_t cid;
 	// Если размер извлечённого идентификатора превышает предел QUIC
-	if(key.size > quic::proto::MAX_CID_SIZE)
+	if(key.size > awh::proto::quic::MAX_CID_SIZE)
 		// Выводим отрицательный результат
 		return false;
 	// Устанавливаем длину идентификатора соединения получателя
@@ -2021,7 +2021,7 @@ bool awh::unit::QuicServer::drop(const event::id_t oid, const uint8_t * data, co
 	// Буфер пакета сброса без сохранения состояния
 	string reset = "";
 	// Если сборка пакета сброса не выполнена
-	if(!quic::reset(reset, this->_resetKey, cid, size))
+	if(!awh::proto::quic::reset(reset, this->_resetKey, cid, size))
 		// Выводим отрицательный результат
 		return false;
 	// Если отправка пакета сброса удалённому эндпоинту не выполнена
@@ -2084,7 +2084,7 @@ void awh::unit::QuicServer::mark(const event::id_t oid, session_t & session, con
  */
 bool awh::unit::QuicServer::origin([[maybe_unused]] const event::id_t eid, const uint8_t * data, const size_t size, net::origin_key_t & key) noexcept {
 	// Если идентификатор соединения получателя из датаграммы не извлечён
-	if(!quic::route(data, size, quic::connection_t::LOCAL_CID_SIZE, key))
+	if(!awh::proto::quic::route(data, size, awh::proto::quic::connection_t::LOCAL_CID_SIZE, key))
 		// Выводим отрицательный результат: датаграмма протоколу не принадлежит
 		return false;
 	/**
@@ -2746,7 +2746,7 @@ awh::event::family_t awh::unit::QuicServer::family(const event::id_t eid) const 
  * @param params локальные транспортные параметры
  *
  */
-void awh::unit::QuicServer::params(const quic::params::params_t & params) noexcept {
+void awh::unit::QuicServer::params(const awh::proto::quic::params::params_t & params) noexcept {
 	// Устанавливаем локальные транспортные параметры соединений
 	this->_params = params;
 }
@@ -3010,7 +3010,7 @@ size_t awh::unit::QuicServer::send(const event::id_t eid, const void * buffer, c
 	// Открываем двунаправленный поток приложения по умолчанию (RFC 9000 §2.1)
 	const uint64_t sid = i->second.connection->open(false);
 	// Если поток приложения не открыт
-	if(sid == quic::connection_t::INVALID_STREAM)
+	if(sid == awh::proto::quic::connection_t::INVALID_STREAM)
 		// Возвращаем значение по умолчанию
 		return 0;
 	// Возвращаем число поставленных в очередь отправки байт (частичный приём)
@@ -3068,7 +3068,7 @@ void awh::unit::QuicServer::sendWaterMarks(const event::id_t oid, const size_t h
  * @param source pull-источник данных тела потока
  *
  */
-void awh::unit::QuicServer::dataSource(const event::id_t oid, const uint64_t sid, quic::connection_t::data_source_callback_t source) noexcept {
+void awh::unit::QuicServer::dataSource(const event::id_t oid, const uint64_t sid, awh::proto::quic::connection_t::data_source_callback_t source) noexcept {
 	// Выполняем поиск сессии соединения
 	auto i = this->_sessions.find(oid);
 	// Если сессия соединения не найдена либо соединение не создано
@@ -3527,7 +3527,7 @@ awh::event::id_t awh::unit::QuicServer::issue(const event::family_t family, [[ma
 	 * Если общий ключ вывода токенов сброса не задан приложением: генерируем его
 	 * случайно - сброс будет работать в пределах жизни процесса
 	 */
-	if(this->_resetKey.empty() && !quic::resetKey(this->_resetKey))
+	if(this->_resetKey.empty() && !awh::proto::quic::resetKey(this->_resetKey))
 		/**
 		 * Если включён режим отладки
 		 */
@@ -3742,7 +3742,7 @@ bool awh::unit::QuicServer::datagram(const event::id_t oid, string_view data) no
 		// Выводим отрицательный результат
 		return false;
 	// Если постановка датаграммы в очередь отправки не выполнена
-	if(i->second.connection->datagram(data) != quic::status_t::OK)
+	if(i->second.connection->datagram(data) != awh::proto::quic::status_t::OK)
 		// Выводим отрицательный результат
 		return false;
 	// Отправляем все готовые исходящие датаграммы
@@ -3764,7 +3764,7 @@ uint64_t awh::unit::QuicServer::open(const event::id_t oid, const bool mode) noe
 	// Если сессия соединения не найдена
 	if(i == this->_sessions.end())
 		// Выводим отрицательный результат
-		return quic::connection_t::INVALID_STREAM;
+		return awh::proto::quic::connection_t::INVALID_STREAM;
 	// Выводим идентификатор открытого потока приложения
 	return i->second.connection->open(mode);
 }

@@ -365,7 +365,7 @@ namespace sample {
 				// Создаём событие сервера транспорта QUIC поверх UDP
 				proxy.init(event::family_t::IPV4, event::type_t::DATAGRAM, event::protocol_t::QUIC);
 				// Локальные транспортные параметры соединений QUIC (RFC 9000 §7.4)
-				quic::params::params_t params;
+				awh::proto::quic::params::params_t params;
 				// Устанавливаем таймаут простоя соединения в миллисекундах
 				params.maxIdleTimeout = 30000;
 				// Устанавливаем лимит данных соединения

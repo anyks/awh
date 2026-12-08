@@ -68,7 +68,7 @@ size_t awh::http::h3::frame::parser::header(const uint8_t * data, const size_t s
 	// Тип кадра
 	uint64_t type = 0;
 	// Выполняем чтение типа кадра
-	const size_t consumed = quic::varint::read(data, size, type);
+	const size_t consumed = awh::proto::quic::varint::read(data, size, type);
 	// Если тип кадра прочитать не удалось
 	if(consumed == 0)
 		// Выводим признак нехватки данных
@@ -76,7 +76,7 @@ size_t awh::http::h3::frame::parser::header(const uint8_t * data, const size_t s
 	// Длина полезной нагрузки кадра
 	uint64_t length = 0;
 	// Выполняем чтение длины полезной нагрузки кадра
-	const size_t tail = quic::varint::read((data + consumed), (size - consumed), length);
+	const size_t tail = awh::proto::quic::varint::read((data + consumed), (size - consumed), length);
 	// Если длину полезной нагрузки прочитать не удалось
 	if(tail == 0)
 		// Выводим признак нехватки данных
@@ -107,7 +107,7 @@ awh::http::h3::status_t awh::http::h3::frame::parser::identifier(const uint8_t *
 		return status_t::ERROR;
 	}
 	// Выполняем чтение числа
-	const size_t consumed = quic::varint::read(payload, size, value);
+	const size_t consumed = awh::proto::quic::varint::read(payload, size, value);
 	/**
 	 * Нагрузка обязана содержать ровно одно число: и её обрыв, и лишние октеты
 	 * после числа - ошибка уровня соединения (RFC 9114 §7.1)
@@ -169,7 +169,7 @@ awh::http::h3::status_t awh::http::h3::frame::parser::settings(const uint8_t * p
 		// Разбираемый параметр
 		setting_entry_t item;
 		// Выполняем чтение идентификатора параметра
-		size_t consumed = quic::varint::read((payload + offset), (size - offset), item.id);
+		size_t consumed = awh::proto::quic::varint::read((payload + offset), (size - offset), item.id);
 		// Если идентификатор параметра прочитать не удалось
 		if(consumed == 0){
 			// Устанавливаем код ошибки протокола
@@ -180,7 +180,7 @@ awh::http::h3::status_t awh::http::h3::frame::parser::settings(const uint8_t * p
 		// Выполняем смещение разбора
 		offset += consumed;
 		// Выполняем чтение значения параметра
-		consumed = quic::varint::read((payload + offset), (size - offset), item.value);
+		consumed = awh::proto::quic::varint::read((payload + offset), (size - offset), item.value);
 		/**
 		 * Значение параметра обязано присутствовать: параметр без значения означает
 		 * обрыв нагрузки посреди пары (RFC 9114 §7.1)
@@ -255,7 +255,7 @@ awh::http::h3::status_t awh::http::h3::frame::parser::pushPromise(const uint8_t 
 		return status_t::ERROR;
 	}
 	// Выполняем чтение идентификатора обещанного push
-	const size_t consumed = quic::varint::read(payload, size, output.pushId);
+	const size_t consumed = awh::proto::quic::varint::read(payload, size, output.pushId);
 	// Если идентификатор обещанного push прочитать не удалось
 	if(consumed == 0){
 		// Устанавливаем код ошибки протокола
@@ -291,7 +291,7 @@ awh::http::h3::status_t awh::http::h3::frame::parser::priorityUpdate(const uint6
 		return status_t::ERROR;
 	}
 	// Выполняем чтение идентификатора приоритезируемого элемента
-	const size_t consumed = quic::varint::read(payload, size, output.id);
+	const size_t consumed = awh::proto::quic::varint::read(payload, size, output.id);
 	// Если идентификатор приоритезируемого элемента прочитать не удалось
 	if(consumed == 0){
 		// Устанавливаем код ошибки протокола
@@ -316,9 +316,9 @@ awh::http::h3::status_t awh::http::h3::frame::parser::priorityUpdate(const uint6
  */
 void awh::http::h3::frame::serialize::header(string & output, const uint64_t type, const uint64_t length) noexcept {
 	// Выполняем запись типа кадра
-	quic::varint::write(output, type);
+	awh::proto::quic::varint::write(output, type);
 	// Выполняем запись длины полезной нагрузки кадра
-	quic::varint::write(output, length);
+	awh::proto::quic::varint::write(output, length);
 }
 /**
  * @brief Функция записи типа однонаправленного потока (RFC 9114 §6.2)
@@ -329,7 +329,7 @@ void awh::http::h3::frame::serialize::header(string & output, const uint64_t typ
  */
 void awh::http::h3::frame::serialize::unistream(string & output, const uint64_t type) noexcept {
 	// Выполняем запись типа однонаправленного потока
-	quic::varint::write(output, type);
+	awh::proto::quic::varint::write(output, type);
 }
 /**
  * @brief Функция записи кадра DATA (RFC 9114 §7.2.1)
@@ -366,9 +366,9 @@ void awh::http::h3::frame::serialize::headers(string & output, string_view block
  */
 void awh::http::h3::frame::serialize::goaway(string & output, const uint64_t id) noexcept {
 	// Выполняем запись заголовка кадра
-	serialize::header(output, static_cast <uint64_t> (frame_t::GOAWAY), quic::varint::size(id));
+	serialize::header(output, static_cast <uint64_t> (frame_t::GOAWAY), awh::proto::quic::varint::size(id));
 	// Выполняем запись идентификатора
-	quic::varint::write(output, id);
+	awh::proto::quic::varint::write(output, id);
 }
 /**
  * @brief Функция записи кадра CANCEL_PUSH (RFC 9114 §7.2.3)
@@ -379,9 +379,9 @@ void awh::http::h3::frame::serialize::goaway(string & output, const uint64_t id)
  */
 void awh::http::h3::frame::serialize::cancelPush(string & output, const uint64_t pushId) noexcept {
 	// Выполняем запись заголовка кадра
-	serialize::header(output, static_cast <uint64_t> (frame_t::CANCEL_PUSH), quic::varint::size(pushId));
+	serialize::header(output, static_cast <uint64_t> (frame_t::CANCEL_PUSH), awh::proto::quic::varint::size(pushId));
 	// Выполняем запись идентификатора отменяемого push
-	quic::varint::write(output, pushId);
+	awh::proto::quic::varint::write(output, pushId);
 }
 /**
  * @brief Функция записи кадра MAX_PUSH_ID (RFC 9114 §7.2.7)
@@ -392,9 +392,9 @@ void awh::http::h3::frame::serialize::cancelPush(string & output, const uint64_t
  */
 void awh::http::h3::frame::serialize::maxPushId(string & output, const uint64_t pushId) noexcept {
 	// Выполняем запись заголовка кадра
-	serialize::header(output, static_cast <uint64_t> (frame_t::MAX_PUSH_ID), quic::varint::size(pushId));
+	serialize::header(output, static_cast <uint64_t> (frame_t::MAX_PUSH_ID), awh::proto::quic::varint::size(pushId));
 	// Выполняем запись наибольшего допустимого идентификатора push
-	quic::varint::write(output, pushId);
+	awh::proto::quic::varint::write(output, pushId);
 }
 /**
  * @brief Функция записи кадра SETTINGS (RFC 9114 §7.2.4)
@@ -413,7 +413,7 @@ void awh::http::h3::frame::serialize::settings(string & output, const setting_en
 	 */
 	for(size_t i = 0; (items != nullptr) && (i < count); i++)
 		// Дописываем размер очередной пары идентификатор-значение
-		length += (quic::varint::size(items[i].id) + quic::varint::size(items[i].value));
+		length += (awh::proto::quic::varint::size(items[i].id) + awh::proto::quic::varint::size(items[i].value));
 	// Выполняем запись заголовка кадра
 	serialize::header(output, static_cast <uint64_t> (frame_t::SETTINGS), length);
 	/**
@@ -421,9 +421,9 @@ void awh::http::h3::frame::serialize::settings(string & output, const setting_en
 	 */
 	for(size_t i = 0; (items != nullptr) && (i < count); i++){
 		// Выполняем запись идентификатора параметра
-		quic::varint::write(output, items[i].id);
+		awh::proto::quic::varint::write(output, items[i].id);
 		// Выполняем запись значения параметра
-		quic::varint::write(output, items[i].value);
+		awh::proto::quic::varint::write(output, items[i].value);
 	}
 }
 /**
@@ -436,9 +436,9 @@ void awh::http::h3::frame::serialize::settings(string & output, const setting_en
  */
 void awh::http::h3::frame::serialize::pushPromise(string & output, const uint64_t pushId, string_view block) noexcept {
 	// Выполняем запись заголовка кадра
-	serialize::header(output, static_cast <uint64_t> (frame_t::PUSH_PROMISE), (quic::varint::size(pushId) + block.size()));
+	serialize::header(output, static_cast <uint64_t> (frame_t::PUSH_PROMISE), (awh::proto::quic::varint::size(pushId) + block.size()));
 	// Выполняем запись идентификатора обещанного push
-	quic::varint::write(output, pushId);
+	awh::proto::quic::varint::write(output, pushId);
 	// Выполняем запись секции полей запроса
 	output.append(block);
 }
@@ -455,9 +455,9 @@ void awh::http::h3::frame::serialize::priorityUpdate(string & output, const bool
 	// Определяем тип кадра по виду приоритезируемого элемента
 	const uint64_t type = static_cast <uint64_t> (push ? frame_t::PRIORITY_UPDATE_PUSH : frame_t::PRIORITY_UPDATE_REQUEST);
 	// Выполняем запись заголовка кадра
-	serialize::header(output, type, (quic::varint::size(id) + value.size()));
+	serialize::header(output, type, (awh::proto::quic::varint::size(id) + value.size()));
 	// Выполняем запись идентификатора приоритезируемого элемента
-	quic::varint::write(output, id);
+	awh::proto::quic::varint::write(output, id);
 	// Выполняем запись значения поля приоритета
 	output.append(value);
 }

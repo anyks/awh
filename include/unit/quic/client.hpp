@@ -152,7 +152,7 @@ namespace awh {
 				tls::coder::id_t _ctx;
 			private:
 				// Локальные транспортные параметры соединения
-				quic::params::params_t _params;
+				awh::proto::quic::params::params_t _params;
 			private:
 				/**
 				 * \~russian
@@ -188,7 +188,7 @@ namespace awh {
 				// Структура сетевого адреса удалённого сервера (устанавливается фасадом до подключения)
 				unique_ptr <net::addr_t> _target;
 				// Объект соединения QUIC
-				unique_ptr <quic::connection_t> _connection;
+				unique_ptr <awh::proto::quic::connection_t> _connection;
 			private:
 				/**
 				 * \~russian
@@ -651,7 +651,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void params(const quic::params::params_t & params) noexcept;
+				void params(const awh::proto::quic::params::params_t & params) noexcept;
 			public:
 				/**
 				 * \~russian
@@ -1109,7 +1109,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void dataSource(const uint64_t sid, quic::connection_t::data_source_callback_t source) noexcept;
+				void dataSource(const uint64_t sid, awh::proto::quic::connection_t::data_source_callback_t source) noexcept;
 			public:
 				/**
 				 * \~russian
