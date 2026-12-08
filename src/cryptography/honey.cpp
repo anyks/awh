@@ -25,13 +25,16 @@
 #include <vector>
 #include <cstdint>
 #include <cstddef>
+#include <cstring>
 #include <exception>
 #include <string_view>
 
 /**
  * Подключаем заголовочные файлы проекта
  */
+#include <sys/fs.hpp>
 #include <sys/log.hpp>
+#include <digest/hash.hpp>
 #include <cryptography/honey.hpp>
 
 /**
@@ -50,6 +53,27 @@ using namespace std;
  */
 namespace {
 	/**
+	 * @brief Размер хэша контейнера в октетах
+	 *
+	 */
+	static constexpr size_t ANCHOR_DIGEST = 32;
+	/**
+	 * @brief Издание доказательства срока жизни
+	 *
+	 */
+	static constexpr uint8_t ANCHOR_VERSION = 0x01;
+	/**
+	 * @brief Магия доказательства срока жизни
+	 *
+	 */
+	static constexpr char ANCHOR_MAGIC[] = "A-ANCHOR";
+	/**
+	 * @brief Размер сообщения доказательства в октетах
+	 *
+	 */
+	static constexpr size_t ANCHOR_MESSAGE = ((sizeof(ANCHOR_MAGIC) - 1) + 1 + sizeof(uint64_t) + ANCHOR_DIGEST);
+
+	/**
 	 * @brief Функция перевода вида пароля во внутренний вид
 	 *
 	 * @param view вид пароля либо ключа
@@ -59,6 +83,87 @@ namespace {
 	static __AWH_INLINE__ nts::view_t __awh_view_of__(const string_view view) noexcept {
 		// Выводим внутренний вид
 		return nts::view_t(reinterpret_cast <const uint8_t *> (view.data()), view.size());
+	}
+	/**
+	 * @brief Функция сборки сообщения доказательства срока жизни
+	 *
+	 * @param container буфер данных контейнера
+	 * @param size      размер контейнера в октетах
+	 * @param expires   срок жизни в секундах
+	 * @param message   сообщение доказательства
+	 * @return          признак того, что сообщение собрано
+	 *
+	 */
+	static __AWH_INLINE__ bool __awh_anchor_message__(const void * container, const size_t size, const uint64_t expires, uint8_t * message) noexcept {
+		// Хэш контейнера
+		uint8_t digest[ANCHOR_DIGEST];
+		// Если хэш контейнера не посчитан
+		if(!nts::digest::hash(nts::digest::hash_t::SHA256, nts::view_t(static_cast <const uint8_t *> (container), size), digest, sizeof(digest)))
+			// Сообщение не собрано
+			return false;
+		// Записываем магию доказательства
+		::memcpy(message, ANCHOR_MAGIC, (sizeof(ANCHOR_MAGIC) - 1));
+		// Записываем издание доказательства
+		message[sizeof(ANCHOR_MAGIC) - 1] = ANCHOR_VERSION;
+		/**
+		 * Записываем срок жизни от младшего октета к старшему
+		 */
+		for(size_t i = 0; i < sizeof(uint64_t); i++)
+			// Записываем очередной октет срока жизни
+			message[(sizeof(ANCHOR_MAGIC) + i)] = static_cast <uint8_t> ((expires >> (i * 8)) & 0xFF);
+		// Записываем хэш контейнера
+		::memcpy((message + sizeof(ANCHOR_MAGIC) + sizeof(uint64_t)), digest, sizeof(digest));
+		// Сообщение собрано
+		return true;
+	}
+	/**
+	 * @brief Функция проверки доказательства срока жизни
+	 *
+	 * @param container буфер данных контейнера
+	 * @param size      размер контейнера в октетах
+	 * @param proof     буфер доказательства
+	 * @param proofSize размер доказательства в октетах
+	 * @param anchor    якорь срока жизни либо пустой указатель
+	 * @return          признак того, что доказательство верно и срок не истёк
+	 *
+	 */
+	static __AWH_INLINE__ bool __awh_anchor_verify__(const void * container, const size_t size, const void * proof, const size_t proofSize, awh::honey::anchor_t * anchor) noexcept {
+		// Результат проверки
+		bool result = false;
+		// Данные доказательства
+		const uint8_t * data = static_cast <const uint8_t *> (proof);
+		// Если якоря нет либо доказательство короче сообщения с длиной подписи
+		if((anchor == nullptr) || (data == nullptr) || (proofSize <= (ANCHOR_MESSAGE + sizeof(uint32_t))) || (::memcmp(data, ANCHOR_MAGIC, (sizeof(ANCHOR_MAGIC) - 1)) != 0) || (data[sizeof(ANCHOR_MAGIC) - 1] != ANCHOR_VERSION))
+			// Доказательство не прошло проверку
+			return false;
+		// Длина подписи
+		uint64_t length = 0;
+		/**
+		 * Читаем длину подписи от младшего октета к старшему
+		 */
+		for(size_t i = 0; i < sizeof(uint32_t); i++)
+			// Дописываем очередной октет длины подписи
+			length |= (static_cast <uint64_t> (data[(ANCHOR_MESSAGE + i)]) << (i * 8));
+		// Срок жизни
+		uint64_t expires = 0;
+		/**
+		 * Читаем срок жизни от младшего октета к старшему
+		 */
+		for(size_t i = 0; i < sizeof(uint64_t); i++)
+			// Дописываем очередной октет срока жизни
+			expires |= (static_cast <uint64_t> (data[(sizeof(ANCHOR_MAGIC) + i)]) << (i * 8));
+		// Подпись доказательства
+		const vector <uint8_t> signature((data + ANCHOR_MESSAGE + sizeof(uint32_t)), (data + proofSize));
+		// Текущее время якоря
+		uint64_t now = 0;
+		// Сообщение доказательства
+		uint8_t message[ANCHOR_MESSAGE];
+		// Если длина подписи сошлась, подпись верна и срок не истёк
+		if((length == signature.size()) && (length > 0) && __awh_anchor_message__(container, size, expires, message) && anchor->check(message, sizeof(message), signature) && anchor->now(now) && (now < expires))
+			// Доказательство прошло проверку
+			result = true;
+		// Выводим результат
+		return result;
 	}
 };
 
@@ -251,13 +356,17 @@ bool awh::Honey::decode(const void * seed, const size_t size, const size_t lengt
  * @return          признак того, что груз сформирован
  *
  */
-bool awh::Honey::read(const void * container, const size_t size, const string_view password, vector <uint8_t> & payload, const string_view verify) noexcept {
+bool awh::Honey::read(const void * container, const size_t size, const string_view password, vector <uint8_t> & payload, const string_view verify, const void * proof, const size_t proofSize, honey::anchor_t * anchor) noexcept {
 	// Результат чтения
 	bool result = false;
 	// Контейнер, извлечённый из каркаса
 	vector <uint8_t> inner;
 	// Разновидность каркаса
 	honey::frame_t frame = honey::frame_t::NONE;
+	// Если доказательство задано и не прошло проверку
+	if((proof != nullptr) && (proofSize > 0) && !__awh_anchor_verify__(container, size, proof, proofSize, anchor))
+		// Читать контейнер нельзя
+		return false;
 	// Если файл разобран
 	if(honey::unwrap(container, size, inner, frame)){
 		// Если это голый контейнер
@@ -287,32 +396,75 @@ bool awh::Honey::read(const void * container, const size_t size, const string_vi
  * @return          признак того, что контейнер записан
  *
  */
-bool awh::Honey::write(const void * payload, const size_t length, const string_view password, vector <uint8_t> & container, const size_t limit, const uint32_t policy, const honey::params_t & params, const string_view secret, const honey::frame_t frame) noexcept {
+bool awh::Honey::write(const void * payload, const size_t length, const string_view password, vector <uint8_t> & container, const size_t limit, const uint32_t policy, const honey::params_t & params, const string_view secret, const honey::frame_t frame, const string_view decoy) noexcept {
 	// Результат записи
 	bool result = false;
 	// Контейнер без каркаса
 	vector <uint8_t> inner;
+	// Буфер файла обманки
+	vector <uint8_t> housing;
 	// Очищаем файл
 	container.clear();
-	// Если контейнер записан
-	if(honey::write(this->_profile, this->_model, payload, length, ::__awh_view_of__(password), inner, limit, policy, params, ::__awh_view_of__(secret))){
+	// Если файл обманки задан
+	if(!decoy.empty())
+		// Читаем файл обманки
+		fs::readfile(decoy, 0x10000, [&housing](const void * buffer, const size_t size) noexcept -> void {
+			// Данные очередной части файла
+			const uint8_t * data = static_cast <const uint8_t *> (buffer);
+			// Дописываем часть файла в буфер
+			housing.insert(housing.end(), data, (data + size));
+		});
+	// Если контейнер записан и файл обманки прочитан
+	if(honey::write(this->_profile, this->_model, payload, length, ::__awh_view_of__(password), inner, limit, policy, params, ::__awh_view_of__(secret)) && (decoy.empty() || !housing.empty())){
 		// Если каркас не задан
-		if(frame == honey::frame_t::NONE){
+		if((result = (frame == honey::frame_t::NONE)))
 			// Отдаём голый контейнер
 			container.swap(inner);
-			// Признак записанного контейнера
-			result = true;
 		// Иначе упаковываем контейнер в каркас
-		} else {
-			// Если каркас построен и файл помещается в предел
-			if(honey::wrap(frame, inner.data(), inner.size(), container) && (container.size() <= limit))
-				// Признак записанного контейнера
-				result = true;
-			// Иначе файл не пишется вовсе
-			else
+		else {
+			// Если каркас не построен или файл не помещается в предел
+			if(!(result = honey::wrap(frame, inner.data(), inner.size(), container, housing) && (container.size() <= limit)))
 				// Очищаем файл
 				container.clear();
 		}
+	}
+	// Выводим результат
+	return result;
+}
+/**
+ * @brief Метод получения доказательства срока жизни
+ *
+ * @param container буфер данных контейнера
+ * @param size      размер контейнера в октетах
+ * @param expires   срок жизни в секундах
+ * @param anchor    якорь срока жизни
+ * @param proof     доказательство срока жизни
+ * @return          признак того, что доказательство получено
+ *
+ */
+bool awh::Honey::stamp(const void * container, const size_t size, const uint64_t expires, honey::anchor_t & anchor, vector <uint8_t> & proof) noexcept {
+	// Результат получения доказательства
+	bool result = false;
+	// Подпись сообщения доказательства
+	vector <uint8_t> signature;
+	// Сообщение доказательства
+	uint8_t message[ANCHOR_MESSAGE];
+	// Очищаем доказательство
+	proof.clear();
+	// Если сообщение собрано и подпись получена
+	if((container != nullptr) && (size > 0) && ::__awh_anchor_message__(container, size, expires, message) && anchor.sign(message, sizeof(message), signature) && !signature.empty() && (signature.size() <= 0xFFFFFFFF)){
+		// Записываем сообщение доказательства
+		proof.insert(proof.end(), message, (message + sizeof(message)));
+		/**
+		 * Записываем длину подписи от младшего октета к старшему
+		 */
+		for(size_t i = 0; i < sizeof(uint32_t); i++)
+			// Дописываем очередной октет длины подписи
+			proof.push_back(static_cast <uint8_t> ((signature.size() >> (i * 8)) & 0xFF));
+		// Записываем подпись сообщения
+		proof.insert(proof.end(), signature.begin(), signature.end());
+		// Доказательство получено
+		result = true;
 	}
 	// Выводим результат
 	return result;

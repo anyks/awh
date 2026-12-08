@@ -413,3 +413,227 @@ TEST(HoneyFrame, BrokenFrameRefusalIsPasswordIndependent){
 	// Битый каркас должен быть отвергнут на неверном пароле
 	EXPECT_FALSE(honey.read(broken.data(), broken.size(), wrong, left));
 }
+/**
+ * @brief Функция очистки идентификатора полезной нагрузки в файле обманки
+ *
+ * @details Идентификатор заменяется на строку той же длины, поэтому файл обманки остаётся верным
+ *
+ * @param file буфер файла обманки
+ *
+ */
+static void clearMark(std::vector <uint8_t> & file){
+	// Идентификатор полезной нагрузки
+	static const uint8_t mark[8] = {'A', 'W', 'H', 'H', 'O', 'N', 'E', 'Y'};
+	// Замена идентификатора
+	static const uint8_t other[8] = {'A', 'W', 'H', 'H', 'O', 'N', 'E', 'Z'};
+	/**
+	 * Перебираем начала идентификатора в буфере
+	 */
+	for(size_t i = 0; (i + 8) <= file.size(); i++){
+		// Если идентификатор совпал
+		if(std::memcmp((file.data() + i), mark, 8) == 0){
+			// Записываем замену идентификатора
+			std::memcpy((file.data() + i), other, 8);
+			// Выходим из перебора
+			break;
+		}
+	}
+}
+/**
+ * @brief Функция переименования секции полезной нагрузки в файле обманки
+ *
+ * @param file буфер файла обманки
+ *
+ */
+static void renameSection(std::vector <uint8_t> & file){
+	// Имя секции полезной нагрузки
+	static const uint8_t mark[7] = {'.', 'h', 'o', 'n', 'e', 'y', 0x00};
+	// Имя секции обманки
+	static const uint8_t other[7] = {'.', 'o', 't', 'h', 'e', 'r', 0x00};
+	/**
+	 * Перебираем начала имени секции в буфере
+	 */
+	for(size_t i = 0; (i + 7) <= file.size(); i++){
+		// Если имя секции совпало
+		if(std::memcmp((file.data() + i), mark, 7) == 0){
+			// Записываем имя секции обманки
+			std::memcpy((file.data() + i), other, 7);
+			// Выходим из перебора
+			break;
+		}
+	}
+}
+/**
+ * @brief Функция получения файла обманки заданного типа
+ *
+ * @param kind  разновидность каркаса
+ * @param state состояние генератора псевдослучайных чисел
+ * @return      файл обманки без полезной нагрузки
+ *
+ */
+static std::vector <uint8_t> decoyOf(const awh::honey::frame_t kind, uint64_t & state){
+	// Контейнер обманки
+	const std::vector <uint8_t> dummy = bufferOf(4096, state);
+	// Файл обманки
+	std::vector <uint8_t> decoy;
+	// Строим файл обманки
+	if(!awh::honey::wrap(kind, dummy.data(), dummy.size(), decoy))
+		// Файла обманки нет
+		return decoy;
+	// Если это каркас JPEG либо MP3
+	if((kind == awh::honey::frame_t::JPEG) || (kind == awh::honey::frame_t::MP3))
+		// Очищаем идентификатор полезной нагрузки
+		clearMark(decoy);
+	// Иначе это каркас PE либо ELF
+	else
+		// Переименовываем секцию полезной нагрузки
+		renameSection(decoy);
+	// Выводим файл обманки
+	return decoy;
+}
+/**
+ * @brief Проверка встраивания контейнера в файл обманки пользователя
+ *
+ * @details Контейнер встраивается в файл обманки того же типа, тип файла сохраняется, а контейнер
+ *          читается обратно байт в байт
+ *
+ */
+TEST(HoneyFrame, UserDecoyRoundTrip){
+	// Состояние генератора псевдослучайных чисел
+	uint64_t state = 0x9E3779B97F4A7C15;
+	// Разновидности каркасов
+	const std::vector <awh::honey::frame_t> kinds = {awh::honey::frame_t::JPEG, awh::honey::frame_t::MP3, awh::honey::frame_t::PE, awh::honey::frame_t::ELF};
+	/**
+	 * Перебираем разновидности каркаса
+	 */
+	for(size_t i = 0; i < kinds.size(); i++){
+		// Файл обманки
+		const std::vector <uint8_t> decoy = decoyOf(kinds[i], state);
+		// Файл обманки обязан быть построен
+		ASSERT_FALSE(decoy.empty());
+		// Контейнер записи
+		const std::vector <uint8_t> container = bufferOf(3000, state);
+		// Файл с контейнером
+		std::vector <uint8_t> file;
+		// Упаковываем контейнер в файл обманки
+		ASSERT_TRUE(awh::honey::wrap(kinds[i], container.data(), container.size(), file, decoy));
+		// Файл с контейнером обязан быть длиннее файла обманки
+		EXPECT_GT(file.size(), decoy.size());
+		// Контейнер, извлечённый из файла
+		std::vector <uint8_t> back;
+		// Разновидность найденного каркаса
+		awh::honey::frame_t frame = awh::honey::frame_t::NONE;
+		// Извлекаем контейнер из файла
+		ASSERT_TRUE(awh::honey::unwrap(file.data(), file.size(), back, frame));
+		// Разновидность каркаса обязана совпасть с записанной
+		EXPECT_EQ(frame, kinds[i]);
+		// Контейнер обязан совпасть с исходным
+		EXPECT_EQ(back, container);
+	}
+}
+/**
+ * @brief Проверка отказа на файле обманки чужого типа
+ *
+ * @details Файл обманки обязан быть того же типа, что и каркас: иначе каркас не строится
+ *
+ */
+TEST(HoneyFrame, UserDecoyOfAnotherTypeIsRefused){
+	// Состояние генератора псевдослучайных чисел
+	uint64_t state = 0x243F6A8885A308D3;
+	// Разновидности каркасов
+	const std::vector <awh::honey::frame_t> kinds = {awh::honey::frame_t::JPEG, awh::honey::frame_t::MP3, awh::honey::frame_t::PE, awh::honey::frame_t::ELF};
+	// Контейнер записи
+	const std::vector <uint8_t> container = bufferOf(1024, state);
+	/**
+	 * Перебираем разновидности каркаса
+	 */
+	for(size_t i = 0; i < kinds.size(); i++){
+		/**
+		 * Перебираем файлы обманки остальных типов
+		 */
+		for(size_t j = 0; j < kinds.size(); j++){
+			// Если тип файла обманки совпадает с каркасом
+			if(i == j)
+				// Такой файл обманки не проверяется
+				continue;
+			// Файл обманки чужого типа
+			const std::vector <uint8_t> decoy = decoyOf(kinds[j], state);
+			// Файл с контейнером
+			std::vector <uint8_t> file;
+			// Файл обманки чужого типа обязан быть отвергнут
+			EXPECT_FALSE(awh::honey::wrap(kinds[i], container.data(), container.size(), file, decoy));
+		}
+	}
+}
+/**
+ * @brief Проверка отказа на файле обманки с полезной нагрузкой
+ *
+ * @details Файл обманки, в котором уже лежит полезная нагрузка, не принимается: иначе чтение
+ *          нашло бы чужой контейнер
+ *
+ */
+TEST(HoneyFrame, UserDecoyWithPayloadIsRefused){
+	// Состояние генератора псевдослучайных чисел
+	uint64_t state = 0x13198A2E03707344;
+	// Разновидности каркасов
+	const std::vector <awh::honey::frame_t> kinds = {awh::honey::frame_t::JPEG, awh::honey::frame_t::MP3, awh::honey::frame_t::PE, awh::honey::frame_t::ELF};
+	// Контейнер записи
+	const std::vector <uint8_t> container = bufferOf(1024, state);
+	/**
+	 * Перебираем разновидности каркаса
+	 */
+	for(size_t i = 0; i < kinds.size(); i++){
+		// Контейнер обманки
+		const std::vector <uint8_t> dummy = bufferOf(2048, state);
+		// Файл обманки с полезной нагрузкой
+		std::vector <uint8_t> decoy;
+		// Строим файл обманки с полезной нагрузкой
+		ASSERT_TRUE(awh::honey::wrap(kinds[i], dummy.data(), dummy.size(), decoy));
+		// Файл с контейнером
+		std::vector <uint8_t> file;
+		// Файл обманки с полезной нагрузкой обязан быть отвергнут
+		EXPECT_FALSE(awh::honey::wrap(kinds[i], container.data(), container.size(), file, decoy));
+	}
+}
+/**
+ * @brief Проверка случайного файла обманки
+ *
+ * @details Случайные октеты файла обманки модуль не роняют: каркас либо не строится, либо строится
+ *          и контейнер из него читается обратно байт в байт
+ *
+ */
+TEST(HoneyFrame, RandomDecoyIsSafe){
+	// Состояние генератора псевдослучайных чисел
+	uint64_t state = 0xA4093822299F31D0;
+	// Разновидности каркасов
+	const std::vector <awh::honey::frame_t> kinds = {awh::honey::frame_t::JPEG, awh::honey::frame_t::MP3, awh::honey::frame_t::PE, awh::honey::frame_t::ELF};
+	// Контейнер записи
+	const std::vector <uint8_t> container = bufferOf(512, state);
+	/**
+	 * Перебираем разновидности каркаса
+	 */
+	for(size_t i = 0; i < kinds.size(); i++){
+		/**
+		 * Перебираем размеры файла обманки
+		 */
+		for(size_t size = 0; size < 512; size++){
+			// Случайный файл обманки
+			const std::vector <uint8_t> decoy = bufferOf(size, state);
+			// Файл с контейнером
+			std::vector <uint8_t> file;
+			// Если каркас построен
+			if(awh::honey::wrap(kinds[i], container.data(), container.size(), file, decoy)){
+				// Контейнер, извлечённый из файла
+				std::vector <uint8_t> back;
+				// Разновидность найденного каркаса
+				awh::honey::frame_t frame = awh::honey::frame_t::NONE;
+				// Контейнер обязан читаться обратно байт в байт
+				ASSERT_TRUE(awh::honey::unwrap(file.data(), file.size(), back, frame));
+				// Разновидность каркаса обязана совпасть с записанной
+				EXPECT_EQ(frame, kinds[i]);
+				// Контейнер обязан совпасть с исходным
+				EXPECT_EQ(back, container);
+			}
+		}
+	}
+}

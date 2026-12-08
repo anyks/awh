@@ -268,6 +268,86 @@ namespace awh {
 
 		/**
 		 * \~russian
+		 * @brief Интерфейс якоря срока жизни
+		 *
+		 * @details Якорь даёт две вещи: подпись сообщения доказательства и текущее время, которому можно
+		 *          верить. Реализацию якоря поставляет потребитель: аппаратный модуль TPM 2.0, токен или
+		 *          сервис меток времени RFC 3161. Библиотека сама подпись не делает и время у системы не
+		 *          спрашивает: без якоря доказательство не читается, а срок жизни не проверяется.
+		 *
+		 * \~english
+		 * @brief Interface of the lifetime anchor
+		 *
+		 * @details The anchor gives two things: a signature of the proof message and the current time that can
+		 *          be trusted. The implementation of the anchor is supplied by the consumer: a hardware TPM 2.0
+		 *          module, a token or an RFC 3161 time-stamp service. The library itself neither signs nor asks
+		 *          the system for the time: without an anchor a proof is not read, and the lifetime is not checked.
+		 *
+		 * \~
+		 */
+		typedef class __AWH_SHARED_EXPORT__ Anchor {
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод получения текущего времени якоря
+				 *
+				 * @param time текущее время якоря в секундах
+				 * @return     признак того, что время получено
+				 *
+				 * \~english
+				 * @brief Method of obtaining the current time of the anchor
+				 *
+				 * @param time current time of the anchor in seconds
+				 * @return     sign that the time is obtained
+				 *
+				 * \~
+				 */
+				virtual bool now(uint64_t & time) noexcept = 0;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод подписи сообщения доказательства
+				 *
+				 * @param message   сообщение доказательства
+				 * @param size      размер сообщения в октетах
+				 * @param signature подпись сообщения
+				 * @return          признак того, что сообщение подписано
+				 *
+				 * \~english
+				 * @brief Method of signing the proof message
+				 *
+				 * @param message   proof message
+				 * @param size      size of the message in octets
+				 * @param signature signature of the message
+				 * @return          sign that the message is signed
+				 *
+				 * \~
+				 */
+				virtual bool sign(const void * message, const size_t size, vector <uint8_t> & signature) noexcept = 0;
+				/**
+				 * \~russian
+				 * @brief Метод проверки подписи сообщения доказательства
+				 *
+				 * @param message   сообщение доказательства
+				 * @param size      размер сообщения в октетах
+				 * @param signature подпись сообщения
+				 * @return          признак того, что подпись верна
+				 *
+				 * \~english
+				 * @brief Method of checking the signature of the proof message
+				 *
+				 * @param message   proof message
+				 * @param size      size of the message in octets
+				 * @param signature signature of the message
+				 * @return          sign that the signature is valid
+				 *
+				 * \~
+				 */
+				virtual bool check(const void * message, const size_t size, const vector <uint8_t> & signature) noexcept = 0;
+		} anchor_t;
+
+		/**
+		 * \~russian
 		 * @brief Функция получения размера поля семени в октетах
 		 *
 		 * @details Размер поля зависит ТОЛЬКО от длины груза: иначе открытая длина семени выдавала бы,
@@ -595,6 +675,9 @@ namespace awh {
 			 * @param password  пароль вывода ключа
 			 * @param payload   груз, в который декодируется контейнер
 			 * @param verify    открытый ключ проверки подписи Ed25519 в 32 октета либо пустой вид
+			 * @param proof     доказательство срока жизни либо пустой указатель
+			 * @param proofSize размер доказательства в октетах
+			 * @param anchor    якорь срока жизни либо пустой указатель
 			 * @return          признак того, что груз сформирован
 			 *
 			 * \~english
@@ -613,11 +696,48 @@ namespace awh {
 			 * @param password  password of the key derivation
 			 * @param payload   payload into which the container is decoded
 			 * @param verify    public key of the check of the Ed25519 signature in 32 octets or an empty view
+			 * @param proof     proof of the lifetime or an empty pointer
+			 * @param proofSize size of the proof in octets
+			 * @param anchor    lifetime anchor or an empty pointer
 			 * @return          sign that the payload is formed
 			 *
 			 * \~
 			 */
-			bool read(const void * container, const size_t size, const string_view password, vector <uint8_t> & payload, const string_view verify = string_view()) noexcept;
+			bool read(const void * container, const size_t size, const string_view password, vector <uint8_t> & payload, const string_view verify = string_view(), const void * proof = nullptr, const size_t proofSize = 0, honey::anchor_t * anchor = nullptr) noexcept;
+			/**
+			 * \~russian
+			 * @brief Метод получения доказательства срока жизни
+			 *
+			 * @details Доказательство подписывается якорем по хэшу контейнера и сроку жизни. Оно лежит рядом
+			 *          с контейнером отдельным буфером и формат контейнера не меняет. Читатель без якоря
+			 *          контейнер с доказательством не читает: отказ даётся до вывода ключа и одинаков при
+			 *          любом пароле
+			 *
+			 * @param container буфер данных контейнера
+			 * @param size      размер контейнера в октетах
+			 * @param expires   срок жизни в секундах
+			 * @param anchor    якорь срока жизни
+			 * @param proof     доказательство срока жизни
+			 * @return          признак того, что доказательство получено
+			 *
+			 * \~english
+			 * @brief Method of obtaining the proof of the lifetime
+			 *
+			 * @details The proof is signed by the anchor over the hash of the container and the lifetime. It lies
+			 *          beside the container in a separate buffer and does not change the format of the container.
+			 *          A reader without an anchor does not read a container with a proof: the refusal is given
+			 *          before the derivation of the key and is the same at any password
+			 *
+			 * @param container buffer of the container data
+			 * @param size      size of the container in octets
+			 * @param expires   lifetime in seconds
+			 * @param anchor    lifetime anchor
+			 * @param proof     proof of the lifetime
+			 * @return          sign that the proof is obtained
+			 *
+			 * \~
+			 */
+			bool stamp(const void * container, const size_t size, const uint64_t expires, honey::anchor_t & anchor, vector <uint8_t> & proof) noexcept;
 			/**
 			 * \~russian
 			 * @brief Метод записи контейнера
@@ -639,6 +759,7 @@ namespace awh {
 			 * @param params    параметры вывода ключа из пароля
 			 * @param secret    закрытый ключ подписи Ed25519 в 32 октета либо пустой вид
 			 * @param frame     разновидность открытого каркаса вокруг контейнера
+			 * @param decoy     путь файла обманки для каркаса либо пустой вид
 			 * @return          признак того, что контейнер записан
 			 *
 			 * \~english
@@ -660,11 +781,12 @@ namespace awh {
 			 * @param params    parameters of the derivation of a key from a password
 			 * @param secret    secret key of the Ed25519 signature in 32 octets or an empty view
 			 * @param frame     kind of the open frame around the container
+			 * @param decoy     path of the decoy file for the frame or an empty view
 			 * @return          sign that the container is written
 			 *
 			 * \~
 			 */
-			bool write(const void * payload, const size_t length, const string_view password, vector <uint8_t> & container, const size_t limit = honey::CONTAINER_LIMIT, const uint32_t policy = 0, const honey::params_t & params = honey::params_t(), const string_view secret = string_view(), const honey::frame_t frame = honey::frame_t::NONE) noexcept;
+			bool write(const void * payload, const size_t length, const string_view password, vector <uint8_t> & container, const size_t limit = honey::CONTAINER_LIMIT, const uint32_t policy = 0, const honey::params_t & params = honey::params_t(), const string_view secret = string_view(), const honey::frame_t frame = honey::frame_t::NONE, const string_view decoy = string_view()) noexcept;
 		public:
 			/**
 			 * \~russian

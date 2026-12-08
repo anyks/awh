@@ -146,6 +146,7 @@ if(${GTest_FOUND})
                 honey/timing.cpp
                 honey/archive.cpp
                 honey/tree.cpp
+                honey/anchor.cpp
             )
         # Если не нужно собрать тесты для модуля honey-контейнера
         else()

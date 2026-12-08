@@ -2158,6 +2158,11 @@ if (${CMAKE_BUILD_SAMPLES})
     # Указываем что нужно собрать приложение работы с архивом honey
     option(CMAKE_BUILD_ARCHIVE_CRYPTOGRAPHY_APP_SAMPLE "Build Honey Archive app sample" ON)
 
+    # Устанавливаем имя приложения инструмента командной строки honey
+    SET(TOOL_APP_CRYPTOGRAPHY_NAME cryptography-tool)
+    # Указываем что нужно собрать приложение инструмента командной строки honey
+    option(CMAKE_BUILD_TOOL_CRYPTOGRAPHY_APP_SAMPLE "Build Honey tool app sample" ON)
+
     # Устанавливаем имя приложения работы с HTTP-авторизацией
     SET(AUTH_APP_PROTO_NAME proto-auth)
     # Указываем что нужно собрать приложение работы с HTTP-авторизацией
@@ -3047,6 +3052,18 @@ if (${CMAKE_BUILD_SAMPLES})
         # Выводим сообщение о сборке семпла
         message(STATUS "Build sample Honey Archive: No\n")
     endif (${CMAKE_BUILD_ARCHIVE_CRYPTOGRAPHY_APP_SAMPLE})
+
+    # Если нужно собрать семплы инструмента командной строки honey
+    if (${CMAKE_BUILD_TOOL_CRYPTOGRAPHY_APP_SAMPLE})
+        # Выводим сообщение о сборке семпла
+        message(STATUS "Build sample Honey tool: Yes\n")
+        # Выполняем создание приложения инструмента командной строки honey
+        add_sample(${TOOL_APP_CRYPTOGRAPHY_NAME} sample/cryptography/tool.cpp cryptography)
+    # Если не нужно собирать семплы инструмента командной строки honey
+    else()
+        # Выводим сообщение о сборке семпла
+        message(STATUS "Build sample Honey tool: No\n")
+    endif (${CMAKE_BUILD_TOOL_CRYPTOGRAPHY_APP_SAMPLE})
 
     # Если нужно собрать семплы для работы с HTTP-авторизацией
     if (${CMAKE_BUILD_AUTH_PROTO_APP_SAMPLE})
@@ -4260,6 +4277,16 @@ if (CMAKE_SHARED_BUILD_LIB)
                 ${AWH_FLAGS}
             )
         endif (${CMAKE_BUILD_ARCHIVE_CRYPTOGRAPHY_APP_SAMPLE})
+
+        # Если нужно собрать семплы инструмента командной строки honey
+        if (${CMAKE_BUILD_TOOL_CRYPTOGRAPHY_APP_SAMPLE})
+            # Выполняем сборку приложения инструмента командной строки honey
+            target_link_libraries(
+                ${TOOL_APP_CRYPTOGRAPHY_NAME}
+                ${AWH_LIB_NAME}
+                ${AWH_FLAGS}
+            )
+        endif (${CMAKE_BUILD_TOOL_CRYPTOGRAPHY_APP_SAMPLE})
 
         # Если нужно собрать семплы для работы с HTTP-авторизацией
         if (${CMAKE_BUILD_AUTH_PROTO_APP_SAMPLE})
@@ -5660,6 +5687,17 @@ else (CMAKE_SHARED_BUILD_LIB)
                 ${AWH_FLAGS}
             )
         endif (${CMAKE_BUILD_ARCHIVE_CRYPTOGRAPHY_APP_SAMPLE})
+
+        # Если нужно собрать семплы инструмента командной строки honey
+        if (${CMAKE_BUILD_TOOL_CRYPTOGRAPHY_APP_SAMPLE})
+            # Выполняем сборку приложения инструмента командной строки honey
+            target_link_libraries(
+                ${TOOL_APP_CRYPTOGRAPHY_NAME}
+                ${AWH_LIB_NAME}
+                ${DEPEND_LIBRARY}
+                ${AWH_FLAGS}
+            )
+        endif (${CMAKE_BUILD_TOOL_CRYPTOGRAPHY_APP_SAMPLE})
 
         # Если нужно собрать семплы для работы с HTTP-авторизацией
         if (${CMAKE_BUILD_AUTH_PROTO_APP_SAMPLE})

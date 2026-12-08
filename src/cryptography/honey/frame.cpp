@@ -406,6 +406,68 @@ namespace awh {
 			appendData(output, payload, size);
 		}
 		/**
+		 * @brief Функция записи сегментов приложения JPEG с контейнером
+		 *
+		 * @param container буфер данных контейнера
+		 * @param size      размер контейнера в октетах
+		 * @param output    файл, в который пишутся сегменты
+		 *
+		 */
+		static __AWH_INLINE__ void putJpegSegments(const void * container, const size_t size, vector <uint8_t> & output) noexcept {
+			// Указатель на начало контейнера
+			const uint8_t * data = static_cast <const uint8_t *> (container);
+			/**
+			 * Перебираем сегменты приложения с контейнером
+			 */
+			for(size_t offset = 0; offset < size; offset += JPEG_CHUNK){
+				// Размер данных очередного сегмента
+				const size_t chunk = (((size - offset) < JPEG_CHUNK) ? (size - offset) : JPEG_CHUNK);
+				// Записываем маркер сегмента приложения
+				appendOctet(output, 0xFF);
+				appendOctet(output, 0xE1);
+				// Записываем длину сегмента вместе с полем длины и идентификатором
+				appendBig(output, ((chunk + MARK_SIZE) + 2), 2);
+				// Записываем идентификатор полезной нагрузки
+				appendData(output, MARK, MARK_SIZE);
+				// Записываем данные сегмента
+				appendData(output, (data + offset), chunk);
+			}
+		}
+		/**
+		 * @brief Функция записи кадра PRIV с контейнером
+		 *
+		 * @param container буфер данных контейнера
+		 * @param size      размер контейнера в октетах
+		 * @param version   версия тега ID3v2
+		 * @param output    файл, в который пишется кадр
+		 *
+		 */
+		static __AWH_INLINE__ void putMp3Frame(const void * container, const size_t size, const uint8_t version, vector <uint8_t> & output) noexcept {
+			// Указатель на начало контейнера
+			const uint8_t * data = static_cast <const uint8_t *> (container);
+			// Размер данных кадра вместе с идентификатором владельца
+			const size_t content = ((MARK_SIZE + 1) + size);
+			// Записываем имя кадра
+			appendData(output, "PRIV", 4);
+			// Если это тег ID3v2.4
+			if(version == 0x04)
+				// Записываем размер данных кадра синхронной записью
+				appendSynchsafe(output, content);
+			// Иначе это тег ID3v2.3
+			else
+				// Записываем размер данных кадра от старшего октета
+				appendBig(output, content, 4);
+			// Записываем флаги кадра
+			appendOctet(output, 0x00);
+			appendOctet(output, 0x00);
+			// Записываем идентификатор владельца
+			appendData(output, MARK, MARK_SIZE);
+			// Записываем конец идентификатора владельца
+			appendOctet(output, 0x00);
+			// Записываем контейнер
+			appendData(output, data, size);
+		}
+		/**
 		 * @brief Функция упаковки контейнера в каркас JPEG
 		 *
 		 * @details Каркас - это наименьший верный файл JPEG: начало файла, сегмент JFIF, сегменты
@@ -438,22 +500,8 @@ namespace awh {
 			appendOctet(output, 0xD8);
 			// Записываем сегмент JFIF
 			putSegment(output, 0xE0, jfif, sizeof(jfif));
-			/**
-			 * Перебираем сегменты приложения с контейнером
-			 */
-			for(size_t offset = 0; offset < size; offset += JPEG_CHUNK){
-				// Размер данных очередного сегмента
-				const size_t chunk = (((size - offset) < JPEG_CHUNK) ? (size - offset) : JPEG_CHUNK);
-				// Записываем маркер сегмента приложения
-				appendOctet(output, 0xFF);
-				appendOctet(output, 0xE1);
-				// Записываем длину сегмента вместе с полем длины и идентификатором
-				appendBig(output, ((chunk + MARK_SIZE) + 2), 2);
-				// Записываем идентификатор полезной нагрузки
-				appendData(output, MARK, MARK_SIZE);
-				// Записываем данные сегмента
-				appendData(output, (data + offset), chunk);
-			}
+			// Записываем сегменты приложения с контейнером
+			putJpegSegments(data, size, output);
 			/**
 			 * Заполняем таблицу квантования
 			 */
@@ -595,19 +643,8 @@ namespace awh {
 				appendOctet(output, 0x00);
 				// Записываем размер тела тега
 				appendSynchsafe(output, body);
-				// Записываем имя кадра
-				appendData(output, "PRIV", 4);
-				// Записываем размер данных кадра
-				appendBig(output, content, 4);
-				// Записываем флаги кадра
-				appendOctet(output, 0x00);
-				appendOctet(output, 0x00);
-				// Записываем идентификатор владельца
-				appendData(output, MARK, MARK_SIZE);
-				// Записываем конец идентификатора владельца
-				appendOctet(output, 0x00);
-				// Записываем контейнер
-				appendData(output, data, size);
+				// Записываем кадр PRIV с контейнером
+				putMp3Frame(data, size, 0x03, output);
 				/**
 				 * Перебираем звуковые кадры
 				 */
@@ -648,7 +685,7 @@ namespace awh {
 			// Очищаем контейнер
 			container.clear();
 			// Если заголовок тега на месте
-			if((size >= MP3_HEADER) && (::memcmp(data, "ID3", 3) == 0) && (data[3] == 0x03) && (data[4] == 0x00) && (data[5] == 0x00)){
+			if((size >= MP3_HEADER) && (::memcmp(data, "ID3", 3) == 0) && ((data[3] == 0x03) || (data[3] == 0x04)) && (data[4] == 0x00) && ((data[5] & 0xC0) == 0x00)){
 				// Размер тела тега
 				const size_t body = static_cast <size_t> (getSynchsafe((data + 6)));
 				// Конец тела тега
@@ -662,15 +699,13 @@ namespace awh {
 					 */
 					while((offset + MP3_FRAME_HEADER) <= end){
 						// Размер данных кадра
-						const size_t length = static_cast <size_t> (getBig((data + offset + 4), 4));
+						const size_t length = static_cast <size_t> (((data[3] == 0x04) ? getSynchsafe((data + offset + 4)) : getBig((data + offset + 4), 4)));
 						// Если данные кадра помещаются в тело тега
 						if((length > 0) && ((offset + MP3_FRAME_HEADER + length) <= end)){
 							// Если это кадр PRIV с идентификатором владельца полезной нагрузки
-							if((::memcmp((data + offset), "PRIV", 4) == 0) && (length > (MARK_SIZE + 1)) && (::memcmp((data + offset + MP3_FRAME_HEADER), MARK, MARK_SIZE) == 0) && (data[offset + MP3_FRAME_HEADER + MARK_SIZE] == 0x00)){
+							if((result = (::memcmp((data + offset), "PRIV", 4) == 0) && (length > (MARK_SIZE + 1)) && (::memcmp((data + offset + MP3_FRAME_HEADER), MARK, MARK_SIZE) == 0) && (data[offset + MP3_FRAME_HEADER + MARK_SIZE] == 0x00))){
 								// Собираем контейнер из данных кадра
 								container.assign((data + offset + MP3_FRAME_HEADER + MARK_SIZE + 1), (data + offset + MP3_FRAME_HEADER + length));
-								// Признак извлечённого контейнера
-								result = true;
 								// Выходим из перебора
 								break;
 							}
@@ -1049,54 +1084,367 @@ namespace awh {
 			return result;
 		}
 		/**
-		 * @brief Функция упаковки контейнера в открытый каркас
+		 * @brief Функция поиска идентификатора полезной нагрузки в буфере
 		 *
-		 * @param frame     разновидность каркаса
+		 * @param data буфер поиска
+		 * @param size размер буфера в октетах
+		 * @return     признак того, что идентификатор найден
+		 *
+		 */
+		static __AWH_INLINE__ bool hasMark(const uint8_t * data, const size_t size) noexcept {
+			// Признак найденного идентификатора
+			bool result = false;
+			// Если буфер не короче идентификатора
+			if((data != nullptr) && (size >= MARK_SIZE)){
+				/**
+				 * Перебираем начала идентификатора в буфере
+				 */
+				for(size_t offset = 0; offset <= (size - MARK_SIZE); offset++){
+					// Если идентификатор совпал
+					if((result = ::memcmp((data + offset), MARK, MARK_SIZE) == 0))
+						// Выходим из перебора
+						break;
+				}
+			}
+			// Выводим результат
+			return result;
+		}
+		/**
+		 * @brief Функция упаковки контейнера в файл обманки JPEG
+		 *
+		 * @details Сегменты приложения с контейнером вставляются сразу после начала файла, остальное
+		 *          содержимое обманки сохраняется без изменений.
+		 *
+		 * @param decoy     буфер файла обманки
 		 * @param container буфер данных контейнера
 		 * @param size      размер контейнера в октетах
 		 * @param output    файл, в который пишется каркас вместе с контейнером
 		 * @return          признак того, что каркас построен
 		 *
 		 */
-		bool wrap(const frame_t frame, const void * container, const size_t size, vector <uint8_t> & output) noexcept {
-			// Результат упаковки
+		static __AWH_INLINE__ bool wrapJpegFile(const vector <uint8_t> & decoy, const void * container, const size_t size, vector <uint8_t> & output) noexcept {
+			// Признак построенного каркаса
 			bool result = false;
-			// Указатель на начало контейнера
-			const uint8_t * data = static_cast <const uint8_t *> (container);
-			// Если контейнер на месте
-			if((data != nullptr) && (size > 0)){
-				/**
-				 * Выбираем разновидность каркаса
-				 */
-				switch(frame){
-					// Если это каркас JPEG
-					case frame_t::JPEG:
-						// Упаковываем контейнер в каркас
-						result = wrapJpeg(data, size, output);
-					break;
-					// Если это каркас MP3
-					case frame_t::MP3:
-						// Упаковываем контейнер в каркас
-						result = wrapMp3(data, size, output);
-					break;
-					// Если это каркас PE
-					case frame_t::PE:
-						// Упаковываем контейнер в каркас
-						result = wrapPe(data, size, output);
-					break;
-					// Если это каркас ELF
-					case frame_t::ELF:
-						// Упаковываем контейнер в каркас
-						result = wrapElf(data, size, output);
-					break;
-					// Если каркас не задан
-					case frame_t::NONE:
-					break;
+			// Если файл обманки начинается и заканчивается верно и идентификатора в нём нет
+			if((result = (decoy.size() >= 4) && (decoy[0] == 0xFF) && (decoy[1] == 0xD8) && (decoy[decoy.size() - 2] == 0xFF) && (decoy[decoy.size() - 1] == 0xD9) && !hasMark(decoy.data(), decoy.size()))){
+				// Очищаем файл
+				output.clear();
+				// Записываем начало файла обманки
+				appendData(output, decoy.data(), 2);
+				// Записываем сегменты приложения с контейнером
+				putJpegSegments(container, size, output);
+				// Дописываем остаток файла обманки
+				appendData(output, (decoy.data() + 2), (decoy.size() - 2));
+			}
+			// Выводим результат
+			return result;
+		}
+		/**
+		 * @brief Функция упаковки контейнера в файл обманки MP3
+		 *
+		 * @details Кадр PRIV с контейнером вставляется в существующий тег ID3v2.3 либо ID3v2.4, а при
+		 *          его отсутствии тег ID3v2.3 ставится перед звуковыми кадрами.
+		 *
+		 * @param decoy     буфер файла обманки
+		 * @param container буфер данных контейнера
+		 * @param size      размер контейнера в октетах
+		 * @param output    файл, в который пишется каркас вместе с контейнером
+		 * @return          признак того, что каркас построен
+		 *
+		 */
+		static __AWH_INLINE__ bool wrapMp3File(const vector <uint8_t> & decoy, const void * container, const size_t size, vector <uint8_t> & output) noexcept {
+			// Признак построенного каркаса
+			bool result = false;
+			// Размер тела кадра вместе с заголовком кадра
+			const size_t frame = (MP3_FRAME_HEADER + (MARK_SIZE + 1) + size);
+			// Если идентификатора в файле обманки нет и кадр помещается в размер тега
+			if(!hasMark(decoy.data(), decoy.size()) && (frame <= MP3_TAG)){
+				// Очищаем файл
+				output.clear();
+				// Если у файла обманки есть тег ID3v2.3 либо ID3v2.4 без расширенного заголовка и пересинхронизации
+				if((decoy.size() >= MP3_HEADER) && (::memcmp(decoy.data(), "ID3", 3) == 0) && ((decoy[3] == 0x03) || (decoy[3] == 0x04)) && (decoy[4] == 0x00) && ((decoy[5] & 0xC0) == 0x00)){
+					// Размер тела тега обманки
+					const size_t body = static_cast <size_t> (getSynchsafe((decoy.data() + 6)));
+					// Конец тела тега обманки
+					const size_t end = (MP3_HEADER + body);
+					// Если тело тега помещается в файл обманки и вмещает новый кадр
+					if((result = (end <= decoy.size()) && (body >= MP3_FRAME_HEADER) && ((body + frame) <= MP3_TAG))){
+						// Записываем начало заголовка тега
+						appendData(output, decoy.data(), 6);
+						// Записываем размер тела тега вместе с новым кадром
+						appendSynchsafe(output, (body + frame));
+						// Записываем кадр PRIV с контейнером
+						putMp3Frame(container, size, decoy[3], output);
+						// Дописываем тело тега обманки
+						appendData(output, (decoy.data() + MP3_HEADER), body);
+						// Дописываем остаток файла обманки
+						appendData(output, (decoy.data() + end), (decoy.size() - end));
+					}
+				// Иначе если файл обманки начинается со звукового кадра
+				} else if((result = (decoy.size() >= 4) && (decoy[0] == 0xFF) && ((decoy[1] & 0xE0) == 0xE0) && ((decoy[1] & 0x18) != 0x08) && ((decoy[1] & 0x06) != 0x00) && ((decoy[2] & 0xF0) != 0xF0) && ((decoy[2] & 0x0C) != 0x0C))) {
+					// Записываем магию тега
+					appendData(output, "ID3", 3);
+					// Записываем версию тега
+					appendOctet(output, 0x03);
+					// Записываем младшую версию тега
+					appendOctet(output, 0x00);
+					// Записываем флаги тега
+					appendOctet(output, 0x00);
+					// Записываем размер тела тега
+					appendSynchsafe(output, frame);
+					// Записываем кадр PRIV с контейнером
+					putMp3Frame(container, size, 0x03, output);
+					// Дописываем файл обманки
+					appendData(output, decoy.data(), decoy.size());
 				}
 			}
 			// Выводим результат
 			return result;
 		}
+		/**
+		 * @brief Функция упаковки контейнера в файл обманки PE
+		 *
+		 * @details В файл добавляется секция полезной нагрузки: запись секции помещается в таблицу
+		 *          секций, данные дописываются в конец файла с выравниванием по границе файла.
+		 *
+		 * @param decoy     буфер файла обманки
+		 * @param container буфер данных контейнера
+		 * @param size      размер контейнера в октетах
+		 * @param output    файл, в который пишется каркас вместе с контейнером
+		 * @return          признак того, что каркас построен
+		 *
+		 */
+		static __AWH_INLINE__ bool wrapPeFile(const vector <uint8_t> & decoy, const void * container, const size_t size, vector <uint8_t> & output) noexcept {
+			// Признак построенного каркаса
+			bool result = false;
+			// Размер данных секции вместе с длиной контейнера
+			const size_t section = (sizeof(uint64_t) + size);
+			// Указатель на начало контейнера
+			const uint8_t * data = static_cast <const uint8_t *> (container);
+			// Если идентификатора в файле обманки нет и размеры секции помещаются в поля заголовка
+			if(!hasMark(decoy.data(), decoy.size()) && (static_cast <uint64_t> (section) <= 0xFFFFFFFF) && (decoy.size() >= (PE_OFFSET + 4)) && (::memcmp(decoy.data(), "MZ", 2) == 0)){
+				// Смещение заголовка PE
+				const size_t offset = static_cast <size_t> (getNumber((decoy.data() + 0x3C), 4));
+				// Если подпись и заголовок COFF помещаются в файл
+				if((offset <= decoy.size()) && ((offset + PE_COFF) <= decoy.size()) && (::memcmp((decoy.data() + offset), "PE\0\0", 4) == 0)){
+					// Число секций файла
+					const size_t sections = static_cast <size_t> (getNumber((decoy.data() + offset + 6), 2));
+					// Размер необязательного заголовка
+					const size_t optional = static_cast <size_t> (getNumber((decoy.data() + offset + 20), 2));
+					// Смещение таблицы секций
+					const size_t table = ((offset + PE_COFF) + optional);
+					// Если таблица секций помещается в файл и секций не слишком много
+					if((sections > 0) && (sections < 0x60) && (optional >= PE_OPTIONAL) && (table <= decoy.size()) && (((sections + 1) * PE_SECTION) <= (decoy.size() - table)) && (getNumber((decoy.data() + offset + PE_COFF), 2) == PE_MAGIC)){
+						// Граница выравнивания секций
+						const size_t sectionAlign = static_cast <size_t> (getNumber((decoy.data() + offset + PE_COFF + 32), 4));
+						// Граница выравнивания файла
+						const size_t fileAlign = static_cast <size_t> (getNumber((decoy.data() + offset + PE_COFF + 36), 4));
+						// Размер заголовков
+						const size_t headers = static_cast <size_t> (getNumber((decoy.data() + offset + PE_COFF + 60), 4));
+						// Если границы выравнивания допустимы
+						if((sectionAlign > 0) && ((sectionAlign & (sectionAlign - 1)) == 0) && (sectionAlign <= 0x10000000) && (fileAlign >= 0x200) && ((fileAlign & (fileAlign - 1)) == 0)){
+							// Признак секции полезной нагрузки в файле обманки
+							bool busy = false;
+							// Конец данных файла
+							uint64_t finish = 0;
+							// Наибольший относительный адрес секции
+							uint64_t address = 0;
+							// Наименьшее смещение данных секции
+							uint64_t first = decoy.size();
+							/**
+							 * Перебираем секции файла обманки
+							 */
+							for(size_t i = 0; i < sections; i++){
+								// Описание очередной секции
+								const uint8_t * entry = (decoy.data() + table + (i * PE_SECTION));
+								// Если это секция полезной нагрузки
+								if((busy = (::memcmp(entry, ".honey", 6) == 0) && (entry[6] == 0x00)))
+									// Выходим из перебора
+									break;
+								// Размер секции в памяти
+								const uint64_t virtualSize = getNumber((entry + 8), 4);
+								// Относительный адрес секции
+								const uint64_t virtualAddress = getNumber((entry + 12), 4);
+								// Размер секции в файле
+								const uint64_t rawSize = getNumber((entry + 16), 4);
+								// Смещение секции в файле
+								const uint64_t rawPointer = getNumber((entry + 20), 4);
+								// Если секция лежит в файле
+								if((rawPointer <= decoy.size()) && (rawSize <= (decoy.size() - rawPointer))){
+									// Дополняем наибольший относительный адрес
+									address = max(address, (virtualAddress + virtualSize));
+									// Дополняем конец данных файла
+									finish = max(finish, (rawPointer + rawSize));
+									// Уточняем наименьшее смещение данных секции
+									first = min(first, rawPointer);
+								}
+							}
+							// Если в таблице секций есть место под новую запись и секции полезной нагрузки нет
+							if(!busy && ((table + ((sections + 1) * PE_SECTION)) <= first) && ((table + ((sections + 1) * PE_SECTION)) <= headers)){
+								// Относительный адрес новой секции
+								const uint64_t place = aligned(static_cast <size_t> (address), sectionAlign);
+								// Смещение новой секции в файле
+								const uint64_t pointer = aligned(static_cast <size_t> (max(finish, static_cast <uint64_t> (decoy.size()))), fileAlign);
+								// Размер новой секции в файле
+								const uint64_t raw = aligned(section, fileAlign);
+								// Если новые адреса помещаются в поля заголовка
+								if((result = ((place + section) <= 0xFFFFFFFF) && ((pointer + raw) <= 0xFFFFFFFF) && ((pointer + raw) <= SIZE_MAX))){
+									// Готовим файл обманки с местом под новую секцию
+									output.assign(decoy.begin(), decoy.end());
+									// Дополняем файл до смещения новой секции
+									output.resize(static_cast <size_t> (pointer), 0x00);
+									// Дополняем файл до конца новой секции
+									output.resize(static_cast <size_t> (pointer + raw), 0x00);
+									// Записываем длину контейнера в начало секции
+									putNumber((output.data() + pointer), size, 8);
+									// Записываем контейнер в секцию
+									::memcpy((output.data() + pointer + sizeof(uint64_t)), data, size);
+									// Запись новой секции в таблице секций
+									uint8_t * entry = (output.data() + table + (sections * PE_SECTION));
+									// Очищаем запись новой секции
+									::memset(entry, 0x00, PE_SECTION);
+									// Записываем имя секции
+									::memcpy(entry, ".honey", 6);
+									// Записываем размер секции в памяти
+									putNumber((entry + 8), section, 4);
+									// Записываем относительный адрес секции
+									putNumber((entry + 12), place, 4);
+									// Записываем размер секции в файле
+									putNumber((entry + 16), raw, 4);
+									// Записываем смещение секции в файле
+									putNumber((entry + 20), pointer, 4);
+									// Записываем признаки секции
+									putNumber((entry + 36), PE_SECTION_FLAGS, 4);
+									// Записываем число секций файла
+									putNumber((output.data() + offset + 6), (sections + 1), 2);
+									// Записываем размер образа
+									putNumber((output.data() + offset + PE_COFF + 56), aligned(static_cast <size_t> (place + section), sectionAlign), 4);
+								}
+							}
+						}
+					}
+				}
+			}
+			// Выводим результат
+			return result;
+		}
+		/**
+		 * @brief Функция упаковки контейнера в файл обманки ELF
+		 *
+		 * @details В конец файла дописываются секция полезной нагрузки, новая таблица имён секций и
+		 *          таблица заголовков секций с двумя новыми записями.
+		 *
+		 * @param decoy     буфер файла обманки
+		 * @param container буфер данных контейнера
+		 * @param size      размер контейнера в октетах
+		 * @param output    файл, в который пишется каркас вместе с контейнером
+		 * @return          признак того, что каркас построен
+		 *
+		 */
+		static __AWH_INLINE__ bool wrapElfFile(const vector <uint8_t> & decoy, const void * container, const size_t size, vector <uint8_t> & output) noexcept {
+			// Признак построенного каркаса
+			bool result = false;
+			// Размер данных секции вместе с длиной контейнера
+			const size_t section = (sizeof(uint64_t) + size);
+			// Указатель на начало контейнера
+			const uint8_t * data = static_cast <const uint8_t *> (container);
+			// Если идентификатора в файле обманки нет и заголовок файла на месте
+			if(!hasMark(decoy.data(), decoy.size()) && (decoy.size() >= ELF_HEADER) && (::memcmp(decoy.data(), ELF_MAGIC, sizeof(ELF_MAGIC)) == 0) && (decoy[4] == 0x02) && (decoy[5] == 0x01)){
+				// Смещение таблицы заголовков секций
+				const size_t table = static_cast <size_t> (getNumber((decoy.data() + 0x28), 8));
+				// Размер заголовка секции
+				const size_t entry = static_cast <size_t> (getNumber((decoy.data() + 0x3A), 2));
+				// Номер секции с таблицей имён
+				const size_t index = static_cast <size_t> (getNumber((decoy.data() + 0x3E), 2));
+				// Число заголовков секций
+				const size_t sections = static_cast <size_t> (getNumber((decoy.data() + 0x3C), 2));
+				// Если таблица заголовков секций помещается в файл
+				if((entry == ELF_SECTION) && (sections > 0) && (sections < 0xFF00) && (index < sections) && (table <= decoy.size()) && ((sections * ELF_SECTION) <= (decoy.size() - table))){
+					// Описание секции с таблицей имён
+					const uint8_t * strings = (decoy.data() + table + (index * ELF_SECTION));
+					// Смещение таблицы имён
+					const size_t offset = static_cast <size_t> (getNumber((strings + 0x18), 8));
+					// Размер таблицы имён
+					const size_t length = static_cast <size_t> (getNumber((strings + 0x20), 8));
+					// Имя секции с таблицей имён
+					const uint64_t name = getNumber(strings, 4);
+					// Если таблица имён помещается в файл и секции полезной нагрузки в ней нет
+					if((offset <= decoy.size()) && (length <= (decoy.size() - offset)) && (length > 0) && !hasMark((decoy.data() + offset), length)){
+						// Ищем имя секции полезной нагрузки в таблице имён
+						bool found = false;
+						/**
+						 * Перебираем начала имени в таблице имён
+						 */
+						for(size_t place = 0; place <= (length - 7); place++){
+							// Если имя секции совпало
+							if((found = (::memcmp((decoy.data() + offset + place), ".honey", 7) == 0)))
+								// Выходим из перебора
+								break;
+						}
+						// Если секции полезной нагрузки в файле обманки нет
+						if((result = !found)){
+							// Смещение данных новой секции
+							const size_t start = aligned(decoy.size(), sizeof(uint64_t));
+							// Смещение новой таблицы имён
+							const size_t names = (start + section);
+							// Смещение новой таблицы заголовков секций
+							const size_t headers = aligned((names + length + 7), sizeof(uint64_t));
+							// Размер новой таблицы заголовков секций
+							const size_t total = ((sections + 2) * ELF_SECTION);
+							// Готовим файл обманки с местом под новые данные
+							output.assign(decoy.begin(), decoy.end());
+							// Дополняем файл до конца новой таблицы заголовков секций
+							output.resize((headers + total), 0x00);
+							// Записываем длину контейнера в начало секции
+							putNumber((output.data() + start), size, 8);
+							// Записываем контейнер в секцию
+							::memcpy((output.data() + start + sizeof(uint64_t)), data, size);
+							// Переносим старую таблицу имён
+							::memcpy((output.data() + names), (decoy.data() + offset), length);
+							// Дописываем имя секции полезной нагрузки
+							::memcpy((output.data() + names + length), ".honey", 7);
+							// Переносим старую таблицу заголовков секций
+							::memcpy((output.data() + headers), (decoy.data() + table), (sections * ELF_SECTION));
+							// Запись секции полезной нагрузки
+							uint8_t * first = (output.data() + headers + (sections * ELF_SECTION));
+							// Записываем смещение имени секции
+							putNumber(first, length, 4);
+							// Записываем тип секции
+							putNumber((first + 4), 0x01, 4);
+							// Записываем признаки секции
+							putNumber((first + 8), 0x02, 8);
+							// Записываем смещение секции в файле
+							putNumber((first + 0x18), start, 8);
+							// Записываем размер секции в файле
+							putNumber((first + 0x20), section, 8);
+							// Записываем границу выравнивания секции
+							putNumber((first + 0x30), sizeof(uint64_t), 8);
+							// Запись новой таблицы имён
+							uint8_t * second = (first + ELF_SECTION);
+							// Записываем смещение имени таблицы имён
+							putNumber(second, name, 4);
+							// Записываем тип таблицы имён
+							putNumber((second + 4), 0x03, 4);
+							// Записываем смещение таблицы имён в файле
+							putNumber((second + 0x18), names, 8);
+							// Записываем размер таблицы имён
+							putNumber((second + 0x20), (length + 7), 8);
+							// Записываем границу выравнивания таблицы имён
+							putNumber((second + 0x30), 1, 8);
+							// Записываем смещение новой таблицы заголовков секций
+							putNumber((output.data() + 0x28), headers, 8);
+							// Записываем число заголовков секций
+							putNumber((output.data() + 0x3C), (sections + 2), 2);
+							// Записываем номер секции с таблицей имён
+							putNumber((output.data() + 0x3E), (sections + 1), 2);
+						}
+					}
+				}
+			}
+			// Выводим результат
+			return result;
+		}
+
 		/**
 		 * @brief Функция извлечения контейнера из открытого каркаса
 		 *
@@ -1146,6 +1494,82 @@ namespace awh {
 					frame = frame_t::ELF;
 					// Извлекаем контейнер из каркаса
 					result = unwrapElf(bytes, size, container);
+				}
+			}
+			// Выводим результат
+			return result;
+		}
+		/**
+		 * @brief Функция упаковки контейнера в открытый каркас
+		 *
+		 * @details Если задан файл обманки, контейнер встраивается в него, а сам файл остаётся
+		 *          пригодным для своей программы. Если файл обманки не задан, каркас строится сам.
+		 *
+		 * @param frame     разновидность каркаса
+		 * @param container буфер данных контейнера
+		 * @param size      размер контейнера в октетах
+		 * @param output    файл, в который пишется каркас вместе с контейнером
+		 * @param decoy     буфер файла обманки либо пустой буфер
+		 * @return          признак того, что каркас построен
+		 *
+		 */
+		bool wrap(const frame_t frame, const void * container, const size_t size, vector <uint8_t> & output, const vector <uint8_t> & decoy) noexcept {
+			// Результат упаковки
+			bool result = false;
+			// Указатель на начало контейнера
+			const uint8_t * data = static_cast <const uint8_t *> (container);
+			// Если контейнер на месте
+			if((data != nullptr) && (size > 0)){
+				/**
+				 * Выбираем разновидность каркаса
+				 */
+				switch(frame){
+					// Если это каркас JPEG
+					case frame_t::JPEG:
+						// Если файл обманки задан
+						if(!decoy.empty())
+							// Упаковываем контейнер в файл обманки
+							result = wrapJpegFile(decoy, data, size, output);
+						// Иначе строим каркас сами
+						else
+							// Упаковываем контейнер в каркас
+							result = wrapJpeg(data, size, output);
+					break;
+					// Если это каркас MP3
+					case frame_t::MP3:
+						// Если файл обманки задан
+						if(!decoy.empty())
+							// Упаковываем контейнер в файл обманки
+							result = wrapMp3File(decoy, data, size, output);
+						// Иначе строим каркас сами
+						else
+							// Упаковываем контейнер в каркас
+							result = wrapMp3(data, size, output);
+					break;
+					// Если это каркас PE
+					case frame_t::PE:
+						// Если файл обманки задан
+						if(!decoy.empty())
+							// Упаковываем контейнер в файл обманки
+							result = wrapPeFile(decoy, data, size, output);
+						// Иначе строим каркас сами
+						else
+							// Упаковываем контейнер в каркас
+							result = wrapPe(data, size, output);
+					break;
+					// Если это каркас ELF
+					case frame_t::ELF:
+						// Если файл обманки задан
+						if(!decoy.empty())
+							// Упаковываем контейнер в файл обманки
+							result = wrapElfFile(decoy, data, size, output);
+						// Иначе строим каркас сами
+						else
+							// Упаковываем контейнер в каркас
+							result = wrapElf(data, size, output);
+					break;
+					// Если каркас не задан
+					case frame_t::NONE: break;
 				}
 			}
 			// Выводим результат
