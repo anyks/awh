@@ -36,6 +36,7 @@
  */
 #include <string>
 #include <vector>
+#include <memory>
 #include <unordered_map>
 
 /**
@@ -43,7 +44,8 @@
  */
 #include "server.hpp"
 #include "../proto/websocket/server.hpp"
-#include "../proto/http/parser/http1/http.hpp"
+#include "../proto/http/http.hpp"
+#include "../proto/http/headers.hpp"
 
 /**
  * \~russian
@@ -72,10 +74,20 @@ namespace awh {
 	namespace server {
 		/**
 		 * \~russian
-		 * @brief Класс сервера для работы с протоколом WebSocket поверх HTTP/1.1
+		 * @brief Класс сервера для работы с протоколом WebSocket
+		 *
+		 * @details Транспорт задаётся версией HTTP: HTTP/1.1 поверх TCP, HTTP/2 и HTTP/3
+		 *          поверх мультиплексированных потоков, а также SCTP, где кадры RFC 6455
+		 *          идут напрямую без рукопожатия HTTP. Протокольные фронты соединений
+		 *          скрыты в приватных вложенных классах модуля.
 		 *
 		 * \~english
-		 * @brief Server class for working with the WebSocket protocol over HTTP/1.1
+		 * @brief Server class for working with the WebSocket protocol
+		 *
+		 * @details The transport is set by the HTTP version: HTTP/1.1 over TCP, HTTP/2 and HTTP/3
+		 *          over multiplexed streams, and also SCTP, where the frames of RFC 6455 go
+		 *          directly without the HTTP handshake. The protocol fronts of the connections
+		 *          are hidden in the private nested classes of the module.
 		 *
 		 * \~
 		 */
@@ -83,10 +95,58 @@ namespace awh {
 			private:
 				/**
 				 * \~russian
-				 * @brief Структура состояния принятого соединения
+				 * @brief Базовый протокольный фронт соединения
 				 *
 				 * \~english
-				 * @brief Structure of the state of an accepted connection
+				 * @brief Base protocol front of a connection
+				 *
+				 * \~
+				 */
+				class Front;
+				/**
+				 * \~russian
+				 * @brief Протокольный фронт соединения HTTP/1.1
+				 *
+				 * \~english
+				 * @brief Protocol front of the HTTP/1.1 connection
+				 *
+				 * \~
+				 */
+				class Http1;
+				/**
+				 * \~russian
+				 * @brief Протокольный фронт соединения HTTP/2
+				 *
+				 * \~english
+				 * @brief Protocol front of the HTTP/2 connection
+				 *
+				 * \~
+				 */
+				class Http2;
+				/**
+				 * \~russian
+				 * @brief Протокольный фронт соединения HTTP/3
+				 *
+				 * \~english
+				 * @brief Protocol front of the HTTP/3 connection
+				 *
+				 * \~
+				 */
+				class Http3;
+			private:
+				/**
+				 * \~russian
+				 * @brief Структура состояния сессии WebSocket
+				 *
+				 * @details Соединение HTTP/1.1 и SCTP несёт одну сессию, мультиплексированный
+				 *          поток HTTP/2 и HTTP/3 — отдельную сессию со своим контекстом кодека.
+				 *
+				 * \~english
+				 * @brief Structure of the state of a WebSocket session
+				 *
+				 * @details An HTTP/1.1 and SCTP connection carries one session, a multiplexed
+				 *          HTTP/2 and HTTP/3 stream carries a separate session with its own
+				 *          context of the codec.
 				 *
 				 * \~
 				 */
@@ -94,15 +154,15 @@ namespace awh {
 					// Признак выполненного переключения протокола
 					bool upgraded;
 					// Заголовки запроса переключения протокола
-					awh::proto::http::headers_t fields;
-					// Парсер HTTP/1.1 запроса переключения протокола
-					awh::proto::http::parser_http_t parser;
+					proto::http::headers_t fields;
 					// Контекст разбора кадров кодека
 					proto::websocket_t::ctx_t ctx;
 					// Кодек кадров WebSocket серверной стороны
 					proto::websocket::server_t codec;
 					// Параметры рукопожатия запроса
 					proto::websocket_t::handshake_t handshake;
+					// Очередь недосланных октетов DATA потока HTTP/2 и HTTP/3
+					vector <uint8_t> outbox;
 					/**
 					 * \~russian
 					 * @brief Конструктор
@@ -118,115 +178,45 @@ namespace awh {
 				// Объект криптографии для выработки ключа ответа
 				crypto_t _crypto;
 			private:
+				// Версия HTTP транспорта фасада
+				proto::http::version_t _version;
+			private:
 				// Список поддерживаемых сервером подпротоколов
 				vector <string> _subprotocols;
 			private:
-				// Список активных соединений по идентификаторам событий
-				unordered_map <event::id_t, peer_t> _peers;
-			private:
-				/**
-				 * \~russian
-				 * @brief Метод выполнения переключения протокола на WebSocket
-				 *
-				 * @param cid  идентификатор события соединения
-				 * @param peer состояние соединения
-				 *
-				 * \~english
-				 * @brief Method of the performing of the switching of the protocol to WebSocket
-				 *
-				 * @param cid  identifier of the event of the connection
-				 * @param peer state of the connection
-				 *
-				 * \~
-				 */
-				void upgrade(const event::id_t cid, peer_t & peer) noexcept;
-				/**
-				 * \~russian
-				 * @brief Метод диспетчеризации разобранного кадра WebSocket
-				 *
-				 * @param cid  идентификатор события соединения
-				 * @param peer состояние соединения
-				 *
-				 * \~english
-				 * @brief Method of the dispatching of a parsed WebSocket frame
-				 *
-				 * @param cid  identifier of the event of the connection
-				 * @param peer state of the connection
-				 *
-				 * \~
-				 */
-				void dispatch(const event::id_t cid, peer_t & peer) noexcept;
-			private:
-				/**
-				 * \~russian
-				 * @brief Метод отправки кадра WebSocket соединению
-				 *
-				 * @param cid     идентификатор события соединения
-				 * @param opcode  код операции кадра
-				 * @param payload полезная нагрузка кадра
-				 * @param fin     признак завершающего кадра
-				 * @return        результат отправки кадра
-				 *
-				 * \~english
-				 * @brief Method of the sending of a WebSocket frame to a connection
-				 *
-				 * @param cid     identifier of the event of the connection
-				 * @param opcode  code of the operation of the frame
-				 * @param payload payload of the frame
-				 * @param fin     sign of the final frame
-				 * @return        result of the sending of the frame
-				 *
-				 * \~
-				 */
-				bool sendFrame(const event::id_t cid, const proto::websocket_t::opcode_t opcode, const vector <uint8_t> & payload, const bool fin) noexcept;
-			private:
-				/**
-				 * \~russian
-				 * @brief Метод обработки фазы разбора запроса переключения протокола
-				 *
-				 * @param cid   идентификатор события соединения
-				 * @param sid   идентификатор сообщения парсера
-				 * @param phase фаза разбора
-				 * @param part  часть сообщения
-				 * @return      результат обработки фазы
-				 *
-				 * \~english
-				 * @brief Method of the processing of a phase of the parsing of the request of the switching of the protocol
-				 *
-				 * @param cid   identifier of the event of the connection
-				 * @param sid   identifier of the message of the parser
-				 * @param phase phase of the parsing
-				 * @param part  part of the message
-				 * @return      result of the processing of the phase
-				 *
-				 * \~
-				 */
-				bool requestPhase(const event::id_t cid, const uint32_t sid, const awh::proto::http::parser_t::phase_t phase, const awh::proto::http::parser_t::part_t part) noexcept;
-				/**
-				 * \~russian
-				 * @brief Метод обработки заголовка запроса переключения протокола
-				 *
-				 * @param cid   идентификатор события соединения
-				 * @param sid   идентификатор сообщения парсера
-				 * @param name  имя заголовка
-				 * @param value значение заголовка
-				 * @param part  часть сообщения
-				 * @return      результат обработки заголовка
-				 *
-				 * \~english
-				 * @brief Method of the processing of a header of the request of the switching of the protocol
-				 *
-				 * @param cid   identifier of the event of the connection
-				 * @param sid   identifier of the message of the parser
-				 * @param name  name of the header
-				 * @param value value of the header
-				 * @param part  part of the message
-				 * @return      result of the processing of the header
-				 *
-				 * \~
-				 */
-				bool requestHeader(const event::id_t cid, const uint32_t sid, const string_view name, const string_view value, const awh::proto::http::parser_t::part_t part) noexcept;
+				// Протокольные фронты активных соединений по идентификаторам событий
+				unordered_map <event::id_t, unique_ptr <Front>> _fronts;
 			protected:
+				/**
+				 * \~russian
+				 * @brief Метод обработки открытия соединения QUIC
+				 *
+				 * @param cid идентификатор события соединения
+				 *
+				 * \~english
+				 * @brief Method of the processing of the opening of a QUIC connection
+				 *
+				 * @param cid identifier of the event of the connection
+				 *
+				 * \~
+				 */
+				void opened(const event::id_t cid) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод обработки готовности потока QUIC к отправке
+				 *
+				 * @param cid идентификатор события соединения
+				 * @param sid идентификатор потока QUIC
+				 *
+				 * \~english
+				 * @brief Method of the processing of the readiness of a QUIC stream for sending
+				 *
+				 * @param cid identifier of the event of the connection
+				 * @param sid identifier of the QUIC stream
+				 *
+				 * \~
+				 */
+				void writable(const event::id_t cid, const uint64_t sid) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод обработки принятия соединения
@@ -243,6 +233,23 @@ namespace awh {
 				 * \~
 				 */
 				void accept(const event::id_t eid, const event::id_t cid) noexcept;
+			protected:
+				/**
+				 * \~russian
+				 * @brief Метод обработки закрытия соединения QUIC
+				 *
+				 * @param cid   идентификатор события соединения
+				 * @param error код ошибки закрытия
+				 *
+				 * \~english
+				 * @brief Method of the processing of the closing of a QUIC connection
+				 *
+				 * @param cid   identifier of the event of the connection
+				 * @param error code of the error of the closing
+				 *
+				 * \~
+				 */
+				void closed(const event::id_t cid, const awh::proto::quic::error_t error) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод обработки изменения состояния соединения
@@ -261,6 +268,7 @@ namespace awh {
 				 * \~
 				 */
 				void state(const event::id_t eid, const event::status_t status, void * ctx) noexcept;
+			protected:
 				/**
 				 * \~russian
 				 * @brief Метод обработки получения данных
@@ -281,6 +289,26 @@ namespace awh {
 				 * \~
 				 */
 				void read(const event::id_t eid, const uint8_t * buffer, const size_t size, void * ctx) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод обработки данных потока QUIC
+				 *
+				 * @param cid  идентификатор события соединения
+				 * @param sid  идентификатор потока QUIC
+				 * @param data данные потока
+				 * @param fin  признак завершения потока
+				 *
+				 * \~english
+				 * @brief Method of the processing of the data of a QUIC stream
+				 *
+				 * @param cid  identifier of the event of the connection
+				 * @param sid  identifier of the QUIC stream
+				 * @param data data of the stream
+				 * @param fin  sign of the completion of the stream
+				 *
+				 * \~
+				 */
+				void stream(const event::id_t cid, const uint64_t sid, const string & data, const bool fin) noexcept;
 			public:
 				/**
 				 * \~russian
@@ -310,6 +338,20 @@ namespace awh {
 				 * \~
 				 */
 				void subprotocols(const vector <string> & subprotocols) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод установки версии HTTP транспорта
+				 *
+				 * @param version версия HTTP (HTTP1_1, HTTP2 либо HTTP3)
+				 *
+				 * \~english
+				 * @brief Method of setting the version of the HTTP transport
+				 *
+				 * @param version version of HTTP (HTTP1_1, HTTP2 or HTTP3)
+				 *
+				 * \~
+				 */
+				void version(const awh::proto::http::version_t version) noexcept;
 			public:
 				/**
 				 * \~russian
@@ -329,6 +371,27 @@ namespace awh {
 				 * \~
 				 */
 				void close(const event::id_t cid, const uint64_t code = 1000, string_view reason = "") noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод закрытия потока HTTP/2 и HTTP/3 кадром закрытия
+				 *
+				 * @param cid    идентификатор события соединения
+				 * @param sid    идентификатор потока
+				 * @param code   код закрытия соединения
+				 * @param reason причина закрытия соединения
+				 *
+				 * \~english
+				 * @brief Method of the closing of an HTTP/2 and HTTP/3 stream by a frame of the closing
+				 *
+				 * @param cid    identifier of the event of the connection
+				 * @param sid    identifier of the stream
+				 * @param code   code of the closing of the connection
+				 * @param reason reason of the closing of the connection
+				 *
+				 * \~
+				 */
+				void close(const event::id_t cid, const uint64_t sid, const uint64_t code = 1000, string_view reason = "") noexcept;
+			public:
 				/**
 				 * \~russian
 				 * @brief Метод отправки сообщения соединению
@@ -351,6 +414,30 @@ namespace awh {
 				 * \~
 				 */
 				bool send(const event::id_t cid, const void * buffer, const size_t size, const bool text = true) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод отправки сообщения потоку HTTP/2 и HTTP/3
+				 *
+				 * @param cid    идентификатор события соединения
+				 * @param sid    идентификатор потока
+				 * @param buffer буфер данных сообщения
+				 * @param size   размер буфера данных сообщения
+				 * @param text   признак текстового сообщения
+				 * @return       результат отправки сообщения
+				 *
+				 * \~english
+				 * @brief Method of the sending of a message to an HTTP/2 and HTTP/3 stream
+				 *
+				 * @param cid    identifier of the event of the connection
+				 * @param sid    identifier of the stream
+				 * @param buffer buffer of the data of the message
+				 * @param size   size of the buffer of the data of the message
+				 * @param text   sign of a text message
+				 * @return       result of the sending of the message
+				 *
+				 * \~
+				 */
+				bool sendMessage(const event::id_t cid, const uint64_t sid, const void * buffer, const size_t size, const bool text = true) noexcept;
 			public:
 				/**
 				 * \~russian
@@ -362,6 +449,20 @@ namespace awh {
 				 * \~
 				 */
 				explicit Websocket() noexcept;
+				/**
+				 * \~russian
+				 * @brief Конструктор с контекстом безопасности TLS
+				 *
+				 * @param cts идентификатор шаблона контекста безопасности TLS
+				 *
+				 * \~english
+				 * @brief Constructor with a TLS security context
+				 *
+				 * @param cts identifier of the template of the TLS security context
+				 *
+				 * \~
+				 */
+				explicit Websocket(const tls::coder::id_t cts) noexcept;
 				/**
 				 * \~russian
 				 * @brief Деструктор

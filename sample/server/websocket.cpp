@@ -135,7 +135,7 @@ class Demo {
 		 * @param text признак текстового сообщения
 		 *
 		 */
-		void serverMessage(const event::id_t cid, const uint8_t * data, const size_t size, const bool text) noexcept {
+		void serverMessage(const event::id_t cid, const uint64_t sid, const uint8_t * data, const size_t size, const bool text) noexcept {
 			// Выводим принятое сервером сообщение
 			cout << "Server received: " << string(reinterpret_cast <const char *> (data), size) << endl;
 			// Отправляем сообщение обратно соединению как эхо
@@ -232,7 +232,7 @@ class Demo {
 			// Регистрируем коллбэк изменения статуса сервера
 			this->_server.on <void (const event::status_t)> ("status", &Demo::serverStatus, this, _1);
 			// Регистрируем коллбэк принятого сервером сообщения
-			this->_server.on <void (const event::id_t, const uint8_t *, const size_t, const bool)> ("message", &Demo::serverMessage, this, _1, _2, _3, _4);
+			this->_server.on <void (const event::id_t, const uint64_t, const uint8_t *, const size_t, const bool)> ("message", &Demo::serverMessage, this, _1, _2, _3, _4, _5);
 			// Создаём событие клиента потокового транспорта TCP
 			this->_client.init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
 			// Устанавливаем опции клиента для неблокирующего обмена
