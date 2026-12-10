@@ -142,11 +142,15 @@ void awh::server::Websocket::Http3::write(const uint64_t sid, const void * buffe
 		// Ищем состояние сессии по идентификатору потока
 		peer_t * peer = this->state(sid);
 		// Если сессия найдена и прежние кадры ещё не приняты транспортом
-		if((peer != nullptr) && !peer->outbox.empty()){
+		if((peer != nullptr) && !peer->wire.empty()){
 			// Если кадр несёт октеты
 			if(size > 0)
-				// Дописываем октеты кадра в очередь потока
-				peer->outbox.insert(peer->outbox.end(), static_cast <const uint8_t *> (buffer), static_cast <const uint8_t *> (buffer) + size);
+				// Дописываем октеты кадра в проводный буфер потока
+				peer->wire.insert(peer->wire.end(), static_cast <const uint8_t *> (buffer), static_cast <const uint8_t *> (buffer) + size);
+			// Если кадр завершает поток — завершение откладывается до досылки буфера
+			if(fin)
+				// Помечаем отложенное завершение потока
+				peer->wirefin = true;
 			// Завершаем обработку без нарушения порядка кадров
 			return;
 		}
@@ -154,12 +158,19 @@ void awh::server::Websocket::Http3::write(const uint64_t sid, const void * buffe
 		const size_t sent = this->_server.server_t::send(this->_eid, sid, buffer, size, false);
 		// Если сессия найдена и транспорт принял не весь кадр
 		if((peer != nullptr) && (sent < size))
-			// Сохраняем непринятый остаток кадра для досылки
-			peer->outbox.insert(peer->outbox.end(), static_cast <const uint8_t *> (buffer) + sent, static_cast <const uint8_t *> (buffer) + size);
-		// Если кадр завершает поток и принят целиком
-		if(fin && (sent == size))
-			// Выдаём признак завершения потока отдельной пустой записью
-			this->_server.server_t::send(this->_eid, sid, nullptr, 0, true);
+			// Сохраняем непринятый остаток кадра в проводном буфере
+			peer->wire.insert(peer->wire.end(), static_cast <const uint8_t *> (buffer) + sent, static_cast <const uint8_t *> (buffer) + size);
+		// Если кадр завершает поток
+		if(fin){
+			// Если кадр принят целиком
+			if(sent == size)
+				// Выдаём признак завершения потока отдельной пустой записью
+				this->_server.server_t::send(this->_eid, sid, nullptr, 0, true);
+			// Иначе завершение откладывается до опустошения проводного буфера
+			else if(peer != nullptr)
+				// Помечаем отложенное завершение потока
+				peer->wirefin = true;
+		}
 	/**
 	 * Если возникает ошибка
 	 */
@@ -388,13 +399,37 @@ void awh::server::Websocket::Http3::writable(const uint64_t sid, [[maybe_unused]
 	try {
 		// Ищем состояние сессии по идентификатору потока
 		peer_t * peer = this->state(sid);
-		// Если сессия найдена и очередь досылки не пуста
-		if((peer != nullptr) && !peer->outbox.empty()){
-			// Досылаем накопленный хвост DATA потока
-			const size_t sent = this->_parser.sendData(sid, peer->outbox.data(), peer->outbox.size(), false);
-			// Если часть хвоста принята
+		// Если сессия не найдена
+		if(peer == nullptr)
+			// Завершаем обработку — досылать нечего
+			return;
+		// Если проводный буфер потока не пуст
+		if(!peer->wire.empty()){
+			// Досылаем накопленные кадры DATA транспортом QUIC
+			const size_t sent = this->_server.server_t::send(this->_eid, sid, peer->wire.data(), peer->wire.size(), false);
+			// Если часть буфера принята
 			if(sent > 0)
-				// Удаляем принятую часть из очереди досылки
+				// Удаляем принятую часть из проводного буфера
+				peer->wire.erase(peer->wire.begin(), peer->wire.begin() + sent);
+			// Если буфер опустел и завершение потока было отложено
+			if(peer->wire.empty() && peer->wirefin){
+				// Снимаем признак отложенного завершения
+				peer->wirefin = false;
+				// Выдаём признак завершения потока отдельной пустой записью
+				this->_server.server_t::send(this->_eid, sid, nullptr, 0, true);
+			}
+			// Пока проводный буфер не пуст, новые кадры парсеру не отдаём
+			if(!peer->wire.empty())
+				// Завершаем обработку до следующей готовности потока
+				return;
+		}
+		// Если очередь кадров, не принятых парсером, не пуста
+		if(!peer->outbox.empty()){
+			// Досылаем накопленные кадры WebSocket парсеру HTTP/3
+			const size_t sent = this->_parser.sendData(sid, peer->outbox.data(), peer->outbox.size(), false);
+			// Если часть очереди принята
+			if(sent > 0)
+				// Удаляем принятую часть из очереди
 				peer->outbox.erase(peer->outbox.begin(), peer->outbox.begin() + sent);
 		}
 	/**
@@ -523,9 +558,9 @@ bool awh::server::Websocket::Http3::sendFrame(const uint64_t sid, const proto::w
 			if((result = peer->codec.buffer(&data, size, peer->ctx))){
 				// Отправляем кадр полезной нагрузкой DATA потока
 				const size_t sent = this->_parser.sendData(sid, data, size, false);
-				// Если кадр принят не целиком
+				// Если парсер принял кадр не целиком
 				if(sent < size)
-					// Сохраняем недосланный хвост для досылки по готовности
+					// Сохраняем непринятый парсером хвост для досылки по готовности
 					peer->outbox.insert(peer->outbox.end(), data + sent, data + size);
 			}
 		}
@@ -567,39 +602,50 @@ awh::server::Websocket::Http3::Http3(websocket_t & server, const event::id_t eid
 	settings.enableConnectProtocol = true;
 	// Применяем параметры SETTINGS соединения
 	this->_parser.settings(settings);
+	// Подписываем парсер на открытие однонаправленных служебных потоков QUIC
+	this->_parser.on(proto::http::parser_http3_t::open_callback_t([this]() noexcept -> int64_t {
+		// Открываем однонаправленный поток приложения QUIC
+		const uint64_t sid = this->_server.open(this->_eid, true);
+		// Если поток открыть не удалось — сообщаем парсеру о повторе позже
+		if(sid == proto::quic::connection_t::INVALID_STREAM)
+			// Возвращаем отрицательный результат
+			return -1;
+		// Возвращаем идентификатор открытого потока
+		return static_cast <int64_t> (sid);
+	}));
 	// Подписываем парсер на открытие потока
 	this->_parser.on(proto::http::parser_http3_t::begin_callback_t([this](const uint64_t sid) noexcept -> bool {
-		// Выполняем обработку открытия потока HTTP/3
+		// Передаём открытие потока фронту соединения
 		return this->begin(sid);
 	}));
 	// Подписываем парсер на готовность потока к отправке
 	this->_parser.on(proto::http::parser_http3_t::writable_callback_t([this](const uint64_t sid, const size_t room) noexcept {
-		// Выполняем обработку готовности потока к отправке
+		// Досылаем очередь потока по готовности транспорта
 		this->writable(sid, room);
 	}));
 	// Подписываем парсер на закрытие потока
 	this->_parser.on(proto::http::parser_http3_t::close_callback_t([this](const uint64_t sid, const awh::proto::http::parser_http3_t::error_t error) noexcept {
-		// Выполняем обработку закрытия потока HTTP/3
+		// Освобождаем состояние закрытого потока
 		this->closed(sid, error);
 	}));
 	// Подписываем парсер на отправку исходящих кадров потока в транспорт QUIC
 	this->_parser.on(proto::http::parser_http3_t::write_callback_t([this](const uint64_t sid, const void * buffer, const size_t size, const bool fin) noexcept {
-		// Выполняем отправку исходящих кадров HTTP/3 потока в транспорт QUIC
+		// Выдаём исходящие кадры транспорту QUIC
 		this->write(sid, buffer, size, fin);
 	}));
 	// Подписываем парсер на данные DATA потока
 	this->_parser.on(proto::http::parser_http3_t::data_callback_t([this](const uint64_t sid, const void * buffer, const size_t size, const bool endStream) noexcept -> bool {
-		// Выполняем обработку данных потока HTTP/3
+		// Разбираем кадры WebSocket из полезной нагрузки DATA
 		return this->data(sid, buffer, size, endStream);
 	}));
 	// Подписываем парсер на провайдер запроса потока
 	this->_parser.on(proto::http::parser_http3_t::provider_callback_t([this](const uint64_t sid, const awh::proto::http::provider_t * provider, const bool endStream) noexcept -> bool {
-		// Выполняем обработку провайдера запроса потока HTTP/3
+		// Переключаем поток на WebSocket по расширенному CONNECT
 		return this->provider(sid, provider, endStream);
 	}));
 	// Подписываем парсер на заголовки запроса потока
 	this->_parser.on(proto::http::parser_http3_t::header_callback_t([this](const uint64_t sid, const string_view name, const string_view value, const awh::proto::http::parser_t::part_t part) noexcept -> bool {
-		// Выполняем обработку заголовка запроса потока HTTP/3
+		// Собираем заголовки запроса переключения протокола
 		return this->header(sid, name, value, part);
 	}));
 	// Отправляем серверные SETTINGS соединения

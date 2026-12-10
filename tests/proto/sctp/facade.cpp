@@ -139,13 +139,16 @@ namespace {
 				 *
 				 */
 				size_t buffer;
+				// Вид сокета транспорта: STREAM либо SEQPACKET
+				event::type_t type;
 				/**
 				 * @brief Конструктор
 				 *
 				 */
 				explicit Config() noexcept :
 				 metadata(false), partial(false),
-				 echo(true), stream(0), chunks(0), buffer(0) {}
+				 echo(true), stream(0), chunks(0), buffer(0),
+				 type(event::type_t::STREAM) {}
 			} config_t;
 			/**
 			 * @brief Структура итогов прогона
@@ -426,7 +429,7 @@ namespace {
 				// Запоминаем заказанный размер буфера как исходный наименьший
 				this->_result.buffer = this->_config.buffer;
 				// Создаём событие сервера SCTP
-				this->_sid = engine::io::event(event::node_t::SERVER, event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::SCTP);
+				this->_sid = engine::io::event(event::node_t::SERVER, event::family_t::IPV4, this->_config.type, event::protocol_t::SCTP);
 				// Устанавливаем порт прослушивания сервера
 				engine::source::port::set(this->_sid, this->_port);
 				// Если завести движок не удалось
@@ -476,7 +479,7 @@ namespace {
 					return this->_result;
 				}
 				// Создаём событие клиента SCTP
-				this->_cid = engine::io::event(event::node_t::CLIENT, event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::SCTP);
+				this->_cid = engine::io::event(event::node_t::CLIENT, event::family_t::IPV4, this->_config.type, event::protocol_t::SCTP);
 				// Запоминаем, несёт ли система явную границу записи при отправке по частям
 				this->_result.partial = engine::sctp::partialSupported(this->_cid);
 				// Устанавливаем порт удалённого сервера
@@ -890,6 +893,49 @@ TEST_F(SctpFacadeTest, MessageInfoArrivesWithData){
 		EXPECT_TRUE(info.flags.find(net::sctp::receipt_t::DATA_TRUNCATED) == info.flags.end()) << "Данные сообщения " << i << " усечены";
 		// Проверяем, что сервер принял ровно то, что было отправлено
 		EXPECT_EQ(result.received.at(i).data, result.transmitted.at(i)) << "Содержимое сообщения " << i << " не совпадает с отправленным";
+	}
+}
+
+/**
+ * @brief Проверка принятия подключения слушателем SEQPACKET
+ *
+ * @details Слушатель вида SEQPACKET принимает связь отделением ассоциации
+ *          (sctp_peeloff) по опознавателю из метаданных первого сообщения.
+ *          Без подписки на оповещение о входящих сообщениях опознаватель
+ *          приходит нулевым, отделение отвечает отказом, и отклик принятия
+ *          не зовётся вовсе - обмен встаёт. Проверка ловит именно этот обрыв:
+ *          клиент отправляет, сервер обязан принять и отразить сообщение
+ *
+ */
+TEST_F(SctpFacadeTest, SeqpacketListenerAcceptsConnection){
+	// Настройки прогона
+	harness_t::config_t config;
+	// Заказываем вид сокета SEQPACKET
+	config.type = event::type_t::SEQPACKET;
+	// Устанавливаем размеры отправляемых сообщений
+	config.sizes = {64, 4096};
+	// Заводим стенд сквозного обмена
+	harness_t harness(config, this->pickPort());
+	// Прогоняем обмен сообщений на стенде
+	const harness_t::result_t result = harness.run();
+	// Проверяем, что стенд завёлся
+	ASSERT_FALSE(result.broken) << "Стенд обмена завести не удалось";
+	// Проверяем, что обмен уложился в сторожевой предел
+	ASSERT_FALSE(result.timedOut) << "Обмен не уложился в сторожевой предел - принятие подключения не состоялось";
+	// Проверяем, что все сообщения были отправлены
+	ASSERT_EQ(result.sent, config.sizes.size()) << "Отправлены не все сообщения";
+	// Проверяем, что сервер принял все отправленные сообщения
+	ASSERT_EQ(result.received.size(), config.sizes.size()) << "Сервер принял не все сообщения";
+	// Проверяем, что клиент собрал отражённые сообщения
+	ASSERT_EQ(result.echoed.size(), config.sizes.size()) << "Клиент собрал не все отражённые сообщения";
+	/**
+	 * Сверяем содержимое каждого принятого сообщения
+	 */
+	for(size_t i = 0; i < result.received.size(); i++){
+		// Проверяем, что сервер принял ровно то, что было отправлено
+		EXPECT_EQ(result.received.at(i).data, result.transmitted.at(i)) << "Содержимое сообщения " << i << " не совпадает с отправленным";
+		// Проверяем, что отражённое сообщение совпадает с отправленным
+		EXPECT_EQ(result.echoed.at(i), result.transmitted.at(i)) << "Содержимое отражённого сообщения " << i << " не совпадает";
 	}
 }
 

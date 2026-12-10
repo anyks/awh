@@ -267,12 +267,12 @@ awh::server::Websocket::Http1::Http1(websocket_t & server, const event::id_t eid
 	this->_parser.proto(proto::http::proto_t::WEBSOCKET1);
 	// Подписываем парсер на обработку фаз разбора запроса
 	this->_parser.on(proto::http::parser_http_t::phase_callback_t([this](const uint32_t sid, const proto::http::parser_t::phase_t phase, const proto::http::parser_t::part_t part) noexcept -> bool {
-		// Выполняем обработку фазы разбора запроса переключения протокола
+		// Подтверждаем фазу разбора наличием сессии соединения
 		return this->phase(sid, phase, part);
 	}));
 	// Подписываем парсер на обработку заголовков запроса
 	this->_parser.on(proto::http::parser_http_t::header_callback_t([this](const uint32_t sid, const string_view name, const string_view value, const proto::http::parser_t::part_t part) noexcept -> bool {
-		// Выполняем обработку заголовка запроса переключения протокола
+		// Собираем заголовки запроса переключения протокола
 		return this->header(sid, name, value, part);
 	}));
 }

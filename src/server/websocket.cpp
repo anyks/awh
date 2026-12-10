@@ -38,7 +38,8 @@ using namespace std;
  * @brief Конструктор
  *
  */
-awh::server::Websocket::Peer::Peer() noexcept : upgraded(false) {}
+awh::server::Websocket::Peer::Peer() noexcept :
+ wirefin(false), upgraded(false) {}
 
 /**
  * @brief Метод обработки открытия соединения QUIC

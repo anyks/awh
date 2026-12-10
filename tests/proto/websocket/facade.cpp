@@ -49,6 +49,7 @@
  * Подключаем заголовочные файлы фасадов сервера WebSocket и клиента
  */
 #include "../../../include/server/websocket.hpp"
+#include "../../../include/client/websocket.hpp"
 #include "../../../include/client/client.hpp"
 #include "../../../include/proto/websocket/client.hpp"
 #include "../../../include/proto/http/parser/http2/http.hpp"
@@ -655,6 +656,10 @@ class H3WsHarness {
 		uint64_t _stream;
 		// Признак отправленного кадра WebSocket
 		bool _frameSent;
+		// Признак режима принудительной досылки: сервер отдаёт большое сообщение
+		bool _push;
+		// Большое сообщение, ожидаемое клиентом в режиме принудительной досылки
+		std::string _expect;
 		// Накопитель принятых октетов эха
 		std::string _rx;
 		// Итоги прогона
@@ -676,13 +681,13 @@ class H3WsHarness {
 			// Устанавливаем таймаут простоя соединения
 			params.maxIdleTimeout = 30000;
 			// Устанавливаем лимит данных соединения
-			params.initialMaxData = 1048576;
+			params.initialMaxData = (this->_push ? 16777216 : 1048576);
 			// Устанавливаем лимит данных локальных двунаправленных потоков
-			params.initialMaxStreamDataBidiLocal = 262144;
+			params.initialMaxStreamDataBidiLocal = (this->_push ? 4096 : 262144);
 			// Устанавливаем лимит данных удалённых двунаправленных потоков
-			params.initialMaxStreamDataBidiRemote = 262144;
+			params.initialMaxStreamDataBidiRemote = (this->_push ? 4096 : 262144);
 			// Устанавливаем лимит данных однонаправленных потоков
-			params.initialMaxStreamDataUni = 262144;
+			params.initialMaxStreamDataUni = (this->_push ? 4096 : 262144);
 			// Устанавливаем лимит числа двунаправленных потоков
 			params.initialMaxStreamsBidi = 100;
 			// Устанавливаем лимит числа однонаправленных потоков
@@ -730,6 +735,15 @@ class H3WsHarness {
 		 *
 		 */
 		void serverMessage(const event::id_t cid, const uint64_t sid, const uint8_t * data, const size_t size, const bool text) noexcept {
+			// В режиме принудительной досылки сервер отдаёт большое сообщение
+			if(this->_push){
+				// Занижаем метки буфера отправки: транспорт примет кадр частично
+				this->_server->sendWaterMarks(cid, 8192, 4096);
+				// Отправляем большое сообщение потоку поверх малого окна QUIC
+				this->_server->sendMessage(cid, sid, this->_expect.data(), this->_expect.size(), true);
+				// Завершаем обработку
+				return;
+			}
 			// Отправляем сообщение обратно потоку как эхо
 			this->_server->sendMessage(cid, sid, data, size, text);
 		}
@@ -841,18 +855,46 @@ class H3WsHarness {
 			}));
 			// Регистрируем приём DATA-кадров эха
 			this->_parser->on(awh::proto::http::parser_http3_t::data_callback_t([this](const uint64_t sid, const void * data, const size_t size, const bool) noexcept -> bool {
-				// Добавляем принятые октеты к накопителю эха
+				// Добавляем принятые октеты к накопителю для разбора полётов
 				this->_rx.append(reinterpret_cast <const char *> (data), size);
-				// Если накопитель не пуст
-				if(!this->_rx.empty()){
-					// Разбираем кадр эха кодеком клиента
-					if(this->_codec.parse(this->_rx.data(), this->_rx.size(), this->_ctx) && (this->_ctx.state == proto::websocket_t::state_t::COMPLETE)){
+				// Указатель на разбираемые октеты принятой порции
+				const uint8_t * cursor = static_cast <const uint8_t *> (data);
+				// Размер разбираемых октетов принятой порции
+				size_t left = size;
+				/**
+				 * Разбираем кадры WebSocket только из принятой порции DATA
+				 */
+				while(left > 0){
+					// Сбрасываем размер поглощённых октетов
+					this->_ctx.consumed = 0;
+					// Разбираем очередной кадр кодеком клиента
+					if(!this->_codec.parse(cursor, left, this->_ctx))
+						// Прерываем разбор за некорректным кадром
+						break;
+					// Если кадр неполный
+					if(this->_ctx.state == proto::websocket_t::state_t::INCOMPLETE)
+						// Прерываем разбор до получения остальных октетов
+						break;
+					// Размер поглощённых кадром октетов
+					const size_t used = this->_ctx.consumed;
+					// Если кадр не поглотил октетов
+					if(used == 0)
+						// Прерываем разбор во избежание вечного цикла
+						break;
+					// Смещаем указатель за разобранный кадр
+					cursor += used;
+					// Уменьшаем остаток на размер кадра
+					left -= used;
+					// Если сообщение собрано целиком
+					if(this->_ctx.state == proto::websocket_t::state_t::COMPLETE){
 						// Собираем текст сообщения из накопителя кодека
 						const std::string message(this->_ctx.message.begin(), this->_ctx.message.end());
-						// Проверяем доставленное эхо сообщения
-						this->_result.echoed = (message == "Hello");
+						// Проверяем доставленное сообщение
+						this->_result.echoed = (message == (this->_push ? this->_expect : std::string("Hello")));
 						// Завершаем обмен
 						this->finish();
+						// Прерываем разбор за завершением обмена
+						break;
 					}
 				}
 				// Продолжаем разбор
@@ -953,7 +995,7 @@ class H3WsHarness {
 		 * @param port     порт прослушивания сервера
 		 *
 		 */
-		explicit H3WsHarness(QuicSecurity * security, const uint16_t port) noexcept : _server(), _client(), _parser(), _codec(), _ctx(), _stream(0), _frameSent(false), _rx(), _result(), _security(security), _port(port) {}
+		explicit H3WsHarness(QuicSecurity * security, const uint16_t port, const bool push = false) noexcept : _server(), _client(), _parser(), _codec(), _ctx(), _stream(0), _frameSent(false), _push(push), _expect(push ? std::string(1048576, 'A') : std::string()), _rx(), _result(), _security(security), _port(port) {}
 };
 
 /**
@@ -979,9 +1021,6 @@ class WebsocketH3Fixture : public QuicFixture {
  *
  */
 TEST_F(WebsocketH3Fixture, EchoOverH3){
-	// Пропуск до отладки: фасад h3 компилируется, CONNECT доходит (h3Provider method=CONNECT
-	// proto=websocket), но сквозной обмен не завершается — требуется отладка сбора key/доставки 200
-	GTEST_SKIP() << "h3 extended CONNECT: фасад готов, сквозной обмен на отладке (сбор key/доставка ответа 200)";
 	// Создаём интеграционное окружение фасада WebSocket поверх HTTP/3
 	H3WsHarness harness(this->_security.get(), this->pickPort());
 	// Запускаем обмен со сторожевым таймаутом
@@ -991,6 +1030,23 @@ TEST_F(WebsocketH3Fixture, EchoOverH3){
 	// Проверяем что сервер ответил успехом расширенного CONNECT
 	ASSERT_TRUE(result.upgraded);
 	// Проверяем что клиент принял эхо сообщения
+	ASSERT_TRUE(result.echoed);
+}
+
+/**
+ * @brief Метод проверки досылки большого сообщения WebSocket поверх HTTP/3 при малом окне QUIC
+ *
+ */
+TEST_F(WebsocketH3Fixture, PushOverH3Backpressure){
+	// Создаём окружение с малым окном потока: сообщение сервера больше окна
+	H3WsHarness harness(this->_security.get(), this->pickPort(), true);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(15000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что сервер ответил успехом расширенного CONNECT
+	ASSERT_TRUE(result.upgraded);
+	// Проверяем что клиент принял большое сообщение целиком и без искажений
 	ASSERT_TRUE(result.echoed);
 }
 
@@ -1203,8 +1259,6 @@ TEST_F(WebsocketFacadeTest, EchoOverSctpStream){
  *
  */
 TEST_F(WebsocketFacadeTest, EchoOverSctpSeqpacket){
-	// Пропуск до починки движка: epoll не доставляет accept фасаду для SCTP SEQPACKET-слушателя
-	GTEST_SKIP() << "SCTP SEQPACKET: epoll accept() через sctp_peeloff не зовёт accept-коллбэк фасада (зона net engine, Debian .247)";
 	// Создаём интеграционное окружение фасада WebSocket поверх SCTP SEQPACKET
 	SctpHarness harness;
 	// Запускаем обмен со сторожевым таймаутом
@@ -1212,6 +1266,247 @@ TEST_F(WebsocketFacadeTest, EchoOverSctpSeqpacket){
 	// Проверяем что прогон не прерван таймаутом
 	ASSERT_FALSE(result.timedOut);
 	// Проверяем что клиент принял эхо сообщения
+	ASSERT_TRUE(result.echoed);
+}
+#endif
+
+/**
+ * @brief Внутренние средства интеграционного окружения клиентского фасада WebSocket
+ *
+ */
+namespace {
+	/**
+	 * @brief Класс интеграционного окружения клиентского фасада WebSocket (клиент ↔ сервер)
+	 *
+	 * @details Оба конца обмена — фасады модуля: клиентский сам выполняет рукопожатие,
+	 *          серверный отвечает эхом. Потребитель видит только события open/message.
+	 *
+	 */
+	class ClientFacadeHarness {
+		private:
+			// Серверный фасад WebSocket
+			server::websocket_t _server;
+			// Клиентский фасад WebSocket
+			client::websocket_t _client;
+			// Порт прослушивания сервера
+			uint16_t _port;
+			// Итоги прогона
+			result_t _result;
+			// Тип сокета транспорта прогона
+			event::type_t _type;
+			// Протокол транспорта прогона
+			event::protocol_t _protocol;
+			// Версия HTTP транспорта прогона
+			proto::http::version_t _version;
+		private:
+			/**
+			 * @brief Метод обработки изменения статуса сервера
+			 *
+			 * @param status статус состояния
+			 *
+			 */
+			void serverStatus(const event::status_t status) noexcept {
+				// Если сервер запущен
+				if(status == event::status_t::LAUNCHED){
+					// Начинаем прослушивание подключений
+					this->_server.listen(100);
+					// Поднимаем клиента в том же потоке цикла
+					this->_client.start();
+				}
+			}
+			/**
+			 * @brief Метод обработки принятого сервером сообщения
+			 *
+			 * @param cid  идентификатор события соединения
+			 * @param sid  идентификатор потока
+			 * @param data буфер данных сообщения
+			 * @param size размер буфера данных сообщения
+			 * @param text признак текстового сообщения
+			 *
+			 */
+			void serverMessage(const event::id_t cid, const uint64_t sid, const uint8_t * data, const size_t size, const bool text) noexcept {
+				// Если транспорт HTTP/2 — эхо отправляется потоку
+				if(this->_version == proto::http::version_t::HTTP2)
+					// Отправляем сообщение обратно потоку как эхо
+					this->_server.sendMessage(cid, sid, data, size, text);
+				// Иначе эхо отправляется соединению
+				else
+					// Отправляем сообщение обратно соединению как эхо
+					this->_server.send(cid, data, size, text);
+			}
+			/**
+			 * @brief Метод обработки открытия сессии клиентским фасадом
+			 *
+			 * @param sid идентификатор потока
+			 *
+			 */
+			void clientOpen(const uint64_t sid) noexcept {
+				// Помечаем переключение протокола выполненным
+				this->_result.upgraded = true;
+				// Если транспорт HTTP/2 — сообщение отправляется потоку
+				if(this->_version == proto::http::version_t::HTTP2)
+					// Отправляем сообщение серверу потоком
+					this->_client.sendMessage(sid, "Hello", 5, true);
+				// Иначе сообщение отправляется соединению
+				else
+					// Отправляем сообщение серверу через клиентский фасад
+					this->_client.send("Hello", 5, true);
+			}
+			/**
+			 * @brief Метод обработки принятого клиентским фасадом сообщения
+			 *
+			 * @param sid  идентификатор потока
+			 * @param data буфер данных сообщения
+			 * @param size размер буфера данных сообщения
+			 * @param text признак текстового сообщения
+			 *
+			 */
+			void clientMessage(const uint64_t sid, const uint8_t * data, const size_t size, const bool text) noexcept {
+				// Собираем текст принятого сообщения
+				const std::string message(reinterpret_cast <const char *> (data), size);
+				// Проверяем доставленное эхо сообщения
+				this->_result.echoed = (message == "Hello");
+				// Завершаем обмен
+				this->finish();
+			}
+			/**
+			 * @brief Метод завершения обмена
+			 *
+			 */
+			void finish() noexcept {
+				// Останавливаем событие клиента
+				this->_client.stop();
+				// Будим цикл событий сервера для возврата из start
+				this->_server.stop();
+			}
+		public:
+			/**
+			 * @brief Метод выполнения прогона
+			 *
+			 * @param timeout сторожевой таймаут в миллисекундах
+			 * @return        итоги прогона
+			 *
+			 */
+			result_t execute(const uint32_t timeout) noexcept {
+				// Выбираем свободный порт прослушивания
+				this->_port = pickTestPort((this->_protocol == event::protocol_t::SCTP) ? 24500 : 24400);
+				// Устанавливаем версию HTTP транспорта серверного фасада
+				this->_server.version(this->_version);
+				// Устанавливаем версию HTTP транспорта клиентского фасада
+				this->_client.version(this->_version);
+				// Создаём событие сервера потокового транспорта TCP
+				this->_server.init(event::family_t::IPV4, this->_type, this->_protocol);
+				// Устанавливаем хост сервера на локальной петле
+				this->_server.setHost("127.0.0.1");
+				// Устанавливаем порт прослушивания сервера
+				this->_server.setPort(this->_port);
+				// Регистрируем коллбэк изменения статуса сервера
+				this->_server.on <void (const event::status_t)> ("status", &ClientFacadeHarness::serverStatus, this, _1);
+				// Регистрируем коллбэк принятого сервером сообщения
+				this->_server.on <void (const event::id_t, const uint64_t, const uint8_t *, const size_t, const bool)> ("message", &ClientFacadeHarness::serverMessage, this, _1, _2, _3, _4, _5);
+				// Создаём событие клиента потокового транспорта TCP
+				this->_client.init(event::family_t::IPV4, this->_type, this->_protocol);
+				// Устанавливаем опции клиента для неблокирующего обмена в одном потоке цикла
+				this->_client.setOptions(event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY);
+				// Устанавливаем адрес сервера на локальной петле
+				this->_client.setTarget("127.0.0.1");
+				// Устанавливаем порт сервера
+				this->_client.setTargetPort(this->_port);
+				// Устанавливаем путь цели запроса переключения протокола
+				this->_client.path("/chat");
+				// Регистрируем коллбэк открытия сессии клиентским фасадом
+				this->_client.on <void (const uint64_t)> ("open", &ClientFacadeHarness::clientOpen, this, _1);
+				// Регистрируем коллбэк принятого клиентским фасадом сообщения
+				this->_client.on <void (const uint64_t, const uint8_t *, const size_t, const bool)> ("message", &ClientFacadeHarness::clientMessage, this, _1, _2, _3, _4);
+				// Обещание завершения работы фонового потока цикла событий
+				std::promise <void> finished;
+				// Ожидание завершения работы фонового потока цикла событий
+				std::future <void> waiter = finished.get_future();
+				// Запускаем сервер-лаунчер в фоновом потоке
+				std::thread worker([this, &finished]() noexcept {
+					// Запускаем цикл событий сервера
+					this->_server.start();
+					// Сигнализируем завершение работы фонового потока
+					finished.set_value();
+				});
+				// Ожидаем завершения обмена в пределах сторожевого таймаута
+				if(waiter.wait_for(std::chrono::milliseconds(timeout)) == std::future_status::timeout){
+					// Помечаем прерывание прогона сторожевым таймаутом
+					this->_result.timedOut = true;
+					// Останавливаем событие клиента
+					this->_client.stop();
+					// Будим цикл событий сервера
+					this->_server.stop();
+					// Ожидаем завершения фонового потока
+					waiter.wait_for(std::chrono::seconds(2));
+				}
+				// Дожидаемся завершения фонового потока
+				if(worker.joinable())
+					// Соединяем фоновый поток
+					worker.join();
+				// Выводим итоги прогона
+				return this->_result;
+			}
+			/**
+			 * @brief Конструктор
+			 *
+			 */
+			explicit ClientFacadeHarness(const event::type_t type = event::type_t::STREAM, const event::protocol_t protocol = event::protocol_t::TCP, const proto::http::version_t version = proto::http::version_t::HTTP1_1) noexcept : _server(), _client(), _port(0), _result(), _type(type), _protocol(protocol), _version(version) {}
+	};
+};
+
+/**
+ * @brief Метод проверки сквозного обмена двух фасадов WebSocket поверх HTTP/1.1 Upgrade
+ *
+ */
+TEST_F(WebsocketFacadeTest, ClientFacadeOverUpgrade){
+	// Создаём интеграционное окружение двух фасадов WebSocket
+	ClientFacadeHarness harness;
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что клиентский фасад выполнил переключение протокола
+	ASSERT_TRUE(result.upgraded);
+	// Проверяем что клиентский фасад принял эхо сообщения
+	ASSERT_TRUE(result.echoed);
+}
+
+/**
+ * @brief Метод проверки сквозного обмена двух фасадов WebSocket поверх HTTP/2 extended CONNECT
+ *
+ */
+TEST_F(WebsocketFacadeTest, ClientFacadeOverH2){
+	// Создаём окружение двух фасадов поверх HTTP/2
+	ClientFacadeHarness harness(event::type_t::STREAM, event::protocol_t::TCP, proto::http::version_t::HTTP2);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что клиентский фасад выполнил переключение протокола
+	ASSERT_TRUE(result.upgraded);
+	// Проверяем что клиентский фасад принял эхо сообщения
+	ASSERT_TRUE(result.echoed);
+}
+
+/**
+ * Для операционных систем с поддержкой SCTP: Linux, FreeBSD, Solaris и illumos
+ */
+#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+/**
+ * @brief Метод проверки сквозного обмена двух фасадов WebSocket поверх SCTP STREAM
+ *
+ */
+TEST_F(WebsocketFacadeTest, ClientFacadeOverSctpStream){
+	// Создаём окружение двух фасадов поверх SCTP STREAM
+	ClientFacadeHarness harness(event::type_t::STREAM, event::protocol_t::SCTP);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что клиентский фасад открыл сессию без рукопожатия HTTP
+	ASSERT_TRUE(result.upgraded);
+	// Проверяем что клиентский фасад принял эхо сообщения
 	ASSERT_TRUE(result.echoed);
 }
 #endif

@@ -151,8 +151,14 @@ namespace awh {
 				 * \~
 				 */
 				typedef struct __AWH_SHARED_EXPORT__ Peer {
+					// Признак отложенного завершения потока HTTP/3 до опустошения проводного буфера
+					bool wirefin;
 					// Признак выполненного переключения протокола
 					bool upgraded;
+					// Проводный буфер потока HTTP/3: кадры DATA, не принятые транспортом QUIC
+					vector <uint8_t> wire;
+					// Очередь кадров WebSocket, не принятых парсером HTTP/2 и HTTP/3
+					vector <uint8_t> outbox;
 					// Заголовки запроса переключения протокола
 					proto::http::headers_t fields;
 					// Контекст разбора кадров кодека
@@ -161,8 +167,6 @@ namespace awh {
 					proto::websocket::server_t codec;
 					// Параметры рукопожатия запроса
 					proto::websocket_t::handshake_t handshake;
-					// Очередь недосланных октетов DATA потока HTTP/2 и HTTP/3
-					vector <uint8_t> outbox;
 					/**
 					 * \~russian
 					 * @brief Конструктор
