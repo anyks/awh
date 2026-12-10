@@ -41,6 +41,7 @@
 #include <vector>
 #include <cstdint>
 #include <cstddef>
+#include <functional>
 #include <string_view>
 
 /**
@@ -229,7 +230,7 @@ namespace awh {
 		 *
 		 * \~
 		 */
-		typedef struct Params {
+		typedef __AWH_SHARED_EXPORT__ struct Params {
 			// Число дорожек
 			uint32_t lanes;
 			// Память в кибибайтах
@@ -345,6 +346,309 @@ namespace awh {
 				 */
 				virtual bool check(const void * message, const size_t size, const vector <uint8_t> & signature) noexcept = 0;
 		} anchor_t;
+		/**
+		 * \~russian
+		 * @brief Якорь срока жизни на сервисе меток времени RFC 3161
+		 *
+		 * @details Обмен с сервисом времени несёт потребитель: якорь отдаёт ему DER-запрос и ждёт
+		 *          DER-ответ. Склад доверия собирается из сертификатов цепочки сервиса в кодировке DER.
+		 *
+		 * \~english
+		 * @brief Lifetime anchor on the RFC 3161 time-stamp service
+		 *
+		 * @details The exchange with the time service is carried by the consumer: the anchor gives it a DER
+		 *          request and waits for a DER response. The store of trust is assembled from the certificates
+		 *          of the chain of the service in the DER encoding.
+		 *
+		 * \~
+		 */
+		typedef class __AWH_SHARED_EXPORT__ Tsa : public anchor_t {
+			private:
+				/**
+				 * \~russian
+				 * @brief Класс тела якоря сервиса времени
+				 *
+				 * \~english
+				 * @brief Time service anchor body class
+				 *
+				 * \~
+				 */
+				class Impl;
+			public:
+				/**
+				 * \~russian
+				 * @brief Функция обмена с сервисом времени
+				 *
+				 * @param request  DER-запрос сервису времени
+				 * @param response DER-ответ сервиса времени
+				 * @return         признак того, что обмен состоялся
+				 *
+				 * \~english
+				 * @brief Function of the exchange with the time service
+				 *
+				 * @param request  DER request to the time service
+				 * @param response DER response of the time service
+				 * @return         sign that the exchange took place
+				 *
+				 * \~
+				 */
+				using transport_t = function <bool (const vector <uint8_t> & request, vector <uint8_t> & response)>;
+			private:
+				// Тело якоря сервиса времени
+				unique_ptr <Impl> _impl;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод получения текущего времени якоря
+				 *
+				 * @param time текущее время якоря в секундах
+				 * @return     признак того, что время получено
+				 *
+				 * \~english
+				 * @brief Method of obtaining the current time of the anchor
+				 *
+				 * @param time current time of the anchor in seconds
+				 * @return     sign that the time is obtained
+				 *
+				 * \~
+				 */
+				bool now(uint64_t & time) noexcept override;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод получения сертификата подписавшего сервиса
+				 *
+				 * @return сертификат подписавшего сервиса в кодировке DER, пустой до первой успешной проверки
+				 *
+				 * \~english
+				 * @brief Method of obtaining the certificate of the signing service
+				 *
+				 * @return certificate of the signing service in the DER encoding, empty before the first successful check
+				 *
+				 * \~
+				 */
+				const vector <uint8_t> & certificate() const noexcept;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод подписи сообщения доказательства
+				 *
+				 * @param message   сообщение доказательства
+				 * @param size      размер сообщения в октетах
+				 * @param signature подпись сообщения
+				 * @return          признак того, что сообщение подписано
+				 *
+				 * \~english
+				 * @brief Method of signing the proof message
+				 *
+				 * @param message   proof message
+				 * @param size      size of the message in octets
+				 * @param signature signature of the message
+				 * @return          sign that the message is signed
+				 *
+				 * \~
+				 */
+				bool sign(const void * message, const size_t size, vector <uint8_t> & signature) noexcept override;
+				/**
+				 * \~russian
+				 * @brief Метод проверки подписи сообщения доказательства
+				 *
+				 * @param message   сообщение доказательства
+				 * @param size      размер сообщения в октетах
+				 * @param signature подпись сообщения
+				 * @return          признак того, что подпись верна
+				 *
+				 * \~english
+				 * @brief Method of checking the signature of the proof message
+				 *
+				 * @param message   proof message
+				 * @param size      size of the message in octets
+				 * @param signature signature of the message
+				 * @return          sign that the signature is valid
+				 *
+				 * \~
+				 */
+				bool check(const void * message, const size_t size, const vector <uint8_t> & signature) noexcept override;
+			public:
+				/**
+				 * \~russian
+				 * @brief Конструктор
+				 *
+				 * @param transport функция обмена с сервисом времени
+				 * @param trusted   сертификаты цепочки сервиса в кодировке DER
+				 *
+				 * \~english
+				 * @brief Constructor
+				 *
+				 * @param transport function of the exchange with the time service
+				 * @param trusted   certificates of the chain of the service in the DER encoding
+				 *
+				 * \~
+				 */
+				explicit Tsa(const transport_t & transport, const vector <vector <uint8_t>> & trusted) noexcept;
+				/**
+				 * \~russian
+				 * @brief Деструктор
+				 *
+				 * \~english
+				 * @brief Destructor
+				 *
+				 * \~
+				 */
+				~Tsa() noexcept;
+		} tsa_t;
+		/**
+		 * \~russian
+		 * @brief Якорь срока жизни на аппаратном модуле TPM 2.0
+		 *
+		 * @details Обмен с модулем несёт потребитель: якорь отдаёт ему команду TPM в проводной
+		 *          кодировке и ждёт ответ. Ключ подписи живёт в модуле и наружу не выходит, а текущее
+		 *          время берётся из подписанного ответа модуля — платформа обязана выставить часы
+		 *          модуля в настенное время.
+		 *
+		 * \~english
+		 * @brief Lifetime anchor on the hardware TPM 2.0 module
+		 *
+		 * @details The exchange with the module is carried by the consumer: the anchor gives it a TPM command
+		 *          in the wire encoding and waits for a response. The signing key lives in the module and does
+		 *          not come out, and the current time is taken from the signed answer of the module — the
+		 *          platform must set the clock of the module to the wall time.
+		 *
+		 * \~
+		 */
+		typedef class __AWH_SHARED_EXPORT__ Tpm : public anchor_t {
+			private:
+				/**
+				 * \~russian
+				 * @brief Класс тела якоря модуля TPM
+				 *
+				 * \~english
+				 * @brief TPM module anchor body class
+				 *
+				 * \~
+				 */
+				class Impl;
+			public:
+				/**
+				 * \~russian
+				 * @brief Функция обмена с модулем TPM
+				 *
+				 * @param command  команда TPM в проводной кодировке
+				 * @param response ответ TPM в проводной кодировке
+				 * @return         признак того, что обмен состоялся
+				 *
+				 * \~english
+				 * @brief Function of the exchange with the TPM module
+				 *
+				 * @param command  TPM command in the wire encoding
+				 * @param response TPM response in the wire encoding
+				 * @return         sign that the exchange took place
+				 *
+				 * \~
+				 */
+				using transport_t = function <bool (const vector <uint8_t> & command, vector <uint8_t> & response)>;
+			private:
+				// Тело якоря модуля TPM
+				unique_ptr <Impl> _impl;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод получения текущего времени якоря
+				 *
+				 * @param time текущее время якоря в секундах
+				 * @return     признак того, что время получено
+				 *
+				 * \~english
+				 * @brief Method of obtaining the current time of the anchor
+				 *
+				 * @param time current time of the anchor in seconds
+				 * @return     sign that the time is obtained
+				 *
+				 * \~
+				 */
+				bool now(uint64_t & time) noexcept override;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод получения сертификата проверки ключа модуля
+				 *
+				 * @return сертификат проверки ключа модуля в кодировке DER, пустой до первой успешной проверки
+				 *
+				 * \~english
+				 * @brief Method of obtaining the certificate of the check of the module key
+				 *
+				 * @return certificate of the check of the module key in the DER encoding, empty before the first successful check
+				 *
+				 * \~
+				 */
+				const vector <uint8_t> & certificate() const noexcept;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод подписи сообщения доказательства
+				 *
+				 * @param message   сообщение доказательства
+				 * @param size      размер сообщения в октетах
+				 * @param signature подпись сообщения
+				 * @return          признак того, что сообщение подписано
+				 *
+				 * \~english
+				 * @brief Method of signing the proof message
+				 *
+				 * @param message   proof message
+				 * @param size      size of the message in octets
+				 * @param signature signature of the message
+				 * @return          sign that the message is signed
+				 *
+				 * \~
+				 */
+				bool sign(const void * message, const size_t size, vector <uint8_t> & signature) noexcept override;
+				/**
+				 * \~russian
+				 * @brief Метод проверки подписи сообщения доказательства
+				 *
+				 * @param message   сообщение доказательства
+				 * @param size      размер сообщения в октетах
+				 * @param signature подпись сообщения
+				 * @return          признак того, что подпись верна
+				 *
+				 * \~english
+				 * @brief Method of checking the signature of the proof message
+				 *
+				 * @param message   proof message
+				 * @param size      size of the message in octets
+				 * @param signature signature of the message
+				 * @return          sign that the signature is valid
+				 *
+				 * \~
+				 */
+				bool check(const void * message, const size_t size, const vector <uint8_t> & signature) noexcept override;
+			public:
+				/**
+				 * \~russian
+				 * @brief Конструктор
+				 *
+				 * @param transport функция обмена с модулем TPM
+				 *
+				 * \~english
+				 * @brief Constructor
+				 *
+				 * @param transport function of the exchange with the TPM module
+				 *
+				 * \~
+				 */
+				explicit Tpm(const transport_t & transport) noexcept;
+				/**
+				 * \~russian
+				 * @brief Деструктор
+				 *
+				 * \~english
+				 * @brief Destructor
+				 *
+				 * \~
+				 */
+				~Tpm() noexcept;
+		} tpm_t;
 
 		/**
 		 * \~russian
