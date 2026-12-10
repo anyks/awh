@@ -46379,11 +46379,26 @@ bool awh::engine::io::commit(const event::id_t id) noexcept {
 															eth::sctp::eventsSubscribe(server->sock, server->sctp.events);
 														break;
 														// Если событие принадлежит к типу SEQPACKET
-														case static_cast <uint8_t> (event::type_t::SEQPACKET):
-															// Активируем события SCTP
-															eth::sctp::eventsSubscribe(server->sock, server->sctp.events);
+														case static_cast <uint8_t> (event::type_t::SEQPACKET): {
+															// Набор событий подписки слушающего сокета
+															net::sctp::event_types_t subscription = server->sctp.events;
 															/**
-															 * Если приём идёт современным набором вызовов
+															 * @brief Оповещение о входящих сообщениях заказываем сверх запрошенного
+															 *
+															 * @details Принятие связи SEQPACKET идёт через sctp_peeloff по опознавателю
+															 *          связи из метаданных принятого сообщения. Ветвь приёма берёт их
+															 *          из служебного SCTP_SNDRCV, а его ядро прикладывает лишь при
+															 *          взведённом оповещении о входящих сообщениях. Пустой же набор
+															 *          подписки eth::sctp::eventsSubscribe отвергает, оттого оповещение
+															 *          добавляем здесь явно: без него опознаватель приходит нулевым,
+															 *          sctp_peeloff отвечает отказом и сервер не принимает подключений.
+															 *
+															 */
+															subscription.emplace(net::sctp::event_type_t::DATA_IO);
+															// Подписываем слушающий сокет на события SCTP
+															eth::sctp::eventsSubscribe(server->sock, subscription);
+															/**
+															 * @brief Если приём идёт современным набором вызовов
 															 *
 															 * @warning Условие здесь обязано в точности совпадать с условием ветви приёма
 															 *          в eth::sctp::receive. Подписка эта не добавляет метаданные, а
@@ -46398,7 +46413,7 @@ bool awh::engine::io::commit(const event::id_t id) noexcept {
 																// Подписываемся на метаданные принимаемых сообщений
 																eth::sctp::receiveInfo(server->sock, true);
 															#endif
-														break;
+														} break;
 													}
 												}
 												/**
@@ -46589,11 +46604,26 @@ bool awh::engine::io::commit(const event::id_t id) noexcept {
 															eth::sctp::eventsSubscribe(server->sock, server->sctp.events);
 														break;
 														// Если событие принадлежит к типу SEQPACKET
-														case static_cast <uint8_t> (event::type_t::SEQPACKET):
-															// Активируем события SCTP
-															eth::sctp::eventsSubscribe(server->sock, server->sctp.events);
+														case static_cast <uint8_t> (event::type_t::SEQPACKET): {
+															// Набор событий подписки слушающего сокета
+															net::sctp::event_types_t subscription = server->sctp.events;
 															/**
-															 * Если приём идёт современным набором вызовов
+															 * @brief Оповещение о входящих сообщениях заказываем сверх запрошенного
+															 *
+															 * @details Принятие связи SEQPACKET идёт через sctp_peeloff по опознавателю
+															 *          связи из метаданных принятого сообщения. Ветвь приёма берёт их
+															 *          из служебного SCTP_SNDRCV, а его ядро прикладывает лишь при
+															 *          взведённом оповещении о входящих сообщениях. Пустой же набор
+															 *          подписки eth::sctp::eventsSubscribe отвергает, оттого оповещение
+															 *          добавляем здесь явно: без него опознаватель приходит нулевым,
+															 *          sctp_peeloff отвечает отказом и сервер не принимает подключений.
+															 *
+															 */
+															subscription.emplace(net::sctp::event_type_t::DATA_IO);
+															// Подписываем слушающий сокет на события SCTP
+															eth::sctp::eventsSubscribe(server->sock, subscription);
+															/**
+															 * @brief Если приём идёт современным набором вызовов
 															 *
 															 * @warning Условие здесь обязано в точности совпадать с условием ветви приёма
 															 *          в eth::sctp::receive. Подписка эта не добавляет метаданные, а
@@ -46608,7 +46638,7 @@ bool awh::engine::io::commit(const event::id_t id) noexcept {
 																// Подписываемся на метаданные принимаемых сообщений
 																eth::sctp::receiveInfo(server->sock, true);
 															#endif
-														break;
+														} break;
 													}
 												}
 												/**
