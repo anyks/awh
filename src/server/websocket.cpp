@@ -55,7 +55,7 @@ void awh::server::Websocket::opened(const event::id_t cid) noexcept {
 		// Если транспорт HTTP/3 — создаём протокольный фронт поверх QUIC
 		if(this->_version == proto::http::version_t::HTTP3)
 			// Создаём протокольный фронт соединения HTTP/3
-			this->_fronts.emplace(cid, make_unique <Http3> (*this, cid));
+			this->_fronts.emplace(cid, make_unique <http3_t> (*this, cid));
 	/**
 	 * Если возникает ошибка
 	 */
@@ -135,7 +135,7 @@ void awh::server::Websocket::accept(const event::id_t eid, const event::id_t cid
 			// Если транспорт HTTP/2 — соединение несёт мультиплексированные потоки
 			if(this->_version == proto::http::version_t::HTTP2)
 				// Создаём протокольный фронт соединения HTTP/2
-				this->_fronts.emplace(cid, make_unique <Http2> (* this, cid));
+				this->_fronts.emplace(cid, make_unique <http2_t> (* this, cid));
 			// Если транспорт HTTP/1.1 поверх TCP либо SCTP
 			else {
 				// Определяем протокол транспорта принятого соединения
@@ -151,7 +151,7 @@ void awh::server::Websocket::accept(const event::id_t eid, const event::id_t cid
 						proto::websocket_t::framing_t::STREAM
 					);
 					// Создаём базовый протокольный фронт соединения SCTP
-					auto front = make_unique <Front> (* this, cid);
+					auto front = make_unique <front_t> (* this, cid);
 					// Рукопожатие HTTP не требуется — сессия сразу готова к кадрам
 					front->open(0, framing).upgraded = true;
 					// Добавляем протокольный фронт в список активных
@@ -159,7 +159,7 @@ void awh::server::Websocket::accept(const event::id_t eid, const event::id_t cid
 				// Если транспорт TCP — требуется переключение протокола Upgrade
 				} else
 					// Создаём протокольный фронт соединения HTTP/1.1
-					this->_fronts.emplace(cid, make_unique <Http1> (* this, cid));
+					this->_fronts.emplace(cid, make_unique <http1_t> (* this, cid));
 			}
 		}
 	/**

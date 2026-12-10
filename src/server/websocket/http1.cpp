@@ -59,9 +59,9 @@ bool awh::server::Websocket::Http1::upgrade(peer_t & peer) noexcept {
 			// Если подпротокол выбран
 			if(!answer.protocol.empty())
 				// Добавляем заголовок выбранного подпротокола
-				response += "Sec-WebSocket-Protocol: " + answer.protocol + "\r\n";
+				response.append(fmk::format("Sec-WebSocket-Protocol: %s\r\n", answer.protocol.c_str()));
 			// Завершаем шапку ответа пустой строкой
-			response += "\r\n";
+			response.append("\r\n");
 			// Отправляем ответ переключения протокола соединению
 			if((result =  this->_server._unit->server.send(this->_eid, reinterpret_cast <const uint8_t *> (response.data()), response.size()) == response.size())){
 				// Ставим признак выполненного переключения протокола
