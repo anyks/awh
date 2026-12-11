@@ -39,6 +39,7 @@
  */
 #include <string>
 #include <vector>
+#include <memory>
 #include <cstdint>
 #include <cstddef>
 #include <functional>
@@ -649,6 +650,174 @@ namespace awh {
 				 */
 				~Tpm() noexcept;
 		} tpm_t;
+		/**
+		 * \~russian
+		 * @brief Якорь срока жизни на аппаратном токене PKCS#11
+		 *
+		 * @details Подпись делает ключ токена, а проверяется она по сертификату этого ключа. Часов у
+		 *          токена нет, поэтому текущее время даёт другой якорь — сервис меток времени либо модуль
+		 *          TPM: токен подписывает, время приходит со стороны.
+		 *
+		 * \~english
+		 * @brief Lifetime anchor on a hardware PKCS#11 token
+		 *
+		 * @details The signature is made by the key of the token, and it is checked by the certificate of this
+		 *          key. A token has no clock, therefore the current time is given by another anchor — the
+		 *          time-stamp service or the TPM module: the token signs, the time comes from the side.
+		 *
+		 * \~
+		 */
+		typedef class __AWH_SHARED_EXPORT__ Token : public anchor_t {
+			public:
+				/**
+				 * \~russian
+				 * @brief Схема подписи ключом токена
+				 *
+				 * \~english
+				 * @brief Scheme of the signature by the key of the token
+				 *
+				 * \~
+				 */
+				enum class scheme_t : uint8_t {
+					PKCS1 = 0x00, // RSASSA-PKCS1-v1_5
+					PSS   = 0x01, // RSASSA-PSS
+					ECDSA = 0x02  // ECDSA
+				};
+			private:
+				/**
+				 * \~russian
+				 * @brief Класс тела якоря токена
+				 *
+				 * \~english
+				 * @brief Token anchor body class
+				 *
+				 * \~
+				 */
+				class Impl;
+			private:
+				// Тело якоря токена
+				unique_ptr <Impl> _impl;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод проверки готовности токена
+				 *
+				 * @return признак того, что токен открыт и сертификат его ключа разобран
+				 *
+				 * \~english
+				 * @brief Method of checking the readiness of the token
+				 *
+				 * @return sign that the token is opened and the certificate of its key is parsed
+				 *
+				 * \~
+				 */
+				bool ready() const noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод получения текущего времени якоря
+				 *
+				 * @param time текущее время якоря в секундах
+				 * @return     признак того, что время получено
+				 *
+				 * \~english
+				 * @brief Method of obtaining the current time of the anchor
+				 *
+				 * @param time current time of the anchor in seconds
+				 * @return     sign that the time is obtained
+				 *
+				 * \~
+				 */
+				bool now(uint64_t & time) noexcept override;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод получения сертификата ключа токена
+				 *
+				 * @return сертификат ключа токена в кодировке DER, пустой без открытого токена
+				 *
+				 * \~english
+				 * @brief Method of obtaining the certificate of the token key
+				 *
+				 * @return certificate of the token key in the DER encoding, empty without an opened token
+				 *
+				 * \~
+				 */
+				const vector <uint8_t> & certificate() const noexcept;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод подписи сообщения доказательства
+				 *
+				 * @param message   сообщение доказательства
+				 * @param size      размер сообщения в октетах
+				 * @param signature подпись сообщения
+				 * @return          признак того, что сообщение подписано
+				 *
+				 * \~english
+				 * @brief Method of signing the proof message
+				 *
+				 * @param message   proof message
+				 * @param size      size of the message in octets
+				 * @param signature signature of the message
+				 * @return          sign that the message is signed
+				 *
+				 * \~
+				 */
+				bool sign(const void * message, const size_t size, vector <uint8_t> & signature) noexcept override;
+				/**
+				 * \~russian
+				 * @brief Метод проверки подписи сообщения доказательства
+				 *
+				 * @param message   сообщение доказательства
+				 * @param size      размер сообщения в октетах
+				 * @param signature подпись сообщения
+				 * @return          признак того, что подпись верна
+				 *
+				 * \~english
+				 * @brief Method of checking the signature of the proof message
+				 *
+				 * @param message   proof message
+				 * @param size      size of the message in octets
+				 * @param signature signature of the message
+				 * @return          sign that the signature is valid
+				 *
+				 * \~
+				 */
+				bool check(const void * message, const size_t size, const vector <uint8_t> & signature) noexcept override;
+			public:
+				/**
+				 * \~russian
+				 * @brief Конструктор
+				 *
+				 * @param module путь к динамическому модулю PKCS#11
+				 * @param uri    адрес токена и ключа в записи RFC 7512
+				 * @param pin    PIN пользователя либо пустая строка
+				 * @param scheme схема подписи ключом токена
+				 * @param clock  якорь, который даёт текущее время
+				 *
+				 * \~english
+				 * @brief Constructor
+				 *
+				 * @param module path to the dynamic PKCS#11 module
+				 * @param uri    address of the token and of the key in the RFC 7512 record
+				 * @param pin    PIN of the user or an empty string
+				 * @param scheme scheme of the signature by the key of the token
+				 * @param clock  anchor that gives the current time
+				 *
+				 * \~
+				 */
+				explicit Token(const string & module, const string & uri, const string & pin, const scheme_t scheme, anchor_t & clock) noexcept;
+				/**
+				 * \~russian
+				 * @brief Деструктор
+				 *
+				 * \~english
+				 * @brief Destructor
+				 *
+				 * \~
+				 */
+				~Token() noexcept;
+		} token_t;
 
 		/**
 		 * \~russian

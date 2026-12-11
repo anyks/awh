@@ -149,6 +149,7 @@ if(${GTest_FOUND})
                 honey/anchor.cpp
                 honey/tsa.cpp
                 honey/tpm.cpp
+                honey/token.cpp
             )
         # Если не нужно собрать тесты для модуля honey-контейнера
         else()
