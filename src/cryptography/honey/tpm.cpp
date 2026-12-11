@@ -61,10 +61,14 @@ namespace awh {
 		 */
 		typedef class Tpm::Impl {
 			public:
+				/**
+				 * Транспорт обмена с модулем TPM: объявлен раньше якоря, чтобы якорь разрушался первым и
+				 * сбрасывал ключи через ещё живой транспорт
+				 */
+				tpm_t::transport_t transport;
+			public:
 				// Якорь модуля TPM
 				nts::tpm::anchor_t anchor;
-				// Транспорт обмена с модулем TPM
-				tpm_t::transport_t transport;
 			public:
 				/**
 				 * @brief Функция обмена с модулем TPM
@@ -91,7 +95,7 @@ namespace awh {
 				 *
 				 */
 				explicit Impl(const Tpm::transport_t & transport) noexcept :
-				 anchor(Impl::exchange, this), transport(transport) {}
+				 transport(transport), anchor(Impl::exchange, this) {}
 		} impl_t;
 
 		/**

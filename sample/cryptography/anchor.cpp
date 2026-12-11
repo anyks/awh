@@ -16,8 +16,9 @@
  *        доказательства на якоре сервиса меток времени, модуля TPM либо аппаратного токена
  *
  * @details Обмен с сервисом меток времени идёт по HTTP, с модулем TPM — по локальному сокету, оба
- *          транспорта собраны на сокетах POSIX. PIN токена берётся из переменной окружения
- *          `AWH_HONEY_TOKEN_PIN` либо из файла `~/.awh-honey-token-pin`: в параметрах он не подаётся
+ *          транспорта собраны на нашем асинхронном движке ввода-вывода. PIN токена берётся из
+ *          переменной окружения `AWH_HONEY_TOKEN_PIN` либо из файла `~/.awh-honey-token-pin`: в
+ *          параметрах он не подаётся.
  *
  * @copyright Copyright © 2026
  *
@@ -261,20 +262,35 @@ static bool exchange(const event::family_t family, const event::protocol_t proto
 			// Обмен отказал
 			state->failed = true;
 	}));
+	// Устанавливаем функцию обратного вызова на истечение срока события
+	engine::io::on(eid, static_cast <engine::callback::timeout_t> ([state](const event::id_t, const event::action_t, const uint32_t) noexcept -> bool {
+		// Обмен отказал
+		state->failed = true;
+		// Узел подлежит уничтожению
+		return true;
+	}));
 	// Устанавливаем таймаут события на чтение
 	engine::timer::timeout(eid, event::action_t::READ, 5000);
 	// Устанавливаем таймаут события на подключение
 	engine::timer::timeout(eid, event::action_t::CONNECT, 5000);
 	// Если настройки события не зафиксированы либо подключение не начато
-	if(!engine::io::commit(eid) || !engine::io::connect(eid) || !engine::io::launch(eid))
+	if(!engine::io::commit(eid) || !engine::io::connect(eid) || !engine::io::launch(eid)){
+		// Освобождаем событие обмена
+		engine::io::destroy(eid);
 		// Обмен не состоялся
 		return false;
+	}
 	// Начало отсчёта ожидания
 	const chrono::steady_clock::time_point start = chrono::steady_clock::now();
 	/**
 	 * Опрашиваем события до собранного ответа, отказа либо истечения ожидания
 	 */
-	while(!state->done && !state->failed && ((chrono::steady_clock::now() - start) < chrono::seconds(10)) && engine::io::poll());
+	while(!state->done && !state->failed && ((chrono::steady_clock::now() - start) < chrono::seconds(10)) && engine::io::poll(100));
+	// Освобождаем событие обмена
+	engine::io::destroy(eid);
+	// Завершаем освобождение события двумя оборотами опроса
+	engine::io::poll(0);
+	engine::io::poll(0);
 	// Если ответ не собран
 	if(!state->done)
 		// Обмен не состоялся
@@ -444,178 +460,163 @@ int32_t main(int32_t argc, char * argv[]){
 		// Завершаем работу
 		return EXIT_FAILURE;
 	}
-	/**
-	 * @brief Условие отказа на системе без сокетов POSIX
-	 *
-	 */
-	#if defined(_WIN32) || defined(_WIN64)
+	// Путь контейнера
+	const string source = operands[1];
+	// Путь доказательства либо груза
+	const string target = operands[2];
+	// Путь доказательства при чтении
+	const string proofPath = ((command == "open") ? operands[3] : "");
+	// Якорь сервиса меток времени
+	unique_ptr <honey::tsa_t> tsa;
+	// Якорь модуля TPM
+	unique_ptr <honey::tpm_t> tpm;
+	// Якорь токена
+	unique_ptr <honey::token_t> token;
+	// Якорь времени для токена
+	honey::anchor_t * clock = nullptr;
+	// Вид якоря времени для токена
+	const string clockKind = (args.has("clock") ? args.get <string> ("clock") : "");
+	// Нужен ли якорь времени
+	const bool needClock = ((kind == "token") || (clockKind == "tsa") || (clockKind == "tpm") || (kind == "tsa"));
+	// Если нужен якорь времени либо якорь сервиса меток
+	if(needClock){
+		// Узел сервиса меток времени
+		const string node = (args.has("tsa") ? args.get <string> ("tsa") : "");
+		// Позиция разделителя узла и порта
+		const size_t place = node.rfind(':');
+		// Путь запроса сервиса
+		const string path = (args.has("tsa-path") ? args.get <string> ("tsa-path") : "/");
+		// Сертификат цепочки сервиса
+		const vector <uint8_t> trust = (args.has("trust") ? ::readOf(args.get <string> ("trust")) : vector <uint8_t> ());
+		// Если узел и сертификат заданы
+		if((place != string::npos) && !trust.empty()){
+			// Сертификаты цепочки сервиса
+			vector <vector <uint8_t>> trusted(1, trust);
+			// Заводим якорь сервиса меток времени
+			tsa.reset(new honey::tsa_t(::tsaTransport(node.substr(0, place), node.substr(place + 1), path), trusted));
+			// Якорь времени сервиса меток
+			clock = tsa.get();
+		}
+	}
+	// Если нужен якорь модуля TPM
+	if((kind == "tpm") || (clockKind == "tpm")){
+		// Путь сокета модуля
+		const string address = (args.has("tpm") ? args.get <string> ("tpm") : "");
+		// Если путь сокета задан
+		if(!address.empty()){
+			// Заводим якорь модуля TPM
+			tpm.reset(new honey::tpm_t(::tpmTransport(address)));
+			// Якорь времени модуля TPM
+			clock = tpm.get();
+		}
+	}
+	// Якорь подписи
+	honey::anchor_t * anchor = nullptr;
+	// Если это якорь токена
+	if(kind == "token"){
+		// Путь модуля токена
+		const string module = (args.has("token-module") ? args.get <string> ("token-module") : "/opt/homebrew/lib/libykcs11.2.dylib");
+		// Адрес токена и ключа
+		const string uri = (args.has("token-uri") ? args.get <string> ("token-uri") : "");
+		// Схема подписи токена
+		const string name = (args.has("token-scheme") ? args.get <string> ("token-scheme") : "pkcs1");
+		// Схема подписи ключом токена
+		honey::token_t::scheme_t scheme = honey::token_t::scheme_t::PKCS1;
+		// Если задана схема PSS
+		if(name == "pss")
+			// Берём схему PSS
+			scheme = honey::token_t::scheme_t::PSS;
+		// Иначе если задана схема ECDSA
+		else if(name == "ecdsa")
+			// Берём схему ECDSA
+			scheme = honey::token_t::scheme_t::ECDSA;
+		// Если якорь времени есть
+		if(clock != nullptr){
+			// Заводим якорь токена
+			token.reset(new honey::token_t(module, uri, ::pinOf(), scheme, *clock));
+			// Якорь подписи токена
+			anchor = token.get();
+		}
+	// Иначе если это якорь модуля TPM
+	} else if(kind == "tpm")
+		// Якорь подписи модуля TPM
+		anchor = tpm.get();
+	// Иначе если это якорь сервиса меток
+	else if(kind == "tsa")
+		// Якорь подписи сервиса меток
+		anchor = tsa.get();
+	// Если якоря подписи нет
+	if(anchor == nullptr){
 		// Выводим сообщение об отказе
-		cout << "the example is built on POSIX sockets: not available on this system" << endl;
+		cout << "the anchor is not assembled: check --anchor and its parameters" << endl;
 		// Завершаем работу
 		return EXIT_FAILURE;
-	/**
-	 * @brief Иначе пример собирается на сокетах POSIX
-	 *
-	 */
-	#else
-		// Путь контейнера
-		const string source = operands[1];
-		// Путь доказательства либо груза
-		const string target = operands[2];
-		// Путь доказательства при чтении
-		const string proofPath = ((command == "open") ? operands[3] : "");
-		// Якорь сервиса меток времени
-		unique_ptr <honey::tsa_t> tsa;
-		// Якорь модуля TPM
-		unique_ptr <honey::tpm_t> tpm;
-		// Якорь токена
-		unique_ptr <honey::token_t> token;
-		// Якорь времени для токена
-		honey::anchor_t * clock = nullptr;
-		// Вид якоря времени для токена
-		const string clockKind = (args.has("clock") ? args.get <string> ("clock") : "");
-		// Нужен ли якорь времени
-		const bool needClock = ((kind == "token") || (clockKind == "tsa") || (clockKind == "tpm") || (kind == "tsa"));
-		// Если нужен якорь времени либо якорь сервиса меток
-		if(needClock){
-			// Узел сервиса меток времени
-			const string node = (args.has("tsa") ? args.get <string> ("tsa") : "");
-			// Позиция разделителя узла и порта
-			const size_t place = node.rfind(':');
-			// Путь запроса сервиса
-			const string path = (args.has("tsa-path") ? args.get <string> ("tsa-path") : "/");
-			// Сертификат цепочки сервиса
-			const vector <uint8_t> trust = (args.has("trust") ? ::readOf(args.get <string> ("trust")) : vector <uint8_t> ());
-			// Если узел и сертификат заданы
-			if((place != string::npos) && !trust.empty()){
-				// Сертификаты цепочки сервиса
-				vector <vector <uint8_t>> trusted(1, trust);
-				// Заводим якорь сервиса меток времени
-				tsa.reset(new honey::tsa_t(::tsaTransport(node.substr(0, place), node.substr(place + 1), path), trusted));
-				// Якорь времени сервиса меток
-				clock = tsa.get();
-			}
-		}
-		// Если нужен якорь модуля TPM
-		if((kind == "tpm") || (clockKind == "tpm")){
-			// Путь сокета модуля
-			const string address = (args.has("tpm") ? args.get <string> ("tpm") : "");
-			// Если путь сокета задан
-			if(!address.empty()){
-				// Заводим якорь модуля TPM
-				tpm.reset(new honey::tpm_t(::tpmTransport(address)));
-				// Якорь времени модуля TPM
-				clock = tpm.get();
-			}
-		}
-		// Якорь подписи
-		honey::anchor_t * anchor = nullptr;
-		// Если это якорь токена
-		if(kind == "token"){
-			// Путь модуля токена
-			const string module = (args.has("token-module") ? args.get <string> ("token-module") : "/opt/homebrew/lib/libykcs11.2.dylib");
-			// Адрес токена и ключа
-			const string uri = (args.has("token-uri") ? args.get <string> ("token-uri") : "");
-			// Схема подписи токена
-			const string name = (args.has("token-scheme") ? args.get <string> ("token-scheme") : "pkcs1");
-			// Схема подписи ключом токена
-			honey::token_t::scheme_t scheme = honey::token_t::scheme_t::PKCS1;
-			// Если задана схема PSS
-			if(name == "pss")
-				// Берём схему PSS
-				scheme = honey::token_t::scheme_t::PSS;
-			// Иначе если задана схема ECDSA
-			else if(name == "ecdsa")
-				// Берём схему ECDSA
-				scheme = honey::token_t::scheme_t::ECDSA;
-			// Если якорь времени есть
-			if(clock != nullptr){
-				// Заводим якорь токена
-				token.reset(new honey::token_t(module, uri, ::pinOf(), scheme, *clock));
-				// Якорь подписи токена
-				anchor = token.get();
-			}
-		// Иначе если это якорь модуля TPM
-		} else if(kind == "tpm")
-			// Якорь подписи модуля TPM
-			anchor = tpm.get();
-		// Иначе если это якорь сервиса меток
-		else if(kind == "tsa")
-			// Якорь подписи сервиса меток
-			anchor = tsa.get();
-		// Если якоря подписи нет
-		if(anchor == nullptr){
+	}
+	// Объект honey-контейнера
+	honey_t honey;
+	// Буфер контейнера
+	const vector <uint8_t> file = ::readOf(source);
+	// Если это подпись доказательства
+	if(command == "stamp"){
+		// Текущее время якоря
+		uint64_t now = 0;
+		// Если время якоря не получено
+		if(!anchor->now(now)){
 			// Выводим сообщение об отказе
-			cout << "the anchor is not assembled: check --anchor and its parameters" << endl;
+			cout << "failed to obtain the time of the anchor" << endl;
 			// Завершаем работу
 			return EXIT_FAILURE;
 		}
-		// Объект honey-контейнера
-		honey_t honey;
-		// Буфер контейнера
-		const vector <uint8_t> file = ::readOf(source);
-		// Если это подпись доказательства
-		if(command == "stamp"){
-			// Текущее время якоря
-			uint64_t now = 0;
-			// Если время якоря не получено
-			if(!anchor->now(now)){
-				// Выводим сообщение об отказе
-				cout << "failed to obtain the time of the anchor" << endl;
-				// Завершаем работу
-				return EXIT_FAILURE;
-			}
-			// Доказательство срока жизни
-			vector <uint8_t> proof;
-			// Срок жизни
-			const uint64_t expires = (args.has("expires") ? args.get <uint64_t> ("expires") : (now + 3600));
-			// Получаем доказательство срока жизни
-			if(!honey.stamp(file.data(), file.size(), expires, *anchor, proof)){
-				// Выводим сообщение об отказе
-				cout << "failed to sign the proof" << endl;
-				// Завершаем работу
-				return EXIT_FAILURE;
-			}
-			// Записываем доказательство в файл
-			if(!::writeOf(target, proof)){
-				// Выводим сообщение об отказе
-				cout << "failed to write the proof file" << endl;
-				// Завершаем работу
-				return EXIT_FAILURE;
-			}
-			// Выводим размер доказательства
-			cout << "proof signed: " << proof.size() << " octets, expires: " << expires << endl;
-			// Завершаем работу
-			return EXIT_SUCCESS;
-		}
-		// Буфер доказательства
-		const vector <uint8_t> proof = ::readOf(proofPath);
-		// Если доказательства нет
-		if(proof.empty()){
+		// Доказательство срока жизни
+		vector <uint8_t> proof;
+		// Срок жизни
+		const uint64_t expires = (args.has("expires") ? args.get <uint64_t> ("expires") : (now + 3600));
+		// Получаем доказательство срока жизни
+		if(!honey.stamp(file.data(), file.size(), expires, *anchor, proof)){
 			// Выводим сообщение об отказе
-			cout << "the proof is empty or missing: the container is not read" << endl;
+			cout << "failed to sign the proof" << endl;
 			// Завершаем работу
 			return EXIT_FAILURE;
 		}
-		// Буфер груза
-		vector <uint8_t> payload;
-		// Читаем контейнер с проверкой доказательства
-		if(!honey.read(file.data(), file.size(), password, payload, string_view(), proof.data(), proof.size(), anchor)){
+		// Записываем доказательство в файл
+		if(!::writeOf(target, proof)){
 			// Выводим сообщение об отказе
-			cout << "failed to read the container: the proof is not accepted" << endl;
+			cout << "failed to write the proof file" << endl;
 			// Завершаем работу
 			return EXIT_FAILURE;
 		}
-		// Записываем груз в файл
-		if(!::writeOf(target, payload)){
-			// Выводим сообщение об отказе
-			cout << "failed to write the payload file" << endl;
-			// Завершаем работу
-			return EXIT_FAILURE;
-		}
-		// Выводим размер прочитанного груза
-		cout << "payload read: " << payload.size() << " octets" << endl;
+		// Выводим размер доказательства
+		cout << "proof signed: " << proof.size() << " octets, expires: " << expires << endl;
 		// Завершаем работу
 		return EXIT_SUCCESS;
-	#endif
+	}
+	// Буфер доказательства
+	const vector <uint8_t> proof = ::readOf(proofPath);
+	// Если доказательства нет
+	if(proof.empty()){
+		// Выводим сообщение об отказе
+		cout << "the proof is empty or missing: the container is not read" << endl;
+		// Завершаем работу
+		return EXIT_FAILURE;
+	}
+	// Буфер груза
+	vector <uint8_t> payload;
+	// Читаем контейнер с проверкой доказательства
+	if(!honey.read(file.data(), file.size(), password, payload, string_view(), proof.data(), proof.size(), anchor)){
+		// Выводим сообщение об отказе
+		cout << "failed to read the container: the proof is not accepted" << endl;
+		// Завершаем работу
+		return EXIT_FAILURE;
+	}
+	// Записываем груз в файл
+	if(!::writeOf(target, payload)){
+		// Выводим сообщение об отказе
+		cout << "failed to write the payload file" << endl;
+		// Завершаем работу
+		return EXIT_FAILURE;
+	}
+	// Выводим размер прочитанного груза
+	cout << "payload read: " << payload.size() << " octets" << endl;
+	// Завершаем работу
+	return EXIT_SUCCESS;
 }

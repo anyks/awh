@@ -62,13 +62,13 @@ namespace awh {
 		 */
 		typedef class Tsa::Impl {
 			public:
+				// Транспорт обмена с сервисом времени
+				tsa_t::transport_t transport;
+			public:
 				// Склад доверенных сертификатов
 				nts::trust::store_t store;
 				// Якорь сервиса времени
 				nts::tsp::anchor_t anchor;
-			public:
-				// Транспорт обмена с сервисом времени
-				tsa_t::transport_t transport;
 			public:
 				/**
 				 * @brief Функция обмена с сервисом времени
@@ -118,7 +118,8 @@ namespace awh {
 				 *
 				 */
 				explicit Impl(const Tsa::transport_t & transport, const vector <vector <uint8_t>> & trusted) noexcept :
-				 store(Impl::storeOf(trusted)), anchor(Impl::exchange, this, this->store), transport(transport) {}
+				 transport(transport), store(Impl::storeOf(trusted)),
+				 anchor(Impl::exchange, this, this->store) {}
 		} impl_t;
 
 		/**

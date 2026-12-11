@@ -74,10 +74,10 @@ namespace awh {
 				anchor_t & clock;
 			public:
 				// Схема подписи ключом токена
-				Token::scheme_t scheme;
+				token_t::scheme_t scheme;
 			public:
 				// Токен PKCS#11
-				nts::pkcs11::Token token;
+				nts::pkcs11::token_t token;
 				// Разобранный сертификат ключа токена
 				nts::x509::certificate_t cert;
 			public:
