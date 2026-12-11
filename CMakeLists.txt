@@ -1991,6 +1991,10 @@ if (${CMAKE_BUILD_SAMPLES})
     SET(SERVER_APP_WEBSOCKET_NAME server-websocket)
     # Указываем что нужно собрать приложение работы с WebSocket сервером
     option(CMAKE_BUILD_WEBSOCKET_SERVER_APP_SAMPLE "Build WebSocket server app sample" ON)
+    # Устанавливаем имя приложения работы с WebSocket клиентом
+    SET(CLIENT_APP_WEBSOCKET_NAME client-websocket)
+    # Указываем что нужно собрать приложение работы с WebSocket клиентом
+    option(CMAKE_BUILD_WEBSOCKET_CLIENT_APP_SAMPLE "Build WebSocket client app sample" ON)
 
     # Устанавливаем имена приложений работы с клиентом HTTP-прокси HTTP/1.1, HTTP/2 и HTTP/3
     SET(CLIENT_APP_HTTP11_CONNECT_NAME client-http-connect)
@@ -2676,6 +2680,8 @@ if (${CMAKE_BUILD_SAMPLES})
         add_sample(${SERVER_APP_SOCKS5_NAME} sample/server/socks5.cpp server)
         # Выполняем создание приложения работы с WebSocket сервером
         add_sample(${SERVER_APP_WEBSOCKET_NAME} sample/server/websocket.cpp server)
+        # Выполняем создание приложения работы с WebSocket клиентом
+        add_sample(${CLIENT_APP_WEBSOCKET_NAME} sample/client/websocket.cpp client)
     # Если не нужно собирать семплы для работы с SOCKS5
     else()
         # Выводим сообщение о сборке семпла
@@ -3923,6 +3929,13 @@ if (CMAKE_SHARED_BUILD_LIB)
             # Выполняем сборку приложения работы с WebSocket сервером
             target_link_libraries(
                ${SERVER_APP_WEBSOCKET_NAME}
+               ${AWH_LIB_NAME}
+               ${AWH_FLAGS}
+            )
+
+            # Выполняем сборку приложения работы с WebSocket клиентом
+            target_link_libraries(
+               ${CLIENT_APP_WEBSOCKET_NAME}
                ${AWH_LIB_NAME}
                ${AWH_FLAGS}
             )
@@ -5294,6 +5307,14 @@ else (CMAKE_SHARED_BUILD_LIB)
             # Выполняем сборку приложения работы с WebSocket сервером
             target_link_libraries(
                ${SERVER_APP_WEBSOCKET_NAME}
+               ${AWH_LIB_NAME}
+               ${DEPEND_LIBRARY}
+               ${AWH_FLAGS}
+            )
+
+            # Выполняем сборку приложения работы с WebSocket клиентом
+            target_link_libraries(
+               ${CLIENT_APP_WEBSOCKET_NAME}
                ${AWH_LIB_NAME}
                ${DEPEND_LIBRARY}
                ${AWH_FLAGS}

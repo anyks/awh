@@ -1,0 +1,417 @@
+/**
+ * @file websocket.cpp
+ * @date 2026-12-11
+ *
+ * @license{LicenseRef-AWH-1.0}
+ *
+ * @author Yuriy Lobarev
+ *
+ * @telegram{forman}
+ * @phone{+7 (910) 983-95-90}
+ *
+ * @email forman@anyks.com
+ * @site https://anyks.com
+ *
+ * @brief Пример работы с клиентским фасадом WebSocket на всех транспортах — демонстрация
+ *        рукопожатия RFC 6455 и обмена кадрами с локальным серверным эхом (loopback)
+ *
+ * @copyright Copyright © 2026
+ *
+ */
+
+/**
+ * Стандартные модули
+ */
+#include <chrono>
+#include <string>
+#include <thread>
+#include <vector>
+#include <future>
+#include <cstdlib>
+#include <cstdint>
+#include <iostream>
+
+
+/**
+ * Подключаем заголовочные файлы проекта
+ */
+#include <sys/fmk.hpp>
+#include <sys/log.hpp>
+#include <args/args.hpp>
+#include <client/websocket.hpp>
+#include <server/websocket.hpp>
+#include <proto/quic/params.hpp>
+#include <cryptography/tls/coder.hpp>
+#include "../../tests/proto/http/proxy/port.hpp"
+
+/**
+ * Используем пространство имён AWH
+ */
+using namespace awh;
+/**
+ * Используем пространство имён параметров запуска
+ */
+using namespace awh::args;
+/**
+ * Используем пространство имён заполнителей связывания функций
+ */
+using namespace std::placeholders;
+
+/**
+ * @brief Класс демонстрационного окружения клиентского фасада WebSocket
+ *
+ */
+typedef class Demo {
+	private:
+		// Признак принятого эха сообщения
+		bool _echoed;
+		// Признак открытого клиентского соединения
+		bool _opened;
+	private:
+		// Порт прослушивания сервера
+		uint16_t _port;
+	private:
+		// Тип сокета транспорта демонстрации
+		event::type_t _type;
+		// Протокол транспорта демонстрации
+		event::protocol_t _protocol;
+	private:
+		// Версия HTTP транспорта демонстрации
+		proto::http::version_t _version;
+	private:
+		// Демонстрационный клиентский фасад WebSocket
+		unique_ptr <client::websocket_t> _client;
+		// Серверный фасад WebSocket
+		unique_ptr <server::websocket_t> _server;
+	private:
+		/**
+		 * @brief Метод обработки изменения статуса сервера
+		 *
+		 * @param status статус состояния
+		 *
+		 */
+		void serverStatus(const event::status_t status) noexcept {
+			// Если сервер запущен
+			if(status == event::status_t::LAUNCHED){
+				// Начинаем прослушивание подключений
+				this->_server->listen(100);
+				// Поднимаем клиента в том же потоке цикла
+				this->_client->start();
+			}
+		}
+		/**
+		 * @brief Метод обработки принятого сервером сообщения
+		 *
+		 * @param cid  идентификатор события соединения
+		 * @param sid  идентификатор потока
+		 * @param data буфер данных сообщения
+		 * @param size размер буфера данных сообщения
+		 * @param text признак текстового сообщения
+		 *
+		 */
+		void serverMessage(const event::id_t cid, const uint64_t sid, const uint8_t * data, const size_t size, const bool text) noexcept {
+			// Выводим принятое сервером сообщение
+			cout << "Server received: " << string(reinterpret_cast <const char *> (data), size) << endl;
+			// Если транспорт мультиплексирован — эхо отправляется потоку
+			if((this->_version == proto::http::version_t::HTTP2) || (this->_version == proto::http::version_t::HTTP3))
+				// Отправляем сообщение обратно потоку как эхо
+				this->_server->sendMessage(cid, sid, data, size, text);
+			// Иначе эхо отправляется соединению
+			else
+				// Отправляем сообщение обратно соединению как эхо
+				this->_server->send(cid, data, size, text);
+		}
+		/**
+		 * @brief Метод обработки открытия сессии клиентским фасадом
+		 *
+		 * @param sid идентификатор потока
+		 *
+		 */
+		void clientOpen(const uint64_t sid) noexcept {
+			// Помечаем переключение протокола выполненным
+			this->_opened = true;
+			// Выводим факт открытия сессии клиентом
+			cout << "Client upgraded (stream " << sid << ")" << endl;
+			// Если транспорт мультиплексирован — сообщение отправляется потоку
+			if((this->_version == proto::http::version_t::HTTP2) || (this->_version == proto::http::version_t::HTTP3))
+				// Отправляем сообщение серверу потоком
+				this->_client->sendMessage(sid, "Hello", 5, true);
+			// Иначе сообщение отправляется соединению
+			else
+				// Отправляем сообщение серверу через клиентский фасад
+				this->_client->send("Hello", 5, true);
+		}
+		/**
+		 * @brief Метод обработки принятого клиентским фасадом сообщения
+		 *
+		 * @param sid  идентификатор потока
+		 * @param data буфер данных сообщения
+		 * @param size размер буфера данных сообщения
+		 * @param text признак текстового сообщения
+		 *
+		 */
+		void clientMessage([[maybe_unused]] const uint64_t sid, const uint8_t * data, const size_t size, [[maybe_unused]] const bool text) noexcept {
+			// Собираем текст принятого сообщения
+			const string message(reinterpret_cast <const char *> (data), size);
+			// Выводим принятое клиентом эхо
+			cout << "Client received echo: " << message << endl;
+			// Проверяем доставленное эхо сообщения
+			this->_echoed = (message == "Hello");
+			// Останавливаем событие клиента
+			this->_client->stop();
+			// Будим цикл событий сервера для возврата из start
+			this->_server->stop();
+		}
+		/**
+		 * @brief Метод обработки отказа клиентского фасада
+		 *
+		 * @param code код отказа переключения протокола
+		 *
+		 */
+		void clientError(const uint16_t code) noexcept {
+			// Выводим код отказа переключения протокола
+			cout << "Client upgrade failed, code " << code << endl;
+			// Останавливаем событие клиента
+			this->_client->stop();
+			// Будим цикл событий сервера для возврата из start
+			this->_server->stop();
+		}
+	public:
+		/**
+		 * @brief Метод выполнения демонстрации
+		 *
+		 * @param name    имя демонстрации для вывода
+		 * @param type    тип сокета транспорта
+		 * @param protocol протокол транспорта
+		 * @param version версия HTTP транспорта
+		 * @param port    порт прослушивания сервера
+		 * @return        признак успешного обмена
+		 *
+		 */
+		bool execute(const string & name, const event::type_t type, const event::protocol_t protocol, const proto::http::version_t version, const uint16_t port) noexcept {
+			// Сохраняем тип сокета транспорта демонстрации
+			this->_type = type;
+			// Сохраняем выделенный демонстрации порт прослушивания
+			this->_port = port;
+			// Сбрасываем признак принятого эха для чистой демонстрации
+			this->_echoed = false;
+			// Сбрасываем признак открытого соединения для чистой демонстрации
+			this->_opened = false;
+			// Сохраняем версию HTTP транспорта демонстрации
+			this->_version = version;
+			// Сохраняем протокол транспорта демонстрации
+			this->_protocol = protocol;
+			// Выводим имя запускаемой демонстрации
+			cout << "== " << name << " ==" << endl;
+			// Если транспорт QUIC — фасады создаются на контекстах безопасности TLS
+			if(this->_protocol == event::protocol_t::QUIC){
+				// Контекст безопасности сервера QUIC
+				const tls::coder::id_t cts = tls::coder::context(event::node_t::SERVER, event::protocol_t::QUIC);
+				// Устанавливаем ALPN протокола HTTP/3 серверу
+				tls::coder::alpn(cts, {tls::coder::alpn_t{0, "h3"}});
+				// Устанавливаем приватный ключ сервера из каталога образцов
+				tls::coder::privateKey(cts, "../sh/certificates/server/key.pem");
+				// Устанавливаем сертификат сервера из каталога образцов
+				tls::coder::certificate(cts, "../sh/certificates/server/cert.pem");
+				// Отключаем проверку имени сервера в сертификате
+				tls::coder::validateServerNameIndication(cts, false);
+				// Создаём серверный фасад на серверном контексте безопасности
+				this->_server = std::make_unique <server::websocket_t> (cts);
+				// Контекст безопасности клиента QUIC
+				const tls::coder::id_t ctl = tls::coder::context(event::node_t::CLIENT, event::protocol_t::QUIC);
+				// Устанавливаем ALPN протокола HTTP/3 клиенту
+				tls::coder::alpn(ctl, {tls::coder::alpn_t{0, "h3"}});
+				// Отключаем проверку имени сервера в сертификате
+				tls::coder::validateServerNameIndication(ctl, false);
+				// Создаём клиентский фасад на клиентском контексте безопасности
+				this->_client = std::make_unique <client::websocket_t> (awh::tls::coder::transport(ctl));
+				// Транспортные параметры соединений QUIC
+				awh::proto::quic::params::params_t params;
+				// Устанавливаем таймаут простоя соединения
+				params.maxIdleTimeout = 30000;
+				// Устанавливаем лимит данных соединения
+				params.initialMaxData = 1048576;
+				// Устанавливаем лимит числа однонаправленных потоков
+				params.initialMaxStreamsUni = 100;
+				// Устанавливаем предельный размер датаграммы приложения
+				params.maxDatagramFrameSize = 1200;
+				// Устанавливаем лимит числа двунаправленных потоков
+				params.initialMaxStreamsBidi = 100;
+				// Устанавливаем лимит данных однонаправленных потоков
+				params.initialMaxStreamDataUni = 262144;
+				// Устанавливаем лимит данных локальных двунаправленных потоков
+				params.initialMaxStreamDataBidiLocal = 262144;
+				// Устанавливаем лимит данных удалённых двунаправленных потоков
+				params.initialMaxStreamDataBidiRemote = 262144;
+				// Устанавливаем транспортные параметры соединений QUIC серверу
+				this->_server->params(params);
+				// Устанавливаем транспортные параметры соединения QUIC клиенту
+				this->_client->params(params);
+			// Иначе фасады создаются без контекста безопасности
+			} else {
+				// Создаём серверный фасад поверх потокового транспорта
+				this->_server = make_unique <server::websocket_t> ();
+				// Создаём клиентский фасад поверх потока
+				this->_client = make_unique <client::websocket_t> ();
+			}
+			// Создаём событие сервера транспорта демонстрации
+			this->_server->init(event::family_t::IPV4, this->_type, this->_protocol);
+			// Устанавливаем версию HTTP транспорта серверного фасада
+			this->_server->version(this->_version);
+			// Устанавливаем хост сервера на локальной петле
+			this->_server->setHost("127.0.0.1");
+			// Устанавливаем порт прослушивания сервера
+			this->_server->setPort(this->_port);
+			// Регистрируем коллбэк изменения статуса сервера
+			this->_server->on <void (const event::status_t)> ("status", &Demo::serverStatus, this, _1);
+			// Регистрируем коллбэк принятого сервером сообщения
+			this->_server->on <void (const event::id_t, const uint64_t, const uint8_t *, const size_t, const bool)> ("message", &Demo::serverMessage, this, _1, _2, _3, _4, _5);
+			// Создаём событие клиента транспорта демонстрации
+			this->_client->init(event::family_t::IPV4, this->_type, this->_protocol);
+			// Устанавливаем версию HTTP транспорта клиентского фасада
+			this->_client->version(this->_version);
+			// Устанавливаем опции клиента для неблокирующего обмена
+			this->_client->setOptions(event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY);
+			// Устанавливаем адрес сервера на локальной петле
+			this->_client->setTarget("127.0.0.1");
+			// Устанавливаем порт сервера
+			this->_client->setTargetPort(this->_port);
+			// Устанавливаем путь цели запроса переключения протокола
+			this->_client->path("/chat");
+			// Регистрируем коллбэк открытия сессии клиентским фасадом
+			this->_client->on <void (const uint64_t)> ("open", &Demo::clientOpen, this, _1);
+			// Регистрируем коллбэк принятого клиентским фасадом сообщения
+			this->_client->on <void (const uint64_t, const uint8_t *, const size_t, const bool)> ("message", &Demo::clientMessage, this, _1, _2, _3, _4);
+			// Регистрируем коллбэк отказа клиентского фасада
+			this->_client->on <void (const uint16_t)> ("error", &Demo::clientError, this, _1);
+			// Обещание завершения работы фонового потока цикла событий
+			promise <void> finished;
+			// Ожидание завершения работы фонового потока цикла событий
+			future <void> waiter = finished.get_future();
+			// Запускаем сервер-лаунчер в фоновом потоке
+			thread worker([this, &finished]() noexcept {
+				// Запускаем цикл событий сервера
+				this->_server->start();
+				// Сигнализируем завершение работы фонового потока
+				finished.set_value();
+			});
+			// Ожидаем завершения обмена в пределах сторожевого таймаута
+			if(waiter.wait_for(chrono::milliseconds(8000)) == future_status::timeout){
+				// Останавливаем событие клиента
+				this->_client->stop();
+				// Будим цикл событий сервера
+				this->_server->stop();
+				// Ожидаем завершения фонового потока
+				waiter.wait_for(chrono::seconds(2));
+			}
+			// Дожидаемся завершения фонового потока
+			if(worker.joinable())
+				// Соединяем фоновый поток
+				worker.join();
+			// Выводим итог демонстрации
+			cout << "WebSocket echo: " << (this->_echoed ? "OK" : "FAIL") << endl;
+			// Возвращаем признак успешного обмена
+			return this->_echoed;
+		}
+		/**
+		 * @brief Конструктор
+		 *
+		 */
+		explicit Demo() noexcept :
+		 _echoed(false), _opened(false),
+		 _port(24801), _type(event::type_t::STREAM),
+		 _protocol(event::protocol_t::TCP),
+		 _version(proto::http::version_t::HTTP1_1) {}
+} demo_t;
+
+/**
+ * @brief Точка входа демонстрации клиентского фасада WebSocket
+ *
+ * @param argc число аргументов командной строки
+ * @param argv аргументы запуска; транспорт задаётся параметром --transport
+ * @return     код завершения работы
+ *
+ */
+int32_t main(const int32_t argc, char * argv[]) noexcept {
+	// Инициализируем среду выполнения до всякой выдачи памяти
+	fmk::initialize();
+	// Создаём объект сбора параметров запуска приложения
+	args_t args;
+	// Описываем ожидаемый параметр выбора транспорта демонстрации
+	static_cast <void> (args.schema().add("transport", 't', Schema::value_t::OPTIONAL, "транспорт: http1, http2, http3, sctp или sctpseq (по умолчанию http1)"));
+	// Разбираем набор аргументов запуска
+	if(!args.parse(argc, const_cast <const char **> (argv))){
+		/**
+		 * Перебираем отказы разбора для вывода в журнал
+		 */
+		for(auto & error : args.errors())
+			// Выводим сообщение об отказе разбора
+			log::print("%s", log::flag_t::WARNING, message(error.first));
+		// Выводим подсказку по запуску приложения
+		cout << args.usage() << endl;
+		// Выходим из приложения с кодом отказа
+		return EXIT_FAILURE;
+	}
+	// Позиционные доводы с именованным параметром не сочетаются
+	if(!args.operands().empty()){
+		// Выводим подсказку по запуску приложения
+		cout << args.usage() << endl;
+		// Выходим из приложения с кодом отказа
+		return EXIT_FAILURE;
+	}
+	// Транспорт демонстрации из именованного параметра либо значение по умолчанию
+	const string transport = args.has("transport") ? args.get <string> ("transport") : "http1";
+	// Если запрошен транспорт HTTP/3 — демонстрация поверх QUIC
+	if(transport == "http3")
+		// Запускаем демонстрацию расширенного CONNECT поверх HTTP/3
+		return (demo_t().execute("HTTP/3 extended CONNECT over QUIC", event::type_t::DATAGRAM, event::protocol_t::QUIC, proto::http::version_t::HTTP3, pickTestPort(25300)) ? EXIT_SUCCESS : EXIT_FAILURE);
+	// Если запрошен транспорт HTTP/2 — демонстрация поверх TCP
+	if(transport == "http2")
+		// Запускаем демонстрацию расширенного CONNECT поверх HTTP/2
+		return (demo_t().execute("HTTP/2 extended CONNECT over TCP", event::type_t::STREAM, event::protocol_t::TCP, proto::http::version_t::HTTP2, pickTestPort(25400)) ? EXIT_SUCCESS : EXIT_FAILURE);
+	// Если запрошена пара SCTP SEQPACKET — демонстрация кадров напрямую
+	if(transport == "sctpseq"){
+		/**
+		 * Для операционных систем с поддержкой SCTP: Linux, FreeBSD, Solaris и illumos
+		 */
+		#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+			// Запускаем демонстрацию кадров поверх SCTP SEQPACKET
+			return (demo_t().execute("Raw frames over SCTP SEQPACKET", event::type_t::SEQPACKET, event::protocol_t::SCTP, proto::http::version_t::HTTP1_1, pickTestPort(25600)) ? EXIT_SUCCESS : EXIT_FAILURE);
+		/**
+		 * Для прочих операционных систем SCTP недоступен
+		 */
+		#else
+			// Выводим сообщение о недоступности транспорта на платформе
+			cout << "SCTP is not available on this platform" << endl;
+			// Возвращаем код отказа
+			return EXIT_FAILURE;
+		#endif
+	}
+	// Если запрошен транспорт SCTP STREAM — демонстрация кадров напрямую
+	if(transport == "sctp"){
+		/**
+		 * Для операционных систем с поддержкой SCTP: Linux, FreeBSD, Solaris и illumos
+		 */
+		#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+			// Запускаем демонстрацию кадров поверх SCTP STREAM
+			return (demo_t().execute("Raw frames over SCTP STREAM", event::type_t::STREAM, event::protocol_t::SCTP, proto::http::version_t::HTTP1_1, pickTestPort(25500)) ? EXIT_SUCCESS : EXIT_FAILURE);
+		/**
+		 * Для прочих операционных систем SCTP недоступен
+		 */
+		#else
+			// Выводим сообщение о недоступности транспорта на платформе
+			cout << "SCTP is not available on this platform" << endl;
+			// Возвращаем код отказа
+			return EXIT_FAILURE;
+		#endif
+	}
+	// Если транспорт задан явно и не HTTP/1.1 — подсказка вместо молчаливого переключения
+	if(transport != "http1"){
+		// Выводим подсказку по запуску приложения
+		cout << args.usage() << endl;
+		// Выходим из приложения с кодом отказа
+		return EXIT_FAILURE;
+	}
+	// По умолчанию — демонстрация переключения протокола HTTP/1.1 поверх TCP
+	return (demo_t().execute("HTTP/1.1 Upgrade over TCP", event::type_t::STREAM, event::protocol_t::TCP, proto::http::version_t::HTTP1_1, pickTestPort(24800)) ? EXIT_SUCCESS : EXIT_FAILURE);
+}
