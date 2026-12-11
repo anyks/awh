@@ -43,9 +43,9 @@
  * Подключаем заголовочные файлы проекта
  */
 #include "server.hpp"
-#include "../proto/websocket/server.hpp"
 #include "../proto/http/http.hpp"
 #include "../proto/http/headers.hpp"
+#include "../proto/websocket/server.hpp"
 
 /**
  * \~russian

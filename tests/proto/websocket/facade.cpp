@@ -1049,7 +1049,6 @@ TEST_F(WebsocketH3Fixture, PushOverH3Backpressure){
 	// Проверяем что клиент принял большое сообщение целиком и без искажений
 	ASSERT_TRUE(result.echoed);
 }
-
 /**
  * Для операционных систем с поддержкой SCTP: Linux, FreeBSD, Solaris и illumos
  */
@@ -1285,9 +1284,11 @@ namespace {
 	class ClientFacadeHarness {
 		private:
 			// Серверный фасад WebSocket
-			server::websocket_t _server;
+			std::unique_ptr <server::websocket_t> _server;
 			// Клиентский фасад WebSocket
-			client::websocket_t _client;
+			std::unique_ptr <client::websocket_t> _client;
+			// Тестовое окружение транспортной безопасности QUIC
+			QuicSecurity * _security;
 			// Порт прослушивания сервера
 			uint16_t _port;
 			// Итоги прогона
@@ -1300,6 +1301,34 @@ namespace {
 			proto::http::version_t _version;
 		private:
 			/**
+			 * @brief Метод формирования транспортных параметров QUIC
+			 *
+			 * @return транспортные параметры соединения
+			 *
+			 */
+			awh::proto::quic::params::params_t makeParams() const noexcept {
+				// Локальные транспортные параметры соединения
+				awh::proto::quic::params::params_t params;
+				// Устанавливаем таймаут простоя соединения
+				params.maxIdleTimeout = 30000;
+				// Устанавливаем лимит данных соединения
+				params.initialMaxData = 1048576;
+				// Устанавливаем лимит данных локальных двунаправленных потоков
+				params.initialMaxStreamDataBidiLocal = 262144;
+				// Устанавливаем лимит данных удалённых двунаправленных потоков
+				params.initialMaxStreamDataBidiRemote = 262144;
+				// Устанавливаем лимит данных однонаправленных потоков
+				params.initialMaxStreamDataUni = 262144;
+				// Устанавливаем лимит числа двунаправленных потоков
+				params.initialMaxStreamsBidi = 100;
+				// Устанавливаем лимит числа однонаправленных потоков
+				params.initialMaxStreamsUni = 100;
+				// Устанавливаем предельный размер датаграммы приложения
+				params.maxDatagramFrameSize = 1200;
+				// Выводим сформированные параметры
+				return params;
+			}
+			/**
 			 * @brief Метод обработки изменения статуса сервера
 			 *
 			 * @param status статус состояния
@@ -1309,9 +1338,9 @@ namespace {
 				// Если сервер запущен
 				if(status == event::status_t::LAUNCHED){
 					// Начинаем прослушивание подключений
-					this->_server.listen(100);
+					this->_server->listen(100);
 					// Поднимаем клиента в том же потоке цикла
-					this->_client.start();
+					this->_client->start();
 				}
 			}
 			/**
@@ -1326,13 +1355,13 @@ namespace {
 			 */
 			void serverMessage(const event::id_t cid, const uint64_t sid, const uint8_t * data, const size_t size, const bool text) noexcept {
 				// Если транспорт HTTP/2 — эхо отправляется потоку
-				if(this->_version == proto::http::version_t::HTTP2)
+				if((this->_version == proto::http::version_t::HTTP2) || (this->_version == proto::http::version_t::HTTP3))
 					// Отправляем сообщение обратно потоку как эхо
-					this->_server.sendMessage(cid, sid, data, size, text);
+					this->_server->sendMessage(cid, sid, data, size, text);
 				// Иначе эхо отправляется соединению
 				else
 					// Отправляем сообщение обратно соединению как эхо
-					this->_server.send(cid, data, size, text);
+					this->_server->send(cid, data, size, text);
 			}
 			/**
 			 * @brief Метод обработки открытия сессии клиентским фасадом
@@ -1344,13 +1373,13 @@ namespace {
 				// Помечаем переключение протокола выполненным
 				this->_result.upgraded = true;
 				// Если транспорт HTTP/2 — сообщение отправляется потоку
-				if(this->_version == proto::http::version_t::HTTP2)
+				if((this->_version == proto::http::version_t::HTTP2) || (this->_version == proto::http::version_t::HTTP3))
 					// Отправляем сообщение серверу потоком
-					this->_client.sendMessage(sid, "Hello", 5, true);
+					this->_client->sendMessage(sid, "Hello", 5, true);
 				// Иначе сообщение отправляется соединению
 				else
 					// Отправляем сообщение серверу через клиентский фасад
-					this->_client.send("Hello", 5, true);
+					this->_client->send("Hello", 5, true);
 			}
 			/**
 			 * @brief Метод обработки принятого клиентским фасадом сообщения
@@ -1375,9 +1404,9 @@ namespace {
 			 */
 			void finish() noexcept {
 				// Останавливаем событие клиента
-				this->_client.stop();
+				this->_client->stop();
 				// Будим цикл событий сервера для возврата из start
-				this->_server.stop();
+				this->_server->stop();
 			}
 		public:
 			/**
@@ -1389,35 +1418,52 @@ namespace {
 			 */
 			result_t execute(const uint32_t timeout) noexcept {
 				// Выбираем свободный порт прослушивания
-				this->_port = pickTestPort((this->_protocol == event::protocol_t::SCTP) ? 24500 : 24400);
+				this->_port = pickTestPort((this->_protocol == event::protocol_t::SCTP) ? 24500 : ((this->_protocol == event::protocol_t::QUIC) ? 24600 : 24400));
+				// Если транспорт QUIC — фасады создаются на контекстах безопасности TLS
+				if(this->_protocol == event::protocol_t::QUIC){
+					// Создаём серверный фасад на серверном контексте безопасности
+					this->_server = std::make_unique <server::websocket_t> (this->_security->context(awh::proto::quic::endpoint_t::SERVER));
+					// Создаём клиентский фасад на клиентском контексте безопасности
+					this->_client = std::make_unique <client::websocket_t> (awh::tls::coder::transport(this->_security->context(awh::proto::quic::endpoint_t::CLIENT)));
+					// Устанавливаем транспортные параметры соединений QUIC серверу
+					this->_server->params(this->makeParams());
+					// Устанавливаем транспортные параметры соединения QUIC клиенту
+					this->_client->params(this->makeParams());
+				// Иначе фасады создаются без контекста безопасности
+				} else {
+					// Создаём серверный фасад поверх потокового транспорта
+					this->_server = std::make_unique <server::websocket_t> ();
+					// Создаём клиентский фасад поверх потока
+					this->_client = std::make_unique <client::websocket_t> ();
+				}
 				// Устанавливаем версию HTTP транспорта серверного фасада
-				this->_server.version(this->_version);
+				this->_server->version(this->_version);
 				// Устанавливаем версию HTTP транспорта клиентского фасада
-				this->_client.version(this->_version);
-				// Создаём событие сервера потокового транспорта TCP
-				this->_server.init(event::family_t::IPV4, this->_type, this->_protocol);
+				this->_client->version(this->_version);
+				// Создаём событие сервера транспорта прогона
+				this->_server->init(event::family_t::IPV4, this->_type, this->_protocol);
 				// Устанавливаем хост сервера на локальной петле
-				this->_server.setHost("127.0.0.1");
+				this->_server->setHost("127.0.0.1");
 				// Устанавливаем порт прослушивания сервера
-				this->_server.setPort(this->_port);
+				this->_server->setPort(this->_port);
 				// Регистрируем коллбэк изменения статуса сервера
-				this->_server.on <void (const event::status_t)> ("status", &ClientFacadeHarness::serverStatus, this, _1);
+				this->_server->on <void (const event::status_t)> ("status", &ClientFacadeHarness::serverStatus, this, _1);
 				// Регистрируем коллбэк принятого сервером сообщения
-				this->_server.on <void (const event::id_t, const uint64_t, const uint8_t *, const size_t, const bool)> ("message", &ClientFacadeHarness::serverMessage, this, _1, _2, _3, _4, _5);
+				this->_server->on <void (const event::id_t, const uint64_t, const uint8_t *, const size_t, const bool)> ("message", &ClientFacadeHarness::serverMessage, this, _1, _2, _3, _4, _5);
 				// Создаём событие клиента потокового транспорта TCP
-				this->_client.init(event::family_t::IPV4, this->_type, this->_protocol);
+				this->_client->init(event::family_t::IPV4, this->_type, this->_protocol);
 				// Устанавливаем опции клиента для неблокирующего обмена в одном потоке цикла
-				this->_client.setOptions(event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY);
+				this->_client->setOptions(event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY);
 				// Устанавливаем адрес сервера на локальной петле
-				this->_client.setTarget("127.0.0.1");
+				this->_client->setTarget("127.0.0.1");
 				// Устанавливаем порт сервера
-				this->_client.setTargetPort(this->_port);
+				this->_client->setTargetPort(this->_port);
 				// Устанавливаем путь цели запроса переключения протокола
-				this->_client.path("/chat");
+				this->_client->path("/chat");
 				// Регистрируем коллбэк открытия сессии клиентским фасадом
-				this->_client.on <void (const uint64_t)> ("open", &ClientFacadeHarness::clientOpen, this, _1);
+				this->_client->on <void (const uint64_t)> ("open", &ClientFacadeHarness::clientOpen, this, _1);
 				// Регистрируем коллбэк принятого клиентским фасадом сообщения
-				this->_client.on <void (const uint64_t, const uint8_t *, const size_t, const bool)> ("message", &ClientFacadeHarness::clientMessage, this, _1, _2, _3, _4);
+				this->_client->on <void (const uint64_t, const uint8_t *, const size_t, const bool)> ("message", &ClientFacadeHarness::clientMessage, this, _1, _2, _3, _4);
 				// Обещание завершения работы фонового потока цикла событий
 				std::promise <void> finished;
 				// Ожидание завершения работы фонового потока цикла событий
@@ -1425,7 +1471,7 @@ namespace {
 				// Запускаем сервер-лаунчер в фоновом потоке
 				std::thread worker([this, &finished]() noexcept {
 					// Запускаем цикл событий сервера
-					this->_server.start();
+					this->_server->start();
 					// Сигнализируем завершение работы фонового потока
 					finished.set_value();
 				});
@@ -1434,9 +1480,9 @@ namespace {
 					// Помечаем прерывание прогона сторожевым таймаутом
 					this->_result.timedOut = true;
 					// Останавливаем событие клиента
-					this->_client.stop();
+					this->_client->stop();
 					// Будим цикл событий сервера
-					this->_server.stop();
+					this->_server->stop();
 					// Ожидаем завершения фонового потока
 					waiter.wait_for(std::chrono::seconds(2));
 				}
@@ -1451,7 +1497,7 @@ namespace {
 			 * @brief Конструктор
 			 *
 			 */
-			explicit ClientFacadeHarness(const event::type_t type = event::type_t::STREAM, const event::protocol_t protocol = event::protocol_t::TCP, const proto::http::version_t version = proto::http::version_t::HTTP1_1) noexcept : _server(), _client(), _port(0), _result(), _type(type), _protocol(protocol), _version(version) {}
+			explicit ClientFacadeHarness(const event::type_t type = event::type_t::STREAM, const event::protocol_t protocol = event::protocol_t::TCP, const proto::http::version_t version = proto::http::version_t::HTTP1_1, QuicSecurity * security = nullptr) noexcept : _server(), _client(), _security(security), _port(0), _result(), _type(type), _protocol(protocol), _version(version) {}
 	};
 };
 
@@ -1479,6 +1525,23 @@ TEST_F(WebsocketFacadeTest, ClientFacadeOverUpgrade){
 TEST_F(WebsocketFacadeTest, ClientFacadeOverH2){
 	// Создаём окружение двух фасадов поверх HTTP/2
 	ClientFacadeHarness harness(event::type_t::STREAM, event::protocol_t::TCP, proto::http::version_t::HTTP2);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что клиентский фасад выполнил переключение протокола
+	ASSERT_TRUE(result.upgraded);
+	// Проверяем что клиентский фасад принял эхо сообщения
+	ASSERT_TRUE(result.echoed);
+}
+
+/**
+ * @brief Метод проверки сквозного обмена двух фасадов WebSocket поверх HTTP/3 extended CONNECT
+ *
+ */
+TEST_F(WebsocketH3Fixture, ClientFacadeOverH3){
+	// Создаём окружение двух фасадов поверх HTTP/3 с контекстом безопасности
+	ClientFacadeHarness harness(event::type_t::DATAGRAM, event::protocol_t::QUIC, proto::http::version_t::HTTP3, this->_security.get());
 	// Запускаем обмен со сторожевым таймаутом
 	const result_t result = harness.execute(8000);
 	// Проверяем что прогон не прерван таймаутом

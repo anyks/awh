@@ -555,32 +555,32 @@ awh::client::Websocket::Http2::Http2(websocket_t & client) noexcept :
 	this->_parser.settings(settings);
 	// Подписываем парсер на готовность потока к отправке
 	this->_parser.on(proto::http::parser_http2_t::writable_callback_t([this](const uint32_t sid) noexcept {
-		// Выполняем обработку готовности потока к отправке
+		// Досылаем очередь потока по готовности транспорта
 		this->writable(sid, 0);
 	}));
 	// Подписываем парсер на отправку исходящих кадров в сеть
 	this->_parser.on(proto::http::parser_http2_t::written_callback_t([this](const void * frame, const size_t size) noexcept -> size_t {
-		// Выполняем отправку исходящих кадров HTTP/2 в сеть
+		// Выдаём исходящие кадры соединению
 		return this->written(frame, size);
 	}));
 	// Подписываем парсер на закрытие потока
 	this->_parser.on(proto::http::parser_http2_t::close_callback_t([this](const uint32_t sid, const awh::proto::http::parser_http2_t::error_t error) noexcept {
-		// Выполняем обработку закрытия потока HTTP/2
+		// Освобождаем состояние закрытого потока
 		this->closed(sid, error);
 	}));
 	// Подписываем парсер на данные DATA потока
 	this->_parser.on(proto::http::parser_http2_t::data_callback_t([this](const uint32_t sid, const void * buffer, const size_t size, const bool endStream) noexcept -> bool {
-		// Выполняем обработку данных потока HTTP/2
+		// Разбираем кадры WebSocket из полезной нагрузки DATA
 		return this->data(sid, buffer, size, endStream);
 	}));
 	// Подписываем парсер на провайдер ответа потока
 	this->_parser.on(proto::http::parser_http2_t::provider_callback_t([this](const uint32_t sid, const awh::proto::http::provider_t * provider, const bool endStream) noexcept -> bool {
-		// Выполняем обработку провайдера ответа потока HTTP/2
+		// Проверяем успешный ответ расширенного CONNECT
 		return this->provider(sid, provider, endStream);
 	}));
 	// Подписываем парсер на заголовки ответа потока
 	this->_parser.on(proto::http::parser_http2_t::header_callback_t([this](const uint32_t sid, const string_view name, const string_view value, const awh::proto::http::parser_t::part_t part) noexcept -> bool {
-		// Выполняем обработку заголовка ответа потока HTTP/2
+		// Собираем заголовки ответа сервера на запрос переключения
 		return this->header(sid, name, value, part);
 	}));
 }

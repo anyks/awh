@@ -48,6 +48,22 @@ awh::client::Websocket::Peer::Peer() noexcept : wirefin(false), upgraded(false) 
  *
  */
 void awh::client::Websocket::status(const uint8_t index, const event::status_t status) noexcept {
+	// Для транспорта QUIC используем штатную обработку базового клиента
+	if(this->_params.protocol == event::protocol_t::QUIC){
+		// До запуска события инициируем подключение к серверу
+		if((status == event::status_t::LAUNCHED) && !this->client_t::connect()){
+			// Если функция обратного вызова установлена
+			if(this->_callback.is("error"))
+				// Уведомляем потребителя об отказе подключения
+				this->_callback.call <void (const uint16_t)> ("error", 0);
+			// Прекращаем обработку статуса
+			return;
+		}
+		// Передаём статус события базовому клиенту
+		this->client_t::status(index, status);
+		// Выходим из метода
+		return;
+	}
 	/**
 	 * Определяем индекс события клиента
 	 */
@@ -95,6 +111,10 @@ void awh::client::Websocket::connect(const event::id_t cid, const bool ok) noexc
 		} else if(this->_version == proto::http::version_t::HTTP2)
 			// Создаём протокольный фронт соединения HTTP/2
 			this->_front = make_unique <http2_t> (* this);
+		// Если транспорт HTTP/3 — соединение несёт мультиплексированные потоки QUIC
+		else if(this->_version == proto::http::version_t::HTTP3)
+			// Создаём протокольный фронт соединения HTTP/3
+			this->_front = make_unique <http3_t> (* this);
 		// Если транспорт TCP — требуется переключение протокола Upgrade
 		else
 			// Создаём протокольный фронт соединения HTTP/1.1

@@ -55,7 +55,7 @@ void awh::server::Websocket::opened(const event::id_t cid) noexcept {
 		// Если транспорт HTTP/3 — создаём протокольный фронт поверх QUIC
 		if(this->_version == proto::http::version_t::HTTP3)
 			// Создаём протокольный фронт соединения HTTP/3
-			this->_fronts.emplace(cid, make_unique <http3_t> (*this, cid));
+			this->_fronts.emplace(cid, make_unique <http3_t> (* this, cid));
 	/**
 	 * Если возникает ошибка
 	 */

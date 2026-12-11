@@ -1537,6 +1537,7 @@ SET(SOURCE_FILES
     "${CMAKE_SOURCE_DIR}/src/client/websocket/front.cpp"
     "${CMAKE_SOURCE_DIR}/src/client/websocket/http1.cpp"
     "${CMAKE_SOURCE_DIR}/src/client/websocket/http2.cpp"
+    "${CMAKE_SOURCE_DIR}/src/client/websocket/http3.cpp"
     "${CMAKE_SOURCE_DIR}/src/client/http/proxy.cpp"
     "${CMAKE_SOURCE_DIR}/src/client/http/proxy/front.cpp"
     "${CMAKE_SOURCE_DIR}/src/client/http/proxy/http2.cpp"

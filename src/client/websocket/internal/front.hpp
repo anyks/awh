@@ -29,6 +29,7 @@
 #include "../../../../include/client/websocket.hpp"
 #include "../../../../include/proto/http/parser/http1/http.hpp"
 #include "../../../../include/proto/http/parser/http2/http.hpp"
+#include "../../../../include/proto/http/parser/http3/http.hpp"
 
 /**
  * Объявляем классы протокольных фронтов клиента
@@ -422,5 +423,139 @@ namespace awh {
 				 */
 				explicit Http2(websocket_t & client) noexcept;
 		} http2_t;
+		/**
+		 * @brief Класс протокольного фронта клиента HTTP/3
+		 *
+		 * @details Клиент открывает поток QUIC расширенного CONNECT RFC 9220 с протоколом
+		 *          websocket и после ответа 2xx переходит к кадрам RFC 6455 полезной
+		 *          нагрузкой DATA. Однонаправленные служебные потоки парсер открывает
+		 *          через коллбэк open; запись исходящих кадров идёт в транспорт QUIC
+		 *          с проводным буфером и отложенным завершением потока.
+		 *
+		 */
+		typedef class websocket_t::Http3 : public front_t {
+			private:
+				// Идентификатор потока QUIC запроса расширенного CONNECT
+				uint64_t _sid;
+			private:
+				// Парсер HTTP/3 соединения в роли клиента
+				proto::http::parser_http3_t _parser;
+			private:
+				/**
+				 * @brief Метод обработки закрытия потока HTTP/3
+				 *
+				 * @param sid идентификатор потока QUIC
+				 * @param     код ошибки закрытия
+				 *
+				 */
+				void closed(const uint64_t sid, const proto::http::parser_http3_t::error_t) noexcept;
+				/**
+				 * @brief Метод отправки исходящих кадров HTTP/3 потока в транспорт QUIC
+				 *
+				 * @param sid    идентификатор потока QUIC
+				 * @param buffer буфер исходящих кадров
+				 * @param size   размер буфера исходящих кадров
+				 * @param fin    признак завершения потока
+				 *
+				 */
+				void write(const uint64_t sid, const void * buffer, const size_t size, const bool fin) noexcept;
+			private:
+				/**
+				 * @brief Метод обработки данных потока HTTP/3
+				 *
+				 * @param sid       идентификатор потока QUIC
+				 * @param buffer    буфер данных DATA
+				 * @param size      размер буфера данных DATA
+				 * @param endStream признак завершения потока сервером
+				 * @return          результат обработки данных
+				 *
+				 */
+				bool data(const uint64_t sid, const void * buffer, const size_t size, const bool endStream) noexcept;
+				/**
+				 * @brief Метод обработки провайдера ответа потока HTTP/3
+				 *
+				 * @param sid       идентификатор потока QUIC
+				 * @param provider  провайдер разобранного ответа
+				 * @param endStream признак завершения потока сервером
+				 * @return          результат обработки провайдера
+				 *
+				 */
+				bool provider(const uint64_t sid, const proto::http::provider_t * provider, const bool endStream) noexcept;
+				/**
+				 * @brief Метод обработки заголовка ответа потока HTTP/3
+				 *
+				 * @param sid   идентификатор потока QUIC
+				 * @param name  имя заголовка
+				 * @param value значение заголовка
+				 * @param part  часть сообщения
+				 * @return      результат обработки заголовка
+				 *
+				 */
+				bool header(const uint64_t sid, const string_view name, const string_view value, const proto::http::parser_t::part_t part) noexcept;
+			public:
+				/**
+				 * @brief Метод начала обмена по протоколу фронта
+				 *
+				 * @return результат начала обмена
+				 *
+				 */
+				bool start() noexcept override;
+			public:
+				/**
+				 * @brief Метод обработки готовности потока к отправке
+				 *
+				 * @param sid  идентификатор потока QUIC
+				 * @param room объём доступного окна потока
+				 *
+				 */
+				void writable(const uint64_t sid, const size_t room) noexcept override;
+			public:
+				/**
+				 * @brief Метод завершения сессии после принятого кадра закрытия
+				 *
+				 * @param sid  идентификатор потока QUIC
+				 * @param code код закрытия соединения
+				 *
+				 */
+				void drop(const uint64_t sid, const uint64_t code) noexcept override;
+				/**
+				 * @brief Метод закрытия сессии кадром закрытия
+				 *
+				 * @param sid    идентификатор потока QUIC
+				 * @param code   код закрытия соединения
+				 * @param reason причина закрытия соединения
+				 *
+				 */
+				void close(const uint64_t sid, const uint64_t code, string_view reason) noexcept override;
+			public:
+				/**
+				 * @brief Метод обработки данных потока QUIC
+				 *
+				 * @param sid  идентификатор потока QUIC
+				 * @param data данные потока
+				 * @param fin  признак завершения потока
+				 *
+				 */
+				void stream(const uint64_t sid, const string & data, const bool fin) noexcept override;
+				/**
+				 * @brief Метод отправки кадра WebSocket потоком HTTP/3
+				 *
+				 * @param sid     идентификатор потока QUIC
+				 * @param opcode  код операции кадра
+				 * @param payload полезная нагрузка кадра
+				 * @param fin     признак завершающего кадра
+				 * @return        результат отправки кадра
+				 *
+				 */
+				bool sendFrame(const uint64_t sid, const proto::websocket_t::opcode_t opcode, const vector <uint8_t> & payload, const bool fin) noexcept override;
+			public:
+				/**
+				 * @brief Конструктор
+				 *
+				 * @param client фасад клиента WebSocket
+				 *
+				 */
+				explicit Http3(websocket_t & client) noexcept;
+		} http3_t;
 	};
 };

@@ -365,17 +365,17 @@ awh::client::Websocket::Http1::Http1(websocket_t & client) noexcept :
 	this->_parser.proto(awh::proto::http::proto_t::WEBSOCKET1);
 	// Подписываем парсер на провайдер ответа сервера
 	this->_parser.on(awh::proto::http::parser_http_t::provider_callback_t([this](const uint32_t sid, const awh::proto::http::provider_t * provider, const bool endStream) noexcept -> bool {
-		// Выполняем обработку провайдера ответа переключения протокола
+		// Запоминаем код состояния ответа сервера
 		return this->provider(sid, provider, endStream);
 	}));
 	// Подписываем парсер на обработку фаз разбора ответа
 	this->_parser.on(awh::proto::http::parser_http_t::phase_callback_t([this](const uint32_t sid, const awh::proto::http::parser_t::phase_t phase, const awh::proto::http::parser_t::part_t part) noexcept -> bool {
-		// Выполняем обработку фазы разбора ответа переключения протокола
+		// Подтверждаем фазу разбора наличием сессии соединения
 		return this->phase(sid, phase, part);
 	}));
 	// Подписываем парсер на обработку заголовков ответа
 	this->_parser.on(awh::proto::http::parser_http_t::header_callback_t([this](const uint32_t sid, const string_view name, const string_view value, const awh::proto::http::parser_t::part_t part) noexcept -> bool {
-		// Выполняем обработку заголовка ответа переключения протокола
+		// Собираем заголовки ответа сервера на запрос переключения
 		return this->header(sid, name, value, part);
 	}));
 }
