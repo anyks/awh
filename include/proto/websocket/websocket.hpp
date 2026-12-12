@@ -314,6 +314,8 @@ namespace awh {
 					frame_t frame;
 					// Способ кадрирования транспорта
 					framing_t framing;
+					// Код завершения соединения при нарушении протокола
+					close_t failCode;
 					// Код закрытия соединения
 					close_t closeCode;
 					// Параметры направления кодирования (RFC 7692)
@@ -414,6 +416,11 @@ namespace awh {
 			protected:
 				// Признак включения расширения permessage-deflate кодеком
 				bool _permessage;
+				// Признак выбора подпротокола по порядку предложения клиента
+				bool _clientFirst;
+			protected:
+				// Предельный размер собираемого сообщения (0 — предел не задан)
+				size_t _maxMessage;
 			protected:
 				// Параметры направления кодирования кодека (RFC 7692)
 				direction_t _encode;
@@ -512,6 +519,50 @@ namespace awh {
 				 */
 				string accept(const string & key) const noexcept;
 			public:
+				/**
+				 * \~russian
+				 * @brief Метод установки предельного размера сообщения
+				 *
+				 * @param size предельный размер сообщения в октетах (0 — предел не задан)
+				 *
+				 * \~english
+				 * @brief Method of setting the limit of the size of a message
+				 *
+				 * @param size limit of the size of a message in octets (0 — the limit is not set)
+				 *
+				 * \~
+				 */
+				void maxMessage(const size_t size) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод проверки ключа рукопожатия
+				 *
+				 * @param key ключ рукопожатия Sec-WebSocket-Key
+				 * @return    признак корректного ключа рукопожатия
+				 *
+				 * \~english
+				 * @brief Method of checking the key of the handshake
+				 *
+				 * @param key key of the handshake Sec-WebSocket-Key
+				 * @return    sign of a correct key of the handshake
+				 *
+				 * \~
+				 */
+				static bool keyValid(const string_view key) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод установки порядка выбора подпротокола
+				 *
+				 * @param enabled признак выбора по порядку предложения клиента
+				 *
+				 * \~english
+				 * @brief Method of setting the order of the subprotocol selection
+				 *
+				 * @param enabled sign of the selection by the order of the client offer
+				 *
+				 * \~
+				 */
+				void subprotocolClientFirst(const bool enabled) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод включения расширения permessage-deflate (RFC 7692)

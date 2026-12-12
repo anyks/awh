@@ -147,7 +147,7 @@ void awh::server::Websocket::Http2::upgrade(const uint32_t sid, peer_t & peer) n
 			// Собираем заголовки ответа отказа
 			proto::http::headers_t headers;
 			// Устанавливаем псевдо-заголовок статуса отказа
-			headers.emplace(":status", "400");
+			headers.emplace(":status", (peer.forbidden ? "403" : "400"));
 			// Отправляем заголовки отказа и завершаем поток
 			this->_parser.sendHeaders(sid, headers, true);
 		}

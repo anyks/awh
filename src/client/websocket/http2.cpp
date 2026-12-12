@@ -93,7 +93,7 @@ bool awh::client::Websocket::Http2::sendPeer(peer_t & peer) noexcept {
 			// Дописываем поле предложенного расширения permessage-deflate
 			fields.emplace_back("sec-websocket-extensions", peer.codec.offerDeflate());
 		// Если это первый запрос соединения — отправляем клиентскую преамбулу и SETTINGS
-		if(!peer.challenged)
+		if(peer.challenged == 0)
 			// Отправляем клиентскую преамбулу и SETTINGS соединения
 			this->_parser.sendPreface();
 		/**
@@ -274,9 +274,9 @@ bool awh::client::Websocket::Http2::provider(const uint32_t sid, const proto::ht
 			// Код состояния ответа расширенного CONNECT
 			const uint16_t code = static_cast <const proto::http::response_t *> (provider)->code;
 			// Если сервер вызвал авторизацию и повтор ещё не выполнялся
-			if((code == 401) && !peer->challenged && peer->fields.has("www-authenticate")){
-				// Помечаем сессию повторной отправкой после вызова авторизации
-				peer->challenged = true;
+			if((code == 401) && (peer->challenged < this->_client._authAttempts) && peer->fields.has("www-authenticate")){
+				// Увеличиваем счётчик повторных отправок после вызова авторизации
+				peer->challenged++;
 				// Разбираем вызов авторизации сервера
 				peer->authorization.parse(peer->fields.at("www-authenticate"));
 				// Завершаем отказавший поток пустым DATA с признаком конца
@@ -289,8 +289,8 @@ bool awh::client::Websocket::Http2::provider(const uint32_t sid, const proto::ht
 				peer_t & retried = this->open(this->_sid, proto::websocket_t::framing_t::STREAM);
 				// Готовим учётные данные авторизации повторной сессии
 				this->prepare(retried);
-				// Переносим в новый поток признак повторной отправки после вызова
-				retried.challenged = true;
+				// Переносим в новый поток счётчик повторных отправок после вызова
+				retried.challenged = peer->challenged;
 				// Разбираем вызов авторизации повторной сессией
 				retried.authorization.parse(challenge);
 				// Отправляем повторный запрос учётных данных новым потоком

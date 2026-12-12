@@ -48,8 +48,8 @@ bool awh::proto::websocket::Server::validate(const handshake_t & request) const 
 	 * Выполняем перехват ошибок
 	 */
 	try {
-		// Запрос обязан нести ключ и версию протокола WebSocket
-		result = (!request.key.empty() && (request.version == WS_VERSION));
+		// Запрос обязан нести корректный ключ и версию протокола WebSocket
+		result = (websocket_t::keyValid(request.key) && (request.version == WS_VERSION));
 	/**
 	 * Если возникает ошибка
 	 */
@@ -138,26 +138,52 @@ awh::proto::websocket_t::handshake_t awh::proto::websocket::Server::response(con
 				}
 			}
 		}
-		/**
-		 * Выбираем первый поддерживаемый подпротокол из предложенных
-		 */
-		for(const string & offered : request.subprotocols){
+		// Если подпротокол выбирается по порядку предложения клиента
+		if(this->_clientFirst){
 			/**
-			 * Сличаем предложенный подпротокол с поддерживаемыми
+			 * Перебираем предложенные клиентом подпротоколы
+			 */
+			for(const string & offered : request.subprotocols){
+				/**
+				 * Сличаем предложенный подпротокол с поддерживаемыми
+				 */
+				for(const string & supported : this->_subprotocols){
+					// Если предложенный подпротокол поддерживается сервером
+					if(offered == supported){
+						// Фиксируем выбранный подпротокол
+						result.protocol = offered;
+						// Прерываем перебор поддерживаемых
+						break;
+					}
+				}
+				// Если подпротокол уже выбран
+				if(!result.protocol.empty())
+					// Прерываем перебор предложенных
+					break;
+			}
+		// Иначе подпротокол выбирается по порядку поддерживаемых сервером
+		} else {
+			/**
+			 * Перебираем поддерживаемые сервером подпротоколы
 			 */
 			for(const string & supported : this->_subprotocols){
-				// Если предложенный подпротокол поддерживается сервером
-				if(offered == supported){
-					// Фиксируем выбранный подпротокол
-					result.protocol = offered;
+				/**
+				 * Сличаем поддерживаемый подпротокол с предложенными
+				 */
+				for(const string & offered : request.subprotocols){
+					// Если поддерживаемый подпротокол предложен клиентом
+					if(offered == supported){
+						// Фиксируем выбранный подпротокол
+						result.protocol = supported;
+						// Прерываем перебор предложенных
+						break;
+					}
+				}
+				// Если подпротокол уже выбран
+				if(!result.protocol.empty())
 					// Прерываем перебор поддерживаемых
 					break;
-				}
 			}
-			// Если подпротокол уже выбран
-			if(!result.protocol.empty())
-				// Прерываем перебор предложенных
-				break;
 		}
 	/**
 	 * Если возникает ошибка

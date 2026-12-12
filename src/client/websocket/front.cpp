@@ -55,7 +55,7 @@ awh::client::Websocket::peer_t * awh::client::Websocket::Front::state(const uint
  */
 void awh::client::Websocket::Front::prepare(peer_t & peer) noexcept {
 	// Если сессия уже разобрала вызов авторизации — повторно не настраиваем
-	if(peer.challenged)
+	if(peer.challenged >= this->_client._authAttempts)
 		// Выходим из метода
 		return;
 	// Если схема авторизации не установлена — учётные данные не нужны
@@ -251,7 +251,7 @@ vector <pair <string, string>> awh::client::Websocket::Front::credentials(peer_t
 		// Выводим пустой набор заголовков авторизации
 		return result;
 	// Если вызов авторизации не получен — учётные данные формируются для схем без вызова
-	if(!peer.challenged && (this->_client._scheme == proto::http::auth_t::type_t::DIGEST))
+	if((peer.challenged == 0) && (this->_client._scheme == proto::http::auth_t::type_t::DIGEST))
 		// Выводим пустой набор заголовков авторизации
 		return result;
 	// Формируем заголовки авторизации запроса
@@ -315,7 +315,7 @@ void awh::client::Websocket::Front::parse(const uint64_t sid, peer_t & peer, con
 			// Если кадр нарушает протокол — завершаем сессию кадром закрытия с кодом ошибки протокола
 			if(peer.ctx.state == proto::websocket_t::state_t::BAD)
 				// Завершаем сессию по ошибке протокола (RFC 6455 §7.1.7)
-				this->drop(sid, static_cast <uint64_t> (proto::websocket_t::close_t::PROTOCOL_ERROR));
+				this->drop(sid, static_cast <uint64_t> (peer.ctx.failCode));
 			// Прерываем разбор за некорректным кадром
 			break;
 		}
@@ -352,8 +352,12 @@ awh::client::Websocket::peer_t & awh::client::Websocket::Front::open(const uint6
 	auto stream = this->_streams.try_emplace(sid);
 	// Устанавливаем кодеку сессии объект криптографии фасада
 	stream.first->second.codec.crypto(&this->_client._crypto);
+	// Устанавливаем предельный размер сообщения кодека сессии
+	stream.first->second.codec.maxMessage(this->_client._maxMessage);
 	// Устанавливаем готовность кодека сессии к расширению permessage-deflate
 	stream.first->second.codec.permessageDeflate(this->_client._permessage);
+	// Устанавливаем порядок выбора подпротокола кодека сессии
+	stream.first->second.codec.subprotocolClientFirst(this->_client._clientFirst);
 	// Устанавливаем переиспользование контекста кодирования кодека сессии
 	stream.first->second.codec.takeover(compressor::event_t::ENCODE, this->_client._encode.takeover);
 	// Устанавливаем переиспользование контекста декодирования кодека сессии

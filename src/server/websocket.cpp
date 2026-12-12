@@ -41,7 +41,7 @@ using namespace std;
  *
  */
 awh::server::Websocket::Peer::Peer() noexcept :
- wirefin(false), upgraded(false),
+ wirefin(false), upgraded(false), forbidden(false),
  authorization(proto::http::auth_t::owner_t::SERVER) {}
 
 /**
@@ -660,6 +660,36 @@ void awh::server::Websocket::windowBits(const compressor::event_t event, const u
 		this->_decode.windowBits = windowBits;
 }
 /**
+ * @brief Метод установки предельного размера сообщения
+ *
+ * @param size предельный размер сообщения в октетах (0 — предел не задан)
+ *
+ */
+void awh::server::Websocket::maxMessage(const size_t size) noexcept {
+	// Запоминаем предельный размер сообщения
+	this->_maxMessage = size;
+}
+/**
+ * @brief Метод установки списка разрешённых источников запроса
+ *
+ * @param origins список разрешённых значений заголовка Origin (пустой — проверка не ведётся)
+ *
+ */
+void awh::server::Websocket::origins(const vector <string> & origins) noexcept {
+	// Запоминаем список разрешённых источников запроса
+	this->_origins = origins;
+}
+/**
+ * @brief Метод установки порядка выбора подпротокола
+ *
+ * @param enabled признак выбора по порядку предложения клиента
+ *
+ */
+void awh::server::Websocket::subprotocolClientFirst(const bool enabled) noexcept {
+	// Запоминаем порядок выбора подпротокола
+	this->_clientFirst = enabled;
+}
+/**
  * @brief Метод установки схемы HTTP-авторизации переключения протокола
  *
  * @param type схема авторизации (NONE отключает проверку)
@@ -892,10 +922,12 @@ bool awh::server::Websocket::sendMessage(const event::id_t cid, const uint64_t s
  */
 awh::server::Websocket::Websocket() noexcept :
  _multi(false), _permessage(false),
+ _clientFirst(true), _maxMessage(0),
  _version(proto::http::version_t::HTTP1_1),
  _hash(proto::http::auth_t::hash_t::NONE),
  _mode(proto::http::auth_t::mode_t::SIMPLE),
- _scheme(proto::http::auth_t::type_t::NONE), _realm{""} {}
+ _scheme(proto::http::auth_t::type_t::NONE),
+ _realm{""} {}
 /**
  * @brief Конструктор с контекстом безопасности TLS
  *
@@ -904,10 +936,12 @@ awh::server::Websocket::Websocket() noexcept :
  */
 awh::server::Websocket::Websocket(const tls::coder::id_t cts) noexcept :
  server_t(cts), _multi(false), _permessage(false),
+ _clientFirst(true), _maxMessage(0),
  _version(proto::http::version_t::HTTP1_1),
  _hash(proto::http::auth_t::hash_t::NONE),
  _mode(proto::http::auth_t::mode_t::SIMPLE),
- _scheme(proto::http::auth_t::type_t::NONE), _realm{""} {}
+ _scheme(proto::http::auth_t::type_t::NONE),
+ _realm{""} {}
 /**
  * @brief Деструктор
  *

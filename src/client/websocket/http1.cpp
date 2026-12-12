@@ -59,11 +59,11 @@ bool awh::client::Websocket::Http1::upgrade(peer_t & peer) noexcept {
 				// Уведомляем потребителя об открытии сессии
 				this->_client._callback.call <void (const uint64_t)> ("open", 0);
 		// Если сервер вызвал авторизацию и повтор ещё не выполнялся
-		} else if((this->_code == 401) && !peer.challenged && peer.fields.has("www-authenticate")) {
+		} else if((this->_code == 401) && (peer.challenged < this->_client._authAttempts) && peer.fields.has("www-authenticate")) {
 			// Сбрасываем код первого ответа
 			this->_code = 0;
-			// Помечаем сессию повторной отправкой после вызова авторизации
-			peer.challenged = true;
+			// Увеличиваем счётчик повторных отправок после вызова авторизации
+			peer.challenged++;
 			// Разбираем вызов авторизации сервера
 			peer.authorization.parse(peer.fields.at("www-authenticate"));
 			// Очищаем заголовки первого ответа перед повторным разбором

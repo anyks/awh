@@ -119,7 +119,7 @@ bool awh::server::Websocket::Http1::upgrade(peer_t & peer) noexcept {
 		// Если запрос рукопожатия некорректный
 		} else {
 			// Собираем ответ отказа переключения протокола
-			const string response = "HTTP/1.1 400 Bad Request\r\nConnection: close\r\nContent-Length: 0\r\n\r\n";
+			const string response = (peer.forbidden ? "HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n" : "HTTP/1.1 400 Bad Request\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
 			// Отправляем ответ отказа соединению
 			this->_server.server_t::send(this->_eid, reinterpret_cast <const uint8_t *> (response.data()), response.size());
 			// Закрываем соединение с кодом нарушения протокола

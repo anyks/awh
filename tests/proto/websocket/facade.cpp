@@ -172,7 +172,7 @@ namespace {
 			 * @param text признак текстового сообщения
 			 *
 			 */
-			void serverMessage(const event::id_t cid, const uint64_t sid, const uint8_t * data, const size_t size, const bool text) noexcept {
+			void serverMessage(const event::id_t cid, [[maybe_unused]] const uint64_t sid, const uint8_t * data, const size_t size, const bool text) noexcept {
 				// Отправляем сообщение обратно соединению как эхо
 				this->_server.sendMessage(cid, data, size, text);
 			}
@@ -405,7 +405,7 @@ class H2Harness {
 		 * @param text признак текстового сообщения
 		 *
 		 */
-		void serverMessage(const event::id_t cid, const uint64_t sid, const uint8_t * data, const size_t size, const bool text) noexcept {
+		void serverMessage(const event::id_t cid, [[maybe_unused]] const uint64_t sid, const uint8_t * data, const size_t size, const bool text) noexcept {
 			// Отправляем сообщение обратно потоку как эхо
 			this->_server.sendMessage(cid, sid, data, size, text);
 		}
@@ -457,7 +457,7 @@ class H2Harness {
 					this->sendRequest();
 			}));
 			// Регистрируем получение провайдера ответа
-			this->_parser->on(awh::proto::http::parser_http2_t::provider_callback_t([this](const uint32_t sid, const awh::proto::http::provider_t * provider, const bool) noexcept -> bool {
+			this->_parser->on(awh::proto::http::parser_http2_t::provider_callback_t([this]([[maybe_unused]] const uint32_t sid, const awh::proto::http::provider_t * provider, const bool) noexcept -> bool {
 				// Если провайдер ответа получен
 				if((provider != nullptr) && (provider->direct == awh::proto::http::direct_t::RESPONSE)){
 					// Запоминаем код состояния ответа
@@ -488,7 +488,7 @@ class H2Harness {
 				return true;
 			}));
 			// Регистрируем получение DATA-кадров эха
-			this->_parser->on(awh::proto::http::parser_http2_t::data_callback_t([this](const uint32_t sid, const void * data, const size_t size, const bool) noexcept -> bool {
+			this->_parser->on(awh::proto::http::parser_http2_t::data_callback_t([this]([[maybe_unused]] const uint32_t sid, const void * data, const size_t size, const bool) noexcept -> bool {
 				// Добавляем принятые октеты к накопителю эха
 				this->_rx.append(reinterpret_cast <const char *> (data), size);
 				// Если накопитель не пуст
@@ -734,7 +734,7 @@ class H3WsHarness {
 		 * @param text признак текстового сообщения
 		 *
 		 */
-		void serverMessage(const event::id_t cid, const uint64_t sid, const uint8_t * data, const size_t size, const bool text) noexcept {
+		void serverMessage(const event::id_t cid, [[maybe_unused]] const uint64_t sid, const uint8_t * data, const size_t size, const bool text) noexcept {
 			// В режиме принудительной досылки сервер отдаёт большое сообщение
 			if(this->_push){
 				// Занижаем метки буфера отправки: транспорт примет кадр частично
@@ -854,7 +854,7 @@ class H3WsHarness {
 				return true;
 			}));
 			// Регистрируем приём DATA-кадров эха
-			this->_parser->on(awh::proto::http::parser_http3_t::data_callback_t([this](const uint64_t sid, const void * data, const size_t size, const bool) noexcept -> bool {
+			this->_parser->on(awh::proto::http::parser_http3_t::data_callback_t([this]([[maybe_unused]] const uint64_t sid, const void * data, const size_t size, const bool) noexcept -> bool {
 				// Добавляем принятые октеты к накопителю для разбора полётов
 				this->_rx.append(reinterpret_cast <const char *> (data), size);
 				// Указатель на разбираемые октеты принятой порции
@@ -1106,7 +1106,7 @@ namespace {
 			 * @param text признак текстового сообщения
 			 *
 			 */
-			void serverMessage(const event::id_t cid, const uint64_t sid, const uint8_t * data, const size_t size, const bool text) noexcept {
+			void serverMessage(const event::id_t cid, [[maybe_unused]] const uint64_t sid, const uint8_t * data, const size_t size, const bool text) noexcept {
 				// Отправляем сообщение обратно соединению как эхо
 				this->_server.sendMessage(cid, data, size, text);
 			}
@@ -1363,7 +1363,7 @@ namespace {
 			 * @param text признак текстового сообщения
 			 *
 			 */
-			void serverMessage(const event::id_t cid, const uint64_t sid, const uint8_t * data, const size_t size, const bool text) noexcept {
+			void serverMessage(const event::id_t cid, [[maybe_unused]] const uint64_t sid, const uint8_t * data, const size_t size, const bool text) noexcept {
 				// Если транспорт HTTP/2 — эхо отправляется потоку
 				if((this->_version == proto::http::version_t::HTTP2) || (this->_version == proto::http::version_t::HTTP3))
 					// Отправляем сообщение обратно потоку как эхо
@@ -1400,7 +1400,7 @@ namespace {
 			 * @param text признак текстового сообщения
 			 *
 			 */
-			void clientMessage(const uint64_t sid, const uint8_t * data, const size_t size, const bool text) noexcept {
+			void clientMessage([[maybe_unused]] const uint64_t sid, const uint8_t * data, const size_t size, [[maybe_unused]] const bool text) noexcept {
 				// Собираем текст принятого сообщения
 				const std::string message(reinterpret_cast <const char *> (data), size);
 				// Проверяем доставленное эхо сообщения
@@ -1977,3 +1977,137 @@ TEST_F(WebsocketFacadeTest, ClientFacadeOverSctpStream){
 	ASSERT_TRUE(result.echoed);
 }
 #endif
+
+/**
+ * @brief Метод проверки отказа разбора текстового сообщения с некорректным UTF-8
+ *
+ */
+TEST_F(WebsocketFacadeTest, CodecInvalidUtf8Text){
+	// Клиентский кодек для сборки кадра сообщения
+	proto::websocket::client_t client;
+	// Серверный кодек для разбора кадра сообщения
+	proto::websocket::server_t server;
+	// Контекст клиента сообщения
+	proto::websocket_t::ctx_t ctxClient;
+	// Устанавливаем клиентскую роль контекста
+	ctxClient.role = proto::websocket_t::role_t::CLIENT;
+	// Контекст сервера сообщения
+	proto::websocket_t::ctx_t ctxServer;
+	// Устанавливаем серверную роль контекста
+	ctxServer.role = proto::websocket_t::role_t::SERVER;
+	// Устанавливаем текстовый код операции сообщения
+	ctxClient.frame.opcode = proto::websocket_t::opcode_t::TEXT;
+	// Устанавливаем завершающий кадр сообщения
+	ctxClient.frame.fin = true;
+	// Задаём некорректную последовательность UTF-8
+	ctxClient.frame.payload = {0xC3, 0x28};
+	// Буфер собранного кадра
+	uint8_t * wire = nullptr;
+	// Размер собранного кадра
+	size_t wireSize = 0;
+	// Собираем маскированный кадр клиента
+	ASSERT_TRUE(client.buffer(&wire, wireSize, ctxClient));
+	// Проверяем отказ разбора некорректного текста
+	ASSERT_FALSE(server.parse(wire, wireSize, ctxServer));
+	// Проверяем состояние бракованных данных
+	ASSERT_EQ(ctxServer.state, proto::websocket_t::state_t::BAD);
+	// Проверяем код завершения по некорректной полезной нагрузке
+	ASSERT_EQ(ctxServer.failCode, proto::websocket_t::close_t::INVALID_PAYLOAD);
+}
+
+/**
+ * @brief Метод проверки отказа разбора сообщения сверх предельного размера
+ *
+ */
+TEST_F(WebsocketFacadeTest, CodecMessageTooBig){
+	// Клиентский кодек для сборки кадра сообщения
+	proto::websocket::client_t client;
+	// Серверный кодек для разбора кадра сообщения
+	proto::websocket::server_t server;
+	// Устанавливаем предельный размер сообщения серверного кодека
+	server.maxMessage(8);
+	// Контекст клиента сообщения
+	proto::websocket_t::ctx_t ctxClient;
+	// Устанавливаем клиентскую роль контекста
+	ctxClient.role = proto::websocket_t::role_t::CLIENT;
+	// Контекст сервера сообщения
+	proto::websocket_t::ctx_t ctxServer;
+	// Устанавливаем серверную роль контекста
+	ctxServer.role = proto::websocket_t::role_t::SERVER;
+	// Устанавливаем текстовый код операции сообщения
+	ctxClient.frame.opcode = proto::websocket_t::opcode_t::TEXT;
+	// Устанавливаем завершающий кадр сообщения
+	ctxClient.frame.fin = true;
+	// Задаём полезную нагрузку сверх предельного размера
+	ctxClient.frame.payload.assign(16, static_cast <uint8_t> ('A'));
+	// Буфер собранного кадра
+	uint8_t * wire = nullptr;
+	// Размер собранного кадра
+	size_t wireSize = 0;
+	// Собираем маскированный кадр клиента
+	ASSERT_TRUE(client.buffer(&wire, wireSize, ctxClient));
+	// Проверяем отказ разбора сообщения сверх предела
+	ASSERT_FALSE(server.parse(wire, wireSize, ctxServer));
+	// Проверяем код завершения по превышению размера сообщения
+	ASSERT_EQ(ctxServer.failCode, proto::websocket_t::close_t::MESSAGE_TOO_BIG);
+}
+
+/**
+ * @brief Метод проверки отказа разбора кадра закрытия с недопустимым кодом
+ *
+ */
+TEST_F(WebsocketFacadeTest, CodecInvalidCloseCode){
+	// Клиентский кодек для сборки кадра закрытия
+	proto::websocket::client_t client;
+	// Серверный кодек для разбора кадра закрытия
+	proto::websocket::server_t server;
+	// Контекст клиента кадра закрытия
+	proto::websocket_t::ctx_t ctxClient;
+	// Устанавливаем клиентскую роль контекста
+	ctxClient.role = proto::websocket_t::role_t::CLIENT;
+	// Контекст сервера кадра закрытия
+	proto::websocket_t::ctx_t ctxServer;
+	// Устанавливаем серверную роль контекста
+	ctxServer.role = proto::websocket_t::role_t::SERVER;
+	// Устанавливаем код операции кадра закрытия
+	ctxClient.frame.opcode = proto::websocket_t::opcode_t::CLOSE;
+	// Устанавливаем завершающий кадр закрытия
+	ctxClient.frame.fin = true;
+	// Задаём код закрытия, запрещённый к отправке на провод
+	ctxClient.frame.payload = {0x03, 0xED};
+	// Буфер собранного кадра
+	uint8_t * wire = nullptr;
+	// Размер собранного кадра
+	size_t wireSize = 0;
+	// Собираем маскированный кадр закрытия клиента
+	ASSERT_TRUE(client.buffer(&wire, wireSize, ctxClient));
+	// Проверяем отказ разбора недопустимого кода закрытия
+	ASSERT_FALSE(server.parse(wire, wireSize, ctxServer));
+	// Проверяем состояние бракованных данных
+	ASSERT_EQ(ctxServer.state, proto::websocket_t::state_t::BAD);
+}
+
+/**
+ * @brief Метод проверки формата ключа рукопожатия серверным кодеком
+ *
+ */
+TEST_F(WebsocketFacadeTest, CodecHandshakeKeyFormat){
+	// Серверный кодек проверки рукопожатия
+	proto::websocket::server_t server;
+	// Параметры рукопожатия с некорректным ключом
+	proto::websocket_t::handshake_t bad;
+	// Устанавливаем версию протокола рукопожатия
+	bad.version = proto::websocket_t::WS_VERSION;
+	// Устанавливаем ключ рукопожатия неверного размера
+	bad.key = "short";
+	// Проверяем отказ проверки некорректного ключа
+	ASSERT_FALSE(server.validate(bad));
+	// Параметры рукопожатия с корректным ключом
+	proto::websocket_t::handshake_t good;
+	// Устанавливаем версию протокола рукопожатия
+	good.version = proto::websocket_t::WS_VERSION;
+	// Устанавливаем ключ рукопожатия из шестнадцати октетов
+	good.key = "AAAAAAAAAAAAAAAAAAAAAA==";
+	// Проверяем успех проверки корректного ключа
+	ASSERT_TRUE(server.validate(good));
+}

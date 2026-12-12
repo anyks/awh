@@ -22,9 +22,14 @@
 #pragma once
 
 /**
- * Отключаем поддержку POSIX регулярных выражений в Google Test
+ * Если Google Test ещё не определил поддержку POSIX регулярных выражений
  */
-#define GTEST_HAS_POSIX_RE 0
+#ifndef GTEST_HAS_POSIX_RE
+	/**
+	 * Отключаем поддержку POSIX регулярных выражений в Google Test
+	 */
+	#define GTEST_HAS_POSIX_RE 0
+#endif
 
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
@@ -54,8 +59,9 @@
  *
  */
 static inline bool flushesSubnormals() noexcept {
-	// Получаем два наименьших субнормальных значения
+	// Получаем первое наименьшее субнормальное значение
 	volatile double first = std::numeric_limits <double>::denorm_min();
+	// Получаем второе наименьшее субнормальное значение
 	volatile double second = std::numeric_limits <double>::denorm_min();
 	// Платформа сбрасывает субнормальные значения, если их сумма обратилась в ноль
 	return ((first + second) == .0);

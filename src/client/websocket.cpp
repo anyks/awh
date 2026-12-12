@@ -39,7 +39,7 @@ using namespace std;
  *
  */
 awh::client::Websocket::Peer::Peer() noexcept :
- wirefin(false), upgraded(false), challenged(false),
+ wirefin(false), upgraded(false), challenged(0),
  authorization(proto::http::auth_t::owner_t::CLIENT) {}
 
 /**
@@ -522,6 +522,36 @@ void awh::client::Websocket::version(const proto::http::version_t version) noexc
 	this->_version = version;
 }
 /**
+ * @brief Метод установки предельного размера сообщения
+ *
+ * @param size предельный размер сообщения в октетах (0 — предел не задан)
+ *
+ */
+void awh::client::Websocket::maxMessage(const size_t size) noexcept {
+	// Запоминаем предельный размер сообщения
+	this->_maxMessage = size;
+}
+/**
+ * @brief Метод установки количества повторов запроса после вызова авторизации
+ *
+ * @param attempts количество повторов запроса после вызова авторизации
+ *
+ */
+void awh::client::Websocket::authAttempts(const uint8_t attempts) noexcept {
+	// Запоминаем количество повторов запроса после вызова авторизации
+	this->_authAttempts = attempts;
+}
+/**
+ * @brief Метод установки порядка выбора подпротокола
+ *
+ * @param enabled признак выбора по порядку предложения клиента
+ *
+ */
+void awh::client::Websocket::subprotocolClientFirst(const bool enabled) noexcept {
+	// Запоминаем порядок выбора подпротокола
+	this->_clientFirst = enabled;
+}
+/**
  * @brief Метод установки схемы HTTP-авторизации переключения протокола
  *
  * @param type схема авторизации (NONE отключает отправку учётных данных)
@@ -695,7 +725,8 @@ bool awh::client::Websocket::sendMessage(const uint64_t sid, const void * buffer
  *
  */
 awh::client::Websocket::Websocket() noexcept :
- _handshaked(false), _permessage(false),
+ _handshaked(false), _permessage(false), _clientFirst(true),
+ _maxMessage(0), _authAttempts(3),
  _version(proto::http::version_t::HTTP1_1),
  _hash(proto::http::auth_t::hash_t::NONE),
  _scheme(proto::http::auth_t::type_t::NONE),
@@ -708,7 +739,9 @@ awh::client::Websocket::Websocket() noexcept :
  *
  */
 awh::client::Websocket::Websocket(const tls::coder::id_t ctl) noexcept :
- client_t(ctl), _handshaked(false), _permessage(false),
+ client_t(ctl),
+ _handshaked(false), _permessage(false), _clientFirst(true),
+ _maxMessage(0), _authAttempts(3),
  _version(proto::http::version_t::HTTP1_1),
  _hash(proto::http::auth_t::hash_t::NONE),
  _scheme(proto::http::auth_t::type_t::NONE),
@@ -722,7 +755,9 @@ awh::client::Websocket::Websocket(const tls::coder::id_t ctl) noexcept :
  *
  */
 awh::client::Websocket::Websocket(const tls::coder::id_t ctl, unit::dns_t * dns) noexcept :
- client_t(ctl, dns), _handshaked(false), _permessage(false),
+ client_t(ctl, dns),
+ _handshaked(false), _permessage(false), _clientFirst(true),
+ _maxMessage(0), _authAttempts(3),
  _version(proto::http::version_t::HTTP1_1),
  _hash(proto::http::auth_t::hash_t::NONE),
  _scheme(proto::http::auth_t::type_t::NONE),

@@ -111,6 +111,26 @@ bool awh::server::Websocket::Front::authorize(peer_t & peer) noexcept {
  *
  */
 bool awh::server::Websocket::Front::handshake(peer_t & peer) noexcept {
+	// Если список разрешённых источников задан — проверяем заголовок Origin (RFC 6455 §4.2.1)
+	if(!this->_server._origins.empty()){
+		// Признак разрешённого источника запроса
+		bool allowed = false;
+		// Значение заголовка источника запроса
+		const string origin = (peer.fields.has("origin") ? peer.fields.at("origin") : "");
+		/**
+		 * Перебираем разрешённые источники запроса
+		 */
+		for(const string & item : this->_server._origins){
+			// Если источник запроса совпадает с разрешённым
+			if((allowed = (item == origin)))
+				// Прерываем перебор разрешённых источников
+				break;
+		}
+		// Если источник запроса не разрешён — отказываем рукопожатию
+		if((peer.forbidden = !allowed))
+			// Сообщаем о неудачной проверке рукопожатия
+			return false;
+	}
 	// Извлекаем ключ клиента из заголовков запроса
 	peer.handshake.key = (peer.fields.has("sec-websocket-key") ? peer.fields.at("sec-websocket-key") : "");
 	// Сбрасываем версию протокола перед разбором заголовка
@@ -259,7 +279,7 @@ void awh::server::Websocket::Front::parse(const uint64_t sid, peer_t & peer, con
 			// Если кадр нарушает протокол — завершаем сессию кадром закрытия с кодом ошибки протокола
 			if(peer.ctx.state == proto::websocket_t::state_t::BAD)
 				// Завершаем сессию по ошибке протокола (RFC 6455 §7.1.7)
-				this->drop(sid, static_cast <uint64_t> (proto::websocket_t::close_t::PROTOCOL_ERROR));
+				this->drop(sid, static_cast <uint64_t> (peer.ctx.failCode));
 			// Прерываем разбор за некорректным кадром
 			break;
 		}
@@ -312,10 +332,14 @@ awh::server::Websocket::peer_t & awh::server::Websocket::Front::open(const uint6
 	stream.first->second.authorization.callbackCheckUser(this->_server._callbacks.checkUser);
 	// Устанавливаем кодеку сессии объект криптографии фасада
 	stream.first->second.codec.crypto(&this->_server._crypto);
+	// Устанавливаем предельный размер сообщения кодека сессии
+	stream.first->second.codec.maxMessage(this->_server._maxMessage);
 	// Устанавливаем готовность кодека сессии к расширению permessage-deflate
 	stream.first->second.codec.permessageDeflate(this->_server._permessage);
 	// Передаём кодеку сессии поддерживаемые подпротоколы
 	stream.first->second.codec.subprotocols(this->_server._subprotocols);
+	// Устанавливаем порядок выбора подпротокола кодека сессии
+	stream.first->second.codec.subprotocolClientFirst(this->_server._clientFirst);
 	// Устанавливаем поддержку окна кодирования в предложении кодека сессии
 	stream.first->second.codec.offerWindow(compressor::event_t::ENCODE, this->_server._encode.offerWindow);
 	// Устанавливаем поддержку окна декодирования в предложении кодека сессии

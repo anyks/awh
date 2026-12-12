@@ -300,9 +300,9 @@ bool awh::client::Websocket::Http3::provider(const uint64_t sid, const proto::ht
 			// Код состояния ответа расширенного CONNECT
 			const uint16_t code = static_cast <const proto::http::response_t *> (provider)->code;
 			// Если сервер вызвал авторизацию и повтор ещё не выполнялся
-			if((code == 401) && !peer->challenged && peer->fields.has("www-authenticate")){
+			if((code == 401) && (peer->challenged < this->_client._authAttempts) && peer->fields.has("www-authenticate")){
 				// Помечаем сессию повторной отправкой после вызова авторизации
-				peer->challenged = true;
+				peer->challenged++;
 				// Разбираем вызов авторизации сервера
 				peer->authorization.parse(peer->fields.at("www-authenticate"));
 				// Завершаем отказавший поток пустым DATA с признаком конца
@@ -320,7 +320,7 @@ bool awh::client::Websocket::Http3::provider(const uint64_t sid, const proto::ht
 				// Готовим учётные данные авторизации повторной сессии
 				this->prepare(retried);
 				// Переносим в новый поток признак повторной отправки после вызова
-				retried.challenged = true;
+				retried.challenged = peer->challenged;
 				// Разбираем вызов авторизации повторной сессией
 				retried.authorization.parse(challenge);
 				// Отправляем повторный запрос учётных данных новым потоком

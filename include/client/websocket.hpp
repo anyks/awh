@@ -159,8 +159,8 @@ namespace awh {
 					bool wirefin;
 					// Признак выполненного переключения протокола
 					bool upgraded;
-					// Признак повторной отправки запроса после вызова авторизации
-					bool challenged;
+					// Счётчик повторных отправок запроса после вызова авторизации
+					uint8_t challenged;
 					// Проводный буфер потока HTTP/3: кадры DATA, не принятые транспортом QUIC
 					vector <uint8_t> wire;
 					// Очередь кадров WebSocket, не принятых парсером HTTP/2 и HTTP/3
@@ -191,6 +191,13 @@ namespace awh {
 				bool _handshaked;
 				// Признак готовности к расширению permessage-deflate (RFC 7692)
 				bool _permessage;
+				// Признак выбора подпротокола по порядку предложения клиента
+				bool _clientFirst;
+			private:
+				// Предельный размер сообщения (0 — предел не задан)
+				size_t _maxMessage;
+				// Количество повторов запроса после вызова авторизации
+				uint8_t _authAttempts;
 			private:
 				// Объект криптографии для выработки ключа запроса
 				crypto_t _crypto;
@@ -588,6 +595,48 @@ namespace awh {
 				 */
 				void version(const awh::proto::http::version_t version) noexcept;
 			public:
+				/**
+				 * \~russian
+				 * @brief Метод установки предельного размера сообщения
+				 *
+				 * @param size предельный размер сообщения в октетах (0 — предел не задан)
+				 *
+				 * \~english
+				 * @brief Method of setting the limit of the size of a message
+				 *
+				 * @param size limit of the size of a message in octets (0 — the limit is not set)
+				 *
+				 * \~
+				 */
+				void maxMessage(const size_t size) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод установки количества повторов запроса после вызова авторизации
+				 *
+				 * @param attempts количество повторов запроса после вызова авторизации
+				 *
+				 * \~english
+				 * @brief Method of setting the count of the retries of the request after the authorization challenge
+				 *
+				 * @param attempts count of the retries of the request after the authorization challenge
+				 *
+				 * \~
+				 */
+				void authAttempts(const uint8_t attempts) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод установки порядка выбора подпротокола
+				 *
+				 * @param enabled признак выбора по порядку предложения клиента
+				 *
+				 * \~english
+				 * @brief Method of setting the order of the subprotocol selection
+				 *
+				 * @param enabled sign of the selection by the order of the client offer
+				 *
+				 * \~
+				 */
+				void subprotocolClientFirst(const bool enabled) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод установки схемы HTTP-авторизации переключения протокола

@@ -118,6 +118,133 @@ namespace {
 			data[index] = static_cast <uint8_t> (distribution(entropy));
 	}
 	/**
+	 * @brief Функция проверки ключа рукопожатия
+	 *
+	 * @param key    ключ рукопожатия Sec-WebSocket-Key
+	 * @param octets количество октетов ключа после декодирования BASE64
+	 * @return       признак корректного ключа рукопожатия
+	 *
+	 */
+	static __AWH_INLINE__ bool __awh_key_valid__(const string_view key, const size_t octets) noexcept {
+		// Ключ обязан быть кратен четырём октетам BASE64
+		if(key.empty() || ((key.size() % 4) != 0))
+			// Сообщаем о некорректном ключе
+			return false;
+		/**
+		 * Перебираем октеты ключа рукопожатия
+		 */
+		for(const char symbol : key){
+			// Если октет не входит в алфавит BASE64 и не является дополнением
+			if(!::isalnum(static_cast <unsigned char> (symbol)) && (symbol != '+') && (symbol != '/') && (symbol != '='))
+				// Сообщаем о некорректном ключе
+				return false;
+		}
+		// Количество октетов ключа после декодирования
+		size_t decoded = ((key.size() / 4) * 3);
+		// Если ключ дополнен одним октетом
+		if(key.back() == '=')
+			// Уменьшаем количество октетов ключа после декодирования
+			decoded--;
+		// Если ключ дополнен двумя октетами
+		if((key.size() > 1) && (key[key.size() - 2] == '='))
+			// Уменьшаем количество октетов ключа после декодирования
+			decoded--;
+		// Возвращаем соответствие размера ключа протоколу
+		return (decoded == octets);
+	}
+	/**
+	 * @brief Функция проверки корректности последовательности UTF-8
+	 *
+	 * @param data буфер проверяемых октетов
+	 * @param size размер буфера проверяемых октетов
+	 * @return     признак корректной последовательности UTF-8
+	 *
+	 */
+	static __AWH_INLINE__ bool __awh_utf8_valid__(const uint8_t * data, const size_t size) noexcept {
+		// Позиция разбираемого октета последовательности
+		size_t index = 0;
+		/**
+		 * Перебираем октеты последовательности UTF-8
+		 */
+		while(index < size){
+			// Октет начала последовательности
+			const uint8_t lead = data[index];
+			// Количество октетов последовательности
+			size_t length = 0;
+			// Нижняя граница первого октета продолжения
+			uint8_t low = 0x80;
+			// Верхняя граница первого октета продолжения
+			uint8_t high = 0xBF;
+			// Если октет однобайтовый
+			if(lead < 0x80)
+				// Указываем количество октетов последовательности
+				length = 1;
+			// Если октет начинает двухбайтовую последовательность
+			else if((lead >= 0xC2) && (lead <= 0xDF))
+				// Указываем количество октетов последовательности
+				length = 2;
+			// Если октет начинает трёхбайтовую последовательность без суррогатов
+			else if(((lead >= 0xE1) && (lead <= 0xEC)) || ((lead >= 0xEE) && (lead <= 0xEF)))
+				// Указываем количество октетов последовательности
+				length = 3;
+			// Если октет начинает трёхбайтовую последовательность с нижней границей
+			else if(lead == 0xE0) {
+				// Указываем количество октетов последовательности
+				length = 3;
+				// Указываем границу первого октета продолжения
+				low = 0xA0;
+			// Если октет начинает трёхбайтовую последовательность с верхней границей
+			} else if(lead == 0xED) {
+				// Указываем количество октетов последовательности
+				length = 3;
+				// Указываем границу первого октета продолжения
+				high = 0x9F;
+			// Если октет начинает четырёхбайтовую последовательность с нижней границей
+			} else if(lead == 0xF0) {
+				// Указываем количество октетов последовательности
+				length = 4;
+				// Указываем границу первого октета продолжения
+				low = 0x90;
+			// Если октет начинает четырёхбайтовую последовательность
+			} else if((lead >= 0xF1) && (lead <= 0xF3))
+				// Указываем количество октетов последовательности
+				length = 4;
+			// Если октет начинает четырёхбайтовую последовательность с верхней границей
+			else if(lead == 0xF4) {
+				// Указываем количество октетов последовательности
+				length = 4;
+				// Указываем границу первого октета продолжения
+				high = 0x8F;
+			// Иначе октет не является началом последовательности
+			} else
+				// Сообщаем о некорректной последовательности
+				return false;
+			// Если последовательность не помещается в буфер
+			if((index + length) > size)
+				// Сообщаем о некорректной последовательности
+				return false;
+			/**
+			 * Перебираем октеты продолжения последовательности
+			 */
+			for(size_t offset = 1; offset < length; offset++){
+				// Октет продолжения последовательности
+				const uint8_t next = data[index + offset];
+				// Нижняя граница октета продолжения
+				const uint8_t minimum = ((offset == 1) ? low : 0x80);
+				// Верхняя граница октета продолжения
+				const uint8_t maximum = ((offset == 1) ? high : 0xBF);
+				// Если октет продолжения выходит за границы
+				if((next < minimum) || (next > maximum))
+					// Сообщаем о некорректной последовательности
+					return false;
+			}
+			// Смещаемся за разобранную последовательность
+			index += length;
+		}
+		// Возвращаем признак корректной последовательности
+		return true;
+	}
+	/**
 	 * @brief Функция проверки управляющего кода операции
 	 *
 	 * @param opcode код операции кадра
@@ -234,8 +361,9 @@ awh::proto::Websocket::Direction::Direction() noexcept :
  */
 awh::proto::Websocket::Context::Context() noexcept :
  closed(false), compressed(false), negotiated(false),
- consumed(0), role(role_t::CLIENT), state(state_t::NONE),
- framing(framing_t::STREAM), closeCode(close_t::NORMAL),
+ consumed(0), role(role_t::CLIENT),
+ state(state_t::NONE), framing(framing_t::STREAM),
+ failCode(close_t::PROTOCOL_ERROR), closeCode(close_t::NORMAL),
  messageOpcode(opcode_t::CONTINUATION) {}
 
 /**
@@ -422,12 +550,14 @@ bool awh::proto::Websocket::decodeFrame(const void * buffer, const size_t size, 
 	 * Выполняем перехват ошибок
 	 */
 	try {
-		// Сбрасываем размер поглощённых данных
-		ctx.consumed = 0;
 		// Размер разбираемых октетов
 		size_t length = size;
 		// Буфер досборки кадра в потоковом режиме
 		vector <uint8_t> assembled;
+		// Сбрасываем размер поглощённых данных
+		ctx.consumed = 0;
+		// Сбрасываем код завершения соединения к ошибке протокола
+		ctx.failCode = close_t::PROTOCOL_ERROR;
 		// Указатель на разбираемые октеты
 		const uint8_t * data = static_cast <const uint8_t *> (buffer);
 		// Если транспорт потоковый и остался недособранный кадр
@@ -627,6 +757,15 @@ bool awh::proto::Websocket::decodeFrame(const void * buffer, const size_t size, 
 					}
 					// Запоминаем полученный код закрытия
 					ctx.closeCode = static_cast <close_t> (code);
+					// Если причина закрытия передана — проверяем её корректность в UTF-8 (RFC 6455 §5.5.1)
+					if((ctx.frame.payload.size() > 2) && !::__awh_utf8_valid__(ctx.frame.payload.data() + 2, ctx.frame.payload.size() - 2)){
+						// Запоминаем код завершения по некорректной полезной нагрузке
+						ctx.failCode = close_t::INVALID_PAYLOAD;
+						// Ставим состояние бракованных данных
+						ctx.state = state_t::BAD;
+						// Сообщаем о неудачном разборе
+						return false;
+					}
 				// Если код закрытия не передан
 				} else
 					// Ставим код отсутствия статуса
@@ -656,6 +795,15 @@ bool awh::proto::Websocket::decodeFrame(const void * buffer, const size_t size, 
 			ctx.compressed = ctx.frame.rsv1;
 		// Добавляем нагрузку кадра к накопителю сообщения
 		ctx.message.insert(ctx.message.end(), ctx.frame.payload.begin(), ctx.frame.payload.end());
+		// Если задан предел размера сообщения и накопитель его превысил
+		if((this->_maxMessage != 0) && (ctx.message.size() > this->_maxMessage)){
+			// Запоминаем код завершения по превышению размера сообщения
+			ctx.failCode = close_t::MESSAGE_TOO_BIG;
+			// Ставим состояние бракованных данных
+			ctx.state = state_t::BAD;
+			// Сообщаем о неудачном разборе
+			return false;
+		}
 		// Если сообщение собрано завершающим кадром и было сжато — распаковываем его
 		if(ctx.frame.fin && ctx.compressed){
 			// Сжатое сообщение с дописанным хвостом пустого хранимого блока
@@ -673,8 +821,26 @@ bool awh::proto::Websocket::decodeFrame(const void * buffer, const size_t size, 
 			}
 			// Принимаем распакованное сообщение за накопитель сообщения
 			ctx.message.assign(unpacked.begin(), unpacked.end());
+			// Если задан предел размера сообщения и распакованное сообщение его превысило
+			if((this->_maxMessage != 0) && (ctx.message.size() > this->_maxMessage)){
+				// Запоминаем код завершения по превышению размера сообщения
+				ctx.failCode = close_t::MESSAGE_TOO_BIG;
+				// Ставим состояние бракованных данных
+				ctx.state = state_t::BAD;
+				// Сообщаем о неудачном разборе
+				return false;
+			}
 			// Сбрасываем признак сжатия сообщения после распаковки
 			ctx.compressed = false;
+		}
+		// Если сообщение собрано завершающим кадром и является текстовым — проверяем корректность UTF-8
+		if(ctx.frame.fin && (ctx.messageOpcode == opcode_t::TEXT) && !::__awh_utf8_valid__(ctx.message.data(), ctx.message.size())){
+			// Запоминаем код завершения по некорректной полезной нагрузке
+			ctx.failCode = close_t::INVALID_PAYLOAD;
+			// Ставим состояние бракованных данных
+			ctx.state = state_t::BAD;
+			// Сообщаем о неудачном разборе
+			return false;
 		}
 		// Если сообщение собрано завершающим кадром
 		if(ctx.frame.fin)
@@ -816,6 +982,38 @@ string awh::proto::Websocket::accept(const string & key) const noexcept {
 	}
 	// Выводим результат
 	return result;
+}
+/**
+ * @brief Метод установки переиспользования контекста направления (RFC 7692)
+ *
+ * @param event    направление операции (ENCODE — кодирование, DECODE — декодирование)
+ * @param takeover признак переиспользования контекста направления
+ *
+ */
+void awh::proto::Websocket::maxMessage(const size_t size) noexcept {
+	// Запоминаем предельный размер собираемого сообщения
+	this->_maxMessage = size;
+}
+/**
+ * @brief Метод проверки ключа рукопожатия
+ *
+ * @param key ключ рукопожатия Sec-WebSocket-Key
+ * @return    признак корректного ключа рукопожатия
+ *
+ */
+bool awh::proto::Websocket::keyValid(const string_view key) noexcept {
+	// Проверяем ключ рукопожатия на соответствие размеру протокола
+	return ::__awh_key_valid__(key, WS_KEY_SIZE);
+}
+/**
+ * @brief Метод установки порядка выбора подпротокола
+ *
+ * @param enabled признак выбора по порядку предложения клиента
+ *
+ */
+void awh::proto::Websocket::subprotocolClientFirst(const bool enabled) noexcept {
+	// Запоминаем порядок выбора подпротокола
+	this->_clientFirst = enabled;
 }
 /**
  * @brief Метод включения расширения permessage-deflate (RFC 7692)
@@ -1078,7 +1276,7 @@ bool awh::proto::Websocket::parseDeflate(const string & header, uint16_t & serve
  *
  */
 awh::proto::Websocket::Websocket() noexcept :
- _permessage(false), _crypto(nullptr) {
+ _permessage(false), _clientFirst(true), _maxMessage(0), _crypto(nullptr) {
 	// Устанавливаем переиспользование контекста компрессии по умолчанию выключенным
 	this->_compressor.takeoverDeflate(compressor::event_t::ENCODE, false);
 	// Устанавливаем переиспользование контекста декомпрессии по умолчанию выключенным

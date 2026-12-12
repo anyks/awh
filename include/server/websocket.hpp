@@ -156,6 +156,8 @@ namespace awh {
 					bool wirefin;
 					// Признак выполненного переключения протокола
 					bool upgraded;
+					// Признак отказа по неразрешённому источнику запроса
+					bool forbidden;
 					// Проводный буфер потока HTTP/3: кадры DATA, не принятые транспортом QUIC
 					vector <uint8_t> wire;
 					// Очередь кадров WebSocket, не принятых парсером HTTP/2 и HTTP/3
@@ -186,6 +188,11 @@ namespace awh {
 				bool _multi;
 				// Признак готовности к расширению permessage-deflate (RFC 7692)
 				bool _permessage;
+				// Признак выбора подпротокола по порядку предложения клиента
+				bool _clientFirst;
+			private:
+				// Предельный размер сообщения (0 — предел не задан)
+				size_t _maxMessage;
 			private:
 				// Объект криптографии для выработки ключа ответа
 				crypto_t _crypto;
@@ -210,6 +217,8 @@ namespace awh {
 				// Название сервера для Digest-вызова авторизации
 				string _realm;
 			private:
+				// Список разрешённых источников запроса (RFC 6455 §4.2.1)
+				vector <string> _origins;
 				// Список поддерживаемых сервером подпротоколов
 				vector <string> _subprotocols;
 			private:
@@ -568,6 +577,48 @@ namespace awh {
 				 */
 				void windowBits(const compressor::event_t event, const uint16_t windowBits) noexcept;
 			public:
+				/**
+				 * \~russian
+				 * @brief Метод установки предельного размера сообщения
+				 *
+				 * @param size предельный размер сообщения в октетах (0 — предел не задан)
+				 *
+				 * \~english
+				 * @brief Method of setting the limit of the size of a message
+				 *
+				 * @param size limit of the size of a message in octets (0 — the limit is not set)
+				 *
+				 * \~
+				 */
+				void maxMessage(const size_t size) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод установки списка разрешённых источников запроса
+				 *
+				 * @param origins список разрешённых значений заголовка Origin (пустой — проверка не ведётся)
+				 *
+				 * \~english
+				 * @brief Method of setting the list of the allowed origins of the request
+				 *
+				 * @param origins list of the allowed values of the Origin header (empty — the check is not kept)
+				 *
+				 * \~
+				 */
+				void origins(const vector <string> & origins) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод установки порядка выбора подпротокола
+				 *
+				 * @param enabled признак выбора по порядку предложения клиента
+				 *
+				 * \~english
+				 * @brief Method of setting the order of the subprotocol selection
+				 *
+				 * @param enabled sign of the selection by the order of the client offer
+				 *
+				 * \~
+				 */
+				void subprotocolClientFirst(const bool enabled) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод установки схемы HTTP-авторизации переключения протокола
