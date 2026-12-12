@@ -58,6 +58,64 @@ bool awh::client::Websocket::Http1::upgrade(peer_t & peer) noexcept {
 			if(this->_client._callback.is("open"))
 				// Уведомляем потребителя об открытии сессии
 				this->_client._callback.call <void (const uint64_t)> ("open", 0);
+		// Если сервер вызвал авторизацию и повтор ещё не выполнялся
+		} else if((this->_code == 401) && !peer.challenged && peer.fields.has("www-authenticate")) {
+			// Сбрасываем код первого ответа
+			this->_code = 0;
+			// Помечаем сессию повторной отправкой после вызова авторизации
+			peer.challenged = true;
+			// Разбираем вызов авторизации сервера
+			peer.authorization.parse(peer.fields.at("www-authenticate"));
+			// Очищаем заголовки первого ответа перед повторным разбором
+			peer.fields.clear();
+			// Сбрасываем парсер HTTP перед повторным разбором
+			this->_parser.reset();
+			// Собираем повторный запрос с учётными данными
+			string retry = fmk::format("GET %s HTTP/1.1\r\n", this->_client._path.c_str());
+			// Идентификатор события соединения клиента
+			const event::id_t eid = static_cast <event::id_t> (this->_client._id.eid);
+			// Дописываем заголовок адресата из цели соединения
+			retry.append(fmk::format("Host: %s:%u\r\n", this->_client._unit->client.getTarget(eid).c_str(), this->_client._unit->client.getTargetPort(eid)));
+			// Дописываем заголовки переключения протокола с прежним ключом
+			retry.append("Upgrade: websocket\r\nConnection: Upgrade\r\n");
+			// Дописываем ключ запроса рукопожатия
+			retry.append(fmk::format("Sec-WebSocket-Key: %s\r\n", peer.handshake.key.c_str()));
+			// Дописываем версию протокола WebSocket
+			retry.append(fmk::format("Sec-WebSocket-Version: %u\r\n", peer.handshake.version));
+			// Если подпротоколы предложены
+			if(!peer.handshake.subprotocols.empty()){
+				// Дописываем заголовок предложенных подпротоколов
+				retry.append("Sec-WebSocket-Protocol: ");
+				/**
+				 * Перечисляем предложенные подпротоколы через запятую
+				 */
+				for(size_t item = 0; item < peer.handshake.subprotocols.size(); item++){
+					// Разделяем подпротоколы запятой с пробелом
+					if(item > 0)
+						// Дописываем разделитель перечисления
+						retry.append(", ");
+					// Дописываем очередной предложенный подпротокол
+					retry += peer.handshake.subprotocols[item];
+				}
+				// Завершаем строку заголовка подпротоколов
+				retry.append("\r\n");
+			}
+			// Если кодек готов к permessage-deflate — добавляем заголовок расширения в повторный запрос
+			if(this->_client._permessage)
+				// Дописываем заголовок предложенного расширения в повторный запрос
+				retry.append(fmk::format("Sec-WebSocket-Extensions: %s\r\n", peer.codec.offerDeflate().c_str()));
+			/**
+			 * Перебираем заголовки авторизации для дописывания в повторный запрос
+			 */
+			for(auto & header : this->credentials(peer))
+				// Дописываем очередной заголовок авторизации в повторный запрос
+				retry.append(fmk::format("%s: %s\r\n", header.first.c_str(), header.second.c_str()));
+			// Завершаем шапку повторного запроса пустой строкой
+			retry.append("\r\n");
+			// Отправляем повторный запрос переключения протокола серверу
+			this->_client.client_t::send(reinterpret_cast <const uint8_t *> (retry.data()), retry.size());
+			// Сообщаем о повторной отправке после вызова авторизации
+			result = true;
 		// Если сервер отказал в переключении протокола
 		} else {
 			// Если функция обратного вызова установлена
@@ -233,6 +291,8 @@ bool awh::client::Websocket::Http1::start() noexcept {
 	try {
 		// Открываем единственную сессию соединения потоковым кадрированием
 		peer_t & peer = this->open(0, proto::websocket_t::framing_t::STREAM);
+		// Готовим учётные данные авторизации сессии
+		this->prepare(peer);
 		// Вырабатываем параметры запроса рукопожатия кодеком клиента
 		peer.handshake = peer.codec.request(this->_client._subprotocols, vector <string> ());
 		// Идентификатор события соединения клиента
@@ -265,10 +325,20 @@ bool awh::client::Websocket::Http1::start() noexcept {
 			// Завершаем строку заголовка подпротоколов
 			request.append("\r\n");
 		}
+		// Если кодек готов к permessage-deflate — добавляем заголовок расширения
+		if(this->_client._permessage)
+			// Дописываем заголовок предложенного расширения permessage-deflate
+			request.append(fmk::format("Sec-WebSocket-Extensions: %s\r\n", peer.codec.offerDeflate().c_str()));
+		/**
+		 * Перебираем заголовки авторизации для дописывания в запрос
+		 */
+		for(auto & header : this->credentials(peer))
+			// Дописываем очередной заголовок авторизации в запрос
+			request.append(fmk::format("%s: %s\r\n", header.first.c_str(), header.second.c_str()));
 		// Завершаем шапку запроса пустой строкой
 		request.append("\r\n");
 		// Отправляем запрос переключения протокола серверу
-		result = (this->_client._unit->client.send(eid, reinterpret_cast <const uint8_t *> (request.data()), request.size()) == request.size());
+		result = (this->_client.client_t::send(reinterpret_cast <const uint8_t *> (request.data()), request.size()) == request.size());
 	/**
 	 * Если возникает ошибка
 	 */

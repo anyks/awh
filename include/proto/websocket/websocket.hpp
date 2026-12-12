@@ -45,6 +45,7 @@
  * Подключаем заголовочные файлы проекта
  */
 #include "../../sys/macro/global.hpp"
+#include "../../compressor/block.hpp"
 #include "../../cryptography/crypto.hpp"
 
 /**
@@ -262,6 +263,33 @@ namespace awh {
 				} frame_t;
 				/**
 				 * \~russian
+				 * @brief Структура параметров одного направления permessage-deflate (RFC 7692)
+				 *
+				 * \~english
+				 * @brief Structure of the parameters of one permessage-deflate direction (RFC 7692)
+				 *
+				 * \~
+				 */
+				typedef struct __AWH_SHARED_EXPORT__ Direction {
+					// Признак переиспользования контекста направления
+					bool takeover;
+					// Признак поддержки окна направления в предложении клиента
+					bool offerWindow;
+					// Размер окна направления (0 — умолчание)
+					uint16_t windowBits;
+					/**
+					 * \~russian
+					 * @brief Конструктор
+					 *
+					 * \~english
+					 * @brief Constructor
+					 *
+					 * \~
+					 */
+					explicit Direction() noexcept;
+				} direction_t;
+				/**
+				 * \~russian
 				 * @brief Структура контекста разбора и сборки
 				 *
 				 * \~english
@@ -272,6 +300,10 @@ namespace awh {
 				typedef struct __AWH_SHARED_EXPORT__ Context {
 					// Признак полученного кадра закрытия
 					bool closed;
+					// Признак сжатого сообщения permessage-deflate (RFC 7692)
+					bool compressed;
+					// Признак согласованного расширения permessage-deflate (RFC 7692)
+					bool negotiated;
 					// Размер данных, поглощённых последним разбором
 					size_t consumed;
 					// Роль стороны обмена
@@ -284,6 +316,10 @@ namespace awh {
 					framing_t framing;
 					// Код закрытия соединения
 					close_t closeCode;
+					// Параметры направления кодирования (RFC 7692)
+					direction_t encode;
+					// Параметры направления декодирования (RFC 7692)
+					direction_t decode;
 					// Код операции собираемого сообщения
 					opcode_t messageOpcode;
 					// Накопитель фрагментированного сообщения
@@ -303,6 +339,31 @@ namespace awh {
 				} ctx_t;
 				/**
 				 * \~russian
+				 * @brief Структура статуса рукопожатия между клиентом и сервером
+				 *
+				 * \~english
+				 * @brief Structure of the handshake status between client and server
+				 *
+				 * \~
+				 */
+				typedef struct __AWH_SHARED_EXPORT__ Status {
+					// Признак запрета переиспользования контекста в согласованных параметрах
+					bool noContextTakeover;
+					// Окно в согласованных параметрах (0 — не задано)
+					uint16_t maxWindowBits;
+					/**
+					 * \~russian
+					 * @brief Конструктор
+					 *
+					 * \~english
+					 * @brief Constructor
+					 *
+					 * \~
+					 */
+					explicit Status() noexcept;
+				} status_t;
+				/**
+				 * \~russian
 				 * @brief Структура параметров рукопожатия
 				 *
 				 * @details Параметры передаются сборщику HTTP-сообщений (awh::proto::http::Provider);
@@ -317,8 +378,18 @@ namespace awh {
 				 * \~
 				 */
 				typedef struct __AWH_SHARED_EXPORT__ Handshake {
+					// Признак согласованного расширения permessage-deflate (RFC 7692)
+					bool permessageDeflate;
+					// Согласованные параметры стороны клиента (client_* параметры RFC 7692)
+					direction_t client;
+					// Согласованные параметры стороны сервера (server_* параметры RFC 7692)
+					direction_t server;
 					// Версия протокола Sec-WebSocket-Version
 					uint16_t version;
+					// Статус рукопожатия клиента
+					status_t statusClient;
+					// Статус рукопожатия сервера
+					status_t statusServer;
 					// Ключ клиента Sec-WebSocket-Key
 					string key;
 					// Ключ ответа сервера Sec-WebSocket-Accept
@@ -340,9 +411,20 @@ namespace awh {
 					 */
 					explicit Handshake() noexcept;
 				} handshake_t;
+			protected:
+				// Признак включения расширения permessage-deflate кодеком
+				bool _permessage;
+			protected:
+				// Параметры направления кодирования кодека (RFC 7692)
+				direction_t _encode;
+				// Параметры направления декодирования кодека (RFC 7692)
+				direction_t _decode;
 			private:
 				// Объект криптографии для выработки ключей рукопожатия
 				const crypto_t * _crypto;
+			protected:
+				// Компрессор сообщений permessage-deflate (RFC 7692)
+				mutable compressor::block_t _compressor;
 			protected:
 				/**
 				 * \~russian
@@ -432,6 +514,79 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
+				 * @brief Метод включения расширения permessage-deflate (RFC 7692)
+				 *
+				 * @details Включение здесь означает готовность к переговорам: клиент
+				 *          предлагает расширение в запросе, сервер согласует его при
+				 *          поддержке клиентом. Фактическое сжатие ведётся только после
+				 *          согласованного рукопожатия (см. permessageDeflate()).
+				 *
+				 * @param enabled признак включения расширения
+				 *
+				 * \~english
+				 * @brief Method of enabling the permessage-deflate extension (RFC 7692)
+				 *
+				 * @details Enabling here means readiness for negotiation: the client
+				 *          offers the extension in the request, the server agrees it when
+				 *          the client supports it. Actual compression runs only after the
+				 *          agreed handshake (see permessageDeflate()).
+				 *
+				 * @param enabled sign of enabling the extension
+				 *
+				 * \~
+				 */
+				void permessageDeflate(const bool enabled = true) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод установки переиспользования контекста направления (RFC 7692)
+				 *
+				 * @param event    направление операции (ENCODE — кодирование, DECODE — декодирование)
+				 * @param takeover признак переиспользования контекста направления
+				 *
+				 * \~english
+				 * @brief Method of setting the direction context reuse (RFC 7692)
+				 *
+				 * @param event    operation direction (ENCODE — encoding, DECODE — decoding)
+				 * @param takeover sign of the direction context reuse
+				 *
+				 * \~
+				 */
+				void takeover(const compressor::event_t event, const bool takeover) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод установки поддержки окна направления в предложении (RFC 7692)
+				 *
+				 * @param event   направление операции (ENCODE — клиент, DECODE — сервер)
+				 * @param offered признак поддержки окна направления в предложении
+				 *
+				 * \~english
+				 * @brief Method of setting the direction window offer support (RFC 7692)
+				 *
+				 * @param event   operation direction (ENCODE — client, DECODE — server)
+				 * @param offered sign of supporting the direction window in the offer
+				 *
+				 * \~
+				 */
+				void offerWindow(const compressor::event_t event, const bool offered) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод установки окна направления (RFC 7692)
+				 *
+				 * @param event      направление операции (ENCODE — кодирование, DECODE — декодирование)
+				 * @param windowBits размер окна направления (0 — умолчание)
+				 *
+				 * \~english
+				 * @brief Method of setting the direction window size (RFC 7692)
+				 *
+				 * @param event      operation direction (ENCODE — encoding, DECODE — decoding)
+				 * @param windowBits direction window size (0 — default)
+				 *
+				 * \~
+				 */
+				void windowBits(const compressor::event_t event, const uint16_t windowBits) noexcept;
+			public:
+				/**
+				 * \~russian
 				 * @brief Метод получения текстового описания кода закрытия
 				 *
 				 * @param code код закрытия соединения
@@ -464,6 +619,37 @@ namespace awh {
 				 * \~
 				 */
 				static size_t frameSize(const uint8_t * data, const size_t size) noexcept;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод сборки заголовка предложения permessage-deflate
+				 *
+				 * @return значение заголовка расширения
+				 *
+				 * \~english
+				 * @brief Method of assembling the permessage-deflate offer header
+				 *
+				 * @return value of the extension header
+				 *
+				 * \~
+				 */
+				string offerDeflate() const noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод разбора заголовка расширения permessage-deflate
+				 *
+				 * @param header значение заголовка расширения
+				 * @return       признак согласованности расширения
+				 *
+				 * \~english
+				 * @brief Method of parsing the permessage-deflate extension header
+				 *
+				 * @param header value of the extension header
+				 * @return       sign of the extension agreement
+				 *
+				 * \~
+				 */
+				bool parseDeflate(const string & header, uint16_t & serverWindowBits, bool & serverNoContextTakeover, uint16_t & clientWindowBits, bool & clientNoContextTakeover, bool & clientWindowOffered) const noexcept;
 			public:
 				/**
 				 * \~russian

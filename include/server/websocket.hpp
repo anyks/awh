@@ -13,12 +13,12 @@
  * @site https://anyks.com
  *
  * \~russian
- * @brief Заголовочный файл серверного фасада протокола WebSocket поверх HTTP/1.1 — класс Websocket,
- *        принимающий соединения, выполняющий переключение протокола Upgrade и обмен кадрами RFC 6455
+ * @brief Заголовочный файл серверного фасада протокола WebSocket — класс Websocket, принимающий
+ *        соединения, выполняющий рукопожатие и обмен кадрами RFC 6455 поверх HTTP/1.1, HTTP/2, HTTP/3 и SCTP
  *
  * \~english
- * @brief Header file of the server facade of the WebSocket protocol over HTTP/1.1 — the Websocket class,
- *        which accepts connections, performs the switching of the Upgrade protocol and the exchange of the frames of RFC 6455
+ * @brief Header file of the server facade of the WebSocket protocol — the Websocket class, which accepts
+ *        connections, performs the handshake and the exchange of the frames of RFC 6455 over HTTP/1.1, HTTP/2, HTTP/3 and SCTP
  *
  * \~
  *
@@ -45,6 +45,7 @@
 #include "server.hpp"
 #include "../proto/http/http.hpp"
 #include "../proto/http/headers.hpp"
+#include "../proto/http/auth/auth.hpp"
 #include "../proto/websocket/server.hpp"
 
 /**
@@ -161,6 +162,8 @@ namespace awh {
 					vector <uint8_t> outbox;
 					// Заголовки запроса переключения протокола
 					proto::http::headers_t fields;
+					// Авторизация HTTP-переключения протокола
+					proto::http::auth_t authorization;
 					// Контекст разбора кадров кодека
 					proto::websocket_t::ctx_t ctx;
 					// Кодек кадров WebSocket серверной стороны
@@ -179,15 +182,39 @@ namespace awh {
 					explicit Peer() noexcept;
 				} peer_t;
 			private:
+				// Признак мультипротокольного режима: фронт выбирается по ALPN либо преамбуле HTTP/2
+				bool _multi;
+				// Признак готовности к расширению permessage-deflate (RFC 7692)
+				bool _permessage;
+			private:
 				// Объект криптографии для выработки ключа ответа
 				crypto_t _crypto;
 			private:
 				// Версия HTTP транспорта фасада
 				proto::http::version_t _version;
 			private:
+				// Алгоритм хэширования HTTP-авторизации
+				proto::http::auth_t::hash_t _hash;
+				// Режим строгости проверки учётных данных
+				proto::http::auth_t::mode_t _mode;
+				// Схема HTTP-авторизации переключения протокола
+				proto::http::auth_t::type_t _scheme;
+				// Функции проверки учётных данных на стороне сервера
+				proto::http::auth_t::callback_t _callbacks;
+			private:
+				// Параметры направления кодирования permessage-deflate (RFC 7692)
+				proto::websocket_t::direction_t _encode;
+				// Параметры направления декодирования permessage-deflate (RFC 7692)
+				proto::websocket_t::direction_t _decode;
+			private:
+				// Название сервера для Digest-вызова авторизации
+				string _realm;
+			private:
 				// Список поддерживаемых сервером подпротоколов
 				vector <string> _subprotocols;
 			private:
+				// Накопленные октеты преамбулы HTTP/2 до выбора фронта в мультипротокольном режиме
+				unordered_map <event::id_t, vector <uint8_t>> _preface;
 				// Протокольные фронты активных соединений по идентификаторам событий
 				unordered_map <event::id_t, unique_ptr <Front>> _fronts;
 			protected:
@@ -204,7 +231,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void opened(const event::id_t cid) noexcept;
+				void opened(const event::id_t cid) noexcept override;
 				/**
 				 * \~russian
 				 * @brief Метод обработки готовности потока QUIC к отправке
@@ -220,7 +247,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void writable(const event::id_t cid, const uint64_t sid) noexcept;
+				void writable(const event::id_t cid, const uint64_t sid) noexcept override;
 				/**
 				 * \~russian
 				 * @brief Метод обработки принятия соединения
@@ -236,7 +263,78 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void accept(const event::id_t eid, const event::id_t cid) noexcept;
+				void accept(const event::id_t eid, const event::id_t cid) noexcept override;
+				/**
+				 * \~russian
+				 * @brief Метод создания протокольного фронта соединения по версии транспорта
+				 *
+				 * @param cid     идентификатор события соединения
+				 * @param version версия HTTP выбранного фронта
+				 *
+				 * \~english
+				 * @brief Method of creating the protocol front of a connection by transport version
+				 *
+				 * @param cid     identifier of the event of the connection
+				 * @param version HTTP version of the selected front
+				 *
+				 * \~
+				 */
+				void front(const event::id_t cid, const proto::http::version_t version) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод выбора фронта мультипротокольного соединения по октетам преамбулы
+				 *
+				 * @param eid    идентификатор события соединения
+				 * @param buffer буфер входящих октетов
+				 * @param size   размер буфера входящих октетов
+				 * @return       признак выбора фронта и передачи октетов фронту
+				 *
+				 * \~english
+				 * @brief Method of selecting the multi-protocol connection front by preface octets
+				 *
+				 * @param eid    identifier of the event of the connection
+				 * @param buffer buffer of the incoming octets
+				 * @param size   size of the buffer of the incoming octets
+				 * @return       sign of the front selection and the transfer of the octets to the front
+				 *
+				 * \~
+				 */
+				bool sniff(const event::id_t eid, const uint8_t * buffer, const size_t size) noexcept;
+			protected:
+				/**
+				 * \~russian
+				 * @brief Метод обработки изменения состояния TLS
+				 *
+				 * @details В мультипротокольном режиме по завершении рукопожатия выбирает
+				 *          фронт HTTP/1.1 или HTTP/2 по согласованному ALPN.
+				 *
+				 * @param id    идентификатор TLS
+				 * @param eid   идентификатор клиента
+				 * @param state состояние TLS
+				 *
+				 * \~english
+				 * @brief Method of the processing of the TLS state change
+				 *
+				 * @details In the multi-protocol mode, after the handshake completion it selects
+				 *          the HTTP/1.1 or HTTP/2 front by the negotiated ALPN.
+				 *
+				 * @param id    TLS identifier
+				 * @param eid   client identifier
+				 * @param state TLS state
+				 *
+				 * \~
+				 */
+				void stateTLS(const tls::coder::id_t id, const event::id_t eid, const tls::coder::state_t state) noexcept override;
+				/**
+				 * \~russian
+				 * @brief Метод обработки события шифрования и дешифрования TLS
+				 *
+				 * \~english
+				 * @brief Method of the processing of the TLS encryption and decryption event
+				 *
+				 * \~
+				 */
+				void processTLS(const tls::coder::id_t id, const event::id_t eid, const tls::coder::event_t event, const uint8_t * buffer, const size_t size, void * ctx) noexcept override;
 			protected:
 				/**
 				 * \~russian
@@ -253,7 +351,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void closed(const event::id_t cid, const awh::proto::quic::error_t error) noexcept;
+				void closed(const event::id_t cid, const awh::proto::quic::error_t error) noexcept override;
 				/**
 				 * \~russian
 				 * @brief Метод обработки изменения состояния соединения
@@ -271,7 +369,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void state(const event::id_t eid, const event::status_t status, void * ctx) noexcept;
+				void state(const event::id_t eid, const event::status_t status, void * ctx) noexcept override;
 			protected:
 				/**
 				 * \~russian
@@ -292,7 +390,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void read(const event::id_t eid, const uint8_t * buffer, const size_t size, void * ctx) noexcept;
+				void read(const event::id_t eid, const uint8_t * buffer, const size_t size, void * ctx) noexcept override;
 				/**
 				 * \~russian
 				 * @brief Метод обработки данных потока QUIC
@@ -312,36 +410,57 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void stream(const event::id_t cid, const uint64_t sid, const string & data, const bool fin) noexcept;
+				void stream(const event::id_t cid, const uint64_t sid, const string & data, const bool fin) noexcept override;
 			public:
 				/**
 				 * \~russian
-				 * @brief Метод установки функций обратного вызова
+				 * @brief Метод установки названия сервера для Digest-вызова авторизации
 				 *
-				 * @param callback функции обратного вызова
+				 * @param realm название сервера
 				 *
 				 * \~english
-				 * @brief Method of setting the callback functions
+				 * @brief Method of setting the server name for the Digest authorization challenge
 				 *
-				 * @param callback callback functions
+				 * @param realm server name
 				 *
 				 * \~
 				 */
-				void callback(const callback_t & callback) noexcept;
+				void realm(string_view realm) noexcept;
 				/**
 				 * \~russian
-				 * @brief Метод установки поддерживаемых подпротоколов
+				 * @brief Метод включения мультипротокольного режима выбора фронта
 				 *
-				 * @param subprotocols список поддерживаемых подпротоколов
+				 * @details Одно TCP-соединение обслуживает HTTP/1.1 и HTTP/2: при TLS
+				 *          фронт выбирается по имени согласованного ALPN-протокола именно
+				 *          этого соединения, без TLS — по клиентской преамбуле HTTP/2.
+				 *          Отдельные слушатели QUIC и SCTP остаются отдельными фасадами
+				 *          в одном процессе.
 				 *
 				 * \~english
-				 * @brief Method of setting the supported subprotocols
+				 * @brief Method of enabling the multi-protocol front selection mode
 				 *
-				 * @param subprotocols list of the supported subprotocols
+				 * @details One TCP connection serves HTTP/1.1 and HTTP/2: with TLS the front is
+				 *          selected by the name of the negotiated ALPN protocol of this very
+				 *          connection, without TLS by the HTTP/2 client preface. Separate QUIC
+				 *          and SCTP listeners remain separate facades in one process.
 				 *
 				 * \~
 				 */
-				void subprotocols(const vector <string> & subprotocols) noexcept;
+				void multi(const bool enabled = true) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод установки режима строгости проверки учётных данных
+				 *
+				 * @param mode режим проверки (SIMPLE либо STRICT)
+				 *
+				 * \~english
+				 * @brief Method of setting the strictness mode of the credentials checking
+				 *
+				 * @param mode checking mode (SIMPLE or STRICT)
+				 *
+				 * \~
+				 */
+				void mode(const proto::http::auth_t::mode_t mode) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод установки версии HTTP транспорта
@@ -356,6 +475,172 @@ namespace awh {
 				 * \~
 				 */
 				void version(const awh::proto::http::version_t version) noexcept;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод включения расширения permessage-deflate (RFC 7692)
+				 *
+				 * @param enabled признак включения расширения
+				 *
+				 * \~english
+				 * @brief Method of enabling the permessage-deflate extension (RFC 7692)
+				 *
+				 * @param enabled sign of enabling the extension
+				 *
+				 * \~
+				 */
+				void permessageDeflate(const bool enabled = true) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод установки функций обратного вызова
+				 *
+				 * @param callback функции обратного вызова
+				 *
+				 * \~english
+				 * @brief Method of setting the callback functions
+				 *
+				 * @param callback callback functions
+				 *
+				 * \~
+				 */
+				void callback(const callback_t & callback) noexcept override;
+				/**
+				 * \~russian
+				 * @brief Метод установки поддерживаемых подпротоколов
+				 *
+				 * @param subprotocols список поддерживаемых подпротоколов
+				 *
+				 * \~english
+				 * @brief Method of setting the supported subprotocols
+				 *
+				 * @param subprotocols list of the supported subprotocols
+				 *
+				 * \~
+				 */
+				void subprotocols(const vector <string> & subprotocols) noexcept;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод установки переиспользования контекста направления (RFC 7692)
+				 *
+				 * @param event    направление обработки данных
+				 * @param takeover признак переиспользования контекста направления
+				 *
+				 * \~english
+				 * @brief Method of setting the context reuse of the direction (RFC 7692)
+				 *
+				 * @param event    direction of the data processing
+				 * @param takeover sign of the context reuse of the direction
+				 *
+				 * \~
+				 */
+				void takeover(const compressor::event_t event, const bool takeover) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод установки поддержки окна направления в предложении (RFC 7692)
+				 *
+				 * @param event   направление обработки данных
+				 * @param offered признак поддержки параметра max_window_bits направления в предложении
+				 *
+				 * \~english
+				 * @brief Method of setting the window support of the direction in the offer (RFC 7692)
+				 *
+				 * @param event   direction of the data processing
+				 * @param offered sign of supporting max_window_bits of the direction in the offer
+				 *
+				 * \~
+				 */
+				void offerWindow(const compressor::event_t event, const bool offered) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод установки окна направления permessage-deflate (RFC 7692)
+				 *
+				 * @param event      направление обработки данных
+				 * @param windowBits размер окна направления (0 — умолчание)
+				 *
+				 * \~english
+				 * @brief Method of setting the window of the direction of permessage-deflate (RFC 7692)
+				 *
+				 * @param event      direction of the data processing
+				 * @param windowBits size of the window of the direction (0 — default)
+				 *
+				 * \~
+				 */
+				void windowBits(const compressor::event_t event, const uint16_t windowBits) noexcept;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод установки схемы HTTP-авторизации переключения протокола
+				 *
+				 * @param type схема авторизации (NONE отключает проверку)
+				 * @param hash алгоритм хэширования для DIGEST и HMAC, задаётся обязательно
+				 *
+				 * \~english
+				 * @brief Method of setting the HTTP authorization scheme of the protocol switching
+				 *
+				 * @param type authorization scheme (NONE disables the checking)
+				 * @param hash hashing algorithm for DIGEST and HMAC, set obligatorily
+				 *
+				 * \~
+				 */
+				void scheme(const proto::http::auth_t::type_t type, const proto::http::auth_t::hash_t hash = proto::http::auth_t::hash_t::NONE) noexcept;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод установки функции проверки токена доступа BEARER
+				 *
+				 * @param callback функция проверки токена доступа
+				 *
+				 * \~english
+				 * @brief Method of setting the access token checking function of BEARER
+				 *
+				 * @param callback access token checking function
+				 *
+				 * \~
+				 */
+				void callbackCheckToken(function <bool (const string &)> callback) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод установки функции извлечения секретного ключа HMAC
+				 *
+				 * @param callback функция извлечения секретного ключа по идентификатору ключа
+				 *
+				 * \~english
+				 * @brief Method of setting the HMAC secret key extraction function
+				 *
+				 * @param callback secret key extraction function by the key identifier
+				 *
+				 * \~
+				 */
+				void callbackExtractKey(function <string (const string &)> callback) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод установки функции извлечения пароля DIGEST по логину
+				 *
+				 * @param callback функция извлечения пароля по логину
+				 *
+				 * \~english
+				 * @brief Method of setting the DIGEST password extraction function by login
+				 *
+				 * @param callback password extraction function by login
+				 *
+				 * \~
+				 */
+				void callbackExtractPass(function <string (const string &)> callback) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод установки функции проверки пары логин/пароль BASIC
+				 *
+				 * @param callback функция проверки пары логин/пароль
+				 *
+				 * \~english
+				 * @brief Method of setting the BASIC login/password checking function
+				 *
+				 * @param callback login/password checking function
+				 *
+				 * \~
+				 */
+				void callbackCheckUser(function <bool (const string &, const string &)> callback) noexcept;
 			public:
 				/**
 				 * \~russian
@@ -374,7 +659,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void close(const event::id_t cid, const uint64_t code = 1000, string_view reason = "") noexcept;
+				void close(const event::id_t cid, const uint64_t code = 1000, string_view reason = "") noexcept override;
 				/**
 				 * \~russian
 				 * @brief Метод закрытия потока HTTP/2 и HTTP/3 кадром закрытия
@@ -417,7 +702,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				bool send(const event::id_t cid, const void * buffer, const size_t size, const bool text = true) noexcept;
+				bool sendMessage(const event::id_t cid, const void * buffer, const size_t size, const bool text = true) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод отправки сообщения потоку HTTP/2 и HTTP/3
@@ -476,7 +761,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				virtual ~Websocket() noexcept;
+				virtual ~Websocket() noexcept override;
 		} websocket_t;
 	};
 };

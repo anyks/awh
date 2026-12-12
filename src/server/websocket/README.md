@@ -54,15 +54,34 @@ server.start();                                   // блокирующий ци
 Отправка и закрытие:
 
 ```cpp
-bool ok = server.send(cid, data, size, true);                 // соединение: TCP/SCTP или HTTP/1.1
+bool ok = server.sendMessage(cid, data, size, true);          // соединение: TCP/SCTP или HTTP/1.1
 bool ok2 = server.sendMessage(cid, sid, data, size, false);   // поток: HTTP/2 и HTTP/3
 server.close(cid, 1000, "bye");                               // закрыть всё соединение
 server.close(cid, sid, 1001, "");                             // закрыть один поток
 ```
 
-`send` и `sendMessage` собирают завершающий кадр (`TEXT` при `text=true`, иначе `BINARY`)
+Обе перегрузки `sendMessage` собирают завершающий кадр (`TEXT` при `text=true`, иначе `BINARY`)
 и возвращают успех сборки/постановки в транспорт. Частично принятые кадры досылаются
 по готовности потока (`writable`), порядок кадров не нарушается.
+
+## permessage-deflate (RFC 7692)
+
+Расширение включается методом `permessageDeflate(true)`. Параметры направлений задаются
+одним методом с указанием направления — `compressor::event_t::ENCODE` (собственное
+кодирование фасада) либо `compressor::event_t::DECODE` (декодирование):
+
+```cpp
+client.permessageDeflate(true);
+client.takeover(compressor::event_t::ENCODE, true);   // контекст сжатия между сообщениями
+client.takeover(compressor::event_t::DECODE, false);  // декодирование без переиспользования
+client.windowBits(compressor::event_t::ENCODE, 12);   // предел окна собственного сжатия
+client.windowBits(compressor::event_t::DECODE, 10);   // предел окна декодирования
+client.offerWindow(compressor::event_t::ENCODE, true); // поддержка client_max_window_bits
+```
+
+У клиента направление `ENCODE` отвечает параметрам `client_*`, `DECODE` — `server_*`;
+у сервера наоборот: `ENCODE` — `server_*`, `DECODE` — `client_*`. Направления
+независимы: сервер вправе запретить takeover клиенту, сохранив свой.
 
 ## Обратные вызовы потребителя
 
@@ -96,11 +115,10 @@ HTTP/1.1 — ответ `400`, HTTP/2 и HTTP/3 — ответ `400` с заве
   живут только в приватном `internal/front.hpp`, поэтому подключение заголовка фасада не тянет
   три реализации HTTP. Обратная сторона: потребитель, пользовавшийся транзитивными включениями
   парсеров через этот заголовок, должен подключить их явно.
-- **`sendMessage`, а не перегрузка `send`.** Базовый `server_t` уже имеет виртуальный
-  `send(cid, sid, buffer, size, fin) -> size_t`; одноимённый метод с возвратом `bool` не
-  компилируется. Поэтому потоковая отправка — `sendMessage`, а `send` фасада скрывает
-  базовые перегрузки отправки (предупреждение `-Woverloaded-virtual` сохранено сознательно,
-  публичные сигнатуры решено не менять).
+- **Отправка — `sendMessage`, а не `send`.** Базовый `server_t` объявляет виртуальный
+  `send(cid, sid, buffer, size, fin) -> size_t`; одноимённый метод фасада с возвратом `bool`
+  скрывал бы базовые перегрузки (`-Woverloaded-virtual`). Поэтому отправка сообщения — две
+  перегрузки `sendMessage`: соединению и потоку.
 - **HTTP/3: две очереди, а не одна.** `write_callback_t` парсера возвращает `void`, поэтому
   парсер не знает, сколько принял транспорт QUIC. Фасад держит проводной буфер `wire` на
   уровне транспорта с отложенным FIN (`wirefin`) отдельно от очереди `outbox` на уровне
@@ -109,8 +127,6 @@ HTTP/1.1 — ответ `400`, HTTP/2 и HTTP/3 — ответ `400` с заве
 - **HTTP/3: `open_callback_t` обязателен.** Без него парсер не открывает свои однонаправленные
   служебные потоки (control и QPACK), `prepare()` отказывает, и `sendSettings`/`sendHeaders`
   молча ничего не отправляют: рукопожатие выглядит валидным, но ответ никогда не уходит.
-- **permessage-deflate (RFC 7692) не реализован.** Кадры с установленным RSV без переговоров
-  расширения отвергаются кодеком как некорректные.
 
 ## Примеры
 

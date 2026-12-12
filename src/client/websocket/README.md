@@ -60,15 +60,34 @@ client.start();                                    // подключение п�
 Отправка и закрытие:
 
 ```cpp
-bool ok = client.send(data, size, true);                 // соединение: TCP/SCTP или HTTP/1.1
+bool ok = client.sendMessage(data, size, true);          // соединение: TCP/SCTP или HTTP/1.1
 bool ok2 = client.sendMessage(sid, data, size, false);   // поток: HTTP/2 и HTTP/3
 client.close(1000, "bye");                                // закрыть всё соединение
 client.close(sid, 1001, "");                              // закрыть один поток
 ```
 
-`send` и `sendMessage` собирают завершающий маскированный кадр (`TEXT` при `text=true`,
+Обе перегрузки `sendMessage` собирают завершающий маскированный кадр (`TEXT` при `text=true`,
 иначе `BINARY`) и возвращают успех сборки/постановки в транспорт. Частично принятые кадры
 досылаются по готовности потока (`writable`), порядок кадров не нарушается.
+
+## permessage-deflate (RFC 7692)
+
+Расширение включается методом `permessageDeflate(true)`. Параметры направлений задаются
+одним методом с указанием направления — `compressor::event_t::ENCODE` (собственное
+кодирование фасада) либо `compressor::event_t::DECODE` (декодирование):
+
+```cpp
+client.permessageDeflate(true);
+client.takeover(compressor::event_t::ENCODE, true);   // контекст сжатия между сообщениями
+client.takeover(compressor::event_t::DECODE, false);  // декодирование без переиспользования
+client.windowBits(compressor::event_t::ENCODE, 12);   // предел окна собственного сжатия
+client.windowBits(compressor::event_t::DECODE, 10);   // предел окна декодирования
+client.offerWindow(compressor::event_t::ENCODE, true); // поддержка client_max_window_bits
+```
+
+У клиента направление `ENCODE` отвечает параметрам `client_*`, `DECODE` — `server_*`;
+у сервера наоборот: `ENCODE` — `server_*`, `DECODE` — `client_*`. Направления
+независимы: сервер вправе запретить takeover клиенту, сохранив свой.
 
 ## Обратные вызовы потребителя
 
@@ -103,12 +122,12 @@ client.close(sid, 1001, "");                              // закрыть од
   живут только в приватном `internal/front.hpp`, поэтому подключение заголовка фасада не тянет
   три реализации HTTP. Обратная сторона: потребитель, пользовавшийся транзитивными включениями
   парсеров через этот заголовок, должен подключить их явно.
-- **`sendMessage`, а не перегрузка `send`.** Базовый `client_t` уже имеет виртуальный
-  `send(sid, buffer, size, fin) -> size_t`; одноимённый метод с возвратом `bool` не компилируется.
-  Поэтому потоковая отправка — `sendMessage`, а `send` фасада скрывает базовые перегрузки
-  отправки (предупреждение `-Woverloaded-virtual` сохранено сознательно, публичные сигнатуры
-  решено не менять). Отправка в транспорт внутри фронта обязана быть квалифицированной —
-  `client_t::send(sid, …)`, иначе вызов уйдёт в собственный `send` фасада.
+- **Отправка — `sendMessage`, а не `send`.** Базовый `client_t` объявляет виртуальные
+  `send(buffer, size) -> size_t` и `send(sid, buffer, size, fin) -> size_t`; одноимённый
+  метод фасада с возвратом `bool` скрывал бы обе перегрузки (`-Woverloaded-virtual`).
+  Поэтому отправка сообщения — две перегрузки `sendMessage`: соединению и потоку.
+  Отправка в транспорт внутри фронта обязана быть квалифицированной —
+  `client_t::send(sid, …)`, иначе вызов уйдёт в базовую отправку фасада.
 - **HTTP/2: идентификатор потока выделяет парсер.** Хардкод потока `1` парсер отвергает
   («stream 1 is not allocated by nextStreamId», `canSendHeaders`), и `sendHeaders` молча
   ничего не отправляет. Выделять только `_parser.nextStreamId()` и держать его в фронте.
@@ -123,8 +142,6 @@ client.close(sid, 1001, "");                              // закрыть од
 - **HTTP/3: запуск — в `start()`, а не в конструкторе.** Парсер создаётся при старте фронта,
   служебные потоки открываются через `open(true)`, поток запроса — `open(false)`; запрос
   расширенного CONNECT уходит после клиентских SETTINGS.
-- **permessage-deflate (RFC 7692) не реализован.** Кадры с установленным RSV без переговоров
-  расширения отвергаются кодеком как некорректные.
 
 ## Примеры
 

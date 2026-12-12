@@ -30,6 +30,8 @@
  * Подключаем заголовочный файл проекта
  */
 #include <sys/log.hpp>
+#include <sys/fmk.hpp>
+#include <num/lexical/lexical.hpp>
 
 /**
  * Подключаем заголовочный файл модуля
@@ -46,6 +48,11 @@ using namespace std;
  *
  */
 namespace {
+	/**
+	 * Пространство имён библиотеки
+	 */
+	using namespace awh;
+
 	/**
 	 * @brief Буфер временного хранения собираемого кадра
 	 *
@@ -110,6 +117,99 @@ namespace {
 			// Записываем очередной случайный октет
 			data[index] = static_cast <uint8_t> (distribution(entropy));
 	}
+	/**
+	 * @brief Функция проверки управляющего кода операции
+	 *
+	 * @param opcode код операции кадра
+	 * @return       признак управляющего кадра
+	 *
+	 */
+	static __AWH_INLINE__ bool __awh_parse_ext__(const string_view header, uint16_t & serverWindowBits, bool & serverNoContextTakeover, uint16_t & clientWindowBits, bool & clientNoContextTakeover, bool & clientWindowOffered) noexcept {
+		// Признак разбора заголовка расширения
+		bool result = false;
+		// Список предложений расширений рукопожатия
+		vector <string> offers;
+		// Разделяем значение заголовка на предложения расширений
+		fmk::split(string(header), ",", offers);
+		/**
+		 * Перебираем предложения расширений рукопожатия
+		 */
+		for(auto & offer : offers){
+			// Удаляем крайние пробелы у предложения расширения
+			fmk::transform(offer, fmk::transform_t::TRIM);
+			// Если предложение не является permessage-deflate — пропускаем его
+			if(offer.rfind("permessage-deflate", 0) != 0)
+				// Переходим к следующему предложению расширения
+				continue;
+			// Признак разобранного предложения permessage-deflate
+			result = true;
+			// Сбрасываем окно сервера предложения перед разбором
+			serverWindowBits = 0;
+			// Сбрасываем окно клиента предложения перед разбором
+			clientWindowBits = 0;
+			// Сбрасываем признак поддержки окна клиента перед разбором
+			clientWindowOffered = false;
+			// Сбрасываем запрет контекста сервера предложения перед разбором
+			serverNoContextTakeover = false;
+			// Сбрасываем запрет контекста клиента предложения перед разбором
+			clientNoContextTakeover = false;
+			// Список параметров предложения расширения
+			vector <string> params;
+			// Разделяем предложение расширения на параметры
+			fmk::split(offer, ";", params);
+			/**
+			 * Перебираем параметры предложения расширения
+			 */
+			for(auto & param : params){
+				// Удаляем крайние пробелы у параметра расширения
+				fmk::transform(param, awh::fmk::transform_t::TRIM);
+				// Если параметр запрещает серверу переиспользование контекста
+				if(param == "server_no_context_takeover")
+					// Фиксируем запрет переиспользования контекста сервера
+					serverNoContextTakeover = true;
+				// Если параметр запрещает клиенту переиспользование контекста
+				else if(param == "client_no_context_takeover")
+					// Фиксируем запрет переиспользования контекста клиента
+					clientNoContextTakeover = true;
+				// Если параметр задаёт окно сервера со значением
+				else if(param.rfind("server_max_window_bits=", 0) == 0) {
+					// Разбираемое число окна сервера
+					uint16_t bits = 0;
+					// Позиция знака равенства в параметре окна сервера
+					const size_t equal = param.find('=');
+					// Текст числа окна сервера
+					const string text = param.substr(equal + 1);
+					// Разбираем окно сервера собственным лексическим модулем
+					if(lexical::fromChars(text.data(), text.data() + text.size(), bits))
+						// Запоминаем разобранное окно сервера предложения
+						serverWindowBits = bits;
+				}
+				// Если параметр задаёт окно клиента без значения — фиксируем поддержку
+				else if(param == "client_max_window_bits")
+					// Фиксируем поддержку параметра окна клиента в предложении
+					clientWindowOffered = true;
+				// Если параметр задаёт окно клиента со значением
+				else if(param.rfind("client_max_window_bits=", 0) == 0) {
+					// Разбираемое число окна клиента
+					uint16_t bits = 0;
+					// Фиксируем поддержку параметра окна клиента в предложении
+					clientWindowOffered = true;
+					// Позиция знака равенства в параметре окна клиента
+					const size_t equal = param.find('=');
+					// Текст числа окна клиента
+					const string text = param.substr(equal + 1);
+					// Разбираем окно клиента собственным лексическим модулем
+					if(lexical::fromChars(text.data(), text.data() + text.size(), bits))
+						// Запоминаем разобранное окно клиента предложения
+						clientWindowBits = bits;
+				}
+			}
+			// Предложение permessage-deflate разобрано — перебор завершён
+			break;
+		}
+		// Возвращаем признак разбора заголовка расширения
+		return result;
+	}
 };
 
 /**
@@ -125,17 +225,33 @@ awh::proto::Websocket::Frame::Frame() noexcept :
  * @brief Конструктор
  *
  */
+awh::proto::Websocket::Direction::Direction() noexcept :
+ takeover(false), offerWindow(false), windowBits(0) {}
+
+ /**
+ * @brief Конструктор
+ *
+ */
 awh::proto::Websocket::Context::Context() noexcept :
- closed(false), consumed(0), role(role_t::CLIENT),
- state(state_t::NONE), framing(framing_t::STREAM),
- closeCode(close_t::NORMAL),
+ closed(false), compressed(false), negotiated(false),
+ consumed(0), role(role_t::CLIENT), state(state_t::NONE),
+ framing(framing_t::STREAM), closeCode(close_t::NORMAL),
  messageOpcode(opcode_t::CONTINUATION) {}
 
 /**
  * @brief Конструктор
  *
  */
-awh::proto::Websocket::Handshake::Handshake() noexcept : version(WS_VERSION) {}
+awh::proto::Websocket::Status::Status() noexcept :
+ noContextTakeover(false), maxWindowBits(0) {}
+
+/**
+ * @brief Конструктор
+ *
+ */
+awh::proto::Websocket::Handshake::Handshake() noexcept :
+ permessageDeflate(false), client(), server(), version(WS_VERSION),
+ key{""}, accept{""}, protocol{""} {}
 
 /**
  * @brief Метод сборки одного кадра в поток
@@ -167,6 +283,25 @@ bool awh::proto::Websocket::encodeFrame(uint8_t ** buffer, size_t & size, ctx_t 
 		if(::__awh_is_control__(static_cast <uint8_t> (ctx.frame.opcode)) && !ctx.frame.fin)
 			// Сообщаем о неудачной сборке
 			return false;
+		// Полезная нагрузка, уходящая в кадр (после возможного сжатия сообщения)
+		vector <uint8_t> wire = ctx.frame.payload;
+		// Признак сжатия завершающего кадра данных permessage-deflate
+		const bool deflate = (ctx.compressed && ctx.frame.fin && !::__awh_is_control__(static_cast <uint8_t> (ctx.frame.opcode)) && (ctx.frame.opcode != opcode_t::CONTINUATION));
+		// Если кадр подлежит сжатию сообщением — сжимаем его полезную нагрузку
+		if(deflate){
+			// Сжатая полезная нагрузка сообщения permessage-deflate
+			const vector <uint8_t> packed = this->_compressor.compress <vector <uint8_t>> (wire.data(), wire.size(), compressor::method_t::DEFLATE);
+			// Если сжатие не выполнено — сборка невозможна
+			if(packed.empty() && !wire.empty())
+				// Сообщаем о неудачной сборке
+				return false;
+			// Принимаем сжатый результат за полезную нагрузку кадра
+			wire.assign(packed.begin(), packed.end());
+			// Снимаем хвост Z_SYNC_FLUSH из полезной нагрузки кадра (RFC 7692)
+			if(wire.size() >= 4)
+				// Отрезаем четыре октета пустого хранимого блока из хвоста нагрузки
+				wire.resize(wire.size() - 4);
+		}
 		// Очищаем буфер собираемого кадра
 		::__awh_frame__.clear();
 		// Клиент маскирует исходящие кадры, сервер не маскирует
@@ -177,10 +312,14 @@ bool awh::proto::Websocket::encodeFrame(uint8_t ** buffer, size_t & size, ctx_t 
 		if(ctx.frame.fin)
 			// Ставим бит завершающего кадра
 			first |= 0x80;
+		// Если кадр несёт сжатое сообщение — ставим бит расширения RSV1
+		if(deflate)
+			// Ставим бит RSV1 сжатого сообщения permessage-deflate
+			first |= 0x40;
 		// Добавляем первый октет в буфер
 		::__awh_frame__.push_back(first);
 		// Размер полезной нагрузки кадра
-		const size_t payload = ctx.frame.payload.size();
+		const size_t payload = wire.size();
 		// Собираем второй октет из признака маскирования и длины
 		uint8_t second = (mask ? 0x80 : 0x00);
 		// Если длина умещается в семь бит
@@ -226,7 +365,7 @@ bool awh::proto::Websocket::encodeFrame(uint8_t ** buffer, size_t & size, ctx_t 
 		// Запоминаем позицию начала полезной нагрузки
 		const size_t offset = ::__awh_frame__.size();
 		// Добавляем полезную нагрузку в буфер
-		::__awh_frame__.insert(::__awh_frame__.end(), ctx.frame.payload.begin(), ctx.frame.payload.end());
+		::__awh_frame__.insert(::__awh_frame__.end(), wire.begin(), wire.end());
 		// Если кадр маскируется
 		if(mask){
 			/**
@@ -251,7 +390,7 @@ bool awh::proto::Websocket::encodeFrame(uint8_t ** buffer, size_t & size, ctx_t 
 		 */
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {size}, log::flag_t::CRITICAL, error.what());
+			log::debug("%s", __PRETTY_FUNCTION__, {buffer, size}, log::flag_t::CRITICAL, error.what());
 		/**
 		 * Если режим отладки не включён
 		 */
@@ -311,8 +450,34 @@ bool awh::proto::Websocket::decodeFrame(const void * buffer, const size_t size, 
 			// Сообщаем об успехе ожидания
 			return true;
 		}
-		// Определяем полный размер кадра
-		const size_t frame = frameSize(data, length);
+		// Признак бита RSV1 в первом октете кадра
+		const bool rsv1 = ((data[0] & 0x40) != 0);
+		// Код операции кадра до полного разбора заголовка
+		const uint8_t opcode = static_cast <uint8_t> (data[0] & 0x0F);
+		// Бит RSV1 допустим только при согласованном расширении на первом кадре данных
+		if(rsv1 && (!ctx.negotiated || ::__awh_is_control__(opcode) || (opcode == 0x00))){
+			// Ставим состояние бракованных данных
+			ctx.state = state_t::BAD;
+			// Сообщаем о неудачном разборе
+			return false;
+		}
+		// Определяем полный размер кадра с учётом согласованного бита RSV1
+		size_t frame = frameSize(data, length);
+		// Если статический разбор отверг только бит RSV1 согласованного расширения
+		if((frame == SIZE_MAX) && rsv1 && ctx.negotiated){
+			// Записываем первый октет без бита RSV1 в копию заголовка
+			uint8_t plain[10] = {0};
+			/**
+			 * Копируем заголовок кадра без бита RSV1 для определения размера
+			 */
+			for(size_t index = 0; index < ((length < 10) ? length : 10); index++)
+				// Копируем очередной октет заголовка кадра
+				plain[index] = data[index];
+			// Снимаем бит RSV1 в копии заголовка кадра
+			plain[0] = static_cast <uint8_t> (plain[0] & ~0x40);
+			// Определяем размер полного кадра по копии без бита RSV1
+			frame = frameSize(plain, length);
+		}
 		// Если кадр некорректный
 		if(frame == SIZE_MAX){
 			// Ставим состояние бракованных данных
@@ -348,6 +513,20 @@ bool awh::proto::Websocket::decodeFrame(const void * buffer, const size_t size, 
 		ctx.frame.rsv3 = ((data[0] & 0x10) != 0);
 		// Выделяем код операции кадра
 		ctx.frame.opcode = static_cast <opcode_t> (data[0] & 0x0F);
+		// Биты RSV2 и RSV3 расширением permessage-deflate не используются
+		if(ctx.frame.rsv2 || ctx.frame.rsv3){
+			// Ставим состояние бракованных данных
+			ctx.state = state_t::BAD;
+			// Сообщаем о неудачном разборе
+			return false;
+		}
+		// Бит RSV1 допустим только на первом кадре сообщения данных
+		if(ctx.frame.rsv1 && (::__awh_is_control__(static_cast <uint8_t> (ctx.frame.opcode)) || (ctx.frame.opcode == opcode_t::CONTINUATION))){
+			// Ставим состояние бракованных данных
+			ctx.state = state_t::BAD;
+			// Сообщаем о неудачном разборе
+			return false;
+		}
 		// Выделяем признак маскирования
 		ctx.frame.mask = ((data[1] & 0x80) != 0);
 		// Выделяем младшие семь бит длины
@@ -426,14 +605,30 @@ bool awh::proto::Websocket::decodeFrame(const void * buffer, const size_t size, 
 		if(::__awh_is_control__(static_cast <uint8_t> (ctx.frame.opcode))){
 			// Если кадр закрывает соединение
 			if(ctx.frame.opcode == opcode_t::CLOSE){
+				// Нагрузка кадра закрытия обязана быть пустой либо нести код и причину (RFC 6455 §5.5.1)
+				if(ctx.frame.payload.size() == 1){
+					// Ставим состояние бракованных данных
+					ctx.state = state_t::BAD;
+					// Сообщаем о неудачном разборе
+					return false;
+				}
 				// Ставим признак полученного закрытия
 				ctx.closed = true;
 				// Если код закрытия передан в нагрузке
-				if(ctx.frame.payload.size() >= 2)
+				if(ctx.frame.payload.size() >= 2){
 					// Собираем код закрытия в сетевом порядке
-					ctx.closeCode = static_cast <close_t> ((static_cast <uint16_t> (ctx.frame.payload[0]) << 8) | static_cast <uint16_t> (ctx.frame.payload[1]));
+					const uint16_t code = static_cast <uint16_t> ((static_cast <uint16_t> (ctx.frame.payload[0]) << 8) | static_cast <uint16_t> (ctx.frame.payload[1]));
+					// Коды вне 1000..4999 не определены, а 1005, 1006 и 1015 на провод не отправляются (RFC 6455 §7.4.1)
+					if((code < 1000) || (code > 4999) || (code == 1005) || (code == 1006) || (code == 1015)){
+						// Ставим состояние бракованных данных
+						ctx.state = state_t::BAD;
+						// Сообщаем о неудачном разборе
+						return false;
+					}
+					// Запоминаем полученный код закрытия
+					ctx.closeCode = static_cast <close_t> (code);
 				// Если код закрытия не передан
-				else
+				} else
 					// Ставим код отсутствия статуса
 					ctx.closeCode = close_t::NO_STATUS;
 			}
@@ -455,8 +650,32 @@ bool awh::proto::Websocket::decodeFrame(const void * buffer, const size_t size, 
 			// Сообщаем о неудачном разборе
 			return false;
 		}
+		// Если кадр начинает новое сообщение — запоминаем признак его сжатия
+		if(ctx.frame.opcode != opcode_t::CONTINUATION)
+			// Запоминаем сжатие сообщения по биту RSV1 первого кадра
+			ctx.compressed = ctx.frame.rsv1;
 		// Добавляем нагрузку кадра к накопителю сообщения
 		ctx.message.insert(ctx.message.end(), ctx.frame.payload.begin(), ctx.frame.payload.end());
+		// Если сообщение собрано завершающим кадром и было сжато — распаковываем его
+		if(ctx.frame.fin && ctx.compressed){
+			// Сжатое сообщение с дописанным хвостом пустого хранимого блока
+			string packed(reinterpret_cast <const char *> (ctx.message.data()), ctx.message.size());
+			// Дописываем хвост Z_SYNC_FLUSH к сжатому сообщению (RFC 7692 п. 7.2.2)
+			packed.append("\x00\x00\xFF\xFF", 4);
+			// Распакованное сообщение permessage-deflate
+			const string unpacked = this->_compressor.decompress <string> (packed.data(), packed.size(), compressor::method_t::DEFLATE);
+			// Если распаковка не выполнена — сообщение некорректно
+			if(unpacked.empty() && !ctx.message.empty()){
+				// Ставим состояние бракованных данных
+				ctx.state = state_t::BAD;
+				// Сообщаем о неудачном разборе
+				return false;
+			}
+			// Принимаем распакованное сообщение за накопитель сообщения
+			ctx.message.assign(unpacked.begin(), unpacked.end());
+			// Сбрасываем признак сжатия сообщения после распаковки
+			ctx.compressed = false;
+		}
 		// Если сообщение собрано завершающим кадром
 		if(ctx.frame.fin)
 			// Сбрасываем код операции для следующего сообщения
@@ -584,7 +803,7 @@ string awh::proto::Websocket::accept(const string & key) const noexcept {
 		 */
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL, error.what());
+			log::debug("%s", __PRETTY_FUNCTION__, {key}, log::flag_t::CRITICAL, error.what());
 		/**
 		 * Если режим отладки не включён
 		 */
@@ -597,6 +816,73 @@ string awh::proto::Websocket::accept(const string & key) const noexcept {
 	}
 	// Выводим результат
 	return result;
+}
+/**
+ * @brief Метод включения расширения permessage-deflate (RFC 7692)
+ *
+ * @param enabled признак включения расширения
+ *
+ */
+void awh::proto::Websocket::permessageDeflate(const bool enabled) noexcept {
+	// Запоминаем признак включения расширения кодека
+	this->_permessage = enabled;
+}
+/**
+ * @brief Метод установки переиспользования контекста направления (RFC 7692)
+ *
+ * @param event    направление операции (ENCODE — кодирование, DECODE — декодирование)
+ * @param takeover признак переиспользования контекста направления
+ *
+ */
+void awh::proto::Websocket::takeover(const compressor::event_t event, const bool takeover) noexcept {
+	// Если направление кодирования — запоминаем признак в структуре кодирования
+	if(event == compressor::event_t::ENCODE)
+		// Запоминаем переиспользование контекста кодирования
+		this->_encode.takeover = takeover;
+	// Если направление декодирования — запоминаем признак в структуре декодирования
+	else if(event == compressor::event_t::DECODE)
+		// Запоминаем переиспользование контекста декодирования
+		this->_decode.takeover = takeover;
+	// Применяем переиспользование контекста к компрессору направления
+	this->_compressor.takeoverDeflate(event, takeover);
+}
+/**
+ * @brief Метод установки поддержки окна направления в предложении (RFC 7692)
+ *
+ * @param event   направление операции (ENCODE — клиент, DECODE — сервер)
+ * @param offered признак поддержки окна направления в предложении
+ *
+ */
+void awh::proto::Websocket::offerWindow(const compressor::event_t event, const bool offered) noexcept {
+	// Если направление клиента — запоминаем поддержку окна клиента в предложении
+	if(event == compressor::event_t::ENCODE)
+		// Запоминаем поддержку окна клиента в предложении
+		this->_encode.offerWindow = offered;
+	// Если направление сервера — запоминаем поддержку окна сервера в предложении
+	else if(event == compressor::event_t::DECODE)
+		// Запоминаем поддержку окна сервера в предложении
+		this->_decode.offerWindow = offered;
+}
+/**
+ * @brief Метод установки окна направления (RFC 7692)
+ *
+ * @param event      направление операции (ENCODE — кодирование, DECODE — декодирование)
+ * @param windowBits размер окна направления (0 — умолчание)
+ *
+ */
+void awh::proto::Websocket::windowBits(const compressor::event_t event, const uint16_t windowBits) noexcept {
+	// Если направление кодирования — запоминаем и применяем окно к компрессору
+	if(event == compressor::event_t::ENCODE){
+		// Запоминаем окно кодирования в допустимом диапазоне 9..15
+		this->_encode.windowBits = ((windowBits < 9) ? ((windowBits == 0) ? 0 : 9) : ((windowBits > 15) ? 15 : windowBits));
+		// Если окно кодирования задано — применяем его к компрессору
+		if(windowBits != 0)
+			// Устанавливаем размер окна DEFLATE компрессора
+			static_cast <void> (this->_compressor.wbitsDeflate(static_cast <int16_t> (this->_encode.windowBits)));
+	// Если направление декодирования — только запоминаем размер окна
+	} else if(event == compressor::event_t::DECODE)
+		// Запоминаем размер окна декодирования без сужения Block
+		this->_decode.windowBits = windowBits;
 }
 /**
  * @brief Метод получения текстового описания кода закрытия
@@ -740,10 +1026,64 @@ size_t awh::proto::Websocket::frameSize(const uint8_t * data, const size_t size)
 	return static_cast <size_t> (total);
 }
 /**
+ * @brief Метод сборки заголовка предложения permessage-deflate
+ *
+ * @return значение заголовка расширения
+ *
+ */
+string awh::proto::Websocket::offerDeflate() const noexcept {
+	// Значение заголовка предложения permessage-deflate
+	string result = "permessage-deflate";
+	// Если клиент не готов принимать takeover сервера — запрещаем его серверу
+	if(!this->_decode.takeover)
+		// Дописываем запрет контекста сервера в предложение расширения
+		result.append("; server_no_context_takeover");
+	// Если клиент не планирует takeover при кодировании — подсказываем серверу
+	if(!this->_encode.takeover)
+		// Дописываем запрет контекста клиента в предложение расширения
+		result.append("; client_no_context_takeover");
+	// Если клиент поддерживает параметр окна — добавляем его поддержку с подсказкой при заданном окне
+	if(this->_encode.offerWindow || (this->_encode.windowBits != 0)){
+		// Если окно кодирования задано явно — добавляем подсказку с его значением
+		if(this->_encode.windowBits != 0)
+			// Дописываем подсказку окна клиента со значением в предложение расширения
+			result.append(fmk::format("; client_max_window_bits=%u", static_cast <unsigned> (this->_encode.windowBits)));
+		// Иначе добавляем параметр поддержки окна клиента без значения
+		else
+			// Дописываем параметр поддержки окна клиента в предложение расширения
+			result.append("; client_max_window_bits");
+	}
+	// Если серверу предлагается предел окна — добавляем его значение
+	if(this->_decode.windowBits != 0)
+		// Дописываем предел окна сервера со значением в предложение расширения
+		result.append(fmk::format("; server_max_window_bits=%u", static_cast <unsigned> (this->_decode.windowBits)));
+	// Возвращаем значение заголовка предложения расширения
+	return result;
+}
+/**
+ * @brief Метод разбора заголовка расширения permessage-deflate
+ *
+ * @param header           значение заголовка расширения
+ * @param windowBits       разобранное окно сжатия (0 — не задано)
+ * @param noContextTakeover признак запрета переиспользования контекста
+ * @return                  признак согласованности расширения
+ *
+ */
+bool awh::proto::Websocket::parseDeflate(const string & header, uint16_t & serverWindowBits, bool & serverNoContextTakeover, uint16_t & clientWindowBits, bool & clientNoContextTakeover, bool & clientWindowOffered) const noexcept {
+	// Разбираем заголовок расширения общим помощником кодека
+	return ::__awh_parse_ext__(header, serverWindowBits, serverNoContextTakeover, clientWindowBits, clientNoContextTakeover, clientWindowOffered);
+}
+/**
  * @brief Конструктор
  *
  */
-awh::proto::Websocket::Websocket() noexcept : _crypto(nullptr) {}
+awh::proto::Websocket::Websocket() noexcept :
+ _permessage(false), _crypto(nullptr) {
+	// Устанавливаем переиспользование контекста компрессии по умолчанию выключенным
+	this->_compressor.takeoverDeflate(compressor::event_t::ENCODE, false);
+	// Устанавливаем переиспользование контекста декомпрессии по умолчанию выключенным
+	this->_compressor.takeoverDeflate(compressor::event_t::DECODE, false);
+}
 /**
  * @brief Деструктор
  *

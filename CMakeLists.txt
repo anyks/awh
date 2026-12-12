@@ -1516,6 +1516,7 @@ SET(SOURCE_FILES
     "${CMAKE_SOURCE_DIR}/src/cryptography/honey/frame.cpp"
     "${CMAKE_SOURCE_DIR}/src/cryptography/honey/tsa.cpp"
     "${CMAKE_SOURCE_DIR}/src/cryptography/honey/tpm.cpp"
+    "${CMAKE_SOURCE_DIR}/src/cryptography/honey/token.cpp"
     "${CMAKE_SOURCE_DIR}/src/unit/fs.cpp"
     "${CMAKE_SOURCE_DIR}/src/unit/dns.cpp"
     "${CMAKE_SOURCE_DIR}/src/unit/ntp.cpp"
@@ -1993,6 +1994,26 @@ if (${CMAKE_BUILD_SAMPLES})
     option(CMAKE_BUILD_WEBSOCKET_SERVER_APP_SAMPLE "Build WebSocket server app sample" ON)
     # Устанавливаем имя приложения работы с WebSocket клиентом
     SET(CLIENT_APP_WEBSOCKET_NAME client-websocket)
+    # Устанавливаем имена приложений работы с WebSocket по схемам авторизации
+    SET(CLIENT_APP_WEBSOCKET_BASIC_NAME client-websocket-basic)
+    SET(CLIENT_APP_WEBSOCKET_BEARER_NAME client-websocket-bearer)
+    SET(CLIENT_APP_WEBSOCKET_DIGEST_NAME client-websocket-digest)
+    SET(CLIENT_APP_WEBSOCKET_HMAC_NAME client-websocket-hmac)
+    SET(SERVER_APP_WEBSOCKET_BASIC_NAME server-websocket-basic)
+    SET(SERVER_APP_WEBSOCKET_BEARER_NAME server-websocket-bearer)
+    SET(SERVER_APP_WEBSOCKET_DIGEST_NAME server-websocket-digest)
+    SET(SERVER_APP_WEBSOCKET_HMAC_NAME server-websocket-hmac)
+    # Устанавливаем имена приложений работы с мультипротокольным WebSocket
+    SET(CLIENT_APP_WEBSOCKET_MULTI_NAME client-websocket-multi)
+    SET(SERVER_APP_WEBSOCKET_MULTI_NAME server-websocket-multi)
+    # Устанавливаем имя приложения работы с клиентским фасадом WebSocket к публичному потоку Binance
+    SET(CLIENT_APP_WEBSOCKET_BINANCE_NAME client-websocket-binance)
+    # Устанавливаем имена приложений работы с WebSocket поверх TLS с мультисертификатами и кластером
+    SET(SERVER_APP_WEBSOCKET_MULTICERT_NAME server-websocket-multicert)
+    SET(SERVER_APP_WEBSOCKET_CLUSTER_NAME server-websocket-cluster)
+    # Устанавливаем имена приложений работы с WebSocket и расширением permessage-deflate
+    SET(CLIENT_APP_WEBSOCKET_DEFLATE_NAME client-websocket-deflate)
+    SET(SERVER_APP_WEBSOCKET_DEFLATE_NAME server-websocket-deflate)
     # Указываем что нужно собрать приложение работы с WebSocket клиентом
     option(CMAKE_BUILD_WEBSOCKET_CLIENT_APP_SAMPLE "Build WebSocket client app sample" ON)
 
@@ -2177,6 +2198,11 @@ if (${CMAKE_BUILD_SAMPLES})
     SET(TOOL_APP_CRYPTOGRAPHY_NAME cryptography-tool)
     # Указываем что нужно собрать приложение инструмента командной строки honey
     option(CMAKE_BUILD_TOOL_CRYPTOGRAPHY_APP_SAMPLE "Build Honey tool app sample" ON)
+
+    # Устанавливаем имя приложения якоря срока жизни honey
+    SET(ANCHOR_APP_CRYPTOGRAPHY_NAME cryptography-anchor)
+    # Указываем что нужно собрать приложение якоря срока жизни honey
+    option(CMAKE_BUILD_ANCHOR_CRYPTOGRAPHY_APP_SAMPLE "Build Honey anchor app sample" ON)
 
     # Устанавливаем имя приложения работы с HTTP-авторизацией
     SET(AUTH_APP_PROTO_NAME proto-auth)
@@ -2679,9 +2705,25 @@ if (${CMAKE_BUILD_SAMPLES})
         # Выполняем создание приложения работы с SOCKS5 сервером
         add_sample(${SERVER_APP_SOCKS5_NAME} sample/server/socks5.cpp server)
         # Выполняем создание приложения работы с WebSocket сервером
-        add_sample(${SERVER_APP_WEBSOCKET_NAME} sample/server/websocket.cpp server)
+        add_sample(${SERVER_APP_WEBSOCKET_NAME} sample/server/websocket/websocket.cpp server)
         # Выполняем создание приложения работы с WebSocket клиентом
-        add_sample(${CLIENT_APP_WEBSOCKET_NAME} sample/client/websocket.cpp client)
+        add_sample(${CLIENT_APP_WEBSOCKET_NAME} sample/client/websocket/websocket.cpp client)
+        # Выполняем создание приложения работы с WebSocket и авторизацией по схемам
+        add_sample(${CLIENT_APP_WEBSOCKET_BASIC_NAME} sample/client/websocket/basic.cpp client)
+        add_sample(${CLIENT_APP_WEBSOCKET_BEARER_NAME} sample/client/websocket/bearer.cpp client)
+        add_sample(${CLIENT_APP_WEBSOCKET_DIGEST_NAME} sample/client/websocket/digest.cpp client)
+        add_sample(${CLIENT_APP_WEBSOCKET_HMAC_NAME} sample/client/websocket/hmac.cpp client)
+        add_sample(${SERVER_APP_WEBSOCKET_BASIC_NAME} sample/server/websocket/basic.cpp server)
+        add_sample(${SERVER_APP_WEBSOCKET_BEARER_NAME} sample/server/websocket/bearer.cpp server)
+        add_sample(${SERVER_APP_WEBSOCKET_DIGEST_NAME} sample/server/websocket/digest.cpp server)
+        add_sample(${SERVER_APP_WEBSOCKET_HMAC_NAME} sample/server/websocket/hmac.cpp server)
+        add_sample(${CLIENT_APP_WEBSOCKET_MULTI_NAME} sample/client/websocket/multi.cpp client)
+        add_sample(${SERVER_APP_WEBSOCKET_MULTI_NAME} sample/server/websocket/multi.cpp server)
+        add_sample(${CLIENT_APP_WEBSOCKET_BINANCE_NAME} sample/client/websocket/binance.cpp client)
+        add_sample(${SERVER_APP_WEBSOCKET_MULTICERT_NAME} sample/server/websocket/multicert.cpp server)
+        add_sample(${SERVER_APP_WEBSOCKET_CLUSTER_NAME} sample/server/websocket/cluster.cpp server)
+        add_sample(${CLIENT_APP_WEBSOCKET_DEFLATE_NAME} sample/client/websocket/deflate.cpp client)
+        add_sample(${SERVER_APP_WEBSOCKET_DEFLATE_NAME} sample/server/websocket/deflate.cpp server)
     # Если не нужно собирать семплы для работы с SOCKS5
     else()
         # Выводим сообщение о сборке семпла
@@ -3081,6 +3123,18 @@ if (${CMAKE_BUILD_SAMPLES})
         # Выводим сообщение о сборке семпла
         message(STATUS "Build sample Honey tool: No\n")
     endif (${CMAKE_BUILD_TOOL_CRYPTOGRAPHY_APP_SAMPLE})
+
+    # Если нужно собрать семплы якоря срока жизни honey
+    if (${CMAKE_BUILD_ANCHOR_CRYPTOGRAPHY_APP_SAMPLE})
+        # Выводим сообщение о сборке семпла
+        message(STATUS "Build sample Honey anchor: Yes\n")
+        # Выполняем создание приложения якоря срока жизни honey
+        add_sample(${ANCHOR_APP_CRYPTOGRAPHY_NAME} sample/cryptography/anchor.cpp cryptography)
+    # Если не нужно собирать семплы якоря срока жизни honey
+    else()
+        # Выводим сообщение о сборке семпла
+        message(STATUS "Build sample Honey anchor: No\n")
+    endif (${CMAKE_BUILD_ANCHOR_CRYPTOGRAPHY_APP_SAMPLE})
 
     # Если нужно собрать семплы для работы с HTTP-авторизацией
     if (${CMAKE_BUILD_AUTH_PROTO_APP_SAMPLE})
@@ -3939,6 +3993,23 @@ if (CMAKE_SHARED_BUILD_LIB)
                ${AWH_LIB_NAME}
                ${AWH_FLAGS}
             )
+
+            # Выполняем сборку приложений работы с WebSocket и авторизацией по схемам
+            target_link_libraries(${CLIENT_APP_WEBSOCKET_BASIC_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
+            target_link_libraries(${CLIENT_APP_WEBSOCKET_BEARER_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
+            target_link_libraries(${CLIENT_APP_WEBSOCKET_DIGEST_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
+            target_link_libraries(${CLIENT_APP_WEBSOCKET_HMAC_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
+            target_link_libraries(${SERVER_APP_WEBSOCKET_BASIC_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
+            target_link_libraries(${SERVER_APP_WEBSOCKET_BEARER_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
+            target_link_libraries(${SERVER_APP_WEBSOCKET_DIGEST_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
+            target_link_libraries(${SERVER_APP_WEBSOCKET_HMAC_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
+            target_link_libraries(${CLIENT_APP_WEBSOCKET_MULTI_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
+            target_link_libraries(${SERVER_APP_WEBSOCKET_MULTI_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
+            target_link_libraries(${CLIENT_APP_WEBSOCKET_BINANCE_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
+            target_link_libraries(${SERVER_APP_WEBSOCKET_MULTICERT_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
+            target_link_libraries(${SERVER_APP_WEBSOCKET_CLUSTER_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
+            target_link_libraries(${CLIENT_APP_WEBSOCKET_DEFLATE_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
+            target_link_libraries(${SERVER_APP_WEBSOCKET_DEFLATE_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
         endif (${CMAKE_BUILD_SOCKS5_APP_SAMPLE})
 
         # Если нужно собрать семплы для работы с юнитом HTTP-прокси
@@ -4311,6 +4382,16 @@ if (CMAKE_SHARED_BUILD_LIB)
                 ${AWH_FLAGS}
             )
         endif (${CMAKE_BUILD_TOOL_CRYPTOGRAPHY_APP_SAMPLE})
+
+        # Если нужно собрать семплы якоря срока жизни honey
+        if (${CMAKE_BUILD_ANCHOR_CRYPTOGRAPHY_APP_SAMPLE})
+            # Выполняем сборку приложения якоря срока жизни honey
+            target_link_libraries(
+                ${ANCHOR_APP_CRYPTOGRAPHY_NAME}
+                ${AWH_LIB_NAME}
+                ${AWH_FLAGS}
+            )
+        endif (${CMAKE_BUILD_ANCHOR_CRYPTOGRAPHY_APP_SAMPLE})
 
         # Если нужно собрать семплы для работы с HTTP-авторизацией
         if (${CMAKE_BUILD_AUTH_PROTO_APP_SAMPLE})
@@ -5319,6 +5400,23 @@ else (CMAKE_SHARED_BUILD_LIB)
                ${DEPEND_LIBRARY}
                ${AWH_FLAGS}
             )
+
+            # Выполняем сборку приложений работы с WebSocket и авторизацией по схемам
+            target_link_libraries(${CLIENT_APP_WEBSOCKET_BASIC_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
+            target_link_libraries(${CLIENT_APP_WEBSOCKET_BEARER_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
+            target_link_libraries(${CLIENT_APP_WEBSOCKET_DIGEST_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
+            target_link_libraries(${CLIENT_APP_WEBSOCKET_HMAC_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
+            target_link_libraries(${SERVER_APP_WEBSOCKET_BASIC_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
+            target_link_libraries(${SERVER_APP_WEBSOCKET_BEARER_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
+            target_link_libraries(${SERVER_APP_WEBSOCKET_DIGEST_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
+            target_link_libraries(${SERVER_APP_WEBSOCKET_HMAC_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
+            target_link_libraries(${CLIENT_APP_WEBSOCKET_MULTI_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
+            target_link_libraries(${SERVER_APP_WEBSOCKET_MULTI_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
+            target_link_libraries(${CLIENT_APP_WEBSOCKET_BINANCE_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
+            target_link_libraries(${SERVER_APP_WEBSOCKET_MULTICERT_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
+            target_link_libraries(${SERVER_APP_WEBSOCKET_CLUSTER_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
+            target_link_libraries(${CLIENT_APP_WEBSOCKET_DEFLATE_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
+            target_link_libraries(${SERVER_APP_WEBSOCKET_DEFLATE_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
         endif (${CMAKE_BUILD_SOCKS5_APP_SAMPLE})
 
         # Если нужно собрать семплы для работы с юнитом HTTP-прокси
@@ -5730,6 +5828,17 @@ else (CMAKE_SHARED_BUILD_LIB)
                 ${AWH_FLAGS}
             )
         endif (${CMAKE_BUILD_TOOL_CRYPTOGRAPHY_APP_SAMPLE})
+
+        # Если нужно собрать семплы якоря срока жизни honey
+        if (${CMAKE_BUILD_ANCHOR_CRYPTOGRAPHY_APP_SAMPLE})
+            # Выполняем сборку приложения якоря срока жизни honey
+            target_link_libraries(
+                ${ANCHOR_APP_CRYPTOGRAPHY_NAME}
+                ${AWH_LIB_NAME}
+                ${DEPEND_LIBRARY}
+                ${AWH_FLAGS}
+            )
+        endif (${CMAKE_BUILD_ANCHOR_CRYPTOGRAPHY_APP_SAMPLE})
 
         # Если нужно собрать семплы для работы с HTTP-авторизацией
         if (${CMAKE_BUILD_AUTH_PROTO_APP_SAMPLE})

@@ -46,6 +46,19 @@ void awh::server::Websocket::Http3::upgrade(const uint64_t sid, peer_t & peer) n
 	 * Выполняем перехват ошибок
 	 */
 	try {
+		// Если HTTP-авторизация не пройдена — вызываем авторизацию и завершаем поток
+		if(!this->authorize(peer)){
+			// Собираем заголовки вызова авторизации расширенного CONNECT
+			proto::http::headers_t headers;
+			// Устанавливаем псевдо-заголовок статуса вызова авторизации
+			headers.emplace(":status", "401");
+			// Устанавливаем заголовок вызова авторизации из сессии
+			headers.emplace("www-authenticate", peer.authorization.header());
+			// Отправляем заголовки вызова авторизации и завершаем поток
+			this->_parser.sendHeaders(sid, headers, true);
+			// Выходим из метода
+			return;
+		}
 		// Если запрос рукопожатия корректный
 		if(this->handshake(peer)){
 			// Собираем заголовки успешного ответа расширенного CONNECT
@@ -60,10 +73,37 @@ void awh::server::Websocket::Http3::upgrade(const uint64_t sid, peer_t & peer) n
 			if(!answer.protocol.empty())
 				// Устанавливаем выбранный подпротокол
 				headers.emplace("sec-websocket-protocol", answer.protocol);
+			// Если расширение permessage-deflate согласовано — устанавливаем его заголовок
+			if(answer.permessageDeflate){
+				// Значение заголовка согласованного расширения permessage-deflate
+				string agreed = "permessage-deflate";
+				// Если серверу запрещён takeover в согласованных параметрах — добавляем параметр
+				if(!answer.server.takeover)
+					// Дописываем запрет контекста сервера в согласованное расширение
+					agreed.append("; server_no_context_takeover");
+				// Если клиенту запрещён takeover в согласованных параметрах — добавляем параметр
+				if(!answer.client.takeover)
+					// Дописываем запрет контекста клиента в согласованное расширение
+					agreed.append("; client_no_context_takeover");
+				// Если окно сервера согласовано — добавляем его в расширение
+				if(answer.server.windowBits != 0)
+					// Дописываем окно сервера в согласованное расширение
+					agreed.append(fmk::format("; server_max_window_bits=%u", static_cast <unsigned> (answer.server.windowBits)));
+				// Если окно клиента согласовано — добавляем его в расширение
+				if(answer.client.windowBits != 0)
+					// Дописываем окно клиента в согласованное расширение
+					agreed.append(fmk::format("; client_max_window_bits=%u", static_cast <unsigned> (answer.client.windowBits)));
+				// Устанавливаем заголовок согласованного расширения permessage-deflate
+				headers.emplace("sec-websocket-extensions", agreed);
+			}
 			// Отправляем заголовки ответа потоку
 			this->_parser.sendHeaders(sid, headers, false);
 			// Ставим признак выполненного переключения потока
 			peer.upgraded = true;
+			// Включаем сжатие исходящих сообщений при согласованном расширении
+			peer.ctx.compressed = answer.permessageDeflate;
+			// Помечаем контекст сессии согласованным расширением
+			peer.ctx.negotiated = answer.permessageDeflate;
 		// Если запрос рукопожатия некорректный
 		} else {
 			// Собираем заголовки ответа отказа
@@ -304,6 +344,23 @@ bool awh::server::Websocket::Http3::provider(const uint64_t sid, const proto::ht
 			if(fmk::compare(proto::http::methodName(request), "CONNECT") && fmk::compare(request->protocol, "websocket"))
 				// Переключаем поток HTTP/3 на WebSocket
 				this->upgrade(sid, *peer);
+			// Если запрос — расширенный CONNECT с неподдерживаемым протоколом туннеля
+			else if(fmk::compare(proto::http::methodName(request), "CONNECT") && !request->protocol.empty()) {
+				// Собираем заголовки отказа реализации протокола туннеля
+				proto::http::headers_t headers;
+				// Устанавливаем псевдо-заголовок статуса отказа (RFC 9220 §3)
+				headers.emplace(":status", "501");
+				// Отправляем заголовки отказа и завершаем поток
+				this->_parser.sendHeaders(sid, headers, true);
+			// Если запрос не является расширенным CONNECT
+			} else {
+				// Собираем заголовки отказа некорректного запроса
+				proto::http::headers_t headers;
+				// Устанавливаем псевдо-заголовок статуса отказа
+				headers.emplace(":status", "400");
+				// Отправляем заголовки отказа и завершаем поток
+				this->_parser.sendHeaders(sid, headers, true);
+			}
 		}
 	/**
 	 * Если возникает ошибка
@@ -475,7 +532,7 @@ void awh::server::Websocket::Http3::stream(const uint64_t sid, const string & da
 		 */
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {sid, data.size(), fin}, log::flag_t::CRITICAL, error.what());
+			log::debug("%s", __PRETTY_FUNCTION__, {sid, data, fin}, log::flag_t::CRITICAL, error.what());
 		/**
 		 * Если режим отладки не включён
 		 */
@@ -602,6 +659,8 @@ awh::server::Websocket::Http3::Http3(websocket_t & server, const event::id_t eid
 	settings.enableConnectProtocol = true;
 	// Применяем параметры SETTINGS соединения
 	this->_parser.settings(settings);
+	// Переводим парсер в роль соединения, несущего WebSocket поверх расширенного CONNECT
+	this->_parser.proto(proto::http::proto_t::WEBSOCKET3);
 	// Подписываем парсер на открытие однонаправленных служебных потоков QUIC
 	this->_parser.on(proto::http::parser_http3_t::open_callback_t([this]() noexcept -> int64_t {
 		// Открываем однонаправленный поток приложения QUIC

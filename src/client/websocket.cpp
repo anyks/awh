@@ -38,7 +38,9 @@ using namespace std;
  * @brief Конструктор
  *
  */
-awh::client::Websocket::Peer::Peer() noexcept : wirefin(false), upgraded(false) {}
+awh::client::Websocket::Peer::Peer() noexcept :
+ wirefin(false), upgraded(false), challenged(false),
+ authorization(proto::http::auth_t::owner_t::CLIENT) {}
 
 /**
  * @brief Метод обработки изменения статуса события клиента
@@ -49,9 +51,9 @@ awh::client::Websocket::Peer::Peer() noexcept : wirefin(false), upgraded(false) 
  */
 void awh::client::Websocket::status(const uint8_t index, const event::status_t status) noexcept {
 	// Для транспорта QUIC используем штатную обработку базового клиента
-	if(this->_params.protocol == event::protocol_t::QUIC){
+	if((this->_params.protocol == event::protocol_t::QUIC) || (index != 0)){
 		// До запуска события инициируем подключение к серверу
-		if((status == event::status_t::LAUNCHED) && !this->client_t::connect()){
+		if((this->_params.protocol == event::protocol_t::QUIC) && (status == event::status_t::LAUNCHED) && !this->client_t::connect()){
 			// Если функция обратного вызова установлена
 			if(this->_callback.is("error"))
 				// Уведомляем потребителя об отказе подключения
@@ -73,7 +75,7 @@ void awh::client::Websocket::status(const uint8_t index, const event::status_t s
 			// Если событие клиента запущено
 			if(status == event::status_t::LAUNCHED){
 				// Подключаем клиента к серверу
-				if(this->_unit->client.connect(static_cast <event::id_t> (this->_id.eid)))
+				if(this->client_t::connect())
 					// Поднимаем событие соединения в работу
 					this->_unit->client.launch(this->_id.eid);
 			}
@@ -99,6 +101,13 @@ void awh::client::Websocket::connect(const event::id_t cid, const bool ok) noexc
 				// Уведомляем потребителя об отказе подключения
 				this->_callback.call <void (const uint16_t)> ("error", 0);
 			// Завершаем обработку
+			return;
+		}
+		// Если задан контекст безопасности TLS и рукопожатие ещё не завершено — ведём его базовой обработкой
+		if((this->_id.ctl > 0) && (this->_params.protocol != event::protocol_t::QUIC) && (this->_front == nullptr) && !this->_handshaked){
+			// Передаём подключение базовому клиенту для запуска рукопожатия TLS
+			this->client_t::connect(cid, ok);
+			// Завершаем обработку до завершения рукопожатия
 			return;
 		}
 		// Если транспорт SCTP — кадры идут напрямую без рукопожатия HTTP
@@ -217,8 +226,12 @@ void awh::client::Websocket::read([[maybe_unused]] const event::id_t cid, const 
 	 * Выполняем перехват ошибок
 	 */
 	try {
+		// Если задан контекст безопасности TLS — октеты принадлежат транспорту, расшифрование ведёт база
+		if((this->_id.ctl > 0) && (this->_params.protocol != event::protocol_t::QUIC))
+			// Расшифровываем октеты средствами базового клиента
+			this->client_t::read(cid, buffer, size);
 		// Если протокольный фронт создан
-		if(this->_front != nullptr)
+		else if(this->_front != nullptr)
 			// Передаём входящие октеты протокольному фронту
 			this->_front->read(buffer, size);
 	/**
@@ -278,6 +291,136 @@ void awh::client::Websocket::stream([[maybe_unused]] const event::id_t cid, cons
 	}
 }
 /**
+ * @brief Метод обработки изменения состояния TLS
+ *
+ * @details Базовый клиент при TLS не зовёт потребительский connect до рукопожатия,
+ *          а по его завершении транслирует connect(true). Здесь фасад сам создаёт
+ *          фронт соединения и начинает обмен по протоколу.
+ *
+ * @param id    идентификатор TLS
+ * @param state состояние TLS
+ *
+ */
+void awh::client::Websocket::stateTLS([[maybe_unused]] const tls::coder::id_t id, const tls::coder::state_t state) noexcept {
+	// Если рукопожатие TLS успешно завершено
+	if(state == tls::coder::state_t::HANDSHAKED){
+		// Запоминаем завершение рукопожатия TLS
+		this->_handshaked = true;
+		// Подключаемся к серверу штатным путём поверх готового TLS
+		this->connect(static_cast <event::id_t> (this->_id.eid), true);
+	}
+	// Иначе передаём состояние TLS базовому клиенту
+	else
+		// Обрабатываем состояние TLS средствами базового фасада
+		client_t::stateTLS(id, state);
+}
+/**
+ * @brief Метод обработки события шифрования и дешифрования TLS
+ *
+ * @details События шифрования обрабатывает базовый клиент (его residue-очередь),
+ *          а расшифрованные октеты после завершения рукопожатия уходят напрямую
+ *          протокольному фронту минуя потребительский read.
+ *
+ * @param id     идентификатор TLS
+ * @param event  тип события TLS
+ * @param buffer буфер данных события TLS
+ * @param size   размер данных события TLS
+ *
+ */
+void awh::client::Websocket::processTLS(const tls::coder::id_t id, const tls::coder::event_t event, const uint8_t * buffer, const size_t size) noexcept {
+	// Если пришло расшифрование после завершения рукопожатия и фронт создан
+	if((event == tls::coder::event_t::DECRYPTION) && this->_handshaked && (this->_front != nullptr)){
+		/**
+		 * Выполняем перехват ошибок
+		 */
+		try {
+			// Передаём расшифрованные октеты протокольному фронту
+			this->_front->read(buffer, size);
+		/**
+		 * Если возникает ошибка
+		 */
+		} catch(const exception & error) {
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("%s", __PRETTY_FUNCTION__, {id, static_cast <uint16_t> (event), buffer, size}, log::flag_t::CRITICAL, error.what());
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем ошибку в лог
+				log::print("%s", log::flag_t::CRITICAL, error.what());
+			#endif
+		}
+		// Дальше событие не обрабатываем — октеты уже у фронта
+		return;
+	}
+	// Иначе обрабатываем событие средствами базового фасада
+	client_t::processTLS(id, event, buffer, size);
+}
+/**
+ * @brief Метод установки секретного ключа подписи HMAC
+ *
+ * @param key секретный ключ подписи
+ *
+ */
+void awh::client::Websocket::key(string_view key) noexcept {
+	// Запоминаем секретный ключ подписи HMAC
+	this->_key = string(key);
+}
+/**
+ * @brief Метод установки идентификатора ключа подписи HMAC
+ *
+ * @param keyId идентификатор ключа подписи
+ *
+ */
+void awh::client::Websocket::keyId(string_view keyId) noexcept {
+	// Запоминаем идентификатор ключа подписи HMAC
+	this->_keyId = string(keyId);
+}
+/**
+ * @brief Метод установки логина пользователя для BASIC и DIGEST
+ *
+ * @param user логин пользователя
+ *
+ */
+void awh::client::Websocket::user(string_view user) noexcept {
+	// Запоминаем логин пользователя для BASIC и DIGEST
+	this->_user = string(user);
+}
+/**
+ * @brief Метод установки пароля пользователя для BASIC и DIGEST
+ *
+ * @param pass пароль пользователя
+ *
+ */
+void awh::client::Websocket::pass(string_view pass) noexcept {
+	// Запоминаем пароль пользователя для BASIC и DIGEST
+	this->_pass = string(pass);
+}
+/**
+ * @brief Метод установки метки подписи HMAC
+ *
+ * @param label метка подписи
+ *
+ */
+void awh::client::Websocket::label(string_view label) noexcept {
+	// Запоминаем метку подписи HMAC
+	this->_label = string(label);
+}
+/**
+ * @brief Метод установки токена доступа для BEARER
+ *
+ * @param token токен доступа
+ *
+ */
+void awh::client::Websocket::token(string_view token) noexcept {
+	// Запоминаем токен доступа для BEARER
+	this->_token = string(token);
+}
+/**
  * @brief Метод установки пути цели запроса
  *
  * @param path путь цели запроса переключения протокола
@@ -288,6 +431,23 @@ void awh::client::Websocket::path(string_view path) noexcept {
 	this->_path = string(path);
 }
 /**
+ * @brief Метод установки переиспользования контекста направления (RFC 7692)
+ *
+ * @param event    направление обработки данных
+ * @param takeover признак переиспользования контекста направления
+ *
+ */
+void awh::client::Websocket::takeover(const compressor::event_t event, const bool takeover) noexcept {
+	// Если направление кодирования — запоминаем признак переиспользования контекста
+	if(event == compressor::event_t::ENCODE)
+		// Запоминаем переиспользование контекста кодирования фасада
+		this->_encode.takeover = takeover;
+	// Если направление декодирования — запоминаем признак переиспользования контекста
+	else if(event == compressor::event_t::DECODE)
+		// Запоминаем переиспользование контекста декодирования фасада
+		this->_decode.takeover = takeover;
+}
+/**
  * @brief Метод установки функций обратного вызова
  *
  * @param callback функции обратного вызова
@@ -296,6 +456,50 @@ void awh::client::Websocket::path(string_view path) noexcept {
 void awh::client::Websocket::callback(const callback_t & callback) noexcept {
 	// Запоминаем функции обратного вызова потребителя
 	this->_callback = callback;
+}
+/**
+ * @brief Метод установки поддержки окна направления в предложении (RFC 7692)
+ *
+ * @param event   направление обработки данных
+ * @param offered признак поддержки параметра max_window_bits направления в предложении
+ *
+ */
+void awh::client::Websocket::offerWindow(const compressor::event_t event, const bool offered) noexcept {
+	// Если направление кодирования — запоминаем поддержку окна кодирования в предложении
+	if(event == compressor::event_t::ENCODE)
+		// Запоминаем поддержку окна кодирования в предложении фасада
+		this->_encode.offerWindow = offered;
+	// Если направление декодирования — запоминаем поддержку окна декодирования в предложении
+	else if(event == compressor::event_t::DECODE)
+		// Запоминаем поддержку окна декодирования в предложении фасада
+		this->_decode.offerWindow = offered;
+}
+/**
+ * @brief Метод установки окна направления permessage-deflate (RFC 7692)
+ *
+ * @param event      направление обработки данных
+ * @param windowBits размер окна направления (0 — умолчание)
+ *
+ */
+void awh::client::Websocket::windowBits(const compressor::event_t event, const uint16_t windowBits) noexcept {
+	// Если направление кодирования — запоминаем размер окна кодирования
+	if(event == compressor::event_t::ENCODE)
+		// Запоминаем размер окна кодирования permessage-deflate
+		this->_encode.windowBits = windowBits;
+	// Если направление декодирования — запоминаем размер окна декодирования
+	else if(event == compressor::event_t::DECODE)
+		// Запоминаем размер окна декодирования permessage-deflate
+		this->_decode.windowBits = windowBits;
+}
+/**
+ * @brief Метод включения расширения permessage-deflate (RFC 7692)
+ *
+ * @param enabled признак включения расширения
+ *
+ */
+void awh::client::Websocket::permessageDeflate(const bool enabled) noexcept {
+	// Запоминаем признак готовности к расширению permessage-deflate
+	this->_permessage = enabled;
 }
 /**
  * @brief Метод установки предлагаемых подпротоколов
@@ -316,6 +520,19 @@ void awh::client::Websocket::subprotocols(const vector <string> & subprotocols) 
 void awh::client::Websocket::version(const proto::http::version_t version) noexcept {
 	// Запоминаем версию HTTP транспорта фасада
 	this->_version = version;
+}
+/**
+ * @brief Метод установки схемы HTTP-авторизации переключения протокола
+ *
+ * @param type схема авторизации (NONE отключает отправку учётных данных)
+ * @param hash алгоритм хэширования для DIGEST и HMAC
+ *
+ */
+void awh::client::Websocket::scheme(const proto::http::auth_t::type_t type, const proto::http::auth_t::hash_t hash) noexcept {
+	// Запоминаем алгоритм хэширования HTTP-авторизации
+	this->_hash = hash;
+	// Запоминаем схему HTTP-авторизации переключения протокола
+	this->_scheme = type;
 }
 /**
  * @brief Метод закрытия соединения кадром закрытия
@@ -399,7 +616,7 @@ void awh::client::Websocket::close(const uint64_t sid, const uint64_t code, stri
  * @return       результат отправки сообщения
  *
  */
-bool awh::client::Websocket::send(const void * buffer, const size_t size, const bool text) noexcept {
+bool awh::client::Websocket::sendMessage(const void * buffer, const size_t size, const bool text) noexcept {
 	// Результат работы функции
 	bool result = false;
 	/**
@@ -478,7 +695,12 @@ bool awh::client::Websocket::sendMessage(const uint64_t sid, const void * buffer
  *
  */
 awh::client::Websocket::Websocket() noexcept :
- _version(proto::http::version_t::HTTP1_1), _path("/") {}
+ _handshaked(false), _permessage(false),
+ _version(proto::http::version_t::HTTP1_1),
+ _hash(proto::http::auth_t::hash_t::NONE),
+ _scheme(proto::http::auth_t::type_t::NONE),
+ _key{""}, _keyId{""}, _path{"/"}, _user{""},
+ _pass{""}, _token{""}, _label{""} {}
 /**
  * @brief Конструктор с контекстом безопасности TLS
  *
@@ -486,7 +708,26 @@ awh::client::Websocket::Websocket() noexcept :
  *
  */
 awh::client::Websocket::Websocket(const tls::coder::id_t ctl) noexcept :
- client_t(ctl), _version(proto::http::version_t::HTTP1_1), _path("/") {}
+ client_t(ctl), _handshaked(false), _permessage(false),
+ _version(proto::http::version_t::HTTP1_1),
+ _hash(proto::http::auth_t::hash_t::NONE),
+ _scheme(proto::http::auth_t::type_t::NONE),
+ _key{""}, _keyId{""}, _path{"/"}, _user{""},
+ _pass{""}, _token{""}, _label{""} {}
+/**
+ * @brief Конструктор с контекстом безопасности TLS и DNS-резолвером
+ *
+ * @param ctl идентификатор шаблона контекста безопасности TLS
+ * @param dns объект DNS-резолвера
+ *
+ */
+awh::client::Websocket::Websocket(const tls::coder::id_t ctl, unit::dns_t * dns) noexcept :
+ client_t(ctl, dns), _handshaked(false), _permessage(false),
+ _version(proto::http::version_t::HTTP1_1),
+ _hash(proto::http::auth_t::hash_t::NONE),
+ _scheme(proto::http::auth_t::type_t::NONE),
+ _key{""}, _keyId{""}, _path{"/"}, _user{""},
+ _pass{""}, _token{""}, _label{""} {}
 /**
  * @brief Деструктор
  *

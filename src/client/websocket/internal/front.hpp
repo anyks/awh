@@ -74,6 +74,14 @@ namespace awh {
 				peer_t * state(const uint64_t sid) noexcept;
 			protected:
 				/**
+				 * @brief Метод подготовки учётных данных сессии
+				 *
+				 * @param peer состояние сессии
+				 *
+				 */
+				void prepare(peer_t & peer) noexcept;
+			protected:
+				/**
 				 * @brief Метод проверки ответа сервера на запрос рукопожатия
 				 *
 				 * @param peer состояние сессии
@@ -91,6 +99,14 @@ namespace awh {
 				 */
 				bool dispatch(const uint64_t sid, peer_t & peer) noexcept;
 			protected:
+				/**
+				 * @brief Метод формирования заголовков авторизации сессии
+				 *
+				 * @param peer состояние сессии
+				 * @return     заголовки авторизации запроса
+				 *
+				 */
+				vector <pair <string, string>> credentials(peer_t & peer) noexcept;
 				/**
 				 * @brief Метод сборки полезной нагрузки кадра закрытия
 				 *
@@ -309,6 +325,15 @@ namespace awh {
 				proto::http::parser_http2_t _parser;
 			private:
 				/**
+				 * @brief Метод отправки запроса расширенного CONNECT сессии
+				 *
+				 * @param peer состояние сессии
+				 * @return     результат отправки запроса
+				 *
+				 */
+				bool sendPeer(peer_t & peer) noexcept;
+			private:
+				/**
 				 * @brief Метод отправки исходящих кадров HTTP/2 в сеть
 				 *
 				 * @param frame буфер исходящих кадров
@@ -440,6 +465,15 @@ namespace awh {
 			private:
 				// Парсер HTTP/3 соединения в роли клиента
 				proto::http::parser_http3_t _parser;
+			private:
+				/**
+				 * @brief Метод отправки запроса расширенного CONNECT сессии
+				 *
+				 * @param peer состояние сессии
+				 * @return     результат отправки запроса
+				 *
+				 */
+				bool sendPeer(peer_t & peer) noexcept;
 			private:
 				/**
 				 * @brief Метод обработки закрытия потока HTTP/3

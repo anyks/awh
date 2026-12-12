@@ -66,7 +66,7 @@ namespace awh {
 		 * @brief Пространство имён протокола Websocket
 		 *
 		 * \~english
-		 * @brief Пространство имён протокола Websocket
+		 * @brief Namespace of the Websocket protocol
 		 *
 		 * \~
 		 */
@@ -151,7 +151,7 @@ namespace awh {
 					 *
 					 * \~
 					 */
-					bool parse(const void * buffer, const size_t size, ctx_t & ctx) noexcept;
+					bool parse(const void * buffer, const size_t size, ctx_t & ctx) noexcept override;
 					/**
 					 * \~russian
 					 * @brief Метод извлечения буфера кадра
@@ -171,7 +171,7 @@ namespace awh {
 					 *
 					 * \~
 					 */
-					bool buffer(uint8_t ** buffer, size_t & size, ctx_t & ctx) const noexcept;
+					bool buffer(uint8_t ** buffer, size_t & size, ctx_t & ctx) const noexcept override;
 				public:
 					/**
 					 * \~russian
@@ -192,7 +192,7 @@ namespace awh {
 					 *
 					 * \~
 					 */
-					virtual ~Server() noexcept;
+					virtual ~Server() noexcept override;
 			} server_t;
 		};
 	};

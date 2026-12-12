@@ -74,6 +74,14 @@ namespace awh {
 				peer_t * state(const uint64_t sid) noexcept;
 			protected:
 				/**
+				 * @brief Метод проверки HTTP-авторизации переключения протокола
+				 *
+				 * @param peer состояние сессии
+				 * @return     результат проверки учётных данных
+				 *
+				 */
+				bool authorize(peer_t & peer) noexcept;
+				/**
 				 * @brief Метод проверки запроса рукопожатия WebSocket
 				 *
 				 * @param peer состояние сессии
@@ -226,6 +234,16 @@ namespace awh {
 				 */
 				bool upgrade(peer_t & peer) noexcept;
 			private:
+				/**
+				 * @brief Метод обработки провайдера запроса переключения протокола
+				 *
+				 * @param sid       идентификатор сообщения парсера
+				 * @param provider  провайдер разобранного запроса
+				 * @param endStream признак завершения сообщения
+				 * @return          результат обработки провайдера
+				 *
+				 */
+				bool provider(const uint32_t sid, const proto::http::provider_t * provider, const bool endStream) noexcept;
 				/**
 				 * @brief Метод обработки фазы разбора запроса переключения протокола
 				 *

@@ -35,6 +35,102 @@
 using namespace std;
 
 /**
+ * @brief Метод отправки запроса расширенного CONNECT сессии
+ *
+ * @param peer состояние сессии
+ * @return     результат отправки запроса
+ *
+ */
+bool awh::client::Websocket::Http3::sendPeer(peer_t & peer) noexcept {
+	// Результат работы функции
+	bool result = false;
+	/**
+	 * Выполняем перехват ошибок
+	 */
+	try {
+		// Вырабатываем параметры запроса рукопожатия кодеком клиента
+		peer.handshake = peer.codec.request(this->_client._subprotocols, vector <string> ());
+		// Поля заголовков расширенного CONNECT RFC 9220
+		vector <proto::http::h3::qpack::field_t> fields;
+		// Идентификатор события соединения клиента
+		const event::id_t eid = static_cast <event::id_t> (this->_client._id.eid);
+		// Полномочия цели запроса из адреса соединения
+		const string authority = fmk::format("%s:%u", this->_client._unit->client.getTarget(eid).c_str(), this->_client._unit->client.getTargetPort(eid));
+		// Дописываем псевдо-заголовок метода CONNECT
+		fields.emplace_back(":method", "CONNECT");
+		// Дописываем псевдо-заголовок полномочий цели
+		fields.emplace_back(":authority", authority);
+		// Дописываем псевдо-заголовок протокола туннеля
+		fields.emplace_back(":protocol", "websocket");
+		// Дописываем псевдо-заголовок схемы цели: https для защищённого соединения, http для открытого
+		fields.emplace_back(":scheme", (this->_client._id.ctl > 0) ? "https" : "http");
+		// Дописываем псевдо-заголовок пути цели
+		fields.emplace_back(":path", this->_client._path);
+		// Дописываем ключ запроса рукопожатия
+		fields.emplace_back("sec-websocket-key", peer.handshake.key);
+		// Дописываем версию протокола WebSocket
+		fields.emplace_back("sec-websocket-version", ::to_string(peer.handshake.version));
+		// Если подпротоколы предложены
+		if(!peer.handshake.subprotocols.empty()){
+			// Перечисление предложенных подпротоколов
+			string offered = "";
+			/**
+			 * Перечисляем предложенные подпротоколы через запятую
+			 */
+			for(size_t item = 0; (item < peer.handshake.subprotocols.size()); item++){
+				// Разделяем подпротоколы запятой с пробелом
+				if(item > 0)
+					// Дописываем разделитель перечисления
+					offered.append(", ");
+				// Дописываем очередной предложенный подпротокол
+				offered.append(peer.handshake.subprotocols[item]);
+			}
+			// Дописываем заголовок предложенных подпротоколов
+			fields.emplace_back("sec-websocket-protocol", offered);
+		}
+		/**
+		 * @brief Если кодек готов к permessage-deflate — добавляем поле расширения в запрос
+		 *
+		 * @note Отправляем клиентские SETTINGS соединения
+		 *
+		 */
+		if(this->_client._permessage)
+			// Дописываем поле предложенного расширения permessage-deflate
+			fields.emplace_back("sec-websocket-extensions", peer.codec.offerDeflate());
+		// Отправляем SETTINGS соединения перед заголовками
+		this->_parser.sendSettings();
+		/**
+		 * Перебираем заголовки авторизации для дописывания в запрос
+		 */
+		for(auto & header : this->credentials(peer))
+			// Дописываем очередной заголовок авторизации в запрос
+			fields.emplace_back(header.first, header.second);
+		// Отправляем HEADERS расширенного CONNECT без завершения потока
+		this->_parser.sendHeaders(this->_sid, fields, false);
+		// Сообщаем об успешном начале обмена
+		result = true;
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+	// Выводим результат
+	return result;
+}
+/**
  * @brief Метод обработки закрытия потока HTTP/3
  *
  * @param sid идентификатор потока QUIC
@@ -203,8 +299,34 @@ bool awh::client::Websocket::Http3::provider(const uint64_t sid, const proto::ht
 		if((result = ((peer != nullptr) && (provider != nullptr) && (provider->direct == proto::http::direct_t::RESPONSE)))){
 			// Код состояния ответа расширенного CONNECT
 			const uint16_t code = static_cast <const proto::http::response_t *> (provider)->code;
+			// Если сервер вызвал авторизацию и повтор ещё не выполнялся
+			if((code == 401) && !peer->challenged && peer->fields.has("www-authenticate")){
+				// Помечаем сессию повторной отправкой после вызова авторизации
+				peer->challenged = true;
+				// Разбираем вызов авторизации сервера
+				peer->authorization.parse(peer->fields.at("www-authenticate"));
+				// Завершаем отказавший поток пустым DATA с признаком конца
+				this->_parser.sendData(sid, nullptr, 0, true);
+				// Запоминаем вызов авторизации для повторного разбора новым потоком
+				const string challenge = peer->fields.at("www-authenticate");
+				// Открываем двунаправленный поток повторного запроса QUIC
+				this->_sid = this->_client.open(false);
+				// Если поток повторного запроса открыть не удалось
+				if(this->_sid == proto::quic::connection_t::INVALID_STREAM)
+					// Выходим из метода — повторный запрос невозможен
+					return result;
+				// Открываем состояние сессии повторного потока
+				peer_t & retried = this->open(this->_sid, proto::websocket_t::framing_t::STREAM);
+				// Готовим учётные данные авторизации повторной сессии
+				this->prepare(retried);
+				// Переносим в новый поток признак повторной отправки после вызова
+				retried.challenged = true;
+				// Разбираем вызов авторизации повторной сессией
+				retried.authorization.parse(challenge);
+				// Отправляем повторный запрос учётных данных новым потоком
+				this->sendPeer(retried);
 			// Если сервер ответил успехом и ключ ответа сошёлся
-			if((code >= 200) && (code < 300) && this->answer(*peer)){
+			} else if((code >= 200) && (code < 300) && this->answer(* peer)) {
 				// Ставим признак выполненного переключения потока
 				peer->upgraded = true;
 				// Если функция обратного вызова установлена
@@ -309,52 +431,10 @@ bool awh::client::Websocket::Http3::start() noexcept {
 			return result;
 		// Открываем состояние сессии потока запроса потоковым кадрированием DATA
 		peer_t & peer = this->open(this->_sid, proto::websocket_t::framing_t::STREAM);
-		// Вырабатываем параметры запроса рукопожатия кодеком клиента
-		peer.handshake = peer.codec.request(this->_client._subprotocols, vector <string> ());
-		// Поля заголовков расширенного CONNECT RFC 9220
-		vector <proto::http::h3::qpack::field_t> fields;
-		// Идентификатор события соединения клиента
-		const event::id_t eid = static_cast <event::id_t> (this->_client._id.eid);
-		// Полномочия цели запроса из адреса соединения
-		const string authority = fmk::format("%s:%u", this->_client._unit->client.getTarget(eid).c_str(), this->_client._unit->client.getTargetPort(eid));
-		// Дописываем псевдо-заголовок метода CONNECT
-		fields.emplace_back(":method", "CONNECT");
-		// Дописываем псевдо-заголовок полномочий цели
-		fields.emplace_back(":authority", authority);
-		// Дописываем псевдо-заголовок протокола туннеля
-		fields.emplace_back(":protocol", "websocket");
-		// Дописываем псевдо-заголовок схемы цели
-		fields.emplace_back(":scheme", "http");
-		// Дописываем псевдо-заголовок пути цели
-		fields.emplace_back(":path", this->_client._path);
-		// Дописываем ключ запроса рукопожатия
-		fields.emplace_back("sec-websocket-key", peer.handshake.key);
-		// Дописываем версию протокола WebSocket
-		fields.emplace_back("sec-websocket-version", ::to_string(peer.handshake.version));
-		// Если подпротоколы предложены
-		if(!peer.handshake.subprotocols.empty()){
-			// Перечисление предложенных подпротоколов
-			string offered = "";
-			/**
-			 * Перечисляем предложенные подпротоколы через запятую
-			 */
-			for(size_t item = 0; (item < peer.handshake.subprotocols.size()); item++){
-				// Разделяем подпротоколы запятой с пробелом
-				if(item > 0)
-					// Дописываем разделитель перечисления
-					offered.append(", ");
-				// Дописываем очередной предложенный подпротокол
-				offered.append(peer.handshake.subprotocols[item]);
-			}
-			// Дописываем заголовок предложенных подпротоколов
-			fields.emplace_back("sec-websocket-protocol", offered);
-		}
-		// Отправляем клиентские SETTINGS соединения
-		this->_parser.sendSettings();
-		// Отправляем HEADERS расширенного CONNECT без завершения потока
-		this->_parser.sendHeaders(this->_sid, fields, false);
-		// Сообщаем об успешном начале обмена
-		result = true;
+		// Готовим учётные данные авторизации сессии
+		this->prepare(peer);
+		// Отправляем запрос расширенного CONNECT сессии
+		result = this->sendPeer(peer);
 	/**
 	 * Если возникает ошибка
 	 */
@@ -604,6 +684,8 @@ awh::client::Websocket::Http3::Http3(websocket_t & client) noexcept :
 	settings.enableConnectProtocol = true;
 	// Применяем параметры SETTINGS соединения
 	this->_parser.settings(settings);
+	// Переводим парсер в роль соединения, несущего WebSocket поверх расширенного CONNECT
+	this->_parser.proto(proto::http::proto_t::WEBSOCKET3);
 	// Подписываем парсер на открытие однонаправленных служебных потоков QUIC
 	this->_parser.on(proto::http::parser_http3_t::open_callback_t([this]() noexcept -> int64_t {
 		// Открываем однонаправленный поток приложения QUIC
@@ -617,32 +699,32 @@ awh::client::Websocket::Http3::Http3(websocket_t & client) noexcept :
 	}));
 	// Подписываем парсер на готовность потока к отправке
 	this->_parser.on(proto::http::parser_http3_t::writable_callback_t([this](const uint64_t sid, const size_t room) noexcept {
-		// Выполняем обработку готовности потока к отправке
+		// Досылаем очередь потока по готовности транспорта
 		this->writable(sid, room);
 	}));
 	// Подписываем парсер на закрытие потока
 	this->_parser.on(proto::http::parser_http3_t::close_callback_t([this](const uint64_t sid, const proto::http::parser_http3_t::error_t error) noexcept {
-		// Выполняем обработку закрытия потока HTTP/3
+		// Освобождаем состояние закрытого потока
 		this->closed(sid, error);
 	}));
 	// Подписываем парсер на отправку исходящих кадров потока в транспорт QUIC
 	this->_parser.on(proto::http::parser_http3_t::write_callback_t([this](const uint64_t sid, const void * buffer, const size_t size, const bool fin) noexcept {
-		// Выполняем отправку исходящих кадров HTTP/3 потока в транспорт QUIC
+		// Выдаём исходящие кадры транспорту QUIC
 		this->write(sid, buffer, size, fin);
 	}));
 	// Подписываем парсер на данные DATA потока
 	this->_parser.on(proto::http::parser_http3_t::data_callback_t([this](const uint64_t sid, const void * buffer, const size_t size, const bool endStream) noexcept -> bool {
-		// Выполняем обработку данных потока HTTP/3
+		// Разбираем кадры WebSocket из полезной нагрузки DATA
 		return this->data(sid, buffer, size, endStream);
 	}));
 	// Подписываем парсер на провайдер ответа потока
 	this->_parser.on(proto::http::parser_http3_t::provider_callback_t([this](const uint64_t sid, const awh::proto::http::provider_t * provider, const bool endStream) noexcept -> bool {
-		// Выполняем обработку провайдера ответа потока HTTP/3
+		// Проверяем успешный ответ расширенного CONNECT
 		return this->provider(sid, provider, endStream);
 	}));
 	// Подписываем парсер на заголовки ответа потока
 	this->_parser.on(proto::http::parser_http3_t::header_callback_t([this](const uint64_t sid, const string_view name, const string_view value, const awh::proto::http::parser_t::part_t part) noexcept -> bool {
-		// Выполняем обработку заголовка ответа потока HTTP/3
+		// Собираем заголовки ответа сервера на запрос переключения
 		return this->header(sid, name, value, part);
 	}));
 }

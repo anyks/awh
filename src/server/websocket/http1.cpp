@@ -49,7 +49,27 @@ bool awh::server::Websocket::Http1::upgrade(peer_t & peer) noexcept {
 	 */
 	try {
 		// Проверяем наличие заголовка переключения протокола
-		const bool upgradeToken = peer.fields.has("upgrade") && fmk::compare(peer.fields.at("upgrade"), "websocket");
+		const bool upgradeToken = (
+			peer.fields.has("upgrade") &&
+			fmk::compare(peer.fields.at("upgrade"), "websocket")
+		);
+		// Если HTTP-авторизация не пройдена — вызываем авторизацию и закрываем соединение
+		if(!this->authorize(peer)){
+			// Собираем ответ вызова авторизации переключения протокола
+			string response = "HTTP/1.1 401 Unauthorized\r\n";
+			// Добавляем заголовок вызова авторизации из сессии
+			response.append(fmk::format("WWW-Authenticate: %s\r\n", peer.authorization.header().c_str()));
+			// Завершаем шапку ответа пустой строкой
+			response.append("Content-Length: 0\r\n\r\n");
+			// Отправляем ответ вызова авторизации соединению
+			this->_server.server_t::send(this->_eid, reinterpret_cast <const uint8_t *> (response.data()), response.size());
+			// Сбрасываем парсер HTTP для повторного запроса авторизации на этом соединении
+			this->_parser.reset();
+			// Очищаем заголовки первого запроса перед повторным разбором
+			peer.fields.clear();
+			// Выходим из метода: клиент повторит запрос на этом соединении
+			return result;
+		}
 		// Если запрос рукопожатия корректный
 		if(upgradeToken && this->handshake(peer)){
 			// Формируем параметры ответа сервера
@@ -60,10 +80,37 @@ bool awh::server::Websocket::Http1::upgrade(peer_t & peer) noexcept {
 			if(!answer.protocol.empty())
 				// Добавляем заголовок выбранного подпротокола
 				response.append(fmk::format("Sec-WebSocket-Protocol: %s\r\n", answer.protocol.c_str()));
+			// Если расширение permessage-deflate согласовано — добавляем его заголовок
+			if(answer.permessageDeflate){
+				// Значение заголовка согласованного расширения permessage-deflate
+				string agreed = "permessage-deflate";
+				// Если серверу запрещён takeover в согласованных параметрах — добавляем параметр
+				if(!answer.server.takeover)
+					// Дописываем запрет контекста сервера в согласованное расширение
+					agreed.append("; server_no_context_takeover");
+				// Если клиенту запрещён takeover в согласованных параметрах — добавляем параметр
+				if(!answer.client.takeover)
+					// Дописываем запрет контекста клиента в согласованное расширение
+					agreed.append("; client_no_context_takeover");
+				// Если окно сервера согласовано — добавляем его в расширение
+				if(answer.server.windowBits != 0)
+					// Дописываем окно сервера в согласованное расширение
+					agreed.append(fmk::format("; server_max_window_bits=%u", static_cast <unsigned> (answer.server.windowBits)));
+				// Если окно клиента согласовано — добавляем его в расширение
+				if(answer.client.windowBits != 0)
+					// Дописываем окно клиента в согласованное расширение
+					agreed.append(fmk::format("; client_max_window_bits=%u", static_cast <unsigned> (answer.client.windowBits)));
+				// Добавляем заголовок согласованного расширения permessage-deflate
+				response.append(fmk::format("Sec-WebSocket-Extensions: %s\r\n", agreed.c_str()));
+			}
 			// Завершаем шапку ответа пустой строкой
 			response.append("\r\n");
 			// Отправляем ответ переключения протокола соединению
-			if((result =  this->_server._unit->server.send(this->_eid, reinterpret_cast <const uint8_t *> (response.data()), response.size()) == response.size())){
+			if((result =  this->_server.server_t::send(this->_eid, reinterpret_cast <const uint8_t *> (response.data()), response.size()) == response.size())){
+				// Включаем сжатие исходящих сообщений при согласованном расширении
+				peer.ctx.compressed = answer.permessageDeflate;
+				// Помечаем контекст сессии согласованным расширением
+				peer.ctx.negotiated = answer.permessageDeflate;
 				// Ставим признак выполненного переключения протокола
 				peer.upgraded = true;
 				// Сбрасываем парсер HTTP для освобождения состояния запроса
@@ -74,7 +121,7 @@ bool awh::server::Websocket::Http1::upgrade(peer_t & peer) noexcept {
 			// Собираем ответ отказа переключения протокола
 			const string response = "HTTP/1.1 400 Bad Request\r\nConnection: close\r\nContent-Length: 0\r\n\r\n";
 			// Отправляем ответ отказа соединению
-			this->_server._unit->server.send(this->_eid, reinterpret_cast <const uint8_t *> (response.data()), response.size());
+			this->_server.server_t::send(this->_eid, reinterpret_cast <const uint8_t *> (response.data()), response.size());
 			// Закрываем соединение с кодом нарушения протокола
 			this->_server.close(this->_eid, static_cast <uint64_t> (proto::websocket_t::close_t::PROTOCOL_ERROR), "");
 		}
@@ -95,6 +142,56 @@ bool awh::server::Websocket::Http1::upgrade(peer_t & peer) noexcept {
 			// Записываем ошибку в лог
 			log::print("%s", log::flag_t::CRITICAL, error.what());
 		#endif
+	}
+	// Выводим результат
+	return result;
+}
+/**
+ * @brief Метод обработки провайдера запроса переключения протокола
+ *
+ * @param sid       идентификатор сообщения парсера
+ * @param provider  провайдер разобранного запроса
+ * @param endStream признак завершения сообщения
+ * @return          результат обработки провайдера
+ *
+ */
+bool awh::server::Websocket::Http1::provider([[maybe_unused]] const uint32_t sid, const proto::http::provider_t * provider, [[maybe_unused]] const bool endStream) noexcept {
+	// Результат работы функции
+	bool result = false;
+	/**
+	 * Выполняем перехват ошибок
+	 */
+	try {
+		// Ищем состояние единственной сессии соединения
+		peer_t * peer = this->state(0);
+		// Если сессия найдена и провайдер является запросом клиента
+		if((result = ((peer != nullptr) && (provider != nullptr) && (provider->direct == proto::http::direct_t::REQUEST)))){
+			// Приводим провайдер к запросу HTTP
+			const proto::http::request_t * request = static_cast <const proto::http::request_t *> (provider);
+			// Запоминаем метод запроса для авторизации HTTP-переключения
+			peer->fields.emplace(":method", string(proto::http::methodName(request)), proto::http::headers_t::mode_t::APPEND);
+			// Запоминаем путь запроса для авторизации HTTP-переключения
+			peer->fields.emplace(":path", request->uri, proto::http::headers_t::mode_t::APPEND);
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {sid, provider, endStream}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+		// Сообщаем о неудачной обработке провайдера
+		result = false;
 	}
 	// Выводим результат
 	return result;
@@ -265,6 +362,11 @@ awh::server::Websocket::Http1::Http1(websocket_t & server, const event::id_t eid
 	this->open(0, proto::websocket_t::framing_t::STREAM);
 	// Устанавливаем режим строгого кадрирования переключения протокола
 	this->_parser.proto(proto::http::proto_t::WEBSOCKET1);
+	// Подписываем парсер на провайдер запроса переключения протокола
+	this->_parser.on(proto::http::parser_http_t::provider_callback_t([this](const uint32_t sid, const proto::http::provider_t * provider, const bool endStream) noexcept -> bool {
+		// Запоминаем метод и путь запроса для авторизации переключения
+		return this->provider(sid, provider, endStream);
+	}));
 	// Подписываем парсер на обработку фаз разбора запроса
 	this->_parser.on(proto::http::parser_http_t::phase_callback_t([this](const uint32_t sid, const proto::http::parser_t::phase_t phase, const proto::http::parser_t::part_t part) noexcept -> bool {
 		// Подтверждаем фазу разбора наличием сессии соединения

@@ -48,6 +48,62 @@ awh::server::Websocket::peer_t * awh::server::Websocket::Front::state(const uint
 	return ((stream != this->_streams.end()) ? &stream->second : nullptr);
 }
 /**
+ * @brief Метод проверки HTTP-авторизации переключения протокола
+ *
+ * @param peer состояние сессии
+ * @return     результат проверки учётных данных
+ *
+ */
+bool awh::server::Websocket::Front::authorize(peer_t & peer) noexcept {
+	// Если схема авторизации не установлена — проверка не требуется
+	if(this->_server._scheme == proto::http::auth_t::type_t::NONE)
+		// Сообщаем об отсутствии требования авторизации
+		return true;
+	// Настраиваем авторизацию сессии выбранной схемой
+	peer.authorization.type(this->_server._scheme, this->_server._hash);
+	// Устанавливаем режим строгости проверки учётных данных
+	peer.authorization.mode(this->_server._mode);
+	// Устанавливаем название сервера вызова авторизации
+	peer.authorization.realm(this->_server._realm);
+	// Устанавливаем метод запроса переключения протокола
+	peer.authorization.method(peer.fields.has(":method") ? peer.fields.at(":method") : "GET");
+	// Устанавливаем цель запроса переключения протокола
+	peer.authorization.uri(peer.fields.has(":path") ? peer.fields.at(":path") : (peer.fields.has("host") ? peer.fields.at("host") : ""));
+	// Если схема авторизации — подпись HMAC
+	if(this->_server._scheme == proto::http::auth_t::type_t::HMAC){
+		// Добавляем покрываемый подписью компонент метода запроса
+		peer.authorization.component("@method", peer.fields.has(":method") ? peer.fields.at(":method") : "GET");
+		// Добавляем покрываемый подписью компонент полномочий цели
+		peer.authorization.component("@authority", peer.fields.has(":authority") ? peer.fields.at(":authority") : (peer.fields.has("host") ? peer.fields.at("host") : ""));
+		// Добавляем покрываемый подписью компонент пути цели
+		peer.authorization.component("@path", peer.fields.has(":path") ? peer.fields.at(":path") : "");
+	}
+	// Передаём функции проверки учётных данных сессии
+	peer.authorization.callbackCheckToken(this->_server._callbacks.checkToken);
+	// Передаём функцию извлечения секретного ключа HMAC сессии
+	peer.authorization.callbackExtractKey(this->_server._callbacks.extractKey);
+	// Передаём функцию извлечения пароля DIGEST сессии
+	peer.authorization.callbackExtractPass(this->_server._callbacks.extractPass);
+	// Передаём функцию проверки пары логин/пароль BASIC сессии
+	peer.authorization.callbackCheckUser(this->_server._callbacks.checkUser);
+	// Если заголовок учётных данных передан — разбираем его
+	if(peer.fields.has("authorization"))
+		// Разбираем учётные данные клиента
+		peer.authorization.parse(peer.fields.at("authorization"));
+	// Если заголовок входа подписи передан — разбираем его
+	if(peer.fields.has("signature-input"))
+		// Разбираем вход подписи клиента
+		peer.authorization.parse("Signature-Input", peer.fields.at("signature-input"));
+	// Если заголовок подписи передан — разбираем его
+	if(peer.fields.has("signature"))
+		// Разбираем подпись клиента
+		peer.authorization.parse("Signature", peer.fields.at("signature"));
+	// Проверяем учётные данные сессии
+	const bool checked = peer.authorization.check();
+	// Выводим результат проверки учётных данных сессии
+	return checked;
+}
+/**
  * @brief Метод проверки запроса рукопожатия WebSocket
  *
  * @param peer состояние сессии
@@ -56,7 +112,7 @@ awh::server::Websocket::peer_t * awh::server::Websocket::Front::state(const uint
  */
 bool awh::server::Websocket::Front::handshake(peer_t & peer) noexcept {
 	// Извлекаем ключ клиента из заголовков запроса
-	peer.handshake.key = peer.fields.has("sec-websocket-key") ? peer.fields.at("sec-websocket-key") : "";
+	peer.handshake.key = (peer.fields.has("sec-websocket-key") ? peer.fields.at("sec-websocket-key") : "");
 	// Сбрасываем версию протокола перед разбором заголовка
 	peer.handshake.version = 0;
 	// Если заголовок версии протокола передан
@@ -70,6 +126,8 @@ bool awh::server::Websocket::Front::handshake(peer_t & peer) noexcept {
 			// Сбрасываем версию за некорректным заголовком
 			peer.handshake.version = 0;
 	}
+	// Извлекаем предложенные клиентом расширения из заголовков
+	peer.handshake.extensions = (peer.fields.has("sec-websocket-extensions") ? vector <string> {peer.fields.at("sec-websocket-extensions")} : vector <string> ());
 	// Проверяем запрос рукопожатия кодеком серверной стороны
 	return peer.codec.validate(peer.handshake);
 }
@@ -165,6 +223,10 @@ bool awh::server::Websocket::Front::dispatch(const uint64_t sid, peer_t & peer) 
 vector <uint8_t> awh::server::Websocket::Front::closePayload(const uint64_t code, string_view reason) noexcept {
 	// Полезная нагрузка кадра закрытия
 	vector <uint8_t> payload;
+	// Коды 1005, 1006 и 1015 на провод не отправляются, нулевой код означает закрытие без статуса (RFC 6455 §7.4.1)
+	if((code == 0) || (code == 1005) || (code == 1006) || (code == 1015))
+		// Возвращаем пустую полезную нагрузку кадра закрытия
+		return payload;
 	// Добавляем старший октет кода закрытия
 	payload.push_back(static_cast <uint8_t> ((code >> 8) & 0xFF));
 	// Добавляем младший октет кода закрытия
@@ -193,9 +255,14 @@ void awh::server::Websocket::Front::parse(const uint64_t sid, peer_t & peer, con
 		// Сбрасываем размер поглощённых октетов
 		peer.ctx.consumed = 0;
 		// Разбираем очередной кадр кодеком сервера
-		if(!peer.codec.parse(data, left, peer.ctx))
+		if(!peer.codec.parse(data, left, peer.ctx)){
+			// Если кадр нарушает протокол — завершаем сессию кадром закрытия с кодом ошибки протокола
+			if(peer.ctx.state == proto::websocket_t::state_t::BAD)
+				// Завершаем сессию по ошибке протокола (RFC 6455 §7.1.7)
+				this->drop(sid, static_cast <uint64_t> (proto::websocket_t::close_t::PROTOCOL_ERROR));
 			// Прерываем разбор за некорректным кадром
 			break;
+		}
 		// Если кадр неполный
 		if(peer.ctx.state == proto::websocket_t::state_t::INCOMPLETE)
 			// Прерываем разбор до получения остальных октетов
@@ -227,12 +294,40 @@ void awh::server::Websocket::Front::parse(const uint64_t sid, peer_t & peer, con
 awh::server::Websocket::peer_t & awh::server::Websocket::Front::open(const uint64_t sid, const proto::websocket_t::framing_t framing) noexcept {
 	// Создаём состояние сессии по идентификатору потока
 	auto stream = this->_streams.try_emplace(sid);
-	// Устанавливаем кодеку сессии объект криптографии фасада
-	stream.first->second.codec.crypto(&this->_server._crypto);
-	// Передаём кодеку сессии поддерживаемые подпротоколы
-	stream.first->second.codec.subprotocols(this->_server._subprotocols);
 	// Устанавливаем способ кадрирования транспорта сессии
 	stream.first->second.ctx.framing = framing;
+	// Настраиваем авторизацию сессии выбранной схемой
+	stream.first->second.authorization.type(this->_server._scheme, this->_server._hash);
+	// Устанавливаем режим строгости проверки учётных данных сессии
+	stream.first->second.authorization.mode(this->_server._mode);
+	// Устанавливаем название сервера вызова авторизации сессии
+	stream.first->second.authorization.realm(this->_server._realm);
+	// Передаём функции проверки учётных данных сессии
+	stream.first->second.authorization.callbackCheckToken(this->_server._callbacks.checkToken);
+	// Передаём функцию извлечения секретного ключа HMAC сессии
+	stream.first->second.authorization.callbackExtractKey(this->_server._callbacks.extractKey);
+	// Передаём функцию извлечения пароля DIGEST сессии
+	stream.first->second.authorization.callbackExtractPass(this->_server._callbacks.extractPass);
+	// Передаём функцию проверки пары логин/пароль BASIC сессии
+	stream.first->second.authorization.callbackCheckUser(this->_server._callbacks.checkUser);
+	// Устанавливаем кодеку сессии объект криптографии фасада
+	stream.first->second.codec.crypto(&this->_server._crypto);
+	// Устанавливаем готовность кодека сессии к расширению permessage-deflate
+	stream.first->second.codec.permessageDeflate(this->_server._permessage);
+	// Передаём кодеку сессии поддерживаемые подпротоколы
+	stream.first->second.codec.subprotocols(this->_server._subprotocols);
+	// Устанавливаем поддержку окна кодирования в предложении кодека сессии
+	stream.first->second.codec.offerWindow(compressor::event_t::ENCODE, this->_server._encode.offerWindow);
+	// Устанавливаем поддержку окна декодирования в предложении кодека сессии
+	stream.first->second.codec.offerWindow(compressor::event_t::DECODE, this->_server._decode.offerWindow);
+	// Устанавливаем переиспользование контекста кодирования кодека сессии
+	stream.first->second.codec.takeover(compressor::event_t::ENCODE, this->_server._encode.takeover);
+	// Устанавливаем переиспользование контекста декодирования кодека сессии
+	stream.first->second.codec.takeover(compressor::event_t::DECODE, this->_server._decode.takeover);
+	// Устанавливаем окно кодирования кодека сессии permessage-deflate
+	stream.first->second.codec.windowBits(compressor::event_t::ENCODE, this->_server._encode.windowBits);
+	// Устанавливаем окно декодирования кодека сессии permessage-deflate
+	stream.first->second.codec.windowBits(compressor::event_t::DECODE, this->_server._decode.windowBits);
 	// Возвращаем состояние сессии
 	return stream.first->second;
 }
@@ -391,7 +486,7 @@ bool awh::server::Websocket::Front::sendFrame(const uint64_t sid, const proto::w
 			// Собираем немаскированный кадр сервера
 			if(peer->codec.buffer(&data, size, peer->ctx))
 				// Отправляем кадр соединению и сверяем размер отправки
-				result = (this->_server._unit->server.send(this->_eid, data, size) == size);
+				result = (this->_server.server_t::send(this->_eid, data, size) == size);
 		}
 	/**
 	 * Если возникает ошибка

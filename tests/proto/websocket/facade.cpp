@@ -107,7 +107,7 @@ namespace {
 			 * @param status новый статус клиента
 			 *
 			 */
-			void status(const uint8_t index, const event::status_t status) noexcept {
+			void status(const uint8_t index, const event::status_t status) noexcept override {
 				// Если запущено событие клиента и подключение ещё не выполнялось
 				if((index == 0) && (status == event::status_t::LAUNCHED) && !this->_connected){
 					// Инициируем подключение к серверу по идентификатору события клиента
@@ -174,7 +174,7 @@ namespace {
 			 */
 			void serverMessage(const event::id_t cid, const uint64_t sid, const uint8_t * data, const size_t size, const bool text) noexcept {
 				// Отправляем сообщение обратно соединению как эхо
-				this->_server.send(cid, data, size, text);
+				this->_server.sendMessage(cid, data, size, text);
 			}
 			/**
 			 * @brief Метод обработки подключения клиента
@@ -1049,6 +1049,8 @@ TEST_F(WebsocketH3Fixture, PushOverH3Backpressure){
 	// Проверяем что клиент принял большое сообщение целиком и без искажений
 	ASSERT_TRUE(result.echoed);
 }
+
+
 /**
  * Для операционных систем с поддержкой SCTP: Linux, FreeBSD, Solaris и illumos
  */
@@ -1106,7 +1108,7 @@ namespace {
 			 */
 			void serverMessage(const event::id_t cid, const uint64_t sid, const uint8_t * data, const size_t size, const bool text) noexcept {
 				// Отправляем сообщение обратно соединению как эхо
-				this->_server.send(cid, data, size, text);
+				this->_server.sendMessage(cid, data, size, text);
 			}
 			/**
 			 * @brief Метод обработки подключения клиента
@@ -1299,6 +1301,14 @@ namespace {
 			event::protocol_t _protocol;
 			// Версия HTTP транспорта прогона
 			proto::http::version_t _version;
+			// Схема HTTP-авторизации прогона
+			proto::http::auth_t::type_t _scheme;
+			// Алгоритм хэширования HTTP-авторизации прогона
+			proto::http::auth_t::hash_t _hash;
+			// Признак мультипротокольного режима серверного фасада прогона
+			bool _multi;
+			// Признак включения permessage-deflate прогона
+			bool _permessage;
 		private:
 			/**
 			 * @brief Метод формирования транспортных параметров QUIC
@@ -1361,7 +1371,7 @@ namespace {
 				// Иначе эхо отправляется соединению
 				else
 					// Отправляем сообщение обратно соединению как эхо
-					this->_server->send(cid, data, size, text);
+					this->_server->sendMessage(cid, data, size, text);
 			}
 			/**
 			 * @brief Метод обработки открытия сессии клиентским фасадом
@@ -1379,7 +1389,7 @@ namespace {
 				// Иначе сообщение отправляется соединению
 				else
 					// Отправляем сообщение серверу через клиентский фасад
-					this->_client->send("Hello", 5, true);
+					this->_client->sendMessage("Hello", 5, true);
 			}
 			/**
 			 * @brief Метод обработки принятого клиентским фасадом сообщения
@@ -1436,10 +1446,42 @@ namespace {
 					// Создаём клиентский фасад поверх потока
 					this->_client = std::make_unique <client::websocket_t> ();
 				}
+				// Устанавливаем схему HTTP-авторизации серверного фасада
+				this->_server->scheme(this->_scheme, this->_hash);
+				// Устанавливаем название сервера вызова Digest-авторизации
+				this->_server->realm("websocket.local");
+				// Регистрируем проверку пары логин/пароль BASIC тестового окружения
+				this->_server->callbackCheckUser([](const string & user, const string & pass) noexcept -> bool { return ((user == "login") && (pass == "secret")); });
+				// Регистрируем извлечение пароля DIGEST тестового окружения
+				this->_server->callbackExtractPass([](const string & user) noexcept -> string { return (user == "login" ? string("secret") : string("")); });
+				// Регистрируем проверку токена BEARER тестового окружения
+				this->_server->callbackCheckToken([](const string & token) noexcept -> bool { return (token == "token"); });
+				// Регистрируем извлечение ключа HMAC тестового окружения
+				this->_server->callbackExtractKey([](const string & keyId) noexcept -> string { return (keyId == "test-key" ? string("shared-secret-key") : string("")); });
 				// Устанавливаем версию HTTP транспорта серверного фасада
 				this->_server->version(this->_version);
+				// Включаем мультипротокольный выбор фронта серверного фасада при необходимости
+				this->_server->multi(this->_multi);
+				// Включаем permessage-deflate серверного фасада при необходимости
+				this->_server->permessageDeflate(this->_permessage);
+				// Устанавливаем схему HTTP-авторизации клиентского фасада
+				this->_client->scheme(this->_scheme, this->_hash);
+				// Устанавливаем логин пользователя авторизации
+				this->_client->user("login");
+				// Устанавливаем пароль пользователя авторизации
+				this->_client->pass("secret");
+				// Устанавливаем токен доступа авторизации
+				this->_client->token("token");
+				// Устанавливаем секретный ключ подписи HMAC авторизации
+				this->_client->key("shared-secret-key");
+				// Устанавливаем идентификатор ключа подписи HMAC авторизации
+				this->_client->keyId("test-key");
+				// Устанавливаем метку подписи HMAC авторизации
+				this->_client->label("sig1");
 				// Устанавливаем версию HTTP транспорта клиентского фасада
 				this->_client->version(this->_version);
+				// Включаем permessage-deflate клиентского фасада при необходимости
+				this->_client->permessageDeflate(this->_permessage);
 				// Создаём событие сервера транспорта прогона
 				this->_server->init(event::family_t::IPV4, this->_type, this->_protocol);
 				// Устанавливаем хост сервера на локальной петле
@@ -1497,7 +1539,7 @@ namespace {
 			 * @brief Конструктор
 			 *
 			 */
-			explicit ClientFacadeHarness(const event::type_t type = event::type_t::STREAM, const event::protocol_t protocol = event::protocol_t::TCP, const proto::http::version_t version = proto::http::version_t::HTTP1_1, QuicSecurity * security = nullptr) noexcept : _server(), _client(), _security(security), _port(0), _result(), _type(type), _protocol(protocol), _version(version) {}
+			explicit ClientFacadeHarness(const event::type_t type = event::type_t::STREAM, const event::protocol_t protocol = event::protocol_t::TCP, const proto::http::version_t version = proto::http::version_t::HTTP1_1, QuicSecurity * security = nullptr, const proto::http::auth_t::type_t scheme = proto::http::auth_t::type_t::NONE, const proto::http::auth_t::hash_t hash = proto::http::auth_t::hash_t::SHA256, const bool multi = false, const bool permessage = false) noexcept : _server(), _client(), _security(security), _port(0), _result(), _type(type), _protocol(protocol), _version(version), _scheme(scheme), _hash(hash), _multi(multi), _permessage(permessage) {}
 	};
 };
 
@@ -1550,6 +1592,368 @@ TEST_F(WebsocketH3Fixture, ClientFacadeOverH3){
 	ASSERT_TRUE(result.upgraded);
 	// Проверяем что клиентский фасад принял эхо сообщения
 	ASSERT_TRUE(result.echoed);
+}
+
+/**
+ * @brief Метод проверки BASIC-авторизации двух фасадов WebSocket поверх HTTP/1.1
+ *
+ */
+TEST_F(WebsocketFacadeTest, ClientFacadeAuthBasic){
+	// Создаём окружение двух фасадов со схемой BASIC
+	ClientFacadeHarness harness(event::type_t::STREAM, event::protocol_t::TCP, proto::http::version_t::HTTP1_1, nullptr, proto::http::auth_t::type_t::BASIC);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что клиентский фасад выполнил переключение протокола
+	ASSERT_TRUE(result.upgraded);
+	// Проверяем что клиентский фасад принял эхо сообщения
+	ASSERT_TRUE(result.echoed);
+}
+
+/**
+ * @brief Метод проверки BEARER-авторизации двух фасадов WebSocket поверх HTTP/1.1
+ *
+ */
+TEST_F(WebsocketFacadeTest, ClientFacadeAuthBearer){
+	// Создаём окружение двух фасадов со схемой BEARER
+	ClientFacadeHarness harness(event::type_t::STREAM, event::protocol_t::TCP, proto::http::version_t::HTTP1_1, nullptr, proto::http::auth_t::type_t::BEARER);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что клиентский фасад выполнил переключение протокола
+	ASSERT_TRUE(result.upgraded);
+	// Проверяем что клиентский фасад принял эхо сообщения
+	ASSERT_TRUE(result.echoed);
+}
+
+/**
+ * @brief Метод проверки DIGEST-авторизации двух фасадов WebSocket поверх HTTP/1.1
+ *
+ */
+TEST_F(WebsocketFacadeTest, ClientFacadeAuthDigest){
+	// Создаём окружение двух фасадов со схемой DIGEST
+	ClientFacadeHarness harness(event::type_t::STREAM, event::protocol_t::TCP, proto::http::version_t::HTTP1_1, nullptr, proto::http::auth_t::type_t::DIGEST);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что клиентский фасад выполнил переключение протокола после вызова
+	ASSERT_TRUE(result.upgraded);
+	// Проверяем что клиентский фасад принял эхо сообщения
+	ASSERT_TRUE(result.echoed);
+}
+
+/**
+ * @brief Метод проверки HMAC-авторизации двух фасадов WebSocket поверх HTTP/1.1
+ *
+ */
+TEST_F(WebsocketFacadeTest, ClientFacadeAuthHmac){
+	// Создаём окружение двух фасадов со схемой HMAC
+	ClientFacadeHarness harness(event::type_t::STREAM, event::protocol_t::TCP, proto::http::version_t::HTTP1_1, nullptr, proto::http::auth_t::type_t::HMAC);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что клиентский фасад выполнил переключение протокола
+	ASSERT_TRUE(result.upgraded);
+	// Проверяем что клиентский фасад принял эхо сообщения
+	ASSERT_TRUE(result.echoed);
+}
+
+/**
+ * @brief Метод проверки DIGEST-авторизации двух фасадов WebSocket поверх HTTP/2
+ *
+ */
+TEST_F(WebsocketFacadeTest, ClientFacadeAuthDigestH2){
+	// Создаём окружение двух фасадов со схемой DIGEST поверх HTTP/2
+	ClientFacadeHarness harness(event::type_t::STREAM, event::protocol_t::TCP, proto::http::version_t::HTTP2, nullptr, proto::http::auth_t::type_t::DIGEST);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что клиентский фасад выполнил переключение протокола после вызова
+	ASSERT_TRUE(result.upgraded);
+	// Проверяем что клиентский фасад принял эхо сообщения
+	ASSERT_TRUE(result.echoed);
+}
+
+/**
+ * @brief Метод проверки DIGEST-авторизации двух фасадов WebSocket поверх HTTP/3
+ *
+ */
+TEST_F(WebsocketH3Fixture, ClientFacadeAuthDigestH3){
+	// Создаём окружение двух фасадов со схемой DIGEST поверх HTTP/3
+	ClientFacadeHarness harness(event::type_t::DATAGRAM, event::protocol_t::QUIC, proto::http::version_t::HTTP3, this->_security.get(), proto::http::auth_t::type_t::DIGEST);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что клиентский фасад выполнил переключение протокола после вызова
+	ASSERT_TRUE(result.upgraded);
+	// Проверяем что клиентский фасад принял эхо сообщения
+	ASSERT_TRUE(result.echoed);
+}
+
+
+/**
+ * @brief Метод проверки мультипротокольного выбора фронта HTTP/2 по преамбуле plain TCP
+ *
+ */
+TEST_F(WebsocketFacadeTest, ClientFacadeMultiPrefaceH2){
+	// Создаём окружение двух фасадов в мультипротокольном режиме сервера поверх HTTP/2
+	ClientFacadeHarness harness(event::type_t::STREAM, event::protocol_t::TCP, proto::http::version_t::HTTP2, nullptr, proto::http::auth_t::type_t::NONE, proto::http::auth_t::hash_t::SHA256, true);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что клиентский фасад выполнил переключение протокола
+	ASSERT_TRUE(result.upgraded);
+	// Проверяем что клиентский фасад принял эхо сообщения
+	ASSERT_TRUE(result.echoed);
+}
+
+/**
+ * @brief Метод проверки мультипротокольного выбора фронта HTTP/1.1 по отказу преамбулы plain TCP
+ *
+ */
+TEST_F(WebsocketFacadeTest, ClientFacadeMultiFallbackH1){
+	// Создаём окружение двух фасадов в мультипротокольном режиме сервера поверх HTTP/1.1
+	ClientFacadeHarness harness(event::type_t::STREAM, event::protocol_t::TCP, proto::http::version_t::HTTP1_1, nullptr, proto::http::auth_t::type_t::NONE, proto::http::auth_t::hash_t::SHA256, true);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что клиентский фасад выполнил переключение протокола
+	ASSERT_TRUE(result.upgraded);
+	// Проверяем что клиентский фасад принял эхо сообщения
+	ASSERT_TRUE(result.echoed);
+}
+
+/**
+ * @brief Метод проверки permessage-deflate кодека с переиспользование контекста
+ *
+ */
+TEST_F(WebsocketFacadeTest, CodecPermessageDeflateTakeover){
+	// Клиентский кодек с включенным расширением и переиспользованием
+	proto::websocket::client_t client;
+	// Включаем расширение permessage-deflate клиентского кодека
+	client.permessageDeflate(true);
+	// Включаем переиспользование контекста кодирования клиентского кодека
+	client.takeover(compressor::event_t::ENCODE, true);
+	// Включаем переиспользование контекста декодирования клиентского кодека
+	client.takeover(compressor::event_t::DECODE, true);
+	// Серверный кодек с включенным расширением и переиспользование
+	proto::websocket::server_t server;
+	// Включаем расширение permessage-deflate серверного кодека
+	server.permessageDeflate(true);
+	// Включаем переиспользование контекста кодирования серверного кодека
+	server.takeover(compressor::event_t::ENCODE, true);
+	// Включаем переиспользование контекста декодирования серверного кодека
+	server.takeover(compressor::event_t::DECODE, true);
+	// Контекст клиента многократного сообщения
+	proto::websocket_t::ctx_t ctxClient;
+	// Устанавливаем клиентскую роль контекста многократного сообщения
+	ctxClient.role = proto::websocket_t::role_t::CLIENT;
+	// Включаем сжатие исходящих сообщений контекста клиента
+	ctxClient.compressed = true;
+	// Помечаем контекст клиента согласованным расширением
+	ctxClient.negotiated = true;
+	// Включаем переиспользование контекста кодирования в контексте клиента
+	ctxClient.encode.takeover = true;
+	// Контекст сервера многократного сообщения
+	proto::websocket_t::ctx_t ctxServer;
+	// Устанавливаем серверную роль контекста многократного сообщения
+	ctxServer.role = proto::websocket_t::role_t::SERVER;
+	// Помечаем контекст сервера согласованным расширением
+	ctxServer.negotiated = true;
+	/**
+	 * Перебираем сообщения многократного обмена для проверки сжатия
+	 */
+	for(uint16_t round = 0; round < 3; round++){
+		// Устанавливаем текстовый код операции сообщения
+		ctxClient.frame.opcode = proto::websocket_t::opcode_t::TEXT;
+		// Устанавливаем завершающий кадр сообщения
+		ctxClient.frame.fin = true;
+		// Задаём повторяющуюся полезную нагрузку сообщения
+		ctxClient.frame.payload.assign(200, static_cast <uint8_t> ('A' + round));
+		// Буфер собранного сжатого кадра
+		uint8_t * wire = nullptr;
+		// Размер собранного сжатого кадра
+		size_t wireSize = 0;
+		// Собираем маскированный сжатый кадр клиента
+		ASSERT_TRUE(client.buffer(&wire, wireSize, ctxClient));
+		// Проверяем бит RSV1 первого октета сжатого кадра
+		ASSERT_NE(wire[0] & 0x40, 0);
+		// Разбираем сжатый кадр серверным кодеком
+		ASSERT_TRUE(server.parse(wire, wireSize, ctxServer));
+		// Проверяем завершённость разбора сжатого сообщения
+		ASSERT_EQ(ctxServer.state, proto::websocket_t::state_t::COMPLETE);
+		// Проверяем распакованную полезную нагрузку сообщения
+		ASSERT_EQ(ctxServer.message.size(), 200u);
+		ASSERT_EQ(ctxServer.message.front(), static_cast <uint8_t> ('A' + round));
+	}
+}
+
+/**
+ * @brief Метод проверки permessage-deflate кодека без переиспользования контекста
+ *
+ */
+TEST_F(WebsocketFacadeTest, CodecPermessageDeflateNoTakeover){
+	// Клиентский кодек с включенным расширением без переиспользования
+	proto::websocket::client_t client;
+	// Включаем расширение permessage-deflate клиентского кодека
+	client.permessageDeflate(true);
+	// Отключаем переиспользование контекста кодирования клиентского кодека
+	client.takeover(compressor::event_t::ENCODE, false);
+	// Отключаем переиспользование контекста декодирования клиентского кодека
+	client.takeover(compressor::event_t::DECODE, false);
+	// Серверный кодек с включенным расширением без переиспользования
+	proto::websocket::server_t server;
+	// Включаем расширение permessage-deflate серверного кодека
+	server.permessageDeflate(true);
+	// Отключаем переиспользование контекста кодирования серверного кодека
+	server.takeover(compressor::event_t::ENCODE, false);
+	// Отключаем переиспользование контекста декодирования серверного кодека
+	server.takeover(compressor::event_t::DECODE, false);
+	// Контекст клиента однократного сообщения
+	proto::websocket_t::ctx_t ctxClient;
+	// Устанавливаем клиентскую роль контекста однократного сообщения
+	ctxClient.role = proto::websocket_t::role_t::CLIENT;
+	// Включаем сжатие исходящих сообщений контекста клиента
+	ctxClient.compressed = true;
+	// Помечаем контекст клиента согласованным расширением
+	ctxClient.negotiated = true;
+	// Контекст сервера однократного сообщения
+	proto::websocket_t::ctx_t ctxServer;
+	// Устанавливаем серверную роль контекста однократного сообщения
+	ctxServer.role = proto::websocket_t::role_t::SERVER;
+	// Помечаем контекст сервера согласованным расширением
+	ctxServer.negotiated = true;
+	// Устанавливаем текстовый код операции сообщения
+	ctxClient.frame.opcode = proto::websocket_t::opcode_t::TEXT;
+	// Устанавливаем завершающий кадр сообщения
+	ctxClient.frame.fin = true;
+	// Задаём полезную нагрузку сообщения
+	ctxClient.frame.payload = {'H', 'e', 'l', 'l', 'o'};
+	// Буфер собранного сжатого кадра
+	uint8_t * wire = nullptr;
+	// Размер собранного сжатого кадра
+	size_t wireSize = 0;
+	// Собираем маскированный сжатый кадр клиента
+	ASSERT_TRUE(client.buffer(&wire, wireSize, ctxClient));
+	// Проверяем бит RSV1 первого октета сжатого кадра
+	ASSERT_NE(wire[0] & 0x40, 0);
+	// Разбираем сжатый кадр серверным кодеком
+	ASSERT_TRUE(server.parse(wire, wireSize, ctxServer));
+	// Проверяем завершённость разбора сжатого сообщения
+	ASSERT_EQ(ctxServer.state, proto::websocket_t::state_t::COMPLETE);
+	// Проверяем распакованное сообщение
+	ASSERT_EQ(std::string(ctxServer.message.begin(), ctxServer.message.end()), "Hello");
+}
+
+/**
+ * @brief Метод проверки permessage-deflate двух фасадов поверх HTTP/1.1
+ *
+ */
+TEST_F(WebsocketFacadeTest, ClientFacadePermessageDeflate){
+	// Создаём окружение двух фасадов с permessage-deflate поверх HTTP/1.1
+	ClientFacadeHarness harness(event::type_t::STREAM, event::protocol_t::TCP, proto::http::version_t::HTTP1_1, nullptr, proto::http::auth_t::type_t::NONE, proto::http::auth_t::hash_t::SHA256, false, true);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что клиентский фасад выполнил переключение протокола
+	ASSERT_TRUE(result.upgraded);
+	// Проверяем что клиентский фасад принял эхо сообщения
+	ASSERT_TRUE(result.echoed);
+}
+
+/**
+ * @brief Метод проверки permessage-deflate двух фасадов поверх HTTP/2
+ *
+ */
+TEST_F(WebsocketFacadeTest, ClientFacadePermessageDeflateH2){
+	// Создаём окружение двух фасадов с permessage-deflate поверх HTTP/2
+	ClientFacadeHarness harness(event::type_t::STREAM, event::protocol_t::TCP, proto::http::version_t::HTTP2, nullptr, proto::http::auth_t::type_t::NONE, proto::http::auth_t::hash_t::SHA256, false, true);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что клиентский фасад выполнил переключение протокола
+	ASSERT_TRUE(result.upgraded);
+	// Проверяем что клиентский фасад принял эхо сообщения
+	ASSERT_TRUE(result.echoed);
+}
+
+
+/**
+ * @brief Метод проверки раздельных направлений takeover permessage-deflate кодека
+ *
+ * @details Клиентское кодирование с takeover против серверного декодирования без takeover
+ *          и обратно: направления сжатия независимы (RFC 7692 п. 7.1.1, 7.2.1, 7.2.2).
+ *
+ */
+TEST_F(WebsocketFacadeTest, CodecPermessageDeflateDirectionalTakeover){
+	// Клиентский кодек: кодирование с takeover, декодирование без takeover
+	proto::websocket::client_t client;
+	// Включаем расширение клиентского кодека
+	client.permessageDeflate(true);
+	// Включаем переиспользование контекста кодирования клиента
+	client.takeover(compressor::event_t::ENCODE, true);
+	// Отключаем переиспользование контекста декодирования клиента
+	client.takeover(compressor::event_t::DECODE, false);
+	// Серверный кодек: кодирование без takeover, декодирование с takeover
+	proto::websocket::server_t server;
+	// Включаем расширение серверного кодека
+	server.permessageDeflate(true);
+	// Отключаем переиспользование контекста кодирования сервера
+	server.takeover(compressor::event_t::ENCODE, false);
+	// Включаем переиспользование контекста декодирования сервера
+	server.takeover(compressor::event_t::DECODE, true);
+	// Контекст клиента многократного сообщения
+	proto::websocket_t::ctx_t ctxClient;
+	// Устанавливаем клиентскую роль контекста
+	ctxClient.role = proto::websocket_t::role_t::CLIENT;
+	// Включаем сжатие исходящих сообщений контекста клиента
+	ctxClient.compressed = true;
+	// Помечаем контекст клиента согласованным расширением
+	ctxClient.negotiated = true;
+	// Включаем переиспользование контекста кодирования в контексте клиента
+	ctxClient.encode.takeover = true;
+	// Контекст сервера многократного сообщения
+	proto::websocket_t::ctx_t ctxServer;
+	// Устанавливаем серверную роль контекста
+	ctxServer.role = proto::websocket_t::role_t::SERVER;
+	// Помечаем контекст сервера согласованным расширением
+	ctxServer.negotiated = true;
+	/**
+	 * Перебираем сообщения многократного обмена для проверки направлений
+	 */
+	for(uint16_t round = 0; round < 3; round++){
+		// Устанавливаем текстовый код операции сообщения
+		ctxClient.frame.opcode = proto::websocket_t::opcode_t::TEXT;
+		// Устанавливаем завершающий кадр сообщения
+		ctxClient.frame.fin = true;
+		// Задаём повторяющуюся полезную нагрузку сообщения
+		ctxClient.frame.payload.assign(200, static_cast <uint8_t> ('a' + round));
+		// Буфер собранного сжатого кадра
+		uint8_t * wire = nullptr;
+		// Размер собранного сжатого кадра
+		size_t wireSize = 0;
+		// Собираем маскированный сжатый кадр клиента
+		ASSERT_TRUE(client.buffer(&wire, wireSize, ctxClient));
+		// Проверяем бит RSV1 первого октета сжатого кадра
+		ASSERT_NE(wire[0] & 0x40, 0);
+		// Разбираем сжатый кадр серверным кодеком
+		ASSERT_TRUE(server.parse(wire, wireSize, ctxServer));
+		// Проверяем завершённость разбора сжатого сообщения
+		ASSERT_EQ(ctxServer.state, proto::websocket_t::state_t::COMPLETE);
+		// Проверяем распакованную полезную нагрузку сообщения
+		ASSERT_EQ(ctxServer.message.size(), 200u);
+		ASSERT_EQ(ctxServer.message.front(), static_cast <uint8_t> ('a' + round));
+	}
 }
 
 /**

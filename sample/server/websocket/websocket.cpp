@@ -23,11 +23,11 @@
  * Стандартные модули
  */
 #include <chrono>
-#include <cstdlib>
 #include <string>
 #include <thread>
 #include <vector>
 #include <future>
+#include <cstdlib>
 #include <cstdint>
 #include <iostream>
 
@@ -39,7 +39,7 @@
 #include <server/websocket.hpp>
 #include <proto/quic/params.hpp>
 #include <cryptography/tls/coder.hpp>
-#include "../../tests/proto/http/proxy/port.hpp"
+#include "../../../tests/proto/http/proxy/port.hpp"
 
 /**
  * Используем пространство имён AWH
@@ -71,10 +71,11 @@ typedef class Demo {
 	private:
 		// Версия HTTP транспорта демонстрации
 		proto::http::version_t _version;
+		// Схема HTTP-авторизации демонстрации
+		proto::http::auth_t::type_t _scheme;
 	private:
 		// Демонстрационный клиентский фасад WebSocket
 		unique_ptr <client::websocket_t> _client;
-	private:
 		// Серверный фасад WebSocket
 		unique_ptr <server::websocket_t> _server;
 	private:
@@ -113,7 +114,7 @@ typedef class Demo {
 			// Иначе эхо отправляется соединению
 			else
 				// Отправляем сообщение обратно соединению как эхо
-				this->_server->send(cid, data, size, text);
+				this->_server->sendMessage(cid, data, size, text);
 		}
 		/**
 		 * @brief Метод обработки открытия сессии клиентским фасадом
@@ -133,7 +134,7 @@ typedef class Demo {
 			// Иначе сообщение отправляется соединению
 			else
 				// Отправляем сообщение серверу через клиентский фасад
-				this->_client->send("Hello", 5, true);
+				this->_client->sendMessage("Hello", 5, true);
 		}
 		/**
 		 * @brief Метод обработки принятого клиентским фасадом сообщения
@@ -174,27 +175,29 @@ typedef class Demo {
 		/**
 		 * @brief Метод выполнения демонстрации
 		 *
-		 * @param name    имя демонстрации для вывода
-		 * @param type    тип сокета транспорта
+		 * @param name     имя демонстрации для вывода
+		 * @param type     тип сокета транспорта
 		 * @param protocol протокол транспорта
-		 * @param version версия HTTP транспорта
-		 * @param port    порт прослушивания сервера
-		 * @return        признак успешного обмена
+		 * @param version  версия HTTP транспорта
+		 * @param port     порт прослушивания сервера
+		 * @return         признак успешного обмена
 		 *
 		 */
-		bool execute(const string & name, const event::type_t type, const event::protocol_t protocol, const proto::http::version_t version, const uint16_t port) noexcept {
-			// Сохраняем тип сокета транспорта демонстрации
-			this->_type = type;
-			// Сохраняем протокол транспорта демонстрации
-			this->_protocol = protocol;
-			// Сохраняем версию HTTP транспорта демонстрации
-			this->_version = version;
+		bool execute(const string & name, const event::type_t type, const event::protocol_t protocol, const proto::http::version_t version, const uint16_t port, const proto::http::auth_t::type_t scheme = proto::http::auth_t::type_t::NONE) noexcept {
 			// Сбрасываем признак принятого эха для чистой демонстрации
 			this->_echoed = false;
 			// Сбрасываем признак открытого соединения для чистой демонстрации
 			this->_opened = false;
+			// Сохраняем тип сокета транспорта демонстрации
+			this->_type = type;
 			// Сохраняем выделенный демонстрации порт прослушивания
 			this->_port = port;
+			// Сохраняем схему HTTP-авторизации демонстрации
+			this->_scheme = scheme;
+			// Сохраняем версию HTTP транспорта демонстрации
+			this->_version = version;
+			// Сохраняем протокол транспорта демонстрации
+			this->_protocol = protocol;
 			// Выводим имя запускаемой демонстрации
 			cout << "== " << name << " ==" << endl;
 			// Если транспорт QUIC — фасады создаются на контекстах безопасности TLS
@@ -210,7 +213,7 @@ typedef class Demo {
 				// Отключаем проверку имени сервера в сертификате
 				tls::coder::validateServerNameIndication(cts, false);
 				// Создаём серверный фасад на серверном контексте безопасности
-				this->_server = std::make_unique <server::websocket_t> (cts);
+				this->_server = make_unique <server::websocket_t> (cts);
 				// Контекст безопасности клиента QUIC
 				const tls::coder::id_t ctl = tls::coder::context(event::node_t::CLIENT, event::protocol_t::QUIC);
 				// Устанавливаем ALPN протокола HTTP/3 клиенту
@@ -218,9 +221,9 @@ typedef class Demo {
 				// Отключаем проверку имени сервера в сертификате
 				tls::coder::validateServerNameIndication(ctl, false);
 				// Создаём клиентский фасад на клиентском контексте безопасности
-				this->_client = std::make_unique <client::websocket_t> (awh::tls::coder::transport(ctl));
+				this->_client = make_unique <client::websocket_t> (tls::coder::transport(ctl));
 				// Транспортные параметры соединений QUIC
-				awh::proto::quic::params::params_t params;
+				proto::quic::params::params_t params;
 				// Устанавливаем таймаут простоя соединения
 				params.maxIdleTimeout = 30000;
 				// Устанавливаем лимит данных соединения
@@ -252,6 +255,30 @@ typedef class Demo {
 			this->_server->init(event::family_t::IPV4, this->_type, this->_protocol);
 			// Устанавливаем версию HTTP транспорта серверного фасада
 			this->_server->version(this->_version);
+			// Устанавливаем схему HTTP-авторизации серверного фасада
+			this->_server->scheme(this->_scheme, proto::http::auth_t::hash_t::SHA256);
+			// Устанавливаем название сервера вызова Digest-авторизации
+			this->_server->realm("websocket.local");
+			// Регистрируем проверку пары логин/пароль BASIC демонстрации
+			this->_server->callbackCheckUser([](const string & user, const string & pass) noexcept -> bool {
+				// Выполняем сравнение логина и пароля пользователя
+				return ((user == "login") && (pass == "secret"));
+			});
+			// Регистрируем извлечение пароля DIGEST демонстрации
+			this->_server->callbackExtractPass([](const string & user) noexcept -> string {
+				// Если логин соответствует то подменяем по умолчанию пароль на "secret" (так-как это пример)
+				return (user == "login" ? "secret" : "");
+			});
+			// Регистрируем проверку токена BEARER демонстрации
+			this->_server->callbackCheckToken([](const string & token) noexcept -> bool {
+				// Выполняем проверку токена
+				return (token == "token");
+			});
+			// Регистрируем извлечение ключа HMAC демонстрации
+			this->_server->callbackExtractKey([](const string & keyId) noexcept -> string {
+				// Выводим ключ HMAC по умолчанию как "shared-secret-key" (так-как это пример)
+				return (keyId == "test-key" ? "shared-secret-key" : "");
+			});
 			// Устанавливаем хост сервера на локальной петле
 			this->_server->setHost("127.0.0.1");
 			// Устанавливаем порт прослушивания сервера
@@ -264,6 +291,20 @@ typedef class Demo {
 			this->_client->init(event::family_t::IPV4, this->_type, this->_protocol);
 			// Устанавливаем версию HTTP транспорта клиентского фасада
 			this->_client->version(this->_version);
+			// Устанавливаем схему HTTP-авторизации клиентского фасада
+			this->_client->scheme(this->_scheme, proto::http::auth_t::hash_t::SHA256);
+			// Устанавливаем логин пользователя авторизации
+			this->_client->user("login");
+			// Устанавливаем пароль пользователя авторизации
+			this->_client->pass("secret");
+			// Устанавливаем метку подписи HMAC авторизации
+			this->_client->label("sig1");
+			// Устанавливаем токен доступа авторизации
+			this->_client->token("token");
+			// Устанавливаем идентификатор ключа подписи HMAC авторизации
+			this->_client->keyId("test-key");
+			// Устанавливаем секретный ключ подписи HMAC авторизации
+			this->_client->key("shared-secret-key");
 			// Устанавливаем опции клиента для неблокирующего обмена
 			this->_client->setOptions(event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY);
 			// Устанавливаем адрес сервера на локальной петле
@@ -274,10 +315,10 @@ typedef class Demo {
 			this->_client->path("/chat");
 			// Регистрируем коллбэк открытия сессии клиентским фасадом
 			this->_client->on <void (const uint64_t)> ("open", &Demo::clientOpen, this, _1);
-			// Регистрируем коллбэк принятого клиентским фасадом сообщения
-			this->_client->on <void (const uint64_t, const uint8_t *, const size_t, const bool)> ("message", &Demo::clientMessage, this, _1, _2, _3, _4);
 			// Регистрируем коллбэк отказа клиентского фасада
 			this->_client->on <void (const uint16_t)> ("error", &Demo::clientError, this, _1);
+			// Регистрируем коллбэк принятого клиентским фасадом сообщения
+			this->_client->on <void (const uint64_t, const uint8_t *, const size_t, const bool)> ("message", &Demo::clientMessage, this, _1, _2, _3, _4);
 			// Обещание завершения работы фонового потока цикла событий
 			promise <void> finished;
 			// Ожидание завершения работы фонового потока цикла событий
@@ -315,7 +356,8 @@ typedef class Demo {
 		 _echoed(false), _opened(false),
 		 _port(24801), _type(event::type_t::STREAM),
 		 _protocol(event::protocol_t::TCP),
-		 _version(proto::http::version_t::HTTP1_1) {}
+		 _version(proto::http::version_t::HTTP1_1),
+		 _scheme(proto::http::auth_t::type_t::NONE) {}
 } demo_t;
 
 /**
@@ -333,12 +375,12 @@ int32_t main(){
 	if(!demo_t().execute("HTTP/1.1 Upgrade over TCP", event::type_t::STREAM, event::protocol_t::TCP, proto::http::version_t::HTTP1_1, pickTestPort(24800)))
 		// Помечаем неуспех набора демонстраций
 		success = false;
-	// Запускаем демонстрацию расширенного CONNECT поверх HTTP/3
-	if(!demo_t().execute("HTTP/3 extended CONNECT over QUIC", event::type_t::DATAGRAM, event::protocol_t::QUIC, proto::http::version_t::HTTP3, pickTestPort(24900)))
-		// Помечаем неуспех набора демонстраций
-		success = false;
 	// Запускаем демонстрацию расширенного CONNECT поверх HTTP/2
 	if(!demo_t().execute("HTTP/2 extended CONNECT over TCP", event::type_t::STREAM, event::protocol_t::TCP, proto::http::version_t::HTTP2, pickTestPort(25000)))
+		// Помечаем неуспех набора демонстраций
+		success = false;
+	// Запускаем демонстрацию расширенного CONNECT поверх HTTP/3
+	if(!demo_t().execute("HTTP/3 extended CONNECT over QUIC", event::type_t::DATAGRAM, event::protocol_t::QUIC, proto::http::version_t::HTTP3, pickTestPort(24900)))
 		// Помечаем неуспех набора демонстраций
 		success = false;
 	/**

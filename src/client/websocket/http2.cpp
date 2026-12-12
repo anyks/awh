@@ -35,6 +35,99 @@
 using namespace std;
 
 /**
+ * @brief Метод отправки запроса расширенного CONNECT сессии
+ *
+ * @param peer состояние сессии
+ * @return     результат отправки запроса
+ *
+ */
+bool awh::client::Websocket::Http2::sendPeer(peer_t & peer) noexcept {
+	// Результат работы функции
+	bool result = false;
+	/**
+	 * Выполняем перехват ошибок
+	 */
+	try {
+		// Вырабатываем параметры запроса рукопожатия кодеком клиента
+		peer.handshake = peer.codec.request(this->_client._subprotocols, vector <string> ());
+		// Идентификатор события соединения клиента
+		const event::id_t eid = static_cast <event::id_t> (this->_client._id.eid);
+		// Полномочия цели запроса из адреса соединения
+		const string authority = fmk::format("%s:%u", this->_client._unit->client.getTarget(eid).c_str(), this->_client._unit->client.getTargetPort(eid));
+		// Поля заголовков расширенного CONNECT RFC 8441
+		vector <proto::http::h2::hpack::field_t> fields;
+		// Дописываем псевдо-заголовок метода CONNECT
+		fields.emplace_back(":method", "CONNECT");
+		// Дописываем псевдо-заголовок полномочий цели
+		fields.emplace_back(":authority", authority);
+		// Дописываем псевдо-заголовок протокола туннеля
+		fields.emplace_back(":protocol", "websocket");
+		// Дописываем псевдо-заголовок схемы цели: https для защищённого соединения, http для открытого
+		fields.emplace_back(":scheme", (this->_client._id.ctl > 0) ? "https" : "http");
+		// Дописываем псевдо-заголовок пути цели
+		fields.emplace_back(":path", this->_client._path);
+		// Дописываем ключ запроса рукопожатия
+		fields.emplace_back("sec-websocket-key", peer.handshake.key);
+		// Дописываем версию протокола WebSocket
+		fields.emplace_back("sec-websocket-version", ::to_string(peer.handshake.version));
+		// Если подпротоколы предложены
+		if(!peer.handshake.subprotocols.empty()){
+			// Перечисление предложенных подпротоколов
+			string offered = "";
+			/**
+			 * Перечисляем предложенные подпротоколы через запятую
+			 */
+			for(size_t item = 0; item < peer.handshake.subprotocols.size(); item++){
+				// Разделяем подпротоколы запятой с пробелом
+				if(item > 0)
+					// Дописываем разделитель перечисления
+					offered.append(", ");
+				// Дописываем очередной предложенный подпротокол
+				offered.append(peer.handshake.subprotocols[item]);
+			}
+			// Дописываем заголовок предложенных подпротоколов
+			fields.emplace_back("sec-websocket-protocol", offered);
+		}
+		// Если кодек готов к permessage-deflate — добавляем поле расширения в запрос
+		if(this->_client._permessage)
+			// Дописываем поле предложенного расширения permessage-deflate
+			fields.emplace_back("sec-websocket-extensions", peer.codec.offerDeflate());
+		// Если это первый запрос соединения — отправляем клиентскую преамбулу и SETTINGS
+		if(!peer.challenged)
+			// Отправляем клиентскую преамбулу и SETTINGS соединения
+			this->_parser.sendPreface();
+		/**
+		 * Перебираем заголовки авторизации для дописывания в запрос
+		 */
+		for(auto & header : this->credentials(peer))
+			// Дописываем очередной заголовок авторизации в запрос
+			fields.emplace_back(header.first, header.second);
+		// Отправляем HEADERS расширенного CONNECT без завершения потока
+		this->_parser.sendHeaders(this->_sid, fields, false);
+		// Сообщаем об успешном начале обмена
+		result = true;
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+	// Выводим результат
+	return result;
+}
+/**
  * @brief Метод отправки исходящих кадров HTTP/2 в сеть
  *
  * @param frame буфер исходящих кадров
@@ -50,7 +143,7 @@ size_t awh::client::Websocket::Http2::written(const void * frame, const size_t s
 	 */
 	try {
 		// Отправляем исходящие кадры соединению
-		result = this->_client._unit->client.send(static_cast <event::id_t> (this->_client._id.eid), frame, size);
+		result = this->_client.client_t::send(frame, size);
 	/**
 	 * Если возникает ошибка
 	 */
@@ -180,8 +273,30 @@ bool awh::client::Websocket::Http2::provider(const uint32_t sid, const proto::ht
 		if((result = ((peer != nullptr) && (provider != nullptr) && (provider->direct == proto::http::direct_t::RESPONSE)))){
 			// Код состояния ответа расширенного CONNECT
 			const uint16_t code = static_cast <const proto::http::response_t *> (provider)->code;
+			// Если сервер вызвал авторизацию и повтор ещё не выполнялся
+			if((code == 401) && !peer->challenged && peer->fields.has("www-authenticate")){
+				// Помечаем сессию повторной отправкой после вызова авторизации
+				peer->challenged = true;
+				// Разбираем вызов авторизации сервера
+				peer->authorization.parse(peer->fields.at("www-authenticate"));
+				// Завершаем отказавший поток пустым DATA с признаком конца
+				this->_parser.sendData(sid, nullptr, 0, true);
+				// Запоминаем вызов авторизации для повторного разбора новым потоком
+				const string challenge = peer->fields.at("www-authenticate");
+				// Выделяем идентификатор потока повторного запроса
+				this->_sid = this->_parser.nextStreamId();
+				// Открываем состояние сессии повторного потока
+				peer_t & retried = this->open(this->_sid, proto::websocket_t::framing_t::STREAM);
+				// Готовим учётные данные авторизации повторной сессии
+				this->prepare(retried);
+				// Переносим в новый поток признак повторной отправки после вызова
+				retried.challenged = true;
+				// Разбираем вызов авторизации повторной сессией
+				retried.authorization.parse(challenge);
+				// Отправляем повторный запрос учётных данных новым потоком
+				this->sendPeer(retried);
 			// Если сервер ответил успехом и ключ ответа сошёлся
-			if((code >= 200) && (code < 300) && this->answer(*peer)){
+			} else if((code >= 200) && (code < 300) && this->answer(* peer)) {
 				// Ставим признак выполненного переключения потока
 				peer->upgraded = true;
 				// Если функция обратного вызова установлена
@@ -282,52 +397,10 @@ bool awh::client::Websocket::Http2::start() noexcept {
 		this->_sid = this->_parser.nextStreamId();
 		// Открываем состояние сессии потока запроса потоковым кадрированием DATA
 		peer_t & peer = this->open(this->_sid, proto::websocket_t::framing_t::STREAM);
-		// Вырабатываем параметры запроса рукопожатия кодеком клиента
-		peer.handshake = peer.codec.request(this->_client._subprotocols, vector <string> ());
-		// Идентификатор события соединения клиента
-		const event::id_t eid = static_cast <event::id_t> (this->_client._id.eid);
-		// Полномочия цели запроса из адреса соединения
-		const string authority = fmk::format("%s:%u", this->_client._unit->client.getTarget(eid).c_str(), this->_client._unit->client.getTargetPort(eid));
-		// Поля заголовков расширенного CONNECT RFC 8441
-		vector <proto::http::h2::hpack::field_t> fields;
-		// Дописываем псевдо-заголовок метода CONNECT
-		fields.emplace_back(":method", "CONNECT");
-		// Дописываем псевдо-заголовок полномочий цели
-		fields.emplace_back(":authority", authority);
-		// Дописываем псевдо-заголовок протокола туннеля
-		fields.emplace_back(":protocol", "websocket");
-		// Дописываем псевдо-заголовок схемы цели
-		fields.emplace_back(":scheme", "http");
-		// Дописываем псевдо-заголовок пути цели
-		fields.emplace_back(":path", this->_client._path);
-		// Дописываем ключ запроса рукопожатия
-		fields.emplace_back("sec-websocket-key", peer.handshake.key);
-		// Дописываем версию протокола WebSocket
-		fields.emplace_back("sec-websocket-version", ::to_string(peer.handshake.version));
-		// Если подпротоколы предложены
-		if(!peer.handshake.subprotocols.empty()){
-			// Перечисление предложенных подпротоколов
-			string offered = "";
-			/**
-			 * Перечисляем предложенные подпротоколы через запятую
-			 */
-			for(size_t item = 0; item < peer.handshake.subprotocols.size(); item++){
-				// Разделяем подпротоколы запятой с пробелом
-				if(item > 0)
-					// Дописываем разделитель перечисления
-					offered.append(", ");
-				// Дописываем очередной предложенный подпротокол
-				offered.append(peer.handshake.subprotocols[item]);
-			}
-			// Дописываем заголовок предложенных подпротоколов
-			fields.emplace_back("sec-websocket-protocol", offered);
-		}
-		// Отправляем клиентскую преамбулу и SETTINGS соединения
-		this->_parser.sendPreface();
-		// Отправляем HEADERS расширенного CONNECT без завершения потока
-		this->_parser.sendHeaders(this->_sid, fields, false);
-		// Сообщаем об успешном начале обмена
-		result = true;
+		// Готовим учётные данные авторизации сессии
+		this->prepare(peer);
+		// Отправляем запрос расширенного CONNECT сессии
+		result = this->sendPeer(peer);
 	/**
 	 * Если возникает ошибка
 	 */
@@ -553,6 +626,8 @@ awh::client::Websocket::Http2::Http2(websocket_t & client) noexcept :
 	settings.enableConnectProtocol = 1;
 	// Применяем параметры SETTINGS соединения
 	this->_parser.settings(settings);
+	// Переводим парсер в роль соединения, несущего WebSocket поверх расширенного CONNECT
+	this->_parser.proto(proto::http::proto_t::WEBSOCKET2);
 	// Подписываем парсер на готовность потока к отправке
 	this->_parser.on(proto::http::parser_http2_t::writable_callback_t([this](const uint32_t sid) noexcept {
 		// Досылаем очередь потока по готовности транспорта

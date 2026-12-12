@@ -1,0 +1,475 @@
+/**
+ * @file digest.cpp
+ * @date 2026-12-11
+ *
+ * @license{LicenseRef-AWH-1.0}
+ *
+ * @author Yuriy Lobarev
+ *
+ * @telegram{forman}
+ * @phone{+7 (910) 983-95-90}
+ *
+ * @email forman@anyks.com
+ * @site https://anyks.com
+ *
+ * @brief Пример работы с серверным фасадом WebSocket и авторизацией Digest на всех транспортах — демонстрация
+ *        переключения протокола Upgrade поверх HTTP/1.1 и обмена кадрами RFC 6455 (loopback)
+ *
+ * @copyright Copyright © 2026
+ *
+ */
+
+/**
+ * Стандартные модули
+ */
+#include <chrono>
+#include <string>
+#include <thread>
+#include <vector>
+#include <future>
+#include <cstdint>
+#include <cstdlib>
+#include <iostream>
+
+/**
+ * Подключаем заголовочные файлы проекта
+ */
+#include <sys/fmk.hpp>
+#include <args/args.hpp>
+#include <client/websocket.hpp>
+#include <server/websocket.hpp>
+#include <proto/quic/params.hpp>
+#include <cryptography/tls/coder.hpp>
+#include "../../../tests/proto/http/proxy/port.hpp"
+
+/**
+ * Используем пространство имён AWH
+ */
+using namespace awh;
+/**
+ * Используем пространство имён параметров запуска
+ */
+using namespace awh::args;
+/**
+ * Используем пространство имён заполнителей связывания функций
+ */
+using namespace std::placeholders;
+
+/**
+ * @brief Класс демонстрационного окружения серверного фасада WebSocket
+ *
+ */
+typedef class Demo {
+	private:
+		// Признак принятого эха сообщения
+		bool _echoed;
+		// Признак открытого клиентского соединения
+		bool _opened;
+	private:
+		// Порт прослушивания сервера
+		uint16_t _port;
+	private:
+		// Тип сокета транспорта демонстрации
+		event::type_t _type;
+		// Протокол транспорта демонстрации
+		event::protocol_t _protocol;
+	private:
+		// Версия HTTP транспорта демонстрации
+		proto::http::version_t _version;
+		// Алгоритм хэширования HTTP-авторизации демонстрации
+		proto::http::auth_t::hash_t _hash;
+		// Схема HTTP-авторизации демонстрации
+		proto::http::auth_t::type_t _scheme;
+	private:
+		// Демонстрационный клиентский фасад WebSocket
+		unique_ptr <client::websocket_t> _client;
+		// Серверный фасад WebSocket
+		unique_ptr <server::websocket_t> _server;
+	private:
+		/**
+		 * @brief Метод обработки изменения статуса сервера
+		 *
+		 * @param status статус состояния
+		 *
+		 */
+		void serverStatus(const event::status_t status) noexcept {
+			// Если сервер запущен
+			if(status == event::status_t::LAUNCHED){
+				// Начинаем прослушивание подключений
+				this->_server->listen(100);
+				// Поднимаем клиента в том же потоке цикла
+				this->_client->start();
+			}
+		}
+		/**
+		 * @brief Метод обработки принятого сервером сообщения
+		 *
+		 * @param cid  идентификатор события соединения
+		 * @param sid  идентификатор потока
+		 * @param data буфер данных сообщения
+		 * @param size размер буфера данных сообщения
+		 * @param text признак текстового сообщения
+		 *
+		 */
+		void serverMessage(const event::id_t cid, const uint64_t sid, const uint8_t * data, const size_t size, const bool text) noexcept {
+			// Выводим принятое сервером сообщение
+			cout << "Server received: " << string(reinterpret_cast <const char *> (data), size) << endl;
+			// Если транспорт мультиплексирован — эхо отправляется потоку
+			if((this->_version == proto::http::version_t::HTTP2) || (this->_version == proto::http::version_t::HTTP3))
+				// Отправляем сообщение обратно потоку как эхо
+				this->_server->sendMessage(cid, sid, data, size, text);
+			// Иначе эхо отправляется соединению
+			else
+				// Отправляем сообщение обратно соединению как эхо
+				this->_server->sendMessage(cid, data, size, text);
+		}
+		/**
+		 * @brief Метод обработки открытия сессии клиентским фасадом
+		 *
+		 * @param sid идентификатор потока
+		 *
+		 */
+		void clientOpen(const uint64_t sid) noexcept {
+			// Помечаем переключение протокола выполненным
+			this->_opened = true;
+			// Выводим факт открытия сессии клиентом
+			cout << "Client upgraded (stream " << sid << ")" << endl;
+			// Если транспорт мультиплексирован — сообщение отправляется потоку
+			if((this->_version == proto::http::version_t::HTTP2) || (this->_version == proto::http::version_t::HTTP3))
+				// Отправляем сообщение серверу потоком
+				this->_client->sendMessage(sid, "Hello", 5, true);
+			// Иначе сообщение отправляется соединению
+			else
+				// Отправляем сообщение серверу через клиентский фасад
+				this->_client->sendMessage("Hello", 5, true);
+		}
+		/**
+		 * @brief Метод обработки принятого клиентским фасадом сообщения
+		 *
+		 * @param sid  идентификатор потока
+		 * @param data буфер данных сообщения
+		 * @param size размер буфера данных сообщения
+		 * @param text признак текстового сообщения
+		 *
+		 */
+		void clientMessage([[maybe_unused]] const uint64_t sid, const uint8_t * data, const size_t size, [[maybe_unused]] const bool text) noexcept {
+			// Собираем текст принятого сообщения
+			const string message(reinterpret_cast <const char *> (data), size);
+			// Выводим принятое клиентом эхо
+			cout << "Client received echo: " << message << endl;
+			// Проверяем доставленное эхо сообщения
+			this->_echoed = (message == "Hello");
+			// Останавливаем событие клиента
+			this->_client->stop();
+			// Будим цикл событий сервера для возврата из start
+			this->_server->stop();
+		}
+		/**
+		 * @brief Метод обработки отказа клиентского фасада
+		 *
+		 * @param code код отказа переключения протокола
+		 *
+		 */
+		void clientError(const uint16_t code) noexcept {
+			// Выводим код отказа переключения протокола
+			cout << "Client upgrade failed, code " << code << endl;
+			// Останавливаем событие клиента
+			this->_client->stop();
+			// Будим цикл событий сервера для возврата из start
+			this->_server->stop();
+		}
+	public:
+		/**
+		 * @brief Метод выполнения демонстрации
+		 *
+		 * @param name     имя демонстрации для вывода
+		 * @param type     тип сокета транспорта
+		 * @param protocol протокол транспорта
+		 * @param version  версия HTTP транспорта
+		 * @param port     порт прослушивания сервера
+		 * @param scheme   схема HTTP-авторизации демонстрации
+		 * @param hash     алгоритм хэширования авторизации демонстрации
+		 * @return         признак успешного обмена
+		 *
+		 */
+		bool execute(const string & name, const event::type_t type, const event::protocol_t protocol, const proto::http::version_t version, const uint16_t port, const proto::http::auth_t::type_t scheme, const proto::http::auth_t::hash_t hash) noexcept {
+			// Сбрасываем признак принятого эха для чистой демонстрации
+			this->_echoed = false;
+			// Сбрасываем признак открытого соединения для чистой демонстрации
+			this->_opened = false;
+			// Сохраняем тип сокета транспорта демонстрации
+			this->_type = type;
+			// Сохраняем выделенный демонстрации порт прослушивания
+			this->_port = port;
+			// Сохраняем алгоритм хэширования демонстрации
+			this->_hash = hash;
+			// Сохраняем схему HTTP-авторизации демонстрации
+			this->_scheme = scheme;
+			// Сохраняем версию HTTP транспорта демонстрации
+			this->_version = version;
+			// Сохраняем протокол транспорта демонстрации
+			this->_protocol = protocol;
+			// Выводим имя запускаемой демонстрации
+			cout << "== " << name << " ==" << endl;
+			// Если транспорт QUIC — фасады создаются на контекстах безопасности TLS
+			if(this->_protocol == event::protocol_t::QUIC){
+				// Контекст безопасности сервера QUIC
+				const tls::coder::id_t cts = tls::coder::context(event::node_t::SERVER, event::protocol_t::QUIC);
+				// Устанавливаем ALPN протокола HTTP/3 серверу
+				tls::coder::alpn(cts, {tls::coder::alpn_t{0, "h3"}});
+				// Устанавливаем приватный ключ сервера из каталога образцов
+				tls::coder::privateKey(cts, "../sh/certificates/server/key.pem");
+				// Устанавливаем сертификат сервера из каталога образцов
+				tls::coder::certificate(cts, "../sh/certificates/server/cert.pem");
+				// Отключаем проверку имени сервера в сертификате
+				tls::coder::validateServerNameIndication(cts, false);
+				// Создаём серверный фасад на серверном контексте безопасности
+				this->_server = make_unique <server::websocket_t> (cts);
+				// Контекст безопасности клиента QUIC
+				const tls::coder::id_t ctl = tls::coder::context(event::node_t::CLIENT, event::protocol_t::QUIC);
+				// Устанавливаем ALPN протокола HTTP/3 клиенту
+				tls::coder::alpn(ctl, {tls::coder::alpn_t{0, "h3"}});
+				// Отключаем проверку имени сервера в сертификате
+				tls::coder::validateServerNameIndication(ctl, false);
+				// Создаём клиентский фасад на клиентском контексте безопасности
+				this->_client = make_unique <client::websocket_t> (tls::coder::transport(ctl));
+				// Транспортные параметры соединений QUIC
+				proto::quic::params::params_t params;
+				// Устанавливаем таймаут простоя соединения
+				params.maxIdleTimeout = 30000;
+				// Устанавливаем лимит данных соединения
+				params.initialMaxData = 1048576;
+				// Устанавливаем лимит числа однонаправленных потоков
+				params.initialMaxStreamsUni = 100;
+				// Устанавливаем предельный размер датаграммы приложения
+				params.maxDatagramFrameSize = 1200;
+				// Устанавливаем лимит числа двунаправленных потоков
+				params.initialMaxStreamsBidi = 100;
+				// Устанавливаем лимит данных однонаправленных потоков
+				params.initialMaxStreamDataUni = 262144;
+				// Устанавливаем лимит данных локальных двунаправленных потоков
+				params.initialMaxStreamDataBidiLocal = 262144;
+				// Устанавливаем лимит данных удалённых двунаправленных потоков
+				params.initialMaxStreamDataBidiRemote = 262144;
+				// Устанавливаем транспортные параметры соединений QUIC серверу
+				this->_server->params(params);
+				// Устанавливаем транспортные параметры соединения QUIC клиенту
+				this->_client->params(params);
+			// Иначе фасады создаются без контекста безопасности
+			} else {
+				// Создаём серверный фасад поверх потокового транспорта
+				this->_server = make_unique <server::websocket_t> ();
+				// Создаём клиентский фасад поверх потока
+				this->_client = make_unique <client::websocket_t> ();
+			}
+			// Создаём событие сервера транспорта демонстрации
+			this->_server->init(event::family_t::IPV4, this->_type, this->_protocol);
+			// Устанавливаем версию HTTP транспорта серверного фасада
+			this->_server->version(this->_version);
+			// Устанавливаем схему HTTP-авторизации серверного фасада
+			this->_server->scheme(this->_scheme, this->_hash);
+			// Устанавливаем название сервера вызова Digest-авторизации
+			this->_server->realm("websocket.local");
+			// Регистрируем проверку пары логин/пароль BASIC демонстрации
+			this->_server->callbackCheckUser([](const string & user, const string & pass) noexcept -> bool {
+				// Выполняем сравнение логина и пароля пользователя
+				return ((user == "login") && (pass == "secret"));
+			});
+			// Регистрируем извлечение пароля DIGEST демонстрации
+			this->_server->callbackExtractPass([](const string & user) noexcept -> string {
+				// Если логин соответствует то подменяем по умолчанию пароль на "secret" (так-как это пример)
+				return (user == "login" ? "secret" : "");
+			});
+			// Регистрируем проверку токена BEARER демонстрации
+			this->_server->callbackCheckToken([](const string & token) noexcept -> bool {
+				// Выполняем проверку токена
+				return (token == "token");
+			});
+			// Регистрируем извлечение ключа HMAC демонстрации
+			this->_server->callbackExtractKey([](const string & keyId) noexcept -> string {
+				// Выводим ключ HMAC по умолчанию как "shared-secret-key" (так-как это пример)
+				return (keyId == "test-key" ? "shared-secret-key" : "");
+			});
+			// Устанавливаем хост сервера на локальной петле
+			this->_server->setHost("127.0.0.1");
+			// Устанавливаем порт прослушивания сервера
+			this->_server->setPort(this->_port);
+			// Регистрируем коллбэк изменения статуса сервера
+			this->_server->on <void (const event::status_t)> ("status", &Demo::serverStatus, this, _1);
+			// Регистрируем коллбэк принятого сервером сообщения
+			this->_server->on <void (const event::id_t, const uint64_t, const uint8_t *, const size_t, const bool)> ("message", &Demo::serverMessage, this, _1, _2, _3, _4, _5);
+			// Создаём событие клиента транспорта демонстрации
+			this->_client->init(event::family_t::IPV4, this->_type, this->_protocol);
+			// Устанавливаем версию HTTP транспорта клиентского фасада
+			this->_client->version(this->_version);
+			// Устанавливаем схему HTTP-авторизации клиентского фасада
+			this->_client->scheme(this->_scheme, this->_hash);
+			// Устанавливаем логин пользователя авторизации
+			this->_client->user("login");
+			// Устанавливаем пароль пользователя авторизации
+			this->_client->pass("secret");
+			// Устанавливаем метку подписи HMAC авторизации
+			this->_client->label("sig1");
+			// Устанавливаем токен доступа авторизации
+			this->_client->token("token");
+			// Устанавливаем идентификатор ключа подписи HMAC авторизации
+			this->_client->keyId("test-key");
+			// Устанавливаем секретный ключ подписи HMAC авторизации
+			this->_client->key("shared-secret-key");
+			// Устанавливаем опции клиента для неблокирующего обмена
+			this->_client->setOptions(event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY);
+			// Устанавливаем адрес сервера на локальной петле
+			this->_client->setTarget("127.0.0.1");
+			// Устанавливаем порт сервера
+			this->_client->setTargetPort(this->_port);
+			// Устанавливаем путь цели запроса переключения протокола
+			this->_client->path("/chat");
+			// Регистрируем коллбэк открытия сессии клиентским фасадом
+			this->_client->on <void (const uint64_t)> ("open", &Demo::clientOpen, this, _1);
+			// Регистрируем коллбэк отказа клиентского фасада
+			this->_client->on <void (const uint16_t)> ("error", &Demo::clientError, this, _1);
+			// Регистрируем коллбэк принятого клиентским фасадом сообщения
+			this->_client->on <void (const uint64_t, const uint8_t *, const size_t, const bool)> ("message", &Demo::clientMessage, this, _1, _2, _3, _4);
+			// Обещание завершения работы фонового потока цикла событий
+			promise <void> finished;
+			// Ожидание завершения работы фонового потока цикла событий
+			future <void> waiter = finished.get_future();
+			// Запускаем сервер-лаунчер в фоновом потоке
+			thread worker([this, &finished]() noexcept {
+				// Запускаем цикл событий сервера
+				this->_server->start();
+				// Сигнализируем завершение работы фонового потока
+				finished.set_value();
+			});
+			// Ожидаем завершения обмена в пределах сторожевого таймаута
+			if(waiter.wait_for(chrono::milliseconds(8000)) == future_status::timeout){
+				// Останавливаем событие клиента
+				this->_client->stop();
+				// Будим цикл событий сервера
+				this->_server->stop();
+				// Ожидаем завершения фонового потока
+				waiter.wait_for(chrono::seconds(2));
+			}
+			// Дожидаемся завершения фонового потока
+			if(worker.joinable())
+				// Соединяем фоновый поток
+				worker.join();
+			// Выводим итог демонстрации
+			cout << "WebSocket echo: " << (this->_echoed ? "OK" : "FAIL") << endl;
+			// Возвращаем признак успешного обмена
+			return this->_echoed;
+		}
+		/**
+		 * @brief Конструктор
+		 *
+		 */
+		explicit Demo() noexcept :
+		 _echoed(false), _opened(false),
+		 _port(24801), _type(event::type_t::STREAM),
+		 _protocol(event::protocol_t::TCP),
+		 _version(proto::http::version_t::HTTP1_1),
+		 _hash(proto::http::auth_t::hash_t::NONE),
+		 _scheme(proto::http::auth_t::type_t::DIGEST) {}
+} demo_t;
+
+/**
+ * @brief Точка входа набора демонстраций серверного фасада WebSocket
+ *
+ * @return код завершения работы
+ *
+ */
+int32_t main(const int32_t argc, char * argv[]) noexcept {
+	// Инициализируем среду выполнения до всякой выдачи памяти
+	fmk::initialize();
+	// Создаём объект сбора параметров запуска приложения
+	args_t args;
+	// Описываем обязательный параметр алгоритма хэширования авторизации
+	static_cast <void> (args.schema().add("hash", 'H', Schema::value_t::OPTIONAL, "DIGEST hashing algorithm: md5, sha1, sha224, sha256, sha384 or sha512 (required)"));
+	// Разбираем набор аргументов запуска
+	if(!args.parse(argc, const_cast <const char **> (argv))){
+		// Выводим подсказку по запуску приложения
+		cout << args.usage() << endl;
+		// Выходим из приложения с кодом отказа
+		return EXIT_FAILURE;
+	}
+	// Позиционные доводы с именованным параметром не сочетаются
+	if(!args.operands().empty()){
+		// Выводим подсказку по запуску приложения
+		cout << args.usage() << endl;
+		// Выходим из приложения с кодом отказа
+		return EXIT_FAILURE;
+	}
+	// Алгоритм хэширования авторизации задаётся только явно — параметр обязателен
+	if(!args.has("hash")){
+		// Выводим подсказку по запуску приложения
+		cout << args.usage() << endl;
+		// Выходим из приложения с кодом отказа
+		return EXIT_FAILURE;
+	}
+	// Значение параметра алгоритма хэширования
+	const string hashName = args.get <string> ("hash");
+	// Алгоритм хэширования демонстрации
+	proto::http::auth_t::hash_t hash = proto::http::auth_t::hash_t::NONE;
+	// Если алгоритм хэширования принадлежит к MD5
+	if(hashName == "md5")
+		// Устанавливаем алгоритм хэширования как MD5
+		hash = proto::http::auth_t::hash_t::MD5;
+	// Если алгоритм хэширования принадлежит к SHA1
+	else if(hashName == "sha1")
+		// Устанавливаем алгоритм хэширования как SHA1
+		hash = proto::http::auth_t::hash_t::SHA1;
+	// Если алгоритм хэширования принадлежит к SHA224
+	else if(hashName == "sha224")
+		// Устанавливаем алгоритм хэширования как SHA224
+		hash = proto::http::auth_t::hash_t::SHA224;
+	// Если алгоритм хэширования принадлежит к SHA256
+	else if(hashName == "sha256")
+		// Устанавливаем алгоритм хэширования как SHA256
+		hash = proto::http::auth_t::hash_t::SHA256;
+	// Если алгоритм хэширования принадлежит к SHA384
+	else if(hashName == "sha384")
+		// Устанавливаем алгоритм хэширования как SHA384
+		hash = proto::http::auth_t::hash_t::SHA384;
+	// Если алгоритм хэширования принадлежит к SHA512
+	else if(hashName == "sha512")
+		// Устанавливаем алгоритм хэширования как SHA512
+		hash = proto::http::auth_t::hash_t::SHA512;
+	// Если алгоритм хэширования не поддерживается
+	else {
+		// Выводим подсказку по запуску приложения
+		cout << args.usage() << endl;
+		// Выходим из приложения с кодом отказа
+		return EXIT_FAILURE;
+	}
+	// Выводим выбранный алгоритм хэширования демонстрации
+	cout << "Digest hash: " << hashName << endl;
+	// Признак успеха всех демонстраций
+	bool success = true;
+	// Запускаем демонстрацию переключения протокола HTTP/1.1 поверх TCP
+	if(!demo_t().execute("HTTP/1.1 Upgrade over TCP", event::type_t::STREAM, event::protocol_t::TCP, proto::http::version_t::HTTP1_1, pickTestPort(24800), proto::http::auth_t::type_t::DIGEST, hash))
+		// Помечаем неуспех набора демонстраций
+		success = false;
+	// Запускаем демонстрацию расширенного CONNECT поверх HTTP/2
+	if(!demo_t().execute("HTTP/2 extended CONNECT over TCP", event::type_t::STREAM, event::protocol_t::TCP, proto::http::version_t::HTTP2, pickTestPort(25000), proto::http::auth_t::type_t::DIGEST, hash))
+		// Помечаем неуспех набора демонстраций
+		success = false;
+	// Запускаем демонстрацию расширенного CONNECT поверх HTTP/3
+	if(!demo_t().execute("HTTP/3 extended CONNECT over QUIC", event::type_t::DATAGRAM, event::protocol_t::QUIC, proto::http::version_t::HTTP3, pickTestPort(24900), proto::http::auth_t::type_t::DIGEST, hash))
+		// Помечаем неуспех набора демонстраций
+		success = false;
+	/**
+	 * Для операционных систем с поддержкой SCTP: Linux, FreeBSD, Solaris и illumos
+	 */
+	#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+		// Запускаем демонстрацию кадров напрямую поверх SCTP STREAM
+		if(!demo_t().execute("Raw frames over SCTP STREAM", event::type_t::STREAM, event::protocol_t::SCTP, proto::http::version_t::HTTP1_1, pickTestPort(25100), proto::http::auth_t::type_t::DIGEST, hash))
+			// Помечаем неуспех набора демонстраций
+			success = false;
+		// Запускаем демонстрацию кадров напрямую поверх SCTP SEQPACKET
+		if(!demo_t().execute("Raw frames over SCTP SEQPACKET", event::type_t::SEQPACKET, event::protocol_t::SCTP, proto::http::version_t::HTTP1_1, pickTestPort(25200), proto::http::auth_t::type_t::DIGEST, hash))
+			// Помечаем неуспех набора демонстраций
+			success = false;
+	#endif
+	// Возвращаем код завершения по итогу всех демонстраций
+	return (success ? EXIT_SUCCESS : EXIT_FAILURE);
+}

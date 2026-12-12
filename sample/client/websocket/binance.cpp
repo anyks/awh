@@ -1,0 +1,383 @@
+/**
+ * @file binance.cpp
+ * @date 2026-12-11
+ *
+ * @license{LicenseRef-AWH-1.0}
+ *
+ * @author Yuriy Lobarev
+ *
+ * @telegram{forman}
+ * @phone{+7 (910) 983-95-90}
+ *
+ * @email forman@anyks.com
+ * @site https://anyks.com
+ *
+ * @brief Пример работы с клиентским фасадом WebSocket — подключение к публичному
+ *        потоку Binance (wss://stream.binance.com:9443/ws), подписка SUBSCRIBE
+ *        на aggTrade выбранных пар и вывод входящих сообщений
+ *
+ * @details По образцу AWH v4 `sample/wsClient2.cpp`: после рукопожатия клиент
+ *          отправляет один JSON-запрос подписки, сервер отвечает служебным
+ *          результатом и потоком aggTrade. Параметры запуска — модуль args:
+ *          --symbols (потоки через запятую), --limit (число сообщений до
+ *          завершения), --timeout (сторожевой таймаут в миллисекундах).
+ *
+ * @copyright Copyright © 2026
+ *
+ */
+
+/**
+ * Стандартные модули
+ */
+#include <chrono>
+#include <string>
+#include <vector>
+#include <future>
+#include <thread>
+#include <cstdlib>
+#include <cstdint>
+#include <iostream>
+
+/**
+ * Подключаем заголовочные файлы проекта
+ */
+#include <sys/fmk.hpp>
+#include <sys/log.hpp>
+#include <unit/dns.hpp>
+#include <args/args.hpp>
+#include <client/websocket.hpp>
+#include <cryptography/tls/coder.hpp>
+#include <num/lexical/lexical.hpp>
+
+/**
+ * Используем пространство имён AWH
+ */
+using namespace awh;
+/**
+ * Используем пространство имён заполнителей связывания функций
+ */
+using namespace std::placeholders;
+
+/**
+ * @brief Класс демонстрационного окружения клиента публичного потока Binance
+ *
+ */
+typedef class Demo {
+	private:
+		// Признак отказа переключения протокола
+		bool _failed;
+	private:
+		// Предельное число принятых сообщений перед завершением
+		size_t _limit;
+		// Число принятых сообщений
+		size_t _received;
+	private:
+		// Список потоков подписки aggTrade
+		vector <string> _streams;
+	private:
+		// DNS-резолвер доменного имени публичного потока
+		unique_ptr <unit::dns_t> _dns;
+		// Клиентский фасад WebSocket
+		unique_ptr <client::websocket_t> _client;
+	private:
+		/**
+		 * @brief Метод обработки открытия сессии клиентским фасадом
+		 *
+		 */
+		void clientOpen([[maybe_unused]] const uint64_t sid) noexcept {
+			// Выводим уведомление об открытии сессии
+			cout << "Connected to Binance stream" << endl;
+			// Собираем запрос подписки SUBSCRIBE в JSON
+			string query = "{\"id\":1,\"method\":\"SUBSCRIBE\",\"params\":[";
+			/**
+			 * Перечисляем потоки подписки через запятую
+			 */
+			for(size_t item = 0; item < this->_streams.size(); item++){
+				// Разделяем потоки подписки запятой
+				if(item > 0)
+					// Дописываем разделитель потоков подписки
+					query.append(",");
+				// Дописываем очередной поток подписки в кавычках
+				query.append(fmk::format("\"%s\"", this->_streams[item].c_str()));
+			}
+			// Завершаем массив параметров и объект запроса подписки
+			query.append("]}");
+			// Отправляем запрос подписки серверу текстовым сообщением
+			this->_client->sendMessage(query.data(), query.size(), true);
+		}
+		/**
+		 * @brief Метод обработки принятого клиентским фасадом сообщения
+		 *
+		 * @param sid  идентификатор потока
+		 * @param data буфер данных сообщения
+		 * @param size размер буфера данных сообщения
+		 * @param text признак текстового сообщения
+		 *
+		 */
+		void clientMessage([[maybe_unused]] const uint64_t sid, const uint8_t * data, const size_t size, const bool text) noexcept {
+			// Если сообщение текстовое — выводим его целиком
+			if(text)
+				// Выводим текст принятого сообщения
+				cout << string(reinterpret_cast <const char *> (data), size) << endl;
+			// Иначе выводим только размер принятого сообщения
+			else
+				// Выводим размер принятого двоичного сообщения
+				cout << "binary message: " << size << " bytes" << endl;
+			// Увеличиваем счётчик принятых сообщений
+			this->_received++;
+			// Если предельное число сообщений достигнуто — завершаем работу
+			if((this->_limit > 0) && (this->_received >= this->_limit))
+				// Останавливаем клиентское событие
+				this->_client->stop();
+		}
+		/**
+		 * @brief Метод обработки отказа резолвинга DNS клиентским фасадом
+		 *
+		 * @param id     идентификатор DNS-запроса
+		 * @param record тип записи DNS
+		 * @param domain доменное имя отказа резолвинга
+		 *
+		 */
+		void clientDnsFailure([[maybe_unused]] const unit::dns_t::id_t id, const unit::dns_t::record_t record, const string & domain) noexcept {
+			// Выводим отказ резолвинга доменного имени
+			cout << "DNS failure: " << domain << " record=" << static_cast <uint16_t> (record) << endl;
+		}
+		/**
+		 * @brief Метод обработки состояния TLS клиентским фасадом
+		 *
+		 * @param state состояние TLS
+		 *
+		 */
+		void clientTlsState(const tls::coder::state_t state) noexcept {
+			// Выводим состояние TLS соединения
+			cout << "TLS state: " << static_cast <uint16_t> (state) << endl;
+		}
+		/**
+		 * @brief Метод обработки ошибки TLS клиентским фасадом
+		 *
+		 * @param error   код ошибки TLS
+		 * @param message сообщение об ошибке TLS
+		 *
+		 */
+		void clientTlsError(const tls::coder::error_t error, const string & message) noexcept {
+			// Выводим ошибку TLS соединения
+			cout << "TLS error: " << static_cast <uint16_t> (error) << " " << message << endl;
+		}
+		/**
+		 * @brief Метод обработки отказа клиентского фасада
+		 *
+		 * @param code код отказа переключения протокола
+		 *
+		 */
+		void clientError(const uint16_t code) noexcept {
+			// Запоминаем отказ переключения протокола
+			this->_failed = true;
+			// Выводим код отказа переключения протокола
+			cout << "WebSocket refused: " << code << endl;
+			// Останавливаем клиентское событие
+			this->_client->stop();
+		}
+	public:
+		/**
+		 * @brief Метод выполнения демонстрации
+		 *
+		 * @param streams список потоков подписки aggTrade
+		 * @param limit   предельное число принятых сообщений (0 — без предела)
+		 * @param timeout сторожевой таймаут в миллисекундах
+		 * @return        признак успешного обмена
+		 *
+		 */
+		bool execute(const vector <string> & streams, const size_t limit, const uint32_t timeout) noexcept {
+			// Результат работы функции
+			bool result = false;
+			/**
+			 * Выполняем перехват ошибок
+			 */
+			try {
+				// Сбрасываем счётчик принятых сообщений
+				this->_received = 0;
+				// Сбрасываем признак отказа переключения протокола
+				this->_failed = false;
+				// Сохраняем предельное число принятых сообщений
+				this->_limit = limit;
+				// Сохраняем список потоков подписки
+				this->_streams = streams;
+				// Контекст безопасности клиента TCP
+				const tls::coder::id_t ctl = tls::coder::context(event::node_t::CLIENT, event::protocol_t::TCP);
+				// Если контекст безопасности клиента не создан
+				if(ctl == 0)
+					// Выходим из метода с отказом
+					return result;
+				// Устанавливаем ALPN протокола HTTP/1.1 клиенту
+				tls::coder::alpn(ctl, {tls::coder::alpn_t{1, "http/1.1"}});
+				// Отключаем проверку имени сервера в сертификате публичного потока
+				tls::coder::validateServerNameIndication(ctl, false);
+				// Создаём клиентский фасад на клиентском контексте безопасности
+				this->_dns = make_unique <unit::dns_t> (event::family_t::IPV4);
+				// Устанавливаем публичный DNS-сервер резолвинга имени потока
+				this->_dns->setServers(vector <string> {"77.88.8.8", "77.88.8.1"});
+				// Создаём клиентский фасад на клиентском контексте безопасности с DNS-резолвером
+				this->_client = make_unique <client::websocket_t> (tls::coder::transport(ctl), this->_dns.get());
+				// Создаём событие клиента потокового транспорта TCP
+				this->_client->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+				// Устанавливаем версию HTTP транспорта клиентского фасада
+				this->_client->version(proto::http::version_t::HTTP1_1);
+				// Устанавливаем адрес публичного потока Binance
+				this->_client->setTarget("stream.binance.com");
+				// Устанавливаем порт публичного потока Binance
+				this->_client->setTargetPort(9443);
+				// Устанавливаем путь комбинированного потока Binance
+				this->_client->path("/stream");
+				// Регистрируем коллбэк открытия сессии клиентским фасадом
+				this->_client->on <void (const uint64_t)> ("open", &Demo::clientOpen, this, _1);
+				// Регистрируем коллбэк отказа клиентского фасада
+				this->_client->on <void (const uint16_t)> ("error", &Demo::clientError, this, _1);
+				// Регистрируем коллбэк состояния TLS клиентского фасада
+				this->_client->on <void (const tls::coder::state_t)> ("state_tls", &Demo::clientTlsState, this, _1);
+				// Регистрируем коллбэк ошибок TLS клиентского фасада
+				this->_client->on <void (const tls::coder::error_t, const string &)> ("error_tls", &Demo::clientTlsError, this, _1, _2);
+				// Регистрируем коллбэк принятого клиентским фасадом сообщения
+				this->_client->on <void (const uint64_t, const uint8_t *, const size_t, const bool)> ("message", &Demo::clientMessage, this, _1, _2, _3, _4);
+				// Регистрируем коллбэк отказа резолвинга DNS клиентского фасада
+				this->_client->on <void (const unit::dns_t::id_t, const unit::dns_t::record_t, const string &)> ("failure_dns", &Demo::clientDnsFailure, this, _1, _2, _3);
+				// Обещание завершения работы фонового потока цикла событий
+				promise <void> finished;
+				// Ожидание завершения работы фонового потока цикла событий
+				future <void> waiter = finished.get_future();
+				// Запускаем клиент-лаунчер в фоновом потоке
+				thread worker([this, &finished]() noexcept {
+					// Запускаем цикл событий клиента
+					this->_client->start();
+					// Сигнализируем завершение работы фонового потока
+					finished.set_value();
+				});
+				// Ожидаем завершения обмена в пределах сторожевого таймаута
+				if(waiter.wait_for(chrono::milliseconds(timeout)) == future_status::timeout){
+					// Останавливаем клиентское событие
+					this->_client->stop();
+					// Ожидаем завершения фонового потока
+					waiter.wait_for(chrono::seconds(2));
+				}
+				// Дожидаемся завершения фонового потока
+				if(worker.joinable())
+					// Соединяем фоновый поток
+					worker.join();
+				// Сообщаем об успешном обмене при отсутствии отказа и принятых сообщениях
+				result = (!this->_failed && (this->_received > 0));
+				// Выводим итог демонстрации
+				cout << "Binance stream: " << (result ? "OK" : "FAIL") << " (" << this->_received << " messages)" << endl;
+			/**
+			 * Если возникает ошибка
+			 */
+			} catch(const exception & error) {
+				/**
+				 * Если включён режим отладки
+				 */
+				#if defined(DEBUG_MODE)
+					// Записываем ошибку в лог
+					log::debug("%s", __PRETTY_FUNCTION__, {streams.size(), limit, timeout}, log::flag_t::CRITICAL, error.what());
+				/**
+				 * Если режим отладки не включён
+				 */
+				#else
+					// Записываем ошибку в лог
+					log::print("%s", log::flag_t::CRITICAL, error.what());
+				#endif
+			}
+			// Выводим результат работы функции
+			return result;
+		}
+		/**
+		 * @brief Конструктор
+		 *
+		 */
+		explicit Demo() noexcept : _failed(false), _limit(0), _received(0) {}
+} demo_t;
+
+/**
+ * @brief Точка входа демонстрации клиентского фасада WebSocket к публичному потоку Binance
+ *
+ * @param argc число аргументов командной строки
+ * @param argv аргументы запуска; потоки задаются параметром --symbols
+ * @return     код завершения работы
+ *
+ */
+int32_t main(const int32_t argc, char * argv[]) noexcept {
+	// Инициализируем среду выполнения до всякой выдачи памяти
+	fmk::initialize();
+	// Создаём объект сбора параметров запуска приложения
+	args::args_t args;
+	// Описываем параметр предельного числа принятых сообщений
+	static_cast <void> (args.schema().add("limit", 'l', args::Schema::value_t::OPTIONAL, "message limit before completion (default 5)"));
+	// Описываем параметр сторожевого таймаута в миллисекундах
+	static_cast <void> (args.schema().add("timeout", 't', args::Schema::value_t::OPTIONAL, "watchdog timeout in milliseconds (default 30000)"));
+	// Описываем параметр потоков подписки через запятую
+	static_cast <void> (args.schema().add("symbols", 's', args::Schema::value_t::OPTIONAL, "Binance threads separated by commas (default btcusdt@aggTrade,ethusdt@aggTrade)"));
+	// Разбираем набор аргументов запуска
+	if(!args.parse(argc, const_cast <const char **> (argv))){
+		/**
+		 * Перебираем отказы разбора для вывода в журнал
+		 */
+		for(auto & error : args.errors())
+			// Выводим сообщение об отказе разбора
+			log::print("%s", log::flag_t::WARNING, args::message(error.first));
+		// Выводим подсказку по запуску приложения
+		cout << args.usage() << endl;
+		// Выходим из приложения с кодом отказа
+		return EXIT_FAILURE;
+	}
+	// Позиционные доводы с именованным параметром не сочетаются
+	if(!args.operands().empty()){
+		// Выводим подсказку по запуску приложения
+		cout << args.usage() << endl;
+		// Выходим из приложения с кодом отказа
+		return EXIT_FAILURE;
+	}
+	// Список потоков подписки демонстрации
+	vector <string> streams;
+	// Потоки подписки из именованного параметра либо значение по умолчанию
+	const string symbols = args.has("symbols") ? args.get <string> ("symbols") : "btcusdt@aggTrade,ethusdt@aggTrade";
+	// Разделяем значение параметра потоков на отдельные потоки
+	fmk::split(symbols, ",", streams);
+	// Если список потоков подписки пуст
+	if(streams.empty()){
+		// Выводим подсказку по запуску приложения
+		cout << args.usage() << endl;
+		// Выходим из приложения с кодом отказа
+		return EXIT_FAILURE;
+	}
+	// Предельное число принятых сообщений из именованного параметра
+	size_t limit = 5;
+	// Если параметр предельного числа сообщений задан
+	if(args.has("limit")){
+		// Текст параметра предельного числа сообщений
+		const string text = args.get <string> ("limit");
+		// Разбираем предельное число сообщений собственным лексическим модулем
+		const auto parsed = lexical::fromChars(text.data(), text.data() + text.size(), limit);
+		// Если предельное число сообщений не разобрано
+		if(!parsed){
+			// Выводим подсказку по запуску приложения
+			cout << args.usage() << endl;
+			// Выходим из приложения с кодом отказа
+			return EXIT_FAILURE;
+		}
+	}
+	// Сторожевой таймаут демонстрации из именованного параметра
+	uint32_t timeout = 30000;
+	// Если параметр сторожевого таймаута задан
+	if(args.has("timeout")){
+		// Текст параметра сторожевого таймаута
+		const string text = args.get <string> ("timeout");
+		// Разбираем сторожевой таймаут собственным лексическим модулем
+		const auto parsed = lexical::fromChars(text.data(), text.data() + text.size(), timeout);
+		// Если сторожевой таймаут не разобран
+		if(!parsed){
+			// Выводим подсказку по запуску приложения
+			cout << args.usage() << endl;
+			// Выходим из приложения с кодом отказа
+			return EXIT_FAILURE;
+		}
+	}
+	// Запускаем демонстрацию публичного потока Binance
+	return (demo_t().execute(streams, limit, timeout) ? EXIT_SUCCESS : EXIT_FAILURE);
+}

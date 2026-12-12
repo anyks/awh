@@ -50,6 +50,37 @@ bool awh::proto::websocket::Client::validate(const handshake_t & answer) const n
 	try {
 		// Ключ ответа сервера обязан совпасть с выработанным от ключа клиента
 		result = (!this->_key.empty() && (answer.version == WS_VERSION) && (answer.accept == this->accept(this->_key)));
+		// Если кодек не готов к расширению, но сервер его согласовал — ответ недействителен
+		if(!this->_permessage && answer.permessageDeflate)
+			// Сообщаем о неудачной проверке ответа сервера
+			result = false;
+		// Если расширение согласовано — проверяем допустимость согласованных параметров
+		if(result && answer.permessageDeflate){
+			// Разбираемое окно собственного предложения клиента
+			uint16_t offeredServer = 0;
+			// Разбираемое окно клиента собственного предложения
+			uint16_t offeredClient = 0;
+			// Признак поддержки окна клиента в собственном предложении
+			bool offeredClientWindow = false;
+			// Признак запрета контекста сервера в собственном предложении
+			bool offeredServerNoTakeover = false;
+			// Признак запрета контекста клиента в собственном предложении
+			bool offeredClientNoTakeover = false;
+			// Разбираем собственное предложение расширения для сверки ответа
+			static_cast <void> (this->parseDeflate(this->offerDeflate(), offeredServer, offeredServerNoTakeover, offeredClient, offeredClientNoTakeover, offeredClientWindow));
+			// Серверное окно допустимо только в предложенном клиентом диапазоне
+			if((answer.server.windowBits != 0) && ((answer.server.windowBits < 8) || (answer.server.windowBits > 15) || ((offeredServer != 0) && (answer.server.windowBits > offeredServer))))
+				// Сообщаем о неудачной проверке ответа сервера
+				result = false;
+			// Клиентское окно допустимо только при поддержке параметра в предложении
+			if((answer.client.windowBits != 0) && !offeredClientWindow)
+				// Сообщаем о неудачной проверке ответа сервера
+				result = false;
+			// Клиентское окно обязано быть в диапазоне протокола
+			if((answer.client.windowBits != 0) && ((answer.client.windowBits < 8) || (answer.client.windowBits > 15)))
+				// Сообщаем о неудачной проверке ответа сервера
+				result = false;
+		}
 	/**
 	 * Если возникает ошибка
 	 */
@@ -180,10 +211,14 @@ awh::proto::websocket_t::handshake_t awh::proto::websocket::Client::request(cons
 		result.key = this->_key;
 		// Устанавливаем версию протокола WebSocket
 		result.version = WS_VERSION;
-		// Передаём предложенные подпротоколы
-		result.subprotocols = subprotocols;
 		// Передаём предложенные расширения
 		result.extensions = extensions;
+		// Передаём предложенные подпротоколы
+		result.subprotocols = subprotocols;
+		// Если кодек готов к permessage-deflate — добавляем предложение расширения
+		if(this->_permessage)
+			// Добавляем предложение permessage-deflate в параметры запроса
+			result.extensions.push_back(this->offerDeflate());
 	/**
 	 * Если возникает ошибка
 	 */

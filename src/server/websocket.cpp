@@ -23,6 +23,8 @@
  * Подключаем заголовочные файлы проекта
  */
 #include <sys/log.hpp>
+#include <sys/fmk.hpp>
+#include <cryptography/tls/coder.hpp>
 
 /**
  * Подключаем внутренний заголовочный файл модуля
@@ -39,7 +41,8 @@ using namespace std;
  *
  */
 awh::server::Websocket::Peer::Peer() noexcept :
- wirefin(false), upgraded(false) {}
+ wirefin(false), upgraded(false),
+ authorization(proto::http::auth_t::owner_t::SERVER) {}
 
 /**
  * @brief Метод обработки открытия соединения QUIC
@@ -128,6 +131,17 @@ void awh::server::Websocket::accept(const event::id_t eid, const event::id_t cid
 		if(eid == this->_id.eid){
 			// Устанавливаем опции события соединения
 			this->_unit->server.setOptions(cid, event::options::NO_SIGILL | event::options::NO_SIGPIPE | event::options::REUSE_ADDR | event::options::REUSE_PORT | event::options::NO_IO_BLOCK | event::options::CLOSE_ON_EXEC | event::options::TCP_NO_DELAY);
+			// Если включён мультипротокольный режим и задан контекст TLS — TLS ведёт базовый сервер
+			if(this->_multi && (this->_id.cts > 0)){
+				// Передаём принятие соединения базовому серверу для создания TLS-соединения
+				server_t::accept(eid, cid);
+				// Дальше соединение не обрабатываем до выбора фронта по ALPN
+				return;
+			}
+			// Если включён мультипротокольный режим без TLS — фронт создаётся позже по преамбуле
+			if(this->_multi)
+				// Дальше соединение не обрабатываем до выбора фронта
+				return;
 			// Если транспорт HTTP/3 — фронт создаётся по открытию соединения QUIC
 			if(this->_version == proto::http::version_t::HTTP3)
 				// Завершаем обработку до открытия соединения QUIC
@@ -182,6 +196,208 @@ void awh::server::Websocket::accept(const event::id_t eid, const event::id_t cid
 	}
 }
 /**
+ * @brief Метод создания протокольного фронта соединения по версии транспорта
+ *
+ * @param cid     идентификатор события соединения
+ * @param version версия HTTP выбранного фронта
+ *
+ */
+void awh::server::Websocket::front(const event::id_t cid, const proto::http::version_t version) noexcept {
+	// Если соединение мультиплексировано — создаём фронт HTTP/2
+	if(version == proto::http::version_t::HTTP2)
+		// Создаём протокольный фронт соединения HTTP/2
+		this->_fronts.emplace(cid, make_unique <http2_t> (* this, cid));
+	// Если соединение обычное — создаём фронт HTTP/1.1
+	else
+		// Создаём протокольный фронт соединения HTTP/1.1
+		this->_fronts.emplace(cid, make_unique <http1_t> (* this, cid));
+}
+/**
+ * @brief Метод выбора фронта мультипротокольного соединения по октетам преамбулы
+ *
+ * @param eid    идентификатор события соединения
+ * @param buffer буфер входящих октетов
+ * @param size   размер буфера входящих октетов
+ * @return       признак выбора фронта и передачи октетов фронту
+ *
+ */
+bool awh::server::Websocket::sniff(const event::id_t eid, const uint8_t * buffer, const size_t size) noexcept {
+	// Результат работы функции
+	bool result = false;
+	// Накопленные октеты преамбулы соединения
+	vector <uint8_t> & pending = this->_preface[eid];
+	// Дописываем входящие октеты в накопление преамбулы
+	pending.insert(pending.end(), buffer, buffer + size);
+	// Клиентская преамбула HTTP/2
+	const string_view preface = proto::http::h2::proto::PREFACE;
+	// Если накопление короче преамбулы и является её началом
+	if((pending.size() < preface.size()) && (string_view(reinterpret_cast <const char *> (pending.data()), pending.size()) == preface.substr(0, pending.size())))
+		// Преамбула ещё не собрана целиком — ждём остальные октеты
+		return result;
+	// Помечаем выбор фронта выполненным
+	result = true;
+	// Если накопление начинается с клиентской преамбулы HTTP/2
+	if((pending.size() >= preface.size()) && (string_view(reinterpret_cast <const char *> (pending.data()), preface.size()) == preface))
+		// Создаём фронт HTTP/2 мультипротокольного соединения
+		this->front(eid, proto::http::version_t::HTTP2);
+	// Иначе соединение несёт HTTP/1.1
+	else
+		// Создаём фронт HTTP/1.1 мультипротокольного соединения
+		this->front(eid, proto::http::version_t::HTTP1_1);
+	// Если фронт выбран
+	if(result){
+		// Ищем созданный фронт соединения
+		auto entry = this->_fronts.find(eid);
+		// Если фронт найден — передаём накопленные октеты ему целиком
+		if(entry != this->_fronts.end())
+			// Передаём октеты преамбулы протокольному фронту соединения
+			entry->second->read(pending.data(), pending.size());
+		// Очищаем накопление преамбулы выбранного соединения
+		this->_preface.erase(eid);
+	}
+	// Выводим результат выбора фронта
+	return result;
+}
+/**
+ * @brief Метод обработки изменения состояния TLS
+ *
+ * @details Базовый сервер при TLS не вызывает виртуальный accept до рукопожатия,
+ *          а по его завершении транслирует событие accept потребителю. Здесь
+ *          мультипротокольный фасад сам создаёт фронт соединения по имени
+ *          согласованного ALPN-протокола именно этого TLS-соединения, поэтому
+ *          конфигурация контекста сервера и клиента может различаться
+ *          идентификаторами ALPN.
+ *
+ * @param id    идентификатор TLS
+ * @param eid   идентификатор клиента
+ * @param state состояние TLS
+ *
+ */
+void awh::server::Websocket::stateTLS(const tls::coder::id_t id, const event::id_t eid, [[maybe_unused]] const tls::coder::state_t state) noexcept {
+	/**
+	 * Выполняем перехват ошибок
+	 */
+	try {
+		// Если рукопожатие TLS успешно завершено и включён мультипротокольный режим
+		if((state == tls::coder::state_t::HANDSHAKED) && this->_multi){
+			// Устанавливаем опции события TLS-соединения аналогично обычному принятию
+			this->_unit->server.setOptions(eid, event::options::NO_SIGILL | event::options::NO_SIGPIPE | event::options::REUSE_ADDR | event::options::REUSE_PORT | event::options::NO_IO_BLOCK | event::options::CLOSE_ON_EXEC | event::options::TCP_NO_DELAY);
+			// Маркер имени согласованного ALPN-протокола в информационной строке
+			const string marker = "Protocol ALPN: ";
+			// Информационная строка TLS-соединения с согласованным именем ALPN
+			const string info = tls::coder::info(id);
+			// Начало имени согласованного ALPN-протокола в информационной строке
+			const size_t begin = info.find(marker);
+			// Имя согласованного ALPN-протокола этого соединения с переводом строки
+			string negotiated = ((begin != string::npos) ? info.substr(begin + marker.size()) : "");
+			/**
+			 * Удаляем переводы строки из хвоста имени согласованного ALPN-протокола
+			 */
+			while(!negotiated.empty() && ((negotiated.back() == '\n') || (negotiated.back() == '\r')))
+				// Удаляем завершающий перевод строки имени ALPN-протокола
+				negotiated.pop_back();
+			// Версия HTTP выбранного по имени ALPN фронта соединения
+			const proto::http::version_t version = (
+				fmk::compare(negotiated, "h2") ?
+				proto::http::version_t::HTTP2 :
+				proto::http::version_t::HTTP1_1
+			);
+			// Создаём фронт соединения по имени согласованного ALPN-протокола
+			this->front(eid, version);
+			// Ищем ранние расшифрованные октеты, полученные до выбора фронта
+			auto pending = this->_preface.find(eid);
+			// Если ранние октеты накоплены — отдаём их созданному фронту
+			if((pending != this->_preface.end()) && !pending->second.empty()){
+				// Ищем созданный фронт соединения
+				auto entry = this->_fronts.find(eid);
+				// Если фронт найден — передаём накопленные октеты ему целиком
+				if(entry != this->_fronts.end())
+					// Передаём ранние октеты протокольному фронту соединения
+					entry->second->read(pending->second.data(), pending->second.size());
+				// Удаляем накопление ранних октетов выбранного соединения
+				this->_preface.erase(pending);
+			}
+		}
+		// Иначе передаём состояние TLS базовому серверу
+		else
+			// Обрабатываем состояние TLS средствами базового фасада
+			server_t::stateTLS(id, eid, state);
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id, eid, static_cast <uint16_t> (state)}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+/**
+ * @brief Метод обработки события шифрования и дешифрования TLS
+ *
+ * @details Шифротекст обрабатывается базовым сервером (его residue-очередь),
+ *          а расшифрованные октеты мультипротокольного соединения сразу
+ *          уходят выбранному фронту минуя потребительский read.
+ *
+ * @param id     идентификатор TLS
+ * @param eid    идентификатор клиента
+ * @param event  тип события TLS
+ * @param buffer буфер данных события TLS
+ * @param size   размер данных события TLS
+ * @param ctx    промежуточный контекст для передачи в функцию обратного вызова
+ *
+ */
+void awh::server::Websocket::processTLS(const tls::coder::id_t id, const event::id_t eid, const tls::coder::event_t event, const uint8_t * buffer, const size_t size, void * ctx) noexcept {
+	// Если включён мультипротокольный режим и пришло расшифрование — октеты принадлежат фронту
+	if(this->_multi && (event == tls::coder::event_t::DECRYPTION)){
+		/**
+		 * Выполняем перехват ошибок
+		 */
+		try {
+			// Ищем протокольный фронт соединения по идентификатору
+			auto entry = this->_fronts.find(eid);
+			// Если фронт найден — передаём расшифрованные октеты ему
+			if(entry != this->_fronts.end())
+				// Передаём октеты соединения протокольному фронту
+				entry->second->read(buffer, size);
+			// Иначе фронт ещё не выбран — накапливаем ранние октеты до выбора по ALPN
+			else
+				// Дописываем расшифрованные октеты в накопление соединения
+				this->_preface[eid].insert(this->_preface[eid].end(), buffer, buffer + size);
+		/**
+		 * Если возникает ошибка
+		 */
+		} catch(const exception & error) {
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("%s", __PRETTY_FUNCTION__, {id, eid, static_cast <uint16_t> (event), buffer, size, ctx}, log::flag_t::CRITICAL, error.what());
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем ошибку в лог
+				log::print("%s", log::flag_t::CRITICAL, error.what());
+			#endif
+		}
+		// Дальше событие не обрабатываем — октеты уже у фронта
+		return;
+	}
+	// Иначе обрабатываем событие средствами базового фасада
+	server_t::processTLS(id, eid, event, buffer, size, ctx);
+}
+/**
  * @brief Метод обработки закрытия соединения QUIC
  *
  * @param cid   идентификатор события соединения
@@ -191,6 +407,8 @@ void awh::server::Websocket::accept(const event::id_t eid, const event::id_t cid
 void awh::server::Websocket::closed(const event::id_t cid, [[maybe_unused]] const awh::proto::quic::error_t error) noexcept {
 	// Удаляем протокольный фронт соединения из списка активных
 	this->_fronts.erase(cid);
+	// Удаляем накопление преамбулы закрытого соединения
+	this->_preface.erase(cid);
 }
 /**
  * @brief Метод обработки изменения состояния соединения
@@ -206,9 +424,12 @@ void awh::server::Websocket::state(const event::id_t eid, const event::status_t 
 	 */
 	try {
 		// Если соединение удалено
-		if(status == event::status_t::DESTROYED)
+		if(status == event::status_t::DESTROYED){
 			// Удаляем протокольный фронт соединения из списка активных
 			this->_fronts.erase(eid);
+			// Удаляем накопление преамбулы уничтоженного соединения
+			this->_preface.erase(eid);
+		}
 	/**
 	 * Если возникает ошибка
 	 */
@@ -242,12 +463,23 @@ void awh::server::Websocket::read(const event::id_t eid, const uint8_t * buffer,
 	 * Выполняем перехват ошибок
 	 */
 	try {
+		// Если задан контекст безопасности TLS — шифротекст расшифровывает базовый сервер
+		if(this->_id.cts > 0){
+			// Делегируем получение октетов базовому серверу
+			server_t::read(eid, buffer, size, ctx);
+			// Завершаем обработку — октеты принадлежат транспорту TLS
+			return;
+		}
 		// Ищем протокольный фронт соединения по идентификатору
 		auto entry = this->_fronts.find(eid);
 		// Если фронт найден
 		if(entry != this->_fronts.end())
 			// Передаём входящие октеты протокольному фронту
 			entry->second->read(buffer, size);
+		// Если фронт ещё не выбран в мультипротокольном режиме — выбираем по преамбуле
+		else if(this->_multi && (buffer != nullptr) && (size > 0))
+			// Выбираем фронт по накопленным октетам преамбулы
+			static_cast <void> (this->sniff(eid, buffer, size));
 	/**
 	 * Если возникает ошибка
 	 */
@@ -307,6 +539,56 @@ void awh::server::Websocket::stream(const event::id_t cid, const uint64_t sid, c
 	}
 }
 /**
+ * @brief Метод установки названия сервера для Digest-вызова авторизации
+ *
+ * @param realm название сервера
+ *
+ */
+void awh::server::Websocket::realm(string_view realm) noexcept {
+	// Запоминаем название сервера для Digest-вызова авторизации
+	this->_realm = string(realm);
+}
+/**
+ * @brief Метод включения мультипротокольного режима выбора фронта
+ *
+ * @param enabled признак включения мультипротокольного режима
+ *
+ */
+void awh::server::Websocket::multi(const bool enabled) noexcept {
+	// Запоминаем признак мультипротокольного режима фасада
+	this->_multi = enabled;
+}
+/**
+ * @brief Метод установки режима строгости проверки учётных данных
+ *
+ * @param mode режим проверки (SIMPLE либо STRICT)
+ *
+ */
+void awh::server::Websocket::mode(const proto::http::auth_t::mode_t mode) noexcept {
+	// Запоминаем режим строгости проверки учётных данных
+	this->_mode = mode;
+}
+/**
+ * @brief Метод установки версии HTTP транспорта
+ *
+ * @param version версия HTTP (HTTP1_1, HTTP2 либо HTTP3)
+ *
+ */
+void awh::server::Websocket::version(const proto::http::version_t version) noexcept {
+	// Запоминаем версию HTTP транспорта фасада
+	this->_version = version;
+}
+/**
+ * @brief Метод включения расширения permessage-deflate (RFC 7692)
+ *
+ * @param enabled признак включения расширения
+ *
+ */
+void awh::server::Websocket::permessageDeflate(const bool enabled) noexcept {
+	// Запоминаем признак готовности к расширению permessage-deflate
+	this->_permessage = enabled;
+}
+/**
  * @brief Метод установки функций обратного вызова
  *
  * @param callback функции обратного вызова
@@ -327,14 +609,108 @@ void awh::server::Websocket::subprotocols(const vector <string> & subprotocols) 
 	this->_subprotocols = subprotocols;
 }
 /**
- * @brief Метод установки версии HTTP транспорта
+ * @brief Метод установки переиспользования контекста направления (RFC 7692)
  *
- * @param version версия HTTP (HTTP1_1, HTTP2 либо HTTP3)
+ * @param event    направление обработки данных
+ * @param takeover признак переиспользования контекста направления
  *
  */
-void awh::server::Websocket::version(const proto::http::version_t version) noexcept {
-	// Запоминаем версию HTTP транспорта фасада
-	this->_version = version;
+void awh::server::Websocket::takeover(const compressor::event_t event, const bool takeover) noexcept {
+	// Если направление кодирования — запоминаем признак переиспользования контекста
+	if(event == compressor::event_t::ENCODE)
+		// Запоминаем переиспользование контекста кодирования фасада
+		this->_encode.takeover = takeover;
+	// Если направление декодирования — запоминаем признак переиспользования контекста
+	else if(event == compressor::event_t::DECODE)
+		// Запоминаем переиспользование контекста декодирования фасада
+		this->_decode.takeover = takeover;
+}
+/**
+ * @brief Метод установки поддержки окна направления в предложении (RFC 7692)
+ *
+ * @param event   направление обработки данных
+ * @param offered признак поддержки параметра max_window_bits направления в предложении
+ *
+ */
+void awh::server::Websocket::offerWindow(const compressor::event_t event, const bool offered) noexcept {
+	// Если направление кодирования — запоминаем поддержку окна кодирования в предложении
+	if(event == compressor::event_t::ENCODE)
+		// Запоминаем поддержку окна кодирования в предложении фасада
+		this->_encode.offerWindow = offered;
+	// Если направление декодирования — запоминаем поддержку окна декодирования в предложении
+	else if(event == compressor::event_t::DECODE)
+		// Запоминаем поддержку окна декодирования в предложении фасада
+		this->_decode.offerWindow = offered;
+}
+/**
+ * @brief Метод установки окна направления permessage-deflate (RFC 7692)
+ *
+ * @param event      направление обработки данных
+ * @param windowBits размер окна направления (0 — умолчание)
+ *
+ */
+void awh::server::Websocket::windowBits(const compressor::event_t event, const uint16_t windowBits) noexcept {
+	// Если направление кодирования — запоминаем размер окна кодирования
+	if(event == compressor::event_t::ENCODE)
+		// Запоминаем размер окна кодирования permessage-deflate
+		this->_encode.windowBits = windowBits;
+	// Если направление декодирования — запоминаем размер окна декодирования
+	else if(event == compressor::event_t::DECODE)
+		// Запоминаем размер окна декодирования permessage-deflate
+		this->_decode.windowBits = windowBits;
+}
+/**
+ * @brief Метод установки схемы HTTP-авторизации переключения протокола
+ *
+ * @param type схема авторизации (NONE отключает проверку)
+ * @param hash алгоритм хэширования для DIGEST и HMAC
+ *
+ */
+void awh::server::Websocket::scheme(const proto::http::auth_t::type_t type, const proto::http::auth_t::hash_t hash) noexcept {
+	// Запоминаем алгоритм хэширования HTTP-авторизации
+	this->_hash = hash;
+	// Запоминаем схему HTTP-авторизации переключения протокола
+	this->_scheme = type;
+}
+/**
+ * @brief Метод установки функции проверки токена доступа BEARER
+ *
+ * @param callback функция проверки токена доступа
+ *
+ */
+void awh::server::Websocket::callbackCheckToken(function <bool (const string &)> callback) noexcept {
+	// Запоминаем функцию проверки токена доступа BEARER
+	this->_callbacks.checkToken = callback;
+}
+/**
+ * @brief Метод установки функции извлечения секретного ключа HMAC
+ *
+ * @param callback функция извлечения секретного ключа по идентификатору ключа
+ *
+ */
+void awh::server::Websocket::callbackExtractKey(function <string (const string &)> callback) noexcept {
+	// Запоминаем функцию извлечения секретного ключа HMAC
+	this->_callbacks.extractKey = callback;
+}
+/**
+ * @brief Метод установки функции извлечения пароля DIGEST по логину
+ *
+ * @param callback функция извлечения пароля по логину
+ *
+ */
+void awh::server::Websocket::callbackExtractPass(function <string (const string &)> callback) noexcept {
+	// Запоминаем функцию извлечения пароля DIGEST
+	this->_callbacks.extractPass = callback;
+}
+/**
+ * @brief Метод установки функции проверки пары логин/пароль BASIC
+ *
+ * @param callback функция проверки пары логин/пароль
+ *
+ */
+void awh::server::Websocket::callbackCheckUser(function <bool (const string &, const string &)> callback) noexcept {
+	// Запоминаем функцию проверки пары логин/пароль BASIC
+	this->_callbacks.checkUser = callback;
 }
 /**
  * @brief Метод закрытия соединения кадром закрытия
@@ -427,7 +803,7 @@ void awh::server::Websocket::close(const event::id_t cid, const uint64_t sid, co
  * @return       результат отправки сообщения
  *
  */
-bool awh::server::Websocket::send(const event::id_t cid, const void * buffer, const size_t size, const bool text) noexcept {
+bool awh::server::Websocket::sendMessage(const event::id_t cid, const void * buffer, const size_t size, const bool text) noexcept {
 	// Результат работы функции
 	bool result = false;
 	/**
@@ -515,7 +891,11 @@ bool awh::server::Websocket::sendMessage(const event::id_t cid, const uint64_t s
  *
  */
 awh::server::Websocket::Websocket() noexcept :
- _version(proto::http::version_t::HTTP1_1) {}
+ _multi(false), _permessage(false),
+ _version(proto::http::version_t::HTTP1_1),
+ _hash(proto::http::auth_t::hash_t::NONE),
+ _mode(proto::http::auth_t::mode_t::SIMPLE),
+ _scheme(proto::http::auth_t::type_t::NONE), _realm{""} {}
 /**
  * @brief Конструктор с контекстом безопасности TLS
  *
@@ -523,7 +903,11 @@ awh::server::Websocket::Websocket() noexcept :
  *
  */
 awh::server::Websocket::Websocket(const tls::coder::id_t cts) noexcept :
- server_t(cts), _version(proto::http::version_t::HTTP1_1) {}
+ server_t(cts), _multi(false), _permessage(false),
+ _version(proto::http::version_t::HTTP1_1),
+ _hash(proto::http::auth_t::hash_t::NONE),
+ _mode(proto::http::auth_t::mode_t::SIMPLE),
+ _scheme(proto::http::auth_t::type_t::NONE), _realm{""} {}
 /**
  * @brief Деструктор
  *

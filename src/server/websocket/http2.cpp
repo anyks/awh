@@ -50,7 +50,7 @@ size_t awh::server::Websocket::Http2::written(const void * frame, const size_t s
 	 */
 	try {
 		// Отправляем исходящие кадры соединению
-		result = this->_server._unit->server.send(this->_eid, frame, size);
+		result = this->_server.server_t::send(this->_eid, frame, size);
 	/**
 	 * Если возникает ошибка
 	 */
@@ -84,6 +84,19 @@ void awh::server::Websocket::Http2::upgrade(const uint32_t sid, peer_t & peer) n
 	 * Выполняем перехват ошибок
 	 */
 	try {
+		// Если HTTP-авторизация не пройдена — вызываем авторизацию и завершаем поток
+		if(!this->authorize(peer)){
+			// Собираем заголовки вызова авторизации расширенного CONNECT
+			proto::http::headers_t headers;
+			// Устанавливаем псевдо-заголовок статуса вызова авторизации
+			headers.emplace(":status", "401");
+			// Устанавливаем заголовок вызова авторизации из сессии
+			headers.emplace("www-authenticate", peer.authorization.header());
+			// Отправляем заголовки вызова авторизации и завершаем поток
+			this->_parser.sendHeaders(sid, headers, true);
+			// Выходим из метода
+			return;
+		}
 		// Если запрос рукопожатия корректный
 		if(this->handshake(peer)){
 			// Собираем заголовки успешного ответа расширенного CONNECT
@@ -98,10 +111,37 @@ void awh::server::Websocket::Http2::upgrade(const uint32_t sid, peer_t & peer) n
 			if(!answer.protocol.empty())
 				// Устанавливаем выбранный подпротокол
 				headers.emplace("sec-websocket-protocol", answer.protocol);
+			// Если расширение permessage-deflate согласовано — устанавливаем его заголовок
+			if(answer.permessageDeflate){
+				// Значение заголовка согласованного расширения permessage-deflate
+				string agreed = "permessage-deflate";
+				// Если серверу запрещён takeover в согласованных параметрах — добавляем параметр
+				if(!answer.server.takeover)
+					// Дописываем запрет контекста сервера в согласованное расширение
+					agreed.append("; server_no_context_takeover");
+				// Если клиенту запрещён takeover в согласованных параметрах — добавляем параметр
+				if(!answer.client.takeover)
+					// Дописываем запрет контекста клиента в согласованное расширение
+					agreed.append("; client_no_context_takeover");
+				// Если окно сервера согласовано — добавляем его в расширение
+				if(answer.server.windowBits != 0)
+					// Дописываем окно сервера в согласованное расширение
+					agreed.append(fmk::format("; server_max_window_bits=%u", static_cast <unsigned> (answer.server.windowBits)));
+				// Если окно клиента согласовано — добавляем его в расширение
+				if(answer.client.windowBits != 0)
+					// Дописываем окно клиента в согласованное расширение
+					agreed.append(fmk::format("; client_max_window_bits=%u", static_cast <unsigned> (answer.client.windowBits)));
+				// Устанавливаем заголовок согласованного расширения permessage-deflate
+				headers.emplace("sec-websocket-extensions", agreed);
+			}
 			// Отправляем заголовки ответа потоку
 			this->_parser.sendHeaders(sid, headers, false);
 			// Ставим признак выполненного переключения потока
 			peer.upgraded = true;
+			// Включаем сжатие исходящих сообщений при согласованном расширении
+			peer.ctx.compressed = answer.permessageDeflate;
+			// Помечаем контекст сессии согласованным расширением
+			peer.ctx.negotiated = answer.permessageDeflate;
 		// Если запрос рукопожатия некорректный
 		} else {
 			// Собираем заголовки ответа отказа
@@ -222,7 +262,7 @@ bool awh::server::Websocket::Http2::data(const uint32_t sid, const void * buffer
 		// Ищем состояние сессии по идентификатору потока
 		peer_t * peer = this->state(sid);
 		// Если сессия найдена
-		if(peer != nullptr){
+		if((result = (peer != nullptr))){
 			// Если сессия переключена и данные переданы
 			if(peer->upgraded && (buffer != nullptr) && (size > 0))
 				// Разбираем кадры WebSocket из полезной нагрузки DATA
@@ -231,8 +271,6 @@ bool awh::server::Websocket::Http2::data(const uint32_t sid, const void * buffer
 			this->_parser.sendWindowUpdate(sid, static_cast <uint32_t> (size));
 			// Пополняем окно соединения принятым объёмом DATA
 			this->_parser.sendWindowUpdate(0, static_cast <uint32_t> (size));
-			// Сообщаем об успешной обработке данных
-			result = true;
 		}
 	/**
 	 * Если возникает ошибка
@@ -274,15 +312,30 @@ bool awh::server::Websocket::Http2::provider(const uint32_t sid, const proto::ht
 		// Ищем состояние сессии по идентификатору потока
 		peer_t * peer = this->state(sid);
 		// Если сессия найдена
-		if(peer != nullptr){
+		if((result = (peer != nullptr))){
 			// Приводим провайдер к запросу HTTP/2
 			const proto::http::request_t * request = static_cast <const proto::http::request_t *> (provider);
 			// Если запрос — расширенный CONNECT с протоколом websocket
 			if(fmk::compare(proto::http::methodName(request), "CONNECT") && fmk::compare(request->protocol, "websocket"))
 				// Переключаем поток HTTP/2 на WebSocket
-				this->upgrade(sid, *peer);
-			// Сообщаем об успешной обработке провайдера
-			result = true;
+				this->upgrade(sid, * peer);
+			// Если запрос — расширенный CONNECT с неподдерживаемым протоколом туннеля
+			else if(fmk::compare(proto::http::methodName(request), "CONNECT") && !request->protocol.empty()) {
+				// Собираем заголовки отказа реализации протокола туннеля
+				proto::http::headers_t headers;
+				// Устанавливаем псевдо-заголовок статуса отказа (RFC 9220 §3)
+				headers.emplace(":status", "501");
+				// Отправляем заголовки отказа и завершаем поток
+				this->_parser.sendHeaders(sid, headers, true);
+			// Если запрос не является расширенным CONNECT
+			} else {
+				// Собираем заголовки отказа некорректного запроса
+				proto::http::headers_t headers;
+				// Устанавливаем псевдо-заголовок статуса отказа
+				headers.emplace(":status", "400");
+				// Отправляем заголовки отказа и завершаем поток
+				this->_parser.sendHeaders(sid, headers, true);
+			}
 		}
 	/**
 	 * Если возникает ошибка
@@ -431,7 +484,7 @@ void awh::server::Websocket::Http2::writable(const uint64_t sid, [[maybe_unused]
 		 */
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {sid}, log::flag_t::CRITICAL, error.what());
+			log::debug("%s", __PRETTY_FUNCTION__, {sid, room}, log::flag_t::CRITICAL, error.what());
 		/**
 		 * Если режим отладки не включён
 		 */
@@ -560,6 +613,8 @@ awh::server::Websocket::Http2::Http2(websocket_t & server, const event::id_t eid
 	settings.enableConnectProtocol = 1;
 	// Применяем параметры SETTINGS соединения
 	this->_parser.settings(settings);
+	// Переводим парсер в роль соединения, несущего WebSocket поверх расширенного CONNECT
+	this->_parser.proto(proto::http::proto_t::WEBSOCKET2);
 	// Подписываем парсер на открытие потока
 	this->_parser.on(proto::http::parser_http2_t::begin_callback_t([this](const uint32_t sid) noexcept -> bool {
 		// Передаём открытие потока фронту соединения

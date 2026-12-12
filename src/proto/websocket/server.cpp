@@ -87,10 +87,57 @@ awh::proto::websocket_t::handshake_t awh::proto::websocket::Server::response(con
 	 * Выполняем перехват ошибок
 	 */
 	try {
-		// Вырабатываем ключ ответа от ключа клиента
-		result.accept = this->accept(request.key);
 		// Устанавливаем версию протокола WebSocket
 		result.version = WS_VERSION;
+		// Вырабатываем ключ ответа от ключа клиента
+		result.accept = this->accept(request.key);
+		// Если кодек готов к permessage-deflate — разбираем предложение клиента
+		if(this->_permessage){
+			/**
+			 * Перебираем предложенные клиентом расширения для согласования
+			 */
+			for(const string & offered : request.extensions){
+				// Разбираемое окно сервера предложения клиента
+				uint16_t serverBits = 0;
+				// Разбираемое окно клиента предложения клиента
+				uint16_t clientBits = 0;
+				// Признак запрета контекста сервера в предложении клиента
+				bool serverNoTakeover = false;
+				// Признак запрета контекста клиента в предложении клиента
+				bool clientNoTakeoverHint = false;
+				// Признак поддержки окна клиента в предложении клиента
+				bool clientWindowSupported = false;
+				// Если предложение является permessage-deflate — согласуем расширение
+				if(this->parseDeflate(offered, serverBits, serverNoTakeover, clientBits, clientNoTakeoverHint, clientWindowSupported)){
+					// Если окно сервера выходит за пределы протокола либо не поддерживается компрессором — отклоняем предложение
+					if((serverBits != 0) && ((serverBits < 9) || (serverBits > 15)))
+						// Переходим к следующему предложенному расширению
+						continue;
+					// Если окно клиента выходит за пределы протокола — отклоняем предложение
+					if((clientBits != 0) && ((clientBits < 8) || (clientBits > 15)))
+						// Переходим к следующему предложенному расширению
+						continue;
+					// Фиксируем согласованное расширение в параметрах ответа
+					result.permessageDeflate = true;
+					// Фиксируем переиспользование контекста сервера с учётом запрета клиента
+					result.server.takeover = (this->_encode.takeover && !serverNoTakeover);
+					// Фиксируем окно сервера не больше предложенного клиентом и собственного предела
+					result.server.windowBits = ((serverBits != 0) && (this->_encode.windowBits != 0) ? ((serverBits < this->_encode.windowBits) ? serverBits : this->_encode.windowBits) : ((serverBits != 0) ? serverBits : this->_encode.windowBits));
+					// Фиксируем переиспользование контекста клиента по собственному решению сервера
+					result.client.takeover = this->_decode.takeover;
+					// Фиксируем окно клиента только при поддержке параметра клиентом
+					result.client.windowBits = (clientWindowSupported ? ((clientBits != 0) && (this->_decode.windowBits != 0) ? ((clientBits < this->_decode.windowBits) ? clientBits : this->_decode.windowBits) : ((clientBits != 0) ? clientBits : this->_decode.windowBits)) : 0);
+					// Применяем согласованное переиспользование контекста к декодированию сервера
+					const_cast <server_t &> (* this).takeover(compressor::event_t::DECODE, result.client.takeover);
+					// Применяем согласованное переиспользование контекста к кодированию сервера
+					const_cast <server_t &> (* this).takeover(compressor::event_t::ENCODE, result.server.takeover);
+					// Применяем согласованное окно к кодированию сервера
+					const_cast <server_t &> (* this).windowBits(compressor::event_t::ENCODE, result.server.windowBits);
+					// Прерываем перебор предложенных расширений
+					break;
+				}
+			}
+		}
 		/**
 		 * Выбираем первый поддерживаемый подпротокол из предложенных
 		 */

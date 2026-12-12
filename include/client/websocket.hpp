@@ -49,6 +49,7 @@
  * Подключаем заголовочный файл модуля
  */
 #include "../proto/websocket/client.hpp"
+#include "../proto/http/auth/auth.hpp"
 
 /**
  * \~russian
@@ -158,6 +159,8 @@ namespace awh {
 					bool wirefin;
 					// Признак выполненного переключения протокола
 					bool upgraded;
+					// Признак повторной отправки запроса после вызова авторизации
+					bool challenged;
 					// Проводный буфер потока HTTP/3: кадры DATA, не принятые транспортом QUIC
 					vector <uint8_t> wire;
 					// Очередь кадров WebSocket, не принятых парсером HTTP/2 и HTTP/3
@@ -170,6 +173,8 @@ namespace awh {
 					proto::websocket::client_t codec;
 					// Параметры рукопожатия запроса и ответа
 					proto::websocket_t::handshake_t handshake;
+					// Авторизация HTTP-переключения протокола
+					proto::http::auth_t authorization;
 					/**
 					 * \~russian
 					 * @brief Конструктор
@@ -182,14 +187,41 @@ namespace awh {
 					explicit Peer() noexcept;
 				} peer_t;
 			private:
+				// Признак завершённого рукопожатия TLS
+				bool _handshaked;
+				// Признак готовности к расширению permessage-deflate (RFC 7692)
+				bool _permessage;
+			private:
 				// Объект криптографии для выработки ключа запроса
 				crypto_t _crypto;
 			private:
 				// Версия HTTP транспорта фасада
 				proto::http::version_t _version;
+				// Алгоритм хэширования HTTP-авторизации
+				proto::http::auth_t::hash_t _hash;
+				// Схема HTTP-авторизации переключения протокола
+				proto::http::auth_t::type_t _scheme;
+			private:
+				// Параметры направления кодирования permessage-deflate (RFC 7692)
+				proto::websocket_t::direction_t _encode;
+				// Параметры направления декодирования permessage-deflate (RFC 7692)
+				proto::websocket_t::direction_t _decode;
+			private:
+				// Секретный ключ подписи для HMAC
+				string _key;
+				// Идентификатор ключа подписи для HMAC
+				string _keyId;
 			private:
 				// Путь цели запроса переключения протокола
 				string _path;
+				// Логин пользователя для BASIC и DIGEST
+				string _user;
+				// Пароль пользователя для BASIC и DIGEST
+				string _pass;
+				// Токен доступа для BEARER
+				string _token;
+				// Метка подписи HMAC
+				string _label;
 			private:
 				// Список предлагаемых серверу подпротоколов
 				vector <string> _subprotocols;
@@ -212,7 +244,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void status(const uint8_t index, const event::status_t status) noexcept;
+				void status(const uint8_t index, const event::status_t status) noexcept override;
 			protected:
 				/**
 				 * \~russian
@@ -229,7 +261,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void connect(const event::id_t cid, const bool ok) noexcept;
+				void connect(const event::id_t cid, const bool ok) noexcept override;
 				/**
 				 * \~russian
 				 * @brief Метод обработки готовности потока QUIC к отправке
@@ -245,7 +277,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void writable(const event::id_t cid, const uint64_t sid) noexcept;
+				void writable(const event::id_t cid, const uint64_t sid) noexcept override;
 				/**
 				 * \~russian
 				 * @brief Метод обработки изменения состояния соединения
@@ -261,7 +293,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void state(const event::id_t cid, const event::status_t status) noexcept;
+				void state(const event::id_t cid, const event::status_t status) noexcept override;
 				/**
 				 * \~russian
 				 * @brief Метод обработки закрытия соединения QUIC
@@ -277,7 +309,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void closed(const event::id_t cid, const awh::proto::quic::error_t error) noexcept;
+				void closed(const event::id_t cid, const awh::proto::quic::error_t error) noexcept override;
 			protected:
 				/**
 				 * \~russian
@@ -296,7 +328,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void read(const event::id_t cid, const uint8_t * buffer, const size_t size) noexcept;
+				void read(const event::id_t cid, const uint8_t * buffer, const size_t size) noexcept override;
 				/**
 				 * \~russian
 				 * @brief Метод обработки данных потока QUIC
@@ -316,7 +348,126 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void stream(const event::id_t cid, const uint64_t sid, const string & data, const bool fin) noexcept;
+				void stream(const event::id_t cid, const uint64_t sid, const string & data, const bool fin) noexcept override;
+			protected:
+				/**
+				 * \~russian
+				 * @brief Метод обработки изменения состояния TLS
+				 *
+				 * @details По завершении рукопожатия создаёт протокольный фронт
+				 *          соединения и начинает обмен, как обычный connect без TLS.
+				 *
+				 * @param id    идентификатор TLS
+				 * @param state состояние TLS
+				 *
+				 * \~english
+				 * @brief Method of the processing of the TLS state change
+				 *
+				 * @details After the handshake completion it creates the protocol front
+				 *          of the connection and starts the exchange, like a plain connect without TLS.
+				 *
+				 * @param id    TLS identifier
+				 * @param state TLS state
+				 *
+				 * \~
+				 */
+				void stateTLS(const tls::coder::id_t id, const tls::coder::state_t state) noexcept override;
+				/**
+				 * \~russian
+				 * @brief Метод обработки события шифрования и дешифрования TLS
+				 *
+				 * \~english
+				 * @brief Method of the processing of the TLS encryption and decryption event
+				 *
+				 * \~
+				 */
+				void processTLS(const tls::coder::id_t id, const tls::coder::event_t event, const uint8_t * buffer, const size_t size) noexcept override;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод установки секретного ключа подписи HMAC
+				 *
+				 * @param key секретный ключ подписи
+				 *
+				 * \~english
+				 * @brief Method of setting the HMAC signing secret key
+				 *
+				 * @param key signing secret key
+				 *
+				 * \~
+				 */
+				void key(string_view key) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод установки идентификатора ключа подписи HMAC
+				 *
+				 * @param keyId идентификатор ключа подписи
+				 *
+				 * \~english
+				 * @brief Method of setting the HMAC signing key identifier
+				 *
+				 * @param keyId signing key identifier
+				 *
+				 * \~
+				 */
+				void keyId(string_view keyId) noexcept;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод установки логина пользователя для BASIC и DIGEST
+				 *
+				 * @param user логин пользователя
+				 *
+				 * \~english
+				 * @brief Method of setting the user login for BASIC and DIGEST
+				 *
+				 * @param user user login
+				 *
+				 * \~
+				 */
+				void user(string_view user) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод установки пароля пользователя для BASIC и DIGEST
+				 *
+				 * @param pass пароль пользователя
+				 *
+				 * \~english
+				 * @brief Method of setting the user password for BASIC and DIGEST
+				 *
+				 * @param pass user password
+				 *
+				 * \~
+				 */
+				void pass(string_view pass) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод установки метки подписи HMAC
+				 *
+				 * @param label метка подписи
+				 *
+				 * \~english
+				 * @brief Method of setting the HMAC signature label
+				 *
+				 * @param label signature label
+				 *
+				 * \~
+				 */
+				void label(string_view label) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод установки токена доступа для BEARER
+				 *
+				 * @param token токен доступа
+				 *
+				 * \~english
+				 * @brief Method of setting the access token for BEARER
+				 *
+				 * @param token access token
+				 *
+				 * \~
+				 */
+				void token(string_view token) noexcept override;
 			public:
 				/**
 				 * \~russian
@@ -334,6 +485,22 @@ namespace awh {
 				void path(string_view path) noexcept;
 				/**
 				 * \~russian
+				 * @brief Метод установки переиспользования контекста направления (RFC 7692)
+				 *
+				 * @param event    направление обработки данных
+				 * @param takeover признак переиспользования контекста направления
+				 *
+				 * \~english
+				 * @brief Method of setting the context reuse of the direction (RFC 7692)
+				 *
+				 * @param event    direction of the data processing
+				 * @param takeover sign of the context reuse of the direction
+				 *
+				 * \~
+				 */
+				void takeover(const compressor::event_t event, const bool takeover) noexcept;
+				/**
+				 * \~russian
 				 * @brief Метод установки функций обратного вызова
 				 *
 				 * @param callback функции обратного вызова
@@ -345,7 +512,53 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void callback(const callback_t & callback) noexcept;
+				void callback(const callback_t & callback) noexcept override;
+				/**
+				 * \~russian
+				 * @brief Метод установки поддержки окна направления в предложении (RFC 7692)
+				 *
+				 * @param event   направление обработки данных
+				 * @param offered признак поддержки параметра max_window_bits направления в предложении
+				 *
+				 * \~english
+				 * @brief Method of setting the window support of the direction in the offer (RFC 7692)
+				 *
+				 * @param event   direction of the data processing
+				 * @param offered sign of supporting max_window_bits of the direction in the offer
+				 *
+				 * \~
+				 */
+				void offerWindow(const compressor::event_t event, const bool offered) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод установки окна направления permessage-deflate (RFC 7692)
+				 *
+				 * @param event      направление обработки данных
+				 * @param windowBits размер окна направления (0 — умолчание)
+				 *
+				 * \~english
+				 * @brief Method of setting the window of the direction of permessage-deflate (RFC 7692)
+				 *
+				 * @param event      direction of the data processing
+				 * @param windowBits size of the window of the direction (0 — default)
+				 *
+				 * \~
+				 */
+				void windowBits(const compressor::event_t event, const uint16_t windowBits) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод включения расширения permessage-deflate (RFC 7692)
+				 *
+				 * @param enabled признак включения расширения
+				 *
+				 * \~english
+				 * @brief Method of enabling the permessage-deflate extension (RFC 7692)
+				 *
+				 * @param enabled sign of enabling the extension
+				 *
+				 * \~
+				 */
+				void permessageDeflate(const bool enabled = true) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод установки предлагаемых подпротоколов
@@ -377,6 +590,23 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
+				 * @brief Метод установки схемы HTTP-авторизации переключения протокола
+				 *
+				 * @param type схема авторизации (NONE отключает отправку учётных данных)
+				 * @param hash алгоритм хэширования для DIGEST и HMAC, задаётся обязательно
+				 *
+				 * \~english
+				 * @brief Method of setting the HTTP authorization scheme of the protocol switching
+				 *
+				 * @param type authorization scheme (NONE disables sending the credentials)
+				 * @param hash hashing algorithm for DIGEST and HMAC, set obligatorily
+				 *
+				 * \~
+				 */
+				void scheme(const proto::http::auth_t::type_t type, const proto::http::auth_t::hash_t hash = proto::http::auth_t::hash_t::NONE) noexcept;
+			public:
+				/**
+				 * \~russian
 				 * @brief Метод закрытия соединения кадром закрытия
 				 *
 				 * @param code   код закрытия соединения
@@ -390,7 +620,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void close(const uint64_t code = 1000, string_view reason = "") noexcept;
+				void close(const uint64_t code = 1000, string_view reason = "") noexcept override;
 				/**
 				 * \~russian
 				 * @brief Метод закрытия потока HTTP/2 и HTTP/3 кадром закрытия
@@ -429,7 +659,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				bool send(const void * buffer, const size_t size, const bool text = true) noexcept;
+				bool sendMessage(const void * buffer, const size_t size, const bool text = true) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод отправки сообщения потоку HTTP/2 и HTTP/3
@@ -479,6 +709,28 @@ namespace awh {
 				explicit Websocket(const tls::coder::id_t ctl) noexcept;
 				/**
 				 * \~russian
+				 * @brief Конструктор с контекстом безопасности TLS и DNS-резолвером
+				 *
+				 * @details Требуется для подключения по доменному имени: базовый клиент
+				 *          разрешает имя своим DNS-резолвером только при его наличии.
+				 *
+				 * @param ctl идентификатор шаблона контекста безопасности TLS
+				 * @param dns объект DNS-резолвера
+				 *
+				 * \~english
+				 * @brief Constructor with a TLS security context and a DNS resolver
+				 *
+				 * @details Required for connecting by a domain name: the base client
+				 *          resolves the name with its DNS resolver only when it is present.
+				 *
+				 * @param ctl identifier of the template of the TLS security context
+				 * @param dns DNS resolver object
+				 *
+				 * \~
+				 */
+				explicit Websocket(const tls::coder::id_t ctl, unit::dns_t * dns) noexcept;
+				/**
+				 * \~russian
 				 * @brief Деструктор
 				 *
 				 * \~english
@@ -486,7 +738,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				virtual ~Websocket() noexcept;
+				virtual ~Websocket() noexcept override;
 		} websocket_t;
 	};
 };
