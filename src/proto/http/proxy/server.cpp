@@ -1088,6 +1088,17 @@ void awh::proto::http::proxy::Server::mode(const auth_t::mode_t mode) noexcept {
 	this->_auth.mode(mode);
 }
 /**
+ * @brief Метод установки схемы авторизации вызова
+ *
+ * @param type схема авторизации (Basic/Digest/Bearer)
+ * @param hash алгоритм хэш-суммы для схемы Digest
+ *
+ */
+void awh::proto::http::proxy::Server::scheme(const auth_t::type_t type, const auth_t::hash_t hash) noexcept {
+	// Устанавливаем схему авторизации в объект авторизации
+	this->_auth.type(type, hash);
+}
+/**
  * @brief Метод установки функции обратного вызова проверки токена доступа
  *
  * @param callback функция обратного вызова проверки токена доступа (схема Bearer)
@@ -1126,17 +1137,6 @@ void awh::proto::http::proxy::Server::callbackExtractPass(function <string (cons
 void awh::proto::http::proxy::Server::callbackCheckUser(function <bool (const string &, const string &)> callback) noexcept {
 	// Устанавливаем функцию обратного вызова проверки пары логин/пароль
 	this->_auth.callbackCheckUser(::move(callback));
-}
-/**
- * @brief Метод установки схемы авторизации вызова
- *
- * @param type схема авторизации (Basic/Digest/Bearer)
- * @param hash алгоритм хэш-суммы для схемы Digest
- *
- */
-void awh::proto::http::proxy::Server::scheme(const auth_t::type_t type, const auth_t::hash_t hash) noexcept {
-	// Устанавливаем схему авторизации в объект авторизации
-	this->_auth.type(type, hash);
 }
 /**
  * @brief Метод сборки ответа 407 с вызовом авторизации

@@ -1,0 +1,339 @@
+/**
+ * @file proxy.cpp
+ * @date 2026-12-13
+ *
+ * @license{LicenseRef-AWH-1.0}
+ *
+ * @author Yuriy Lobarev
+ *
+ * @telegram{forman}
+ * @phone{+7 (910) 983-95-90}
+ *
+ * @email forman@anyks.com
+ * @site https://anyks.com
+ *
+ * @brief Пример работы клиентского фасада WebSocket через прокси-сервер — фасад динамически создаёт
+ *        прокси-клиент, подставляет его вместо собственного транспорта и ведёт через его туннель
+ *        рукопожатие RFC 6455 и обмен кадрами, в том числе с TLS к целевому хосту поверх туннеля
+ *
+ * @copyright Copyright © 2026
+ *
+ */
+
+/**
+ * Стандартные модули
+ */
+#include <chrono>
+#include <string>
+#include <thread>
+#include <future>
+#include <cstdlib>
+#include <cstdint>
+#include <iostream>
+
+/**
+ * Подключаем заголовочные файлы проекта
+ */
+#include <sys/fmk.hpp>
+#include <sys/log.hpp>
+#include <client/websocket.hpp>
+#include <server/websocket.hpp>
+#include <server/http/proxy.hpp>
+#include <cryptography/tls/coder.hpp>
+#include "../../../tests/proto/http/proxy/port.hpp"
+
+/**
+ * Используем пространство имён AWH
+ */
+using namespace awh;
+/**
+ * Используем пространство имён заполнителей связывания функций
+ */
+using namespace std::placeholders;
+
+/**
+ * @brief Класс демонстрационного окружения клиентского фасада WebSocket через прокси
+ *
+ */
+typedef class Demo {
+	private:
+		// Признак принятого эха сообщения
+		bool _echoed;
+	private:
+		// Порт прослушивания целевого сервера WebSocket
+		uint16_t _originPort;
+		// Порт прослушивания прокси-сервера
+		uint16_t _proxyPort;
+	private:
+		// Резолвер доменных имён прокси-сервера
+		unit::dns_t _dns;
+	private:
+		// Целевой серверный фасад WebSocket
+		unique_ptr <server::websocket_t> _origin;
+		// Серверный фасад HTTP-прокси
+		unique_ptr <server::http_proxy_t> _proxy;
+		// Клиентский фасад WebSocket
+		unique_ptr <client::websocket_t> _client;
+	private:
+		/**
+		 * @brief Метод остановки всех сторон обмена
+		 *
+		 */
+		void finish() noexcept {
+			// Останавливаем работу клиента
+			this->_client->stop();
+			// Останавливаем работу прокси-сервера
+			this->_proxy->stop();
+			// Останавливаем работу целевого сервера
+			this->_origin->stop();
+		}
+		/**
+		 * @brief Метод обработки изменения статуса целевого сервера
+		 *
+		 * @param status статус состояния
+		 *
+		 */
+		void originStatus(const event::status_t status) noexcept {
+			// Если целевой сервер запущен
+			if(status == event::status_t::LAUNCHED){
+				// Начинаем прослушивание подключений целевого сервера
+				this->_origin->listen(100);
+				// Поднимаем прокси-сервер
+				this->_proxy->start();
+			}
+		}
+		/**
+		 * @brief Метод обработки изменения статуса прокси-сервера
+		 *
+		 * @param status статус состояния
+		 *
+		 */
+		void proxyStatus(const event::status_t status) noexcept {
+			// Если прокси-сервер запущен
+			if(status == event::status_t::LAUNCHED){
+				// Начинаем прослушивание подключений прокси-сервера
+				this->_proxy->listen(100);
+				// Поднимаем клиента
+				this->_client->start();
+			}
+		}
+		/**
+		 * @brief Метод обработки принятого целевым сервером сообщения
+		 *
+		 * @param cid  идентификатор события соединения
+		 * @param sid  идентификатор потока
+		 * @param data буфер данных сообщения
+		 * @param size размер буфера данных сообщения
+		 * @param text признак текстового сообщения
+		 *
+		 */
+		void originMessage(const event::id_t cid, [[maybe_unused]] const uint64_t sid, const uint8_t * data, const size_t size, const bool text) noexcept {
+			// Выводим принятое целевым сервером сообщение
+			cout << "Origin received: " << string(reinterpret_cast <const char *> (data), size) << endl;
+			// Возвращаем принятое сообщение эхом отправителю
+			this->_origin->sendMessage(cid, data, size, text);
+		}
+		/**
+		 * @brief Метод обработки открытия сессии клиентским фасадом
+		 *
+		 * @param sid идентификатор потока
+		 *
+		 */
+		void clientOpen(const uint64_t sid) noexcept {
+			// Выводим факт открытия сессии клиентом
+			cout << "Client upgraded (stream " << sid << ")" << endl;
+			// Отправляем сообщение целевому серверу через туннель прокси
+			this->_client->sendMessage(sid, "Hello", 5, true);
+		}
+		/**
+		 * @brief Метод обработки принятого клиентским фасадом сообщения
+		 *
+		 * @param sid  идентификатор потока
+		 * @param data буфер данных сообщения
+		 * @param size размер буфера данных сообщения
+		 *
+		 */
+		void clientMessage([[maybe_unused]] const uint64_t sid, const uint8_t * data, const size_t size, [[maybe_unused]] const bool text) noexcept {
+			// Собираем текст принятого сообщения
+			const string message(reinterpret_cast <const char *> (data), size);
+			// Выводим принятое клиентом эхо
+			cout << "Client received echo: " << message << endl;
+			// Проверяем доставленное эхо сообщения
+			this->_echoed = (message == "Hello");
+			// Останавливаем все стороны обмена
+			this->finish();
+		}
+		/**
+		 * @brief Метод обработки отказа клиентского фасада
+		 *
+		 * @param code код отказа переключения протокола
+		 *
+		 */
+		void clientError(const uint16_t code) noexcept {
+			// Выводим код отказа переключения протокола
+			cout << "Client upgrade failed, code " << code << endl;
+			// Останавливаем все стороны обмена
+			this->finish();
+		}
+	public:
+		/**
+		 * @brief Метод выполнения демонстрации
+		 *
+		 * @param tls  признак ведения обмена с TLS к целевому хосту поверх туннеля
+		 * @param sctp признак ведения обмена с прокси-сервером поверх SCTP
+		 * @return     признак успешного обмена
+		 *
+		 */
+		bool execute(const bool tls, const bool sctp) noexcept {
+			// Сбрасываем признак принятого эха для чистой демонстрации
+			this->_echoed = false;
+			// Если обмен ведётся с TLS — целевой сервер работает на контексте безопасности
+			if(tls){
+				// Контекст безопасности целевого сервера
+				const tls::coder::id_t cts = tls::coder::context(event::node_t::SERVER, event::protocol_t::TCP);
+				// Устанавливаем приватный ключ целевого сервера из каталога образцов
+				tls::coder::privateKey(cts, "../sh/certificates/server/key.pem");
+				// Устанавливаем сертификат целевого сервера из каталога образцов
+				tls::coder::certificate(cts, "../sh/certificates/server/cert.pem");
+				// Отключаем проверку имени сервера в сертификате
+				tls::coder::validateServerNameIndication(cts, false);
+				// Устанавливаем ALPN протоколов целевому серверу
+				tls::coder::alpn(cts, {{0, "h2"}, {1, "http/1.1"}});
+				// Создаём целевой серверный фасад WebSocket на контексте безопасности
+				this->_origin = make_unique <server::websocket_t> (cts);
+				// Включаем мультипротокольный режим выбора фронта по ALPN
+				this->_origin->multi(true);
+			// Иначе целевой сервер работает без TLS
+			} else
+				// Создаём целевой серверный фасад WebSocket
+				this->_origin = make_unique <server::websocket_t> ();
+			// Создаём событие целевого сервера
+			this->_origin->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+			// Устанавливаем версию HTTP транспорта целевого сервера
+			this->_origin->version(proto::http::version_t::HTTP1_1);
+			// Устанавливаем хост целевого сервера на локальной петле
+			this->_origin->setHost("127.0.0.1");
+			// Устанавливаем порт прослушивания целевого сервера
+			this->_origin->setPort(this->_originPort);
+			// Регистрируем коллбэк изменения статуса целевого сервера
+			this->_origin->on <void (const event::status_t)> ("status", &Demo::originStatus, this, _1);
+			// Регистрируем коллбэк принятого целевым сервером сообщения
+			this->_origin->on <void (const event::id_t, const uint64_t, const uint8_t *, const size_t, const bool)> ("message", &Demo::originMessage, this, _1, _2, _3, _4, _5);
+			// Создаём серверный фасад HTTP-прокси
+			this->_proxy = make_unique <server::http_proxy_t> (&this->_dns);
+			// Создаём событие прокси-сервера на выбранном транспорте обмена
+			this->_proxy->init(event::family_t::IPV4, event::type_t::STREAM, (sctp ? event::protocol_t::SCTP : event::protocol_t::TCP));
+			// Устанавливаем транспорт исходящих соединений прокси-сервера
+			this->_proxy->targetTransport(event::type_t::STREAM, event::protocol_t::TCP);
+			// Устанавливаем хост прокси-сервера на локальной петле
+			this->_proxy->setHost("127.0.0.1");
+			// Устанавливаем порт прослушивания прокси-сервера
+			this->_proxy->setPort(this->_proxyPort);
+			// Регистрируем коллбэк изменения статуса прокси-сервера
+			this->_proxy->on <void (const event::status_t)> ("status", &Demo::proxyStatus, this, _1);
+			// Если обмен ведётся с TLS — клиент работает на контексте безопасности к целевому хосту
+			if(tls){
+				// Контекст безопасности клиента к целевому хосту
+				const tls::coder::id_t ctl = tls::coder::context(event::node_t::CLIENT, event::protocol_t::TCP);
+				// Отключаем проверку имени сервера в сертификате
+				tls::coder::validateServerNameIndication(ctl, false);
+				// Устанавливаем ALPN протокола клиенту
+				tls::coder::alpn(ctl, {tls::coder::alpn_t{9, "http/1.1"}});
+				// Создаём клиентский фасад WebSocket на контексте безопасности
+				this->_client = make_unique <client::websocket_t> (tls::coder::transport(ctl));
+			// Иначе клиент работает без TLS
+			} else
+				// Создаём клиентский фасад WebSocket
+				this->_client = make_unique <client::websocket_t> ();
+			// Создаём событие клиента
+			this->_client->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+			// Устанавливаем версию HTTP транспорта клиента
+			this->_client->version(proto::http::version_t::HTTP1_1);
+			// Устанавливаем адрес целевого сервера на локальной петле
+			this->_client->setTarget("127.0.0.1");
+			// Устанавливаем порт целевого сервера
+			this->_client->setTargetPort(this->_originPort);
+			// Устанавливаем путь цели запроса переключения протокола
+			this->_client->path("/chat");
+			// Формируем настройки прокси-клиента, создаваемого фасадом динамически
+			client::websocket_t::proxy_t settings;
+			// Указываем вид создаваемого прокси-клиента
+			settings.type = client::websocket_t::proxy_t::type_t::HTTP;
+			// Указываем адрес прокси-сервера
+			settings.host = "127.0.0.1";
+			// Указываем порт прокси-сервера
+			settings.port = this->_proxyPort;
+			// Указываем тип сокета обмена с прокси-сервером
+			settings.socket = event::type_t::STREAM;
+			// Указываем протокол обмена с прокси-сервером
+			settings.protocol = (sctp ? event::protocol_t::SCTP : event::protocol_t::TCP);
+			// Подключаем клиента через прокси-сервер
+			this->_client->proxy(settings);
+			// Регистрируем коллбэк открытия сессии клиентским фасадом
+			this->_client->on <void (const uint64_t)> ("open", &Demo::clientOpen, this, _1);
+			// Регистрируем коллбэк отказа клиентского фасада
+			this->_client->on <void (const uint16_t)> ("error", &Demo::clientError, this, _1);
+			// Регистрируем коллбэк принятого клиентским фасадом сообщения
+			this->_client->on <void (const uint64_t, const uint8_t *, const size_t, const bool)> ("message", &Demo::clientMessage, this, _1, _2, _3, _4);
+			// Обещание завершения работы фонового потока цикла событий
+			promise <void> finished;
+			// Ожидание завершения работы фонового потока цикла событий
+			future <void> waiter = finished.get_future();
+			// Запускаем целевой сервер в фоновом потоке
+			thread worker([this, &finished]() noexcept {
+				// Запускаем цикл событий целевого сервера
+				this->_origin->start();
+				// Сигнализируем завершение работы фонового потока
+				finished.set_value();
+			});
+			// Ожидаем завершения обмена в пределах сторожевого таймаута
+			if(waiter.wait_for(chrono::milliseconds(8000)) == future_status::timeout)
+				// Останавливаем все стороны обмена
+				this->finish();
+			// Дожидаемся завершения фонового потока
+			if(worker.joinable())
+				// Соединяем фоновый поток
+				worker.join();
+			// Выводим итог демонстрации
+			cout << "WebSocket echo through proxy" << (tls ? " (TLS to target)" : "") << (sctp ? " (SCTP to proxy)" : "") << ": " << (this->_echoed ? "OK" : "FAIL") << endl;
+			// Возвращаем признак успешного обмена
+			return this->_echoed;
+		}
+		/**
+		 * @brief Конструктор
+		 *
+		 */
+		explicit Demo() noexcept : _echoed(false), _originPort(pickTestPort(25800)), _proxyPort(pickTestPort(25900)), _dns(event::family_t::IPV4) {}
+} demo_t;
+
+/**
+ * @brief Функция запуска демонстрации
+ *
+ * @return код завершения приложения
+ *
+ */
+int32_t main(){
+	// Инициализируем среду выполнения до всякой выдачи памяти
+	fmk::initialize();
+	// Признак успеха всех демонстраций
+	bool success = true;
+	// Запускаем демонстрацию обмена WebSocket через прокси-сервер без TLS
+	if(!demo_t().execute(false, false))
+		// Помечаем неуспех набора демонстраций
+		success = false;
+	// Запускаем демонстрацию обмена WebSocket через прокси-сервер с TLS к целевому хосту
+	if(!demo_t().execute(true, false))
+		// Помечаем неуспех набора демонстраций
+		success = false;
+	/**
+	 * Обмен с прокси-сервером поверх SCTP собирается лишь на системах с нативным SCTP
+	 */
+	#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+		// Запускаем демонстрацию обмена WebSocket через прокси-сервер поверх SCTP
+		if(!demo_t().execute(false, true))
+			// Помечаем неуспех набора демонстраций
+			success = false;
+	#endif
+	// Возвращаем код завершения по итогу всех демонстраций
+	return (success ? EXIT_SUCCESS : EXIT_FAILURE);
+}

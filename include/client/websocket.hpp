@@ -137,6 +137,77 @@ namespace awh {
 				 * \~
 				 */
 				class Http3;
+			public:
+				/**
+				 * \~russian
+				 * @brief Класс настроек прокси-клиента, создаваемого фасадом динамически
+				 *
+				 * @details Прокси-клиент создаётся при запуске только когда прокси задан потребителем,
+				 *          и подставляется вместо собственного транспорта фасада: обмен ведётся через него.
+				 *
+				 * \~english
+				 * @brief A proxy client settings class, created dynamically by the facade
+				 *
+				 * @details The proxy client is created at the start only when the proxy is set by the consumer,
+				 *          and is substituted for the own transport of the facade: the exchange goes through it.
+				 *
+				 * \~
+				 */
+				typedef class Proxy {
+					public:
+						/**
+						 * \~russian
+						 * @brief Вид создаваемого прокси-клиента
+						 *
+						 * \~english
+						 * @brief Type of proxy client being created
+						 *
+						 * \~
+						 */
+						enum class type_t : uint8_t {
+							NONE   = 0x00, // Тип прокси-клиента не задан
+							HTTP   = 0x01, // Тип прокси-клиента соответствует HTTP
+							SOCKS5 = 0x02  // Тип прокси-клиента соответствует Socks5
+						};
+					public:
+						// Порт прокси-сервера
+						uint16_t port;
+					public:
+						// Вид создаваемого прокси-клиента
+						type_t type;
+					public:
+						// Адрес прокси-сервера
+						string host;
+						// Логин авторизации на прокси-сервере
+						string user;
+						// Пароль авторизации на прокси-сервере
+						string pass;
+						// Токен доступа BEARER авторизации на прокси-сервере
+						string token;
+					public:
+						// Тип сокета транспорта обмена с прокси-сервером
+						event::type_t socket;
+						// Протокол транспорта обмена с прокси-сервером
+						event::protocol_t protocol;
+					public:
+						// Версия HTTP обмена с прокси-сервером
+						proto::http::version_t version;
+						// Алгоритм хэширования авторизации на HTTP-прокси
+						proto::http::auth_t::hash_t hash;
+						// Схема авторизации на HTTP-прокси
+						proto::http::auth_t::type_t scheme;
+					public:
+						/**
+						 * \~russian
+						 * @brief Конструктор
+						 *
+						 * \~english
+						 * @brief Constructor
+						 *
+						 * \~
+						 */
+						explicit Proxy() noexcept;
+				} proxy_t;
 			private:
 				/**
 				 * \~russian
@@ -201,6 +272,8 @@ namespace awh {
 			private:
 				// Объект криптографии для выработки ключа запроса
 				crypto_t _crypto;
+				// Настройки прокси-клиента, создаваемого фасадом динамически
+				proxy_t _settings;
 			private:
 				// Версия HTTP транспорта фасада
 				proto::http::version_t _version;
@@ -229,12 +302,161 @@ namespace awh {
 				string _token;
 				// Метка подписи HMAC
 				string _label;
+				// Источник запроса переключения протокола
+				string _origin;
 			private:
 				// Список предлагаемых серверу подпротоколов
 				vector <string> _subprotocols;
 			private:
 				// Протокольный фронт активного соединения
 				unique_ptr <Front> _front;
+				// Динамически созданный прокси-клиент
+				unique_ptr <client_t> _proxy;
+				// Резолвер доменных имён, созданный фасадом для прокси-клиента
+				unique_ptr <unit::dns_t> _proxyDns;
+			private:
+				// Транспортный клиент, через который ведётся обмен
+				client_t * _transport;
+			private:
+				/**
+				 * \~russian
+				 * @brief Метод динамического создания прокси-клиента
+				 *
+				 * @return результат создания прокси-клиента
+				 *
+				 * \~english
+				 * @brief Method of the dynamic creation of the proxy client
+				 *
+				 * @return result of the creation of the proxy client
+				 *
+				 * \~
+				 */
+				bool create() noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод проверки подстановки прокси-клиента вместо собственного транспорта
+				 *
+				 * @return признак ведения обмена через прокси-клиент
+				 *
+				 * \~english
+				 * @brief Method of checking the substitution of the proxy client for the own transport
+				 *
+				 * @return sign of driving the exchange through the proxy client
+				 *
+				 * \~
+				 */
+				bool proxied() const noexcept;
+			private:
+				/**
+				 * \~russian
+				 * @brief Метод подписки на отклики прокси-клиента
+				 *
+				 * \~english
+				 * @brief Method of subscribing to the callbacks of the proxy client
+				 *
+				 * \~
+				 */
+				void subscribe() noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод обработки результата установки туннеля прокси-клиента
+				 *
+				 * @param ok результат установки туннеля
+				 *
+				 * \~english
+				 * @brief Method of the processing of the result of the tunnel establishment of the proxy client
+				 *
+				 * @param ok result of the tunnel establishment
+				 *
+				 * \~
+				 */
+				void proxyConnected(const bool ok) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод обработки октетов туннеля прокси-клиента
+				 *
+				 * @param buffer буфер октетов туннеля
+				 * @param size   размер буфера октетов туннеля
+				 *
+				 * \~english
+				 * @brief Method of the processing of the octets of the tunnel of the proxy client
+				 *
+				 * @param buffer buffer of the octets of the tunnel
+				 * @param size   size of the buffer of the octets of the tunnel
+				 *
+				 * \~
+				 */
+				void proxyOctets(const uint8_t * buffer, const size_t size) noexcept;
+			private:
+				/**
+				 * \~russian
+				 * @brief Метод получения типа сокета транспортного клиента
+				 *
+				 * @return тип сокета транспортного клиента
+				 *
+				 * \~english
+				 * @brief Method of getting the socket type of the transport client
+				 *
+				 * @return socket type of the transport client
+				 *
+				 * \~
+				 */
+				event::type_t transportType() const noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод получения протокола транспортного клиента
+				 *
+				 * @return протокол транспортного клиента
+				 *
+				 * \~english
+				 * @brief Method of getting the protocol of the transport client
+				 *
+				 * @return protocol of the transport client
+				 *
+				 * \~
+				 */
+				event::protocol_t transportProtocol() const noexcept;
+			private:
+				/**
+				 * \~russian
+				 * @brief Метод отправки октетов транспортному клиенту
+				 *
+				 * @param buffer буфер отправляемых октетов
+				 * @param size   размер буфера отправляемых октетов
+				 * @return       количество октетов, принятых транспортным клиентом
+				 *
+				 * \~english
+				 * @brief Method of sending the octets to the transport client
+				 *
+				 * @param buffer buffer of the sent octets
+				 * @param size   size of the buffer of the sent octets
+				 * @return       number of the octets accepted by the transport client
+				 *
+				 * \~
+				 */
+				size_t transportSend(const void * buffer, const size_t size) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод отправки октетов потока транспортному клиенту
+				 *
+				 * @param sid    идентификатор потока
+				 * @param buffer буфер отправляемых октетов
+				 * @param size   размер буфера отправляемых октетов
+				 * @param fin    признак завершения потока
+				 * @return       количество октетов, принятых транспортным клиентом
+				 *
+				 * \~english
+				 * @brief Method of sending the octets of a stream to the transport client
+				 *
+				 * @param sid    identifier of the stream
+				 * @param buffer buffer of the sent octets
+				 * @param size   size of the buffer of the sent octets
+				 * @param fin    sign of the completion of the stream
+				 * @return       number of the octets accepted by the transport client
+				 *
+				 * \~
+				 */
+				size_t transportSend(const uint64_t sid, const void * buffer, const size_t size, const bool fin) noexcept;
 			protected:
 				/**
 				 * \~russian
@@ -317,6 +539,24 @@ namespace awh {
 				 * \~
 				 */
 				void closed(const event::id_t cid, const awh::proto::quic::error_t error) noexcept override;
+				/**
+				 * \~russian
+				 * @brief Метод обработки ошибки транспортного клиента
+				 *
+				 * @param cid     идентификатор события соединения
+				 * @param error   код ошибки
+				 * @param message текст ошибки
+				 *
+				 * \~english
+				 * @brief Method of the processing of the error of the transport client
+				 *
+				 * @param cid     identifier of the event of the connection
+				 * @param error   code of the error
+				 * @param message text of the error
+				 *
+				 * \~
+				 */
+				void error(const event::id_t cid, const event::error_t error, const string & message) noexcept override;
 			protected:
 				/**
 				 * \~russian
@@ -356,6 +596,31 @@ namespace awh {
 				 * \~
 				 */
 				void stream(const event::id_t cid, const uint64_t sid, const string & data, const bool fin) noexcept override;
+				/**
+				 * Приём сообщений SCTP с метаданными собирается лишь на системах с нативным SCTP
+				 */
+				#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun) || defined(DOXYGEN)
+					/**
+					 * \~russian
+					 * @brief Метод обработки сообщения SCTP вместе с метаданными потока
+					 *
+					 * @param cid  идентификатор события соединения
+					 * @param data данные принятого сообщения SCTP
+					 * @param size размер данных принятого сообщения SCTP
+					 * @param info метаданные принятого сообщения SCTP
+					 *
+					 * \~english
+					 * @brief Method of the processing of an SCTP message together with the stream metadata
+					 *
+					 * @param cid  identifier of the event of the connection
+					 * @param data data of the received SCTP message
+					 * @param size size of the data of the received SCTP message
+					 * @param info metadata of the received SCTP message
+					 *
+					 * \~
+					 */
+					void message(const event::id_t cid, const uint8_t * data, const size_t size, const net::sctp::rinfo_t & info) noexcept;
+				#endif
 			protected:
 				/**
 				 * \~russian
@@ -389,6 +654,27 @@ namespace awh {
 				 * \~
 				 */
 				void processTLS(const tls::coder::id_t id, const tls::coder::event_t event, const uint8_t * buffer, const size_t size) noexcept override;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод остановки работы клиента
+				 *
+				 * \~english
+				 * @brief Method of stopping the client operation
+				 *
+				 * \~
+				 */
+				void stop() noexcept override;
+				/**
+				 * \~russian
+				 * @brief Метод запуска работы клиента
+				 *
+				 * \~english
+				 * @brief Method of starting the client operation
+				 *
+				 * \~
+				 */
+				void start() noexcept override;
 			public:
 				/**
 				 * \~russian
@@ -478,6 +764,29 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
+				 * @brief Метод подключения клиента через прокси-сервер
+				 *
+				 * @details Прокси-клиент создаётся фасадом динамически при запуске и подставляется
+				 *          вместо собственного транспорта фасада: рукопожатие и кадры WebSocket идут
+				 *          через его туннель, шифрование к целевому хосту ведёт он сам.
+				 *
+				 * @param settings настройки создаваемого прокси-клиента
+				 *
+				 * \~english
+				 * @brief Method of connecting the client through a proxy server
+				 *
+				 * @details The proxy client is created by the facade dynamically at the start and is
+				 *          substituted for the own transport of the facade: the handshake and the WebSocket
+				 *          frames go through its tunnel, the encryption to the target host is driven by it.
+				 *
+				 * @param settings settings of the created proxy client
+				 *
+				 * \~
+				 */
+				void proxy(const proxy_t & settings) noexcept;
+			public:
+				/**
+				 * \~russian
 				 * @brief Метод установки пути цели запроса
 				 *
 				 * @param path путь цели запроса переключения протокола
@@ -490,6 +799,77 @@ namespace awh {
 				 * \~
 				 */
 				void path(string_view path) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод установки источника запроса
+				 *
+				 * @param origin значение заголовка Origin запроса переключения протокола
+				 *
+				 * \~english
+				 * @brief Method of setting the origin of the request
+				 *
+				 * @param origin value of the Origin header of the request of the switching of the protocol
+				 *
+				 * \~
+				 */
+				void origin(string_view origin) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод установки версии HTTP транспорта
+				 *
+				 * @param version версия HTTP (HTTP1_1, HTTP2 либо HTTP3)
+				 *
+				 * \~english
+				 * @brief Method of setting the version of the HTTP transport
+				 *
+				 * @param version version of HTTP (HTTP1_1, HTTP2 or HTTP3)
+				 *
+				 * \~
+				 */
+				void version(const proto::http::version_t version) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод установки функций обратного вызова
+				 *
+				 * @param callback функции обратного вызова
+				 *
+				 * \~english
+				 * @brief Method of setting the callback functions
+				 *
+				 * @param callback callback functions
+				 *
+				 * \~
+				 */
+				void callback(const callback_t & callback) noexcept override;
+				/**
+				 * \~russian
+				 * @brief Метод установки предлагаемых подпротоколов
+				 *
+				 * @param subprotocols список предлагаемых подпротоколов
+				 *
+				 * \~english
+				 * @brief Method of setting the offered subprotocols
+				 *
+				 * @param subprotocols list of the offered subprotocols
+				 *
+				 * \~
+				 */
+				void subprotocols(const vector <string> & subprotocols) noexcept;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод включения расширения permessage-deflate (RFC 7692)
+				 *
+				 * @param enabled признак включения расширения
+				 *
+				 * \~english
+				 * @brief Method of enabling the permessage-deflate extension (RFC 7692)
+				 *
+				 * @param enabled sign of enabling the extension
+				 *
+				 * \~
+				 */
+				void permessageDeflate(const bool enabled = true) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод установки переиспользования контекста направления (RFC 7692)
@@ -506,20 +886,6 @@ namespace awh {
 				 * \~
 				 */
 				void takeover(const compressor::event_t event, const bool takeover) noexcept;
-				/**
-				 * \~russian
-				 * @brief Метод установки функций обратного вызова
-				 *
-				 * @param callback функции обратного вызова
-				 *
-				 * \~english
-				 * @brief Method of setting the callback functions
-				 *
-				 * @param callback callback functions
-				 *
-				 * \~
-				 */
-				void callback(const callback_t & callback) noexcept override;
 				/**
 				 * \~russian
 				 * @brief Метод установки поддержки окна направления в предложении (RFC 7692)
@@ -552,48 +918,6 @@ namespace awh {
 				 * \~
 				 */
 				void windowBits(const compressor::event_t event, const uint16_t windowBits) noexcept;
-				/**
-				 * \~russian
-				 * @brief Метод включения расширения permessage-deflate (RFC 7692)
-				 *
-				 * @param enabled признак включения расширения
-				 *
-				 * \~english
-				 * @brief Method of enabling the permessage-deflate extension (RFC 7692)
-				 *
-				 * @param enabled sign of enabling the extension
-				 *
-				 * \~
-				 */
-				void permessageDeflate(const bool enabled = true) noexcept;
-				/**
-				 * \~russian
-				 * @brief Метод установки предлагаемых подпротоколов
-				 *
-				 * @param subprotocols список предлагаемых подпротоколов
-				 *
-				 * \~english
-				 * @brief Method of setting the offered subprotocols
-				 *
-				 * @param subprotocols list of the offered subprotocols
-				 *
-				 * \~
-				 */
-				void subprotocols(const vector <string> & subprotocols) noexcept;
-				/**
-				 * \~russian
-				 * @brief Метод установки версии HTTP транспорта
-				 *
-				 * @param version версия HTTP (HTTP1_1, HTTP2 либо HTTP3)
-				 *
-				 * \~english
-				 * @brief Method of setting the version of the HTTP transport
-				 *
-				 * @param version version of HTTP (HTTP1_1, HTTP2 or HTTP3)
-				 *
-				 * \~
-				 */
-				void version(const awh::proto::http::version_t version) noexcept;
 			public:
 				/**
 				 * \~russian

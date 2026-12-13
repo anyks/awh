@@ -37,6 +37,18 @@
 using namespace std;
 
 /**
+ * Используем пространство имён placeholders
+ */
+using namespace placeholders;
+
+/**
+ * @brief Конструктор
+ *
+ */
+awh::server::Websocket::Listener::Listener() noexcept :
+ type(event::type_t::NONE), protocol(event::protocol_t::NONE) {}
+
+/**
  * @brief Конструктор
  *
  */
@@ -127,8 +139,48 @@ void awh::server::Websocket::accept(const event::id_t eid, const event::id_t cid
 	 * Выполняем перехват ошибок
 	 */
 	try {
+		// Если событие принадлежит дополнительному слушателю фасада
+		if(this->_listeners.find(eid) != this->_listeners.end()){
+			// Устанавливаем опции события соединения
+			this->_unit->server.setOptions(cid, event::options::NO_SIGILL | event::options::NO_SIGPIPE | event::options::REUSE_ADDR | event::options::REUSE_PORT | event::options::NO_IO_BLOCK | event::options::CLOSE_ON_EXEC | event::options::TCP_NO_DELAY);
+			// Определяем протокол транспорта принятого соединения
+			const event::protocol_t protocol = this->_unit->server.protocol(cid);
+			// Если транспорт SCTP — кадры WebSocket идут напрямую без рукопожатия HTTP
+			if(protocol == event::protocol_t::SCTP){
+				// Тип сокета соединения задаёт способ кадрирования
+				const event::type_t type = this->_unit->server.type(cid);
+				// Если выбран транспорт HTTP/2 — потоковый сокет SCTP несёт мультиплексированные потоки
+				if((this->_version == proto::http::version_t::HTTP2) && (type == event::type_t::STREAM)){
+					// Создаём протокольный фронт соединения HTTP/2 поверх SCTP
+					this->_fronts.emplace(cid, make_unique <http2_t> (* this, cid));
+					// Завершаем обработку принятого соединения
+					return;
+				}
+				// Если выбран транспорт HTTP/3 — сокет SEQPACKET несёт потоки HTTP/3
+				if((this->_version == proto::http::version_t::HTTP3) && (type == event::type_t::SEQPACKET)){
+					// Создаём протокольный фронт соединения HTTP/3 поверх SCTP
+					this->_fronts.emplace(cid, make_unique <http3_t> (* this, cid));
+					// Завершаем обработку принятого соединения
+					return;
+				}
+				// SEQPACKET сохраняет границы сообщений, STREAM разбирает поток байтов
+				const proto::websocket_t::framing_t framing = (
+					(type == event::type_t::SEQPACKET) ?
+					proto::websocket_t::framing_t::MESSAGE :
+					proto::websocket_t::framing_t::STREAM
+				);
+				// Создаём базовый протокольный фронт соединения SCTP
+				auto front = make_unique <front_t> (* this, cid);
+				// Рукопожатие HTTP не требуется — сессия сразу готова к кадрам
+				front->open(0, framing).upgraded = true;
+				// Добавляем протокольный фронт в список активных
+				this->_fronts.emplace(cid, ::move(front));
+			// Если транспорт TCP — требуется переключение протокола Upgrade
+			} else
+				// Создаём протокольный фронт соединения HTTP/1.1
+				this->_fronts.emplace(cid, make_unique <http1_t> (* this, cid));
 		// Если идентификатор события соответствует слушателю сервера
-		if(eid == this->_id.eid){
+		} else if(eid == this->_id.eid) {
 			// Устанавливаем опции события соединения
 			this->_unit->server.setOptions(cid, event::options::NO_SIGILL | event::options::NO_SIGPIPE | event::options::REUSE_ADDR | event::options::REUSE_PORT | event::options::NO_IO_BLOCK | event::options::CLOSE_ON_EXEC | event::options::TCP_NO_DELAY);
 			// Если включён мультипротокольный режим и задан контекст TLS — TLS ведёт базовый сервер
@@ -142,6 +194,41 @@ void awh::server::Websocket::accept(const event::id_t eid, const event::id_t cid
 			if(this->_multi)
 				// Дальше соединение не обрабатываем до выбора фронта
 				return;
+			// Определяем протокол транспорта принятого соединения
+			const event::protocol_t protocol = this->_unit->server.protocol(cid);
+			// Если транспорт SCTP — кадры WebSocket идут напрямую без рукопожатия HTTP
+			if(protocol == event::protocol_t::SCTP){
+				// Тип сокета соединения задаёт способ кадрирования
+				const event::type_t type = this->_unit->server.type(cid);
+				// Если выбран транспорт HTTP/2 — потоковый сокет SCTP несёт мультиплексированные потоки
+				if((this->_version == proto::http::version_t::HTTP2) && (type == event::type_t::STREAM)){
+					// Создаём протокольный фронт соединения HTTP/2 поверх SCTP
+					this->_fronts.emplace(cid, make_unique <http2_t> (* this, cid));
+					// Завершаем обработку принятого соединения
+					return;
+				}
+				// Если выбран транспорт HTTP/3 — сокет SEQPACKET несёт потоки HTTP/3
+				if((this->_version == proto::http::version_t::HTTP3) && (type == event::type_t::SEQPACKET)){
+					// Создаём протокольный фронт соединения HTTP/3 поверх SCTP
+					this->_fronts.emplace(cid, make_unique <http3_t> (* this, cid));
+					// Завершаем обработку принятого соединения
+					return;
+				}
+				// SEQPACKET сохраняет границы сообщений, STREAM разбирает поток байтов
+				const proto::websocket_t::framing_t framing = (
+					(type == event::type_t::SEQPACKET) ?
+					proto::websocket_t::framing_t::MESSAGE :
+					proto::websocket_t::framing_t::STREAM
+				);
+				// Создаём базовый протокольный фронт соединения SCTP
+				auto front = make_unique <front_t> (* this, cid);
+				// Рукопожатие HTTP не требуется — сессия сразу готова к кадрам
+				front->open(0, framing).upgraded = true;
+				// Добавляем протокольный фронт в список активных
+				this->_fronts.emplace(cid, ::move(front));
+				// Завершаем обработку принятого соединения
+				return;
+			}
 			// Если транспорт HTTP/3 — фронт создаётся по открытию соединения QUIC
 			if(this->_version == proto::http::version_t::HTTP3)
 				// Завершаем обработку до открытия соединения QUIC
@@ -150,31 +237,10 @@ void awh::server::Websocket::accept(const event::id_t eid, const event::id_t cid
 			if(this->_version == proto::http::version_t::HTTP2)
 				// Создаём протокольный фронт соединения HTTP/2
 				this->_fronts.emplace(cid, make_unique <http2_t> (* this, cid));
-			// Если транспорт HTTP/1.1 поверх TCP либо SCTP
-			else {
-				// Определяем протокол транспорта принятого соединения
-				const event::protocol_t protocol = this->_unit->server.protocol(cid);
-				// Если транспорт SCTP — кадры WebSocket идут напрямую без рукопожатия HTTP
-				if(protocol == event::protocol_t::SCTP){
-					// Тип сокета соединения задаёт способ кадрирования
-					const event::type_t type = this->_unit->server.type(cid);
-					// SEQPACKET сохраняет границы сообщений, STREAM разбирает поток байтов
-					const proto::websocket_t::framing_t framing = (
-						(type == event::type_t::SEQPACKET) ?
-						proto::websocket_t::framing_t::MESSAGE :
-						proto::websocket_t::framing_t::STREAM
-					);
-					// Создаём базовый протокольный фронт соединения SCTP
-					auto front = make_unique <front_t> (* this, cid);
-					// Рукопожатие HTTP не требуется — сессия сразу готова к кадрам
-					front->open(0, framing).upgraded = true;
-					// Добавляем протокольный фронт в список активных
-					this->_fronts.emplace(cid, ::move(front));
-				// Если транспорт TCP — требуется переключение протокола Upgrade
-				} else
-					// Создаём протокольный фронт соединения HTTP/1.1
-					this->_fronts.emplace(cid, make_unique <http1_t> (* this, cid));
-			}
+			// Если транспорт TCP — требуется переключение протокола Upgrade
+			else
+				// Создаём протокольный фронт соединения HTTP/1.1
+				this->_fronts.emplace(cid, make_unique <http1_t> (* this, cid));
 		}
 	/**
 	 * Если возникает ошибка
@@ -472,6 +538,15 @@ void awh::server::Websocket::read(const event::id_t eid, const uint8_t * buffer,
 		}
 		// Ищем протокольный фронт соединения по идентификатору
 		auto entry = this->_fronts.find(eid);
+		/**
+		 * Приём сообщений SCTP с метаданными собирается лишь на системах с нативным SCTP
+		 */
+		#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+			// Если соединение несёт HTTP/3 поверх SCTP — октеты приходят откликом сообщения с метаданными
+			if((entry != this->_fronts.end()) && (dynamic_cast <http3_t *> (entry->second.get()) != nullptr))
+				// Завершаем обработку — октеты уже переданы откликом сообщения
+				return;
+		#endif
 		// Если фронт найден
 		if(entry != this->_fronts.end())
 			// Передаём входящие октеты протокольному фронту
@@ -537,6 +612,81 @@ void awh::server::Websocket::stream(const event::id_t cid, const uint64_t sid, c
 			log::print("%s", log::flag_t::CRITICAL, error.what());
 		#endif
 	}
+}
+/**
+ * Приём сообщений SCTP с метаданными собирается лишь на системах с нативным SCTP
+ */
+#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+	/**
+	 * @brief Метод обработки сообщения SCTP вместе с метаданными потока
+	 *
+	 * @param eid  идентификатор события соединения
+	 * @param data данные принятого сообщения SCTP
+	 * @param size размер данных принятого сообщения SCTP
+	 * @param info метаданные принятого сообщения SCTP
+	 * @param ctx  контекст события
+	 *
+	 */
+	void awh::server::Websocket::message(const event::id_t eid, const uint8_t * data, const size_t size, const net::sctp::rinfo_t & info, [[maybe_unused]] void * ctx) noexcept {
+		/**
+		 * Выполняем перехват ошибок
+		 */
+		try {
+			// Ищем протокольный фронт соединения по идентификатору
+			auto entry = this->_fronts.find(eid);
+			// Если фронт найден и несёт HTTP/3 поверх SCTP
+			if((entry != this->_fronts.end()) && (dynamic_cast <http3_t *> (entry->second.get()) != nullptr)){
+				// Собираем октеты принятого сообщения потока
+				const string message = (((data != nullptr) && (size > 0)) ? string(reinterpret_cast <const char *> (data), size) : string());
+				// Передаём сообщение потока протокольному фронту
+				entry->second->stream(static_cast <uint64_t> (info.num), message, (size == 0));
+			}
+		/**
+		 * Если возникает ошибка
+		 */
+		} catch(const exception & error) {
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("%s", __PRETTY_FUNCTION__, {eid, data, size, ctx}, log::flag_t::CRITICAL, error.what());
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем ошибку в лог
+				log::print("%s", log::flag_t::CRITICAL, error.what());
+			#endif
+		}
+	}
+#endif
+/**
+ * @brief Метод запуска прослушивания основного слушателя фасада
+ *
+ * @param max максимальное количество ожидающих подключений
+ * @return    результат запуска прослушивания
+ *
+ */
+bool awh::server::Websocket::listen(const uint16_t max) noexcept {
+	/**
+	 * Число потоков SCTP задаётся лишь на системах с нативным SCTP
+	 */
+	#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+		// Если слушатель несёт потоки HTTP/3 — задаём число потоков SCTP под них
+		if((this->_id.eid > 0) && (this->_unit->server.protocol(this->_id.eid) == event::protocol_t::SCTP) && (this->_unit->server.type(this->_id.eid) == event::type_t::SEQPACKET) && (this->_version == proto::http::version_t::HTTP3)){
+			// Параметры инициализации SCTP слушателя
+			net::sctp::initmsg_t initmsg;
+			// Задаём число исходящих потоков слушателя
+			initmsg.ostreams = 64;
+			// Задаём число входящих потоков слушателя
+			initmsg.istreams = 64;
+			// Устанавливаем параметры инициализации слушателя
+			this->_unit->server.initMessages(this->_id.eid, initmsg);
+		}
+	#endif
+	// Передаём запуск прослушивания базовому серверу
+	return server_t::listen(max);
 }
 /**
  * @brief Метод установки названия сервера для Digest-вызова авторизации
@@ -701,6 +851,84 @@ void awh::server::Websocket::scheme(const proto::http::auth_t::type_t type, cons
 	this->_hash = hash;
 	// Запоминаем схему HTTP-авторизации переключения протокола
 	this->_scheme = type;
+}
+/**
+ * @brief Метод добавления дополнительного слушателя
+ *
+ * @details Событие слушателя заводится на общем юните транспорта и запускается прослушиванием:
+ *          общий цикл событий опрашивает все слушатели фасада.
+ *
+ * @param family   семейство адресов слушателя
+ * @param type     тип сокета транспорта слушателя
+ * @param protocol протокол транспорта слушателя
+ * @param host     адрес хоста слушателя
+ * @param port     порт прослушивания
+ * @param max      максимальное количество ожидающих подключений
+ * @return         идентификатор события слушателя (0 — слушатель не создан)
+ *
+ */
+awh::event::id_t awh::server::Websocket::addListener(const event::family_t family, const event::type_t type, const event::protocol_t protocol, string_view host, const uint16_t port, const uint16_t max) noexcept {
+	// Признак транспорта QUIC слушателя
+	const bool quic = (protocol == event::protocol_t::QUIC);
+	// Тип сокета транспорта слушателя: для QUIC соединения идут поверх дейтаграммного сокета
+	const event::type_t socket = (quic ? event::type_t::DATAGRAM : type);
+	// Выдаём событие слушателя на юните выбранного транспорта
+	const event::id_t eid = (quic ? this->_unit->quic.issue(family, socket, protocol) : this->_unit->server.issue(family, socket, protocol));
+	// Если событие слушателя создано
+	if(eid > 0){
+		// Тип адреса слушателя по семейству адресов
+		const event::address_t address = (
+			(family == event::family_t::IPV6) ? event::address_t::IPV6 :
+			((family == event::family_t::UDS) ? event::address_t::UDS : event::address_t::IPV4)
+		);
+		// Вид транспорта дополнительного слушателя
+		listener_t listener;
+		// Запоминаем тип сокета транспорта слушателя
+		listener.type = socket;
+		// Запоминаем протокол транспорта слушателя
+		listener.protocol = protocol;
+		// Добавляем слушатель в список дополнительных слушателей фасада
+		this->_listeners.emplace(eid, listener);
+		// Если транспорт слушателя QUIC — настраиваем событие на юните QUIC
+		if(quic){
+			// Устанавливаем адрес слушателя
+			this->_unit->quic.setAddress(eid, address, host);
+			// Устанавливаем порт слушателя
+			this->_unit->quic.setPort(eid, port);
+			// Фиксируем параметры события слушателя
+			this->_unit->quic.commit(eid);
+			// Запускаем прослушивание события слушателя
+			this->_unit->quic.listen(eid, max);
+		// Иначе настраиваем событие на общем юните сервера
+		} else {
+			// Устанавливаем адрес слушателя
+			this->_unit->server.setAddress(eid, address, host);
+			// Устанавливаем порт слушателя
+			this->_unit->server.setPort(eid, port);
+			// Фиксируем параметры события слушателя
+			this->_unit->server.commit(eid);
+			/**
+			 * Число потоков SCTP задаётся лишь на системах с нативным SCTP
+			 */
+			#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+				// Если слушатель несёт потоки HTTP/3 — задаём число потоков SCTP под них
+				if((protocol == event::protocol_t::SCTP) && (socket == event::type_t::SEQPACKET) && (this->_version == proto::http::version_t::HTTP3)){
+					// Параметры инициализации SCTP слушателя
+					net::sctp::initmsg_t initmsg;
+					// Задаём число исходящих потоков слушателя
+					initmsg.ostreams = 64;
+					// Задаём число входящих потоков слушателя
+					initmsg.istreams = 64;
+					// Устанавливаем параметры инициализации слушателя
+					this->_unit->server.initMessages(eid, initmsg);
+				}
+			#endif
+			// Запускаем прослушивание события слушателя
+			this->_unit->server.listen(eid, max);
+		}
+	}
+	// Возвращаем идентификатор события слушателя
+	return eid;
 }
 /**
  * @brief Метод установки функции проверки токена доступа BEARER
@@ -927,7 +1155,15 @@ awh::server::Websocket::Websocket() noexcept :
  _hash(proto::http::auth_t::hash_t::NONE),
  _mode(proto::http::auth_t::mode_t::SIMPLE),
  _scheme(proto::http::auth_t::type_t::NONE),
- _realm{""} {}
+ _realm{""} {
+	/**
+	 * Приём сообщений SCTP с метаданными собирается лишь на системах с нативным SCTP
+	 */
+	#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+		// Подписываемся на приём сообщений SCTP вместе с метаданными потока
+		this->_unit->server.on <void (const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &, void *)> ("message", &websocket_t::message, this, _1, _2, _3, _4, _5);
+	#endif
+}
 /**
  * @brief Конструктор с контекстом безопасности TLS
  *
@@ -941,7 +1177,15 @@ awh::server::Websocket::Websocket(const tls::coder::id_t cts) noexcept :
  _hash(proto::http::auth_t::hash_t::NONE),
  _mode(proto::http::auth_t::mode_t::SIMPLE),
  _scheme(proto::http::auth_t::type_t::NONE),
- _realm{""} {}
+ _realm{""} {
+	/**
+	 * Приём сообщений SCTP с метаданными собирается лишь на системах с нативным SCTP
+	 */
+	#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+		// Подписываемся на приём сообщений SCTP вместе с метаданными потока
+		this->_unit->server.on <void (const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &, void *)> ("message", &websocket_t::message, this, _1, _2, _3, _4, _5);
+	#endif
+}
 /**
  * @brief Деструктор
  *

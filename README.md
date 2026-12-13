@@ -1016,16 +1016,29 @@ proxy.init(awh::event::family_t::IPV4, awh::event::type_t::STREAM, awh::event::p
 ```
 
 The server facades `awh::server::HttpProxy` and `awh::server::Socks5` open their
-outgoing connections to the target nodes over TCP by default; `targetProtocol()`
-switches them to SCTP:
+outgoing connections to the target nodes over a TCP stream by default;
+`targetTransport()` sets the socket type and the protocol of those connections
+exactly as the application passes them:
 
 ```c++
-proxy.targetProtocol(awh::event::protocol_t::SCTP);
+proxy.targetTransport(awh::event::type_t::STREAM, awh::event::protocol_t::SCTP);
 ```
 
 SCTP runs only where the operating system carries it natively: Linux, FreeBSD,
 Solaris and illumos, and one-to-one associations on NetBSD, OpenBSD and
 DragonFly. macOS and MS Windows have no native SCTP and refuse such a transport.
+
+Ready-made samples over SCTP are built on Linux, FreeBSD, Solaris and illumos:
+
+- `client-http-connect-sctp` and `client-http-forward-sctp` — the proxy client reaches the proxy over SCTP;
+- `server-http-connect-sctp` and `server-http-forward-sctp` — the proxy accepts clients over SCTP and opens target connections over TCP;
+- `server-http-target-sctp` — the proxy accepts clients over TCP and opens target connections over SCTP;
+- `client-http2-connect-sctp` and `client-http2-forward-sctp` — the HTTP/2 proxy client over SCTP;
+- `server-http2-connect-sctp` and `server-http2-forward-sctp` — the HTTP/2 proxy server accepting clients over SCTP;
+- `client-socks5-sctp` and `server-socks5-sctp` — the SOCKS5 client and server over SCTP.
+
+The client samples take the same arguments as their TCP counterparts:
+`proxy-host proxy-port target-host target-port user password [ca-file]`.
 
 ---
 

@@ -23,6 +23,8 @@
  * Подключаем заголовочные файлы проекта
  */
 #include <sys/log.hpp>
+#include <client/socks5.hpp>
+#include <client/http/proxy.hpp>
 
 /**
  * Подключаем внутренний заголовочный файл модуля
@@ -35,6 +37,25 @@
 using namespace std;
 
 /**
+ * Используем пространство имён placeholders
+ */
+using namespace placeholders;
+
+/**
+ * @brief Конструктор
+ *
+ */
+awh::client::Websocket::Proxy::Proxy() noexcept :
+ port(0), type(type_t::NONE),
+ host{""}, user{""},
+ pass{""}, token{""},
+ socket(event::type_t::STREAM),
+ protocol(event::protocol_t::TCP),
+ version(proto::http::version_t::HTTP1_1),
+ hash(proto::http::auth_t::hash_t::NONE),
+ scheme(proto::http::auth_t::type_t::NONE) {}
+
+/**
  * @brief Конструктор
  *
  */
@@ -42,6 +63,253 @@ awh::client::Websocket::Peer::Peer() noexcept :
  wirefin(false), upgraded(false), challenged(0),
  authorization(proto::http::auth_t::owner_t::CLIENT) {}
 
+/**
+ * @brief Метод динамического создания прокси-клиента
+ *
+ * @return результат создания прокси-клиента
+ *
+ */
+bool awh::client::Websocket::create() noexcept {
+	// Результат работы функции
+	bool result = false;
+	/**
+	 * Выполняем перехват ошибок
+	 */
+	try {
+		// Адрес целевого хоста туннеля
+		const string target = this->_unit->client.getTarget(this->_id.eid);
+		// Порт целевого хоста туннеля
+		const uint16_t port = this->_unit->client.getTargetPort(this->_id.eid);
+		// Семейство адресов собственного события клиента
+		const event::family_t family = this->_unit->client.family(this->_id.eid);
+		// Резолвер доменных имён прокси-клиента
+		unit::dns_t * dns = this->_dns.client;
+		// Если собственного резолвера у фасада нет — создаём его для прокси-клиента
+		if(dns == nullptr){
+			// Создаём резолвер доменных имён прокси-клиента
+			this->_proxyDns = make_unique <unit::dns_t> (family);
+			// Используем созданный резолвер доменных имён
+			dns = this->_proxyDns.get();
+		}
+		// Если задан HTTP-прокси — создаём клиента HTTP-прокси
+		if(this->_settings.type == proxy_t::type_t::HTTP){
+			// Создаём клиента HTTP-прокси
+			auto client = make_unique <http_proxy_t> (dns);
+			// Если задан токен доступа — передаём его прокси-клиенту
+			if(!this->_settings.token.empty())
+				// Устанавливаем токен доступа BEARER авторизации на прокси
+				client->setToken(this->_settings.token);
+			// Если задана схема авторизации — передаём её прокси-клиенту
+			if(this->_settings.scheme != proto::http::auth_t::type_t::NONE)
+				// Устанавливаем схему авторизации на прокси
+				client->scheme(this->_settings.scheme, this->_settings.hash);
+			// Если заданы учётные данные — передаём их прокси-клиенту
+			if(!this->_settings.user.empty())
+				// Устанавливаем учётные данные авторизации на прокси
+				client->setUser(this->_settings.user, this->_settings.pass);
+			// Устанавливаем версию HTTP обмена с прокси-сервером
+			client->version(this->_settings.version);
+			// Указываем целевой хост туннеля
+			client->endpoint(target, port);
+			// Запоминаем созданного прокси-клиента
+			this->_proxy = ::move(client);
+		// Если задан SOCKS5-прокси — создаём клиента SOCKS5
+		} else if(this->_settings.type == proxy_t::type_t::SOCKS5) {
+			// Создаём клиента SOCKS5
+			auto client = make_unique <socks5_t> (dns);
+			// Если заданы учётные данные — передаём их прокси-клиенту
+			if(!this->_settings.user.empty())
+				// Устанавливаем учётные данные авторизации на прокси
+				client->setUser(this->_settings.user, this->_settings.pass);
+			// Указываем целевой хост туннеля
+			client->endpoint(target, port);
+			// Запоминаем созданного прокси-клиента
+			this->_proxy = ::move(client);
+		}
+		// Если прокси-клиент создан — настраиваем его событие
+		if(this->_proxy != nullptr){
+			// Создаём событие прокси-клиента на транспорте обмена с прокси-сервером
+			this->_proxy->init(family, this->_settings.socket, this->_settings.protocol);
+			// Устанавливаем опции события прокси-клиента
+			this->_proxy->setOptions(this->getOptions());
+			// Устанавливаем адрес прокси-сервера
+			this->_proxy->setTarget(this->_settings.host);
+			// Устанавливаем порт прокси-сервера
+			this->_proxy->setTargetPort(this->_settings.port);
+			// Подставляем прокси-клиент вместо собственного транспорта фасада
+			this->_transport = this->_proxy.get();
+			// Сообщаем об успешном создании прокси-клиента
+			result = true;
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+	// Выводим результат
+	return result;
+}
+/**
+ * @brief Метод проверки подстановки прокси-клиента вместо собственного транспорта
+ *
+ * @return признак ведения обмена через прокси-клиент
+ *
+ */
+bool awh::client::Websocket::proxied() const noexcept {
+	// Сообщаем о подстановке прокси-клиента вместо собственного транспорта фасада
+	return (this->_transport != this);
+}
+/**
+ * @brief Метод подписки на отклики прокси-клиента
+ *
+ */
+void awh::client::Websocket::subscribe() noexcept {
+	// Подписываемся на результат установки туннеля прокси-клиента
+	this->_proxy->on <void (const bool)> ("connect", &websocket_t::proxyConnected, this, _1);
+	// Подписываемся на готовность потока прокси-клиента
+	this->_proxy->on <void (const uint64_t)> ("writable", &websocket_t::writable, this, 0, _1);
+	// Подписываемся на изменение состояния прокси-клиента
+	this->_proxy->on <void (const event::status_t)> ("state", &websocket_t::state, this, 0, _1);
+	// Подписываемся на статус прокси-клиента
+	this->_proxy->on <void (const event::status_t)> ("status", &websocket_t::status, this, 0, _1);
+	// Подписываемся на октеты туннеля прокси-клиента
+	this->_proxy->on <void (const uint8_t *, const size_t)> ("read", &websocket_t::proxyOctets, this, _1, _2);
+	// Подписываемся на закрытие соединения прокси-клиента
+	this->_proxy->on <void (const awh::proto::quic::error_t)> ("disconnect", &websocket_t::closed, this, 0, _1);
+	// Подписываемся на ошибки прокси-клиента
+	this->_proxy->on <void (const event::error_t, const string &)> ("error", &websocket_t::error, this, 0, _1, _2);
+	// Подписываемся на данные потока прокси-клиента
+	this->_proxy->on <void (const uint64_t, const string &, const bool)> ("stream", &websocket_t::stream, this, 0, _1, _2, _3);
+}
+/**
+ * @brief Метод обработки результата установки туннеля прокси-клиента
+ *
+ * @param ok результат установки туннеля
+ *
+ */
+void awh::client::Websocket::proxyConnected(const bool ok) noexcept {
+	// Если туннель не установлен — сообщаем потребителю об отказе
+	if(!ok){
+		// Если функция обратного вызова установлена
+		if(this->_callback.is("error"))
+			// Уведомляем потребителя об отказе подключения
+			this->_callback.call <void (const uint16_t)> ("error", 0);
+		// Завершаем обработку
+		return;
+	}
+	// Если задан контекст безопасности TLS — рукопожатие с целевым хостом ведём поверх туннеля
+	if(this->_id.ctl > 0){
+		// Начинаем рукопожатие TLS с целевым хостом
+		if(!tls::coder::handshake(this->_id.ctl)){
+			// Если функция обратного вызова установлена
+			if(this->_callback.is("error"))
+				// Уведомляем потребителя об отказе рукопожатия TLS
+				this->_callback.call <void (const uint16_t)> ("error", 0);
+		}
+	// Иначе обмен начинается сразу по готовому туннелю
+	} else
+		// Начинаем обмен по протоколу фронта
+		this->connect(static_cast <event::id_t> (this->_id.eid), true);
+}
+/**
+ * @brief Метод обработки октетов туннеля прокси-клиента
+ *
+ * @param buffer буфер октетов туннеля
+ * @param size   размер буфера октетов туннеля
+ *
+ */
+void awh::client::Websocket::proxyOctets(const uint8_t * buffer, const size_t size) noexcept {
+	// Если задан контекст безопасности TLS — октеты туннеля расшифровываем
+	if(this->_id.ctl > 0){
+		// Расшифровываем октеты контекстом безопасности TLS к целевому хосту
+		tls::coder::decrypt(this->_id.ctl, buffer, size);
+	}
+	// Иначе октеты туннеля принадлежат протоколу обмена
+	else
+		// Передаём октеты туннеля обработчику получения данных
+		this->read(static_cast <event::id_t> (this->_id.eid), buffer, size);
+}
+/**
+ * @brief Метод получения типа сокета транспортного клиента
+ *
+ * @return тип сокета транспортного клиента
+ *
+ */
+awh::event::type_t awh::client::Websocket::transportType() const noexcept {
+	// Если обмен ведёт прокси-клиент — туннель CONNECT несёт поток байтов
+	return (this->proxied() ? event::type_t::STREAM : this->_params.type);
+}
+/**
+ * @brief Метод получения протокола транспортного клиента
+ *
+ * @return протокол транспортного клиента
+ *
+ */
+awh::event::protocol_t awh::client::Websocket::transportProtocol() const noexcept {
+	// Если обмен ведёт прокси-клиент — туннель CONNECT несёт поток байтов
+	return (this->proxied() ? event::protocol_t::TCP : this->_params.protocol);
+}
+/**
+ * @brief Метод отправки октетов транспортному клиенту
+ *
+ * @param buffer буфер отправляемых октетов
+ * @param size   размер буфера отправляемых октетов
+ * @return       количество октетов, принятых транспортным клиентом
+ *
+ */
+size_t awh::client::Websocket::transportSend(const void * buffer, const size_t size) noexcept {
+	// Результат работы функции
+	size_t result = 0;
+	// Если транспортный клиент определён — отправляем октеты ему
+	if(this->_transport != nullptr){
+		// Если обмен идёт через туннель прокси-клиента и задан контекст безопасности — шифруем октеты
+		if(this->proxied() && (this->_id.ctl > 0)){
+			// Шифруем октеты контекстом безопасности TLS к целевому хосту
+			if(!tls::coder::encrypt(this->_id.ctl, buffer, size))
+				// Выводим результат отказа шифрования
+				return result;
+			// Шифротекст уходит в туннель обработчиком события шифрования
+			return size;
+		}
+		// Отправляем октеты транспортному клиенту
+		result = this->_transport->send(buffer, size);
+	}
+	// Выводим результат
+	return result;
+}
+/**
+ * @brief Метод отправки октетов потока транспортному клиенту
+ *
+ * @param sid    идентификатор потока
+ * @param buffer буфер отправляемых октетов
+ * @param size   размер буфера отправляемых октетов
+ * @param fin    признак завершения потока
+ * @return       количество октетов, принятых транспортным клиентом
+ *
+ */
+size_t awh::client::Websocket::transportSend(const uint64_t sid, const void * buffer, const size_t size, const bool fin) noexcept {
+	// Результат работы функции
+	size_t result = 0;
+	// Если транспортный клиент определён — отправляем октеты потока ему
+	if(this->_transport != nullptr)
+		// Отправляем октеты потока транспортному клиенту
+		result = this->_transport->send(sid, buffer, size, fin);
+	// Выводим результат
+	return result;
+}
 /**
  * @brief Метод обработки изменения статуса события клиента
  *
@@ -74,6 +342,25 @@ void awh::client::Websocket::status(const uint8_t index, const event::status_t s
 		case 0: {
 			// Если событие клиента запущено
 			if(status == event::status_t::LAUNCHED){
+				/**
+				 * Число потоков SCTP задаётся лишь на системах с нативным SCTP
+				 */
+				#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+					// Если транспорт несёт потоки HTTP/3 — задаём число потоков SCTP под них
+					if(!this->proxied() &&
+					   (this->transportProtocol() == event::protocol_t::SCTP) &&
+					   (this->transportType() == event::type_t::SEQPACKET) &&
+					   (this->_version == proto::http::version_t::HTTP3)){
+						// Параметры инициализации SCTP клиента
+						net::sctp::initmsg_t initmsg;
+						// Задаём число исходящих потоков клиента
+						initmsg.ostreams = 64;
+						// Задаём число входящих потоков клиента
+						initmsg.istreams = 64;
+						// Устанавливаем параметры инициализации клиента
+						this->_unit->client.initMessages(this->_id.eid, initmsg);
+					}
+				#endif
 				// Подключаем клиента к серверу
 				if(this->client_t::connect())
 					// Поднимаем событие соединения в работу
@@ -104,18 +391,29 @@ void awh::client::Websocket::connect(const event::id_t cid, const bool ok) noexc
 			return;
 		}
 		// Если задан контекст безопасности TLS и рукопожатие ещё не завершено — ведём его базовой обработкой
-		if((this->_id.ctl > 0) && (this->_params.protocol != event::protocol_t::QUIC) && (this->_front == nullptr) && !this->_handshaked){
+		if(!this->proxied() && (this->_id.ctl > 0) && (this->_params.protocol != event::protocol_t::QUIC) && (this->_front == nullptr) && !this->_handshaked){
 			// Передаём подключение базовому клиенту для запуска рукопожатия TLS
 			this->client_t::connect(cid, ok);
 			// Завершаем обработку до завершения рукопожатия
 			return;
 		}
 		// Если транспорт SCTP — кадры идут напрямую без рукопожатия HTTP
-		if(this->_params.protocol == event::protocol_t::SCTP){
-			// SEQPACKET сохраняет границы сообщений, STREAM разбирает поток байтов
-			const proto::websocket_t::framing_t framing = (this->_params.type == event::type_t::SEQPACKET) ? proto::websocket_t::framing_t::MESSAGE : proto::websocket_t::framing_t::STREAM;
-			// Создаём базовый протокольный фронт соединения SCTP
-			this->_front = make_unique <front_t> (* this, framing);
+		if(this->transportProtocol() == event::protocol_t::SCTP){
+			// Если выбран транспорт HTTP/2 — потоковый сокет SCTP несёт мультиплексированные потоки
+			if((this->_version == proto::http::version_t::HTTP2) && (this->transportType() == event::type_t::STREAM))
+				// Создаём протокольный фронт соединения HTTP/2 поверх SCTP
+				this->_front = make_unique <http2_t> (* this);
+			// Если выбран транспорт HTTP/3 — сокет SEQPACKET несёт потоки HTTP/3
+			else if((this->_version == proto::http::version_t::HTTP3) && (this->transportType() == event::type_t::SEQPACKET))
+				// Создаём протокольный фронт соединения HTTP/3 поверх SCTP
+				this->_front = make_unique <http3_t> (* this);
+			// Иначе кадры идут напрямую без рукопожатия HTTP
+			else {
+				// SEQPACKET сохраняет границы сообщений, STREAM разбирает поток байтов
+				const proto::websocket_t::framing_t framing = (this->transportType() == event::type_t::SEQPACKET) ? proto::websocket_t::framing_t::MESSAGE : proto::websocket_t::framing_t::STREAM;
+				// Создаём базовый протокольный фронт соединения SCTP
+				this->_front = make_unique <front_t> (* this, framing);
+			}
 		// Если транспорт HTTP/2 — соединение несёт мультиплексированные потоки
 		} else if(this->_version == proto::http::version_t::HTTP2)
 			// Создаём протокольный фронт соединения HTTP/2
@@ -214,6 +512,20 @@ void awh::client::Websocket::closed([[maybe_unused]] const event::id_t cid, [[ma
 	this->_front.reset();
 }
 /**
+ * @brief Метод обработки ошибки транспортного клиента
+ *
+ * @param cid     идентификатор события соединения
+ * @param error   код ошибки
+ * @param message текст ошибки
+ *
+ */
+void awh::client::Websocket::error([[maybe_unused]] const event::id_t cid, [[maybe_unused]] const event::error_t error, [[maybe_unused]] const string & message) noexcept {
+	// Если функция обратного вызова установлена
+	if(this->_callback.is("error"))
+		// Уведомляем потребителя об отказе транспортного клиента
+		this->_callback.call <void (const uint16_t)> ("error", 0);
+}
+/**
  * @brief Метод обработки получения данных
  *
  * @param cid    идентификатор события соединения
@@ -227,13 +539,23 @@ void awh::client::Websocket::read([[maybe_unused]] const event::id_t cid, const 
 	 */
 	try {
 		// Если задан контекст безопасности TLS — октеты принадлежат транспорту, расшифрование ведёт база
-		if((this->_id.ctl > 0) && (this->_params.protocol != event::protocol_t::QUIC))
+		if(!this->proxied() && (this->_id.ctl > 0) && (this->_params.protocol != event::protocol_t::QUIC))
 			// Расшифровываем октеты средствами базового клиента
 			this->client_t::read(cid, buffer, size);
 		// Если протокольный фронт создан
-		else if(this->_front != nullptr)
+		else if(this->_front != nullptr) {
+			/**
+			 * Приём сообщений SCTP с метаданными собирается лишь на системах с нативным SCTP
+			 */
+			#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+				// Если соединение несёт HTTP/3 поверх SCTP — октеты приходят откликом сообщения с метаданными
+				if(dynamic_cast <http3_t *> (this->_front.get()) != nullptr)
+					// Завершаем обработку — октеты уже переданы откликом сообщения
+					return;
+			#endif
 			// Передаём входящие октеты протокольному фронту
 			this->_front->read(buffer, size);
+		}
 	/**
 	 * Если возникает ошибка
 	 */
@@ -291,6 +613,51 @@ void awh::client::Websocket::stream([[maybe_unused]] const event::id_t cid, cons
 	}
 }
 /**
+ * Приём сообщений SCTP с метаданными собирается лишь на системах с нативным SCTP
+ */
+#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+	/**
+	 * @brief Метод обработки сообщения SCTP вместе с метаданными потока
+	 *
+	 * @param cid  идентификатор события соединения
+	 * @param data данные принятого сообщения SCTP
+	 * @param size размер данных принятого сообщения SCTP
+	 * @param info метаданные принятого сообщения SCTP
+	 *
+	 */
+	void awh::client::Websocket::message([[maybe_unused]] const event::id_t cid, const uint8_t * data, const size_t size, const net::sctp::rinfo_t & info) noexcept {
+		/**
+		 * Выполняем перехват ошибок
+		 */
+		try {
+			// Если протокольный фронт создан и несёт HTTP/3 поверх SCTP
+			if((this->_front != nullptr) && (dynamic_cast <http3_t *> (this->_front.get()) != nullptr)){
+				// Собираем октеты принятого сообщения потока
+				const string message = (((data != nullptr) && (size > 0)) ? string(reinterpret_cast <const char *> (data), size) : "");
+				// Передаём сообщение потока протокольному фронту
+				this->_front->stream(static_cast <uint64_t> (info.num), message, (size == 0));
+			}
+		/**
+		 * Если возникает ошибка
+		 */
+		} catch(const exception & error) {
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("%s", __PRETTY_FUNCTION__, {cid, data, size}, log::flag_t::CRITICAL, error.what());
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем ошибку в лог
+				log::print("%s", log::flag_t::CRITICAL, error.what());
+			#endif
+		}
+	}
+#endif
+/**
  * @brief Метод обработки изменения состояния TLS
  *
  * @details Базовый клиент при TLS не зовёт потребительский connect до рукопожатия,
@@ -328,6 +695,13 @@ void awh::client::Websocket::stateTLS([[maybe_unused]] const tls::coder::id_t id
  *
  */
 void awh::client::Websocket::processTLS(const tls::coder::id_t id, const tls::coder::event_t event, const uint8_t * buffer, const size_t size) noexcept {
+	// Если обмен идёт через туннель прокси-клиента — шифротекст уходит в туннель
+	if(this->proxied() && (event == tls::coder::event_t::ENCRYPTION)){
+		// Отправляем шифротекст транспортному клиенту
+		this->_transport->send(buffer, size);
+		// Завершаем обработку — шифротекст уже в туннеле
+		return;
+	}
 	// Если пришло расшифрование после завершения рукопожатия и фронт создан
 	if((event == tls::coder::event_t::DECRYPTION) && this->_handshaked && (this->_front != nullptr)){
 		/**
@@ -359,6 +733,46 @@ void awh::client::Websocket::processTLS(const tls::coder::id_t id, const tls::co
 	}
 	// Иначе обрабатываем событие средствами базового фасада
 	client_t::processTLS(id, event, buffer, size);
+}
+/**
+ * @brief Метод остановки работы клиента
+ *
+ */
+void awh::client::Websocket::stop() noexcept {
+	// Если создан прокси-клиент — останавливаем его работу
+	if(this->_proxy != nullptr)
+		// Останавливаем работу прокси-клиента
+		this->_proxy->stop();
+	// Останавливаем работу собственного события клиента
+	client_t::stop();
+}
+/**
+ * @brief Метод запуска работы клиента
+ *
+ */
+void awh::client::Websocket::start() noexcept {
+	// Если задан прокси — обмен ведёт динамически созданный прокси-клиент
+	if(this->_settings.type != proxy_t::type_t::NONE){
+		// Создаём прокси-клиент
+		if(!this->create()){
+			// Если функция обратного вызова установлена
+			if(this->_callback.is("error"))
+				// Уведомляем потребителя об отказе создания прокси-клиента
+				this->_callback.call <void (const uint16_t)> ("error", 0);
+			// Завершаем обработку
+			return;
+		}
+		// Подписываемся на отклики прокси-клиента
+		this->subscribe();
+		// Запускаем прокси-клиент
+		this->_proxy->start();
+	// Иначе обмен ведёт собственный транспорт фасада
+	} else {
+		// Транспортным клиентом является сам фасад
+		this->_transport = this;
+		// Запускаем собственный транспорт фасада
+		client_t::start();
+	}
 }
 /**
  * @brief Метод установки секретного ключа подписи HMAC
@@ -421,6 +835,16 @@ void awh::client::Websocket::token(string_view token) noexcept {
 	this->_token = string(token);
 }
 /**
+ * @brief Метод подключения клиента через прокси-сервер
+ *
+ * @param settings настройки создаваемого прокси-клиента
+ *
+ */
+void awh::client::Websocket::proxy(const proxy_t & settings) noexcept {
+	// Запоминаем настройки создаваемого прокси-клиента
+	this->_settings = settings;
+}
+/**
  * @brief Метод установки пути цели запроса
  *
  * @param path путь цели запроса переключения протокола
@@ -429,6 +853,56 @@ void awh::client::Websocket::token(string_view token) noexcept {
 void awh::client::Websocket::path(string_view path) noexcept {
 	// Запоминаем путь цели запроса
 	this->_path = string(path);
+}
+/**
+ * @brief Метод установки пути цели запроса
+ *
+ * @param path путь цели запроса переключения протокола
+ *
+ */
+void awh::client::Websocket::origin(string_view origin) noexcept {
+	// Запоминаем источник запроса переключения протокола
+	this->_origin = string(origin);
+}
+/**
+ * @brief Метод установки версии HTTP транспорта
+ *
+ * @param version версия HTTP (HTTP1_1, HTTP2 либо HTTP3)
+ *
+ */
+void awh::client::Websocket::version(const proto::http::version_t version) noexcept {
+	// Запоминаем версию HTTP транспорта фасада
+	this->_version = version;
+}
+/**
+ * @brief Метод установки функций обратного вызова
+ *
+ * @param callback функции обратного вызова
+ *
+ */
+void awh::client::Websocket::callback(const callback_t & callback) noexcept {
+	// Запоминаем функции обратного вызова потребителя
+	this->_callback = callback;
+}
+/**
+ * @brief Метод установки предлагаемых подпротоколов
+ *
+ * @param subprotocols список предлагаемых подпротоколов
+ *
+ */
+void awh::client::Websocket::subprotocols(const vector <string> & subprotocols) noexcept {
+	// Запоминаем список предлагаемых подпротоколов
+	this->_subprotocols = subprotocols;
+}
+/**
+ * @brief Метод включения расширения permessage-deflate (RFC 7692)
+ *
+ * @param enabled признак включения расширения
+ *
+ */
+void awh::client::Websocket::permessageDeflate(const bool enabled) noexcept {
+	// Запоминаем признак готовности к расширению permessage-deflate
+	this->_permessage = enabled;
 }
 /**
  * @brief Метод установки переиспользования контекста направления (RFC 7692)
@@ -446,16 +920,6 @@ void awh::client::Websocket::takeover(const compressor::event_t event, const boo
 	else if(event == compressor::event_t::DECODE)
 		// Запоминаем переиспользование контекста декодирования фасада
 		this->_decode.takeover = takeover;
-}
-/**
- * @brief Метод установки функций обратного вызова
- *
- * @param callback функции обратного вызова
- *
- */
-void awh::client::Websocket::callback(const callback_t & callback) noexcept {
-	// Запоминаем функции обратного вызова потребителя
-	this->_callback = callback;
 }
 /**
  * @brief Метод установки поддержки окна направления в предложении (RFC 7692)
@@ -490,36 +954,6 @@ void awh::client::Websocket::windowBits(const compressor::event_t event, const u
 	else if(event == compressor::event_t::DECODE)
 		// Запоминаем размер окна декодирования permessage-deflate
 		this->_decode.windowBits = windowBits;
-}
-/**
- * @brief Метод включения расширения permessage-deflate (RFC 7692)
- *
- * @param enabled признак включения расширения
- *
- */
-void awh::client::Websocket::permessageDeflate(const bool enabled) noexcept {
-	// Запоминаем признак готовности к расширению permessage-deflate
-	this->_permessage = enabled;
-}
-/**
- * @brief Метод установки предлагаемых подпротоколов
- *
- * @param subprotocols список предлагаемых подпротоколов
- *
- */
-void awh::client::Websocket::subprotocols(const vector <string> & subprotocols) noexcept {
-	// Запоминаем список предлагаемых подпротоколов
-	this->_subprotocols = subprotocols;
-}
-/**
- * @brief Метод установки версии HTTP транспорта
- *
- * @param version версия HTTP (HTTP1_1, HTTP2 либо HTTP3)
- *
- */
-void awh::client::Websocket::version(const proto::http::version_t version) noexcept {
-	// Запоминаем версию HTTP транспорта фасада
-	this->_version = version;
 }
 /**
  * @brief Метод установки предельного размера сообщения
@@ -580,8 +1014,12 @@ void awh::client::Websocket::close(const uint64_t code, string_view reason) noex
 		if(this->_front != nullptr)
 			// Закрываем единственную сессию соединения кадром закрытия
 			this->_front->close(0, code, reason);
+		// Если создан прокси-клиент — закрываем его соединение
+		if(this->_proxy != nullptr)
+			// Закрываем соединение прокси-клиента
+			this->_proxy->close(code, reason);
 		// Закрываем соединение средствами базового фасада
-		this->client_t::close(code, reason);
+		client_t::close(code, reason);
 	/**
 	 * Если возникает ошибка
 	 */
@@ -731,7 +1169,16 @@ awh::client::Websocket::Websocket() noexcept :
  _hash(proto::http::auth_t::hash_t::NONE),
  _scheme(proto::http::auth_t::type_t::NONE),
  _key{""}, _keyId{""}, _path{"/"}, _user{""},
- _pass{""}, _token{""}, _label{""} {}
+ _pass{""}, _token{""}, _label{""}, _origin{""},
+ _transport(this) {
+	/**
+	 * Приём сообщений SCTP с метаданными собирается лишь на системах с нативным SCTP
+	 */
+	#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+		// Подписываемся на приём сообщений SCTP вместе с метаданными потока
+		this->_unit->client.on <void (const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &)> ("message", &websocket_t::message, this, _1, _2, _3, _4);
+	#endif
+}
 /**
  * @brief Конструктор с контекстом безопасности TLS
  *
@@ -746,7 +1193,16 @@ awh::client::Websocket::Websocket(const tls::coder::id_t ctl) noexcept :
  _hash(proto::http::auth_t::hash_t::NONE),
  _scheme(proto::http::auth_t::type_t::NONE),
  _key{""}, _keyId{""}, _path{"/"}, _user{""},
- _pass{""}, _token{""}, _label{""} {}
+ _pass{""}, _token{""}, _label{""}, _origin{""},
+ _transport(this) {
+	/**
+	 * Приём сообщений SCTP с метаданными собирается лишь на системах с нативным SCTP
+	 */
+	#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+		// Подписываемся на приём сообщений SCTP вместе с метаданными потока
+		this->_unit->client.on <void (const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &)> ("message", &websocket_t::message, this, _1, _2, _3, _4);
+	#endif
+}
 /**
  * @brief Конструктор с контекстом безопасности TLS и DNS-резолвером
  *
@@ -762,7 +1218,16 @@ awh::client::Websocket::Websocket(const tls::coder::id_t ctl, unit::dns_t * dns)
  _hash(proto::http::auth_t::hash_t::NONE),
  _scheme(proto::http::auth_t::type_t::NONE),
  _key{""}, _keyId{""}, _path{"/"}, _user{""},
- _pass{""}, _token{""}, _label{""} {}
+ _pass{""}, _token{""}, _label{""}, _origin{""},
+ _transport(this) {
+	/**
+	 * Приём сообщений SCTP с метаданными собирается лишь на системах с нативным SCTP
+	 */
+	#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+		// Подписываемся на приём сообщений SCTP вместе с метаданными потока
+		this->_unit->client.on <void (const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &)> ("message", &websocket_t::message, this, _1, _2, _3, _4);
+	#endif
+}
 /**
  * @brief Деструктор
  *

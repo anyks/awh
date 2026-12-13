@@ -245,96 +245,219 @@ namespace {
 		return true;
 	}
 	/**
-	 * @brief Функция проверки управляющего кода операции
+	 * @brief Функция проверки значения окна расширения
 	 *
-	 * @param opcode код операции кадра
-	 * @return       признак управляющего кадра
+	 * @param value значение окна расширения
+	 * @param bits  разобранное значение окна
+	 * @return      признак корректного значения окна
 	 *
 	 */
-	static __AWH_INLINE__ bool __awh_parse_ext__(const string_view header, uint16_t & serverWindowBits, bool & serverNoContextTakeover, uint16_t & clientWindowBits, bool & clientNoContextTakeover, bool & clientWindowOffered) noexcept {
-		// Признак разбора заголовка расширения
-		bool result = false;
-		// Список предложений расширений рукопожатия
-		vector <string> offers;
-		// Разделяем значение заголовка на предложения расширений
-		fmk::split(string(header), ",", offers);
+	static __AWH_INLINE__ bool __awh_window_valid__(const string & value, uint16_t & bits) noexcept {
+		// Значение окна обязано быть десятичным числом без ведущих нулей
+		if(value.empty() || (value.size() > 2) || (value[0] == '0'))
+			// Сообщаем о некорректном значении
+			return false;
 		/**
-		 * Перебираем предложения расширений рукопожатия
+		 * Перебираем октеты значения окна
 		 */
-		for(auto & offer : offers){
-			// Удаляем крайние пробелы у предложения расширения
-			fmk::transform(offer, fmk::transform_t::TRIM);
-			// Если предложение не является permessage-deflate — пропускаем его
-			if(offer.rfind("permessage-deflate", 0) != 0)
-				// Переходим к следующему предложению расширения
-				continue;
-			// Признак разобранного предложения permessage-deflate
-			result = true;
-			// Сбрасываем окно сервера предложения перед разбором
-			serverWindowBits = 0;
-			// Сбрасываем окно клиента предложения перед разбором
-			clientWindowBits = 0;
-			// Сбрасываем признак поддержки окна клиента перед разбором
-			clientWindowOffered = false;
-			// Сбрасываем запрет контекста сервера предложения перед разбором
-			serverNoContextTakeover = false;
-			// Сбрасываем запрет контекста клиента предложения перед разбором
-			clientNoContextTakeover = false;
-			// Список параметров предложения расширения
+		for(const char symbol : value){
+			// Если октет не является десятичной цифрой
+			if((symbol < '0') || (symbol > '9'))
+				// Сообщаем о некорректном значении
+				return false;
+		}
+		// Разбираемое значение окна
+		uint16_t parsed = 0;
+		// Разбираем значение окна собственным лексическим модулем
+		if(!lexical::fromChars(value.data(), value.data() + value.size(), parsed))
+			// Сообщаем о некорректном значении
+			return false;
+		// Значение окна обязано лежать в диапазоне протокола
+		if((parsed < 8) || (parsed > 15))
+			// Сообщаем о некорректном значении
+			return false;
+		// Запоминаем разобранное значение окна
+		bits = parsed;
+		// Возвращаем признак корректного значения
+		return true;
+	}
+	/**
+	 * @brief Функция разбора заголовка расширения permessage-deflate
+	 *
+	 * @param header                  значение заголовка расширения
+	 * @param response                признак разбора ответа сервера
+	 * @param serverWindowBits        разобранное окно сервера (0 — не задано)
+	 * @param serverNoContextTakeover признак запрета контекста сервера
+	 * @param clientWindowBits        разобранное окно клиента (0 — не задано)
+	 * @param clientNoContextTakeover признак запрета контекста клиента
+	 * @param clientWindowOffered     признак поддержки параметра окна клиента
+	 * @param invalid                 признак наличия некорректного элемента расширения
+	 * @return                        признак разобранного корректного элемента расширения
+	 *
+	 */
+	static __AWH_INLINE__ bool __awh_parse_ext__(const string_view header, const bool response, uint16_t & serverWindowBits, bool & serverNoContextTakeover, uint16_t & clientWindowBits, bool & clientNoContextTakeover, bool & clientWindowOffered, bool & invalid) noexcept {
+		// Признак разобранного корректного элемента расширения
+		bool result = false;
+		// Сбрасываем признак наличия некорректного элемента расширения
+		invalid = false;
+		// Сбрасываем разобранное окно сервера
+		serverWindowBits = 0;
+		// Сбрасываем разобранное окно клиента
+		clientWindowBits = 0;
+		// Сбрасываем признак поддержки окна клиента
+		clientWindowOffered = false;
+		// Сбрасываем признак запрета контекста клиента
+		clientNoContextTakeover = false;
+		// Сбрасываем признак запрета контекста сервера
+		serverNoContextTakeover = false;
+		// Список элементов заголовка расширения
+		vector <string> elements;
+		// Разделяем значение заголовка на элементы расширений
+		fmk::split(string(header), ",", elements);
+		/**
+		 * Перебираем элементы заголовка расширения
+		 */
+		for(auto & element : elements){
+			// Список параметров элемента расширения
 			vector <string> params;
-			// Разделяем предложение расширения на параметры
-			fmk::split(offer, ";", params);
-			/**
-			 * Перебираем параметры предложения расширения
-			 */
-			for(auto & param : params){
-				// Удаляем крайние пробелы у параметра расширения
-				fmk::transform(param, awh::fmk::transform_t::TRIM);
-				// Если параметр запрещает серверу переиспользование контекста
-				if(param == "server_no_context_takeover")
-					// Фиксируем запрет переиспользования контекста сервера
-					serverNoContextTakeover = true;
-				// Если параметр запрещает клиенту переиспользование контекста
-				else if(param == "client_no_context_takeover")
-					// Фиксируем запрет переиспользования контекста клиента
-					clientNoContextTakeover = true;
-				// Если параметр задаёт окно сервера со значением
-				else if(param.rfind("server_max_window_bits=", 0) == 0) {
-					// Разбираемое число окна сервера
-					uint16_t bits = 0;
-					// Позиция знака равенства в параметре окна сервера
-					const size_t equal = param.find('=');
-					// Текст числа окна сервера
-					const string text = param.substr(equal + 1);
-					// Разбираем окно сервера собственным лексическим модулем
-					if(lexical::fromChars(text.data(), text.data() + text.size(), bits))
-						// Запоминаем разобранное окно сервера предложения
-						serverWindowBits = bits;
-				}
-				// Если параметр задаёт окно клиента без значения — фиксируем поддержку
-				else if(param == "client_max_window_bits")
-					// Фиксируем поддержку параметра окна клиента в предложении
-					clientWindowOffered = true;
-				// Если параметр задаёт окно клиента со значением
-				else if(param.rfind("client_max_window_bits=", 0) == 0) {
-					// Разбираемое число окна клиента
-					uint16_t bits = 0;
-					// Фиксируем поддержку параметра окна клиента в предложении
-					clientWindowOffered = true;
-					// Позиция знака равенства в параметре окна клиента
-					const size_t equal = param.find('=');
-					// Текст числа окна клиента
-					const string text = param.substr(equal + 1);
-					// Разбираем окно клиента собственным лексическим модулем
-					if(lexical::fromChars(text.data(), text.data() + text.size(), bits))
-						// Запоминаем разобранное окно клиента предложения
-						clientWindowBits = bits;
-				}
+			// Удаляем крайние пробелы у элемента расширения
+			fmk::transform(element, fmk::transform_t::TRIM);
+			// Разделяем элемент расширения на параметры
+			fmk::split(element, ";", params);
+			// Если элемент расширения пуст — пропускаем его
+			if(params.empty())
+				// Переходим к следующему элементу расширения
+				continue;
+			// Удаляем крайние пробелы у названия расширения
+			fmk::transform(params.front(), fmk::transform_t::TRIM);
+			// Если элемент не является permessage-deflate
+			if(params.front() != "permessage-deflate"){
+				// В ответе сервера расширение, которое не предлагалось, делает ответ некорректным
+				if(response)
+					// Помечаем наличие некорректного элемента расширения
+					invalid = true;
+				// Переходим к следующему элементу расширения
+				continue;
 			}
-			// Предложение permessage-deflate разобрано — перебор завершён
+			// Разобранное окно сервера элемента расширения
+			uint16_t elementServerBits = 0;
+			// Разобранное окно клиента элемента расширения
+			uint16_t elementClientBits = 0;
+			// Признак корректного элемента расширения
+			bool correct = true;
+			// Признак разобранного окна сервера
+			bool seenServerBits = false;
+			// Признак разобранного окна клиента
+			bool seenClientBits = false;
+			// Признак разобранного запрета контекста сервера
+			bool seenServerNoTakeover = false;
+			// Признак разобранного запрета контекста клиента
+			bool seenClientNoTakeover = false;
+			// Признак поддержки окна клиента элемента расширения
+			bool elementClientOffered = false;
+			// Признак запрета контекста сервера элемента расширения
+			bool elementServerNoTakeover = false;
+			// Признак запрета контекста клиента элемента расширения
+			bool elementClientNoTakeover = false;
+			/**
+			 * Перебираем параметры элемента расширения
+			 */
+			for(size_t index = 1; index < params.size(); index++){
+				// Удаляем крайние пробелы у параметра расширения
+				fmk::transform(params[index], fmk::transform_t::TRIM);
+				// Параметр расширения
+				const string & param = params[index];
+				// Позиция знака равенства в параметре расширения
+				const size_t equal = param.find('=');
+				// Имя параметра расширения
+				const string name = param.substr(0, equal);
+				// Значение параметра расширения
+				const string value = ((equal == string::npos) ? string() : param.substr(equal + 1));
+				// Если параметр запрещает серверу переиспользование контекста
+				if((name == "server_no_context_takeover") && value.empty()){
+					// Повторное появление параметра делает элемент некорректным
+					if(seenServerNoTakeover)
+						// Помечаем элемент расширения некорректным
+						correct = false;
+					// Помечаем параметр разобранным
+					seenServerNoTakeover = true;
+					// Фиксируем запрет переиспользования контекста сервера
+					elementServerNoTakeover = true;
+				// Если параметр запрещает клиенту переиспользование контекста
+				} else if((name == "client_no_context_takeover") && value.empty()) {
+					// Повторное появление параметра делает элемент некорректным
+					if(seenClientNoTakeover)
+						// Помечаем элемент расширения некорректным
+						correct = false;
+					// Помечаем параметр разобранным
+					seenClientNoTakeover = true;
+					// Фиксируем запрет переиспользования контекста клиента
+					elementClientNoTakeover = true;
+				// Если параметр задаёт окно сервера
+				} else if(name == "server_max_window_bits") {
+					// Параметр обязан нести значение окна и не повторяться
+					if(seenServerBits || !::__awh_window_valid__(value, elementServerBits))
+						// Помечаем элемент расширения некорректным
+						correct = false;
+					// Помечаем параметр разобранным
+					seenServerBits = true;
+				// Если параметр задаёт окно клиента
+				} else if(name == "client_max_window_bits") {
+					// Повторное появление параметра делает элемент некорректным
+					if(seenClientBits)
+						// Помечаем элемент расширения некорректным
+						correct = false;
+					// Иначе разбираем значение окна клиента
+					else if(!value.empty()) {
+						// Значение окна обязано быть корректным
+						if(!::__awh_window_valid__(value, elementClientBits))
+							// Помечаем элемент расширения некорректным
+							correct = false;
+						// Фиксируем поддержку параметра окна клиента
+						elementClientOffered = true;
+					// Иначе параметр идёт без значения
+					} else {
+						// В ответе сервера параметр обязан нести значение окна
+						if(response)
+							// Помечаем элемент расширения некорректным
+							correct = false;
+						// Фиксируем поддержку параметра окна клиента
+						elementClientOffered = true;
+					}
+					// Помечаем параметр разобранным
+					seenClientBits = true;
+				// Иначе параметр расширению не известен
+				} else
+					// Помечаем элемент расширения некорректным
+					correct = false;
+				// Если элемент расширения уже некорректен — прекращаем разбор параметров
+				if(!correct)
+					// Прерываем перебор параметров элемента
+					break;
+			}
+			// Если элемент расширения некорректен — пробуем следующий элемент
+			if(!correct){
+				// Помечаем наличие некорректного элемента расширения
+				invalid = true;
+				// Переходим к следующему элементу расширения
+				continue;
+			}
+			// Принимаем окно сервера первого корректного элемента расширения
+			serverWindowBits = elementServerBits;
+			// Принимаем окно клиента первого корректного элемента расширения
+			clientWindowBits = elementClientBits;
+			// Принимаем поддержку окна клиента первого корректного элемента расширения
+			clientWindowOffered = elementClientOffered;
+			// Принимаем запрет контекста сервера первого корректного элемента расширения
+			serverNoContextTakeover = elementServerNoTakeover;
+			// Принимаем запрет контекста клиента первого корректного элемента расширения
+			clientNoContextTakeover = elementClientNoTakeover;
+			// Помечаем разобранный корректный элемент расширения
+			result = true;
+			// Прерываем перебор элементов расширения
 			break;
 		}
-		// Возвращаем признак разбора заголовка расширения
+		// Возвращаем признак разобранного корректного элемента расширения
 		return result;
 	}
 };
@@ -1261,15 +1384,15 @@ string awh::proto::Websocket::offerDeflate() const noexcept {
 /**
  * @brief Метод разбора заголовка расширения permessage-deflate
  *
- * @param header           значение заголовка расширения
- * @param windowBits       разобранное окно сжатия (0 — не задано)
+ * @param header            значение заголовка расширения
+ * @param windowBits        разобранное окно сжатия (0 — не задано)
  * @param noContextTakeover признак запрета переиспользования контекста
  * @return                  признак согласованности расширения
  *
  */
-bool awh::proto::Websocket::parseDeflate(const string & header, uint16_t & serverWindowBits, bool & serverNoContextTakeover, uint16_t & clientWindowBits, bool & clientNoContextTakeover, bool & clientWindowOffered) const noexcept {
+bool awh::proto::Websocket::parseDeflate(const string & header, const bool response, uint16_t & serverWindowBits, bool & serverNoContextTakeover, uint16_t & clientWindowBits, bool & clientNoContextTakeover, bool & clientWindowOffered, bool & invalid) const noexcept {
 	// Разбираем заголовок расширения общим помощником кодека
-	return ::__awh_parse_ext__(header, serverWindowBits, serverNoContextTakeover, clientWindowBits, clientNoContextTakeover, clientWindowOffered);
+	return ::__awh_parse_ext__(header, response, serverWindowBits, serverNoContextTakeover, clientWindowBits, clientNoContextTakeover, clientWindowOffered, invalid);
 }
 /**
  * @brief Конструктор

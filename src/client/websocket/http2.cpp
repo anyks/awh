@@ -66,6 +66,10 @@ bool awh::client::Websocket::Http2::sendPeer(peer_t & peer) noexcept {
 		fields.emplace_back(":scheme", (this->_client._id.ctl > 0) ? "https" : "http");
 		// Дописываем псевдо-заголовок пути цели
 		fields.emplace_back(":path", this->_client._path);
+		// Если источник запроса задан — добавляем его заголовок
+		if(!this->_client._origin.empty())
+			// Дописываем заголовок источника запроса
+			fields.emplace_back("origin", this->_client._origin);
 		// Дописываем ключ запроса рукопожатия
 		fields.emplace_back("sec-websocket-key", peer.handshake.key);
 		// Дописываем версию протокола WebSocket
@@ -143,7 +147,7 @@ size_t awh::client::Websocket::Http2::written(const void * frame, const size_t s
 	 */
 	try {
 		// Отправляем исходящие кадры соединению
-		result = this->_client.client_t::send(frame, size);
+		result = this->_client.transportSend(frame, size);
 	/**
 	 * Если возникает ошибка
 	 */

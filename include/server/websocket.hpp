@@ -137,6 +137,31 @@ namespace awh {
 			private:
 				/**
 				 * \~russian
+				 * @brief Структура вида транспорта дополнительного слушателя
+				 *
+				 * \~english
+				 * @brief Structure of the transport kind of an additional listener
+				 *
+				 * \~
+				 */
+				typedef struct Listener {
+					// Тип сокета транспорта слушателя
+					event::type_t type;
+					// Протокол транспорта слушателя
+					event::protocol_t protocol;
+					/**
+					 * \~russian
+					 * @brief Конструктор
+					 *
+					 * \~english
+					 * @brief Constructor
+					 *
+					 * \~
+					 */
+					explicit Listener() noexcept;
+				} listener_t;
+				/**
+				 * \~russian
 				 * @brief Структура состояния сессии WebSocket
 				 *
 				 * @details Соединение HTTP/1.1 и SCTP несёт одну сессию, мультиплексированный
@@ -222,6 +247,8 @@ namespace awh {
 				// Список поддерживаемых сервером подпротоколов
 				vector <string> _subprotocols;
 			private:
+				// Виды транспорта дополнительных слушателей по идентификаторам событий
+				unordered_map <event::id_t, listener_t> _listeners;
 				// Накопленные октеты преамбулы HTTP/2 до выбора фронта в мультипротокольном режиме
 				unordered_map <event::id_t, vector <uint8_t>> _preface;
 				// Протокольные фронты активных соединений по идентификаторам событий
@@ -420,6 +447,50 @@ namespace awh {
 				 * \~
 				 */
 				void stream(const event::id_t cid, const uint64_t sid, const string & data, const bool fin) noexcept override;
+				/**
+				 * Приём сообщений SCTP с метаданными собирается лишь на системах с нативным SCTP
+				 */
+				#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun) || defined(DOXYGEN)
+					/**
+					 * \~russian
+					 * @brief Метод обработки сообщения SCTP вместе с метаданными потока
+					 *
+					 * @param eid  идентификатор события соединения
+					 * @param data данные принятого сообщения SCTP
+					 * @param size размер данных принятого сообщения SCTP
+					 * @param info метаданные принятого сообщения SCTP
+					 * @param ctx  контекст события
+					 *
+					 * \~english
+					 * @brief Method of the processing of an SCTP message together with the stream metadata
+					 *
+					 * @param eid  identifier of the event of the connection
+					 * @param data data of the received SCTP message
+					 * @param size size of the data of the received SCTP message
+					 * @param info metadata of the received SCTP message
+					 * @param ctx  context of the event
+					 *
+					 * \~
+					 */
+					void message(const event::id_t eid, const uint8_t * data, const size_t size, const net::sctp::rinfo_t & info, void * ctx) noexcept;
+				#endif
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод запуска прослушивания основного слушателя фасада
+				 *
+				 * @param max максимальное количество ожидающих подключений
+				 * @return    результат запуска прослушивания
+				 *
+				 * \~english
+				 * @brief Method of launching the listening of the main listener of the facade
+				 *
+				 * @param max maximum number of the pending connections
+				 * @return    result of the launching of the listening
+				 *
+				 * \~
+				 */
+				bool listen(const uint16_t max) noexcept override;
 			public:
 				/**
 				 * \~russian
@@ -634,7 +705,39 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void scheme(const proto::http::auth_t::type_t type, const proto::http::auth_t::hash_t hash = proto::http::auth_t::hash_t::NONE) noexcept;
+				void scheme(const proto::http::auth_t::type_t type, const proto::http::auth_t::hash_t hash = proto::http::auth_t::hash_t::MD5) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод добавления дополнительного слушателя
+				 *
+				 * @details Событие слушателя заводится на общем юните транспорта и запускается
+				 *          прослушиванием: общий цикл событий опрашивает все слушатели фасада.
+				 *
+				 * @param family   семейство адресов слушателя
+				 * @param type     тип сокета транспорта слушателя
+				 * @param protocol протокол транспорта слушателя
+				 * @param host     адрес хоста слушателя
+				 * @param port     порт прослушивания
+				 * @param max      максимальное количество ожидающих подключений
+				 * @return         идентификатор события слушателя (0 — слушатель не создан)
+				 *
+				 * \~english
+				 * @brief Method of adding an additional listener
+				 *
+				 * @details The event of the listener is created on the shared unit of the transport
+				 *          and is launched by the listening: the shared event loop polls all listeners of the facade.
+				 *
+				 * @param family   family of the addresses of the listener
+				 * @param type     type of the socket of the transport of the listener
+				 * @param protocol protocol of the transport of the listener
+				 * @param host     address of the host of the listener
+				 * @param port     port of the listening
+				 * @param max      maximum count of the pending connections
+				 * @return         identifier of the event of the listener (0 — the listener is not created)
+				 *
+				 * \~
+				 */
+				event::id_t addListener(const event::family_t family, const event::type_t type, const event::protocol_t protocol, string_view host, const uint16_t port, const uint16_t max = 100) noexcept;
 			public:
 				/**
 				 * \~russian

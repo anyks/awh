@@ -60,6 +60,8 @@ bool awh::proto::websocket::Client::validate(const handshake_t & answer) const n
 			uint16_t offeredServer = 0;
 			// Разбираемое окно клиента собственного предложения
 			uint16_t offeredClient = 0;
+			// Признак наличия некорректного элемента собственного предложения
+			bool invalid = false;
 			// Признак поддержки окна клиента в собственном предложении
 			bool offeredClientWindow = false;
 			// Признак запрета контекста сервера в собственном предложении
@@ -67,7 +69,7 @@ bool awh::proto::websocket::Client::validate(const handshake_t & answer) const n
 			// Признак запрета контекста клиента в собственном предложении
 			bool offeredClientNoTakeover = false;
 			// Разбираем собственное предложение расширения для сверки ответа
-			static_cast <void> (this->parseDeflate(this->offerDeflate(), offeredServer, offeredServerNoTakeover, offeredClient, offeredClientNoTakeover, offeredClientWindow));
+			static_cast <void> (this->parseDeflate(this->offerDeflate(), false, offeredServer, offeredServerNoTakeover, offeredClient, offeredClientNoTakeover, offeredClientWindow, invalid));
 			// Серверное окно допустимо только в предложенном клиентом диапазоне
 			if((answer.server.windowBits != 0) && ((answer.server.windowBits < 8) || (answer.server.windowBits > 15) || ((offeredServer != 0) && (answer.server.windowBits > offeredServer))))
 				// Сообщаем о неудачной проверке ответа сервера
@@ -78,6 +80,10 @@ bool awh::proto::websocket::Client::validate(const handshake_t & answer) const n
 				result = false;
 			// Клиентское окно обязано быть в диапазоне протокола
 			if((answer.client.windowBits != 0) && ((answer.client.windowBits < 8) || (answer.client.windowBits > 15)))
+				// Сообщаем о неудачной проверке ответа сервера
+				result = false;
+			// Окно кодирования 8 наш компрессор не поддерживает — конфигурация ответа недопустима
+			if(answer.client.windowBits == 8)
 				// Сообщаем о неудачной проверке ответа сервера
 				result = false;
 		}

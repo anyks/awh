@@ -1597,6 +1597,19 @@ void awh::client::HttpProxy::setUser(const string & username, const string & pas
 		this->_proxy.setUser(username, password);
 }
 /**
+ * @brief Метод установки схемы авторизации на прокси
+ *
+ * @param type схема авторизации (NONE — выбор по вызову прокси)
+ * @param hash алгоритм хэширования для схем Digest/HMAC
+ *
+ */
+void awh::client::HttpProxy::scheme(const awh::proto::http::auth_t::type_t type, const awh::proto::http::auth_t::hash_t hash) noexcept {
+	// Пока клиент не запущен
+	if(!this->active())
+		// Устанавливаем схему авторизации для объекта клиента
+		this->_proxy.scheme(type, hash);
+}
+/**
  * @brief Метод получения версии HTTP обмена с прокси-сервером
  *
  * @return выбранная версия HTTP-протокола

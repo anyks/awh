@@ -700,7 +700,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				bool parseDeflate(const string & header, uint16_t & serverWindowBits, bool & serverNoContextTakeover, uint16_t & clientWindowBits, bool & clientNoContextTakeover, bool & clientWindowOffered) const noexcept;
+				bool parseDeflate(const string & header, const bool response, uint16_t & serverWindowBits, bool & serverNoContextTakeover, uint16_t & clientWindowBits, bool & clientNoContextTakeover, bool & clientWindowOffered, bool & invalid) const noexcept;
 			public:
 				/**
 				 * \~russian

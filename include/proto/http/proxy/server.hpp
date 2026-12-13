@@ -811,6 +811,29 @@ namespace awh {
 					public:
 						/**
 						 * \~russian
+						 * @brief Метод установки схемы авторизации вызова
+						 *
+						 * @details Схема определяет вид вызова Proxy-Authenticate и проверку
+						 *          учётных данных Proxy-Authorization. По умолчанию установлена Basic.
+						 *
+						 * @param type схема авторизации (Basic/Digest/Bearer)
+						 * @param hash алгоритм хэш-суммы для схемы Digest (по умолчанию MD5)
+						 *
+						 * \~english
+						 * @brief Method of the setting of the scheme of the authorization of the challenge
+						 *
+						 * @details The scheme determines the kind of the challenge Proxy-Authenticate and the checking
+						 *          of the credentials Proxy-Authorization. By default Basic is set.
+						 *
+						 * @param type scheme of the authorization (Basic/Digest/Bearer)
+						 * @param hash algorithm of the hash sum for the scheme Digest (MD5 by default)
+						 *
+						 * \~
+						 */
+						void scheme(const auth_t::type_t type, const auth_t::hash_t hash = auth_t::hash_t::MD5) noexcept;
+					public:
+						/**
+						 * \~russian
 						 * @brief Метод установки функции обратного вызова проверки токена доступа
 						 *
 						 * @param callback функция обратного вызова проверки токена доступа (схема Bearer)
@@ -865,29 +888,6 @@ namespace awh {
 						 * \~
 						 */
 						void callbackCheckUser(function <bool (const string &, const string &)> callback) noexcept;
-					public:
-						/**
-						 * \~russian
-						 * @brief Метод установки схемы авторизации вызова
-						 *
-						 * @details Схема определяет вид вызова Proxy-Authenticate и проверку
-						 *          учётных данных Proxy-Authorization. По умолчанию установлена Basic.
-						 *
-						 * @param type схема авторизации (Basic/Digest/Bearer)
-						 * @param hash алгоритм хэш-суммы для схемы Digest
-						 *
-						 * \~english
-						 * @brief Method of the setting of the scheme of the authorization of the challenge
-						 *
-						 * @details The scheme determines the kind of the challenge Proxy-Authenticate and the checking
-						 *          of the credentials Proxy-Authorization. By default Basic is set.
-						 *
-						 * @param type scheme of the authorization (Basic/Digest/Bearer)
-						 * @param hash algorithm of the hash sum for the scheme Digest
-						 *
-						 * \~
-						 */
-						void scheme(const auth_t::type_t type, const auth_t::hash_t hash = auth_t::hash_t::MD5) noexcept;
 					public:
 						/**
 						 * \~russian

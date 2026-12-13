@@ -298,7 +298,10 @@ TEST_F(TlsFixture, HandshakeLoopbackTest){
  * @brief Тест согласования протокола приложения при рукопожатии
  *
  * @details Задействует функцию обратного вызова выбора протокола на сервере -
- *          одну из устанавливаемых на шаблон контекста безопасности
+ *          одну из устанавливаемых на шаблон контекста безопасности. Списки
+ *          сторон несут различные числовые идентификаторы одного и того же
+ *          имени: выбор согласованного имени проверяется по alpn(id) каждой
+ *          стороны и по строке имени в info(id), а не по совпадению номеров
  *
  */
 TEST_F(TlsFixture, HandshakeAlpnTest){
@@ -320,9 +323,9 @@ TEST_F(TlsFixture, HandshakeAlpnTest){
 	// Устанавливаем доменное имя удалённого узла на клиенте
 	tls::coder::serverNameIndication(client.context, "localhost");
 	// Устанавливаем список протоколов приложения клиента
-	tls::coder::alpn(client.context, {tls::coder::alpn_t{0, "h2"}, tls::coder::alpn_t{0, "http/1.1"}});
+	tls::coder::alpn(client.context, {tls::coder::alpn_t{7, "h2"}, tls::coder::alpn_t{9, "http/1.1"}});
 	// Устанавливаем список протоколов приложения сервера
-	tls::coder::alpn(server.context, {tls::coder::alpn_t{0, "h2"}});
+	tls::coder::alpn(server.context, {tls::coder::alpn_t{0, "h2"}, tls::coder::alpn_t{1, "http/1.1"}});
 	/**
 	 * Снимаем проверку сертификата на сервере: шаблон контекста создаётся
 	 * с включённой проверкой, а на серверном узле это означает требование
@@ -344,7 +347,159 @@ TEST_F(TlsFixture, HandshakeAlpnTest){
 	// Проверяем что рукопожатие выполнено на обоих эндпоинтах
 	ASSERT_TRUE(client.handshaked);
 	ASSERT_TRUE(server.handshaked);
-	// Выполняем удаление созданных объектов
+	// Проверяем что клиент получил свой числовой идентификатор согласованного протокола
+	ASSERT_EQ(tls::coder::alpn(client.transport), 7);
+	// Проверяем что сервер получил свой числовой идентификатор согласованного протокола
+	ASSERT_EQ(tls::coder::alpn(server.transport), 0);
+	// Проверяем что сведения клиента несут имя согласованного протокола
+	ASSERT_NE(tls::coder::info(client.transport).find("Protocol ALPN: h2\n"), std::string::npos);
+	// Проверяем что сведения сервера несут имя согласованного протокола
+	ASSERT_NE(tls::coder::info(server.transport).find("Protocol ALPN: h2\n"), std::string::npos);
+	// Разрушаем транспортные уровни и шаблоны контекста: обмен завершён
+	ASSERT_TRUE(tls::coder::destroy(client.transport));
+	ASSERT_TRUE(tls::coder::destroy(server.transport));
+	ASSERT_TRUE(tls::coder::destroy(client.context));
+	ASSERT_TRUE(tls::coder::destroy(server.context));
+}
+
+/**
+ * @brief Тест согласования http/1.1 при различных идентификаторах сторон
+ *
+ * @details Клиент предлагает h2 и http/1.1, сервер поддерживает лишь http/1.1
+ *          под своим номером: согласованное имя должно дать каждой стороне её
+ *          собственный числовой идентификатор, а info(id) - имя протокола,
+ *          по которому потребитель выбирает фронт без захардкоженных номеров
+ *
+ */
+TEST_F(TlsFixture, HandshakeAlpnHttp1Test){
+	// Эндпоинт клиента
+	::endpoint_t client;
+	// Эндпоинт сервера
+	::endpoint_t server;
+	// Создаём шаблон контекста безопасности клиента
+	client.context = tls::coder::context(event::node_t::CLIENT, event::protocol_t::TCP);
+	// Создаём шаблон контекста безопасности сервера
+	server.context = tls::coder::context(event::node_t::SERVER, event::protocol_t::TCP);
+	// Проверяем что шаблоны контекста созданы
+	ASSERT_NE(client.context, 0u);
+	ASSERT_NE(server.context, 0u);
+	// Устанавливаем сертификат сервера
+	tls::coder::certificate(server.context, this->_certificate);
+	// Устанавливаем приватный ключ сервера
+	tls::coder::privateKey(server.context, this->_privateKey);
+	// Устанавливаем доверенный центр сертификации клиента
+	tls::coder::ca(client.context, this->_certificate);
+	// Устанавливаем доменное имя удалённого узла на клиенте
+	tls::coder::serverNameIndication(client.context, "localhost");
+	// Устанавливаем список протоколов приложения клиента
+	tls::coder::alpn(client.context, {tls::coder::alpn_t{7, "h2"}, tls::coder::alpn_t{9, "http/1.1"}});
+	// Устанавливаем список протоколов приложения сервера
+	tls::coder::alpn(server.context, {tls::coder::alpn_t{1, "http/1.1"}});
+	/**
+	 * Снимаем проверку сертификата на сервере: шаблон контекста создаётся
+	 * с включённой проверкой, а на серверном узле это означает требование
+	 * клиентского сертификата, то есть взаимную аутентификацию. Тесты
+	 * проверяют односторонний TLS, поэтому требование снимается явно
+	 */
+	tls::coder::validateServerNameIndication(server.context, false);
+	// Создаём транспортный уровень клиента
+	client.transport = tls::coder::transport(client.context);
+	// Создаём транспортный уровень сервера
+	server.transport = tls::coder::transport(server.context);
+	// Проверяем что транспортные уровни созданы
+	ASSERT_NE(client.transport, 0u);
+	ASSERT_NE(server.transport, 0u);
+	// Подключаем функции обратного вызова эндпоинтов
+	::subscribe(client);
+	::subscribe(server);
+	// Проверяем что рукопожатие обменом шифртекста завершается успешно
+	ASSERT_TRUE(::establish(client, server));
+	// Проверяем что рукопожатие выполнено на обоих эндпоинтах
+	ASSERT_TRUE(client.handshaked);
+	ASSERT_TRUE(server.handshaked);
+	// Проверяем что клиент получил свой числовой идентификатор http/1.1
+	ASSERT_EQ(tls::coder::alpn(client.transport), 9);
+	// Проверяем что сервер получил свой числовой идентификатор http/1.1
+	ASSERT_EQ(tls::coder::alpn(server.transport), 1);
+	// Проверяем что сведения клиента несут имя согласованного протокола
+	ASSERT_NE(tls::coder::info(client.transport).find("Protocol ALPN: http/1.1\n"), std::string::npos);
+	// Проверяем что сведения сервера несут имя согласованного протокола
+	ASSERT_NE(tls::coder::info(server.transport).find("Protocol ALPN: http/1.1\n"), std::string::npos);
+	// Разрушаем транспортные уровни и шаблоны контекста: обмен завершён
+	ASSERT_TRUE(tls::coder::destroy(client.transport));
+	ASSERT_TRUE(tls::coder::destroy(server.transport));
+	ASSERT_TRUE(tls::coder::destroy(client.context));
+	ASSERT_TRUE(tls::coder::destroy(server.context));
+}
+
+/**
+ * @brief Тест сведений о соединении без согласования протокола приложения
+ *
+ * @details Ни одна сторона не задаёт список ALPN: alpn(id) остаётся нулём,
+ *          а info(id) несёт строку протокола с пустым именем. Потребитель,
+ *          выбирающий фронт по имени, обязан отличать пустое имя от h2 и
+ *          http/1.1, а не принимать отсутствие согласования за HTTP/2
+ *
+ */
+TEST_F(TlsFixture, HandshakeAlpnAbsentTest){
+	// Эндпоинт клиента
+	::endpoint_t client;
+	// Эндпоинт сервера
+	::endpoint_t server;
+	// Создаём шаблон контекста безопасности клиента
+	client.context = tls::coder::context(event::node_t::CLIENT, event::protocol_t::TCP);
+	// Создаём шаблон контекста безопасности сервера
+	server.context = tls::coder::context(event::node_t::SERVER, event::protocol_t::TCP);
+	// Проверяем что шаблоны контекста созданы
+	ASSERT_NE(client.context, 0u);
+	ASSERT_NE(server.context, 0u);
+	// Устанавливаем сертификат сервера
+	tls::coder::certificate(server.context, this->_certificate);
+	// Устанавливаем приватный ключ сервера
+	tls::coder::privateKey(server.context, this->_privateKey);
+	// Устанавливаем доверенный центр сертификации клиента
+	tls::coder::ca(client.context, this->_certificate);
+	// Устанавливаем доменное имя удалённого узла на клиенте
+	tls::coder::serverNameIndication(client.context, "localhost");
+	/**
+	 * Снимаем проверку сертификата на сервере: шаблон контекста создаётся
+	 * с включённой проверкой, а на серверном узле это означает требование
+	 * клиентского сертификата, то есть взаимную аутентификацию. Тесты
+	 * проверяют односторонний TLS, поэтому требование снимается явно
+	 */
+	tls::coder::validateServerNameIndication(server.context, false);
+	// Создаём транспортный уровень клиента
+	client.transport = tls::coder::transport(client.context);
+	// Создаём транспортный уровень сервера
+	server.transport = tls::coder::transport(server.context);
+	// Проверяем что транспортные уровни созданы
+	ASSERT_NE(client.transport, 0u);
+	ASSERT_NE(server.transport, 0u);
+	// Подключаем функции обратного вызова эндпоинтов
+	::subscribe(client);
+	::subscribe(server);
+	// Проверяем что рукопожатие обменом шифртекста завершается успешно
+	ASSERT_TRUE(::establish(client, server));
+	// Проверяем что рукопожатие выполнено на обоих эндпоинтах
+	ASSERT_TRUE(client.handshaked);
+	ASSERT_TRUE(server.handshaked);
+	// Проверяем что идентификатор протокола клиента остался нулевым
+	ASSERT_EQ(tls::coder::alpn(client.transport), 0);
+	// Проверяем что идентификатор протокола сервера остался нулевым
+	ASSERT_EQ(tls::coder::alpn(server.transport), 0);
+	// Сведения о соединении клиента
+	const std::string clientInfo = tls::coder::info(client.transport);
+	// Сведения о соединении сервера
+	const std::string serverInfo = tls::coder::info(server.transport);
+	// Проверяем что строка протокола клиента присутствует с пустым именем
+	ASSERT_NE(clientInfo.find("Protocol ALPN: \n"), std::string::npos);
+	// Проверяем что строка протокола сервера присутствует с пустым именем
+	ASSERT_NE(serverInfo.find("Protocol ALPN: \n"), std::string::npos);
+	// Проверяем что пустое имя не выдаётся за h2
+	ASSERT_EQ(clientInfo.find("Protocol ALPN: h2"), std::string::npos);
+	// Проверяем что пустое имя не выдаётся за http/1.1
+	ASSERT_EQ(clientInfo.find("Protocol ALPN: http/1.1"), std::string::npos);
+	// Разрушаем транспортные уровни и шаблоны контекста: обмен завершён
 	ASSERT_TRUE(tls::coder::destroy(client.transport));
 	ASSERT_TRUE(tls::coder::destroy(server.transport));
 	ASSERT_TRUE(tls::coder::destroy(client.context));

@@ -134,11 +134,11 @@ namespace awh {
 				tls::coder::id_t _ctl;
 			private:
 				// Выбранная версия HTTP-протокола обмена с прокси
-				awh::proto::http::version_t _version;
+				proto::http::version_t _version;
 				// Объект для работы с протоколом HTTP-прокси
-				awh::proto::http::proxy::client_t _proxy;
+				proto::http::proxy::client_t _proxy;
 				// Контекст для хранения параметров обмена с прокси
-				awh::proto::http::proxy::client_t::ctx_t _ctx;
+				proto::http::proxy::client_t::ctx_t _ctx;
 			private:
 				// Объект фронта потоковых протоколов HTTP
 				unique_ptr <Front> _front;
@@ -253,22 +253,6 @@ namespace awh {
 				void writable(const event::id_t eid, const uint64_t sid) noexcept;
 				/**
 				 * \~russian
-				 * @brief Метод обработки завершения соединения QUIC
-				 *
-				 * @param eid   идентификатор клиента
-				 * @param error код ошибки завершения
-				 *
-				 * \~english
-				 * @brief Method of processing QUIC connection completion
-				 *
-				 * @param eid   client identifier
-				 * @param error completion error code
-				 *
-				 * \~
-				 */
-				void closed(const event::id_t eid, const awh::proto::quic::error_t error) noexcept;
-				/**
-				 * \~russian
 				 * @brief Метод обработки событий изменения состояния клиента
 				 *
 				 * @param eid    идентификатор клиента
@@ -283,6 +267,22 @@ namespace awh {
 				 * \~
 				 */
 				void state(const event::id_t eid, const event::status_t status) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод обработки завершения соединения QUIC
+				 *
+				 * @param eid   идентификатор клиента
+				 * @param error код ошибки завершения
+				 *
+				 * \~english
+				 * @brief Method of processing QUIC connection completion
+				 *
+				 * @param eid   client identifier
+				 * @param error completion error code
+				 *
+				 * \~
+				 */
+				void closed(const event::id_t eid, const proto::quic::error_t error) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод обработки событий получения данных клиентом
@@ -702,6 +702,28 @@ namespace awh {
 				 * \~
 				 */
 				void setUser(const string & username, const string & password) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод установки схемы авторизации на прокси
+				 *
+				 * @details Схема NONE оставляет выбор по вызову прокси. Алгоритм хэширования
+				 *          применяется к схемам Digest и HMAC и по умолчанию равен MD5.
+				 *
+				 * @param type схема авторизации (NONE — выбор по вызову прокси)
+				 * @param hash алгоритм хэширования для схем Digest/HMAC
+				 *
+				 * \~english
+				 * @brief Method of the setting of the scheme of the authorization on the proxy
+				 *
+				 * @details The scheme NONE leaves the choice to the challenge of the proxy. The hashing
+				 *          algorithm applies to the schemes Digest and HMAC and is MD5 by default.
+				 *
+				 * @param type scheme of the authorization (NONE — the choice by the challenge of the proxy)
+				 * @param hash algorithm of the hashing for the schemes Digest/HMAC
+				 *
+				 * \~
+				 */
+				void scheme(const proto::http::auth_t::type_t type, const proto::http::auth_t::hash_t hash = proto::http::auth_t::hash_t::MD5) noexcept;
 			public:
 				/**
 				 * \~russian
@@ -716,7 +738,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				awh::proto::http::version_t version() const noexcept;
+				proto::http::version_t version() const noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод установки версии HTTP обмена с прокси-сервером
@@ -732,7 +754,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void version(const awh::proto::http::version_t version) noexcept;
+				void version(const proto::http::version_t version) noexcept;
 			public:
 				/**
 				 * \~russian
@@ -761,7 +783,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void mode(const awh::proto::http::proxy::client_t::mode_t mode) noexcept;
+				void mode(const proto::http::proxy::client_t::mode_t mode) noexcept;
 			public:
 				/**
 				 * \~russian

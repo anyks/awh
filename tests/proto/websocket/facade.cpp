@@ -1309,6 +1309,12 @@ namespace {
 			bool _multi;
 			// Признак включения permessage-deflate прогона
 			bool _permessage;
+			// Источник запроса клиентского фасада прогона
+			std::string _origin;
+			// Список разрешённых источников запроса серверного фасада прогона
+			std::vector <std::string> _origins;
+			// Количество повторов запроса после вызова авторизации прогона
+			uint8_t _attempts;
 		private:
 			/**
 			 * @brief Метод формирования транспортных параметров QUIC
@@ -1372,6 +1378,18 @@ namespace {
 				else
 					// Отправляем сообщение обратно соединению как эхо
 					this->_server->sendMessage(cid, data, size, text);
+			}
+			/**
+			 * @brief Метод обработки отказа рукопожатия клиентским фасадом
+			 *
+			 * @param code код статуса ответа сервера
+			 *
+			 */
+			void clientError([[maybe_unused]] const uint16_t code) noexcept {
+				// Останавливаем событие клиента
+				this->_client->stop();
+				// Останавливаем цикл событий сервера
+				this->_server->stop();
 			}
 			/**
 			 * @brief Метод обработки открытия сессии клиентским фасадом
@@ -1464,8 +1482,14 @@ namespace {
 				this->_server->multi(this->_multi);
 				// Включаем permessage-deflate серверного фасада при необходимости
 				this->_server->permessageDeflate(this->_permessage);
+				// Устанавливаем список разрешённых источников запроса серверного фасада
+				this->_server->origins(this->_origins);
 				// Устанавливаем схему HTTP-авторизации клиентского фасада
 				this->_client->scheme(this->_scheme, this->_hash);
+				// Устанавливаем источник запроса клиентского фасада
+				this->_client->origin(this->_origin);
+				// Устанавливаем количество повторов запроса после вызова авторизации
+				this->_client->authAttempts(this->_attempts);
 				// Устанавливаем логин пользователя авторизации
 				this->_client->user("login");
 				// Устанавливаем пароль пользователя авторизации
@@ -1504,6 +1528,8 @@ namespace {
 				this->_client->path("/chat");
 				// Регистрируем коллбэк открытия сессии клиентским фасадом
 				this->_client->on <void (const uint64_t)> ("open", &ClientFacadeHarness::clientOpen, this, _1);
+				// Регистрируем коллбэк отказа рукопожатия клиентским фасадом
+				this->_client->on <void (const uint16_t)> ("error", &ClientFacadeHarness::clientError, this, _1);
 				// Регистрируем коллбэк принятого клиентским фасадом сообщения
 				this->_client->on <void (const uint64_t, const uint8_t *, const size_t, const bool)> ("message", &ClientFacadeHarness::clientMessage, this, _1, _2, _3, _4);
 				// Обещание завершения работы фонового потока цикла событий
@@ -1536,10 +1562,41 @@ namespace {
 				return this->_result;
 			}
 			/**
+			 * @brief Метод установки источника запроса клиентского фасада
+			 *
+			 * @param origin значение заголовка Origin клиентского фасада
+			 *
+			 */
+			void origin(const std::string & origin) noexcept {
+				// Запоминаем источник запроса клиентского фасада
+				this->_origin = origin;
+			}
+			/**
+			 * @brief Метод установки списка разрешённых источников серверного фасада
+			 *
+			 * @param origins список разрешённых значений заголовка Origin
+			 *
+			 */
+			void origins(const std::vector <std::string> & origins) noexcept {
+				// Запоминаем список разрешённых источников серверного фасада
+				this->_origins = origins;
+			}
+			/**
+			 * @brief Метод установки количества повторов запроса после вызова авторизации
+			 *
+			 * @param attempts количество повторов запроса после вызова авторизации
+			 *
+			 */
+			void attempts(const uint8_t attempts) noexcept {
+				// Запоминаем количество повторов запроса после вызова авторизации
+				this->_attempts = attempts;
+			}
+			/**
 			 * @brief Конструктор
 			 *
 			 */
-			explicit ClientFacadeHarness(const event::type_t type = event::type_t::STREAM, const event::protocol_t protocol = event::protocol_t::TCP, const proto::http::version_t version = proto::http::version_t::HTTP1_1, QuicSecurity * security = nullptr, const proto::http::auth_t::type_t scheme = proto::http::auth_t::type_t::NONE, const proto::http::auth_t::hash_t hash = proto::http::auth_t::hash_t::SHA256, const bool multi = false, const bool permessage = false) noexcept : _server(), _client(), _security(security), _port(0), _result(), _type(type), _protocol(protocol), _version(version), _scheme(scheme), _hash(hash), _multi(multi), _permessage(permessage) {}
+			explicit ClientFacadeHarness(const event::type_t type = event::type_t::STREAM, const event::protocol_t protocol = event::protocol_t::TCP, const proto::http::version_t version = proto::http::version_t::HTTP1_1, QuicSecurity * security = nullptr, const proto::http::auth_t::type_t scheme = proto::http::auth_t::type_t::NONE, const proto::http::auth_t::hash_t hash = proto::http::auth_t::hash_t::SHA256, const bool multi = false, const bool permessage = false) noexcept : _server(), _client(), _security(security), _port(0), _result(), _type(type), _protocol(protocol), _version(version), _scheme(scheme), _hash(hash), _multi(multi), _permessage(permessage), _origin(), _origins(), _attempts(1) {}
+
 	};
 };
 
@@ -2110,4 +2167,61 @@ TEST_F(WebsocketFacadeTest, CodecHandshakeKeyFormat){
 	good.key = "AAAAAAAAAAAAAAAAAAAAAA==";
 	// Проверяем успех проверки корректного ключа
 	ASSERT_TRUE(server.validate(good));
+}
+
+/**
+ * @brief Метод проверки рукопожатия с разрешённым источником запроса
+ *
+ */
+TEST_F(WebsocketFacadeTest, ClientFacadeOriginAllowed){
+	// Создаём окружение двух фасадов поверх HTTP/1.1
+	ClientFacadeHarness harness;
+	// Разрешаем серверу единственный источник запроса
+	harness.origins({"http://allowed.local"});
+	// Устанавливаем клиенту разрешённый источник запроса
+	harness.origin("http://allowed.local");
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что клиентский фасад выполнил переключение протокола
+	ASSERT_TRUE(result.upgraded);
+	// Проверяем что клиентский фасад принял эхо сообщения
+	ASSERT_TRUE(result.echoed);
+}
+
+/**
+ * @brief Метод проверки отказа рукопожатия с неразрешённым источником запроса
+ *
+ */
+TEST_F(WebsocketFacadeTest, ClientFacadeOriginDenied){
+	// Создаём окружение двух фасадов поверх HTTP/1.1
+	ClientFacadeHarness harness;
+	// Разрешаем серверу единственный источник запроса
+	harness.origins({"http://allowed.local"});
+	// Устанавливаем клиенту неразрешённый источник запроса
+	harness.origin("http://denied.local");
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что клиентский фасад не получил переключения протокола
+	ASSERT_FALSE(result.upgraded);
+}
+
+/**
+ * @brief Метод проверки отказа рукопожатия без повторов после вызова авторизации
+ *
+ */
+TEST_F(WebsocketFacadeTest, ClientFacadeAuthAttemptsZero){
+	// Создаём окружение двух фасадов со схемой DIGEST поверх HTTP/1.1
+	ClientFacadeHarness harness(event::type_t::STREAM, event::protocol_t::TCP, proto::http::version_t::HTTP1_1, nullptr, proto::http::auth_t::type_t::DIGEST);
+	// Запрещаем клиенту повтор запроса после вызова авторизации
+	harness.attempts(0);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что клиентский фасад не получил переключения протокола
+	ASSERT_FALSE(result.upgraded);
 }

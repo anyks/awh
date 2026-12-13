@@ -372,6 +372,11 @@ namespace awh {
 					private:
 						// Объект авторизации в режиме прокси
 						auth_t _auth;
+						// Алгоритм хэширования схем Digest/HMAC авторизации на прокси
+						auth_t::hash_t _hash;
+						// Схема авторизации на прокси (NONE — выбор по вызову прокси)
+						auth_t::type_t _scheme;
+					private:
 						// Метод пересылаемого запроса
 						method_t _method;
 					private:
@@ -887,6 +892,28 @@ namespace awh {
 						 * \~
 						 */
 						void setUser(const string & username, const string & password) noexcept;
+						/**
+						 * \~russian
+						 * @brief Метод установки схемы авторизации на прокси
+						 *
+						 * @details Схема NONE оставляет выбор по вызову прокси. Алгоритм хэширования
+						 *          применяется к схемам Digest и HMAC и по умолчанию равен MD5.
+						 *
+						 * @param type схема авторизации (NONE — выбор по вызову прокси)
+						 * @param hash алгоритм хэширования для схем Digest/HMAC
+						 *
+						 * \~english
+						 * @brief Method of the setting of the scheme of the authorization on the proxy
+						 *
+						 * @details The scheme NONE leaves the choice to the challenge of the proxy. The hashing
+						 *          algorithm applies to the schemes Digest and HMAC and is MD5 by default.
+						 *
+						 * @param type scheme of the authorization (NONE — the choice by the challenge of the proxy)
+						 * @param hash algorithm of the hashing for the schemes Digest/HMAC
+						 *
+						 * \~
+						 */
+						void scheme(const auth_t::type_t type, const auth_t::hash_t hash = auth_t::hash_t::MD5) noexcept;
 					public:
 						/**
 						 * \~russian

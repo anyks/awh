@@ -155,6 +155,26 @@ void awh::unit::Client::read(const event::id_t eid, const uint8_t * data, const 
 	this->_callback.call <void (const event::id_t, const uint8_t *, const size_t)> ("read", eid, data, size);
 }
 /**
+ * Приём сообщения SCTP с метаданными собирается лишь на системах с нативным SCTP
+ */
+#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun) || defined(DOXYGEN)
+	/**
+	 * @brief Метод обработки получения сообщения SCTP вместе с метаданными
+	 *
+	 * @param eid  идентификатор события
+	 * @param data данные принятого сообщения SCTP
+	 * @param size размер данных принятого сообщения SCTP
+	 * @param info метаданные принятого сообщения SCTP
+	 *
+	 */
+	void awh::unit::Client::message(const event::id_t eid, const uint8_t * data, const size_t size, const net::sctp::rinfo_t & info) noexcept {
+		// Выдаём данные вместе с метаданными сообщения SCTP
+		this->_callback.call <void (const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &)> ("message", eid, data, size, info);
+		// Ради совместимости выдаём и прежний отклик чтения без метаданных
+		this->_callback.call <void (const event::id_t, const uint8_t *, const size_t)> ("read", eid, data, size);
+	}
+#endif
+/**
  * @brief Метод обработки события доступности/недоступности очереди исходящих данных клиента
  *
  * @param eid    идентификатор события
@@ -452,6 +472,95 @@ void awh::unit::Client::source(const event::id_t eid, engine::callback::source_t
 		// Устанавливаем функцию обратного вызова источника данных
 		engine::io::on(eid, source);
 }
+/**
+ * Потоковый SCTP API собирается лишь на системах с нативным SCTP
+ */
+#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun) || defined(DOXYGEN)
+	/**
+	 * @brief Метод получения информационных метаданных сообщения SCTP
+	 *
+	 * @param eid идентификатор события клиента
+	 * @return    информационные метаданные сообщения SCTP
+	 *
+	 */
+	awh::net::sctp::minfo_t awh::unit::Client::messageInfo(const event::id_t eid) noexcept {
+		// Если событие клиента является актуальным
+		if(this->isActual(eid))
+			// Получаем метаданные сообщения SCTP события
+			return engine::sctp::messageInfo(eid);
+		// Возвращаем пустые метаданные
+		return net::sctp::minfo_t();
+	}
+	/**
+	 * @brief Метод установки информационных метаданных сообщения SCTP
+	 *
+	 * @param eid  идентификатор события клиента
+	 * @param info информационные метаданные сообщения SCTP
+	 *
+	 */
+	void awh::unit::Client::messageInfo(const event::id_t eid, const net::sctp::minfo_t & info) noexcept {
+		// Если событие клиента является актуальным
+		if(this->isActual(eid))
+			// Устанавливаем метаданные сообщения SCTP события
+			engine::sctp::messageInfo(eid, info);
+	}
+	/**
+	 * @brief Метод получения подписки на события SCTP
+	 *
+	 * @param eid идентификатор события клиента
+	 * @return    список событий SCTP, на которые выполнена подписка
+	 *
+	 */
+	const awh::net::sctp::event_types_t & awh::unit::Client::subscription(const event::id_t eid) noexcept {
+		// Получаем подписку на события SCTP события
+		return engine::sctp::subscription(eid);
+	}
+	/**
+	 * @brief Метод установки подписки на события SCTP
+	 *
+	 * @param eid    идентификатор события клиента
+	 * @param events список событий SCTP для подписки
+	 *
+	 */
+	void awh::unit::Client::subscription(const event::id_t eid, const net::sctp::event_types_t & events) noexcept {
+		// Если событие клиента является актуальным
+		if(this->isActual(eid))
+			// Устанавливаем подписку на события SCTP события
+			engine::sctp::subscription(eid, events);
+	}
+	/**
+	 * @brief Метод установки параметров инициализации SCTP
+	 *
+	 * @param eid     идентификатор события клиента
+	 * @param initmsg параметры инициализации SCTP события
+	 *
+	 */
+	void awh::unit::Client::initMessages(const event::id_t eid, const net::sctp::initmsg_t & initmsg) noexcept {
+		// Если событие клиента является актуальным
+		if(this->isActual(eid))
+			// Устанавливаем параметры инициализации SCTP события
+			engine::sctp::initMessages(eid, initmsg);
+	}
+	/**
+	 * @brief Метод отправки сообщения SCTP вместе с метаданными
+	 *
+	 * @param eid    идентификатор события клиента
+	 * @param buffer буфер данных для отправки
+	 * @param size   размер данных для отправки
+	 * @param info   информационные метаданные сообщения SCTP
+	 * @param end    признак завершения сообщения на этом куске
+	 * @return       количество октетов, принятых к отправке
+	 *
+	 */
+	size_t awh::unit::Client::send(const event::id_t eid, const void * buffer, const size_t size, const net::sctp::minfo_t & info, const bool end) noexcept {
+		// Если событие клиента является актуальным
+		if(this->isActual(eid))
+			// Отправляем сообщение SCTP вместе с метаданными
+			return engine::sctp::send(eid, buffer, size, info, end);
+		// Возвращаем значение по умолчанию
+		return 0;
+	}
+#endif
 /**
  * @brief Метод объединения потоков данных между двумя событиями
  *
@@ -1206,6 +1315,15 @@ awh::event::id_t awh::unit::Client::issue(const event::family_t family, const ev
 			engine::io::on(result, static_cast <engine::callback::write_t> (std::bind(&client_t::write, this, _1, _2)));
 			// Устанавливаем функцию обратного вызова на событие чтения данных
 			engine::io::on(result, static_cast <engine::callback::read_t> (std::bind(&client_t::read, this, _1, _2, _3)));
+			/**
+			 * Приём сообщений SCTP с метаданными собирается лишь на системах с нативным SCTP
+			 */
+			#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun) || defined(DOXYGEN)
+			// Если событие клиента работает по протоколу SCTP
+			if(protocol == event::protocol_t::SCTP)
+				// Подписываемся на приём сообщений SCTP вместе с метаданными
+				engine::sctp::on(result, static_cast <engine::callback::sctp::message_t> (std::bind(&client_t::message, this, _1, _2, _3, _4)));
+			#endif
 			// Устанавливаем функцию обратного вызова на событие изменения действий клиента
 			engine::io::on(result, static_cast <engine::callback::event_t> (std::bind(&client_t::action, this, _1, _2)));
 			// Устанавливаем функцию обратного вызова на событие изменения статуса клиента

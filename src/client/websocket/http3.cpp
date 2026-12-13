@@ -35,6 +35,25 @@
 using namespace std;
 
 /**
+ * @brief Метод проверки работы соединения по протоколу SCTP
+ *
+ * @return признак работы соединения по протоколу SCTP
+ *
+ */
+bool awh::client::Websocket::Http3::sctp() const noexcept {
+	// Результат работы функции
+	bool result = false;
+	/**
+	 * Определение протокола SCTP собирается лишь на системах с нативным SCTP
+	 */
+	#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+		// Определяем протокол транспорта соединения по идентификатору события
+		result = (this->_client.transportProtocol() == event::protocol_t::SCTP);
+	#endif
+	// Выводим результат
+	return result;
+}
+/**
  * @brief Метод отправки запроса расширенного CONNECT сессии
  *
  * @param peer состояние сессии
@@ -66,6 +85,10 @@ bool awh::client::Websocket::Http3::sendPeer(peer_t & peer) noexcept {
 		fields.emplace_back(":scheme", (this->_client._id.ctl > 0) ? "https" : "http");
 		// Дописываем псевдо-заголовок пути цели
 		fields.emplace_back(":path", this->_client._path);
+		// Если источник запроса задан — добавляем его заголовок
+		if(!this->_client._origin.empty())
+			// Дописываем заголовок источника запроса
+			fields.emplace_back("origin", this->_client._origin);
 		// Дописываем ключ запроса рукопожатия
 		fields.emplace_back("sec-websocket-key", peer.handshake.key);
 		// Дописываем версию протокола WebSocket
@@ -131,6 +154,47 @@ bool awh::client::Websocket::Http3::sendPeer(peer_t & peer) noexcept {
 	return result;
 }
 /**
+ * @brief Метод открытия потока соединения
+ *
+ * @param uni признак однонаправленного потока
+ * @return    идентификатор открытого потока
+ *
+ */
+uint64_t awh::client::Websocket::Http3::openStream(const bool uni) noexcept {
+	// Результат работы функции
+	uint64_t result = proto::quic::connection_t::INVALID_STREAM;
+	// Следующий идентификатор двунаправленного потока клиента
+	[[maybe_unused]] const uint64_t bidi = this->_bidi;
+	// Следующий идентификатор однонаправленного потока клиента
+	[[maybe_unused]] const uint64_t next = this->_uni;
+	// Если соединение работает по протоколу SCTP — поток выдаётся нумерацией SCTP
+	if(this->sctp()){
+		/**
+		 * Нумерация потоков SCTP собирается лишь на системах с нативным SCTP
+		 */
+		#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+			// Если запрошен однонаправленный поток клиента
+			if(uni){
+				// Выдаём идентификатор однонаправленного потока клиента
+				result = next;
+				// Сдвигаем нумерацию на следующий однонаправленный поток клиента
+				this->_uni += 4;
+			// Иначе запрошен двунаправленный поток клиента
+			} else {
+				// Выдаём идентификатор двунаправленного потока клиента
+				result = bidi;
+				// Сдвигаем нумерацию на следующий двунаправленный поток клиента
+				this->_bidi += 4;
+			}
+		#endif
+	// Иначе поток открывает транспорт QUIC
+	} else
+		// Открываем поток приложения транспортом QUIC
+		result = this->_client.open(uni);
+	// Выводим результат
+	return result;
+}
+/**
  * @brief Метод обработки закрытия потока HTTP/3
  *
  * @param sid идентификатор потока QUIC
@@ -164,7 +228,7 @@ void awh::client::Websocket::Http3::closed(const uint64_t sid, const proto::http
 	}
 }
 /**
- * @brief Метод отправки исходящих кадров HTTP/3 потока в транспорт QUIC
+ * @brief Метод отправки исходящих кадров HTTP/3 потока в транспорт соединения
  *
  * @param sid    идентификатор потока QUIC
  * @param buffer буфер исходящих кадров
@@ -192,8 +256,8 @@ void awh::client::Websocket::Http3::write(const uint64_t sid, const void * buffe
 			// Завершаем обработку без нарушения порядка кадров
 			return;
 		}
-		// Отправляем кадр потоку транспортом QUIC
-		const size_t sent = this->_client.client_t::send(sid, buffer, size, false);
+		// Отправляем кадр потоку транспортом соединения
+		const size_t sent = this->transport(sid, buffer, size, false);
 		// Если сессия найдена и транспорт принял не весь кадр
 		if((peer != nullptr) && (sent < size))
 			// Сохраняем непринятый остаток кадра в проводном буфере
@@ -203,7 +267,7 @@ void awh::client::Websocket::Http3::write(const uint64_t sid, const void * buffe
 			// Если кадр принят целиком
 			if(sent == size)
 				// Выдаём признак завершения потока отдельной пустой записью
-				this->_client.client_t::send(sid, nullptr, 0, true);
+				this->transport(sid, nullptr, 0, true);
 			// Иначе завершение откладывается до опустошения проводного буфера
 			else if(peer != nullptr)
 				// Помечаем отложенное завершение потока
@@ -227,6 +291,42 @@ void awh::client::Websocket::Http3::write(const uint64_t sid, const void * buffe
 			log::print("%s", log::flag_t::CRITICAL, error.what());
 		#endif
 	}
+}
+/**
+ * @brief Метод отправки кадра потока в транспорт соединения
+ *
+ * @param sid    идентификатор потока
+ * @param buffer буфер исходящих кадров
+ * @param size   размер буфера исходящих кадров
+ * @param fin    признак завершения потока
+ * @return       количество октетов, принятых транспортом
+ *
+ */
+size_t awh::client::Websocket::Http3::transport(const uint64_t sid, const void * buffer, const size_t size, const bool fin) noexcept {
+	// Результат работы функции
+	size_t result = 0;
+	// Если соединение работает по протоколу SCTP — кадр уходит сообщением потока
+	if(this->sctp()){
+		/**
+		 * Отправка сообщений SCTP с метаданными собирается лишь на системах с нативным SCTP
+		 */
+		#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+			// Если кадр несёт октеты — отправляем их сообщением потока SCTP
+			if(size > 0){
+				// Получаем метаданные сообщения SCTP соединения
+				net::sctp::minfo_t info = this->_client._unit->client.messageInfo(this->_client._id.eid);
+				// Устанавливаем номер потока SCTP по идентификатору потока HTTP/3
+				info.num = static_cast <uint16_t> (sid);
+				// Отправляем кадр сообщением потока SCTP с границей записи на куске
+				result = this->_client._unit->client.send(this->_client._id.eid, buffer, size, info, true);
+			}
+		#endif
+	// Иначе кадр уходит потоком транспорта QUIC
+	} else
+		// Отправляем кадр потоку транспортом QUIC
+		result = this->_client.transportSend(sid, buffer, size, fin);
+	// Выводим результат
+	return result;
 }
 /**
  * @brief Метод обработки данных потока HTTP/3
@@ -309,8 +409,8 @@ bool awh::client::Websocket::Http3::provider(const uint64_t sid, const proto::ht
 				this->_parser.sendData(sid, nullptr, 0, true);
 				// Запоминаем вызов авторизации для повторного разбора новым потоком
 				const string challenge = peer->fields.at("www-authenticate");
-				// Открываем двунаправленный поток повторного запроса QUIC
-				this->_sid = this->_client.open(false);
+				// Открываем двунаправленный поток повторного запроса
+				this->_sid = this->openStream(false);
 				// Если поток повторного запроса открыть не удалось
 				if(this->_sid == proto::quic::connection_t::INVALID_STREAM)
 					// Выходим из метода — повторный запрос невозможен
@@ -423,8 +523,8 @@ bool awh::client::Websocket::Http3::start() noexcept {
 	 * Выполняем перехват ошибок
 	 */
 	try {
-		// Открываем двунаправленный поток запроса QUIC
-		this->_sid = this->_client.open(false);
+		// Открываем двунаправленный поток запроса
+		this->_sid = this->openStream(false);
 		// Если поток открыть не удалось
 		if(this->_sid == proto::quic::connection_t::INVALID_STREAM)
 			// Завершаем обработку отказом
@@ -476,8 +576,8 @@ void awh::client::Websocket::Http3::writable(const uint64_t sid, [[maybe_unused]
 			return;
 		// Если проводный буфер потока не пуст
 		if(!peer->wire.empty()){
-			// Досылаем накопленные кадры DATA транспортом QUIC
-			const size_t sent = this->_client.client_t::send(sid, peer->wire.data(), peer->wire.size(), false);
+			// Досылаем накопленные кадры DATA транспортом соединения
+			const size_t sent = this->transport(sid, peer->wire.data(), peer->wire.size(), false);
 			// Если часть буфера принята
 			if(sent > 0)
 				// Удаляем принятую часть из проводного буфера
@@ -487,7 +587,7 @@ void awh::client::Websocket::Http3::writable(const uint64_t sid, [[maybe_unused]
 				// Снимаем признак отложенного завершения
 				peer->wirefin = false;
 				// Выдаём признак завершения потока отдельной пустой записью
-				this->_client.client_t::send(sid, nullptr, 0, true);
+				this->transport(sid, nullptr, 0, true);
 			}
 			// Пока проводный буфер не пуст, новые кадры парсеру не отдаём
 			if(!peer->wire.empty())
@@ -676,7 +776,8 @@ bool awh::client::Websocket::Http3::sendFrame(const uint64_t sid, const proto::w
  *
  */
 awh::client::Websocket::Http3::Http3(websocket_t & client) noexcept :
- front_t(client), _sid(proto::quic::connection_t::INVALID_STREAM),
+ front_t(client),
+ _uni(2), _sid(proto::quic::connection_t::INVALID_STREAM), _bidi(0),
  _parser(awh::proto::http::direct_t::RESPONSE) {
 	// Разрешаем расширенный CONNECT RFC 9220
 	proto::http::parser_http3_t::settings_t settings;
@@ -688,8 +789,8 @@ awh::client::Websocket::Http3::Http3(websocket_t & client) noexcept :
 	this->_parser.proto(proto::http::proto_t::WEBSOCKET3);
 	// Подписываем парсер на открытие однонаправленных служебных потоков QUIC
 	this->_parser.on(proto::http::parser_http3_t::open_callback_t([this]() noexcept -> int64_t {
-		// Открываем однонаправленный поток приложения QUIC
-		const uint64_t sid = this->_client.open(true);
+		// Открываем однонаправленный поток приложения
+		const uint64_t sid = this->openStream(true);
 		// Если поток открыть не удалось — сообщаем парсеру о повторе позже
 		if(sid == proto::quic::connection_t::INVALID_STREAM)
 			// Возвращаем отрицательный результат

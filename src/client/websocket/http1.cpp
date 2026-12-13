@@ -100,6 +100,10 @@ bool awh::client::Websocket::Http1::upgrade(peer_t & peer) noexcept {
 				// Завершаем строку заголовка подпротоколов
 				retry.append("\r\n");
 			}
+			// Если источник запроса задан — добавляем его заголовок в повторный запрос
+			if(!this->_client._origin.empty())
+				// Дописываем заголовок источника запроса в повторный запрос
+				retry.append(fmk::format("Origin: %s\r\n", this->_client._origin.c_str()));
 			// Если кодек готов к permessage-deflate — добавляем заголовок расширения в повторный запрос
 			if(this->_client._permessage)
 				// Дописываем заголовок предложенного расширения в повторный запрос
@@ -113,7 +117,7 @@ bool awh::client::Websocket::Http1::upgrade(peer_t & peer) noexcept {
 			// Завершаем шапку повторного запроса пустой строкой
 			retry.append("\r\n");
 			// Отправляем повторный запрос переключения протокола серверу
-			this->_client.client_t::send(reinterpret_cast <const uint8_t *> (retry.data()), retry.size());
+			this->_client.transportSend(reinterpret_cast <const uint8_t *> (retry.data()), retry.size());
 			// Сообщаем о повторной отправке после вызова авторизации
 			result = true;
 		// Если сервер отказал в переключении протокола
@@ -325,6 +329,10 @@ bool awh::client::Websocket::Http1::start() noexcept {
 			// Завершаем строку заголовка подпротоколов
 			request.append("\r\n");
 		}
+		// Если источник запроса задан — добавляем его заголовок
+		if(!this->_client._origin.empty())
+			// Дописываем заголовок источника запроса
+			request.append(fmk::format("Origin: %s\r\n", this->_client._origin.c_str()));
 		// Если кодек готов к permessage-deflate — добавляем заголовок расширения
 		if(this->_client._permessage)
 			// Дописываем заголовок предложенного расширения permessage-deflate
@@ -338,7 +346,7 @@ bool awh::client::Websocket::Http1::start() noexcept {
 		// Завершаем шапку запроса пустой строкой
 		request.append("\r\n");
 		// Отправляем запрос переключения протокола серверу
-		result = (this->_client.client_t::send(reinterpret_cast <const uint8_t *> (request.data()), request.size()) == request.size());
+		result = (this->_client.transportSend(reinterpret_cast <const uint8_t *> (request.data()), request.size()) == request.size());
 	/**
 	 * Если возникает ошибка
 	 */

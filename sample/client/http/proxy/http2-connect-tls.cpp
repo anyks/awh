@@ -30,12 +30,12 @@ using namespace awh;
  *
  * @param argc количество аргументов командной строки
  * @param argv аргументы командной строки
- * @return код выхода из приложения
+ * @return     код выхода из приложения
  *
  */
 int32_t main(int32_t argc, char ** argv){
 	// Заводим модуль ядра первым делом
 	fmk::initialize();
 	// Запускаем пример клиента HTTP/2 в режиме CONNECT с TLS к целевому хосту
-	return sample::client::proxy::run(awh::proto::http::version_t::HTTP2, awh::proto::http::proxy::client_t::mode_t::TUNNEL, true, argc, argv);
+	return sample::client::proxy::run(proto::http::version_t::HTTP2, proto::http::proxy::client_t::mode_t::TUNNEL, true, argc, argv);
 }

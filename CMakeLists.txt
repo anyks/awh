@@ -1986,6 +1986,10 @@ if (${CMAKE_BUILD_SAMPLES})
     SET(CLIENT_APP_SOCKS5-DTLS_NAME client-socks5-dtls)
     # Устанавливаем имя приложения работы с SOCKS5 сервером
     SET(SERVER_APP_SOCKS5_NAME server-socks5)
+    # Устанавливаем имя приложения работы с SOCKS5 клиентом поверх SCTP
+    SET(CLIENT_APP_SOCKS5-SCTP_NAME client-socks5-sctp)
+    # Устанавливаем имя приложения работы с SOCKS5 сервером с приёмом клиентов по SCTP
+    SET(SERVER_APP_SOCKS5-SCTP_NAME server-socks5-sctp)
     # Указываем что нужно собрать приложение работы с SOCKS5 клиентом и сервером
     option(CMAKE_BUILD_SOCKS5_APP_SAMPLE "Build SOCKS5 app sample" ON)
     # Устанавливаем имя приложения работы с WebSocket сервером
@@ -2013,6 +2017,8 @@ if (${CMAKE_BUILD_SAMPLES})
     SET(SERVER_APP_WEBSOCKET_CLUSTER_NAME server-websocket-cluster)
     # Устанавливаем имена приложений работы с WebSocket и расширением permessage-deflate
     SET(CLIENT_APP_WEBSOCKET_DEFLATE_NAME client-websocket-deflate)
+    # Устанавливаем имя приложения работы с WebSocket клиентом через прокси-сервер
+    SET(CLIENT_APP_WEBSOCKET_PROXY_NAME client-websocket-proxy)
     SET(SERVER_APP_WEBSOCKET_DEFLATE_NAME server-websocket-deflate)
     # Указываем что нужно собрать приложение работы с WebSocket клиентом
     option(CMAKE_BUILD_WEBSOCKET_CLIENT_APP_SAMPLE "Build WebSocket client app sample" ON)
@@ -2024,12 +2030,25 @@ if (${CMAKE_BUILD_SAMPLES})
     SET(CLIENT_APP_HTTP2_FORWARD_NAME client-http2-forward)
     SET(CLIENT_APP_HTTP3_CONNECT_NAME client-http3-connect)
     SET(CLIENT_APP_HTTP3_FORWARD_NAME client-http3-forward)
+    # Устанавливаем имена приложений работы с клиентом HTTP-прокси поверх SCTP
+    SET(CLIENT_APP_HTTP11_CONNECT_SCTP_NAME client-http-connect-sctp)
+    SET(CLIENT_APP_HTTP11_FORWARD_SCTP_NAME client-http-forward-sctp)
+    # Устанавливаем имена приложений работы с клиентом HTTP-прокси HTTP/2 поверх SCTP
+    SET(CLIENT_APP_HTTP2_CONNECT_SCTP_NAME client-http2-connect-sctp)
+    SET(CLIENT_APP_HTTP2_FORWARD_SCTP_NAME client-http2-forward-sctp)
     # Устанавливаем имена приложений работы с клиентом HTTP-прокси с TLS к целевому хосту
     SET(CLIENT_APP_HTTP11_CONNECT_TLS_NAME client-http-connect-tls)
     SET(CLIENT_APP_HTTP2_CONNECT_TLS_NAME client-http2-connect-tls)
     SET(CLIENT_APP_HTTP3_CONNECT_TLS_NAME client-http3-connect-tls)
     # Устанавливаем имена приложений работы с сервером HTTP-прокси HTTP/1.1, HTTP/2 и HTTP/3
     SET(SERVER_APP_HTTP11_CONNECT_NAME server-http-connect)
+    # Устанавливаем имена приложений работы с сервером HTTP-прокси поверх SCTP
+    SET(SERVER_APP_HTTP11_CONNECT_SCTP_NAME server-http-connect-sctp)
+    SET(SERVER_APP_HTTP11_FORWARD_SCTP_NAME server-http-forward-sctp)
+    SET(SERVER_APP_HTTP11_TARGET_SCTP_NAME server-http-target-sctp)
+    # Устанавливаем имена приложений работы с сервером HTTP-прокси HTTP/2 поверх SCTP
+    SET(SERVER_APP_HTTP2_CONNECT_SCTP_NAME server-http2-connect-sctp)
+    SET(SERVER_APP_HTTP2_FORWARD_SCTP_NAME server-http2-forward-sctp)
     SET(SERVER_APP_HTTP11_FORWARD_NAME server-http-forward)
     SET(SERVER_APP_HTTP2_CONNECT_NAME server-http2-connect)
     SET(SERVER_APP_HTTP2_FORWARD_NAME server-http2-forward)
@@ -2697,19 +2716,27 @@ if (${CMAKE_BUILD_SAMPLES})
         # Выводим сообщение о сборке семпла
         message(STATUS "Build sample SOCKS5: Yes\n")
         # Выполняем создание приложения работы с SOCKS5 клиентом
-        add_sample(${CLIENT_APP_SOCKS5_NAME} sample/client/socks5.cpp client)
+        add_sample(${CLIENT_APP_SOCKS5_NAME} sample/client/socks5/socks5.cpp client)
         # Выполняем создание приложения работы с SOCKS5 клиентом для UDP
-        add_sample(${CLIENT_APP_SOCKS5-UDP_NAME} sample/client/socks5-udp.cpp client)
+        add_sample(${CLIENT_APP_SOCKS5-UDP_NAME} sample/client/socks5/udp.cpp client)
         # Выполняем создание приложения работы с SOCKS5 клиентом для DTLS
-        add_sample(${CLIENT_APP_SOCKS5-DTLS_NAME} sample/client/socks5-dtls.cpp client)
+        add_sample(${CLIENT_APP_SOCKS5-DTLS_NAME} sample/client/socks5/dtls.cpp client)
         # Выполняем создание приложения работы с SOCKS5 сервером
-        add_sample(${SERVER_APP_SOCKS5_NAME} sample/server/socks5.cpp server)
+        add_sample(${SERVER_APP_SOCKS5_NAME} sample/server/socks5/socks5.cpp server)
+        # Если сборка производится под систему с поддержкой SCTP: FreeBSD, Linux, Solaris или illumos
+        if (${CMAKE_SYSTEM_NAME} STREQUAL "FreeBSD" OR ${CMAKE_SYSTEM_NAME} STREQUAL "Linux" OR ${CMAKE_SYSTEM_NAME} STREQUAL "SunOS")
+            # Выполняем создание приложения работы с SOCKS5 клиентом поверх SCTP
+            add_sample(${CLIENT_APP_SOCKS5-SCTP_NAME} sample/client/socks5/sctp.cpp client)
+            # Выполняем создание приложения работы с SOCKS5 сервером с приёмом клиентов по SCTP
+            add_sample(${SERVER_APP_SOCKS5-SCTP_NAME} sample/server/socks5/sctp.cpp server)
+        endif()
         # Выполняем создание приложения работы с WebSocket сервером
         add_sample(${SERVER_APP_WEBSOCKET_NAME} sample/server/websocket/websocket.cpp server)
         # Выполняем создание приложения работы с WebSocket клиентом
         add_sample(${CLIENT_APP_WEBSOCKET_NAME} sample/client/websocket/websocket.cpp client)
         # Выполняем создание приложения работы с WebSocket и авторизацией по схемам
         add_sample(${CLIENT_APP_WEBSOCKET_BASIC_NAME} sample/client/websocket/basic.cpp client)
+        add_sample(${CLIENT_APP_WEBSOCKET_PROXY_NAME} sample/client/websocket/proxy.cpp client)
         add_sample(${CLIENT_APP_WEBSOCKET_BEARER_NAME} sample/client/websocket/bearer.cpp client)
         add_sample(${CLIENT_APP_WEBSOCKET_DIGEST_NAME} sample/client/websocket/digest.cpp client)
         add_sample(${CLIENT_APP_WEBSOCKET_HMAC_NAME} sample/client/websocket/hmac.cpp client)
@@ -2763,6 +2790,27 @@ if (${CMAKE_BUILD_SAMPLES})
             target_link_libraries(${httpproxy_client_sample} ${AWH_LIB_NAME} ${AWH_FLAGS})
 
         endforeach()
+        # Если сборка производится под систему с поддержкой SCTP: FreeBSD, Linux, Solaris или illumos
+        if (${CMAKE_SYSTEM_NAME} STREQUAL "FreeBSD" OR ${CMAKE_SYSTEM_NAME} STREQUAL "Linux" OR ${CMAKE_SYSTEM_NAME} STREQUAL "SunOS")
+            # Создаём приложения клиента HTTP-прокси поверх SCTP
+            add_sample(${CLIENT_APP_HTTP11_CONNECT_SCTP_NAME} sample/client/http/proxy/http-connect-sctp.cpp client)
+            add_sample(${CLIENT_APP_HTTP11_FORWARD_SCTP_NAME} sample/client/http/proxy/http-forward-sctp.cpp client)
+            add_sample(${CLIENT_APP_HTTP2_CONNECT_SCTP_NAME} sample/client/http/proxy/http2-connect-sctp.cpp client)
+            add_sample(${CLIENT_APP_HTTP2_FORWARD_SCTP_NAME} sample/client/http/proxy/http2-forward-sctp.cpp client)
+            # Подключаем общие средства примеров клиента HTTP-прокси к целям поверх SCTP
+            foreach(httpproxy_client_sctp_sample IN ITEMS
+                ${CLIENT_APP_HTTP11_CONNECT_SCTP_NAME}
+                ${CLIENT_APP_HTTP11_FORWARD_SCTP_NAME}
+                ${CLIENT_APP_HTTP2_CONNECT_SCTP_NAME}
+                ${CLIENT_APP_HTTP2_FORWARD_SCTP_NAME}
+            )
+                # Добавляем общий исходный файл примера клиента HTTP-прокси
+                target_sources(${httpproxy_client_sctp_sample} PRIVATE sample/client/http/proxy/common.cpp)
+                # Подключаем библиотеку AWH и системные зависимости
+                target_link_libraries(${httpproxy_client_sctp_sample} ${AWH_LIB_NAME} ${AWH_FLAGS})
+
+            endforeach()
+        endif()
         # Выполняем создание приложений работы с HTTP-прокси сервером HTTP/1.1, HTTP/2 и HTTP/3
         add_sample(${SERVER_APP_HTTP11_CONNECT_NAME} sample/server/http/proxy/http-connect.cpp server)
         add_sample(${SERVER_APP_HTTP11_FORWARD_NAME} sample/server/http/proxy/http-forward.cpp server)
@@ -2770,6 +2818,27 @@ if (${CMAKE_BUILD_SAMPLES})
         add_sample(${SERVER_APP_HTTP2_FORWARD_NAME} sample/server/http/proxy/http2-forward.cpp server)
         add_sample(${SERVER_APP_HTTP3_CONNECT_NAME} sample/server/http/proxy/http3-connect.cpp server)
         add_sample(${SERVER_APP_HTTP3_FORWARD_NAME} sample/server/http/proxy/http3-forward.cpp server)
+        # Если сборка производится под систему с поддержкой SCTP: FreeBSD, Linux, Solaris или illumos
+        if (${CMAKE_SYSTEM_NAME} STREQUAL "FreeBSD" OR ${CMAKE_SYSTEM_NAME} STREQUAL "Linux" OR ${CMAKE_SYSTEM_NAME} STREQUAL "SunOS")
+            # Создаём приложения сервера HTTP-прокси поверх SCTP
+            add_sample(${SERVER_APP_HTTP11_CONNECT_SCTP_NAME} sample/server/http/proxy/http-connect-sctp.cpp server)
+            add_sample(${SERVER_APP_HTTP11_FORWARD_SCTP_NAME} sample/server/http/proxy/http-forward-sctp.cpp server)
+            add_sample(${SERVER_APP_HTTP11_TARGET_SCTP_NAME} sample/server/http/proxy/http-target-sctp.cpp server)
+            add_sample(${SERVER_APP_HTTP2_CONNECT_SCTP_NAME} sample/server/http/proxy/http2-connect-sctp.cpp server)
+            add_sample(${SERVER_APP_HTTP2_FORWARD_SCTP_NAME} sample/server/http/proxy/http2-forward-sctp.cpp server)
+            # Подключаем общие средства примеров сервера HTTP-прокси к целям поверх SCTP
+            foreach(httpproxy_sctp_sample IN ITEMS
+                ${SERVER_APP_HTTP11_CONNECT_SCTP_NAME}
+                ${SERVER_APP_HTTP11_FORWARD_SCTP_NAME}
+                ${SERVER_APP_HTTP11_TARGET_SCTP_NAME}
+                ${SERVER_APP_HTTP2_CONNECT_SCTP_NAME}
+                ${SERVER_APP_HTTP2_FORWARD_SCTP_NAME}
+            )
+                # Добавляем общий исходный файл примера сервера HTTP-прокси
+                target_sources(${httpproxy_sctp_sample} PRIVATE sample/server/http/proxy/common.cpp)
+
+            endforeach()
+        endif()
         # Подключаем общие средства примеров сервера HTTP-прокси к каждой цели
         foreach(httpproxy_sample IN ITEMS
             ${SERVER_APP_HTTP11_CONNECT_NAME}
@@ -3979,6 +4048,14 @@ if (CMAKE_SHARED_BUILD_LIB)
                ${AWH_LIB_NAME}
                ${AWH_FLAGS}
             )
+        # Если сборка производится под систему с поддержкой SCTP: FreeBSD, Linux, Solaris или illumos
+        if (${CMAKE_SYSTEM_NAME} STREQUAL "FreeBSD" OR ${CMAKE_SYSTEM_NAME} STREQUAL "Linux" OR ${CMAKE_SYSTEM_NAME} STREQUAL "SunOS")
+            # Выполняем сборку приложения работы с SOCKS5 клиентом поверх SCTP
+            target_link_libraries(${CLIENT_APP_SOCKS5-SCTP_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
+            # Выполняем сборку приложения работы с SOCKS5 сервером с приёмом клиентов по SCTP
+            target_link_libraries(${SERVER_APP_SOCKS5-SCTP_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
+        endif()
+
 
             # Выполняем сборку приложения работы с WebSocket сервером
             target_link_libraries(
@@ -3996,6 +4073,7 @@ if (CMAKE_SHARED_BUILD_LIB)
 
             # Выполняем сборку приложений работы с WebSocket и авторизацией по схемам
             target_link_libraries(${CLIENT_APP_WEBSOCKET_BASIC_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
+            target_link_libraries(${CLIENT_APP_WEBSOCKET_PROXY_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
             target_link_libraries(${CLIENT_APP_WEBSOCKET_BEARER_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
             target_link_libraries(${CLIENT_APP_WEBSOCKET_DIGEST_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
             target_link_libraries(${CLIENT_APP_WEBSOCKET_HMAC_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
@@ -4055,6 +4133,15 @@ if (CMAKE_SHARED_BUILD_LIB)
                 ${AWH_LIB_NAME}
                 ${AWH_FLAGS}
             )
+        # Если сборка производится под систему с поддержкой SCTP: FreeBSD, Linux, Solaris или illumos
+        if (${CMAKE_SYSTEM_NAME} STREQUAL "FreeBSD" OR ${CMAKE_SYSTEM_NAME} STREQUAL "Linux" OR ${CMAKE_SYSTEM_NAME} STREQUAL "SunOS")
+            # Выполняем сборку приложения работы с юнитом HTTP-прокси сервером поверх SCTP
+            target_link_libraries(${SERVER_APP_HTTP11_CONNECT_SCTP_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
+            target_link_libraries(${SERVER_APP_HTTP11_FORWARD_SCTP_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
+            target_link_libraries(${SERVER_APP_HTTP11_TARGET_SCTP_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
+            target_link_libraries(${SERVER_APP_HTTP2_CONNECT_SCTP_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
+            target_link_libraries(${SERVER_APP_HTTP2_FORWARD_SCTP_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
+        endif()
         endif (${CMAKE_BUILD_HTTPPROXY_APP_SAMPLE})
     
         # Если нужно собрать семплы для работы с юнитом файловой системы
@@ -5384,6 +5471,14 @@ else (CMAKE_SHARED_BUILD_LIB)
                ${DEPEND_LIBRARY}
                ${AWH_FLAGS}
             )
+        # Если сборка производится под систему с поддержкой SCTP: FreeBSD, Linux, Solaris или illumos
+        if (${CMAKE_SYSTEM_NAME} STREQUAL "FreeBSD" OR ${CMAKE_SYSTEM_NAME} STREQUAL "Linux" OR ${CMAKE_SYSTEM_NAME} STREQUAL "SunOS")
+            # Выполняем сборку приложения работы с SOCKS5 клиентом поверх SCTP
+            target_link_libraries(${CLIENT_APP_SOCKS5-SCTP_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
+            # Выполняем сборку приложения работы с SOCKS5 сервером с приёмом клиентов по SCTP
+            target_link_libraries(${SERVER_APP_SOCKS5-SCTP_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
+        endif()
+
 
             # Выполняем сборку приложения работы с WebSocket сервером
             target_link_libraries(
@@ -5403,6 +5498,7 @@ else (CMAKE_SHARED_BUILD_LIB)
 
             # Выполняем сборку приложений работы с WebSocket и авторизацией по схемам
             target_link_libraries(${CLIENT_APP_WEBSOCKET_BASIC_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
+            target_link_libraries(${CLIENT_APP_WEBSOCKET_PROXY_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
             target_link_libraries(${CLIENT_APP_WEBSOCKET_BEARER_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
             target_link_libraries(${CLIENT_APP_WEBSOCKET_DIGEST_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
             target_link_libraries(${CLIENT_APP_WEBSOCKET_HMAC_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
@@ -5468,6 +5564,15 @@ else (CMAKE_SHARED_BUILD_LIB)
                 ${DEPEND_LIBRARY}
                 ${AWH_FLAGS}
             )
+        # Если сборка производится под систему с поддержкой SCTP: FreeBSD, Linux, Solaris или illumos
+        if (${CMAKE_SYSTEM_NAME} STREQUAL "FreeBSD" OR ${CMAKE_SYSTEM_NAME} STREQUAL "Linux" OR ${CMAKE_SYSTEM_NAME} STREQUAL "SunOS")
+            # Выполняем сборку приложения работы с юнитом HTTP-прокси сервером поверх SCTP
+            target_link_libraries(${SERVER_APP_HTTP11_CONNECT_SCTP_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
+            target_link_libraries(${SERVER_APP_HTTP11_FORWARD_SCTP_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
+            target_link_libraries(${SERVER_APP_HTTP11_TARGET_SCTP_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
+            target_link_libraries(${SERVER_APP_HTTP2_CONNECT_SCTP_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
+            target_link_libraries(${SERVER_APP_HTTP2_FORWARD_SCTP_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
+        endif()
         endif (${CMAKE_BUILD_HTTPPROXY_APP_SAMPLE})
 
         # Если нужно собрать семплы для работы с юнитом файловой системы

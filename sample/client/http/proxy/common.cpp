@@ -256,10 +256,11 @@ namespace sample {
 			 * @param targetTLS признак защиты TLS к целевому хосту поверх туннеля
 			 * @param argc      количество аргументов командной строки
 			 * @param argv      аргументы командной строки
+			 * @param transport протокол транспорта до прокси (TCP либо SCTP)
 			 * @return          код выхода из приложения
 			 *
 			 */
-			int32_t run(const awh::proto::http::version_t version, const awh::proto::http::proxy::client_t::mode_t mode, const bool targetTLS, const int32_t argc, char ** argv) noexcept {
+			int32_t run(const awh::proto::http::version_t version, const awh::proto::http::proxy::client_t::mode_t mode, const bool targetTLS, const int32_t argc, char ** argv, const awh::event::protocol_t transport) noexcept {
 				// Если аргументов недостаточно, выводим подсказку
 				if(argc < 7){
 					// Выводим формат командной строки
@@ -287,8 +288,8 @@ namespace sample {
 				unit::dns_t dns(event::family_t::IPV4);
 				// Устанавливаем список поддерживаемых DNS-серверов
 				dns.setServers(vector <string> {"77.88.8.8", "77.88.8.1"});
-				// Определяем транспортный протокол по версии HTTP
-				const event::protocol_t protocol = (version == awh::proto::http::version_t::HTTP3 ? event::protocol_t::QUIC : event::protocol_t::TCP);
+				// Определяем транспортный протокол по версии HTTP и заданному транспорту
+				const event::protocol_t protocol = (version == awh::proto::http::version_t::HTTP3 ? event::protocol_t::QUIC : transport);
 				// Создаём контекст безопасности для HTTP/2 и HTTP/3
 				const tls::coder::id_t cts = (version == awh::proto::http::version_t::HTTP1_1 ? 0 : tls::coder::context(event::node_t::CLIENT, protocol));
 				// Если контекст безопасности не создан, завершаем работу с ошибкой

@@ -116,6 +116,8 @@ bool awh::client::Websocket::Front::answer(peer_t & peer) noexcept {
 		uint16_t serverBits = 0;
 		// Разбираемое окно клиента согласованного расширения
 		uint16_t clientBits = 0;
+		// Признак наличия некорректного элемента ответа сервера
+		bool invalid = false;
 		// Признак запрета контекста сервера в согласованном расширении
 		bool serverNoTakeover = false;
 		// Признак запрета контекста клиента в согласованном расширении
@@ -123,7 +125,7 @@ bool awh::client::Websocket::Front::answer(peer_t & peer) noexcept {
 		// Признак поддержки окна клиента в согласованном расширении
 		bool clientWindowSupported = false;
 		// Если расширение согласовано — применяем его параметры к кодеку сессии
-		if(peer.codec.parseDeflate(peer.handshake.extensions.front(), serverBits, serverNoTakeover, clientBits, clientNoTakeover, clientWindowSupported)){
+		if(peer.codec.parseDeflate(peer.handshake.extensions.front(), true, serverBits, serverNoTakeover, clientBits, clientNoTakeover, clientWindowSupported, invalid)){
 			// Фиксируем согласованное расширение в параметрах рукопожатия
 			peer.handshake.permessageDeflate = true;
 			// Фиксируем окно сервера в согласованных параметрах
@@ -154,7 +156,10 @@ bool awh::client::Websocket::Front::answer(peer_t & peer) noexcept {
 			peer.ctx.encode.takeover = !clientNoTakeover;
 			// Применяем согласованный контекст декодирования к контексту сессии
 			peer.ctx.decode.takeover = !serverNoTakeover;
-		}
+		// Если ответ сервера содержит некорректный элемент расширения — разрываем соединение
+		} else if(invalid)
+			// Сообщаем о неудачной проверке ответа сервера
+			return false;
 	}
 	// Проверяем ответ кодеком клиентской стороны
 	return peer.codec.validate(peer.handshake);
@@ -574,7 +579,7 @@ bool awh::client::Websocket::Front::sendFrame(const uint64_t sid, const proto::w
 			// Собираем маскированный кадр клиента
 			if(peer->codec.buffer(&data, size, peer->ctx))
 				// Отправляем кадр соединению и сверяем размер отправки
-				result = (this->_client.client_t::send(data, size) == size);
+				result = (this->_client.transportSend(data, size) == size);
 		}
 	/**
 	 * Если возникает ошибка

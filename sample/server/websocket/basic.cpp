@@ -261,7 +261,7 @@ typedef class Demo {
 			this->_server->realm("websocket.local");
 			// Регистрируем проверку пары логин/пароль BASIC демонстрации
 			this->_server->callbackCheckUser([](const string & user, const string & pass) noexcept -> bool {
-				// Выполняем сравнение логина и пароля пользователя
+				// Сравниваем логин и пароль пользователя
 				return ((user == "login") && (pass == "secret"));
 			});
 			// Регистрируем извлечение пароля DIGEST демонстрации
@@ -271,7 +271,7 @@ typedef class Demo {
 			});
 			// Регистрируем проверку токена BEARER демонстрации
 			this->_server->callbackCheckToken([](const string & token) noexcept -> bool {
-				// Выполняем проверку токена
+				// Проверяем токен доступа
 				return (token == "token");
 			});
 			// Регистрируем извлечение ключа HMAC демонстрации
@@ -393,6 +393,10 @@ int32_t main(){
 			success = false;
 		// Запускаем демонстрацию кадров напрямую поверх SCTP SEQPACKET
 		if(!demo_t().execute("Raw frames over SCTP SEQPACKET", event::type_t::SEQPACKET, event::protocol_t::SCTP, proto::http::version_t::HTTP1_1, pickTestPort(25200)))
+			// Помечаем неуспех набора демонстраций
+			success = false;
+		// Запускаем демонстрацию расширенного CONNECT поверх HTTP/3 и SCTP
+		if(!demo_t().execute("HTTP/3 extended CONNECT over SCTP SEQPACKET", event::type_t::SEQPACKET, event::protocol_t::SCTP, proto::http::version_t::HTTP3, pickTestPort(25700)))
 			// Помечаем неуспех набора демонстраций
 			success = false;
 	#endif

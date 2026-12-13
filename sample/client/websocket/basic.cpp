@@ -268,7 +268,7 @@ typedef class Demo {
 			this->_server->realm("websocket.local");
 			// Регистрируем проверку пары логин/пароль BASIC демонстрации
 			this->_server->callbackCheckUser([](const string & user, const string & pass) noexcept -> bool {
-				// Выполняем сравнение логина и пароля пользователя
+				// Сравниваем логин и пароль пользователя
 				return ((user == "login") && (pass == "secret"));
 			});
 			// Регистрируем извлечение пароля DIGEST демонстрации
@@ -278,7 +278,7 @@ typedef class Demo {
 			});
 			// Регистрируем проверку токена BEARER демонстрации
 			this->_server->callbackCheckToken([](const string & token) noexcept -> bool {
-				// Выполняем проверку токена
+				// Проверяем токен доступа
 				return (token == "token");
 			});
 			// Регистрируем извлечение ключа HMAC демонстрации
@@ -381,7 +381,7 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 	// Создаём объект сбора параметров запуска приложения
 	args_t args;
 	// Описываем ожидаемый параметр выбора транспорта демонстрации
-	static_cast <void> (args.schema().add("transport", 't', Schema::value_t::OPTIONAL, "transport: http1, http2, http3, sctp or sctpseq (default http1)"));
+	static_cast <void> (args.schema().add("transport", 't', Schema::value_t::OPTIONAL, "transport: http1, http2, http3, sctp, sctpseq or sctph3 (default http1)"));
 	// Разбираем набор аргументов запуска
 	if(!args.parse(argc, const_cast <const char **> (argv))){
 		/**
@@ -414,6 +414,24 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 	if(transport == "http3")
 		// Запускаем демонстрацию расширенного CONNECT поверх HTTP/3
 		return (demo_t().execute("HTTP/3 extended CONNECT over QUIC", event::type_t::DATAGRAM, event::protocol_t::QUIC, proto::http::version_t::HTTP3, pickTestPort(25300), scheme) ? EXIT_SUCCESS : EXIT_FAILURE);
+	// Если запрошен транспорт HTTP/3 поверх SCTP SEQPACKET — демонстрация расширенного CONNECT
+	if(transport == "sctph3"){
+		/**
+		 * Для операционных систем с поддержкой SCTP: Linux, FreeBSD, Solaris и illumos
+		 */
+		#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+			// Запускаем демонстрацию расширенного CONNECT поверх HTTP/3 и SCTP
+			return (demo_t().execute("HTTP/3 extended CONNECT over SCTP SEQPACKET", event::type_t::SEQPACKET, event::protocol_t::SCTP, proto::http::version_t::HTTP3, pickTestPort(25700), scheme) ? EXIT_SUCCESS : EXIT_FAILURE);
+		/**
+		 * Для прочих операционных систем SCTP недоступен
+		 */
+		#else
+			// Выводим сообщение о недоступности транспорта на платформе
+			cout << "SCTP is not available on this platform" << endl;
+			// Возвращаем код отказа
+			return EXIT_FAILURE;
+		#endif
+	}
 	// Если запрошена пара SCTP SEQPACKET — демонстрация кадров напрямую
 	if(transport == "sctpseq"){
 		/**

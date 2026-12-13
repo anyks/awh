@@ -1,0 +1,220 @@
+/**
+ * @file socks5.cpp
+ * @date 2026-06-01
+ *
+ * @license{LicenseRef-AWH-1.0}
+ *
+ * @author Yuriy Lobarev
+ *
+ * @telegram{forman}
+ * @phone{+7 (910) 983-95-90}
+ *
+ * @email forman@anyks.com
+ * @site https://anyks.com
+ *
+ * @brief Пример SOCKS5-прокси-сервера — демонстрация авторизации клиентов,
+ *        обработки команд CONNECT и UDP ASSOCIATE и проксирования трафика к удалённым узлам
+ *
+ * @copyright Copyright © 2026
+ *
+ */
+
+/**
+ * Подключаем заголовочные файлы проекта
+ */
+#include <sys/log.hpp>
+#include <sys/fmk.hpp>
+#include <server/socks5.hpp>
+
+/**
+ * Используем пространство имён AWH
+ */
+using namespace awh;
+
+/**
+ * Используем пространство имён placeholders
+ */
+using namespace placeholders;
+
+/**
+ * @brief Класс объекта исполнителя
+ *
+ */
+typedef struct Executor {
+	/**
+	 * @brief Метод обработки события запуска клиента
+	 *
+	 * @param eid  идентификатор клиента
+	 * @param host адрес хоста
+	 * @param port порт хоста
+	 *
+	 */
+	void launch(const event::id_t eid, const string & host, const uint16_t port) noexcept {
+		// Записываем в лог информацию о событии запуска клиента
+		log::print("Launched socks5 (EID=%u, Host=%s, Port=%u)", log::flag_t::INFO, eid, host.c_str(), port);
+	}
+	/**
+	 * @brief Метод обработки событий записи данных клиентом
+	 *
+	 * @param eid  идентификатор клиента
+	 * @param size размер данных для записи
+	 *
+	 */
+	void write([[maybe_unused]] const event::id_t eid, const size_t size, [[maybe_unused]] void * ctx) noexcept {
+		// Записываем в лог информацию о событии записи данных клиентом
+		log::print("Client write event: %zu bytes", log::flag_t::INFO, size);
+	}
+	/**
+	 * @brief Метод обработки событий аутентификации клиента
+	 *
+	 * @param username имя пользователя
+	 * @param password пароль пользователя
+	 * @return         результат аутентификации
+	 *
+	 */
+	bool auth(const string & username, const string & password) noexcept {
+		// Записываем в лог информацию о событии аутентификации клиента
+		log::print("Client authentication event: username=%s, password=%s", log::flag_t::INFO, username.c_str(), password.c_str());
+		// Возвращаем результат аутентификации
+		return true;
+	}
+	/**
+	 * @brief Метод обработки событий изменения статуса сервера
+	 *
+	 * @param status новый статус сервера
+	 * @param server объект сервера
+	 *
+	 */
+	void status(const event::status_t status, server_t * server) noexcept {
+		/**
+		 * Определяем состояние сервера
+		 */
+		switch(static_cast <uint8_t> (status)){
+			// Если событие сервера запущено
+			case static_cast <uint8_t> (event::status_t::LAUNCHED): {
+				// Выполняем прослушивание сервера на порту
+				if(!server->listen(100))
+					// Записываем ошибку в лог
+					log::print("Failed to listen on port %d", log::flag_t::WARNING, server->getPort());
+				// Если подключение выполнено, то выводим сообщение об успешном прослушивании порта
+				else log::print("Successfully listening on port %d", log::flag_t::INFO, server->getPort());
+			} break;
+			// Если событие сервера остановлено
+			case static_cast <uint8_t> (event::status_t::DESTROYED):
+				// Записываем в лог сообщение об остановке события сервера
+				log::print("Server destroyed", log::flag_t::INFO);
+			break;
+		}
+	}
+	/**
+	 * @brief Метод обработки событий подключения клиента к серверу
+	 *
+	 * @param eid    идентификатор сервера
+	 * @param cid    идентификатор клиента
+	 * @param server объект сервера
+	 *
+	 */
+	void accept([[maybe_unused]] const event::id_t eid, const event::id_t cid, server::socks5_t * server) noexcept {
+		// Устананавливаем опции события
+		if(server->setOptions(cid, event::options::NO_SIGILL | event::options::NO_SIGPIPE | event::options::REUSE_ADDR | event::options::NO_IO_BLOCK | event::options::CLOSE_ON_EXEC | event::options::TCP_NO_DELAY | event::options::AUTO_RECONNECT))
+			// Записываем в лог сообщение об успешной установке опций события
+			cout << " Connection established: " << server->getAddress(cid, event::address_t::IPV4) << ":" << server->getPort(cid) << ", MAC: " << server->getAddress(cid, event::address_t::MAC) << endl;
+	}
+	/**
+	 * @brief Метод обработки событий готовности сервера к работе
+	 *
+	 * @param eid    идентификатор сервера
+	 * @param family семейство адресов сервера
+	 * @param domain доменное имя сервера
+	 * @param ip     IP-адрес сервера
+	 * @param server объект сервера
+	 *
+	 */
+	void ready(const event::id_t eid, [[maybe_unused]] const event::family_t family, const string & domain, const string & ip, server::socks5_t * server) noexcept {
+		// Записываем в лог сообщение о готовности сервера к работе
+		log::print("Server is ready to accept connections: %s (%s:%d)", log::flag_t::INFO, domain.c_str(), ip.c_str(), server->getTargetPort(eid));
+	}
+	/**
+	 * @brief Метод обработки ошибок сервера
+	 *
+	 * @param eid    идентификатор сервера
+	 * @param error  код ошибки
+	 * @param message сообщение об ошибке
+	 *
+	 */
+	void error([[maybe_unused]] const event::id_t eid, [[maybe_unused]] const event::error_t error, const string & message, [[maybe_unused]] void * ctx) noexcept {
+		// Записываем ошибку в лог
+		log::print("Server error: %s", log::flag_t::CRITICAL, message.c_str());
+	}
+} executor_t;
+
+/**
+ * @brief Главная функция приложения
+ *
+ * @return код выхода из приложения
+ *
+ */
+int32_t main(){
+	/**
+	 * Выполняем заведение модуля ядра первым делом
+	 *
+	 * @note Заведение захватывает выдачу памяти процесса и обязано идти
+	 *       ДО всякой выдачи и ДО порождения потоков
+	 */
+	fmk::initialize();
+	// Создаём объект исполнителя для обработки событий сервера
+	executor_t executor;
+	// Создаём объект DNS-резолвера
+	unit::dns_t dns(event::family_t::IPV4);
+	// Создаём объект сервера
+	server::socks5_t server(&dns);
+	// Устанавливаем список поддерживаемых DNS-серверов
+	dns.setServers(vector <string> {"77.88.8.8", "77.88.8.1"});
+	// Устанавливаем имя кластера для сервера
+	server.clusterName("ANYKS");
+	// Устанавливаем количество вокеров кластера для сервера
+	server.clusterCount(4);
+	// Включаем режим кластера для сервера
+	server.clusterMode(event::mode_t::ENABLED);
+	// Создаём событие сервера TCP и сохраняем его идентификатор
+	const event::id_t eid = server.init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Устананавливаем опции события
+	if(server.setOptions(eid, event::options::NO_SIGILL | event::options::NO_SIGPIPE | event::options::REUSE_ADDR | event::options::REUSE_PORT | event::options::NO_IO_BLOCK | event::options::CLOSE_ON_EXEC | event::options::TCP_NO_DELAY))
+		// Записываем в лог сообщение об успешной установке опций события
+		cout << " Successfully set event options for TCP event!" << endl;
+	// Записываем ошибку в лог установки опций события
+	else cout << " Failed to set event options TCP event!" << endl;
+	// Устанавливаем диапазон портов для выделения портов UDP серверов
+	server.udp(25, 62000, 63000, "0.0.0.0");
+	/*
+	// Устанавливаем диапазон портов для выделения портов UDP серверов
+	server.udp(25, 62000, 62002, "0.0.0.0");
+	// Устанавливаем алиасы для внутренних адресов при работе за NAT
+	server.setAlias("127.0.0.1", 62000, "anyks.com");
+	server.setAlias("127.0.0.1", 62001, "anyks.com");
+	server.setAlias("127.0.0.1", 62002, "anyks.com");
+	*/
+	// Устанавливаем порт и хост сервера
+	if(server.setPort(2222) && server.setHost("localhost")){
+		// Устанавливаем таймаут сервера на чтение данных 6 секунд
+		server.setTimeout(eid, event::action_t::READ, 6000);
+		// Регистрируем функцию обратного вызова на событие изменения статуса сервера
+		server.on <void (const event::status_t)> ("status", &executor_t::status, &executor, _1, &server);
+		// Регистрируем функцию обратного вызова на событие аутентификации клиента
+		server.on <bool (const string &, const string &)> ("auth", &executor_t::auth, &executor, _1, _2);
+		// Регистрируем функцию обратного вызова на событие записи данных сервером
+		server.on <void (const event::id_t, const size_t, void *)> ("write", &executor_t::write, &executor, _1, _2, _3);
+		// Регистрируем функцию обратного вызова на событие подключения клиента к серверу
+		server.on <void (const event::id_t, const event::id_t)> ("accept", &executor_t::accept, &executor, _1, _2, &server);
+		// Регистрируем функцию обратного вызова на событие запуска клиента
+		server.on <void (const event::id_t, const string &, const uint16_t)> ("launch", &executor_t::launch, &executor, _1, _2, _3);
+		// Регистрируем функцию обратного вызова на событие ошибок сервера
+		server.on <void (const event::id_t, const event::error_t, const string &, void *)> ("error", &executor_t::error, &executor, _1, _2, _3, _4);
+		// Регистрируем функцию обратного вызова на событие готовности сервера к работе
+		server.on <void (const event::id_t, const event::family_t, const string &, const string &)> ("ready", &executor_t::ready, &executor, _1, _2, _3, _4, &server);
+		// Запускаем событие сервера
+		server.start();
+	}
+	// Возвращаем результат
+	return EXIT_SUCCESS;
+}

@@ -204,12 +204,14 @@ namespace sample {
 			/**
 			 * @brief Функция запуска примера HTTP/1.1 без транспортного шифрования
 			 *
-			 * @param mode режим демонстрации
-			 * @param port порт прослушивания прокси
-			 * @return     код выхода из приложения
+			 * @param mode   режим демонстрации
+			 * @param port   порт прослушивания прокси
+			 * @param listen протокол транспорта приёма клиентов (TCP либо SCTP)
+			 * @param target протокол транспорта исходящих соединений к целевым узлам (TCP либо SCTP)
+			 * @return       код выхода из приложения
 			 *
 			 */
-			int32_t http(const mode_t mode, const uint16_t port) noexcept {
+			int32_t http(const mode_t mode, const uint16_t port, const awh::event::protocol_t listen, const awh::event::protocol_t target) noexcept {
 				// Создаём объект исполнителя для обработки событий сервера
 				executor_t executor(mode);
 				// Создаём объект DNS-резолвера
@@ -224,14 +226,16 @@ namespace sample {
 				proxy.clusterCount(4);
 				// Включаем режим кластера для сервера
 				proxy.clusterMode(event::mode_t::ENABLED);
-				// Создаём событие сервера TCP и сохраняем его идентификатор
-				const event::id_t eid = proxy.init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+				// Устанавливаем транспорт исходящих соединений к целевым узлам
+				proxy.targetTransport(event::type_t::STREAM, target);
+				// Создаём событие сервера и сохраняем его идентификатор
+				const event::id_t eid = proxy.init(event::family_t::IPV4, event::type_t::STREAM, listen);
 				// Устананавливаем опции события
 				if(proxy.setOptions(eid, event::options::NO_SIGILL | event::options::NO_SIGPIPE | event::options::REUSE_ADDR | event::options::REUSE_PORT | event::options::NO_IO_BLOCK | event::options::CLOSE_ON_EXEC | event::options::TCP_NO_DELAY))
 					// Записываем в лог сообщение об успешной установке опций события
-					cout << " Successfully set event options for TCP event!" << endl;
+					cout << " Successfully set event options!" << endl;
 				// Записываем ошибку в лог установки опций события
-				else cout << " Failed to set event options TCP event!" << endl;
+				else cout << " Failed to set event options!" << endl;
 				// Настраиваем общие параметры фасада
 				configure(proxy, mode);
 				// Устанавливаем порт и хост сервера
@@ -257,20 +261,22 @@ namespace sample {
 			/**
 			 * @brief Функция запуска примера HTTP/2 поверх TLS
 			 *
-			 * @param mode режим демонстрации
-			 * @param port порт прослушивания прокси
-			 * @param cert путь к сертификату сервера
-			 * @param key  путь к приватному ключу сервера
-			 * @return     код выхода из приложения
+			 * @param mode   режим демонстрации
+			 * @param port   порт прослушивания прокси
+			 * @param cert   путь к сертификату сервера
+			 * @param key    путь к приватному ключу сервера
+			 * @param listen протокол транспорта приёма клиентов (TCP либо SCTP)
+			 * @param target протокол транспорта исходящих соединений к целевым узлам (TCP либо SCTP)
+			 * @return       код выхода из приложения
 			 *
 			 */
-			int32_t http2(const mode_t mode, const uint16_t port, const string & cert, const string & key) noexcept {
+			int32_t http2(const mode_t mode, const uint16_t port, const string & cert, const string & key, const awh::event::protocol_t listen, const awh::event::protocol_t target) noexcept {
 				// Создаём объект исполнителя для обработки событий сервера
 				executor_t executor(mode);
 				// Создаём объект DNS-резолвера
 				unit::dns_t dns(event::family_t::IPV4);
-				// Регистрируем шаблон контекста безопасности для транспорта TCP
-				const tls::coder::id_t cts = tls::coder::context(event::node_t::SERVER, event::protocol_t::TCP);
+				// Регистрируем шаблон контекста безопасности для транспорта приёма
+				const tls::coder::id_t cts = tls::coder::context(event::node_t::SERVER, listen);
 				// Если шаблон контекста безопасности не создан
 				if(cts == 0){
 					// Записываем в лог сообщение об ошибке
@@ -296,14 +302,16 @@ namespace sample {
 				proxy.clusterCount(4);
 				// Включаем режим кластера для сервера
 				proxy.clusterMode(event::mode_t::ENABLED);
-				// Создаём событие сервера TCP и сохраняем его идентификатор
-				const event::id_t eid = proxy.init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+				// Устанавливаем транспорт исходящих соединений к целевым узлам
+				proxy.targetTransport(event::type_t::STREAM, target);
+				// Создаём событие сервера и сохраняем его идентификатор
+				const event::id_t eid = proxy.init(event::family_t::IPV4, event::type_t::STREAM, listen);
 				// Устананавливаем опции события
 				if(proxy.setOptions(eid, event::options::NO_SIGILL | event::options::NO_SIGPIPE | event::options::REUSE_ADDR | event::options::REUSE_PORT | event::options::NO_IO_BLOCK | event::options::CLOSE_ON_EXEC | event::options::TCP_NO_DELAY))
 					// Записываем в лог сообщение об успешной установке опций события
-					cout << " Successfully set event options for TCP event!" << endl;
+					cout << " Successfully set event options!" << endl;
 				// Записываем ошибку в лог установки опций события
-				else cout << " Failed to set event options TCP event!" << endl;
+				else cout << " Failed to set event options!" << endl;
 				// Настраиваем общие параметры фасада
 				configure(proxy, mode);
 				// Устанавливаем порт и хост сервера

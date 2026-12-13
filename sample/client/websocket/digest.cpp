@@ -274,7 +274,7 @@ typedef class Demo {
 			this->_server->realm("websocket.local");
 			// Регистрируем проверку пары логин/пароль BASIC демонстрации
 			this->_server->callbackCheckUser([](const string & user, const string & pass) noexcept -> bool {
-				// Выполняем сравнение логина и пароля пользователя
+				// Сравниваем логин и пароль пользователя
 				return ((user == "login") && (pass == "secret"));
 			});
 			// Регистрируем извлечение пароля DIGEST демонстрации
@@ -284,7 +284,7 @@ typedef class Demo {
 			});
 			// Регистрируем проверку токена BEARER демонстрации
 			this->_server->callbackCheckToken([](const string & token) noexcept -> bool {
-				// Выполняем проверку токена
+				// Проверяем токен доступа
 				return (token == "token");
 			});
 			// Регистрируем извлечение ключа HMAC демонстрации

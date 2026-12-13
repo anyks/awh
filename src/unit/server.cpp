@@ -260,10 +260,10 @@ void awh::unit::Server::launch(const event::status_t status) noexcept {
 						this->_cluster->on <void (const pid_t, const size_t)> ("sending", &server_t::sending, this, _1, _2);
 						// Устанавливаем функцию обратного вызова на получение событий кластера
 						this->_cluster->on <void (const pid_t, const unit::cluster_t::event_t)> ("events", &server_t::cluster, this, _1, _2);
-						// Устанавливаем функцию обратного вызова на событие получения сообщений
-						this->_cluster->on <void (const pid_t, const uint8_t *, const size_t)> ("message", &server_t::message, this, _1, _2, _3);
 						// Устанавливаем функцию обратного вызова на событие изменения статуса кластера
 						this->_cluster->on <void (const pid_t, const event::status_t)> ("state", static_cast <void (server_t::*)(const pid_t, const event::status_t)> (&server_t::status), this, _1, _2);
+						// Устанавливаем функцию обратного вызова на событие получения сообщений
+						this->_cluster->on <void (const pid_t, const uint8_t *, const size_t)> ("message", static_cast <void (server_t::*)(const pid_t, const uint8_t *, const size_t)> (&server_t::message), this, _1, _2, _3);
 						// Устанавливаем функцию обратного вызова на событие получения ошибок кластера
 						this->_cluster->on <void (const pid_t, const event::error_t, const string &)> ("error", static_cast <void (server_t::*)(const pid_t, const event::error_t, const string &)> (&server_t::error), this, _1, _2, _3);
 						// Устанавливаем функцию обратного вызова на событие доступности/недоступности очереди исходящих данных кластера
@@ -334,10 +334,10 @@ void awh::unit::Server::launch(const event::status_t status) noexcept {
 						this->_cluster->on <void (const pid_t, const size_t)> ("sending", &server_t::sending, this, _1, _2);
 						// Устанавливаем функцию обратного вызова на получение событий кластера
 						this->_cluster->on <void (const pid_t, const unit::cluster_t::event_t)> ("events", &server_t::cluster, this, _1, _2);
-						// Устанавливаем функцию обратного вызова на событие получения сообщений
-						this->_cluster->on <void (const pid_t, const uint8_t *, const size_t)> ("message", &server_t::message, this, _1, _2, _3);
 						// Устанавливаем функцию обратного вызова на событие изменения статуса кластера
 						this->_cluster->on <void (const pid_t, const event::status_t)> ("state", static_cast <void (server_t::*)(const pid_t, const event::status_t)> (&server_t::status), this, _1, _2);
+						// Устанавливаем функцию обратного вызова на событие получения сообщений
+						this->_cluster->on <void (const pid_t, const uint8_t *, const size_t)> ("message", static_cast <void (server_t::*)(const pid_t, const uint8_t *, const size_t)> (&server_t::message), this, _1, _2, _3);
 						// Устанавливаем функцию обратного вызова на событие получения ошибок кластера
 						this->_cluster->on <void (const pid_t, const event::error_t, const string &)> ("error", static_cast <void (server_t::*)(const pid_t, const event::error_t, const string &)> (&server_t::error), this, _1, _2, _3);
 						// Устанавливаем функцию обратного вызова на событие доступности/недоступности очереди исходящих данных кластера
@@ -460,10 +460,10 @@ void awh::unit::Server::accept(const event::id_t eid, const event::id_t cid) noe
 			// Прерываем выполнение: подключение обслуживает работник
 			return;
 	#endif
-	// Устанавливаем функцию обратного вызова на событие изменения действий клиента
-	engine::io::on(cid, static_cast <engine::callback::event_t> (std::bind(&server_t::action, this, _1, _2, nullptr)));
 	// Устанавливаем функцию обратного вызова на событие записи данных клиенту
 	engine::io::on(cid, static_cast <engine::callback::write_t> (std::bind(&server_t::write, this, _1, _2, nullptr)));
+	// Устанавливаем функцию обратного вызова на событие изменения действий клиента
+	engine::io::on(cid, static_cast <engine::callback::event_t> (std::bind(&server_t::action, this, _1, _2, nullptr)));
 	// Устанавливаем функцию обратного вызова на событие чтения данных клиента
 	engine::io::on(cid, static_cast <engine::callback::read_t> (std::bind(&server_t::read, this, _1, _2, _3, nullptr)));
 	// Устанавливаем функцию обратного вызова на событие неотправленных данных клиенту
@@ -476,6 +476,15 @@ void awh::unit::Server::accept(const event::id_t eid, const event::id_t cid) noe
 	engine::io::on(cid, static_cast <engine::callback::error_t> (std::bind(static_cast <void (server_t::*)(const event::id_t, const event::error_t, const string &, void *)> (&server_t::error), this, _1, _2, _3, nullptr)));
 	// Устанавливаем функцию обратного вызова на событие доступности/недоступности очереди исходящих данных клиента
 	engine::io::on(cid, static_cast <engine::callback::available_t> (std::bind(static_cast <void (server_t::*)(const event::id_t, const event::status_t, const size_t, void *)> (&server_t::available), this, _1, _2, _3, nullptr)));
+	/**
+	 * Приём сообщений SCTP с метаданными собирается лишь на системах с нативным SCTP
+	 */
+	#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun) || defined(DOXYGEN)
+		// Если принятое подключение работает по протоколу SCTP
+		if(engine::io::protocol(cid) == event::protocol_t::SCTP)
+			// Подписываемся на приём сообщений SCTP вместе с метаданными
+			engine::sctp::on(cid, static_cast <engine::callback::sctp::message_t> (std::bind(static_cast <void (server_t::*)(const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &, void *)> (&server_t::message), this, _1, _2, _3, _4, nullptr)));
+	#endif
 	// Регистрируем связь клиентского события с сервером
 	this->linkClient(eid, cid);
 	// Выполняем функцию обратного вызова
@@ -1039,6 +1048,27 @@ void awh::unit::Server::message(const pid_t pid, const uint8_t * data, const siz
 	// Выполняем функцию обратного вызова
 	this->_callback.call <void (const pid_t, const uint8_t *, const size_t)> ("cluster_message", pid, data, size);
 }
+/**
+ * Потоковый SCTP API собирается лишь на системах с нативным SCTP
+ */
+#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun) || defined(DOXYGEN)
+	/**
+	 * @brief Метод обработки получения сообщения SCTP вместе с метаданными
+	 *
+	 * @param eid  идентификатор события
+	 * @param data данные принятого сообщения SCTP
+	 * @param size размер данных принятого сообщения SCTP
+	 * @param info метаданные принятого сообщения SCTP
+	 * @param ctx  промежуточный контекст для передачи в функцию обратного вызова
+	 *
+	 */
+	void awh::unit::Server::message(const event::id_t eid, const uint8_t * data, const size_t size, const net::sctp::rinfo_t & info, void * ctx) noexcept {
+		// Выдаём данные вместе с метаданными сообщения SCTP
+		this->_callback.call <void (const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &, void *)> ("message", eid, data, size, info, ctx);
+		// Ради совместимости выдаём и прежний отклик чтения без метаданных
+		this->_callback.call <void (const event::id_t, const uint8_t *, const size_t, void *)> ("read", eid, data, size, ctx);
+	}
+#endif
 /**
  * @brief Метод обработки событий получения данных сервером
  *
@@ -1679,6 +1709,95 @@ void awh::unit::Server::source(const event::id_t eid, engine::callback::source_t
 		// Устанавливаем функцию обратного вызова источника данных
 		engine::io::on(eid, source);
 }
+/**
+ * Потоковый SCTP API собирается лишь на системах с нативным SCTP
+ */
+#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun) || defined(DOXYGEN)
+	/**
+	 * @brief Метод получения информационных метаданных сообщения SCTP
+	 *
+	 * @param eid идентификатор события клиента
+	 * @return    информационные метаданные сообщения SCTP
+	 *
+	 */
+	awh::net::sctp::minfo_t awh::unit::Server::messageInfo(const event::id_t eid) noexcept {
+		// Если событие сервера является актуальным
+		if(this->isActual(eid))
+			// Получаем метаданные сообщения SCTP события
+			return engine::sctp::messageInfo(eid);
+		// Возвращаем пустые метаданные
+		return net::sctp::minfo_t();
+	}
+	/**
+	 * @brief Метод установки информационных метаданных сообщения SCTP
+	 *
+	 * @param eid  идентификатор события клиента
+	 * @param info информационные метаданные сообщения SCTP
+	 *
+	 */
+	void awh::unit::Server::messageInfo(const event::id_t eid, const net::sctp::minfo_t & info) noexcept {
+		// Если событие сервера является актуальным
+		if(this->isActual(eid))
+			// Устанавливаем метаданные сообщения SCTP события
+			engine::sctp::messageInfo(eid, info);
+	}
+	/**
+	 * @brief Метод получения подписки на события SCTP
+	 *
+	 * @param eid идентификатор события клиента
+	 * @return    список событий SCTP, на которые выполнена подписка
+	 *
+	 */
+	const awh::net::sctp::event_types_t & awh::unit::Server::subscription(const event::id_t eid) noexcept {
+		// Получаем подписку на события SCTP события
+		return engine::sctp::subscription(eid);
+	}
+	/**
+	 * @brief Метод установки подписки на события SCTP
+	 *
+	 * @param eid    идентификатор события клиента
+	 * @param events список событий SCTP для подписки
+	 *
+	 */
+	void awh::unit::Server::subscription(const event::id_t eid, const net::sctp::event_types_t & events) noexcept {
+		// Если событие сервера является актуальным
+		if(this->isActual(eid))
+			// Устанавливаем подписку на события SCTP события
+			engine::sctp::subscription(eid, events);
+	}
+	/**
+	 * @brief Метод установки параметров инициализации SCTP
+	 *
+	 * @param eid     идентификатор события клиента
+	 * @param initmsg параметры инициализации SCTP события
+	 *
+	 */
+	void awh::unit::Server::initMessages(const event::id_t eid, const net::sctp::initmsg_t & initmsg) noexcept {
+		// Если событие сервера является актуальным
+		if(this->isActual(eid))
+			// Устанавливаем параметры инициализации SCTP события
+			engine::sctp::initMessages(eid, initmsg);
+	}
+	/**
+	 * @brief Метод отправки сообщения SCTP вместе с метаданными
+	 *
+	 * @param eid    идентификатор события клиента
+	 * @param buffer буфер данных для отправки
+	 * @param size   размер данных для отправки
+	 * @param info   информационные метаданные сообщения SCTP
+	 * @param end    признак завершения сообщения на этом куске
+	 * @return       количество октетов, принятых к отправке
+	 *
+	 */
+	size_t awh::unit::Server::send(const event::id_t eid, const void * buffer, const size_t size, const net::sctp::minfo_t & info, const bool end) noexcept {
+		// Если событие сервера является актуальным
+		if(this->isActual(eid))
+			// Отправляем сообщение SCTP вместе с метаданными
+			return engine::sctp::send(eid, buffer, size, info, end);
+		// Возвращаем значение по умолчанию
+		return 0;
+	}
+#endif
 /**
  * @brief Метод объединения данных между сервером и другим событием
  *
@@ -2430,10 +2549,10 @@ void awh::unit::Server::start() noexcept {
 					this->_cluster->on <void (const pid_t, const size_t)> ("sending", &server_t::sending, this, _1, _2);
 					// Устанавливаем функцию обратного вызова на получение событий кластера
 					this->_cluster->on <void (const pid_t, const unit::cluster_t::event_t)> ("events", &server_t::cluster, this, _1, _2);
-					// Устанавливаем функцию обратного вызова на событие получения сообщений
-					this->_cluster->on <void (const pid_t, const uint8_t *, const size_t)> ("message", &server_t::message, this, _1, _2, _3);
 					// Устанавливаем функцию обратного вызова на событие изменения статуса кластера
 					this->_cluster->on <void (const pid_t, const event::status_t)> ("state", static_cast <void (server_t::*)(const pid_t, const event::status_t)> (&server_t::status), this, _1, _2);
+					// Устанавливаем функцию обратного вызова на событие получения сообщений
+					this->_cluster->on <void (const pid_t, const uint8_t *, const size_t)> ("message", static_cast <void (server_t::*)(const pid_t, const uint8_t *, const size_t)> (&server_t::message), this, _1, _2, _3);
 					// Устанавливаем функцию обратного вызова на событие получения ошибок кластера
 					this->_cluster->on <void (const pid_t, const event::error_t, const string &)> ("error", static_cast <void (server_t::*)(const pid_t, const event::error_t, const string &)> (&server_t::error), this, _1, _2, _3);
 					// Устанавливаем функцию обратного вызова на событие доступности/недоступности очереди исходящих данных кластера

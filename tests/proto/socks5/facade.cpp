@@ -582,7 +582,7 @@ namespace {
 				// Создаём событие прокси потокового транспорта
 				this->_proxy->init(event::family_t::IPV4, event::type_t::STREAM, this->_transport);
 				// Устанавливаем протокол транспорта исходящих соединений прокси
-				this->_proxy->targetProtocol(this->_transport);
+				this->_proxy->targetTransport(event::type_t::STREAM, this->_transport);
 				// Устанавливаем хост прокси на локальной петле
 				this->_proxy->setHost("127.0.0.1");
 				// Устанавливаем порт прослушивания прокси

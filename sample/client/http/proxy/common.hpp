@@ -51,10 +51,11 @@ namespace sample {
 			 * @param targetTLS признак защиты TLS к целевому хосту поверх туннеля
 			 * @param argc      количество аргументов командной строки
 			 * @param argv      аргументы командной строки
+			 * @param transport протокол транспорта до прокси (TCP либо SCTP)
 			 * @return          код выхода из приложения
 			 *
 			 */
-			int32_t run(const awh::proto::http::version_t version, const awh::proto::http::proxy::client_t::mode_t mode, const bool targetTLS, const int32_t argc, char ** argv) noexcept;
+			int32_t run(const awh::proto::http::version_t version, const awh::proto::http::proxy::client_t::mode_t mode, const bool targetTLS, const int32_t argc, char ** argv, const awh::event::protocol_t transport = awh::event::protocol_t::TCP) noexcept;
 		};
 	};
 };

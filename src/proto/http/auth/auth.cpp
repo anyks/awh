@@ -28,14 +28,14 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
+#include <sys/fmk.hpp>
+#include <sys/log.hpp>
 #include <encoding/ascii.hpp>
 #include <proto/http/auth/auth.hpp>
 #include <proto/http/auth/hmac.hpp>
 #include <proto/http/auth/basic.hpp>
 #include <proto/http/auth/digest.hpp>
 #include <proto/http/auth/bearer.hpp>
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
 
 /**
  * Используем стандартное пространство имён
@@ -77,7 +77,7 @@ namespace {
 		params.sign.signature.clear();
 		params.sign.date.created = 0;
 		params.sign.date.expires = 0;
-		params.sign.label        = "sig1";
+		params.sign.label = "sig1";
 		/**
 		 * Очищаем разобранные поля Digest (issued, issuedOpaque, lncs, mode.stamp, realm сохраняются)
 		 */
@@ -86,12 +86,12 @@ namespace {
 		params.digest.cnonce.clear();
 		params.digest.opaque.clear();
 		params.digest.response.clear();
-		params.digest.mode.qop     = false;
-		params.digest.mode.sess    = false;
+		params.digest.mode.qop = false;
+		params.digest.mode.sess = false;
 		params.digest.mode.authInt = false;
-		params.digest.qop          = "auth";
-		params.digest.nc           = "00000000";
-		params.hash                = params.scheme;
+		params.digest.qop = "auth";
+		params.digest.nc = "00000000";
+		params.hash = params.scheme;
 	}
 };
 
@@ -812,11 +812,11 @@ void awh::proto::http::Authorization::reset() noexcept {
 	digest.response.clear();
 	digest.lncsOrder.clear();
 	digest.issuedOpaque.clear();
-	digest.mode.stamp   = 0;
-	digest.mode.qop     = false;
+	digest.mode.stamp = 0;
+	digest.mode.qop = false;
 	digest.mode.authInt = false;
-	digest.qop          = "auth";
-	digest.nc           = "00000000";
+	digest.qop = "auth";
+	digest.nc = "00000000";
 	/**
 	 * Сбрасываем временное состояние HMAC (ключ и keyId сохраняются)
 	 */
@@ -984,4 +984,4 @@ awh::proto::http::Authorization::Authorization(const owner_t owner) noexcept :
  * @brief Деструктор
  *
  */
-awh::proto::http::Authorization::~Authorization() noexcept {}
+awh::proto::http::Authorization::~Authorization() noexcept = default;

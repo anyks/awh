@@ -632,6 +632,48 @@ namespace awh {
 				void message(const pid_t pid, const uint8_t * data, const size_t size) noexcept;
 				/**
 				 * \~russian
+				 * @brief Приём сообщения SCTP с метаданными доступен лишь на системах с нативным SCTP
+				 *
+				 * \~english
+				 * @brief The reception of an SCTP message with the metadata is available only on the systems with native SCTP
+				 *
+				 * \~
+				 */
+				#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun) || defined(DOXYGEN)
+					/**
+					 * \~russian
+					 * @brief Метод обработки получения сообщения SCTP вместе с метаданными
+					 *
+					 * @details Отдаёт потребителю данные и метаданные сообщения одним вызовом
+					 *          через отклик `message`; ради совместимости прежний отклик `read`
+					 *          тоже выдаётся, чтобы потребители без метаданных не сломались.
+					 *
+					 * @param eid  идентификатор события
+					 * @param data данные принятого сообщения SCTP
+					 * @param size размер данных принятого сообщения SCTP
+					 * @param info метаданные принятого сообщения SCTP
+					 * @param ctx  промежуточный контекст для передачи в функцию обратного вызова
+					 *
+					 * \~english
+					 * @brief Method of processing the reception of an SCTP message together with the metadata
+					 *
+					 * @details Gives the consumer the data and the metadata of the message by one call
+					 *          through the `message` callback; for the compatibility the former `read`
+					 *          callback is also issued, so the consumers without the metadata are not broken.
+					 *
+					 * @param eid  event identifier
+					 * @param data data of the received SCTP message
+					 * @param size data size of the received SCTP message
+					 * @param info metadata of the received SCTP message
+					 * @param ctx  intermediate context for passing into the callback function
+					 *
+					 * \~
+					 */
+					void message(const event::id_t eid, const uint8_t * data, const size_t size, const net::sctp::rinfo_t & info, void * ctx) noexcept;
+				#endif
+			private:
+				/**
+				 * \~russian
 				 * @brief Метод обработки событий получения данных сервером
 				 *
 				 * @param eid  идентификатор события
@@ -1099,6 +1141,134 @@ namespace awh {
 				 * \~
 				 */
 				void source(const event::id_t eid, engine::callback::source_t source) noexcept;
+			/**
+			 * \~russian
+			 * @brief Потоковый SCTP API доступен лишь на системах с нативным SCTP
+			 *
+			 * \~english
+			 * @brief The streaming SCTP API is available only on the systems with native SCTP
+			 *
+			 * \~
+			 */
+			#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun) || defined(DOXYGEN)
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод получения информационных метаданных сообщения SCTP
+				 *
+				 * @param eid идентификатор события клиента
+				 * @return    информационные метаданные сообщения SCTP
+				 *
+				 * \~english
+				 * @brief Method of getting the informational metadata of an SCTP message
+				 *
+				 * @param eid client event identifier
+				 * @return    informational metadata of the SCTP message
+				 *
+				 * \~
+				 */
+				net::sctp::minfo_t messageInfo(const event::id_t eid) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод установки информационных метаданных сообщения SCTP
+				 *
+				 * @param eid  идентификатор события клиента
+				 * @param info информационные метаданные сообщения SCTP
+				 *
+				 * \~english
+				 * @brief Method of setting the informational metadata of an SCTP message
+				 *
+				 * @param eid  client event identifier
+				 * @param info informational metadata of the SCTP message
+				 *
+				 * \~
+				 */
+				void messageInfo(const event::id_t eid, const net::sctp::minfo_t & info) noexcept;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод получения подписки на события SCTP
+				 *
+				 * @param eid идентификатор события клиента
+				 * @return    список событий SCTP, на которые выполнена подписка
+				 *
+				 * \~english
+				 * @brief Method of getting the subscription to the SCTP events
+				 *
+				 * @param eid client event identifier
+				 * @return    list of the SCTP events the subscription is performed to
+				 *
+				 * \~
+				 */
+				const net::sctp::event_types_t & subscription(const event::id_t eid) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод установки подписки на события SCTP
+				 *
+				 * @param eid    идентификатор события клиента
+				 * @param events список событий SCTP для подписки
+				 *
+				 * \~english
+				 * @brief Method of setting the subscription to the SCTP events
+				 *
+				 * @param eid    client event identifier
+				 * @param events list of the SCTP events to subscribe to
+				 *
+				 * \~
+				 */
+				void subscription(const event::id_t eid, const net::sctp::event_types_t & events) noexcept;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод установки параметров инициализации SCTP
+				 *
+				 * @param eid     идентификатор события клиента
+				 * @param initmsg параметры инициализации SCTP события
+				 *
+				 * \~english
+				 * @brief Method of setting the parameters of the initialization of SCTP
+				 *
+				 * @param eid     client event identifier
+				 * @param initmsg parameters of the initialization of the SCTP event
+				 *
+				 * \~
+				 */
+				void initMessages(const event::id_t eid, const net::sctp::initmsg_t & initmsg) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод отправки сообщения SCTP вместе с метаданными
+				 *
+				 * @details Отправка идёт той же очередью события, что и общая, поэтому
+				 *          порядок сообщений сохраняется. Номер потока `info.num`
+				 *          различает потоки SCTP при отправке; признак `end` завершает
+				 *          сообщение на этом куске.
+				 *
+				 * @param eid    идентификатор события клиента
+				 * @param buffer буфер данных для отправки
+				 * @param size   размер данных для отправки
+				 * @param info   информационные метаданные сообщения SCTP
+				 * @param end    признак завершения сообщения на этом куске
+				 * @return       количество октетов, принятых к отправке
+				 *
+				 * \~english
+				 * @brief Method of sending an SCTP message together with the metadata
+				 *
+				 * @details The sending goes by the same queue of the event as the common one,
+				 *          therefore the order of the messages is preserved. The stream number
+				 *          `info.num` distinguishes the SCTP streams at the sending; the `end`
+				 *          sign completes the message on this piece.
+				 *
+				 * @param eid    client event identifier
+				 * @param buffer data buffer to be sent
+				 * @param size   size of the data to be sent
+				 * @param info   informational metadata of the SCTP message
+				 * @param end    sign of the completion of the message on this piece
+				 * @return       number of the octets accepted for the sending
+				 *
+				 * \~
+				 */
+				size_t send(const event::id_t eid, const void * buffer, const size_t size, const net::sctp::minfo_t & info, const bool end = true) noexcept;
+			#endif
 			public:
 				/**
 				 * \~russian

@@ -59,23 +59,27 @@ namespace sample {
 			/**
 			 * @brief Функция запуска примера HTTP/1.1 без транспортного шифрования
 			 *
-			 * @param mode режим демонстрации
-			 * @param port порт прослушивания прокси
-			 * @return     код выхода из приложения
+			 * @param mode   режим демонстрации
+			 * @param port   порт прослушивания прокси
+			 * @param listen протокол транспорта приёма клиентов (TCP либо SCTP)
+			 * @param target протокол транспорта исходящих соединений к целевым узлам (TCP либо SCTP)
+			 * @return       код выхода из приложения
 			 *
 			 */
-			int32_t http(const mode_t mode, const uint16_t port) noexcept;
+			int32_t http(const mode_t mode, const uint16_t port, const awh::event::protocol_t listen = awh::event::protocol_t::TCP, const awh::event::protocol_t target = awh::event::protocol_t::TCP) noexcept;
 			/**
 			 * @brief Функция запуска примера HTTP/2 поверх TLS
 			 *
-			 * @param mode режим демонстрации
-			 * @param port порт прослушивания прокси
-			 * @param cert путь к сертификату сервера
-			 * @param key  путь к приватному ключу сервера
-			 * @return     код выхода из приложения
+			 * @param mode   режим демонстрации
+			 * @param port   порт прослушивания прокси
+			 * @param cert   путь к сертификату сервера
+			 * @param key    путь к приватному ключу сервера
+			 * @param listen протокол транспорта приёма клиентов (TCP либо SCTP)
+			 * @param target протокол транспорта исходящих соединений к целевым узлам (TCP либо SCTP)
+			 * @return       код выхода из приложения
 			 *
 			 */
-			int32_t http2(const mode_t mode, const uint16_t port, const string & cert, const string & key) noexcept;
+			int32_t http2(const mode_t mode, const uint16_t port, const string & cert, const string & key, const awh::event::protocol_t listen = awh::event::protocol_t::TCP, const awh::event::protocol_t target = awh::event::protocol_t::TCP) noexcept;
 			/**
 			 * @brief Функция запуска примера HTTP/3 поверх QUIC
 			 *

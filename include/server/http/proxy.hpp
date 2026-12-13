@@ -404,7 +404,7 @@ namespace awh {
 					// Идентификатор DNS-резолвера
 					unit::dns_t::id_t did;
 					// Контекст обмена текущего запроса
-					awh::proto::http::proxy::server_t::ctx_t ctx;
+					proto::http::proxy::server_t::ctx_t ctx;
 					// Трейлеры ответа вышестоящего прокси в проводном представлении
 					string trailers;
 					// Исполнитель переговоров со звеньями цепочки вышестоящих прокси
@@ -414,7 +414,7 @@ namespace awh {
 					// Объект DNS-резолвера соединения через вышестоящий прокси
 					unique_ptr <unit::dns_t> resolver;
 					// Протокольный модуль обслуживания запроса
-					unique_ptr <awh::proto::http::proxy::server_t> module;
+					unique_ptr <proto::http::proxy::server_t> module;
 					/**
 					 * \~russian
 					 * @brief Конструктор
@@ -608,18 +608,20 @@ namespace awh {
 				// Тип вышестоящего прокси для исходящих соединений (NONE — прямое соединение)
 				upstream_type_t _upstream;
 			private:
+				// Тип сокета транспорта исходящих соединений к целевым узлам
+				event::type_t _targetType;
 				// Протокол транспорта исходящих соединений к целевым узлам
 				event::protocol_t _targetProtocol;
 			private:
 				// Хеш-функция схем Digest/HMAC
-				awh::proto::http::auth_t::hash_t _hash;
+				proto::http::auth_t::hash_t _hash;
 				// Режим строгости проверки учётных данных
-				awh::proto::http::auth_t::mode_t _mode;
+				proto::http::auth_t::mode_t _mode;
 				// Схема авторизации клиентов на прокси (NONE — открытый прокси)
-				awh::proto::http::auth_t::type_t _scheme;
+				proto::http::auth_t::type_t _scheme;
 			private:
 				// Лимиты безопасности парсеров протокольных модулей
-				awh::proto::http::parser_http_t::limits_t _limits;
+				proto::http::parser_http_t::limits_t _limits;
 			private:
 				// Область авторизации (realm) вызова 407
 				string _realm;
@@ -869,7 +871,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void closed(const event::id_t cid, const awh::proto::quic::error_t error) noexcept;
+				void closed(const event::id_t cid, const proto::quic::error_t error) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод обработки собранных данных потока QUIC
@@ -1887,7 +1889,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void callback(const awh::callback_t & callback) noexcept;
+				void callback(const callback_t & callback) noexcept;
 			public:
 				/**
 				 * \~russian
@@ -2055,26 +2057,30 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Метод установки протокола транспорта исходящих соединений
+				 * @brief Метод установки транспорта исходящих соединений
 				 *
-				 * @details По умолчанию исходящие соединения к целевым узлам открываются потоковым
-				 *          транспортом TCP; SCTP добавляется как дополнительный транспорт. Прочие
-				 *          протоколы потоковому сокету не соответствуют и заменяются на TCP.
+				 * @details Транспорт сохраняется ровно таким, каким его задало приложение:
+				 *          библиотека тип сокета и протокол не подменяет. По умолчанию
+				 *          исходящие соединения к целевым узлам открываются потоковым
+				 *          транспортом TCP.
 				 *
-				 * @param protocol протокол транспорта исходящих соединений (TCP либо SCTP)
+				 * @param type     тип сокета транспорта исходящих соединений
+				 * @param protocol протокол транспорта исходящих соединений
 				 *
 				 * \~english
-				 * @brief Method setting the transport protocol of the outgoing connections
+				 * @brief Method setting the transport of the outgoing connections
 				 *
-				 * @details By default the outgoing connections to the target nodes are opened by the
-				 *          stream transport TCP; SCTP is added as an additional transport. The other
-				 *          protocols do not correspond to a stream socket and are replaced by TCP.
+				 * @details The transport is stored exactly as the application set it:
+				 *          the library does not replace the socket type and the protocol.
+				 *          By default the outgoing connections to the target nodes are opened
+				 *          by the stream transport TCP.
 				 *
-				 * @param protocol transport protocol of the outgoing connections (TCP or SCTP)
+				 * @param type     socket type of the transport of the outgoing connections
+				 * @param protocol protocol of the transport of the outgoing connections
 				 *
 				 * \~
 				 */
-				void targetProtocol(const event::protocol_t protocol) noexcept;
+				void targetTransport(const event::type_t type = event::type_t::STREAM, const event::protocol_t protocol = event::protocol_t::TCP) noexcept;
 			public:
 				/**
 				 * \~russian
@@ -2155,7 +2161,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void mode(const awh::proto::http::auth_t::mode_t mode) noexcept;
+				void mode(const proto::http::auth_t::mode_t mode) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод установки пользовательской страницы ошибки
@@ -2179,7 +2185,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void limits(const awh::proto::http::parser_http_t::limits_t & limits) noexcept;
+				void limits(const proto::http::parser_http_t::limits_t & limits) noexcept;
 			public:
 				/**
 				 * \~russian
@@ -2269,17 +2275,17 @@ namespace awh {
 				 * @brief Метод установки схемы авторизации клиентов на прокси
 				 *
 				 * @param type схема авторизации (NONE — открытый прокси)
-				 * @param hash хеш-функция схем Digest/HMAC
+				 * @param hash хеш-функция схем Digest/HMAC (по умолчанию MD5)
 				 *
 				 * \~english
 				 * @brief Method setting the scheme of the authorization of clients on the proxy
 				 *
 				 * @param type authorization scheme (NONE — open proxy)
-				 * @param hash hash function of the schemes Digest/HMAC
+				 * @param hash hash function of the schemes Digest/HMAC (MD5 by default)
 				 *
 				 * \~
 				 */
-				void scheme(const awh::proto::http::auth_t::type_t type, const awh::proto::http::auth_t::hash_t hash = awh::proto::http::auth_t::hash_t::MD5) noexcept;
+				void scheme(const proto::http::auth_t::type_t type, const proto::http::auth_t::hash_t hash = proto::http::auth_t::hash_t::MD5) noexcept;
 			public:
 				/**
 				 * \~russian

@@ -321,6 +321,8 @@ namespace awh {
 				// Объект для работы с протоколом SOCKS5
 				proto::socks5::server_t _socks5;
 			private:
+				// Тип сокета транспорта исходящих соединений к целевым узлам
+				event::type_t _targetType;
 				// Протокол транспорта исходящих соединений к целевым узлам
 				event::protocol_t _targetProtocol;
 			private:
@@ -906,26 +908,30 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Метод установки протокола транспорта исходящих соединений
+				 * @brief Метод установки транспорта исходящих соединений
 				 *
-				 * @details По умолчанию исходящие соединения к целевым узлам открываются потоковым
-				 *          транспортом TCP; SCTP добавляется как дополнительный транспорт. Прочие
-				 *          протоколы потоковому сокету не соответствуют и заменяются на TCP.
+				 * @details Транспорт сохраняется ровно таким, каким его задало приложение:
+				 *          библиотека тип сокета и протокол не подменяет. По умолчанию
+				 *          исходящие соединения к целевым узлам открываются потоковым
+				 *          транспортом TCP.
 				 *
-				 * @param protocol протокол транспорта исходящих соединений (TCP либо SCTP)
+				 * @param type     тип сокета транспорта исходящих соединений
+				 * @param protocol протокол транспорта исходящих соединений
 				 *
 				 * \~english
-				 * @brief Method setting the transport protocol of the outgoing connections
+				 * @brief Method setting the transport of the outgoing connections
 				 *
-				 * @details By default the outgoing connections to the target nodes are opened by the
-				 *          stream transport TCP; SCTP is added as an additional transport. The other
-				 *          protocols do not correspond to a stream socket and are replaced by TCP.
+				 * @details The transport is stored exactly as the application set it:
+				 *          the library does not replace the socket type and the protocol.
+				 *          By default the outgoing connections to the target nodes are opened
+				 *          by the stream transport TCP.
 				 *
-				 * @param protocol transport protocol of the outgoing connections (TCP or SCTP)
+				 * @param type     socket type of the transport of the outgoing connections
+				 * @param protocol protocol of the transport of the outgoing connections
 				 *
 				 * \~
 				 */
-				void targetProtocol(const event::protocol_t protocol) noexcept;
+				void targetTransport(const event::type_t type = event::type_t::STREAM, const event::protocol_t protocol = event::protocol_t::TCP) noexcept;
 			public:
 				/**
 				 * \~russian

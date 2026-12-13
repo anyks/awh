@@ -101,14 +101,16 @@ awh::proto::websocket_t::handshake_t awh::proto::websocket::Server::response(con
 				uint16_t serverBits = 0;
 				// Разбираемое окно клиента предложения клиента
 				uint16_t clientBits = 0;
+				// Признак наличия некорректного элемента предложения клиента
+				bool invalid = false;
 				// Признак запрета контекста сервера в предложении клиента
 				bool serverNoTakeover = false;
 				// Признак запрета контекста клиента в предложении клиента
 				bool clientNoTakeoverHint = false;
 				// Признак поддержки окна клиента в предложении клиента
 				bool clientWindowSupported = false;
-				// Если предложение является permessage-deflate — согласуем расширение
-				if(this->parseDeflate(offered, serverBits, serverNoTakeover, clientBits, clientNoTakeoverHint, clientWindowSupported)){
+				// Если предложение является корректным permessage-deflate — согласуем расширение
+				if(this->parseDeflate(offered, false, serverBits, serverNoTakeover, clientBits, clientNoTakeoverHint, clientWindowSupported, invalid)){
 					// Если окно сервера выходит за пределы протокола либо не поддерживается компрессором — отклоняем предложение
 					if((serverBits != 0) && ((serverBits < 9) || (serverBits > 15)))
 						// Переходим к следующему предложенному расширению

@@ -427,8 +427,38 @@ namespace awh {
 		 */
 		typedef class websocket_t::Http3 : public front_t {
 			private:
+				// Следующий идентификатор однонаправленного потока сервера
+				uint64_t _uni;
+			private:
 				// Парсер HTTP/3 соединения в роли сервера
 				proto::http::parser_http3_t _parser;
+			private:
+				/**
+				 * @brief Метод проверки работы соединения по протоколу SCTP
+				 *
+				 * @return признак работы соединения по протоколу SCTP
+				 *
+				 */
+				bool sctp() const noexcept;
+				/**
+				 * @brief Метод открытия потока соединения
+				 *
+				 * @param uni признак однонаправленного потока
+				 * @return    идентификатор открытого потока
+				 *
+				 */
+				uint64_t openStream(const bool uni) noexcept;
+				/**
+				 * @brief Метод отправки кадра потока в транспорт соединения
+				 *
+				 * @param sid    идентификатор потока
+				 * @param buffer буфер исходящих кадров
+				 * @param size   размер буфера исходящих кадров
+				 * @param fin    признак завершения потока
+				 * @return       количество октетов, принятых транспортом
+				 *
+				 */
+				size_t transport(const uint64_t sid, const void * buffer, const size_t size, const bool fin) noexcept;
 			private:
 				/**
 				 * @brief Метод выполнения переключения потока HTTP/3 на WebSocket
@@ -447,7 +477,7 @@ namespace awh {
 				 */
 				void closed(const uint64_t sid, const proto::http::parser_http3_t::error_t) noexcept;
 				/**
-				 * @brief Метод отправки исходящих кадров HTTP/3 потока в транспорт QUIC
+				 * @brief Метод отправки исходящих кадров HTTP/3 потока в транспорт соединения
 				 *
 				 * @param sid    идентификатор потока QUIC
 				 * @param buffer буфер исходящих кадров

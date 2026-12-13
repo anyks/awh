@@ -354,14 +354,18 @@ bool awh::proto::http::proxy::Client::connect(ctx_t & ctx) noexcept {
 		this->authorize(headers);
 	// Если включён режим превентивной авторизации
 	else if(this->_preemptive) {
+		// Если приложение задало схему авторизации
+		if(this->_scheme != auth_t::type_t::NONE)
+			// Выбираем заданную схему авторизации с установленным алгоритмом хэширования
+			this->_auth.type(this->_scheme, this->_hash);
 		// Если установлен токен доступа
-		if(!this->_token.empty())
+		else if(!this->_token.empty())
 			// Выбираем схему авторизации Bearer
-			this->_auth.type(auth_t::type_t::BEARER);
+			this->_auth.type(auth_t::type_t::BEARER, this->_hash);
 		// Если установлены учётные данные пользователя
 		else if(!this->_username.empty() && !this->_password.empty())
 			// Выбираем схему авторизации Basic
-			this->_auth.type(auth_t::type_t::BASIC);
+			this->_auth.type(auth_t::type_t::BASIC, this->_hash);
 		// Добавляем заголовок авторизации на прокси
 		this->authorize(headers);
 	}
@@ -521,27 +525,59 @@ bool awh::proto::http::proxy::Client::challenge(const ctx_t & ctx) noexcept {
 			// Сохраняем значение вызова Bearer
 			bearer = header.second;
 	}
+	// Флаг наличия токена доступа
+	const bool token = !this->_token.empty();
+	// Флаг наличия учётных данных пользователя
+	const bool user = (!this->_username.empty() && !this->_password.empty());
+	// Схема авторизации, заданная приложением (NONE — выбор по вызову прокси)
+	const auth_t::type_t scheme = this->_scheme;
+	// Если приложение задало схему авторизации — подходит только она
+	if(scheme != auth_t::type_t::NONE){
+		// Если выбрана схема Digest и прокси её предлагает
+		if((scheme == auth_t::type_t::DIGEST) && user && !digest.empty()){
+			// Выбираем схему авторизации Digest с установленным алгоритмом хэширования
+			this->_auth.type(auth_t::type_t::DIGEST, this->_hash);
+			// Разбираем вызов схемы Digest
+			return this->_auth.parse(digest);
+		}
+		// Если выбрана схема Basic и прокси её предлагает
+		if((scheme == auth_t::type_t::BASIC) && user && !basic.empty()){
+			// Выбираем схему авторизации Basic
+			this->_auth.type(auth_t::type_t::BASIC, this->_hash);
+			// Разбираем вызов схемы Basic
+			return this->_auth.parse(basic);
+		}
+		// Если выбрана схема Bearer и прокси её предлагает
+		if((scheme == auth_t::type_t::BEARER) && token && !bearer.empty()){
+			// Выбираем схему авторизации Bearer
+			this->_auth.type(auth_t::type_t::BEARER, this->_hash);
+			// Разбираем вызов схемы Bearer
+			return this->_auth.parse(bearer);
+		}
+		// Подходящая схема авторизации не найдена
+		return false;
+	}
 	// Если установлены учётные данные пользователя
-	if(!this->_username.empty() && !this->_password.empty()){
+	if(user){
 		// Если прокси предлагает схему Digest
 		if(!digest.empty()){
-			// Выбираем схему авторизации Digest
-			this->_auth.type(auth_t::type_t::DIGEST);
+			// Выбираем схему авторизации Digest с установленным алгоритмом хэширования
+			this->_auth.type(auth_t::type_t::DIGEST, this->_hash);
 			// Разбираем вызов схемы Digest
 			return this->_auth.parse(digest);
 		}
 		// Если прокси предлагает схему Basic
 		if(!basic.empty()){
 			// Выбираем схему авторизации Basic
-			this->_auth.type(auth_t::type_t::BASIC);
+			this->_auth.type(auth_t::type_t::BASIC, this->_hash);
 			// Разбираем вызов схемы Basic
 			return this->_auth.parse(basic);
 		}
 	}
 	// Если установлен токен доступа и прокси предлагает схему Bearer
-	if(!this->_token.empty() && !bearer.empty()){
+	if(token && !bearer.empty()){
 		// Выбираем схему авторизации Bearer
-		this->_auth.type(auth_t::type_t::BEARER);
+		this->_auth.type(auth_t::type_t::BEARER, this->_hash);
 		// Разбираем вызов схемы Bearer
 		return this->_auth.parse(bearer);
 	}
@@ -677,14 +713,18 @@ bool awh::proto::http::proxy::Client::assemble(forward_request_t & request, cons
 		this->authorize(headers);
 	// Если включён режим превентивной авторизации
 	else if(this->_preemptive) {
+		// Если приложение задало схему авторизации
+		if(this->_scheme != auth_t::type_t::NONE)
+			// Выбираем заданную схему авторизации с установленным алгоритмом хэширования
+			this->_auth.type(this->_scheme, this->_hash);
 		// Если установлен токен доступа
-		if(!this->_token.empty())
+		else if(!this->_token.empty())
 			// Выбираем схему авторизации Bearer
-			this->_auth.type(auth_t::type_t::BEARER);
+			this->_auth.type(auth_t::type_t::BEARER, this->_hash);
 		// Если установлены учётные данные пользователя
 		else if(!this->_username.empty() && !this->_password.empty())
 			// Выбираем схему авторизации Basic
-			this->_auth.type(auth_t::type_t::BASIC);
+			this->_auth.type(auth_t::type_t::BASIC, this->_hash);
 		// Добавляем заголовок авторизации на прокси
 		this->authorize(headers);
 	}
@@ -1030,6 +1070,19 @@ void awh::proto::http::proxy::Client::setUser(const string & username, const str
 	this->_auth.pass(password);
 }
 /**
+ * @brief Метод установки схемы авторизации на прокси
+ *
+ * @param type схема авторизации (NONE — выбор по вызову прокси)
+ * @param hash алгоритм хэширования для схем Digest/HMAC
+ *
+ */
+void awh::proto::http::proxy::Client::scheme(const auth_t::type_t type, const auth_t::hash_t hash) noexcept {
+	// Сохраняем алгоритм хэширования схем Digest/HMAC
+	this->_hash = hash;
+	// Сохраняем схему авторизации на прокси
+	this->_scheme = type;
+}
+/**
  * @brief Метод извлечения буфера запроса к прокси
  *
  * @param buffer указатель на буфер для извлечения данных
@@ -1289,7 +1342,8 @@ void awh::proto::http::proxy::Client::on(parser_http_t::data_callback_t callback
  */
 awh::proto::http::proxy::Client::Client() noexcept :
  _suppress(false), _preemptive(false), _challenged(false),
- _auth(auth_t::owner_t::CLIENT), _method(method_t::NONE),
+ _auth(auth_t::owner_t::CLIENT), _hash(auth_t::hash_t::MD5),
+ _scheme(auth_t::type_t::NONE), _method(method_t::NONE),
  _rx(direct_t::RESPONSE), _tx(direct_t::REQUEST),
  _uri{""}, _body{""}, _token{""},  _username{""},
  _password{""}, _methodName{""}, _ctx(nullptr) {
