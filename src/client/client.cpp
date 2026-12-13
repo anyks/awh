@@ -650,7 +650,7 @@ void awh::Client::resolve(const unit::dns_t::id_t, const event::family_t family,
 /**
  * Приём сообщений SCTP SOCK_SEQPACKET собирается лишь на системах с нативным SCTP
  */
-#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun) || defined(DOXYGEN)
+#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
 	/**
 	 * @brief Метод обработки принятого сообщения SCTP SOCK_SEQPACKET
 	 *
@@ -745,7 +745,7 @@ void awh::Client::residueTLS(const uint8_t * buffer, const size_t size) noexcept
 		/**
 		 * Отправка потоком SCTP собирается лишь на системах с нативным SCTP
 		 */
-		#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun) || defined(DOXYGEN)
+		#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
 			// Метаданные отправляемого сообщения SCTP
 			net::sctp::minfo_t info;
 			// Устанавливаем номер потока приложения отправляемого сообщения
@@ -939,7 +939,7 @@ void awh::Client::start() noexcept {
 						/**
 						 * Бюджет потоков SCTP SOCK_SEQPACKET заказываем после commit (сокет создан) и до подключения
 						 */
-						#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun) || defined(DOXYGEN)
+						#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
 							// Если транспорт SCTP SOCK_SEQPACKET — поднимаем бюджет потоков ассоциации
 							if((this->_params.protocol == event::protocol_t::SCTP) && (this->_params.type == event::type_t::SEQPACKET)){
 								// Параметры инициализации ассоциации SCTP
@@ -1276,8 +1276,9 @@ size_t awh::Client::send(const void * buffer, const size_t size) noexcept {
 			 * (для мультиплекса используйте send(sid, buffer, size))
 			 */
 			if(this->_params.protocol == event::protocol_t::QUIC){
-				// Если поток по умолчанию ещё не открыт - открываем двунаправленный поток
+				// Если поток по умолчанию ещё не открыт
 				if(this->_params.stream == proto::quic::connection_t::INVALID_STREAM)
+					// Открываем двунаправленный поток по умолчанию для неявной отправки
 					this->_params.stream = this->open(false);
 				// Отправляем данные в поток по умолчанию
 				return this->send(this->_params.stream, buffer, size, false);
@@ -1489,6 +1490,7 @@ void awh::Client::close(const uint64_t code, string_view reason) noexcept {
 		case static_cast <uint8_t> (event::protocol_t::QUIC):
 			// Выполняем завершение соединения приложением
 			this->_unit->quic.close(code, reason);
+		// Прерываем дальнейшую обработку после завершения соединения QUIC
 		return;
 	}
 	/**
@@ -1554,7 +1556,7 @@ size_t awh::Client::send(const uint64_t sid, const void * buffer, const size_t s
 		/**
 		 * Отправка потоком SCTP SOCK_SEQPACKET собирается лишь на системах с нативным SCTP
 		 */
-		#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun) || defined(DOXYGEN)
+		#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
 			// Для транспорта SCTP SOCK_SEQPACKET отправляем данные в указанный поток ассоциации
 			case static_cast <uint8_t> (event::protocol_t::SCTP): {
 				// Если тип сокета SEQPACKET — транспорт мультиплексирует потоки
@@ -3123,8 +3125,9 @@ awh::event::id_t awh::Client::init(const event::family_t family, const event::ty
 		 * создают событие на общем юните клиента
 		 */
 		if(protocol == event::protocol_t::QUIC){
-			// Передаём шаблон контекста безопасности соединениям выделенного юнита клиента QUIC
+			// Если шаблон контекста безопасности установлен
 			if(this->_id.ctl > 0)
+				// Передаём шаблон контекста безопасности соединениям выделенного юнита клиента QUIC
 				this->_unit->quic.context(this->_id.ctl);
 			// Инициализируем новое событие клиента на выделенном юните клиента QUIC
 			this->_id.eid = this->_unit->quic.issue(family, type, protocol);
@@ -3197,7 +3200,7 @@ awh::Client::Client() noexcept :
 	/**
 	 * Приём сообщений SCTP SOCK_SEQPACKET с метаданными собирается лишь на системах с нативным SCTP
 	 */
-	#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun) || defined(DOXYGEN)
+	#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
 		// Подписываемся на приём сообщений SCTP SOCK_SEQPACKET с метаданными потока (производные фасады перерегистрируют отклик позже)
 		this->_unit->client.on <void (const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &)> ("message", static_cast <void (client_t::*)(const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &)> (&client_t::message), this, _1, _2, _3, _4);
 	#endif
@@ -3258,7 +3261,7 @@ awh::Client::Client(unit::dns_t * dns) noexcept :
 	/**
 	 * Приём сообщений SCTP SOCK_SEQPACKET с метаданными собирается лишь на системах с нативным SCTP
 	 */
-	#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun) || defined(DOXYGEN)
+	#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
 		// Подписываемся на приём сообщений SCTP SOCK_SEQPACKET с метаданными потока (производные фасады перерегистрируют отклик позже)
 		this->_unit->client.on <void (const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &)> ("message", static_cast <void (client_t::*)(const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &)> (&client_t::message), this, _1, _2, _3, _4);
 	#endif
@@ -3366,7 +3369,7 @@ awh::Client::Client(const tls::coder::id_t ctl) noexcept :
 	/**
 	 * Приём сообщений SCTP SOCK_SEQPACKET с метаданными собирается лишь на системах с нативным SCTP
 	 */
-	#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun) || defined(DOXYGEN)
+	#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
 		// Подписываемся на приём сообщений SCTP SOCK_SEQPACKET с метаданными потока (производные фасады перерегистрируют отклик позже)
 		this->_unit->client.on <void (const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &)> ("message", static_cast <void (client_t::*)(const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &)> (&client_t::message), this, _1, _2, _3, _4);
 	#endif
@@ -3443,7 +3446,7 @@ awh::Client::Client(const tls::coder::id_t ctl, unit::dns_t * dns) noexcept :
 	/**
 	 * Приём сообщений SCTP SOCK_SEQPACKET с метаданными собирается лишь на системах с нативным SCTP
 	 */
-	#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun) || defined(DOXYGEN)
+	#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
 		// Подписываемся на приём сообщений SCTP SOCK_SEQPACKET с метаданными потока (производные фасады перерегистрируют отклик позже)
 		this->_unit->client.on <void (const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &)> ("message", static_cast <void (client_t::*)(const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &)> (&client_t::message), this, _1, _2, _3, _4);
 	#endif
