@@ -501,7 +501,7 @@ size_t awh::server::Socks5::Origin_Hash::operator()(const origin_t & id) const n
  * @brief Конструктор
  *
  */
-awh::server::Socks5::Peer::Peer() noexcept : eid(0), did(0) {}
+awh::server::Socks5::Peer::Peer() noexcept : sid(0), eid(0), did(0) {}
 
 /**
  * @brief Конструктор
@@ -525,1462 +525,14 @@ void awh::server::Socks5::dropResolve(const unit::dns_t::id_t did) noexcept {
 		this->_resolves.erase(i);
 }
 /**
- * @brief Метод отправки SOCKS5-ответа прокси-клиенту
- *
- * @param eid      идентификатор пира
- * @param ctx      контекст протокола SOCKS5
- * @param dropPeer закрыть пира после ответа об ошибке
- * @return         результат отправки ответа
- *
- */
-bool awh::server::Socks5::sendReply(const event::id_t eid, proto::socks5_t::ctx_t & ctx, const bool dropPeer) noexcept {
-	// Размер буфера данных
-	size_t size = 0;
-	// Буфер данных ответа
-	uint8_t * buffer = nullptr;
-	// Если извлечение буфера данных ответа не выполнено
-	if(!this->_socks5.buffer(&buffer, size, ctx)){
-		// Если требуется закрыть пира после ответа об ошибке
-		if(dropPeer)
-			// Удаляем подключённого пира
-			this->_unit->server.destroy(eid);
-		// Возвращаем отрицательный результат
-		return false;
-	}
-	// Если отправка ответа прокси-клиенту не выполнена
-	if(this->_unit->server.send(eid, buffer, size) != size){
-		// Удаляем подключённого пира
-		this->_unit->server.destroy(eid);
-		// Возвращаем отрицательный результат
-		return false;
-	}
-	// Если статус ответа от прокси-сервера соответствует успешному выполнению команды
-	if(ctx.status == proto::socks5_t::status_t::SUCCESS)
-		// Устанавливаем статус успешного выполнения команды
-		ctx.state = proto::socks5_t::state_t::COMPLETED;
-	// Если статус ответа от прокси-сервера не соответствует успешному выполнению команды
-	else {
-		// Устанавливаем статус ошибки работы с прокси-сервером
-		ctx.state = proto::socks5_t::state_t::BROKEN;
-		// Если требуется закрыть пира после ответа об ошибке
-		if(dropPeer)
-			// Удаляем подключённого пира
-			this->_unit->server.destroy(eid);
-	}
-	// Возвращаем положительный результат
-	return true;
-}
-/**
- * @brief Метод изменения статуса сервера
- *
- * @param index  индекс очереди запускаемого события
- * @param status новый статус сервера
- *
- */
-void awh::server::Socks5::status(const uint8_t index, const event::status_t status) noexcept {
-	/**
-	 * Выполняем отлов ошибок
-	 */
-	try {
-		/**
-		 * Временное состояние сервера
-		 */
-		switch(index){
-			// Если мы получили статус события сервера
-			case 0: {
-				// Выполняем функцию обратного вызова
-				this->_callback.call <void (const event::status_t)> ("status", status);
-				// Если работа сервера запущена
-				if(status == event::status_t::LAUNCHED){
-					// Выполняем запуск работы сервера, если сервер не запущен
-					if(!this->_unit->server.launch(this->_id.eid)){
-						// Если функция обратного вызова не установлена
-						if(!this->_callback.is("error")){
-							/**
-							 * Если включён режим отладки
-							 */
-							#if defined(DEBUG_MODE)
-								// Записываем ошибку в лог
-								log::debug("This server ID=%u cannot be started", __PRETTY_FUNCTION__, {static_cast <uint16_t> (index), static_cast <uint16_t> (status)}, log::flag_t::WARNING, static_cast <event::id_t> (this->_id.eid));
-							/**
-							 * Если режим отладки не включён
-							 */
-							#else
-								// Записываем ошибку в лог
-								log::print("This server ID=%u cannot be started", log::flag_t::WARNING, this->_id.eid);
-							#endif
-						}
-					// Если сервер запущен удачно
-					} else {
-						/**
-						 * Определяем семейство адресов с которым работает сервер
-						 */
-						switch(static_cast <uint8_t> (this->_unit->server.family(this->_id.eid))){
-							// Если сервер работает с адресами IPv4
-							case static_cast <uint8_t> (event::family_t::IPV4):
-								// Выполняем функцию обратного вызова
-								this->_callback.call <void (const event::id_t, const string &, const uint16_t)> ("launch", static_cast <event::id_t> (this->_id.eid), this->_unit->server.getAddress(static_cast <event::id_t> (this->_id.eid), event::address_t::IPV4), this->_unit->server.getPort(static_cast <event::id_t> (this->_id.eid)));
-							break;
-							// Если сервер работает с адресами IPv6
-							case static_cast <uint8_t> (event::family_t::IPV6):
-								// Выполняем функцию обратного вызова
-								this->_callback.call <void (const event::id_t, const string &, const uint16_t)> ("launch", static_cast <event::id_t> (this->_id.eid), this->_unit->server.getAddress(static_cast <event::id_t> (this->_id.eid), event::address_t::IPV6), this->_unit->server.getPort(static_cast <event::id_t> (this->_id.eid)));
-							break;
-						}
-						/**
-						 * Определяем режим работы сервера
-						 */
-						switch(static_cast <uint8_t> (this->_unit->server.clusterMode())){
-							// Если сервер запущен в режиме кластера
-							case static_cast <uint8_t> (event::mode_t::ENABLED): {
-								// Если DNS-резолвер подключён
-								if(this->_dns.client != nullptr){
-									// Количество активных DNS-резолверов
-									uint16_t count = 0;
-									// Если количество активных DNS-резолверов для семейства адресов IPv4 больше нуля
-									if((count = this->_dns.client->resolvers(event::family_t::IPV4)) > 0)
-										// Выполняем инициализацию DNS-резолвера для текущего сервера
-										this->_dns.client->init(event::family_t::IPV4, count);
-									// Если количество активных DNS-резолверов для семейства адресов IPv6 больше нуля
-									if((count = this->_dns.client->resolvers(event::family_t::IPV6)) > 0)
-										// Выполняем инициализацию DNS-резолвера для текущего сервера
-										this->_dns.client->init(event::family_t::IPV6, count);
-								}
-							} break;
-							// Если сервер не запущен в режиме кластера
-							case static_cast <uint8_t> (event::mode_t::DISABLED): {
-								// Если порты для UDP серверов установлены корректно
-								if((this->_udp.begin > 0) && (this->_udp.begin < this->_udp.end)){
-									// Инициализируем пул портов для подключения к сети клиентов
-									::__awh_port_allocator__.init(this->_udp.begin, this->_udp.end);
-									// Если количество выделенных портов для UDP серверов больше нуля
-									if(this->_udp.count > 0){
-										/**
-										 * Определяем семейство адресов для запуска UDP сервера
-										 */
-										switch(static_cast <uint8_t> (this->_unit->server.family(this->_id.eid))){
-											// Если процесс работает с адресами IPv4
-											case static_cast <uint8_t> (event::family_t::IPV4): {
-												/**
-												 * Выполняем инициализацию указанного количества UDP серверов
-												 */
-												for(uint16_t i = 0; i < this->_udp.count; i++){
-													// Выделяем порт для UDP-сервера
-													auto port = ::__awh_port_allocator__.allocate();
-													// Если порт выделен успешно, отправляем его воркеру для запуска UDP сервера
-													if(port){
-														// Создаём UDP сервер для работы с клиентами
-														const event::id_t uid = this->_unit->server.issue(event::family_t::IPV4, event::type_t::DATAGRAM, event::protocol_t::UDP);
-														// Добавляем событие UDP сервера в множество событий
-														this->_udp.eventSet.insert(uid);
-														// Добавляем событие UDP сервера в список событий
-														this->_udp.events.push_back(uid);
-														// Устанавливаем опции события UDP сервера
-														if(this->_unit->server.setOptions(uid, event::options::NO_SIGILL | event::options::NO_SIGPIPE | event::options::REUSE_ADDR | event::options::NO_IO_BLOCK | event::options::CLOSE_ON_EXEC)){
-															// Устанавливаем порт и адрес для UDP сервера
-															if(this->_unit->server.setPort(uid, * port) && this->_unit->server.setAddress(uid, event::address_t::IPV4, this->_udp.address.get())){
-																// Выполняем фиксацию настроек события сервера
-																if(this->_unit->server.commit(uid)){
-																	// Выполняем запуск события
-																	if(!this->_unit->server.launch(uid)){
-																		// Если функция обратного вызова не установлена
-																		if(!this->_callback.is("error")){
-																			/**
-																			 * Если включён режим отладки
-																			 */
-																			#if defined(DEBUG_MODE)
-																				// Записываем ошибку в лог
-																				log::debug("Creating UDP server for peer ID=%u is failed", __PRETTY_FUNCTION__, {static_cast <uint16_t> (index), static_cast <uint16_t> (status)}, log::flag_t::WARNING, uid);
-																			/**
-																			 * Если режим отладки не включён
-																			 */
-																			#else
-																				// Записываем ошибку в лог
-																				log::print("Creating UDP server for peer ID=%u is failed", log::flag_t::WARNING, uid);
-																			#endif
-																		}
-																	// Если сервер удачно запущен
-																	} else {
-																		// Выполняем функцию обратного вызова
-																		this->_callback.call <void (const event::id_t, const string &, const uint16_t)> ("launch", uid, this->_unit->server.getAddress(uid, event::address_t::IPV4), this->_unit->server.getPort(uid));
-																		// Продолжаем цикл для запуска следующего UDP сервера
-																		continue;
-																	}
-																// Если фиксация настроек события сервера не выполнена
-																} else {
-																	// Если функция обратного вызова не установлена
-																	if(!this->_callback.is("error")){
-																		/**
-																		 * Если включён режим отладки
-																		 */
-																		#if defined(DEBUG_MODE)
-																			// Записываем ошибку в лог
-																			log::debug("UDP server parameters were not committed for node with ID=%u", __PRETTY_FUNCTION__, {static_cast <uint16_t> (index), static_cast <uint16_t> (status)}, log::flag_t::WARNING, uid);
-																		/**
-																		 * Если режим отладки не включён
-																		 */
-																		#else
-																			// Записываем ошибку в лог
-																			log::print("UDP server parameters were not committed for node with ID=%u", log::flag_t::WARNING, uid);
-																		#endif
-																	}
-																}
-															// Если установка порта и адреса удалённого сервера для подключения не выполнена
-															} else {
-																// Если функция обратного вызова не установлена
-																if(!this->_callback.is("error")){
-																	/**
-																	 * Если включён режим отладки
-																	 */
-																	#if defined(DEBUG_MODE)
-																		// Записываем ошибку в лог
-																		log::debug("Port and address of the UDP server were not set correctly for node with ID=%u", __PRETTY_FUNCTION__, {static_cast <uint16_t> (index), static_cast <uint16_t> (status)}, log::flag_t::WARNING, uid);
-																	/**
-																	 * Если режим отладки не включён
-																	 */
-																	#else
-																		// Записываем ошибку в лог
-																		log::print("Port and address of the UDP server were not set correctly for node with ID=%u", log::flag_t::WARNING, uid);
-																	#endif
-																}
-															}
-														// Если установка опций события не выполнена
-														} else {
-															// Если функция обратного вызова не установлена
-															if(!this->_callback.is("error")){
-																/**
-																 * Если включён режим отладки
-																 */
-																#if defined(DEBUG_MODE)
-																	// Записываем ошибку в лог
-																	log::debug("Failed to configure UDP server events settings for node with ID=%u", __PRETTY_FUNCTION__, {static_cast <uint16_t> (index), static_cast <uint16_t> (status)}, log::flag_t::WARNING, uid);
-																/**
-																 * Если режим отладки не включён
-																 */
-																#else
-																	// Записываем ошибку в лог
-																	log::print("Failed to configure UDP server events settings for node with ID=%u", log::flag_t::WARNING, uid);
-																#endif
-															}
-														}
-														// Удаляем UDP сервер, если его создание не выполнено
-														this->_unit->server.destroy(uid);
-														// Удаляем событие UDP сервера из списка событий
-														::__awh_udp_event_remove__(this->_udp.events, this->_udp.eventSet, uid);
-													// Если порт для UDP сервера не выделен, выходим из цикла, так как порты закончились
-													} else break;
-												}
-											} break;
-											// Если процесс работает с адресами IPv6
-											case static_cast <uint8_t> (event::family_t::IPV6): {
-												/**
-												 * Выполняем инициализацию указанного количества UDP серверов
-												 */
-												for(uint16_t i = 0; i < this->_udp.count; i++){
-													// Выделяем порт для UDP-сервера
-													auto port = ::__awh_port_allocator__.allocate();
-													// Если порт выделен успешно, отправляем его воркеру для запуска UDP сервера
-													if(port){
-														// Создаём UDP сервер для работы с клиентами
-														const event::id_t uid = this->_unit->server.issue(event::family_t::IPV6, event::type_t::DATAGRAM, event::protocol_t::UDP);
-														// Добавляем событие UDP сервера в множество событий
-														this->_udp.eventSet.insert(uid);
-														// Добавляем событие UDP сервера в список событий
-														this->_udp.events.push_back(uid);
-														// Устанавливаем опции события UDP сервера
-														if(this->_unit->server.setOptions(uid, event::options::NO_SIGILL | event::options::NO_SIGPIPE | event::options::REUSE_ADDR | event::options::NO_IO_BLOCK | event::options::CLOSE_ON_EXEC)){
-															// Устанавливаем порт и адрес для UDP сервера
-															if(this->_unit->server.setPort(uid, * port) && this->_unit->server.setAddress(uid, event::address_t::IPV6, "::")){
-																// Выполняем фиксацию настроек события сервера
-																if(this->_unit->server.commit(uid)){
-																	// Выполняем запуск события
-																	if(!this->_unit->server.launch(uid)){
-																		// Если функция обратного вызова не установлена
-																		if(!this->_callback.is("error")){
-																			/**
-																			 * Если включён режим отладки
-																			 */
-																			#if defined(DEBUG_MODE)
-																				// Записываем ошибку в лог
-																				log::debug("Creating UDP server for peer ID=%u is failed", __PRETTY_FUNCTION__, {static_cast <uint16_t> (index), static_cast <uint16_t> (status)}, log::flag_t::WARNING, uid);
-																			/**
-																			 * Если режим отладки не включён
-																			 */
-																			#else
-																				// Записываем ошибку в лог
-																				log::print("Creating UDP server for peer ID=%u is failed", log::flag_t::WARNING, uid);
-																			#endif
-																		}
-																	// Если сервер удачно запущен
-																	} else {
-																		// Выполняем функцию обратного вызова
-																		this->_callback.call <void (const event::id_t, const string &, const uint16_t)> ("launch", uid, this->_unit->server.getAddress(uid, event::address_t::IPV6), this->_unit->server.getPort(uid));
-																		// Продолжаем цикл для запуска следующего UDP сервера
-																		continue;
-																	}
-																// Если фиксация настроек события сервера не выполнена
-																} else {
-																	// Если функция обратного вызова не установлена
-																	if(!this->_callback.is("error")){
-																		/**
-																		 * Если включён режим отладки
-																		 */
-																		#if defined(DEBUG_MODE)
-																			// Записываем ошибку в лог
-																			log::debug("UDP server parameters were not committed for node with ID=%u", __PRETTY_FUNCTION__, {static_cast <uint16_t> (index), static_cast <uint16_t> (status)}, log::flag_t::WARNING, uid);
-																		/**
-																		 * Если режим отладки не включён
-																		 */
-																		#else
-																			// Записываем ошибку в лог
-																			log::print("UDP server parameters were not committed for node with ID=%u", log::flag_t::WARNING, uid);
-																		#endif
-																	}
-																}
-															// Если установка порта и адреса удалённого сервера для подключения не выполнена
-															} else {
-																// Если функция обратного вызова не установлена
-																if(!this->_callback.is("error")){
-																	/**
-																	 * Если включён режим отладки
-																	 */
-																	#if defined(DEBUG_MODE)
-																		// Записываем ошибку в лог
-																		log::debug("Port and address of the UDP server were not set correctly for node with ID=%u", __PRETTY_FUNCTION__, {static_cast <uint16_t> (index), static_cast <uint16_t> (status)}, log::flag_t::WARNING, uid);
-																	/**
-																	 * Если режим отладки не включён
-																	 */
-																	#else
-																		// Записываем ошибку в лог
-																		log::print("Port and address of the UDP server were not set correctly for node with ID=%u", log::flag_t::WARNING, uid);
-																	#endif
-																}
-															}
-														// Если установка опций события не выполнена
-														} else {
-															// Если функция обратного вызова не установлена
-															if(!this->_callback.is("error")){
-																/**
-																 * Если включён режим отладки
-																 */
-																#if defined(DEBUG_MODE)
-																	// Записываем ошибку в лог
-																	log::debug("Failed to configure UDP server events settings for node with ID=%u", __PRETTY_FUNCTION__, {static_cast <uint16_t> (index), static_cast <uint16_t> (status)}, log::flag_t::WARNING, uid);
-																/**
-																 * Если режим отладки не включён
-																 */
-																#else
-																	// Записываем ошибку в лог
-																	log::print("Failed to configure UDP server events settings for node with ID=%u", log::flag_t::WARNING, uid);
-																#endif
-															}
-														}
-														// Удаляем UDP сервер, если его создание не выполнено
-														this->_unit->server.destroy(uid);
-														// Удаляем событие UDP сервера из списка событий
-														::__awh_udp_event_remove__(this->_udp.events, this->_udp.eventSet, uid);
-													// Если порт для UDP сервера не выделен, выходим из цикла, так как порты закончились
-													} else break;
-												}
-											} break;
-										}
-									}
-								}
-							} break;
-						}
-					}
-				}
-			} break;
-			// Если мы получили статус события DNS-резолвера
-			case 1: {
-				/**
-				 * В зависимости от статуса события DNS-резолвера выполняем определённые действия
-				 */
-				switch(static_cast <uint8_t> (status)){
-					// Если событие DNS-резолвера запущено
-					case static_cast <uint8_t> (event::status_t::LAUNCHED): {
-						/**
-						 * Определяем принадлежит ли хост, к IP-адресу
-						 */
-						switch(static_cast <uint8_t> (this->_unit->addr.host(this->_host))){
-							// Для типа IPv4
-							case static_cast <uint8_t> (net_addr_t::type_t::IPV4): {
-								// Устанавливаем адрес хоста целевой текущей машины
-								if(this->_unit->server.setAddress(this->_id.eid, event::address_t::IPV4, this->_host)){
-									// Если событие сервера не запущено, запускаем его
-									if(awh_cast <unit::unit_t *> (&this->_unit->server)->status(this->_id.eid) == event::status_t::NONE){
-										// Выполняем фиксацию параметров сервера
-										if(this->_unit->server.commit(this->_id.eid)){
-											// Выполняем функцию обратного вызова
-											this->_callback.call <void (const event::id_t, const event::family_t, const string &, const string &)> ("ready", static_cast <event::id_t> (this->_id.eid), event::family_t::IPV4, this->_host, this->_unit->server.getAddress(static_cast <event::id_t> (this->_id.eid), event::address_t::IPV4));
-											// Запускаем сервер
-											this->_unit->server.start();
-										}
-									}
-									// Выходим из функции
-									return;
-								}
-							} break;
-							// Для типа IPv6
-							case static_cast <uint8_t> (net_addr_t::type_t::IPV6): {
-								// Устанавливаем адрес хоста целевой текущей машины
-								if(this->_unit->server.setAddress(this->_id.eid, event::address_t::IPV6, this->_host)){
-									// Если событие сервера не запущено, запускаем его
-									if(awh_cast <unit::unit_t *> (&this->_unit->server)->status(this->_id.eid) == event::status_t::NONE){
-										// Выполняем фиксацию параметров сервера
-										if(this->_unit->server.commit(this->_id.eid)){
-											// Выполняем функцию обратного вызова
-											this->_callback.call <void (const event::id_t, const event::family_t, const string &, const string &)> ("ready", static_cast <event::id_t> (this->_id.eid), event::family_t::IPV6, this->_host, this->_unit->server.getAddress(static_cast <event::id_t> (this->_id.eid), event::address_t::IPV6));
-											// Запускаем сервер
-											this->_unit->server.start();
-										}
-									}
-									// Выходим из функции
-									return;
-								}
-							} break;
-						}
-						// Выполняем резолвинг хоста текущего сервера
-						if(!this->_dns.client->resolve(this->_dns.id, this->_unit->server.family(this->_id.eid), this->_host, this->_dns.alive.load(std::memory_order_acquire))){
-							// Создаём текст ошибки резолвинга хоста текущего сервера
-							const string error = fmk::format("It was not possible to obtain an IP address for the host \"%s\"", this->_host.c_str());
-							// Если функция обратного вызова не установлена
-							if(!this->_callback.is("error")){
-								/**
-								 * Если включён режим отладки
-								 */
-								#if defined(DEBUG_MODE)
-									// Записываем ошибку в лог
-									log::debug("%s", __PRETTY_FUNCTION__, {static_cast <uint16_t> (index), static_cast <uint16_t> (status)}, log::flag_t::WARNING, error.c_str());
-								/**
-								 * Если режим отладки не включён
-								 */
-								#else
-									// Записываем ошибку в лог
-									log::print("%s", log::flag_t::WARNING, error.c_str());
-								#endif
-							// Выполняем функцию обратного вызова
-							} else this->_callback.call <void (const event::id_t, const event::error_t, const string &, void *)> ("error", static_cast <event::id_t> (this->_id.eid), event::error_t::NOT_FOUND, error, nullptr);
-						}
-					} break;
-					// Если событие DNS-резолвера остановлено
-					case static_cast <uint8_t> (event::status_t::DESTROYED):
-						// Останавливаем сервер
-						this->_unit->server.stop();
-					break;
-				}
-			} break;
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {static_cast <uint16_t> (index), static_cast <uint16_t> (status)}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-}
-/**
- * @brief Метод инициализации запуска или остановки кластера
- *
- * @param pid   идентификатор процесса
- * @param event событие кластера
- *
- */
-void awh::server::Socks5::eventsCluster(const pid_t pid, const unit::cluster_t::event_t event) noexcept {
-	/**
-	 * Выполняем отлов ошибок
-	 */
-	try {
-		/**
-		 * Определяем полученное событие кластера
-		 */
-		switch(static_cast <uint8_t> (event)){
-			// Если событие представляет собой запуск процесса
-			case static_cast <uint8_t> (unit::cluster_t::event_t::START): {
-				// Если запущенный процесс является мастером кластера
-				if(this->_unit->server.clusterFamily() == ::unit::cluster_t::family_t::MASTER){
-					// Если порты для UDP серверов установлены корректно
-					if((this->_udp.begin > 0) && (this->_udp.begin < this->_udp.end)){
-						// Инициализируем пул портов для подключения к сети клиентов
-						::__awh_port_allocator__.init(this->_udp.begin, this->_udp.end);
-						// Если количество выделенных портов для UDP серверов больше нуля
-						if(this->_udp.count > 0){
-							// Получаем список идентификаторов всех воркеров в кластере
-							const auto & workers = this->_unit->server.clusterWorkers();
-							// Индекс для распределения UDP портов по воркерам
-							uint16_t index = 0;
-							// Устанавливаем размер флага для отправки данных
-							const size_t length = sizeof(cluster_message_t);
-							// Устанавливаем размер буфера полезной нагрузки для отправки
-							::__awh_size__ = (length + sizeof(uint16_t));
-							// Устанавливаем тип сообщения для отправки данных
-							const cluster_message_t message = cluster_message_t::INTERNAL;
-							// Копируем данные запроса в буфер полезной нагрузки
-							::memcpy(&::__awh_buffer__[0], &message, length);
-							/**
-							 * Выполняем инициализацию указанного количества UDP серверов
-							 */
-							for(uint16_t i = 0; i < this->_udp.count; i++){
-								// Выделяем порт для UDP-сервера
-								auto port = ::__awh_port_allocator__.allocate();
-								// Если порт выделен успешно, отправляем его воркеру для запуска UDP сервера
-								if(port){
-									// Получаем индекс воркера для которого выделяется порт UDP сервера
-									index = (i % static_cast <uint16_t> (workers.size()));
-									// Получаем идентификатор воркера для которого выделяется порт UDP сервера
-									auto worker = ::next(workers.begin(), index);
-									// Добавляем к буферу данных для отправки полезную нагрузку
-									::memcpy(&::__awh_buffer__[length], &(* port), sizeof(uint16_t));
-									// Отправляем выделенный порт UDP сервера, воркеру для запуска UDP сервера на этом порту
-									this->_unit->server.clusterSend(* worker, ::__awh_buffer__, ::__awh_size__);
-								// Если порты для UDP серверов закончились, выходим из цикла
-								} else break;
-							}
-						}
-					}
-				}
-			} break;
-			// Если событие представляет собой остановку процесса
-			case static_cast <uint8_t> (unit::cluster_t::event_t::STOP): {
-				// Если запущенный процесс является дочерним процессом кластера
-				if(this->_unit->server.clusterFamily() == ::unit::cluster_t::family_t::CHILDREN){
-					// Если события UDP серверов активны
-					if(!this->_udp.events.empty()){
-						/**
-						 * Удаляем все события UDP серверов, так как дочерний процесс, который их обслуживает, остановлен
-						 */
-						for(const auto & eid : this->_udp.events)
-							// Удаляем событие UDP сервера
-							this->_unit->server.destroy(eid);
-						// Очищаем список активных UDP-серверов
-						this->_udp.events.clear();
-						// Очищаем множество активных UDP-серверов
-						this->_udp.eventSet.clear();
-					}
-				}
-			} break;
-		}
-		// Выполняем функцию обратного вызова
-		this->_callback.call <void (const pid_t, const unit::cluster_t::event_t)>  ("cluster_events", pid, event);
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {pid, static_cast <uint16_t> (event)}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-}
-/**
- * @brief Метод обработки события получения сообщения от процесса кластера
- *
- * @param pid  идентификатор процесса
- * @param data данные полученного сообщения
- * @param size размер данных полученного сообщения
- *
- */
-void awh::server::Socks5::messageCluster(const pid_t pid, const uint8_t * data, const size_t size) noexcept {
-	// Если данные получены успешно и размер данных больше нуля
-	if((data != nullptr) && (size > 0)){
-		/**
-		 * Выполняем отлов ошибок
-		 */
-		try {
-			// Устанавливаем тип сообщения для отправки данных
-			cluster_message_t message = cluster_message_t::NONE;
-			// Устанавливаем размер флага типа сообщения
-			const size_t length = sizeof(cluster_message_t);
-			// Извлекаем тип сообщения из данных полученного сообщения
-			::memcpy(&message, data, length);
-			/**
-			 * Определяем тип полученного сообщения от процесса кластера
-			 */
-			switch(static_cast <uint8_t> (message)){
-				// Если сообщение является внутренним сообщением для запуска UDP сервера
-				case static_cast <uint8_t> (cluster_message_t::INTERNAL): {
-					// Если сообщение получено от родительского процесса
-					if(this->_unit->server.clusterFamily() == ::unit::cluster_t::family_t::CHILDREN){
-						// Если размер данных полученного сообщения соответствует размеру порта
-						if((size - length) == sizeof(uint16_t)){
-							// Порт для запуска UDP сервера, который был выделен родительским процессом
-							uint16_t port = 0;
-							// Копируем данные сообщения в переменную порта
-							::memcpy(&port, data + length, sizeof(port));
-							/**
-							 * Определяем семейство адресов для запуска UDP сервера
-							 */
-							switch(static_cast <uint8_t> (this->_unit->server.family(this->_id.eid))){
-								// Если процесс работает с адресами IPv4
-								case static_cast <uint8_t> (event::family_t::IPV4): {
-									// Создаём UDP сервер для работы с клиентами
-									const event::id_t uid = this->_unit->server.issue(event::family_t::IPV4, event::type_t::DATAGRAM, event::protocol_t::UDP);
-									// Добавляем событие UDP сервера в множество событий
-									this->_udp.eventSet.insert(uid);
-									// Добавляем событие UDP сервера в список событий
-									this->_udp.events.push_back(uid);
-									// Устанавливаем опции события UDP сервера
-									if(this->_unit->server.setOptions(uid, event::options::NO_SIGILL | event::options::NO_SIGPIPE | event::options::REUSE_ADDR | event::options::NO_IO_BLOCK | event::options::CLOSE_ON_EXEC)){
-										// Устанавливаем порт и адрес для UDP сервера
-										if(this->_unit->server.setPort(uid, port) && this->_unit->server.setAddress(uid, event::address_t::IPV4, this->_udp.address.get())){
-											// Выполняем фиксацию настроек события сервера
-											if(this->_unit->server.commit(uid)){
-												// Выполняем запуск события
-												if(!this->_unit->server.launch(uid)){
-													// Если функция обратного вызова не установлена
-													if(!this->_callback.is("error")){
-														/**
-														 * Если включён режим отладки
-														 */
-														#if defined(DEBUG_MODE)
-															// Записываем ошибку в лог
-															log::debug("Creating UDP server for peer ID=%u is failed", __PRETTY_FUNCTION__, {pid, data, size}, log::flag_t::WARNING, uid);
-														/**
-														 * Если режим отладки не включён
-														 */
-														#else
-															// Записываем ошибку в лог
-															log::print("Creating UDP server for peer ID=%u is failed", log::flag_t::WARNING, uid);
-														#endif
-													}
-												// Если сервер удачно запущен
-												} else {
-													// Выполняем функцию обратного вызова
-													this->_callback.call <void (const event::id_t, const string &, const uint16_t)> ("launch", uid, this->_unit->server.getAddress(uid, event::address_t::IPV4), this->_unit->server.getPort(uid));
-													// Выходим из функции
-													return;
-												}
-											// Если фиксация настроек события сервера не выполнена
-											} else {
-												// Если функция обратного вызова не установлена
-												if(!this->_callback.is("error")){
-													/**
-													 * Если включён режим отладки
-													 */
-													#if defined(DEBUG_MODE)
-														// Записываем ошибку в лог
-														log::debug("UDP server parameters were not committed for node with ID=%u", __PRETTY_FUNCTION__, {pid, data, size}, log::flag_t::WARNING, uid);
-													/**
-													 * Если режим отладки не включён
-													 */
-													#else
-														// Записываем ошибку в лог
-														log::print("UDP server parameters were not committed for node with ID=%u", log::flag_t::WARNING, uid);
-													#endif
-												}
-											}
-										// Если установка порта и адреса удалённого сервера для подключения не выполнена
-										} else {
-											// Если функция обратного вызова не установлена
-											if(!this->_callback.is("error")){
-												/**
-												 * Если включён режим отладки
-												 */
-												#if defined(DEBUG_MODE)
-													// Записываем ошибку в лог
-													log::debug("Port and address of the UDP server were not set correctly for node with ID=%u", __PRETTY_FUNCTION__, {pid, data, size}, log::flag_t::WARNING, uid);
-												/**
-												 * Если режим отладки не включён
-												 */
-												#else
-													// Записываем ошибку в лог
-													log::print("Port and address of the UDP server were not set correctly for node with ID=%u", log::flag_t::WARNING, uid);
-												#endif
-											}
-										}
-									// Если установка опций события не выполнена
-									} else {
-										// Если функция обратного вызова не установлена
-										if(!this->_callback.is("error")){
-											/**
-											 * Если включён режим отладки
-											 */
-											#if defined(DEBUG_MODE)
-												// Записываем ошибку в лог
-												log::debug("Failed to configure UDP server events settings for node with ID=%u", __PRETTY_FUNCTION__, {pid, data, size}, log::flag_t::WARNING, uid);
-											/**
-											 * Если режим отладки не включён
-											 */
-											#else
-												// Записываем ошибку в лог
-												log::print("Failed to configure UDP server events settings for node with ID=%u", log::flag_t::WARNING, uid);
-											#endif
-										}
-									}
-									// Удаляем UDP сервер, если его создание не выполнено
-									this->_unit->server.destroy(uid);
-									// Удаляем событие UDP сервера из списка событий
-									::__awh_udp_event_remove__(this->_udp.events, this->_udp.eventSet, uid);
-								} break;
-								// Если процесс работает с адресами IPv6
-								case static_cast <uint8_t> (event::family_t::IPV6): {
-									// Создаём UDP сервер для работы с клиентами
-									const event::id_t uid = this->_unit->server.issue(event::family_t::IPV6, event::type_t::DATAGRAM, event::protocol_t::UDP);
-									// Добавляем событие UDP сервера в множество событий
-									this->_udp.eventSet.insert(uid);
-									// Добавляем событие UDP сервера в список событий
-									this->_udp.events.push_back(uid);
-									// Устанавливаем опции события UDP сервера
-									if(this->_unit->server.setOptions(uid, event::options::NO_SIGILL | event::options::NO_SIGPIPE | event::options::REUSE_ADDR | event::options::NO_IO_BLOCK | event::options::CLOSE_ON_EXEC)){
-										// Устанавливаем порт и адрес для UDP сервера
-										if(this->_unit->server.setPort(uid, port) && this->_unit->server.setAddress(uid, event::address_t::IPV6, "::")){
-											// Выполняем фиксацию настроек события сервера
-											if(this->_unit->server.commit(uid)){
-												// Выполняем запуск события
-												if(!this->_unit->server.launch(uid)){
-													// Если функция обратного вызова не установлена
-													if(!this->_callback.is("error")){
-														/**
-														 * Если включён режим отладки
-														 */
-														#if defined(DEBUG_MODE)
-															// Записываем ошибку в лог
-															log::debug("Creating UDP server for peer ID=%u is failed", __PRETTY_FUNCTION__, {pid, data, size}, log::flag_t::WARNING, uid);
-														/**
-														 * Если режим отладки не включён
-														 */
-														#else
-															// Записываем ошибку в лог
-															log::print("Creating UDP server for peer ID=%u is failed", log::flag_t::WARNING, uid);
-														#endif
-													}
-												// Если сервер удачно запущен
-												} else {
-													// Выполняем функцию обратного вызова
-													this->_callback.call <void (const event::id_t, const string &, const uint16_t)> ("launch", uid, this->_unit->server.getAddress(uid, event::address_t::IPV6), this->_unit->server.getPort(uid));
-													// Выходим из функции
-													return;
-												}
-											// Если фиксация настроек события сервера не выполнена
-											} else {
-												// Если функция обратного вызова не установлена
-												if(!this->_callback.is("error")){
-													/**
-													 * Если включён режим отладки
-													 */
-													#if defined(DEBUG_MODE)
-														// Записываем ошибку в лог
-														log::debug("UDP server parameters were not committed for node with ID=%u", __PRETTY_FUNCTION__, {pid, data, size}, log::flag_t::WARNING, uid);
-													/**
-													 * Если режим отладки не включён
-													 */
-													#else
-														// Записываем ошибку в лог
-														log::print("UDP server parameters were not committed for node with ID=%u", log::flag_t::WARNING, uid);
-													#endif
-												}
-											}
-										// Если установка порта и адреса удалённого сервера для подключения не выполнена
-										} else {
-											// Если функция обратного вызова не установлена
-											if(!this->_callback.is("error")){
-												/**
-												 * Если включён режим отладки
-												 */
-												#if defined(DEBUG_MODE)
-													// Записываем ошибку в лог
-													log::debug("Port and address of the UDP server were not set correctly for node with ID=%u", __PRETTY_FUNCTION__, {pid, data, size}, log::flag_t::WARNING, uid);
-												/**
-												 * Если режим отладки не включён
-												 */
-												#else
-													// Записываем ошибку в лог
-													log::print("Port and address of the UDP server were not set correctly for node with ID=%u", log::flag_t::WARNING, uid);
-												#endif
-											}
-										}
-									// Если установка опций события не выполнена
-									} else {
-										// Если функция обратного вызова не установлена
-										if(!this->_callback.is("error")){
-											/**
-											 * Если включён режим отладки
-											 */
-											#if defined(DEBUG_MODE)
-												// Записываем ошибку в лог
-												log::debug("Failed to configure UDP server events settings for node with ID=%u", __PRETTY_FUNCTION__, {pid, data, size}, log::flag_t::WARNING, uid);
-											/**
-											 * Если режим отладки не включён
-											 */
-											#else
-												// Записываем ошибку в лог
-												log::print("Failed to configure UDP server events settings for node with ID=%u", log::flag_t::WARNING, uid);
-											#endif
-										}
-									}
-									// Удаляем UDP сервер, если его создание не выполнено
-									this->_unit->server.destroy(uid);
-									// Удаляем событие UDP сервера из списка событий
-									::__awh_udp_event_remove__(this->_udp.events, this->_udp.eventSet, uid);
-								} break;
-							}
-						}
-					}
-				} break;
-				// Если сообщение является внешним сообщением для обработки данных от клиента
-				case static_cast <uint8_t> (cluster_message_t::EXTERNAL):
-					// Выполняем функцию обратного вызова
-					this->_callback.call <void (const pid_t, const uint8_t *, const size_t)> ("cluster_message", pid, data + length, size - length);
-				break;
-			}
-		/**
-		 * Если возникает ошибка
-		 */
-		} catch(const exception & error) {
-			/**
-			 * Если включён режим отладки
-			 */
-			#if defined(DEBUG_MODE)
-				// Записываем ошибку в лог
-				log::debug("%s", __PRETTY_FUNCTION__, {pid, data, size}, log::flag_t::CRITICAL, error.what());
-			/**
-			 * Если режим отладки не включён
-			 */
-			#else
-				// Записываем ошибку в лог
-				log::print("%s", log::flag_t::CRITICAL, error.what());
-			#endif
-		}
-	}
-}
-/**
- * @brief Метод обработки событий подключения клиента к удалённому серверу
- *
- * @param eid идентификатор клиента
- * @param ok  результат подключения
- *
- */
-void awh::server::Socks5::connectClient(const event::id_t eid, const bool ok) noexcept {
-	// Если DNS-резолвер находится в рабочем состоянии или сервер находится в рабочем состоянии
-	if(this->_dns.client != nullptr ? this->_dns.client->working() : (this->_unit != nullptr ? this->_unit->server.working() : false)){
-		/**
-		 * Выполняем отлов ошибок
-		 */
-		try {
-			// Ищем идентификатор клиента в списке сопоставления идентификаторов клиентов с пирами которым они принадлежат
-			auto i = this->_clients.find(eid);
-			// Если идентификатор клиента найден в списке
-			if(i != this->_clients.end()){
-				// Ищем идентификатор пира в списке сопоставления идентификаторов пиров с удалёнными клиентами
-				auto j = this->_peers.find(i->second);
-				// Если идентификатор пира найден в списке
-				if(j != this->_peers.end()){
-					// Если подключение к удалённому серверу не выполнено
-					if(!ok){
-						// Устанавливаем статус недоступности хоста
-						j->second.ctx.status = proto::socks5_t::status_t::UNAVHOST;
-						// Создаём объект параметров подключения для ответа об ошибке
-						j->second.ctx.host = make_unique <net::attr_net_t> ();
-						// Устанавливаем тип адреса как IPv4
-						j->second.ctx.host->type = net::type_t::IPV4;
-						// Создаём новый объект адреса IPv4 для ответа с адресом 0.0.0.0
-						awh_cast <net::attr_net_t *> (j->second.ctx.host.get())->ip = make_unique <net::addr_net_ipv4_t> ();
-						// Отправляем ответ прокси-клиенту и закрываем пира
-						this->sendReply(i->second, j->second.ctx, true);
-						// Если исходящий клиент был создан
-						if(j->second.eid != 0){
-							// Удаляем исходящего клиента
-							this->_client.destroy(j->second.eid);
-							// Обнуляем идентификатор исходящего клиента
-							j->second.eid = 0;
-						}
-						// Удаляем связь между клиентом и пиром
-						this->_clients.erase(i);
-						// Выходим из функции
-						return;
-					}
-					// Устанавливаем статус успешного выполнения команды
-					j->second.ctx.status = proto::socks5_t::status_t::SUCCESS;
-					// Размер буфера данных
-					size_t size = 0;
-					// Буфер данных ответа
-					uint8_t * buffer = nullptr;
-					// Создаём объект параметров подключения для хоста сервера
-					j->second.ctx.host = make_unique <net::attr_net_t> ();
-					/**
-					 * Определяем семейство адресов для хоста сервера
-					 */
-					switch(static_cast <uint8_t> (this->_client.family(eid))){
-						// Если семейство адресов соответствует IPv4
-						case static_cast <uint8_t> (event::family_t::IPV4): {
-							// Устанавливаем тип адреса как IPv4
-							j->second.ctx.host->type = net::type_t::IPV4;
-							// Устанавливаем IP-адрес хоста сервера
-							this->_unit->server.getAddress(this->_id.eid, event::address_t::IPV4, awh_cast <net::attr_net_t *> (j->second.ctx.host.get())->ip);
-						} break;
-						// Если семейство адресов соответствует IPv6
-						case static_cast <uint8_t> (event::family_t::IPV6): {
-							// Устанавливаем тип адреса как IPv6
-							j->second.ctx.host->type = net::type_t::IPV6;
-							// Создаём новый объект адреса клиента IPv6
-							awh_cast <net::attr_net_t *> (j->second.ctx.host.get())->ip = make_unique <net::addr_net_ipv6_t> ();
-							// Устанавливаем IP-адрес хоста сервера
-							this->_unit->server.getAddress(this->_id.eid, event::address_t::IPV6, awh_cast <net::attr_net_t *> (j->second.ctx.host.get())->ip);
-						} break;
-					}
-					// Устанавливаем порт хоста сервера
-					awh_cast <net::attr_net_t *> (j->second.ctx.host.get())->port = this->_client.getSourcePort(eid);
-					// Если извлечение буфера данных ответа выполнено успешно
-					if(this->_socks5.buffer(&buffer, size, j->second.ctx)){
-						// Если отправка ответа прокси-клиенту не выполнена
-						if(this->_unit->server.send(i->second, buffer, size) != size){
-							// Если функция обратного вызова не установлена
-							if(!this->_callback.is("error")){
-								/**
-								 * Если включён режим отладки
-								 */
-								#if defined(DEBUG_MODE)
-									// Записываем ошибку в лог
-									log::debug("Failed to send data to client", __PRETTY_FUNCTION__, {eid, ok}, log::flag_t::WARNING);
-								/**
-								 * Если режим отладки не включён
-								 */
-								#else
-									// Записываем ошибку в лог
-									log::print("Failed to send data to client", log::flag_t::WARNING);
-								#endif
-							}
-							// Удаляем подключённого пира
-							this->_unit->server.destroy(i->second);
-						// Если отправка ответа прокси-клиенту выполнена успешно
-						} else {
-							// Если статус ответа от прокси-сервера соответствует успешному выполнению команды
-							if(j->second.ctx.status == proto::socks5_t::status_t::SUCCESS){
-								// Выполняем объединение событий пира и принадлежащего ему клиента
-								if(!this->_unit->server.splice(i->second, j->second.eid) || !this->_unit->server.splice(j->second.eid, i->second)){
-									// Если функция обратного вызова не установлена
-									if(!this->_callback.is("error")){
-										/**
-										 * Если включён режим отладки
-										 */
-										#if defined(DEBUG_MODE)
-											// Записываем ошибку в лог
-											log::debug("Creating client for peer ID=%u is failed", __PRETTY_FUNCTION__, {eid, ok}, log::flag_t::WARNING, i->second);
-										/**
-										 * Если режим отладки не включён
-										 */
-										#else
-											// Записываем ошибку в лог
-											log::print("Creating client for peer ID=%u is failed", log::flag_t::WARNING, i->second);
-										#endif
-									}
-									// Выполняем поиск пира, которому принадлежит идентификатор
-									auto j = this->_peers.find(i->second);
-									// Если пир для этого идентификатора найден
-									if(j != this->_peers.end())
-										// Удаляем подключённого пира
-										this->_unit->server.destroy(i->second);
-								// Если объединение событий пира и принадлежащего ему клиента выполнено успешно
-								} else {
-									// Устанавливаем статус успешного выполнения команды
-									j->second.ctx.state = proto::socks5_t::state_t::COMPLETED;
-									// Очищаем буфер накопления SOCKS5-кадров
-									j->second.rx.clear();
-									// Выполняем функцию обратного вызова
-									this->_callback.call <void (const event::id_t, const event::id_t, const bool)> ("connect", static_cast <event::id_t> (this->_id.eid), i->second, true);
-								}
-							// Если статус ответа от прокси-сервера как запрещённый, так и не поддерживаемый
-							} else j->second.ctx.state = proto::socks5_t::state_t::BROKEN;
-						}
-					}
-				}
-			}
-		/**
-		 * Если возникает ошибка
-		 */
-		} catch(const exception & error) {
-			/**
-			 * Если включён режим отладки
-			 */
-			#if defined(DEBUG_MODE)
-				// Записываем ошибку в лог
-				log::debug("%s", __PRETTY_FUNCTION__, {eid, ok}, log::flag_t::CRITICAL, error.what());
-			/**
-			 * Если режим отладки не включён
-			 */
-			#else
-				// Записываем ошибку в лог
-				log::print("%s", log::flag_t::CRITICAL, error.what());
-			#endif
-		}
-	}
-}
-/**
- * @brief Метод обработки событий изменения состояния клиента
+ * @brief Метод разбора октетов подключённого клиента
  *
  * @param eid    идентификатор события клиента
- * @param status новый статус события
+ * @param buffer буфер полученных данных
+ * @param size   размер полученных данных
  *
  */
-void awh::server::Socks5::statusClient(const event::id_t eid, const event::status_t status) noexcept {
-	// Ищем идентификатор клиента в списке сопоставления идентификаторов клиентов с пирами которым они принадлежат
-	auto i = this->_clients.find(eid);
-	// Если идентификатор клиента найден в списке
-	if(i != this->_clients.end()){
-		// Извлекаем идентификатор пира, которому принадлежит клиент
-		const event::id_t eid = i->second;
-		/**
-		 * Обрабатываем статус события
-		 */
-		switch(static_cast <uint8_t> (status)){
-			// Если статус уничтожения
-			case static_cast <uint8_t> (event::status_t::DESTROYED):
-				// Удаляем подключённого пира
-				this->_unit->server.destroy(eid);
-			break;
-		}
-		// Выполняем функцию обратного вызова
-		this->_callback.call <void (const event::id_t, const event::status_t, void *)> ("state", eid, status, nullptr);
-	}
-}
-/**
- * @brief Метод обработки событий получения данных клиентом
- *
- * @param eid    идентификатор клиента
- * @param buffer буфер данных клиента
- * @param size   размер данных клиента
- *
- */
-void awh::server::Socks5::readClient(const event::id_t eid, const uint8_t * buffer, const size_t size) noexcept {
-	// Ищем идентификатор клиента в списке сопоставления идентификаторов клиентов с пирами которым они принадлежат
-	auto i = this->_clients.find(eid);
-	// Если идентификатор клиента найден в списке
-	if(i != this->_clients.end()){
-		// Контекст UDP-заголовка для формирования ответа
-		proto::socks5_t::udp_head_t udp{};
-		// Если хост для ответа на запрос клиента не инициализирован, или если тип адреса хоста для ответа на запрос клиента соответствует FQDN
-		if((udp.host == nullptr) || (udp.host->type == net::type_t::FQDN))
-			// Выполняем инициализацию объекта хоста
-			udp.host = make_unique <net::attr_net_t> ();
-		/**
-		 * Определяем тип адреса хоста для подключения
-		 */
-		switch(static_cast <uint8_t> (this->_unit->server.family(eid))){
-			// Если тип адреса соответствует IPv4
-			case static_cast <uint8_t> (event::family_t::IPV4):
-				// Устанавливаем тип параметров подключения для идентификатора события клиента
-				udp.host->type = net::type_t::IPV4;
-			break;
-			// Если тип адреса соответствует IPv6
-			case static_cast <uint8_t> (event::family_t::IPV6): {
-				// Если тип адреса хоста для ответа на запрос клиента не соответствует IPv6
-				if(udp.host->type != net::type_t::IPV6)
-					// Создаём новый объект адреса клиента IPv6
-					awh_cast <net::attr_net_t *> (udp.host.get())->ip = make_unique <net::addr_net_ipv6_t> ();
-				// Устанавливаем тип параметров подключения для идентификатора события клиента
-				udp.host->type = net::type_t::IPV6;
-			} break;
-		}
-		// Устанавливаем порт подключённого клиента для идентификатора события клиента
-		awh_cast <net::attr_net_t *> (udp.host.get())->port = this->_client.getTargetPort(eid);
-		// Извлекаем IP-адрес клиента для идентификатора события клиента
-		this->_client.getTarget(eid, awh_cast <net::attr_net_t *> (udp.host.get())->ip);
-		// Размер буфера данных
-		size_t length = 0;
-		// Буфер данных запроса
-		uint8_t * data = nullptr;
-		// Если извлечение буфера данных запроса выполнено успешно
-		if(this->_socks5.buffer(&data, length, udp)){
-			/**
-			 * Определяем тип данных сесии клиента, работающего через прокси
-			 */
-			switch(static_cast <uint8_t> (udp.host->type)){
-				// Если тип данных соответствует IPv4
-				case static_cast <uint8_t> (net::type_t::IPV4):
-					// Устанавливаем размер буфера полезной нагрузки для отправки
-					::__awh_size__ = ::min(size + length, static_cast <size_t> (AWH_MTU_UDP_IPV4_PAYLOAD_SIZE));
-				break;
-				// Если тип данных соответствует IPv6
-				case static_cast <uint8_t> (net::type_t::IPV6):
-					// Устанавливаем размер буфера полезной нагрузки для отправки
-					::__awh_size__ = ::min(size + length, static_cast <size_t> (AWH_MTU_UDP_IPV6_PAYLOAD_SIZE));
-				break;
-			}
-			// Если размер буфера полезной нагрузки достаточно для отправки всех данных
-			if(::__awh_size__ == (size + length)){
-				// Копируем данные запроса в буфер полезной нагрузки
-				::memcpy(&::__awh_buffer__[0], data, length);
-				// Добавляем к буферу данных для отправки полезную нагрузку
-				::memcpy(&::__awh_buffer__[length], buffer, size);
-				// Выполняем отправку данных серверу
-				this->_unit->server.send(i->second, ::__awh_buffer__, ::__awh_size__);
-			// Если размер буфера полезной нагрузки недостаточно для отправки всех данных
-			} else {
-				/**
-				 * Если включён режим отладки
-				 */
-				#if defined(DEBUG_MODE)
-					// Записываем ошибку в лог
-					log::debug("Message sent by the UDP is too large for the configured MTU values of %zu bytes", __PRETTY_FUNCTION__, {eid, buffer, size}, log::flag_t::WARNING, ::__awh_size__);
-				/**
-				 * Если режим отладки не включён
-				 */
-				#else
-					// Записываем ошибку в лог
-					log::print("Message sent by the UDP is too large for the configured MTU values of %zu bytes", log::flag_t::WARNING, ::__awh_size__);
-				#endif
-			}
-		// Если извлечение буфера данных запроса не выполнено
-		} else {
-			/**
-			 * Если включён режим отладки
-			 */
-			#if defined(DEBUG_MODE)
-				// Записываем ошибку в лог
-				log::debug("Failed to generate buffer for UDP packet", __PRETTY_FUNCTION__, {eid, buffer, size}, log::flag_t::WARNING);
-			/**
-			 * Если режим отладки не включён
-			 */
-			#else
-				// Записываем ошибку в лог
-				log::print("Failed to generate buffer for UDP packet", log::flag_t::WARNING);
-			#endif
-		}
-	}
-}
-/**
- * @brief Метод получения события ошибок
- *
- * @param eid     идентификатор события
- * @param error   код ошибки
- * @param message сообщение об ошибке
- *
- */
-void awh::server::Socks5::errorClient(const event::id_t eid, const event::error_t error, const string & message) noexcept {
-	// Выполняем получение идентификатора функции обратного вызова
-	const callback_t::id_t fid = this->_callback.id("error");
-	// Если функция обратного вызова установлена
-	if(this->_callback.is(fid)){
-		// Ищем идентификатор клиента в списке сопоставления идентификаторов клиентов с пирами которым они принадлежат
-		auto i = this->_clients.find(eid);
-		// Если идентификатор клиента найден в списке
-		if(i != this->_clients.end())
-			// Выполняем функцию обратного вызова
-			this->_callback.call <void (const event::id_t, const event::error_t, const string &, void *)> (fid, i->second, error, message, nullptr);
-	}
-}
-/**
- * @brief Метод обработки событий истечения таймаута клиента
- *
- * @param eid    идентификатор клиента
- * @param action тип действия для истекшего таймаута
- * @param delay  задержка таймаута в миллисекундах
- * @return       нужно ли завершить клиента после истечения таймаута
- *
- */
-bool awh::server::Socks5::timeoutClient(const event::id_t eid, const event::action_t action, const uint32_t delay) noexcept {
-	// Если DNS-резолвер находится в рабочем состоянии или сервер находится в рабочем состоянии
-	if(this->_dns.client != nullptr ? this->_dns.client->working() : (this->_unit != nullptr ? this->_unit->server.working() : false)){
-		// Выполняем получение идентификатора функции обратного вызова
-		const callback_t::id_t fid = this->_callback.id("timeout");
-		// Если функция обратного вызова установлена
-		if(this->_callback.is(fid)){
-			// Ищем идентификатор клиента в списке сопоставления идентификаторов клиентов с пирами которым они принадлежат
-			auto i = this->_clients.find(eid);
-			// Если идентификатор клиента найден в списке
-			if(i != this->_clients.end())
-				// Выполняем функцию обратного вызова
-				return this->_callback.call <bool (const event::id_t, const event::action_t, const uint32_t, void *)> (fid, i->second, action, delay, nullptr);
-		}
-	}
-	// Возвращаем значение, указывающее на то, что клиента нужно завершить после истечения таймаута
-	return true;
-}
-/**
- * @brief Метод обработки события разрешения подключения
- *
- * @param eid идентификатор сервера
- * @param cid идентификатор клиента
- *
- */
-void awh::server::Socks5::accept(const event::id_t eid, const event::id_t cid) noexcept {
-	/**
-	 * Выполняем отлов ошибок
-	 */
-	try {
-		// Если DNS-резолвер находится в рабочем состоянии или сервер находится в рабочем состоянии
-		if(this->_dns.client != nullptr ? this->_dns.client->working() : (this->_unit != nullptr ? this->_unit->server.working() : false)){
-			// Если идентификатор сервера соответствует идентификатору socks5-сервера
-			if(eid == this->_id.eid){
-				// Добавляем пира в список активных пиров
-				auto ret = this->_peers.emplace(cid, peer_t{});
-				// Если пир был добавлен успешно
-				if(ret.second){
-					// Устанавливаем опции события
-					if(this->_unit->server.setOptions(cid, event::options::NO_SIGILL | event::options::NO_SIGPIPE | event::options::REUSE_ADDR | event::options::REUSE_PORT | event::options::NO_IO_BLOCK | event::options::CLOSE_ON_EXEC | event::options::TCP_NO_DELAY)){
-						// Размер буфера данных
-						size_t size = 0;
-						// Буфер данных запроса
-						uint8_t * buffer = nullptr;
-						// Если извлечение буфера данных запроса выполнено успешно
-						if(this->_socks5.buffer(&buffer, size, ret.first->second.ctx)){
-							// Если отправка запроса на прокси-сервер не выполнена
-							if(this->_unit->server.send(cid, buffer, size) != size){
-								// Если функция обратного вызова не установлена
-								if(!this->_callback.is("error")){
-									/**
-									 * Если включён режим отладки
-									 */
-									#if defined(DEBUG_MODE)
-										// Записываем ошибку в лог
-										log::debug("Failed to send data to remote server", __PRETTY_FUNCTION__, {eid, cid}, log::flag_t::WARNING);
-									/**
-									 * Если режим отладки не включён
-									 */
-									#else
-										// Записываем ошибку в лог
-										log::print("Failed to send data to remote server", log::flag_t::WARNING);
-									#endif
-								}
-							}
-						}
-					}
-				}
-			// Если идентификатор сервера соответствует идентификатору одного из поддерживаемых UDP-серверов
-			} else if(::__awh_udp_event_has__(this->_udp.eventSet, eid)) {
-				// Создаём объект параметров подключения для идентификатора события клиента
-				unique_ptr <net::attr_t> attr = make_unique <net::attr_net_t> ();
-				/**
-				 * Определяем тип адреса хоста для подключения
-				 */
-				switch(static_cast <uint8_t> (this->_unit->server.family(cid))){
-					// Если тип адреса соответствует IPv4
-					case static_cast <uint8_t> (event::family_t::IPV4): {
-						// Устанавливаем тип параметров подключения для идентификатора события клиента
-						attr->type = net::type_t::IPV4;
-						// Извлекаем IP-адрес клиента для идентификатора события клиента
-						this->_unit->server.getAddress(cid, event::address_t::IPV4, awh_cast <net::attr_net_t *> (attr.get())->ip);
-					} break;
-					// Если тип адреса соответствует IPv6
-					case static_cast <uint8_t> (event::family_t::IPV6): {
-						// Устанавливаем тип параметров подключения для идентификатора события клиента
-						attr->type = net::type_t::IPV6;
-						// Извлекаем IP-адрес клиента для идентификатора события клиента
-						this->_unit->server.getAddress(cid, event::address_t::IPV6, awh_cast <net::attr_net_t *> (attr.get())->ip);
-					} break;
-				}
-				// Устанавливаем порт подключённого клиента для идентификатора события клиента
-				awh_cast <net::attr_net_t *> (attr.get())->port = this->_unit->server.getPort(cid);
-				// Создаём идентификатор конечной точки для идентификатора события клиента
-				const origin_t endpoint = origin_t().from(attr.get());
-				// Выполняем поиск идентификатора конечной точки в списке активных сессий
-				auto i = this->_sessions.find(endpoint);
-				// Если точное совпадение не найдено, ищем сессию с нулевым портом (DST.PORT=0 по RFC 1928 §6)
-				if(i == this->_sessions.end()){
-					// Обнуляем порт конечной точки для поиска сессии, принимающей любой порт адреса клиента
-					awh_cast <net::attr_net_t *> (attr.get())->port = 0;
-					// Создаём идентификатор конечной точки с нулевым портом
-					const origin_t wildcard = origin_t().from(attr.get());
-					// Ищем сессию с нулевым портом в списке активных сессий
-					i = this->_sessions.find(wildcard);
-				}
-				// Если идентификатор конечной точки найден в списке активных сессий
-				if(i != this->_sessions.end()){
-					// Запоминаем идентификатор пира для идентификатора события клиента
-					i->second.second = cid;
-					// Сопоставляем идентификатор события клиента с идентификатором конечной точки
-					this->_mapping.emplace(i->second.first, i->first);
-				// Если идентификатор конечной точки не найден в списке активных сессий
-				} else {
-					/**
-					 * Если включён режим отладки
-					 */
-					#if defined(DEBUG_MODE)
-						// Записываем ошибку в лог
-						log::debug("Attempt to illegally connect to a UDP server for node with ID=%u", __PRETTY_FUNCTION__, {eid, cid}, log::flag_t::WARNING, eid);
-					/**
-					 * Если режим отладки не включён
-					 */
-					#else
-						// Записываем ошибку в лог
-						log::print("Attempt to illegally connect to a UDP server for node with ID=%u", log::flag_t::WARNING, eid);
-					#endif
-					// Удаляем подключённого пира
-					this->_unit->server.destroy(cid);
-					// Выходим из функции
-					return;
-				}
-				// Добавляем пира в список активных пиров
-				auto ret = this->_peers.emplace(cid, peer_t{});
-				// Если пир был добавлен успешно
-				if(ret.second){
-					// Устанавливаем статус успешного выполнения команды
-					ret.first->second.ctx.state = proto::socks5_t::state_t::COMPLETED;
-					// Выполняем функцию обратного вызова
-					this->_callback.call <void (const event::id_t, const event::id_t)> ("accept", eid, cid);
-				}
-			}
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {eid, cid}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-}
-/**
- * @brief Метод обработки событий изменения состояния сервера
- *
- * @param eid    идентификатор клиента
- * @param status новый статус сервера
- * @param ctx    промежуточный контекст для передачи в функцию обратного вызова
- *
- */
-void awh::server::Socks5::state(const event::id_t eid, const event::status_t status, void * ctx) noexcept {
-	/**
-	 * Выполняем отлов ошибок
-	 */
-	try {
-		// Если DNS-резолвер находится в рабочем состоянии или сервер находится в рабочем состоянии
-		if(this->_dns.client != nullptr ? this->_dns.client->working() : (this->_unit != nullptr ? this->_unit->server.working() : false)){
-			// Выполняем функцию обратного вызова
-			this->_callback.call <void (const event::id_t, const event::status_t, void *)> ("state", eid, status, ctx);
-			// Если статус сервера изменился на "уничтожен"
-			if(status == event::status_t::DESTROYED){
-				// Если производится завершение работы текущего сервера или одного из поддерживаемых UDP-серверов
-				if(eid == this->_id.eid)
-					// Обнуляем идентификатор сервера
-					this->_id.eid = 0;
-				// Если производится завершение работы клиента подключенного к одному из серверов
-				else {
-					// Выполняем поиск пира, которому принадлежит идентификатор
-					auto i = this->_peers.find(eid);
-					// Если пир для этого идентификатора найден
-					if(i != this->_peers.end()){
-						// Выполняем поиск идентификатора клиента принадлежащего этому пиру
-						auto j = this->_clients.find(i->second.eid);
-						// Если идентификатор клиента найден в списке
-						if(j != this->_clients.end()){
-							// Удаляем подключённого клиента
-							this->_client.destroy(j->first);
-							// Удаляем клиента из списка активных клиентов
-							this->_clients.erase(j);
-						}
-						// Удаляем пира из списка активных пиров
-						this->_peers.erase(i);
-					}
-					/**
-					 * Если завершён UDP data-пир, сбрасываем ссылку в активной сессии
-					 */
-					for(auto s = this->_sessions.begin(); s != this->_sessions.end(); ++s){
-						// Если идентификатор завершённого пира соответствует data-пиру сессии
-						if(s->second.second == eid){
-							// Сбрасываем идентификатор data-пира, control-соединение остаётся активным
-							s->second.second = 0;
-							// Выходим из цикла
-							break;
-						}
-					}
-					// Выполняем поиск идентификатора пира, для удаления принадлежащих ему UDP-сессий
-					auto j = this->_mapping.find(eid);
-					// Если идентификатор пира найден в списке
-					if(j != this->_mapping.end()){
-						// Выполняем поиск идентификатора пира в списке активных сессий
-						auto i = this->_sessions.find(j->second);
-						// Если идентификатор пира найден в списке активных сессий
-						if(i != this->_sessions.end()){
-							// Выполняем поиск пира, которому принадлежит идентификатор
-							auto j = this->_peers.find(i->second.second);
-							// Если пир для этого идентификатора найден
-							if(j != this->_peers.end()){
-								// Выполняем поиск идентификатора клиента принадлежащего этому пиру
-								auto k = this->_clients.find(j->second.eid);
-								// Если идентификатор клиента найден в списке
-								if(k != this->_clients.end()){
-									// Выполняем поиск кэша для идентификатора пира
-									auto l = ::__awh_cache__.find(k->first);
-									// Если кэш для этого идентификатора найден
-									if(l != ::__awh_cache__.end())
-										// Удаляем кэш для идентификатора пира
-										::__awh_cache__.erase(l);
-									// Удаляем подключённого клиента
-									this->_client.destroy(k->first);
-									// Удаляем клиента из списка активных клиентов
-									this->_clients.erase(k);
-								}
-								// Выполняем поиск идентификатора резолвера, с которым связан этот пир
-								auto m = this->_resolves.find(j->second.did);
-								// Если идентификатор резолвера найден в списке
-								if(m != this->_resolves.end())
-									// Удаляем резолвер из списка активных резолверов
-									this->_resolves.erase(m);
-								// Удаляем пира из списка активных пиров
-								this->_peers.erase(j);
-							}
-							// Запоминаем идентификатор пира для идентификатора события клиента
-							const event::id_t eid = i->second.second;
-							// Удаляем подключённого пира
-							this->_unit->server.destroy(eid);
-							// Удаляем сессию из списка активных сессий
-							this->_sessions.erase(i);
-						}
-						// Удаляем всю UDP-сессию, принадлежащую этому пиру
-						this->_mapping.erase(j);
-					}
-				}
-			}
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {eid, static_cast <uint16_t> (status)}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-}
-/**
- * @brief Метод обработки событий получения данных сервером
- *
- * @param eid    идентификатор клиента
- * @param buffer буфер данных сервера
- * @param size   размер данных сервера
- * @param ctx    промежуточный контекст для передачи в функцию обратного вызова
- *
- */
-void awh::server::Socks5::read(const event::id_t eid, const uint8_t * buffer, const size_t size, [[maybe_unused]] void * ctx) noexcept {
+void awh::server::Socks5::parse(const event::id_t eid, const uint8_t * buffer, const size_t size) noexcept {
 	// Если DNS-резолвер находится в рабочем состоянии или сервер находится в рабочем состоянии
 	if(this->_dns.client != nullptr ? this->_dns.client->working() : (this->_unit != nullptr ? this->_unit->server.working() : false)){
 		/**
@@ -2941,7 +1493,7 @@ void awh::server::Socks5::read(const event::id_t eid, const uint8_t * buffer, co
 									// Если извлечение буфера данных ответа выполнено успешно
 									if(this->_socks5.buffer(&buffer, size, i->second.ctx)){
 										// Если отправка ответа прокси-клиенту не выполнена
-										if(this->_unit->server.send(eid, buffer, size) != size){
+										if(this->sendClient(eid, buffer, size) != size){
 											// Если функция обратного вызова не установлена
 											if(!this->_callback.is("error")){
 												/**
@@ -2986,7 +1538,7 @@ void awh::server::Socks5::read(const event::id_t eid, const uint8_t * buffer, co
 									// Если извлечение буфера данных ответа выполнено успешно
 									if(this->_socks5.buffer(&buffer, size, i->second.ctx)){
 										// Если отправка ответа прокси-клиенту не выполнена
-										if(this->_unit->server.send(eid, buffer, size) != size){
+										if(this->sendClient(eid, buffer, size) != size){
 											// Если функция обратного вызова не установлена
 											if(!this->_callback.is("error")){
 												/**
@@ -3053,6 +1605,1525 @@ void awh::server::Socks5::read(const event::id_t eid, const uint8_t * buffer, co
 			#endif
 		}
 	}
+}
+/**
+ * @brief Метод отправки октетов подключённому клиенту
+ *
+ * @param eid    идентификатор события клиента
+ * @param buffer буфер отправляемых данных
+ * @param size   размер отправляемых данных
+ * @return       количество принятых к отправке октетов
+ *
+ */
+size_t awh::server::Socks5::sendClient(const event::id_t eid, const void * buffer, const size_t size) noexcept {
+	// Если юнит сервера отсутствует — отправлять нечем
+	if(this->_unit == nullptr)
+		// Возвращаем значение по умолчанию
+		return 0;
+	// Ассоциация SCTP SOCK_SEQPACKET принимает октеты записью потока сессии клиента
+	if((this->_unit->server.protocol(eid) == event::protocol_t::SCTP) && (this->_unit->server.type(eid) == event::type_t::SEQPACKET)){
+		// Пустые записи на транспорте SCTP не отправляются
+		if(size == 0)
+			// Возвращаем значение по умолчанию
+			return 0;
+		// Номер потока сессии клиента
+		uint64_t sid = 0;
+		// Ищем пира, которому принадлежит событие клиента
+		auto peer = this->_peers.find(eid);
+		// Если пир найден — берём номер потока его сессии
+		if(peer != this->_peers.end())
+			// Запоминаем номер потока сессии клиента
+			sid = peer->second.sid;
+		// Отправляем запись потоком ассоциации
+		return this->server_t::send(eid, sid, buffer, size, true);
+	}
+	// Отправляем октеты потоковому транспорту
+	return this->_unit->server.send(eid, buffer, size);
+}
+/**
+ * @brief Метод отправки SOCKS5-ответа прокси-клиенту
+ *
+ * @param eid      идентификатор пира
+ * @param ctx      контекст протокола SOCKS5
+ * @param dropPeer закрыть пира после ответа об ошибке
+ * @return         результат отправки ответа
+ *
+ */
+bool awh::server::Socks5::sendReply(const event::id_t eid, proto::socks5_t::ctx_t & ctx, const bool dropPeer) noexcept {
+	// Размер буфера данных
+	size_t size = 0;
+	// Буфер данных ответа
+	uint8_t * buffer = nullptr;
+	// Если извлечение буфера данных ответа не выполнено
+	if(!this->_socks5.buffer(&buffer, size, ctx)){
+		// Если требуется закрыть пира после ответа об ошибке
+		if(dropPeer)
+			// Удаляем подключённого пира
+			this->_unit->server.destroy(eid);
+		// Возвращаем отрицательный результат
+		return false;
+	}
+	// Если отправка ответа прокси-клиенту не выполнена
+	if(this->sendClient(eid, buffer, size) != size){
+		// Удаляем подключённого пира
+		this->_unit->server.destroy(eid);
+		// Возвращаем отрицательный результат
+		return false;
+	}
+	// Если статус ответа от прокси-сервера соответствует успешному выполнению команды
+	if(ctx.status == proto::socks5_t::status_t::SUCCESS)
+		// Устанавливаем статус успешного выполнения команды
+		ctx.state = proto::socks5_t::state_t::COMPLETED;
+	// Если статус ответа от прокси-сервера не соответствует успешному выполнению команды
+	else {
+		// Устанавливаем статус ошибки работы с прокси-сервером
+		ctx.state = proto::socks5_t::state_t::BROKEN;
+		// Если требуется закрыть пира после ответа об ошибке
+		if(dropPeer)
+			// Удаляем подключённого пира
+			this->_unit->server.destroy(eid);
+	}
+	// Возвращаем положительный результат
+	return true;
+}
+/**
+ * @brief Метод изменения статуса сервера
+ *
+ * @param index  индекс очереди запускаемого события
+ * @param status новый статус сервера
+ *
+ */
+void awh::server::Socks5::status(const uint8_t index, const event::status_t status) noexcept {
+	/**
+	 * Выполняем отлов ошибок
+	 */
+	try {
+		/**
+		 * Временное состояние сервера
+		 */
+		switch(index){
+			// Если мы получили статус события сервера
+			case 0: {
+				// Выполняем функцию обратного вызова
+				this->_callback.call <void (const event::status_t)> ("status", status);
+				// Если работа сервера запущена
+				if(status == event::status_t::LAUNCHED){
+					// Выполняем запуск работы сервера, если сервер не запущен
+					if(!this->_unit->server.launch(this->_id.eid)){
+						// Если функция обратного вызова не установлена
+						if(!this->_callback.is("error")){
+							/**
+							 * Если включён режим отладки
+							 */
+							#if defined(DEBUG_MODE)
+								// Записываем ошибку в лог
+								log::debug("This server ID=%u cannot be started", __PRETTY_FUNCTION__, {static_cast <uint16_t> (index), static_cast <uint16_t> (status)}, log::flag_t::WARNING, static_cast <event::id_t> (this->_id.eid));
+							/**
+							 * Если режим отладки не включён
+							 */
+							#else
+								// Записываем ошибку в лог
+								log::print("This server ID=%u cannot be started", log::flag_t::WARNING, this->_id.eid);
+							#endif
+						}
+					// Если сервер запущен удачно
+					} else {
+						/**
+						 * Определяем семейство адресов с которым работает сервер
+						 */
+						switch(static_cast <uint8_t> (this->_unit->server.family(this->_id.eid))){
+							// Если сервер работает с адресами IPv4
+							case static_cast <uint8_t> (event::family_t::IPV4):
+								// Выполняем функцию обратного вызова
+								this->_callback.call <void (const event::id_t, const string &, const uint16_t)> ("launch", static_cast <event::id_t> (this->_id.eid), this->_unit->server.getAddress(static_cast <event::id_t> (this->_id.eid), event::address_t::IPV4), this->_unit->server.getPort(static_cast <event::id_t> (this->_id.eid)));
+							break;
+							// Если сервер работает с адресами IPv6
+							case static_cast <uint8_t> (event::family_t::IPV6):
+								// Выполняем функцию обратного вызова
+								this->_callback.call <void (const event::id_t, const string &, const uint16_t)> ("launch", static_cast <event::id_t> (this->_id.eid), this->_unit->server.getAddress(static_cast <event::id_t> (this->_id.eid), event::address_t::IPV6), this->_unit->server.getPort(static_cast <event::id_t> (this->_id.eid)));
+							break;
+						}
+						/**
+						 * Определяем режим работы сервера
+						 */
+						switch(static_cast <uint8_t> (this->_unit->server.clusterMode())){
+							// Если сервер запущен в режиме кластера
+							case static_cast <uint8_t> (event::mode_t::ENABLED): {
+								// Если DNS-резолвер подключён
+								if(this->_dns.client != nullptr){
+									// Количество активных DNS-резолверов
+									uint16_t count = 0;
+									// Если количество активных DNS-резолверов для семейства адресов IPv4 больше нуля
+									if((count = this->_dns.client->resolvers(event::family_t::IPV4)) > 0)
+										// Выполняем инициализацию DNS-резолвера для текущего сервера
+										this->_dns.client->init(event::family_t::IPV4, count);
+									// Если количество активных DNS-резолверов для семейства адресов IPv6 больше нуля
+									if((count = this->_dns.client->resolvers(event::family_t::IPV6)) > 0)
+										// Выполняем инициализацию DNS-резолвера для текущего сервера
+										this->_dns.client->init(event::family_t::IPV6, count);
+								}
+							} break;
+							// Если сервер не запущен в режиме кластера
+							case static_cast <uint8_t> (event::mode_t::DISABLED): {
+								// Если порты для UDP серверов установлены корректно
+								if((this->_udp.begin > 0) && (this->_udp.begin < this->_udp.end)){
+									// Инициализируем пул портов для подключения к сети клиентов
+									::__awh_port_allocator__.init(this->_udp.begin, this->_udp.end);
+									// Если количество выделенных портов для UDP серверов больше нуля
+									if(this->_udp.count > 0){
+										/**
+										 * Определяем семейство адресов для запуска UDP сервера
+										 */
+										switch(static_cast <uint8_t> (this->_unit->server.family(this->_id.eid))){
+											// Если процесс работает с адресами IPv4
+											case static_cast <uint8_t> (event::family_t::IPV4): {
+												/**
+												 * Выполняем инициализацию указанного количества UDP серверов
+												 */
+												for(uint16_t i = 0; i < this->_udp.count; i++){
+													// Выделяем порт для UDP-сервера
+													auto port = ::__awh_port_allocator__.allocate();
+													// Если порт выделен успешно, отправляем его воркеру для запуска UDP сервера
+													if(port){
+														// Создаём UDP сервер для работы с клиентами
+														const event::id_t uid = this->_unit->server.issue(event::family_t::IPV4, event::type_t::DATAGRAM, event::protocol_t::UDP);
+														// Добавляем событие UDP сервера в множество событий
+														this->_udp.eventSet.insert(uid);
+														// Добавляем событие UDP сервера в список событий
+														this->_udp.events.push_back(uid);
+														// Устанавливаем опции события UDP сервера
+														if(this->_unit->server.setOptions(uid, event::options::NO_SIGILL | event::options::NO_SIGPIPE | event::options::REUSE_ADDR | event::options::NO_IO_BLOCK | event::options::CLOSE_ON_EXEC)){
+															// Устанавливаем порт и адрес для UDP сервера
+															if(this->_unit->server.setPort(uid, * port) && this->_unit->server.setAddress(uid, event::address_t::IPV4, this->_udp.address.get())){
+																// Выполняем фиксацию настроек события сервера
+																if(this->_unit->server.commit(uid)){
+																	// Выполняем запуск события
+																	if(!this->_unit->server.launch(uid)){
+																		// Если функция обратного вызова не установлена
+																		if(!this->_callback.is("error")){
+																			/**
+																			 * Если включён режим отладки
+																			 */
+																			#if defined(DEBUG_MODE)
+																				// Записываем ошибку в лог
+																				log::debug("Creating UDP server for peer ID=%u is failed", __PRETTY_FUNCTION__, {static_cast <uint16_t> (index), static_cast <uint16_t> (status)}, log::flag_t::WARNING, uid);
+																			/**
+																			 * Если режим отладки не включён
+																			 */
+																			#else
+																				// Записываем ошибку в лог
+																				log::print("Creating UDP server for peer ID=%u is failed", log::flag_t::WARNING, uid);
+																			#endif
+																		}
+																	// Если сервер удачно запущен
+																	} else {
+																		// Выполняем функцию обратного вызова
+																		this->_callback.call <void (const event::id_t, const string &, const uint16_t)> ("launch", uid, this->_unit->server.getAddress(uid, event::address_t::IPV4), this->_unit->server.getPort(uid));
+																		// Продолжаем цикл для запуска следующего UDP сервера
+																		continue;
+																	}
+																// Если фиксация настроек события сервера не выполнена
+																} else {
+																	// Если функция обратного вызова не установлена
+																	if(!this->_callback.is("error")){
+																		/**
+																		 * Если включён режим отладки
+																		 */
+																		#if defined(DEBUG_MODE)
+																			// Записываем ошибку в лог
+																			log::debug("UDP server parameters were not committed for node with ID=%u", __PRETTY_FUNCTION__, {static_cast <uint16_t> (index), static_cast <uint16_t> (status)}, log::flag_t::WARNING, uid);
+																		/**
+																		 * Если режим отладки не включён
+																		 */
+																		#else
+																			// Записываем ошибку в лог
+																			log::print("UDP server parameters were not committed for node with ID=%u", log::flag_t::WARNING, uid);
+																		#endif
+																	}
+																}
+															// Если установка порта и адреса удалённого сервера для подключения не выполнена
+															} else {
+																// Если функция обратного вызова не установлена
+																if(!this->_callback.is("error")){
+																	/**
+																	 * Если включён режим отладки
+																	 */
+																	#if defined(DEBUG_MODE)
+																		// Записываем ошибку в лог
+																		log::debug("Port and address of the UDP server were not set correctly for node with ID=%u", __PRETTY_FUNCTION__, {static_cast <uint16_t> (index), static_cast <uint16_t> (status)}, log::flag_t::WARNING, uid);
+																	/**
+																	 * Если режим отладки не включён
+																	 */
+																	#else
+																		// Записываем ошибку в лог
+																		log::print("Port and address of the UDP server were not set correctly for node with ID=%u", log::flag_t::WARNING, uid);
+																	#endif
+																}
+															}
+														// Если установка опций события не выполнена
+														} else {
+															// Если функция обратного вызова не установлена
+															if(!this->_callback.is("error")){
+																/**
+																 * Если включён режим отладки
+																 */
+																#if defined(DEBUG_MODE)
+																	// Записываем ошибку в лог
+																	log::debug("Failed to configure UDP server events settings for node with ID=%u", __PRETTY_FUNCTION__, {static_cast <uint16_t> (index), static_cast <uint16_t> (status)}, log::flag_t::WARNING, uid);
+																/**
+																 * Если режим отладки не включён
+																 */
+																#else
+																	// Записываем ошибку в лог
+																	log::print("Failed to configure UDP server events settings for node with ID=%u", log::flag_t::WARNING, uid);
+																#endif
+															}
+														}
+														// Удаляем UDP сервер, если его создание не выполнено
+														this->_unit->server.destroy(uid);
+														// Удаляем событие UDP сервера из списка событий
+														::__awh_udp_event_remove__(this->_udp.events, this->_udp.eventSet, uid);
+													// Если порт для UDP сервера не выделен, выходим из цикла, так как порты закончились
+													} else break;
+												}
+											} break;
+											// Если процесс работает с адресами IPv6
+											case static_cast <uint8_t> (event::family_t::IPV6): {
+												/**
+												 * Выполняем инициализацию указанного количества UDP серверов
+												 */
+												for(uint16_t i = 0; i < this->_udp.count; i++){
+													// Выделяем порт для UDP-сервера
+													auto port = ::__awh_port_allocator__.allocate();
+													// Если порт выделен успешно, отправляем его воркеру для запуска UDP сервера
+													if(port){
+														// Создаём UDP сервер для работы с клиентами
+														const event::id_t uid = this->_unit->server.issue(event::family_t::IPV6, event::type_t::DATAGRAM, event::protocol_t::UDP);
+														// Добавляем событие UDP сервера в множество событий
+														this->_udp.eventSet.insert(uid);
+														// Добавляем событие UDP сервера в список событий
+														this->_udp.events.push_back(uid);
+														// Устанавливаем опции события UDP сервера
+														if(this->_unit->server.setOptions(uid, event::options::NO_SIGILL | event::options::NO_SIGPIPE | event::options::REUSE_ADDR | event::options::NO_IO_BLOCK | event::options::CLOSE_ON_EXEC)){
+															// Устанавливаем порт и адрес для UDP сервера
+															if(this->_unit->server.setPort(uid, * port) && this->_unit->server.setAddress(uid, event::address_t::IPV6, "::")){
+																// Выполняем фиксацию настроек события сервера
+																if(this->_unit->server.commit(uid)){
+																	// Выполняем запуск события
+																	if(!this->_unit->server.launch(uid)){
+																		// Если функция обратного вызова не установлена
+																		if(!this->_callback.is("error")){
+																			/**
+																			 * Если включён режим отладки
+																			 */
+																			#if defined(DEBUG_MODE)
+																				// Записываем ошибку в лог
+																				log::debug("Creating UDP server for peer ID=%u is failed", __PRETTY_FUNCTION__, {static_cast <uint16_t> (index), static_cast <uint16_t> (status)}, log::flag_t::WARNING, uid);
+																			/**
+																			 * Если режим отладки не включён
+																			 */
+																			#else
+																				// Записываем ошибку в лог
+																				log::print("Creating UDP server for peer ID=%u is failed", log::flag_t::WARNING, uid);
+																			#endif
+																		}
+																	// Если сервер удачно запущен
+																	} else {
+																		// Выполняем функцию обратного вызова
+																		this->_callback.call <void (const event::id_t, const string &, const uint16_t)> ("launch", uid, this->_unit->server.getAddress(uid, event::address_t::IPV6), this->_unit->server.getPort(uid));
+																		// Продолжаем цикл для запуска следующего UDP сервера
+																		continue;
+																	}
+																// Если фиксация настроек события сервера не выполнена
+																} else {
+																	// Если функция обратного вызова не установлена
+																	if(!this->_callback.is("error")){
+																		/**
+																		 * Если включён режим отладки
+																		 */
+																		#if defined(DEBUG_MODE)
+																			// Записываем ошибку в лог
+																			log::debug("UDP server parameters were not committed for node with ID=%u", __PRETTY_FUNCTION__, {static_cast <uint16_t> (index), static_cast <uint16_t> (status)}, log::flag_t::WARNING, uid);
+																		/**
+																		 * Если режим отладки не включён
+																		 */
+																		#else
+																			// Записываем ошибку в лог
+																			log::print("UDP server parameters were not committed for node with ID=%u", log::flag_t::WARNING, uid);
+																		#endif
+																	}
+																}
+															// Если установка порта и адреса удалённого сервера для подключения не выполнена
+															} else {
+																// Если функция обратного вызова не установлена
+																if(!this->_callback.is("error")){
+																	/**
+																	 * Если включён режим отладки
+																	 */
+																	#if defined(DEBUG_MODE)
+																		// Записываем ошибку в лог
+																		log::debug("Port and address of the UDP server were not set correctly for node with ID=%u", __PRETTY_FUNCTION__, {static_cast <uint16_t> (index), static_cast <uint16_t> (status)}, log::flag_t::WARNING, uid);
+																	/**
+																	 * Если режим отладки не включён
+																	 */
+																	#else
+																		// Записываем ошибку в лог
+																		log::print("Port and address of the UDP server were not set correctly for node with ID=%u", log::flag_t::WARNING, uid);
+																	#endif
+																}
+															}
+														// Если установка опций события не выполнена
+														} else {
+															// Если функция обратного вызова не установлена
+															if(!this->_callback.is("error")){
+																/**
+																 * Если включён режим отладки
+																 */
+																#if defined(DEBUG_MODE)
+																	// Записываем ошибку в лог
+																	log::debug("Failed to configure UDP server events settings for node with ID=%u", __PRETTY_FUNCTION__, {static_cast <uint16_t> (index), static_cast <uint16_t> (status)}, log::flag_t::WARNING, uid);
+																/**
+																 * Если режим отладки не включён
+																 */
+																#else
+																	// Записываем ошибку в лог
+																	log::print("Failed to configure UDP server events settings for node with ID=%u", log::flag_t::WARNING, uid);
+																#endif
+															}
+														}
+														// Удаляем UDP сервер, если его создание не выполнено
+														this->_unit->server.destroy(uid);
+														// Удаляем событие UDP сервера из списка событий
+														::__awh_udp_event_remove__(this->_udp.events, this->_udp.eventSet, uid);
+													// Если порт для UDP сервера не выделен, выходим из цикла, так как порты закончились
+													} else break;
+												}
+											} break;
+										}
+									}
+								}
+							} break;
+						}
+					}
+				}
+			} break;
+			// Если мы получили статус события DNS-резолвера
+			case 1: {
+				/**
+				 * В зависимости от статуса события DNS-резолвера выполняем определённые действия
+				 */
+				switch(static_cast <uint8_t> (status)){
+					// Если событие DNS-резолвера запущено
+					case static_cast <uint8_t> (event::status_t::LAUNCHED): {
+						/**
+						 * Определяем принадлежит ли хост, к IP-адресу
+						 */
+						switch(static_cast <uint8_t> (this->_unit->addr.host(this->_host))){
+							// Для типа IPv4
+							case static_cast <uint8_t> (net_addr_t::type_t::IPV4): {
+								// Устанавливаем адрес хоста целевой текущей машины
+								if(this->_unit->server.setAddress(this->_id.eid, event::address_t::IPV4, this->_host)){
+									// Если событие сервера не запущено, запускаем его
+									if(awh_cast <unit::unit_t *> (&this->_unit->server)->status(this->_id.eid) == event::status_t::NONE){
+										// Выполняем фиксацию параметров сервера
+										if(this->_unit->server.commit(this->_id.eid)){
+											// Выполняем функцию обратного вызова
+											this->_callback.call <void (const event::id_t, const event::family_t, const string &, const string &)> ("ready", static_cast <event::id_t> (this->_id.eid), event::family_t::IPV4, this->_host, this->_unit->server.getAddress(static_cast <event::id_t> (this->_id.eid), event::address_t::IPV4));
+											// Запускаем сервер
+											this->_unit->server.start();
+										}
+									}
+									// Выходим из функции
+									return;
+								}
+							} break;
+							// Для типа IPv6
+							case static_cast <uint8_t> (net_addr_t::type_t::IPV6): {
+								// Устанавливаем адрес хоста целевой текущей машины
+								if(this->_unit->server.setAddress(this->_id.eid, event::address_t::IPV6, this->_host)){
+									// Если событие сервера не запущено, запускаем его
+									if(awh_cast <unit::unit_t *> (&this->_unit->server)->status(this->_id.eid) == event::status_t::NONE){
+										// Выполняем фиксацию параметров сервера
+										if(this->_unit->server.commit(this->_id.eid)){
+											// Выполняем функцию обратного вызова
+											this->_callback.call <void (const event::id_t, const event::family_t, const string &, const string &)> ("ready", static_cast <event::id_t> (this->_id.eid), event::family_t::IPV6, this->_host, this->_unit->server.getAddress(static_cast <event::id_t> (this->_id.eid), event::address_t::IPV6));
+											// Запускаем сервер
+											this->_unit->server.start();
+										}
+									}
+									// Выходим из функции
+									return;
+								}
+							} break;
+						}
+						// Выполняем резолвинг хоста текущего сервера
+						if(!this->_dns.client->resolve(this->_dns.id, this->_unit->server.family(this->_id.eid), this->_host, this->_dns.alive.load(std::memory_order_acquire))){
+							// Создаём текст ошибки резолвинга хоста текущего сервера
+							const string error = fmk::format("It was not possible to obtain an IP address for the host \"%s\"", this->_host.c_str());
+							// Если функция обратного вызова не установлена
+							if(!this->_callback.is("error")){
+								/**
+								 * Если включён режим отладки
+								 */
+								#if defined(DEBUG_MODE)
+									// Записываем ошибку в лог
+									log::debug("%s", __PRETTY_FUNCTION__, {static_cast <uint16_t> (index), static_cast <uint16_t> (status)}, log::flag_t::WARNING, error.c_str());
+								/**
+								 * Если режим отладки не включён
+								 */
+								#else
+									// Записываем ошибку в лог
+									log::print("%s", log::flag_t::WARNING, error.c_str());
+								#endif
+							// Выполняем функцию обратного вызова
+							} else this->_callback.call <void (const event::id_t, const event::error_t, const string &, void *)> ("error", static_cast <event::id_t> (this->_id.eid), event::error_t::NOT_FOUND, error, nullptr);
+						}
+					} break;
+					// Если событие DNS-резолвера остановлено
+					case static_cast <uint8_t> (event::status_t::DESTROYED):
+						// Останавливаем сервер
+						this->_unit->server.stop();
+					break;
+				}
+			} break;
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {static_cast <uint16_t> (index), static_cast <uint16_t> (status)}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+/**
+ * @brief Метод инициализации запуска или остановки кластера
+ *
+ * @param pid   идентификатор процесса
+ * @param event событие кластера
+ *
+ */
+void awh::server::Socks5::eventsCluster(const pid_t pid, const unit::cluster_t::event_t event) noexcept {
+	/**
+	 * Выполняем отлов ошибок
+	 */
+	try {
+		/**
+		 * Определяем полученное событие кластера
+		 */
+		switch(static_cast <uint8_t> (event)){
+			// Если событие представляет собой запуск процесса
+			case static_cast <uint8_t> (unit::cluster_t::event_t::START): {
+				// Если запущенный процесс является мастером кластера
+				if(this->_unit->server.clusterFamily() == ::unit::cluster_t::family_t::MASTER){
+					// Если порты для UDP серверов установлены корректно
+					if((this->_udp.begin > 0) && (this->_udp.begin < this->_udp.end)){
+						// Инициализируем пул портов для подключения к сети клиентов
+						::__awh_port_allocator__.init(this->_udp.begin, this->_udp.end);
+						// Если количество выделенных портов для UDP серверов больше нуля
+						if(this->_udp.count > 0){
+							// Получаем список идентификаторов всех воркеров в кластере
+							const auto & workers = this->_unit->server.clusterWorkers();
+							// Индекс для распределения UDP портов по воркерам
+							uint16_t index = 0;
+							// Устанавливаем размер флага для отправки данных
+							const size_t length = sizeof(cluster_message_t);
+							// Устанавливаем размер буфера полезной нагрузки для отправки
+							::__awh_size__ = (length + sizeof(uint16_t));
+							// Устанавливаем тип сообщения для отправки данных
+							const cluster_message_t message = cluster_message_t::INTERNAL;
+							// Копируем данные запроса в буфер полезной нагрузки
+							::memcpy(&::__awh_buffer__[0], &message, length);
+							/**
+							 * Выполняем инициализацию указанного количества UDP серверов
+							 */
+							for(uint16_t i = 0; i < this->_udp.count; i++){
+								// Выделяем порт для UDP-сервера
+								auto port = ::__awh_port_allocator__.allocate();
+								// Если порт выделен успешно, отправляем его воркеру для запуска UDP сервера
+								if(port){
+									// Получаем индекс воркера для которого выделяется порт UDP сервера
+									index = (i % static_cast <uint16_t> (workers.size()));
+									// Получаем идентификатор воркера для которого выделяется порт UDP сервера
+									auto worker = ::next(workers.begin(), index);
+									// Добавляем к буферу данных для отправки полезную нагрузку
+									::memcpy(&::__awh_buffer__[length], &(* port), sizeof(uint16_t));
+									// Отправляем выделенный порт UDP сервера, воркеру для запуска UDP сервера на этом порту
+									this->_unit->server.clusterSend(* worker, ::__awh_buffer__, ::__awh_size__);
+								// Если порты для UDP серверов закончились, выходим из цикла
+								} else break;
+							}
+						}
+					}
+				}
+			} break;
+			// Если событие представляет собой остановку процесса
+			case static_cast <uint8_t> (unit::cluster_t::event_t::STOP): {
+				// Если запущенный процесс является дочерним процессом кластера
+				if(this->_unit->server.clusterFamily() == ::unit::cluster_t::family_t::CHILDREN){
+					// Если события UDP серверов активны
+					if(!this->_udp.events.empty()){
+						/**
+						 * Удаляем все события UDP серверов, так как дочерний процесс, который их обслуживает, остановлен
+						 */
+						for(const auto & eid : this->_udp.events)
+							// Удаляем событие UDP сервера
+							this->_unit->server.destroy(eid);
+						// Очищаем список активных UDP-серверов
+						this->_udp.events.clear();
+						// Очищаем множество активных UDP-серверов
+						this->_udp.eventSet.clear();
+					}
+				}
+			} break;
+		}
+		// Выполняем функцию обратного вызова
+		this->_callback.call <void (const pid_t, const unit::cluster_t::event_t)>  ("cluster_events", pid, event);
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {pid, static_cast <uint16_t> (event)}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+/**
+ * @brief Метод обработки события получения сообщения от процесса кластера
+ *
+ * @param pid  идентификатор процесса
+ * @param data данные полученного сообщения
+ * @param size размер данных полученного сообщения
+ *
+ */
+void awh::server::Socks5::messageCluster(const pid_t pid, const uint8_t * data, const size_t size) noexcept {
+	// Если данные получены успешно и размер данных больше нуля
+	if((data != nullptr) && (size > 0)){
+		/**
+		 * Выполняем отлов ошибок
+		 */
+		try {
+			// Устанавливаем тип сообщения для отправки данных
+			cluster_message_t message = cluster_message_t::NONE;
+			// Устанавливаем размер флага типа сообщения
+			const size_t length = sizeof(cluster_message_t);
+			// Извлекаем тип сообщения из данных полученного сообщения
+			::memcpy(&message, data, length);
+			/**
+			 * Определяем тип полученного сообщения от процесса кластера
+			 */
+			switch(static_cast <uint8_t> (message)){
+				// Если сообщение является внутренним сообщением для запуска UDP сервера
+				case static_cast <uint8_t> (cluster_message_t::INTERNAL): {
+					// Если сообщение получено от родительского процесса
+					if(this->_unit->server.clusterFamily() == ::unit::cluster_t::family_t::CHILDREN){
+						// Если размер данных полученного сообщения соответствует размеру порта
+						if((size - length) == sizeof(uint16_t)){
+							// Порт для запуска UDP сервера, который был выделен родительским процессом
+							uint16_t port = 0;
+							// Копируем данные сообщения в переменную порта
+							::memcpy(&port, data + length, sizeof(port));
+							/**
+							 * Определяем семейство адресов для запуска UDP сервера
+							 */
+							switch(static_cast <uint8_t> (this->_unit->server.family(this->_id.eid))){
+								// Если процесс работает с адресами IPv4
+								case static_cast <uint8_t> (event::family_t::IPV4): {
+									// Создаём UDP сервер для работы с клиентами
+									const event::id_t uid = this->_unit->server.issue(event::family_t::IPV4, event::type_t::DATAGRAM, event::protocol_t::UDP);
+									// Добавляем событие UDP сервера в множество событий
+									this->_udp.eventSet.insert(uid);
+									// Добавляем событие UDP сервера в список событий
+									this->_udp.events.push_back(uid);
+									// Устанавливаем опции события UDP сервера
+									if(this->_unit->server.setOptions(uid, event::options::NO_SIGILL | event::options::NO_SIGPIPE | event::options::REUSE_ADDR | event::options::NO_IO_BLOCK | event::options::CLOSE_ON_EXEC)){
+										// Устанавливаем порт и адрес для UDP сервера
+										if(this->_unit->server.setPort(uid, port) && this->_unit->server.setAddress(uid, event::address_t::IPV4, this->_udp.address.get())){
+											// Выполняем фиксацию настроек события сервера
+											if(this->_unit->server.commit(uid)){
+												// Выполняем запуск события
+												if(!this->_unit->server.launch(uid)){
+													// Если функция обратного вызова не установлена
+													if(!this->_callback.is("error")){
+														/**
+														 * Если включён режим отладки
+														 */
+														#if defined(DEBUG_MODE)
+															// Записываем ошибку в лог
+															log::debug("Creating UDP server for peer ID=%u is failed", __PRETTY_FUNCTION__, {pid, data, size}, log::flag_t::WARNING, uid);
+														/**
+														 * Если режим отладки не включён
+														 */
+														#else
+															// Записываем ошибку в лог
+															log::print("Creating UDP server for peer ID=%u is failed", log::flag_t::WARNING, uid);
+														#endif
+													}
+												// Если сервер удачно запущен
+												} else {
+													// Выполняем функцию обратного вызова
+													this->_callback.call <void (const event::id_t, const string &, const uint16_t)> ("launch", uid, this->_unit->server.getAddress(uid, event::address_t::IPV4), this->_unit->server.getPort(uid));
+													// Выходим из функции
+													return;
+												}
+											// Если фиксация настроек события сервера не выполнена
+											} else {
+												// Если функция обратного вызова не установлена
+												if(!this->_callback.is("error")){
+													/**
+													 * Если включён режим отладки
+													 */
+													#if defined(DEBUG_MODE)
+														// Записываем ошибку в лог
+														log::debug("UDP server parameters were not committed for node with ID=%u", __PRETTY_FUNCTION__, {pid, data, size}, log::flag_t::WARNING, uid);
+													/**
+													 * Если режим отладки не включён
+													 */
+													#else
+														// Записываем ошибку в лог
+														log::print("UDP server parameters were not committed for node with ID=%u", log::flag_t::WARNING, uid);
+													#endif
+												}
+											}
+										// Если установка порта и адреса удалённого сервера для подключения не выполнена
+										} else {
+											// Если функция обратного вызова не установлена
+											if(!this->_callback.is("error")){
+												/**
+												 * Если включён режим отладки
+												 */
+												#if defined(DEBUG_MODE)
+													// Записываем ошибку в лог
+													log::debug("Port and address of the UDP server were not set correctly for node with ID=%u", __PRETTY_FUNCTION__, {pid, data, size}, log::flag_t::WARNING, uid);
+												/**
+												 * Если режим отладки не включён
+												 */
+												#else
+													// Записываем ошибку в лог
+													log::print("Port and address of the UDP server were not set correctly for node with ID=%u", log::flag_t::WARNING, uid);
+												#endif
+											}
+										}
+									// Если установка опций события не выполнена
+									} else {
+										// Если функция обратного вызова не установлена
+										if(!this->_callback.is("error")){
+											/**
+											 * Если включён режим отладки
+											 */
+											#if defined(DEBUG_MODE)
+												// Записываем ошибку в лог
+												log::debug("Failed to configure UDP server events settings for node with ID=%u", __PRETTY_FUNCTION__, {pid, data, size}, log::flag_t::WARNING, uid);
+											/**
+											 * Если режим отладки не включён
+											 */
+											#else
+												// Записываем ошибку в лог
+												log::print("Failed to configure UDP server events settings for node with ID=%u", log::flag_t::WARNING, uid);
+											#endif
+										}
+									}
+									// Удаляем UDP сервер, если его создание не выполнено
+									this->_unit->server.destroy(uid);
+									// Удаляем событие UDP сервера из списка событий
+									::__awh_udp_event_remove__(this->_udp.events, this->_udp.eventSet, uid);
+								} break;
+								// Если процесс работает с адресами IPv6
+								case static_cast <uint8_t> (event::family_t::IPV6): {
+									// Создаём UDP сервер для работы с клиентами
+									const event::id_t uid = this->_unit->server.issue(event::family_t::IPV6, event::type_t::DATAGRAM, event::protocol_t::UDP);
+									// Добавляем событие UDP сервера в множество событий
+									this->_udp.eventSet.insert(uid);
+									// Добавляем событие UDP сервера в список событий
+									this->_udp.events.push_back(uid);
+									// Устанавливаем опции события UDP сервера
+									if(this->_unit->server.setOptions(uid, event::options::NO_SIGILL | event::options::NO_SIGPIPE | event::options::REUSE_ADDR | event::options::NO_IO_BLOCK | event::options::CLOSE_ON_EXEC)){
+										// Устанавливаем порт и адрес для UDP сервера
+										if(this->_unit->server.setPort(uid, port) && this->_unit->server.setAddress(uid, event::address_t::IPV6, "::")){
+											// Выполняем фиксацию настроек события сервера
+											if(this->_unit->server.commit(uid)){
+												// Выполняем запуск события
+												if(!this->_unit->server.launch(uid)){
+													// Если функция обратного вызова не установлена
+													if(!this->_callback.is("error")){
+														/**
+														 * Если включён режим отладки
+														 */
+														#if defined(DEBUG_MODE)
+															// Записываем ошибку в лог
+															log::debug("Creating UDP server for peer ID=%u is failed", __PRETTY_FUNCTION__, {pid, data, size}, log::flag_t::WARNING, uid);
+														/**
+														 * Если режим отладки не включён
+														 */
+														#else
+															// Записываем ошибку в лог
+															log::print("Creating UDP server for peer ID=%u is failed", log::flag_t::WARNING, uid);
+														#endif
+													}
+												// Если сервер удачно запущен
+												} else {
+													// Выполняем функцию обратного вызова
+													this->_callback.call <void (const event::id_t, const string &, const uint16_t)> ("launch", uid, this->_unit->server.getAddress(uid, event::address_t::IPV6), this->_unit->server.getPort(uid));
+													// Выходим из функции
+													return;
+												}
+											// Если фиксация настроек события сервера не выполнена
+											} else {
+												// Если функция обратного вызова не установлена
+												if(!this->_callback.is("error")){
+													/**
+													 * Если включён режим отладки
+													 */
+													#if defined(DEBUG_MODE)
+														// Записываем ошибку в лог
+														log::debug("UDP server parameters were not committed for node with ID=%u", __PRETTY_FUNCTION__, {pid, data, size}, log::flag_t::WARNING, uid);
+													/**
+													 * Если режим отладки не включён
+													 */
+													#else
+														// Записываем ошибку в лог
+														log::print("UDP server parameters were not committed for node with ID=%u", log::flag_t::WARNING, uid);
+													#endif
+												}
+											}
+										// Если установка порта и адреса удалённого сервера для подключения не выполнена
+										} else {
+											// Если функция обратного вызова не установлена
+											if(!this->_callback.is("error")){
+												/**
+												 * Если включён режим отладки
+												 */
+												#if defined(DEBUG_MODE)
+													// Записываем ошибку в лог
+													log::debug("Port and address of the UDP server were not set correctly for node with ID=%u", __PRETTY_FUNCTION__, {pid, data, size}, log::flag_t::WARNING, uid);
+												/**
+												 * Если режим отладки не включён
+												 */
+												#else
+													// Записываем ошибку в лог
+													log::print("Port and address of the UDP server were not set correctly for node with ID=%u", log::flag_t::WARNING, uid);
+												#endif
+											}
+										}
+									// Если установка опций события не выполнена
+									} else {
+										// Если функция обратного вызова не установлена
+										if(!this->_callback.is("error")){
+											/**
+											 * Если включён режим отладки
+											 */
+											#if defined(DEBUG_MODE)
+												// Записываем ошибку в лог
+												log::debug("Failed to configure UDP server events settings for node with ID=%u", __PRETTY_FUNCTION__, {pid, data, size}, log::flag_t::WARNING, uid);
+											/**
+											 * Если режим отладки не включён
+											 */
+											#else
+												// Записываем ошибку в лог
+												log::print("Failed to configure UDP server events settings for node with ID=%u", log::flag_t::WARNING, uid);
+											#endif
+										}
+									}
+									// Удаляем UDP сервер, если его создание не выполнено
+									this->_unit->server.destroy(uid);
+									// Удаляем событие UDP сервера из списка событий
+									::__awh_udp_event_remove__(this->_udp.events, this->_udp.eventSet, uid);
+								} break;
+							}
+						}
+					}
+				} break;
+				// Если сообщение является внешним сообщением для обработки данных от клиента
+				case static_cast <uint8_t> (cluster_message_t::EXTERNAL):
+					// Выполняем функцию обратного вызова
+					this->_callback.call <void (const pid_t, const uint8_t *, const size_t)> ("cluster_message", pid, data + length, size - length);
+				break;
+			}
+		/**
+		 * Если возникает ошибка
+		 */
+		} catch(const exception & error) {
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("%s", __PRETTY_FUNCTION__, {pid, data, size}, log::flag_t::CRITICAL, error.what());
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем ошибку в лог
+				log::print("%s", log::flag_t::CRITICAL, error.what());
+			#endif
+		}
+	}
+}
+/**
+ * @brief Метод обработки событий подключения клиента к удалённому серверу
+ *
+ * @param eid идентификатор клиента
+ * @param ok  результат подключения
+ *
+ */
+void awh::server::Socks5::connectClient(const event::id_t eid, const bool ok) noexcept {
+	// Если DNS-резолвер находится в рабочем состоянии или сервер находится в рабочем состоянии
+	if(this->_dns.client != nullptr ? this->_dns.client->working() : (this->_unit != nullptr ? this->_unit->server.working() : false)){
+		/**
+		 * Выполняем отлов ошибок
+		 */
+		try {
+			// Ищем идентификатор клиента в списке сопоставления идентификаторов клиентов с пирами которым они принадлежат
+			auto i = this->_clients.find(eid);
+			// Если идентификатор клиента найден в списке
+			if(i != this->_clients.end()){
+				// Ищем идентификатор пира в списке сопоставления идентификаторов пиров с удалёнными клиентами
+				auto j = this->_peers.find(i->second);
+				// Если идентификатор пира найден в списке
+				if(j != this->_peers.end()){
+					// Если подключение к удалённому серверу не выполнено
+					if(!ok){
+						// Устанавливаем статус недоступности хоста
+						j->second.ctx.status = proto::socks5_t::status_t::UNAVHOST;
+						// Создаём объект параметров подключения для ответа об ошибке
+						j->second.ctx.host = make_unique <net::attr_net_t> ();
+						// Устанавливаем тип адреса как IPv4
+						j->second.ctx.host->type = net::type_t::IPV4;
+						// Создаём новый объект адреса IPv4 для ответа с адресом 0.0.0.0
+						awh_cast <net::attr_net_t *> (j->second.ctx.host.get())->ip = make_unique <net::addr_net_ipv4_t> ();
+						// Отправляем ответ прокси-клиенту и закрываем пира
+						this->sendReply(i->second, j->second.ctx, true);
+						// Если исходящий клиент был создан
+						if(j->second.eid != 0){
+							// Удаляем исходящего клиента
+							this->_client.destroy(j->second.eid);
+							// Обнуляем идентификатор исходящего клиента
+							j->second.eid = 0;
+						}
+						// Удаляем связь между клиентом и пиром
+						this->_clients.erase(i);
+						// Выходим из функции
+						return;
+					}
+					// Устанавливаем статус успешного выполнения команды
+					j->second.ctx.status = proto::socks5_t::status_t::SUCCESS;
+					// Размер буфера данных
+					size_t size = 0;
+					// Буфер данных ответа
+					uint8_t * buffer = nullptr;
+					// Создаём объект параметров подключения для хоста сервера
+					j->second.ctx.host = make_unique <net::attr_net_t> ();
+					/**
+					 * Определяем семейство адресов для хоста сервера
+					 */
+					switch(static_cast <uint8_t> (this->_client.family(eid))){
+						// Если семейство адресов соответствует IPv4
+						case static_cast <uint8_t> (event::family_t::IPV4): {
+							// Устанавливаем тип адреса как IPv4
+							j->second.ctx.host->type = net::type_t::IPV4;
+							// Устанавливаем IP-адрес хоста сервера
+							this->_unit->server.getAddress(this->_id.eid, event::address_t::IPV4, awh_cast <net::attr_net_t *> (j->second.ctx.host.get())->ip);
+						} break;
+						// Если семейство адресов соответствует IPv6
+						case static_cast <uint8_t> (event::family_t::IPV6): {
+							// Устанавливаем тип адреса как IPv6
+							j->second.ctx.host->type = net::type_t::IPV6;
+							// Создаём новый объект адреса клиента IPv6
+							awh_cast <net::attr_net_t *> (j->second.ctx.host.get())->ip = make_unique <net::addr_net_ipv6_t> ();
+							// Устанавливаем IP-адрес хоста сервера
+							this->_unit->server.getAddress(this->_id.eid, event::address_t::IPV6, awh_cast <net::attr_net_t *> (j->second.ctx.host.get())->ip);
+						} break;
+					}
+					// Устанавливаем порт хоста сервера
+					awh_cast <net::attr_net_t *> (j->second.ctx.host.get())->port = this->_client.getSourcePort(eid);
+					// Если извлечение буфера данных ответа выполнено успешно
+					if(this->_socks5.buffer(&buffer, size, j->second.ctx)){
+						// Если отправка ответа прокси-клиенту не выполнена
+						if(this->sendClient(i->second, buffer, size) != size){
+							// Если функция обратного вызова не установлена
+							if(!this->_callback.is("error")){
+								/**
+								 * Если включён режим отладки
+								 */
+								#if defined(DEBUG_MODE)
+									// Записываем ошибку в лог
+									log::debug("Failed to send data to client", __PRETTY_FUNCTION__, {eid, ok}, log::flag_t::WARNING);
+								/**
+								 * Если режим отладки не включён
+								 */
+								#else
+									// Записываем ошибку в лог
+									log::print("Failed to send data to client", log::flag_t::WARNING);
+								#endif
+							}
+							// Удаляем подключённого пира
+							this->_unit->server.destroy(i->second);
+						// Если отправка ответа прокси-клиенту выполнена успешно
+						} else {
+							// Если статус ответа от прокси-сервера соответствует успешному выполнению команды
+							if(j->second.ctx.status == proto::socks5_t::status_t::SUCCESS){
+								// Выполняем объединение событий пира и принадлежащего ему клиента
+								if(!this->_unit->server.splice(i->second, j->second.eid) || !this->_unit->server.splice(j->second.eid, i->second)){
+									// Если функция обратного вызова не установлена
+									if(!this->_callback.is("error")){
+										/**
+										 * Если включён режим отладки
+										 */
+										#if defined(DEBUG_MODE)
+											// Записываем ошибку в лог
+											log::debug("Creating client for peer ID=%u is failed", __PRETTY_FUNCTION__, {eid, ok}, log::flag_t::WARNING, i->second);
+										/**
+										 * Если режим отладки не включён
+										 */
+										#else
+											// Записываем ошибку в лог
+											log::print("Creating client for peer ID=%u is failed", log::flag_t::WARNING, i->second);
+										#endif
+									}
+									// Выполняем поиск пира, которому принадлежит идентификатор
+									auto j = this->_peers.find(i->second);
+									// Если пир для этого идентификатора найден
+									if(j != this->_peers.end())
+										// Удаляем подключённого пира
+										this->_unit->server.destroy(i->second);
+								// Если объединение событий пира и принадлежащего ему клиента выполнено успешно
+								} else {
+									// Устанавливаем статус успешного выполнения команды
+									j->second.ctx.state = proto::socks5_t::state_t::COMPLETED;
+									// Очищаем буфер накопления SOCKS5-кадров
+									j->second.rx.clear();
+									// Выполняем функцию обратного вызова
+									this->_callback.call <void (const event::id_t, const event::id_t, const bool)> ("connect", static_cast <event::id_t> (this->_id.eid), i->second, true);
+								}
+							// Если статус ответа от прокси-сервера как запрещённый, так и не поддерживаемый
+							} else j->second.ctx.state = proto::socks5_t::state_t::BROKEN;
+						}
+					}
+				}
+			}
+		/**
+		 * Если возникает ошибка
+		 */
+		} catch(const exception & error) {
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("%s", __PRETTY_FUNCTION__, {eid, ok}, log::flag_t::CRITICAL, error.what());
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем ошибку в лог
+				log::print("%s", log::flag_t::CRITICAL, error.what());
+			#endif
+		}
+	}
+}
+/**
+ * @brief Метод обработки событий изменения состояния клиента
+ *
+ * @param eid    идентификатор события клиента
+ * @param status новый статус события
+ *
+ */
+void awh::server::Socks5::statusClient(const event::id_t eid, const event::status_t status) noexcept {
+	// Ищем идентификатор клиента в списке сопоставления идентификаторов клиентов с пирами которым они принадлежат
+	auto i = this->_clients.find(eid);
+	// Если идентификатор клиента найден в списке
+	if(i != this->_clients.end()){
+		// Извлекаем идентификатор пира, которому принадлежит клиент
+		const event::id_t eid = i->second;
+		/**
+		 * Обрабатываем статус события
+		 */
+		switch(static_cast <uint8_t> (status)){
+			// Если статус уничтожения
+			case static_cast <uint8_t> (event::status_t::DESTROYED):
+				// Удаляем подключённого пира
+				this->_unit->server.destroy(eid);
+			break;
+		}
+		// Выполняем функцию обратного вызова
+		this->_callback.call <void (const event::id_t, const event::status_t, void *)> ("state", eid, status, nullptr);
+	}
+}
+/**
+ * @brief Метод обработки событий получения данных клиентом
+ *
+ * @param eid    идентификатор клиента
+ * @param buffer буфер данных клиента
+ * @param size   размер данных клиента
+ *
+ */
+void awh::server::Socks5::readClient(const event::id_t eid, const uint8_t * buffer, const size_t size) noexcept {
+	// Ищем идентификатор клиента в списке сопоставления идентификаторов клиентов с пирами которым они принадлежат
+	auto i = this->_clients.find(eid);
+	// Если идентификатор клиента найден в списке
+	if(i != this->_clients.end()){
+		// Контекст UDP-заголовка для формирования ответа
+		proto::socks5_t::udp_head_t udp{};
+		// Если хост для ответа на запрос клиента не инициализирован, или если тип адреса хоста для ответа на запрос клиента соответствует FQDN
+		if((udp.host == nullptr) || (udp.host->type == net::type_t::FQDN))
+			// Выполняем инициализацию объекта хоста
+			udp.host = make_unique <net::attr_net_t> ();
+		/**
+		 * Определяем тип адреса хоста для подключения
+		 */
+		switch(static_cast <uint8_t> (this->_unit->server.family(eid))){
+			// Если тип адреса соответствует IPv4
+			case static_cast <uint8_t> (event::family_t::IPV4):
+				// Устанавливаем тип параметров подключения для идентификатора события клиента
+				udp.host->type = net::type_t::IPV4;
+			break;
+			// Если тип адреса соответствует IPv6
+			case static_cast <uint8_t> (event::family_t::IPV6): {
+				// Если тип адреса хоста для ответа на запрос клиента не соответствует IPv6
+				if(udp.host->type != net::type_t::IPV6)
+					// Создаём новый объект адреса клиента IPv6
+					awh_cast <net::attr_net_t *> (udp.host.get())->ip = make_unique <net::addr_net_ipv6_t> ();
+				// Устанавливаем тип параметров подключения для идентификатора события клиента
+				udp.host->type = net::type_t::IPV6;
+			} break;
+		}
+		// Устанавливаем порт подключённого клиента для идентификатора события клиента
+		awh_cast <net::attr_net_t *> (udp.host.get())->port = this->_client.getTargetPort(eid);
+		// Извлекаем IP-адрес клиента для идентификатора события клиента
+		this->_client.getTarget(eid, awh_cast <net::attr_net_t *> (udp.host.get())->ip);
+		// Размер буфера данных
+		size_t length = 0;
+		// Буфер данных запроса
+		uint8_t * data = nullptr;
+		// Если извлечение буфера данных запроса выполнено успешно
+		if(this->_socks5.buffer(&data, length, udp)){
+			/**
+			 * Определяем тип данных сесии клиента, работающего через прокси
+			 */
+			switch(static_cast <uint8_t> (udp.host->type)){
+				// Если тип данных соответствует IPv4
+				case static_cast <uint8_t> (net::type_t::IPV4):
+					// Устанавливаем размер буфера полезной нагрузки для отправки
+					::__awh_size__ = ::min(size + length, static_cast <size_t> (AWH_MTU_UDP_IPV4_PAYLOAD_SIZE));
+				break;
+				// Если тип данных соответствует IPv6
+				case static_cast <uint8_t> (net::type_t::IPV6):
+					// Устанавливаем размер буфера полезной нагрузки для отправки
+					::__awh_size__ = ::min(size + length, static_cast <size_t> (AWH_MTU_UDP_IPV6_PAYLOAD_SIZE));
+				break;
+			}
+			// Если размер буфера полезной нагрузки достаточно для отправки всех данных
+			if(::__awh_size__ == (size + length)){
+				// Копируем данные запроса в буфер полезной нагрузки
+				::memcpy(&::__awh_buffer__[0], data, length);
+				// Добавляем к буферу данных для отправки полезную нагрузку
+				::memcpy(&::__awh_buffer__[length], buffer, size);
+				// Выполняем отправку данных серверу
+				this->sendClient(i->second, ::__awh_buffer__, ::__awh_size__);
+			// Если размер буфера полезной нагрузки недостаточно для отправки всех данных
+			} else {
+				/**
+				 * Если включён режим отладки
+				 */
+				#if defined(DEBUG_MODE)
+					// Записываем ошибку в лог
+					log::debug("Message sent by the UDP is too large for the configured MTU values of %zu bytes", __PRETTY_FUNCTION__, {eid, buffer, size}, log::flag_t::WARNING, ::__awh_size__);
+				/**
+				 * Если режим отладки не включён
+				 */
+				#else
+					// Записываем ошибку в лог
+					log::print("Message sent by the UDP is too large for the configured MTU values of %zu bytes", log::flag_t::WARNING, ::__awh_size__);
+				#endif
+			}
+		// Если извлечение буфера данных запроса не выполнено
+		} else {
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("Failed to generate buffer for UDP packet", __PRETTY_FUNCTION__, {eid, buffer, size}, log::flag_t::WARNING);
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем ошибку в лог
+				log::print("Failed to generate buffer for UDP packet", log::flag_t::WARNING);
+			#endif
+		}
+	}
+}
+/**
+ * @brief Метод получения события ошибок
+ *
+ * @param eid     идентификатор события
+ * @param error   код ошибки
+ * @param message сообщение об ошибке
+ *
+ */
+void awh::server::Socks5::errorClient(const event::id_t eid, const event::error_t error, const string & message) noexcept {
+	// Выполняем получение идентификатора функции обратного вызова
+	const callback_t::id_t fid = this->_callback.id("error");
+	// Если функция обратного вызова установлена
+	if(this->_callback.is(fid)){
+		// Ищем идентификатор клиента в списке сопоставления идентификаторов клиентов с пирами которым они принадлежат
+		auto i = this->_clients.find(eid);
+		// Если идентификатор клиента найден в списке
+		if(i != this->_clients.end())
+			// Выполняем функцию обратного вызова
+			this->_callback.call <void (const event::id_t, const event::error_t, const string &, void *)> (fid, i->second, error, message, nullptr);
+	}
+}
+/**
+ * @brief Метод обработки событий истечения таймаута клиента
+ *
+ * @param eid    идентификатор клиента
+ * @param action тип действия для истекшего таймаута
+ * @param delay  задержка таймаута в миллисекундах
+ * @return       нужно ли завершить клиента после истечения таймаута
+ *
+ */
+bool awh::server::Socks5::timeoutClient(const event::id_t eid, const event::action_t action, const uint32_t delay) noexcept {
+	// Если DNS-резолвер находится в рабочем состоянии или сервер находится в рабочем состоянии
+	if(this->_dns.client != nullptr ? this->_dns.client->working() : (this->_unit != nullptr ? this->_unit->server.working() : false)){
+		// Выполняем получение идентификатора функции обратного вызова
+		const callback_t::id_t fid = this->_callback.id("timeout");
+		// Если функция обратного вызова установлена
+		if(this->_callback.is(fid)){
+			// Ищем идентификатор клиента в списке сопоставления идентификаторов клиентов с пирами которым они принадлежат
+			auto i = this->_clients.find(eid);
+			// Если идентификатор клиента найден в списке
+			if(i != this->_clients.end())
+				// Выполняем функцию обратного вызова
+				return this->_callback.call <bool (const event::id_t, const event::action_t, const uint32_t, void *)> (fid, i->second, action, delay, nullptr);
+		}
+	}
+	// Возвращаем значение, указывающее на то, что клиента нужно завершить после истечения таймаута
+	return true;
+}
+/**
+ * @brief Метод обработки события разрешения подключения
+ *
+ * @param eid идентификатор сервера
+ * @param cid идентификатор клиента
+ *
+ */
+void awh::server::Socks5::accept(const event::id_t eid, const event::id_t cid) noexcept {
+	/**
+	 * Выполняем отлов ошибок
+	 */
+	try {
+		// Если DNS-резолвер находится в рабочем состоянии или сервер находится в рабочем состоянии
+		if(this->_dns.client != nullptr ? this->_dns.client->working() : (this->_unit != nullptr ? this->_unit->server.working() : false)){
+			// Если идентификатор сервера соответствует идентификатору socks5-сервера
+			if(eid == this->_id.eid){
+				// Добавляем пира в список активных пиров
+				auto ret = this->_peers.emplace(cid, peer_t{});
+				// Если пир был добавлен успешно
+				if(ret.second){
+					// Устанавливаем опции события
+					if(this->_unit->server.setOptions(cid, event::options::NO_SIGILL | event::options::NO_SIGPIPE | event::options::REUSE_ADDR | event::options::REUSE_PORT | event::options::NO_IO_BLOCK | event::options::CLOSE_ON_EXEC | event::options::TCP_NO_DELAY)){
+						// Размер буфера данных
+						size_t size = 0;
+						// Буфер данных запроса
+						uint8_t * buffer = nullptr;
+						// Если извлечение буфера данных запроса выполнено успешно
+						if(this->_socks5.buffer(&buffer, size, ret.first->second.ctx)){
+							// Если отправка запроса на прокси-сервер не выполнена
+							if(this->sendClient(cid, buffer, size) != size){
+								// Если функция обратного вызова не установлена
+								if(!this->_callback.is("error")){
+									/**
+									 * Если включён режим отладки
+									 */
+									#if defined(DEBUG_MODE)
+										// Записываем ошибку в лог
+										log::debug("Failed to send data to remote server", __PRETTY_FUNCTION__, {eid, cid}, log::flag_t::WARNING);
+									/**
+									 * Если режим отладки не включён
+									 */
+									#else
+										// Записываем ошибку в лог
+										log::print("Failed to send data to remote server", log::flag_t::WARNING);
+									#endif
+								}
+							}
+						}
+					}
+				}
+			// Если идентификатор сервера соответствует идентификатору одного из поддерживаемых UDP-серверов
+			} else if(::__awh_udp_event_has__(this->_udp.eventSet, eid)) {
+				// Создаём объект параметров подключения для идентификатора события клиента
+				unique_ptr <net::attr_t> attr = make_unique <net::attr_net_t> ();
+				/**
+				 * Определяем тип адреса хоста для подключения
+				 */
+				switch(static_cast <uint8_t> (this->_unit->server.family(cid))){
+					// Если тип адреса соответствует IPv4
+					case static_cast <uint8_t> (event::family_t::IPV4): {
+						// Устанавливаем тип параметров подключения для идентификатора события клиента
+						attr->type = net::type_t::IPV4;
+						// Извлекаем IP-адрес клиента для идентификатора события клиента
+						this->_unit->server.getAddress(cid, event::address_t::IPV4, awh_cast <net::attr_net_t *> (attr.get())->ip);
+					} break;
+					// Если тип адреса соответствует IPv6
+					case static_cast <uint8_t> (event::family_t::IPV6): {
+						// Устанавливаем тип параметров подключения для идентификатора события клиента
+						attr->type = net::type_t::IPV6;
+						// Извлекаем IP-адрес клиента для идентификатора события клиента
+						this->_unit->server.getAddress(cid, event::address_t::IPV6, awh_cast <net::attr_net_t *> (attr.get())->ip);
+					} break;
+				}
+				// Устанавливаем порт подключённого клиента для идентификатора события клиента
+				awh_cast <net::attr_net_t *> (attr.get())->port = this->_unit->server.getPort(cid);
+				// Создаём идентификатор конечной точки для идентификатора события клиента
+				const origin_t endpoint = origin_t().from(attr.get());
+				// Выполняем поиск идентификатора конечной точки в списке активных сессий
+				auto i = this->_sessions.find(endpoint);
+				// Если точное совпадение не найдено, ищем сессию с нулевым портом (DST.PORT=0 по RFC 1928 §6)
+				if(i == this->_sessions.end()){
+					// Обнуляем порт конечной точки для поиска сессии, принимающей любой порт адреса клиента
+					awh_cast <net::attr_net_t *> (attr.get())->port = 0;
+					// Создаём идентификатор конечной точки с нулевым портом
+					const origin_t wildcard = origin_t().from(attr.get());
+					// Ищем сессию с нулевым портом в списке активных сессий
+					i = this->_sessions.find(wildcard);
+				}
+				// Если идентификатор конечной точки найден в списке активных сессий
+				if(i != this->_sessions.end()){
+					// Запоминаем идентификатор пира для идентификатора события клиента
+					i->second.second = cid;
+					// Сопоставляем идентификатор события клиента с идентификатором конечной точки
+					this->_mapping.emplace(i->second.first, i->first);
+				// Если идентификатор конечной точки не найден в списке активных сессий
+				} else {
+					/**
+					 * Если включён режим отладки
+					 */
+					#if defined(DEBUG_MODE)
+						// Записываем ошибку в лог
+						log::debug("Attempt to illegally connect to a UDP server for node with ID=%u", __PRETTY_FUNCTION__, {eid, cid}, log::flag_t::WARNING, eid);
+					/**
+					 * Если режим отладки не включён
+					 */
+					#else
+						// Записываем ошибку в лог
+						log::print("Attempt to illegally connect to a UDP server for node with ID=%u", log::flag_t::WARNING, eid);
+					#endif
+					// Удаляем подключённого пира
+					this->_unit->server.destroy(cid);
+					// Выходим из функции
+					return;
+				}
+				// Добавляем пира в список активных пиров
+				auto ret = this->_peers.emplace(cid, peer_t{});
+				// Если пир был добавлен успешно
+				if(ret.second){
+					// Устанавливаем статус успешного выполнения команды
+					ret.first->second.ctx.state = proto::socks5_t::state_t::COMPLETED;
+					// Выполняем функцию обратного вызова
+					this->_callback.call <void (const event::id_t, const event::id_t)> ("accept", eid, cid);
+				}
+			}
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {eid, cid}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+/**
+ * @brief Метод обработки событий изменения состояния сервера
+ *
+ * @param eid    идентификатор клиента
+ * @param status новый статус сервера
+ * @param ctx    промежуточный контекст для передачи в функцию обратного вызова
+ *
+ */
+void awh::server::Socks5::state(const event::id_t eid, const event::status_t status, void * ctx) noexcept {
+	/**
+	 * Выполняем отлов ошибок
+	 */
+	try {
+		// Если DNS-резолвер находится в рабочем состоянии или сервер находится в рабочем состоянии
+		if(this->_dns.client != nullptr ? this->_dns.client->working() : (this->_unit != nullptr ? this->_unit->server.working() : false)){
+			// Выполняем функцию обратного вызова
+			this->_callback.call <void (const event::id_t, const event::status_t, void *)> ("state", eid, status, ctx);
+			// Если статус сервера изменился на "уничтожен"
+			if(status == event::status_t::DESTROYED){
+				// Если производится завершение работы текущего сервера или одного из поддерживаемых UDP-серверов
+				if(eid == this->_id.eid)
+					// Обнуляем идентификатор сервера
+					this->_id.eid = 0;
+				// Если производится завершение работы клиента подключенного к одному из серверов
+				else {
+					// Выполняем поиск пира, которому принадлежит идентификатор
+					auto i = this->_peers.find(eid);
+					// Если пир для этого идентификатора найден
+					if(i != this->_peers.end()){
+						// Выполняем поиск идентификатора клиента принадлежащего этому пиру
+						auto j = this->_clients.find(i->second.eid);
+						// Если идентификатор клиента найден в списке
+						if(j != this->_clients.end()){
+							// Удаляем подключённого клиента
+							this->_client.destroy(j->first);
+							// Удаляем клиента из списка активных клиентов
+							this->_clients.erase(j);
+						}
+						// Удаляем пира из списка активных пиров
+						this->_peers.erase(i);
+					}
+					/**
+					 * Если завершён UDP data-пир, сбрасываем ссылку в активной сессии
+					 */
+					for(auto s = this->_sessions.begin(); s != this->_sessions.end(); ++s){
+						// Если идентификатор завершённого пира соответствует data-пиру сессии
+						if(s->second.second == eid){
+							// Сбрасываем идентификатор data-пира, control-соединение остаётся активным
+							s->second.second = 0;
+							// Выходим из цикла
+							break;
+						}
+					}
+					// Выполняем поиск идентификатора пира, для удаления принадлежащих ему UDP-сессий
+					auto j = this->_mapping.find(eid);
+					// Если идентификатор пира найден в списке
+					if(j != this->_mapping.end()){
+						// Выполняем поиск идентификатора пира в списке активных сессий
+						auto i = this->_sessions.find(j->second);
+						// Если идентификатор пира найден в списке активных сессий
+						if(i != this->_sessions.end()){
+							// Выполняем поиск пира, которому принадлежит идентификатор
+							auto j = this->_peers.find(i->second.second);
+							// Если пир для этого идентификатора найден
+							if(j != this->_peers.end()){
+								// Выполняем поиск идентификатора клиента принадлежащего этому пиру
+								auto k = this->_clients.find(j->second.eid);
+								// Если идентификатор клиента найден в списке
+								if(k != this->_clients.end()){
+									// Выполняем поиск кэша для идентификатора пира
+									auto l = ::__awh_cache__.find(k->first);
+									// Если кэш для этого идентификатора найден
+									if(l != ::__awh_cache__.end())
+										// Удаляем кэш для идентификатора пира
+										::__awh_cache__.erase(l);
+									// Удаляем подключённого клиента
+									this->_client.destroy(k->first);
+									// Удаляем клиента из списка активных клиентов
+									this->_clients.erase(k);
+								}
+								// Выполняем поиск идентификатора резолвера, с которым связан этот пир
+								auto m = this->_resolves.find(j->second.did);
+								// Если идентификатор резолвера найден в списке
+								if(m != this->_resolves.end())
+									// Удаляем резолвер из списка активных резолверов
+									this->_resolves.erase(m);
+								// Удаляем пира из списка активных пиров
+								this->_peers.erase(j);
+							}
+							// Запоминаем идентификатор пира для идентификатора события клиента
+							const event::id_t eid = i->second.second;
+							// Удаляем подключённого пира
+							this->_unit->server.destroy(eid);
+							// Удаляем сессию из списка активных сессий
+							this->_sessions.erase(i);
+						}
+						// Удаляем всю UDP-сессию, принадлежащую этому пиру
+						this->_mapping.erase(j);
+					}
+				}
+			}
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {eid, static_cast <uint16_t> (status)}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+/**
+ * @brief Метод обработки событий получения данных сервером
+ *
+ * @param eid    идентификатор клиента
+ * @param buffer буфер данных сервера
+ * @param size   размер данных сервера
+ * @param ctx    промежуточный контекст для передачи в функцию обратного вызова
+ *
+ */
+void awh::server::Socks5::read(const event::id_t eid, const uint8_t * buffer, const size_t size, [[maybe_unused]] void * ctx) noexcept {
+	// Если транспорт SCTP SOCK_SEQPACKET — записи разбирает обработчик потока, дублирующий отклик чтения не разбираем
+	if((this->_unit != nullptr) && (this->_unit->server.protocol(eid) == event::protocol_t::SCTP) && (this->_unit->server.type(eid) == event::type_t::SEQPACKET))
+		// Выходим из метода
+		return;
+	// Разбираем октеты потокового транспорта
+	this->parse(eid, buffer, size);
+}
+/**
+ * @brief Метод обработки данных потока транспорта
+ *
+ * @param cid  идентификатор клиента
+ * @param sid  идентификатор потока
+ * @param data данные потока
+ * @param fin  признак завершения потока
+ *
+ */
+void awh::server::Socks5::stream(const event::id_t cid, const uint64_t sid, const string & data, const bool fin) noexcept {
+	// Ищем пира, которому принадлежит поток
+	auto peer = this->_peers.find(cid);
+	// Если пир найден — запоминаем номер потока его сессии
+	if(peer != this->_peers.end())
+		// Запоминаем номер потока, которым пришла запись
+		peer->second.sid = sid;
+	// Разбираем октеты записи потока
+	this->parse(cid, reinterpret_cast <const uint8_t *> (data.data()), data.size());
+	// Передаём данные потока внешним функциям обратного вызова
+	server_t::stream(cid, sid, data, fin);
 }
 /**
  * @brief Метод обработки неудачного резолвинга доменного имени

@@ -1,0 +1,223 @@
+/**
+ * @file seqpacket.cpp
+ * @date 2026-12-13
+ *
+ * @license{LicenseRef-AWH-1.0}
+ *
+ * @author Yuriy Lobarev
+ *
+ * @telegram{forman}
+ * @phone{+7 (910) 983-95-90}
+ *
+ * @email forman@anyks.com
+ * @site https://anyks.com
+ *
+ * @brief Пример клиента, работающего через SOCKS5-прокси по SCTP SOCK_SEQPACKET — демонстрация согласования метода авторизации,
+ *        выполнения команды CONNECT и передачи прикладного трафика через прокси-сервер
+ *
+ * @copyright Copyright © 2026
+ *
+ */
+
+/**
+ * Подключаем заголовочные файлы проекта
+ */
+#include <sys/log.hpp>
+#include <sys/fmk.hpp>
+#include <client/socks5.hpp>
+
+/**
+ * Используем пространство имён AWH
+ */
+using namespace awh;
+
+/**
+ * Используем пространство имён placeholders
+ */
+using namespace placeholders;
+
+/**
+ * @brief Структура объекта исполнителя
+ *
+ */
+typedef struct Executor {
+	/**
+	 * @brief Метод обработки событий записи данных клиентом
+	 *
+	 * @param size размер данных для записи
+	 *
+	 */
+	void write(const size_t size) noexcept {
+		// Записываем в лог информацию о событии записи данных клиентом
+		log::print("Client write event: %zu bytes", log::flag_t::INFO, size);
+	}
+	/**
+	 * @brief Метод обработки событий чтения данных клиентом
+	 *
+	 * @param data   бинарный буфер данных
+	 * @param size   размер данных
+	 * @param client объект клиента
+	 *
+	 */
+	void read(const uint8_t * data, const size_t size, client::socks5_t * client) noexcept {
+		// Если данные получены
+		if(size > 0)
+			// Записываем данные в лог
+			log::print("%s", log::flag_t::INFO, string(reinterpret_cast <const char *> (data), size).c_str());
+		// Если данные не получены, то выводим сообщение об отсутствии данных
+		else log::print("No data received", log::flag_t::WARNING);
+		// Останавливаем событие клиента
+		client->stop();
+	}
+	/**
+	 * @brief Метод обработки событий изменения статуса клиента
+	 *
+	 * @param status новый статус клиента
+	 * @param client объект клиента
+	 *
+	 */
+	void status(const event::status_t status, [[maybe_unused]] client::socks5_t * client) noexcept {
+		/**
+		 * Определяем состояние клиента
+		 */
+		switch(static_cast <uint8_t> (status)){
+			// Если событие клиента запущено
+			case static_cast <uint8_t> (event::status_t::LAUNCHED):
+				// Если подключение выполнено, то выводим сообщение об успешном подключении клиента к удалённому серверу
+				log::print("Successfully launched socks5 client", log::flag_t::INFO);
+			break;
+			// Если событие клиента остановлено
+			case static_cast <uint8_t> (event::status_t::DESTROYED):
+				// Записываем в лог сообщение об остановке события клиента
+				log::print("Socks5 client destroyed", log::flag_t::INFO);
+			break;
+		}
+	}
+	/**
+	 * @brief Метод обработки событий подключения клиента к удалённому серверу
+	 *
+	 * @param ok     результат подключения
+	 * @param client объект клиента
+	 *
+	 */
+	void connect(const bool ok, client::socks5_t * client) noexcept {
+		// Если подключение выполнено
+		if(ok){
+			// Текст запроса к серверу
+			const string request =
+				"GET / HTTP/1.1\r\n"
+				"Host: anyks.com\r\n"
+				"Connection: close\r\n"
+				"User-Agent: iouring-opentls-sample/1.0\r\n"
+				"\r\n";
+			// Если отправка данных данных клиентом на сервер не выполнена
+			if(client->send(request.c_str(), request.size()) == 0)
+				// Записываем ошибку в лог отправки данных клиентом на сервер
+				log::print("Failed to send data to remote server", log::flag_t::WARNING);
+			// Если отправка данных клиентом на сервер выполнена, то выводим сообщение об успешной отправке данных клиентом на сервер
+			else log::print("Sent data to remote server", log::flag_t::INFO);
+		// Если подключение не выполнено, то выводим сообщение об ошибке подключения клиента к удалённому серверу
+		} else log::print("Failed to connect to remote server", log::flag_t::WARNING);
+	}
+	/**
+	 * @brief Метод обработки событий готовности клиента к работе
+	 *
+	 * @param family семейство адресов клиента
+	 * @param domain доменное имя клиента
+	 * @param ip     IP-адрес клиента
+	 *
+	 */
+	void ready([[maybe_unused]] const event::family_t family, const string & domain, const string & ip) noexcept {
+		// Записываем в лог сообщение о готовности клиента к работе
+		log::print("Client is ready to connect to remote server: %s (%s)", log::flag_t::INFO, domain.c_str(), ip.c_str());
+	}
+	/**
+	 * @brief Метод обработки ошибок клиента
+	 *
+	 * @param error   код ошибки
+	 * @param message сообщение об ошибке
+	 * @param client  объект клиента
+	 *
+	 */
+	void error([[maybe_unused]] const event::error_t error, const string & message, client::socks5_t * client) noexcept {
+		// Записываем ошибку в лог
+		log::print("Client error: %s", log::flag_t::CRITICAL, message.c_str());
+		// Останавливаем событие клиента
+		client->stop();
+	}
+	/**
+	 * @brief Метод обработки ошибок транспортного уровня безопасности TLS
+	 *
+	 * @param error   код ошибки TLS
+	 * @param message сообщение об ошибке TLS
+	 * @param client  объект клиента
+	 *
+	 */
+	void errorTLS([[maybe_unused]] const tls::coder::error_t error, const string & message, client::socks5_t * client) noexcept {
+		// Записываем ошибку в лог TLS
+		log::print("TLS error: %s", log::flag_t::CRITICAL, message.c_str());
+		// Останавливаем событие клиента
+		client->stop();
+	}
+} executor_t;
+
+/**
+ * @brief Функция главного входа в приложение
+ *
+ * @return код выхода из приложения
+ *
+ */
+int32_t main(){
+	/**
+	 * @brief Заводим модуль ядра первым делом
+	 *
+	 * @note Заведение захватывает выдачу памяти процесса и обязано идти
+	 *       ДО всякой выдачи и ДО порождения потоков
+	 *
+	 */
+	fmk::initialize();
+	// Создаём объект исполнителя для обработки событий клиента
+	executor_t executor;
+	// Создаём объект DNS-резолвера
+	unit::dns_t dns(event::family_t::IPV4);
+	// Устанавливаем хост сервера для подключения клиента
+	const string host = "anyks.com";
+	// Создаём объект клиента
+	client::socks5_t client(&dns);
+	// Устанавливаем список поддерживаемых DNS-серверов
+	dns.setServers(vector <string> {"77.88.8.8", "77.88.8.1"});
+	// Создаём событие клиента и сохраняем его идентификатор
+	[[maybe_unused]] const event::id_t eid = client.init(event::family_t::IPV4, event::type_t::SEQPACKET, event::protocol_t::SCTP);
+	// Устананавливаем опции события
+	if(client.setOptions(event::options::NO_SIGILL | event::options::NO_SIGPIPE | event::options::REUSE_ADDR | event::options::NO_IO_BLOCK | event::options::CLOSE_ON_EXEC | event::options::TCP_NO_DELAY))
+		// Записываем в лог сообщение об успешной установке опций события
+		cout << " Successfully set event options!" << endl;
+	// Записываем ошибку в лог установки опций события
+	else cout << " Failed to set event options!" << endl;
+	// Устанавливаем порт и целевой хост для клиента socks5 и добавляем идентификатор события клиента для конечной точки
+	// if(client.setTargetPort(11613) && client.setTarget("217.29.53.105") && client.endpoint(host, 443)){
+	if(client.setTargetPort(2224) && client.setTarget("localhost") && client.endpoint(host, 443)){
+		// Устанавливаем параметры авторизации для клиента
+		client.setUser("user", "pass");
+		// Устанавливаем таймаут клиента на чтение данных 6 секунд
+		client.setTimeout(event::action_t::READ, 6000);
+		// Регистрируем функцию обратного вызова на событие изменения статуса клиента
+		client.on <void (const event::status_t)> ("status", &executor_t::status, &executor, _1, &client);
+		// Регистрируем функцию обратного вызова на событие записи данных клиентом
+		client.on <void (const size_t)> ("write", &executor_t::write, &executor, _1);
+		// Регистрируем функцию обратного вызова на событие подключения клиента к удалённому серверу
+		client.on <void (const bool)> ("connect", &executor_t::connect, &executor, _1, &client);
+		// Регистрируем функцию обратного вызова на событие чтения данных клиентом
+		client.on <void (const uint8_t *, const size_t)> ("read", &executor_t::read, &executor, _1, _2, &client);
+		// Регистрируем функцию обратного вызова на событие ошибок клиента
+		client.on <void (const event::error_t, const string &)> ("error", &executor_t::error, &executor, _1, _2, &client);
+		// Регистрируем функцию обратного вызова на событие готовности клиента к работе
+		client.on <void (const event::family_t, const string &, const string &)> ("ready", &executor_t::ready, &executor, _1, _2, _3);
+		// Регистрируем функцию обратного вызова на событие ошибок транспортного уровня безопасности TLS
+		client.on <void (const tls::coder::error_t, const string &)> ("error_tls", &executor_t::errorTLS, &executor, _1, _2, &client);
+		// Запускаем событие клиента
+		client.start();
+	}
+	// Возвращаем результат
+	return EXIT_SUCCESS;
+}

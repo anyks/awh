@@ -856,6 +856,7 @@ namespace awh {
 				 * \~
 				 */
 				void message(const event::id_t cid, const string & data) noexcept;
+			private:
 				/**
 				 * \~russian
 				 * @brief Метод обработки завершения соединения QUIC
@@ -872,6 +873,31 @@ namespace awh {
 				 * \~
 				 */
 				void closed(const event::id_t cid, const proto::quic::error_t error) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод завершения соединения приложением
+				 *
+				 * @details Соединение QUIC завершается кадром завершения, а ассоциация SCTP
+				 *          SOCK_SEQPACKET — уничтожением события клиента.
+				 *
+				 * @param cid    идентификатор соединения
+				 * @param code   код завершения соединения
+				 * @param reason причина завершения соединения
+				 *
+				 * \~english
+				 * @brief Method terminating a connection by the application
+				 *
+				 * @details A QUIC connection is terminated by the closing frame, and an SCTP
+				 *          SOCK_SEQPACKET association — by the destruction of the client event.
+				 *
+				 * @param cid    connection identifier
+				 * @param code   connection termination code
+				 * @param reason connection termination reason
+				 *
+				 * \~
+				 */
+				void close(const event::id_t cid, const uint64_t code = 0, string_view reason = "") noexcept;
+			private:
 				/**
 				 * \~russian
 				 * @brief Метод обработки собранных данных потока QUIC
@@ -1878,37 +1904,26 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Метод установки функций обратного вызова
+				 * @brief Метод запуска прослушивания основного слушателя фасада
 				 *
-				 * @param callback функции обратного вызова
+				 * @details Слушатель ассоциаций SCTP SOCK_SEQPACKET поднимает бюджет потоков
+				 *          под нумерацию потоков HTTP/3.
+				 *
+				 * @param max максимальное количество ожидающих подключений
+				 * @return    результат запуска прослушивания
 				 *
 				 * \~english
-				 * @brief Method of the setting of the callback functions
+				 * @brief Method starting the listening of the main listener of the facade
 				 *
-				 * @param callback callback functions
+				 * @details A listener of SCTP SOCK_SEQPACKET associations raises the stream budget
+				 *          for the numbering of the HTTP/3 streams.
+				 *
+				 * @param max maximum number of the pending connections
+				 * @return    listening start result
 				 *
 				 * \~
 				 */
-				void callback(const callback_t & callback) noexcept;
-			public:
-				/**
-				 * \~russian
-				 * @brief Метод обработки событий записи данных клиентом
-				 *
-				 * @param eid  идентификатор клиента
-				 * @param size размер данных для записи
-				 * @param ctx  промежуточный контекст для передачи в функцию обратного вызова
-				 *
-				 * \~english
-				 * @brief Method of the processing of the events of the writing of the data by the client
-				 *
-				 * @param eid  client identifier
-				 * @param size size of the data to write
-				 * @param ctx  intermediate context for passing into the callback function
-				 *
-				 * \~
-				 */
-				void write(const event::id_t eid, const size_t size, void * ctx) noexcept;
+				bool listen(const uint16_t max) noexcept;
 			public:
 				/**
 				 * \~russian
@@ -1952,6 +1967,25 @@ namespace awh {
 				 * \~
 				 */
 				size_t send(const event::id_t, const void *, const size_t) noexcept;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод обработки событий записи данных клиентом
+				 *
+				 * @param eid  идентификатор клиента
+				 * @param size размер данных для записи
+				 * @param ctx  промежуточный контекст для передачи в функцию обратного вызова
+				 *
+				 * \~english
+				 * @brief Method of the processing of the events of the writing of the data by the client
+				 *
+				 * @param eid  client identifier
+				 * @param size size of the data to write
+				 * @param ctx  intermediate context for passing into the callback function
+				 *
+				 * \~
+				 */
+				void write(const event::id_t eid, const size_t size, void * ctx) noexcept;
 			public:
 				/**
 				 * \~russian
@@ -1999,6 +2033,21 @@ namespace awh {
 				 * \~
 				 */
 				void destroy(const event::id_t eid) noexcept;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод установки функций обратного вызова
+				 *
+				 * @param callback функции обратного вызова
+				 *
+				 * \~english
+				 * @brief Method of the setting of the callback functions
+				 *
+				 * @param callback callback functions
+				 *
+				 * \~
+				 */
+				void callback(const callback_t & callback) noexcept;
 			public:
 				/**
 				 * \~russian

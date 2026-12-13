@@ -243,6 +243,8 @@ namespace awh {
 				 * \~
 				 */
 				typedef struct __AWH_SHARED_EXPORT__ Peer {
+					// Номер потока сессии клиента
+					uint64_t sid;
 					// Идентификатор события клиента для конечной точки
 					event::id_t eid;
 					// Идентификатор DNS-резолвера
@@ -354,6 +356,51 @@ namespace awh {
 				 * \~
 				 */
 				void dropResolve(const unit::dns_t::id_t did) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод разбора октетов подключённого клиента
+				 *
+				 * @param eid    идентификатор события клиента
+				 * @param buffer буфер полученных данных
+				 * @param size   размер полученных данных
+				 *
+				 * \~english
+				 * @brief Method parsing the octets of a connected client
+				 *
+				 * @param eid    client event identifier
+				 * @param buffer buffer of the received data
+				 * @param size   size of the received data
+				 *
+				 * \~
+				 */
+				void parse(const event::id_t eid, const uint8_t * buffer, const size_t size) noexcept;
+			private:
+				/**
+				 * \~russian
+				 * @brief Метод отправки октетов подключённому клиенту
+				 *
+				 * @details Потоковый транспорт принимает октеты как есть, а ассоциация SCTP
+				 *          SOCK_SEQPACKET — записью потока сессии клиента.
+				 *
+				 * @param eid    идентификатор события клиента
+				 * @param buffer буфер отправляемых данных
+				 * @param size   размер отправляемых данных
+				 * @return       количество принятых к отправке октетов
+				 *
+				 * \~english
+				 * @brief Method sending octets to a connected client
+				 *
+				 * @details A stream transport accepts the octets as they are, and an SCTP
+				 *          SOCK_SEQPACKET association — by a record of the client session stream.
+				 *
+				 * @param eid    client event identifier
+				 * @param buffer buffer of the sent data
+				 * @param size   size of the sent data
+				 * @return       number of the octets accepted for the sending
+				 *
+				 * \~
+				 */
+				size_t sendClient(const event::id_t eid, const void * buffer, const size_t size) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод отправки SOCKS5-ответа прокси-клиенту
@@ -570,6 +617,26 @@ namespace awh {
 				 * \~
 				 */
 				void read(const event::id_t eid, const uint8_t * buffer, const size_t size, void * ctx) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод обработки данных потока транспорта
+				 *
+				 * @param cid  идентификатор клиента
+				 * @param sid  идентификатор потока
+				 * @param data данные потока
+				 * @param fin  признак завершения потока
+				 *
+				 * \~english
+				 * @brief Method processing the transport stream data
+				 *
+				 * @param cid  client identifier
+				 * @param sid  stream identifier
+				 * @param data stream data
+				 * @param fin  stream completion flag
+				 *
+				 * \~
+				 */
+				void stream(const event::id_t cid, const uint64_t sid, const string & data, const bool fin) noexcept;
 			private:
 				/**
 				 * \~russian

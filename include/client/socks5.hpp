@@ -218,6 +218,83 @@ namespace awh {
 				 * \~
 				 */
 				void read(const event::id_t eid, const uint8_t * buffer, const size_t size) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод разбора октетов обмена с прокси-сервером
+				 *
+				 * @param eid    идентификатор клиента
+				 * @param buffer буфер данных клиента
+				 * @param size   размер данных клиента
+				 *
+				 * \~english
+				 * @brief Method parsing the octets of the exchange with the proxy server
+				 *
+				 * @param eid    client identifier
+				 * @param buffer client data buffer
+				 * @param size   client data size
+				 *
+				 * \~
+				 */
+				void parse(const event::id_t eid, const uint8_t * buffer, const size_t size) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод отправки октетов прокси-серверу
+				 *
+				 * @details Потоковый транспорт принимает октеты как есть, а ассоциация SCTP
+				 *          SOCK_SEQPACKET — записью потока сессии
+				 *
+				 * @param eid    идентификатор события клиента
+				 * @param buffer буфер отправляемых данных
+				 * @param size   размер отправляемых данных
+				 * @return       количество принятых к отправке октетов
+				 *
+				 * \~english
+				 * @brief Method sending octets to the proxy server
+				 *
+				 * @details A stream transport accepts the octets as they are, and an SCTP
+				 *          SOCK_SEQPACKET association — by a record of the session stream
+				 *
+				 * @param eid    client event identifier
+				 * @param buffer buffer of the sent data
+				 * @param size   size of the sent data
+				 * @return       number of the octets accepted for the sending
+				 *
+				 * \~
+				 */
+				size_t sendProxy(const event::id_t eid, const void * buffer, const size_t size) noexcept;
+			/**
+			 * Приём сообщений SCTP с метаданными собирается лишь на системах с нативным SCTP
+			 */
+			#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun) || defined(DOXYGEN)
+			private:
+				/**
+				 * \~russian
+				 * @brief Метод обработки принятого сообщения SCTP SOCK_SEQPACKET
+				 *
+				 * @details Обмен с прокси-сервером ведёт сам фасад, поэтому запись потока
+				 *          ассоциации разбирается без транспортного слоя TLS базового клиента.
+				 *
+				 * @param eid  идентификатор события клиента
+				 * @param data данные принятого сообщения
+				 * @param size размер данных принятого сообщения
+				 * @param info метаданные принятого сообщения SCTP
+				 *
+				 * \~english
+				 * @brief Method processing a received SCTP SOCK_SEQPACKET message
+				 *
+				 * @details The exchange with the proxy server is driven by the facade itself,
+				 *          therefore a record of the association stream is parsed without.
+				 *          the transport TLS layer of the base client
+				 *
+				 * @param eid  client event identifier
+				 * @param data received message data
+				 * @param size received message data size
+				 * @param info metadata of the received SCTP message
+				 *
+				 * \~
+				 */
+				void message(const event::id_t eid, const uint8_t * data, const size_t size, const net::sctp::rinfo_t & info) noexcept;
+			#endif
 			private:
 				/**
 				 * \~russian

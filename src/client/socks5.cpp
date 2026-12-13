@@ -265,7 +265,7 @@ void awh::client::Socks5::connect(const event::id_t eid, const bool ok) noexcept
 			// Если извлечение буфера данных запроса выполнено успешно
 			if(this->_socks5.buffer(&buffer, size, this->_ctx)){
 				// Если отправка запроса на прокси-сервер не выполнена
-				if(this->_unit->client.send(eid, buffer, size) != size){
+				if(this->sendProxy(eid, buffer, size) != size){
 					// Если функция обратного вызова не установлена
 					if(!this->_callback.is("error")){
 						/**
@@ -342,6 +342,22 @@ void awh::client::Socks5::state(const event::id_t eid, const event::status_t sta
  *
  */
 void awh::client::Socks5::read(const event::id_t eid, const uint8_t * buffer, const size_t size) noexcept {
+	// Если транспорт SCTP SOCK_SEQPACKET — записи разбирает обработчик sctp, дублирующий отклик чтения не разбираем
+	if((this->_unit != nullptr) && (this->_unit->client.protocol(eid) == event::protocol_t::SCTP) && (this->_unit->client.type(eid) == event::type_t::SEQPACKET))
+		// Выходим из метода
+		return;
+	// Разбираем октеты потокового транспорта
+	this->parse(eid, buffer, size);
+}
+/**
+ * @brief Метод разбора октетов обмена с прокси-сервером
+ *
+ * @param eid    идентификатор клиента
+ * @param buffer буфер данных клиента
+ * @param size   размер данных клиента
+ *
+ */
+void awh::client::Socks5::parse(const event::id_t eid, const uint8_t * buffer, const size_t size) noexcept {
 	// Если DNS-резолвер находится в рабочем состоянии или клиент находится в рабочем состоянии
 	if(((this->_dns.client != nullptr && this->_dns.client->working()) || (this->_unit != nullptr && this->_unit->client.working()))){
 		/**
@@ -602,7 +618,7 @@ void awh::client::Socks5::read(const event::id_t eid, const uint8_t * buffer, co
 								// Если извлечение буфера данных запроса выполнено успешно
 								if(this->_socks5.buffer(&buffer, size, this->_ctx)){
 									// Если отправка запроса на прокси-сервер не выполнена
-									if(this->_unit->client.send(this->_id.eid, buffer, size) != size){
+									if(this->sendProxy(this->_id.eid, buffer, size) != size){
 										// Если функция обратного вызова не установлена
 										if(!this->_callback.is("error")){
 											/**
@@ -862,7 +878,7 @@ void awh::client::Socks5::read(const event::id_t eid, const uint8_t * buffer, co
 							// Если извлечение буфера данных запроса выполнено успешно
 							if(this->_socks5.buffer(&buffer, size, this->_ctx)){
 								// Если отправка запроса на прокси-сервер не выполнена
-								if(this->_unit->client.send(this->_id.eid, buffer, size) != size){
+								if(this->sendProxy(this->_id.eid, buffer, size) != size){
 									// Если функция обратного вызова не установлена
 									if(!this->_callback.is("error")){
 										/**
@@ -929,6 +945,57 @@ void awh::client::Socks5::read(const event::id_t eid, const uint8_t * buffer, co
 		}
 	}
 }
+/**
+ * @brief Метод отправки октетов прокси-серверу
+ *
+ * @param eid    идентификатор события клиента
+ * @param buffer буфер отправляемых данных
+ * @param size   размер отправляемых данных
+ * @return       количество принятых к отправке октетов
+ *
+ */
+size_t awh::client::Socks5::sendProxy(const event::id_t eid, const void * buffer, const size_t size) noexcept {
+	// Если юнит клиента отсутствует — отправлять нечем
+	if(this->_unit == nullptr)
+		// Возвращаем значение по умолчанию
+		return 0;
+	/**
+	 * Отправка записью SCTP собирается лишь на системах с нативным SCTP
+	 */
+	#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+		// Ассоциация SCTP SOCK_SEQPACKET принимает октеты записью потока сессии
+		if((this->_unit->client.protocol(eid) == event::protocol_t::SCTP) && (this->_unit->client.type(eid) == event::type_t::SEQPACKET)){
+			// Пустые записи на транспорте SCTP не отправляются
+			if(size == 0)
+				// Возвращаем значение по умолчанию
+				return 0;
+			// Метаданные отправляемой записи SCTP
+			net::sctp::minfo_t info;
+			// Отправляем запись нулевым потоком ассоциации
+			return this->_unit->client.send(eid, buffer, size, info, true);
+		}
+	#endif
+	// Отправляем октеты потоковому транспорту
+	return this->_unit->client.send(eid, buffer, size);
+}
+/**
+ * Приём сообщений SCTP с метаданными собирается лишь на системах с нативным SCTP
+ */
+#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+	/**
+	 * @brief Метод обработки принятого сообщения SCTP SOCK_SEQPACKET
+	 *
+	 * @param eid  идентификатор события клиента
+	 * @param data данные принятого сообщения
+	 * @param size размер данных принятого сообщения
+	 * @param info метаданные принятого сообщения SCTP
+	 *
+	 */
+	void awh::client::Socks5::message(const event::id_t eid, const uint8_t * data, const size_t size, [[maybe_unused]] const net::sctp::rinfo_t & info) noexcept {
+		// Разбираем запись потока ассоциации обменом с прокси-сервером
+		this->parse(eid, data, size);
+	}
+#endif
 /**
  * @brief Метод разрешения доменного имени удалённого хоста в сетевой адрес
  *
@@ -1506,7 +1573,7 @@ size_t awh::client::Socks5::send(const void * buffer, const size_t size) noexcep
 					return 0;
 				}
 				// Выполняем отправку данных серверу
-				return this->_unit->client.send(this->_id.eid, buffer, size);
+				return this->sendProxy(this->_id.eid, buffer, size);
 			// Если клиент для работы с UDP протоколом инициализирован
 			} else {
 				// Если идентификатор TLS и объект TLS установлены

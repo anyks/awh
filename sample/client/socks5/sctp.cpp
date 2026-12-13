@@ -1,5 +1,5 @@
 /**
- * @file socks5-sctp.cpp
+ * @file sctp.cpp
  * @date 2026-12-13
  *
  * @license{LicenseRef-AWH-1.0}

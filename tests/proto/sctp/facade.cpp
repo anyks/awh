@@ -58,6 +58,12 @@
 #if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
 
 /**
+ * Подключаем заголовочные файлы базовых фасадов для проверки потокового SCTP
+ */
+#include <client/client.hpp>
+#include <server/server.hpp>
+
+/**
  * Используем пространство имён AWH
  */
 using namespace awh;
@@ -1106,5 +1112,135 @@ TEST_F(SctpFacadeTest, StreamSendAcceptsPartiallyWithoutStall){
 	ASSERT_EQ(assembled.size(), config.sizes.front()) << "Сервер принял не весь объём обмена";
 	// Проверяем, что принятый объём совпадает с отправленным до октета
 	EXPECT_EQ(assembled, result.transmitted.front()) << "Принятый объём не совпадает с отправленным";
+}
+
+/**
+ * @brief Проверка потокового обмена базовых фасадов поверх SCTP SOCK_SEQPACKET
+ *
+ * @details Базовые фасады awh::Server/awh::Client мультиплексируют потоки SCTP
+ *          по аналогии с QUIC: open() выделяет номер потока, send(sid,…) шлёт
+ *          сообщением указанного потока, приём приходит откликом "stream" с
+ *          номером потока. Сервер отражает принятое сообщение тем же потоком
+ *
+ */
+TEST_F(SctpFacadeTest, BaseFacadeSeqpacketStreamEcho){
+	// Проба базовых фасадов с обработчиками-членами (привязка через std::bind)
+	struct probe_t {
+		// Серверный фасад
+		awh::Server srv;
+		// Клиентский фасад
+		awh::Client cli;
+		// Принятый клиентом объём обмена
+		std::string rx;
+		// Признак получения отражённого сообщения
+		bool got{false};
+		// Порт прослушивания сервера
+		uint16_t port{0};
+		/**
+		 * @brief Метод отражения принятого сервером сообщения тем же потоком
+		 *
+		 */
+		void onStream(const event::id_t cid, const uint64_t sid, const std::string & data, const bool fin){
+			// Отражаем принятое сообщение клиенту тем же потоком
+			srv.send(cid, sid, data.data(), data.size(), true);
+		}
+		/**
+		 * @brief Метод приёма клиентом отражённого сообщения
+		 *
+		 */
+		void onCliStream(const uint64_t sid, const std::string & data, const bool fin){
+			// Запоминаем принятый объём обмена
+			rx = data;
+			// Отмечаем получение отражённого сообщения
+			got = true;
+			// Останавливаем клиентский фасад
+			cli.stop();
+			// Останавливаем серверный фасад
+			srv.stop();
+		}
+		/**
+		 * @brief Метод открытия потока и отправки сообщения по подключении клиента
+		 *
+		 */
+		void onConnect(const bool ok){
+			// Если подключение состоялось
+			if(ok){
+				// Открываем поток приложения
+				const uint64_t sid = cli.open();
+				// Отправляем сообщение указанным потоком
+				cli.send(sid, "ping", 4, true);
+			}
+		}
+		/**
+		 * @brief Метод запуска прослушивания и клиента по готовности сервера
+		 *
+		 */
+		void onServerStatus(const event::status_t status){
+			// Если сервер запущен
+			if(status == event::status_t::LAUNCHED){
+				// Начинаем прослушивание подключений
+				srv.listen(16);
+				// Поднимаем клиента в том же потоке цикла (подключение по статусу LAUNCHED)
+				cli.start();
+			}
+		}
+		/**
+		 * @brief Метод инициирования подключения по готовности клиента
+		 *
+		 */
+		void onCliStatus(const event::status_t status){
+			// Если клиент запущен
+			if(status == event::status_t::LAUNCHED){
+				// Инициируем подключение к серверу
+				cli.connect();
+			}
+		}
+	};
+	// Создаём пробу базовых фасадов
+	probe_t probe;
+	// Выбираем свободный порт прослушивания
+	probe.port = this->pickPort();
+	// Инициализируем серверный фасад транспортом SCTP SOCK_SEQPACKET
+	ASSERT_GT(probe.srv.init(event::family_t::IPV4, event::type_t::SEQPACKET, event::protocol_t::SCTP), 0) << "Серверный фасад не инициализирован";
+	// Устанавливаем адрес прослушивания сервера
+	ASSERT_TRUE(probe.srv.setHost("127.0.0.1")) << "Адрес сервера не установлен";
+	// Устанавливаем порт прослушивания сервера
+	ASSERT_TRUE(probe.srv.setPort(probe.port)) << "Порт сервера не установлен";
+	// Подписываемся на приём сообщений сервером с метаданными потока
+	probe.srv.on <void (const event::id_t, const uint64_t, const std::string &, const bool)> ("stream", &probe_t::onStream, &probe, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3, std::placeholders::_4);
+	// Подписываемся на изменение статуса сервера (запуск прослушивания и клиента)
+	probe.srv.on <void (const event::status_t)> ("status", &probe_t::onServerStatus, &probe, std::placeholders::_1);
+	// Инициализируем клиентский фасад транспортом SCTP SOCK_SEQPACKET
+	ASSERT_GT(probe.cli.init(event::family_t::IPV4, event::type_t::SEQPACKET, event::protocol_t::SCTP), 0) << "Клиентский фасад не инициализирован";
+	// Устанавливаем адрес целевого сервера
+	ASSERT_TRUE(probe.cli.setTarget("127.0.0.1")) << "Адрес цели не установлен";
+	// Устанавливаем порт целевого сервера
+	ASSERT_TRUE(probe.cli.setTargetPort(probe.port)) << "Порт цели не установлен";
+	// Подписываемся на приём отражённых сообщений клиентом
+	probe.cli.on <void (const uint64_t, const std::string &, const bool)> ("stream", &probe_t::onCliStream, &probe, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3);
+	// Подписываемся на событие подключения клиента
+	probe.cli.on <void (const bool)> ("connect", &probe_t::onConnect, &probe, std::placeholders::_1);
+	// Подписываемся на изменение статуса клиента (инициация подключения по готовности)
+	probe.cli.on <void (const event::status_t)> ("status", &probe_t::onCliStatus, &probe, std::placeholders::_1);
+	// Запускаем серверный фасад в отдельном потоке (клиент поднимается из колбэка статуса)
+	std::thread serverThread([&probe]{ probe.srv.start(); });
+	// Ожидаем получения отражённого сообщения со сторожевым пределом
+	const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+	/**
+	 * Ожидаем получения отражённого сообщения до сторожевого предела
+	 */
+	while(!probe.got && (std::chrono::steady_clock::now() < deadline))
+		// Уступаем поток на время ожидания
+		std::this_thread::sleep_for(std::chrono::milliseconds(10));
+	// Останавливаем клиентский фасад
+	probe.cli.stop();
+	// Останавливаем серверный фасад
+	probe.srv.stop();
+	// Дожидаемся завершения потока сервера
+	if(serverThread.joinable()) serverThread.join();
+	// Проверяем, что отражённое сообщение получено
+	EXPECT_TRUE(probe.got) << "Отражённое сообщение потоком SCTP не получено";
+	// Проверяем, что принятый объём совпадает с отправленным
+	EXPECT_EQ(probe.rx, "ping") << "Принятый объём не совпадает с отправленным";
 }
 #endif

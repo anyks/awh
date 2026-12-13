@@ -65,7 +65,7 @@ namespace sample {
 					string _response;
 				private:
 					// Режим работы прокси
-					awh::proto::http::proxy::client_t::mode_t _mode;
+					proto::http::proxy::client_t::mode_t _mode;
 				public:
 					/**
 					 * @brief Метод обработки событий изменения статуса клиента
@@ -151,7 +151,7 @@ namespace sample {
 						// Сохраняем полученные данные для определения завершения туннеля
 						this->_response.append(reinterpret_cast <const char *> (data), size);
 						// Если в туннеле получен заголовок ответа, останавливаем клиент
-						if((this->_mode == awh::proto::http::proxy::client_t::mode_t::TUNNEL) && (this->_response.find("\r\n\r\n") != string::npos))
+						if((this->_mode == proto::http::proxy::client_t::mode_t::TUNNEL) && (this->_response.find("\r\n\r\n") != string::npos))
 							// Останавливаем событие клиента
 							client->stop();
 					}
@@ -244,7 +244,7 @@ namespace sample {
 					 * @param mode       режим работы прокси
 					 *
 					 */
-					Executor(const string & target, const uint16_t targetPort, const awh::proto::http::proxy::client_t::mode_t mode) noexcept :
+					Executor(const string & target, const uint16_t targetPort, const proto::http::proxy::client_t::mode_t mode) noexcept :
 					 _target(target + ":" + std::to_string(targetPort)), _response{""}, _mode(mode) {}
 			} executor_t;
 
@@ -260,7 +260,7 @@ namespace sample {
 			 * @return          код выхода из приложения
 			 *
 			 */
-			int32_t run(const awh::proto::http::version_t version, const awh::proto::http::proxy::client_t::mode_t mode, const bool targetTLS, const int32_t argc, char ** argv, const awh::event::protocol_t transport) noexcept {
+			int32_t run(const proto::http::version_t version, const proto::http::proxy::client_t::mode_t mode, const bool targetTLS, const int32_t argc, char ** argv, const event::protocol_t transport) noexcept {
 				// Если аргументов недостаточно, выводим подсказку
 				if(argc < 7){
 					// Выводим формат командной строки
@@ -289,11 +289,15 @@ namespace sample {
 				// Устанавливаем список поддерживаемых DNS-серверов
 				dns.setServers(vector <string> {"77.88.8.8", "77.88.8.1"});
 				// Определяем транспортный протокол по версии HTTP и заданному транспорту
-				const event::protocol_t protocol = (version == awh::proto::http::version_t::HTTP3 ? event::protocol_t::QUIC : transport);
-				// Создаём контекст безопасности для HTTP/2 и HTTP/3
-				const tls::coder::id_t cts = (version == awh::proto::http::version_t::HTTP1_1 ? 0 : tls::coder::context(event::node_t::CLIENT, protocol));
+				const event::protocol_t protocol = (version == proto::http::version_t::HTTP3 ? (transport == event::protocol_t::SCTP ? event::protocol_t::SCTP : event::protocol_t::QUIC) : transport);
+				// Признак потоков HTTP/3 поверх ассоциации SCTP SOCK_SEQPACKET
+				const bool seqpacket = ((version == proto::http::version_t::HTTP3) && (protocol == event::protocol_t::SCTP));
+				// Тип сокета транспорта до прокси
+				const event::type_t type = ((protocol == event::protocol_t::QUIC) ? event::type_t::DATAGRAM : (seqpacket ? event::type_t::SEQPACKET : event::type_t::STREAM));
+				// Создаём контекст безопасности для HTTP/2 и HTTP/3 поверх QUIC
+				const tls::coder::id_t cts = (((version == proto::http::version_t::HTTP1_1) || seqpacket) ? 0 : tls::coder::context(event::node_t::CLIENT, protocol));
 				// Если контекст безопасности не создан, завершаем работу с ошибкой
-				if((version != awh::proto::http::version_t::HTTP1_1) && (cts == 0)){
+				if((version != proto::http::version_t::HTTP1_1) && !seqpacket && (cts == 0)){
 					// Выводим сообщение об ошибке создания контекста
 					log::print("TLS context is not created", log::flag_t::CRITICAL);
 					// Завершаем работу с ошибкой
@@ -302,7 +306,7 @@ namespace sample {
 				// Если контекст безопасности создан, устанавливаем его параметры
 				if(cts > 0){
 					// Устанавливаем ALPN протоколы TLS
-					tls::coder::alpn(cts, {{0, (version == awh::proto::http::version_t::HTTP3 ? "h3" : "h2")}});
+					tls::coder::alpn(cts, {{0, (version == proto::http::version_t::HTTP3 ? "h3" : "h2")}});
 					// Устанавливаем доверенный центр сертификации
 					tls::coder::ca(cts, caFile);
 					// Устанавливаем имя хоста TLS
@@ -311,7 +315,7 @@ namespace sample {
 					tls::coder::validateServerNameIndication(cts, true);
 				}
 				// Создаём объект клиента HTTP-прокси
-				awh::client::http_proxy_t client((version == awh::proto::http::version_t::HTTP1_1 ? 0 : tls::coder::transport(cts)), &dns);
+				awh::client::http_proxy_t client(((cts == 0) ? 0 : tls::coder::transport(cts)), &dns);
 				// Создаём контекст безопасности TLS к целевому хосту поверх туннеля
 				const tls::coder::id_t ctt = (targetTLS ? tls::coder::context(event::node_t::CLIENT, event::protocol_t::TCP) : 0);
 				// Если контекст безопасности к цели запрошен, но не создан — завершаем работу с ошибкой
@@ -346,7 +350,7 @@ namespace sample {
 				// Устанавливаем учётные данные прокси
 				client.setUser(user, password);
 				// Создаём событие клиента
-				const event::id_t eid = client.init(event::family_t::IPV4, (protocol == event::protocol_t::QUIC ? event::type_t::DATAGRAM : event::type_t::STREAM), protocol);
+				const event::id_t eid = client.init(event::family_t::IPV4, type, protocol);
 				// Если событие не создано, завершаем работу с ошибкой
 				if(eid == 0){
 					// Выводим сообщение об ошибке создания события
@@ -370,7 +374,7 @@ namespace sample {
 				// Если используется QUIC, устанавливаем его параметры
 				if(protocol == event::protocol_t::QUIC){
 					// Создаём объект параметров QUIC
-					awh::proto::quic::params::params_t params;
+					proto::quic::params::params_t params;
 					// Устанавливаем таймаут простоя QUIC
 					params.maxIdleTimeout = 30000;
 					// Устанавливаем начальный лимит данных соединения
@@ -391,7 +395,7 @@ namespace sample {
 					client.params(params);
 				}
 				// Устанавливаем адрес прокси и конечную точку туннеля
-				if(!client.setTarget(host) || !client.setTargetPort(port) || ((mode == awh::proto::http::proxy::client_t::mode_t::TUNNEL) && !client.endpoint(target, targetPort))){
+				if(!client.setTarget(host) || !client.setTargetPort(port) || ((mode == proto::http::proxy::client_t::mode_t::TUNNEL) && !client.endpoint(target, targetPort))){
 					// Выводим сообщение об ошибке настройки цели
 					log::print("Failed to configure proxy target", log::flag_t::CRITICAL);
 					// Завершаем работу с ошибкой

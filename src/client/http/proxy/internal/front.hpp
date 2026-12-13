@@ -155,6 +155,21 @@ namespace awh {
 			protected:
 				/**
 				 * \~russian
+				 * @brief Метод проверки работы соединения по протоколу SCTP
+				 *
+				 * @return признак работы соединения по протоколу SCTP
+				 *
+				 * \~english
+				 * @brief Method checking the connection operation by the SCTP protocol
+				 *
+				 * @return flag of the connection operation by the SCTP protocol
+				 *
+				 * \~
+				 */
+				bool sctp() const noexcept;
+			protected:
+				/**
+				 * \~russian
 				 * @brief Метод завершения ответа в модуле HTTP/1.x
 				 *
 				 * @param stream состояние потока
@@ -247,7 +262,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				bool head(stream_t & stream, const awh::proto::http::provider_t * provider, const bool endStream) noexcept;
+				bool head(stream_t & stream, const proto::http::provider_t * provider, const bool endStream) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод передачи тела ответа в модуль HTTP/1.x
@@ -455,7 +470,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				virtual bool request(const awh::proto::http::headers_t & headers, const string & body) noexcept = 0;
+				virtual bool request(const proto::http::headers_t & headers, const string & body) noexcept = 0;
 				/**
 				 * \~russian
 				 * @brief Метод постановки данных потока в очередь
@@ -516,7 +531,7 @@ namespace awh {
 		typedef class http_proxy_t::Http2 : public front_t {
 			private:
 				// Парсер сессии HTTP/2
-				unique_ptr <awh::proto::http::parser_http2_t> _parser;
+				unique_ptr <proto::http::parser_http2_t> _parser;
 			public:
 				/**
 				 * \~russian
@@ -604,7 +619,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				bool request(const awh::proto::http::headers_t & headers, const string & body) noexcept;
+				bool request(const proto::http::headers_t & headers, const string & body) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод постановки данных потока HTTP/2 в очередь
@@ -654,8 +669,30 @@ namespace awh {
 		 */
 		typedef class http_proxy_t::Http3 : public front_t {
 			private:
+				// Потоки, завершение которых несёт секция трейлеров транспорта SCTP
+				vector <uint64_t> _ended;
+			private:
 				// Парсер сессии HTTP/3
-				unique_ptr <awh::proto::http::parser_http3_t> _parser;
+				unique_ptr <proto::http::parser_http3_t> _parser;
+			private:
+				/**
+				 * \~russian
+				 * @brief Метод применения завершения потоков, отмеченных секцией трейлеров
+				 *
+				 * @details Транспорт SCTP SOCK_SEQPACKET границ записи не завершает поток
+				 *          HTTP/3, поэтому завершение потока несёт секция трейлеров, а
+				 *          применяется оно после выхода из разбора кадров.
+				 *
+				 * \~english
+				 * @brief Method applying the completion of the streams marked by the trailer section
+				 *
+				 * @details The SCTP SOCK_SEQPACKET transport does not complete an HTTP/3 stream
+				 *          by the record boundary, therefore the stream completion is carried by
+				 *          the trailer section and is applied after leaving the frame parsing.
+				 *
+				 * \~
+				 */
+				void apply() noexcept;
 			public:
 				/**
 				 * \~russian
@@ -681,6 +718,16 @@ namespace awh {
 				 * \~
 				 */
 				bool start() noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод дочистки неотправленного хвоста кадров HTTP/3
+				 *
+				 * \~english
+				 * @brief Method draining the unsent HTTP/3 frame tail
+				 *
+				 * \~
+				 */
+				void drain() noexcept;
 			public:
 				/**
 				 * \~russian
@@ -715,7 +762,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				bool request(const awh::proto::http::headers_t & headers, const string & body) noexcept;
+				bool request(const proto::http::headers_t & headers, const string & body) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод разбора данных потока HTTP/3

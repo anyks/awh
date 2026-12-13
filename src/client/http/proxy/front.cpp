@@ -57,18 +57,40 @@ void awh::client::HttpProxy::Front::service() noexcept {
 	this->_retired.clear();
 	// Если очередь FORWARD пуста, повторное подключение не требуется
 	if((this->_owner._params.type == event::type_t::STREAM) &&
-	   (this->_owner._ctx.state == awh::proto::http::proxy::client_t::state_t::NONE) &&
-	   (this->_owner._ctx.mode == awh::proto::http::proxy::client_t::mode_t::FORWARD))
+	   (this->_owner._ctx.state == proto::http::proxy::client_t::state_t::NONE) &&
+	   (this->_owner._ctx.mode == proto::http::proxy::client_t::mode_t::FORWARD))
 		// Отключаем переподключение после завершения очереди
 		this->_owner._unit->client.setOption(this->_owner._id.eid, event::options::AUTO_RECONNECT, false);
 	// Если накоплен следующий запрос или требуется повторная авторизация
-	if(this->_resume && ((this->_owner._ctx.state == awh::proto::http::proxy::client_t::state_t::REQUEST) || (this->_owner._ctx.state == awh::proto::http::proxy::client_t::state_t::AUTH))){
+	if(this->_resume && ((this->_owner._ctx.state == proto::http::proxy::client_t::state_t::REQUEST) || (this->_owner._ctx.state == proto::http::proxy::client_t::state_t::AUTH))){
 		// Сбрасываем признак отправки следующего запроса
 		this->_resume = false;
 		// Отправляем следующий запрос
 		this->_owner.sendRequest();
 	// Иначе сбрасываем отложенный запрос
 	} else this->_resume = false;
+}
+/**
+ * @brief Метод проверки работы соединения по протоколу SCTP
+ *
+ * @return признак работы соединения по протоколу SCTP
+ *
+ */
+bool awh::client::HttpProxy::Front::sctp() const noexcept {
+	// Результат работы функции
+	bool result = false;
+	/**
+	 * Определение протокола SCTP собирается лишь на системах с нативным SCTP
+	 */
+	#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+		// Определяем протокол и тип сокета транспорта клиента
+		result = (
+			(this->_owner._params.protocol == event::protocol_t::SCTP) &&
+			(this->_owner._params.type == event::type_t::SEQPACKET)
+		);
+	#endif
+	// Выводим результат
+	return result;
 }
 /**
  * @brief Метод завершения ответа в модуле HTTP/1.x
@@ -101,7 +123,7 @@ void awh::client::HttpProxy::Front::finish(stream_t & stream) noexcept {
 	// Помечаем поток выведенным из работы
 	stream.retired = true;
 	// Сбрасываем идентификатор активного потока
-	this->_sid = awh::proto::quic::connection_t::INVALID_STREAM;
+	this->_sid = proto::quic::connection_t::INVALID_STREAM;
 	// Откладываем разрушение состояния потока до выхода из парсера
 	this->_retired.push_back(::move(stream));
 	// Следующий запрос отправляется после выхода из парсера
@@ -123,7 +145,7 @@ void awh::client::HttpProxy::Front::abort(const uint64_t sid) noexcept {
 	// Помечаем поток выведенным из работы
 	stream->retired = true;
 	// Сбрасываем идентификатор активного потока
-	this->_sid = awh::proto::quic::connection_t::INVALID_STREAM;
+	this->_sid = proto::quic::connection_t::INVALID_STREAM;
 	// Откладываем разрушение состояния потока до выхода из парсера
 	this->_retired.push_back(::move(*stream));
 	// Запоминаем обрыв недоставленного ответа
@@ -142,6 +164,8 @@ void awh::client::HttpProxy::Front::flushWire(const uint64_t sid) noexcept {
 		return;
 	// Помечаем выполнение досылки
 	this->_flushing = true;
+	// Признак работы соединения по протоколу SCTP
+	const bool sctp = this->sctp();
 	// Ищем накопленные байты потока
 	auto item = this->_wire.find(sid);
 	// Если байты найдены
@@ -152,8 +176,8 @@ void awh::client::HttpProxy::Front::flushWire(const uint64_t sid) noexcept {
 		 * Досылаем буфер до полной приёмки
 		 */
 		while(!pending.first.empty()){
-			// Число байт, принятых транспортом
-			const size_t sent = this->_owner.client_t::send(sid, pending.first.data(), pending.first.size(), false);
+			// Число байт, принятых транспортом: на SCTP каждая отправка несёт границу записи
+			const size_t sent = this->_owner.client_t::send(sid, pending.first.data(), pending.first.size(), sctp);
 			// Если транспорт не принял данные — ожидаем следующего события
 			if(sent == 0)
 				// Прерываем досылку
@@ -164,7 +188,7 @@ void awh::client::HttpProxy::Front::flushWire(const uint64_t sid) noexcept {
 		// Если буфер опустошён
 		if(pending.first.empty()){
 			// Если запрошено завершение потока — передаём его транспорту
-			if(pending.second)
+			if(pending.second && !sctp)
 				// Передаём завершение потока транспорту
 				this->_owner.client_t::send(sid, nullptr, 0, true);
 			// Удаляем опустошённую запись
@@ -216,13 +240,13 @@ bool awh::client::HttpProxy::Front::forbidden(const string_view name) noexcept {
  * @return          результат обработки головы
  *
  */
-bool awh::client::HttpProxy::Front::head(stream_t & stream, const awh::proto::http::provider_t * provider, const bool endStream) noexcept {
+bool awh::client::HttpProxy::Front::head(stream_t & stream, const proto::http::provider_t * provider, const bool endStream) noexcept {
 	// Если провайдер не является ответом
-	if(provider->direct != awh::proto::http::direct_t::RESPONSE)
+	if(provider->direct != proto::http::direct_t::RESPONSE)
 		// Продолжаем разбор
 		return true;
 	// Получаем ответ прокси
-	const awh::proto::http::response_t & response = * static_cast <const awh::proto::http::response_t *> (provider);
+	const proto::http::response_t & response = * static_cast <const proto::http::response_t *> (provider);
 	// Ответы informational не передаются прикладному HTTP/1-модулю
 	if((response.code >= 100) && (response.code < 200)){
 		// Очищаем поля информационного ответа
@@ -237,7 +261,7 @@ bool awh::client::HttpProxy::Front::head(stream_t & stream, const awh::proto::ht
 	// Формируем стартовую строку HTTP/1.1
 	string wire = fmk::format("HTTP/1.1 %u %s\r\n", response.code, message.c_str());
 	// Признак туннеля CONNECT
-	stream.tunnel = ((this->_owner._ctx.mode == awh::proto::http::proxy::client_t::mode_t::TUNNEL) && (response.code >= 200) && (response.code < 300));
+	stream.tunnel = ((this->_owner._ctx.mode == proto::http::proxy::client_t::mode_t::TUNNEL) && (response.code >= 200) && (response.code < 300));
 	// Признак ответа без тела
 	const bool empty = (response.code == 204) || (response.code == 205) || (response.code == 304) || stream.head;
 	// Запоминаем признак ответа без тела
@@ -316,8 +340,8 @@ void awh::client::HttpProxy::Front::data(stream_t & stream, const void * data, c
  */
 bool awh::client::HttpProxy::Front::send() noexcept {
 	// Если туннель уже установлен либо активный поток ещё не завершён
-	if((this->_owner._ctx.state == awh::proto::http::proxy::client_t::state_t::HANDSHAKE) ||
-	   (this->_owner._ctx.state == awh::proto::http::proxy::client_t::state_t::COMPLETED) || this->pending())
+	if((this->_owner._ctx.state == proto::http::proxy::client_t::state_t::HANDSHAKE) ||
+	   (this->_owner._ctx.state == proto::http::proxy::client_t::state_t::COMPLETED) || this->pending())
 		// Новый запрос отправлять нельзя
 		return false;
 	// Разрушаем состояния потоков предыдущего ответа
@@ -333,33 +357,33 @@ bool awh::client::HttpProxy::Front::send() noexcept {
 		// Возвращаем отрицательный результат
 		return false;
 	// Парсер проводного запроса HTTP/1.1
-	awh::proto::http::parser_http_t request(awh::proto::http::direct_t::REQUEST);
+	proto::http::parser_http_t request(proto::http::direct_t::REQUEST);
 	// Устанавливаем протокол соединения с прокси
-	request.proto(awh::proto::http::proto_t::PROXY1);
+	request.proto(proto::http::proto_t::PROXY1);
 	// Тело разобранного запроса
 	string body = "";
 	// Поля заголовков разобранного запроса
 	vector <pair <string, string>> fields;
 	// Провайдер разобранного запроса
-	unique_ptr <awh::proto::http::provider_t> provider;
+	unique_ptr <proto::http::provider_t> provider;
 	// Подписываем готовность провайдера запроса
-	request.on(awh::proto::http::parser_http_t::provider_callback_t([&provider](const uint32_t, const awh::proto::http::provider_t * item, const bool) noexcept -> bool {
+	request.on(proto::http::parser_http_t::provider_callback_t([&provider](const uint32_t, const proto::http::provider_t * item, const bool) noexcept -> bool {
 		// Сохраняем копию провайдера
 		provider = item->clone();
 		// Продолжаем разбор
 		return true;
 	}));
 	// Подписываем получение полей заголовков
-	request.on(awh::proto::http::parser_http_t::header_callback_t([&fields](const uint32_t, const string_view name, const string_view value, const awh::proto::http::parser_t::part_t part) noexcept -> bool {
+	request.on(proto::http::parser_http_t::header_callback_t([&fields](const uint32_t, const string_view name, const string_view value, const proto::http::parser_t::part_t part) noexcept -> bool {
 		// Дописываем поля заголовков запроса
-		if(part == awh::proto::http::parser_t::part_t::HEADERS)
+		if(part == proto::http::parser_t::part_t::HEADERS)
 			// Сохраняем очередное поле
 			fields.emplace_back(string(name), string(value));
 		// Продолжаем разбор
 		return true;
 	}));
 	// Подписываем получение тела запроса
-	request.on(awh::proto::http::parser_http_t::data_callback_t([&body](const uint32_t, const void * data, const size_t length, const bool) noexcept -> bool {
+	request.on(proto::http::parser_http_t::data_callback_t([&body](const uint32_t, const void * data, const size_t length, const bool) noexcept -> bool {
 		// Дописываем порцию тела запроса
 		body.append(reinterpret_cast <const char *> (data), length);
 		// Продолжаем разбор
@@ -368,11 +392,11 @@ bool awh::client::HttpProxy::Front::send() noexcept {
 	// Разбираем сформированный запрос
 	request.parse(buffer, size);
 	// Если провайдер не получен
-	if((provider == nullptr) || (provider->direct != awh::proto::http::direct_t::REQUEST))
+	if((provider == nullptr) || (provider->direct != proto::http::direct_t::REQUEST))
 		// Возвращаем отрицательный результат
 		return false;
 	// Контейнер заголовков потокового запроса
-	awh::proto::http::headers_t headers(::move(provider));
+	proto::http::headers_t headers(::move(provider));
 	/**
 	 * Переносим обычные поля заголовков в контейнер
 	 */
@@ -406,7 +430,7 @@ bool awh::client::HttpProxy::Front::active() const noexcept {
  */
 bool awh::client::HttpProxy::Front::pending() const noexcept {
 	// Возвращаем признак наличия активного потока
-	return (this->_sid != awh::proto::quic::connection_t::INVALID_STREAM);
+	return (this->_sid != proto::quic::connection_t::INVALID_STREAM);
 }
 /**
  * @brief Метод отправки данных туннеля
@@ -447,7 +471,7 @@ void awh::client::HttpProxy::Front::stop() noexcept {
 	// Разрушаем отложенные состояния потоков
 	this->_retired.clear();
 	// Сбрасываем идентификатор активного потока
-	this->_sid = awh::proto::quic::connection_t::INVALID_STREAM;
+	this->_sid = proto::quic::connection_t::INVALID_STREAM;
 }
 /**
  * @brief Метод возобновления отправки после освобождения буфера
@@ -488,7 +512,7 @@ void awh::client::HttpProxy::Front::parse([[maybe_unused]] const uint64_t sid, [
 awh::client::HttpProxy::Front::Front(http_proxy_t & owner) noexcept :
  _active(false), _resume(false),
  _failed(false), _aborted(false), _flushing(false),
- _sid(awh::proto::quic::connection_t::INVALID_STREAM), _owner(owner) {}
+ _sid(proto::quic::connection_t::INVALID_STREAM), _owner(owner) {}
 /**
  * @brief Деструктор
  *

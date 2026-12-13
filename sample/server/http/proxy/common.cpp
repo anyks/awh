@@ -179,7 +179,7 @@ namespace sample {
 			 */
 			static __AWH_INLINE__ void configure(awh::server::http_proxy_t & proxy, const mode_t mode) noexcept {
 				// Устанавливаем схему авторизации Basic для клиентов прокси
-				proxy.scheme(awh::proto::http::auth_t::type_t::BASIC);
+				proxy.scheme(proto::http::auth_t::type_t::BASIC);
 				// Регистрируем проверку пары имя/пароль клиентов прокси
 				proxy.callbackCheckUser([](const string & user, const string & pass) noexcept -> bool {
 					// Возвращаем результат сверки предъявленной пары с эталонной
@@ -211,7 +211,7 @@ namespace sample {
 			 * @return       код выхода из приложения
 			 *
 			 */
-			int32_t http(const mode_t mode, const uint16_t port, const awh::event::protocol_t listen, const awh::event::protocol_t target) noexcept {
+			int32_t http(const mode_t mode, const uint16_t port, const event::protocol_t listen, const event::protocol_t target) noexcept {
 				// Создаём объект исполнителя для обработки событий сервера
 				executor_t executor(mode);
 				// Создаём объект DNS-резолвера
@@ -270,7 +270,7 @@ namespace sample {
 			 * @return       код выхода из приложения
 			 *
 			 */
-			int32_t http2(const mode_t mode, const uint16_t port, const string & cert, const string & key, const awh::event::protocol_t listen, const awh::event::protocol_t target) noexcept {
+			int32_t http2(const mode_t mode, const uint16_t port, const string & cert, const string & key, const event::protocol_t listen, const event::protocol_t target) noexcept {
 				// Создаём объект исполнителя для обработки событий сервера
 				executor_t executor(mode);
 				// Создаём объект DNS-резолвера
@@ -373,7 +373,7 @@ namespace sample {
 				// Создаём событие сервера транспорта QUIC поверх UDP
 				proxy.init(event::family_t::IPV4, event::type_t::DATAGRAM, event::protocol_t::QUIC);
 				// Локальные транспортные параметры соединений QUIC (RFC 9000 §7.4)
-				awh::proto::quic::params::params_t params;
+				proto::quic::params::params_t params;
 				// Устанавливаем таймаут простоя соединения в миллисекундах
 				params.maxIdleTimeout = 30000;
 				// Устанавливаем лимит данных соединения
@@ -406,6 +406,63 @@ namespace sample {
 				configure(proxy, mode);
 				// Устанавливаем порт и хост сервера: порт один на весь кластер
 				if(proxy.setPort(port) && proxy.setHost("127.0.0.1")){
+					// Регистрируем функцию обратного вызова на событие изменения статуса сервера
+					proxy.on <void (const event::status_t)> ("status", &executor_t::status, &executor, _1, &proxy);
+					// Регистрируем функцию обратного вызова на событие подключения клиента к серверу
+					proxy.on <void (const event::id_t, const event::id_t)> ("accept", &executor_t::accept, &executor, _1, _2, &proxy);
+					// Регистрируем функцию обратного вызова на событие установки туннеля к целевому узлу
+					proxy.on <void (const event::id_t, const event::id_t, const bool)> ("connect", &executor_t::connect, &executor, _1, _2, _3);
+					// Регистрируем функцию обратного вызова на событие готовности сервера к работе
+					proxy.on <void (const event::id_t, const event::family_t, const string &, const string &)> ("ready", &executor_t::ready, &executor, _1, _2, _3, _4, &proxy);
+					// Регистрируем функцию обратного вызова на событие ошибок сервера
+					proxy.on <void (const event::id_t, const event::error_t, const string &, void *)> ("error", &executor_t::error, &executor, _1, _2, _3, _4);
+					// Запускаем событие сервера
+					proxy.start();
+				}
+				// Возвращаем результат
+				return EXIT_SUCCESS;
+			}
+			/**
+			 * @brief Функция запуска примера HTTP/3 поверх SCTP SOCK_SEQPACKET
+			 *
+			 * @param mode   режим демонстрации
+			 * @param port   порт прослушивания прокси
+			 * @param target протокол транспорта исходящих соединений к целевым узлам (TCP либо SCTP)
+			 * @return       код выхода из приложения
+			 *
+			 */
+			int32_t http3sctp(const mode_t mode, const uint16_t port, const event::protocol_t target) noexcept {
+				// Создаём объект исполнителя для обработки событий сервера
+				executor_t executor(mode);
+				// Создаём объект DNS-резолвера
+				unit::dns_t dns(event::family_t::IPV4);
+				// Создаём объект HTTP-прокси-сервера с резолвером имён целевых узлов
+				awh::server::http_proxy_t proxy(&dns);
+				// Устанавливаем список поддерживаемых DNS-серверов
+				dns.setServers(vector <string> {"77.88.8.8", "77.88.8.1"});
+				// Устанавливаем транспорт исходящих соединений к целевым узлам
+				proxy.targetTransport(event::type_t::STREAM, target);
+				// Создаём событие сервера ассоциации SCTP SOCK_SEQPACKET
+				const event::id_t eid = proxy.init(event::family_t::IPV4, event::type_t::SEQPACKET, event::protocol_t::SCTP);
+				// Если событие не создано — завершаем работу с ошибкой
+				if(eid == 0){
+					// Записываем в лог сообщение об ошибке создания события
+					log::print("SCTP server event is not created", log::flag_t::CRITICAL);
+					// Выходим из приложения с ошибкой
+					return EXIT_FAILURE;
+				}
+				// Устанавливаем опции события
+				if(proxy.setOptions(eid, event::options::NO_SIGILL | event::options::NO_SIGPIPE | event::options::REUSE_ADDR | event::options::REUSE_PORT | event::options::NO_IO_BLOCK | event::options::CLOSE_ON_EXEC | event::options::TCP_NO_DELAY))
+					// Записываем в лог сообщение об успешной установке опций события
+					cout << " Successfully set event options!" << endl;
+				// Записываем ошибку в лог установки опций события
+				else cout << " Failed to set event options!" << endl;
+				// Настраиваем общие параметры фасада
+				configure(proxy, mode);
+				// Устанавливаем порт и хост сервера
+				if(proxy.setPort(port) && proxy.setHost("0.0.0.0")){
+					// Устанавливаем таймаут сервера на чтение данных 6 секунд
+					proxy.setTimeout(eid, event::action_t::READ, 6000);
 					// Регистрируем функцию обратного вызова на событие изменения статуса сервера
 					proxy.on <void (const event::status_t)> ("status", &executor_t::status, &executor, _1, &proxy);
 					// Регистрируем функцию обратного вызова на событие подключения клиента к серверу

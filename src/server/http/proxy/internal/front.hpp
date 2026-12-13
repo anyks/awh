@@ -527,10 +527,12 @@ namespace awh {
 			private:
 				// Признак определения протокола подключившегося клиента
 				bool _checked;
+			private:
 				// Буфер накопления преамбулы соединения HTTP/2
 				string _preface;
+			private:
 				// Парсер сессии HTTP/2
-				unique_ptr <awh::proto::http::parser_http2_t> _parser;
+				unique_ptr <proto::http::parser_http2_t> _parser;
 			private:
 				/**
 				 * \~russian
@@ -796,6 +798,9 @@ namespace awh {
 		 */
 		typedef class http_proxy_t::Http3 : public front_t {
 			private:
+				// Потоки, завершение которых несёт секция трейлеров транспорта SCTP
+				vector <uint64_t> _ended;
+			private:
 				// Проводные данные потоков QUIC, не принятые транспортом
 				unordered_map <uint64_t, string> _wire;
 				// Признаки завершения потоков QUIC, ожидающие опустошения проводного буфера
@@ -804,7 +809,40 @@ namespace awh {
 				unordered_map <uint64_t, uint32_t> _quic;
 			private:
 				// Парсер сессии HTTP/3
-				unique_ptr <awh::proto::http::parser_http3_t> _parser;
+				unique_ptr <proto::http::parser_http3_t> _parser;
+			private:
+				/**
+				 * \~russian
+				 * @brief Метод применения завершения потоков, отмеченных секцией трейлеров
+				 *
+				 * @details Транспорт SCTP SOCK_SEQPACKET границ записи не завершает поток
+				 *          HTTP/3, поэтому завершение потока несёт секция трейлеров, а
+				 *          применяется оно после выхода из разбора кадров.
+				 *
+				 * \~english
+				 * @brief Method applying the completion of the streams marked by the trailer section
+				 *
+				 * @details The SCTP SOCK_SEQPACKET transport does not complete an HTTP/3 stream
+				 *          by the record boundary, therefore the stream completion is carried by
+				 *          the trailer section and is applied after leaving the frame parsing.
+				 *
+				 * \~
+				 */
+				void apply() noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод проверки работы соединения по протоколу SCTP
+				 *
+				 * @return признак работы соединения по протоколу SCTP
+				 *
+				 * \~english
+				 * @brief Method checking the connection operation by the SCTP protocol
+				 *
+				 * @return flag of the connection operation by the SCTP protocol
+				 *
+				 * \~
+				 */
+				bool sctp() const noexcept;
 			private:
 				/**
 				 * \~russian
@@ -970,6 +1008,17 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
+				 * @brief Метод дочистки неотправленного хвоста исходящих кадров
+				 *
+				 * \~english
+				 * @brief Method draining the unsent tail of outgoing frames
+				 *
+				 * \~
+				 */
+				void drain() noexcept override;
+			public:
+				/**
+				 * \~russian
 				 * @brief Метод обработки готовности потока принимать данные
 				 *
 				 * @param sid идентификатор потока транспорта
@@ -996,6 +1045,7 @@ namespace awh {
 				 * \~
 				 */
 				void message(const string & data) noexcept override;
+			public:
 				/**
 				 * \~russian
 				 * @brief Метод обработки собранных данных потока

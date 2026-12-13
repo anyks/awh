@@ -185,6 +185,26 @@ namespace awh {
 				 * \~
 				 */
 				void prepareTarget() noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод проверки мультиплексированного транспорта обмена с прокси
+				 *
+				 * @details Мультиплексированный транспорт несёт потоки HTTP/3: это соединение
+				 *          QUIC либо ассоциация SCTP SOCK_SEQPACKET
+				 *
+				 * @return признак мультиплексированного транспорта
+				 *
+				 * \~english
+				 * @brief Method checking the multiplexed transport of the exchange with the proxy
+				 *
+				 * @details A multiplexed transport carries HTTP/3 streams: it is a QUIC connection
+				 *          or an SCTP SOCK_SEQPACKET association
+				 *
+				 * @return multiplexed transport flag
+				 *
+				 * \~
+				 */
+				bool multiplexed() const noexcept;
 			private:
 				/**
 				 * \~russian
@@ -347,18 +367,18 @@ namespace awh {
 				 * \~russian
 				 * @brief Метод получения состояния TLS к прокси-серверу
 				 *
-				 * @param ctl   идентификатор TLS
+				 * @param       идентификатор TLS
 				 * @param state состояние TLS
 				 *
 				 * \~english
 				 * @brief Method of the obtaining of the TLS state for the proxy server
 				 *
-				 * @param ctl   TLS identifier
+				 * @param       TLS identifier
 				 * @param state TLS state
 				 *
 				 * \~
 				 */
-				void stateTLS(const tls::coder::id_t ctl, const tls::coder::state_t state) noexcept;
+				void stateTLS(const tls::coder::id_t, const tls::coder::state_t state) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод получения событий шифрования/дешифрования данных TLS к прокси
@@ -384,41 +404,41 @@ namespace awh {
 				 * \~russian
 				 * @brief Метод получения состояния TLS к целевому хосту
 				 *
-				 * @param ctl   идентификатор TLS
+				 * @param       идентификатор TLS
 				 * @param state состояние TLS
 				 *
 				 * \~english
 				 * @brief Method of the obtaining of the TLS state for the target host
 				 *
-				 * @param ctl   TLS identifier
+				 * @param       TLS identifier
 				 * @param state TLS state
 				 *
 				 * \~
 				 */
-				void stateTargetTLS(const tls::coder::id_t ctl, const tls::coder::state_t state) noexcept;
+				void stateTargetTLS(const tls::coder::id_t, const tls::coder::state_t state) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод получения ошибок TLS к целевому хосту
 				 *
-				 * @param ctl     идентификатор TLS
+				 * @param         идентификатор TLS
 				 * @param error   код ошибки TLS
 				 * @param message сообщение об ошибке TLS
 				 *
 				 * \~english
 				 * @brief Method of the obtaining of the TLS errors for the target host
 				 *
-				 * @param ctl     TLS identifier
+				 * @param         TLS identifier
 				 * @param error   TLS error code
 				 * @param message TLS error message
 				 *
 				 * \~
 				 */
-				void errorTargetTLS(const tls::coder::id_t ctl, const tls::coder::error_t error, const string & message) noexcept;
+				void errorTargetTLS(const tls::coder::id_t, const tls::coder::error_t error, const string & message) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод получения событий шифрования/дешифрования данных TLS к цели
 				 *
-				 * @param ctl    идентификатор TLS
+				 * @param        идентификатор TLS
 				 * @param event  тип события TLS
 				 * @param buffer буфер данных для события шифрования/дешифрования TLS
 				 * @param size   размер данных для события шифрования/дешифрования TLS
@@ -426,14 +446,14 @@ namespace awh {
 				 * \~english
 				 * @brief Method obtaining the events of TLS data encryption/decryption for the target
 				 *
-				 * @param ctl    TLS identifier
+				 * @param        TLS identifier
 				 * @param event  TLS event type
 				 * @param buffer data buffer for the TLS encryption/decryption event
 				 * @param size   data size for the TLS encryption/decryption event
 				 *
 				 * \~
 				 */
-				void processTargetTLS(const tls::coder::id_t ctl, const tls::coder::event_t event, const uint8_t * buffer, const size_t size) noexcept;
+				void processTargetTLS(const tls::coder::id_t, const tls::coder::event_t event, const uint8_t * buffer, const size_t size) noexcept;
 			private:
 				/**
 				 * \~russian
@@ -516,6 +536,23 @@ namespace awh {
 				 */
 				bool resume() noexcept;
 			public:
+				/**
+				 * \~russian
+				 * @brief Метод установки бюджета потоков ассоциации SCTP SOCK_SEQPACKET
+				 *
+				 * @details Бюджет заказывается после создания сокета события и до подключения:
+				 *          нумерация потоков HTTP/3 расходует номер потока на каждый тип потока.
+				 *
+				 * \~english
+				 * @brief Method setting the stream budget of an SCTP SOCK_SEQPACKET association
+				 *
+				 * @details The budget is requested after the event socket is created and before
+				 *          the connection: the numbering of the HTTP/3 streams spends a stream
+				 *          number on every stream type.
+				 *
+				 * \~
+				 */
+				void streams() noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод мультиподключения клиентов к удалённым хостам (заглушка для клиента HTTP-прокси)

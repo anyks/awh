@@ -66,7 +66,7 @@ namespace sample {
 			 * @return       код выхода из приложения
 			 *
 			 */
-			int32_t http(const mode_t mode, const uint16_t port, const awh::event::protocol_t listen = awh::event::protocol_t::TCP, const awh::event::protocol_t target = awh::event::protocol_t::TCP) noexcept;
+			int32_t http(const mode_t mode, const uint16_t port, const event::protocol_t listen = event::protocol_t::TCP, const event::protocol_t target = event::protocol_t::TCP) noexcept;
 			/**
 			 * @brief Функция запуска примера HTTP/2 поверх TLS
 			 *
@@ -79,7 +79,7 @@ namespace sample {
 			 * @return       код выхода из приложения
 			 *
 			 */
-			int32_t http2(const mode_t mode, const uint16_t port, const string & cert, const string & key, const awh::event::protocol_t listen = awh::event::protocol_t::TCP, const awh::event::protocol_t target = awh::event::protocol_t::TCP) noexcept;
+			int32_t http2(const mode_t mode, const uint16_t port, const string & cert, const string & key, const event::protocol_t listen = event::protocol_t::TCP, const event::protocol_t target = event::protocol_t::TCP) noexcept;
 			/**
 			 * @brief Функция запуска примера HTTP/3 поверх QUIC
 			 *
@@ -91,6 +91,16 @@ namespace sample {
 			 *
 			 */
 			int32_t http3(const mode_t mode, const uint16_t port, const string & cert, const string & key) noexcept;
+			/**
+			 * @brief Функция запуска примера HTTP/3 поверх SCTP SOCK_SEQPACKET
+			 *
+			 * @param mode   режим демонстрации
+			 * @param port   порт прослушивания прокси
+			 * @param target протокол транспорта исходящих соединений к целевым узлам (TCP либо SCTP)
+			 * @return       код выхода из приложения
+			 *
+			 */
+			int32_t http3sctp(const mode_t mode, const uint16_t port, const event::protocol_t target = event::protocol_t::TCP) noexcept;
 		};
 	};
 };
