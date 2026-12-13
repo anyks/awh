@@ -1042,6 +1042,34 @@ The client samples take the same arguments as their TCP counterparts:
 
 ---
 
+### SCTP SOCK_SEQPACKET (the QUIC analogue)
+
+An association of SCTP in the `SOCK_SEQPACKET` style multiplexes streams in the
+kernel and keeps message boundaries, so it carries the same multiplexed traffic
+as QUIC. Both proxy sides accept it:
+
+```c++
+proxy.init(awh::event::family_t::IPV4, awh::event::type_t::SEQPACKET, awh::event::protocol_t::SCTP);
+```
+
+- **HTTP proxy** — an association carries HTTP/3 streams: the stream number of
+  the association is the HTTP/3 stream identifier, one record of a stream is one
+  chunk of that stream. A record boundary does not end an HTTP/3 stream, since
+  the transport has no stream FIN: the end of a stream is carried by a trailer
+  section (an empty one when the message has no trailers), and a tunnel stream
+  ends with the association. Records without octets are never sent.
+- **SOCKS5 proxy** — one association carries one SOCKS5 session on a single
+  stream; the handshake, the command and the tunnel octets travel as records of
+  that stream.
+
+Samples over `SOCK_SEQPACKET` (built on Linux, FreeBSD, Solaris and illumos):
+
+- `client-http3-connect-sctp` and `client-http3-forward-sctp` — the HTTP/3 proxy client over an SCTP association;
+- `server-http3-connect-sctp` and `server-http3-forward-sctp` — the HTTP/3 proxy server accepting clients over an SCTP association;
+- `client-socks5-seqpacket` and `server-socks5-seqpacket` — the SOCKS5 client and server over an SCTP association.
+
+---
+
 ### Example server
 ```c++
 

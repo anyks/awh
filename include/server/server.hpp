@@ -206,6 +206,35 @@ namespace awh {
 			} unit_t;
 			/**
 			 * \~russian
+			 * @brief Состояние потоков транспорта SCTP SOCK_SEQPACKET по клиентам
+			 *
+			 * @details Ядро SCTP мультиплексирует потоки само; фасад выделяет номера
+			 *          потоков при open() и сохраняет номер потока принятого/отправляемого
+			 *          сообщения на время шифрования/расшифровки TLS (номер потока остаётся
+			 *          в заголовке SCTP открытым).
+			 *
+			 * \~english
+			 * @brief Per-client stream state of the SCTP SOCK_SEQPACKET transport
+			 *
+			 * @details The SCTP kernel multiplexes streams itself; the facade allocates stream
+			 *          numbers at open() and keeps the number of the received/sent message
+			 *          during TLS encryption/decryption (the stream number stays in the clear
+			 *          in the SCTP header).
+			 *
+			 * \~
+			 */
+			typedef struct SCTP {
+				// Признак завершения записи принятого сообщения на время расшифровки TLS
+				unordered_map <event::id_t, bool> fin;
+				// Номер потока принятого сообщения на время расшифровки TLS
+				unordered_map <event::id_t, uint64_t> rx;
+				// Номер потока отправляемого сообщения на время шифрования TLS
+				unordered_map <event::id_t, uint64_t> tx;
+				// Счётчик открытых потоков приложения по клиенту
+				unordered_map <event::id_t, uint64_t> stream;
+			} sctp_t;
+			/**
+			 * \~russian
 			 * @brief Класс для хранения параметров транспортного уровня безопасности
 			 *
 			 * @details Хранит объект транспортного уровня безопасности и список для сопоставления идентификаторов клиентов с идентификаторами TLS.
@@ -239,10 +268,10 @@ namespace awh {
 					 * \~
 					 */
 					typedef struct __AWH_SHARED_EXPORT__ Ciphertext {
-						// Буфер шифротекста, ожидающего отправки
-						string buffer;
 						// Позиция чтения выданного сетевому движку шифротекста
 						size_t offset;
+						// Буфер шифротекста, ожидающего отправки
+						string buffer;
 						/**
 						 * \~russian
 						 * @brief Конструктор
@@ -252,7 +281,7 @@ namespace awh {
 						 *
 						 * \~
 						 */
-						explicit Ciphertext() noexcept : buffer{""}, offset(0) {}
+						explicit Ciphertext() noexcept;
 					} ciphertext_t;
 				public:
 					// Список ожидающего отправки шифротекста клиентов
@@ -269,6 +298,8 @@ namespace awh {
 		protected:
 			// Объект параметров TLS
 			tls_t _tls;
+			// Состояние потоков транспорта SCTP SOCK_SEQPACKET по клиентам
+			sctp_t _sctp;
 		protected:
 			// Адрес хоста целевой машины
 			string _host;
@@ -360,22 +391,6 @@ namespace awh {
 			virtual void opened(const event::id_t cid) noexcept;
 			/**
 			 * \~russian
-			 * @brief Метод обработки события разрешения подключения
-			 *
-			 * @param eid идентификатор сервера
-			 * @param cid идентификатор клиента
-			 *
-			 * \~english
-			 * @brief Method processing the event of permitting a connection
-			 *
-			 * @param eid server identifier
-			 * @param cid client identifier
-			 *
-			 * \~
-			 */
-			virtual void accept(const event::id_t eid, const event::id_t cid) noexcept;
-			/**
-			 * \~russian
 			 * @brief Метод обработки освобождения буфера отправки потока соединения QUIC (сигнал writable)
 			 *
 			 * @param cid идентификатор сессии соединения
@@ -408,20 +423,20 @@ namespace awh {
 			virtual void message(const event::id_t cid, const string & data) noexcept;
 			/**
 			 * \~russian
-			 * @brief Метод обработки завершения соединения QUIC (RFC 9000 §10)
+			 * @brief Метод обработки события разрешения подключения
 			 *
-			 * @param cid   идентификатор сессии соединения
-			 * @param error код ошибки завершения соединения
+			 * @param eid идентификатор сервера
+			 * @param cid идентификатор клиента
 			 *
 			 * \~english
-			 * @brief Method processing the termination of a QUIC connection (RFC 9000 §10)
+			 * @brief Method processing the event of permitting a connection
 			 *
-			 * @param cid   connection session identifier
-			 * @param error error code of the connection termination
+			 * @param eid server identifier
+			 * @param cid client identifier
 			 *
 			 * \~
 			 */
-			virtual void closed(const event::id_t cid, const awh::proto::quic::error_t error) noexcept;
+			virtual void accept(const event::id_t eid, const event::id_t cid) noexcept;
 			/**
 			 * \~russian
 			 * @brief Метод обработки информационных метаданных о дейтаграммном пакете
@@ -438,6 +453,22 @@ namespace awh {
 			 * \~
 			 */
 			virtual void traffic(const event::id_t eid, const net::dgram_info_t & info) noexcept;
+			/**
+			 * \~russian
+			 * @brief Метод обработки завершения соединения QUIC (RFC 9000 §10)
+			 *
+			 * @param cid   идентификатор сессии соединения
+			 * @param error код ошибки завершения соединения
+			 *
+			 * \~english
+			 * @brief Method processing the termination of a QUIC connection (RFC 9000 §10)
+			 *
+			 * @param cid   connection session identifier
+			 * @param error error code of the connection termination
+			 *
+			 * \~
+			 */
+			virtual void closed(const event::id_t cid, const proto::quic::error_t error) noexcept;
 			/**
 			 * \~russian
 			 * @brief Метод обработки попыток подключения клиента к удалённому серверу
@@ -510,6 +541,42 @@ namespace awh {
 			 * \~
 			 */
 			virtual void resolve(const unit::dns_t::id_t, const event::family_t family, const string & domain, const net::addr_t * addr) noexcept;
+		/**
+		 * Приём сообщений SCTP SOCK_SEQPACKET собирается лишь на системах с нативным SCTP
+		 */
+		#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun) || defined(DOXYGEN)
+		protected:
+			/**
+			 * \~russian
+			 * @brief Метод обработки принятого сообщения SCTP SOCK_SEQPACKET от клиента
+			 *
+			 * @details Номер потока приходит в метаданных сообщения (rinfo.num) и отображается
+			 *          на идентификатор потока приложения, как у QUIC. Полезная нагрузка при
+			 *          включённом TLS расшифровывается, номер потока остаётся в заголовке SCTP.
+			 *
+			 * @param cid  идентификатор события клиента
+			 * @param data данные принятого сообщения
+			 * @param size размер данных принятого сообщения
+			 * @param info метаданные принятого сообщения SCTP
+			 * @param ctx  промежуточный контекст для передачи в функцию обратного вызова
+			 *
+			 * \~english
+			 * @brief Method processing a received SCTP SOCK_SEQPACKET message from a client
+			 *
+			 * @details The stream number arrives in the message metadata (rinfo.num) and maps
+			 *          to the application stream identifier, as in QUIC. The payload is decrypted
+			 *          when TLS is enabled, the stream number stays in the clear in the SCTP header.
+			 *
+			 * @param cid  client event identifier
+			 * @param data received message data
+			 * @param size received message data size
+			 * @param info metadata of the received SCTP message
+			 * @param ctx  intermediate context for passing into the callback function
+			 *
+			 * \~
+			 */
+			virtual void message(const event::id_t cid, const uint8_t * data, const size_t size, const net::sctp::rinfo_t & info, void * ctx) noexcept;
+		#endif
 		public:
 			/**
 			 * \~russian
@@ -1245,7 +1312,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			virtual void params(const awh::proto::quic::params::params_t & params) noexcept;
+			virtual void params(const proto::quic::params::params_t & params) noexcept;
 		public:
 			/**
 			 * \~russian
@@ -1410,7 +1477,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			virtual void dataSource(const event::id_t cid, const uint64_t sid, awh::proto::quic::connection_t::data_source_callback_t source) noexcept;
+			virtual void dataSource(const event::id_t cid, const uint64_t sid, proto::quic::connection_t::data_source_callback_t source) noexcept;
 		public:
 			/**
 			 * \~russian

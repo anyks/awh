@@ -1990,6 +1990,10 @@ if (${CMAKE_BUILD_SAMPLES})
     SET(CLIENT_APP_SOCKS5-SCTP_NAME client-socks5-sctp)
     # Устанавливаем имя приложения работы с SOCKS5 сервером с приёмом клиентов по SCTP
     SET(SERVER_APP_SOCKS5-SCTP_NAME server-socks5-sctp)
+    # Устанавливаем имя приложения работы с SOCKS5 клиентом поверх SCTP SOCK_SEQPACKET
+    SET(CLIENT_APP_SOCKS5-SEQPACKET_NAME client-socks5-seqpacket)
+    # Устанавливаем имя приложения работы с SOCKS5 сервером с приёмом клиентов по SCTP SOCK_SEQPACKET
+    SET(SERVER_APP_SOCKS5-SEQPACKET_NAME server-socks5-seqpacket)
     # Указываем что нужно собрать приложение работы с SOCKS5 клиентом и сервером
     option(CMAKE_BUILD_SOCKS5_APP_SAMPLE "Build SOCKS5 app sample" ON)
     # Устанавливаем имя приложения работы с WebSocket сервером
@@ -2036,6 +2040,9 @@ if (${CMAKE_BUILD_SAMPLES})
     # Устанавливаем имена приложений работы с клиентом HTTP-прокси HTTP/2 поверх SCTP
     SET(CLIENT_APP_HTTP2_CONNECT_SCTP_NAME client-http2-connect-sctp)
     SET(CLIENT_APP_HTTP2_FORWARD_SCTP_NAME client-http2-forward-sctp)
+    # Устанавливаем имена приложений работы с клиентом HTTP-прокси HTTP/3 поверх SCTP SOCK_SEQPACKET
+    SET(CLIENT_APP_HTTP3_CONNECT_SCTP_NAME client-http3-connect-sctp)
+    SET(CLIENT_APP_HTTP3_FORWARD_SCTP_NAME client-http3-forward-sctp)
     # Устанавливаем имена приложений работы с клиентом HTTP-прокси с TLS к целевому хосту
     SET(CLIENT_APP_HTTP11_CONNECT_TLS_NAME client-http-connect-tls)
     SET(CLIENT_APP_HTTP2_CONNECT_TLS_NAME client-http2-connect-tls)
@@ -2049,6 +2056,9 @@ if (${CMAKE_BUILD_SAMPLES})
     # Устанавливаем имена приложений работы с сервером HTTP-прокси HTTP/2 поверх SCTP
     SET(SERVER_APP_HTTP2_CONNECT_SCTP_NAME server-http2-connect-sctp)
     SET(SERVER_APP_HTTP2_FORWARD_SCTP_NAME server-http2-forward-sctp)
+    # Устанавливаем имена приложений работы с сервером HTTP-прокси HTTP/3 поверх SCTP SOCK_SEQPACKET
+    SET(SERVER_APP_HTTP3_CONNECT_SCTP_NAME server-http3-connect-sctp)
+    SET(SERVER_APP_HTTP3_FORWARD_SCTP_NAME server-http3-forward-sctp)
     SET(SERVER_APP_HTTP11_FORWARD_NAME server-http-forward)
     SET(SERVER_APP_HTTP2_CONNECT_NAME server-http2-connect)
     SET(SERVER_APP_HTTP2_FORWARD_NAME server-http2-forward)
@@ -2729,6 +2739,10 @@ if (${CMAKE_BUILD_SAMPLES})
             add_sample(${CLIENT_APP_SOCKS5-SCTP_NAME} sample/client/socks5/sctp.cpp client)
             # Выполняем создание приложения работы с SOCKS5 сервером с приёмом клиентов по SCTP
             add_sample(${SERVER_APP_SOCKS5-SCTP_NAME} sample/server/socks5/sctp.cpp server)
+            # Выполняем создание приложения работы с SOCKS5 клиентом поверх SCTP SOCK_SEQPACKET
+            add_sample(${CLIENT_APP_SOCKS5-SEQPACKET_NAME} sample/client/socks5/seqpacket.cpp client)
+            # Выполняем создание приложения работы с SOCKS5 сервером с приёмом клиентов по SCTP SOCK_SEQPACKET
+            add_sample(${SERVER_APP_SOCKS5-SEQPACKET_NAME} sample/server/socks5/seqpacket.cpp server)
         endif()
         # Выполняем создание приложения работы с WebSocket сервером
         add_sample(${SERVER_APP_WEBSOCKET_NAME} sample/server/websocket/websocket.cpp server)
@@ -2797,12 +2811,16 @@ if (${CMAKE_BUILD_SAMPLES})
             add_sample(${CLIENT_APP_HTTP11_FORWARD_SCTP_NAME} sample/client/http/proxy/http-forward-sctp.cpp client)
             add_sample(${CLIENT_APP_HTTP2_CONNECT_SCTP_NAME} sample/client/http/proxy/http2-connect-sctp.cpp client)
             add_sample(${CLIENT_APP_HTTP2_FORWARD_SCTP_NAME} sample/client/http/proxy/http2-forward-sctp.cpp client)
+            add_sample(${CLIENT_APP_HTTP3_CONNECT_SCTP_NAME} sample/client/http/proxy/http3-connect-sctp.cpp client)
+            add_sample(${CLIENT_APP_HTTP3_FORWARD_SCTP_NAME} sample/client/http/proxy/http3-forward-sctp.cpp client)
             # Подключаем общие средства примеров клиента HTTP-прокси к целям поверх SCTP
             foreach(httpproxy_client_sctp_sample IN ITEMS
                 ${CLIENT_APP_HTTP11_CONNECT_SCTP_NAME}
                 ${CLIENT_APP_HTTP11_FORWARD_SCTP_NAME}
                 ${CLIENT_APP_HTTP2_CONNECT_SCTP_NAME}
                 ${CLIENT_APP_HTTP2_FORWARD_SCTP_NAME}
+                ${CLIENT_APP_HTTP3_CONNECT_SCTP_NAME}
+                ${CLIENT_APP_HTTP3_FORWARD_SCTP_NAME}
             )
                 # Добавляем общий исходный файл примера клиента HTTP-прокси
                 target_sources(${httpproxy_client_sctp_sample} PRIVATE sample/client/http/proxy/common.cpp)
@@ -2826,6 +2844,8 @@ if (${CMAKE_BUILD_SAMPLES})
             add_sample(${SERVER_APP_HTTP11_TARGET_SCTP_NAME} sample/server/http/proxy/http-target-sctp.cpp server)
             add_sample(${SERVER_APP_HTTP2_CONNECT_SCTP_NAME} sample/server/http/proxy/http2-connect-sctp.cpp server)
             add_sample(${SERVER_APP_HTTP2_FORWARD_SCTP_NAME} sample/server/http/proxy/http2-forward-sctp.cpp server)
+            add_sample(${SERVER_APP_HTTP3_CONNECT_SCTP_NAME} sample/server/http/proxy/http3-connect-sctp.cpp server)
+            add_sample(${SERVER_APP_HTTP3_FORWARD_SCTP_NAME} sample/server/http/proxy/http3-forward-sctp.cpp server)
             # Подключаем общие средства примеров сервера HTTP-прокси к целям поверх SCTP
             foreach(httpproxy_sctp_sample IN ITEMS
                 ${SERVER_APP_HTTP11_CONNECT_SCTP_NAME}
@@ -2833,6 +2853,8 @@ if (${CMAKE_BUILD_SAMPLES})
                 ${SERVER_APP_HTTP11_TARGET_SCTP_NAME}
                 ${SERVER_APP_HTTP2_CONNECT_SCTP_NAME}
                 ${SERVER_APP_HTTP2_FORWARD_SCTP_NAME}
+                ${SERVER_APP_HTTP3_CONNECT_SCTP_NAME}
+                ${SERVER_APP_HTTP3_FORWARD_SCTP_NAME}
             )
                 # Добавляем общий исходный файл примера сервера HTTP-прокси
                 target_sources(${httpproxy_sctp_sample} PRIVATE sample/server/http/proxy/common.cpp)
@@ -4054,6 +4076,10 @@ if (CMAKE_SHARED_BUILD_LIB)
             target_link_libraries(${CLIENT_APP_SOCKS5-SCTP_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
             # Выполняем сборку приложения работы с SOCKS5 сервером с приёмом клиентов по SCTP
             target_link_libraries(${SERVER_APP_SOCKS5-SCTP_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
+            # Выполняем сборку приложения работы с SOCKS5 клиентом поверх SCTP SOCK_SEQPACKET
+            target_link_libraries(${CLIENT_APP_SOCKS5-SEQPACKET_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
+            # Выполняем сборку приложения работы с SOCKS5 сервером с приёмом клиентов по SCTP SOCK_SEQPACKET
+            target_link_libraries(${SERVER_APP_SOCKS5-SEQPACKET_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
         endif()
 
 
@@ -4141,6 +4167,8 @@ if (CMAKE_SHARED_BUILD_LIB)
             target_link_libraries(${SERVER_APP_HTTP11_TARGET_SCTP_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
             target_link_libraries(${SERVER_APP_HTTP2_CONNECT_SCTP_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
             target_link_libraries(${SERVER_APP_HTTP2_FORWARD_SCTP_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
+            target_link_libraries(${SERVER_APP_HTTP3_CONNECT_SCTP_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
+            target_link_libraries(${SERVER_APP_HTTP3_FORWARD_SCTP_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
         endif()
         endif (${CMAKE_BUILD_HTTPPROXY_APP_SAMPLE})
     
@@ -5477,6 +5505,10 @@ else (CMAKE_SHARED_BUILD_LIB)
             target_link_libraries(${CLIENT_APP_SOCKS5-SCTP_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
             # Выполняем сборку приложения работы с SOCKS5 сервером с приёмом клиентов по SCTP
             target_link_libraries(${SERVER_APP_SOCKS5-SCTP_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
+            # Выполняем сборку приложения работы с SOCKS5 клиентом поверх SCTP SOCK_SEQPACKET
+            target_link_libraries(${CLIENT_APP_SOCKS5-SEQPACKET_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
+            # Выполняем сборку приложения работы с SOCKS5 сервером с приёмом клиентов по SCTP SOCK_SEQPACKET
+            target_link_libraries(${SERVER_APP_SOCKS5-SEQPACKET_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
         endif()
 
 
@@ -5572,6 +5604,8 @@ else (CMAKE_SHARED_BUILD_LIB)
             target_link_libraries(${SERVER_APP_HTTP11_TARGET_SCTP_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
             target_link_libraries(${SERVER_APP_HTTP2_CONNECT_SCTP_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
             target_link_libraries(${SERVER_APP_HTTP2_FORWARD_SCTP_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
+            target_link_libraries(${SERVER_APP_HTTP3_CONNECT_SCTP_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
+            target_link_libraries(${SERVER_APP_HTTP3_FORWARD_SCTP_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
         endif()
         endif (${CMAKE_BUILD_HTTPPROXY_APP_SAMPLE})
 

@@ -62,6 +62,12 @@ awh::Server::Params::Params() noexcept :
  type(event::type_t::NONE),
  protocol(event::protocol_t::NONE) {}
 
+ /**
+ * @brief Конструктор
+ *
+ */
+awh::Server::TLS::Ciphertext::Ciphertext() noexcept : offset(0), buffer{""} {}
+
 /**
  * @brief Метод фиксации настроек события сервера на активном юните транспорта
  *
@@ -395,6 +401,32 @@ void awh::Server::opened(const event::id_t cid) noexcept {
 		this->_callback.call <void (const event::id_t, const event::id_t, const tls::coder::id_t)> ("accept", static_cast <event::id_t> (this->_id.eid), cid, 0);
 }
 /**
+ * @brief Метод обработки освобождения буфера отправки потока соединения QUIC (сигнал writable)
+ *
+ * @param cid идентификатор сессии соединения
+ * @param sid идентификатор потока приложения
+ *
+ */
+void awh::Server::writable(const event::id_t cid, const uint64_t sid) noexcept {
+	// Если сервер находится в рабочем состоянии
+	if(this->active())
+		// Выполняем функцию обратного вызова готовности потока принимать данные
+		this->_callback.call <void (const event::id_t, const uint64_t)> ("writable", cid, sid);
+}
+/**
+ * @brief Метод обработки принятой датаграммы приложения QUIC (RFC 9221)
+ *
+ * @param cid  идентификатор сессии соединения
+ * @param data данные принятой датаграммы
+ *
+ */
+void awh::Server::message(const event::id_t cid, const string & data) noexcept {
+	// Если сервер находится в рабочем состоянии
+	if(this->active())
+		// Выполняем функцию обратного вызова
+		this->_callback.call <void (const event::id_t, const string &)> ("datagram", cid, data);
+}
+/**
  * @brief Метод обработки события разрешения подключения
  *
  * @param eid идентификатор сервера
@@ -464,45 +496,6 @@ void awh::Server::accept(const event::id_t eid, const event::id_t cid) noexcept 
 	} else this->_callback.call <void (const event::id_t, const event::id_t, const tls::coder::id_t)> ("accept", eid, cid, 0);
 }
 /**
- * @brief Метод обработки освобождения буфера отправки потока соединения QUIC (сигнал writable)
- *
- * @param cid идентификатор сессии соединения
- * @param sid идентификатор потока приложения
- *
- */
-void awh::Server::writable(const event::id_t cid, const uint64_t sid) noexcept {
-	// Если сервер находится в рабочем состоянии
-	if(this->active())
-		// Выполняем функцию обратного вызова готовности потока принимать данные
-		this->_callback.call <void (const event::id_t, const uint64_t)> ("writable", cid, sid);
-}
-/**
- * @brief Метод обработки принятой датаграммы приложения QUIC (RFC 9221)
- *
- * @param cid  идентификатор сессии соединения
- * @param data данные принятой датаграммы
- *
- */
-void awh::Server::message(const event::id_t cid, const string & data) noexcept {
-	// Если сервер находится в рабочем состоянии
-	if(this->active())
-		// Выполняем функцию обратного вызова
-		this->_callback.call <void (const event::id_t, const string &)> ("datagram", cid, data);
-}
-/**
- * @brief Метод обработки завершения соединения QUIC (RFC 9000 §10)
- *
- * @param cid   идентификатор сессии соединения
- * @param error код ошибки завершения соединения
- *
- */
-void awh::Server::closed(const event::id_t cid, const awh::proto::quic::error_t error) noexcept {
-	// Если сервер находится в рабочем состоянии
-	if(this->active())
-		// Выполняем функцию обратного вызова
-		this->_callback.call <void (const event::id_t, const awh::proto::quic::error_t)> ("disconnect", cid, error);
-}
-/**
  * @brief Метод обработки информационных метаданных о дейтаграммном пакете
  *
  * @param eid  идентификатор события
@@ -514,6 +507,19 @@ void awh::Server::traffic(const event::id_t eid, const net::dgram_info_t & info)
 	if(this->active())
 		// Выполняем функцию обратного вызова
 		this->_callback.call <void (const event::id_t, const net::dgram_info_t &)> ("traffic", eid, info);
+}
+/**
+ * @brief Метод обработки завершения соединения QUIC (RFC 9000 §10)
+ *
+ * @param cid   идентификатор сессии соединения
+ * @param error код ошибки завершения соединения
+ *
+ */
+void awh::Server::closed(const event::id_t cid, const proto::quic::error_t error) noexcept {
+	// Если сервер находится в рабочем состоянии
+	if(this->active())
+		// Выполняем функцию обратного вызова
+		this->_callback.call <void (const event::id_t, const proto::quic::error_t)> ("disconnect", cid, error);
 }
 /**
  * @brief Метод обработки попыток подключения клиента к удалённому серверу
@@ -644,6 +650,38 @@ void awh::Server::resolve(const unit::dns_t::id_t, const event::family_t family,
 	}
 }
 /**
+ * Приём сообщений SCTP SOCK_SEQPACKET собирается лишь на системах с нативным SCTP
+ */
+#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+	/**
+	 * @brief Метод обработки принятого сообщения SCTP SOCK_SEQPACKET от клиента
+	 *
+	 * @param cid  идентификатор события клиента
+	 * @param data данные принятого сообщения
+	 * @param size размер данных принятого сообщения
+	 * @param info метаданные принятого сообщения SCTP
+	 * @param ctx  промежуточный контекст для передачи в функцию обратного вызова
+	 *
+	 */
+	void awh::Server::message(const event::id_t cid, const uint8_t * data, const size_t size, const net::sctp::rinfo_t & info, [[maybe_unused]] void * ctx) noexcept {
+		// Если сервер находится в рабочем состоянии
+		if(this->active()){
+			// Сохраняем номер потока принятого сообщения на время расшифровки TLS
+			this->_sctp.rx[cid] = info.num;
+			// Запоминаем признак завершения записи принятого сообщения
+			this->_sctp.fin[cid] = (info.flags.find(net::sctp::receipt_t::END_OF_RECORD) != info.flags.end());
+			// Ищем идентификатор TLS клиента в списке сопоставлений
+			auto safety = this->_tls.safety.find(cid);
+			// Если для клиента установлен транспортный уровень безопасности — расшифровываем полезную нагрузку
+			if((this->_id.cts > 0) && (safety != this->_tls.safety.end())){
+				// Расшифровываем полезную нагрузку сообщения слоем записей TLS (номер потока остаётся в заголовке SCTP)
+				tls::coder::decrypt(safety->second, data, size);
+			// Без TLS выдаём данные потока приложения напрямую
+			} else this->stream(cid, info.num, string(reinterpret_cast <const char *> (data), size), this->_sctp.fin[cid]);
+		}
+	}
+#endif
+/**
  * @brief Метод обработки событий записи данных клиентом
  *
  * @param eid  идентификатор клиента
@@ -701,6 +739,14 @@ void awh::Server::state(const event::id_t eid, const event::status_t status, voi
 							tls::coder::destroy(id);
 					}
 				}
+				// Обнуляем номера потоков принятых сообщений завершаемого сервера
+				this->_sctp.rx.clear();
+				// Обнуляем номера потоков отправляемых сообщений завершаемого сервера
+				this->_sctp.tx.clear();
+				// Обнуляем признаки завершения записи принятых сообщений завершаемого сервера
+				this->_sctp.fin.clear();
+				// Обнуляем состояние потоков SCTP SOCK_SEQPACKET всех клиентов завершаемого сервера
+				this->_sctp.stream.clear();
 			// Если производится завершение работы клиента подключенного к текущему серверу
 			} else {
 				// Если идентификатор TLS и объект TLS установлены
@@ -719,6 +765,14 @@ void awh::Server::state(const event::id_t eid, const event::status_t status, voi
 						tls::coder::destroy(ctx);
 					}
 				}
+				// Удаляем номер потока принятого сообщения завершившегося клиента
+				this->_sctp.rx.erase(eid);
+				// Удаляем номер потока отправляемого сообщения завершившегося клиента
+				this->_sctp.tx.erase(eid);
+				// Удаляем признак завершения записи принятого сообщения завершившегося клиента
+				this->_sctp.fin.erase(eid);
+				// Удаляем состояние потоков SCTP SOCK_SEQPACKET завершившегося клиента
+				this->_sctp.stream.erase(eid);
 			}
 		}
 	}
@@ -1130,13 +1184,34 @@ void awh::Server::processTLS([[maybe_unused]] const tls::coder::id_t id, const e
 				 * а не идёт в сокет мимо ожидающих отправки
 				 */
 				residue.buffer.append(reinterpret_cast <const char *> (buffer), size);
-				// Заводим вытягивание шифротекста сетевым движком
-				this->_unit->server.send(eid, nullptr, 0);
+				// Для транспорта SCTP SOCK_SEQPACKET шифротекст уходит сообщением указанного потока ассоциации
+				if((this->_params.protocol == event::protocol_t::SCTP) && (this->_params.type == event::type_t::SEQPACKET)){
+					/**
+					 * Отправка потоком SCTP собирается лишь на системах с нативным SCTP
+					 */
+					#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+						// Метаданные отправляемого сообщения SCTP
+						net::sctp::minfo_t info;
+						// Устанавливаем номер потока приложения отправляемого сообщения
+						info.num = static_cast <uint16_t> (this->_sctp.tx[eid]);
+						// Отправляем накопленный шифротекст сообщением указанного потока SCTP
+						this->_unit->server.send(eid, residue.buffer.data(), residue.buffer.size(), info, true);
+						// Освобождаем буфер шифротекста после отправки
+						residue.buffer.clear();
+						// Сбрасываем позицию чтения шифротекста
+						residue.offset = 0;
+					#endif
+				// Для остальных транспортов заводим вытягивание шифротекста сетевым движком
+				} else this->_unit->server.send(eid, nullptr, 0);
 			} break;
 			// Если событие дешифрования данных TLS
 			case static_cast <uint8_t> (tls::coder::event_t::DECRYPTION):
-				// Выполняем функцию обратного вызова
-				this->_callback.call <void (const event::id_t, const uint8_t *, const size_t, void *)> ("read", eid, buffer, size, ctx);
+				// Если транспорт SCTP SOCK_SEQPACKET выдаём расшифрованные данные потоком приложения
+				if((this->_params.protocol == event::protocol_t::SCTP) && (this->_params.type == event::type_t::SEQPACKET))
+					// Выдаём данные потока с сохранённым номером потока принятого сообщения
+					this->stream(eid, this->_sctp.rx[eid], string(reinterpret_cast <const char *> (buffer), size), this->_sctp.fin[eid]);
+				// Для остальных транспортов выполняем функцию обратного вызова чтения
+				else this->_callback.call <void (const event::id_t, const uint8_t *, const size_t, void *)> ("read", eid, buffer, size, ctx);
 			break;
 		}
 	}
@@ -1591,13 +1666,30 @@ bool awh::Server::listen(const uint16_t max) noexcept {
 	// Если DNS-резолвер или сервер находятся в рабочем состоянии
 	if(this->active()){
 		// Если идентификатор сервера установлен
-		if(this->_id.eid > 0)
+		if(this->_id.eid > 0){
+			/**
+			 * Бюджет потоков SCTP SOCK_SEQPACKET поднимаем до перевода в режим прослушивания
+			 */
+			#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+				// Если транспорт SCTP SOCK_SEQPACKET — поднимаем бюджет потоков ассоциации
+				if((this->_params.protocol == event::protocol_t::SCTP) && (this->_params.type == event::type_t::SEQPACKET)){
+					// Параметры инициализации ассоциации SCTP
+					net::sctp::initmsg_t initmsg;
+					// Устанавливаем число исходящих потоков ассоциации (нумерация в порядке QUIC тратит 4 номера на поток каждого типа)
+					initmsg.ostreams = 256;
+					// Устанавливаем число входящих потоков ассоциации
+					initmsg.istreams = 256;
+					// Заказываем бюджет потоков ассоциации до прослушивания
+					this->_unit->server.initMessages(this->_id.eid, initmsg);
+				}
+			#endif
 			// Переводим событие сервера в режим прослушивания входящих соединений
 			return (
 				(this->_params.protocol == event::protocol_t::QUIC) ?
 				this->_unit->quic.listen(this->_id.eid, max) :
 				this->_unit->server.listen(this->_id.eid, max)
 			);
+		}
 		// Если идентификатор сервера не установлен
 		else {
 			/**
@@ -1704,7 +1796,7 @@ void awh::Server::retry(const bool mode) noexcept {
  * @param params локальные транспортные параметры
  *
  */
-void awh::Server::params(const awh::proto::quic::params::params_t & params) noexcept {
+void awh::Server::params(const proto::quic::params::params_t & params) noexcept {
 	// Устанавливаем локальные транспортные параметры соединений QUIC
 	this->_unit->quic.params(params);
 }
@@ -1770,6 +1862,15 @@ uint64_t awh::Server::open(const event::id_t cid, const bool mode) noexcept {
 	if(this->active() && (this->_params.protocol == event::protocol_t::QUIC))
 		// Выводим идентификатор открытого потока приложения сессии соединения
 		return this->_unit->quic.open(cid, mode);
+	// Если сервер в рабочем состоянии и транспорт SCTP SOCK_SEQPACKET — выделяем номер потока приложения
+	if(this->active() && (this->_params.protocol == event::protocol_t::SCTP) && (this->_params.type == event::type_t::SEQPACKET)){
+		// Номер потока в порядке QUIC: серверные двунаправленные 1,5,9…, однонаправленные 3,7,11…
+		const uint64_t sid = (this->_sctp.stream[cid] * 4) + (mode ? 3 : 1);
+		// Увеличиваем счётчик открытых потоков приложения клиента
+		this->_sctp.stream[cid] += 1;
+		// Выводим идентификатор открытого потока приложения
+		return sid;
+	}
 	// Для транспортов без мультиплексирования соединение представляет собой единственный поток
 	return 0;
 }
@@ -1850,7 +1951,7 @@ void awh::Server::sendWaterMarks(const event::id_t cid, const size_t high, const
  * @param source pull-источник данных тела потока
  *
  */
-void awh::Server::dataSource(const event::id_t cid, const uint64_t sid, awh::proto::quic::connection_t::data_source_callback_t source) noexcept {
+void awh::Server::dataSource(const event::id_t cid, const uint64_t sid, proto::quic::connection_t::data_source_callback_t source) noexcept {
 	// Если сервер в рабочем состоянии и транспорт является QUIC
 	if(this->active() && (this->_params.protocol == event::protocol_t::QUIC))
 		// Назначаем pull-источник данных тела потока сессии соединения
@@ -1928,6 +2029,31 @@ size_t awh::Server::send(const event::id_t cid, const uint64_t sid, const void *
 		if(this->_params.protocol == event::protocol_t::QUIC)
 			// Возвращаем число поставленных в очередь данных (частичный приём)
 			return this->_unit->quic.send(cid, sid, string_view(reinterpret_cast <const char *> (buffer), size), fin);
+		// Для транспорта SCTP SOCK_SEQPACKET отправляем данные в указанный поток ассоциации
+		if((this->_params.protocol == event::protocol_t::SCTP) && (this->_params.type == event::type_t::SEQPACKET)){
+			/**
+			 * Отправка потоком SCTP собирается лишь на системах с нативным SCTP
+			 */
+			#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+				// Ищем идентификатор TLS клиента в списке сопоставлений
+				auto safety = this->_tls.safety.find(cid);
+				// Если для клиента установлен транспортный уровень безопасности — шифруем полезную нагрузку
+				if((this->_id.cts > 0) && (safety != this->_tls.safety.end())){
+					// Сохраняем номер потока отправляемого сообщения на время шифрования TLS
+					this->_sctp.tx[cid] = sid;
+					// Шифруем полезную нагрузку сообщения слоем записей TLS (номер потока уходит в заголовке SCTP)
+					tls::coder::encrypt(safety->second, buffer, size);
+					// Возвращаем размер данных, принятых к отправке
+					return size;
+				}
+				// Метаданные отправляемого сообщения SCTP
+				net::sctp::minfo_t info;
+				// Устанавливаем номер потока приложения отправляемого сообщения
+				info.num = static_cast <uint16_t> (sid);
+				// Отправляем сообщение указанным потоком SCTP с признаком завершения
+				return this->_unit->server.send(cid, buffer, size, info, fin);
+			#endif
+		}
 		// Для транспортов без мультиплексирования идентификатор потока не используется
 		return this->send(cid, buffer, size);
 	}
@@ -3810,8 +3936,9 @@ awh::event::id_t awh::Server::init(const event::family_t family, const event::ty
 		 * создают событие на общем юните сервера
 		 */
 		if(protocol == event::protocol_t::QUIC){
-			// Передаём шаблон контекста безопасности соединениям выделенного юнита сервера QUIC
+			// Если шаблон контекста безопасности установлен
 			if(this->_id.cts > 0)
+				// Передаём шаблон контекста безопасности соединениям выделенного юнита сервера QUIC
 				this->_unit->quic.context(this->_id.cts);
 			// Инициализируем новое событие сервера на выделенном юните сервера QUIC
 			this->_id.eid = this->_unit->quic.issue(family, type, protocol);
@@ -4161,14 +4288,14 @@ awh::Server::Server() noexcept :
 	this->_unit->quic.on <void (const event::status_t)> ("status", &server_t::status, this, 0, _1);
 	// Устанавливаем функцию обратного вызова на событие установленного соединения QUIC (транслируется как принятие соединения)
 	this->_unit->quic.on <void (const event::id_t)> ("open", &server_t::opened, this, _1);
-	// Устанавливаем функцию обратного вызова на событие собранных данных потока соединения QUIC
-	this->_unit->quic.on <void (const event::id_t, const uint64_t, const string &, const bool)> ("read", &server_t::stream, this, _1, _2, _3, _4);
 	// Устанавливаем функцию обратного вызова на освобождение буфера отправки потока
 	this->_unit->quic.on <void (const event::id_t, const uint64_t)> ("writable", &server_t::writable, this, _1, _2);
-	// Устанавливаем функцию обратного вызова на событие принятой датаграммы приложения QUIC
-	this->_unit->quic.on <void (const event::id_t, const string &)> ("datagram", &server_t::message, this, _1, _2);
 	// Устанавливаем функцию обратного вызова на событие завершения соединения QUIC
-	this->_unit->quic.on <void (const event::id_t, const awh::proto::quic::error_t)> ("close", &server_t::closed, this, _1, _2);
+	this->_unit->quic.on <void (const event::id_t, const proto::quic::error_t)> ("close", &server_t::closed, this, _1, _2);
+	// Устанавливаем функцию обратного вызова на событие собранных данных потока соединения QUIC
+	this->_unit->quic.on <void (const event::id_t, const uint64_t, const string &, const bool)> ("read", &server_t::stream, this, _1, _2, _3, _4);
+	// Устанавливаем функцию обратного вызова на событие принятой датаграммы приложения QUIC
+	this->_unit->quic.on <void (const event::id_t, const string &)> ("datagram", static_cast <void (server_t::*)(const event::id_t, const string &)> (&server_t::message), this, _1, _2);
 	// Устанавливаем функцию обратного вызова на событие информационных метаданных о дейтаграммном пакете
 	this->_unit->server.on <void (const event::id_t, const net::dgram_info_t &)> ("traffic", &server_t::traffic, this, _1, _2);
 	// Устанавливаем функцию обратного вызова на событие записи данных!
@@ -4179,6 +4306,13 @@ awh::Server::Server() noexcept :
 	this->_unit->server.on <void (const event::id_t, const event::action_t, void *)> ("action", &server_t::action, this, _1, _2, _3);
 	// Устанавливаем функцию обратного вызова на событие получения данных сервером
 	this->_unit->server.on <void (const event::id_t, const uint8_t *, const size_t, void *)> ("read", &server_t::read, this, _1, _2, _3, _4);
+	/**
+	 * Приём сообщений SCTP SOCK_SEQPACKET с метаданными собирается лишь на системах с нативным SCTP
+	 */
+	#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+		// Подписываемся на приём сообщений SCTP SOCK_SEQPACKET с метаданными потока (производные фасады перерегистрируют отклик позже)
+		this->_unit->server.on <void (const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &, void *)> ("message", static_cast <void (server_t::*)(const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &, void *)> (&server_t::message), this, _1, _2, _3, _4, _5);
+	#endif
 	// Устанавливаем функцию обратного вызова на событие ошибок сервера
 	this->_unit->server.on <void (const event::id_t, const event::error_t, const string &, void *)> ("error", &server_t::error, this, _1, _2, _3, _4);
 	// Устанавливаем функцию обратного вызова на событие истечения таймаута сервера
@@ -4203,14 +4337,21 @@ awh::Server::Server() noexcept :
 	this->_unit->server.on <void (const pid_t, const event::error_t, const string &)> ("cluster_error", &server_t::errorCluster, this, _1, _2, _3);
 	// Устанавливаем функцию обратного вызова на событие доступности/недоступности очереди исходящих сообщений кластера
 	this->_unit->server.on <void (const pid_t, const event::status_t, const size_t)> ("cluster_available", &server_t::availableCluster, this, _1, _2, _3);
-	// Дублируем подписки событий кластера на выделенный юнит QUIC (неактивный юнит эти события не эмитит)
+	// Дублируем на юнит QUIC подписку на событие завершения работы процесса кластера (неактивный юнит эти события не эмитит)
 	this->_unit->quic.on <void (const pid_t, const int32_t)> ("cluster_exit", &server_t::exitCluster, this, _1, _2);
+	// Дублируем на юнит QUIC подписку на событие пересоздания процесса кластера
 	this->_unit->quic.on <void (const pid_t, const pid_t)> ("cluster_rebase", &server_t::rebaseCluster, this, _1, _2);
+	// Дублируем на юнит QUIC подписку на событие отправки сообщения процессу кластера
 	this->_unit->quic.on <void (const pid_t, const size_t)> ("cluster_sending", &server_t::sendingCluster, this, _1, _2);
+	// Дублируем на юнит QUIC подписку на событие изменения статуса процесса кластера
 	this->_unit->quic.on <void (const pid_t, const event::status_t)> ("cluster_state", &server_t::stateCluster, this, _1, _2);
+	// Дублируем на юнит QUIC подписку на событие активации/деактивации процесса кластера
 	this->_unit->quic.on <void (const pid_t, const unit::cluster_t::event_t)> ("cluster_events", &server_t::eventsCluster, this, _1, _2);
+	// Дублируем на юнит QUIC подписку на событие получения сообщения от процесса кластера
 	this->_unit->quic.on <void (const pid_t, const uint8_t *, const size_t)> ("cluster_message", &server_t::messageCluster, this, _1, _2, _3);
+	// Дублируем на юнит QUIC подписку на событие ошибки процесса кластера
 	this->_unit->quic.on <void (const pid_t, const event::error_t, const string &)> ("cluster_error", &server_t::errorCluster, this, _1, _2, _3);
+	// Дублируем на юнит QUIC подписку на событие доступности/недоступности очереди исходящих сообщений кластера
 	this->_unit->quic.on <void (const pid_t, const event::status_t, const size_t)> ("cluster_available", &server_t::availableCluster, this, _1, _2, _3);
 }
 /**
@@ -4238,14 +4379,14 @@ awh::Server::Server(unit::dns_t * dns) noexcept :
 	this->_unit->quic.on <void (const event::status_t)> ("status", &server_t::status, this, 0, _1);
 	// Устанавливаем функцию обратного вызова на событие установленного соединения QUIC (транслируется как принятие соединения)
 	this->_unit->quic.on <void (const event::id_t)> ("open", &server_t::opened, this, _1);
-	// Устанавливаем функцию обратного вызова на событие собранных данных потока соединения QUIC
-	this->_unit->quic.on <void (const event::id_t, const uint64_t, const string &, const bool)> ("read", &server_t::stream, this, _1, _2, _3, _4);
 	// Устанавливаем функцию обратного вызова на освобождение буфера отправки потока
 	this->_unit->quic.on <void (const event::id_t, const uint64_t)> ("writable", &server_t::writable, this, _1, _2);
-	// Устанавливаем функцию обратного вызова на событие принятой датаграммы приложения QUIC
-	this->_unit->quic.on <void (const event::id_t, const string &)> ("datagram", &server_t::message, this, _1, _2);
 	// Устанавливаем функцию обратного вызова на событие завершения соединения QUIC
-	this->_unit->quic.on <void (const event::id_t, const awh::proto::quic::error_t)> ("close", &server_t::closed, this, _1, _2);
+	this->_unit->quic.on <void (const event::id_t, const proto::quic::error_t)> ("close", &server_t::closed, this, _1, _2);
+	// Устанавливаем функцию обратного вызова на событие собранных данных потока соединения QUIC
+	this->_unit->quic.on <void (const event::id_t, const uint64_t, const string &, const bool)> ("read", &server_t::stream, this, _1, _2, _3, _4);
+	// Устанавливаем функцию обратного вызова на событие принятой датаграммы приложения QUIC
+	this->_unit->quic.on <void (const event::id_t, const string &)> ("datagram", static_cast <void (server_t::*)(const event::id_t, const string &)> (&server_t::message), this, _1, _2);
 	// Устанавливаем функцию обратного вызова на событие информационных метаданных о дейтаграммном пакете
 	this->_unit->server.on <void (const event::id_t, const net::dgram_info_t &)> ("traffic", &server_t::traffic, this, _1, _2);
 	// Устанавливаем функцию обратного вызова на событие записи данных!
@@ -4256,6 +4397,13 @@ awh::Server::Server(unit::dns_t * dns) noexcept :
 	this->_unit->server.on <void (const event::id_t, const event::action_t, void *)> ("action", &server_t::action, this, _1, _2, _3);
 	// Устанавливаем функцию обратного вызова на событие получения данных сервером
 	this->_unit->server.on <void (const event::id_t, const uint8_t *, const size_t, void *)> ("read", &server_t::read, this, _1, _2, _3, _4);
+	/**
+	 * Приём сообщений SCTP SOCK_SEQPACKET с метаданными собирается лишь на системах с нативным SCTP
+	 */
+	#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+		// Подписываемся на приём сообщений SCTP SOCK_SEQPACKET с метаданными потока (производные фасады перерегистрируют отклик позже)
+		this->_unit->server.on <void (const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &, void *)> ("message", static_cast <void (server_t::*)(const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &, void *)> (&server_t::message), this, _1, _2, _3, _4, _5);
+	#endif
 	// Устанавливаем функцию обратного вызова на событие ошибок сервера
 	this->_unit->server.on <void (const event::id_t, const event::error_t, const string &, void *)> ("error", &server_t::error, this, _1, _2, _3, _4);
 	// Устанавливаем функцию обратного вызова на событие истечения таймаута сервера
@@ -4340,14 +4488,14 @@ awh::Server::Server(const tls::coder::id_t cts) noexcept :
 	this->_unit->quic.on <void (const event::status_t)> ("status", &server_t::status, this, 0, _1);
 	// Устанавливаем функцию обратного вызова на событие установленного соединения QUIC (транслируется как принятие соединения)
 	this->_unit->quic.on <void (const event::id_t)> ("open", &server_t::opened, this, _1);
-	// Устанавливаем функцию обратного вызова на событие собранных данных потока соединения QUIC
-	this->_unit->quic.on <void (const event::id_t, const uint64_t, const string &, const bool)> ("read", &server_t::stream, this, _1, _2, _3, _4);
 	// Устанавливаем функцию обратного вызова на освобождение буфера отправки потока
 	this->_unit->quic.on <void (const event::id_t, const uint64_t)> ("writable", &server_t::writable, this, _1, _2);
-	// Устанавливаем функцию обратного вызова на событие принятой датаграммы приложения QUIC
-	this->_unit->quic.on <void (const event::id_t, const string &)> ("datagram", &server_t::message, this, _1, _2);
+	// Устанавливаем функцию обратного вызова на событие собранных данных потока соединения QUIC
+	this->_unit->quic.on <void (const event::id_t, const uint64_t, const string &, const bool)> ("read", &server_t::stream, this, _1, _2, _3, _4);
 	// Устанавливаем функцию обратного вызова на событие завершения соединения QUIC
-	this->_unit->quic.on <void (const event::id_t, const awh::proto::quic::error_t)> ("close", &server_t::closed, this, _1, _2);
+	this->_unit->quic.on <void (const event::id_t, const proto::quic::error_t)> ("close", &server_t::closed, this, _1, _2);
+	// Устанавливаем функцию обратного вызова на событие принятой датаграммы приложения QUIC
+	this->_unit->quic.on <void (const event::id_t, const string &)> ("datagram", static_cast <void (server_t::*)(const event::id_t, const string &)> (&server_t::message), this, _1, _2);
 	// Устанавливаем функцию обратного вызова на событие информационных метаданных о дейтаграммном пакете
 	this->_unit->server.on <void (const event::id_t, const net::dgram_info_t &)> ("traffic", &server_t::traffic, this, _1, _2);
 	// Устанавливаем функцию обратного вызова на событие записи данных!
@@ -4358,6 +4506,13 @@ awh::Server::Server(const tls::coder::id_t cts) noexcept :
 	this->_unit->server.on <void (const event::id_t, const event::action_t, void *)> ("action", &server_t::action, this, _1, _2, _3);
 	// Устанавливаем функцию обратного вызова на событие получения данных сервером
 	this->_unit->server.on <void (const event::id_t, const uint8_t *, const size_t, void *)> ("read", &server_t::read, this, _1, _2, _3, _4);
+	/**
+	 * Приём сообщений SCTP SOCK_SEQPACKET с метаданными собирается лишь на системах с нативным SCTP
+	 */
+	#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+		// Подписываемся на приём сообщений SCTP SOCK_SEQPACKET с метаданными потока (производные фасады перерегистрируют отклик позже)
+		this->_unit->server.on <void (const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &, void *)> ("message", static_cast <void (server_t::*)(const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &, void *)> (&server_t::message), this, _1, _2, _3, _4, _5);
+	#endif
 	// Устанавливаем функцию обратного вызова на событие ошибок сервера
 	this->_unit->server.on <void (const event::id_t, const event::error_t, const string &, void *)> ("error", &server_t::error, this, _1, _2, _3, _4);
 	// Устанавливаем функцию обратного вызова на событие истечения таймаута сервера
@@ -4382,14 +4537,21 @@ awh::Server::Server(const tls::coder::id_t cts) noexcept :
 	this->_unit->server.on <void (const pid_t, const event::error_t, const string &)> ("cluster_error", &server_t::errorCluster, this, _1, _2, _3);
 	// Устанавливаем функцию обратного вызова на событие доступности/недоступности очереди исходящих сообщений кластера
 	this->_unit->server.on <void (const pid_t, const event::status_t, const size_t)> ("cluster_available", &server_t::availableCluster, this, _1, _2, _3);
-	// Дублируем подписки событий кластера на выделенный юнит QUIC (неактивный юнит эти события не эмитит)
+	// Дублируем на юнит QUIC подписку на событие завершения работы процесса кластера (неактивный юнит эти события не эмитит)
 	this->_unit->quic.on <void (const pid_t, const int32_t)> ("cluster_exit", &server_t::exitCluster, this, _1, _2);
+	// Дублируем на юнит QUIC подписку на событие пересоздания процесса кластера
 	this->_unit->quic.on <void (const pid_t, const pid_t)> ("cluster_rebase", &server_t::rebaseCluster, this, _1, _2);
+	// Дублируем на юнит QUIC подписку на событие отправки сообщения процессу кластера
 	this->_unit->quic.on <void (const pid_t, const size_t)> ("cluster_sending", &server_t::sendingCluster, this, _1, _2);
+	// Дублируем на юнит QUIC подписку на событие изменения статуса процесса кластера
 	this->_unit->quic.on <void (const pid_t, const event::status_t)> ("cluster_state", &server_t::stateCluster, this, _1, _2);
+	// Дублируем на юнит QUIC подписку на событие активации/деактивации процесса кластера
 	this->_unit->quic.on <void (const pid_t, const unit::cluster_t::event_t)> ("cluster_events", &server_t::eventsCluster, this, _1, _2);
+	// Дублируем на юнит QUIC подписку на событие получения сообщения от процесса кластера
 	this->_unit->quic.on <void (const pid_t, const uint8_t *, const size_t)> ("cluster_message", &server_t::messageCluster, this, _1, _2, _3);
+	// Дублируем на юнит QUIC подписку на событие ошибки процесса кластера
 	this->_unit->quic.on <void (const pid_t, const event::error_t, const string &)> ("cluster_error", &server_t::errorCluster, this, _1, _2, _3);
+	// Дублируем на юнит QUIC подписку на событие доступности/недоступности очереди исходящих сообщений кластера
 	this->_unit->quic.on <void (const pid_t, const event::status_t, const size_t)> ("cluster_available", &server_t::availableCluster, this, _1, _2, _3);
 }
 /**
@@ -4420,14 +4582,14 @@ awh::Server::Server(const tls::coder::id_t cts, unit::dns_t * dns) noexcept :
 	this->_unit->quic.on <void (const event::status_t)> ("status", &server_t::status, this, 0, _1);
 	// Устанавливаем функцию обратного вызова на событие установленного соединения QUIC (транслируется как принятие соединения)
 	this->_unit->quic.on <void (const event::id_t)> ("open", &server_t::opened, this, _1);
-	// Устанавливаем функцию обратного вызова на событие собранных данных потока соединения QUIC
-	this->_unit->quic.on <void (const event::id_t, const uint64_t, const string &, const bool)> ("read", &server_t::stream, this, _1, _2, _3, _4);
 	// Устанавливаем функцию обратного вызова на освобождение буфера отправки потока
 	this->_unit->quic.on <void (const event::id_t, const uint64_t)> ("writable", &server_t::writable, this, _1, _2);
-	// Устанавливаем функцию обратного вызова на событие принятой датаграммы приложения QUIC
-	this->_unit->quic.on <void (const event::id_t, const string &)> ("datagram", &server_t::message, this, _1, _2);
 	// Устанавливаем функцию обратного вызова на событие завершения соединения QUIC
-	this->_unit->quic.on <void (const event::id_t, const awh::proto::quic::error_t)> ("close", &server_t::closed, this, _1, _2);
+	this->_unit->quic.on <void (const event::id_t, const proto::quic::error_t)> ("close", &server_t::closed, this, _1, _2);
+	// Устанавливаем функцию обратного вызова на событие собранных данных потока соединения QUIC
+	this->_unit->quic.on <void (const event::id_t, const uint64_t, const string &, const bool)> ("read", &server_t::stream, this, _1, _2, _3, _4);
+	// Устанавливаем функцию обратного вызова на событие принятой датаграммы приложения QUIC
+	this->_unit->quic.on <void (const event::id_t, const string &)> ("datagram", static_cast <void (server_t::*)(const event::id_t, const string &)> (&server_t::message), this, _1, _2);
 	// Устанавливаем функцию обратного вызова на событие информационных метаданных о дейтаграммном пакете
 	this->_unit->server.on <void (const event::id_t, const net::dgram_info_t &)> ("traffic", &server_t::traffic, this, _1, _2);
 	// Устанавливаем функцию обратного вызова на событие записи данных!
@@ -4438,6 +4600,13 @@ awh::Server::Server(const tls::coder::id_t cts, unit::dns_t * dns) noexcept :
 	this->_unit->server.on <void (const event::id_t, const event::action_t, void *)> ("action", &server_t::action, this, _1, _2, _3);
 	// Устанавливаем функцию обратного вызова на событие получения данных сервером
 	this->_unit->server.on <void (const event::id_t, const uint8_t *, const size_t, void *)> ("read", &server_t::read, this, _1, _2, _3, _4);
+	/**
+	 * Приём сообщений SCTP SOCK_SEQPACKET с метаданными собирается лишь на системах с нативным SCTP
+	 */
+	#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+		// Подписываемся на приём сообщений SCTP SOCK_SEQPACKET с метаданными потока (производные фасады перерегистрируют отклик позже)
+		this->_unit->server.on <void (const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &, void *)> ("message", static_cast <void (server_t::*)(const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &, void *)> (&server_t::message), this, _1, _2, _3, _4, _5);
+	#endif
 	// Устанавливаем функцию обратного вызова на событие ошибок сервера
 	this->_unit->server.on <void (const event::id_t, const event::error_t, const string &, void *)> ("error", &server_t::error, this, _1, _2, _3, _4);
 	// Устанавливаем функцию обратного вызова на событие истечения таймаута сервера

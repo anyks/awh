@@ -153,6 +153,35 @@ namespace awh {
 			__AWH_PACK_END__
 			/**
 			 * \~russian
+			 * @brief Структура параметров протокола SCTP
+			 *
+			 * \~english
+			 * @brief SCTP Protocol Parameter Structure
+			 *
+			 * \~
+			 */
+			typedef struct __AWH_SHARED_EXPORT__ SCTP {
+				// Признак завершения записи принятого сообщения SCTP SOCK_SEQPACKET на время расшифровки TLS
+				bool fin;
+				// Номер потока принятого сообщения SCTP SOCK_SEQPACKET на время расшифровки TLS
+				uint64_t rx;
+				// Номер потока отправляемого сообщения SCTP SOCK_SEQPACKET на время шифрования TLS
+				uint64_t tx;
+				// Счётчик открытых потоков приложения транспорта SCTP SOCK_SEQPACKET (номера в порядке QUIC)
+				uint64_t stream;
+				/**
+				 * \~russian
+				 * @brief Конструктор
+				 *
+				 * \~english
+				 * @brief Constructor
+				 *
+				 * \~
+				 */
+				explicit SCTP() noexcept;
+			} sctp_t;
+			/**
+			 * \~russian
 			 * @brief Структура параметров клиента
 			 *
 			 * \~english
@@ -223,10 +252,10 @@ namespace awh {
 		protected:
 			// Объект DNS-резолвера
 			dns_t _dns;
-		protected:
+			// Параметры протокола SCTP
+			sctp_t _sctp;
 			// Параметры клиента
 			params_t _params;
-		protected:
 			// Функция обратного вызова для обработки клиента
 			callback_t _callback;
 		protected:
@@ -376,22 +405,6 @@ namespace awh {
 			virtual void writable(const event::id_t, const uint64_t sid) noexcept;
 			/**
 			 * \~russian
-			 * @brief Метод обработки завершения соединения QUIC (RFC 9000 §10)
-			 *
-			 * @param       идентификатор события
-			 * @param error код ошибки завершения соединения
-			 *
-			 * \~english
-			 * @brief Method processing the termination of a QUIC connection (RFC 9000 §10)
-			 *
-			 * @param       event identifier
-			 * @param error error code of the connection termination
-			 *
-			 * \~
-			 */
-			virtual void closed(const event::id_t, const awh::proto::quic::error_t error) noexcept;
-			/**
-			 * \~russian
 			 * @brief Метод обработки событий изменения состояния клиента
 			 *
 			 * @param        идентификатор клиента
@@ -438,6 +451,22 @@ namespace awh {
 			 * \~
 			 */
 			virtual void traffic(const event::id_t, const net::dgram_info_t & info) noexcept;
+			/**
+			 * \~russian
+			 * @brief Метод обработки завершения соединения QUIC (RFC 9000 §10)
+			 *
+			 * @param       идентификатор события
+			 * @param error код ошибки завершения соединения
+			 *
+			 * \~english
+			 * @brief Method processing the termination of a QUIC connection (RFC 9000 §10)
+			 *
+			 * @param       event identifier
+			 * @param error error code of the connection termination
+			 *
+			 * \~
+			 */
+			virtual void closed(const event::id_t, const proto::quic::error_t error) noexcept;
 			/**
 			 * \~russian
 			 * @brief Метод обработки событий получения данных клиентом
@@ -608,6 +637,32 @@ namespace awh {
 			 * \~
 			 */
 			virtual void resolve(const unit::dns_t::id_t, const event::family_t family, const string & domain, const net::addr_t * addr) noexcept;
+		/**
+		 * Приём сообщений SCTP SOCK_SEQPACKET собирается лишь на системах с нативным SCTP
+		 */
+		#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun) || defined(DOXYGEN)
+		protected:
+			/**
+			 * \~russian
+			 * @brief Метод обработки принятого сообщения SCTP SOCK_SEQPACKET
+			 *
+			 * @param eid  идентификатор события
+			 * @param data данные принятого сообщения
+			 * @param size размер данных принятого сообщения
+			 * @param info метаданные принятого сообщения SCTP
+			 *
+			 * \~english
+			 * @brief Method processing a received SCTP SOCK_SEQPACKET message
+			 *
+			 * @param eid  event identifier
+			 * @param data received message data
+			 * @param size received message data size
+			 * @param info metadata of the received SCTP message
+			 *
+			 * \~
+			 */
+			virtual void message(const event::id_t, const uint8_t * data, const size_t size, const net::sctp::rinfo_t & info) noexcept;
+		#endif
 		protected:
 			/**
 			 * \~russian
@@ -910,7 +965,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			virtual void params(const awh::proto::quic::params::params_t & params) noexcept;
+			virtual void params(const proto::quic::params::params_t & params) noexcept;
 		public:
 			/**
 			 * \~russian
@@ -1052,7 +1107,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			virtual void dataSource(const uint64_t sid, awh::proto::quic::connection_t::data_source_callback_t source) noexcept;
+			virtual void dataSource(const uint64_t sid, proto::quic::connection_t::data_source_callback_t source) noexcept;
 			/**
 			 * \~russian
 			 * @brief Метод отправки данных в поток соединения (QUIC/HTTP2-поток либо единственный поток потокового транспорта)
