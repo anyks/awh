@@ -452,6 +452,10 @@ namespace awh {
 				 */
 				#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun) || defined(DOXYGEN)
 					/**
+					 * Открываем базовую перегрузку сообщения, чтобы своя её не прятала
+					 */
+					using server_t::message;
+					/**
 					 * \~russian
 					 * @brief Метод обработки сообщения SCTP вместе с метаданными потока
 					 *

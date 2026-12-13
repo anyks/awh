@@ -1161,7 +1161,7 @@ awh::server::Websocket::Websocket() noexcept :
 	 */
 	#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
 		// Подписываемся на приём сообщений SCTP вместе с метаданными потока
-		this->_unit->server.on <void (const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &, void *)> ("message", &websocket_t::message, this, _1, _2, _3, _4, _5);
+		this->_unit->server.on <void (const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &, void *)> ("message", static_cast <void (websocket_t::*)(const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &, void *)> (&websocket_t::message), this, _1, _2, _3, _4, _5);
 	#endif
 }
 /**
@@ -1183,7 +1183,7 @@ awh::server::Websocket::Websocket(const tls::coder::id_t cts) noexcept :
 	 */
 	#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
 		// Подписываемся на приём сообщений SCTP вместе с метаданными потока
-		this->_unit->server.on <void (const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &, void *)> ("message", &websocket_t::message, this, _1, _2, _3, _4, _5);
+		this->_unit->server.on <void (const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &, void *)> ("message", static_cast <void (websocket_t::*)(const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &, void *)> (&websocket_t::message), this, _1, _2, _3, _4, _5);
 	#endif
 }
 /**

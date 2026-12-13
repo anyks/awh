@@ -1176,7 +1176,7 @@ awh::client::Websocket::Websocket() noexcept :
 	 */
 	#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
 		// Подписываемся на приём сообщений SCTP вместе с метаданными потока
-		this->_unit->client.on <void (const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &)> ("message", &websocket_t::message, this, _1, _2, _3, _4);
+		this->_unit->client.on <void (const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &)> ("message", static_cast <void (websocket_t::*)(const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &)> (&websocket_t::message), this, _1, _2, _3, _4);
 	#endif
 }
 /**
@@ -1200,7 +1200,7 @@ awh::client::Websocket::Websocket(const tls::coder::id_t ctl) noexcept :
 	 */
 	#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
 		// Подписываемся на приём сообщений SCTP вместе с метаданными потока
-		this->_unit->client.on <void (const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &)> ("message", &websocket_t::message, this, _1, _2, _3, _4);
+		this->_unit->client.on <void (const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &)> ("message", static_cast <void (websocket_t::*)(const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &)> (&websocket_t::message), this, _1, _2, _3, _4);
 	#endif
 }
 /**
@@ -1225,7 +1225,7 @@ awh::client::Websocket::Websocket(const tls::coder::id_t ctl, unit::dns_t * dns)
 	 */
 	#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
 		// Подписываемся на приём сообщений SCTP вместе с метаданными потока
-		this->_unit->client.on <void (const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &)> ("message", &websocket_t::message, this, _1, _2, _3, _4);
+		this->_unit->client.on <void (const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &)> ("message", static_cast <void (websocket_t::*)(const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &)> (&websocket_t::message), this, _1, _2, _3, _4);
 	#endif
 }
 /**
