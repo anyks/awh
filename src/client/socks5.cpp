@@ -398,8 +398,8 @@ void awh::client::Socks5::state(const event::id_t eid, const event::status_t sta
  *
  */
 void awh::client::Socks5::read(const event::id_t eid, const uint8_t * buffer, const size_t size) noexcept {
-	// Если транспорт SCTP SOCK_SEQPACKET — записи разбирает обработчик sctp, дублирующий отклик чтения не разбираем
-	if((this->_unit != nullptr) && (this->_unit->client.protocol(eid) == event::protocol_t::SCTP) && (this->_unit->client.type(eid) == event::type_t::SEQPACKET))
+	// Если транспорт SCTP — сообщения разбирает обработчик sctp, дублирующий отклик чтения не разбираем
+	if((this->_unit != nullptr) && (this->_unit->client.protocol(eid) == event::protocol_t::SCTP))
 		// Выходим из метода
 		return;
 	// Разбираем октеты потокового транспорта

@@ -97,10 +97,24 @@ bool awh::client::Websocket::create() noexcept {
 			dns = this->_proxyDns.get();
 		}
 		// Если туннель потоковый и задан контекст безопасности TLS — режим записей TLS к цели не несёт
-		if(((this->_settings.target.protocol == event::protocol_t::SCTP) &&
-		    (this->_settings.target.socket == event::type_t::SEQPACKET)) && (this->_id.ctl > 0)){
-			// Записываем ошибку в лог
-			log::print("TLS to the target host cannot be carried by a stream tunnel", log::flag_t::CRITICAL);
+		if((this->_id.ctl > 0) && (
+			(this->_settings.target.protocol == event::protocol_t::QUIC) ||
+			((this->_settings.target.protocol == event::protocol_t::SCTP) &&
+			(this->_settings.target.socket == event::type_t::SEQPACKET))
+		)){
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("TLS to the target host cannot be carried by a stream tunnel", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL);
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем ошибку в лог
+				log::print("TLS to the target host cannot be carried by a stream tunnel", log::flag_t::CRITICAL);
+			#endif
 			// Выводим результат
 			return result;
 		}

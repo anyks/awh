@@ -322,7 +322,7 @@ namespace awh {
 			private:
 				/**
 				 * \~russian
-				 * @brief Метод обработки принятого сообщения SCTP SOCK_SEQPACKET
+				 * @brief Метод обработки принятого сообщения SCTP
 				 *
 				 * @details Обмен с прокси-сервером ведёт сам фасад, поэтому запись потока
 				 *          ассоциации разбирается без транспортного слоя TLS базового клиента.
@@ -333,7 +333,7 @@ namespace awh {
 				 * @param info метаданные принятого сообщения SCTP
 				 *
 				 * \~english
-				 * @brief Method processing a received SCTP SOCK_SEQPACKET message
+				 * @brief Method processing a received SCTP message
 				 *
 				 * @details The exchange with the proxy server is driven by the facade itself,
 				 *          therefore a record of the association stream is parsed without.
