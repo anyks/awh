@@ -43,6 +43,11 @@
 #include "proxy/internal/front.hpp"
 
 /**
+ * Подключаем внутренний формат записи потока туннеля
+ */
+#include "../../proto/internal/tunnel.inc"
+
+/**
  * Используем стандартное пространство имён
  */
 using namespace std;
@@ -271,6 +276,57 @@ bool awh::client::HttpProxy::multiplexed() const noexcept {
 		((this->_params.protocol == event::protocol_t::SCTP) &&
 		(this->_params.type == event::type_t::SEQPACKET))
 	);
+}
+/**
+ * @brief Метод проверки туннеля, несущего записи потоков
+ *
+ * @return признак туннеля, несущего записи потоков
+ *
+ */
+bool awh::client::HttpProxy::streamTunnel() const noexcept {
+	// Туннель несёт записи потоков, когда транспорт цели мультиплексирует потоки
+	return (
+		(this->_targetProtocol == event::protocol_t::QUIC) ||
+		((this->_targetProtocol == event::protocol_t::SCTP) &&
+		(this->_targetType == event::type_t::SEQPACKET))
+	);
+}
+/**
+ * @brief Метод разбора записей потоков туннеля
+ *
+ * @param buffer буфер октетов туннеля
+ * @param size   размер октетов туннеля
+ *
+ */
+void awh::client::HttpProxy::records(const uint8_t * buffer, const size_t size) noexcept {
+	// Разобранные записи потоков туннеля
+	vector <proto::tunnel::record_t> records;
+	// Если разбор накопленных записей не выполнен — обмен с прокси завершён ошибкой
+	if(!proto::tunnel::decode(this->_frames, buffer, size, records)){
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Stream records of the tunnel are broken", __PRETTY_FUNCTION__, {buffer, size}, log::flag_t::CRITICAL);
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Stream records of the tunnel are broken", log::flag_t::CRITICAL);
+		#endif
+		// Вызываем функцию обратного вызова ошибок
+		this->_callback.call <void (const event::error_t, const string &)> ("error", event::error_t::CONNECTION_FAIL, "Stream records of the tunnel are broken");
+		// Выходим из метода
+		return;
+	}
+	/**
+	 * Выдаём разобранные записи потоков прикладному обмену
+	 */
+	for(auto & record : records)
+		// Вызываем функцию обратного вызова потока сессии
+		this->_callback.call <void (const uint64_t, const string &, const bool)> ("stream", record.sid, record.data, record.fin);
 }
 /**
  * @brief Метод изменения статуса клиента
@@ -1089,6 +1145,13 @@ void awh::client::HttpProxy::processTargetTLS(const tls::coder::id_t, const tls:
  *
  */
 void awh::client::HttpProxy::tunnel(const uint8_t * buffer, const size_t size) noexcept {
+	// Если туннель несёт записи потоков — разбираем записи и выдаём их потоками
+	if(this->streamTunnel()){
+		// Разбираем записи потоков туннеля
+		this->records(buffer, size);
+		// Выходим из метода
+		return;
+	}
 	// Если объект транспортного уровня безопасности к цели установлен
 	if(this->_ctl > 0){
 		// Если данные туннеля не расшифрованы
@@ -1513,6 +1576,40 @@ size_t awh::client::HttpProxy::send(const void * buffer, const size_t size) noex
 	return 0;
 }
 /**
+ * @brief Метод отправки данных целевому узлу потоком сессии
+ *
+ * @param sid    номер потока сессии
+ * @param buffer буфер данных для отправки
+ * @param size   размер данных для отправки
+ * @param fin    признак завершения потока
+ * @return       количество байт данных, принятых к отправке
+ *
+ */
+size_t awh::client::HttpProxy::send(const uint64_t sid, const void * buffer, const size_t size, const bool fin) noexcept {
+	// Если туннель не несёт записи потоков — октеты уходят единственным потоком соединения
+	if(!this->streamTunnel())
+		// Возвращаем результат отправки октетов общим методом
+		return this->send(buffer, size);
+	// Если DNS-резолвер или клиент не находятся в рабочем состоянии — данные не отправлены
+	if(!this->active())
+		// Возвращаем значение по умолчанию
+		return 0;
+	// Если режим работы не туннель либо туннель ещё не установлен — данные не отправлены
+	if((this->_ctx.mode != proto::http::proxy::client_t::mode_t::TUNNEL) || (this->_ctx.state != proto::http::proxy::client_t::state_t::COMPLETED))
+		// Возвращаем значение по умолчанию
+		return 0;
+	// Проводное представление записи потока туннеля
+	string wire = "";
+	// Собираем запись потока туннеля
+	proto::tunnel::encode(wire, sid, buffer, size, fin);
+	// Если версия обмена с прокси потоковая — запись принимает фронт
+	if(this->_version != proto::http::version_t::HTTP1_1)
+		// Возвращаем размер принятых к отправке данных
+		return (this->_front->tunnel(wire.data(), wire.size()) ? size : 0);
+	// Возвращаем размер принятых к отправке данных
+	return ((this->sendToProxy(wire.data(), wire.size()) == wire.size()) ? size : 0);
+}
+/**
  * @brief Метод объединения данных между клиентом и другим событием (заглушка для клиента HTTP-прокси)
  *
  * @return результат выполнения объединения
@@ -1662,6 +1759,21 @@ void awh::client::HttpProxy::scheme(const proto::http::auth_t::type_t type, cons
 	if(!this->active())
 		// Устанавливаем схему авторизации для объекта клиента
 		this->_proxy.scheme(type, hash);
+}
+/**
+ * @brief Метод установки транспорта соединения с целевым узлом
+ *
+ * @param type     тип сокета соединения с целевым узлом
+ * @param protocol протокол транспорта соединения с целевым узлом
+ *
+ */
+void awh::client::HttpProxy::targetTransport(const event::type_t type, const event::protocol_t protocol) noexcept {
+	// Устанавливаем тип сокета соединения с целевым узлом
+	this->_targetType = type;
+	// Устанавливаем протокол транспорта соединения с целевым узлом
+	this->_targetProtocol = protocol;
+	// Очищаем накопитель записей потоков туннеля
+	this->_frames.clear();
 }
 /**
  * @brief Метод получения версии HTTP обмена с прокси-сервером
@@ -1939,7 +2051,11 @@ awh::client::HttpProxy::HttpProxy(const tls::coder::id_t ctl) noexcept : HttpPro
  *
  */
 awh::client::HttpProxy::HttpProxy(const tls::coder::id_t ctl, unit::dns_t * dns) noexcept :
- client_t(ctl, dns), _plain(false), _ctl(0), _version(proto::http::version_t::HTTP1_1),
+ client_t(ctl, dns),
+ _plain(false), _frames{""}, _ctl(0),
+ _targetType(event::type_t::STREAM),
+ _targetProtocol(event::protocol_t::TCP),
+ _version(proto::http::version_t::HTTP1_1),
  _front(make_unique <Http2> (* this)), _endpoint(nullptr) {
 	// Подписываем кодек на выдачу признака завершения ответа прикладному обмену
 	this->_proxy.on(proto::http::proxy::client_t::completed_callback_t([this]() noexcept {

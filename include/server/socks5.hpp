@@ -253,6 +253,8 @@ namespace awh {
 					proto::socks5_t::ctx_t ctx;
 					// Контекст UDP-заголовка для текущего пира
 					proto::socks5_t::udp_head_t udp;
+					// Накопитель записей потоков туннеля
+					string frames;
 					// Буфер накопления входящих SOCKS5-кадров по TCP
 					vector <uint8_t> rx;
 					/**
@@ -344,6 +346,47 @@ namespace awh {
 			private:
 				/**
 				 * \~russian
+				 * @brief Метод проверки транспорта цели, несущего потоки
+				 *
+				 * @details Транспорт цели несёт потоки, когда соединение с целевым узлом
+				 *          мультиплексирует их: это ассоциация SCTP SOCK_SEQPACKET.
+				 *
+				 * @return признак транспорта цели, несущего потоки
+				 *
+				 * \~english
+				 * @brief Method checking the target transport carrying the streams
+				 *
+				 * @details The target transport carries the streams when the connection with the target node
+				 *          multiplexes them: it is an SCTP SOCK_SEQPACKET association.
+				 *
+				 * @return flag of the target transport carrying the streams
+				 *
+				 * \~
+				 */
+				bool streamTarget() const noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод заказа бюджета потоков ассоциации целевого узла
+				 *
+				 * @details Бюджет заказывается после фиксации настроек события и до подключения:
+				 *          число потоков ассоциации SCTP задаётся лишь на системах с нативным SCTP.
+				 *
+				 * @param eid идентификатор события исходящего клиента
+				 *
+				 * \~english
+				 * @brief Method of ordering the stream budget of the association of the target node
+				 *
+				 * @details The budget is ordered after committing the event settings and before connecting:
+				 *          the number of the streams of an SCTP association is set only on the systems with native SCTP.
+				 *
+				 * @param eid event identifier of the outgoing client
+				 *
+				 * \~
+				 */
+				void targetStreams(const event::id_t eid) noexcept;
+			private:
+				/**
+				 * \~russian
 				 * @brief Метод удаления связи DNS-запроса с пиром
 				 *
 				 * @param did идентификатор DNS-запроса
@@ -375,6 +418,32 @@ namespace awh {
 				 */
 				void parse(const event::id_t eid, const uint8_t * buffer, const size_t size) noexcept;
 			private:
+				/**
+				 * \~russian
+				 * @brief Метод пересылки данных туннеля целевому узлу
+				 *
+				 * @details Если транспорт цели несёт потоки — октеты туннеля разбираются
+				 *          на записи потоков и перекладываются к цели один в один, с сохранением
+				 *          номера потока и границ записи. Иначе октеты уходят как есть.
+				 *
+				 * @param peer   параметры пира
+				 * @param buffer буфер данных туннеля
+				 * @param size   размер данных туннеля
+				 *
+				 * \~english
+				 * @brief Method of forwarding the tunnel data to the target node
+				 *
+				 * @details If the target transport carries the streams — the octets of the tunnel are parsed
+				 *          into the stream records and are laid over to the target one to one, preserving
+				 *          the stream number and the record boundaries. Otherwise the octets go as they are.
+				 *
+				 * @param peer   parameters of the peer
+				 * @param buffer data buffer of the tunnel
+				 * @param size   size of the data of the tunnel
+				 *
+				 * \~
+				 */
+				void sendTunnel(peer_t & peer, const void * buffer, const size_t size) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод отправки октетов подключённому клиенту
@@ -421,6 +490,46 @@ namespace awh {
 				 * \~
 				 */
 				bool sendReply(const event::id_t eid, proto::socks5_t::ctx_t & ctx, const bool dropPeer = false) noexcept;
+			/**
+			 * \~russian
+			 * @brief Приём сообщения SCTP от целевого узла доступен лишь на системах с нативным SCTP
+			 *
+			 * \~english
+			 * @brief The reception of an SCTP message from the target node is available only on the systems with native SCTP
+			 *
+			 * \~
+			 */
+			#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun) || defined(DOXYGEN)
+			private:
+				/**
+				 * \~russian
+				 * @brief Метод обработки сообщения SCTP от целевого узла
+				 *
+				 * @details Сообщение целевого узла перекладывается в туннель записью потока
+				 *          с номером потока ассоциации; конец потока несёт пустая запись,
+				 *          граница записи ассоциации концом потока не является.
+				 *
+				 * @param eid  идентификатор события исходящего клиента
+				 * @param data данные принятого сообщения SCTP
+				 * @param size размер данных принятого сообщения SCTP
+				 * @param info метаданные принятого сообщения SCTP
+				 *
+				 * \~english
+				 * @brief Method processing an SCTP message from the target node
+				 *
+				 * @details The message of the target node is laid over into the tunnel by a stream record
+				 *          with the number of the association stream; the end of the stream is carried by
+				 *          an empty record, the boundary of the association record is not the end of the stream.
+				 *
+				 * @param eid  event identifier of the outgoing client
+				 * @param data data of the received SCTP message
+				 * @param size size of the data of the received SCTP message
+				 * @param info metadata of the received SCTP message
+				 *
+				 * \~
+				 */
+				void messageClient(const event::id_t eid, const uint8_t * data, const size_t size, const net::sctp::rinfo_t & info) noexcept;
+			#endif
 			private:
 				/**
 				 * \~russian

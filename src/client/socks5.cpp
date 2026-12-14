@@ -63,6 +63,11 @@
 #include <client/socks5.hpp>
 
 /**
+ * Подключаем внутренний формат записи потока туннеля
+ */
+#include "../proto/internal/tunnel.inc"
+
+/**
  * Используем стандартное пространство имён
  */
 using namespace std;
@@ -100,6 +105,57 @@ namespace {
  */
 awh::client::Socks5::Endpoint::Endpoint() noexcept : attr(nullptr) {}
 
+/**
+ * @brief Метод проверки туннеля, несущего записи потоков
+ *
+ * @return признак туннеля, несущего записи потоков
+ *
+ */
+bool awh::client::Socks5::streamTunnel() const noexcept {
+	// Туннель несёт записи потоков, когда транспорт цели мультиплексирует потоки
+	return (
+		(this->_targetProtocol == event::protocol_t::QUIC) ||
+		((this->_targetProtocol == event::protocol_t::SCTP) &&
+		(this->_targetType == event::type_t::SEQPACKET))
+	);
+}
+/**
+ * @brief Метод разбора записей потоков туннеля
+ *
+ * @param buffer буфер октетов туннеля
+ * @param size   размер октетов туннеля
+ *
+ */
+void awh::client::Socks5::records(const uint8_t * buffer, const size_t size) noexcept {
+	// Разобранные записи потоков туннеля
+	vector <proto::tunnel::record_t> records;
+	// Если разбор накопленных записей не выполнен — обмен с прокси завершён ошибкой
+	if(!proto::tunnel::decode(this->_frames, buffer, size, records)){
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Stream records of the tunnel are broken", __PRETTY_FUNCTION__, {buffer, size}, log::flag_t::CRITICAL);
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Stream records of the tunnel are broken", log::flag_t::CRITICAL);
+		#endif
+		// Вызываем функцию обратного вызова ошибок
+		this->_callback.call <void (const event::error_t, const string &)> ("error", event::error_t::CONNECTION_FAIL, "Stream records of the tunnel are broken");
+		// Выходим из метода
+		return;
+	}
+	/**
+	 * Выдаём разобранные записи потоков прикладному обмену
+	 */
+	for(auto & record : records)
+		// Вызываем функцию обратного вызова потока сессии
+		this->_callback.call <void (const uint64_t, const string &, const bool)> ("stream", record.sid, record.data, record.fin);
+}
 /**
  * @brief Метод изменения статуса клиента
  *
@@ -368,6 +424,13 @@ void awh::client::Socks5::parse(const event::id_t eid, const uint8_t * buffer, c
 			if(this->_ctx.state == proto::socks5_t::state_t::COMPLETED){
 				// Если идентификатор клиента соответствует идентификатору socks5 клиента
 				if(eid == this->_id.eid){
+					// Если туннель несёт записи потоков — разбираем записи и выдаём их потоками
+					if(this->streamTunnel()){
+						// Разбираем записи потоков туннеля
+						this->records(buffer, size);
+						// Выходим из функции
+						return;
+					}
 					// Если объект транспортного уровня безопасности установлен
 					if(this->_id.ctl > 0){
 						// Если данные не расшифрованы
@@ -1723,6 +1786,36 @@ size_t awh::client::Socks5::send(const void * buffer, const size_t size) noexcep
 	return 0;
 }
 /**
+ * @brief Метод отправки данных целевому узлу потоком сессии
+ *
+ * @param sid    номер потока сессии
+ * @param buffer буфер данных для отправки
+ * @param size   размер данных для отправки
+ * @param fin    признак завершения потока
+ * @return       количество байт данных, принятых к отправке
+ *
+ */
+size_t awh::client::Socks5::send(const uint64_t sid, const void * buffer, const size_t size, const bool fin) noexcept {
+	// Если туннель не несёт записи потоков — октеты уходят единственным потоком соединения
+	if(!this->streamTunnel())
+		// Возвращаем результат отправки октетов общим методом
+		return this->send(buffer, size);
+	// Если DNS-резолвер или клиент не находятся в рабочем состоянии — данные не отправлены
+	if(!((this->_dns.client != nullptr && this->_dns.client->working()) || (this->_unit != nullptr && this->_unit->client.working())))
+		// Возвращаем значение по умолчанию
+		return 0;
+	// Если обмен с прокси не завершён — данные не отправлены
+	if(this->_ctx.state != proto::socks5_t::state_t::COMPLETED)
+		// Возвращаем значение по умолчанию
+		return 0;
+	// Проводное представление записи потока туннеля
+	string wire = "";
+	// Собираем запись потока туннеля
+	proto::tunnel::encode(wire, sid, buffer, size, fin);
+	// Возвращаем размер принятых к отправке данных
+	return ((this->sendProxy(this->_id.eid, wire.data(), wire.size()) == wire.size()) ? size : 0);
+}
+/**
  * @brief Метод объединения данных между клиентом и другим событием (заглушка для клиента SOCKS5)
  *
  * @return результат выполнения объединения
@@ -1825,6 +1918,21 @@ void awh::client::Socks5::setUser(const string & username, const string & passwo
 	if(!((this->_dns.client != nullptr && this->_dns.client->working()) || (this->_unit != nullptr && this->_unit->client.working())))
 		// Устанавливаем параметры авторизации для объекта клиента
 		this->_socks5.setUser(username, password);
+}
+/**
+ * @brief Метод установки транспорта соединения с целевым узлом
+ *
+ * @param type     тип сокета соединения с целевым узлом
+ * @param protocol протокол транспорта соединения с целевым узлом
+ *
+ */
+void awh::client::Socks5::targetTransport(const event::type_t type, const event::protocol_t protocol) noexcept {
+	// Устанавливаем тип сокета соединения с целевым узлом
+	this->_targetType = type;
+	// Устанавливаем протокол транспорта соединения с целевым узлом
+	this->_targetProtocol = protocol;
+	// Очищаем накопитель записей потоков туннеля
+	this->_frames.clear();
 }
 /**
  * @brief Метод установки исходящего адреса для UDP-клиента
@@ -2342,21 +2450,27 @@ bool awh::client::Socks5::endpoint(string_view addr, const uint16_t port) noexce
  * @brief Конструктор
  *
  */
-awh::client::Socks5::Socks5() noexcept = default;
+awh::client::Socks5::Socks5() noexcept :
+ _targetType(event::type_t::STREAM),
+ _targetProtocol(event::protocol_t::TCP), _frames{""} {}
 /**
  * @brief Конструктор
  *
  * @param dns объект DNS-резолвера
  *
  */
-awh::client::Socks5::Socks5(unit::dns_t * dns) noexcept : client_t(dns) {}
+awh::client::Socks5::Socks5(unit::dns_t * dns) noexcept :
+ client_t(dns), _targetType(event::type_t::STREAM),
+ _targetProtocol(event::protocol_t::TCP), _frames{""} {}
 /**
  * @brief Конструктор
  *
  * @param ctl идентификатор контекста безопасности
  *
  */
-awh::client::Socks5::Socks5(const tls::coder::id_t ctl) noexcept : client_t(ctl) {}
+awh::client::Socks5::Socks5(const tls::coder::id_t ctl) noexcept :
+ client_t(ctl), _targetType(event::type_t::STREAM),
+ _targetProtocol(event::protocol_t::TCP), _frames{""} {}
 /**
  * @brief Конструктор
  *
@@ -2364,7 +2478,9 @@ awh::client::Socks5::Socks5(const tls::coder::id_t ctl) noexcept : client_t(ctl)
  * @param dns объект DNS-резолвера
  *
  */
-awh::client::Socks5::Socks5(const tls::coder::id_t ctl, unit::dns_t * dns) noexcept : client_t(ctl, dns) {}
+awh::client::Socks5::Socks5(const tls::coder::id_t ctl, unit::dns_t * dns) noexcept :
+ client_t(ctl, dns), _targetType(event::type_t::STREAM),
+ _targetProtocol(event::protocol_t::TCP), _frames{""} {}
 /**
  * @brief Деструктор
  *

@@ -14793,6 +14793,139 @@ TEST_F(IoFixture, IoMulticastMembershipAfterCommitTest){
 }
 
 /**
+ * @brief Тест стража устройства групповой рассылки на фиксации клиента
+ *
+ * @details Имя интерфейса клиент запоминает всегда - оно же выбирает источник,
+ *          а устройство групповой рассылки применяется лишь в режиме MULTICAST.
+ *          Прежде фиксация ставила IP_MULTICAST_IF и на одноадресном сокете: на UDP
+ *          это молча меняло устройство рассылки, на TCP/SCTP ядро отвечало отказом
+ *          EINVAL. Проверка перечитывает IP_MULTICAST_IF у ядра: одноадресный клиент
+ *          обязан нести пустой выбор, а клиент групповой рассылки - ненулевой.
+ *
+ */
+TEST_F(IoFixture, IoIfaceMulticastGuardTest){
+	// Временный объект для извлечения сетевого интерфейса
+	awh::net::src_t source(std::make_unique <awh::net::addr_net_ipv4_t> ());
+	// Извлекаем сетевые параметры
+	awh::eth::addr::fillSource(source);
+	// Если интерфейс не получен или принадлежит VPN - проверка пропускается
+	if(source.iface.empty() || (::memcmp("ut", source.iface.c_str(), 2) == 0))
+		// Пропускаем проверку на машине без годного интерфейса
+		GTEST_SKIP() << "No suitable network interface";
+	// Инициализируем асинхронный движок ввода-вывода
+	ASSERT_TRUE(awh::engine::io::initialize());
+	/**
+	 * Лямбда снятия перечня открытых описателей
+	 */
+	auto descriptors = []() noexcept -> std::set <int32_t> {
+		// Перечень открытых описателей
+		std::set <int32_t> result;
+		/**
+		 * Перебираем возможные описатели
+		 */
+		for(int32_t fd = 0; fd < 1024; fd++){
+			// Если описатель открыт, запоминаем его
+			if(::fcntl(fd, F_GETFD) != -1)
+				// Запоминаем открытый описатель
+				result.emplace(fd);
+		}
+		// Выводим перечень открытых описателей
+		return result;
+	};
+	/**
+	 * Лямбда поиска нового датаграммного описателя между снимками
+	 */
+	auto dgram = [](const std::set <int32_t> & before, const std::set <int32_t> & after) noexcept -> int32_t {
+		/**
+		 * Перебираем описатели, появившиеся вместе с узлом
+		 */
+		for(auto & fd : after){
+			// Если описатель прежде открыт не был
+			if(before.count(fd) == 0){
+				// Вид описателя, отданный системой
+				int32_t kind = 0;
+				// Размер значения вида описателя
+				socklen_t length = sizeof(kind);
+				// Если вид снят и это датаграмма - выводим описатель
+				if((::getsockopt(fd, SOL_SOCKET, SO_TYPE, &kind, &length) == 0) && (kind == SOCK_DGRAM))
+					// Выводим найденный датаграммный описатель
+					return fd;
+			}
+		}
+		// Датаграммный описатель не найден
+		return -1;
+	};
+	/**
+	 * Одноадресный клиент: устройство групповой рассылки ставиться не должно
+	 */
+	{
+		// Снимаем перечень описателей до заведения узла
+		const std::set <int32_t> before = descriptors();
+		// Добавляем новое событие клиента UDP
+		const awh::event::id_t eid = awh::engine::io::event(awh::event::node_t::CLIENT, awh::event::family_t::IPV4, awh::event::type_t::DATAGRAM, awh::event::protocol_t::UDP);
+		// Проверяем, что идентификатор события больше нуля
+		ASSERT_GT(eid, 0);
+		// Устанавливаем порт цели события
+		ASSERT_TRUE(awh::engine::target::port::set(eid, ::port()));
+		// Устанавливаем сетевой интерфейс события (выбор источника, не рассылки)
+		ASSERT_TRUE(awh::engine::iface::set(eid, source.iface));
+		// Фиксируем настройки события клиента
+		ASSERT_TRUE(awh::engine::io::commit(eid));
+		// Снимаем перечень описателей после заведения узла
+		const std::set <int32_t> after = descriptors();
+		// Ищем новый датаграммный описатель
+		const int32_t descriptor = dgram(before, after);
+		// Проверяем, что описатель найден
+		ASSERT_GE(descriptor, 0);
+		// Выбор устройства групповой рассылки, снятый у ядра
+		struct in_addr chosen = {};
+		// Размер значения выбора устройства
+		socklen_t length = sizeof(chosen);
+		// Перечитываем IP_MULTICAST_IF у ядра
+		ASSERT_EQ(::getsockopt(descriptor, IPPROTO_IP, IP_MULTICAST_IF, reinterpret_cast <char *> (&chosen), &length), 0);
+		// Одноадресный клиент обязан нести пустой выбор устройства рассылки
+		ASSERT_EQ(chosen.s_addr, static_cast <uint32_t> (INADDR_ANY));
+		// Уничтожаем событие
+		awh::engine::io::destroy(eid);
+	}
+	/**
+	 * Клиент групповой рассылки: устройство обязано ставиться
+	 */
+	{
+		// Снимаем перечень описателей до заведения узла
+		const std::set <int32_t> before = descriptors();
+		// Добавляем новое событие клиента UDP
+		const awh::event::id_t eid = awh::engine::io::event(awh::event::node_t::CLIENT, awh::event::family_t::IPV4, awh::event::type_t::DATAGRAM, awh::event::protocol_t::UDP);
+		// Проверяем, что идентификатор события больше нуля
+		ASSERT_GT(eid, 0);
+		// Устанавливаем порт цели события
+		ASSERT_TRUE(awh::engine::target::port::set(eid, ::port()));
+		// Устанавливаем мультикастовый режим события
+		ASSERT_TRUE(awh::engine::delivery::set(eid, awh::event::delivery_mode_t::MULTICAST));
+		// Устанавливаем сетевой интерфейс события
+		ASSERT_TRUE(awh::engine::iface::set(eid, source.iface));
+		// Фиксируем настройки события клиента
+		ASSERT_TRUE(awh::engine::io::commit(eid));
+		// Снимаем перечень описателей после заведения узла
+		const std::set <int32_t> after = descriptors();
+		// Ищем новый датаграммный описатель
+		const int32_t descriptor = dgram(before, after);
+		// Проверяем, что описатель найден
+		ASSERT_GE(descriptor, 0);
+		// Выбор устройства групповой рассылки, снятый у ядра
+		struct in_addr chosen = {};
+		// Размер значения выбора устройства
+		socklen_t length = sizeof(chosen);
+		// Перечитываем IP_MULTICAST_IF у ядра
+		ASSERT_EQ(::getsockopt(descriptor, IPPROTO_IP, IP_MULTICAST_IF, reinterpret_cast <char *> (&chosen), &length), 0);
+		// Клиент групповой рассылки обязан нести ненулевой выбор устройства
+		ASSERT_NE(chosen.s_addr, static_cast <uint32_t> (INADDR_ANY));
+		// Уничтожаем событие
+		awh::engine::io::destroy(eid);
+	}
+}
+
+/**
  * @brief Тест обнаружения сервера многоадресной рассылкой
  *
  * @note Условие то же, что и у первой проверки рассылки: передача обязана пропускаться

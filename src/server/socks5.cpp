@@ -98,6 +98,11 @@
 #include "../net/internal/eth.inc"
 
 /**
+ * Подключаем внутренний формат записи потока туннеля
+ */
+#include "../proto/internal/tunnel.inc"
+
+/**
  * Используем стандартное пространство имён
  */
 using namespace std;
@@ -290,10 +295,10 @@ namespace {
 	typedef struct Cache {
 		// Размер данных в буфере
 		size_t size;
-		// Доменное имя для резолвинга
-		string domain;
 		// Идентификатор события сервера, которому принадлежит клиент
 		event::id_t eid;
+		// Доменное имя для резолвинга
+		string domain;
 		// Параметры подключения к удалённому серверу
 		unique_ptr <net::attr_net_t> attr;
 		// Буфер для хранения данных
@@ -303,7 +308,7 @@ namespace {
 		 *
 		 */
 		explicit Cache() noexcept :
-		 size(0), domain{""}, eid(0),
+		 size(0), eid(0), domain{""},
 		 attr(nullptr), buffer{0} {}
 	} cache_t;
 
@@ -501,7 +506,8 @@ size_t awh::server::Socks5::Origin_Hash::operator()(const origin_t & id) const n
  * @brief Конструктор
  *
  */
-awh::server::Socks5::Peer::Peer() noexcept : sid(0), eid(0), did(0) {}
+awh::server::Socks5::Peer::Peer() noexcept :
+ sid(0), eid(0), did(0), frames{""} {}
 
 /**
  * @brief Конструктор
@@ -510,6 +516,51 @@ awh::server::Socks5::Peer::Peer() noexcept : sid(0), eid(0), did(0) {}
 awh::server::Socks5::UDP_Server::UDP_Server() noexcept :
  end(0), begin(0), count(0), address(nullptr) {}
 
+/**
+ * @brief Метод проверки транспорта цели, несущего потоки
+ *
+ * @return признак транспорта цели, несущего потоки
+ *
+ */
+bool awh::server::Socks5::streamTarget() const noexcept {
+	// Транспорт цели несёт потоки, когда ассоциация SCTP мультиплексирует их
+	return (
+		(this->_targetProtocol == event::protocol_t::SCTP) &&
+		(this->_targetType == event::type_t::SEQPACKET)
+	);
+}
+/**
+ * @brief Метод заказа бюджета потоков ассоциации целевого узла
+ *
+ * @param eid идентификатор события исходящего клиента
+ *
+ */
+void awh::server::Socks5::targetStreams([[maybe_unused]] const event::id_t eid) noexcept {
+	/**
+	 * Число потоков SCTP задаётся лишь на системах с нативным SCTP
+	 */
+	#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+		// Если транспорт цели несёт потоки — заказываем бюджет потоков ассоциации
+		if(this->streamTarget()){
+			// Набор событий SCTP исходящего клиента
+			net::sctp::event_types_t events;
+			// Подписываем исходящего клиента на изменение состояния ассоциации
+			events.emplace(net::sctp::event_type_t::ASSOC_CHANGE);
+			// Подписываем исходящего клиента на приём данных ассоциации
+			events.emplace(net::sctp::event_type_t::DATA_IO);
+			// Устанавливаем подписку на события SCTP исходящего клиента
+			this->_client.subscription(eid, events);
+			// Параметры инициализации ассоциации SCTP
+			net::sctp::initmsg_t initmsg;
+			// Задаём число исходящих потоков ассоциации
+			initmsg.ostreams = 512;
+			// Задаём число входящих потоков ассоциации
+			initmsg.istreams = 512;
+			// Заказываем бюджет потоков ассоциации до подключения
+			this->_client.initMessages(eid, initmsg);
+		}
+	#endif
+}
 /**
  * @brief Метод удаления связи DNS-запроса с пиром
  *
@@ -545,6 +596,13 @@ void awh::server::Socks5::parse(const event::id_t eid, const uint8_t * buffer, c
 			if(i != this->_peers.end()){
 				// Если текущее состояние соответствует завершённому состоянию
 				if(i->second.ctx.state == proto::socks5_t::state_t::COMPLETED){
+					// Если туннель пира несёт записи потоков — перекладываем записи целевому узлу
+					if((i->second.eid != 0) && this->streamTarget()){
+						// Пересылаем данные туннеля целевому узлу
+						this->sendTunnel(i->second, buffer, size);
+						// Выходим из функции
+						return;
+					}
 					// Если парсинг данных от прокси-сервера выполнен успешно
 					if(this->_socks5.parse(buffer, size, i->second.udp)){
 						// Если хост клиента которому адресован UDP пакет установлен
@@ -1055,6 +1113,8 @@ void awh::server::Socks5::parse(const event::id_t eid, const uint8_t * buffer, c
 																this->_callback.call <void (const event::id_t, const event::id_t)> ("accept", static_cast <event::id_t> (this->_id.eid), eid);
 																// Выполняем фиксацию настроек события сервера
 																if(this->_client.commit(i->second.eid)){
+																	// Заказываем бюджет потоков ассоциации целевого узла
+																	this->targetStreams(i->second.eid);
 																	// Если подключение к серверу прошло успешно
 																	if(this->_client.connect(i->second.eid)){
 																		// Выполняем запуск события
@@ -1607,6 +1667,65 @@ void awh::server::Socks5::parse(const event::id_t eid, const uint8_t * buffer, c
 	}
 }
 /**
+ * @brief Метод пересылки данных туннеля целевому узлу
+ *
+ * @param peer   параметры пира
+ * @param buffer буфер данных туннеля
+ * @param size   размер данных туннеля
+ *
+ */
+void awh::server::Socks5::sendTunnel(peer_t & peer, const void * buffer, const size_t size) noexcept {
+	// Если транспорт цели не несёт потоки — октеты уходят как есть
+	if(!this->streamTarget()){
+		// Отправляем октеты туннеля целевому узлу
+		this->_client.send(peer.eid, buffer, size);
+		// Выходим из метода
+		return;
+	}
+	// Разобранные записи потоков туннеля
+	vector <proto::tunnel::record_t> records;
+	// Если разбор записей туннеля не выполнен — обмен с целевым узлом завершён
+	if(!proto::tunnel::decode(peer.frames, static_cast <const uint8_t *> (buffer), size, records)){
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Stream records of the tunnel are broken", __PRETTY_FUNCTION__, {buffer, size}, log::flag_t::CRITICAL);
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Stream records of the tunnel are broken", log::flag_t::CRITICAL);
+		#endif
+		// Удаляем исходящего клиента целевого узла
+		this->_client.destroy(peer.eid);
+		// Выходим из метода
+		return;
+	}
+	/**
+	 * Приём сообщений SCTP целевым узлом доступен лишь на системах с нативным SCTP
+	 */
+	#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+		/**
+		 * Перекладываем записи потоков к целевому узлу, сохраняя номер потока и границы
+		 */
+		for(auto & record : records){
+			// Пустые записи не отправляются: нулевая длина означает конец ассоциации
+			if(record.data.empty())
+				// Переходим к следующей записи
+				continue;
+			// Метаданные отправляемого сообщения SCTP
+			net::sctp::minfo_t info;
+			// Устанавливаем номер потока приложения отправляемого сообщения
+			info.num = static_cast <uint16_t> (record.sid);
+			// Отправляем запись потока целевому узлу завершённым сообщением SCTP
+			this->_client.send(peer.eid, record.data.data(), record.data.size(), info, true);
+		}
+	#endif
+}
+/**
  * @brief Метод отправки октетов подключённому клиенту
  *
  * @param eid    идентификатор события клиента
@@ -1686,6 +1805,40 @@ bool awh::server::Socks5::sendReply(const event::id_t eid, proto::socks5_t::ctx_
 	// Возвращаем положительный результат
 	return true;
 }
+/**
+ * Приём сообщений SCTP от целевого узла доступен лишь на системах с нативным SCTP
+ */
+#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+	/**
+	 * @brief Метод обработки сообщения SCTP от целевого узла
+	 *
+	 * @param eid  идентификатор события исходящего клиента
+	 * @param data данные принятого сообщения SCTP
+	 * @param size размер данных принятого сообщения SCTP
+	 * @param info метаданные принятого сообщения SCTP
+	 *
+	 */
+	void awh::server::Socks5::messageClient(const event::id_t eid, const uint8_t * data, const size_t size, const net::sctp::rinfo_t & info) noexcept {
+		// Если транспорт цели не несёт потоки — записи в туннель не перекладываем
+		if(!this->streamTarget())
+			// Выходим из метода
+			return;
+		// Ищем идентификатор клиента в списке сопоставления идентификаторов клиентов с пирами
+		auto entry = this->_clients.find(eid);
+		// Если идентификатор клиента не найден — выходим из метода
+		if(entry == this->_clients.end())
+			// Выходим из метода
+			return;
+		// Проводное представление записи потока туннеля
+		string wire = "";
+		// Признак завершения потока — пустая запись: граница записи ассоциации концом потока не является
+		const bool fin = (size == 0);
+		// Собираем запись потока туннеля
+		proto::tunnel::encode(wire, info.num, data, size, fin);
+		// Отправляем запись потока прокси-клиенту
+		this->sendClient(entry->second, reinterpret_cast <const uint8_t *> (wire.data()), wire.size());
+	}
+#endif
 /**
  * @brief Метод изменения статуса сервера
  *
@@ -2582,8 +2735,16 @@ void awh::server::Socks5::connectClient(const event::id_t eid, const bool ok) no
 						} else {
 							// Если статус ответа от прокси-сервера соответствует успешному выполнению команды
 							if(j->second.ctx.status == proto::socks5_t::status_t::SUCCESS){
+								// Если транспорт цели несёт потоки — события не объединяем: записи перекладывает фасад
+								if(this->streamTarget()){
+									// Очищаем буфер накопления SOCKS5-кадров
+									j->second.rx.clear();
+									// Устанавливаем статус успешного выполнения команды
+									j->second.ctx.state = proto::socks5_t::state_t::COMPLETED;
+									// Сообщаем потребителю об успешном установлении туннеля
+									this->_callback.call <void (const event::id_t, const event::id_t, const bool)> ("connect", static_cast <event::id_t> (this->_id.eid), i->second, true);
 								// Выполняем объединение событий пира и принадлежащего ему клиента
-								if(!this->_unit->server.splice(i->second, j->second.eid) || !this->_unit->server.splice(j->second.eid, i->second)){
+								} else if(!this->_unit->server.splice(i->second, j->second.eid) || !this->_unit->server.splice(j->second.eid, i->second)) {
 									// Если функция обратного вызова не установлена
 									if(!this->_callback.is("error")){
 										/**
@@ -2678,6 +2839,10 @@ void awh::server::Socks5::statusClient(const event::id_t eid, const event::statu
  *
  */
 void awh::server::Socks5::readClient(const event::id_t eid, const uint8_t * buffer, const size_t size) noexcept {
+	// Если транспорт цели несёт потоки — записи разбирает обработчик сообщений, дублирующий отклик чтения не разбираем
+	if(this->streamTarget())
+		// Выходим из метода
+		return;
 	// Ищем идентификатор клиента в списке сопоставления идентификаторов клиентов с пирами которым они принадлежат
 	auto i = this->_clients.find(eid);
 	// Если идентификатор клиента найден в списке
@@ -3293,6 +3458,8 @@ void awh::server::Socks5::resolve(const unit::dns_t::id_t id, const event::famil
 							}
 							// Выполняем фиксацию настроек события сервера
 							if(this->_client.commit(cid)){
+								// Заказываем бюджет потоков ассоциации целевого узла
+								this->targetStreams(cid);
 								// Выполняем запуск события
 								if(!this->_client.launch(cid)){
 									// Если функция обратного вызова не установлена
@@ -3324,8 +3491,12 @@ void awh::server::Socks5::resolve(const unit::dns_t::id_t id, const event::famil
 									}
 									// Добавляем связь между клиентом и пиром которому он принадлежит
 									this->_clients.emplace(cid, peer);
-									// Выполняем отправку данных клиенту
-									this->_client.send(cid, cache.buffer, cache.size);
+									// Ищем пира, которому принадлежит исходящий клиент
+									auto linked = this->_peers.find(peer);
+									// Если пир найден в списке активных пиров — отправляем ранние данные целевому узлу
+									if(linked != this->_peers.end())
+										// Отправляем ранние данные туннеля целевому узлу
+										this->sendTunnel(linked->second, cache.buffer, cache.size);
 								}
 							// Если фиксация настроек события сервера не выполнена
 							} else {
@@ -3385,6 +3556,8 @@ void awh::server::Socks5::resolve(const unit::dns_t::id_t id, const event::famil
 									this->_callback.call <void (const event::id_t, const event::id_t)> ("accept", static_cast <event::id_t> (this->_id.eid), i->second);
 									// Выполняем фиксацию настроек события сервера
 									if(this->_client.commit(j->second.eid)){
+										// Заказываем бюджет потоков ассоциации целевого узла
+										this->targetStreams(j->second.eid);
 										// Если подключение к серверу прошло успешно
 										if(this->_client.connect(j->second.eid)){
 											// Выполняем запуск события
@@ -5817,9 +5990,7 @@ void awh::server::Socks5::setAlias(string_view addr, const uint16_t intPort, str
  * @brief Конструктор
  *
  */
-awh::server::Socks5::Socks5() noexcept :
- _targetType(event::type_t::STREAM),
- _targetProtocol(event::protocol_t::TCP) {
+awh::server::Socks5::Socks5() noexcept : _targetType(event::type_t::STREAM), _targetProtocol(event::protocol_t::TCP) {
 	// Выполняем настройку сетевых параметров операционной системы
 	net::netboost();
 	// Устанавливаем функцию обратного вызова на событие подключения клиента к удалённому серверу
@@ -5828,6 +5999,13 @@ awh::server::Socks5::Socks5() noexcept :
 	this->_client.on <void (const event::id_t, const event::status_t)> ("state", &server::socks5_t::statusClient, this, _1, _2);
 	// Устанавливаем функцию обратного вызова на событие получения данных от клиента
 	this->_client.on <void (const event::id_t, const uint8_t *, const size_t)> ("read", &server::socks5_t::readClient, this, _1, _2, _3);
+	/**
+	 * Приём сообщений SCTP от целевого узла доступен лишь на системах с нативным SCTP
+	 */
+	#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+		// Устанавливаем функцию обратного вызова на событие получения сообщения SCTP от клиента
+		this->_client.on <void (const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &)> ("message", &server::socks5_t::messageClient, this, _1, _2, _3, _4);
+	#endif
 	// Устанавливаем функцию обратного вызова на событие ошибок клиента
 	this->_client.on <void (const event::id_t, const event::error_t, const string &)> ("error", &server::socks5_t::errorClient, this, _1, _2, _3);
 	// Устанавливаем функцию обратного вызова на событие истечения таймаута клиента
@@ -5843,10 +6021,7 @@ awh::server::Socks5::Socks5() noexcept :
  * @param dns объект DNS-резолвера
  *
  */
-awh::server::Socks5::Socks5(unit::dns_t * dns) noexcept :
- server_t(dns),
- _targetType(event::type_t::STREAM),
- _targetProtocol(event::protocol_t::TCP) {
+awh::server::Socks5::Socks5(unit::dns_t * dns) noexcept : server_t(dns), _targetType(event::type_t::STREAM), _targetProtocol(event::protocol_t::TCP) {
 	// Выполняем настройку сетевых параметров операционной системы
 	net::netboost();
 	// Устанавливаем функцию обратного вызова на событие подключения клиента к удалённому серверу
@@ -5855,6 +6030,13 @@ awh::server::Socks5::Socks5(unit::dns_t * dns) noexcept :
 	this->_client.on <void (const event::id_t, const event::status_t)> ("state", &server::socks5_t::statusClient, this, _1, _2);
 	// Устанавливаем функцию обратного вызова на событие получения данных от клиента
 	this->_client.on <void (const event::id_t, const uint8_t *, const size_t)> ("read", &server::socks5_t::readClient, this, _1, _2, _3);
+	/**
+	 * Приём сообщений SCTP от целевого узла доступен лишь на системах с нативным SCTP
+	 */
+	#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+		// Устанавливаем функцию обратного вызова на событие получения сообщения SCTP от клиента
+		this->_client.on <void (const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &)> ("message", &server::socks5_t::messageClient, this, _1, _2, _3, _4);
+	#endif
 	// Устанавливаем функцию обратного вызова на событие ошибок клиента
 	this->_client.on <void (const event::id_t, const event::error_t, const string &)> ("error", &server::socks5_t::errorClient, this, _1, _2, _3);
 	// Устанавливаем функцию обратного вызова на событие истечения таймаута клиента

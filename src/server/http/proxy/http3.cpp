@@ -1126,7 +1126,7 @@ bool awh::server::HttpProxy::Http3::answer(peer_t &, const bool dropPeer, const 
 		// Если исходящий клиент пира создан — пересылаем ранние данные напрямую
 		else if(state.eid != 0)
 			// Отправляем ранние данные целевому узлу
-			this->_server._client.send(state.eid, stream->earlyTunnel.data(), stream->earlyTunnel.size());
+			this->_server.sendTunnel(state, stream->earlyTunnel.data(), stream->earlyTunnel.size());
 		// Очищаем буфер ранних данных туннеля
 		stream->earlyTunnel.clear();
 	}
@@ -1466,7 +1466,7 @@ awh::server::HttpProxy::Http3::Http3(http_proxy_t & server, const event::id_t ei
 			// Если исходящий клиент потока создан — пересылаем данные напрямую
 			else if(state.eid != 0)
 				// Отправляем данные туннеля целевому узлу
-				this->_server._client.send(state.eid, data, size);
+				this->_server.sendTunnel(state, data, size);
 			// Иначе накапливаем ранние данные туннеля
 			else
 				// Сохраняем ранние данные туннеля до подключения

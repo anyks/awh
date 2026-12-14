@@ -45,12 +45,17 @@ using namespace placeholders;
  * @brief Конструктор
  *
  */
+awh::client::Websocket::Proxy::Transport::Transport() noexcept :
+ socket(event::type_t::STREAM), protocol(event::protocol_t::TCP) {}
+
+/**
+ * @brief Конструктор
+ *
+ */
 awh::client::Websocket::Proxy::Proxy() noexcept :
  port(0), type(type_t::NONE),
  host{""}, user{""},
- pass{""}, token{""},
- socket(event::type_t::STREAM),
- protocol(event::protocol_t::TCP),
+ pass{""}, token{""}, ctl(0),
  version(proto::http::version_t::HTTP1_1),
  hash(proto::http::auth_t::hash_t::NONE),
  scheme(proto::http::auth_t::type_t::NONE) {}
@@ -91,10 +96,22 @@ bool awh::client::Websocket::create() noexcept {
 			// Используем созданный резолвер доменных имён
 			dns = this->_proxyDns.get();
 		}
+		// Если туннель потоковый и задан контекст безопасности TLS — режим записей TLS к цели не несёт
+		if(((this->_settings.target.protocol == event::protocol_t::SCTP) &&
+		    (this->_settings.target.socket == event::type_t::SEQPACKET)) && (this->_id.ctl > 0)){
+			// Записываем ошибку в лог
+			log::print("TLS to the target host cannot be carried by a stream tunnel", log::flag_t::CRITICAL);
+			// Выводим результат
+			return result;
+		}
 		// Если задан HTTP-прокси — создаём клиента HTTP-прокси
 		if(this->_settings.type == proxy_t::type_t::HTTP){
 			// Создаём клиента HTTP-прокси
-			auto client = make_unique <http_proxy_t> (dns);
+			auto client = (
+				(this->_settings.ctl > 0) ?
+				make_unique <http_proxy_t> (this->_settings.ctl, dns) :
+				make_unique <http_proxy_t> (dns)
+			);
 			// Если задан токен доступа — передаём его прокси-клиенту
 			if(!this->_settings.token.empty())
 				// Устанавливаем токен доступа BEARER авторизации на прокси
@@ -111,25 +128,56 @@ bool awh::client::Websocket::create() noexcept {
 			client->version(this->_settings.version);
 			// Указываем целевой хост туннеля
 			client->endpoint(target, port);
+			// Устанавливаем транспорт целевого хоста туннеля
+			client->targetTransport(this->_settings.target.socket, this->_settings.target.protocol);
 			// Запоминаем созданного прокси-клиента
 			this->_proxy = ::move(client);
 		// Если задан SOCKS5-прокси — создаём клиента SOCKS5
 		} else if(this->_settings.type == proxy_t::type_t::SOCKS5) {
 			// Создаём клиента SOCKS5
-			auto client = make_unique <socks5_t> (dns);
+			auto client = (
+				(this->_settings.ctl > 0) ?
+				make_unique <socks5_t> (this->_settings.ctl, dns) :
+				make_unique <socks5_t> (dns)
+			);
 			// Если заданы учётные данные — передаём их прокси-клиенту
 			if(!this->_settings.user.empty())
 				// Устанавливаем учётные данные авторизации на прокси
 				client->setUser(this->_settings.user, this->_settings.pass);
 			// Указываем целевой хост туннеля
 			client->endpoint(target, port);
+			// Устанавливаем транспорт целевого хоста туннеля
+			client->targetTransport(this->_settings.target.socket, this->_settings.target.protocol);
 			// Запоминаем созданного прокси-клиента
 			this->_proxy = ::move(client);
 		}
 		// Если прокси-клиент создан — настраиваем его событие
 		if(this->_proxy != nullptr){
 			// Создаём событие прокси-клиента на транспорте обмена с прокси-сервером
-			this->_proxy->init(family, this->_settings.socket, this->_settings.protocol);
+			this->_proxy->init(family, this->_settings.exchange.socket, this->_settings.exchange.protocol);
+			// Если обмен с прокси-сервером идёт по QUIC — задаём транспортные параметры соединения
+			if(this->_settings.exchange.protocol == event::protocol_t::QUIC){
+				// Транспортные параметры соединения QUIC прокси-клиента
+				proto::quic::params::params_t params;
+				// Устанавливаем таймаут простоя соединения
+				params.maxIdleTimeout = 30000;
+				// Устанавливаем лимит данных соединения
+				params.initialMaxData = 1048576;
+				// Устанавливаем лимит числа однонаправленных потоков
+				params.initialMaxStreamsUni = 100;
+				// Устанавливаем предельный размер датаграммы приложения
+				params.maxDatagramFrameSize = 1200;
+				// Устанавливаем лимит числа двунаправленных потоков
+				params.initialMaxStreamsBidi = 100;
+				// Устанавливаем лимит данных однонаправленных потоков
+				params.initialMaxStreamDataUni = 262144;
+				// Устанавливаем лимит данных локальных двунаправленных потоков
+				params.initialMaxStreamDataBidiLocal = 262144;
+				// Устанавливаем лимит данных удалённых двунаправленных потоков
+				params.initialMaxStreamDataBidiRemote = 262144;
+				// Применяем транспортные параметры соединения прокси-клиента
+				this->_proxy->params(params);
+			}
 			// Устанавливаем опции события прокси-клиента
 			this->_proxy->setOptions(this->getOptions());
 			// Устанавливаем адрес прокси-сервера
@@ -173,6 +221,22 @@ bool awh::client::Websocket::proxied() const noexcept {
 	return (this->_transport != this);
 }
 /**
+ * @brief Метод проверки потокового режима туннеля прокси-клиента
+ *
+ * @return признак потокового режима туннеля
+ *
+ */
+bool awh::client::Websocket::tunnelStreams() const noexcept {
+	// Потоковый режим включается мультиплексирующим транспортом целевого хоста туннеля
+	return (
+		this->proxied() && (
+			((this->_settings.target.protocol == event::protocol_t::SCTP) &&
+			(this->_settings.target.socket == event::type_t::SEQPACKET)) ||
+			(this->_settings.target.protocol == event::protocol_t::QUIC)
+		)
+	);
+}
+/**
  * @brief Метод подписки на отклики прокси-клиента
  *
  */
@@ -211,7 +275,7 @@ void awh::client::Websocket::proxyConnected(const bool ok) noexcept {
 		return;
 	}
 	// Если задан контекст безопасности TLS — рукопожатие с целевым хостом ведём поверх туннеля
-	if(this->_id.ctl > 0){
+	if((this->_id.ctl > 0) && !this->tunnelStreams()){
 		// Начинаем рукопожатие TLS с целевым хостом
 		if(!tls::coder::handshake(this->_id.ctl)){
 			// Если функция обратного вызова установлена
@@ -233,10 +297,9 @@ void awh::client::Websocket::proxyConnected(const bool ok) noexcept {
  */
 void awh::client::Websocket::proxyOctets(const uint8_t * buffer, const size_t size) noexcept {
 	// Если задан контекст безопасности TLS — октеты туннеля расшифровываем
-	if(this->_id.ctl > 0){
+	if((this->_id.ctl > 0) && !this->tunnelStreams())
 		// Расшифровываем октеты контекстом безопасности TLS к целевому хосту
 		tls::coder::decrypt(this->_id.ctl, buffer, size);
-	}
 	// Иначе октеты туннеля принадлежат протоколу обмена
 	else
 		// Передаём октеты туннеля обработчику получения данных
@@ -276,7 +339,7 @@ size_t awh::client::Websocket::transportSend(const void * buffer, const size_t s
 	// Если транспортный клиент определён — отправляем октеты ему
 	if(this->_transport != nullptr){
 		// Если обмен идёт через туннель прокси-клиента и задан контекст безопасности — шифруем октеты
-		if(this->proxied() && (this->_id.ctl > 0)){
+		if(this->proxied() && !this->tunnelStreams() && (this->_id.ctl > 0)){
 			// Шифруем октеты контекстом безопасности TLS к целевому хосту
 			if(!tls::coder::encrypt(this->_id.ctl, buffer, size))
 				// Выводим результат отказа шифрования
@@ -321,7 +384,7 @@ void awh::client::Websocket::status(const uint8_t index, const event::status_t s
 	// Для транспорта QUIC используем штатную обработку базового клиента
 	if((this->_params.protocol == event::protocol_t::QUIC) || (index != 0)){
 		// До запуска события инициируем подключение к серверу
-		if((this->_params.protocol == event::protocol_t::QUIC) && (status == event::status_t::LAUNCHED) && !this->client_t::connect()){
+		if((this->_params.protocol == event::protocol_t::QUIC) && (status == event::status_t::LAUNCHED) && !client_t::connect()){
 			// Если функция обратного вызова установлена
 			if(this->_callback.is("error"))
 				// Уведомляем потребителя об отказе подключения
@@ -330,7 +393,7 @@ void awh::client::Websocket::status(const uint8_t index, const event::status_t s
 			return;
 		}
 		// Передаём статус события базовому клиенту
-		this->client_t::status(index, status);
+		client_t::status(index, status);
 		// Выходим из метода
 		return;
 	}
@@ -362,7 +425,7 @@ void awh::client::Websocket::status(const uint8_t index, const event::status_t s
 					}
 				#endif
 				// Подключаем клиента к серверу
-				if(this->client_t::connect())
+				if(client_t::connect())
 					// Поднимаем событие соединения в работу
 					this->_unit->client.launch(this->_id.eid);
 			}
@@ -393,7 +456,7 @@ void awh::client::Websocket::connect(const event::id_t cid, const bool ok) noexc
 		// Если задан контекст безопасности TLS и рукопожатие ещё не завершено — ведём его базовой обработкой
 		if(!this->proxied() && (this->_id.ctl > 0) && (this->_params.protocol != event::protocol_t::QUIC) && (this->_front == nullptr) && !this->_handshaked){
 			// Передаём подключение базовому клиенту для запуска рукопожатия TLS
-			this->client_t::connect(cid, ok);
+			client_t::connect(cid, ok);
 			// Завершаем обработку до завершения рукопожатия
 			return;
 		}
@@ -541,7 +604,7 @@ void awh::client::Websocket::read([[maybe_unused]] const event::id_t cid, const 
 		// Если задан контекст безопасности TLS — октеты принадлежат транспорту, расшифрование ведёт база
 		if(!this->proxied() && (this->_id.ctl > 0) && (this->_params.protocol != event::protocol_t::QUIC))
 			// Расшифровываем октеты средствами базового клиента
-			this->client_t::read(cid, buffer, size);
+			client_t::read(cid, buffer, size);
 		// Если протокольный фронт создан
 		else if(this->_front != nullptr) {
 			/**
@@ -590,9 +653,12 @@ void awh::client::Websocket::stream([[maybe_unused]] const event::id_t cid, cons
 	 */
 	try {
 		// Если протокольный фронт создан
-		if(this->_front != nullptr)
+		if(this->_front != nullptr){
+			// Признак конца потока туннеля несёт пустая запись, граница записи им не является
+			const bool end = (this->tunnelStreams() ? data.empty() : fin);
 			// Передаём данные потока протокольному фронту
-			this->_front->stream(sid, data, fin);
+			this->_front->stream(sid, data, end);
+		}
 	/**
 	 * Если возникает ошибка
 	 */
@@ -696,7 +762,7 @@ void awh::client::Websocket::stateTLS([[maybe_unused]] const tls::coder::id_t id
  */
 void awh::client::Websocket::processTLS(const tls::coder::id_t id, const tls::coder::event_t event, const uint8_t * buffer, const size_t size) noexcept {
 	// Если обмен идёт через туннель прокси-клиента — шифротекст уходит в туннель
-	if(this->proxied() && (event == tls::coder::event_t::ENCRYPTION)){
+	if(this->proxied() && !this->tunnelStreams() && (event == tls::coder::event_t::ENCRYPTION)){
 		// Отправляем шифротекст транспортному клиенту
 		this->_transport->send(buffer, size);
 		// Завершаем обработку — шифротекст уже в туннеле

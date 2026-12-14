@@ -51,6 +51,11 @@
 #include "../../net/internal/eth.inc"
 
 /**
+ * Подключаем внутренний формат записи потока туннеля
+ */
+#include "../../proto/internal/tunnel.inc"
+
+/**
  * Используем стандартное пространство имён
  */
 using namespace std;
@@ -126,7 +131,7 @@ awh::server::HttpProxy::RX::RX() noexcept : end(false), head(false), tail(false)
  */
 awh::server::HttpProxy::Request::Request() noexcept :
  served(false), forward(false), chunked(false),
- response(false), eid(0), did(0), trailers{""},
+ response(false), eid(0), did(0), frames{""}, trailers{""},
  chain(nullptr), upstream(nullptr), resolver(nullptr), module(nullptr) {}
 
 /**
@@ -154,6 +159,16 @@ awh::server::HttpProxy::Peer::Peer() noexcept :
  paused(false), closing(false), pulling(false),
  pending{""}, front(nullptr) {}
 
+/**
+ * @brief Метод проверки транспорта цели, несущего потоки
+ *
+ * @return признак транспорта цели, несущего потоки
+ *
+ */
+bool awh::server::HttpProxy::streamTarget() const noexcept {
+	// Транспорт цели несёт потоки, когда ассоциация SCTP мультиплексирует их
+	return ((this->_targetProtocol == event::protocol_t::SCTP) && (this->_targetType == event::type_t::SEQPACKET));
+}
 /**
  * @brief Метод завершения клиента вышестоящего прокси пира
  *
@@ -374,6 +389,54 @@ void awh::server::HttpProxy::sendOrigin(request_t & state, const string & data) 
 	else if(state.eid != 0)
 		// Отправляем октеты целевому узлу
 		this->_client.send(state.eid, data.data(), data.size());
+}
+/**
+ * @brief Метод пересылки данных туннеля целевому узлу
+ *
+ * @param state  состояние обслуживаемого запроса
+ * @param buffer буфер данных туннеля
+ * @param size   размер данных туннеля
+ *
+ */
+void awh::server::HttpProxy::sendTunnel(request_t & state, const void * buffer, const size_t size) noexcept {
+	// Если транспорт цели не несёт потоки — октеты уходят как есть
+	if(!this->streamTarget()){
+		// Отправляем октеты туннеля целевому узлу
+		this->sendOrigin(state, string(static_cast <const char *> (buffer), size));
+		// Выходим из метода
+		return;
+	}
+	// Разобранные записи потоков туннеля
+	vector <proto::tunnel::record_t> records;
+	// Если разбор записей туннеля не выполнен — обмен с целевым узлом завершён
+	if(!proto::tunnel::decode(state.frames, static_cast <const uint8_t *> (buffer), size, records)){
+		// Записываем отказ разбора записей туннеля в журнал
+		this->journal("tunnel_records_broken", state.eid, "");
+		// Удаляем исходящего клиента целевого узла
+		this->_client.destroy(state.eid);
+		// Выходим из метода
+		return;
+	}
+	/**
+	 * Приём сообщений SCTP целевым узлом доступен лишь на системах с нативным SCTP
+	 */
+	#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+		/**
+		 * Перекладываем записи потоков к целевому узлу, сохраняя номер потока и границы
+		 */
+		for(auto & record : records){
+			// Пустые записи не отправляются: нулевая длина означает конец ассоциации
+			if(record.data.empty())
+				// Переходим к следующей записи
+				continue;
+			// Метаданные отправляемого сообщения SCTP
+			net::sctp::minfo_t info;
+			// Устанавливаем номер потока приложения отправляемого сообщения
+			info.num = static_cast <uint16_t> (record.sid);
+			// Отправляем запись потока целевому узлу завершённым сообщением SCTP
+			this->_client.send(state.eid, record.data.data(), record.data.size(), info, true);
+		}
+	#endif
 }
 /**
  * @brief Метод завершения потокового обмена ответа
@@ -665,6 +728,54 @@ bool awh::server::HttpProxy::streamResponse(const event::id_t eid, peer_t & peer
 	return true;
 }
 /**
+ * Приём сообщений SCTP от целевого узла доступен лишь на системах с нативным SCTP
+ */
+#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+	/**
+	 * @brief Метод обработки сообщения SCTP от целевого узла
+	 *
+	 * @param eid  идентификатор события исходящего клиента
+	 * @param data данные принятого сообщения SCTP
+	 * @param size размер данных принятого сообщения SCTP
+	 * @param info метаданные принятого сообщения SCTP
+	 *
+	 */
+	void awh::server::HttpProxy::messageClient(const event::id_t eid, const uint8_t * data, const size_t size, const net::sctp::rinfo_t & info) noexcept {
+		// Если транспорт цели не несёт потоки — записи в туннель не перекладываем
+		if(!this->streamTarget())
+			// Выходим из метода
+			return;
+		// Идентификатор потока HTTP/2 для исходящего клиента
+		uint32_t sid = 0;
+		// Ищем идентификатор исходящего клиента в списке сопоставления с пирами
+		auto entry = this->_clients.find(eid);
+		// Ищем привязку исходящего клиента к потоку HTTP/2
+		auto binding = this->_clientStreams.find(eid);
+		// Если привязка найдена — запоминаем идентификатор потока
+		if(binding != this->_clientStreams.end())
+			// Запоминаем идентификатор потока HTTP/2
+			sid = binding->second;
+		// Если идентификатор исходящего клиента не найден — выходим из метода
+		if(entry == this->_clients.end())
+			// Выходим из метода
+			return;
+		// Ищем пира, которому принадлежит исходящий клиент
+		auto linked = this->_peers.find(entry->second);
+		// Если пир не найден в списке активных пиров — выходим из метода
+		if(linked == this->_peers.end())
+			// Выходим из метода
+			return;
+		// Проводное представление записи потока туннеля
+		string wire = "";
+		// Признак завершения потока — пустая запись: граница записи ассоциации концом потока не является
+		const bool fin = (size == 0);
+		// Собираем запись потока туннеля
+		proto::tunnel::encode(wire, info.num, data, size, fin);
+		// Отправляем запись потока прокси-клиенту
+		this->sendData(entry->second, linked->second, reinterpret_cast <const uint8_t *> (wire.data()), wire.size(), false, sid);
+	}
+#endif
+/**
  * @brief Метод проверки готовности сетевого сервиса фасада
  *
  * @return признак рабочего состояния сервиса
@@ -917,8 +1028,8 @@ void awh::server::HttpProxy::forwardResponse(const event::id_t eid, peer_t & pee
 				if(state.upstream != nullptr)
 					// Вызываем функцию обратного вызова на событие успешного подключения
 					this->_callback.call <void (const event::id_t, const event::id_t, const bool)> ("connect", static_cast <event::id_t> (this->_id.eid), eid, true);
-				// Если соединение мультиплексировано либо входящий транспорт зашифрован — splicing соединения запрещён
-				else if(((peer.front != nullptr) && peer.front->active()) || this->activeTLS(eid))
+				// Если соединение мультиплексировано, входящий транспорт зашифрован либо цель несёт потоки — splicing соединения запрещён
+				else if(((peer.front != nullptr) && peer.front->active()) || this->activeTLS(eid) || this->streamTarget())
 					// Вызываем функцию обратного вызова на событие успешного подключения
 					this->_callback.call <void (const event::id_t, const event::id_t, const bool)> ("connect", static_cast <event::id_t> (this->_id.eid), eid, true);
 				// Если объединение событий пира и исходящего клиента не выполнено
@@ -1102,6 +1213,30 @@ void awh::server::HttpProxy::openTarget(const event::id_t eid, peer_t & peer, co
 				this->_callback.call <void (const event::id_t, const event::id_t)> ("accept", static_cast <event::id_t> (this->_id.eid), eid);
 				// Если фиксация настроек события исходящего клиента выполнена
 				if(this->_client.commit(state.eid)){
+					/**
+					 * Бюджет потоков ассоциации задаётся лишь на системах с нативным SCTP
+					 */
+					#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+						// Если транспорт цели несёт потоки — заказываем бюджет потоков ассоциации
+						if(this->streamTarget()){
+							// Набор событий SCTP исходящего клиента
+							net::sctp::event_types_t events;
+							// Подписываем исходящего клиента на изменение состояния ассоциации
+							events.emplace(net::sctp::event_type_t::ASSOC_CHANGE);
+							// Подписываем исходящего клиента на приём данных ассоциации
+							events.emplace(net::sctp::event_type_t::DATA_IO);
+							// Устанавливаем подписку на события SCTP исходящего клиента
+							this->_client.subscription(state.eid, events);
+							// Параметры инициализации ассоциации SCTP
+							net::sctp::initmsg_t initmsg;
+							// Задаём число исходящих потоков ассоциации
+							initmsg.ostreams = 512;
+							// Задаём число входящих потоков ассоциации
+							initmsg.istreams = 512;
+							// Заказываем бюджет потоков ассоциации до подключения
+							this->_client.initMessages(state.eid, initmsg);
+						}
+					#endif
 					// Если подключение к целевому узлу выполнено
 					if(this->_client.connect(state.eid)){
 						// Если запуск события исходящего клиента не выполнен
@@ -1471,12 +1606,12 @@ void awh::server::HttpProxy::connectClient(const event::id_t eid, const bool ok)
 							// Выходим из функции
 							return;
 						}
-						// Если соединение мультиплексировано либо входящий транспорт зашифрован — splicing соединения запрещён
-						if(((linked->second.front != nullptr) && linked->second.front->active()) || this->activeTLS(entry->second)){
+						// Если соединение мультиплексировано, входящий транспорт зашифрован либо цель несёт потоки — splicing соединения запрещён
+						if(((linked->second.front != nullptr) && linked->second.front->active()) || this->activeTLS(entry->second) || this->streamTarget()){
 							// Если накоплены ранние данные туннеля — пересылаем их целевому узлу
 							if(!state.rx.buffer.empty()){
 								// Отправляем ранние данные туннеля целевому узлу
-								this->_client.send(state.eid, state.rx.buffer.data(), state.rx.buffer.size());
+								this->sendTunnel(state, state.rx.buffer.data(), state.rx.buffer.size());
 								// Очищаем буфер накопления ранних данных туннеля
 								state.rx.buffer.clear();
 							}
@@ -1507,7 +1642,7 @@ void awh::server::HttpProxy::connectClient(const event::id_t eid, const bool ok)
 							// Если накоплены ранние данные туннеля — пересылаем их целевому узлу
 							if(!state.rx.buffer.empty()){
 								// Отправляем ранние данные туннеля целевому узлу
-								this->_client.send(state.eid, state.rx.buffer.data(), state.rx.buffer.size());
+								this->sendTunnel(state, state.rx.buffer.data(), state.rx.buffer.size());
 								// Очищаем буфер накопления ранних данных туннеля
 								state.rx.buffer.clear();
 							}
@@ -1628,6 +1763,10 @@ void awh::server::HttpProxy::statusClient(const event::id_t eid, const event::st
  *
  */
 void awh::server::HttpProxy::readClient(const event::id_t eid, const uint8_t * buffer, const size_t size) noexcept {
+	// Если транспорт цели несёт потоки — записи разбирает обработчик сообщений, дублирующий отклик чтения не разбираем
+	if(this->streamTarget())
+		// Выходим из метода
+		return;
 	// Идентификатор потока HTTP/2 для исходящего клиента
 	uint32_t sid = 0;
 	// Ищем идентификатор исходящего клиента в списке сопоставления с пирами
@@ -2689,7 +2828,7 @@ void awh::server::HttpProxy::readPlain(const event::id_t eid, const uint8_t * bu
 					// Если исходящий клиент пира создан — пересылаем данные целевому узлу
 					else if(entry->second.eid != 0)
 						// Отправляем данные туннеля целевому узлу
-						this->_client.send(entry->second.eid, buffer, size);
+						this->sendTunnel(this->requestState(entry->second), buffer, size);
 					// Выходим из функции
 					return;
 				}
@@ -3987,6 +4126,13 @@ awh::server::HttpProxy::HttpProxy() noexcept :
 	this->_client.on <void (const event::id_t, const event::status_t)> ("state", &server::http_proxy_t::statusClient, this, _1, _2);
 	// Устанавливаем функцию обратного вызова на событие получения данных от клиента
 	this->_client.on <void (const event::id_t, const uint8_t *, const size_t)> ("read", &server::http_proxy_t::readClient, this, _1, _2, _3);
+	/**
+	 * Приём сообщений SCTP от целевого узла доступен лишь на системах с нативным SCTP
+	 */
+	#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+		// Устанавливаем функцию обратного вызова на событие получения сообщения SCTP от клиента
+		this->_client.on <void (const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &)> ("message", &server::http_proxy_t::messageClient, this, _1, _2, _3, _4);
+	#endif
 	// Устанавливаем функцию обратного вызова на событие ошибок клиента
 	this->_client.on <void (const event::id_t, const event::error_t, const string &)> ("error", &server::http_proxy_t::errorClient, this, _1, _2, _3);
 	// Устанавливаем функцию обратного вызова на событие истечения таймаута клиента
@@ -4016,6 +4162,13 @@ awh::server::HttpProxy::HttpProxy(unit::dns_t * dns) noexcept :
 	this->_client.on <void (const event::id_t, const event::status_t)> ("state", &server::http_proxy_t::statusClient, this, _1, _2);
 	// Устанавливаем функцию обратного вызова на событие получения данных от клиента
 	this->_client.on <void (const event::id_t, const uint8_t *, const size_t)> ("read", &server::http_proxy_t::readClient, this, _1, _2, _3);
+	/**
+	 * Приём сообщений SCTP от целевого узла доступен лишь на системах с нативным SCTP
+	 */
+	#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+		// Устанавливаем функцию обратного вызова на событие получения сообщения SCTP от клиента
+		this->_client.on <void (const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &)> ("message", &server::http_proxy_t::messageClient, this, _1, _2, _3, _4);
+	#endif
 	// Устанавливаем функцию обратного вызова на событие ошибок клиента
 	this->_client.on <void (const event::id_t, const event::error_t, const string &)> ("error", &server::http_proxy_t::errorClient, this, _1, _2, _3);
 	// Устанавливаем функцию обратного вызова на событие истечения таймаута клиента
@@ -4045,6 +4198,13 @@ awh::server::HttpProxy::HttpProxy(const tls::coder::id_t cts) noexcept :
 	this->_client.on <void (const event::id_t, const event::status_t)> ("state", &server::http_proxy_t::statusClient, this, _1, _2);
 	// Устанавливаем функцию обратного вызова на событие получения данных от клиента
 	this->_client.on <void (const event::id_t, const uint8_t *, const size_t)> ("read", &server::http_proxy_t::readClient, this, _1, _2, _3);
+	/**
+	 * Приём сообщений SCTP от целевого узла доступен лишь на системах с нативным SCTP
+	 */
+	#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+		// Устанавливаем функцию обратного вызова на событие получения сообщения SCTP от клиента
+		this->_client.on <void (const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &)> ("message", &server::http_proxy_t::messageClient, this, _1, _2, _3, _4);
+	#endif
 	// Устанавливаем функцию обратного вызова на событие ошибок клиента
 	this->_client.on <void (const event::id_t, const event::error_t, const string &)> ("error", &server::http_proxy_t::errorClient, this, _1, _2, _3);
 	// Устанавливаем функцию обратного вызова на событие истечения таймаута клиента
@@ -4075,6 +4235,13 @@ awh::server::HttpProxy::HttpProxy(const tls::coder::id_t cts, unit::dns_t * dns)
 	this->_client.on <void (const event::id_t, const event::status_t)> ("state", &server::http_proxy_t::statusClient, this, _1, _2);
 	// Устанавливаем функцию обратного вызова на событие получения данных от клиента
 	this->_client.on <void (const event::id_t, const uint8_t *, const size_t)> ("read", &server::http_proxy_t::readClient, this, _1, _2, _3);
+	/**
+	 * Приём сообщений SCTP от целевого узла доступен лишь на системах с нативным SCTP
+	 */
+	#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+		// Устанавливаем функцию обратного вызова на событие получения сообщения SCTP от клиента
+		this->_client.on <void (const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &)> ("message", &server::http_proxy_t::messageClient, this, _1, _2, _3, _4);
+	#endif
 	// Устанавливаем функцию обратного вызова на событие ошибок клиента
 	this->_client.on <void (const event::id_t, const event::error_t, const string &)> ("error", &server::http_proxy_t::errorClient, this, _1, _2, _3);
 	// Устанавливаем функцию обратного вызова на событие истечения таймаута клиента

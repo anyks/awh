@@ -153,7 +153,33 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				typedef class Proxy {
+				typedef class __AWH_SHARED_EXPORT__ Proxy {
+					public:
+						/**
+						 * \~russian
+						 * @brief Структура транспорта
+						 *
+						 * \~english
+						 * @brief Transport structure
+						 *
+						 * \~
+						 */
+						typedef struct __AWH_SHARED_EXPORT__ Transport {
+							// Тип сокета транспорта
+							event::type_t socket;
+							// Протокол транспорта
+							event::protocol_t protocol;
+							/**
+							 * \~russian
+							 * @brief Конструктор
+							 *
+							 * \~english
+							 * @brief Constructor
+							 *
+							 * \~
+							 */
+							explicit Transport() noexcept;
+						} transport_t;
 					public:
 						/**
 						 * \~russian
@@ -185,10 +211,13 @@ namespace awh {
 						// Токен доступа BEARER авторизации на прокси-сервере
 						string token;
 					public:
-						// Тип сокета транспорта обмена с прокси-сервером
-						event::type_t socket;
-						// Протокол транспорта обмена с прокси-сервером
-						event::protocol_t protocol;
+						// Транспорт целевого хоста туннеля
+						transport_t target;
+						// Транспорт обмена с прокси-сервером
+						transport_t exchange;
+					public:
+						// Контекст безопасности TLS обмена с прокси-сервером
+						tls::coder::id_t ctl;
 					public:
 						// Версия HTTP обмена с прокси-сервером
 						proto::http::version_t version;
@@ -238,14 +267,14 @@ namespace awh {
 					vector <uint8_t> outbox;
 					// Заголовки ответа сервера на запрос переключения протокола
 					proto::http::headers_t fields;
+					// Авторизация HTTP-переключения протокола
+					proto::http::auth_t authorization;
 					// Контекст разбора кадров кодека
 					proto::websocket_t::ctx_t ctx;
 					// Кодек кадров WebSocket клиентской стороны
 					proto::websocket::client_t codec;
 					// Параметры рукопожатия запроса и ответа
 					proto::websocket_t::handshake_t handshake;
-					// Авторизация HTTP-переключения протокола
-					proto::http::auth_t authorization;
 					/**
 					 * \~russian
 					 * @brief Конструктор
@@ -346,6 +375,26 @@ namespace awh {
 				 * \~
 				 */
 				bool proxied() const noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод проверки потокового режима туннеля прокси-клиента
+				 *
+				 * @details Потоковый режим сохраняет границы сообщений и номера потоков целевого
+				 *          хоста: туннель переносит записи, а не поток байтов.
+				 *
+				 * @return признак потокового режима туннеля
+				 *
+				 * \~english
+				 * @brief Method of checking the stream mode of the tunnel of the proxy client
+				 *
+				 * @details The stream mode preserves the message boundaries and the stream numbers of
+				 *          the target host: the tunnel carries records, not a byte stream.
+				 *
+				 * @return sign of the stream mode of the tunnel
+				 *
+				 * \~
+				 */
+				bool tunnelStreams() const noexcept;
 			private:
 				/**
 				 * \~russian

@@ -40,6 +40,7 @@
 #include <server/websocket.hpp>
 #include <server/http/proxy.hpp>
 #include <cryptography/tls/coder.hpp>
+#include <proto/quic/params.hpp>
 #include "../../../tests/proto/http/proxy/port.hpp"
 
 /**
@@ -56,6 +57,33 @@ using namespace std::placeholders;
  *
  */
 typedef class Demo {
+	public:
+		/**
+		 * @brief Структура транспорта
+		 *
+		 */
+		typedef struct Transport {
+			// Тип сокета транспорта
+			event::type_t socket = event::type_t::STREAM;
+			// Протокол транспорта
+			event::protocol_t protocol = event::protocol_t::TCP;
+		} transport_t;
+		/**
+		 * @brief Описание ноги демонстрации обмена через прокси
+		 *
+		 */
+		typedef struct Leg {
+			// Признак ведения обмена с TLS к целевому хосту поверх туннеля
+			bool tls = false;
+			// Название ноги демонстрации
+			string name = "";
+			// Транспорт целевого хоста туннеля
+			transport_t target;
+			// Транспорт обмена с прокси-сервером
+			transport_t exchange;
+			// Версия HTTP обмена с прокси-сервером
+			proto::http::version_t version = proto::http::version_t::HTTP1_1;
+		} leg_t;
 	private:
 		// Признак принятого эха сообщения
 		bool _echoed;
@@ -179,16 +207,19 @@ typedef class Demo {
 		/**
 		 * @brief Метод выполнения демонстрации
 		 *
-		 * @param tls  признак ведения обмена с TLS к целевому хосту поверх туннеля
-		 * @param sctp признак ведения обмена с прокси-сервером поверх SCTP
-		 * @return     признак успешного обмена
+		 * @param leg описание ноги демонстрации
+		 * @return    признак успешного обмена
 		 *
 		 */
-		bool execute(const bool tls, const bool sctp) noexcept {
+		bool execute(const leg_t & leg) noexcept {
 			// Сбрасываем признак принятого эха для чистой демонстрации
 			this->_echoed = false;
+			// Выводим название запускаемой ноги демонстрации
+			cout << "== " << leg.name << " ==" << endl;
+			// Признак потокового туннеля к целевому хосту по SCTP SOCK_SEQPACKET
+			const bool streamTunnel = ((leg.target.protocol == event::protocol_t::SCTP) && (leg.target.socket == event::type_t::SEQPACKET));
 			// Если обмен ведётся с TLS — целевой сервер работает на контексте безопасности
-			if(tls){
+			if(leg.tls){
 				// Контекст безопасности целевого сервера
 				const tls::coder::id_t cts = tls::coder::context(event::node_t::SERVER, event::protocol_t::TCP);
 				// Устанавливаем приватный ключ целевого сервера из каталога образцов
@@ -207,10 +238,10 @@ typedef class Demo {
 			} else
 				// Создаём целевой серверный фасад WebSocket
 				this->_origin = make_unique <server::websocket_t> ();
-			// Создаём событие целевого сервера
-			this->_origin->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+			// Создаём событие целевого сервера на транспорте целевого хоста
+			this->_origin->init(event::family_t::IPV4, leg.target.socket, leg.target.protocol);
 			// Устанавливаем версию HTTP транспорта целевого сервера
-			this->_origin->version(proto::http::version_t::HTTP1_1);
+			this->_origin->version((streamTunnel ? proto::http::version_t::HTTP3 : proto::http::version_t::HTTP1_1));
 			// Устанавливаем хост целевого сервера на локальной петле
 			this->_origin->setHost("127.0.0.1");
 			// Устанавливаем порт прослушивания целевого сервера
@@ -220,11 +251,48 @@ typedef class Demo {
 			// Регистрируем коллбэк принятого целевым сервером сообщения
 			this->_origin->on <void (const event::id_t, const uint64_t, const uint8_t *, const size_t, const bool)> ("message", &Demo::originMessage, this, _1, _2, _3, _4, _5);
 			// Создаём серверный фасад HTTP-прокси
-			this->_proxy = make_unique <server::http_proxy_t> (&this->_dns);
+			// Если обмен с прокси-сервером идёт по QUIC — прокси-сервер работает на контексте безопасности
+			if(leg.exchange.protocol == event::protocol_t::QUIC){
+				// Контекст безопасности прокси-сервера QUIC
+				const tls::coder::id_t cts = tls::coder::context(event::node_t::SERVER, event::protocol_t::QUIC);
+				// Устанавливаем ALPN протокола HTTP/3 прокси-серверу
+				tls::coder::alpn(cts, {tls::coder::alpn_t{0, "h3"}});
+				// Устанавливаем приватный ключ прокси-сервера из каталога образцов
+				tls::coder::privateKey(cts, "../sh/certificates/server/key.pem");
+				// Устанавливаем сертификат прокси-сервера из каталога образцов
+				tls::coder::certificate(cts, "../sh/certificates/server/cert.pem");
+				// Отключаем проверку имени сервера в сертификате
+				tls::coder::validateServerNameIndication(cts, false);
+				// Создаём серверный фасад HTTP-прокси на контексте безопасности
+				this->_proxy = make_unique <server::http_proxy_t> (cts);
+				// Транспортные параметры соединений QUIC прокси-сервера
+				proto::quic::params::params_t params;
+				// Устанавливаем таймаут простоя соединения
+				params.maxIdleTimeout = 30000;
+				// Устанавливаем лимит данных соединения
+				params.initialMaxData = 1048576;
+				// Устанавливаем лимит числа однонаправленных потоков
+				params.initialMaxStreamsUni = 100;
+				// Устанавливаем предельный размер датаграммы приложения
+				params.maxDatagramFrameSize = 1200;
+				// Устанавливаем лимит числа двунаправленных потоков
+				params.initialMaxStreamsBidi = 100;
+				// Устанавливаем лимит данных однонаправленных потоков
+				params.initialMaxStreamDataUni = 262144;
+				// Устанавливаем лимит данных локальных двунаправленных потоков
+				params.initialMaxStreamDataBidiLocal = 262144;
+				// Устанавливаем лимит данных удалённых двунаправленных потоков
+				params.initialMaxStreamDataBidiRemote = 262144;
+				// Применяем транспортные параметры соединений прокси-сервера
+				this->_proxy->params(params);
+			// Иначе прокси-сервер работает без TLS
+			} else
+				// Создаём серверный фасад HTTP-прокси
+				this->_proxy = make_unique <server::http_proxy_t> (&this->_dns);
 			// Создаём событие прокси-сервера на выбранном транспорте обмена
-			this->_proxy->init(event::family_t::IPV4, event::type_t::STREAM, (sctp ? event::protocol_t::SCTP : event::protocol_t::TCP));
+			this->_proxy->init(event::family_t::IPV4, leg.exchange.socket, leg.exchange.protocol);
 			// Устанавливаем транспорт исходящих соединений прокси-сервера
-			this->_proxy->targetTransport(event::type_t::STREAM, event::protocol_t::TCP);
+			this->_proxy->targetTransport(leg.target.socket, leg.target.protocol);
 			// Устанавливаем хост прокси-сервера на локальной петле
 			this->_proxy->setHost("127.0.0.1");
 			// Устанавливаем порт прослушивания прокси-сервера
@@ -232,7 +300,7 @@ typedef class Demo {
 			// Регистрируем коллбэк изменения статуса прокси-сервера
 			this->_proxy->on <void (const event::status_t)> ("status", &Demo::proxyStatus, this, _1);
 			// Если обмен ведётся с TLS — клиент работает на контексте безопасности к целевому хосту
-			if(tls){
+			if(leg.tls){
 				// Контекст безопасности клиента к целевому хосту
 				const tls::coder::id_t ctl = tls::coder::context(event::node_t::CLIENT, event::protocol_t::TCP);
 				// Отключаем проверку имени сервера в сертификате
@@ -248,7 +316,7 @@ typedef class Demo {
 			// Создаём событие клиента
 			this->_client->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
 			// Устанавливаем версию HTTP транспорта клиента
-			this->_client->version(proto::http::version_t::HTTP1_1);
+			this->_client->version((streamTunnel ? proto::http::version_t::HTTP3 : proto::http::version_t::HTTP1_1));
 			// Устанавливаем адрес целевого сервера на локальной петле
 			this->_client->setTarget("127.0.0.1");
 			// Устанавливаем порт целевого сервера
@@ -263,10 +331,27 @@ typedef class Demo {
 			settings.host = "127.0.0.1";
 			// Указываем порт прокси-сервера
 			settings.port = this->_proxyPort;
+			// Указываем версию HTTP обмена с прокси-сервером
+			settings.version = leg.version;
 			// Указываем тип сокета обмена с прокси-сервером
-			settings.socket = event::type_t::STREAM;
+			settings.exchange.socket = leg.exchange.socket;
 			// Указываем протокол обмена с прокси-сервером
-			settings.protocol = (sctp ? event::protocol_t::SCTP : event::protocol_t::TCP);
+			settings.exchange.protocol = leg.exchange.protocol;
+			// Если обмен с прокси-сервером идёт по QUIC — прокси-клиенту нужен контекст безопасности
+			if(leg.exchange.protocol == event::protocol_t::QUIC){
+				// Контекст безопасности клиента обмена с прокси-сервером
+				const tls::coder::id_t ctl = tls::coder::context(event::node_t::CLIENT, event::protocol_t::QUIC);
+				// Устанавливаем ALPN протокола HTTP/3 клиенту обмена с прокси-сервером
+				tls::coder::alpn(ctl, {tls::coder::alpn_t{0, "h3"}});
+				// Отключаем проверку имени сервера в сертификате
+				tls::coder::validateServerNameIndication(ctl, false);
+				// Передаём транспортный контекст безопасности прокси-клиенту
+				settings.ctl = tls::coder::transport(ctl);
+			}
+			// Указываем тип сокета транспорта целевого хоста туннеля
+			settings.target.socket = leg.target.socket;
+			// Указываем протокол транспорта целевого хоста туннеля
+			settings.target.protocol = leg.target.protocol;
 			// Подключаем клиента через прокси-сервер
 			this->_client->proxy(settings);
 			// Регистрируем коллбэк открытия сессии клиентским фасадом
@@ -295,7 +380,7 @@ typedef class Demo {
 				// Соединяем фоновый поток
 				worker.join();
 			// Выводим итог демонстрации
-			cout << "WebSocket echo through proxy" << (tls ? " (TLS to target)" : "") << (sctp ? " (SCTP to proxy)" : "") << ": " << (this->_echoed ? "OK" : "FAIL") << endl;
+			cout << "WebSocket echo through proxy [" << leg.name << "]: " << (this->_echoed ? "OK" : "FAIL") << endl;
 			// Возвращаем признак успешного обмена
 			return this->_echoed;
 		}
@@ -317,23 +402,31 @@ int32_t main(){
 	fmk::initialize();
 	// Признак успеха всех демонстраций
 	bool success = true;
-	// Запускаем демонстрацию обмена WebSocket через прокси-сервер без TLS
-	if(!demo_t().execute(false, false))
-		// Помечаем неуспех набора демонстраций
-		success = false;
-	// Запускаем демонстрацию обмена WebSocket через прокси-сервер с TLS к целевому хосту
-	if(!demo_t().execute(true, false))
-		// Помечаем неуспех набора демонстраций
-		success = false;
+	// Ноги демонстрации обмена через прокси-сервер по TCP
+	vector <demo_t::leg_t> legs = {
+		{false, "HTTP/1.1 to proxy over TCP", {event::type_t::STREAM, event::protocol_t::TCP}, {event::type_t::STREAM, event::protocol_t::TCP}, proto::http::version_t::HTTP1_1},
+		{true, "HTTP/1.1 to proxy over TCP, TLS to target", {event::type_t::STREAM, event::protocol_t::TCP}, {event::type_t::STREAM, event::protocol_t::TCP}, proto::http::version_t::HTTP1_1},
+		{false, "HTTP/2 to proxy over TCP", {event::type_t::STREAM, event::protocol_t::TCP}, {event::type_t::STREAM, event::protocol_t::TCP}, proto::http::version_t::HTTP2},
+		{false, "HTTP/3 to proxy over QUIC", {event::type_t::STREAM, event::protocol_t::TCP}, {event::type_t::DATAGRAM, event::protocol_t::QUIC}, proto::http::version_t::HTTP3}
+	};
 	/**
 	 * Обмен с прокси-сервером поверх SCTP собирается лишь на системах с нативным SCTP
 	 */
 	#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
-		// Запускаем демонстрацию обмена WebSocket через прокси-сервер поверх SCTP
-		if(!demo_t().execute(false, true))
+		// Дополняем ноги демонстрации обменом с прокси-сервером поверх SCTP
+		legs.push_back({false, "HTTP/1.1 to proxy over SCTP STREAM", {event::type_t::STREAM, event::protocol_t::TCP}, {event::type_t::STREAM, event::protocol_t::SCTP}, proto::http::version_t::HTTP1_1});
+		legs.push_back({false, "HTTP/2 to proxy over SCTP STREAM", {event::type_t::STREAM, event::protocol_t::TCP}, {event::type_t::STREAM, event::protocol_t::SCTP}, proto::http::version_t::HTTP2});
+		legs.push_back({false, "HTTP/3 to proxy over SCTP SEQPACKET", {event::type_t::STREAM, event::protocol_t::TCP}, {event::type_t::SEQPACKET, event::protocol_t::SCTP}, proto::http::version_t::HTTP3});
+		legs.push_back({false, "HTTP/3 to target via stream tunnel", {event::type_t::SEQPACKET, event::protocol_t::SCTP}, {event::type_t::STREAM, event::protocol_t::TCP}, proto::http::version_t::HTTP1_1});
+	#endif
+	/**
+	 * Запускаем все ноги демонстрации обмена через прокси-сервер
+	 */
+	for(auto & leg : legs)
+		// Если нога демонстрации не выполнена — помечаем неуспех набора
+		if(!demo_t().execute(leg))
 			// Помечаем неуспех набора демонстраций
 			success = false;
-	#endif
 	// Возвращаем код завершения по итогу всех демонстраций
 	return (success ? EXIT_SUCCESS : EXIT_FAILURE);
 }

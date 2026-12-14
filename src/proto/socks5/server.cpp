@@ -105,18 +105,18 @@ namespace {
 	 *
 	 */
 	typedef struct UDP {
+		// Зарезервировано, всегда 0x0000
+		uint16_t rsv;
 		// Номер фрагмента (0x00 = нет фрагментации)
 		uint8_t frag;
 		// Тип адреса
 		uint8_t atyp;
-		// Зарезервировано, всегда 0x0000
-		uint16_t rsv;
 		/**
 		 * @brief Конструктор
 		 *
 		 */
 		explicit UDP() noexcept :
-		 frag(0x00), atyp(0x00), rsv(0x0000) {}
+		 rsv(0x0000), frag(0x00), atyp(0x00) {}
 	} __AWH_PACKED__ udp_t;
 	__AWH_PACK_END__
 	/**
@@ -173,15 +173,15 @@ namespace {
 	 *
 	 */
 	typedef struct IPv4 {
-		// Порт сервера
-		uint16_t port;
 		// Хост сервера
 		uint32_t host;
+		// Порт сервера
+		uint16_t port;
 		/**
 		 * @brief Конструктор
 		 *
 		 */
-		explicit IPv4() noexcept : port(0), host(0) {}
+		explicit IPv4() noexcept : host(0), port(0) {}
 	} __AWH_PACKED__ ip4_t;
 	__AWH_PACK_END__
 	/**
@@ -194,15 +194,15 @@ namespace {
 	 *
 	 */
 	typedef struct IPv6 {
-		// Порт сервера
-		uint16_t port;
 		// Хост сервера
 		array <uint8_t, 16> host;
+		// Порт сервера
+		uint16_t port;
 		/**
 		 * @brief Конструктор
 		 *
 		 */
-		explicit IPv6() noexcept : port(0), host{0} {}
+		explicit IPv6() noexcept : host{0}, port(0) {}
 	} __AWH_PACKED__ ip6_t;
 	__AWH_PACK_END__
 	/**

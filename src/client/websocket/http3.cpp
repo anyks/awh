@@ -167,8 +167,8 @@ uint64_t awh::client::Websocket::Http3::openStream(const bool uni) noexcept {
 	[[maybe_unused]] const uint64_t bidi = this->_bidi;
 	// Следующий идентификатор однонаправленного потока клиента
 	[[maybe_unused]] const uint64_t next = this->_uni;
-	// Если соединение работает по протоколу SCTP — поток выдаётся нумерацией SCTP
-	if(this->sctp()){
+	// Если транспорт несёт потоки нумерацией фасада — поток выдаётся счётчиком
+	if(this->sctp() || this->_client.tunnelStreams()){
 		/**
 		 * Нумерация потоков SCTP собирается лишь на системах с нативным SCTP
 		 */

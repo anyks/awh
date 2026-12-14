@@ -127,12 +127,65 @@ namespace awh {
 			private:
 				// Контекст для хранения параметров сообщений
 				proto::socks5_t::ctx_t _ctx;
-			private:
 				// Объект для работы с протоколом SOCKS5
 				proto::socks5::client_t _socks5;
 			private:
+				// Тип сокета соединения с целевым узлом
+				event::type_t _targetType;
+				// Протокол транспорта соединения с целевым узлом
+				event::protocol_t _targetProtocol;
+			private:
+				// Накопитель записей потоков туннеля
+				string _frames;
+			private:
 				// Буфер накопления входящих SOCKS5-кадров по TCP
 				vector <uint8_t> _rx;
+			private:
+				/**
+				 * \~russian
+				 * @brief Метод проверки туннеля, несущего записи потоков
+				 *
+				 * @details Туннель несёт записи потоков, когда транспорт соединения
+				 *          с целевым узлом мультиплексирует потоки: это соединение QUIC
+				 *          либо ассоциация SCTP SOCK_SEQPACKET.
+				 *
+				 * @return признак туннеля, несущего записи потоков
+				 *
+				 * \~english
+				 * @brief Method checking the tunnel carrying the stream records
+				 *
+				 * @details The tunnel carries the stream records when the transport of the connection
+				 *          with the target node multiplexes the streams: it is a QUIC connection
+				 *          or an SCTP SOCK_SEQPACKET association.
+				 *
+				 * @return flag of the tunnel carrying the stream records
+				 *
+				 * \~
+				 */
+				bool streamTunnel() const noexcept;
+			private:
+				/**
+				 * \~russian
+				 * @brief Метод разбора записей потоков туннеля
+				 *
+				 * @details Принятые октеты туннеля разбираются на записи потоков,
+				 *          каждая из которых выдаётся прикладному обмену откликом `stream`.
+				 *
+				 * @param buffer буфер октетов туннеля
+				 * @param size   размер октетов туннеля
+				 *
+				 * \~english
+				 * @brief Method parsing the stream records of the tunnel
+				 *
+				 * @details The received octets of the tunnel are parsed into the stream records,
+				 *          each of which is given to the application exchange by the `stream` callback.
+				 *
+				 * @param buffer buffer of the octets of the tunnel
+				 * @param size   size of the octets of the tunnel
+				 *
+				 * \~
+				 */
+				void records(const uint8_t * buffer, const size_t size) noexcept;
 			private:
 				/**
 				 * \~russian
@@ -444,6 +497,36 @@ namespace awh {
 				 * \~
 				 */
 				size_t send(const void * buffer, const size_t size) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод отправки данных целевому узлу потоком сессии
+				 *
+				 * @details В туннеле, несущем записи потоков, данные уходят записью с номером
+				 *          потока и признаком завершения. В остальных случаях октеты уходят
+				 *          единственным потоком соединения
+				 *
+				 * @param sid    номер потока сессии
+				 * @param buffer буфер данных для отправки
+				 * @param size   размер данных для отправки
+				 * @param fin    признак завершения потока
+				 * @return       количество байт данных, принятых к отправке
+				 *
+				 * \~english
+				 * @brief Method of sending the data to the target node by the session stream
+				 *
+				 * @details In the tunnel carrying the stream records the data goes by a record with the number
+				 *          of the stream and the sign of the completion. In the other cases the octets go
+				 *          by the only stream of the connection
+				 *
+				 * @param sid    number of the session stream
+				 * @param buffer data buffer for sending
+				 * @param size   size of the data for sending
+				 * @param fin    stream completion flag
+				 * @return       number of the data bytes accepted for sending
+				 *
+				 * \~
+				 */
+				size_t send(const uint64_t sid, const void * buffer, const size_t size, const bool fin = false) noexcept;
 			public:
 				/**
 				 * \~russian
@@ -524,6 +607,31 @@ namespace awh {
 				 * \~
 				 */
 				void setUser(const string & username, const string & password) noexcept;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод установки транспорта соединения с целевым узлом
+				 *
+				 * @details Транспорт с мультиплексированием потоков (соединение QUIC либо
+				 *          ассоциация SCTP SOCK_SEQPACKET) переводит туннель в режим записей:
+				 *          приём отдаётся откликом `stream`, отправка ведётся по номеру потока.
+				 *
+				 * @param type     тип сокета соединения с целевым узлом
+				 * @param protocol протокол транспорта соединения с целевым узлом
+				 *
+				 * \~english
+				 * @brief Method setting the transport of the connection with the target node
+				 *
+				 * @details A transport with the multiplexing of the streams (a QUIC connection or
+				 *          an SCTP SOCK_SEQPACKET association) switches the tunnel into the records mode:
+				 *          the reception is given by the `stream` callback, the sending is done by the stream number.
+				 *
+				 * @param type     socket type of the connection with the target node
+				 * @param protocol transport protocol of the connection with the target node
+				 *
+				 * \~
+				 */
+				void targetTransport(const event::type_t type = event::type_t::STREAM, const event::protocol_t protocol = event::protocol_t::TCP) noexcept;
 			public:
 				/**
 				 * \~russian
