@@ -116,9 +116,9 @@ namespace sample {
 					 */
 					void ready([[maybe_unused]] const event::id_t eid, [[maybe_unused]] const event::family_t family, const string & domain, const string & ip, awh::server::http_proxy_t * proxy) noexcept {
 						// Записываем в лог готовность прокси к приёму соединений
-						log::print("HTTP proxy is ready: %s (%s:%d)", log::flag_t::INFO, domain.c_str(), ip.c_str(), proxy->getTargetPort(eid));
+						log::print("HTTP proxy is ready: %s (%s:%d)", log::flag_t::INFO, domain.c_str(), ip.c_str(), proxy->getPort());
 						// Выводим подсказку по проверке режима
-						this->hint(proxy->getTargetPort(eid));
+						this->hint(proxy->getPort());
 					}
 					/**
 					 * @brief Метод обработки событий изменения статуса сервера

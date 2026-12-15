@@ -130,9 +130,9 @@ typedef struct Executor {
 	 * @param server объект сервера
 	 *
 	 */
-	void ready(const event::id_t eid, [[maybe_unused]] const event::family_t family, const string & domain, const string & ip, server::socks5_t * server) noexcept {
+	void ready([[maybe_unused]] const event::id_t eid, [[maybe_unused]] const event::family_t family, const string & domain, const string & ip, server::socks5_t * server) noexcept {
 		// Записываем в лог сообщение о готовности сервера к работе
-		log::print("Server is ready to accept connections: %s (%s:%d)", log::flag_t::INFO, domain.c_str(), ip.c_str(), server->getTargetPort(eid));
+		log::print("Server is ready to accept connections: %s (%s:%d)", log::flag_t::INFO, domain.c_str(), ip.c_str(), server->getPort());
 	}
 	/**
 	 * @brief Метод обработки ошибок сервера

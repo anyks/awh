@@ -5095,15 +5095,18 @@ namespace local {
 									const int32_t reason = static_cast <int32_t> (item.data);
 									// Получаем узел, которому принадлежит отвергнутая запись
 									::io::node_t * owner = (((::io::living.count(item.udata) > 0) && (item.udata != ::local::internal)) ? reinterpret_cast <::io::node_t *> (item.udata) : nullptr);
-									// Записываем ошибку в лог
-									log::print("Event change rejected: ident=%llu, filter=%d, flags=0x%x, %s (node: id=%u, type=%u, status=%u)",
-										log::flag_t::WARNING,
-										static_cast <uint64_t> (item.ident), static_cast <int32_t> (item.filter), static_cast <uint32_t> (item.flags),
-										::strerror(reason),
-										(owner != nullptr ? owner->id : 0u),
-										(owner != nullptr ? static_cast <uint32_t> (owner->state.node) : 0xFFu),
-										(owner != nullptr ? static_cast <uint32_t> (owner->state.status) : 0xFFu)
-									);
+									// Снятие подписки, которой не было, штатно и предупреждения не требует
+									if(!((item.flags & EV_DELETE) && ((reason == ENOENT) || (reason == ESRCH)))){
+										// Записываем ошибку в лог
+										log::print("Event change rejected: ident=%llu, filter=%d, flags=0x%x, %s (node: id=%u, type=%u, status=%u)",
+											log::flag_t::WARNING,
+											static_cast <uint64_t> (item.ident), static_cast <int32_t> (item.filter), static_cast <uint32_t> (item.flags),
+											::strerror(reason),
+											(owner != nullptr ? owner->id : 0u),
+											(owner != nullptr ? static_cast <uint32_t> (owner->state.node) : 0xFFu),
+											(owner != nullptr ? static_cast <uint32_t> (owner->state.status) : 0xFFu)
+										);
+									}
 									/**
 									 * Определяем, временен отказ или окончателен
 									 *
@@ -76111,7 +76114,9 @@ bool awh::engine::io::poll(const int32_t timeout) noexcept {
 			// Запоминаем поток, ведущий опрос очереди событий
 			::__awh_poll_thread__ = ::pthread_self();
 			/**
-			 * Добиваем узлы, отложенные на уничтожение позапрошлым оборотом цикла
+			 * @brief Отмечаем разбор отложенных узлов на этом обороте
+			 *
+			 * @details Добиваем узлы, отложенные на уничтожение позапрошлым оборотом цикла.
 			 *
 			 * @note Место выбрано не случайно. Записи этих узлов ушли в ядро прошлым
 			 *       оборотом - пакет изменений отправляется тем же вызовом, что и
@@ -76124,7 +76129,6 @@ bool awh::engine::io::poll(const int32_t timeout) noexcept {
 			 *       указывать на освобождаемый узел
 			 *
 			 */
-			// Отмечаем разбор отложенных узлов на этом обороте
 			const bool graveyardPending = !::local::graveyard.empty();
 			// Если список отложенных узлов не пуст
 			if(!::local::graveyard.empty()){
@@ -76357,15 +76361,18 @@ bool awh::engine::io::poll(const int32_t timeout) noexcept {
 							::io::node_t * owner = (((::io::living.count(item.udata) > 0) && (item.udata != ::local::internal)) ? reinterpret_cast <::io::node_t *> (item.udata) : nullptr);
 							// Запоминаем код отказа, ядром названный
 							const int32_t reason = static_cast <int32_t> (item.data);
-							// Записываем ошибку в лог
-							log::print(
-								"Event change rejected: ident=%llu, filter=%d, flags=0x%x, %s (node: id=%u, type=%u, status=%u)", log::flag_t::WARNING,
-								static_cast <uint64_t> (item.ident), static_cast <int32_t> (item.filter), static_cast <uint32_t> (item.flags),
-								::strerror(reason),
-								(owner != nullptr ? owner->id : 0u),
-								(owner != nullptr ? static_cast <uint32_t> (owner->state.node) : 0xFFu),
-								(owner != nullptr ? static_cast <uint32_t> (owner->state.status) : 0xFFu)
-							);
+							// Снятие подписки, которой не было, штатно и предупреждения не требует
+							if(!((item.flags & EV_DELETE) && ((reason == ENOENT) || (reason == ESRCH)))){
+								// Записываем ошибку в лог
+								log::print(
+									"Event change rejected: ident=%llu, filter=%d, flags=0x%x, %s (node: id=%u, type=%u, status=%u)", log::flag_t::WARNING,
+									static_cast <uint64_t> (item.ident), static_cast <int32_t> (item.filter), static_cast <uint32_t> (item.flags),
+									::strerror(reason),
+									(owner != nullptr ? owner->id : 0u),
+									(owner != nullptr ? static_cast <uint32_t> (owner->state.node) : 0xFFu),
+									(owner != nullptr ? static_cast <uint32_t> (owner->state.status) : 0xFFu)
+								);
+							}
 							/**
 							 * Судим по отказу только подписки самого узла
 							 *
