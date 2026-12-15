@@ -222,6 +222,12 @@ typedef class Demo {
 				this->_dns->setServers(vector <string> {"77.88.8.8", "77.88.8.1"});
 				// Создаём клиентский фасад на клиентском контексте безопасности с DNS-резолвером
 				this->_client = make_unique <client::websocket_t> (tls::coder::transport(ctl), this->_dns.get());
+				// Включаем расширение permessage-deflate клиентского фасада
+				this->_client->permessageDeflate(true);
+				// Включаем переиспользование контекста кодирования клиентского фасада
+				this->_client->takeover(compressor::event_t::ENCODE, true);
+				// Включаем переиспользование контекста декодирования клиентского фасада
+				this->_client->takeover(compressor::event_t::DECODE, true);
 				// Создаём событие клиента потокового транспорта TCP
 				this->_client->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
 				// Устанавливаем версию HTTP транспорта клиентского фасада

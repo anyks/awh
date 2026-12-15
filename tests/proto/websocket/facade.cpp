@@ -3291,3 +3291,285 @@ TEST_F(WebsocketFacadeTest, ClientFacadeFrameSplitAcrossReads){
 	// Проверяем что нарушений содержимого принятых сообщений нет
 	ASSERT_FALSE(harness.broken());
 }
+
+/**
+ * @brief Внутренние средства интеграционного окружения permessage-deflate с переиспользованием контекста
+ *
+ */
+namespace {
+	/**
+	 * @brief Класс интеграционного окружения permessage-deflate с переиспользованием контекста
+	 *
+	 * @details Сервер отправляет первое крупное несжимаемое двоичное сообщение и серию похожих
+	 *          текстовых сообщений потока сделок: при переиспользовании контекста кадры несут только
+	 *          изменения, а первый кадр заведомо пересекает границы чтения
+	 *
+	 */
+	class ClientFacadeDeflateHarness {
+		private:
+			// Серверный фасад WebSocket
+			std::unique_ptr <server::websocket_t> _server;
+			// Клиентский фасад WebSocket
+			std::unique_ptr <client::websocket_t> _client;
+			// Порт прослушивания сервера
+			uint16_t _port;
+			// Итоги прогона
+			result_t _result;
+			// Признак нарушения содержимого или порядка принятых сообщений
+			bool _broken;
+			// Признак отправленной сервером серии сообщений
+			bool _burst;
+			// Число принятых клиентом сообщений
+			size_t _received;
+			// Ожидаемые сообщения обмена
+			std::vector <std::string> _expected;
+		private:
+			/**
+			 * @brief Метод завершения обмена
+			 *
+			 */
+			void finish() noexcept {
+				// Останавливаем событие клиента
+				this->_client->stop();
+				// Будим цикл событий сервера для возврата из start
+				this->_server->stop();
+			}
+			/**
+			 * @brief Метод обработки изменения статуса сервера
+			 *
+			 * @param status статус состояния
+			 *
+			 */
+			void serverStatus(const event::status_t status) noexcept {
+				// Если сервер запущен
+				if(status == event::status_t::LAUNCHED){
+					// Начинаем прослушивание подключений
+					this->_server->listen(100);
+					// Поднимаем клиента в том же потоке цикла
+					this->_client->start();
+				}
+			}
+			/**
+			 * @brief Метод обработки принятого сервером сообщения
+			 *
+			 * @param cid  идентификатор события соединения
+			 * @param sid  идентификатор потока
+			 * @param data буфер данных сообщения
+			 * @param size размер буфера данных сообщения
+			 * @param text признак текстового сообщения
+			 *
+			 */
+			void serverMessage(const event::id_t cid, [[maybe_unused]] const uint64_t sid, [[maybe_unused]] const uint8_t * data, [[maybe_unused]] const size_t size, [[maybe_unused]] const bool text) noexcept {
+				// Если серия уже отправлена — повторно её не отправляем
+				if(this->_burst)
+					// Завершаем обработку без повторной отправки серии
+					return;
+				// Помечаем серию отправленной
+				this->_burst = true;
+				/**
+				 * Отправляем серию сообщений с переиспользованием контекста сжатия
+				 */
+				for(size_t index = 0; index < this->_expected.size(); index++)
+					// Отправляем очередное сообщение серии: крупное двоичное, остальные текстовые
+					this->_server->sendMessage(cid, reinterpret_cast <const uint8_t *> (this->_expected[index].data()), this->_expected[index].size(), (index > 0));
+			}
+			/**
+			 * @brief Метод обработки открытия сессии клиентским фасадом
+			 *
+			 * @param sid идентификатор потока
+			 *
+			 */
+			void clientOpen([[maybe_unused]] const uint64_t sid) noexcept {
+				// Помечаем переключение протокола выполненным
+				this->_result.upgraded = true;
+				// Отправляем серверу сообщение запуска серии
+				this->_client->sendMessage("start", 5, true);
+			}
+			/**
+			 * @brief Метод обработки принятого клиентским фасадом сообщения
+			 *
+			 * @param sid  идентификатор потока
+			 * @param data буфер данных сообщения
+			 * @param size размер буфера данных сообщения
+			 * @param text признак текстового сообщения
+			 *
+			 */
+			void clientMessage([[maybe_unused]] const uint64_t sid, const uint8_t * data, const size_t size, [[maybe_unused]] const bool text) noexcept {
+				// Собираем принятое сообщение
+				const std::string message(reinterpret_cast <const char *> (data), size);
+				// Порядковый номер принятого сообщения
+				const size_t index = this->_received++;
+				// Если принято сообщение сверх серии — помечаем нарушение порядка
+				if(index >= this->_expected.size())
+					// Помечаем нарушение порядка принятых сообщений
+					this->_broken = true;
+				// Иначе сверяем содержимое принятого сообщения
+				else if(message != this->_expected[index])
+					// Помечаем нарушение содержимого принятого сообщения
+					this->_broken = true;
+				// Если серия принята не полностью — обмен продолжаем
+				if(this->_received < this->_expected.size())
+					// Завершаем обработку до приёма остальных сообщений
+					return;
+				// Помечаем приём всей серии без потерь и нарушений порядка
+				this->_result.echoed = !this->_broken;
+				// Завершаем обмен
+				this->finish();
+			}
+			/**
+			 * @brief Метод обработки отказа клиентского фасада
+			 *
+			 * @param code код отказа
+			 *
+			 */
+			void clientError([[maybe_unused]] const uint16_t code) noexcept {
+				// Завершаем обмен
+				this->finish();
+			}
+		public:
+			/**
+			 * @brief Метод выполнения прогона
+			 *
+			 * @param timeout сторожевой таймаут в миллисекундах
+			 * @return        итоги прогона
+			 *
+			 */
+			result_t execute(const uint32_t timeout) noexcept {
+				// Выбираем свободный порт прослушивания
+				this->_port = pickTestPort(24950);
+				// Создаём серверный фасад поверх потокового транспорта
+				this->_server = std::make_unique <server::websocket_t> ();
+				// Создаём клиентский фасад поверх потока
+				this->_client = std::make_unique <client::websocket_t> ();
+				// Включаем расширение permessage-deflate серверного фасада
+				this->_server->permessageDeflate(true);
+				// Включаем переиспользование контекста кодирования серверного фасада
+				this->_server->takeover(compressor::event_t::ENCODE, true);
+				// Включаем переиспользование контекста декодирования серверного фасада
+				this->_server->takeover(compressor::event_t::DECODE, true);
+				// Включаем расширение permessage-deflate клиентского фасада
+				this->_client->permessageDeflate(true);
+				// Включаем переиспользование контекста кодирования клиентского фасада
+				this->_client->takeover(compressor::event_t::ENCODE, true);
+				// Включаем переиспользование контекста декодирования клиентского фасада
+				this->_client->takeover(compressor::event_t::DECODE, true);
+				// Создаём событие сервера потокового транспорта TCP
+				this->_server->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+				// Устанавливаем хост сервера на локальной петле
+				this->_server->setHost("127.0.0.1");
+				// Устанавливаем порт прослушивания сервера
+				this->_server->setPort(this->_port);
+				// Регистрируем коллбэк изменения статуса сервера
+				this->_server->on <void (const event::status_t)> ("status", &ClientFacadeDeflateHarness::serverStatus, this, _1);
+				// Регистрируем коллбэк принятого сервером сообщения
+				this->_server->on <void (const event::id_t, const uint64_t, const uint8_t *, const size_t, const bool)> ("message", &ClientFacadeDeflateHarness::serverMessage, this, _1, _2, _3, _4, _5);
+				// Создаём событие клиента потокового транспорта TCP
+				this->_client->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+				// Устанавливаем опции клиента для неблокирующего обмена в одном потоке цикла
+				this->_client->setOptions(event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY);
+				// Устанавливаем адрес сервера на локальной петле
+				this->_client->setTarget("127.0.0.1");
+				// Устанавливаем порт сервера
+				this->_client->setTargetPort(this->_port);
+				// Устанавливаем путь цели запроса переключения протокола
+				this->_client->path("/chat");
+				// Регистрируем коллбэк открытия сессии клиентским фасадом
+				this->_client->on <void (const uint64_t)> ("open", &ClientFacadeDeflateHarness::clientOpen, this, _1);
+				// Регистрируем коллбэк отказа клиентского фасада
+				this->_client->on <void (const uint16_t)> ("error", &ClientFacadeDeflateHarness::clientError, this, _1);
+				// Регистрируем коллбэк принятого клиентским фасадом сообщения
+				this->_client->on <void (const uint64_t, const uint8_t *, const size_t, const bool)> ("message", &ClientFacadeDeflateHarness::clientMessage, this, _1, _2, _3, _4);
+				// Обещание завершения работы фонового потока цикла событий
+				std::promise <void> finished;
+				// Ожидание завершения работы фонового потока цикла событий
+				std::future <void> waiter = finished.get_future();
+				// Запускаем сервер-лаунчер в фоновом потоке
+				std::thread worker([this, &finished]() noexcept {
+					// Запускаем цикл событий сервера
+					this->_server->start();
+					// Сигнализируем завершение работы фонового потока
+					finished.set_value();
+				});
+				// Ожидаем завершения обмена в пределах сторожевого таймаута
+				if(waiter.wait_for(std::chrono::milliseconds(timeout)) == std::future_status::timeout){
+					// Помечаем прерывание прогона сторожевым таймаутом
+					this->_result.timedOut = true;
+					// Останавливаем событие клиента
+					this->_client->stop();
+					// Будим цикл событий сервера
+					this->_server->stop();
+					// Ожидаем завершения фонового потока
+					waiter.wait_for(std::chrono::seconds(2));
+				}
+				// Дожидаемся завершения фонового потока
+				if(worker.joinable())
+					// Соединяем фоновый поток
+					worker.join();
+				// Выводим итоги прогона
+				return this->_result;
+			}
+			/**
+			 * @brief Метод получения признака нарушения принятых сообщений
+			 *
+			 * @return признак нарушения содержимого или порядка принятых сообщений
+			 *
+			 */
+			bool broken() const noexcept {
+				// Выводим признак нарушения принятых сообщений
+				return this->_broken;
+			}
+			/**
+			 * @brief Конструктор
+			 *
+			 */
+			explicit ClientFacadeDeflateHarness() noexcept : _server(), _client(), _port(0), _result(), _broken(false), _burst(false), _received(0), _expected() {
+				// Первое сообщение: крупная несжимаемая двоичная нагрузка
+				std::string big(262144, 'A');
+				// Состояние генератора псевдослучайных октетов
+				uint32_t seed = 20261215;
+				/**
+				 * Заполняем нагрузку псевдослучайными октетами
+				 */
+				for(size_t index = 0; index < big.size(); index++){
+					// Обновляем состояние генератора псевдослучайных чисел
+					seed = (seed * 1103515245u + 12345u);
+					// Записываем очередной октет нагрузки
+					big[index] = static_cast <char> ((seed >> 16) & 0xFF);
+				}
+				// Добавляем первое сообщение в ожидаемые
+				this->_expected.push_back(big);
+				/**
+				 * Формируем серию похожих сообщений потока сделок
+				 */
+				for(size_t index = 0; index < 20; index++){
+					// Формируем очередное сообщение потока сделок
+					const std::string message = (
+						"{\"stream\":\"btcusdt@aggTrade\",\"data\":{\"e\":\"aggTrade\",\"E\":" +
+						std::to_string(1797338909166 + index) + ",\"s\":\"BTCUSDT\",\"a\":" +
+						std::to_string(4168302855 + index) + ",\"p\":\"45846.56000000\",\"q\":\"0.00072000\"}}"
+					);
+					// Добавляем очередное сообщение в ожидаемые
+					this->_expected.push_back(message);
+				}
+			}
+	};
+};
+
+/**
+ * @brief Метод проверки permessage-deflate с переиспользованием контекста на потоке сообщений
+ *
+ */
+TEST_F(WebsocketFacadeTest, ClientFacadeDeflateTakeoverStream){
+	// Создаём интеграционное окружение permessage-deflate с переиспользованием контекста
+	ClientFacadeDeflateHarness harness;
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(20000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что клиентский фасад выполнил переключение протокола
+	ASSERT_TRUE(result.upgraded);
+	// Проверяем что вся серия принята без потерь и нарушений порядка
+	ASSERT_TRUE(result.echoed);
+	// Проверяем что нарушений содержимого принятых сообщений нет
+	ASSERT_FALSE(harness.broken());
+}
