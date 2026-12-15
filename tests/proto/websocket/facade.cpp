@@ -52,6 +52,7 @@
 #include "../../../include/client/websocket.hpp"
 #include "../../../include/client/client.hpp"
 #include "../../../include/server/http/proxy.hpp"
+#include "../../../include/server/socks5.hpp"
 #include "../../../include/cryptography/tls/coder.hpp"
 #include "../../../include/proto/quic/params.hpp"
 #include "../../../include/proto/websocket/client.hpp"
@@ -2263,16 +2264,30 @@ namespace {
 		private:
 			// Итоги прогона
 			result_t _result;
+			// Признак полученного отказа клиентского фасада
+			bool _refused;
+			// Признак использования SOCKS5-прокси вместо HTTP-прокси
+			bool _socks5;
+			// Признак закрытия соединения клиентским фасадом после эха
+			bool _closing;
+			// Признак передачи неверных учётных данных авторизации на прокси
+			bool _wrongAuth;
 			// Порт прослушивания целевого сервера WebSocket
 			uint16_t _originPort;
 			// Порт прослушивания прокси-сервера
 			uint16_t _proxyPort;
+			// Схема HTTP-авторизации на прокси-сервере
+			proto::http::auth_t::type_t _scheme;
+			// Алгоритм хэширования HTTP-авторизации на прокси-сервере
+			proto::http::auth_t::hash_t _hash;
 			// Резолвер доменных имён прокси-сервера
 			unit::dns_t _dns;
 			// Целевой серверный фасад WebSocket
 			std::unique_ptr <server::websocket_t> _origin;
 			// Серверный фасад HTTP-прокси
 			std::unique_ptr <server::http_proxy_t> _proxy;
+			// Серверный фасад SOCKS5-прокси
+			std::unique_ptr <server::socks5_t> _socks;
 			// Клиентский фасад WebSocket
 			std::unique_ptr <client::websocket_t> _client;
 		private:
@@ -2283,8 +2298,14 @@ namespace {
 			void finish() noexcept {
 				// Останавливаем событие клиентского фасада
 				this->_client->stop();
-				// Останавливаем событие прокси-сервера
-				this->_proxy->stop();
+				// Если задан SOCKS5-прокси — останавливаем его событие
+				if(this->_socks != nullptr)
+					// Останавливаем событие прокси-сервера SOCKS5
+					this->_socks->stop();
+				// Иначе останавливаем событие HTTP-прокси
+				else
+					// Останавливаем событие прокси-сервера HTTP
+					this->_proxy->stop();
 				// Останавливаем событие целевого сервера
 				this->_origin->stop();
 			}
@@ -2299,8 +2320,14 @@ namespace {
 				if(status == event::status_t::LAUNCHED){
 					// Начинаем прослушивание подключений целевого сервера
 					this->_origin->listen(100);
-					// Поднимаем прокси-сервер в том же потоке цикла
-					this->_proxy->start();
+					// Если задан SOCKS5-прокси — поднимаем его в том же потоке цикла
+					if(this->_socks != nullptr)
+						// Запускаем событие прокси-сервера SOCKS5
+						this->_socks->start();
+					// Иначе поднимаем HTTP-прокси
+					else
+						// Запускаем событие прокси-сервера HTTP
+						this->_proxy->start();
 				}
 			}
 			/**
@@ -2312,8 +2339,14 @@ namespace {
 			void proxyStatus(const event::status_t status) noexcept {
 				// Если прокси-сервер запущен
 				if(status == event::status_t::LAUNCHED){
-					// Начинаем прослушивание подключений прокси-сервера
-					this->_proxy->listen(100);
+					// Если задан SOCKS5-прокси — начинаем прослушивание его подключений
+					if(this->_socks != nullptr)
+						// Начинаем прослушивание подключений прокси-сервера SOCKS5
+						this->_socks->listen(100);
+					// Иначе начинаем прослушивание подключений HTTP-прокси
+					else
+						// Начинаем прослушивание подключений прокси-сервера HTTP
+						this->_proxy->listen(100);
 					// Поднимаем клиентский фасад в том же потоке цикла
 					this->_client->start();
 				}
@@ -2358,6 +2391,10 @@ namespace {
 				const std::string message(reinterpret_cast <const char *> (data), size);
 				// Проверяем доставленное эхо сообщения
 				this->_result.echoed = (message == "Hello");
+				// Если включено закрытие соединения клиентским фасадом
+				if(this->_closing)
+					// Закрываем соединение кадром закрытия через прокси
+					this->_client->close(1000, "done");
 				// Завершаем обмен
 				this->finish();
 			}
@@ -2368,8 +2405,20 @@ namespace {
 			 *
 			 */
 			void clientError([[maybe_unused]] const uint16_t code) noexcept {
+				// Помечаем получение отказа клиентского фасада
+				this->_refused = true;
 				// Завершаем обмен
 				this->finish();
+			}
+			/**
+			 * @brief Метод обработки отказа запуска клиентского фасада
+			 *
+			 * @param code код отказа
+			 *
+			 */
+			void clientRefused([[maybe_unused]] const uint16_t code) noexcept {
+				// Помечаем получение отказа клиентского фасада
+				this->_refused = true;
 			}
 		public:
 			/**
@@ -2416,7 +2465,7 @@ namespace {
 				// Регистрируем коллбэк принятого целевым сервером сообщения
 				this->_origin->on <void (const event::id_t, const uint64_t, const uint8_t *, const size_t, const bool)> ("message", &ClientFacadeProxyHarness::originMessage, this, _1, _2, _3, _4, _5);
 				// Если обмен с прокси-сервером идёт по QUIC — прокси-сервер работает на контексте безопасности
-				if(leg.exchangeProtocol == event::protocol_t::QUIC){
+				if((leg.exchangeProtocol == event::protocol_t::QUIC) && !this->_socks5){
 					// Контекст безопасности прокси-сервера QUIC
 					const tls::coder::id_t cts = tls::coder::context(event::node_t::SERVER, event::protocol_t::QUIC);
 					// Устанавливаем ALPN протокола HTTP/3 прокси-серверу
@@ -2449,20 +2498,45 @@ namespace {
 					params.initialMaxStreamDataBidiRemote = 262144;
 					// Применяем транспортные параметры соединений прокси-сервера
 					this->_proxy->params(params);
+				// Если задан SOCKS5-прокси — создаём серверный фасад SOCKS5
+				} else if(this->_socks5)
+					// Создаём серверный фасад SOCKS5
+					this->_socks = std::make_unique <server::socks5_t> (&this->_dns);
 				// Иначе прокси-сервер работает без TLS
-				} else
+				else
 					// Создаём серверный фасад HTTP-прокси
 					this->_proxy = std::make_unique <server::http_proxy_t> (&this->_dns);
+				// Активный серверный фасад прокси
+				server_t * proxy = ((this->_socks != nullptr) ? static_cast <server_t *> (this->_socks.get()) : static_cast <server_t *> (this->_proxy.get()));
 				// Создаём событие прокси-сервера на выбранном транспорте обмена
-				this->_proxy->init(event::family_t::IPV4, leg.exchangeSocket, leg.exchangeProtocol);
-				// Устанавливаем транспорт исходящих соединений прокси-сервера
-				this->_proxy->targetTransport(leg.targetSocket, leg.targetProtocol);
+				proxy->init(event::family_t::IPV4, leg.exchangeSocket, leg.exchangeProtocol);
+				// Если задан SOCKS5-прокси — устанавливаем транспорт его исходящих соединений
+				if(this->_socks != nullptr)
+					// Устанавливаем транспорт исходящих соединений прокси-сервера SOCKS5
+					this->_socks->targetTransport(leg.targetSocket, leg.targetProtocol);
+				// Иначе устанавливаем транспорт исходящих соединений HTTP-прокси
+				else
+					// Устанавливаем транспорт исходящих соединений прокси-сервера HTTP
+					this->_proxy->targetTransport(leg.targetSocket, leg.targetProtocol);
 				// Устанавливаем хост прокси-сервера на локальной петле
-				this->_proxy->setHost("127.0.0.1");
+				proxy->setHost("127.0.0.1");
 				// Устанавливаем порт прослушивания прокси-сервера
-				this->_proxy->setPort(this->_proxyPort);
+				proxy->setPort(this->_proxyPort);
+				// Если задана авторизация на HTTP-прокси — настраиваем её на прокси-сервере
+				if((this->_proxy != nullptr) && (this->_scheme != proto::http::auth_t::type_t::NONE)){
+					// Устанавливаем схему HTTP-авторизации прокси-сервера
+					this->_proxy->scheme(this->_scheme, this->_hash);
+					// Устанавливаем название сервера вызова Digest-авторизации
+					this->_proxy->realm("proxy.local");
+					// Регистрируем проверку пары логин/пароль тестового окружения
+					this->_proxy->callbackCheckUser([](const string & user, const string & pass) noexcept -> bool { return ((user == "login") && (pass == "secret")); });
+					// Регистрируем извлечение пароля DIGEST тестового окружения
+					this->_proxy->callbackExtractPass([](const string & user) noexcept -> string { return (user == "login" ? string("secret") : string("")); });
+					// Регистрируем проверку токена BEARER тестового окружения
+					this->_proxy->callbackCheckToken([](const string & token) noexcept -> bool { return (token == "token"); });
+				}
 				// Регистрируем коллбэк изменения статуса прокси-сервера
-				this->_proxy->on <void (const event::status_t)> ("status", &ClientFacadeProxyHarness::proxyStatus, this, _1);
+				proxy->on <void (const event::status_t)> ("status", &ClientFacadeProxyHarness::proxyStatus, this, _1);
 				// Если обмен ведётся с TLS к целевому хосту — клиент работает на контексте безопасности
 				if(leg.tls){
 					// Контекст безопасности клиента к целевому хосту
@@ -2490,7 +2564,7 @@ namespace {
 				// Формируем настройки прокси-клиента, создаваемого фасадом динамически
 				client::websocket_t::proxy_t settings;
 				// Указываем вид создаваемого прокси-клиента
-				settings.type = client::websocket_t::proxy_t::type_t::HTTP;
+				settings.type = (this->_socks5 ? client::websocket_t::proxy_t::type_t::SOCKS5 : client::websocket_t::proxy_t::type_t::HTTP);
 				// Указываем адрес прокси-сервера
 				settings.host = "127.0.0.1";
 				// Указываем порт прокси-сервера
@@ -2505,6 +2579,19 @@ namespace {
 				settings.target.socket = leg.targetSocket;
 				// Указываем протокол транспорта целевого хоста туннеля
 				settings.target.protocol = leg.targetProtocol;
+				// Если задана авторизация на прокси-сервере — передаём учётные данные прокси-клиенту
+				if(this->_scheme != proto::http::auth_t::type_t::NONE){
+					// Указываем схему авторизации на прокси-сервере
+					settings.scheme = this->_scheme;
+					// Указываем алгоритм хэширования схемы авторизации
+					settings.hash = this->_hash;
+					// Указываем логин авторизации на прокси-сервере
+					settings.user = "login";
+					// Указываем пароль авторизации на прокси-сервере
+					settings.pass = (this->_wrongAuth ? string("wrong") : string("secret"));
+					// Указываем токен доступа BEARER авторизации на прокси-сервере
+					settings.token = (this->_wrongAuth ? string("wrong") : string("token"));
+				}
 				// Если обмен с прокси-сервером идёт по QUIC — прокси-клиенту нужен контекст безопасности
 				if(leg.exchangeProtocol == event::protocol_t::QUIC){
 					// Контекст безопасности клиента обмена с прокси-сервером
@@ -2550,10 +2637,110 @@ namespace {
 				return this->_result;
 			}
 			/**
+			 * @brief Метод выбора вида прокси-сервера
+			 *
+			 * @param socks5 признак использования SOCKS5-прокси вместо HTTP-прокси
+			 *
+			 */
+			void socks5(const bool socks5) noexcept {
+				// Запоминаем признак использования SOCKS5-прокси
+				this->_socks5 = socks5;
+			}
+			/**
+			 * @brief Метод включения закрытия соединения клиентским фасадом после эха
+			 *
+			 * @param closing признак закрытия соединения клиентским фасадом
+			 *
+			 */
+			void closing(const bool closing) noexcept {
+				// Запоминаем признак закрытия соединения клиентским фасадом
+				this->_closing = closing;
+			}
+			/**
+			 * @brief Метод установки авторизации на прокси-сервере
+			 *
+			 * @param scheme схема HTTP-авторизации на прокси-сервере
+			 * @param hash   алгоритм хэширования HTTP-авторизации на прокси-сервере
+			 * @param wrong  признак передачи неверных учётных данных авторизации
+			 *
+			 */
+			void auth(const proto::http::auth_t::type_t scheme, const proto::http::auth_t::hash_t hash, const bool wrong) noexcept {
+				// Запоминаем схему HTTP-авторизации на прокси-сервере
+				this->_scheme = scheme;
+				// Запоминаем алгоритм хэширования HTTP-авторизации на прокси-сервере
+				this->_hash = hash;
+				// Запоминаем признак передачи неверных учётных данных авторизации
+				this->_wrongAuth = wrong;
+			}
+			/**
+			 * @brief Метод получения признака полученного отказа клиентского фасада
+			 *
+			 * @return признак полученного отказа клиентского фасада
+			 *
+			 */
+			bool refused() const noexcept {
+				// Выводим признак полученного отказа клиентского фасада
+				return this->_refused;
+			}
+			/**
+			 * @brief Метод проверки отказа запуска обмена через прокси-сервер
+			 *
+			 * @details Обмен не запускается: фасад отказывает в создании прокси-клиента до всякой
+			 *          работы с сетью, поэтому цепочка серверов не поднимается
+			 *
+			 * @param leg описание ноги обмена через прокси-сервер
+			 * @return    признак полученного отказа клиентского фасада
+			 *
+			 */
+			bool refuse(const proxyleg_t & leg) noexcept {
+				// Сбрасываем признак полученного отказа клиентского фасада
+				this->_refused = false;
+				// Контекст безопасности клиента к целевому хосту
+				const tls::coder::id_t ctl = tls::coder::context(event::node_t::CLIENT, event::protocol_t::TCP);
+				// Отключаем проверку имени сервера в сертификате
+				tls::coder::validateServerNameIndication(ctl, false);
+				// Создаём клиентский фасад WebSocket на контексте безопасности
+				this->_client = std::make_unique <client::websocket_t> (tls::coder::transport(ctl));
+				// Создаём событие клиентского фасада
+				this->_client->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+				// Устанавливаем адрес целевого сервера на локальной петле
+				this->_client->setTarget("127.0.0.1");
+				// Устанавливаем порт целевого сервера
+				this->_client->setTargetPort(this->_originPort);
+				// Формируем настройки прокси-клиента, создаваемого фасадом динамически
+				client::websocket_t::proxy_t settings;
+				// Указываем вид создаваемого прокси-клиента
+				settings.type = client::websocket_t::proxy_t::type_t::HTTP;
+				// Указываем адрес прокси-сервера
+				settings.host = "127.0.0.1";
+				// Указываем порт прокси-сервера
+				settings.port = this->_proxyPort;
+				// Указываем версию HTTP обмена с прокси-сервером
+				settings.version = leg.version;
+				// Указываем тип сокета обмена с прокси-сервером
+				settings.exchange.socket = leg.exchangeSocket;
+				// Указываем протокол обмена с прокси-сервером
+				settings.exchange.protocol = leg.exchangeProtocol;
+				// Указываем тип сокета транспорта целевого хоста туннеля
+				settings.target.socket = leg.targetSocket;
+				// Указываем протокол транспорта целевого хоста туннеля
+				settings.target.protocol = leg.targetProtocol;
+				// Подключаем клиентский фасад через прокси-сервер
+				this->_client->proxy(settings);
+				// Регистрируем коллбэк отказа клиентского фасада
+				this->_client->on <void (const uint16_t)> ("error", &ClientFacadeProxyHarness::clientRefused, this, _1);
+				// Запускаем клиентский фасад
+				this->_client->start();
+				// Останавливаем событие клиентского фасада
+				this->_client->stop();
+				// Выводим признак полученного отказа клиентского фасада
+				return this->_refused;
+			}
+			/**
 			 * @brief Конструктор
 			 *
 			 */
-			explicit ClientFacadeProxyHarness() noexcept : _result(), _originPort(pickTestPort(24700)), _proxyPort(pickTestPort(24800)), _dns(event::family_t::IPV4), _origin(), _proxy(), _client() {}
+			explicit ClientFacadeProxyHarness() noexcept : _result(), _refused(false), _socks5(false), _closing(false), _wrongAuth(false), _originPort(pickTestPort(24700)), _proxyPort(pickTestPort(24800)), _scheme(proto::http::auth_t::type_t::NONE), _hash(proto::http::auth_t::hash_t::MD5), _dns(event::family_t::IPV4), _origin(), _proxy(), _socks(), _client() {}
 	};
 };
 
@@ -2675,3 +2862,432 @@ TEST_F(WebsocketFacadeTest, ClientFacadeProxyStreamTunnel){
 	ASSERT_TRUE(result.echoed);
 }
 #endif
+
+/**
+ * @brief Метод проверки сквозного обмена клиентского фасада через прокси-сервер SOCKS5
+ *
+ */
+TEST_F(WebsocketFacadeTest, ClientFacadeProxyOverSocks5){
+	// Создаём интеграционное окружение клиентского фасада через прокси-сервер
+	ClientFacadeProxyHarness harness;
+	// Включаем прокси-сервер SOCKS5 вместо HTTP-прокси
+	harness.socks5(true);
+	// Описание ноги обмена через прокси-сервер SOCKS5 по TCP
+	const proxyleg_t leg = {false, event::type_t::STREAM, event::protocol_t::TCP, event::type_t::STREAM, event::protocol_t::TCP, proto::http::version_t::HTTP1_1};
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(leg, 8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что клиентский фасад открыл сессию через туннель прокси
+	ASSERT_TRUE(result.upgraded);
+	// Проверяем что клиент принял эхо сообщения
+	ASSERT_TRUE(result.echoed);
+}
+
+/**
+ * @brief Метод проверки сквозного обмена клиентского фасада через прокси-сервер с авторизацией BASIC
+ *
+ */
+TEST_F(WebsocketFacadeTest, ClientFacadeProxyAuthBasic){
+	// Создаём интеграционное окружение клиентского фасада через прокси-сервер
+	ClientFacadeProxyHarness harness;
+	// Включаем авторизацию BASIC на прокси-сервере с верными учётными данными
+	harness.auth(proto::http::auth_t::type_t::BASIC, proto::http::auth_t::hash_t::MD5, false);
+	// Описание ноги обмена HTTP/1.1 к прокси-серверу по TCP
+	const proxyleg_t leg = {false, event::type_t::STREAM, event::protocol_t::TCP, event::type_t::STREAM, event::protocol_t::TCP, proto::http::version_t::HTTP1_1};
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(leg, 8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что клиентский фасад открыл сессию через туннель прокси
+	ASSERT_TRUE(result.upgraded);
+	// Проверяем что клиент принял эхо сообщения
+	ASSERT_TRUE(result.echoed);
+}
+
+/**
+ * @brief Метод проверки отказа клиентского фасада при неверных учётных данных авторизации BASIC
+ *
+ */
+TEST_F(WebsocketFacadeTest, ClientFacadeProxyAuthBasicWrong){
+	// Создаём интеграционное окружение клиентского фасада через прокси-сервер
+	ClientFacadeProxyHarness harness;
+	// Включаем авторизацию BASIC на прокси-сервере с неверными учётными данными
+	harness.auth(proto::http::auth_t::type_t::BASIC, proto::http::auth_t::hash_t::MD5, true);
+	// Описание ноги обмена HTTP/1.1 к прокси-серверу по TCP
+	const proxyleg_t leg = {false, event::type_t::STREAM, event::protocol_t::TCP, event::type_t::STREAM, event::protocol_t::TCP, proto::http::version_t::HTTP1_1};
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(leg, 8000);
+	// Проверяем что клиентский фасад не открыл сессию через туннель прокси
+	ASSERT_FALSE(result.upgraded);
+	// Проверяем что клиент не принял эхо сообщения
+	ASSERT_FALSE(result.echoed);
+}
+
+/**
+ * @brief Метод проверки сквозного обмена клиентского фасада через прокси-сервер с авторизацией DIGEST
+ *
+ */
+TEST_F(WebsocketFacadeTest, ClientFacadeProxyAuthDigest){
+	// Создаём интеграционное окружение клиентского фасада через прокси-сервер
+	ClientFacadeProxyHarness harness;
+	// Включаем авторизацию DIGEST на прокси-сервере с верными учётными данными
+	harness.auth(proto::http::auth_t::type_t::DIGEST, proto::http::auth_t::hash_t::SHA256, false);
+	// Описание ноги обмена HTTP/1.1 к прокси-серверу по TCP
+	const proxyleg_t leg = {false, event::type_t::STREAM, event::protocol_t::TCP, event::type_t::STREAM, event::protocol_t::TCP, proto::http::version_t::HTTP1_1};
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(leg, 8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что клиентский фасад открыл сессию через туннель прокси
+	ASSERT_TRUE(result.upgraded);
+	// Проверяем что клиент принял эхо сообщения
+	ASSERT_TRUE(result.echoed);
+}
+
+/**
+ * @brief Метод проверки сквозного обмена клиентского фасада через прокси-сервер с авторизацией BEARER
+ *
+ */
+TEST_F(WebsocketFacadeTest, ClientFacadeProxyAuthBearer){
+	// Создаём интеграционное окружение клиентского фасада через прокси-сервер
+	ClientFacadeProxyHarness harness;
+	// Включаем авторизацию BEARER на прокси-сервере с верным токеном доступа
+	harness.auth(proto::http::auth_t::type_t::BEARER, proto::http::auth_t::hash_t::MD5, false);
+	// Описание ноги обмена HTTP/1.1 к прокси-серверу по TCP
+	const proxyleg_t leg = {false, event::type_t::STREAM, event::protocol_t::TCP, event::type_t::STREAM, event::protocol_t::TCP, proto::http::version_t::HTTP1_1};
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(leg, 8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что клиентский фасад открыл сессию через туннель прокси
+	ASSERT_TRUE(result.upgraded);
+	// Проверяем что клиент принял эхо сообщения
+	ASSERT_TRUE(result.echoed);
+}
+
+/**
+ * @brief Метод проверки закрытия соединения клиентским фасадом через прокси-сервер
+ *
+ */
+TEST_F(WebsocketFacadeTest, ClientFacadeProxyClose){
+	// Создаём интеграционное окружение клиентского фасада через прокси-сервер
+	ClientFacadeProxyHarness harness;
+	// Включаем закрытие соединения клиентским фасадом после принятого эха
+	harness.closing(true);
+	// Описание ноги обмена HTTP/1.1 к прокси-серверу по TCP
+	const proxyleg_t leg = {false, event::type_t::STREAM, event::protocol_t::TCP, event::type_t::STREAM, event::protocol_t::TCP, proto::http::version_t::HTTP1_1};
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(leg, 8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что клиентский фасад открыл сессию через туннель прокси
+	ASSERT_TRUE(result.upgraded);
+	// Проверяем что клиент принял эхо сообщения
+	ASSERT_TRUE(result.echoed);
+}
+
+/**
+ * @brief Метод проверки отказа клиентского фасада от TLS к целевому хосту в потоковом туннеле
+ *
+ */
+TEST_F(WebsocketFacadeTest, ClientFacadeProxyRefusesTlsStreamTunnel){
+	// Создаём интеграционное окружение клиентского фасада через прокси-сервер
+	ClientFacadeProxyHarness harness;
+	// Описание ноги обмена с TLS к целевому хосту через потоковый туннель цели QUIC
+	const proxyleg_t leg = {true, event::type_t::DATAGRAM, event::protocol_t::QUIC, event::type_t::STREAM, event::protocol_t::TCP, proto::http::version_t::HTTP1_1};
+	// Проверяем что клиентский фасад отказал в запуске обмена
+	ASSERT_TRUE(harness.refuse(leg));
+}
+
+/**
+ * Для операционных систем с поддержкой SCTP: Linux, FreeBSD, Solaris и illumos
+ */
+#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+/**
+ * @brief Метод проверки отказа клиентского фасада от TLS к целевому хосту в туннеле SCTP SEQPACKET
+ *
+ */
+TEST_F(WebsocketFacadeTest, ClientFacadeProxyRefusesTlsSctpTunnel){
+	// Создаём интеграционное окружение клиентского фасада через прокси-сервер
+	ClientFacadeProxyHarness harness;
+	// Описание ноги обмена с TLS к целевому хосту через потоковый туннель цели SCTP SOCK_SEQPACKET
+	const proxyleg_t leg = {true, event::type_t::SEQPACKET, event::protocol_t::SCTP, event::type_t::STREAM, event::protocol_t::TCP, proto::http::version_t::HTTP1_1};
+	// Проверяем что клиентский фасад отказал в запуске обмена
+	ASSERT_TRUE(harness.refuse(leg));
+}
+#endif
+
+/**
+ * @brief Внутренние средства интеграционного окружения сборки кадров WebSocket на границе чтения
+ *
+ */
+namespace {
+	/**
+	 * @brief Класс клиентского фасада с открытым приёмом октетов
+	 *
+	 * @details Приём октетов движок ведёт защищённым методом фасада; тест подаёт октеты сам,
+	 *          чтобы кадр заведомо пересёк границу чтения
+	 *
+	 */
+	class ProbeFacade : public client::websocket_t {
+		public:
+			/**
+			 * @brief Метод приёма октетов соединения
+			 *
+			 * @param buffer буфер входящих октетов
+			 * @param size   размер буфера входящих октетов
+			 *
+			 */
+			void feed(const uint8_t * buffer, const size_t size) noexcept {
+				// Передаём октеты защищённому приёму фасада
+				this->read(0, buffer, size);
+			}
+			/**
+			 * @brief Конструктор
+			 *
+			 */
+			explicit ProbeFacade() noexcept : client::websocket_t() {}
+	};
+	/**
+	 * @brief Класс интеграционного окружения сборки кадров на границе чтения
+	 *
+	 * @details Сервер отвечает на рукопожатие и ничего не отправляет, а тест подаёт клиентскому
+	 *          фасаду кадры по частям: первый кадр пересекает границу чтения, второй приходит целиком
+	 *
+	 */
+	class ClientFacadeFragmentHarness {
+		private:
+			// Серверный фасад WebSocket
+			std::unique_ptr <server::websocket_t> _server;
+			// Клиентский фасад WebSocket с открытым приёмом октетов
+			std::unique_ptr <ProbeFacade> _client;
+			// Порт прослушивания сервера
+			uint16_t _port;
+			// Итоги прогона
+			result_t _result;
+			// Признак нарушения размера, содержимого или порядка принятых сообщений
+			bool _broken;
+			// Список принятых клиентом сообщений
+			std::vector <std::string> _received;
+		private:
+			/**
+			 * @brief Метод завершения обмена
+			 *
+			 */
+			void finish() noexcept {
+				// Останавливаем событие клиента
+				this->_client->stop();
+				// Будим цикл событий сервера для возврата из start
+				this->_server->stop();
+			}
+			/**
+			 * @brief Метод обработки изменения статуса сервера
+			 *
+			 * @param status статус состояния
+			 *
+			 */
+			void serverStatus(const event::status_t status) noexcept {
+				// Если сервер запущен
+				if(status == event::status_t::LAUNCHED){
+					// Начинаем прослушивание подключений
+					this->_server->listen(100);
+					// Поднимаем клиента в том же потоке цикла
+					this->_client->start();
+				}
+			}
+			/**
+			 * @brief Метод обработки открытия сессии клиентским фасадом
+			 *
+			 * @param sid идентификатор потока
+			 *
+			 */
+			void clientOpen([[maybe_unused]] const uint64_t sid) noexcept {
+				// Помечаем переключение протокола выполненным
+				this->_result.upgraded = true;
+				// Полезная нагрузка первого кадра
+				const std::string big(1000, 'A');
+				// Заголовок первого кадра: текстовый кадр с длиной 1000
+				const uint8_t head[4] = {0x81, 0x7E, 0x03, 0xE8};
+				// Первый кадр целиком
+				std::string frame(reinterpret_cast <const char *> (head), sizeof(head));
+				// Дополняем первый кадр полезной нагрузкой
+				frame.append(big);
+				// Октеты второго кадра: текстовое сообщение
+				const uint8_t tailBytes[6] = {0x81, 0x04, 't', 'a', 'i', 'l'};
+				// Второй кадр: текстовое сообщение
+				const std::string tail(reinterpret_cast <const char *> (tailBytes), sizeof(tailBytes));
+				// Октеты третьего кадра: текстовое сообщение
+				const uint8_t endBytes[5] = {0x81, 0x03, 'e', 'n', 'd'};
+				// Третий кадр: текстовое сообщение
+				const std::string end(reinterpret_cast <const char *> (endBytes), sizeof(endBytes));
+				// Октеты четвёртого кадра: текстовое сообщение
+				const uint8_t doneBytes[7] = {0x81, 0x04, 'd', 'o', 'n', 'e'};
+				// Четвёртый кадр: текстовое сообщение
+				const std::string done(reinterpret_cast <const char *> (doneBytes), sizeof(doneBytes));
+				// Первая подача: только заголовок первого кадра
+				const std::string first = frame.substr(0, sizeof(head));
+				// Вторая подача: остаток первого кадра и два следующих кадра
+				const std::string second = (frame.substr(sizeof(head)) + tail + end);
+				// Подаём заголовок первого кадра
+				this->_client->feed(reinterpret_cast <const uint8_t *> (first.data()), first.size());
+				// Подаём остаток первого кадра и два следующих кадра
+				this->_client->feed(reinterpret_cast <const uint8_t *> (second.data()), second.size());
+				// Подаём четвёртый кадр отдельной подачей
+				this->_client->feed(reinterpret_cast <const uint8_t *> (done.data()), done.size());
+			}
+			/**
+			 * @brief Метод обработки принятого клиентским фасадом сообщения
+			 *
+			 * @param sid  идентификатор потока
+			 * @param data буфер данных сообщения
+			 * @param size размер буфера данных сообщения
+			 * @param text признак текстового сообщения
+			 *
+			 */
+			void clientMessage([[maybe_unused]] const uint64_t sid, const uint8_t * data, const size_t size, [[maybe_unused]] const bool text) noexcept {
+				// Собираем текст принятого сообщения
+				const std::string message(reinterpret_cast <const char *> (data), size);
+				// Запоминаем принятое сообщение
+				this->_received.push_back(message);
+				// Если приняты не все сообщения — обмен продолжаем
+				if(this->_received.size() < 4)
+					// Завершаем обработку до приёма остальных сообщений
+					return;
+				// Ожидаемое первое сообщение
+				const std::string big(1000, 'A');
+				// Сверяем первое принятое сообщение
+				if(this->_received[0] != big)
+					// Помечаем нарушение содержимого принятого сообщения
+					this->_broken = true;
+				// Сверяем второе принятое сообщение
+				if(this->_received[1] != "tail")
+					// Помечаем нарушение содержимого принятого сообщения
+					this->_broken = true;
+				// Сверяем третье принятое сообщение
+				if(this->_received[2] != "end")
+					// Помечаем нарушение содержимого принятого сообщения
+					this->_broken = true;
+				// Сверяем четвёртое принятое сообщение
+				if(this->_received[3] != "done")
+					// Помечаем нарушение содержимого принятого сообщения
+					this->_broken = true;
+				// Помечаем приём всех сообщений без потерь и дублей
+				this->_result.echoed = !this->_broken;
+				// Завершаем обмен
+				this->finish();
+			}
+			/**
+			 * @brief Метод обработки отказа клиентского фасада
+			 *
+			 * @param code код отказа
+			 *
+			 */
+			void clientError([[maybe_unused]] const uint16_t code) noexcept {
+				// Завершаем обмен
+				this->finish();
+			}
+		public:
+			/**
+			 * @brief Метод выполнения прогона
+			 *
+			 * @param timeout сторожевой таймаут в миллисекундах
+			 * @return        итоги прогона
+			 *
+			 */
+			result_t execute(const uint32_t timeout) noexcept {
+				// Выбираем свободный порт прослушивания
+				this->_port = pickTestPort(24900);
+				// Создаём серверный фасад поверх потокового транспорта
+				this->_server = std::make_unique <server::websocket_t> ();
+				// Создаём клиентский фасад с открытым приёмом октетов
+				this->_client = std::make_unique <ProbeFacade> ();
+				// Создаём событие сервера потокового транспорта TCP
+				this->_server->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+				// Устанавливаем хост сервера на локальной петле
+				this->_server->setHost("127.0.0.1");
+				// Устанавливаем порт прослушивания сервера
+				this->_server->setPort(this->_port);
+				// Регистрируем коллбэк изменения статуса сервера
+				this->_server->on <void (const event::status_t)> ("status", &ClientFacadeFragmentHarness::serverStatus, this, _1);
+				// Создаём событие клиента потокового транспорта TCP
+				this->_client->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+				// Устанавливаем опции клиента для неблокирующего обмена в одном потоке цикла
+				this->_client->setOptions(event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY);
+				// Устанавливаем адрес сервера на локальной петле
+				this->_client->setTarget("127.0.0.1");
+				// Устанавливаем порт сервера
+				this->_client->setTargetPort(this->_port);
+				// Устанавливаем путь цели запроса переключения протокола
+				this->_client->path("/chat");
+				// Регистрируем коллбэк открытия сессии клиентским фасадом
+				this->_client->on <void (const uint64_t)> ("open", &ClientFacadeFragmentHarness::clientOpen, this, _1);
+				// Регистрируем коллбэк отказа клиентского фасада
+				this->_client->on <void (const uint16_t)> ("error", &ClientFacadeFragmentHarness::clientError, this, _1);
+				// Регистрируем коллбэк принятого клиентским фасадом сообщения
+				this->_client->on <void (const uint64_t, const uint8_t *, const size_t, const bool)> ("message", &ClientFacadeFragmentHarness::clientMessage, this, _1, _2, _3, _4);
+				// Обещание завершения работы фонового потока цикла событий
+				std::promise <void> finished;
+				// Ожидание завершения работы фонового потока цикла событий
+				std::future <void> waiter = finished.get_future();
+				// Запускаем сервер-лаунчер в фоновом потоке
+				std::thread worker([this, &finished]() noexcept {
+					// Запускаем цикл событий сервера
+					this->_server->start();
+					// Сигнализируем завершение работы фонового потока
+					finished.set_value();
+				});
+				// Ожидаем завершения обмена в пределах сторожевого таймаута
+				if(waiter.wait_for(std::chrono::milliseconds(timeout)) == std::future_status::timeout){
+					// Помечаем прерывание прогона сторожевым таймаутом
+					this->_result.timedOut = true;
+					// Останавливаем событие клиента
+					this->_client->stop();
+					// Будим цикл событий сервера
+					this->_server->stop();
+					// Ожидаем завершения фонового потока
+					waiter.wait_for(std::chrono::seconds(2));
+				}
+				// Дожидаемся завершения фонового потока
+				if(worker.joinable())
+					// Соединяем фоновый поток
+					worker.join();
+				// Выводим итоги прогона
+				return this->_result;
+			}
+			/**
+			 * @brief Метод получения признака нарушения принятых сообщений
+			 *
+			 * @return признак нарушения размера, содержимого или порядка принятых сообщений
+			 *
+			 */
+			bool broken() const noexcept {
+				// Выводим признак нарушения принятых сообщений
+				return this->_broken;
+			}
+			/**
+			 * @brief Конструктор
+			 *
+			 */
+			explicit ClientFacadeFragmentHarness() noexcept : _server(), _client(), _port(0), _result(), _broken(false), _received() {}
+	};
+};
+
+/**
+ * @brief Метод проверки сборки кадра WebSocket, пересекающего границу чтения
+ *
+ */
+TEST_F(WebsocketFacadeTest, ClientFacadeFrameSplitAcrossReads){
+	// Создаём интеграционное окружение сборки кадров на границе чтения
+	ClientFacadeFragmentHarness harness;
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что клиентский фасад выполнил переключение протокола
+	ASSERT_TRUE(result.upgraded);
+	// Проверяем что оба сообщения приняты без потерь и дублей
+	ASSERT_TRUE(result.echoed);
+	// Проверяем что нарушений содержимого принятых сообщений нет
+	ASSERT_FALSE(harness.broken());
+}

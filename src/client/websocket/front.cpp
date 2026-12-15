@@ -307,41 +307,74 @@ vector <uint8_t> awh::client::Websocket::Front::closePayload(const uint64_t code
  *
  */
 void awh::client::Websocket::Front::parse(const uint64_t sid, peer_t & peer, const uint8_t * data, const size_t size) noexcept {
-	// Размер разбираемых октетов
-	size_t left = size;
-	/**
-	 * Разбираем кадры WebSocket из октетов потока
-	 */
-	while(left > 0){
-		// Сбрасываем размер поглощённых октетов
-		peer.ctx.consumed = 0;
-		// Разбираем очередной кадр кодеком клиента
-		if(!peer.codec.parse(data, left, peer.ctx)){
-			// Если кадр нарушает протокол — завершаем сессию кадром закрытия с кодом ошибки протокола
-			if(peer.ctx.state == proto::websocket_t::state_t::BAD)
-				// Завершаем сессию по ошибке протокола (RFC 6455 §7.1.7)
-				this->drop(sid, static_cast <uint64_t> (peer.ctx.failCode));
-			// Прерываем разбор за некорректным кадром
-			break;
+	// Если транспорт потоковый — октеты передаются кодеку один раз, дальше разбирается накопленное
+	if(peer.ctx.framing == proto::websocket_t::framing_t::STREAM){
+		// Признак переданных кодеку новых октетов
+		bool fed = false;
+		/**
+		 * Разбираем кадры WebSocket из потока
+		 */
+		for(;;){
+			// Сбрасываем размер поглощённых октетов
+			peer.ctx.consumed = 0;
+			// Первый проход передаёт новые октеты, дальше разбирается накопленное кодеком
+			const bool parsed = (fed ? peer.codec.parse(nullptr, 0, peer.ctx) : (fed = peer.codec.parse(data, size, peer.ctx)));
+			// Если кадр нарушает протокол
+			if(!parsed){
+				// Если кадр нарушает протокол — завершаем сессию кадром закрытия с кодом ошибки протокола
+				if(peer.ctx.state == proto::websocket_t::state_t::BAD)
+					// Завершаем сессию по ошибке протокола (RFC 6455 §7.1.7)
+					this->drop(sid, static_cast <uint64_t> (peer.ctx.failCode));
+				// Прерываем разбор за некорректным кадром
+				break;
+			}
+			// Если кадр неполный
+			if(peer.ctx.state == proto::websocket_t::state_t::INCOMPLETE)
+				// Прерываем разбор до получения остальных октетов
+				break;
+			// Кадр закрытия завершает сессию и разбор потока
+			if(!this->dispatch(sid, peer))
+				// Прерываем разбор за завершением сессии
+				break;
 		}
-		// Если кадр неполный
-		if(peer.ctx.state == proto::websocket_t::state_t::INCOMPLETE)
-			// Прерываем разбор до получения остальных октетов
-			break;
-		// Размер поглощённых кадром октетов
-		const size_t used = peer.ctx.consumed;
-		// Если кадр не поглотил октетов
-		if(used == 0)
-			// Прерываем разбор во избежание вечного цикла
-			break;
-		// Смещаем указатель за разобранный кадр
-		data += used;
-		// Уменьшаем остаток на размер кадра
-		left -= used;
-		// Кадр закрытия завершает сессию и разбор потока
-		if(!this->dispatch(sid, peer))
-			// Прерываем разбор за завершением сессии
-			break;
+	// Иначе транспорт несёт границы сообщений — каждый вызов разбирает одно сообщение
+	} else {
+		// Размер разбираемых октетов
+		size_t left = size;
+		/**
+		 * Разбираем кадры WebSocket из октетов сообщения
+		 */
+		while(left > 0){
+			// Сбрасываем размер поглощённых октетов
+			peer.ctx.consumed = 0;
+			// Разбираем очередной кадр кодеком клиента
+			if(!peer.codec.parse(data, left, peer.ctx)){
+				// Если кадр нарушает протокол — завершаем сессию кадром закрытия с кодом ошибки протокола
+				if(peer.ctx.state == proto::websocket_t::state_t::BAD)
+					// Завершаем сессию по ошибке протокола (RFC 6455 §7.1.7)
+					this->drop(sid, static_cast <uint64_t> (peer.ctx.failCode));
+				// Прерываем разбор за некорректным кадром
+				break;
+			}
+			// Если кадр неполный
+			if(peer.ctx.state == proto::websocket_t::state_t::INCOMPLETE)
+				// Прерываем разбор до получения остальных октетов
+				break;
+			// Размер поглощённых кадром октетов
+			const size_t used = peer.ctx.consumed;
+			// Если кадр не поглотил октетов
+			if(used == 0)
+				// Прерываем разбор во избежание вечного цикла
+				break;
+			// Смещаем указатель за разобранный кадр
+			data += used;
+			// Уменьшаем остаток на размер кадра
+			left -= used;
+			// Кадр закрытия завершает сессию и разбор потока
+			if(!this->dispatch(sid, peer))
+				// Прерываем разбор за завершением сессии
+				break;
+		}
 	}
 }
 /**

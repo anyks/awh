@@ -39,6 +39,7 @@
 #include <client/websocket.hpp>
 #include <server/websocket.hpp>
 #include <server/http/proxy.hpp>
+#include <server/socks5.hpp>
 #include <cryptography/tls/coder.hpp>
 #include <proto/quic/params.hpp>
 #include "../../../tests/proto/http/proxy/port.hpp"
@@ -83,6 +84,8 @@ typedef class Demo {
 			transport_t exchange;
 			// Версия HTTP обмена с прокси-сервером
 			proto::http::version_t version = proto::http::version_t::HTTP1_1;
+			// Признак использования прокси-сервера SOCKS5 вместо HTTP-прокси
+			bool socks5 = false;
 		} leg_t;
 	private:
 		// Признак принятого эха сообщения
@@ -100,6 +103,8 @@ typedef class Demo {
 		unique_ptr <server::websocket_t> _origin;
 		// Серверный фасад HTTP-прокси
 		unique_ptr <server::http_proxy_t> _proxy;
+		// Серверный фасад SOCKS5-прокси
+		unique_ptr <server::socks5_t> _socks;
 		// Клиентский фасад WebSocket
 		unique_ptr <client::websocket_t> _client;
 	private:
@@ -110,8 +115,14 @@ typedef class Demo {
 		void finish() noexcept {
 			// Останавливаем работу клиента
 			this->_client->stop();
-			// Останавливаем работу прокси-сервера
-			this->_proxy->stop();
+			// Если задан SOCKS5-прокси — останавливаем его работу
+			if(this->_socks != nullptr)
+				// Останавливаем работу прокси-сервера SOCKS5
+				this->_socks->stop();
+			// Иначе останавливаем работу HTTP-прокси
+			else
+				// Останавливаем работу прокси-сервера HTTP
+				this->_proxy->stop();
 			// Останавливаем работу целевого сервера
 			this->_origin->stop();
 		}
@@ -126,8 +137,14 @@ typedef class Demo {
 			if(status == event::status_t::LAUNCHED){
 				// Начинаем прослушивание подключений целевого сервера
 				this->_origin->listen(100);
-				// Поднимаем прокси-сервер
-				this->_proxy->start();
+				// Если задан SOCKS5-прокси — поднимаем его
+				if(this->_socks != nullptr)
+					// Поднимаем прокси-сервер SOCKS5
+					this->_socks->start();
+				// Иначе поднимаем HTTP-прокси
+				else
+					// Поднимаем прокси-сервер HTTP
+					this->_proxy->start();
 			}
 		}
 		/**
@@ -139,8 +156,14 @@ typedef class Demo {
 		void proxyStatus(const event::status_t status) noexcept {
 			// Если прокси-сервер запущен
 			if(status == event::status_t::LAUNCHED){
-				// Начинаем прослушивание подключений прокси-сервера
-				this->_proxy->listen(100);
+				// Если задан SOCKS5-прокси — начинаем прослушивание его подключений
+				if(this->_socks != nullptr)
+					// Начинаем прослушивание подключений прокси-сервера SOCKS5
+					this->_socks->listen(100);
+				// Иначе начинаем прослушивание подключений HTTP-прокси
+				else
+					// Начинаем прослушивание подключений прокси-сервера HTTP
+					this->_proxy->listen(100);
 				// Поднимаем клиента
 				this->_client->start();
 			}
@@ -252,7 +275,7 @@ typedef class Demo {
 			this->_origin->on <void (const event::id_t, const uint64_t, const uint8_t *, const size_t, const bool)> ("message", &Demo::originMessage, this, _1, _2, _3, _4, _5);
 			// Создаём серверный фасад HTTP-прокси
 			// Если обмен с прокси-сервером идёт по QUIC — прокси-сервер работает на контексте безопасности
-			if(leg.exchange.protocol == event::protocol_t::QUIC){
+			if((leg.exchange.protocol == event::protocol_t::QUIC) && !leg.socks5){
 				// Контекст безопасности прокси-сервера QUIC
 				const tls::coder::id_t cts = tls::coder::context(event::node_t::SERVER, event::protocol_t::QUIC);
 				// Устанавливаем ALPN протокола HTTP/3 прокси-серверу
@@ -285,20 +308,32 @@ typedef class Demo {
 				params.initialMaxStreamDataBidiRemote = 262144;
 				// Применяем транспортные параметры соединений прокси-сервера
 				this->_proxy->params(params);
+			// Если задан SOCKS5-прокси — создаём серверный фасад SOCKS5
+			} else if(leg.socks5)
+				// Создаём серверный фасад SOCKS5
+				this->_socks = make_unique <server::socks5_t> (&this->_dns);
 			// Иначе прокси-сервер работает без TLS
-			} else
+			else
 				// Создаём серверный фасад HTTP-прокси
 				this->_proxy = make_unique <server::http_proxy_t> (&this->_dns);
+			// Активный серверный фасад прокси
+			server_t * proxy = ((this->_socks != nullptr) ? static_cast <server_t *> (this->_socks.get()) : static_cast <server_t *> (this->_proxy.get()));
 			// Создаём событие прокси-сервера на выбранном транспорте обмена
-			this->_proxy->init(event::family_t::IPV4, leg.exchange.socket, leg.exchange.protocol);
-			// Устанавливаем транспорт исходящих соединений прокси-сервера
-			this->_proxy->targetTransport(leg.target.socket, leg.target.protocol);
+			proxy->init(event::family_t::IPV4, leg.exchange.socket, leg.exchange.protocol);
+			// Если задан SOCKS5-прокси — устанавливаем транспорт его исходящих соединений
+			if(this->_socks != nullptr)
+				// Устанавливаем транспорт исходящих соединений прокси-сервера SOCKS5
+				this->_socks->targetTransport(leg.target.socket, leg.target.protocol);
+			// Иначе устанавливаем транспорт исходящих соединений HTTP-прокси
+			else
+				// Устанавливаем транспорт исходящих соединений прокси-сервера HTTP
+				this->_proxy->targetTransport(leg.target.socket, leg.target.protocol);
 			// Устанавливаем хост прокси-сервера на локальной петле
-			this->_proxy->setHost("127.0.0.1");
+			proxy->setHost("127.0.0.1");
 			// Устанавливаем порт прослушивания прокси-сервера
-			this->_proxy->setPort(this->_proxyPort);
+			proxy->setPort(this->_proxyPort);
 			// Регистрируем коллбэк изменения статуса прокси-сервера
-			this->_proxy->on <void (const event::status_t)> ("status", &Demo::proxyStatus, this, _1);
+			proxy->on <void (const event::status_t)> ("status", &Demo::proxyStatus, this, _1);
 			// Если обмен ведётся с TLS — клиент работает на контексте безопасности к целевому хосту
 			if(leg.tls){
 				// Контекст безопасности клиента к целевому хосту
@@ -326,7 +361,7 @@ typedef class Demo {
 			// Формируем настройки прокси-клиента, создаваемого фасадом динамически
 			client::websocket_t::proxy_t settings;
 			// Указываем вид создаваемого прокси-клиента
-			settings.type = client::websocket_t::proxy_t::type_t::HTTP;
+			settings.type = (leg.socks5 ? client::websocket_t::proxy_t::type_t::SOCKS5 : client::websocket_t::proxy_t::type_t::HTTP);
 			// Указываем адрес прокси-сервера
 			settings.host = "127.0.0.1";
 			// Указываем порт прокси-сервера
@@ -407,7 +442,8 @@ int32_t main(){
 		{false, "HTTP/1.1 to proxy over TCP", {event::type_t::STREAM, event::protocol_t::TCP}, {event::type_t::STREAM, event::protocol_t::TCP}, proto::http::version_t::HTTP1_1},
 		{true, "HTTP/1.1 to proxy over TCP, TLS to target", {event::type_t::STREAM, event::protocol_t::TCP}, {event::type_t::STREAM, event::protocol_t::TCP}, proto::http::version_t::HTTP1_1},
 		{false, "HTTP/2 to proxy over TCP", {event::type_t::STREAM, event::protocol_t::TCP}, {event::type_t::STREAM, event::protocol_t::TCP}, proto::http::version_t::HTTP2},
-		{false, "HTTP/3 to proxy over QUIC", {event::type_t::STREAM, event::protocol_t::TCP}, {event::type_t::DATAGRAM, event::protocol_t::QUIC}, proto::http::version_t::HTTP3}
+		{false, "HTTP/3 to proxy over QUIC", {event::type_t::STREAM, event::protocol_t::TCP}, {event::type_t::DATAGRAM, event::protocol_t::QUIC}, proto::http::version_t::HTTP3},
+		{false, "SOCKS5 to proxy over TCP", {event::type_t::STREAM, event::protocol_t::TCP}, {event::type_t::STREAM, event::protocol_t::TCP}, proto::http::version_t::HTTP1_1, true}
 	};
 	/**
 	 * Обмен с прокси-сервером поверх SCTP собирается лишь на системах с нативным SCTP

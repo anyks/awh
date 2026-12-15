@@ -115,6 +115,10 @@ typedef class Demo {
 		 *
 		 */
 		void clientMessage([[maybe_unused]] const uint64_t sid, const uint8_t * data, const size_t size, const bool text) noexcept {
+			// Если предельное число сообщений уже достигнуто — лишнее сообщение не учитываем
+			if((this->_limit > 0) && (this->_received >= this->_limit))
+				// Завершаем обработку без вывода и учёта лишнего сообщения
+				return;
 			// Если сообщение текстовое — выводим его целиком
 			if(text)
 				// Выводим текст принятого сообщения
@@ -183,7 +187,7 @@ typedef class Demo {
 		 *
 		 * @param streams список потоков подписки aggTrade
 		 * @param limit   предельное число принятых сообщений (0 — без предела)
-		 * @param timeout сторожевой таймаут в миллисекундах
+		 * @param timeout сторожевой таймаут в миллисекундах (0 — без таймаута)
 		 * @return        признак успешного обмена
 		 *
 		 */
@@ -251,13 +255,19 @@ typedef class Demo {
 					// Сигнализируем завершение работы фонового потока
 					finished.set_value();
 				});
-				// Ожидаем завершения обмена в пределах сторожевого таймаута
-				if(waiter.wait_for(chrono::milliseconds(timeout)) == future_status::timeout){
-					// Останавливаем клиентское событие
-					this->_client->stop();
-					// Ожидаем завершения фонового потока
-					waiter.wait_for(chrono::seconds(2));
-				}
+				// Если сторожевой таймаут задан — ждём его
+				if(timeout > 0){
+					// Ожидаем завершения обмена в пределах сторожевого таймаута
+					if(waiter.wait_for(chrono::milliseconds(timeout)) == future_status::timeout){
+						// Останавливаем клиентское событие
+						this->_client->stop();
+						// Ожидаем завершения фонового потока
+						waiter.wait_for(chrono::seconds(2));
+					}
+				// Иначе обмен идёт до закрытия соединения
+				} else
+					// Ожидаем завершения работы фонового потока без ограничения по времени
+					waiter.wait();
 				// Дожидаемся завершения фонового потока
 				if(worker.joinable())
 					// Соединяем фоновый поток
@@ -308,9 +318,9 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 	// Создаём объект сбора параметров запуска приложения
 	args::args_t args;
 	// Описываем параметр предельного числа принятых сообщений
-	static_cast <void> (args.schema().add("limit", 'l', args::Schema::value_t::OPTIONAL, "message limit before completion (default 5)"));
+	static_cast <void> (args.schema().add("limit", 'l', args::Schema::value_t::OPTIONAL, "message limit before completion (default 5, 0 - no limit)"));
 	// Описываем параметр сторожевого таймаута в миллисекундах
-	static_cast <void> (args.schema().add("timeout", 't', args::Schema::value_t::OPTIONAL, "watchdog timeout in milliseconds (default 30000)"));
+	static_cast <void> (args.schema().add("timeout", 't', args::Schema::value_t::OPTIONAL, "watchdog timeout in milliseconds (default 30000 without --limit, 0 - no watchdog)"));
 	// Описываем параметр потоков подписки через запятую
 	static_cast <void> (args.schema().add("symbols", 's', args::Schema::value_t::OPTIONAL, "Binance threads separated by commas (default btcusdt@aggTrade,ethusdt@aggTrade)"));
 	// Разбираем набор аргументов запуска
@@ -377,7 +387,10 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 			// Выходим из приложения с кодом отказа
 			return EXIT_FAILURE;
 		}
-	}
+	// Иначе при заданном пределе сообщений обмен идёт до его достижения
+	} else if(args.has("limit"))
+		// Снимаем сторожевой таймаут при заданном пределе сообщений
+		timeout = 0;
 	// Запускаем демонстрацию публичного потока Binance
 	return (demo_t().execute(streams, limit, timeout) ? EXIT_SUCCESS : EXIT_FAILURE);
 }
