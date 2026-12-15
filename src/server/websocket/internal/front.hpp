@@ -381,14 +381,6 @@ namespace awh {
 				bool header(const uint32_t sid, const string_view name, const string_view value, const proto::http::parser_t::part_t part) noexcept;
 			public:
 				/**
-				 * @brief Метод завершения сессии после принятого кадра закрытия
-				 *
-				 * @param sid  идентификатор потока
-				 * @param code код закрытия соединения
-				 *
-				 */
-				void drop(const uint64_t sid, const uint64_t code) noexcept override;
-				/**
 				 * @brief Метод обработки получения данных соединения
 				 *
 				 * @param buffer буфер входящих данных
@@ -404,6 +396,15 @@ namespace awh {
 				 *
 				 */
 				void writable(const uint64_t sid, const size_t room) noexcept override;
+			public:
+				/**
+				 * @brief Метод завершения сессии после принятого кадра закрытия
+				 *
+				 * @param sid  идентификатор потока
+				 * @param code код закрытия соединения
+				 *
+				 */
+				void drop(const uint64_t sid, const uint64_t code) noexcept override;
 				/**
 				 * @brief Метод закрытия сессии кадром закрытия
 				 *
@@ -413,6 +414,7 @@ namespace awh {
 				 *
 				 */
 				void close(const uint64_t sid, const uint64_t code, string_view reason) noexcept override;
+			public:
 				/**
 				 * @brief Метод отправки кадра WebSocket потоком HTTP/2
 				 *
@@ -442,6 +444,9 @@ namespace awh {
 		 *
 		 */
 		typedef class websocket_t::Http3 : public front_t {
+			private:
+				// Признак текущей досылки по освобождению очереди
+				bool _draining;
 			private:
 				// Следующий идентификатор однонаправленного потока сервера
 				uint64_t _uni;
@@ -545,13 +550,12 @@ namespace awh {
 				bool header(const uint64_t sid, const string_view name, const string_view value, const proto::http::parser_t::part_t part) noexcept;
 			public:
 				/**
-				 * @brief Метод завершения сессии после принятого кадра закрытия
+				 * @brief Метод обработки освобождения очереди отправки соединения
 				 *
-				 * @param sid  идентификатор потока
-				 * @param code код закрытия соединения
+				 * @param room объём освободившейся очереди отправки
 				 *
 				 */
-				void drop(const uint64_t sid, const uint64_t code) noexcept override;
+				void available(const size_t room) noexcept override;
 				/**
 				 * @brief Метод обработки готовности потока к отправке
 				 *
@@ -560,15 +564,15 @@ namespace awh {
 				 *
 				 */
 				void writable(const uint64_t sid, const size_t room) noexcept override;
+			public:
 				/**
-				 * @brief Метод обработки данных потока QUIC
+				 * @brief Метод завершения сессии после принятого кадра закрытия
 				 *
-				 * @param sid  идентификатор потока QUIC
-				 * @param data данные потока
-				 * @param fin  признак завершения потока
+				 * @param sid  идентификатор потока
+				 * @param code код закрытия соединения
 				 *
 				 */
-				void stream(const uint64_t sid, const string & data, const bool fin) noexcept override;
+				void drop(const uint64_t sid, const uint64_t code) noexcept override;
 				/**
 				 * @brief Метод закрытия сессии кадром закрытия
 				 *
@@ -578,6 +582,16 @@ namespace awh {
 				 *
 				 */
 				void close(const uint64_t sid, const uint64_t code, string_view reason) noexcept override;
+			public:
+				/**
+				 * @brief Метод обработки данных потока QUIC
+				 *
+				 * @param sid  идентификатор потока QUIC
+				 * @param data данные потока
+				 * @param fin  признак завершения потока
+				 *
+				 */
+				void stream(const uint64_t sid, const string & data, const bool fin) noexcept override;
 				/**
 				 * @brief Метод отправки кадра WebSocket потоком HTTP/3
 				 *

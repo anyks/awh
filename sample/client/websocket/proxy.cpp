@@ -36,6 +36,7 @@
  */
 #include <sys/fmk.hpp>
 #include <sys/log.hpp>
+#include <unit/notifier.hpp>
 #include <client/websocket.hpp>
 #include <server/websocket.hpp>
 #include <server/http/proxy.hpp>
@@ -96,6 +97,11 @@ typedef class Demo {
 		// Порт прослушивания прокси-сервера
 		uint16_t _proxyPort;
 	private:
+		// Идентификатор события уведомителя сторожевого таймаута
+		event::id_t _watchdog;
+		// Уведомитель сторожевого таймаута
+		unit::notifier_t _notifier;
+	private:
 		// Резолвер доменных имён прокси-сервера
 		unit::dns_t _dns;
 	private:
@@ -107,6 +113,15 @@ typedef class Demo {
 		unique_ptr <server::socks5_t> _socks;
 		// Клиентский фасад WebSocket
 		unique_ptr <client::websocket_t> _client;
+	private:
+		/**
+		 * @brief Метод обработки триггера сторожевого таймаута
+		 *
+		 */
+		void watchdog(const event::id_t, const size_t) noexcept {
+			// Останавливаем все стороны обмена
+			this->finish();
+		}
 	private:
 		/**
 		 * @brief Метод остановки всех сторон обмена
@@ -395,6 +410,10 @@ typedef class Demo {
 			this->_client->on <void (const uint16_t)> ("error", &Demo::clientError, this, _1);
 			// Регистрируем коллбэк принятого клиентским фасадом сообщения
 			this->_client->on <void (const uint64_t, const uint8_t *, const size_t, const bool)> ("message", &Demo::clientMessage, this, _1, _2, _3, _4);
+			// Создаём событие уведомителя сторожевого таймаута
+			this->_watchdog = this->_notifier.create();
+			// Регистрируем отклик триггера уведомителя
+			this->_notifier.on <void (const event::id_t, const size_t)> ("trigger", &Demo::watchdog, this, _1, _2);
 			// Обещание завершения работы фонового потока цикла событий
 			promise <void> finished;
 			// Ожидание завершения работы фонового потока цикла событий
@@ -407,9 +426,14 @@ typedef class Demo {
 				finished.set_value();
 			});
 			// Ожидаем завершения обмена в пределах сторожевого таймаута
-			if(waiter.wait_for(chrono::milliseconds(8000)) == future_status::timeout)
-				// Останавливаем все стороны обмена
-				this->finish();
+			if(waiter.wait_for(chrono::milliseconds(8000)) == future_status::timeout){
+				// Октет сигнала сторожевого таймаута
+				const uint8_t signal = 1;
+				// Передаём остановку в поток цикла через уведомитель
+				this->_notifier.trigger(this->_watchdog, &signal, sizeof(signal));
+				// Ожидаем завершения фонового потока
+				waiter.wait_for(chrono::seconds(5));
+			}
 			// Дожидаемся завершения фонового потока
 			if(worker.joinable())
 				// Соединяем фоновый поток
@@ -423,7 +447,12 @@ typedef class Demo {
 		 * @brief Конструктор
 		 *
 		 */
-		explicit Demo() noexcept : _echoed(false), _originPort(pickTestPort(25800)), _proxyPort(pickTestPort(25900)), _dns(event::family_t::IPV4) {}
+		explicit Demo() noexcept :
+		 _echoed(false),
+		 _originPort(pickTestPort(25800)),
+		 _proxyPort(pickTestPort(25900)),
+		 _watchdog(0),
+		 _dns(event::family_t::IPV4) {}
 } demo_t;
 
 /**

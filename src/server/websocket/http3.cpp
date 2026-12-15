@@ -107,12 +107,57 @@ size_t awh::server::Websocket::Http3::transport(const uint64_t sid, const void *
 		#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
 			// Если кадр несёт октеты — отправляем их сообщением потока SCTP
 			if(size > 0){
+				// Размер неотправленного остатка кадра
+				size_t left = size;
+				// Указатель на неотправленный остаток кадра
+				const uint8_t * cursor = static_cast <const uint8_t *> (buffer);
 				// Получаем метаданные сообщения SCTP соединения
 				net::sctp::minfo_t info = this->_server._unit->server.messageInfo(this->_eid);
 				// Устанавливаем номер потока SCTP по идентификатору потока HTTP/3
 				info.num = static_cast <uint16_t> (sid);
-				// Отправляем кадр сообщением потока SCTP с границей записи на куске
-				result = this->_server._unit->server.send(this->_eid, buffer, size, info, true);
+				/**
+				 * Отправляем кадр одним сообщением; нарезка — только при отказе транспорта
+				 */
+				while(left > 0){
+					// Объём, принятый транспортом по очередному куску
+					size_t sent = 0;
+					// Размер очередного куска кадра, уменьшаемый при отказе транспорта
+					size_t chunk = left;
+					/**
+					 * Отправляем кусок кадра, уменьшая его при неделимости записи
+					 */
+					while(chunk > 0){
+						// Отправляем кусок кадра сообщением потока SCTP с границей записи на каждом куске
+						sent = this->_server._unit->server.send(this->_eid, cursor, chunk, info, true);
+						// Если кусок принят целиком — завершаем его отправку
+						if(sent == chunk)
+							// Прерываем отправку куска
+							break;
+						// Если транспорт не принял октетов — уменьшаем кусок вдвое
+						if(sent == 0){
+							// Уменьшаем размер куска
+							chunk /= 2;
+							// Продолжаем отправку уменьшенного куска
+							continue;
+						}
+						// Принят неполный кусок — завершаем отправку
+						break;
+					}
+					// Если транспорт не принял октетов — завершаем отправку до сигнала available
+					if(sent == 0)
+						// Прерываем цикл отправки
+						break;
+					// Сдвигаем указатель на принятый транспортом кусок
+					cursor += sent;
+					// Уменьшаем остаток кадра на принятый кусок
+					left -= sent;
+					// Увеличиваем принятый объём кадра
+					result += sent;
+					// Если кусок принят не целиком — завершаем отправку до сигнала available
+					if(sent < chunk)
+						// Прерываем цикл отправки
+						break;
+				}
 			}
 		#endif
 	// Иначе кадр уходит потоком транспорта QUIC
@@ -188,6 +233,8 @@ void awh::server::Websocket::Http3::upgrade(const uint64_t sid, peer_t & peer) n
 			this->_parser.sendHeaders(sid, headers, false);
 			// Ставим признак выполненного переключения потока
 			peer.upgraded = true;
+			// Будим очередь потока без ожидания освобождения очереди
+			this->writable(sid, 0);
 			// Включаем сжатие исходящих сообщений при согласованном расширении
 			peer.ctx.compressed = answer.permessageDeflate;
 			// Помечаем контекст сессии согласованным расширением
@@ -299,6 +346,10 @@ void awh::server::Websocket::Http3::write(const uint64_t sid, const void * buffe
 				// Помечаем отложенное завершение потока
 				peer->wirefin = true;
 		}
+		// Если сессия найдена и досылка не идёт — досылаем проводный буфер и очередь потока без ожидания сигнала парсера
+		if((peer != nullptr) && !this->_draining)
+			// Досылаем очередь потока
+			this->writable(sid, 0);
 	/**
 	 * Если возникает ошибка
 	 */
@@ -520,15 +571,32 @@ bool awh::server::Websocket::Http3::header(const uint64_t sid, const string_view
 	return result;
 }
 /**
- * @brief Метод завершения сессии после принятого кадра закрытия
+ * @brief Метод обработки освобождения очереди отправки соединения
  *
- * @param sid  идентификатор потока
- * @param code код закрытия соединения
+ * @param room объём освободившейся очереди отправки
  *
  */
-void awh::server::Websocket::Http3::drop(const uint64_t sid, const uint64_t code) noexcept {
-	// Завершаем поток ответным кадром закрытия и признаком конца DATA
-	this->close(sid, code, "");
+void awh::server::Websocket::Http3::available(const size_t room) noexcept {
+	// Если соединение работает не по протоколу SCTP — освобождение обрабатывает базовый фронт
+	if(!this->sctp()){
+		// Передаём освобождение очереди базовому фронту
+		front_t::available(room);
+		// Завершаем обработку
+		return;
+	}
+	// Если досылка уже идёт — повторное освобождение обработает текущий проход
+	if(this->_draining)
+		// Завершаем обработку без рекурсии в транспорт
+		return;
+	/**
+	 * Перебираем потоки соединения
+	 */
+	for(auto & stream : this->_streams){
+		// Если у потока есть недосланные кадры — досылаем их по готовности соединения
+		if(!stream.second.wire.empty() || !stream.second.outbox.empty())
+			// Досылаем очередь потока
+			this->writable(stream.first, room);
+	}
 }
 /**
  * @brief Метод обработки готовности потока к отправке
@@ -544,39 +612,74 @@ void awh::server::Websocket::Http3::writable(const uint64_t sid, [[maybe_unused]
 	try {
 		// Ищем состояние сессии по идентификатору потока
 		peer_t * peer = this->state(sid);
-		// Если сессия не найдена
-		if(peer == nullptr)
-			// Завершаем обработку — досылать нечего
+		// Если сессия не найдена или досылка уже идёт — досылать нечего
+		if((peer == nullptr) || this->_draining)
+			// Завершаем обработку
 			return;
-		// Если проводный буфер потока не пуст
-		if(!peer->wire.empty()){
-			// Досылаем накопленные кадры DATA транспортом соединения
-			const size_t sent = this->transport(sid, peer->wire.data(), peer->wire.size(), false);
-			// Если часть буфера принята
-			if(sent > 0)
-				// Удаляем принятую часть из проводного буфера
-				peer->wire.erase(peer->wire.begin(), peer->wire.begin() + sent);
-			// Если буфер опустел и завершение потока было отложено
-			if(peer->wire.empty() && peer->wirefin){
-				// Снимаем признак отложенного завершения
-				peer->wirefin = false;
-				// Выдаём признак завершения потока отдельной пустой записью
-				this->transport(sid, nullptr, 0, true);
+		// Помечаем текущую досылку
+		this->_draining = true;
+		/**
+		 * Выполняем перехват ошибок
+		 */
+		try {
+			// Признак прогресса текущего прохода досылки
+			bool progressed = false;
+			/**
+			 * Досылаем до исчерпания прогресса транспорта и парсера
+			 */
+			for(;;){
+				// Сбрасываем признак прогресса текущего прохода досылки
+				progressed = false;
+				// Если проводный буфер потока не пуст
+				if(!peer->wire.empty()){
+					// Досылаем накопленные кадры DATA транспортом соединения
+					const size_t sent = this->transport(sid, peer->wire.data(), peer->wire.size(), false);
+					// Если часть буфера принята
+					if((progressed = (sent > 0)))
+						// Удаляем принятую часть из проводного буфера
+						peer->wire.erase(peer->wire.begin(), peer->wire.begin() + sent);
+					// Если буфер опустел и завершение потока было отложено
+					if((progressed = (peer->wire.empty() && peer->wirefin))){
+						// Снимаем признак отложенного завершения
+						peer->wirefin = false;
+						// Выдаём признак завершения потока отдельной пустой записью
+						this->transport(sid, nullptr, 0, true);
+					}
+					// Пока проводный буфер не пуст, новые кадры парсеру не отдаём
+					if(!peer->wire.empty()){
+						// Если транспорт не принял октетов — завершаем обработку до следующей готовности потока
+						if(!progressed)
+							// Прерываем цикл досылки
+							break;
+						// Иначе повторяем досылку того же буфера
+						continue;
+					}
+				}
+				// Если очередь кадров, не принятых парсером, не пуста
+				if(!peer->outbox.empty()){
+					// Досылаем накопленные кадры WebSocket парсеру HTTP/3
+					const size_t sent = this->_parser.sendData(sid, peer->outbox.data(), peer->outbox.size(), false);
+					// Если часть очереди принята
+					if((progressed = (sent > 0)))
+						// Удаляем принятую часть из очереди
+						peer->outbox.erase(peer->outbox.begin(), peer->outbox.begin() + sent);
+				}
+				// Если прогресса нет — завершаем обработку до следующей готовности потока
+				if(!progressed)
+					// Прерываем цикл досылки
+					break;
 			}
-			// Пока проводный буфер не пуст, новые кадры парсеру не отдаём
-			if(!peer->wire.empty())
-				// Завершаем обработку до следующей готовности потока
-				return;
+		/**
+		 * Если возникает ошибка
+		 */
+		} catch(const exception &) {
+			// Снимаем признак текущей досылки перед обработкой ошибки
+			this->_draining = false;
+			// Пробрасываем ошибку во внешний перехват метода
+			throw;
 		}
-		// Если очередь кадров, не принятых парсером, не пуста
-		if(!peer->outbox.empty()){
-			// Досылаем накопленные кадры WebSocket парсеру HTTP/3
-			const size_t sent = this->_parser.sendData(sid, peer->outbox.data(), peer->outbox.size(), false);
-			// Если часть очереди принята
-			if(sent > 0)
-				// Удаляем принятую часть из очереди
-				peer->outbox.erase(peer->outbox.begin(), peer->outbox.begin() + sent);
-		}
+		// Снимаем признак текущей досылки
+		this->_draining = false;
 	/**
 	 * Если возникает ошибка
 	 */
@@ -587,6 +690,55 @@ void awh::server::Websocket::Http3::writable(const uint64_t sid, [[maybe_unused]
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
 			log::debug("%s", __PRETTY_FUNCTION__, {sid, room}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+/**
+ * @brief Метод завершения сессии после принятого кадра закрытия
+ *
+ * @param sid  идентификатор потока
+ * @param code код закрытия соединения
+ *
+ */
+void awh::server::Websocket::Http3::drop(const uint64_t sid, const uint64_t code) noexcept {
+	// Завершаем поток ответным кадром закрытия и признаком конца DATA
+	this->close(sid, code, "");
+}
+/**
+ * @brief Метод закрытия сессии кадром закрытия
+ *
+ * @param sid    идентификатор потока
+ * @param code   код закрытия соединения
+ * @param reason причина закрытия соединения
+ *
+ */
+void awh::server::Websocket::Http3::close(const uint64_t sid, const uint64_t code, string_view reason) noexcept {
+	/**
+	 * Выполняем перехват ошибок
+	 */
+	try {
+		// Отправляем кадр закрытия сессии базовым фронтом
+		front_t::close(sid, code, reason);
+		// Если состояние потока найдено
+		if(this->state(sid) != nullptr)
+			// Завершаем поток HTTP/3 пустым DATA с признаком конца
+			this->_parser.sendData(sid, nullptr, 0, true);
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {sid, code, reason}, log::flag_t::CRITICAL, error.what());
 		/**
 		 * Если режим отладки не включён
 		 */
@@ -621,44 +773,6 @@ void awh::server::Websocket::Http3::stream(const uint64_t sid, const string & da
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
 			log::debug("%s", __PRETTY_FUNCTION__, {sid, data, fin}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-}
-/**
- * @brief Метод закрытия сессии кадром закрытия
- *
- * @param sid    идентификатор потока
- * @param code   код закрытия соединения
- * @param reason причина закрытия соединения
- *
- */
-void awh::server::Websocket::Http3::close(const uint64_t sid, const uint64_t code, string_view reason) noexcept {
-	/**
-	 * Выполняем перехват ошибок
-	 */
-	try {
-		// Отправляем кадр закрытия сессии базовым фронтом
-		front_t::close(sid, code, reason);
-		// Если состояние потока найдено
-		if(this->state(sid) != nullptr)
-			// Завершаем поток HTTP/3 пустым DATA с признаком конца
-			this->_parser.sendData(sid, nullptr, 0, true);
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {sid, code, reason}, log::flag_t::CRITICAL, error.what());
 		/**
 		 * Если режим отладки не включён
 		 */
@@ -704,9 +818,12 @@ bool awh::server::Websocket::Http3::sendFrame(const uint64_t sid, const proto::w
 				// Отправляем кадр полезной нагрузкой DATA потока
 				const size_t sent = this->_parser.sendData(sid, data, size, false);
 				// Если парсер принял кадр не целиком
-				if(sent < size)
+				if(sent < size){
 					// Сохраняем непринятый парсером хвост для досылки по готовности
 					peer->outbox.insert(peer->outbox.end(), data + sent, data + size);
+					// Досылаем очередь потока без ожидания сигнала парсера
+					this->writable(sid, 0);
+				}
 			}
 		}
 	/**
@@ -740,7 +857,8 @@ bool awh::server::Websocket::Http3::sendFrame(const uint64_t sid, const proto::w
  *
  */
 awh::server::Websocket::Http3::Http3(websocket_t & server, const event::id_t eid) noexcept :
- front_t(server, eid), _uni(3), _parser(awh::proto::http::direct_t::REQUEST) {
+ front_t(server, eid), _draining(false), _uni(3),
+ _parser(awh::proto::http::direct_t::REQUEST) {
 	// Разрешаем расширенный CONNECT RFC 9220
 	proto::http::parser_http3_t::settings_t settings;
 	// Включаем протокол расширенного CONNECT

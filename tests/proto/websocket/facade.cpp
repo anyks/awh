@@ -53,6 +53,7 @@
 #include "../../../include/client/client.hpp"
 #include "../../../include/server/http/proxy.hpp"
 #include "../../../include/server/socks5.hpp"
+#include "../../../include/unit/notifier.hpp"
 #include "../../../include/cryptography/tls/coder.hpp"
 #include "../../../include/proto/quic/params.hpp"
 #include "../../../include/proto/websocket/client.hpp"
@@ -135,6 +136,10 @@ namespace {
 	 */
 	class Harness {
 		private:
+			// Уведомитель сторожевого таймаута
+			unit::notifier_t _notifier;
+			// Идентификатор события уведомителя сторожевого таймаута
+			event::id_t _watchdog;
 			// Серверный фасад WebSocket
 			server::websocket_t _server;
 			// Клиентский фасад raw-обмена по TCP
@@ -260,6 +265,22 @@ namespace {
 				// Будим цикл событий сервера для возврата из start
 				this->_server.stop();
 			}
+		private:
+			/**
+			 * @brief Метод обработки триггера сторожевого таймаута
+			 *
+			 * @param eid  идентификатор события уведомителя
+			 * @param size размер принятого сигнала
+			 *
+			 */
+			void watchdog([[maybe_unused]] const event::id_t eid, [[maybe_unused]] const size_t size) noexcept {
+				// Помечаем прерывание прогона сторожевым таймаутом
+				this->_result.timedOut = true;
+				// Останавливаем событие клиента
+				this->_client.stop();
+				// Будим цикл событий сервера для завершения фонового потока
+				this->_server.stop();
+			}
 		public:
 			/**
 			 * @brief Метод выполнения прогона
@@ -293,6 +314,10 @@ namespace {
 				this->_client.on <void (const bool)> ("connect", &Harness::clientConnect, this, _1);
 				// Регистрируем коллбэк принятых клиентом данных
 				this->_client.on <void (const uint8_t *, const size_t)> ("read", &Harness::clientRead, this, _1, _2);
+					// Создаём событие уведомителя сторожевого таймаута
+					this->_watchdog = this->_notifier.create();
+					// Регистрируем отклик триггера уведомителя
+					this->_notifier.on <void (const event::id_t, const size_t)> ("trigger", &Harness::watchdog, this, _1, _2);
 				// Обещание завершения работы фонового потока цикла событий
 				std::promise <void> finished;
 				// Ожидание завершения работы фонового потока цикла событий
@@ -306,14 +331,12 @@ namespace {
 				});
 				// Ожидаем завершения обмена в пределах сторожевого таймаута
 				if(waiter.wait_for(std::chrono::milliseconds(timeout)) == std::future_status::timeout){
-					// Помечаем прерывание прогона сторожевым таймаутом
-					this->_result.timedOut = true;
-					// Останавливаем событие клиента
-					this->_client.stop();
-					// Будим цикл событий сервера для завершения фонового потока
-					this->_server.stop();
-					// Ожидаем фактического завершения фонового потока
-					waiter.wait_for(std::chrono::seconds(2));
+					// Октет сигнала сторожевого таймаута
+					const uint8_t signal = 1;
+					// Передаём остановку в поток цикла через уведомитель
+					this->_notifier.trigger(this->_watchdog, &signal, sizeof(signal));
+					// Ожидаем завершения фонового потока
+					waiter.wait_for(std::chrono::seconds(5));
 				}
 				// Дожидаемся завершения фонового потока
 				if(worker.joinable())
@@ -326,7 +349,7 @@ namespace {
 			 * @brief Конструктор
 			 *
 			 */
-			explicit Harness() noexcept : _server(), _client(), _codec(), _ctx(), _rx(), _stage(0), _port(0), _result() {}
+			explicit Harness() noexcept : _notifier(), _watchdog(0), _server(), _client(), _codec(), _ctx(), _rx(), _stage(0), _port(0), _result() {}
 	};
 };
 
@@ -363,6 +386,10 @@ TEST_F(WebsocketFacadeTest, EchoOverUpgrade){
  */
 class H2Harness {
 	private:
+		// Уведомитель сторожевого таймаута
+		unit::notifier_t _notifier;
+		// Идентификатор события уведомителя сторожевого таймаута
+		event::id_t _watchdog;
 		// Серверный фасад WebSocket
 		server::websocket_t _server;
 		// Демонстрационный клиент
@@ -546,6 +573,22 @@ class H2Harness {
 			// Будим цикл событий сервера для возврата из start
 			this->_server.stop();
 		}
+	private:
+		/**
+		 * @brief Метод обработки триггера сторожевого таймаута
+		 *
+		 * @param eid  идентификатор события уведомителя
+		 * @param size размер принятого сигнала
+		 *
+		 */
+		void watchdog([[maybe_unused]] const event::id_t eid, [[maybe_unused]] const size_t size) noexcept {
+			// Помечаем прерывание прогона сторожевым таймаутом
+			this->_result.timedOut = true;
+			// Останавливаем событие клиента
+			this->_client.stop();
+			// Будим цикл событий сервера
+			this->_server.stop();
+		}
 	public:
 		/**
 		 * @brief Метод выполнения прогона поверх HTTP/2
@@ -583,6 +626,10 @@ class H2Harness {
 			this->_client.on <void (const bool)> ("connect", &H2Harness::clientConnect, this, _1);
 			// Регистрируем коллбэк принятых клиентом данных
 			this->_client.on <void (const uint8_t *, const size_t)> ("read", &H2Harness::clientRead, this, _1, _2);
+				// Создаём событие уведомителя сторожевого таймаута
+				this->_watchdog = this->_notifier.create();
+				// Регистрируем отклик триггера уведомителя
+				this->_notifier.on <void (const event::id_t, const size_t)> ("trigger", &H2Harness::watchdog, this, _1, _2);
 			// Обещание завершения работы фонового потока цикла событий
 			std::promise <void> finished;
 			// Ожидание завершения работы фонового потока цикла событий
@@ -596,14 +643,12 @@ class H2Harness {
 			});
 			// Ожидаем завершения обмена в пределах сторожевого таймаута
 			if(waiter.wait_for(std::chrono::milliseconds(timeout)) == std::future_status::timeout){
-				// Помечаем прерывание прогона сторожевым таймаутом
-				this->_result.timedOut = true;
-				// Останавливаем событие клиента
-				this->_client.stop();
-				// Будим цикл событий сервера
-				this->_server.stop();
+				// Октет сигнала сторожевого таймаута
+				const uint8_t signal = 1;
+				// Передаём остановку в поток цикла через уведомитель
+				this->_notifier.trigger(this->_watchdog, &signal, sizeof(signal));
 				// Ожидаем завершения фонового потока
-				waiter.wait_for(std::chrono::seconds(2));
+				waiter.wait_for(std::chrono::seconds(5));
 			}
 			// Дожидаемся завершения фонового потока
 			if(worker.joinable())
@@ -616,7 +661,7 @@ class H2Harness {
 		 * @brief Конструктор
 		 *
 		 */
-		explicit H2Harness() noexcept : _server(), _client(), _parser(), _codec(), _ctx(), _streamId(0), _requestSent(false), _frameSent(false), _rx(), _result() {}
+		explicit H2Harness() noexcept : _notifier(), _watchdog(0), _server(), _client(), _parser(), _codec(), _ctx(), _streamId(0), _requestSent(false), _frameSent(false), _rx(), _result() {}
 };
 
 /**
@@ -646,6 +691,10 @@ TEST_F(WebsocketFacadeTest, EchoOverH2){
  */
 class H3WsHarness {
 	private:
+		// Уведомитель сторожевого таймаута
+		unit::notifier_t _notifier;
+		// Идентификатор события уведомителя сторожевого таймаута
+		event::id_t _watchdog;
 		// Серверный фасад WebSocket
 		std::unique_ptr <server::websocket_t> _server;
 		// Клиентский фасад QUIC
@@ -915,6 +964,22 @@ class H3WsHarness {
 			// Будим цикл событий сервера для возврата из start
 			this->_server->stop();
 		}
+	private:
+		/**
+		 * @brief Метод обработки триггера сторожевого таймаута
+		 *
+		 * @param eid  идентификатор события уведомителя
+		 * @param size размер принятого сигнала
+		 *
+		 */
+		void watchdog([[maybe_unused]] const event::id_t eid, [[maybe_unused]] const size_t size) noexcept {
+			// Помечаем прерывание прогона сторожевым таймаутом
+			this->_result.timedOut = true;
+			// Останавливаем событие клиента
+			this->_client->stop();
+			// Будим цикл событий сервера
+			this->_server->stop();
+		}
 	public:
 		/**
 		 * @brief Метод выполнения прогона поверх HTTP/3
@@ -963,6 +1028,10 @@ class H3WsHarness {
 			this->_client->on <void (const uint64_t, const std::string &, const bool)> ("stream", &H3WsHarness::clientStream, this, _1, _2, _3);
 			// Создаём клиентский парсер HTTP/3
 			this->setupParser();
+				// Создаём событие уведомителя сторожевого таймаута
+				this->_watchdog = this->_notifier.create();
+				// Регистрируем отклик триггера уведомителя
+				this->_notifier.on <void (const event::id_t, const size_t)> ("trigger", &H3WsHarness::watchdog, this, _1, _2);
 			// Обещание завершения работы фонового потока цикла событий
 			std::promise <void> finished;
 			// Ожидание завершения работы фонового потока цикла событий
@@ -976,14 +1045,12 @@ class H3WsHarness {
 			});
 			// Ожидаем завершения обмена в пределах сторожевого таймаута
 			if(waiter.wait_for(std::chrono::milliseconds(timeout)) == std::future_status::timeout){
-				// Помечаем прерывание прогона сторожевым таймаутом
-				this->_result.timedOut = true;
-				// Останавливаем событие клиента
-				this->_client->stop();
-				// Будим цикл событий сервера
-				this->_server->stop();
+				// Октет сигнала сторожевого таймаута
+				const uint8_t signal = 1;
+				// Передаём остановку в поток цикла через уведомитель
+				this->_notifier.trigger(this->_watchdog, &signal, sizeof(signal));
 				// Ожидаем завершения фонового потока
-				waiter.wait_for(std::chrono::seconds(2));
+				waiter.wait_for(std::chrono::seconds(5));
 			}
 			// Дожидаемся завершения фонового потока
 			if(worker.joinable())
@@ -999,7 +1066,7 @@ class H3WsHarness {
 		 * @param port     порт прослушивания сервера
 		 *
 		 */
-		explicit H3WsHarness(QuicSecurity * security, const uint16_t port, const bool push = false) noexcept : _server(), _client(), _parser(), _codec(), _ctx(), _stream(0), _frameSent(false), _push(push), _expect(push ? std::string(1048576, 'A') : std::string()), _rx(), _result(), _security(security), _port(port) {}
+		explicit H3WsHarness(QuicSecurity * security, const uint16_t port, const bool push = false) noexcept : _notifier(), _watchdog(0), _server(), _client(), _parser(), _codec(), _ctx(), _stream(0), _frameSent(false), _push(push), _expect(push ? std::string(1048576, 'A') : std::string()), _rx(), _result(), _security(security), _port(port) {}
 };
 
 /**
@@ -1073,6 +1140,10 @@ namespace {
 	 */
 	class SctpHarness {
 		private:
+			// Уведомитель сторожевого таймаута
+			unit::notifier_t _notifier;
+			// Идентификатор события уведомителя сторожевого таймаута
+			event::id_t _watchdog;
 			// Серверный фасад WebSocket
 			server::websocket_t _server;
 			// Демонстрационный клиент
@@ -1085,6 +1156,8 @@ namespace {
 			std::string _rx;
 			// Признак принятого эха сообщения
 			bool _echoed;
+			// Признак прерывания прогона сторожевым таймаутом
+			bool _timedOut;
 		private:
 			/**
 			 * @brief Метод обработки изменения статуса сервера
@@ -1165,6 +1238,22 @@ namespace {
 					}
 				}
 			}
+		private:
+			/**
+			 * @brief Метод обработки триггера сторожевого таймаута
+			 *
+			 * @param eid  идентификатор события уведомителя
+			 * @param size размер принятого сигнала
+			 *
+			 */
+			void watchdog([[maybe_unused]] const event::id_t eid, [[maybe_unused]] const size_t size) noexcept {
+				// Помечаем прерывание прогона сторожевым таймаутом
+				this->_timedOut = true;
+				// Останавливаем событие клиента
+				this->_client.stop();
+				// Будим цикл событий сервера
+				this->_server.stop();
+			}
 		public:
 			/**
 			 * @brief Метод выполнения прогона поверх SCTP
@@ -1203,6 +1292,10 @@ namespace {
 				this->_client.on <void (const bool)> ("connect", &SctpHarness::clientConnect, this, _1);
 				// Регистрируем коллбэк принятых клиентом данных
 				this->_client.on <void (const uint8_t *, const size_t)> ("read", &SctpHarness::clientRead, this, _1, _2);
+					// Создаём событие уведомителя сторожевого таймаута
+					this->_watchdog = this->_notifier.create();
+					// Регистрируем отклик триггера уведомителя
+					this->_notifier.on <void (const event::id_t, const size_t)> ("trigger", &SctpHarness::watchdog, this, _1, _2);
 				// Обещание завершения работы фонового потока цикла событий
 				std::promise <void> finished;
 				// Ожидание завершения работы фонового потока цикла событий
@@ -1216,14 +1309,12 @@ namespace {
 				});
 				// Ожидаем завершения обмена в пределах сторожевого таймаута
 				if(waiter.wait_for(std::chrono::milliseconds(timeout)) == std::future_status::timeout){
-					// Помечаем прерывание прогона сторожевым таймаутом
-					result.timedOut = true;
-					// Останавливаем событие клиента
-					this->_client.stop();
-					// Будим цикл событий сервера
-					this->_server.stop();
+					// Октет сигнала сторожевого таймаута
+					const uint8_t signal = 1;
+					// Передаём остановку в поток цикла через уведомитель
+					this->_notifier.trigger(this->_watchdog, &signal, sizeof(signal));
 					// Ожидаем завершения фонового потока
-					waiter.wait_for(std::chrono::seconds(2));
+					waiter.wait_for(std::chrono::seconds(5));
 				}
 				// Дожидаемся завершения фонового потока
 				if(worker.joinable())
@@ -1231,6 +1322,8 @@ namespace {
 					worker.join();
 				// Признак переключения протокола для SCTP не применяется
 				result.upgraded = true;
+				// Передаём признак прерывания сторожевым таймаутом
+				result.timedOut = this->_timedOut;
 				// Передаём признак принятого эха
 				result.echoed = this->_echoed;
 				// Выводим итоги прогона
@@ -1240,7 +1333,7 @@ namespace {
 			 * @brief Конструктор
 			 *
 			 */
-			explicit SctpHarness() noexcept : _server(), _client(), _codec(), _ctx(), _rx(), _echoed(false) {}
+			explicit SctpHarness() noexcept : _notifier(), _watchdog(0), _server(), _client(), _codec(), _ctx(), _rx(), _echoed(false), _timedOut(false) {}
 	};
 };
 
@@ -1289,6 +1382,10 @@ namespace {
 	 */
 	class ClientFacadeHarness {
 		private:
+			// Уведомитель сторожевого таймаута
+			unit::notifier_t _notifier;
+			// Идентификатор события уведомителя сторожевого таймаута
+			event::id_t _watchdog;
 			// Серверный фасад WebSocket
 			std::unique_ptr <server::websocket_t> _server;
 			// Клиентский фасад WebSocket
@@ -1440,6 +1537,22 @@ namespace {
 				// Будим цикл событий сервера для возврата из start
 				this->_server->stop();
 			}
+		private:
+			/**
+			 * @brief Метод обработки триггера сторожевого таймаута
+			 *
+			 * @param eid  идентификатор события уведомителя
+			 * @param size размер принятого сигнала
+			 *
+			 */
+			void watchdog([[maybe_unused]] const event::id_t eid, [[maybe_unused]] const size_t size) noexcept {
+				// Помечаем прерывание прогона сторожевым таймаутом
+				this->_result.timedOut = true;
+				// Останавливаем событие клиента
+				this->_client->stop();
+				// Будим цикл событий сервера
+				this->_server->stop();
+			}
 		public:
 			/**
 			 * @brief Метод выполнения прогона
@@ -1536,6 +1649,10 @@ namespace {
 				this->_client->on <void (const uint16_t)> ("error", &ClientFacadeHarness::clientError, this, _1);
 				// Регистрируем коллбэк принятого клиентским фасадом сообщения
 				this->_client->on <void (const uint64_t, const uint8_t *, const size_t, const bool)> ("message", &ClientFacadeHarness::clientMessage, this, _1, _2, _3, _4);
+					// Создаём событие уведомителя сторожевого таймаута
+					this->_watchdog = this->_notifier.create();
+					// Регистрируем отклик триггера уведомителя
+					this->_notifier.on <void (const event::id_t, const size_t)> ("trigger", &ClientFacadeHarness::watchdog, this, _1, _2);
 				// Обещание завершения работы фонового потока цикла событий
 				std::promise <void> finished;
 				// Ожидание завершения работы фонового потока цикла событий
@@ -1549,14 +1666,12 @@ namespace {
 				});
 				// Ожидаем завершения обмена в пределах сторожевого таймаута
 				if(waiter.wait_for(std::chrono::milliseconds(timeout)) == std::future_status::timeout){
-					// Помечаем прерывание прогона сторожевым таймаутом
-					this->_result.timedOut = true;
-					// Останавливаем событие клиента
-					this->_client->stop();
-					// Будим цикл событий сервера
-					this->_server->stop();
+					// Октет сигнала сторожевого таймаута
+					const uint8_t signal = 1;
+					// Передаём остановку в поток цикла через уведомитель
+					this->_notifier.trigger(this->_watchdog, &signal, sizeof(signal));
 					// Ожидаем завершения фонового потока
-					waiter.wait_for(std::chrono::seconds(2));
+					waiter.wait_for(std::chrono::seconds(5));
 				}
 				// Дожидаемся завершения фонового потока
 				if(worker.joinable())
@@ -1599,7 +1714,7 @@ namespace {
 			 * @brief Конструктор
 			 *
 			 */
-			explicit ClientFacadeHarness(const event::type_t type = event::type_t::STREAM, const event::protocol_t protocol = event::protocol_t::TCP, const proto::http::version_t version = proto::http::version_t::HTTP1_1, QuicSecurity * security = nullptr, const proto::http::auth_t::type_t scheme = proto::http::auth_t::type_t::NONE, const proto::http::auth_t::hash_t hash = proto::http::auth_t::hash_t::SHA256, const bool multi = false, const bool permessage = false) noexcept : _server(), _client(), _security(security), _port(0), _result(), _type(type), _protocol(protocol), _version(version), _scheme(scheme), _hash(hash), _multi(multi), _permessage(permessage), _origin(), _origins(), _attempts(1) {}
+			explicit ClientFacadeHarness(const event::type_t type = event::type_t::STREAM, const event::protocol_t protocol = event::protocol_t::TCP, const proto::http::version_t version = proto::http::version_t::HTTP1_1, QuicSecurity * security = nullptr, const proto::http::auth_t::type_t scheme = proto::http::auth_t::type_t::NONE, const proto::http::auth_t::hash_t hash = proto::http::auth_t::hash_t::SHA256, const bool multi = false, const bool permessage = false) noexcept : _notifier(), _watchdog(0), _server(), _client(), _security(security), _port(0), _result(), _type(type), _protocol(protocol), _version(version), _scheme(scheme), _hash(hash), _multi(multi), _permessage(permessage), _origin(), _origins(), _attempts(1) {}
 
 	};
 };
@@ -2296,6 +2411,10 @@ namespace {
 	 */
 	class ClientFacadeProxyHarness {
 		private:
+			// Уведомитель сторожевого таймаута
+			unit::notifier_t _notifier;
+			// Идентификатор события уведомителя сторожевого таймаута
+			event::id_t _watchdog;
 			// Итоги прогона
 			result_t _result;
 			// Признак полученного отказа клиентского фасада
@@ -2453,6 +2572,20 @@ namespace {
 			void clientRefused([[maybe_unused]] const uint16_t code) noexcept {
 				// Помечаем получение отказа клиентского фасада
 				this->_refused = true;
+			}
+		private:
+			/**
+			 * @brief Метод обработки триггера сторожевого таймаута
+			 *
+			 * @param eid  идентификатор события уведомителя
+			 * @param size размер принятого сигнала
+			 *
+			 */
+			void watchdog([[maybe_unused]] const event::id_t eid, [[maybe_unused]] const size_t size) noexcept {
+				// Помечаем прерывание прогона сторожевым таймаутом
+				this->_result.timedOut = true;
+				// Останавливаем все стороны обмена
+				this->finish();
 			}
 		public:
 			/**
@@ -2645,6 +2778,10 @@ namespace {
 				this->_client->on <void (const uint16_t)> ("error", &ClientFacadeProxyHarness::clientError, this, _1);
 				// Регистрируем коллбэк принятого клиентским фасадом сообщения
 				this->_client->on <void (const uint64_t, const uint8_t *, const size_t, const bool)> ("message", &ClientFacadeProxyHarness::clientMessage, this, _1, _2, _3, _4);
+					// Создаём событие уведомителя сторожевого таймаута
+					this->_watchdog = this->_notifier.create();
+					// Регистрируем отклик триггера уведомителя
+					this->_notifier.on <void (const event::id_t, const size_t)> ("trigger", &ClientFacadeProxyHarness::watchdog, this, _1, _2);
 				// Обещание завершения работы фонового потока цикла событий
 				std::promise <void> finished;
 				// Ожидание завершения работы фонового потока цикла событий
@@ -2658,10 +2795,12 @@ namespace {
 				});
 				// Ожидаем завершения обмена в пределах сторожевого таймаута
 				if(waiter.wait_for(std::chrono::milliseconds(timeout)) == std::future_status::timeout){
-					// Помечаем прерывание прогона сторожевым таймаутом
-					this->_result.timedOut = true;
-					// Останавливаем все стороны обмена
-					this->finish();
+					// Октет сигнала сторожевого таймаута
+					const uint8_t signal = 1;
+					// Передаём остановку в поток цикла через уведомитель
+					this->_notifier.trigger(this->_watchdog, &signal, sizeof(signal));
+					// Ожидаем завершения фонового потока
+					waiter.wait_for(std::chrono::seconds(5));
 				}
 				// Дожидаемся завершения фонового потока
 				if(worker.joinable())
@@ -2774,7 +2913,7 @@ namespace {
 			 * @brief Конструктор
 			 *
 			 */
-			explicit ClientFacadeProxyHarness() noexcept : _result(), _refused(false), _socks5(false), _closing(false), _wrongAuth(false), _originPort(pickTestPort(24700)), _proxyPort(pickTestPort(24800)), _scheme(proto::http::auth_t::type_t::NONE), _hash(proto::http::auth_t::hash_t::MD5), _dns(event::family_t::IPV4), _origin(), _proxy(), _socks(), _client() {}
+			explicit ClientFacadeProxyHarness() noexcept : _notifier(), _watchdog(0), _result(), _refused(false), _socks5(false), _closing(false), _wrongAuth(false), _originPort(pickTestPort(24700)), _proxyPort(pickTestPort(24800)), _scheme(proto::http::auth_t::type_t::NONE), _hash(proto::http::auth_t::hash_t::MD5), _dns(event::family_t::IPV4), _origin(), _proxy(), _socks(), _client() {}
 	};
 };
 
@@ -3092,6 +3231,10 @@ namespace {
 	 */
 	class ClientFacadeFragmentHarness {
 		private:
+			// Уведомитель сторожевого таймаута
+			unit::notifier_t _notifier;
+			// Идентификатор события уведомителя сторожевого таймаута
+			event::id_t _watchdog;
 			// Серверный фасад WebSocket
 			std::unique_ptr <server::websocket_t> _server;
 			// Клиентский фасад WebSocket с открытым приёмом октетов
@@ -3105,6 +3248,34 @@ namespace {
 			// Список принятых клиентом сообщений
 			std::vector <std::string> _received;
 		private:
+			/**
+			 * @brief Метод формирования транспортных параметров QUIC
+			 *
+			 * @return транспортные параметры соединения
+			 *
+			 */
+			awh::proto::quic::params::params_t makeParams() const noexcept {
+				// Локальные транспортные параметры соединения
+				awh::proto::quic::params::params_t params;
+				// Устанавливаем таймаут простоя соединения
+				params.maxIdleTimeout = 30000;
+				// Устанавливаем лимит данных соединения
+				params.initialMaxData = 1048576;
+				// Устанавливаем лимит данных локальных двунаправленных потоков
+				params.initialMaxStreamDataBidiLocal = 262144;
+				// Устанавливаем лимит данных удалённых двунаправленных потоков
+				params.initialMaxStreamDataBidiRemote = 262144;
+				// Устанавливаем лимит данных однонаправленных потоков
+				params.initialMaxStreamDataUni = 262144;
+				// Устанавливаем лимит числа двунаправленных потоков
+				params.initialMaxStreamsBidi = 100;
+				// Устанавливаем лимит числа однонаправленных потоков
+				params.initialMaxStreamsUni = 100;
+				// Устанавливаем предельный размер датаграммы приложения
+				params.maxDatagramFrameSize = 1200;
+				// Выводим сформированные параметры
+				return params;
+			}
 			/**
 			 * @brief Метод завершения обмена
 			 *
@@ -3221,6 +3392,22 @@ namespace {
 				// Завершаем обмен
 				this->finish();
 			}
+		private:
+			/**
+			 * @brief Метод обработки триггера сторожевого таймаута
+			 *
+			 * @param eid  идентификатор события уведомителя
+			 * @param size размер принятого сигнала
+			 *
+			 */
+			void watchdog([[maybe_unused]] const event::id_t eid, [[maybe_unused]] const size_t size) noexcept {
+				// Помечаем прерывание прогона сторожевым таймаутом
+				this->_result.timedOut = true;
+				// Останавливаем событие клиента
+				this->_client->stop();
+				// Будим цикл событий сервера
+				this->_server->stop();
+			}
 		public:
 			/**
 			 * @brief Метод выполнения прогона
@@ -3260,6 +3447,10 @@ namespace {
 				this->_client->on <void (const uint16_t)> ("error", &ClientFacadeFragmentHarness::clientError, this, _1);
 				// Регистрируем коллбэк принятого клиентским фасадом сообщения
 				this->_client->on <void (const uint64_t, const uint8_t *, const size_t, const bool)> ("message", &ClientFacadeFragmentHarness::clientMessage, this, _1, _2, _3, _4);
+					// Создаём событие уведомителя сторожевого таймаута
+					this->_watchdog = this->_notifier.create();
+					// Регистрируем отклик триггера уведомителя
+					this->_notifier.on <void (const event::id_t, const size_t)> ("trigger", &ClientFacadeFragmentHarness::watchdog, this, _1, _2);
 				// Обещание завершения работы фонового потока цикла событий
 				std::promise <void> finished;
 				// Ожидание завершения работы фонового потока цикла событий
@@ -3273,14 +3464,12 @@ namespace {
 				});
 				// Ожидаем завершения обмена в пределах сторожевого таймаута
 				if(waiter.wait_for(std::chrono::milliseconds(timeout)) == std::future_status::timeout){
-					// Помечаем прерывание прогона сторожевым таймаутом
-					this->_result.timedOut = true;
-					// Останавливаем событие клиента
-					this->_client->stop();
-					// Будим цикл событий сервера
-					this->_server->stop();
+					// Октет сигнала сторожевого таймаута
+					const uint8_t signal = 1;
+					// Передаём остановку в поток цикла через уведомитель
+					this->_notifier.trigger(this->_watchdog, &signal, sizeof(signal));
 					// Ожидаем завершения фонового потока
-					waiter.wait_for(std::chrono::seconds(2));
+					waiter.wait_for(std::chrono::seconds(5));
 				}
 				// Дожидаемся завершения фонового потока
 				if(worker.joinable())
@@ -3303,7 +3492,7 @@ namespace {
 			 * @brief Конструктор
 			 *
 			 */
-			explicit ClientFacadeFragmentHarness() noexcept : _server(), _client(), _port(0), _result(), _broken(false), _received() {}
+			explicit ClientFacadeFragmentHarness() noexcept : _notifier(), _watchdog(0), _server(), _client(), _port(0), _result(), _broken(false), _received() {}
 	};
 };
 
@@ -3340,6 +3529,10 @@ namespace {
 	 */
 	class ClientFacadeDeflateHarness {
 		private:
+			// Уведомитель сторожевого таймаута
+			unit::notifier_t _notifier;
+			// Идентификатор события уведомителя сторожевого таймаута
+			event::id_t _watchdog;
 			// Серверный фасад WebSocket
 			std::unique_ptr <server::websocket_t> _server;
 			// Клиентский фасад WebSocket
@@ -3459,6 +3652,22 @@ namespace {
 				// Завершаем обмен
 				this->finish();
 			}
+		private:
+			/**
+			 * @brief Метод обработки триггера сторожевого таймаута
+			 *
+			 * @param eid  идентификатор события уведомителя
+			 * @param size размер принятого сигнала
+			 *
+			 */
+			void watchdog([[maybe_unused]] const event::id_t eid, [[maybe_unused]] const size_t size) noexcept {
+				// Помечаем прерывание прогона сторожевым таймаутом
+				this->_result.timedOut = true;
+				// Останавливаем событие клиента
+				this->_client->stop();
+				// Будим цикл событий сервера
+				this->_server->stop();
+			}
 		public:
 			/**
 			 * @brief Метод выполнения прогона
@@ -3512,6 +3721,10 @@ namespace {
 				this->_client->on <void (const uint16_t)> ("error", &ClientFacadeDeflateHarness::clientError, this, _1);
 				// Регистрируем коллбэк принятого клиентским фасадом сообщения
 				this->_client->on <void (const uint64_t, const uint8_t *, const size_t, const bool)> ("message", &ClientFacadeDeflateHarness::clientMessage, this, _1, _2, _3, _4);
+					// Создаём событие уведомителя сторожевого таймаута
+					this->_watchdog = this->_notifier.create();
+					// Регистрируем отклик триггера уведомителя
+					this->_notifier.on <void (const event::id_t, const size_t)> ("trigger", &ClientFacadeDeflateHarness::watchdog, this, _1, _2);
 				// Обещание завершения работы фонового потока цикла событий
 				std::promise <void> finished;
 				// Ожидание завершения работы фонового потока цикла событий
@@ -3525,14 +3738,12 @@ namespace {
 				});
 				// Ожидаем завершения обмена в пределах сторожевого таймаута
 				if(waiter.wait_for(std::chrono::milliseconds(timeout)) == std::future_status::timeout){
-					// Помечаем прерывание прогона сторожевым таймаутом
-					this->_result.timedOut = true;
-					// Останавливаем событие клиента
-					this->_client->stop();
-					// Будим цикл событий сервера
-					this->_server->stop();
+					// Октет сигнала сторожевого таймаута
+					const uint8_t signal = 1;
+					// Передаём остановку в поток цикла через уведомитель
+					this->_notifier.trigger(this->_watchdog, &signal, sizeof(signal));
 					// Ожидаем завершения фонового потока
-					waiter.wait_for(std::chrono::seconds(2));
+					waiter.wait_for(std::chrono::seconds(5));
 				}
 				// Дожидаемся завершения фонового потока
 				if(worker.joinable())
@@ -3555,7 +3766,7 @@ namespace {
 			 * @brief Конструктор
 			 *
 			 */
-			explicit ClientFacadeDeflateHarness() noexcept : _server(), _client(), _port(0), _result(), _broken(false), _burst(false), _received(0), _expected() {
+			explicit ClientFacadeDeflateHarness() noexcept : _notifier(), _watchdog(0), _server(), _client(), _port(0), _result(), _broken(false), _burst(false), _received(0), _expected() {
 				// Первое сообщение: крупная несжимаемая двоичная нагрузка
 				std::string big(262144, 'A');
 				// Состояние генератора псевдослучайных октетов
@@ -3621,6 +3832,10 @@ namespace {
 	 */
 	class ClientFacadeLargeHarness {
 		private:
+			// Уведомитель сторожевого таймаута
+			unit::notifier_t _notifier;
+			// Идентификатор события уведомителя сторожевого таймаута
+			event::id_t _watchdog;
 			// Серверный фасад WebSocket
 			std::unique_ptr <server::websocket_t> _server;
 			// Клиентский фасад WebSocket
@@ -3641,7 +3856,37 @@ namespace {
 			proto::http::version_t _version;
 			// Полезная нагрузка крупного сообщения
 			std::string _big;
+			// Тестовое окружение транспортной безопасности QUIC
+			QuicSecurity * _security;
 		private:
+			/**
+			 * @brief Метод формирования транспортных параметров QUIC
+			 *
+			 * @return транспортные параметры соединения
+			 *
+			 */
+			awh::proto::quic::params::params_t makeParams() const noexcept {
+				// Локальные транспортные параметры соединения
+				awh::proto::quic::params::params_t params;
+				// Устанавливаем таймаут простоя соединения
+				params.maxIdleTimeout = 30000;
+				// Устанавливаем лимит данных соединения
+				params.initialMaxData = 1048576;
+				// Устанавливаем лимит данных локальных двунаправленных потоков
+				params.initialMaxStreamDataBidiLocal = 262144;
+				// Устанавливаем лимит данных удалённых двунаправленных потоков
+				params.initialMaxStreamDataBidiRemote = 262144;
+				// Устанавливаем лимит данных однонаправленных потоков
+				params.initialMaxStreamDataUni = 262144;
+				// Устанавливаем лимит числа двунаправленных потоков
+				params.initialMaxStreamsBidi = 100;
+				// Устанавливаем лимит числа однонаправленных потоков
+				params.initialMaxStreamsUni = 100;
+				// Устанавливаем предельный размер датаграммы приложения
+				params.maxDatagramFrameSize = 1200;
+				// Выводим сформированные параметры
+				return params;
+			}
 			/**
 			 * @brief Метод завершения обмена
 			 *
@@ -3748,6 +3993,22 @@ namespace {
 				// Завершаем обмен
 				this->finish();
 			}
+		private:
+			/**
+			 * @brief Метод обработки триггера сторожевого таймаута
+			 *
+			 * @param eid  идентификатор события уведомителя
+			 * @param size размер принятого сигнала
+			 *
+			 */
+			void watchdog([[maybe_unused]] const event::id_t eid, [[maybe_unused]] const size_t size) noexcept {
+				// Помечаем прерывание прогона сторожевым таймаутом
+				this->_result.timedOut = true;
+				// Останавливаем событие клиента
+				this->_client->stop();
+				// Будим цикл событий сервера
+				this->_server->stop();
+			}
 		public:
 			/**
 			 * @brief Метод выполнения прогона
@@ -3759,10 +4020,23 @@ namespace {
 			result_t execute(const uint32_t timeout) noexcept {
 				// Выбираем свободный порт прослушивания
 				this->_port = pickTestPort((this->_protocol == event::protocol_t::SCTP) ? 24970 : 24960);
-				// Создаём серверный фасад поверх потокового транспорта
-				this->_server = std::make_unique <server::websocket_t> ();
-				// Создаём клиентский фасад поверх потока
-				this->_client = std::make_unique <client::websocket_t> ();
+				// Если транспорт QUIC — фасады создаются на контекстах безопасности TLS
+				if((this->_protocol == event::protocol_t::QUIC) && (this->_security != nullptr)){
+					// Создаём серверный фасад на серверном контексте безопасности
+					this->_server = std::make_unique <server::websocket_t> (this->_security->context(awh::proto::quic::endpoint_t::SERVER));
+					// Создаём клиентский фасад на клиентском контексте безопасности
+					this->_client = std::make_unique <client::websocket_t> (awh::tls::coder::transport(this->_security->context(awh::proto::quic::endpoint_t::CLIENT)));
+					// Устанавливаем транспортные параметры соединений QUIC серверу
+					this->_server->params(this->makeParams());
+					// Устанавливаем транспортные параметры соединения QUIC клиенту
+					this->_client->params(this->makeParams());
+				// Иначе фасады создаются без контекста безопасности
+				} else {
+					// Создаём серверный фасад поверх потокового транспорта
+					this->_server = std::make_unique <server::websocket_t> ();
+					// Создаём клиентский фасад поверх потока
+					this->_client = std::make_unique <client::websocket_t> ();
+				}
 				// Устанавливаем версию HTTP транспорта серверного фасада
 				this->_server->version(this->_version);
 				// Устанавливаем версию HTTP транспорта клиентского фасада
@@ -3793,6 +4067,10 @@ namespace {
 				this->_client->on <void (const uint16_t)> ("error", &ClientFacadeLargeHarness::clientError, this, _1);
 				// Регистрируем коллбэк принятого клиентским фасадом сообщения
 				this->_client->on <void (const uint64_t, const uint8_t *, const size_t, const bool)> ("message", &ClientFacadeLargeHarness::clientMessage, this, _1, _2, _3, _4);
+					// Создаём событие уведомителя сторожевого таймаута
+					this->_watchdog = this->_notifier.create();
+					// Регистрируем отклик триггера уведомителя
+					this->_notifier.on <void (const event::id_t, const size_t)> ("trigger", &ClientFacadeLargeHarness::watchdog, this, _1, _2);
 				// Обещание завершения работы фонового потока цикла событий
 				std::promise <void> finished;
 				// Ожидание завершения работы фонового потока цикла событий
@@ -3806,14 +4084,12 @@ namespace {
 				});
 				// Ожидаем завершения обмена в пределах сторожевого таймаута
 				if(waiter.wait_for(std::chrono::milliseconds(timeout)) == std::future_status::timeout){
-					// Помечаем прерывание прогона сторожевым таймаутом
-					this->_result.timedOut = true;
-					// Останавливаем событие клиента
-					this->_client->stop();
-					// Будим цикл событий сервера
-					this->_server->stop();
+					// Октет сигнала сторожевого таймаута
+					const uint8_t signal = 1;
+					// Передаём остановку в поток цикла через уведомитель
+					this->_notifier.trigger(this->_watchdog, &signal, sizeof(signal));
 					// Ожидаем завершения фонового потока
-					waiter.wait_for(std::chrono::seconds(2));
+					waiter.wait_for(std::chrono::seconds(5));
 				}
 				// Дожидаемся завершения фонового потока
 				if(worker.joinable())
@@ -3840,7 +4116,7 @@ namespace {
 			 * @param version  версия HTTP транспорта прогона
 			 *
 			 */
-			explicit ClientFacadeLargeHarness(const event::type_t type = event::type_t::STREAM, const event::protocol_t protocol = event::protocol_t::TCP, const proto::http::version_t version = proto::http::version_t::HTTP1_1) noexcept : _server(), _client(), _port(0), _result(), _broken(false), _answered(false), _type(type), _protocol(protocol), _version(version), _big(524288, 'B') {}
+			explicit ClientFacadeLargeHarness(const event::type_t type = event::type_t::STREAM, const event::protocol_t protocol = event::protocol_t::TCP, const proto::http::version_t version = proto::http::version_t::HTTP1_1, QuicSecurity * security = nullptr) noexcept : _notifier(), _watchdog(0), _server(), _client(), _port(0), _result(), _broken(false), _answered(false), _type(type), _protocol(protocol), _version(version), _big(524288, 'B'), _security(security) {}
 	};
 };
 
@@ -3893,6 +4169,50 @@ TEST_F(WebsocketFacadeTest, ClientFacadeLargeMessageH2){
 TEST_F(WebsocketFacadeTest, ClientFacadeLargeMessageSctpH2){
 	// Создаём интеграционное окружение крупных сообщений поверх HTTP/2 на SCTP SOCK_STREAM
 	ClientFacadeLargeHarness harness(event::type_t::STREAM, event::protocol_t::SCTP, proto::http::version_t::HTTP2);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(20000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что клиентский фасад открыл сессию расширенным CONNECT
+	ASSERT_TRUE(result.upgraded);
+	// Проверяем что крупное сообщение доставлено в обе стороны
+	ASSERT_TRUE(result.echoed);
+	// Проверяем что нарушений содержимого принятых сообщений нет
+	ASSERT_FALSE(harness.broken());
+}
+
+#endif
+
+/**
+ * @brief Метод проверки доставки крупных сообщений WebSocket поверх HTTP/3 на QUIC
+ *
+ */
+TEST_F(WebsocketH3Fixture, ClientFacadeLargeMessageQuic){
+	// Создаём интеграционное окружение крупных сообщений поверх HTTP/3 на QUIC
+	ClientFacadeLargeHarness harness(event::type_t::DATAGRAM, event::protocol_t::QUIC, proto::http::version_t::HTTP3, this->_security.get());
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(20000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что клиентский фасад открыл сессию расширенным CONNECT
+	ASSERT_TRUE(result.upgraded);
+	// Проверяем что крупное сообщение доставлено в обе стороны
+	ASSERT_TRUE(result.echoed);
+	// Проверяем что нарушений содержимого принятых сообщений нет
+	ASSERT_FALSE(harness.broken());
+}
+
+/**
+ * Для операционных систем с поддержкой SCTP: Linux, FreeBSD, Solaris и illumos
+ */
+#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+/**
+ * @brief Метод проверки доставки крупных сообщений WebSocket поверх HTTP/3 на SCTP SOCK_SEQPACKET
+ *
+ */
+TEST_F(WebsocketFacadeTest, ClientFacadeLargeMessageSctpH3){
+	// Создаём интеграционное окружение крупных сообщений поверх HTTP/3 на SCTP SOCK_SEQPACKET
+	ClientFacadeLargeHarness harness(event::type_t::SEQPACKET, event::protocol_t::SCTP, proto::http::version_t::HTTP3);
 	// Запускаем обмен со сторожевым таймаутом
 	const result_t result = harness.execute(20000);
 	// Проверяем что прогон не прерван таймаутом

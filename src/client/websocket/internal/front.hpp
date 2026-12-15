@@ -476,6 +476,9 @@ namespace awh {
 		 */
 		typedef class websocket_t::Http3 : public front_t {
 			private:
+				// Признак текущей досылки по освобождению очереди
+				bool _draining;
+			private:
 				// Следующий идентификатор однонаправленного потока клиента
 				uint64_t _uni;
 				// Идентификатор потока QUIC запроса расширенного CONNECT
@@ -584,6 +587,13 @@ namespace awh {
 				 */
 				bool start() noexcept override;
 			public:
+				/**
+				 * @brief Метод обработки освобождения очереди отправки соединения
+				 *
+				 * @param room объём освободившейся очереди отправки
+				 *
+				 */
+				void available(const size_t room) noexcept override;
 				/**
 				 * @brief Метод обработки готовности потока к отправке
 				 *

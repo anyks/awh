@@ -407,17 +407,6 @@ bool awh::server::Websocket::Http2::header(const uint32_t sid, const string_view
 	return result;
 }
 /**
- * @brief Метод завершения сессии после принятого кадра закрытия
- *
- * @param sid  идентификатор потока
- * @param code код закрытия соединения
- *
- */
-void awh::server::Websocket::Http2::drop(const uint64_t sid, const uint64_t code) noexcept {
-	// Завершаем поток ответным кадром закрытия и признаком конца DATA
-	this->close(sid, code, "");
-}
-/**
  * @brief Метод обработки получения данных соединения
  *
  * @param buffer буфер входящих данных
@@ -493,6 +482,17 @@ void awh::server::Websocket::Http2::writable(const uint64_t sid, [[maybe_unused]
 			log::print("%s", log::flag_t::CRITICAL, error.what());
 		#endif
 	}
+}
+/**
+ * @brief Метод завершения сессии после принятого кадра закрытия
+ *
+ * @param sid  идентификатор потока
+ * @param code код закрытия соединения
+ *
+ */
+void awh::server::Websocket::Http2::drop(const uint64_t sid, const uint64_t code) noexcept {
+	// Завершаем поток ответным кадром закрытия и признаком конца DATA
+	this->close(sid, code, "");
 }
 /**
  * @brief Метод закрытия сессии кадром закрытия

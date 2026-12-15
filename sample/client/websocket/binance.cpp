@@ -44,6 +44,7 @@
 #include <sys/fmk.hpp>
 #include <sys/log.hpp>
 #include <unit/dns.hpp>
+#include <unit/notifier.hpp>
 #include <args/args.hpp>
 #include <client/websocket.hpp>
 #include <cryptography/tls/coder.hpp>
@@ -72,6 +73,11 @@ typedef class Demo {
 		// Число принятых сообщений
 		size_t _received;
 	private:
+		// Идентификатор события уведомителя сторожевого таймаута
+		event::id_t _watchdog;
+		// Уведомитель сторожевого таймаута
+		unit::notifier_t _notifier;
+	private:
 		// Список потоков подписки aggTrade
 		vector <string> _streams;
 	private:
@@ -79,6 +85,15 @@ typedef class Demo {
 		unique_ptr <unit::dns_t> _dns;
 		// Клиентский фасад WebSocket
 		unique_ptr <client::websocket_t> _client;
+	private:
+		/**
+		 * @brief Метод обработки триггера сторожевого таймаута
+		 *
+		 */
+		void watchdog(const event::id_t, const size_t) noexcept {
+			// Останавливаем клиентское событие в потоке цикла
+			this->_client->stop();
+		}
 	private:
 		/**
 		 * @brief Метод обработки открытия сессии клиентским фасадом
@@ -250,6 +265,10 @@ typedef class Demo {
 				this->_client->on <void (const uint64_t, const uint8_t *, const size_t, const bool)> ("message", &Demo::clientMessage, this, _1, _2, _3, _4);
 				// Регистрируем коллбэк отказа резолвинга DNS клиентского фасада
 				this->_client->on <void (const unit::dns_t::id_t, const unit::dns_t::record_t, const string &)> ("failure_dns", &Demo::clientDnsFailure, this, _1, _2, _3);
+				// Создаём событие уведомителя сторожевого таймаута
+				this->_watchdog = this->_notifier.create();
+				// Регистрируем отклик триггера уведомителя
+				this->_notifier.on <void (const event::id_t, const size_t)> ("trigger", &Demo::watchdog, this, _1, _2);
 				// Обещание завершения работы фонового потока цикла событий
 				promise <void> finished;
 				// Ожидание завершения работы фонового потока цикла событий
@@ -265,10 +284,12 @@ typedef class Demo {
 				if(timeout > 0){
 					// Ожидаем завершения обмена в пределах сторожевого таймаута
 					if(waiter.wait_for(chrono::milliseconds(timeout)) == future_status::timeout){
-						// Останавливаем клиентское событие
-						this->_client->stop();
+						// Октет сигнала сторожевого таймаута
+						const uint8_t signal = 1;
+						// Передаём остановку в поток цикла через уведомитель
+						this->_notifier.trigger(this->_watchdog, &signal, sizeof(signal));
 						// Ожидаем завершения фонового потока
-						waiter.wait_for(chrono::seconds(2));
+						waiter.wait_for(chrono::seconds(5));
 					}
 				// Иначе обмен идёт до закрытия соединения
 				} else
@@ -307,7 +328,7 @@ typedef class Demo {
 		 * @brief Конструктор
 		 *
 		 */
-		explicit Demo() noexcept : _failed(false), _limit(0), _received(0) {}
+		explicit Demo() noexcept : _failed(false), _limit(0), _received(0), _watchdog(0) {}
 } demo_t;
 
 /**
