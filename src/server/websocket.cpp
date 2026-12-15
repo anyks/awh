@@ -575,6 +575,45 @@ void awh::server::Websocket::read(const event::id_t eid, const uint8_t * buffer,
 	}
 }
 /**
+ * @brief Метод обработки освобождения очереди отправки соединения
+ *
+ * @param eid    идентификатор события соединения
+ * @param status статус события соединения
+ * @param size   объём освободившейся очереди отправки
+ * @param ctx    промежуточный контекст отклика
+ *
+ */
+void awh::server::Websocket::available(const event::id_t eid, [[maybe_unused]] const event::status_t status, const size_t size, [[maybe_unused]] void * ctx) noexcept {
+	/**
+	 * Выполняем перехват ошибок
+	 */
+	try {
+		// Ищем протокольный фронт соединения по идентификатору
+		auto entry = this->_fronts.find(eid);
+		// Если фронт найден — досылаем очередь отправки сессии
+		if(entry != this->_fronts.end())
+			// Досылаем накопленные октеты сессии
+			entry->second->available(size);
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {eid, static_cast <uint16_t> (status), size, ctx}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+/**
  * @brief Метод обработки данных потока QUIC
  *
  * @param cid  идентификатор события соединения

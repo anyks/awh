@@ -653,6 +653,42 @@ void awh::client::Websocket::read([[maybe_unused]] const event::id_t cid, const 
 	}
 }
 /**
+ * @brief Метод обработки освобождения очереди отправки соединения
+ *
+ * @param cid    идентификатор события соединения
+ * @param status статус события соединения
+ * @param size   объём освободившейся очереди отправки
+ *
+ */
+void awh::client::Websocket::available([[maybe_unused]] const event::id_t cid, [[maybe_unused]] const event::status_t status, const size_t size) noexcept {
+	/**
+	 * Выполняем перехват ошибок
+	 */
+	try {
+		// Если протокольный фронт создан — досылаем очередь отправки сессии
+		if(this->_front != nullptr)
+			// Досылаем накопленные октеты сессии
+			this->_front->available(size);
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {cid, static_cast <uint16_t> (status), size}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+/**
  * @brief Метод обработки данных потока QUIC
  *
  * @param cid  идентификатор события соединения

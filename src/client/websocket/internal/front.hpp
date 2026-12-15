@@ -118,6 +118,14 @@ namespace awh {
 				static vector <uint8_t> closePayload(const uint64_t code, string_view reason) noexcept;
 			protected:
 				/**
+				 * @brief Метод досылки очереди отправки сессии
+				 *
+				 * @param sid  идентификатор потока
+				 * @param peer состояние сессии
+				 *
+				 */
+				void flush(const uint64_t sid, peer_t & peer) noexcept;
+				/**
 				 * @brief Метод разбора кадров WebSocket из октетов потока
 				 *
 				 * @param sid  идентификатор потока
@@ -145,6 +153,14 @@ namespace awh {
 				 *
 				 */
 				virtual bool start() noexcept;
+			public:
+				/**
+				 * @brief Метод обработки освобождения очереди отправки соединения
+				 *
+				 * @param room объём освободившейся очереди отправки
+				 *
+				 */
+				virtual void available(const size_t room) noexcept;
 			public:
 				/**
 				 * @brief Метод обработки получения данных соединения

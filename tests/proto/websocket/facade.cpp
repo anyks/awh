@@ -2037,6 +2037,40 @@ TEST_F(WebsocketFacadeTest, ClientFacadeOverSctpStream){
 	// Проверяем что клиентский фасад принял эхо сообщения
 	ASSERT_TRUE(result.echoed);
 }
+
+/**
+ * @brief Метод проверки сквозного обмена двух фасадов поверх HTTP/2 на SCTP SOCK_STREAM
+ *
+ */
+TEST_F(WebsocketFacadeTest, ClientFacadeOverSctpH2){
+	// Создаём окружение двух фасадов поверх HTTP/2 на SCTP SOCK_STREAM
+	ClientFacadeHarness harness(event::type_t::STREAM, event::protocol_t::SCTP, proto::http::version_t::HTTP2);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что клиентский фасад открыл сессию расширенным CONNECT
+	ASSERT_TRUE(result.upgraded);
+	// Проверяем что клиентский фасад принял эхо сообщения
+	ASSERT_TRUE(result.echoed);
+}
+
+/**
+ * @brief Метод проверки сквозного обмена двух фасадов поверх HTTP/3 на SCTP SOCK_SEQPACKET
+ *
+ */
+TEST_F(WebsocketFacadeTest, ClientFacadeOverSctpH3){
+	// Создаём окружение двух фасадов поверх HTTP/3 на SCTP SOCK_SEQPACKET
+	ClientFacadeHarness harness(event::type_t::SEQPACKET, event::protocol_t::SCTP, proto::http::version_t::HTTP3);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что клиентский фасад открыл сессию расширенным CONNECT
+	ASSERT_TRUE(result.upgraded);
+	// Проверяем что клиентский фасад принял эхо сообщения
+	ASSERT_TRUE(result.echoed);
+}
 #endif
 
 /**
@@ -3300,9 +3334,8 @@ namespace {
 	/**
 	 * @brief Класс интеграционного окружения permessage-deflate с переиспользованием контекста
 	 *
-	 * @details Сервер отправляет первое крупное несжимаемое двоичное сообщение и серию похожих
-	 *          текстовых сообщений потока сделок: при переиспользовании контекста кадры несут только
-	 *          изменения, а первый кадр заведомо пересекает границы чтения
+	 * @details Сервер отправляет первое несжимаемое двоичное сообщение и серию похожих текстовых
+	 *          сообщений потока сделок: при переиспользовании контекста кадры несут только изменения
 	 *
 	 */
 	class ClientFacadeDeflateHarness {
@@ -3573,3 +3606,302 @@ TEST_F(WebsocketFacadeTest, ClientFacadeDeflateTakeoverStream){
 	// Проверяем что нарушений содержимого принятых сообщений нет
 	ASSERT_FALSE(harness.broken());
 }
+
+/**
+ * @brief Внутренние средства интеграционного окружения крупных сообщений WebSocket
+ *
+ */
+namespace {
+	/**
+	 * @brief Класс интеграционного окружения крупных сообщений WebSocket (клиент ↔ сервер)
+	 *
+	 * @details Крупное сообщение заведомо больше октетов, которые транспорт принимает за одну
+	 *          отправку, поэтому фронты обязаны досылать остаток по готовности соединения
+	 *
+	 */
+	class ClientFacadeLargeHarness {
+		private:
+			// Серверный фасад WebSocket
+			std::unique_ptr <server::websocket_t> _server;
+			// Клиентский фасад WebSocket
+			std::unique_ptr <client::websocket_t> _client;
+			// Порт прослушивания сервера
+			uint16_t _port;
+			// Итоги прогона
+			result_t _result;
+			// Признак нарушения содержимого принятого сообщения
+			bool _broken;
+			// Признак отправленного сервером ответа
+			bool _answered;
+			// Тип сокета транспорта прогона
+			event::type_t _type;
+			// Протокол транспорта прогона
+			event::protocol_t _protocol;
+			// Версия HTTP транспорта прогона
+			proto::http::version_t _version;
+			// Полезная нагрузка крупного сообщения
+			std::string _big;
+		private:
+			/**
+			 * @brief Метод завершения обмена
+			 *
+			 */
+			void finish() noexcept {
+				// Останавливаем событие клиента
+				this->_client->stop();
+				// Будим цикл событий сервера для возврата из start
+				this->_server->stop();
+			}
+			/**
+			 * @brief Метод обработки изменения статуса сервера
+			 *
+			 * @param status статус состояния
+			 *
+			 */
+			void serverStatus(const event::status_t status) noexcept {
+				// Если сервер запущен
+				if(status == event::status_t::LAUNCHED){
+					// Начинаем прослушивание подключений
+					this->_server->listen(100);
+					// Поднимаем клиента в том же потоке цикла
+					this->_client->start();
+				}
+			}
+			/**
+			 * @brief Метод обработки принятого сервером сообщения
+			 *
+			 * @param cid  идентификатор события соединения
+			 * @param sid  идентификатор потока
+			 * @param data буфер данных сообщения
+			 * @param size размер буфера данных сообщения
+			 * @param text признак текстового сообщения
+			 *
+			 */
+			void serverMessage(const event::id_t cid, const uint64_t sid, const uint8_t * data, const size_t size, [[maybe_unused]] const bool text) noexcept {
+				// Собираем принятое сообщение
+				const std::string message(reinterpret_cast <const char *> (data), size);
+				// Сверяем размер и содержимое крупного сообщения клиента
+				if((message.size() != this->_big.size()) || (message != this->_big))
+					// Помечаем нарушение содержимого принятого сообщения
+					this->_broken = true;
+				// Если ответ уже отправлен — повторно его не отправляем
+				if(this->_answered)
+					// Завершаем обработку без повторной отправки ответа
+					return;
+				// Помечаем ответ отправленным
+				this->_answered = true;
+				// Если транспорт мультиплексированный — ответ отправляется потоку
+				if((this->_version == proto::http::version_t::HTTP2) || (this->_version == proto::http::version_t::HTTP3))
+					// Отправляем крупное сообщение потоку сессии
+					this->_server->sendMessage(cid, sid, reinterpret_cast <const uint8_t *> (this->_big.data()), this->_big.size(), false);
+				// Иначе ответ отправляется соединению
+				else
+					// Отправляем крупное сообщение соединению
+					this->_server->sendMessage(cid, reinterpret_cast <const uint8_t *> (this->_big.data()), this->_big.size(), false);
+			}
+			/**
+			 * @brief Метод обработки открытия сессии клиентским фасадом
+			 *
+			 * @param sid идентификатор потока
+			 *
+			 */
+			void clientOpen(const uint64_t sid) noexcept {
+				// Помечаем переключение протокола выполненным
+				this->_result.upgraded = true;
+				// Если транспорт мультиплексированный — сообщение отправляется потоку
+				if((this->_version == proto::http::version_t::HTTP2) || (this->_version == proto::http::version_t::HTTP3))
+					// Отправляем крупное сообщение потоку сессии
+					this->_client->sendMessage(sid, reinterpret_cast <const uint8_t *> (this->_big.data()), this->_big.size(), false);
+				// Иначе сообщение отправляется соединению
+				else
+					// Отправляем крупное сообщение соединению
+					this->_client->sendMessage(reinterpret_cast <const uint8_t *> (this->_big.data()), this->_big.size(), false);
+			}
+			/**
+			 * @brief Метод обработки принятого клиентским фасадом сообщения
+			 *
+			 * @param sid  идентификатор потока
+			 * @param data буфер данных сообщения
+			 * @param size размер буфера данных сообщения
+			 * @param text признак текстового сообщения
+			 *
+			 */
+			void clientMessage([[maybe_unused]] const uint64_t sid, const uint8_t * data, const size_t size, [[maybe_unused]] const bool text) noexcept {
+				// Собираем принятое сообщение
+				const std::string message(reinterpret_cast <const char *> (data), size);
+				// Сверяем размер и содержимое крупного сообщения сервера
+				if((message.size() != this->_big.size()) || (message != this->_big))
+					// Помечаем нарушение содержимого принятого сообщения
+					this->_broken = true;
+				// Помечаем приём крупного сообщения без потерь
+				this->_result.echoed = !this->_broken;
+				// Завершаем обмен
+				this->finish();
+			}
+			/**
+			 * @brief Метод обработки отказа клиентского фасада
+			 *
+			 * @param code код отказа
+			 *
+			 */
+			void clientError([[maybe_unused]] const uint16_t code) noexcept {
+				// Завершаем обмен
+				this->finish();
+			}
+		public:
+			/**
+			 * @brief Метод выполнения прогона
+			 *
+			 * @param timeout сторожевой таймаут в миллисекундах
+			 * @return        итоги прогона
+			 *
+			 */
+			result_t execute(const uint32_t timeout) noexcept {
+				// Выбираем свободный порт прослушивания
+				this->_port = pickTestPort((this->_protocol == event::protocol_t::SCTP) ? 24970 : 24960);
+				// Создаём серверный фасад поверх потокового транспорта
+				this->_server = std::make_unique <server::websocket_t> ();
+				// Создаём клиентский фасад поверх потока
+				this->_client = std::make_unique <client::websocket_t> ();
+				// Устанавливаем версию HTTP транспорта серверного фасада
+				this->_server->version(this->_version);
+				// Устанавливаем версию HTTP транспорта клиентского фасада
+				this->_client->version(this->_version);
+				// Создаём событие сервера транспорта прогона
+				this->_server->init(event::family_t::IPV4, this->_type, this->_protocol);
+				// Устанавливаем хост сервера на локальной петле
+				this->_server->setHost("127.0.0.1");
+				// Устанавливаем порт прослушивания сервера
+				this->_server->setPort(this->_port);
+				// Регистрируем коллбэк изменения статуса сервера
+				this->_server->on <void (const event::status_t)> ("status", &ClientFacadeLargeHarness::serverStatus, this, _1);
+				// Регистрируем коллбэк принятого сервером сообщения
+				this->_server->on <void (const event::id_t, const uint64_t, const uint8_t *, const size_t, const bool)> ("message", &ClientFacadeLargeHarness::serverMessage, this, _1, _2, _3, _4, _5);
+				// Создаём событие клиента транспорта прогона
+				this->_client->init(event::family_t::IPV4, this->_type, this->_protocol);
+				// Устанавливаем опции клиента для неблокирующего обмена в одном потоке цикла
+				this->_client->setOptions(event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY);
+				// Устанавливаем адрес сервера на локальной петле
+				this->_client->setTarget("127.0.0.1");
+				// Устанавливаем порт сервера
+				this->_client->setTargetPort(this->_port);
+				// Устанавливаем путь цели запроса переключения протокола
+				this->_client->path("/chat");
+				// Регистрируем коллбэк открытия сессии клиентским фасадом
+				this->_client->on <void (const uint64_t)> ("open", &ClientFacadeLargeHarness::clientOpen, this, _1);
+				// Регистрируем коллбэк отказа клиентского фасада
+				this->_client->on <void (const uint16_t)> ("error", &ClientFacadeLargeHarness::clientError, this, _1);
+				// Регистрируем коллбэк принятого клиентским фасадом сообщения
+				this->_client->on <void (const uint64_t, const uint8_t *, const size_t, const bool)> ("message", &ClientFacadeLargeHarness::clientMessage, this, _1, _2, _3, _4);
+				// Обещание завершения работы фонового потока цикла событий
+				std::promise <void> finished;
+				// Ожидание завершения работы фонового потока цикла событий
+				std::future <void> waiter = finished.get_future();
+				// Запускаем сервер-лаунчер в фоновом потоке
+				std::thread worker([this, &finished]() noexcept {
+					// Запускаем цикл событий сервера
+					this->_server->start();
+					// Сигнализируем завершение работы фонового потока
+					finished.set_value();
+				});
+				// Ожидаем завершения обмена в пределах сторожевого таймаута
+				if(waiter.wait_for(std::chrono::milliseconds(timeout)) == std::future_status::timeout){
+					// Помечаем прерывание прогона сторожевым таймаутом
+					this->_result.timedOut = true;
+					// Останавливаем событие клиента
+					this->_client->stop();
+					// Будим цикл событий сервера
+					this->_server->stop();
+					// Ожидаем завершения фонового потока
+					waiter.wait_for(std::chrono::seconds(2));
+				}
+				// Дожидаемся завершения фонового потока
+				if(worker.joinable())
+					// Соединяем фоновый поток
+					worker.join();
+				// Выводим итоги прогона
+				return this->_result;
+			}
+			/**
+			 * @brief Метод получения признака нарушения принятого сообщения
+			 *
+			 * @return признак нарушения содержимого принятого сообщения
+			 *
+			 */
+			bool broken() const noexcept {
+				// Выводим признак нарушения принятого сообщения
+				return this->_broken;
+			}
+			/**
+			 * @brief Конструктор
+			 *
+			 * @param type     тип сокета транспорта прогона
+			 * @param protocol протокол транспорта прогона
+			 * @param version  версия HTTP транспорта прогона
+			 *
+			 */
+			explicit ClientFacadeLargeHarness(const event::type_t type = event::type_t::STREAM, const event::protocol_t protocol = event::protocol_t::TCP, const proto::http::version_t version = proto::http::version_t::HTTP1_1) noexcept : _server(), _client(), _port(0), _result(), _broken(false), _answered(false), _type(type), _protocol(protocol), _version(version), _big(524288, 'B') {}
+	};
+};
+
+/**
+ * @brief Метод проверки доставки крупных сообщений WebSocket поверх HTTP/1.1
+ *
+ */
+TEST_F(WebsocketFacadeTest, ClientFacadeLargeMessage){
+	// Создаём интеграционное окружение крупных сообщений поверх HTTP/1.1
+	ClientFacadeLargeHarness harness;
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(20000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что клиентский фасад выполнил переключение протокола
+	ASSERT_TRUE(result.upgraded);
+	// Проверяем что крупное сообщение доставлено в обе стороны
+	ASSERT_TRUE(result.echoed);
+	// Проверяем что нарушений содержимого принятых сообщений нет
+	ASSERT_FALSE(harness.broken());
+}
+
+/**
+ * @brief Метод проверки доставки крупных сообщений WebSocket поверх HTTP/2
+ *
+ */
+TEST_F(WebsocketFacadeTest, ClientFacadeLargeMessageH2){
+	// Создаём интеграционное окружение крупных сообщений поверх HTTP/2
+	ClientFacadeLargeHarness harness(event::type_t::STREAM, event::protocol_t::TCP, proto::http::version_t::HTTP2);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(20000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что клиентский фасад открыл сессию расширенным CONNECT
+	ASSERT_TRUE(result.upgraded);
+	// Проверяем что крупное сообщение доставлено в обе стороны
+	ASSERT_TRUE(result.echoed);
+	// Проверяем что нарушений содержимого принятых сообщений нет
+	ASSERT_FALSE(harness.broken());
+}
+
+/**
+ * Для операционных систем с поддержкой SCTP: Linux, FreeBSD, Solaris и illumos
+ */
+#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+/**
+ * @brief Метод проверки доставки крупных сообщений WebSocket поверх HTTP/2 на SCTP SOCK_STREAM
+ *
+ */
+TEST_F(WebsocketFacadeTest, ClientFacadeLargeMessageSctpH2){
+	// Создаём интеграционное окружение крупных сообщений поверх HTTP/2 на SCTP SOCK_STREAM
+	ClientFacadeLargeHarness harness(event::type_t::STREAM, event::protocol_t::SCTP, proto::http::version_t::HTTP2);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(20000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что клиентский фасад открыл сессию расширенным CONNECT
+	ASSERT_TRUE(result.upgraded);
+	// Проверяем что крупное сообщение доставлено в обе стороны
+	ASSERT_TRUE(result.echoed);
+	// Проверяем что нарушений содержимого принятых сообщений нет
+	ASSERT_FALSE(harness.broken());
+}
+#endif

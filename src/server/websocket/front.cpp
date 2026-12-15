@@ -257,6 +257,50 @@ vector <uint8_t> awh::server::Websocket::Front::closePayload(const uint64_t code
 	return payload;
 }
 /**
+ * @brief Метод досылки очереди отправки сессии
+ *
+ * @param sid  идентификатор потока
+ * @param peer состояние сессии
+ *
+ */
+void awh::server::Websocket::Front::flush([[maybe_unused]] const uint64_t sid, peer_t & peer) noexcept {
+	/**
+	 * Выполняем перехват ошибок
+	 */
+	try {
+		/**
+		 * Пока в очереди отправки сессии есть октеты
+		 */
+		while(!peer.outgoing.empty()){
+			// Отправляем накопленные октеты транспорту соединения
+			const size_t sent = this->_server.server_t::send(this->_eid, peer.outgoing.data(), peer.outgoing.size());
+			// Если транспорт не принял октетов — ждём готовности соединения
+			if(sent == 0)
+				// Завершаем досылку до готовности транспорта
+				break;
+			// Удаляем принятую транспортом часть очереди
+			peer.outgoing.erase(peer.outgoing.begin(), peer.outgoing.begin() + sent);
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {sid}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+/**
  * @brief Метод разбора кадров WebSocket из октетов потока
  *
  * @param sid  идентификатор потока
@@ -389,6 +433,20 @@ awh::server::Websocket::peer_t & awh::server::Websocket::Front::open(const uint6
 	return stream.first->second;
 }
 /**
+ * @brief Метод обработки освобождения очереди отправки соединения
+ *
+ * @param room объём освободившейся очереди отправки
+ *
+ */
+void awh::server::Websocket::Front::available([[maybe_unused]] const size_t room) noexcept {
+	// Ищем состояние единственной сессии соединения
+	peer_t * peer = this->state(0);
+	// Если сессия найдена — досылаем накопленные октеты
+	if(peer != nullptr)
+		// Досылаем очередь отправки сессии
+		this->flush(0, * peer);
+}
+/**
  * @brief Метод завершения сессии после принятого кадра закрытия
  *
  * @param sid  идентификатор потока
@@ -443,7 +501,14 @@ void awh::server::Websocket::Front::read(const uint8_t * buffer, const size_t si
  * @param room объём доступного окна потока
  *
  */
-void awh::server::Websocket::Front::writable([[maybe_unused]] const uint64_t sid, [[maybe_unused]] const size_t room) noexcept {}
+void awh::server::Websocket::Front::writable(const uint64_t sid, [[maybe_unused]] const size_t room) noexcept {
+	// Ищем состояние сессии по идентификатору потока
+	peer_t * peer = this->state(sid);
+	// Если сессия найдена — досылаем накопленные октеты
+	if(peer != nullptr)
+		// Досылаем очередь отправки сессии
+		this->flush(sid, * peer);
+}
 /**
  * @brief Метод обработки данных потока QUIC
  *
@@ -541,9 +606,21 @@ bool awh::server::Websocket::Front::sendFrame(const uint64_t sid, const proto::w
 			// Передаём полезную нагрузку кадра
 			peer->ctx.frame.payload = payload;
 			// Собираем немаскированный кадр сервера
-			if(peer->codec.buffer(&data, size, peer->ctx))
-				// Отправляем кадр соединению и сверяем размер отправки
-				result = (this->_server.server_t::send(this->_eid, data, size) == size);
+			if(peer->codec.buffer(&data, size, peer->ctx)){
+				// Если транспорт несёт границы сообщений — запись неделима, досылка остатка недопустима
+				if(peer->ctx.framing == proto::websocket_t::framing_t::MESSAGE)
+					// Отправляем кадр соединению и сверяем размер отправки
+					result = (this->_server.server_t::send(this->_eid, data, size) == size);
+				// Иначе кадр ставится в очередь и досылается по готовности транспорта
+				else {
+					// Добавляем собранный кадр в очередь отправки сессии
+					peer->outgoing.insert(peer->outgoing.end(), data, data + size);
+					// Досылаем очередь отправки сессии
+					this->flush(sid, *peer);
+					// Кадр принят к доставке
+					result = true;
+				}
+			}
 		}
 	/**
 	 * Если возникает ошибка

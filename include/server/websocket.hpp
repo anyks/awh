@@ -187,6 +187,8 @@ namespace awh {
 					vector <uint8_t> wire;
 					// Очередь кадров WebSocket, не принятых парсером HTTP/2 и HTTP/3
 					vector <uint8_t> outbox;
+					// Очередь октетов кадров, не принятых транспортом соединения
+					vector <uint8_t> outgoing;
 					// Заголовки запроса переключения протокола
 					proto::http::headers_t fields;
 					// Авторизация HTTP-переключения протокола
@@ -427,6 +429,26 @@ namespace awh {
 				 * \~
 				 */
 				void read(const event::id_t eid, const uint8_t * buffer, const size_t size, void * ctx) noexcept override;
+				/**
+				 * \~russian
+				 * @brief Метод обработки освобождения очереди отправки соединения
+				 *
+				 * @param eid    идентификатор события соединения
+				 * @param status статус события соединения
+				 * @param size   объём освободившейся очереди отправки
+				 * @param ctx    контекст события
+				 *
+				 * \~english
+				 * @brief Method of the processing of the freeing of the connection send queue
+				 *
+				 * @param eid    identifier of the event of the connection
+				 * @param status status of the event of the connection
+				 * @param size   size of the freed send queue
+				 * @param ctx    context of the event
+				 *
+				 * \~
+				 */
+				void available(const event::id_t eid, const event::status_t status, const size_t size, void * ctx) noexcept override;
 				/**
 				 * \~russian
 				 * @brief Метод обработки данных потока QUIC
