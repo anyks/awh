@@ -23,7 +23,6 @@
  */
 #include <vector>
 #include <string>
-#include <fstream>
 #include <sys/stat.h>
 #include <fcntl.h>
 #include <unistd.h>
@@ -52,6 +51,15 @@
  */
 #if defined(_WIN32) || defined(_WIN64)
 	#include <process.h>
+	/**
+	 * Подключаем единую точку подключения системных заголовков MS Windows
+	 *
+	 * @note Признак «только для чтения» берётся из системных заголовков, а прямое
+	 *       подключение `windows.h` здесь непригодно: макросы `ERROR`, `DELETE` и
+	 *       `TEXT` сталкиваются с именами членов перечислений AWH
+	 *
+	 */
+	#include <sys/macro/win32.hpp>
 #endif
 
 /**
@@ -67,6 +75,14 @@
 #include <sys/log.hpp>
 #include <sys/fmk.hpp>
 
+/**
+ * Снимаем макросы MS Windows, сталкивающиеся с именами членов перечислений AWH
+ *
+ * @note Снятие идёт ПОСЛЕ всех подключений: макросы эти нужны самим заголовкам
+ *       MS Windows, и снимать их прежде подключения нельзя
+ *
+ */
+#include <sys/macro/suppress.hpp>
 
 /**
  * Используем стандартное пространство имён
@@ -132,6 +148,38 @@ namespace {
 			return (name + tail);
 		// Выводим название с номером процесса перед расширением
 		return (name.substr(0, dot) + tail + name.substr(dot));
+	}
+	/**
+	 * @brief Функция установки прав файлу либо каталогу, переносимая между системами
+	 *
+	 * @details У MS Windows прав POSIX нет: там есть лишь признак «только для чтения»,
+	 *          а `::chmod` узкого вызова разбирает байты UTF-8 по кодовой странице
+	 *          системы и метит ЧУЖОЕ имя. Оттого снятое право записи переводится в
+	 *          тот признак, а путь обращается широким ходом `fs_t`.
+	 *
+	 * @note Объект, у которого право снимается, выбирает сама проверка, и у систем он
+	 *       РАЗНЫЙ: у POSIX право записи снимается с каталога, а у MS Windows запрет
+	 *       ставится на саму цель, иначе отказ не наводится вовсе
+	 *
+	 * @param path путь к файлу либо каталогу, записанный в UTF-8
+	 * @param mode права POSIX: право записи владельца есть либо снято
+	 * @return     признак того, что права установлены
+	 *
+	 */
+	bool __awh_permissions__(const string & path, const uint32_t mode) noexcept {
+		/**
+		 * Для операционной системы MS Windows
+		 */
+		#if defined(_WIN32) || defined(_WIN64)
+			// Снятое право записи переводится в признак MS Windows «только для чтения»
+			return awh::fs::chmod(path, static_cast <uint32_t> (((mode & 0200) != 0) ? FILE_ATTRIBUTE_NORMAL : FILE_ATTRIBUTE_READONLY), false);
+		/**
+		 * Для операционной системы, MS Windows не являющейся
+		 */
+		#else
+			// Права ставятся средством самой системы: путь POSIX и есть байты UTF-8
+			return (::chmod(path.c_str(), static_cast <mode_t> (mode)) == 0);
+		#endif
 	}
 	/**
 	 * @brief Класс временного файла проверки
@@ -1139,6 +1187,14 @@ TEST(CodecAbcStorage, StoreAndFetchAreTwins){
  *       отвечала успехом, положив пустой файл поверх прежнего. Здесь порок был тише -
  *       успехом отказ не звался, - а прежнее уничтожалось всё равно
  *
+ * @note Находка со стенда Windows 16.12.2026 (MSYS2 MinGW64, ACP=1251): проверка
+ *       ходила к файловой системе узкими ходами CRT, а хранилище - широкими. Байты
+ *       UTF-8 имени «контейнер.abc» узкий `chmod` разбирал по кодовой странице
+ *       системы и ставил «только для чтения» ЧУЖОМУ имени-двойнику, отчего перенос на
+ *       место проходил успехом. Оттого запись, чтение, права и снос ведутся здесь
+ *       ОДНИМ ходом с хранилищем - `fs_t`, - а кириллица в именах оставлена: путь в
+ *       UTF-8 есть обычный вход кодеков, и проверка обязана ходить по нему тем же ходом
+ *
  */
 TEST(CodecAbcStorage, RefusedStoringLeavesThePreviousContainerWhole) {
 	/**
@@ -1175,7 +1231,7 @@ TEST(CodecAbcStorage, RefusedStoringLeavesThePreviousContainerWhole) {
 	 * @note Отдача не сличается: каталога может не быть вовсе, и это обычный случай
 	 *
 	 */
-	(void) ::chmod(directory.c_str(), 0755);
+	(void) __awh_permissions__(directory, 0755);
 	/**
 	 * Выполняем возврат прав самому файлу контейнера
 	 *
@@ -1184,11 +1240,11 @@ TEST(CodecAbcStorage, RefusedStoringLeavesThePreviousContainerWhole) {
 	 *       у MS Windows отказывается, и круг замыкается тем же образом
 	 *
 	 */
-	(void) ::chmod((directory + "/контейнер.abc").c_str(), 0644);
+	(void) __awh_permissions__(directory + "/контейнер.abc", 0644);
 	// Сносим файл контейнера, оставшийся от убитого прошлого прогона
-	(void) ::remove((directory + "/контейнер.abc").c_str());
+	(void) awh::fs::unlink(directory + "/контейнер.abc");
 	// Сносим хвост .part недописанной фиксации прошлого прогона
-	(void) ::remove((directory + "/контейнер.abc.part").c_str());
+	(void) awh::fs::unlink(directory + "/контейнер.abc.part");
 	/**
 	 * Выполняем снос следов половины третьей, каталогом назначения занимавшейся
 	 *
@@ -1199,13 +1255,13 @@ TEST(CodecAbcStorage, RefusedStoringLeavesThePreviousContainerWhole) {
 	 * проверке
 	 *
 	 */
-	(void) ::remove((directory + "/занято/жилец").c_str());
+	(void) awh::fs::unlink(directory + "/занято/жилец");
 	// Сносим хвост .part, оставшийся у каталога назначения прошлым прогоном
-	(void) ::remove((directory + "/занято.part").c_str());
+	(void) awh::fs::unlink(directory + "/занято.part");
 	// Сносим сам каталог назначения «занято», оставшийся прошлым прогоном
-	(void) ::rmdir((directory + "/занято").c_str());
-	// Выполняем снос каталога, оставшегося от прошлого прогона
-	(void) ::rmdir(directory.c_str());
+	(void) removeDirectory(directory + "/занято");
+	// Снос каталога, оставшегося от прошлого прогона
+	(void) removeDirectory(directory);
 	// Выполняем заведение каталога под файл контейнера
 	/**
 	 * Выполняем заведение каталога ОБЩИМ средством проверок кодеков
@@ -1229,17 +1285,17 @@ TEST(CodecAbcStorage, RefusedStoringLeavesThePreviousContainerWhole) {
 	 *
 	 */
 	const auto content = [](const string & name) noexcept -> string {
-		// Объект потока читаемого файла
-		ifstream stream(name, ios::binary);
-		// Выводим вычитанное содержимое файла
-		return string((istreambuf_iterator <char> (stream)), istreambuf_iterator <char> ());
+		// Вычитанное содержимое файла, пустое у файла отсутствующего
+		string result;
+		// Чтение ведётся ходом файловой системы: у MS Windows он обращает путь широким
+		awh::fs::read(name, result);
+		// Вывод содержимого читаемого файла
+		return result;
 	};
-	// Выполняем укладку прежнего содержимого файла контейнера
+	// Укладка прежнего содержимого файла контейнера
 	{
-		// Объект потока записываемого файла
-		ofstream stream(filename, ios::binary);
-		// Выполняем запись прежнего содержимого
-		stream << previous;
+		// Запись ведётся ходом файловой системы: у MS Windows он обращает путь широким
+		ASSERT_TRUE(awh::fs::write(filename, previous)) << filename;
 	}
 	// Объект хранилища контейнера
 	abc::storage_t storage;
@@ -1284,14 +1340,14 @@ TEST(CodecAbcStorage, RefusedStoringLeavesThePreviousContainerWhole) {
 		 *
 		 */
 		#if defined(_WIN32) || defined(_WIN64)
-			// Выполняем запрет записи в сам файл контейнера
-			ASSERT_EQ(::chmod(filename.c_str(), 0444), 0) << filename;
+			// Запрет записи ставится на сам файл контейнера
+			ASSERT_TRUE(__awh_permissions__(filename, 0444)) << filename;
 		/**
 		 * Для операционных систем Linux, FreeBSD, NetBSD, OpenBSD, macOS и Solaris
 		 */
 		#else
-			// Выполняем запрет записи в каталог файла контейнера
-			ASSERT_EQ(::chmod(directory.c_str(), 0555), 0) << directory;
+			// Запрет записи ставится на каталог файла контейнера
+			ASSERT_TRUE(__awh_permissions__(directory, 0555)) << directory;
 		#endif
 		// Выполняем проверку отказа записи при запрете
 		const bool stored = storage.store(filename, body.data(), body.size());
@@ -1299,14 +1355,14 @@ TEST(CodecAbcStorage, RefusedStoringLeavesThePreviousContainerWhole) {
 		 * Выполняем возврат прав тому, у кого они отняты
 		 */
 		#if defined(_WIN32) || defined(_WIN64)
-			// Выполняем возврат прав файлу контейнера
-			ASSERT_EQ(::chmod(filename.c_str(), 0644), 0) << filename;
+			// Право записи возвращается файлу контейнера
+			ASSERT_TRUE(__awh_permissions__(filename, 0644)) << filename;
 		/**
 		 * Для операционных систем Linux, FreeBSD, NetBSD, OpenBSD, macOS и Solaris
 		 */
 		#else
-			// Выполняем возврат прав каталога файла контейнера
-			ASSERT_EQ(::chmod(directory.c_str(), 0755), 0) << directory;
+			// Право записи возвращается каталогу файла контейнера
+			ASSERT_TRUE(__awh_permissions__(directory, 0755)) << directory;
 		#endif
 		// Выполняем проверку того, что запись отвергнута
 		ASSERT_FALSE(stored);
@@ -1351,10 +1407,8 @@ TEST(CodecAbcStorage, RefusedStoringLeavesThePreviousContainerWhole) {
 		ASSERT_TRUE(makeDirectory(occupied)) << occupied;
 		// Выполняем заведение файла ВНУТРИ каталога, дабы тот не был пуст
 		{
-			// Объект потока записываемого файла
-			ofstream stream(occupied + "/жилец", ios::binary);
-			// Выполняем запись содержимого файла-жильца
-			stream << "жилец";
+			// Запись ведётся ходом файловой системы: у MS Windows он обращает путь широким
+			ASSERT_TRUE(awh::fs::write(occupied + "/жилец", string{"жилец"})) << (occupied + "/жилец");
 		}
 		// Выполняем проверку отказа записи по назначению, занятому каталогом
 		ASSERT_FALSE(storage.store(occupied, body.data(), body.size()));
@@ -1364,15 +1418,15 @@ TEST(CodecAbcStorage, RefusedStoringLeavesThePreviousContainerWhole) {
 		ASSERT_TRUE(content(occupied + ".part").empty());
 		// Выполняем проверку сохранности жильца каталога
 		ASSERT_EQ(content(occupied + "/жилец"), string("жилец"));
-		// Выполняем снос жильца каталога
-		(void) ::remove((occupied + "/жилец").c_str());
-		// Выполняем снос каталога, стоявшего назначением записи
-		(void) ::rmdir(occupied.c_str());
+		// Снос жильца каталога
+		(void) awh::fs::unlink(occupied + "/жилец");
+		// Снос каталога, стоявшего назначением записи
+		(void) removeDirectory(occupied);
 	}
-	// Выполняем снос файла контейнера
-	(void) ::remove(filename.c_str());
-	// Выполняем снос каталога файла контейнера
-	(void) ::rmdir(directory.c_str());
+	// Снос файла контейнера
+	(void) awh::fs::unlink(filename);
+	// Снос каталога файла контейнера
+	(void) removeDirectory(directory);
 }
 
 /**
