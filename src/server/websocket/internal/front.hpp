@@ -58,6 +58,9 @@ namespace awh {
 				// Идентификатор события соединения
 				event::id_t _eid;
 			protected:
+				// Идентификатор последнего отправленного пинга
+				uint64_t _pingSeq;
+			protected:
 				// Фасад сервера WebSocket, которому принадлежит соединение
 				websocket_t & _server;
 			protected:
@@ -138,6 +141,26 @@ namespace awh {
 				void parse(const uint64_t sid, peer_t & peer, const uint8_t * data, const size_t size) noexcept;
 			public:
 				/**
+				 * @brief Метод отправки кадра PING всем активным сессиям соединения
+				 *
+				 * @param buffer буфер полезной нагрузки кадра
+				 * @param size   размер буфера полезной нагрузки кадра
+				 * @return       результат отправки хотя бы одной сессии
+				 *
+				 */
+				bool broadcast(const void * buffer, const size_t size) noexcept;
+				/**
+				 * @brief Метод таймера проверки живости сессий соединения
+				 *
+				 * @param interval интервал отправки пингов в миллисекундах
+				 * @param waitPong время ожидания ответа на пинг в миллисекундах
+				 * @param sid      идентификатор потерявшей живость сессии
+				 * @return         признак обнаружения потерявшей живость сессии
+				 *
+				 */
+				bool pinging(const uint32_t interval, const uint32_t waitPong, uint64_t & sid) noexcept;
+			public:
+				/**
 				 * @brief Метод открытия состояния сессии
 				 *
 				 * @param sid     идентификатор потока, ноль для единственной сессии соединения
@@ -189,6 +212,17 @@ namespace awh {
 				 *
 				 */
 				virtual void stream(const uint64_t sid, const string & data, const bool fin) noexcept;
+			public:
+				/**
+				 * @brief Метод отправки кадра PING сессии
+				 *
+				 * @param sid    идентификатор потока
+				 * @param buffer буфер полезной нагрузки кадра
+				 * @param size   размер буфера полезной нагрузки кадра
+				 * @return       результат отправки кадра
+				 *
+				 */
+				virtual bool ping(const uint64_t sid, const void * buffer, const size_t size) noexcept;
 			public:
 				/**
 				 * @brief Метод закрытия сессии кадром закрытия

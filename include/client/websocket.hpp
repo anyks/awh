@@ -42,6 +42,7 @@
  * Подключаем заголовочные файлы проекта
  */
 #include "client.hpp"
+#include "../unit/timer.hpp"
 #include "../proto/http/http.hpp"
 #include "../proto/http/headers.hpp"
 
@@ -261,6 +262,12 @@ namespace awh {
 					bool upgraded;
 					// Счётчик повторных отправок запроса после вызова авторизации
 					uint8_t challenged;
+					// Время последнего отправленного пинга в миллисекундах
+					uint64_t sendPing;
+					// Время последнего подтверждённого ответа на пинг в миллисекундах
+					uint64_t respPong;
+					// Токен последнего отправленного пинга
+					uint64_t pingToken;
 					// Проводный буфер потока HTTP/3: кадры DATA, не принятые транспортом QUIC
 					vector <uint8_t> wire;
 					// Очередь кадров WebSocket, не принятых парсером HTTP/2 и HTTP/3
@@ -289,12 +296,22 @@ namespace awh {
 					explicit Peer() noexcept;
 				} peer_t;
 			private:
+				// Признак активного таймера пингов
+				bool _pingTimer;
 				// Признак завершённого рукопожатия TLS
 				bool _handshaked;
 				// Признак готовности к расширению permessage-deflate (RFC 7692)
 				bool _permessage;
 				// Признак выбора подпротокола по порядку предложения клиента
 				bool _clientFirst;
+			private:
+				// Объект таймера пингов
+				unit::timer_t _timer;
+			private:
+				// Время ожидания ответа на пинг в миллисекундах (ноль отключает проверку)
+				uint32_t _waitPong;
+				// Интервал отправки пингов в миллисекундах (ноль отключает)
+				uint32_t _pingInterval;
 			private:
 				// Предельный размер сообщения (0 — предел не задан)
 				size_t _maxMessage;
@@ -348,6 +365,27 @@ namespace awh {
 			private:
 				// Транспортный клиент, через который ведётся обмен
 				client_t * _transport;
+			private:
+				/**
+				 * \~russian
+				 * @brief Метод настройки таймера пингов
+				 *
+				 * \~english
+				 * @brief Method of the configuring of the ping timer
+				 *
+				 * \~
+				 */
+				void timers() noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод обработки срабатывания таймера пингов
+				 *
+				 * \~english
+				 * @brief Method of the processing of the firing of the ping timer
+				 *
+				 * \~
+				 */
+				void pinging() noexcept;
 			private:
 				/**
 				 * \~russian
@@ -589,7 +627,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void closed(const event::id_t cid, const awh::proto::quic::error_t error) noexcept override;
+				void closed(const event::id_t cid, const proto::quic::error_t error) noexcept override;
 				/**
 				 * \~russian
 				 * @brief Метод обработки ошибки транспортного клиента
@@ -1050,6 +1088,53 @@ namespace awh {
 				 * \~
 				 */
 				void scheme(const proto::http::auth_t::type_t type, const proto::http::auth_t::hash_t hash = proto::http::auth_t::hash_t::NONE) noexcept;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод установки времени ожидания ответа на пинг
+				 *
+				 * @param sec время ожидания ответа в секундах (ноль отключает проверку)
+				 *
+				 * \~english
+				 * @brief Method of setting the time of waiting for a response to a ping
+				 *
+				 * @param sec time of waiting for a response in seconds (zero disables the check)
+				 *
+				 * \~
+				 */
+				void waitPong(const uint16_t sec) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод установки интервала отправки пингов
+				 *
+				 * @param sec интервал времени выполнения пингов в секундах (ноль отключает)
+				 *
+				 * \~english
+				 * @brief Method of setting the interval of the sending of pings
+				 *
+				 * @param sec interval of the performance of pings in seconds (zero disables)
+				 *
+				 * \~
+				 */
+				void pingInterval(const uint16_t sec) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод отправки кадра PING проверки доступности сервера
+				 *
+				 * @param buffer буфер полезной нагрузки кадра
+				 * @param size   размер буфера полезной нагрузки кадра
+				 * @return       результат отправки кадра
+				 *
+				 * \~english
+				 * @brief Method of sending a PING frame of the checking of the availability of the server
+				 *
+				 * @param buffer buffer of the payload of the frame
+				 * @param size   size of the buffer of the payload of the frame
+				 * @return       result of the sending of the frame
+				 *
+				 * \~
+				 */
+				bool ping(const void * buffer = nullptr, const size_t size = 0) noexcept;
 			public:
 				/**
 				 * \~russian

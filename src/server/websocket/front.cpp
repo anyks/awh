@@ -21,12 +21,14 @@
 /**
  * Стандартные заголовочные файлы
  */
+#include <cstring>
 #include <iostream>
 
 /**
  * Подключаем заголовочные файлы проекта
  */
 #include "../../../include/sys/log.hpp"
+#include "../../../include/sys/fmk.hpp"
 #include "../../../include/num/lexical/lexical.hpp"
 
 /**
@@ -199,6 +201,17 @@ bool awh::server::Websocket::Front::dispatch(const uint64_t sid, peer_t & peer) 
 				if(this->_server._callback.is("pong"))
 					// Уведомляем потребителя об ответе на проверку
 					this->_server._callback.call <void (const event::id_t, const uint64_t, const uint8_t *, const size_t)> ("pong", this->_eid, sid, peer.ctx.frame.payload.data(), peer.ctx.frame.payload.size());
+				// Если пришло подтверждение нашего последнего пинга - обновляем контроль времени ответа
+				if((peer.ctx.frame.payload.size() == sizeof(uint64_t)) && (peer.pingToken != 0)){
+					// Токен из полезной нагрузки кадра PONG
+					uint64_t token = 0;
+					// Извлекаем токен ответа
+					::memcpy(&token, peer.ctx.frame.payload.data(), sizeof(token));
+					// Сверяем токен с последним отправленным пингом
+					if(token == peer.pingToken)
+						// Запоминаем время получения подтверждения
+						peer.respPong = fmk::milliseconds();
+				}
 			} break;
 			// Если кадр закрывает соединение
 			case static_cast <uint8_t> (proto::websocket_t::opcode_t::CLOSE): {
@@ -328,6 +341,13 @@ void awh::server::Websocket::Front::flush([[maybe_unused]] const uint64_t sid, p
  *
  */
 void awh::server::Websocket::Front::parse(const uint64_t sid, peer_t & peer, const uint8_t * data, const size_t size) noexcept {
+	// Входящие октеты подтверждают живость удалённой стороны
+	if((data != nullptr) && (size > 0)){
+		// Обновляем контрольную точку получения данных
+		peer.respPong = fmk::milliseconds();
+		// Сбрасываем отсчёт интервала до очередного пинга
+		peer.sendPing = peer.respPong;
+	}
 	// Если транспорт потоковый — октеты передаются кодеку один раз, дальше разбирается накопленное
 	if(peer.ctx.framing == proto::websocket_t::framing_t::STREAM){
 		// Признак переданных кодеку новых октетов
@@ -397,6 +417,80 @@ void awh::server::Websocket::Front::parse(const uint64_t sid, peer_t & peer, con
 				break;
 		}
 	}
+}
+/**
+ * @brief Метод отправки кадра PING всем активным сессиям соединения
+ *
+ * @param buffer буфер полезной нагрузки кадра
+ * @param size   размер буфера полезной нагрузки кадра
+ * @return       результат отправки хотя бы одной сессии
+ *
+ */
+bool awh::server::Websocket::Front::broadcast(const void * buffer, const size_t size) noexcept {
+	// Результат отправки кадра хотя бы одной сессии
+	bool result = false;
+	/**
+	 * Перебираем активные сессии соединения
+	 */
+	for(const auto & item : this->_streams){
+		// Отправляем кадр PING только переключённым на WebSocket сессиям
+		if(item.second.upgraded && this->ping(item.first, buffer, size))
+			// Запоминаем успешную отправку кадра
+			result = true;
+	}
+	// Выводим результат отправки кадра
+	return result;
+}
+/**
+ * @brief Метод таймера проверки живости сессий соединения
+ *
+ * @param interval интервал отправки пингов в миллисекундах
+ * @param waitPong время ожидания ответа на пинг в миллисекундах
+ * @param sid      идентификатор потерявшей живость сессии
+ * @return         признак обнаружения потерявшей живость сессии
+ *
+ */
+bool awh::server::Websocket::Front::pinging(const uint32_t interval, const uint32_t waitPong, uint64_t & sid) noexcept {
+	// Проверка живости не ведётся при отключённом интервале либо нулевом ожидании
+	if((interval == 0) || (waitPong == 0))
+		// Выходим из метода
+		return false;
+	// Текущее время в миллисекундах
+	const uint64_t now = fmk::milliseconds();
+	/**
+	 * Перебираем активные сессии соединения
+	 */
+	for(auto & item : this->_streams){
+		// Состояние проверяемой сессии
+		peer_t & peer = item.second;
+		// Проверяем только сессии, переключённые на WebSocket
+		if(!peer.upgraded)
+			// Переходим к следующей сессии
+			continue;
+		// Инициализируем контрольные точки времени при первом обращении
+		if(peer.respPong == 0){
+			// Запоминаем время начала контроля ответа
+			peer.respPong = now;
+			// Запоминаем время отсчёта интервала отправки
+			peer.sendPing = now;
+		}
+		// Если ответ на пинг не пришёл за отведённое время - сообщаем о потере живости
+		if((now - peer.respPong) >= waitPong){
+			// Возвращаем идентификатор потерявшей живость сессии
+			sid = item.first;
+			// Сообщаем об обнаружении потерявшей живость сессии
+			return true;
+		}
+		// Если с прошлого пинга прошло больше половины интервала - шлём очередной пинг
+		if((now - peer.sendPing) > static_cast <uint64_t> (interval / 2)){
+			// Очередной токен пинга
+			const uint64_t token = (++this->_pingSeq);
+			// Отправляем пинг с токеном
+			this->ping(item.first, &token, sizeof(token));
+		}
+	}
+	// Потерявших живость сессий не обнаружено
+	return false;
 }
 /**
  * @brief Метод открытия состояния сессии
@@ -537,6 +631,46 @@ void awh::server::Websocket::Front::writable(const uint64_t sid, [[maybe_unused]
  */
 void awh::server::Websocket::Front::stream([[maybe_unused]] const uint64_t sid, [[maybe_unused]] const string & data, [[maybe_unused]] const bool fin) noexcept {}
 /**
+ * @brief Метод отправки кадра PING сессии
+ *
+ * @param sid    идентификатор потока
+ * @param buffer буфер полезной нагрузки кадра
+ * @param size   размер буфера полезной нагрузки кадра
+ * @return       результат отправки кадра
+ *
+ */
+bool awh::server::Websocket::Front::ping(const uint64_t sid, const void * buffer, const size_t size) noexcept {
+	// Полезная нагрузка кадра PING
+	vector <uint8_t> payload;
+	// Если передана полезная нагрузка - копируем её в кадр
+	if((buffer != nullptr) && (size > 0))
+		// Копируем переданные октеты в полезную нагрузку кадра
+		payload.assign(static_cast <const uint8_t *> (buffer), static_cast <const uint8_t *> (buffer) + size);
+	// Отправляем кадр PING сессии и проверяем результат
+	const bool result = this->sendFrame(sid, proto::websocket_t::opcode_t::PING, payload, true);
+	// Если кадр отправлен - запоминаем время отправки и токен для сверки ответа
+	if(result){
+		// Состояние сессии по идентификатору потока
+		peer_t * peer = this->state(sid);
+		// Если состояние сессии найдено
+		if(peer != nullptr){
+			// Запоминаем время отправленного пинга
+			peer->sendPing = fmk::milliseconds();
+			// Если полезная нагрузка несёт токен - запоминаем его для сверки PONG
+			if(payload.size() == sizeof(uint64_t)){
+				// Токен из полезной нагрузки пинга
+				uint64_t token = 0;
+				// Извлекаем токен пинга
+				::memcpy(&token, payload.data(), sizeof(token));
+				// Запоминаем токен отправленного пинга
+				peer->pingToken = token;
+			}
+		}
+	}
+	// Выводим результат отправки кадра
+	return result;
+}
+/**
  * @brief Метод закрытия сессии кадром закрытия
  *
  * @param sid    идентификатор потока
@@ -670,7 +804,7 @@ bool awh::server::Websocket::Front::sendFrame(const uint64_t sid, const proto::w
  * @param eid    идентификатор события соединения
  *
  */
-awh::server::Websocket::Front::Front(websocket_t & server, const event::id_t eid) noexcept : _eid(eid), _server(server) {}
+awh::server::Websocket::Front::Front(websocket_t & server, const event::id_t eid) noexcept : _eid(eid), _pingSeq(0), _server(server) {}
 /**
  * @brief Деструктор
  *

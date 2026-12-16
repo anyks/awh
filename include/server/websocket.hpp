@@ -43,6 +43,7 @@
  * Подключаем заголовочные файлы проекта
  */
 #include "server.hpp"
+#include "../unit/timer.hpp"
 #include "../proto/http/http.hpp"
 #include "../proto/http/headers.hpp"
 #include "../proto/http/auth/auth.hpp"
@@ -183,6 +184,12 @@ namespace awh {
 					bool upgraded;
 					// Признак отказа по неразрешённому источнику запроса
 					bool forbidden;
+					// Время последнего отправленного пинга в миллисекундах
+					uint64_t sendPing;
+					// Время последнего подтверждённого ответа на пинг в миллисекундах
+					uint64_t respPong;
+					// Токен последнего отправленного пинга
+					uint64_t pingToken;
 					// Проводный буфер потока HTTP/3: кадры DATA, не принятые транспортом QUIC
 					vector <uint8_t> wire;
 					// Очередь кадров WebSocket, не принятых парсером HTTP/2 и HTTP/3
@@ -213,16 +220,26 @@ namespace awh {
 			private:
 				// Признак мультипротокольного режима: фронт выбирается по ALPN либо преамбуле HTTP/2
 				bool _multi;
+				// Признак активного таймера пингов
+				bool _pingTimer;
 				// Признак готовности к расширению permessage-deflate (RFC 7692)
 				bool _permessage;
 				// Признак выбора подпротокола по порядку предложения клиента
 				bool _clientFirst;
+			private:
+				// Время ожидания ответа на пинг в миллисекундах (ноль отключает проверку)
+				uint32_t _waitPong;
+				// Интервал отправки пингов в миллисекундах (ноль отключает)
+				uint32_t _pingInterval;
 			private:
 				// Предельный размер сообщения (0 — предел не задан)
 				size_t _maxMessage;
 			private:
 				// Объект криптографии для выработки ключа ответа
 				crypto_t _crypto;
+			private:
+				// Объект таймера пингов
+				unit::timer_t _timer;
 			private:
 				// Версия HTTP транспорта фасада
 				proto::http::version_t _version;
@@ -255,7 +272,28 @@ namespace awh {
 				unordered_map <event::id_t, vector <uint8_t>> _preface;
 				// Протокольные фронты активных соединений по идентификаторам событий
 				unordered_map <event::id_t, unique_ptr <Front>> _fronts;
-			protected:
+			private:
+				/**
+				 * \~russian
+				 * @brief Метод настройки таймера пингов
+				 *
+				 * \~english
+				 * @brief Method of the configuring of the ping timer
+				 *
+				 * \~
+				 */
+				void timers() noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод обработки срабатывания таймера пингов
+				 *
+				 * \~english
+				 * @brief Method of the processing of the firing of the ping timer
+				 *
+				 * \~
+				 */
+				void pinging() noexcept;
+			private:
 				/**
 				 * \~russian
 				 * @brief Метод обработки открытия соединения QUIC
@@ -338,7 +376,7 @@ namespace awh {
 				 * \~
 				 */
 				bool sniff(const event::id_t eid, const uint8_t * buffer, const size_t size) noexcept;
-			protected:
+			private:
 				/**
 				 * \~russian
 				 * @brief Метод обработки изменения состояния TLS
@@ -373,7 +411,7 @@ namespace awh {
 				 * \~
 				 */
 				void processTLS(const tls::coder::id_t id, const event::id_t eid, const tls::coder::event_t event, const uint8_t * buffer, const size_t size, void * ctx) noexcept override;
-			protected:
+			private:
 				/**
 				 * \~russian
 				 * @brief Метод обработки закрытия соединения QUIC
@@ -389,7 +427,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void closed(const event::id_t cid, const awh::proto::quic::error_t error) noexcept override;
+				void closed(const event::id_t cid, const proto::quic::error_t error) noexcept override;
 				/**
 				 * \~russian
 				 * @brief Метод обработки изменения состояния соединения
@@ -408,7 +446,7 @@ namespace awh {
 				 * \~
 				 */
 				void state(const event::id_t eid, const event::status_t status, void * ctx) noexcept override;
-			protected:
+			private:
 				/**
 				 * \~russian
 				 * @brief Метод обработки получения данных
@@ -469,37 +507,59 @@ namespace awh {
 				 * \~
 				 */
 				void stream(const event::id_t cid, const uint64_t sid, const string & data, const bool fin) noexcept override;
+			/**
+			 * Приём сообщений SCTP с метаданными собирается лишь на системах с нативным SCTP
+			 */
+			#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun) || defined(DOXYGEN)
+			private:
 				/**
-				 * Приём сообщений SCTP с метаданными собирается лишь на системах с нативным SCTP
+				 * Открываем базовую перегрузку сообщения, чтобы своя её не прятала
 				 */
-				#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun) || defined(DOXYGEN)
-					/**
-					 * Открываем базовую перегрузку сообщения, чтобы своя её не прятала
-					 */
-					using server_t::message;
-					/**
-					 * \~russian
-					 * @brief Метод обработки сообщения SCTP вместе с метаданными потока
-					 *
-					 * @param eid  идентификатор события соединения
-					 * @param data данные принятого сообщения SCTP
-					 * @param size размер данных принятого сообщения SCTP
-					 * @param info метаданные принятого сообщения SCTP
-					 * @param ctx  контекст события
-					 *
-					 * \~english
-					 * @brief Method of the processing of an SCTP message together with the stream metadata
-					 *
-					 * @param eid  identifier of the event of the connection
-					 * @param data data of the received SCTP message
-					 * @param size size of the data of the received SCTP message
-					 * @param info metadata of the received SCTP message
-					 * @param ctx  context of the event
-					 *
-					 * \~
-					 */
-					void message(const event::id_t eid, const uint8_t * data, const size_t size, const net::sctp::rinfo_t & info, void * ctx) noexcept;
-				#endif
+				using server_t::message;
+				/**
+				 * \~russian
+				 * @brief Метод обработки сообщения SCTP вместе с метаданными потока
+				 *
+				 * @param eid  идентификатор события соединения
+				 * @param data данные принятого сообщения SCTP
+				 * @param size размер данных принятого сообщения SCTP
+				 * @param info метаданные принятого сообщения SCTP
+				 * @param ctx  контекст события
+				 *
+				 * \~english
+				 * @brief Method of the processing of an SCTP message together with the stream metadata
+				 *
+				 * @param eid  identifier of the event of the connection
+				 * @param data data of the received SCTP message
+				 * @param size size of the data of the received SCTP message
+				 * @param info metadata of the received SCTP message
+				 * @param ctx  context of the event
+				 *
+				 * \~
+				 */
+				void message(const event::id_t eid, const uint8_t * data, const size_t size, const net::sctp::rinfo_t & info, void * ctx) noexcept;
+			#endif
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод остановки работы сервера
+				 *
+				 * \~english
+				 * @brief Method of the stopping of the work of the server
+				 *
+				 * \~
+				 */
+				void stop() noexcept override;
+				/**
+				 * \~russian
+				 * @brief Метод запуска работы сервера
+				 *
+				 * \~english
+				 * @brief Method of the starting of the work of the server
+				 *
+				 * \~
+				 */
+				void start() noexcept override;
 			public:
 				/**
 				 * \~russian
@@ -580,7 +640,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void version(const awh::proto::http::version_t version) noexcept;
+				void version(const proto::http::version_t version) noexcept;
 			public:
 				/**
 				 * \~russian
@@ -764,6 +824,55 @@ namespace awh {
 				 * \~
 				 */
 				event::id_t addListener(const event::family_t family, const event::type_t type, const event::protocol_t protocol, string_view host, const uint16_t port, const uint16_t max = 100) noexcept;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод установки времени ожидания ответа на пинг
+				 *
+				 * @param sec время ожидания ответа в секундах (ноль отключает проверку)
+				 *
+				 * \~english
+				 * @brief Method of setting the time of waiting for a response to a ping
+				 *
+				 * @param sec time of waiting for a response in seconds (zero disables the check)
+				 *
+				 * \~
+				 */
+				void waitPong(const uint16_t sec) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод установки интервала отправки пингов
+				 *
+				 * @param sec интервал времени выполнения пингов в секундах (ноль отключает)
+				 *
+				 * \~english
+				 * @brief Method of setting the interval of the sending of pings
+				 *
+				 * @param sec interval of the performance of pings in seconds (zero disables)
+				 *
+				 * \~
+				 */
+				void pingInterval(const uint16_t sec) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод отправки кадра PING проверки доступности клиента
+				 *
+				 * @param cid    идентификатор события соединения
+				 * @param buffer буфер полезной нагрузки кадра
+				 * @param size   размер буфера полезной нагрузки кадра
+				 * @return       результат отправки кадра
+				 *
+				 * \~english
+				 * @brief Method of sending a PING frame of the checking of the availability of the client
+				 *
+				 * @param cid    identifier of the event of the connection
+				 * @param buffer buffer of the payload of the frame
+				 * @param size   size of the buffer of the payload of the frame
+				 * @return       result of the sending of the frame
+				 *
+				 * \~
+				 */
+				bool ping(const event::id_t cid, const void * buffer = nullptr, const size_t size = 0) noexcept;
 			public:
 				/**
 				 * \~russian

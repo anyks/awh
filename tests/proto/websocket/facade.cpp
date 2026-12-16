@@ -34,6 +34,8 @@
 #include <vector>
 #include <chrono>
 #include <cstdint>
+#include <cstring>
+#include <atomic>
 
 /**
  * Подключаем заголовочные файлы тестового фреймворка
@@ -62,6 +64,16 @@
 #include "../quic/quic.hpp"
 
 /**
+ * Системные заголовочные файлы ожидания готовности гнезда
+ */
+#if !defined(_WIN32) && !defined(_WIN64)
+	/**
+	 * Заголовок ожидания готовности гнезда
+	 */
+	#include <sys/select.h>
+#endif
+
+/**
  * Используем пространство имён AWH
  */
 using namespace awh;
@@ -86,12 +98,23 @@ namespace {
 		bool timedOut;
 		// Признак полученного ответа 101
 		bool upgraded;
+		// Признак полученного клиентом ответа на пинг
+		bool ponged;
+		// Признак полученного сервером пинга клиента
+		bool pinged;
+		// Признак полученного сервером ответа на пинг
+		bool serverPonged;
+		// Признак полученного клиентом пинга сервера
+		bool clientPinged;
+		// Код закрытия сессии по событию фасада
+		uint16_t closeCode;
 		/**
 		 * @brief Конструктор
 		 *
 		 */
 		explicit Result() noexcept :
-		 echoed(false), timedOut(false), upgraded(false) {}
+		 echoed(false), timedOut(false), upgraded(false),
+		 ponged(false), pinged(false), serverPonged(false), clientPinged(false), closeCode(0) {}
 	} result_t;
 	/**
 	 * @brief Класс тестового клиента, инициирующего подключение на запуске
@@ -1416,6 +1439,18 @@ namespace {
 			std::vector <std::string> _origins;
 			// Количество повторов запроса после вызова авторизации прогона
 			uint8_t _attempts;
+			// Признак ручной проверки доступности сервера клиентом прогона
+			bool _clientPing;
+			// Признак ручной проверки доступности клиента сервером прогона
+			bool _serverPing;
+			// Интервал автоматических пингов клиента в секундах
+			uint16_t _pingInterval;
+			// Время ожидания ответа на автоматический пинг клиента в секундах
+			uint16_t _waitPong;
+			// Полезная нагрузка ручного пинга клиента
+			std::vector <uint8_t> _clientPayload;
+			// Полезная нагрузка ручного пинга сервера
+			std::vector <uint8_t> _serverPayload;
 		private:
 			/**
 			 * @brief Метод формирования транспортных параметров QUIC
@@ -1471,6 +1506,10 @@ namespace {
 			 *
 			 */
 			void serverMessage(const event::id_t cid, [[maybe_unused]] const uint64_t sid, const uint8_t * data, const size_t size, const bool text) noexcept {
+				// Если запрошен ручной пинг клиента - отправляем кадр PING до эха
+				if(this->_serverPing)
+					// Отправляем кадр PING всем сессиям соединения
+					this->_server->ping(cid, this->_serverPayload.data(), this->_serverPayload.size());
 				// Если транспорт HTTP/2 — эхо отправляется потоку
 				if((this->_version == proto::http::version_t::HTTP2) || (this->_version == proto::http::version_t::HTTP3))
 					// Отправляем сообщение обратно потоку как эхо
@@ -1501,6 +1540,10 @@ namespace {
 			void clientOpen(const uint64_t sid) noexcept {
 				// Помечаем переключение протокола выполненным
 				this->_result.upgraded = true;
+				// Если запрошен ручной пинг сервера - отправляем кадр PING до сообщения
+				if(this->_clientPing)
+					// Отправляем кадр PING активной сессии соединения
+					this->_client->ping(this->_clientPayload.data(), this->_clientPayload.size());
 				// Если транспорт HTTP/2 — сообщение отправляется потоку
 				if((this->_version == proto::http::version_t::HTTP2) || (this->_version == proto::http::version_t::HTTP3))
 					// Отправляем сообщение серверу потоком
@@ -1524,8 +1567,102 @@ namespace {
 				const std::string message(reinterpret_cast <const char *> (data), size);
 				// Проверяем доставленное эхо сообщения
 				this->_result.echoed = (message == "Hello");
-				// Завершаем обмен
-				this->finish();
+				// Проверяем полноту выполнения прогона
+				this->check();
+			}
+			/**
+			 * @brief Метод проверки совпадения полезной нагрузки кадра
+			 *
+			 * @param data    буфер полезной нагрузки кадра
+			 * @param size    размер полезной нагрузки кадра
+			 * @param payload ожидаемая полезная нагрузка кадра
+			 * @return        признак совпадения полезной нагрузки
+			 *
+			 */
+			static bool matches(const uint8_t * data, const size_t size, const std::vector <uint8_t> & payload) noexcept {
+				// Сверяем размер и содержимое полезной нагрузки кадра
+				return ((size == payload.size()) && ((size == 0) || (::memcmp(data, payload.data(), size) == 0)));
+			}
+			/**
+			 * @brief Метод обработки принятого сервером пинга клиента
+			 *
+			 * @param cid  идентификатор события соединения
+			 * @param sid  идентификатор потока
+			 * @param data буфер полезной нагрузки пинга
+			 * @param size размер полезной нагрузки пинга
+			 *
+			 */
+			void serverPing([[maybe_unused]] const event::id_t cid, [[maybe_unused]] const uint64_t sid, const uint8_t * data, const size_t size) noexcept {
+				// Проверяем совпадение полезной нагрузки пинга клиента
+				this->_result.pinged = matches(data, size, this->_clientPayload);
+				// Проверяем полноту выполнения прогона
+				this->check();
+			}
+			/**
+			 * @brief Метод обработки принятого сервером ответа на пинг
+			 *
+			 * @param cid  идентификатор события соединения
+			 * @param sid  идентификатор потока
+			 * @param data буфер полезной нагрузки ответа
+			 * @param size размер полезной нагрузки ответа
+			 *
+			 */
+			void serverPong([[maybe_unused]] const event::id_t cid, [[maybe_unused]] const uint64_t sid, const uint8_t * data, const size_t size) noexcept {
+				// Проверяем совпадение полезной нагрузки ответа на пинг сервера
+				this->_result.serverPonged = matches(data, size, this->_serverPayload);
+				// Проверяем полноту выполнения прогона
+				this->check();
+			}
+			/**
+			 * @brief Метод обработки принятого клиентом пинга сервера
+			 *
+			 * @param sid  идентификатор потока
+			 * @param data буфер полезной нагрузки пинга
+			 * @param size размер полезной нагрузки пинга
+			 *
+			 */
+			void clientPing([[maybe_unused]] const uint64_t sid, const uint8_t * data, const size_t size) noexcept {
+				// Проверяем совпадение полезной нагрузки пинга сервера
+				this->_result.clientPinged = matches(data, size, this->_serverPayload);
+				// Проверяем полноту выполнения прогона
+				this->check();
+			}
+			/**
+			 * @brief Метод обработки принятого клиентом ответа на пинг
+			 *
+			 * @param sid  идентификатор потока
+			 * @param data буфер полезной нагрузки ответа
+			 * @param size размер полезной нагрузки ответа
+			 *
+			 */
+			void clientPong([[maybe_unused]] const uint64_t sid, const uint8_t * data, const size_t size) noexcept {
+				// Если проверка запущена ручным пингом - сверяем полезную нагрузку ответа
+				if(this->_clientPing)
+					// Проверяем совпадение полезной нагрузки ответа на ручной пинг
+					this->_result.ponged = matches(data, size, this->_clientPayload);
+				// Если проверка запущена таймером пингов - ответ несёт токен проверки
+				else if(this->_pingInterval > 0)
+					// Отмечаем получение ответа на автоматический пинг
+					this->_result.ponged = (data != nullptr) && (size == sizeof(uint64_t));
+				// Проверяем полноту выполнения прогона
+				this->check();
+			}
+			/**
+			 * @brief Метод проверки полноты выполнения прогона
+			 *
+			 */
+			void check() noexcept {
+				// Обмен завершён после получения эха и всех запрошенных проверок доступности
+				const bool complete = (
+					this->_result.echoed &&
+					(!this->_clientPing || (this->_result.pinged && this->_result.ponged)) &&
+					(!this->_serverPing || (this->_result.serverPonged && this->_result.clientPinged)) &&
+					((this->_pingInterval == 0) || this->_result.ponged)
+				);
+				// Если все условия прогона выполнены
+				if(complete)
+					// Завершаем обмен
+					this->finish();
 			}
 			/**
 			 * @brief Метод завершения обмена
@@ -1623,6 +1760,13 @@ namespace {
 				this->_client->version(this->_version);
 				// Включаем permessage-deflate клиентского фасада при необходимости
 				this->_client->permessageDeflate(this->_permessage);
+				// Настраиваем интервал автоматических пингов клиентского фасада при необходимости
+				if(this->_pingInterval > 0){
+					// Устанавливаем интервал отправки пингов клиентского фасада
+					this->_client->pingInterval(this->_pingInterval);
+					// Устанавливаем время ожидания ответа на пинг клиентского фасада
+					this->_client->waitPong(this->_waitPong);
+				}
 				// Создаём событие сервера транспорта прогона
 				this->_server->init(event::family_t::IPV4, this->_type, this->_protocol);
 				// Устанавливаем хост сервера на локальной петле
@@ -1633,6 +1777,10 @@ namespace {
 				this->_server->on <void (const event::status_t)> ("status", &ClientFacadeHarness::serverStatus, this, _1);
 				// Регистрируем коллбэк принятого сервером сообщения
 				this->_server->on <void (const event::id_t, const uint64_t, const uint8_t *, const size_t, const bool)> ("message", &ClientFacadeHarness::serverMessage, this, _1, _2, _3, _4, _5);
+				// Регистрируем коллбэк полученного сервером пинга клиента
+				this->_server->on <void (const event::id_t, const uint64_t, const uint8_t *, const size_t)> ("ping", &ClientFacadeHarness::serverPing, this, _1, _2, _3, _4);
+				// Регистрируем коллбэк полученного сервером ответа на пинг
+				this->_server->on <void (const event::id_t, const uint64_t, const uint8_t *, const size_t)> ("pong", &ClientFacadeHarness::serverPong, this, _1, _2, _3, _4);
 				// Создаём событие клиента потокового транспорта TCP
 				this->_client->init(event::family_t::IPV4, this->_type, this->_protocol);
 				// Устанавливаем опции клиента для неблокирующего обмена в одном потоке цикла
@@ -1649,6 +1797,10 @@ namespace {
 				this->_client->on <void (const uint16_t)> ("error", &ClientFacadeHarness::clientError, this, _1);
 				// Регистрируем коллбэк принятого клиентским фасадом сообщения
 				this->_client->on <void (const uint64_t, const uint8_t *, const size_t, const bool)> ("message", &ClientFacadeHarness::clientMessage, this, _1, _2, _3, _4);
+				// Регистрируем коллбэк полученного клиентским фасадом пинга сервера
+				this->_client->on <void (const uint64_t, const uint8_t *, const size_t)> ("ping", &ClientFacadeHarness::clientPing, this, _1, _2, _3);
+				// Регистрируем коллбэк полученного клиентским фасадом ответа на пинг
+				this->_client->on <void (const uint64_t, const uint8_t *, const size_t)> ("pong", &ClientFacadeHarness::clientPong, this, _1, _2, _3);
 					// Создаём событие уведомителя сторожевого таймаута
 					this->_watchdog = this->_notifier.create();
 					// Регистрируем отклик триггера уведомителя
@@ -1711,10 +1863,47 @@ namespace {
 				this->_attempts = attempts;
 			}
 			/**
+			 * @brief Метод включения ручного пинга сервера клиентским фасадом
+			 *
+			 * @param payload полезная нагрузка кадра PING
+			 *
+			 */
+			void pingClient(const std::vector <uint8_t> & payload) noexcept {
+				// Включаем ручной пинг сервера клиентским фасадом
+				this->_clientPing = true;
+				// Запоминаем полезную нагрузку кадра PING
+				this->_clientPayload = payload;
+			}
+			/**
+			 * @brief Метод включения ручного пинга клиента серверным фасадом
+			 *
+			 * @param payload полезная нагрузка кадра PING
+			 *
+			 */
+			void pingServer(const std::vector <uint8_t> & payload) noexcept {
+				// Включаем ручной пинг клиента серверным фасадом
+				this->_serverPing = true;
+				// Запоминаем полезную нагрузку кадра PING
+				this->_serverPayload = payload;
+			}
+			/**
+			 * @brief Метод настройки автоматических пингов клиентского фасада
+			 *
+			 * @param interval интервал отправки пингов в секундах
+			 * @param waitPong время ожидания ответа на пинг в секундах
+			 *
+			 */
+			void autoping(const uint16_t interval, const uint16_t waitPong) noexcept {
+				// Запоминаем интервал отправки пингов клиентского фасада
+				this->_pingInterval = interval;
+				// Запоминаем время ожидания ответа на пинг клиентского фасада
+				this->_waitPong = waitPong;
+			}
+			/**
 			 * @brief Конструктор
 			 *
 			 */
-			explicit ClientFacadeHarness(const event::type_t type = event::type_t::STREAM, const event::protocol_t protocol = event::protocol_t::TCP, const proto::http::version_t version = proto::http::version_t::HTTP1_1, QuicSecurity * security = nullptr, const proto::http::auth_t::type_t scheme = proto::http::auth_t::type_t::NONE, const proto::http::auth_t::hash_t hash = proto::http::auth_t::hash_t::SHA256, const bool multi = false, const bool permessage = false) noexcept : _notifier(), _watchdog(0), _server(), _client(), _security(security), _port(0), _result(), _type(type), _protocol(protocol), _version(version), _scheme(scheme), _hash(hash), _multi(multi), _permessage(permessage), _origin(), _origins(), _attempts(1) {}
+			explicit ClientFacadeHarness(const event::type_t type = event::type_t::STREAM, const event::protocol_t protocol = event::protocol_t::TCP, const proto::http::version_t version = proto::http::version_t::HTTP1_1, QuicSecurity * security = nullptr, const proto::http::auth_t::type_t scheme = proto::http::auth_t::type_t::NONE, const proto::http::auth_t::hash_t hash = proto::http::auth_t::hash_t::SHA256, const bool multi = false, const bool permessage = false) noexcept : _notifier(), _watchdog(0), _server(), _client(), _security(security), _port(0), _result(), _type(type), _protocol(protocol), _version(version), _scheme(scheme), _hash(hash), _multi(multi), _permessage(permessage), _origin(), _origins(), _attempts(1), _clientPing(false), _serverPing(false), _pingInterval(0), _waitPong(0), _clientPayload(), _serverPayload() {}
 
 	};
 };
@@ -4223,5 +4412,738 @@ TEST_F(WebsocketFacadeTest, ClientFacadeLargeMessageSctpH3){
 	ASSERT_TRUE(result.echoed);
 	// Проверяем что нарушений содержимого принятых сообщений нет
 	ASSERT_FALSE(harness.broken());
+}
+#endif
+
+/**
+ * @brief Внутренние средства интеграционного окружения проверки живости серверного фасада WebSocket
+ *
+ */
+namespace {
+	/**
+	 * @brief Класс интеграционного окружения обнаружения недоступного клиента сервером WebSocket
+	 *
+	 * @details Серверный фасад шлёт автоматические пинги сырому клиенту, прошедшему рукопожатие
+	 *          Upgrade, но не отвечающему на PING; по истечении ожидания сервер обязан закрыть
+	 *          сессию с кодом 1001 и уведомить потребителя коллбэком close
+	 *
+	 */
+	class ServerPingTimeoutHarness {
+		private:
+			// Уведомитель сторожевого таймаута
+			unit::notifier_t _notifier;
+			// Идентификатор события уведомителя сторожевого таймаута
+			event::id_t _watchdog;
+			// Серверный фасад WebSocket
+			server::websocket_t _server;
+			// Клиентский фасад raw-обмена по TCP
+			ProbeClient _client;
+			// Накопитель принятых клиентом октетов
+			std::string _rx;
+			// Стадия обмена: 0 — ответ Upgrade, 1 — ожидание кадров сервера
+			uint8_t _stage;
+			// Порт прослушивания сервера
+			uint16_t _port;
+			// Итоги прогона
+			result_t _result;
+			// Признак принятого клиентом кадра PING сервера
+			bool _pingSeen;
+		private:
+			/**
+			 * @brief Метод обработки изменения статуса сервера
+			 *
+			 * @param status статус состояния
+			 *
+			 */
+			void serverStatus(const event::status_t status) noexcept {
+				// Если сервер запущен
+				if(status == event::status_t::LAUNCHED){
+					// Начинаем прослушивание подключений
+					this->_server.listen(100);
+					// Поднимаем клиента в том же потоке цикла
+					this->_client.start();
+				}
+			}
+			/**
+			 * @brief Метод обработки закрытия сессии серверным фасадом
+			 *
+			 * @param cid  идентификатор события соединения
+			 * @param sid  идентификатор потока
+			 * @param code код закрытия сессии
+			 *
+			 */
+			void serverClose([[maybe_unused]] const event::id_t cid, [[maybe_unused]] const uint64_t sid, const uint16_t code) noexcept {
+				// Запоминаем код закрытия сессии по отсутствию ответа на пинг
+				this->_result.closeCode = code;
+				// Сигнализируем завершение обмена
+				this->finish();
+			}
+			/**
+			 * @brief Метод обработки подключения клиента
+			 *
+			 * @param ok результат подключения
+			 *
+			 */
+			void clientConnect(const bool ok) noexcept {
+				// Если подключение установлено
+				if(ok){
+					// Формируем запрос переключения протокола Upgrade
+					const std::string request =
+						"GET /chat HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+						"Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n";
+					// Отправляем запрос переключения протокола серверу
+					this->_client.send(request.data(), request.size());
+				}
+			}
+			/**
+			 * @brief Метод обработки принятых клиентом данных
+			 *
+			 * @param buffer буфер входящих данных
+			 * @param size   размер буфера входящих данных
+			 *
+			 */
+			void clientRead(const uint8_t * buffer, const size_t size) noexcept {
+				// Добавляем принятые октеты к накопителю
+				this->_rx.append(reinterpret_cast <const char *> (buffer), size);
+				// Если ожидается ответ переключения протокола
+				if(this->_stage == 0){
+					// Ищем конец шапки HTTP-ответа
+					const size_t end = this->_rx.find("\r\n\r\n");
+					// Если шапка ответа получена целиком
+					if(end != std::string::npos){
+						// Проверяем стартовую строку ответа переключения протокола
+						this->_result.upgraded = (this->_rx.compare(0, 12, "HTTP/1.1 101") == 0);
+						// Удаляем шапку ответа из накопителя
+						this->_rx.erase(0, end + 4);
+						// Переходим к наблюдению за кадрами сервера
+						this->_stage = 1;
+					}
+				}
+				// Сервер шлёт немаскированный кадр PING: первый октет 0x89, длина токена 8
+				if((this->_stage == 1) && (this->_rx.size() >= 2) && (static_cast <uint8_t> (this->_rx[0]) == 0x89) && (static_cast <uint8_t> (this->_rx[1]) == 8))
+					// Запоминаем получение кадра проверки доступности от сервера
+					this->_pingSeen = true;
+			}
+			/**
+			 * @brief Метод сигнализации завершения обмена
+			 *
+			 */
+			void finish() noexcept {
+				// Останавливаем событие клиента
+				this->_client.stop();
+				// Будим цикл событий сервера для возврата из start
+				this->_server.stop();
+			}
+		private:
+			/**
+			 * @brief Метод обработки триггера сторожевого таймаута
+			 *
+			 * @param eid  идентификатор события уведомителя
+			 * @param size размер принятого сигнала
+			 *
+			 */
+			void watchdog([[maybe_unused]] const event::id_t eid, [[maybe_unused]] const size_t size) noexcept {
+				// Помечаем прерывание прогона сторожевым таймаутом
+				this->_result.timedOut = true;
+				// Останавливаем событие клиента
+				this->_client.stop();
+				// Будим цикл событий сервера для завершения фонового потока
+				this->_server.stop();
+			}
+		public:
+			/**
+			 * @brief Метод проверки получения кадра PING сервера
+			 *
+			 * @return признак принятого кадра PING
+			 *
+			 */
+			bool pingSeen() const noexcept {
+				// Выводим признак принятого кадра PING
+				return this->_pingSeen;
+			}
+			/**
+			 * @brief Метод выполнения прогона
+			 *
+			 * @param timeout сторожевой таймаут в миллисекундах
+			 * @return        итоги прогона
+			 *
+			 */
+			result_t execute(const uint32_t timeout) noexcept {
+				// Выбираем свободный порт прослушивания
+				this->_port = pickTestPort(24400);
+				// Создаём событие сервера потокового транспорта TCP
+				this->_server.init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+				// Устанавливаем хост сервера на локальной петле
+				this->_server.setHost("127.0.0.1");
+				// Устанавливаем порт прослушивания сервера
+				this->_server.setPort(this->_port);
+				// Устанавливаем интервал автоматических пингов сервера
+				this->_server.pingInterval(1);
+				// Устанавливаем время ожидания ответа на пинг сервера
+				this->_server.waitPong(2);
+				// Регистрируем коллбэк изменения статуса сервера
+				this->_server.on <void (const event::status_t)> ("status", &ServerPingTimeoutHarness::serverStatus, this, _1);
+				// Регистрируем коллбэк закрытия сессии серверным фасадом
+				this->_server.on <void (const event::id_t, const uint64_t, const uint16_t)> ("close", &ServerPingTimeoutHarness::serverClose, this, _1, _2, _3);
+				// Создаём событие клиента потокового транспорта TCP
+				this->_client.init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+				// Устанавливаем опции клиента для неблокирующего обмена в одном потоке цикла
+				this->_client.setOptions(event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY);
+				// Устанавливаем адрес сервера на локальной петле
+				this->_client.setTarget("127.0.0.1");
+				// Устанавливаем порт сервера
+				this->_client.setTargetPort(this->_port);
+				// Регистрируем коллбэк подключения клиента
+				this->_client.on <void (const bool)> ("connect", &ServerPingTimeoutHarness::clientConnect, this, _1);
+				// Регистрируем коллбэк принятых клиентом данных
+				this->_client.on <void (const uint8_t *, const size_t)> ("read", &ServerPingTimeoutHarness::clientRead, this, _1, _2);
+				// Создаём событие уведомителя сторожевого таймаута
+				this->_watchdog = this->_notifier.create();
+				// Регистрируем отклик триггера уведомителя
+				this->_notifier.on <void (const event::id_t, const size_t)> ("trigger", &ServerPingTimeoutHarness::watchdog, this, _1, _2);
+				// Обещание завершения работы фонового потока цикла событий
+				std::promise <void> finished;
+				// Ожидание завершения работы фонового потока цикла событий
+				std::future <void> waiter = finished.get_future();
+				// Запускаем сервер-лаунчер в фоновом потоке
+				std::thread worker([this, &finished]() noexcept {
+					// Запускаем цикл событий сервера
+					this->_server.start();
+					// Сигнализируем завершение работы фонового потока
+					finished.set_value();
+				});
+				// Ожидаем завершения обмена в пределах сторожевого таймаута
+				if(waiter.wait_for(std::chrono::milliseconds(timeout)) == std::future_status::timeout){
+					// Октет сигнала сторожевого таймаута
+					const uint8_t signal = 1;
+					// Передаём остановку в поток цикла через уведомитель
+					this->_notifier.trigger(this->_watchdog, &signal, sizeof(signal));
+					// Ожидаем завершения фонового потока
+					waiter.wait_for(std::chrono::seconds(5));
+				}
+				// Дожидаемся завершения фонового потока
+				if(worker.joinable())
+					// Соединяем фоновый поток
+					worker.join();
+				// Выводим итоги прогона
+				return this->_result;
+			}
+			/**
+			 * @brief Конструктор
+			 *
+			 */
+			explicit ServerPingTimeoutHarness() noexcept : _notifier(), _watchdog(0), _server(), _client(), _rx(), _stage(0), _port(0), _result(), _pingSeen(false) {}
+	};
+}
+
+/**
+ * @brief Метод проверки ручного пинга и ответа на него двумя фасадами поверх HTTP/1.1
+ *
+ */
+TEST_F(WebsocketFacadeTest, ClientFacadeManualPingPong){
+	// Создаём интеграционное окружение двух фасадов WebSocket поверх HTTP/1.1
+	ClientFacadeHarness harness;
+	// Включаем ручной пинг сервера клиентским фасадом
+	harness.pingClient({'p', 'i', 'n', 'g'});
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что клиентский фасад выполнил переключение протокола
+	ASSERT_TRUE(result.upgraded);
+	// Проверяем что эхо сообщения доставлено
+	ASSERT_TRUE(result.echoed);
+	// Проверяем что сервер получил пинг с исходной полезной нагрузкой
+	ASSERT_TRUE(result.pinged);
+	// Проверяем что клиент получил ответ PONG с исходной полезной нагрузкой
+	ASSERT_TRUE(result.ponged);
+}
+
+/**
+ * @brief Метод проверки ручного пинга и ответа на него двумя фасадами поверх HTTP/2
+ *
+ */
+TEST_F(WebsocketFacadeTest, ClientFacadeManualPingPongH2){
+	// Создаём интеграционное окружение двух фасадов WebSocket поверх HTTP/2
+	ClientFacadeHarness harness(event::type_t::STREAM, event::protocol_t::TCP, proto::http::version_t::HTTP2);
+	// Включаем ручной пинг сервера клиентским фасадом
+	harness.pingClient({'p', 'i', 'n', 'g'});
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что клиентский фасад выполнил переключение протокола
+	ASSERT_TRUE(result.upgraded);
+	// Проверяем что эхо сообщения доставлено
+	ASSERT_TRUE(result.echoed);
+	// Проверяем что сервер получил пинг с исходной полезной нагрузкой
+	ASSERT_TRUE(result.pinged);
+	// Проверяем что клиент получил ответ PONG с исходной полезной нагрузкой
+	ASSERT_TRUE(result.ponged);
+}
+
+/**
+ * @brief Метод проверки ручного пинга клиента серверным фасадом и ответа на него
+ *
+ */
+TEST_F(WebsocketFacadeTest, ClientFacadeServerPingPong){
+	// Создаём интеграционное окружение двух фасадов WebSocket поверх HTTP/1.1
+	ClientFacadeHarness harness;
+	// Включаем ручной пинг клиента серверным фасадом
+	harness.pingServer({'s', 'r', 'v', '!'});
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что эхо сообщения доставлено
+	ASSERT_TRUE(result.echoed);
+	// Проверяем что клиент получил пинг с исходной полезной нагрузкой
+	ASSERT_TRUE(result.clientPinged);
+	// Проверяем что сервер получил ответ PONG с исходной полезной нагрузкой
+	ASSERT_TRUE(result.serverPonged);
+}
+
+/**
+ * @brief Метод проверки автоматических пингов клиентского фасада по таймеру
+ *
+ */
+TEST_F(WebsocketFacadeTest, ClientFacadeAutoPingTimer){
+	// Создаём интеграционное окружение двух фасадов WebSocket поверх HTTP/1.1
+	ClientFacadeHarness harness;
+	// Включаем автоматические пинги клиентского фасада каждую секунду с ожиданием ответа три секунды
+	harness.autoping(1, 3);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что эхо сообщения доставлено
+	ASSERT_TRUE(result.echoed);
+	// Проверяем что клиент получил ответ на автоматический пинг
+	ASSERT_TRUE(result.ponged);
+}
+
+/**
+ * @brief Метод проверки закрытия серверным фасадом сессии при отсутствии ответа на пинг
+ *
+ */
+TEST_F(WebsocketFacadeTest, ServerFacadePingTimeout){
+	// Создаём интеграционное окружение проверки живости серверного фасада
+	ServerPingTimeoutHarness harness;
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что клиент прошёл переключение протокола
+	ASSERT_TRUE(result.upgraded);
+	// Проверяем что сервер отправил кадр проверки доступности
+	ASSERT_TRUE(harness.pingSeen());
+	// Проверяем что сервер закрыл сессию с кодом выхода
+	ASSERT_EQ(result.closeCode, 1001);
+}
+
+/**
+ * Для операционных систем с поддержкой POSIX-гнезд
+ */
+#if !defined(_WIN32) && !defined(_WIN64)
+/**
+ * @brief Внутренние средства интеграционного окружения проверки живости клиентского фасада WebSocket
+ *
+ */
+namespace {
+	/**
+	 * @brief Класс интеграционного окружения обнаружения недоступного сервера клиентским фасадом
+	 *
+	 * @details Сырой TCP-сервер подтверждает переключение протокола Upgrade и игнорирует
+	 *          кадры PING клиентского фасада; по истечении ожидания клиент обязан закрыть
+	 *          соединение и уведомить потребителя коллбэком close с кодом 1001
+	 *
+	 */
+	class ClientPingTimeoutHarness {
+		private:
+			// Уведомитель сторожевого таймаута
+			unit::notifier_t _notifier;
+			// Идентификатор события уведомителя сторожевого таймаута
+			event::id_t _watchdog;
+			// Клиентский фасад WebSocket
+			std::unique_ptr <client::websocket_t> _client;
+			// Слушающее гнездо сырого TCP-сервера
+			int32_t _server;
+			// Порт прослушивания сырого TCP-сервера
+			uint16_t _port;
+			// Итоги прогона
+			result_t _result;
+			// Признак получения сырым сервером кадра PING
+			std::atomic <bool> _pingSeen;
+			// Признак завершения прогона для сторожа
+			std::atomic <bool> _done;
+			// Признак остановки фонового сырого сервера
+			std::atomic <bool> _stopped;
+			// Криптография выработки ключа подтверждения Upgrade
+			crypto_t _crypto;
+			// Кодек серверной стороны для выработки ключа ответа
+			proto::websocket::server_t _codec;
+		private:
+			/**
+			 * @brief Метод обработки открытия сессии клиентским фасадом
+			 *
+			 * @param sid идентификатор потока
+			 *
+			 */
+			void clientOpen([[maybe_unused]] const uint64_t sid) noexcept {
+				// Помечаем переключение протокола выполненным
+				this->_result.upgraded = true;
+			}
+			/**
+			 * @brief Метод обработки закрытия сессии клиентским фасадом
+			 *
+			 * @param sid  идентификатор потока
+			 * @param code код закрытия сессии
+			 *
+			 */
+			void clientClose([[maybe_unused]] const uint64_t sid, const uint16_t code) noexcept {
+				// Запоминаем код закрытия сессии по отсутствию ответа на пинг
+				this->_result.closeCode = code;
+				// Сигнализируем завершение обмена
+				this->finish();
+			}
+			/**
+			 * @brief Метод обработки отказа клиентского фасада
+			 *
+			 * @param code код статуса ответа сервера
+			 *
+			 */
+			void clientError([[maybe_unused]] const uint16_t code) noexcept {
+				// Сигнализируем завершение обмена
+				this->finish();
+			}
+			/**
+			 * @brief Метод сигнализации завершения обмена
+			 *
+			 */
+			void finish() noexcept {
+				// Отмечаем завершение прогона для сторожа
+				this->_done.store(true);
+				// Останавливаем цикл событий клиентского фасада
+				this->_client->stop();
+			}
+			/**
+			 * @brief Метод обработки триггера сторожевого таймаута
+			 *
+			 * @param eid  идентификатор события уведомителя
+			 * @param size размер принятого сигнала
+			 *
+			 */
+			void watchdog([[maybe_unused]] const event::id_t eid, [[maybe_unused]] const size_t size) noexcept {
+				// Помечаем прерывание прогона сторожевым таймаутом
+				this->_result.timedOut = true;
+				// Сигнализируем завершение обмена
+				this->finish();
+			}
+			/**
+			 * @brief Метод отправки октетов гнезду целиком
+			 *
+			 * @param conn гнездо получателя
+			 * @param data буфер отправляемых октетов
+			 * @param size размер буфера отправляемых октетов
+			 * @return     признак успешной отправки
+			 *
+			 */
+			static bool sendAll(const int32_t conn, const char * data, size_t size) noexcept {
+				/**
+				 * Отправляем октеты до исчерпания буфера
+				 */
+				while(size > 0){
+					// Отправляем очередную порцию октетов
+					const ssize_t bytes = ::send(conn, data, size, 0);
+					// Прерываем отправку при отказе гнезда
+					if(bytes <= 0)
+						// Выводим отказ отправки
+						return false;
+					// Смещаем указатель за отправленной порцией
+					data += bytes;
+					// Уменьшаем остаток на размер отправленной порции
+					size -= static_cast <size_t> (bytes);
+				}
+				// Выводим успешную отправку
+				return true;
+			}
+			/**
+			 * @brief Метод обслуживания сырым TCP-сервером единственного подключения
+			 *
+			 */
+			void serve() noexcept {
+				// Гнездо принятого подключения
+				int32_t conn = -1;
+				/**
+				 * Ожидаем подключение клиента с периодической проверкой остановки
+				 */
+				while(!this->_stopped.load()){
+					// Набор гнезд для ожидания подключения
+					fd_set reads;
+					// Очищаем набор гнезд
+					FD_ZERO(&reads);
+					// Добавляем слушающее гнездо в набор ожидания
+					FD_SET(this->_server, &reads);
+					// Предел ожидания готовности гнезда
+					timeval timeout;
+					// Задаём предел ожидания в сто миллисекунд
+					timeout.tv_sec = 0;
+					// Задаём микросекундную часть предела ожидания
+					timeout.tv_usec = 100000;
+					// Ожидаем готовность слушающего гнезда
+					if(::select(this->_server + 1, &reads, nullptr, nullptr, &timeout) > 0)
+						// Принимаем подключение клиента
+						conn = ::accept(this->_server, nullptr, nullptr);
+					// Прерываем ожидание при принятом подключении
+					if(conn >= 0)
+						// Выходим из ожидания подключения
+						break;
+				}
+				// Без подключения обслуживать нечего
+				if(conn < 0)
+					// Выходим из обслуживания
+					return;
+				// Накопитель октетов запроса Upgrade
+				std::string request;
+				// Буфер приёма октетов запроса
+				char chunk[1024];
+				/**
+				 * Читаем запрос Upgrade до конца шапки
+				 */
+				while(request.find("\r\n\r\n") == std::string::npos){
+					// Принимаем очередную порцию октетов запроса
+					const ssize_t bytes = ::recv(conn, chunk, sizeof(chunk), 0);
+					// Прерываем чтение при закрытии гнезда
+					if(bytes <= 0)
+						// Выходим из чтения запроса
+						break;
+					// Дополняем накопитель принятыми октетами
+					request.append(chunk, static_cast <size_t> (bytes));
+				}
+				// Поиск ключа рукопожатия клиента в запросе
+				const std::string header = "Sec-WebSocket-Key: ";
+				// Позиция ключа рукопожатия в запросе
+				const size_t start = request.find(header);
+				// Ключ рукопожатия клиента
+				std::string key;
+				// Если ключ рукопожатия найден
+				if(start != std::string::npos){
+					// Начало значения ключа рукопожатия
+					const size_t begin = start + header.size();
+					// Конец значения ключа рукопожатия
+					const size_t end = request.find("\r\n", begin);
+					// Извлекаем значение ключа рукопожатия
+					key = request.substr(begin, (end == std::string::npos) ? std::string::npos : (end - begin));
+				}
+				// Вырабатываем ключ ответа сервера
+				const std::string accept = this->_codec.accept(key);
+				// Собираем ответ переключения протокола Upgrade
+				const std::string response = (
+					"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+					"Sec-WebSocket-Accept: " + accept + "\r\n\r\n"
+				);
+				// Отправляем ответ переключения протокола Upgrade
+				if(!sendAll(conn, response.data(), response.size())){
+					// Закрываем гнездо подключения
+					::closesocket(conn);
+					// Выходим из обслуживания
+					return;
+				}
+				// Накопитель принятых кадров клиента
+				std::string frames;
+				/**
+				 * Читаем кадры клиента и не отвечаем на них
+				 */
+				while(!this->_stopped.load()){
+					// Набор гнезд для ожидания данных клиента
+					fd_set reads;
+					// Очищаем набор гнезд
+					FD_ZERO(&reads);
+					// Добавляем гнездо подключения в набор ожидания
+					FD_SET(conn, &reads);
+					// Предел ожидания готовности гнезда
+					timeval timeout;
+					// Задаём предел ожидания в сто миллисекунд
+					timeout.tv_sec = 0;
+					// Задаём микросекундную часть предела ожидания
+					timeout.tv_usec = 100000;
+					// Ожидаем данные клиента
+					if(::select(conn + 1, &reads, nullptr, nullptr, &timeout) <= 0)
+						// Продолжаем ожидание данных клиента
+						continue;
+					// Принимаем очередную порцию кадров клиента
+					const ssize_t bytes = ::recv(conn, chunk, sizeof(chunk), 0);
+					// Прерываем чтение при закрытии гнезда
+					if(bytes <= 0)
+						// Выходим из чтения кадров
+						break;
+					// Дополняем накопитель принятыми октетами кадров
+					frames.append(chunk, static_cast <size_t> (bytes));
+					// Клиент шлёт маскированный кадр PING: первый октет 0x89, второй 0x88
+					if(!this->_pingSeen.load() && (frames.size() >= 2) && (static_cast <uint8_t> (frames[0]) == 0x89) && (static_cast <uint8_t> (frames[1]) == 0x88))
+						// Запоминаем получение кадра проверки доступности от клиента
+						this->_pingSeen.store(true);
+				}
+				// Закрываем гнездо подключения
+				::closesocket(conn);
+			}
+		public:
+			/**
+			 * @brief Метод проверки получения сырым сервером кадра PING
+			 *
+			 * @return признак принятого кадра PING
+			 *
+			 */
+			bool pingSeen() const noexcept {
+				// Выводим признак принятого кадра PING
+				return this->_pingSeen.load();
+			}
+			/**
+			 * @brief Метод выполнения прогона
+			 *
+			 * @param timeout сторожевой таймаут в миллисекундах
+			 * @return        итоги прогона
+			 *
+			 */
+			result_t execute(const uint32_t timeout) noexcept {
+				// Создаём слушающее гнездо сырого TCP-сервера
+				this->_server = ::socket(AF_INET, SOCK_STREAM, 0);
+				// Без слушающего гнезда прогон невозможен
+				if(this->_server < 0)
+					// Выводим итоги прогона
+					return this->_result;
+				// Разрешаем повторное использование адреса гнезда
+				int32_t optVal = 1;
+				// Устанавливаем опцию повторного использования адреса
+				::setsockopt(this->_server, SOL_SOCKET, SO_REUSEADDR, reinterpret_cast <const char *> (&optVal), sizeof(optVal));
+				// Адрес привязки слушающего гнезда
+				sockaddr_in addr;
+				// Очищаем структуру адреса
+				::memset(&addr, 0, sizeof(addr));
+				// Устанавливаем семейство адресов IPv4
+				addr.sin_family = AF_INET;
+				// Устанавливаем адрес локальной петли
+				addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+				// Устанавливаем эфемерный порт
+				addr.sin_port = 0;
+				// Привязываем слушающее гнездо к локальной петле
+				if(::bind(this->_server, reinterpret_cast <const sockaddr *> (&addr), sizeof(addr)) != 0){
+					// Закрываем слушающее гнездо
+					::closesocket(this->_server);
+					// Обнуляем гнездо сырого TCP-сервера
+					this->_server = -1;
+					// Выводим итоги прогона
+					return this->_result;
+				}
+				// Переводим гнездо в режим прослушивания
+				::listen(this->_server, 1);
+				// Длина структуры адреса привязанного гнезда
+				socklen_t length = sizeof(addr);
+				// Получаем выданный системой порт прослушивания
+				::getsockname(this->_server, reinterpret_cast <sockaddr *> (&addr), &length);
+				// Запоминаем порт прослушивания сырого TCP-сервера
+				this->_port = ntohs(addr.sin_port);
+				// Устанавливаем объект криптографии кодеку серверной стороны
+				this->_codec.crypto(&this->_crypto);
+				// Создаём клиентский фасад WebSocket
+				this->_client = std::make_unique <client::websocket_t> ();
+				// Создаём событие клиента потокового транспорта TCP
+				this->_client->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+				// Устанавливаем опции клиента для неблокирующего обмена в одном потоке цикла
+				this->_client->setOptions(event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY);
+				// Устанавливаем адрес сервера на локальной петле
+				this->_client->setTarget("127.0.0.1");
+				// Устанавливаем порт сырого TCP-сервера
+				this->_client->setTargetPort(this->_port);
+				// Устанавливаем путь цели запроса переключения протокола
+				this->_client->path("/chat");
+				// Устанавливаем интервал автоматических пингов клиентского фасада
+				this->_client->pingInterval(1);
+				// Устанавливаем время ожидания ответа на пинг клиентского фасада
+				this->_client->waitPong(2);
+				// Регистрируем коллбэк открытия сессии клиентским фасадом
+				this->_client->on <void (const uint64_t)> ("open", &ClientPingTimeoutHarness::clientOpen, this, _1);
+				// Регистрируем коллбэк закрытия сессии клиентским фасадом
+				this->_client->on <void (const uint64_t, const uint16_t)> ("close", &ClientPingTimeoutHarness::clientClose, this, _1, _2);
+				// Регистрируем коллбэк отказа клиентского фасада
+				this->_client->on <void (const uint16_t)> ("error", &ClientPingTimeoutHarness::clientError, this, _1);
+				// Создаём событие уведомителя сторожевого таймаута
+				this->_watchdog = this->_notifier.create();
+				// Регистрируем отклик триггера уведомителя
+				this->_notifier.on <void (const event::id_t, const size_t)> ("trigger", &ClientPingTimeoutHarness::watchdog, this, _1, _2);
+				// Запускаем обслуживание сырого TCP-сервера в фоновом потоке
+				std::thread worker([this]() noexcept {
+					// Обслуживаем единственное подключение клиента
+					this->serve();
+				});
+				// Поток сторожа времени прогона
+				std::thread guard([this, timeout]() noexcept {
+					// Счётчик прошедшего времени прогона
+					uint32_t elapsed = 0;
+					/**
+					 * Отсчитываем время прогона до завершения или таймаута
+					 */
+					while(!this->_done.load() && (elapsed < timeout)){
+						// Выдерживаем шаг отсчёта времени
+						std::this_thread::sleep_for(std::chrono::milliseconds(50));
+						// Увеличиваем прошедшее время прогона
+						elapsed += 50;
+					}
+					// Если прогон не завершён в срок
+					if(!this->_done.load()){
+						// Октет сигнала сторожевого таймаута
+						const uint8_t signal = 1;
+						// Передаём остановку в поток цикла через уведомитель
+						this->_notifier.trigger(this->_watchdog, &signal, sizeof(signal));
+					}
+				});
+				// Запускаем цикл событий клиентского фасада до остановки
+				this->_client->start();
+				// Отмечаем завершение прогона для сторожа
+				this->_done.store(true);
+				// Останавливаем фоновый сырой сервер
+				this->_stopped.store(true);
+				// Дожидаемся завершения фонового потока сырого сервера
+				if(worker.joinable())
+					// Соединяем фоновый поток сырого сервера
+					worker.join();
+				// Дожидаемся завершения потока сторожа
+				if(guard.joinable())
+					// Соединяем поток сторожа
+					guard.join();
+				// Закрываем слушающее гнездо сырого сервера
+				::closesocket(this->_server);
+				// Обнуляем гнездо сырого TCP-сервера
+				this->_server = -1;
+				// Выводим итоги прогона
+				return this->_result;
+			}
+			/**
+			 * @brief Конструктор
+			 *
+			 */
+			explicit ClientPingTimeoutHarness() noexcept :
+			 _notifier(), _watchdog(0), _client(), _server(-1), _port(0), _result(),
+			 _pingSeen(false), _done(false), _stopped(false), _crypto(), _codec() {}
+	};
+}
+
+/**
+ * @brief Метод проверки закрытия клиентским фасадом сессии при отсутствии ответа на пинг
+ *
+ */
+TEST_F(WebsocketFacadeTest, ClientFacadePingTimeout){
+	// Создаём интеграционное окружение проверки живости клиентского фасада
+	ClientPingTimeoutHarness harness;
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что клиент прошёл переключение протокола
+	ASSERT_TRUE(result.upgraded);
+	// Проверяем что клиент отправил кадр проверки доступности
+	ASSERT_TRUE(harness.pingSeen());
+	// Проверяем что клиент закрыл сессию с кодом выхода
+	ASSERT_EQ(result.closeCode, 1001);
 }
 #endif

@@ -55,6 +55,9 @@ namespace awh {
 		 */
 		typedef class websocket_t::Front {
 			protected:
+				// Идентификатор последнего отправленного пинга
+				uint64_t _pingSeq;
+			protected:
 				// Фасад клиента WebSocket, которому принадлежит соединение
 				websocket_t & _client;
 			protected:
@@ -146,6 +149,17 @@ namespace awh {
 				void parse(const uint64_t sid, peer_t & peer, const uint8_t * data, const size_t size) noexcept;
 			public:
 				/**
+				 * @brief Метод таймера проверки живости сессий соединения
+				 *
+				 * @param interval интервал отправки пингов в миллисекундах
+				 * @param waitPong время ожидания ответа на пинг в миллисекундах
+				 * @param sid      идентификатор потерявшей живость сессии
+				 * @return         признак обнаружения потерявшей живость сессии
+				 *
+				 */
+				bool pinging(const uint32_t interval, const uint32_t waitPong, uint64_t & sid) noexcept;
+			public:
+				/**
 				 * @brief Метод открытия состояния сессии
 				 *
 				 * @param sid     идентификатор потока, ноль для единственной сессии соединения
@@ -196,6 +210,17 @@ namespace awh {
 				 *
 				 */
 				virtual void stream(const uint64_t sid, const string & data, const bool fin) noexcept;
+			public:
+				/**
+				 * @brief Метод отправки кадра PING сессии
+				 *
+				 * @param sid    идентификатор потока
+				 * @param buffer буфер полезной нагрузки кадра
+				 * @param size   размер буфера полезной нагрузки кадра
+				 * @return       результат отправки кадра
+				 *
+				 */
+				virtual bool ping(const uint64_t sid, const void * buffer, const size_t size) noexcept;
 			public:
 				/**
 				 * @brief Метод завершения сессии после принятого кадра закрытия

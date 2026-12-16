@@ -24,6 +24,7 @@
  */
 #include <sys/log.hpp>
 #include <sys/fmk.hpp>
+#include <sys/macro/lib.hpp>
 #include <cryptography/tls/coder.hpp>
 
 /**
@@ -54,8 +55,81 @@ awh::server::Websocket::Listener::Listener() noexcept :
  */
 awh::server::Websocket::Peer::Peer() noexcept :
  wirefin(false), upgraded(false), forbidden(false),
+ sendPing(0), respPong(0), pingToken(0),
  authorization(proto::http::auth_t::owner_t::SERVER) {}
 
+/**
+ * @brief Метод настройки таймера пингов
+ *
+ */
+void awh::server::Websocket::timers() noexcept {
+	// Снимаем прежний таймер пингов
+	if(this->_pingTimer){
+		// Останавливаем ранее созданный таймер
+		this->_timer.clear();
+		// Сбрасываем признак активного таймера пингов
+		this->_pingTimer = false;
+	}
+	// Если интервал отправки пингов задан
+	if(this->_pingInterval > 0){
+		// Создаём интервальный таймер проверки живости
+		const event::id_t tid = this->_timer.interval(this->_pingInterval);
+		// Если таймер создан
+		if(tid > 0){
+			// Устанавливаем функцию обратного вызова на срабатывание таймера
+			this->_timer.on <void (const event::id_t)> (tid, [this](const event::id_t) noexcept -> void {
+				// Проверяем живость сессий соединений по таймеру
+				this->pinging();
+			}, placeholders::_1);
+			// Запоминаем признак активного таймера пингов
+			this->_pingTimer = true;
+		}
+	}
+}
+/**
+ * @brief Метод обработки срабатывания таймера пингов
+ *
+ */
+void awh::server::Websocket::pinging() noexcept {
+	// Список идентификаторов активных соединений для обхода
+	vector <event::id_t> cids;
+	// Резервируем ёмкость под число активных соединений
+	cids.reserve(this->_fronts.size());
+	/**
+	 * Собираем идентификаторы активных соединений
+	 */
+	for(const auto & item : this->_fronts)
+		// Запоминаем идентификатор события соединения
+		cids.push_back(item.first);
+	/**
+	 * Проверяем живость сессий каждого соединения
+	 */
+	for(const event::id_t cid : cids){
+		// Ищем протокольный фронт соединения
+		auto entry = this->_fronts.find(cid);
+		// Если соединение уже закрыто
+		if(entry == this->_fronts.end())
+			// Пропускаем закрытое соединение
+			continue;
+		// Идентификатор потерявшей живость сессии
+		uint64_t sid = 0;
+		// Проверяем сессии соединения и рассылаем очередные пинги
+		if(entry->second->pinging(this->_pingInterval, this->_waitPong, sid)){
+			// Отсоединяем фронт от фасада, чтобы закрытие не освободило его до конца обработки
+			auto front = ::move(entry->second);
+			// Удаляем фронт из списка активных соединений
+			this->_fronts.erase(entry);
+			// Уведомляем потребителя о закрытии сессии по отсутствию ответа на пинг
+			if(this->_callback.is("close"))
+				// Передаём код закрытия по истечении ожидания ответа
+				this->_callback.call <void (const event::id_t, const uint64_t, const uint16_t)> ("close", cid, sid, 1001);
+			// Отправляем кадр закрытия с причиной отсутствия ответа
+			front->close(sid, 1001, "PING response not received");
+			// Разрываем соединение с потерявшим живость клиентом
+			front->drop(sid, 1001);
+		}
+	}
+}
 /**
  * @brief Метод обработки открытия соединения QUIC
  *
@@ -470,7 +544,7 @@ void awh::server::Websocket::processTLS(const tls::coder::id_t id, const event::
  * @param error код ошибки закрытия
  *
  */
-void awh::server::Websocket::closed(const event::id_t cid, [[maybe_unused]] const awh::proto::quic::error_t error) noexcept {
+void awh::server::Websocket::closed(const event::id_t cid, [[maybe_unused]] const proto::quic::error_t error) noexcept {
 	// Удаляем протокольный фронт соединения из списка активных
 	this->_fronts.erase(cid);
 	// Удаляем накопление преамбулы закрытого соединения
@@ -700,6 +774,28 @@ void awh::server::Websocket::stream(const event::id_t cid, const uint64_t sid, c
 		}
 	}
 #endif
+/**
+ * @brief Метод остановки работы сервера
+ *
+ */
+void awh::server::Websocket::stop() noexcept {
+	// Останавливаем таймер пингов
+	this->_timer.clear();
+	// Сбрасываем признак активного таймера пингов
+	this->_pingTimer = false;
+	// Останавливаем работу базового сервера
+	server_t::stop();
+}
+/**
+ * @brief Метод запуска работы сервера
+ *
+ */
+void awh::server::Websocket::start() noexcept {
+	// Настраиваем таймер пингов до входа в цикл событий
+	this->timers();
+	// Запускаем работу базового сервера
+	server_t::start();
+}
 /**
  * @brief Метод запуска прослушивания основного слушателя фасада
  *
@@ -970,6 +1066,49 @@ awh::event::id_t awh::server::Websocket::addListener(const event::family_t famil
 	return eid;
 }
 /**
+ * @brief Метод установки времени ожидания ответа на пинг
+ *
+ * @param sec время ожидания ответа в секундах (ноль отключает проверку)
+ *
+ */
+void awh::server::Websocket::waitPong(const uint16_t sec) noexcept {
+	// Устанавливаем время ожидания ответа на пинг в миллисекундах
+	this->_waitPong = (static_cast <uint32_t> (sec) * 1000);
+}
+/**
+ * @brief Метод установки интервала отправки пингов
+ *
+ * @param sec интервал времени выполнения пингов в секундах (ноль отключает)
+ *
+ */
+void awh::server::Websocket::pingInterval(const uint16_t sec) noexcept {
+	// Устанавливаем интервал отправки пингов в миллисекундах
+	this->_pingInterval = (static_cast <uint32_t> (sec) * 1000);
+	// Если таймер пингов активен - пересоздаём его с новым интервалом
+	if(this->_pingTimer)
+		// Перенастраиваем таймер пингов
+		this->timers();
+}
+/**
+ * @brief Метод отправки кадра PING проверки доступности клиента
+ *
+ * @param cid    идентификатор события соединения
+ * @param buffer буфер полезной нагрузки кадра
+ * @param size   размер буфера полезной нагрузки кадра
+ * @return       результат отправки кадра
+ *
+ */
+bool awh::server::Websocket::ping(const event::id_t cid, const void * buffer, const size_t size) noexcept {
+	// Ищем протокольный фронт соединения
+	auto entry = this->_fronts.find(cid);
+	// Если соединение не найдено
+	if(entry == this->_fronts.end())
+		// Выводим отказ
+		return false;
+	// Отправляем кадр PING всем активным сессиям соединения
+	return entry->second->broadcast(buffer, size);
+}
+/**
  * @brief Метод установки функции проверки токена доступа BEARER
  *
  * @param callback функция проверки токена доступа
@@ -1188,8 +1327,10 @@ bool awh::server::Websocket::sendMessage(const event::id_t cid, const uint64_t s
  *
  */
 awh::server::Websocket::Websocket() noexcept :
- _multi(false), _permessage(false),
- _clientFirst(true), _maxMessage(0),
+ _multi(false), _pingTimer(false),
+ _permessage(false), _clientFirst(true), 
+ _waitPong(PING_INTERVAL * 2),
+ _pingInterval(PING_INTERVAL), _maxMessage(0),
  _version(proto::http::version_t::HTTP1_1),
  _hash(proto::http::auth_t::hash_t::NONE),
  _mode(proto::http::auth_t::mode_t::SIMPLE),
@@ -1210,8 +1351,11 @@ awh::server::Websocket::Websocket() noexcept :
  *
  */
 awh::server::Websocket::Websocket(const tls::coder::id_t cts) noexcept :
- server_t(cts), _multi(false), _permessage(false),
- _clientFirst(true), _maxMessage(0),
+ server_t(cts),
+ _multi(false), _pingTimer(false),
+ _permessage(false), _clientFirst(true), 
+ _waitPong(PING_INTERVAL * 2),
+ _pingInterval(PING_INTERVAL), _maxMessage(0),
  _version(proto::http::version_t::HTTP1_1),
  _hash(proto::http::auth_t::hash_t::NONE),
  _mode(proto::http::auth_t::mode_t::SIMPLE),
@@ -1229,4 +1373,7 @@ awh::server::Websocket::Websocket(const tls::coder::id_t cts) noexcept :
  * @brief Деструктор
  *
  */
-awh::server::Websocket::~Websocket() noexcept = default;
+awh::server::Websocket::~Websocket() noexcept {
+	// Останавливаем таймер пингов
+	this->_timer.clear();
+}
