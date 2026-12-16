@@ -64,6 +64,8 @@ typedef class Demo {
 		bool _echoed;
 		// Признак открытого клиентского соединения
 		bool _opened;
+		// Признак отказа демонстрации по сторожевому таймауту
+		bool _failed;
 	private:
 		// Порт прослушивания сервера
 		uint16_t _port;
@@ -93,10 +95,39 @@ typedef class Demo {
 		 *
 		 */
 		void watchdog(const event::id_t, const size_t) noexcept {
+			// Если эхо ещё не доставлено — помечаем демонстрацию прерванной сторожевым таймаутом
+			if(!this->_echoed)
+				// Помечаем демонстрацию прерванной сторожевым таймаутом
+				this->_failed = true;
+			// Отправляем воркерам кластера команду завершения
+			this->_server->clusterBroadcast("close", 5);
 			// Останавливаем событие клиента
 			this->_client->stop();
 			// Будим цикл событий сервера
 			this->_server->stop();
+		}
+		/**
+		 * @brief Метод обработки сообщения воркера кластера
+		 *
+		 * @param pid  идентификатор процесса воркера
+		 * @param data буфер данных сообщения
+		 * @param size размер буфера данных сообщения
+		 *
+		 */
+		void clusterMessage(const pid_t, const uint8_t * data, const size_t size) noexcept {
+			// Если пришла команда завершения работы воркера
+			if((data != nullptr) && (string(reinterpret_cast <const char *> (data), size) == "close"))
+				// Останавливаем цикл событий воркера
+				this->_server->stop();
+			// Если пришло подтверждение обмена и демонстрация не прервана сторожевым таймаутом
+			else if(!this->_failed && (size > 0) && !this->_echoed) {
+				// Помечаем эхо доставленным
+				this->_echoed = true;
+				// Октет сигнала остановки кластера
+				const uint8_t signal = 1;
+				// Останавливаем кластер через обработчик уведомителя вне обработки сообщения
+				this->_notifier.trigger(this->_watchdog, &signal, sizeof(signal));
+			}
 		}
 	private:
 		/**
@@ -172,10 +203,19 @@ typedef class Demo {
 			cout << "Client received echo: " << message << endl;
 			// Проверяем доставленное эхо сообщения
 			this->_echoed = (message == "Hello");
-			// Останавливаем событие клиента
-			this->_client->stop();
-			// Будим цикл событий сервера для возврата из start
-			this->_server->stop();
+			// Если соединение обслуживает воркер кластера
+			if(this->_server->clusterFamily() == unit::cluster_t::family_t::CHILDREN){
+				// Если эхо доставлено — подтверждаем мастеру обмен
+				if(this->_echoed)
+					// Отправляем мастеру подтверждение доставленного эха
+					this->_server->clusterSend("echo", 4);
+			// Иначе останавливаем клиента и будим цикл событий сервера
+			} else {
+				// Останавливаем событие клиента
+				this->_client->stop();
+				// Будим цикл событий сервера для возврата из start
+				this->_server->stop();
+			}
 		}
 		/**
 		 * @brief Метод обработки отказа клиентского фасада
@@ -186,10 +226,13 @@ typedef class Demo {
 		void clientError(const uint16_t code) noexcept {
 			// Выводим код отказа переключения протокола
 			cout << "Client upgrade failed, code " << code << endl;
-			// Останавливаем событие клиента
-			this->_client->stop();
-			// Будим цикл событий сервера для возврата из start
-			this->_server->stop();
+			// Воркер кластера не останавливает свои события — даём отработать сторожевому таймауту
+			if(this->_server->clusterFamily() != unit::cluster_t::family_t::CHILDREN){
+				// Останавливаем событие клиента
+				this->_client->stop();
+				// Будим цикл событий сервера для возврата из start
+				this->_server->stop();
+			}
 		}
 	public:
 		/**
@@ -208,6 +251,8 @@ typedef class Demo {
 			this->_echoed = false;
 			// Сбрасываем признак открытого соединения для чистой демонстрации
 			this->_opened = false;
+			// Сбрасываем признак отказа по сторожевому таймауту для чистой демонстрации
+			this->_failed = false;
 			// Сохраняем тип сокета транспорта демонстрации
 			this->_type = type;
 			// Сохраняем выделенный демонстрации порт прослушивания
@@ -337,6 +382,8 @@ typedef class Demo {
 			this->_server->setPort(this->_port);
 			// Регистрируем коллбэк изменения статуса сервера
 			this->_server->on <void (const event::status_t)> ("status", &Demo::serverStatus, this, _1);
+			// Регистрируем коллбэк сообщения воркера кластера
+			this->_server->on <void (const pid_t, const uint8_t *, const size_t)> ("cluster_message", &Demo::clusterMessage, this, _1, _2, _3);
 			// Регистрируем коллбэк принятого сервером сообщения
 			this->_server->on <void (const event::id_t, const uint64_t, const uint8_t *, const size_t, const bool)> ("message", &Demo::serverMessage, this, _1, _2, _3, _4, _5);
 			// Создаём событие клиента транспорта демонстрации
@@ -399,6 +446,17 @@ typedef class Demo {
 			if(worker.joinable())
 				// Соединяем фоновый поток
 				worker.join();
+			// Если включён режим кластера — дожидаемся завершения всех воркеров кластера
+			if(this->_server->clusterMode() == event::mode_t::ENABLED){
+				// Предельное время ожидания завершения воркеров кластера
+				const auto deadline = chrono::steady_clock::now() + chrono::seconds(3);
+				/**
+				 * Ожидаем завершения всех воркеров кластера
+				 */
+				while(!this->_server->clusterWorkers().empty() && (chrono::steady_clock::now() < deadline))
+					// Передаём управление планировщику до следующего опроса воркеров
+					this_thread::sleep_for(chrono::milliseconds(10));
+			}
 			// Выводим итог демонстрации
 			cout << "WebSocket echo: " << (this->_echoed ? "OK" : "FAIL") << endl;
 			// Возвращаем признак успешного обмена
@@ -409,7 +467,8 @@ typedef class Demo {
 		 *
 		 */
 		explicit Demo() noexcept :
-		 _multi(false), _echoed(false), _opened(false),
+		 _multi(false), _echoed(false),
+		 _opened(false), _failed(false),
 		 _port(24801), _watchdog(0),
 		 _type(event::type_t::STREAM),
 		 _protocol(event::protocol_t::TCP),

@@ -100,6 +100,15 @@ namespace awh {
 				bool dispatch(const uint64_t sid, peer_t & peer) noexcept;
 			protected:
 				/**
+				 * @brief Метод вывода HTTP-сообщения рукопожатия в стандартный поток вывода
+				 *
+				 * @param banner заголовок направления сообщения
+				 * @param text   текст HTTP-сообщения
+				 *
+				 */
+				static void debug(const string & banner, const string & text) noexcept;
+			protected:
+				/**
 				 * @brief Метод формирования заголовков авторизации сессии
 				 *
 				 * @param peer состояние сессии

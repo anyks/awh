@@ -398,7 +398,7 @@ namespace awh {
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в журнал
-				log::debug("%s", __PRETTY_FUNCTION__, {path, password, corpus, limit, polic, secret}, log::flag_t::CRITICAL, error.what());
+				log::debug("%s", __PRETTY_FUNCTION__, {path, password, corpus, limit, policy, secret}, log::flag_t::CRITICAL, error.what());
 			/**
 			 * Если режим отладки не включён
 			 */

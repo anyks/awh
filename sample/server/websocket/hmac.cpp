@@ -271,7 +271,7 @@ typedef class Demo {
 			// Создаём событие сервера транспорта демонстрации
 			this->_server->init(event::family_t::IPV4, this->_type, this->_protocol);
 			// Устанавливаем схему HTTP-авторизации серверного фасада
-			this->_server->scheme(this->_scheme);
+			this->_server->scheme(this->_scheme, proto::http::auth_t::hash_t::SHA256);
 			// Устанавливаем версию HTTP транспорта серверного фасада
 			this->_server->version(this->_version);
 			// Устанавливаем название сервера вызова Digest-авторизации
@@ -307,7 +307,7 @@ typedef class Demo {
 			// Создаём событие клиента транспорта демонстрации
 			this->_client->init(event::family_t::IPV4, this->_type, this->_protocol);
 			// Устанавливаем схему HTTP-авторизации клиентского фасада
-			this->_client->scheme(this->_scheme);
+			this->_client->scheme(this->_scheme, proto::http::auth_t::hash_t::SHA256);
 			// Устанавливаем версию HTTP транспорта клиентского фасада
 			this->_client->version(this->_version);
 			// Устанавливаем логин пользователя авторизации

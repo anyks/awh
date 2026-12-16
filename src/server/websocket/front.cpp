@@ -19,6 +19,11 @@
  */
 
 /**
+ * Стандартные заголовочные файлы
+ */
+#include <iostream>
+
+/**
  * Подключаем заголовочные файлы проекта
  */
 #include "../../../include/sys/log.hpp"
@@ -231,6 +236,19 @@ bool awh::server::Websocket::Front::dispatch(const uint64_t sid, peer_t & peer) 
 	}
 	// Выводим результат
 	return result;
+}
+/**
+ * @brief Метод вывода HTTP-сообщения рукопожатия в стандартный поток вывода
+ *
+ * @param banner заголовок направления сообщения
+ * @param text   текст HTTP-сообщения
+ *
+ */
+void awh::server::Websocket::Front::debug(const string & banner, const string & text) noexcept {
+	// Выводим заголовок направления сообщения
+	std::cout << "\x1B[33m\x1B[1m^^^^^^^^^ " << banner << " ^^^^^^^^^\x1B[0m" << std::endl;
+	// Выводим текст HTTP-сообщения
+	std::cout << text << endl << std::flush;
 }
 /**
  * @brief Метод сборки полезной нагрузки кадра закрытия

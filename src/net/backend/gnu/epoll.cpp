@@ -32753,10 +32753,10 @@ namespace io {
 				// Вызываем функцию обратного вызова с установленным флагом события
 				client->callbacks.event(client->id, event::action_t::DISCONNECT);
 			/**
-			 * Выполняем перестройку события, возвращая ему годность к работе
+			 * @brief Выполняем перестройку события, возвращая ему годность к работе
 			 *
-			 * Возвращаем событию годность к работе перестройкой: дескриптор
-			 * пересоздаётся, настройки и идентификатор сохраняются
+			 * @note Возвращаем событию годность к работе перестройкой: дескриптор
+			 *       пересоздаётся, настройки и идентификатор сохраняются
 			 *
 			 * @details Тем самым потоковое событие после обрыва оказывается в том же
 			 *          положении, что и датаграммное: годно к работе, следующее
@@ -32790,11 +32790,10 @@ namespace io {
 						// Вызываем функцию обратного вызова для подключения
 						client->callbacks.connect(client->id, false);
 					/**
-					 * Возвращаем событие в состояние переподключения
+					 * @brief Возвращаем событие в состояние переподключения
 					 *
-					 * Попытка сорвалась - заводим следующую, и так без конца,
-					 * пока подключение не встанет либо вызывающий сам не удалит
-					 * событие
+					 * @note Попытка сорвалась - заводим следующую, и так без конца,
+					 *       пока подключение не встанет либо вызывающий сам не удалит событие
 					 *
 					 * @details Опция самостоятельного переподключения означает
 					 *          именно безостановочность. Круглосуточная система
@@ -33333,8 +33332,8 @@ namespace io {
 							case static_cast <uint8_t> (event::protocol_t::NONE):
 							// Если протокол интернета установлен как TCP
 							case static_cast <uint8_t> (event::protocol_t::TCP):
-								// Определяем разрешено ли подключение к прокси серверу
-								sock = ::accept(server->fd, &::__awh_trust_cast__ <struct sockaddr> (server->endpoint.client), &server->endpoint.size);
+								// Принимаем подключение неблокирующим образом: остановленный цикл не ждёт в accept
+								sock = ::accept4(server->fd, &::__awh_trust_cast__ <struct sockaddr> (server->endpoint.client), &server->endpoint.size, (SOCK_NONBLOCK | SOCK_CLOEXEC));
 							break;
 							// Если протокол интернета установлен как SCTP
 							case static_cast <uint8_t> (event::protocol_t::SCTP): {
@@ -33344,8 +33343,8 @@ namespace io {
 								switch(static_cast <uint8_t> (server->state.type)){
 									// Если событие принадлежит к типу STREAM
 									case static_cast <uint8_t> (event::type_t::STREAM):
-										// Определяем разрешено ли подключение к прокси серверу
-										sock = ::accept(server->fd, &::__awh_trust_cast__ <struct sockaddr> (server->endpoint.client), &server->endpoint.size);
+										// Принимаем подключение неблокирующим образом: остановленный цикл не ждёт в accept
+										sock = ::accept4(server->fd, &::__awh_trust_cast__ <struct sockaddr> (server->endpoint.client), &server->endpoint.size, (SOCK_NONBLOCK | SOCK_CLOEXEC));
 									break;
 									// Если событие принадлежит к типу SEQPACKET
 									case static_cast <uint8_t> (event::type_t::SEQPACKET): {

@@ -423,6 +423,10 @@ void awh::unit::Unit::stop() noexcept {
 				this->_status = event::status_t::DESTROYED;
 				// Выполняем функцию обратного вызова
 				this->_callback.call <void (const event::status_t)> ("status", this->_status);
+				// Останавливаем работу цикла базы событий
+				::__awh_working__.store(false, std::memory_order_release);
+				// Разблокируем работу базы событий
+				engine::io::kick();
 			}
 		}
 	/**

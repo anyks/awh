@@ -73,8 +73,20 @@ bool awh::client::Websocket::Http3::sendPeer(peer_t & peer) noexcept {
 		vector <proto::http::h3::qpack::field_t> fields;
 		// Идентификатор события соединения клиента
 		const event::id_t eid = static_cast <event::id_t> (this->_client._id.eid);
+		// Адрес хоста цели запроса из адреса соединения
+		const string target = (
+			(this->_client._params.protocol == event::protocol_t::QUIC) ?
+			this->_client._unit->quic.getTarget(eid) :
+			this->_client._unit->client.getTarget(eid)
+		);
+		// Порт цели запроса из адреса соединения
+		const uint16_t port = (
+			(this->_client._params.protocol == event::protocol_t::QUIC) ?
+			this->_client._unit->quic.getTargetPort(eid) :
+			this->_client._unit->client.getTargetPort(eid)
+		);
 		// Полномочия цели запроса из адреса соединения
-		const string authority = fmk::format("%s:%u", this->_client._unit->client.getTarget(eid).c_str(), this->_client._unit->client.getTargetPort(eid));
+		const string authority = fmk::format("%s:%u", target.c_str(), port);
 		// Дописываем псевдо-заголовок метода CONNECT
 		fields.emplace_back(":method", "CONNECT");
 		// Дописываем псевдо-заголовок полномочий цели
@@ -128,6 +140,23 @@ bool awh::client::Websocket::Http3::sendPeer(peer_t & peer) noexcept {
 		for(auto & header : this->credentials(peer))
 			// Дописываем очередной заголовок авторизации в запрос
 			fields.emplace_back(header.first, header.second);
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Собираем текст запроса переключения протокола из заголовков
+			string dump = "";
+			/**
+			 * Перебираем заголовки запроса
+			 */
+			for(const auto & field : fields)
+				// Дописываем очередной заголовок запроса
+				dump.append(field.name).append(": ").append(field.value).append("\r\n");
+			// Завершаем шапку запроса пустой строкой
+			dump.append("\r\n");
+			// Выводим запрос переключения протокола в стандартный поток вывода
+			this->debug("REQUEST", dump);
+		#endif
 		// Отправляем HEADERS расширенного CONNECT без завершения потока
 		this->_parser.sendHeaders(this->_sid, fields, false);
 		// Сообщаем об успешном начале обмена
@@ -448,6 +477,13 @@ bool awh::client::Websocket::Http3::provider(const uint64_t sid, const proto::ht
 		if((result = ((peer != nullptr) && (provider != nullptr) && (provider->direct == proto::http::direct_t::RESPONSE)))){
 			// Код состояния ответа расширенного CONNECT
 			const uint16_t code = static_cast <const proto::http::response_t *> (provider)->code;
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Выводим ответ сервера в стандартный поток вывода
+				this->debug("RESPONSE", peer->fields.print());
+			#endif
 			// Если сервер вызвал авторизацию и повтор ещё не выполнялся
 			if((code == 401) && (peer->challenged < this->_client._authAttempts) && peer->fields.has("www-authenticate")){
 				// Помечаем сессию повторной отправкой после вызова авторизации

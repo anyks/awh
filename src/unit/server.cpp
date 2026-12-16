@@ -2447,12 +2447,9 @@ void awh::unit::Server::stop() noexcept {
 						// Останавливаем работу кластера
 						this->_cluster->stop();
 				} break;
-				// Если кластер отключён
-				case static_cast <uint8_t> (event::mode_t::DISABLED):
-					// Выполняем остановку работы основного юнита
-					unit_t::stop();
-				break;
 			}
+			// Останавливаем работу основного юнита: воркер останавливает свой цикл
+			unit_t::stop();
 		/**
 		 * Для операционной системы OpenBSD, NetBSD, DragonFly, Sun Solaris или macOS
 		 */

@@ -116,6 +116,13 @@ bool awh::client::Websocket::Http1::upgrade(peer_t & peer) noexcept {
 				retry.append(fmk::format("%s: %s\r\n", header.first.c_str(), header.second.c_str()));
 			// Завершаем шапку повторного запроса пустой строкой
 			retry.append("\r\n");
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Выводим повторный запрос переключения протокола в стандартный поток вывода
+				this->debug("REQUEST", retry);
+			#endif
 			// Отправляем повторный запрос переключения протокола серверу
 			this->_client.transportSend(reinterpret_cast <const uint8_t *> (retry.data()), retry.size());
 			// Сообщаем о повторной отправке после вызова авторизации
@@ -167,9 +174,28 @@ bool awh::client::Websocket::Http1::provider([[maybe_unused]] const uint32_t sid
 	 */
 	try {
 		// Если провайдер является ответом сервера
-		if((result = ((provider != nullptr) && (provider->direct == proto::http::direct_t::RESPONSE))))
+		if((result = ((provider != nullptr) && (provider->direct == proto::http::direct_t::RESPONSE)))){
 			// Запоминаем код состояния ответа сервера
 			this->_code = static_cast <const proto::http::response_t *> (provider)->code;
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Ищем состояние единственной сессии соединения
+				peer_t * peer = this->state(0);
+				// Если сессия найдена — выводим ответ сервера в стандартный поток вывода
+				if(peer != nullptr){
+					// Собираем текст ответа сервера с заголовками
+					proto::http::headers_t headers(peer->fields);
+					// Устанавливаем протокол представления заголовков ответа
+					headers.proto(proto::http::proto_t::WEBSOCKET1);
+					// Устанавливаем провайдер ответа для формирования стартовой строки
+					headers.provider(provider);
+					// Выводим ответ сервера в стандартный поток вывода
+					this->debug("RESPONSE", headers.print());
+				}
+			#endif
+		}
 	/**
 	 * Если возникает ошибка
 	 */
@@ -345,6 +371,13 @@ bool awh::client::Websocket::Http1::start() noexcept {
 			request.append(fmk::format("%s: %s\r\n", header.first.c_str(), header.second.c_str()));
 		// Завершаем шапку запроса пустой строкой
 		request.append("\r\n");
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Выводим запрос переключения протокола в стандартный поток вывода
+			this->debug("REQUEST", request);
+		#endif
 		// Отправляем запрос переключения протокола серверу
 		result = (this->_client.transportSend(reinterpret_cast <const uint8_t *> (request.data()), request.size()) == request.size());
 	/**

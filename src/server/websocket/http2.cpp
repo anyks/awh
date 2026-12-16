@@ -92,6 +92,13 @@ void awh::server::Websocket::Http2::upgrade(const uint32_t sid, peer_t & peer) n
 			headers.emplace(":status", "401");
 			// Устанавливаем заголовок вызова авторизации из сессии
 			headers.emplace("www-authenticate", peer.authorization.header());
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Выводим ответ вызова авторизации в стандартный поток вывода
+				this->debug("RESPONSE", headers.print());
+			#endif
 			// Отправляем заголовки вызова авторизации и завершаем поток
 			this->_parser.sendHeaders(sid, headers, true);
 			// Выходим из метода
@@ -134,6 +141,13 @@ void awh::server::Websocket::Http2::upgrade(const uint32_t sid, peer_t & peer) n
 				// Устанавливаем заголовок согласованного расширения permessage-deflate
 				headers.emplace("sec-websocket-extensions", agreed);
 			}
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Выводим ответ переключения протокола в стандартный поток вывода
+				this->debug("RESPONSE", headers.print());
+			#endif
 			// Отправляем заголовки ответа потоку
 			this->_parser.sendHeaders(sid, headers, false);
 			// Ставим признак выполненного переключения потока
@@ -148,6 +162,13 @@ void awh::server::Websocket::Http2::upgrade(const uint32_t sid, peer_t & peer) n
 			proto::http::headers_t headers;
 			// Устанавливаем псевдо-заголовок статуса отказа
 			headers.emplace(":status", (peer.forbidden ? "403" : "400"));
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Выводим ответ отказа переключения протокола в стандартный поток вывода
+				this->debug("RESPONSE", headers.print());
+			#endif
 			// Отправляем заголовки отказа и завершаем поток
 			this->_parser.sendHeaders(sid, headers, true);
 		}
@@ -315,6 +336,13 @@ bool awh::server::Websocket::Http2::provider(const uint32_t sid, const proto::ht
 		if((result = (peer != nullptr))){
 			// Приводим провайдер к запросу HTTP/2
 			const proto::http::request_t * request = static_cast <const proto::http::request_t *> (provider);
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Выводим запрос клиента в стандартный поток вывода
+				this->debug("REQUEST", peer->fields.print());
+			#endif
 			// Если запрос — расширенный CONNECT с протоколом websocket
 			if(fmk::compare(proto::http::methodName(request), "CONNECT") && fmk::compare(request->protocol, "websocket"))
 				// Переключаем поток HTTP/2 на WebSocket
@@ -325,6 +353,13 @@ bool awh::server::Websocket::Http2::provider(const uint32_t sid, const proto::ht
 				proto::http::headers_t headers;
 				// Устанавливаем псевдо-заголовок статуса отказа (RFC 9220 §3)
 				headers.emplace(":status", "501");
+				/**
+				 * Если включён режим отладки
+				 */
+				#if defined(DEBUG_MODE)
+					// Выводим ответ отказа переключения протокола в стандартный поток вывода
+					this->debug("RESPONSE", headers.print());
+				#endif
 				// Отправляем заголовки отказа и завершаем поток
 				this->_parser.sendHeaders(sid, headers, true);
 			// Если запрос не является расширенным CONNECT
@@ -333,6 +368,13 @@ bool awh::server::Websocket::Http2::provider(const uint32_t sid, const proto::ht
 				proto::http::headers_t headers;
 				// Устанавливаем псевдо-заголовок статуса отказа
 				headers.emplace(":status", "400");
+				/**
+				 * Если включён режим отладки
+				 */
+				#if defined(DEBUG_MODE)
+					// Выводим ответ отказа переключения протокола в стандартный поток вывода
+					this->debug("RESPONSE", headers.print());
+				#endif
 				// Отправляем заголовки отказа и завершаем поток
 				this->_parser.sendHeaders(sid, headers, true);
 			}

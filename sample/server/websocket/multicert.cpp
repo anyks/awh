@@ -296,7 +296,10 @@ typedef class Demo {
 				const tls::coder::id_t cts = tls::coder::context(event::node_t::SERVER, event::protocol_t::QUIC);
 				// Устанавливаем ALPN протокола HTTP/3 серверу
 				tls::coder::alpn(cts, {tls::coder::alpn_t{0, "h3"}});
-				// Базовый сертификат уже установлен шаблоном мультисертификатов выше
+				// Устанавливаем приватный ключ сервера из каталога образцов
+				tls::coder::privateKey(cts, "../sh/certificates/server/key.pem");
+				// Устанавливаем сертификат сервера из каталога образцов
+				tls::coder::certificate(cts, "../sh/certificates/server/cert.pem");
 				// Отключаем проверку имени сервера в сертификате
 				tls::coder::validateServerNameIndication(cts, false);
 				// Создаём серверный фасад на серверном контексте безопасности

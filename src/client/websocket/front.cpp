@@ -19,6 +19,11 @@
  */
 
 /**
+ * Стандартные заголовочные файлы
+ */
+#include <iostream>
+
+/**
  * Подключаем заголовочные файлы проекта
  */
 #include "../../../include/sys/log.hpp"
@@ -84,8 +89,20 @@ void awh::client::Websocket::Front::prepare(peer_t & peer) noexcept {
 	if(this->_client._scheme == proto::http::auth_t::type_t::HMAC){
 		// Идентификатор события соединения клиента
 		const event::id_t eid = static_cast <event::id_t> (this->_client._id.eid);
+		// Адрес хоста цели запроса из адреса соединения
+		const string target = (
+			(this->_client._params.protocol == event::protocol_t::QUIC) ?
+			this->_client._unit->quic.getTarget(eid) :
+			this->_client._unit->client.getTarget(eid)
+		);
+		// Порт цели запроса из адреса соединения
+		const uint16_t port = (
+			(this->_client._params.protocol == event::protocol_t::QUIC) ?
+			this->_client._unit->quic.getTargetPort(eid) :
+			this->_client._unit->client.getTargetPort(eid)
+		);
 		// Полномочия цели запроса из адреса соединения
-		const string authority = fmk::format("%s:%u", this->_client._unit->client.getTarget(eid).c_str(), this->_client._unit->client.getTargetPort(eid));
+		const string authority = fmk::format("%s:%u", target.c_str(), port);
 		// Добавляем покрываемый подписью компонент метода запроса
 		peer.authorization.component("@method", (this->_client._version == proto::http::version_t::HTTP1_1) ? "GET" : "CONNECT");
 		// Добавляем покрываемый подписью компонент полномочий цели
@@ -240,6 +257,19 @@ bool awh::client::Websocket::Front::dispatch(const uint64_t sid, peer_t & peer) 
 	}
 	// Выводим результат
 	return result;
+}
+/**
+ * @brief Метод вывода HTTP-сообщения рукопожатия в стандартный поток вывода
+ *
+ * @param banner заголовок направления сообщения
+ * @param text   текст HTTP-сообщения
+ *
+ */
+void awh::client::Websocket::Front::debug(const string & banner, const string & text) noexcept {
+	// Выводим заголовок направления сообщения
+	std::cout << "\x1B[33m\x1B[1m^^^^^^^^^ " << banner << " ^^^^^^^^^\x1B[0m" << std::endl;
+	// Выводим текст HTTP-сообщения
+	std::cout << text << endl << std::flush;
 }
 /**
  * @brief Метод формирования заголовков авторизации сессии

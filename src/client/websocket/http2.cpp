@@ -106,6 +106,23 @@ bool awh::client::Websocket::Http2::sendPeer(peer_t & peer) noexcept {
 		for(auto & header : this->credentials(peer))
 			// Дописываем очередной заголовок авторизации в запрос
 			fields.emplace_back(header.first, header.second);
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Собираем текст запроса переключения протокола из заголовков
+			string dump = "";
+			/**
+			 * Перебираем заголовки запроса
+			 */
+			for(const auto & field : fields)
+				// Дописываем очередной заголовок запроса
+				dump.append(field.name).append(": ").append(field.value).append("\r\n");
+			// Завершаем шапку запроса пустой строкой
+			dump.append("\r\n");
+			// Выводим запрос переключения протокола в стандартный поток вывода
+			this->debug("REQUEST", dump);
+		#endif
 		// Отправляем HEADERS расширенного CONNECT без завершения потока
 		this->_parser.sendHeaders(this->_sid, fields, false);
 		// Сообщаем об успешном начале обмена
@@ -277,6 +294,13 @@ bool awh::client::Websocket::Http2::provider(const uint32_t sid, const proto::ht
 		if((result = ((peer != nullptr) && (provider != nullptr) && (provider->direct == proto::http::direct_t::RESPONSE)))){
 			// Код состояния ответа расширенного CONNECT
 			const uint16_t code = static_cast <const proto::http::response_t *> (provider)->code;
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Выводим ответ сервера в стандартный поток вывода
+				this->debug("RESPONSE", peer->fields.print());
+			#endif
 			// Если сервер вызвал авторизацию и повтор ещё не выполнялся
 			if((code == 401) && (peer->challenged < this->_client._authAttempts) && peer->fields.has("www-authenticate")){
 				// Увеличиваем счётчик повторных отправок после вызова авторизации

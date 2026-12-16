@@ -61,6 +61,13 @@ bool awh::server::Websocket::Http1::upgrade(peer_t & peer) noexcept {
 			response.append(fmk::format("WWW-Authenticate: %s\r\n", peer.authorization.header().c_str()));
 			// Завершаем шапку ответа пустой строкой
 			response.append("Content-Length: 0\r\n\r\n");
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Выводим ответ вызова авторизации в стандартный поток вывода
+				this->debug("RESPONSE", response);
+			#endif
 			// Отправляем ответ вызова авторизации соединению
 			this->_server.server_t::send(this->_eid, reinterpret_cast <const uint8_t *> (response.data()), response.size());
 			// Сбрасываем парсер HTTP для повторного запроса авторизации на этом соединении
@@ -105,6 +112,13 @@ bool awh::server::Websocket::Http1::upgrade(peer_t & peer) noexcept {
 			}
 			// Завершаем шапку ответа пустой строкой
 			response.append("\r\n");
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Выводим ответ переключения протокола в стандартный поток вывода
+				this->debug("RESPONSE", response);
+			#endif
 			// Отправляем ответ переключения протокола соединению
 			if((result =  this->_server.server_t::send(this->_eid, reinterpret_cast <const uint8_t *> (response.data()), response.size()) == response.size())){
 				// Включаем сжатие исходящих сообщений при согласованном расширении
@@ -120,6 +134,13 @@ bool awh::server::Websocket::Http1::upgrade(peer_t & peer) noexcept {
 		} else {
 			// Собираем ответ отказа переключения протокола
 			const string response = (peer.forbidden ? "HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n" : "HTTP/1.1 400 Bad Request\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Выводим ответ отказа переключения протокола в стандартный поток вывода
+				this->debug("RESPONSE", response);
+			#endif
 			// Отправляем ответ отказа соединению
 			this->_server.server_t::send(this->_eid, reinterpret_cast <const uint8_t *> (response.data()), response.size());
 			// Закрываем соединение с кодом нарушения протокола
@@ -168,6 +189,19 @@ bool awh::server::Websocket::Http1::provider([[maybe_unused]] const uint32_t sid
 		if((result = ((peer != nullptr) && (provider != nullptr) && (provider->direct == proto::http::direct_t::REQUEST)))){
 			// Приводим провайдер к запросу HTTP
 			const proto::http::request_t * request = static_cast <const proto::http::request_t *> (provider);
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Собираем текст запроса клиента с заголовками
+				proto::http::headers_t headers(peer->fields);
+				// Устанавливаем протокол представления заголовков запроса
+				headers.proto(proto::http::proto_t::WEBSOCKET1);
+				// Устанавливаем провайдер запроса для формирования стартовой строки
+				headers.provider(provider);
+				// Выводим запрос клиента в стандартный поток вывода
+				this->debug("REQUEST", headers.print());
+			#endif
 			// Запоминаем метод запроса для авторизации HTTP-переключения
 			peer->fields.emplace(":method", string(proto::http::methodName(request)), proto::http::headers_t::mode_t::APPEND);
 			// Запоминаем путь запроса для авторизации HTTP-переключения
