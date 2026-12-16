@@ -2570,7 +2570,31 @@ if (${CMAKE_SYSTEM_NAME} STREQUAL "Windows")
 
     # Устанавливаем иконку для windows под MinGW.
     SET(RES_FILES ${CMAKE_PROJECT_NAME}.rc)
-    SET(CMAKE_RC_COMPILER_INIT windres)
+    ##
+     # RC-собиратель ищется рядом с собирателем C++, а не первым на PATH
+     #
+     # Голое имя «windres» в MSYS2 под ssh находит /usr/bin/windres, собранный под
+     # среду MSYS: строковый довод -DNTS_VERSION="1.0.0" он роняет при запуске через
+     # CreateProcess (ninja) - «unexpected EOF while looking for matching `"`».
+     # Замерено 16.12.2026 на стенде .177; тулчейновый windres лежит рядом с g++.
+     # Сам CMAKE_RC_COMPILER к этому месту уже определён на project(): система
+     # Windows заводит RC при первом же поиске оснастки, потому прежняя проверка
+     # «переменная не задана» молчала и оставляла windres из PATH.
+     ##
+    if (NOT MSVC)
+        if (CMAKE_CXX_COMPILER)
+            get_filename_component(AWH_RC_COMPILER_DIR "${CMAKE_CXX_COMPILER}" DIRECTORY)
+            if (AWH_RC_COMPILER_DIR)
+                find_program(AWH_RC_COMPILER NAMES windres HINTS "${AWH_RC_COMPILER_DIR}" NO_DEFAULT_PATH)
+                if (AWH_RC_COMPILER AND NOT (CMAKE_RC_COMPILER STREQUAL AWH_RC_COMPILER))
+                    SET(CMAKE_RC_COMPILER ${AWH_RC_COMPILER} CACHE FILEPATH "RC compiler" FORCE)
+                endif ()
+            endif ()
+        endif ()
+    endif ()
+    if (NOT CMAKE_RC_COMPILER)
+        SET(CMAKE_RC_COMPILER_INIT windres)
+    endif ()
     ENABLE_LANGUAGE(RC)
     SET(CMAKE_RC_COMPILE_OBJECT "<CMAKE_RC_COMPILER> <FLAGS> -O coff <DEFINES> -i <SOURCE> -o <OBJECT>")
 
@@ -3322,13 +3346,13 @@ if (${CMAKE_BUILD_SAMPLES})
         # Выводим сообщение о сборке семпла
         message(STATUS "Build sample XML Codec: Yes\n")
         # Выполняем создание приложения потокового чтения текста разметки
-        add_sample(${CODEC_APP_XML_READER_NAME} sample/codec/xml-reader.cpp codec)
+        add_sample(${CODEC_APP_XML_READER_NAME} sample/codec/xml/reader.cpp codec/xml)
         # Выполняем создание приложения работы с деревом разметки
-        add_sample(${CODEC_APP_XML_DOCUMENT_NAME} sample/codec/xml-document.cpp codec)
+        add_sample(${CODEC_APP_XML_DOCUMENT_NAME} sample/codec/xml/document.cpp codec/xml)
         # Выполняем создание приложения записи текста разметки
-        add_sample(${CODEC_APP_XML_WRITER_NAME} sample/codec/xml-writer.cpp codec)
+        add_sample(${CODEC_APP_XML_WRITER_NAME} sample/codec/xml/writer.cpp codec/xml)
         # Выполняем создание приложения получения содержимого разметки числами
-        add_sample(${CODEC_APP_XML_NUMERIC_NAME} sample/codec/xml-numeric.cpp codec)
+        add_sample(${CODEC_APP_XML_NUMERIC_NAME} sample/codec/xml/numeric.cpp codec/xml)
     # Если не нужно собирать семплы для работы с контейнером XML
     else()
         # Выводим сообщение о сборке семпла
@@ -3340,11 +3364,11 @@ if (${CMAKE_BUILD_SAMPLES})
         # Выводим сообщение о сборке семпла
         message(STATUS "Build sample INI Codec: Yes\n")
         # Выполняем создание приложения потокового чтения текста настроек
-        add_sample(${CODEC_APP_INI_READER_NAME} sample/codec/ini-reader.cpp codec)
+        add_sample(${CODEC_APP_INI_READER_NAME} sample/codec/ini/reader.cpp codec/ini)
         # Выполняем создание приложения работы с деревом настроек
-        add_sample(${CODEC_APP_INI_DOCUMENT_NAME} sample/codec/ini-document.cpp codec)
+        add_sample(${CODEC_APP_INI_DOCUMENT_NAME} sample/codec/ini/document.cpp codec/ini)
         # Выполняем создание приложения записи текста настроек
-        add_sample(${CODEC_APP_INI_WRITER_NAME} sample/codec/ini-writer.cpp codec)
+        add_sample(${CODEC_APP_INI_WRITER_NAME} sample/codec/ini/writer.cpp codec/ini)
     # Если не нужно собирать семплы для работы с контейнером INI
     else()
         # Выводим сообщение о сборке семпла
@@ -3356,7 +3380,7 @@ if (${CMAKE_BUILD_SAMPLES})
         # Выводим сообщение о сборке семпла
         message(STATUS "Build sample Codec Bridge: Yes\n")
         # Выполняем создание приложения перевода настроек между видами записи
-        add_sample(${CODEC_APP_BRIDGE_NAME} sample/codec/bridge.cpp codec)
+        add_sample(${CODEC_APP_BRIDGE_NAME} sample/codec/bridge/bridge.cpp codec/bridge)
     # Если не нужно собирать семпл перевода настроек между видами записи
     else()
         # Выводим сообщение о сборке семпла
@@ -3380,13 +3404,13 @@ if (${CMAKE_BUILD_SAMPLES})
         # Выводим сообщение о сборке семпла
         message(STATUS "Build sample ABC Codec: Yes\n")
         # Выполняем создание приложения потокового чтения бинарной записи
-        add_sample(${CODEC_APP_ABC_READER_NAME} sample/codec/abc-reader.cpp codec)
+        add_sample(${CODEC_APP_ABC_READER_NAME} sample/codec/abc/reader.cpp codec/abc)
         # Выполняем создание приложения работы с деревом документа
-        add_sample(${CODEC_APP_ABC_DOCUMENT_NAME} sample/codec/abc-document.cpp codec)
+        add_sample(${CODEC_APP_ABC_DOCUMENT_NAME} sample/codec/abc/document.cpp codec/abc)
         # Выполняем создание приложения сборки бинарной записи
-        add_sample(${CODEC_APP_ABC_WRITER_NAME} sample/codec/abc-writer.cpp codec)
+        add_sample(${CODEC_APP_ABC_WRITER_NAME} sample/codec/abc/writer.cpp codec/abc)
         # Выполняем создание приложения работы с контейнером
-        add_sample(${CODEC_APP_ABC_CONTAINER_NAME} sample/codec/abc-container.cpp codec)
+        add_sample(${CODEC_APP_ABC_CONTAINER_NAME} sample/codec/abc/container.cpp codec/abc)
     # Если не нужно собирать семплы для работы с контейнером ABC
     else()
         # Выводим сообщение о сборке семпла
@@ -3399,11 +3423,11 @@ if (${CMAKE_BUILD_SAMPLES})
         # Выводим сообщение о сборке семпла
         message(STATUS "Build sample CEF Codec: Yes\n")
         # Выполняем создание приложения потокового чтения записей
-        add_sample(${CODEC_APP_CEF_READER_NAME} sample/codec/cef-reader.cpp codec)
+        add_sample(${CODEC_APP_CEF_READER_NAME} sample/codec/cef/reader.cpp codec/cef)
         # Выполняем создание приложения работы с деревом события
-        add_sample(${CODEC_APP_CEF_DOCUMENT_NAME} sample/codec/cef-document.cpp codec)
+        add_sample(${CODEC_APP_CEF_DOCUMENT_NAME} sample/codec/cef/document.cpp codec/cef)
         # Выполняем создание приложения сборки записи
-        add_sample(${CODEC_APP_CEF_WRITER_NAME} sample/codec/cef-writer.cpp codec)
+        add_sample(${CODEC_APP_CEF_WRITER_NAME} sample/codec/cef/writer.cpp codec/cef)
     # Если не нужно собирать семплы для работы с контейнером CEF
     else()
         # Выводим сообщение о сборке семпла
@@ -3415,11 +3439,11 @@ if (${CMAKE_BUILD_SAMPLES})
         # Выводим сообщение о сборке семпла
         message(STATUS "Build sample SysLog Codec: Yes\n")
         # Выполняем создание приложения потокового чтения записей
-        add_sample(${CODEC_APP_SYSLOG_READER_NAME} sample/codec/syslog-reader.cpp codec)
+        add_sample(${CODEC_APP_SYSLOG_READER_NAME} sample/codec/syslog/reader.cpp codec/syslog)
         # Выполняем создание приложения работы с деревом события
-        add_sample(${CODEC_APP_SYSLOG_DOCUMENT_NAME} sample/codec/syslog-document.cpp codec)
+        add_sample(${CODEC_APP_SYSLOG_DOCUMENT_NAME} sample/codec/syslog/document.cpp codec/syslog)
         # Выполняем создание приложения сборки записи
-        add_sample(${CODEC_APP_SYSLOG_WRITER_NAME} sample/codec/syslog-writer.cpp codec)
+        add_sample(${CODEC_APP_SYSLOG_WRITER_NAME} sample/codec/syslog/writer.cpp codec/syslog)
     # Если не нужно собирать семплы для работы с контейнером SysLog
     else()
         # Выводим сообщение о сборке семпла
@@ -3430,11 +3454,11 @@ if (${CMAKE_BUILD_SAMPLES})
         # Выводим сообщение о сборке семпла
         message(STATUS "Build sample JSON Codec: Yes\n")
         # Выполняем создание приложения потокового чтения текста документа
-        add_sample(${CODEC_APP_JSON_READER_NAME} sample/codec/json-reader.cpp codec)
+        add_sample(${CODEC_APP_JSON_READER_NAME} sample/codec/json/reader.cpp codec/json)
         # Выполняем создание приложения работы с деревом документа
-        add_sample(${CODEC_APP_JSON_DOCUMENT_NAME} sample/codec/json-document.cpp codec)
+        add_sample(${CODEC_APP_JSON_DOCUMENT_NAME} sample/codec/json/document.cpp codec/json)
         # Выполняем создание приложения записи текста документа
-        add_sample(${CODEC_APP_JSON_WRITER_NAME} sample/codec/json-writer.cpp codec)
+        add_sample(${CODEC_APP_JSON_WRITER_NAME} sample/codec/json/writer.cpp codec/json)
     # Если не нужно собирать семплы для работы с контейнером JSON
     else()
         # Выводим сообщение о сборке семпла
@@ -3446,11 +3470,11 @@ if (${CMAKE_BUILD_SAMPLES})
         # Выводим сообщение о сборке семпла
         message(STATUS "Build sample TOML Codec: Yes\n")
         # Выполняем создание приложения потокового чтения текста настроек
-        add_sample(${CODEC_APP_TOML_READER_NAME} sample/codec/toml-reader.cpp codec)
+        add_sample(${CODEC_APP_TOML_READER_NAME} sample/codec/toml/reader.cpp codec/toml)
         # Выполняем создание приложения работы с деревом настроек
-        add_sample(${CODEC_APP_TOML_DOCUMENT_NAME} sample/codec/toml-document.cpp codec)
+        add_sample(${CODEC_APP_TOML_DOCUMENT_NAME} sample/codec/toml/document.cpp codec/toml)
         # Выполняем создание приложения записи текста настроек
-        add_sample(${CODEC_APP_TOML_WRITER_NAME} sample/codec/toml-writer.cpp codec)
+        add_sample(${CODEC_APP_TOML_WRITER_NAME} sample/codec/toml/writer.cpp codec/toml)
     # Если не нужно собирать семплы для работы с контейнером TOML
     else()
         # Выводим сообщение о сборке семпла
@@ -3462,11 +3486,11 @@ if (${CMAKE_BUILD_SAMPLES})
         # Выводим сообщение о сборке семпла
         message(STATUS "Build sample YAML Codec: Yes\n")
         # Выполняем создание приложения потокового чтения текста документа
-        add_sample(${CODEC_APP_YAML_READER_NAME} sample/codec/yaml-reader.cpp codec)
+        add_sample(${CODEC_APP_YAML_READER_NAME} sample/codec/yaml/reader.cpp codec/yaml)
         # Выполняем создание приложения работы с деревом документа
-        add_sample(${CODEC_APP_YAML_DOCUMENT_NAME} sample/codec/yaml-document.cpp codec)
+        add_sample(${CODEC_APP_YAML_DOCUMENT_NAME} sample/codec/yaml/document.cpp codec/yaml)
         # Выполняем создание приложения записи текста документа
-        add_sample(${CODEC_APP_YAML_WRITER_NAME} sample/codec/yaml-writer.cpp codec)
+        add_sample(${CODEC_APP_YAML_WRITER_NAME} sample/codec/yaml/writer.cpp codec/yaml)
     # Если не нужно собирать семплы для работы с контейнером YAML
     else()
         # Выводим сообщение о сборке семпла
@@ -3478,11 +3502,11 @@ if (${CMAKE_BUILD_SAMPLES})
         # Выводим сообщение о сборке семпла
         message(STATUS "Build sample CSV Codec: Yes\n")
         # Выполняем создание приложения потокового чтения текста таблицы
-        add_sample(${CODEC_APP_CSV_READER_NAME} sample/codec/csv-reader.cpp codec)
+        add_sample(${CODEC_APP_CSV_READER_NAME} sample/codec/csv/reader.cpp codec/csv)
         # Выполняем создание приложения работы с деревом таблицы
-        add_sample(${CODEC_APP_CSV_DOCUMENT_NAME} sample/codec/csv-document.cpp codec)
+        add_sample(${CODEC_APP_CSV_DOCUMENT_NAME} sample/codec/csv/document.cpp codec/csv)
         # Выполняем создание приложения записи текста таблицы
-        add_sample(${CODEC_APP_CSV_WRITER_NAME} sample/codec/csv-writer.cpp codec)
+        add_sample(${CODEC_APP_CSV_WRITER_NAME} sample/codec/csv/writer.cpp codec/csv)
     # Если не нужно собирать семплы для работы с контейнером CSV
     else()
         # Выводим сообщение о сборке семпла
