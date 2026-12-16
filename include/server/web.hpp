@@ -486,6 +486,27 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
+				 * @brief Метод остановки работы сервера
+				 *
+				 * \~english
+				 * @brief Method of stopping the server
+				 *
+				 * \~
+				 */
+				void stop() noexcept override;
+				/**
+				 * \~russian
+				 * @brief Метод запуска работы сервера
+				 *
+				 * \~english
+				 * @brief Method of starting the server
+				 *
+				 * \~
+				 */
+				void start() noexcept override;
+			public:
+				/**
+				 * \~russian
 				 * @brief Метод запуска прослушивания соединений
 				 *
 				 * @param max максимальное число соединений

@@ -1,0 +1,277 @@
+/**
+ * @file http1.cpp
+ * @date 2026-12-17
+ *
+ * @license{LicenseRef-AWH-1.0}
+ *
+ * @author Yuriy Lobarev
+ *
+ * @telegram{forman}
+ * @phone{+7 (910) 983-95-90}
+ *
+ * @email forman@anyks.com
+ * @site https://anyks.com
+ *
+ * @brief Реализация протокольного фронта сервера HTTP/1.1 серверного фасада WEB
+ *
+ * @copyright Copyright © 2026
+ *
+ */
+
+/**
+ * Подключаем заголовочные файлы проекта
+ */
+#include "../../../include/sys/log.hpp"
+#include "../../../include/sys/fmk.hpp"
+
+/**
+ * Подключаем внутренний заголовочный файл модуля
+ */
+#include "internal/front.hpp"
+
+/**
+ * Используем стандартное пространство имён
+ */
+using namespace std;
+
+/**
+ * @brief Метод назначения вытягивающего источника тела ответа
+ *
+ * @param state состояние запроса
+ * @return      результат назначения
+ *
+ */
+bool awh::server::Web::Http1::sourceImpl(state_t & state) noexcept {
+	/**
+	 * Выполняем перехват ошибок
+	 */
+	try {
+		// Идентификатор потока запроса
+		const uint64_t sid = state.sid;
+		// Устанавливаем вытягивающий источник тела в парсер HTTP/1.1
+		this->_response.dataSource([this, sid](const uint32_t, uint8_t * buffer, const size_t cap, bool & eof) noexcept -> int64_t {
+			// Ищем состояние запроса источника
+			state_t * current = this->state(sid);
+			// Если состояние и источник найдены - запрашиваем данные тела
+			if((current != nullptr) && current->hasSource && current->source)
+				// Выдаём данные тела из вытягивающего источника
+				return current->source(buffer, cap, eof);
+			// Выводим отказ вытягивания
+			return -1;
+		});
+		// Выводим успешный результат назначения
+		return true;
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception &) {
+		// Выводим отказ назначения
+		return false;
+	}
+}
+/**
+ * @brief Метод отправки трейлеров ответа
+ *
+ * @param sid      идентификатор потока
+ * @param trailers трейлеры ответа
+ * @return         результат отправки
+ *
+ */
+bool awh::server::Web::Http1::sendTrailersImpl([[maybe_unused]] const uint64_t sid, const proto::http::headers_t & trailers) noexcept {
+	/**
+	 * Выполняем перехват ошибок
+	 */
+	try {
+		// Отправляем трейлеры ответа с завершением сообщения
+		this->_response.sendHeaders(trailers, true);
+		// Выводим успешный результат отправки
+		return true;
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception &) {
+		// Выводим отказ отправки
+		return false;
+	}
+}
+/**
+ * @brief Метод отправки заголовков ответа
+ *
+ * @param sid       идентификатор потока
+ * @param headers   заголовки ответа
+ * @param endStream признак завершения ответа
+ * @return          результат отправки
+ *
+ */
+bool awh::server::Web::Http1::sendHeadersImpl([[maybe_unused]] const uint64_t sid, const proto::http::headers_t & headers, const bool endStream) noexcept {
+	/**
+	 * Выполняем перехват ошибок
+	 */
+	try {
+		// Отправляем заголовки ответа парсером HTTP/1.1
+		this->_response.sendHeaders(headers, endStream);
+		// Выводим успешный результат отправки
+		return true;
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception &) {
+		// Выводим отказ отправки
+		return false;
+	}
+}
+/**
+ * @brief Метод отправки фрагмента тела ответа
+ *
+ * @param sid       идентификатор потока
+ * @param buffer    буфер фрагмента тела
+ * @param size      размер фрагмента тела
+ * @param endStream признак завершения ответа
+ * @return          количество октетов, принятых парсером
+ *
+ */
+size_t awh::server::Web::Http1::sendDataImpl([[maybe_unused]] const uint64_t sid, const void * buffer, const size_t size, const bool endStream) noexcept {
+	/**
+	 * Выполняем перехват ошибок
+	 */
+	try {
+		// Отправляем фрагмент тела ответа парсером HTTP/1.1
+		return this->_response.sendData(buffer, size, endStream);
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception &) {
+		// Выводим отказ отправки
+		return 0;
+	}
+}
+/**
+ * @brief Метод обработки освобождения очереди отправки соединения
+ *
+ * @param room объём освободившейся очереди отправки
+ *
+ */
+void awh::server::Web::Http1::available(const size_t room) noexcept {
+	// Досылаем очередь октетов соединения
+	front_t::available(room);
+	// Ищем состояние единственного запроса соединения
+	state_t * current = this->state(0);
+	// Если очередь тела запроса не пуста - досылаем её
+	if((current != nullptr) && !current->pending.empty())
+		// Досылаем очередь тела ответа
+		this->flushData(*current);
+}
+/**
+ * @brief Метод обработки получения октетов соединения
+ *
+ * @param buffer буфер входящих октетов
+ * @param size   размер буфера входящих октетов
+ *
+ */
+void awh::server::Web::Http1::read(const uint8_t * buffer, const size_t size) noexcept {
+	/**
+	 * Выполняем перехват ошибок
+	 */
+	try {
+		// Если октеты не переданы - обрабатывать нечего
+		if((buffer == nullptr) || (size == 0))
+			// Выходим из метода
+			return;
+		// Смещение обработанной части буфера
+		size_t offset = 0;
+		/**
+		 * Разбираем входящие октеты до исчерпания буфера
+		 */
+		while(offset < size){
+			// Разбираем очередную часть входящих октетов
+			const size_t used = this->_parser.parse(buffer + offset, size - offset);
+			// Учитываем обработанные парсером октеты
+			offset += used;
+			// Если запрос полностью разобран - готовим парсер к следующему
+			if(this->_parser.status() == proto::http::parser_t::status_t::COMPLETE){
+				// Сбрасываем парсер для разбора следующего запроса
+				this->_parser.reset();
+				// Если парсер не обработал октеты - прерываем разбор
+				if(used == 0)
+					// Выходим из цикла разбора
+					break;
+			// Если парсер не обработал октеты или запрос не завершён - ждём остальные данные
+			} else if(used == 0)
+				// Выходим из цикла разбора
+				break;
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {buffer, size}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+/**
+ * @brief Конструктор
+ *
+ * @param server фасад сервера WEB
+ * @param eid    идентификатор события соединения
+ *
+ */
+awh::server::Web::Http1::Http1(web_t & server, const event::id_t eid) noexcept :
+ front_t(server, eid),
+ _parser(proto::http::direct_t::REQUEST),
+ _response(proto::http::direct_t::RESPONSE) {
+	// Подписываем парсер ответа на запись исходящих октетов в соединение
+	this->_response.on(proto::http::parser_http_t::write_callback_t([this](const void * buffer, const size_t size) noexcept {
+		// Отправляем исходящие октеты соединению
+		this->write(buffer, size);
+	}));
+	// Подписываем парсер ответа на готовность к приёму данных тела
+	this->_response.on(proto::http::parser_http_t::writable_callback_t([this](const uint32_t) noexcept {
+		// Ищем состояние единственного запроса соединения
+		state_t * current = this->state(0);
+		// Если состояние запроса найдено
+		if(current != nullptr){
+			// Досылаем очередь тела ответа
+			this->flushData(*current);
+			// Если коллбэк готовности установлен
+			if(this->_server._callback.is("writable"))
+				// Уведомляем потребителя о готовности к отправке
+				this->_server._callback.call <void (const event::id_t, const uint64_t)> ("writable", this->_eid, 0);
+		}
+	}));
+	// Подписываем парсер на фрагменты тела сообщения
+	this->_parser.on(proto::http::parser_http_t::data_callback_t([this](const uint32_t, const void * buffer, const size_t size, const bool endStream) noexcept -> bool {
+		// Обрабатываем фрагмент тела запроса клиента
+		return this->data(0, buffer, size, endStream);
+	}));
+	// Подписываем парсер на провайдер заголовков сообщения
+	this->_parser.on(proto::http::parser_http_t::provider_callback_t([this](const uint32_t, const proto::http::provider_t * provider, const bool endStream) noexcept -> bool {
+		// Обрабатываем провайдер запроса клиента
+		return this->provider(0, provider, endStream);
+	}));
+	// Подписываем парсер на фазы разбора сообщения
+	this->_parser.on(proto::http::parser_http_t::phase_callback_t([this](const uint32_t, const proto::http::parser_t::phase_t phase, const proto::http::parser_t::part_t part) noexcept -> bool {
+		// Обрабатываем фазу разбора запроса клиента
+		return this->phase(0, phase, part);
+	}));
+	// Подписываем парсер на заголовки и трейлеры сообщения
+	this->_parser.on(proto::http::parser_http_t::header_callback_t([this](const uint32_t, const string_view name, const string_view value, const proto::http::parser_t::part_t part) noexcept -> bool {
+		// Обрабатываем заголовок или трейлер запроса клиента
+		return this->header(0, name, value, part);
+	}));
+}
+/**
+ * @brief Деструктор
+ *
+ */
+awh::server::Web::Http1::~Http1() noexcept = default;

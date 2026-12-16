@@ -1,0 +1,1367 @@
+/**
+ * @file web.cpp
+ * @date 2026-12-17
+ *
+ * @license{LicenseRef-AWH-1.0}
+ *
+ * @author Yuriy Lobarev
+ *
+ * @telegram{forman}
+ * @phone{+7 (910) 983-95-90}
+ *
+ * @email forman@anyks.com
+ * @site https://anyks.com
+ *
+ * @brief Реализация клиентского фасада WEB (HTTP) — класс Web, выполняющий обмен
+ *        HTTP/1.1, HTTP/2 и HTTP/3 поверх TCP, TLS, QUIC и SCTP, поддерживающий сжатие,
+ *        перенаправления, пинги и произвольные источники тела
+ *
+ * @copyright Copyright © 2026
+ *
+ */
+
+/**
+ * Подключаем заголовочные файлы проекта
+ */
+#include <sys/log.hpp>
+#include <sys/fmk.hpp>
+#include <client/socks5.hpp>
+#include <client/http/proxy.hpp>
+#include <cryptography/tls/coder.hpp>
+
+/**
+ * Подключаем внутренний заголовочный файл модуля
+ */
+#include "web/internal/front.hpp"
+
+/**
+ * Используем стандартное пространство имён
+ */
+using namespace std;
+
+/**
+ * Используем пространство имён placeholders
+ */
+using namespace placeholders;
+
+/**
+ * @brief Конструктор
+ *
+ */
+awh::client::Web::Proxy::Transport::Transport() noexcept :
+ socket(event::type_t::STREAM), protocol(event::protocol_t::TCP) {}
+
+/**
+ * @brief Конструктор
+ *
+ */
+awh::client::Web::Proxy::Proxy() noexcept :
+ port(0), type(type_t::NONE),
+ host{""}, user{""},
+ pass{""}, token{""}, ctl(0),
+ version(proto::http::version_t::HTTP1_1),
+ hash(proto::http::auth_t::hash_t::NONE),
+ scheme(proto::http::auth_t::type_t::NONE) {}
+
+/**
+ * @brief Метод подготовки соединения
+ *
+ * @return результат подготовки соединения
+ *
+ */
+bool awh::client::Web::create() noexcept {
+	// Результат работы функции
+	bool result = false;
+	/**
+	 * Выполняем перехват ошибок
+	 */
+	try {
+		// Адрес целевого хоста туннеля
+		const string target = this->_unit->client.getTarget(this->_id.eid);
+		// Порт целевого хоста туннеля
+		const uint16_t port = this->_unit->client.getTargetPort(this->_id.eid);
+		// Семейство адресов собственного события клиента
+		const event::family_t family = this->_unit->client.family(this->_id.eid);
+		// Резолвер доменных имён прокси-клиента
+		unit::dns_t * dns = this->_dns.client;
+		// Если собственного резолвера у фасада нет — создаём его для прокси-клиента
+		if(dns == nullptr){
+			// Создаём резолвер доменных имён прокси-клиента
+			this->_proxyDns = make_unique <unit::dns_t> (family);
+			// Используем созданный резолвер доменных имён
+			dns = this->_proxyDns.get();
+		}
+		// Если туннель потоковый и задан контекст безопасности TLS — режим записей TLS к цели не несёт
+		if((this->_id.ctl > 0) && (
+			(this->_settings.target.protocol == event::protocol_t::QUIC) ||
+			((this->_settings.target.protocol == event::protocol_t::SCTP) &&
+			(this->_settings.target.socket == event::type_t::SEQPACKET))
+		)){
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("TLS to the target host cannot be carried by a stream tunnel", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL);
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем ошибку в лог
+				log::print("TLS to the target host cannot be carried by a stream tunnel", log::flag_t::CRITICAL);
+			#endif
+			// Выводим результат
+			return result;
+		}
+		// Если задан HTTP-прокси — создаём клиента HTTP-прокси
+		if(this->_settings.type == proxy_t::type_t::HTTP){
+			// Создаём клиента HTTP-прокси
+			auto client = (
+				(this->_settings.ctl > 0) ?
+				make_unique <http_proxy_t> (this->_settings.ctl, dns) :
+				make_unique <http_proxy_t> (dns)
+			);
+			// Если задан токен доступа — передаём его прокси-клиенту
+			if(!this->_settings.token.empty())
+				// Устанавливаем токен доступа BEARER авторизации на прокси
+				client->setToken(this->_settings.token);
+			// Если задана схема авторизации — передаём её прокси-клиенту
+			if(this->_settings.scheme != proto::http::auth_t::type_t::NONE)
+				// Устанавливаем схему авторизации на прокси
+				client->scheme(this->_settings.scheme, this->_settings.hash);
+			// Если заданы учётные данные — передаём их прокси-клиенту
+			if(!this->_settings.user.empty())
+				// Устанавливаем учётные данные авторизации на прокси
+				client->setUser(this->_settings.user, this->_settings.pass);
+			// Устанавливаем версию HTTP обмена с прокси-сервером
+			client->version(this->_settings.version);
+			// Указываем целевой хост туннеля
+			client->endpoint(target, port);
+			// Устанавливаем транспорт целевого хоста туннеля
+			client->targetTransport(this->_settings.target.socket, this->_settings.target.protocol);
+			// Запоминаем созданного прокси-клиента
+			this->_proxy = ::move(client);
+		// Если задан SOCKS5-прокси — создаём клиента SOCKS5
+		} else if(this->_settings.type == proxy_t::type_t::SOCKS5) {
+			// Создаём клиента SOCKS5
+			auto client = (
+				(this->_settings.ctl > 0) ?
+				make_unique <socks5_t> (this->_settings.ctl, dns) :
+				make_unique <socks5_t> (dns)
+			);
+			// Если заданы учётные данные — передаём их прокси-клиенту
+			if(!this->_settings.user.empty())
+				// Устанавливаем учётные данные авторизации на прокси
+				client->setUser(this->_settings.user, this->_settings.pass);
+			// Указываем целевой хост туннеля
+			client->endpoint(target, port);
+			// Устанавливаем транспорт целевого хоста туннеля
+			client->targetTransport(this->_settings.target.socket, this->_settings.target.protocol);
+			// Запоминаем созданного прокси-клиента
+			this->_proxy = ::move(client);
+		}
+		// Если прокси-клиент создан — настраиваем его событие
+		if(this->_proxy != nullptr){
+			// Создаём событие прокси-клиента на транспорте обмена с прокси-сервером
+			this->_proxy->init(family, this->_settings.exchange.socket, this->_settings.exchange.protocol);
+			// Если обмен с прокси-сервером идёт по QUIC — задаём транспортные параметры соединения
+			if(this->_settings.exchange.protocol == event::protocol_t::QUIC){
+				// Транспортные параметры соединения QUIC прокси-клиента
+				proto::quic::params::params_t params;
+				// Устанавливаем таймаут простоя соединения
+				params.maxIdleTimeout = 30000;
+				// Устанавливаем лимит данных соединения
+				params.initialMaxData = 1048576;
+				// Устанавливаем лимит числа однонаправленных потоков
+				params.initialMaxStreamsUni = 100;
+				// Устанавливаем предельный размер датаграммы приложения
+				params.maxDatagramFrameSize = 1200;
+				// Устанавливаем лимит числа двунаправленных потоков
+				params.initialMaxStreamsBidi = 100;
+				// Устанавливаем лимит данных однонаправленных потоков
+				params.initialMaxStreamDataUni = 262144;
+				// Устанавливаем лимит данных локальных двунаправленных потоков
+				params.initialMaxStreamDataBidiLocal = 262144;
+				// Устанавливаем лимит данных удалённых двунаправленных потоков
+				params.initialMaxStreamDataBidiRemote = 262144;
+				// Применяем транспортные параметры соединения прокси-клиента
+				this->_proxy->params(params);
+			}
+			// Устанавливаем опции события прокси-клиента
+			this->_proxy->setOptions(this->getOptions());
+			// Устанавливаем адрес прокси-сервера
+			this->_proxy->setTarget(this->_settings.host);
+			// Устанавливаем порт прокси-сервера
+			this->_proxy->setTargetPort(this->_settings.port);
+			// Подставляем прокси-клиент вместо собственного транспорта фасада
+			this->_transport = this->_proxy.get();
+			// Сообщаем об успешном создании прокси-клиента
+			result = true;
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+	// Выводим результат
+	return result;
+}
+/**
+ * @brief Метод проверки подстановки прокси-клиента вместо собственного транспорта
+ *
+ * @return признак ведения обмена через прокси-клиент
+ *
+ */
+bool awh::client::Web::proxied() const noexcept {
+	// Сообщаем о подстановке прокси-клиента вместо собственного транспорта фасада
+	return (this->_transport != this);
+}
+/**
+ * @brief Метод проверки потокового режима туннеля прокси-клиента
+ *
+ * @return признак потокового режима туннеля
+ *
+ */
+bool awh::client::Web::tunnelStreams() const noexcept {
+	// Потоковый режим включается мультиплексирующим транспортом целевого хоста туннеля
+	return (
+		this->proxied() && (
+			((this->_settings.target.protocol == event::protocol_t::SCTP) &&
+			(this->_settings.target.socket == event::type_t::SEQPACKET)) ||
+			(this->_settings.target.protocol == event::protocol_t::QUIC)
+		)
+	);
+}
+/**
+ * @brief Метод подписки на отклики прокси-клиента
+ *
+ */
+void awh::client::Web::subscribe() noexcept {
+	// Подписываемся на результат установки туннеля прокси-клиента
+	this->_proxy->on <void (const bool)> ("connect", &web_t::proxyConnected, this, _1);
+	// Подписываемся на готовность потока прокси-клиента
+	this->_proxy->on <void (const uint64_t)> ("writable", &web_t::writable, this, 0, _1);
+	// Подписываемся на изменение состояния прокси-клиента
+	this->_proxy->on <void (const event::status_t)> ("state", &web_t::state, this, 0, _1);
+	// Подписываемся на статус прокси-клиента
+	this->_proxy->on <void (const event::status_t)> ("status", &web_t::status, this, 0, _1);
+	// Подписываемся на октеты туннеля прокси-клиента
+	this->_proxy->on <void (const uint8_t *, const size_t)> ("read", &web_t::proxyOctets, this, _1, _2);
+	// Подписываемся на закрытие соединения прокси-клиента
+	this->_proxy->on <void (const proto::quic::error_t)> ("disconnect", &web_t::closed, this, 0, _1);
+	// Подписываемся на ошибки прокси-клиента
+	this->_proxy->on <void (const event::error_t, const string &)> ("error", &web_t::error, this, 0, _1, _2);
+	// Подписываемся на данные потока прокси-клиента
+	this->_proxy->on <void (const uint64_t, const string &, const bool)> ("stream", &web_t::stream, this, 0, _1, _2, _3);
+}
+/**
+ * @brief Метод обработки результата установки туннеля прокси-клиента
+ *
+ * @param ok результат установки туннеля
+ *
+ */
+void awh::client::Web::proxyConnected(const bool ok) noexcept {
+	// Если туннель не установлен — сообщаем потребителю об отказе
+	if(!ok){
+		// Если функция обратного вызова установлена
+		if(this->_callback.is("error"))
+			// Уведомляем потребителя об отказе подключения
+			this->_callback.call <void (const uint16_t)> ("error", 0);
+		// Завершаем обработку
+		return;
+	}
+	// Если задан контекст безопасности TLS — рукопожатие с целевым хостом ведём поверх туннеля
+	if((this->_id.ctl > 0) && !this->tunnelStreams()){
+		// Начинаем рукопожатие TLS с целевым хостом
+		if(!tls::coder::handshake(this->_id.ctl)){
+			// Если функция обратного вызова установлена
+			if(this->_callback.is("error"))
+				// Уведомляем потребителя об отказе рукопожатия TLS
+				this->_callback.call <void (const uint16_t)> ("error", 0);
+		}
+	// Иначе обмен начинается сразу по готовому туннелю
+	} else
+		// Начинаем обмен по протоколу фронта
+		this->connect(static_cast <event::id_t> (this->_id.eid), true);
+}
+/**
+ * @brief Метод обработки октетов туннеля прокси-клиента
+ *
+ * @param buffer буфер октетов туннеля
+ * @param size   размер буфера октетов туннеля
+ *
+ */
+void awh::client::Web::proxyOctets(const uint8_t * buffer, const size_t size) noexcept {
+	// Если задан контекст безопасности TLS — октеты туннеля расшифровываем
+	if((this->_id.ctl > 0) && !this->tunnelStreams())
+		// Расшифровываем октеты контекстом безопасности TLS к целевому хосту
+		tls::coder::decrypt(this->_id.ctl, buffer, size);
+	// Иначе октеты туннеля принадлежат протоколу обмена
+	else
+		// Передаём октеты туннеля обработчику получения данных
+		this->read(static_cast <event::id_t> (this->_id.eid), buffer, size);
+}
+/**
+ * @brief Метод получения типа сокета транспортного клиента
+ *
+ * @return тип сокета транспортного клиента
+ *
+ */
+awh::event::type_t awh::client::Web::transportType() const noexcept {
+	// Если обмен ведёт прокси-клиент — туннель CONNECT несёт поток байтов
+	return (this->proxied() ? event::type_t::STREAM : this->_params.type);
+}
+/**
+ * @brief Метод получения протокола транспортного клиента
+ *
+ * @return протокол транспортного клиента
+ *
+ */
+awh::event::protocol_t awh::client::Web::transportProtocol() const noexcept {
+	// Если обмен ведёт прокси-клиент — туннель CONNECT несёт поток байтов
+	return (this->proxied() ? event::protocol_t::TCP : this->_params.protocol);
+}
+/**
+ * @brief Метод отправки октетов транспортному клиенту
+ *
+ * @param buffer буфер отправляемых октетов
+ * @param size   размер буфера отправляемых октетов
+ * @return       количество октетов, принятых транспортным клиентом
+ *
+ */
+size_t awh::client::Web::transportSend(const void * buffer, const size_t size) noexcept {
+	// Результат работы функции
+	size_t result = 0;
+	// Если транспортный клиент определён — отправляем октеты ему
+	if(this->_transport != nullptr){
+		// Если обмен идёт через туннель прокси-клиента и задан контекст безопасности — шифруем октеты
+		if(this->proxied() && !this->tunnelStreams() && (this->_id.ctl > 0)){
+			// Шифруем октеты контекстом безопасности TLS к целевому хосту
+			if(!tls::coder::encrypt(this->_id.ctl, buffer, size))
+				// Выводим результат отказа шифрования
+				return result;
+			// Шифротекст уходит в туннель обработчиком события шифрования
+			return size;
+		}
+		// Отправляем октеты транспортному клиенту
+		result = this->_transport->send(buffer, size);
+	}
+	// Выводим результат
+	return result;
+}
+/**
+ * @brief Метод отправки октетов потока транспортному клиенту
+ *
+ * @param sid    идентификатор потока
+ * @param buffer буфер отправляемых октетов
+ * @param size   размер буфера отправляемых октетов
+ * @param fin    признак завершения потока
+ * @return       количество октетов, принятых транспортным клиентом
+ *
+ */
+size_t awh::client::Web::transportSend(const uint64_t sid, const void * buffer, const size_t size, const bool fin) noexcept {
+	// Результат работы функции
+	size_t result = 0;
+	// Если транспортный клиент определён — отправляем октеты потока ему
+	if(this->_transport != nullptr)
+		// Отправляем октеты потока транспортному клиенту
+		result = this->_transport->send(sid, buffer, size, fin);
+	// Выводим результат
+	return result;
+}
+/**
+ * @brief Метод обработки изменения статуса события клиента
+ *
+ * @param index  индекс события клиента
+ * @param status статус состояния
+ *
+ */
+void awh::client::Web::status(const uint8_t index, const event::status_t status) noexcept {
+	// Для транспорта QUIC используем штатную обработку базового клиента
+	if((this->_params.protocol == event::protocol_t::QUIC) || (index != 0)){
+		// До запуска события инициируем подключение к серверу
+		if((this->_params.protocol == event::protocol_t::QUIC) && (status == event::status_t::LAUNCHED) && !client_t::connect()){
+			// Если функция обратного вызова установлена
+			if(this->_callback.is("error"))
+				// Уведомляем потребителя об отказе подключения
+				this->_callback.call <void (const uint16_t)> ("error", 0);
+			// Прекращаем обработку статуса
+			return;
+		}
+		// Передаём статус события базовому клиенту
+		client_t::status(index, status);
+		// Выходим из метода
+		return;
+	}
+	/**
+	 * Определяем индекс события клиента
+	 */
+	switch(index){
+		// Если получен статус собственного события клиента
+		case 0: {
+			// Если событие клиента запущено
+			if(status == event::status_t::LAUNCHED){
+				/**
+				 * Число потоков SCTP задаётся лишь на системах с нативным SCTP
+				 */
+				#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+					// Если транспорт несёт потоки HTTP/3 — задаём число потоков SCTP под них
+					if(!this->proxied() &&
+					   (this->transportProtocol() == event::protocol_t::SCTP) &&
+					   (this->transportType() == event::type_t::SEQPACKET) &&
+					   (this->_version == proto::http::version_t::HTTP3)){
+						// Параметры инициализации SCTP клиента
+						net::sctp::initmsg_t initmsg;
+						// Задаём число исходящих потоков клиента
+						initmsg.ostreams = 64;
+						// Задаём число входящих потоков клиента
+						initmsg.istreams = 64;
+						// Устанавливаем параметры инициализации клиента
+						this->_unit->client.initMessages(this->_id.eid, initmsg);
+					}
+				#endif
+				// Подключаем клиента к серверу
+				if(client_t::connect())
+					// Поднимаем событие соединения в работу
+					this->_unit->client.launch(this->_id.eid);
+			}
+		} break;
+	}
+}
+/**
+ * @brief Метод обработки подключения к серверу
+ *
+ * @param cid идентификатор события соединения
+ * @param ok  результат подключения
+ *
+ */
+void awh::client::Web::connect(const event::id_t cid, const bool ok) noexcept {
+	/**
+	 * Выполняем перехват ошибок
+	 */
+	try {
+		// Если подключение не выполнено
+		if(!ok){
+			// Если функция обратного вызова установлена
+			if(this->_callback.is("error"))
+				// Уведомляем потребителя об отказе подключения
+				this->_callback.call <void (const uint16_t)> ("error", 0);
+			// Завершаем обработку
+			return;
+		}
+		// Если задан контекст безопасности TLS и рукопожатие ещё не завершено — ведём его базовой обработкой
+		if(!this->proxied() && (this->_id.ctl > 0) && (this->_params.protocol != event::protocol_t::QUIC) && (this->_front == nullptr) && !this->_handshaked){
+			// Передаём подключение базовому клиенту для запуска рукопожатия TLS
+			client_t::connect(cid, ok);
+			// Завершаем обработку до завершения рукопожатия
+			return;
+		}
+		// Создаём протокольный фронт выбранного протокола транспорта
+		if(this->transportProtocol() == event::protocol_t::SCTP){
+			// Если выбран транспорт HTTP/2 — потоковый сокет SCTP несёт мультиплексированные потоки
+			if((this->_version == proto::http::version_t::HTTP2) && (this->transportType() == event::type_t::STREAM))
+				// Создаём протокольный фронт соединения HTTP/2 поверх SCTP
+				this->_front = make_unique <http2_t> (* this);
+			// Если выбран транспорт HTTP/3 — сокет SEQPACKET несёт потоки HTTP/3
+			else if((this->_version == proto::http::version_t::HTTP3) && (this->transportType() == event::type_t::SEQPACKET))
+				// Создаём протокольный фронт соединения HTTP/3 поверх SCTP
+				this->_front = make_unique <http3_t> (* this);
+			// Иначе создаём протокольный фронт HTTP/1.1
+			else
+				// Создаём протокольный фронт соединения HTTP/1.1
+				this->_front = make_unique <http1_t> (* this);
+		// Если транспорт HTTP/2 — соединение несёт мультиплексированные потоки
+		} else if(this->_version == proto::http::version_t::HTTP2)
+			// Создаём протокольный фронт соединения HTTP/2
+			this->_front = make_unique <http2_t> (* this);
+		// Если транспорт HTTP/3 — соединение несёт мультиплексированные потоки QUIC
+		else if(this->_version == proto::http::version_t::HTTP3)
+			// Создаём протокольный фронт соединения HTTP/3
+			this->_front = make_unique <http3_t> (* this);
+		// Иначе создаём протокольный фронт HTTP/1.1
+		else
+			// Создаём протокольный фронт соединения HTTP/1.1
+			this->_front = make_unique <http1_t> (* this);
+		// Начинаем обмен по протоколу фронта
+		if(this->_front->start()){
+			// Если функция обратного вызова установлена
+			if(this->_callback.is("open"))
+				// Уведомляем потребителя об открытии соединения
+				this->_callback.call <void (const uint64_t)> ("open", 0);
+		// Если начать обмен не удалось
+		} else if(this->_callback.is("error"))
+			// Уведомляем потребителя об отказе начала обмена
+			this->_callback.call <void (const uint16_t)> ("error", cid);
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {cid, ok}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+/**
+ * @brief Метод обработки готовности потока QUIC к отправке
+ *
+ * @param cid идентификатор события соединения
+ * @param sid идентификатор потока QUIC
+ *
+ */
+void awh::client::Web::writable([[maybe_unused]] const event::id_t cid, const uint64_t sid) noexcept {
+	/**
+	 * Выполняем перехват ошибок
+	 */
+	try {
+		// Если протокольный фронт создан
+		if(this->_front != nullptr)
+			// Досылаем очередь недосланных октетов потока
+			this->_front->writable(sid, 0);
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {cid, sid}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+/**
+ * @brief Метод обработки изменения состояния соединения
+ *
+ * @param cid    идентификатор события соединения
+ * @param status статус состояния
+ *
+ */
+void awh::client::Web::state([[maybe_unused]] const event::id_t cid, const event::status_t status) noexcept {
+	// Если соединение удалено
+	if(status == event::status_t::DESTROYED){
+		// Освобождаем протокольный фронт соединения
+		this->_front.reset();
+		// Сбрасываем признак завершённого рукопожатия TLS
+		this->_handshaked = false;
+	}
+}
+/**
+ * @brief Метод обработки закрытия соединения QUIC
+ *
+ * @param cid   идентификатор события соединения
+ * @param error код ошибки закрытия
+ *
+ */
+void awh::client::Web::closed([[maybe_unused]] const event::id_t cid, [[maybe_unused]] const proto::quic::error_t error) noexcept {
+	// Освобождаем протокольный фронт закрытого соединения
+	this->_front.reset();
+	// Сбрасываем признак завершённого рукопожатия TLS
+	this->_handshaked = false;
+}
+/**
+ * @brief Метод обработки ошибки транспортного клиента
+ *
+ * @param cid     идентификатор события соединения
+ * @param error   код ошибки
+ * @param message текст ошибки
+ *
+ */
+void awh::client::Web::error([[maybe_unused]] const event::id_t cid, [[maybe_unused]] const event::error_t error, [[maybe_unused]] const string & message) noexcept {
+	// Если функция обратного вызова установлена
+	if(this->_callback.is("error"))
+		// Уведомляем потребителя об отказе транспортного клиента
+		this->_callback.call <void (const uint16_t)> ("error", 0);
+}
+/**
+ * @brief Метод обработки получения данных
+ *
+ * @param cid    идентификатор события соединения
+ * @param buffer буфер входящих данных
+ * @param size   размер буфера входящих данных
+ *
+ */
+void awh::client::Web::read([[maybe_unused]] const event::id_t cid, const uint8_t * buffer, const size_t size) noexcept {
+	/**
+	 * Выполняем перехват ошибок
+	 */
+	try {
+		// Если задан контекст безопасности TLS — октеты принадлежат транспорту, расшифрование ведёт база
+		if(!this->proxied() && (this->_id.ctl > 0) && (this->_params.protocol != event::protocol_t::QUIC))
+			// Расшифровываем октеты средствами базового клиента
+			client_t::read(cid, buffer, size);
+		// Если протокольный фронт создан
+		else if(this->_front != nullptr) {
+			/**
+			 * Приём сообщений SCTP с метаданными собирается лишь на системах с нативным SCTP
+			 */
+			#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+				// Если соединение несёт HTTP/3 поверх SCTP — октеты приходят откликом сообщения с метаданными
+				if(dynamic_cast <http3_t *> (this->_front.get()) != nullptr)
+					// Завершаем обработку — октеты уже переданы откликом сообщения
+					return;
+			#endif
+			// Передаём входящие октеты протокольному фронту
+			this->_front->read(buffer, size);
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {cid, buffer, size}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+/**
+ * @brief Метод обработки освобождения очереди отправки соединения
+ *
+ * @param cid    идентификатор события соединения
+ * @param status статус события соединения
+ * @param size   объём освободившейся очереди отправки
+ *
+ */
+void awh::client::Web::available([[maybe_unused]] const event::id_t cid, [[maybe_unused]] const event::status_t status, const size_t size) noexcept {
+	/**
+	 * Выполняем перехват ошибок
+	 */
+	try {
+		// Если протокольный фронт создан — досылаем очередь отправки соединения
+		if(this->_front != nullptr)
+			// Досылаем накопленные октеты соединения
+			this->_front->available(size);
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {cid, static_cast <uint16_t> (status), size}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+/**
+ * @brief Метод обработки данных потока QUIC
+ *
+ * @param cid  идентификатор события соединения
+ * @param sid  идентификатор потока QUIC
+ * @param data данные потока
+ * @param fin  признак завершения потока
+ *
+ */
+void awh::client::Web::stream([[maybe_unused]] const event::id_t cid, const uint64_t sid, const string & data, const bool fin) noexcept {
+	/**
+	 * Выполняем перехват ошибок
+	 */
+	try {
+		// Если протокольный фронт создан
+		if(this->_front != nullptr){
+			// Признак конца потока туннеля несёт пустая запись, граница записи им не является
+			const bool end = (this->tunnelStreams() ? data.empty() : fin);
+			// Передаём данные потока протокольному фронту
+			this->_front->stream(sid, data, end);
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {cid, sid, data, fin}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+/**
+ * Приём сообщений SCTP с метаданными собирается лишь на системах с нативным SCTP
+ */
+#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+	/**
+	 * @brief Метод обработки сообщения SCTP вместе с метаданными потока
+	 *
+	 * @param cid  идентификатор события соединения
+	 * @param data данные принятого сообщения SCTP
+	 * @param size размер данных принятого сообщения SCTP
+	 * @param info метаданные принятого сообщения SCTP
+	 *
+	 */
+	void awh::client::Web::message([[maybe_unused]] const event::id_t cid, const uint8_t * data, const size_t size, const net::sctp::rinfo_t & info) noexcept {
+		/**
+		 * Выполняем перехват ошибок
+		 */
+		try {
+			// Если протокольный фронт создан и несёт HTTP/3 поверх SCTP
+			if((this->_front != nullptr) && (dynamic_cast <http3_t *> (this->_front.get()) != nullptr)){
+				// Собираем октеты принятого сообщения потока
+				const string message = (((data != nullptr) && (size > 0)) ? string(reinterpret_cast <const char *> (data), size) : "");
+				// Передаём сообщение потока протокольному фронту
+				this->_front->stream(static_cast <uint64_t> (info.num), message, (size == 0));
+			}
+		/**
+		 * Если возникает ошибка
+		 */
+		} catch(const exception & error) {
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("%s", __PRETTY_FUNCTION__, {cid, data, size}, log::flag_t::CRITICAL, error.what());
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем ошибку в лог
+				log::print("%s", log::flag_t::CRITICAL, error.what());
+			#endif
+		}
+	}
+#endif
+/**
+ * @brief Метод обработки изменения состояния TLS
+ *
+ * @param id    идентификатор TLS
+ * @param state состояние TLS
+ *
+ */
+void awh::client::Web::stateTLS([[maybe_unused]] const tls::coder::id_t id, const tls::coder::state_t state) noexcept {
+	// Если рукопожатие TLS успешно завершено
+	if(state == tls::coder::state_t::HANDSHAKED){
+		// Запоминаем завершение рукопожатия TLS
+		this->_handshaked = true;
+		// Подключаемся к серверу штатным путём поверх готового TLS
+		this->connect(static_cast <event::id_t> (this->_id.eid), true);
+	// Иначе передаём состояние TLS базовому клиенту
+	} else
+		// Обрабатываем состояние TLS средствами базового фасада
+		client_t::stateTLS(id, state);
+}
+/**
+ * @brief Метод обработки события шифрования и дешифрования TLS
+ *
+ * @param id     идентификатор TLS
+ * @param event  тип события TLS
+ * @param buffer буфер данных события TLS
+ * @param size   размер данных события TLS
+ *
+ */
+void awh::client::Web::processTLS(const tls::coder::id_t id, const tls::coder::event_t event, const uint8_t * buffer, const size_t size) noexcept {
+	// Если обмен идёт через туннель прокси-клиента — шифротекст уходит в туннель
+	if(this->proxied() && !this->tunnelStreams() && (event == tls::coder::event_t::ENCRYPTION)){
+		// Отправляем шифротекст транспортному клиенту
+		this->_transport->send(buffer, size);
+		// Завершаем обработку — шифротекст уже в туннеле
+		return;
+	}
+	// Если пришло расшифрование после завершения рукопожатия и фронт создан
+	if((event == tls::coder::event_t::DECRYPTION) && this->_handshaked && (this->_front != nullptr)){
+		/**
+		 * Выполняем перехват ошибок
+		 */
+		try {
+			// Передаём расшифрованные октеты протокольному фронту
+			this->_front->read(buffer, size);
+		/**
+		 * Если возникает ошибка
+		 */
+		} catch(const exception & error) {
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("%s", __PRETTY_FUNCTION__, {id, static_cast <uint16_t> (event), buffer, size}, log::flag_t::CRITICAL, error.what());
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем ошибку в лог
+				log::print("%s", log::flag_t::CRITICAL, error.what());
+			#endif
+		}
+		// Дальше событие не обрабатываем — октеты уже у фронта
+		return;
+	}
+	// Иначе обрабатываем событие средствами базового фасада
+	client_t::processTLS(id, event, buffer, size);
+}
+/**
+ * @brief Метод остановки работы клиента
+ *
+ */
+void awh::client::Web::stop() noexcept {
+	// Если создан прокси-клиент — останавливаем его работу
+	if(this->_proxy != nullptr)
+		// Останавливаем работу прокси-клиента
+		this->_proxy->stop();
+	// Сбрасываем признак завершённого рукопожатия TLS
+	this->_handshaked = false;
+	// Останавливаем работу собственного события клиента
+	client_t::stop();
+}
+/**
+ * @brief Метод запуска работы клиента
+ *
+ */
+void awh::client::Web::start() noexcept {
+	// Если задан прокси — обмен ведёт динамически созданный прокси-клиент
+	if(this->_settings.type != proxy_t::type_t::NONE){
+		// Создаём прокси-клиент
+		if(!this->create()){
+			// Если функция обратного вызова установлена
+			if(this->_callback.is("error"))
+				// Уведомляем потребителя об отказе создания прокси-клиента
+				this->_callback.call <void (const uint16_t)> ("error", 0);
+			// Завершаем обработку
+			return;
+		}
+		// Подписываемся на отклики прокси-клиента
+		this->subscribe();
+		// Запускаем прокси-клиент
+		this->_proxy->start();
+	// Иначе обмен ведёт собственный транспорт фасада
+	} else {
+		// Транспортным клиентом является сам фасад
+		this->_transport = this;
+		// Запускаем собственный транспорт фасада
+		client_t::start();
+	}
+}
+/**
+ * @brief Метод установки логина пользователя для BASIC и DIGEST
+ *
+ * @param user логин пользователя
+ *
+ */
+void awh::client::Web::user(string_view user) noexcept {
+	// Запоминаем логин пользователя для BASIC и DIGEST
+	this->_user = string(user);
+}
+/**
+ * @brief Метод установки пароля пользователя для BASIC и DIGEST
+ *
+ * @param pass пароль пользователя
+ *
+ */
+void awh::client::Web::pass(string_view pass) noexcept {
+	// Запоминаем пароль пользователя для BASIC и DIGEST
+	this->_pass = string(pass);
+}
+/**
+ * @brief Метод установки метки подписи HMAC
+ *
+ * @param label метка подписи
+ *
+ */
+void awh::client::Web::label(string_view label) noexcept {
+	// Запоминаем метку подписи HMAC
+	this->_label = string(label);
+}
+/**
+ * @brief Метод установки токена доступа для BEARER
+ *
+ * @param token токен доступа
+ *
+ */
+void awh::client::Web::token(string_view token) noexcept {
+	// Запоминаем токен доступа для BEARER
+	this->_token = string(token);
+}
+/**
+ * @brief Метод установки секретного ключа подписи HMAC
+ *
+ * @param key секретный ключ подписи HMAC
+ *
+ */
+void awh::client::Web::key(string_view key) noexcept {
+	// Запоминаем секретный ключ подписи HMAC
+	this->_key = string(key);
+}
+/**
+ * @brief Метод установки идентификатора ключа подписи HMAC
+ *
+ * @param keyId идентификатор ключа подписи
+ *
+ */
+void awh::client::Web::keyId(string_view keyId) noexcept {
+	// Запоминаем идентификатор ключа подписи HMAC
+	this->_keyId = string(keyId);
+}
+/**
+ * @brief Метод подключения клиента через прокси-сервер
+ *
+ * @param settings настройки создаваемого прокси-клиента
+ *
+ */
+void awh::client::Web::proxy(const proxy_t & settings) noexcept {
+	// Запоминаем настройки создаваемого прокси-клиента
+	this->_settings = settings;
+}
+/**
+ * @brief Метод установки версии HTTP транспорта
+ *
+ * @param version версия HTTP (HTTP1_1, HTTP2 либо HTTP3)
+ *
+ */
+void awh::client::Web::version(const proto::http::version_t version) noexcept {
+	// Запоминаем версию HTTP транспорта фасада
+	this->_version = version;
+}
+/**
+ * @brief Метод установки функций обратного вызова
+ *
+ * @param callback функции обратного вызова
+ *
+ */
+void awh::client::Web::callback(const callback_t & callback) noexcept {
+	// Запоминаем функции обратного вызова потребителя
+	this->_callback = callback;
+}
+/**
+ * @brief Метод установки схемы HTTP-авторизации
+ *
+ * @param type схема авторизации (NONE отключает отправку учётных данных)
+ * @param hash алгоритм хэширования для DIGEST и HMAC, задаётся обязательно
+ *
+ */
+void awh::client::Web::scheme(const proto::http::auth_t::type_t type, const proto::http::auth_t::hash_t hash) noexcept {
+	// Запоминаем алгоритм хэширования HTTP-авторизации
+	this->_hash = hash;
+	// Запоминаем схему HTTP-авторизации
+	this->_scheme = type;
+}
+/**
+ * @brief Метод установки предела автоматических перенаправлений
+ *
+ * @param limit предел перенаправлений на цепочку запроса (ноль отключает)
+ *
+ */
+void awh::client::Web::redirects(const uint8_t limit) noexcept {
+	// Запоминаем предел автоматических перенаправлений
+	this->_redirects = limit;
+}
+/**
+ * @brief Метод установки списка встроенных кодеков компрессии
+ *
+ * @param compressors список методов компрессии
+ *
+ */
+void awh::client::Web::compressors(const vector <compressor::method_t> & compressors) noexcept {
+	// Запоминаем список встроенных кодеков компрессии
+	this->_compressors = compressors;
+}
+/**
+ * @brief Метод установки произвольного кодека компрессии и декомпрессии
+ *
+ * @param encoding   имя кодирования (content-coding)
+ * @param compress   функция компрессии
+ * @param decompress функция декомпрессии
+ *
+ */
+void awh::client::Web::codec(const string_view encoding, compress_callback_t compress, decompress_callback_t decompress) noexcept {
+	// Запоминаем произвольный кодек по имени кодирования
+	this->_codecs[string(encoding)] = make_pair(::move(compress), ::move(decompress));
+}
+/**
+ * @brief Метод наложения браузерного отпечатка TLS на соединение
+ *
+ * @param fid идентификатор шаблона отпечатка из склада
+ * @return    признак применения шаблона
+ *
+ */
+bool awh::client::Web::browser(const uint8_t fid) noexcept {
+	// Без контекста безопасности TLS шаблон отпечатка применить нельзя
+	if(this->_id.ctl <= 0)
+		// Выводим отказ применения шаблона
+		return false;
+	// Налагаем браузерный отпечаток TLS на контекст клиента
+	tls::coder::browser(this->_id.ctl, fid);
+	// Выводим успешный результат применения шаблона
+	return true;
+}
+/**
+ * @brief Метод отправки PING
+ *
+ * @param token токен для сопоставления с ответом
+ * @return      признак постановки PING к отправке
+ *
+ */
+bool awh::client::Web::ping(const uint64_t token) noexcept {
+	// Без активного протокольного фронта отправка PING невозможна
+	if(this->_front == nullptr)
+		// Выводим отказ отправки
+		return false;
+	// Отправляем PING активного протокольного фронта
+	return this->_front->ping(token);
+}
+/**
+ * @brief Метод завершения поточной отправки запроса
+ *
+ * @param rid идентификатор запроса
+ * @return    результат завершения
+ *
+ */
+bool awh::client::Web::sendEnd(const uint64_t rid) noexcept {
+	// Без активного протокольного фронта завершение невозможно
+	if(this->_front == nullptr)
+		// Выводим отказ завершения
+		return false;
+	// Завершаем отправку запроса
+	return this->_front->sendEnd(rid);
+}
+/**
+ * @brief Метод назначения вытягивающего источника тела запроса
+ *
+ * @param rid    идентификатор запроса
+ * @param source источник тела запроса
+ * @return       результат назначения
+ *
+ */
+bool awh::client::Web::dataSource(const uint64_t rid, const body_source_t & source) noexcept {
+	// Без активного протокольного фронта назначение источника невозможно
+	if(this->_front == nullptr)
+		// Выводим отказ назначения
+		return false;
+	// Назначаем вытягивающий источник тела запроса
+	return this->_front->dataSource(rid, source);
+}
+/**
+ * @brief Метод отправки трейлеров запроса
+ *
+ * @param rid      идентификатор запроса
+ * @param trailers трейлеры запроса
+ * @return         результат отправки
+ *
+ */
+bool awh::client::Web::sendTrailers(const uint64_t rid, const proto::http::headers_t & trailers) noexcept {
+	// Без активного протокольного фронта отправка трейлеров невозможна
+	if(this->_front == nullptr)
+		// Выводим отказ отправки
+		return false;
+	// Отправляем трейлеры запроса
+	return this->_front->sendTrailers(rid, trailers);
+}
+/**
+ * @brief Метод отправки части тела запроса
+ *
+ * @param rid       идентификатор запроса
+ * @param buffer    буфер части тела
+ * @param size      размер части тела
+ * @param endStream признак завершения запроса
+ * @return          результат отправки
+ *
+ */
+bool awh::client::Web::sendData(const uint64_t rid, const void * buffer, const size_t size, const bool endStream) noexcept {
+	// Без активного протокольного фронта отправка данных невозможна
+	if(this->_front == nullptr)
+		// Выводим отказ отправки
+		return false;
+	// Отправляем части тела запроса
+	return this->_front->sendData(rid, buffer, size, endStream);
+}
+/**
+ * @brief Метод начала поточной отправки запроса заголовками
+ *
+ * @param headers   заголовки запроса с провайдером request_t
+ * @param endStream признак завершения запроса
+ * @return          идентификатор запроса (ноль при отказе)
+ *
+ */
+uint64_t awh::client::Web::sendHeaders(const proto::http::headers_t & headers, const bool endStream) noexcept {
+	// Без активного протокольного фронта отправка запроса невозможна
+	if(this->_front == nullptr)
+		// Выводим отказ отправки
+		return 0;
+	// Отправляем заголовки запроса
+	return this->_front->sendHeaders(headers, endStream);
+}
+/**
+ * @brief Метод отправки запроса фиксированным буфером
+ *
+ * @param headers заголовки запроса с провайдером request_t
+ * @param buffer  буфер тела запроса
+ * @param size    размер буфера тела запроса
+ * @return        идентификатор запроса (ноль при отказе)
+ *
+ */
+uint64_t awh::client::Web::send(const proto::http::headers_t & headers, const void * buffer, const size_t size) noexcept {
+	// Без активного протокольного фронта отправка запроса невозможна
+	if(this->_front == nullptr)
+		// Выводим отказ отправки
+		return 0;
+	// Отправляем запрос фиксированным буфером
+	return this->_front->send(headers, buffer, size);
+}
+/**
+ * @brief Метод отправки запроса фиксированным буфером по методу и адресу
+ *
+ * @param method  метод запроса
+ * @param uri     адрес запроса
+ * @param headers заголовки запроса
+ * @param buffer  буфер тела запроса
+ * @param size    размер буфера тела запроса
+ * @return        идентификатор запроса (ноль при отказе)
+ *
+ */
+uint64_t awh::client::Web::send(const proto::http::method_t method, const string & uri, const proto::http::headers_t & headers, const void * buffer, const size_t size) noexcept {
+	// Копия заголовков для привязки провайдера запроса
+	proto::http::headers_t copy(headers);
+	// Версия HTTP провайдера запроса
+	const proto::http::version_t version = (
+		(this->_version == proto::http::version_t::HTTP2) ?
+		proto::http::version_t::HTTP2 :
+		((this->_version == proto::http::version_t::HTTP3) ? proto::http::version_t::HTTP3 : proto::http::version_t::HTTP1_1)
+	);
+	// Устанавливаем провайдер запроса из метода и адреса
+	copy.provider(make_unique <proto::http::request_t> (version, method, uri));
+	// Отправляем запрос фиксированным буфером
+	return this->send(copy, buffer, size);
+}
+/**
+ * @brief Метод получения разобранного адреса запроса
+ *
+ * @param rid идентификатор запроса
+ * @return    разобранный адрес запроса
+ *
+ */
+awh::uri_t awh::client::Web::requestURI(const uint64_t rid) const noexcept {
+	// Выводим адрес запроса активного фронта либо пустой адрес
+	return ((this->_front != nullptr) ? this->_front->requestURI(rid) : uri_t());
+}
+/**
+ * @brief Метод получения собранного тела ответа
+ *
+ * @param rid идентификатор запроса
+ * @return    тело ответа либо nullptr
+ *
+ */
+const vector <uint8_t> * awh::client::Web::body(const uint64_t rid) const noexcept {
+	// Выводим тело ответа активного фронта либо nullptr
+	return ((this->_front != nullptr) ? this->_front->body(rid) : nullptr);
+}
+/**
+ * @brief Метод получения собранных заголовков ответа
+ *
+ * @param rid идентификатор запроса
+ * @return    заголовки ответа либо nullptr
+ *
+ */
+const awh::proto::http::headers_t * awh::client::Web::headers(const uint64_t rid) const noexcept {
+	// Выводим заголовки ответа активного фронта либо nullptr
+	return ((this->_front != nullptr) ? this->_front->headers(rid) : nullptr);
+}
+/**
+ * @brief Метод получения собранных трейлеров ответа
+ *
+ * @param rid идентификатор запроса
+ * @return    трейлеры ответа либо nullptr
+ *
+ */
+const awh::proto::http::headers_t * awh::client::Web::trailers(const uint64_t rid) const noexcept {
+	// Выводим трейлеры ответа активного фронта либо nullptr
+	return ((this->_front != nullptr) ? this->_front->trailers(rid) : nullptr);
+}
+/**
+ * @brief Метод получения провайдера ответа
+ *
+ * @param rid идентификатор запроса
+ * @return    провайдер ответа либо nullptr
+ *
+ */
+const awh::proto::http::provider_t * awh::client::Web::response(const uint64_t rid) const noexcept {
+	// Выводим провайдер ответа активного фронта либо nullptr
+	return ((this->_front != nullptr) ? this->_front->response(rid) : nullptr);
+}
+/**
+ * @brief Метод закрытия соединения
+ *
+ * @param code   код закрытия
+ * @param reason причина закрытия
+ *
+ */
+void awh::client::Web::close(const uint64_t code, string_view reason) noexcept {
+	/**
+	 * Выполняем перехват ошибок
+	 */
+	try {
+		// Если протокольный фронт создан — закрываем его соединение
+		if(this->_front != nullptr)
+			// Закрываем соединение протокольного фронта
+			this->_front->close(code, reason);
+		// Если создан прокси-клиент — закрываем его соединение
+		if(this->_proxy != nullptr)
+			// Закрываем соединение прокси-клиента
+			this->_proxy->close(code, reason);
+		// Закрываем соединение средствами базового фасада
+		client_t::close(code, reason);
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {code, reason}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+/**
+ * @brief Конструктор
+ *
+ */
+awh::client::Web::Web() noexcept :
+ _handshaked(false), _redirects(15),
+ _version(proto::http::version_t::HTTP1_1),
+ _hash(proto::http::auth_t::hash_t::NONE),
+ _scheme(proto::http::auth_t::type_t::NONE),
+ _user{""}, _pass{""}, _token{""},
+ _label{""}, _key{""}, _keyId{""}, _transport(this) {
+	// Подписываемся на события PING соединения QUIC
+	this->_unit->quic.on <void (const event::id_t, const uint64_t, const bool)> ("ping", [this](const event::id_t, const uint64_t token, const bool acked) noexcept {
+		// Имя события проверки доступности
+		const char * event = (acked ? "pong" : "ping");
+		// Если функция обратного вызова установлена
+		if(this->_callback.is(event))
+			// Уведомляем потребителя о фрейме PING или PONG
+			this->_callback.call <void (const uint64_t)> (event, token);
+	}, _1, _2, _3);
+	/**
+	 * Приём сообщений SCTP с метаданными собирается лишь на системах с нативным SCTP
+	 */
+	#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+		// Подписываемся на приём сообщений SCTP вместе с метаданными потока
+		this->_unit->client.on <void (const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &)> ("message", static_cast <void (web_t::*)(const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &)> (&web_t::message), this, _1, _2, _3, _4);
+	#endif
+}
+/**
+ * @brief Конструктор с контекстом безопасности TLS
+ *
+ * @param ctl идентификатор шаблона контекста безопасности TLS
+ *
+ */
+awh::client::Web::Web(const tls::coder::id_t ctl) noexcept :
+ client_t(ctl),
+ _handshaked(false), _redirects(15),
+ _version(proto::http::version_t::HTTP1_1),
+ _hash(proto::http::auth_t::hash_t::NONE),
+ _scheme(proto::http::auth_t::type_t::NONE),
+ _user{""}, _pass{""}, _token{""},
+ _label{""}, _key{""}, _keyId{""}, _transport(this) {
+	// Подписываемся на события PING соединения QUIC
+	this->_unit->quic.on <void (const event::id_t, const uint64_t, const bool)> ("ping", [this](const event::id_t, const uint64_t token, const bool acked) noexcept {
+		// Имя события проверки доступности
+		const char * event = (acked ? "pong" : "ping");
+		// Если функция обратного вызова установлена
+		if(this->_callback.is(event))
+			// Уведомляем потребителя о фрейме PING или PONG
+			this->_callback.call <void (const uint64_t)> (event, token);
+	}, _1, _2, _3);
+	/**
+	 * Приём сообщений SCTP с метаданными собирается лишь на системах с нативным SCTP
+	 */
+	#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+		// Подписываемся на приём сообщений SCTP вместе с метаданными потока
+		this->_unit->client.on <void (const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &)> ("message", static_cast <void (web_t::*)(const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &)> (&web_t::message), this, _1, _2, _3, _4);
+	#endif
+}
+/**
+ * @brief Конструктор с контекстом безопасности TLS и DNS-резолвером
+ *
+ * @param ctl идентификатор шаблона контекста безопасности TLS
+ * @param dns объект DNS-резолвера
+ *
+ */
+awh::client::Web::Web(const tls::coder::id_t ctl, unit::dns_t * dns) noexcept :
+ client_t(ctl, dns),
+ _handshaked(false), _redirects(15),
+ _version(proto::http::version_t::HTTP1_1),
+ _hash(proto::http::auth_t::hash_t::NONE),
+ _scheme(proto::http::auth_t::type_t::NONE),
+ _user{""}, _pass{""}, _token{""},
+ _label{""}, _key{""}, _keyId{""}, _transport(this) {
+	// Подписываемся на события PING соединения QUIC
+	this->_unit->quic.on <void (const event::id_t, const uint64_t, const bool)> ("ping", [this](const event::id_t, const uint64_t token, const bool acked) noexcept {
+		// Имя события проверки доступности
+		const char * event = (acked ? "pong" : "ping");
+		// Если функция обратного вызова установлена
+		if(this->_callback.is(event))
+			// Уведомляем потребителя о фрейме PING или PONG
+			this->_callback.call <void (const uint64_t)> (event, token);
+	}, _1, _2, _3);
+	/**
+	 * Приём сообщений SCTP с метаданными собирается лишь на системах с нативным SCTP
+	 */
+	#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+		// Подписываемся на приём сообщений SCTP вместе с метаданными потока
+		this->_unit->client.on <void (const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &)> ("message", static_cast <void (web_t::*)(const event::id_t, const uint8_t *, const size_t, const net::sctp::rinfo_t &)> (&web_t::message), this, _1, _2, _3, _4);
+	#endif
+}
+/**
+ * @brief Деструктор
+ *
+ */
+awh::client::Web::~Web() noexcept = default;

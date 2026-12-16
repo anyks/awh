@@ -83,6 +83,8 @@ if (${GTest_FOUND})
         # Указываем что нужно собрать тесты для подмодуля протокола SOCKS5
         option(CMAKE_BUILD_${UNIT_TEST_NAME}_SOCKS5_TEST "Build unit SOCKS5 protocol test for ${UNIT_TEST_NAME}" ON)
         # Указываем что нужно собрать тесты для подмодуля протокола WebSocket
+        option(CMAKE_BUILD_${UNIT_TEST_NAME}_WEB_TEST "Build unit WEB protocol test for ${UNIT_TEST_NAME}" ON)
+        # Указываем что нужно собрать тесты для подмодуля протокола WebSocket
         option(CMAKE_BUILD_${UNIT_TEST_NAME}_WEBSOCKET_TEST "Build unit WebSocket protocol test for ${UNIT_TEST_NAME}" ON)
         # Указываем что нужно собрать тесты для подмодуля протокола QUIC
         option(CMAKE_BUILD_${UNIT_TEST_NAME}_QUIC_TEST "Build unit QUIC protocol test for ${UNIT_TEST_NAME}" ON)
@@ -268,6 +270,20 @@ if (${GTest_FOUND})
             # Выводим сообщение о сборке тестов для подмодуля протокола WebSocket
             message(STATUS "Build tests WebSocket protocol submodule: No\n")
         endif (${CMAKE_BUILD_${UNIT_TEST_NAME}_WEBSOCKET_TEST})
+
+        # Если нужно собрать тесты для подмодуля протокола WEB
+        if (${CMAKE_BUILD_${UNIT_TEST_NAME}_WEB_TEST})
+            # Выводим сообщение о сборке тестов для подмодуля протокола WEB
+            message(STATUS "Build tests WEB protocol submodule: Yes\n")
+            # Дополняем список источников тестами для подмодуля протокола WEB
+            list(APPEND ${PROJECT_NAME}_UNITTEST_SOURCES
+                web/facade.cpp
+            )
+        # Если не нужно собрать тесты для подмодуля протокола WEB
+        else()
+            # Выводим сообщение о сборке тестов для подмодуля протокола WEB
+            message(STATUS "Build tests WEB protocol submodule: No\n")
+        endif (${CMAKE_BUILD_${UNIT_TEST_NAME}_WEB_TEST})
 
         # Если нужно собрать тесты для подмодуля протокола QUIC
         if (${CMAKE_BUILD_${UNIT_TEST_NAME}_QUIC_TEST})

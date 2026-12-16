@@ -1539,6 +1539,11 @@ SET(SOURCE_FILES
     "${CMAKE_SOURCE_DIR}/src/client/websocket/http1.cpp"
     "${CMAKE_SOURCE_DIR}/src/client/websocket/http2.cpp"
     "${CMAKE_SOURCE_DIR}/src/client/websocket/http3.cpp"
+    "${CMAKE_SOURCE_DIR}/src/client/web.cpp"
+    "${CMAKE_SOURCE_DIR}/src/client/web/front.cpp"
+    "${CMAKE_SOURCE_DIR}/src/client/web/http1.cpp"
+    "${CMAKE_SOURCE_DIR}/src/client/web/http2.cpp"
+    "${CMAKE_SOURCE_DIR}/src/client/web/http3.cpp"
     "${CMAKE_SOURCE_DIR}/src/client/http/proxy.cpp"
     "${CMAKE_SOURCE_DIR}/src/client/http/proxy/front.cpp"
     "${CMAKE_SOURCE_DIR}/src/client/http/proxy/http2.cpp"
@@ -1550,6 +1555,11 @@ SET(SOURCE_FILES
     "${CMAKE_SOURCE_DIR}/src/server/websocket/http1.cpp"
     "${CMAKE_SOURCE_DIR}/src/server/websocket/http2.cpp"
     "${CMAKE_SOURCE_DIR}/src/server/websocket/http3.cpp"
+    "${CMAKE_SOURCE_DIR}/src/server/web.cpp"
+    "${CMAKE_SOURCE_DIR}/src/server/web/front.cpp"
+    "${CMAKE_SOURCE_DIR}/src/server/web/http1.cpp"
+    "${CMAKE_SOURCE_DIR}/src/server/web/http2.cpp"
+    "${CMAKE_SOURCE_DIR}/src/server/web/http3.cpp"
     "${CMAKE_SOURCE_DIR}/src/server/http/proxy.cpp"
     "${CMAKE_SOURCE_DIR}/src/server/http/proxy/chain.cpp"
     "${CMAKE_SOURCE_DIR}/src/server/http/proxy/front.cpp"
@@ -2026,6 +2036,27 @@ if (${CMAKE_BUILD_SAMPLES})
     SET(SERVER_APP_WEBSOCKET_DEFLATE_NAME server-websocket-deflate)
     # Указываем что нужно собрать приложение работы с WebSocket клиентом
     option(CMAKE_BUILD_WEBSOCKET_CLIENT_APP_SAMPLE "Build WebSocket client app sample" ON)
+    # Устанавливаем имена приложений работы с WEB клиентом и сервером
+    SET(CLIENT_APP_WEB_NAME client-web)
+    SET(CLIENT_APP_WEB_BASIC_NAME client-web-basic)
+    SET(CLIENT_APP_WEB_BEARER_NAME client-web-bearer)
+    SET(CLIENT_APP_WEB_DIGEST_NAME client-web-digest)
+    SET(CLIENT_APP_WEB_HMAC_NAME client-web-hmac)
+    SET(CLIENT_APP_WEB_DEFLATE_NAME client-web-deflate)
+    SET(CLIENT_APP_WEB_STREAM_NAME client-web-stream)
+    SET(CLIENT_APP_WEB_MULTI_NAME client-web-multi)
+    SET(SERVER_APP_WEB_NAME server-web)
+    SET(SERVER_APP_WEB_BASIC_NAME server-web-basic)
+    SET(SERVER_APP_WEB_BEARER_NAME server-web-bearer)
+    SET(SERVER_APP_WEB_DIGEST_NAME server-web-digest)
+    SET(SERVER_APP_WEB_HMAC_NAME server-web-hmac)
+    SET(SERVER_APP_WEB_DEFLATE_NAME server-web-deflate)
+    SET(SERVER_APP_WEB_MULTI_NAME server-web-multi)
+    SET(SERVER_APP_WEB_MULTICERT_NAME server-web-multicert)
+    SET(SERVER_APP_WEB_CLUSTER_NAME server-web-cluster)
+    # Указываем что нужно собрать приложения работы с WEB клиентом и сервером
+    option(CMAKE_BUILD_WEB_CLIENT_APP_SAMPLE "Build WEB client app sample" ON)
+    option(CMAKE_BUILD_WEB_SERVER_APP_SAMPLE "Build WEB server app sample" ON)
 
     # Устанавливаем имена приложений работы с клиентом HTTP-прокси HTTP/1.1, HTTP/2 и HTTP/3
     SET(CLIENT_APP_HTTP11_CONNECT_NAME client-http-connect)
@@ -2794,6 +2825,33 @@ if (${CMAKE_BUILD_SAMPLES})
         # Выводим сообщение о сборке семпла
         message(STATUS "Build sample SOCKS5: No\n")
     endif (${CMAKE_BUILD_SOCKS5_APP_SAMPLE})
+
+    # Если нужно собрать семплы для работы с WEB клиентом
+    if (${CMAKE_BUILD_WEB_CLIENT_APP_SAMPLE})
+        # Выполняем создание приложений работы с WEB клиентом
+        add_sample(${CLIENT_APP_WEB_NAME} sample/client/web/web.cpp client)
+        add_sample(${CLIENT_APP_WEB_BASIC_NAME} sample/client/web/basic.cpp client)
+        add_sample(${CLIENT_APP_WEB_BEARER_NAME} sample/client/web/bearer.cpp client)
+        add_sample(${CLIENT_APP_WEB_DIGEST_NAME} sample/client/web/digest.cpp client)
+        add_sample(${CLIENT_APP_WEB_HMAC_NAME} sample/client/web/hmac.cpp client)
+        add_sample(${CLIENT_APP_WEB_DEFLATE_NAME} sample/client/web/deflate.cpp client)
+        add_sample(${CLIENT_APP_WEB_STREAM_NAME} sample/client/web/stream.cpp client)
+        add_sample(${CLIENT_APP_WEB_MULTI_NAME} sample/client/web/multi.cpp client)
+    endif (${CMAKE_BUILD_WEB_CLIENT_APP_SAMPLE})
+
+    # Если нужно собрать семплы для работы с WEB сервером
+    if (${CMAKE_BUILD_WEB_SERVER_APP_SAMPLE})
+        # Выполняем создание приложений работы с WEB сервером
+        add_sample(${SERVER_APP_WEB_NAME} sample/server/web/web.cpp server)
+        add_sample(${SERVER_APP_WEB_BASIC_NAME} sample/server/web/basic.cpp server)
+        add_sample(${SERVER_APP_WEB_BEARER_NAME} sample/server/web/bearer.cpp server)
+        add_sample(${SERVER_APP_WEB_DIGEST_NAME} sample/server/web/digest.cpp server)
+        add_sample(${SERVER_APP_WEB_HMAC_NAME} sample/server/web/hmac.cpp server)
+        add_sample(${SERVER_APP_WEB_DEFLATE_NAME} sample/server/web/deflate.cpp server)
+        add_sample(${SERVER_APP_WEB_MULTI_NAME} sample/server/web/multi.cpp server)
+        add_sample(${SERVER_APP_WEB_MULTICERT_NAME} sample/server/web/multicert.cpp server)
+        add_sample(${SERVER_APP_WEB_CLUSTER_NAME} sample/server/web/cluster.cpp server)
+    endif (${CMAKE_BUILD_WEB_SERVER_APP_SAMPLE})
 
     # Если нужно собрать семплы для работы с юнитом HTTP-прокси
     if (${CMAKE_BUILD_HTTPPROXY_APP_SAMPLE})
@@ -4139,6 +4197,18 @@ if (CMAKE_SHARED_BUILD_LIB)
             target_link_libraries(${CLIENT_APP_WEBSOCKET_DEFLATE_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
             target_link_libraries(${SERVER_APP_WEBSOCKET_DEFLATE_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
         endif (${CMAKE_BUILD_SOCKS5_APP_SAMPLE})
+
+    # Если нужно собрать семплы для работы с WEB клиентом и сервером
+    if (${CMAKE_BUILD_WEB_CLIENT_APP_SAMPLE} OR ${CMAKE_BUILD_WEB_SERVER_APP_SAMPLE})
+        # Подключаем библиотеку AWH ко всем собранным приложениям WEB
+        foreach(web_sample IN ITEMS ${CLIENT_APP_WEB_NAME} ${CLIENT_APP_WEB_BASIC_NAME} ${CLIENT_APP_WEB_BEARER_NAME} ${CLIENT_APP_WEB_DIGEST_NAME} ${CLIENT_APP_WEB_HMAC_NAME} ${CLIENT_APP_WEB_DEFLATE_NAME} ${CLIENT_APP_WEB_STREAM_NAME} ${CLIENT_APP_WEB_MULTI_NAME} ${SERVER_APP_WEB_NAME} ${SERVER_APP_WEB_BASIC_NAME} ${SERVER_APP_WEB_BEARER_NAME} ${SERVER_APP_WEB_DIGEST_NAME} ${SERVER_APP_WEB_HMAC_NAME} ${SERVER_APP_WEB_DEFLATE_NAME} ${SERVER_APP_WEB_MULTI_NAME} ${SERVER_APP_WEB_MULTICERT_NAME} ${SERVER_APP_WEB_CLUSTER_NAME})
+            # Проверяем что цель приложения WEB создана
+            if(TARGET ${web_sample})
+                # Подключаем библиотеку AWH и системные зависимости
+                target_link_libraries(${web_sample} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
+            endif()
+        endforeach()
+    endif (${CMAKE_BUILD_WEB_CLIENT_APP_SAMPLE} OR ${CMAKE_BUILD_WEB_SERVER_APP_SAMPLE})
 
         # Если нужно собрать семплы для работы с юнитом HTTP-прокси
         if (${CMAKE_BUILD_HTTPPROXY_APP_SAMPLE})
@@ -5570,6 +5640,18 @@ else (CMAKE_SHARED_BUILD_LIB)
             target_link_libraries(${CLIENT_APP_WEBSOCKET_DEFLATE_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
             target_link_libraries(${SERVER_APP_WEBSOCKET_DEFLATE_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
         endif (${CMAKE_BUILD_SOCKS5_APP_SAMPLE})
+
+    # Если нужно собрать семплы для работы с WEB клиентом и сервером
+    if (${CMAKE_BUILD_WEB_CLIENT_APP_SAMPLE} OR ${CMAKE_BUILD_WEB_SERVER_APP_SAMPLE})
+        # Подключаем библиотеку AWH ко всем собранным приложениям WEB
+        foreach(web_sample IN ITEMS ${CLIENT_APP_WEB_NAME} ${CLIENT_APP_WEB_BASIC_NAME} ${CLIENT_APP_WEB_BEARER_NAME} ${CLIENT_APP_WEB_DIGEST_NAME} ${CLIENT_APP_WEB_HMAC_NAME} ${CLIENT_APP_WEB_DEFLATE_NAME} ${CLIENT_APP_WEB_STREAM_NAME} ${CLIENT_APP_WEB_MULTI_NAME} ${SERVER_APP_WEB_NAME} ${SERVER_APP_WEB_BASIC_NAME} ${SERVER_APP_WEB_BEARER_NAME} ${SERVER_APP_WEB_DIGEST_NAME} ${SERVER_APP_WEB_HMAC_NAME} ${SERVER_APP_WEB_DEFLATE_NAME} ${SERVER_APP_WEB_MULTI_NAME} ${SERVER_APP_WEB_MULTICERT_NAME} ${SERVER_APP_WEB_CLUSTER_NAME})
+            # Проверяем что цель приложения WEB создана
+            if(TARGET ${web_sample})
+                # Подключаем библиотеку AWH и системные зависимости
+                target_link_libraries(${web_sample} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
+            endif()
+        endforeach()
+    endif (${CMAKE_BUILD_WEB_CLIENT_APP_SAMPLE} OR ${CMAKE_BUILD_WEB_SERVER_APP_SAMPLE})
 
         # Если нужно собрать семплы для работы с юнитом HTTP-прокси
         if (${CMAKE_BUILD_HTTPPROXY_APP_SAMPLE})
@@ -7065,7 +7147,19 @@ if (${CMAKE_BUILD_SAMPLES})
                 )
             endif (${CMAKE_BUILD_SOCKS5_APP_SAMPLE})
 
-            # Если нужно собрать семплы для работы с юнитом HTTP-прокси
+        # Если нужно собрать семплы для работы с WEB клиентом и сервером
+    if (${CMAKE_BUILD_WEB_CLIENT_APP_SAMPLE} OR ${CMAKE_BUILD_WEB_SERVER_APP_SAMPLE})
+        # Подключаем библиотеку AWH ко всем собранным приложениям WEB
+        foreach(web_sample IN ITEMS ${CLIENT_APP_WEB_NAME} ${CLIENT_APP_WEB_BASIC_NAME} ${CLIENT_APP_WEB_BEARER_NAME} ${CLIENT_APP_WEB_DIGEST_NAME} ${CLIENT_APP_WEB_HMAC_NAME} ${CLIENT_APP_WEB_DEFLATE_NAME} ${CLIENT_APP_WEB_STREAM_NAME} ${CLIENT_APP_WEB_MULTI_NAME} ${SERVER_APP_WEB_NAME} ${SERVER_APP_WEB_BASIC_NAME} ${SERVER_APP_WEB_BEARER_NAME} ${SERVER_APP_WEB_DIGEST_NAME} ${SERVER_APP_WEB_HMAC_NAME} ${SERVER_APP_WEB_DEFLATE_NAME} ${SERVER_APP_WEB_MULTI_NAME} ${SERVER_APP_WEB_MULTICERT_NAME} ${SERVER_APP_WEB_CLUSTER_NAME})
+            # Проверяем что цель приложения WEB создана
+            if(TARGET ${web_sample})
+                # Подключаем библиотеку AWH и системные зависимости
+                target_link_libraries(${web_sample} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
+            endif()
+        endforeach()
+    endif (${CMAKE_BUILD_WEB_CLIENT_APP_SAMPLE} OR ${CMAKE_BUILD_WEB_SERVER_APP_SAMPLE})
+
+        # Если нужно собрать семплы для работы с юнитом HTTP-прокси
             if (${CMAKE_BUILD_HTTPPROXY_APP_SAMPLE})
                 # Выполняем сборку приложения работы с юнитом HTTP-прокси сервером HTTP/1.1 в режиме CONNECT
                 add_custom_command(TARGET "${SERVER_APP_HTTP11_CONNECT_NAME}" POST_BUILD
@@ -7810,7 +7904,19 @@ if (${CMAKE_BUILD_SAMPLES})
                 pvs_studio_add_target(TARGET ${SERVER_APP_SOCKS5_NAME}.analyze ALL OUTPUT FORMAT json ANALYZE ${SERVER_APP_SOCKS5_NAME} MODE GA:1,2 LOG target.err ARGS -e ${CMAKE_CURRENT_BINARY_DIR})
             endif (${CMAKE_BUILD_SOCKS5_APP_SAMPLE})
 
-            # Если нужно собрать семплы для работы с юнитом HTTP-прокси
+        # Если нужно собрать семплы для работы с WEB клиентом и сервером
+    if (${CMAKE_BUILD_WEB_CLIENT_APP_SAMPLE} OR ${CMAKE_BUILD_WEB_SERVER_APP_SAMPLE})
+        # Подключаем библиотеку AWH ко всем собранным приложениям WEB
+        foreach(web_sample IN ITEMS ${CLIENT_APP_WEB_NAME} ${CLIENT_APP_WEB_BASIC_NAME} ${CLIENT_APP_WEB_BEARER_NAME} ${CLIENT_APP_WEB_DIGEST_NAME} ${CLIENT_APP_WEB_HMAC_NAME} ${CLIENT_APP_WEB_DEFLATE_NAME} ${CLIENT_APP_WEB_STREAM_NAME} ${CLIENT_APP_WEB_MULTI_NAME} ${SERVER_APP_WEB_NAME} ${SERVER_APP_WEB_BASIC_NAME} ${SERVER_APP_WEB_BEARER_NAME} ${SERVER_APP_WEB_DIGEST_NAME} ${SERVER_APP_WEB_HMAC_NAME} ${SERVER_APP_WEB_DEFLATE_NAME} ${SERVER_APP_WEB_MULTI_NAME} ${SERVER_APP_WEB_MULTICERT_NAME} ${SERVER_APP_WEB_CLUSTER_NAME})
+            # Проверяем что цель приложения WEB создана
+            if(TARGET ${web_sample})
+                # Подключаем библиотеку AWH и системные зависимости
+                target_link_libraries(${web_sample} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
+            endif()
+        endforeach()
+    endif (${CMAKE_BUILD_WEB_CLIENT_APP_SAMPLE} OR ${CMAKE_BUILD_WEB_SERVER_APP_SAMPLE})
+
+        # Если нужно собрать семплы для работы с юнитом HTTP-прокси
             if (${CMAKE_BUILD_HTTPPROXY_APP_SAMPLE})
                 # Выполняем анализ приложения работы с юнитом HTTP-прокси сервером HTTP/1.1 в режиме CONNECT
                 pvs_studio_add_target(TARGET ${SERVER_APP_HTTP11_CONNECT_NAME}.analyze ALL OUTPUT FORMAT json ANALYZE ${SERVER_APP_HTTP11_CONNECT_NAME} MODE GA:1,2 LOG target.err ARGS -e ${CMAKE_CURRENT_BINARY_DIR})
@@ -8394,6 +8500,17 @@ if (${CMAKE_BUILD_SAMPLES})
         # Устанавливаем приложение работы с WebSocket сервером
         install(TARGETS ${SERVER_APP_WEBSOCKET_NAME} DESTINATION "${CMAKE_INSTALL_PREFIX}/bin/${CMAKE_PROJECT_NAME}")
     endif (${CMAKE_BUILD_SOCKS5_APP_SAMPLE})
+    # Если нужно собрать семплы для работы с WEB клиентом и сервером
+    if (${CMAKE_BUILD_WEB_CLIENT_APP_SAMPLE} OR ${CMAKE_BUILD_WEB_SERVER_APP_SAMPLE})
+        # Устанавливаем приложения работы с WEB
+        foreach(web_install IN ITEMS ${CLIENT_APP_WEB_NAME} ${CLIENT_APP_WEB_BASIC_NAME} ${CLIENT_APP_WEB_BEARER_NAME} ${CLIENT_APP_WEB_DIGEST_NAME} ${CLIENT_APP_WEB_HMAC_NAME} ${CLIENT_APP_WEB_DEFLATE_NAME} ${CLIENT_APP_WEB_STREAM_NAME} ${CLIENT_APP_WEB_MULTI_NAME} ${SERVER_APP_WEB_NAME} ${SERVER_APP_WEB_BASIC_NAME} ${SERVER_APP_WEB_BEARER_NAME} ${SERVER_APP_WEB_DIGEST_NAME} ${SERVER_APP_WEB_HMAC_NAME} ${SERVER_APP_WEB_DEFLATE_NAME} ${SERVER_APP_WEB_MULTI_NAME} ${SERVER_APP_WEB_MULTICERT_NAME} ${SERVER_APP_WEB_CLUSTER_NAME})
+            # Проверяем что цель приложения WEB создана
+            if(TARGET ${web_install})
+                # Устанавливаем приложение WEB
+                install(TARGETS ${web_install} DESTINATION "${CMAKE_INSTALL_PREFIX}/bin/${CMAKE_PROJECT_NAME}")
+            endif()
+        endforeach()
+    endif (${CMAKE_BUILD_WEB_CLIENT_APP_SAMPLE} OR ${CMAKE_BUILD_WEB_SERVER_APP_SAMPLE})
 
     # Если нужно собрать семплы для работы с юнитом HTTP-прокси
     if (${CMAKE_BUILD_HTTPPROXY_APP_SAMPLE})

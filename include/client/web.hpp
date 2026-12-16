@@ -268,6 +268,9 @@ namespace awh {
 						explicit Proxy() noexcept;
 				} proxy_t;
 			private:
+				// Признак завершённого рукопожатия TLS
+				bool _handshaked;
+			private:
 				// Лимит автоматических перенаправлений (ноль отключает)
 				uint8_t _redirects;
 			private:
@@ -289,6 +292,11 @@ namespace awh {
 				string _token;
 				// Метка подписи запроса
 				string _label;
+			private:
+				// Секретный ключ подписи HMAC
+				string _key;
+				// Идентификатор ключа подписи HMAC
+				string _keyId;
 			private:
 				// Список поддерживаемых встроенных кодеков компрессии
 				vector <compressor::method_t> _compressors;
@@ -760,6 +768,35 @@ namespace awh {
 				 * \~
 				 */
 				void token(string_view token) noexcept override;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод установки секретного ключа подписи HMAC
+				 *
+				 * @param key секретный ключ подписи HMAC
+				 *
+				 * \~english
+				 * @brief Method of setting the secret key of the HMAC signature
+				 *
+				 * @param key secret key of the HMAC signature
+				 *
+				 * \~
+				 */
+				void key(string_view key) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод установки идентификатора ключа подписи HMAC
+				 *
+				 * @param keyId идентификатор ключа подписи HMAC
+				 *
+				 * \~english
+				 * @brief Method of setting the identifier of the HMAC signature key
+				 *
+				 * @param keyId identifier of the HMAC signature key
+				 *
+				 * \~
+				 */
+				void keyId(string_view keyId) noexcept;
 			public:
 				/**
 				 * \~russian
