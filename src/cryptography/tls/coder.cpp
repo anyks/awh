@@ -238,7 +238,7 @@ namespace {
 	 * @brief Мьютекс блокировки глобального состояния TLS-модуля
 	 *
 	 */
-	static lock_state_t <std::shared_mutex> __awh_ssl_mutex__;
+	static lock_state_t <shared_mutex> __awh_ssl_mutex__;
 	/**
 	 * @brief Режим безопасности работы потоков TLS-модуля
 	 *
@@ -268,7 +268,7 @@ namespace ssl {
 		 * @brief Тип блокировки глобального реестра TLS
 		 *
 		 */
-		using global_lock_t = locker_t <std::shared_mutex>;
+		using global_lock_t = locker_t <shared_mutex>;
 
 		/**
 		 * @brief Функция получения разделяемой блокировки глобального реестра TLS
@@ -346,7 +346,7 @@ namespace ssl {
 			// Блокируем эксклюзивно глобальный реестр TLS
 			const global_lock_t lock = globalExclusive();
 			// Добавляем участника в глобальный контейнер и возвращаем итератор
-			return ::__awh_ssl_members__.emplace(std::move(item)).first;
+			return ::__awh_ssl_members__.emplace(::move(item)).first;
 		}
 		/**
 		 * @brief Функция удаления записи из карты сплайса TLS
@@ -355,11 +355,11 @@ namespace ssl {
 		 * @param host  имя хоста
 		 *
 		 */
-		[[maybe_unused]] static __AWH_INLINE__ void spliceErase(const event::protocol_t proto, const std::string & host) noexcept {
+		[[maybe_unused]] static __AWH_INLINE__ void spliceErase(const event::protocol_t proto, const string & host) noexcept {
 			// Блокируем эксклюзивно глобальный реестр TLS
 			const global_lock_t lock = globalExclusive();
 			// Ищем запись в глобальной карте сопоставления имён хостов и идентификаторов узлов TLS
-			auto iter = ::__awh_ssl_splice_map__.find(std::make_pair(proto, host));
+			auto iter = ::__awh_ssl_splice_map__.find(make_pair(proto, host));
 			// Если запись найдена
 			if(iter != ::__awh_ssl_splice_map__.end())
 				// Удаляем запись из глобальной карты сопоставления имён хостов и идентификаторов узлов TLS
@@ -373,11 +373,11 @@ namespace ssl {
 		 * @param id    идентификатор контекста TLS
 		 *
 		 */
-		[[maybe_unused]] static __AWH_INLINE__ void spliceEmplace(const event::protocol_t proto, const std::string & host, const ::tls::coder::id_t id) noexcept {
+		[[maybe_unused]] static __AWH_INLINE__ void spliceEmplace(const event::protocol_t proto, const string & host, const ::tls::coder::id_t id) noexcept {
 			// Блокируем эксклюзивно глобальный реестр TLS
 			const global_lock_t lock = globalExclusive();
 			// Добавляем запись в глобальную карту сопоставления имён хостов и идентификаторов узлов TLS
-			::__awh_ssl_splice_map__.emplace(std::make_pair(proto, host), id);
+			::__awh_ssl_splice_map__.emplace(make_pair(proto, host), id);
 		}
 		/**
 		 * @brief Функция поиска идентификатора контекста TLS в карте сплайса
@@ -387,11 +387,11 @@ namespace ssl {
 		 * @return      идентификатор контекста TLS или 0
 		 *
 		 */
-		[[maybe_unused]] static __AWH_INLINE__ ::tls::coder::id_t spliceResolve(const event::protocol_t proto, const std::string & host) noexcept {
+		static __AWH_INLINE__ ::tls::coder::id_t spliceResolve(const event::protocol_t proto, const string & host) noexcept {
 			// Блокируем разделяемо глобальный реестр TLS
 			const global_lock_t lock = globalShared();
 			// Ищем запись в глобальной карте сопоставления имён хостов и идентификаторов узлов TLS
-			auto iter = ::__awh_ssl_splice_map__.find(std::make_pair(proto, host));
+			auto iter = ::__awh_ssl_splice_map__.find(make_pair(proto, host));
 			// Если запись не найдена
 			if(iter == ::__awh_ssl_splice_map__.end())
 				// Возвращаем нулевой идентификатор
@@ -676,6 +676,17 @@ namespace {
 		vector <uint8_t> ech;
 		// Буфер сборки TLS/DTLS record для apply()
 		vector <uint8_t> hello;
+		/**
+		 * @brief Субъект сертификата собеседника из рукопожатия QUIC
+		 *
+		 * @details Транспорт QUIC рукопожатия собственным контекстом связи не ведёт -
+		 *          его выполняет машинка QUIC отдельной связью по уровням, - и цепочка
+		 *          сертификатов собеседника до связи транспортного уровня не доходит.
+		 *          Машинка сообщает её в verified(), откуда имя владельца и сохраняется
+		 *          здесь, чтобы peerInfo() отдавал его и для QUIC.
+		 *
+		 */
+		string peerSubject;
 		// Объект обратных вызовов
 		callback_transfer_t callback;
 		// Связь клиента протокола TLS
@@ -1131,6 +1142,58 @@ namespace ssl {
 		return result;
 	}
 	/**
+	 * @brief Функция выбора подлинности сервера по имени узла из приветствия клиента
+	 *
+	 * @details Раздел 3 RFC 6066: сервер с несколькими именами отвечает на предъявленное
+	 *          клиентом имя выбором шаблона из карты сплайса. Найденный шаблон отдаёт
+	 *          свою подлинность исходом GIVEN, отсутствие имени либо шаблона под него
+	 *          оставляет связи её общую подлинность исходом LEAVE.
+	 *
+	 * @param name       имя узла, предъявленное клиентом; пустое имя означает отсутствие расширения server_name
+	 * @param credential накопитель, в который помещается подлинность выбранного шаблона
+	 * @param context    указатель шаблона контекста безопасности связи-владельца
+	 * @return           итог выбора: GIVEN у выбранного шаблона, LEAVE при отсутствии либо негодности выбора
+	 *
+	 */
+	static __AWH_INLINE__ nts::context::select_t::outcome_t selectRespond(const string & name, nts::context::credential_t & credential, void * context) noexcept {
+		// Если имя узла не предъявлено
+		if(name.empty())
+			// Оставляем настроенную подлинность связи
+			return nts::context::select_t::outcome_t::LEAVE;
+		// Шаблон контекста безопасности связи-владельца
+		const ::cts_t * owner = reinterpret_cast <const ::cts_t *> (context);
+		// Ищем шаблон, заведённый под предъявленное имя
+		const ::tls::coder::id_t id = ::ssl::registry::spliceResolve(owner->proto, name);
+		// Если шаблон под предъявленное имя не заведён
+		if(id == 0)
+			// Оставляем настроенную подлинность связи
+			return nts::context::select_t::outcome_t::LEAVE;
+		// Закрепляем найденный шаблон в глобальном реестре TLS
+		const auto pin = ::ssl::registry::pin(id);
+		// Если найденный шаблон не закреплён
+		if(pin == nullptr)
+			// Оставляем настроенную подлинность связи
+			return nts::context::select_t::outcome_t::LEAVE;
+		// Участник глобального реестра TLS по найденному идентификатору
+		const ::member_t * member = reinterpret_cast <const ::member_t *> (static_cast <uintptr_t> (id));
+		// Если найденный участник не является шаблоном контекста безопасности
+		if(member->layer != layer_t::CTS)
+			// Оставляем настроенную подлинность связи
+			return nts::context::select_t::outcome_t::LEAVE;
+		// Шаблон контекста безопасности, чья подлинность выбирается
+		const ::cts_t * cts = reinterpret_cast <const ::cts_t *> (member);
+		// Если подлинность выбранного шаблона не задана
+		if(cts->credential.chain.empty())
+			// Оставляем настроенную подлинность связи
+			return nts::context::select_t::outcome_t::LEAVE;
+		// Выдаём секретный ключ выбранного шаблона
+		credential.secret = cts->credential.secret;
+		// Выдаём цепочку сертификатов выбранного шаблона
+		credential.chain = cts->credential.chain;
+		// Выводим признак выданной подлинности
+		return nts::context::select_t::outcome_t::GIVEN;
+	}
+	/**
 	 * @brief Шаблон функции применения настроек шаблона к связи
 	 *
 	 * @tparam Client тип клиента
@@ -1243,6 +1306,15 @@ namespace ssl {
 				if(profile != nullptr)
 					// Накладываем профиль отпечатка на приветствие клиента
 					ctx.profile(* profile);
+			}
+		// Если сторона является сервером
+		} else {
+			// Если установлен режим работы с несколькими сертификатами TLS
+			if(cts->state & ::state::MULTICERT_MODE){
+				// Выбор подлинности по имени узла из приветствия клиента
+				const nts::context::select_t selection(&::ssl::selectRespond, cts);
+				// Устанавливаем выбор подлинности по имени узла
+				ctx.select(selection);
 			}
 		}
 	}
@@ -2444,6 +2516,10 @@ string awh::tls::coder::peerInfo(const id_t id) noexcept {
 						return subject;
 					}
 				}
+				// Если цепочка собеседника пуста, а имя владельца сохранено рукопожатием QUIC
+				else if(!member->peerSubject.empty())
+					// Возвращаем имя владельца из рукопожатия QUIC
+					return member->peerSubject;
 			}
 		}
 	/**
@@ -3352,7 +3428,7 @@ bool awh::tls::coder::tickets(const id_t id, string_view early, vector <string> 
 			 */
 			for(const auto & item : member->issued){
 				// Если контекст ранних данных разошёлся либо билет уже взят результатом
-				if((item.second != early) || (std::find(tickets.begin(), tickets.end(), item.first) != tickets.end()))
+				if((item.second != early) || (::find(tickets.begin(), tickets.end(), item.first) != tickets.end()))
 					// Переходим к следующему билету
 					continue;
 				// Добавляем запись билета к результату
@@ -4281,8 +4357,31 @@ bool awh::tls::coder::verified(const id_t id, const vector <vector <uint8_t>> & 
 		const auto pin = ::ssl::registry::pin(id);
 		// Если идентификатор контекста TLS найден
 		if(pin != nullptr){
+			// Объект участника обмена защищёнными данными
+			::member_t * member = reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id));
+			/**
+			 * @brief Если участник является транспортным уровнем передачи и цепочка собеседника не пуста
+			 *
+			 * @details Транспорт QUIC рукопожатия собственным контекстом связи не ведёт: цепочка
+			 *          собеседника до связи транспортного уровня не доходит, и имя владельца
+			 *          сохраняется здесь для peerInfo().
+			 *
+			 */
+			if((member->layer == layer_t::CTL) && !chain.empty()){
+				// Объект сертификата собеседника
+				nts::x509::certificate_t cert;
+				// Если сертификат собеседника разобран
+				if(cert.parse(nts::view_t(chain.front().data(), chain.front().size())) == nts::x509::error_t::NONE){
+					// Имя владельца сертификата собеседника
+					string subject = "";
+					// Преобразуем имя владельца в текст
+					nts::x509::text(cert.subjects(), subject);
+					// Запоминаем имя владельца для сведений о связи
+					reinterpret_cast <::ctl_t *> (member)->peerSubject = ::move(subject);
+				}
+			}
 			// Извлекаем объект шаблона контекста безопасности
-			::cts_t * cts = ::ssl::templateOf(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id)));
+			::cts_t * cts = ::ssl::templateOf(member);
 			// Если шаблон контекста безопасности получен
 			if(cts != nullptr){
 				// Если проверка сертификата собеседника не требуется
@@ -6411,11 +6510,11 @@ void awh::tls::coder::privateKey(const id_t id, string_view filename, const type
 								return;
 							}
 							// Кладём DER приватного ключа в подлинность
-							cts->credential.secret = std::move(blocks[0].data);
+							cts->credential.secret = ::move(blocks[0].data);
 						// Если тип файла ASN1
 						} else
 							// Кладём DER приватного ключа в подлинность
-							cts->credential.secret = std::move(content);
+							cts->credential.secret = ::move(content);
 					// Если файл приватного ключа не прочитан
 					} else {
 						// Если функция обратного вызова состояния установлена
@@ -6532,7 +6631,7 @@ void awh::tls::coder::certificate(const id_t id, string_view filename, const typ
 						// Если тип файла ASN1
 						} else
 							// Кладём DER сертификата в цепочку
-							cts->credential.chain.push_back(std::move(content));
+							cts->credential.chain.push_back(::move(content));
 					// Если файл сертификата не прочитан
 					} else {
 						// Если функция обратного вызова состояния установлена

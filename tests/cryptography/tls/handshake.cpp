@@ -221,6 +221,48 @@ namespace {
 		::subscribe(client);
 		::subscribe(server);
 	}
+	/**
+	 * @brief Функция прогона рукопожатия MULTICERT с заданным именем узла клиента
+	 *
+	 * @param cts  шаблон контекста безопасности сервера в режиме мультисертификатов
+	 * @param name имя узла, предъявляемое клиентом; пустое имя не шлёт расширения server_name
+	 * @return     признак успешного завершения рукопожатия
+	 *
+	 */
+	static bool __awh_multicert__(const tls::coder::id_t cts, const std::string & name) noexcept {
+		// Эндпоинт клиента
+		::endpoint_t client;
+		// Эндпоинт сервера
+		::endpoint_t server;
+		// Создаём шаблон контекста безопасности клиента
+		client.context = tls::coder::context(event::node_t::CLIENT, event::protocol_t::TCP);
+		// Если имя узла задано
+		if(!name.empty())
+			// Устанавливаем доменное имя удалённого узла клиенту
+			tls::coder::serverNameIndication(client.context, name);
+		// Отключаем проверку сертификата клиента: шаблоны несут самоподписанные сертификаты
+		tls::coder::validateServerNameIndication(client.context, false);
+		// Связь сервера заводится из общего шаблона мультисертификатов
+		server.context = cts;
+		// Создаём транспортный уровень клиента
+		client.transport = tls::coder::transport(client.context);
+		// Создаём транспортный уровень сервера
+		server.transport = tls::coder::transport(server.context);
+		// Подключаем функции обратного вызова клиента
+		::subscribe(client);
+		// Подключаем функции обратного вызова сервера
+		::subscribe(server);
+		// Рукопожатие обменом шифртекста
+		const bool result = ::establish(client, server);
+		// Разрушаем транспортный уровень клиента: обмен завершён
+		tls::coder::destroy(client.transport);
+		// Разрушаем транспортный уровень сервера: обмен завершён
+		tls::coder::destroy(server.transport);
+		// Разрушаем шаблон контекста безопасности клиента
+		tls::coder::destroy(client.context);
+		// Выводим признак успешного рукопожатия
+		return result;
+	}
 };
 
 /**
@@ -504,6 +546,66 @@ TEST_F(TlsFixture, HandshakeAlpnAbsentTest){
 	ASSERT_TRUE(tls::coder::destroy(server.transport));
 	ASSERT_TRUE(tls::coder::destroy(client.context));
 	ASSERT_TRUE(tls::coder::destroy(server.context));
+}
+
+/**
+ * @brief Тест выбора сертификата сервера по имени узла в режиме мультисертификатов
+ *
+ * @details Базовый и именованные шаблоны несут режим MULTICERT; именованные
+ *          заведены в карте сплайса под своими именами. Предъявленное имя
+ *          выбирает именованный шаблон: его годная подлинность проходит, а
+ *          негодная (цепочка без ключа) обрывает рукопожатие — этим выбор по
+ *          имени и доказан. Без имени либо с чужим именем связь остаётся на
+ *          общей подлинности базового шаблона и рукопожатие проходит
+ *
+ */
+TEST_F(TlsFixture, HandshakeMulticertTest){
+	// Создаём базовый шаблон контекста безопасности сервера
+	const tls::coder::id_t base = tls::coder::context(event::node_t::SERVER, event::protocol_t::TCP);
+	// Устанавливаем режим работы с несколькими сертификатами TLS
+	tls::coder::mode(base, tls::coder::mode_t::MULTICERT);
+	// Устанавливаем сертификат базового шаблона
+	tls::coder::certificate(base, this->_certificate);
+	// Устанавливаем приватный ключ базового шаблона
+	tls::coder::privateKey(base, this->_privateKey);
+	// Отключаем проверку имени сервера в сертификате
+	tls::coder::validateServerNameIndication(base, false);
+	// Создаём шаблон с точным именем anyks.com
+	const tls::coder::id_t named = tls::coder::context(event::node_t::SERVER, event::protocol_t::TCP);
+	// Устанавливаем режим работы с несколькими сертификатами TLS
+	tls::coder::mode(named, tls::coder::mode_t::MULTICERT);
+	// Заводим шаблон в карте сплайса под именем anyks.com
+	tls::coder::serverNameIndication(named, "anyks.com");
+	// Устанавливаем сертификат именованного шаблона
+	tls::coder::certificate(named, this->_certificate);
+	// Устанавливаем приватный ключ именованного шаблона
+	tls::coder::privateKey(named, this->_privateKey);
+	// Отключаем проверку имени сервера в сертификате
+	tls::coder::validateServerNameIndication(named, false);
+	// Создаём шаблон с точным именем broken.test
+	const tls::coder::id_t broken = tls::coder::context(event::node_t::SERVER, event::protocol_t::TCP);
+	// Устанавливаем режим работы с несколькими сертификатами TLS
+	tls::coder::mode(broken, tls::coder::mode_t::MULTICERT);
+	// Заводим шаблон в карте сплайса под именем broken.test
+	tls::coder::serverNameIndication(broken, "broken.test");
+	// Устанавливаем сертификат без приватного ключа: подлинность шаблона негодна
+	tls::coder::certificate(broken, this->_certificate);
+	// Отключаем проверку имени сервера в сертификате
+	tls::coder::validateServerNameIndication(broken, false);
+	// Именованный шаблон с годной подлинностью выбирается по имени и проходит
+	ASSERT_TRUE(::__awh_multicert__(base, "anyks.com"));
+	// Без имени узла связь остаётся на общей подлинности базового шаблона
+	ASSERT_TRUE(::__awh_multicert__(base, ""));
+	// Чужое имя в карте сплайса не заведено: связь остаётся на общей подлинности
+	ASSERT_TRUE(::__awh_multicert__(base, "unknown.test"));
+	// Негодная подлинность выбранного шаблона обрывает рукопожатие: выбор по имени сработал
+	ASSERT_FALSE(::__awh_multicert__(base, "broken.test"));
+	// Разрушаем именованный шаблон: обмен завершён
+	ASSERT_TRUE(tls::coder::destroy(named));
+	// Разрушаем шаблон с негодной подлинностью: обмен завершён
+	ASSERT_TRUE(tls::coder::destroy(broken));
+	// Разрушаем базовый шаблон: обмен завершён
+	ASSERT_TRUE(tls::coder::destroy(base));
 }
 
 /**

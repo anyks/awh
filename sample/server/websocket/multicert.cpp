@@ -60,6 +60,8 @@ typedef class Demo {
 	private:
 		// Признак мультипротокольного режима серверного фасада
 		bool _multi;
+		// Признак выбора именованного сертификата по SNI
+		bool _named;
 		// Признак принятого эха сообщения
 		bool _echoed;
 		// Признак открытого клиентского соединения
@@ -67,6 +69,9 @@ typedef class Demo {
 	private:
 		// Порт прослушивания сервера
 		uint16_t _port;
+	private:
+		// Идентификатор транспортного уровня TLS клиентского фасада
+		tls::coder::id_t _ctl;
 	private:
 		// Идентификатор события уведомителя сторожевого таймаута
 		event::id_t _watchdog;
@@ -166,6 +171,21 @@ typedef class Demo {
 			this->_opened = true;
 			// Выводим факт открытия сессии клиентом
 			cout << "Client upgraded (stream " << sid << ")" << endl;
+			// Если соединение защищено TLS — проверяем сертификат сервера
+			if(this->_ctl > 0){
+				// Субъект предъявленного сервером сертификата
+				const string peer = tls::coder::peerInfo(this->_ctl);
+				/**
+				 * Транспорт QUIC не отдаёт субъект сертификата через транспортный уровень TLS,
+				 * поэтому проверка выбора по SNI выполняется для соединений с полученным субъектом
+				 */
+				if(!peer.empty()){
+					// Выводим субъект сертификата сервера
+					cout << "Server certificate: " << peer << endl;
+					// Запоминаем что сервер выбрал именованный сертификат по SNI
+					this->_named = (peer.find("server.anyks.com") != string::npos);
+				}
+			}
 			// Если транспорт мультиплексирован — сообщение отправляется потоку
 			if((this->_version == proto::http::version_t::HTTP2) || (this->_version == proto::http::version_t::HTTP3))
 				// Отправляем сообщение серверу потоком
@@ -223,10 +243,14 @@ typedef class Demo {
 		 *
 		 */
 		bool execute(const string & name, const event::type_t type, const event::protocol_t protocol, const proto::http::version_t version, const uint16_t port, const proto::http::auth_t::type_t scheme = proto::http::auth_t::type_t::NONE, const bool multi = false) noexcept {
+			// Сбрасываем признак выбора именованного сертификата для чистой демонстрации
+			this->_named = true;
 			// Сбрасываем признак принятого эха для чистой демонстрации
 			this->_echoed = false;
 			// Сбрасываем признак открытого соединения для чистой демонстрации
 			this->_opened = false;
+			// Сбрасываем идентификатор транспортного уровня TLS клиентского фасада
+			this->_ctl = 0;
 			// Сохраняем тип сокета транспорта демонстрации
 			this->_type = type;
 			// Сохраняем выделенный демонстрации порт прослушивания
@@ -288,18 +312,34 @@ typedef class Demo {
 				tls::coder::alpn(ctl, ((this->_version == proto::http::version_t::HTTP2) ? vector <tls::coder::alpn_t> {{7, "h2"}} : vector <tls::coder::alpn_t> {{9, "http/1.1"}}));
 				// Отключаем проверку имени сервера в сертификате
 				tls::coder::validateServerNameIndication(ctl, false);
+				// Устанавливаем имя сервера в SNI запроса для выбора именованного сертификата
+				tls::coder::serverNameIndication(ctl, "anyks.com");
+				// Создаём транспортный уровень TLS для клиентского фасада
+				this->_ctl = tls::coder::transport(ctl);
 				// Создаём клиентский фасад на клиентском контексте безопасности
-				this->_client = make_unique <client::websocket_t> (tls::coder::transport(ctl));
+				this->_client = make_unique <client::websocket_t> (this->_ctl);
 			// Если транспорт QUIC — фасады создаются на контекстах безопасности TLS
 			} else if(this->_protocol == event::protocol_t::QUIC) {
-				// Контекст безопасности сервера QUIC
+				// Контекст безопасности сервера QUIC базового шаблона мультисертификатов
 				const tls::coder::id_t cts = tls::coder::context(event::node_t::SERVER, event::protocol_t::QUIC);
+				// Устанавливаем режим мультисертификатов базового шаблона TLS
+				tls::coder::mode(cts, tls::coder::mode_t::MULTICERT);
+				// Контекст безопасности сервера QUIC шаблона с точным доменным именем
+				const tls::coder::id_t ctsNamed = tls::coder::context(event::node_t::SERVER, event::protocol_t::QUIC);
+				// Устанавливаем режим мультисертификатов шаблона с точным именем
+				tls::coder::mode(ctsNamed, tls::coder::mode_t::MULTICERT);
+				// Устанавливаем точное доменное имя шаблона после режима MULTICERT
+				tls::coder::serverNameIndication(ctsNamed, "anyks.com");
+				// Устанавливаем сертификат базового шаблона мультисертификатов
+				tls::coder::certificate(cts, "../sh/certificates/example/cert.pem");
+				// Устанавливаем приватный ключ базового шаблона мультисертификатов
+				tls::coder::privateKey(cts, "../sh/certificates/example/key.pem");
+				// Устанавливаем сертификат шаблона с точным доменным именем
+				tls::coder::certificate(ctsNamed, "../sh/certificates/server/cert.pem");
+				// Устанавливаем приватный ключ шаблона с точным доменным именем
+				tls::coder::privateKey(ctsNamed, "../sh/certificates/server/key.pem");
 				// Устанавливаем ALPN протокола HTTP/3 серверу
 				tls::coder::alpn(cts, {tls::coder::alpn_t{0, "h3"}});
-				// Устанавливаем приватный ключ сервера из каталога образцов
-				tls::coder::privateKey(cts, "../sh/certificates/server/key.pem");
-				// Устанавливаем сертификат сервера из каталога образцов
-				tls::coder::certificate(cts, "../sh/certificates/server/cert.pem");
 				// Отключаем проверку имени сервера в сертификате
 				tls::coder::validateServerNameIndication(cts, false);
 				// Создаём серверный фасад на серверном контексте безопасности
@@ -310,8 +350,12 @@ typedef class Demo {
 				tls::coder::alpn(ctl, {tls::coder::alpn_t{0, "h3"}});
 				// Отключаем проверку имени сервера в сертификате
 				tls::coder::validateServerNameIndication(ctl, false);
+				// Устанавливаем имя сервера в SNI запроса для выбора именованного сертификата
+				tls::coder::serverNameIndication(ctl, "anyks.com");
+				// Создаём транспортный уровень TLS для клиентского фасада
+				this->_ctl = tls::coder::transport(ctl);
 				// Создаём клиентский фасад на клиентском контексте безопасности
-				this->_client = make_unique <client::websocket_t> (tls::coder::transport(ctl));
+				this->_client = make_unique <client::websocket_t> (this->_ctl);
 				// Транспортные параметры соединений QUIC
 				proto::quic::params::params_t params;
 				// Устанавливаем таймаут простоя соединения
@@ -439,18 +483,21 @@ typedef class Demo {
 			if(worker.joinable())
 				// Соединяем фоновый поток
 				worker.join();
+			// Итог демонстрации с учётом выбранного сервером сертификата
+			const bool success = (this->_echoed && this->_named);
 			// Выводим итог демонстрации
-			cout << "WebSocket echo: " << (this->_echoed ? "OK" : "FAIL") << endl;
+			cout << "WebSocket echo: " << (success ? "OK" : "FAIL") << endl;
 			// Возвращаем признак успешного обмена
-			return this->_echoed;
+			return success;
 		}
 		/**
 		 * @brief Конструктор
 		 *
 		 */
 		explicit Demo() noexcept :
-		 _multi(false), _echoed(false), _opened(false),
-		 _port(24801), _watchdog(0),
+		 _multi(false), _named(false),
+		 _echoed(false), _opened(false), 
+		 _port(24801), _ctl(0), _watchdog(0),
 		 _type(event::type_t::STREAM),
 		 _protocol(event::protocol_t::TCP),
 		 _version(proto::http::version_t::HTTP1_1),
