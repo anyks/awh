@@ -46,6 +46,12 @@
 #include <cryptography/honey.hpp>
 
 /**
+ * Подавляем системный макрос OPTIONAL заголовков MS Windows, занявший имя члена
+ * перечисления Schema::value_t: обращение к нему в этом файле называет это имя
+ */
+#include <sys/macro/suppress.hpp>
+
+/**
  * Используем пространство имён AWH
  */
 using namespace awh;
@@ -620,3 +626,8 @@ int32_t main(int32_t argc, char * argv[]){
 	// Завершаем работу
 	return EXIT_SUCCESS;
 }
+
+/**
+ * Возвращаем системный макрос OPTIONAL потребителю библиотеки
+ */
+#include <sys/macro/restore.hpp>

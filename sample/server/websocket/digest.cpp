@@ -44,6 +44,12 @@
 #include "../../../tests/proto/http/proxy/port.hpp"
 
 /**
+ * Подавляем системный макрос OPTIONAL заголовков MS Windows, занявший имя члена
+ * перечисления Schema::value_t: обращение к нему в этом файле называет это имя
+ */
+#include <sys/macro/suppress.hpp>
+
+/**
  * Используем пространство имён AWH
  */
 using namespace awh;
@@ -495,3 +501,8 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 	// Возвращаем код завершения по итогу всех демонстраций
 	return (success ? EXIT_SUCCESS : EXIT_FAILURE);
 }
+
+/**
+ * Возвращаем системный макрос OPTIONAL потребителю библиотеки
+ */
+#include <sys/macro/restore.hpp>

@@ -51,6 +51,12 @@
 #include <num/lexical/lexical.hpp>
 
 /**
+ * Подавляем системный макрос OPTIONAL заголовков MS Windows, занявший имя члена
+ * перечисления Schema::value_t: обращение к нему в этом файле называет это имя
+ */
+#include <sys/macro/suppress.hpp>
+
+/**
  * Используем пространство имён AWH
  */
 using namespace awh;
@@ -421,3 +427,8 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 	// Запускаем демонстрацию публичного потока Binance
 	return (demo_t().execute(streams, limit, timeout) ? EXIT_SUCCESS : EXIT_FAILURE);
 }
+
+/**
+ * Возвращаем системный макрос OPTIONAL потребителю библиотеки
+ */
+#include <sys/macro/restore.hpp>

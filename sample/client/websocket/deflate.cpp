@@ -46,6 +46,12 @@
 #include "../../../tests/proto/http/proxy/port.hpp"
 
 /**
+ * Подавляем системный макрос OPTIONAL заголовков MS Windows, занявший имя члена
+ * перечисления Schema::value_t: обращение к нему в этом файле называет это имя
+ */
+#include <sys/macro/suppress.hpp>
+
+/**
  * Используем пространство имён AWH
  */
 using namespace awh;
@@ -516,3 +522,8 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 	// По умолчанию — демонстрация переключения протокола HTTP/1.1 поверх TCP
 	return (demo_t().execute("HTTP/1.1 Upgrade over TCP", event::type_t::STREAM, event::protocol_t::TCP, proto::http::version_t::HTTP1_1, pickTestPort(24800), scheme) ? EXIT_SUCCESS : EXIT_FAILURE);
 }
+
+/**
+ * Возвращаем системный макрос OPTIONAL потребителю библиотеки
+ */
+#include <sys/macro/restore.hpp>
