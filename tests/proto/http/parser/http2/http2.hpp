@@ -61,6 +61,8 @@ class ParserHttp2Fixture : public testing::Test {
 			std::map <uint32_t, std::string> bodies;
 			// События закрытия потоков (поток, код ошибки закрытия)
 			std::vector <std::pair <uint32_t, awh::proto::http::parser_http2_t::error_t>> closes;
+			// События принятых фреймов PING (opaque-данные, признак подтверждения)
+			std::vector <std::pair <std::string, bool>> pings;
 			// События анонса server push (поток клиента, обещанный поток)
 			std::vector <std::pair <uint32_t, uint32_t>> pushes;
 			// События готовности потоков принимать данные тела

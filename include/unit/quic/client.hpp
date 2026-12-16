@@ -152,7 +152,7 @@ namespace awh {
 				tls::coder::id_t _ctx;
 			private:
 				// Локальные транспортные параметры соединения
-				awh::proto::quic::params::params_t _params;
+				proto::quic::params::params_t _params;
 			private:
 				/**
 				 * \~russian
@@ -188,7 +188,7 @@ namespace awh {
 				// Структура сетевого адреса удалённого сервера (устанавливается фасадом до подключения)
 				unique_ptr <net::addr_t> _target;
 				// Объект соединения QUIC
-				unique_ptr <awh::proto::quic::connection_t> _connection;
+				unique_ptr <proto::quic::connection_t> _connection;
 			private:
 				/**
 				 * \~russian
@@ -651,7 +651,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void params(const awh::proto::quic::params::params_t & params) noexcept;
+				void params(const proto::quic::params::params_t & params) noexcept;
 			public:
 				/**
 				 * \~russian
@@ -1066,6 +1066,22 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
+				 * @brief Метод отправки PING приложения (проверка живости, RFC 9000 §19.2)
+				 *
+				 * @param token токен для сопоставления с ответом
+				 * @return      признак постановки PING к отправке
+				 *
+				 * \~english
+				 * @brief Method of the sending of an application PING (the liveness check, RFC 9000 §19.2)
+				 *
+				 * @param token token for matching with the answer
+				 * @return      sign of the putting of the PING into the sending queue
+				 *
+				 * \~
+				 */
+				bool ping(const uint64_t token = 0) noexcept;
+				/**
+				 * \~russian
 				 * @brief Метод установки водяных меток буфера отправки потоков соединения (backpressure)
 				 *
 				 * @note Верхняя метка ограничивает объём несобранных данных на поток: сверх неё send()
@@ -1109,7 +1125,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void dataSource(const uint64_t sid, awh::proto::quic::connection_t::data_source_callback_t source) noexcept;
+				void dataSource(const uint64_t sid, proto::quic::connection_t::data_source_callback_t source) noexcept;
 			public:
 				/**
 				 * \~russian

@@ -347,7 +347,7 @@ namespace awh {
 						string datagram;
 					public:
 						// Объект соединения QUIC
-						unique_ptr <awh::proto::quic::connection_t> connection;
+						unique_ptr <proto::quic::connection_t> connection;
 					public:
 						/**
 						 * \~russian
@@ -549,7 +549,7 @@ namespace awh {
 				string _handoverKey;
 			private:
 				// Локальные транспортные параметры соединений
-				awh::proto::quic::params::params_t _params;
+				proto::quic::params::params_t _params;
 			private:
 				/**
 				 * \~russian
@@ -1229,7 +1229,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void endpoint(const event::id_t oid, awh::proto::quic::connection_t * connection) const noexcept;
+				void endpoint(const event::id_t oid, proto::quic::connection_t * connection) const noexcept;
 			private:
 				/**
 				 * \~russian
@@ -1916,7 +1916,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void params(const awh::proto::quic::params::params_t & params) noexcept;
+				void params(const proto::quic::params::params_t & params) noexcept;
 			public:
 				/**
 				 * \~russian
@@ -2234,6 +2234,24 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
+				 * @brief Метод отправки PING приложения (проверка живости, RFC 9000 §19.2)
+				 *
+				 * @param oid   идентификатор события сессии
+				 * @param token токен для сопоставления с ответом
+				 * @return      признак постановки PING к отправке
+				 *
+				 * \~english
+				 * @brief Method of the sending of an application PING (the liveness check, RFC 9000 §19.2)
+				 *
+				 * @param oid   identifier of the event of the session
+				 * @param token token for matching with the answer
+				 * @return      sign of the putting of the PING into the sending queue
+				 *
+				 * \~
+				 */
+				bool ping(const event::id_t oid, const uint64_t token = 0) noexcept;
+				/**
+				 * \~russian
 				 * @brief Метод установки водяных меток буфера отправки потоков соединения (backpressure)
 				 *
 				 * @note Верхняя метка ограничивает объём несобранных данных на поток: сверх неё send()
@@ -2281,7 +2299,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void dataSource(const event::id_t oid, const uint64_t sid, awh::proto::quic::connection_t::data_source_callback_t source) noexcept;
+				void dataSource(const event::id_t oid, const uint64_t sid, proto::quic::connection_t::data_source_callback_t source) noexcept;
 			public:
 				/**
 				 * \~russian

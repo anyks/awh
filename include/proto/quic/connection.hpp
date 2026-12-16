@@ -308,6 +308,30 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
+					 * @brief Тип функции обратного вызова о подтверждении или потере PING приложения
+					 *
+					 * @details Токен возвращается тот же, что передан в ping(). При acked=true пакет
+					 *          с фреймом PING подтверждён пиром, при acked=false - объявлен потерянным
+					 *          либо соединение закрыто до подтверждения.
+					 *
+					 * @param token токен, переданный в ping()
+					 * @param acked признак подтверждения пиром
+					 *
+					 * \~english
+					 * @brief Type of the callback function about the confirmation or the loss of an application PING
+					 *
+					 * @details The token returned is the same as passed to ping(). At acked=true the packet
+					 *          with the PING frame is acknowledged by the peer, at acked=false it is declared lost
+					 *          or the connection is closed before the confirmation.
+					 *
+					 * @param token token passed to ping()
+					 * @param acked sign of the confirmation by the peer
+					 *
+					 * \~
+					 */
+					using ping_callback_t = function <void (const uint64_t, const bool)>;
+					/**
+					 * \~russian
 					 * @brief Тип pull-источника данных потока (для больших тел без лишней копии)
 					 *
 					 * @details Альтернатива send(): движок сам запрашивает у источника данные ровно
@@ -560,6 +584,10 @@ namespace awh {
 						 * \~
 						 */
 						bool stale;
+						// Флаг отправки пакета с фреймом PING приложения
+						bool ping;
+						// Токен PING приложения для уведомления о подтверждении или потере
+						uint64_t pingToken;
 						// Отправленные блоки данных потоков приложения (для ретрансмиссии): инлайн-хранилище на типовой пакет
 						small_vector_t <chunk_t, 2> stream;
 						// Отправленные CRYPTO-данные пакета со смещениями (для ретрансмиссии)
@@ -2075,6 +2103,10 @@ namespace awh {
 					tls::coder::id_t _ctx;
 					// Флаг сохранения полученного билета возобновления в кэш кодера (сохраняется однократно)
 					bool _persisted;
+					// Функция обратного вызова о подтверждении или потере PING приложения
+					ping_callback_t _pingCallback;
+					// Очередь токенов исходящих PING приложения, ожидающих отправки
+					deque <uint64_t> _pingTokens;
 				private:
 					// Криптографическое состояние соединения (RFC 9001)
 					crypto_t _crypto;
@@ -3865,6 +3897,42 @@ namespace awh {
 					 * \~
 					 */
 					void dataSource(const uint64_t sid, data_source_callback_t source) noexcept;
+					/**
+					 * \~russian
+					 * @brief Метод отправки PING приложения (проверка живости, RFC 9000 §19.2)
+					 *
+					 * @details Фрейм PING уходит в ближайшем пакете уровня приложения; подтверждение
+					 *          пакета пиром либо его потеря приходят в функцию ping_callback_t
+					 *
+					 * @param token токен для сопоставления с ответом
+					 * @return      признак постановки PING к отправке
+					 *
+					 * \~english
+					 * @brief Method of the sending of an application PING (the liveness check, RFC 9000 §19.2)
+					 *
+					 * @details The PING frame goes in the nearest packet of the application level; the
+					 *          acknowledgment of the packet by the peer or its loss comes into ping_callback_t
+					 *
+					 * @param token token for matching with the answer
+					 * @return      sign of the putting of the PING into the sending queue
+					 *
+					 * \~
+					 */
+					bool ping(const uint64_t token = 0) noexcept;
+					/**
+					 * \~russian
+					 * @brief Метод установки функции обратного вызова о подтверждении или потере PING приложения
+					 *
+					 * @param callback функция обратного вызова о подтверждении или потере PING приложения
+					 *
+					 * \~english
+					 * @brief Method of setting the callback function about the confirmation or the loss of an application PING
+					 *
+					 * @param callback callback function about the confirmation or the loss of an application PING
+					 *
+					 * \~
+					 */
+					void on(ping_callback_t callback) noexcept;
 					/**
 					 * \~russian
 					 * @brief Метод постановки датаграммы приложения в очередь отправки (RFC 9221 §4)

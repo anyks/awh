@@ -801,6 +801,32 @@ namespace awh {
 					using origin_callback_t = function <void (const string_view)>;
 					/**
 					 * \~russian
+					 * @brief Тип функции обратного вызова для обработки полученного фрейма PING
+					 *
+					 * @details Указатель opaque действителен ТОЛЬКО на время вызова. При ack=false
+					 *          пир запросил проверку живости соединения - парсер уже поставил
+					 *          ответный PING с флагом ACK; при ack=true пришло подтверждение
+					 *          на наш исходящий PING с теми же восемью октетами.
+					 *
+					 * @param opaque октеты непрозрачных данных фрейма (8 октетов)
+					 * @param ack    признак подтверждения (true - ответ на наш PING)
+					 *
+					 * \~english
+					 * @brief Type of the callback function for the processing of an obtained PING frame
+					 *
+					 * @details The opaque pointer is valid ONLY for the time of the call. At ack=false
+					 *          the peer has requested the liveness check of the connection - the parser
+					 *          has already put the answer PING with the ACK flag; at ack=true a confirmation
+					 *          for our outgoing PING with the same eight octets has come.
+					 *
+					 * @param opaque octets of the opaque data of the frame (8 octets)
+					 * @param ack    flag of the confirmation (true - the answer to our PING)
+					 *
+					 * \~
+					 */
+					using ping_callback_t = function <void (const uint8_t *, const bool)>;
+					/**
+					 * \~russian
 					 * @brief Тип функции обратного вызова для обработки фрагмента тела потока
 					 *
 					 * @details Указатель buffer действителен ТОЛЬКО на время вызова (zero-copy).
@@ -1192,7 +1218,7 @@ namespace awh {
 							// Pull-источник данных тела (если задан вместо sendData)
 							data_source_callback_t source;
 							// Провайдер заголовков потока (собирается из псевдо-заголовков)
-							unique_ptr <awh::proto::http::provider_t> headers;
+							unique_ptr <proto::http::provider_t> headers;
 						public:
 							/**
 							 * \~russian
@@ -1729,6 +1755,16 @@ namespace awh {
 						 * \~
 						 */
 						push_callback_t push;
+						/**
+						 * \~russian
+						 * @brief Функция обратного вызова для обработки полученного фрейма PING
+						 *
+						 * \~english
+						 * @brief Callback function for the processing of an obtained PING frame
+						 *
+						 * \~
+						 */
+						ping_callback_t ping;
 						/**
 						 * \~russian
 						 * @brief Функция обратного вызова записи исходящих байтов в сеть
@@ -3534,6 +3570,20 @@ namespace awh {
 					void sendAltSvc(const uint32_t sid, const string & origin, const string & value) noexcept;
 					/**
 					 * \~russian
+					 * @brief Метод отправки фрейма PING (проверка живости соединения, RFC 9113 §6.7)
+					 *
+					 * @param opaque непрозрачные данные фрейма (8 октетов)
+					 *
+					 * \~english
+					 * @brief Method of the sending of a PING frame (the liveness check of the connection, RFC 9113 §6.7)
+					 *
+					 * @param opaque opaque data of the frame (8 octets)
+					 *
+					 * \~
+					 */
+					void sendPing(const uint8_t opaque[8]) noexcept;
+					/**
+					 * \~russian
 					 * @brief Метод отправки набора origin, обслуживаемых соединением (RFC 8336 §2)
 					 *
 					 * @details Кадр отправляет только сервер и только для соединения целиком.
@@ -4033,6 +4083,20 @@ namespace awh {
 					 * \~
 					 */
 					void on(origin_callback_t callback) noexcept;
+					/**
+					 * \~russian
+					 * @brief Метод установки функции обратного вызова для обработки полученного фрейма PING
+					 *
+					 * @param callback функция обратного вызова для обработки полученного фрейма PING
+					 *
+					 * \~english
+					 * @brief Method of setting the callback function for the processing of an obtained PING frame
+					 *
+					 * @param callback callback function for the processing of an obtained PING frame
+					 *
+					 * \~
+					 */
+					void on(ping_callback_t callback) noexcept;
 					/**
 					 * \~russian
 					 * @brief Метод установки функции обратного вызова для обработки заголовков или трейлеров потока

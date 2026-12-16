@@ -31,14 +31,24 @@
 #include <cryptography/fingerprint.hpp>
 
 /**
- * @brief Профиль отпечатка приветствия клиента
+ * @brief Тело профиля отпечатка приветствия клиента
  *
- * @details Тело непрозрачного типа: публичный заголовок AWH типов A-NTS не тянет
+ * @details Профиль либо заимствуется у источника (коллбэк кодера, склад), либо
+ *          принадлежит самому объекту после подъёма из снимка
  *
  */
-struct awh::fingerprint::Profile {
-	// Профиль отпечатка приветствия клиента A-NTS
-	const nts::fingerprint::profile_t * value;
+struct awh::fingerprint::Profile::Impl {
+	// Признак владения профилем самим объектом
+	bool owned;
+	// Собственный профиль отпечатка A-NTS
+	nts::fingerprint::profile_t own;
+	// Заимствованный профиль отпечатка A-NTS
+	const nts::fingerprint::profile_t * view;
+	/**
+	 * @brief Конструктор
+	 *
+	 */
+	explicit Impl() noexcept : owned(false), view(nullptr) {}
 };
 /**
  * @brief Тело склада отпечатков приветствия клиента
@@ -49,9 +59,10 @@ struct awh::fingerprint::Store::Impl {
 	nts::fingerprint::store_t store;
 };
 /**
- * @brief Внутренний доступ к складу отпечатков
+ * @brief Внутренний доступ к отпечаткам приветствия клиента
  *
- * @details Доступ даётся только реализации модуля: потребителю склад A-NTS не виден
+ * @details Доступ даётся только реализации модуля и кодеру TLS: потребителю
+ *          ни склад, ни профиль A-NTS не видны
  *
  */
 struct awh::fingerprint::Access {
@@ -62,5 +73,29 @@ struct awh::fingerprint::Access {
 	 * @return       склад отпечатков A-NTS
 	 *
 	 */
-	static const nts::fingerprint::store_t * store(const awh::fingerprint::store_t * source) noexcept;
+	static const nts::fingerprint::store_t * store(const fingerprint::store_t * source) noexcept;
+	/**
+	 * @brief Функция получения профиля отпечатка A-NTS
+	 *
+	 * @param source профиль отпечатка приветствия клиента
+	 * @return       профиль отпечатка A-NTS либо nullptr
+	 *
+	 */
+	static const nts::fingerprint::profile_t * profile(const fingerprint::profile_t & source) noexcept;
+	/**
+	 * @brief Функция заимствования профиля отпечатка A-NTS
+	 *
+	 * @param target профиль отпечатка приветствия клиента, принимающий заимствование
+	 * @param source заимствуемый профиль отпечатка A-NTS
+	 *
+	 */
+	static void borrow(fingerprint::profile_t & target, const nts::fingerprint::profile_t * source) noexcept;
+	/**
+	 * @brief Функция принятия профиля отпечатка A-NTS во владение
+	 *
+	 * @param target профиль отпечатка приветствия клиента, принимающий владение
+	 * @param source собственный профиль отпечатка A-NTS
+	 *
+	 */
+	static void adopt(fingerprint::profile_t & target, const nts::fingerprint::profile_t & source) noexcept;
 };

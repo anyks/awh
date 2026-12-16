@@ -100,7 +100,7 @@ void awh::unit::QuicClient::process() noexcept {
 			// Собранные данные потока приложения
 			string data = "";
 			// Если выдача собранных данных потока не выполнена
-			if(this->_connection->receive(sid, data, fin) != awh::proto::quic::status_t::OK)
+			if(this->_connection->receive(sid, data, fin) != proto::quic::status_t::OK)
 				// Пропускаем поток с ошибкой выдачи
 				continue;
 			// Если данные получены либо поток завершён
@@ -165,7 +165,7 @@ void awh::unit::QuicClient::process() noexcept {
  */
 void awh::unit::QuicClient::complete() noexcept {
 	// Если соединение не создано либо ещё не завершено
-	if((this->_connection == nullptr) || (this->_connection->state() != awh::proto::quic::connection_t::state_t::DRAINING))
+	if((this->_connection == nullptr) || (this->_connection->state() != proto::quic::connection_t::state_t::DRAINING))
 		// Выходим из метода
 		return;
 	/**
@@ -180,7 +180,7 @@ void awh::unit::QuicClient::complete() noexcept {
 		// Сбрасываем флаг оповещения приложения об установленном соединении
 		this->_connected = false;
 		// Выполняем функцию обратного вызова о завершённом соединении
-		this->_callback.call <void (const event::id_t, const awh::proto::quic::error_t)> ("close", this->_eid, this->_connection->error());
+		this->_callback.call <void (const event::id_t, const proto::quic::error_t)> ("close", this->_eid, this->_connection->error());
 	}
 }
 /**
@@ -311,7 +311,7 @@ void awh::unit::QuicClient::connected([[maybe_unused]] const event::id_t eid, co
 	 * Начинаем соединение: до завершения подключения событие к отправке не
 	 * готово, поэтому хендшейк запускается именно здесь
 	 */
-	if(this->_connection->connect() != awh::proto::quic::status_t::OK){
+	if(this->_connection->connect() != proto::quic::status_t::OK){
 		/**
 		 * Если включён режим отладки
 		 */
@@ -384,11 +384,11 @@ bool awh::unit::QuicClient::inject(const uint8_t * data, const size_t size) noex
 		// Возвращаем значение по умолчанию
 		return false;
 	// Если туннельный поток входящих объединённых данных ещё не открыт
-	if(this->_tunnel == awh::proto::quic::connection_t::INVALID_STREAM)
+	if(this->_tunnel == proto::quic::connection_t::INVALID_STREAM)
 		// Открываем двунаправленный туннельный поток приложения (RFC 9000 §2.1)
 		this->_tunnel = this->_connection->open(false);
 	// Если туннельный поток открыть не удалось
-	if(this->_tunnel == awh::proto::quic::connection_t::INVALID_STREAM)
+	if(this->_tunnel == proto::quic::connection_t::INVALID_STREAM)
 		// Возвращаем значение по умолчанию
 		return false;
 	// Если постановка байт в очередь отправки туннельного потока не выполнена
@@ -425,7 +425,7 @@ void awh::unit::QuicClient::read([[maybe_unused]] const event::id_t eid, const u
 	// Выполняем обработку входящей датаграммы
 	} else this->_connection->read(data, size, fmk::milliseconds());
 	// Если соединение установлено и приложение об этом ещё не оповещено
-	if(!this->_connected && (this->_connection->state() == awh::proto::quic::connection_t::state_t::CONNECTED)){
+	if(!this->_connected && (this->_connection->state() == proto::quic::connection_t::state_t::CONNECTED)){
 		// Устанавливаем флаг оповещения приложения об установленном соединении
 		this->_connected = true;
 		// Выполняем функцию обратного вызова об установленном соединении
@@ -597,7 +597,7 @@ void awh::unit::QuicClient::destroy(const event::id_t eid) noexcept {
 	// Освобождаем объект соединения QUIC
 	this->_connection.reset(nullptr);
 	// Сбрасываем состояние сплайса: туннельный поток и цель форвардинга недействительны после уничтожения события
-	this->_tunnel = awh::proto::quic::connection_t::INVALID_STREAM;
+	this->_tunnel = proto::quic::connection_t::INVALID_STREAM;
 	// Сбрасываем цель форвардинга сплайса
 	this->_dest = 0;
 	// Если событие интервала таймеров соединения создано
@@ -700,11 +700,16 @@ bool awh::unit::QuicClient::connect(const event::id_t eid) noexcept {
 	 * ведётся в пределах соединения, поэтому на новом соединении прежний поток
 	 * недействителен и должен быть открыт заново при следующей передаче (см. inject())
 	 */
-	this->_tunnel = awh::proto::quic::connection_t::INVALID_STREAM;
+	this->_tunnel = proto::quic::connection_t::INVALID_STREAM;
 	// Создаём соединение QUIC на шаблоне контекста безопасности
-	this->_connection = make_unique <awh::proto::quic::connection_t> (
-		awh::proto::quic::endpoint_t::CLIENT, this->_ctx
+	this->_connection = make_unique <proto::quic::connection_t> (
+		proto::quic::endpoint_t::CLIENT, this->_ctx
 	);
+	// Устанавливаем функцию обратного вызова о подтверждении или потере PING приложения
+	this->_connection->on(proto::quic::connection_t::ping_callback_t([this](const uint64_t token, const bool acked) noexcept {
+		// Передаём событие подтверждения или потери PING приложения подписчикам
+		this->_callback.call <void (const event::id_t, const uint64_t, const bool)> ("ping", this->_eid, token, acked);
+	}));
 	// Устанавливаем локальные транспортные параметры соединения
 	this->_connection->params(this->_params);
 	// Устанавливаем адрес удалённого эндпоинта соединению из ранее установленной структуры адреса и порта
@@ -757,7 +762,7 @@ void awh::unit::QuicClient::context(const tls::coder::id_t ctx) noexcept {
  * @param params локальные транспортные параметры
  *
  */
-void awh::unit::QuicClient::params(const awh::proto::quic::params::params_t & params) noexcept {
+void awh::unit::QuicClient::params(const proto::quic::params::params_t & params) noexcept {
 	// Устанавливаем локальные транспортные параметры соединения
 	this->_params = params;
 }
@@ -1174,7 +1179,7 @@ size_t awh::unit::QuicClient::send(const event::id_t eid, const void * buffer, c
 	// Открываем двунаправленный поток приложения по умолчанию (RFC 9000 §2.1)
 	const uint64_t sid = this->_connection->open(false);
 	// Если поток приложения не открыт
-	if(sid == awh::proto::quic::connection_t::INVALID_STREAM)
+	if(sid == proto::quic::connection_t::INVALID_STREAM)
 		// Возвращаем значение по умолчанию
 		return 0;
 	// Если постановка данных в очередь отправки потока не выполнена
@@ -1185,6 +1190,23 @@ size_t awh::unit::QuicClient::send(const event::id_t eid, const void * buffer, c
 	this->flush();
 	// Выводим количество поставленных в очередь отправки байт
 	return size;
+}
+/**
+ * @brief Метод отправки PING приложения (проверка живости, RFC 9000 §19.2)
+ *
+ * @param token токен для сопоставления с ответом
+ * @return      признак постановки PING к отправке
+ *
+ */
+bool awh::unit::QuicClient::ping(const uint64_t token) noexcept {
+	// Если соединение не создано либо PING не принят к отправке
+	if((this->_connection == nullptr) || !this->_connection->ping(token))
+		// Выводим отказ
+		return false;
+	// Отправляем готовые исходящие датаграммы с фреймом PING
+	this->flush();
+	// Выводим признак постановки PING в очередь
+	return true;
 }
 /**
  * @brief Метод установки водяных меток буфера отправки потоков соединения (backpressure)
@@ -1208,7 +1230,7 @@ void awh::unit::QuicClient::sendWaterMarks(const size_t high, const size_t low) 
  * @param source pull-источник данных тела потока
  *
  */
-void awh::unit::QuicClient::dataSource(const uint64_t sid, awh::proto::quic::connection_t::data_source_callback_t source) noexcept {
+void awh::unit::QuicClient::dataSource(const uint64_t sid, proto::quic::connection_t::data_source_callback_t source) noexcept {
 	// Если соединение не создано
 	if(this->_connection == nullptr)
 		// Выходим из метода
@@ -1823,7 +1845,7 @@ bool awh::unit::QuicClient::datagram(string_view data) noexcept {
 		// Выводим отрицательный результат
 		return false;
 	// Если постановка датаграммы в очередь отправки не выполнена
-	if(this->_connection->datagram(data) != awh::proto::quic::status_t::OK)
+	if(this->_connection->datagram(data) != proto::quic::status_t::OK)
 		// Выводим отрицательный результат
 		return false;
 	// Отправляем все готовые исходящие датаграммы
@@ -1842,7 +1864,7 @@ uint64_t awh::unit::QuicClient::open(const bool mode) noexcept {
 	// Если соединение не создано
 	if(this->_connection == nullptr)
 		// Выводим отрицательный результат
-		return awh::proto::quic::connection_t::INVALID_STREAM;
+		return proto::quic::connection_t::INVALID_STREAM;
 	// Выводим идентификатор открытого потока приложения
 	return this->_connection->open(mode);
 }
@@ -1869,7 +1891,7 @@ void awh::unit::QuicClient::close(const uint64_t code, string_view reason) noexc
  */
 awh::unit::QuicClient::QuicClient() noexcept :
  _ecn(false), _handed(false), _notified(false), _connected(false),
- _eid(0), _tid(0), _dest(0), _tunnel(awh::proto::quic::connection_t::INVALID_STREAM),
+ _eid(0), _tid(0), _dest(0), _tunnel(proto::quic::connection_t::INVALID_STREAM),
  _targetPort(0), _marking(event::ecn_t::NOT_ECT), _family(event::family_t::IPV4),
  _ctx(0), _token{""}, _datagram{""}, _target(nullptr), _connection(nullptr) {}
 /**

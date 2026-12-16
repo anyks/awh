@@ -125,6 +125,23 @@ if(${GTest_FOUND})
             message(STATUS "Build tests TLS module: No\n")
         endif (${CMAKE_BUILD_${UNIT_TEST_NAME}_TLS_TEST})
 
+        # Указываем что нужно собрать тесты для модуля работы с отпечатками приветствия клиента
+        option(CMAKE_BUILD_${UNIT_TEST_NAME}_FINGERPRINT_TEST "Build unit FINGERPRINT test for ${UNIT_TEST_NAME}" ON)
+
+        # Если нужно собрать тесты для модуля работы с отпечатками приветствия клиента
+        if (${CMAKE_BUILD_${UNIT_TEST_NAME}_FINGERPRINT_TEST})
+            # Выводим сообщение о сборке тестов для модуля работы с отпечатками приветствия клиента
+            message(STATUS "Build tests FINGERPRINT module: Yes\n")
+            # Дополняем список источников тестами для модуля работы с отпечатками приветствия клиента
+            list(APPEND ${PROJECT_NAME}_UNITTEST_SOURCES
+                fingerprint/fingerprint.cpp
+            )
+        # Если не нужно собрать тесты для модуля работы с отпечатками приветствия клиента
+        else()
+            # Выводим сообщение о сборке тестов для модуля работы с отпечатками приветствия клиента
+            message(STATUS "Build tests FINGERPRINT module: No\n")
+        endif (${CMAKE_BUILD_${UNIT_TEST_NAME}_FINGERPRINT_TEST})
+
         # Указываем что нужно собрать тесты для модуля honey-контейнера
         option(CMAKE_BUILD_${UNIT_TEST_NAME}_HONEY_TEST "Build unit HONEY test for ${UNIT_TEST_NAME}" ON)
 

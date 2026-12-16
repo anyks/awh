@@ -127,6 +127,11 @@ void ParserHttp2Fixture::attach(awh::proto::http::parser_http2_t & parser, event
 		// Считаем применённые SETTINGS пира
 		events.settingsApplied++;
 	}));
+	// Устанавливаем функцию обратного вызова для обработки полученного фрейма PING
+	parser.on(awh::proto::http::parser_http2_t::ping_callback_t([&events](const uint8_t * opaque, const bool ack) noexcept {
+		// Собираем событие полученного фрейма PING
+		events.pings.emplace_back(std::string(reinterpret_cast <const char *> (opaque), 8), ack);
+	}));
 	// Устанавливаем функцию обратного вызова для обработки полученного GOAWAY
 	parser.on(awh::proto::http::parser_http2_t::goaway_callback_t([&events](const uint32_t last, const awh::proto::http::parser_http2_t::error_t code, const std::string_view debug) noexcept {
 		// Помечаем что GOAWAY получен

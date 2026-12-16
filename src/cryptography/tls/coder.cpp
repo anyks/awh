@@ -1034,7 +1034,7 @@ namespace ssl {
 							// Добавляем разделитель
 							result.append(": ");
 						// Добавляем код отказа в результат
-						result.append(awh::fmk::format("code %u", static_cast <uint8_t> (code)));
+						result.append(fmk::format("code %u", static_cast <uint8_t> (code)));
 					}
 				// Если узел является сервером и связь заведена
 				} else if((member->node == event::node_t::SERVER) && (member->server != nullptr)) {
@@ -1047,7 +1047,7 @@ namespace ssl {
 							// Добавляем разделитель
 							result.append(": ");
 						// Добавляем код отказа в результат
-						result.append(awh::fmk::format("code %u", static_cast <uint8_t> (code)));
+						result.append(fmk::format("code %u", static_cast <uint8_t> (code)));
 					}
 				}
 			} break;
@@ -2215,7 +2215,7 @@ namespace ssl {
 		 */
 		#if defined(_WIN32) || defined(_WIN64)
 			// Открываем файл
-			file = ::_wfopen(awh::fmk::convert(string{path}).c_str(), L"rb");
+			file = ::_wfopen(fmk::convert(string{path}).c_str(), L"rb");
 		/**
 		 * Для других операционных систем
 		 */
@@ -2254,6 +2254,11 @@ namespace ssl {
  *
  */
 namespace compressor {
+	/**
+	 * Используем пространство имён AWH
+	 */
+	using namespace awh;
+
 	/**
 	 * @brief Функция обратного вызова компрессии цепочки сертификатов методом Zlib
 	 *
@@ -2439,21 +2444,21 @@ string awh::tls::coder::info(const id_t id) noexcept {
 					// Издание протокола
 					const uint16_t version = member->client->version();
 					// Добавляем издание протокола в результат
-					result.append(awh::fmk::format("Protocol: %s\n", (version == 0x0304) ? "TLSv1.3" : "TLSv1.2"));
+					result.append(fmk::format("Protocol: %s\n", (version == 0x0304) ? "TLSv1.3" : "TLSv1.2"));
 					// Добавляем набор шифрования в результат
-					result.append(awh::fmk::format("Cipher: %s\n", ::ssl::suiteName(member->client->suite())));
+					result.append(fmk::format("Cipher: %s\n", ::ssl::suiteName(member->client->suite())));
 					// Добавляем прикладной протокол в результат
-					result.append(awh::fmk::format("Protocol ALPN: %s\n", member->client->protocol().c_str()));
+					result.append(fmk::format("Protocol ALPN: %s\n", member->client->protocol().c_str()));
 				// Если узел является сервером и связь заведена
 				} else if((member->node == event::node_t::SERVER) && (member->server != nullptr)) {
 					// Издание протокола
 					const uint16_t version = member->server->version();
 					// Добавляем издание протокола в результат
-					result.append(awh::fmk::format("Protocol: %s\n", (version == 0x0304) ? "TLSv1.3" : "TLSv1.2"));
+					result.append(fmk::format("Protocol: %s\n", (version == 0x0304) ? "TLSv1.3" : "TLSv1.2"));
 					// Добавляем набор шифрования в результат
-					result.append(awh::fmk::format("Cipher: %s\n", ::ssl::suiteName(member->server->suite())));
+					result.append(fmk::format("Cipher: %s\n", ::ssl::suiteName(member->server->suite())));
 					// Добавляем прикладной протокол в результат
-					result.append(awh::fmk::format("Protocol ALPN: %s\n", member->server->protocol().c_str()));
+					result.append(fmk::format("Protocol ALPN: %s\n", member->server->protocol().c_str()));
 				}
 				// Возвращаем результат
 				return result;
@@ -2666,7 +2671,7 @@ string awh::tls::coder::certificateInfo(const id_t id) noexcept {
 						nts::x509::text(cert.subjects(), subject);
 						nts::x509::text(cert.issuers(), issuer);
 						// Возвращаем результат
-						return awh::fmk::format("Subject: %s\nIssuer: %s", subject.c_str(), issuer.c_str());
+						return fmk::format("Subject: %s\nIssuer: %s", subject.c_str(), issuer.c_str());
 					}
 				}
 			}
@@ -2725,7 +2730,7 @@ string awh::tls::coder::certificateRevocationListInfo(const id_t id) noexcept {
 						// Добавляем разделитель
 						result.append("\n");
 					// Добавляем размер списка отзыва в результат
-					result.append(awh::fmk::format("Certificate Revocation List: %zu bytes", list.size));
+					result.append(fmk::format("Certificate Revocation List: %zu bytes", list.size));
 				}
 				// Возвращаем результат
 				return result;
@@ -3768,7 +3773,7 @@ bool awh::tls::coder::reset(const id_t id) noexcept {
 						// Если узел является клиентом и идентификатор цифрового отпечатка браузера установлен
 						if((member->node == event::node_t::CLIENT) && (member->fid != 0) && (::__awh_fgp__ != nullptr))
 							// Повторно активируем наложение цифрового отпечатка браузера на TLS-соединение
-							awh::tls::coder::browser(id, member->fid);
+							tls::coder::browser(id, member->fid);
 						// Устанавливаем положительный результат
 						result = true;
 					// Если связь завести не удалось
@@ -4142,7 +4147,9 @@ bool awh::tls::coder::handshake(const id_t id) noexcept {
 							// Если профиль отпечатка извлечён
 							if(member->server->profile(profile) == nts::context::error_t::NONE){
 								// Профиль отпечатка приветствия клиента для потребителя
-								const fingerprint::profile_t wrapped{&profile};
+								fingerprint::profile_t wrapped;
+								// Заимствуем профиль отпечатка приветствия клиента
+								fingerprint::Access::borrow(wrapped, &profile);
 								// Вызываем функцию обратного вызова отпечатка браузера
 								member->callback.fingerprint(id, wrapped);
 							}
@@ -4486,7 +4493,7 @@ awh::tls::coder::id_t awh::tls::coder::transport(const id_t id) noexcept {
 						// Если идентификатор цифрового отпечатка браузера установлен — применяем CTL-настройки отпечатка
 						if((member->node == event::node_t::CLIENT) && (member->fid != 0) && (::__awh_fgp__ != nullptr))
 							// Активируем поддержку наложения цифрового отпечатка браузера на TLS-соединение
-							awh::tls::coder::browser(result, member->fid);
+							tls::coder::browser(result, member->fid);
 					}
 				} break;
 				// Если уровень является транспортной передачей данных
@@ -4813,7 +4820,7 @@ bool awh::tls::coder::setKeysECH(const id_t id, const uint8_t * keys, const size
 		// Копируем ключи в список
 		list.assign(keys, keys + size);
 	// Устанавливаем ключи ECH
-	return awh::tls::coder::setKeysECH(id, list);
+	return tls::coder::setKeysECH(id, list);
 }
 /**
  * @brief Функция шифрования данных
@@ -5021,7 +5028,7 @@ bool awh::tls::coder::decrypt(const id_t id, const void * buffer, const size_t s
 						// Если рукопожатие ещё не выполнено
 						if(!(member->state & state::HANDSHAKE_MODE)){
 							// Проводим рукопожатие TLS
-							result = awh::tls::coder::handshake(id);
+							result = tls::coder::handshake(id);
 							// Если рукопожатие ещё не выполнено
 							if(!result || !(member->state & state::HANDSHAKE_MODE))
 								// Возвращаем результат

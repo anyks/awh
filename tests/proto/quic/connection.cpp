@@ -404,6 +404,46 @@ TEST_F(QuicFixture, ConnectionEstablishTest){
 }
 
 /**
+ * @brief Тест отправки PING приложения и уведомления о его подтверждении (RFC 9000 §19.2)
+ *
+ */
+TEST_F(QuicFixture, ConnectionPingTest){
+	// Создаём соединение клиента
+	connection_t client(endpoint_t::CLIENT, this->_security->context(endpoint_t::CLIENT));
+	// Создаём соединение сервера
+	connection_t server(endpoint_t::SERVER, this->_security->context(endpoint_t::SERVER));
+	// Готовим соединение клиента
+	::setup(client);
+	// Готовим соединение сервера
+	::setup(server);
+	// Проверяем что до установления соединения PING приложения не принимается
+	ASSERT_FALSE(client.ping(7));
+	// Начинаем соединение клиентом
+	ASSERT_EQ(client.connect(), status_t::OK);
+	// Тестовые часы в миллисекундах
+	uint64_t now = 1000;
+	// Устанавливаем соединение целиком
+	ASSERT_TRUE(::establish(client, server, now));
+	// Собираем события подтверждения или потери PING приложения на клиенте
+	std::vector <std::pair <uint64_t, bool>> pings;
+	// Подписываем клиента на уведомления о PING приложения
+	client.on(connection_t::ping_callback_t([&pings](const uint64_t token, const bool acked) noexcept {
+		// Собираем событие PING приложения
+		pings.emplace_back(token, acked);
+	}));
+	// Отправляем PING приложения с токеном 42
+	ASSERT_TRUE(client.ping(42));
+	// Обмениваемся датаграммами до полного затишья
+	::pump(client, server, now);
+	// Проверяем что пришло подтверждение PING приложения
+	ASSERT_EQ(pings.size(), 1u);
+	// Проверяем токен подтверждённого PING
+	ASSERT_EQ(pings.front().first, 42u);
+	// Проверяем признак подтверждения пиром
+	ASSERT_TRUE(pings.front().second);
+}
+
+/**
  * @brief Тест дополнения первой датаграммы клиента до минимального размера (RFC 9000 §14.1)
  *
  */

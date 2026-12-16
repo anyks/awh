@@ -54,7 +54,7 @@ namespace {
 	 *          а значит вычисляет длину литерала вызовом strlen во время
 	 *          выполнения - на каждый заголовок каждого блока. У константы
 	 *          длина известна на этапе компиляции, и сравнение сводится
-	 *          к проверке длины и сравнению памяти
+	 *          к проверке длины и сравнению памяти.
 	 *
 	 */
 	namespace header {
@@ -571,7 +571,7 @@ namespace {
 	 * @return                код ошибки протокола (NO_ERROR - блок корректен, PROTOCOL_ERROR - malformed)
 	 *
 	 */
-	awh::proto::http::h2::error_t validateHeaders(const vector <awh::proto::http::h2::hpack::field_view_t> & fields, const bool isRequest, const bool isTrailers, const bool connectProtocol, const bool proxy, const bool websocket) noexcept {
+	proto::http::h2::error_t validateHeaders(const vector <proto::http::h2::hpack::field_view_t> & fields, const bool isRequest, const bool isTrailers, const bool connectProtocol, const bool proxy, const bool websocket) noexcept {
 		// Значение псевдо-заголовка [:method]
 		string_view method{""};
 		// Значение псевдо-заголовка [:authority]
@@ -614,7 +614,7 @@ namespace {
 			 */
 			if(!::isValidHeaderName(name) || !::isValidHeaderValue(field.value))
 				// Блок заголовков некорректен
-				return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
+				return proto::http::h2::error_t::PROTOCOL_ERROR;
 			/**
 			 * Узел, передающий сообщение дальше по цепочке, проверяет значение по
 			 * грамматике field-content целиком: конечному получателю достаточно
@@ -622,17 +622,17 @@ namespace {
 			 */
 			if(proxy && !::isTranslatableValue(field.value))
 				// Блок заголовков некорректен
-				return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
+				return proto::http::h2::error_t::PROTOCOL_ERROR;
 			// Если заголовок является псевдо-заголовком
 			if(name.front() == ':'){
 				// Псевдо-заголовок после обычного заголовка недопустим (RFC 9113 §8.3)
 				if(seenRegular)
 					// Блок заголовков некорректен
-					return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
+					return proto::http::h2::error_t::PROTOCOL_ERROR;
 				// Псевдо-заголовки запрещены в трейлерах (RFC 9113 §8.1)
 				if(isTrailers)
 					// Блок заголовков некорректен
-					return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
+					return proto::http::h2::error_t::PROTOCOL_ERROR;
 				// Если блок принадлежит запросу клиента
 				if(isRequest){
 					// Если получен псевдо-заголовок [:method]
@@ -640,13 +640,13 @@ namespace {
 						// Повторный псевдо-заголовок недопустим
 						if(hasMethod)
 							// Блок заголовков некорректен
-							return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
+							return proto::http::h2::error_t::PROTOCOL_ERROR;
 						// Помечаем что псевдо-заголовок получен
 						hasMethod = true;
 						// Пустой метод запроса недопустим - это токен (RFC 9110 §9.1)
 						if(field.value.empty())
 							// Блок заголовков некорректен
-							return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
+							return proto::http::h2::error_t::PROTOCOL_ERROR;
 						// Запоминаем значение метода запроса
 						method = field.value;
 					// Если получен псевдо-заголовок [:scheme]
@@ -654,7 +654,7 @@ namespace {
 						// Повторный псевдо-заголовок недопустим
 						if(hasScheme)
 							// Блок заголовков некорректен
-							return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
+							return proto::http::h2::error_t::PROTOCOL_ERROR;
 						// Помечаем что псевдо-заголовок получен
 						hasScheme = true;
 						// Запоминаем значение схемы запроса
@@ -662,13 +662,13 @@ namespace {
 						// Пустая схема запроса недопустима (RFC 9113 §8.3.1)
 						if(field.value.empty())
 							// Блок заголовков некорректен
-							return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
+							return proto::http::h2::error_t::PROTOCOL_ERROR;
 					// Если получен псевдо-заголовок [:path]
 					} else if(name == header::PATH) {
 						// Повторный псевдо-заголовок недопустим
 						if(hasPath)
 							// Блок заголовков некорректен
-							return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
+							return proto::http::h2::error_t::PROTOCOL_ERROR;
 						// Помечаем что псевдо-заголовок получен
 						hasPath = true;
 						// Запоминаем значение пути запроса
@@ -676,13 +676,13 @@ namespace {
 						// Пустое значение [:path] недопустимо (RFC 9113 §8.3.1)
 						if(field.value.empty())
 							// Блок заголовков некорректен
-							return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
+							return proto::http::h2::error_t::PROTOCOL_ERROR;
 					// Если получен псевдо-заголовок [:authority]
 					} else if(name == header::AUTHORITY) {
 						// Повторный псевдо-заголовок недопустим
 						if(hasAuthority)
 							// Блок заголовков некорректен
-							return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
+							return proto::http::h2::error_t::PROTOCOL_ERROR;
 						// Помечаем что псевдо-заголовок получен
 						hasAuthority = true;
 						// Запоминаем значение авторитета запроса
@@ -695,21 +695,21 @@ namespace {
 						 */
 						if(!connectProtocol)
 							// Блок заголовков некорректен
-							return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
+							return proto::http::h2::error_t::PROTOCOL_ERROR;
 						// Повторный псевдо-заголовок недопустим
 						if(hasProtocol)
 							// Блок заголовков некорректен
-							return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
+							return proto::http::h2::error_t::PROTOCOL_ERROR;
 						// Пустое значение протокола недопустимо
 						if(field.value.empty())
 							// Блок заголовков некорректен
-							return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
+							return proto::http::h2::error_t::PROTOCOL_ERROR;
 						// Помечаем что псевдо-заголовок получен
 						hasProtocol = true;
 						// Запоминаем значение протокола туннеля
 						protocol = field.value;
 					// Неизвестный/неуместный псевдо-заголовок недопустим
-					} else return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
+					} else return proto::http::h2::error_t::PROTOCOL_ERROR;
 				// Если блок принадлежит ответу сервера
 				} else {
 					// Если получен псевдо-заголовок [:status]
@@ -717,7 +717,7 @@ namespace {
 						// Повторный псевдо-заголовок недопустим
 						if(hasStatus)
 							// Блок заголовков некорректен
-							return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
+							return proto::http::h2::error_t::PROTOCOL_ERROR;
 						// Помечаем что псевдо-заголовок получен
 						hasStatus = true;
 						// Запоминаем значение статус-кода ответа
@@ -725,11 +725,11 @@ namespace {
 						// Статус-код обязан состоять ровно из трёх цифр (RFC 9113 §8.3.2)
 						if(field.value.size() != 3)
 							// Блок заголовков некорректен
-							return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
+							return proto::http::h2::error_t::PROTOCOL_ERROR;
 						// Статус 101 в HTTP/2 не определён - апгрейд протокола выполняется иначе (RFC 9113 §8.1)
 						if(field.value == value::SWITCHING)
 							// Блок заголовков некорректен
-							return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
+							return proto::http::h2::error_t::PROTOCOL_ERROR;
 						/**
 						 * Выполняем перебор всех символов статус-кода
 						 */
@@ -737,10 +737,10 @@ namespace {
 							// Если найден символ не являющийся цифрой - блок некорректен
 							if((letter < '0') || (letter > '9'))
 								// Блок заголовков некорректен
-								return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
+								return proto::http::h2::error_t::PROTOCOL_ERROR;
 						}
 					// Неизвестный псевдо-заголовок недопустим в ответе
-					} else return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
+					} else return proto::http::h2::error_t::PROTOCOL_ERROR;
 				}
 			// Если заголовок является обычным заголовком
 			} else {
@@ -749,15 +749,15 @@ namespace {
 				// В секции трейлеров допустимы не все заголовки (RFC 9110 §6.5.1)
 				if(isTrailers && ::isForbiddenTrailer(name))
 					// Блок заголовков некорректен
-					return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
+					return proto::http::h2::error_t::PROTOCOL_ERROR;
 				// Connection-specific заголовки запрещены в HTTP/2 (RFC 9113 §8.2.2)
 				if(::isConnectionSpecific(name))
 					// Блок заголовков некорректен
-					return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
+					return proto::http::h2::error_t::PROTOCOL_ERROR;
 				// Заголовок [te] допускает только значение [trailers] (RFC 9113 §8.2.2)
 				if((name == header::TE) && !fmk::compare(value::TRAILERS, field.value))
 					// Блок заголовков некорректен
-					return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
+					return proto::http::h2::error_t::PROTOCOL_ERROR;
 				// Если получен заголовок [host] - запоминаем его для сверки с [:authority]
 				if(name == header::HOST){
 					// Помечаем что заголовок получен
@@ -769,7 +769,7 @@ namespace {
 					// Пустое значение длины тела недопустимо (RFC 9110 §8.6)
 					if(field.value.empty())
 						// Блок заголовков некорректен
-						return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
+						return proto::http::h2::error_t::PROTOCOL_ERROR;
 					/**
 					 * Выполняем перебор всех символов длины тела
 					 */
@@ -777,12 +777,12 @@ namespace {
 						// Если найден символ не являющийся цифрой
 						if((letter < '0') || (letter > '9'))
 							// Блок заголовков некорректен
-							return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
+							return proto::http::h2::error_t::PROTOCOL_ERROR;
 					}
 					// Повторный content-length допустим только с тем же значением (RFC 9110 §8.6)
 					if(hasLength && (length.compare(field.value) != 0))
 						// Блок заголовков некорректен
-						return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
+						return proto::http::h2::error_t::PROTOCOL_ERROR;
 					// Помечаем что заголовок получен
 					hasLength = true;
 					// Запоминаем объявленную длину тела
@@ -793,7 +793,7 @@ namespace {
 		// В трейлерах обязательных псевдо-заголовков нет
 		if(isTrailers)
 			// Блок заголовков корректен
-			return awh::proto::http::h2::error_t::NO_ERROR;
+			return proto::http::h2::error_t::NO_ERROR;
 		/**
 		 * Заголовок [host] и псевдо-заголовок [:authority] обязаны указывать на один
 		 * и тот же ресурс, иначе запрос считается малформированным (RFC 9113 §8.3.1):
@@ -801,7 +801,7 @@ namespace {
 		 */
 		if(hasHost && hasAuthority && !fmk::compare(host, authority))
 			// Блок заголовков некорректен
-			return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
+			return proto::http::h2::error_t::PROTOCOL_ERROR;
 		// Если блок принадлежит запросу клиента
 		if(isRequest){
 			/**
@@ -816,11 +816,11 @@ namespace {
 				// Если метод запроса токеном не является
 				if(hasMethod && !::isToken(method))
 					// Блок заголовков некорректен
-					return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
+					return proto::http::h2::error_t::PROTOCOL_ERROR;
 				// Если схема, адресат либо путь запроса к сборке стартовой строки непригодны
 				if(!::isTranslatablePseudo(scheme) || !::isTranslatablePseudo(authority) || !::isTranslatablePseudo(path))
 					// Блок заголовков некорректен
-					return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
+					return proto::http::h2::error_t::PROTOCOL_ERROR;
 			}
 			/**
 			 * Метод запроса - регистрозависимый токен (RFC 9110 §9.1), поэтому
@@ -834,7 +834,7 @@ namespace {
 				 */
 				if(!hasAuthority || authority.empty())
 					// Блок заголовков некорректен
-					return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
+					return proto::http::h2::error_t::PROTOCOL_ERROR;
 				/**
 				 * Расширенный CONNECT (RFC 8441 §4), напротив, ОБЯЗАН нести [:scheme] и [:path]:
 				 * туннель поднимается к конкретному ресурсу, а не к хосту целиком
@@ -843,19 +843,19 @@ namespace {
 					// Отсутствие [:scheme] либо [:path] делает запрос некорректным
 					if(!hasScheme || !hasPath)
 						// Блок заголовков некорректен
-						return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
+						return proto::http::h2::error_t::PROTOCOL_ERROR;
 				// Классический CONNECT запрещает [:scheme]/[:path]
 				} else if(hasScheme || hasPath)
 					// Блок заголовков некорректен
-					return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
+					return proto::http::h2::error_t::PROTOCOL_ERROR;
 			// Псевдо-заголовок [:protocol] допустим только с методом CONNECT (RFC 8441 §4)
 			} else if(hasProtocol)
 				// Блок заголовков некорректен
-				return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
+				return proto::http::h2::error_t::PROTOCOL_ERROR;
 			// Для остальных методов обязательны [:method]/[:scheme]/[:path]
 			else if(!hasMethod || !hasScheme || !hasPath)
 				// Блок заголовков некорректен
-				return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
+				return proto::http::h2::error_t::PROTOCOL_ERROR;
 			/**
 			 * Схемы [http] и [https] задают форму цели запроса (RFC 9113 §8.3.1):
 			 * путь либо начинается с косой черты, либо равен звёздочке, и звёздочка
@@ -868,7 +868,7 @@ namespace {
 					// Звёздочка допустима только методу OPTIONS
 					if((path != "*") || (method != value::OPTIONS))
 						// Блок заголовков некорректен
-						return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
+						return proto::http::h2::error_t::PROTOCOL_ERROR;
 				}
 			}
 			/**
@@ -881,15 +881,15 @@ namespace {
 				// Если адресат не задан ни псевдо-заголовком, ни полем Host
 				if(!hasAuthority && !hasHost)
 					// Блок заголовков некорректен
-					return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
+					return proto::http::h2::error_t::PROTOCOL_ERROR;
 				// Если псевдо-заголовок адресата присутствует пустым
 				if(hasAuthority && authority.empty())
 					// Блок заголовков некорректен
-					return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
+					return proto::http::h2::error_t::PROTOCOL_ERROR;
 				// Если поле Host присутствует пустым
 				if(hasHost && host.empty())
 					// Блок заголовков некорректен
-					return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
+					return proto::http::h2::error_t::PROTOCOL_ERROR;
 			}
 			/**
 			 * Устаревший подкомпонент userinfo в адресате запрещён для схем [http]
@@ -898,7 +898,7 @@ namespace {
 			 */
 			if(::isHttpScheme(scheme) && (authority.find('@') != string_view::npos))
 				// Блок заголовков некорректен
-				return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
+				return proto::http::h2::error_t::PROTOCOL_ERROR;
 			/**
 			 * Схему цели запроса WebSocket задаёт RFC 8441 §5: [https] для адресов
 			 * [wss] и [http] для адресов [ws]. Схема самого адреса WebSocket в
@@ -911,13 +911,13 @@ namespace {
 			 */
 			if(websocket && hasProtocol && fmk::compare("websocket", protocol) && !::isHttpScheme(scheme))
 				// Блок заголовков некорректен
-				return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
+				return proto::http::h2::error_t::PROTOCOL_ERROR;
 		// Если блок принадлежит ответу сервера
 		} else {
 			// Ответ сервера обязан содержать [:status]
 			if(!hasStatus)
 				// Блок заголовков некорректен
-				return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
+				return proto::http::h2::error_t::PROTOCOL_ERROR;
 			/**
 			 * Ответы 1xx и [204 No Content] тела не несут по определению, и в HTTP/2
 			 * объявленная у них длина попросту игнорируется (RFC 9113 §8.1.1 разрешает
@@ -933,10 +933,10 @@ namespace {
 			 */
 			if(proxy && hasLength && ((status.front() == '1') || (status == value::NO_CONTENT)))
 				// Блок заголовков некорректен
-				return awh::proto::http::h2::error_t::PROTOCOL_ERROR;
+				return proto::http::h2::error_t::PROTOCOL_ERROR;
 		}
 		// Блок заголовков корректен
-		return awh::proto::http::h2::error_t::NO_ERROR;
+		return proto::http::h2::error_t::NO_ERROR;
 	}
 };
 
@@ -1176,12 +1176,14 @@ awh::proto::http::Parser_HTTP2::Transfer::Pending::Pending() noexcept :
  *
  */
 awh::proto::http::Parser_HTTP2::Callbacks::Callbacks() noexcept :
- data(nullptr), limit(nullptr), push(nullptr),
- write(nullptr), written(nullptr), begin(nullptr),
- close(nullptr), error(nullptr),
- phase(nullptr), header(nullptr),
- goaway(nullptr), writable(nullptr),
- settings(nullptr), provider(nullptr) {}
+ data(nullptr), limit(nullptr),
+ push(nullptr), ping(nullptr),
+ write(nullptr), written(nullptr),
+ begin(nullptr), close(nullptr),
+ error(nullptr), phase(nullptr),
+ header(nullptr), goaway(nullptr),
+ writable(nullptr), settings(nullptr),
+ provider(nullptr) {}
 
 /**
  * @brief Метод передачи исходящих байтов сетевому слою через функцию обратного вызова записи
@@ -2200,6 +2202,10 @@ awh::proto::http::h2::status_t awh::proto::http::Parser_HTTP2::dispatch(const h2
 			if((header.flags & h2::flag::ACK) == 0)
 				// Отвечаем фреймом PING с флагом ACK
 				h2::frame::serialize::ping(this->_buffer.output, opaque, true);
+			// Если установлена функция уведомления о полученном PING
+			if(this->_callbacks.ping != nullptr)
+				// Уведомляем о полученном фрейме: запрос пира либо подтверждение нашего
+				this->_callbacks.ping(opaque, (header.flags & h2::flag::ACK) != 0);
 			// Обработка фрейма завершена
 			return h2::status_t::OK;
 		}
@@ -3839,13 +3845,13 @@ void awh::proto::http::Parser_HTTP2::fireLimit(const uint64_t id, const uint64_t
 		 */
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
-			awh::log::debug("%s", __PRETTY_FUNCTION__, {id, received, limit}, awh::log::flag_t::CRITICAL, error.what());
+			log::debug("%s", __PRETTY_FUNCTION__, {id, received, limit}, log::flag_t::CRITICAL, error.what());
 		/**
 		 * Если режим отладки не включён
 		 */
 		#else
 			// Записываем ошибку в лог
-			awh::log::print("%s", awh::log::flag_t::CRITICAL, error.what());
+			log::print("%s", log::flag_t::CRITICAL, error.what());
 		#endif
 	}
 }
@@ -4911,7 +4917,7 @@ unique_ptr <awh::proto::http::provider_t> awh::proto::http::Parser_HTTP2::buildP
 				// Если получен псевдо-заголовок [:method] (имена уже провалидированы, сравнение строгое)
 				if(field.name == header::METHOD){
 					// Выполняем классификацию метода запроса по его имени
-					provider->method = awh::proto::http::classifyMethod(field.value);
+					provider->method = proto::http::classifyMethod(field.value);
 					// Если метод запроса синтаксически корректен, но не распознан
 					if(provider->method == method_t::NONE){
 						// Помечаем метод запроса как нераспознанный
@@ -5921,6 +5927,22 @@ void awh::proto::http::Parser_HTTP2::sendWindowUpdate(const uint32_t sid, const 
 	this->flush();
 }
 /**
+ * @brief Метод отправки фрейма PING (проверка живости соединения, RFC 9113 §6.7)
+ *
+ * @param opaque непрозрачные данные фрейма (8 октетов)
+ *
+ */
+void awh::proto::http::Parser_HTTP2::sendPing(const uint8_t opaque[8]) noexcept {
+	// Без непрозрачных данных фрейм PING не собрать
+	if(opaque == nullptr)
+		// Выходим из метода
+		return;
+	// Отправляем фрейм PING без флага ACK: подтверждение обязательно придёт от пира
+	h2::frame::serialize::ping(this->_buffer.output, opaque, false);
+	// Передаём исходящие байты сетевому слою
+	this->flush();
+}
+/**
  * @brief Метод передачи части тела потока для отправки (push-модель, bounded buffer)
  *
  * @details Копирует во внутренний буфер потока столько байт, сколько влезает до
@@ -6381,7 +6403,7 @@ void awh::proto::http::Parser_HTTP2::sendHeaders(const uint32_t sid, const heade
 					// Получаем объект провайдера запроса клиента
 					const request_t * request = static_cast <const request_t *> (provider);
 					// Кодируем псевдо-заголовок [:method]
-					this->_encoder.encode(":method", awh::proto::http::methodName(request), block);
+					this->_encoder.encode(":method", proto::http::methodName(request), block);
 					/**
 					 * Расширенный CONNECT (RFC 8441 §4) обязан нести [:scheme] и [:path],
 					 * тогда как классический CONNECT их запрещает (RFC 9113 §8.5)
@@ -6398,7 +6420,7 @@ void awh::proto::http::Parser_HTTP2::sendHeaders(const uint32_t sid, const heade
 					 * Целью классического CONNECT служит [host:port] - разделителя схемы
 					 * там нет, и разбор её не трогает
 					 */
-					const bool absolute = awh::proto::http::splitTarget(request->uri, uriScheme, uriAuthority, uriPath);
+					const bool absolute = proto::http::splitTarget(request->uri, uriScheme, uriAuthority, uriPath);
 					// Если псевдо-заголовки схемы и пути допустимы для этого запроса
 					if((request->method != method_t::CONNECT) || extended)
 						/**
@@ -6430,7 +6452,7 @@ void awh::proto::http::Parser_HTTP2::sendHeaders(const uint32_t sid, const heade
 						// Буфер под путь цели запроса, требующий дополнения
 						string target = "";
 						// Кодируем псевдо-заголовок [:path] (пустой путь запрещён - подставляем "/")
-						this->_encoder.encode(":path", awh::proto::http::targetPath((absolute ? uriPath : string_view(request->uri)), target), block);
+						this->_encoder.encode(":path", proto::http::targetPath((absolute ? uriPath : string_view(request->uri)), target), block);
 					}
 					// Если запрос поднимает туннель расширенным методом CONNECT
 					if(extended)
@@ -6847,6 +6869,16 @@ void awh::proto::http::Parser_HTTP2::on(origin_callback_t callback) noexcept {
 	this->_callbacks.origin = ::move(callback);
 }
 /**
+ * @brief Метод установки функции обратного вызова для обработки полученного фрейма PING
+ *
+ * @param callback функция обратного вызова для обработки полученного фрейма PING
+ *
+ */
+void awh::proto::http::Parser_HTTP2::on(ping_callback_t callback) noexcept {
+	// Устанавливаем функцию обратного вызова
+	this->_callbacks.ping = ::move(callback);
+}
+/**
  * @brief Метод установки функции обратного вызова для обработки заголовков или трейлеров потока
  *
  * @param callback функция обратного вызова для обработки заголовков или трейлеров потока
@@ -6913,4 +6945,4 @@ awh::proto::http::Parser_HTTP2::Parser_HTTP2(const direct_t direct) noexcept :
  * @brief Деструктор
  *
  */
-awh::proto::http::Parser_HTTP2::~Parser_HTTP2() noexcept {}
+awh::proto::http::Parser_HTTP2::~Parser_HTTP2() noexcept = default;

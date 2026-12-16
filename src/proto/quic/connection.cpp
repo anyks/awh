@@ -57,10 +57,16 @@ using namespace std;
  */
 namespace {
 	/**
+	 * Используем пространство имён AWH
+	 */
+	using namespace awh;
+
+	/**
 	 * @brief Длина генерируемых идентификаторов соединения (RFC 9000 §7.2 требует не менее 8 для DCID клиента)
 	 *
 	 */
-	static constexpr size_t CID_SIZE = awh::proto::quic::Connection::LOCAL_CID_SIZE;
+	static constexpr size_t CID_SIZE = proto::quic::Connection::LOCAL_CID_SIZE;
+
 	/**
 	 * @brief Битовые флаги состояния соединения, упакованные в поле _core.flags
 	 *
@@ -397,7 +403,7 @@ namespace {
 	 *          идентификатор соединения предельной длины и токен сброса
 	 *
 	 */
-	static constexpr size_t NEW_CID_OVERHEAD = (1 + 8 + 8 + 1 + awh::proto::quic::MAX_CID_SIZE + awh::proto::quic::RESET_TOKEN_SIZE);
+	static constexpr size_t NEW_CID_OVERHEAD = (1 + 8 + 8 + 1 + proto::quic::MAX_CID_SIZE + proto::quic::RESET_TOKEN_SIZE);
 	/**
 	 * @brief Функция генерации случайного идентификатора соединения
 	 *
@@ -405,7 +411,7 @@ namespace {
 	 * @return    результат генерации (false - ошибка генератора случайных чисел)
 	 *
 	 */
-	static bool makeCid(awh::proto::quic::cid_t & cid) noexcept {
+	static bool makeCid(proto::quic::cid_t & cid) noexcept {
 		// Устанавливаем длину идентификатора соединения
 		cid.size = CID_SIZE;
 		// Выполняем генерацию случайных данных идентификатора
@@ -563,7 +569,8 @@ awh::proto::quic::Connection::Chunk::Chunk() noexcept : sid(0), offset(0), size(
  */
 awh::proto::quic::Connection::Sent::Sent() noexcept :
  pn(0), time(0), size(0), handshakeDone(false), early(false),
- ecn(false), pmtu(false), stale(false) {}
+ ecn(false), pmtu(false), stale(false),
+ ping(false), pingToken(0) {}
 
 /**
  * @brief Конструктор идентификатора соединения удалённого эндпоинта
@@ -1003,8 +1010,8 @@ void awh::proto::quic::Connection::fail(const error_t error) noexcept {
 		 */
 		const string_view name = errorName(error);
 		// Записываем ошибку в лог
-		awh::log::print(
-			"QUIC connection closed by transport error: %s (0x%llx)", awh::log::flag_t::CRITICAL,
+		log::print(
+			"QUIC connection closed by transport error: %s (0x%llx)", log::flag_t::CRITICAL,
 			string(name).c_str(), static_cast <unsigned long long> (error)
 		);
 		// Устанавливаем код ошибки транспорта соединения
@@ -1038,6 +1045,10 @@ void awh::proto::quic::Connection::discard(const level_t level) noexcept {
 		this->_congestion.inflight -= ::min(this->_congestion.inflight, static_cast <uint64_t> (packet.size));
 	// Очищаем список отправленных пакетов
 	item.sent.clear();
+	// При отбрасывании уровня приложения сбрасываем и очередь исходящих PING
+	if(level == level_t::APPLICATION)
+		// Очищаем очередь токенов PING
+		this->_pingTokens.clear();
 	// Очищаем очередь ретрансмиссии CRYPTO-данных
 	item.rtxQueue.clear();
 	// Очищаем буфер исходящих CRYPTO-данных
@@ -1455,7 +1466,7 @@ void awh::proto::quic::Connection::restore() noexcept {
 		// Сбрасываем флаг взведённого таймера детекта потерь
 		item.hasLossTime = false;
 	// Записываем в лог сообщение об отказе удалённого узла в ранних данных
-	awh::log::print("QUIC early data rejected by peer, %zu packet(s) requeued", awh::log::flag_t::INFO, count);
+	log::print("QUIC early data rejected by peer, %zu packet(s) requeued", log::flag_t::INFO, count);
 }
 /**
  * @brief Метод проверки пути на поддержку ECN по счётчикам подтверждения (RFC 9000 §13.4.2.1)
@@ -1538,7 +1549,7 @@ bool awh::proto::quic::Connection::validate(const space_t space, const frame::ac
 		// Устанавливаем флаг непройденной проверки пути
 		this->_marking.failed = true;
 		// Записываем в лог сообщение о непройденной проверке пути
-		awh::log::print("QUIC path does not support ECN, outgoing marking disabled", awh::log::flag_t::WARNING);
+		log::print("QUIC path does not support ECN, outgoing marking disabled", log::flag_t::WARNING);
 		// Выводим отрицательный результат - счётчикам перегрузки доверять нельзя
 		return false;
 	}
@@ -1565,7 +1576,7 @@ void awh::proto::quic::Connection::deflate() noexcept {
 	// Обнуляем счётчик детекции чёрной дыры
 	this->_pmtu.blackhole = 0;
 	// Записываем в лог сообщение о понижении размера пути
-	awh::log::print("QUIC path black hole detected, maximum transmission unit lowered to %zu bytes", awh::log::flag_t::WARNING, this->_pmtu.size);
+	log::print("QUIC path black hole detected, maximum transmission unit lowered to %zu bytes", log::flag_t::WARNING, this->_pmtu.size);
 	// Начинаем поиск размера пути заново зондированием (RFC 8899 §5.4)
 	this->discover();
 }
@@ -1639,6 +1650,8 @@ void awh::proto::quic::Connection::detect(const space_t space, const vector <uin
 	uint64_t lostTime = 0;
 	// Флаг наличия потерянных пакетов
 	bool lost = false;
+	// Токены PING приложения, потерянные в этом проходе
+	vector <uint64_t> lostPings;
 	// Флаг учтённой в этом проходе потери полноразмерной датаграммы (детекция чёрной дыры)
 	bool deflated = false;
 	/**
@@ -1694,6 +1707,10 @@ void awh::proto::quic::Connection::detect(const space_t space, const vector <uin
 			}
 			// Ставим содержимое потерянного пакета в очереди отправки
 			this->requeue(space, * i);
+			// Если потерян пакет с PING приложения - запоминаем токен для уведомления
+			if(i->ping)
+				// Собираем токен потерянного PING
+				lostPings.push_back(i->pingToken);
 			/**
 			 * Если потерян пакет прежнего пути: его содержимое переотправляется, но
 			 * событием перегрузки нового пути его потеря не является - потерян он был
@@ -1812,6 +1829,15 @@ void awh::proto::quic::Connection::detect(const space_t space, const vector <uin
 		this->_congestion.inRecovery = false;
 		// Сбрасываем время начала периода восстановления
 		this->_congestion.recovery = 0;
+	}
+	// Уведомляем о потере отправленных PING приложения
+	if(this->_pingCallback != nullptr){
+		/**
+		 * Перебираем токены потерянных PING
+		 */
+		for(const uint64_t token : lostPings)
+			// Передаём токен потерянного PING
+			this->_pingCallback(token, false);
 	}
 }
 /**
@@ -2335,8 +2361,8 @@ void awh::proto::quic::Connection::promote() noexcept {
 		// Выходим из метода - переключение фазы невозможно
 		return;
 	// Записываем в лог сообщение о переключении фазы ключей защиты пакетов
-	awh::log::print(
-		"QUIC key phase switched to %u", awh::log::flag_t::INFO,
+	log::print(
+		"QUIC key phase switched to %u", log::flag_t::INFO,
 		static_cast <uint32_t> (!this->_crypto.phase.current)
 	);
 	// Сохраняем текущие ключи чтения для отставших пакетов предыдущей фазы
@@ -2393,7 +2419,7 @@ void awh::proto::quic::Connection::acked(const sent_t & packet) noexcept {
 		// Поднимаем подтверждённый размер исходящей датаграммы до размера зонда
 		this->_pmtu.size = packet.size;
 		// Записываем в лог сообщение о подтверждённом размере пути
-		awh::log::print("QUIC path maximum transmission unit raised to %zu bytes", awh::log::flag_t::INFO, this->_pmtu.size);
+		log::print("QUIC path maximum transmission unit raised to %zu bytes", log::flag_t::INFO, this->_pmtu.size);
 		// Продвигаем поиск размера пути
 		this->discover();
 	}
@@ -3323,6 +3349,8 @@ awh::proto::quic::status_t awh::proto::quic::Connection::frames(const level_t le
 					size_t index = frame.ranges.size();
 					// Позиция записи неподтверждённых пакетов в списке отправленных
 					auto position = item.sent.begin();
+					// Токены PING приложения, подтверждённые текущим фреймом ACK
+					vector <uint64_t> pingTokens;
 					/**
 					 * Перебираем список отправленных пакетов
 					 */
@@ -3379,6 +3407,10 @@ awh::proto::quic::status_t awh::proto::quic::Connection::frames(const level_t le
 						}
 						// Учитываем подтверждённый пакет в congestion control (RFC 9002 §7.3.1)
 						this->acked(* i);
+						// Если подтверждён пакет с PING приложения - запоминаем токен для уведомления
+						if(i->ping)
+							// Собираем токен подтверждённого PING
+							pingTokens.push_back(i->pingToken);
 						/**
 						 * Продвигаем подтверждённый префикс буферов отправки потоков:
 						 * подтверждённые данные удерживались для ретрансмиссии по ссылке
@@ -3392,6 +3424,15 @@ awh::proto::quic::status_t awh::proto::quic::Connection::frames(const level_t le
 					}
 					// Удаляем подтверждённые пакеты из списка отправленных
 					item.sent.erase(position, item.sent.end());
+					// Уведомляем о подтверждении отправленных PING приложения
+					if(this->_pingCallback != nullptr){
+						/**
+						 * Перебираем подтверждённые токены PING
+						 */
+						for(const uint64_t token : pingTokens)
+							// Передаём токен подтверждённого PING
+							this->_pingCallback(token, true);
+					}
 					// Если впервые подтверждены отправленные пакеты
 					if(acked){
 						// Сбрасываем счётчик срабатываний таймера PTO (RFC 9002 §6.2.1)
@@ -4824,6 +4865,19 @@ bool awh::proto::quic::Connection::payload(const level_t level, const size_t bud
 				this->dequeue(sid);
 		}
 	}
+	// Если есть исходящий PING приложения и бюджета хватает на его фрейм
+	if((level == level_t::APPLICATION) && !this->_pingTokens.empty() && (budget > (output.size() + CONTROL_OVERHEAD))){
+		// Собираем фрейм PING в полезную нагрузку пакета
+		frame::serialize::ping(output);
+		// Устанавливаем флаг наличия ack-eliciting фреймов
+		elicit = true;
+		// Запоминаем флаг PING в учётной записи пакета
+		meta.ping = true;
+		// Запоминаем токен PING в учётной записи пакета
+		meta.pingToken = this->_pingTokens.front();
+		// Снимаем токен с очереди отправки
+		this->_pingTokens.pop_front();
+	}
 	// Если требуется отправка зондирующего фрейма PING (RFC 9002 §6.2.4)
 	if(item.pingQueued && (budget > (output.size() + CONTROL_OVERHEAD))){
 		// Выполняем сборку фрейма PING
@@ -5914,8 +5968,8 @@ awh::proto::quic::status_t awh::proto::quic::Connection::read(const uint8_t * da
 			// Запоминаем адрес нового пути соединения
 			this->_path.address = this->_core.address;
 			// Записываем в лог сообщение о миграции соединения на новый путь
-			awh::log::print(
-				"QUIC connection migrated to a new path: %s", awh::log::flag_t::INFO,
+			log::print(
+				"QUIC connection migrated to a new path: %s", log::flag_t::INFO,
 				this->_path.address.c_str()
 			);
 			// Выполняем сброс состояния пути соединения со сменой адреса удалённого эндпоинта
@@ -5992,7 +6046,7 @@ awh::proto::quic::status_t awh::proto::quic::Connection::read(const uint8_t * da
 						// Устанавливаем флаг необходимости отправки фрейма NEW_TOKEN
 						this->_token.queued = true;
 					// Записываем предупреждение в лог - будущие соединения пройдут через пакет Retry
-					else awh::log::print("QUIC address validation token is not issued", awh::log::flag_t::WARNING);
+					else log::print("QUIC address validation token is not issued", log::flag_t::WARNING);
 				}
 				// Устанавливаем флаг подтверждения хендшейка (RFC 9001 §4.1.2)
 				this->_core.flags |= flags::CONFIRMED;
@@ -6018,7 +6072,7 @@ awh::proto::quic::status_t awh::proto::quic::Connection::read(const uint8_t * da
 		 */
 		this->_core.state = state_t::DRAINING;
 		// Записываем в лог сообщение о приёме сброса без сохранения состояния
-		awh::log::print("QUIC connection terminated by stateless reset", awh::log::flag_t::WARNING);
+		log::print("QUIC connection terminated by stateless reset", log::flag_t::WARNING);
 		// Выводим положительный результат
 		return status_t::OK;
 	}
@@ -7072,7 +7126,7 @@ void awh::proto::quic::Connection::abandon(const bool revert) noexcept {
 		// Сбрасываем флаг выполняемой проверки предпочтительного адреса
 		this->_path.relocating = false;
 		// Записываем в лог сообщение об отмене переезда на предпочтительный адрес
-		awh::log::print("QUIC preferred address is unreachable, connection stays on the current path", awh::log::flag_t::WARNING);
+		log::print("QUIC preferred address is unreachable, connection stays on the current path", log::flag_t::WARNING);
 	/**
 	 * Если проверялась достижимость текущего пути: путь признаётся непригодным,
 	 * но соединение не завершается - непригодность пути его разрывом не является.
@@ -7097,9 +7151,9 @@ void awh::proto::quic::Connection::abandon(const bool revert) noexcept {
 		 */
 		this->_amplify.validated = true;
 		// Записываем в лог сообщение о возврате на последний проверенный адрес
-		awh::log::print(
+		log::print(
 			"QUIC path validation failed, connection reverted to the last validated address: %s",
-			awh::log::flag_t::WARNING, this->_path.address.c_str()
+			log::flag_t::WARNING, this->_path.address.c_str()
 		);
 	/**
 	 * Если возвращаться некуда: путь признаётся непригодным, но соединение не
@@ -7107,7 +7161,7 @@ void awh::proto::quic::Connection::abandon(const bool revert) noexcept {
 	 * эндпоинта остаётся неподтверждённым, поэтому объём отправки на него ограничен
 	 * лимитом анти-амплификации (RFC 9000 §8.2.4/§9.3.1)
 	 */
-	} else awh::log::print("QUIC path validation failed, path is considered unusable", awh::log::flag_t::WARNING);
+	} else log::print("QUIC path validation failed, path is considered unusable", log::flag_t::WARNING);
 }
 /**
  * @brief Метод получения состояния проверки достижимости пути (RFC 9000 §8.2)
@@ -7147,7 +7201,7 @@ bool awh::proto::quic::Connection::migrate() noexcept {
 	 */
 	if(this->_transport.remote.disableActiveMigration){
 		// Записываем в лог сообщение о запрете активной миграции удалённым узлом
-		awh::log::print("QUIC active migration is disabled by peer", awh::log::flag_t::WARNING);
+		log::print("QUIC active migration is disabled by peer", log::flag_t::WARNING);
 		// Выводим отрицательный результат
 		return false;
 	}
@@ -7352,7 +7406,7 @@ void awh::proto::quic::Connection::settle() noexcept {
 	 */
 	this->_path.address.clear();
 	// Записываем в лог сообщение о переезде на предпочтительный адрес
-	awh::log::print("QUIC connection relocated to the server preferred address", awh::log::flag_t::INFO);
+	log::print("QUIC connection relocated to the server preferred address", log::flag_t::INFO);
 }
 /**
  * @brief Метод получения адреса удалённого эндпоинта текущего пути (RFC 9000 §9.3)
@@ -7726,10 +7780,10 @@ void awh::proto::quic::Connection::drop([[maybe_unused]] const char * reason) co
 	 */
 	#if defined(DEBUG_MODE)
 		// Записываем причину отбрасывания пакета в лог
-		awh::log::debug(
+		log::debug(
 			"QUIC packet dropped: %s", __PRETTY_FUNCTION__,
 			{static_cast <uint16_t> (this->_core.endpoint), static_cast <uint16_t> (this->_core.state)},
-			awh::log::flag_t::WARNING, reason
+			log::flag_t::WARNING, reason
 		);
 	#endif
 }
@@ -7841,6 +7895,33 @@ uint64_t awh::proto::quic::Connection::open(const bool unidirectional) noexcept 
 	ret.first->second.txMax = this->txWindow(sid);
 	// Выводим идентификатор нового потока
 	return sid;
+}
+/**
+ * @brief Метод отправки PING приложения (проверка живости, RFC 9000 §19.2)
+ *
+ * @param token токен для сопоставления с ответом
+ * @return      признак постановки PING к отправке
+ *
+ */
+bool awh::proto::quic::Connection::ping(const uint64_t token) noexcept {
+	// Проверка живости применима только к установленному соединению
+	if(this->_core.state != state_t::CONNECTED)
+		// Выводим отказ - соединение ещё не установлено либо уже закрывается
+		return false;
+	// Ставим токен в очередь на отправку в ближайшем пакете уровня приложения
+	this->_pingTokens.push_back(token);
+	// Выводим признак постановки PING в очередь
+	return true;
+}
+/**
+ * @brief Метод установки функции обратного вызова о подтверждении или потере PING приложения
+ *
+ * @param callback функция обратного вызова о подтверждении или потере PING приложения
+ *
+ */
+void awh::proto::quic::Connection::on(ping_callback_t callback) noexcept {
+	// Устанавливаем функцию обратного вызова
+	this->_pingCallback = ::move(callback);
 }
 /**
  * @brief Метод постановки данных потока в очередь отправки (RFC 9000 §2.2)
@@ -8301,4 +8382,4 @@ const awh::proto::quic::handshake_t & awh::proto::quic::Connection::handshake() 
  *
  */
 awh::proto::quic::Connection::Connection(const endpoint_t endpoint, const tls::coder::id_t ctx) noexcept :
- _core(endpoint), _amplify(endpoint), _ctx(ctx), _persisted(false), _crypto(endpoint, ctx) {}
+ _core(endpoint), _amplify(endpoint), _ctx(ctx), _persisted(false), _pingCallback(nullptr), _crypto(endpoint, ctx) {}

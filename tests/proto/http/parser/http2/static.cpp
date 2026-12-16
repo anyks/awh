@@ -1013,6 +1013,45 @@ TEST_F(ParserHttp2Fixture, SimpleExchangeTest){
 }
 
 /**
+ * @brief Метод проверки отправки PING и уведомлений о входящем PING/подтверждении
+ *
+ */
+TEST_F(ParserHttp2Fixture, PingExchangeTest){
+	// Создаём объект парсера сервера
+	auto server = this->make(direct_t::REQUEST);
+	// Создаём объект парсера клиента
+	auto client = this->make(direct_t::RESPONSE);
+	// Создаём объекты сборщиков событий парсеров
+	events_t serverEvents, clientEvents;
+	// Подписываем сборщики событий на функции обратного вызова парсеров
+	this->attach(* server, serverEvents);
+	this->attach(* client, clientEvents);
+	// Соединяем парсеры каналами записи
+	this->connect(* client, * server);
+	// Устанавливаем соединение парсеров: преамбула и обмен SETTINGS
+	this->handshake(* client, * server);
+	// Формируем непрозрачные данные исходящего PING клиента
+	const uint8_t opaque[8] = {0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08};
+	// Отправляем PING от клиента серверу
+	client->sendPing(opaque);
+	// Проверяем что сервер получил запрос проверки живости
+	ASSERT_EQ(serverEvents.pings.size(), 1u);
+	// Проверяем признак запроса (не подтверждение)
+	ASSERT_FALSE(serverEvents.pings.front().second);
+	// Проверяем что непрозрачные данные доставлены без изменений
+	ASSERT_EQ(serverEvents.pings.front().first, std::string(reinterpret_cast <const char *> (opaque), sizeof(opaque)));
+	// Проверяем что клиент получил подтверждение своего PING
+	ASSERT_EQ(clientEvents.pings.size(), 1u);
+	// Проверяем признак подтверждения
+	ASSERT_TRUE(clientEvents.pings.front().second);
+	// Проверяем что непрозрачные данные подтверждения совпадают
+	ASSERT_EQ(clientEvents.pings.front().first, std::string(reinterpret_cast <const char *> (opaque), sizeof(opaque)));
+	// Проверяем отсутствие ошибок уровня соединения у обеих сторон
+	ASSERT_FALSE(clientEvents.errorFired);
+	ASSERT_FALSE(serverEvents.errorFired);
+}
+
+/**
  * @brief Метод проверки отправки заголовков из контейнера headers_t (zero-copy)
  *
  */
