@@ -394,6 +394,40 @@ namespace awh {
 				 * \~
 				 */
 				void stream(const event::id_t eid, const uint64_t sid, const string & data, const bool fin) noexcept;
+			/**
+			 * Приём сообщений SCTP собирается лишь на системах с нативным SCTP
+			 */
+			#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun) || defined(DOXYGEN)
+			private:
+				/**
+				 * \~russian
+				 * @brief Метод обработки принятого сообщения SCTP
+				 *
+				 * @details Сообщение ассоциации SOCK_SEQPACKET разбирает базовый клиент потоком
+				 *          приложения, а на SCTP SOCK_STREAM данные ведёт обработчик чтения,
+				 *          поэтому дублирующий отклик сообщения не обрабатывается.
+				 *
+				 * @param eid  идентификатор клиента
+				 * @param data данные принятого сообщения
+				 * @param size размер данных принятого сообщения
+				 * @param info метаданные принятого сообщения SCTP
+				 *
+				 * \~english
+				 * @brief Method processing a received SCTP message
+				 *
+				 * @details The SOCK_SEQPACKET association message is parsed by the base client as an
+				 *          application stream, while on SCTP SOCK_STREAM the read handler drives the data,
+				 *          so the duplicate message response is not processed.
+				 *
+				 * @param eid  client identifier
+				 * @param data received message data
+				 * @param size received message data size
+				 * @param info metadata of the received SCTP message
+				 *
+				 * \~
+				 */
+				void message(const event::id_t eid, const uint8_t * data, const size_t size, const net::sctp::rinfo_t & info) noexcept;
+			#endif
 			private:
 				/**
 				 * \~russian

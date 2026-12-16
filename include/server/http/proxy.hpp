@@ -1921,6 +1921,42 @@ namespace awh {
 				 * \~
 				 */
 				void resolve(const unit::dns_t::id_t id, const event::family_t family, const string & domain, const net::addr_t * addr) noexcept;
+			/**
+			 * Приём сообщений SCTP собирается лишь на системах с нативным SCTP
+			 */
+			#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun) || defined(DOXYGEN)
+			private:
+				/**
+				 * \~russian
+				 * @brief Метод обработки принятого сообщения SCTP от клиента
+				 *
+				 * @details Сообщение ассоциации SOCK_SEQPACKET разбирает базовый сервер потоком
+				 *          приложения, а на SCTP SOCK_STREAM данные ведёт обработчик чтения,
+				 *          поэтому дублирующий отклик сообщения не обрабатывается.
+				 *
+				 * @param cid  идентификатор клиента
+				 * @param data данные принятого сообщения
+				 * @param size размер данных принятого сообщения
+				 * @param info метаданные принятого сообщения SCTP
+				 * @param ctx  промежуточный контекст для передачи в функцию обратного вызова
+				 *
+				 * \~english
+				 * @brief Method processing a received SCTP message from a client
+				 *
+				 * @details The SOCK_SEQPACKET association message is parsed by the base server as an
+				 *          application stream, while on SCTP SOCK_STREAM the read handler drives the data,
+				 *          so the duplicate message response is not processed.
+				 *
+				 * @param cid  client identifier
+				 * @param data received message data
+				 * @param size received message data size
+				 * @param info metadata of the received SCTP message
+				 * @param ctx  intermediate context for passing into the callback function
+				 *
+				 * \~
+				 */
+				void message(const event::id_t cid, const uint8_t * data, const size_t size, const net::sctp::rinfo_t & info, void * ctx) noexcept;
+			#endif
 			private:
 				/**
 				 * \~russian

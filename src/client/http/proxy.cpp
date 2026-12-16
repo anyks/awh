@@ -866,6 +866,26 @@ void awh::client::HttpProxy::stream(const event::id_t, const uint64_t sid, const
 	this->_front->parse(sid, data.data(), data.size(), fin);
 }
 /**
+ * Приём сообщений SCTP собирается лишь на системах с нативным SCTP
+ */
+#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+	/**
+	 * @brief Метод обработки принятого сообщения SCTP
+	 *
+	 * @param eid  идентификатор клиента
+	 * @param data данные принятого сообщения
+	 * @param size размер данных принятого сообщения
+	 * @param info метаданные принятого сообщения SCTP
+	 *
+	 */
+	void awh::client::HttpProxy::message(const event::id_t eid, const uint8_t * data, const size_t size, const net::sctp::rinfo_t & info) noexcept {
+		// Если транспорт SCTP SOCK_SEQPACKET — сообщение обрабатывает базовый клиент потоком приложения
+		if((this->_unit != nullptr) && (this->_unit->client.protocol(eid) == event::protocol_t::SCTP) && (this->_unit->client.type(eid) == event::type_t::SEQPACKET))
+			// Передаём сообщение базовому клиенту
+			client_t::message(eid, data, size, info);
+	}
+#endif
+/**
  * @brief Метод разрешения доменного имени прокси-сервера в сетевой адрес
  *
  * @param id     идентификатор DNS-запроса

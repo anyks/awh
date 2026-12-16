@@ -3264,6 +3264,27 @@ void awh::server::HttpProxy::resolve(const unit::dns_t::id_t id, const event::fa
 	}
 }
 /**
+ * Приём сообщений SCTP собирается лишь на системах с нативным SCTP
+ */
+#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+	/**
+	 * @brief Метод обработки принятого сообщения SCTP от клиента
+	 *
+	 * @param cid  идентификатор клиента
+	 * @param data данные принятого сообщения
+	 * @param size размер данных принятого сообщения
+	 * @param info метаданные принятого сообщения SCTP
+	 * @param ctx  промежуточный контекст для передачи в функцию обратного вызова
+	 *
+	 */
+	void awh::server::HttpProxy::message(const event::id_t cid, const uint8_t * data, const size_t size, const net::sctp::rinfo_t & info, void * ctx) noexcept {
+		// Если транспорт SCTP SOCK_SEQPACKET — сообщение обрабатывает базовый сервер потоком приложения
+		if((this->_unit != nullptr) && (this->_unit->server.protocol(cid) == event::protocol_t::SCTP) && (this->_unit->server.type(cid) == event::type_t::SEQPACKET))
+			// Передаём сообщение базовому серверу
+			server_t::message(cid, data, size, info, ctx);
+	}
+#endif
+/**
  * @brief Метод выдачи данных туннеля клиенту
  *
  * @param eid       идентификатор пира
