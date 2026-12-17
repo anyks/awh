@@ -73,6 +73,19 @@ bool awh::client::Web::Http2::sourceImpl(state_t & state) noexcept {
 			if((current != nullptr) && current->hasSource && current->source)
 				// Выдаём данные тела из вытягивающего источника
 				return current->source(buffer, cap, eof);
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("Request body source is not available for request ID=%llu", __PRETTY_FUNCTION__, {state.rid}, log::flag_t::WARNING, static_cast <unsigned long long> (rid));
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем ошибку в лог
+				log::print("Request body source is not available for request ID=%llu", log::flag_t::WARNING, static_cast <unsigned long long> (rid));
+			#endif
 			// Выводим отказ вытягивания
 			return -1;
 		});
@@ -81,7 +94,20 @@ bool awh::client::Web::Http2::sourceImpl(state_t & state) noexcept {
 	/**
 	 * Если возникает ошибка
 	 */
-	} catch(const exception &) {
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Failed to assign request body source for request ID=%llu: %s", __PRETTY_FUNCTION__, {state.rid}, log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid), error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Failed to assign request body source for request ID=%llu: %s", log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid), error.what());
+		#endif
 		// Выводим отказ назначения
 		return false;
 	}
@@ -105,6 +131,24 @@ bool awh::client::Web::Http2::sendHeadersImpl(state_t & state, const bool endStr
 		if(!state.streamBound){
 			// Выделяем идентификатор потока запроса
 			const uint64_t sid = static_cast <uint64_t> (this->_parser.nextStreamId());
+			// Если идентификатор потока не выделен - сообщаем об ошибке
+			if(sid == 0){
+				/**
+				 * Если включён режим отладки
+				 */
+				#if defined(DEBUG_MODE)
+					// Записываем ошибку в лог
+					log::debug("Failed to allocate HTTP/2 stream for request ID=%llu", __PRETTY_FUNCTION__, {state.rid, endStream}, log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid));
+				/**
+				 * Если режим отладки не включён
+				 */
+				#else
+					// Записываем ошибку в лог
+					log::print("Failed to allocate HTTP/2 stream for request ID=%llu", log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid));
+				#endif
+				// Выводим отказ отправки
+				return false;
+			}
 			// Запоминаем идентификатор транспортного потока
 			state.stream = sid;
 			// Помечаем привязку к транспортному потоку выполненной
@@ -128,7 +172,20 @@ bool awh::client::Web::Http2::sendHeadersImpl(state_t & state, const bool endStr
 	/**
 	 * Если возникает ошибка
 	 */
-	} catch(const exception &) {
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Failed to send request headers of request ID=%llu: %s", __PRETTY_FUNCTION__, {state.rid, endStream}, log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid), error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Failed to send request headers of request ID=%llu: %s", log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid), error.what());
+		#endif
 		// Выводим отказ отправки
 		return false;
 	}
@@ -153,7 +210,20 @@ bool awh::client::Web::Http2::sendTrailersImpl(state_t & state, const proto::htt
 	/**
 	 * Если возникает ошибка
 	 */
-	} catch(const exception &) {
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Failed to send request trailers of request ID=%llu: %s", __PRETTY_FUNCTION__, {state.rid}, log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid), error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Failed to send request trailers of request ID=%llu: %s", log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid), error.what());
+		#endif
 		// Выводим отказ отправки
 		return false;
 	}
@@ -178,7 +248,20 @@ size_t awh::client::Web::Http2::sendDataImpl(state_t & state, const void * buffe
 	/**
 	 * Если возникает ошибка
 	 */
-	} catch(const exception &) {
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Failed to send request body of request ID=%llu: %s", __PRETTY_FUNCTION__, {state.rid, buffer, size, endStream}, log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid), error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Failed to send request body of request ID=%llu: %s", log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid), error.what());
+		#endif
 		// Выводим отказ отправки
 		return 0;
 	}
@@ -201,10 +284,33 @@ bool awh::client::Web::Http2::start() noexcept {
 	/**
 	 * Если возникает ошибка
 	 */
-	} catch(const exception &) {
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Failed to start HTTP/2 exchange: %s", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Failed to start HTTP/2 exchange: %s", log::flag_t::CRITICAL, error.what());
+		#endif
 		// Выводим отказ начала обмена
 		return false;
 	}
+}
+/**
+ * @brief Метод подготовки фронта HTTP/2 к работе поверх нового соединения
+ *
+ */
+void awh::client::Web::Http2::reconnect() noexcept {
+	// Сбрасываем транспортное состояние базового фронта
+	front_t::reconnect();
+	// Сбрасываем состояние соединения HTTP/2, сохраняя настройки и коллбэки
+	this->_parser.reset();
 }
 /**
  * @brief Метод отправки PING
@@ -229,7 +335,20 @@ bool awh::client::Web::Http2::ping(const uint64_t token) noexcept {
 	/**
 	 * Если возникает ошибка
 	 */
-	} catch(const exception &) {
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Failed to send PING frame: %s", __PRETTY_FUNCTION__, {token}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Failed to send PING frame: %s", log::flag_t::CRITICAL, error.what());
+		#endif
 		// Выводим отказ отправки
 		return false;
 	}
@@ -312,17 +431,17 @@ awh::client::Web::Http2::Http2(web_t & client) noexcept :
 		return this->data(this->route(sid), buffer, size, endStream);
 	}));
 	// Подписываем парсер на провайдер ответа потока
-	this->_parser.on(proto::http::parser_http2_t::provider_callback_t([this](const uint32_t sid, const awh::proto::http::provider_t * provider, const bool endStream) noexcept -> bool {
+	this->_parser.on(proto::http::parser_http2_t::provider_callback_t([this](const uint32_t sid, const proto::http::provider_t * provider, const bool endStream) noexcept -> bool {
 		// Обрабатываем провайдер ответа сервера
 		return this->provider(this->route(sid), provider, endStream);
 	}));
 	// Подписываем парсер на заголовки и трейлеры потока
-	this->_parser.on(proto::http::parser_http2_t::header_callback_t([this](const uint32_t sid, const string_view name, const string_view value, const awh::proto::http::parser_t::part_t part) noexcept -> bool {
+	this->_parser.on(proto::http::parser_http2_t::header_callback_t([this](const uint32_t sid, const string_view name, const string_view value, const proto::http::parser_t::part_t part) noexcept -> bool {
 		// Обрабатываем заголовок или трейлер ответа сервера
 		return this->header(this->route(sid), name, value, part);
 	}));
 	// Подписываем парсер на фазы разбора сообщения
-	this->_parser.on(proto::http::parser_http2_t::phase_callback_t([this](const uint32_t sid, const awh::proto::http::parser_t::phase_t phase, const awh::proto::http::parser_t::part_t part) noexcept -> bool {
+	this->_parser.on(proto::http::parser_http2_t::phase_callback_t([this](const uint32_t sid, const proto::http::parser_t::phase_t phase, const proto::http::parser_t::part_t part) noexcept -> bool {
 		// Обрабатываем фазу разбора ответа сервера
 		return this->phase(this->route(sid), phase, part);
 	}));
@@ -338,6 +457,25 @@ awh::client::Web::Http2::Http2(web_t & client) noexcept :
 		if(this->_client._callback.is(event))
 			// Уведомляем потребителя о фрейме PING или PONG
 			this->_client._callback.call <void (const uint64_t)> (event, token);
+	}));
+	// Подписываем парсер на закрытие потока
+	this->_parser.on(proto::http::parser_http2_t::close_callback_t([](const uint32_t sid, const proto::http::parser_http2_t::error_t error) noexcept {
+		// Если поток закрыт с ошибкой - сообщаем об ошибке
+		if(error != proto::http::parser_http2_t::error_t::NO_ERROR){
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("HTTP/2 stream %u closed with error %u", __PRETTY_FUNCTION__, {sid, static_cast <uint16_t> (error)}, log::flag_t::WARNING, sid, static_cast <uint32_t> (error));
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем предупреждение в лог
+				log::print("HTTP/2 stream %u closed with error %u", log::flag_t::WARNING, sid, static_cast <uint32_t> (error));
+			#endif
+		}
 	}));
 }
 /**

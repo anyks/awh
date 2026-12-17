@@ -1416,6 +1416,7 @@ namespace awh {
 			 * \~
 			 */
 			virtual bool setTarget(const net::addr_t * target) noexcept;
+		public:
 			/**
 			 * \~russian
 			 * @brief Метод получения адреса хоста целевой машины
@@ -1432,6 +1433,35 @@ namespace awh {
 			 * \~
 			 */
 			virtual bool getTarget(unique_ptr <net::addr_t> & target) const noexcept;
+		public:
+			/**
+			 * \~russian
+			 * @brief Метод смены цели активного клиента с переподключением
+			 *
+			 * @details Меняет адрес и порт удалённого узла у уже запущенного клиента и
+			 *          переподключает его к новой цели, сохраняя событие и состояние запроса.
+			 *          В отличие от `setTarget` не требует остановленного клиента: это
+			 *          управляемое переподключение для следования редиректу на другой origin.
+			 *
+			 * @param target адрес хоста новой целевой машины
+			 * @param port   порт нового удалённого узла
+			 * @return       результат выполнения переподключения
+			 *
+			 * \~english
+			 * @brief Method of retargeting an active client with reconnection
+			 *
+			 * @details Changes the address and port of the remote node on an already launched
+			 *          client and reconnects it to the new target, preserving the event and the
+			 *          request state. Unlike `setTarget` it does not require a stopped client:
+			 *          it is a controlled reconnection for following a cross-origin redirect.
+			 *
+			 * @param target host address of the new target machine
+			 * @param port   port of the new remote node
+			 * @return       result of performing the reconnection
+			 *
+			 * \~
+			 */
+			virtual bool retarget(string_view target, const uint16_t port) noexcept;
 		public:
 			/**
 			 * \~russian

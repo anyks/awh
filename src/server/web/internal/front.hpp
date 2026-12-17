@@ -26,8 +26,9 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include "../../../../include/server/web.hpp"
 #include "../../../../include/net/uri.hpp"
+#include "../../../../include/server/web.hpp"
+#include "../../../../include/compressor/stream.hpp"
 #include "../../../../include/proto/http/parser/http1/http.hpp"
 #include "../../../../include/proto/http/parser/http2/http.hpp"
 #include "../../../../include/proto/http/parser/http3/http.hpp"
@@ -66,6 +67,10 @@ namespace awh {
 					bool flushing;
 					// Признак отказа авторизации запроса
 					bool rejected;
+					// Признак активного потокового декодирования тела запроса
+					bool decoding;
+					// Признак активного потокового кодирования тела ответа
+					bool encoding;
 					// Признак передачи конца тела в коллбэк
 					bool bodyEnded;
 					// Признак завершения запроса
@@ -78,6 +83,10 @@ namespace awh {
 					bool headersDone;
 					// Признак полученных трейлеров запроса
 					bool trailersDone;
+					// Признак отказа потокового декодирования тела запроса
+					bool decodeFailed;
+					// Признак отложенной отправки трейлеров ответа
+					bool trailersPending;
 					// Идентификатор потока запроса
 					uint64_t sid;
 					// Смещение уже принятой части очереди тела ответа
@@ -86,10 +95,14 @@ namespace awh {
 					uri_t uri;
 					// Источник тела ответа для вытягивающей отправки
 					web_t::body_source_t source;
+					// Потоковый кодировщик тела ответа
+					compressor::stream_t encoder;
 					// Трейлеры запроса
 					proto::http::headers_t trailers;
 					// Заголовки запроса с провайдером
 					proto::http::headers_t requestHeaders;
+					// Трейлеры ответа, ожидающие опустошения очереди тела
+					proto::http::headers_t pendingTrailers;
 					// Собранное декодированное тело запроса
 					vector <uint8_t> body;
 					// Проводный буфер потока HTTP/3, не принятый транспортом QUIC
@@ -98,6 +111,8 @@ namespace awh {
 					vector <uint8_t> rawBody;
 					// Очередь октетов тела ответа, не принятых парсером
 					vector <uint8_t> pending;
+					// Потоковые декодеры слоёв кодирования тела запроса
+					vector <compressor::stream_t> decoders;
 					// Провайдер запроса клиента
 					unique_ptr <proto::http::request_t> request;
 					/**
@@ -161,6 +176,41 @@ namespace awh {
 				 *
 				 */
 				bool flushData(state_t & state) noexcept;
+				/**
+				 * @brief Метод запуска потокового декодирования тела запроса
+				 *
+				 * @param state состояние запроса
+				 * @return      признак включения потокового декодирования
+				 *
+				 */
+				bool startDecoders(state_t & state) noexcept;
+				/**
+				 * @brief Метод завершения потокового декодирования тела запроса
+				 *
+				 * @param state состояние запроса
+				 * @return      признак успешного завершения декодирования
+				 *
+				 */
+				bool finishDecoders(state_t & state) noexcept;
+				/**
+				 * @brief Метод запуска потокового кодирования тела ответа
+				 *
+				 * @param state    состояние запроса
+				 * @param encoding имя выбранного кодирования
+				 * @return         признак включения потокового кодирования
+				 *
+				 */
+				bool startEncoder(state_t & state, string & encoding) noexcept;
+				/**
+				 * @brief Метод подачи октетов тела запроса потоковым декодерам
+				 *
+				 * @param state  состояние запроса
+				 * @param data   буфер октетов тела запроса
+				 * @param size   размер буфера октетов тела запроса
+				 * @return       признак успешного декодирования
+				 *
+				 */
+				bool feedDecoders(state_t & state, const uint8_t * data, const size_t size) noexcept;
 			protected:
 				/**
 				 * @brief Метод проверки HTTP-авторизации запроса
@@ -673,8 +723,6 @@ namespace awh {
 			private:
 				// Следующий идентификатор однонаправленного потока SCTP
 				uint64_t _uni;
-				// Следующий идентификатор двунаправленного потока SCTP
-				uint64_t _bidi;
 			private:
 				// Парсер HTTP/3 запроса клиента
 				proto::http::parser_http3_t _parser;

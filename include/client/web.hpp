@@ -270,6 +270,8 @@ namespace awh {
 			private:
 				// Признак завершённого рукопожатия TLS
 				bool _handshaked;
+				// Признак ожидания переподключения при перенаправлении на другой origin
+				bool _retargeting;
 			private:
 				// Лимит автоматических перенаправлений (ноль отключает)
 				uint8_t _redirects;
@@ -399,6 +401,25 @@ namespace awh {
 			private:
 				/**
 				 * \~russian
+				 * @brief Метод переподключения клиента к новому origin при перенаправлении
+				 *
+				 * @param host адрес хоста нового origin
+				 * @param port порт нового origin
+				 * @return     результат запуска переподключения
+				 *
+				 * \~english
+				 * @brief Method of reconnecting the client to a new origin on redirect
+				 *
+				 * @param host address of the host of the new origin
+				 * @param port port of the new origin
+				 * @return     result of starting the reconnection
+				 *
+				 * \~
+				 */
+				bool retargetOrigin(const string & host, const uint16_t port) noexcept;
+			private:
+				/**
+				 * \~russian
 				 * @brief Метод получения типа сокета транспорта
 				 *
 				 * @return тип сокета транспорта
@@ -466,7 +487,7 @@ namespace awh {
 				 * \~
 				 */
 				size_t transportSend(const uint64_t sid, const void * buffer, const size_t size, const bool fin) noexcept;
-			protected:
+			private:
 				/**
 				 * \~russian
 				 * @brief Метод обработки статуса события
@@ -483,7 +504,7 @@ namespace awh {
 				 * \~
 				 */
 				void status(const uint8_t index, const event::status_t status) noexcept override;
-			protected:
+			private:
 				/**
 				 * \~russian
 				 * @brief Метод обработки подключения
@@ -566,7 +587,7 @@ namespace awh {
 				 * \~
 				 */
 				void error(const event::id_t cid, const event::error_t error, const string & message) noexcept override;
-			protected:
+			private:
 				/**
 				 * \~russian
 				 * @brief Метод обработки получения данных соединения
@@ -627,7 +648,7 @@ namespace awh {
 			 * Приём сообщений SCTP с метаданными собирается лишь на системах с нативным SCTP
 			 */
 			#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun) || defined(DOXYGEN)
-			protected:
+			private:
 				/**
 				 * Открываем базовую перегрузку сообщения, чтобы своя её не прятала
 				 */
@@ -653,7 +674,7 @@ namespace awh {
 				 */
 				void message(const event::id_t cid, const uint8_t * data, const size_t size, const net::sctp::rinfo_t & info) noexcept;
 			#endif
-			protected:
+			private:
 				/**
 				 * \~russian
 				 * @brief Метод обработки состояния TLS
@@ -690,6 +711,15 @@ namespace awh {
 				 * \~
 				 */
 				void processTLS(const tls::coder::id_t id, const tls::coder::event_t event, const uint8_t * buffer, const size_t size) noexcept override;
+			public:
+				/**
+				 * Открываем базовую перегрузку отправки, чтобы своя её не прятала
+				 */
+				using client_t::send;
+				/**
+				 * Открываем базовую перегрузку источника данных, чтобы своя её не прятала
+				 */
+				using client_t::dataSource;
 			public:
 				/**
 				 * \~russian

@@ -45,6 +45,7 @@
  */
 #include "../../../include/server/web.hpp"
 #include "../../../include/client/web.hpp"
+#include "../../../include/compressor/block.hpp"
 #include "../../../include/unit/notifier.hpp"
 #include "../../../include/cryptography/tls/coder.hpp"
 #include "../../../include/proto/quic/params.hpp"
@@ -120,6 +121,26 @@ namespace {
 		std::string ja3;
 		// Снимок профиля отпечатка клиента
 		vector <uint8_t> snapshot;
+		// Разобранный адрес последнего запроса сервера
+		uri_t uri;
+		// Разобранный адрес последнего запроса клиента
+		uri_t clientURI;
+		// Порт сервера прогона
+		uint16_t port;
+		// Признак полученного клиентом события error
+		bool errorSeen;
+		// Код ошибки клиентского фасада
+		uint16_t errorCode;
+		// Результат вызова ping клиентским фасадом
+		bool pingResult;
+		// Количество полевых коллбэков header клиента
+		size_t clientHeaderFields;
+		// Количество полевых коллбэков header сервера
+		size_t serverHeaderFields;
+		// Количество полевых коллбэков trailer клиента
+		size_t clientTrailerFields;
+		// Количество полевых коллбэков trailer сервера
+		size_t serverTrailerFields;
 		/**
 		 * @brief Конструктор
 		 *
@@ -128,7 +149,9 @@ namespace {
 		 answered(false), timedOut(false), code(0), body(), request(), method(proto::http::method_t::NONE), requested(false),
 		 redirected(false), trailersSeen(false), requests(0), finalMethod(proto::http::method_t::NONE), finalPath(), finalBody(),
 		 headersSeen(false), encoding(), trailer(), chunks(0), getters(false), serverGetters(false),
-		 ponged(false), pinged(false), serverPonged(false), fingerprint(false), ja3(), snapshot() {}
+		 ponged(false), pinged(false), serverPonged(false), fingerprint(false), ja3(), snapshot(),
+		 uri(), clientURI(), port(0), errorSeen(false), errorCode(0), pingResult(false),
+		 clientHeaderFields(0), serverHeaderFields(0), clientTrailerFields(0), serverTrailerFields(0) {}
 	} result_t;
 	/**
 	 * @brief Класс интеграционного окружения клиентского и серверного фасадов WEB
@@ -142,18 +165,22 @@ namespace {
 			event::id_t _watchdog;
 			// Серверный фасад WEB
 			std::unique_ptr <server::web_t> _server;
+			// Второй серверный фасад WEB для перенаправления на другой origin QUIC
+			std::unique_ptr <server::web_t> _serverB;
 			// Клиентский фасад WEB
 			std::unique_ptr <client::web_t> _client;
 			// Порт прослушивания сервера
 			uint16_t _port;
 			// Итоги прогона
 			result_t _result;
-			// Признак формирования тела ответа с трейлерами
-			bool _trailers;
-			// Счётчик полученных сервером запросов
-			uint8_t _requests;
 			// Версия протокола HTTP прогона
 			proto::http::version_t _version;
+			// Тип сокета транспорта прогона
+			event::type_t _type;
+			// Протокол транспорта прогона
+			event::protocol_t _protocol;
+			// Метод запроса клиента прогона
+			proto::http::method_t _method;
 			// Тестовое окружение транспортной безопасности QUIC
 			QuicSecurity * _security;
 			// Режим отправки запроса клиентом (0 — фиксированный, 1 — потоковый, 2 — вытягивающий)
@@ -168,18 +195,30 @@ namespace {
 			bool _serverPing;
 			// Признак выполненной отправки PING сервером
 			bool _serverPingSent;
+			// Признак проверки отказа ping клиентом
+			bool _pingUnsupported;
 			// Токен проверки доступности прогона
 			uint64_t _token;
 			// Код перенаправления сервера прогона (ноль отключает)
 			uint16_t _redirectCode;
 			// Признак бесконечного цикла перенаправлений
 			bool _redirectLoop;
+			// Явный адрес перенаправления сервера прогона
+			std::string _redirectLocation;
+			// Порт второго слушателя сервера для перенаправления на другой origin
+			uint16_t _portB;
+			// Признак проверки перенаправления на другой origin
+			bool _crossOrigin;
+			// Признак добавленного второго слушателя
+			bool _listeningB;
 			// Тело запроса и ответа прогона
 			std::string _payload;
 			// Признак мультипротокольного режима сервера
 			bool _multi;
 			// Признак абсолютного адреса запроса
 			bool _absolute;
+			// Признак сжатия тела запроса встроенным кодеком GZip
+			bool _requestGzip;
 			// Принудительный заголовок кодирования ответа
 			std::string _forceEncoding;
 			// Предел перенаправлений клиента прогона
@@ -210,6 +249,19 @@ namespace {
 				if(status == event::status_t::LAUNCHED){
 					// Начинаем прослушивание подключений
 					this->_server->listen(100);
+					// Если проверяется перенаправление на другой origin - добавляем второй слушатель
+					if(this->_crossOrigin && !this->_listeningB){
+						// Если для нового origin поднят отдельный QUIC-сервер — запускаем его
+						if(this->_serverB != nullptr)
+							// Запускаем второй QUIC-сервер в общем цикле событий
+							this->_serverB->start();
+						// Иначе добавляем дополнительный слушатель тому же серверу
+						else
+							// Добавляем второй слушатель сервера для нового origin
+							this->_server->addListener(event::family_t::IPV4, this->_type, this->_protocol, "127.0.0.1", this->_portB);
+						// Помечаем второй слушатель добавленным
+						this->_listeningB = true;
+					}
 					// Поднимаем клиента в том же потоке цикла
 					this->_client->start();
 				}
@@ -228,31 +280,76 @@ namespace {
 					((this->_version == proto::http::version_t::HTTP3) ? proto::http::version_t::HTTP3 : proto::http::version_t::HTTP1_1)
 				);
 				// Адрес запроса
-				const std::string uri = (this->_absolute ? ("http://" + this->fmtHost() + "/echo?x=1") : std::string("/echo"));
+				const std::string uri = (
+					(this->_method == proto::http::method_t::CONNECT) ?
+					("http://" + this->fmtHost()) :
+					(this->_absolute ? ("http://" + this->fmtHost() + "/echo?x=1") : std::string("/echo"))
+				);
 				// Заголовки запроса
-				proto::http::headers_t headers(std::make_unique <proto::http::request_t> (version, proto::http::method_t::POST, uri));
+				proto::http::headers_t headers(std::make_unique <proto::http::request_t> (version, this->_method, uri));
 				// Дописываем заголовок адресата
 				headers.emplace("Host", fmtHost(), proto::http::headers_t::mode_t::REPLACE);
 				// Если задана отправка PING клиентом - отправляем проверку доступности
 				if(this->_clientPing)
 					// Отправляем PING соединения
 					this->_client->ping(this->_token);
+				// Если проверяется отказ ping на HTTP/1.1
+				else if(this->_pingUnsupported)
+					// Запоминаем результат вызова ping
+					this->_result.pingResult = this->_client->ping(this->_token);
 				// Если запрос отправляется фиксированным буфером
-				if(this->_requestMode == 0)
-					// Отправляем запрос с телом
-					this->_rid = this->_client->send(headers, this->_payload.data(), this->_payload.size());
+				if(this->_requestMode == 0){
+					// Если запрос выполняется методом CONNECT - тело запроса не передаётся
+					if(this->_method == proto::http::method_t::CONNECT)
+						// Отправляем запрос без тела
+						this->_rid = this->_client->send(headers, nullptr, 0);
+					// Иначе отправляем запрос с телом
+					else {
+						// Сжатое тело запроса
+						std::vector <uint8_t> compressed;
+						// Отправляемое тело запроса
+						const void * payload = this->_payload.data();
+						// Размер отправляемого тела запроса
+						size_t size = this->_payload.size();
+						// Если включено сжатие тела запроса GZip - сжимаем тело
+						if(this->_requestGzip){
+							// Компрессор тела запроса
+							compressor::Block block;
+							// Сжимаем тело запроса встроенным кодеком GZip
+							block.compress(this->_payload.data(), this->_payload.size(), compressor::method_t::GZIP, compressed);
+							// Переключаем отправляемое тело на сжатые данные
+							payload = compressed.data();
+							// Запоминаем размер сжатого тела запроса
+							size = compressed.size();
+							// Устанавливаем заголовок кодирования тела запроса
+							headers.emplace("Content-Encoding", "gzip", proto::http::headers_t::mode_t::REPLACE);
+							// Устанавливаем длину сжатого тела запроса
+							headers.emplace("Content-Length", std::to_string(size), proto::http::headers_t::mode_t::REPLACE);
+						}
+						// Отправляем запрос с телом
+						this->_rid = this->_client->send(headers, payload, size);
+					}
 				// Если запрос отправляется потоково
-				else if(this->_requestMode == 1){
+				} else if(this->_requestMode == 1){
 					// Отправляем заголовки запроса
 					this->_rid = this->_client->sendHeaders(headers, false);
 					// Отправляем первую часть тела запроса
 					if(this->_rid > 0)
 						// Отправляем первую часть тела
 						this->_client->sendData(this->_rid, "Hel", 3, false);
-					// Отправляем вторую часть тела с завершением
+					// Отправляем вторую часть тела запроса
 					if(this->_rid > 0)
-						// Отправляем завершающую часть тела
-						this->_client->sendData(this->_rid, "lo", 2, true);
+						// Отправляем вторую часть тела без завершения потока
+						this->_client->sendData(this->_rid, "lo", 2, false);
+					// Отправляем трейлеры запроса с завершением потока
+					if(this->_rid > 0){
+						// Трейлеры запроса
+						proto::http::headers_t trailers;
+						// Устанавливаем трейлер контрольной суммы запроса
+						trailers.emplace("X-Checksum", "5d41402a", proto::http::headers_t::mode_t::REPLACE);
+						// Отправляем трейлеры запроса с завершением
+						this->_client->sendTrailers(this->_rid, trailers);
+					}
 				// Если запрос вытягивается источником
 				} else {
 					// Отправляем заголовки запроса
@@ -318,6 +415,8 @@ namespace {
 				this->_result.finalMethod = method;
 				// Запоминаем путь последнего запроса
 				this->_result.finalPath = uri.print(uri_t::item_t::REQUEST);
+				// Запоминаем разобранный адрес последнего запроса
+				this->_result.uri = uri;
 				// Запоминаем событие получения запроса
 				this->_result.requested = true;
 				// Увеличиваем количество полученных сервером запросов
@@ -379,7 +478,7 @@ namespace {
 				// Если задано перенаправление запроса
 				if((this->_redirectCode != 0) && (this->_redirectLoop || (this->_result.requests == 1))){
 					// Устанавливаем адрес перенаправления
-					headers.emplace("Location", (this->_redirectLoop ? "/echo" : "/final"), proto::http::headers_t::mode_t::REPLACE);
+					headers.emplace("Location", (this->_redirectLocation.empty() ? (this->_redirectLoop ? "/echo" : "/final") : this->_redirectLocation), proto::http::headers_t::mode_t::REPLACE);
 					// Отправляем ответ перенаправления
 					this->_server->send(cid, sid, this->_redirectCode, "Redirect", headers);
 				// Если ответ отправляется фиксированным буфером
@@ -416,8 +515,8 @@ namespace {
 					trailers.emplace("X-Checksum", "5d41402a", proto::http::headers_t::mode_t::REPLACE);
 					// Отправляем трейлеры ответа с завершением
 					this->_server->sendTrailers(cid, sid, trailers);
-				// Иначе ответ вытягивается источником
-				} else {
+				// Если ответ вытягивается источником
+				} else if(this->_responseMode == 2) {
 					// Версия HTTP провайдера ответа
 					const proto::http::version_t version = (
 						(this->_version == proto::http::version_t::HTTP2) ?
@@ -451,6 +550,86 @@ namespace {
 						// Выводим количество выданных октетов
 						return static_cast <int64_t> (size);
 					});
+				// Если ответ отправляется потоково сжатым GZip вручную
+				} else if(this->_responseMode == 3) {
+					// Версия HTTP провайдера ответа
+					const proto::http::version_t version = (
+						(this->_version == proto::http::version_t::HTTP2) ?
+						proto::http::version_t::HTTP2 :
+						((this->_version == proto::http::version_t::HTTP3) ? proto::http::version_t::HTTP3 : proto::http::version_t::HTTP1_1)
+					);
+					// Сжатое тело ответа
+					std::vector <uint8_t> compressed;
+					// Компрессор тела ответа
+					compressor::Block block;
+					// Сжимаем тело ответа встроенным кодеком GZip
+					block.compress(this->_result.request.data(), this->_result.request.size(), compressor::method_t::GZIP, compressed);
+					// Заголовки ответа с провайдером
+					proto::http::headers_t response(std::make_unique <proto::http::response_t> (version, static_cast <uint16_t> (200), std::string("OK")));
+					// Устанавливаем заголовок типа содержимого
+					response.emplace("Content-Type", "text/plain", proto::http::headers_t::mode_t::REPLACE);
+					// Устанавливаем заголовок кодирования тела
+					response.emplace("Content-Encoding", "gzip", proto::http::headers_t::mode_t::REPLACE);
+					// Отправляем заголовки ответа без завершения
+					this->_server->sendHeaders(cid, sid, response, false);
+					// Середина сжатого тела ответа
+					const size_t half = (compressed.size() / 2);
+					// Отправляем первую часть сжатого тела
+					this->_server->sendData(cid, sid, compressed.data(), half, false);
+					// Отправляем вторую часть сжатого тела с завершением
+					this->_server->sendData(cid, sid, compressed.data() + half, (compressed.size() - half), true);
+				// Если ответ отправляется потоково с автоматическим сжатием
+				} else if(this->_responseMode == 4) {
+					// Версия HTTP провайдера ответа
+					const proto::http::version_t version = (
+						(this->_version == proto::http::version_t::HTTP2) ?
+						proto::http::version_t::HTTP2 :
+						((this->_version == proto::http::version_t::HTTP3) ? proto::http::version_t::HTTP3 : proto::http::version_t::HTTP1_1)
+					);
+					// Заголовки ответа с провайдером
+					proto::http::headers_t response(std::make_unique <proto::http::response_t> (version, static_cast <uint16_t> (200), std::string("OK")));
+					// Устанавливаем заголовок типа содержимого
+					response.emplace("Content-Type", "text/plain", proto::http::headers_t::mode_t::REPLACE);
+					// Отправляем заголовки ответа без завершения
+					this->_server->sendHeaders(cid, sid, response, false);
+					// Середина тела ответа
+					const size_t half = (this->_result.request.size() / 2);
+					// Отправляем первую часть тела ответа без завершения
+					this->_server->sendData(cid, sid, this->_result.request.data(), half, false);
+					// Отправляем вторую часть тела ответа с завершением
+					this->_server->sendData(cid, sid, this->_result.request.data() + half, (this->_result.request.size() - half), true);
+				// Иначе ответ отправляется потоково с двойным сжатием deflate + gzip
+				} else {
+					// Версия HTTP провайдера ответа
+					const proto::http::version_t version = (
+						(this->_version == proto::http::version_t::HTTP2) ?
+						proto::http::version_t::HTTP2 :
+						((this->_version == proto::http::version_t::HTTP3) ? proto::http::version_t::HTTP3 : proto::http::version_t::HTTP1_1)
+					);
+					// Тело после первого слоя сжатия Deflate
+					std::vector <uint8_t> deflated;
+					// Компрессор слоёв тела ответа
+					compressor::Block block;
+					// Сжимаем тело ответа встроенным кодеком Deflate
+					block.compress(this->_result.request.data(), this->_result.request.size(), compressor::method_t::ZLIB, deflated);
+					// Тело после второго слоя сжатия GZip
+					std::vector <uint8_t> compressed;
+					// Сжимаем тело ответа встроенным кодеком GZip
+					block.compress(deflated.data(), deflated.size(), compressor::method_t::GZIP, compressed);
+					// Заголовки ответа с провайдером
+					proto::http::headers_t response(std::make_unique <proto::http::response_t> (version, static_cast <uint16_t> (200), std::string("OK")));
+					// Устанавливаем заголовок типа содержимого
+					response.emplace("Content-Type", "text/plain", proto::http::headers_t::mode_t::REPLACE);
+					// Устанавливаем заголовок двух слоёв кодирования тела
+					response.emplace("Content-Encoding", "deflate, gzip", proto::http::headers_t::mode_t::REPLACE);
+					// Отправляем заголовки ответа без завершения
+					this->_server->sendHeaders(cid, sid, response, false);
+					// Середина сжатого тела ответа
+					const size_t half = (compressed.size() / 2);
+					// Отправляем первую часть сжатого тела
+					this->_server->sendData(cid, sid, compressed.data(), half, false);
+					// Отправляем вторую часть сжатого тела с завершением
+					this->_server->sendData(cid, sid, compressed.data() + half, (compressed.size() - half), true);
 				}
 			}
 			/**
@@ -479,6 +658,30 @@ namespace {
 				if(headers.has("Content-Encoding"))
 					// Запоминаем значение заголовка кодирования тела
 					this->_result.encoding = headers.at("Content-Encoding");
+			}
+			/**
+			 * @brief Метод обработки отдельного заголовка ответа сервера клиентом
+			 *
+			 * @param rid   идентификатор запроса
+			 * @param name  имя заголовка
+			 * @param value значение заголовка
+			 *
+			 */
+			void clientHeader([[maybe_unused]] const uint64_t rid, [[maybe_unused]] const string_view name, [[maybe_unused]] const string_view value) noexcept {
+				// Увеличиваем число полученных полевых заголовков ответа
+				this->_result.clientHeaderFields++;
+			}
+			/**
+			 * @brief Метод обработки отдельного трейлера ответа сервера клиентом
+			 *
+			 * @param rid   идентификатор запроса
+			 * @param name  имя трейлера
+			 * @param value значение трейлера
+			 *
+			 */
+			void clientTrailer([[maybe_unused]] const uint64_t rid, [[maybe_unused]] const string_view name, [[maybe_unused]] const string_view value) noexcept {
+				// Увеличиваем число полученных полевых трейлеров ответа
+				this->_result.clientTrailerFields++;
 			}
 			/**
 			 * @brief Метод обработки трейлеров ответа сервера клиентом
@@ -581,6 +784,32 @@ namespace {
 				this->_result.redirected = true;
 			}
 			/**
+			 * @brief Метод обработки отдельного заголовка запроса сервером
+			 *
+			 * @param cid   идентификатор события соединения
+			 * @param sid   идентификатор потока
+			 * @param name  имя заголовка
+			 * @param value значение заголовка
+			 *
+			 */
+			void serverHeader([[maybe_unused]] const event::id_t cid, [[maybe_unused]] const uint64_t sid, [[maybe_unused]] const string_view name, [[maybe_unused]] const string_view value) noexcept {
+				// Увеличиваем число полученных сервером полевых заголовков запроса
+				this->_result.serverHeaderFields++;
+			}
+			/**
+			 * @brief Метод обработки отдельного трейлера запроса сервером
+			 *
+			 * @param cid   идентификатор события соединения
+			 * @param sid   идентификатор потока
+			 * @param name  имя трейлера
+			 * @param value значение трейлера
+			 *
+			 */
+			void serverTrailer([[maybe_unused]] const event::id_t cid, [[maybe_unused]] const uint64_t sid, [[maybe_unused]] const string_view name, [[maybe_unused]] const string_view value) noexcept {
+				// Увеличиваем число полученных сервером полевых трейлеров запроса
+				this->_result.serverTrailerFields++;
+			}
+			/**
 			 * @brief Метод обработки завершения ответа сервера клиентом
 			 *
 			 * @param rid идентификатор запроса
@@ -619,11 +848,13 @@ namespace {
 				const proto::http::provider_t * responseProvider = this->_client->response(rid);
 				// Адрес запроса клиента
 				const uri_t requestURI = this->_client->requestURI(rid);
+				// Запоминаем разобранный адрес запроса клиента
+				this->_result.clientURI = requestURI;
 				// Проверяем корректность геттеров клиента
 				this->_result.getters = (
 					(responseHeaders != nullptr) && (responseBody != nullptr) && (responseProvider != nullptr) &&
 					(responseProvider->direct == proto::http::direct_t::RESPONSE) &&
-					(requestURI.print(uri_t::item_t::REQUEST).compare(0, 5, "/echo") == 0) &&
+					((this->_method == proto::http::method_t::CONNECT) || (requestURI.print(uri_t::item_t::REQUEST).compare(0, 5, "/echo") == 0)) &&
 					(std::string(responseBody->begin(), responseBody->end()) == this->_result.body)
 				);
 				// Отмечаем получение полного ответа сервера
@@ -638,10 +869,84 @@ namespace {
 			 *
 			 */
 			void clientError([[maybe_unused]] const uint16_t code) noexcept {
+				// Отмечаем получение клиентским фасадом события ошибки
+				this->_result.errorSeen = true;
+				// Запоминаем код ошибки клиентского фасада
+				this->_result.errorCode = code;
 				// Останавливаем клиента
 				this->_client->stop();
 				// Останавливаем сервер
 				this->_server->stop();
+			}
+			/**
+			 * @brief Метод обработки изменения статуса второго сервера QUIC
+			 *
+			 * @param status статус состояния
+			 *
+			 */
+			void serverBStatus(const event::status_t status) noexcept {
+				// Если второй сервер запущен - начинаем прослушивание
+				if(status == event::status_t::LAUNCHED)
+					// Начинаем прослушивание подключений второго сервера
+					this->_serverB->listen(100);
+			}
+			/**
+			 * @brief Метод обработки полученного вторым сервером запроса
+			 *
+			 * @param cid    идентификатор события соединения
+			 * @param sid    идентификатор потока
+			 * @param method метод запроса
+			 * @param uri    разобранный адрес запроса
+			 *
+			 */
+			void serverBRequest([[maybe_unused]] const event::id_t cid, [[maybe_unused]] const uint64_t sid, const proto::http::method_t method, const uri_t & uri) noexcept {
+				// Запоминаем метод первого запроса
+				if(this->_result.requests == 0)
+					// Запоминаем метод запроса
+					this->_result.method = method;
+				// Запоминаем метод последнего запроса
+				this->_result.finalMethod = method;
+				// Запоминаем путь последнего запроса
+				this->_result.finalPath = uri.print(uri_t::item_t::REQUEST);
+				// Запоминаем разобранный адрес последнего запроса
+				this->_result.uri = uri;
+				// Запоминаем событие получения запроса
+				this->_result.requested = true;
+				// Увеличиваем количество полученных сервером запросов
+				this->_result.requests++;
+				// Очищаем накопитель тела очередного запроса
+				this->_result.request.clear();
+			}
+			/**
+			 * @brief Метод обработки принятого вторым сервером тела запроса
+			 *
+			 * @param cid  идентификатор события соединения
+			 * @param sid  идентификатор потока
+			 * @param data буфер данных тела
+			 * @param size размер буфера данных тела
+			 * @param end  признак завершения тела
+			 *
+			 */
+			void serverBBody([[maybe_unused]] const event::id_t cid, [[maybe_unused]] const uint64_t sid, const uint8_t * data, const size_t size, [[maybe_unused]] const bool end) noexcept {
+				// Дописываем принятые данные тела запроса
+				if((data != nullptr) && (size > 0))
+					// Дописываем данные в накопитель
+					this->_result.request.append(reinterpret_cast <const char *> (data), size);
+			}
+			/**
+			 * @brief Метод обработки завершения запроса вторым сервером
+			 *
+			 * @param cid идентификатор события соединения
+			 * @param sid идентификатор потока
+			 *
+			 */
+			void serverBComplete(const event::id_t cid, const uint64_t sid) noexcept {
+				// Заголовки ответа
+				proto::http::headers_t headers;
+				// Устанавливаем заголовок типа содержимого
+				headers.emplace("Content-Type", "text/plain", proto::http::headers_t::mode_t::REPLACE);
+				// Отправляем эхо тела запроса ответом второго сервера
+				this->_serverB->send(cid, sid, 200, "OK", headers, this->_result.request.data(), this->_result.request.size());
 			}
 		private:
 			/**
@@ -670,6 +975,16 @@ namespace {
 			result_t execute(const uint32_t timeout) noexcept {
 				// Выбираем свободный порт прослушивания
 				this->_port = pickTestPort(24400);
+				// Запоминаем порт сервера в итогах прогона
+				this->_result.port = this->_port;
+				// Протокол транспорта прогона
+				const event::protocol_t protocol = ((this->_protocol == event::protocol_t::NONE) ? ((this->_version == proto::http::version_t::HTTP3) ? event::protocol_t::QUIC : event::protocol_t::TCP) : this->_protocol);
+				// Тип сокета транспорта прогона
+				const event::type_t type = ((this->_type == event::type_t::NONE) ? ((protocol == event::protocol_t::QUIC) ? event::type_t::DATAGRAM : event::type_t::STREAM) : this->_type);
+				// Запоминаем разрешённые транспортные параметры прогона
+				this->_protocol = protocol;
+				// Запоминаем разрешённый тип сокета транспорта прогона
+				this->_type = type;
 				// Если заданы контексты безопасности TLS — фасады создаются на них
 				if((this->_cts > 0) && (this->_ctl > 0)){
 					// Создаём серверный фасад на серверном контексте безопасности
@@ -679,7 +994,7 @@ namespace {
 					// Создаём событие сервера потокового транспорта TCP
 					this->_server->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
 				// Если транспорт QUIC — фасады создаются на контекстах безопасности TLS
-				} else if(this->_version == proto::http::version_t::HTTP3){
+				} else if(protocol == event::protocol_t::QUIC){
 					// Создаём серверный фасад на серверном контексте безопасности
 					this->_server = std::make_unique <server::web_t> (this->_security->context(awh::proto::quic::endpoint_t::SERVER));
 					// Создаём клиентский фасад на клиентском контексте безопасности
@@ -689,20 +1004,56 @@ namespace {
 					// Устанавливаем транспортные параметры соединения QUIC клиенту
 					this->_client->params(this->makeParams());
 					// Создаём событие сервера транспорта QUIC
-					this->_server->init(event::family_t::IPV4, event::type_t::DATAGRAM, event::protocol_t::QUIC);
-				// Иначе фасады создаются поверх потокового транспорта TCP
+					this->_server->init(event::family_t::IPV4, type, protocol);
+				// Иначе фасады создаются поверх выбранного транспорта
 				} else {
 					// Создаём серверный фасад WEB
 					this->_server = std::make_unique <server::web_t> ();
 					// Создаём клиентский фасад WEB
 					this->_client = std::make_unique <client::web_t> ();
-					// Создаём событие сервера потокового транспорта TCP
-					this->_server->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+					// Создаём событие сервера транспорта прогона
+					this->_server->init(event::family_t::IPV4, type, protocol);
 				}
 				// Устанавливаем хост сервера на локальной петле
 				this->_server->setHost("127.0.0.1");
 				// Устанавливаем порт прослушивания сервера
 				this->_server->setPort(this->_port);
+				// Если проверяется перенаправление на другой origin - поднимаем второй слушатель
+				if(this->_crossOrigin){
+					// Выбираем свободный порт второго слушателя
+					this->_portB = pickTestPort(25400);
+					/**
+					 * Если порт совпал с основным - выбираем другой
+					 */
+					while(this->_portB == this->_port)
+						// Выбираем следующий свободный порт
+						this->_portB = pickTestPort(static_cast <uint16_t> (this->_portB + 1));
+					// Формируем адрес перенаправления на второй слушатель
+					this->_redirectLocation = ("http://127.0.0.1:" + std::to_string(this->_portB) + "/final");
+					// Для QUIC создаём отдельный второй серверный фасад на своём порту
+					if((protocol == event::protocol_t::QUIC) && (this->_security != nullptr)){
+						// Создаём второй серверный фасад на серверном контексте безопасности
+						this->_serverB = std::make_unique <server::web_t> (this->_security->context(awh::proto::quic::endpoint_t::SERVER));
+						// Устанавливаем транспортные параметры соединений QUIC второму серверу
+						this->_serverB->params(this->makeParams());
+						// Создаём событие второго сервера транспорта QUIC
+						this->_serverB->init(event::family_t::IPV4, type, protocol);
+						// Устанавливаем хост второго сервера на локальной петле
+						this->_serverB->setHost("127.0.0.1");
+						// Устанавливаем порт второго сервера
+						this->_serverB->setPort(this->_portB);
+						// Устанавливаем версию HTTP второго сервера
+						this->_serverB->version(this->_version);
+						// Регистрируем коллбэк изменения статуса второго сервера
+						this->_serverB->on <void (const event::status_t)> ("status", &WebFacadeHarness::serverBStatus, this, _1);
+						// Регистрируем коллбэк получения запроса вторым сервером
+						this->_serverB->on <void (const event::id_t, const uint64_t, const proto::http::method_t, const uri_t &)> ("request", &WebFacadeHarness::serverBRequest, this, _1, _2, _3, _4);
+						// Регистрируем коллбэк принятого вторым сервером тела запроса
+						this->_serverB->on <void (const event::id_t, const uint64_t, const uint8_t *, const size_t, const bool)> ("body", &WebFacadeHarness::serverBBody, this, _1, _2, _3, _4, _5);
+						// Регистрируем коллбэк завершения запроса вторым сервером
+						this->_serverB->on <void (const event::id_t, const uint64_t)> ("complete", &WebFacadeHarness::serverBComplete, this, _1, _2);
+					}
+				}
 				// Устанавливаем версию HTTP серверного фасада
 				this->_server->version(this->_version);
 				// Включаем мультипротокольный режим сервера при необходимости
@@ -747,17 +1098,16 @@ namespace {
 				this->_server->on <void (const event::status_t)> ("status", &WebFacadeHarness::serverStatus, this, _1);
 				// Регистрируем коллбэк получения запроса сервером
 				this->_server->on <void (const event::id_t, const uint64_t, const proto::http::method_t, const uri_t &)> ("request", &WebFacadeHarness::serverRequest, this, _1, _2, _3, _4);
+				// Регистрируем коллбэк отдельного заголовка запроса сервером
+				this->_server->on <void (const event::id_t, const uint64_t, const string_view, const string_view)> ("header", &WebFacadeHarness::serverHeader, this, _1, _2, _3, _4);
+				// Регистрируем коллбэк отдельного трейлера запроса сервером
+				this->_server->on <void (const event::id_t, const uint64_t, const string_view, const string_view)> ("trailer", &WebFacadeHarness::serverTrailer, this, _1, _2, _3, _4);
 				// Регистрируем коллбэк принятого сервером тела запроса
 				this->_server->on <void (const event::id_t, const uint64_t, const uint8_t *, const size_t, const bool)> ("body", &WebFacadeHarness::serverBody, this, _1, _2, _3, _4, _5);
 				// Регистрируем коллбэк завершения запроса сервером
 				this->_server->on <void (const event::id_t, const uint64_t)> ("complete", &WebFacadeHarness::serverComplete, this, _1, _2);
 				// Создаём событие клиента транспорта прогона
-				if(this->_version == proto::http::version_t::HTTP3)
-					// Создаём событие клиента транспорта QUIC
-					this->_client->init(event::family_t::IPV4, event::type_t::DATAGRAM, event::protocol_t::QUIC);
-				else
-					// Создаём событие клиента потокового транспорта TCP
-					this->_client->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+				this->_client->init(event::family_t::IPV4, type, protocol);
 				// Устанавливаем опции клиента для неблокирующего обмена в одном потоке цикла
 				this->_client->setOptions(event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY);
 				// Устанавливаем адрес сервера на локальной петле
@@ -822,8 +1172,12 @@ namespace {
 				this->_client->on <void (const uint64_t, const uint32_t, const std::string &)> ("redirect", &WebFacadeHarness::clientRedirect, this, _1, _2, _3);
 				// Регистрируем коллбэк заголовков ответа сервера
 				this->_client->on <void (const uint64_t, const proto::http::headers_t &)> ("headers", &WebFacadeHarness::clientHeaders, this, _1, _2);
+				// Регистрируем коллбэк отдельного заголовка ответа сервера
+				this->_client->on <void (const uint64_t, const string_view, const string_view)> ("header", &WebFacadeHarness::clientHeader, this, _1, _2, _3);
 				// Регистрируем коллбэк трейлеров ответа сервера
 				this->_client->on <void (const uint64_t, const proto::http::headers_t &)> ("trailers", &WebFacadeHarness::clientTrailers, this, _1, _2);
+				// Регистрируем коллбэк отдельного трейлера ответа сервера
+				this->_client->on <void (const uint64_t, const string_view, const string_view)> ("trailer", &WebFacadeHarness::clientTrailer, this, _1, _2, _3);
 				// Регистрируем коллбэк ответа на проверку доступности клиентского фасада
 				this->_client->on <void (const uint64_t)> ("pong", &WebFacadeHarness::clientPong, this, _1);
 				// Регистрируем коллбэк проверки доступности серверного фасада
@@ -945,6 +1299,28 @@ namespace {
 				this->_redirectLimit = limit;
 			}
 			/**
+			 * @brief Метод установки явного адреса перенаправления сервера
+			 *
+			 * @param location адрес перенаправления
+			 *
+			 */
+			void redirectLocation(const std::string_view location) noexcept {
+				// Запоминаем явный адрес перенаправления
+				this->_redirectLocation = std::string(location);
+			}
+			/**
+			 * @brief Метод включения перенаправления на другой origin с вторым слушателем
+			 *
+			 * @param code код перенаправления
+			 *
+			 */
+			void crossOrigin(const uint16_t code = 302) noexcept {
+				// Включаем режим перенаправления на другой origin
+				this->_crossOrigin = true;
+				// Запоминаем код перенаправления сервера
+				this->_redirectCode = code;
+			}
+			/**
 			 * @brief Метод установки размера тела запроса и ответа
 			 *
 			 * @param size размер тела в октетах
@@ -953,6 +1329,14 @@ namespace {
 			void payload(const size_t size) noexcept {
 				// Формируем тело заданного размера
 				this->_payload.assign(size, 'A');
+			}
+			/**
+			 * @brief Метод включения сжатия тела запроса встроенным кодеком GZip
+			 *
+			 */
+			void requestGzip() noexcept {
+				// Включаем сжатие тела запроса GZip
+				this->_requestGzip = true;
 			}
 			/**
 			 * @brief Метод включения мультипротокольного режима сервера
@@ -979,6 +1363,37 @@ namespace {
 			void forceEncoding(const std::string_view encoding) noexcept {
 				// Запоминаем принудительный заголовок кодирования ответа
 				this->_forceEncoding = std::string(encoding);
+			}
+			/**
+			 * @brief Метод установки транспорта прогона
+			 *
+			 * @param type     тип сокета транспорта
+			 * @param protocol протокол транспорта
+			 *
+			 */
+			void transport(const event::type_t type, const event::protocol_t protocol) noexcept {
+				// Запоминаем тип сокета транспорта прогона
+				this->_type = type;
+				// Запоминаем протокол транспорта прогона
+				this->_protocol = protocol;
+			}
+			/**
+			 * @brief Метод установки метода запроса клиента прогона
+			 *
+			 * @param method метод HTTP-запроса
+			 *
+			 */
+			void method(const proto::http::method_t method) noexcept {
+				// Запоминаем метод запроса клиента прогона
+				this->_method = method;
+			}
+			/**
+			 * @brief Метод проверки отказа ping на HTTP/1.1
+			 *
+			 */
+			void pingUnsupported() noexcept {
+				// Включаем проверку отказа ping на HTTP/1.1
+				this->_pingUnsupported = true;
 			}
 		private:
 			/**
@@ -1015,7 +1430,7 @@ namespace {
 			 * @brief Конструктор
 			 *
 			 */
-			explicit WebFacadeHarness(const proto::http::version_t version = proto::http::version_t::HTTP1_1, QuicSecurity * security = nullptr, const proto::http::auth_t::type_t scheme = proto::http::auth_t::type_t::NONE, const proto::http::auth_t::hash_t hash = proto::http::auth_t::hash_t::SHA256, const tls::coder::id_t cts = 0, const tls::coder::id_t ctl = 0) noexcept : _notifier(), _watchdog(0), _server(), _client(), _port(0), _result(), _trailers(false), _requests(0), _version(version), _security(security), _requestMode(0), _responseMode(0), _rid(0), _clientPing(false), _serverPing(false), _serverPingSent(false), _token(42), _redirectCode(0), _redirectLoop(false), _payload("Hello"), _multi(false), _absolute(false), _forceEncoding(), _redirectLimit(15), _scheme(scheme), _hash(hash), _cts(cts), _ctl(ctl), _browserFid(0), _compressors(), _codecs() {}
+			explicit WebFacadeHarness(const proto::http::version_t version = proto::http::version_t::HTTP1_1, QuicSecurity * security = nullptr, const proto::http::auth_t::type_t scheme = proto::http::auth_t::type_t::NONE, const proto::http::auth_t::hash_t hash = proto::http::auth_t::hash_t::SHA256, const tls::coder::id_t cts = 0, const tls::coder::id_t ctl = 0) noexcept : _notifier(), _watchdog(0), _server(), _client(), _port(0), _result(), _version(version), _type(event::type_t::NONE), _protocol(event::protocol_t::NONE), _method(proto::http::method_t::POST), _security(security), _requestMode(0), _responseMode(0), _rid(0), _clientPing(false), _serverPing(false), _serverPingSent(false), _pingUnsupported(false), _token(42), _redirectCode(0), _redirectLoop(false), _redirectLocation(), _portB(0), _crossOrigin(false), _listeningB(false), _payload("Hello"), _multi(false), _absolute(false), _requestGzip(false), _forceEncoding(), _redirectLimit(15), _compressors(), _codecs(), _scheme(scheme), _hash(hash), _cts(cts), _ctl(ctl), _browserFid(0) {}
 	};
 }
 
@@ -1048,6 +1463,10 @@ TEST_F(WebFacadeTest, EchoOverHttp1){
 	ASSERT_EQ(result.code, 200);
 	// Проверяем эхо тела ответа
 	ASSERT_EQ(result.body, "Hello");
+	// Проверяем что отдельные коллбэки заголовков сработали на обеих сторонах
+	ASSERT_GT(result.clientHeaderFields, static_cast <size_t> (0));
+	// Проверяем что отдельные коллбэки заголовков запроса сработали на сервере
+	ASSERT_GT(result.serverHeaderFields, static_cast <size_t> (0));
 }
 
 /**
@@ -1176,6 +1595,33 @@ TEST_F(WebFacadeTest, AuthHmac){
 	ASSERT_FALSE(result.timedOut);
 	// Проверяем что ответ получен
 	ASSERT_TRUE(result.answered);
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+	// Проверяем эхо тела ответа
+	ASSERT_EQ(result.body, "Hello");
+}
+
+/**
+ * @brief Метод проверки перенаправления 307 с обновлением подписи HMAC поверх HTTP/1.1
+ *
+ */
+TEST_F(WebFacadeTest, Redirect307Hmac){
+	// Создаём интеграционное окружение с авторизацией подписью HMAC
+	WebFacadeHarness harness(proto::http::version_t::HTTP1_1, nullptr, proto::http::auth_t::type_t::HMAC, proto::http::auth_t::hash_t::SHA256);
+	// Включаем перенаправление первого запроса
+	harness.redirect(307);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что перенаправление было выполнено
+	ASSERT_TRUE(result.redirected);
+	// Проверяем что сервер получил два запроса
+	ASSERT_EQ(result.requests, 2);
+	// Проверяем путь итогового запроса
+	ASSERT_EQ(result.finalPath, "/final");
+	// Проверяем что тело итогового запроса сохранено
+	ASSERT_EQ(result.finalBody, "Hello");
 	// Проверяем код успешного ответа
 	ASSERT_EQ(result.code, 200);
 	// Проверяем эхо тела ответа
@@ -1357,6 +1803,10 @@ TEST_F(WebFacadeTest, StreamRequestResponseTrailers){
 	ASSERT_TRUE(result.trailersSeen);
 	// Проверяем значение трейлера ответа
 	ASSERT_EQ(result.trailer, "5d41402a");
+	// Проверяем что отдельные коллбэки трейлеров сработали на обеих сторонах
+	ASSERT_GT(result.clientTrailerFields, static_cast <size_t> (0));
+	// Проверяем что отдельные коллбэки трейлеров запроса сработали на сервере
+	ASSERT_GT(result.serverTrailerFields, static_cast <size_t> (0));
 	// Проверяем корректность геттеров клиента и сервера
 	ASSERT_TRUE(result.getters);
 	// Проверяем корректность геттеров сервера
@@ -1406,6 +1856,559 @@ TEST_F(WebFacadeTest, CompressGzip){
 	// Проверяем что ответ сжат кодеком gzip
 	ASSERT_EQ(result.encoding, "gzip");
 	// Проверяем что клиент декодировал тело ответа
+	ASSERT_EQ(result.body, "Hello");
+	// Проверяем что потоковое декодирование отдало тело по фрагментам до завершения
+	ASSERT_GE(result.chunks, 2u);
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+}
+
+/**
+ * @brief Метод проверки потоковой декомпрессии GZip ответа в два приёма поверх HTTP/1.1
+ *
+ */
+TEST_F(WebFacadeTest, CompressGzipStreamingResponse){
+	// Создаём интеграционное окружение с потоковым сжатым ответом
+	WebFacadeHarness harness(proto::http::version_t::HTTP1_1);
+	// Включаем встроенный кодек GZip на обеих сторонах
+	harness.compressors({compressor::method_t::GZIP});
+	// Отправляем ответ потоково сжатым в два фрагмента
+	harness.modes(0, 3);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что ответ сжат кодеком gzip
+	ASSERT_EQ(result.encoding, "gzip");
+	// Проверяем что клиент декодировал тело ответа
+	ASSERT_EQ(result.body, "Hello");
+	// Проверяем что тело получено несколькими фрагментами
+	ASSERT_GE(result.chunks, 2u);
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+}
+
+/**
+ * @brief Метод проверки потоковой декомпрессии GZip большого ответа поверх HTTP/1.1
+ *
+ */
+TEST_F(WebFacadeTest, CompressGzipStreamingLargeResponse){
+	// Создаём интеграционное окружение с большим потоковым сжатым ответом
+	WebFacadeHarness harness(proto::http::version_t::HTTP1_1);
+	// Включаем встроенный кодек GZip на обеих сторонах
+	harness.compressors({compressor::method_t::GZIP});
+	// Отправляем ответ потоково сжатым в два фрагмента
+	harness.modes(0, 3);
+	// Формируем большое тело запроса и ответа
+	harness.payload(262144);
+	// Ожидаемое тело запроса и ответа
+	const std::string expected(262144, 'A');
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что сервер получил большое тело запроса
+	ASSERT_EQ(result.request, expected);
+	// Проверяем что клиент декодировал большое тело ответа
+	ASSERT_EQ(result.body, expected);
+	// Проверяем что тело получено несколькими фрагментами
+	ASSERT_GE(result.chunks, 2u);
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+}
+
+/**
+ * @brief Метод проверки перенаправления 301 с переключением POST на GET
+ *
+ */
+TEST_F(WebFacadeTest, Redirect301PostToGet){
+	// Создаём интеграционное окружение с перенаправлением 301
+	WebFacadeHarness harness;
+	// Включаем перенаправление первого запроса
+	harness.redirect(301);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что перенаправление было выполнено
+	ASSERT_TRUE(result.redirected);
+	// Проверяем что сервер получил два запроса
+	ASSERT_EQ(result.requests, 2);
+	// Проверяем что итоговый запрос выполнен методом GET
+	ASSERT_EQ(result.finalMethod, proto::http::method_t::GET);
+	// Проверяем путь итогового запроса
+	ASSERT_EQ(result.finalPath, "/final");
+	// Проверяем что тело повторного запроса очищено
+	ASSERT_TRUE(result.finalBody.empty());
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+	// Проверяем что итоговое тело ответа пусто
+	ASSERT_TRUE(result.body.empty());
+}
+
+/**
+ * @brief Метод проверки перенаправления 303 с переключением POST на GET
+ *
+ */
+TEST_F(WebFacadeTest, Redirect303PostToGet){
+	// Создаём интеграционное окружение с перенаправлением 303
+	WebFacadeHarness harness;
+	// Включаем перенаправление первого запроса
+	harness.redirect(303);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что перенаправление было выполнено
+	ASSERT_TRUE(result.redirected);
+	// Проверяем что сервер получил два запроса
+	ASSERT_EQ(result.requests, 2);
+	// Проверяем что итоговый запрос выполнен методом GET
+	ASSERT_EQ(result.finalMethod, proto::http::method_t::GET);
+	// Проверяем путь итогового запроса
+	ASSERT_EQ(result.finalPath, "/final");
+	// Проверяем что тело повторного запроса очищено
+	ASSERT_TRUE(result.finalBody.empty());
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+	// Проверяем что итоговое тело ответа пусто
+	ASSERT_TRUE(result.body.empty());
+}
+
+/**
+ * @brief Метод проверки перенаправления 308 с сохранением метода и тела
+ *
+ */
+TEST_F(WebFacadeTest, Redirect308KeepMethodAndBody){
+	// Создаём интеграционное окружение с перенаправлением 308
+	WebFacadeHarness harness;
+	// Включаем перенаправление первого запроса
+	harness.redirect(308);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что перенаправление было выполнено
+	ASSERT_TRUE(result.redirected);
+	// Проверяем что сервер получил два запроса
+	ASSERT_EQ(result.requests, 2);
+	// Проверяем что метод итогового запроса сохранён
+	ASSERT_EQ(result.finalMethod, proto::http::method_t::POST);
+	// Проверяем путь итогового запроса
+	ASSERT_EQ(result.finalPath, "/final");
+	// Проверяем что тело итогового запроса сохранено
+	ASSERT_EQ(result.finalBody, "Hello");
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+	// Проверяем эхо тела ответа
+	ASSERT_EQ(result.body, "Hello");
+}
+
+/**
+ * @brief Метод проверки возврата ответа при перенаправлении на другой origin
+ *
+ */
+TEST_F(WebFacadeTest, RedirectCrossOriginDelivered){
+	// Создаём интеграционное окружение с перенаправлением 307
+	WebFacadeHarness harness;
+	// Включаем перенаправление первого запроса
+	harness.redirect(307);
+	// Устанавливаем адрес перенаправления на другой origin
+	harness.redirectLocation("http://127.0.0.1:1/final");
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что событие перенаправления получено
+	ASSERT_TRUE(result.redirected);
+	// Проверяем что сервер получил только один запрос
+	ASSERT_EQ(result.requests, 1);
+	// Проверяем что клиент получил исходный ответ перенаправления
+	ASSERT_EQ(result.code, 307);
+	// Проверяем что автоматическое следование на другое соединение не выполнялось
+	ASSERT_TRUE(result.body.empty());
+}
+
+/**
+ * @brief Метод проверки следования перенаправлению на другой origin поверх HTTP/1.1
+ *
+ */
+TEST_F(WebFacadeTest, RedirectCrossOriginHttp1){
+	// Создаём интеграционное окружение с перенаправлением на другой origin
+	WebFacadeHarness harness;
+	// Включаем перенаправление 302 на второй слушатель сервера
+	harness.crossOrigin(302);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что перенаправление было выполнено
+	ASSERT_TRUE(result.redirected);
+	// Проверяем что сервер получил оба запроса через разные origin
+	ASSERT_EQ(result.requests, 2);
+	// Проверяем путь итогового запроса на втором origin
+	ASSERT_EQ(result.finalPath, "/final");
+	// Проверяем что метод POST сменён на GET после 302
+	ASSERT_EQ(result.finalMethod, proto::http::method_t::GET);
+	// Проверяем что итоговый запрос принят вторым слушателем
+	ASSERT_TRUE(result.requested);
+	// Проверяем что итоговый ответ получен
+	ASSERT_TRUE(result.answered);
+	// Проверяем код успешного ответа второго origin
+	ASSERT_EQ(result.code, 200);
+	// Проверяем отсутствие тела у GET-запроса после 302
+	ASSERT_TRUE(result.body.empty());
+}
+
+/**
+ * @brief Метод проверки следования перенаправлению 307 на другой origin поверх HTTP/2
+ *
+ */
+TEST_F(WebFacadeTest, RedirectCrossOriginHttp2){
+	// Создаём интеграционное окружение HTTP/2 с перенаправлением на другой origin
+	WebFacadeHarness harness(proto::http::version_t::HTTP2);
+	// Включаем перенаправление 307 на второй слушатель сервера
+	harness.crossOrigin(307);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что перенаправление было выполнено
+	ASSERT_TRUE(result.redirected);
+	// Проверяем что сервер получил оба запроса через разные origin
+	ASSERT_EQ(result.requests, 2);
+	// Проверяем путь итогового запроса на втором origin
+	ASSERT_EQ(result.finalPath, "/final");
+	// Проверяем что метод POST сохранён после 307
+	ASSERT_EQ(result.finalMethod, proto::http::method_t::POST);
+	// Проверяем что тело запроса сохранено после 307
+	ASSERT_EQ(result.request, "Hello");
+	// Проверяем что итоговый запрос принят вторым слушателем
+	ASSERT_TRUE(result.requested);
+	// Проверяем что итоговый ответ получен
+	ASSERT_TRUE(result.answered);
+	// Проверяем код успешного ответа второго origin
+	ASSERT_EQ(result.code, 200);
+	// Проверяем эхо тела итогового ответа
+	ASSERT_EQ(result.body, "Hello");
+}
+
+/**
+ * @brief Метод проверки следования перенаправлению 307 на другой origin поверх HTTP/3
+ *
+ */
+TEST_F(WebH3Fixture, RedirectCrossOriginHttp3){
+	// Создаём интеграционное окружение HTTP/3 с перенаправлением на другой origin
+	WebFacadeHarness harness(proto::http::version_t::HTTP3, this->_security.get());
+	// Включаем перенаправление 307 на второй слушатель сервера
+	harness.crossOrigin(307);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(10000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что перенаправление было выполнено
+	ASSERT_TRUE(result.redirected);
+	// Проверяем что сервер получил оба запроса через разные origin
+	ASSERT_EQ(result.requests, 2);
+	// Проверяем путь итогового запроса на втором origin
+	ASSERT_EQ(result.finalPath, "/final");
+	// Проверяем что метод POST сохранён после 307
+	ASSERT_EQ(result.finalMethod, proto::http::method_t::POST);
+	// Проверяем что тело запроса сохранено после 307
+	ASSERT_EQ(result.request, "Hello");
+	// Проверяем что итоговый запрос принят вторым слушателем
+	ASSERT_TRUE(result.requested);
+	// Проверяем что итоговый ответ получен
+	ASSERT_TRUE(result.answered);
+	// Проверяем код успешного ответа второго origin
+	ASSERT_EQ(result.code, 200);
+	// Проверяем эхо тела итогового ответа
+	ASSERT_EQ(result.body, "Hello");
+}
+
+/**
+ * @brief Метод проверки ограничения цепочки перенаправлений по умолчанию
+ *
+ */
+TEST_F(WebFacadeTest, RedirectDefaultLimit15){
+	// Создаём интеграционное окружение с зацикленным перенаправлением
+	WebFacadeHarness harness;
+	// Включаем бесконечное перенаправление 302
+	harness.redirect(302, true);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что клиент получил итоговый ответ
+	ASSERT_TRUE(result.answered);
+	// Проверяем что итоговый ответ содержит код перенаправления
+	ASSERT_EQ(result.code, 302);
+	// Проверяем что сервер получил шестнадцать запросов по пределу по умолчанию
+	ASSERT_EQ(result.requests, 16);
+}
+
+/**
+ * @brief Метод проверки отключения перенаправлений нулевым пределом
+ *
+ */
+TEST_F(WebFacadeTest, RedirectDisabledByZero){
+	// Создаём интеграционное окружение с перенаправлением 307
+	WebFacadeHarness harness;
+	// Включаем перенаправление первого запроса
+	harness.redirect(307);
+	// Отключаем автоматические перенаправления нулевым пределом
+	harness.limit(0);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что клиент получил исходный ответ перенаправления
+	ASSERT_EQ(result.code, 307);
+	// Проверяем что сервер получил только один запрос
+	ASSERT_EQ(result.requests, 1);
+	// Проверяем что событие перенаправления не поднималось
+	ASSERT_FALSE(result.redirected);
+}
+
+/**
+ * @brief Метод проверки отказа ping на HTTP/1.1
+ *
+ */
+TEST_F(WebFacadeTest, PingUnsupportedHttp1){
+	// Создаём интеграционное окружение WEB поверх HTTP/1.1
+	WebFacadeHarness harness;
+	// Включаем проверку отказа ping на HTTP/1.1
+	harness.pingUnsupported();
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что ping на HTTP/1.1 вернул отказ
+	ASSERT_FALSE(result.pingResult);
+	// Проверяем что обмен продолжился после отказа ping
+	ASSERT_EQ(result.body, "Hello");
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+}
+
+/**
+ * @brief Метод проверки разбора origin-form сервером и клиентского URL
+ *
+ */
+TEST_F(WebFacadeTest, UriOriginFormServer){
+	// Создаём интеграционное окружение WEB поверх HTTP/1.1
+	WebFacadeHarness harness;
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем схему разобранного сервером адреса
+	ASSERT_EQ(result.uri.scheme(), "http");
+	// Проверяем хост разобранного сервером адреса
+	ASSERT_EQ(result.uri.host(), "127.0.0.1");
+	// Проверяем порт разобранного сервером адреса
+	ASSERT_EQ(result.uri.port(), result.port);
+	// Проверяем путь и параметры разобранного сервером адреса
+	ASSERT_EQ(result.uri.print(uri_t::item_t::REQUEST), "/echo");
+	// Проверяем схему разобранного клиентом адреса запроса
+	ASSERT_EQ(result.clientURI.scheme(), "http");
+	// Проверяем хост разобранного клиентом адреса запроса
+	ASSERT_EQ(result.clientURI.host(), "127.0.0.1");
+	// Проверяем порт разобранного клиентом адреса запроса
+	ASSERT_EQ(result.clientURI.port(), result.port);
+}
+
+/**
+ * @brief Метод проверки разбора абсолютного адреса клиентом
+ *
+ */
+TEST_F(WebFacadeTest, UriAbsoluteClient){
+	// Создаём интеграционное окружение с абсолютным адресом запроса
+	WebFacadeHarness harness;
+	// Включаем абсолютный адрес запроса
+	harness.absolute();
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем схему разобранного клиентом адреса
+	ASSERT_EQ(result.clientURI.scheme(), "http");
+	// Проверяем хост разобранного клиентом адреса
+	ASSERT_EQ(result.clientURI.host(), "127.0.0.1");
+	// Проверяем порт разобранного клиентом адреса
+	ASSERT_EQ(result.clientURI.port(), result.port);
+	// Проверяем путь и параметры разобранного клиентом адреса
+	ASSERT_EQ(result.clientURI.print(uri_t::item_t::REQUEST), "/echo?x=1");
+	// Проверяем что сервер разобрал целевой путь с параметрами
+	ASSERT_EQ(result.finalPath, "/echo?x=1");
+}
+
+/**
+ * @brief Метод проверки authority-form запроса CONNECT на сервере
+ *
+ */
+TEST_F(WebFacadeTest, UriAuthorityConnect){
+	// Создаём интеграционное окружение с запросом CONNECT
+	WebFacadeHarness harness;
+	// Устанавливаем метод запроса CONNECT
+	harness.method(proto::http::method_t::CONNECT);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что сервер принял запрос методом CONNECT
+	ASSERT_EQ(result.method, proto::http::method_t::CONNECT);
+	// Проверяем хост разобранного сервером authority-form адреса
+	ASSERT_EQ(result.uri.host(), "127.0.0.1");
+	// Проверяем порт разобранного сервером authority-form адреса
+	ASSERT_EQ(result.uri.port(), result.port);
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+}
+
+/**
+ * @brief Метод проверки отказа при неизвестном Content-Encoding
+ *
+ */
+TEST_F(WebFacadeTest, UnknownContentEncodingRejected){
+	// Создаём интеграционное окружение с неизвестным кодированием ответа
+	WebFacadeHarness harness;
+	// Устанавливаем неизвестное кодирование тела ответа
+	harness.forceEncoding("unknown");
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что клиент сообщил об ошибке декодирования
+	ASSERT_TRUE(result.errorSeen);
+	// Проверяем код ошибки клиентского фасада
+	ASSERT_EQ(result.errorCode, static_cast <uint16_t> (0));
+	// Проверяем что тело неизвестного кодирования не отдано
+	ASSERT_TRUE(result.body.empty());
+}
+
+/**
+ * @brief Метод проверки потоковой декомпрессии цепочки Deflate + GZip поверх HTTP/1.1
+ *
+ */
+TEST_F(WebFacadeTest, CompressGzipDeflateStreamingChain){
+	// Создаём интеграционное окружение с двухслойным потоковым сжатием
+	WebFacadeHarness harness(proto::http::version_t::HTTP1_1);
+	// Включаем встроенные кодеки Deflate и GZip на обеих сторонах
+	harness.compressors({compressor::method_t::ZLIB, compressor::method_t::GZIP});
+	// Отправляем ответ потоково с двойным сжатием в два фрагмента
+	harness.modes(0, 5);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что ответ сжат двумя кодеками
+	ASSERT_EQ(result.encoding, "deflate, gzip");
+	// Проверяем что клиент декодировал оба слоя тела ответа
+	ASSERT_EQ(result.body, "Hello");
+	// Проверяем что тело получено несколькими фрагментами
+	ASSERT_GE(result.chunks, 2u);
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+}
+
+/**
+ * @brief Метод проверки автоматического потокового сжатия GZip ответа поверх HTTP/1.1
+ *
+ */
+TEST_F(WebFacadeTest, CompressGzipAutoStreamingResponse){
+	// Создаём интеграционное окружение с автоматическим сжатием потокового ответа
+	WebFacadeHarness harness(proto::http::version_t::HTTP1_1);
+	// Включаем встроенный кодек GZip на обеих сторонах
+	harness.compressors({compressor::method_t::GZIP});
+	// Отправляем ответ потоково в две части с завершением
+	harness.modes(0, 4);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что сервер автоматически сжал потоковый ответ
+	ASSERT_EQ(result.encoding, "gzip");
+	// Проверяем что клиент декодировал тело ответа
+	ASSERT_EQ(result.body, "Hello");
+	// Проверяем что тело получено несколькими фрагментами
+	ASSERT_GE(result.chunks, 2u);
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+}
+
+/**
+ * @brief Метод проверки автоматического потокового сжатия GZip ответа с трейлерами поверх HTTP/1.1
+ *
+ */
+TEST_F(WebFacadeTest, CompressGzipAutoStreamingTrailers){
+	// Создаём интеграционное окружение с автоматическим сжатием потокового ответа с трейлерами
+	WebFacadeHarness harness(proto::http::version_t::HTTP1_1);
+	// Включаем встроенный кодек GZip на обеих сторонах
+	harness.compressors({compressor::method_t::GZIP});
+	// Отправляем потоковый ответ с трейлерами
+	harness.modes(0, 1);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что сервер автоматически сжал потоковый ответ
+	ASSERT_EQ(result.encoding, "gzip");
+	// Проверяем что клиент декодировал тело ответа
+	ASSERT_EQ(result.body, "Hello");
+	// Проверяем получение трейлеров ответа
+	ASSERT_TRUE(result.trailersSeen);
+	// Проверяем значение трейлера ответа
+	ASSERT_EQ(result.trailer, "5d41402a");
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+}
+
+/**
+ * @brief Метод проверки автоматического потокового сжатия GZip ответа с трейлерами поверх HTTP/2
+ *
+ */
+TEST_F(WebFacadeTest, CompressGzipAutoStreamingTrailersHttp2){
+	// Создаём интеграционное окружение HTTP/2 с автоматическим сжатием потокового ответа с трейлерами
+	WebFacadeHarness harness(proto::http::version_t::HTTP2);
+	// Включаем встроенный кодек GZip на обеих сторонах
+	harness.compressors({compressor::method_t::GZIP});
+	// Отправляем потоковый ответ с трейлерами
+	harness.modes(0, 1);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что сервер автоматически сжал потоковый ответ
+	ASSERT_EQ(result.encoding, "gzip");
+	// Проверяем что клиент декодировал тело ответа
+	ASSERT_EQ(result.body, "Hello");
+	// Проверяем получение трейлеров ответа
+	ASSERT_TRUE(result.trailersSeen);
+	// Проверяем значение трейлера ответа
+	ASSERT_EQ(result.trailer, "5d41402a");
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+}
+
+/**
+ * @brief Метод проверки потоковой декомпрессии GZip запроса поверх HTTP/1.1
+ *
+ */
+TEST_F(WebFacadeTest, CompressGzipRequestHttp1){
+	// Создаём интеграционное окружение со сжатым запросом
+	WebFacadeHarness harness(proto::http::version_t::HTTP1_1);
+	// Включаем встроенный кодек GZip на обеих сторонах
+	harness.compressors({compressor::method_t::GZIP});
+	// Сжимаем тело запроса встроенным кодеком GZip
+	harness.requestGzip();
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что сервер декодировал тело сжатого запроса
+	ASSERT_EQ(result.request, "Hello");
+	// Проверяем что клиент получил эхо тела запроса
 	ASSERT_EQ(result.body, "Hello");
 	// Проверяем код успешного ответа
 	ASSERT_EQ(result.code, 200);
@@ -1538,6 +2541,56 @@ TEST_F(WebFacadeTest, CompressGzipHttp2){
 	// Проверяем что ответ сжат кодеком gzip
 	ASSERT_EQ(result.encoding, "gzip");
 	// Проверяем что клиент декодировал тело ответа
+	ASSERT_EQ(result.body, "Hello");
+	// Проверяем что потоковое декодирование отдало тело по фрагментам до завершения
+	ASSERT_GE(result.chunks, 2u);
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+}
+
+/**
+ * @brief Метод проверки потоковой декомпрессии GZip ответа в два приёма поверх HTTP/2
+ *
+ */
+TEST_F(WebFacadeTest, CompressGzipStreamingResponseHttp2){
+	// Создаём интеграционное окружение HTTP/2 с потоковым сжатым ответом
+	WebFacadeHarness harness(proto::http::version_t::HTTP2);
+	// Включаем встроенный кодек GZip на обеих сторонах
+	harness.compressors({compressor::method_t::GZIP});
+	// Отправляем ответ потоково сжатым в два фрагмента
+	harness.modes(0, 3);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что ответ сжат кодеком gzip
+	ASSERT_EQ(result.encoding, "gzip");
+	// Проверяем что клиент декодировал тело ответа
+	ASSERT_EQ(result.body, "Hello");
+	// Проверяем что тело получено несколькими фрагментами
+	ASSERT_GE(result.chunks, 2u);
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+}
+
+/**
+ * @brief Метод проверки потоковой декомпрессии GZip запроса поверх HTTP/2
+ *
+ */
+TEST_F(WebFacadeTest, CompressGzipRequestHttp2){
+	// Создаём интеграционное окружение HTTP/2 со сжатым запросом
+	WebFacadeHarness harness(proto::http::version_t::HTTP2);
+	// Включаем встроенный кодек GZip на обеих сторонах
+	harness.compressors({compressor::method_t::GZIP});
+	// Сжимаем тело запроса встроенным кодеком GZip
+	harness.requestGzip();
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что сервер декодировал тело сжатого запроса
+	ASSERT_EQ(result.request, "Hello");
+	// Проверяем что клиент получил эхо тела запроса
 	ASSERT_EQ(result.body, "Hello");
 	// Проверяем код успешного ответа
 	ASSERT_EQ(result.code, 200);
@@ -1740,6 +2793,197 @@ TEST_F(WebH3Fixture, CompressGzipHttp3){
 	ASSERT_EQ(result.encoding, "gzip");
 	// Проверяем что клиент декодировал тело ответа
 	ASSERT_EQ(result.body, "Hello");
+	// Проверяем что потоковое декодирование отдало тело по фрагментам до завершения
+	ASSERT_GE(result.chunks, 2u);
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+}
+
+/**
+ * @brief Метод проверки встроенной компрессии Deflate поверх HTTP/1.1
+ *
+ */
+TEST_F(WebFacadeTest, CompressDeflate){
+	// Создаём интеграционное окружение с кодеком Deflate
+	WebFacadeHarness harness(proto::http::version_t::HTTP1_1);
+	// Включаем встроенный кодек Deflate на обеих сторонах
+	harness.compressors({compressor::method_t::ZLIB});
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что ответ сжат кодеком deflate
+	ASSERT_EQ(result.encoding, "deflate");
+	// Проверяем что клиент декодировал тело ответа
+	ASSERT_EQ(result.body, "Hello");
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+}
+
+/**
+ * @brief Метод проверки встроенной компрессии Brotli поверх HTTP/1.1
+ *
+ */
+TEST_F(WebFacadeTest, CompressBrotli){
+	// Создаём интеграционное окружение с кодеком Brotli
+	WebFacadeHarness harness(proto::http::version_t::HTTP1_1);
+	// Включаем встроенный кодек Brotli на обеих сторонах
+	harness.compressors({compressor::method_t::BROTLI});
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что ответ сжат кодеком br
+	ASSERT_EQ(result.encoding, "br");
+	// Проверяем что клиент декодировал тело ответа
+	ASSERT_EQ(result.body, "Hello");
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+}
+
+/**
+ * @brief Метод проверки встроенной компрессии ZStandard поверх HTTP/1.1
+ *
+ */
+TEST_F(WebFacadeTest, CompressZstd){
+	// Создаём интеграционное окружение с кодеком ZStandard
+	WebFacadeHarness harness(proto::http::version_t::HTTP1_1);
+	// Включаем встроенный кодек ZStandard на обеих сторонах
+	harness.compressors({compressor::method_t::ZSTD});
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что ответ сжат кодеком zstd
+	ASSERT_EQ(result.encoding, "zstd");
+	// Проверяем что клиент декодировал тело ответа
+	ASSERT_EQ(result.body, "Hello");
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+}
+
+/**
+ * @brief Метод проверки встроенной компрессии Deflate поверх HTTP/2
+ *
+ */
+TEST_F(WebFacadeTest, CompressDeflateHttp2){
+	// Создаём интеграционное окружение HTTP/2 с кодеком Deflate
+	WebFacadeHarness harness(proto::http::version_t::HTTP2);
+	// Включаем встроенный кодек Deflate на обеих сторонах
+	harness.compressors({compressor::method_t::ZLIB});
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что ответ сжат кодеком deflate
+	ASSERT_EQ(result.encoding, "deflate");
+	// Проверяем что клиент декодировал тело ответа
+	ASSERT_EQ(result.body, "Hello");
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+}
+
+/**
+ * @brief Метод проверки встроенной компрессии Brotli поверх HTTP/2
+ *
+ */
+TEST_F(WebFacadeTest, CompressBrotliHttp2){
+	// Создаём интеграционное окружение HTTP/2 с кодеком Brotli
+	WebFacadeHarness harness(proto::http::version_t::HTTP2);
+	// Включаем встроенный кодек Brotli на обеих сторонах
+	harness.compressors({compressor::method_t::BROTLI});
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что ответ сжат кодеком br
+	ASSERT_EQ(result.encoding, "br");
+	// Проверяем что клиент декодировал тело ответа
+	ASSERT_EQ(result.body, "Hello");
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+}
+
+/**
+ * @brief Метод проверки встроенной компрессии ZStandard поверх HTTP/2
+ *
+ */
+TEST_F(WebFacadeTest, CompressZstdHttp2){
+	// Создаём интеграционное окружение HTTP/2 с кодеком ZStandard
+	WebFacadeHarness harness(proto::http::version_t::HTTP2);
+	// Включаем встроенный кодек ZStandard на обеих сторонах
+	harness.compressors({compressor::method_t::ZSTD});
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что ответ сжат кодеком zstd
+	ASSERT_EQ(result.encoding, "zstd");
+	// Проверяем что клиент декодировал тело ответа
+	ASSERT_EQ(result.body, "Hello");
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+}
+
+/**
+ * @brief Метод проверки встроенной компрессии Deflate поверх HTTP/3
+ *
+ */
+TEST_F(WebH3Fixture, CompressDeflateHttp3){
+	// Создаём интеграционное окружение HTTP/3 с кодеком Deflate
+	WebFacadeHarness harness(proto::http::version_t::HTTP3, this->_security.get());
+	// Включаем встроенный кодек Deflate на обеих сторонах
+	harness.compressors({compressor::method_t::ZLIB});
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(10000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что ответ сжат кодеком deflate
+	ASSERT_EQ(result.encoding, "deflate");
+	// Проверяем что клиент декодировал тело ответа
+	ASSERT_EQ(result.body, "Hello");
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+}
+
+/**
+ * @brief Метод проверки встроенной компрессии Brotli поверх HTTP/3
+ *
+ */
+TEST_F(WebH3Fixture, CompressBrotliHttp3){
+	// Создаём интеграционное окружение HTTP/3 с кодеком Brotli
+	WebFacadeHarness harness(proto::http::version_t::HTTP3, this->_security.get());
+	// Включаем встроенный кодек Brotli на обеих сторонах
+	harness.compressors({compressor::method_t::BROTLI});
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(10000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что ответ сжат кодеком br
+	ASSERT_EQ(result.encoding, "br");
+	// Проверяем что клиент декодировал тело ответа
+	ASSERT_EQ(result.body, "Hello");
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+}
+
+/**
+ * @brief Метод проверки встроенной компрессии ZStandard поверх HTTP/3
+ *
+ */
+TEST_F(WebH3Fixture, CompressZstdHttp3){
+	// Создаём интеграционное окружение HTTP/3 с кодеком ZStandard
+	WebFacadeHarness harness(proto::http::version_t::HTTP3, this->_security.get());
+	// Включаем встроенный кодек ZStandard на обеих сторонах
+	harness.compressors({compressor::method_t::ZSTD});
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(10000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что ответ сжат кодеком zstd
+	ASSERT_EQ(result.encoding, "zstd");
+	// Проверяем что клиент декодировал тело ответа
+	ASSERT_EQ(result.body, "Hello");
 	// Проверяем код успешного ответа
 	ASSERT_EQ(result.code, 200);
 }
@@ -1793,16 +3037,76 @@ TEST_F(WebTlsFixture, FingerprintTls){
 	ASSERT_TRUE(result.fingerprint);
 	// Проверяем что отпечаток JA3 сформирован
 	ASSERT_FALSE(result.ja3.empty());
+	// Создаём контекст безопасности клиента с расширенным списком ALPN для отличного профиля
+	const tls::coder::id_t captureCtl = tls::coder::context(event::node_t::CLIENT, event::protocol_t::TCP);
+	// Устанавливаем доменное имя удалённого узла
+	tls::coder::serverNameIndication(captureCtl, "localhost");
+	// Устанавливаем доверенный центр сертификации тестового узла
+	tls::coder::ca(captureCtl, "../sh/certificates/ca.pem");
+	// Снимаем проверку имени сервера на клиентском узле
+	tls::coder::validateServerNameIndication(captureCtl, false);
+	// Устанавливаем расширенный список ALPN протоколов клиенту
+	tls::coder::alpn(captureCtl, {tls::coder::alpn_t{0, "h2"}, tls::coder::alpn_t{1, "http/1.1"}});
+	// Создаём окружение захвата отличного профиля отпечатка
+	WebFacadeHarness captureHarness(proto::http::version_t::HTTP1_1, nullptr, proto::http::auth_t::type_t::NONE, proto::http::auth_t::hash_t::SHA256, cts, captureCtl);
+	// Включаем мультипротокольный режим сервера для выбора фронта по ALPN
+	captureHarness.multi();
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t capture = captureHarness.execute(10000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(capture.timedOut);
+	// Проверяем что эхо доставлено поверх TLS
+	ASSERT_EQ(capture.body, "Hello");
+	// Проверяем что отпечаток клиента снят сервером
+	ASSERT_TRUE(capture.fingerprint);
+	// Проверяем что профиль отпечатка отличается от исходного
+	ASSERT_NE(capture.snapshot, result.snapshot);
 	// Создаём склад отпечатков для установки браузерного шаблона
 	awh::fingerprint::Store installed;
 	// Загружаем снятый профиль отпечатка из двоичного снимка
 	awh::fingerprint::profile_t loaded;
 	// Проверяем загрузку профиля из снимка
-	ASSERT_TRUE(awh::fingerprint::load(result.snapshot.data(), result.snapshot.size(), loaded));
+	ASSERT_TRUE(awh::fingerprint::load(capture.snapshot.data(), capture.snapshot.size(), loaded));
 	// Добавляем профиль в склад отпечатков
 	const uint8_t fid = installed.add(loaded);
 	// Проверяем что профиль склада получил опознаватель
 	ASSERT_NE(fid, static_cast <uint8_t> (0));
+	// Проверяем число профилей склада
+	ASSERT_EQ(installed.count(), static_cast <size_t> (1));
+	// Перечень опознавателей склада
+	vector <uint8_t> ids;
+	// Проверяем получение перечня опознавателей
+	ASSERT_TRUE(installed.list(ids));
+	// Проверяем число опознавателей склада
+	ASSERT_EQ(ids.size(), static_cast <size_t> (1));
+	// Проверяем опознаватель добавленного профиля
+	ASSERT_EQ(ids[0], fid);
+	// Найденный профиль склада
+	awh::fingerprint::profile_t found;
+	// Проверяем получение профиля из склада
+	ASSERT_TRUE(installed.get(fid, found));
+	// Снимок склада отпечатков
+	vector <uint8_t> storeData;
+	// Проверяем снятие переносимого снимка склада
+	ASSERT_TRUE(installed.snapshot(storeData));
+	// Склад, поднятый из снимка
+	awh::fingerprint::Store restored;
+	// Проверяем подъём склада из снимка
+	ASSERT_TRUE(restored.load(storeData.data(), storeData.size()));
+	// Проверяем число профилей поднятого склада
+	ASSERT_EQ(restored.count(), static_cast <size_t> (1));
+	// Перечень опознавателей поднятого склада
+	vector <uint8_t> restoredIds;
+	// Проверяем получение перечня опознавателей поднятого склада
+	ASSERT_TRUE(restored.list(restoredIds));
+	// Проверяем число опознавателей поднятого склада
+	ASSERT_EQ(restoredIds.size(), static_cast <size_t> (1));
+	// Проверяем опознаватель профиля поднятого склада
+	ASSERT_EQ(restoredIds[0], fid);
+	// Профиль поднятого склада
+	awh::fingerprint::profile_t restoredProfile;
+	// Проверяем получение профиля из поднятого склада
+	ASSERT_TRUE(restored.get(fid, restoredProfile));
 	// Устанавливаем склад отпечатков для кодера TLS
 	tls::coder::fingerprint(&installed);
 	// Создаём второе окружение WEB поверх TLS с установкой браузерного шаблона
@@ -1819,4 +3123,650 @@ TEST_F(WebTlsFixture, FingerprintTls){
 	ASSERT_EQ(second.body, "Hello");
 	// Проверяем что отпечаток клиента снят сервером
 	ASSERT_TRUE(second.fingerprint);
+	// Проверяем что установленный шаблон изменил наблюдаемый профиль клиента
+	ASSERT_NE(second.snapshot, result.snapshot);
 }
+
+/**
+ * @brief Класс параметризованной фикстуры DIGEST-авторизации по алгоритмам хэширования
+ *
+ */
+class WebDigestHashFixture : public ::testing::TestWithParam <proto::http::auth_t::hash_t> {};
+
+/**
+ * @brief Метод проверки DIGEST-авторизации поверх HTTP/1.1 для алгоритма хэширования
+ *
+ */
+TEST_P(WebDigestHashFixture, DigestOverHttp1){
+	// Создаём интеграционное окружение с DIGEST-авторизацией заданного алгоритма
+	WebFacadeHarness harness(proto::http::version_t::HTTP1_1, nullptr, proto::http::auth_t::type_t::DIGEST, GetParam());
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что ответ получен
+	ASSERT_TRUE(result.answered);
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+	// Проверяем эхо тела ответа
+	ASSERT_EQ(result.body, "Hello");
+}
+
+/**
+ * @brief Метод проверки DIGEST-авторизации поверх HTTP/2 для алгоритма хэширования
+ *
+ */
+TEST_P(WebDigestHashFixture, DigestOverHttp2){
+	// Создаём интеграционное окружение HTTP/2 с DIGEST-авторизацией заданного алгоритма
+	WebFacadeHarness harness(proto::http::version_t::HTTP2, nullptr, proto::http::auth_t::type_t::DIGEST, GetParam());
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что ответ получен
+	ASSERT_TRUE(result.answered);
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+	// Проверяем эхо тела ответа
+	ASSERT_EQ(result.body, "Hello");
+}
+
+/**
+ * @brief Набор алгоритмов хэширования DIGEST-авторизации
+ *
+ */
+INSTANTIATE_TEST_SUITE_P(DigestHashes, WebDigestHashFixture, ::testing::Values(
+	proto::http::auth_t::hash_t::MD5,
+	proto::http::auth_t::hash_t::SHA1,
+	proto::http::auth_t::hash_t::SHA224,
+	proto::http::auth_t::hash_t::SHA256,
+	proto::http::auth_t::hash_t::SHA384,
+	proto::http::auth_t::hash_t::SHA512
+));
+
+/**
+ * @brief Класс параметризованной фикстуры DIGEST-авторизации поверх HTTP/3
+ *
+ */
+class WebH3DigestFixture : public QuicFixture, public ::testing::WithParamInterface <proto::http::auth_t::hash_t> {};
+
+/**
+ * @brief Метод проверки DIGEST-авторизации поверх HTTP/3 для алгоритма хэширования
+ *
+ */
+TEST_P(WebH3DigestFixture, DigestOverHttp3){
+	// Создаём интеграционное окружение HTTP/3 с DIGEST-авторизацией заданного алгоритма
+	WebFacadeHarness harness(proto::http::version_t::HTTP3, this->_security.get(), proto::http::auth_t::type_t::DIGEST, GetParam());
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(10000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что ответ получен
+	ASSERT_TRUE(result.answered);
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+	// Проверяем эхо тела ответа
+	ASSERT_EQ(result.body, "Hello");
+}
+
+/**
+ * @brief Набор алгоритмов хэширования DIGEST-авторизации поверх HTTP/3
+ *
+ */
+INSTANTIATE_TEST_SUITE_P(DigestHashesHttp3, WebH3DigestFixture, ::testing::Values(
+	proto::http::auth_t::hash_t::MD5,
+	proto::http::auth_t::hash_t::SHA1,
+	proto::http::auth_t::hash_t::SHA224,
+	proto::http::auth_t::hash_t::SHA256,
+	proto::http::auth_t::hash_t::SHA384,
+	proto::http::auth_t::hash_t::SHA512
+));
+
+/**
+ * @brief Метод проверки BASIC-авторизации WEB поверх HTTP/2
+ *
+ */
+TEST_F(WebFacadeTest, AuthBasicHttp2){
+	// Создаём интеграционное окружение HTTP/2 с BASIC-авторизацией
+	WebFacadeHarness harness(proto::http::version_t::HTTP2, nullptr, proto::http::auth_t::type_t::BASIC);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что ответ получен
+	ASSERT_TRUE(result.answered);
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+	// Проверяем эхо тела ответа
+	ASSERT_EQ(result.body, "Hello");
+}
+
+/**
+ * @brief Метод проверки BEARER-авторизации WEB поверх HTTP/2
+ *
+ */
+TEST_F(WebFacadeTest, AuthBearerHttp2){
+	// Создаём интеграционное окружение HTTP/2 с BEARER-авторизацией
+	WebFacadeHarness harness(proto::http::version_t::HTTP2, nullptr, proto::http::auth_t::type_t::BEARER);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что ответ получен
+	ASSERT_TRUE(result.answered);
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+	// Проверяем эхо тела ответа
+	ASSERT_EQ(result.body, "Hello");
+}
+
+/**
+ * @brief Метод проверки HMAC-авторизации WEB поверх HTTP/2
+ *
+ */
+TEST_F(WebFacadeTest, AuthHmacHttp2){
+	// Создаём интеграционное окружение HTTP/2 с авторизацией подписью HMAC
+	WebFacadeHarness harness(proto::http::version_t::HTTP2, nullptr, proto::http::auth_t::type_t::HMAC, proto::http::auth_t::hash_t::SHA256);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что ответ получен
+	ASSERT_TRUE(result.answered);
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+	// Проверяем эхо тела ответа
+	ASSERT_EQ(result.body, "Hello");
+}
+
+/**
+ * @brief Метод проверки BASIC-авторизации WEB поверх HTTP/3
+ *
+ */
+TEST_F(WebH3Fixture, AuthBasicHttp3){
+	// Создаём интеграционное окружение HTTP/3 с BASIC-авторизацией
+	WebFacadeHarness harness(proto::http::version_t::HTTP3, this->_security.get(), proto::http::auth_t::type_t::BASIC);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(10000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что ответ получен
+	ASSERT_TRUE(result.answered);
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+	// Проверяем эхо тела ответа
+	ASSERT_EQ(result.body, "Hello");
+}
+
+/**
+ * @brief Метод проверки BEARER-авторизации WEB поверх HTTP/3
+ *
+ */
+TEST_F(WebH3Fixture, AuthBearerHttp3){
+	// Создаём интеграционное окружение HTTP/3 с BEARER-авторизацией
+	WebFacadeHarness harness(proto::http::version_t::HTTP3, this->_security.get(), proto::http::auth_t::type_t::BEARER);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(10000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что ответ получен
+	ASSERT_TRUE(result.answered);
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+	// Проверяем эхо тела ответа
+	ASSERT_EQ(result.body, "Hello");
+}
+
+/**
+ * @brief Метод проверки HMAC-авторизации WEB поверх HTTP/3
+ *
+ */
+TEST_F(WebH3Fixture, AuthHmacHttp3){
+	// Создаём интеграционное окружение HTTP/3 с авторизацией подписью HMAC
+	WebFacadeHarness harness(proto::http::version_t::HTTP3, this->_security.get(), proto::http::auth_t::type_t::HMAC, proto::http::auth_t::hash_t::SHA256);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(10000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что ответ получен
+	ASSERT_TRUE(result.answered);
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+	// Проверяем эхо тела ответа
+	ASSERT_EQ(result.body, "Hello");
+}
+
+/**
+ * @brief Внутренние средства проверки разбора request-target сервером
+ *
+ */
+namespace {
+	/**
+	 * @brief Класс тестового клиента, инициирующего подключение на запуске
+	 *
+	 */
+	class RawWebClient : public client_t {
+		private:
+			// Признак выполненного подключения
+			bool _connected;
+		public:
+			/**
+			 * @brief Метод обработки изменения статуса запуска события клиента
+			 *
+			 * @param index  индекс очереди запускаемого события
+			 * @param status новый статус клиента
+			 *
+			 */
+			void status(const uint8_t index, const event::status_t status) noexcept override {
+				// Если запущено событие клиента и подключение ещё не выполнялось
+				if((index == 0) && (status == event::status_t::LAUNCHED) && !this->_connected){
+					// Инициируем подключение к серверу по идентификатору события клиента
+					if(this->_unit->client.connect(static_cast <event::id_t> (this->_id.eid))){
+						// Запоминаем признак выполненного подключения
+						this->_connected = true;
+						// Запускаем событие клиента после подключения
+						this->_unit->client.launch(this->_id.eid);
+					}
+				}
+			}
+			/**
+			 * @brief Конструктор
+			 *
+			 */
+			explicit RawWebClient() noexcept : client_t(), _connected(false) {}
+	};
+	/**
+	 * @brief Класс интеграционного окружения сервера WEB для разбора raw HTTP-запросов
+	 *
+	 */
+	class RawWebHarness {
+		private:
+			// Уведомитель сторожевого таймаута
+			unit::notifier_t _notifier;
+			// Идентификатор события уведомителя сторожевого таймаута
+			event::id_t _watchdog;
+			// Серверный фасад WEB
+			server::web_t _server;
+			// Клиентский фасад raw-обмена по TCP
+			RawWebClient _client;
+			// Накопитель принятых клиентом октетов
+			string _rx;
+			// Отправляемый raw HTTP-запрос
+			string _request;
+			// Разобранный адрес последнего запроса сервера
+			uri_t _uri;
+			// Метод последнего запроса сервера
+			proto::http::method_t _method;
+			// Признак полученного сервером события request
+			bool _requested;
+			// Признак полученного клиентом ответа сервера
+			bool _answered;
+			// Признак прерывания прогона сторожевым таймаутом
+			bool _timedOut;
+			// Порт прослушивания сервера
+			uint16_t _port;
+		private:
+			/**
+			 * @brief Метод обработки изменения статуса сервера
+			 *
+			 * @param status статус состояния
+			 *
+			 */
+			void serverStatus(const event::status_t status) noexcept {
+				// Если сервер запущен
+				if(status == event::status_t::LAUNCHED){
+					// Начинаем прослушивание подключений
+					this->_server.listen(100);
+					// Поднимаем клиента в том же потоке цикла
+					this->_client.start();
+				}
+			}
+			/**
+			 * @brief Метод обработки полученного сервером запроса
+			 *
+			 * @param method метод запроса
+			 * @param uri    разобранный адрес запроса
+			 *
+			 */
+			void serverRequest([[maybe_unused]] const event::id_t, [[maybe_unused]] const uint64_t, const proto::http::method_t method, const uri_t & uri) noexcept {
+				// Запоминаем метод запроса
+				this->_method = method;
+				// Запоминаем разобранный адрес запроса
+				this->_uri = uri;
+				// Отмечаем получение запроса сервером
+				this->_requested = true;
+			}
+			/**
+			 * @brief Метод обработки завершения запроса сервером
+			 *
+			 * @param cid идентификатор события соединения
+			 * @param sid идентификатор потока
+			 *
+			 */
+			void serverComplete(const event::id_t cid, const uint64_t sid) noexcept {
+				// Заголовки ответа с провайдером
+				proto::http::headers_t headers(std::make_unique <proto::http::response_t> (proto::http::version_t::HTTP1_1, static_cast <uint16_t> (200), string("OK")));
+				// Устанавливаем пустую длину тела ответа
+				headers.emplace("Content-Length", "0", proto::http::headers_t::mode_t::REPLACE);
+				// Отправляем пустой успешный ответ
+				this->_server.send(cid, sid, headers, nullptr, 0);
+			}
+			/**
+			 * @brief Метод обработки подключения клиента
+			 *
+			 * @param ok результат подключения
+			 *
+			 */
+			void clientConnect(const bool ok) noexcept {
+				// Если подключение установлено - отправляем raw HTTP-запрос
+				if(ok)
+					// Отправляем raw HTTP-запрос серверу
+					this->_client.send(this->_request.data(), this->_request.size());
+			}
+			/**
+			 * @brief Метод обработки принятых клиентом данных
+			 *
+			 * @param buffer буфер входящих данных
+			 * @param size   размер буфера входящих данных
+			 *
+			 */
+			void clientRead(const uint8_t * buffer, const size_t size) noexcept {
+				// Дописываем принятые октеты к накопителю
+				this->_rx.append(reinterpret_cast <const char *> (buffer), size);
+				// Если шапка ответа сервера получена полностью
+				if(this->_rx.find("\r\n\r\n") != string::npos){
+					// Отмечаем получение успешного ответа сервера
+					this->_answered = (this->_rx.compare(0, 12, "HTTP/1.1 200") == 0);
+					// Останавливаем клиента
+					this->_client.stop();
+					// Будим цикл событий сервера
+					this->_server.stop();
+				}
+			}
+			/**
+			 * @brief Метод обработки триггера сторожевого таймаута
+			 *
+			 * @param eid  идентификатор события уведомителя
+			 * @param size размер принятого сигнала
+			 *
+			 */
+			void watchdog([[maybe_unused]] const event::id_t eid, [[maybe_unused]] const size_t size) noexcept {
+				// Помечаем прерывание прогона сторожевым таймаутом
+				this->_timedOut = true;
+				// Останавливаем клиента
+				this->_client.stop();
+				// Будим цикл событий сервера
+				this->_server.stop();
+			}
+		public:
+			/**
+			 * @brief Метод выполнения прогона с отправкой raw HTTP-запроса
+			 *
+			 * @param request raw HTTP-запрос
+			 * @param timeout сторожевой таймаут в миллисекундах
+			 *
+			 */
+			void execute(const string & request, const uint32_t timeout) noexcept {
+				// Запоминаем отправляемый raw HTTP-запрос
+				this->_request = request;
+				// Выбираем свободный порт прослушивания
+				this->_port = pickTestPort(24700);
+				// Создаём событие сервера потокового транспорта TCP
+				this->_server.init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+				// Устанавливаем хост сервера на локальной петле
+				this->_server.setHost("127.0.0.1");
+				// Устанавливаем порт прослушивания сервера
+				this->_server.setPort(this->_port);
+				// Устанавливаем версию HTTP серверного фасада
+				this->_server.version(proto::http::version_t::HTTP1_1);
+				// Регистрируем коллбэк изменения статуса сервера
+				this->_server.on <void (const event::status_t)> ("status", &RawWebHarness::serverStatus, this, _1);
+				// Регистрируем коллбэк получения запроса сервером
+				this->_server.on <void (const event::id_t, const uint64_t, const proto::http::method_t, const uri_t &)> ("request", &RawWebHarness::serverRequest, this, _1, _2, _3, _4);
+				// Регистрируем коллбэк завершения запроса сервером
+				this->_server.on <void (const event::id_t, const uint64_t)> ("complete", &RawWebHarness::serverComplete, this, _1, _2);
+				// Создаём событие клиента потокового транспорта TCP
+				this->_client.init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+				// Устанавливаем опции клиента для неблокирующего обмена
+				this->_client.setOptions(event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY);
+				// Устанавливаем адрес сервера на локальной петле
+				this->_client.setTarget("127.0.0.1");
+				// Устанавливаем порт сервера
+				this->_client.setTargetPort(this->_port);
+				// Регистрируем коллбэк подключения клиента
+				this->_client.on <void (const bool)> ("connect", &RawWebHarness::clientConnect, this, _1);
+				// Регистрируем коллбэк принятых клиентом данных
+				this->_client.on <void (const uint8_t *, const size_t)> ("read", &RawWebHarness::clientRead, this, _1, _2);
+				// Создаём событие уведомителя сторожевого таймаута
+				this->_watchdog = this->_notifier.create();
+				// Регистрируем отклик триггера уведомителя
+				this->_notifier.on <void (const event::id_t, const size_t)> ("trigger", &RawWebHarness::watchdog, this, _1, _2);
+				// Обещание завершения работы фонового потока цикла событий
+				promise <void> finished;
+				// Ожидание завершения работы фонового потока цикла событий
+				future <void> waiter = finished.get_future();
+				// Запускаем сервер-лаунчер в фоновом потоке
+				std::thread worker([this, &finished]() noexcept {
+					// Запускаем цикл событий сервера
+					this->_server.start();
+					// Сигнализируем завершение работы фонового потока
+					finished.set_value();
+				});
+				// Ожидаем завершения обмена в пределах сторожевого таймаута
+				if(waiter.wait_for(chrono::milliseconds(timeout)) == future_status::timeout){
+					// Октет сигнала сторожевого таймаута
+					const uint8_t signal = 1;
+					// Передаём остановку в поток цикла через уведомитель
+					this->_notifier.trigger(this->_watchdog, &signal, sizeof(signal));
+					// Ожидаем завершения фонового потока
+					waiter.wait_for(chrono::seconds(5));
+				}
+				// Дожидаемся завершения фонового потока
+				if(worker.joinable())
+					// Соединяем фоновый поток
+					worker.join();
+			}
+			/**
+			 * @brief Метод получения разобранного адреса последнего запроса
+			 *
+			 * @return разобранный адрес запроса
+			 *
+			 */
+			const uri_t & uri() const noexcept {
+				// Выводим разобранный адрес последнего запроса
+				return this->_uri;
+			}
+			/**
+			 * @brief Метод получения метода последнего запроса
+			 *
+			 * @return метод последнего запроса
+			 *
+			 */
+			proto::http::method_t method() const noexcept {
+				// Выводим метод последнего запроса
+				return this->_method;
+			}
+			/**
+			 * @brief Метод проверки получения сервером события request
+			 *
+			 * @return признак получения запроса
+			 *
+			 */
+			bool requested() const noexcept {
+				// Выводим признак получения запроса сервером
+				return this->_requested;
+			}
+			/**
+			 * @brief Метод проверки получения клиентом успешного ответа
+			 *
+			 * @return признак получения ответа
+			 *
+			 */
+			bool answered() const noexcept {
+				// Выводим признак получения ответа клиентом
+				return this->_answered;
+			}
+			/**
+			 * @brief Метод проверки прерывания прогона сторожевым таймаутом
+			 *
+			 * @return признак прерывания прогона
+			 *
+			 */
+			bool timedOut() const noexcept {
+				// Выводим признак прерывания прогона
+				return this->_timedOut;
+			}
+			/**
+			 * @brief Конструктор
+			 *
+			 */
+			explicit RawWebHarness() noexcept :
+			 _notifier(), _watchdog(0), _server(), _client(),
+			 _rx(), _request(), _uri(),
+			 _method(proto::http::method_t::NONE),
+			 _requested(false), _answered(false), _timedOut(false), _port(0) {}
+	};
+}
+
+/**
+ * @brief Метод проверки разбора absolute-form request-target сервером
+ *
+ */
+TEST_F(WebFacadeTest, UriAbsoluteFormServer){
+	// Создаём интеграционное окружение raw HTTP-запроса
+	RawWebHarness harness;
+	// Отправляем запрос с абсолютным адресом цели
+	harness.execute("GET http://raw.example:8080/path?x=1 HTTP/1.1\r\nHost: raw.example:8080\r\nConnection: close\r\n\r\n", 8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(harness.timedOut());
+	// Проверяем что сервер получил запрос
+	ASSERT_TRUE(harness.requested());
+	// Проверяем что клиент получил ответ сервера
+	ASSERT_TRUE(harness.answered());
+	// Проверяем метод запроса
+	ASSERT_EQ(harness.method(), proto::http::method_t::GET);
+	// Проверяем схему разобранного адреса
+	ASSERT_EQ(harness.uri().scheme(), "http");
+	// Проверяем хост разобранного адреса
+	ASSERT_EQ(harness.uri().host(), "raw.example");
+	// Проверяем порт разобранного адреса
+	ASSERT_EQ(harness.uri().port(), static_cast <uint16_t> (8080));
+	// Проверяем путь и параметры разобранного адреса
+	ASSERT_EQ(harness.uri().print(uri_t::item_t::REQUEST), "/path?x=1");
+}
+
+/**
+ * @brief Метод проверки разбора authority-form request-target сервером
+ *
+ */
+TEST_F(WebFacadeTest, UriAuthorityFormServer){
+	// Создаём интеграционное окружение raw HTTP-запроса
+	RawWebHarness harness;
+	// Отправляем запрос CONNECT с authority-form целью
+	harness.execute("CONNECT raw.example:8443 HTTP/1.1\r\nHost: raw.example:8443\r\n\r\n", 8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(harness.timedOut());
+	// Проверяем что сервер получил запрос
+	ASSERT_TRUE(harness.requested());
+	// Проверяем что клиент получил ответ сервера
+	ASSERT_TRUE(harness.answered());
+	// Проверяем метод запроса
+	ASSERT_EQ(harness.method(), proto::http::method_t::CONNECT);
+	// Проверяем хост разобранного authority-form адреса
+	ASSERT_EQ(harness.uri().host(), "raw.example");
+	// Проверяем порт разобранного authority-form адреса
+	ASSERT_EQ(harness.uri().port(), static_cast <uint16_t> (8443));
+}
+
+/**
+ * @brief Метод проверки разбора origin-form request-target сервером
+ *
+ */
+TEST_F(WebFacadeTest, UriOriginFormRawServer){
+	// Создаём интеграционное окружение raw HTTP-запроса
+	RawWebHarness harness;
+	// Отправляем запрос с origin-form целью
+	harness.execute("GET /path?x=1 HTTP/1.1\r\nHost: raw.example:8080\r\n\r\n", 8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(harness.timedOut());
+	// Проверяем что сервер получил запрос
+	ASSERT_TRUE(harness.requested());
+	// Проверяем что клиент получил ответ сервера
+	ASSERT_TRUE(harness.answered());
+	// Проверяем схему разобранного адреса
+	ASSERT_EQ(harness.uri().scheme(), "http");
+	// Проверяем хост разобранного адреса
+	ASSERT_EQ(harness.uri().host(), "raw.example");
+	// Проверяем порт разобранного адреса
+	ASSERT_EQ(harness.uri().port(), static_cast <uint16_t> (8080));
+	// Проверяем путь и параметры разобранного адреса
+	ASSERT_EQ(harness.uri().print(uri_t::item_t::REQUEST), "/path?x=1");
+}
+
+/**
+ * Для операционных систем с поддержкой SCTP: Linux, FreeBSD, Solaris и illumos
+ */
+#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+/**
+ * @brief Метод проверки сквозного обмена WEB поверх SCTP STREAM
+ *
+ */
+TEST_F(WebFacadeTest, EchoOverSctpStream){
+	// Создаём интеграционное окружение WEB поверх HTTP/1.1
+	WebFacadeHarness harness(proto::http::version_t::HTTP1_1);
+	// Устанавливаем транспорт SCTP STREAM
+	harness.transport(event::type_t::STREAM, event::protocol_t::SCTP);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что сервер принял тело запроса
+	ASSERT_EQ(result.request, "Hello");
+	// Проверяем эхо тела ответа
+	ASSERT_EQ(result.body, "Hello");
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+}
+
+/**
+ * @brief Метод проверки сквозного обмена WEB поверх HTTP/2 на SCTP STREAM
+ *
+ */
+TEST_F(WebFacadeTest, EchoOverSctpStreamHttp2){
+	// Создаём интеграционное окружение WEB поверх HTTP/2
+	WebFacadeHarness harness(proto::http::version_t::HTTP2);
+	// Устанавливаем транспорт SCTP STREAM
+	harness.transport(event::type_t::STREAM, event::protocol_t::SCTP);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что сервер принял тело запроса
+	ASSERT_EQ(result.request, "Hello");
+	// Проверяем эхо тела ответа
+	ASSERT_EQ(result.body, "Hello");
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+}
+
+/**
+ * @brief Метод проверки сквозного обмена WEB поверх HTTP/3 на SCTP SEQPACKET
+ *
+ */
+TEST_F(WebFacadeTest, EchoOverSctpH3Seqpacket){
+	// Создаём интеграционное окружение WEB поверх HTTP/3
+	WebFacadeHarness harness(proto::http::version_t::HTTP3);
+	// Устанавливаем транспорт SCTP SEQPACKET
+	harness.transport(event::type_t::SEQPACKET, event::protocol_t::SCTP);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(10000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что сервер принял тело запроса
+	ASSERT_EQ(result.request, "Hello");
+	// Проверяем эхо тела ответа
+	ASSERT_EQ(result.body, "Hello");
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+}
+#endif

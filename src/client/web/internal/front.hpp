@@ -26,8 +26,10 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include "../../../../include/client/web.hpp"
 #include "../../../../include/net/uri.hpp"
+#include "../../../../include/client/web.hpp"
+#include "../../../../include/unit/timer.hpp"
+#include "../../../../include/compressor/stream.hpp"
 #include "../../../../include/proto/http/parser/http1/http.hpp"
 #include "../../../../include/proto/http/parser/http2/http.hpp"
 #include "../../../../include/proto/http/parser/http3/http.hpp"
@@ -64,6 +66,8 @@ namespace awh {
 					bool wirefin;
 					// Признак выполняемой в данный момент досылки очереди тела
 					bool flushing;
+					// Признак активного потокового декодирования тела ответа
+					bool decoding;
 					// Признак передачи конца тела в коллбэк
 					bool bodyEnded;
 					// Признак повторной отправки после вызова авторизации
@@ -78,10 +82,16 @@ namespace awh {
 					bool authRetried;
 					// Признак прерывания ответа перенаправлением
 					bool redirecting;
+					// Признак перенаправления с переподключением к другому origin
+					bool retargeting;
 					// Признак полученных заголовков ответа
 					bool headersDone;
 					// Признак привязки запроса к транспортному потоку
 					bool streamBound;
+					// Признак отказа потокового декодирования тела ответа
+					bool decodeFailed;
+					// Признак запущенного переподключения к другому origin
+					bool reconnecting;
 					// Признак воспроизводимости тела запроса при перенаправлении
 					bool reproducible;
 					// Признак полученных трейлеров ответа
@@ -118,6 +128,8 @@ namespace awh {
 					vector <uint8_t> pending;
 					// Тело исходного запроса для повторов
 					vector <uint8_t> requestBody;
+					// Потоковые декодеры слоёв кодирования тела ответа
+					vector <compressor::stream_t> decoders;
 					// Провайдер исходного запроса
 					unique_ptr <proto::http::request_t> request;
 					// Провайдер ответа сервера
@@ -134,6 +146,9 @@ namespace awh {
 			protected:
 				// Идентификатор очередного запроса
 				uint64_t _nextRid;
+			protected:
+				// Таймер отложенного переподключения к другому origin
+				unit::timer_t _timer;
 			protected:
 				// Очередь недосланных транспортом октетов
 				vector <uint8_t> _outgoing;
@@ -192,6 +207,32 @@ namespace awh {
 				 *
 				 */
 				bool flushData(state_t & state) noexcept;
+				/**
+				 * @brief Метод запуска потокового декодирования тела ответа
+				 *
+				 * @param state состояние запроса
+				 * @return      признак включения потокового декодирования
+				 *
+				 */
+				bool startDecoders(state_t & state) noexcept;
+				/**
+				 * @brief Метод завершения потокового декодирования тела ответа
+				 *
+				 * @param state состояние запроса
+				 * @return      признак успешного завершения декодирования
+				 *
+				 */
+				bool finishDecoders(state_t & state) noexcept;
+				/**
+				 * @brief Метод подачи октетов тела ответа потоковым декодерам
+				 *
+				 * @param state  состояние запроса
+				 * @param data   буфер октетов тела ответа
+				 * @param size   размер буфера октетов тела ответа
+				 * @return       признак успешного декодирования
+				 *
+				 */
+				bool feedDecoders(state_t & state, const uint8_t * data, const size_t size) noexcept;
 			protected:
 				/**
 				 * @brief Метод завершения разбора ответа сервера
@@ -386,22 +427,10 @@ namespace awh {
 				virtual void read(const uint8_t * buffer, const size_t size) noexcept = 0;
 			public:
 				/**
-				 * @brief Метод обработки готовности потока к отправке
-				 *
-				 * @param sid  идентификатор потока
-				 * @param room объём доступного окна потока
+				 * @brief Метод подготовки фронта к работе поверх нового соединения
 				 *
 				 */
-				virtual void writable(const uint64_t sid, const size_t room) noexcept;
-				/**
-				 * @brief Метод обработки данных потока QUIC
-				 *
-				 * @param sid  идентификатор потока
-				 * @param data данные потока
-				 * @param fin  признак завершения потока
-				 *
-				 */
-				virtual void stream(const uint64_t sid, const string & data, const bool fin) noexcept;
+				virtual void reconnect() noexcept;
 			public:
 				/**
 				 * @brief Метод обработки освобождения очереди отправки соединения
@@ -427,6 +456,42 @@ namespace awh {
 				 *
 				 */
 				virtual void close(const uint64_t code, string_view reason) noexcept;
+			public:
+				/**
+				 * @brief Метод обработки готовности потока к отправке
+				 *
+				 * @param sid  идентификатор потока
+				 * @param room объём доступного окна потока
+				 *
+				 */
+				virtual void writable(const uint64_t sid, const size_t room) noexcept;
+				/**
+				 * @brief Метод обработки данных потока QUIC
+				 *
+				 * @param sid  идентификатор потока
+				 * @param data данные потока
+				 * @param fin  признак завершения потока
+				 *
+				 */
+				virtual void stream(const uint64_t sid, const string & data, const bool fin) noexcept;
+			public:
+				/**
+				 * @brief Метод возобновления отложенного перенаправления после переподключения
+				 *
+				 */
+				void resume() noexcept;
+				/**
+				 * @brief Метод завершения отложенного перенаправления при отказе переподключения
+				 *
+				 */
+				void retargetFailed() noexcept;
+				/**
+				 * @brief Метод запуска отложенного переподключения к другому origin
+				 *
+				 * @param tid идентификатор сработавшего таймера
+				 *
+				 */
+				void retargetPending(const event::id_t tid) noexcept;
 			public:
 				/**
 				 * @brief Метод начала поточной отправки запроса
@@ -549,9 +614,6 @@ namespace awh {
 		 */
 		typedef class web_t::Http1 : public front_t {
 			private:
-				// Признак выполнения перенаправления после разбора
-				bool _resume;
-			private:
 				// Идентификатор активного запроса соединения
 				uint64_t _active;
 			private:
@@ -619,6 +681,12 @@ namespace awh {
 				 *
 				 */
 				bool start() noexcept override;
+			public:
+				/**
+				 * @brief Метод подготовки фронта HTTP/1.1 к работе поверх нового соединения
+				 *
+				 */
+				void reconnect() noexcept override;
 			public:
 				/**
 				 * @brief Метод обработки освобождения очереди отправки соединения
@@ -713,6 +781,12 @@ namespace awh {
 				bool start() noexcept override;
 			public:
 				/**
+				 * @brief Метод подготовки фронта HTTP/2 к работе поверх нового соединения
+				 *
+				 */
+				void reconnect() noexcept override;
+			public:
+				/**
 				 * @brief Метод отправки PING
 				 *
 				 * @param token токен проверки
@@ -766,7 +840,7 @@ namespace awh {
 				uint64_t _bidi;
 			private:
 				// Парсер HTTP/3 ответа сервера
-				proto::http::parser_http3_t _parser;
+				unique_ptr <proto::http::parser_http3_t> _parser;
 			private:
 				/**
 				 * @brief Метод проверки работы соединения по протоколу SCTP
@@ -775,6 +849,12 @@ namespace awh {
 				 *
 				 */
 				bool sctp() const noexcept;
+			private:
+				/**
+				 * @brief Метод создания парсера HTTP/3 и назначения его коллбэков
+				 *
+				 */
+				void prepareParser() noexcept;
 			private:
 				/**
 				 * @brief Метод выделения идентификатора нового запроса
@@ -860,6 +940,12 @@ namespace awh {
 				 *
 				 */
 				bool start() noexcept override;
+			public:
+				/**
+				 * @brief Метод подготовки фронта HTTP/3 к работе поверх нового соединения
+				 *
+				 */
+				void reconnect() noexcept override;
 			public:
 				/**
 				 * @brief Метод отправки PING

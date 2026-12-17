@@ -967,6 +967,7 @@ namespace awh {
 				 * \~
 				 */
 				bool setTarget(const event::id_t eid, const net::addr_t * target) noexcept;
+			public:
 				/**
 				 * \~russian
 				 * @brief Метод получения адреса хоста целевой машины
@@ -985,6 +986,41 @@ namespace awh {
 				 * \~
 				 */
 				bool getTarget(const event::id_t eid, unique_ptr <net::addr_t> & target) const noexcept;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод смены цели активного клиента с переподключением
+				 *
+				 * @details Меняет адрес и порт удалённого узла у уже запущенного события и
+				 *          переподключает его к новой цели, сохраняя идентификатор события и
+				 *          настройки: дескриптор пересоздаётся (`rebuild`), затем соединение
+				 *          поднимается заново (`connect`/`launch`). В отличие от `setTarget`
+				 *          этот метод не требует остановленного клиента - это управляемое
+				 *          переподключение, а не установка настройки до запуска.
+				 *
+				 * @param eid    идентификатор события клиента
+				 * @param target адрес хоста новой целевой машины
+				 * @param port   порт нового удалённого узла
+				 * @return       результат выполнения переподключения
+				 *
+				 * \~english
+				 * @brief Method of retargeting an active client with reconnection
+				 *
+				 * @details Changes the address and port of the remote node on an already
+				 *          launched event and reconnects it to the new target, preserving the
+				 *          event identifier and settings: the descriptor is rebuilt (`rebuild`),
+				 *          then the connection is raised anew (`connect`/`launch`). Unlike
+				 *          `setTarget` this method does not require a stopped client - it is a
+				 *          controlled reconnection, not a pre-launch setting.
+				 *
+				 * @param eid    client event identifier
+				 * @param target host address of the new target machine
+				 * @param port   port of the new remote node
+				 * @return       result of performing the reconnection
+				 *
+				 * \~
+				 */
+				bool retarget(const event::id_t eid, string_view target, const uint16_t port) noexcept;
 			public:
 				/**
 				 * \~russian

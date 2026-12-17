@@ -2331,6 +2331,52 @@ bool awh::Client::getTarget(unique_ptr <net::addr_t> & target) const noexcept {
 	return false;
 }
 /**
+ * @brief Метод смены цели активного клиента с переподключением
+ *
+ * @param target адрес хоста новой целевой машины
+ * @param port   порт нового удалённого узла
+ * @return       результат выполнения переподключения
+ *
+ */
+bool awh::Client::retarget(string_view target, const uint16_t port) noexcept {
+	// Если идентификатор клиента установлен
+	if(this->_id.eid > 0){
+		// Меняем цель активного клиента и переподключаем его к новой цели
+		const bool result = (
+			(this->_params.protocol == event::protocol_t::QUIC) ?
+			this->_unit->quic.retarget(this->_id.eid, target, port) :
+			this->_unit->client.retarget(this->_id.eid, target, port)
+		);
+		// Если переподключение удалось, сохраняем новый адрес хоста
+		if(result)
+			// Сохраняем адрес хоста целевой машины для клиента
+			this->_host = (
+				(this->_params.protocol == event::protocol_t::QUIC) ?
+				this->_unit->quic.getTarget(this->_id.eid) :
+				this->_unit->client.getTarget(this->_id.eid)
+			);
+		// Возвращаем результат переподключения
+		return result;
+	// Если идентификатор клиента не установлен
+	} else {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Client is not initialized", __PRETTY_FUNCTION__, {target, port}, log::flag_t::WARNING);
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Client is not initialized", log::flag_t::WARNING);
+		#endif
+	}
+	// Возвращаем значение по умолчанию
+	return false;
+}
+/**
  * @brief Метод получения адреса клиента
  *
  * @param address тип адреса клиента

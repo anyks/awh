@@ -216,6 +216,22 @@ bool awh::client::Web::create() noexcept {
 			log::print("%s", log::flag_t::CRITICAL, error.what());
 		#endif
 	}
+	// Если прокси-клиент не создан - сообщаем об ошибке
+	if(!result && (this->_settings.type != proxy_t::type_t::NONE)){
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Failed to create proxy client for HTTP exchange (proxy type %u)", __PRETTY_FUNCTION__, {}, log::flag_t::WARNING, static_cast <uint8_t> (this->_settings.type));
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Failed to create proxy client for HTTP exchange (proxy type %u)", log::flag_t::WARNING, static_cast <uint8_t> (this->_settings.type));
+		#endif
+	}
 	// Выводим результат
 	return result;
 }
@@ -276,6 +292,19 @@ void awh::client::Web::subscribe() noexcept {
 void awh::client::Web::proxyConnected(const bool ok) noexcept {
 	// Если туннель не установлен — сообщаем потребителю об отказе
 	if(!ok){
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Failed to establish proxy tunnel for HTTP client", __PRETTY_FUNCTION__, {ok}, log::flag_t::WARNING);
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Failed to establish proxy tunnel for HTTP client", log::flag_t::WARNING);
+		#endif
 		// Если функция обратного вызова установлена
 		if(this->_callback.is("error"))
 			// Уведомляем потребителя об отказе подключения
@@ -287,6 +316,19 @@ void awh::client::Web::proxyConnected(const bool ok) noexcept {
 	if((this->_id.ctl > 0) && !this->tunnelStreams()){
 		// Начинаем рукопожатие TLS с целевым хостом
 		if(!tls::coder::handshake(this->_id.ctl)){
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("TLS handshake with target host failed for HTTP client", __PRETTY_FUNCTION__, {ok}, log::flag_t::WARNING);
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем ошибку в лог
+				log::print("TLS handshake with target host failed for HTTP client", log::flag_t::WARNING);
+			#endif
 			// Если функция обратного вызова установлена
 			if(this->_callback.is("error"))
 				// Уведомляем потребителя об отказе рукопожатия TLS
@@ -313,6 +355,99 @@ void awh::client::Web::proxyOctets(const uint8_t * buffer, const size_t size) no
 	else
 		// Передаём октеты туннеля обработчику получения данных
 		this->read(static_cast <event::id_t> (this->_id.eid), buffer, size);
+}
+/**
+ * @brief Метод переподключения клиента к новому origin при перенаправлении
+ *
+ * @param host адрес хоста нового origin
+ * @param port порт нового origin
+ * @return     результат запуска переподключения
+ *
+ */
+bool awh::client::Web::retargetOrigin(const string & host, const uint16_t port) noexcept {
+	// Через прокси-туннель переподключение к другому origin пока не поддерживается
+	if(this->proxied()){
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Cross-origin redirect through a proxy tunnel is not supported for \"%s:%u\"", __PRETTY_FUNCTION__, {host, port}, log::flag_t::WARNING, host.c_str(), static_cast <uint32_t> (port));
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем предупреждение о неподдерживаемом переподключении через прокси
+			log::print("Cross-origin redirect through a proxy tunnel is not supported for \"%s:%u\"", log::flag_t::WARNING, host.c_str(), static_cast <uint32_t> (port));
+		#endif
+		// Выводим отказ переподключения
+		return false;
+	}
+	// Без корректного адреса и порта нового origin переподключение невозможно
+	if(host.empty() || (port == 0)){
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Cannot retarget HTTP client: invalid redirect origin \"%s:%u\"", __PRETTY_FUNCTION__, {host, port}, log::flag_t::WARNING, host.c_str(), static_cast <uint32_t> (port));
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем предупреждение о некорректном адресе нового origin
+			log::print("Cannot retarget HTTP client: invalid redirect origin \"%s:%u\"", log::flag_t::WARNING, host.c_str(), static_cast <uint32_t> (port));
+		#endif
+		// Выводим отказ переподключения
+		return false;
+	}
+	// Если задан контекст безопасности TLS
+	if(this->_id.ctl > 0){
+		// Устанавливаем имя сервера нового origin для SNI
+		tls::coder::serverNameIndication(this->_id.ctl, host);
+		// Для потокового транспорта сбрасываем TLS-сессию под новое рукопожатие
+		if((this->_params.protocol != event::protocol_t::QUIC) && !tls::coder::reset(this->_id.ctl)){
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("Failed to reset TLS session for cross-origin redirect to \"%s:%u\"", __PRETTY_FUNCTION__, {host, port}, log::flag_t::WARNING, host.c_str(), static_cast <uint32_t> (port));
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем предупреждение об отказе сброса TLS-сессии
+				log::print("Failed to reset TLS session for cross-origin redirect to \"%s:%u\"", log::flag_t::WARNING, host.c_str(), static_cast <uint32_t> (port));
+			#endif
+		}
+		// Снимаем признак завершённого рукопожатия TLS
+		this->_handshaked = false;
+	}
+	// Помечаем ожидание переподключения
+	this->_retargeting = true;
+	// Меняем цель активного клиента и запускаем переподключение
+	const bool result = client_t::retarget(host, port);
+	// Если переподключение не запущено - снимаем ожидание
+	if(!result){
+		// Снимаем признак ожидания переподключения
+		this->_retargeting = false;
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Failed to retarget HTTP client to \"%s:%u\"", __PRETTY_FUNCTION__, {host, port}, log::flag_t::WARNING, host.c_str(), static_cast <uint32_t> (port));
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку запуска переподключения
+			log::print("Failed to retarget HTTP client to \"%s:%u\"", log::flag_t::WARNING, host.c_str(), static_cast <uint32_t> (port));
+		#endif
+	}
+	// Выводим результат запуска переподключения
+	return result;
 }
 /**
  * @brief Метод получения типа сокета транспортного клиента
@@ -350,14 +485,43 @@ size_t awh::client::Web::transportSend(const void * buffer, const size_t size) n
 		// Если обмен идёт через туннель прокси-клиента и задан контекст безопасности — шифруем октеты
 		if(this->proxied() && !this->tunnelStreams() && (this->_id.ctl > 0)){
 			// Шифруем октеты контекстом безопасности TLS к целевому хосту
-			if(!tls::coder::encrypt(this->_id.ctl, buffer, size))
+			if(!tls::coder::encrypt(this->_id.ctl, buffer, size)){
+				/**
+				 * Если включён режим отладки
+				 */
+				#if defined(DEBUG_MODE)
+					// Записываем ошибку в лог
+					log::debug("TLS encryption failed for tunneled HTTP data", __PRETTY_FUNCTION__, {buffer, size}, log::flag_t::WARNING);
+				/**
+				 * Если режим отладки не включён
+				 */
+				#else
+					// Записываем ошибку в лог
+					log::print("TLS encryption failed for tunneled HTTP data", log::flag_t::WARNING);
+				#endif
 				// Выводим результат отказа шифрования
 				return result;
+			}
 			// Шифротекст уходит в туннель обработчиком события шифрования
 			return size;
 		}
 		// Отправляем октеты транспортному клиенту
 		result = this->_transport->send(buffer, size);
+	// Иначе транспортный клиент не инициализирован - сообщаем об ошибке
+	} else {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Transport client is not initialized for HTTP data sending", __PRETTY_FUNCTION__, {buffer, size}, log::flag_t::CRITICAL);
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Transport client is not initialized for HTTP data sending", log::flag_t::CRITICAL);
+		#endif
 	}
 	// Выводим результат
 	return result;
@@ -379,6 +543,22 @@ size_t awh::client::Web::transportSend(const uint64_t sid, const void * buffer, 
 	if(this->_transport != nullptr)
 		// Отправляем октеты потока транспортному клиенту
 		result = this->_transport->send(sid, buffer, size, fin);
+	// Иначе транспортный клиент не инициализирован - сообщаем об ошибке
+	else {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Transport client is not initialized for HTTP stream data sending", __PRETTY_FUNCTION__, {sid, buffer, size, fin}, log::flag_t::CRITICAL);
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Transport client is not initialized for HTTP stream data sending", log::flag_t::CRITICAL);
+		#endif
+	}
 	// Выводим результат
 	return result;
 }
@@ -394,6 +574,22 @@ void awh::client::Web::status(const uint8_t index, const event::status_t status)
 	if((this->_params.protocol == event::protocol_t::QUIC) || (index != 0)){
 		// До запуска события инициируем подключение к серверу
 		if((this->_params.protocol == event::protocol_t::QUIC) && (status == event::status_t::LAUNCHED) && !client_t::connect()){
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("Failed to connect QUIC transport for HTTP client", __PRETTY_FUNCTION__, {
+					static_cast <uint16_t> (index),
+					static_cast <uint16_t> (status)
+				}, log::flag_t::WARNING);
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем ошибку в лог
+				log::print("Failed to connect QUIC transport for HTTP client", log::flag_t::WARNING);
+			#endif
 			// Если функция обратного вызова установлена
 			if(this->_callback.is("error"))
 				// Уведомляем потребителя об отказе подключения
@@ -412,8 +608,8 @@ void awh::client::Web::status(const uint8_t index, const event::status_t status)
 	switch(index){
 		// Если получен статус собственного события клиента
 		case 0: {
-			// Если событие клиента запущено
-			if(status == event::status_t::LAUNCHED){
+			// Если событие клиента запущено и обмен ведёт собственный транспорт
+			if((status == event::status_t::LAUNCHED) && !this->proxied()){
 				/**
 				 * Число потоков SCTP задаётся лишь на системах с нативным SCTP
 				 */
@@ -437,6 +633,25 @@ void awh::client::Web::status(const uint8_t index, const event::status_t status)
 				if(client_t::connect())
 					// Поднимаем событие соединения в работу
 					this->_unit->client.launch(this->_id.eid);
+				// Иначе подключиться не удалось - сообщаем об ошибке
+				else {
+					/**
+					 * Если включён режим отладки
+					 */
+					#if defined(DEBUG_MODE)
+						// Записываем ошибку в лог
+						log::debug("Failed to connect HTTP client event %u", __PRETTY_FUNCTION__, {
+							static_cast <uint16_t> (index),
+							static_cast <uint16_t> (status)
+						}, log::flag_t::WARNING, static_cast <uint32_t> (this->_id.eid));
+					/**
+					 * Если режим отладки не включён
+					 */
+					#else
+						// Записываем ошибку в лог
+						log::print("Failed to connect HTTP client event %u", log::flag_t::WARNING, static_cast <uint32_t> (this->_id.eid));
+					#endif
+				}
 			}
 		} break;
 	}
@@ -455,6 +670,43 @@ void awh::client::Web::connect(const event::id_t cid, const bool ok) noexcept {
 	try {
 		// Если подключение не выполнено
 		if(!ok){
+			// Если ожидалось переподключение при перенаправлении - отдаём исходный ответ
+			if(this->_retargeting){
+				// Снимаем признак ожидания переподключения
+				this->_retargeting = false;
+				/**
+				 * Если включён режим отладки
+				 */
+				#if defined(DEBUG_MODE)
+					// Записываем ошибку в лог
+					log::debug("Failed to reconnect HTTP client for cross-origin redirect (event %u)", __PRETTY_FUNCTION__, {cid, ok}, log::flag_t::WARNING, static_cast <uint32_t> (cid));
+				/**
+				 * Если режим отладки не включён
+				 */
+				#else
+					// Записываем предупреждение об отказе переподключения
+					log::print("Failed to reconnect HTTP client for cross-origin redirect (event %u)", log::flag_t::WARNING, static_cast <uint32_t> (cid));
+				#endif
+				// Завершаем отложенное перенаправление исходным ответом
+				if(this->_front != nullptr)
+					// Отдаём потребителю исходный ответ перенаправления
+					this->_front->retargetFailed();
+				// Завершаем обработку
+				return;
+			}
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("Connection to HTTP server failed (event %u)", __PRETTY_FUNCTION__, {cid, ok}, log::flag_t::WARNING, static_cast <uint32_t> (cid));
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем ошибку в лог
+				log::print("Connection to HTTP server failed (event %u)", log::flag_t::WARNING, static_cast <uint32_t> (cid));
+			#endif
 			// Если функция обратного вызова установлена
 			if(this->_callback.is("error"))
 				// Уведомляем потребителя об отказе подключения
@@ -463,10 +715,42 @@ void awh::client::Web::connect(const event::id_t cid, const bool ok) noexcept {
 			return;
 		}
 		// Если задан контекст безопасности TLS и рукопожатие ещё не завершено — ведём его базовой обработкой
-		if(!this->proxied() && (this->_id.ctl > 0) && (this->_params.protocol != event::protocol_t::QUIC) && (this->_front == nullptr) && !this->_handshaked){
+		if(!this->proxied() && (this->_id.ctl > 0) && (this->_params.protocol != event::protocol_t::QUIC) &&
+		   !this->_handshaked && ((this->_front == nullptr) || this->_retargeting)){
 			// Передаём подключение базовому клиенту для запуска рукопожатия TLS
 			client_t::connect(cid, ok);
 			// Завершаем обработку до завершения рукопожатия
+			return;
+		}
+		// Если выполняется переподключение к новому origin — сохраняем фронт и состояние запроса
+		if(this->_retargeting && (this->_front != nullptr)){
+			// Снимаем признак ожидания переподключения
+			this->_retargeting = false;
+			// Готовим протокольный фронт к работе поверх нового соединения
+			this->_front->reconnect();
+			// Начинаем обмен по протоколу фронта
+			if(this->_front->start())
+				// Возобновляем отложенное перенаправление
+				this->_front->resume();
+			// Если начать обмен не удалось
+			else {
+				/**
+				 * Если включён режим отладки
+				 */
+				#if defined(DEBUG_MODE)
+					// Записываем ошибку в лог
+					log::debug("Failed to restart HTTP protocol front after reconnect (event %u)", __PRETTY_FUNCTION__, {cid, ok}, log::flag_t::WARNING, static_cast <uint32_t> (cid));
+				/**
+				 * Если режим отладки не включён
+				 */
+				#else
+					// Записываем ошибку в лог
+					log::print("Failed to restart HTTP protocol front after reconnect (event %u)", log::flag_t::WARNING, static_cast <uint32_t> (cid));
+				#endif
+				// Завершаем отложенное перенаправление исходным ответом
+				this->_front->retargetFailed();
+			}
+			// Завершаем обработку
 			return;
 		}
 		// Создаём протокольный фронт выбранного протокола транспорта
@@ -502,9 +786,25 @@ void awh::client::Web::connect(const event::id_t cid, const bool ok) noexcept {
 				// Уведомляем потребителя об открытии соединения
 				this->_callback.call <void (const uint64_t)> ("open", 0);
 		// Если начать обмен не удалось
-		} else if(this->_callback.is("error"))
-			// Уведомляем потребителя об отказе начала обмена
-			this->_callback.call <void (const uint16_t)> ("error", cid);
+		} else {
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("Failed to start HTTP protocol front for event %u", __PRETTY_FUNCTION__, {cid, ok}, log::flag_t::WARNING, static_cast <uint32_t> (cid));
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем ошибку в лог
+				log::print("Failed to start HTTP protocol front for event %u", log::flag_t::WARNING, static_cast <uint32_t> (cid));
+			#endif
+			// Если функция обратного вызова установлена
+			if(this->_callback.is("error"))
+				// Уведомляем потребителя об отказе начала обмена
+				this->_callback.call <void (const uint16_t)> ("error", cid);
+		}
 	/**
 	 * Если возникает ошибка
 	 */
@@ -569,6 +869,10 @@ void awh::client::Web::writable([[maybe_unused]] const event::id_t cid, const ui
 void awh::client::Web::state([[maybe_unused]] const event::id_t cid, const event::status_t status) noexcept {
 	// Если соединение удалено
 	if(status == event::status_t::DESTROYED){
+		// При переподключении сохраняем фронт до завершения смены события
+		if(this->_retargeting)
+			// Выходим из обработки без сброса фронта
+			return;
 		// Освобождаем протокольный фронт соединения
 		this->_front.reset();
 		// Сбрасываем признак завершённого рукопожатия TLS
@@ -582,7 +886,23 @@ void awh::client::Web::state([[maybe_unused]] const event::id_t cid, const event
  * @param error код ошибки закрытия
  *
  */
-void awh::client::Web::closed([[maybe_unused]] const event::id_t cid, [[maybe_unused]] const proto::quic::error_t error) noexcept {
+void awh::client::Web::closed(const event::id_t cid, const proto::quic::error_t error) noexcept {
+	// Если соединение закрыто с ошибкой - сообщаем об ошибке
+	if(error != proto::quic::error_t::NO_ERROR){
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("HTTP client connection %u closed with error %llu", __PRETTY_FUNCTION__, {cid, static_cast <uint16_t> (error)}, log::flag_t::WARNING, static_cast <uint32_t> (cid), static_cast <unsigned long long> (error));
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем предупреждение в лог
+			log::print("HTTP client connection %u closed with error %llu", log::flag_t::WARNING, static_cast <uint32_t> (cid), static_cast <unsigned long long> (error));
+		#endif
+	}
 	// Освобождаем протокольный фронт закрытого соединения
 	this->_front.reset();
 	// Сбрасываем признак завершённого рукопожатия TLS
@@ -596,7 +916,20 @@ void awh::client::Web::closed([[maybe_unused]] const event::id_t cid, [[maybe_un
  * @param message текст ошибки
  *
  */
-void awh::client::Web::error([[maybe_unused]] const event::id_t cid, [[maybe_unused]] const event::error_t error, [[maybe_unused]] const string & message) noexcept {
+void awh::client::Web::error(const event::id_t cid, const event::error_t error, const string & message) noexcept {
+	/**
+	 * Если включён режим отладки
+	 */
+	#if defined(DEBUG_MODE)
+		// Записываем ошибку в лог
+		log::debug("HTTP client transport error %u on event %u: %s", __PRETTY_FUNCTION__, {cid, static_cast <uint16_t> (error), message}, log::flag_t::WARNING, static_cast <uint16_t> (error), static_cast <uint32_t> (cid), message.c_str());
+	/**
+	 * Если режим отладки не включён
+	 */
+	#else
+		// Записываем ошибку транспорта в лог
+		log::print("HTTP client transport error %u on event %u: %s", log::flag_t::WARNING, static_cast <uint16_t> (error), static_cast <uint32_t> (cid), message.c_str());
+	#endif
 	// Если функция обратного вызова установлена
 	if(this->_callback.is("error"))
 		// Уведомляем потребителя об отказе транспортного клиента
@@ -632,6 +965,21 @@ void awh::client::Web::read([[maybe_unused]] const event::id_t cid, const uint8_
 			#endif
 			// Передаём входящие октеты протокольному фронту
 			this->_front->read(buffer, size);
+		// Иначе протокольный фронт не создан - сообщаем об ошибке
+		} else {
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("HTTP data received for event %u without protocol front (%llu bytes)", __PRETTY_FUNCTION__, {cid, buffer, size}, log::flag_t::WARNING, static_cast <uint32_t> (cid), static_cast <unsigned long long> (size));
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем предупреждение в лог
+				log::print("HTTP data received for event %u without protocol front (%llu bytes)", log::flag_t::WARNING, static_cast <uint32_t> (cid), static_cast <unsigned long long> (size));
+			#endif
 		}
 	/**
 	 * Если возникает ошибка
@@ -708,6 +1056,21 @@ void awh::client::Web::stream([[maybe_unused]] const event::id_t cid, const uint
 			const bool end = (this->tunnelStreams() ? data.empty() : fin);
 			// Передаём данные потока протокольному фронту
 			this->_front->stream(sid, data, end);
+		// Иначе протокольный фронт не создан - сообщаем об ошибке
+		} else {
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("HTTP stream %llu data received for event %u without protocol front", __PRETTY_FUNCTION__, {cid, sid, data, fin}, log::flag_t::WARNING, static_cast <unsigned long long> (sid), static_cast <uint32_t> (cid));
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем предупреждение в лог
+				log::print("HTTP stream %llu data received for event %u without protocol front", log::flag_t::WARNING, static_cast <unsigned long long> (sid), static_cast <uint32_t> (cid));
+			#endif
 		}
 	/**
 	 * Если возникает ошибка
@@ -780,7 +1143,23 @@ void awh::client::Web::stream([[maybe_unused]] const event::id_t cid, const uint
  * @param state состояние TLS
  *
  */
-void awh::client::Web::stateTLS([[maybe_unused]] const tls::coder::id_t id, const tls::coder::state_t state) noexcept {
+void awh::client::Web::stateTLS(const tls::coder::id_t id, const tls::coder::state_t state) noexcept {
+	// Если рукопожатие TLS завершилось ошибкой - сообщаем об ошибке
+	if((state == tls::coder::state_t::FAILED) || (state == tls::coder::state_t::HANDSHAKE_FAILED)){
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("TLS state of HTTP client failed (state %u, context %llu)", __PRETTY_FUNCTION__, {id, static_cast <uint16_t> (state)}, log::flag_t::WARNING, static_cast <uint8_t> (state), static_cast <unsigned long long> (id));
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("TLS state of HTTP client failed (state %u, context %llu)", log::flag_t::WARNING, static_cast <uint8_t> (state), static_cast <unsigned long long> (id));
+		#endif
+	}
 	// Если рукопожатие TLS успешно завершено
 	if(state == tls::coder::state_t::HANDSHAKED){
 		// Запоминаем завершение рукопожатия TLS
@@ -852,6 +1231,8 @@ void awh::client::Web::stop() noexcept {
 		this->_proxy->stop();
 	// Сбрасываем признак завершённого рукопожатия TLS
 	this->_handshaked = false;
+	// Сбрасываем признак ожидания переподключения
+	this->_retargeting = false;
 	// Останавливаем работу собственного события клиента
 	client_t::stop();
 }
@@ -1027,9 +1408,23 @@ void awh::client::Web::codec(const string_view encoding, compress_callback_t com
  */
 bool awh::client::Web::browser(const uint8_t fid) noexcept {
 	// Без контекста безопасности TLS шаблон отпечатка применить нельзя
-	if(this->_id.ctl <= 0)
+	if(this->_id.ctl <= 0){
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Browser TLS fingerprint cannot be applied without TLS context", __PRETTY_FUNCTION__, {static_cast <uint16_t> (fid)}, log::flag_t::WARNING);
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Browser TLS fingerprint cannot be applied without TLS context", log::flag_t::WARNING);
+		#endif
 		// Выводим отказ применения шаблона
 		return false;
+	}
 	// Налагаем браузерный отпечаток TLS на контекст клиента
 	tls::coder::browser(this->_id.ctl, fid);
 	// Выводим успешный результат применения шаблона
@@ -1044,9 +1439,23 @@ bool awh::client::Web::browser(const uint8_t fid) noexcept {
  */
 bool awh::client::Web::ping(const uint64_t token) noexcept {
 	// Без активного протокольного фронта отправка PING невозможна
-	if(this->_front == nullptr)
+	if(this->_front == nullptr){
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Cannot send PING: no active HTTP connection", __PRETTY_FUNCTION__, {token}, log::flag_t::WARNING);
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Cannot send PING: no active HTTP connection", log::flag_t::WARNING);
+		#endif
 		// Выводим отказ отправки
 		return false;
+	}
 	// Отправляем PING активного протокольного фронта
 	return this->_front->ping(token);
 }
@@ -1059,9 +1468,23 @@ bool awh::client::Web::ping(const uint64_t token) noexcept {
  */
 bool awh::client::Web::sendEnd(const uint64_t rid) noexcept {
 	// Без активного протокольного фронта завершение невозможно
-	if(this->_front == nullptr)
+	if(this->_front == nullptr){
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Cannot complete sending request ID=%llu: no active HTTP connection", __PRETTY_FUNCTION__, {rid}, log::flag_t::WARNING, static_cast <unsigned long long> (rid));
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Cannot complete sending request ID=%llu: no active HTTP connection", log::flag_t::WARNING, static_cast <unsigned long long> (rid));
+		#endif
 		// Выводим отказ завершения
 		return false;
+	}
 	// Завершаем отправку запроса
 	return this->_front->sendEnd(rid);
 }
@@ -1075,9 +1498,23 @@ bool awh::client::Web::sendEnd(const uint64_t rid) noexcept {
  */
 bool awh::client::Web::dataSource(const uint64_t rid, const body_source_t & source) noexcept {
 	// Без активного протокольного фронта назначение источника невозможно
-	if(this->_front == nullptr)
+	if(this->_front == nullptr){
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Cannot assign request body source: no active HTTP connection", __PRETTY_FUNCTION__, {rid}, log::flag_t::WARNING);
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Cannot assign request body source: no active HTTP connection", log::flag_t::WARNING);
+		#endif
 		// Выводим отказ назначения
 		return false;
+	}
 	// Назначаем вытягивающий источник тела запроса
 	return this->_front->dataSource(rid, source);
 }
@@ -1091,9 +1528,23 @@ bool awh::client::Web::dataSource(const uint64_t rid, const body_source_t & sour
  */
 bool awh::client::Web::sendTrailers(const uint64_t rid, const proto::http::headers_t & trailers) noexcept {
 	// Без активного протокольного фронта отправка трейлеров невозможна
-	if(this->_front == nullptr)
+	if(this->_front == nullptr){
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Cannot send request trailers: no active HTTP connection", __PRETTY_FUNCTION__, {rid}, log::flag_t::WARNING);
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Cannot send request trailers: no active HTTP connection", log::flag_t::WARNING);
+		#endif
 		// Выводим отказ отправки
 		return false;
+	}
 	// Отправляем трейлеры запроса
 	return this->_front->sendTrailers(rid, trailers);
 }
@@ -1109,9 +1560,23 @@ bool awh::client::Web::sendTrailers(const uint64_t rid, const proto::http::heade
  */
 bool awh::client::Web::sendData(const uint64_t rid, const void * buffer, const size_t size, const bool endStream) noexcept {
 	// Без активного протокольного фронта отправка данных невозможна
-	if(this->_front == nullptr)
+	if(this->_front == nullptr){
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Cannot send request body: no active HTTP connection", __PRETTY_FUNCTION__, {rid, buffer, size, endStream}, log::flag_t::WARNING);
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Cannot send request body: no active HTTP connection", log::flag_t::WARNING);
+		#endif
 		// Выводим отказ отправки
 		return false;
+	}
 	// Отправляем части тела запроса
 	return this->_front->sendData(rid, buffer, size, endStream);
 }
@@ -1125,9 +1590,23 @@ bool awh::client::Web::sendData(const uint64_t rid, const void * buffer, const s
  */
 uint64_t awh::client::Web::sendHeaders(const proto::http::headers_t & headers, const bool endStream) noexcept {
 	// Без активного протокольного фронта отправка запроса невозможна
-	if(this->_front == nullptr)
+	if(this->_front == nullptr){
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Cannot send HTTP request: no active connection", __PRETTY_FUNCTION__, {endStream}, log::flag_t::WARNING);
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Cannot send HTTP request: no active connection", log::flag_t::WARNING);
+		#endif
 		// Выводим отказ отправки
 		return 0;
+	}
 	// Отправляем заголовки запроса
 	return this->_front->sendHeaders(headers, endStream);
 }
@@ -1142,9 +1621,23 @@ uint64_t awh::client::Web::sendHeaders(const proto::http::headers_t & headers, c
  */
 uint64_t awh::client::Web::send(const proto::http::headers_t & headers, const void * buffer, const size_t size) noexcept {
 	// Без активного протокольного фронта отправка запроса невозможна
-	if(this->_front == nullptr)
+	if(this->_front == nullptr){
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Cannot send HTTP request: no active connection", __PRETTY_FUNCTION__, {buffer, size}, log::flag_t::WARNING);
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Cannot send HTTP request: no active connection", log::flag_t::WARNING);
+		#endif
 		// Выводим отказ отправки
 		return 0;
+	}
 	// Отправляем запрос фиксированным буфером
 	return this->_front->send(headers, buffer, size);
 }
@@ -1274,7 +1767,7 @@ void awh::client::Web::close(const uint64_t code, string_view reason) noexcept {
  *
  */
 awh::client::Web::Web() noexcept :
- _handshaked(false), _redirects(15),
+ _handshaked(false), _retargeting(false), _redirects(15),
  _version(proto::http::version_t::HTTP1_1),
  _hash(proto::http::auth_t::hash_t::NONE),
  _scheme(proto::http::auth_t::type_t::NONE),
@@ -1305,7 +1798,7 @@ awh::client::Web::Web() noexcept :
  */
 awh::client::Web::Web(const tls::coder::id_t ctl) noexcept :
  client_t(ctl),
- _handshaked(false), _redirects(15),
+ _handshaked(false), _retargeting(false), _redirects(15),
  _version(proto::http::version_t::HTTP1_1),
  _hash(proto::http::auth_t::hash_t::NONE),
  _scheme(proto::http::auth_t::type_t::NONE),
@@ -1337,7 +1830,7 @@ awh::client::Web::Web(const tls::coder::id_t ctl) noexcept :
  */
 awh::client::Web::Web(const tls::coder::id_t ctl, unit::dns_t * dns) noexcept :
  client_t(ctl, dns),
- _handshaked(false), _redirects(15),
+ _handshaked(false), _retargeting(false), _redirects(15),
  _version(proto::http::version_t::HTTP1_1),
  _hash(proto::http::auth_t::hash_t::NONE),
  _scheme(proto::http::auth_t::type_t::NONE),

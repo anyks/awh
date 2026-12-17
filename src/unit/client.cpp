@@ -859,6 +859,73 @@ bool awh::unit::Client::getTarget(const event::id_t eid, unique_ptr <net::addr_t
 	return false;
 }
 /**
+ * @brief Метод смены цели активного клиента с переподключением
+ *
+ * @param eid    идентификатор события клиента
+ * @param target адрес хоста новой целевой машины
+ * @param port   порт нового удалённого узла
+ * @return       результат выполнения переподключения
+ *
+ */
+bool awh::unit::Client::retarget(const event::id_t eid, string_view target, const uint16_t port) noexcept {
+	// Переменная результата
+	bool result = false;
+	/**
+	 * Выполняем перехват ошибок
+	 */
+	try {
+		// Если событие клиента является актуальным
+		if(this->isActual(eid)){
+			// Устанавливаем новый адрес и порт удалённого узла события
+			if(engine::target::set(eid, target) && engine::target::port::set(eid, port)){
+				// Пересоздаём дескриптор события, сохраняя идентификатор и настройки
+				if(engine::io::rebuild(eid)){
+					// Поднимаем соединение к новой цели и запускаем работу клиента
+					result = (engine::io::connect(eid) && engine::io::launch(eid));
+					// Если переподключение к новой цели не удалось
+					if(!result){
+						// Если функция обратного вызова не установлена
+						if(!this->_callback.is("error")){
+							/**
+							 * Если включён режим отладки
+							 */
+							#if defined(DEBUG_MODE)
+								// Записываем ошибку в лог
+								log::debug("Failed to retarget client", __PRETTY_FUNCTION__, {eid, target, port}, log::flag_t::CRITICAL);
+							/**
+							 * Если режим отладки не включён
+							 */
+							#else
+								// Записываем ошибку в лог
+								log::print("Failed to retarget client", log::flag_t::CRITICAL);
+							#endif
+						}
+					}
+				}
+			}
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {eid, target, port}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+	// Возвращаем результат
+	return result;
+}
+/**
  * @brief Метод получения адреса клиента
  *
  * @param eid     идентификатор события клиента

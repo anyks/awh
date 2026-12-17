@@ -154,8 +154,12 @@ void awh::server::Web::accept(const event::id_t eid, const event::id_t cid) noex
 				else
 					// Создаём протокольный фронт соединения HTTP/1.1
 					this->_fronts.emplace(cid, make_unique <http1_t> (* this, cid));
-			// Если транспорт TCP — создаём протокольный фронт HTTP/1.1
-			} else
+			// Если транспорт HTTP/2 — соединение несёт мультиплексированные потоки
+			} else if(this->_version == proto::http::version_t::HTTP2)
+				// Создаём протокольный фронт соединения HTTP/2
+				this->_fronts.emplace(cid, make_unique <http2_t> (* this, cid));
+			// Иначе создаём протокольный фронт HTTP/1.1
+			else
 				// Создаём протокольный фронт соединения HTTP/1.1
 				this->_fronts.emplace(cid, make_unique <http1_t> (* this, cid));
 		// Если идентификатор события соответствует слушателю сервера
@@ -283,6 +287,22 @@ bool awh::server::Web::sniff(const event::id_t eid, const uint8_t * buffer, cons
 		if(entry != this->_fronts.end())
 			// Передаём октеты преамбулы протокольному фронту соединения
 			entry->second->read(pending.data(), pending.size());
+		// Иначе фронт не создан - сообщаем об ошибке
+		else {
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("Protocol front is not found for connection %u after preface detection", __PRETTY_FUNCTION__, {eid, buffer, size}, log::flag_t::WARNING, static_cast <uint32_t> (eid));
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем предупреждение в лог
+				log::print("Protocol front is not found for connection %u after preface detection", log::flag_t::WARNING, static_cast <uint32_t> (eid));
+			#endif
+		}
 		// Очищаем накопление преамбулы выбранного соединения
 		this->_preface.erase(eid);
 	}
@@ -297,11 +317,27 @@ bool awh::server::Web::sniff(const event::id_t eid, const uint8_t * buffer, cons
  * @param state состояние TLS
  *
  */
-void awh::server::Web::stateTLS(const tls::coder::id_t id, const event::id_t eid, [[maybe_unused]] const tls::coder::state_t state) noexcept {
+void awh::server::Web::stateTLS(const tls::coder::id_t id, const event::id_t eid, const tls::coder::state_t state) noexcept {
 	/**
 	 * Выполняем перехват ошибок
 	 */
 	try {
+		// Если рукопожатие TLS завершилось ошибкой - сообщаем об ошибке
+		if((state == tls::coder::state_t::FAILED) || (state == tls::coder::state_t::HANDSHAKE_FAILED)){
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("TLS state of HTTP server connection failed (state %u, context %llu, event %u)", __PRETTY_FUNCTION__, {id, eid, static_cast <uint16_t> (state)}, log::flag_t::WARNING, static_cast <uint8_t> (state), static_cast <unsigned long long> (id), static_cast <uint32_t> (eid));
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем ошибку в лог
+				log::print("TLS state of HTTP server connection failed (state %u, context %llu, event %u)", log::flag_t::WARNING, static_cast <uint8_t> (state), static_cast <unsigned long long> (id), static_cast <uint32_t> (eid));
+			#endif
+		}
 		// Если рукопожатие TLS успешно завершено и включён мультипротокольный режим
 		if((state == tls::coder::state_t::HANDSHAKED) && this->_multi){
 			// Устанавливаем опции события TLS-соединения аналогично обычному принятию
@@ -424,7 +460,23 @@ void awh::server::Web::processTLS(const tls::coder::id_t id, const event::id_t e
  * @param error код ошибки закрытия
  *
  */
-void awh::server::Web::closed(const event::id_t cid, [[maybe_unused]] const proto::quic::error_t error) noexcept {
+void awh::server::Web::closed(const event::id_t cid, const proto::quic::error_t error) noexcept {
+	// Если соединение закрыто с ошибкой - сообщаем об ошибке
+	if(error != proto::quic::error_t::NO_ERROR){
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("HTTP server connection %u closed with error %llu", __PRETTY_FUNCTION__, {eid, static_cast <uint16_t> (error)}, log::flag_t::WARNING, static_cast <uint32_t> (cid), static_cast <unsigned long long> (error));
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем предупреждение в лог
+			log::print("HTTP server connection %u closed with error %llu", log::flag_t::WARNING, static_cast <uint32_t> (cid), static_cast <unsigned long long> (error));
+		#endif
+	}
 	// Удаляем протокольный фронт соединения из списка активных
 	this->_fronts.erase(cid);
 	// Удаляем накопление преамбулы закрытого соединения
@@ -509,6 +561,22 @@ void awh::server::Web::read(const event::id_t eid, const uint8_t * buffer, const
 		else if(this->_multi && (buffer != nullptr) && (size > 0))
 			// Выбираем фронт по накопленным октетам преамбулы
 			static_cast <void> (this->sniff(eid, buffer, size));
+		// Иначе данные пришли для соединения без протокольного фронта - сообщаем об ошибке
+		else {
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("HTTP data received for connection %u without protocol front (%llu bytes)", __PRETTY_FUNCTION__, {eid, buffer, size, ctx}, log::flag_t::WARNING, static_cast <uint32_t> (eid), static_cast <unsigned long long> (size));
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем предупреждение в лог
+				log::print("HTTP data received for connection %u without protocol front (%llu bytes)", log::flag_t::WARNING, static_cast <uint32_t> (eid), static_cast <unsigned long long> (size));
+			#endif
+		}
 	/**
 	 * Если возникает ошибка
 	 */
@@ -587,6 +655,22 @@ void awh::server::Web::stream(const event::id_t cid, const uint64_t sid, const s
 		if(entry != this->_fronts.end())
 			// Передаём данные потока протокольному фронту
 			entry->second->stream(sid, data, fin);
+		// Иначе поток пришёл для неизвестного соединения - сообщаем об ошибке
+		else {
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("HTTP stream %llu data received for unknown connection %u", __PRETTY_FUNCTION__, {cid, sid, data, fin}, log::flag_t::WARNING, static_cast <unsigned long long> (sid), static_cast <uint32_t> (cid));
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем предупреждение в лог
+				log::print("HTTP stream %llu data received for unknown connection %u", log::flag_t::WARNING, static_cast <unsigned long long> (sid), static_cast <uint32_t> (cid));
+			#endif
+		}
 	/**
 	 * Если возникает ошибка
 	 */
@@ -695,7 +779,25 @@ bool awh::server::Web::listen(const uint16_t max) noexcept {
 		}
 	#endif
 	// Передаём запуск прослушивания базовому серверу
-	return server_t::listen(max);
+	const bool result = server_t::listen(max);
+	// Если прослушивание не запущено - сообщаем об ошибке
+	if(!result){
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Failed to start listening for HTTP connections", __PRETTY_FUNCTION__, {max}, log::flag_t::WARNING);
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Failed to start listening for HTTP connections", log::flag_t::WARNING);
+		#endif
+	}
+	// Выводим результат запуска прослушивания
+	return result;
 }
 /**
  * @brief Метод установки названия сервера для Digest-авторизации
@@ -864,8 +966,10 @@ awh::event::id_t awh::server::Web::addListener(const event::family_t family, con
 			this->_unit->quic.setPort(eid, port);
 			// Фиксируем параметры события слушателя
 			this->_unit->quic.commit(eid);
-			// Запускаем прослушивание события слушателя
-			this->_unit->quic.listen(eid, max);
+			// Запускаем прослушивание и работу события слушателя
+			if(this->_unit->quic.listen(eid, max))
+				// Запускаем работу события слушателя
+				this->_unit->quic.launch(eid);
 		// Иначе настраиваем событие на общем юните сервера
 		} else {
 			// Устанавливаем адрес слушателя
@@ -890,9 +994,31 @@ awh::event::id_t awh::server::Web::addListener(const event::family_t family, con
 					this->_unit->server.initMessages(eid, initmsg);
 				}
 			#endif
-			// Запускаем прослушивание события слушателя
-			this->_unit->server.listen(eid, max);
+			// Запускаем прослушивание и работу события слушателя
+			if(this->_unit->server.listen(eid, max))
+				// Запускаем работу события слушателя
+				this->_unit->server.launch(eid);
 		}
+	// Иначе событие слушателя не создано - сообщаем об ошибке
+	} else {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Failed to create HTTP listener event for %.*s:%u", __PRETTY_FUNCTION__, {
+				static_cast <uint16_t> (family),
+				static_cast <uint16_t> (type),
+				static_cast <uint16_t> (protocol),
+				host, port, max
+			}, log::flag_t::WARNING);
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Failed to create HTTP listener event for %.*s:%u", log::flag_t::WARNING);
+		#endif
 	}
 	// Возвращаем идентификатор события слушателя
 	return eid;
@@ -909,9 +1035,23 @@ bool awh::server::Web::ping(const event::id_t cid, const uint64_t token) noexcep
 	// Ищем протокольный фронт соединения
 	auto entry = this->_fronts.find(cid);
 	// Если соединение не найдено
-	if(entry == this->_fronts.end())
+	if(entry == this->_fronts.end()){
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Cannot send PING: HTTP connection %u is not found", __PRETTY_FUNCTION__, {cid, token}, log::flag_t::WARNING, static_cast <uint32_t> (cid));
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Cannot send PING: HTTP connection %u is not found", log::flag_t::WARNING, static_cast <uint32_t> (cid));
+		#endif
 		// Выводим отказ отправки PING
 		return false;
+	}
 	// Отправляем PING соединению
 	return entry->second->ping(token);
 }
@@ -930,9 +1070,23 @@ bool awh::server::Web::send(const event::id_t cid, const uint64_t sid, const pro
 	// Ищем протокольный фронт соединения
 	auto entry = this->_fronts.find(cid);
 	// Если соединение не найдено
-	if(entry == this->_fronts.end())
+	if(entry == this->_fronts.end()){
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Cannot send response: HTTP connection %u is not found", __PRETTY_FUNCTION__, {cid, sid, buffer, size}, log::flag_t::WARNING, static_cast <uint32_t> (cid));
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Cannot send response: HTTP connection %u is not found", log::flag_t::WARNING, static_cast <uint32_t> (cid));
+		#endif
 		// Выводим отказ отправки
 		return false;
+	}
 	// Отправляем ответ фиксированным буфером
 	return entry->second->send(sid, headers, buffer, size);
 }
@@ -953,9 +1107,23 @@ bool awh::server::Web::send(const event::id_t cid, const uint64_t sid, const uin
 	// Ищем протокольный фронт соединения
 	auto entry = this->_fronts.find(cid);
 	// Если соединение не найдено
-	if(entry == this->_fronts.end())
+	if(entry == this->_fronts.end()){
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Cannot send response: HTTP connection %u is not found", __PRETTY_FUNCTION__, {cid, sid, code, message, buffer, size}, log::flag_t::WARNING, static_cast <uint32_t> (cid));
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Cannot send response: HTTP connection %u is not found", log::flag_t::WARNING, static_cast <uint32_t> (cid));
+		#endif
 		// Выводим отказ отправки
 		return false;
+	}
 	// Копия заголовков для привязки провайдера ответа
 	proto::http::headers_t copy(headers);
 	// Версия HTTP провайдера ответа
@@ -981,9 +1149,23 @@ bool awh::server::Web::sendEnd(const event::id_t cid, const uint64_t sid) noexce
 	// Ищем протокольный фронт соединения
 	auto entry = this->_fronts.find(cid);
 	// Если соединение не найдено
-	if(entry == this->_fronts.end())
+	if(entry == this->_fronts.end()){
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Cannot complete sending response: HTTP connection %u is not found", __PRETTY_FUNCTION__, {cid, sid}, log::flag_t::WARNING, static_cast <uint32_t> (cid));
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Cannot complete sending response: HTTP connection %u is not found", log::flag_t::WARNING, static_cast <uint32_t> (cid));
+		#endif
 		// Выводим отказ завершения
 		return false;
+	}
 	// Завершаем поточную отправку ответа
 	return entry->second->sendEnd(sid);
 }
@@ -1000,9 +1182,23 @@ bool awh::server::Web::dataSource(const event::id_t cid, const uint64_t sid, con
 	// Ищем протокольный фронт соединения
 	auto entry = this->_fronts.find(cid);
 	// Если соединение не найдено
-	if(entry == this->_fronts.end())
+	if(entry == this->_fronts.end()){
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Cannot assign response body source: HTTP connection %u is not found", __PRETTY_FUNCTION__, {cid, sid}, log::flag_t::WARNING, static_cast <uint32_t> (cid));
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Cannot assign response body source: HTTP connection %u is not found", log::flag_t::WARNING, static_cast <uint32_t> (cid));
+		#endif
 		// Выводим отказ назначения
 		return false;
+	}
 	// Назначаем вытягивающий источник тела ответа
 	return entry->second->dataSource(sid, source);
 }
@@ -1019,9 +1215,23 @@ bool awh::server::Web::sendTrailers(const event::id_t cid, const uint64_t sid, c
 	// Ищем протокольный фронт соединения
 	auto entry = this->_fronts.find(cid);
 	// Если соединение не найдено
-	if(entry == this->_fronts.end())
+	if(entry == this->_fronts.end()){
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Cannot send response trailers: HTTP connection %u is not found", __PRETTY_FUNCTION__, {cid, sid}, log::flag_t::WARNING, static_cast <uint32_t> (cid));
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Cannot send response trailers: HTTP connection %u is not found", log::flag_t::WARNING, static_cast <uint32_t> (cid));
+		#endif
 		// Выводим отказ отправки
 		return false;
+	}
 	// Отправляем трейлеры ответа
 	return entry->second->sendTrailers(sid, trailers);
 }
@@ -1040,9 +1250,23 @@ bool awh::server::Web::sendData(const event::id_t cid, const uint64_t sid, const
 	// Ищем протокольный фронт соединения
 	auto entry = this->_fronts.find(cid);
 	// Если соединение не найдено
-	if(entry == this->_fronts.end())
+	if(entry == this->_fronts.end()){
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Cannot send response body: HTTP connection %u is not found", __PRETTY_FUNCTION__, {cid, sid, buffer, size, endStream}, log::flag_t::WARNING, static_cast <uint32_t> (cid));
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Cannot send response body: HTTP connection %u is not found", log::flag_t::WARNING, static_cast <uint32_t> (cid));
+		#endif
 		// Выводим отказ отправки
 		return false;
+	}
 	// Отправляем часть тела ответа
 	return entry->second->sendData(sid, buffer, size, endStream);
 }
@@ -1060,9 +1284,23 @@ bool awh::server::Web::sendHeaders(const event::id_t cid, const uint64_t sid, co
 	// Ищем протокольный фронт соединения
 	auto entry = this->_fronts.find(cid);
 	// Если соединение не найдено
-	if(entry == this->_fronts.end())
+	if(entry == this->_fronts.end()){
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Cannot send response headers: HTTP connection %u is not found", __PRETTY_FUNCTION__, {cid, sid, endStream}, log::flag_t::WARNING, static_cast <uint32_t> (cid));
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Cannot send response headers: HTTP connection %u is not found", log::flag_t::WARNING, static_cast <uint32_t> (cid));
+		#endif
 		// Выводим отказ отправки
 		return false;
+	}
 	// Отправляем заголовки ответа
 	return entry->second->sendHeaders(sid, headers, endStream);
 }
@@ -1198,9 +1436,11 @@ void awh::server::Web::close(const event::id_t cid, [[maybe_unused]] const uint6
 awh::server::Web::Web() noexcept :
  _multi(false),
  _version(proto::http::version_t::HTTP1_1),
+ _auth(proto::http::auth_t::owner_t::SERVER),
  _hash(proto::http::auth_t::hash_t::NONE),
  _mode(proto::http::auth_t::mode_t::SIMPLE),
  _scheme(proto::http::auth_t::type_t::NONE),
+ _authHash(proto::http::auth_t::hash_t::NONE),
  _realm{""} {
 	// Подписываемся на события PING соединения QUIC
 	this->_unit->quic.on <void (const event::id_t, const uint64_t, const bool)> ("ping", [this](const event::id_t oid, const uint64_t token, const bool acked) noexcept {
@@ -1228,9 +1468,11 @@ awh::server::Web::Web() noexcept :
 awh::server::Web::Web(const tls::coder::id_t cts) noexcept :
  server_t(cts), _multi(false),
  _version(proto::http::version_t::HTTP1_1),
+ _auth(proto::http::auth_t::owner_t::SERVER),
  _hash(proto::http::auth_t::hash_t::NONE),
  _mode(proto::http::auth_t::mode_t::SIMPLE),
  _scheme(proto::http::auth_t::type_t::NONE),
+ _authHash(proto::http::auth_t::hash_t::NONE),
  _realm{""} {
 	// Подписываемся на события PING соединения QUIC
 	this->_unit->quic.on <void (const event::id_t, const uint64_t, const bool)> ("ping", [this](const event::id_t oid, const uint64_t token, const bool acked) noexcept {

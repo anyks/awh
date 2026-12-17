@@ -811,6 +811,7 @@ namespace awh {
 				 * \~
 				 */
 				bool setTarget(const event::id_t eid, const net::addr_t * target) noexcept;
+			public:
 				/**
 				 * \~russian
 				 * @brief Метод получения адреса хоста целевой машины
@@ -829,6 +830,37 @@ namespace awh {
 				 * \~
 				 */
 				bool getTarget(const event::id_t eid, unique_ptr <net::addr_t> & target) const noexcept;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод смены цели активного клиента с переподключением
+				 *
+				 * @details Меняет адрес и порт удалённого узла у уже запущенного события и
+				 *          поднимает НОВОЕ соединение QUIC к новой цели: дескриптор пересоздаётся
+				 *          (`rebuild`), затем `connect` заводит свежее соединение с новым
+				 *          рукопожатием. Идентификатор события сохраняется.
+				 *
+				 * @param eid    идентификатор события клиента
+				 * @param target адрес хоста новой целевой машины
+				 * @param port   порт нового удалённого узла
+				 * @return       результат выполнения переподключения
+				 *
+				 * \~english
+				 * @brief Method of retargeting an active client with reconnection
+				 *
+				 * @details Changes the address and port of the remote node on an already
+				 *          launched event and raises a NEW QUIC connection to the new target:
+				 *          the descriptor is rebuilt (`rebuild`), then `connect` creates a fresh
+				 *          connection with a new handshake. The event identifier is preserved.
+				 *
+				 * @param eid    client event identifier
+				 * @param target host address of the new target machine
+				 * @param port   port of the new remote node
+				 * @return       result of performing the reconnection
+				 *
+				 * \~
+				 */
+				bool retarget(const event::id_t eid, string_view target, const uint16_t port) noexcept;
 			public:
 				/**
 				 * \~russian

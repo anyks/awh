@@ -546,7 +546,7 @@ namespace awh {
 				 * \~
 				 */
 				size_t transportSend(const uint64_t sid, const void * buffer, const size_t size, const bool fin) noexcept;
-			protected:
+			private:
 				/**
 				 * \~russian
 				 * @brief Метод обработки изменения статуса события клиента
@@ -563,7 +563,7 @@ namespace awh {
 				 * \~
 				 */
 				void status(const uint8_t index, const event::status_t status) noexcept override;
-			protected:
+			private:
 				/**
 				 * \~russian
 				 * @brief Метод обработки подключения к серверу
@@ -646,7 +646,7 @@ namespace awh {
 				 * \~
 				 */
 				void error(const event::id_t cid, const event::error_t error, const string & message) noexcept override;
-			protected:
+			private:
 				/**
 				 * \~russian
 				 * @brief Метод обработки получения данных
@@ -732,7 +732,7 @@ namespace awh {
 					 */
 					void message(const event::id_t cid, const uint8_t * data, const size_t size, const net::sctp::rinfo_t & info) noexcept;
 				#endif
-			protected:
+			private:
 				/**
 				 * \~russian
 				 * @brief Метод обработки изменения состояния TLS

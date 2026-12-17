@@ -23,6 +23,7 @@
  */
 #include <cmath>
 #include <cctype>
+#include <atomic>
 #include <algorithm>
 
 /**
@@ -41,6 +42,11 @@
  * Используем стандартное пространство имён
  */
 using namespace std;
+
+/**
+ * Используем пространство имён placeholders
+ */
+using namespace placeholders;
 
 /**
  * @brief Пространство имён вспомогательных функций
@@ -77,6 +83,40 @@ namespace {
 		}
 		// Выводим результат приведения
 		return result;
+	}
+	/**
+	 * @brief Функция разбора списка кодирований тела
+	 *
+	 * @param encoding значение заголовка Content-Encoding
+	 * @return         список имён кодирований в нижнем регистре
+	 *
+	 */
+	static __AWH_INLINE__ vector <string> __awh_parse_encodings__(const string & encoding) noexcept {
+		// Начало очередного имени кодирования
+		size_t begin = 0;
+		// Список имён кодирований тела
+		vector <string> encodings;
+		/**
+		 * Разбираем перечисление кодирований тела через запятую
+		 */
+		for(;;){
+			// Позиция ближайшего разделителя перечисления
+			const size_t comma = encoding.find(',', begin);
+			// Извлекаем очередное имя кодирования
+			string item = ::__awh_lower_encoding__(string_view(encoding).substr(begin, (comma == string::npos) ? string::npos : (comma - begin)));
+			// Дописываем непустое имя кодирования
+			if(!item.empty())
+				// Запоминаем имя кодирования
+				encodings.push_back(::move(item));
+			// Если перечисление исчерпано - выходим
+			if(comma == string::npos)
+				// Выходим из разбора перечисления
+				break;
+			// Переходим к следующему имени кодирования
+			begin = (comma + 1);
+		}
+		// Выводим список имён кодирований
+		return encodings;
 	}
 	/**
 	 * @brief Функция преобразования имени кодирования в метод встроенного компрессора
@@ -131,6 +171,18 @@ namespace {
 		// Метод не распознан
 		return compressor::method_t::NONE;
 	}
+	/**
+	 * @brief Функция формирования одноразового значения подписи HMAC
+	 *
+	 * @return одноразовое значение подписи
+	 *
+	 */
+	static __AWH_INLINE__ string __awh_hmac_nonce__() noexcept {
+		// Счётчик одноразовых значений подписи
+		static atomic <uint64_t> counter{0};
+		// Формируем одноразовое значение из штампа времени и номера запроса
+		return fmk::format("%llu-%llu", static_cast <unsigned long long> (fmk::timestamp <uint64_t> (fmk::chrono_t::SECONDS)), static_cast <unsigned long long> (counter.fetch_add(1, memory_order_relaxed) + 1));
+	}
 };
 
 /**
@@ -138,12 +190,14 @@ namespace {
  *
  */
 awh::client::Web::Front::State::State() noexcept :
- wirefin(false), flushing(false), bodyEnded(false),
- authRetry(false), completed(false), hasSource(false),
- pendingEnd(false), authRetried(false), redirecting(false),
- headersDone(false), streamBound(false), reproducible(false),
- trailersDone(false), redirects(0), redirectCode(0), rid(0),
- stream(0), pendingOffset(0), trailers(proto::http::proto_t::HTTP1),
+ wirefin(false), flushing(false), decoding(false),
+ bodyEnded(false), authRetry(false), completed(false),
+ hasSource(false), pendingEnd(false), authRetried(false),
+ redirecting(false), retargeting(false), headersDone(false),
+ streamBound(false), decodeFailed(false), reconnecting(false),
+ reproducible(false), trailersDone(false),
+ redirects(0), redirectCode(0), rid(0), stream(0), pendingOffset(0),
+ trailers(proto::http::proto_t::HTTP1),
  requestHeaders(proto::http::proto_t::HTTP1),
  responseHeaders(proto::http::proto_t::HTTP1),
  redirectLocation{""}, request(nullptr), response(nullptr) {}
@@ -203,31 +257,8 @@ bool awh::client::Web::Front::decode(state_t & state) noexcept {
 		vector <uint8_t> data = state.rawBody;
 		// Если заголовок кодирования тела задан
 		if(state.responseHeaders.has("Content-Encoding")){
-			// Начало очередного имени кодирования
-			size_t begin = 0;
 			// Список имён кодирований тела
-			vector <string> encodings;
-			// Значение заголовка кодирования тела
-			const string encoding = state.responseHeaders.at("Content-Encoding");
-			/**
-			 * Разбираем перечисление кодирований тела через запятую
-			 */
-			for(;;){
-				// Позиция ближайшего разделителя перечисления
-				const size_t comma = encoding.find(',', begin);
-				// Извлекаем очередное имя кодирования
-				string item = ::__awh_lower_encoding__(string_view(encoding).substr(begin, (comma == string::npos) ? string::npos : (comma - begin)));
-				// Дописываем непустое имя кодирования
-				if(!item.empty())
-					// Запоминаем имя кодирования
-					encodings.push_back(::move(item));
-				// Если перечисление исчерпано - выходим
-				if(comma == string::npos)
-					// Выходим из разбора перечисления
-					break;
-				// Переходим к следующему имени кодирования
-				begin = (comma + 1);
-			}
+			const vector <string> encodings = ::__awh_parse_encodings__(state.responseHeaders.at("Content-Encoding"));
 			/**
 			 * Декодируем кодирования в порядке, обратном применению
 			 */
@@ -243,25 +274,67 @@ bool awh::client::Web::Front::decode(state_t & state) noexcept {
 				// Если произвольный кодек найден
 				if(codec != this->_client._codecs.end()){
 					// Вызываем произвольный декодер тела
-					if((codec->second.second == nullptr) || !codec->second.second(*item, data.data(), data.size(), decoded))
+					if((codec->second.second == nullptr) || !codec->second.second(*item, data.data(), data.size(), decoded)){
+						/**
+						 * Если включён режим отладки
+						 */
+						#if defined(DEBUG_MODE)
+							// Записываем ошибку в лог
+							log::debug("Custom codec \"%s\" failed to decode response body of request ID=%llu", __PRETTY_FUNCTION__, {state.rid}, log::flag_t::WARNING, item->c_str(), static_cast <unsigned long long> (state.rid));
+						/**
+						 * Если режим отладки не включён
+						 */
+						#else
+							// Записываем ошибку в лог
+							log::print("Custom codec \"%s\" failed to decode response body of request ID=%llu", log::flag_t::WARNING, item->c_str(), static_cast <unsigned long long> (state.rid));
+						#endif
 						// Выводим отказ декодирования
 						return false;
+					}
 				// Иначе используем встроенный компрессор
 				} else {
 					// Метод встроенного компрессора по имени кодирования
 					const compressor::method_t method = ::__awh_encoding_method__(*item);
 					// Проверяем, что метод настроен потребителем
-					if((method == compressor::method_t::NONE) || (find(this->_client._compressors.begin(), this->_client._compressors.end(), method) == this->_client._compressors.end()))
+					if((method == compressor::method_t::NONE) || (find(this->_client._compressors.begin(), this->_client._compressors.end(), method) == this->_client._compressors.end())){
+						/**
+						 * Если включён режим отладки
+						 */
+						#if defined(DEBUG_MODE)
+							// Записываем ошибку в лог
+							log::debug("Unsupported or disabled content encoding \"%s\" of response body of request ID=%llu", __PRETTY_FUNCTION__, {state.rid}, log::flag_t::WARNING, item->c_str(), static_cast <unsigned long long> (state.rid));
+						/**
+						 * Если режим отладки не включён
+						 */
+						#else
+							// Записываем ошибку в лог
+							log::print("Unsupported or disabled content encoding \"%s\" of response body of request ID=%llu", log::flag_t::WARNING, item->c_str(), static_cast <unsigned long long> (state.rid));
+						#endif
 						// Выводим отказ декодирования
 						return false;
+					}
 					// Декодируем тело встроенным компрессором
-					compressor::Block block;
+					compressor::block_t block;
 					// Декодируем очередной слой тела встроенным компрессором
 					block.decompress(data.data(), data.size(), method, decoded);
 					// Проверяем успешность декодирования
-					if(decoded.empty() && !data.empty())
+					if(decoded.empty() && !data.empty()){
+						/**
+						 * Если включён режим отладки
+						 */
+						#if defined(DEBUG_MODE)
+							// Записываем ошибку в лог
+							log::debug("Failed to decode response body of request ID=%llu using content encoding \"%s\"", __PRETTY_FUNCTION__, {state.rid}, log::flag_t::WARNING, static_cast <unsigned long long> (state.rid), item->c_str());
+						/**
+						 * Если режим отладки не включён
+						 */
+						#else
+							// Записываем ошибку в лог
+							log::print("Failed to decode response body of request ID=%llu using content encoding \"%s\"", log::flag_t::WARNING, static_cast <unsigned long long> (state.rid), item->c_str());
+						#endif
 						// Выводим отказ декодирования
 						return false;
+					}
 				}
 				// Переносим результат декодирования слоя
 				data = ::move(decoded);
@@ -274,7 +347,20 @@ bool awh::client::Web::Front::decode(state_t & state) noexcept {
 	/**
 	 * Если возникает ошибка
 	 */
-	} catch(const exception &) {
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Failed to decode response body of request ID=%llu: %s", __PRETTY_FUNCTION__, {state.rid}, log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid), error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Failed to decode response body of request ID=%llu: %s", log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid), error.what());
+		#endif
 		// Выводим отказ декодирования
 		return false;
 	}
@@ -288,24 +374,34 @@ bool awh::client::Web::Front::decode(state_t & state) noexcept {
 void awh::client::Web::Front::restore(state_t & state) noexcept {
 	// Сбрасываем код перенаправления
 	state.redirectCode = 0;
+	// Сбрасываем признак активного потокового декодирования
+	state.decoding = false;
 	// Сбрасываем признак передачи конца тела
 	state.bodyEnded = false;
 	// Сбрасываем признак привязки к транспортному потоку
 	state.streamBound = false;
 	// Сбрасываем признак перенаправления
 	state.redirecting = false;
+	// Сбрасываем признак перенаправления с переподключением
+	state.retargeting = false;
 	// Сбрасываем признак получения заголовков
 	state.headersDone = false;
+	// Сбрасываем признак запущенного переподключения
+	state.reconnecting = false;
 	// Сбрасываем признак получения трейлеров
 	state.trailersDone = false;
-	// Освобождаем провайдер прежнего ответа
-	state.response.reset();
+	// Сбрасываем признак отказа потокового декодирования
+	state.decodeFailed = false;
 	// Очищаем собранное тело прежнего ответа
 	state.body.clear();
 	// Очищаем сырое тело прежнего ответа
 	state.rawBody.clear();
 	// Очищаем трейлеры прежнего ответа
 	state.trailers.clear();
+	// Освобождаем потоковые декодеры тела ответа
+	state.decoders.clear();
+	// Освобождаем провайдер прежнего ответа
+	state.response.reset();
 	// Очищаем заголовки прежнего ответа
 	state.responseHeaders.clear();
 	// Сбрасываем адрес перенаправления
@@ -363,10 +459,300 @@ bool awh::client::Web::Front::flushData(state_t & state) noexcept {
 	/**
 	 * Если возникает ошибка
 	 */
-	} catch(const exception &) {
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Failed to flush request body queue of request ID=%llu: %s", __PRETTY_FUNCTION__, {state.rid}, log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid), error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Failed to flush request body queue of request ID=%llu: %s", log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid), error.what());
+		#endif
 		// Снимаем признак выполняемой досылки
 		state.flushing = false;
 		// Выводим отказ досылки
+		return false;
+	}
+}
+/**
+ * @brief Метод запуска потокового декодирования тела ответа
+ *
+ * @param state состояние запроса
+ * @return      признак включения потокового декодирования
+ *
+ */
+bool awh::client::Web::Front::startDecoders(state_t & state) noexcept {
+	/**
+	 * Выполняем перехват ошибок
+	 */
+	try {
+		// Без заголовка кодирования тела потоковое декодирование не требуется
+		if(!state.responseHeaders.has("Content-Encoding"))
+			// Выводим отказ включения потокового декодирования
+			return false;
+		// Базовый компрессор для создания потоковых сессий
+		compressor::block_t block;
+		// Потоковые декодеры слоёв кодирования тела
+		vector <compressor::stream_t> decoders;
+		// Список имён кодирований тела в порядке применения
+		const vector <string> encodings = ::__awh_parse_encodings__(state.responseHeaders.at("Content-Encoding"));
+		/**
+		 * Создаём потоковые декодеры в порядке, обратном применению кодирований
+		 */
+		for(auto item = encodings.rbegin(); item != encodings.rend(); ++item){
+			// Пропускаем отсутствие кодирования
+			if((* item) == "identity")
+				// Переходим к следующему кодированию
+				continue;
+			// Произвольный кодек не поддерживает потоковое декодирование
+			if(this->_client._codecs.find(* item) != this->_client._codecs.end())
+				// Выводим отказ потокового декодирования
+				return false;
+			// Метод встроенного компрессора по имени кодирования
+			const compressor::method_t method = ::__awh_encoding_method__(* item);
+			// Проверяем, что метод настроен и поддерживает потоковый режим
+			if((method == compressor::method_t::NONE) ||
+			   (find(this->_client._compressors.begin(), this->_client._compressors.end(), method) == this->_client._compressors.end()) ||
+			   !compressor::block_t::streamable(method))
+				// Выводим отказ потокового декодирования
+				return false;
+			// Создаём потоковую сессию декодирования слоя
+			compressor::stream_t decoder = block.stream(method, compressor::event_t::DECODE);
+			// Если потоковая сессия не создана - выводим отказ потокового декодирования
+			if(!decoder.valid())
+				// Выводим отказ потокового декодирования
+				return false;
+			// Запоминаем потоковый декодер слоя
+			decoders.push_back(::move(decoder));
+		}
+		// Без реальных слоёв кодирования потоковое декодирование не включаем
+		if(decoders.empty())
+			// Выводим отказ потокового декодирования
+			return false;
+		// Запоминаем потоковые декодеры тела ответа
+		state.decoders = ::move(decoders);
+		// Включаем признак потокового декодирования
+		state.decoding = true;
+		// Сбрасываем признак отказа потокового декодирования
+		state.decodeFailed = false;
+		// Выводим успешный запуск потокового декодирования
+		return true;
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Failed to start streaming decoding of response body of request ID=%llu: %s", __PRETTY_FUNCTION__, {state.rid}, log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid), error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Failed to start streaming decoding of response body of request ID=%llu: %s", log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid), error.what());
+		#endif
+		// Выводим отказ потокового декодирования
+		return false;
+	}
+}
+/**
+ * @brief Метод завершения потокового декодирования тела ответа
+ *
+ * @param state состояние запроса
+ * @return      признак успешного завершения декодирования
+ *
+ */
+bool awh::client::Web::Front::finishDecoders(state_t & state) noexcept {
+	/**
+	 * Выполняем перехват ошибок
+	 */
+	try {
+		// Хвост декодированных данных предыдущего слоя
+		vector <uint8_t> input;
+		/**
+		 * Финализируем декодеры слоёв и прогоняем хвосты по цепочке
+		 */
+		for(size_t layer = 0; layer < state.decoders.size(); layer++){
+			// Результат финализации очередного слоя
+			vector <uint8_t> output;
+			// Если это первый слой - запускаем его финализацию
+			if(layer == 0)
+				// Финализируем первый слой декодирования
+				state.decoders[layer].finish(output);
+			// Иначе подаём хвост предыдущего слоя и финализируем текущий
+			else {
+				// Подаём хвост предыдущего слоя в текущий декодер
+				if(!input.empty())
+					// Подаём хвост в текущий слой декодирования
+					state.decoders[layer].push(input.data(), input.size(), output);
+				// Если текущий декодер остался валиден - финализируем его
+				if(state.decoders[layer].valid()){
+					// Хвост финализации текущего слоя
+					vector <uint8_t> tail;
+					// Финализируем текущий слой декодирования
+					state.decoders[layer].finish(tail);
+					// Дописываем хвост финализации слоя к результату
+					output.insert(output.end(), tail.begin(), tail.end());
+				}
+			}
+			// Проверяем, что декодер слоя обработал поток до конца
+			if(!state.decoders[layer].valid() || !state.decoders[layer].done()){
+				/**
+				 * Если включён режим отладки
+				 */
+				#if defined(DEBUG_MODE)
+					// Записываем ошибку в лог
+					log::debug("Failed to finish decoding response body of request ID=%llu", __PRETTY_FUNCTION__, {state.rid}, log::flag_t::WARNING, static_cast <unsigned long long> (state.rid));
+				/**
+				 * Если режим отладки не включён
+				 */
+				#else
+					// Записываем ошибку в лог
+					log::print("Failed to finish decoding response body of request ID=%llu", log::flag_t::WARNING, static_cast <unsigned long long> (state.rid));
+				#endif
+				// Выводим отказ завершения декодирования
+				return false;
+			}
+			// Передаём результат слоя на вход следующего слоя
+			input = ::move(output);
+		}
+		// Если получен хвост тела - дописываем его и отдаём потребителю с завершением
+		if(!input.empty()){
+			// Дописываем октеты хвоста в собранное тело ответа
+			state.body.insert(state.body.end(), input.begin(), input.end());
+			// Отдаём завершающий фрагмент тела потребителю
+			this->emitBody(state, input.data(), input.size(), true);
+		// Иначе отдаём потребителю пустой завершающий фрагмент тела
+		} else
+			// Отдаём завершение тела потребителю
+			this->emitBody(state, nullptr, 0, true);
+		// Выводим успешный результат завершения декодирования
+		return true;
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Failed to finish decoding response body of request ID=%llu: %s", __PRETTY_FUNCTION__, {state.rid}, log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid), error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Failed to finish decoding response body of request ID=%llu: %s", log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid), error.what());
+		#endif
+		// Выводим отказ завершения декодирования
+		return false;
+	}
+}
+/**
+ * @brief Метод подачи октетов тела ответа потоковым декодерам
+ *
+ * @param state состояние запроса
+ * @param data  буфер октетов тела ответа
+ * @param size  размер буфера октетов тела ответа
+ * @return      признак успешного декодирования
+ *
+ */
+bool awh::client::Web::Front::feedDecoders(state_t & state, const uint8_t * data, const size_t size) noexcept {
+	// Если потоковое декодирование уже отказало - данные не обрабатываем
+	if(state.decodeFailed)
+		// Выводим отказ декодирования
+		return false;
+	/**
+	 * Выполняем перехват ошибок
+	 */
+	try {
+		// Входные октеты первого слоя декодирования
+		vector <uint8_t> input;
+		// Если данные переданы - заполняем вход первого слоя
+		if((data != nullptr) && (size > 0))
+			// Копируем принятые октеты тела во вход первого слоя
+			input.assign(data, data + size);
+		/**
+		 * Прогоняем октеты по всем слоям декодирования
+		 */
+		for(size_t layer = 0; layer < state.decoders.size(); layer++){
+			// Если вход очередного слоя пуст - декодировать нечего
+			if(input.empty())
+				// Прерываем обход слоёв декодирования
+				break;
+			// Результат декодирования очередного слоя
+			vector <uint8_t> decoded;
+			// Декодируем порцию данных очередным слоем
+			state.decoders[layer].push(input.data(), input.size(), decoded);
+			// Если декодер слоя отказал - фиксируем отказ потокового декодирования
+			if(!state.decoders[layer].valid()){
+				/**
+				 * Если включён режим отладки
+				 */
+				#if defined(DEBUG_MODE)
+					// Записываем ошибку в лог
+					log::debug("Failed to decode response body of request ID=%llu: stream decoder failed", __PRETTY_FUNCTION__, {state.rid, data, size}, log::flag_t::WARNING, static_cast <unsigned long long> (state.rid));
+				/**
+				 * Если режим отладки не включён
+				 */
+				#else
+					// Записываем ошибку в лог
+					log::print("Failed to decode response body of request ID=%llu: stream decoder failed", log::flag_t::WARNING, static_cast <unsigned long long> (state.rid));
+				#endif
+				// Сбрасываем признак активного потокового декодирования
+				state.decoding = false;
+				// Помечаем отказ потокового декодирования
+				state.decodeFailed = true;
+				// Освобождаем потоковые декодеры
+				state.decoders.clear();
+				// Выводим отказ декодирования
+				return false;
+			}
+			// Переносим результат слоя на вход следующего слоя
+			input = ::move(decoded);
+		}
+		// Если декодированные данные получены - дописываем их в тело и отдаём потребителю
+		if(!input.empty()){
+			// Дописываем октеты в собранное тело ответа
+			state.body.insert(state.body.end(), input.begin(), input.end());
+			// Отдаём фрагмент тела потребителю
+			this->emitBody(state, input.data(), input.size(), false);
+		}
+		// Выводим успешный результат декодирования
+		return true;
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Failed to decode response body of request ID=%llu: %s", __PRETTY_FUNCTION__, {state.rid, data, size}, log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid), error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Failed to decode response body of request ID=%llu: %s", log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid), error.what());
+		#endif
+		// Сбрасываем признак активного потокового декодирования
+		state.decoding = false;
+		// Помечаем отказ потокового декодирования
+		state.decodeFailed = true;
+		// Освобождаем потоковые декодеры
+		state.decoders.clear();
+		// Выводим отказ декодирования
 		return false;
 	}
 }
@@ -388,13 +774,26 @@ void awh::client::Web::Front::complete(const uint64_t rid) noexcept {
 		// Сбрасываем состояние парсера перед повторным запросом
 		this->resetMessage();
 		// Восстанавливаем состояние запроса для повторной отправки
-		this->restore(*current);
+		this->restore(* current);
 		// Снимаем признак повторной отправки
 		current->authRetry = false;
 		// Отправляем заголовки повторного запроса
 		const bool endStream = current->requestBody.empty();
 		// Отправляем заголовки повторного запроса
-		if(!this->sendHeadersImpl(*current, endStream)){
+		if(!this->sendHeadersImpl(* current, endStream)){
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("Failed to resend request ID=%llu after authorization challenge", __PRETTY_FUNCTION__, {rid}, log::flag_t::WARNING, static_cast <unsigned long long> (rid));
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем ошибку в лог
+				log::print("Failed to resend request ID=%llu after authorization challenge", log::flag_t::WARNING, static_cast <unsigned long long> (rid));
+			#endif
 			// Помечаем запрос завершённым при отказе отправки
 			current->completed = true;
 			// Выводим управление из метода
@@ -421,15 +820,60 @@ void awh::client::Web::Front::complete(const uint64_t rid) noexcept {
 	if(current->redirecting){
 		// Сбрасываем состояние парсера перед повторным запросом
 		this->resetMessage();
-		// Запускаем перенаправление
-		if(this->redirect(rid))
-			// Выходим из метода — новый запрос уже отправлен
+		// Если перенаправление требует переподключения к другому origin
+		if(current->retargeting){
+			// Если переподключение уже запущено - ждём его завершения
+			if(current->reconnecting)
+				// Выходим из метода до восстановления соединения
+				return;
+			// Помечаем запуск переподключения к новому origin
+			current->reconnecting = true;
+			// Откладываем переподключение до выхода из обработки текущего сообщения парсером
+			const event::id_t tid = this->_timer.timeout(1);
+			// Если таймер отложенного переподключения создан
+			if(tid > 0)
+				// Назначаем обработчик срабатывания таймера
+				this->_timer.on <void (const event::id_t)> (tid, &front_t::retargetPending, this, _1);
+			// Иначе запускаем переподключение немедленно
+			else
+				// Запускаем переподключение к новому origin
+				this->retargetPending(0);
+			// Выходим из метода — новый запрос отправим после переподключения
 			return;
-		// Если перенаправление не удалось - сбрасываем его признак
-		current->redirecting = false;
+		// Иначе запускаем перенаправление на текущем соединении
+		} else {
+			// Запускаем перенаправление
+			if(this->redirect(rid))
+				// Выходим из метода — новый запрос уже отправлен
+				return;
+			// Если перенаправление не удалось - сбрасываем его признак
+			current->redirecting = false;
+		}
 	}
-	// Если тело ответа было сжато - декодируем его
-	if(current->responseHeaders.has("Content-Encoding") && !current->bodyEnded){
+	// Если выполнялось потоковое декодирование тела ответа
+	if(current->decoding || current->decodeFailed){
+		// Признак успешного завершения потокового декодирования
+		bool decoded = !current->decodeFailed;
+		// Если отказ ещё не зафиксирован - финализируем потоковые декодеры
+		if(decoded)
+			// Завершаем потоковые декодеры и отдаём хвост тела
+			decoded = this->finishDecoders(*current);
+		// Если декодирование не удалось - сообщаем об ошибке
+		if(!decoded && this->_client._callback.is("error"))
+			// Уведомляем потребителя об ошибке декодирования тела
+			this->_client._callback.call <void (const uint16_t)> ("error", static_cast <uint16_t> (0));
+		// Если завершить тело потребителю не удалось - отдаём пустое завершение
+		if(!decoded)
+			// Уведомляем потребителя о завершении тела
+			this->emitBody(*current, nullptr, 0, true);
+		// Сбрасываем признак активного потокового декодирования
+		current->decoding = false;
+		// Сбрасываем признак отказа потокового декодирования
+		current->decodeFailed = false;
+		// Освобождаем потоковые декодеры тела ответа
+		current->decoders.clear();
+	// Иначе если тело ответа было сжато - декодируем его накоплением
+	} else if(current->responseHeaders.has("Content-Encoding") && !current->bodyEnded) {
 		// Декодируем собранное тело ответа
 		const bool decoded = this->decode(*current);
 		// Если декодирование не удалось - сообщаем об ошибке
@@ -461,9 +905,23 @@ bool awh::client::Web::Front::redirect(const uint64_t rid) noexcept {
 		// Ищем состояние запроса
 		state_t * current = this->state(rid);
 		// Перенаправление возможно только при готовом состоянии и воспроизводимом теле
-		if((current == nullptr) || !current->redirecting || !current->reproducible || (current->request == nullptr))
+		if((current == nullptr) || !current->redirecting || !current->reproducible || (current->request == nullptr)){
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("Redirection of request ID=%llu is not possible: request is inactive or not reproducible", __PRETTY_FUNCTION__, {rid}, log::flag_t::WARNING, static_cast <unsigned long long> (rid));
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем ошибку в лог
+				log::print("Redirection of request ID=%llu is not possible: request is inactive or not reproducible", log::flag_t::WARNING, static_cast <unsigned long long> (rid));
+			#endif
 			// Выводим отказ перенаправления
 			return false;
+		}
 		// Код перенаправления
 		const uint16_t code = current->redirectCode;
 		// Метод запроса
@@ -509,12 +967,46 @@ bool awh::client::Web::Front::redirect(const uint64_t rid) noexcept {
 			current->requestHeaders.emplace("Content-Length", ::to_string(current->requestBody.size()), proto::http::headers_t::mode_t::REPLACE);
 		// Синхронизируем заголовки с обновлённым провайдером запроса
 		current->requestHeaders.provider(current->request.get());
+		// Если схема авторизации задана и не требует вызова сервера - обновляем заголовки авторизации
+		if((this->_client._scheme != proto::http::auth_t::type_t::NONE) && (this->_client._scheme != proto::http::auth_t::type_t::DIGEST)){
+			// Обновляем заголовки HTTP-авторизации для нового запроса
+			if(!this->authenticate(*current)){
+				/**
+				 * Если включён режим отладки
+				 */
+				#if defined(DEBUG_MODE)
+					// Записываем ошибку в лог
+					log::debug("Failed to update authorization headers for redirected request ID=%llu", __PRETTY_FUNCTION__, {rid}, log::flag_t::WARNING, static_cast <unsigned long long> (rid));
+				/**
+				 * Если режим отладки не включён
+				 */
+				#else
+					// Записываем ошибку в лог
+					log::print("Failed to update authorization headers for redirected request ID=%llu", log::flag_t::WARNING, static_cast <unsigned long long> (rid));
+				#endif
+				// Выводим отказ перенаправления
+				return false;
+			}
+		}
 		// Сбрасываем состояние прежнего ответа
-		this->restore(*current);
+		this->restore(* current);
 		// Отправляем заголовки нового запроса
 		const bool endStream = current->requestBody.empty();
 		// Отправляем заголовки запроса
 		if(!this->sendHeadersImpl(*current, endStream)){
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("Failed to send redirected request ID=%llu", __PRETTY_FUNCTION__, {rid}, log::flag_t::WARNING, static_cast <unsigned long long> (rid));
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем ошибку в лог
+				log::print("Failed to send redirected request ID=%llu", log::flag_t::WARNING, static_cast <unsigned long long> (rid));
+			#endif
 			// Помечаем завершение запроса
 			current->completed = true;
 			// Выводим отказ перенаправления
@@ -539,7 +1031,20 @@ bool awh::client::Web::Front::redirect(const uint64_t rid) noexcept {
 	/**
 	 * Если возникает ошибка
 	 */
-	} catch(const exception &) {
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Failed to follow redirect of request ID=%llu: %s", __PRETTY_FUNCTION__, {rid}, log::flag_t::CRITICAL, static_cast <unsigned long long> (rid), error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Failed to follow redirect of request ID=%llu: %s", log::flag_t::CRITICAL, static_cast <unsigned long long> (rid), error.what());
+		#endif
 		// Выводим отказ перенаправления
 		return false;
 	}
@@ -613,7 +1118,7 @@ bool awh::client::Web::Front::prepareHeaders(state_t & state) noexcept {
 			/**
 			 * Перебираем встроенные методы компрессии
 			 */
-			for(const awh::compressor::method_t method : this->_client._compressors){
+			for(const compressor::method_t method : this->_client._compressors){
 				// Очищаем имя кодирования очередного встроенного метода
 				encoding.clear();
 				/**
@@ -621,44 +1126,44 @@ bool awh::client::Web::Front::prepareHeaders(state_t & state) noexcept {
 				 */
 				switch(static_cast <uint8_t> (method)){
 					// Метод GZip
-					case static_cast <uint8_t> (awh::compressor::method_t::GZIP):
+					case static_cast <uint8_t> (compressor::method_t::GZIP):
 						// Имя кодирования gzip
 						encoding = "gzip";
 					break;
 					// Метод Zlib
-					case static_cast <uint8_t> (awh::compressor::method_t::ZLIB):
+					case static_cast <uint8_t> (compressor::method_t::ZLIB):
 					// Метод Deflate
-					case static_cast <uint8_t> (awh::compressor::method_t::DEFLATE):
+					case static_cast <uint8_t> (compressor::method_t::DEFLATE):
 						// Имя кодирования deflate
 						encoding = "deflate";
 					break;
 					// Метод Brotli
-					case static_cast <uint8_t> (awh::compressor::method_t::BROTLI):
+					case static_cast <uint8_t> (compressor::method_t::BROTLI):
 						// Имя кодирования br
 						encoding = "br";
 					break;
 					// Метод ZStandard
-					case static_cast <uint8_t> (awh::compressor::method_t::ZSTD):
+					case static_cast <uint8_t> (compressor::method_t::ZSTD):
 						// Имя кодирования zstd
 						encoding = "zstd";
 					break;
 					// Метод LZ4
-					case static_cast <uint8_t> (awh::compressor::method_t::LZ4):
+					case static_cast <uint8_t> (compressor::method_t::LZ4):
 						// Имя кодирования lz4
 						encoding = "lz4";
 					break;
 					// Метод BZip2
-					case static_cast <uint8_t> (awh::compressor::method_t::BZIP2):
+					case static_cast <uint8_t> (compressor::method_t::BZIP2):
 						// Имя кодирования bzip2
 						encoding = "bzip2";
 					break;
 					// Метод LZMA
-					case static_cast <uint8_t> (awh::compressor::method_t::LZMA):
+					case static_cast <uint8_t> (compressor::method_t::LZMA):
 						// Имя кодирования lzma
 						encoding = "lzma";
 					break;
 					// Метод Snappy
-					case static_cast <uint8_t> (awh::compressor::method_t::SNAPPY):
+					case static_cast <uint8_t> (compressor::method_t::SNAPPY):
 						// Имя кодирования snappy
 						encoding = "snappy";
 					break;
@@ -703,7 +1208,20 @@ bool awh::client::Web::Front::prepareHeaders(state_t & state) noexcept {
 	/**
 	 * Если возникает ошибка
 	 */
-	} catch(const exception &) {
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Failed to prepare request headers of request ID=%llu: %s", __PRETTY_FUNCTION__, {state.rid}, log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid), error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Failed to prepare request headers of request ID=%llu: %s", log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid), error.what());
+		#endif
 		// Выводим отказ подготовки заголовков
 		return false;
 	}
@@ -724,9 +1242,23 @@ bool awh::client::Web::Front::apply(const proto::http::headers_t & headers, stat
 		// Провайдер исходных заголовков
 		const proto::http::provider_t * provider = headers.provider();
 		// Без провайдера запроса отправка невозможна
-		if((provider == nullptr) || (provider->direct != proto::http::direct_t::REQUEST))
+		if((provider == nullptr) || (provider->direct != proto::http::direct_t::REQUEST)){
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("Request headers provider is missing or has a wrong direction for request ID=%llu", __PRETTY_FUNCTION__, {state.rid}, log::flag_t::WARNING, static_cast <unsigned long long> (state.rid));
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем ошибку в лог
+				log::print("Request headers provider is missing or has a wrong direction for request ID=%llu", log::flag_t::WARNING, static_cast <unsigned long long> (state.rid));
+			#endif
 			// Выводим отказ подготовки
 			return false;
+		}
 		// Клонируем провайдер исходного запроса
 		unique_ptr <proto::http::provider_t> clone = provider->clone();
 		// Переносим клонированный провайдер в состояние запроса
@@ -740,7 +1272,20 @@ bool awh::client::Web::Front::apply(const proto::http::headers_t & headers, stat
 	/**
 	 * Если возникает ошибка
 	 */
-	} catch(const exception &) {
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Failed to apply request headers of request ID=%llu: %s", __PRETTY_FUNCTION__, {state.rid}, log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid), error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Failed to apply request headers of request ID=%llu: %s", log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid), error.what());
+		#endif
 		// Выводим отказ подготовки
 		return false;
 	}
@@ -778,6 +1323,10 @@ bool awh::client::Web::Front::authenticate(state_t & state, const string_view ch
 		auth.key(this->_client._key);
 		// Устанавливаем идентификатор ключа подписи HMAC
 		auth.keyId(this->_client._keyId);
+		// Если схема авторизации — подпись HMAC
+		if(this->_client._scheme == proto::http::auth_t::type_t::HMAC)
+			// Устанавливаем одноразовое значение подписи HMAC
+			auth.signNonce(::__awh_hmac_nonce__());
 		// Метод запроса в текстовом виде
 		const string method = ((state.request != nullptr) ? string(proto::http::methodName(state.request.get())) : string());
 		// Устанавливаем метод запроса
@@ -796,9 +1345,23 @@ bool awh::client::Web::Front::authenticate(state_t & state, const string_view ch
 			auth.component("@path", (state.request != nullptr) ? state.request->uri : "/");
 		}
 		// Если передан вызов авторизации сервера - разбираем его
-		if(!challenge.empty() && !auth.parse(string(challenge)))
+		if(!challenge.empty() && !auth.parse(string(challenge))){
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("Failed to parse authorization challenge of request ID=%llu", __PRETTY_FUNCTION__, {state.rid, challenge}, log::flag_t::WARNING, static_cast <unsigned long long> (state.rid));
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем ошибку в лог
+				log::print("Failed to parse authorization challenge of request ID=%llu", log::flag_t::WARNING, static_cast <unsigned long long> (state.rid));
+			#endif
 			// Выводим отказ разбора вызова авторизации
 			return false;
+		}
 		// Заголовки HTTP-авторизации запроса
 		vector <pair <string, string>> headers;
 		// Формируем заголовки HTTP-авторизации запроса
@@ -809,12 +1372,43 @@ bool awh::client::Web::Front::authenticate(state_t & state, const string_view ch
 		for(const auto & header : headers)
 			// Устанавливаем заголовок HTTP-авторизации запроса
 			state.requestHeaders.emplace(header.first, header.second, proto::http::headers_t::mode_t::REPLACE);
+		// Если заголовки авторизации не сформированы - сообщаем об ошибке
+		if(headers.empty()){
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("Authorization headers are not generated for request ID=%llu", __PRETTY_FUNCTION__, {state.rid, challenge}, log::flag_t::WARNING, static_cast <unsigned long long> (state.rid));
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем ошибку в лог
+				log::print("Authorization headers are not generated for request ID=%llu", log::flag_t::WARNING, static_cast <unsigned long long> (state.rid));
+			#endif
+			// Выводим отказ формирования заголовков
+			return false;
+		}
 		// Выводим успешный результат формирования заголовков
-		return !headers.empty();
+		return true;
 	/**
 	 * Если возникает ошибка
 	 */
-	} catch(const exception &) {
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Failed to form authorization headers of request ID=%llu: %s", __PRETTY_FUNCTION__, {state.rid, challenge}, log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid), error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Failed to form authorization headers of request ID=%llu: %s", log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid), error.what());
+		#endif
 		// Выводим отказ формирования заголовков
 		return false;
 	}
@@ -874,15 +1468,29 @@ bool awh::client::Web::Front::prepare(const proto::http::headers_t & headers, st
 			parsed = (state.uri.parse(address) != uri_t::type_t::NONE);
 		}
 		// Без разобранного адреса запрос отправить нельзя
-		if(!parsed || state.uri.host().empty())
+		if(!parsed || state.uri.host().empty()){
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("Failed to parse request URI \"%s\" of request ID=%llu", __PRETTY_FUNCTION__, {state.rid}, log::flag_t::WARNING, source.c_str(), static_cast <unsigned long long> (state.rid));
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем ошибку в лог
+				log::print("Failed to parse request URI \"%s\" of request ID=%llu", log::flag_t::WARNING, source.c_str(), static_cast <unsigned long long> (state.rid));
+			#endif
 			// Выводим отказ подготовки
 			return false;
+		}
 		// Запоминаем метод запроса
 		const proto::http::method_t method = state.request->method;
 		// Признак метода без тела
 		const bool idle = ((method == proto::http::method_t::GET) || (method == proto::http::method_t::HEAD));
 		// Собираем путь запроса для строки запроса
-		const string target = state.uri.print(uri_t::item_t::REQUEST);
+		const string target = ((method == proto::http::method_t::CONNECT) ? state.uri.print(uri_t::item_t::HOST) : state.uri.print(uri_t::item_t::REQUEST));
 		// Запоминаем путь запроса в провайдере
 		state.request->uri = (target.empty() ? "/" : target);
 		// Синхронизируем заголовки с обновлённым провайдером запроса
@@ -894,7 +1502,20 @@ bool awh::client::Web::Front::prepare(const proto::http::headers_t & headers, st
 	/**
 	 * Если возникает ошибка
 	 */
-	} catch(const exception &) {
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Failed to prepare request ID=%llu: %s", __PRETTY_FUNCTION__, {state.rid}, log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid), error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Failed to prepare request ID=%llu: %s", log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid), error.what());
+		#endif
 		// Выводим отказ подготовки
 		return false;
 	}
@@ -936,15 +1557,40 @@ bool awh::client::Web::Front::data(const uint64_t rid, const void * buffer, cons
 		// Ищем состояние запроса
 		state_t * current = this->state(rid);
 		// Без состояния запроса данные обработать нельзя
-		if(current == nullptr)
+		if(current == nullptr){
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("Response body received for unknown request ID=%llu", __PRETTY_FUNCTION__, {rid, buffer, size, endStream}, log::flag_t::WARNING, static_cast <unsigned long long> (rid));
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем ошибку в лог
+				log::print("Response body received for unknown request ID=%llu", log::flag_t::WARNING, static_cast <unsigned long long> (rid));
+			#endif
 			// Выводим отказ обработки
 			return false;
+		}
 		// Данные перенаправляемого либо повторяемого ответа потребителю не отдаются
 		if(current->redirecting || current->authRetry)
 			// Выводим успешный результат обработки
 			return true;
 		// Буфер принятых данных тела
 		const uint8_t * bytes = static_cast <const uint8_t *> (buffer);
+		// Если включено потоковое декодирование тела - передаём октеты потоковым декодерам
+		if(current->decoding){
+			// Передаём принятые октеты потоковым декодерам тела ответа
+			this->feedDecoders(*current, bytes, size);
+			// Выводим успешный результат обработки
+			return true;
+		}
+		// Если потоковое декодирование завершилось отказом - данные не обрабатываем
+		if(current->decodeFailed)
+			// Выводим успешный результат обработки
+			return true;
 		// Если данные переданы - накапливаем сырое тело
 		if((bytes != nullptr) && (size > 0))
 			// Дописываем принятые октеты в сырое тело
@@ -966,7 +1612,20 @@ bool awh::client::Web::Front::data(const uint64_t rid, const void * buffer, cons
 	/**
 	 * Если возникает ошибка
 	 */
-	} catch(const exception &) {
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Failed to process response body of request ID=%llu: %s", __PRETTY_FUNCTION__, {rid, buffer, size, endStream}, log::flag_t::CRITICAL, static_cast <unsigned long long> (rid), error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Failed to process response body of request ID=%llu: %s", log::flag_t::CRITICAL, static_cast <unsigned long long> (rid), error.what());
+		#endif
 		// Выводим отказ обработки
 		return false;
 	}
@@ -988,9 +1647,23 @@ bool awh::client::Web::Front::provider(const uint64_t rid, const proto::http::pr
 		// Ищем состояние запроса
 		state_t * current = this->state(rid);
 		// Без состояния запроса провайдер обработать нельзя
-		if(current == nullptr)
+		if(current == nullptr){
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("Response headers received for unknown request ID=%llu", __PRETTY_FUNCTION__, {rid, provider, endStream}, log::flag_t::WARNING, static_cast <unsigned long long> (rid));
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем ошибку в лог
+				log::print("Response headers received for unknown request ID=%llu", log::flag_t::WARNING, static_cast <unsigned long long> (rid));
+			#endif
 			// Выводим отказ обработки
 			return false;
+		}
 		// Если пришёл провайдер трейлеров
 		if(provider == nullptr){
 			// Помечаем получение трейлеров ответа
@@ -1036,22 +1709,41 @@ bool awh::client::Web::Front::provider(const uint64_t rid, const proto::http::pr
 		if(this->_client._callback.is("headers"))
 			// Уведомляем потребителя о полученных заголовках ответа
 			this->_client._callback.call <void (const uint64_t, const proto::http::headers_t &)> ("headers", rid, current->responseHeaders);
-		// Если автоматические перенаправления включены и лимит ещё не исчерпан
-		if((this->_client._redirects > 0) && (current->redirects < this->_client._redirects) && current->reproducible){
-			// Признак ответа перенаправления
-			const bool redirected = ((code == 301) || (code == 302) || (code == 303) || (code == 307) || (code == 308));
-			// Если ответ является перенаправлением и адрес перенаправления задан
-			if(redirected && current->responseHeaders.has("Location")){
+		// Признак ответа перенаправления
+		const bool redirected = ((code == 301) || (code == 302) || (code == 303) || (code == 307) || (code == 308));
+		// Если ответ является перенаправлением, адрес перенаправления задан и перенаправления включены
+		if(redirected && current->responseHeaders.has("Location") && (this->_client._redirects > 0)){
+			// Если лимит перенаправлений исчерпан или тело запроса невоспроизводимо - сообщаем о пропуске
+			if((current->redirects >= this->_client._redirects) || !current->reproducible){
+				/**
+				 * Если включён режим отладки
+				 */
+				#if defined(DEBUG_MODE)
+					// Записываем ошибку в лог
+					log::debug("Automatic redirect of request ID=%llu is skipped: redirect limit exceeded or request body is not reproducible", __PRETTY_FUNCTION__, {rid, provider, endStream}, log::flag_t::WARNING, static_cast <unsigned long long> (rid));
+				/**
+				 * Если режим отладки не включён
+				 */
+				#else
+					// Записываем предупреждение в лог
+					log::print("Automatic redirect of request ID=%llu is skipped: redirect limit exceeded or request body is not reproducible", log::flag_t::WARNING, static_cast <unsigned long long> (rid));
+				#endif
+			// Иначе разрешаем адрес перенаправления и запускаем перенаправление
+			} else {
 				// Адрес перенаправления из заголовка ответа
 				const string location = current->responseHeaders.at("Location");
 				// Проверяем и разрешаем адрес перенаправления относительно текущего адреса
 				uri_t next = current->uri;
 				// Если адрес перенаправления разрешён
 				if(!location.empty() && next.resolve(location)){
+					// Признак перенаправления на другой origin
+					const bool crossOrigin = !current->uri.sameOrigin(next);
 					// Запоминаем разрешённый адрес нового запроса
 					current->uri = next;
 					// Помечаем ответ как перенаправляемый
 					current->redirecting = true;
+					// Помечаем необходимость переподключения при смене origin
+					current->retargeting = crossOrigin;
 					// Запоминаем код перенаправления
 					current->redirectCode = code;
 					// Запоминаем адрес перенаправления
@@ -1060,15 +1752,47 @@ bool awh::client::Web::Front::provider(const uint64_t rid, const proto::http::pr
 					if(this->_client._callback.is("redirect"))
 						// Уведомляем потребителя о перенаправлении
 						this->_client._callback.call <void (const uint64_t, const uint32_t, const string &)> ("redirect", rid, static_cast <uint32_t> (code), location);
+				// Если адрес перенаправления разрешить не удалось - сообщаем об ошибке
+				} else {
+					/**
+					 * Если включён режим отладки
+					 */
+					#if defined(DEBUG_MODE)
+						// Записываем ошибку в лог
+						log::debug("Failed to resolve redirect location \"%s\" of request ID=%llu", __PRETTY_FUNCTION__, {rid, provider, endStream}, log::flag_t::WARNING, location.c_str(), static_cast <unsigned long long> (rid));
+					/**
+					 * Если режим отладки не включён
+					 */
+					#else
+						// Записываем ошибку в лог
+						log::print("Failed to resolve redirect location \"%s\" of request ID=%llu", log::flag_t::WARNING, location.c_str(), static_cast <unsigned long long> (rid));
+					#endif
 				}
 			}
 		}
+		// Если ответ не является перенаправлением - включаем потоковое декодирование тела
+		if(!current->redirecting)
+			// Запускаем потоковое декодирование тела ответа при поддержке кодирований
+			this->startDecoders(*current);
 		// Выводим успешный результат обработки
 		return true;
 	/**
 	 * Если возникает ошибка
 	 */
-	} catch(const exception &) {
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Failed to process response headers of request ID=%llu: %s", __PRETTY_FUNCTION__, {rid, provider, endStream}, log::flag_t::CRITICAL, static_cast <unsigned long long> (rid), error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Failed to process response headers of request ID=%llu: %s", log::flag_t::CRITICAL, static_cast <unsigned long long> (rid), error.what());
+		#endif
 		// Выводим отказ обработки
 		return false;
 	}
@@ -1087,8 +1811,26 @@ bool awh::client::Web::Front::phase(const uint64_t rid, const proto::http::parse
 	if((phase == proto::http::parser_t::phase_t::END) && (part == proto::http::parser_t::part_t::NONE))
 		// Завершаем обработку ответа сервера
 		this->complete(rid);
+	// Если состояние запроса отсутствует - сообщаем об ошибке
+	if(this->state(rid) == nullptr){
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Response phase event received for unknown request ID=%llu", __PRETTY_FUNCTION__, {rid, static_cast <uint16_t> (phase), static_cast <uint16_t> (part)}, log::flag_t::WARNING, static_cast <unsigned long long> (rid));
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем предупреждение в лог
+			log::print("Response phase event received for unknown request ID=%llu", log::flag_t::WARNING, static_cast <unsigned long long> (rid));
+		#endif
+		// Прерываем разбор ответа сервера
+		return false;
+	}
 	// Продолжаем разбор
-	return (this->state(rid) != nullptr);
+	return true;
 }
 /**
  * @brief Метод обработки заголовка ответа сервера
@@ -1108,9 +1850,23 @@ bool awh::client::Web::Front::header(const uint64_t rid, const string_view name,
 		// Ищем состояние запроса
 		state_t * current = this->state(rid);
 		// Без состояния запроса заголовок обработать нельзя
-		if(current == nullptr)
+		if(current == nullptr){
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("Response header received for unknown request ID=%llu", __PRETTY_FUNCTION__, {rid, name, value, static_cast <uint16_t> (part)}, log::flag_t::WARNING, static_cast <unsigned long long> (rid));
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем ошибку в лог
+				log::print("Response header received for unknown request ID=%llu", log::flag_t::WARNING, static_cast <unsigned long long> (rid));
+			#endif
 			// Выводим отказ обработки
 			return false;
+		}
 		// Если заголовок относится к шапке ответа
 		if((part == proto::http::parser_t::part_t::HEADERS) && !current->headersDone)
 			// Дописываем заголовок ответа
@@ -1132,7 +1888,20 @@ bool awh::client::Web::Front::header(const uint64_t rid, const string_view name,
 	/**
 	 * Если возникает ошибка
 	 */
-	} catch(const exception &) {
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Failed to process response header of request ID=%llu: %s", __PRETTY_FUNCTION__, {rid, name, value, static_cast <uint16_t> (part)}, log::flag_t::CRITICAL, static_cast <unsigned long long> (rid), error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Failed to process response header of request ID=%llu: %s", log::flag_t::CRITICAL, static_cast <unsigned long long> (rid), error.what());
+		#endif
 		// Выводим отказ обработки
 		return false;
 	}
@@ -1143,22 +1912,15 @@ bool awh::client::Web::Front::header(const uint64_t rid, const string_view name,
  */
 void awh::client::Web::Front::resetMessage() noexcept {}
 /**
- * @brief Метод обработки готовности потока к отправке
- *
- * @param sid  идентификатор потока
- * @param room объём доступного окна потока
+ * @brief Метод подготовки фронта к работе поверх нового соединения
  *
  */
-void awh::client::Web::Front::writable([[maybe_unused]] const uint64_t sid, [[maybe_unused]] const size_t room) noexcept {}
-/**
- * @brief Метод обработки данных потока QUIC
- *
- * @param sid  идентификатор потока
- * @param data данные потока
- * @param fin  признак завершения потока
- *
- */
-void awh::client::Web::Front::stream([[maybe_unused]] const uint64_t sid, [[maybe_unused]] const string & data, [[maybe_unused]] const bool fin) noexcept {}
+void awh::client::Web::Front::reconnect() noexcept {
+	// Очищаем соответствие транспортных потоков прежнего соединения
+	this->_routes.clear();
+	// Освобождаем очередь октетов прежнего соединения
+	this->_outgoing.clear();
+}
 /**
  * @brief Метод обработки освобождения очереди отправки соединения
  *
@@ -1184,6 +1946,19 @@ void awh::client::Web::Front::available([[maybe_unused]] const size_t room) noex
  *
  */
 bool awh::client::Web::Front::ping([[maybe_unused]] const uint64_t token) noexcept {
+	/**
+	 * Если включён режим отладки
+	 */
+	#if defined(DEBUG_MODE)
+		// Записываем ошибку в лог
+		log::debug("PING is not supported by the current protocol front", __PRETTY_FUNCTION__, {token}, log::flag_t::WARNING);
+	/**
+	 * Если режим отладки не включён
+	 */
+	#else
+		// Записываем предупреждение о неподдерживаемом методе в лог
+		log::print("PING is not supported by the current protocol front", log::flag_t::WARNING);
+	#endif
 	// Базовый фронт PING не поддерживает
 	return false;
 }
@@ -1196,6 +1971,133 @@ bool awh::client::Web::Front::ping([[maybe_unused]] const uint64_t token) noexce
  */
 void awh::client::Web::Front::close([[maybe_unused]] const uint64_t code, [[maybe_unused]] string_view reason) noexcept {}
 /**
+ * @brief Метод обработки готовности потока к отправке
+ *
+ * @param sid  идентификатор потока
+ * @param room объём доступного окна потока
+ *
+ */
+void awh::client::Web::Front::writable([[maybe_unused]] const uint64_t sid, [[maybe_unused]] const size_t room) noexcept {}
+/**
+ * @brief Метод обработки данных потока QUIC
+ *
+ * @param sid  идентификатор потока
+ * @param data данные потока
+ * @param fin  признак завершения потока
+ *
+ */
+void awh::client::Web::Front::stream([[maybe_unused]] const uint64_t sid, [[maybe_unused]] const string & data, [[maybe_unused]] const bool fin) noexcept {}
+/**
+ * @brief Метод возобновления отложенного перенаправления после переподключения
+ *
+ */
+void awh::client::Web::Front::resume() noexcept {
+	/**
+	 * Перебираем состояния запросов соединения
+	 */
+	for(auto & item : this->_requests){
+		// Получаем состояние очередного запроса
+		state_t * current = item.second.get();
+		// Пропускаем запросы, не ожидающие переподключения
+		if((current == nullptr) || !current->retargeting || !current->reconnecting)
+			// Переходим к следующему запросу
+			continue;
+		// Снимаем признак ожидания переподключения
+		current->reconnecting = false;
+		// Запускаем отложенное перенаправление
+		if(!this->redirect(current->rid)){
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("Failed to resume cross-origin redirect of request ID=%llu", __PRETTY_FUNCTION__, {}, log::flag_t::WARNING, static_cast <unsigned long long> (current->rid));
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем предупреждение об отказе возобновления перенаправления
+				log::print("Failed to resume cross-origin redirect of request ID=%llu", log::flag_t::WARNING, static_cast <unsigned long long> (current->rid));
+			#endif
+			// Снимаем признак перенаправления с переподключением
+			current->retargeting = false;
+			// Сбрасываем признак перенаправления ответа
+			current->redirecting = false;
+			// Отдаём исходный ответ перенаправления как конечный
+			this->complete(current->rid);
+		}
+	}
+}
+/**
+ * @brief Метод завершения отложенного перенаправления при отказе переподключения
+ *
+ */
+void awh::client::Web::Front::retargetFailed() noexcept {
+	/**
+	 * Перебираем состояния запросов соединения
+	 */
+	for(auto & item : this->_requests){
+		// Получаем состояние очередного запроса
+		state_t * current = item.second.get();
+		// Пропускаем запросы, не ожидающие переподключения
+		if((current == nullptr) || !current->retargeting || !current->reconnecting)
+			// Переходим к следующему запросу
+			continue;
+		// Снимаем признак перенаправления с переподключением
+		current->retargeting = false;
+		// Сбрасываем признак перенаправления ответа
+		current->redirecting = false;
+		// Снимаем признак запущенного переподключения
+		current->reconnecting = false;
+		// Отдаём исходный ответ перенаправления как конечный
+		this->complete(current->rid);
+	}
+}
+/**
+ * @brief Метод запуска отложенного переподключения к другому origin
+ *
+ * @param tid идентификатор сработавшего таймера
+ *
+ */
+void awh::client::Web::Front::retargetPending([[maybe_unused]] const event::id_t tid) noexcept {
+	/**
+	 * Перебираем состояния запросов соединения
+	 */
+	for(auto & item : this->_requests){
+		// Получаем состояние очередного запроса
+		state_t * current = item.second.get();
+		// Пропускаем запросы, не ожидающие переподключения
+		if((current == nullptr) || !current->retargeting || !current->reconnecting)
+			// Переходим к следующему запросу
+			continue;
+		// Запускаем переподключение клиента к новому origin
+		if(this->_client.retargetOrigin(current->uri.host(), current->uri.port()))
+			// Переходим к следующему запросу — новый запрос отправим после переподключения
+			continue;
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Failed to reconnect for cross-origin redirect of request ID=%llu", __PRETTY_FUNCTION__, {tid}, log::flag_t::WARNING, static_cast <unsigned long long> (current->rid));
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем предупреждение об отказе переподключения
+			log::print("Failed to reconnect for cross-origin redirect of request ID=%llu", log::flag_t::WARNING, static_cast <unsigned long long> (current->rid));
+		#endif
+		// Снимаем признак перенаправления с переподключением
+		current->retargeting = false;
+		// Сбрасываем признак перенаправления ответа
+		current->redirecting = false;
+		// Снимаем признак запущенного переподключения
+		current->reconnecting = false;
+		// Отдаём исходный ответ перенаправления как конечный
+		this->complete(current->rid);
+	}
+}
+/**
  * @brief Метод начала поточной отправки запроса
  *
  * @param headers   заголовки запроса
@@ -1207,9 +2109,23 @@ uint64_t awh::client::Web::Front::sendHeaders(const proto::http::headers_t & hea
 	// Идентификатор нового запроса
 	const uint64_t rid = this->allocate();
 	// Без идентификатора запрос не создать
-	if(rid == 0)
+	if(rid == 0){
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Failed to allocate identifier of a new request", __PRETTY_FUNCTION__, {endStream}, log::flag_t::CRITICAL);
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Failed to allocate identifier of a new request", log::flag_t::CRITICAL);
+		#endif
 		// Выводим отказ отправки
 		return 0;
+	}
 	// Создаём состояние нового запроса
 	auto state = make_unique <state_t> ();
 	// Запоминаем идентификатор запроса
@@ -1230,6 +2146,19 @@ uint64_t awh::client::Web::Front::sendHeaders(const proto::http::headers_t & hea
 	this->_requests.emplace(rid, ::move(state));
 	// Отправляем заголовки запроса
 	if(!this->sendHeadersImpl(*current, endStream)){
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Failed to send request headers of request ID=%llu", __PRETTY_FUNCTION__, {endStream}, log::flag_t::WARNING, static_cast <unsigned long long> (rid));
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Failed to send request headers of request ID=%llu", log::flag_t::WARNING, static_cast <unsigned long long> (rid));
+		#endif
 		// Удаляем состояние неотправленного запроса
 		this->_requests.erase(rid);
 		// Выводим отказ отправки
@@ -1248,9 +2177,23 @@ uint64_t awh::client::Web::Front::send(const proto::http::headers_t & headers, c
 	// Идентификатор нового запроса
 	const uint64_t rid = this->allocate();
 	// Без идентификатора запрос не создать
-	if(rid == 0)
+	if(rid == 0){
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Failed to allocate identifier of a new request", __PRETTY_FUNCTION__, {buffer, size}, log::flag_t::CRITICAL);
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Failed to allocate identifier of a new request", log::flag_t::CRITICAL);
+		#endif
 		// Выводим отказ отправки
 		return 0;
+	}
 	// Создаём состояние нового запроса
 	auto state = make_unique <state_t> ();
 	// Запоминаем идентификатор запроса
@@ -1286,6 +2229,19 @@ uint64_t awh::client::Web::Front::send(const proto::http::headers_t & headers, c
 	const bool endStream = current->requestBody.empty();
 	// Отправляем заголовки запроса
 	if(!this->sendHeadersImpl(*current, endStream)){
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Failed to send request ID=%llu", __PRETTY_FUNCTION__, {buffer, size}, log::flag_t::WARNING, static_cast <unsigned long long> (rid));
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Failed to send request ID=%llu", log::flag_t::WARNING, static_cast <unsigned long long> (rid));
+		#endif
 		// Удаляем состояние неотправленного запроса
 		this->_requests.erase(rid);
 		// Выводим отказ отправки
@@ -1331,9 +2287,23 @@ bool awh::client::Web::Front::sendTrailers(const uint64_t rid, const proto::http
 	// Ищем состояние запроса
 	state_t * current = this->state(rid);
 	// Без состояния запроса отправлять нечего
-	if((current == nullptr) || current->completed)
+	if((current == nullptr) || current->completed){
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Cannot send trailers: request ID=%llu is not active", __PRETTY_FUNCTION__, {rid}, log::flag_t::WARNING, static_cast <unsigned long long> (rid));
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Cannot send trailers: request ID=%llu is not active", log::flag_t::WARNING, static_cast <unsigned long long> (rid));
+		#endif
 		// Выводим отказ отправки
 		return false;
+	}
 	// Отправляем трейлеры запроса
 	return this->sendTrailersImpl(*current, trailers);
 }
@@ -1351,9 +2321,23 @@ bool awh::client::Web::Front::sendData(const uint64_t rid, const void * buffer, 
 	// Ищем состояние запроса
 	state_t * current = this->state(rid);
 	// Без состояния запроса отправлять нечего
-	if((current == nullptr) || current->completed)
+	if((current == nullptr) || current->completed){
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Cannot send request body: request ID=%llu is not active", __PRETTY_FUNCTION__, {rid, buffer, size, endStream}, log::flag_t::WARNING, static_cast <unsigned long long> (rid));
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Cannot send request body: request ID=%llu is not active", log::flag_t::WARNING, static_cast <unsigned long long> (rid));
+		#endif
 		// Выводим отказ отправки
 		return false;
+	}
 	// Если очередь тела не пуста - дописываем данные в её конец
 	if(!current->pending.empty()){
 		// Если переданы новые октеты - дописываем их в очередь
@@ -1391,9 +2375,23 @@ bool awh::client::Web::Front::dataSource(const uint64_t rid, const web_t::body_s
 	// Ищем состояние запроса
 	state_t * current = this->state(rid);
 	// Без состояния запроса источник не назначить
-	if((current == nullptr) || current->completed || !source)
+	if((current == nullptr) || current->completed || !source){
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Cannot assign request body source: request ID=%llu is not active or source is empty", __PRETTY_FUNCTION__, {rid}, log::flag_t::WARNING, static_cast <unsigned long long> (rid));
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Cannot assign request body source: request ID=%llu is not active or source is empty", log::flag_t::WARNING, static_cast <unsigned long long> (rid));
+		#endif
 		// Выводим отказ назначения
 		return false;
+	}
 	// Запоминаем источник тела запроса
 	current->source = source;
 	// Отмечаем наличие вытягивающего источника
@@ -1478,4 +2476,7 @@ awh::client::Web::Front::Front(web_t & client) noexcept :
  * @brief Деструктор
  *
  */
-awh::client::Web::Front::~Front() noexcept = default;
+awh::client::Web::Front::~Front() noexcept {
+	// Снимаем таймер отложенного переподключения
+	this->_timer.clear();
+}

@@ -56,6 +56,7 @@
 #include "../../../include/server/http/proxy.hpp"
 #include "../../../include/server/socks5.hpp"
 #include "../../../include/unit/notifier.hpp"
+#include "../../../include/unit/timer.hpp"
 #include "../../../include/cryptography/tls/coder.hpp"
 #include "../../../include/proto/quic/params.hpp"
 #include "../../../include/proto/websocket/client.hpp"
@@ -3386,90 +3387,53 @@ TEST_F(WebsocketFacadeTest, ClientFacadeProxyRefusesTlsSctpTunnel){
  */
 namespace {
 	/**
-	 * @brief Класс клиентского фасада с открытым приёмом октетов
-	 *
-	 * @details Приём октетов движок ведёт защищённым методом фасада; тест подаёт октеты сам,
-	 *          чтобы кадр заведомо пересёк границу чтения
-	 *
-	 */
-	class ProbeFacade : public client::websocket_t {
-		public:
-			/**
-			 * @brief Метод приёма октетов соединения
-			 *
-			 * @param buffer буфер входящих октетов
-			 * @param size   размер буфера входящих октетов
-			 *
-			 */
-			void feed(const uint8_t * buffer, const size_t size) noexcept {
-				// Передаём октеты защищённому приёму фасада
-				this->read(0, buffer, size);
-			}
-			/**
-			 * @brief Конструктор
-			 *
-			 */
-			explicit ProbeFacade() noexcept : client::websocket_t() {}
-	};
-	/**
 	 * @brief Класс интеграционного окружения сборки кадров на границе чтения
 	 *
-	 * @details Сервер отвечает на рукопожатие и ничего не отправляет, а тест подаёт клиентскому
-	 *          фасаду кадры по частям: первый кадр пересекает границу чтения, второй приходит целиком
+	 * @details Сервер отвечает на рукопожатие, а затем сырыми октетами отправляет кадры
+	 *          отдельными порциями с паузой между ними: первый кадр пересекает границу чтения,
+	 *          второй и третий приходят одним чтением, четвёртый — отдельным
 	 *
 	 */
 	class ClientFacadeFragmentHarness {
 		private:
-			// Уведомитель сторожевого таймаута
-			unit::notifier_t _notifier;
-			// Идентификатор события уведомителя сторожевого таймаута
-			event::id_t _watchdog;
-			// Серверный фасад WebSocket
-			std::unique_ptr <server::websocket_t> _server;
-			// Клиентский фасад WebSocket с открытым приёмом октетов
-			std::unique_ptr <ProbeFacade> _client;
-			// Порт прослушивания сервера
-			uint16_t _port;
-			// Итоги прогона
-			result_t _result;
 			// Признак нарушения размера, содержимого или порядка принятых сообщений
 			bool _broken;
+			// Признак запущенной отправки октетов сервером
+			bool _started;
+		private:
+			// Стадия отправки октетов сервером
+			uint8_t _stage;
+			// Порт прослушивания сервера
+			uint16_t _port;
+		private:
+			// Идентификатор события подключения сервера
+			event::id_t _cid;
+			// Идентификатор события уведомителя сторожевого таймаута
+			event::id_t _watchdog;
+		private:
+			// Итоги прогона
+			result_t _result;
+		private:
+			// Таймер паузы между порциями октетов
+			unit::timer_t _timer;
+			// Уведомитель сторожевого таймаута
+			unit::notifier_t _notifier;
+		private:
 			// Список принятых клиентом сообщений
 			std::vector <std::string> _received;
 		private:
-			/**
-			 * @brief Метод формирования транспортных параметров QUIC
-			 *
-			 * @return транспортные параметры соединения
-			 *
-			 */
-			awh::proto::quic::params::params_t makeParams() const noexcept {
-				// Локальные транспортные параметры соединения
-				awh::proto::quic::params::params_t params;
-				// Устанавливаем таймаут простоя соединения
-				params.maxIdleTimeout = 30000;
-				// Устанавливаем лимит данных соединения
-				params.initialMaxData = 1048576;
-				// Устанавливаем лимит данных локальных двунаправленных потоков
-				params.initialMaxStreamDataBidiLocal = 262144;
-				// Устанавливаем лимит данных удалённых двунаправленных потоков
-				params.initialMaxStreamDataBidiRemote = 262144;
-				// Устанавливаем лимит данных однонаправленных потоков
-				params.initialMaxStreamDataUni = 262144;
-				// Устанавливаем лимит числа двунаправленных потоков
-				params.initialMaxStreamsBidi = 100;
-				// Устанавливаем лимит числа однонаправленных потоков
-				params.initialMaxStreamsUni = 100;
-				// Устанавливаем предельный размер датаграммы приложения
-				params.maxDatagramFrameSize = 1200;
-				// Выводим сформированные параметры
-				return params;
-			}
+			// Серверный фасад WebSocket
+			std::unique_ptr <server::websocket_t> _server;
+			// Клиентский фасад WebSocket
+			std::unique_ptr <client::websocket_t> _client;
+		private:
 			/**
 			 * @brief Метод завершения обмена
 			 *
 			 */
 			void finish() noexcept {
+				// Снимаем таймер паузы между порциями
+				this->_timer.clear();
 				// Останавливаем событие клиента
 				this->_client->stop();
 				// Будим цикл событий сервера для возврата из start
@@ -3491,6 +3455,63 @@ namespace {
 				}
 			}
 			/**
+			 * @brief Метод отправки очередной порции сырых октетов клиенту
+			 *
+			 */
+			void sendPiece() noexcept {
+				// Полезная нагрузка первого кадра
+				const std::string big(1000, 'A');
+				// Заголовок первого кадра: текстовый кадр с длиной 1000
+				const uint8_t head[4] = {0x81, 0x7E, 0x03, 0xE8};
+				// Второй кадр: текстовое сообщение
+				const uint8_t tail[6] = {0x81, 0x04, 't', 'a', 'i', 'l'};
+				// Третий кадр: текстовое сообщение
+				const uint8_t end[5] = {0x81, 0x03, 'e', 'n', 'd'};
+				// Четвёртый кадр: текстовое сообщение
+				const uint8_t done[6] = {0x81, 0x04, 'd', 'o', 'n', 'e'};
+				// Отправляемая порция октетов
+				std::string piece;
+				// Если отправляется заголовок первого кадра
+				if(this->_stage == 0)
+					// Заполняем порцию заголовком первого кадра
+					piece.assign(reinterpret_cast <const char *> (head), sizeof(head));
+				// Если отправляется остаток первого кадра с двумя следующими кадрами
+				else if(this->_stage == 1) {
+					// Дописываем полезную нагрузку первого кадра
+					piece.assign(big);
+					// Дописываем второй кадр
+					piece.append(reinterpret_cast <const char *> (tail), sizeof(tail));
+					// Дописываем третий кадр
+					piece.append(reinterpret_cast <const char *> (end), sizeof(end));
+				// Если отправляется четвёртый кадр
+				} else
+					// Заполняем порцию четвёртым кадром
+					piece.assign(reinterpret_cast <const char *> (done), sizeof(done));
+				// Отправляем порцию октетов сырым транспортом сервера
+				this->_server->send(this->_cid, piece.data(), piece.size());
+				// Сдвигаем стадию отправки октетов
+				this->_stage++;
+				// Если остались неотправленные порции - заводим паузу перед следующей
+				if(this->_stage < 3){
+					// Создаём таймер паузы между порциями
+					const event::id_t tid = this->_timer.timeout(100);
+					// Если таймер создан - назначаем обработчик
+					if(tid > 0)
+						// Назначаем обработчик срабатывания таймера
+						this->_timer.on <void (const event::id_t)> (tid, &ClientFacadeFragmentHarness::timerFired, this, _1);
+				}
+			}
+			/**
+			 * @brief Метод обработки срабатывания таймера паузы между порциями
+			 *
+			 * @param tid идентификатор таймера
+			 *
+			 */
+			void timerFired([[maybe_unused]] const event::id_t tid) noexcept {
+				// Отправляем очередную порцию октетов
+				this->sendPiece();
+			}
+			/**
 			 * @brief Метод обработки открытия сессии клиентским фасадом
 			 *
 			 * @param sid идентификатор потока
@@ -3499,36 +3520,30 @@ namespace {
 			void clientOpen([[maybe_unused]] const uint64_t sid) noexcept {
 				// Помечаем переключение протокола выполненным
 				this->_result.upgraded = true;
-				// Полезная нагрузка первого кадра
-				const std::string big(1000, 'A');
-				// Заголовок первого кадра: текстовый кадр с длиной 1000
-				const uint8_t head[4] = {0x81, 0x7E, 0x03, 0xE8};
-				// Первый кадр целиком
-				std::string frame(reinterpret_cast <const char *> (head), sizeof(head));
-				// Дополняем первый кадр полезной нагрузкой
-				frame.append(big);
-				// Октеты второго кадра: текстовое сообщение
-				const uint8_t tailBytes[6] = {0x81, 0x04, 't', 'a', 'i', 'l'};
-				// Второй кадр: текстовое сообщение
-				const std::string tail(reinterpret_cast <const char *> (tailBytes), sizeof(tailBytes));
-				// Октеты третьего кадра: текстовое сообщение
-				const uint8_t endBytes[5] = {0x81, 0x03, 'e', 'n', 'd'};
-				// Третий кадр: текстовое сообщение
-				const std::string end(reinterpret_cast <const char *> (endBytes), sizeof(endBytes));
-				// Октеты четвёртого кадра: текстовое сообщение
-				const uint8_t doneBytes[7] = {0x81, 0x04, 'd', 'o', 'n', 'e'};
-				// Четвёртый кадр: текстовое сообщение
-				const std::string done(reinterpret_cast <const char *> (doneBytes), sizeof(doneBytes));
-				// Первая подача: только заголовок первого кадра
-				const std::string first = frame.substr(0, sizeof(head));
-				// Вторая подача: остаток первого кадра и два следующих кадра
-				const std::string second = (frame.substr(sizeof(head)) + tail + end);
-				// Подаём заголовок первого кадра
-				this->_client->feed(reinterpret_cast <const uint8_t *> (first.data()), first.size());
-				// Подаём остаток первого кадра и два следующих кадра
-				this->_client->feed(reinterpret_cast <const uint8_t *> (second.data()), second.size());
-				// Подаём четвёртый кадр отдельной подачей
-				this->_client->feed(reinterpret_cast <const uint8_t *> (done.data()), done.size());
+				// Отправляем серверу сообщение запуска раздачи кадров
+				this->_client->sendMessage("start", 5, true);
+			}
+			/**
+			 * @brief Метод обработки принятого сервером сообщения
+			 *
+			 * @param cid  идентификатор события соединения
+			 * @param sid  идентификатор потока
+			 * @param data буфер данных сообщения
+			 * @param size размер буфера данных сообщения
+			 * @param text признак текстового сообщения
+			 *
+			 */
+			void serverMessage(const event::id_t cid, [[maybe_unused]] const uint64_t sid, [[maybe_unused]] const uint8_t * data, [[maybe_unused]] const size_t size, [[maybe_unused]] const bool text) noexcept {
+				// Если раздача кадров уже запущена - повторно её не запускаем
+				if(this->_started)
+					// Завершаем обработку без повторного запуска
+					return;
+				// Помечаем запуск раздачи кадров
+				this->_started = true;
+				// Запоминаем идентификатор события подключения
+				this->_cid = cid;
+				// Отправляем первую порцию октетов
+				this->sendPiece();
 			}
 			/**
 			 * @brief Метод обработки принятого клиентским фасадом сообщения
@@ -3610,8 +3625,8 @@ namespace {
 				this->_port = pickTestPort(24900);
 				// Создаём серверный фасад поверх потокового транспорта
 				this->_server = std::make_unique <server::websocket_t> ();
-				// Создаём клиентский фасад с открытым приёмом октетов
-				this->_client = std::make_unique <ProbeFacade> ();
+				// Создаём клиентский фасад поверх потокового транспорта
+				this->_client = std::make_unique <client::websocket_t> ();
 				// Создаём событие сервера потокового транспорта TCP
 				this->_server->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
 				// Устанавливаем хост сервера на локальной петле
@@ -3620,6 +3635,8 @@ namespace {
 				this->_server->setPort(this->_port);
 				// Регистрируем коллбэк изменения статуса сервера
 				this->_server->on <void (const event::status_t)> ("status", &ClientFacadeFragmentHarness::serverStatus, this, _1);
+				// Регистрируем коллбэк принятого сервером сообщения
+				this->_server->on <void (const event::id_t, const uint64_t, const uint8_t *, const size_t, const bool)> ("message", &ClientFacadeFragmentHarness::serverMessage, this, _1, _2, _3, _4, _5);
 				// Создаём событие клиента потокового транспорта TCP
 				this->_client->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
 				// Устанавливаем опции клиента для неблокирующего обмена в одном потоке цикла
@@ -3681,7 +3698,9 @@ namespace {
 			 * @brief Конструктор
 			 *
 			 */
-			explicit ClientFacadeFragmentHarness() noexcept : _notifier(), _watchdog(0), _server(), _client(), _port(0), _result(), _broken(false), _received() {}
+			explicit ClientFacadeFragmentHarness() noexcept :
+			 _broken(false), _started(false),
+			 _stage(0), _port(0), _cid(0), _watchdog(0) {}
 	};
 };
 

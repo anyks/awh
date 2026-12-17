@@ -54,6 +54,89 @@ bool awh::client::Web::Http3::sctp() const noexcept {
 	return result;
 }
 /**
+ * @brief Метод создания парсера HTTP/3 и назначения его коллбэков
+ *
+ */
+void awh::client::Web::Http3::prepareParser() noexcept {
+	// Создаём новый парсер HTTP/3 с чистым состоянием соединения
+	this->_parser = make_unique <proto::http::parser_http3_t> (proto::http::direct_t::RESPONSE);
+	// Подписываем парсер на открытие однонаправленных служебных потоков QUIC
+	this->_parser->on(proto::http::parser_http3_t::open_callback_t([this]() noexcept -> int64_t {
+		// Открываем однонаправленный поток приложения
+		const uint64_t sid = this->openStream(true);
+		// Если поток открыть не удалось — сообщаем парсеру о повторе позже
+		if(sid == proto::quic::connection_t::INVALID_STREAM){
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("Failed to open unidirectional HTTP/3 stream", __PRETTY_FUNCTION__, {}, log::flag_t::WARNING);
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем предупреждение в лог
+				log::print("Failed to open unidirectional HTTP/3 stream", log::flag_t::WARNING);
+			#endif
+			// Возвращаем отрицательный результат
+			return -1;
+		}
+		// Возвращаем идентификатор открытого потока
+		return static_cast <int64_t> (sid);
+	}));
+	// Подписываем парсер на готовность потока к отправке
+	this->_parser->on(proto::http::parser_http3_t::writable_callback_t([this](const uint64_t sid, const size_t room) noexcept {
+		// Досылаем очередь потока по готовности окна
+		this->writable(sid, room);
+	}));
+	// Подписываем парсер на отправку исходящих октетов потока в транспорт QUIC
+	this->_parser->on(proto::http::parser_http3_t::write_callback_t([this](const uint64_t sid, const void * buffer, const size_t size, const bool fin) noexcept {
+		// Выдаём исходящие октеты потоку транспорта QUIC
+		this->write(sid, buffer, size, fin);
+	}));
+	// Подписываем парсер на данные DATA потока
+	this->_parser->on(proto::http::parser_http3_t::data_callback_t([this](const uint64_t sid, const void * buffer, const size_t size, const bool endStream) noexcept -> bool {
+		// Обрабатываем фрагмент тела ответа сервера
+		return this->data(this->route(sid), buffer, size, endStream);
+	}));
+	// Подписываем парсер на провайдер ответа потока
+	this->_parser->on(proto::http::parser_http3_t::provider_callback_t([this](const uint64_t sid, const proto::http::provider_t * provider, const bool endStream) noexcept -> bool {
+		// Обрабатываем провайдер ответа сервера
+		return this->provider(this->route(sid), provider, endStream);
+	}));
+	// Подписываем парсер на фазы разбора сообщения
+	this->_parser->on(proto::http::parser_http3_t::phase_callback_t([this](const uint64_t sid, const proto::http::parser_t::phase_t phase, const proto::http::parser_t::part_t part) noexcept -> bool {
+		// Обрабатываем фазу разбора ответа сервера
+		return this->phase(this->route(sid), phase, part);
+	}));
+	// Подписываем парсер на заголовки и трейлеры потока
+	this->_parser->on(proto::http::parser_http3_t::header_callback_t([this](const uint64_t sid, const string_view name, const string_view value, const proto::http::parser_t::part_t part) noexcept -> bool {
+		// Обрабатываем заголовок или трейлер ответа сервера
+		return this->header(this->route(sid), name, value, part);
+	}));
+	// Подписываем парсер на закрытие потока
+	this->_parser->on(proto::http::parser_http3_t::close_callback_t([](const uint64_t sid, const proto::http::parser_http3_t::error_t error) noexcept {
+		// Если поток закрыт с ошибкой - сообщаем об ошибке
+		if(error != proto::http::parser_http3_t::error_t::H3_NO_ERROR){
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("HTTP/3 stream %llu closed with error %llu", __PRETTY_FUNCTION__, {}, log::flag_t::WARNING, static_cast <unsigned long long> (sid), static_cast <unsigned long long> (error));
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем предупреждение в лог
+				log::print("HTTP/3 stream %llu closed with error %llu", log::flag_t::WARNING, static_cast <unsigned long long> (sid), static_cast <unsigned long long> (error));
+			#endif
+		}
+	}));
+}
+
+/**
  * @brief Метод выделения идентификатора нового запроса
  *
  * @return идентификатор потока запроса
@@ -269,13 +352,26 @@ bool awh::client::Web::Http3::sourceImpl(state_t & state) noexcept {
 		// Идентификатор потока запроса
 		const uint64_t sid = state.stream;
 		// Устанавливаем вытягивающий источник тела в парсер HTTP/3
-		this->_parser.dataSource(sid, [this, sid]([[maybe_unused]] const uint64_t id, uint8_t * buffer, const size_t cap, bool & eof) noexcept -> int64_t {
+		this->_parser->dataSource(sid, [this, sid]([[maybe_unused]] const uint64_t id, uint8_t * buffer, const size_t cap, bool & eof) noexcept -> int64_t {
 			// Ищем состояние запроса источника
 			state_t * current = this->state(this->route(sid));
 			// Если состояние и источник найдены - запрашиваем данные тела
 			if((current != nullptr) && current->hasSource && current->source)
 				// Выдаём данные тела из вытягивающего источника
 				return current->source(buffer, cap, eof);
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("Request body source is not available for HTTP/3 stream ID=%llu", __PRETTY_FUNCTION__, {state.rid}, log::flag_t::WARNING, static_cast <unsigned long long> (sid));
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем ошибку в лог
+				log::print("Request body source is not available for HTTP/3 stream ID=%llu", log::flag_t::WARNING, static_cast <unsigned long long> (sid));
+			#endif
 			// Выводим отказ вытягивания
 			return -1;
 		});
@@ -284,7 +380,20 @@ bool awh::client::Web::Http3::sourceImpl(state_t & state) noexcept {
 	/**
 	 * Если возникает ошибка
 	 */
-	} catch(const exception &) {
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Failed to assign request body source for request ID=%llu: %s", __PRETTY_FUNCTION__, {state.rid}, log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid), error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Failed to assign request body source for request ID=%llu: %s", log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid), error.what());
+		#endif
 		// Выводим отказ назначения
 		return false;
 	}
@@ -309,9 +418,23 @@ bool awh::client::Web::Http3::sendHeadersImpl(state_t & state, const bool endStr
 			// Открываем двунаправленный поток запроса
 			const uint64_t sid = this->openStream(false);
 			// Без корректного потока запрос отправить нельзя
-			if(sid == proto::quic::connection_t::INVALID_STREAM)
+			if(sid == proto::quic::connection_t::INVALID_STREAM){
+				/**
+				 * Если включён режим отладки
+				 */
+				#if defined(DEBUG_MODE)
+					// Записываем ошибку в лог
+					log::debug("Failed to open HTTP/3 stream for request ID=%llu", __PRETTY_FUNCTION__, {state.rid, endStream}, log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid));
+				/**
+				 * Если режим отладки не включён
+				 */
+				#else
+					// Записываем ошибку в лог
+					log::print("Failed to open HTTP/3 stream for request ID=%llu", log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid));
+				#endif
 				// Выводим отказ отправки
 				return false;
+			}
 			// Запоминаем идентификатор транспортного потока
 			state.stream = sid;
 			// Помечаем привязку к транспортному потоку выполненной
@@ -329,7 +452,7 @@ bool awh::client::Web::Http3::sendHeadersImpl(state_t & state, const bool endStr
 			this->debug("REQUEST", state.requestHeaders.print());
 		#endif
 		// Отправляем заголовки запроса потоком HTTP/3
-		this->_parser.sendHeaders(state.stream, state.requestHeaders, endStream, scheme);
+		this->_parser->sendHeaders(state.stream, state.requestHeaders, endStream, scheme);
 		// Досылаем октеты потока
 		this->writable(state.stream, 0);
 		// Выводим успешный результат отправки
@@ -337,7 +460,20 @@ bool awh::client::Web::Http3::sendHeadersImpl(state_t & state, const bool endStr
 	/**
 	 * Если возникает ошибка
 	 */
-	} catch(const exception &) {
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Failed to send request headers of request ID=%llu: %s", __PRETTY_FUNCTION__, {state.rid, endStream}, log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid), error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Failed to send request headers of request ID=%llu: %s", log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid), error.what());
+		#endif
 		// Выводим отказ отправки
 		return false;
 	}
@@ -356,7 +492,7 @@ bool awh::client::Web::Http3::sendTrailersImpl(state_t & state, const proto::htt
 	 */
 	try {
 		// Отправляем трейлеры запроса с завершением потока
-		this->_parser.sendHeaders(state.stream, trailers, true);
+		this->_parser->sendHeaders(state.stream, trailers, true);
 		// Досылаем октеты потока
 		this->writable(state.stream, 0);
 		// Выводим успешный результат отправки
@@ -364,7 +500,20 @@ bool awh::client::Web::Http3::sendTrailersImpl(state_t & state, const proto::htt
 	/**
 	 * Если возникает ошибка
 	 */
-	} catch(const exception &) {
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Failed to send request trailers of request ID=%llu: %s", __PRETTY_FUNCTION__, {state.rid}, log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid), error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Failed to send request trailers of request ID=%llu: %s", log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid), error.what());
+		#endif
 		// Выводим отказ отправки
 		return false;
 	}
@@ -385,7 +534,7 @@ size_t awh::client::Web::Http3::sendDataImpl(state_t & state, const void * buffe
 	 */
 	try {
 		// Отправляем фрагмент тела запроса потоком HTTP/3
-		const size_t accepted = this->_parser.sendData(state.stream, buffer, size, endStream);
+		const size_t accepted = this->_parser->sendData(state.stream, buffer, size, endStream);
 		// Досылаем октеты потока
 		this->writable(state.stream, 0);
 		// Выводим количество принятых парсером октетов
@@ -393,7 +542,20 @@ size_t awh::client::Web::Http3::sendDataImpl(state_t & state, const void * buffe
 	/**
 	 * Если возникает ошибка
 	 */
-	} catch(const exception &) {
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Failed to send request body of request ID=%llu: %s", __PRETTY_FUNCTION__, {state.rid, buffer, size, endStream}, log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid), error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Failed to send request body of request ID=%llu: %s", log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid), error.what());
+		#endif
 		// Выводим отказ отправки
 		return 0;
 	}
@@ -410,16 +572,43 @@ bool awh::client::Web::Http3::start() noexcept {
 	 */
 	try {
 		// Отправляем SETTINGS соединения HTTP/3
-		this->_parser.sendSettings();
+		this->_parser->sendSettings();
 		// Выводим успешный результат начала обмена
 		return true;
 	/**
 	 * Если возникает ошибка
 	 */
-	} catch(const exception &) {
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Failed to start HTTP/3 exchange: %s", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Failed to start HTTP/3 exchange: %s", log::flag_t::CRITICAL, error.what());
+		#endif
 		// Выводим отказ начала обмена
 		return false;
 	}
+}
+/**
+ * @brief Метод подготовки фронта HTTP/3 к работе поверх нового соединения
+ *
+ */
+void awh::client::Web::Http3::reconnect() noexcept {
+	// Сбрасываем транспортное состояние базового фронта
+	front_t::reconnect();
+	// Сбрасываем счётчик однонаправленных потоков SCTP
+	this->_uni = 2;
+	// Сбрасываем счётчик двунаправленных потоков SCTP
+	this->_bidi = 0;
+	// Создаём новый парсер HTTP/3 с чистым состоянием соединения и коллбэками
+	this->prepareParser();
 }
 /**
  * @brief Метод отправки PING
@@ -430,11 +619,43 @@ bool awh::client::Web::Http3::start() noexcept {
  */
 bool awh::client::Web::Http3::ping(const uint64_t token) noexcept {
 	// PING HTTP/3 выполняется через QUIC PING только поверх QUIC
-	if(this->_client._params.protocol != event::protocol_t::QUIC)
+	if(this->_client._params.protocol != event::protocol_t::QUIC){
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("PING over HTTP/3 is supported only over QUIC transport", __PRETTY_FUNCTION__, {token}, log::flag_t::WARNING);
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем предупреждение в лог
+			log::print("PING over HTTP/3 is supported only over QUIC transport", log::flag_t::WARNING);
+		#endif
 		// Выводим отказ отправки PING
 		return false;
+	}
 	// Отправляем QUIC PING соединения
-	return this->_client._unit->quic.ping(token);
+	const bool result = this->_client._unit->quic.ping(token);
+	// Если QUIC PING не поставлен в очередь - сообщаем об ошибке
+	if(!result){
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Failed to queue QUIC PING for token %llu", __PRETTY_FUNCTION__, {token}, log::flag_t::WARNING, static_cast <unsigned long long> (token));
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем предупреждение в лог
+			log::print("Failed to queue QUIC PING for token %llu", log::flag_t::WARNING, static_cast <unsigned long long> (token));
+		#endif
+	}
+	// Выводим результат отправки PING
+	return result;
 }
 /**
  * @brief Метод обработки освобождения очереди отправки соединения
@@ -602,7 +823,7 @@ void awh::client::Web::Http3::stream(const uint64_t sid, const string & data, co
 	 */
 	try {
 		// Кормим парсер HTTP/3 данными потока QUIC
-		this->_parser.parse(sid, reinterpret_cast <const uint8_t *> (data.data()), data.size(), fin);
+		this->_parser->parse(sid, reinterpret_cast <const uint8_t *> (data.data()), data.size(), fin);
 	/**
 	 * Если возникает ошибка
 	 */
@@ -622,6 +843,7 @@ void awh::client::Web::Http3::stream(const uint64_t sid, const string & data, co
 		#endif
 	}
 }
+
 /**
  * @brief Конструктор
  *
@@ -629,49 +851,9 @@ void awh::client::Web::Http3::stream(const uint64_t sid, const string & data, co
  *
  */
 awh::client::Web::Http3::Http3(web_t & client) noexcept :
- front_t(client), _draining(false), _uni(2), _bidi(0),
- _parser(proto::http::direct_t::RESPONSE) {
-	// Подписываем парсер на открытие однонаправленных служебных потоков QUIC
-	this->_parser.on(proto::http::parser_http3_t::open_callback_t([this]() noexcept -> int64_t {
-		// Открываем однонаправленный поток приложения
-		const uint64_t sid = this->openStream(true);
-		// Если поток открыть не удалось — сообщаем парсеру о повторе позже
-		if(sid == proto::quic::connection_t::INVALID_STREAM)
-			// Возвращаем отрицательный результат
-			return -1;
-		// Возвращаем идентификатор открытого потока
-		return static_cast <int64_t> (sid);
-	}));
-	// Подписываем парсер на готовность потока к отправке
-	this->_parser.on(proto::http::parser_http3_t::writable_callback_t([this](const uint64_t sid, const size_t room) noexcept {
-		// Досылаем очередь потока по готовности окна
-		this->writable(sid, room);
-	}));
-	// Подписываем парсер на отправку исходящих октетов потока в транспорт QUIC
-	this->_parser.on(proto::http::parser_http3_t::write_callback_t([this](const uint64_t sid, const void * buffer, const size_t size, const bool fin) noexcept {
-		// Выдаём исходящие октеты потоку транспорта QUIC
-		this->write(sid, buffer, size, fin);
-	}));
-	// Подписываем парсер на данные DATA потока
-	this->_parser.on(proto::http::parser_http3_t::data_callback_t([this](const uint64_t sid, const void * buffer, const size_t size, const bool endStream) noexcept -> bool {
-		// Обрабатываем фрагмент тела ответа сервера
-		return this->data(this->route(sid), buffer, size, endStream);
-	}));
-	// Подписываем парсер на провайдер ответа потока
-	this->_parser.on(proto::http::parser_http3_t::provider_callback_t([this](const uint64_t sid, const proto::http::provider_t * provider, const bool endStream) noexcept -> bool {
-		// Обрабатываем провайдер ответа сервера
-		return this->provider(this->route(sid), provider, endStream);
-	}));
-	// Подписываем парсер на фазы разбора сообщения
-	this->_parser.on(proto::http::parser_http3_t::phase_callback_t([this](const uint64_t sid, const proto::http::parser_t::phase_t phase, const proto::http::parser_t::part_t part) noexcept -> bool {
-		// Обрабатываем фазу разбора ответа сервера
-		return this->phase(this->route(sid), phase, part);
-	}));
-	// Подписываем парсер на заголовки и трейлеры потока
-	this->_parser.on(proto::http::parser_http3_t::header_callback_t([this](const uint64_t sid, const string_view name, const string_view value, const proto::http::parser_t::part_t part) noexcept -> bool {
-		// Обрабатываем заголовок или трейлер ответа сервера
-		return this->header(this->route(sid), name, value, part);
-	}));
+ front_t(client), _draining(false), _uni(2), _bidi(0), _parser(nullptr) {
+	// Создаём парсер HTTP/3 и назначаем его коллбэки
+	this->prepareParser();
 }
 /**
  * @brief Деструктор

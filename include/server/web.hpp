@@ -206,12 +206,16 @@ namespace awh {
 				// Версия протокола HTTP
 				proto::http::version_t _version;
 			private:
+				// Общий модуль HTTP-авторизации сервера, хранящий состояние nonce между запросами
+				proto::http::auth_t _auth;
 				// Алгоритм хэширования HTTP-авторизации
 				proto::http::auth_t::hash_t _hash;
 				// Режим HTTP-авторизации
 				proto::http::auth_t::mode_t _mode;
 				// Схема HTTP-авторизации
 				proto::http::auth_t::type_t _scheme;
+				// Алгоритм хэширования, установленный в общем модуле HTTP-авторизации
+				proto::http::auth_t::hash_t _authHash;
 				// Функции обратного вызова HTTP-авторизации
 				proto::http::auth_t::callback_t _callbacks;
 			private:
@@ -220,8 +224,6 @@ namespace awh {
 			private:
 				// Список поддерживаемых встроенных кодеков компрессии
 				vector <compressor::method_t> _compressors;
-				// Карта произвольных кодеков компрессии и декомпрессии по имени кодирования
-				unordered_map <string, pair <compress_callback_t, decompress_callback_t>> _codecs;
 			private:
 				// Параметры зарегистрированных слушателей
 				unordered_map <event::id_t, listener_t> _listeners;
@@ -229,7 +231,9 @@ namespace awh {
 				unordered_map <event::id_t, vector <uint8_t>> _preface;
 				// Протокольные фронты соединений по идентификаторам
 				unordered_map <event::id_t, unique_ptr <Front>> _fronts;
-			protected:
+				// Карта произвольных кодеков компрессии и декомпрессии по имени кодирования
+				unordered_map <string, pair <compress_callback_t, decompress_callback_t>> _codecs;
+			private:
 				/**
 				 * \~russian
 				 * @brief Метод обработки открытия соединения
@@ -312,7 +316,7 @@ namespace awh {
 				 * \~
 				 */
 				bool sniff(const event::id_t eid, const uint8_t * buffer, const size_t size) noexcept;
-			protected:
+			private:
 				/**
 				 * \~russian
 				 * @brief Метод обработки состояния TLS
@@ -355,7 +359,7 @@ namespace awh {
 				 * \~
 				 */
 				void processTLS(const tls::coder::id_t id, const event::id_t eid, const tls::coder::event_t event, const uint8_t * buffer, const size_t size, void * ctx) noexcept override;
-			protected:
+			private:
 				/**
 				 * \~russian
 				 * @brief Метод обработки закрытия соединения QUIC
@@ -390,7 +394,7 @@ namespace awh {
 				 * \~
 				 */
 				void state(const event::id_t eid, const event::status_t status, void * ctx) noexcept override;
-			protected:
+			private:
 				/**
 				 * \~russian
 				 * @brief Метод обработки получения данных соединения
@@ -455,7 +459,7 @@ namespace awh {
 			 * Приём сообщений SCTP с метаданными собирается лишь на системах с нативным SCTP
 			 */
 			#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun) || defined(DOXYGEN)
-			protected:
+			private:
 				/**
 				 * Открываем базовую перегрузку сообщения, чтобы своя её не прятала
 				 */
@@ -483,6 +487,15 @@ namespace awh {
 				 */
 				void message(const event::id_t eid, const uint8_t * data, const size_t size, const net::sctp::rinfo_t & info, void * ctx) noexcept;
 			#endif
+			public:
+				/**
+				 * Открываем базовую перегрузку отправки, чтобы своя её не прятала
+				 */
+				using server_t::send;
+				/**
+				 * Открываем базовую перегрузку источника данных, чтобы своя её не прятала
+				 */
+				using server_t::dataSource;
 			public:
 				/**
 				 * \~russian

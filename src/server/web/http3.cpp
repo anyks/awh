@@ -260,6 +260,19 @@ bool awh::server::Web::Http3::sourceImpl(state_t & state) noexcept {
 			if((current != nullptr) && current->hasSource && current->source)
 				// Выдаём данные тела из вытягивающего источника
 				return current->source(buffer, cap, eof);
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("Response body source is not available for HTTP/3 stream ID=%llu", __PRETTY_FUNCTION__, {state.sid}, log::flag_t::WARNING, static_cast <unsigned long long> (rid));
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем ошибку в лог
+				log::print("Response body source is not available for HTTP/3 stream ID=%llu", log::flag_t::WARNING, static_cast <unsigned long long> (rid));
+			#endif
 			// Выводим отказ вытягивания
 			return -1;
 		});
@@ -268,7 +281,20 @@ bool awh::server::Web::Http3::sourceImpl(state_t & state) noexcept {
 	/**
 	 * Если возникает ошибка
 	 */
-	} catch(const exception &) {
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Failed to assign response body source for stream ID=%llu: %s", __PRETTY_FUNCTION__, {state.sid}, log::flag_t::CRITICAL, static_cast <unsigned long long> (state.sid), error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Failed to assign response body source for stream ID=%llu: %s", log::flag_t::CRITICAL, static_cast <unsigned long long> (state.sid), error.what());
+		#endif
 		// Выводим отказ назначения
 		return false;
 	}
@@ -295,7 +321,20 @@ bool awh::server::Web::Http3::sendTrailersImpl(const uint64_t sid, const proto::
 	/**
 	 * Если возникает ошибка
 	 */
-	} catch(const exception &) {
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Failed to send response trailers for stream ID=%llu: %s", __PRETTY_FUNCTION__, {sid}, log::flag_t::CRITICAL, static_cast <unsigned long long> (sid), error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Failed to send response trailers for stream ID=%llu: %s", log::flag_t::CRITICAL, static_cast <unsigned long long> (sid), error.what());
+		#endif
 		// Выводим отказ отправки
 		return false;
 	}
@@ -325,7 +364,20 @@ bool awh::server::Web::Http3::sendHeadersImpl(const uint64_t sid, const proto::h
 	/**
 	 * Если возникает ошибка
 	 */
-	} catch(const exception &) {
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Failed to send response headers for stream ID=%llu: %s", __PRETTY_FUNCTION__, {sid, endStream}, log::flag_t::CRITICAL, static_cast <unsigned long long> (sid), error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Failed to send response headers for stream ID=%llu: %s", log::flag_t::CRITICAL, static_cast <unsigned long long> (sid), error.what());
+		#endif
 		// Выводим отказ отправки
 		return false;
 	}
@@ -354,7 +406,20 @@ size_t awh::server::Web::Http3::sendDataImpl(const uint64_t sid, const void * bu
 	/**
 	 * Если возникает ошибка
 	 */
-	} catch(const exception &) {
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Failed to send response body for stream ID=%llu: %s", __PRETTY_FUNCTION__, {sid, buffer, size, endStream}, log::flag_t::CRITICAL, static_cast <unsigned long long> (sid), error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Failed to send response body for stream ID=%llu: %s", log::flag_t::CRITICAL, static_cast <unsigned long long> (sid), error.what());
+		#endif
 		// Выводим отказ отправки
 		return 0;
 	}
@@ -543,11 +608,43 @@ void awh::server::Web::Http3::stream(const uint64_t sid, const string & data, co
  */
 bool awh::server::Web::Http3::ping(const uint64_t token) noexcept {
 	// PING HTTP/3 выполняется через QUIC PING только поверх QUIC
-	if(this->_server._params.protocol != event::protocol_t::QUIC)
+	if(this->_server._params.protocol != event::protocol_t::QUIC){
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("PING over HTTP/3 is supported only over QUIC transport", __PRETTY_FUNCTION__, {token}, log::flag_t::WARNING);
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем предупреждение в лог
+			log::print("PING over HTTP/3 is supported only over QUIC transport", log::flag_t::WARNING);
+		#endif
 		// Выводим отказ отправки PING
 		return false;
+	}
 	// Отправляем QUIC PING соединения
-	return this->_server._unit->quic.ping(this->_eid, token);
+	const bool result = this->_server._unit->quic.ping(this->_eid, token);
+	// Если QUIC PING не поставлен в очередь - сообщаем об ошибке
+	if(!result){
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Failed to queue QUIC PING for stream token %llu on event %u", __PRETTY_FUNCTION__, {token}, log::flag_t::WARNING, static_cast <unsigned long long> (token), static_cast <uint32_t> (this->_eid));
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем предупреждение в лог
+			log::print("Failed to queue QUIC PING for stream token %llu on event %u", log::flag_t::WARNING, static_cast <unsigned long long> (token), static_cast <uint32_t> (this->_eid));
+		#endif
+	}
+	// Выводим результат отправки PING
+	return result;
 }
 /**
  * @brief Метод закрытия соединения фронта
@@ -565,16 +662,30 @@ void awh::server::Web::Http3::close([[maybe_unused]] const uint64_t code, [[mayb
  *
  */
 awh::server::Web::Http3::Http3(web_t & server, const event::id_t eid) noexcept :
- front_t(server, eid), _draining(false), _uni(3), _bidi(0),
+ front_t(server, eid), _draining(false), _uni(3),
  _parser(proto::http::direct_t::REQUEST) {
 	// Подписываем парсер на открытие однонаправленных служебных потоков QUIC
 	this->_parser.on(proto::http::parser_http3_t::open_callback_t([this]() noexcept -> int64_t {
 		// Открываем однонаправленный поток приложения
 		const uint64_t sid = this->openStream(true);
 		// Если поток открыть не удалось — сообщаем парсеру о повторе позже
-		if(sid == proto::quic::connection_t::INVALID_STREAM)
+		if(sid == proto::quic::connection_t::INVALID_STREAM){
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("Failed to open unidirectional HTTP/3 stream", __PRETTY_FUNCTION__, {eid}, log::flag_t::WARNING);
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем предупреждение в лог
+				log::print("Failed to open unidirectional HTTP/3 stream", log::flag_t::WARNING);
+			#endif
 			// Возвращаем отрицательный результат
 			return -1;
+		}
 		// Возвращаем идентификатор открытого потока
 		return static_cast <int64_t> (sid);
 	}));
@@ -614,6 +725,25 @@ awh::server::Web::Http3::Http3(web_t & server, const event::id_t eid) noexcept :
 	this->_parser.on(proto::http::parser_http3_t::header_callback_t([this](const uint64_t sid, const string_view name, const string_view value, const proto::http::parser_t::part_t part) noexcept -> bool {
 		// Обрабатываем заголовок или трейлер запроса клиента
 		return this->header(sid, name, value, part);
+	}));
+	// Подписываем парсер на закрытие потока
+	this->_parser.on(proto::http::parser_http3_t::close_callback_t([](const uint64_t sid, const awh::proto::http::parser_http3_t::error_t error) noexcept {
+		// Если поток закрыт с ошибкой - сообщаем об ошибке
+		if(error != awh::proto::http::parser_http3_t::error_t::H3_NO_ERROR){
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("HTTP/3 stream %llu closed with error %llu", __PRETTY_FUNCTION__, {eid}, log::flag_t::WARNING, static_cast <unsigned long long> (sid), static_cast <unsigned long long> (error));
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем предупреждение в лог
+				log::print("HTTP/3 stream %llu closed with error %llu", log::flag_t::WARNING, static_cast <unsigned long long> (sid), static_cast <unsigned long long> (error));
+			#endif
+		}
 	}));
 	// Отправляем серверные SETTINGS соединения
 	this->_parser.sendSettings();

@@ -71,6 +71,19 @@ bool awh::client::Web::Http1::sourceImpl(state_t & state) noexcept {
 			if((current != nullptr) && current->hasSource && current->source)
 				// Выдаём данные тела из вытягивающего источника
 				return current->source(buffer, cap, eof);
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("Request body source is not available for request ID=%llu", __PRETTY_FUNCTION__, {state.rid}, log::flag_t::WARNING, static_cast <unsigned long long> (rid));
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем ошибку в лог
+				log::print("Request body source is not available for request ID=%llu", log::flag_t::WARNING, static_cast <unsigned long long> (rid));
+			#endif
 			// Выводим отказ вытягивания
 			return -1;
 		});
@@ -79,7 +92,20 @@ bool awh::client::Web::Http1::sourceImpl(state_t & state) noexcept {
 	/**
 	 * Если возникает ошибка
 	 */
-	} catch(const exception &) {
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Failed to assign request body source for request ID=%llu: %s", __PRETTY_FUNCTION__, {state.rid}, log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid), error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Failed to assign request body source for request ID=%llu: %s", log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid), error.what());
+		#endif
 		// Выводим отказ назначения
 		return false;
 	}
@@ -121,7 +147,20 @@ bool awh::client::Web::Http1::sendHeadersImpl(state_t & state, const bool endStr
 	/**
 	 * Если возникает ошибка
 	 */
-	} catch(const exception &) {
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Failed to send request headers of request ID=%llu: %s", __PRETTY_FUNCTION__, {state.rid, endStream}, log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid), error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Failed to send request headers of request ID=%llu: %s", log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid), error.what());
+		#endif
 		// Выводим отказ отправки
 		return false;
 	}
@@ -148,7 +187,20 @@ bool awh::client::Web::Http1::sendTrailersImpl(state_t & state, const proto::htt
 	/**
 	 * Если возникает ошибка
 	 */
-	} catch(const exception &) {
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Failed to send request trailers of request ID=%llu: %s", __PRETTY_FUNCTION__, {state.rid}, log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid), error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Failed to send request trailers of request ID=%llu: %s", log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid), error.what());
+		#endif
 		// Выводим отказ отправки
 		return false;
 	}
@@ -175,7 +227,20 @@ size_t awh::client::Web::Http1::sendDataImpl(state_t & state, const void * buffe
 	/**
 	 * Если возникает ошибка
 	 */
-	} catch(const exception &) {
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Failed to send request body of request ID=%llu: %s", __PRETTY_FUNCTION__, {state.rid, buffer, size, sendStream}, log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid), error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Failed to send request body of request ID=%llu: %s", log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid), error.what());
+		#endif
 		// Выводим отказ отправки
 		return 0;
 	}
@@ -189,6 +254,22 @@ size_t awh::client::Web::Http1::sendDataImpl(state_t & state, const void * buffe
 bool awh::client::Web::Http1::start() noexcept {
 	// Протокол HTTP/1.1 готов к отправке запросов сразу
 	return true;
+}
+/**
+ * @brief Метод подготовки фронта HTTP/1.1 к работе поверх нового соединения
+ *
+ */
+void awh::client::Web::Http1::reconnect() noexcept {
+	// Сбрасываем транспортное состояние базового фронта
+	front_t::reconnect();
+	// Сбрасываем идентификатор активного запроса прежнего соединения
+	this->_active = 0;
+	// Готовим парсер ответа к разбору нового соединения
+	this->_parser.reset();
+	// Готовим парсер запроса к отправке нового запроса
+	this->_request.reset();
+	// Сбрасываем состояние отправителя после завершённого прежнего запроса
+	this->_request.resetSender();
 }
 /**
  * @brief Метод обработки освобождения очереди отправки соединения
@@ -232,6 +313,26 @@ void awh::client::Web::Http1::read(const uint8_t * buffer, const size_t size) no
 			const size_t used = this->_parser.parse(buffer + offset, size - offset);
 			// Учитываем обработанные парсером октеты
 			offset += used;
+			// Если разбор ответа завершился ошибкой - сообщаем об ошибке
+			if(this->_parser.status() == proto::http::parser_t::status_t::ERROR){
+				// Получаем название ошибки разбора
+				const string_view name = this->_parser.errorName();
+				/**
+				 * Если включён режим отладки
+				 */
+				#if defined(DEBUG_MODE)
+					// Записываем ошибку в лог
+					log::debug("HTTP/1 response parsing failed with error %.*s", __PRETTY_FUNCTION__, {buffer, size}, log::flag_t::WARNING, static_cast <int32_t> (name.size()), name.data());
+				/**
+				 * Если режим отладки не включён
+				 */
+				#else
+					// Записываем ошибку в лог
+					log::print("HTTP/1 response parsing failed with error %.*s", log::flag_t::WARNING, static_cast <int32_t> (name.size()), name.data());
+				#endif
+				// Выходим из цикла разбора
+				break;
+			}
 			// Если сообщение полностью разобрано - готовим парсер к следующему
 			if(this->_parser.status() == proto::http::parser_t::status_t::COMPLETE){
 				// Сбрасываем парсер для разбора следующего ответа
@@ -271,7 +372,7 @@ void awh::client::Web::Http1::read(const uint8_t * buffer, const size_t size) no
  *
  */
 awh::client::Web::Http1::Http1(web_t & client) noexcept :
- front_t(client), _resume(false), _active(0),
+ front_t(client), _active(0),
  _parser(proto::http::direct_t::RESPONSE),
  _request(proto::http::direct_t::REQUEST) {
 	// Подписываем парсер запроса на запись исходящих октетов в транспорт

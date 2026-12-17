@@ -53094,8 +53094,8 @@ bool awh::engine::target::set(const event::id_t id, string_view target) noexcept
 		auto i = ::__awh_nodes__.find(id);
 		// Если идентификатор события найден
 		if(i != ::__awh_nodes__.end()){
-			// Если событие ещё не инициализировано или клонированно от другого события
-			if(i->second->state.status == event::status_t::NONE){
+			// Если событие не подлежит уничтожению: смена цели допустима и у активного события (адрес читается при connect)
+			if(i->second->state.status != event::status_t::DESTROYED){
 				// Создаём охранника узла события
 				::local::guard_t guard(i->second.get());
 				/**

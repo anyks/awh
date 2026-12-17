@@ -793,6 +793,170 @@ TEST_F(IoFixture, IoTimerDifficultNetworkNodeTest){
 		awh::engine::io::poll(10);
 }
 
+/**
+ * @brief Тест смены цели активного клиента с переподключением (retarget)
+ *
+ * @details Проверка закрепляет механизм переподключения запущенного клиента к новой цели
+ *          без разрушения события: смена порта назначения, пересоздание дескриптора
+ *          (`rebuild`) и повторный подъём соединения (`connect`/`launch`). Прежде смена
+ *          цели у активного клиента была запрещена, и следование редиректу на другой
+ *          origin требовало пересоздания события с потерей состояния запроса
+ *
+ */
+TEST_F(IoFixture, IoRetargetReconnectTest){
+	// Порт первого сервера
+	const uint16_t portA = ::port();
+	// Порт второго сервера
+	const uint16_t portB = ::port();
+	// Флаг приёма данных первым сервером
+	bool receivedA = false;
+	// Флаг приёма данных вторым сервером
+	bool receivedB = false;
+	// Флаг прихода отклика клиенту
+	bool echoed = false;
+	// Заводим событие первого сервера
+	const awh::event::id_t serverA = awh::engine::io::event(awh::event::node_t::SERVER, awh::event::family_t::IPV4, awh::event::type_t::STREAM, awh::event::protocol_t::TCP);
+	// Заводим событие второго сервера
+	const awh::event::id_t serverB = awh::engine::io::event(awh::event::node_t::SERVER, awh::event::family_t::IPV4, awh::event::type_t::STREAM, awh::event::protocol_t::TCP);
+	// Заводим событие клиента
+	const awh::event::id_t client = awh::engine::io::event(awh::event::node_t::CLIENT, awh::event::family_t::IPV4, awh::event::type_t::STREAM, awh::event::protocol_t::TCP);
+	// Проверяем, что идентификаторы событий созданы успешно
+	ASSERT_GT(serverA, 0);
+	ASSERT_GT(serverB, 0);
+	ASSERT_GT(client, 0);
+	// Инициализируем асинхронный движок ввода-вывода
+	ASSERT_TRUE(awh::engine::io::initialize());
+	/**
+	 * Первый сервер: эхо с отметкой приёма
+	 */
+	{
+		// Устанавливаем адрес события первого сервера
+		ASSERT_TRUE(awh::engine::address::set(serverA, awh::event::address_t::IPV4, "127.0.0.1"));
+		// Устанавливаем порт прослушивания первого сервера
+		ASSERT_TRUE(awh::engine::source::port::set(serverA, portA));
+		// Устанавливаем опции события первого сервера
+		ASSERT_TRUE(awh::engine::options::set(serverA, awh::event::options::NO_SIGILL | awh::event::options::NO_SIGPIPE | awh::event::options::REUSE_ADDR | awh::event::options::NO_IO_BLOCK));
+		// Устанавливаем функцию обратного вызова на подключение нового клиента
+		awh::engine::io::on(serverA, static_cast <awh::engine::callback::accept_t> ([&receivedA]([[maybe_unused]] const awh::event::id_t eid, const awh::event::id_t cid) noexcept -> void {
+			// Выставляем опции принятому узлу
+			(void) awh::engine::options::set(cid, awh::event::options::NO_SIGILL | awh::event::options::NO_SIGPIPE | awh::event::options::NO_IO_BLOCK);
+			// Устанавливаем функцию обратного вызова на чтение принятого узла
+			awh::engine::io::on(cid, [&receivedA]([[maybe_unused]] const awh::event::id_t eid, const uint8_t * data, const size_t size) noexcept -> void {
+				// Отмечаем приём данных первым сервером
+				receivedA = true;
+				// Возвращаем принятое отправителю
+				(void) awh::engine::io::send(eid, data, size);
+			});
+		}));
+		// Фиксируем настройки события первого сервера
+		ASSERT_TRUE(awh::engine::io::commit(serverA));
+		// Переводим событие первого сервера в прослушивание
+		ASSERT_TRUE(awh::engine::io::listen(serverA, 10));
+		// Запускаем событие первого сервера
+		ASSERT_TRUE(awh::engine::io::launch(serverA));
+	}
+	/**
+	 * Второй сервер: эхо с отметкой приёма
+	 */
+	{
+		// Устанавливаем адрес события второго сервера
+		ASSERT_TRUE(awh::engine::address::set(serverB, awh::event::address_t::IPV4, "127.0.0.1"));
+		// Устанавливаем порт прослушивания второго сервера
+		ASSERT_TRUE(awh::engine::source::port::set(serverB, portB));
+		// Устанавливаем опции события второго сервера
+		ASSERT_TRUE(awh::engine::options::set(serverB, awh::event::options::NO_SIGILL | awh::event::options::NO_SIGPIPE | awh::event::options::REUSE_ADDR | awh::event::options::NO_IO_BLOCK));
+		// Устанавливаем функцию обратного вызова на подключение нового клиента
+		awh::engine::io::on(serverB, static_cast <awh::engine::callback::accept_t> ([&receivedB]([[maybe_unused]] const awh::event::id_t eid, const awh::event::id_t cid) noexcept -> void {
+			// Выставляем опции принятому узлу
+			(void) awh::engine::options::set(cid, awh::event::options::NO_SIGILL | awh::event::options::NO_SIGPIPE | awh::event::options::NO_IO_BLOCK);
+			// Устанавливаем функцию обратного вызова на чтение принятого узла
+			awh::engine::io::on(cid, [&receivedB]([[maybe_unused]] const awh::event::id_t eid, const uint8_t * data, const size_t size) noexcept -> void {
+				// Отмечаем приём данных вторым сервером
+				receivedB = true;
+				// Возвращаем принятое отправителю
+				(void) awh::engine::io::send(eid, data, size);
+			});
+		}));
+		// Фиксируем настройки события второго сервера
+		ASSERT_TRUE(awh::engine::io::commit(serverB));
+		// Переводим событие второго сервера в прослушивание
+		ASSERT_TRUE(awh::engine::io::listen(serverB, 10));
+		// Запускаем событие второго сервера
+		ASSERT_TRUE(awh::engine::io::launch(serverB));
+	}
+	/**
+	 * Клиент: подключение к первому серверу и обмен
+	 */
+	{
+		// Устанавливаем адрес события клиента
+		ASSERT_TRUE(awh::engine::address::set(client, awh::event::address_t::IPV4, "0.0.0.0"));
+		// Устанавливаем адрес сервера назначения
+		ASSERT_TRUE(awh::engine::target::set(client, "127.0.0.1"));
+		// Устанавливаем порт первого сервера как цель
+		ASSERT_TRUE(awh::engine::target::port::set(client, portA));
+		// Устанавливаем опции события клиента
+		ASSERT_TRUE(awh::engine::options::set(client, awh::event::options::NO_SIGILL | awh::event::options::NO_SIGPIPE | awh::event::options::REUSE_ADDR | awh::event::options::NO_IO_BLOCK));
+		// Устанавливаем функцию обратного вызова на подключение
+		awh::engine::io::on(client, static_cast <awh::engine::callback::connect_t> ([](const awh::event::id_t eid, const bool ok) noexcept -> void {
+			// Если подключение состоялось
+			if(ok)
+				// Отправляем порцию данных серверу
+				(void) awh::engine::io::send(eid, "AWH", 3);
+		}));
+		// Устанавливаем функцию обратного вызова на чтение отклика
+		awh::engine::io::on(client, [&echoed]([[maybe_unused]] const awh::event::id_t eid, [[maybe_unused]] const uint8_t * data, [[maybe_unused]] const size_t size) noexcept -> void {
+			// Отмечаем приход отклика
+			echoed = true;
+		});
+		// Фиксируем настройки события клиента
+		ASSERT_TRUE(awh::engine::io::commit(client));
+		// Подключаем событие клиента к первому серверу
+		ASSERT_TRUE(awh::engine::io::connect(client));
+		// Запускаем событие клиента
+		ASSERT_TRUE(awh::engine::io::launch(client));
+	}
+	/**
+	 * Крутим обороты цикла, покуда отклик от первого сервера не придёт
+	 */
+	for(uint16_t round = 0; (round < 300) && !echoed; ++round)
+		// Опрашиваем события одним оборотом цикла
+		awh::engine::io::poll(10);
+	// Первый обмен обязан состояться
+	ASSERT_TRUE(echoed) << "клиент не получил отклик от первого сервера";
+	ASSERT_TRUE(receivedA) << "первый сервер не принял данные";
+	// Сбрасываем флаг отклика для второго обмена
+	echoed = false;
+	// Меняем адрес цели клиента: смена хоста допустима и на активном событии (адрес читается при connect)
+	ASSERT_TRUE(awh::engine::target::set(client, "127.0.0.1"));
+	// Меняем порт назначения клиента на второй сервер
+	ASSERT_TRUE(awh::engine::target::port::set(client, portB));
+	// Пересоздаём дескриптор клиента, сохраняя идентификатор и настройки
+	ASSERT_TRUE(awh::engine::io::rebuild(client));
+	// Поднимаем соединение к новой цели
+	ASSERT_TRUE(awh::engine::io::connect(client));
+	// Запускаем работу клиента после переподключения
+	ASSERT_TRUE(awh::engine::io::launch(client));
+	/**
+	 * Крутим обороты цикла, покуда отклик от второго сервера не придёт
+	 */
+	for(uint16_t round = 0; (round < 300) && !echoed; ++round)
+		// Опрашиваем события одним оборотом цикла
+		awh::engine::io::poll(10);
+	// Второй обмен обязан состояться именно со вторым сервером
+	ASSERT_TRUE(echoed) << "клиент не получил отклик после переподключения";
+	ASSERT_TRUE(receivedB) << "второй сервер не принял данные после retarget";
+	// Уничтожаем узлы сети
+	awh::engine::io::destroy(client);
+	awh::engine::io::destroy(serverA);
+	awh::engine::io::destroy(serverB);
+	/**
+	 * Крутим обороты цикла: разбор удаления идёт оборотом, а не самим вызовом
+	 */
+	for(uint8_t round = 0; round < 5; ++round)
+		// Опрашиваем события одним оборотом цикла
+		awh::engine::io::poll(10);
+}
+
 TEST_F(IoFixture, IoTimerPairTest){
 	// Количество срабатываний интервала
 	uint8_t intervals = 0;
