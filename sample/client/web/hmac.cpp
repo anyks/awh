@@ -33,5 +33,5 @@
  */
 int32_t main(const int32_t argc, char * argv[]) noexcept {
 	// Запускаем демонстрацию WEB с заданной схемой авторизации
-	return webdemo::main(argc, argv, proto::http::auth_t::type_t::HMAC, proto::http::auth_t::hash_t::NONE, webdemo::codec_t::NONE, false);
+	return webdemo::main(argc, argv, proto::http::auth_t::type_t::HMAC, proto::http::auth_t::hash_t::SHA256, webdemo::codec_t::NONE, false);
 }

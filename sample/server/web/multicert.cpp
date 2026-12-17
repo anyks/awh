@@ -1,6 +1,6 @@
 /**
  * @file multicert.cpp
- * @date 2026-12-17
+ * @date 2026-12-18
  *
  * @license{LicenseRef-AWH-1.0}
  *
@@ -12,26 +12,24 @@
  * @email forman@anyks.com
  * @site https://anyks.com
  *
- * @brief Пример работы с серверным фасадом WEB через локальный клиентский фасад
+ * @brief Пример работы с серверным фасадом WEB с MULTICERT — выбор сертификата по SNI и fingerprint_tls (loopback)
  *
  * @copyright Copyright © 2026
  *
  */
 
 /**
- * Подключаем общий файл демонстрации WEB
+ * Подключаем общий файл серверной демонстрации WEB
  */
-#include "../../client/web/common.hpp"
+#include "common.hpp"
 
 /**
- * @brief Точка входа демонстрации WEB
+ * @brief Функция запуска серверной демонстрации WEB
  *
- * @param argc число аргументов командной строки
- * @param argv аргументы запуска
- * @return     код завершения работы
+ * @return код завершения работы
  *
  */
-int32_t main(const int32_t argc, char * argv[]) noexcept {
-	// Запускаем демонстрацию WEB с заданной схемой авторизации
-	return webdemo::main(argc, argv, proto::http::auth_t::type_t::NONE, proto::http::auth_t::hash_t::SHA256, webdemo::codec_t::NONE, false);
+int32_t main() noexcept {
+	// Запускаем серверную демонстрацию WEB с MULTICERT
+	return webdemo::multicert();
 }

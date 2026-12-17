@@ -82,6 +82,7 @@ namespace webdemo {
 		GZIP   = 0x01, // Встроенный кодек GZip
 		CUSTOM = 0x02  // Произвольный кодек x-rev
 	};
+
 	/**
 	 * @brief Класс демонстрационного окружения фасадов WEB
 	 *
@@ -572,7 +573,7 @@ namespace webdemo {
 	 * @return       код завершения работы
 	 *
 	 */
-	__AWH_INLINE__ int32_t main(const int32_t argc, char * argv[], const proto::http::auth_t::type_t scheme = proto::http::auth_t::type_t::NONE, const proto::http::auth_t::hash_t hash = proto::http::auth_t::hash_t::MD5, const codec_t codec = codec_t::NONE, const bool stream = false, const uint16_t base = 24800) noexcept {
+	static __AWH_INLINE__ int32_t main(const int32_t argc, char * argv[], const proto::http::auth_t::type_t scheme = proto::http::auth_t::type_t::NONE, const proto::http::auth_t::hash_t hash = proto::http::auth_t::hash_t::MD5, const codec_t codec = codec_t::NONE, const bool stream = false, const uint16_t base = 24800) noexcept {
 		// Инициализируем среду выполнения до всякой выдачи памяти
 		fmk::initialize();
 		// Создаём объект сбора параметров запуска приложения
