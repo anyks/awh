@@ -646,8 +646,8 @@ size_t awh::client::Web::transportSend(const uint64_t sid, const void * buffer, 
 void awh::client::Web::status(const uint8_t index, const event::status_t status) noexcept {
 	// Для транспорта QUIC используем штатную обработку базового клиента
 	if((this->_params.protocol == event::protocol_t::QUIC) || (index != 0)){
-		// До запуска события инициируем подключение к серверу
-		if((this->_params.protocol == event::protocol_t::QUIC) && (status == event::status_t::LAUNCHED) && !client_t::connect()){
+		// Подключение инициируем только для собственного события клиента, а не для DNS-резолвера
+		if((index == 0) && (this->_params.protocol == event::protocol_t::QUIC) && (status == event::status_t::LAUNCHED) && !client_t::connect()){
 			/**
 			 * Если включён режим отладки
 			 */
@@ -974,6 +974,10 @@ void awh::client::Web::closed(const event::id_t cid, const proto::quic::error_t 
 			// Записываем предупреждение в лог
 			log::print("HTTP client connection %u closed with error %llu", log::flag_t::WARNING, static_cast <uint32_t> (cid), static_cast <unsigned long long> (error));
 		#endif
+		// Если обновление адреса назначения не выполняется и функция обратного вызова установлена
+		if(!this->_retargeting && this->_callback.is("error"))
+			// Уведомляем потребителя об ошибке закрытия соединения
+			this->_callback.call <void (const uint16_t)> ("error", 0);
 	}
 	// Освобождаем протокольный фронт закрытого соединения
 	this->_front.reset();

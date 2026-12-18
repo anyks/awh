@@ -151,6 +151,8 @@ static bool readFile(const string & filename, string & result) noexcept {
 	if(fs::type(filename) != fs::type_t::FILE)
 		// Выводим отказ чтения
 		return false;
+	// Очищаем буфер результата перед чтением файла
+	result.clear();
 	// Читаем содержимое файла модулем файловой системы
 	fs::read(filename, result);
 	// Выводим успешный результат
@@ -433,6 +435,8 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 	// Ошибка разбора значений параметров
 	string parseError = "";
 	// JSON-тело запроса и его заголовки
+	bool bodyRequested = parser.has("json");
+	// Признак наличия JSON-тела запроса
 	if(parser.has("json")){
 		// Устанавливаем тело запроса
 		options.body = parser.get <string> ("json");
@@ -451,6 +455,8 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 		if(!parser.has(key))
 			// Переходим к следующему параметру
 			continue;
+		// Отмечаем наличие заданного тела запроса
+		bodyRequested = true;
 		/**
 		 * Перебираем значения очередного параметра тела
 		 */
@@ -479,6 +485,10 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 			// Выходим из перебора параметров тела
 			break;
 	}
+	// Если задано тело запроса и метод не указан явно — используем POST
+	if(parseError.empty() && bodyRequested && !parser.has("request") && !parser.has("head"))
+		// Устанавливаем метод POST
+		options.method = "POST";
 	// Заголовки запроса
 	if(parseError.empty() && parser.has("header")){
 		/**
@@ -632,6 +642,15 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 		else if(parser.has("pull"))
 			// Включаем вытягивающую отправку
 			options.mode = body_mode_t::PULL;
+	}
+	// Трейлеры запроса требуют потоковой передачи тела
+	if(parseError.empty() && parser.has("trailer")){
+		// Вытягивающий источник с трейлерами запроса не поддерживается
+		if(options.mode == body_mode_t::PULL)
+			// Записываем ошибку сочетания режимов
+			parseError = "request trailers are not supported with --pull";
+		// Иначе включаем потоковую отправку тела
+		else options.mode = body_mode_t::STREAM;
 	}
 	// Размер порции вытягивающего источника
 	if(parseError.empty() && parser.has("pull-chunk")){

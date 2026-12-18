@@ -639,7 +639,27 @@ void awh::client::Websocket::state([[maybe_unused]] const event::id_t cid, const
  * @param error код ошибки закрытия
  *
  */
-void awh::client::Websocket::closed([[maybe_unused]] const event::id_t cid, [[maybe_unused]] const proto::quic::error_t error) noexcept {
+void awh::client::Websocket::closed(const event::id_t cid, const proto::quic::error_t error) noexcept {
+	// Если соединение закрыто с ошибкой - сообщаем об ошибке
+	if(error != proto::quic::error_t::NO_ERROR){
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("WebSocket client connection %u closed with error %llu", __PRETTY_FUNCTION__, {cid, static_cast <uint16_t> (error)}, log::flag_t::WARNING, static_cast <uint32_t> (cid), static_cast <unsigned long long> (error));
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем предупреждение в лог
+			log::print("WebSocket client connection %u closed with error %llu", log::flag_t::WARNING, static_cast <uint32_t> (cid), static_cast <unsigned long long> (error));
+		#endif
+		// Если функция обратного вызова установлена
+		if(this->_callback.is("error"))
+			// Уведомляем потребителя об ошибке закрытия соединения
+			this->_callback.call <void (const uint16_t)> ("error", 0);
+	}
 	// Освобождаем протокольный фронт закрытого соединения
 	this->_front.reset();
 }
