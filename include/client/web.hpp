@@ -420,6 +420,37 @@ namespace awh {
 			private:
 				/**
 				 * \~russian
+				 * @brief Метод определения согласованной версии HTTP
+				 *
+				 * @return версия HTTP для текущего соединения
+				 *
+				 * \~english
+				 * @brief Method of determining the negotiated HTTP version
+				 *
+				 * @return HTTP version for the current connection
+				 *
+				 * \~
+				 */
+				proto::http::version_t negotiatedVersion() const noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод создания протокольного фронта для версии HTTP
+				 *
+				 * @param version версия HTTP
+				 * @return        протокольный фронт соединения
+				 *
+				 * \~english
+				 * @brief Method of creating the protocol front for the HTTP version
+				 *
+				 * @param version HTTP version
+				 * @return        protocol front of the connection
+				 *
+				 * \~
+				 */
+				unique_ptr <Front> buildFront(const proto::http::version_t version) noexcept;
+			private:
+				/**
+				 * \~russian
 				 * @brief Метод получения типа сокета транспорта
 				 *
 				 * @return тип сокета транспорта

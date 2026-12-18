@@ -413,6 +413,8 @@ bool awh::client::Web::Http3::sendHeadersImpl(state_t & state, const bool endStr
 	try {
 		// Устанавливаем версию HTTP запроса
 		state.request->version = proto::http::version_t::HTTP3;
+		// Обновляем провайдер заголовков под фактическую версию протокола
+		state.requestHeaders.provider(state.request.get());
 		// Если запрос ещё не привязан к транспортному потоку - открываем поток
 		if(!state.streamBound){
 			// Открываем двунаправленный поток запроса

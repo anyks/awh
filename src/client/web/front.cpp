@@ -2029,6 +2029,47 @@ void awh::client::Web::Front::resume() noexcept {
 	}
 }
 /**
+ * @brief Метод проверки наличия незавершённых запросов
+ *
+ * @return признак наличия незавершённых запросов
+ *
+ */
+bool awh::client::Web::Front::pending() const noexcept {
+	/**
+	 * Перебираем состояния запросов соединения
+	 */
+	for(const auto & item : this->_requests){
+		// Получаем состояние очередного запроса
+		const state_t * current = item.second.get();
+		// Если запрос ещё не завершён — соединение занято
+		if((current != nullptr) && !current->completed)
+			// Выводим признак наличия незавершённого запроса
+			return true;
+	}
+	// Незавершённых запросов нет
+	return false;
+}
+/**
+ * @brief Метод переноса состояний запросов из прежнего фронта при смене протокола
+ *
+ * @param previous прежний протокольный фронт соединения
+ *
+ */
+void awh::client::Web::Front::adopt(front_t & previous) noexcept {
+	/**
+	 * Переносим состояния запросов прежнего соединения
+	 */
+	for(auto & item : previous._requests)
+		// Переносим состояние запроса в новый фронт
+		this->_requests.emplace(item.first, ::move(item.second));
+	// Очищаем таблицу прежнего фронта
+	previous._requests.clear();
+	// Сохраняем счётчик выданных идентификаторов запросов
+	if(previous._nextRid > this->_nextRid)
+		// Переносим счётчик идентификаторов запросов
+		this->_nextRid = previous._nextRid;
+}
+/**
  * @brief Метод завершения отложенного перенаправления при отказе переподключения
  *
  */

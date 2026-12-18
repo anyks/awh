@@ -996,6 +996,16 @@ if [ "$CODEC_DIR" = "abc" ] || [ "$CODEC_DIR" = "cef" ] || [ "$CODEC_DIR" = "bri
 	#          десятками отказов ВНУТРИ заголовков libc++. Проверено 01.09.2026
 	##
 	THIRD="-I$ROOT/third_party/include"
+	##
+	# Заголовки A-NTS лежат ВЛОЖЕННЫМ каталогом, а не самим «third_party/include»
+	#
+	# @note «sys/wipe.hpp» после переезда на A-NTS живёт в
+	#       «third_party/include/anyks/nts/sys/», и поданный общим доводом путь его
+	#       не открывает: сборка целей, шифрование тянущих, вставала ещё на самом
+	#       включении заголовка. CMake подаёт тот же каталог отдельно
+	#       (CMakeLists.txt), и перечень частей здесь обязан с ним сходиться
+	##
+	[ -d "$ROOT/third_party/include/anyks/nts" ] && THIRD="$THIRD -I$ROOT/third_party/include/anyks/nts"
 	for DIR in lz4 bz2 zstd lzma zlib brotli snappy lizard density; do
 		# Если каталог заголовков очередной библиотеки заведён, подаём его
 		[ -d "$ROOT/third_party/include/$DIR" ] && THIRD="$THIRD -I$ROOT/third_party/include/$DIR"

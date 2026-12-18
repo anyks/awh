@@ -127,6 +127,8 @@ bool awh::client::Web::Http2::sendHeadersImpl(state_t & state, const bool endStr
 	try {
 		// Устанавливаем версию HTTP запроса
 		state.request->version = proto::http::version_t::HTTP2;
+		// Обновляем провайдер заголовков под фактическую версию протокола
+		state.requestHeaders.provider(state.request.get());
 		// Если запрос ещё не привязан к транспортному потоку - выделяем поток
 		if(!state.streamBound){
 			// Выделяем идентификатор потока запроса

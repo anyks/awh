@@ -79,7 +79,7 @@ namespace awh {
 		 * @details Собирает настройки приложения из набора запуска, переменных окружения
 		 *          и текстовых потоков в единое дерево значений. Осью хранения служит владеющее
 		 *          значение контейнера ABC: система видов его вмещает виды всех текстовых кодеков
-		 *          разом, оттого выдача настроек любым из них не требует второго дерева
+		 *          разом, оттого выдача настроек любым из них не требует второго дерева.
 		 *
 		 * @par Намеренные решения
 		 *
@@ -181,7 +181,7 @@ namespace awh {
 					bool typed;
 					/**
 					 * \~russian
-					 * Признак отказа на параметр, описанию ожидаемых неизвестный
+					 * @brief Признак отказа на параметр, описанию ожидаемых неизвестный
 					 *
 					 * @note Строгость спрашивается ВСЯКИМ источником - набором доводов
 					 *       запуска, текстовым потоком, окружением, файлом настроек и
@@ -197,7 +197,7 @@ namespace awh {
 					 *       сверять поданное не с чем, и разбор принимает всякое имя
 					 *
 					 * \~english
-					 * Sign of a refusal of a parameter unknown to the schema of the expected ones
+					 * @brief Sign of a refusal of a parameter unknown to the schema of the expected ones
 					 *
 					 *
 					 * @note A strictness is asked by EVERY source - a set of the arguments of a launch,
@@ -217,7 +217,7 @@ namespace awh {
 					bool strict;
 					/**
 					 * \~russian
-					 * Признак укладки повторно поданного параметра массивом
+					 * @brief Признак укладки повторно поданного параметра массивом
 					 *
 					 * @details Признак этот СТАРШЕ одноимённого признака у описания
 					 *          параметра, и старшинство это решено 15.09.2026: описание
@@ -238,7 +238,7 @@ namespace awh {
 					 *          `Args.TheRepeatWithoutArraysKeepsTheLastValue`
 					 *
 					 * \~english
-					 * Sign of the laying of a repeatedly submitted parameter as an array
+					 * @brief Sign of the laying of a repeatedly submitted parameter as an array
 					 *
 					 *
 					 * @details This sign is SENIOR to the homonymous sign at a description
@@ -330,7 +330,6 @@ namespace awh {
 				 * \~english
 				 * @brief Method of the inference of a value from its record
 				 *
-				 *
 				 * @details A kind is inferred only at an armed setting; otherwise a record
 				 *          lies as a sequence of signs as it is.
 				 *
@@ -343,64 +342,49 @@ namespace awh {
 			private:
 				/**
 				 * \~russian
-				 * @brief Метод укладки значения в дерево настроек
+				 * @brief Метод ответа на вопрос, ждёт ли имя значение следующим доводом
 				 *
-				 * @details Значение младшего источника поверх старшего не ложится.
-				 *          До изменения дерева проверяется возможность записи по всему пути.
-				 *          Несовместимый вид родителя и превышение предела роста массива дают
-				 *          `INVALID_PATH`, сохраняя прежние значения и их источники
+				 * @details Ответ берётся по описанию ожидаемых: признаку, значений не
+				 *          принимающему, значение следующим словом не подаётся, и то слово
+				 *          остаётся позиционным доводом. Описанию неизвестное имя значение
+				 *          ждёт: без описания судить нечем, а отказ по строгости решает
+				 *          укладка, не разборщик.
 				 *
-				 * @param path    путь звеньями оси хранения
-				 * @param value   значение для укладки
-				 * @param source  источник значения
-				 * @param mapping признак создания новых родителей отображениями при слиянии
-				 * @return        результат укладки
+				 * @note Запись одним тире из нескольких знаков, всякий знак которой есть
+				 *       известный признак без значений, считается склейкой таких признаков:
+				 *       значению в ней места нет, и следующее слово тоже остаётся
+				 *       позиционным доводом
+				 *
+				 * @note Имя и порядок спроса те же, что у укладки: сперва длинное имя, при
+				 *       одиночном знаке — короткое, дабы решение разборщика не разошлось с
+				 *       решением укладывающего хода
+				 *
+				 * @param lexeme разобранная лексема с именем, но ещё без значения
+				 * @return       признак потребности имени в значении следующим доводом
 				 *
 				 * \~english
-				 * @brief Method of the laying of a value into the tree of the settings
+				 * @brief Method of the answer whether a name expects a value by the next argument
 				 *
-				 * @details The full path is checked before the tree is changed. An incompatible
-				 *          parent or an array growth limit produces `INVALID_PATH` and preserves existing
-				 *          values and their sources
+				 * @details The answer is taken from the description of the expected parameters: to a
+				 *          flag accepting no values a value is not submitted by the next word, and that
+				 *          word remains a positional operand. A name unknown to the description does
+				 *          expect a value: without a description there is nothing to judge by, and a
+				 *          refusal by the strictness is decided by the laying, not by the parser.
 				 *
-				 * @param path    path by the links of the axis of the storage
-				 * @param value   value for the laying
-				 * @param source  source of the value
-				 * @param mapping create new parents as mappings while merging a configuration tree
-				 * @return        result of the laying
+				 * @note A record of one dash and several signs, every sign of which is a known flag
+				 *       without values, counts as a gluing of such flags: a value has no place in it,
+				 *       and the following word remains a positional operand too
+				 *
+				 * @note The name and the order of the search are those of the laying: a long name
+				 *       first, and a short one of a single sign, so that the decision of the parser
+				 *       does not diverge from the decision of the laying
+				 *
+				 * @param lexeme a parsed lexeme with a name but not yet with a value
+				 * @return       sign of the need of a name for a value by the next argument
 				 *
 				 * \~
 				 */
-				[[nodiscard]] bool lay(const string & path, codec::abc::value_t && value, const source_t source, const bool mapping = false) noexcept;
-				/**
-				 * \~russian
-				 * @brief Метод слияния дерева значений с деревом настроек
-				 *
-				 * @details Отображения сливаются вглубь, а вместимые и одиночные значения
-				 *          ложатся целиком: сливать их поэлементно значило бы смешивать перечень,
-				 *          поданный файлом настроек, с перечнем, поданным набором запуска.
-				 *
-				 * @param value  сливаемое дерево значений
-				 * @param path   путь звеньями оси хранения, уже пройденный слиянием
-				 * @param source источник сливаемых значений
-				 * @return       результат слияния
-				 *
-				 * \~english
-				 * @brief Method of the merging of a tree of the values with the tree of the settings
-				 *
-				 *
-				 * @details The mappings are merged in depth, and the container and single values
-				 *          lie wholly: to merge them element by element would mean to mix a list,
-				 *          submitted by a settings file, with a list submitted by a launch set.
-				 *
-				 * @param value  merged tree of the values
-				 * @param path   path by the links of the axis of the storage already passed by the merging
-				 * @param source source of the merged values
-				 * @return       result of the merging
-				 *
-				 * \~
-				 */
-				[[nodiscard]] bool merge(const codec::abc::value_t & value, const string & path, const source_t source, const bool derive = false) noexcept;
+				[[nodiscard]] bool expects(const lexeme_t & lexeme) const noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод укладки разобранной лексемы по описанию ожидаемых
@@ -428,6 +412,65 @@ namespace awh {
 				 * \~
 				 */
 				[[nodiscard]] bool apply(const lexeme_t & lexeme, const source_t source) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод укладки значения в дерево настроек
+				 *
+				 * @details Значение младшего источника поверх старшего не ложится.
+				 *          До изменения дерева проверяется возможность записи по всему пути.
+				 *          Несовместимый вид родителя и превышение предела роста массива дают
+				 *          `INVALID_PATH`, сохраняя прежние значения и их источники.
+				 *
+				 * @param path    путь звеньями оси хранения
+				 * @param value   значение для укладки
+				 * @param source  источник значения
+				 * @param mapping признак создания новых родителей отображениями при слиянии
+				 * @return        результат укладки
+				 *
+				 * \~english
+				 * @brief Method of the laying of a value into the tree of the settings
+				 *
+				 * @details The full path is checked before the tree is changed. An incompatible
+				 *          parent or an array growth limit produces `INVALID_PATH` and preserves existing
+				 *          values and their sources.
+				 *
+				 * @param path    path by the links of the axis of the storage
+				 * @param value   value for the laying
+				 * @param source  source of the value
+				 * @param mapping create new parents as mappings while merging a configuration tree
+				 * @return        result of the laying
+				 *
+				 * \~
+				 */
+				[[nodiscard]] bool lay(const string & path, codec::abc::value_t && value, const source_t source, const bool mapping = false) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод слияния дерева значений с деревом настроек
+				 *
+				 * @details Отображения сливаются вглубь, а вместимые и одиночные значения
+				 *          ложатся целиком: сливать их поэлементно значило бы смешивать перечень,
+				 *          поданный файлом настроек, с перечнем, поданным набором запуска.
+				 *
+				 * @param value  сливаемое дерево значений
+				 * @param path   путь звеньями оси хранения, уже пройденный слиянием
+				 * @param source источник сливаемых значений
+				 * @return       результат слияния
+				 *
+				 * \~english
+				 * @brief Method of the merging of a tree of the values with the tree of the settings
+				 *
+				 * @details The mappings are merged in depth, and the container and single values
+				 *          lie wholly: to merge them element by element would mean to mix a list,
+				 *          submitted by a settings file, with a list submitted by a launch set.
+				 *
+				 * @param value  merged tree of the values
+				 * @param path   path by the links of the axis of the storage already passed by the merging
+				 * @param source source of the merged values
+				 * @return       result of the merging
+				 *
+				 * \~
+				 */
+				[[nodiscard]] bool merge(const codec::abc::value_t & value, const string & path, const source_t source, const bool derive = false) noexcept;
 			public:
 				/**
 				 * \~russian
@@ -440,6 +483,22 @@ namespace awh {
 				 */
 				void clear() noexcept;
 			public:
+				/**
+				 * \~russian
+				 * @brief Метод разбора набора доводов запуска
+				 *
+				 * @param items набор доводов запуска
+				 * @return      результат разбора
+				 *
+				 * \~english
+				 * @brief Method of the parsing of a set of the arguments of the launch
+				 *
+				 * @param items set of the arguments of the launch
+				 * @return      result of the parsing
+				 *
+				 * \~
+				 */
+				[[nodiscard]] bool parse(const vector <string> & items) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод разбора набора доводов запуска
@@ -481,22 +540,6 @@ namespace awh {
 				 * \~
 				 */
 				[[nodiscard]] bool parse(const int32_t count, const wchar_t * items[]) noexcept;
-				/**
-				 * \~russian
-				 * @brief Метод разбора набора доводов запуска
-				 *
-				 * @param items набор доводов запуска
-				 * @return      результат разбора
-				 *
-				 * \~english
-				 * @brief Method of the parsing of a set of the arguments of the launch
-				 *
-				 * @param items set of the arguments of the launch
-				 * @return      result of the parsing
-				 *
-				 * \~
-				 */
-				[[nodiscard]] bool parse(const vector <string> & items) noexcept;
 			public:
 				/**
 				 * \~russian
@@ -633,23 +676,8 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				[[nodiscard]] bool config(const string_view text, const codec::Bridge::format_t format) noexcept;
-				/**
-				 * \~russian
-				 * @brief Метод чтения файла настроек
-				 *
-				 * @param filename путь к файлу настроек
-				 * @return         результат чтения
-				 *
-				 * \~english
-				 * @brief Method of the reading of a file of the settings
-				 *
-				 * @param filename path to the file of the settings
-				 * @return         result of the reading
-				 *
-				 * \~
-				 */
-				[[nodiscard]] bool filename(const string & filename, const codec::Bridge::format_t format) noexcept;
+				[[nodiscard]] bool config(const string_view text, const codec::bridge_t::format_t format) noexcept;
+			public:
 				/**
 				 * \~russian
 				 * @brief Метод чтения файла настроек с выводом вида записи из его имени
@@ -683,6 +711,22 @@ namespace awh {
 				 * \~
 				 */
 				[[nodiscard]] bool filename(const string & filename) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод чтения файла настроек
+				 *
+				 * @param filename путь к файлу настроек
+				 * @return         результат чтения
+				 *
+				 * \~english
+				 * @brief Method of the reading of a file of the settings
+				 *
+				 * @param filename path to the file of the settings
+				 * @return         result of the reading
+				 *
+				 * \~
+				 */
+				[[nodiscard]] bool filename(const string & filename, const codec::bridge_t::format_t format) noexcept;
 			public:
 				/**
 				 * \~russian
@@ -699,7 +743,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				[[nodiscard]] bool dump(string & result, const codec::Bridge::format_t format) noexcept;
+				[[nodiscard]] bool dump(string & result, const codec::bridge_t::format_t format) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод записи дерева настроек в файл
@@ -715,7 +759,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				[[nodiscard]] bool save(const string & filename, const codec::Bridge::format_t format) noexcept;
+				[[nodiscard]] bool save(const string & filename, const codec::bridge_t::format_t format) noexcept;
 			public:
 				/**
 				 * \~russian
@@ -1018,7 +1062,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				~Args() noexcept = default;
+				~Args() noexcept;
 		} args_t;
-	}
-}
+	};
+};

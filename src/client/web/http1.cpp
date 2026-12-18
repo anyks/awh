@@ -129,6 +129,8 @@ bool awh::client::Web::Http1::sendHeadersImpl(state_t & state, const bool endStr
 		state.streamBound = true;
 		// Устанавливаем версию HTTP запроса
 		state.request->version = proto::http::version_t::HTTP1_1;
+		// Обновляем провайдер заголовков под фактическую версию протокола
+		state.requestHeaders.provider(state.request.get());
 		// Устанавливаем метод запроса для разбора ожидаемого ответа
 		this->_parser.method(state.request->method);
 		// Запоминаем идентификатор активного запроса соединения

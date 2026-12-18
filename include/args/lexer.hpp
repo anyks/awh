@@ -140,6 +140,43 @@ namespace awh {
 					 */
 					explicit Settings() noexcept;
 				} settings_t;
+			public:
+				/**
+				 * \~russian
+				 * @brief Отзыв спроса о потребности имени в значении следующим доводом
+				 *
+				 * @details Спрашивается ЛИШЬ у записи без разделителя `=`: значение,
+				 *          поданное тем разделителем, разборщиком берётся без спроса. Ложь
+				 *          означает, что следующее за именем слово значением НЕ является и
+				 *          остаётся позиционным доводом; истина — что берётся, как бралось всегда.
+				 *
+				 * @note Лексема подаётся ещё не заполненной по значению: имя, положение и
+				 *       число ведущих тире в ней уже есть, `assigned` же стоит ложью -
+				 *       именно её отзыв и решает
+				 *
+				 * @note Оставленным без отзыва разбор остаётся таков, каков был:
+				 *       всякое имя вправе тянуть значение следующим словом, ибо
+				 *       описание ожидаемых разборщику неведомо
+				 *
+				 * \~english
+				 * @brief Callback of the question whether a name needs a value by the next argument
+				 *
+				 * @details It is asked ONLY of a record without the `=` separator: a value
+				 *          given by that separator is taken by the parser without a question.
+				 *          A false means the word behind the name is NOT a value and remains
+				 *          a positional operand; a true means it is taken as it always was.
+				 *
+				 * @note A lexeme is submitted not yet filled by a value: its name, its position
+				 *       and the number of leading dashes are there, while `assigned` stands false —
+				 *       that is exactly what the callback decides
+				 *
+				 * @note Left without a callback the parsing stays such as it was: every name may
+				 *       draw a value by the next word, for the description of the expected
+				 *       parameters is unknown to the parser
+				 *
+				 * \~
+				 */
+				using expects_t = function <bool (const lexeme_t &)>;
 				/**
 				 * \~russian
 				 * @brief Отзыв выдачи разобранной лексемы
@@ -153,7 +190,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				typedef function <bool (const lexeme_t &)> callback_t;
+				using callback_t = function <bool (const lexeme_t &)>;
 				/**
 				 * \~russian
 				 * @brief Отзыв извещения об отказе разбора
@@ -167,7 +204,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				typedef function <bool (const error_t, const location_t &)> failure_t;
+				using failure_t = function <bool (const error_t, const location_t &)>;
 			private:
 				// Настройки разбора параметров
 				settings_t _settings;
@@ -244,31 +281,14 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Метод разбора набора доводов запуска
-				 *
-				 * @param items    набор доводов запуска
-				 * @param callback отзыв выдачи разобранной лексемы
-				 * @param failure  отзыв извещения об отказе разбора
-				 * @return         результат разбора
-				 *
-				 * \~english
-				 * @brief Method of the parsing of a set of the arguments of the launch
-				 *
-				 * @param items    set of the arguments of the launch
-				 * @param callback callback of the issuance of a parsed lexeme
-				 * @param failure  callback of the notification of a refusal of the parsing
-				 * @return         result of the parsing
-				 *
-				 * \~
-				 */
-				[[nodiscard]] bool parse(const vector <string> & items, const callback_t & callback, const failure_t & failure = nullptr) const noexcept;
-				/**
-				 * \~russian
 				 * @brief Метод разбора текстового потока
 				 *
 				 * @param text     текст для разбора
 				 * @param callback отзыв выдачи разобранной лексемы
 				 * @param failure  отзыв извещения об отказе разбора
+				 * @param expects  отзыв спроса о потребности имени в значении следующим
+				 *                 доводом; передаётся разбору слов тем же ходом, каким
+				 *                 передаётся набору доводов
 				 * @return         результат разбора
 				 *
 				 * \~english
@@ -277,11 +297,40 @@ namespace awh {
 				 * @param text     text for the parsing
 				 * @param callback callback of the issuance of a parsed lexeme
 				 * @param failure  callback of the notification of a refusal of the parsing
+				 * @param expects  callback of the question whether a name needs a value by
+				 *                 the next argument; passed to the parsing of words the same
+				 *                 way as to a set of arguments
 				 * @return         result of the parsing
 				 *
 				 * \~
 				 */
-				[[nodiscard]] bool parse(const string_view text, const callback_t & callback, const failure_t & failure = nullptr) const noexcept;
+				[[nodiscard]] bool parse(const string_view text, const callback_t & callback, const failure_t & failure = nullptr, const expects_t & expects = nullptr) const noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод разбора набора доводов запуска
+				 *
+				 * @param items    набор доводов запуска
+				 * @param callback отзыв выдачи разобранной лексемы
+				 * @param failure  отзыв извещения об отказе разбора
+				 * @param expects  отзыв спроса о потребности имени в значении следующим
+				 *                 доводом; оставленный пустым, оставляет прежнее правило,
+				 *                 по которому значение тянет всякое имя
+				 * @return         результат разбора
+				 *
+				 * \~english
+				 * @brief Method of the parsing of a set of the arguments of the launch
+				 *
+				 * @param items    set of the arguments of the launch
+				 * @param callback callback of the issuance of a parsed lexeme
+				 * @param failure  callback of the notification of a refusal of the parsing
+				 * @param expects  callback of the question whether a name needs a value by
+				 *                 the next argument; left empty it keeps the old rule, by
+				 *                 which any name may draw a value
+				 * @return         result of the parsing
+				 *
+				 * \~
+				 */
+				[[nodiscard]] bool parse(const vector <string> & items, const callback_t & callback, const failure_t & failure = nullptr, const expects_t & expects = nullptr) const noexcept;
 			public:
 				/**
 				 * \~russian
@@ -331,7 +380,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				~Lexer() noexcept = default;
+				~Lexer() noexcept;
 		} lexer_t;
-	}
-}
+	};
+};

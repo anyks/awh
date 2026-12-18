@@ -450,6 +450,80 @@ bool awh::client::Web::retargetOrigin(const string & host, const uint16_t port) 
 	return result;
 }
 /**
+ * @brief Метод определения согласованной версии HTTP
+ *
+ * @return версия HTTP для текущего соединения
+ *
+ */
+awh::proto::http::version_t awh::client::Web::negotiatedVersion() const noexcept {
+	// Явно заданная версия протокола не переопределяется
+	if(this->_version != proto::http::version_t::NONE)
+		// Выводим заданную версию протокола
+		return this->_version;
+	// Для транспорта QUIC используется HTTP/3
+	if(this->_params.protocol == event::protocol_t::QUIC)
+		// Выводим версию HTTP/3
+		return proto::http::version_t::HTTP3;
+	// Для TLS выбираем версию по согласованному ALPN
+	if((this->_id.ctl > 0) && (this->_params.protocol != event::protocol_t::QUIC)){
+		// Идентификатор согласованного протокола ALPN
+		const uint8_t selected = tls::coder::alpn(this->_id.ctl);
+		// Список настроенных протоколов ALPN
+		const vector <tls::coder::alpn_t> protocols = tls::coder::protocols(this->_id.ctl);
+		/**
+		 * Ищем согласованный протокол в списке настроенных
+		 */
+		for(const auto & item : protocols){
+			// Пропускаем несогласованные протоколы
+			if(item.id != selected)
+				// Переходим к следующему протоколу
+				continue;
+			// Согласован HTTP/2
+			if(item.protocol == "h2")
+				// Выводим версию HTTP/2
+				return proto::http::version_t::HTTP2;
+			// Согласован HTTP/1.1
+			if(item.protocol == "http/1.1")
+				// Выводим версию HTTP/1.1
+				return proto::http::version_t::HTTP1_1;
+			// Прерываем перебор после найденного согласованного протокола
+			break;
+		}
+	}
+	// По умолчанию используется HTTP/1.1
+	return proto::http::version_t::HTTP1_1;
+}
+/**
+ * @brief Метод создания протокольного фронта для версии HTTP
+ *
+ * @param version версия HTTP
+ * @return        протокольный фронт соединения
+ *
+ */
+unique_ptr <awh::client::Web::Front> awh::client::Web::buildFront(const proto::http::version_t version) noexcept {
+	// Для транспорта SCTP фронт выбирается по типу сокета и версии протокола
+	if(this->transportProtocol() == event::protocol_t::SCTP){
+		// Потоковый сокет SCTP с HTTP/2 несёт мультиплексированные потоки
+		if((version == proto::http::version_t::HTTP2) && (this->transportType() == event::type_t::STREAM))
+			// Создаём протокольный фронт соединения HTTP/2 поверх SCTP
+			return make_unique <http2_t> (* this);
+		// Сокет SEQPACKET с HTTP/3 несёт потоки HTTP/3
+		if((version == proto::http::version_t::HTTP3) && (this->transportType() == event::type_t::SEQPACKET))
+			// Создаём протокольный фронт соединения HTTP/3 поверх SCTP
+			return make_unique <http3_t> (* this);
+	}
+	// Транспорт HTTP/2 несёт мультиплексированные потоки
+	if(version == proto::http::version_t::HTTP2)
+		// Создаём протокольный фронт соединения HTTP/2
+		return make_unique <http2_t> (* this);
+	// Транспорт HTTP/3 несёт мультиплексированные потоки QUIC
+	if(version == proto::http::version_t::HTTP3)
+		// Создаём протокольный фронт соединения HTTP/3
+		return make_unique <http3_t> (* this);
+	// Иначе создаём протокольный фронт соединения HTTP/1.1
+	return make_unique <http1_t> (* this);
+}
+/**
  * @brief Метод получения типа сокета транспортного клиента
  *
  * @return тип сокета транспортного клиента
@@ -722,12 +796,30 @@ void awh::client::Web::connect(const event::id_t cid, const bool ok) noexcept {
 			// Завершаем обработку до завершения рукопожатия
 			return;
 		}
-		// Если выполняется переподключение к новому origin — сохраняем фронт и состояние запроса
+		// Если выполняется переподключение к новому origin — сохраняем состояние запроса
 		if(this->_retargeting && (this->_front != nullptr)){
 			// Снимаем признак ожидания переподключения
 			this->_retargeting = false;
-			// Готовим протокольный фронт к работе поверх нового соединения
-			this->_front->reconnect();
+			// Определяем согласованную версию HTTP нового соединения
+			const proto::http::version_t version = this->negotiatedVersion();
+			// Определяем версию HTTP текущего протокольного фронта
+			const proto::http::version_t active = (
+				(dynamic_cast <http2_t *> (this->_front.get()) != nullptr) ? proto::http::version_t::HTTP2 :
+				((dynamic_cast <http3_t *> (this->_front.get()) != nullptr) ? proto::http::version_t::HTTP3 : proto::http::version_t::HTTP1_1)
+			);
+			// Если версия протокола не изменилась — переиспользуем текущий фронт
+			if(active == version)
+				// Готовим протокольный фронт к работе поверх нового соединения
+				this->_front->reconnect();
+			// Если протокол сменился — создаём новый фронт и переносим в него состояние запроса
+			else {
+				// Создаём протокольный фронт для согласованной версии HTTP
+				unique_ptr <Front> front = this->buildFront(version);
+				// Переносим состояния запросов прежнего фронта в новый
+				front->adopt(*this->_front);
+				// Заменяем протокольный фронт соединения
+				this->_front = ::move(front);
+			}
 			// Начинаем обмен по протоколу фронта
 			if(this->_front->start())
 				// Возобновляем отложенное перенаправление
@@ -753,32 +845,8 @@ void awh::client::Web::connect(const event::id_t cid, const bool ok) noexcept {
 			// Завершаем обработку
 			return;
 		}
-		// Создаём протокольный фронт выбранного протокола транспорта
-		if(this->transportProtocol() == event::protocol_t::SCTP){
-			// Если выбран транспорт HTTP/2 — потоковый сокет SCTP несёт мультиплексированные потоки
-			if((this->_version == proto::http::version_t::HTTP2) && (this->transportType() == event::type_t::STREAM))
-				// Создаём протокольный фронт соединения HTTP/2 поверх SCTP
-				this->_front = make_unique <http2_t> (* this);
-			// Если выбран транспорт HTTP/3 — сокет SEQPACKET несёт потоки HTTP/3
-			else if((this->_version == proto::http::version_t::HTTP3) && (this->transportType() == event::type_t::SEQPACKET))
-				// Создаём протокольный фронт соединения HTTP/3 поверх SCTP
-				this->_front = make_unique <http3_t> (* this);
-			// Иначе создаём протокольный фронт HTTP/1.1
-			else
-				// Создаём протокольный фронт соединения HTTP/1.1
-				this->_front = make_unique <http1_t> (* this);
-		// Если транспорт HTTP/2 — соединение несёт мультиплексированные потоки
-		} else if(this->_version == proto::http::version_t::HTTP2)
-			// Создаём протокольный фронт соединения HTTP/2
-			this->_front = make_unique <http2_t> (* this);
-		// Если транспорт HTTP/3 — соединение несёт мультиплексированные потоки QUIC
-		else if(this->_version == proto::http::version_t::HTTP3)
-			// Создаём протокольный фронт соединения HTTP/3
-			this->_front = make_unique <http3_t> (* this);
-		// Иначе создаём протокольный фронт HTTP/1.1
-		else
-			// Создаём протокольный фронт соединения HTTP/1.1
-			this->_front = make_unique <http1_t> (* this);
+		// Создаём протокольный фронт для согласованной версии HTTP
+		this->_front = this->buildFront(this->negotiatedVersion());
 		// Начинаем обмен по протоколу фронта
 		if(this->_front->start()){
 			// Если функция обратного вызова установлена
@@ -873,6 +941,10 @@ void awh::client::Web::state([[maybe_unused]] const event::id_t cid, const event
 		if(this->_retargeting)
 			// Выходим из обработки без сброса фронта
 			return;
+		// При обрыве соединения с незавершёнными запросами сообщаем потребителю об ошибке
+		if((this->_front != nullptr) && this->_front->pending() && this->_callback.is("error"))
+			// Уведомляем потребителя об обрыве соединения
+			this->_callback.call <void (const uint16_t)> ("error", static_cast <uint16_t> (0));
 		// Освобождаем протокольный фронт соединения
 		this->_front.reset();
 		// Сбрасываем признак завершённого рукопожатия TLS
@@ -1656,11 +1728,7 @@ uint64_t awh::client::Web::send(const proto::http::method_t method, const string
 	// Копия заголовков для привязки провайдера запроса
 	proto::http::headers_t copy(headers);
 	// Версия HTTP провайдера запроса
-	const proto::http::version_t version = (
-		(this->_version == proto::http::version_t::HTTP2) ?
-		proto::http::version_t::HTTP2 :
-		((this->_version == proto::http::version_t::HTTP3) ? proto::http::version_t::HTTP3 : proto::http::version_t::HTTP1_1)
-	);
+	const proto::http::version_t version = this->negotiatedVersion();
 	// Устанавливаем провайдер запроса из метода и адреса
 	copy.provider(make_unique <proto::http::request_t> (version, method, uri));
 	// Отправляем запрос фиксированным буфером

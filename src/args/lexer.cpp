@@ -31,6 +31,7 @@
  *          приходит попутно через иные включения, у MinGW же цепочка включений
  *          иная, и сборка библиотеки вставала на этом файле целиком. Замерено
  *          16.09.2026 на стенде MSYS2 с g++ 16.1.0
+ *
  */
 #include <limits>
 
@@ -80,7 +81,7 @@ namespace {
 	 * @return         признак продолжения разбора
 	 *
 	 */
-	static __AWH_INLINE__ bool notify(const lexer_t::failure_t & failure, const args::error_t error, const args::location_t & location) noexcept {
+	static __AWH_INLINE__ bool __awh_notify__(const lexer_t::failure_t & failure, const args::error_t error, const args::location_t & location) noexcept {
 		// Если отзыв извещения об отказе установлен
 		if(failure != nullptr)
 			// Выполняем извещение об отказе разбора
@@ -173,7 +174,7 @@ bool awh::args::Lexer::split(const string_view text, vector <string> & result, c
 	// Признак начатого слова
 	bool started = false;
 	/**
-	 * Предел числа слов разреза, выведенный из предела числа лексем разбора
+	 * @brief Предел числа слов разреза, выведенный из предела числа лексем разбора
 	 *
 	 * @note Одна лексема забирает не более ДВУХ слов - имя и значение, поданное
 	 *       отдельным доводом, - и потому слов сверх удвоенного предела в предел
@@ -189,6 +190,7 @@ bool awh::args::Lexer::split(const string_view text, vector <string> & result, c
 	 *       ещё до разбора, тогда как дорога набора уже нарезанного выдаёт лексемы
 	 *       до предела и лишь затем отказывает. Разнится лишь то, сколько выдано
 	 *       прежде отказа; сам ответ у обеих дорог один - разбор НЕ принят
+	 *
 	 */
 	const size_t limit = ((this->_settings.maxTokens > 0) && (this->_settings.maxTokens <= (numeric_limits <size_t>::max() / 2)) ? (this->_settings.maxTokens * 2) : 0);
 	// Выполняем перебор всех знаков поданного текста
@@ -196,14 +198,14 @@ bool awh::args::Lexer::split(const string_view text, vector <string> & result, c
 		// Если число собранных слов предел разреза превысило
 		if((limit > 0) && (result.size() >= limit)){
 			// Выполняем извещение об отказе разбора
-			notify(failure, error_t::MANY_TOKENS, location_t(result.size(), i));
+			::__awh_notify__(failure, error_t::MANY_TOKENS, location_t(result.size(), i));
 			// Выходим из метода, текст разрезан не весь
 			return false;
 		}
 		// Получаем знак поданного текста
 		const char letter = text.at(i);
 		/**
-		 * Если знаком является обратная косая, а кавычка одинарная не открыта
+		 * @brief Если знаком является обратная косая, а кавычка одинарная не открыта
 		 *
 		 * @warning Внутри кавычки ОДИНАРНОЙ косая особого значения не имеет и берётся
 		 *          знаком как есть - таково правило оболочек POSIX, и потребитель
@@ -214,12 +216,13 @@ bool awh::args::Lexer::split(const string_view text, vector <string> & result, c
 		 *
 		 * @note Внутри кавычки ДВОЙНОЙ косая работает по-прежнему: ею вносится сама
 		 *       кавычка двойная, иначе внести её было бы нечем
+		 *
 		 */
 		if((letter == '\\') && (quote != '\'')){
 			// Если обратная косая стоит последним знаком текста
 			if((i + 1) >= text.length()){
 				// Выполняем извещение об отказе разбора
-				if(!notify(failure, error_t::DANGLING, location_t(result.size(), i)))
+				if(!::__awh_notify__(failure, error_t::DANGLING, location_t(result.size(), i)))
 					// Выходим из метода, разбор остановлен
 					return false;
 				// Продолжаем разбор текста дальше
@@ -271,7 +274,7 @@ bool awh::args::Lexer::split(const string_view text, vector <string> & result, c
 	// Если кавычка осталась незакрытой
 	if(quote != 0){
 		// Выполняем извещение об отказе разбора
-		if(!notify(failure, error_t::UNPAIRED, location_t(result.size(), text.length())))
+		if(!::__awh_notify__(failure, error_t::UNPAIRED, location_t(result.size(), text.length())))
 			// Выходим из метода, разбор остановлен
 			return false;
 	}
@@ -283,15 +286,36 @@ bool awh::args::Lexer::split(const string_view text, vector <string> & result, c
 	return true;
 }
 /**
+ * @brief Метод разбора текстового потока
+ *
+ * @param text     текст для разбора
+ * @param callback отзыв выдачи разобранной лексемы
+ * @param failure  отзыв извещения об отказе разбора
+ * @param expects  отзыв спроса о потребности имени в значении следующим доводом
+ * @return         результат разбора
+ *
+ */
+bool awh::args::Lexer::parse(const string_view text, const callback_t & callback, const failure_t & failure, const expects_t & expects) const noexcept {
+	// Контейнер слов, собранных разрезом текста
+	vector <string> items;
+	// Выполняем разрез поданного текста на слова
+	if(!this->split(text, items, failure))
+		// Выходим из метода, разрез текста остановлен
+		return false;
+	// Выполняем разбор собранных слов тем же разборщиком с тем же спросом
+	return this->parse(items, callback, failure, expects);
+}
+/**
  * @brief Метод разбора набора доводов запуска
  *
  * @param items    набор доводов запуска
  * @param callback отзыв выдачи разобранной лексемы
  * @param failure  отзыв извещения об отказе разбора
+ * @param expects  отзыв спроса о потребности имени в значении следующим доводом
  * @return         результат разбора
  *
  */
-bool awh::args::Lexer::parse(const vector <string> & items, const callback_t & callback, const failure_t & failure) const noexcept {
+bool awh::args::Lexer::parse(const vector <string> & items, const callback_t & callback, const failure_t & failure, const expects_t & expects) const noexcept {
 	// Если отзыв выдачи разобранной лексемы не установлен
 	if(callback == nullptr)
 		// Выходим из метода, выдавать разобранное некому
@@ -307,7 +331,7 @@ bool awh::args::Lexer::parse(const vector <string> & items, const callback_t & c
 		// Если число лексем превысило предел разбора
 		if((this->_settings.maxTokens > 0) && (count >= this->_settings.maxTokens)){
 			// Выполняем извещение об отказе разбора
-			if(!notify(failure, error_t::MANY_TOKENS, location_t(i, 0)))
+			if(!::__awh_notify__(failure, error_t::MANY_TOKENS, location_t(i, 0)))
 				// Выходим из метода, разбор остановлен
 				return false;
 			// Выходим из метода, набор разобран не весь
@@ -319,12 +343,12 @@ bool awh::args::Lexer::parse(const vector <string> & items, const callback_t & c
 		lexeme.location = location_t(i, 0);
 		// Если конец именованных параметров уже пройден либо довод именем не начат
 		if(terminated || (item.empty()) || (item.front() != '-')){
-			// Устанавливаем вид лексемы позиционным доводом
-			lexeme.type = token_t::OPERAND;
-			// Устанавливаем содержимое позиционного довода
-			lexeme.value = item;
 			// Увеличиваем число выданных лексем разбора
 			count++;
+			// Устанавливаем содержимое позиционного довода
+			lexeme.value = item;
+			// Устанавливаем вид лексемы позиционным доводом
+			lexeme.type = token_t::OPERAND;
 			// Выполняем выдачу разобранной лексемы
 			if(!callback(lexeme))
 				// Выходим из метода, разбор остановлен
@@ -334,12 +358,12 @@ bool awh::args::Lexer::parse(const vector <string> & items, const callback_t & c
 		}
 		// Если довод видом схож с числом, значением он не является
 		if(this->_settings.negative && this->numeric(item)){
-			// Устанавливаем вид лексемы позиционным доводом
-			lexeme.type = token_t::OPERAND;
-			// Устанавливаем содержимое позиционного довода
-			lexeme.value = item;
 			// Увеличиваем число выданных лексем разбора
 			count++;
+			// Устанавливаем содержимое позиционного довода
+			lexeme.value = item;
+			// Устанавливаем вид лексемы позиционным доводом
+			lexeme.type = token_t::OPERAND;
 			// Выполняем выдачу разобранной лексемы
 			if(!callback(lexeme))
 				// Выходим из метода, разбор остановлен
@@ -348,7 +372,7 @@ bool awh::args::Lexer::parse(const vector <string> & items, const callback_t & c
 			continue;
 		}
 		/**
-		 * Если доводом является одиночное тире
+		 * @brief Если доводом является одиночное тире
 		 *
 		 * @warning Одиночное тире есть ПОЗИЦИОННЫЙ ДОВОД, а не имя параметра:
 		 *          описание POSIX отводит ему значение «поток ввода», и наречия
@@ -360,6 +384,7 @@ bool awh::args::Lexer::parse(const vector <string> & items, const callback_t & c
 		 * @note Двойное же тире отказом отвечается по-прежнему при снятой настройке
 		 *       `terminus`: у него значения позиционного довода нет ни у одного
 		 *       наречия, и пустым именем оно и является
+		 *
 		 */
 		if(item.length() == 1){
 			// Устанавливаем вид лексемы позиционным доводом
@@ -395,20 +420,21 @@ bool awh::args::Lexer::parse(const vector <string> & items, const callback_t & c
 				continue;
 			}
 			// Выполняем извещение об отказе разбора
-			if(!notify(failure, error_t::EMPTY_KEY, location_t(i, 0)))
+			if(!::__awh_notify__(failure, error_t::EMPTY_KEY, location_t(i, 0)))
 				// Выходим из метода, разбор остановлен
 				return false;
 			// Продолжаем разбор набора дальше
 			continue;
 		}
 		/**
-		 * Запоминаем число ведущих тире смещением имени внутри довода
+		 * @brief Запоминаем число ведущих тире смещением имени внутри довода
 		 *
 		 * @warning Смещение это - ЕДИНСТВЕННЫЙ след того, одним тире подан параметр
 		 *          или двумя: имя лексема несёт уже без тире. Прежде смещение стояло
 		 *          нулём у всякой лексемы, и записи «-awh» с «--awh» становились
 		 *          неразличимы вовсе - потребитель, пожелавший подать именно длинное
 		 *          имя, сказать того не мог никак. Замерено 16.09.2026 аудитом
+		 *
 		 */
 		lexeme.location = location_t(i, dashes);
 		// Получаем запись довода без ведущих тире
@@ -420,7 +446,7 @@ bool awh::args::Lexer::parse(const vector <string> & items, const callback_t & c
 		// Если имя параметра пусто вовсе
 		if(lexeme.key.empty()){
 			// Выполняем извещение об отказе разбора
-			if(!notify(failure, error_t::EMPTY_KEY, location_t(i, dashes)))
+			if(!::__awh_notify__(failure, error_t::EMPTY_KEY, location_t(i, dashes)))
 				// Выходим из метода, разбор остановлен
 				return false;
 			// Продолжаем разбор набора дальше
@@ -429,7 +455,7 @@ bool awh::args::Lexer::parse(const vector <string> & items, const callback_t & c
 		// Если длина имени параметра превысила предел разбора
 		if((this->_settings.maxKey > 0) && (lexeme.key.length() > this->_settings.maxKey)){
 			// Выполняем извещение об отказе разбора
-			if(!notify(failure, error_t::LONG_KEY, location_t(i, dashes)))
+			if(!::__awh_notify__(failure, error_t::LONG_KEY, location_t(i, dashes)))
 				// Выходим из метода, разбор остановлен
 				return false;
 			// Продолжаем разбор набора дальше
@@ -447,8 +473,19 @@ bool awh::args::Lexer::parse(const vector <string> & items, const callback_t & c
 		} else if((i + 1) < items.size()) {
 			// Получаем довод, следующий за именем параметра
 			const string & next = items.at(i + 1);
-			// Если следующий довод значением быть может
-			if(next.empty() || (next.front() != '-') || (this->_settings.negative && this->numeric(next))){
+			/**
+			 * @brief Если следующий довод значением быть может и имя того значения ждёт
+			 *
+			 * @note Спрос о потребности стоит СПЕРЕДИ взятия слова, а не после него:
+			 *       взятое слово разборщик пропускает (`i++` ниже) и вернуть его в
+			 *       позиционные доводы после не может. Прежде спрос отсутствовал,
+			 *       и запись `tool -L https://host` лишала приложение его адреса:
+			 *       признак, значений не требующий, забирал адрес значением, а фасад
+			 *       отвергал такую пару кодом `ODD_VALUE` - разбор отвечал отказом,
+			 *       позиционный довод же не оставался ни у кого. Замерено 18.12.2026
+			 *
+			 */
+			if((next.empty() || (next.front() != '-') || (this->_settings.negative && this->numeric(next))) && ((expects == nullptr) || expects(lexeme))){
 				// Отмечаем, что значение параметру подано
 				lexeme.assigned = true;
 				// Устанавливаем значение параметра следующим доводом
@@ -460,7 +497,7 @@ bool awh::args::Lexer::parse(const vector <string> & items, const callback_t & c
 		// Если длина значения параметра превысила предел разбора
 		if(lexeme.assigned && (this->_settings.maxValue > 0) && (lexeme.value.length() > this->_settings.maxValue)){
 			// Выполняем извещение об отказе разбора
-			if(!notify(failure, error_t::LONG_VALUE, lexeme.location))
+			if(!::__awh_notify__(failure, error_t::LONG_VALUE, lexeme.location))
 				// Выходим из метода, разбор остановлен
 				return false;
 			// Продолжаем разбор набора дальше
@@ -475,25 +512,6 @@ bool awh::args::Lexer::parse(const vector <string> & items, const callback_t & c
 	}
 	// Сообщаем, что разбор набора выполнен
 	return true;
-}
-/**
- * @brief Метод разбора текстового потока
- *
- * @param text     текст для разбора
- * @param callback отзыв выдачи разобранной лексемы
- * @param failure  отзыв извещения об отказе разбора
- * @return         результат разбора
- *
- */
-bool awh::args::Lexer::parse(const string_view text, const callback_t & callback, const failure_t & failure) const noexcept {
-	// Контейнер слов, собранных разрезом текста
-	vector <string> items;
-	// Выполняем разрез поданного текста на слова
-	if(!this->split(text, items, failure))
-		// Выходим из метода, разрез текста остановлен
-		return false;
-	// Выполняем разбор собранных слов тем же разборщиком
-	return this->parse(items, callback, failure);
 }
 /**
  * @brief Метод извлечения настроек разбора параметров
@@ -520,3 +538,8 @@ void awh::args::Lexer::settings(const settings_t & settings) noexcept {
  *
  */
 awh::args::Lexer::Lexer() noexcept = default;
+/**
+ * @brief Деструктор
+ *
+ */
+awh::args::Lexer::~Lexer() noexcept = default;
