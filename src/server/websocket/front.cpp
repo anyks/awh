@@ -174,6 +174,13 @@ bool awh::server::Websocket::Front::dispatch(const uint64_t sid, peer_t & peer) 
 	 */
 	try {
 		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Выводим принятый кадр в стандартный поток вывода
+			this->debugFrame("RECEIVE MESSAGE", peer.ctx.frame.opcode, peer.ctx.frame.payload, peer.ctx.frame.fin);
+		#endif
+		/**
 		 * Определяем код операции разобранного кадра
 		 */
 		switch(static_cast <uint8_t> (peer.ctx.frame.opcode)){
@@ -264,6 +271,137 @@ void awh::server::Websocket::Front::debug(const string & banner, const string & 
 	std::cout << text << endl << std::flush;
 }
 /**
+ * @brief Метод вывода ответа рукопожатия по псевдозаголовку статуса
+ *
+ * @param version версия HTTP протокола
+ * @param fields  заголовки ответа с псевдозаголовком статуса
+ *
+ */
+void awh::server::Websocket::Front::debugResponse(const string & version, const proto::http::headers_t & fields) noexcept {
+	// Код состояния ответа из псевдозаголовка статуса
+	const uint16_t code = (fields.has(":status") ? fmk::atoi <uint16_t> (fields.at(":status")) : 0);
+	// Сообщение ответа по коду состояния
+	const string message = string(proto::http::statusMessage(code));
+	// Выводим ответ с найденным кодом состояния
+	this->debugResponse(version, code, message, fields);
+}
+/**
+ * @brief Метод вывода ответа рукопожатия в стандартный поток вывода
+ *
+ * @param version версия HTTP протокола
+ * @param code    код состояния ответа
+ * @param message сообщение ответа
+ * @param fields  заголовки ответа
+ *
+ */
+void awh::server::Websocket::Front::debugResponse(const string & version, const uint16_t code, const string & message, const proto::http::headers_t & fields) noexcept {
+	// Текст ответа для вывода
+	string text = "";
+	// Формируем строку состояния ответа
+	text.append(version).append(1, ' ').append(fmk::itoa <uint16_t> (code, 10)).append(1, ' ').append(message).append("\r\n");
+	/**
+	 * Перебираем заголовки ответа
+	 */
+	for(const auto & field : fields)
+		// Дописываем строку заголовка ответа
+		text.append(field.name).append(": ").append(field.value).append("\r\n");
+	// Выводим ответ в стандартный поток вывода
+	this->debug("RESPONSE", text);
+}
+/**
+ * @brief Метод вывода запроса рукопожатия в стандартный поток вывода
+ *
+ * @param version версия HTTP протокола
+ * @param method  метод запроса
+ * @param url     адрес запроса
+ * @param fields  заголовки запроса
+ *
+ */
+void awh::server::Websocket::Front::debugRequest(const string & version, const string & method, const string & url, const proto::http::headers_t & fields) noexcept {
+	// Текст запроса для вывода
+	string text = "";
+	// Формируем стартовую строку запроса
+	text.append(method).append(1, ' ').append(url).append(1, ' ').append(version).append("\r\n");
+	/**
+	 * Перебираем заголовки запроса
+	 */
+	for(const auto & field : fields)
+		// Дописываем строку заголовка запроса
+		text.append(field.name).append(": ").append(field.value).append("\r\n");
+	// Выводим запрос в стандартный поток вывода
+	this->debug("REQUEST", text);
+}
+/**
+ * @brief Метод вывода кадра WebSocket в стандартный поток вывода
+ *
+ * @param banner  заголовок направления кадра
+ * @param opcode  код операции кадра
+ * @param payload полезная нагрузка кадра
+ * @param fin     признак завершающего кадра
+ *
+ */
+void awh::server::Websocket::Front::debugFrame(const string & banner, const proto::websocket_t::opcode_t opcode, const vector <uint8_t> & payload, const bool fin) noexcept {
+	// Имя кода операции кадра
+	string name = "";
+	// Если кадр несёт текстовые данные
+	if(opcode == proto::websocket_t::opcode_t::TEXT)
+		// Устанавливаем имя текстового кадра
+		name = "TEXT";
+	// Если кадр несёт двоичные данные
+	else if(opcode == proto::websocket_t::opcode_t::BINARY)
+		// Устанавливаем имя двоичного кадра
+		name = "BINARY";
+	// Если кадр продолжает сообщение
+	else if(opcode == proto::websocket_t::opcode_t::CONTINUATION)
+		// Устанавливаем имя кадра продолжения
+		name = "CONTINUATION";
+	// Если кадр проверяет доступность
+	else if(opcode == proto::websocket_t::opcode_t::PING)
+		// Устанавливаем имя кадра проверки доступности
+		name = "PING";
+	// Если кадр отвечает на проверку доступности
+	else if(opcode == proto::websocket_t::opcode_t::PONG)
+		// Устанавливаем имя кадра ответа на проверку
+		name = "PONG";
+	// Если кадр закрывает соединение
+	else if(opcode == proto::websocket_t::opcode_t::CLOSE)
+		// Устанавливаем имя кадра закрытия
+		name = "CLOSE";
+	// Иначе имя кода операции неизвестно
+	else name = "UNKNOWN";
+	// Признак возможности прямого вывода полезной нагрузки
+	bool printable = (!payload.empty() && (payload.size() <= 1024));
+	// Текст кадра для вывода
+	string text = fmk::format("opcode=%s, fin=%u, size=%llu bytes\r\n", name.c_str(), static_cast <uint32_t> (fin ? 1 : 0), static_cast <unsigned long long> (payload.size()));
+	/**
+	 * Проверяем полезную нагрузку на печатаемость
+	 */
+	if(printable){
+		/**
+		 * Перебираем октеты полезной нагрузки
+		 */
+		for(const uint8_t symbol : payload){
+			// Непечатаемые символы запрещают прямой вывод кадра
+			if((symbol < 0x20) && (symbol != '\r') && (symbol != '\n') && (symbol != '\t')){
+				// Запрещаем прямой вывод полезной нагрузки
+				printable = false;
+				// Прерываем проверку
+				break;
+			}
+		}
+	}
+	// Выводим полезную нагрузку либо пометку об её опущении
+	if(printable)
+		// Дописываем полезную нагрузку кадра
+		text.append(reinterpret_cast <const char *> (payload.data()), payload.size());
+	// Непечатаемую либо крупную нагрузку опускаем
+	else if(!payload.empty())
+		// Дописываем пометку об опущении нагрузки
+		text.append((payload.size() > 1024) ? "... (payload preview omitted)\r\n" : "... (binary payload omitted)\r\n");
+	// Выводим кадр в стандартный поток вывода
+	this->debug(banner, text);
+}
+/**
  * @brief Метод сборки полезной нагрузки кадра закрытия
  *
  * @param code   код закрытия соединения
@@ -295,6 +433,12 @@ vector <uint8_t> awh::server::Websocket::Front::closePayload(const uint64_t code
  *
  */
 void awh::server::Websocket::Front::flush([[maybe_unused]] const uint64_t sid, peer_t & peer) noexcept {
+	// Повторный вход из синхронного вызова available запрещаем
+	if(this->_flushing)
+		// Выходим, досылка очереди уже выполняется
+		return;
+	// Помечаем начатую досылку очереди
+	this->_flushing = true;
 	/**
 	 * Выполняем перехват ошибок
 	 */
@@ -330,6 +474,8 @@ void awh::server::Websocket::Front::flush([[maybe_unused]] const uint64_t sid, p
 			log::print("%s", log::flag_t::CRITICAL, error.what());
 		#endif
 	}
+	// Снимаем признак выполняемой досылки очереди
+	this->_flushing = false;
 }
 /**
  * @brief Метод разбора кадров WebSocket из октетов потока
@@ -747,6 +893,13 @@ bool awh::server::Websocket::Front::sendFrame(const uint64_t sid, const proto::w
 		peer_t * peer = this->state(sid);
 		// Если сессия найдена и переключена на WebSocket
 		if((peer != nullptr) && peer->upgraded){
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Выводим отправляемый кадр в стандартный поток вывода
+				this->debugFrame("SEND MESSAGE", opcode, payload, fin);
+			#endif
 			// Размер собранного кадра
 			size_t size = 0;
 			// Буфер собранного кадра
@@ -804,7 +957,8 @@ bool awh::server::Websocket::Front::sendFrame(const uint64_t sid, const proto::w
  * @param eid    идентификатор события соединения
  *
  */
-awh::server::Websocket::Front::Front(websocket_t & server, const event::id_t eid) noexcept : _eid(eid), _pingSeq(0), _server(server) {}
+awh::server::Websocket::Front::Front(websocket_t & server, const event::id_t eid) noexcept :
+ _flushing(false), _eid(eid), _pingSeq(0), _server(server) {}
 /**
  * @brief Деструктор
  *

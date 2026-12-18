@@ -55,6 +55,9 @@ namespace awh {
 		 */
 		typedef class websocket_t::Front {
 			protected:
+				// Признак выполняемой досылки очереди отправки
+				bool _flushing;
+			protected:
 				// Идентификатор последнего отправленного пинга
 				uint64_t _pingSeq;
 			protected:
@@ -110,6 +113,27 @@ namespace awh {
 				 *
 				 */
 				static void debug(const string & banner, const string & text) noexcept;
+			protected:
+				/**
+				 * @brief Метод вывода ответа рукопожатия в стандартный поток вывода
+				 *
+				 * @param version версия HTTP протокола
+				 * @param code    код состояния ответа
+				 * @param message сообщение ответа
+				 * @param fields  заголовки ответа
+				 *
+				 */
+				void debugResponse(const string & version, const uint16_t code, const string & message, const proto::http::headers_t & fields) noexcept;
+				/**
+				 * @brief Метод вывода кадра WebSocket в стандартный поток вывода
+				 *
+				 * @param banner  заголовок направления кадра
+				 * @param opcode  код операции кадра
+				 * @param payload полезная нагрузка кадра
+				 * @param fin     признак завершающего кадра
+				 *
+				 */
+				void debugFrame(const string & banner, const proto::websocket_t::opcode_t opcode, const vector <uint8_t> & payload, const bool fin) noexcept;
 			protected:
 				/**
 				 * @brief Метод формирования заголовков авторизации сессии

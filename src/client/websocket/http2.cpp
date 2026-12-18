@@ -110,8 +110,10 @@ bool awh::client::Websocket::Http2::sendPeer(peer_t & peer) noexcept {
 		 * Если включён режим отладки
 		 */
 		#if defined(DEBUG_MODE)
-			// Собираем текст запроса переключения протокола из заголовков
-			string dump = "";
+			// Схема цели запроса
+			const string scheme = ((this->_client._id.ctl > 0) ? "https" : "http");
+			// Собираем текст запроса переключения протокола с заголовками
+			string dump = fmk::format("CONNECT %s://%s%s HTTP/2\r\n", scheme.c_str(), authority.c_str(), this->_client._path.c_str());
 			/**
 			 * Перебираем заголовки запроса
 			 */
@@ -298,8 +300,14 @@ bool awh::client::Websocket::Http2::provider(const uint32_t sid, const proto::ht
 			 * Если включён режим отладки
 			 */
 			#if defined(DEBUG_MODE)
+				// Сообщение ответа сервера
+				string message = static_cast <const proto::http::response_t *> (provider)->message;
+				// Если сообщение не задано - берём стандартное по коду ответа
+				if(message.empty())
+					// Подставляем стандартное сообщение ответа
+					message = proto::http::statusMessage(code);
 				// Выводим ответ сервера в стандартный поток вывода
-				this->debug("RESPONSE", peer->fields.print());
+				this->debugResponse("HTTP/2", code, message, peer->fields);
 			#endif
 			// Если сервер вызвал авторизацию и повтор ещё не выполнялся
 			if((code == 401) && (peer->challenged < this->_client._authAttempts) && peer->fields.has("www-authenticate")){
@@ -597,6 +605,13 @@ bool awh::client::Websocket::Http2::sendFrame(const uint64_t sid, const proto::w
 		peer_t * peer = this->state(sid);
 		// Если сессия найдена и переключена на WebSocket
 		if((peer != nullptr) && peer->upgraded){
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Выводим отправляемый кадр в стандартный поток вывода
+				this->debugFrame("SEND MESSAGE", opcode, payload, fin);
+			#endif
 			// Размер собранного кадра
 			size_t size = 0;
 			// Буфер собранного кадра

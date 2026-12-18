@@ -97,7 +97,7 @@ void awh::server::Websocket::Http2::upgrade(const uint32_t sid, peer_t & peer) n
 			 */
 			#if defined(DEBUG_MODE)
 				// Выводим ответ вызова авторизации в стандартный поток вывода
-				this->debug("RESPONSE", headers.print());
+				this->debugResponse("HTTP/2", headers);
 			#endif
 			// Отправляем заголовки вызова авторизации и завершаем поток
 			this->_parser.sendHeaders(sid, headers, true);
@@ -146,7 +146,7 @@ void awh::server::Websocket::Http2::upgrade(const uint32_t sid, peer_t & peer) n
 			 */
 			#if defined(DEBUG_MODE)
 				// Выводим ответ переключения протокола в стандартный поток вывода
-				this->debug("RESPONSE", headers.print());
+				this->debugResponse("HTTP/2", headers);
 			#endif
 			// Отправляем заголовки ответа потоку
 			this->_parser.sendHeaders(sid, headers, false);
@@ -167,7 +167,7 @@ void awh::server::Websocket::Http2::upgrade(const uint32_t sid, peer_t & peer) n
 			 */
 			#if defined(DEBUG_MODE)
 				// Выводим ответ отказа переключения протокола в стандартный поток вывода
-				this->debug("RESPONSE", headers.print());
+				this->debugResponse("HTTP/2", headers);
 			#endif
 			// Отправляем заголовки отказа и завершаем поток
 			this->_parser.sendHeaders(sid, headers, true);
@@ -340,8 +340,18 @@ bool awh::server::Websocket::Http2::provider(const uint32_t sid, const proto::ht
 			 * Если включён режим отладки
 			 */
 			#if defined(DEBUG_MODE)
+				// Метод запроса
+				const string method = proto::http::methodName(request);
+				// Схема запроса из псевдозаголовка либо защищённая по умолчанию
+				const string scheme = (peer->fields.has(":scheme") ? peer->fields.at(":scheme") : "https");
+				// Полномочия цели запроса
+				const string authority = (peer->fields.has(":authority") ? peer->fields.at(":authority") : (peer->fields.has("host") ? peer->fields.at("host") : ""));
+				// Путь запроса
+				const string path = (peer->fields.has(":path") ? peer->fields.at(":path") : request->uri);
+				// Абсолютный адрес запроса
+				const string url = fmk::format("%s://%s%s", scheme.c_str(), authority.c_str(), path.c_str());
 				// Выводим запрос клиента в стандартный поток вывода
-				this->debug("REQUEST", peer->fields.print());
+				this->debugRequest("HTTP/2", method, url, peer->fields);
 			#endif
 			// Если запрос — расширенный CONNECT с протоколом websocket
 			if(fmk::compare(proto::http::methodName(request), "CONNECT") && fmk::compare(request->protocol, "websocket"))
@@ -358,7 +368,7 @@ bool awh::server::Websocket::Http2::provider(const uint32_t sid, const proto::ht
 				 */
 				#if defined(DEBUG_MODE)
 					// Выводим ответ отказа переключения протокола в стандартный поток вывода
-					this->debug("RESPONSE", headers.print());
+					this->debugResponse("HTTP/2", headers);
 				#endif
 				// Отправляем заголовки отказа и завершаем поток
 				this->_parser.sendHeaders(sid, headers, true);
@@ -373,7 +383,7 @@ bool awh::server::Websocket::Http2::provider(const uint32_t sid, const proto::ht
 				 */
 				#if defined(DEBUG_MODE)
 					// Выводим ответ отказа переключения протокола в стандартный поток вывода
-					this->debug("RESPONSE", headers.print());
+					this->debugResponse("HTTP/2", headers);
 				#endif
 				// Отправляем заголовки отказа и завершаем поток
 				this->_parser.sendHeaders(sid, headers, true);
@@ -595,6 +605,13 @@ bool awh::server::Websocket::Http2::sendFrame(const uint64_t sid, const proto::w
 		peer_t * peer = this->state(sid);
 		// Если сессия найдена и переключена на WebSocket
 		if((peer != nullptr) && peer->upgraded){
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Выводим отправляемый кадр в стандартный поток вывода
+				this->debugFrame("SEND MESSAGE", opcode, payload, fin);
+			#endif
 			// Размер собранного кадра
 			size_t size = 0;
 			// Буфер собранного кадра

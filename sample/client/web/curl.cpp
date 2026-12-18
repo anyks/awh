@@ -17,9 +17,9 @@
  *        переключения HTTP/2 и HTTP/1.1 и вытягивающей отправки данных
  *
  * @code{.sh}
- * #!/usr/bin/env bash
+ *  #!/usr/bin/env bash
  *
- * samples/client/client-web-curl --compressed --http2 --max-redirs=15 -L https://apple.com/ru/mac
+ *  samples/client/client-web-curl --compressed --http2 --max-redirs=15 -L https://apple.com/ru/mac
  * @endcode
  *
  * @copyright Copyright © 2026

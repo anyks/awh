@@ -312,6 +312,13 @@ bool awh::server::Web::Http3::sendTrailersImpl(const uint64_t sid, const proto::
 	 * Выполняем перехват ошибок
 	 */
 	try {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Выводим трейлеры ответа в стандартный поток вывода
+			this->debugHeaders("RESPONSE TRAILERS", trailers);
+		#endif
 		// Отправляем трейлеры ответа с завершением потока
 		this->_parser.sendHeaders(sid, trailers, true);
 		// Досылаем октеты потока
@@ -397,6 +404,13 @@ size_t awh::server::Web::Http3::sendDataImpl(const uint64_t sid, const void * bu
 	 * Выполняем перехват ошибок
 	 */
 	try {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Выводим тело ответа в стандартный поток вывода
+			this->debugResponseBody(buffer, size);
+		#endif
 		// Отправляем фрагмент тела ответа потоком HTTP/3
 		const size_t accepted = this->_parser.sendData(sid, buffer, size, endStream);
 		// Досылаем октеты потока

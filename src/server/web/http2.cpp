@@ -115,6 +115,13 @@ bool awh::server::Web::Http2::sendTrailersImpl(const uint64_t sid, const proto::
 	 * Выполняем перехват ошибок
 	 */
 	try {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Выводим трейлеры ответа в стандартный поток вывода
+			this->debugHeaders("RESPONSE TRAILERS", trailers);
+		#endif
 		// Отправляем трейлеры ответа с завершением потока
 		this->_parser.sendHeaders(static_cast <uint32_t> (sid), trailers, true);
 		// Выводим успешный результат отправки
@@ -196,6 +203,13 @@ size_t awh::server::Web::Http2::sendDataImpl(const uint64_t sid, const void * bu
 	 * Выполняем перехват ошибок
 	 */
 	try {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Выводим тело ответа в стандартный поток вывода
+			this->debugResponseBody(buffer, size);
+		#endif
 		// Отправляем фрагмент тела ответа потоком HTTP/2
 		return this->_parser.sendData(static_cast <uint32_t> (sid), buffer, size, endStream);
 	/**

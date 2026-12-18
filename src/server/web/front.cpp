@@ -164,6 +164,74 @@ namespace {
 		// Метод не распознан
 		return compressor::method_t::NONE;
 	}
+	/**
+	 * @brief Функция получения текстового имени версии HTTP
+	 *
+	 * @param version версия HTTP протокола
+	 * @return        текстовое имя версии HTTP
+	 *
+	 */
+	static __AWH_INLINE__ string __awh_http_version__(const proto::http::version_t version) noexcept {
+		// Версия HTTP/2
+		if(version == proto::http::version_t::HTTP2)
+			// Выводим имя HTTP/2
+			return "HTTP/2";
+		// Версия HTTP/3
+		if(version == proto::http::version_t::HTTP3)
+			// Выводим имя HTTP/3
+			return "HTTP/3";
+		// Версия HTTP/1.0
+		if(version == proto::http::version_t::HTTP1_0)
+			// Выводим имя HTTP/1.0
+			return "HTTP/1.0";
+		// Версия HTTP/1.1 по умолчанию
+		return "HTTP/1.1";
+	}
+	/**
+	 * @brief Функция дописывания текста тела сообщения к выводу отладки
+	 *
+	 * @param text   накапливаемый текст вывода
+	 * @param buffer буфер тела сообщения
+	 * @param size   размер буфера тела сообщения
+	 *
+	 */
+	static __AWH_INLINE__ void __awh_debug_body__(string & text, const void * buffer, const size_t size) noexcept {
+		// Дописываем сведения о размере тела сообщения
+		text.append("\r\n<body ").append(fmk::itoa <uint64_t> (static_cast <uint64_t> (size), 10)).append(" bytes>\r\n");
+		// Пустое тело не выводим
+		if((buffer == nullptr) || (size == 0))
+			// Выходим из функции
+			return;
+		// Признак возможности вывода тела как обычного текста
+		bool printable = (size <= 4096);
+		/**
+		 * Проверяем символы тела на печатаемость
+		 */
+		if(printable){
+			// Буфер тела как строка
+			const char * data = static_cast <const char *> (buffer);
+			/**
+			 * Перебираем октеты тела сообщения
+			 */
+			for(size_t i = 0; i < size; i++){
+				// Очередной символ тела сообщения
+				const uint8_t symbol = static_cast <uint8_t> (data[i]);
+				// Непечатаемые символы запрещают прямой вывод тела
+				if((symbol < 0x20) && (symbol != '\r') && (symbol != '\n') && (symbol != '\t')){
+					// Запрещаем прямой вывод тела
+					printable = false;
+					// Прерываем проверку
+					break;
+				}
+			}
+		}
+		// Выводим тело сообщения либо пометку об его опущении
+		if(printable)
+			// Дописываем тело сообщения
+			text.append(static_cast <const char *> (buffer), size);
+		// Непечатаемое либо крупное тело опускаем
+		else text.append((size > 4096) ? "... (body preview omitted)\r\n" : "... (binary body omitted)\r\n");
+	}
 };
 
 /**
@@ -1324,6 +1392,13 @@ bool awh::server::Web::Front::data(const uint64_t sid, const void * buffer, cons
 		if(current->rejected)
 			// Выводим успешный результат обработки
 			return true;
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Выводим тело запроса в стандартный поток вывода
+			this->debugRequestBody(buffer, size);
+		#endif
 		// Буфер принятых данных тела
 		const uint8_t * bytes = static_cast <const uint8_t *> (buffer);
 		// Если включено потоковое декодирование тела - передаём октеты потоковым декодерам
@@ -1411,6 +1486,13 @@ bool awh::server::Web::Front::provider(const uint64_t sid, const proto::http::pr
 		if(provider == nullptr){
 			// Помечаем получение трейлеров запроса
 			current->trailersDone = true;
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Выводим трейлеры запроса в стандартный поток вывода
+				this->debugHeaders("REQUEST TRAILERS", current->trailers);
+			#endif
 			// Если коллбэк трейлеров установлен
 			if(this->_server._callback.is("trailers"))
 				// Уведомляем потребителя о полученных трейлерах запроса
@@ -1434,6 +1516,13 @@ bool awh::server::Web::Front::provider(const uint64_t sid, const proto::http::pr
 		string challenge = "";
 		// Подготавливаем разобранный адрес запроса
 		this->parseURI(* current);
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Выводим запрос в стандартный поток вывода
+			this->debugRequest(* current);
+		#endif
 		// Если авторизация запроса не пройдена - отвечаем вызовом авторизации
 		if(!this->authorize(* current, challenge)){
 			// Помечаем запрос отклонённым по авторизации
@@ -1603,9 +1692,136 @@ bool awh::server::Web::Front::header(const uint64_t sid, const string_view name,
  */
 void awh::server::Web::Front::debug(const string & banner, const string & text) noexcept {
 	// Выводим заголовок сообщения в стандартный поток вывода
-	std::cout << "\x1B[33m\x1B[1m" << banner << "\x1B[0m" << std::endl;
+	std::cout << "\x1B[33m\x1B[1m^^^^^^^^^ " << banner << " ^^^^^^^^^\x1B[0m" << std::endl;
 	// Выводим текст сообщения в стандартный поток вывода
 	std::cout << text << std::endl << std::flush;
+}
+/**
+ * @brief Метод вывода запроса в стандартный поток вывода
+ *
+ * @param state состояние запроса
+ *
+ */
+void awh::server::Web::Front::debugRequest(const state_t & state) noexcept {
+	// Без провайдера запроса вывод не строится
+	if(state.request == nullptr)
+		// Выходим из метода
+		return;
+	// Текст запроса для вывода
+	string text = "";
+	// Абсолютный адрес запроса
+	string url = state.uri.print(uri_t::item_t::URI);
+	// Если абсолютный адрес не собран - выводим цель запроса
+	if(url.empty())
+		// Заменяем адрес целью провайдера
+		url = state.request->uri;
+	// Метод запроса
+	const string method = string(proto::http::methodName(state.request.get()));
+	// Формируем стартовую строку запроса
+	text.append(method).append(1, ' ').append(url).append(1, ' ').append(::__awh_http_version__(state.request->version)).append("\r\n");
+	/**
+	 * Перебираем заголовки запроса
+	 */
+	for(const auto & header : state.requestHeaders)
+		// Дописываем строку заголовка запроса
+		text.append(header.name).append(": ").append(header.value).append("\r\n");
+	// Выводим запрос в стандартный поток вывода
+	this->debug("REQUEST", text);
+}
+/**
+ * @brief Метод вывода ответа в стандартный поток вывода
+ *
+ * @param headers заголовки ответа с провайдером
+ *
+ */
+void awh::server::Web::Front::debugResponse(const proto::http::headers_t & headers) noexcept {
+	// Провайдер ответа сервера
+	const proto::http::provider_t * provider = headers.provider();
+	// Без провайдера ответа вывод не строится
+	if((provider == nullptr) || (provider->direct != proto::http::direct_t::RESPONSE))
+		// Выходим из метода
+		return;
+	// Провайдер ответа как ответ сервера
+	const auto * response = static_cast <const proto::http::response_t *> (provider);
+	// Сообщение ответа сервера
+	string message = response->message;
+	// Если сообщение не задано - берём стандартное по коду ответа
+	if(message.empty())
+		// Подставляем стандартное сообщение ответа
+		message = string(proto::http::statusMessage(response->code));
+	// Текст ответа для вывода
+	string text = "";
+	// Формируем строку состояния ответа
+	text.append(::__awh_http_version__(response->version)).append(1, ' ').append(fmk::itoa <uint16_t> (response->code, 10)).append(1, ' ').append(message).append("\r\n");
+	/**
+	 * Перебираем заголовки ответа
+	 */
+	for(const auto & header : headers)
+		// Дописываем строку заголовка ответа
+		text.append(header.name).append(": ").append(header.value).append("\r\n");
+	// Выводим ответ в стандартный поток вывода
+	this->debug("RESPONSE", text);
+}
+/**
+ * @brief Метод вывода тела запроса в стандартный поток вывода
+ *
+ * @param buffer буфер тела запроса
+ * @param size   размер буфера тела запроса
+ *
+ */
+void awh::server::Web::Front::debugRequestBody(const void * buffer, const size_t size) noexcept {
+	// Пустое тело запроса не выводим
+	if((buffer == nullptr) || (size == 0))
+		// Выходим из метода
+		return;
+	// Текст тела запроса для вывода
+	string text = "";
+	// Дописываем тело запроса
+	::__awh_debug_body__(text, buffer, size);
+	// Выводим тело запроса в стандартный поток вывода
+	this->debug("REQUEST BODY", text);
+}
+/**
+ * @brief Метод вывода тела ответа в стандартный поток вывода
+ *
+ * @param buffer буфер тела ответа
+ * @param size   размер буфера тела ответа
+ *
+ */
+void awh::server::Web::Front::debugResponseBody(const void * buffer, const size_t size) noexcept {
+	// Пустое тело ответа не выводим
+	if((buffer == nullptr) || (size == 0))
+		// Выходим из метода
+		return;
+	// Текст тела ответа для вывода
+	string text = "";
+	// Дописываем тело ответа
+	::__awh_debug_body__(text, buffer, size);
+	// Выводим тело ответа в стандартный поток вывода
+	this->debug("RESPONSE BODY", text);
+}
+/**
+ * @brief Метод вывода блока заголовков в стандартный поток вывода
+ *
+ * @param banner  заголовок блока
+ * @param headers заголовки для вывода
+ *
+ */
+void awh::server::Web::Front::debugHeaders(const string & banner, const proto::http::headers_t & headers) noexcept {
+	// Пустой блок заголовков не выводим
+	if(headers.empty())
+		// Выходим из метода
+		return;
+	// Текст блока заголовков для вывода
+	string text = "";
+	/**
+	 * Перебираем заголовки блока
+	 */
+	for(const auto & header : headers)
+		// Дописываем строку заголовка
+		text.append(header.name).append(": ").append(header.value).append("\r\n");
+	// Выводим блок заголовков в стандартный поток вывода
+	this->debug(banner, text);
 }
 /**
  * @brief Метод сброса состояния парсера после завершения сообщения
@@ -1982,8 +2198,8 @@ bool awh::server::Web::Front::sendHeaders(const uint64_t sid, const proto::http:
 		 * Если включён режим отладки
 		 */
 		#if defined(DEBUG_MODE)
-			// Выводим заголовки ответа в стандартный поток вывода
-			this->debug("RESPONSE", prepared.print());
+			// Выводим ответ в стандартный поток вывода
+			this->debugResponse(prepared);
 		#endif
 		// Отправляем заголовки ответа
 		if(!this->sendHeadersImpl(sid, prepared, endStream)){
@@ -2095,8 +2311,8 @@ bool awh::server::Web::Front::send(const uint64_t sid, const proto::http::header
 		 * Если включён режим отладки
 		 */
 		#if defined(DEBUG_MODE)
-			// Выводим заголовки ответа в стандартный поток вывода
-			this->debug("RESPONSE", prepared.print());
+			// Выводим ответ в стандартный поток вывода
+			this->debugResponse(prepared);
 		#endif
 		// Отправляем заголовки ответа
 		if(!this->sendHeadersImpl(sid, prepared, (length == 0))){

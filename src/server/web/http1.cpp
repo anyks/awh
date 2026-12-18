@@ -108,6 +108,13 @@ bool awh::server::Web::Http1::sendTrailersImpl([[maybe_unused]] const uint64_t s
 	 * Выполняем перехват ошибок
 	 */
 	try {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Выводим трейлеры ответа в стандартный поток вывода
+			this->debugHeaders("RESPONSE TRAILERS", trailers);
+		#endif
 		// Отправляем трейлеры ответа с завершением сообщения
 		this->_response.sendHeaders(trailers, true);
 		// Выводим успешный результат отправки
@@ -187,6 +194,13 @@ size_t awh::server::Web::Http1::sendDataImpl([[maybe_unused]] const uint64_t sid
 	 * Выполняем перехват ошибок
 	 */
 	try {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Выводим тело ответа в стандартный поток вывода
+			this->debugResponseBody(buffer, size);
+		#endif
 		// Отправляем фрагмент тела ответа парсером HTTP/1.1
 		return this->_response.sendData(buffer, size, endStream);
 	/**
