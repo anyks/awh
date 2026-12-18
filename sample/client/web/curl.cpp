@@ -16,6 +16,12 @@
  *        методов запроса, авторизации, перенаправлений, трейлеров, сжатия,
  *        переключения HTTP/2 и HTTP/1.1 и вытягивающей отправки данных
  *
+ * @code{.sh}
+ * #!/usr/bin/env bash
+ *
+ * samples/client/client-web-curl --compressed --http2 --max-redirs=15 -L https://apple.com/ru/mac
+ * @endcode
+ *
  * @copyright Copyright © 2026
  *
  */
@@ -202,6 +208,70 @@ static bool parseReal(const string & text, double & value) noexcept {
 	return (parsed && (parsed.ptr == (text.data() + text.size())));
 }
 /**
+ * @brief Функция вывода многострочного блока с префиксом
+ *
+ * @param out    поток вывода
+ * @param prefix префикс каждой строки блока
+ * @param text   текст блока
+ *
+ */
+static void printBlock(ostream & out, const char * prefix, const string & text) noexcept {
+	// Начало очередной строки блока
+	size_t begin = 0;
+	/**
+	 * Перебираем строки текста блока
+	 */
+	while(begin < text.size()){
+		// Позиция конца очередной строки
+		const size_t end = text.find('\n', begin);
+		// Длина очередной строки без перевода строки
+		const size_t length = ((end == string::npos) ? (text.size() - begin) : (end - begin));
+		// Выводим префикс строки блока
+		out << prefix;
+		// Выводим строку без завершающего возврата каретки
+		if((length > 0) && (text.at(begin + (length - 1)) == '\r'))
+			// Выводим строку без возврата каретки
+			out.write((text.data() + begin), static_cast <streamsize> (length - 1));
+		// Выводим строку целиком
+		else out.write((text.data() + begin), static_cast <streamsize> (length));
+		// Завершаем строку блока
+		out << '\n';
+		// Если достигнут конец текста — выходим
+		if(end == string::npos)
+			// Выходим из перебора строк
+			break;
+		// Переходим к следующей строке
+		begin = (end + 1);
+	}
+}
+/**
+ * @brief Функция вывода текстового тела сообщения в стандартный поток ошибок
+ *
+ * @param out  поток вывода
+ * @param prefix префикс строк тела
+ * @param body тело сообщения
+ *
+ */
+static void printBodyPreview(ostream & out, const char * prefix, const string & body) noexcept {
+	// Крупные и пустые тела не выводим построчно
+	if(body.empty() || (body.size() > 1024))
+		// Выходим из функции
+		return;
+	/**
+	 * Проверяем тело на наличие непечатаемых октетов
+	 */
+	for(const char symbol : body){
+		// Код очередного октета тела
+		const uint8_t code = static_cast <uint8_t> (symbol);
+		// Непечатаемые октеты запрещают построчный вывод
+		if((code < 0x20) && (code != '\r') && (code != '\n') && (code != '\t'))
+			// Выходим из функции
+			return;
+	}
+	// Выводим тело сообщения с префиксом строк
+	printBlock(out, prefix, body);
+}
+/**
  * @brief Точка входа семпла-аналога curl
  *
  * @param argc число аргументов командной строки
@@ -222,8 +292,22 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 	settings.strict = true;
 	// Применяем настройки сбора параметров запуска
 	parser.settings(settings);
+	// Тело запроса
+	addOption(parser, "data", 'd', args::Schema::value_t::REQUIRED, "request body; @FILE reads file", true);
+	// Явное добавление кодека сжатия
+	addOption(parser, "compressor", 0, args::Schema::value_t::REQUIRED, "add response content coding", true);
+	// Тело запроса без разворачивания файла
+	addOption(parser, "data-raw", 0, args::Schema::value_t::REQUIRED, "request body; @FILE reads file", true);
+	// Заголовок запроса
+	addOption(parser, "header", 'H', args::Schema::value_t::REQUIRED, "request header \"Name: value\"", true);
+	// Трейлер запроса
+	addOption(parser, "trailer", 0, args::Schema::value_t::REQUIRED, "request trailer \"Name: value\"", true);
+	// Текстовое тело запроса
+	addOption(parser, "data-ascii", 0, args::Schema::value_t::REQUIRED, "request body; @FILE reads file", true);
+	// Двоичное тело запроса
+	addOption(parser, "data-binary", 0, args::Schema::value_t::REQUIRED, "raw request body; @FILE reads file", true);
 	// Принудительная версия HTTP/2
-	addOption(parser, "http2", 0, args::Schema::value_t::NONE, "force HTTP/2");
+	addOption(parser, "http2", 0, args::Schema::value_t::NONE, "use HTTP/2 with HTTP/1.1 fallback (TLS)");
 	// Принудительная версия HTTP/3
 	addOption(parser, "http3", 0, args::Schema::value_t::NONE, "force HTTP/3");
 	// Справка по запуску
@@ -292,22 +376,8 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 	addOption(parser, "compressed", 0, args::Schema::value_t::NONE, "accept and decode gzip, deflate, br, zstd");
 	// Сторожевой таймаут
 	addOption(parser, "max-time", 0, args::Schema::value_t::REQUIRED, "watchdog timeout in seconds (default 15)");
-	// Тело запроса
-	addOption(parser, "data", 'd', args::Schema::value_t::REQUIRED, "request body; @FILE reads file", true);
-	// Явное добавление кодека сжатия
-	addOption(parser, "compressor", 0, args::Schema::value_t::REQUIRED, "add response content coding", true);
-	// Тело запроса без разворачивания файла
-	addOption(parser, "data-raw", 0, args::Schema::value_t::REQUIRED, "request body; @FILE reads file", true);
-	// Заголовок запроса
-	addOption(parser, "header", 'H', args::Schema::value_t::REQUIRED, "request header \"Name: value\"", true);
-	// Трейлер запроса
-	addOption(parser, "trailer", 0, args::Schema::value_t::REQUIRED, "request trailer \"Name: value\"", true);
-	// Текстовое тело запроса
-	addOption(parser, "data-ascii", 0, args::Schema::value_t::REQUIRED, "request body; @FILE reads file", true);
 	// Подмена адреса подключения
 	addOption(parser, "resolve", 0, args::Schema::value_t::REQUIRED, "connect HOST to ADDR keeping Host/SNI (HOST:ADDR)");
-	// Двоичное тело запроса
-	addOption(parser, "data-binary", 0, args::Schema::value_t::REQUIRED, "raw request body; @FILE reads file", true);
 	// Алгоритм хэширования авторизации
 	addOption(parser, "auth-hash", 0, args::Schema::value_t::REQUIRED, "auth hash: MD5, SHA1, SHA224, SHA256, SHA384, SHA512");
 	// Разбираем набор аргументов запуска через модуль args
@@ -652,34 +722,63 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 		 * Перебираем шаги цепочки запросов
 		 */
 		for(const hop_t & hop : result.hops){
-			// Выводим запрос
-			cerr << "> " << hop.method << " " << hop.url << endl;
-			// Если протокол согласован
-			if(!hop.protocol.empty())
-				// Выводим версию HTTP и ALPN
-				cerr << "  protocol=" << hop.protocol << ((hop.alpn.empty() ? "" : (" alpn=" + hop.alpn))) << endl;
-			// Выводим код ответа
-			cerr << "< " << hop.code << " " << hop.reason << endl;
+			// Выводим адрес, метод и протокол шага
+			cerr << "* Request: " << hop.method << " " << hop.url << " (" << hop.protocol;
+			// Дописываем согласованный протокол ALPN
+			if(!hop.alpn.empty())
+				// Дописываем имя протокола ALPN
+				cerr << ", alpn=" << hop.alpn;
+			// Завершаем строку параметров запроса
+			cerr << ")" << endl;
+			// Выводим стартовую строку и заголовки запроса
+			if(!hop.requestHead.empty())
+				// Выводим блок запроса с префиксом
+				printBlock(cerr, "> ", hop.requestHead);
+			// Выводим трейлеры запроса
+			if(!hop.requestTrailers.empty()){
+				// Выводим заголовок трейлеров запроса
+				cerr << "> trailers:" << endl;
+				// Выводим строки трейлеров запроса
+				printBlock(cerr, ">   ", hop.requestTrailers);
+			}
+			// Выводим тело запроса при его наличии
+			if(!hop.requestBody.empty()){
+				// Выводим размер тела запроса
+				cerr << "> <body " << fmk::itoa <uint64_t> (static_cast <uint64_t> (hop.requestBody.size()), 10) << " bytes>" << endl;
+				// Выводим содержимое тела запроса
+				printBodyPreview(cerr, "> ", hop.requestBody);
+			}
+			// Выводим строку состояния ответа
+			if(hop.code > 0)
+				// Выводим версию протокола, код и сообщение ответа
+				cerr << "< " << hop.protocol << " " << hop.code << " " << hop.reason << endl;
 			/**
 			 * Выводим заголовки ответа
 			 */
 			for(const auto & header : hop.headers)
 				// Выводим строку заголовка ответа
-				cerr << "  " << header.name << ": " << header.value << endl;
+				cerr << "< " << header.name << ": " << header.value << endl;
 			/**
 			 * Выводим трейлеры ответа
 			 */
 			for(const auto & trailer : hop.trailers)
 				// Выводим строку трейлера ответа
-				cerr << "  trailer " << trailer.name << ": " << trailer.value << endl;
+				cerr << "< trailer " << trailer.name << ": " << trailer.value << endl;
+			// Выводим размер и содержимое тела ответа
+			if(hop.code > 0){
+				// Выводим размер тела ответа
+				cerr << "< <body " << fmk::itoa <uint64_t> (static_cast <uint64_t> (hop.body.size()), 10) << " bytes>" << endl;
+				// Выводим содержимое тела ответа
+				printBodyPreview(cerr, "< ", hop.body);
+			}
 			// Если PING отправлялся — выводим его итог
 			if(hop.pingSent)
 				// Выводим результат проверки PING/PONG
-				cerr << "  ping=" << (hop.pongSeen ? "PONG" : "sent") << endl;
+				cerr << "* ping=" << (hop.pongSeen ? "PONG" : "sent") << endl;
 			// Если шаг завершился отказом — выводим причину
 			if(!hop.ok)
 				// Выводим причину отказа шага
-				cerr << "  error: " << hop.error << endl;
+				cerr << "* error: " << hop.error << endl;
 		}
 	}
 	// Если запрос не выполнен — выводим ошибку и выходим с отказом

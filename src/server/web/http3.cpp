@@ -265,7 +265,7 @@ bool awh::server::Web::Http3::sourceImpl(state_t & state) noexcept {
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в лог
-				log::debug("Response body source is not available for HTTP/3 stream ID=%llu", __PRETTY_FUNCTION__, {state.sid}, log::flag_t::WARNING, static_cast <unsigned long long> (rid));
+				log::debug("Response body source is not available for HTTP/3 stream ID=%llu", __PRETTY_FUNCTION__, {rid}, log::flag_t::WARNING, static_cast <unsigned long long> (rid));
 			/**
 			 * Если режим отладки не включён
 			 */
@@ -665,7 +665,7 @@ awh::server::Web::Http3::Http3(web_t & server, const event::id_t eid) noexcept :
  front_t(server, eid), _draining(false), _uni(3),
  _parser(proto::http::direct_t::REQUEST) {
 	// Подписываем парсер на открытие однонаправленных служебных потоков QUIC
-	this->_parser.on(proto::http::parser_http3_t::open_callback_t([this]() noexcept -> int64_t {
+	this->_parser.on(proto::http::parser_http3_t::open_callback_t([this, eid]() noexcept -> int64_t {
 		// Открываем однонаправленный поток приложения
 		const uint64_t sid = this->openStream(true);
 		// Если поток открыть не удалось — сообщаем парсеру о повторе позже
@@ -727,7 +727,7 @@ awh::server::Web::Http3::Http3(web_t & server, const event::id_t eid) noexcept :
 		return this->header(sid, name, value, part);
 	}));
 	// Подписываем парсер на закрытие потока
-	this->_parser.on(proto::http::parser_http3_t::close_callback_t([](const uint64_t sid, const awh::proto::http::parser_http3_t::error_t error) noexcept {
+	this->_parser.on(proto::http::parser_http3_t::close_callback_t([eid](const uint64_t sid, const awh::proto::http::parser_http3_t::error_t error) noexcept {
 		// Если поток закрыт с ошибкой - сообщаем об ошибке
 		if(error != awh::proto::http::parser_http3_t::error_t::H3_NO_ERROR){
 			/**

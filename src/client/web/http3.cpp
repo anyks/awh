@@ -364,7 +364,7 @@ bool awh::client::Web::Http3::sourceImpl(state_t & state) noexcept {
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в лог
-				log::debug("Request body source is not available for HTTP/3 stream ID=%llu", __PRETTY_FUNCTION__, {state.rid}, log::flag_t::WARNING, static_cast <unsigned long long> (sid));
+				log::debug("Request body source is not available for HTTP/3 stream ID=%llu", __PRETTY_FUNCTION__, {sid}, log::flag_t::WARNING, static_cast <unsigned long long> (sid));
 			/**
 			 * Если режим отладки не включён
 			 */
@@ -450,8 +450,8 @@ bool awh::client::Web::Http3::sendHeadersImpl(state_t & state, const bool endStr
 		 * Если включён режим отладки
 		 */
 		#if defined(DEBUG_MODE)
-			// Выводим заголовки запроса в стандартный поток вывода
-			this->debug("REQUEST", state.requestHeaders.print());
+			// Выводим запрос в стандартный поток вывода
+			this->debugRequest(state);
 		#endif
 		// Отправляем заголовки запроса потоком HTTP/3
 		this->_parser->sendHeaders(state.stream, state.requestHeaders, endStream, scheme);
@@ -493,6 +493,13 @@ bool awh::client::Web::Http3::sendTrailersImpl(state_t & state, const proto::htt
 	 * Выполняем перехват ошибок
 	 */
 	try {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Выводим трейлеры запроса в стандартный поток вывода
+			this->debugHeaders("REQUEST TRAILERS", trailers);
+		#endif
 		// Отправляем трейлеры запроса с завершением потока
 		this->_parser->sendHeaders(state.stream, trailers, true);
 		// Досылаем октеты потока
@@ -535,6 +542,13 @@ size_t awh::client::Web::Http3::sendDataImpl(state_t & state, const void * buffe
 	 * Выполняем перехват ошибок
 	 */
 	try {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Выводим тело запроса в стандартный поток вывода
+			this->debugRequestBody(buffer, size);
+		#endif
 		// Отправляем фрагмент тела запроса потоком HTTP/3
 		const size_t accepted = this->_parser->sendData(state.stream, buffer, size, endStream);
 		// Досылаем октеты потока

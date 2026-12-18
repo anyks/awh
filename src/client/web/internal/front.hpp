@@ -269,6 +269,44 @@ namespace awh {
 				static void debug(const string & banner, const string & text) noexcept;
 			protected:
 				/**
+				 * @brief Метод вывода запроса в стандартный поток вывода
+				 *
+				 * @param state состояние запроса
+				 *
+				 */
+				void debugRequest(const state_t & state) noexcept;
+				/**
+				 * @brief Метод вывода ответа в стандартный поток вывода
+				 *
+				 * @param state состояние запроса
+				 *
+				 */
+				void debugResponse(const state_t & state) noexcept;
+				/**
+				 * @brief Метод вывода тела ответа в стандартный поток вывода
+				 *
+				 * @param state состояние запроса
+				 *
+				 */
+				void debugResponseBody(const state_t & state) noexcept;
+				/**
+				 * @brief Метод вывода тела запроса в стандартный поток вывода
+				 *
+				 * @param buffer буфер тела запроса
+				 * @param size   размер буфера тела запроса
+				 *
+				 */
+				void debugRequestBody(const void * buffer, const size_t size) noexcept;
+				/**
+				 * @brief Метод вывода блока заголовков в стандартный поток вывода
+				 *
+				 * @param banner  заголовок блока
+				 * @param headers заголовки для вывода
+				 *
+				 */
+				void debugHeaders(const string & banner, const proto::http::headers_t & headers) noexcept;
+			protected:
+				/**
 				 * @brief Метод подготовки заголовков запроса к отправке
 				 *
 				 * @param state состояние запроса

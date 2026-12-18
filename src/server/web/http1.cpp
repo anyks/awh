@@ -61,7 +61,7 @@ bool awh::server::Web::Http1::sourceImpl(state_t & state) noexcept {
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в лог
-				log::debug("Response body source is not available for stream ID=%llu", __PRETTY_FUNCTION__, {state.sid}, log::flag_t::WARNING, static_cast <unsigned long long> (sid));
+				log::debug("Response body source is not available for stream ID=%llu", __PRETTY_FUNCTION__, {sid}, log::flag_t::WARNING, static_cast <unsigned long long> (sid));
 			/**
 			 * Если режим отладки не включён
 			 */

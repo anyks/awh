@@ -218,6 +218,12 @@ namespace webclient {
 		string method;
 		// Версия HTTP в обмене
 		string protocol;
+		// Стартовая строка и заголовки запроса
+		string requestHead;
+		// Тело запроса
+		string requestBody;
+		// Трейлеры запроса
+		string requestTrailers;
 		// Заголовки ответа
 		proto::http::headers_t headers;
 		// Трейлеры ответа
@@ -229,7 +235,8 @@ namespace webclient {
 		explicit Hop() noexcept :
 		 ok(false), pingSent(false), pongSeen(false), timedOut(false),
 		 errorSeen(false), hasHeaders(false), hasTrailers(false), code(0),
-		 url{""}, alpn{""}, body{""}, error{""}, reason{""}, method{""}, protocol{""} {}
+		 url{""}, alpn{""}, body{""}, error{""}, reason{""}, method{""},
+		 protocol{""}, requestHead{""}, requestBody{""}, requestTrailers{""} {}
 	} hop_t;
 	/**
 	 * @brief Итоги выполнения цепочки запросов
@@ -677,13 +684,21 @@ namespace webclient {
 				 * Выполняем перехват ошибок
 				 */
 				try {
+					// Адрес запроса в абсолютной форме для корректного разбора IPv6
+					uri_t uri;
+					// Разбираем адрес запроса
+					uri.parse(this->_opt.url);
+					// Признак защищённого TLS-соединения
+					const bool tls = (uri.type() == uri_t::type_t::HTTPS);
 					// Явно заданная версия HTTP
 					const proto::http::version_t explicitVersion = httpVersion(this->_opt.version);
+					// Версия HTTP/2 на TLS согласуется по ALPN с откатом на HTTP/1.1
+					const bool negotiated = ((this->_opt.version == version_t::AUTO) || ((this->_opt.version == version_t::HTTP2) && tls));
 					// Определяем версию HTTP обмена
 					const proto::http::version_t version = (
-						(explicitVersion != proto::http::version_t::NONE) ?
-						explicitVersion :
-						selectedVersion(this->_ctl)
+						negotiated ?
+						selectedVersion(this->_ctl) :
+						explicitVersion
 					);
 					// Сохраняем версию HTTP в итоги обмена
 					this->_hop.protocol = versionName(version);
@@ -691,10 +706,6 @@ namespace webclient {
 					this->_hop.alpn = selectedAlpn(this->_ctl);
 					// Метод запроса в распознанном виде
 					const proto::http::method_t method = methodFromName(this->_opt.method);
-					// Адрес запроса в абсолютной форме для корректного разбора IPv6
-					uri_t uri;
-					// Разбираем адрес запроса
-					uri.parse(this->_opt.url);
 					// Абсолютный адрес запроса передаём провайдеру целиком
 					const string target = this->_opt.url;
 					// Провайдер запроса с фактической версией HTTP
@@ -759,6 +770,26 @@ namespace webclient {
 					const bool hasBody = !this->_wireBody.empty();
 					// Признак наличия трейлеров запроса
 					const bool hasTrailers = !this->_opt.trailers.empty();
+					// Протокол HTTP для печати заголовков запроса
+					const proto::http::proto_t requestProto = (
+						(version == proto::http::version_t::HTTP2) ?
+						proto::http::proto_t::HTTP2 :
+						((version == proto::http::version_t::HTTP3) ? proto::http::proto_t::HTTP3 : proto::http::proto_t::HTTP1)
+					);
+					// Сохраняем стартовую строку и заголовки запроса для подробного вывода
+					this->_hop.requestHead = headers.print(requestProto);
+					// Убираем завершающие переводы строк из блока заголовков запроса
+					fmk::transform(this->_hop.requestHead, fmk::transform_t::TRIM);
+					// Сохраняем тело запроса для подробного вывода
+					this->_hop.requestBody = this->_wireBody;
+					/**
+					 * Сохраняем трейлеры запроса для подробного вывода
+					 */
+					for(const auto & item : this->_opt.trailers)
+						// Дописываем строку трейлера запроса
+						this->_hop.requestTrailers.append(item.first).append(": ").append(item.second).append("\r\n");
+					// Убираем завершающие переводы строк из блока трейлеров запроса
+					fmk::transform(this->_hop.requestTrailers, fmk::transform_t::TRIM);
 					// Отправка PING запрошена
 					if(this->_opt.pingToken > 0)
 						// Отправляем PING соединения
@@ -1081,8 +1112,8 @@ namespace webclient {
 					vector <tls::coder::alpn_t> alpn;
 					// Явно заданная версия HTTP/2
 					if(options.version == version_t::HTTP2)
-						// Устанавливаем ALPN HTTP/2
-						alpn = {tls::coder::alpn_t{0, "h2"}};
+						// Согласуем HTTP/2 с откатом на HTTP/1.1
+						alpn = {tls::coder::alpn_t{0, "h2"}, tls::coder::alpn_t{1, "http/1.1"}};
 					// Явно заданная версия HTTP/3
 					else if(options.version == version_t::HTTP3)
 						// Устанавливаем ALPN HTTP/3
@@ -1164,8 +1195,14 @@ namespace webclient {
 				this->_client->setTarget(target);
 				// Устанавливаем порт цели подключения
 				this->_client->setTargetPort(port);
+				// Версия HTTP фасада
+				proto::http::version_t clientVersion = httpVersion(options.version);
+				// На TLS версия HTTP/2 согласуется по ALPN с откатом на HTTP/1.1
+				if((options.version == version_t::HTTP2) && tls)
+					// Позволяем фасаду выбрать фронт по согласованному ALPN
+					clientVersion = proto::http::version_t::NONE;
 				// Устанавливаем версию HTTP фасада
-				this->_client->version(httpVersion(options.version));
+				this->_client->version(clientVersion);
 				// Отключаем автоматические перенаправления фасада
 				this->_client->redirects(0);
 				// Устанавливаем схему HTTP-авторизации

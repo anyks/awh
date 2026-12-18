@@ -78,7 +78,7 @@ bool awh::client::Web::Http2::sourceImpl(state_t & state) noexcept {
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в лог
-				log::debug("Request body source is not available for request ID=%llu", __PRETTY_FUNCTION__, {state.rid}, log::flag_t::WARNING, static_cast <unsigned long long> (rid));
+				log::debug("Request body source is not available for request ID=%llu", __PRETTY_FUNCTION__, {rid}, log::flag_t::WARNING, static_cast <unsigned long long> (rid));
 			/**
 			 * Если режим отладки не включён
 			 */
@@ -164,8 +164,8 @@ bool awh::client::Web::Http2::sendHeadersImpl(state_t & state, const bool endStr
 		 * Если включён режим отладки
 		 */
 		#if defined(DEBUG_MODE)
-			// Выводим заголовки запроса в стандартный поток вывода
-			this->debug("REQUEST", state.requestHeaders.print());
+			// Выводим запрос в стандартный поток вывода
+			this->debugRequest(state);
 		#endif
 		// Отправляем заголовки запроса потоком HTTP/2
 		this->_parser.sendHeaders(static_cast <uint32_t> (state.stream), state.requestHeaders, endStream, scheme);
@@ -205,6 +205,13 @@ bool awh::client::Web::Http2::sendTrailersImpl(state_t & state, const proto::htt
 	 * Выполняем перехват ошибок
 	 */
 	try {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Выводим трейлеры запроса в стандартный поток вывода
+			this->debugHeaders("REQUEST TRAILERS", trailers);
+		#endif
 		// Отправляем трейлеры запроса с завершением потока
 		this->_parser.sendHeaders(static_cast <uint32_t> (state.stream), trailers, true);
 		// Выводим успешный результат отправки
@@ -245,6 +252,13 @@ size_t awh::client::Web::Http2::sendDataImpl(state_t & state, const void * buffe
 	 * Выполняем перехват ошибок
 	 */
 	try {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Выводим тело запроса в стандартный поток вывода
+			this->debugRequestBody(buffer, size);
+		#endif
 		// Отправляем фрагмент тела запроса потоком HTTP/2
 		return this->_parser.sendData(static_cast <uint32_t> (state.stream), buffer, size, endStream);
 	/**

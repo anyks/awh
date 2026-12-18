@@ -76,7 +76,7 @@ bool awh::client::Web::Http1::sourceImpl(state_t & state) noexcept {
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в лог
-				log::debug("Request body source is not available for request ID=%llu", __PRETTY_FUNCTION__, {state.rid}, log::flag_t::WARNING, static_cast <unsigned long long> (rid));
+				log::debug("Request body source is not available for request ID=%llu", __PRETTY_FUNCTION__, {rid}, log::flag_t::WARNING, static_cast <unsigned long long> (rid));
 			/**
 			 * Если режим отладки не включён
 			 */
@@ -139,8 +139,8 @@ bool awh::client::Web::Http1::sendHeadersImpl(state_t & state, const bool endStr
 		 * Если включён режим отладки
 		 */
 		#if defined(DEBUG_MODE)
-			// Выводим заголовки запроса в стандартный поток вывода
-			this->debug("REQUEST", state.requestHeaders.print());
+			// Выводим запрос в стандартный поток вывода
+			this->debugRequest(state);
 		#endif
 		// Отправляем заголовки запроса парсером HTTP/1.1
 		this->_request.sendHeaders(state.requestHeaders, endStream);
@@ -182,6 +182,13 @@ bool awh::client::Web::Http1::sendTrailersImpl(state_t & state, const proto::htt
 	try {
 		// Запоминаем идентификатор активного запроса соединения
 		this->_active = state.rid;
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Выводим трейлеры запроса в стандартный поток вывода
+			this->debugHeaders("REQUEST TRAILERS", trailers);
+		#endif
 		// Отправляем трейлеры запроса с завершением сообщения
 		this->_request.sendHeaders(trailers, true);
 		// Выводим успешный результат отправки
@@ -224,6 +231,13 @@ size_t awh::client::Web::Http1::sendDataImpl(state_t & state, const void * buffe
 	try {
 		// Запоминаем идентификатор активного запроса соединения
 		this->_active = state.rid;
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Выводим тело запроса в стандартный поток вывода
+			this->debugRequestBody(buffer, size);
+		#endif
 		// Отправляем фрагмент тела запроса парсером HTTP/1.1
 		return this->_request.sendData(buffer, size, endStream);
 	/**
@@ -235,7 +249,7 @@ size_t awh::client::Web::Http1::sendDataImpl(state_t & state, const void * buffe
 		 */
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
-			log::debug("Failed to send request body of request ID=%llu: %s", __PRETTY_FUNCTION__, {state.rid, buffer, size, sendStream}, log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid), error.what());
+			log::debug("Failed to send request body of request ID=%llu: %s", __PRETTY_FUNCTION__, {state.rid, buffer, size, endStream}, log::flag_t::CRITICAL, static_cast <unsigned long long> (state.rid), error.what());
 		/**
 		 * Если режим отладки не включён
 		 */

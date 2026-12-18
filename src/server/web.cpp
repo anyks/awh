@@ -468,7 +468,7 @@ void awh::server::Web::closed(const event::id_t cid, const proto::quic::error_t 
 		 */
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
-			log::debug("HTTP server connection %u closed with error %llu", __PRETTY_FUNCTION__, {eid, static_cast <uint16_t> (error)}, log::flag_t::WARNING, static_cast <uint32_t> (cid), static_cast <unsigned long long> (error));
+			log::debug("HTTP server connection %u closed with error %llu", __PRETTY_FUNCTION__, {cid, static_cast <uint16_t> (error)}, log::flag_t::WARNING, static_cast <uint32_t> (cid), static_cast <unsigned long long> (error));
 		/**
 		 * Если режим отладки не включён
 		 */
