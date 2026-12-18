@@ -41,6 +41,65 @@
 using namespace std;
 
 /**
+ * @brief Вспомогательные функции клиентского фронта WebSocket
+ *
+ */
+namespace {
+	/**
+	 * @brief Функция проверки пригодности заголовка к отправке
+	 *
+	 * @param name  название заголовка
+	 * @param value значение заголовка
+	 * @return      результат проверки
+	 *
+	 */
+	static constexpr bool __awh_ws_header_valid__(const string_view name, const string_view value) noexcept {
+		// Название заголовка обязано быть непустым токеном
+		if(name.empty())
+			// Название пустое — заголовок непригоден
+			return false;
+		/**
+		 * Перебираем символы названия заголовка
+		 */
+		for(const char letter : name){
+			// Код проверяемого символа названия
+			const uint8_t code = static_cast <uint8_t> (letter);
+			// Признак латинской буквы или цифры в названии
+			const bool token = (
+				((code >= '0') && (code <= '9')) ||
+				((code >= 'A') && (code <= 'Z')) ||
+				((code >= 'a') && (code <= 'z'))
+			);
+			// Признак допустимого разделителя токена в названии
+			const bool symbol = (
+				(letter == '!') || (letter == '#') || (letter == '$') ||
+				(letter == '%') || (letter == '&') || (letter == '\'') ||
+				(letter == '*') || (letter == '+') || (letter == '-') ||
+				(letter == '.') || (letter == '^') || (letter == '_') ||
+				(letter == '`') || (letter == '|') || (letter == '~')
+			);
+			// Если символ не относится к токену — заголовок непригоден
+			if(!token && !symbol)
+				// Заголовок непригоден к отправке
+				return false;
+		}
+		/**
+		 * Перебираем символы значения заголовка
+		 */
+		for(const char letter : value){
+			// Код проверяемого символа значения
+			const uint8_t code = static_cast <uint8_t> (letter);
+			// Управляющие символы, включая CR и LF, недопустимы
+			if(((code < 0x20) && (code != '\t')) || (code == 0x7F))
+				// Заголовок непригоден к отправке
+				return false;
+		}
+		// Заголовок пригоден к отправке
+		return true;
+	}
+};
+
+/**
  * @brief Метод поиска состояния сессии
  *
  * @param sid идентификатор потока, ноль для единственной сессии соединения
@@ -490,6 +549,118 @@ void awh::client::Websocket::Front::flush([[maybe_unused]] const uint64_t sid, p
 	}
 	// Снимаем признак выполняемой досылки очереди
 	this->_flushing = false;
+}
+/**
+ * @brief Метод сборки заголовков запроса переключения протокола
+ *
+ * @param headers заголовки запроса с провайдером request_t
+ * @param peer    состояние сессии
+ *
+ */
+void awh::client::Websocket::Front::requestHeaders(proto::http::headers_t & headers, peer_t & peer) noexcept {
+	/**
+	 * Выполняем перехват ошибок
+	 */
+	try {
+		/**
+		 * Перебираем дополнительные заголовки запроса потребителя
+		 */
+		for(const auto & header : this->_client._headers){
+			// Псевдозаголовки задаются фасадом и в обычные заголовки не попадают
+			if(header.name.empty() || (header.name.front() == ':'))
+				// Переходим к следующему заголовку
+				continue;
+			// Служебные поля рукопожатия остаются под управлением фасада
+			const bool reserved = (
+				fmk::compare(header.name, "Host") ||
+				fmk::compare(header.name, "Upgrade") ||
+				fmk::compare(header.name, "Connection") ||
+				fmk::compare(header.name, "Sec-WebSocket-Key") ||
+				fmk::compare(header.name, "Sec-WebSocket-Version") ||
+				fmk::compare(header.name, "Sec-WebSocket-Protocol") ||
+				fmk::compare(header.name, "Sec-WebSocket-Extensions")
+			);
+			// Если заголовок служебный — не добавляем его
+			if(reserved)
+				// Переходим к следующему заголовку
+				continue;
+			// Проверяем пригодность дополнительного заголовка к отправке
+			if(!::__awh_ws_header_valid__(header.name, header.value)){
+				/**
+				 * Если включён режим отладки
+				 */
+				#if defined(DEBUG_MODE)
+					// Записываем предупреждение о пропущенном заголовке
+					log::debug("WebSocket header [%s] is invalid and skipped", __PRETTY_FUNCTION__, {}, log::flag_t::WARNING, header.name.c_str());
+				/**
+				 * Если режим отладки не включён
+				 */
+				#else
+					// Записываем предупреждение о пропущенном заголовке
+					log::print("WebSocket header [%s] is invalid and skipped", log::flag_t::WARNING, header.name.c_str());
+				#endif
+				// Переходим к следующему заголовку
+				continue;
+			}
+			// Добавляем дополнительный заголовок с сохранением одноимённых значений
+			headers.emplace(header.name, header.value, proto::http::headers_t::mode_t::APPEND);
+		}
+		// Устанавливаем заголовок источника запроса при его наличии
+		if(!this->_client._origin.empty())
+			// Заменяем значение заголовка источника запроса
+			headers.emplace("Origin", this->_client._origin, proto::http::headers_t::mode_t::REPLACE);
+		// Устанавливаем ключ запроса рукопожатия
+		headers.emplace("Sec-WebSocket-Key", peer.handshake.key, proto::http::headers_t::mode_t::REPLACE);
+		// Устанавливаем версию протокола WebSocket
+		headers.emplace("Sec-WebSocket-Version", fmk::itoa <uint16_t> (peer.handshake.version, 10), proto::http::headers_t::mode_t::REPLACE);
+		// Если подпротоколы предложены — устанавливаем их общий заголовок
+		if(!peer.handshake.subprotocols.empty()){
+			// Перечисление предложенных подпротоколов
+			string offered = "";
+			/**
+			 * Перечисляем предложенные подпротоколы через запятую
+			 */
+			for(size_t item = 0; item < peer.handshake.subprotocols.size(); item++){
+				// Разделяем подпротоколы запятой с пробелом
+				if(item > 0)
+					// Дописываем разделитель перечисления
+					offered.append(", ");
+				// Дописываем очередной предложенный подпротокол
+				offered.append(peer.handshake.subprotocols[item]);
+			}
+			// Заменяем заголовок предложенных подпротоколов
+			headers.emplace("Sec-WebSocket-Protocol", offered, proto::http::headers_t::mode_t::REPLACE);
+		}
+		// Если кодек готов к permessage-deflate — устанавливаем заголовок расширения
+		if(this->_client._permessage)
+			// Заменяем заголовок предложенного расширения permessage-deflate
+			headers.emplace("Sec-WebSocket-Extensions", peer.codec.offerDeflate(), proto::http::headers_t::mode_t::REPLACE);
+		/**
+		 * Перебираем заголовки авторизации для установки в запрос
+		 */
+		for(auto & header : this->credentials(peer))
+			// Заменяем очередной заголовок авторизации
+			headers.emplace(header.first, header.second, proto::http::headers_t::mode_t::REPLACE);
+		// Дополняем запрос стандартными заголовками при их отсутствии
+		static_cast <void> (headers.addDefaultHeaders());
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
 }
 /**
  * @brief Метод разбора кадров WebSocket из октетов потока

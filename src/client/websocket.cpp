@@ -1074,6 +1074,27 @@ void awh::client::Websocket::subprotocols(const vector <string> & subprotocols) 
 	this->_subprotocols = subprotocols;
 }
 /**
+ * @brief Метод установки дополнительного заголовка запроса переключения протокола
+ *
+ * @param name  название заголовка
+ * @param value значение заголовка
+ *
+ */
+void awh::client::Websocket::header(string_view name, string_view value) noexcept {
+	// Устанавливаем дополнительный заголовок запроса с заменой прежнего значения
+	this->_headers.emplace(name, value, proto::http::headers_t::mode_t::REPLACE);
+}
+/**
+ * @brief Метод установки дополнительных заголовков запроса переключения протокола
+ *
+ * @param headers дополнительные заголовки запроса
+ *
+ */
+void awh::client::Websocket::headers(const proto::http::headers_t & headers) noexcept {
+	// Запоминаем дополнительные заголовки запроса переключения протокола
+	this->_headers = headers;
+}
+/**
  * @brief Метод включения расширения permessage-deflate (RFC 7692)
  *
  * @param enabled признак включения расширения

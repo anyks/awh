@@ -343,6 +343,8 @@ typedef class Demo {
 			this->_client->setTargetPort(this->_port);
 			// Устанавливаем путь цели запроса переключения протокола
 			this->_client->path("/chat");
+			// Устанавливаем дополнительный заголовок запроса клиента
+			this->_client->header("X-Client-Demo", "AWH");
 			// Регистрируем коллбэк открытия сессии клиентским фасадом
 			this->_client->on <void (const uint64_t)> ("open", &Demo::clientOpen, this, _1);
 			// Регистрируем коллбэк отказа клиентского фасада

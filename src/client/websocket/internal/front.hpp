@@ -162,6 +162,14 @@ namespace awh {
 				 */
 				void flush(const uint64_t sid, peer_t & peer) noexcept;
 				/**
+				 * @brief Метод сборки заголовков запроса переключения протокола
+				 *
+				 * @param headers заголовки запроса с провайдером request_t
+				 * @param peer    состояние сессии
+				 *
+				 */
+				void requestHeaders(proto::http::headers_t & headers, peer_t & peer) noexcept;
+				/**
 				 * @brief Метод разбора кадров WebSocket из октетов потока
 				 *
 				 * @param sid  идентификатор потока
@@ -325,6 +333,14 @@ namespace awh {
 				 *
 				 */
 				bool upgrade(peer_t & peer) noexcept;
+				/**
+				 * @brief Метод отправки запроса переключения протокола
+				 *
+				 * @param peer состояние сессии
+				 * @return     результат отправки запроса
+				 *
+				 */
+				bool sendPeer(peer_t & peer) noexcept;
 			private:
 				/**
 				 * @brief Метод обработки провайдера ответа переключения протокола

@@ -90,8 +90,8 @@ void awh::server::Websocket::Http2::upgrade(const uint32_t sid, peer_t & peer) n
 			proto::http::headers_t headers(make_unique <proto::http::response_t> (proto::http::version_t::HTTP2, static_cast <uint16_t> (401), string(proto::http::statusMessage(401))));
 			// Устанавливаем заголовок вызова авторизации из сессии
 			headers.emplace("www-authenticate", peer.authorization.header());
-			// Дополняем ответ стандартными заголовками
-			headers.addDefaultHeaders();
+			// Собираем пользовательские и стандартные заголовки ответа
+			this->responseHeaders(headers, sid, peer);
 			/**
 			 * Если включён режим отладки
 			 */
@@ -139,8 +139,8 @@ void awh::server::Websocket::Http2::upgrade(const uint32_t sid, peer_t & peer) n
 				// Устанавливаем заголовок согласованного расширения permessage-deflate
 				headers.emplace("sec-websocket-extensions", agreed);
 			}
-			// Дополняем ответ стандартными заголовками
-			headers.addDefaultHeaders();
+			// Собираем пользовательские и стандартные заголовки ответа
+			this->responseHeaders(headers, sid, peer);
 			/**
 			 * Если включён режим отладки
 			 */
@@ -162,8 +162,8 @@ void awh::server::Websocket::Http2::upgrade(const uint32_t sid, peer_t & peer) n
 			const uint16_t code = (peer.forbidden ? 403 : 400);
 			// Собираем заголовки ответа отказа
 			proto::http::headers_t headers(make_unique <proto::http::response_t> (proto::http::version_t::HTTP2, code, string(proto::http::statusMessage(code))));
-			// Дополняем ответ стандартными заголовками
-			headers.addDefaultHeaders();
+			// Собираем пользовательские и стандартные заголовки ответа
+			this->responseHeaders(headers, sid, peer);
 			/**
 			 * Если включён режим отладки
 			 */
@@ -363,8 +363,8 @@ bool awh::server::Websocket::Http2::provider(const uint32_t sid, const proto::ht
 			else if(fmk::compare(proto::http::methodName(request), "CONNECT") && !request->protocol.empty()) {
 				// Собираем заголовки отказа реализации протокола туннеля
 				proto::http::headers_t headers(make_unique <proto::http::response_t> (proto::http::version_t::HTTP2, static_cast <uint16_t> (501), string(proto::http::statusMessage(501))));
-				// Дополняем ответ стандартными заголовками
-				headers.addDefaultHeaders();
+				// Собираем пользовательские и стандартные заголовки ответа
+				this->responseHeaders(headers, sid, *peer);
 				/**
 				 * Если включён режим отладки
 				 */
@@ -378,8 +378,8 @@ bool awh::server::Websocket::Http2::provider(const uint32_t sid, const proto::ht
 			} else {
 				// Собираем заголовки отказа некорректного запроса
 				proto::http::headers_t headers(make_unique <proto::http::response_t> (proto::http::version_t::HTTP2, static_cast <uint16_t> (400), string(proto::http::statusMessage(400))));
-				// Дополняем ответ стандартными заголовками
-				headers.addDefaultHeaders();
+				// Собираем пользовательские и стандартные заголовки ответа
+				this->responseHeaders(headers, sid, *peer);
 				/**
 				 * Если включён режим отладки
 				 */

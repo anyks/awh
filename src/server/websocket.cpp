@@ -894,6 +894,27 @@ void awh::server::Websocket::subprotocols(const vector <string> & subprotocols) 
 	this->_subprotocols = subprotocols;
 }
 /**
+ * @brief Метод установки дополнительного заголовка ответа переключения протокола
+ *
+ * @param name  название заголовка
+ * @param value значение заголовка
+ *
+ */
+void awh::server::Websocket::header(string_view name, string_view value) noexcept {
+	// Устанавливаем дополнительный заголовок ответа с заменой прежнего значения
+	this->_headers.emplace(name, value, proto::http::headers_t::mode_t::REPLACE);
+}
+/**
+ * @brief Метод установки дополнительных заголовков ответа переключения протокола
+ *
+ * @param headers дополнительные заголовки ответа
+ *
+ */
+void awh::server::Websocket::headers(const proto::http::headers_t & headers) noexcept {
+	// Запоминаем дополнительные заголовки ответа переключения протокола
+	this->_headers = headers;
+}
+/**
  * @brief Метод установки переиспользования контекста направления (RFC 7692)
  *
  * @param event    направление обработки данных

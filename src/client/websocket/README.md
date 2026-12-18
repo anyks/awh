@@ -123,6 +123,7 @@ client::websocket_t client;                        // HTTP/1.1 по умолча
 client.version(proto::http::version_t::HTTP3);     // либо HTTP2
 client.path("/chat");                              // цель запроса (по умолчанию "/")
 client.subprotocols({"chat", "superchat"});        // предлагаемые подпротоколы
+client.header("X-Token", "secret");                // дополнительный заголовок рукопожатия
 client.callback(callbacks);                        // open/error/message/ping/pong/close
 
 client.init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
@@ -180,6 +181,7 @@ client.maxMessage(1048576);                             // предел разм
 client.subprotocolClientFirst(true);                    // порядок выбора подпротокола сервером
 client.authAttempts(1);                                // повторы запроса после вызова авторизации
 client.origin("https://app.example");                   // заголовок Origin запроса
+client.header("X-Token", "secret");                    // дополнительный заголовок рукопожатия
 ```
 
 - `maxMessage` ограничивает накопление сообщения: превышение завершает сессию кодом 1009.
@@ -187,6 +189,13 @@ client.origin("https://app.example");                   // заголовок Or
   счётчик повторов живёт в состоянии сессии.
 - `origin` передаётся заголовком `Origin` во всех трёх HTTP-транспортах; сервер сверяет его
   со своим списком `origins(...)`.
+- `headers(headers)` и `header(name, value)` добавляют произвольные регулярные заголовки
+  в запрос рукопожатия всех HTTP-транспортов (включая повтор после вызова авторизации).
+  Заданные приложением значения перекрывают стандартные (`User-Agent`), тогда как служебные
+  поля рукопожатия (`Host`, `Upgrade`, `Connection`, `Sec-WebSocket-*`) и псевдозаголовки
+  HTTP/2 и HTTP/3 задаёт фасад. `header(...)` заменяет ранее заданное одноимённое значение;
+  `headers(...)` принимает контейнер целиком, сохраняя одноимённые поля. Если `User-Agent`
+  не задан, он формируется модулем заголовков (`addDefaultHeaders`).
 - Ответ сервера с некорректным элементом `Sec-WebSocket-Extensions` (неизвестный или
   повторяющийся параметр, значение окна вне 8..15, параметр без значения, расширение,
   которое не предлагалось) разрывает соединение — RFC 7692 §7.1 и RFC 6455 §4.1.

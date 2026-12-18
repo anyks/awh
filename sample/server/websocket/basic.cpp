@@ -112,6 +112,22 @@ typedef class Demo {
 			}
 		}
 		/**
+		 * @brief Метод обработки заголовков ответа рукопожатия
+		 *
+		 * @param cid      идентификатор события соединения
+		 * @param sid      идентификатор потока
+		 * @param code     код состояния ответа
+		 * @param request  заголовки запроса
+		 * @param response заголовки ответа
+		 *
+		 */
+		void serverHeaders([[maybe_unused]] const event::id_t cid, [[maybe_unused]] const uint64_t sid, [[maybe_unused]] const uint16_t code, const proto::http::headers_t & request, proto::http::headers_t & response) noexcept {
+			// Если клиент передал свой заголовок — отвечаем заголовком обработчика
+			if(request.has("x-client-demo"))
+				// Устанавливаем заголовок ответа из обработчика
+				response.emplace("X-Headers-Demo", "AWH", proto::http::headers_t::mode_t::REPLACE);
+		}
+		/**
 		 * @brief Метод обработки принятого сервером сообщения
 		 *
 		 * @param cid  идентификатор события соединения
@@ -296,6 +312,10 @@ typedef class Demo {
 				// Выводим ключ HMAC по умолчанию как "shared-secret-key" (так-как это пример)
 				return (keyId == "test-key" ? "shared-secret-key" : "");
 			});
+			// Устанавливаем дополнительный заголовок ответа сервера
+			this->_server->header("X-Server-Demo", "AWH");
+			// Регистрируем обработчик заголовков ответа рукопожатия
+			this->_server->on <void (const event::id_t, const uint64_t, const uint16_t, const proto::http::headers_t &, proto::http::headers_t &)> ("headers", &Demo::serverHeaders, this, _1, _2, _3, _4, _5);
 			// Устанавливаем хост сервера на локальной петле
 			this->_server->setHost("127.0.0.1");
 			// Устанавливаем порт прослушивания сервера
@@ -330,6 +350,8 @@ typedef class Demo {
 			this->_client->setTargetPort(this->_port);
 			// Устанавливаем путь цели запроса переключения протокола
 			this->_client->path("/chat");
+			// Устанавливаем дополнительный заголовок запроса клиента
+			this->_client->header("X-Client-Demo", "AWH");
 			// Регистрируем коллбэк открытия сессии клиентским фасадом
 			this->_client->on <void (const uint64_t)> ("open", &Demo::clientOpen, this, _1);
 			// Регистрируем коллбэк отказа клиентского фасада

@@ -97,57 +97,20 @@ bool awh::client::Websocket::Http3::sendPeer(peer_t & peer) noexcept {
 		fields.emplace_back(":scheme", (this->_client._id.ctl > 0) ? "https" : "http");
 		// Дописываем псевдо-заголовок пути цели
 		fields.emplace_back(":path", this->_client._path);
-		// Формируем стандартные заголовки запроса
-		proto::http::headers_t defaults(make_unique <proto::http::request_t> (proto::http::version_t::HTTP3, proto::http::method_t::CONNECT, this->_client._path));
-		// Дополняем запрос стандартными заголовками
-		defaults.addDefaultHeaders();
-		// Если агент сформирован — добавляем его в поля запроса
-		if(defaults.has("User-Agent"))
-			// Дописываем заголовок агента
-			fields.emplace_back("user-agent", defaults.at("User-Agent"));
-		// Если источник запроса задан — добавляем его заголовок
-		if(!this->_client._origin.empty())
-			// Дописываем заголовок источника запроса
-			fields.emplace_back("origin", this->_client._origin);
-		// Дописываем ключ запроса рукопожатия
-		fields.emplace_back("sec-websocket-key", peer.handshake.key);
-		// Дописываем версию протокола WebSocket
-		fields.emplace_back("sec-websocket-version", fmk::itoa <uint16_t> (peer.handshake.version, 10));
-		// Если подпротоколы предложены
-		if(!peer.handshake.subprotocols.empty()){
-			// Перечисление предложенных подпротоколов
-			string offered = "";
-			/**
-			 * Перечисляем предложенные подпротоколы через запятую
-			 */
-			for(size_t item = 0; (item < peer.handshake.subprotocols.size()); item++){
-				// Разделяем подпротоколы запятой с пробелом
-				if(item > 0)
-					// Дописываем разделитель перечисления
-					offered.append(", ");
-				// Дописываем очередной предложенный подпротокол
-				offered.append(peer.handshake.subprotocols[item]);
-			}
-			// Дописываем заголовок предложенных подпротоколов
-			fields.emplace_back("sec-websocket-protocol", offered);
-		}
+		// Заголовки запроса переключения протокола с провайдером запроса
+		proto::http::headers_t headers(make_unique <proto::http::request_t> (proto::http::version_t::HTTP3, proto::http::method_t::CONNECT, this->_client._path));
+		// Устанавливаем протокол представления заголовков запроса
+		headers.proto(proto::http::proto_t::WEBSOCKET3);
+		// Собираем заголовки запроса переключения протокола
+		this->requestHeaders(headers, peer);
 		/**
-		 * @brief Если кодек готов к permessage-deflate — добавляем поле расширения в запрос
-		 *
-		 * @note Отправляем клиентские SETTINGS соединения
-		 *
+		 * Переводим заголовки запроса в поля расширенного CONNECT
 		 */
-		if(this->_client._permessage)
-			// Дописываем поле предложенного расширения permessage-deflate
-			fields.emplace_back("sec-websocket-extensions", peer.codec.offerDeflate());
+		for(const auto & header : headers)
+			// Дописываем очередное поле заголовка запроса
+			fields.emplace_back(header.name, header.value);
 		// Отправляем SETTINGS соединения перед заголовками
 		this->_parser.sendSettings();
-		/**
-		 * Перебираем заголовки авторизации для дописывания в запрос
-		 */
-		for(auto & header : this->credentials(peer))
-			// Дописываем очередной заголовок авторизации в запрос
-			fields.emplace_back(header.first, header.second);
 		/**
 		 * Если включён режим отладки
 		 */

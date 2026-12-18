@@ -55,6 +55,7 @@
 server::websocket_t server;                       // HTTP/1.1 по умолчанию
 server.version(proto::http::version_t::HTTP2);    // либо HTTP3
 server.subprotocols({"chat", "superchat"});       // поддерживаемые подпротоколы
+server.header("X-Service", "demo");               // дополнительный заголовок ответа
 server.callback(callbacks);                       // message/ping/pong/close, см. ниже
 
 server.init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
@@ -106,11 +107,19 @@ client.offerWindow(compressor::event_t::ENCODE, true); // поддержка cli
 server.maxMessage(1048576);                             // предел размера сообщения (0 — не задан)
 server.subprotocolClientFirst(false);                   // выбор подпротокола по порядку сервера
 server.origins({"https://app.example"});                // разрешённые значения заголовка Origin
+server.header("X-Service", "demo");                     // дополнительный заголовок ответа
 ```
 
 - `maxMessage` ограничивает накопление сообщения: превышение завершает сессию кодом 1009.
 - `origins` включает проверку заголовка `Origin` (RFC 6455 §4.2.1): пустой список проверку
   отключает, неразрешённый источник получает `403 Forbidden`.
+- `headers(headers)` и `header(name, value)` добавляют произвольные регулярные заголовки
+  во все ответы рукопожатия всех HTTP-транспортов. Заданные приложением значения перекрывают
+  стандартные (`Server`, `X-Powered-By`, `Date`), тогда как служебные поля рукопожатия
+  (`Upgrade`, `Connection`, `Sec-WebSocket-*`, `Content-Length`, `WWW-Authenticate`) задаёт
+  фасад. `header(...)` заменяет ранее заданное одноимённое значение; `headers(...)` принимает
+  контейнер целиком, сохраняя одноимённые поля. Для заголовков, зависящих от соединения
+  (например, `Set-Cookie`), служит обработчик `headers` (см. ниже).
 - Ключ `Sec-WebSocket-Key` проверяется на формат (BASE64, 16 октетов); расширенный `CONNECT`
   с неподдерживаемым `:protocol` получает `501 Not Implemented` (RFC 9220 §3), запрос не
   расширенного `CONNECT` — `400`.
@@ -124,6 +133,7 @@ server.origins({"https://app.example"});                // разрешённы�
 
 | имя | сигнатура | когда |
 |---|---|---|
+| `headers` | `void(cid, sid, code, request, response)` | перед отправкой ответа рукопожатия: `request` — заголовки запроса, `response` — изменяемые заголовки ответа (глобальные уже применены, стандартные дополняются после обработчика) |
 | `message` | `void(cid, sid, data, size, text)` | собрано полное сообщение (только по завершающему кадру) |
 | `ping` | `void(cid, sid, data, size)` | принят PING; фасад сам отвечает PONG той же нагрузкой |
 | `pong` | `void(cid, sid, data, size)` | принят PONG |

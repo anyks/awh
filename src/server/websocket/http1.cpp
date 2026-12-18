@@ -61,8 +61,8 @@ bool awh::server::Websocket::Http1::upgrade(peer_t & peer) noexcept {
 			headers.emplace("WWW-Authenticate", peer.authorization.header());
 			// Завершаем тело ответа нулевой длины
 			headers.emplace("Content-Length", "0");
-			// Дополняем ответ стандартными заголовками
-			headers.addDefaultHeaders();
+			// Собираем пользовательские и стандартные заголовки ответа
+			this->responseHeaders(headers, 0, peer);
 			// Собираем ответ вызова авторизации переключения протокола
 			const string response = headers.print(proto::http::proto_t::WEBSOCKET1);
 			/**
@@ -120,8 +120,8 @@ bool awh::server::Websocket::Http1::upgrade(peer_t & peer) noexcept {
 				// Добавляем заголовок согласованного расширения permessage-deflate
 				headers.emplace("Sec-WebSocket-Extensions", agreed);
 			}
-			// Дополняем ответ стандартными заголовками
-			headers.addDefaultHeaders();
+			// Собираем пользовательские и стандартные заголовки ответа
+			this->responseHeaders(headers, 0, peer);
 			// Собираем ответ переключения протокола
 			const string response = headers.print(proto::http::proto_t::WEBSOCKET1);
 			/**
@@ -152,8 +152,8 @@ bool awh::server::Websocket::Http1::upgrade(peer_t & peer) noexcept {
 			headers.emplace("Connection", "close");
 			// Завершаем тело ответа нулевой длины
 			headers.emplace("Content-Length", "0");
-			// Дополняем ответ стандартными заголовками
-			headers.addDefaultHeaders();
+			// Собираем пользовательские и стандартные заголовки ответа
+			this->responseHeaders(headers, 0, peer);
 			// Собираем ответ отказа переключения протокола
 			const string response = headers.print(proto::http::proto_t::WEBSOCKET1);
 			/**

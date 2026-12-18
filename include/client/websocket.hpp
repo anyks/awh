@@ -325,6 +325,9 @@ namespace awh {
 			private:
 				// Версия HTTP транспорта фасада
 				proto::http::version_t _version;
+				// Дополнительные заголовки запроса переключения протокола
+				proto::http::headers_t _headers;
+			private:
 				// Алгоритм хэширования HTTP-авторизации
 				proto::http::auth_t::hash_t _hash;
 				// Схема HTTP-авторизации переключения протокола
@@ -966,6 +969,48 @@ namespace awh {
 				 * \~
 				 */
 				void subprotocols(const vector <string> & subprotocols) noexcept;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод установки дополнительного заголовка запроса переключения протокола
+				 *
+				 * @param name  название заголовка
+				 * @param value значение заголовка
+				 *
+				 * \~english
+				 * @brief Method of setting an additional header of the protocol switching request
+				 *
+				 * @param name  name of the header
+				 * @param value value of the header
+				 *
+				 * \~
+				 */
+				void header(string_view name, string_view value) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод установки дополнительных заголовков запроса переключения протокола
+				 *
+				 * @details Заголовки добавляются в запрос рукопожатия всех HTTP-транспортов.
+				 *          Заданные приложением значения перекрывают стандартные (User-Agent),
+				 *          а служебные поля рукопожатия (Host, Upgrade, Connection, Sec-WebSocket-*)
+				 *          и псевдозаголовки HTTP/2 и HTTP/3 остаются под управлением фасада.
+				 *
+				 * @param headers дополнительные заголовки запроса
+				 *
+				 * \~english
+				 * @brief Method of setting the additional headers of the protocol switching request
+				 *
+				 * @details The headers are added to the handshake request of all HTTP transports.
+				 *          The values set by the application override the standard ones (User-Agent),
+				 *          while the service fields of the handshake (Host, Upgrade, Connection,
+				 *          Sec-WebSocket-*) and the pseudo headers of HTTP/2 and HTTP/3 remain
+				 *          under the control of the facade.
+				 *
+				 * @param headers additional request headers
+				 *
+				 * \~
+				 */
+				void headers(const proto::http::headers_t & headers) noexcept;
 			public:
 				/**
 				 * \~russian

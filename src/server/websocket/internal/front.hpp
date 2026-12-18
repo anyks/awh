@@ -182,6 +182,15 @@ namespace awh {
 				 *
 				 */
 				void parse(const uint64_t sid, peer_t & peer, const uint8_t * data, const size_t size) noexcept;
+				/**
+				 * @brief Метод сборки заголовков ответа рукопожатия
+				 *
+				 * @param headers заголовки ответа с провайдером response_t
+				 * @param sid     идентификатор потока
+				 * @param peer    состояние сессии
+				 *
+				 */
+				void responseHeaders(proto::http::headers_t & headers, const uint64_t sid, const peer_t & peer) noexcept;
 			public:
 				/**
 				 * @brief Метод отправки кадра PING всем активным сессиям соединения

@@ -243,6 +243,8 @@ namespace awh {
 			private:
 				// Версия HTTP транспорта фасада
 				proto::http::version_t _version;
+				// Дополнительные заголовки ответа переключения протокола
+				proto::http::headers_t _headers;
 			private:
 				// Алгоритм хэширования HTTP-авторизации
 				proto::http::auth_t::hash_t _hash;
@@ -684,6 +686,51 @@ namespace awh {
 				 * \~
 				 */
 				void subprotocols(const vector <string> & subprotocols) noexcept;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод установки дополнительного заголовка ответа переключения протокола
+				 *
+				 * @param name  название заголовка
+				 * @param value значение заголовка
+				 *
+				 * \~english
+				 * @brief Method of setting an additional header of the protocol switching response
+				 *
+				 * @param name  name of the header
+				 * @param value value of the header
+				 *
+				 * \~
+				 */
+				void header(string_view name, string_view value) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод установки дополнительных заголовков ответа переключения протокола
+				 *
+				 * @details Заголовки добавляются во все ответы рукопожатия всех HTTP-транспортов.
+				 *          Заданные приложением значения перекрывают стандартные (Server,
+				 *          X-Powered-By, Date), а служебные поля рукопожатия (Upgrade, Connection,
+				 *          Sec-WebSocket-*, Content-Length, WWW-Authenticate) остаются под управлением
+				 *          фасада. Для изменения заголовков ответа по отдельному соединению служит
+				 *          обработчик события [headers].
+				 *
+				 * @param headers дополнительные заголовки ответа
+				 *
+				 * \~english
+				 * @brief Method of setting the additional headers of the protocol switching response
+				 *
+				 * @details The headers are added to all handshake responses of all HTTP transports.
+				 *          The values set by the application override the standard ones (Server,
+				 *          X-Powered-By, Date), while the service fields of the handshake (Upgrade,
+				 *          Connection, Sec-WebSocket-*, Content-Length, WWW-Authenticate) remain under
+				 *          the control of the facade. To change the response headers of a particular
+				 *          connection, use the [headers] event handler.
+				 *
+				 * @param headers additional response headers
+				 *
+				 * \~
+				 */
+				void headers(const proto::http::headers_t & headers) noexcept;
 			public:
 				/**
 				 * \~russian
