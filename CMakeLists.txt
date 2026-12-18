@@ -201,14 +201,14 @@ if (CMAKE_EVENT_MAX_BUFFER_SIZE)
 endif (CMAKE_EVENT_MAX_BUFFER_SIZE)
 
 ##
+ # Если активирован флаг установки начального размера массива опрашиваемых событий (по умолчанию: 64)
+ #
  # Настройки массива опрашиваемых событий.
  #
  # Размер массива подбирается по нагрузке сам: он удваивается, когда опрос вернул
  # его заполненным целиком, и ужимается вдвое после долгого затишья. Задавать
  # приходится только границы этого подбора и длительность затишья.
  ##
-
-# Если активирован флаг установки начального размера массива опрашиваемых событий (по умолчанию: 64)
 if (CMAKE_MAX_POLL_EVENTS_COUNT)
     add_compile_definitions(AWH_MAX_POLL_EVENTS_COUNT=${CMAKE_MAX_POLL_EVENTS_COUNT})
     message(STATUS "Build with initial poll events count: ${CMAKE_MAX_POLL_EVENTS_COUNT}\n")
@@ -806,16 +806,6 @@ if (CMAKE_BUILD_TYPE MATCHES Debug)
     # Если сборка производится не в динамическую библиотеку и запрошен профилировщик
     if(NOT CMAKE_SHARED_BUILD_LIB AND AWH_PROFILING)
         ##
-         # Профилирование gprof включается явно, а не вместе с отладочной сборкой
-         #
-         # Ключ -pg ломает проверки и там, где он в принципе работает: инструментирование
-         # замедляет исполнение, и проверки потоков перестают укладываться в отведённое
-         # время. Тот же подход принят в библиотеке Danube (ключ DANUBE_PROFILING), где
-         # с ключом отказывали rename и stream на glibc-Linux и FreeBSD 15.1, а отладочные
-         # сборки без ключа проходят весь набор: Solaris 30/30, OpenIndiana 30/30,
-         # OpenBSD 30/30, Alpine 30/30 (05.10.2026)
-         ##
-        ##
          # Стандартная библиотека musl исключена третьей причиной
          #
          # Признак профилирования требует особого стартового объекта gcrt1.o, а musl
@@ -847,6 +837,8 @@ if (CMAKE_BUILD_TYPE MATCHES Debug)
             endif()
         endif()
         ##
+         # Если сборка производится не под Windows, macOS, OpenBSD или NetBSD
+         #
          # Сборка профилировщика gprof.
          #
          # Платформы Apple исключены: их компилятор флаг принимает, но профиль не
@@ -870,9 +862,6 @@ if (CMAKE_BUILD_TYPE MATCHES Debug)
          # обращению к пустому адресу ещё до начала работы. Проверено теми же
          # тремя строками на стенде NetBSD 10.1/amd64 (13.08.2026): вывод одной
          # строки с признаком даёт отказ по сигналу, без признака - работает
-         ##
-        ##
-         # Если сборка производится не под Windows, macOS, OpenBSD или NetBSD
          ##
         if (NOT ${CMAKE_SYSTEM_NAME} STREQUAL "Windows" AND NOT APPLE AND NOT ${CMAKE_SYSTEM_NAME} STREQUAL "OpenBSD" AND NOT ${CMAKE_SYSTEM_NAME} STREQUAL "NetBSD" AND NOT AWH_LIBC_MUSL)
             # Устанавливаем сборку профилировщика
@@ -938,18 +927,20 @@ else (Dependence_FOUND)
     message(FATAL_ERROR "Dependence not found")
 endif (Dependence_FOUND)
 
-# Подключаем A-NTS: криптография и TLS переехали с BoringSSL на собственную библиотеку.
-# Пакет ставит оснастка third_party (sh/third_party/000_a-nts.sh), но cmake-описание
-# пакета здесь негодно: его цель anyks::nts ссылается на отдельный архив libnts.a, а
-# слияние зависимостей растворило этот архив в libdependence.a - проверка наличия
-# файла валит настройку сборки. Цель заводим сами по контракту пакета: заголовки,
-# признак статической сборки, версионные макросы, потоки и bcrypt под Windows; код
-# NTS линкуется через DEPEND_LIBRARY. Линкуем глобально: зависимость сквозная -
-# библиотека, семплы, тесты и бенчмарки берут её одной целью.
-#
-# Издание берём из версионного файла пакета: он ставится вместе с заголовками,
-# переупаковку переживает и проверок наличия файлов не делает. Под Solaris и
-# illumos пакет живёт в 64-битном поддереве lib/amd64
+##
+ # Подключаем A-NTS: криптография и TLS переехали с BoringSSL на собственную библиотеку.
+ # Пакет ставит оснастка third_party (sh/third_party/000_a-nts.sh), но cmake-описание
+ # пакета здесь негодно: его цель anyks::nts ссылается на отдельный архив libnts.a, а
+ # слияние зависимостей растворило этот архив в libdependence.a - проверка наличия
+ # файла валит настройку сборки. Цель заводим сами по контракту пакета: заголовки,
+ # признак статической сборки, версионные макросы, потоки и bcrypt под Windows; код
+ # NTS линкуется через DEPEND_LIBRARY. Линкуем глобально: зависимость сквозная -
+ # библиотека, семплы, тесты и бенчмарки берут её одной целью.
+ #
+ # Издание берём из версионного файла пакета: он ставится вместе с заголовками,
+ # переупаковку переживает и проверок наличия файлов не делает. Под Solaris и
+ # illumos пакет живёт в 64-битном поддереве lib/amd64
+ ##
 set(NTS_VERSION_FILE "${AWH_THIRD_PARTY}/lib/cmake/nts/ntsConfigVersion.cmake")
 if (NOT EXISTS "${NTS_VERSION_FILE}")
     set(NTS_VERSION_FILE "${AWH_THIRD_PARTY}/lib/amd64/cmake/nts/ntsConfigVersion.cmake")
@@ -974,9 +965,11 @@ list(GET NTS_VERSION_PARTS 2 NTS_VERSION_PATCH)
 math(EXPR NTS_VERSION_NUMBER "${NTS_VERSION_MAJOR} * 1000000 + ${NTS_VERSION_MINOR} * 1000 + ${NTS_VERSION_PATCH}")
 # Потоки: замок укрытого хранилища и обработчик разветвления
 find_package(Threads REQUIRED)
-# Архив цели - слитая библиотека зависимостей: код NTS живёт внутри неё, отдельного
-# libnts.a после переупаковки нет. Несём её в интерфейсе цели, как пакет нёс свой
-# архив: глобальная линковка даёт код NTS всякому потребителю одной целью
+##
+ # Архив цели - слитая библиотека зависимостей: код NTS живёт внутри неё, отдельного
+ # libnts.a после переупаковки нет. Несём её в интерфейсе цели, как пакет нёс свой
+ # архив: глобальная линковка даёт код NTS всякому потребителю одной целью
+ ##
 add_library(anyks::nts INTERFACE IMPORTED)
 set_target_properties(anyks::nts PROPERTIES
     INTERFACE_COMPILE_DEFINITIONS "NTS_STATICLIB;NTS_VERSION=\"${NTS_VERSION}\";NTS_VERSION_MAJOR=${NTS_VERSION_MAJOR};NTS_VERSION_MINOR=${NTS_VERSION_MINOR};NTS_VERSION_PATCH=${NTS_VERSION_PATCH};NTS_VERSION_NUMBER=${NTS_VERSION_NUMBER}"
@@ -2564,9 +2557,10 @@ SET(AWH_FLAGS "")
 
 # Если сборка производится под операционную систему Windows
 if (${CMAKE_SYSTEM_NAME} STREQUAL "Windows")
-    # export MSYS="error_start:%WD%dumper.exe -d -c %1 %2"
     ##
      # Устанавливаем необходимые зависимости для MS Windows
+     #
+     # export MSYS="error_start:%WD%dumper.exe -d -c %1 %2"
      #
      # Назначение каждой:
      #   ws2_32   - сокеты Winsock2 и порты завершения ввода-вывода
@@ -2890,7 +2884,6 @@ if (${CMAKE_BUILD_SAMPLES})
             target_sources(${httpproxy_client_sample} PRIVATE sample/client/http/proxy/common.cpp)
             # Подключаем библиотеку AWH и системные зависимости
             target_link_libraries(${httpproxy_client_sample} ${AWH_LIB_NAME} ${AWH_FLAGS})
-
         endforeach()
         # Если сборка производится под систему с поддержкой SCTP: FreeBSD, Linux, Solaris или illumos
         if (${CMAKE_SYSTEM_NAME} STREQUAL "FreeBSD" OR ${CMAKE_SYSTEM_NAME} STREQUAL "Linux" OR ${CMAKE_SYSTEM_NAME} STREQUAL "SunOS")
@@ -2914,7 +2907,6 @@ if (${CMAKE_BUILD_SAMPLES})
                 target_sources(${httpproxy_client_sctp_sample} PRIVATE sample/client/http/proxy/common.cpp)
                 # Подключаем библиотеку AWH и системные зависимости
                 target_link_libraries(${httpproxy_client_sctp_sample} ${AWH_LIB_NAME} ${AWH_FLAGS})
-
             endforeach()
         endif()
         # Выполняем создание приложений работы с HTTP-прокси сервером HTTP/1.1, HTTP/2 и HTTP/3
@@ -2946,7 +2938,6 @@ if (${CMAKE_BUILD_SAMPLES})
             )
                 # Добавляем общий исходный файл примера сервера HTTP-прокси
                 target_sources(${httpproxy_sctp_sample} PRIVATE sample/server/http/proxy/common.cpp)
-
             endforeach()
         endif()
         # Подключаем общие средства примеров сервера HTTP-прокси к каждой цели
@@ -2960,7 +2951,6 @@ if (${CMAKE_BUILD_SAMPLES})
         )
             # Добавляем общий исходный файл примера сервера HTTP-прокси
             target_sources(${httpproxy_sample} PRIVATE sample/server/http/proxy/common.cpp)
-
         endforeach()
     # Если не нужно собирать семплы для работы с HTTP-прокси
     else()
@@ -4158,18 +4148,6 @@ if (CMAKE_SHARED_BUILD_LIB)
                ${AWH_LIB_NAME}
                ${AWH_FLAGS}
             )
-        # Если сборка производится под систему с поддержкой SCTP: FreeBSD, Linux, Solaris или illumos
-        if (${CMAKE_SYSTEM_NAME} STREQUAL "FreeBSD" OR ${CMAKE_SYSTEM_NAME} STREQUAL "Linux" OR ${CMAKE_SYSTEM_NAME} STREQUAL "SunOS")
-            # Выполняем сборку приложения работы с SOCKS5 клиентом поверх SCTP
-            target_link_libraries(${CLIENT_APP_SOCKS5-SCTP_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
-            # Выполняем сборку приложения работы с SOCKS5 сервером с приёмом клиентов по SCTP
-            target_link_libraries(${SERVER_APP_SOCKS5-SCTP_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
-            # Выполняем сборку приложения работы с SOCKS5 клиентом поверх SCTP SOCK_SEQPACKET
-            target_link_libraries(${CLIENT_APP_SOCKS5-SEQPACKET_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
-            # Выполняем сборку приложения работы с SOCKS5 сервером с приёмом клиентов по SCTP SOCK_SEQPACKET
-            target_link_libraries(${SERVER_APP_SOCKS5-SEQPACKET_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
-        endif()
-
 
             # Выполняем сборку приложения работы с WebSocket сервером
             target_link_libraries(
@@ -4184,6 +4162,18 @@ if (CMAKE_SHARED_BUILD_LIB)
                ${AWH_LIB_NAME}
                ${AWH_FLAGS}
             )
+
+            # Если сборка производится под систему с поддержкой SCTP: FreeBSD, Linux, Solaris или illumos
+            if (${CMAKE_SYSTEM_NAME} STREQUAL "FreeBSD" OR ${CMAKE_SYSTEM_NAME} STREQUAL "Linux" OR ${CMAKE_SYSTEM_NAME} STREQUAL "SunOS")
+                # Выполняем сборку приложения работы с SOCKS5 клиентом поверх SCTP
+                target_link_libraries(${CLIENT_APP_SOCKS5-SCTP_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
+                # Выполняем сборку приложения работы с SOCKS5 сервером с приёмом клиентов по SCTP
+                target_link_libraries(${SERVER_APP_SOCKS5-SCTP_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
+                # Выполняем сборку приложения работы с SOCKS5 клиентом поверх SCTP SOCK_SEQPACKET
+                target_link_libraries(${CLIENT_APP_SOCKS5-SEQPACKET_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
+                # Выполняем сборку приложения работы с SOCKS5 сервером с приёмом клиентов по SCTP SOCK_SEQPACKET
+                target_link_libraries(${SERVER_APP_SOCKS5-SEQPACKET_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
+            endif()
 
             # Выполняем сборку приложений работы с WebSocket и авторизацией по схемам
             target_link_libraries(${CLIENT_APP_WEBSOCKET_BASIC_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
@@ -4204,17 +4194,17 @@ if (CMAKE_SHARED_BUILD_LIB)
             target_link_libraries(${SERVER_APP_WEBSOCKET_DEFLATE_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
         endif (${CMAKE_BUILD_SOCKS5_APP_SAMPLE})
 
-    # Если нужно собрать семплы для работы с WEB клиентом и сервером
-    if (${CMAKE_BUILD_WEB_CLIENT_APP_SAMPLE} OR ${CMAKE_BUILD_WEB_SERVER_APP_SAMPLE})
-        # Подключаем библиотеку AWH ко всем собранным приложениям WEB
-        foreach(web_sample IN ITEMS ${CLIENT_APP_WEB_NAME} ${CLIENT_APP_WEB_BASIC_NAME} ${CLIENT_APP_WEB_BEARER_NAME} ${CLIENT_APP_WEB_DIGEST_NAME} ${CLIENT_APP_WEB_HMAC_NAME} ${CLIENT_APP_WEB_DEFLATE_NAME} ${CLIENT_APP_WEB_STREAM_NAME} ${CLIENT_APP_WEB_MULTI_NAME} ${CLIENT_APP_WEB_PROXY_NAME} ${CLIENT_APP_WEB_CURL_NAME} ${CLIENT_APP_WEB_SCENARIOS_NAME} ${SERVER_APP_WEB_NAME} ${SERVER_APP_WEB_BASIC_NAME} ${SERVER_APP_WEB_BEARER_NAME} ${SERVER_APP_WEB_DIGEST_NAME} ${SERVER_APP_WEB_HMAC_NAME} ${SERVER_APP_WEB_DEFLATE_NAME} ${SERVER_APP_WEB_MULTI_NAME} ${SERVER_APP_WEB_MULTICERT_NAME} ${SERVER_APP_WEB_CLUSTER_NAME})
-            # Проверяем что цель приложения WEB создана
-            if(TARGET ${web_sample})
-                # Подключаем библиотеку AWH и системные зависимости
-                target_link_libraries(${web_sample} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
-            endif()
-        endforeach()
-    endif (${CMAKE_BUILD_WEB_CLIENT_APP_SAMPLE} OR ${CMAKE_BUILD_WEB_SERVER_APP_SAMPLE})
+        # Если нужно собрать семплы для работы с WEB клиентом и сервером
+        if (${CMAKE_BUILD_WEB_CLIENT_APP_SAMPLE} OR ${CMAKE_BUILD_WEB_SERVER_APP_SAMPLE})
+            # Подключаем библиотеку AWH ко всем собранным приложениям WEB
+            foreach(web_sample IN ITEMS ${CLIENT_APP_WEB_NAME} ${CLIENT_APP_WEB_BASIC_NAME} ${CLIENT_APP_WEB_BEARER_NAME} ${CLIENT_APP_WEB_DIGEST_NAME} ${CLIENT_APP_WEB_HMAC_NAME} ${CLIENT_APP_WEB_DEFLATE_NAME} ${CLIENT_APP_WEB_STREAM_NAME} ${CLIENT_APP_WEB_MULTI_NAME} ${CLIENT_APP_WEB_PROXY_NAME} ${CLIENT_APP_WEB_CURL_NAME} ${CLIENT_APP_WEB_SCENARIOS_NAME} ${SERVER_APP_WEB_NAME} ${SERVER_APP_WEB_BASIC_NAME} ${SERVER_APP_WEB_BEARER_NAME} ${SERVER_APP_WEB_DIGEST_NAME} ${SERVER_APP_WEB_HMAC_NAME} ${SERVER_APP_WEB_DEFLATE_NAME} ${SERVER_APP_WEB_MULTI_NAME} ${SERVER_APP_WEB_MULTICERT_NAME} ${SERVER_APP_WEB_CLUSTER_NAME})
+                # Проверяем что цель приложения WEB создана
+                if(TARGET ${web_sample})
+                    # Подключаем библиотеку AWH и системные зависимости
+                    target_link_libraries(${web_sample} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
+                endif()
+            endforeach()
+        endif (${CMAKE_BUILD_WEB_CLIENT_APP_SAMPLE} OR ${CMAKE_BUILD_WEB_SERVER_APP_SAMPLE})
 
         # Если нужно собрать семплы для работы с юнитом HTTP-прокси
         if (${CMAKE_BUILD_HTTPPROXY_APP_SAMPLE})
@@ -4259,17 +4249,18 @@ if (CMAKE_SHARED_BUILD_LIB)
                 ${AWH_LIB_NAME}
                 ${AWH_FLAGS}
             )
-        # Если сборка производится под систему с поддержкой SCTP: FreeBSD, Linux, Solaris или illumos
-        if (${CMAKE_SYSTEM_NAME} STREQUAL "FreeBSD" OR ${CMAKE_SYSTEM_NAME} STREQUAL "Linux" OR ${CMAKE_SYSTEM_NAME} STREQUAL "SunOS")
-            # Выполняем сборку приложения работы с юнитом HTTP-прокси сервером поверх SCTP
-            target_link_libraries(${SERVER_APP_HTTP11_CONNECT_SCTP_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
-            target_link_libraries(${SERVER_APP_HTTP11_FORWARD_SCTP_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
-            target_link_libraries(${SERVER_APP_HTTP11_TARGET_SCTP_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
-            target_link_libraries(${SERVER_APP_HTTP2_CONNECT_SCTP_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
-            target_link_libraries(${SERVER_APP_HTTP2_FORWARD_SCTP_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
-            target_link_libraries(${SERVER_APP_HTTP3_CONNECT_SCTP_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
-            target_link_libraries(${SERVER_APP_HTTP3_FORWARD_SCTP_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
-        endif()
+
+            # Если сборка производится под систему с поддержкой SCTP: FreeBSD, Linux, Solaris или illumos
+            if (${CMAKE_SYSTEM_NAME} STREQUAL "FreeBSD" OR ${CMAKE_SYSTEM_NAME} STREQUAL "Linux" OR ${CMAKE_SYSTEM_NAME} STREQUAL "SunOS")
+                # Выполняем сборку приложения работы с юнитом HTTP-прокси сервером поверх SCTP
+                target_link_libraries(${SERVER_APP_HTTP11_CONNECT_SCTP_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
+                target_link_libraries(${SERVER_APP_HTTP11_FORWARD_SCTP_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
+                target_link_libraries(${SERVER_APP_HTTP11_TARGET_SCTP_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
+                target_link_libraries(${SERVER_APP_HTTP2_CONNECT_SCTP_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
+                target_link_libraries(${SERVER_APP_HTTP2_FORWARD_SCTP_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
+                target_link_libraries(${SERVER_APP_HTTP3_CONNECT_SCTP_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
+                target_link_libraries(${SERVER_APP_HTTP3_FORWARD_SCTP_NAME} ${AWH_LIB_NAME} ${AWH_FLAGS})
+            endif()
         endif (${CMAKE_BUILD_HTTPPROXY_APP_SAMPLE})
     
         # Если нужно собрать семплы для работы с юнитом файловой системы
@@ -5599,18 +5590,6 @@ else (CMAKE_SHARED_BUILD_LIB)
                ${DEPEND_LIBRARY}
                ${AWH_FLAGS}
             )
-        # Если сборка производится под систему с поддержкой SCTP: FreeBSD, Linux, Solaris или illumos
-        if (${CMAKE_SYSTEM_NAME} STREQUAL "FreeBSD" OR ${CMAKE_SYSTEM_NAME} STREQUAL "Linux" OR ${CMAKE_SYSTEM_NAME} STREQUAL "SunOS")
-            # Выполняем сборку приложения работы с SOCKS5 клиентом поверх SCTP
-            target_link_libraries(${CLIENT_APP_SOCKS5-SCTP_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
-            # Выполняем сборку приложения работы с SOCKS5 сервером с приёмом клиентов по SCTP
-            target_link_libraries(${SERVER_APP_SOCKS5-SCTP_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
-            # Выполняем сборку приложения работы с SOCKS5 клиентом поверх SCTP SOCK_SEQPACKET
-            target_link_libraries(${CLIENT_APP_SOCKS5-SEQPACKET_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
-            # Выполняем сборку приложения работы с SOCKS5 сервером с приёмом клиентов по SCTP SOCK_SEQPACKET
-            target_link_libraries(${SERVER_APP_SOCKS5-SEQPACKET_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
-        endif()
-
 
             # Выполняем сборку приложения работы с WebSocket сервером
             target_link_libraries(
@@ -5627,6 +5606,18 @@ else (CMAKE_SHARED_BUILD_LIB)
                ${DEPEND_LIBRARY}
                ${AWH_FLAGS}
             )
+
+            # Если сборка производится под систему с поддержкой SCTP: FreeBSD, Linux, Solaris или illumos
+            if (${CMAKE_SYSTEM_NAME} STREQUAL "FreeBSD" OR ${CMAKE_SYSTEM_NAME} STREQUAL "Linux" OR ${CMAKE_SYSTEM_NAME} STREQUAL "SunOS")
+                # Выполняем сборку приложения работы с SOCKS5 клиентом поверх SCTP
+                target_link_libraries(${CLIENT_APP_SOCKS5-SCTP_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
+                # Выполняем сборку приложения работы с SOCKS5 сервером с приёмом клиентов по SCTP
+                target_link_libraries(${SERVER_APP_SOCKS5-SCTP_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
+                # Выполняем сборку приложения работы с SOCKS5 клиентом поверх SCTP SOCK_SEQPACKET
+                target_link_libraries(${CLIENT_APP_SOCKS5-SEQPACKET_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
+                # Выполняем сборку приложения работы с SOCKS5 сервером с приёмом клиентов по SCTP SOCK_SEQPACKET
+                target_link_libraries(${SERVER_APP_SOCKS5-SEQPACKET_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
+            endif()
 
             # Выполняем сборку приложений работы с WebSocket и авторизацией по схемам
             target_link_libraries(${CLIENT_APP_WEBSOCKET_BASIC_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
@@ -5647,17 +5638,17 @@ else (CMAKE_SHARED_BUILD_LIB)
             target_link_libraries(${SERVER_APP_WEBSOCKET_DEFLATE_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
         endif (${CMAKE_BUILD_SOCKS5_APP_SAMPLE})
 
-    # Если нужно собрать семплы для работы с WEB клиентом и сервером
-    if (${CMAKE_BUILD_WEB_CLIENT_APP_SAMPLE} OR ${CMAKE_BUILD_WEB_SERVER_APP_SAMPLE})
-        # Подключаем библиотеку AWH ко всем собранным приложениям WEB
-        foreach(web_sample IN ITEMS ${CLIENT_APP_WEB_NAME} ${CLIENT_APP_WEB_BASIC_NAME} ${CLIENT_APP_WEB_BEARER_NAME} ${CLIENT_APP_WEB_DIGEST_NAME} ${CLIENT_APP_WEB_HMAC_NAME} ${CLIENT_APP_WEB_DEFLATE_NAME} ${CLIENT_APP_WEB_STREAM_NAME} ${CLIENT_APP_WEB_MULTI_NAME} ${CLIENT_APP_WEB_PROXY_NAME} ${CLIENT_APP_WEB_CURL_NAME} ${CLIENT_APP_WEB_SCENARIOS_NAME} ${SERVER_APP_WEB_NAME} ${SERVER_APP_WEB_BASIC_NAME} ${SERVER_APP_WEB_BEARER_NAME} ${SERVER_APP_WEB_DIGEST_NAME} ${SERVER_APP_WEB_HMAC_NAME} ${SERVER_APP_WEB_DEFLATE_NAME} ${SERVER_APP_WEB_MULTI_NAME} ${SERVER_APP_WEB_MULTICERT_NAME} ${SERVER_APP_WEB_CLUSTER_NAME})
-            # Проверяем что цель приложения WEB создана
-            if(TARGET ${web_sample})
-                # Подключаем библиотеку AWH и системные зависимости
-                target_link_libraries(${web_sample} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
-            endif()
-        endforeach()
-    endif (${CMAKE_BUILD_WEB_CLIENT_APP_SAMPLE} OR ${CMAKE_BUILD_WEB_SERVER_APP_SAMPLE})
+        # Если нужно собрать семплы для работы с WEB клиентом и сервером
+        if (${CMAKE_BUILD_WEB_CLIENT_APP_SAMPLE} OR ${CMAKE_BUILD_WEB_SERVER_APP_SAMPLE})
+            # Подключаем библиотеку AWH ко всем собранным приложениям WEB
+            foreach(web_sample IN ITEMS ${CLIENT_APP_WEB_NAME} ${CLIENT_APP_WEB_BASIC_NAME} ${CLIENT_APP_WEB_BEARER_NAME} ${CLIENT_APP_WEB_DIGEST_NAME} ${CLIENT_APP_WEB_HMAC_NAME} ${CLIENT_APP_WEB_DEFLATE_NAME} ${CLIENT_APP_WEB_STREAM_NAME} ${CLIENT_APP_WEB_MULTI_NAME} ${CLIENT_APP_WEB_PROXY_NAME} ${CLIENT_APP_WEB_CURL_NAME} ${CLIENT_APP_WEB_SCENARIOS_NAME} ${SERVER_APP_WEB_NAME} ${SERVER_APP_WEB_BASIC_NAME} ${SERVER_APP_WEB_BEARER_NAME} ${SERVER_APP_WEB_DIGEST_NAME} ${SERVER_APP_WEB_HMAC_NAME} ${SERVER_APP_WEB_DEFLATE_NAME} ${SERVER_APP_WEB_MULTI_NAME} ${SERVER_APP_WEB_MULTICERT_NAME} ${SERVER_APP_WEB_CLUSTER_NAME})
+                # Проверяем что цель приложения WEB создана
+                if(TARGET ${web_sample})
+                    # Подключаем библиотеку AWH и системные зависимости
+                    target_link_libraries(${web_sample} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
+                endif()
+            endforeach()
+        endif (${CMAKE_BUILD_WEB_CLIENT_APP_SAMPLE} OR ${CMAKE_BUILD_WEB_SERVER_APP_SAMPLE})
 
         # Если нужно собрать семплы для работы с юнитом HTTP-прокси
         if (${CMAKE_BUILD_HTTPPROXY_APP_SAMPLE})
@@ -5708,17 +5699,18 @@ else (CMAKE_SHARED_BUILD_LIB)
                 ${DEPEND_LIBRARY}
                 ${AWH_FLAGS}
             )
-        # Если сборка производится под систему с поддержкой SCTP: FreeBSD, Linux, Solaris или illumos
-        if (${CMAKE_SYSTEM_NAME} STREQUAL "FreeBSD" OR ${CMAKE_SYSTEM_NAME} STREQUAL "Linux" OR ${CMAKE_SYSTEM_NAME} STREQUAL "SunOS")
-            # Выполняем сборку приложения работы с юнитом HTTP-прокси сервером поверх SCTP
-            target_link_libraries(${SERVER_APP_HTTP11_CONNECT_SCTP_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
-            target_link_libraries(${SERVER_APP_HTTP11_FORWARD_SCTP_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
-            target_link_libraries(${SERVER_APP_HTTP11_TARGET_SCTP_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
-            target_link_libraries(${SERVER_APP_HTTP2_CONNECT_SCTP_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
-            target_link_libraries(${SERVER_APP_HTTP2_FORWARD_SCTP_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
-            target_link_libraries(${SERVER_APP_HTTP3_CONNECT_SCTP_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
-            target_link_libraries(${SERVER_APP_HTTP3_FORWARD_SCTP_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
-        endif()
+
+            # Если сборка производится под систему с поддержкой SCTP: FreeBSD, Linux, Solaris или illumos
+            if (${CMAKE_SYSTEM_NAME} STREQUAL "FreeBSD" OR ${CMAKE_SYSTEM_NAME} STREQUAL "Linux" OR ${CMAKE_SYSTEM_NAME} STREQUAL "SunOS")
+                # Выполняем сборку приложения работы с юнитом HTTP-прокси сервером поверх SCTP
+                target_link_libraries(${SERVER_APP_HTTP11_CONNECT_SCTP_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
+                target_link_libraries(${SERVER_APP_HTTP11_FORWARD_SCTP_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
+                target_link_libraries(${SERVER_APP_HTTP11_TARGET_SCTP_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
+                target_link_libraries(${SERVER_APP_HTTP2_CONNECT_SCTP_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
+                target_link_libraries(${SERVER_APP_HTTP2_FORWARD_SCTP_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
+                target_link_libraries(${SERVER_APP_HTTP3_CONNECT_SCTP_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
+                target_link_libraries(${SERVER_APP_HTTP3_FORWARD_SCTP_NAME} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
+            endif()
         endif (${CMAKE_BUILD_HTTPPROXY_APP_SAMPLE})
 
         # Если нужно собрать семплы для работы с юнитом файловой системы
@@ -7153,59 +7145,59 @@ if (${CMAKE_BUILD_SAMPLES})
                 )
             endif (${CMAKE_BUILD_SOCKS5_APP_SAMPLE})
 
-        # Если нужно собрать семплы для работы с WEB клиентом и сервером
-    if (${CMAKE_BUILD_WEB_CLIENT_APP_SAMPLE} OR ${CMAKE_BUILD_WEB_SERVER_APP_SAMPLE})
-        # Подключаем библиотеку AWH ко всем собранным приложениям WEB
-        foreach(web_sample IN ITEMS ${CLIENT_APP_WEB_NAME} ${CLIENT_APP_WEB_BASIC_NAME} ${CLIENT_APP_WEB_BEARER_NAME} ${CLIENT_APP_WEB_DIGEST_NAME} ${CLIENT_APP_WEB_HMAC_NAME} ${CLIENT_APP_WEB_DEFLATE_NAME} ${CLIENT_APP_WEB_STREAM_NAME} ${CLIENT_APP_WEB_MULTI_NAME} ${CLIENT_APP_WEB_PROXY_NAME} ${CLIENT_APP_WEB_CURL_NAME} ${CLIENT_APP_WEB_SCENARIOS_NAME} ${SERVER_APP_WEB_NAME} ${SERVER_APP_WEB_BASIC_NAME} ${SERVER_APP_WEB_BEARER_NAME} ${SERVER_APP_WEB_DIGEST_NAME} ${SERVER_APP_WEB_HMAC_NAME} ${SERVER_APP_WEB_DEFLATE_NAME} ${SERVER_APP_WEB_MULTI_NAME} ${SERVER_APP_WEB_MULTICERT_NAME} ${SERVER_APP_WEB_CLUSTER_NAME})
-            # Проверяем что цель приложения WEB создана
-            if(TARGET ${web_sample})
-                # Подключаем библиотеку AWH и системные зависимости
-                target_link_libraries(${web_sample} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
-            endif()
-        endforeach()
-    endif (${CMAKE_BUILD_WEB_CLIENT_APP_SAMPLE} OR ${CMAKE_BUILD_WEB_SERVER_APP_SAMPLE})
+            # Если нужно собрать семплы для работы с WEB клиентом и сервером
+            if (${CMAKE_BUILD_WEB_CLIENT_APP_SAMPLE} OR ${CMAKE_BUILD_WEB_SERVER_APP_SAMPLE})
+                # Подключаем библиотеку AWH ко всем собранным приложениям WEB
+                foreach(web_sample IN ITEMS ${CLIENT_APP_WEB_NAME} ${CLIENT_APP_WEB_BASIC_NAME} ${CLIENT_APP_WEB_BEARER_NAME} ${CLIENT_APP_WEB_DIGEST_NAME} ${CLIENT_APP_WEB_HMAC_NAME} ${CLIENT_APP_WEB_DEFLATE_NAME} ${CLIENT_APP_WEB_STREAM_NAME} ${CLIENT_APP_WEB_MULTI_NAME} ${CLIENT_APP_WEB_PROXY_NAME} ${CLIENT_APP_WEB_CURL_NAME} ${CLIENT_APP_WEB_SCENARIOS_NAME} ${SERVER_APP_WEB_NAME} ${SERVER_APP_WEB_BASIC_NAME} ${SERVER_APP_WEB_BEARER_NAME} ${SERVER_APP_WEB_DIGEST_NAME} ${SERVER_APP_WEB_HMAC_NAME} ${SERVER_APP_WEB_DEFLATE_NAME} ${SERVER_APP_WEB_MULTI_NAME} ${SERVER_APP_WEB_MULTICERT_NAME} ${SERVER_APP_WEB_CLUSTER_NAME})
+                    # Проверяем что цель приложения WEB создана
+                    if(TARGET ${web_sample})
+                        # Подключаем библиотеку AWH и системные зависимости
+                        target_link_libraries(${web_sample} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
+                    endif()
+                endforeach()
+            endif (${CMAKE_BUILD_WEB_CLIENT_APP_SAMPLE} OR ${CMAKE_BUILD_WEB_SERVER_APP_SAMPLE})
 
-        # Если нужно собрать семплы для работы с юнитом HTTP-прокси
+            # Если нужно собрать семплы для работы с юнитом HTTP-прокси
             if (${CMAKE_BUILD_HTTPPROXY_APP_SAMPLE})
                 # Выполняем сборку приложения работы с юнитом HTTP-прокси сервером HTTP/1.1 в режиме CONNECT
                 add_custom_command(TARGET "${SERVER_APP_HTTP11_CONNECT_NAME}" POST_BUILD
                     COMMAND bash "${CMAKE_SOURCE_DIR}/sh/core_dump.sh" "$<TARGET_FILE:${SERVER_APP_HTTP11_CONNECT_NAME}>" "${entitlements_file}"
-                    COMMENT "Sign target "${SERVER_APP_HTTP11_CONNECT_NAME}" to enable core dump on macOS"
+                    COMMENT "Sign target \"${SERVER_APP_HTTP11_CONNECT_NAME}\" to enable core dump on macOS"
                     VERBATIM
                 )
 
                 # Выполняем сборку приложения работы с юнитом HTTP-прокси сервером HTTP/1.1 в режиме FORWARD
                 add_custom_command(TARGET "${SERVER_APP_HTTP11_FORWARD_NAME}" POST_BUILD
                     COMMAND bash "${CMAKE_SOURCE_DIR}/sh/core_dump.sh" "$<TARGET_FILE:${SERVER_APP_HTTP11_FORWARD_NAME}>" "${entitlements_file}"
-                    COMMENT "Sign target "${SERVER_APP_HTTP11_FORWARD_NAME}" to enable core dump on macOS"
+                    COMMENT "Sign target \"${SERVER_APP_HTTP11_FORWARD_NAME}\" to enable core dump on macOS"
                     VERBATIM
                 )
 
                 # Выполняем сборку приложения работы с юнитом HTTP-прокси сервером HTTP/2 в режиме CONNECT
                 add_custom_command(TARGET "${SERVER_APP_HTTP2_CONNECT_NAME}" POST_BUILD
                     COMMAND bash "${CMAKE_SOURCE_DIR}/sh/core_dump.sh" "$<TARGET_FILE:${SERVER_APP_HTTP2_CONNECT_NAME}>" "${entitlements_file}"
-                    COMMENT "Sign target "${SERVER_APP_HTTP2_CONNECT_NAME}" to enable core dump on macOS"
+                    COMMENT "Sign target \"${SERVER_APP_HTTP2_CONNECT_NAME}\" to enable core dump on macOS"
                     VERBATIM
                 )
 
                 # Выполняем сборку приложения работы с юнитом HTTP-прокси сервером HTTP/2 в режиме FORWARD
                 add_custom_command(TARGET "${SERVER_APP_HTTP2_FORWARD_NAME}" POST_BUILD
                     COMMAND bash "${CMAKE_SOURCE_DIR}/sh/core_dump.sh" "$<TARGET_FILE:${SERVER_APP_HTTP2_FORWARD_NAME}>" "${entitlements_file}"
-                    COMMENT "Sign target "${SERVER_APP_HTTP2_FORWARD_NAME}" to enable core dump on macOS"
+                    COMMENT "Sign target \"${SERVER_APP_HTTP2_FORWARD_NAME}\" to enable core dump on macOS"
                     VERBATIM
                 )
 
                 # Выполняем сборку приложения работы с юнитом HTTP-прокси сервером HTTP/3 в режиме CONNECT
                 add_custom_command(TARGET "${SERVER_APP_HTTP3_CONNECT_NAME}" POST_BUILD
                     COMMAND bash "${CMAKE_SOURCE_DIR}/sh/core_dump.sh" "$<TARGET_FILE:${SERVER_APP_HTTP3_CONNECT_NAME}>" "${entitlements_file}"
-                    COMMENT "Sign target "${SERVER_APP_HTTP3_CONNECT_NAME}" to enable core dump on macOS"
+                    COMMENT "Sign target \"${SERVER_APP_HTTP3_CONNECT_NAME}\" to enable core dump on macOS"
                     VERBATIM
                 )
 
                 # Выполняем сборку приложения работы с юнитом HTTP-прокси сервером HTTP/3 в режиме FORWARD
                 add_custom_command(TARGET "${SERVER_APP_HTTP3_FORWARD_NAME}" POST_BUILD
                     COMMAND bash "${CMAKE_SOURCE_DIR}/sh/core_dump.sh" "$<TARGET_FILE:${SERVER_APP_HTTP3_FORWARD_NAME}>" "${entitlements_file}"
-                    COMMENT "Sign target "${SERVER_APP_HTTP3_FORWARD_NAME}" to enable core dump on macOS"
+                    COMMENT "Sign target \"${SERVER_APP_HTTP3_FORWARD_NAME}\" to enable core dump on macOS"
                     VERBATIM
                 )
             endif (${CMAKE_BUILD_HTTPPROXY_APP_SAMPLE})
@@ -7815,6 +7807,7 @@ if (${CMAKE_BUILD_SAMPLES})
                 )
             endif (${CMAKE_BUILD_NET_TLS_APP_SAMPLE})
         endif()
+
         # Сборка модуля CMAKE_ENABLED_PVS
         if (CMAKE_ENABLED_PVS)
             include(FetchContent)
@@ -7910,19 +7903,19 @@ if (${CMAKE_BUILD_SAMPLES})
                 pvs_studio_add_target(TARGET ${SERVER_APP_SOCKS5_NAME}.analyze ALL OUTPUT FORMAT json ANALYZE ${SERVER_APP_SOCKS5_NAME} MODE GA:1,2 LOG target.err ARGS -e ${CMAKE_CURRENT_BINARY_DIR})
             endif (${CMAKE_BUILD_SOCKS5_APP_SAMPLE})
 
-        # Если нужно собрать семплы для работы с WEB клиентом и сервером
-    if (${CMAKE_BUILD_WEB_CLIENT_APP_SAMPLE} OR ${CMAKE_BUILD_WEB_SERVER_APP_SAMPLE})
-        # Подключаем библиотеку AWH ко всем собранным приложениям WEB
-        foreach(web_sample IN ITEMS ${CLIENT_APP_WEB_NAME} ${CLIENT_APP_WEB_BASIC_NAME} ${CLIENT_APP_WEB_BEARER_NAME} ${CLIENT_APP_WEB_DIGEST_NAME} ${CLIENT_APP_WEB_HMAC_NAME} ${CLIENT_APP_WEB_DEFLATE_NAME} ${CLIENT_APP_WEB_STREAM_NAME} ${CLIENT_APP_WEB_MULTI_NAME} ${CLIENT_APP_WEB_PROXY_NAME} ${CLIENT_APP_WEB_CURL_NAME} ${CLIENT_APP_WEB_SCENARIOS_NAME} ${SERVER_APP_WEB_NAME} ${SERVER_APP_WEB_BASIC_NAME} ${SERVER_APP_WEB_BEARER_NAME} ${SERVER_APP_WEB_DIGEST_NAME} ${SERVER_APP_WEB_HMAC_NAME} ${SERVER_APP_WEB_DEFLATE_NAME} ${SERVER_APP_WEB_MULTI_NAME} ${SERVER_APP_WEB_MULTICERT_NAME} ${SERVER_APP_WEB_CLUSTER_NAME})
-            # Проверяем что цель приложения WEB создана
-            if(TARGET ${web_sample})
-                # Подключаем библиотеку AWH и системные зависимости
-                target_link_libraries(${web_sample} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
-            endif()
-        endforeach()
-    endif (${CMAKE_BUILD_WEB_CLIENT_APP_SAMPLE} OR ${CMAKE_BUILD_WEB_SERVER_APP_SAMPLE})
+            # Если нужно собрать семплы для работы с WEB клиентом и сервером
+            if (${CMAKE_BUILD_WEB_CLIENT_APP_SAMPLE} OR ${CMAKE_BUILD_WEB_SERVER_APP_SAMPLE})
+                # Подключаем библиотеку AWH ко всем собранным приложениям WEB
+                foreach(web_sample IN ITEMS ${CLIENT_APP_WEB_NAME} ${CLIENT_APP_WEB_BASIC_NAME} ${CLIENT_APP_WEB_BEARER_NAME} ${CLIENT_APP_WEB_DIGEST_NAME} ${CLIENT_APP_WEB_HMAC_NAME} ${CLIENT_APP_WEB_DEFLATE_NAME} ${CLIENT_APP_WEB_STREAM_NAME} ${CLIENT_APP_WEB_MULTI_NAME} ${CLIENT_APP_WEB_PROXY_NAME} ${CLIENT_APP_WEB_CURL_NAME} ${CLIENT_APP_WEB_SCENARIOS_NAME} ${SERVER_APP_WEB_NAME} ${SERVER_APP_WEB_BASIC_NAME} ${SERVER_APP_WEB_BEARER_NAME} ${SERVER_APP_WEB_DIGEST_NAME} ${SERVER_APP_WEB_HMAC_NAME} ${SERVER_APP_WEB_DEFLATE_NAME} ${SERVER_APP_WEB_MULTI_NAME} ${SERVER_APP_WEB_MULTICERT_NAME} ${SERVER_APP_WEB_CLUSTER_NAME})
+                    # Проверяем что цель приложения WEB создана
+                    if(TARGET ${web_sample})
+                        # Подключаем библиотеку AWH и системные зависимости
+                        target_link_libraries(${web_sample} ${AWH_LIB_NAME} ${DEPEND_LIBRARY} ${AWH_FLAGS})
+                    endif()
+                endforeach()
+            endif (${CMAKE_BUILD_WEB_CLIENT_APP_SAMPLE} OR ${CMAKE_BUILD_WEB_SERVER_APP_SAMPLE})
 
-        # Если нужно собрать семплы для работы с юнитом HTTP-прокси
+            # Если нужно собрать семплы для работы с юнитом HTTP-прокси
             if (${CMAKE_BUILD_HTTPPROXY_APP_SAMPLE})
                 # Выполняем анализ приложения работы с юнитом HTTP-прокси сервером HTTP/1.1 в режиме CONNECT
                 pvs_studio_add_target(TARGET ${SERVER_APP_HTTP11_CONNECT_NAME}.analyze ALL OUTPUT FORMAT json ANALYZE ${SERVER_APP_HTTP11_CONNECT_NAME} MODE GA:1,2 LOG target.err ARGS -e ${CMAKE_CURRENT_BINARY_DIR})

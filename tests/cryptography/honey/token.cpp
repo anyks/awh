@@ -66,7 +66,7 @@ class FixedClock : public awh::honey::anchor_t {
 		 * @return          признак того, что сообщение подписано
 		 *
 		 */
-		bool sign(const void * message, const size_t size, std::vector <uint8_t> & signature) noexcept override {
+		bool sign([[maybe_unused]] const void * message, [[maybe_unused]] const size_t size, [[maybe_unused]] std::vector <uint8_t> & signature) noexcept override {
 			// Якорь времени подписи не делает
 			return false;
 		}
@@ -79,7 +79,7 @@ class FixedClock : public awh::honey::anchor_t {
 		 * @return          признак того, что подпись верна
 		 *
 		 */
-		bool check(const void * message, const size_t size, const std::vector <uint8_t> & signature) noexcept override {
+		bool check([[maybe_unused]] const void * message, [[maybe_unused]] const size_t size, [[maybe_unused]] const std::vector <uint8_t> & signature) noexcept override {
 			// Якорь времени подписи не проверяет
 			return false;
 		}

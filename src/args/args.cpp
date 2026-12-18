@@ -19,9 +19,10 @@
  */
 
 /**
- * Стандартный заголовочный файл
+ * Стандартные заголовочные файлы
  */
 #include <limits>
+#include <iostream>
 
 /**
  * Подключаем заголовочные файлы проекта
@@ -572,7 +573,7 @@ bool awh::args::Args::apply(const lexeme_t & lexeme, const source_t source) noex
 						 */
 						#if defined(DEBUG_MODE)
 							// Выводим в лог сообщение о знаке склейки, описанию неизвестном
-							log::debug("Args: %s \"%s\"", __PRETTY_FUNCTION__, {}, log::flag_t::WARNING, args::message(error_t::CLUSTER), stranger);
+							log::debug("Args: %s \"%c\"", __PRETTY_FUNCTION__, {}, log::flag_t::WARNING, args::message(error_t::CLUSTER), stranger);
 						/**
 						 * Если режим отладки не включён
 						 */
@@ -1463,23 +1464,6 @@ auto awh::args::Args::schema() noexcept -> schema_t & {
 	return this->_schema;
 }
 /**
- * @brief Метод сборки справки о применении
- *
- * @return собранный текст справки
- *
- */
-string awh::args::Args::usage() const noexcept {
-	/**
-	 * Выводим справку, собранную из описания ожидаемых параметров
-	 *
-	 * @note Признак дозволенности повтора передаётся справке настройками сбора:
-	 *       настройка эта описание параметра СТАРШЕ, и справка, её не знающая,
-	 *       обещала бы повтор там, где сбор повторов массивом не собирает
-	 *
-	 */
-	return this->_schema.usage(this->_settings.multiple);
-}
-/**
  * @brief Метод проверки собранного по описанию ожидаемых
  *
  * @return результат проверки
@@ -1532,6 +1516,37 @@ bool awh::args::Args::verify() noexcept {
 	}
 	// Выводим результат проверки собранного
 	return result;
+}
+/**
+ * @brief Метод печати справки о поддерживаемых параметрах
+ *
+ * @param width ширина строки справки в знаках
+ *
+ */
+void awh::args::Args::help(const size_t width) const noexcept {
+	// Собранный текст справки о поддерживаемых параметрах
+	const string text = this->usage(width);
+	// Печатаем справку в стандартный вывод целиком, как она собрана
+	cout << text << endl;
+	// Выполняем сброс стандартного вывода, дабы справка дошла до потребителя сразу
+	cout.flush();
+}
+/**
+ * @brief Метод сборки справки о применении
+ *
+ * @return собранный текст справки
+ *
+ */
+string awh::args::Args::usage(const size_t width) const noexcept {
+	/**
+	 * @brief Выводим справку, собранную из описания ожидаемых параметров
+	 *
+	 * @note Признак дозволенности повтора передаётся справке настройками сбора:
+	 *       настройка эта описание параметра СТАРШЕ, и справка, её не знающая,
+	 *       обещала бы повтор там, где сбор повторов массивом не собирает
+	 *
+	 */
+	return this->_schema.usage(this->_settings.multiple, width);
 }
 /**
  * @brief Метод разбора записи настроек кодеком

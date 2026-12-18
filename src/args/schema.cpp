@@ -31,6 +31,11 @@
 #include <sys/log.hpp>
 
 /**
+ * Подключаем заголовочный файл счёта знаков кодировки UTF-8
+ */
+#include <encoding/unicode/utf8.hpp>
+
+/**
  * Подключаем заголовочный файл модуля
  */
 #include <args/schema.hpp>
@@ -44,6 +49,148 @@ using namespace std;
  * Используем пространство имён параметров запуска приложения
  */
 using namespace awh::args;
+
+/**
+ * @brief Внутренние помощники сборки справки
+ *
+ */
+namespace {
+	/**
+	 * @brief Функция счёта знаков записи в кодировке UTF-8
+	 *
+	 * @note Ширина справки считается ЗНАКАМИ, а не октетами: знак кириллицы
+	 *       занимает два октета, и побайтовый счёт переносил бы русское описание
+	 *       вдвое раньше латинского той же длины, а колонки выравнивал бы врозь
+	 *
+	 * @note Запись, разбору не поддавшаяся, считается по октетам: счёт знаков
+	 *       отвечает на неё нулём, и нулевая ширина остановила бы перенос вовсе
+	 *
+	 * @param text запись для счёта
+	 * @return     число знаков записи
+	 *
+	 */
+	static __AWH_INLINE__ size_t __awh_span__(const string & text) noexcept {
+		// Число знаков записи, посчитанное кодировщиком
+		const size_t count = awh::utf8::length(text);
+		// Выводим число знаков, а при отказе счёта - число октетов
+		return ((count > 0) ? count : text.length());
+	}
+	/**
+	 * @brief Метод разреза текста на строки не шире заданной
+	 *
+	 * @note Перенос идёт ПО СЛОВАМ: слово целиком уходит на следующую строку,
+	 *       коли на нынешней ему места нет. Слово же длиннее самой строки
+	 *       режется по ширине, иначе одна длинная запись (адрес, путь) выступала
+	 *       бы за предел и ломала выравнивание всего перечня
+	 *
+	 * @note Нулевая ширина переноса не задаёт вовсе: текст выдаётся одной строкой
+	 *
+	 * @param text  текст для разреза
+	 * @param width предельная ширина строки в знаках
+	 * @return      строки текста, ни одна не шире предела
+	 *
+	 */
+	static __AWH_INLINE__ vector <string> __awh_lines__(const string & text, const size_t width) noexcept {
+		// Собранные строки текста
+		vector <string> result;
+		// Если ширина переноса не задана, текст остаётся одной строкой
+		if(width == 0){
+			// Добавляем текст целиком единственной строкой
+			result.push_back(text);
+			// Выводим собранные строки
+			return result;
+		}
+		// Собираемая строка текста
+		string line = "";
+		// Число знаков, уже занятых собираемой строкой
+		size_t taken = 0;
+		// Смещение разреза текста
+		size_t start = 0;
+		/**
+		 * Перебор слов поданного текста
+		 */
+		while(start < text.length()){
+			// Место конца очередного слова
+			size_t stop = text.find(' ', start);
+			// Если разделителя за словом нет, словом становится остаток текста
+			if(stop == string::npos)
+				// Запоминаем концом слова конец текста
+				stop = text.length();
+			// Очередное слово текста
+			string word = text.substr(start, stop - start);
+			// Смещаем разбор за разделитель слова
+			start = ((stop < text.length()) ? (stop + 1) : stop);
+			// Если слово пусто, разделителей было несколько подряд
+			if(word.empty())
+				// Продолжаем перебор слов текста
+				continue;
+			// Число знаков очередного слова
+			size_t count = ::__awh_span__(word);
+			/**
+			 * Режем слово, длиннее самой строки, по границам знаков
+			 */
+			while(count > width){
+				// Если строка уже начата, она уходит в собранные
+				if(!line.empty()){
+					// Добавляем начатую строку в собранные
+					result.push_back(::move(line));
+					// Очистка собираемой строки
+					line.clear();
+					// Снимаем счёт знаков очищенной строки
+					taken = 0;
+				}
+				// Число октетов, отрезаемых от слова
+				size_t cut = 0;
+				// Число знаков, уже отрезанных от слова
+				size_t signs = 0;
+				/**
+				 * Отмеряем от слова ровно столько знаков, сколько вмещает строка
+				 */
+				while((cut < word.length()) && (signs < width)){
+					// Длина записи знака по ведущему октету
+					const size_t step = awh::utf8::sequence(static_cast <uint8_t> (word.at(cut)));
+					// Смещаем отрез за запись знака, а при отказе - за один октет
+					cut += ((step > 0) ? step : 1);
+					// Учитываем отрезанный знак
+					signs++;
+				}
+				// Добавляем отрезок слова в собранные строки
+				result.push_back(word.substr(0, cut));
+				// Снимаем со слова выданный отрезок
+				word.erase(0, cut);
+				// Пересчитываем число знаков остатка слова
+				count = ::__awh_span__(word);
+			}
+			// Если строка не начата, слово становится ею
+			if(line.empty()){
+				// Запоминаем слово собираемой строкой
+				line = ::move(word);
+				// Запоминаем число знаков начатой строки
+				taken = count;
+			// Если слову на нынешней строке место есть
+			} else if((taken + 1 + count) <= width) {
+				// Добавляем слово к строке через пробел
+				line.append(1, ' ').append(word);
+				// Учитываем знаки слова и пробела перед ним
+				taken += (1 + count);
+			// Если места слову нет
+			} else {
+				// Добавляем начатую строку в собранные
+				result.push_back(::move(line));
+				// Запоминаем слово новой собираемой строкой
+				line = ::move(word);
+				// Запоминаем число знаков новой строки
+				taken = count;
+			}
+		}
+		// Если строка осталась начатой, она тоже уходит в собранные
+		if(!line.empty())
+			// Добавляем последнюю строку в собранные
+			result.push_back(::move(line));
+		// Выводим собранные строки текста
+		return result;
+	}
+};
 
 /**
  * @brief Конструктор
@@ -78,13 +225,24 @@ void awh::args::Schema::clear() noexcept {
 bool awh::args::Schema::add(const param_t & param) noexcept {
 	// Если длинное имя параметра не подано вовсе
 	if(param.name.empty()){
-		// Выводим в лог сообщение об отсутствии имени параметра
-		log::print("Schema: parameter name is empty", log::flag_t::WARNING);
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Выводим в лог сообщение об отсутствии имени параметра
+			log::debug("Schema: parameter name is empty", __PRETTY_FUNCTION__, {}, log::flag_t::WARNING);
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Выводим в лог сообщение об отсутствии имени параметра
+			log::print("Schema: parameter name is empty", log::flag_t::WARNING);
+		#endif
 		// Выходим из метода, заводить нечего
 		return false;
 	}
 	/**
-	 * Если короткое имя подано, а знаком буквенно-цифровым не является
+	 * @brief Если короткое имя подано, а знаком буквенно-цифровым не является
 	 *
 	 * @warning Указание 3 договора POSIX о наречии программ зовёт коротким именем
 	 *          один знак буквенно-цифровой, и спрос этот стоит тому порукой: знак
@@ -93,14 +251,26 @@ bool awh::args::Schema::add(const param_t & param) noexcept {
 	 *          строки оболочка до программы не доводит вовсе. Прежде описание такие
 	 *          имена принимало и выводило их справкой, обещая наречие, подать
 	 *          которое нельзя. Замерено 15.09.2026 аудитом
+	 *
 	 */
 	if((param.letter != 0) && !(
 		((param.letter >= '0') && (param.letter <= '9')) ||
 		((param.letter >= 'A') && (param.letter <= 'Z')) ||
 		((param.letter >= 'a') && (param.letter <= 'z'))
 	)){
-		// Выводим в лог сообщение о негодном коротком имени
-		log::print("Schema: short name is not alphanumeric", log::flag_t::WARNING);
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Выводим в лог сообщение о негодном коротком имени
+			log::debug("Schema: short name is not alphanumeric", __PRETTY_FUNCTION__, {}, log::flag_t::WARNING);
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Выводим в лог сообщение о негодном коротком имени
+			log::print("Schema: short name is not alphanumeric", log::flag_t::WARNING);
+		#endif
 		// Выходим из метода, заведение отвечено отказом
 		return false;
 	}
@@ -109,7 +279,7 @@ bool awh::args::Schema::add(const param_t & param) noexcept {
 	// Если описание с таким именем уже заведено
 	if(i != this->_names.end()){
 		/**
-		 * Если короткое имя поданного описания занято ИНЫМ описанием
+		 * @brief Если короткое имя поданного описания занято ИНЫМ описанием
 		 *
 		 * @warning Спрос этот стоит ДО всякой правки и обязателен: без него замена
 		 *          описания с занятым коротким именем принималась успехом, розыск
@@ -117,12 +287,24 @@ bool awh::args::Schema::add(const param_t & param) noexcept {
 		 *          заменяемого пропадало вовсе - описание при этом уверяло, что
 		 *          знак у него есть. Замерено 08.09.2026 аудитом: `-h` вело к
 		 *          `host`, тогда как `port` объявлял тот же знак своим
+		 *
 		 */
 		auto letter = this->_letters.find(param.letter);
 		// Если короткое имя занято описанием под ИНЫМ длинным именем
 		if((param.letter != 0) && (letter != this->_letters.end()) && (letter->second != i->second)){
-			// Выводим в лог сообщение о занятости короткого имени
-			log::print("Schema: short name '%c' is already taken", log::flag_t::WARNING, param.letter);
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Выводим в лог сообщение о занятости короткого имени
+				log::debug("Schema: short name '%c' is already taken", __PRETTY_FUNCTION__, {}, log::flag_t::WARNING, param.letter);
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Выводим в лог сообщение о занятости короткого имени
+				log::print("Schema: short name '%c' is already taken", log::flag_t::WARNING, param.letter);
+			#endif
 			// Выходим из метода, заведение отвечено отказом
 			return false;
 		}
@@ -143,8 +325,19 @@ bool awh::args::Schema::add(const param_t & param) noexcept {
 	}
 	// Если короткое имя параметра уже занято иным описанием
 	if((param.letter != 0) && (this->_letters.count(param.letter) > 0)){
-		// Выводим в лог сообщение о занятости короткого имени
-		log::print("Schema: short name '%c' is already taken", log::flag_t::WARNING, param.letter);
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Выводим в лог сообщение о занятости короткого имени
+			log::debug("Schema: short name '%c' is already taken", __PRETTY_FUNCTION__, {}, log::flag_t::WARNING, param.letter);
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Выводим в лог сообщение о занятости короткого имени
+			log::print("Schema: short name '%c' is already taken", log::flag_t::WARNING, param.letter);
+		#endif
 		// Выходим из метода, заведение отвечено отказом
 		return false;
 	}
@@ -159,7 +352,6 @@ bool awh::args::Schema::add(const param_t & param) noexcept {
 	// Сообщаем, что заведение описания выполнено
 	return true;
 }
-
 /**
  * @brief Метод заведения описания ожидаемого параметра
  *
@@ -175,16 +367,15 @@ bool awh::args::Schema::add(const string_view name, const char letter, const val
 	param_t param;
 	// Устанавливаем длинное имя параметра
 	param.name.assign(name);
-	// Устанавливаем короткое имя параметра
-	param.letter = letter;
 	// Устанавливаем потребность параметра в значении
 	param.value = value;
+	// Устанавливаем короткое имя параметра
+	param.letter = letter;
 	// Устанавливаем описание назначения параметра
 	param.description.assign(description);
 	// Выполняем заведение собранного описания
 	return this->add(param);
 }
-
 /**
  * @brief Метод извлечения описания параметра по длинному имени
  *
@@ -202,7 +393,6 @@ auto awh::args::Schema::get(const string_view name) const noexcept -> const para
 	// Выводим отсутствие описания параметра
 	return nullptr;
 }
-
 /**
  * @brief Метод извлечения описания параметра по короткому имени
  *
@@ -220,7 +410,6 @@ auto awh::args::Schema::get(const char letter) const noexcept -> const param_t *
 	// Выводим отсутствие описания параметра
 	return nullptr;
 }
-
 /**
  * @brief Метод разбора склейки коротких имён
  *
@@ -270,7 +459,6 @@ bool awh::args::Schema::cluster(const string_view cluster, vector <string> & res
 	// Сообщаем, что разбор склейки выполнен
 	return true;
 }
-
 /**
  * @brief Метод извлечения описаний всех ожидаемых параметров
  *
@@ -281,7 +469,6 @@ auto awh::args::Schema::params() const noexcept -> const vector <param_t> & {
 	// Выводим описания ожидаемых параметров
 	return this->_params;
 }
-
 /**
  * @brief Метод проверки пустоты описания
  *
@@ -292,7 +479,6 @@ bool awh::args::Schema::empty() const noexcept {
 	// Выводим признак пустоты описания ожидаемых параметров
 	return this->_params.empty();
 }
-
 /**
  * @brief Метод сборки справки о применении
  *
@@ -300,7 +486,7 @@ bool awh::args::Schema::empty() const noexcept {
  * @return         собранный текст справки
  *
  */
-string awh::args::Schema::usage(const bool multiple) const noexcept {
+string awh::args::Schema::usage(const bool multiple, const size_t width) const noexcept {
 	// Собираемый текст справки о применении
 	string result = "";
 	// Если название приложения установлено
@@ -313,10 +499,15 @@ string awh::args::Schema::usage(const bool multiple) const noexcept {
 		if(!this->_description.empty()){
 			// Добавляем в справку перевод строки
 			result.append(1, '\n');
-			// Добавляем в справку описание назначения приложения
-			result.append(this->_description);
-			// Добавляем в справку перевод строки
-			result.append(1, '\n');
+			/**
+			 * Добавляем описание назначения приложения строками не шире предела
+			 */
+			for(const string & line : ::__awh_lines__(this->_description, width)){
+				// Добавляем в справку очередную строку описания
+				result.append(line);
+				// Добавляем в справку перевод строки
+				result.append(1, '\n');
+			}
 		}
 	}
 	// Если описаний ожидаемых параметров нет вовсе
@@ -328,7 +519,7 @@ string awh::args::Schema::usage(const bool multiple) const noexcept {
 	// Выполняем резервирование памяти под строки имён
 	names.reserve(this->_params.size());
 	// Наибольшая длина строки имени параметра
-	size_t width = 0;
+	size_t longest = 0;
 	// Выполняем перебор всех описаний ожидаемых параметров
 	for(auto & param : this->_params){
 		// Собираемая строка имени параметра
@@ -352,10 +543,12 @@ string awh::args::Schema::usage(const bool multiple) const noexcept {
 				name.append("[=VALUE]");
 			break;
 		}
+		// Число знаков собранной строки имени
+		const size_t signs = ::__awh_span__(name);
 		// Если длина строки имени превысила наибольшую
-		if(name.length() > width)
+		if(signs > longest)
 			// Запоминаем длину строки имени наибольшей
-			width = name.length();
+			longest = signs;
 		// Добавляем собранную строку имени в контейнер
 		names.push_back(::move(name));
 	}
@@ -363,37 +556,88 @@ string awh::args::Schema::usage(const bool multiple) const noexcept {
 	result.append(1, '\n');
 	// Добавляем в справку заголовок перечня параметров
 	result.append("Options:").append(1, '\n');
-	// Выполняем перебор всех описаний ожидаемых параметров
+	/**
+	 * @brief Колонка описаний: два знака отступа, имя и два знака промежутка
+	 *
+	 * @note Имя длиннее трети строки колонку НЕ расширяет: такое имя выносится
+	 *       на свою строку, а описание начинается со следующей. Иначе одно
+	 *       длинное имя отъедало бы всю ширину, и описаниям места не оставалось
+	 *
+	 */
+	const size_t cap = ((width > 0) ? (width / 3) : longest);
+	// Ширина, отведённая имени параметра
+	const size_t nameColumn = ((longest < cap) ? longest : cap);
+	// Колонка, с которой начинается описание параметра
+	const size_t column = 2 + nameColumn + 2;
+	// Ширина, остающаяся описанию на строке
+	const size_t room = ((width > column) ? (width - column) : width);
+	/**
+	 * Выполняем перебор всех описаний ожидаемых параметров
+	 */
 	for(size_t i = 0; i < this->_params.size(); i++){
 		// Получаем описание ожидаемого параметра
 		const param_t & param = this->_params.at(i);
-		// Добавляем в справку отступ строки параметра
-		result.append("  ");
-		// Добавляем в справку строку имени параметра
-		result.append(names.at(i));
-		// Добавляем в справку выравнивание описаний по наибольшему имени
-		result.append((width + 2) - names.at(i).length(), ' ');
-		// Добавляем в справку описание назначения параметра
-		result.append(param.description);
+		// Собираемое описание назначения параметра с признаками его подачи
+		string text = param.description;
 		// Если параметр обязателен к подаче
 		if(param.required)
-			// Добавляем в справку признак обязательности параметра
-			result.append(" (required)");
+			// Добавляем в описание признак обязательности параметра
+			text.append(" (required)");
 		// Если параметр несёт значение по умолчанию
 		if(param.preset)
-			// Добавляем в справку значение параметра по умолчанию
-			result.append(fmk::format(" (default: %s)", param.fallback.c_str()));
+			// Добавляем в описание значение параметра по умолчанию
+			text.append(fmk::format(" (default: %s)", param.fallback.c_str()));
 		// Если параметр дозволено подавать повторно и описанием, и настройками сбора
 		if(param.multiple && multiple)
-			// Добавляем в справку признак дозволенности повтора
-			result.append(" (repeatable)");
-		// Добавляем в справку перевод строки
-		result.append(1, '\n');
+			// Добавляем в описание признак дозволенности повтора
+			text.append(" (repeatable)");
+		// Строки описания, перенесённые по ширине, остающейся описанию
+		const vector <string> body = ::__awh_lines__(text, room);
+		// Число знаков строки имени параметра
+		const size_t signs = ::__awh_span__(names.at(i));
+		// Если имя параметра вмещается в отведённую ему колонку
+		if(signs <= nameColumn){
+			// Добавляем в справку отступ и имя параметра
+			result.append("  ").append(names.at(i));
+			// Добавляем в справку выравнивание до колонки описаний
+			result.append(column - 2 - signs, ' ');
+			// Если описание параметра собрано непустым
+			if(!body.empty())
+				// Добавляем в справку первую строку описания
+				result.append(body.front());
+			// Добавляем в справку перевод строки
+			result.append(1, '\n');
+			/**
+			 * Добавляем остальные строки описания с висячим отступом
+			 */
+			for(size_t j = 1; j < body.size(); j++){
+				// Добавляем в справку отступ до колонки описаний
+				result.append(column, ' ');
+				// Добавляем в справку очередную строку описания
+				result.append(body.at(j));
+				// Добавляем в справку перевод строки
+				result.append(1, '\n');
+			}
+		// Если имя параметра отведённую колонку превосходит
+		} else {
+			// Добавляем в справку отступ и имя параметра на своей строке
+			result.append("  ").append(names.at(i)).append(1, '\n');
+			/**
+			 * Добавляем все строки описания с висячим отступом
+			 */
+			for(const string & line : body){
+				// Добавляем в справку отступ до колонки описаний
+				result.append(column, ' ');
+				// Добавляем в справку очередную строку описания
+				result.append(line);
+				// Добавляем в справку перевод строки
+				result.append(1, '\n');
+			}
+		}
 	}
 	// Выводим собранный текст справки
 	return result;
 }
-
 /**
  * @brief Метод установки названия приложения для справки
  *
@@ -416,5 +660,9 @@ void awh::args::Schema::application(const string_view application, const string_
  *
  * \~
  */
-awh::args::Schema::Schema() noexcept :
- _application{""}, _description{""} {}
+awh::args::Schema::Schema() noexcept : _application{""}, _description{""} {}
+/**
+ * @brief Деструктор
+ *
+ */
+awh::args::Schema::~Schema() noexcept = default;

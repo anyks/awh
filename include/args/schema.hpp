@@ -45,18 +45,20 @@
 
 /**
  * \~russian
- * Подавляем системные макросы, занявшие имена членов перечислений ниже:
- * OPTIONAL у MS Windows.
- * Имена снимаются лишь на время объявлений - возврат в конце файла
+ * @brief Подавляем системные макросы, занявшие имена членов перечислений ниже:
+ *        OPTIONAL у MS Windows.
+ *
+ *        Имена снимаются лишь на время объявлений - возврат в конце файла.
  *
  * @warning Препроцессор области видимости не разбирает и заменяет имя даже внутри
  *          «enum class»: объявление обращается в негодное, и сборка встаёт. Замерено
  *          16.09.2026 щупом, подавшим те же макросы ключами собирателя
  *
  * \~english
- * We suppress the system macros, having taken the names of the members of the enumerations below:
- * OPTIONAL at MS Windows.
- * The names are removed only for the time of the declarations - a return is at the end of a file
+ * @brief We suppress the system macros, having taken the names of the members of the enumerations below:
+ *        OPTIONAL at MS Windows.
+ *
+ *        The names are removed only for the time of the declarations - a return is at the end of a file.
  *
  * @warning A preprocessor does not distinguish a scope and replaces a name even inside an
  *          `enum class`: a declaration turns into a worthless one, and a build stops. It was measured
@@ -439,6 +441,9 @@ namespace awh {
 				 *          Замерено 16.09.2026 аудитом
 				 *
 				 * @param multiple признак дозволенности повтора настройками сбора
+				 * @param width    ширина строки справки в знаках; описания переносятся
+				 *                 по словам с висячим отступом, а имя длиннее отведённой
+				 *                 колонки выносится на свою строку
 				 * @return         собранный текст справки
 				 *
 				 * \~english
@@ -456,11 +461,14 @@ namespace awh {
 				 *          It was measured on 2026-09-16 by an audit
 				 *
 				 * @param multiple sign of the permission of a repetition by the settings of the collection
+				 * @param width    width of a help line in signs; descriptions are wrapped
+				 *                 by words with a hanging indent, and a name longer than
+				 *                 the allotted column is carried onto a line of its own
 				 * @return         assembled text of the help
 				 *
 				 * \~
 				 */
-				string usage(const bool multiple = true) const noexcept;
+				string usage(const bool multiple = true, const size_t width = 80) const noexcept;
 			public:
 				/**
 				 * \~russian
@@ -498,10 +506,10 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				~Schema() noexcept = default;
+				~Schema() noexcept;
 		} schema_t;
-	}
-}
+	};
+};
 
 /**
  * Возвращаем подавленные системные макросы

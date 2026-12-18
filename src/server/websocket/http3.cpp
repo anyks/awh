@@ -505,7 +505,7 @@ bool awh::server::Websocket::Http3::provider(const uint64_t sid, const proto::ht
 			 */
 			#if defined(DEBUG_MODE)
 				// Метод запроса
-				const string method = proto::http::methodName(request);
+				const string method = string{proto::http::methodName(request)};
 				// Схема запроса из псевдозаголовка либо защищённая по умолчанию
 				const string scheme = (peer->fields.has(":scheme") ? peer->fields.at(":scheme") : "https");
 				// Полномочия цели запроса

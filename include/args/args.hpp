@@ -620,20 +620,6 @@ namespace awh {
 				schema_t & schema() noexcept;
 				/**
 				 * \~russian
-				 * @brief Метод сборки справки о применении
-				 *
-				 * @return собранный текст справки
-				 *
-				 * \~english
-				 * @brief Method of the assembling of the help of the usage
-				 *
-				 * @return assembled text of the help
-				 *
-				 * \~
-				 */
-				string usage() const noexcept;
-				/**
-				 * \~russian
 				 * @brief Метод проверки собранного по описанию ожидаемых
 				 *
 				 * @details Проверяется подача обязательных параметров, а значения по
@@ -653,6 +639,67 @@ namespace awh {
 				 * \~
 				 */
 				[[nodiscard]] bool verify() noexcept;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод печати справки о поддерживаемых параметрах
+				 *
+				 * @details Справка собирается тем же ходом, что и `usage()`, и печатается
+				 *          в стандартный вывод. Отдельно писать текст справки приложению
+				 *          не нужно: перечень поддерживаемых параметров, их короткие имена,
+				 *          потребность значения и значения по умолчанию берутся из описания.
+				 *
+				 * @note Печать идёт в стандартный вывод, а не в журнал работы: справка
+				 *       есть ответ приложения на запрос потребителя, а не событие его
+				 *       работы, и в журнале ей места нет
+				 *
+				 * @param width ширина строки справки в знаках
+				 *
+				 * \~english
+				 * @brief Method of the printing of the help on the supported parameters
+				 *
+				 * @details A help is assembled by the same way as by `usage()` and is printed to the
+				 *          standard output. An application needs not to write a text of the help
+				 *          separately: a list of the supported parameters, their short names, a need
+				 *          of a value and default values are taken from the description.
+				 *
+				 * @note The printing goes to the standard output, and not into a log of the work: a help
+				 *       is an answer of an application to a request of a consumer, and not an event of
+				 *       its work, and there is no place for it in a log
+				 *
+				 * @param width width of a help line in signs
+				 *
+				 * \~
+				 */
+				void help(const size_t width = 80) const noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод сборки справки о применении
+				 *
+				 * @details Справка собирается описанием ожидаемых и выдаётся текстом,
+				 *          годным к печати как есть: имена выровнены в колонку, описания
+				 *          перенесены по словам с висячим отступом, а признаки подачи
+				 *          (обязательность, значение по умолчанию, дозволенность повтора)
+				 *          дописаны к описанию того же параметра.
+				 *
+				 * @param width ширина строки справки в знаках
+				 * @return      собранный текст справки
+				 *
+				 * \~english
+				 * @brief Method of the assembling of the help of the usage
+				 *
+				 * @details A help is assembled by the description of the expected parameters and is
+				 *          issued as a text fit to be printed as it is: names are aligned into a column,
+				 *          descriptions are wrapped by words with a hanging indent, and the signs of
+				 *          submission (a necessity, a default value, a permission of a repeat) are
+				 *          appended to the description of that same parameter.
+				 *
+				 * @param width width of a help line in signs
+				 * @return      assembled text of the help
+				 *
+				 * \~
+				 */
+				string usage(const size_t width = 80) const noexcept;
 			public:
 				/**
 				 * \~russian
