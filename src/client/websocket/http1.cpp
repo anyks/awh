@@ -76,6 +76,14 @@ bool awh::client::Websocket::Http1::upgrade(peer_t & peer) noexcept {
 			const event::id_t eid = static_cast <event::id_t> (this->_client._id.eid);
 			// Дописываем заголовок адресата из цели соединения
 			retry.append(fmk::format("Host: %s:%u\r\n", this->_client._unit->client.getTarget(eid).c_str(), this->_client._unit->client.getTargetPort(eid)));
+			// Формируем стандартные заголовки повторного запроса
+			proto::http::headers_t defaults(make_unique <proto::http::request_t> (proto::http::version_t::HTTP1_1, proto::http::method_t::GET, this->_client._path));
+			// Дополняем запрос стандартными заголовками
+			defaults.addDefaultHeaders();
+			// Если агент сформирован — дописываем заголовок User-Agent
+			if(defaults.has("User-Agent"))
+				// Дописываем заголовок агента в повторный запрос
+				retry.append(fmk::format("User-Agent: %s\r\n", defaults.at("User-Agent").c_str()));
 			// Дописываем заголовки переключения протокола с прежним ключом
 			retry.append("Upgrade: websocket\r\nConnection: Upgrade\r\n");
 			// Дописываем ключ запроса рукопожатия
@@ -331,6 +339,14 @@ bool awh::client::Websocket::Http1::start() noexcept {
 		string request = fmk::format("GET %s HTTP/1.1\r\n", this->_client._path.c_str());
 		// Дописываем заголовок адресата из цели соединения
 		request.append(fmk::format("Host: %s:%u\r\n", this->_client._unit->client.getTarget(eid).c_str(), this->_client._unit->client.getTargetPort(eid)));
+		// Формируем стандартные заголовки запроса
+		proto::http::headers_t defaults(make_unique <proto::http::request_t> (proto::http::version_t::HTTP1_1, proto::http::method_t::GET, this->_client._path));
+		// Дополняем запрос стандартными заголовками
+		defaults.addDefaultHeaders();
+		// Если агент сформирован — дописываем заголовок User-Agent
+		if(defaults.has("User-Agent"))
+			// Дописываем заголовок агента в запрос
+			request.append(fmk::format("User-Agent: %s\r\n", defaults.at("User-Agent").c_str()));
 		// Дописываем заголовки переключения протокола
 		request.append("Upgrade: websocket\r\nConnection: Upgrade\r\n");
 		// Дописываем ключ запроса рукопожатия

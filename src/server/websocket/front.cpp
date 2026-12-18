@@ -278,8 +278,18 @@ void awh::server::Websocket::Front::debug(const string & banner, const string & 
  *
  */
 void awh::server::Websocket::Front::debugResponse(const string & version, const proto::http::headers_t & fields) noexcept {
-	// Код состояния ответа из псевдозаголовка статуса
-	const uint16_t code = (fields.has(":status") ? fmk::atoi <uint16_t> (fields.at(":status")) : 0);
+	// Код состояния ответа
+	uint16_t code = 0;
+	// Получаем объект провайдера контейнера заголовков
+	const proto::http::provider_t * provider = fields.provider();
+	// Если ответ несёт провайдер — берём код состояния из него
+	if((provider != nullptr) && (provider->direct == proto::http::direct_t::RESPONSE))
+		// Код состояния из провайдера ответа
+		code = static_cast <const proto::http::response_t *> (provider)->code;
+	// Иначе берём код состояния из псевдозаголовка статуса
+	else if(fields.has(":status"))
+		// Код состояния из псевдозаголовка статуса
+		code = fmk::atoi <uint16_t> (fields.at(":status"));
 	// Сообщение ответа по коду состояния
 	const string message = string(proto::http::statusMessage(code));
 	// Выводим ответ с найденным кодом состояния

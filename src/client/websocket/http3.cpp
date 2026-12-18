@@ -97,6 +97,14 @@ bool awh::client::Websocket::Http3::sendPeer(peer_t & peer) noexcept {
 		fields.emplace_back(":scheme", (this->_client._id.ctl > 0) ? "https" : "http");
 		// Дописываем псевдо-заголовок пути цели
 		fields.emplace_back(":path", this->_client._path);
+		// Формируем стандартные заголовки запроса
+		proto::http::headers_t defaults(make_unique <proto::http::request_t> (proto::http::version_t::HTTP3, proto::http::method_t::CONNECT, this->_client._path));
+		// Дополняем запрос стандартными заголовками
+		defaults.addDefaultHeaders();
+		// Если агент сформирован — добавляем его в поля запроса
+		if(defaults.has("User-Agent"))
+			// Дописываем заголовок агента
+			fields.emplace_back("user-agent", defaults.at("User-Agent"));
 		// Если источник запроса задан — добавляем его заголовок
 		if(!this->_client._origin.empty())
 			// Дописываем заголовок источника запроса
@@ -104,7 +112,7 @@ bool awh::client::Websocket::Http3::sendPeer(peer_t & peer) noexcept {
 		// Дописываем ключ запроса рукопожатия
 		fields.emplace_back("sec-websocket-key", peer.handshake.key);
 		// Дописываем версию протокола WebSocket
-		fields.emplace_back("sec-websocket-version", ::to_string(peer.handshake.version));
+		fields.emplace_back("sec-websocket-version", fmk::itoa <uint16_t> (peer.handshake.version, 10));
 		// Если подпротоколы предложены
 		if(!peer.handshake.subprotocols.empty()){
 			// Перечисление предложенных подпротоколов

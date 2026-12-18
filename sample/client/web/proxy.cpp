@@ -249,6 +249,8 @@ typedef class Demo {
 			proto::http::headers_t response(make_unique <proto::http::response_t> (this->_targetVersion, static_cast <uint16_t> (200), "OK"));
 			// Устанавливаем заголовок типа содержимого
 			response.emplace("Content-Type", "text/plain", proto::http::headers_t::mode_t::REPLACE);
+			// Добавляем стандартные заголовки ответа (Server, X-Powered-By, Date)
+			static_cast <void> (response.addDefaultHeaders());
 			// Отправляем эхо тела запроса ответом сервера
 			this->_origin->send(cid, sid, response, this->_request.data(), this->_request.size());
 		}
@@ -264,7 +266,9 @@ typedef class Demo {
 			// Заголовки запроса с провайдером
 			proto::http::headers_t headers(make_unique <proto::http::request_t> (this->_targetVersion, proto::http::method_t::POST, "/echo"));
 			// Дописываем заголовок адресата
-			headers.emplace("Host", ("127.0.0.1:" + to_string(this->_originPort)), proto::http::headers_t::mode_t::REPLACE);
+			headers.emplace("Host", fmk::format("127.0.0.1:%u", this->_originPort), proto::http::headers_t::mode_t::REPLACE);
+			// Добавляем стандартные заголовки запроса (User-Agent)
+			static_cast <void> (headers.addDefaultHeaders());
 			// Отправляем запрос с телом к целевому серверу через туннель прокси
 			this->_client->send(headers, "Hello WEB", 9);
 		}

@@ -182,11 +182,11 @@ void awh::server::Websocket::Http3::upgrade(const uint64_t sid, peer_t & peer) n
 		// Если HTTP-авторизация не пройдена — вызываем авторизацию и завершаем поток
 		if(!this->authorize(peer)){
 			// Собираем заголовки вызова авторизации расширенного CONNECT
-			proto::http::headers_t headers;
-			// Устанавливаем псевдо-заголовок статуса вызова авторизации
-			headers.emplace(":status", "401");
+			proto::http::headers_t headers(make_unique <proto::http::response_t> (proto::http::version_t::HTTP3, static_cast <uint16_t> (401), string(proto::http::statusMessage(401))));
 			// Устанавливаем заголовок вызова авторизации из сессии
 			headers.emplace("www-authenticate", peer.authorization.header());
+			// Дополняем ответ стандартными заголовками
+			headers.addDefaultHeaders();
 			/**
 			 * Если включён режим отладки
 			 */
@@ -201,12 +201,10 @@ void awh::server::Websocket::Http3::upgrade(const uint64_t sid, peer_t & peer) n
 		}
 		// Если запрос рукопожатия корректный
 		if(this->handshake(peer)){
-			// Собираем заголовки успешного ответа расширенного CONNECT
-			proto::http::headers_t headers;
 			// Формируем параметры ответа сервера
 			const proto::websocket_t::handshake_t answer = peer.codec.response(peer.handshake);
-			// Устанавливаем псевдо-заголовок статуса успеха
-			headers.emplace(":status", "200");
+			// Собираем заголовки успешного ответа расширенного CONNECT
+			proto::http::headers_t headers(make_unique <proto::http::response_t> (proto::http::version_t::HTTP3, static_cast <uint16_t> (200), string(proto::http::statusMessage(200))));
 			// Устанавливаем ключ ответа сервера
 			headers.emplace("sec-websocket-accept", answer.accept);
 			// Если подпротокол выбран
@@ -236,6 +234,8 @@ void awh::server::Websocket::Http3::upgrade(const uint64_t sid, peer_t & peer) n
 				// Устанавливаем заголовок согласованного расширения permessage-deflate
 				headers.emplace("sec-websocket-extensions", agreed);
 			}
+			// Дополняем ответ стандартными заголовками
+			headers.addDefaultHeaders();
 			/**
 			 * Если включён режим отладки
 			 */
@@ -255,10 +255,12 @@ void awh::server::Websocket::Http3::upgrade(const uint64_t sid, peer_t & peer) n
 			peer.ctx.negotiated = answer.permessageDeflate;
 		// Если запрос рукопожатия некорректный
 		} else {
+			// Код состояния ответа отказа
+			const uint16_t code = (peer.forbidden ? 403 : 400);
 			// Собираем заголовки ответа отказа
-			proto::http::headers_t headers;
-			// Устанавливаем псевдо-заголовок статуса отказа
-			headers.emplace(":status", (peer.forbidden ? "403" : "400"));
+			proto::http::headers_t headers(make_unique <proto::http::response_t> (proto::http::version_t::HTTP3, code, string(proto::http::statusMessage(code))));
+			// Дополняем ответ стандартными заголовками
+			headers.addDefaultHeaders();
 			/**
 			 * Если включён режим отладки
 			 */
@@ -524,9 +526,9 @@ bool awh::server::Websocket::Http3::provider(const uint64_t sid, const proto::ht
 			// Если запрос — расширенный CONNECT с неподдерживаемым протоколом туннеля
 			else if(fmk::compare(proto::http::methodName(request), "CONNECT") && !request->protocol.empty()) {
 				// Собираем заголовки отказа реализации протокола туннеля
-				proto::http::headers_t headers;
-				// Устанавливаем псевдо-заголовок статуса отказа (RFC 9220 §3)
-				headers.emplace(":status", "501");
+				proto::http::headers_t headers(make_unique <proto::http::response_t> (proto::http::version_t::HTTP3, static_cast <uint16_t> (501), string(proto::http::statusMessage(501))));
+				// Дополняем ответ стандартными заголовками
+				headers.addDefaultHeaders();
 				/**
 				 * Если включён режим отладки
 				 */
@@ -539,9 +541,9 @@ bool awh::server::Websocket::Http3::provider(const uint64_t sid, const proto::ht
 			// Если запрос не является расширенным CONNECT
 			} else {
 				// Собираем заголовки отказа некорректного запроса
-				proto::http::headers_t headers;
-				// Устанавливаем псевдо-заголовок статуса отказа
-				headers.emplace(":status", "400");
+				proto::http::headers_t headers(make_unique <proto::http::response_t> (proto::http::version_t::HTTP3, static_cast <uint16_t> (400), string(proto::http::statusMessage(400))));
+				// Дополняем ответ стандартными заголовками
+				headers.addDefaultHeaders();
 				/**
 				 * Если включён режим отладки
 				 */

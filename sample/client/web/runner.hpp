@@ -110,6 +110,8 @@ namespace webclient {
 		bool customCodec;
 		// Признак сжатия тела запроса GZip
 		bool requestGzip;
+		// Признак явного задания строки User-Agent
+		bool userAgentSet;
 		// Признак запуска клиента во внешнем уже работающем цикле событий
 		bool externalLoop;
 		// Количество повторов шага при таймауте во внешнем цикле
@@ -174,13 +176,13 @@ namespace webclient {
 		 */
 		explicit Options() noexcept :
 		 follow(false), insecure(false), customCodec(false),
-		 requestGzip(false), externalLoop(false), retries(0),
-		 redirects(15), timeout(15000), pingToken(0), pullChunk(0),
+		 requestGzip(false), userAgentSet(false), externalLoop(false),
+		 retries(0), redirects(15), timeout(15000), pingToken(0), pullChunk(0),
 		 scheme(scheme_t::NONE), version(version_t::AUTO),
 		 mode(body_mode_t::FIXED), family(event::family_t::IPV4),
 		 url{""}, key{""}, body{""}, user{""}, pass{""}, hash{"SHA256"},
 		 token{""}, keyId{""}, label{"sig1"}, cacert{""}, method{"GET"},
-		 userAgent{"anyks-web-curl/1.0"}, dnsServers{""}, resolveHost{""},
+		 userAgent{""}, dnsServers{""}, resolveHost{""},
 		 resolveAddr{""}, post{nullptr} {}
 	} options_t;
 	/**
@@ -723,8 +725,12 @@ namespace webclient {
 					proto::http::headers_t headers(::move(provider));
 					// Устанавливаем заголовок адресата из разобранного адреса
 					headers.emplace("Host", uri.print(uri_t::item_t::HOST), proto::http::headers_t::mode_t::REPLACE);
-					// Если строка User-Agent задана — устанавливаем её
-					if(!this->_opt.userAgent.empty())
+					// Если строка User-Agent не задана параметром — формируем стандартные заголовки модулем
+					if(!this->_opt.userAgentSet)
+						// Добавляем стандартные заголовки запроса (User-Agent)
+						static_cast <void> (headers.addDefaultHeaders());
+					// Если строка User-Agent задана явно и не пуста — устанавливаем её
+					else if(!this->_opt.userAgent.empty())
 						// Устанавливаем заголовок User-Agent
 						headers.emplace("User-Agent", this->_opt.userAgent, proto::http::headers_t::mode_t::REPLACE);
 					/**

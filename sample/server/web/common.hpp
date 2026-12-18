@@ -330,7 +330,9 @@ namespace webdemo {
 				// Заголовки запроса
 				proto::http::headers_t headers(make_unique <proto::http::request_t> (version, proto::http::method_t::POST, "/echo"));
 				// Дописываем заголовок адресата
-				headers.emplace("Host", ("127.0.0.1:" + ::to_string(this->_port)), proto::http::headers_t::mode_t::REPLACE);
+				headers.emplace("Host", fmk::format("127.0.0.1:%u", this->_port), proto::http::headers_t::mode_t::REPLACE);
+				// Добавляем стандартные заголовки запроса (User-Agent)
+				static_cast <void> (headers.addDefaultHeaders());
 				// Если запрос отправляется потоково
 				if(this->_stream){
 					// Отправляем заголовки запроса
@@ -406,6 +408,8 @@ namespace webdemo {
 				proto::http::headers_t response(make_unique <proto::http::response_t> (this->_version, static_cast <uint16_t> (200), "OK"));
 				// Устанавливаем заголовок типа содержимого
 				response.emplace("Content-Type", "text/plain", proto::http::headers_t::mode_t::REPLACE);
+				// Добавляем стандартные заголовки ответа (Server, X-Powered-By, Date)
+				static_cast <void> (response.addDefaultHeaders());
 				// Если включён режим сжатия при фиксированном ответе - заголовок выставит сервер
 				if(this->_stream){
 					// Отправляем заголовки потокового ответа

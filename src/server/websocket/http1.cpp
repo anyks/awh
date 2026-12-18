@@ -55,12 +55,16 @@ bool awh::server::Websocket::Http1::upgrade(peer_t & peer) noexcept {
 		);
 		// Если HTTP-авторизация не пройдена — вызываем авторизацию и закрываем соединение
 		if(!this->authorize(peer)){
-			// Собираем ответ вызова авторизации переключения протокола
-			string response = "HTTP/1.1 401 Unauthorized\r\n";
+			// Заголовки ответа вызова авторизации
+			proto::http::headers_t headers(make_unique <proto::http::response_t> (proto::http::version_t::HTTP1_1, static_cast <uint16_t> (401), string(proto::http::statusMessage(401))));
 			// Добавляем заголовок вызова авторизации из сессии
-			response.append(fmk::format("WWW-Authenticate: %s\r\n", peer.authorization.header().c_str()));
-			// Завершаем шапку ответа пустой строкой
-			response.append("Content-Length: 0\r\n\r\n");
+			headers.emplace("WWW-Authenticate", peer.authorization.header());
+			// Завершаем тело ответа нулевой длины
+			headers.emplace("Content-Length", "0");
+			// Дополняем ответ стандартными заголовками
+			headers.addDefaultHeaders();
+			// Собираем ответ вызова авторизации переключения протокола
+			const string response = headers.print(proto::http::proto_t::WEBSOCKET1);
 			/**
 			 * Если включён режим отладки
 			 */
@@ -81,12 +85,18 @@ bool awh::server::Websocket::Http1::upgrade(peer_t & peer) noexcept {
 		if(upgradeToken && this->handshake(peer)){
 			// Формируем параметры ответа сервера
 			const proto::websocket_t::handshake_t answer = peer.codec.response(peer.handshake);
-			// Собираем стартовую строку ответа переключения протокола
-			string response = fmk::format("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: %s\r\n", answer.accept.c_str());
+			// Заголовки ответа переключения протокола
+			proto::http::headers_t headers(make_unique <proto::http::response_t> (proto::http::version_t::HTTP1_1, static_cast <uint16_t> (101), string(proto::http::statusMessage(101))));
+			// Устанавливаем заголовок переключения протокола
+			headers.emplace("Upgrade", "websocket");
+			// Устанавливаем заголовок соединения
+			headers.emplace("Connection", "Upgrade");
+			// Устанавливаем ключ ответа сервера
+			headers.emplace("Sec-WebSocket-Accept", answer.accept);
 			// Если подпротокол выбран
 			if(!answer.protocol.empty())
 				// Добавляем заголовок выбранного подпротокола
-				response.append(fmk::format("Sec-WebSocket-Protocol: %s\r\n", answer.protocol.c_str()));
+				headers.emplace("Sec-WebSocket-Protocol", answer.protocol);
 			// Если расширение permessage-deflate согласовано — добавляем его заголовок
 			if(answer.permessageDeflate){
 				// Значение заголовка согласованного расширения permessage-deflate
@@ -108,10 +118,12 @@ bool awh::server::Websocket::Http1::upgrade(peer_t & peer) noexcept {
 					// Дописываем окно клиента в согласованное расширение
 					agreed.append(fmk::format("; client_max_window_bits=%u", static_cast <unsigned> (answer.client.windowBits)));
 				// Добавляем заголовок согласованного расширения permessage-deflate
-				response.append(fmk::format("Sec-WebSocket-Extensions: %s\r\n", agreed.c_str()));
+				headers.emplace("Sec-WebSocket-Extensions", agreed);
 			}
-			// Завершаем шапку ответа пустой строкой
-			response.append("\r\n");
+			// Дополняем ответ стандартными заголовками
+			headers.addDefaultHeaders();
+			// Собираем ответ переключения протокола
+			const string response = headers.print(proto::http::proto_t::WEBSOCKET1);
 			/**
 			 * Если включён режим отладки
 			 */
@@ -132,8 +144,18 @@ bool awh::server::Websocket::Http1::upgrade(peer_t & peer) noexcept {
 			}
 		// Если запрос рукопожатия некорректный
 		} else {
+			// Код состояния ответа отказа переключения протокола
+			const uint16_t code = (peer.forbidden ? 403 : 400);
+			// Заголовки ответа отказа переключения протокола
+			proto::http::headers_t headers(make_unique <proto::http::response_t> (proto::http::version_t::HTTP1_1, code, string(proto::http::statusMessage(code))));
+			// Устанавливаем заголовок закрытия соединения
+			headers.emplace("Connection", "close");
+			// Завершаем тело ответа нулевой длины
+			headers.emplace("Content-Length", "0");
+			// Дополняем ответ стандартными заголовками
+			headers.addDefaultHeaders();
 			// Собираем ответ отказа переключения протокола
-			const string response = (peer.forbidden ? "HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n" : "HTTP/1.1 400 Bad Request\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
+			const string response = headers.print(proto::http::proto_t::WEBSOCKET1);
 			/**
 			 * Если включён режим отладки
 			 */

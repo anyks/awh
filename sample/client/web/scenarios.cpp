@@ -483,6 +483,8 @@ namespace scenarios {
 			proto::http::headers_t responseHeaders(const uint16_t code = 200, const string & message = "OK") noexcept {
 				// Заголовки ответа с провайдером фактической версии
 				proto::http::headers_t headers(make_unique <proto::http::response_t> (this->_settings.version, code, message));
+				// Добавляем стандартные заголовки ответа (Server, X-Powered-By, Date)
+				static_cast <void> (headers.addDefaultHeaders());
 				// Выводим заголовки ответа
 				return headers;
 			}
@@ -960,7 +962,9 @@ namespace scenarios {
 				// Заголовки запроса с провайдером
 				proto::http::headers_t headers(make_unique <proto::http::request_t> (version, proto::http::method_t::GET, "/start"));
 				// Устанавливаем заголовок адресата
-				headers.emplace("Host", ("127.0.0.1:" + fmk::itoa <uint16_t> (this->_port, 10)), proto::http::headers_t::mode_t::REPLACE);
+				headers.emplace("Host", fmk::format("127.0.0.1:%u", this->_port), proto::http::headers_t::mode_t::REPLACE);
+				// Добавляем стандартные заголовки запроса (User-Agent)
+				static_cast <void> (headers.addDefaultHeaders());
 				// Отправляем запрос
 				this->_client->send(headers);
 			}

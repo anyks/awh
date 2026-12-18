@@ -371,7 +371,7 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 	// Метка подписи HMAC
 	addOption(parser, "hmac-label", 0, args::Schema::value_t::REQUIRED, "HMAC signature label (default sig1)");
 	// Строка User-Agent
-	addOption(parser, "user-agent", 'A', args::Schema::value_t::REQUIRED, "User-Agent header (empty disables)");
+	addOption(parser, "user-agent", 'A', args::Schema::value_t::REQUIRED, "User-Agent header (default generated; empty disables)");
 	// Сжатие ответа всеми кодеками
 	addOption(parser, "compressed", 0, args::Schema::value_t::NONE, "accept and decode gzip, deflate, br, zstd");
 	// Сторожевой таймаут
@@ -674,9 +674,12 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 		// Устанавливаем список DNS-серверов
 		options.dnsServers = parser.get <string> ("dns");
 	// Строка User-Agent
-	if(parseError.empty() && parser.has("user-agent"))
+	if(parseError.empty() && parser.has("user-agent")){
+		// Отмечаем явное задание строки User-Agent
+		options.userAgentSet = true;
 		// Устанавливаем строку User-Agent
 		options.userAgent = parser.get <string> ("user-agent");
+	}
 	// Токен проверки живости соединения
 	if(parseError.empty() && parser.has("ping")){
 		// Токен PING, разобранный из текста
