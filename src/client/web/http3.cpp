@@ -702,17 +702,6 @@ void awh::client::Web::Http3::available(const size_t room) noexcept {
 	}
 }
 /**
- * @brief Метод закрытия соединения фронта
- *
- * @param code   код закрытия
- * @param reason причина закрытия
- *
- */
-void awh::client::Web::Http3::close(const uint64_t code, string_view reason) noexcept {
-	// Закрываем соединение средствами клиентского фасада
-	this->_client.close(code, reason);
-}
-/**
  * @brief Метод обработки получения октетов соединения
  *
  * @param buffer буфер входящих октетов

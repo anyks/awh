@@ -1018,14 +1018,6 @@ namespace awh {
 				 */
 				void available(const size_t room) noexcept override;
 				/**
-				 * @brief Метод закрытия соединения фронта
-				 *
-				 * @param code   код закрытия
-				 * @param reason причина закрытия
-				 *
-				 */
-				void close(const uint64_t code, string_view reason) noexcept override;
-				/**
 				 * @brief Метод обработки получения октетов соединения
 				 *
 				 * @param buffer буфер входящих октетов
