@@ -1712,16 +1712,26 @@ void awh::server::Socks5::sendTunnel(peer_t & peer, const void * buffer, const s
 		 * Перекладываем записи потоков к целевому узлу, сохраняя номер потока и границы
 		 */
 		for(auto & record : records){
-			// Пустые записи не отправляются: нулевая длина означает конец ассоциации
-			if(record.data.empty())
-				// Переходим к следующей записи
-				continue;
 			// Метаданные отправляемого сообщения SCTP
 			net::sctp::minfo_t info;
 			// Устанавливаем номер потока приложения отправляемого сообщения
 			info.num = static_cast <uint16_t> (record.sid);
-			// Отправляем запись потока целевому узлу завершённым сообщением SCTP
-			this->_client.send(peer.eid, record.data.data(), record.data.size(), info, true);
+			// Если запись несёт данные потока — отправляем их сообщением SCTP
+			if(!record.data.empty()){
+				// Помечаем данные как полезную нагрузку DTLS
+				info.ppid = net::sctp::ppid_t::DTLS;
+				// Отправляем данные потока целевому узлу завершённым сообщением SCTP
+				this->_client.send(peer.eid, record.data.data(), record.data.size(), info, true);
+			}
+			// Если запись завершает поток — отправляем маркер завершения отдельной записью
+			if(record.fin){
+				// Помечаем запись как маркер завершения потока HTTP/3
+				info.ppid = net::sctp::ppid_t::WEBRTC_BIN;
+				// Октет-заглушка маркера завершения потока
+				const uint8_t marker = 0;
+				// Отправляем маркер завершения потока отдельной записью SCTP
+				this->_client.send(peer.eid, &marker, sizeof(marker), info, true);
+			}
 		}
 	#endif
 }
@@ -1831,10 +1841,14 @@ bool awh::server::Socks5::sendReply(const event::id_t eid, proto::socks5_t::ctx_
 			return;
 		// Проводное представление записи потока туннеля
 		string wire = "";
-		// Признак завершения потока — пустая запись: граница записи ассоциации концом потока не является
-		const bool fin = (size == 0);
-		// Собираем запись потока туннеля
-		proto::tunnel::encode(wire, info.num, data, size, fin);
+		// Если пришёл маркер завершения потока — собираем пустую завершающую запись
+		if(info.ppid == static_cast <uint32_t> (net::sctp::ppid_t::WEBRTC_BIN))
+			// Собираем пустую завершающую запись потока туннеля
+			proto::tunnel::encode(wire, info.num, nullptr, 0, true);
+		// Иначе собираем запись данных потока туннеля
+		else
+			// Собираем запись данных потока туннеля без признака завершения
+			proto::tunnel::encode(wire, info.num, data, size, false);
 		// Отправляем запись потока прокси-клиенту
 		this->sendClient(entry->second, reinterpret_cast <const uint8_t *> (wire.data()), wire.size());
 	}
