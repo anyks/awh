@@ -10860,8 +10860,17 @@ namespace sctp {
 				}
 				// Буфер головы настроек отправки
 				uint8_t head[HEAD_SIZE]{0};
+				/**
+				 * Признак конца записи на укладываемом куске
+				 *
+				 * @note Частичная постановка запись не завершает: остаток буфера досылается
+				 *       отдельной отправкой, и преждевременная граница разорвала бы запись
+				 *       на несколько. Границу несёт лишь кусок, принятый целиком
+				 *
+				 */
+				const bool complete = (node->transfer.sctp.use().complete && (length == size));
 				// Кодируем заголовок SCTP: получатель по нему восстановит границу записи
-				::sctp::encode(head, node->transfer.sctp.use().info, node->transfer.sctp.use().complete, length);
+				::sctp::encode(head, node->transfer.sctp.use().info, complete, length);
 				// Кладём заголовок и тело одним элементом очереди, чтобы граница записи не потерялась
 				return node->transfer.queue.push(head, HEAD_SIZE, buffer, length);
 			}
@@ -11075,6 +11084,63 @@ namespace sctp {
 		// Выводим положительный результат
 		return true;
 	}
+	/**
+	 * @brief Если операционной системой является FreeBSD
+	 *
+	 * @note Отложенная граница записи опирается на остаток записи и режим явной
+	 *       границы, а они ведутся лишь там, где протокол в системе есть
+	 *
+	 */
+	#if defined(__FreeBSD__)
+		/**
+		 * @brief Шаблон функции отправки куска записи SCTP с отложенной границей
+		 *
+		 * @tparam T тип узла события
+		 *
+		 */
+		template <class T>
+		/**
+		 * @brief Функция отправки куска записи SCTP с отложенной границей
+		 *
+		 * @details Границу записи несёт лишь последний октет записи: на частичном
+		 *          приёме ядром флаг закрыл бы запись раньше срока, и хвост ушёл бы
+		 *          отдельной записью. Пока остаток записи больше одного октета, кусок
+		 *          уходит без границы, а последний октет - с ней, уже после приёма
+		 *          всего тела. В режиме явной границы запись собирается из нескольких
+		 *          обращений, и граница на последнем октете закрывает её целиком.
+		 *
+		 * @param node    узел события
+		 * @param buffer  буфер отправляемых данных
+		 * @param size    размер отправляемых данных
+		 * @param address адрес удалённого узла
+		 * @param addrlen размер адреса удалённого узла
+		 * @return        количество отправленных октетов либо -1 при отказе
+		 *
+		 */
+		static ssize_t send(T * node, const void * buffer, const size_t size, const struct sockaddr * address, const socklen_t addrlen) noexcept {
+			// Признак завершения сообщения на этом куске
+			bool end = node->transfer.sctp.use().complete;
+			// Размер отправляемого куска записи
+			size_t length = size;
+			/**
+			 * @brief Если запись завершается в режиме явной границы, а кусок больше одного октета
+			 *
+			 * @note Последний октет придерживаем и шлём отдельно: границу ставим лишь на нём,
+			 *       когда всё тело записи уже принято ядром, иначе частичный приём закрыл бы
+			 *       запись раньше срока. Правило по размеру куска работает и в прямой отправке
+			 *       мимо очереди, где остаток записи не ведётся
+			 *
+			 */
+			if(end && node->transfer.sctp.use().partial && (size > 1)){
+				// Придерживаем последний октет куска для отдельной отправки с границей
+				length = (size - 1);
+				// Снимаем признак конца записи с этого куска
+				end = false;
+			}
+			// Отправляем кусок записи с метаданными узла
+			return eth::sctp::send(node->transfer.sock, buffer, length, address, addrlen, node->transfer.sctp.use().info, end);
+		}
+	#endif
 	/**
 	 * @brief Шаблон функции выдачи полученных данных потребителю
 	 *
@@ -17442,13 +17508,7 @@ namespace io {
 										// Если протокол интернета установлен как SCTP
 										if(peer->state.protocol == event::protocol_t::SCTP)
 											// Поток уходит через handoff: он не даст очереди опередить сокет
-											bytes = eth::sctp::send(
-												peer->transfer.sock,
-												reinterpret_cast <const uint8_t *> (buffer),
-												size, nullptr, 0,
-												peer->transfer.sctp.use().info,
-												peer->transfer.sctp.use().complete
-											);
+											bytes = ::sctp::send(peer, buffer, size, nullptr, 0);
 										// Поток уходит через handoff: он не даст очереди опередить сокет
 										else bytes = ::handoff::send(peer, peer->transfer.sock, reinterpret_cast <const uint8_t *> (buffer), size);
 									/**
@@ -17884,13 +17944,7 @@ namespace io {
 											// Если протокол интернета установлен как SCTP
 											if(peer->state.protocol == event::protocol_t::SCTP)
 												// SCTP-запись уходит целиком: разрывать границу сообщения нельзя
-												bytes = eth::sctp::send(
-													peer->transfer.sock,
-													reinterpret_cast <const uint8_t *> (buffer),
-													size, nullptr, 0,
-													peer->transfer.sctp.use().info,
-													peer->transfer.sctp.use().complete
-												);
+												bytes = ::sctp::send(peer, buffer, size, nullptr, 0);
 											// Дейтаграмму отправляем с адресом из конечной точки: UDP не хранит соединение
 											else bytes = ::handoff::send(peer, peer->transfer.sock, reinterpret_cast <const uint8_t *> (buffer), size);
 										/**
@@ -19045,13 +19099,7 @@ namespace io {
 										// Если протокол интернета установлен как SCTP
 										if(client->state.protocol == event::protocol_t::SCTP)
 											// Поток уходит через handoff: он не даст очереди опередить сокет
-											bytes = eth::sctp::send(
-												client->transfer.sock,
-												reinterpret_cast <const uint8_t *> (buffer),
-												size, nullptr, 0,
-												client->transfer.sctp.use().info,
-												client->transfer.sctp.use().complete
-											);
+											bytes = ::sctp::send(client, buffer, size, nullptr, 0);
 										// Поток уходит через handoff: он не даст очереди опередить сокет
 										else bytes = ::handoff::send(client, client->transfer.sock, reinterpret_cast <const uint8_t *> (buffer), size);
 									/**
@@ -21690,12 +21738,7 @@ namespace io {
 										// Если протокол интернета установлен как SCTP
 										if(peer->state.protocol == event::protocol_t::SCTP)
 											// Пишем в сокет не больше лимита токенов и разового всплеска
-											bytes = eth::sctp::send(
-												peer->transfer.sock,
-												buffer, size, nullptr, 0,
-												peer->transfer.sctp.use().info,
-												peer->transfer.sctp.use().complete
-											);
+											bytes = ::sctp::send(peer, buffer, size, nullptr, 0);
 										// Поток уходит через handoff: он не даст очереди опередить сокет
 										else bytes = ::handoff::send(peer, peer->transfer.sock, buffer, size);
 									/**
@@ -22110,12 +22153,7 @@ namespace io {
 										// Если протокол интернета установлен как SCTP
 										if(peer->state.protocol == event::protocol_t::SCTP)
 											// Пишем в сокет не больше лимита токенов и разового всплеска
-											bytes = eth::sctp::send(
-												peer->transfer.sock,
-												buffer, size, nullptr, 0,
-												peer->transfer.sctp.use().info,
-												peer->transfer.sctp.use().complete
-											);
+											bytes = ::sctp::send(peer, buffer, size, nullptr, 0);
 										// Пишем в сокет не больше лимита токенов и разового всплеска
 										else bytes = ::handoff::send(peer, peer->transfer.sock, buffer, size);
 									/**
@@ -22473,12 +22511,7 @@ namespace io {
 							// Если протокол интернета установлен как SCTP
 							if(peer->state.protocol == event::protocol_t::SCTP)
 								// Поток уходит через handoff: он не даст очереди опередить сокет
-								bytes = eth::sctp::send(
-									peer->transfer.sock,
-									buffer, size, nullptr, 0,
-									peer->transfer.sctp.use().info,
-									peer->transfer.sctp.use().complete
-								);
+								bytes = ::sctp::send(peer, buffer, size, nullptr, 0);
 							// Поток уходит через handoff: он не даст очереди опередить сокет
 							else bytes = ::handoff::send(peer, peer->transfer.sock, buffer, size);
 						/**
@@ -22581,12 +22614,7 @@ namespace io {
 											// Если протокол интернета установлен как SCTP
 											if(peer->state.protocol == event::protocol_t::SCTP)
 												// Поток уходит через handoff: он не даст очереди опередить сокет
-												bytes = eth::sctp::send(
-													peer->transfer.sock,
-													buffer, size, nullptr, 0,
-													peer->transfer.sctp.use().info,
-													peer->transfer.sctp.use().complete
-												);
+												bytes = ::sctp::send(peer, buffer, size, nullptr, 0);
 											// Поток уходит через handoff: он не даст очереди опередить сокет
 											else bytes = ::handoff::send(peer, peer->transfer.sock, buffer, size);
 										/**
@@ -22946,12 +22974,7 @@ namespace io {
 												// Если протокол интернета установлен как SCTP
 												if(peer->state.protocol == event::protocol_t::SCTP)
 													// Поток уходит через handoff: он не даст очереди опередить сокет
-													bytes = eth::sctp::send(
-														peer->transfer.sock,
-														buffer, size, nullptr, 0,
-														peer->transfer.sctp.use().info,
-														peer->transfer.sctp.use().complete
-													);
+													bytes = ::sctp::send(peer, buffer, size, nullptr, 0);
 												// Поток уходит через handoff: он не даст очереди опередить сокет
 												else bytes = ::handoff::send(peer, peer->transfer.sock, buffer, size);
 											/**
@@ -23288,12 +23311,7 @@ namespace io {
 								// Если протокол интернета установлен как SCTP
 								if(peer->state.protocol == event::protocol_t::SCTP)
 									// Поток уходит через handoff: он не даст очереди опередить сокет
-									bytes = eth::sctp::send(
-										peer->transfer.sock,
-										buffer, size, nullptr, 0,
-										peer->transfer.sctp.use().info,
-										peer->transfer.sctp.use().complete
-									);
+									bytes = ::sctp::send(peer, buffer, size, nullptr, 0);
 								// Поток уходит через handoff: он не даст очереди опередить сокет
 								else bytes = ::handoff::send(peer, peer->transfer.sock, buffer, size);
 							/**
@@ -25410,12 +25428,7 @@ namespace io {
 										// Если протокол интернета установлен как SCTP
 										if(client->state.protocol == event::protocol_t::SCTP)
 											// Пишем в сокет не больше лимита токенов и разового всплеска
-											bytes = eth::sctp::send(
-												client->transfer.sock,
-												buffer, size, nullptr, 0,
-												client->transfer.sctp.use().info,
-												client->transfer.sctp.use().complete
-											);
+											bytes = ::sctp::send(client, buffer, size, nullptr, 0);
 										// Поток уходит через handoff: он не даст очереди опередить сокет
 										else bytes = ::handoff::send(client, client->transfer.sock, buffer, size);
 									/**
@@ -25830,12 +25843,7 @@ namespace io {
 										// Если протокол интернета установлен как SCTP
 										if(client->state.protocol == event::protocol_t::SCTP)
 											// Пишем в сокет не больше лимита токенов и разового всплеска
-											bytes = eth::sctp::send(
-												client->transfer.sock,
-												buffer, size, nullptr, 0,
-												client->transfer.sctp.use().info,
-												client->transfer.sctp.use().complete
-											);
+											bytes = ::sctp::send(client, buffer, size, nullptr, 0);
 										// Пишем в сокет не больше лимита токенов и разового всплеска
 										else bytes = ::handoff::send(client, client->transfer.sock, buffer, size);
 									/**
@@ -26193,12 +26201,7 @@ namespace io {
 							// Если протокол интернета установлен как SCTP
 							if(client->state.protocol == event::protocol_t::SCTP)
 								// Поток уходит через handoff: он не даст очереди опередить сокет
-								bytes = eth::sctp::send(
-									client->transfer.sock,
-									buffer, size, nullptr, 0,
-									client->transfer.sctp.use().info,
-									client->transfer.sctp.use().complete
-								);
+								bytes = ::sctp::send(client, buffer, size, nullptr, 0);
 							// Поток уходит через handoff: он не даст очереди опередить сокет
 							else bytes = ::handoff::send(client, client->transfer.sock, buffer, size);
 						/**
