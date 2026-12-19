@@ -653,6 +653,11 @@ namespace awh {
 				 *       есть ответ приложения на запрос потребителя, а не событие его
 				 *       работы, и в журнале ей места нет
 				 *
+				 * @note Напечатанный текст есть собранный `usage()` и ОДИН завершающий
+				 *       перевод строки сверх него: печать ставит его сама, дабы за
+				 *       справкой шёл пустой отступ. Сличающий печать со сборкой обязан
+				 *       этот перевод учитывать
+				 *
 				 * @param width ширина строки справки в знаках
 				 *
 				 * \~english
@@ -666,6 +671,10 @@ namespace awh {
 				 * @note The printing goes to the standard output, and not into a log of the work: a help
 				 *       is an answer of an application to a request of a consumer, and not an event of
 				 *       its work, and there is no place for it in a log
+				 *
+				 * @note The printed text is the one assembled by `usage()` plus ONE final line feed
+				 *       over it: the printing puts it itself, so that a blank indent follows the help.
+				 *       Whoever compares the printing with the assembling must take that feed into account
 				 *
 				 * @param width width of a help line in signs
 				 *
