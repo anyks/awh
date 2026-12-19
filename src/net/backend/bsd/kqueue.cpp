@@ -30056,7 +30056,7 @@ namespace io {
 				// Если источник отдал данные
 				if((capacity > 0) && (chunk != nullptr)){
 					// Отправляем вытянутое обычным путём отправки данных
-					(void) ::io::send(node, chunk, capacity);
+					[[maybe_unused]] auto result = ::io::send(node, chunk, capacity);
 					/**
 					 * Если узел больше не пригоден к обмену
 					 *
@@ -73683,10 +73683,10 @@ void awh::engine::io::clear() noexcept {
 		 * чтобы охранники успели освободить ресурсы до принудительной очистки
 		 */
 		for(uint8_t attempt = 0; attempt < 0x20; ++attempt){
-			// Прокручиваем один оборот без сна, чтобы разобрать накопленные правки
-			(void) poll(0);
 			// Флаг наличия узлов, ожидающих завершения удаления
 			bool pending = false;
+			// Прокручиваем один оборот без сна, чтобы разобрать накопленные правки
+			[[maybe_unused]] auto poll = io::poll(0);
 			/**
 			 * Перебираем все активные узлы
 			 */
@@ -73704,7 +73704,7 @@ void awh::engine::io::clear() noexcept {
 				// Выходим из цикла завершения удалений
 				break;
 			// Проталкиваем оборот цикла: накопленные пользовательские события ждут разбора
-			(void) io::kick();
+			[[maybe_unused]] auto kick = io::kick();
 		}
 		/**
 		 * Перебираем все активные узлы
@@ -75211,7 +75211,7 @@ bool awh::engine::io::deinitialize() noexcept {
 	// Результат работы функции
 	bool result = false;
 	/**
-	 * Снимаем отклики у всех узлов, пока ничего не прокручено
+	 * @brief Снимаем отклики у всех узлов, пока ничего не прокручено
 	 *
 	 * @details Сворачивание движка идёт из деструктора юнита, а тот - из деструктора
 	 *          наследника, поля которого к этому времени уже разрушены. Отложенный
@@ -75228,6 +75228,50 @@ bool awh::engine::io::deinitialize() noexcept {
 		if(callbacks != nullptr)
 			// Снимаем все функции обратного вызова узла
 			callbacks->reset();
+		/**
+		 * @brief Снимаем и отклики конечной точки SCTP: они живут отдельно от hooks()
+		 *
+		 * @note Отложенный снос узла переживает разрушение юнита-владельца, а узел к
+		 *       этому мигу уже исключён из списка событий юнита и деструктором не
+		 *       чистится. Финальный оборот ниже доставил бы отложенное SCTP-сообщение
+		 *       по висячему указателю в разрушенный юнит - оттого гасим и эти отклики
+		 *
+		 */
+		#if defined(__FreeBSD__)
+			/**
+			 * Определяем чем является текущий узел
+			 */
+			switch(static_cast <uint8_t> (item.second->state.node)){
+				// Если узел является одноранговым узлом
+				case static_cast <uint8_t> (event::node_t::PEER): {
+					// Получаем текущее значение однорангового узла
+					::io::peer_t * peer = awh_cast <::io::peer_t *> (item.second.get());
+					// Если набор параметров SCTP заведён
+					if(peer->transfer.sctp.has()){
+						// Снимаем отклик приёма сведений о дейтаграмме SCTP
+						peer->transfer.sctp.use().callbacks.info = nullptr;
+						// Снимаем отклик приёма событий SCTP
+						peer->transfer.sctp.use().callbacks.events = nullptr;
+						// Снимаем отклик приёма сообщений SCTP с метаданными
+						peer->transfer.sctp.use().callbacks.message = nullptr;
+					}
+				} break;
+				// Если узел является клиентом
+				case static_cast <uint8_t> (event::node_t::CLIENT): {
+					// Получаем текущее значение узла клиента
+					::io::client_t * client = awh_cast <::io::client_t *> (item.second.get());
+					// Если набор параметров SCTP заведён
+					if(client->transfer.sctp.has()){
+						// Снимаем отклик приёма сведений о дейтаграмме SCTP
+						client->transfer.sctp.use().callbacks.info = nullptr;
+						// Снимаем отклик приёма событий SCTP
+						client->transfer.sctp.use().callbacks.events = nullptr;
+						// Снимаем отклик приёма сообщений SCTP с метаданными
+						client->transfer.sctp.use().callbacks.message = nullptr;
+					}
+				} break;
+			}
+		#endif
 	}
 	// Если Kqueue инициализирован
 	if(::__awh_kq__ != net::invalid_socket_t){
@@ -75236,10 +75280,10 @@ bool awh::engine::io::deinitialize() noexcept {
 		 * чтобы охранники успели освободить ресурсы до принудительной очистки
 		 */
 		for(uint8_t attempt = 0; attempt < 0x20; ++attempt){
-			// Прокручиваем один оборот без сна, чтобы разобрать накопленные правки
-			(void) poll(0);
 			// Флаг наличия узлов, ожидающих завершения удаления
 			bool pending = false;
+			// Прокручиваем один оборот без сна, чтобы разобрать накопленные правки
+			[[maybe_unused]] auto poll = io::poll(0);
 			/**
 			 * Перебираем все активные узлы
 			 */
@@ -75257,7 +75301,7 @@ bool awh::engine::io::deinitialize() noexcept {
 				// Выходим из цикла завершения удалений
 				break;
 			// Проталкиваем оборот цикла: накопленные пользовательские события ждут разбора
-			(void) io::kick();
+			[[maybe_unused]] auto kick = io::kick();
 		}
 	}
 	// Если после деинициализации остались активные узлы
@@ -75824,7 +75868,7 @@ size_t awh::engine::buffer::available(const event::id_t id) noexcept {
 					// Извлекаем количество байт, доступных для записи в очередь события
 					const size_t result = awh_cast <::io::peer_t *> (nodeItem->second.get())->transfer.queue.available();
 					/**
-					 * Если событие работает по протоколу SCTP
+					 * @brief Если событие работает по протоколу SCTP
 					 *
 					 * @note Запись такого события несёт голову настроек отправки, и место под
 					 *       неё принадлежит очереди, а не отправителю. Не вычти мы её здесь -
@@ -75846,7 +75890,7 @@ size_t awh::engine::buffer::available(const event::id_t id) noexcept {
 					// Извлекаем количество байт, доступных для записи в очередь события
 					const size_t result = awh_cast <::io::client_t *> (nodeItem->second.get())->transfer.queue.available();
 					/**
-					 * Если событие работает по протоколу SCTP
+					 * @brief Если событие работает по протоколу SCTP
 					 *
 					 * @note Запись такого события несёт голову настроек отправки, и место под
 					 *       неё принадлежит очереди, а не отправителю. Не вычти мы её здесь -
