@@ -1187,10 +1187,17 @@ void awh::client::Web::stream([[maybe_unused]] const event::id_t cid, const uint
 		try {
 			// Если протокольный фронт создан и несёт HTTP/3 поверх SCTP
 			if((this->_front != nullptr) && (dynamic_cast <http3_t *> (this->_front.get()) != nullptr)){
-				// Собираем октеты принятого сообщения потока
-				const string message = (((data != nullptr) && (size > 0)) ? string(reinterpret_cast <const char *> (data), size) : "");
-				// Передаём сообщение потока протокольному фронту
-				this->_front->stream(static_cast <uint64_t> (info.num), message, (size == 0));
+				// Если пришёл маркер завершения потока HTTP/3
+				if(info.ppid == static_cast <uint32_t> (net::sctp::ppid_t::WEBRTC_BIN))
+					// Завершаем поток протокольному фронту
+					this->_front->stream(static_cast <uint64_t> (info.num), "", true);
+				// Иначе передаём данные сообщения потока
+				else {
+					// Собираем октеты принятого сообщения потока
+					const string message = (((data != nullptr) && (size > 0)) ? string(reinterpret_cast <const char *> (data), size) : "");
+					// Передаём сообщение потока протокольному фронту
+					this->_front->stream(static_cast <uint64_t> (info.num), message, (size == 0));
+				}
 			}
 		/**
 		 * Если возникает ошибка

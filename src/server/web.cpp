@@ -166,6 +166,13 @@ void awh::server::Web::accept(const event::id_t eid, const event::id_t cid) noex
 		} else if(eid == this->_id.eid) {
 			// Устанавливаем опции события соединения
 			this->_unit->server.setOptions(cid, event::options::NO_SIGILL | event::options::NO_SIGPIPE | event::options::REUSE_ADDR | event::options::REUSE_PORT | event::options::NO_IO_BLOCK | event::options::CLOSE_ON_EXEC | event::options::TCP_NO_DELAY);
+			// Если транспорт SCTP SEQPACKET несёт HTTP/3 — фронт создаётся сразу, без выбора по преамбуле
+			if((this->_version == proto::http::version_t::HTTP3) && (this->_unit->server.protocol(cid) == event::protocol_t::SCTP) && (this->_unit->server.type(cid) == event::type_t::SEQPACKET)){
+				// Создаём протокольный фронт соединения HTTP/3 поверх SCTP
+				this->_fronts.emplace(cid, make_unique <http3_t> (* this, cid));
+				// Завершаем обработку принятого соединения
+				return;
+			}
 			// Если включён мультипротокольный режим и задан контекст TLS — TLS ведёт базовый сервер
 			if(this->_multi && (this->_id.cts > 0)){
 				// Передаём принятие соединения базовому серверу для создания TLS-соединения
@@ -713,10 +720,17 @@ void awh::server::Web::stream(const event::id_t cid, const uint64_t sid, const s
 			auto entry = this->_fronts.find(eid);
 			// Если фронт найден и несёт HTTP/3 поверх SCTP
 			if((entry != this->_fronts.end()) && (dynamic_cast <http3_t *> (entry->second.get()) != nullptr)){
-				// Собираем октеты принятого сообщения потока
-				const string message = (((data != nullptr) && (size > 0)) ? string(reinterpret_cast <const char *> (data), size) : string());
-				// Передаём сообщение потока протокольному фронту
-				entry->second->stream(static_cast <uint64_t> (info.num), message, (size == 0));
+				// Если пришёл маркер завершения потока HTTP/3
+				if(info.ppid == static_cast <uint32_t> (net::sctp::ppid_t::WEBRTC_BIN))
+					// Завершаем поток протокольному фронту
+					entry->second->stream(static_cast <uint64_t> (info.num), "", true);
+				// Иначе передаём данные сообщения потока
+				else {
+					// Собираем октеты принятого сообщения потока
+					const string message = (((data != nullptr) && (size > 0)) ? string(reinterpret_cast <const char *> (data), size) : "");
+					// Передаём сообщение потока протокольному фронту
+					entry->second->stream(static_cast <uint64_t> (info.num), message, (size == 0));
+				}
 			}
 		/**
 		 * Если возникает ошибка

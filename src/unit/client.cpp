@@ -1469,6 +1469,15 @@ awh::unit::Client::~Client() noexcept {
 			engine::io::on(eid, static_cast <engine::callback::connect_t> (nullptr));
 			// Снимаем функцию обратного вызова на событие доступности/недоступности очереди исходящих данных клиента
 			engine::io::on(eid, static_cast <engine::callback::available_t> (nullptr));
+			/**
+			 * Приём сообщений SCTP с метаданными собирается лишь на системах с нативным SCTP
+			 */
+			#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+				// Если событие клиента работает по протоколу SCTP
+				if(engine::io::protocol(eid) == event::protocol_t::SCTP)
+					// Снимаем подписку на приём сообщений SCTP: отклик указывает на этот разрушаемый клиент
+					engine::sctp::on(eid, static_cast <engine::callback::sctp::message_t> (nullptr));
+			#endif
 			// Удаляем событие клиента
 			engine::io::destroy(eid);
 		}

@@ -3050,6 +3050,15 @@ awh::unit::Server::~Server() noexcept {
 					engine::io::on(event.first, static_cast <engine::callback::read_t> (nullptr));
 					// Снимаем функцию обратного вызова на событие истечения таймаута клиента
 					engine::io::on(event.first, static_cast <engine::callback::timeout_t> (nullptr));
+					/**
+					 * Приём сообщений SCTP с метаданными собирается лишь на системах с нативным SCTP
+					 */
+					#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+						// Если принятое подключение работает по протоколу SCTP
+						if(engine::io::protocol(event.first) == event::protocol_t::SCTP)
+							// Снимаем подписку на приём сообщений SCTP: отклик указывает на этот разрушаемый сервер
+							engine::sctp::on(event.first, static_cast <engine::callback::sctp::message_t> (nullptr));
+					#endif
 				} break;
 				// Если узел события является серверным узлом
 				case static_cast <uint8_t> (event::node_t::SERVER): {

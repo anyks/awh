@@ -325,6 +325,8 @@ size_t awh::client::Websocket::Http3::transport(const uint64_t sid, const void *
 				const uint8_t * cursor = static_cast <const uint8_t *> (buffer);
 				// Получаем метаданные сообщения SCTP соединения
 				net::sctp::minfo_t info = this->_client._unit->client.messageInfo(this->_client._id.eid);
+				// Возвращаем метке данных значение протокола по умолчанию после маркера
+				info.ppid = net::sctp::ppid_t::DTLS;
 				// Устанавливаем номер потока SCTP по идентификатору потока HTTP/3
 				info.num = static_cast <uint16_t> (sid);
 				/**
@@ -370,6 +372,18 @@ size_t awh::client::Websocket::Http3::transport(const uint64_t sid, const void *
 						// Прерываем цикл отправки
 						break;
 				}
+			// Если поток завершается — отправляем маркер завершения отдельной записью
+			} else if(fin) {
+				// Получаем метаданные сообщения SCTP соединения
+				net::sctp::minfo_t info = this->_client._unit->client.messageInfo(this->_client._id.eid);
+				// Устанавливаем номер потока SCTP по идентификатору потока HTTP/3
+				info.num = static_cast <uint16_t> (sid);
+				// Помечаем запись как маркер завершения потока HTTP/3
+				info.ppid = net::sctp::ppid_t::WEBRTC_BIN;
+				// Октет-заглушка маркера завершения потока
+				const uint8_t marker = 0;
+				// Отправляем маркер завершения потока отдельной записью SCTP
+				this->_client._unit->client.send(this->_client._id.eid, &marker, sizeof(marker), info, true);
 			}
 		#endif
 	// Иначе кадр уходит потоком транспорта QUIC
