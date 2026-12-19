@@ -1030,8 +1030,8 @@ TEST_F(SctpFacadeTest, HugeMessageViaPartialSending){
 	config.stream = 4;
 	// Отключаем отражение принятых сообщений обратно клиенту
 	config.echo = false;
-	// Устанавливаем размер отправляемого сообщения
-	config.sizes = {(4 * 1024 * 1024)};
+	// Устанавливаем размер сообщения заведомо больше буфера отправки любой платформы
+	config.sizes = {(16 * 1024 * 1024)};
 	// Заводим стенд сквозного обмена
 	harness_t harness(config, this->pickPort());
 	// Выполняем прогон обмена
@@ -1087,8 +1087,8 @@ TEST_F(SctpFacadeTest, StreamSendAcceptsPartiallyWithoutStall){
 	harness_t::config_t config;
 	// Отключаем отражение принятых сообщений обратно клиенту
 	config.echo = false;
-	// Устанавливаем размер отправляемого объёма
-	config.sizes = {(4 * 1024 * 1024)};
+	// Устанавливаем размер объёма заведомо больше буфера отправки любой платформы
+	config.sizes = {(16 * 1024 * 1024)};
 	// Заводим стенд сквозного обмена
 	harness_t harness(config, this->pickPort());
 	// Выполняем прогон обмена
