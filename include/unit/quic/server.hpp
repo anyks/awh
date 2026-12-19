@@ -257,6 +257,21 @@ namespace awh {
 					public:
 						/**
 						 * \~russian
+						 * @brief Идентификатор туннельного потока для входящих объединённых данных:
+						 *        байты, поступающие в эту сессию из события-источника, отправляются
+						 *        этим потоком приложения (INVALID_STREAM - поток ещё не открыт)
+						 *
+						 * \~english
+						 * @brief Identifier of a tunnel stream for the incoming merged data: the
+						 *        bytes arriving into this session from an event-source are sent
+						 *        by this stream of the application (INVALID_STREAM - a stream is not yet opened)
+						 *
+						 * \~
+						 */
+						uint64_t tunnel;
+					public:
+						/**
+						 * \~russian
 						 * @brief Идентификатор события-приёмника объединения данных (splice): собранные
 						 *        данные потоков этой сессии перенаправляются в это событие вместо
 						 *        выдачи приложению (0 - объединение не установлено)
@@ -289,21 +304,26 @@ namespace awh {
 						 * \~
 						 */
 						event::ecn_t marking;
-					public:
 						/**
 						 * \~russian
-						 * @brief Идентификатор туннельного потока для входящих объединённых данных:
-						 *        байты, поступающие в эту сессию из события-источника, отправляются
-						 *        этим потоком приложения (INVALID_STREAM - поток ещё не открыт)
+						 * @brief Идентификатор события слушателя, принявшего соединение
+						 *
+						 * @details Слушателей у сервера может быть несколько, а датаграмма
+						 *          соединения приходит на тот из них, который его принял.
+						 *          Метаданные принятой датаграммы (ECN) спрашиваются у этого
+						 *          события, а не у первого слушателя (0 - слушатель не задан).
 						 *
 						 * \~english
-						 * @brief Identifier of a tunnel stream for the incoming merged data: the
-						 *        bytes arriving into this session from an event-source are sent
-						 *        by this stream of the application (INVALID_STREAM - a stream is not yet opened)
+						 * @brief Identifier of the listener event that accepted the connection
+						 *
+						 * @details A server may have several listeners, while a datagram of a connection
+						 *          arrives at the one of them that accepted it. The metadata of the
+						 *          accepted datagram (ECN) is asked at this event, and not at the
+						 *          first listener (0 - a listener is not set).
 						 *
 						 * \~
 						 */
-						uint64_t tunnel;
+						event::id_t listener;
 					public:
 						/**
 						 * \~russian
@@ -644,6 +664,24 @@ namespace awh {
 			private:
 				// Список сессий соединений по идентификаторам событий
 				map <event::id_t, session_t> _sessions;
+				/**
+				 * \~russian
+				 * @brief Реестр слушателей сервера: идентификатор события и семейство адресов
+				 *
+				 * @details Слушателей может быть несколько (например, разные порты HTTP/3
+				 *          на одном фасаде). Первый слушатель хранится также в _eid как
+				 *          общий сокет кластера; прочие живут лишь в этом реестре.
+				 *
+				 * \~english
+				 * @brief A registry of the listeners of the server: an event identifier and an address family
+				 *
+				 * @details There may be several listeners (for example, different HTTP/3 ports
+				 *          on a single facade). The first listener is also kept in _eid as a common
+				 *          socket of a cluster; the rest live only in this registry.
+				 *
+				 * \~
+				 */
+				map <event::id_t, event::family_t> _listeners;
 			private:
 				// Объект работы с кластером
 				unique_ptr <cluster_t> _cluster;
@@ -664,6 +702,50 @@ namespace awh {
 				 * \~
 				 */
 				void clusterCreate() noexcept;
+			private:
+				/**
+				 * \~russian
+				 * @brief Метод уничтожения всех слушателей сервера
+				 *
+				 * @note Снимает отклики и уничтожает событие каждого слушателя, очищает
+				 *       реестр и сбрасывает _eid; сессии и таймер соединений не трогает
+				 *
+				 * \~english
+				 * @brief Method of destroying all the listeners of the server
+				 *
+				 * @note Removes the callbacks and destroys the event of each listener, clears
+				 *       the registry and resets _eid; the sessions and the timer of the
+				 *       connections are not touched
+				 *
+				 * \~
+				 */
+				void destroyListeners() noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод приведения идентификатора фасада к событию слушателя
+				 *
+				 * @note Для события слушателя возвращается его собственный идентификатор
+				 *       (унаследованный кластером приводится к собственному); для сессии
+				 *       и прочих обращений возвращается общий сокет сервера _eid, как
+				 *       и прежде - настройка сессии спрашивается у события сервера.
+				 *
+				 * @param eid идентификатор события, переданный фасадом
+				 * @return    идентификатор события слушателя для настройки
+				 *
+				 * \~english
+				 * @brief Method of bringing a facade identifier to a listener event
+				 *
+				 * @note For a listener event its own identifier is returned (the one inherited
+				 *       by a cluster is brought to its own); for a session and other addresses
+				 *       the common server socket _eid is returned, as before - a session
+				 *       setting is asked at the server event.
+				 *
+				 * @param eid event identifier passed by the facade
+				 * @return    identifier of the listener event for a setting
+				 *
+				 * \~
+				 */
+				event::id_t listener(const event::id_t eid) const noexcept;
 			private:
 				/**
 				 * \~russian

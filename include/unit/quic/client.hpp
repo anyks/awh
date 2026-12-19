@@ -626,6 +626,29 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
+				 * @brief Метод аварийного завершения потока
+				 *
+				 * @details Отправляет RESET_STREAM и STOP_SENDING, не закрывая соединение
+				 *
+				 * @param sid  идентификатор потока приложения
+				 * @param code код ошибки приложения
+				 * @return     результат сброса (false — соединение не создано)
+				 *
+				 * \~english
+				 * @brief Method of the emergency completion of a stream
+				 *
+				 * @details Sends RESET_STREAM and STOP_SENDING without closing the connection
+				 *
+				 * @param sid  identifier of the application stream
+				 * @param code error code of the application
+				 * @return     reset result (false — the connection is not created)
+				 *
+				 * \~
+				 */
+				bool reset(const uint64_t sid, const uint64_t code = 0) noexcept;
+			public:
+				/**
+				 * \~russian
 				 * @brief Метод установки шаблона контекста безопасности соединения
 				 *
 				 * @param ctx идентификатор шаблона контекста безопасности

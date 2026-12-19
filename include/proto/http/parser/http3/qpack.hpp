@@ -1285,8 +1285,22 @@ namespace awh {
 							 * \~russian
 							 * @brief Метод сброса состояния декодера
 							 *
+							 * @details Очищает динамическую таблицу и возвращает её ёмкость к нулю:
+							 *          на новом соединении таблица обязана начинаться пустой и не
+							 *          принимать вставки до инструкции Set Dynamic Table Capacity
+							 *          от кодера пира (RFC 9204 §3.2.3). Верхняя граница ёмкости и
+							 *          число ожидающих потоков возвращаются к значениям по умолчанию
+							 *          конструктора.
+							 *
 							 * \~english
 							 * @brief Method of the reset of the state of the decoder
+							 *
+							 * @details Clears the dynamic table and returns its capacity to zero:
+							 *          on a new connection the table is obliged to start empty and
+							 *          not accept insertions until the Set Dynamic Table Capacity
+							 *          instruction from the encoder of the peer (RFC 9204 §3.2.3). The
+							 *          upper boundary of the capacity and the number of waiting streams
+							 *          return to the default values of the constructor.
 							 *
 							 * \~
 							 */
@@ -1976,8 +1990,21 @@ namespace awh {
 							 * \~russian
 							 * @brief Метод сброса состояния кодера
 							 *
+							 * @details Очищает динамическую таблицу и возвращает её ёмкость к нулю,
+							 *          а верхнюю границу ёмкости и число ожидающих потоков — к значениям
+							 *          по умолчанию протокола (нулю): на новом соединении кодер обязан
+							 *          получить параметры пира заново, иначе вставки ушли бы без
+							 *          согласованной с пиром ёмкости таблицы (RFC 9204 §3.2.3)
+							 *
 							 * \~english
 							 * @brief Method of the reset of the state of the encoder
+							 *
+							 * @details Clears the dynamic table and returns its capacity to zero, while
+							 *          the upper boundary of the capacity and the number of waiting streams
+							 *          return to the default values of the protocol (zero): on a new connection
+							 *          the encoder is obliged to obtain the settings of the peer anew,
+							 *          otherwise insertions would go out without a capacity of the table
+							 *          agreed with the peer (RFC 9204 §3.2.3)
 							 *
 							 * \~
 							 */

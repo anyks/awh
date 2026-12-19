@@ -1728,6 +1728,24 @@ namespace awh {
 						vector <uint64_t> drained;
 						/**
 						 * \~russian
+						 * @brief Идентификаторы потоков, аварийно завершённых удалённым эндпоинтом
+						 *        (принят RESET_STREAM). Список пополняется по месту приёма фрейма
+						 *        и вычитывается методом `aborted()`: поток с rxReset исключается из
+						 *        `readable()`, и без этого списка приложение не узнало бы о сбросе.
+						 *        Сигнал одноразовый - на один принятый сброс приходится одно извещение
+						 *
+						 * \~english
+						 * @brief Identifiers of the streams aborted by the remote endpoint (a RESET_STREAM
+						 *        is accepted). The list is refilled by the place of the frame acceptance and
+						 *        read out by the `aborted()` method: a stream with rxReset is excluded from
+						 *        `readable()`, and without this list an application would not learn of the
+						 *        reset. The signal is one-shot - one accepted reset gives one notification
+						 *
+						 * \~
+						 */
+						vector <uint64_t> reset;
+						/**
+						 * \~russian
 						 * @brief Идентификатор потока, с которого начинается обход при упаковке данных.
 						 *        Обеспечивает круговое обслуживание потоков: без него потоки с меньшими
 						 *        идентификаторами занимали бы датаграмму целиком, а остальные простаивали
@@ -4103,6 +4121,31 @@ namespace awh {
 					 * \~
 					 */
 					void stop(const uint64_t sid, const uint64_t code) noexcept;
+				public:
+					/**
+					 * \~russian
+					 * @brief Метод получения списка потоков, аварийно завершённых удалённым эндпоинтом
+					 *
+					 * @note Список вычитывается (очищается) при каждом вызове, как и `drained()`:
+					 *       извещение о сбросе одноразовое. Код ошибки каждого потока спрашивается
+					 *       отдельно методом `aborted(sid, code)`. Поток с rxReset исключается из
+					 *       `readable()`, поэтому этот список - единственный путь узнать о сбросе
+					 *
+					 * @param output список идентификаторов сброшенных потоков (очищается)
+					 *
+					 * \~english
+					 * @brief Method of obtaining the list of the streams aborted by the remote endpoint
+					 *
+					 * @note The list is read out (cleared) at every call, as `drained()`: a notification
+					 *       of a reset is one-shot. The error code of each stream is asked separately by
+					 *       the `aborted(sid, code)` method. A stream with rxReset is excluded from
+					 *       `readable()`, therefore this list is the only way to learn of a reset
+					 *
+					 * @param output list of the identifiers of the reset streams (cleared)
+					 *
+					 * \~
+					 */
+					void aborted(vector <uint64_t> & output) noexcept;
 					/**
 					 * \~russian
 					 * @brief Метод проверки аварийного завершения потока удалённым эндпоинтом

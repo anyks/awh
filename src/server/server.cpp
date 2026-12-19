@@ -522,6 +522,20 @@ void awh::Server::closed(const event::id_t cid, const proto::quic::error_t error
 		this->_callback.call <void (const event::id_t, const proto::quic::error_t)> ("disconnect", cid, error);
 }
 /**
+ * @brief Метод обработки аварийного завершения потока соединения QUIC удалённым эндпоинтом
+ *
+ * @param cid  идентификатор сессии соединения
+ * @param sid  идентификатор потока приложения
+ * @param code код ошибки приложения принятого фрейма RESET_STREAM
+ *
+ */
+void awh::Server::abort(const event::id_t cid, const uint64_t sid, const uint64_t code) noexcept {
+	// Если сервер находится в рабочем состоянии
+	if(this->active())
+		// Извещаем приложение об аварийном завершении потока удалённым эндпоинтом
+		this->_callback.call <void (const event::id_t, const uint64_t, const uint64_t)> ("abort", cid, sid, code);
+}
+/**
  * @brief Метод обработки попыток подключения клиента к удалённому серверу
  *
  * @param domain   доменное имя для разрешения
@@ -1801,22 +1815,57 @@ void awh::Server::params(const proto::quic::params::params_t & params) noexcept 
 	this->_unit->quic.params(params);
 }
 /**
- * @brief Метод получения предельного размера отправляемой датаграммы QUIC (RFC 9221 §3)
+ * @brief Метод получения предельного размера отправляемой датаграммы приложения
+ *
+ * @details Для транспорта QUIC выводится предел датаграммы соединения (RFC 9221 §3);
+ *          для датаграммных транспортов (UDP, SCTP SOCK_SEQPACKET) предел оценивается
+ *          по MTU интерфейса за вычетом заголовков IP и UDP; потоковые транспорты
+ *          (TCP, SCTP STREAM) датаграммы не поддерживают.
  *
  * @param cid идентификатор сессии соединения
  * @return    предельный размер данных датаграммы в октетах (0 - датаграммы не поддерживаются)
  *
  */
 size_t awh::Server::datagrams(const event::id_t cid) const noexcept {
-	// Если сервер находится в рабочем состоянии и транспорт является QUIC
-	if(this->active() && (this->_params.protocol == event::protocol_t::QUIC))
-		// Выводим предельный размер данных отправляемой датаграммы сессии соединения
-		return this->_unit->quic.datagrams(cid);
-	// Возвращаем значение по умолчанию
+	/**
+	 * Определяем протокол транспорта сервера: предельный размер датаграммы
+	 * адресуется общим методом, а его источник зависит от протокола
+	 */
+	switch(static_cast <uint8_t> (this->_params.protocol)){
+		// Для транспорта QUIC - предел датаграммы приложения соединения (RFC 9221 §3)
+		case static_cast <uint8_t> (event::protocol_t::QUIC):
+			// Выводим предельный размер данных отправляемой датаграммы QUIC
+			return this->_unit->quic.datagrams(cid);
+	}
+	/**
+	 * Датаграммы доступны только датаграммным транспортам (UDP, SCTP SEQPACKET);
+	 * для них предел оценивается по MTU сетевого интерфейса за вычетом заголовков
+	 * IP и UDP, что позволяет отправлять датаграммы без фрагментации на пути
+	 */
+	if(this->active() && ((this->_params.type == event::type_t::DATAGRAM) || (this->_params.type == event::type_t::SEQPACKET))){
+		// Извлекаем семейство IP-адресов
+		const event::family_t family = (
+			(this->_params.protocol == event::protocol_t::QUIC) ?
+			this->_unit->quic.family(cid) :
+			this->_unit->server.family(cid)
+		);
+		// Извлекаем MTU сетевого интерфейса события клиента
+		const uint32_t mtu = this->_unit->server.getMaximumTransmissionUnit(cid);
+		// Накладные расходы заголовков IP и UDP по семейству адресов (IPv4 - 20+8, IPv6 - 40+8)
+		const uint16_t overhead = ((family == event::family_t::IPV6) ? 48 : 28);
+		// Выводим предельный размер данных датаграммы (MTU за вычетом заголовков)
+		return ((mtu > overhead) ? static_cast <size_t> (mtu - overhead) : 0);
+	}
+	// Для потоковых транспортов (TCP, SCTP STREAM) датаграммы не поддерживаются
 	return 0;
 }
 /**
- * @brief Метод отправки датаграммы приложения соединению QUIC (RFC 9221)
+ * @brief Метод отправки датаграммы приложения соединению
+ *
+ * @details Для транспорта QUIC отправляется ненадёжная датаграмма приложения (RFC 9221);
+ *          для датаграммных транспортов (UDP, SCTP SOCK_SEQPACKET) данные уходят одной
+ *          датаграммой через общий метод отправки; потоковые транспорты датаграммы
+ *          не поддерживают.
  *
  * @param cid    идентификатор сессии соединения
  * @param buffer буфер данных датаграммы для отправки
@@ -1825,15 +1874,36 @@ size_t awh::Server::datagrams(const event::id_t cid) const noexcept {
  *
  */
 bool awh::Server::datagram(const event::id_t cid, const void * buffer, const size_t size) noexcept {
-	// Если сервер находится в рабочем состоянии и транспорт является QUIC
-	if(this->active() && (this->_params.protocol == event::protocol_t::QUIC))
-		// Выполняем отправку датаграммы приложения соединению
-		return this->_unit->quic.datagram(cid, string_view(reinterpret_cast <const char *> (buffer), size));
-	// Возвращаем значение по умолчанию
+	/**
+	 * Определяем протокол транспорта сервера: отправка датаграммы адресуется общим
+	 * методом, а её доставка зависит от протокола
+	 */
+	switch(static_cast <uint8_t> (this->_params.protocol)){
+		// Для транспорта QUIC отправляем ненадёжную датаграмму приложения (RFC 9221)
+		case static_cast <uint8_t> (event::protocol_t::QUIC):
+			// Отправляем датаграмму приложения соединению
+			return this->_unit->quic.datagram(cid, string_view(reinterpret_cast <const char *> (buffer), size));
+	}
+	/**
+	 * Датаграммы доступны только датаграммным транспортам (UDP, SCTP SEQPACKET);
+	 * для потоковых транспортов (TCP, SCTP STREAM) отправка датаграмм не поддерживается,
+	 * иначе метод давал бы неоднозначное поведение
+	 */
+	if(this->active() && ((this->_params.type == event::type_t::DATAGRAM) || (this->_params.type == event::type_t::SEQPACKET)))
+		// Отправляем данные одной датаграммой через общий метод отправки
+		return (this->send(cid, buffer, size) > 0);
+	// Для потоковых транспортов отправка датаграмм не поддерживается
 	return false;
 }
 /**
- * @brief Метод аварийного завершения потока QUIC
+ * @brief Метод аварийного завершения потока приложения
+ *
+ * @details Способ завершения зависит от транспорта: QUIC сбрасывает поток кадрами
+ *          RESET_STREAM/STOP_SENDING, не закрывая соединение; SCTP SOCK_SEQPACKET
+ *          завершает указанный поток терминальной записью с признаком конца (пустую
+ *          запись движок не отправляет, а покадрового сброса с кодом ошибки SCTP не
+ *          несёт); у транспортов без мультиплексирования единственный поток есть
+ *          сессия соединения, и её сброс разрушает событие клиента.
  *
  * @param cid  идентификатор сессии соединения
  * @param sid  идентификатор потока приложения
@@ -1842,12 +1912,48 @@ bool awh::Server::datagram(const event::id_t cid, const void * buffer, const siz
  *
  */
 bool awh::Server::reset(const event::id_t cid, const uint64_t sid, const uint64_t code) noexcept {
-	// Если сервер находится в рабочем состоянии и работает по протоколу QUIC
-	if(this->active() && (this->_params.protocol == event::protocol_t::QUIC))
-		// Сбрасываем поток соединения
-		return this->_unit->quic.reset(cid, sid, code);
-	// Возвращаем отрицательный результат
-	return false;
+	// Если сервер не находится в рабочем состоянии — сбрасывать нечего
+	if(!this->active())
+		// Возвращаем отрицательный результат
+		return false;
+	/**
+	 * Определяем протокол транспорта сервера: сброс адресуется общим методом,
+	 * а способ завершения потока зависит от протокола
+	 */
+	switch(static_cast <uint8_t> (this->_params.protocol)){
+		// Для транспорта QUIC аварийно завершаем поток соединения, не закрывая его
+		case static_cast <uint8_t> (event::protocol_t::QUIC):
+			// Сбрасываем поток приложения кадрами RESET_STREAM/STOP_SENDING
+			return this->_unit->quic.reset(cid, sid, code);
+		/**
+		 * Завершение потока SCTP SOCK_SEQPACKET собирается лишь на системах с нативным SCTP
+		 */
+		#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+			// Для транспорта SCTP завершаем указанный поток ассоциации
+			case static_cast <uint8_t> (event::protocol_t::SCTP): {
+				// Если тип сокета SEQPACKET — транспорт мультиплексирует потоки
+				if(this->_params.type == event::type_t::SEQPACKET){
+					// Метаданные завершающей записи потока SCTP
+					net::sctp::minfo_t info;
+					// Устанавливаем номер завершаемого потока приложения
+					info.num = static_cast <uint16_t> (sid);
+					// Терминальный октет завершающей записи: пустую запись движок не отправляет
+					static const uint8_t marker = 0;
+					// Завершаем поток терминальной записью с признаком конца, не разрывая ассоциацию
+					this->_unit->server.send(cid, &marker, 1, info, true);
+					// Возвращаем положительный результат
+					return true;
+				}
+			} break;
+		#endif
+	}
+	/**
+	 * Для транспортов без мультиплексирования единственный поток есть сессия соединения:
+	 * аварийное завершение потока эквивалентно разрушению события клиента
+	 */
+	this->_unit->server.destroy(cid);
+	// Возвращаем положительный результат
+	return true;
 }
 /**
  * @brief Метод открытия потока приложения соединения QUIC
@@ -1875,7 +1981,10 @@ uint64_t awh::Server::open(const event::id_t cid, const bool mode) noexcept {
 	return 0;
 }
 /**
- * @brief Метод завершения соединения QUIC приложением (RFC 9000 §10.2)
+ * @brief Метод завершения соединения приложением
+ *
+ * @details Для транспорта QUIC отправляет фрейм завершения соединения (RFC 9000 §10.2);
+ *          для остальных транспортов завершение эквивалентно разрушению события клиента.
  *
  * @param cid    идентификатор сессии соединения
  * @param code   код ошибки приложения
@@ -1883,10 +1992,28 @@ uint64_t awh::Server::open(const event::id_t cid, const bool mode) noexcept {
  *
  */
 void awh::Server::close(const event::id_t cid, const uint64_t code, string_view reason) noexcept {
-	// Если сервер находится в рабочем состоянии и транспорт является QUIC
-	if(this->active() && (this->_params.protocol == event::protocol_t::QUIC))
-		// Выполняем завершение соединения приложением
-		this->_unit->quic.close(cid, code, reason);
+	// Если сервер не находится в рабочем состоянии — завершать нечего
+	if(!this->active())
+		// Выходим из метода
+		return;
+	/**
+	 * Определяем протокол транспорта сервера: завершение адресуется общим методом,
+	 * а способ завершения зависит от протокола
+	 */
+	switch(static_cast <uint8_t> (this->_params.protocol)){
+		// Для транспорта QUIC отправляем фрейм завершения соединения (RFC 9000 §10.2)
+		case static_cast <uint8_t> (event::protocol_t::QUIC): {
+			// Завершаем соединение приложением фреймом CONNECTION_CLOSE
+			this->_unit->quic.close(cid, code, reason);
+			// Прерываем дальнейшую обработку после завершения соединения QUIC
+			return;
+		}
+	}
+	/**
+	 * Для остальных транспортов завершаем сессию соединения разрушением события клиента
+	 * (для потоковых транспортов завершение эквивалентно destroy)
+	 */
+	this->_unit->server.destroy(cid);
 }
 /**
  * @brief Метод получения данных от клиента
@@ -1930,7 +2057,12 @@ bool awh::Server::recv(const event::id_t eid) noexcept {
 	return false;
 }
 /**
- * @brief Метод установки водяных меток буфера отправки потоков сессии соединения QUIC (backpressure)
+ * @brief Метод установки водяных меток буфера отправки (backpressure)
+ *
+ * @details Для транспорта QUIC задаются водяные метки буфера отправки потоков
+ *          сессии соединения; для остальных транспортов верхняя метка задаёт
+ *          ёмкость буфера отправки соединения (движок извещает об освобождении
+ *          места откликом "writable"), нижняя метка отдельно не применяется.
  *
  * @param cid  идентификатор сессии соединения
  * @param high верхняя водяная метка (ёмкость буфера отправки потока)
@@ -1938,13 +2070,32 @@ bool awh::Server::recv(const event::id_t eid) noexcept {
  *
  */
 void awh::Server::sendWaterMarks(const event::id_t cid, const size_t high, const size_t low) noexcept {
-	// Если сервер в рабочем состоянии и транспорт является QUIC
-	if(this->active() && (this->_params.protocol == event::protocol_t::QUIC))
-		// Устанавливаем водяные метки буфера отправки потоков сессии соединения
-		this->_unit->quic.sendWaterMarks(cid, high, low);
+	// Если сервер не находится в рабочем состоянии — метки устанавливать некуда
+	if(!this->active())
+		// Выходим из метода
+		return;
+	/**
+	 * Определяем протокол транспорта сервера: водяные метки адресуется общим
+	 * методом, а их смысл зависит от протокола
+	 */
+	switch(static_cast <uint8_t> (this->_params.protocol)){
+		// Для транспорта QUIC устанавливаем водяные метки буфера отправки потоков
+		case static_cast <uint8_t> (event::protocol_t::QUIC): {
+			// Устанавливаем водяные метки буфера отправки потоков сессии соединения
+			this->_unit->quic.sendWaterMarks(cid, high, low);
+			// Прерываем дальнейшую обработку после установки меток QUIC
+			return;
+		}
+	}
+	// Для остальных транспортов верхняя метка задаёт ёмкость буфера отправки соединения
+	this->_unit->server.setBufferSize(cid, event::action_t::WRITE, high);
 }
 /**
- * @brief Метод назначения pull-источника данных потока сессии соединения QUIC (RFC 9000 §2.2)
+ * @brief Метод назначения pull-источника данных потока приложения
+ *
+ * @details Для транспорта QUIC источник назначается потоку сессии соединения
+ *          (RFC 9000 §2.2); для остальных транспортов QUIC-коллбэк оборачивается
+ *          в адаптер источника движка (вытягивание ведёт движок через отклик source).
  *
  * @param cid    идентификатор сессии соединения
  * @param sid    идентификатор потока приложения
@@ -1952,10 +2103,88 @@ void awh::Server::sendWaterMarks(const event::id_t cid, const size_t high, const
  *
  */
 void awh::Server::dataSource(const event::id_t cid, const uint64_t sid, proto::quic::connection_t::data_source_callback_t source) noexcept {
-	// Если сервер в рабочем состоянии и транспорт является QUIC
-	if(this->active() && (this->_params.protocol == event::protocol_t::QUIC))
-		// Назначаем pull-источник данных тела потока сессии соединения
-		this->_unit->quic.dataSource(cid, sid, source);
+	// Если сервер не находится в рабочем состоянии — источник назначать некуда
+	if(!this->active())
+		// Выходим из метода
+		return;
+	/**
+	 * Определяем протокол транспорта сервера: источник адресуется общим методом,
+	 * а модель вытягивания зависит от протокола
+	 */
+	switch(static_cast <uint8_t> (this->_params.protocol)){
+		// Для транспорта QUIC назначаем pull-источник данных потока сессии соединения
+		case static_cast <uint8_t> (event::protocol_t::QUIC): {
+			// Назначаем pull-источник данных тела потока сессии соединения
+			this->_unit->quic.dataSource(cid, sid, source);
+			// Прерываем дальнейшую обработку после назначения источника QUIC
+			return;
+		}
+	}
+	// Признак исчерпания источника после последнего куска
+	auto eof = make_shared <bool> (false);
+	// Признак выдачи буфера движку (освобождается на следующем запросе)
+	auto handed = make_shared <bool> (false);
+	/**
+	 * @brief Удерживаемый буфер вытянутых данных источника
+	 *
+	 * @details Для остальных транспортов вытягивание ведёт движок через отклик source,
+	 *          отдающий указатель на собственный буфер; QUIC-источник заполняет выданный
+	 *          буфер, поэтому оборачиваем его в адаптер с удерживаемым буфером.
+	 *
+	 */
+	auto buffer = make_shared <vector <uint8_t>> ();
+	// Назначаем движку источник-адаптер поверх QUIC-коллбэка
+	this->_unit->server.source(cid, [source, sid, buffer, handed, eof](const event::id_t, const uint8_t ** data, size_t & size) noexcept -> bool {
+		// Если предыдущий буфер движком уже принят - освобождаем его
+		if(* handed){
+			// Очищаем буфер под следующий кусок
+			buffer->clear();
+			// Снимаем признак выдачи буфера
+			(* handed) = false;
+		}
+		// Если источник исчерпан после последнего куска - вытягивание завершено
+		if(* eof){
+			// Выданных данных нет
+			size = 0;
+			// Возвращаем отрицательный результат
+			return false;
+		}
+		// Если удерживаемого буфера нет - запрашиваем кусок у QUIC-источника
+		if(buffer->empty()){
+			// Выделяем буфер под отданную движком ёмкость
+			buffer->resize(size);
+			// Признак конца данных от источника
+			bool end = false;
+			// Заполняем буфер данными источника
+			const int64_t filled = source(sid, buffer->data(), size, end);
+			// Если источник отказал - вытягивание завершено
+			if(filled < 0){
+				// Выданных данных нет
+				size = 0;
+				// Возвращаем отрицательный результат
+				return false;
+			}
+			// Если данных пока нет - приостанавливаем вытягивание до следующего слива
+			if(filled == 0){
+				// Выданных данных нет
+				size = 0;
+				// Возвращаем результат: конец данных завершает вытягивание
+				return !end;
+			}
+			// Усекаем буфер до фактически выданного размера
+			buffer->resize(static_cast <size_t> (filled));
+			// Запоминаем признак конца данных
+			(* eof) = end;
+		}
+		// Выдаём движку указатель на буфер источника
+		(* data) = buffer->data();
+		// Выдаём размер вытянутых данных
+		size = buffer->size();
+		// Поднимаем признак выдачи буфера
+		(* handed) = true;
+		// Возвращаем положительный результат - вытягивание продолжается
+		return true;
+	});
 }
 /**
  * @brief Метод отправки данных клиенту
@@ -4292,6 +4521,8 @@ awh::Server::Server() noexcept :
 	this->_unit->quic.on <void (const event::id_t, const uint64_t)> ("writable", &server_t::writable, this, _1, _2);
 	// Устанавливаем функцию обратного вызова на событие завершения соединения QUIC
 	this->_unit->quic.on <void (const event::id_t, const proto::quic::error_t)> ("close", &server_t::closed, this, _1, _2);
+	// Устанавливаем функцию обратного вызова на аварийное завершение потока удалённым эндпоинтом
+	this->_unit->quic.on <void (const event::id_t, const uint64_t, const uint64_t)> ("abort", &server_t::abort, this, _1, _2, _3);
 	// Устанавливаем функцию обратного вызова на событие собранных данных потока соединения QUIC
 	this->_unit->quic.on <void (const event::id_t, const uint64_t, const string &, const bool)> ("read", &server_t::stream, this, _1, _2, _3, _4);
 	// Устанавливаем функцию обратного вызова на событие принятой датаграммы приложения QUIC
@@ -4383,6 +4614,8 @@ awh::Server::Server(unit::dns_t * dns) noexcept :
 	this->_unit->quic.on <void (const event::id_t, const uint64_t)> ("writable", &server_t::writable, this, _1, _2);
 	// Устанавливаем функцию обратного вызова на событие завершения соединения QUIC
 	this->_unit->quic.on <void (const event::id_t, const proto::quic::error_t)> ("close", &server_t::closed, this, _1, _2);
+	// Устанавливаем функцию обратного вызова на аварийное завершение потока удалённым эндпоинтом
+	this->_unit->quic.on <void (const event::id_t, const uint64_t, const uint64_t)> ("abort", &server_t::abort, this, _1, _2, _3);
 	// Устанавливаем функцию обратного вызова на событие собранных данных потока соединения QUIC
 	this->_unit->quic.on <void (const event::id_t, const uint64_t, const string &, const bool)> ("read", &server_t::stream, this, _1, _2, _3, _4);
 	// Устанавливаем функцию обратного вызова на событие принятой датаграммы приложения QUIC
@@ -4490,10 +4723,12 @@ awh::Server::Server(const tls::coder::id_t cts) noexcept :
 	this->_unit->quic.on <void (const event::id_t)> ("open", &server_t::opened, this, _1);
 	// Устанавливаем функцию обратного вызова на освобождение буфера отправки потока
 	this->_unit->quic.on <void (const event::id_t, const uint64_t)> ("writable", &server_t::writable, this, _1, _2);
-	// Устанавливаем функцию обратного вызова на событие собранных данных потока соединения QUIC
-	this->_unit->quic.on <void (const event::id_t, const uint64_t, const string &, const bool)> ("read", &server_t::stream, this, _1, _2, _3, _4);
 	// Устанавливаем функцию обратного вызова на событие завершения соединения QUIC
 	this->_unit->quic.on <void (const event::id_t, const proto::quic::error_t)> ("close", &server_t::closed, this, _1, _2);
+	// Устанавливаем функцию обратного вызова на аварийное завершение потока удалённым эндпоинтом
+	this->_unit->quic.on <void (const event::id_t, const uint64_t, const uint64_t)> ("abort", &server_t::abort, this, _1, _2, _3);
+	// Устанавливаем функцию обратного вызова на событие собранных данных потока соединения QUIC
+	this->_unit->quic.on <void (const event::id_t, const uint64_t, const string &, const bool)> ("read", &server_t::stream, this, _1, _2, _3, _4);
 	// Устанавливаем функцию обратного вызова на событие принятой датаграммы приложения QUIC
 	this->_unit->quic.on <void (const event::id_t, const string &)> ("datagram", static_cast <void (server_t::*)(const event::id_t, const string &)> (&server_t::message), this, _1, _2);
 	// Устанавливаем функцию обратного вызова на событие информационных метаданных о дейтаграммном пакете
@@ -4586,6 +4821,8 @@ awh::Server::Server(const tls::coder::id_t cts, unit::dns_t * dns) noexcept :
 	this->_unit->quic.on <void (const event::id_t, const uint64_t)> ("writable", &server_t::writable, this, _1, _2);
 	// Устанавливаем функцию обратного вызова на событие завершения соединения QUIC
 	this->_unit->quic.on <void (const event::id_t, const proto::quic::error_t)> ("close", &server_t::closed, this, _1, _2);
+	// Устанавливаем функцию обратного вызова на аварийное завершение потока удалённым эндпоинтом
+	this->_unit->quic.on <void (const event::id_t, const uint64_t, const uint64_t)> ("abort", &server_t::abort, this, _1, _2, _3);
 	// Устанавливаем функцию обратного вызова на событие собранных данных потока соединения QUIC
 	this->_unit->quic.on <void (const event::id_t, const uint64_t, const string &, const bool)> ("read", &server_t::stream, this, _1, _2, _3, _4);
 	// Устанавливаем функцию обратного вызова на событие принятой датаграммы приложения QUIC

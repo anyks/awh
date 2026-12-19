@@ -471,6 +471,24 @@ namespace awh {
 			virtual void closed(const event::id_t cid, const proto::quic::error_t error) noexcept;
 			/**
 			 * \~russian
+			 * @brief Метод обработки аварийного завершения потока соединения QUIC удалённым эндпоинтом
+			 *
+			 * @param cid  идентификатор сессии соединения
+			 * @param sid  идентификатор потока приложения
+			 * @param code код ошибки приложения принятого фрейма RESET_STREAM
+			 *
+			 * \~english
+			 * @brief Method processing an emergency completion of a QUIC connection stream by the remote endpoint
+			 *
+			 * @param cid  connection session identifier
+			 * @param sid  application stream identifier
+			 * @param code error code of the application of the accepted RESET_STREAM frame
+			 *
+			 * \~
+			 */
+			virtual void abort(const event::id_t cid, const uint64_t sid, const uint64_t code) noexcept;
+			/**
+			 * \~russian
 			 * @brief Метод обработки попыток подключения клиента к удалённому серверу
 			 *
 			 * @param domain   доменное имя для разрешения
@@ -1432,20 +1450,24 @@ namespace awh {
 		public:
 			/**
 			 * \~russian
-			 * @brief Метод установки водяных меток буфера отправки потоков сессии соединения QUIC (backpressure)
+			 * @brief Метод установки водяных меток буфера отправки (backpressure)
 			 *
-			 * @note Верхняя метка ограничивает несобранный буфер потока (send() принимает частично),
-			 *       по опустошению ниже нижней метки поток сигнализируется колбэком "writable". Ноль - снято
+			 * @note Для QUIC верхняя метка ограничивает несобранный буфер потока (send() принимает
+			 *       частично), по опустошению ниже нижней метки поток сигнализируется колбэком
+			 *       "writable"; ноль - ограничение снято. Для остальных транспортов верхняя метка
+			 *       задаёт ёмкость буфера отправки соединения, нижняя отдельно не применяется
 			 *
 			 * @param cid  идентификатор сессии соединения
 			 * @param high верхняя водяная метка (ёмкость буфера отправки потока)
 			 * @param low  нижняя водяная метка (порог сигнала "writable")
 			 *
 			 * \~english
-			 * @brief Method setting the water marks of the send buffer of the streams of a QUIC connection session (backpressure)
+			 * @brief Method setting the water marks of the send buffer (backpressure)
 			 *
-			 * @note The high mark limits the unassembled buffer of the stream (send() accepts partially),
-			 *       upon emptying below the low mark the stream is signalled by the "writable" callback. Zero - lifted
+			 * @note For QUIC the high mark limits the unassembled buffer of the stream (send() accepts
+			 *       partially), upon emptying below the low mark the stream is signalled by the "writable"
+			 *       callback; zero lifts the limit. For the remaining transports the high mark sets the
+			 *       connection send buffer capacity, the low mark is not applied separately
 			 *
 			 * @param cid  connection session identifier
 			 * @param high high water mark (capacity of the stream send buffer)
@@ -1456,20 +1478,24 @@ namespace awh {
 			virtual void sendWaterMarks(const event::id_t cid, const size_t high, const size_t low) noexcept;
 			/**
 			 * \~russian
-			 * @brief Метод назначения pull-источника данных потока сессии соединения QUIC (RFC 9000 §2.2)
+			 * @brief Метод назначения pull-источника данных потока приложения
 			 *
 			 * @note Альтернатива send() для больших тел: движок сам тянет данные у источника по мере места
-			 *       в буфере отправки, не требуя держать копию тела
+			 *       в буфере отправки, не требуя держать копию тела. Для QUIC источник назначается потоку
+			 *       сессии соединения (RFC 9000 §2.2); для остальных транспортов QUIC-коллбэк оборачивается
+			 *       в адаптер источника движка
 			 *
 			 * @param cid    идентификатор сессии соединения
 			 * @param sid    идентификатор потока приложения
 			 * @param source pull-источник данных тела потока
 			 *
 			 * \~english
-			 * @brief Method assigning a pull source of the data of a stream of a QUIC connection session (RFC 9000 §2.2)
+			 * @brief Method assigning a pull source of the data of an application stream
 			 *
-			 * @note An alternative to send() for large bodies: the engine itself pulls the data from the source as room
-			 *       appears in the send buffer, without requiring a copy of the body to be held
+			 * @note An alternative to send() for large bodies: the engine itself pulls the data from the
+			 *       source as room appears in the send buffer, without requiring a copy of the body to be
+			 *       held. For QUIC the source is assigned to a connection session stream (RFC 9000 §2.2);
+			 *       for the remaining transports the QUIC callback is wrapped into an engine source adapter
 			 *
 			 * @param cid    connection session identifier
 			 * @param sid    application stream identifier

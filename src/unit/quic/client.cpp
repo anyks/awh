@@ -137,6 +137,29 @@ void awh::unit::QuicClient::process() noexcept {
 			this->_callback.call <void (const event::id_t, const uint64_t)> ("writable", this->_eid, sid);
 		}
 	}
+	// Если функция обратного вызова на аварийное завершение потока удалённым эндпоинтом установлена
+	if(this->_callback.is("abort")){
+		// Список потоков, сброшенных удалённым эндпоинтом
+		vector <uint64_t> streams;
+		// Получаем список потоков, аварийно завершённых удалённым эндпоинтом
+		this->_connection->aborted(streams);
+		/**
+		 * Перебираем сброшенные потоки: приложение извещается о сбросе каждого потока
+		 * с кодом ошибки приложения принятого фрейма RESET_STREAM
+		 */
+		for(auto & sid : streams){
+			// Если соединение уничтожено приложением реентрантно - прекращаем выдачу
+			if(this->_connection == nullptr)
+				// Выходим из метода
+				return;
+			// Код ошибки приложения принятого фрейма RESET_STREAM
+			uint64_t code = 0;
+			// Если поток сброшен удалённым эндпоинтом - извещаем приложение о сбросе
+			if(this->_connection->aborted(sid, code))
+				// Выдаём приложению извещение об аварийном завершении потока
+				this->_callback.call <void (const event::id_t, const uint64_t, const uint64_t)> ("abort", this->_eid, sid, code);
+		}
+	}
 	// Если объединение установлено либо функция обратного вызова на принятую датаграмму приложения установлена
 	if(spliced || this->_callback.is("datagram")){
 		// Буфер принятой датаграммы приложения
@@ -751,6 +774,28 @@ bool awh::unit::QuicClient::connect(const vector <event::id_t> & ids) noexcept {
 		return this->connect(ids.front());
 	// Возвращаем значение по умолчанию
 	return false;
+}
+/**
+ * @brief Метод аварийного завершения потока
+ *
+ * @param sid  идентификатор потока приложения
+ * @param code код ошибки приложения
+ * @return     результат сброса
+ *
+ */
+bool awh::unit::QuicClient::reset(const uint64_t sid, const uint64_t code) noexcept {
+	// Если соединение не создано
+	if(this->_connection == nullptr)
+		// Возвращаем отрицательный результат
+		return false;
+	// Аварийно завершаем отправку потока
+	this->_connection->reset(sid, code);
+	// Запрашиваем прекращение передачи потока удалённым эндпоинтом
+	this->_connection->stop(sid, code);
+	// Отправляем готовые управляющие кадры
+	this->flush();
+	// Возвращаем положительный результат
+	return true;
 }
 /**
  * @brief Метод установки шаблона контекста безопасности соединения

@@ -211,6 +211,8 @@ namespace {
 			bool _crossOrigin;
 			// Признак добавленного второго слушателя
 			bool _listeningB;
+			// Признак второго слушателя QUIC на том же фасаде сервера (без отдельного serverB)
+			bool _sameListenerB;
 			// Тело запроса и ответа прогона
 			std::string _payload;
 			// Признак мультипротокольного режима сервера
@@ -1030,8 +1032,8 @@ namespace {
 						this->_portB = pickTestPort(static_cast <uint16_t> (this->_portB + 1));
 					// Формируем адрес перенаправления на второй слушатель
 					this->_redirectLocation = ("http://127.0.0.1:" + std::to_string(this->_portB) + "/final");
-					// Для QUIC создаём отдельный второй серверный фасад на своём порту
-					if((protocol == event::protocol_t::QUIC) && (this->_security != nullptr)){
+					// Для QUIC создаём отдельный второй серверный фасад, если второй слушатель не размещается на том же сервере
+					if((protocol == event::protocol_t::QUIC) && (this->_security != nullptr) && !this->_sameListenerB){
 						// Создаём второй серверный фасад на серверном контексте безопасности
 						this->_serverB = std::make_unique <server::web_t> (this->_security->context(awh::proto::quic::endpoint_t::SERVER));
 						// Устанавливаем транспортные параметры соединений QUIC второму серверу
@@ -1321,6 +1323,18 @@ namespace {
 				this->_redirectCode = code;
 			}
 			/**
+			 * @brief Метод размещения второго слушателя QUIC на том же фасаде сервера
+			 *
+			 * @note Без этого признака второй origin QUIC поднимается отдельным серверным
+			 *       фасадом; с ним оба слушателя живут на одном сервере (проверка нескольких
+			 *       слушателей unit::QuicServer)
+			 *
+			 */
+			void sameServerListener() noexcept {
+				// Включаем размещение второго слушателя на том же сервере
+				this->_sameListenerB = true;
+			}
+			/**
 			 * @brief Метод установки размера тела запроса и ответа
 			 *
 			 * @param size размер тела в октетах
@@ -1430,7 +1444,7 @@ namespace {
 			 * @brief Конструктор
 			 *
 			 */
-			explicit WebFacadeHarness(const proto::http::version_t version = proto::http::version_t::HTTP1_1, QuicSecurity * security = nullptr, const proto::http::auth_t::type_t scheme = proto::http::auth_t::type_t::NONE, const proto::http::auth_t::hash_t hash = proto::http::auth_t::hash_t::SHA256, const tls::coder::id_t cts = 0, const tls::coder::id_t ctl = 0) noexcept : _notifier(), _watchdog(0), _server(), _client(), _port(0), _result(), _version(version), _type(event::type_t::NONE), _protocol(event::protocol_t::NONE), _method(proto::http::method_t::POST), _security(security), _requestMode(0), _responseMode(0), _rid(0), _clientPing(false), _serverPing(false), _serverPingSent(false), _pingUnsupported(false), _token(42), _redirectCode(0), _redirectLoop(false), _redirectLocation(), _portB(0), _crossOrigin(false), _listeningB(false), _payload("Hello"), _multi(false), _absolute(false), _requestGzip(false), _forceEncoding(), _redirectLimit(15), _compressors(), _codecs(), _scheme(scheme), _hash(hash), _cts(cts), _ctl(ctl), _browserFid(0) {}
+			explicit WebFacadeHarness(const proto::http::version_t version = proto::http::version_t::HTTP1_1, QuicSecurity * security = nullptr, const proto::http::auth_t::type_t scheme = proto::http::auth_t::type_t::NONE, const proto::http::auth_t::hash_t hash = proto::http::auth_t::hash_t::SHA256, const tls::coder::id_t cts = 0, const tls::coder::id_t ctl = 0) noexcept : _notifier(), _watchdog(0), _server(), _client(), _port(0), _result(), _version(version), _type(event::type_t::NONE), _protocol(event::protocol_t::NONE), _method(proto::http::method_t::POST), _security(security), _requestMode(0), _responseMode(0), _rid(0), _clientPing(false), _serverPing(false), _serverPingSent(false), _pingUnsupported(false), _token(42), _redirectCode(0), _redirectLoop(false), _redirectLocation(), _portB(0), _crossOrigin(false), _listeningB(false), _sameListenerB(false), _payload("Hello"), _multi(false), _absolute(false), _requestGzip(false), _forceEncoding(), _redirectLimit(15), _compressors(), _codecs(), _scheme(scheme), _hash(hash), _cts(cts), _ctl(ctl), _browserFid(0) {}
 	};
 }
 
@@ -2117,6 +2131,41 @@ TEST_F(WebH3Fixture, RedirectCrossOriginHttp3){
 	// Проверяем что тело запроса сохранено после 307
 	ASSERT_EQ(result.request, "Hello");
 	// Проверяем что итоговый запрос принят вторым слушателем
+	ASSERT_TRUE(result.requested);
+	// Проверяем что итоговый ответ получен
+	ASSERT_TRUE(result.answered);
+	// Проверяем код успешного ответа второго origin
+	ASSERT_EQ(result.code, 200);
+	// Проверяем эхо тела итогового ответа
+	ASSERT_EQ(result.body, "Hello");
+}
+
+/**
+ * @brief Метод проверки второго слушателя QUIC на том же серверном фасаде (HTTP/3)
+ *
+ * @details Второй origin поднимается дополнительным слушателем того же server::web_t,
+ *          а не отдельным сервером: проверяется поддержка нескольких слушателей
+ *          unit::QuicServer (issue заводит отдельное событие на каждый вызов)
+ *
+ */
+TEST_F(WebH3Fixture, RedirectCrossOriginHttp3SameServer){
+	// Создаём интеграционное окружение HTTP/3 с перенаправлением на другой origin
+	WebFacadeHarness harness(proto::http::version_t::HTTP3, this->_security.get());
+	// Включаем перенаправление 307 на второй слушатель сервера
+	harness.crossOrigin(307);
+	// Размещаем второй слушатель QUIC на том же серверном фасаде
+	harness.sameServerListener();
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(10000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что перенаправление было выполнено
+	ASSERT_TRUE(result.redirected);
+	// Проверяем что сервер получил оба запроса через разные origin
+	ASSERT_EQ(result.requests, 2);
+	// Проверяем путь итогового запроса на втором origin
+	ASSERT_EQ(result.finalPath, "/final");
+	// Проверяем что итоговый запрос принят вторым слушателем того же сервера
 	ASSERT_TRUE(result.requested);
 	// Проверяем что итоговый ответ получен
 	ASSERT_TRUE(result.answered);

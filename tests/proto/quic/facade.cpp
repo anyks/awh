@@ -72,7 +72,8 @@ namespace {
 		ECHO         = 0x01, // Эхо потока: клиент шлёт нагрузку с FIN, сервер возвращает её обратно
 		BACKPRESSURE = 0x02, // Обратное давление: малые водяные метки, частичный приём, сигнал writable
 		DATA_SOURCE  = 0x03, // Источник данных: движок сам тянет тело потока у источника клиента
-		DATAGRAM     = 0x04  // Датаграмма приложения (RFC 9221): ненадёжная доставка вне потока
+		DATAGRAM     = 0x04, // Датаграмма приложения (RFC 9221): ненадёжная доставка вне потока
+		CLIENT_RESET = 0x05  // Сброс потока клиентом: RESET_STREAM/STOP_SENDING без закрытия соединения
 	};
 	/**
 	 * @brief Разновидность завершения соединения после обмена
@@ -111,6 +112,8 @@ namespace {
 		 *       теряет метку молча (RFC 9000 §13.4)
 		 */
 		bool ecn = false;
+		// Признак второго слушателя QUIC на том же фасаде сервера (порт _port + targetPortOffset)
+		bool secondListener = false;
 	};
 	/**
 	 * @brief Итоги прогона сквозного обмена
@@ -143,6 +146,14 @@ namespace {
 		bool clientDisconnectFired = false;
 		// Сервер получил оповещение о завершении соединения (disconnect)
 		bool serverDisconnectFired = false;
+		// Клиентский reset() потока вернул положительный результат (сценарий сброса потока)
+		bool resetReturned = false;
+		// Сервер получил извещение об аварийном завершении потока клиентом (коллбэк "abort")
+		bool serverAbortFired = false;
+		// Код ошибки приложения, принятый сервером в извещении о сбросе потока
+		uint64_t serverAbortCode = 0;
+		// Идентификатор потока, о сбросе которого сервер извещён
+		uint64_t serverAbortSid = 0;
 	};
 	// Предел ожидания отклика цикла событий на остановку в секундах
 	static constexpr uint32_t SHUTDOWN_TIMEOUT = 5;
@@ -191,6 +202,8 @@ namespace {
 		private:
 			// Идентификатор потока приложения клиента
 			uint64_t _sid;
+			// Идентификатор первого потока, сброшенного клиентом (сценарий сброса потока)
+			uint64_t _resetSid;
 			// Смещение отправки/выдачи нагрузки клиентом (обратное давление и источник данных)
 			size_t _offset;
 			// Смещение сверки принятого сервером образца (сценарий источника данных)
@@ -300,6 +313,7 @@ namespace {
 					// Для сценариев эхо и датаграммы возвращаем данные потока обратно клиенту
 					case static_cast <uint8_t> (scenario_t::ECHO):
 					case static_cast <uint8_t> (scenario_t::DATAGRAM):
+					case static_cast <uint8_t> (scenario_t::CLIENT_RESET):
 						// Отправляем принятые данные обратно клиенту тем же потоком с сохранением флага завершения
 						this->_server->send(cid, sid, data.data(), data.size(), fin);
 						// Для сценария закрытия сервером: после эха с FIN закрываем соединение
@@ -362,6 +376,22 @@ namespace {
 				if(this->_config.teardown == teardown_t::CLIENT_CLOSE)
 					// Завершаем обмен и останавливаем цикл событий
 					this->finish();
+			}
+			/**
+			 * @brief Метод обработки извещения об аварийном завершении потока клиентом
+			 *
+			 * @param cid  идентификатор сессии соединения
+			 * @param sid  идентификатор сброшенного потока приложения
+			 * @param code код ошибки приложения принятого фрейма RESET_STREAM
+			 *
+			 */
+			void serverAbort([[maybe_unused]] const event::id_t cid, const uint64_t sid, const uint64_t code) noexcept {
+				// Запоминаем извещение сервера о сбросе потока удалённым эндпоинтом
+				this->_result.serverAbortFired = true;
+				// Запоминаем идентификатор сброшенного потока
+				this->_result.serverAbortSid = sid;
+				// Запоминаем код ошибки приложения сброшенного потока
+				this->_result.serverAbortCode = code;
 			}
 		private:
 			/**
@@ -456,6 +486,19 @@ namespace {
 						// Если датаграммы не поддерживаются - помечаем обмен датаграммой завершённым (эхо не ждём)
 						else this->_datagramDone = true;
 					} break;
+					// Сценарий сброса потока: первый поток сбрасывается, затем проверяется эхо второго
+					case static_cast <uint8_t> (scenario_t::CLIENT_RESET): {
+						// Открываем первый поток приложения для последующего сброса
+						this->_resetSid = this->_client->open(false);
+						// Отправляем половину нагрузки первым потоком без флага завершения
+						this->_client->send(this->_resetSid, this->_payload.data(), (this->_payload.size() / 2), false);
+						// Аварийно завершаем первый поток: сброс не должен закрыть соединение
+						this->_result.resetReturned = this->_client->reset(this->_resetSid, 0x01);
+						// Открываем второй поток приложения для проверки живости соединения
+						this->_sid = this->_client->open(false);
+						// Отправляем всю нагрузку вторым потоком с флагом завершения (сервер вернёт её эхом)
+						this->_result.firstSendReturn = this->_client->send(this->_sid, this->_payload.data(), this->_payload.size(), true);
+					} break;
 				}
 			}
 			/**
@@ -467,6 +510,10 @@ namespace {
 			 *
 			 */
 			void clientStream([[maybe_unused]] const uint64_t sid, const std::string & data, const bool fin) noexcept {
+				// Для сценария сброса потока эхо сброшенного потока не учитываем: сверяется лишь второй поток
+				if((this->_config.scenario == scenario_t::CLIENT_RESET) && (sid != this->_sid))
+					// Выходим из метода, не накапливая эхо сброшенного потока
+					return;
 				// Накапливаем принятый от сервера эхо-ответ (поток может прийти частями)
 				this->_received.append(data);
 				// Пока поток не завершён удалённым сервером - ждём остальные части
@@ -618,6 +665,8 @@ namespace {
 				this->_server->on <void (const event::id_t, const std::string &)> ("datagram", &Harness::serverDatagram, this, _1, _2);
 				// Регистрируем коллбэк завершения соединения на стороне сервера
 				this->_server->on <void (const event::id_t, const awh::proto::quic::error_t)> ("disconnect", &Harness::serverDisconnect, this, _1, _2);
+				// Регистрируем коллбэк извещения об аварийном завершении потока удалённым эндпоинтом
+				this->_server->on <void (const event::id_t, const uint64_t, const uint64_t)> ("abort", &Harness::serverAbort, this, _1, _2, _3);
 				// Создаём фасад клиента QUIC на транспорте клиентского шаблона контекста безопасности
 				this->_client = std::make_unique <awh::client_t> (awh::tls::coder::transport(this->_security->context(awh::proto::quic::endpoint_t::CLIENT)));
 				// Создаём событие клиента транспорта QUIC поверх UDP
@@ -698,7 +747,7 @@ namespace {
 			 */
 			Harness(const config_t & config, const uint16_t port, QuicSecurity * security) noexcept :
 			 _security(security), _config(config), _port(port),
-			 _sid(awh::proto::quic::connection_t::INVALID_STREAM), _offset(0), _recvOffset(0),
+			 _sid(awh::proto::quic::connection_t::INVALID_STREAM), _resetSid(awh::proto::quic::connection_t::INVALID_STREAM), _offset(0), _recvOffset(0),
 			 _streamDone(false), _datagramDone(false), _finishing(false) {}
 	};
 };
@@ -982,4 +1031,233 @@ TEST_F(QuicFacadeTest, EchoWithCongestionMarking){
 	EXPECT_EQ(result.serverBytes, config.payload);
 	// Проверяем, что эхо-ответ побайтово совпал с отправленной нагрузкой
 	EXPECT_TRUE(result.streamEchoMatched);
+}
+
+/**
+ * @brief Тест аварийного завершения потока клиентом без закрытия соединения
+ *
+ * @details Клиент отправляет половину нагрузки первым потоком и сбрасывает его
+ *          (RESET_STREAM/STOP_SENDING), затем открывает второй поток и проверяет
+ *          его эхо. Сброс отдельного потока не должен разрывать соединение:
+ *          второй поток обязан пройти, а оповещение disconnect не сработать
+ *
+ */
+TEST_F(QuicFacadeTest, ClientStreamResetKeepsConnection){
+	// Конфигурация прогона: сброс первого потока с последующим эхо второго
+	config_t config;
+	// Устанавливаем сценарий сброса потока клиентом
+	config.scenario = scenario_t::CLIENT_RESET;
+	// Устанавливаем размер нагрузки потока
+	config.payload = 4096;
+	// Создаём интеграционное окружение фасадов
+	Harness harness(config, this->pickPort(), this->_security.get());
+	// Сквозной обмен клиента и сервера по сценарию сброса потока
+	const result_t result = harness.execute(15000);
+	// Проверяем, что прогон не прерван сторожевым таймаутом
+	ASSERT_FALSE(result.timedOut) << "stream reset exchange timed out";
+	// Проверяем, что соединение установлено
+	ASSERT_TRUE(result.connected);
+	// Проверяем, что клиентский reset() первого потока вернул успех
+	EXPECT_TRUE(result.resetReturned);
+	// Проверяем, что обмен завершён штатно (соединение живо после сброса)
+	ASSERT_TRUE(result.completed);
+	// Проверяем, что эхо второго потока побайтово совпало с отправленной нагрузкой
+	EXPECT_TRUE(result.streamEchoMatched);
+	// Проверяем, что сброс потока не вызвал оповещения о завершении соединения на клиенте
+	EXPECT_FALSE(result.clientDisconnectFired);
+	// Проверяем, что сброс потока не вызвал оповещения о завершении соединения на сервере
+	EXPECT_FALSE(result.serverDisconnectFired);
+}
+
+/**
+ * @brief Проверка извещения сервера о входящем сбросе потока клиентом (коллбэк "abort")
+ *
+ * @details Клиент сбрасывает первый поток кодом 0x01; сервер должен получить извещение
+ *          "abort" с идентификатором потока и кодом ошибки приложения. Поток с rxReset
+ *          исключается из readable(), поэтому без списка сброшенных потоков соединения
+ *          юнит молча пропускал бы сброс и приложение не узнало бы о нём
+ *
+ */
+TEST_F(QuicFacadeTest, ServerNotifiedOfClientStreamReset){
+	// Конфигурация прогона: сброс первого потока с последующим эхо второго
+	config_t config;
+	// Устанавливаем сценарий сброса потока клиентом
+	config.scenario = scenario_t::CLIENT_RESET;
+	// Устанавливаем размер нагрузки потока
+	config.payload = 4096;
+	// Создаём интеграционное окружение фасадов
+	Harness harness(config, this->pickPort(), this->_security.get());
+	// Сквозной обмен клиента и сервера по сценарию сброса потока
+	const result_t result = harness.execute(15000);
+	// Проверяем, что прогон не прерван сторожевым таймаутом
+	ASSERT_FALSE(result.timedOut) << "stream reset exchange timed out";
+	// Проверяем, что соединение установлено
+	ASSERT_TRUE(result.connected);
+	// Проверяем, что клиентский reset() первого потока вернул успех
+	EXPECT_TRUE(result.resetReturned);
+	// Проверяем, что сервер извещён об аварийном завершении потока клиентом
+	EXPECT_TRUE(result.serverAbortFired);
+	// Проверяем, что код ошибки приложения в извещении совпал с кодом сброса клиента
+	EXPECT_EQ(result.serverAbortCode, 0x01u);
+	// Проверяем, что извещение несет идентификатор сброшенного потока
+	EXPECT_NE(result.serverAbortSid, awh::proto::quic::connection_t::INVALID_STREAM);
+	// Проверяем, что обмен завершён штатно (соединение живо после сброса)
+	ASSERT_TRUE(result.completed);
+	// Проверяем, что эхо второго потока побайтово совпало с отправленной нагрузкой
+	EXPECT_TRUE(result.streamEchoMatched);
+	// Проверяем, что сброс потока не вызвал оповещения о завершении соединения на сервере
+	EXPECT_FALSE(result.serverDisconnectFired);
+}
+
+/**
+ * @brief Проверка pull-источника данных базовым клиентским фасадом поверх TCP
+ *
+ * @details Клиент назначает dataSource с QUIC-коллбэком источника и заводит вытягивание;
+ *          для не-QUIC транспорта коллбэк оборачивается в адаптер источника движка.
+ *          Сервер принимает вытянутые данные откликом "read"; проверяется побайтовое
+ *          совпадение принятого объёма с образцом источника (несколько вытягиваний + eof)
+ *
+ */
+TEST_F(QuicFacadeTest, BaseFacadeTcpDataSourcePull){
+	// Проба базовых фасадов поверх TCP с обработчиками-членами
+	struct probe_t {
+		// Серверный фасад
+		awh::Server srv;
+		// Клиентский фасад
+		awh::Client cli;
+		// Принятый сервером объём обмена
+		std::string rx;
+		// Признак получения всего объёма источника
+		bool got{false};
+		// Смещение выданного телом источника образца
+		size_t offset{0};
+		// Порт прослушивания сервера
+		uint16_t port{0};
+		// Детерминированный образец тела источника (заведомо крупный, несколько вытягиваний)
+		std::string payload;
+		/**
+		 * @brief Метод приёма сервером вытянутых данных клиента
+		 *
+		 */
+		void onRead(const event::id_t, const uint8_t * data, const size_t size, void *){
+			// Накапливаем принятый объём обмена
+			rx.append(reinterpret_cast <const char *> (data), size);
+			// Если принят весь объём источника - завершаем обмен
+			if(rx.size() >= payload.size()){
+				// Отмечаем получение всего объёма
+				got = true;
+				// Останавливаем клиентский фасад
+				cli.stop();
+				// Останавливаем серверный фасад
+				srv.stop();
+			}
+		}
+		/**
+		 * @brief Метод назначения источника и завода вытягивания по подключении клиента
+		 *
+		 */
+		void onConnect(const bool ok){
+			// Если подключение состоялось
+			if(ok){
+				// Назначаем pull-источник данных потока приложения
+				cli.dataSource(0, [this](const uint64_t, uint8_t * buffer, const size_t capacity, bool & eof) noexcept -> int64_t {
+					// Оставшийся объём тела источника
+					const size_t remaining = (payload.size() - offset);
+					// Число октетов к выдаче за текущий вызов
+					const size_t count = ((capacity < remaining) ? capacity : remaining);
+					/**
+					 * Копируем образец источника в выданный буфер
+					 */
+					for(size_t i = 0; i < count; i++)
+						// Записываем октет образца
+						buffer[i] = static_cast <uint8_t> (payload[offset + i]);
+					// Сдвигаем смещение выданного тела
+					offset += count;
+					// Если тело выдано полностью - сигнализируем конец данных
+					if(offset >= payload.size())
+						// Устанавливаем флаг конца данных
+						eof = true;
+					// Выводим число выданных октетов
+					return static_cast <int64_t> (count);
+				});
+				// Заводим вытягивание данных источника движком
+				cli.send(0, nullptr, 0, false);
+			}
+		}
+		/**
+		 * @brief Метод запуска прослушивания и клиента по готовности сервера
+		 *
+		 */
+		void onServerStatus(const event::status_t status){
+			// Если сервер запущен
+			if(status == event::status_t::LAUNCHED){
+				// Начинаем прослушивание подключений
+				srv.listen(16);
+				// Поднимаем клиента в том же потоке цикла
+				cli.start();
+			}
+		}
+		/**
+		 * @brief Метод инициирования подключения по готовности клиента
+		 *
+		 */
+		void onCliStatus(const event::status_t status){
+			// Если клиент запущен
+			if(status == event::status_t::LAUNCHED)
+				// Инициируем подключение к серверу
+				cli.connect();
+		}
+	};
+	// Создаём пробу базовых фасадов
+	probe_t probe;
+	// Формируем детерминированный образец тела источника
+	probe.payload.resize(100000);
+	/**
+	 * Заполняем образец детерминированным узором
+	 */
+	for(size_t i = 0; i < probe.payload.size(); i++)
+		// Записываем октет образца
+		probe.payload[i] = static_cast <char> ((i * 31 + 7) & 0xFF);
+	// Выбираем свободный порт прослушивания
+	probe.port = this->pickPort();
+	// Инициализируем серверный фасад транспортом TCP
+	ASSERT_GT(probe.srv.init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP), 0) << "Серверный фасад не инициализирован";
+	// Устанавливаем адрес прослушивания сервера
+	ASSERT_TRUE(probe.srv.setHost("127.0.0.1")) << "Адрес сервера не установлен";
+	// Устанавливаем порт прослушивания сервера
+	ASSERT_TRUE(probe.srv.setPort(probe.port)) << "Порт сервера не установлен";
+	// Подписываемся на приём данных сервером
+	probe.srv.on <void (const event::id_t, const uint8_t *, const size_t, void *)> ("read", &probe_t::onRead, &probe, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3, std::placeholders::_4);
+	// Подписываемся на изменение статуса сервера
+	probe.srv.on <void (const event::status_t)> ("status", &probe_t::onServerStatus, &probe, std::placeholders::_1);
+	// Инициализируем клиентский фасад транспортом TCP
+	ASSERT_GT(probe.cli.init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP), 0) << "Клиентский фасад не инициализирован";
+	// Устанавливаем адрес целевого сервера
+	ASSERT_TRUE(probe.cli.setTarget("127.0.0.1")) << "Адрес цели не установлен";
+	// Устанавливаем порт целевого сервера
+	ASSERT_TRUE(probe.cli.setTargetPort(probe.port)) << "Порт цели не установлен";
+	// Подписываемся на событие подключения клиента
+	probe.cli.on <void (const bool)> ("connect", &probe_t::onConnect, &probe, std::placeholders::_1);
+	// Подписываемся на изменение статуса клиента
+	probe.cli.on <void (const event::status_t)> ("status", &probe_t::onCliStatus, &probe, std::placeholders::_1);
+	// Запускаем серверный фасад в отдельном потоке
+	std::thread serverThread([&probe]{ probe.srv.start(); });
+	// Сторожевой предел ожидания приёма всего объёма источника
+	const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+	/**
+	 * Ожидаем приёма всего объёма источника до сторожевого предела
+	 */
+	while(!probe.got && (std::chrono::steady_clock::now() < deadline))
+		// Уступаем поток на время ожидания
+		std::this_thread::sleep_for(std::chrono::milliseconds(10));
+	// Останавливаем клиентский фасад
+	probe.cli.stop();
+	// Останавливаем серверный фасад
+	probe.srv.stop();
+	// Дожидаемся завершения потока сервера
+	if(serverThread.joinable()) serverThread.join();
+	// Проверяем, что весь объём источника принят сервером
+	EXPECT_TRUE(probe.got) << "Вытянутый источником объём не принят сервером целиком";
+	// Проверяем, что принятый объём побайтово совпал с образцом источника
+	EXPECT_EQ(probe.rx, probe.payload) << "Принятый объём не совпадает с образцом источника";
 }

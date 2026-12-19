@@ -89,9 +89,9 @@ __AWH_PACK_END__
  *
  */
 awh::unit::QuicServer::Session::Session() noexcept :
- handed(false), connected(false), dest(0),
- marking(event::ecn_t::NOT_ECT),
+ handed(false), connected(false),
  tunnel(proto::quic::connection_t::INVALID_STREAM),
+ dest(0), marking(event::ecn_t::NOT_ECT), listener(0),
  carried{""}, datagram{""}, connection(nullptr) {}
 
 /**
@@ -126,6 +126,44 @@ void awh::unit::QuicServer::clusterCreate() noexcept {
 	this->_cluster->rebirth(this->_clusterParams.rebirth);
 	// Устанавливаем параметры защиты от цикла перезапусков процессов
 	this->_cluster->rebirthLimit(this->_clusterParams.restartLimit, this->_clusterParams.restartWindow);
+}
+/**
+ * @brief Метод уничтожения всех слушателей сервера
+ *
+ */
+void awh::unit::QuicServer::destroyListeners() noexcept {
+	/**
+	 * Перебираем реестр слушателей сервера
+	 */
+	for(const auto & item : this->_listeners){
+		// Снимаем функцию обратного вызова определения сессии
+		engine::io::on(item.first, static_cast <engine::callback::origin_t> (nullptr));
+		// Снимаем функцию обратного вызова на создание сессии соединения
+		engine::io::on(item.first, static_cast <engine::callback::accept_t> (nullptr));
+		// Уничтожаем событие слушателя вместе с его сокетом
+		engine::io::destroy(item.first);
+	}
+	// Очищаем реестр слушателей сервера
+	this->_listeners.clear();
+	// Сбрасываем идентификатор общего события сервера
+	this->_eid = 0;
+}
+/**
+ * @brief Метод приведения идентификатора фасада к событию слушателя
+ *
+ * @param eid идентификатор события, переданный фасадом
+ * @return    идентификатор события слушателя для настройки
+ *
+ */
+awh::event::id_t awh::unit::QuicServer::listener(const event::id_t eid) const noexcept {
+	// Приводим унаследованный кластером идентификатор к собственному
+	const event::id_t resolved = this->actual(eid);
+	// Если идентификатор адресует зарегистрированный слушатель
+	if(this->_listeners.find(resolved) != this->_listeners.end())
+		// Возвращаем собственный идентификатор события слушателя
+		return resolved;
+	// Возвращаем общий сокет сервера: настройка сессии и прочих обращений идёт по нему, как прежде
+	return this->_eid;
 }
 /**
  * @brief Метод запуска/остановки работы сервера
@@ -219,17 +257,8 @@ void awh::unit::QuicServer::launch(const event::status_t status) noexcept {
 				// Сбрасываем идентификатор события интервала таймеров соединений
 				this->_tid = 0;
 			}
-			// Если событие сервера создано
-			if(this->_eid != 0){
-				// Снимаем функцию обратного вызова определения сессии
-				engine::io::on(this->_eid, static_cast <engine::callback::origin_t> (nullptr));
-				// Снимаем функцию обратного вызова на создание сессии соединения
-				engine::io::on(this->_eid, static_cast <engine::callback::accept_t> (nullptr));
-				// Уничтожаем событие сервера
-				engine::io::destroy(this->_eid);
-				// Сбрасываем идентификатор события сервера
-				this->_eid = 0;
-			}
+			// Уничтожаем все слушатели сервера и сбрасываем идентификатор общего события
+			this->destroyListeners();
 			// Выполняем получение идентификатора функции обратного вызова
 			const callback_t::id_t fid = this->_callback.id("server_status");
 			// Если функция обратного вызова установлена
@@ -484,6 +513,31 @@ void awh::unit::QuicServer::process(const event::id_t oid) noexcept {
 			// Выдаём приложению сигнал готовности потока принимать данные
 			this->_callback.call <void (const event::id_t, const uint64_t)> ("writable", oid, sid);
 			// Перечитываем сессию: колбэк writable мог реентрантно снять её
+			i = this->_sessions.find(oid);
+			// Если сессия соединения снята приложением из функции обратного вызова
+			if(i == this->_sessions.end())
+				// Выходим из метода
+				return;
+		}
+	}
+	// Если функция обратного вызова на аварийное завершение потока удалённым эндпоинтом установлена
+	if(this->_callback.is("abort")){
+		// Список потоков, сброшенных удалённым эндпоинтом
+		vector <uint64_t> streams;
+		// Получаем список потоков, аварийно завершённых удалённым эндпоинтом
+		i->second.connection->aborted(streams);
+		/**
+		 * Перебираем сброшенные потоки: приложение извещается о сбросе каждого потока
+		 * с кодом ошибки приложения принятого фрейма RESET_STREAM
+		 */
+		for(auto & sid : streams){
+			// Код ошибки приложения принятого фрейма RESET_STREAM
+			uint64_t code = 0;
+			// Если поток сброшен удалённым эндпоинтом - извещаем приложение о сбросе
+			if(i->second.connection->aborted(sid, code))
+				// Выдаём приложению извещение об аварийном завершении потока
+				this->_callback.call <void (const event::id_t, const uint64_t, const uint64_t)> ("abort", oid, sid, code);
+			// Перечитываем сессию: колбэк abort мог реентрантно снять её
 			i = this->_sessions.find(oid);
 			// Если сессия соединения снята приложением из функции обратного вызова
 			if(i == this->_sessions.end())
@@ -1312,7 +1366,7 @@ void awh::unit::QuicServer::connected(const event::id_t oid, const bool ok) noex
  * @param oid идентификатор события сессии
  *
  */
-void awh::unit::QuicServer::accept([[maybe_unused]] const event::id_t eid, const event::id_t oid) noexcept {
+void awh::unit::QuicServer::accept(const event::id_t eid, const event::id_t oid) noexcept {
 	/**
 	 * @brief Если соединение адресовано работнику кластера
 	 *
@@ -1356,10 +1410,10 @@ void awh::unit::QuicServer::accept([[maybe_unused]] const event::id_t eid, const
 		return;
 	// Получаем созданную сессию соединения
 	session_t & session = ret.first->second;
+	// Запоминаем слушатель, принявший соединение: у него спрашиваются метаданные принятых датаграмм
+	session.listener = eid;
 	// Создаём соединение QUIC на шаблоне контекста безопасности
-	session.connection = make_unique <proto::quic::connection_t> (
-		proto::quic::endpoint_t::SERVER, this->_ctx
-	);
+	session.connection = make_unique <proto::quic::connection_t> (proto::quic::endpoint_t::SERVER, this->_ctx);
 	// Устанавливаем функцию обратного вызова о подтверждении или потере PING приложения
 	session.connection->on(proto::quic::connection_t::ping_callback_t([this, oid](const uint64_t token, const bool acked) noexcept {
 		// Передаём событие подтверждения или потери PING приложения подписчикам
@@ -1538,7 +1592,7 @@ void awh::unit::QuicServer::read(const event::id_t oid, const uint8_t * data, co
 		 *          у мастера и одиночного процесса - общий сокет сервера.
 		 *
 		 */
-		const event::id_t src = (((this->_cluster != nullptr) && !this->_cluster->master()) ? oid : this->_eid);
+		const event::id_t src = (((this->_cluster != nullptr) && !this->_cluster->master()) ? oid : ((session->listener != 0) ? session->listener : this->_eid));
 		// Извлекаем метаданные принятой датаграммы с принявшего её события
 		const net::dgram_info_t info = engine::io::trafficInfo(src);
 		// Выполняем обработку входящей датаграммы с маркировкой перегрузки
@@ -1762,6 +1816,8 @@ void awh::unit::QuicServer::cluster(const pid_t pid, const unit::cluster_t::even
 					// Сбрасываем идентификатор события сервера
 					this->_eid = 0;
 				}
+				// Очищаем реестр слушателей: унаследованный общий сокет уничтожен, работник заведёт собственный
+				this->_listeners.clear();
 				// Если унаследованное событие интервала таймеров соединений создано
 				if(this->_tid != 0){
 					// Уничтожаем унаследованное событие интервала таймеров соединений
@@ -2457,8 +2513,8 @@ void awh::unit::QuicServer::resetKey(string_view key) noexcept {
 bool awh::unit::QuicServer::pause(const event::id_t eid) noexcept {
 	// Если событие сервера является актуальным
 	if(this->isActual(eid))
-		// Выполняем приостановку работы события сервера
-		return engine::io::pause(this->_eid);
+		// Выполняем приостановку работы события слушателя
+		return engine::io::pause(this->listener(eid));
 	// Возвращаем значение по умолчанию
 	return false;
 }
@@ -2472,8 +2528,8 @@ bool awh::unit::QuicServer::pause(const event::id_t eid) noexcept {
 bool awh::unit::QuicServer::resume(const event::id_t eid) noexcept {
 	// Если событие сервера является актуальным
 	if(this->isActual(eid))
-		// Выполняем возобновление работы события сервера
-		return engine::io::resume(this->_eid);
+		// Выполняем возобновление работы события слушателя
+		return engine::io::resume(this->listener(eid));
 	// Возвращаем значение по умолчанию
 	return false;
 }
@@ -2498,8 +2554,8 @@ bool awh::unit::QuicServer::commit(const event::id_t eid) noexcept {
 		if((this->_cluster != nullptr) && !this->_cluster->master())
 			// Фиксируем настройки события интервала таймеров соединений
 			return engine::io::commit(this->_tid);
-		// Выполняем фиксацию настроек события сервера и события интервала таймеров соединений
-		return (engine::io::commit(this->_eid) && engine::io::commit(this->_tid));
+		// Выполняем фиксацию настроек события слушателя и события интервала таймеров соединений
+		return (engine::io::commit(this->listener(eid)) && engine::io::commit(this->_tid));
 	}
 	// Возвращаем значение по умолчанию
 	return false;
@@ -2538,17 +2594,23 @@ bool awh::unit::QuicServer::launch(const event::id_t eid) noexcept {
 		// Запускаем событие интервала таймеров соединений
 		return engine::io::launch(this->_tid);
 	}
-	// Если запуск события сервера и события интервала таймеров соединений не выполнен
-	if(!engine::io::launch(this->_eid) || !engine::io::launch(this->_tid))
+	// Запускаем событие слушателя
+	if(!engine::io::launch(this->listener(eid)))
 		// Возвращаем значение по умолчанию
 		return false;
+	// Получаем статус события интервала таймеров соединений
+	const event::status_t status = engine::io::status(this->_tid);
+	// Если таймер соединений ещё не запущен ни одним слушателем
+	if((status != event::status_t::PENDING) && (status != event::status_t::LAUNCHED))
+		// Запускаем событие интервала таймеров соединений
+		return engine::io::launch(this->_tid);
 	/**
 	 * @brief Возвращаем положительный результат
 	 *
 	 * @details Маркировать здесь нечего: метка принадлежит соединению, а не сокету сервера,
 	 *          и ставится каждому соединению при заведении его сессии (RFC 9000 §13.4.1).
 	 *
-	 */ 
+	 */
 	return true;
 }
 /**
@@ -2571,6 +2633,25 @@ void awh::unit::QuicServer::destroy(const event::id_t eid) noexcept {
 	if(this->_sessions.find(eid) != this->_sessions.end()){
 		// Завершаем сессию соединения
 		this->erase(eid);
+		// Выходим из метода
+		return;
+	}
+	// Приводим унаследованный кластером идентификатор к собственному
+	const event::id_t resolved = this->actual(eid);
+	/**
+	 * Если идентификатор адресует дополнительный слушатель, а не общий сокет сервера:
+	 * завершаем только его событие, прочие слушатели, сессии и таймер соединений
+	 * продолжают работу
+	 */
+	if((resolved != this->_eid) && (this->_listeners.find(resolved) != this->_listeners.end())){
+		// Снимаем функцию обратного вызова определения сессии
+		engine::io::on(resolved, static_cast <engine::callback::origin_t> (nullptr));
+		// Снимаем функцию обратного вызова на создание сессии соединения
+		engine::io::on(resolved, static_cast <engine::callback::accept_t> (nullptr));
+		// Уничтожаем событие дополнительного слушателя
+		engine::io::destroy(resolved);
+		// Удаляем слушатель из реестра сервера
+		this->_listeners.erase(resolved);
 		// Выходим из метода
 		return;
 	}
@@ -2609,14 +2690,8 @@ void awh::unit::QuicServer::destroy(const event::id_t eid) noexcept {
 		// Сбрасываем идентификатор события интервала таймеров соединений
 		this->_tid = 0;
 	}
-	// Снимаем функцию обратного вызова определения сессии
-	engine::io::on(this->_eid, static_cast <engine::callback::origin_t> (nullptr));
-	// Снимаем функцию обратного вызова на создание сессии соединения
-	engine::io::on(this->_eid, static_cast <engine::callback::accept_t> (nullptr));
-	// Уничтожаем событие сервера
-	engine::io::destroy(this->_eid);
-	// Сбрасываем идентификатор события сервера
-	this->_eid = 0;
+	// Уничтожаем все слушатели сервера и сбрасываем идентификатор общего события
+	this->destroyListeners();
 }
 /**
  * @brief Метод прослушивания порта сервера для приёма входящих соединений
@@ -2698,7 +2773,7 @@ bool awh::unit::QuicServer::setPort(const event::id_t eid, const uint16_t port) 
 			// Сохраняем порт прослушивания сервера
 			this->_listenPort = port;
 		// Выполняем установку порта сервера для события сервера
-		return engine::source::port::set(this->_eid, port);
+		return engine::source::port::set(this->listener(eid), port);
 	}
 	// Возвращаем значение по умолчанию
 	return false;
@@ -2714,7 +2789,7 @@ string awh::unit::QuicServer::getIface(const event::id_t eid) const noexcept {
 	// Если событие сервера является актуальным
 	if(this->isActual(eid))
 		// Выполняем получение сетевого интерфейса для события сервера
-		return engine::iface::get(this->_eid);
+		return engine::iface::get(this->listener(eid));
 	// Возвращаем значение по умолчанию
 	return "";
 }
@@ -2730,7 +2805,7 @@ bool awh::unit::QuicServer::setIface(const event::id_t eid, string_view name) no
 	// Если событие сервера является актуальным
 	if(this->isActual(eid))
 		// Выполняем установку сетевого интерфейса для события сервера
-		return engine::iface::set(this->_eid, name);
+		return engine::iface::set(this->listener(eid), name);
 	// Возвращаем значение по умолчанию
 	return false;
 }
@@ -2763,8 +2838,10 @@ void awh::unit::QuicServer::params(const proto::quic::params::params_t & params)
  *
  */
 bool awh::unit::QuicServer::isActual(const event::id_t eid) const noexcept {
-	// Событие актуально, если это событие сервера (в т.ч. унаследованное фасадом) либо активная сессия соединения
-	return (((this->_eid != 0) && (this->actual(eid) == this->_eid)) || (this->_sessions.find(eid) != this->_sessions.end()));
+	// Приводим унаследованный кластером идентификатор к собственному
+	const event::id_t resolved = this->actual(eid);
+	// Событие актуально, если это зарегистрированный слушатель (в т.ч. унаследованный фасадом) либо активная сессия соединения
+	return ((this->_listeners.find(resolved) != this->_listeners.end()) || (this->_sessions.find(eid) != this->_sessions.end()));
 }
 /**
  * @brief Метод приведения переданного фасадом идентификатора события сервера к актуальному
@@ -2842,7 +2919,7 @@ awh::net::dgram_info_t awh::unit::QuicServer::getTrafficInfo(const event::id_t e
 	// Если событие сервера является актуальным
 	if(this->isActual(eid))
 		// Выполняем получение метаданных последнего принятого дейтаграммного пакета для события сервера
-		return engine::io::trafficInfo(this->_eid);
+		return engine::io::trafficInfo(this->listener(eid));
 	// Возвращаем значение по умолчанию
 	return net::dgram_info_t();
 }
@@ -2857,7 +2934,7 @@ uint16_t awh::unit::QuicServer::getOptions(const event::id_t eid) const noexcept
 	// Если событие сервера является актуальным
 	if(this->isActual(eid))
 		// Выполняем получение опций для события сервера
-		return engine::options::get(this->_eid);
+		return engine::options::get(this->listener(eid));
 	// Возвращаем значение по умолчанию
 	return 0;
 }
@@ -2873,7 +2950,7 @@ bool awh::unit::QuicServer::setOptions(const event::id_t eid, const uint16_t opt
 	// Если событие сервера является актуальным
 	if(this->isActual(eid))
 		// Выполняем установку опций для события сервера
-		return engine::options::set(this->_eid, options);
+		return engine::options::set(this->listener(eid), options);
 	// Возвращаем значение по умолчанию
 	return false;
 }
@@ -2890,7 +2967,7 @@ bool awh::unit::QuicServer::setOption(const event::id_t eid, const uint16_t opti
 	// Если событие сервера является актуальным
 	if(this->isActual(eid))
 		// Выполняем установку опции для события сервера
-		return engine::options::set(this->_eid, option, mode);
+		return engine::options::set(this->listener(eid), option, mode);
 	// Возвращаем значение по умолчанию
 	return false;
 }
@@ -2905,7 +2982,7 @@ awh::event::hops_t awh::unit::QuicServer::getHops(const event::id_t eid) const n
 	// Если событие сервера является актуальным
 	if(this->isActual(eid))
 		// Выполняем получение максимального количества хопов для события сервера
-		return engine::hops::get(this->_eid);
+		return engine::hops::get(this->listener(eid));
 	// Возвращаем значение по умолчанию
 	return event::hops_t::LOOPBACK;
 }
@@ -2921,7 +2998,7 @@ bool awh::unit::QuicServer::setHops(const event::id_t eid, const event::hops_t h
 	// Если событие сервера является актуальным
 	if(this->isActual(eid))
 		// Выполняем установку максимального количества хопов для события сервера
-		return engine::hops::set(this->_eid, hops);
+		return engine::hops::set(this->listener(eid), hops);
 	// Возвращаем значение по умолчанию
 	return false;
 }
@@ -2936,7 +3013,7 @@ uint8_t awh::unit::QuicServer::getCountHops(const event::id_t eid) const noexcep
 	// Если событие сервера является актуальным
 	if(this->isActual(eid))
 		// Выполняем получение количества хопов последнего принятого пакета для события сервера
-		return engine::hops::count::get(this->_eid);
+		return engine::hops::count::get(this->listener(eid));
 	// Возвращаем значение по умолчанию
 	return 0;
 }
@@ -2952,7 +3029,7 @@ bool awh::unit::QuicServer::setCountHops(const event::id_t eid, const uint8_t ho
 	// Если событие сервера является актуальным
 	if(this->isActual(eid))
 		// Выполняем установку количества хопов последнего принятого пакета для события сервера
-		return engine::hops::count::set(this->_eid, hops);
+		return engine::hops::count::set(this->listener(eid), hops);
 	// Возвращаем значение по умолчанию
 	return false;
 }
@@ -3141,7 +3218,7 @@ bool awh::unit::QuicServer::setAddress(const event::id_t eid, const event::addre
 			this->_listenHost = value;
 		}
 		// Выполняем установку адреса сервера для события сервера
-		return engine::address::set(this->_eid, address, value);
+		return engine::address::set(this->listener(eid), address, value);
 	}
 	// Возвращаем значение по умолчанию
 	return false;
@@ -3159,7 +3236,7 @@ bool awh::unit::QuicServer::setAddress(const event::id_t eid, const event::addre
 	// Если событие сервера является актуальным
 	if(this->isActual(eid))
 		// Выполняем установку адреса сервера для события сервера
-		return engine::address::set(this->_eid, address, value);
+		return engine::address::set(this->listener(eid), address, value);
 	// Возвращаем значение по умолчанию
 	return false;
 }
@@ -3191,7 +3268,7 @@ awh::event::delivery_mode_t awh::unit::QuicServer::getDelivery(const event::id_t
 	// Если событие сервера является актуальным
 	if(this->isActual(eid))
 		// Выполняем получение режима трансляции пакетов сервера для события сервера
-		return engine::delivery::get(this->_eid);
+		return engine::delivery::get(this->listener(eid));
 	// Возвращаем значение по умолчанию
 	return event::delivery_mode_t::NONE;
 }
@@ -3207,7 +3284,7 @@ bool awh::unit::QuicServer::setDelivery(const event::id_t eid, const event::deli
 	// Если событие сервера является актуальным
 	if(this->isActual(eid))
 		// Выполняем установку режима трансляции пакетов сервера для события сервера
-		return engine::delivery::set(this->_eid, delivery);
+		return engine::delivery::set(this->listener(eid), delivery);
 	// Возвращаем значение по умолчанию
 	return false;
 }
@@ -3223,7 +3300,7 @@ size_t awh::unit::QuicServer::getBufferSize(const event::id_t eid, const event::
 	// Если событие сервера является актуальным
 	if(this->isActual(eid))
 		// Выполняем получение размера буфера сервера для события сервера
-		return engine::buffer::size::get(this->_eid, action);
+		return engine::buffer::size::get(this->listener(eid), action);
 	// Возвращаем значение по умолчанию
 	return 0;
 }
@@ -3240,7 +3317,7 @@ bool awh::unit::QuicServer::setBufferSize(const event::id_t eid, const event::ac
 	// Если событие сервера является актуальным
 	if(this->isActual(eid))
 		// Выполняем установку размера буфера сервера для события сервера
-		return engine::buffer::size::set(this->_eid, action, size);
+		return engine::buffer::size::set(this->listener(eid), action, size);
 	// Возвращаем значение по умолчанию
 	return false;
 }
@@ -3255,7 +3332,7 @@ awh::event::usage_t awh::unit::QuicServer::getUsageReadTimeout(const event::id_t
 	// Если событие сервера является актуальным
 	if(this->isActual(eid))
 		// Выполняем получение режима использования таймаута на чтение события для события сервера
-		return engine::timer::usage(this->_eid);
+		return engine::timer::usage(this->listener(eid));
 	// Возвращаем значение по умолчанию
 	return event::usage_t::NONE;
 }
@@ -3270,7 +3347,7 @@ void awh::unit::QuicServer::setUsageReadTimeout(const event::id_t eid, const eve
 	// Если событие сервера является актуальным
 	if(this->isActual(eid))
 		// Выполняем установку режима использования таймаута на чтение события для события сервера
-		engine::timer::usage(this->_eid, usage);
+		engine::timer::usage(this->listener(eid), usage);
 }
 /**
  * @brief Метод получения таймаута сервера
@@ -3284,7 +3361,7 @@ uint32_t awh::unit::QuicServer::getTimeout(const event::id_t eid, const event::a
 	// Если событие сервера является актуальным
 	if(this->isActual(eid))
 		// Выполняем получение параметров таймаута для сервера
-		return engine::timer::timeout(this->_eid, action);
+		return engine::timer::timeout(this->listener(eid), action);
 	// Возвращаем значение по умолчанию
 	return 0;
 }
@@ -3300,7 +3377,7 @@ void awh::unit::QuicServer::setTimeout(const event::id_t eid, const event::actio
 	// Если событие сервера является актуальным
 	if(this->isActual(eid))
 		// Выполняем установку параметров таймаута для сервера
-		engine::timer::timeout(this->_eid, action, timeout);
+		engine::timer::timeout(this->listener(eid), action, timeout);
 }
 /**
  * @brief Метод установки пропускной способности сервера
@@ -3315,7 +3392,7 @@ bool awh::unit::QuicServer::bandwidth(const event::id_t eid, const event::limiti
 	// Если событие сервера является актуальным
 	if(this->isActual(eid))
 		// Выполняем установку параметров пропускной способности для сервера
-		return engine::io::bandwidth(this->_eid, limiting, bandwidth);
+		return engine::io::bandwidth(this->listener(eid), limiting, bandwidth);
 	// Возвращаем значение по умолчанию
 	return false;
 }
@@ -3333,7 +3410,7 @@ bool awh::unit::QuicServer::keepAlive(const event::id_t eid, const int32_t cnt, 
 	// Если событие сервера является актуальным
 	if(this->isActual(eid))
 		// Выполняем установку параметров keep-alive для сервера
-		return engine::connection::keepalive(this->_eid, cnt, idle, intvl);
+		return engine::connection::keepalive(this->listener(eid), cnt, idle, intvl);
 	// Возвращаем значение по умолчанию
 	return false;
 }
@@ -3348,7 +3425,7 @@ uint16_t awh::unit::QuicServer::getMaximumTransmissionUnit(const event::id_t eid
 	// Если событие сервера является актуальным
 	if(this->isActual(eid))
 		// Выполняем получение MTU сетевого интерфейса для события сервера
-		return engine::mtu::get(this->_eid);
+		return engine::mtu::get(this->listener(eid));
 	// Возвращаем значение по умолчанию
 	return 0;
 }
@@ -3364,7 +3441,7 @@ bool awh::unit::QuicServer::setMaximumTransmissionUnit(const event::id_t eid, co
 	// Если событие сервера является актуальным
 	if(this->isActual(eid))
 		// Выполняем установку MTU сетевого интерфейса для события сервера
-		return engine::mtu::set(this->_eid, mtu);
+		return engine::mtu::set(this->listener(eid), mtu);
 	// Возвращаем значение по умолчанию
 	return false;
 }
@@ -3379,7 +3456,7 @@ awh::event::mtu_discover_t awh::unit::QuicServer::getMaximumTransmissionUnitDisc
 	// Если событие сервера является актуальным
 	if(this->isActual(eid))
 		// Выполняем получение режима обнаружения MTU для события сервера
-		return engine::mtu::discover::get(this->_eid, engine::io::family(this->_eid));
+		return engine::mtu::discover::get(this->listener(eid), engine::io::family(this->listener(eid)));
 	// Возвращаем значение по умолчанию
 	return event::mtu_discover_t::NONE;
 }
@@ -3395,7 +3472,7 @@ bool awh::unit::QuicServer::setMaximumTransmissionUnitDiscover(const event::id_t
 	// Если событие сервера является актуальным
 	if(this->isActual(eid))
 		// Выполняем установку режима обнаружения MTU для события сервера
-		return engine::mtu::discover::set(this->_eid, engine::io::family(this->_eid), mode);
+		return engine::mtu::discover::set(this->listener(eid), engine::io::family(this->listener(eid)), mode);
 	// Возвращаем значение по умолчанию
 	return false;
 }
@@ -3410,7 +3487,7 @@ awh::event::dscp_t awh::unit::QuicServer::getDifferentiatedServicesCodePoint(con
 	// Если событие сервера является актуальным
 	if(this->isActual(eid))
 		// Выполняем получение значения поля Differentiated Services Code Point (DSCP) для сервера
-		return engine::qos::dscp::get(this->_eid, engine::io::family(this->_eid));
+		return engine::qos::dscp::get(this->listener(eid), engine::io::family(this->listener(eid)));
 	// Возвращаем значение по умолчанию
 	return event::dscp_t::CS0;
 }
@@ -3426,7 +3503,7 @@ bool awh::unit::QuicServer::setDifferentiatedServicesCodePoint(const event::id_t
 	// Если событие сервера является актуальным
 	if(this->isActual(eid))
 		// Выполняем установку значения поля Differentiated Services Code Point (DSCP) для сервера
-		return engine::qos::dscp::set(this->_eid, engine::io::family(this->_eid), dscp);
+		return engine::qos::dscp::set(this->listener(eid), engine::io::family(this->listener(eid)), dscp);
 	// Возвращаем значение по умолчанию
 	return false;
 }
@@ -3445,7 +3522,7 @@ bool awh::unit::QuicServer::membership(const event::id_t eid, const event::mode_
 	// Если событие сервера является актуальным
 	if(this->isActual(eid))
 		// Выполняем активацию/деактивацию мультикаст-группы для сервера
-		return engine::multicast::membership(this->_eid, mode, group, source, port);
+		return engine::multicast::membership(this->listener(eid), mode, group, source, port);
 	// Возвращаем значение по умолчанию
 	return false;
 }
@@ -3464,7 +3541,7 @@ bool awh::unit::QuicServer::membership(const event::id_t eid, const event::mode_
 	// Если событие сервера является актуальным
 	if(this->isActual(eid))
 		// Выполняем активацию/деактивацию мультикаст-группы для сервера
-		return engine::multicast::membership(this->_eid, mode, group, source, port);
+		return engine::multicast::membership(this->listener(eid), mode, group, source, port);
 	// Возвращаем значение по умолчанию
 	return false;
 }
@@ -3478,16 +3555,18 @@ bool awh::unit::QuicServer::membership(const event::id_t eid, const event::mode_
  *
  */
 awh::event::id_t awh::unit::QuicServer::issue(const event::family_t family, [[maybe_unused]] const event::type_t type, [[maybe_unused]] const event::protocol_t protocol) noexcept {
-	// Если событие сервера уже создано
-	if(this->_eid != 0)
-		// Выводим идентификатор созданного ранее события сервера
+	// В режиме кластера общий сокет один на весь сервер: повторный вызов возвращает уже созданный слушатель
+	if((this->_cluster != nullptr) && (this->_eid != 0))
+		// Выводим идентификатор созданного ранее общего события сервера
 		return this->_eid;
-	// Добавляем событие сервера поверх UDP (транспорт QUIC работает поверх дейтаграммного UDP-сокета)
-	this->_eid = engine::io::event(event::node_t::SERVER, family, event::type_t::DATAGRAM, event::protocol_t::UDP);
-	// Добавляем событие интервала таймеров соединений
-	this->_tid = engine::io::event(event::node_t::INTERVAL, event::family_t::TIMER);
+	// Добавляем событие слушателя поверх UDP (транспорт QUIC работает поверх дейтаграммного UDP-сокета)
+	const event::id_t eid = engine::io::event(event::node_t::SERVER, family, event::type_t::DATAGRAM, event::protocol_t::UDP);
+	// Добавляем событие интервала таймеров соединений единожды на все слушатели
+	if(this->_tid == 0)
+		// Создаём событие интервала таймеров соединений
+		this->_tid = engine::io::event(event::node_t::INTERVAL, event::family_t::TIMER);
 	// Если события не созданы
-	if((this->_eid == 0) || (this->_tid == 0)){
+	if((eid == 0) || (this->_tid == 0)){
 		/**
 		 * Если включён режим отладки
 		 */
@@ -3508,76 +3587,89 @@ awh::event::id_t awh::unit::QuicServer::issue(const event::family_t family, [[ma
 		// Выводим отрицательный результат
 		return 0;
 	}
-	// Запоминаем семейство адресов события сервера
-	this->_family = ((family == event::family_t::IPV6) ? event::family_t::IPV6 : event::family_t::IPV4);
-	/**
-	 * @brief Снимаем уведомление о перегрузке пути, если система отметок не выдаёт
-	 *
-	 * @details Отметку ставит маршрутизатор, а показывает её принимающему уже ядро.
-	 *          Показывают не все: NetBSD и OpenBSD по IPv4 не показывают вовсе. Помечай
-	 *          мы там свои пакеты поддержкой отметок, обратных не увидели бы никогда -
-	 *          и договор велел бы признать проверку несостоявшейся и отметки отключить
-	 *          (RFC 9000 §13.4.2). Здесь тот же исход достигается сразу, без лишнего круга.
-	 *
-	 * @note Управление заторами от этого не страдает: оно переходит на потери, которые
-	 *       видны всегда. Теряется один сигнал из двух, и только там, где его и нет
-	 *
-	 * @warning Признак снимается **после** выбора семейства, а не в методе его установки:
-	 *          на миг вызова того метода семейство ещё не выбрано, и снимать было бы не
-	 *          по чему
-	 *
-	 */
-	if(this->_ecn && !engine::qos::ecn::available(this->_family)){
-		// Снимаем уведомление о перегрузке пути, так-как отметок система не выдаёт
-		this->_ecn = false;
+	// Семейство адресов создаваемого слушателя
+	const event::family_t fam = ((family == event::family_t::IPV6) ? event::family_t::IPV6 : event::family_t::IPV4);
+	// Признак первого слушателя: он же общий сокет кластера и владелец таймера соединений
+	const bool primary = (this->_eid == 0);
+	// Если слушатель первый
+	if(primary){
+		// Запоминаем идентификатор общего события сервера
+		this->_eid = eid;
+		// Запоминаем семейство адресов события сервера
+		this->_family = fam;
 		/**
-		 * Если включён режим отладки
+		 * @brief Снимаем уведомление о перегрузке пути, если система отметок не выдаёт
+		 *
+		 * @details Отметку ставит маршрутизатор, а показывает её принимающему уже ядро.
+		 *          Показывают не все: NetBSD и OpenBSD по IPv4 не показывают вовсе. Помечай
+		 *          мы там свои пакеты поддержкой отметок, обратных не увидели бы никогда -
+		 *          и договор велел бы признать проверку несостоявшейся и отметки отключить
+		 *          (RFC 9000 §13.4.2). Здесь тот же исход достигается сразу, без лишнего круга.
+		 *
+		 * @note Управление заторами от этого не страдает: оно переходит на потери, которые
+		 *       видны всегда. Теряется один сигнал из двух, и только там, где его и нет
+		 *
+		 * @warning Признак снимается **после** выбора семейства, а не в методе его установки:
+		 *          на миг вызова того метода семейство ещё не выбрано, и снимать было бы не
+		 *          по чему
+		 *
 		 */
-		#if defined(DEBUG_MODE)
-			// Сообщаем, что уведомление о перегрузке пути на этой системе недоступно
-			log::debug("QUIC explicit congestion notification is not supported by the system for the selected address family", __PRETTY_FUNCTION__, {
-				static_cast <uint16_t> (family),
-				static_cast <uint16_t> (type),
-				static_cast <uint16_t> (protocol)
-			}, log::flag_t::WARNING);
+		if(this->_ecn && !engine::qos::ecn::available(this->_family)){
+			// Снимаем уведомление о перегрузке пути, так-как отметок система не выдаёт
+			this->_ecn = false;
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Сообщаем, что уведомление о перегрузке пути на этой системе недоступно
+				log::debug("QUIC explicit congestion notification is not supported by the system for the selected address family", __PRETTY_FUNCTION__, {
+					static_cast <uint16_t> (family),
+					static_cast <uint16_t> (type),
+					static_cast <uint16_t> (protocol)
+				}, log::flag_t::WARNING);
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Сообщаем, что уведомление о перегрузке пути на этой системе недоступно
+				log::print("QUIC explicit congestion notification is not supported by the system for the selected address family", log::flag_t::WARNING);
+			#endif
+		}
 		/**
-		 * Если режим отладки не включён
+		 * Если общий ключ вывода токенов сброса не задан приложением: генерируем его
+		 * случайно - сброс будет работать в пределах жизни процесса
 		 */
-		#else
-			// Сообщаем, что уведомление о перегрузке пути на этой системе недоступно
-			log::print("QUIC explicit congestion notification is not supported by the system for the selected address family", log::flag_t::WARNING);
-		#endif
+		if(this->_resetKey.empty() && !proto::quic::resetKey(this->_resetKey))
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем предупреждение в лог - сброс без сохранения состояния недоступен
+				log::debug("QUIC stateless reset key is not generated", __PRETTY_FUNCTION__, {
+					static_cast <uint16_t> (family),
+					static_cast <uint16_t> (type),
+					static_cast <uint16_t> (protocol)
+				}, log::flag_t::WARNING);
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем предупреждение в лог - сброс без сохранения состояния недоступен
+				log::print("QUIC stateless reset key is not generated", log::flag_t::WARNING);
+			#endif
+		// Устанавливаем интервал проверки таймеров соединений
+		engine::timer::timeout(this->_tid, event::action_t::NONE, 25);
+		// Устанавливаем функцию обратного вызова на событие интервала таймеров соединений
+		engine::io::on(this->_tid, static_cast <engine::callback::status_t> (std::bind(&QuicServer::tick, this, _1, _2)));
 	}
+	// Регистрируем слушатель в реестре сервера
+	this->_listeners.emplace(eid, fam);
 	/**
-	 * Если общий ключ вывода токенов сброса не задан приложением: генерируем его
-	 * случайно - сброс будет работать в пределах жизни процесса
-	 */
-	if(this->_resetKey.empty() && !proto::quic::resetKey(this->_resetKey))
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем предупреждение в лог - сброс без сохранения состояния недоступен
-			log::debug("QUIC stateless reset key is not generated", __PRETTY_FUNCTION__, {
-				static_cast <uint16_t> (family),
-				static_cast <uint16_t> (type),
-				static_cast <uint16_t> (protocol)
-			}, log::flag_t::WARNING);
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем предупреждение в лог - сброс без сохранения состояния недоступен
-			log::print("QUIC stateless reset key is not generated", log::flag_t::WARNING);
-		#endif
-	// Устанавливаем интервал проверки таймеров соединений
-	engine::timer::timeout(this->_tid, event::action_t::NONE, 25);
-	/**
-	 * Устанавливаем опции события сервера: извлечение метаданных датаграмм
+	 * Устанавливаем опции события слушателя: извлечение метаданных датаграмм
 	 * включается только при уведомлении о перегрузке - оно переводит приём на
 	 * разбор служебных сообщений и обходится дороже
 	 */
-	engine::options::set(this->_eid, static_cast <uint16_t> (
+	engine::options::set(eid, static_cast <uint16_t> (
 		event::options::NO_SIGILL | event::options::NO_SIGPIPE | event::options::REUSE_ADDR |
 		event::options::REUSE_PORT | event::options::NO_IO_BLOCK | event::options::CLOSE_ON_EXEC |
 		(this->_ecn ? event::options::DGRAM_INFO : 0)
@@ -3587,13 +3679,11 @@ awh::event::id_t awh::unit::QuicServer::issue(const event::family_t family, [[ma
 	 * адресуется идентификатором соединения, а не четвёркой сокета, поэтому
 	 * смена адреса клиента его не разрывает
 	 */
-	engine::io::on(this->_eid, static_cast <engine::callback::origin_t> (std::bind(&QuicServer::origin, this, _1, _2, _3, _4)));
+	engine::io::on(eid, static_cast <engine::callback::origin_t> (std::bind(&QuicServer::origin, this, _1, _2, _3, _4)));
 	// Устанавливаем функцию обратного вызова на создание сессии соединения
-	engine::io::on(this->_eid, static_cast <engine::callback::accept_t> (std::bind(&QuicServer::accept, this, _1, _2)));
-	// Устанавливаем функцию обратного вызова на событие интервала таймеров соединений
-	engine::io::on(this->_tid, static_cast <engine::callback::status_t> (std::bind(&QuicServer::tick, this, _1, _2)));
-	// Выводим идентификатор созданного события сервера
-	return this->_eid;
+	engine::io::on(eid, static_cast <engine::callback::accept_t> (std::bind(&QuicServer::accept, this, _1, _2)));
+	// Выводим идентификатор созданного события слушателя
+	return eid;
 }
 /**
  * @brief Метод остановки сервера
@@ -3849,8 +3939,6 @@ awh::unit::QuicServer::~QuicServer() noexcept {
 	if(this->_tid != 0)
 		// Уничтожаем событие интервала таймеров соединений
 		engine::io::destroy(this->_tid);
-	// Если событие сервера создано
-	if(this->_eid != 0)
-		// Уничтожаем событие сервера
-		engine::io::destroy(this->_eid);
+	// Уничтожаем все слушатели сервера
+	this->destroyListeners();
 }

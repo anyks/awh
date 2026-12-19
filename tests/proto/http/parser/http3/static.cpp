@@ -4663,3 +4663,118 @@ TEST_F(ParserHttp3Fixture, TrailersValueCaseInsensitive){
 		ASSERT_FALSE(server.events.aborts.empty());
 	}
 }
+/**
+ * @brief Проверка сброса ёмкостей динамической таблицы QPACK при очистке
+ *
+ * @details Очистка возвращает кодер и декодер к исходному состоянию: таблица пуста
+ *          и имеет нулевую ёмкость, а кодер не вправе заносить поля в динамическую
+ *          таблицу до нового согласования ёмкости в SETTINGS пира (RFC 9204 §3.2.3)
+ *
+ */
+TEST_F(ParserHttp3Fixture, QpackClearResetsTableCapacity){
+	// Объект кодера полей
+	qpack::encoder_t encoder;
+	// Устанавливаем ёмкость таблицы, анонсированную пиром
+	encoder.maxCapacity(4096);
+	// Устанавливаем число потоков, которым пир разрешил ожидание
+	encoder.maxBlocked(16);
+	// Отключаем адаптивную индексацию, чтобы вставка произошла с первого поля
+	encoder.adaptiveIndexing(false);
+	// Буфер секции полей
+	std::string section;
+	// Кодируем секцию с полем, которое обязано попасть в динамическую таблицу
+	encoder.encode(0, {qpack::field_t{"x-reset", "value"}}, section);
+	// До очистки ёмкость таблицы кодера объявлена пиром
+	ASSERT_EQ(encoder.table().capacity(), 4096u);
+	// До очистки вставка в динамическую таблицу состоялась
+	ASSERT_EQ(encoder.table().inserts(), 1u);
+	// Сбрасываем состояние кодера
+	encoder.clear();
+	// Ёмкость динамической таблицы обязана вернуться к нулю
+	ASSERT_EQ(encoder.table().capacity(), 0u);
+	// Буфер инструкций кодера обязан быть пуст
+	ASSERT_TRUE(encoder.pending().empty());
+	// Кодируем новую секцию без повторного согласования ёмкости
+	encoder.encode(4, {qpack::field_t{"x-reset", "value"}}, section);
+	// Без согласованной ёмкости вставка не выполняется
+	ASSERT_EQ(encoder.table().inserts(), 0u);
+	// Инструкций потока кодера без установки ёмкости быть не должно
+	ASSERT_TRUE(encoder.pending().empty());
+	// Объект декодера полей
+	qpack::decoder_t decoder(4096, 16);
+	// Поток инструкций с установкой ёмкости и вставкой записи
+	std::string stream;
+	// Вставляем инструкцию установки ёмкости таблицы (RFC 9204 §4.3.1)
+	h2::hpack::prefixed::encode(stream, 4096, 5, 0x20);
+	// Вставляем инструкцию литеральной вставки записи (RFC 9204 §4.3.3)
+	h2::hpack::prefixed::encode(stream, 7, 5, 0x40);
+	// Дописываем название записи
+	stream.append("x-reset");
+	// Вставляем длину значения записи
+	h2::hpack::prefixed::encode(stream, 5, 7, 0x00);
+	// Дописываем значение записи
+	stream.append("value");
+	// Количество разобранных октетов
+	size_t consumed = 0;
+	// Код ошибки протокола
+	awh::proto::http::h3::error_t error = awh::proto::http::h3::error_t::H3_NO_ERROR;
+	// Поток инструкций обязан разобраться без ошибок
+	ASSERT_EQ(decoder.decodeEncoderStream(stream, consumed, error), status_t::OK);
+	// Ёмкость динамической таблицы декодера обязана установиться
+	ASSERT_EQ(decoder.table().capacity(), 4096u);
+	// Очищаем состояние декодера
+	decoder.clear();
+	// Ёмкость динамической таблицы декодера обязана вернуться к нулю
+	ASSERT_EQ(decoder.table().capacity(), 0u);
+	// Поток инструкций со вставкой без установки ёмкости
+	std::string insert;
+	// Вставляем инструкцию литеральной вставки записи
+	h2::hpack::prefixed::encode(insert, 7, 5, 0x40);
+	// Дописываем название записи
+	insert.append("x-reset");
+	// Вставляем длину значения записи
+	h2::hpack::prefixed::encode(insert, 5, 7, 0x00);
+	// Дописываем значение записи
+	insert.append("value");
+	// Вставка без установки ёмкости обязана быть отвергнута
+	ASSERT_EQ(decoder.decodeEncoderStream(insert, consumed, error), status_t::ERROR);
+	// Код ошибки обязан указывать на поток кодера
+	ASSERT_EQ(error, awh::proto::http::h3::error_t::QPACK_ENCODER_STREAM_ERROR);
+}
+/**
+ * @brief Проверка начала нового соединения после сброса парсера HTTP/3
+ *
+ * @details Сброс обязан вернуть ёмкость динамической таблицы QPACK кодера к нулю:
+ *          на новом соединении до получения SETTINGS пира кодер не вправе слать
+ *          вставки в динамическую таблицу, иначе свежий декодер нового пира отвергнет
+ *          поток инструкций кодера кодом QPACK_ENCODER_STREAM_ERROR (RFC 9204 §3.2.3)
+ *
+ */
+TEST_F(ParserHttp3Fixture, ResetStartsNewQpackConnection){
+	// Стороны первого соединения
+	endpoint_t client, server;
+	// Подготавливаем сторону клиента
+	this->setup(client, direct_t::RESPONSE);
+	// Подготавливаем сторону сервера
+	this->setup(server, direct_t::REQUEST);
+	// Обмениваемся параметрами соединения: кодер получает ёмкость пира
+	this->handshake(client, server);
+	// Сбрасываем парсер клиента для нового соединения без пересоздания объекта
+	client.parser->reset();
+	// Очередь исходящих данных прежнего соединения обязана быть пуста
+	ASSERT_TRUE(client.queue.empty());
+	// Сторона нового соединения
+	endpoint_t fresh;
+	// Подготавливаем сторону нового сервера
+	this->setup(fresh, direct_t::REQUEST);
+	// Отправляем запрос до получения SETTINGS нового пира
+	client.parser->sendHeaders(0, this->request("GET", "/reset"), true);
+	// Прокачиваем исходящие данные клиента новому пиру
+	this->pump(client, fresh);
+	// Ошибок уровня соединения у нового пира быть не должно
+	ASSERT_TRUE(fresh.events.errors.empty());
+	// Поля запроса обязаны дойти до нового пира
+	ASSERT_EQ(this->field(fresh.events, 0, ":path"), "/reset");
+	// Псевдо-поля запроса обязаны дойти целиком
+	ASSERT_EQ(this->field(fresh.events, 0, ":method"), "GET");
+}

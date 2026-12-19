@@ -455,6 +455,20 @@ void awh::Client::closed(const event::id_t, const proto::quic::error_t error) no
 		this->_callback.call <void (const proto::quic::error_t)> ("disconnect", error);
 }
 /**
+ * @brief Метод обработки аварийного завершения потока соединения QUIC удалённым эндпоинтом
+ *
+ * @param      идентификатор события
+ * @param sid  идентификатор потока приложения
+ * @param code код ошибки приложения принятого фрейма RESET_STREAM
+ *
+ */
+void awh::Client::abort(const event::id_t, const uint64_t sid, const uint64_t code) noexcept {
+	// Если клиент находится в рабочем состоянии
+	if(this->active())
+		// Извещаем приложение об аварийном завершении потока удалённым эндпоинтом
+		this->_callback.call <void (const uint64_t, const uint64_t)> ("abort", sid, code);
+}
+/**
  * @brief Метод обработки событий получения данных клиентом
  *
  * @param        идентификатор клиента
@@ -1474,6 +1488,65 @@ uint64_t awh::Client::open(const bool mode) noexcept {
 	return 0;
 }
 /**
+ * @brief Метод аварийного завершения потока приложения
+ *
+ * @details Способ завершения зависит от транспорта: QUIC сбрасывает поток кадрами
+ *          RESET_STREAM/STOP_SENDING, не закрывая соединение; SCTP SOCK_SEQPACKET
+ *          завершает указанный поток терминальной записью с признаком конца (пустую
+ *          запись движок не отправляет, а покадрового сброса с кодом ошибки SCTP не
+ *          несёт); у транспортов без мультиплексирования единственный поток есть
+ *          соединение, и его сброс разрушает событие клиента.
+ *
+ * @param sid  идентификатор потока приложения
+ * @param code код ошибки приложения
+ * @return     результат сброса
+ *
+ */
+bool awh::Client::reset(const uint64_t sid, const uint64_t code) noexcept {
+	// Если клиент не находится в рабочем состоянии — сбрасывать нечего
+	if(!this->active())
+		// Возвращаем отрицательный результат
+		return false;
+	/**
+	 * Определяем протокол транспорта клиента: сброс адресуется общим методом,
+	 * а способ завершения потока зависит от протокола
+	 */
+	switch(static_cast <uint8_t> (this->_params.protocol)){
+		// Для транспорта QUIC аварийно завершаем поток соединения, не закрывая его
+		case static_cast <uint8_t> (event::protocol_t::QUIC):
+			// Сбрасываем поток приложения кадрами RESET_STREAM/STOP_SENDING
+			return this->_unit->quic.reset(sid, code);
+		/**
+		 * Завершение потока SCTP SOCK_SEQPACKET собирается лишь на системах с нативным SCTP
+		 */
+		#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+			// Для транспорта SCTP завершаем указанный поток ассоциации
+			case static_cast <uint8_t> (event::protocol_t::SCTP): {
+				// Если тип сокета SEQPACKET — транспорт мультиплексирует потоки
+				if(this->_params.type == event::type_t::SEQPACKET){
+					// Метаданные завершающей записи потока SCTP
+					net::sctp::minfo_t info;
+					// Устанавливаем номер завершаемого потока приложения
+					info.num = static_cast <uint16_t> (sid);
+					// Терминальный октет завершающей записи: пустую запись движок не отправляет
+					static const uint8_t marker = 0;
+					// Завершаем поток терминальной записью с признаком конца, не разрывая ассоциацию
+					this->_unit->client.send(this->_id.eid, &marker, 1, info, true);
+					// Возвращаем положительный результат
+					return true;
+				}
+			} break;
+		#endif
+	}
+	/**
+	 * Для транспортов без мультиплексирования единственный поток есть соединение:
+	 * аварийное завершение потока эквивалентно разрушению события клиента
+	 */
+	this->destroy();
+	// Возвращаем положительный результат
+	return true;
+}
+/**
  * @brief Метод завершения соединения QUIC приложением (RFC 9000 §10.2)
  *
  * @param code   код ошибки приложения
@@ -1487,11 +1560,12 @@ void awh::Client::close(const uint64_t code, string_view reason) noexcept {
 	 */
 	switch(static_cast <uint8_t> (this->_params.protocol)){
 		// Для транспорта QUIC отправляем фрейм завершения соединения (RFC 9000 §10.2)
-		case static_cast <uint8_t> (event::protocol_t::QUIC):
+		case static_cast <uint8_t> (event::protocol_t::QUIC): {
 			// Выполняем завершение соединения приложением
 			this->_unit->quic.close(code, reason);
-		// Прерываем дальнейшую обработку после завершения соединения QUIC
-		return;
+			// Прерываем дальнейшую обработку после завершения соединения QUIC
+			return;
+		}
 	}
 	/**
 	 * Для остальных транспортов завершаем соединение уничтожением события клиента
@@ -1500,38 +1574,124 @@ void awh::Client::close(const uint64_t code, string_view reason) noexcept {
 	this->destroy();
 }
 /**
- * @brief Метод установки водяных меток буфера отправки потоков соединения QUIC (backpressure)
+ * @brief Метод установки водяных меток буфера отправки (backpressure)
+ *
+ * @details Для транспорта QUIC задаются водяные метки буфера отправки потоков
+ *          соединения; для остальных транспортов верхняя метка задаёт ёмкость
+ *          буфера отправки соединения (движок извещает об освобождении места
+ *          откликом "writable"), нижняя метка отдельно не применяется.
  *
  * @param high верхняя водяная метка (ёмкость буфера отправки потока)
  * @param low  нижняя водяная метка (порог сигнала "writable")
  *
  */
 void awh::Client::sendWaterMarks(const size_t high, const size_t low) noexcept {
-	// Определяем протокол транспорта клиента
+	/**
+	 * Определяем протокол транспорта клиента: водяные метки адресуется общим
+	 * методом, а их смысл зависит от протокола
+	 */
 	switch(static_cast <uint8_t> (this->_params.protocol)){
 		// Для транспорта QUIC устанавливаем водяные метки буфера отправки потоков
-		case static_cast <uint8_t> (event::protocol_t::QUIC):
+		case static_cast <uint8_t> (event::protocol_t::QUIC): {
 			// Устанавливаем водяные метки буфера отправки потоков соединения
 			this->_unit->quic.sendWaterMarks(high, low);
-		break;
+			// Прерываем дальнейшую обработку после установки меток QUIC
+			return;
+		}
 	}
+	// Для остальных транспортов верхняя метка задаёт ёмкость буфера отправки соединения
+	this->_unit->client.setBufferSize(this->_id.eid, event::action_t::WRITE, high);
 }
 /**
- * @brief Метод назначения pull-источника данных потока соединения QUIC (RFC 9000 §2.2)
+ * @brief Метод назначения pull-источника данных потока приложения
+ *
+ * @details Для транспорта QUIC источник назначается потоку соединения (RFC 9000 §2.2);
+ *          для остальных транспортов QUIC-коллбэк оборачивается в адаптер источника
+ *          движка (вытягивание ведёт движок через отклик source).
  *
  * @param sid    идентификатор потока приложения
  * @param source pull-источник данных тела потока
  *
  */
 void awh::Client::dataSource(const uint64_t sid, proto::quic::connection_t::data_source_callback_t source) noexcept {
-	// Определяем протокол транспорта клиента
+	/**
+	 * Определяем протокол транспорта клиента: источник адресуется общим методом,
+	 * а модель вытягивания зависит от протокола
+	 */
 	switch(static_cast <uint8_t> (this->_params.protocol)){
 		// Для транспорта QUIC назначаем pull-источник данных потока
-		case static_cast <uint8_t> (event::protocol_t::QUIC):
+		case static_cast <uint8_t> (event::protocol_t::QUIC): {
 			// Назначаем pull-источник данных тела потока
 			this->_unit->quic.dataSource(sid, source);
-		break;
+			// Прерываем дальнейшую обработку после назначения источника QUIC
+			return;
+		}
 	}
+	// Признак исчерпания источника после последнего куска
+	auto eof = make_shared <bool> (false);
+	// Признак выдачи буфера движку (освобождается на следующем запросе)
+	auto handed = make_shared <bool> (false);
+	/**
+	 * @brief Удерживаемый буфер вытянутых данных источника
+	 *
+	 * @details Для остальных транспортов вытягивание ведёт движок через отклик source,
+	 *          отдающий указатель на собственный буфер; QUIC-источник заполняет выданный
+	 *          буфер, поэтому оборачиваем его в адаптер с удерживаемым буфером.
+	 *
+	 */
+	auto buffer = make_shared <vector <uint8_t>> ();
+	// Назначаем движку источник-адаптер поверх QUIC-коллбэка
+	this->_unit->client.source(this->_id.eid, [source, sid, buffer, handed, eof](const event::id_t, const uint8_t ** data, size_t & size) noexcept -> bool {
+		// Если предыдущий буфер движком уже принят - освобождаем его
+		if(* handed){
+			// Очищаем буфер под следующий кусок
+			buffer->clear();
+			// Снимаем признак выдачи буфера
+			(* handed) = false;
+		}
+		// Если источник исчерпан после последнего куска - вытягивание завершено
+		if(* eof){
+			// Выданных данных нет
+			size = 0;
+			// Возвращаем отрицательный результат
+			return false;
+		}
+		// Если удерживаемого буфера нет - запрашиваем кусок у QUIC-источника
+		if(buffer->empty()){
+			// Выделяем буфер под отданную движком ёмкость
+			buffer->resize(size);
+			// Признак конца данных от источника
+			bool end = false;
+			// Заполняем буфер данными источника
+			const int64_t filled = source(sid, buffer->data(), size, end);
+			// Если источник отказал - вытягивание завершено
+			if(filled < 0){
+				// Выданных данных нет
+				size = 0;
+				// Возвращаем отрицательный результат
+				return false;
+			}
+			// Если данных пока нет - приостанавливаем вытягивание до следующего слива
+			if(filled == 0){
+				// Выданных данных нет
+				size = 0;
+				// Возвращаем результат: конец данных завершает вытягивание
+				return !end;
+			}
+			// Усекаем буфер до фактически выданного размера
+			buffer->resize(static_cast <size_t> (filled));
+			// Запоминаем признак конца данных
+			(* eof) = end;
+		}
+		// Выдаём движку указатель на буфер источника
+		(* data) = buffer->data();
+		// Выдаём размер вытянутых данных
+		size = buffer->size();
+		// Поднимаем признак выдачи буфера
+		(* handed) = true;
+		// Возвращаем положительный результат - вытягивание продолжается
+		return true;
+	});
 }
 /**
  * @brief Метод отправки данных в поток приложения соединения QUIC
@@ -3265,6 +3425,8 @@ awh::Client::Client() noexcept :
 	this->_unit->quic.on <void (const event::id_t, const uint64_t)> ("writable", &client_t::writable, this, _1, _2);
 	// Устанавливаем функцию обратного вызова на событие завершения соединения QUIC
 	this->_unit->quic.on <void (const event::id_t, const proto::quic::error_t)> ("close", &client_t::closed, this, _1, _2);
+	// Устанавливаем функцию обратного вызова на аварийное завершение потока удалённым эндпоинтом
+	this->_unit->quic.on <void (const event::id_t, const uint64_t, const uint64_t)> ("abort", &client_t::abort, this, _1, _2, _3);
 	// Устанавливаем функцию обратного вызова на событие собранных данных потока соединения QUIC
 	this->_unit->quic.on <void (const event::id_t, const uint64_t, const string &, const bool)> ("read", &client_t::stream, this, _1, _2, _3, _4);
 	// Устанавливаем функцию обратного вызова на событие установленного соединения QUIC (транслируется как подключение)
@@ -3324,6 +3486,8 @@ awh::Client::Client(unit::dns_t * dns) noexcept :
 	this->_unit->quic.on <void (const event::status_t)> ("status", &client_t::status, this, 0, _1);
 	// Устанавливаем функцию обратного вызова на освобождение буфера отправки потока
 	this->_unit->quic.on <void (const event::id_t, const uint64_t)> ("writable", &client_t::writable, this, _1, _2);
+	// Устанавливаем функцию обратного вызова на аварийное завершение потока удалённым эндпоинтом
+	this->_unit->quic.on <void (const event::id_t, const uint64_t, const uint64_t)> ("abort", &client_t::abort, this, _1, _2, _3);
 	// Устанавливаем функцию обратного вызова на событие завершения соединения QUIC
 	this->_unit->quic.on <void (const event::id_t, const proto::quic::error_t)> ("close", &client_t::closed, this, _1, _2);
 	// Устанавливаем функцию обратного вызова на событие собранных данных потока соединения QUIC
@@ -3434,6 +3598,8 @@ awh::Client::Client(const tls::coder::id_t ctl) noexcept :
 	this->_unit->quic.on <void (const event::id_t, const uint64_t)> ("writable", &client_t::writable, this, _1, _2);
 	// Устанавливаем функцию обратного вызова на событие завершения соединения QUIC
 	this->_unit->quic.on <void (const event::id_t, const proto::quic::error_t)> ("close", &client_t::closed, this, _1, _2);
+	// Устанавливаем функцию обратного вызова на аварийное завершение потока удалённым эндпоинтом
+	this->_unit->quic.on <void (const event::id_t, const uint64_t, const uint64_t)> ("abort", &client_t::abort, this, _1, _2, _3);
 	// Устанавливаем функцию обратного вызова на событие собранных данных потока соединения QUIC
 	this->_unit->quic.on <void (const event::id_t, const uint64_t, const string &, const bool)> ("read", &client_t::stream, this, _1, _2, _3, _4);
 	// Устанавливаем функцию обратного вызова на событие установленного соединения QUIC (транслируется как подключение)
@@ -3511,6 +3677,8 @@ awh::Client::Client(const tls::coder::id_t ctl, unit::dns_t * dns) noexcept :
 	this->_unit->quic.on <void (const event::id_t, const uint64_t)> ("writable", &client_t::writable, this, _1, _2);
 	// Устанавливаем функцию обратного вызова на событие завершения соединения QUIC
 	this->_unit->quic.on <void (const event::id_t, const proto::quic::error_t)> ("close", &client_t::closed, this, _1, _2);
+	// Устанавливаем функцию обратного вызова на аварийное завершение потока удалённым эндпоинтом
+	this->_unit->quic.on <void (const event::id_t, const uint64_t, const uint64_t)> ("abort", &client_t::abort, this, _1, _2, _3);
 	// Устанавливаем функцию обратного вызова на событие собранных данных потока соединения QUIC
 	this->_unit->quic.on <void (const event::id_t, const uint64_t, const string &, const bool)> ("read", &client_t::stream, this, _1, _2, _3, _4);
 	// Устанавливаем функцию обратного вызова на событие установленного соединения QUIC (транслируется как подключение)
