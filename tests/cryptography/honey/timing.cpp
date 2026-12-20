@@ -691,7 +691,7 @@ TEST(HoneyContainerTiming, KeyDerivationTimeBetweenPasswords){
 	// Параметры вывода ключа, как у замера чтения контейнера
 	const awh::honey::params_t params(8, 1, 1);
 	// Строка верного пароля
-	const std::string rightText = "верный пароль";
+	const std::string rightText = "correct-password";
 	// Вид верного пароля
 	const nts::view_t right(reinterpret_cast <const uint8_t *> (rightText.data()), rightText.size());
 	// Строки неверных паролей ансамбля
@@ -705,10 +705,12 @@ TEST(HoneyContainerTiming, KeyDerivationTimeBetweenPasswords){
 	 */
 	for(size_t i = 0; i < seeds; i++){
 		// Строка очередного неверного пароля
-		wrongTexts.push_back("чужой пароль " + std::to_string(i));
+		wrongTexts.push_back("incorrect-pass-" + std::to_string(i));
 		// Вид очередного неверного пароля
 		wrongs.emplace_back(reinterpret_cast <const uint8_t *> (wrongTexts.back().data()), wrongTexts.back().size());
 	}
+	// Длины верного и неверных паролей обязаны совпадать, иначе в замер попадает длина, а не содержимое
+	ASSERT_EQ(rightText.size(), wrongTexts.front().size());
 	// Октеты соли вывода ключа
 	uint8_t saltBytes[16] = {0x00};
 	/**
@@ -870,7 +872,7 @@ TEST(HoneyContainerTiming, ReadTimeDoesNotDependOnPassword){
 	// Параметры вывода ключа
 	const awh::honey::params_t params(8, 1, 1);
 	// Строка верного пароля
-	const std::string rightText = "верный пароль";
+	const std::string rightText = "correct-password";
 	// Вид верного пароля
 	const nts::view_t right(reinterpret_cast <const uint8_t *> (rightText.data()), rightText.size());
 	// Строки неверных паролей ансамбля
@@ -884,10 +886,12 @@ TEST(HoneyContainerTiming, ReadTimeDoesNotDependOnPassword){
 	 */
 	for(size_t i = 0; i < seeds; i++){
 		// Строка очередного неверного пароля
-		wrongTexts.push_back("чужой пароль " + std::to_string(i));
+		wrongTexts.push_back("incorrect-pass-" + std::to_string(i));
 		// Вид очередного неверного пароля
 		wrongs.emplace_back(reinterpret_cast <const uint8_t *> (wrongTexts.back().data()), wrongTexts.back().size());
 	}
+	// Длины верного и неверных паролей обязаны совпадать, иначе в замер попадает длина, а не содержимое
+	ASSERT_EQ(rightText.size(), wrongTexts.front().size());
 	// Контейнер записи
 	std::vector <uint8_t> container;
 	// Буфер декодированного груза
