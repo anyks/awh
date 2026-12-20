@@ -27,6 +27,7 @@
 #include <vector>
 #include <string>
 #include <cstdint>
+#include <cstdlib>
 #include <algorithm>
 #include <chrono>
 
@@ -34,6 +35,7 @@
  * Подключаем заголовочные файлы проекта
  */
 #include <entropy/entropy.hpp>
+#include <digest/argon2.hpp>
 #include "honey.hpp"
 
 /**
@@ -179,9 +181,11 @@ static double wilcoxon(const std::vector <double> & differences) noexcept {
 /**
  * @brief Проверка независимости времени декодера от семени
  *
- * @details Верное семя есть семя груза, взятого из корпуса обманки, неверное — случайные
- *          октеты того же размера. Замер идёт парами: оба семени идут вплотную друг к другу
- *          в случайном порядке внутри пары, поэтому дрейф среды измерения из разности
+ * @details Верное семя есть семя груза, взятого из корпуса обманки, неверные — случайные
+ *          октеты того же размера, их ансамбль из восьми семян: результат по одному неверному
+ *          семени определяется тем, какое семя выпало, поэтому разности собираются по всем
+ *          семенам ансамбля. Замер идёт парами: оба семени идут вплотную друг к другу, верное и
+ *          неверное идут первыми поровну, поэтому дрейф среды измерения из разности
  *          вычитается. Разности внутри пар проверяются критерием Уилкоксона для связанных
  *          выборок, а семя перед замером копируется в общий буфер, чтобы раскладка памяти
  *          у выборок была одна и та же
@@ -194,67 +198,92 @@ TEST_F(HoneyFixture, DecoderTimeDoesNotDependOnSeed){
 	const size_t runs = 4000;
 	// Число прогревов декодера перед замером
 	const size_t warmup = 500;
+	// Число неверных семян в ансамбле
+	const size_t seeds = 8;
+	// Число пар на каждое неверное семя
+	const size_t pairs = (runs / seeds);
 	// Груз, который кодируется верным семенем
 	const std::vector <uint8_t> payload(this->_corpus.begin(), this->_corpus.begin() + static_cast <long> (length));
 	// Верное семя
 	std::vector <uint8_t> right;
-	// Неверное семя
-	std::vector <uint8_t> wrong;
+	// Неверные семена ансамбля
+	std::vector <std::vector <uint8_t>> wrongs;
 	// Буфер, в который копируется семя перед замером
 	std::vector <uint8_t> scratch;
 	// Буфер декодированного груза
 	std::vector <uint8_t> back;
 	// Кодируем груз в верное семя
 	ASSERT_TRUE(this->_honey->encode(payload.data(), length, right, 16777216));
-	// Заполняем неверное семя случайными октетами того же размера
-	wrong.assign(right.size(), 0x00);
-	// Заполняем неверное семя случайными октетами
-	ASSERT_TRUE(nts::entropy::bytes(wrong.data(), wrong.size()));
+	// Заполняем неверные семена ансамбля октетами того же размера
+	wrongs.assign(seeds, std::vector <uint8_t> (right.size(), 0x00));
 	/**
-	 * Прогреваем декодер на верном семени
+	 * Заполняем неверные семена ансамбля случайными октетами
 	 */
-	for(size_t i = 0; i < warmup; i++){
-		// Копируем верное семя в буфер замера
-		scratch.assign(right.begin(), right.end());
-		// Декодируем семя в груз
-		ASSERT_TRUE(this->_honey->decode(scratch.data(), scratch.size(), length, back));
+	for(size_t i = 0; i < seeds; i++)
+		// Заполняем очередное неверное семя случайными октетами
+		ASSERT_TRUE(nts::entropy::bytes(wrongs[i].data(), wrongs[i].size()));
+	// Число прогревов на каждое семя ансамбля
+	const size_t warm = (warmup / (seeds + 1));
+	/**
+	 * Прогреваем декодер на всех семенах ансамбля
+	 */
+	for(size_t variant = 0; variant <= seeds; variant++){
+		// Семя, на котором прогревается декодер
+		const std::vector <uint8_t> & origin = ((variant == 0) ? right : wrongs[(variant - 1)]);
+		/**
+		 * Прогреваем декодер на выбранном семени
+		 */
+		for(size_t i = 0; i < warm; i++){
+			// Копируем семя в буфер замера
+			scratch.assign(origin.begin(), origin.end());
+			// Декодируем семя в груз
+			ASSERT_TRUE(this->_honey->decode(scratch.data(), scratch.size(), length, back));
+		}
 	}
 	// Порядок прогонов: пары из верного и неверного семени
 	std::vector <uint8_t> order((2 * runs), 0x00);
-	// Номера выборок, которые идут первыми в парах
-	std::vector <uint8_t> leaders(runs, 0x00);
+	// Номера выборок, которые идут первыми в парах одного неверного семени
+	std::vector <uint8_t> leaders(pairs, 0x00);
 	// Состояние генератора порядка внутри пары
 	uint64_t state = 0x243F6A8885A308D3;
 	/**
-	 * Заполняем первые выборки пар: верная и неверная идут первыми поровну, иначе перекос порядка
-	 * превращает эффект позиции внутри пары в систематический сдвиг разностей
+	 * Заполняем порядок прогонов по каждому неверному семени: верная и неверная выборки идут
+	 * первыми поровну, иначе перекос порядка превращает эффект позиции внутри пары в
+	 * систематический сдвиг разностей
 	 */
-	for(size_t i = 0; i < runs; i++)
-		// Записываем первую выборку пары: до половины верная, дальше неверная
-		leaders[i] = static_cast <uint8_t> ((i < (runs / 2)) ? 0x00 : 0x01);
-	/**
-	 * Перемешиваем первые выборки пар
-	 */
-	for(size_t i = (runs - 1); i > 0; i--){
-		// Получаем очередное число генератора порядка
-		const uint64_t value = next(state);
-		// Номер пары, с которой меняемся местами
-		const size_t other = static_cast <size_t> (value % (i + 1));
-		// Меняем первые выборки пар местами
-		std::swap(leaders[i], leaders[other]);
-	}
-	/**
-	 * Заполняем порядок прогонов: обе выборки внутри пары в случайном порядке
-	 */
-	for(size_t i = 0; i < runs; i++){
-		// Номер выборки, которая идёт первой в паре
-		const uint8_t leading = leaders[i];
-		// Номер выборки, которая идёт второй в паре
-		const uint8_t trailing = (leading ^ 0x01);
-		// Записываем первое семя пары
-		order[(2 * i)] = leading;
-		// Записываем второе семя пары
-		order[(2 * i) + 1] = trailing;
+	for(size_t seed = 0; seed < seeds; seed++){
+		/**
+		 * Заполняем первые выборки пар этого семени
+		 */
+		for(size_t i = 0; i < pairs; i++)
+			// Записываем первую выборку пары: до половины верная, дальше неверная
+			leaders[i] = static_cast <uint8_t> ((i < (pairs / 2)) ? 0x00 : 0x01);
+		/**
+		 * Перемешиваем первые выборки пар этого семени
+		 */
+		for(size_t i = (pairs - 1); i > 0; i--){
+			// Получаем очередное число генератора порядка
+			const uint64_t value = next(state);
+			// Номер пары, с которой меняемся местами
+			const size_t other = static_cast <size_t> (value % (i + 1));
+			// Меняем первые выборки пар местами
+			std::swap(leaders[i], leaders[other]);
+		}
+		/**
+		 * Записываем порядок прогонов этого семени в общий порядок
+		 */
+		for(size_t i = 0; i < pairs; i++){
+			// Номер пары в общем порядке
+			const size_t index = ((i * seeds) + seed);
+			// Номер выборки, которая идёт первой в паре
+			const uint8_t leading = leaders[i];
+			// Номер выборки, которая идёт второй в паре
+			const uint8_t trailing = (leading ^ 0x01);
+			// Записываем первое семя пары
+			order[(2 * index)] = leading;
+			// Записываем второе семя пары
+			order[(2 * index) + 1] = trailing;
+		}
 	}
 	// Выборки времени декодера на верном и неверном семени
 	std::vector <double> times[2];
@@ -273,7 +302,7 @@ TEST_F(HoneyFixture, DecoderTimeDoesNotDependOnSeed){
 			// Номер выборки, к которой относится прогон
 			const size_t which = order[(2 * i) + step];
 			// Семя, которое декодируется в прогоне
-			const std::vector <uint8_t> & origin = ((which == 0) ? right : wrong);
+			const std::vector <uint8_t> & origin = ((which == 0) ? right : wrongs[(i % seeds)]);
 			// Копируем семя в буфер замера, чтобы раскладка памяти у выборок была общей
 			scratch.assign(origin.begin(), origin.end());
 			// Момент начала работы декодера
@@ -311,10 +340,11 @@ TEST_F(HoneyFixture, DecoderTimeDoesNotDependOnSeed){
 /**
  * @brief Проверка независимости времени декодера текстового профиля от семени
  *
- * @details Верное семя есть семя груза, взятого из текстового корпуса обманки, неверное —
- *          случайные октеты того же размера. Метод и порог те же, что и у двоичного профиля:
- *          парный замер, критерий Уилкоксона для связанных выборок при p не ниже сотой и
- *          разница медиан не более двух процентов
+ * @details Верное семя есть семя груза, взятого из текстового корпуса обманки, неверные —
+ *          случайные октеты того же размера, их ансамбль из восьми семян. Метод и порог те же,
+ *          что и у двоичного профиля: парный замер со сбалансированным порядком внутри пары,
+ *          критерий Уилкоксона для связанных выборок при p не ниже сотой и разница медиан не
+ *          более двух процентов
  *
  */
 TEST_F(HoneyTextFixture, TextDecoderTimeDoesNotDependOnSeed){
@@ -324,6 +354,10 @@ TEST_F(HoneyTextFixture, TextDecoderTimeDoesNotDependOnSeed){
 	const size_t runs = 4000;
 	// Число прогревов декодера перед замером
 	const size_t warmup = 500;
+	// Число неверных семян в ансамбле
+	const size_t seeds = 8;
+	// Число пар на каждое неверное семя
+	const size_t pairs = (runs / seeds);
 	// Начало груза в корпусе обманки
 	size_t begin = 0;
 	/**
@@ -340,63 +374,84 @@ TEST_F(HoneyTextFixture, TextDecoderTimeDoesNotDependOnSeed){
 	const std::vector <uint8_t> payload(this->_corpus.begin() + static_cast <long> (begin), this->_corpus.begin() + static_cast <long> (end));
 	// Верное семя
 	std::vector <uint8_t> right;
-	// Неверное семя
-	std::vector <uint8_t> wrong;
+	// Неверные семена ансамбля
+	std::vector <std::vector <uint8_t>> wrongs;
 	// Буфер, в который копируется семя перед замером
 	std::vector <uint8_t> scratch;
 	// Буфер декодированного груза
 	std::vector <uint8_t> back;
 	// Кодируем груз в верное семя
 	ASSERT_TRUE(this->_honey->encode(payload.data(), payload.size(), right, 16777216));
-	// Заполняем неверное семя случайными октетами того же размера
-	wrong.assign(right.size(), 0x00);
-	// Заполняем неверное семя случайными октетами
-	ASSERT_TRUE(nts::entropy::bytes(wrong.data(), wrong.size()));
+	// Заполняем неверные семена ансамбля октетами того же размера
+	wrongs.assign(seeds, std::vector <uint8_t> (right.size(), 0x00));
 	/**
-	 * Прогреваем декодер на верном семени
+	 * Заполняем неверные семена ансамбля случайными октетами
 	 */
-	for(size_t i = 0; i < warmup; i++){
-		// Копируем верное семя в буфер замера
-		scratch.assign(right.begin(), right.end());
-		// Декодируем семя в груз
-		ASSERT_TRUE(this->_honey->decode(scratch.data(), scratch.size(), payload.size(), back));
+	for(size_t i = 0; i < seeds; i++)
+		// Заполняем очередное неверное семя случайными октетами
+		ASSERT_TRUE(nts::entropy::bytes(wrongs[i].data(), wrongs[i].size()));
+	// Число прогревов на каждое семя ансамбля
+	const size_t warm = (warmup / (seeds + 1));
+	/**
+	 * Прогреваем декодер на всех семенах ансамбля
+	 */
+	for(size_t variant = 0; variant <= seeds; variant++){
+		// Семя, на котором прогревается декодер
+		const std::vector <uint8_t> & origin = ((variant == 0) ? right : wrongs[(variant - 1)]);
+		/**
+		 * Прогреваем декодер на выбранном семени
+		 */
+		for(size_t i = 0; i < warm; i++){
+			// Копируем семя в буфер замера
+			scratch.assign(origin.begin(), origin.end());
+			// Декодируем семя в груз
+			ASSERT_TRUE(this->_honey->decode(scratch.data(), scratch.size(), payload.size(), back));
+		}
 	}
 	// Порядок прогонов: пары из верного и неверного семени
 	std::vector <uint8_t> order((2 * runs), 0x00);
-	// Номера выборок, которые идут первыми в парах
-	std::vector <uint8_t> leaders(runs, 0x00);
+	// Номера выборок, которые идут первыми в парах одного неверного семени
+	std::vector <uint8_t> leaders(pairs, 0x00);
 	// Состояние генератора порядка внутри пары
 	uint64_t state = 0x243F6A8885A308D3;
 	/**
-	 * Заполняем первые выборки пар: верная и неверная идут первыми поровну, иначе перекос порядка
-	 * превращает эффект позиции внутри пары в систематический сдвиг разностей
+	 * Заполняем порядок прогонов по каждому неверному семени: верная и неверная выборки идут
+	 * первыми поровну, иначе перекос порядка превращает эффект позиции внутри пары в
+	 * систематический сдвиг разностей
 	 */
-	for(size_t i = 0; i < runs; i++)
-		// Записываем первую выборку пары: до половины верная, дальше неверная
-		leaders[i] = static_cast <uint8_t> ((i < (runs / 2)) ? 0x00 : 0x01);
-	/**
-	 * Перемешиваем первые выборки пар
-	 */
-	for(size_t i = (runs - 1); i > 0; i--){
-		// Получаем очередное число генератора порядка
-		const uint64_t value = next(state);
-		// Номер пары, с которой меняемся местами
-		const size_t other = static_cast <size_t> (value % (i + 1));
-		// Меняем первые выборки пар местами
-		std::swap(leaders[i], leaders[other]);
-	}
-	/**
-	 * Заполняем порядок прогонов: обе выборки внутри пары в случайном порядке
-	 */
-	for(size_t i = 0; i < runs; i++){
-		// Номер выборки, которая идёт первой в паре
-		const uint8_t leading = leaders[i];
-		// Номер выборки, которая идёт второй в паре
-		const uint8_t trailing = (leading ^ 0x01);
-		// Записываем первое семя пары
-		order[(2 * i)] = leading;
-		// Записываем второе семя пары
-		order[(2 * i) + 1] = trailing;
+	for(size_t seed = 0; seed < seeds; seed++){
+		/**
+		 * Заполняем первые выборки пар этого семени
+		 */
+		for(size_t i = 0; i < pairs; i++)
+			// Записываем первую выборку пары: до половины верная, дальше неверная
+			leaders[i] = static_cast <uint8_t> ((i < (pairs / 2)) ? 0x00 : 0x01);
+		/**
+		 * Перемешиваем первые выборки пар этого семени
+		 */
+		for(size_t i = (pairs - 1); i > 0; i--){
+			// Получаем очередное число генератора порядка
+			const uint64_t value = next(state);
+			// Номер пары, с которой меняемся местами
+			const size_t other = static_cast <size_t> (value % (i + 1));
+			// Меняем первые выборки пар местами
+			std::swap(leaders[i], leaders[other]);
+		}
+		/**
+		 * Записываем порядок прогонов этого семени в общий порядок
+		 */
+		for(size_t i = 0; i < pairs; i++){
+			// Номер пары в общем порядке
+			const size_t index = ((i * seeds) + seed);
+			// Номер выборки, которая идёт первой в паре
+			const uint8_t leading = leaders[i];
+			// Номер выборки, которая идёт второй в паре
+			const uint8_t trailing = (leading ^ 0x01);
+			// Записываем первое семя пары
+			order[(2 * index)] = leading;
+			// Записываем второе семя пары
+			order[(2 * index) + 1] = trailing;
+		}
 	}
 	// Выборки времени декодера на верном и неверном семени
 	std::vector <double> times[2];
@@ -415,7 +470,7 @@ TEST_F(HoneyTextFixture, TextDecoderTimeDoesNotDependOnSeed){
 			// Номер выборки, к которой относится прогон
 			const size_t which = order[(2 * i) + step];
 			// Семя, которое декодируется в прогоне
-			const std::vector <uint8_t> & origin = ((which == 0) ? right : wrong);
+			const std::vector <uint8_t> & origin = ((which == 0) ? right : wrongs[(i % seeds)]);
 			// Копируем семя в буфер замера, чтобы раскладка памяти у выборок была общей
 			scratch.assign(origin.begin(), origin.end());
 			// Момент начала работы декодера
@@ -451,12 +506,337 @@ TEST_F(HoneyTextFixture, TextDecoderTimeDoesNotDependOnSeed){
 	EXPECT_LE(difference, 0.02) << "верное " << first << " мкс, неверное " << second << " мкс";
 }
 /**
+ * @brief Контрольный замер времени декодера на двух разных верных семенах
+ *
+ * @details Оба семени замера верные и различаются только грузом, из которого получены. Замер
+ *          отвечает на вопрос, зависит ли время декодера от содержимого семени вообще, либо только
+ *          от того, верное семя или случайное. В обычном прогоне замер пропускается и включается
+ *          переменной окружения `AWH_HONEY_CONTROL`
+ *
+ */
+TEST_F(HoneyTextFixture, TextDecoderTimeBetweenValidSeeds){
+	// Если контрольный замер не запрошен
+	if(::getenv("AWH_HONEY_CONTROL") == nullptr)
+		// Замер пропускается
+		GTEST_SKIP() << "контрольный замер не запрошен: переменная AWH_HONEY_CONTROL не задана";
+	// Длина груза в замере
+	const size_t length = 8192;
+	// Число прогонов каждой выборки
+	const size_t runs = 4000;
+	// Число прогревов декодера перед замером
+	const size_t warmup = 500;
+	// Начало первого груза в корпусе обманки
+	size_t begin = 0;
+	/**
+	 * Сдвигаем начало первого груза к началу символа
+	 */
+	while((begin < this->_corpus.size()) && ((this->_corpus[begin] & 0xC0) == 0x80)) begin++;
+	// Конец первого груза в корпусе обманки
+	size_t end = (begin + length);
+	/**
+	 * Сдвигаем конец первого груза к концу символа
+	 */
+	while((end < this->_corpus.size()) && ((this->_corpus[end] & 0xC0) == 0x80)) end++;
+	// Первый груз
+	const std::vector <uint8_t> payload(this->_corpus.begin() + static_cast <long> (begin), this->_corpus.begin() + static_cast <long> (end));
+	// Начало второго груза в корпусе обманки
+	size_t beginNext = (end + length);
+	/**
+	 * Сдвигаем начало второго груза к началу символа, а его конец — к концу символа
+	 */
+	while(((beginNext + payload.size()) < this->_corpus.size()) && (((this->_corpus[beginNext] & 0xC0) == 0x80) || ((this->_corpus[(beginNext + payload.size())] & 0xC0) == 0x80))) beginNext++;
+	// Второй груз обязан поместиться в корпус обманки
+	ASSERT_LE((beginNext + payload.size()), this->_corpus.size());
+	// Второй груз того же размера, что и первый
+	const std::vector <uint8_t> payloadNext(this->_corpus.begin() + static_cast <long> (beginNext), this->_corpus.begin() + static_cast <long> (beginNext + payload.size()));
+	// Первое верное семя
+	std::vector <uint8_t> firstSeed;
+	// Второе верное семя
+	std::vector <uint8_t> secondSeed;
+	// Буфер, в который копируется семя перед замером
+	std::vector <uint8_t> scratch;
+	// Буфер декодированного груза
+	std::vector <uint8_t> back;
+	// Кодируем первый груз в первое верное семя
+	ASSERT_TRUE(this->_honey->encode(payload.data(), payload.size(), firstSeed, 16777216));
+	// Кодируем второй груз во второе верное семя
+	ASSERT_TRUE(this->_honey->encode(payloadNext.data(), payloadNext.size(), secondSeed, 16777216));
+	// Число прогревов на каждое семя
+	const size_t warm = (warmup / 2);
+	/**
+	 * Прогреваем декодер на обоих верных семенах
+	 */
+	for(size_t variant = 0; variant < 2; variant++){
+		// Семя, на котором прогревается декодер
+		const std::vector <uint8_t> & origin = ((variant == 0) ? firstSeed : secondSeed);
+		/**
+		 * Прогреваем декодер на выбранном семени
+		 */
+		for(size_t i = 0; i < warm; i++){
+			// Копируем семя в буфер замера
+			scratch.assign(origin.begin(), origin.end());
+			// Декодируем семя в груз
+			ASSERT_TRUE(this->_honey->decode(scratch.data(), scratch.size(), payload.size(), back));
+		}
+	}
+	// Порядок прогонов: пары из двух верных семян
+	std::vector <uint8_t> order((2 * runs), 0x00);
+	// Номера выборок, которые идут первыми в парах
+	std::vector <uint8_t> leaders(runs, 0x00);
+	// Состояние генератора порядка внутри пары
+	uint64_t state = 0x243F6A8885A308D3;
+	/**
+	 * Заполняем первые выборки пар: оба семени идут первыми поровну, иначе перекос порядка
+	 * превращает эффект позиции внутри пары в систематический сдвиг разностей
+	 */
+	for(size_t i = 0; i < runs; i++)
+		// Записываем первую выборку пары: до половины первое семя, дальше второе
+		leaders[i] = static_cast <uint8_t> ((i < (runs / 2)) ? 0x00 : 0x01);
+	/**
+	 * Перемешиваем первые выборки пар
+	 */
+	for(size_t i = (runs - 1); i > 0; i--){
+		// Получаем очередное число генератора порядка
+		const uint64_t value = next(state);
+		// Номер пары, с которой меняемся местами
+		const size_t other = static_cast <size_t> (value % (i + 1));
+		// Меняем первые выборки пар местами
+		std::swap(leaders[i], leaders[other]);
+	}
+	/**
+	 * Заполняем порядок прогонов: обе выборки внутри пары в случайном порядке
+	 */
+	for(size_t i = 0; i < runs; i++){
+		// Номер выборки, которая идёт первой в паре
+		const uint8_t leading = leaders[i];
+		// Номер выборки, которая идёт второй в паре
+		const uint8_t trailing = (leading ^ 0x01);
+		// Записываем первое семя пары
+		order[(2 * i)] = leading;
+		// Записываем второе семя пары
+		order[(2 * i) + 1] = trailing;
+	}
+	// Выборки времени декодера на первом и втором верном семени
+	std::vector <double> times[2];
+	// Разности времени внутри пар
+	std::vector <double> differences;
+	/**
+	 * Перебираем все пары замера
+	 */
+	for(size_t i = 0; i < runs; i++){
+		// Время декодера на обоих семенах в паре
+		double measured[2] = {0.0, 0.0};
+		/**
+		 * Перебираем оба прогона пары
+		 */
+		for(size_t step = 0; step < 2; step++){
+			// Номер выборки, к которой относится прогон
+			const size_t which = order[(2 * i) + step];
+			// Семя, которое декодируется в прогоне
+			const std::vector <uint8_t> & origin = ((which == 0) ? firstSeed : secondSeed);
+			// Копируем семя в буфер замера, чтобы раскладка памяти у выборок была общей
+			scratch.assign(origin.begin(), origin.end());
+			// Момент начала работы декодера
+			const auto beginTime = std::chrono::steady_clock::now();
+			// Декодируем семя в груз
+			this->_honey->decode(scratch.data(), scratch.size(), payload.size(), back);
+			// Момент завершения работы декодера
+			const auto endTime = std::chrono::steady_clock::now();
+			// Записываем время прогона в пару
+			measured[which] = std::chrono::duration <double, std::micro> (endTime - beginTime).count();
+		}
+		// Добавляем время первого семени в первую выборку
+		times[0].push_back(measured[0]);
+		// Добавляем время второго семени во вторую выборку
+		times[1].push_back(measured[1]);
+		// Добавляем разность времени внутри пары
+		differences.push_back((measured[0] - measured[1]));
+	}
+	// Медиана времени декодера на первом верном семени
+	const double first = median(times[0]);
+	// Медиана времени декодера на втором верном семени
+	const double second = median(times[1]);
+	// Относительная разница медиан
+	const double difference = (std::fabs(first - second) / first);
+	// Вероятность симметрии разностей внутри пар
+	const double probability = wilcoxon(differences);
+	// Разности внутри пар обязаны быть симметричны относительно нуля
+	EXPECT_GE(probability, 0.01) << "первое " << first << " мкс, второе " << second << " мкс";
+	// Разница медиан обязана укладываться в два процента
+	EXPECT_LE(difference, 0.02) << "первое " << first << " мкс, второе " << second << " мкс";
+}
+/**
+ * @brief Контрольный замер времени вывода ключа Argon2id на верном и неверном пароле
+ *
+ * @details Замер отвечает на вопрос, приходит ли разница времени чтения контейнера из вывода ключа
+ *          Argon2id, адресация которого во второй половине прохода зависит от данных, а не из
+ *          декодера honey. Параметры вывода, соль и ансамбль неверных паролей те же, что и у
+ *          замера чтения контейнера. В обычном прогоне замер пропускается и включается переменной
+ *          окружения `AWH_HONEY_CONTROL`
+ *
+ */
+TEST(HoneyContainerTiming, KeyDerivationTimeBetweenPasswords){
+	// Если контрольный замер не запрошен
+	if(::getenv("AWH_HONEY_CONTROL") == nullptr)
+		// Замер пропускается
+		GTEST_SKIP() << "контрольный замер не запрошен: переменная AWH_HONEY_CONTROL не задана";
+	// Число прогонов каждой выборки
+	const size_t runs = 4000;
+	// Число прогревов вывода ключа перед замером
+	const size_t warmup = 400;
+	// Число неверных паролей в ансамбле
+	const size_t seeds = 8;
+	// Число пар на каждый неверный пароль
+	const size_t pairs = (runs / seeds);
+	// Параметры вывода ключа, как у замера чтения контейнера
+	const awh::honey::params_t params(8, 1, 1);
+	// Строка верного пароля
+	const std::string rightText = "верный пароль";
+	// Вид верного пароля
+	const nts::view_t right(reinterpret_cast <const uint8_t *> (rightText.data()), rightText.size());
+	// Строки неверных паролей ансамбля
+	std::vector <std::string> wrongTexts;
+	// Виды неверных паролей ансамбля
+	std::vector <nts::view_t> wrongs;
+	// Резервируем место под строки неверных паролей
+	wrongTexts.reserve(seeds);
+	/**
+	 * Собираем неверные пароли ансамбля
+	 */
+	for(size_t i = 0; i < seeds; i++){
+		// Строка очередного неверного пароля
+		wrongTexts.push_back("чужой пароль " + std::to_string(i));
+		// Вид очередного неверного пароля
+		wrongs.emplace_back(reinterpret_cast <const uint8_t *> (wrongTexts.back().data()), wrongTexts.back().size());
+	}
+	// Октеты соли вывода ключа
+	uint8_t saltBytes[16] = {0x00};
+	/**
+	 * Заполняем соль постоянными октетами
+	 */
+	for(size_t i = 0; i < sizeof(saltBytes); i++)
+		// Записываем очередной октет соли
+		saltBytes[i] = static_cast <uint8_t> (i + 1);
+	// Вид соли вывода ключа
+	const nts::view_t salt(saltBytes, sizeof(saltBytes));
+	// Буфер выведенного ключа
+	uint8_t key[32];
+	// Параметры вывода ключа Argon2id
+	const nts::digest::argon_params_t argon(nts::digest::argon_t::ARGON2ID, params.memory, params.passes, params.lanes);
+	// Число прогревов на каждый пароль ансамбля
+	const size_t warm = (warmup / (seeds + 1));
+	/**
+	 * Прогреваем вывод ключа на всех паролях ансамбля
+	 */
+	for(size_t variant = 0; variant <= seeds; variant++){
+		// Пароль, на котором прогревается вывод ключа
+		const nts::view_t & password = ((variant == 0) ? right : wrongs[(variant - 1)]);
+		/**
+		 * Прогреваем вывод ключа на выбранном пароле
+		 */
+		for(size_t i = 0; i < warm; i++)
+			// Выводим ключ из пароля
+			ASSERT_TRUE(nts::digest::argon2(argon, password, salt, nts::view_t(), nts::view_t(), key, sizeof(key)));
+	}
+	// Порядок прогонов: пары из верного и неверного пароля
+	std::vector <uint8_t> order((2 * runs), 0x00);
+	// Номера выборок, которые идут первыми в парах одного неверного пароля
+	std::vector <uint8_t> leaders(pairs, 0x00);
+	// Состояние генератора порядка внутри пары
+	uint64_t orderState = 0x243F6A8885A308D3;
+	/**
+	 * Заполняем порядок прогонов по каждому неверному паролю: верная и неверная выборки идут
+	 * первыми поровну, иначе перекос порядка превращает эффект позиции внутри пары в
+	 * систематический сдвиг разностей
+	 */
+	for(size_t seed = 0; seed < seeds; seed++){
+		/**
+		 * Заполняем первые выборки пар этого пароля
+		 */
+		for(size_t i = 0; i < pairs; i++)
+			// Записываем первую выборку пары: до половины верная, дальше неверная
+			leaders[i] = static_cast <uint8_t> ((i < (pairs / 2)) ? 0x00 : 0x01);
+		/**
+		 * Перемешиваем первые выборки пар этого пароля
+		 */
+		for(size_t i = (pairs - 1); i > 0; i--){
+			// Получаем очередное число генератора порядка
+			const uint64_t value = next(orderState);
+			// Номер пары, с которой меняемся местами
+			const size_t other = static_cast <size_t> (value % (i + 1));
+			// Меняем первые выборки пар местами
+			std::swap(leaders[i], leaders[other]);
+		}
+		/**
+		 * Записываем порядок прогонов этого пароля в общий порядок
+		 */
+		for(size_t i = 0; i < pairs; i++){
+			// Номер пары в общем порядке
+			const size_t index = ((i * seeds) + seed);
+			// Номер выборки, которая идёт первой в паре
+			const uint8_t leading = leaders[i];
+			// Номер выборки, которая идёт второй в паре
+			const uint8_t trailing = (leading ^ 0x01);
+			// Записываем первый пароль пары
+			order[(2 * index)] = leading;
+			// Записываем второй пароль пары
+			order[(2 * index) + 1] = trailing;
+		}
+	}
+	// Выборки времени вывода ключа на верном и неверном пароле
+	std::vector <double> times[2];
+	// Разности времени внутри пар
+	std::vector <double> differences;
+	/**
+	 * Перебираем все пары замера
+	 */
+	for(size_t i = 0; i < runs; i++){
+		// Время вывода ключа на верном и неверном пароле в паре
+		double measured[2] = {0.0, 0.0};
+		/**
+		 * Перебираем оба прогона пары
+		 */
+		for(size_t step = 0; step < 2; step++){
+			// Номер выборки, к которой относится прогон
+			const size_t which = order[(2 * i) + step];
+			// Пароль, на котором выводится ключ
+			const nts::view_t & password = ((which == 0) ? right : wrongs[(i % seeds)]);
+			// Момент начала вывода ключа
+			const auto beginTime = std::chrono::steady_clock::now();
+			// Выводим ключ из пароля
+			nts::digest::argon2(argon, password, salt, nts::view_t(), nts::view_t(), key, sizeof(key));
+			// Момент завершения вывода ключа
+			const auto endTime = std::chrono::steady_clock::now();
+			// Записываем время прогона в пару
+			measured[which] = std::chrono::duration <double, std::micro> (endTime - beginTime).count();
+		}
+		// Добавляем время верного пароля в первую выборку
+		times[0].push_back(measured[0]);
+		// Добавляем время неверного пароля во вторую выборку
+		times[1].push_back(measured[1]);
+		// Добавляем разность времени внутри пары
+		differences.push_back((measured[0] - measured[1]));
+	}
+	// Медиана времени вывода ключа на верном пароле
+	const double first = median(times[0]);
+	// Медиана времени вывода ключа на неверном пароле
+	const double second = median(times[1]);
+	// Относительная разница медиан
+	const double difference = (std::fabs(first - second) / first);
+	// Вероятность симметрии разностей внутри пар
+	const double probability = wilcoxon(differences);
+	// Разности внутри пар обязаны быть симметричны относительно нуля
+	EXPECT_GE(probability, 0.01) << "верный " << first << " мкс, неверный " << second << " мкс";
+	// Разница медиан обязана укладываться в два процента
+	EXPECT_LE(difference, 0.02) << "верный " << first << " мкс, неверный " << second << " мкс";
+}
+/**
  * @brief Проверка неразличимости времени чтения контейнера на верном и неверном пароле
  *
  * @details Оба пароля проходят один и тот же вывод ключа Argon2id на одной соли и одно и то же
  *          покрытие поля семени гаммой, различаясь только выводом декодера, время которого от семени
- *          не зависит. Замер идёт парами в случайном порядке внутри пары, метод и порог те же,
- *          что и у замера декодера
+ *          не зависит. Неверных паролей в ансамбле восемь, замер идёт парами со сбалансированным
+ *          порядком внутри пары, метод и порог те же, что и у замера декодера
  *
  */
 TEST(HoneyContainerTiming, ReadTimeDoesNotDependOnPassword){
@@ -481,18 +861,33 @@ TEST(HoneyContainerTiming, ReadTimeDoesNotDependOnPassword){
 	const size_t runs = 4000;
 	// Число прогревов чтения перед замером
 	const size_t warmup = 400;
+	// Число неверных паролей в ансамбле
+	const size_t seeds = 8;
+	// Число пар на каждый неверный пароль
+	const size_t pairs = (runs / seeds);
 	// Груз записи
 	const std::vector <uint8_t> payload(corpus.begin(), corpus.begin() + static_cast <long> (length));
 	// Параметры вывода ключа
 	const awh::honey::params_t params(8, 1, 1);
 	// Строка верного пароля
 	const std::string rightText = "верный пароль";
-	// Строка неверного пароля
-	const std::string wrongText = "чужой пароль";
 	// Вид верного пароля
 	const nts::view_t right(reinterpret_cast <const uint8_t *> (rightText.data()), rightText.size());
-	// Вид неверного пароля
-	const nts::view_t wrong(reinterpret_cast <const uint8_t *> (wrongText.data()), wrongText.size());
+	// Строки неверных паролей ансамбля
+	std::vector <std::string> wrongTexts;
+	// Виды неверных паролей ансамбля
+	std::vector <nts::view_t> wrongs;
+	// Резервируем место под строки неверных паролей
+	wrongTexts.reserve(seeds);
+	/**
+	 * Собираем неверные пароли ансамбля
+	 */
+	for(size_t i = 0; i < seeds; i++){
+		// Строка очередного неверного пароля
+		wrongTexts.push_back("чужой пароль " + std::to_string(i));
+		// Вид очередного неверного пароля
+		wrongs.emplace_back(reinterpret_cast <const uint8_t *> (wrongTexts.back().data()), wrongTexts.back().size());
+	}
 	// Контейнер записи
 	std::vector <uint8_t> container;
 	// Буфер декодированного груза
@@ -504,51 +899,68 @@ TEST(HoneyContainerTiming, ReadTimeDoesNotDependOnPassword){
 	// Груз обязан совпасть с исходным
 	ASSERT_EQ(back, payload);
 	// Читаем контейнер на неверном пароле
-	ASSERT_TRUE(awh::honey::read(container.data(), container.size(), wrong, back));
+	ASSERT_TRUE(awh::honey::read(container.data(), container.size(), wrongs[0], back));
 	// Длина вывода на неверном пароле обязана совпасть с длиной груза
 	ASSERT_EQ(back.size(), payload.size());
+	// Число прогревов на каждый пароль ансамбля
+	const size_t warm = (warmup / (seeds + 1));
 	/**
-	 * Прогреваем чтение на верном пароле
+	 * Прогреваем чтение на всех паролях ансамбля
 	 */
-	for(size_t i = 0; i < warmup; i++)
-		// Читаем контейнер на верном пароле
-		awh::honey::read(container.data(), container.size(), right, back);
+	for(size_t variant = 0; variant <= seeds; variant++){
+		// Пароль, на котором прогревается чтение
+		const nts::view_t & password = ((variant == 0) ? right : wrongs[(variant - 1)]);
+		/**
+		 * Прогреваем чтение на выбранном пароле
+		 */
+		for(size_t i = 0; i < warm; i++)
+			// Читаем контейнер на выбранном пароле
+			awh::honey::read(container.data(), container.size(), password, back);
+	}
 	// Порядок прогонов: пары из верного и неверного пароля
 	std::vector <uint8_t> order((2 * runs), 0x00);
-	// Номера выборок, которые идут первыми в парах
-	std::vector <uint8_t> leaders(runs, 0x00);
+	// Номера выборок, которые идут первыми в парах одного неверного пароля
+	std::vector <uint8_t> leaders(pairs, 0x00);
 	// Состояние генератора порядка внутри пары
 	uint64_t orderState = 0x243F6A8885A308D3;
 	/**
-	 * Заполняем первые выборки пар: верная и неверная идут первыми поровну, иначе перекос порядка
-	 * превращает эффект позиции внутри пары в систематический сдвиг разностей
+	 * Заполняем порядок прогонов по каждому неверному паролю: верная и неверная выборки идут
+	 * первыми поровну, иначе перекос порядка превращает эффект позиции внутри пары в
+	 * систематический сдвиг разностей
 	 */
-	for(size_t i = 0; i < runs; i++)
-		// Записываем первую выборку пары: до половины верная, дальше неверная
-		leaders[i] = static_cast <uint8_t> ((i < (runs / 2)) ? 0x00 : 0x01);
-	/**
-	 * Перемешиваем первые выборки пар
-	 */
-	for(size_t i = (runs - 1); i > 0; i--){
-		// Получаем очередное число генератора порядка
-		const uint64_t value = next(orderState);
-		// Номер пары, с которой меняемся местами
-		const size_t other = static_cast <size_t> (value % (i + 1));
-		// Меняем первые выборки пар местами
-		std::swap(leaders[i], leaders[other]);
-	}
-	/**
-	 * Заполняем порядок прогонов: обе выборки внутри пары в случайном порядке
-	 */
-	for(size_t i = 0; i < runs; i++){
-		// Номер выборки, которая идёт первой в паре
-		const uint8_t leading = leaders[i];
-		// Номер выборки, которая идёт второй в паре
-		const uint8_t trailing = (leading ^ 0x01);
-		// Записываем первый пароль пары
-		order[(2 * i)] = leading;
-		// Записываем второй пароль пары
-		order[(2 * i) + 1] = trailing;
+	for(size_t seed = 0; seed < seeds; seed++){
+		/**
+		 * Заполняем первые выборки пар этого пароля
+		 */
+		for(size_t i = 0; i < pairs; i++)
+			// Записываем первую выборку пары: до половины верная, дальше неверная
+			leaders[i] = static_cast <uint8_t> ((i < (pairs / 2)) ? 0x00 : 0x01);
+		/**
+		 * Перемешиваем первые выборки пар этого пароля
+		 */
+		for(size_t i = (pairs - 1); i > 0; i--){
+			// Получаем очередное число генератора порядка
+			const uint64_t value = next(orderState);
+			// Номер пары, с которой меняемся местами
+			const size_t other = static_cast <size_t> (value % (i + 1));
+			// Меняем первые выборки пар местами
+			std::swap(leaders[i], leaders[other]);
+		}
+		/**
+		 * Записываем порядок прогонов этого пароля в общий порядок
+		 */
+		for(size_t i = 0; i < pairs; i++){
+			// Номер пары в общем порядке
+			const size_t index = ((i * seeds) + seed);
+			// Номер выборки, которая идёт первой в паре
+			const uint8_t leading = leaders[i];
+			// Номер выборки, которая идёт второй в паре
+			const uint8_t trailing = (leading ^ 0x01);
+			// Записываем первый пароль пары
+			order[(2 * index)] = leading;
+			// Записываем второй пароль пары
+			order[(2 * index) + 1] = trailing;
+		}
 	}
 	// Выборки времени чтения на верном и неверном пароле
 	std::vector <double> times[2];
@@ -567,7 +979,7 @@ TEST(HoneyContainerTiming, ReadTimeDoesNotDependOnPassword){
 			// Номер выборки, к которой относится прогон
 			const size_t which = order[(2 * i) + step];
 			// Пароль, на котором читается контейнер
-			const nts::view_t & password = ((which == 0) ? right : wrong);
+			const nts::view_t & password = ((which == 0) ? right : wrongs[(i % seeds)]);
 			// Момент начала чтения контейнера
 			const auto beginTime = std::chrono::steady_clock::now();
 			// Читаем контейнер
