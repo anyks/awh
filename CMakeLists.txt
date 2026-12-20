@@ -783,8 +783,8 @@ if (MSVC)
      # каждое из них разобрано и исправлено
      ##
     add_compile_definitions(_CRT_SECURE_NO_WARNINGS)
-# Если процессор архитектуры ARM
-elseif (${ARCHITECTURE} MATCHES "aarch64" OR ${ARCHITECTURE} MATCHES "arm*")
+# Если процессор архитектуры ARM или Эльбрус (e2k)
+elseif (${ARCHITECTURE} MATCHES "aarch64" OR ${ARCHITECTURE} MATCHES "arm*" OR ${ARCHITECTURE} MATCHES "e2k")
     SET(CMAKE_CXX_FLAGS_RELEASE "-O3 -pipe -DNDEBUG")
     SET(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -pthread -Wall -Wextra ${AWH_PARAMS}")
     # Устанавливаем параметр отладки
