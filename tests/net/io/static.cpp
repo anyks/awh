@@ -1846,6 +1846,10 @@ TEST_F(IoFixture, IoSuiteIPv6Test){
  *
  */
 TEST_F(IoFixture, IoIPv6ClientAddressesTest){
+	// Если семейство IPv6 в системе выключено
+	if(!ipv6Available())
+		// Пропускаем проверку
+		GTEST_SKIP() << "семейство IPv6 выключено в системе: проверки IPv6 исполнять нечем";
 	// Создаём первое событие клиента TCP
 	const awh::event::id_t first = awh::engine::io::event(awh::event::node_t::CLIENT, awh::event::family_t::IPV6, awh::event::type_t::STREAM, awh::event::protocol_t::TCP);
 	// Проверяем идентификатор первого клиента
@@ -2419,6 +2423,10 @@ namespace {
  *
  */
 TEST_F(IoFixture, IoIPv6PeerSourcePortTest){
+	// Если семейство IPv6 в системе выключено
+	if(!ipv6Available())
+		// Пропускаем проверку
+		GTEST_SKIP() << "семейство IPv6 выключено в системе: проверки IPv6 исполнять нечем";
 	// Инициализируем сетевую подсистему перед созданием сокета
 	ASSERT_TRUE(awh::engine::io::initialize());
 	// Создаём независимый клиентский сокет
@@ -2504,6 +2512,10 @@ TEST_F(IoFixture, IoIPv4OriginDistinctAddressTest){
  *
  */
 TEST_F(IoFixture, IoIPv6OriginSourcePortTest){
+	// Если семейство IPv6 в системе выключено
+	if(!ipv6Available())
+		// Пропускаем проверку
+		GTEST_SKIP() << "семейство IPv6 выключено в системе: проверки IPv6 исполнять нечем";
 	// Инициализируем сетевую подсистему перед созданием сокета
 	ASSERT_TRUE(awh::engine::io::initialize());
 	// Создаём независимый клиентский сокет
@@ -2521,6 +2533,10 @@ TEST_F(IoFixture, IoIPv6OriginSourcePortTest){
  *
  */
 TEST_F(IoFixture, IoIPv6OriginWhiteListDeliveryTest){
+	// Если семейство IPv6 в системе выключено
+	if(!ipv6Available())
+		// Пропускаем проверку
+		GTEST_SKIP() << "семейство IPv6 выключено в системе: проверки IPv6 исполнять нечем";
 	// Инициализируем сетевую подсистему перед созданием сокета
 	ASSERT_TRUE(awh::engine::io::initialize());
 	// Создаём независимый клиентский сокет
@@ -2538,6 +2554,10 @@ TEST_F(IoFixture, IoIPv6OriginWhiteListDeliveryTest){
  *
  */
 TEST_F(IoFixture, IoIPv6OriginBlackListDeliveryTest){
+	// Если семейство IPv6 в системе выключено
+	if(!ipv6Available())
+		// Пропускаем проверку
+		GTEST_SKIP() << "семейство IPv6 выключено в системе: проверки IPv6 исполнять нечем";
 	// Инициализируем сетевую подсистему перед созданием сокета
 	ASSERT_TRUE(awh::engine::io::initialize());
 	// Создаём независимый клиентский сокет
@@ -2555,6 +2575,10 @@ TEST_F(IoFixture, IoIPv6OriginBlackListDeliveryTest){
  *
  */
 TEST_F(IoFixture, IoIPv6LoopbackExchangeTest){
+	// Если семейство IPv6 в системе выключено
+	if(!ipv6Available())
+		// Пропускаем проверку
+		GTEST_SKIP() << "семейство IPv6 выключено в системе: проверки IPv6 исполнять нечем";
 	// Проверяем обмен через порт, возвращённый движком
 	::__awh_tcp_loopback__(awh::event::family_t::IPV6, awh::event::address_t::IPV6, "::1", 0);
 }
@@ -2582,6 +2606,10 @@ TEST_F(IoFixture, IoIPv4ConfiguredLoopbackExchangeTest){
  *
  */
 TEST_F(IoFixture, IoIPv6DatagramExchangeTest){
+	// Если семейство IPv6 в системе выключено
+	if(!ipv6Available())
+		// Пропускаем проверку
+		GTEST_SKIP() << "семейство IPv6 выключено в системе: проверки IPv6 исполнять нечем";
 	// Проверяем обмен через порт, возвращённый движком
 	::__awh_udp_loopback__(awh::event::family_t::IPV6, awh::event::address_t::IPV6, "::1");
 }

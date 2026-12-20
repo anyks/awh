@@ -74,16 +74,31 @@ static double median(std::vector <double> values) noexcept {
  * @details Применяется критерий Уилкоксона для связанных выборок: модули разностей ранжируются
  *          по возрастанию, сумма рангов положительных разностей сравнивается с ожиданием при
  *          симметрии относительно нуля, а вероятность считается нормальным приближением
- *          с поправкой на совпадения рангов и на непрерывность
+ *          с поправкой на совпадения рангов и на непрерывность. Нулевые разности отбрасываются:
+ *          сведений о сдвиге они не несут, а при квантованном времени их много, и оставленные
+ *          в ранжировании они завышают ожидание суммы рангов
  *
  * @param differences разности времени внутри пар
  * @return            вероятность симметрии разностей относительно нуля
  *
  */
 static double wilcoxon(const std::vector <double> & differences) noexcept {
-	// Число пар
-	const size_t count = differences.size();
-	// Если пар нет
+	// Ненулевые разности внутри пар
+	std::vector <double> values;
+	// Резервируем место под ненулевые разности
+	values.reserve(differences.size());
+	/**
+	 * Перебираем разности внутри пар
+	 */
+	for(size_t i = 0; i < differences.size(); i++){
+		// Нулевая разность сведений о сдвиге не несёт и в ранжировании не участвует
+		if(differences[i] != 0.0)
+			// Записываем ненулевую разность
+			values.push_back(differences[i]);
+	}
+	// Число пар с ненулевой разностью
+	const size_t count = values.size();
+	// Если таких пар нет
 	if(count == 0)
 		// Разности симметричны по определению
 		return 1.0;
@@ -92,21 +107,21 @@ static double wilcoxon(const std::vector <double> & differences) noexcept {
 	// Резервируем место под модули разностей
 	modules.reserve(count);
 	/**
-	 * Перебираем разности внутри пар
+	 * Перебираем ненулевые разности внутри пар
 	 */
 	for(size_t i = 0; i < count; i++)
 		// Записываем модуль очередной разности
-		modules.push_back(std::fabs(differences[i]));
+		modules.push_back(std::fabs(values[i]));
 	// Упорядочиваем модули разностей по возрастанию
 	std::sort(modules.begin(), modules.end());
 	// Сумма рангов положительных разностей
 	double positive = 0.0;
 	/**
-	 * Перебираем разности внутри пар
+	 * Перебираем ненулевые разности внутри пар
 	 */
 	for(size_t i = 0; i < count; i++){
 		// Модуль очередной разности
-		const double module = std::fabs(differences[i]);
+		const double module = std::fabs(values[i]);
 		// Границы группы совпавших модулей
 		const auto range = std::equal_range(modules.begin(), modules.end(), module);
 		// Начало группы совпавших модулей
@@ -116,7 +131,7 @@ static double wilcoxon(const std::vector <double> & differences) noexcept {
 		// Ранг разности как среднее по группе совпадений
 		const double rank = ((static_cast <double> (start + finish) + 1.0) / 2.0);
 		// Если разность положительна
-		if(differences[i] > 0.0)
+		if(values[i] > 0.0)
 			// Добавляем её ранг к сумме положительных
 			positive += rank;
 	}
@@ -206,16 +221,34 @@ TEST_F(HoneyFixture, DecoderTimeDoesNotDependOnSeed){
 	}
 	// Порядок прогонов: пары из верного и неверного семени
 	std::vector <uint8_t> order((2 * runs), 0x00);
+	// Номера выборок, которые идут первыми в парах
+	std::vector <uint8_t> leaders(runs, 0x00);
 	// Состояние генератора порядка внутри пары
 	uint64_t state = 0x243F6A8885A308D3;
+	/**
+	 * Заполняем первые выборки пар: верная и неверная идут первыми поровну, иначе перекос порядка
+	 * превращает эффект позиции внутри пары в систематический сдвиг разностей
+	 */
+	for(size_t i = 0; i < runs; i++)
+		// Записываем первую выборку пары: до половины верная, дальше неверная
+		leaders[i] = static_cast <uint8_t> ((i < (runs / 2)) ? 0x00 : 0x01);
+	/**
+	 * Перемешиваем первые выборки пар
+	 */
+	for(size_t i = (runs - 1); i > 0; i--){
+		// Получаем очередное число генератора порядка
+		const uint64_t value = next(state);
+		// Номер пары, с которой меняемся местами
+		const size_t other = static_cast <size_t> (value % (i + 1));
+		// Меняем первые выборки пар местами
+		std::swap(leaders[i], leaders[other]);
+	}
 	/**
 	 * Заполняем порядок прогонов: обе выборки внутри пары в случайном порядке
 	 */
 	for(size_t i = 0; i < runs; i++){
-		// Получаем очередное число генератора порядка
-		const uint64_t value = next(state);
 		// Номер выборки, которая идёт первой в паре
-		const uint8_t leading = static_cast <uint8_t> ((value >> 16) & 0x01);
+		const uint8_t leading = leaders[i];
 		// Номер выборки, которая идёт второй в паре
 		const uint8_t trailing = (leading ^ 0x01);
 		// Записываем первое семя пары
@@ -330,16 +363,34 @@ TEST_F(HoneyTextFixture, TextDecoderTimeDoesNotDependOnSeed){
 	}
 	// Порядок прогонов: пары из верного и неверного семени
 	std::vector <uint8_t> order((2 * runs), 0x00);
+	// Номера выборок, которые идут первыми в парах
+	std::vector <uint8_t> leaders(runs, 0x00);
 	// Состояние генератора порядка внутри пары
 	uint64_t state = 0x243F6A8885A308D3;
+	/**
+	 * Заполняем первые выборки пар: верная и неверная идут первыми поровну, иначе перекос порядка
+	 * превращает эффект позиции внутри пары в систематический сдвиг разностей
+	 */
+	for(size_t i = 0; i < runs; i++)
+		// Записываем первую выборку пары: до половины верная, дальше неверная
+		leaders[i] = static_cast <uint8_t> ((i < (runs / 2)) ? 0x00 : 0x01);
+	/**
+	 * Перемешиваем первые выборки пар
+	 */
+	for(size_t i = (runs - 1); i > 0; i--){
+		// Получаем очередное число генератора порядка
+		const uint64_t value = next(state);
+		// Номер пары, с которой меняемся местами
+		const size_t other = static_cast <size_t> (value % (i + 1));
+		// Меняем первые выборки пар местами
+		std::swap(leaders[i], leaders[other]);
+	}
 	/**
 	 * Заполняем порядок прогонов: обе выборки внутри пары в случайном порядке
 	 */
 	for(size_t i = 0; i < runs; i++){
-		// Получаем очередное число генератора порядка
-		const uint64_t value = next(state);
 		// Номер выборки, которая идёт первой в паре
-		const uint8_t leading = static_cast <uint8_t> ((value >> 16) & 0x01);
+		const uint8_t leading = leaders[i];
 		// Номер выборки, которая идёт второй в паре
 		const uint8_t trailing = (leading ^ 0x01);
 		// Записываем первое семя пары
@@ -464,16 +515,34 @@ TEST(HoneyContainerTiming, ReadTimeDoesNotDependOnPassword){
 		awh::honey::read(container.data(), container.size(), right, back);
 	// Порядок прогонов: пары из верного и неверного пароля
 	std::vector <uint8_t> order((2 * runs), 0x00);
+	// Номера выборок, которые идут первыми в парах
+	std::vector <uint8_t> leaders(runs, 0x00);
 	// Состояние генератора порядка внутри пары
 	uint64_t orderState = 0x243F6A8885A308D3;
+	/**
+	 * Заполняем первые выборки пар: верная и неверная идут первыми поровну, иначе перекос порядка
+	 * превращает эффект позиции внутри пары в систематический сдвиг разностей
+	 */
+	for(size_t i = 0; i < runs; i++)
+		// Записываем первую выборку пары: до половины верная, дальше неверная
+		leaders[i] = static_cast <uint8_t> ((i < (runs / 2)) ? 0x00 : 0x01);
+	/**
+	 * Перемешиваем первые выборки пар
+	 */
+	for(size_t i = (runs - 1); i > 0; i--){
+		// Получаем очередное число генератора порядка
+		const uint64_t value = next(orderState);
+		// Номер пары, с которой меняемся местами
+		const size_t other = static_cast <size_t> (value % (i + 1));
+		// Меняем первые выборки пар местами
+		std::swap(leaders[i], leaders[other]);
+	}
 	/**
 	 * Заполняем порядок прогонов: обе выборки внутри пары в случайном порядке
 	 */
 	for(size_t i = 0; i < runs; i++){
-		// Получаем очередное число генератора порядка
-		const uint64_t value = next(orderState);
 		// Номер выборки, которая идёт первой в паре
-		const uint8_t leading = static_cast <uint8_t> ((value >> 16) & 0x01);
+		const uint8_t leading = leaders[i];
 		// Номер выборки, которая идёт второй в паре
 		const uint8_t trailing = (leading ^ 0x01);
 		// Записываем первый пароль пары

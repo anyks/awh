@@ -205,8 +205,8 @@ static bool tunnelPrivileged() noexcept {
 	 * Для всех остальных операционных систем
 	 */
 	#else
-		// Выводим признак работы от имени надзорного пользователя
-		return (::geteuid() == 0);
+		// Выводим признак наличия полномочий сетевого администратора
+		return netAdminAvailable();
 	#endif
 }
 
@@ -521,8 +521,8 @@ static bool tunnelReady([[maybe_unused]] const uint16_t count) noexcept {
 	 * Для всех остальных операционных систем
 	 */
 	#else
-		// Устройства движок заводит сам, готовить нечего
-		return true;
+		// Выводим признак наличия устройства заведения туннелей
+		return (::access("/dev/net/tun", F_OK) == 0);
 	#endif
 }
 
