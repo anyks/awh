@@ -157,7 +157,7 @@ void awh::unit::Client::read(const event::id_t eid, const uint8_t * data, const 
 /**
  * Приём сообщения SCTP с метаданными собирается лишь на системах с нативным SCTP
  */
-#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun) || defined(DOXYGEN)
+#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
 	/**
 	 * @brief Метод обработки получения сообщения SCTP вместе с метаданными
 	 *
@@ -475,7 +475,7 @@ void awh::unit::Client::source(const event::id_t eid, engine::callback::source_t
 /**
  * Потоковый SCTP API собирается лишь на системах с нативным SCTP
  */
-#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun) || defined(DOXYGEN)
+#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
 	/**
 	 * @brief Метод получения информационных метаданных сообщения SCTP
 	 *
@@ -1378,6 +1378,8 @@ awh::event::id_t awh::unit::Client::issue(const event::family_t family, const ev
 		result = engine::io::event(event::node_t::CLIENT, family, type, protocol);
 		// Если событие клиента успешно создано
 		if(result > 0){
+			// Сокет клиента неблокирующий: pull шлёт синхронно из цикла событий, блокирующий сокет остановил бы цикл при полном буфере
+			engine::options::set(result, event::options::NO_IO_BLOCK | event::options::NO_SIGILL | event::options::NO_SIGPIPE | event::options::CLOSE_ON_EXEC);
 			// Устанавливаем функцию обратного вызова на событие записи данных
 			engine::io::on(result, static_cast <engine::callback::write_t> (std::bind(&client_t::write, this, _1, _2)));
 			// Устанавливаем функцию обратного вызова на событие чтения данных
@@ -1385,11 +1387,11 @@ awh::event::id_t awh::unit::Client::issue(const event::family_t family, const ev
 			/**
 			 * Приём сообщений SCTP с метаданными собирается лишь на системах с нативным SCTP
 			 */
-			#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun) || defined(DOXYGEN)
-			// Если событие клиента работает по протоколу SCTP
-			if(protocol == event::protocol_t::SCTP)
-				// Подписываемся на приём сообщений SCTP вместе с метаданными
-				engine::sctp::on(result, static_cast <engine::callback::sctp::message_t> (std::bind(&client_t::message, this, _1, _2, _3, _4)));
+			#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
+				// Если событие клиента работает по протоколу SCTP
+				if(protocol == event::protocol_t::SCTP)
+					// Подписываемся на приём сообщений SCTP вместе с метаданными
+					engine::sctp::on(result, static_cast <engine::callback::sctp::message_t> (std::bind(&client_t::message, this, _1, _2, _3, _4)));
 			#endif
 			// Устанавливаем функцию обратного вызова на событие изменения действий клиента
 			engine::io::on(result, static_cast <engine::callback::event_t> (std::bind(&client_t::action, this, _1, _2)));
