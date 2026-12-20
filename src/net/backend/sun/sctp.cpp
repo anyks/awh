@@ -36,8 +36,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/log.hpp>
-#include <net/eth/sctp.hpp>
+#include "../../../../include/sys/log.hpp"
+#include "../../../../include/net/eth/sctp.hpp"
 #include "../../internal/sctp.inc"
 
 /**
@@ -1351,8 +1351,9 @@ ssize_t awh::eth::sctp::send([[maybe_unused]] const net::socket_t sock, const vo
 		 *
 		 * @details У систем Sun `sctp_sendv` объявлен отдающим `ssize_t`, но при успехе
 		 *          возвращает НУЛЬ, а не число отправленных октетов: отправка идёт через
-		 *          `ioctl(SIOCSCTPSNDV)`, и его успешный исход отдаётся как есть. Сообщение
-		 *          при этом уходит целиком - частичной отправки у этого приёма нет.
+		 *          `ioctl(SIOCSCTPSNDV)`, и его успешный исход отдаётся как есть. Отправлено
+		 *          при этом ровно payload октетов (блок по MTU, не свыше size): возвращать
+		 *          исходный size нельзя - вызывающий решил бы, что ушло всё, и потерял бы остаток.
 		 *
 		 * @warning Без приведения нуль достаётся вызывающей стороне как «отправлено нуль
 		 *          октетов», а это признак давно закрытого сокета - и движок сносит живую
@@ -1361,7 +1362,7 @@ ssize_t awh::eth::sctp::send([[maybe_unused]] const net::socket_t sock, const vo
 		 *          успешный `ioctl(3, SIOCSCTPSNDV) = 0`
 		 *
 		 */
-		return ((bytes == 0) ? static_cast <ssize_t> (size) : bytes);
+		return ((bytes == 0) ? static_cast <ssize_t> (payload) : bytes);
 	/**
 	 * Если современного набора вызовов система не несёт
 	 */
