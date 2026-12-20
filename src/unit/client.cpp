@@ -1378,8 +1378,6 @@ awh::event::id_t awh::unit::Client::issue(const event::family_t family, const ev
 		result = engine::io::event(event::node_t::CLIENT, family, type, protocol);
 		// Если событие клиента успешно создано
 		if(result > 0){
-			// Сокет клиента неблокирующий: pull шлёт синхронно из цикла событий, блокирующий сокет остановил бы цикл при полном буфере
-			engine::options::set(result, event::options::NO_IO_BLOCK | event::options::NO_SIGILL | event::options::NO_SIGPIPE | event::options::CLOSE_ON_EXEC);
 			// Устанавливаем функцию обратного вызова на событие записи данных
 			engine::io::on(result, static_cast <engine::callback::write_t> (std::bind(&client_t::write, this, _1, _2)));
 			// Устанавливаем функцию обратного вызова на событие чтения данных
