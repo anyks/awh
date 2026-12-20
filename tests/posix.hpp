@@ -258,6 +258,75 @@
 	#include <iphlpapi.h>
 
 	/**
+	 * @brief Функция проверки наличия у процесса полномочий сетевого администратора
+	 *
+	 * @return признак наличия полномочий администратора
+	 *
+	 * @details У MS Windows полномочие спрашивается по признаку повышения прав процесса
+	 *          (TokenElevation): тесты правки сети и заведения устройств исполнимы лишь
+	 *          под повышенным процессом, иначе отказ среды, а не дефект кода
+	 *
+	 */
+	inline bool netAdminAvailable() noexcept {
+		// Маркер доступа текущего процесса
+		HANDLE token = nullptr;
+		// Если маркер доступа текущего процесса получить не удалось
+		if(!::OpenProcessToken(::GetCurrentProcess(), TOKEN_QUERY, &token))
+			// Выводим отсутствие полномочий
+			return false;
+		// Сведения о повышении прав процесса
+		TOKEN_ELEVATION elevation{};
+		// Размер полученных сведений
+		DWORD size = static_cast <DWORD> (sizeof(elevation));
+		// Признак наличия полномочий
+		bool result = false;
+		// Если сведения о повышении прав получены
+		if(::GetTokenInformation(token, TokenElevation, &elevation, sizeof(elevation), &size))
+			// Запоминаем признак повышения прав процесса
+			result = (elevation.TokenIsElevated != 0);
+		// Выполняем закрытие маркера доступа
+		::CloseHandle(token);
+		// Выводим признак наличия полномочий
+		return result;
+	}
+
+	/**
+	 * @brief Функция проверки доступности семейства IPv6 в системе
+	 *
+	 * @return признак доступности IPv6
+	 *
+	 * @details Проверка заводит гнездо AF_INET6 и привязывает его к петлевому адресу ::1:
+	 *          отказ среды означает, что семейство выключено, и проверки IPv6 надлежит
+	 *          пропустить, а не валить
+	 *
+	 */
+	inline bool ipv6Available() noexcept {
+		// Признак доступности семейства
+		bool result = false;
+		// Заводим гнездо семейства IPv6
+		const SOCKET sock = ::socket(AF_INET6, SOCK_STREAM, 0);
+		// Если гнездо завелось
+		if(sock != INVALID_SOCKET){
+			// Адрес петлевого узла IPv6
+			sockaddr_in6 addr{};
+			// Устанавливаем семейство адреса
+			addr.sin6_family = AF_INET6;
+			// Устанавливаем петлевой адрес
+			addr.sin6_addr = in6addr_loopback;
+			// Устанавливаем произвольный порт
+			addr.sin6_port = 0;
+			// Если привязка к петлевому адресу удалась
+			if(::bind(sock, reinterpret_cast <const sockaddr *> (&addr), sizeof(addr)) == 0)
+				// Запоминаем признак доступности семейства
+				result = true;
+			// Выполняем закрытие гнезда
+			::closesocket(sock);
+		}
+		// Выводим признак доступности семейства
+		return result;
+	}
+
+	/**
 	 * @brief Функция установки переменной окружения
 	 *
 	 * @param name      название переменной окружения
