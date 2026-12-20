@@ -26,12 +26,13 @@
 #include <string>
 #include <cstdint>
 #include <cstdlib>
+#include <chrono>
 #include <string_view>
 
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fs.hpp>
+#include "../../../include/sys/fs.hpp"
 #include "honey.hpp"
 
 /**
@@ -149,7 +150,10 @@ class TsaFixture : public ::testing::Test {
 		 */
 		void SetUp() override {
 			// Основа путей файлов обмена
-			this->base = "/tmp/awh-honey-tsa";
+			// Основа путей: своя на процесс, чтобы параллельные прогоны не затирали файлы
+			const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+			// Записываем основу путей файлов обмена
+			this->base = ("/tmp/awh-honey-tsa-" + std::to_string(stamp));
 			// Если сервис меток времени недоступен
 			if(::shell("openssl ts -help >/dev/null 2>&1") != 0)
 				// Пропускаем проверки без сервиса меток времени

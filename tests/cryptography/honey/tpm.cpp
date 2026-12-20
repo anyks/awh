@@ -26,6 +26,7 @@
 #include <string>
 #include <cstdint>
 #include <cstdlib>
+#include <chrono>
 #include <cstring>
 #include <string_view>
 
@@ -155,7 +156,10 @@ class TpmFixture : public ::testing::Test {
 		 */
 		void SetUp() override {
 			// Основа путей симулятора
-			this->base = "/tmp/awh-honey-tpm";
+			// Основа путей: своя на процесс, чтобы параллельные прогоны не затирали файлы
+			const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+			// Записываем основу путей файлов обмена
+			this->base = ("/tmp/awh-honey-tpm-" + std::to_string(stamp));
 			// Сокета симулятора ещё нет
 			this->sock = -1;
 			// Если симулятор недоступен

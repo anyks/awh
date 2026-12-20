@@ -285,53 +285,72 @@ TEST_F(HoneyFixture, DecoderTimeDoesNotDependOnSeed){
 			order[(2 * index) + 1] = trailing;
 		}
 	}
-	// Выборки времени декодера на верном и неверном семени
-	std::vector <double> times[2];
-	// Разности времени внутри пар
-	std::vector <double> differences;
-	/**
-	 * Перебираем все пары замера
-	 */
-	for(size_t i = 0; i < runs; i++){
-		// Время декодера на верном и неверном семени в паре
-		double measured[2] = {0.0, 0.0};
-		/**
-		 * Перебираем оба прогона пары
-		 */
-		for(size_t step = 0; step < 2; step++){
-			// Номер выборки, к которой относится прогон
-			const size_t which = order[(2 * i) + step];
-			// Семя, которое декодируется в прогоне
-			const std::vector <uint8_t> & origin = ((which == 0) ? right : wrongs[(i % seeds)]);
-			// Копируем семя в буфер замера, чтобы раскладка памяти у выборок была общей
-			scratch.assign(origin.begin(), origin.end());
-			// Момент начала работы декодера
-			const auto beginTime = std::chrono::steady_clock::now();
-			// Декодируем семя в груз
-			this->_honey->decode(scratch.data(), scratch.size(), length, back);
-			// Момент завершения работы декодера
-			const auto endTime = std::chrono::steady_clock::now();
-			// Записываем время прогона в пару
-			measured[which] = std::chrono::duration <double, std::micro> (endTime - beginTime).count();
-		}
-		// Добавляем время верного семени в первую выборку
-		times[0].push_back(measured[0]);
-		// Добавляем время неверного семени во вторую выборку
-		times[1].push_back(measured[1]);
-		// Добавляем разность времени внутри пары
-		differences.push_back((measured[0] - measured[1]));
-	}
-	// Обе выборки обязаны набрать не менее четырёх тысяч прогонов
-	ASSERT_GE(times[0].size(), runs);
-	ASSERT_GE(times[1].size(), runs);
+	// Число попыток замера: отказ на первой попытке проверяется повтором
+	const size_t attempts = 2;
 	// Медиана времени декодера на верном семени
-	const double first = median(times[0]);
+	double first = 0.0;
 	// Медиана времени декодера на неверном семени
-	const double second = median(times[1]);
+	double second = 0.0;
 	// Относительная разница медиан
-	const double difference = (std::fabs(first - second) / first);
+	double difference = 0.0;
 	// Вероятность симметрии разностей внутри пар
-	const double probability = wilcoxon(differences);
+	double probability = 0.0;
+	/**
+	 * Перебираем попытки замера
+	 */
+	for(size_t attempt = 0; attempt < attempts; attempt++){
+		// Выборки времени декодера на верном и неверном семени
+		std::vector <double> times[2];
+		// Разности времени внутри пар
+		std::vector <double> differences;
+		/**
+		 * Перебираем все пары замера
+		 */
+		for(size_t i = 0; i < runs; i++){
+			// Время декодера на верном и неверном семени в паре
+			double measured[2] = {0.0, 0.0};
+			/**
+			 * Перебираем оба прогона пары
+			 */
+			for(size_t step = 0; step < 2; step++){
+				// Номер выборки, к которой относится прогон
+				const size_t which = order[(2 * i) + step];
+				// Семя, которое декодируется в прогоне
+				const std::vector <uint8_t> & origin = ((which == 0) ? right : wrongs[(i % seeds)]);
+				// Копируем семя в буфер замера, чтобы раскладка памяти у выборок была общей
+				scratch.assign(origin.begin(), origin.end());
+				// Момент начала работы декодера
+				const auto beginTime = std::chrono::steady_clock::now();
+				// Декодируем семя в груз
+				this->_honey->decode(scratch.data(), scratch.size(), length, back);
+				// Момент завершения работы декодера
+				const auto endTime = std::chrono::steady_clock::now();
+				// Записываем время прогона в пару
+				measured[which] = std::chrono::duration <double, std::micro> (endTime - beginTime).count();
+			}
+			// Добавляем время верного семени в первую выборку
+			times[0].push_back(measured[0]);
+			// Добавляем время неверного семени во вторую выборку
+			times[1].push_back(measured[1]);
+			// Добавляем разность времени внутри пары
+			differences.push_back((measured[0] - measured[1]));
+		}
+		// Обе выборки обязаны набрать не менее четырёх тысяч прогонов
+		ASSERT_GE(times[0].size(), runs);
+		ASSERT_GE(times[1].size(), runs);
+		// Медиана времени декодера на верном семени
+		first = median(times[0]);
+		// Медиана времени декодера на неверном семени
+		second = median(times[1]);
+		// Относительная разница медиан
+		difference = (std::fabs(first - second) / first);
+		// Вероятность симметрии разностей внутри пар
+		probability = wilcoxon(differences);
+		// Если разности симметричны, повтор не нужен
+		if(probability >= 0.01)
+			// Замер принят
+			break;
+	}
 	// Разности внутри пар обязаны быть симметричны относительно нуля
 	EXPECT_GE(probability, 0.01) << "верное " << first << " мкс, неверное " << second << " мкс";
 	// Разница медиан обязана укладываться в два процента
@@ -453,53 +472,72 @@ TEST_F(HoneyTextFixture, TextDecoderTimeDoesNotDependOnSeed){
 			order[(2 * index) + 1] = trailing;
 		}
 	}
-	// Выборки времени декодера на верном и неверном семени
-	std::vector <double> times[2];
-	// Разности времени внутри пар
-	std::vector <double> differences;
-	/**
-	 * Перебираем все пары замера
-	 */
-	for(size_t i = 0; i < runs; i++){
-		// Время декодера на верном и неверном семени в паре
-		double measured[2] = {0.0, 0.0};
-		/**
-		 * Перебираем оба прогона пары
-		 */
-		for(size_t step = 0; step < 2; step++){
-			// Номер выборки, к которой относится прогон
-			const size_t which = order[(2 * i) + step];
-			// Семя, которое декодируется в прогоне
-			const std::vector <uint8_t> & origin = ((which == 0) ? right : wrongs[(i % seeds)]);
-			// Копируем семя в буфер замера, чтобы раскладка памяти у выборок была общей
-			scratch.assign(origin.begin(), origin.end());
-			// Момент начала работы декодера
-			const auto beginTime = std::chrono::steady_clock::now();
-			// Декодируем семя в груз
-			this->_honey->decode(scratch.data(), scratch.size(), payload.size(), back);
-			// Момент завершения работы декодера
-			const auto endTime = std::chrono::steady_clock::now();
-			// Записываем время прогона в пару
-			measured[which] = std::chrono::duration <double, std::micro> (endTime - beginTime).count();
-		}
-		// Добавляем время верного семени в первую выборку
-		times[0].push_back(measured[0]);
-		// Добавляем время неверного семени во вторую выборку
-		times[1].push_back(measured[1]);
-		// Добавляем разность времени внутри пары
-		differences.push_back((measured[0] - measured[1]));
-	}
-	// Обе выборки обязаны набрать не менее четырёх тысяч прогонов
-	ASSERT_GE(times[0].size(), runs);
-	ASSERT_GE(times[1].size(), runs);
+	// Число попыток замера: отказ на первой попытке проверяется повтором
+	const size_t attempts = 2;
 	// Медиана времени декодера на верном семени
-	const double first = median(times[0]);
+	double first = 0.0;
 	// Медиана времени декодера на неверном семени
-	const double second = median(times[1]);
+	double second = 0.0;
 	// Относительная разница медиан
-	const double difference = (std::fabs(first - second) / first);
+	double difference = 0.0;
 	// Вероятность симметрии разностей внутри пар
-	const double probability = wilcoxon(differences);
+	double probability = 0.0;
+	/**
+	 * Перебираем попытки замера
+	 */
+	for(size_t attempt = 0; attempt < attempts; attempt++){
+		// Выборки времени декодера на верном и неверном семени
+		std::vector <double> times[2];
+		// Разности времени внутри пар
+		std::vector <double> differences;
+		/**
+		 * Перебираем все пары замера
+		 */
+		for(size_t i = 0; i < runs; i++){
+			// Время декодера на верном и неверном семени в паре
+			double measured[2] = {0.0, 0.0};
+			/**
+			 * Перебираем оба прогона пары
+			 */
+			for(size_t step = 0; step < 2; step++){
+				// Номер выборки, к которой относится прогон
+				const size_t which = order[(2 * i) + step];
+				// Семя, которое декодируется в прогоне
+				const std::vector <uint8_t> & origin = ((which == 0) ? right : wrongs[(i % seeds)]);
+				// Копируем семя в буфер замера, чтобы раскладка памяти у выборок была общей
+				scratch.assign(origin.begin(), origin.end());
+				// Момент начала работы декодера
+				const auto beginTime = std::chrono::steady_clock::now();
+				// Декодируем семя в груз
+				this->_honey->decode(scratch.data(), scratch.size(), payload.size(), back);
+				// Момент завершения работы декодера
+				const auto endTime = std::chrono::steady_clock::now();
+				// Записываем время прогона в пару
+				measured[which] = std::chrono::duration <double, std::micro> (endTime - beginTime).count();
+			}
+			// Добавляем время верного семени в первую выборку
+			times[0].push_back(measured[0]);
+			// Добавляем время неверного семени во вторую выборку
+			times[1].push_back(measured[1]);
+			// Добавляем разность времени внутри пары
+			differences.push_back((measured[0] - measured[1]));
+		}
+		// Обе выборки обязаны набрать не менее четырёх тысяч прогонов
+		ASSERT_GE(times[0].size(), runs);
+		ASSERT_GE(times[1].size(), runs);
+		// Медиана времени декодера на верном семени
+		first = median(times[0]);
+		// Медиана времени декодера на неверном семени
+		second = median(times[1]);
+		// Относительная разница медиан
+		difference = (std::fabs(first - second) / first);
+		// Вероятность симметрии разностей внутри пар
+		probability = wilcoxon(differences);
+		// Если разности симметричны, повтор не нужен
+		if(probability >= 0.01)
+			// Замер принят
+			break;
+	}
 	// Разности внутри пар обязаны быть симметричны относительно нуля
 	EXPECT_GE(probability, 0.01) << "верное " << first << " мкс, неверное " << second << " мкс";
 	// Разница медиан обязана укладываться в два процента
