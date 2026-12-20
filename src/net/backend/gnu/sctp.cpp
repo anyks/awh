@@ -33,6 +33,7 @@
 #include <unistd.h>
 #include <sys/socket.h>
 #include <sys/uio.h>
+#include <netinet/in.h>
 #include <netinet/sctp.h>
 
 /**

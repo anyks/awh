@@ -1,5 +1,5 @@
 /**
- * @file sctp.cpp
+ * @file sctp.inc
  * @date 2026-12-20
  *
  * @license{LicenseRef-AWH-1.0}
@@ -204,7 +204,7 @@
 								// Выводим ноль
 								return .0;
 							// Выводим пропускную способность в МиБ/с
-							return (got / 1048576.0) / (elapsed / 1000.0);
+							return (got / 1048576.0) / (elapsed / 1000.);
 						/**
 						 * Если возникает ошибка
 						 */
@@ -242,11 +242,11 @@
 					// Кэшированный вердикт пробы (разовый замер на процесс)
 					static const bool sick = []{
 						// Пропускная способность фрагментированного потока
-						const double frag = ::__awh_sctp_probe_throughput__(131072, 65512);
+						const double frag = __awh_sctp_probe_throughput__(131072, 65512);
 						// Пропускная способность недробимого потока
-						const double small = ::__awh_sctp_probe_throughput__(131072, 1380);
+						const double small = __awh_sctp_probe_throughput__(131072, 1380);
 						// Выводим вердикт: фрагментированный поток медленнее порога, недробимый быстр, разрыв велик
-						return ((frag < 10.0) && (small > 50.0) && ((small / frag) > 20.0));
+						return ((frag < 10.) && (small > 50.) && ((small / frag) > 20.));
 					}();
 					// Выводим кэшированный вердикт
 					return sick;
