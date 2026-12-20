@@ -1232,6 +1232,8 @@ TEST_F(QuicFacadeTest, BaseFacadeTcpDataSourcePull){
 	probe.srv.on <void (const event::status_t)> ("status", &probe_t::onServerStatus, &probe, std::placeholders::_1);
 	// Инициализируем клиентский фасад транспортом TCP
 	ASSERT_GT(probe.cli.init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP), 0) << "Клиентский фасад не инициализирован";
+	// Неблокирующий сокет клиента: pull-источник шлёт синхронно из цикла событий, блокирующий сокет остановил бы цикл при полном буфере
+	probe.cli.setOptions(event::options::NO_IO_BLOCK | event::options::NO_SIGILL | event::options::NO_SIGPIPE);
 	// Устанавливаем адрес целевого сервера
 	ASSERT_TRUE(probe.cli.setTarget("127.0.0.1")) << "Адрес цели не установлен";
 	// Устанавливаем порт целевого сервера
