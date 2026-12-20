@@ -29,14 +29,14 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
-#include <num/lexical/lexical.hpp>
+#include "../../../include/sys/log.hpp"
+#include "../../../include/sys/fmk.hpp"
+#include "../../../include/num/lexical/lexical.hpp"
 
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <proto/websocket/websocket.hpp>
+#include "../../../include/proto/websocket/websocket.hpp"
 
 /**
  * Используем стандартное пространство имён

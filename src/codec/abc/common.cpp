@@ -27,7 +27,7 @@
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <codec/abc/common.hpp>
+#include "../../../include/codec/abc/common.hpp"
 
 /**
  * Используем стандартное пространство имён

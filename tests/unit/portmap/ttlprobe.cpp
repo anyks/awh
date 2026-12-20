@@ -18,7 +18,7 @@
 #include <string>
 
 #if defined(_WIN32) || defined(_WIN64)
-	#include <sys/macro/win32.hpp>
+	#include "../../../include/sys/macro/win32.hpp"
 	#include <iphlpapi.h>
 #else
 	#include <unistd.h>

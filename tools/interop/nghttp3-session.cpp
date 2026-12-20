@@ -39,8 +39,8 @@
 
 #include <nghttp3/nghttp3.h>
 
-#include <proto/http/parser/http3/http.hpp>
-#include <sys/fmk.hpp>
+#include "../../include/proto/http/parser/http3/http.hpp"
+#include "../../include/sys/fmk.hpp"
 
 using namespace std;
 using namespace awh;

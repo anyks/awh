@@ -37,10 +37,10 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <encoding/ascii.hpp>
-#include <net/uri.hpp>
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
+#include "../../include/encoding/ascii.hpp"
+#include "../../include/net/uri.hpp"
+#include "../../include/sys/fmk.hpp"
+#include "../../include/sys/log.hpp"
 
 /**
  * Используем стандартное пространство имён

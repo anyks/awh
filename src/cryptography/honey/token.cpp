@@ -44,7 +44,7 @@
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <cryptography/honey.hpp>
+#include "../../../include/cryptography/honey.hpp"
 
 /**
  * Используем стандартное пространство имён

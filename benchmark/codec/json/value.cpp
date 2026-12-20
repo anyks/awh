@@ -30,7 +30,7 @@
  * Подключаем заголовочные файлы модуля
  */
 #include "json.hpp"
-#include <sys/log.hpp>
+#include "../../../include/sys/log.hpp"
 
 /**
  * @brief Пространство имён замеров этого файла

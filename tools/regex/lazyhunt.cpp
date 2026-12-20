@@ -48,8 +48,8 @@
  *
  */
 
-#include <regex/regex.hpp>
-#include <regex/probe.hpp>
+#include "../../include/regex/regex.hpp"
+#include "../../include/regex/probe.hpp"
 
 #include <cstdio>
 #include <cstring>

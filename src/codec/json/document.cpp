@@ -32,15 +32,15 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fs.hpp>
-#include <sys/log.hpp>
-#include <num/lexical/lexical.hpp>
+#include "../../../include/sys/fs.hpp"
+#include "../../../include/sys/log.hpp"
+#include "../../../include/num/lexical/lexical.hpp"
 
 /**
  * Подключаем заголовочные файлы модуля
  */
-#include <codec/numeric.hpp>
-#include <codec/json/document.hpp>
+#include "../../../include/codec/numeric.hpp"
+#include "../../../include/codec/json/document.hpp"
 
 /**
  * Используем стандартное пространство имён

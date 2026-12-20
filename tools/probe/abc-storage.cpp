@@ -20,8 +20,8 @@
 #include <string>
 #include <vector>
 
-#include <codec/abc/storage.hpp>
-#include <sys/fmk.hpp>
+#include "../../include/codec/abc/storage.hpp"
+#include "../../include/sys/fmk.hpp"
 
 using namespace std;
 using namespace awh;

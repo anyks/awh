@@ -15,8 +15,8 @@
 #include <cstring>
 #include <vector>
 #include <string>
-#include <encoding/unicode/normalize.hpp>
-#include <sys/fmk.hpp>
+#include "../../../../include/encoding/unicode/normalize.hpp"
+#include "../../../../include/sys/fmk.hpp"
 
 extern "C" {
 	struct unicode_normalization_form;

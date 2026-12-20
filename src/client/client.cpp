@@ -23,9 +23,9 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
-#include <client/client.hpp>
+#include "../../include/sys/fmk.hpp"
+#include "../../include/sys/log.hpp"
+#include "../../include/client/client.hpp"
 
 /**
  * Используем стандартное пространство имён

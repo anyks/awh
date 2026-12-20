@@ -22,13 +22,13 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <sys/log.hpp>
+#include "../../../include/sys/log.hpp"
 
 /**
  * Подключаем заголовочные файлы модуля
  */
-#include <codec/syslog/writer.hpp>
-#include <codec/syslog/dictionary.hpp>
+#include "../../../include/codec/syslog/writer.hpp"
+#include "../../../include/codec/syslog/dictionary.hpp"
 
 /**
  * Подключаем заголовочный файл модуля разбора чисел
@@ -38,7 +38,7 @@
  *       не подвластна вовсе
  *
  */
-#include <num/lexical/lexical.hpp>
+#include "../../../include/num/lexical/lexical.hpp"
 
 /**
  * Подключаем заголовочный файл разбора UTF-8
@@ -47,12 +47,12 @@
  *       кодировки, и ставить её перед текстом, в UTF-8 не записанным, нельзя
  *
  */
-#include <encoding/unicode/utf8.hpp>
+#include "../../../include/encoding/unicode/utf8.hpp"
 
 /**
  * Подавляем системные макросы, занявшие имена членов перечислений ниже
  */
-#include <sys/macro/suppress.hpp>
+#include "../../../include/sys/macro/suppress.hpp"
 
 /**
  * Используем стандартное пространство имён
@@ -1651,4 +1651,4 @@ awh::codec::syslog::Writer::Settings::Settings() noexcept :
 /**
  * Возвращаем имена, системными макросами занятые
  */
-#include <sys/macro/restore.hpp>
+#include "../../../include/sys/macro/restore.hpp"

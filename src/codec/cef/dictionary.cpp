@@ -27,12 +27,12 @@
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <codec/cef/dictionary.hpp>
+#include "../../../include/codec/cef/dictionary.hpp"
 
 /**
  * Подавляем системные макросы, занявшие имена членов перечислений ниже
  */
-#include <sys/macro/suppress.hpp>
+#include "../../../include/sys/macro/suppress.hpp"
 
 /**
  * Используем стандартное пространство имён
@@ -416,4 +416,4 @@ const awh::codec::cef::entry_t * awh::codec::cef::dictionary::search(const strin
 /**
  * Возвращаем имена, системными макросами занятые
  */
-#include <sys/macro/restore.hpp>
+#include "../../../include/sys/macro/restore.hpp"

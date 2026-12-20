@@ -39,10 +39,10 @@
  * Подключаем заголовочные файлы проекта
  */
 #include <gtest/gtest.h>
-#include <codec/abc/document.hpp>
-#include <codec/abc/value.hpp>
-#include <codec/abc/writer.hpp>
-#include <sys/log.hpp>
+#include "../../../include/codec/abc/document.hpp"
+#include "../../../include/codec/abc/value.hpp"
+#include "../../../include/codec/abc/writer.hpp"
+#include "../../../include/sys/log.hpp"
 
 /**
  * Используем стандартное пространство имён

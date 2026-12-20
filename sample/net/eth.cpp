@@ -27,11 +27,11 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fmk.hpp>
+#include "../../include/sys/fmk.hpp"
 // #include <net/eth.hpp>
-#include <net/addr.hpp>
-#include <net/eth/iface.hpp>
-#include <net/eth/gateway.hpp>
+#include "../../include/net/addr.hpp"
+#include "../../include/net/eth/iface.hpp"
+#include "../../include/net/eth/gateway.hpp"
 
 /**
  * Используем пространство имён AWH

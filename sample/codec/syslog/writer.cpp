@@ -27,8 +27,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fmk.hpp>
-#include <codec/syslog/writer.hpp>
+#include "../../../include/sys/fmk.hpp"
+#include "../../../include/codec/syslog/writer.hpp"
 
 /**
  * Используем пространство имён AWH

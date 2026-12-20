@@ -26,14 +26,14 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fs.hpp>
-#include <sys/log.hpp>
+#include "../../../include/sys/fs.hpp"
+#include "../../../include/sys/log.hpp"
 
 /**
  * Подключаем заголовочные файлы модуля
  */
-#include <codec/numeric.hpp>
-#include <codec/csv/value.hpp>
+#include "../../../include/codec/numeric.hpp"
+#include "../../../include/codec/csv/value.hpp"
 
 /**
  * Подключаем заголовочный файл модуля разбора чисел
@@ -42,7 +42,7 @@
  *       локали, и десятичный знак берут у неё
  *
  */
-#include <num/lexical/lexical.hpp>
+#include "../../../include/num/lexical/lexical.hpp"
 
 /**
  * Подписываемся на стандартное пространство имён

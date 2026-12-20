@@ -23,7 +23,7 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <encoding/unicode/utf8.hpp>
+#include "../../../include/encoding/unicode/utf8.hpp"
 
 /**
  * Используем стандартное пространство имён

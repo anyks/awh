@@ -35,9 +35,9 @@
 
 #include <sys/resource.h>
 
-#include <proto/http/parser/http1/http.hpp>
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
+#include "../../include/proto/http/parser/http1/http.hpp"
+#include "../../include/sys/log.hpp"
+#include "../../include/sys/fmk.hpp"
 
 using namespace awh::proto::http;
 

@@ -31,7 +31,7 @@
  * Подключаем заголовочные файлы модуля
  */
 #include "xml.hpp"
-#include <sys/log.hpp>
+#include "../../../include/sys/log.hpp"
 
 /**
  * @brief Пространство имён замеров этого файла

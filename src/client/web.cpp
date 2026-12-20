@@ -23,11 +23,11 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
-#include <client/socks5.hpp>
-#include <client/http/proxy.hpp>
-#include <cryptography/tls/coder.hpp>
+#include "../../include/sys/log.hpp"
+#include "../../include/sys/fmk.hpp"
+#include "../../include/client/socks5.hpp"
+#include "../../include/client/http/proxy.hpp"
+#include "../../include/cryptography/tls/coder.hpp"
 
 /**
  * Подключаем внутренний заголовочный файл модуля

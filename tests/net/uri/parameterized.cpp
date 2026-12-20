@@ -24,8 +24,8 @@
  * Подключаем заголовочный файлы проекта
  */
 #include "uri.hpp"
-#include <net/uri.hpp>
-#include <sys/fmk.hpp>
+#include "../../../include/net/uri.hpp"
+#include "../../../include/sys/fmk.hpp"
 
 /**
  * @brief Параметры теста генерации ETag для URI

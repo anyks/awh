@@ -29,14 +29,14 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/log.hpp>
-#include <num/lexical/lexical.hpp>
+#include "../../../include/sys/log.hpp"
+#include "../../../include/num/lexical/lexical.hpp"
 
 /**
  * Подключаем заголовочные файлы модуля
  */
-#include <codec/yaml/writer.hpp>
-#include <codec/yaml/encoding.hpp>
+#include "../../../include/codec/yaml/writer.hpp"
+#include "../../../include/codec/yaml/encoding.hpp"
 
 /**
  * Используем стандартное пространство имён

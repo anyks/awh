@@ -22,9 +22,9 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
-#include <unit/dns.hpp>
+#include "../../include/sys/log.hpp"
+#include "../../include/sys/fmk.hpp"
+#include "../../include/unit/dns.hpp"
 
 /**
  * Используем пространство имён AWH

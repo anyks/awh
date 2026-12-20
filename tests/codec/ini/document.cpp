@@ -38,7 +38,7 @@
 #include <tuple>
 #include <string>
 #include <algorithm>
-#include <encoding/unicode/utf8.hpp>
+#include "../../../include/encoding/unicode/utf8.hpp"
 #include <csignal>
 #include <fstream>
 /**
@@ -56,7 +56,7 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <codec/ini/ini.hpp>
+#include "../../../include/codec/ini/ini.hpp"
 /**
  * Подключаем переносимые ходы по временным файлам проверок
  *
@@ -73,8 +73,8 @@
  * Подключаем заголовочные файлы тестового окружения
  */
 #include "../../main.hpp"
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
+#include "../../../include/sys/log.hpp"
+#include "../../../include/sys/fmk.hpp"
 
 /**
  * @brief Пространство имён проверок этого файла

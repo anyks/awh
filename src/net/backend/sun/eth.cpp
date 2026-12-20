@@ -43,10 +43,10 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/os.hpp>
-#include <sys/log.hpp>
-#include <net/fds.hpp>
-#include <net/eth/eth.hpp>
+#include "../../../../include/sys/os.hpp"
+#include "../../../../include/sys/log.hpp"
+#include "../../../../include/net/fds.hpp"
+#include "../../../../include/net/eth/eth.hpp"
 #include "../../internal/eth.inc"
 
 /**

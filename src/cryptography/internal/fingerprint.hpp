@@ -28,7 +28,7 @@
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <cryptography/fingerprint.hpp>
+#include "../../../include/cryptography/fingerprint.hpp"
 
 /**
  * @brief Тело профиля отпечатка приветствия клиента

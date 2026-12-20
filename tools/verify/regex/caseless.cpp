@@ -2,12 +2,12 @@
 #include <cstdio>
 #include <string>
 #include <vector>
-#include <regex/engine.hpp>
+#include "../../../include/regex/engine.hpp"
 #include "silent.hpp"
-#include <encoding/unicode/unicode.hpp>
+#include "../../../include/encoding/unicode/unicode.hpp"
 #define PCRE2_CODE_UNIT_WIDTH 8
 #include <pcre2.h>
-#include <sys/fmk.hpp>
+#include "../../../include/sys/fmk.hpp"
 using namespace std; using namespace awh;
 static size_t encode(uint32_t code, char * out){
 	if(code < 0x80){ out[0]=(char)code; return 1; }

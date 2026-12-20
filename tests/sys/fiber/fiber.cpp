@@ -22,7 +22,7 @@
  * Подключаем заголовочный файлы проекта
  */
 #include "fiber.hpp"
-#include <sys/log.hpp>
+#include "../../../include/sys/log.hpp"
 
 /**
  * @brief Метод настройки тестовой фикстуры

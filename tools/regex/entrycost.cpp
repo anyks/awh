@@ -38,8 +38,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <regex/regex.hpp>
-#include <regex/backtrack.hpp>
+#include "../../include/regex/regex.hpp"
+#include "../../include/regex/backtrack.hpp"
 
 /**
  * Стандартные заголовочные файлы

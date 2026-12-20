@@ -43,7 +43,7 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/macro/global.hpp>
+#include "../../../../../include/sys/macro/global.hpp"
 
 /**
  * Используем стандартное пространство имён

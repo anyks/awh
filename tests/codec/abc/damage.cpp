@@ -24,8 +24,8 @@
 #include <string>
 #include <vector>
 #include <sys/resource.h>
-#include <codec/abc/abc.hpp>
-#include <sys/fmk.hpp>
+#include "../../../include/codec/abc/abc.hpp"
+#include "../../../include/sys/fmk.hpp"
 
 using namespace std;
 /**

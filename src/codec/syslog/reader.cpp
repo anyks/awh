@@ -23,12 +23,12 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <sys/log.hpp>
+#include "../../../include/sys/log.hpp"
 
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <codec/syslog/reader.hpp>
+#include "../../../include/codec/syslog/reader.hpp"
 
 /**
  * Подключаем заголовочный файл средств UTF-8
@@ -37,12 +37,12 @@
  *       один договор в двух местах значило бы разводить их молча при правке одного
  *
  */
-#include <encoding/unicode/utf8.hpp>
+#include "../../../include/encoding/unicode/utf8.hpp"
 
 /**
  * Подавляем системные макросы, занявшие имена членов перечислений ниже
  */
-#include <sys/macro/suppress.hpp>
+#include "../../../include/sys/macro/suppress.hpp"
 
 /**
  * Используем стандартное пространство имён

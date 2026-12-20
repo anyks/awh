@@ -81,7 +81,7 @@
  */
 #include "../../../include/client/client.hpp"
 #include "../../../include/server/server.hpp"
-#include <sys/log.hpp>
+#include "../../../include/sys/log.hpp"
 
 /**
  * Используем пространство имён AWH

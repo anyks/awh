@@ -30,8 +30,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <encoding/ascii.hpp>
-#include <num/lexical/lexical.hpp>
+#include "../../../include/encoding/ascii.hpp"
+#include "../../../include/num/lexical/lexical.hpp"
 
 /**
  * Подключаем общее приведение чисел кодеков
@@ -40,12 +40,12 @@
  *       здесь прежде стоявшая, снята - две тождественные копии расходятся молча
  *
  */
-#include <codec/numeric.hpp>
+#include "../../../include/codec/numeric.hpp"
 
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <codec/ini/common.hpp>
+#include "../../../include/codec/ini/common.hpp"
 
 /**
  * Используем стандартное пространство имён

@@ -28,8 +28,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fmk.hpp>
-#include <proto/http/parser/http1/http.hpp>
+#include "../../../include/sys/fmk.hpp"
+#include "../../../include/proto/http/parser/http1/http.hpp"
 
 /**
  * Используем пространство имён AWH

@@ -24,11 +24,11 @@
  * Подключаем заголовочные файлы проекта
  */
 #include <cstring>
-#include <encoding/idna/idna.hpp>
-#include <encoding/ascii.hpp>
-#include <encoding/unicode/utf8.hpp>
-#include <encoding/unicode/unicode.hpp>
-#include <encoding/unicode/normalize.hpp>
+#include "../../../include/encoding/idna/idna.hpp"
+#include "../../../include/encoding/ascii.hpp"
+#include "../../../include/encoding/unicode/utf8.hpp"
+#include "../../../include/encoding/unicode/unicode.hpp"
+#include "../../../include/encoding/unicode/normalize.hpp"
 
 /**
  * Используем стандартное пространство имён

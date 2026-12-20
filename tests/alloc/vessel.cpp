@@ -26,8 +26,8 @@
 /**
  * Подключаем наши модули
  */
-#include <alloc/vessel.hpp>
-#include <alloc/prompt.hpp>
+#include "../../include/alloc/vessel.hpp"
+#include "../../include/alloc/prompt.hpp"
 
 /**
  * Стандартные заголовочные файлы

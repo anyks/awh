@@ -31,7 +31,7 @@
 	 *       имя u_char, какое системный _bsd_types.h объявляет типом через typedef
 	 *
 	 */
-	#include <sys/macro/win32.hpp>
+	#include "../../include/sys/macro/win32.hpp"
 #endif
 
 /**
@@ -104,19 +104,19 @@
 /**
  * Заголовочный файл для работы с быстрыми числами с плавающей точкой
  */
-#include <num/lexical/lexical.hpp>
+#include "../../include/num/lexical/lexical.hpp"
 
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <net/nwt.hpp>
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
-#include <sys/macro/lib.hpp>
-#include <alloc/alloc.hpp>
-#include <encoding/ascii.hpp>
-#include <encoding/unicode/utf8.hpp>
-#include <encoding/charset/charset.hpp>
+#include "../../include/net/nwt.hpp"
+#include "../../include/sys/fmk.hpp"
+#include "../../include/sys/log.hpp"
+#include "../../include/sys/macro/lib.hpp"
+#include "../../include/alloc/alloc.hpp"
+#include "../../include/encoding/ascii.hpp"
+#include "../../include/encoding/unicode/utf8.hpp"
+#include "../../include/encoding/charset/charset.hpp"
 
 /**
  * Используем стандартное пространство имён

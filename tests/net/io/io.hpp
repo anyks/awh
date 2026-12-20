@@ -63,7 +63,7 @@
  *       совсем не туда
  */
 #elif defined(_WIN32) || defined(_WIN64)
-	#include <sys/macro/win32.hpp>
+	#include "../../../include/sys/macro/win32.hpp"
 #endif
 
 /**

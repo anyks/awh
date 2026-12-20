@@ -28,7 +28,7 @@
  * Стандартные модули
  */
 #include <cmath>
-#include <sys/fmk.hpp>
+#include "../../../include/sys/fmk.hpp"
 
 /**
  * @brief Структура параметров тестирования метода поиска в отображении

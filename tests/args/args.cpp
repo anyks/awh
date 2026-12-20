@@ -30,12 +30,12 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <args/args.hpp>
+#include "../../include/args/args.hpp"
 
 /**
  * Подключаем заголовочный файл работы с файловой системой
  */
-#include <sys/fs.hpp>
+#include "../../include/sys/fs.hpp"
 
 /**
  * Подключаем заголовочные файлы тестового окружения
@@ -52,7 +52,7 @@
  */
 #include <fstream>
 #include <limits>
-#include <sys/fmk.hpp>
+#include "../../include/sys/fmk.hpp"
 
 /**
  * Используем стандартное пространство имён

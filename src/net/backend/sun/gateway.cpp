@@ -76,8 +76,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/log.hpp>
-#include <net/eth/gateway.hpp>
+#include "../../../../include/sys/log.hpp"
+#include "../../../../include/net/eth/gateway.hpp"
 
 /**
  * Используем стандартное пространство имён

@@ -32,10 +32,10 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
-#include <sys/locker.hpp>
-#include <sys/chrono.hpp>
+#include "../../include/sys/fmk.hpp"
+#include "../../include/sys/log.hpp"
+#include "../../include/sys/locker.hpp"
+#include "../../include/sys/chrono.hpp"
 
 /**
  * Используем стандартное пространство имён

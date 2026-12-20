@@ -23,7 +23,7 @@
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <regex/grok/common.hpp>
+#include "../../../include/regex/grok/common.hpp"
 
 /**
  * @brief Конструктор

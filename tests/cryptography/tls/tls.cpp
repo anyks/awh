@@ -32,7 +32,7 @@
 	/**
 	 * Подключаем единую точку подключения системных заголовков MS Windows
 	 */
-	#include <sys/macro/win32.hpp>
+	#include "../../../include/sys/macro/win32.hpp"
 #endif
 
 /**
@@ -40,7 +40,7 @@
  */
 #include "tls.hpp"
 #include "../../cert.hpp"
-#include <sys/log.hpp>
+#include "../../../include/sys/log.hpp"
 
 /**
  * @brief Внутренние вспомогательные средства тестов кодера

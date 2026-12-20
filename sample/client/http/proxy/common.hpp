@@ -20,8 +20,8 @@
 
 #pragma once
 
-#include <sys/fmk.hpp>
-#include <client/http/proxy.hpp>
+#include "../../../../include/sys/fmk.hpp"
+#include "../../../../include/client/http/proxy.hpp"
 
 /**
  * @brief Пространство имён примеров

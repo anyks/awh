@@ -28,13 +28,13 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <codec/xml/xml.hpp>
+#include "../../../include/codec/xml/xml.hpp"
 
 /**
  * Подключаем заголовочные файлы тестового окружения
  */
 #include "../../main.hpp"
-#include <sys/log.hpp>
+#include "../../../include/sys/log.hpp"
 
 /**
  * @brief Пространство имён проверок этого файла

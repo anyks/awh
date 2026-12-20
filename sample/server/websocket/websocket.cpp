@@ -34,12 +34,12 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fmk.hpp>
-#include <unit/notifier.hpp>
-#include <client/websocket.hpp>
-#include <server/websocket.hpp>
-#include <proto/quic/params.hpp>
-#include <cryptography/tls/coder.hpp>
+#include "../../../include/sys/fmk.hpp"
+#include "../../../include/unit/notifier.hpp"
+#include "../../../include/client/websocket.hpp"
+#include "../../../include/server/websocket.hpp"
+#include "../../../include/proto/quic/params.hpp"
+#include "../../../include/cryptography/tls/coder.hpp"
 #include "../../../tests/proto/http/proxy/port.hpp"
 
 /**

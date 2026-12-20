@@ -22,10 +22,10 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
-#include <sys/macro/lib.hpp>
-#include <cryptography/tls/coder.hpp>
+#include "../../include/sys/log.hpp"
+#include "../../include/sys/fmk.hpp"
+#include "../../include/sys/macro/lib.hpp"
+#include "../../include/cryptography/tls/coder.hpp"
 
 /**
  * Подключаем внутренний заголовочный файл модуля

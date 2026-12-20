@@ -31,9 +31,9 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <regex/pike.hpp>
-#include <regex/parser.hpp>
-#include <regex/compiler.hpp>
+#include "../../../include/regex/pike.hpp"
+#include "../../../include/regex/parser.hpp"
+#include "../../../include/regex/compiler.hpp"
 
 /**
  * Подключаем заголовочные файлы тестового окружения

@@ -22,9 +22,9 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <proto/http/auth/basic.hpp>
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
+#include "../../../../include/proto/http/auth/basic.hpp"
+#include "../../../../include/sys/fmk.hpp"
+#include "../../../../include/sys/log.hpp"
 
 /**
  * Используем стандартное пространство имён

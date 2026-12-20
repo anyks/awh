@@ -49,9 +49,9 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fmk.hpp>
-#include <proto/socks5/client.hpp>
-#include <proto/socks5/server.hpp>
+#include "../../../include/sys/fmk.hpp"
+#include "../../../include/proto/socks5/client.hpp"
+#include "../../../include/proto/socks5/server.hpp"
 
 /**
  * Используем пространство имён AWH

@@ -23,7 +23,7 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <encoding/unicode/normalize.hpp>
+#include "../../../include/encoding/unicode/normalize.hpp"
 
 /**
  * Используем стандартное пространство имён

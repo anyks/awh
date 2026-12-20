@@ -33,9 +33,9 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/macro/lib.hpp>
-#include <proto/http/headers.hpp>
-#include <sys/log.hpp>
+#include "../../../include/sys/macro/lib.hpp"
+#include "../../../include/proto/http/headers.hpp"
+#include "../../../include/sys/log.hpp"
 
 /**
  * Используем стандартное пространство имён

@@ -26,10 +26,10 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
-#include <sys/macro/lib.hpp>
-#include <unit/portmap.hpp>
+#include "../../include/sys/fmk.hpp"
+#include "../../include/sys/log.hpp"
+#include "../../include/sys/macro/lib.hpp"
+#include "../../include/unit/portmap.hpp"
 
 /**
  * Используем стандартное пространство имён

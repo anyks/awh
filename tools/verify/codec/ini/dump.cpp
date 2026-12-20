@@ -42,11 +42,11 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <codec/ini/document.hpp>
-#include <codec/ini/value.hpp>
-#include <codec/ini/reader.hpp>
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
+#include "../../../../include/codec/ini/document.hpp"
+#include "../../../../include/codec/ini/value.hpp"
+#include "../../../../include/codec/ini/reader.hpp"
+#include "../../../../include/sys/log.hpp"
+#include "../../../../include/sys/fmk.hpp"
 
 /**
  * Подключаем пространства имён

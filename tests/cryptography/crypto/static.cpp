@@ -38,7 +38,7 @@
  * Стандартный заголовочный файл примет файла
  */
 #include <sys/stat.h>
-#include <sys/log.hpp>
+#include "../../../include/sys/log.hpp"
 
 /**
  * Для операционной системы MS Windows

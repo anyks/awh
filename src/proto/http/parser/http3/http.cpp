@@ -22,15 +22,15 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <proto/http/parser/http3/http.hpp>
+#include "../../../../../include/proto/http/parser/http3/http.hpp"
 
 /**
  * Стандартные заголовочные файлы
  */
 #include <array>
 #include <algorithm>
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
+#include "../../../../../include/sys/fmk.hpp"
+#include "../../../../../include/sys/log.hpp"
 
 /**
  * Используем стандартное пространство имён

@@ -40,13 +40,13 @@
 /**
  * Подключаем единую точку подключения системных заголовков MS Windows
  */
-#include <sys/macro/win32.hpp>
+#include "../../../../include/sys/macro/win32.hpp"
 
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <net/eth/eth.hpp>
-#include <net/backend/win/tunnel.hpp>
+#include "../../../../include/net/eth/eth.hpp"
+#include "../../../../include/net/backend/win/tunnel.hpp"
 
 /**
  * @brief Средства опроса сетевых устройств
@@ -57,7 +57,7 @@
  */
 #include <iphlpapi.h>
 #include <netioapi.h>
-#include <sys/log.hpp>
+#include "../../../../include/sys/log.hpp"
 
 /**
  * Используем стандартное пространство имён

@@ -29,15 +29,15 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/log.hpp>
-#include <num/lexical/api.hpp>
-#include <encoding/ascii.hpp>
-#include <encoding/unicode/utf8.hpp>
+#include "../../../include/sys/log.hpp"
+#include "../../../include/num/lexical/api.hpp"
+#include "../../../include/encoding/ascii.hpp"
+#include "../../../include/encoding/unicode/utf8.hpp"
 
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <codec/xml/reader.hpp>
+#include "../../../include/codec/xml/reader.hpp"
 
 /**
  * Используем стандартное пространство имён

@@ -113,11 +113,11 @@
  *       имени связи, отводимой под туннель
  *
  */
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
-#include <sys/locker.hpp>
-#include <sys/macro/lib.hpp>
-#include <net/eth/iface.hpp>
+#include "../../../../include/sys/fmk.hpp"
+#include "../../../../include/sys/log.hpp"
+#include "../../../../include/sys/locker.hpp"
+#include "../../../../include/sys/macro/lib.hpp"
+#include "../../../../include/net/eth/iface.hpp"
 
 /**
  * Используем стандартное пространство имён

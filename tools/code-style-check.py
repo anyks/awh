@@ -664,6 +664,32 @@ def project_root(path):
         d = os.path.dirname(d)
     return None
 
+def check_includes(path, lines, report):
+    """Заголовок проекта — относительным путём в кавычках, не углом (§3.2).
+
+    Угол `<sys/fmk.hpp>` или `<net/engine.hpp>` не отличить от системных
+    заголовков, он сталкивается с настоящими `<sys/...>` и `<net/...>` и сбивает
+    линтер. Проектный заголовок узнаётся по существованию файла в `include/`
+    корня проекта; своё относительное включение от файла называет исправление.
+    """
+    root = project_root(path)
+    if root is None:
+        return
+    inc = os.path.join(root, "include")
+    if not os.path.isdir(inc):
+        return
+    fdir = os.path.dirname(os.path.abspath(path))
+    for n, line in enumerate(lines, 1):
+        m = re.match(r"^\s*#\s*include\s*<([^>]+)>\s*$", line)
+        if not m:
+            continue
+        target = m.group(1).strip()
+        full = os.path.join(inc, target)
+        if not os.path.isfile(full):
+            continue
+        rel = os.path.relpath(full, fdir).replace(os.sep, "/")
+        report(path, n, "ERROR", "§3.2", f"заголовок проекта угловыми скобками: `#include <{target}>` — по §3.2 относительным путём в кавычках: `#include \"{rel}\"`")
+
 def header_only(path):
     """Модуль без реализации в .cpp по архитектуре — освобождение §5.5.1.
 
@@ -1462,6 +1488,7 @@ def main():
         check_file(f, lines, members, report, fixset)
         check_class_order(lines, report, f)
         check_file_header(f, lines, report)
+        check_includes(f, lines, report)
         check_alignment(f, lines, report)
         if f.endswith((".hpp", ".h")) and re.search(r"(^|/)include/", f):
             check_header_bodies(f, lines, report, impl_index, waived)

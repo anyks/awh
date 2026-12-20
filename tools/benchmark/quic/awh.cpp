@@ -45,8 +45,8 @@
  * Подключаем окружение набора бенчмарков транспорта QUIC библиотеки AWH
  */
 #include "../../../benchmark/proto/quic/quic.hpp"
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
+#include "../../../include/sys/log.hpp"
+#include "../../../include/sys/fmk.hpp"
 
 /**
  * Подписываемся на пространство имён протокола QUIC

@@ -31,12 +31,12 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <args/args.hpp>
+#include "../../include/args/args.hpp"
 
 /**
  * Подключаем заголовочный файл счёта знаков кодировки UTF-8
  */
-#include <encoding/unicode/utf8.hpp>
+#include "../../include/encoding/unicode/utf8.hpp"
 
 /**
  * Подключаем заголовочные файлы тестового окружения

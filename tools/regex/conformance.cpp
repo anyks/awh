@@ -50,20 +50,20 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <regex/regex.hpp>
-#include <regex/engine.hpp>
-#include <regex/storage.hpp>
-#include <regex/emitter.hpp>
-#include <regex/assembly.hpp>
-#include <regex/codegen.hpp>
-#include <regex/prefilter.hpp>
+#include "../../include/regex/regex.hpp"
+#include "../../include/regex/engine.hpp"
+#include "../../include/regex/storage.hpp"
+#include "../../include/regex/emitter.hpp"
+#include "../../include/regex/assembly.hpp"
+#include "../../include/regex/codegen.hpp"
+#include "../../include/regex/prefilter.hpp"
 
 /**
  * Подключаем записанный образец сличения
  */
 #include "conformance.hpp"
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
+#include "../../include/sys/fmk.hpp"
+#include "../../include/sys/log.hpp"
 
 /**
  * Если стенд собирается со сличением с эталонной реализацией

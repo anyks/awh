@@ -27,12 +27,12 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/macro/lib.hpp>
-#include <sys/macro/global.hpp>
-#include <sys/version.hpp>
-#include <container/binbox.hpp>
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
+#include "../../include/sys/macro/lib.hpp"
+#include "../../include/sys/macro/global.hpp"
+#include "../../include/sys/version.hpp"
+#include "../../include/container/binbox.hpp"
+#include "../../include/sys/fmk.hpp"
+#include "../../include/sys/log.hpp"
 
 /**
  * Используем стандартное пространство имён

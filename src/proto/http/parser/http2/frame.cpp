@@ -28,7 +28,7 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <proto/http/parser/http2/frame.hpp>
+#include "../../../../../include/proto/http/parser/http2/frame.hpp"
 
 /**
  * Используем стандартное пространство имён

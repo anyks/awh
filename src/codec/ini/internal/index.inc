@@ -39,12 +39,12 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <encoding/ascii.hpp>
+#include "../../../../include/encoding/ascii.hpp"
 
 /**
  * Подключаем заголовочные файлы модуля
  */
-#include <codec/ini/common.hpp>
+#include "../../../../include/codec/ini/common.hpp"
 
 /**
  * Пространство имён фреймворка

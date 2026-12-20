@@ -34,9 +34,9 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <codec/ini/ini.hpp>
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
+#include "../../include/codec/ini/ini.hpp"
+#include "../../include/sys/log.hpp"
+#include "../../include/sys/fmk.hpp"
 
 /**
  * @brief Пространство имён проверок этого файла

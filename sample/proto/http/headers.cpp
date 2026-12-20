@@ -29,8 +29,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fmk.hpp>
-#include <proto/http/headers.hpp>
+#include "../../../include/sys/fmk.hpp"
+#include "../../../include/proto/http/headers.hpp"
 
 /**
  * Используем пространство имён AWH

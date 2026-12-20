@@ -33,11 +33,11 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <sys/macro/lib.hpp>
-#include <sys/macro/global.hpp>
-#include <container/buffer.hpp>
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
+#include "../../include/sys/macro/lib.hpp"
+#include "../../include/sys/macro/global.hpp"
+#include "../../include/container/buffer.hpp"
+#include "../../include/sys/fmk.hpp"
+#include "../../include/sys/log.hpp"
 
 /**
  * Используем стандартное пространство имён

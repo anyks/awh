@@ -37,14 +37,14 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <sys/log.hpp>
+#include "../../../include/sys/log.hpp"
 
 /**
  * Подключаем заголовочные файлы модуля
  */
-#include <proto/quic/varint.hpp>
-#include <proto/quic/packet.hpp>
-#include <proto/quic/connection.hpp>
+#include "../../../include/proto/quic/varint.hpp"
+#include "../../../include/proto/quic/packet.hpp"
+#include "../../../include/proto/quic/connection.hpp"
 
 /**
  * Подписываемся на стандартное пространство имён

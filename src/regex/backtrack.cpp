@@ -29,13 +29,13 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <encoding/unicode/unicode.hpp>
+#include "../../include/encoding/unicode/unicode.hpp"
 
 /**
  * Подключаем заголовочные файлы модуля
  */
-#include <regex/probe.hpp>
-#include <regex/backtrack.hpp>
+#include "../../include/regex/probe.hpp"
+#include "../../include/regex/backtrack.hpp"
 
 /**
  * Подключаем внутренние помощники модуля

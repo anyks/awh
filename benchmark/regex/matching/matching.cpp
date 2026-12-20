@@ -38,7 +38,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstring>
-#include <sys/log.hpp>
+#include "../../../include/sys/log.hpp"
 
 /**
  * Запрет подстановки функции телом вызывающей

@@ -35,8 +35,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/log.hpp>
-#include <net/backend/gnu/netlink.hpp>
+#include "../../../../include/sys/log.hpp"
+#include "../../../../include/net/backend/gnu/netlink.hpp"
 
 /**
  * Используем стандартное пространство имён

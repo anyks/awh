@@ -30,13 +30,13 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <encoding/unicode/unicode.hpp>
+#include "../../include/encoding/unicode/unicode.hpp"
 
 /**
  * Подключаем заголовочные файлы модуля
  */
-#include <regex/text.hpp>
-#include <regex/codegen.hpp>
+#include "../../include/regex/text.hpp"
+#include "../../include/regex/codegen.hpp"
 
 /**
  * Подключаем внутренние помощники модуля

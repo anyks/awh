@@ -21,7 +21,7 @@
 /**
  * Подключаем заголовочный файл
  */
-#include <alloc/pe.hpp>
+#include "../../../include/alloc/pe.hpp"
 
 /**
  * Для операционной системы MS Windows

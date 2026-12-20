@@ -16,9 +16,9 @@
 #include <string>
 #include <vector>
 #include <fstream>
-#include <encoding/idna/idna.hpp>
-#include <encoding/unicode/utf8.hpp>
-#include <sys/fmk.hpp>
+#include "../../../../include/encoding/idna/idna.hpp"
+#include "../../../../include/encoding/unicode/utf8.hpp"
+#include "../../../../include/sys/fmk.hpp"
 
 using namespace std;
 using namespace awh;

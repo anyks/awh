@@ -41,7 +41,7 @@
 #include <locale>
 
 #include "headers.hpp"
-#include <sys/log.hpp>
+#include "../../../../include/sys/log.hpp"
 
 /**
  * Подписываемся на пространство имён HTTP-протокола

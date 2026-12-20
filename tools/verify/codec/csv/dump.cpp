@@ -33,9 +33,9 @@
 #include <fstream>
 #include <sstream>
 #include <iostream>
-#include <codec/csv/csv.hpp>
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
+#include "../../../../include/codec/csv/csv.hpp"
+#include "../../../../include/sys/log.hpp"
+#include "../../../../include/sys/fmk.hpp"
 
 /**
  * @brief Пространство имён проверок этого файла

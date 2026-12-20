@@ -22,9 +22,9 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <unit/fs.hpp>
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
+#include "../../include/unit/fs.hpp"
+#include "../../include/sys/log.hpp"
+#include "../../include/sys/fmk.hpp"
 
 /**
  * Используем пространство имён AWH

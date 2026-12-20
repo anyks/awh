@@ -26,9 +26,9 @@
 /**
  * Подключаем заголовочный файлы проекта
  */
-#include <proto/http/headers.hpp>
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
+#include "../../../include/proto/http/headers.hpp"
+#include "../../../include/sys/log.hpp"
+#include "../../../include/sys/fmk.hpp"
 
 /**
  * @brief Инкапсулируем сценарии стенда в пространство имён

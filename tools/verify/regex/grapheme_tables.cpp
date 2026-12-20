@@ -2,10 +2,10 @@
 #include <cstdio>
 #include <string>
 #include <vector>
-#include <encoding/unicode/unicode.hpp>
+#include "../../../include/encoding/unicode/unicode.hpp"
 #define PCRE2_CODE_UNIT_WIDTH 8
 #include <pcre2.h>
-#include <sys/fmk.hpp>
+#include "../../../include/sys/fmk.hpp"
 using namespace std;
 using namespace awh;
 static size_t encode(uint32_t code, char * out){

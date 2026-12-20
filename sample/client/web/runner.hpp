@@ -41,16 +41,16 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fs.hpp>
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
-#include <net/addr.hpp>
-#include <unit/dns.hpp>
-#include <unit/notifier.hpp>
-#include <client/web.hpp>
-#include <compressor/block.hpp>
-#include <proto/quic/params.hpp>
-#include <cryptography/tls/coder.hpp>
+#include "../../../include/sys/fs.hpp"
+#include "../../../include/sys/fmk.hpp"
+#include "../../../include/sys/log.hpp"
+#include "../../../include/net/addr.hpp"
+#include "../../../include/unit/dns.hpp"
+#include "../../../include/unit/notifier.hpp"
+#include "../../../include/client/web.hpp"
+#include "../../../include/compressor/block.hpp"
+#include "../../../include/proto/quic/params.hpp"
+#include "../../../include/cryptography/tls/coder.hpp"
 
 /**
  * Используем пространство имён AWH

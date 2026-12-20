@@ -28,8 +28,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fmk.hpp>
-#include <codec/yaml/document.hpp>
+#include "../../../include/sys/fmk.hpp"
+#include "../../../include/codec/yaml/document.hpp"
 
 /**
  * Используем пространство имён AWH

@@ -34,7 +34,7 @@
 	/**
 	 * Подключаем единую точку подключения системных заголовков MS Windows
 	 */
-	#include <sys/macro/win32.hpp>
+	#include "../../../include/sys/macro/win32.hpp"
 /**
  * Для всех остальных операционных систем
  */
@@ -64,7 +64,7 @@
  * Подключаем заголовочный файлы проекта
  */
 #include "eth.hpp"
-#include <sys/log.hpp>
+#include "../../../include/sys/log.hpp"
 
 /**
  * @brief Вспомогательная функция поиска петлевого (loopback) сетевого интерфейса

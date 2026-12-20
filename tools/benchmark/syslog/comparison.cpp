@@ -35,10 +35,10 @@
 /**
  * Подключаем заголовочные файлы кодека AWH
  */
-#include <codec/syslog/document.hpp>
-#include <codec/syslog/reader.hpp>
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
+#include "../../../include/codec/syslog/document.hpp"
+#include "../../../include/codec/syslog/reader.hpp"
+#include "../../../include/sys/log.hpp"
+#include "../../../include/sys/fmk.hpp"
 
 /**
  * Используем стандартное пространство имён

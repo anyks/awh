@@ -22,8 +22,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/log.hpp>
-#include <unit/mediator.hpp>
+#include "../../include/sys/log.hpp"
+#include "../../include/unit/mediator.hpp"
 
 /**
  * Используем стандартное пространство имён

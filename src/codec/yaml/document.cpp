@@ -32,9 +32,9 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fs.hpp>
-#include <sys/log.hpp>
-#include <num/lexical/lexical.hpp>
+#include "../../../include/sys/fs.hpp"
+#include "../../../include/sys/log.hpp"
+#include "../../../include/num/lexical/lexical.hpp"
 
 /**
  * Подключаем общее приведение и разбор чисел кодеков
@@ -43,7 +43,7 @@
  *       здесь прежде стоявшая, снята - две тождественные копии расходятся молча
  *
  */
-#include <codec/numeric.hpp>
+#include "../../../include/codec/numeric.hpp"
 
 /**
  * Подключаем переносимую подмену целевого файла временным
@@ -59,12 +59,12 @@
  *          числом, и сборка развалилась бы вдали от места
  *
  */
-#include <codec/yaml/value.hpp>
+#include "../../../include/codec/yaml/value.hpp"
 
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <codec/yaml/document.hpp>
+#include "../../../include/codec/yaml/document.hpp"
 
 /**
  * Используем стандартное пространство имён

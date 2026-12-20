@@ -29,8 +29,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fmk.hpp>
-#include <codec/cef/reader.hpp>
+#include "../../../include/sys/fmk.hpp"
+#include "../../../include/codec/cef/reader.hpp"
 
 /**
  * Используем пространство имён AWH

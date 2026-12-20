@@ -28,8 +28,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <codec/numeric.hpp>
-#include <num/lexical/lexical.hpp>
+#include "../../include/codec/numeric.hpp"
+#include "../../include/num/lexical/lexical.hpp"
 
 /**
  * Используем стандартное пространство имён

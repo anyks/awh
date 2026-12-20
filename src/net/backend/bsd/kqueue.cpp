@@ -280,7 +280,7 @@
 #include <sys/event.h>
 #include <sys/sysctl.h>
 #include <sys/socket.h>
-#include <sys/dirent.hpp>
+#include "../../../../include/sys/dirent.hpp"
 #include <arpa/inet.h>
 #include <net/if.h>
 #include <netinet/in.h>
@@ -359,13 +359,13 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fs.hpp>
-#include <sys/os.hpp>
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
-#include <net/addr.hpp>
-#include <net/queue.hpp>
-#include <net/engine.hpp>
+#include "../../../../include/sys/fs.hpp"
+#include "../../../../include/sys/os.hpp"
+#include "../../../../include/sys/fmk.hpp"
+#include "../../../../include/sys/log.hpp"
+#include "../../../../include/net/addr.hpp"
+#include "../../../../include/net/queue.hpp"
+#include "../../../../include/net/engine.hpp"
 
 /**
  * Подключаем внутренний заголовочный файл

@@ -38,22 +38,22 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
-#include <client/web.hpp>
-#include <server/web.hpp>
-#include <unit/notifier.hpp>
-#include <compressor/types.hpp>
-#include <proto/quic/params.hpp>
-#include <cryptography/tls/coder.hpp>
-#include <cryptography/fingerprint.hpp>
+#include "../../../include/sys/fmk.hpp"
+#include "../../../include/sys/log.hpp"
+#include "../../../include/client/web.hpp"
+#include "../../../include/server/web.hpp"
+#include "../../../include/unit/notifier.hpp"
+#include "../../../include/compressor/types.hpp"
+#include "../../../include/proto/quic/params.hpp"
+#include "../../../include/cryptography/tls/coder.hpp"
+#include "../../../include/cryptography/fingerprint.hpp"
 #include "../../../tests/proto/http/proxy/port.hpp"
 
 /**
  * Подавляем системный макрос OPTIONAL заголовков MS Windows, занявший имя члена
  * перечисления Schema::value_t: обращение к нему в этом файле называет это имя
  */
-#include <sys/macro/suppress.hpp>
+#include "../../../include/sys/macro/suppress.hpp"
 
 /**
  * Используем пространство имён AWH
@@ -909,4 +909,4 @@ namespace webdemo {
 /**
  * Возвращаем системный макрос OPTIONAL потребителю библиотеки
  */
-#include <sys/macro/restore.hpp>
+#include "../../../include/sys/macro/restore.hpp"

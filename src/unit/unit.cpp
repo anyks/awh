@@ -29,8 +29,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/log.hpp>
-#include <unit/unit.hpp>
+#include "../../include/sys/log.hpp"
+#include "../../include/unit/unit.hpp"
 
 /**
  * Если мы работаем с компилятором MinGW в MS Windows

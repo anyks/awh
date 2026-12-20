@@ -23,7 +23,7 @@
  * Подключаем заголовочный файл проекта
  */
 #include <cstring>
-#include <net/net.hpp>
+#include "../../include/net/net.hpp"
 
 /**
  * Для операционной системы MS Windows
@@ -32,7 +32,7 @@
 	/**
 	 * Подключаем единую точку подключения системных заголовков MS Windows
 	 */
-	#include <sys/macro/win32.hpp>
+	#include "../../include/sys/macro/win32.hpp"
 
 	/**
 	 * Закрепляем совпадение типа сокета AWH с системным

@@ -28,8 +28,8 @@
 /**
  * Подключаем заголовочный файл записи текста разметки
  */
-#include <codec/xml/writer.hpp>
-#include <sys/log.hpp>
+#include "../../../include/codec/xml/writer.hpp"
+#include "../../../include/sys/log.hpp"
 
 /**
  * @brief Пространство имён замеров этого файла

@@ -21,7 +21,7 @@
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <regex/program.hpp>
+#include "../../include/regex/program.hpp"
 
 /**
  * Используем стандартное пространство имён

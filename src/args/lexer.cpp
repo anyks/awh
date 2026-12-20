@@ -38,12 +38,12 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <sys/fmk.hpp>
+#include "../../include/sys/fmk.hpp"
 
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <args/lexer.hpp>
+#include "../../include/args/lexer.hpp"
 
 /**
  * Используем стандартное пространство имён

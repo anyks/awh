@@ -22,12 +22,12 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <sys/log.hpp>
+#include "../../../include/sys/log.hpp"
 
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <proto/websocket/server.hpp>
+#include "../../../include/proto/websocket/server.hpp"
 
 /**
  * Используем стандартное пространство имён

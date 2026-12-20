@@ -34,7 +34,7 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <proto/quic/quic.hpp>
+#include "../../../include/proto/quic/quic.hpp"
 
 /**
  * Используем стандартное пространство имён

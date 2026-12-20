@@ -71,8 +71,8 @@
 /**
  * Подключаем заголовочные файлы модуля
  */
-#include <codec/xml/xml.hpp>
-#include <sys/log.hpp>
+#include "../../../include/codec/xml/xml.hpp"
+#include "../../../include/sys/log.hpp"
 
 /**
  * @brief Пространство имён проверок этого файла

@@ -40,7 +40,7 @@
  * @note Разбор ведётся им, а не средствами рамки языка: те судят запись по локали
  *       и кидают исключения, а метод, зовущий разбор, объявлен `noexcept`
  */
-#include <num/lexical/lexical.hpp>
+#include "../../include/num/lexical/lexical.hpp"
 
 /**
  * Для операционной системы Microsoft Windows
@@ -49,7 +49,7 @@
 	/**
 	 * Подключаем единую точку подключения системных заголовков Microsoft Windows
 	 */
-	#include <sys/macro/win32.hpp>
+	#include "../../include/sys/macro/win32.hpp"
 /**
  * Для всех остальных операционных систем
  */
@@ -76,10 +76,10 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
-#include <sys/macro/lib.hpp>
-#include <unit/cluster.hpp>
+#include "../../include/sys/fmk.hpp"
+#include "../../include/sys/log.hpp"
+#include "../../include/sys/macro/lib.hpp"
+#include "../../include/unit/cluster.hpp"
 
 /**
  * Используем стандартное пространство имён

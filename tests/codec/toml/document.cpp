@@ -59,7 +59,7 @@
  * Подключаем заголовочные файлы проекта
  */
 #include <gtest/gtest.h>
-#include <codec/toml/toml.hpp>
+#include "../../../include/codec/toml/toml.hpp"
 /**
  * Подключаем переносимые ходы по временным файлам проверок
  *
@@ -71,8 +71,8 @@
  *
  */
 #include "../temporary.hpp"
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
+#include "../../../include/sys/log.hpp"
+#include "../../../include/sys/fmk.hpp"
 
 /**
  * @brief Пространство имён проверок этого файла

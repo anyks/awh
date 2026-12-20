@@ -23,12 +23,12 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <encoding/unicode/unicode.hpp>
+#include "../../include/encoding/unicode/unicode.hpp"
 
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <regex/text.hpp>
+#include "../../include/regex/text.hpp"
 
 /**
  * Подключаем внутренние помощники модуля

@@ -50,8 +50,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/log.hpp>
-#include <net/eth/xdp.hpp>
+#include "../../../../include/sys/log.hpp"
+#include "../../../../include/net/eth/xdp.hpp"
 
 /**
  * Спутник датапути AF_XDP включается сборкой (-DCMAKE_BUILD_XDP=ON), умолчанием выключен

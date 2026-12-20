@@ -30,14 +30,14 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/log.hpp>
-#include <num/lexical/lexical.hpp>
-#include <num/lexical/lexical.hpp>
+#include "../../../include/sys/log.hpp"
+#include "../../../include/num/lexical/lexical.hpp"
+#include "../../../include/num/lexical/lexical.hpp"
 
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <regex/grok/grok.hpp>
+#include "../../../include/regex/grok/grok.hpp"
 
 /**
  * Подписываемся на стандартное пространство имён

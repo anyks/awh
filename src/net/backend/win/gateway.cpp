@@ -36,12 +36,12 @@
 /**
  * Подключаем единую точку подключения системных заголовков MS Windows
  */
-#include <sys/macro/win32.hpp>
+#include "../../../../include/sys/macro/win32.hpp"
 
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <net/eth/eth.hpp>
+#include "../../../../include/net/eth/eth.hpp"
 
 /**
  * @brief Средства опроса и правки таблицы путей сети
@@ -59,7 +59,7 @@
  *
  */
 #include <objbase.h>
-#include <sys/log.hpp>
+#include "../../../../include/sys/log.hpp"
 
 /**
  * Используем стандартное пространство имён

@@ -22,7 +22,7 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <proto/http/parser/parser.hpp>
+#include "../../../../include/proto/http/parser/parser.hpp"
 
 /**
  * Используем стандартное пространство имён

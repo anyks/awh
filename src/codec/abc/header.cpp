@@ -26,13 +26,13 @@
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <codec/abc/header.hpp>
-#include <codec/abc/encoding.hpp>
+#include "../../../include/codec/abc/header.hpp"
+#include "../../../include/codec/abc/encoding.hpp"
 
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <cryptography/hash.hpp>
+#include "../../../include/cryptography/hash.hpp"
 
 /**
  * Используем стандартное пространство имён

@@ -41,14 +41,14 @@
  *       ведётся через `sys/fs`, прямые ходы к потокам и `stat` отсюда сняты
  *
  */
-#include <sys/fs.hpp>
+#include "../../../include/sys/fs.hpp"
 
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fs.hpp>
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
+#include "../../../include/sys/fs.hpp"
+#include "../../../include/sys/fmk.hpp"
+#include "../../../include/sys/log.hpp"
 
 /**
  * Подключаем заголовочный файл модуля разбора чисел
@@ -58,17 +58,17 @@
  *       не подвластна вовсе
  *
  */
-#include <num/lexical/lexical.hpp>
+#include "../../../include/num/lexical/lexical.hpp"
 
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <codec/cef/document.hpp>
+#include "../../../include/codec/cef/document.hpp"
 
 /**
  * Подавляем системные макросы, занявшие имена членов перечислений ниже
  */
-#include <sys/macro/suppress.hpp>
+#include "../../../include/sys/macro/suppress.hpp"
 
 /**
  * Используем стандартное пространство имён
@@ -2295,4 +2295,4 @@ awh::codec::cef::Document::Document(const settings_t & settings) noexcept : _err
 /**
  * Возвращаем имена, системными макросами занятые
  */
-#include <sys/macro/restore.hpp>
+#include "../../../include/sys/macro/restore.hpp"

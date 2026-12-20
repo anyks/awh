@@ -40,10 +40,10 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <codec/toml/document.hpp>
-#include <codec/toml/value.hpp>
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
+#include "../../../../include/codec/toml/document.hpp"
+#include "../../../../include/codec/toml/value.hpp"
+#include "../../../../include/sys/log.hpp"
+#include "../../../../include/sys/fmk.hpp"
 
 /**
  * Подключаем пространства имён

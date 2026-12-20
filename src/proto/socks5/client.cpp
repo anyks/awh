@@ -38,7 +38,7 @@
 	/**
 	 * Подключаем единую точку подключения системных заголовков MS Windows
 	 */
-	#include <sys/macro/win32.hpp>
+	#include "../../../include/sys/macro/win32.hpp"
 /**
  * Для всех остальных операционных систем
  */
@@ -52,12 +52,12 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <sys/log.hpp>
+#include "../../../include/sys/log.hpp"
 
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <proto/socks5/client.hpp>
+#include "../../../include/proto/socks5/client.hpp"
 
 /**
  * Используем стандартное пространство имён

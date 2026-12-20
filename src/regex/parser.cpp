@@ -29,14 +29,14 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <encoding/ascii.hpp>
-#include <encoding/unicode/unicode.hpp>
+#include "../../include/encoding/ascii.hpp"
+#include "../../include/encoding/unicode/unicode.hpp"
 
 /**
  * Подключаем заголовочные файлы модуля
  */
-#include <regex/probe.hpp>
-#include <regex/parser.hpp>
+#include "../../include/regex/probe.hpp"
+#include "../../include/regex/parser.hpp"
 
 /**
  * Подключаем внутренние помощники модуля

@@ -32,7 +32,7 @@
 	 *       имя u_char, какое системный _bsd_types.h объявляет типом через typedef
 	 *
 	 */
-	#include <sys/macro/win32.hpp>
+	#include "../../include/sys/macro/win32.hpp"
 #endif
 
 /**
@@ -77,7 +77,7 @@
 	/**
 	 * Подключаем заголовочный файл проекта по обходу каталогов
 	 */
-	#include <sys/dirent.hpp>
+	#include "../../include/sys/dirent.hpp"
 #endif
 
 /**
@@ -121,14 +121,14 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fs.hpp>
-#include <sys/os.hpp>
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
-#include <sys/locker.hpp>
-#include <sys/chrono.hpp>
-#include <sys/screen.hpp>
-#include <sys/macro/lib.hpp>
+#include "../../include/sys/fs.hpp"
+#include "../../include/sys/os.hpp"
+#include "../../include/sys/fmk.hpp"
+#include "../../include/sys/log.hpp"
+#include "../../include/sys/locker.hpp"
+#include "../../include/sys/chrono.hpp"
+#include "../../include/sys/screen.hpp"
+#include "../../include/sys/macro/lib.hpp"
 
 /**
  * Используем стандартное пространство имён

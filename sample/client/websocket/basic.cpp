@@ -35,21 +35,21 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
-#include <args/args.hpp>
-#include <unit/notifier.hpp>
-#include <client/websocket.hpp>
-#include <server/websocket.hpp>
-#include <proto/quic/params.hpp>
-#include <cryptography/tls/coder.hpp>
+#include "../../../include/sys/fmk.hpp"
+#include "../../../include/sys/log.hpp"
+#include "../../../include/args/args.hpp"
+#include "../../../include/unit/notifier.hpp"
+#include "../../../include/client/websocket.hpp"
+#include "../../../include/server/websocket.hpp"
+#include "../../../include/proto/quic/params.hpp"
+#include "../../../include/cryptography/tls/coder.hpp"
 #include "../../../tests/proto/http/proxy/port.hpp"
 
 /**
  * Подавляем системный макрос OPTIONAL заголовков MS Windows, занявший имя члена
  * перечисления Schema::value_t: обращение к нему в этом файле называет это имя
  */
-#include <sys/macro/suppress.hpp>
+#include "../../../include/sys/macro/suppress.hpp"
 
 /**
  * Используем пространство имён AWH
@@ -512,4 +512,4 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 /**
  * Возвращаем системный макрос OPTIONAL потребителю библиотеки
  */
-#include <sys/macro/restore.hpp>
+#include "../../../include/sys/macro/restore.hpp"

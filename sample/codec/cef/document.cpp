@@ -28,8 +28,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fmk.hpp>
-#include <codec/cef/document.hpp>
+#include "../../../include/sys/fmk.hpp"
+#include "../../../include/codec/cef/document.hpp"
 
 /**
  * Используем пространство имён AWH

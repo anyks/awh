@@ -41,8 +41,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <regex/regex.hpp>
-#include <regex/storage.hpp>
+#include "../../include/regex/regex.hpp"
+#include "../../include/regex/storage.hpp"
 
 /**
  * Стандартные заголовочные файлы

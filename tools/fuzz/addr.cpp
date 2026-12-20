@@ -41,9 +41,9 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <net/addr.hpp>
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
+#include "../../include/net/addr.hpp"
+#include "../../include/sys/log.hpp"
+#include "../../include/sys/fmk.hpp"
 
 
 /**

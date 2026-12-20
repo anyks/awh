@@ -19,7 +19,7 @@
  *
  */
 #include "log.hpp"
-#include <sys/log.hpp>
+#include "../../../include/sys/log.hpp"
 
 /**
  * Подключаем заголовочный файлы проекта

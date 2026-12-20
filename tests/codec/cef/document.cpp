@@ -33,8 +33,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <codec/cef/cef.hpp>
-#include <sys/fs.hpp>
+#include "../../../include/codec/cef/cef.hpp"
+#include "../../../include/sys/fs.hpp"
 
 /**
  * Подключаем заголовочные файлы тестового окружения
@@ -44,8 +44,8 @@
 /**
  * Подавляем системные макросы, занявшие имена членов перечислений AWH
  */
-#include <sys/macro/suppress.hpp>
-#include <sys/log.hpp>
+#include "../../../include/sys/macro/suppress.hpp"
+#include "../../../include/sys/log.hpp"
 
 /**
  * @brief Пространство имён проверок этого файла
@@ -833,7 +833,7 @@ TEST(CodecCefDocument, PathEdges) {
 /**
  * Возвращаем имена, системными макросами занятые
  */
-#include <sys/macro/restore.hpp>
+#include "../../../include/sys/macro/restore.hpp"
 
 /**
  * @brief Проверка обращения значений в виды, словарём заданные

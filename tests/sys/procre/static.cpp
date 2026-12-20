@@ -28,8 +28,8 @@
  * Подключаем заголовочный файл
  */
 #include "procre.hpp"
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
+#include "../../../include/sys/fmk.hpp"
+#include "../../../include/sys/log.hpp"
 
 /**
  * Для операционных систем Linux, FreeBSD, NetBSD, OpenBSD, DragonFly, macOS и Solaris

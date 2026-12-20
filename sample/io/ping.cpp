@@ -32,11 +32,11 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <net/engine.hpp>
-#include <net/addr.hpp>
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
-#include <sys/chrono.hpp>
+#include "../../include/net/engine.hpp"
+#include "../../include/net/addr.hpp"
+#include "../../include/sys/log.hpp"
+#include "../../include/sys/fmk.hpp"
+#include "../../include/sys/chrono.hpp"
 
 /**
  * Используем пространство имён AWH

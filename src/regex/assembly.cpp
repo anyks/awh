@@ -31,12 +31,12 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <sys/log.hpp>
+#include "../../include/sys/log.hpp"
 
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <regex/assembly.hpp>
+#include "../../include/regex/assembly.hpp"
 
 /**
  * Если сборка выполняется для операционной системы Windows
@@ -45,7 +45,7 @@
 	/**
 	 * Подключаем единую точку подключения системных заголовков MS Windows
 	 */
-	#include <sys/macro/win32.hpp>
+	#include "../../include/sys/macro/win32.hpp"
 /**
  * Если сборка выполняется для операционной системы семейства UNIX
  */

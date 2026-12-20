@@ -27,18 +27,18 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <sys/log.hpp>
+#include "../../../include/sys/log.hpp"
 
 /**
  * Подключаем заголовочный файл кадра контейнера: свёртка листа снимает учётный
  * разряд мусора с признаков кадра, и знать о них дереву приходится
  */
-#include <codec/abc/chunk.hpp>
+#include "../../../include/codec/abc/chunk.hpp"
 
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <codec/abc/signature.hpp>
+#include "../../../include/codec/abc/signature.hpp"
 
 /**
  * Используем стандартное пространство имён

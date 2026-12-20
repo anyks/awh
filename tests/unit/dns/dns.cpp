@@ -38,7 +38,7 @@
  *
  */
 #if defined(_WIN32) || defined(_WIN64)
-	#include <sys/macro/win32.hpp>
+	#include "../../../include/sys/macro/win32.hpp"
 /**
  * Для операционных систем Linux, FreeBSD, NetBSD, OpenBSD, macOS и Solaris
  */
@@ -55,7 +55,7 @@
  * Подключаем восполнение средств POSIX, отсутствующих у MS Windows
  */
 #include "../../posix.hpp"
-#include <sys/fmk.hpp>
+#include "../../../include/sys/fmk.hpp"
 
 
 /**

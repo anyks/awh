@@ -27,18 +27,18 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
+#include "../../include/sys/fmk.hpp"
+#include "../../include/sys/log.hpp"
 
 /**
  * Подключаем заголовочный файл счёта знаков кодировки UTF-8
  */
-#include <encoding/unicode/utf8.hpp>
+#include "../../include/encoding/unicode/utf8.hpp"
 
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <args/schema.hpp>
+#include "../../include/args/schema.hpp"
 
 /**
  * Используем стандартное пространство имён

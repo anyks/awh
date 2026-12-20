@@ -29,8 +29,8 @@
  * Подключаем заголовочные файлы проекта
  */
 #include <gtest/gtest.h>
-#include <codec/csv/csv.hpp>
-#include <sys/log.hpp>
+#include "../../../include/codec/csv/csv.hpp"
+#include "../../../include/sys/log.hpp"
 
 /**
  * Подключаем внутренние помощники модуля

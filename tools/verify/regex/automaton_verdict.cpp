@@ -4,13 +4,13 @@
 #include <string>
 #include <vector>
 #include <map>
-#include <regex/dfa.hpp>
-#include <regex/pike.hpp>
-#include <regex/parser.hpp>
-#include <regex/compiler.hpp>
+#include "../../../include/regex/dfa.hpp"
+#include "../../../include/regex/pike.hpp"
+#include "../../../include/regex/parser.hpp"
+#include "../../../include/regex/compiler.hpp"
 #define PCRE2_CODE_UNIT_WIDTH 8
 #include <pcre2.h>
-#include <sys/fmk.hpp>
+#include "../../../include/sys/fmk.hpp"
 using namespace std;
 using namespace awh;
 static bool reference(const string & p, const string & t){

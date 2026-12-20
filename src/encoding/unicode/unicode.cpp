@@ -28,8 +28,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <encoding/unicode/unicode.hpp>
-#include <encoding/ascii.hpp>
+#include "../../../include/encoding/unicode/unicode.hpp"
+#include "../../../include/encoding/ascii.hpp"
 
 /**
  * Используем стандартное пространство имён

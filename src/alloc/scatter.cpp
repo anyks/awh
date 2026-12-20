@@ -26,7 +26,7 @@
 /**
  * Подключаем заголовочный файл
  */
-#include <alloc/scatter.hpp>
+#include "../../include/alloc/scatter.hpp"
 
 /**
  * Используем стандартное пространство имён

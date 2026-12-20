@@ -34,18 +34,18 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
+#include "../../include/sys/fmk.hpp"
+#include "../../include/sys/log.hpp"
 
 /**
  * Подключаем заголовочные файлы модуля
  */
-#include <codec/bridge.hpp>
+#include "../../include/codec/bridge.hpp"
 
 /**
  * Подключаем заголовочный файл разбора записи числа
  */
-#include <num/lexical/lexical.hpp>
+#include "../../include/num/lexical/lexical.hpp"
 
 /**
  * Подключаем заголовочный файл проверки имён разметки
@@ -54,7 +54,7 @@
  *       нужна мосту: имя поля отображения разметке годно не всякое
  *
  */
-#include <codec/xml/encoding.hpp>
+#include "../../include/codec/xml/encoding.hpp"
 
 /**
  * Используем стандартное пространство имён

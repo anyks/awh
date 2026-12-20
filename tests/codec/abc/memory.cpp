@@ -50,9 +50,9 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <codec/abc/chunk.hpp>
-#include <codec/abc/encoding.hpp>
-#include <sys/fmk.hpp>
+#include "../../../include/codec/abc/chunk.hpp"
+#include "../../../include/codec/abc/encoding.hpp"
+#include "../../../include/sys/fmk.hpp"
 
 /**
  * Используем стандартное пространство имён и пространство имён проекта

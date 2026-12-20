@@ -27,14 +27,14 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/log.hpp>
-#include <encoding/ascii.hpp>
-#include <encoding/unicode/utf8.hpp>
+#include "../../../include/sys/log.hpp"
+#include "../../../include/encoding/ascii.hpp"
+#include "../../../include/encoding/unicode/utf8.hpp"
 
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <codec/xml/encoding.hpp>
+#include "../../../include/codec/xml/encoding.hpp"
 
 /**
  * Используем стандартное пространство имён

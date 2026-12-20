@@ -21,14 +21,14 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <codec/toml/document.hpp>
+#include "../../../include/codec/toml/document.hpp"
 
 /**
  * Подключаем общее окружение эталонных стендов
  */
 #include "common.hpp"
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
+#include "../../../include/sys/log.hpp"
+#include "../../../include/sys/fmk.hpp"
 
 /**
  * @brief Пространство имён проверок этого файла

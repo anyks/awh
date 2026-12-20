@@ -71,15 +71,15 @@
 #else
 	#include <io.h>
 	#include <fcntl.h>
-	#include <sys/macro/win32.hpp>
+	#include "../../include/sys/macro/win32.hpp"
 #endif
 
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <net/eth/eth.hpp>
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
+#include "../../include/net/eth/eth.hpp"
+#include "../../include/sys/log.hpp"
+#include "../../include/sys/fmk.hpp"
 
 /**
  * Подключаем пространство имён

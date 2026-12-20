@@ -39,7 +39,7 @@
 	/**
 	 * Подключаем единую точку подключения системных заголовков MS Windows
 	 */
-	#include <sys/macro/win32.hpp>
+	#include "../../../include/sys/macro/win32.hpp"
 /**
  * Для всех остальных операционных систем
  */
@@ -86,9 +86,9 @@
  *       нужны самим заголовкам MS Windows, и снимать их прежде подключения нельзя
  *
  */
-#include <sys/macro/suppress.hpp>
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
+#include "../../../include/sys/macro/suppress.hpp"
+#include "../../../include/sys/fmk.hpp"
+#include "../../../include/sys/log.hpp"
 
 /**
  * @brief Параметры теста выполнения пингования
@@ -2417,4 +2417,4 @@ INSTANTIATE_TEST_SUITE_P(TestParameters, IoIPCTestParameterizedFixture,
  * Возвращаем системные макросы потребителю библиотеки:
  * имена, подавленные в начале файла, снова принадлежат ему
  */
-#include <sys/macro/restore.hpp>
+#include "../../../include/sys/macro/restore.hpp"

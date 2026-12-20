@@ -28,10 +28,10 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fs.hpp>
-#include <sys/log.hpp>
-#include <encoding/ascii.hpp>
-#include <encoding/unicode/utf8.hpp>
+#include "../../../include/sys/fs.hpp"
+#include "../../../include/sys/log.hpp"
+#include "../../../include/encoding/ascii.hpp"
+#include "../../../include/encoding/unicode/utf8.hpp"
 
 /**
  * Подключаем общее приведение и разбор чисел кодеков
@@ -40,7 +40,7 @@
  *       КИДАЕТ, метод же объявлен `noexcept` - приложение сносило целиком
  *
  */
-#include <codec/numeric.hpp>
+#include "../../../include/codec/numeric.hpp"
 
 /**
  * Подключаем заголовочные файлы модуля
@@ -56,15 +56,15 @@
  *          числом, и сборка развалилась бы вдали от места
  *
  */
-#include <codec/ini/value.hpp>
-#include <codec/ini/document.hpp>
+#include "../../../include/codec/ini/value.hpp"
+#include "../../../include/codec/ini/document.hpp"
 
 /**
  * Подавляем системные макросы, занявшие имена членов перечислений ниже:
  * DELETE и ERROR у MS Windows, CS и PRIVATE у Sun Solaris, CS5 у termios.
  * Имена снимаются лишь на время объявлений - возврат в конце файла
  */
-#include <sys/macro/suppress.hpp>
+#include "../../../include/sys/macro/suppress.hpp"
 
 /**
  * Подключаем внутренние тела указателей разделов и свойств
@@ -4127,4 +4127,4 @@ awh::codec::ini::Document::Section::Section() noexcept : declared(false) {}
  * Возвращаем системные макросы потребителю библиотеки:
  * имена, подавленные в начале файла, снова принадлежат ему
  */
-#include <sys/macro/restore.hpp>
+#include "../../../include/sys/macro/restore.hpp"

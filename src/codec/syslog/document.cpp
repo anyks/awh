@@ -32,22 +32,22 @@
  *       ведётся через `sys/fs`, прямые ходы к потокам и `stat` отсюда сняты
  *
  */
-#include <sys/fs.hpp>
+#include "../../../include/sys/fs.hpp"
 
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <sys/log.hpp>
+#include "../../../include/sys/log.hpp"
 
 /**
  * Подключаем заголовочные файлы модуля
  */
-#include <codec/syslog/document.hpp>
+#include "../../../include/codec/syslog/document.hpp"
 
 /**
  * Подавляем системные макросы, занявшие имена членов перечислений ниже
  */
-#include <sys/macro/suppress.hpp>
+#include "../../../include/sys/macro/suppress.hpp"
 
 /**
  * Используем стандартное пространство имён
@@ -1692,4 +1692,4 @@ _root(kind_t::MAP), _error(error_t::NONE) {
 /**
  * Возвращаем имена, системными макросами занятые
  */
-#include <sys/macro/restore.hpp>
+#include "../../../include/sys/macro/restore.hpp"

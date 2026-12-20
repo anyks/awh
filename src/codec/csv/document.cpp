@@ -28,14 +28,14 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fs.hpp>
-#include <sys/log.hpp>
+#include "../../../include/sys/fs.hpp"
+#include "../../../include/sys/log.hpp"
 
 /**
  * Подключаем заголовочные файлы модуля
  */
-#include <codec/numeric.hpp>
-#include <codec/csv/document.hpp>
+#include "../../../include/codec/numeric.hpp"
+#include "../../../include/codec/csv/document.hpp"
 
 /**
  * Подключаем внутренние помощники модуля

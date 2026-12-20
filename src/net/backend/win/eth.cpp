@@ -43,13 +43,13 @@
 /**
  * Подключаем единую точку подключения системных заголовков MS Windows
  */
-#include <sys/macro/win32.hpp>
+#include "../../../../include/sys/macro/win32.hpp"
 
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/log.hpp>
-#include <net/eth/eth.hpp>
+#include "../../../../include/sys/log.hpp"
+#include "../../../../include/net/eth/eth.hpp"
 #include "../../internal/eth.inc"
 
 /**

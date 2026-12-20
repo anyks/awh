@@ -54,7 +54,7 @@
  *       распорядителя машины и без заголовка не собиралась вовсе. Тот же недосмотр
  *       был прежде найден у `win/tunnel.cpp`
  */
-#include <sys/macro/lib.hpp>
+#include "../../../include/sys/macro/lib.hpp"
 
 
 /**
@@ -78,7 +78,7 @@
 	/**
 	 * Подключаем единую точку подключения системных заголовков MS Windows
 	 */
-	#include <sys/macro/win32.hpp>
+	#include "../../../include/sys/macro/win32.hpp"
 /**
  * Для всех остальных операционных систем
  */
@@ -98,13 +98,13 @@
  *       MS Windows заводят макросами имена, какие движок называет своими членами
  *
  */
-#include <sys/macro/suppress.hpp>
+#include "../../../include/sys/macro/suppress.hpp"
 
 /**
  * Подключаем модуль волокон
  */
-#include <sys/fiber.hpp>
-#include <sys/log.hpp>
+#include "../../../include/sys/fiber.hpp"
+#include "../../../include/sys/log.hpp"
 
 /**
  * @brief Адреса концов испытуемого туннеля
@@ -3332,4 +3332,4 @@ TEST_F(IoFixture, IoTunnelCommitFromCallbackTest){
  * Возвращаем системные макросы потребителю библиотеки:
  * имена, подавленные в начале файла, снова принадлежат ему
  */
-#include <sys/macro/restore.hpp>
+#include "../../../include/sys/macro/restore.hpp"

@@ -21,12 +21,12 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <sys/log.hpp>
+#include "../../../include/sys/log.hpp"
 
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <codec/abc/storage.hpp>
+#include "../../../include/codec/abc/storage.hpp"
 
 /**
  * @note Заголовков системы здесь нет намеренно: после перехода на модуль файловой системы

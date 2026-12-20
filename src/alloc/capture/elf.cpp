@@ -37,7 +37,7 @@
 /**
  * Подключаем заголовочный файл
  */
-#include <alloc/elf.hpp>
+#include "../../../include/alloc/elf.hpp"
 
 /**
  * Если операционной системой не является MS Windows и не macOS

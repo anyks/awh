@@ -29,7 +29,7 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <sys/log.hpp>
+#include "../../../include/sys/log.hpp"
 
 /**
  * Подключаем общее приведение чисел кодеков
@@ -38,12 +38,12 @@
  *       здесь прежде стоявшая, снята - две тождественные копии расходятся молча
  *
  */
-#include <codec/numeric.hpp>
+#include "../../../include/codec/numeric.hpp"
 
 /**
  * Подключаем заголовочные файлы модуля
  */
-#include <codec/toml/value.hpp>
+#include "../../../include/codec/toml/value.hpp"
 
 /**
  * Используем стандартное пространство имён

@@ -29,7 +29,7 @@
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <cryptography/fingerprint.hpp>
+#include "../../include/cryptography/fingerprint.hpp"
 
 /**
  * Подключаем внутренний заголовочный файл модуля

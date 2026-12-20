@@ -27,12 +27,12 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <sys/log.hpp>
+#include "../../../include/sys/log.hpp"
 
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <codec/abc/container.hpp>
+#include "../../../include/codec/abc/container.hpp"
 
 /**
  * Используем стандартное пространство имён

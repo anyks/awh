@@ -30,9 +30,9 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fmk.hpp>
+#include "../../include/sys/fmk.hpp"
 #include <sign/ed25519.hpp>
-#include <cryptography/honey.hpp>
+#include "../../include/cryptography/honey.hpp"
 
 /**
  * Используем пространство имён AWH

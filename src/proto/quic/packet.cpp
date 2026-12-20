@@ -28,8 +28,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <proto/quic/packet.hpp>
-#include <proto/quic/varint.hpp>
+#include "../../../include/proto/quic/packet.hpp"
+#include "../../../include/proto/quic/varint.hpp"
 
 /**
  * Используем стандартное пространство имён

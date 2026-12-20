@@ -22,8 +22,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/log.hpp>
-#include <unit/notifier.hpp>
+#include "../../include/sys/log.hpp"
+#include "../../include/unit/notifier.hpp"
 
 /**
  * Используем стандартное пространство имён

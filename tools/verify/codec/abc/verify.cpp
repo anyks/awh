@@ -31,14 +31,14 @@
  * @copyright Copyright © 2026
  *
  */
-#include <codec/abc/encoding.hpp>
+#include "../../../../include/codec/abc/encoding.hpp"
 
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
 #include <string>
 #include <vector>
-#include <sys/fmk.hpp>
+#include "../../../../include/sys/fmk.hpp"
 
 /**
  * Устанавливаем пространство имён

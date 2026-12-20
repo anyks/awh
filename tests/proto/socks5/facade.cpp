@@ -89,7 +89,7 @@
 #include "../../../include/server/socks5.hpp"
 #include "../../../include/server/server.hpp"
 #include "../../../include/unit/dns.hpp"
-#include <sys/log.hpp>
+#include "../../../include/sys/log.hpp"
 
 /**
  * Используем пространство имён AWH

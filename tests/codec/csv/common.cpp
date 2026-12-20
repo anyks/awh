@@ -29,8 +29,8 @@
  * Подключаем заголовочные файлы проекта
  */
 #include <gtest/gtest.h>
-#include <codec/csv/csv.hpp>
-#include <codec/xml/xml.hpp>
+#include "../../../include/codec/csv/csv.hpp"
+#include "../../../include/codec/xml/xml.hpp"
 
 /**
  * Подключаем заголовочные файлы помощников проверок

@@ -37,7 +37,7 @@
 	 *          системы, а не на место, где порядок нарушен
 	 *
 	 */
-	#include <sys/macro/win32.hpp>
+	#include "../../include/sys/macro/win32.hpp"
 
 	/**
 	 * Системные заголовочные файлы
@@ -167,11 +167,11 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fs.hpp>
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
-#include <sys/dirent.hpp>
-#include <sys/signals.hpp>
+#include "../../include/sys/fs.hpp"
+#include "../../include/sys/fmk.hpp"
+#include "../../include/sys/log.hpp"
+#include "../../include/sys/dirent.hpp"
+#include "../../include/sys/signals.hpp"
 
 /**
  * Используем стандартное пространство имён

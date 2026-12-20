@@ -32,7 +32,7 @@
  */
 #include "../../../include/cryptography/crypto.hpp"
 #include "../../../include/compressor/block.hpp"
-#include <sys/log.hpp>
+#include "../../../include/sys/log.hpp"
 
 /**
  * Используем стандартное пространство имён

@@ -32,14 +32,14 @@
 /**
  * Заголовочные файлы модуля и системы
  */
-#include <codec/yaml/yaml.hpp>
+#include "../../../../include/codec/yaml/yaml.hpp"
 #include <fstream>
 #include <sstream>
 #include <iostream>
 #include <string>
 #include <vector>
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
+#include "../../../../include/sys/log.hpp"
+#include "../../../../include/sys/fmk.hpp"
 
 /**
  * @brief Пространство имён проверок этого файла

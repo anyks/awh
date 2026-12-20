@@ -50,18 +50,18 @@
  *       такой замок остановил бы потомка намертво
  *
  */
-#include <sys/locker.hpp>
+#include "../../../../include/sys/locker.hpp"
 
 /**
  * Подключаем единую точку подключения системных заголовков MS Windows
  */
-#include <sys/macro/win32.hpp>
+#include "../../../../include/sys/macro/win32.hpp"
 
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <net/eth/eth.hpp>
-#include <net/backend/win/qos.hpp>
+#include "../../../../include/net/eth/eth.hpp"
+#include "../../../../include/net/backend/win/qos.hpp"
 
 /**
  * @brief Средства перевода названия сетевого устройства в его номер
@@ -107,8 +107,8 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
+#include "../../../../include/sys/fmk.hpp"
+#include "../../../../include/sys/log.hpp"
 
 /**
  * Используем стандартное пространство имён

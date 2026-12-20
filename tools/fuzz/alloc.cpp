@@ -63,8 +63,8 @@
 #include <thread>
 #include <vector>
 #include <atomic>
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
+#include "../../include/sys/log.hpp"
+#include "../../include/sys/fmk.hpp"
 
 /**
  * Подключаем заголовочные файлы проекта

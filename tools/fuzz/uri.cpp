@@ -49,9 +49,9 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <net/uri.hpp>
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
+#include "../../include/net/uri.hpp"
+#include "../../include/sys/log.hpp"
+#include "../../include/sys/fmk.hpp"
 
 
 /**

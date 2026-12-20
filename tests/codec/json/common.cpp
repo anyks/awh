@@ -35,8 +35,8 @@
  * Подключаем заголовочные файлы проекта
  */
 #include <gtest/gtest.h>
-#include <codec/json/json.hpp>
-#include <sys/log.hpp>
+#include "../../../include/codec/json/json.hpp"
+#include "../../../include/sys/log.hpp"
 
 /**
  * Подключаем заголовочные файлы помощников проверок

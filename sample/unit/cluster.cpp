@@ -26,9 +26,9 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
-#include <unit/cluster.hpp>
+#include "../../include/sys/log.hpp"
+#include "../../include/sys/fmk.hpp"
+#include "../../include/unit/cluster.hpp"
 
 /**
  * Используем пространство имён AWH

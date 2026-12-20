@@ -22,12 +22,12 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <sys/log.hpp>
+#include "../../../include/sys/log.hpp"
 
 /**
  * Подключаем заголовочный файлы модуля
  */
-#include <codec/yaml/reader.hpp>
+#include "../../../include/codec/yaml/reader.hpp"
 
 /**
  * Используем стандартное пространство имён

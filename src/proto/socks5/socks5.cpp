@@ -27,7 +27,7 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <proto/socks5/socks5.hpp>
+#include "../../../include/proto/socks5/socks5.hpp"
 
 /**
  * Используем стандартное пространство имён

@@ -29,12 +29,12 @@
  *
  */
 
-#include <codec/yaml/yaml.hpp>
+#include "../../../../include/codec/yaml/yaml.hpp"
 
 #include <fstream>
 #include <sstream>
 #include <iostream>
-#include <sys/fmk.hpp>
+#include "../../../../include/sys/fmk.hpp"
 
 /**
  * Используем стандартное пространство имён

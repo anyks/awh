@@ -28,7 +28,7 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <sys/log.hpp>
+#include "../../../include/sys/log.hpp"
 
 /**
  * Подключаем заголовочный файл модуля разбора чисел
@@ -37,18 +37,18 @@
  *       намеренно, тогда как запись протокола локали не подвластна вовсе
  *
  */
-#include <num/lexical/lexical.hpp>
+#include "../../../include/num/lexical/lexical.hpp"
 
 /**
  * Подключаем заголовочные файлы модуля
  */
-#include <codec/cef/writer.hpp>
-#include <codec/cef/dictionary.hpp>
+#include "../../../include/codec/cef/writer.hpp"
+#include "../../../include/codec/cef/dictionary.hpp"
 
 /**
  * Подавляем системные макросы, занявшие имена членов перечислений ниже
  */
-#include <sys/macro/suppress.hpp>
+#include "../../../include/sys/macro/suppress.hpp"
 
 /**
  * Используем стандартное пространство имён
@@ -1069,4 +1069,4 @@ awh::codec::cef::Writer::Settings::Settings() noexcept :
 /**
  * Возвращаем имена, системными макросами занятые
  */
-#include <sys/macro/restore.hpp>
+#include "../../../include/sys/macro/restore.hpp"

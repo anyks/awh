@@ -28,8 +28,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fmk.hpp>
-#include <codec/abc/abc.hpp>
+#include "../../../include/sys/fmk.hpp"
+#include "../../../include/codec/abc/abc.hpp"
 
 /**
  * @brief Пространство имён образца

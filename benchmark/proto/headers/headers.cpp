@@ -22,7 +22,7 @@
  * Подключаем заголовочный файл бенчмарков
  */
 #include "headers.hpp"
-#include <sys/log.hpp>
+#include "../../../include/sys/log.hpp"
 
 /**
  * @brief Инкапсулируем образцы полей в пространство имён

@@ -49,7 +49,7 @@
 	/**
 	 * Подключаем заголовочный файл для получения названия процесса
 	 */
-	#include <sys/procre.hpp>
+	#include "../../include/sys/procre.hpp"
 /**
  * Для операционной системы MS Windows
  */
@@ -69,14 +69,14 @@
 	 *       ни обозначения видов исключений, ни типы PVOID и LONG
 	 *
 	 */
-	#include <sys/macro/win32.hpp>
+	#include "../../include/sys/macro/win32.hpp"
 #endif
 
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <sys/log.hpp>
-#include <sys/signals.hpp>
+#include "../../include/sys/log.hpp"
+#include "../../include/sys/signals.hpp"
 
 /**
  * Используем стандартное пространство имён

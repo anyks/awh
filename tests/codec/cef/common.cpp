@@ -28,7 +28,7 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <codec/cef/cef.hpp>
+#include "../../../include/codec/cef/cef.hpp"
 
 /**
  * Подключаем заголовочные файлы тестового окружения
@@ -48,7 +48,7 @@
 /**
  * Подавляем системные макросы, занявшие имена членов перечислений AWH
  */
-#include <sys/macro/suppress.hpp>
+#include "../../../include/sys/macro/suppress.hpp"
 
 /**
  * Используем стандартное пространство имён
@@ -175,4 +175,4 @@ TEST(CodecCefCommon, FieldOrder) {
 /**
  * Возвращаем имена, системными макросами занятые
  */
-#include <sys/macro/restore.hpp>
+#include "../../../include/sys/macro/restore.hpp"

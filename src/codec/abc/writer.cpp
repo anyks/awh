@@ -35,12 +35,12 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <sys/log.hpp>
+#include "../../../include/sys/log.hpp"
 
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <codec/abc/writer.hpp>
+#include "../../../include/codec/abc/writer.hpp"
 
 /**
  * Используем стандартное пространство имён

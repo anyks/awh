@@ -36,7 +36,7 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <regex/regex.hpp>
+#include "../../include/regex/regex.hpp"
 
 /**
  * Подключаем набор сценариев замеров

@@ -30,8 +30,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fmk.hpp>
-#include <proto/http/auth/auth.hpp>
+#include "../../../include/sys/fmk.hpp"
+#include "../../../include/proto/http/auth/auth.hpp"
 
 /**
  * Используем пространство имён AWH

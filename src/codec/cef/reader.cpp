@@ -23,17 +23,17 @@
 /**
  * Подключаем заголовочный файлй проекта
  */
-#include <sys/log.hpp>
+#include "../../../include/sys/log.hpp"
 
 /**
  * Подключаем заголовочный файлй модуля
  */
-#include <codec/cef/reader.hpp>
+#include "../../../include/codec/cef/reader.hpp"
 
 /**
  * Подавляем системные макросы, занявшие имена членов перечислений ниже
  */
-#include <sys/macro/suppress.hpp>
+#include "../../../include/sys/macro/suppress.hpp"
 
 /**
  * Используем стандартное пространство имён
@@ -1495,4 +1495,4 @@ awh::codec::cef::Reader::Settings::Settings() noexcept :
 /**
  * Возвращаем имена, системными макросами занятые
  */
-#include <sys/macro/restore.hpp>
+#include "../../../include/sys/macro/restore.hpp"

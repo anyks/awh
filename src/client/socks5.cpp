@@ -58,9 +58,9 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
-#include <client/socks5.hpp>
+#include "../../include/sys/fmk.hpp"
+#include "../../include/sys/log.hpp"
+#include "../../include/client/socks5.hpp"
 
 /**
  * Подключаем внутренний формат записи потока туннеля

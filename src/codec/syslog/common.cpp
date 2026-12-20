@@ -22,13 +22,13 @@
 /**
  * Подключаем заголовочные файлы модуля
  */
-#include <codec/syslog/common.hpp>
-#include <codec/syslog/dictionary.hpp>
+#include "../../../include/codec/syslog/common.hpp"
+#include "../../../include/codec/syslog/dictionary.hpp"
 
 /**
  * Подавляем системные макросы, занявшие имена членов перечислений ниже
  */
-#include <sys/macro/suppress.hpp>
+#include "../../../include/sys/macro/suppress.hpp"
 
 /**
  * Используем стандартное пространство имён

@@ -27,8 +27,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <proto/quic/frame.hpp>
-#include <proto/quic/varint.hpp>
+#include "../../../include/proto/quic/frame.hpp"
+#include "../../../include/proto/quic/varint.hpp"
 
 /**
  * Используем стандартное пространство имён

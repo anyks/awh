@@ -28,17 +28,17 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <sys/log.hpp>
+#include "../../../include/sys/log.hpp"
 
 /**
  * Подключаем заголовочный файл общего для кодеков приведения чисел
  */
-#include <codec/numeric.hpp>
+#include "../../../include/codec/numeric.hpp"
 
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <codec/abc/document.hpp>
+#include "../../../include/codec/abc/document.hpp"
 
 /**
  * Используем стандартное пространство имён

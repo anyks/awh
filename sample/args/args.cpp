@@ -32,9 +32,9 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
-#include <args/args.hpp>
+#include "../../include/sys/log.hpp"
+#include "../../include/sys/fmk.hpp"
+#include "../../include/args/args.hpp"
 
 /**
  * Используем стандартное пространство имён

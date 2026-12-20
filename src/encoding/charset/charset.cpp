@@ -23,8 +23,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <encoding/charset/charset.hpp>
-#include <encoding/ascii.hpp>
+#include "../../../include/encoding/charset/charset.hpp"
+#include "../../../include/encoding/ascii.hpp"
 
 /**
  * Используем стандартное пространство имён

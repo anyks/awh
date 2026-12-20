@@ -41,7 +41,7 @@
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <regex/grok/table.hpp>
+#include "../../../include/regex/grok/table.hpp"
 
 /**
  * @brief Встроенный набор шаблонов

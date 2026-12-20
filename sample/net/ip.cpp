@@ -22,8 +22,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fmk.hpp>
-#include <net/addr.hpp>
+#include "../../include/sys/fmk.hpp"
+#include "../../include/net/addr.hpp"
 
 /**
  * Используем пространство имён AWH

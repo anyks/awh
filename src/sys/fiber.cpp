@@ -66,8 +66,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/log.hpp>
-#include <sys/fiber.hpp>
+#include "../../include/sys/log.hpp"
+#include "../../include/sys/fiber.hpp"
 
 /**
  * Используем стандартное пространство имён
@@ -130,7 +130,7 @@ using namespace std;
 	 *          и порядок winsock2.h → windows.h за нас
 	 *
 	 */
-	#include <sys/macro/win32.hpp>
+	#include "../../include/sys/macro/win32.hpp"
 /**
  * Если операционной системой является OpenBSD
  */

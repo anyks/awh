@@ -22,13 +22,13 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/log.hpp>
-#include <encoding/ascii.hpp>
+#include "../../../include/sys/log.hpp"
+#include "../../../include/encoding/ascii.hpp"
 
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <codec/csv/reader.hpp>
+#include "../../../include/codec/csv/reader.hpp"
 
 /**
  * Используем стандартное пространство имён

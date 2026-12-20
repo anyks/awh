@@ -40,7 +40,7 @@
  */
 #include "../../main.hpp"
 #include "../../../include/unit/cluster.hpp"
-#include <sys/log.hpp>
+#include "../../../include/sys/log.hpp"
 
 /**
  * Используем пространство имён AWH

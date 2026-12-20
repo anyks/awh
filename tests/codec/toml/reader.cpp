@@ -35,8 +35,8 @@
  * Подключаем заголовочные файлы проекта
  */
 #include <gtest/gtest.h>
-#include <codec/toml/toml.hpp>
-#include <sys/log.hpp>
+#include "../../../include/codec/toml/toml.hpp"
+#include "../../../include/sys/log.hpp"
 
 /**
  * @brief Пространство имён проверок этого файла

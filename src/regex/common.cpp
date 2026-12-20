@@ -22,7 +22,7 @@
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <regex/common.hpp>
+#include "../../include/regex/common.hpp"
 
 /**
  * Используем стандартное пространство имён

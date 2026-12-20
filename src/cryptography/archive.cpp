@@ -32,8 +32,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fs.hpp>
-#include <sys/log.hpp>
+#include "../../include/sys/fs.hpp"
+#include "../../include/sys/log.hpp"
 
 /**
  * Подключаем внутренний заголовочный файл модуля

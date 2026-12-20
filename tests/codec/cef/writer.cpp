@@ -31,8 +31,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <codec/cef/cef.hpp>
-#include <num/lexical/lexical.hpp>
+#include "../../../include/codec/cef/cef.hpp"
+#include "../../../include/num/lexical/lexical.hpp"
 
 /**
  * Подключаем заголовочные файлы тестового окружения
@@ -42,8 +42,8 @@
 /**
  * Подавляем системные макросы, занявшие имена членов перечислений AWH
  */
-#include <sys/macro/suppress.hpp>
-#include <sys/log.hpp>
+#include "../../../include/sys/macro/suppress.hpp"
+#include "../../../include/sys/log.hpp"
 
 /**
  * @brief Пространство имён проверок этого файла
@@ -304,7 +304,7 @@ TEST(CodecCefWriter, Failures) {
 /**
  * Возвращаем имена, системными макросами занятые
  */
-#include <sys/macro/restore.hpp>
+#include "../../../include/sys/macro/restore.hpp"
 
 /**
  * @brief Проверка глухоты записи чисел к локали

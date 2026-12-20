@@ -46,12 +46,12 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <regex/grok/table.hpp>
-#include <regex/regex.hpp>
-#include <regex/storage.hpp>
-#include <compressor/block.hpp>
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
+#include "../../include/regex/grok/table.hpp"
+#include "../../include/regex/regex.hpp"
+#include "../../include/regex/storage.hpp"
+#include "../../include/compressor/block.hpp"
+#include "../../include/sys/log.hpp"
+#include "../../include/sys/fmk.hpp"
 
 /**
  * @brief Пространство имён проверок этого файла

@@ -23,14 +23,14 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/log.hpp>
-#include <encoding/unicode/utf8.hpp>
+#include "../../include/sys/log.hpp"
+#include "../../include/encoding/unicode/utf8.hpp"
 
 /**
  * Подключаем заголовочные файлы модуля
  */
-#include <regex/text.hpp>
-#include <regex/regex.hpp>
+#include "../../include/regex/text.hpp"
+#include "../../include/regex/regex.hpp"
 
 /**
  * Подключаем внутренние помощники модуля

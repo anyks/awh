@@ -33,8 +33,8 @@
  * Подключаем заголовочные файлы проекта
  */
 #include <gtest/gtest.h>
-#include <codec/abc/encoding.hpp>
-#include <sys/log.hpp>
+#include "../../../include/codec/abc/encoding.hpp"
+#include "../../../include/sys/log.hpp"
 
 /**
  * Используем стандартное пространство имён

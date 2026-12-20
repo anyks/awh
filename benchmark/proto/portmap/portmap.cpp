@@ -32,11 +32,11 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <proto/portmap/pcp.hpp>
-#include <proto/portmap/natpmp.hpp>
-#include <proto/portmap/ssdp.hpp>
-#include <proto/portmap/soap.hpp>
-#include <proto/portmap/device.hpp>
+#include "../../../include/proto/portmap/pcp.hpp"
+#include "../../../include/proto/portmap/natpmp.hpp"
+#include "../../../include/proto/portmap/ssdp.hpp"
+#include "../../../include/proto/portmap/soap.hpp"
+#include "../../../include/proto/portmap/device.hpp"
 
 /**
  * Подключаем заголовочный файл набора бенчмарков

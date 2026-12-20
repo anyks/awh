@@ -35,10 +35,10 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/macro/lib.hpp>
-#include <alloc/alloc.hpp>
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
+#include "../../include/sys/macro/lib.hpp"
+#include "../../include/alloc/alloc.hpp"
+#include "../../include/sys/log.hpp"
+#include "../../include/sys/fmk.hpp"
 
 /**
  * Разбор искажённых имён

@@ -29,8 +29,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <regex/regex.hpp>
-#include <regex/probe.hpp>
+#include "../../include/regex/regex.hpp"
+#include "../../include/regex/probe.hpp"
 
 /**
  * Стандартные заголовочные файлы

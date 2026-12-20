@@ -30,7 +30,7 @@
  * Подключаем заголовочные файлы проекта
  */
 #include "../../main.hpp"
-#include <cryptography/fingerprint.hpp>
+#include "../../../include/cryptography/fingerprint.hpp"
 #include "../../../src/cryptography/internal/fingerprint.hpp"
 
 /**

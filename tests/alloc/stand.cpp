@@ -27,8 +27,8 @@
  * Подключаем заголовочный файл главного модуля тестов
  */
 #include "../main.hpp"
-#include <sys/log.hpp>
-#include <alloc/alloc.hpp>
+#include "../../include/sys/log.hpp"
+#include "../../include/alloc/alloc.hpp"
 
 /**
  * @brief Метод печати сообщения журнала

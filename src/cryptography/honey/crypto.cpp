@@ -34,13 +34,13 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/log.hpp>
+#include "../../../include/sys/log.hpp"
 #include <sys/wipe.hpp>
 #include <cipher/chacha.hpp>
 #include <digest/argon2.hpp>
 #include <digest/hkdf.hpp>
 #include <entropy/entropy.hpp>
-#include <cryptography/vault.hpp>
+#include "../../../include/cryptography/vault.hpp"
 
 /**
  * Подключаем внутренний заголовочный файл модуля

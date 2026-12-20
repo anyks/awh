@@ -18,7 +18,7 @@
  * @copyright Copyright © 2026
  *
  */
-#include <codec/syslog/syslog.hpp>
+#include "../../include/codec/syslog/syslog.hpp"
 
 /**
  * Стандартные заголовочные файлы
@@ -30,8 +30,8 @@
 #include <cstring>
 #include <cstdlib>
 #include <cstdint>
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
+#include "../../include/sys/log.hpp"
+#include "../../include/sys/fmk.hpp"
 
 /**
  * Подключаем заголовочный файл проекта

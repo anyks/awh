@@ -35,7 +35,7 @@
  * Подключаем заголовочные файлы модуля
  */
 #include "toml.hpp"
-#include <sys/log.hpp>
+#include "../../../include/sys/log.hpp"
 
 /**
  * @brief Пространство имён проверок этого файла

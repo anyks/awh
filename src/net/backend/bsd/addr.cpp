@@ -95,11 +95,11 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
-#include <sys/locker.hpp>
-#include <net/eth/addr.hpp>
-#include <net/eth/gateway.hpp>
+#include "../../../../include/sys/fmk.hpp"
+#include "../../../../include/sys/log.hpp"
+#include "../../../../include/sys/locker.hpp"
+#include "../../../../include/net/eth/addr.hpp"
+#include "../../../../include/net/eth/gateway.hpp"
 
 /**
  * Используем стандартное пространство имён

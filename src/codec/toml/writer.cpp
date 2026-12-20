@@ -33,22 +33,22 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/log.hpp>
-#include <num/lexical/lexical.hpp>
-#include <encoding/ascii.hpp>
-#include <encoding/unicode/utf8.hpp>
+#include "../../../include/sys/log.hpp"
+#include "../../../include/num/lexical/lexical.hpp"
+#include "../../../include/encoding/ascii.hpp"
+#include "../../../include/encoding/unicode/utf8.hpp"
 
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <codec/toml/writer.hpp>
+#include "../../../include/codec/toml/writer.hpp"
 
 /**
  * Подавляем системные макросы, занявшие имена членов перечислений ниже:
  * DELETE и ERROR у MS Windows, CS и PRIVATE у Sun Solaris, CS5 у termios.
  * Имена снимаются лишь на время объявлений - возврат в конце файла
  */
-#include <sys/macro/suppress.hpp>
+#include "../../../include/sys/macro/suppress.hpp"
 
 /**
  * Используем стандартное пространство имён
@@ -3709,4 +3709,4 @@ awh::codec::toml::Writer::Level::Level(const context_t context, const bool multi
  * Возвращаем системные макросы потребителю библиотеки:
  * имена, подавленные в начале файла, снова принадлежат ему
  */
-#include <sys/macro/restore.hpp>
+#include "../../../include/sys/macro/restore.hpp"

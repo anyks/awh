@@ -28,10 +28,10 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <net/engine.hpp>
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
-#include <cryptography/tls/coder.hpp>
+#include "../../../include/net/engine.hpp"
+#include "../../../include/sys/log.hpp"
+#include "../../../include/sys/fmk.hpp"
+#include "../../../include/cryptography/tls/coder.hpp"
 
 /**
  * Используем пространство имён AWH

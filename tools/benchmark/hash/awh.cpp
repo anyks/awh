@@ -27,13 +27,13 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <cryptography/hash.hpp>
+#include "../../../include/cryptography/hash.hpp"
 
 /**
  * Подключаем общее окружение эталонных стендов
  */
 #include "common.hpp"
-#include <sys/fmk.hpp>
+#include "../../../include/sys/fmk.hpp"
 
 /**
  * Используем стандартное пространство имён

@@ -38,7 +38,7 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <cryptography/hash.hpp>
+#include "../../include/cryptography/hash.hpp"
 
 /**
  * Используем стандартное пространство имён

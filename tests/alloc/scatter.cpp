@@ -26,8 +26,8 @@
 /**
  * Подключаем наши модули
  */
-#include <alloc/scatter.hpp>
-#include <alloc/vessel.hpp>
+#include "../../include/alloc/scatter.hpp"
+#include "../../include/alloc/vessel.hpp"
 
 /**
  * Стандартные заголовочные файлы

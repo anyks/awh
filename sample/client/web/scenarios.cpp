@@ -45,16 +45,16 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
-#include <sys/locker.hpp>
-#include <client/web.hpp>
-#include <server/web.hpp>
-#include <unit/notifier.hpp>
-#include <compressor/block.hpp>
-#include <proto/quic/params.hpp>
-#include <num/lexical/lexical.hpp>
-#include <cryptography/tls/coder.hpp>
+#include "../../../include/sys/fmk.hpp"
+#include "../../../include/sys/log.hpp"
+#include "../../../include/sys/locker.hpp"
+#include "../../../include/client/web.hpp"
+#include "../../../include/server/web.hpp"
+#include "../../../include/unit/notifier.hpp"
+#include "../../../include/compressor/block.hpp"
+#include "../../../include/proto/quic/params.hpp"
+#include "../../../include/num/lexical/lexical.hpp"
+#include "../../../include/cryptography/tls/coder.hpp"
 #include "../../../tests/proto/http/proxy/port.hpp"
 
 /**

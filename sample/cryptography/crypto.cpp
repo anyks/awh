@@ -27,8 +27,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fmk.hpp>
-#include <cryptography/crypto.hpp>
+#include "../../include/sys/fmk.hpp"
+#include "../../include/cryptography/crypto.hpp"
 
 /**
  * Используем пространство имён AWH

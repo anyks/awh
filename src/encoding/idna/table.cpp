@@ -25,7 +25,7 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <encoding/idna/table.hpp>
+#include "../../../include/encoding/idna/table.hpp"
 
 /**
  * Используем стандартное пространство имён

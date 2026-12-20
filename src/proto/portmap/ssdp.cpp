@@ -22,10 +22,10 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
-#include <sys/macro/lib.hpp>
-#include <proto/portmap/ssdp.hpp>
+#include "../../../include/sys/fmk.hpp"
+#include "../../../include/sys/log.hpp"
+#include "../../../include/sys/macro/lib.hpp"
+#include "../../../include/proto/portmap/ssdp.hpp"
 
 /**
  * Используем стандартное пространство имён

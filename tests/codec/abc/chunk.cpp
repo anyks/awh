@@ -31,9 +31,9 @@
  * Подключаем заголовочные файлы проекта
  */
 #include <gtest/gtest.h>
-#include <codec/abc/abc.hpp>
-#include <cryptography/hash.hpp>
-#include <sys/log.hpp>
+#include "../../../include/codec/abc/abc.hpp"
+#include "../../../include/cryptography/hash.hpp"
+#include "../../../include/sys/log.hpp"
 
 
 /**

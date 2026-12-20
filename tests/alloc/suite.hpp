@@ -69,7 +69,7 @@ bool __awh_alloc_captured__() noexcept;
 /**
  * Подключаем наши модули
  */
-#include <alloc/alloc.hpp>
+#include "../../include/alloc/alloc.hpp"
 
 /**
  * @brief Класс фикстуры проверок распределителя памяти

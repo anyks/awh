@@ -28,13 +28,13 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/log.hpp>
-#include <encoding/unicode/utf8.hpp>
+#include "../../../include/sys/log.hpp"
+#include "../../../include/encoding/unicode/utf8.hpp"
 
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <codec/csv/encoding.hpp>
+#include "../../../include/codec/csv/encoding.hpp"
 
 /**
  * Подключаем внутренние помощники модуля

@@ -24,7 +24,7 @@
  * Подключаем заголовочный файл бенчмарков контейнера INI
  */
 #include "ini.hpp"
-#include <sys/log.hpp>
+#include "../../../include/sys/log.hpp"
 
 /**
  * @brief Пространство имён проверок этого файла

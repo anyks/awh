@@ -41,7 +41,7 @@
 	/**
 	 * Подключаем единую точку подключения системных заголовков MS Windows
 	 */
-	#include <sys/macro/win32.hpp>
+	#include "../../include/sys/macro/win32.hpp"
 /**
  * Для всех остальных операционных систем
  */
@@ -63,9 +63,9 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
-#include <unit/icmp.hpp>
+#include "../../include/sys/fmk.hpp"
+#include "../../include/sys/log.hpp"
+#include "../../include/unit/icmp.hpp"
 
 /**
  * Используем стандартное пространство имён

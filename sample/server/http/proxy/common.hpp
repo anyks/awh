@@ -24,9 +24,9 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
-#include <server/http/proxy.hpp>
+#include "../../../../include/sys/fmk.hpp"
+#include "../../../../include/sys/log.hpp"
+#include "../../../../include/server/http/proxy.hpp"
 
 /**
  * @brief Пространство имён примеров

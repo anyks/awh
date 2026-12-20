@@ -26,12 +26,12 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <sys/fmk.hpp>
+#include "../../../include/sys/fmk.hpp"
 
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <codec/abc/schedule.hpp>
+#include "../../../include/codec/abc/schedule.hpp"
 
 /**
  * Используем стандартное пространство имён

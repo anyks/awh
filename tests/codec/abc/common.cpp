@@ -34,13 +34,13 @@
  * Подключаем заголовочные файлы проекта
  */
 #include <gtest/gtest.h>
-#include <codec/abc/common.hpp>
-#include <codec/abc/header.hpp>
-#include <codec/abc/chunk.hpp>
-#include <codec/abc/encoding.hpp>
-#include <codec/abc/index.hpp>
-#include <codec/abc/signature.hpp>
-#include <sys/log.hpp>
+#include "../../../include/codec/abc/common.hpp"
+#include "../../../include/codec/abc/header.hpp"
+#include "../../../include/codec/abc/chunk.hpp"
+#include "../../../include/codec/abc/encoding.hpp"
+#include "../../../include/codec/abc/index.hpp"
+#include "../../../include/codec/abc/signature.hpp"
+#include "../../../include/sys/log.hpp"
 
 /**
  * Подключаем общий глушитель вывода журнала проверок кодеков

@@ -26,9 +26,9 @@
 /**
  * Подключаем заголовочный файлы проекта
  */
-#include <regex/regex.hpp>
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
+#include "../../../include/regex/regex.hpp"
+#include "../../../include/sys/log.hpp"
+#include "../../../include/sys/fmk.hpp"
 
 
 /**

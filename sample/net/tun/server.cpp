@@ -46,13 +46,13 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
-#include <sys/signals.hpp>
-#include <net/engine.hpp>
-#include <net/addr.hpp>
-#include <net/eth/eth.hpp>
-#include <net/eth/gateway.hpp>
+#include "../../../include/sys/log.hpp"
+#include "../../../include/sys/fmk.hpp"
+#include "../../../include/sys/signals.hpp"
+#include "../../../include/net/engine.hpp"
+#include "../../../include/net/addr.hpp"
+#include "../../../include/net/eth/eth.hpp"
+#include "../../../include/net/eth/gateway.hpp"
 
 /**
  * Используем пространство имён AWH

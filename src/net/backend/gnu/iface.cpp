@@ -64,10 +64,10 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
-#include <net/eth/iface.hpp>
-#include <net/backend/gnu/netlink.hpp>
+#include "../../../../include/sys/fmk.hpp"
+#include "../../../../include/sys/log.hpp"
+#include "../../../../include/net/eth/iface.hpp"
+#include "../../../../include/net/backend/gnu/netlink.hpp"
 
 /**
  * Используем стандартное пространство имён

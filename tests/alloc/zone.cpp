@@ -56,8 +56,8 @@
  * Имя зоны берём ОТТУДА, а не вписываем строкой: вписанное разошлось бы с кодом при
  * первой же правке, и проверка молча перестала бы находить нашу зону
  */
-#include <alloc/zone.hpp>
-#include <alloc/alloc.hpp>
+#include "../../include/alloc/zone.hpp"
+#include "../../include/alloc/alloc.hpp"
 
 /**
  * @brief Пространство имён вспомогательных средств

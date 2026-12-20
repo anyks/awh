@@ -37,12 +37,12 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/macro/lib.hpp>
-#include <alloc/alloc.hpp>
-#include <alloc/scatter.hpp>
-#include <alloc/vessel.hpp>
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
+#include "../../include/sys/macro/lib.hpp"
+#include "../../include/alloc/alloc.hpp"
+#include "../../include/alloc/scatter.hpp"
+#include "../../include/alloc/vessel.hpp"
+#include "../../include/sys/log.hpp"
+#include "../../include/sys/fmk.hpp"
 
 /**
  * Используем пространство имён AWH

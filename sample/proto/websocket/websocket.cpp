@@ -31,8 +31,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <proto/websocket/client.hpp>
-#include <proto/websocket/server.hpp>
+#include "../../../include/proto/websocket/client.hpp"
+#include "../../../include/proto/websocket/server.hpp"
 
 /**
  * Используем пространство имён AWH

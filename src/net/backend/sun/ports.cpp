@@ -321,7 +321,7 @@
 #include <sys/uio.h>
 #include <sys/stat.h>
 #include <sys/mman.h>
-#include <sys/dirent.hpp>
+#include "../../../../include/sys/dirent.hpp"
 /**
  * Заголовок очереди оповещений ядра
  *
@@ -499,14 +499,14 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fs.hpp>
-#include <sys/os.hpp>
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
-#include <net/addr.hpp>
-#include <net/queue.hpp>
-#include <net/engine.hpp>
-#include <net/eth/eth.hpp>
+#include "../../../../include/sys/fs.hpp"
+#include "../../../../include/sys/os.hpp"
+#include "../../../../include/sys/fmk.hpp"
+#include "../../../../include/sys/log.hpp"
+#include "../../../../include/net/addr.hpp"
+#include "../../../../include/net/queue.hpp"
+#include "../../../../include/net/engine.hpp"
+#include "../../../../include/net/eth/eth.hpp"
 
 /**
  * Подключаем внутренний заголовочный файл

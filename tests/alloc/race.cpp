@@ -47,7 +47,7 @@
 /**
  * Наши модули
  */
-#include <alloc/source.hpp>
+#include "../../include/alloc/source.hpp"
 #include "../../src/alloc/internal/pages.hpp"
 #include "../../src/alloc/internal/classes.hpp"
 #include "../../src/alloc/internal/central.hpp"

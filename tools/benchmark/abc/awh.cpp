@@ -22,15 +22,15 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <codec/abc/writer.hpp>
-#include <codec/abc/document.hpp>
+#include "../../../include/codec/abc/writer.hpp"
+#include "../../../include/codec/abc/document.hpp"
 
 /**
  * Подключаем общее окружение эталонных стендов
  */
 #include "common.hpp"
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
+#include "../../../include/sys/log.hpp"
+#include "../../../include/sys/fmk.hpp"
 
 /**
  * @brief Признак снятия проверки строк на соответствие кодировке UTF-8

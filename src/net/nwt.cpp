@@ -27,8 +27,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <net/nwt.hpp>
-#include <sys/log.hpp>
+#include "../../include/net/nwt.hpp"
+#include "../../include/sys/log.hpp"
 
 /**
  * Используем стандартное пространство имён

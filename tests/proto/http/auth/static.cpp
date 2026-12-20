@@ -33,7 +33,7 @@
  * Подключаем заголовочный файлы проекта
  */
 #include "auth.hpp"
-#include <sys/fmk.hpp>
+#include "../../../../include/sys/fmk.hpp"
 
 /**
  * Подписываемся на пространство имён HTTP-протокола

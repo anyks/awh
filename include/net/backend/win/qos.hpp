@@ -100,13 +100,13 @@
 /**
  * Подключаем единую точку подключения системных заголовков MS Windows
  */
-#include <sys/macro/win32.hpp>
+#include "../../../sys/macro/win32.hpp"
 
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <net/net.hpp>
-#include <net/event.hpp>
+#include "../../net.hpp"
+#include "../../event.hpp"
 
 /**
  * \~russian

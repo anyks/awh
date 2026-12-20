@@ -26,7 +26,7 @@
  * Подключаем заголовочный файл
  */
 #include "abc.hpp"
-#include <sys/log.hpp>
+#include "../../../include/sys/log.hpp"
 
 /**
  * Используем стандартное пространство имён

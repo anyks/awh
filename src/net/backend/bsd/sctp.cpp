@@ -36,8 +36,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/log.hpp>
-#include <net/eth/sctp.hpp>
+#include "../../../../include/sys/log.hpp"
+#include "../../../../include/net/eth/sctp.hpp"
 #include "../../internal/sctp.inc"
 
 /**

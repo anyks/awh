@@ -27,9 +27,9 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <net/engine.hpp>
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
+#include "../../../include/net/engine.hpp"
+#include "../../../include/sys/fmk.hpp"
+#include "../../../include/sys/log.hpp"
 
 /**
  * Используем пространство имён AWH

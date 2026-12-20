@@ -28,7 +28,7 @@
  * Подключаем заголовочный файл бенчмарков сетевого движка
  */
 #include "io.hpp"
-#include <sys/log.hpp>
+#include "../../../include/sys/log.hpp"
 
 /**
  * Подключаем системные заголовочные файлы
@@ -38,7 +38,7 @@
  *       переопределении, далёкие от места причины
  */
 #if defined(_WIN32) || defined(_WIN64)
-	#include <sys/macro/win32.hpp>
+	#include "../../../include/sys/macro/win32.hpp"
 	// Сведения о памяти процесса берутся отдельной библиотекой системы
 	#include <psapi.h>
 #else

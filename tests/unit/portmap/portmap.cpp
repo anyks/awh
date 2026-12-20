@@ -29,7 +29,7 @@
  */
 #include <chrono>
 #include <vector>
-#include <sys/fmk.hpp>
+#include "../../../include/sys/fmk.hpp"
 
 /**
  * @brief Метод настройки тестового окружения

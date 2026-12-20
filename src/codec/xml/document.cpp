@@ -29,14 +29,14 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fs.hpp>
-#include <sys/log.hpp>
+#include "../../../include/sys/fs.hpp"
+#include "../../../include/sys/log.hpp"
 
 /**
  * Подключаем заголовочные файлы модуля
  */
-#include <codec/xml/writer.hpp>
-#include <codec/xml/document.hpp>
+#include "../../../include/codec/xml/writer.hpp"
+#include "../../../include/codec/xml/document.hpp"
 
 /**
  * Используем стандартное пространство имён

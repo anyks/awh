@@ -27,7 +27,7 @@
 /**
  * Подключаем наши модули
  */
-#include <alloc/alloc.hpp>
+#include "../../include/alloc/alloc.hpp"
 
 /**
  * Стандартные модули

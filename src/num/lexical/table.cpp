@@ -23,7 +23,7 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <num/lexical/table.hpp>
+#include "../../../include/num/lexical/table.hpp"
 
 /**
  * @brief Основное пространство имён

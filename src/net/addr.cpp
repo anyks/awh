@@ -28,8 +28,8 @@
  *       уходит именно в эту ветвь, и без объявлений она не собирается
  */
 #include <cstdint>
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
+#include "../../include/sys/fmk.hpp"
+#include "../../include/sys/log.hpp"
 
 /**
  * Если мы используем порядок байтов Little Endian или Big Endian
@@ -105,8 +105,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <net/addr.hpp>
-#include <encoding/ascii.hpp>
+#include "../../include/net/addr.hpp"
+#include "../../include/encoding/ascii.hpp"
 
 /**
  * Системные заголовочные файлы для перевода зоны адреса IPv6
@@ -126,7 +126,7 @@
 	/**
 	 * Подключаем единую точку подключения системных заголовков MS Windows
 	 */
-	#include <sys/macro/win32.hpp>
+	#include "../../include/sys/macro/win32.hpp"
 
 	/**
 	 * Подключаем заголовочный файл для перевода названия устройства в его номер

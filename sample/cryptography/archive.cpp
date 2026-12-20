@@ -30,8 +30,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fs.hpp>
-#include <cryptography/honey.hpp>
+#include "../../include/sys/fs.hpp"
+#include "../../include/cryptography/honey.hpp"
 
 /**
  * Используем пространство имён AWH

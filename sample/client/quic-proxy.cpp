@@ -27,10 +27,10 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
-#include <unit/timer.hpp>
-#include <client/client.hpp>
+#include "../../include/sys/log.hpp"
+#include "../../include/sys/fmk.hpp"
+#include "../../include/unit/timer.hpp"
+#include "../../include/client/client.hpp"
 
 /**
  * Используем пространство имён AWH

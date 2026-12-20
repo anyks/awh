@@ -24,11 +24,11 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/log.hpp>
+#include "../../include/sys/log.hpp"
 #include <sys/wipe.hpp>
 #include <sys/vault.hpp>
 #include <entropy/entropy.hpp>
-#include <cryptography/vault.hpp>
+#include "../../include/cryptography/vault.hpp"
 
 /**
  * Если сборка идёт под DragonFly с подъёмом предела закреплённой памяти
@@ -37,7 +37,7 @@
 	/**
 	 * Подключаем заголовочный файл средств операционной системы
 	 */
-	#include <sys/os.hpp>
+	#include "../../include/sys/os.hpp"
 	/**
 	 * Системные заголовочные файлы доступа к памяти ядра и счётчика страниц
 	 */

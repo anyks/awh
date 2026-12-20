@@ -29,10 +29,10 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fs.hpp>
-#include <sys/fmk.hpp>
-#include <regex/regex.hpp>
-#include <regex/storage.hpp>
+#include "../../include/sys/fs.hpp"
+#include "../../include/sys/fmk.hpp"
+#include "../../include/regex/regex.hpp"
+#include "../../include/regex/storage.hpp"
 
 /**
  * Используем стандартное пространство имён

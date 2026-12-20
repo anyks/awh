@@ -30,14 +30,14 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/log.hpp>
-#include <num/lexical/lexical.hpp>
+#include "../../../include/sys/log.hpp"
+#include "../../../include/num/lexical/lexical.hpp"
 
 /**
  * Подключаем заголовочные файлы модуля
  */
-#include <codec/csv/writer.hpp>
-#include <codec/csv/encoding.hpp>
+#include "../../../include/codec/csv/writer.hpp"
+#include "../../../include/codec/csv/encoding.hpp"
 
 /**
  * Подключаем внутренние помощники модуля

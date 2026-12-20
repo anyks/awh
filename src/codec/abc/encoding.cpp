@@ -28,7 +28,7 @@
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <codec/abc/encoding.hpp>
+#include "../../../include/codec/abc/encoding.hpp"
 
 /**
  * Подключаем заголовочный файл разбора записи UTF-8
@@ -36,7 +36,7 @@
  * @note Снимальщик кодовых точек у AWH ОБЩИЙ, и своего здесь заводить нельзя
  *
  */
-#include <encoding/unicode/utf8.hpp>
+#include "../../../include/encoding/unicode/utf8.hpp"
 
 /**
  * Используем стандартное пространство имён

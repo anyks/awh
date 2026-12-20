@@ -222,17 +222,17 @@
 #endif
 
 #include <gtest/gtest.h>
-#include <codec/numeric.hpp>
-#include <codec/json/json.hpp>
-#include <codec/csv/csv.hpp>
-#include <codec/xml/xml.hpp>
-#include <codec/yaml/yaml.hpp>
-#include <codec/toml/toml.hpp>
-#include <codec/ini/ini.hpp>
-#include <codec/abc/abc.hpp>
-#include <codec/cef/cef.hpp>
-#include <codec/syslog/syslog.hpp>
-#include <sys/log.hpp>
+#include "../../include/codec/numeric.hpp"
+#include "../../include/codec/json/json.hpp"
+#include "../../include/codec/csv/csv.hpp"
+#include "../../include/codec/xml/xml.hpp"
+#include "../../include/codec/yaml/yaml.hpp"
+#include "../../include/codec/toml/toml.hpp"
+#include "../../include/codec/ini/ini.hpp"
+#include "../../include/codec/abc/abc.hpp"
+#include "../../include/codec/cef/cef.hpp"
+#include "../../include/codec/syslog/syslog.hpp"
+#include "../../include/sys/log.hpp"
 
 /**
  * @brief Пространство имён проверок этого файла

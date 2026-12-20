@@ -29,7 +29,7 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <proto/http/parser/http2/hpack.hpp>
+#include "../../../../../include/proto/http/parser/http2/hpack.hpp"
 
 /**
  * Подключаем внутренние помощники модуля

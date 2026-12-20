@@ -28,9 +28,9 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fs.hpp>
-#include <sys/fmk.hpp>
-#include <regex/grok/grok.hpp>
+#include "../../include/sys/fs.hpp"
+#include "../../include/sys/fmk.hpp"
+#include "../../include/regex/grok/grok.hpp"
 
 /**
  * Используем стандартное пространство имён

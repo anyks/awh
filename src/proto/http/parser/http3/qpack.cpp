@@ -28,7 +28,7 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <proto/http/parser/http3/qpack.hpp>
+#include "../../../../../include/proto/http/parser/http3/qpack.hpp"
 
 /**
  * Подключаем внутренние помощники модуля

@@ -22,8 +22,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/log.hpp>
-#include <unit/tunnel.hpp>
+#include "../../include/sys/log.hpp"
+#include "../../include/unit/tunnel.hpp"
 
 /**
  * Используем стандартное пространство имён

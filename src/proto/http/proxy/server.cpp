@@ -28,14 +28,14 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
-#include <sys/chrono.hpp>
+#include "../../../../include/sys/fmk.hpp"
+#include "../../../../include/sys/log.hpp"
+#include "../../../../include/sys/chrono.hpp"
 
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <proto/http/proxy/server.hpp>
+#include "../../../../include/proto/http/proxy/server.hpp"
 
 /**
  * Используем стандартное пространство имён

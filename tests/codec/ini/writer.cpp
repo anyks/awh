@@ -30,13 +30,13 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <codec/ini/ini.hpp>
+#include "../../../include/codec/ini/ini.hpp"
 
 /**
  * Подключаем заголовочные файлы тестового окружения
  */
 #include "../../main.hpp"
-#include <sys/log.hpp>
+#include "../../../include/sys/log.hpp"
 
 /**
  * @brief Пространство имён проверок этого файла

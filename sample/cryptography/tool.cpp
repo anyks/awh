@@ -35,16 +35,16 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fs.hpp>
-#include <sys/fmk.hpp>
-#include <args/args.hpp>
-#include <cryptography/honey.hpp>
+#include "../../include/sys/fs.hpp"
+#include "../../include/sys/fmk.hpp"
+#include "../../include/args/args.hpp"
+#include "../../include/cryptography/honey.hpp"
 
 /**
  * Подавляем системный макрос OPTIONAL заголовков MS Windows, занявший имя члена
  * перечисления Schema::value_t: обращение к нему в этом файле называет это имя
  */
-#include <sys/macro/suppress.hpp>
+#include "../../include/sys/macro/suppress.hpp"
 
 /**
  * Используем пространство имён AWH
@@ -372,4 +372,4 @@ int32_t main(int32_t argc, char * argv[]){
 /**
  * Возвращаем системный макрос OPTIONAL потребителю библиотеки
  */
-#include <sys/macro/restore.hpp>
+#include "../../include/sys/macro/restore.hpp"

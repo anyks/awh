@@ -40,7 +40,7 @@
 	 *       "typedef unsigned unsigned char", и сборка ответила бы отказом
 	 *
 	 */
-	#include <sys/macro/win32.hpp>
+	#include "../../include/sys/macro/win32.hpp"
 /**
  * Для всех остальных операционных систем
  */
@@ -54,9 +54,9 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/os.hpp>
-#include <sys/version.hpp>
-#include <sys/log.hpp>
+#include "../../include/sys/os.hpp"
+#include "../../include/sys/version.hpp"
+#include "../../include/sys/log.hpp"
 
 /**
  * Используем стандартное пространство имён

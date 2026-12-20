@@ -19,7 +19,7 @@
  *
  */
 #include "syslog.hpp"
-#include <sys/log.hpp>
+#include "../../../include/sys/log.hpp"
 
 /**
  * Подключаем заголовочные файлы бенчмарков

@@ -22,8 +22,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/log.hpp>
-#include <proto/portmap/soap.hpp>
+#include "../../../include/sys/log.hpp"
+#include "../../../include/proto/portmap/soap.hpp"
 
 /**
  * Используем стандартное пространство имён

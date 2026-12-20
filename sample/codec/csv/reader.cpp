@@ -28,8 +28,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fmk.hpp>
-#include <codec/csv/reader.hpp>
+#include "../../../include/sys/fmk.hpp"
+#include "../../../include/codec/csv/reader.hpp"
 
 /**
  * Используем пространство имён AWH

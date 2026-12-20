@@ -39,15 +39,15 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fs.hpp>
-#include <args/args.hpp>
-#include <num/lexical/lexical.hpp>
+#include "../../../include/sys/fs.hpp"
+#include "../../../include/args/args.hpp"
+#include "../../../include/num/lexical/lexical.hpp"
 
 /**
  * Подавляем системный макрос OPTIONAL заголовков MS Windows, занявший имя члена
  * перечисления Schema::value_t: обращение к нему в этом файле называет это имя
  */
-#include <sys/macro/suppress.hpp>
+#include "../../../include/sys/macro/suppress.hpp"
 
 /**
  * Используем пространство имён AWH
@@ -851,4 +851,4 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 /**
  * Возвращаем системный макрос OPTIONAL потребителю библиотеки
  */
-#include <sys/macro/restore.hpp>
+#include "../../../include/sys/macro/restore.hpp"

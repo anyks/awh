@@ -27,18 +27,18 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <sys/log.hpp>
+#include "../../../include/sys/log.hpp"
 
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <codec/abc/chunk.hpp>
-#include <codec/abc/encoding.hpp>
+#include "../../../include/codec/abc/chunk.hpp"
+#include "../../../include/codec/abc/encoding.hpp"
 
 /**
  * Подключаем заголовочный файл выработки свёрток: кадр несёт контрольную сумму
  */
-#include <cryptography/hash.hpp>
+#include "../../../include/cryptography/hash.hpp"
 
 /**
  * Используем стандартное пространство имён

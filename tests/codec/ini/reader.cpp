@@ -28,7 +28,7 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <codec/ini/ini.hpp>
+#include "../../../include/codec/ini/ini.hpp"
 
 /**
  * Подключаем заголовочные файлы тестового окружения
@@ -40,8 +40,8 @@
  * DELETE и ERROR у MS Windows, CS и PRIVATE у Sun Solaris, CS5 у termios.
  * Имена снимаются лишь на время реализации - возврат в конце файла
  */
-#include <sys/macro/suppress.hpp>
-#include <sys/log.hpp>
+#include "../../../include/sys/macro/suppress.hpp"
+#include "../../../include/sys/log.hpp"
 
 /**
  * @brief Пространство имён проверок этого файла
@@ -1131,7 +1131,7 @@ TEST(CodecIniReader, DecodingPrefix) {
  * Возвращаем системные макросы потребителю библиотеки:
  * имена, подавленные в начале файла, снова принадлежат ему
  */
-#include <sys/macro/restore.hpp>
+#include "../../../include/sys/macro/restore.hpp"
 /**
  * @brief Проверка изъятия разобранного начала текста настроек
  *

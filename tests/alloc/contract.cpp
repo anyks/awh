@@ -26,7 +26,7 @@
 /**
  * Подключаем наши модули
  */
-#include <alloc/alloc.hpp>
+#include "../../include/alloc/alloc.hpp"
 #include "../../src/alloc/internal/classes.hpp"
 #include "../../src/alloc/internal/cache.hpp"
 

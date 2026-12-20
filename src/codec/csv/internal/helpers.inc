@@ -39,8 +39,8 @@
 /**
  * Подключаем заголовочные файлы модуля
  */
-#include <codec/csv/common.hpp>
-#include <codec/csv/encoding.hpp>
+#include "../../../../include/codec/csv/common.hpp"
+#include "../../../../include/codec/csv/encoding.hpp"
 
 /**
  * Используем стандартное пространство имён

@@ -18,7 +18,7 @@
  * @copyright Copyright © 2026
  *
  */
-#include <codec/syslog/syslog.hpp>
+#include "../../../include/codec/syslog/syslog.hpp"
 
 /**
  * Стандартные заголовочные файлы
@@ -32,7 +32,7 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <num/lexical/lexical.hpp>
+#include "../../../include/num/lexical/lexical.hpp"
 
 /**
  * Подключаем заголовочные файлы тестового окружения
@@ -42,9 +42,9 @@
 /**
  * Подавляем системные макросы, занявшие имена членов перечислений AWH
  */
-#include <sys/macro/suppress.hpp>
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
+#include "../../../include/sys/macro/suppress.hpp"
+#include "../../../include/sys/log.hpp"
+#include "../../../include/sys/fmk.hpp"
 
 /**
  * Используем стандартное пространство имён

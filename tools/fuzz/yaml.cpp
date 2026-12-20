@@ -35,9 +35,9 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <codec/yaml/yaml.hpp>
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
+#include "../../include/codec/yaml/yaml.hpp"
+#include "../../include/sys/log.hpp"
+#include "../../include/sys/fmk.hpp"
 
 /**
  * @brief Метод проверки текста на опознание кодировкою многобайтовой

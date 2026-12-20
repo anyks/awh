@@ -25,12 +25,12 @@
  * Подключаем заголовочный файл главного модуля тестов
  */
 #include "../main.hpp"
-#include <sys/fmk.hpp>
+#include "../../include/sys/fmk.hpp"
 
 /**
  * Подключаем наши модули
  */
-#include <alloc/alloc.hpp>
+#include "../../include/alloc/alloc.hpp"
 
 /**
  * Подключаем заголовочный файл набора

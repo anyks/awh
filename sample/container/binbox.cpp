@@ -27,8 +27,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fmk.hpp>
-#include <container/binbox.hpp>
+#include "../../include/sys/fmk.hpp"
+#include "../../include/container/binbox.hpp"
 
 /**
  * Используем пространство имён AWH

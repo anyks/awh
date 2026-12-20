@@ -22,8 +22,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <net/uri.hpp>
-#include <sys/fmk.hpp>
+#include "../../include/net/uri.hpp"
+#include "../../include/sys/fmk.hpp"
 
 /**
  * Используем пространство имён AWH

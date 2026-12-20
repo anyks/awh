@@ -28,7 +28,7 @@
 /**
  * Подключаем заголовочный файл
  */
-#include <alloc/prompt.hpp>
+#include "../../include/alloc/prompt.hpp"
 
 /**
  * Если операционной системой является MS Windows

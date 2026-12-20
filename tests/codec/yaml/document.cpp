@@ -51,13 +51,13 @@
 #endif
 #include <limits>
 #include <string>
-#include <encoding/unicode/utf8.hpp>
+#include "../../../include/encoding/unicode/utf8.hpp"
 
 /**
  * Подключаем заголовочные файлы проекта
  */
 #include <gtest/gtest.h>
-#include <codec/yaml/yaml.hpp>
+#include "../../../include/codec/yaml/yaml.hpp"
 /**
  * Подключаем переносимые ходы по временным файлам проверок
  *
@@ -69,8 +69,8 @@
  *
  */
 #include "../temporary.hpp"
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
+#include "../../../include/sys/log.hpp"
+#include "../../../include/sys/fmk.hpp"
 
 /**
  * @brief Пространство имён проверок этого файла

@@ -29,12 +29,12 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <sys/log.hpp>
+#include "../../include/sys/log.hpp"
 
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <regex/storage.hpp>
+#include "../../include/regex/storage.hpp"
 
 /**
  * Если сборка выполняется для операционной системы семейства Windows

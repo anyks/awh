@@ -23,10 +23,10 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
-#include <net/addr.hpp>
-#include <unit/quic/client.hpp>
+#include "../../../include/sys/fmk.hpp"
+#include "../../../include/sys/log.hpp"
+#include "../../../include/net/addr.hpp"
+#include "../../../include/unit/quic/client.hpp"
 
 /**
  * Используем стандартное пространство имён

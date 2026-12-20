@@ -30,16 +30,16 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <codec/xml/encoding.hpp>
-#include <codec/xml/reader.hpp>
-#include <codec/xml/document.hpp>
-#include <codec/xml/writer.hpp>
+#include "../../../include/codec/xml/encoding.hpp"
+#include "../../../include/codec/xml/reader.hpp"
+#include "../../../include/codec/xml/document.hpp"
+#include "../../../include/codec/xml/writer.hpp"
 
 /**
  * Подключаем заголовочные файлы тестового окружения
  */
 #include "../../main.hpp"
-#include <sys/log.hpp>
+#include "../../../include/sys/log.hpp"
 
 /**
  * @brief Пространство имён проверок этого файла

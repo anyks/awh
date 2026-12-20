@@ -21,12 +21,12 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <codec/cef/common.hpp>
+#include "../../../include/codec/cef/common.hpp"
 
 /**
  * Подавляем системные макросы, занявшие имена членов перечислений ниже
  */
-#include <sys/macro/suppress.hpp>
+#include "../../../include/sys/macro/suppress.hpp"
 
 /**
  * Используем стандартное пространство имён
@@ -176,4 +176,4 @@ const char * awh::codec::cef::message(const error_t error) noexcept {
 /**
  * Возвращаем имена, системными макросами занятые
  */
-#include <sys/macro/restore.hpp>
+#include "../../../include/sys/macro/restore.hpp"

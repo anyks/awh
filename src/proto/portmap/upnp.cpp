@@ -22,10 +22,10 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
-#include <encoding/ascii.hpp>
-#include <proto/portmap/upnp.hpp>
+#include "../../../include/sys/fmk.hpp"
+#include "../../../include/sys/log.hpp"
+#include "../../../include/encoding/ascii.hpp"
+#include "../../../include/proto/portmap/upnp.hpp"
 
 /**
  * Используем стандартное пространство имён

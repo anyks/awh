@@ -44,9 +44,9 @@
 	/**
 	 * Подключаем заголовочные файлы проекта
 	 */
-	#include <sys/fmk.hpp>
-	#include <sys/log.hpp>
-	#include <net/engine.hpp>
+	#include "../../../include/sys/fmk.hpp"
+	#include "../../../include/sys/log.hpp"
+	#include "../../../include/net/engine.hpp"
 	/**
 	 * Используем пространство имён AWH
 	 */
@@ -359,7 +359,7 @@
 	/**
 	 * Подключаем заголовочные файлы проекта
 	 */
-	#include <sys/fmk.hpp>
+	#include "../../../include/sys/fmk.hpp"
 	/**
 	 * Используем пространство имён AWH
 	 */

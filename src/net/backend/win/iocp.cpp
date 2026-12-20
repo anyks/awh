@@ -279,7 +279,7 @@
  *       нарушить
  *
  */
-#include <sys/macro/win32.hpp>
+#include "../../../../include/sys/macro/win32.hpp"
 
 /**
  * Подключаем заголовочный файл доменных сокетов
@@ -317,8 +317,8 @@
  */
 #include <io.h>
 #include <fcntl.h>
-#include <sys/locker.hpp>
-#include <sys/dirent.hpp>
+#include "../../../../include/sys/locker.hpp"
+#include "../../../../include/sys/dirent.hpp"
 
 /**
  * Заголовок POSIX есть у MinGW, но НЕ у оснастки MSVC: там его заменяют io.h и process.h
@@ -474,13 +474,13 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/os.hpp>
-#include <sys/fs.hpp>
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
-#include <net/addr.hpp>
-#include <net/engine.hpp>
-#include <net/eth/eth.hpp>
+#include "../../../../include/sys/os.hpp"
+#include "../../../../include/sys/fs.hpp"
+#include "../../../../include/sys/fmk.hpp"
+#include "../../../../include/sys/log.hpp"
+#include "../../../../include/net/addr.hpp"
+#include "../../../../include/net/engine.hpp"
+#include "../../../../include/net/eth/eth.hpp"
 
 /**
  * Подключаем внутренний заголовочный файл
@@ -494,9 +494,9 @@
  *          синхронный вид, а цикл событий при этом не стоит
  *
  */
-#include <sys/fiber.hpp>
-#include <net/queue.hpp>
-#include <net/backend/win/tunnel.hpp>
+#include "../../../../include/sys/fiber.hpp"
+#include "../../../../include/net/queue.hpp"
+#include "../../../../include/net/backend/win/tunnel.hpp"
 
 /**
  * Снимаем макросы MS Windows, столкнувшиеся с именами движка
@@ -564,8 +564,8 @@ using namespace std;
  *       родного приёма, а пул есть внутренность движка. Наружу вынесен приём ПРОСТОЙ
  *
  */
-#include <net/backend/win/qos.hpp>
-#include <net/backend/win/message.hpp>
+#include "../../../../include/net/backend/win/qos.hpp"
+#include "../../../../include/net/backend/win/message.hpp"
 
 /**
  * @brief Инкапсулируем статические локальные функции в пространство имён

@@ -3,11 +3,11 @@
 #include <string>
 #include <vector>
 #include <initializer_list>
-#include <regex/regex.hpp>
+#include "../../../include/regex/regex.hpp"
 #include "silent.hpp"
 #define PCRE2_CODE_UNIT_WIDTH 8
 #include <pcre2.h>
-#include <sys/fmk.hpp>
+#include "../../../include/sys/fmk.hpp"
 using namespace std; using namespace awh;
 struct Item { const char * pattern; const char * text; const char * name; };
 int main(){

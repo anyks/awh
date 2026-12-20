@@ -22,7 +22,7 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <proto/http/provider.hpp>
+#include "../../../include/proto/http/provider.hpp"
 
 /**
  * Используем стандартное пространство имён

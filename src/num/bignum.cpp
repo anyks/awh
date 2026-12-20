@@ -39,8 +39,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <num/bignum.hpp>
-#include <num/lexical/lexical.hpp>
+#include "../../include/num/bignum.hpp"
+#include "../../include/num/lexical/lexical.hpp"
 
 /**
  * Используем стандартное пространство имён

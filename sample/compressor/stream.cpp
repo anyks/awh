@@ -30,8 +30,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fmk.hpp>
-#include <compressor/block.hpp>
+#include "../../include/sys/fmk.hpp"
+#include "../../include/compressor/block.hpp"
 
 /**
  * Используем пространство имён AWH

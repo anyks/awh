@@ -34,11 +34,11 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
-#include <unit/tunnel.hpp>
-#include <unit/mediator.hpp>
-#include <server/server.hpp>
+#include "../../include/sys/log.hpp"
+#include "../../include/sys/fmk.hpp"
+#include "../../include/unit/tunnel.hpp"
+#include "../../include/unit/mediator.hpp"
+#include "../../include/server/server.hpp"
 
 /**
  * Используем пространство имён AWH

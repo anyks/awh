@@ -56,16 +56,16 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <codec/xml/document.hpp>
-#include <codec/xml/writer.hpp>
-#include <codec/xml/value.hpp>
+#include "../../../include/codec/xml/document.hpp"
+#include "../../../include/codec/xml/writer.hpp"
+#include "../../../include/codec/xml/value.hpp"
 
 /**
  * Подключаем заголовочные файлы тестового окружения
  */
 #include "../../main.hpp"
 #include "../temporary.hpp"
-#include <sys/log.hpp>
+#include "../../../include/sys/log.hpp"
 
 /**
  * @brief Пространство имён проверок этого файла

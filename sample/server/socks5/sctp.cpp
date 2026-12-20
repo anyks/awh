@@ -22,9 +22,9 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
-#include <server/socks5.hpp>
+#include "../../../include/sys/log.hpp"
+#include "../../../include/sys/fmk.hpp"
+#include "../../../include/server/socks5.hpp"
 
 /**
  * Используем пространство имён AWH

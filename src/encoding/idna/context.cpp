@@ -23,9 +23,9 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <encoding/idna/context.hpp>
-#include <encoding/unicode/unicode.hpp>
-#include <encoding/unicode/normalize.hpp>
+#include "../../../include/encoding/idna/context.hpp"
+#include "../../../include/encoding/unicode/unicode.hpp"
+#include "../../../include/encoding/unicode/normalize.hpp"
 
 /**
  * Используем стандартное пространство имён

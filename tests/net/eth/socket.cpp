@@ -35,7 +35,7 @@
 	/**
 	 * Подключаем единую точку подключения системных заголовков MS Windows
 	 */
-	#include <sys/macro/win32.hpp>
+	#include "../../../include/sys/macro/win32.hpp"
 	/**
 	 * Подключаем посредник разбора служебных сообщений MS Windows
 	 *
@@ -45,7 +45,7 @@
 	 *          добываемый у гнезда отдельным запросом расширения
 	 *
 	 */
-	#include <net/backend/win/message.hpp>
+	#include "../../../include/net/backend/win/message.hpp"
 /**
  * Для всех остальных операционных систем
  */
@@ -92,8 +92,8 @@
  * DELETE и ERROR у MS Windows, CS и PRIVATE у Sun Solaris, CS5 у termios.
  * Имена снимаются лишь на время объявлений - возврат в конце файла
  */
-#include <sys/macro/suppress.hpp>
-#include <sys/log.hpp>
+#include "../../../include/sys/macro/suppress.hpp"
+#include "../../../include/sys/log.hpp"
 
 /**
  * @brief Тест создания сокетов разных семейств и типов
@@ -1611,7 +1611,7 @@ TEST_F(EthFixture, SocketMembershipIPv6Test){
  * Возвращаем системные макросы потребителю библиотеки:
  * имена, подавленные в начале файла, снова принадлежат ему
  */
-#include <sys/macro/restore.hpp>
+#include "../../../include/sys/macro/restore.hpp"
 
 /**
  * @brief Тест заведения неструктурированного сокета IPv6 с протоколом RAW

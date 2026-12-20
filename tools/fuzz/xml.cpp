@@ -36,9 +36,9 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <codec/xml/xml.hpp>
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
+#include "../../include/codec/xml/xml.hpp"
+#include "../../include/sys/log.hpp"
+#include "../../include/sys/fmk.hpp"
 
 /**
  * @brief Пространство имён проверок этого файла

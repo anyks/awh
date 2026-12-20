@@ -165,7 +165,7 @@
 	 *          бы отказом "duplicate 'unsigned'"
 	 *
 	 */
-	#include <sys/macro/win32.hpp>
+	#include "../../include/sys/macro/win32.hpp"
 
 	/**
 	 * Системные заголовочные файлы
@@ -189,14 +189,14 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/os.hpp>
-#include <sys/log.hpp>
+#include "../../include/sys/os.hpp"
+#include "../../include/sys/log.hpp"
 
 /**
  * Заголовочный файл своего распределителя памяти
  */
-#include <alloc/alloc.hpp>
-#include <encoding/ascii.hpp>
+#include "../../include/alloc/alloc.hpp"
+#include "../../include/encoding/ascii.hpp"
 
 /**
  * Используем стандартное пространство имён

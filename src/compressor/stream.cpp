@@ -80,8 +80,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/log.hpp>
-#include <compressor/stream.hpp>
+#include "../../include/sys/log.hpp"
+#include "../../include/compressor/stream.hpp"
 
 /**
  * Используем стандартное пространство имён

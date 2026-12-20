@@ -43,7 +43,7 @@
 	/**
 	 * Подключаем единую точку подключения системных заголовков MS Windows
 	 */
-	#include <sys/macro/win32.hpp>
+	#include "../../include/sys/macro/win32.hpp"
 
 	/**
 	 * Прагма подключения библиотеки сокетов понятна только сборщику MSVC.
@@ -67,8 +67,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <net/fds.hpp>
-#include <sys/log.hpp>
+#include "../../include/net/fds.hpp"
+#include "../../include/sys/log.hpp"
 
 /**
  * Используем стандартное пространство имён

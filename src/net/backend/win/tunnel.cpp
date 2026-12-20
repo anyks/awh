@@ -39,13 +39,13 @@
  *       такой замок остановил бы потомка намертво
  *
  */
-#include <sys/macro/lib.hpp>
-#include <sys/locker.hpp>
+#include "../../../../include/sys/macro/lib.hpp"
+#include "../../../../include/sys/locker.hpp"
 
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <net/backend/win/tunnel.hpp>
+#include "../../../../include/net/backend/win/tunnel.hpp"
 
 /**
  * @brief Средства опроса и настройки сетевых устройств
@@ -62,7 +62,7 @@
  *
  */
 #include <winioctl.h>
-#include <sys/log.hpp>
+#include "../../../../include/sys/log.hpp"
 
 /**
  * Используем стандартное пространство имён

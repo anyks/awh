@@ -2,12 +2,12 @@
 #include <cstdio>
 #include <string>
 #include <vector>
-#include <regex/parser.hpp>
-#include <regex/compiler.hpp>
-#include <regex/backtrack.hpp>
+#include "../../../include/regex/parser.hpp"
+#include "../../../include/regex/compiler.hpp"
+#include "../../../include/regex/backtrack.hpp"
 #define PCRE2_CODE_UNIT_WIDTH 8
 #include <pcre2.h>
-#include <sys/fmk.hpp>
+#include "../../../include/sys/fmk.hpp"
 using namespace std;
 using namespace awh;
 static size_t encode(uint32_t code, char * out){

@@ -58,7 +58,7 @@
 	/**
 	 * Системные заголовочные файлы
 	 */
-	#include <sys/dirent.hpp>
+	#include "../../include/sys/dirent.hpp"
 	#include <unistd.h>
 	#include <sys/file.h>
 	#include <sys/stat.h>
@@ -169,7 +169,7 @@
 	#include <sys/un.h>
 	#include <sys/stat.h>
 	#include <sys/socket.h>
-	#include <sys/dirent.hpp>
+	#include "../../include/sys/dirent.hpp"
 	#include <netinet/in.h>
 /**
  * Для операционной системы Windows
@@ -183,7 +183,7 @@
 	/**
 	 * Подключаем единую точку подключения системных заголовков Microsoft Windows
 	 */
-	#include <sys/macro/win32.hpp>
+	#include "../../include/sys/macro/win32.hpp"
 
 	/**
 	 * Системные заголовочные файлы
@@ -195,9 +195,9 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/log.hpp>
-#include <sys/procre.hpp>
-#include <encoding/ascii.hpp>
+#include "../../include/sys/log.hpp"
+#include "../../include/sys/procre.hpp"
+#include "../../include/encoding/ascii.hpp"
 
 /**
  * Используем стандартное пространство имён

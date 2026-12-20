@@ -23,7 +23,7 @@
  * Подключаем заголовочный файл бенчмарков контейнера CSV
  */
 #include "csv.hpp"
-#include <sys/log.hpp>
+#include "../../../include/sys/log.hpp"
 
 /**
  * @brief Пространство имён проверок этого файла

@@ -29,8 +29,8 @@
 /**
  * Подключаем заголовочные файлы модуля
  */
-#include <regex/pike.hpp>
-#include <regex/probe.hpp>
+#include "../../include/regex/pike.hpp"
+#include "../../include/regex/probe.hpp"
 
 /**
  * Подключаем внутренние помощники модуля

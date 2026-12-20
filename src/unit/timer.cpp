@@ -22,8 +22,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/log.hpp>
-#include <unit/timer.hpp>
+#include "../../include/sys/log.hpp"
+#include "../../include/unit/timer.hpp"
 
 /**
  * Используем стандартное пространство имён

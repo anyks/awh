@@ -28,8 +28,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fmk.hpp>
-#include <codec/json/json.hpp>
+#include "../../../include/sys/fmk.hpp"
+#include "../../../include/codec/json/json.hpp"
 
 /**
  * Используем стандартное пространство имён

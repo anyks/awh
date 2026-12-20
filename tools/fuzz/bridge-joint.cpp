@@ -58,9 +58,9 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <codec/bridge.hpp>
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
+#include "../../include/codec/bridge.hpp"
+#include "../../include/sys/log.hpp"
+#include "../../include/sys/fmk.hpp"
 
 /**
  * Устанавливаем пространство имён

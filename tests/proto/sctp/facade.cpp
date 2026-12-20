@@ -49,8 +49,8 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <net/engine.hpp>
-#include <sys/log.hpp>
+#include "../../../include/net/engine.hpp"
+#include "../../../include/sys/log.hpp"
 
 /**
  * Для операционных систем с поддержкой SCTP: Linux, FreeBSD, Solaris и illumos
@@ -60,8 +60,8 @@
 /**
  * Подключаем заголовочные файлы базовых фасадов для проверки потокового SCTP
  */
-#include <client/client.hpp>
-#include <server/server.hpp>
+#include "../../../include/client/client.hpp"
+#include "../../../include/server/server.hpp"
 
 /**
  * Используем пространство имён AWH

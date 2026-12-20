@@ -14,9 +14,9 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
-#include <encoding/charset/charset.hpp>
+#include "../../../../include/encoding/charset/charset.hpp"
 #include <iconv/iconv.h>
-#include <sys/fmk.hpp>
+#include "../../../../include/sys/fmk.hpp"
 
 using namespace std;
 using namespace awh;

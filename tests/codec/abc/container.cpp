@@ -56,7 +56,7 @@
 	 *       suppress.hpp / restore.hpp заведены ровно для этого
 	 *
 	 */
-	#include <sys/macro/win32.hpp>
+	#include "../../../include/sys/macro/win32.hpp"
 
 	/**
 	 * Признак отказа выдачи участка памяти приводится к общему для систем виду
@@ -68,7 +68,7 @@
  * Подключаем заголовочные файлы проекта
  */
 #include <gtest/gtest.h>
-#include <codec/abc/abc.hpp>
+#include "../../../include/codec/abc/abc.hpp"
 
 /**
  * Снимаем макросы MS Windows, сталкивающиеся с именами членов перечислений AWH
@@ -77,8 +77,8 @@
  *       нужны самим заголовкам MS Windows, и снимать их прежде подключения нельзя
  *
  */
-#include <sys/macro/suppress.hpp>
-#include <sys/log.hpp>
+#include "../../../include/sys/macro/suppress.hpp"
+#include "../../../include/sys/log.hpp"
 
 /**
  * Используем стандартное пространство имён
@@ -1375,7 +1375,7 @@ TEST_F(ContainerFixture, LayoutOffsetsFollowBody) {
 /**
  * Возвращаем снятые макросы MS Windows
  */
-#include <sys/macro/restore.hpp>
+#include "../../../include/sys/macro/restore.hpp"
 
 
 /**

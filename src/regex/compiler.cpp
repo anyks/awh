@@ -29,9 +29,9 @@
 /**
  * Подключаем заголовочные файлы модуля
  */
-#include <regex/text.hpp>
-#include <regex/probe.hpp>
-#include <regex/compiler.hpp>
+#include "../../include/regex/text.hpp"
+#include "../../include/regex/probe.hpp"
+#include "../../include/regex/compiler.hpp"
 
 /**
  * Подключаем внутренние помощники модуля

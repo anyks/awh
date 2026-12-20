@@ -25,8 +25,8 @@
  * Подключаем заголовочный файлы проекта
  */
 #include "../../main.hpp"
-#include <sys/log.hpp>
-#include <sys/macro/lib.hpp>
+#include "../../../include/sys/log.hpp"
+#include "../../../include/sys/macro/lib.hpp"
 
 /**
  * @brief Тестовый класс для работы с логами

@@ -32,7 +32,7 @@
 #include <cstring>
 #include <algorithm>
 #include <shared_mutex>
-#include <net/event.hpp>
+#include "../../../include/net/event.hpp"
 #include <unordered_set>
 #include <unordered_map>
 
@@ -60,7 +60,7 @@
 	/**
 	 * Подключаем единую точку подключения системных заголовков MS Windows
 	 */
-	#include <sys/macro/win32.hpp>
+	#include "../../../include/sys/macro/win32.hpp"
 
 	/**
 	 * @brief Системный заголовочный файл хранилища сертификатов
@@ -109,18 +109,18 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fs.hpp>
-#include <sys/os.hpp>
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
-#include <sys/locker.hpp>
-#include <sys/macro/global.hpp>
-#include <net/net.hpp>
+#include "../../../include/sys/fs.hpp"
+#include "../../../include/sys/os.hpp"
+#include "../../../include/sys/fmk.hpp"
+#include "../../../include/sys/log.hpp"
+#include "../../../include/sys/locker.hpp"
+#include "../../../include/sys/macro/global.hpp"
+#include "../../../include/net/net.hpp"
 
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <cryptography/tls/coder.hpp>
+#include "../../../include/cryptography/tls/coder.hpp"
 
 /**
  * Подключаем внутренний заголовочный файл модуля

@@ -70,8 +70,8 @@
  */
 #include "../journal.hpp"
 #include "../temporary.hpp"
-#include <codec/csv/csv.hpp>
-#include <sys/log.hpp>
+#include "../../../include/codec/csv/csv.hpp"
+#include "../../../include/sys/log.hpp"
 
 /**
  * @brief Пространство имён проверок этого файла

@@ -15,13 +15,13 @@
  *
  * Запускать от суперпользователя: правит /proc/sys/fs/epoll/max_user_watches
  */
-#include <net/engine.hpp>
+#include "../../include/net/engine.hpp"
 
 #include <cstdio>
 #include <cstdlib>
 #include <string>
 #include <fstream>
-#include <sys/fmk.hpp>
+#include "../../include/sys/fmk.hpp"
 
 // Путь к пределу наблюдений epoll
 static const char * WATCHES = "/proc/sys/fs/epoll/max_user_watches";

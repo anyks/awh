@@ -147,7 +147,7 @@
 	/**
 	 * Системный заголовочный файл
 	 */
-	#include <alloc/pe.hpp>
+	#include "../../include/alloc/pe.hpp"
 /**
  * Если операционной системой является macOS
  */
@@ -155,7 +155,7 @@
 	/**
 	 * Системный заголовочный файл
 	 */
-	#include <alloc/zone.hpp>
+	#include "../../include/alloc/zone.hpp"
 /**
  * Если операционной системой является Unix
  */
@@ -163,18 +163,18 @@
 	/**
 	 * Системный заголовочный файл
 	 */
-	#include <alloc/elf.hpp>
+	#include "../../include/alloc/elf.hpp"
 #endif
 
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <sys/log.hpp>
+#include "../../include/sys/log.hpp"
 
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <alloc/alloc.hpp>
+#include "../../include/alloc/alloc.hpp"
 
 /**
  * Подключаем внутренние заголовочные файлы встраиваемых методов модуля

@@ -37,7 +37,7 @@
  * Подключаем заголовочный файл проекта
  */
 #include <sys/global.hpp>
-#include <cryptography/honey.hpp>
+#include "../../../../include/cryptography/honey.hpp"
 
 /**
  * @brief Основное пространство имён

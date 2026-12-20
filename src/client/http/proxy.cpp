@@ -29,13 +29,13 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
+#include "../../../include/sys/fmk.hpp"
+#include "../../../include/sys/log.hpp"
 
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <client/http/proxy.hpp>
+#include "../../../include/client/http/proxy.hpp"
 
 /**
  * Подключаем внутренний заголовочный файл модуля

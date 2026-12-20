@@ -34,9 +34,9 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <codec/cef/cef.hpp>
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
+#include "../../include/codec/cef/cef.hpp"
+#include "../../include/sys/fmk.hpp"
+#include "../../include/sys/log.hpp"
 
 /**
  * Используем стандартное пространство имён

@@ -27,8 +27,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/log.hpp>
-#include <unit/server.hpp>
+#include "../../include/sys/log.hpp"
+#include "../../include/unit/server.hpp"
 
 /**
  * Используем стандартное пространство имён

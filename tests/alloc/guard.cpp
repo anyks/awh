@@ -38,7 +38,7 @@
  * Наши модули
  */
 #include "../../src/alloc/internal/guard.hpp"
-#include <alloc/source.hpp>
+#include "../../include/alloc/source.hpp"
 
 /**
  * Подключаем внутренние тела встраиваемых методов модуля

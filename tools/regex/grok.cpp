@@ -40,9 +40,9 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <regex/grok/grok.hpp>
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
+#include "../../include/regex/grok/grok.hpp"
+#include "../../include/sys/log.hpp"
+#include "../../include/sys/fmk.hpp"
 
 /**
  * @brief Пространство имён проверок этого файла

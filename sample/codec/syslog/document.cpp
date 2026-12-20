@@ -18,7 +18,7 @@
  * @copyright Copyright © 2026
  *
  */
-#include <codec/syslog/syslog.hpp>
+#include "../../../include/codec/syslog/syslog.hpp"
 
 /**
  * Стандартные заголовочные файлы
@@ -28,7 +28,7 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <sys/fmk.hpp>
+#include "../../../include/sys/fmk.hpp"
 
 /**
  * Используем пространство имён AWH

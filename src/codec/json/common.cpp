@@ -27,8 +27,8 @@
 /**
  * Подключаем заголовочные файлы модуля
  */
-#include <codec/json/common.hpp>
-#include <codec/json/encoding.hpp>
+#include "../../../include/codec/json/common.hpp"
+#include "../../../include/codec/json/encoding.hpp"
 
 /**
  * Используем стандартное пространство имён

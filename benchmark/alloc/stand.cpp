@@ -38,7 +38,7 @@
 #include <atomic>
 #include <chrono>
 #include <string>
-#include <sys/fmk.hpp>
+#include "../../include/sys/fmk.hpp"
 
 /**
  * Если стенд собран с нашим распределителем
@@ -47,8 +47,8 @@
 	/**
 	 * Подключаем наши модули
 	 */
-	#include <alloc/alloc.hpp>
-	#include <sys/log.hpp>
+	#include "../../include/alloc/alloc.hpp"
+	#include "../../include/sys/log.hpp"
 	/**
 	 * @brief Метод печати сообщения журнала
 	 *

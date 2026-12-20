@@ -22,10 +22,10 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/log.hpp>
-#include <sys/macro/lib.hpp>
-#include <client/socks5.hpp>
-#include <client/http/proxy.hpp>
+#include "../../include/sys/log.hpp"
+#include "../../include/sys/macro/lib.hpp"
+#include "../../include/client/socks5.hpp"
+#include "../../include/client/http/proxy.hpp"
 
 /**
  * Подключаем внутренний заголовочный файл модуля

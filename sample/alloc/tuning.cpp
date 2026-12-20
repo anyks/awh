@@ -22,7 +22,7 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <alloc/alloc.hpp>
+#include "../../include/alloc/alloc.hpp"
 
 /**
  * Стандартные заголовочные файлы
@@ -34,7 +34,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <cstdint>
-#include <sys/fmk.hpp>
+#include "../../include/sys/fmk.hpp"
 
 /**
  * Используем пространство имён AWH

@@ -154,14 +154,14 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
-#include <num/bignum.hpp>
+#include "../../include/sys/fmk.hpp"
+#include "../../include/sys/log.hpp"
+#include "../../include/num/bignum.hpp"
 
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <cryptography/crypto.hpp>
+#include "../../include/cryptography/crypto.hpp"
 
 /**
  * Для операционной системы MS Windows

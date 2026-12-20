@@ -43,8 +43,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <proto/quic/crypto.hpp>
-#include <proto/quic/packet.hpp>
+#include "../../../include/proto/quic/crypto.hpp"
+#include "../../../include/proto/quic/packet.hpp"
 
 /**
  * Используем стандартное пространство имён

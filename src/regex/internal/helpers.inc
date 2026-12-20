@@ -33,9 +33,9 @@
 /**
  * Подключаем заголовочные файлы модуля
  */
-#include <regex/text.hpp>
-#include <regex/program.hpp>
-#include <regex/prefilter.hpp>
+#include "../../../include/regex/text.hpp"
+#include "../../../include/regex/program.hpp"
+#include "../../../include/regex/prefilter.hpp"
 
 /**
  * Используем стандартное пространство имён

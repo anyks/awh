@@ -29,13 +29,13 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <codec/xml/reader.hpp>
+#include "../../../include/codec/xml/reader.hpp"
 
 /**
  * Подключаем заголовочные файлы тестового окружения
  */
 #include "../../main.hpp"
-#include <sys/log.hpp>
+#include "../../../include/sys/log.hpp"
 
 /**
  * Подключаем заголовочные файлы помощников проверок

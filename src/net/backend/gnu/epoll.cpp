@@ -305,7 +305,7 @@
  *       обязан видеть исходные объявления уже подключёнными
  *
  */
-#include <net/backend/gnu/socket.hpp>
+#include "../../../../include/net/backend/gnu/socket.hpp"
 
 /**
  * @brief Тип служебного сообщения, которым система выдаёт класс обслуживания принятого пакета
@@ -324,17 +324,17 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fs.hpp>
-#include <sys/os.hpp>
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
-#include <sys/locker.hpp>
-#include <sys/dirent.hpp>
-#include <net/addr.hpp>
-#include <net/queue.hpp>
-#include <net/engine.hpp>
-#include <net/eth/eth.hpp>
-#include <net/eth/xdp.hpp>
+#include "../../../../include/sys/fs.hpp"
+#include "../../../../include/sys/os.hpp"
+#include "../../../../include/sys/fmk.hpp"
+#include "../../../../include/sys/log.hpp"
+#include "../../../../include/sys/locker.hpp"
+#include "../../../../include/sys/dirent.hpp"
+#include "../../../../include/net/addr.hpp"
+#include "../../../../include/net/queue.hpp"
+#include "../../../../include/net/engine.hpp"
+#include "../../../../include/net/eth/eth.hpp"
+#include "../../../../include/net/eth/xdp.hpp"
 
 /**
  * Подключаем внутренний заголовочный файл

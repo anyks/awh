@@ -32,7 +32,7 @@
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <net/backend/win/message.hpp>
+#include "../../../../include/net/backend/win/message.hpp"
 
 /**
  * Используем стандартное пространство имён

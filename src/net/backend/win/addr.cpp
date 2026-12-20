@@ -51,7 +51,7 @@
 #include <vector>
 #include <cstring>
 #include <shared_mutex>
-#include <net/backend/win/tunnel.hpp>
+#include "../../../../include/net/backend/win/tunnel.hpp"
 /**
  * @brief Средства блокировок фреймворка
  *
@@ -61,17 +61,17 @@
  *       такой замок остановил бы потомка намертво
  *
  */
-#include <sys/locker.hpp>
+#include "../../../../include/sys/locker.hpp"
 
 /**
  * Подключаем единую точку подключения системных заголовков MS Windows
  */
-#include <sys/macro/win32.hpp>
+#include "../../../../include/sys/macro/win32.hpp"
 
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <net/eth/eth.hpp>
+#include "../../../../include/net/eth/eth.hpp"
 
 /**
  * @brief Средства опроса сетевых устройств и соседей канального уровня
@@ -79,7 +79,7 @@
  */
 #include <iphlpapi.h>
 #include <netioapi.h>
-#include <sys/log.hpp>
+#include "../../../../include/sys/log.hpp"
 
 /**
  * Используем стандартное пространство имён

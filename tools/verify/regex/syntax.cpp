@@ -4,11 +4,11 @@
 #include <string>
 #include <vector>
 #include <map>
-#include <regex/parser.hpp>
+#include "../../../include/regex/parser.hpp"
 
 #define PCRE2_CODE_UNIT_WIDTH 8
 #include <pcre2.h>
-#include <sys/fmk.hpp>
+#include "../../../include/sys/fmk.hpp"
 
 using namespace std;
 using namespace awh;

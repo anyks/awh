@@ -34,8 +34,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/log.hpp>
-#include <proto/quic/handshake.hpp>
+#include "../../../include/sys/log.hpp"
+#include "../../../include/proto/quic/handshake.hpp"
 
 /**
  * Подписываемся на стандартное пространство имён

@@ -28,14 +28,14 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <codec/bridge.hpp>
-#include <codec/abc/writer.hpp>
+#include "../../include/codec/bridge.hpp"
+#include "../../include/codec/abc/writer.hpp"
 
 /**
  * Подключаем заголовочные файлы тестового окружения
  */
 #include "../main.hpp"
-#include <sys/fmk.hpp>
+#include "../../include/sys/fmk.hpp"
 
 /**
  * Используем стандартное пространство имён

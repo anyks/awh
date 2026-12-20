@@ -34,15 +34,15 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
-#include <unit/notifier.hpp>
-#include <client/web.hpp>
-#include <server/web.hpp>
-#include <server/http/proxy.hpp>
-#include <server/socks5.hpp>
-#include <cryptography/tls/coder.hpp>
-#include <proto/quic/params.hpp>
+#include "../../../include/sys/fmk.hpp"
+#include "../../../include/sys/log.hpp"
+#include "../../../include/unit/notifier.hpp"
+#include "../../../include/client/web.hpp"
+#include "../../../include/server/web.hpp"
+#include "../../../include/server/http/proxy.hpp"
+#include "../../../include/server/socks5.hpp"
+#include "../../../include/cryptography/tls/coder.hpp"
+#include "../../../include/proto/quic/params.hpp"
 #include "../../../tests/proto/http/proxy/port.hpp"
 
 /**

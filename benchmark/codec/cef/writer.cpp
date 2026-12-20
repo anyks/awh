@@ -30,7 +30,7 @@
  * Подключаем заголовочные файлы бенчмарков
  */
 #include "cef.hpp"
-#include <sys/log.hpp>
+#include "../../../include/sys/log.hpp"
 
 /**
  * Подключаем заголовочные файлы проекта

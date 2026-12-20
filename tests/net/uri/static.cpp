@@ -32,7 +32,7 @@
  * Подключаем заголовочный файлы проекта
  */
 #include "uri.hpp"
-#include <sys/fmk.hpp>
+#include "../../../include/sys/fmk.hpp"
 
 /**
  * @brief Тест создания объекта работы с URI

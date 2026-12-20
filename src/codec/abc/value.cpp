@@ -30,8 +30,8 @@
 /**
  * Подключаем заголовочные файлы модуля
  */
-#include <codec/numeric.hpp>
-#include <codec/abc/value.hpp>
+#include "../../../include/codec/numeric.hpp"
+#include "../../../include/codec/abc/value.hpp"
 
 /**
  * Используем стандартное пространство имён

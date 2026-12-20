@@ -55,8 +55,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <args/args.hpp>
-#include <sys/fmk.hpp>
+#include "../../include/args/args.hpp"
+#include "../../include/sys/fmk.hpp"
 
 /**
  * Используем стандартное пространство имён

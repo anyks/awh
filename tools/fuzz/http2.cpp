@@ -35,9 +35,9 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <proto/http/parser/http2/http.hpp>
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
+#include "../../include/proto/http/parser/http2/http.hpp"
+#include "../../include/sys/log.hpp"
+#include "../../include/sys/fmk.hpp"
 
 /**
  * Используем стандартное пространство имён

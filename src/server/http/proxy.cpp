@@ -31,17 +31,17 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
-#include <net/queue.hpp>
-#include <client/socks5.hpp>
-#include <client/http/proxy.hpp>
-#include <proto/http/parser/http1/http.hpp>
+#include "../../../include/sys/fmk.hpp"
+#include "../../../include/sys/log.hpp"
+#include "../../../include/net/queue.hpp"
+#include "../../../include/client/socks5.hpp"
+#include "../../../include/client/http/proxy.hpp"
+#include "../../../include/proto/http/parser/http1/http.hpp"
 
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <server/http/proxy.hpp>
+#include "../../../include/server/http/proxy.hpp"
 
 /**
  * Подключаем внутренние заголовочные файлы модуля

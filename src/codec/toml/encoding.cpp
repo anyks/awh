@@ -23,13 +23,13 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/log.hpp>
-#include <encoding/unicode/utf8.hpp>
+#include "../../../include/sys/log.hpp"
+#include "../../../include/encoding/unicode/utf8.hpp"
 
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <codec/toml/encoding.hpp>
+#include "../../../include/codec/toml/encoding.hpp"
 
 /**
  * Используем стандартное пространство имён

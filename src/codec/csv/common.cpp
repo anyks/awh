@@ -28,13 +28,13 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <encoding/ascii.hpp>
-#include <num/lexical/lexical.hpp>
+#include "../../../include/encoding/ascii.hpp"
+#include "../../../include/num/lexical/lexical.hpp"
 
 /**
  * Подключаем заголовочный файлй модуля
  */
-#include <codec/csv/common.hpp>
+#include "../../../include/codec/csv/common.hpp"
 
 /**
  * Используем стандартное пространство имён

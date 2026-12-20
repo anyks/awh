@@ -22,7 +22,7 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <compressor/types.hpp>
+#include "../../include/compressor/types.hpp"
 
 /**
  * Используем стандартное пространство имён

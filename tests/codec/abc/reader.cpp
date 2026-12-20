@@ -33,9 +33,9 @@
  * Подключаем заголовочные файлы проекта
  */
 #include <gtest/gtest.h>
-#include <codec/abc/reader.hpp>
-#include <codec/abc/writer.hpp>
-#include <sys/log.hpp>
+#include "../../../include/codec/abc/reader.hpp"
+#include "../../../include/codec/abc/writer.hpp"
+#include "../../../include/sys/log.hpp"
 
 /**
  * Используем стандартное пространство имён

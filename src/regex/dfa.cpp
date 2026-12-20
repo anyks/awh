@@ -29,8 +29,8 @@
 /**
  * Подключаем заголовочные файлы модуля
  */
-#include <regex/dfa.hpp>
-#include <regex/probe.hpp>
+#include "../../include/regex/dfa.hpp"
+#include "../../include/regex/probe.hpp"
 
 /**
  * Подключаем внутренние помощники модуля

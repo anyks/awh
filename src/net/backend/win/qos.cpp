@@ -36,12 +36,12 @@
  *       такой замок остановил бы потомка намертво
  *
  */
-#include <sys/locker.hpp>
+#include "../../../../include/sys/locker.hpp"
 
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <net/backend/win/qos.hpp>
+#include "../../../../include/net/backend/win/qos.hpp"
 
 /**
  * @brief Средства подсистемы качества обслуживания
@@ -52,7 +52,7 @@
  *
  */
 #include <qos2.h>
-#include <sys/log.hpp>
+#include "../../../../include/sys/log.hpp"
 
 /**
  * Используем стандартное пространство имён

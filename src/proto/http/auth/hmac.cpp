@@ -38,9 +38,9 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
-#include <proto/http/auth/hmac.hpp>
+#include "../../../../include/sys/fmk.hpp"
+#include "../../../../include/sys/log.hpp"
+#include "../../../../include/proto/http/auth/hmac.hpp"
 
 /**
  * Используем стандартное пространство имён

@@ -27,18 +27,18 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
+#include "../../include/sys/fmk.hpp"
+#include "../../include/sys/log.hpp"
 
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <args/args.hpp>
+#include "../../include/args/args.hpp"
 
 /**
  * Подключаем заголовочный файл разбора записи числа
  */
-#include <num/lexical/lexical.hpp>
+#include "../../include/num/lexical/lexical.hpp"
 
 /**
  * Если операционной системой является MS Windows

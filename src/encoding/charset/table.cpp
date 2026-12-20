@@ -25,7 +25,7 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <encoding/charset/charset.hpp>
+#include "../../../include/encoding/charset/charset.hpp"
 
 /**
  * Используем стандартное пространство имён

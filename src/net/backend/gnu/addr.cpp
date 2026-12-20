@@ -51,12 +51,12 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
-#include <sys/locker.hpp>
-#include <net/eth/addr.hpp>
-#include <net/eth/gateway.hpp>
-#include <net/backend/gnu/netlink.hpp>
+#include "../../../../include/sys/fmk.hpp"
+#include "../../../../include/sys/log.hpp"
+#include "../../../../include/sys/locker.hpp"
+#include "../../../../include/net/eth/addr.hpp"
+#include "../../../../include/net/eth/gateway.hpp"
+#include "../../../../include/net/backend/gnu/netlink.hpp"
 
 /**
  * Используем стандартное пространство имён

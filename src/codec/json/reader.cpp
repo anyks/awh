@@ -27,13 +27,13 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <sys/log.hpp>
+#include "../../../include/sys/log.hpp"
 
 /**
  * Подключаем заголовочные файлы модуля
  */
-#include <codec/json/common.hpp>
-#include <codec/json/reader.hpp>
+#include "../../../include/codec/json/common.hpp"
+#include "../../../include/codec/json/reader.hpp"
 
 /**
  * Используем стандартное пространство имён

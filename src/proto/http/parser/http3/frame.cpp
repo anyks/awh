@@ -22,7 +22,7 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <proto/http/parser/http3/frame.hpp>
+#include "../../../../../include/proto/http/parser/http3/frame.hpp"
 
 /**
  * Используем стандартное пространство имён

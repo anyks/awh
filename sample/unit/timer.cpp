@@ -27,9 +27,9 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
-#include <unit/timer.hpp>
+#include "../../include/sys/log.hpp"
+#include "../../include/sys/fmk.hpp"
+#include "../../include/unit/timer.hpp"
 
 /**
  * Используем пространство имён AWH

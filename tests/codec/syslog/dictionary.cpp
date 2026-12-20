@@ -18,7 +18,7 @@
  * @copyright Copyright © 2026
  *
  */
-#include <codec/syslog/syslog.hpp>
+#include "../../../include/codec/syslog/syslog.hpp"
 
 /**
  * Стандартные заголовочные файлы
@@ -38,7 +38,7 @@
 /**
  * Подавляем системные макросы, занявшие имена членов перечислений AWH
  */
-#include <sys/macro/suppress.hpp>
+#include "../../../include/sys/macro/suppress.hpp"
 
 /**
  * Используем стандартное пространство имён

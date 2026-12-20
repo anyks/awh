@@ -35,8 +35,8 @@
  * Подключаем заголовочные файлы проверок
  */
 #include "../journal.hpp"
-#include <codec/json/json.hpp>
-#include <sys/log.hpp>
+#include "../../../include/codec/json/json.hpp"
+#include "../../../include/sys/log.hpp"
 
 /**
  * @brief Пространство имён проверок этого файла

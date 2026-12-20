@@ -65,8 +65,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <net/engine.hpp>
-#include <sys/fmk.hpp>
+#include "../../../include/net/engine.hpp"
+#include "../../../include/sys/fmk.hpp"
 
 /**
  * Используем пространство имён AWH

@@ -49,9 +49,9 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <codec/abc/abc.hpp>
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
+#include "../../include/codec/abc/abc.hpp"
+#include "../../include/sys/log.hpp"
+#include "../../include/sys/fmk.hpp"
 
 /**
  * Используем стандартное пространство имён

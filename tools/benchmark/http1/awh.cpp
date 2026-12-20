@@ -33,8 +33,8 @@
 /**
  * Подключаем заголовочный файл сравниваемой реализации
  */
-#include <proto/http/parser/http1/http.hpp>
-#include <sys/fmk.hpp>
+#include "../../../include/proto/http/parser/http1/http.hpp"
+#include "../../../include/sys/fmk.hpp"
 
 /**
  * Подписываемся на пространство имён HTTP-протокола

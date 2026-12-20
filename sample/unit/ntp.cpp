@@ -22,10 +22,10 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
-#include <unit/ntp.hpp>
-#include <sys/chrono.hpp>
+#include "../../include/sys/log.hpp"
+#include "../../include/sys/fmk.hpp"
+#include "../../include/unit/ntp.hpp"
+#include "../../include/sys/chrono.hpp"
 
 /**
  * Используем пространство имён AWH

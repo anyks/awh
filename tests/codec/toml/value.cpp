@@ -37,7 +37,7 @@
 #include <cmath>
 #include <limits>
 #include <string>
-#include <encoding/unicode/utf8.hpp>
+#include "../../../include/encoding/unicode/utf8.hpp"
 #include <vector>
 #include <fstream>
 
@@ -50,9 +50,9 @@
  * Подключаем заголовочный файл выдачи пути во временном каталоге системы
  */
 #include "../temporary.hpp"
-#include <codec/toml/toml.hpp>
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
+#include "../../../include/codec/toml/toml.hpp"
+#include "../../../include/sys/log.hpp"
+#include "../../../include/sys/fmk.hpp"
 
 /**
  * @brief Пространство имён проверок этого файла

@@ -30,8 +30,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fmk.hpp>
-#include <cryptography/hash.hpp>
+#include "../../include/sys/fmk.hpp"
+#include "../../include/cryptography/hash.hpp"
 
 /**
  * Используем пространство имён AWH

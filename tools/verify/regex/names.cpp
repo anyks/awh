@@ -2,11 +2,11 @@
 #include <cstdio>
 #include <string>
 #include <vector>
-#include <regex/engine.hpp>
+#include "../../../include/regex/engine.hpp"
 #include "silent.hpp"
 #define PCRE2_CODE_UNIT_WIDTH 8
 #include <pcre2.h>
-#include <sys/fmk.hpp>
+#include "../../../include/sys/fmk.hpp"
 using namespace std; using namespace awh;
 struct Item { const char * pattern; const char * text; };
 int main(){

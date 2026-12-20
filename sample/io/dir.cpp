@@ -30,9 +30,9 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <net/engine.hpp>
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
+#include "../../include/net/engine.hpp"
+#include "../../include/sys/log.hpp"
+#include "../../include/sys/fmk.hpp"
 
 /**
  * Используем пространство имён AWH

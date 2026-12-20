@@ -21,12 +21,12 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/log.hpp>
+#include "../../include/sys/log.hpp"
 
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <alloc/vessel.hpp>
+#include "../../include/alloc/vessel.hpp"
 
 /**
  * @brief Безымянное пространство имён

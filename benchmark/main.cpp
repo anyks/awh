@@ -46,13 +46,13 @@
  * Подключаем заголовочный файл главного модуля бенчмарков
  */
 #include "main.hpp"
-#include <sys/fmk.hpp>
+#include "../include/sys/fmk.hpp"
 
 /**
  * Счётчик выдач распределителя нужен стенду при включённом счёте
  */
 #if !defined(AWH_ALLOC_DISABLED) && defined(AWH_ALLOC_COUNTING)
-	#include <alloc/alloc.hpp>
+	#include "../include/alloc/alloc.hpp"
 #endif
 
 /**

@@ -29,14 +29,14 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/log.hpp>
-#include <num/lexical/lexical.hpp>
+#include "../../../include/sys/log.hpp"
+#include "../../../include/num/lexical/lexical.hpp"
 
 /**
  * Подключаем заголовочные файлы модуля
  */
-#include <codec/json/writer.hpp>
-#include <codec/json/encoding.hpp>
+#include "../../../include/codec/json/writer.hpp"
+#include "../../../include/codec/json/encoding.hpp"
 
 /**
  * Подключаем внутренние помощники модуля

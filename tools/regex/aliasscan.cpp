@@ -35,8 +35,8 @@
 /**
  * Подключаем заголовочные файлы проекта и штатного набора
  */
-#include <regex/engine.hpp>
-#include <regex/codegen.hpp>
+#include "../../include/regex/engine.hpp"
+#include "../../include/regex/codegen.hpp"
 #include "../../benchmark/regex/matching/matching.hpp"
 
 /**

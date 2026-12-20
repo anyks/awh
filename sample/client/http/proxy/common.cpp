@@ -26,7 +26,7 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <proto/quic/params.hpp>
+#include "../../../../include/proto/quic/params.hpp"
 
 /**
  * Используем пространство имён AWH

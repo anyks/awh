@@ -21,12 +21,12 @@
 /**
  * Подключаем средства управления развёртыванием функций
  */
-#include <regex/common.hpp>
+#include "../../include/regex/common.hpp"
 
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <regex/prefilter.hpp>
+#include "../../include/regex/prefilter.hpp"
 
 /**
  * Подключаем внутренние помощники модуля

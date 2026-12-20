@@ -26,17 +26,17 @@
  *       заводить рамке замену незачем, а правила местности протокольным именам чужды
  *
  */
-#include <encoding/ascii.hpp>
+#include "../../../include/encoding/ascii.hpp"
 
 /**
  * Подключаем заголовочные файлы модуля
  */
-#include <codec/syslog/dictionary.hpp>
+#include "../../../include/codec/syslog/dictionary.hpp"
 
 /**
  * Подавляем системные макросы, занявшие имена членов перечислений ниже
  */
-#include <sys/macro/suppress.hpp>
+#include "../../../include/sys/macro/suppress.hpp"
 
 /**
  * Используем стандартное пространство имён
@@ -281,4 +281,4 @@ size_t awh::codec::syslog::severities::size() noexcept {
 /**
  * Возвращаем имена, системными макросами занятые
  */
-#include <sys/macro/restore.hpp>
+#include "../../../include/sys/macro/restore.hpp"

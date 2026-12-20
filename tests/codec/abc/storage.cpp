@@ -59,7 +59,7 @@
 	 *       `TEXT` сталкиваются с именами членов перечислений AWH
 	 *
 	 */
-	#include <sys/macro/win32.hpp>
+	#include "../../../include/sys/macro/win32.hpp"
 #endif
 
 /**
@@ -71,9 +71,9 @@
  * Подключаем заголовочный файл выдачи пути во временном каталоге системы
  */
 #include "../temporary.hpp"
-#include <codec/abc/abc.hpp>
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
+#include "../../../include/codec/abc/abc.hpp"
+#include "../../../include/sys/log.hpp"
+#include "../../../include/sys/fmk.hpp"
 
 /**
  * Снимаем макросы MS Windows, сталкивающиеся с именами членов перечислений AWH
@@ -82,7 +82,7 @@
  *       MS Windows, и снимать их прежде подключения нельзя
  *
  */
-#include <sys/macro/suppress.hpp>
+#include "../../../include/sys/macro/suppress.hpp"
 
 /**
  * Используем стандартное пространство имён

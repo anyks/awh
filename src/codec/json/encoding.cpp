@@ -28,14 +28,14 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/log.hpp>
-#include <encoding/unicode/utf8.hpp>
+#include "../../../include/sys/log.hpp"
+#include "../../../include/encoding/unicode/utf8.hpp"
 
 /**
  * Подключаем заголовочные файлы модуля
  */
-#include <codec/json/common.hpp>
-#include <codec/json/encoding.hpp>
+#include "../../../include/codec/json/common.hpp"
+#include "../../../include/codec/json/encoding.hpp"
 
 /**
  * Подключаем внутренние помощники модуля

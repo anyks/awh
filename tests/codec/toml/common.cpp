@@ -28,7 +28,7 @@
  * Подключаем заголовочные файлы проекта
  */
 #include <gtest/gtest.h>
-#include <codec/toml/toml.hpp>
+#include "../../../include/codec/toml/toml.hpp"
 
 /**
  * Используем стандартное пространство имён

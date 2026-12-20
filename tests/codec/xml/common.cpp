@@ -41,14 +41,14 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <codec/xml/xml.hpp>
-#include <codec/csv/csv.hpp>
+#include "../../../include/codec/xml/xml.hpp"
+#include "../../../include/codec/csv/csv.hpp"
 
 /**
  * Подключаем заголовочные файлы тестового окружения
  */
 #include "../../main.hpp"
-#include <sys/log.hpp>
+#include "../../../include/sys/log.hpp"
 
 /**
  * Подключаем заголовочные файлы помощников проверок

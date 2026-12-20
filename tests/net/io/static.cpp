@@ -24,7 +24,7 @@
  * Подключаем стандартные модули
  */
 #include <cinttypes>
-#include <alloc/alloc.hpp>
+#include "../../../include/alloc/alloc.hpp"
 /**
  * Подключаем заголовок опроса состава файловой системы
  *
@@ -55,7 +55,7 @@
 	/**
 	 * Подключаем единую точку подключения системных заголовков MS Windows
 	 */
-	#include <sys/macro/win32.hpp>
+	#include "../../../include/sys/macro/win32.hpp"
 	/**
 	 * Подключаем отчёт о памяти процесса
 	 *
@@ -158,14 +158,14 @@
  *       нужны самим заголовкам MS Windows, и снимать их прежде подключения нельзя
  *
  */
-#include <sys/macro/suppress.hpp>
+#include "../../../include/sys/macro/suppress.hpp"
 
 /**
  * Подключаем модуль волокон
  */
-#include <sys/fiber.hpp>
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
+#include "../../../include/sys/fiber.hpp"
+#include "../../../include/sys/fmk.hpp"
+#include "../../../include/sys/log.hpp"
 
 /**
  * Системные заголовочные файлы
@@ -27252,7 +27252,7 @@ TEST_F(IoFixture, IoTimerAndSocketSameBatchTest){
  * Возвращаем системные макросы потребителю библиотеки:
  * имена, подавленные в начале файла, снова принадлежат ему
  */
-#include <sys/macro/restore.hpp>
+#include "../../../include/sys/macro/restore.hpp"
 
 /**
  * Снимаем макрос FS: у illumos он занят именем сегментного регистра

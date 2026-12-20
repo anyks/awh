@@ -23,13 +23,13 @@
 /**
  * Подключаем заголовочный файл проекта
  */
-#include <sys/log.hpp>
+#include "../../include/sys/log.hpp"
 
 /**
  * Подключаем заголовочные файлы модуля
  */
-#include <regex/probe.hpp>
-#include <regex/engine.hpp>
+#include "../../include/regex/probe.hpp"
+#include "../../include/regex/engine.hpp"
 
 /**
  * Подключаем внутренние помощники модуля

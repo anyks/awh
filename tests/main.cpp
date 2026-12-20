@@ -23,8 +23,8 @@
  * Подключаем заголовочный файл главного модуля тестов
  */
 #include "main.hpp"
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
+#include "../include/sys/fmk.hpp"
+#include "../include/sys/log.hpp"
 
 /**
  * @brief Сторож состояния журнала работы

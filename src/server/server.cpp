@@ -23,13 +23,13 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sys/fmk.hpp>
-#include <sys/log.hpp>
+#include "../../include/sys/fmk.hpp"
+#include "../../include/sys/log.hpp"
 
 /**
  * Подключаем заголовочный файл модуля
  */
-#include <server/server.hpp>
+#include "../../include/server/server.hpp"
 
 /**
  * Используем стандартное пространство имён

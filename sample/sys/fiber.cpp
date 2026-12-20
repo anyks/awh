@@ -23,10 +23,10 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <net/engine.hpp>
-#include <sys/log.hpp>
-#include <sys/fmk.hpp>
-#include <sys/fiber.hpp>
+#include "../../include/net/engine.hpp"
+#include "../../include/sys/log.hpp"
+#include "../../include/sys/fmk.hpp"
+#include "../../include/sys/fiber.hpp"
 
 /**
  * Используем пространство имён AWH
