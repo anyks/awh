@@ -38,6 +38,7 @@
  */
 #include <sys/log.hpp>
 #include <net/eth/sctp.hpp>
+#include "../../internal/sctp.inc"
 
 /**
  * Если размер MTU для SCTP сообщений в IPv4 не определён
@@ -1715,8 +1716,19 @@ ssize_t awh::eth::sctp::receive(const net::socket_t sock, void * buffer, const s
 ssize_t awh::eth::sctp::send(const net::socket_t sock, const void * buffer, const size_t size, const struct sockaddr * addr, const socklen_t length, const struct sctp_sndrcvinfo & info, const bool complete, const event::type_t type, const event::family_t family) noexcept {
 	// Размер блока полезной нагрузки сообщения
 	size_t payload = size;
-	// Если потоковое событие: блок по MTU семейства, чтобы ядро не дробило сообщение на DATA-чанки
-	if(type == event::type_t::STREAM){
+	/**
+	 * @brief Если потоковое событие и ядро больное: блок по MTU семейства, чтобы ядро не дробило сообщение на DATA-чанки
+	 *
+	 * @details Патология ряда ядер (6.12 x86, e2k 6.1) — не одиночная задержка сборки,
+	 *          а низкая пропускная способность ПОТОКА фрагментированных сообщений:
+	 *          одиночное сообщение собирается быстро, но множество таких сообщений ползут.
+	 *          Проба разово гонит петлевой обмен объёмом 128 КиБ потоком фрагментируемых
+	 *          (65512) и недробимых (1380) сообщений и сравнивает throughput. Вердикт
+	 *          кэшируется на процесс. Детект поведенческий, не по платформе/версии ядра:
+	 *          6.1 x86 здоровое, а 6.1 e2k больное — строка версии не различит.
+	 *
+	 */
+	if((type == event::type_t::STREAM) && slowFragmentation()){
 		/**
 		 * Определяем переданное семейство адресов
 		 */
