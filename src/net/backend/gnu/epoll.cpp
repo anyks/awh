@@ -171,6 +171,21 @@
 #endif
 
 /**
+ * Если окно всплеска ограничения пропускной способности не определено
+ */
+#if !defined(AWH_BANDWIDTH_BURST_WINDOW)
+	/**
+	 * @brief Устанавливаем окно всплеска ограничения пропускной способности в 10 миллисекунд
+	 *
+	 * @note Окно задаёт две величины разом: сколько токенов ведро накапливает
+	 *       за простой и сколько октетов отдаётся за одну операцию. Десять
+	 *       миллисекунд - тот же запас, что ведро приёма держало и прежде
+	 *
+	 */
+	#define AWH_BANDWIDTH_BURST_WINDOW .01
+#endif
+
+/**
  * Если размер MTU для UDP сообщений в IPv4 не определён
  */
 #if !defined(AWH_MTU_UDP_IPV4_PAYLOAD_SIZE)
@@ -202,21 +217,6 @@
 	 *
 	 */
 	#define AWH_MTU_UDP_IPV6_PAYLOAD_SIZE 0x564
-#endif
-
-/**
- * Если окно всплеска ограничения пропускной способности не определено
- */
-#if !defined(AWH_BANDWIDTH_BURST_WINDOW)
-	/**
-	 * @brief Устанавливаем окно всплеска ограничения пропускной способности в 10 миллисекунд
-	 *
-	 * @note Окно задаёт две величины разом: сколько токенов ведро накапливает
-	 *       за простой и сколько октетов отдаётся за одну операцию. Десять
-	 *       миллисекунд - тот же запас, что ведро приёма держало и прежде
-	 *
-	 */
-	#define AWH_BANDWIDTH_BURST_WINDOW .01
 #endif
 
 /**
@@ -255,16 +255,16 @@
  * Стандартные заголовочные файлы
  */
 #include <set>
+#include <mutex>
 #include <ctime>
 #include <cerrno>
 #include <atomic>
-#include <mutex>
 #include <memory>
 #include <vector>
-#include <algorithm>
 #include <cstdint>
 #include <cstdlib>
 #include <iostream>
+#include <algorithm>
 #include <unordered_map>
 
 /**
@@ -273,8 +273,6 @@
 #include <pwd.h>
 #include <fcntl.h>
 #include <unistd.h>
-#include <sys/locker.hpp>
-#include <sys/dirent.hpp>
 #include <limits.h>
 #include <sys/un.h>
 #include <sys/uio.h>
@@ -290,7 +288,7 @@
 #include <netinet/tcp.h>
 
 /**
- * Заголовочный файл для работы с протоколом SCTP
+ * @brief Заголовочный файл для работы с протоколом SCTP
  *
  * @note Заголовок этот поставляется отдельным пакетом (lksctp-tools), а не самой
  *       стандартной библиотекой, оттого подключение и обставлено проверкой
@@ -301,7 +299,7 @@
 #endif
 
 /**
- * Заголовочный файл подмены системных вызовов обходными сетевыми стеками
+ * @brief Заголовочный файл подмены системных вызовов обходными сетевыми стеками
  *
  * @note Подключается последним из системных: он замещает имена вызовов на свои и
  *       обязан видеть исходные объявления уже подключёнными
@@ -330,6 +328,8 @@
 #include <sys/os.hpp>
 #include <sys/fmk.hpp>
 #include <sys/log.hpp>
+#include <sys/locker.hpp>
+#include <sys/dirent.hpp>
 #include <net/addr.hpp>
 #include <net/queue.hpp>
 #include <net/engine.hpp>
@@ -17758,7 +17758,9 @@ namespace io {
 											reinterpret_cast <const uint8_t *> (buffer),
 											size, nullptr, 0,
 											peer->transfer.sctp.use().info,
-											peer->transfer.sctp.use().complete
+											peer->transfer.sctp.use().complete,
+											peer->state.type,
+											peer->state.family
 										);
 									// Выполняем отправку данных в TCP/IP сокет
 									else bytes = ::handoff::send(peer, peer->transfer.fd, reinterpret_cast <const uint8_t *> (buffer), size);
@@ -18184,7 +18186,9 @@ namespace io {
 											reinterpret_cast <const uint8_t *> (buffer),
 											size, nullptr, 0,
 											peer->transfer.sctp.use().info,
-											peer->transfer.sctp.use().complete
+											peer->transfer.sctp.use().complete,
+											peer->state.type,
+											peer->state.family
 										);
 									// Выполняем отправку данных в UDP-сокет
 									else bytes = ::handoff::send(peer, peer->transfer.fd, reinterpret_cast <const uint8_t *> (buffer), size);
@@ -19136,19 +19140,20 @@ namespace io {
 								error = event::error_t::INVALID_SOCKET;
 							break;
 							/**
-							 * Если пакет негоден для устройства
+							 * @brief Если пакет негоден для устройства
 							 *
-							 * Негодный пакет НЕ равен негодному устройству
+							 * @note Негодный пакет НЕ равен негодному устройству
 							 *
-							 * `EINVAL` у туннельного устройства означает, что негоден САМ пакет, а не
-							 * описатель: длина не сходится с заголовком, семейство не то, кадр короче
-							 * заголовка. Стояло это вместе с EBADF и ENOENT, а те ведут к сносу
-							 * устройства - и одна испорченная датаграмма, пришедшая по несущей связи,
-							 * сносила туннель НАВСЕГДА, тогда как узел продолжал работу как ни в чём
-							 * не бывало
+							 * @details `EINVAL` у туннельного устройства означает, что негоден САМ пакет, а не
+							 *          описатель: длина не сходится с заголовком, семейство не то, кадр короче
+							 *          заголовка. Стояло это вместе с EBADF и ENOENT, а те ведут к сносу
+							 *          устройства - и одна испорченная датаграмма, пришедшая по несущей связи,
+							 *          сносила туннель НАВСЕГДА, тогда как узел продолжал работу как ни в чём
+							 *          не бывало.
 							 *
-							 * Доказано опытом: устройств tun было 1, послана одна негодная датаграмма
-							 * с третьей машины, стало 0, а сервер жив
+							 * @note Доказано опытом: устройств tun было 1, послана одна негодная датаграмма
+							 *       с третьей машины, стало 0, а сервер жив
+							 *
 							 */
 							case EINVAL:
 								// Устанавливаем идентификатор полученной ошибки
@@ -19311,7 +19316,9 @@ namespace io {
 											reinterpret_cast <const uint8_t *> (buffer),
 											size, nullptr, 0,
 											client->transfer.sctp.use().info,
-											client->transfer.sctp.use().complete
+											client->transfer.sctp.use().complete,
+											client->state.type,
+											client->state.family
 										);
 									// Выполняем отправку данных в TCP/IP сокет
 									else bytes = ::handoff::send(client, client->transfer.fd, reinterpret_cast <const uint8_t *> (buffer), size);
@@ -20151,7 +20158,9 @@ namespace io {
 												&::__awh_trust_cast__ <struct sockaddr> (client->endpoint.server),
 												client->endpoint.size,
 												client->transfer.sctp.use().info,
-												client->transfer.sctp.use().complete
+												client->transfer.sctp.use().complete,
+												client->state.type,
+												client->state.family
 											);
 										// Выполняем отправку данных в TCP/IP сокет
 										else bytes = ::handoff::send(client, client->transfer.fd, reinterpret_cast <const uint8_t *> (buffer), size);
@@ -20170,7 +20179,9 @@ namespace io {
 												&::__awh_trust_cast__ <struct sockaddr> (client->endpoint.server),
 												client->endpoint.size,
 												client->transfer.sctp.use().info,
-												client->transfer.sctp.use().complete
+												client->transfer.sctp.use().complete,
+												client->state.type,
+												client->state.family
 											);
 										// Выполняем отправку данных в UDP-сокет
 										else bytes = eth::socket::datagram(
@@ -21876,7 +21887,9 @@ namespace io {
 											peer->transfer.fd,
 											buffer, size, nullptr, 0,
 											peer->transfer.sctp.use().info,
-											peer->transfer.sctp.use().complete
+											peer->transfer.sctp.use().complete,
+											peer->state.type,
+											peer->state.family
 										);
 									// Выполняем отправку данных в TCP/IP сокет
 									else bytes = ::handoff::send(peer, peer->transfer.fd, buffer, size);
@@ -22285,7 +22298,9 @@ namespace io {
 											peer->transfer.fd,
 											buffer, size, nullptr, 0,
 											peer->transfer.sctp.use().info,
-											peer->transfer.sctp.use().complete
+											peer->transfer.sctp.use().complete,
+											peer->state.type,
+											peer->state.family
 										);
 									// Выполняем отправку данных в сокет
 									else bytes = ::handoff::send(peer, peer->transfer.fd, buffer, size);
@@ -22637,7 +22652,9 @@ namespace io {
 								peer->transfer.fd,
 								buffer, size, nullptr, 0,
 								peer->transfer.sctp.use().info,
-								peer->transfer.sctp.use().complete
+								peer->transfer.sctp.use().complete,
+								peer->state.type,
+								peer->state.family
 							);
 						// Выполняем отправку данных в TCP/IP сокет
 						else bytes = ::handoff::send(peer, peer->transfer.fd, buffer, size);
@@ -22729,7 +22746,9 @@ namespace io {
 											peer->transfer.fd,
 											buffer, size, nullptr, 0,
 											peer->transfer.sctp.use().info,
-											peer->transfer.sctp.use().complete
+											peer->transfer.sctp.use().complete,
+											peer->state.type,
+											peer->state.family
 										);
 									// Выполняем отправку данных в TCP/IP сокет
 									else bytes = ::handoff::send(peer, peer->transfer.fd, buffer, size);
@@ -23075,7 +23094,9 @@ namespace io {
 												peer->transfer.fd,
 												buffer, size, nullptr, 0,
 												peer->transfer.sctp.use().info,
-												peer->transfer.sctp.use().complete
+												peer->transfer.sctp.use().complete,
+												peer->state.type,
+												peer->state.family
 											);
 										// Выполняем отправку данных в TCP/IP сокет
 										else bytes = ::handoff::send(peer, peer->transfer.fd, buffer, size);
@@ -23404,7 +23425,9 @@ namespace io {
 								peer->transfer.fd,
 								buffer, size, nullptr, 0,
 								peer->transfer.sctp.use().info,
-								peer->transfer.sctp.use().complete
+								peer->transfer.sctp.use().complete,
+								peer->state.type,
+								peer->state.family
 							);
 						// Выполняем отправку данных в TCP/IP сокет
 						else bytes = ::handoff::send(peer, peer->transfer.fd, buffer, size);
@@ -25482,7 +25505,9 @@ namespace io {
 											client->transfer.fd,
 											buffer, size, nullptr, 0,
 											client->transfer.sctp.use().info,
-											client->transfer.sctp.use().complete
+											client->transfer.sctp.use().complete,
+											client->state.type,
+											client->state.family
 										);
 									// Выполняем отправку данных в TCP/IP сокет
 									else bytes = ::handoff::send(client, client->transfer.fd, buffer, size);
@@ -25891,7 +25916,9 @@ namespace io {
 											client->transfer.fd,
 											buffer, size, nullptr, 0,
 											client->transfer.sctp.use().info,
-											client->transfer.sctp.use().complete
+											client->transfer.sctp.use().complete,
+											client->state.type,
+											client->state.family
 										);
 									// Выполняем отправку данных в сокет
 									else bytes = ::handoff::send(client, client->transfer.fd, buffer, size);
@@ -26243,7 +26270,9 @@ namespace io {
 								client->transfer.fd,
 								buffer, size, nullptr, 0,
 								client->transfer.sctp.use().info,
-								client->transfer.sctp.use().complete
+								client->transfer.sctp.use().complete,
+								client->state.type,
+								client->state.family
 							);
 						// Выполняем отправку данных в TCP/IP сокет
 						else bytes = ::handoff::send(client, client->transfer.fd, buffer, size);
@@ -27897,7 +27926,9 @@ namespace io {
 												&::__awh_trust_cast__ <struct sockaddr> (client->endpoint.server),
 												client->endpoint.size,
 												client->transfer.sctp.use().info,
-												client->transfer.sctp.use().complete
+												client->transfer.sctp.use().complete,
+												client->state.type,
+												client->state.family
 											);
 										// Выполняем отправку данных в сокет
 										else bytes = ::handoff::send(client, client->transfer.fd, buffer, size);
@@ -28245,7 +28276,9 @@ namespace io {
 													&::__awh_trust_cast__ <struct sockaddr> (client->endpoint.server),
 													client->endpoint.size,
 													client->transfer.sctp.use().info,
-													client->transfer.sctp.use().complete
+													client->transfer.sctp.use().complete,
+													client->state.type,
+													client->state.family
 												);
 											// Выполняем отправку данных в сокет
 											else bytes = ::handoff::send(client, client->transfer.fd, buffer, size);
@@ -28576,7 +28609,9 @@ namespace io {
 									&::__awh_trust_cast__ <struct sockaddr> (client->endpoint.server),
 									client->endpoint.size,
 									client->transfer.sctp.use().info,
-									client->transfer.sctp.use().complete
+									client->transfer.sctp.use().complete,
+									client->state.type,
+									client->state.family
 								);
 							// Выполняем отправку данных в сокет
 							else bytes = ::handoff::send(client, client->transfer.fd, buffer, size);
@@ -28698,7 +28733,9 @@ namespace io {
 												&::__awh_trust_cast__ <struct sockaddr> (client->endpoint.server),
 												client->endpoint.size,
 												client->transfer.sctp.use().info,
-												client->transfer.sctp.use().complete
+												client->transfer.sctp.use().complete,
+												client->state.type,
+												client->state.family
 											);
 										// Выполняем отправку данных в UDP-сокет
 										else bytes = eth::socket::datagram(client->transfer.fd, buffer, size, MSG_NOSIGNAL, &::__awh_trust_cast__ <struct sockaddr> (client->endpoint.server), client->endpoint.size, client->state.family, client->state.traffic);
@@ -29046,7 +29083,9 @@ namespace io {
 													&::__awh_trust_cast__ <struct sockaddr> (client->endpoint.server),
 													client->endpoint.size,
 													client->transfer.sctp.use().info,
-													client->transfer.sctp.use().complete
+													client->transfer.sctp.use().complete,
+													client->state.type,
+													client->state.family
 												);
 											// Выполняем отправку данных в UDP-сокет
 											else bytes = eth::socket::datagram(client->transfer.fd, buffer, size, MSG_NOSIGNAL, &::__awh_trust_cast__ <struct sockaddr> (client->endpoint.server), client->endpoint.size, client->state.family, client->state.traffic);
@@ -29377,7 +29416,9 @@ namespace io {
 									&::__awh_trust_cast__ <struct sockaddr> (client->endpoint.server),
 									client->endpoint.size,
 									client->transfer.sctp.use().info,
-									client->transfer.sctp.use().complete
+									client->transfer.sctp.use().complete,
+									client->state.type,
+									client->state.family
 								);
 							// Выполняем отправку данных в UDP-сокет
 							else bytes = eth::socket::datagram(client->transfer.fd, buffer, size, MSG_NOSIGNAL, &::__awh_trust_cast__ <struct sockaddr> (client->endpoint.server), client->endpoint.size, client->state.family, client->state.traffic);

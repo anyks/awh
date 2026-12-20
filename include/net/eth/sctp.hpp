@@ -568,6 +568,8 @@ namespace awh {
 			 * @param length   размер адреса удалённого узла
 			 * @param info     информационные метаданные сообщения в системном виде
 			 * @param complete признак завершения сообщения на этом куске
+			 * @param type     вид сокета: STREAM отправляется блоками по MTU, чтобы ядро не дробило сообщение
+			 * @param family   семейство адреса для размера блока по MTU
 			 * @return         количество отправленных октетов либо -1 при отказе
 			 *
 			 * \~english
@@ -584,11 +586,13 @@ namespace awh {
 			 * @param length   size of the address of the remote node
 			 * @param info     informational metadata of the message
 			 * @param complete sign of the completion of the message on this piece
+			 * @param type     socket type: STREAM is sent in MTU blocks so the kernel does not fragment the message
+			 * @param family   address family for the MTU block size
 			 * @return         number of the sent octets or -1 at a refusal
 			 *
 			 * \~
 			 */
-			__AWH_SHARED_EXPORT__ ssize_t send(const net::socket_t sock, const void * buffer, const size_t size, const struct sockaddr * addr, const socklen_t length, const struct sctp_sndrcvinfo & info, const bool complete = true) noexcept;
+			__AWH_SHARED_EXPORT__ ssize_t send(const net::socket_t sock, const void * buffer, const size_t size, const struct sockaddr * addr, const socklen_t length, const struct sctp_sndrcvinfo & info, const bool complete = true, const event::type_t type = event::type_t::STREAM, const event::family_t family = event::family_t::IPV4) noexcept;
 		};
 	};
 };

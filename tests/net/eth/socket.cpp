@@ -230,18 +230,40 @@ TEST_F(EthFixture, SocketTimeoutTest){
 	auto sock = awh::eth::socket::issue(awh::event::family_t::IPV4, awh::event::type_t::DATAGRAM, awh::event::protocol_t::UDP);
 	// Проверяем что сокет создан успешно
 	ASSERT_NE(sock, awh::net::invalid_socket_t);
+	/**
+	 * @note Ядро округляет таймаут гнезда ВВЕРХ до целого числа тиков (usecs_to_jiffies),
+	 *       и getTimeout возвращает уже пересчитанные в миллисекунды тики. При HZ=300
+	 *       (Эльбрус) 100 мс дают 31 тик = 103.333 мс, тогда как на x86 с HZ=250/1000
+	 *       100 мс кратны тику и возвращаются ровно. Потому равенство проверяется с
+	 *       допуском в один тик: для HZ>=100 он не превышает 10 мс
+	 *
+	 */
+	// Допуск на округление таймаута до тиков ядра (один тик при HZ>=100)
+	const int32_t tick = 10;
 	// Устанавливаем таймаут на чтение в 100 миллисекунд
 	ASSERT_TRUE(awh::eth::socket::setTimeout(sock, awh::net::socket_event_t::READ, 100));
-	// Проверяем таймаут на чтение в 100 миллисекунд
-	ASSERT_EQ(100, awh::eth::socket::getTimeout(sock, awh::net::socket_event_t::READ));
+	// Получаем таймаут на чтение
+	const int32_t read100 = awh::eth::socket::getTimeout(sock, awh::net::socket_event_t::READ);
+	// Проверяем таймаут на чтение не меньше запрошенных 100 миллисекунд
+	ASSERT_GE(read100, 100);
+	// Проверяем таймаут на чтение в пределах допуска на тик ядра
+	ASSERT_LE(read100, 100 + tick);
 	// Устанавливаем таймаут на запись в 100 миллисекунд
 	ASSERT_TRUE(awh::eth::socket::setTimeout(sock, awh::net::socket_event_t::WRITE, 100));
-	// Проверяем таймаут на запись в 100 миллисекунд
-	ASSERT_EQ(100, awh::eth::socket::getTimeout(sock, awh::net::socket_event_t::WRITE));
+	// Получаем таймаут на запись
+	const int32_t write100 = awh::eth::socket::getTimeout(sock, awh::net::socket_event_t::WRITE);
+	// Проверяем таймаут на запись не меньше запрошенных 100 миллисекунд
+	ASSERT_GE(write100, 100);
+	// Проверяем таймаут на запись в пределах допуска на тик ядра
+	ASSERT_LE(write100, 100 + tick);
 	// Устанавливаем таймаут больше секунды (1500 мс = 1 сек + 500 мс)
 	ASSERT_TRUE(awh::eth::socket::setTimeout(sock, awh::net::socket_event_t::READ, 1500));
-	// Проверяем пересчёт таймаута больше секунды
-	ASSERT_EQ(1500, awh::eth::socket::getTimeout(sock, awh::net::socket_event_t::READ));
+	// Получаем таймаут на чтение после пересчёта
+	const int32_t read1500 = awh::eth::socket::getTimeout(sock, awh::net::socket_event_t::READ);
+	// Проверяем пересчёт таймаута не меньше запрошенных 1500 миллисекунд
+	ASSERT_GE(read1500, 1500);
+	// Проверяем пересчёт таймаута в пределах допуска на тик ядра
+	ASSERT_LE(read1500, 1500 + tick);
 	// Устанавливаем сброс таймаута на чтение в ноль
 	ASSERT_TRUE(awh::eth::socket::setTimeout(sock, awh::net::socket_event_t::READ, 0));
 	// Проверяем сброс таймаута на чтение в ноль

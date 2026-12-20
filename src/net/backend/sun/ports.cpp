@@ -207,6 +207,21 @@
 #endif
 
 /**
+ * Если окно всплеска ограничения пропускной способности не определено
+ */
+#if !defined(AWH_BANDWIDTH_BURST_WINDOW)
+	/**
+	 * @brief Устанавливаем окно всплеска ограничения пропускной способности в 10 миллисекунд
+	 *
+	 * @note Окно задаёт две величины разом: сколько токенов ведро накапливает
+	 *       за простой и сколько октетов отдаётся за одну операцию. Десять
+	 *       миллисекунд - тот же запас, что ведро приёма держало и прежде
+	 *
+	 */
+	#define AWH_BANDWIDTH_BURST_WINDOW .01
+#endif
+
+/**
  * Если размер MTU для UDP сообщений в IPv4 не определён
  */
 #if !defined(AWH_MTU_UDP_IPV4_PAYLOAD_SIZE)
@@ -238,21 +253,6 @@
 	 *
 	 */
 	#define AWH_MTU_UDP_IPV6_PAYLOAD_SIZE 0x564
-#endif
-
-/**
- * Если окно всплеска ограничения пропускной способности не определено
- */
-#if !defined(AWH_BANDWIDTH_BURST_WINDOW)
-	/**
-	 * @brief Устанавливаем окно всплеска ограничения пропускной способности в 10 миллисекунд
-	 *
-	 * @note Окно задаёт две величины разом: сколько токенов ведро накапливает
-	 *       за простой и сколько октетов отдаётся за одну операцию. Десять
-	 *       миллисекунд - тот же запас, что ведро приёма держало и прежде
-	 *
-	 */
-	#define AWH_BANDWIDTH_BURST_WINDOW .01
 #endif
 
 /**
@@ -18835,7 +18835,9 @@ namespace io {
 												reinterpret_cast <const uint8_t *> (buffer),
 												size, nullptr, 0,
 												peer->transfer.sctp.use().info,
-												peer->transfer.sctp.use().complete
+												peer->transfer.sctp.use().complete,
+												peer->state.type,
+												peer->state.family
 											);
 										// Отправляем данные в TCP/IP сокет
 										else bytes = ::handoff::send(peer, peer->transfer.sock, reinterpret_cast <const uint8_t *> (buffer), size);
@@ -19258,7 +19260,9 @@ namespace io {
 												reinterpret_cast <const uint8_t *> (buffer),
 												size, nullptr, 0,
 												peer->transfer.sctp.use().info,
-												peer->transfer.sctp.use().complete
+												peer->transfer.sctp.use().complete,
+												peer->state.type,
+												peer->state.family
 											);
 										// Отправляем данные в UDP-сокет
 										else bytes = ::handoff::send(peer, peer->transfer.sock, reinterpret_cast <const uint8_t *> (buffer), size);
@@ -20406,7 +20410,9 @@ namespace io {
 												reinterpret_cast <const uint8_t *> (buffer),
 												size, nullptr, 0,
 												client->transfer.sctp.use().info,
-												client->transfer.sctp.use().complete
+												client->transfer.sctp.use().complete,
+												client->state.type,
+												client->state.family
 											);
 											/**
 											 * Отмечаем связь заведённой удавшейся посылкой
@@ -21338,7 +21344,9 @@ namespace io {
 													&::__awh_trust_cast__ <struct sockaddr> (client->endpoint.server) : nullptr),
 												((client->transfer.sctp.use().info.sinfo_assoc_id == 0) ? client->endpoint.size : 0),
 												client->transfer.sctp.use().info,
-												client->transfer.sctp.use().complete
+												client->transfer.sctp.use().complete,
+												client->state.type,
+												client->state.family
 											);
 											/**
 											 * Отмечаем связь заведённой удавшейся посылкой
@@ -23081,7 +23089,9 @@ namespace io {
 											peer->transfer.sock,
 											buffer, size, nullptr, 0,
 											peer->transfer.sctp.use().info,
-											peer->transfer.sctp.use().complete
+											peer->transfer.sctp.use().complete,
+											peer->state.type,
+											peer->state.family
 										);
 									// Отправляем данные в TCP/IP сокет
 									else bytes = ::handoff::send(peer, peer->transfer.sock, buffer, size);
@@ -23507,7 +23517,9 @@ namespace io {
 												peer->transfer.sock,
 												buffer, size, nullptr, 0,
 												peer->transfer.sctp.use().info,
-												peer->transfer.sctp.use().complete
+												peer->transfer.sctp.use().complete,
+												peer->state.type,
+												peer->state.family
 											);
 										// Отправляем данные в сокет
 										else bytes = ::handoff::send(peer, peer->transfer.sock, buffer, size);
@@ -23859,7 +23871,9 @@ namespace io {
 									peer->transfer.sock,
 									buffer, size, nullptr, 0,
 									peer->transfer.sctp.use().info,
-									peer->transfer.sctp.use().complete
+									peer->transfer.sctp.use().complete,
+									peer->state.type,
+									peer->state.family
 								);
 							// Отправляем данные в TCP/IP сокет
 							else bytes = ::handoff::send(peer, peer->transfer.sock, buffer, size);
@@ -23951,7 +23965,9 @@ namespace io {
 											peer->transfer.sock,
 											buffer, size, nullptr, 0,
 											peer->transfer.sctp.use().info,
-											peer->transfer.sctp.use().complete
+											peer->transfer.sctp.use().complete,
+											peer->state.type,
+											peer->state.family
 										);
 									// Отправляем данные в TCP/IP сокет
 									else bytes = ::handoff::send(peer, peer->transfer.sock, buffer, size);
@@ -24323,7 +24339,9 @@ namespace io {
 												peer->transfer.sock,
 												buffer, size, nullptr, 0,
 												peer->transfer.sctp.use().info,
-												peer->transfer.sctp.use().complete
+												peer->transfer.sctp.use().complete,
+												peer->state.type,
+												peer->state.family
 											);
 										// Отправляем данные в TCP/IP сокет
 										else bytes = ::handoff::send(peer, peer->transfer.sock, buffer, size);
@@ -24661,7 +24679,9 @@ namespace io {
 								peer->transfer.sock,
 								buffer, size, nullptr, 0,
 								peer->transfer.sctp.use().info,
-								peer->transfer.sctp.use().complete
+								peer->transfer.sctp.use().complete,
+								peer->state.type,
+								peer->state.family
 							);
 						// Отправляем данные в TCP/IP сокет
 						else bytes = ::handoff::send(peer, peer->transfer.sock, buffer, size);
@@ -26822,7 +26842,9 @@ namespace io {
 												client->transfer.sock,
 												buffer, size, nullptr, 0,
 												client->transfer.sctp.use().info,
-												client->transfer.sctp.use().complete
+												client->transfer.sctp.use().complete,
+												client->state.type,
+												client->state.family
 											);
 										// Отправляем данные в TCP/IP сокет
 										} else bytes = ::handoff::send(client, client->transfer.sock, buffer, size);
@@ -27248,7 +27270,9 @@ namespace io {
 											client->transfer.sock,
 											buffer, size, nullptr, 0,
 											client->transfer.sctp.use().info,
-											client->transfer.sctp.use().complete
+											client->transfer.sctp.use().complete,
+											client->state.type,
+											client->state.family
 										);
 										/**
 										 * Отмечаем связь заведённой удавшейся посылкой
@@ -27611,7 +27635,9 @@ namespace io {
 								client->transfer.sock,
 								buffer, size, nullptr, 0,
 								client->transfer.sctp.use().info,
-								client->transfer.sctp.use().complete
+								client->transfer.sctp.use().complete,
+								client->state.type,
+								client->state.family
 							);
 							/**
 							 * Отмечаем связь заведённой удавшейся посылкой
@@ -29751,7 +29777,9 @@ namespace io {
 															&::__awh_trust_cast__ <struct sockaddr> (client->endpoint.server) : nullptr),
 														((client->transfer.sctp.use().info.sinfo_assoc_id == 0) ? client->endpoint.size : 0),
 														client->transfer.sctp.use().info,
-														client->transfer.sctp.use().complete
+														client->transfer.sctp.use().complete,
+														client->state.type,
+														client->state.family
 													);
 													/**
 													 * Отмечаем связь заведённой удавшейся посылкой
@@ -30104,7 +30132,9 @@ namespace io {
 											&::__awh_trust_cast__ <struct sockaddr> (client->endpoint.server) : nullptr),
 										((client->transfer.sctp.use().info.sinfo_assoc_id == 0) ? client->endpoint.size : 0),
 										client->transfer.sctp.use().info,
-										client->transfer.sctp.use().complete
+										client->transfer.sctp.use().complete,
+										client->state.type,
+										client->state.family
 									);
 									/**
 									 * Отмечаем связь заведённой удавшейся посылкой
@@ -30239,7 +30269,9 @@ namespace io {
 													&::__awh_trust_cast__ <struct sockaddr> (client->endpoint.server) : nullptr),
 												((client->transfer.sctp.use().info.sinfo_assoc_id == 0) ? client->endpoint.size : 0),
 												client->transfer.sctp.use().info,
-												client->transfer.sctp.use().complete
+												client->transfer.sctp.use().complete,
+												client->state.type,
+												client->state.family
 											);
 											/**
 											 * Отмечаем связь заведённой удавшейся посылкой
@@ -30626,7 +30658,9 @@ namespace io {
 														&::__awh_trust_cast__ <struct sockaddr> (client->endpoint.server) : nullptr),
 													((client->transfer.sctp.use().info.sinfo_assoc_id == 0) ? client->endpoint.size : 0),
 													client->transfer.sctp.use().info,
-													client->transfer.sctp.use().complete
+													client->transfer.sctp.use().complete,
+													client->state.type,
+													client->state.family
 												);
 												/**
 												 * Отмечаем связь заведённой удавшейся посылкой
@@ -30979,7 +31013,9 @@ namespace io {
 											&::__awh_trust_cast__ <struct sockaddr> (client->endpoint.server) : nullptr),
 										((client->transfer.sctp.use().info.sinfo_assoc_id == 0) ? client->endpoint.size : 0),
 										client->transfer.sctp.use().info,
-										client->transfer.sctp.use().complete
+										client->transfer.sctp.use().complete,
+										client->state.type,
+										client->state.family
 									);
 									/**
 									 * Отмечаем связь заведённой удавшейся посылкой

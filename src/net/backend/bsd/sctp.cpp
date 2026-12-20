@@ -40,6 +40,38 @@
 #include <net/eth/sctp.hpp>
 
 /**
+ * Если размер MTU для SCTP сообщений в IPv4 не определён
+ */
+#if !defined(AWH_MTU_SCTP_IPV4_PAYLOAD_SIZE)
+	/**
+	 * @brief Устанавливаем рекомендуемый размер SCTP-полезной нагрузки для IPv4 в 1380 байт
+	 *        1380 = 1500 (Ethernet MTU) - 20 (IPv4) - 12 (общий заголовок SCTP) - 16 (заголовок DATA-чанка) - 72 (запас)
+	 *
+	 * @note Сообщение SCTP крупнее MTU ядро дробит на DATA-чанки, и сборка дроблёного
+	 *       сообщения на ряда ядер идёт патологически медленно. Блок по MTU не дробится.
+	 *       Против UDP (8 байт заголовка) SCTP несёт 28 байт (12+16), оттого блок уже
+	 *       UDP-овского 1400 на 20 байт. Запас 72 байта покрывает инкапсуляцию и метаданные
+	 *
+	 */
+	#define AWH_MTU_SCTP_IPV4_PAYLOAD_SIZE 0x564
+#endif
+
+/**
+ * Если размер MTU для SCTP сообщений в IPv6 не определён
+ */
+#if !defined(AWH_MTU_SCTP_IPV6_PAYLOAD_SIZE)
+	/**
+	 * @brief Устанавливаем рекомендуемый размер SCTP-полезной нагрузки для IPv6 в 1360 байт
+	 *        1360 = 1500 (Ethernet MTU) - 40 (IPv6) - 12 (общий заголовок SCTP) - 16 (заголовок DATA-чанка) - 72 (запас)
+	 *
+	 * @note Учёт 40-байтного заголовка IPv6 и 28 байт заголовков SCTP; запас на инкапсуляцию
+	 *       и метаданные, как у UDP. IPv6 на маршрутизаторах не фрагментирует
+	 *
+	 */
+	#define AWH_MTU_SCTP_IPV6_PAYLOAD_SIZE 0x550
+#endif
+
+/**
  * Признак современного набора вызовов приёма метаданных SCTP
  *
  * @details Признак заведён ОДИН на весь модуль намеренно: подписка на метаданные и
@@ -77,6 +109,15 @@
  * Используем стандартное пространство имён
  */
 using namespace std;
+
+/**
+ * @brief Опознаватель модуля протокола передачи с управлением потоком
+ *
+ * @note Заведён по образцу прочих модулей: сообщения о самом модуле метятся им,
+ *       и по журналу видно, какая система отказала
+ *
+ */
+static constexpr const char * __AWH_SCTP_BACKEND__ = "Sun BSD SCTP backend";
 
 /**
  * @brief Функция получения статуса SCTP сокета
@@ -325,14 +366,14 @@ bool awh::eth::sctp::eventsSubscribe(const net::socket_t sock, const net::sctp::
 				 * Если включён режим отладки
 				 */
 				#if defined(DEBUG_MODE)
-					// Записываем отказ в лог
-					log::debug("%s", __PRETTY_FUNCTION__, {sock, events.size()}, log::flag_t::WARNING, "SCTP_EVENT subscription API is not supported by this system");
+					// Записываем ошибку в лог
+					log::debug("%s: SCTP event of type %u is not supported by this system", __PRETTY_FUNCTION__, {sock, events.size()}, log::flag_t::WARNING, ::__AWH_SCTP_BACKEND__, static_cast <uint32_t> (event));
 				/**
 				 * Если режим отладки не включён
 				 */
 				#else
-					// Записываем отказ в лог
-					log::print("%s", log::flag_t::WARNING, "SCTP_EVENT subscription API is not supported by this system");
+					// Записываем ошибку в лог
+					log::print("%s: SCTP event of type %u is not supported by this system", log::flag_t::WARNING, ::__AWH_SCTP_BACKEND__, static_cast <uint32_t> (event));
 				#endif
 			#endif
 			// Переходим к следующему событию
@@ -1666,27 +1707,48 @@ ssize_t awh::eth::sctp::receive(const net::socket_t sock, void * buffer, const s
  * @param length   размер адреса удалённого узла
  * @param info     информационные метаданные сообщения в системном виде
  * @param complete признак завершения сообщения на этом куске
+ * @param type     вид сокета: STREAM отправляется блоками по MTU, чтобы ядро не дробило сообщение
+ * @param family   семейство адреса для размера блока по MTU
  * @return         количество отправленных октетов либо -1 при отказе
  *
  */
-ssize_t awh::eth::sctp::send(const net::socket_t sock, const void * buffer, const size_t size, const struct sockaddr * addr, const socklen_t length, const struct sctp_sndrcvinfo & info, const bool complete) noexcept {
+ssize_t awh::eth::sctp::send(const net::socket_t sock, const void * buffer, const size_t size, const struct sockaddr * addr, const socklen_t length, const struct sctp_sndrcvinfo & info, const bool complete, const event::type_t type, const event::family_t family) noexcept {
+	// Размер блока полезной нагрузки сообщения
+	size_t payload = size;
+	// Если потоковое событие: блок по MTU семейства, чтобы ядро не дробило сообщение на DATA-чанки
+	if(type == event::type_t::STREAM){
+		/**
+		 * Определяем переданное семейство адресов
+		 */
+		switch(static_cast <uint8_t> (family)){
+			// Если IPv4 семейство адресов
+			case static_cast <uint8_t> (event::family_t::IPV4):
+				// Ограничиваем блок полезной нагрузкой MTU семейства SCTP для IPv4 семейства адресов
+				payload = ::min(payload, static_cast <size_t> (AWH_MTU_SCTP_IPV4_PAYLOAD_SIZE));
+			break;
+			// Если IPv6 семейство адресов
+			case static_cast <uint8_t> (event::family_t::IPV6):
+				// Ограничиваем блок полезной нагрузкой MTU семейства SCTP для IPv6 семейства адресов
+				payload = ::min(payload, static_cast <size_t> (AWH_MTU_SCTP_IPV6_PAYLOAD_SIZE));
+			break;
+		}
+	}
 	/**
 	 * Если система несёт современный набор вызовов
 	 */
 	#if defined(SCTP_SENDV_SNDINFO) && defined(SCTP_SENDV_SPA)
 		// Буфер отправляемых данных
 		struct iovec iov{};
+		// Устанавливаем размер буфера отправляемых данных
+		iov.iov_len = payload;
 		// Устанавливаем буфер отправляемых данных
 		iov.iov_base = const_cast <void *> (buffer);
-		// Устанавливаем размер буфера отправляемых данных
-		iov.iov_len = size;
 		// Набор параметров отправки сообщения
 		struct sctp_sendv_spa spa{};
 		// Устанавливаем признак заполненности параметров отправки
 		spa.sendv_flags = SCTP_SEND_SNDINFO_VALID;
-		// Устанавливаем номер потока
 		/**
-		 * Устанавливаем опознаватель связи
+		 * @brief Устанавливаем опознаватель связи
 		 *
 		 * @warning Без него посылка, идущая без адреса получателя, опознаётся системой
 		 *          как заявка на НОВУЮ связь. Sun Solaris и illumos отвечают на это
@@ -1709,7 +1771,7 @@ ssize_t awh::eth::sctp::send(const net::socket_t sock, const void * buffer, cons
 		 */
 		#if defined(SCTP_SEND_PRINFO_VALID) && defined(SCTP_PR_SCTP_MASK)
 			/**
-			 * Политика частичной надёжности сообщения
+			 * @brief Политика частичной надёжности сообщения
 			 *
 			 * @note У прежнего набора вызовов политика едет не отдельным полем, а
 			 *       младшими разрядами тех же флагов отправки. Современный набор
@@ -1733,7 +1795,7 @@ ssize_t awh::eth::sctp::send(const net::socket_t sock, const void * buffer, cons
 		// Флаги отправки сообщения
 		int32_t flags = 0;
 		/**
-		 * Если система умеет подавлять сигнал разорванного канала при отправке
+		 * @brief Если система умеет подавлять сигнал разорванного канала при отправке
 		 *
 		 * @warning Флаг этот ОБЯЗАТЕЛЕН: отправка в оборванное соединение без него
 		 *          валит процесс потребителя сигналом `SIGPIPE`, а библиотека ронять
@@ -1750,7 +1812,7 @@ ssize_t awh::eth::sctp::send(const net::socket_t sock, const void * buffer, cons
 			flags |= MSG_NOSIGNAL;
 		#endif
 		/**
-		 * Если сообщение завершается на этом куске
+		 * @brief Если сообщение завершается на этом куске
 		 *
 		 * @note Граница записи ставится в явном виде лишь тогда, когда включён режим
 		 *       явной границы: без него система закрывает запись на каждой отправке
@@ -1767,7 +1829,7 @@ ssize_t awh::eth::sctp::send(const net::socket_t sock, const void * buffer, cons
 	 */
 	#else
 		/**
-		 *  Выполняем отправку сообщения прежним способом
+		 *  @brief Выполняем отправку сообщения прежним способом
 		 *
 		 * @details Прежний способ отправки границу записи в явном виде задать не даёт:
 		 *          флагов у него нет вовсе, и сообщение придёт несколькими записями
@@ -1791,6 +1853,6 @@ ssize_t awh::eth::sctp::send(const net::socket_t sock, const void * buffer, cons
 		 *          вместе с проверкой
 		 *
 		 */
-		return ::sctp_sendmsg(sock, buffer, size, const_cast <struct sockaddr *> (addr), length, info.sinfo_ppid, info.sinfo_flags, info.sinfo_stream, info.sinfo_timetolive, info.sinfo_context);
+		return ::sctp_sendmsg(sock, buffer, payload, const_cast <struct sockaddr *> (addr), length, info.sinfo_ppid, info.sinfo_flags, info.sinfo_stream, info.sinfo_timetolive, info.sinfo_context);
 	#endif
 }

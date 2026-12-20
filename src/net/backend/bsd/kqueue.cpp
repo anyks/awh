@@ -171,6 +171,21 @@
 #endif
 
 /**
+ * Если окно всплеска ограничения пропускной способности не определено
+ */
+#if !defined(AWH_BANDWIDTH_BURST_WINDOW)
+	/**
+	 * @brief Устанавливаем окно всплеска ограничения пропускной способности в 10 миллисекунд
+	 *
+	 * @note Окно задаёт две величины разом: сколько токенов ведро накапливает
+	 *       за простой и сколько октетов отдаётся за одну операцию. Десять
+	 *       миллисекунд - тот же запас, что ведро приёма держало и прежде
+	 *
+	 */
+	#define AWH_BANDWIDTH_BURST_WINDOW .01
+#endif
+
+/**
  * Если размер MTU для UDP сообщений в IPv4 не определён
  */
 #if !defined(AWH_MTU_UDP_IPV4_PAYLOAD_SIZE)
@@ -202,21 +217,6 @@
 	 *
 	 */
 	#define AWH_MTU_UDP_IPV6_PAYLOAD_SIZE 0x564
-#endif
-
-/**
- * Если окно всплеска ограничения пропускной способности не определено
- */
-#if !defined(AWH_BANDWIDTH_BURST_WINDOW)
-	/**
-	 * @brief Устанавливаем окно всплеска ограничения пропускной способности в 10 миллисекунд
-	 *
-	 * @note Окно задаёт две величины разом: сколько токенов ведро накапливает
-	 *       за простой и сколько октетов отдаётся за одну операцию. Десять
-	 *       миллисекунд - тот же запас, что ведро приёма держало и прежде
-	 *
-	 */
-	#define AWH_BANDWIDTH_BURST_WINDOW .01
 #endif
 
 /**
@@ -970,7 +970,9 @@ namespace io {
 			 partial(false), complete(true), id(0), flags(0), remaining(0), info{0} {}
 		} sctp_endpoint_t;
 
-		// Общий пустой набор параметров SCTP, отдаётся у узлов, где набор не заводился
+		/**
+		 * Общий пустой набор параметров SCTP, отдаётся у узлов, где набор не заводился
+		 */
 		static const sctp_endpoint_t emptySctpEndpoint;
 
 		/**
@@ -980,12 +982,13 @@ namespace io {
 		typedef class SCTP_Transfer {
 			private:
 				/**
-				 * Параметры SCTP-протокола, заводятся при первом обращении.
+				 * @brief Параметры SCTP-протокола, заводятся при первом обращении.
 				 *
-				 * Встроенный по значению набор занимал 272 октета в каждом узле - у
-				 * подключений TCP и UDP тоже, хотя нужен он одному лишь SCTP. На
-				 * сервере, держащем сотню тысяч подключений, это два с половиной
-				 * десятка мегабайт впустую, поэтому набор заводится по надобности
+				 * @details Встроенный по значению набор занимал 272 октета в каждом узле - у
+				 *          подключений TCP и UDP тоже, хотя нужен он одному лишь SCTP. На
+				 *          сервере, держащем сотню тысяч подключений, это два с половиной
+				 *          десятка мегабайт впустую, поэтому набор заводится по надобности.
+				 *
 				 */
 				unique_ptr <sctp_endpoint_t> _sctp;
 			public:
@@ -11124,10 +11127,10 @@ namespace sctp {
 		 *
 		 */
 		static ssize_t send(T * node, const void * buffer, const size_t size, const struct sockaddr * address, const socklen_t addrlen) noexcept {
-			// Признак завершения сообщения на этом куске
-			bool end = node->transfer.sctp.use().complete;
 			// Размер отправляемого куска записи
 			size_t length = size;
+			// Признак завершения сообщения на этом куске
+			bool end = node->transfer.sctp.use().complete;
 			/**
 			 * @brief Если запись завершается в режиме явной границы, а кусок больше одного октета
 			 *
@@ -11138,13 +11141,13 @@ namespace sctp {
 			 *
 			 */
 			if(end && node->transfer.sctp.use().partial && (size > 1)){
-				// Придерживаем последний октет куска для отдельной отправки с границей
-				length = (size - 1);
 				// Снимаем признак конца записи с этого куска
 				end = false;
+				// Придерживаем последний октет куска для отдельной отправки с границей
+				length = (size - 1);
 			}
 			// Отправляем кусок записи с метаданными узла
-			return eth::sctp::send(node->transfer.sock, buffer, length, address, addrlen, node->transfer.sctp.use().info, end);
+			return eth::sctp::send(node->transfer.sock, buffer, length, address, addrlen, node->transfer.sctp.use().info, end, node->state.type, node->state.family);
 		}
 	#endif
 	/**
@@ -19955,7 +19958,9 @@ namespace io {
 													&::__awh_trust_cast__ <struct sockaddr> (client->endpoint.server),
 													client->endpoint.size,
 													client->transfer.sctp.use().info,
-													client->transfer.sctp.use().complete
+													client->transfer.sctp.use().complete,
+													client->state.type,
+													client->state.family
 												);
 											// Поток уходит через handoff: он не даст очереди опередить сокет
 											else bytes = ::handoff::send(client, client->transfer.sock, reinterpret_cast <const uint8_t *> (buffer), size);
@@ -19985,7 +19990,9 @@ namespace io {
 													&::__awh_trust_cast__ <struct sockaddr> (client->endpoint.server),
 													client->endpoint.size,
 													client->transfer.sctp.use().info,
-													client->transfer.sctp.use().complete
+													client->transfer.sctp.use().complete,
+													client->state.type,
+													client->state.family
 												);
 											// Дейтаграмму отправляем с адресом из конечной точки: UDP не хранит соединение
 											else bytes = eth::socket::datagram(
@@ -27883,7 +27890,9 @@ namespace io {
 													&::__awh_trust_cast__ <struct sockaddr> (client->endpoint.server),
 													client->endpoint.size,
 													client->transfer.sctp.use().info,
-													client->transfer.sctp.use().complete
+													client->transfer.sctp.use().complete,
+													client->state.type,
+													client->state.family
 												);
 											// Пишем в сокет не больше лимита токенов и разового всплеска
 											else bytes = ::handoff::send(client, client->transfer.sock, buffer, size);
@@ -28248,7 +28257,9 @@ namespace io {
 														&::__awh_trust_cast__ <struct sockaddr> (client->endpoint.server),
 														client->endpoint.size,
 														client->transfer.sctp.use().info,
-														client->transfer.sctp.use().complete
+														client->transfer.sctp.use().complete,
+														client->state.type,
+														client->state.family
 													);
 												// Пишем в сокет не больше лимита токенов и разового всплеска
 												else bytes = ::handoff::send(client, client->transfer.sock, buffer, size);
@@ -28590,7 +28601,9 @@ namespace io {
 										&::__awh_trust_cast__ <struct sockaddr> (client->endpoint.server),
 										client->endpoint.size,
 										client->transfer.sctp.use().info,
-										client->transfer.sctp.use().complete
+										client->transfer.sctp.use().complete,
+										client->state.type,
+										client->state.family
 									);
 								// Пишем в сокет не больше лимита токенов и разового всплеска
 								else bytes = ::handoff::send(client, client->transfer.sock, buffer, size);
@@ -28723,7 +28736,9 @@ namespace io {
 													&::__awh_trust_cast__ <struct sockaddr> (client->endpoint.server),
 													client->endpoint.size,
 													client->transfer.sctp.use().info,
-													client->transfer.sctp.use().complete
+													client->transfer.sctp.use().complete,
+													client->state.type,
+													client->state.family
 												);
 											// Дейтаграмму отправляем с адресом из конечной точки: UDP не хранит соединение
 											else bytes = eth::socket::datagram(client->transfer.sock, buffer, size, MSG_NOSIGNAL, &::__awh_trust_cast__ <struct sockaddr> (client->endpoint.server), client->endpoint.size, client->state.family, client->state.traffic);
@@ -29088,7 +29103,9 @@ namespace io {
 														&::__awh_trust_cast__ <struct sockaddr> (client->endpoint.server),
 														client->endpoint.size,
 														client->transfer.sctp.use().info,
-														client->transfer.sctp.use().complete
+														client->transfer.sctp.use().complete,
+														client->state.type,
+														client->state.family
 													);
 												// Дейтаграмму отправляем с адресом из конечной точки: UDP не хранит соединение
 												else bytes = eth::socket::datagram(client->transfer.sock, buffer, size, MSG_NOSIGNAL, &::__awh_trust_cast__ <struct sockaddr> (client->endpoint.server), client->endpoint.size, client->state.family, client->state.traffic);
@@ -29430,7 +29447,9 @@ namespace io {
 										&::__awh_trust_cast__ <struct sockaddr> (client->endpoint.server),
 										client->endpoint.size,
 										client->transfer.sctp.use().info,
-										client->transfer.sctp.use().complete
+										client->transfer.sctp.use().complete,
+										client->state.type,
+										client->state.family
 									);
 								// Дейтаграмму отправляем с адресом из конечной точки: UDP не хранит соединение
 								else bytes = eth::socket::datagram(client->transfer.sock, buffer, size, MSG_NOSIGNAL, &::__awh_trust_cast__ <struct sockaddr> (client->endpoint.server), client->endpoint.size, client->state.family, client->state.traffic);
