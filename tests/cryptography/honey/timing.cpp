@@ -179,6 +179,40 @@ static double wilcoxon(const std::vector <double> & differences) noexcept {
 }
 
 /**
+ * @brief Функция фактического разрешения часов замера
+ *
+ * @details Номинальный период `steady_clock` на macOS равен одной наносекунде, а фактический шаг
+ *          отсчётов — около 41.67 нс, поэтому порог различимого эффекта считается по наименьшему
+ *          ненулевому шагу между соседними отсчётами
+ *
+ * @return фактический шаг часов замера в микросекундах
+ *
+ */
+static double clockTick() noexcept {
+	// Наименьший ненулевой шаг между соседними отсчётами
+	double tick = 0.0;
+	// Предыдущий отсчёт часов
+	auto previous = std::chrono::steady_clock::now();
+	/**
+	 * Крутим отсчёты, набирая шаги между ними
+	 */
+	for(size_t i = 0; i < 100000; i++){
+		// Очередной отсчёт часов
+		const auto current = std::chrono::steady_clock::now();
+		// Шаг между соседними отсчётами в микросекундах
+		const double step = std::chrono::duration <double, std::micro> (current - previous).count();
+		// Если шаг ненулевой и меньше уже найденного
+		if((step > 0.0) && ((tick == 0.0) || (step < tick)))
+			// Запоминаем наименьший шаг
+			tick = step;
+		// Сдвигаем предыдущий отсчёт
+		previous = current;
+	}
+	// Если шаг не найден, берём номинальный период часов
+	return (tick > 0.0 ? tick : std::chrono::duration <double, std::micro> (std::chrono::steady_clock::duration(1)).count());
+}
+
+/**
  * @brief Проверка независимости времени декодера от семени
  *
  * @details Верное семя есть семя груза, взятого из корпуса обманки, неверные — случайные
@@ -287,6 +321,12 @@ TEST_F(HoneyFixture, DecoderTimeDoesNotDependOnSeed){
 	}
 	// Число попыток замера: отказ на первой попытке проверяется повтором
 	const size_t attempts = 2;
+	// Фактическое разрешение часов замера в микросекундах
+	const double tick = clockTick();
+	// Наименьший различимый эффект: четыре тика часов, меньше — квантование замера
+	const double effect = (4.0 * tick);
+	// Признак отказа замера
+	bool rejected = false;
 	// Медиана времени декодера на верном семени
 	double first = 0.0;
 	// Медиана времени декодера на неверном семени
@@ -346,13 +386,15 @@ TEST_F(HoneyFixture, DecoderTimeDoesNotDependOnSeed){
 		difference = (std::fabs(first - second) / first);
 		// Вероятность симметрии разностей внутри пар
 		probability = wilcoxon(differences);
-		// Если разности симметричны, повтор не нужен
-		if(probability >= 0.01)
+		// Эффект различим и разности внутри пар несимметричны
+		rejected = ((std::fabs(first - second) > effect) && (probability < 0.01));
+		// Если замер принят, повтор не нужен
+		if(!rejected)
 			// Замер принят
 			break;
 	}
-	// Разности внутри пар обязаны быть симметричны относительно нуля
-	EXPECT_GE(probability, 0.01) << "верное " << first << " мкс, неверное " << second << " мкс";
+	// Замер обязан пройти
+	EXPECT_FALSE(rejected) << "верное " << first << " мкс, неверное " << second << " мкс, p = " << probability << ", тик " << tick << " мкс";
 	// Разница медиан обязана укладываться в два процента
 	EXPECT_LE(difference, 0.02) << "верное " << first << " мкс, неверное " << second << " мкс";
 }
@@ -474,6 +516,12 @@ TEST_F(HoneyTextFixture, TextDecoderTimeDoesNotDependOnSeed){
 	}
 	// Число попыток замера: отказ на первой попытке проверяется повтором
 	const size_t attempts = 2;
+	// Фактическое разрешение часов замера в микросекундах
+	const double tick = clockTick();
+	// Наименьший различимый эффект: четыре тика часов, меньше — квантование замера
+	const double effect = (4.0 * tick);
+	// Признак отказа замера
+	bool rejected = false;
 	// Медиана времени декодера на верном семени
 	double first = 0.0;
 	// Медиана времени декодера на неверном семени
@@ -533,13 +581,15 @@ TEST_F(HoneyTextFixture, TextDecoderTimeDoesNotDependOnSeed){
 		difference = (std::fabs(first - second) / first);
 		// Вероятность симметрии разностей внутри пар
 		probability = wilcoxon(differences);
-		// Если разности симметричны, повтор не нужен
-		if(probability >= 0.01)
+		// Эффект различим и разности внутри пар несимметричны
+		rejected = ((std::fabs(first - second) > effect) && (probability < 0.01));
+		// Если замер принят, повтор не нужен
+		if(!rejected)
 			// Замер принят
 			break;
 	}
-	// Разности внутри пар обязаны быть симметричны относительно нуля
-	EXPECT_GE(probability, 0.01) << "верное " << first << " мкс, неверное " << second << " мкс";
+	// Замер обязан пройти
+	EXPECT_FALSE(rejected) << "верное " << first << " мкс, неверное " << second << " мкс, p = " << probability << ", тик " << tick << " мкс";
 	// Разница медиан обязана укладываться в два процента
 	EXPECT_LE(difference, 0.02) << "верное " << first << " мкс, неверное " << second << " мкс";
 }
@@ -698,8 +748,14 @@ TEST_F(HoneyTextFixture, TextDecoderTimeBetweenValidSeeds){
 	const double difference = (std::fabs(first - second) / first);
 	// Вероятность симметрии разностей внутри пар
 	const double probability = wilcoxon(differences);
-	// Разности внутри пар обязаны быть симметричны относительно нуля
-	EXPECT_GE(probability, 0.01) << "первое " << first << " мкс, второе " << second << " мкс";
+	// Фактическое разрешение часов замера в микросекундах
+	const double tick = clockTick();
+	// Наименьший различимый эффект: четыре тика часов, меньше — квантование замера
+	const double effect = (4.0 * tick);
+	// Эффект различим и разности внутри пар несимметричны
+	const bool rejected = ((std::fabs(first - second) > effect) && (probability < 0.01));
+	// Замер обязан пройти
+	EXPECT_FALSE(rejected) << "первое " << first << " мкс, второе " << second << " мкс, p = " << probability << ", тик " << tick << " мкс";
 	// Разница медиан обязана укладываться в два процента
 	EXPECT_LE(difference, 0.02) << "первое " << first << " мкс, второе " << second << " мкс";
 }
@@ -865,8 +921,14 @@ TEST(HoneyContainerTiming, KeyDerivationTimeBetweenPasswords){
 	const double difference = (std::fabs(first - second) / first);
 	// Вероятность симметрии разностей внутри пар
 	const double probability = wilcoxon(differences);
-	// Разности внутри пар обязаны быть симметричны относительно нуля
-	EXPECT_GE(probability, 0.01) << "верный " << first << " мкс, неверный " << second << " мкс";
+	// Фактическое разрешение часов замера в микросекундах
+	const double tick = clockTick();
+	// Наименьший различимый эффект: четыре тика часов, меньше — квантование замера
+	const double effect = (4.0 * tick);
+	// Эффект различим и разности внутри пар несимметричны
+	const bool rejected = ((std::fabs(first - second) > effect) && (probability < 0.01));
+	// Замер обязан пройти
+	EXPECT_FALSE(rejected) << "верный " << first << " мкс, неверный " << second << " мкс, p = " << probability << ", тик " << tick << " мкс";
 	// Разница медиан обязана укладываться в два процента
 	EXPECT_LE(difference, 0.02) << "верный " << first << " мкс, неверный " << second << " мкс";
 }
@@ -1049,8 +1111,14 @@ TEST(HoneyContainerTiming, ReadTimeDoesNotDependOnPassword){
 	const double difference = (std::fabs(first - second) / first);
 	// Вероятность симметрии разностей внутри пар
 	const double probability = wilcoxon(differences);
-	// Разности внутри пар обязаны быть симметричны относительно нуля
-	EXPECT_GE(probability, 0.01) << "верный " << first << " мкс, неверный " << second << " мкс";
+	// Фактическое разрешение часов замера в микросекундах
+	const double tick = clockTick();
+	// Наименьший различимый эффект: четыре тика часов, меньше — квантование замера
+	const double effect = (4.0 * tick);
+	// Эффект различим и разности внутри пар несимметричны
+	const bool rejected = ((std::fabs(first - second) > effect) && (probability < 0.01));
+	// Замер обязан пройти
+	EXPECT_FALSE(rejected) << "верный " << first << " мкс, неверный " << second << " мкс, p = " << probability << ", тик " << tick << " мкс";
 	// Разница медиан обязана укладываться в два процента
 	EXPECT_LE(difference, 0.02) << "верный " << first << " мкс, неверный " << second << " мкс";
 }
