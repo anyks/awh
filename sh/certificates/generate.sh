@@ -1,58 +1,114 @@
 #!/usr/bin/env bash
 
+# Генерация тестового набора сертификатов репозитория утилитой A-NTS (a-nts):
+# собственный CA (ca.pem) и подписанные им сертификаты сервера, клиента и примера.
+set -euo pipefail
+
 # Полный адрес к текущему каталогу
 readonly ROOT=$(cd "$(dirname "$0")" && pwd)
 
-# Определяем где находится OpenSSL установленный в системе
-OPENSSL_BIN="/usr/bin/env openssl"
+# Срок действия сертификатов и рабочий каталог временных файлов
+readonly DAYS=3650
+readonly WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
 
-# Получаем каталог со скриптами
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
+# Утилита A-NTS: из окружения, PATH или соседней сборки anyks-tls / подмодуля a-nts
+find_nts() {
+	if [ -n "${A_NTS:-}" ] && [ -x "${A_NTS}" ]; then
+		printf '%s\n' "${A_NTS}"
+		return 0
+	fi
+	if command -v a-nts >/dev/null 2>&1; then
+		command -v a-nts
+		return 0
+	fi
+	local candidate
+	for candidate in \
+		"$ROOT/../../../anyks-tls/build/samples/a-nts" \
+		"$ROOT/../../../anyks-tls/build/a-nts" \
+		"$ROOT/../../submodules/a-nts/build/samples/a-nts" \
+		"$ROOT/../../submodules/a-nts/build/a-nts" \
+		"$ROOT/../../third_party/bin/a-nts" \
+		"$ROOT/../../build/samples/a-nts" \
+		"$ROOT/../../build/a-nts"; do
+		if [ -x "$candidate" ]; then
+			printf '%s\n' "$candidate"
+			return 0
+		fi
+	done
+	printf '%s\n' "Ошибка: утилита a-nts не найдена. Укажите A_NTS=/путь/к/a-nts или добавьте её в PATH" >&2
+	return 1
+}
+readonly NTS=$(find_nts)
 
-touch ca-db-index
-echo 01 > ca-db-serial
+# Ключи создаются закрытыми от посторонних, сертификаты раскрываются отдельно
+umask 077
 
-# Устанавливаем доменное имя по умолчанию
-if [ -n "$1" ]; then
-	DOM_NAME=$1
-else
-	DOM_NAME="example.net"
-fi
+# Генерируем корневой сертификат центра сертификации
+"$NTS" genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 \
+	-out "$WORK/ca-key.pem"
+"$NTS" req -new -key "$WORK/ca-key.pem" -out "$WORK/ca.csr" \
+	-subj "/C=RU/ST=Moscow/L=Moscow/O=anyks.com, Inc/OU=ANYKS/CN=ca.anyks.com" \
+	-addext "basicConstraints=critical,CA:TRUE" \
+	-addext "keyUsage=critical,digitalSignature,cRLSign,keyCertSign" \
+	-addext "subjectKeyIdentifier=hash" \
+	-sha256
+"$NTS" x509 -req -in "$WORK/ca.csr" -signkey "$WORK/ca-key.pem" \
+	-out "$WORK/ca.pem" -days "$DAYS" -sha256
+# Убеждаемся, что утилита понимает расширения и не осталась прежней версией
+"$NTS" x509 -in "$WORK/ca.pem" -text | grep -q "2.5.29.19" || {
+	printf '%s\n' "Ошибка: a-nts не сформировал расширения (нужна свежая сборка с -addext)" >&2
+	exit 1
+}
+cp "$WORK/ca.pem" "$ROOT/ca.pem"
+chmod 644 "$ROOT/ca.pem"
 
-# Усдаляем старые каталоги сертификатов
-rm -rf "$ROOT/client"
-rm -rf "$ROOT/server"
+# Выпуск сертификата узла с расширениями, подписанного корневым сертификатом
+issue() {
+	local name="$1"
+	local dir="$2"
+	local subject="$3"
+	local purpose="$4"
+	local names="$5"
+	mkdir -p "$ROOT/$dir"
+	"$NTS" genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 \
+		-out "$ROOT/$dir/key.pem"
+	"$NTS" req -new -key "$ROOT/$dir/key.pem" -out "$WORK/$name.csr" \
+		-subj "$subject" \
+		-addext "basicConstraints=CA:FALSE" \
+		-addext "keyUsage=critical,digitalSignature,keyEncipherment" \
+		-addext "extendedKeyUsage=$purpose" \
+		-addext "subjectAltName=$names" \
+		-sha256
+	"$NTS" x509 -req -in "$WORK/$name.csr" \
+		-CA "$ROOT/ca.pem" -CAkey "$WORK/ca-key.pem" \
+		-out "$ROOT/$dir/cert.pem" -days "$DAYS" -sha256
+	"$NTS" x509 -in "$ROOT/$dir/cert.pem" -text | grep -q "2.5.29.17" || {
+		printf '%s\n' "Ошибка: a-nts не сформировал subjectAltName для $name" >&2
+		exit 1
+	}
+	chmod 644 "$ROOT/$dir/cert.pem"
+	chmod 600 "$ROOT/$dir/key.pem"
+}
 
-# Создаём новые каталоги сертификатов
-mkdir "$ROOT/client"
-mkdir "$ROOT/server"
+# Сертификат сервера anyks.com
+issue server server \
+	"/C=RU/ST=Moscow/L=Moscow/O=anyks.com, Inc/OU=ANYKS/CN=server.anyks.com" \
+	"serverAuth" \
+	"DNS:anyks.com,DNS:server.anyks.com,DNS:localhost,IP:127.0.0.1"
 
-# Генерируем сертификат авторизации
-$OPENSSL_BIN req -nodes -x509 -newkey rsa:2048 -days 365 -keyout "$ROOT/ca-key.pem" -out "$ROOT/ca-cert.pem" -subj "/C=RU/ST=Moscow/L=Moscow/O=$DOM_NAME, Inc/OU=ANYKS/CN=ca.$DOM_NAME"
-# Генерируем сертификат сервера
-$OPENSSL_BIN req -nodes -new -newkey rsa:2048 -keyout "$ROOT/server/key.pem" -out "$ROOT/server.csr" -subj "/C=RU/ST=Moscow/L=Moscow/O=$DOM_NAME, Inc/OU=ANYKS/CN=server.$DOM_NAME"
-# Генерируем спртификат клиента
-$OPENSSL_BIN req -nodes -new -newkey rsa:2048 -keyout "$ROOT/client/key.pem" -out "$ROOT/client.csr" -subj "/C=RU/ST=Moscow/L=Moscow/O=$DOM_NAME, Inc/OU=ANYKS/CN=client.$DOM_NAME"
-# Подписываем сертификат сервера
-$OPENSSL_BIN ca -config $SCRIPT_DIR/ca.conf -days 365 -in "$ROOT/server.csr" -out "$ROOT/server/cert.pem"
-# Подписываем сертификат клиента
-$OPENSSL_BIN ca -config $SCRIPT_DIR/ca.conf -days 365 -in "$ROOT/client.csr" -out "$ROOT/client/cert.pem"
+# Сертификат клиента anyks.com
+issue client client \
+	"/C=RU/ST=Moscow/L=Moscow/O=anyks.com, Inc/OU=ANYKS/CN=client.anyks.com" \
+	"clientAuth" \
+	"DNS:client.anyks.com,DNS:localhost"
 
-# Удаляем старые ненужные нам файлы
-rm "$ROOT/ca-db-index"
-rm "$ROOT/ca-db-index.attr"
-rm "$ROOT/ca-db-index.attr.old"
-rm "$ROOT/ca-db-index.old"
-rm "$ROOT/ca-db-serial"
-rm "$ROOT/ca-db-serial.old"
-rm "$ROOT/client.csr"
-rm "$ROOT/server.csr"
-rm "$ROOT/01.pem"
-rm "$ROOT/02.pem"
-rm "$ROOT/ca-cert.pem"
-rm "$ROOT/ca-key.pem"
+# Сертификат примера example.com
+issue example example \
+	"/C=RU/ST=Moscow/L=Moscow/O=example.com, Inc/OU=ANYKS/CN=server.example.com" \
+	"serverAuth" \
+	"DNS:example.com,DNS:server.example.com,DNS:localhost,IP:127.0.0.1"
 
 printf "\n****************************************"
 printf "\n************   Success!!!   ************"
-printf "\n****************************************"
-printf "\n\n\n"
+printf "\n****************************************\n\n"

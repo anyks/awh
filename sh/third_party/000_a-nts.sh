@@ -137,9 +137,13 @@ if [ -n "$1" ]; then
 			# Удаляем старый файл кэша
 			rm -rf "$src/build/cmake/build/CMakeCache.txt"
 
-			# Выполняем конфигурацию проекта
+			##
+			 # Выполняем конфигурацию проекта
+			 # Консольная утилита a-nts ставится в bin префикса: она нужна generate.sh и тестам меток времени
+			 ##
 			if [[ $OS = "Windows" ]]; then
 				cmake \
+				 -DCMAKE_BUILD_APP="ON" \
 				 -DCMAKE_BUILD_TESTS="OFF" \
 				 -DCMAKE_BUILD_SANITIZE="OFF" \
 				 -DCMAKE_BUILD_BENCHMARKS="OFF" \
@@ -152,6 +156,7 @@ if [ -n "$1" ]; then
 				 .. || exit 1
 			else
 				cmake \
+				 -DCMAKE_BUILD_APP="ON" \
 				 -DCMAKE_BUILD_TESTS="OFF" \
 				 -DCMAKE_BUILD_SANITIZE="OFF" \
 				 -DCMAKE_BUILD_BENCHMARKS="OFF" \

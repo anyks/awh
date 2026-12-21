@@ -492,14 +492,14 @@ namespace awh {
 
 			/**
 			 * \~russian
-			 * @brief Функция получения версии OpenSSL
+			 * @brief Функция получения версии A-NTS
 			 *
-			 * @return версия OpenSSL
+			 * @return версия A-NTS
 			 *
 			 * \~english
-			 * @brief Function obtaining the OpenSSL version
+			 * @brief Function obtaining the A-NTS version
 			 *
-			 * @return OpenSSL version
+			 * @return A-NTS version
 			 *
 			 * \~
 			 */
@@ -511,9 +511,9 @@ namespace awh {
 			 * @param mode флаг режима безопасности потоков
 			 *
 			 * @details Защищает только глобальный реестр TLS (ids, members, splice_map,
-			 *          init OpenSSL). Функции модуля после закрепления id выполняются без
-			 *          глобального lock; синхронизацию вызовов из разных потоков должен
-			 *          обеспечивать вызывающий код.
+			 *          одноразовая инициализация TLS-модуля). Функции модуля после закрепления
+			 *          id выполняются без глобального lock; синхронизацию вызовов из разных
+			 *          потоков должен обеспечивать вызывающий код.
 			 *
 			 * \~english
 			 * @brief Function setting the safety of the work of the threads
@@ -521,8 +521,9 @@ namespace awh {
 			 * @param mode flag of the mode of the safety of the threads
 			 *
 			 * @details Protects only the global TLS registry (ids, members, splice_map,
-			 *          init OpenSSL). The functions of the module after the fixing of the id are performed without
-			 *          a global lock; the synchronization of the calls from different threads must be
+			 *          the one-time initialization of the TLS module). The functions of the
+			 *          module after the fixing of the id are performed without a global lock;
+			 *          the synchronization of the calls from different threads must be
 			 *          ensured by the calling code.
 			 *
 			 * \~

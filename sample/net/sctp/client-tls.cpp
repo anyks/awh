@@ -108,7 +108,7 @@ int32_t main(int32_t argc, char * argv[]){
 					cout << " !!!!!!!!!!!!!!!! HANDSHAKE COMPLETE !!!!!!!!!!!!!!!!!\n\n" << tls::coder::info(id) << endl;
 					cout << " !!!!!!!!!!!!!!!! SELECTED ALPN PROTOCOL !!!!!!!!!!!!!!!!!\n\n" << (u_short) tls::coder::alpn(id) << endl;
 					cout << " !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n\n";
-					cout << "Версия OpenSSL: " << tls::coder::version() << endl << endl;
+					cout << "Версия A-NTS: " << tls::coder::version() << endl << endl;
 					cout << "Cipher: " << tls::coder::cipherInfo(id) << endl << endl;
 					cout << "Certificate: " << tls::coder::certificateInfo(id) << endl << endl;
 					cout << "CRL Info: " << tls::coder::certificateRevocationListInfo(id) << endl << endl;

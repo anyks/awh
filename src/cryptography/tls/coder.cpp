@@ -61,40 +61,6 @@
 	 * Подключаем единую точку подключения системных заголовков MS Windows
 	 */
 	#include "../../../include/sys/macro/win32.hpp"
-
-	/**
-	 * @brief Системный заголовочный файл хранилища сертификатов
-	 *
-	 * @note Подключается отдельно: выключатель WIN32_LEAN_AND_MEAN, каким пользуется
-	 *       sys/macro/win32.hpp, исключает подсистему шифрования из состава windows.h,
-	 *       и без него не находятся ни HCERTSTORE, ни CertOpenSystemStore
-	 *
-	 */
-	#include <wincrypt.h>
-
-	/**
-	 * @brief Снимаем макросы, чьи имена заняты типами OpenSSL
-	 *
-	 * @details Заголовок wincrypt.h заводит эти имена макросами-постоянными, например
-	 *          "#define X509_NAME ((LPCSTR) 7)", а у OpenSSL это типы. Препроцессор
-	 *          заменяет имя прежде разбора, и объявление вида
-	 *          "X509_NAME * subject = X509_get_subject_name(x509)" превращается в
-	 *          "((LPCSTR) 7) * subject = ...", отчего сборка отвечает отказом
-	 *          "'subject' was not declared in this scope".
-	 *
-	 *          Снятие здесь постоянное и возврата не требует: файл этот работает с
-	 *          OpenSSL, а не с подсистемой шифрования MS Windows, и постоянные эти
-	 *          ему не нужны. Хранилище сертификатов системы, ради какого wincrypt.h
-	 *          и подключён, обращается к именам иным - HCERTSTORE, CertOpenSystemStore,
-	 *          CertEnumCertificatesInStore.
-	 *
-	 */
-	#undef X509_NAME
-	#undef X509_EXTENSIONS
-	#undef X509_CERT_PAIR
-	#undef OCSP_REQUEST
-	#undef OCSP_RESPONSE
-	#undef PKCS7_SIGNER_INFO
 /**
  * Для всех остальных операционных систем
  */
@@ -2247,6 +2213,120 @@ namespace ssl {
 		// Выводим признак отказа чтения
 		return false;
 	}
+	/**
+	 * @brief Функция получения короткого обозначения признака отличительного имени
+	 *
+	 * @details A-NTS ведёт набор обозначений строго по разделу 3 RFC 4514 и расширять его не стала:
+	 *          признаки вне набора библиотека выводит опознавателем, отчего запись владельца
+	 *          сертификата в сводке рукопожатия читалась как «2.5.4.15=Private Organization,
+	 *          1.3.6.1.4.1.311.60.2.1.2=California». Прежний OpenSSL брал обозначения из своей таблицы,
+	 *          и сводка была читаемой. Перечень собран на стороне AWH тем же написанием, каким его
+	 *          отдавал OpenSSL: каждая строка снята сличением одной и той же записи на двух движках.
+	 *
+	 * @param oid    опознаватель признака имени точечной записью
+	 * @param result место, в которое помещается обозначение признака
+	 * @return       признак нахождения обозначения (false - оставлен сам опознаватель)
+	 *
+	 */
+	static __AWH_INLINE__ bool attributeName(const string & oid, string & result) noexcept {
+		/**
+		 * Соответствие опознавателей признаков их коротким обозначениям
+		 */
+		static constexpr const pair <const char *, const char *> names[] = {
+			{"2.5.4.3",                       "CN"},
+			{"2.5.4.5",                       "serialNumber"},
+			{"2.5.4.6",                       "C"},
+			{"2.5.4.7",                       "L"},
+			{"2.5.4.8",                       "ST"},
+			{"2.5.4.9",                       "STREET"},
+			{"2.5.4.10",                      "O"},
+			{"2.5.4.11",                      "OU"},
+			{"2.5.4.12",                      "title"},
+			{"2.5.4.15",                      "businessCategory"},
+			{"2.5.4.16",                      "postalAddress"},
+			{"2.5.4.17",                      "postalCode"},
+			{"2.5.4.42",                      "GN"},
+			{"2.5.4.43",                      "initials"},
+			{"2.5.4.65",                      "pseudonym"},
+			{"2.5.4.97",                      "organizationIdentifier"},
+			{"0.9.2342.19200300.100.1.1",     "UID"},
+			{"0.9.2342.19200300.100.1.25",    "DC"},
+			{"0.9.2342.19200300.100.1.44",    "uid"},
+			{"1.2.840.113549.1.9.1",          "emailAddress"},
+			{"1.3.6.1.4.1.311.60.2.1.1",      "jurisdictionL"},
+			{"1.3.6.1.4.1.311.60.2.1.2",      "jurisdictionST"},
+			{"1.3.6.1.4.1.311.60.2.1.3",      "jurisdictionC"},
+		};
+		/**
+		 * Переходим по перечню обозначений
+		 */
+		for(const auto & item : names){
+			// Если опознаватель совпал, выводим его короткое обозначение
+			if(oid == item.first){
+				// Запоминаем обозначение признака
+				result = item.second;
+				// Возвращаем признак того, что обозначение найдено
+				return true;
+			}
+		}
+		// Возвращаем признак того, что обозначения нет: признаки вне перечня выдумывать нечем
+		return false;
+	}
+	/**
+	 * @brief Функция сборки человекочитаемой записи отличительного имени
+	 *
+	 * @details Порядок составляющих сохраняется тот, что в сертификате, а значение, несущее разделитель
+	 *          или знак равенства, берётся в кавычки: без этого сводка читалась бы двусмысленно.
+	 *
+	 * @param name   разбираемое имя владельца либо эмитента
+	 * @param result место, в которое помещается собранная запись
+	 *
+	 */
+	static __AWH_INLINE__ void nameText(const nts::x509::name_t & name, string & result) noexcept {
+		// Очищаем вывод перед сборкой
+		result.clear();
+		/**
+		 * Переходим по составляющим имени: одна составляющая несёт один и более признаков
+		 */
+		for(const auto & part : name.parts){
+			/**
+			 * Переходим по признакам текущей составляющей
+			 */
+			for(const auto & item : part){
+				// Обозначение признака из перечня
+				string sign = "";
+				// Ищем короткое обозначение признака
+				if(!::ssl::attributeName(item.oid, sign))
+					// Без обозначения оставляем сам опознаватель
+					sign = item.oid;
+				// Отделяем следующий признак от уже собранного
+				if(!result.empty())
+					// Добавляем разделитель признаков
+					result.append(1, '\\');
+				// Добавляем обозначение признака и знак равенства
+				result.append(sign + "=");
+				// Если значение несёт разделитель или знак равенства, берём его в кавычки
+				if(item.value.find_first_of(",=\"") != string::npos){
+					// Добавляем открывающую кавычку
+					result.append(1, '\"');
+					/**
+					 * Переходим по знакам значения признака с экранированием кавычек
+					 */
+					for(const char symbol : item.value){
+						// Если знак является кавычкой, удваиваем её
+						if(symbol == '"')
+							// Добавляем первую из пары кавычек
+							result.append(1, '\"');
+						// Добавляем очередной знак значения
+						result.append(1, symbol);
+					}
+					// Добавляем закрывающую кавычку
+					result.append(1, '\"');
+				// Иначе добавляем простое значение как есть
+				} else result.append(item.value);
+			}
+		}
+	}
 };
 
 /**
@@ -2394,9 +2474,9 @@ string awh::tls::coder::version() noexcept {
  * @param mode флаг режима безопасности потоков
  *
  * @details Защищает только глобальный реестр TLS (ids, members, splice_map,
- *          init OpenSSL). Функции модуля после закрепления id выполняются без
- *          глобального lock; синхронизацию вызовов из разных потоков должен
- *          обеспечивать вызывающий код.
+ *          одноразовая инициализация TLS-модуля). Функции модуля после закрепления
+ *          id выполняются без глобального lock; синхронизацию вызовов из разных
+ *          потоков должен обеспечивать вызывающий код.
  *
  */
 void awh::tls::coder::threadSafety(const bool mode) noexcept {
@@ -2516,7 +2596,7 @@ string awh::tls::coder::peerInfo(const id_t id) noexcept {
 						// Имя владельца
 						string subject = "";
 						// Преобразуем имя в текст
-						nts::x509::text(cert.subjects(), subject);
+						::ssl::nameText(cert.subjects(), subject);
 						// Возвращаем результат
 						return subject;
 					}
@@ -2668,8 +2748,8 @@ string awh::tls::coder::certificateInfo(const id_t id) noexcept {
 						// Имя издателя
 						string issuer = "";
 						// Преобразуем имена в текст
-						nts::x509::text(cert.subjects(), subject);
-						nts::x509::text(cert.issuers(), issuer);
+						::ssl::nameText(cert.subjects(), subject);
+						::ssl::nameText(cert.issuers(), issuer);
 						// Возвращаем результат
 						return fmk::format("Subject: %s\nIssuer: %s", subject.c_str(), issuer.c_str());
 					}
@@ -4382,7 +4462,7 @@ bool awh::tls::coder::verified(const id_t id, const vector <vector <uint8_t>> & 
 					// Имя владельца сертификата собеседника
 					string subject = "";
 					// Преобразуем имя владельца в текст
-					nts::x509::text(cert.subjects(), subject);
+					::ssl::nameText(cert.subjects(), subject);
 					// Запоминаем имя владельца для сведений о связи
 					reinterpret_cast <::ctl_t *> (member)->peerSubject = ::move(subject);
 				}
