@@ -158,10 +158,14 @@ class TsaFixture : public ::testing::Test {
 			if(::shell("openssl ts -help >/dev/null 2>&1") != 0)
 				// Пропускаем проверки без сервиса меток времени
 				GTEST_SKIP() << "openssl без ts: проверки якоря сервиса времени пропущены";
+			// Минимальная настройка openssl: на NetBSD файла по умолчанию нет
+			const std::string openssl = "[ req ]\ndefault_bits = 2048\ndistinguished_name = req_distinguished_name\n[ req_distinguished_name ]\n";
+			// Кладём настройку openssl
+			ASSERT_TRUE(::spill((this->base + "-openssl.cnf"), std::vector <uint8_t> (openssl.begin(), openssl.end())));
 			// Корневой сертификат сервиса
-			ASSERT_EQ(::shell("openssl req -x509 -newkey rsa:2048 -keyout " + this->base + "-ca.key -out " + this->base + "-ca.crt -days 3650 -nodes -subj /CN=AWH-TSA-Test-CA >/dev/null 2>&1"), 0);
+			ASSERT_EQ(::shell("openssl req -x509 -newkey rsa:2048 -keyout " + this->base + "-ca.key -out " + this->base + "-ca.crt -days 3650 -nodes -subj /CN=AWH-TSA-Test-CA -config " + this->base + "-openssl.cnf >/dev/null 2>&1"), 0);
 			// Запрос сертификата подписывающего
-			ASSERT_EQ(::shell("openssl req -newkey rsa:2048 -keyout " + this->base + "-tsa.key -out " + this->base + "-tsa.csr -nodes -subj /CN=AWH-TSA-Test-TSA >/dev/null 2>&1"), 0);
+			ASSERT_EQ(::shell("openssl req -newkey rsa:2048 -keyout " + this->base + "-tsa.key -out " + this->base + "-tsa.csr -nodes -subj /CN=AWH-TSA-Test-TSA -config " + this->base + "-openssl.cnf >/dev/null 2>&1"), 0);
 			// Назначение сертификата подписывающего: метки времени
 			const std::string ext = "extendedKeyUsage=critical,timeStamping\n";
 			// Кладём назначение сертификата
@@ -187,7 +191,7 @@ class TsaFixture : public ::testing::Test {
 		 */
 		void TearDown() override {
 			// Снимаем файлы обмена
-			(void) ::shell("rm -f " + this->base + ".tsq " + this->base + ".tsr " + this->base + ".cnf " + this->base + "-ca.key " + this->base + "-ca.crt " + this->base + "-ca.der " + this->base + "-ca.srl " + this->base + "-tsa.key " + this->base + "-tsa.csr " + this->base + "-tsa.crt " + this->base + "-ext.cnf " + this->base + "-serial* >/dev/null 2>&1");
+			(void) ::shell("rm -f " + this->base + ".tsq " + this->base + ".tsr " + this->base + ".cnf " + this->base + "-ca.key " + this->base + "-ca.crt " + this->base + "-ca.der " + this->base + "-ca.srl " + this->base + "-tsa.key " + this->base + "-tsa.csr " + this->base + "-tsa.crt " + this->base + "-ext.cnf " + this->base + "-openssl.cnf " + this->base + "-serial* >/dev/null 2>&1");
 		}
 		/**
 		 * @brief Метод получения транспорта обмена с сервисом времени

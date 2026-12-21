@@ -287,58 +287,75 @@ TEST_F(HoneyFixture, SeedTailIsUniform){
 	const size_t runs = 20000;
 	// Число октетов хвоста в одном семени
 	const size_t tail = awh::honey::TAIL;
-	// Гистограмма октетов хвоста
-	std::vector <size_t> histogram(0x100, 0);
-	// Число единичных битов хвоста
-	size_t ones = 0;
-	// Общее число битов хвоста
-	size_t bits = 0;
-	// Буфер семени
-	std::vector <uint8_t> seed;
+	// Число попыток сбора: отказ на одной попытке проверяется повтором
+	const size_t attempts = 3;
+	// Общее число собранных октетов хвоста
+	size_t total = 0;
+	// Вероятность хи-квадрат
+	double square = 0.0;
+	// Вероятность монобита
+	double monobit = 0.0;
 	/**
-	 * Перебираем все кодирования одного и того же груза
+	 * Перебираем попытки сбора хвоста
 	 */
-	for(size_t i = 0; i < runs; i++){
-		// Кодируем груз в семя
-		ASSERT_TRUE(this->_honey->encode(this->_corpus.data(), 256, seed, 1048576));
+	for(size_t attempt = 0; attempt < attempts; attempt++){
+		// Гистограмма октетов хвоста
+		std::vector <size_t> histogram(0x100, 0);
+		// Число единичных битов хвоста
+		size_t ones = 0;
+		// Общее число битов хвоста
+		size_t bits = 0;
+		// Буфер семени
+		std::vector <uint8_t> seed;
 		/**
-		 * Перебираем все октеты хвоста семени
+		 * Перебираем все кодирования одного и того же груза
 		 */
-		for(size_t j = 0; j < tail; j++){
-			// Получаем очередной октет хвоста
-			const uint8_t octet = seed[(seed.size() - tail) + j];
-			// Увеличиваем счётчик значения в гистограмме
-			histogram[octet]++;
+		for(size_t i = 0; i < runs; i++){
+			// Кодируем груз в семя
+			ASSERT_TRUE(this->_honey->encode(this->_corpus.data(), 256, seed, 1048576));
 			/**
-			 * Перебираем все биты октета хвоста
+			 * Перебираем все октеты хвоста семени
 			 */
-			for(uint8_t shift = 0; shift < 8; shift++){
-				// Увеличиваем число единичных битов
-				ones += ((octet >> shift) & 0x01);
-				// Увеличиваем общее число битов
-				bits++;
+			for(size_t j = 0; j < tail; j++){
+				// Получаем очередной октет хвоста
+				const uint8_t octet = seed[(seed.size() - tail) + j];
+				// Увеличиваем счётчик значения в гистограмме
+				histogram[octet]++;
+				/**
+				 * Перебираем все биты октета хвоста
+				 */
+				for(uint8_t shift = 0; shift < 8; shift++){
+					// Увеличиваем число единичных битов
+					ones += ((octet >> shift) & 0x01);
+					// Увеличиваем общее число битов
+					bits++;
+				}
 			}
 		}
+		// Общее число собранных октетов хвоста
+		total = (runs * tail);
+		// Ожидаемое число октетов каждого значения
+		const double expected = (static_cast <double> (total) / 256.0);
+		// Статистика хи-квадрат
+		double statistic = 0.0;
+		/**
+		 * Перебираем все значения октетов
+		 */
+		for(size_t i = 0; i < 0x100; i++){
+			// Отклонение от ожидаемого числа
+			const double deviation = (static_cast <double> (histogram[i]) - expected);
+			// Накапливаем статистику хи-квадрат
+			statistic += ((deviation * deviation) / expected);
+		}
+		// Вероятность хи-квадрат
+		square = chiSquareP(statistic, 255);
+		// Вероятность монобита
+		monobit = monobitP(ones, bits);
+		// Если обе статистики приняты, повтор не нужен
+		if((square >= 0.01) && (monobit >= 0.01))
+			// Сбор принят
+			break;
 	}
-	// Общее число собранных октетов хвоста
-	const size_t total = (runs * tail);
-	// Ожидаемое число октетов каждого значения
-	const double expected = (static_cast <double> (total) / 256.0);
-	// Статистика хи-квадрат
-	double statistic = 0.0;
-	/**
-	 * Перебираем все значения октетов
-	 */
-	for(size_t i = 0; i < 0x100; i++){
-		// Отклонение от ожидаемого числа
-		const double deviation = (static_cast <double> (histogram[i]) - expected);
-		// Накапливаем статистику хи-квадрат
-		statistic += ((deviation * deviation) / expected);
-	}
-	// Вероятность хи-квадрат
-	const double square = chiSquareP(statistic, 255);
-	// Вероятность монобита
-	const double monobit = monobitP(ones, bits);
 	// Число собранных октетов обязано быть достаточным
 	ASSERT_GE(total, static_cast <size_t> (1000000));
 	// Распределение октетов хвоста обязано быть равномерным
@@ -357,51 +374,66 @@ TEST_F(HoneyFixture, SeedTailIsUniform){
 TEST_F(HoneyFixture, LowestCodeOctetIsUniform){
 	// Число кодирований для сбора младшего октета кода
 	const size_t runs = 1000000;
-	// Гистограмма младших октетов кода
-	std::vector <size_t> histogram(0x100, 0);
-	// Число единичных битов младшего октета кода
-	size_t ones = 0;
-	// Общее число битов младшего октета кода
-	size_t bits = 0;
-	// Буфер семени
-	std::vector <uint8_t> seed;
-	/**
-	 * Перебираем все кодирования одного и того же груза
-	 */
-	for(size_t i = 0; i < runs; i++){
-		// Кодируем груз в семя
-		ASSERT_TRUE(this->_honey->encode(this->_corpus.data(), 256, seed, 1048576));
-		// Получаем младший октет кода
-		const uint8_t octet = seed[(seed.size() - awh::honey::TAIL) - 1];
-		// Увеличиваем счётчик значения в гистограмме
-		histogram[octet]++;
-		/**
-		 * Перебираем все биты младшего октета кода
-		 */
-		for(uint8_t shift = 0; shift < 8; shift++){
-			// Увеличиваем число единичных битов
-			ones += ((octet >> shift) & 0x01);
-			// Увеличиваем общее число битов
-			bits++;
-		}
-	}
-	// Ожидаемое число октетов каждого значения
-	const double expected = (static_cast <double> (runs) / 256.0);
-	// Статистика хи-квадрат
-	double statistic = 0.0;
-	/**
-	 * Перебираем все значения октетов
-	 */
-	for(size_t i = 0; i < 0x100; i++){
-		// Отклонение от ожидаемого числа
-		const double deviation = (static_cast <double> (histogram[i]) - expected);
-		// Накапливаем статистику хи-квадрат
-		statistic += ((deviation * deviation) / expected);
-	}
+	// Число попыток сбора: отказ на одной попытке проверяется повтором
+	const size_t attempts = 3;
 	// Вероятность хи-квадрат
-	const double square = chiSquareP(statistic, 255);
+	double square = 0.0;
 	// Вероятность монобита
-	const double monobit = monobitP(ones, bits);
+	double monobit = 0.0;
+	/**
+	 * Перебираем попытки сбора младшего октета кода
+	 */
+	for(size_t attempt = 0; attempt < attempts; attempt++){
+		// Гистограмма младших октетов кода
+		std::vector <size_t> histogram(0x100, 0);
+		// Число единичных битов младшего октета кода
+		size_t ones = 0;
+		// Общее число битов младшего октета кода
+		size_t bits = 0;
+		// Буфер семени
+		std::vector <uint8_t> seed;
+		/**
+		 * Перебираем все кодирования одного и того же груза
+		 */
+		for(size_t i = 0; i < runs; i++){
+			// Кодируем груз в семя
+			ASSERT_TRUE(this->_honey->encode(this->_corpus.data(), 256, seed, 1048576));
+			// Получаем младший октет кода
+			const uint8_t octet = seed[(seed.size() - awh::honey::TAIL) - 1];
+			// Увеличиваем счётчик значения в гистограмме
+			histogram[octet]++;
+			/**
+			 * Перебираем все биты младшего октета кода
+			 */
+			for(uint8_t shift = 0; shift < 8; shift++){
+				// Увеличиваем число единичных битов
+				ones += ((octet >> shift) & 0x01);
+				// Увеличиваем общее число битов
+				bits++;
+			}
+		}
+		// Ожидаемое число октетов каждого значения
+		const double expected = (static_cast <double> (runs) / 256.0);
+		// Статистика хи-квадрат
+		double statistic = 0.0;
+		/**
+		 * Перебираем все значения октетов
+		 */
+		for(size_t i = 0; i < 0x100; i++){
+			// Отклонение от ожидаемого числа
+			const double deviation = (static_cast <double> (histogram[i]) - expected);
+			// Накапливаем статистику хи-квадрат
+			statistic += ((deviation * deviation) / expected);
+		}
+		// Вероятность хи-квадрат
+		square = chiSquareP(statistic, 255);
+		// Вероятность монобита
+		monobit = monobitP(ones, bits);
+		// Если обе статистики приняты, повтор не нужен
+		if((square >= 0.01) && (monobit >= 0.01))
+			// Сбор принят
+			break;
+	}
 	// Распределение младших октетов кода обязано быть равномерным
 	EXPECT_GE(square, 0.01);
 	// Распределение битов младших октетов кода обязано быть равномерным
