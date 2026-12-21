@@ -445,6 +445,29 @@ namespace awh {
 			__AWH_SHARED_EXPORT__ bool modern() noexcept;
 			/**
 			 * \~russian
+			 * @brief Функция прогрева поведенческих проб SCTP
+			 *
+			 * @details Вердикты проб кэшируются на процесс и гонятся при первом
+			 *          обращении. Прогрев переносит их стоимость на запуск движка:
+			 *          первый обмен SCTP не платит за замеры и идёт уже с готовым
+			 *          вердиктом. Звать её стоит лишь там, где запуск процесса
+			 *          заведомо дешевле первого обмена.
+			 *
+			 * \~english
+			 * @brief Function of the warm-up of the behavioural probes of SCTP
+			 *
+			 * @details The verdicts of the probes are cached per process and run at
+			 *          the first call. A warm-up moves their cost to the start of the
+			 *          engine: the first SCTP exchange does not pay for the
+			 *          measurements and already runs with a ready verdict. It is worth
+			 *          calling only where the start of the process is knowingly
+			 *          cheaper than the first exchange.
+			 *
+			 * \~
+			 */
+			__AWH_SHARED_EXPORT__ void warmup() noexcept;
+			/**
+			 * \~russian
 			 * @brief Функция проверки поддержки системой явной границы записи
 			 *
 			 * @details Режим этот нужен для отправки сообщения по частям: без него
