@@ -30,6 +30,16 @@
 #include <string_view>
 
 /**
+ * Для операционной системы MS Windows
+ */
+#if defined(_WIN32) || defined(_WIN64)
+	/**
+	 * Подключаем единую точку подключения системных заголовков MS Windows
+	 */
+	#include "../../../include/sys/macro/win32.hpp"
+#endif
+
+/**
  * Подключаем заголовочные файлы проекта
  */
 #include "../../../include/sys/fs.hpp"
@@ -87,8 +97,60 @@ static int shell(const std::string & command) {
  *
  */
 static int run(const std::string & binary, const std::string & arguments) {
-	// Выводим код завершения команды
-	return ::shell("\"" + binary + "\" " + arguments + " >/dev/null 2>&1");
+	/**
+	 * Для операционной системы MS Windows
+	 */
+	#if defined(_WIN32) || defined(_WIN64)
+		// Выводим код завершения команды: оболочка там cmd.exe, вывод гасится в NUL
+		return ::shell("\"" + binary + "\" " + arguments + " >NUL 2>&1");
+	/**
+	 * Для остальных операционных систем
+	 */
+	#else
+		// Выводим код завершения команды
+		return ::shell("\"" + binary + "\" " + arguments + " >/dev/null 2>&1");
+	#endif
+}
+/**
+ * @brief Функция получения пути к временному каталогу с завершающим разделителем
+ *
+ * @details Под MS Windows путь берётся у самой системы и переводится в короткий вид: аргументы
+ *          командной строки пробелов не терпят, а оболочка там разбирает команду по своим правилам
+ *
+ * @return путь к временному каталогу
+ *
+ */
+static std::string directory() {
+	/**
+	 * Для операционной системы MS Windows
+	 */
+	#if defined(_WIN32) || defined(_WIN64)
+		// Буфер под путь к временному каталогу
+		char buffer[MAX_PATH + 1]{0};
+		// Получаем путь к временному каталогу у системы
+		const DWORD size = ::GetTempPathA(static_cast <DWORD> (sizeof(buffer)), buffer);
+		// Если путь к временному каталогу получен
+		if((size > 0) && (size <= MAX_PATH)){
+			// Буфер короткого пути к временному каталогу
+			char shortPath[MAX_PATH + 1]{0};
+			// Получаем короткий путь к временному каталогу
+			const DWORD shortSize = ::GetShortPathNameA(buffer, shortPath, static_cast <DWORD> (sizeof(shortPath)));
+			// Если короткий путь получен
+			if((shortSize > 0) && (shortSize <= MAX_PATH))
+				// Выводим короткий путь к временному каталогу
+				return std::string(shortPath, static_cast <size_t> (shortSize));
+			// Выводим путь к временному каталогу
+			return std::string(buffer, static_cast <size_t> (size));
+		}
+		// Выводим запасной путь: текущий каталог
+		return std::string(".\\");
+	/**
+	 * Для остальных операционных систем
+	 */
+	#else
+		// Выводим путь временного каталога
+		return std::string("/tmp/");
+	#endif
 }
 /**
  * @brief Функция получения пути командной строки A-NTS
@@ -119,15 +181,17 @@ static std::string binaryOf() {
 	#if defined(_WIN32) || defined(_WIN64)
 		// Суффикс имени исполняемого файла
 		const std::string suffix = ".exe";
+		// Путь командной строки в каталоге зависимостей сборки: cmd.exe относительный путь с прямыми слэшами не запускает
+		const std::string local = ("..\\third_party\\bin\\a-nts" + suffix);
 	/**
 	 * Для остальных операционных систем
 	 */
 	#else
 		// Суффикс имени исполняемого файла
 		const std::string suffix = "";
+		// Путь командной строки в каталоге зависимостей сборки
+		const std::string local = ("../third_party/bin/a-nts" + suffix);
 	#endif
-	// Путь командной строки в каталоге зависимостей сборки
-	const std::string local = ("../third_party/bin/a-nts" + suffix);
 	// Если командная строка отвечает
 	if(::run(local, "version") == 0)
 		// Выводим путь командной строки
@@ -218,7 +282,7 @@ class TsaFixture : public ::testing::Test {
 			// Основа путей: своя на процесс, чтобы параллельные прогоны не затирали файлы
 			const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
 			// Записываем основу путей файлов обмена
-			this->base = ("/tmp/awh-honey-tsa-" + std::to_string(stamp));
+			this->base = (::directory() + "awh-honey-tsa-" + std::to_string(stamp));
 			// Путь командной строки A-NTS
 			this->binary = ::binaryOf();
 			// Если командная строка A-NTS недоступна
@@ -251,8 +315,12 @@ class TsaFixture : public ::testing::Test {
 		 *
 		 */
 		void TearDown() override {
-			// Снимаем файлы обмена
-			(void) ::shell("rm -f " + this->base + ".tsq " + this->base + ".tsr " + this->base + "-ca.key " + this->base + "-ca.csr " + this->base + "-ca.crt " + this->base + "-ca.der " + this->base + "-tsa.key " + this->base + "-tsa.csr " + this->base + "-tsa.crt >/dev/null 2>&1");
+			/**
+			 * Снимаем файлы обмена
+			 */
+			for(const std::string & suffix : {".tsq", ".tsr", "-ca.key", "-ca.csr", "-ca.crt", "-ca.der", "-tsa.key", "-tsa.csr", "-tsa.crt"})
+				// Снимаем очередной файл обмена
+				(void) awh::fs::unlink((this->base + suffix));
 		}
 		/**
 		 * @brief Метод получения транспорта обмена с сервисом времени
