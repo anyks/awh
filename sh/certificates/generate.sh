@@ -24,11 +24,12 @@ find_nts() {
 	fi
 	local candidate
 	for candidate in \
+		"$ROOT/../../third_party/bin/a-nts" \
+		"$ROOT/../../third_party/bin/a-nts.exe" \
 		"$ROOT/../../../anyks-tls/build/samples/a-nts" \
 		"$ROOT/../../../anyks-tls/build/a-nts" \
 		"$ROOT/../../submodules/a-nts/build/samples/a-nts" \
 		"$ROOT/../../submodules/a-nts/build/a-nts" \
-		"$ROOT/../../third_party/bin/a-nts" \
 		"$ROOT/../../build/samples/a-nts" \
 		"$ROOT/../../build/a-nts"; do
 		if [ -x "$candidate" ]; then
