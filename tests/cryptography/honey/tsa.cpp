@@ -13,7 +13,7 @@
  * @site https://anyks.com
  *
  * @brief Тесты якоря срока жизни на сервисе меток времени: подпись и проверка доказательства против
- *        живого сервиса `openssl ts`, отказ по истёкшему сроку и без якоря
+ *        живого сервиса `a-nts ts`, отказ по истёкшему сроку и без якоря
  *
  * @copyright Copyright © 2026
  *
@@ -79,6 +79,69 @@ static int shell(const std::string & command) {
 	return std::system(command.c_str());
 }
 /**
+ * @brief Функция запуска команды A-NTS
+ *
+ * @param binary    путь командной строки A-NTS
+ * @param arguments аргументы командной строки
+ * @return          код завершения команды
+ *
+ */
+static int run(const std::string & binary, const std::string & arguments) {
+	// Выводим код завершения команды
+	return ::shell("\"" + binary + "\" " + arguments + " >/dev/null 2>&1");
+}
+/**
+ * @brief Функция получения пути командной строки A-NTS
+ *
+ * @details Путь берётся из переменной окружения `A_NTS`, затем из каталога зависимостей сборки,
+ *          затем из пути поиска оболочки. Найденная командная строка проверяется запуском `version`
+ *
+ * @return путь командной строки A-NTS либо пустая строка, если она недоступна
+ *
+ */
+static std::string binaryOf() {
+	// Путь командной строки из переменной окружения
+	const char * env = std::getenv("A_NTS");
+	// Если путь задан переменной окружения
+	if((env != nullptr) && (env[0] != '\0')){
+		// Путь командной строки из переменной окружения
+		const std::string path = env;
+		// Если командная строка отвечает
+		if(::run(path, "version") == 0)
+			// Выводим путь командной строки
+			return path;
+		// Выводим пустую строку: заданный путь не отвечает
+		return std::string();
+	}
+	/**
+	 * Для операционной системы MS Windows
+	 */
+	#if defined(_WIN32) || defined(_WIN64)
+		// Суффикс имени исполняемого файла
+		const std::string suffix = ".exe";
+	/**
+	 * Для остальных операционных систем
+	 */
+	#else
+		// Суффикс имени исполняемого файла
+		const std::string suffix = "";
+	#endif
+	// Путь командной строки в каталоге зависимостей сборки
+	const std::string local = ("../third_party/bin/a-nts" + suffix);
+	// Если командная строка отвечает
+	if(::run(local, "version") == 0)
+		// Выводим путь командной строки
+		return local;
+	// Путь командной строки в пути поиска оболочки
+	const std::string found = ("a-nts" + suffix);
+	// Если командная строка отвечает
+	if(::run(found, "version") == 0)
+		// Выводим путь командной строки
+		return found;
+	// Выводим пустую строку: командная строка недоступна
+	return std::string();
+}
+/**
  * @brief Функция получения псевдослучайного буфера заданного размера
  *
  * @param size  размер буфера в октетах
@@ -134,7 +197,7 @@ static std::string_view viewOf(const std::string & text) {
 /**
  * @brief Набор проверок якоря сервиса времени
  *
- * @details Сервис меток времени поднимается локально на `openssl ts`: корневой сертификат и
+ * @details Сервис меток времени поднимается локально на `a-nts ts`: корневой сертификат и
  *          сертификат подписывающего с назначением меток времени
  *
  */
@@ -142,6 +205,8 @@ class TsaFixture : public ::testing::Test {
 	protected:
 		// Основа путей файлов обмена
 		std::string base;
+		// Путь командной строки A-NTS
+		std::string binary;
 		// Сертификаты цепочки сервиса в кодировке DER
 		std::vector <std::vector <uint8_t>> trusted;
 		/**
@@ -154,30 +219,26 @@ class TsaFixture : public ::testing::Test {
 			const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
 			// Записываем основу путей файлов обмена
 			this->base = ("/tmp/awh-honey-tsa-" + std::to_string(stamp));
-			// Если сервис меток времени недоступен
-			if(::shell("openssl ts -help >/dev/null 2>&1") != 0)
+			// Путь командной строки A-NTS
+			this->binary = ::binaryOf();
+			// Если командная строка A-NTS недоступна
+			if(this->binary.empty())
 				// Пропускаем проверки без сервиса меток времени
-				GTEST_SKIP() << "openssl без ts: проверки якоря сервиса времени пропущены";
-			// Минимальная настройка openssl: на NetBSD файла по умолчанию нет
-			const std::string openssl = "[ req ]\ndefault_bits = 2048\ndistinguished_name = req_distinguished_name\n[ req_distinguished_name ]\n";
-			// Кладём настройку openssl
-			ASSERT_TRUE(::spill((this->base + "-openssl.cnf"), std::vector <uint8_t> (openssl.begin(), openssl.end())));
-			// Корневой сертификат сервиса
-			ASSERT_EQ(::shell("openssl req -x509 -newkey rsa:2048 -keyout " + this->base + "-ca.key -out " + this->base + "-ca.crt -days 3650 -nodes -subj /CN=AWH-TSA-Test-CA -config " + this->base + "-openssl.cnf >/dev/null 2>&1"), 0);
-			// Запрос сертификата подписывающего
-			ASSERT_EQ(::shell("openssl req -newkey rsa:2048 -keyout " + this->base + "-tsa.key -out " + this->base + "-tsa.csr -nodes -subj /CN=AWH-TSA-Test-TSA -config " + this->base + "-openssl.cnf >/dev/null 2>&1"), 0);
-			// Назначение сертификата подписывающего: метки времени
-			const std::string ext = "extendedKeyUsage=critical,timeStamping\n";
-			// Кладём назначение сертификата
-			ASSERT_TRUE(::spill((this->base + "-ext.cnf"), std::vector <uint8_t> (ext.begin(), ext.end())));
+				GTEST_SKIP() << "a-nts недоступен: проверки якоря сервиса времени пропущены";
+			// Ключ корневого сертификата сервиса
+			ASSERT_EQ(::run(this->binary, "genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out " + this->base + "-ca.key"), 0);
+			// Запрос корневого сертификата сервиса
+			ASSERT_EQ(::run(this->binary, "req -new -key " + this->base + "-ca.key -out " + this->base + "-ca.csr -subj /C=RU/CN=AWH-TSA-Test-CA"), 0);
+			// Корневой сертификат сервиса за собственной подписью
+			ASSERT_EQ(::run(this->binary, "x509 -req -in " + this->base + "-ca.csr -signkey " + this->base + "-ca.key -out " + this->base + "-ca.crt -days 3650"), 0);
+			// Ключ подписывающего сервиса
+			ASSERT_EQ(::run(this->binary, "genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out " + this->base + "-tsa.key"), 0);
+			// Запрос сертификата подписывающего с назначением меток времени
+			ASSERT_EQ(::run(this->binary, "req -new -key " + this->base + "-tsa.key -out " + this->base + "-tsa.csr -subj /C=RU/CN=AWH-TSA-Test-TSA -addext extendedKeyUsage=critical,timeStamping"), 0);
 			// Сертификат подписывающего за подписью корня
-			ASSERT_EQ(::shell("openssl x509 -req -in " + this->base + "-tsa.csr -CA " + this->base + "-ca.crt -CAkey " + this->base + "-ca.key -CAcreateserial -out " + this->base + "-tsa.crt -days 3650 -extfile " + this->base + "-ext.cnf >/dev/null 2>&1"), 0);
-			// Настройки сервиса меток времени
-			const std::string config = "[ tsa ]\ndefault_tsa = tsa_config1\n[ tsa_config1 ]\ndir = /tmp\nserial = " + this->base + "-serial\nsigner_cert = " + this->base + "-tsa.crt\nsigner_key = " + this->base + "-tsa.key\ncerts = " + this->base + "-ca.crt\ndefault_policy = 1.2.3.4.5\ndigests = sha256,sha384,sha512\nsigner_digest = sha256\naccuracy = secs:1\nordering = no\ntsa_name = no\n";
-			// Кладём настройки сервиса
-			ASSERT_TRUE(::spill((this->base + ".cnf"), std::vector <uint8_t> (config.begin(), config.end())));
+			ASSERT_EQ(::run(this->binary, "x509 -req -in " + this->base + "-tsa.csr -CA " + this->base + "-ca.crt -CAkey " + this->base + "-ca.key -out " + this->base + "-tsa.crt -days 3650"), 0);
 			// Переводим корневой сертификат в кодировку DER
-			ASSERT_EQ(::shell("openssl x509 -in " + this->base + "-ca.crt -outform DER -out " + this->base + "-ca.der >/dev/null 2>&1"), 0);
+			ASSERT_EQ(::run(this->binary, "x509 -in " + this->base + "-ca.crt -outform DER -out " + this->base + "-ca.der"), 0);
 			// Корневой сертификат в кодировке DER
 			const std::vector <uint8_t> ca = ::slurp((this->base + "-ca.der"));
 			// Корневой сертификат обязан быть прочитан
@@ -191,7 +252,7 @@ class TsaFixture : public ::testing::Test {
 		 */
 		void TearDown() override {
 			// Снимаем файлы обмена
-			(void) ::shell("rm -f " + this->base + ".tsq " + this->base + ".tsr " + this->base + ".cnf " + this->base + "-ca.key " + this->base + "-ca.crt " + this->base + "-ca.der " + this->base + "-ca.srl " + this->base + "-tsa.key " + this->base + "-tsa.csr " + this->base + "-tsa.crt " + this->base + "-ext.cnf " + this->base + "-openssl.cnf " + this->base + "-serial* >/dev/null 2>&1");
+			(void) ::shell("rm -f " + this->base + ".tsq " + this->base + ".tsr " + this->base + "-ca.key " + this->base + "-ca.csr " + this->base + "-ca.crt " + this->base + "-ca.der " + this->base + "-tsa.key " + this->base + "-tsa.csr " + this->base + "-tsa.crt >/dev/null 2>&1");
 		}
 		/**
 		 * @brief Метод получения транспорта обмена с сервисом времени
@@ -202,14 +263,16 @@ class TsaFixture : public ::testing::Test {
 		awh::honey::tsa_t::transport_t transport() const {
 			// Основа путей файлов обмена
 			const std::string base = this->base;
+			// Путь командной строки A-NTS
+			const std::string binary = this->binary;
 			// Выводим функцию обмена с сервисом времени
-			return [base](const std::vector <uint8_t> & request, std::vector <uint8_t> & response) -> bool {
+			return [base, binary](const std::vector <uint8_t> & request, std::vector <uint8_t> & response) -> bool {
 				// Если запрос в файл не положен
 				if(!::spill((base + ".tsq"), request))
 					// Обмен не состоялся
 					return false;
 				// Если сервис не составил ответ
-				if(::shell("openssl ts -reply -queryfile " + base + ".tsq -signer " + base + "-tsa.crt -inkey " + base + "-tsa.key -config " + base + ".cnf -out " + base + ".tsr >/dev/null 2>&1") != 0)
+				if(::run(binary, "ts -reply -queryfile " + base + ".tsq -signer " + base + "-tsa.crt -inkey " + base + "-tsa.key -certs " + base + "-ca.crt -policy 1.2.3.4.5 -digests sha256,sha384,sha512 -signer_digest sha256 -accuracy 1 -ordering no -tsa_name no -out " + base + ".tsr") != 0)
 					// Обмен не состоялся
 					return false;
 				// Читаем ответ сервиса
