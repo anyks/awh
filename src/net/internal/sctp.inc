@@ -32,12 +32,14 @@
 	 * Стандартные заголовочные файлы
 	 */
 	#include <chrono>
+	#include <cerrno>
 	#include <cstring>
 
 	/**
 	 * Системные заголовочные файлы
 	 */
 	#include <poll.h>
+	#include <fcntl.h>
 	#include <unistd.h>
 	#include <arpa/inet.h>
 	#include <sys/uio.h>
@@ -153,14 +155,14 @@
 								// Выводим ноль
 								return .0;
 							}
+							// Количество отправленных октетов
+							size_t sent = 0;
 							// Буфер передаваемых данных
 							string data(chunk, 'x');
 							// Буфер приёма
-							string buf(chunk + 64, '\0');
+							string buffer(chunk + 64, '\0');
 							// Момент начала обмена
 							const auto begin = chrono::steady_clock::now();
-							// Количество отправленных октетов
-							size_t sent = 0;
 							/**
 							 * Отправляем объём кусками
 							 */
@@ -183,7 +185,7 @@
 							 */
 							while(got < sent){
 								// Принимаем порцию
-								const ssize_t octets = ::recv(acceptFd, &buf[0], buf.size(), 0);
+								const ssize_t octets = ::recv(acceptFd, &buffer[0], buffer.size(), 0);
 								// Если приём отказал
 								if(octets <= 0)
 									// Прекращаем приём
@@ -355,15 +357,15 @@
 								// Если срок ожидания не истёк
 								if(ready > 0){
 									// Буфер приёма
-									string buf((chunk * 2) + 64, '\0');
+									string buffer((chunk * 2) + 64, '\0');
 									// Описание принимаемого сообщения
 									msghdr msg{};
 									// Описание буфера приёма
 									iovec iov{};
 									// Указываем буфер приёма
-									iov.iov_base = &buf[0];
+									iov.iov_base = &buffer[0];
 									// Указываем размер буфера приёма
-									iov.iov_len = buf.size();
+									iov.iov_len = buffer.size();
 									// Указываем буфер сообщения
 									msg.msg_iov = &iov;
 									// Указываем количество буферов сообщения
@@ -409,8 +411,317 @@
 							return false;
 						#endif
 					}
+					/**
+					 * @brief Функция пробы затыка ядра SCTP на сообщении длиннее места в пакете
+					 *
+					 * @details Ядро illumos собирает пакет из кусков и, если в пакете уже висит
+					 *          неотправленное подтверждение полученного (SACK, 16 октетов), а
+					 *          очередное сообщение длиннее оставшегося места, оставляет сообщение
+					 *          в списке неотправленных и НИЧЕГО не отправляет. Пока подтверждение
+					 *          висит, обмен стоит; через срок повтора ядро уходит в ложную пробу
+					 *          нулевого окна и останавливает таймер повтора навсегда. Дефект
+					 *          проявляется только при незакрытом подтверждении, поэтому проба
+					 *          строится так: напарник непрерывно шлёт малые встречные сообщения,
+					 *          проверяющий читает каждое и СРАЗУ шлёт проверяемое сообщение вдвое
+					 *          длиннее точки фрагментации. Все сообщения обязаны дойти за
+					 *          ограниченный срок, иначе обмен признаётся застрявшим.
+					 *
+					 * @param interval шаг отправки встречных сообщений в миллисекундах
+					 * @param count    количество проверяемых сообщений
+					 * @param deadline предельный срок обмена в миллисекундах
+					 * @param stall    срок простоя доставки, после которого обмен считается застрявшим
+					 * @return         признак застрявшего обмена
+					 *
+					 */
+					static __AWH_INLINE__ bool __awh_sctp_probe_chunkify__(const int32_t interval, const size_t count, const int32_t deadline, const int32_t stall) noexcept {
+						/**
+						 * Выполняем перехват ошибок
+						 */
+						try {
+							/**
+							 * Гоним несколько попыток: затык проявляется не в каждом обмене
+							 */
+							for(uint8_t attempt = 0; attempt < 3; ++attempt){
+								// Слушающий сокет петлевой ассоциации
+								const int32_t listenFd = ::socket(AF_INET, SOCK_STREAM, IPPROTO_SCTP);
+								// Если слушающий сокет не завёлся
+								if(listenFd < 0)
+									// Выводим отрицательный вердикт: среда не дала мерить
+									return false;
+								// Адрес петлевого узла
+								sockaddr_in addr{};
+								// Устанавливаем произвольный порт
+								addr.sin_port = 0;
+								// Устанавливаем семейство IPv4
+								addr.sin_family = AF_INET;
+								// Устанавливаем петлевой адрес
+								addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+								// Если привязка не удалась
+								if(::bind(listenFd, reinterpret_cast <const sockaddr *> (&addr), sizeof(addr)) < 0){
+									// Закрываем слушающий сокет
+									::close(listenFd);
+									// Выводим отрицательный вердикт
+									return false;
+								}
+								// Длина адреса
+								socklen_t alen = sizeof(addr);
+								// Узнаём назначенный порт
+								::getsockname(listenFd, reinterpret_cast <sockaddr *> (&addr), &alen);
+								// Начинаем слушать
+								::listen(listenFd, 4);
+								// Сокет проверяющего
+								const int32_t clientFd = ::socket(AF_INET, SOCK_STREAM, IPPROTO_SCTP);
+								// Если сокет проверяющего не завёлся
+								if(clientFd < 0){
+									// Закрываем слушающий сокет
+									::close(listenFd);
+									// Выводим отрицательный вердикт
+									return false;
+								}
+								// Адрес подключения
+								sockaddr_in dst{};
+								// Устанавливаем семейство IPv4
+								dst.sin_family = AF_INET;
+								// Устанавливаем назначенный порт
+								dst.sin_port = addr.sin_port;
+								// Устанавливаем петлевой адрес
+								dst.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+								// Если подключение не удалось
+								if(::connect(clientFd, reinterpret_cast <const sockaddr *> (&dst), sizeof(dst)) < 0){
+									// Закрываем сокет проверяющего
+									::close(clientFd);
+									// Закрываем слушающий сокет
+									::close(listenFd);
+									// Выводим отрицательный вердикт
+									return false;
+								}
+								// Сокет напарника
+								const int32_t peerFd = ::accept(listenFd, nullptr, nullptr);
+								// Если принятие не удалось
+								if(peerFd < 0){
+									// Закрываем сокет проверяющего
+									::close(clientFd);
+									// Закрываем слушающий сокет
+									::close(listenFd);
+									// Выводим отрицательный вердикт
+									return false;
+								}
+								// Переводим сокет напарника в неблокирующий режим
+								::fcntl(peerFd, F_SETFL, (::fcntl(peerFd, F_GETFL, 0) | O_NONBLOCK));
+								// Переводим сокет проверяющего в неблокирующий режим
+								::fcntl(clientFd, F_SETFL, (::fcntl(clientFd, F_GETFL, 0) | O_NONBLOCK));
+								// Размер проверяемого сообщения по умолчанию
+								size_t probeSize = 16393;
+								// Состояние ассоциации проверяющего
+								sctp_status status{};
+								// Длина состояния ассоциации
+								socklen_t length = sizeof(status);
+								// Если состояние ассоциации получено
+								if(::getsockopt(clientFd, IPPROTO_SCTP, SCTP_STATUS, &status, &length) == 0){
+									// Если точка фрагментации известна
+									if(status.sstat_fragmentation_point > 0)
+										// Удваиваем точку фрагментации: сообщение обязано быть длиннее места в пакете
+										probeSize = static_cast <size_t> (status.sstat_fragmentation_point) * 2;
+								}
+								// Размер встречного сообщения напарника
+								const size_t counterSize = 13;
+								// Буфер приёма
+								string buffer(65536, '\0');
+								// Буфер проверяемого сообщения
+								string probe(probeSize, 'p');
+								// Буфер встречного сообщения
+								string counter(counterSize, 'c');
+								// Количество доставленных октетов проверяемых сообщений
+								size_t got = 0;
+								// Смещение внутри текущего проверяемого сообщения
+								size_t offset = 0;
+								// Количество начатых проверяемых сообщений
+								size_t started = 0;
+								// Количество отправленных встречных сообщений
+								size_t smallSent = 0;
+								// Количество прочитанных встречных октетов
+								size_t smallRead = 0;
+								// Признак застрявшего обмена
+								bool stalled = true;
+								// Момент начала обмена
+								const auto begin = chrono::steady_clock::now();
+								// Момент последнего продвижения доставки
+								auto lastProgress = begin;
+								// Флаги отправки сообщений пробы
+								int32_t flags = 0;
+								// Срок отправки очередного встречного сообщения в миллисекундах
+								double nextSmall = .0;
+								/**
+								 * Если система умеет подавлять сигнал разорванного канала при отправке
+								 */
+								#if defined(MSG_NOSIGNAL)
+									// Подавляем сигнал разорванного канала
+									flags |= MSG_NOSIGNAL;
+								#endif
+								/**
+								 * Гоним обмен до доставки всех сообщений либо до истечения срока
+								 */
+								for(;;){
+									// Текущее время от начала обмена в миллисекундах
+									const double now = chrono::duration <double, std::milli> (chrono::steady_clock::now() - begin).count();
+									// Если срок обмена истёк
+									if(now > static_cast <double> (deadline))
+										// Прекращаем обмен
+										break;
+									// Если напарник отправил не все встречные сообщения и подошёл срок очередного
+									if((smallSent < count) && (now >= nextSmall)){
+										// Отправляем встречное сообщение
+										const ssize_t octets = ::send(peerFd, counter.data(), counterSize, flags);
+										// Если встречное сообщение ушло
+										if(octets > 0){
+											// Учитываем отправленное встречное сообщение
+											smallSent++;
+											// Сдвигаем срок очередного встречного сообщения
+											nextSmall += static_cast <double> (interval);
+										}
+									}
+									// Описатели ожидания готовности сокетов
+									pollfd pfds[2]{};
+									// Наблюдаем сокет проверяющего
+									pfds[0].fd = clientFd;
+									// Ожидаем готовность к чтению
+									pfds[0].events = POLLIN;
+									// Если проверяющему есть что отправлять
+									if((offset > 0) || (started < (smallRead / counterSize)))
+										// Ожидаем готовность к записи
+										pfds[0].events |= POLLOUT;
+									// Наблюдаем сокет напарника
+									pfds[1].fd = peerFd;
+									// Ожидаем готовность к чтению
+									pfds[1].events = POLLIN;
+									// Ожидаем готовность сокетов
+									const int32_t ready = ::poll(pfds, 2, 5);
+									// Если ожидание отказало
+									if(ready < 0){
+										// Если ожидание прервано сигналом
+										if(errno == EINTR)
+											// Продолжаем обмен
+											continue;
+										// Обмен измерить не удалось: среда отказала
+										stalled = false;
+										// Прекращаем обмен
+										break;
+									}
+									// Если проверяющий готов к чтению
+									if(pfds[0].revents & POLLIN){
+										// Читаем встречные сообщения
+										const ssize_t octets = ::recv(clientFd, &buffer[0], buffer.size(), 0);
+										// Если встречные октеты пришли
+										if(octets > 0)
+											// Учитываем прочитанные встречные октеты
+											smallRead += static_cast <size_t> (octets);
+									}
+									// Если встречных сообщений прочитано больше, чем начато проверяемых
+									if((started < (smallRead / counterSize)) && (offset == 0)){
+										// Начинаем очередное проверяемое сообщение
+										started++;
+										// Разрешаем отправку в этом же обороте
+										pfds[0].revents |= POLLOUT;
+									}
+									// Если проверяющему есть что отправлять
+									if(((pfds[0].revents & POLLOUT) || (offset > 0)) && (started > 0) && (offset < probeSize)){
+										// Отправляем остаток проверяемого сообщения
+										const ssize_t octets = ::send(clientFd, probe.data() + offset, probeSize - offset, flags);
+										// Если часть проверяемого сообщения ушла
+										if(octets > 0){
+											// Учитываем отправленные октеты
+											offset += static_cast <size_t> (octets);
+											// Если проверяемое сообщение отправлено целиком
+											if(offset >= probeSize){
+												// Сбрасываем смещение
+												offset = 0;
+												// Отмечаем продвижение обмена
+												lastProgress = chrono::steady_clock::now();
+											}
+										}
+									}
+									// Если напарник готов к чтению
+									if(pfds[1].revents & POLLIN){
+										// Читаем проверяемые сообщения
+										const ssize_t octets = ::recv(peerFd, &buffer[0], buffer.size(), 0);
+										// Если проверяемые октеты пришли
+										if(octets > 0){
+											// Учитываем доставленные октеты
+											got += static_cast <size_t> (octets);
+											// Отмечаем продвижение обмена
+											lastProgress = chrono::steady_clock::now();
+										}
+									}
+									// Если все встречные отправлены, все проверяемые начаты и доставлены
+									if((smallSent == count) && (started == count) && (got == (count * probeSize))){
+										// Обмен признаём доставленным
+										stalled = false;
+										// Прекращаем обмен
+										break;
+									}
+									// Длительность простоя доставки в миллисекундах
+									const double idle = chrono::duration <double, std::milli> (chrono::steady_clock::now() - lastProgress).count();
+									// Если доставка стоит, а проверяемые сообщения ещё не дошли
+									if((started > 0) && (got < (started * probeSize)) && (idle > static_cast <double> (stall)))
+										// Прекращаем обмен
+										break;
+								}
+								// Закрываем сокет напарника
+								::close(peerFd);
+								// Закрываем сокет проверяющего
+								::close(clientFd);
+								// Закрываем слушающий сокет
+								::close(listenFd);
+								// Если обмен застрял
+								if(stalled)
+									// Выводим положительный вердикт: ядро больное
+									return true;
+							}
+							// Выводим отрицательный вердикт: все обмены доставлены
+							return false;
+						/**
+						 * Если возникает ошибка
+						 */
+						} catch(const exception & error) {
+							/**
+							 * Если включён режим отладки
+							 */
+							#if defined(DEBUG_MODE)
+								// Записываем ошибку в лог
+								log::debug("%s", __PRETTY_FUNCTION__, {interval, count, deadline, stall}, log::flag_t::CRITICAL, error.what());
+							/**
+							 * Если режим отладки не включён
+							 */
+							#else
+								// Записываем ошибку в лог
+								log::print("%s", log::flag_t::CRITICAL, error.what());
+							#endif
+							// Выводим отрицательный вердикт: среда не дала мерить
+							return false;
+						}
+					}
 				};
 
+				/**
+				 * @brief Функция проверки, застревает ли ядро SCTP на сообщении длиннее места в пакете
+				 *
+				 * @details Вердикт кэшируется на процесс: проба гонится при первом обращении.
+				 *          Больное ядро оставляет сообщение длиннее оставшегося места пакета в
+				 *          списке неотправленных, пока на сокете висит неотправленное
+				 *          подтверждение полученного, и обмен встаёт навсегда. Обход — не давать
+				 *          ядру сообщений длиннее блока по MTU: с ними сборка пакета в место не
+				 *          упирается. Проба поведенческая, не по платформе и не по версии ядра:
+				 *          illumos застревает, а Solaris 11.4 и FreeBSD 15.1 доставляют всё.
+				 *
+				 * @return признак больного ядра
+				 *
+				 */
+				static __AWH_INLINE__ bool chunkifyStall() noexcept {
+					// Кэшированный вердикт пробы (разовый замер на процесс)
+					static const bool sick = __awh_sctp_probe_chunkify__(5, 60, 4000, 1000);
+					// Выводим кэшированный вердикт
+					return sick;
+				}
 				/**
 				 * @brief Функция проверки работоспособности режима явной границы записи SCTP
 				 *
