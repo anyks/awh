@@ -38,6 +38,10 @@
  */
 #include "../../../../include/sys/log.hpp"
 #include "../../../../include/net/eth/sctp.hpp"
+
+/**
+ * Подключаем внутренний заголовочный файл проекта
+ */
 #include "../../internal/sctp.inc"
 
 /**
@@ -267,7 +271,7 @@ bool awh::eth::sctp::eventsSubscribe(const net::socket_t sock, const net::sctp::
 	// Создаём объект подписки на события (устаревший API SCTP_EVENTS)
 	struct sctp_event_subscribe subscribe{};
 	/**
-	 * Оповещение о каждом входящем сообщении взводится ВСЕГДА
+	 * @brief Оповещение о каждом входящем сообщении взводится ВСЕГДА
 	 *
 	 * @details Движок читает сокет обычным recvmsg - приём sctp_recvmsg на сокете
 	 *          упорядоченных сообщений этими системами не поддерживается вовсе, - а
@@ -291,7 +295,7 @@ bool awh::eth::sctp::eventsSubscribe(const net::socket_t sock, const net::sctp::
 	 */
 	for(auto & event : events){
 		/**
-		 * Событий, каких эти системы не знают, молча не пропускаем
+		 * @brief Событий, каких эти системы не знают, молча не пропускаем
 		 *
 		 * @note Сброс ассоциации и смена набора потоков (RFC 6525) подписываются у BSD
 		 *       отдельным приёмом SCTP_EVENT. У Sun Solaris приём этот есть, а обозначений
@@ -404,7 +408,7 @@ bool awh::eth::sctp::eventsSubscribe(const net::socket_t sock, const net::sctp::
  */
 bool awh::eth::sctp::authenticateSupportAlgorithms([[maybe_unused]] const net::socket_t sock, [[maybe_unused]] const vector <net::sctp::auth_type_t> & types) noexcept {
 	/**
-	 * Проверка подлинности у этих систем отсутствует целиком
+	 * @brief Проверка подлинности у этих систем отсутствует целиком
 	 *
 	 * @note Замерено на обеих: нет ни обозначений SCTP_AUTH_KEY, SCTP_AUTH_CHUNK,
 	 *       SCTP_AUTH_ACTIVE_KEY, SCTP_AUTH_DELETE_KEY, SCTP_HMAC_IDENT,
@@ -431,7 +435,7 @@ bool awh::eth::sctp::authenticateSupportAlgorithms([[maybe_unused]] const net::s
  */
 bool awh::eth::sctp::authenticateKey([[maybe_unused]] const net::socket_t sock, [[maybe_unused]] const uint16_t num, [[maybe_unused]] string_view key) noexcept {
 	/**
-	 * Проверка подлинности у этих систем отсутствует целиком
+	 * @brief Проверка подлинности у этих систем отсутствует целиком
 	 *
 	 * @note Довод и перечень недостающего - у функции authenticateSupportAlgorithms
 	 *
@@ -450,7 +454,7 @@ bool awh::eth::sctp::authenticateKey([[maybe_unused]] const net::socket_t sock, 
  */
 bool awh::eth::sctp::authenticateKey([[maybe_unused]] const net::socket_t sock, [[maybe_unused]] const net::socket_mode_t mode, [[maybe_unused]] const uint32_t id, [[maybe_unused]] const uint16_t num) noexcept {
 	/**
-	 * Проверка подлинности у этих систем отсутствует целиком
+	 * @brief Проверка подлинности у этих систем отсутствует целиком
 	 *
 	 * @note Довод и перечень недостающего - у функции authenticateSupportAlgorithms
 	 *
@@ -467,7 +471,7 @@ bool awh::eth::sctp::authenticateKey([[maybe_unused]] const net::socket_t sock, 
  */
 bool awh::eth::sctp::authenticateChunks([[maybe_unused]] const net::socket_t sock, [[maybe_unused]] const vector <net::sctp::auth_chunk_t> & chunks) noexcept {
 	/**
-	 * Проверка подлинности у этих систем отсутствует целиком
+	 * @brief Проверка подлинности у этих систем отсутствует целиком
 	 *
 	 * @note Довод и перечень недостающего - у функции authenticateSupportAlgorithms
 	 *
@@ -486,7 +490,7 @@ bool awh::eth::sctp::authenticateChunks([[maybe_unused]] const net::socket_t soc
  */
 bool awh::eth::sctp::authenticateChunks([[maybe_unused]] const net::socket_t sock, [[maybe_unused]] const event::origin_t origin, [[maybe_unused]] const uint32_t id, [[maybe_unused]] vector <net::sctp::auth_chunk_t> & chunks) noexcept {
 	/**
-	 * Проверка подлинности у этих систем отсутствует целиком
+	 * @brief Проверка подлинности у этих систем отсутствует целиком
 	 *
 	 * @note Довод и перечень недостающего - у функции authenticateSupportAlgorithms
 	 *
@@ -743,7 +747,7 @@ bool awh::eth::sctp::timeout(const net::socket_t sock, const uint32_t id, const 
 				// Устанавливаем адрес удалённой стороны из контекста
 				::memcpy(&params.spp_address, ctx, sizeof(struct sockaddr_storage));
 			/**
-			 * Устанавливаем флаг принудительного включения HB с новым интервалом
+			 * @brief Устанавливаем флаг принудительного включения HB с новым интервалом
 			 *
 			 * @note У illumos структура настроек удалённой стороны СТАРОГО образца,
 			 *       без поля признаков: поддержание связи там включается самим
@@ -900,7 +904,7 @@ bool awh::eth::sctp::supported(const net::sctp::feature_t feature) noexcept {
 		// Если опрашивается подключение по нескольким адресам одной заявкой
 		case static_cast <uint8_t> (net::sctp::feature_t::MULTIHOMING):
 			/**
-			 * У illumos многодомного подключения одной заявкой нет
+			 * @brief У illumos многодомного подключения одной заявкой нет
 			 *
 			 * @note Функции `sctp_connectx` там не существует, оттого заявка с несколькими
 			 *       адресами не сливается в одну: движок подключается по первому адресу,
@@ -951,23 +955,16 @@ bool awh::eth::sctp::modern() noexcept {
 /**
  * @brief Функция проверки поддержки системой явной границы записи
  *
+ * @details Поддержка проверяется ПОВЕДЕНИЕМ, а не объявленным набором: Solaris 11.4
+ *          набор несёт и настройку принимает, но после неё сокет перестаёт отдавать
+ *          данные вовсе. Вердикт даёт разовая петлевая проба.
+ *
  * @return результат проверки поддержки
  *
  */
 bool awh::eth::sctp::partial() noexcept {
-	/**
-	 * Если система несёт режим явной границы записи
-	 */
-	#if defined(SCTP_EXPLICIT_EOR)
-		// Выводим положительный результат
-		return true;
-	/**
-	 * Если режима явной границы записи система не несёт
-	 */
-	#else
-		// Выводим отрицательный результат
-		return false;
-	#endif
+	// Выводим вердикт поведенческой пробы работоспособности режима
+	return explicitBoundary();
 }
 /**
  * @brief Функция управления подпиской на метаданные принимаемых сообщений
@@ -979,7 +976,7 @@ bool awh::eth::sctp::partial() noexcept {
  */
 bool awh::eth::sctp::receiveInfo([[maybe_unused]] const net::socket_t sock, [[maybe_unused]] const bool mode) noexcept {
 	/**
-	 * Подписки эти у Sun Solaris и illumos ВЗАИМНО ИСКЛЮЧАЮТ друг друга
+	 * @brief Подписки эти у Sun Solaris и illumos ВЗАИМНО ИСКЛЮЧАЮТ друг друга
 	 *
 	 * @details Замерено на Solaris 11.4: какой из двух приёмов подписки поставлен на
 	 *          сокете первым, тот и остаётся, а второй отвергается отказом «Invalid
@@ -1020,12 +1017,41 @@ bool awh::eth::sctp::explicitEndOfRecord(const net::socket_t sock, const bool mo
 	 * Если система несёт режим явной границы записи
 	 */
 	#if defined(SCTP_EXPLICIT_EOR)
+		// Если режим запрашивается, а работоспособность его пробой не подтверждена
+		if(mode && !explicitBoundary()){
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Выводим предупреждение о понижении: сообщение придёт несколькими записями
+				log::debug("SCTP explicit end of record is not operational on this kernel: the message will arrive as several records", __PRETTY_FUNCTION__, {sock, mode}, log::flag_t::WARNING);
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Выводим предупреждение о понижении: сообщение придёт несколькими записями
+				log::print("SCTP explicit end of record is not operational on this kernel: the message will arrive as several records", log::flag_t::WARNING);
+			#endif
+			// Выводим отрицательный результат
+			return false;
+		}
 		// Значение режима явной границы записи
 		const int32_t value = static_cast <int32_t> (mode);
 		// Устанавливаем режим явной границы записи сокета
 		if(::setsockopt(sock, IPPROTO_SCTP, SCTP_EXPLICIT_EOR, reinterpret_cast <const char *> (&value), sizeof(value)) != 0){
-			// Выводим сообщение об ошибке
-			log::print("SCTP explicit end of record: %s", log::flag_t::WARNING, ::strerror(errno));
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Выводим сообщение об ошибке
+				log::debug("SCTP explicit end of record: %s", __PRETTY_FUNCTION__, {sock, mode}, log::flag_t::WARNING, ::strerror(errno));
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Выводим сообщение об ошибке
+				log::print("SCTP explicit end of record: %s", log::flag_t::WARNING, ::strerror(errno));
+			#endif
 			// Выводим отрицательный результат
 			return false;
 		}
@@ -1035,8 +1061,19 @@ bool awh::eth::sctp::explicitEndOfRecord(const net::socket_t sock, const bool mo
 	 * Если режима явной границы записи система не несёт
 	 */
 	#else
-		// Выводим сообщение об ошибке
-		log::print("SCTP explicit end of record is not supported by the operating system", log::flag_t::WARNING);
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Выводим сообщение об ошибке
+			log::debug("SCTP explicit end of record is not supported by the operating system", __PRETTY_FUNCTION__, {sock, mode}, log::flag_t::WARNING);
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Выводим сообщение об ошибке
+			log::print("SCTP explicit end of record is not supported by the operating system", log::flag_t::WARNING);
+		#endif
 		// Выводим отрицательный результат
 		return false;
 	#endif
@@ -1061,7 +1098,7 @@ ssize_t awh::eth::sctp::receive(const net::socket_t sock, void * buffer, const s
 	// Сбрасываем флаги полученного сообщения
 	info.flags.clear();
 	/**
-	 * Сбрасываем флаги сообщения в системном виде
+	 * @brief Сбрасываем флаги сообщения в системном виде
 	 *
 	 * @note Довод этот у обоих способов чтения входной И выходной: не обнулив его,
 	 *       мы подали бы ядру флаги прошлого приёма как просьбу, а прежний признак
@@ -1072,9 +1109,9 @@ ssize_t awh::eth::sctp::receive(const net::socket_t sock, void * buffer, const s
 	// Описание блока принимаемых данных
 	struct iovec iov{};
 	/**
-	 * Описание принимаемого сообщения
+	 * @brief Описание принимаемого сообщения
 	 *
-	 * Чтение идёт обычным recvmsg - и на Solaris тоже, а не только на illumos
+	 * @note Чтение идёт обычным recvmsg - и на Solaris тоже, а не только на illumos
 	 *
 	 * @details Современное чтение sctp_recvv у Sun Solaris есть, но метаданные оно
 	 *          берёт из подписки SCTP_RECVRCVINFO, а та ВЗАИМНО ИСКЛЮЧАЕТ подписку
@@ -1098,7 +1135,7 @@ ssize_t awh::eth::sctp::receive(const net::socket_t sock, void * buffer, const s
 	// Буфер служебных сообщений приёма
 	uint8_t control[512];
 	/**
-	 * Собственный буфер адреса отправителя на случай, если его не спросили
+	 * @brief Собственный буфер адреса отправителя на случай, если его не спросили
 	 *
 	 * @warning Буфер адреса здесь ОБЯЗАТЕЛЕН, даже когда сам адрес вызывающему
 	 *          не нужен. Чтение с пустым msg_name на сокете упорядоченных
@@ -1133,7 +1170,7 @@ ssize_t awh::eth::sctp::receive(const net::socket_t sock, void * buffer, const s
 	// Читаем сообщение из сокета
 	result = ::recvmsg(sock, &message, 0);
 	/**
-	 * Если сообщение получено
+	 * @brief Если сообщение получено
 	 *
 	 * @note Прежний способ несёт не все метаданные: номера передачи система
 	 *       здесь не выдаёт, и поля эти остаются пустыми. Скрывать разницу

@@ -38,6 +38,10 @@
  */
 #include "../../../../include/sys/log.hpp"
 #include "../../../../include/net/eth/sctp.hpp"
+
+/**
+ * Подключаем внутренний заголовочный файл проекта
+ */
 #include "../../internal/sctp.inc"
 
 /**
@@ -73,7 +77,7 @@
 #endif
 
 /**
- * Признак современного набора вызовов приёма метаданных SCTP
+ * @brief Признак современного набора вызовов приёма метаданных SCTP
  *
  * @details Признак заведён ОДИН на весь модуль намеренно: подписка на метаданные и
  *          способ их чтения обязаны выбираться одним и тем же условием.
@@ -310,7 +314,7 @@ bool awh::eth::sctp::eventsSubscribe(const net::socket_t sock, const net::sctp::
 		 */
 		if((event == net::sctp::event_type_t::ASSOC_RESET_EVENT) || (event == net::sctp::event_type_t::STREAM_CHANGE_EVENT)){
 			/**
-			 * Условие собрано из всех имён, какие употребляет тело ниже
+			 * @brief Условие собрано из всех имён, какие употребляет тело ниже
 			 *
 			 * @details Номер вызова SCTP_EVENT, идентификатор SCTP_FUTURE_ASSOC, номера
 			 *          событий SCTP_ASSOC_RESET_EVENT и SCTP_STREAM_CHANGE_EVENT и структура
@@ -318,7 +322,7 @@ bool awh::eth::sctp::eventsSubscribe(const net::socket_t sock, const net::sctp::
 			 *          имена набора - макросы <netinet/sctp.h> и <netinet/sctp_uio.h>.
 			 *          В старых заголовках (FreeBSD 7.0) нет ни одного из них - проверено
 			 *          переписью заголовков FreeBSD 7.0, 10.0 и 15.1: в 7.0 их нет,
-			 *          в 10.0 и 15.1 есть
+			 *          в 10.0 и 15.1 есть.
 			 *
 			 * @warning Судить о доступности разбора по одному имени нельзя: тело употребляет
 			 *          все четыре имени, и ограда по неполному условию пропустила бы тело
@@ -353,11 +357,11 @@ bool awh::eth::sctp::eventsSubscribe(const net::socket_t sock, const net::sctp::
 					#endif
 				}
 			/**
-			 * Если современного API подписки системе не дано
+			 * @brief Если современного API подписки системе не дано
 			 *
 			 * @details Отказываем вслух, а не проходим мимо: разбор ниже этих двух событий
 			 *          не знает вовсе, и молчаливый проход уверил бы вызывающую сторону,
-			 *          что подписка на них состоялась
+			 *          что подписка на них состоялась.
 			 *
 			 */
 			#else
@@ -424,14 +428,14 @@ bool awh::eth::sctp::eventsSubscribe(const net::socket_t sock, const net::sctp::
 			// Если событие сброса потока
 			case static_cast <uint8_t> (net::sctp::event_type_t::STREAM_RESET_EVENT):
 				/**
-				 * Если устаревшая подписка несёт член уведомления о сбросе потока
+				 * @brief Если устаревшая подписка несёт член уведомления о сбросе потока
 				 *
 				 * @details Член sctp_stream_reset_event (единственное число) структуры
 				 *          sctp_event_subscribe на FreeBSD приходит вместе с совместимым
 				 *          макросом sctp_stream_reset_events. В старых заголовках (FreeBSD 7.0)
 				 *          член звался множественным числом sctp_stream_reset_events и макросом
 				 *          не был - проверено переписью заголовков FreeBSD 7.0, 10.0 и 15.1:
-				 *          в 7.0 макроса нет, в 10.0 и 15.1 есть
+				 *          в 7.0 макроса нет, в 10.0 и 15.1 есть.
 				 *
 				 */
 				#if defined(sctp_stream_reset_events)
@@ -1398,7 +1402,7 @@ bool awh::eth::sctp::supported(const net::sctp::feature_t feature) noexcept {
 		// Если опрашивается подключение по нескольким адресам одной заявкой
 		case static_cast <uint8_t> (net::sctp::feature_t::MULTIHOMING):
 			/**
-			 * Выводим положительный результат
+			 * @brief Выводим положительный результат
 			 *
 			 * @note Многодомное подключение одной заявкой здесь есть всегда
 			 *
@@ -1442,23 +1446,16 @@ bool awh::eth::sctp::modern() noexcept {
 /**
  * @brief Функция проверки поддержки системой явной границы записи
  *
+ * @details Поддержка проверяется ПОВЕДЕНИЕМ, а не объявленным набором: система
+ *          вправе набор нести и настройку принимать, но после неё сокет перестаёт
+ *          отдавать данные вовсе. Вердикт даёт разовая петлевая проба.
+ *
  * @return результат проверки поддержки
  *
  */
 bool awh::eth::sctp::partial() noexcept {
-	/**
-	 * Если система несёт режим явной границы записи
-	 */
-	#if defined(SCTP_EXPLICIT_EOR)
-		// Выводим положительный результат
-		return true;
-	/**
-	 * Если режима явной границы записи система не несёт
-	 */
-	#else
-		// Выводим отрицательный результат
-		return false;
-	#endif
+	// Выводим вердикт поведенческой пробы работоспособности режима
+	return explicitBoundary();
 }
 /**
  * @brief Функция управления подпиской на метаданные принимаемых сообщений
@@ -1468,7 +1465,7 @@ bool awh::eth::sctp::partial() noexcept {
  * @return     результат работы функции
  *
  */
-bool awh::eth::sctp::receiveInfo(const net::socket_t sock, const bool mode) noexcept {
+bool awh::eth::sctp::receiveInfo([[maybe_unused]] const net::socket_t sock, [[maybe_unused]] const bool mode) noexcept {
 	/**
 	 * Если система несёт СОВРЕМЕННЫЙ набор вызовов приёма метаданных
 	 *
@@ -1481,8 +1478,19 @@ bool awh::eth::sctp::receiveInfo(const net::socket_t sock, const bool mode) noex
 		const int32_t value = static_cast <int32_t> (mode);
 		// Выполняем установку режима подписки на метаданные
 		if(::setsockopt(sock, IPPROTO_SCTP, SCTP_RECVRCVINFO, reinterpret_cast <const char *> (&value), sizeof(value)) != 0){
-			// Выводим сообщение об ошибке
-			log::print("SCTP receive info: %s", log::flag_t::WARNING, ::strerror(errno));
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Выводим сообщение об ошибке
+				log::debug("SCTP receive info: %s", __PRETTY_FUNCTION__, {sock, mode}, log::flag_t::WARNING, ::strerror(errno));
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Выводим сообщение об ошибке
+				log::print("SCTP receive info: %s", log::flag_t::WARNING, ::strerror(errno));
+			#endif
 			// Выводим отрицательный результат
 			return false;
 		}
@@ -1492,8 +1500,19 @@ bool awh::eth::sctp::receiveInfo(const net::socket_t sock, const bool mode) noex
 	 * Если подписки на метаданные система не несёт
 	 */
 	#else
-		// Выводим сообщение об ошибке
-		log::print("SCTP receive info is not supported by the operating system", log::flag_t::WARNING);
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Выводим сообщение об ошибке
+			log::debug("SCTP receive info is not supported by the operating system", __PRETTY_FUNCTION__, {sock, mode}, log::flag_t::WARNING);
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Выводим сообщение об ошибке
+			log::print("SCTP receive info is not supported by the operating system", log::flag_t::WARNING);
+		#endif
 		// Выводим отрицательный результат
 		return false;
 	#endif
@@ -1506,17 +1525,46 @@ bool awh::eth::sctp::receiveInfo(const net::socket_t sock, const bool mode) noex
  * @return     результат работы функции
  *
  */
-bool awh::eth::sctp::explicitEndOfRecord(const net::socket_t sock, const bool mode) noexcept {
+bool awh::eth::sctp::explicitEndOfRecord([[maybe_unused]] const net::socket_t sock, [[maybe_unused]] const bool mode) noexcept {
 	/**
 	 * Если система несёт режим явной границы записи
 	 */
 	#if defined(SCTP_EXPLICIT_EOR)
+		// Если режим запрашивается, а работоспособность его пробой не подтверждена
+		if(mode && !explicitBoundary()){
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Выводим предупреждение о понижении: сообщение придёт несколькими записями
+				log::debug("SCTP explicit end of record is not operational on this kernel: the message will arrive as several records", __PRETTY_FUNCTION__, {sock, mode}, log::flag_t::WARNING);
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Выводим предупреждение о понижении: сообщение придёт несколькими записями
+				log::print("SCTP explicit end of record is not operational on this kernel: the message will arrive as several records", log::flag_t::WARNING);
+			#endif
+			// Выводим отрицательный результат
+			return false;
+		}
 		// Значение режима явной границы записи
 		const int32_t value = static_cast <int32_t> (mode);
 		// Выполняем установку режима явной границы записи
 		if(::setsockopt(sock, IPPROTO_SCTP, SCTP_EXPLICIT_EOR, reinterpret_cast <const char *> (&value), sizeof(value)) != 0){
-			// Выводим сообщение об ошибке
-			log::print("SCTP explicit end of record: %s", log::flag_t::WARNING, ::strerror(errno));
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Выводим сообщение об ошибке
+				log::debug("SCTP explicit end of record: %s", __PRETTY_FUNCTION__, {sock, mode}, log::flag_t::WARNING, ::strerror(errno));
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Выводим сообщение об ошибке
+				log::print("SCTP explicit end of record: %s", log::flag_t::WARNING, ::strerror(errno));
+			#endif
 			// Выводим отрицательный результат
 			return false;
 		}
@@ -1526,8 +1574,19 @@ bool awh::eth::sctp::explicitEndOfRecord(const net::socket_t sock, const bool mo
 	 * Если режима явной границы записи система не несёт
 	 */
 	#else
-		// Выводим сообщение об ошибке
-		log::print("SCTP explicit end of record is not supported by the operating system", log::flag_t::WARNING);
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Выводим сообщение об ошибке
+			log::debug("SCTP explicit end of record is not supported by the operating system", __PRETTY_FUNCTION__, {sock, mode}, log::flag_t::WARNING);
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Выводим сообщение об ошибке
+			log::print("SCTP explicit end of record is not supported by the operating system", log::flag_t::WARNING);
+		#endif
 		// Выводим отрицательный результат
 		return false;
 	#endif
@@ -1552,7 +1611,7 @@ ssize_t awh::eth::sctp::receive(const net::socket_t sock, void * buffer, const s
 	// Выполняем сброс флагов полученного сообщения
 	info.flags.clear();
 	/**
-	 * Выполняем сброс флагов сообщения в системном виде
+	 * @brief Выполняем сброс флагов сообщения в системном виде
 	 *
 	 * @note Довод этот у обоих способов чтения входной И выходной: не обнулив его,
 	 *       мы подали бы ядру флаги прошлого приёма как просьбу, а прежний признак
@@ -1579,7 +1638,7 @@ ssize_t awh::eth::sctp::receive(const net::socket_t sock, void * buffer, const s
 		// Выполняем чтение сообщения вместе с метаданными
 		result = ::sctp_recvv(sock, &iov, 1, addr, length, &rcvinfo, &bytes, &type, &flags);
 		/**
-		 * Если метаданные сообщения получены
+		 * @brief Если метаданные сообщения получены
 		 *
 		 * @note Метаданные приходят лишь при выданной подписке: без неё ядру сообщать
 		 *       нечего, вид метаданных выводится пустым, и структура остаётся прежней
@@ -1601,7 +1660,7 @@ ssize_t awh::eth::sctp::receive(const net::socket_t sock, void * buffer, const s
 			// Устанавливаем идентификатор ассоциации
 			info.id = static_cast <uint32_t> (rcvinfo.rcv_assoc_id);
 			/**
-			 * Заполняем метаданные прежнего вида
+			 * @brief Заполняем метаданные прежнего вида
 			 *
 			 * @note Заполняются они и при современном наборе вызовов: тем же набором
 			 *       пользуются места, метаданных не запрашивавшие, и расхождение
@@ -1640,7 +1699,7 @@ ssize_t awh::eth::sctp::receive(const net::socket_t sock, void * buffer, const s
 		// Выполняем чтение сообщения прежним способом
 		result = ::sctp_recvmsg(sock, buffer, size, addr, length, &legacy, &flags);
 		/**
-		 * Если сообщение получено
+		 * @brief Если сообщение получено
 		 *
 		 * @note Прежний способ несёт не все метаданные: номера передачи система
 		 *       здесь не выдаёт, и поля эти остаются пустыми. Скрывать разницу

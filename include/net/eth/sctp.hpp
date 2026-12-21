@@ -448,8 +448,10 @@ namespace awh {
 			 * @brief Функция проверки поддержки системой явной границы записи
 			 *
 			 * @details Режим этот нужен для отправки сообщения по частям: без него
-			 *          система ставит границу записи на каждую отправку сама. Он есть
-			 *          у FreeBSD и Solaris, но его нет у Linux.
+			 *          система ставит границу записи на каждую отправку сама. Поддержка
+			 *          проверяется ПОВЕДЕНИЕМ, а не объявленным набором: система вправе
+			 *          набор нести и настройку принимать, но после неё сокет перестаёт
+			 *          отдавать данные вовсе. Вердикт даёт разовая петлевая проба.
 			 *
 			 * @return результат проверки поддержки
 			 *
@@ -457,8 +459,10 @@ namespace awh {
 			 * @brief Function of the check of the support by the system of the explicit boundary of a record
 			 *
 			 * @details This mode is needed for the sending of a message in parts: without it
-			 *          the system puts the boundary of a record on each sending itself. FreeBSD
-			 *          and Solaris have it, but Linux does not.
+			 *          the system puts the boundary of a record on each sending itself. The
+			 *          support is checked by BEHAVIOUR, not by the declared set: a system may
+			 *          carry the set and accept the option, yet stop delivering data at all
+			 *          afterwards. The verdict comes from a one-time loopback probe.
 			 *
 			 * @return result of the check of the support
 			 *
