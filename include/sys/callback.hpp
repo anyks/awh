@@ -1025,6 +1025,8 @@ namespace awh {
 			 * @return    функция обратного вызова если существует
 			 */
 			auto _get(const uint64_t fid) const noexcept -> const fn_t & {
+				// Пустая функция для возврата по ссылке, когда вызов не найден
+				static const fn_t empty;
 				// Если идентификатор функции передан
 				if(fid > 0){
 					/**
@@ -1073,8 +1075,8 @@ namespace awh {
 						#endif
 					}
 				}
-				// Возвращаем пустое значение
-				return {};
+				// Возвращаем пустую функцию
+				return empty;
 			}
 		public:
 			/**
