@@ -71,6 +71,8 @@ namespace awh {
 					bool decoding;
 					// Признак активного потокового кодирования тела ответа
 					bool encoding;
+					// Признак переключения потока на внешний протокол
+					bool upgraded;
 					// Признак передачи конца тела в коллбэк
 					bool bodyEnded;
 					// Признак завершения запроса
@@ -494,6 +496,15 @@ namespace awh {
 				 */
 				bool sendTrailers(const uint64_t sid, const proto::http::headers_t & trailers) noexcept;
 				/**
+				 * @brief Метод отправки заголовков ответа переключения протокола
+				 *
+				 * @param sid     идентификатор потока
+				 * @param headers заголовки ответа
+				 * @return        результат отправки
+				 *
+				 */
+				bool sendUpgradeHeaders(const uint64_t sid, const proto::http::headers_t & headers) noexcept;
+				/**
 				 * @brief Метод отправки части тела ответа
 				 *
 				 * @param sid       идентификатор потока
@@ -588,6 +599,9 @@ namespace awh {
 		 *
 		 */
 		typedef class web_t::Http1 : public front_t {
+			private:
+				// Признак переключения соединения на внешний протокол
+				bool _upgraded;
 			private:
 				// Парсер HTTP/1.1 запроса клиента
 				proto::http::parser_http_t _parser;

@@ -574,6 +574,10 @@ void awh::server::Web::Http3::writable(const uint64_t sid, [[maybe_unused]] cons
 		if(this->_server._callback.is("writable"))
 			// Уведомляем потребителя о готовности к отправке
 			this->_server._callback.call <void (const event::id_t, const uint64_t)> ("writable", this->_eid, sid);
+		// Если поток переключён на внешний протокол - уведомляем его
+		if(current->upgraded)
+			// Уведомляем внешний обработчик о готовности потока к записи
+			this->_server.upgradeWritable(this->_eid, sid);
 	/**
 	 * Если возникает ошибка
 	 */
@@ -692,6 +696,12 @@ void awh::server::Web::Http3::close([[maybe_unused]] const uint64_t code, [[mayb
 awh::server::Web::Http3::Http3(web_t & server, const event::id_t eid) noexcept :
  front_t(server, eid), _draining(false), _uni(3),
  _parser(proto::http::direct_t::REQUEST) {
+	// Разрешаем расширенный CONNECT RFC 9220
+	proto::http::parser_http3_t::settings_t settings;
+	// Включаем протокол расширенного CONNECT
+	settings.enableConnectProtocol = true;
+	// Применяем параметры SETTINGS соединения
+	this->_parser.settings(settings);
 	// Подписываем парсер на открытие однонаправленных служебных потоков QUIC
 	this->_parser.on(proto::http::parser_http3_t::open_callback_t([this, eid]() noexcept -> int64_t {
 		// Открываем однонаправленный поток приложения

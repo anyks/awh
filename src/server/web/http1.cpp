@@ -239,6 +239,10 @@ void awh::server::Web::Http1::available(const size_t room) noexcept {
 	if((current != nullptr) && !current->pending.empty())
 		// Досылаем очередь тела ответа
 		this->flushData(*current);
+	// Если соединение переключено на внешний протокол - досылаем его очередь
+	if(this->_upgraded)
+		// Уведомляем внешний обработчик о готовности к записи
+		this->_server.upgradeWritable(this->_eid, 0);
 }
 /**
  * @brief Метод обработки получения октетов соединения
@@ -256,6 +260,13 @@ void awh::server::Web::Http1::read(const uint8_t * buffer, const size_t size) no
 		if((buffer == nullptr) || (size == 0))
 			// Выходим из метода
 			return;
+		// Если соединение переключено на внешний протокол - передаём октеты ему
+		if(this->_upgraded){
+			// Передаём октеты внешнему обработчику
+			this->_server.upgradeData(this->_eid, 0, buffer, size, false);
+			// Выходим из метода
+			return;
+		}
 		// Смещение обработанной части буфера
 		size_t offset = 0;
 		/**
@@ -288,6 +299,19 @@ void awh::server::Web::Http1::read(const uint8_t * buffer, const size_t size) no
 			}
 			// Если запрос полностью разобран - готовим парсер к следующему
 			if(this->_parser.status() == proto::http::parser_t::status_t::COMPLETE){
+				// Ищем состояние единственного запроса соединения
+				state_t * current = this->state(0);
+				// Если запрос переключил протокол - переходим на внешний обработчик
+				if((this->_upgraded = ((current != nullptr) && current->upgraded))){
+					// Сбрасываем парсер HTTP
+					this->_parser.reset();
+					// Если в буфере остались октеты нового протокола - передаём их
+					if(offset < size)
+						// Передаём остаток буфера внешнему обработчику
+						this->_server.upgradeData(this->_eid, 0, buffer + offset, size - offset, false);
+					// Выходим из метода
+					return;
+				}
 				// Сбрасываем парсер для разбора следующего запроса
 				this->_parser.reset();
 				// Если парсер не обработал октеты - прерываем разбор
@@ -326,7 +350,7 @@ void awh::server::Web::Http1::read(const uint8_t * buffer, const size_t size) no
  *
  */
 awh::server::Web::Http1::Http1(web_t & server, const event::id_t eid) noexcept :
- front_t(server, eid),
+ front_t(server, eid), _upgraded(false),
  _parser(proto::http::direct_t::REQUEST),
  _response(proto::http::direct_t::RESPONSE) {
 	// Подписываем парсер ответа на запись исходящих октетов в соединение

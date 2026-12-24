@@ -37,6 +37,11 @@
 #include "internal/front.hpp"
 
 /**
+ * Подключаем общий компонент WebSocket-сессии
+ */
+#include "../internal/websocket.hpp"
+
+/**
  * Используем стандартное пространство имён
  */
 using namespace std;
@@ -177,43 +182,12 @@ bool awh::server::Websocket::Front::authorize(peer_t & peer) noexcept {
  *
  */
 bool awh::server::Websocket::Front::handshake(peer_t & peer) noexcept {
-	// Если список разрешённых источников задан — проверяем заголовок Origin (RFC 6455 §4.2.1)
-	if(!this->_server._origins.empty()){
-		// Признак разрешённого источника запроса
-		bool allowed = false;
-		// Значение заголовка источника запроса
-		const string origin = (peer.fields.has("origin") ? peer.fields.at("origin") : "");
-		/**
-		 * Перебираем разрешённые источники запроса
-		 */
-		for(const string & item : this->_server._origins){
-			// Если источник запроса совпадает с разрешённым
-			if((allowed = (item == origin)))
-				// Прерываем перебор разрешённых источников
-				break;
-		}
-		// Если источник запроса не разрешён — отказываем рукопожатию
-		if((peer.forbidden = !allowed))
-			// Сообщаем о неудачной проверке рукопожатия
-			return false;
-	}
-	// Извлекаем ключ клиента из заголовков запроса
-	peer.handshake.key = (peer.fields.has("sec-websocket-key") ? peer.fields.at("sec-websocket-key") : "");
-	// Сбрасываем версию протокола перед разбором заголовка
-	peer.handshake.version = 0;
-	// Если заголовок версии протокола передан
-	if(peer.fields.has("sec-websocket-version")){
-		// Текст заголовка версии протокола
-		const string & text = peer.fields.at("sec-websocket-version");
-		// Разбираем версию собственным лексическим модулем
-		const lexical::result_t <char> parsed = lexical::fromChars(text.data(), text.data() + text.size(), peer.handshake.version);
-		// Если версия не разобрана
-		if(!parsed)
-			// Сбрасываем версию за некорректным заголовком
-			peer.handshake.version = 0;
-	}
-	// Извлекаем предложенные клиентом расширения из заголовков
-	peer.handshake.extensions = (peer.fields.has("sec-websocket-extensions") ? vector <string> {peer.fields.at("sec-websocket-extensions")} : vector <string> ());
+	// Проверяем разрешённый источник запроса при заданном списке
+	if((peer.forbidden = !websocketOriginAllowed(peer.fields, this->_server._origins)))
+		// Сообщаем о неудачной проверке рукопожатия
+		return false;
+	// Разбираем заголовки запроса рукопожатия
+	websocketParseHandshake(peer.fields, peer.handshake);
 	// Проверяем запрос рукопожатия кодеком серверной стороны
 	return peer.codec.validate(peer.handshake);
 }
@@ -290,10 +264,6 @@ bool awh::server::Websocket::Front::dispatch(const uint64_t sid, peer_t & peer) 
 				// Прерываем разбор потока за кадром закрытия
 				result = false;
 			} break;
-			// Прочие коды операций диспетчеризации не подлежат
-			default:
-				// Пропускаем кадр без диспетчеризации
-				break;
 		}
 	/**
 	 * Если возникает ошибка
@@ -563,75 +533,17 @@ void awh::server::Websocket::Front::parse(const uint64_t sid, peer_t & peer, con
 		// Сбрасываем отсчёт интервала до очередного пинга
 		peer.sendPing = peer.respPong;
 	}
-	// Если транспорт потоковый — октеты передаются кодеку один раз, дальше разбирается накопленное
-	if(peer.ctx.framing == proto::websocket_t::framing_t::STREAM){
-		// Признак переданных кодеку новых октетов
-		bool fed = false;
-		/**
-		 * Разбираем кадры WebSocket из потока
-		 */
-		for(;;){
-			// Сбрасываем размер поглощённых октетов
-			peer.ctx.consumed = 0;
-			// Первый проход передаёт новые октеты, дальше разбирается накопленное кодеком
-			const bool parsed = (fed ? peer.codec.parse(nullptr, 0, peer.ctx) : (fed = peer.codec.parse(data, size, peer.ctx)));
-			// Если кадр нарушает протокол
-			if(!parsed){
-				// Если кадр нарушает протокол — завершаем сессию кадром закрытия с кодом ошибки протокола
-				if(peer.ctx.state == proto::websocket_t::state_t::BAD)
-					// Завершаем сессию по ошибке протокола (RFC 6455 §7.1.7)
-					this->drop(sid, static_cast <uint64_t> (peer.ctx.failCode));
-				// Прерываем разбор за некорректным кадром
-				break;
-			}
-			// Если кадр неполный
-			if(peer.ctx.state == proto::websocket_t::state_t::INCOMPLETE)
-				// Прерываем разбор до получения остальных октетов
-				break;
-			// Кадр закрытия завершает сессию и разбор потока
-			if(!this->dispatch(sid, peer))
-				// Прерываем разбор за завершением сессии
-				break;
+	// Разбираем кадры общим компонентом серверной WebSocket-сессии
+	websocketParseFrames(peer.codec, peer.ctx, data, size,
+		[this, sid, &peer]() noexcept {
+			// Диспетчеризуем разобранный кадр
+			return this->dispatch(sid, peer);
+		},
+		[this, sid](const proto::websocket_t::close_t code) noexcept {
+			// Завершаем сессию по ошибке протокола
+			this->drop(sid, static_cast <uint64_t> (code));
 		}
-	// Иначе транспорт несёт границы сообщений — каждый вызов разбирает одно сообщение
-	} else {
-		// Размер разбираемых октетов
-		size_t left = size;
-		/**
-		 * Разбираем кадры WebSocket из октетов сообщения
-		 */
-		while(left > 0){
-			// Сбрасываем размер поглощённых октетов
-			peer.ctx.consumed = 0;
-			// Разбираем очередной кадр кодеком сервера
-			if(!peer.codec.parse(data, left, peer.ctx)){
-				// Если кадр нарушает протокол — завершаем сессию кадром закрытия с кодом ошибки протокола
-				if(peer.ctx.state == proto::websocket_t::state_t::BAD)
-					// Завершаем сессию по ошибке протокола (RFC 6455 §7.1.7)
-					this->drop(sid, static_cast <uint64_t> (peer.ctx.failCode));
-				// Прерываем разбор за некорректным кадром
-				break;
-			}
-			// Если кадр неполный
-			if(peer.ctx.state == proto::websocket_t::state_t::INCOMPLETE)
-				// Прерываем разбор до получения остальных октетов
-				break;
-			// Размер поглощённых кадром октетов
-			const size_t used = peer.ctx.consumed;
-			// Если кадр не поглотил октетов
-			if(used == 0)
-				// Прерываем разбор во избежание вечного цикла
-				break;
-			// Смещаем указатель за разобранный кадр
-			data += used;
-			// Уменьшаем остаток на размер кадра
-			left -= used;
-			// Кадр закрытия завершает сессию и разбор потока
-			if(!this->dispatch(sid, peer))
-				// Прерываем разбор за завершением сессии
-				break;
-		}
-	}
+	);
 }
 /**
  * @brief Метод сборки заголовков ответа рукопожатия
@@ -1059,25 +971,17 @@ bool awh::server::Websocket::Front::sendFrame(const uint64_t sid, const proto::w
 				this->debugFrame("SEND MESSAGE", opcode, payload, fin);
 			#endif
 			// Размер собранного кадра
-			size_t size = 0;
-			// Буфер собранного кадра
-			uint8_t * data = nullptr;
-			// Устанавливаем признак завершающего кадра
-			peer->ctx.frame.fin = fin;
-			// Устанавливаем код операции собираемого кадра
-			peer->ctx.frame.opcode = opcode;
-			// Передаём полезную нагрузку кадра
-			peer->ctx.frame.payload = payload;
+			vector <uint8_t> frame;
 			// Собираем немаскированный кадр сервера
-			if(peer->codec.buffer(&data, size, peer->ctx)){
+			if(websocketBuildFrame(peer->codec, peer->ctx, opcode, payload, fin, frame)){
 				// Если транспорт несёт границы сообщений — запись неделима, досылка остатка недопустима
 				if(peer->ctx.framing == proto::websocket_t::framing_t::MESSAGE)
 					// Отправляем кадр соединению и сверяем размер отправки
-					result = (this->_server.server_t::send(this->_eid, data, size) == size);
+					result = (this->_server.server_t::send(this->_eid, frame.data(), frame.size()) == frame.size());
 				// Иначе кадр ставится в очередь и досылается по готовности транспорта
 				else {
 					// Добавляем собранный кадр в очередь отправки сессии
-					peer->outgoing.insert(peer->outgoing.end(), data, data + size);
+					peer->outgoing.insert(peer->outgoing.end(), frame.begin(), frame.end());
 					// Досылаем очередь отправки сессии
 					this->flush(sid, *peer);
 					// Кадр принят к доставке

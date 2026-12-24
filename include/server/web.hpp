@@ -487,6 +487,143 @@ namespace awh {
 				 */
 				void message(const event::id_t eid, const uint8_t * data, const size_t size, const net::sctp::rinfo_t & info, void * ctx) noexcept;
 			#endif
+			protected:
+				/**
+				 * \~russian
+				 * @brief Метод обработки прямых данных соединения
+				 *
+				 * @param cid    идентификатор события соединения
+				 * @param buffer буфер данных
+				 * @param size   размер буфера данных
+				 * @return       признак обработки данных
+				 *
+				 * \~english
+				 * @brief Method of processing direct connection data
+				 *
+				 * @param cid    identifier of the connection event
+				 * @param buffer buffer of data
+				 * @param size   size of the data buffer
+				 * @return       sign of the data processing
+				 *
+				 * \~
+				 */
+				virtual bool directRead(const event::id_t cid, const uint8_t * buffer, const size_t size) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод проверки прямого протокола соединения
+				 *
+				 * @param cid      идентификатор события соединения
+				 * @param type     тип сокета соединения
+				 * @param protocol протокол транспорта соединения
+				 * @return         признак перехвата соединения
+				 *
+				 * \~english
+				 * @brief Method of checking a direct protocol of a connection
+				 *
+				 * @param cid      identifier of the connection event
+				 * @param type     socket type of the connection
+				 * @param protocol transport protocol of the connection
+				 * @return         sign of the connection interception
+				 *
+				 * \~
+				 */
+				virtual bool directProtocol(const event::id_t cid, const event::type_t type, const event::protocol_t protocol) noexcept;
+			protected:
+				/**
+				 * \~russian
+				 * @brief Метод обработки закрытия соединения с переключёнными потоками
+				 *
+				 * @param cid идентификатор события соединения
+				 *
+				 * \~english
+				 * @brief Method of processing the closure of a connection with switched streams
+				 *
+				 * @param cid identifier of the connection event
+				 *
+				 * \~
+				 */
+				virtual void upgradeClosed(const event::id_t cid) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод обработки готовности переключённого потока к записи
+				 *
+				 * @param cid идентификатор события соединения
+				 * @param sid идентификатор потока
+				 *
+				 * \~english
+				 * @brief Method of processing the readiness of a switched stream for writing
+				 *
+				 * @param cid identifier of the connection event
+				 * @param sid identifier of the stream
+				 *
+				 * \~
+				 */
+				virtual void upgradeWritable(const event::id_t cid, const uint64_t sid) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод обработки данных переключённого потока
+				 *
+				 * @param cid  идентификатор события соединения
+				 * @param sid  идентификатор потока
+				 * @param data буфер данных
+				 * @param size размер буфера данных
+				 * @param fin  признак завершения потока
+				 *
+				 * \~english
+				 * @brief Method of processing data of a switched stream
+				 *
+				 * @param cid  identifier of the connection event
+				 * @param sid  identifier of the stream
+				 * @param data buffer of data
+				 * @param size size of the data buffer
+				 * @param fin  sign of the stream completion
+				 *
+				 * \~
+				 */
+				virtual void upgradeData(const event::id_t cid, const uint64_t sid, const uint8_t * data, const size_t size, const bool fin) noexcept;
+			protected:
+				/**
+				 * \~russian
+				 * @brief Метод отправки заголовков ответа переключения протокола
+				 *
+				 * @param cid     идентификатор события соединения
+				 * @param sid     идентификатор потока
+				 * @param headers заголовки ответа
+				 * @return        результат отправки
+				 *
+				 * \~english
+				 * @brief Method of sending the headers of a protocol switch response
+				 *
+				 * @param cid     identifier of the connection event
+				 * @param sid     identifier of the stream
+				 * @param headers response headers
+				 * @return        result of the sending
+				 *
+				 * \~
+				 */
+				virtual bool upgradeHeaders(const event::id_t cid, const uint64_t sid, const proto::http::headers_t & headers) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод обработки запроса переключения протокола
+				 *
+				 * @param cid     идентификатор события соединения
+				 * @param sid     идентификатор потока
+				 * @param request разобранный запрос клиента
+				 * @param headers заголовки запроса клиента
+				 * @return        признак перехвата запроса
+				 *
+				 * \~english
+				 * @brief Method of processing a protocol switch request
+				 *
+				 * @param cid     identifier of the connection event
+				 * @param sid     identifier of the stream
+				 * @param request parsed client request
+				 * @param headers headers of the client request
+				 * @return        sign of the request interception
+				 *
+				 * \~
+				 */
+				virtual bool upgradeRequest(const event::id_t cid, const uint64_t sid, const proto::http::request_t & request, const proto::http::headers_t & headers) noexcept;
 			public:
 				/**
 				 * Открываем базовую перегрузку отправки, чтобы своя её не прятала

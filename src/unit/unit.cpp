@@ -22,8 +22,10 @@
 /**
  * Стандартные заголовочные файлы
  */
+#include <deque>
 #include <cerrno>
 #include <atomic>
+#include <functional>
 #include <type_traits>
 
 /**
@@ -223,7 +225,7 @@ using namespace std;
 using namespace placeholders;
 
 /**
- * @brief Инкапсулируем статические типы данных в пространство имён
+ * @brief Инкапсулируем статические типы данных и функции в пространство имён
  *
  */
 namespace {
@@ -247,6 +249,102 @@ namespace {
 	 *
 	 */
 	static atomic_uint16_t __awh_count_refs__ = 0;
+
+	/**
+	 * @brief Признак приёма задач активным циклом событий
+	 *
+	 */
+	static bool __awh_tasks_open__ = false;
+	/**
+	 * @brief Признак выполнения цикла событий в текущем потоке
+	 *
+	 */
+	static thread_local bool __awh_looping__ = false;
+
+	/**
+	 * @brief Мьютекс очереди задач активного цикла событий
+	 *
+	 */
+	static lock_state_t <> __awh_tasks_mtx__;
+	/**
+	 * @brief Очередь задач активного цикла событий
+	 *
+	 */
+	static deque <function <void ()>> __awh_tasks__;
+
+	/**
+	 * @brief Функция выполнения накопленных задач активного цикла событий
+	 *
+	 */
+	static __AWH_INLINE__ void __awh_tasks_run__() noexcept {
+		// Локальная порция задач, извлечённая из очереди
+		deque <function <void ()>> tasks;
+		{
+			// Блокируем очередь задач на время извлечения
+			const locker_t <> lock(__awh_tasks_mtx__);
+			// Извлекаем накопленные задачи в локальную порцию
+			tasks.swap(__awh_tasks__);
+		}
+		/**
+		 * Перебираем извлечённые задачи
+		 */
+		for(auto & task : tasks){
+			/**
+			 * Выполняем перехват ошибок
+			 */
+			try {
+				// Запускаем задачу в потоке цикла событий
+				if(task != nullptr)
+					// Вызываем задачу
+					task();
+			/**
+			 * Если возникает ошибка
+			 */
+			} catch(const exception & error) {
+				/**
+				 * Если включён режим отладки
+				 */
+				#if defined(DEBUG_MODE)
+					// Записываем ошибку в лог
+					log::debug("%s", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL, error.what());
+				/**
+				 * Если режим отладки не включён
+				 */
+				#else
+					// Записываем ошибку в лог
+					log::print("%s", log::flag_t::CRITICAL, error.what());
+				#endif
+			}
+		}
+	}
+	/**
+	 * @brief Функция проверки наличия задач активного цикла событий
+	 *
+	 * @return признак наличия задач в очереди
+	 *
+	 */
+	static __AWH_INLINE__ bool __awh_tasks_pending__() noexcept {
+		// Блокируем очередь задач на время проверки
+		const locker_t <> lock(__awh_tasks_mtx__);
+		// Возвращаем признак непустой очереди задач
+		return !__awh_tasks__.empty();
+	}
+	/**
+	 * @brief Функция закрытия очереди задач активного цикла событий
+	 *
+	 */
+	static __AWH_INLINE__ void __awh_tasks_close__() noexcept {
+		// Локальная порция отброшенных задач
+		deque <function <void ()>> tasks;
+		{
+			// Блокируем очередь задач на время закрытия
+			const locker_t <> lock(__awh_tasks_mtx__);
+			// Запрещаем приём новых задач
+			__awh_tasks_open__ = false;
+			// Извлекаем оставшиеся задачи для освобождения в потоке цикла
+			tasks.swap(__awh_tasks__);
+		}
+	}
 };
 
 /**
@@ -299,11 +397,11 @@ void awh::unit::Unit::signal(const int32_t sig) const noexcept {
 		::_exit(EXIT_FAILURE);
 	// Если процесс является родительским
 	} else {
-		// Выполняем получение идентификатора функции обратного вызова
+		// Получаем идентификатор функции обратного вызова
 		const callback_t::id_t fid = this->_callback.id("crash");
 		// Если функция обратного вызова установлена
 		if(this->_callback.is(fid))
-			// Выполняем функцию обратного вызова
+			// Вызываем функцию обратного вызова
 			this->_callback.call <void (const int32_t)> (fid, sig);
 		// Выходим из приложения
 		else ::_exit(sig);
@@ -316,7 +414,7 @@ void awh::unit::Unit::signal(const int32_t sig) const noexcept {
  *
  */
 bool awh::unit::Unit::kick() noexcept {
-	// Выполняем принудительный пинок базе событий
+	// Будим базу событий принудительным пинком
 	return engine::io::kick();
 }
 /**
@@ -336,7 +434,7 @@ bool awh::unit::Unit::master() const noexcept {
  *
  */
 bool awh::unit::Unit::working() const noexcept {
-	// Выполняем проверку запущена ли работа базы событий
+	// Проверяем, запущена ли работа базы событий
 	return (this->_status == event::status_t::LAUNCHED);
 }
 /**
@@ -344,7 +442,7 @@ bool awh::unit::Unit::working() const noexcept {
  *
  */
 void awh::unit::Unit::clear() noexcept {
-	// Выполняем очистку базы событий
+	// Очищаем базу событий
 	engine::io::clear();
 }
 /**
@@ -352,7 +450,7 @@ void awh::unit::Unit::clear() noexcept {
  *
  */
 void awh::unit::Unit::reinit() noexcept {
-	// Выполняем реинициализацию базы событий, если реинициализация не выполнена
+	// Переинициализируем базу событий, если реинициализация не выполнена
 	if(!engine::io::reinitialize()){
 		/**
 		 * Если включён режим отладки
@@ -393,14 +491,14 @@ void awh::unit::Unit::stop() noexcept {
 	 */
 	try {
 		/**
-		 * Если цикл событий ещё не запущен, просьбу запоминаем
+		 * @brief Если цикл событий ещё не запущен, просьбу запоминаем
 		 *
 		 * @details Обращение вправе отказать прежде входа в цикл - скажем, рассылка не
 		 *          уходит в неисправную сеть, - и отказ приходит вызывающему сразу же,
 		 *          из той функции, которой обращение и начато. Просьба остановиться
 		 *          поступает тогда, когда останавливать ещё нечего, и без этой отметки
 		 *          она терялась бы молча, а следующий за нею запуск уходил бы в
-		 *          ожидание навсегда: будить его было бы уже некому
+		 *          ожидание навсегда: будить его было бы уже некому.
 		 *
 		 * @note Отметка снимается самим запуском, а не здесь: снимать её тут значило бы
 		 *       забыть просьбу ровно тем действием, которым она запоминается
@@ -413,7 +511,7 @@ void awh::unit::Unit::stop() noexcept {
 		if(this->_status == event::status_t::LAUNCHED){
 			// Если данный юнит запустил работу базы событий
 			if(::__awh_launcher__.load(std::memory_order_acquire) == static_cast <uint64_t> (reinterpret_cast <uintptr_t> (this))){
-				// Выполняем остановку работы цикла базы событий
+				// Останавливаем работу цикла базы событий
 				::__awh_working__.store(false, std::memory_order_release);
 				// Разблокируем работу базы событий
 				engine::io::kick();
@@ -421,7 +519,7 @@ void awh::unit::Unit::stop() noexcept {
 			} else {
 				// Устанавливаем флаг статуса остановки работы юнита
 				this->_status = event::status_t::DESTROYED;
-				// Выполняем функцию обратного вызова
+				// Вызываем функцию обратного вызова
 				this->_callback.call <void (const event::status_t)> ("status", this->_status);
 			}
 		}
@@ -479,37 +577,61 @@ void awh::unit::Unit::start() noexcept {
 		if(::__awh_working__.compare_exchange_strong(expected, true, std::memory_order_acq_rel)){
 			// Запоминаем идентификатор юнита запустивщего работу базы событий
 			::__awh_launcher__.store(static_cast <uint64_t> (reinterpret_cast <uintptr_t> (this)), std::memory_order_release);
+			{
+				// Блокируем очередь задач на время открытия приёма
+				const locker_t <> lock(::__awh_tasks_mtx__);
+				// Разрешаем приём задач активным циклом событий
+				::__awh_tasks_open__ = true;
+			}
+			// Помечаем выполнение цикла событий в текущем потоке
+			::__awh_looping__ = true;
 			// Устанавливаем флаг статуса запуска работы юнита
 			this->_status = event::status_t::LAUNCHED;
-			// Выполняем функцию обратного вызова
+			// Вызываем функцию обратного вызова
 			this->_callback.call <void (const event::status_t)> ("status", this->_status);
 			/**
-			 * Выполняем запуск работы цикла базы событий
+			 * Запускаем работу цикла базы событий
 			 */
 			while(::__awh_working__.load(std::memory_order_acquire)){
+				// Таймаут ближайшего опроса базы событий
+				int32_t timeout = this->_timeout;
+				// При наличии отложенных задач не впадаем в бесконечное ожидание
+				if(::__awh_tasks_pending__())
+					// Опрашиваем базу без ожидания, чтобы выполнить задачи на следующем обороте
+					timeout = 0;
 				/**
-				 * Выполняем опрос базы событий
+				 * Опрашиваем базу событий
 				 */
-				if(!engine::io::poll(this->_timeout)){
+				if(!engine::io::poll(timeout)){
 					// Если таймаут установлен очень низкий
-					if((this->_timeout > -1) && (this->_timeout <= 10))
+					if((timeout > -1) && (timeout <= 10))
 						/**
 						 * Замедляем работу процессора
 						 */
 						CPU_PAUSE();
 				}
+				// Если цикл событий остановлен, новые задачи не выполняем
+				if(!::__awh_working__.load(std::memory_order_acquire))
+					// Прерываем оборот цикла событий
+					break;
+				// Запускаем задачи, поставленные в активный цикл событий
+				::__awh_tasks_run__();
 			}
+			// Снимаем признак выполнения цикла событий в текущем потоке
+			::__awh_looping__ = false;
+			// Закрываем очередь задач и отбрасываем невыполненные
+			::__awh_tasks_close__();
 			// Сбрасываем идентификатор юнита запустившего работу базы событий
 			::__awh_launcher__.store(0, std::memory_order_release);
 			// Устанавливаем флаг статуса остановки работы юнита
 			this->_status = event::status_t::DESTROYED;
-			// Выполняем функцию обратного вызова
+			// Вызываем функцию обратного вызова
 			this->_callback.call <void (const event::status_t)> ("status", this->_status);
 		// Если запуск работы цикла событий ещё не выполнен
 		} else if(this->_status != event::status_t::LAUNCHED) {
 			// Устанавливаем флаг статуса запуска работы юнита
 			this->_status = event::status_t::LAUNCHED;
-			// Выполняем функцию обратного вызова
+			// Вызываем функцию обратного вызова
 			this->_callback.call <void (const event::status_t)> ("status", this->_status);
 		}
 	/**
@@ -628,7 +750,7 @@ void awh::unit::Unit::setInternalTimer(const event::timer_t timer) noexcept {
  *
  */
 void awh::unit::Unit::bandwidth(const event::limiting_t limiting, string_view bandwidth) noexcept {
-	// Выполняем установку пропускной способности события для события
+	// Устанавливаем пропускную способность события
 	engine::io::bandwidth(limiting, bandwidth);
 }
 /**
@@ -648,11 +770,11 @@ void awh::unit::Unit::rate(const int32_t timeout) noexcept {
  *
  */
 void awh::unit::Unit::callback(const callback_t & callback) noexcept {
-	// Выполняем установку функции обратного вызова при краше приложения
+	// Устанавливаем функцию обратного вызова при краше приложения
 	this->_callback.set("crash", callback);
-	// Выполняем установку функции обратного вызова на событие получения ошибки
+	// Устанавливаем функцию обратного вызова на событие получения ошибки
 	this->_callback.set("error", callback);
-	// Выполняем установку функции обратного вызова при запуске/остановки работы модуля
+	// Устанавливаем функцию обратного вызова при запуске/остановке работы модуля
 	this->_callback.set("status", callback);
 }
 /**
@@ -671,15 +793,15 @@ void awh::unit::Unit::interception(const event::mode_t mode) noexcept {
 		 */
 		switch(static_cast <uint8_t> (mode)){
 			// Если передан флаг активации перехвата сигналов
-			case static_cast <uint8_t> (event::mode_t::ENABLED):
+			case static_cast <uint8_t> (event::mode_t::ENABLED): {
 				// Устанавливаем функцию обработки сигналов
 				this->_signals.on(std::bind(&unit_t::signal, this, _1));
-				// Выполняем запуск отслеживания сигналов
+				// Запускаем отслеживание сигналов
 				this->_signals.start();
-			break;
+			} break;
 			// Если передан флаг деактивации перехвата сигналов
 			case static_cast <uint8_t> (event::mode_t::DISABLED):
-				// Выполняем остановку отслеживания сигналов
+				// Останавливаем отслеживание сигналов
 				this->_signals.stop();
 			break;
 		}
@@ -729,7 +851,77 @@ awh::unit::Unit::~Unit() noexcept {
 	if(::__awh_count_refs__.fetch_sub(1, std::memory_order_acq_rel) == 1){
 		// Останавливаем работу цикла обработки базы событий
 		this->stop();
-		// Выполняем деинициализацию базы событий
+		// Деинициализируем базу событий
 		engine::io::deinitialize();
 	}
+}
+
+/**
+ * @brief Функция проверки запущенного цикла событий
+ *
+ * @return признак запущенного цикла событий
+ *
+ */
+bool awh::unit::active() noexcept {
+	// Возвращаем признак работы цикла событий
+	return ::__awh_working__.load(memory_order_acquire);
+}
+/**
+ * @brief Функция проверки выполнения цикла событий в текущем потоке
+ *
+ * @return признак выполнения цикла событий в текущем потоке
+ *
+ */
+bool awh::unit::looping() noexcept {
+	// Возвращаем признак выполнения цикла событий в текущем потоке
+	return ::__awh_looping__;
+}
+/**
+ * @brief Функция постановки задачи в активный цикл событий
+ *
+ * @param task задача для выполнения в потоке цикла
+ * @return     признак постановки задачи
+ *
+ */
+bool awh::unit::post(function <void ()> task) noexcept {
+	// Без задачи и активного цикла событий постановка невозможна
+	if((task == nullptr) || !::__awh_working__.load(memory_order_acquire))
+		// Возвращаем отказ постановки задачи
+		return false;
+	/**
+	 * Выполняем перехват ошибок
+	 */
+	try {
+		// Блокируем очередь задач на время добавления
+		const locker_t <> lock(__awh_tasks_mtx__);
+		// Если цикл событий уже не принимает задачи — отказываем
+		if(!::__awh_tasks_open__)
+			// Возвращаем отказ постановки задачи
+			return false;
+		// Добавляем задачу в очередь активного цикла событий
+		::__awh_tasks__.emplace_back(::move(task));
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+		// Возвращаем отказ постановки задачи
+		return false;
+	}
+	// Будим цикл событий для выполнения задачи
+	engine::io::kick();
+	// Возвращаем успешную постановку задачи
+	return true;
 }

@@ -1095,6 +1095,28 @@ namespace awh {
 				 * \~
 				 */
 				uint64_t sendHeaders(const proto::http::headers_t & headers, const bool endStream = false) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод начала поточной отправки запроса заголовками по методу и адресу
+				 *
+				 * @param method    метод запроса
+				 * @param uri       адрес запроса
+				 * @param headers   заголовки запроса
+				 * @param endStream признак завершения запроса
+				 * @return          идентификатор запроса (ноль при отказе)
+				 *
+				 * \~english
+				 * @brief Method of the beginning of the streaming sending of a request by headers by a method and an address
+				 *
+				 * @param method    method of the request
+				 * @param uri       address of the request
+				 * @param headers   headers of the request
+				 * @param endStream sign of the completion of the request
+				 * @return          identifier of the request (zero at a refusal)
+				 *
+				 * \~
+				 */
+				uint64_t sendHeaders(const proto::http::method_t method, const string & uri, const proto::http::headers_t & headers, const bool endStream = false) noexcept;
 			public:
 				/**
 				 * \~russian

@@ -30,6 +30,11 @@
 #include "internal/front.hpp"
 
 /**
+ * Подключаем общий компонент WebSocket-сессии
+ */
+#include "../internal/websocket.hpp"
+
+/**
  * Используем стандартное пространство имён
  */
 using namespace std;
@@ -99,24 +104,8 @@ bool awh::server::Websocket::Http1::upgrade(peer_t & peer) noexcept {
 				headers.emplace("Sec-WebSocket-Protocol", answer.protocol);
 			// Если расширение permessage-deflate согласовано — добавляем его заголовок
 			if(answer.permessageDeflate){
-				// Значение заголовка согласованного расширения permessage-deflate
-				string agreed = "permessage-deflate";
-				// Если серверу запрещён takeover в согласованных параметрах — добавляем параметр
-				if(!answer.server.takeover)
-					// Дописываем запрет контекста сервера в согласованное расширение
-					agreed.append("; server_no_context_takeover");
-				// Если клиенту запрещён takeover в согласованных параметрах — добавляем параметр
-				if(!answer.client.takeover)
-					// Дописываем запрет контекста клиента в согласованное расширение
-					agreed.append("; client_no_context_takeover");
-				// Если окно сервера согласовано — добавляем его в расширение
-				if(answer.server.windowBits != 0)
-					// Дописываем окно сервера в согласованное расширение
-					agreed.append(fmk::format("; server_max_window_bits=%u", static_cast <unsigned> (answer.server.windowBits)));
-				// Если окно клиента согласовано — добавляем его в расширение
-				if(answer.client.windowBits != 0)
-					// Дописываем окно клиента в согласованное расширение
-					agreed.append(fmk::format("; client_max_window_bits=%u", static_cast <unsigned> (answer.client.windowBits)));
+				// Формируем согласованное значение расширения permessage-deflate
+				const string agreed = websocketExtensionHeader(answer);
 				// Добавляем заголовок согласованного расширения permessage-deflate
 				headers.emplace("Sec-WebSocket-Extensions", agreed);
 			}

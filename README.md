@@ -317,6 +317,14 @@ $ sudo modprobe sctp
 $ sudo sysctl -w net.sctp.auth_enable=1
 ```
 
+#### Linux (Arch/Omarchy)
+
+```bash
+$ sudo pacman -S lksctp-tools
+$ sudo modprobe sctp
+$ sudo sysctl -w net.sctp.auth_enable=1
+```
+
 ### Prepare a tunnel device (Sun Solaris / illumos)
 
 These systems have no `/dev/tun` or `/dev/tap` device: a tunnel is an ordinary

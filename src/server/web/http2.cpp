@@ -281,11 +281,15 @@ void awh::server::Web::Http2::writable(const uint64_t sid, [[maybe_unused]] cons
 	// Если состояние запроса найдено
 	if(current != nullptr){
 		// Досылаем очередь тела ответа
-		this->flushData(*current);
+		this->flushData(* current);
 		// Если коллбэк готовности установлен
 		if(this->_server._callback.is("writable"))
 			// Уведомляем потребителя о готовности к отправке
 			this->_server._callback.call <void (const event::id_t, const uint64_t)> ("writable", this->_eid, sid);
+		// Если поток переключён на внешний протокол - уведомляем его
+		if(current->upgraded)
+			// Уведомляем внешний обработчик о готовности потока к записи
+			this->_server.upgradeWritable(this->_eid, sid);
 	}
 }
 /**
@@ -338,6 +342,12 @@ bool awh::server::Web::Http2::ping(const uint64_t token) noexcept {
  */
 awh::server::Web::Http2::Http2(web_t & server, const event::id_t eid) noexcept :
  front_t(server, eid), _parser(proto::http::direct_t::REQUEST) {
+	// Разрешаем расширенный CONNECT RFC 8441
+	proto::http::parser_http2_t::settings_t settings;
+	// Включаем протокол расширенного CONNECT
+	settings.enableConnectProtocol = 1;
+	// Применяем параметры SETTINGS соединения
+	this->_parser.settings(settings);
 	// Подписываем парсер на открытие потока запроса
 	this->_parser.on(proto::http::parser_http2_t::begin_callback_t([this](const uint32_t sid) noexcept -> bool {
 		// Заводим состояние нового запроса потока

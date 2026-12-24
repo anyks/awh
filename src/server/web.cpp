@@ -142,6 +142,10 @@ void awh::server::Web::accept(const event::id_t eid, const event::id_t cid) noex
 			if(protocol == event::protocol_t::SCTP){
 				// Тип сокета соединения задаёт способ кадрирования
 				const event::type_t type = this->_unit->server.type(cid);
+				// Если включён прямой протокол — передаём соединение внешнему обработчику
+				if(this->directProtocol(cid, type, protocol))
+					// Завершаем обработку принятого соединения
+					return;
 				// Если выбран транспорт HTTP/2 — потоковый сокет SCTP несёт мультиплексированные потоки
 				if((this->_version == proto::http::version_t::HTTP2) && (type == event::type_t::STREAM))
 					// Создаём протокольный фронт соединения HTTP/2 поверх SCTP
@@ -166,6 +170,10 @@ void awh::server::Web::accept(const event::id_t eid, const event::id_t cid) noex
 		} else if(eid == this->_id.eid) {
 			// Устанавливаем опции события соединения
 			this->_unit->server.setOptions(cid, event::options::NO_SIGILL | event::options::NO_SIGPIPE | event::options::REUSE_ADDR | event::options::REUSE_PORT | event::options::NO_IO_BLOCK | event::options::CLOSE_ON_EXEC | event::options::TCP_NO_DELAY);
+			// Если транспорт SCTP — проверяем прямой протокол до мультипротокольного выбора
+			if((this->_unit->server.protocol(cid) == event::protocol_t::SCTP) && this->directProtocol(cid, this->_unit->server.type(cid), event::protocol_t::SCTP))
+				// Завершаем обработку принятого соединения
+				return;
 			// Если транспорт SCTP SEQPACKET несёт HTTP/3 — фронт создаётся сразу, без выбора по преамбуле
 			if((this->_version == proto::http::version_t::HTTP3) && (this->_unit->server.protocol(cid) == event::protocol_t::SCTP) && (this->_unit->server.type(cid) == event::type_t::SEQPACKET)){
 				// Создаём протокольный фронт соединения HTTP/3 поверх SCTP
@@ -484,6 +492,8 @@ void awh::server::Web::closed(const event::id_t cid, const proto::quic::error_t 
 			log::print("HTTP server connection %u closed with error %llu", log::flag_t::WARNING, static_cast <uint32_t> (cid), static_cast <unsigned long long> (error));
 		#endif
 	}
+	// Уведомляем внешний обработчик о закрытии соединения
+	this->upgradeClosed(cid);
 	// Удаляем протокольный фронт соединения из списка активных
 	this->_fronts.erase(cid);
 	// Удаляем накопление преамбулы закрытого соединения
@@ -504,6 +514,8 @@ void awh::server::Web::state(const event::id_t eid, const event::status_t status
 	try {
 		// Если соединение удалено
 		if(status == event::status_t::DESTROYED){
+			// Уведомляем внешний обработчик о закрытии соединения
+			this->upgradeClosed(eid);
 			// Удаляем протокольный фронт соединения из списка активных
 			this->_fronts.erase(eid);
 			// Удаляем накопление преамбулы уничтоженного соединения
@@ -564,6 +576,10 @@ void awh::server::Web::read(const event::id_t eid, const uint8_t * buffer, const
 		if(entry != this->_fronts.end())
 			// Передаём входящие октеты протокольному фронту
 			entry->second->read(buffer, size);
+		// Если соединение обслуживается прямым протоколом — передаём октеты ему
+		else if(this->directRead(eid, buffer, size))
+			// Данные прямого протокола обработаны
+			return;
 		// Если фронт ещё не выбран в мультипротокольном режиме — выбираем по преамбуле
 		else if(this->_multi && (buffer != nullptr) && (size > 0))
 			// Выбираем фронт по накопленным октетам преамбулы
@@ -623,6 +639,8 @@ void awh::server::Web::available(const event::id_t eid, [[maybe_unused]] const e
 		if(entry != this->_fronts.end())
 			// Досылаем накопленные октеты соединения
 			entry->second->available(size);
+		// Для соединения прямого протокола уведомляем внешний обработчик
+		else this->upgradeWritable(eid, 0);
 	/**
 	 * Если возникает ошибка
 	 */
@@ -752,6 +770,91 @@ void awh::server::Web::stream(const event::id_t cid, const uint64_t sid, const s
 		}
 	}
 #endif
+/**
+ * @brief Метод обработки прямых данных соединения
+ *
+ * @param cid    идентификатор события соединения
+ * @param buffer буфер данных
+ * @param size   размер буфера данных
+ * @return       признак обработки данных
+ *
+ */
+bool awh::server::Web::directRead([[maybe_unused]] const event::id_t cid, [[maybe_unused]] const uint8_t * buffer, [[maybe_unused]] const size_t size) noexcept {
+	// По умолчанию прямые данные не обрабатываются
+	return false;
+}
+/**
+ * @brief Метод проверки прямого протокола соединения
+ *
+ * @param cid      идентификатор события соединения
+ * @param type     тип сокета соединения
+ * @param protocol протокол транспорта соединения
+ * @return         признак перехвата соединения
+ *
+ */
+bool awh::server::Web::directProtocol([[maybe_unused]] const event::id_t cid, [[maybe_unused]] const event::type_t type, [[maybe_unused]] const event::protocol_t protocol) noexcept {
+	// По умолчанию прямое соединение не перехватывается
+	return false;
+}
+/**
+ * @brief Метод обработки закрытия соединения с переключёнными потоками
+ *
+ * @param cid идентификатор события соединения
+ *
+ */
+void awh::server::Web::upgradeClosed([[maybe_unused]] const event::id_t cid) noexcept {}
+/**
+ * @brief Метод обработки готовности переключённого потока к записи
+ *
+ * @param cid идентификатор события соединения
+ * @param sid идентификатор потока
+ *
+ */
+void awh::server::Web::upgradeWritable([[maybe_unused]] const event::id_t cid, [[maybe_unused]] const uint64_t sid) noexcept {}
+/**
+ * @brief Метод обработки данных переключённого потока
+ *
+ * @param cid  идентификатор события соединения
+ * @param sid  идентификатор потока
+ * @param data буфер данных
+ * @param size размер буфера данных
+ * @param fin  признак завершения потока
+ *
+ */
+void awh::server::Web::upgradeData([[maybe_unused]] const event::id_t cid, [[maybe_unused]] const uint64_t sid, [[maybe_unused]] const uint8_t * data, [[maybe_unused]] const size_t size, [[maybe_unused]] const bool fin) noexcept {}
+/**
+ * @brief Метод отправки заголовков ответа переключения протокола
+ *
+ * @param cid     идентификатор события соединения
+ * @param sid     идентификатор потока
+ * @param headers заголовки ответа
+ * @return        результат отправки
+ *
+ */
+bool awh::server::Web::upgradeHeaders(const event::id_t cid, const uint64_t sid, const proto::http::headers_t & headers) noexcept {
+	// Ищем протокольный фронт соединения
+	auto entry = this->_fronts.find(cid);
+	// Если фронт найден, отправляем заголовки ответа
+	if(entry != this->_fronts.end())
+		// Отправляем заголовки ответа переключения протокола
+		return entry->second->sendUpgradeHeaders(sid, headers);
+	// Фронт соединения не найден
+	return false;
+}
+/**
+ * @brief Метод обработки запроса переключения протокола
+ *
+ * @param cid     идентификатор события соединения
+ * @param sid     идентификатор потока
+ * @param request разобранный запрос клиента
+ * @param headers заголовки запроса клиента
+ * @return        признак перехвата запроса
+ *
+ */
+bool awh::server::Web::upgradeRequest([[maybe_unused]] const event::id_t cid, [[maybe_unused]] const uint64_t sid, [[maybe_unused]] const proto::http::request_t & request, [[maybe_unused]] const proto::http::headers_t & headers) noexcept {
+	// По умолчанию переключение протокола не выполняется
+	return false;
+}
 /**
  * @brief Метод остановки работы сервера
  *

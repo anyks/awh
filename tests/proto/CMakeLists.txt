@@ -278,6 +278,7 @@ if (${GTest_FOUND})
             # Дополняем список источников тестами для подмодуля протокола WEB
             list(APPEND ${PROJECT_NAME}_UNITTEST_SOURCES
                 web/facade.cpp
+                web/awh.cpp
             )
         # Если не нужно собрать тесты для подмодуля протокола WEB
         else()

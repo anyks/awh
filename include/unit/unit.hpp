@@ -34,6 +34,11 @@
 #pragma once
 
 /**
+ * Стандартные заголовочные файлы
+ */
+#include <functional>
+
+/**
  * Подключаем заголовочные файлы проекта
  */
 #include "../net/engine.hpp"
@@ -712,5 +717,52 @@ namespace awh {
 				 */
 				virtual ~Unit() noexcept;
 		} unit_t;
+
+		/**
+		 * \~russian
+		 * @brief Функция проверки запущенного цикла событий
+		 *
+		 * @return признак запущенного цикла событий
+		 *
+		 * \~english
+		 * @brief Function of checking the running event loop
+		 *
+		 * @return sign of the running event loop
+		 *
+		 * \~
+		 */
+		__AWH_SHARED_EXPORT__ bool active() noexcept;
+		/**
+		 * \~russian
+		 * @brief Функция проверки выполнения цикла событий в текущем потоке
+		 *
+		 * @return признак выполнения цикла событий в текущем потоке
+		 *
+		 * \~english
+		 * @brief Function of checking the event loop execution in the current thread
+		 *
+		 * @return sign of the event loop execution in the current thread
+		 *
+		 * \~
+		 */
+		__AWH_SHARED_EXPORT__ bool looping() noexcept;
+		/**
+		 * \~russian
+		 * @brief Функция постановки задачи в активный цикл событий
+		 *
+		 * @details Задача выполняется в потоке, ведущем цикл событий. Если цикл
+		 *          событий не запущен, задача отклоняется. Поставленная задача
+		 *          может быть отброшена при остановке цикла до её выполнения.
+		 *
+		 * \~english
+		 * @brief Function of posting a task into the active event loop
+		 *
+		 * @details The task is executed in the thread driving the event loop. If the
+		 *          event loop is not running, the task is rejected. A posted task may
+		 *          be discarded when the loop stops before its execution.
+		 *
+		 * \~
+		 */
+		__AWH_SHARED_EXPORT__ bool post(function <void ()> task) noexcept;
 	};
 };

@@ -21,8 +21,8 @@
 /**
  * Стандартные заголовочные файлы
  */
-#include <algorithm>
 #include <cctype>
+#include <algorithm>
 
 /**
  * Подключаем заголовочные файлы проекта
@@ -240,10 +240,11 @@ namespace {
  */
 awh::server::Web::Front::State::State() noexcept :
  wirefin(false), flushing(false), rejected(false),
- decoding(false), encoding(false), bodyEnded(false),
- completed(false), hasSource(false), pendingEnd(false),
- headersDone(false), trailersDone(false), decodeFailed(false),
- trailersPending(false), sid(0), pendingOffset(0),
+ decoding(false), encoding(false), upgraded(false),
+ bodyEnded(false), completed(false), hasSource(false),
+ pendingEnd(false), headersDone(false), trailersDone(false),
+ decodeFailed(false), trailersPending(false),
+ sid(0), pendingOffset(0),
  trailers(proto::http::proto_t::HTTP1),
  requestHeaders(proto::http::proto_t::HTTP1),
  pendingTrailers(proto::http::proto_t::HTTP1),
@@ -1280,13 +1281,14 @@ void awh::server::Web::Front::complete(const uint64_t sid) noexcept {
 	if((current == nullptr) || current->completed)
 		// Выходим из метода
 		return;
-	// Отклонённый по авторизации запрос потребителю не отдаётся
-	if(current->rejected){
-		// Помечаем запрос завершённым
-		current->completed = true;
+	// Переключённый поток обслуживается внешним протоколом
+	if((current->completed = current->upgraded))
 		// Выходим из метода
 		return;
-	}
+	// Отклонённый по авторизации запрос потребителю не отдаётся
+	if((current->completed = current->rejected))
+		// Выходим из метода
+		return;
 	// Если выполнялось потоковое декодирование тела запроса
 	if(current->decoding || current->decodeFailed){
 		// Признак успешного завершения потокового декодирования
@@ -1392,6 +1394,13 @@ bool awh::server::Web::Front::data(const uint64_t sid, const void * buffer, cons
 		if(current->rejected)
 			// Выводим успешный результат обработки
 			return true;
+		// Данные переключённого потока передаются внешнему протоколу
+		if(current->upgraded){
+			// Передаём октеты переключённого потока
+			this->_server.upgradeData(this->_eid, sid, static_cast <const uint8_t *> (buffer), size, endStream);
+			// Выводим успешный результат обработки
+			return true;
+		}
 		/**
 		 * Если включён режим отладки
 		 */
@@ -1555,6 +1564,10 @@ bool awh::server::Web::Front::provider(const uint64_t sid, const proto::http::pr
 			// Выводим успешный результат обработки отказа авторизации
 			return true;
 		}
+		// Если запрос переключает протокол — передаём его внешнему обработчику
+		if((current->upgraded = this->_server.upgradeRequest(this->_eid, sid, * current->request, current->requestHeaders)))
+			// Выводим успешный результат обработки
+			return true;
 		// Включаем потоковое декодирование тела запроса при поддержке кодирований
 		this->startDecoders(* current);
 		// Если коллбэк строки запроса установлен
@@ -2020,6 +2033,18 @@ bool awh::server::Web::Front::sendTrailers(const uint64_t sid, const proto::http
 	}
 	// Отправляем трейлеры ответа
 	return this->sendTrailersImpl(sid, trailers);
+}
+/**
+ * @brief Метод отправки заголовков ответа переключения протокола
+ *
+ * @param sid     идентификатор потока
+ * @param headers заголовки ответа
+ * @return        результат отправки
+ *
+ */
+bool awh::server::Web::Front::sendUpgradeHeaders(const uint64_t sid, const proto::http::headers_t & headers) noexcept {
+	// Отправляем заголовки ответа без подготовки и сжатия
+	return this->sendHeadersImpl(sid, headers, false);
 }
 /**
  * @brief Метод отправки части тела ответа

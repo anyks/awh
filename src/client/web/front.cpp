@@ -1682,10 +1682,12 @@ bool awh::client::Web::Front::prepare(const proto::http::headers_t & headers, st
 		}
 		// Запоминаем метод запроса
 		const proto::http::method_t method = state.request->method;
+		// Признак расширенного CONNECT (RFC 8441) с протоколом туннеля
+		const bool extended = ((method == proto::http::method_t::CONNECT) && !state.request->protocol.empty());
 		// Признак метода без тела
 		const bool idle = ((method == proto::http::method_t::GET) || (method == proto::http::method_t::HEAD));
 		// Собираем путь запроса для строки запроса
-		const string target = ((method == proto::http::method_t::CONNECT) ? state.uri.print(uri_t::item_t::HOST) : state.uri.print(uri_t::item_t::REQUEST));
+		const string target = (((method == proto::http::method_t::CONNECT) && !extended) ? state.uri.print(uri_t::item_t::HOST) : state.uri.print(uri_t::item_t::REQUEST));
 		// Запоминаем путь запроса в провайдере
 		state.request->uri = (target.empty() ? "/" : target);
 		// Синхронизируем заголовки с обновлённым провайдером запроса

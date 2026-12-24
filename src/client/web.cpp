@@ -1694,6 +1694,26 @@ uint64_t awh::client::Web::sendHeaders(const proto::http::headers_t & headers, c
 	return this->_front->sendHeaders(headers, endStream);
 }
 /**
+ * @brief Метод начала поточной отправки запроса заголовками по методу и адресу
+ *
+ * @param method    метод запроса
+ * @param uri       адрес запроса
+ * @param headers   заголовки запроса
+ * @param endStream признак завершения запроса
+ * @return          идентификатор запроса (ноль при отказе)
+ *
+ */
+uint64_t awh::client::Web::sendHeaders(const proto::http::method_t method, const string & uri, const proto::http::headers_t & headers, const bool endStream) noexcept {
+	// Копия заголовков для привязки провайдера запроса
+	proto::http::headers_t copy(headers);
+	// Версия HTTP провайдера запроса
+	const proto::http::version_t version = this->negotiatedVersion();
+	// Устанавливаем провайдер запроса из метода и адреса
+	copy.provider(make_unique <proto::http::request_t> (version, method, uri));
+	// Отправляем заголовки запроса с привязанным провайдером
+	return this->sendHeaders(copy, endStream);
+}
+/**
  * @brief Метод отправки запроса фиксированным буфером
  *
  * @param headers заголовки запроса с провайдером request_t

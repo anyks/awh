@@ -120,6 +120,7 @@ if (${GTest_FOUND})
                 uri/uri.cpp
                 uri/static.cpp
                 uri/parameterized.cpp
+                uri/url.cpp
             )
         # Если не нужно собрать тесты для работы с URI
         else()
