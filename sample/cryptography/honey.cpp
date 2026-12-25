@@ -28,10 +28,14 @@
 #include <string_view>
 
 /**
+ * Подключаем заголовочный файл A-NTS
+ */
+#include <sign/ed25519.hpp>
+
+/**
  * Подключаем заголовочные файлы проекта
  */
 #include "../../include/sys/fmk.hpp"
-#include <sign/ed25519.hpp>
 #include "../../include/cryptography/honey.hpp"
 
 /**

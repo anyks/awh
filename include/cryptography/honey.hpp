@@ -267,7 +267,6 @@ namespace awh {
 			 */
 			Params(const uint32_t memory, const uint32_t passes, const uint32_t lanes) noexcept;
 		} params_t;
-
 		/**
 		 * \~russian
 		 * @brief Интерфейс якоря срока жизни
@@ -346,6 +345,17 @@ namespace awh {
 				 * \~
 				 */
 				virtual bool check(const void * message, const size_t size, const vector <uint8_t> & signature) noexcept = 0;
+			public:
+				/**
+				 * \~russian
+				 * @brief Деструктор
+				 *
+				 * \~english
+				 * @brief Destructor
+				 *
+				 * \~
+				 */
+				virtual ~Anchor() noexcept = default;
 		} anchor_t;
 		/**
 		 * \~russian
@@ -1133,6 +1143,40 @@ namespace awh {
 		public:
 			/**
 			 * \~russian
+			 * @brief Метод получения доказательства срока жизни
+			 *
+			 * @details Доказательство подписывается якорем по хэшу контейнера и сроку жизни. Оно лежит рядом
+			 *          с контейнером отдельным буфером и формат контейнера не меняет. Читатель без якоря
+			 *          контейнер с доказательством не читает: отказ даётся до вывода ключа и одинаков при
+			 *          любом пароле.
+			 *
+			 * @param container буфер данных контейнера
+			 * @param size      размер контейнера в октетах
+			 * @param expires   срок жизни в секундах
+			 * @param anchor    якорь срока жизни
+			 * @param proof     доказательство срока жизни
+			 * @return          признак того, что доказательство получено
+			 *
+			 * \~english
+			 * @brief Method of obtaining the proof of the lifetime
+			 *
+			 * @details The proof is signed by the anchor over the hash of the container and the lifetime. It lies
+			 *          beside the container in a separate buffer and does not change the format of the container.
+			 *          A reader without an anchor does not read a container with a proof: the refusal is given
+			 *          before the derivation of the key and is the same at any password.
+			 *
+			 * @param container buffer of the container data
+			 * @param size      size of the container in octets
+			 * @param expires   lifetime in seconds
+			 * @param anchor    lifetime anchor
+			 * @param proof     proof of the lifetime
+			 * @return          sign that the proof is obtained
+			 *
+			 * \~
+			 */
+			bool stamp(const void * container, const size_t size, const uint64_t expires, honey::anchor_t & anchor, vector <uint8_t> & proof) noexcept;
+			/**
+			 * \~russian
 			 * @brief Метод чтения контейнера
 			 *
 			 * @details Чтение разбирает открытый заголовок, проверяет подпись (если она есть) ДО вывода
@@ -1176,41 +1220,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			bool read(const void * container, const size_t size, const string_view password, vector <uint8_t> & payload, const string_view verify = string_view(), const void * proof = nullptr, const size_t proofSize = 0, honey::anchor_t * anchor = nullptr) noexcept;
-			/**
-			 * \~russian
-			 * @brief Метод получения доказательства срока жизни
-			 *
-			 * @details Доказательство подписывается якорем по хэшу контейнера и сроку жизни. Оно лежит рядом
-			 *          с контейнером отдельным буфером и формат контейнера не меняет. Читатель без якоря
-			 *          контейнер с доказательством не читает: отказ даётся до вывода ключа и одинаков при
-			 *          любом пароле
-			 *
-			 * @param container буфер данных контейнера
-			 * @param size      размер контейнера в октетах
-			 * @param expires   срок жизни в секундах
-			 * @param anchor    якорь срока жизни
-			 * @param proof     доказательство срока жизни
-			 * @return          признак того, что доказательство получено
-			 *
-			 * \~english
-			 * @brief Method of obtaining the proof of the lifetime
-			 *
-			 * @details The proof is signed by the anchor over the hash of the container and the lifetime. It lies
-			 *          beside the container in a separate buffer and does not change the format of the container.
-			 *          A reader without an anchor does not read a container with a proof: the refusal is given
-			 *          before the derivation of the key and is the same at any password
-			 *
-			 * @param container buffer of the container data
-			 * @param size      size of the container in octets
-			 * @param expires   lifetime in seconds
-			 * @param anchor    lifetime anchor
-			 * @param proof     proof of the lifetime
-			 * @return          sign that the proof is obtained
-			 *
-			 * \~
-			 */
-			bool stamp(const void * container, const size_t size, const uint64_t expires, honey::anchor_t & anchor, vector <uint8_t> & proof) noexcept;
+			bool read(const void * container, const size_t size, const string_view password, vector <uint8_t> & payload, const string_view verify = "", const void * proof = nullptr, const size_t proofSize = 0, honey::anchor_t * anchor = nullptr) noexcept;
 			/**
 			 * \~russian
 			 * @brief Метод записи контейнера
@@ -1259,7 +1269,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			bool write(const void * payload, const size_t length, const string_view password, vector <uint8_t> & container, const size_t limit = honey::CONTAINER_LIMIT, const uint32_t policy = 0, const honey::params_t & params = honey::params_t(), const string_view secret = string_view(), const honey::frame_t frame = honey::frame_t::NONE, const string_view decoy = string_view()) noexcept;
+			bool write(const void * payload, const size_t length, const string_view password, vector <uint8_t> & container, const size_t limit = honey::CONTAINER_LIMIT, const uint32_t policy = 0, const honey::params_t & params = honey::params_t(), const string_view secret = "", const honey::frame_t frame = honey::frame_t::NONE, const string_view decoy = "") noexcept;
 		public:
 			/**
 			 * \~russian
