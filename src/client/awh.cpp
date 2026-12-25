@@ -381,22 +381,42 @@ bool awh::client::Awh::setup(web_t & client, const uri_t & url) noexcept {
 	if(!client.setTarget(url.host()) || !client.setTargetPort(url.port()))
 		// Возвращаем отказ настройки
 		return false;
-	// Устанавливаем схему авторизации из настроек либо BASIC при наличии userinfo
+	// Логин пользователя из настроек либо из userinfo адреса
+	const string username = (!this->_user.empty() ? this->_user : url.user().username);
+	// Пароль пользователя из настроек либо из userinfo адреса
+	const string password = (!this->_pass.empty() ? this->_pass : url.user().password);
+	// Устанавливаем схему авторизации из настроек либо BASIC при наличии логина
 	if(this->_scheme != proto::http::auth_t::type_t::NONE)
 		// Устанавливаем заданную схему авторизации
 		client.scheme(this->_scheme, this->_hash);
-	// Если схема не задана, но передан пользователь
-	else if(!url.user().username.empty())
+	// Если схема не задана, но передан логин
+	else if(!username.empty())
 		// Устанавливаем базовую авторизацию
 		client.scheme(proto::http::auth_t::type_t::BASIC);
-	// Если передан пользователь, устанавливаем логин
-	if(!url.user().username.empty())
+	// Если передан логин, устанавливаем логин пользователя
+	if(!username.empty())
 		// Устанавливаем логин пользователя
-		client.user(url.user().username);
-	// Если передан пароль, устанавливаем пароль
-	if(!url.user().password.empty())
+		client.user(username);
+	// Если передан пароль, устанавливаем пароль пользователя
+	if(!password.empty())
 		// Устанавливаем пароль пользователя
-		client.pass(url.user().password);
+		client.pass(password);
+	// Если задана метка подписи запроса, устанавливаем её
+	if(!this->_label.empty())
+		// Устанавливаем метку подписи запроса
+		client.label(this->_label);
+	// Если задан токен доступа, устанавливаем его
+	if(!this->_token.empty())
+		// Устанавливаем токен доступа
+		client.token(this->_token);
+	// Если задан идентификатор ключа подписи, устанавливаем его
+	if(!this->_keyId.empty())
+		// Устанавливаем идентификатор ключа подписи
+		client.keyId(this->_keyId);
+	// Если задан секретный ключ подписи, устанавливаем его
+	if(!this->_key.empty())
+		// Устанавливаем секретный ключ подписи
+		client.key(this->_key);
 	// Если задан прокси-сервер, настраиваем его
 	if(::__awh_uri_ready__(this->_proxy)){
 		// Создаём параметры прокси-сервера
@@ -499,22 +519,42 @@ bool awh::client::Awh::setup(websocket_t & client, const uri_t & url) noexcept {
 	if(!client.setTarget(url.host()) || !client.setTargetPort(url.port()))
 		// Возвращаем отказ настройки
 		return false;
-	// Устанавливаем схему авторизации из настроек либо BASIC при наличии userinfo
+	// Логин пользователя из настроек либо из userinfo адреса
+	const string username = (!this->_user.empty() ? this->_user : url.user().username);
+	// Пароль пользователя из настроек либо из userinfo адреса
+	const string password = (!this->_pass.empty() ? this->_pass : url.user().password);
+	// Устанавливаем схему авторизации из настроек либо BASIC при наличии логина
 	if(this->_scheme != proto::http::auth_t::type_t::NONE)
 		// Устанавливаем заданную схему авторизации
 		client.scheme(this->_scheme, this->_hash);
-	// Если схема не задана, но передан пользователь
-	else if(!url.user().username.empty())
+	// Если схема не задана, но передан логин
+	else if(!username.empty())
 		// Устанавливаем базовую авторизацию
 		client.scheme(proto::http::auth_t::type_t::BASIC);
-	// Если передан пользователь, устанавливаем логин
-	if(!url.user().username.empty())
+	// Если передан логин, устанавливаем логин пользователя
+	if(!username.empty())
 		// Устанавливаем логин пользователя
-		client.user(url.user().username);
-	// Если передан пароль, устанавливаем пароль
-	if(!url.user().password.empty())
+		client.user(username);
+	// Если передан пароль, устанавливаем пароль пользователя
+	if(!password.empty())
 		// Устанавливаем пароль пользователя
-		client.pass(url.user().password);
+		client.pass(password);
+	// Если задана метка подписи запроса, устанавливаем её
+	if(!this->_label.empty())
+		// Устанавливаем метку подписи запроса
+		client.label(this->_label);
+	// Если задан токен доступа, устанавливаем его
+	if(!this->_token.empty())
+		// Устанавливаем токен доступа
+		client.token(this->_token);
+	// Если задан идентификатор ключа подписи, устанавливаем его
+	if(!this->_keyId.empty())
+		// Устанавливаем идентификатор ключа подписи
+		client.keyId(this->_keyId);
+	// Если задан секретный ключ подписи, устанавливаем его
+	if(!this->_key.empty())
+		// Устанавливаем секретный ключ подписи
+		client.key(this->_key);
 	// Если задан прокси-сервер, настраиваем его
 	if(::__awh_uri_ready__(this->_proxy)){
 		// Создаём параметры прокси-сервера
@@ -646,8 +686,10 @@ bool awh::client::Awh::open(const uri_t & url) noexcept {
 	if(protocol == mode_t::AUTO)
 		// Возвращаем отказ
 		return false;
+	// Признак датаграммного транспорта QUIC, требующего TLS
+	const bool quic = ((this->_protocol == event::protocol_t::QUIC) || ((this->_protocol == event::protocol_t::NONE) && (this->_version == proto::http::version_t::HTTP3)));
 	// Проверяем необходимость контекста безопасности TLS
-	const bool secure = ((url.scheme() == "https") || (url.scheme() == "wss") || (this->_version == proto::http::version_t::HTTP3));
+	const bool secure = ((url.scheme() == "https") || (url.scheme() == "wss") || quic);
 	// Защищённое соединение невозможно без контекста безопасности TLS
 	if(secure && (this->_ctl == 0))
 		// Возвращаем отказ
@@ -968,6 +1010,66 @@ void awh::client::Awh::scheme(const proto::http::auth_t::type_t type, const prot
 	this->_hash = hash;
 	// Запоминаем схему HTTP-авторизации
 	this->_scheme = type;
+}
+/**
+ * @brief Метод установки логина пользователя
+ *
+ * @param user логин пользователя
+ *
+ */
+void awh::client::Awh::user(string_view user) noexcept {
+	// Запоминаем логин пользователя
+	this->_user = string(user);
+}
+/**
+ * @brief Метод установки пароля пользователя
+ *
+ * @param pass пароль пользователя
+ *
+ */
+void awh::client::Awh::pass(string_view pass) noexcept {
+	// Запоминаем пароль пользователя
+	this->_pass = string(pass);
+}
+/**
+ * @brief Метод установки метки подписи запроса
+ *
+ * @param label метка подписи запроса
+ *
+ */
+void awh::client::Awh::label(string_view label) noexcept {
+	// Запоминаем метку подписи запроса
+	this->_label = string(label);
+}
+/**
+ * @brief Метод установки токена доступа
+ *
+ * @param token токен доступа
+ *
+ */
+void awh::client::Awh::token(string_view token) noexcept {
+	// Запоминаем токен доступа
+	this->_token = string(token);
+}
+/**
+ * @brief Метод установки секретного ключа подписи HMAC
+ *
+ * @param key секретный ключ подписи HMAC
+ *
+ */
+void awh::client::Awh::key(string_view key) noexcept {
+	// Запоминаем секретный ключ подписи HMAC
+	this->_key = string(key);
+}
+/**
+ * @brief Метод установки идентификатора ключа подписи HMAC
+ *
+ * @param keyId идентификатор ключа подписи HMAC
+ *
+ */
+void awh::client::Awh::keyId(string_view keyId) noexcept {
+	// Запоминаем идентификатор ключа подписи HMAC
+	this->_keyId = string(keyId);
 }
 /**
  * @brief Метод завершения поточной отправки HTTP-запроса
@@ -1750,7 +1852,8 @@ awh::client::Awh::Awh() noexcept :
  _proxyTargetType(event::type_t::STREAM), _proxyExchangeType(event::type_t::STREAM),
  _proxyTargetProtocol(event::protocol_t::TCP), _proxyExchangeProtocol(event::protocol_t::TCP),
  _hash(proto::http::auth_t::hash_t::NONE), _scheme(proto::http::auth_t::type_t::NONE),
- _version(proto::http::version_t::HTTP1_1), _origin{""}, _web(nullptr), _websocket(nullptr), _dns(nullptr) {}
+ _version(proto::http::version_t::HTTP1_1), _user{""}, _pass{""}, _label{""}, _token{""},
+ _origin{""}, _key{""}, _keyId{""}, _web(nullptr), _websocket(nullptr), _dns(nullptr) {}
 /**
  * @brief Конструктор с контекстом безопасности TLS
  *

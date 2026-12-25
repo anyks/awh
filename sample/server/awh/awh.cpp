@@ -28,16 +28,16 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include "../../include/sys/fmk.hpp"
-#include "../../include/sys/log.hpp"
-#include "../../include/net/uri.hpp"
-#include "../../include/args/args.hpp"
-#include "../../include/server/awh.hpp"
+#include "../../../include/sys/fmk.hpp"
+#include "../../../include/sys/log.hpp"
+#include "../../../include/net/uri.hpp"
+#include "../../../include/args/args.hpp"
+#include "../../../include/server/awh.hpp"
 
 /**
  * Подавляем системный макрос OPTIONAL, занявший имя члена перечисления args::Schema
  */
-#include "../../include/sys/macro/suppress.hpp"
+#include "../../../include/sys/macro/suppress.hpp"
 
 /**
  * Используем пространство имён AWH
@@ -137,4 +137,4 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 /**
  * Возвращаем системный макрос OPTIONAL потребителю библиотеки
  */
-#include "../../include/sys/macro/restore.hpp"
+#include "../../../include/sys/macro/restore.hpp"

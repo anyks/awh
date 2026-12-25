@@ -458,9 +458,21 @@ bool awh::server::Awh::upgradeRequest(const event::id_t cid, const uint64_t sid,
 			// Проверяем метод и псевдозаголовок протокола
 			switchable = ((request.method == proto::http::method_t::CONNECT) && headers.has(":protocol") && fmk::compare(headers.at(":protocol"), "websocket"));
 		// Если запрос не является переключением на Websocket, отказываем
-		if(!switchable)
+		if(!switchable){
+			// В режиме только Websocket отклоняем обычные HTTP-запросы
+			if(this->_mode == mode_t::WEBSOCKET){
+				// Код состояния отказа обслуживания HTTP
+				const uint16_t code = 400;
+				// Заголовки ответа отказа обслуживания HTTP
+				proto::http::headers_t response;
+				// Отправляем ответ отказа обслуживания HTTP
+				web_t::send(cid, sid, code, string(proto::http::statusMessage(code)), response);
+				// Возвращаем перехват запроса
+				return true;
+			}
 			// Возвращаем отказ перехвата
 			return false;
+		}
 		// Создаём Websocket-сессию потока
 		auto item = make_unique <Socket> (cid, sid, request.version, this->_subprotocols, & this->_crypto, (this->_permessage.encode || this->_permessage.decode), this->_maxMessage);
 		// Признак отказа по неразрешённому источнику запроса

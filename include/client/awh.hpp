@@ -276,8 +276,22 @@ namespace awh {
 				// Транспортные параметры соединения QUIC
 				proto::quic::params::params_t _quic;
 			private:
+				// Логин пользователя HTTP-авторизации
+				string _user;
+				// Пароль пользователя HTTP-авторизации
+				string _pass;
+			private:
+				// Метка подписи запроса HMAC
+				string _label;
+				// Токен доступа BEARER
+				string _token;
 				// Значение заголовка Origin запроса Websocket
 				string _origin;
+			private:
+				// Секретный ключ подписи HMAC
+				string _key;
+				// Идентификатор ключа подписи HMAC
+				string _keyId;
 			private:
 				// Список предлагаемых подпротоколов Websocket
 				vector <string> _subprotocols;
@@ -746,6 +760,93 @@ namespace awh {
 				 * \~
 				 */
 				void scheme(const proto::http::auth_t::type_t type, const proto::http::auth_t::hash_t hash = proto::http::auth_t::hash_t::NONE) noexcept;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод установки логина пользователя
+				 *
+				 * @param user логин пользователя
+				 *
+				 * \~english
+				 * @brief Method of setting the user login
+				 *
+				 * @param user user login
+				 *
+				 * \~
+				 */
+				void user(string_view user) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод установки пароля пользователя
+				 *
+				 * @param pass пароль пользователя
+				 *
+				 * \~english
+				 * @brief Method of setting the user password
+				 *
+				 * @param pass user password
+				 *
+				 * \~
+				 */
+				void pass(string_view pass) noexcept;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод установки метки подписи запроса
+				 *
+				 * @param label метка подписи запроса
+				 *
+				 * \~english
+				 * @brief Method of setting the label of the signing of the request
+				 *
+				 * @param label label of the signing of the request
+				 *
+				 * \~
+				 */
+				void label(string_view label) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод установки токена доступа
+				 *
+				 * @param token токен доступа
+				 *
+				 * \~english
+				 * @brief Method of setting the access token
+				 *
+				 * @param token access token
+				 *
+				 * \~
+				 */
+				void token(string_view token) noexcept;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод установки секретного ключа подписи HMAC
+				 *
+				 * @param key секретный ключ подписи HMAC
+				 *
+				 * \~english
+				 * @brief Method of setting the secret key of the HMAC signature
+				 *
+				 * @param key secret key of the HMAC signature
+				 *
+				 * \~
+				 */
+				void key(string_view key) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод установки идентификатора ключа подписи HMAC
+				 *
+				 * @param keyId идентификатор ключа подписи HMAC
+				 *
+				 * \~english
+				 * @brief Method of setting the identifier of the HMAC signature key
+				 *
+				 * @param keyId identifier of the HMAC signature key
+				 *
+				 * \~
+				 */
+				void keyId(string_view keyId) noexcept;
 			public:
 				/**
 				 * \~russian

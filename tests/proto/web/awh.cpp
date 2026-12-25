@@ -3546,3 +3546,398 @@ TEST(AwhUnifiedTest, TlsWssEcho){
 	// Проверяем принятое эхо
 	EXPECT_EQ(echoed, "hello");
 }
+/**
+ * @brief Проверка сеттера токена BEARER единого клиента на HTTP-запросе
+ *
+ */
+TEST(AwhUnifiedTest, ClientAuthHttpBearer){
+	// Порт тестового сервера
+	const uint16_t port = pickTestPort(25680);
+	// Признак запуска сервера
+	bool launched = false;
+	// Мьютекс состояния запуска сервера
+	std::mutex mtx;
+	// Условная переменная запуска сервера
+	std::condition_variable waiter;
+	// Создаём единый сервер
+	awh::server::awh_t server;
+	// Устанавливаем схему авторизации BEARER
+	server.scheme(awh::proto::http::auth_t::type_t::BEARER);
+	// Регистрируем проверку токена доступа
+	server.callbackCheckToken([](const string & token) noexcept -> bool {
+		// Проверяем эталонный токен доступа
+		return (token == "token");
+	});
+	// Настраиваем слушатель на локальной петле
+	ASSERT_TRUE(server.bind(__awh_test_uri__("http://127.0.0.1:" + to_string(port))));
+	// Отвечаем на завершённый HTTP-запрос
+	server.on <void (const event::id_t, const uint64_t)> ("complete", [&](const event::id_t cid, const uint64_t sid) noexcept {
+		// Заголовки ответа сервера
+		proto::http::headers_t headers(make_unique <proto::http::response_t> (proto::http::version_t::HTTP1_1, static_cast <uint16_t> (200), string("OK")));
+		// Устанавливаем тип содержимого
+		headers.emplace("Content-Type", "text/plain", proto::http::headers_t::mode_t::REPLACE);
+		// Добавляем стандартные заголовки
+		static_cast <void> (headers.addDefaultHeaders());
+		// Отправляем ответ сервера
+		server.send(cid, sid, headers, "auth-ok", 7);
+	}, _1, _2);
+	// Поднимаем слушатель при запуске цикла сервера
+	server.on <void (const event::status_t)> ("status", [&](const event::status_t status) noexcept {
+		// Если цикл событий запущен
+		if(status == event::status_t::LAUNCHED){
+			// Начинаем прослушивание соединений
+			server.listen(100);
+			// Блокируем состояние запуска
+			std::unique_lock <std::mutex> lock(mtx);
+			// Отмечаем запуск сервера
+			launched = true;
+			// Будим основной поток
+			waiter.notify_all();
+		}
+	}, _1);
+	// Запускаем сервер в отдельном потоке
+	thread worker([&]() noexcept {
+		// Запускаем цикл событий сервера
+		server.start();
+	});
+	{
+		// Блокируем состояние запуска
+		std::unique_lock <std::mutex> lock(mtx);
+		// Ожидаем запуска сервера
+		waiter.wait_for(lock, chrono::seconds(5), [&]() noexcept {
+			// Проверяем запуск сервера
+			return launched;
+		});
+	}
+	// Без запущенного сервера проверка невозможна
+	if(!launched){
+		// Останавливаем цикл событий сервера
+		server.stop();
+		// Дожидаемся завершения потока сервера
+		worker.join();
+		// Завершаем проверку
+		FAIL() << "server loop was not launched";
+	}
+	// Создаём единый клиент
+	awh::client::awh_t client;
+	// Устанавливаем схему авторизации BEARER
+	client.scheme(awh::proto::http::auth_t::type_t::BEARER);
+	// Устанавливаем токен доступа
+	client.token("token");
+	// Устанавливаем таймаут синхронного обмена
+	client.timeout(5000);
+	// Адрес запроса
+	const awh::uri_t url = __awh_test_uri__("http://127.0.0.1:" + to_string(port) + "/echo");
+	// Отправляем синхронный запрос с токеном
+	const awh::client::Awh::response_t response = client.get(url);
+	// Останавливаем сервер
+	server.stop();
+	// Дожидаемся завершения потока сервера
+	worker.join();
+	// Проверяем отсутствие ошибки
+	EXPECT_EQ(response.error, 0);
+	// Проверяем успешный ответ
+	EXPECT_TRUE(response.ok());
+	// Проверяем тело ответа
+	EXPECT_EQ(string(response.body.begin(), response.body.end()), "auth-ok");
+}
+/**
+ * @brief Проверка сеттеров логина и пароля DIGEST единого клиента на HTTP-запросе
+ *
+ */
+TEST(AwhUnifiedTest, ClientAuthHttpDigest){
+	// Порт тестового сервера
+	const uint16_t port = pickTestPort(25690);
+	// Признак запуска сервера
+	bool launched = false;
+	// Мьютекс состояния запуска сервера
+	std::mutex mtx;
+	// Условная переменная запуска сервера
+	std::condition_variable waiter;
+	// Создаём единый сервер
+	awh::server::awh_t server;
+	// Устанавливаем схему авторизации DIGEST
+	server.scheme(awh::proto::http::auth_t::type_t::DIGEST, awh::proto::http::auth_t::hash_t::MD5);
+	// Регистрируем извлечение пароля пользователя
+	server.callbackExtractPass([](const string & user) noexcept -> string {
+		// Выводим пароль пользователя по умолчанию
+		return (user == "login" ? "secret" : "");
+	});
+	// Настраиваем слушатель на локальной петле
+	ASSERT_TRUE(server.bind(__awh_test_uri__("http://127.0.0.1:" + to_string(port))));
+	// Отвечаем на завершённый HTTP-запрос
+	server.on <void (const event::id_t, const uint64_t)> ("complete", [&](const event::id_t cid, const uint64_t sid) noexcept {
+		// Заголовки ответа сервера
+		proto::http::headers_t headers(make_unique <proto::http::response_t> (proto::http::version_t::HTTP1_1, static_cast <uint16_t> (200), string("OK")));
+		// Устанавливаем тип содержимого
+		headers.emplace("Content-Type", "text/plain", proto::http::headers_t::mode_t::REPLACE);
+		// Добавляем стандартные заголовки
+		static_cast <void> (headers.addDefaultHeaders());
+		// Отправляем ответ сервера
+		server.send(cid, sid, headers, "digest-ok", 9);
+	}, _1, _2);
+	// Поднимаем слушатель при запуске цикла сервера
+	server.on <void (const event::status_t)> ("status", [&](const event::status_t status) noexcept {
+		// Если цикл событий запущен
+		if(status == event::status_t::LAUNCHED){
+			// Начинаем прослушивание соединений
+			server.listen(100);
+			// Блокируем состояние запуска
+			std::unique_lock <std::mutex> lock(mtx);
+			// Отмечаем запуск сервера
+			launched = true;
+			// Будим основной поток
+			waiter.notify_all();
+		}
+	}, _1);
+	// Запускаем сервер в отдельном потоке
+	thread worker([&]() noexcept {
+		// Запускаем цикл событий сервера
+		server.start();
+	});
+	{
+		// Блокируем состояние запуска
+		std::unique_lock <std::mutex> lock(mtx);
+		// Ожидаем запуска сервера
+		waiter.wait_for(lock, chrono::seconds(5), [&]() noexcept {
+			// Проверяем запуск сервера
+			return launched;
+		});
+	}
+	// Без запущенного сервера проверка невозможна
+	if(!launched){
+		// Останавливаем цикл событий сервера
+		server.stop();
+		// Дожидаемся завершения потока сервера
+		worker.join();
+		// Завершаем проверку
+		FAIL() << "server loop was not launched";
+	}
+	// Создаём единый клиент
+	awh::client::awh_t client;
+	// Устанавливаем схему авторизации DIGEST
+	client.scheme(awh::proto::http::auth_t::type_t::DIGEST, awh::proto::http::auth_t::hash_t::MD5);
+	// Устанавливаем логин пользователя
+	client.user("login");
+	// Устанавливаем пароль пользователя
+	client.pass("secret");
+	// Устанавливаем таймаут синхронного обмена
+	client.timeout(5000);
+	// Адрес запроса
+	const awh::uri_t url = __awh_test_uri__("http://127.0.0.1:" + to_string(port) + "/echo");
+	// Отправляем синхронный запрос с авторизацией Digest
+	const awh::client::Awh::response_t response = client.get(url);
+	// Останавливаем сервер
+	server.stop();
+	// Дожидаемся завершения потока сервера
+	worker.join();
+	// Проверяем отсутствие ошибки
+	EXPECT_EQ(response.error, 0);
+	// Проверяем успешный ответ
+	EXPECT_TRUE(response.ok());
+	// Проверяем тело ответа
+	EXPECT_EQ(string(response.body.begin(), response.body.end()), "digest-ok");
+}
+/**
+ * @brief Проверка сеттеров подписи HMAC единого клиента на Websocket-сессии
+ *
+ */
+TEST(AwhUnifiedTest, ClientAuthWebSocketHmac){
+	// Порт тестового сервера
+	const uint16_t port = pickTestPort(25700);
+	// Код ошибки обмена
+	uint16_t error = 0;
+	// Полученное сообщение Websocket
+	string echoed = "";
+	// Признак завершения проверки
+	bool done = false;
+	// Мьютекс состояния проверки
+	std::mutex mtx;
+	// Условная переменная завершения проверки
+	std::condition_variable waiter;
+	// Создаём единый сервер
+	awh::server::awh_t server;
+	// Устанавливаем схему авторизации HMAC
+	server.scheme(awh::proto::http::auth_t::type_t::HMAC, awh::proto::http::auth_t::hash_t::SHA256);
+	// Регистрируем извлечение секретного ключа подписи
+	server.callbackExtractKey([](const string & keyId) noexcept -> string {
+		// Выводим секретный ключ подписи по идентификатору
+		return (keyId == "test-key" ? "shared-secret-key" : "");
+	});
+	// Настраиваем слушатель на локальной петле
+	ASSERT_TRUE(server.bind(__awh_test_uri__("http://127.0.0.1:" + to_string(port))));
+	// Возвращаем полученное сообщение клиенту
+	server.on <void (const event::id_t, const uint64_t, const uint8_t *, const size_t, const bool)> ("message", [&](const event::id_t cid, const uint64_t sid, const uint8_t * data, const size_t size, const bool text) noexcept {
+		// Отправляем эхо сообщения
+		server.sendMessage(cid, sid, data, size, text);
+	}, _1, _2, _3, _4, _5);
+	// Создаём единый клиент в режиме Websocket
+	awh::client::awh_t client;
+	// Устанавливаем схему авторизации HMAC
+	client.scheme(awh::proto::http::auth_t::type_t::HMAC, awh::proto::http::auth_t::hash_t::SHA256);
+	// Устанавливаем метку подписи запроса
+	client.label("sig1");
+	// Устанавливаем идентификатор ключа подписи
+	client.keyId("test-key");
+	// Устанавливаем секретный ключ подписи
+	client.key("shared-secret-key");
+	// Выбираем режим Websocket
+	client.mode(awh::client::Awh::mode_t::WEBSOCKET);
+	// Адрес Websocket-сервера
+	const awh::uri_t url = __awh_test_uri__("ws://127.0.0.1:" + to_string(port) + "/chat");
+	// Отправляем сообщение после открытия сессии
+	client.on <void (const uint64_t)> ("open", [&](const uint64_t) noexcept {
+		// Отправляем текстовое сообщение
+		client.sendMessage("hello", 5, true);
+	}, _1);
+	// Завершаем проверку после получения эха
+	client.on <void (const uint64_t, const uint8_t *, const size_t, const bool)> ("message", [&](const uint64_t, const uint8_t * data, const size_t size, const bool) noexcept {
+		// Запоминаем полученное сообщение
+		echoed.assign(reinterpret_cast <const char *> (data), size);
+		// Закрываем сессию
+		client.close(1000, "");
+		// Блокируем состояние проверки
+		std::unique_lock <std::mutex> lock(mtx);
+		// Отмечаем завершение проверки
+		done = true;
+		// Будим основной поток
+		waiter.notify_all();
+		// Освобождаем блокировку
+		lock.unlock();
+		// Останавливаем клиент перед завершением цикла
+		client.stop();
+		// Останавливаем сервер и цикл событий
+		server.stop();
+	}, _1, _2, _3, _4);
+	// Завершаем проверку при ошибке
+	client.on <void (const uint16_t)> ("error", [&](const uint16_t clientError) noexcept {
+		// Блокируем состояние проверки
+		std::unique_lock <std::mutex> lock(mtx);
+		// Запоминаем код ошибки
+		error = clientError;
+		// Отмечаем завершение проверки
+		done = true;
+		// Будим основной поток
+		waiter.notify_all();
+		// Освобождаем блокировку
+		lock.unlock();
+		// Останавливаем клиент перед завершением цикла
+		client.stop();
+		// Останавливаем сервер и цикл событий
+		server.stop();
+	}, _1);
+	// Подготавливаем клиент до запуска цикла событий
+	ASSERT_TRUE(client.open(url));
+	// Запускаем прослушивание и клиента при запуске цикла сервера
+	server.on <void (const event::status_t)> ("status", [&](const event::status_t status) noexcept {
+		// Поднимаем слушатель и клиента в потоке запущенного цикла
+		if(status == event::status_t::LAUNCHED){
+			// Начинаем прослушивание соединений
+			server.listen(100);
+			// Запускаем клиента в текущем потоке цикла
+			client.start();
+		}
+	}, _1);
+	// Запускаем сервер в отдельном потоке
+	thread worker([&]() noexcept {
+		// Запускаем цикл событий сервера
+		server.start();
+	});
+	// Ожидаем завершения обмена
+	{
+		// Блокируем состояние проверки
+		std::unique_lock <std::mutex> lock(mtx);
+		// Ожидаем завершения обмена или истечения времени ожидания
+		waiter.wait_for(lock, chrono::seconds(8), [&]() noexcept {
+			// Проверяем завершение проверки
+			return done;
+		});
+	}
+	// Останавливаем сервер при таймауте
+	if(!done)
+		// Останавливаем цикл событий сервера
+		server.stop();
+	// Дожидаемся завершения потока сервера
+	if(worker.joinable())
+		// Соединяем поток сервера
+		worker.join();
+	// Проверяем завершение обмена
+	ASSERT_TRUE(done);
+	// Проверяем отсутствие ошибки
+	EXPECT_EQ(error, 0);
+	// Проверяем принятое эхо
+	EXPECT_EQ(echoed, "hello");
+}
+/**
+ * @brief Проверка отказа HTTP-запроса сервером в режиме только Websocket
+ *
+ */
+TEST(AwhUnifiedTest, ServerModeWebsocketRejectsHttp){
+	// Порт тестового сервера
+	const uint16_t port = pickTestPort(25710);
+	// Признак запуска сервера
+	bool launched = false;
+	// Мьютекс состояния запуска сервера
+	std::mutex mtx;
+	// Условная переменная запуска сервера
+	std::condition_variable waiter;
+	// Создаём единый сервер
+	awh::server::awh_t server;
+	// Устанавливаем режим обслуживания только Websocket
+	server.mode(awh::server::Awh::mode_t::WEBSOCKET);
+	// Настраиваем слушатель на локальной петле
+	ASSERT_TRUE(server.bind(__awh_test_uri__("http://127.0.0.1:" + to_string(port))));
+	// Поднимаем слушатель при запуске цикла сервера
+	server.on <void (const event::status_t)> ("status", [&](const event::status_t status) noexcept {
+		// Если цикл событий запущен
+		if(status == event::status_t::LAUNCHED){
+			// Начинаем прослушивание соединений
+			server.listen(100);
+			// Блокируем состояние запуска
+			std::unique_lock <std::mutex> lock(mtx);
+			// Отмечаем запуск сервера
+			launched = true;
+			// Будим основной поток
+			waiter.notify_all();
+		}
+	}, _1);
+	// Запускаем сервер в отдельном потоке
+	thread worker([&]() noexcept {
+		// Запускаем цикл событий сервера
+		server.start();
+	});
+	{
+		// Блокируем состояние запуска
+		std::unique_lock <std::mutex> lock(mtx);
+		// Ожидаем запуска сервера
+		waiter.wait_for(lock, chrono::seconds(5), [&]() noexcept {
+			// Проверяем запуск сервера
+			return launched;
+		});
+	}
+	// Без запущенного сервера проверка невозможна
+	if(!launched){
+		// Останавливаем цикл событий сервера
+		server.stop();
+		// Дожидаемся завершения потока сервера
+		worker.join();
+		// Завершаем проверку
+		FAIL() << "server loop was not launched";
+	}
+	// Создаём единый клиент
+	awh::client::awh_t client;
+	// Устанавливаем таймаут синхронного обмена
+	client.timeout(5000);
+	// Адрес HTTP-запроса
+	const awh::uri_t url = __awh_test_uri__("http://127.0.0.1:" + to_string(port) + "/echo");
+	// Отправляем синхронный HTTP-запрос
+	const awh::client::Awh::response_t response = client.get(url);
+	// Останавливаем сервер
+	server.stop();
+	// Дожидаемся завершения потока сервера
+	worker.join();
+	// Проверяем отсутствие ошибки обмена
+	EXPECT_EQ(response.error, 0);
+	// Проверяем отказ обслуживания HTTP
+	EXPECT_EQ(response.code, 400);
+}
