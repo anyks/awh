@@ -46,7 +46,7 @@
  */
 #include "web.hpp"
 #include "websocket.hpp"
-#include "../net/url.hpp"
+#include "../net/uri.hpp"
 #include "../sys/callback.hpp"
 #include "../proto/quic/params.hpp"
 
@@ -160,7 +160,7 @@ namespace awh {
 						uint16_t error;
 					public:
 						// Итоговый адрес запроса после перенаправлений
-						url_t url;
+						uri_t url;
 					public:
 						// Сообщение кода состояния HTTP
 						string message;
@@ -211,9 +211,9 @@ namespace awh {
 				uint64_t _wid;
 			private:
 				// Адрес активного назначения
-				url_t _url;
+				uri_t _url;
 				// Адрес прокси-сервера
-				url_t _proxy;
+				uri_t _proxy;
 				// Выбранный режим прикладного протокола
 				mode_t _mode;
 			private:
@@ -310,7 +310,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				mode_t select(const url_t & url) const noexcept;
+				mode_t select(const uri_t & url) const noexcept;
 			private:
 				/**
 				 * \~russian
@@ -329,7 +329,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				bool setup(web_t & client, const url_t & url) noexcept;
+				bool setup(web_t & client, const uri_t & url) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод настройки WebSocket-клиента по адресу
@@ -347,7 +347,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				bool setup(websocket_t & client, const url_t & url) noexcept;
+				bool setup(websocket_t & client, const uri_t & url) noexcept;
 			private:
 				/**
 				 * \~russian
@@ -366,7 +366,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				proto::http::headers_t headers(const proto::http::headers_t & headers, const url_t & url) const noexcept;
+				proto::http::headers_t headers(const proto::http::headers_t & headers, const uri_t & url) const noexcept;
 			private:
 				/**
 				 * \~russian
@@ -427,7 +427,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				bool open(const url_t & url) noexcept;
+				bool open(const uri_t & url) noexcept;
 			public:
 				/**
 				 * \~russian
@@ -530,7 +530,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void proxy(const url_t & proxy) noexcept;
+				void proxy(const uri_t & proxy) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод установки целевого транспорта прокси-сервера
@@ -765,7 +765,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				uint64_t sendHeaders(const proto::http::method_t method, const url_t & url, const proto::http::headers_t & headers = proto::http::headers_t(), const bool endStream = false) noexcept;
+				uint64_t sendHeaders(const proto::http::method_t method, const uri_t & url, const proto::http::headers_t & headers = proto::http::headers_t(), const bool endStream = false) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод асинхронной отправки HTTP-запроса
@@ -789,7 +789,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				uint64_t send(const proto::http::method_t method, const url_t & url, const proto::http::headers_t & headers = proto::http::headers_t(), const void * buffer = nullptr, const size_t size = 0) noexcept;
+				uint64_t send(const proto::http::method_t method, const uri_t & url, const proto::http::headers_t & headers = proto::http::headers_t(), const void * buffer = nullptr, const size_t size = 0) noexcept;
 			public:
 				/**
 				 * \~russian
@@ -808,7 +808,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				response_t get(const url_t & url, const proto::http::headers_t & headers = proto::http::headers_t()) noexcept;
+				response_t get(const uri_t & url, const proto::http::headers_t & headers = proto::http::headers_t()) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод выполнения синхронного DELETE-запроса
@@ -826,7 +826,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				response_t del(const url_t & url, const proto::http::headers_t & headers = proto::http::headers_t()) noexcept;
+				response_t del(const uri_t & url, const proto::http::headers_t & headers = proto::http::headers_t()) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод выполнения синхронного HEAD-запроса
@@ -844,7 +844,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				response_t head(const url_t & url, const proto::http::headers_t & headers = proto::http::headers_t()) noexcept;
+				response_t head(const uri_t & url, const proto::http::headers_t & headers = proto::http::headers_t()) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод выполнения синхронного OPTIONS-запроса
@@ -862,7 +862,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				response_t options(const url_t & url, const proto::http::headers_t & headers = proto::http::headers_t()) noexcept;
+				response_t options(const uri_t & url, const proto::http::headers_t & headers = proto::http::headers_t()) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод выполнения синхронного PUT-запроса
@@ -884,7 +884,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				response_t put(const url_t & url, const void * buffer, const size_t size, const proto::http::headers_t & headers = proto::http::headers_t()) noexcept;
+				response_t put(const uri_t & url, const void * buffer, const size_t size, const proto::http::headers_t & headers = proto::http::headers_t()) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод выполнения синхронного POST-запроса
@@ -906,7 +906,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				response_t post(const url_t & url, const void * buffer, const size_t size, const proto::http::headers_t & headers = proto::http::headers_t()) noexcept;
+				response_t post(const uri_t & url, const void * buffer, const size_t size, const proto::http::headers_t & headers = proto::http::headers_t()) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод выполнения синхронного PATCH-запроса
@@ -928,7 +928,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				response_t patch(const url_t & url, const void * buffer, const size_t size, const proto::http::headers_t & headers = proto::http::headers_t()) noexcept;
+				response_t patch(const uri_t & url, const void * buffer, const size_t size, const proto::http::headers_t & headers = proto::http::headers_t()) noexcept;
 				/**
 				 * \~russian
 				 * @brief Метод выполнения синхронного HTTP-запроса
@@ -952,7 +952,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				response_t request(const proto::http::method_t method, const url_t & url, const proto::http::headers_t & headers = proto::http::headers_t(), const void * buffer = nullptr, const size_t size = 0) noexcept;
+				response_t request(const proto::http::method_t method, const uri_t & url, const proto::http::headers_t & headers = proto::http::headers_t(), const void * buffer = nullptr, const size_t size = 0) noexcept;
 			public:
 				/**
 				 * \~russian

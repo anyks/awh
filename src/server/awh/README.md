@@ -1,12 +1,14 @@
 # Единый сервер AWH
 
 `awh::server::Awh` (`awh_t`) обслуживает HTTP и WebSocket на одном слушателе.
-URL слушателя задаётся `bind(url_t)` (`http`/`https`/`ws`/`wss`, хост и порт);
+URI слушателя задаётся `bind(uri_t)` (`http`/`https`/`ws`/`wss`, хост и порт);
 для TLS используется конструктор с контекстом безопасности `cts`.
 
 ```cpp
 server::awh_t server;                         // или server::awh_t server(cts)
-server.bind(url_t::parse("http://127.0.0.1:8080"));
+uri_t url;
+url = "http://127.0.0.1:8080";
+server.bind(url);
 server.on <void (const event::status_t)> ("status", ...);
 server.start();                               // в LAUNCHED вызывается listen(100)
 ```
@@ -52,7 +54,7 @@ HTTP-ответ `400`/`403` вместо передачи обычному HTTP-
 
 ## Ограничения текущей реализации
 
-- `bind(url_t)` настраивает TCP-слушатель, а при `version(HTTP3)` — QUIC с
+- `bind(uri_t)` настраивает TCP-слушатель, а при `version(HTTP3)` — QUIC с
   переданным в конструктор контекстом TLS и параметрами `params(...)`. Для SCTP
   используются унаследованные методы инициализации транспорта.
 - Сжатие WebSocket включается `permessageDeflate(true)` и согласуется с клиентом

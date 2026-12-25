@@ -31,6 +31,7 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
+#include "../../include/sys/fmk.hpp"
 #include "../../include/sys/log.hpp"
 #include "../../include/client/awh.hpp"
 
@@ -103,6 +104,18 @@ namespace {
 				this->unlock();
 			}
 	} wait_guard_t;
+
+	/**
+	 * @brief Функция проверки пригодности URI для подключения
+	 *
+	 * @param uri разбираемый адрес
+	 * @return    результат проверки
+	 *
+	 */
+	static __AWH_INLINE__ bool __awh_uri_ready__(const uri_t & uri) noexcept {
+		// Адрес пригоден при наличии схемы и хоста
+		return ((uri.type() != uri_t::type_t::NONE) && !uri.scheme().empty() && !uri.host().empty());
+	}
 };
 
 /**
@@ -123,7 +136,7 @@ struct awh::client::Awh::Sync {
 	// Идентификатор запроса
 	uint64_t rid;
 	// Итоговый адрес запроса после перенаправлений
-	url_t url;
+	uri_t url;
 	// Состояние блокировки
 	lock_state_t <> mtx;
 	// Условная переменная завершения
@@ -283,11 +296,11 @@ void awh::client::Awh::subscribe(websocket_t & client) noexcept {
  * @return    выбранный прикладной протокол либо NONE при отказе
  *
  */
-awh::client::Awh::mode_t awh::client::Awh::select(const url_t & url) const noexcept {
+awh::client::Awh::mode_t awh::client::Awh::select(const uri_t & url) const noexcept {
 	// Признак HTTP-схемы адреса
-	const bool http = ((url.scheme == "http") || (url.scheme == "https"));
+	const bool http = ((url.scheme() == "http") || (url.scheme() == "https"));
 	// Признак WebSocket-схемы адреса
-	const bool websocket = ((url.scheme == "ws") || (url.scheme == "wss"));
+	const bool websocket = ((url.scheme() == "ws") || (url.scheme() == "wss"));
 	// Если схема не относится к поддерживаемым, отказываем
 	if(!http && !websocket)
 		// Возвращаем признак отказа
@@ -312,7 +325,7 @@ awh::client::Awh::mode_t awh::client::Awh::select(const url_t & url) const noexc
  * @return       результат настройки
  *
  */
-bool awh::client::Awh::setup(web_t & client, const url_t & url) noexcept {
+bool awh::client::Awh::setup(web_t & client, const uri_t & url) noexcept {
 	// Тип сокета транспорта
 	event::type_t type = this->_type;
 	// Протокол транспорта
@@ -359,7 +372,7 @@ bool awh::client::Awh::setup(web_t & client, const url_t & url) noexcept {
 		// Передаём произвольный кодек компрессии клиенту
 		client.codec(codec.first, codec.second.first, codec.second.second);
 	// Устанавливаем адрес назначения
-	if(!client.setTarget(url.host) || !client.setTargetPort(url.port))
+	if(!client.setTarget(url.host()) || !client.setTargetPort(url.port()))
 		// Возвращаем отказ настройки
 		return false;
 	// Устанавливаем схему авторизации из настроек либо BASIC при наличии userinfo
@@ -367,29 +380,29 @@ bool awh::client::Awh::setup(web_t & client, const url_t & url) noexcept {
 		// Устанавливаем заданную схему авторизации
 		client.scheme(this->_scheme, this->_hash);
 	// Если схема не задана, но передан пользователь
-	else if(!url.user.empty())
+	else if(!url.user().username.empty())
 		// Устанавливаем базовую авторизацию
 		client.scheme(proto::http::auth_t::type_t::BASIC);
 	// Если передан пользователь, устанавливаем логин
-	if(!url.user.empty())
+	if(!url.user().username.empty())
 		// Устанавливаем логин пользователя
-		client.user(url.user);
+		client.user(url.user().username);
 	// Если передан пароль, устанавливаем пароль
-	if(!url.pass.empty())
+	if(!url.user().password.empty())
 		// Устанавливаем пароль пользователя
-		client.pass(url.pass);
+		client.pass(url.user().password);
 	// Если задан прокси-сервер, настраиваем его
-	if(!this->_proxy.empty()){
+	if(::__awh_uri_ready__(this->_proxy)){
 		// Создаём параметры прокси-сервера
 		web_t::proxy_t settings;
 		// Устанавливаем адрес прокси-сервера
-		settings.host = this->_proxy.host;
+		settings.host = this->_proxy.host();
 		// Устанавливаем порт прокси-сервера
-		settings.port = this->_proxy.port;
+		settings.port = this->_proxy.port();
 		// Устанавливаем логин прокси-сервера
-		settings.user = this->_proxy.user;
+		settings.user = this->_proxy.user().username;
 		// Устанавливаем пароль прокси-сервера
-		settings.pass = this->_proxy.pass;
+		settings.pass = this->_proxy.user().password;
 		// Устанавливаем транспорт целевого соединения
 		settings.target.socket = this->_proxyTargetType;
 		// Устанавливаем транспорт обмена с прокси-сервером
@@ -403,11 +416,11 @@ bool awh::client::Awh::setup(web_t & client, const url_t & url) noexcept {
 		// Устанавливаем версию HTTP обмена с прокси-сервером
 		settings.version = proto::http::version_t::HTTP1_1;
 		// Устанавливаем схему авторизации на прокси-сервере
-		settings.scheme = (!this->_proxy.user.empty() ? proto::http::auth_t::type_t::BASIC : proto::http::auth_t::type_t::NONE);
+		settings.scheme = (!this->_proxy.user().username.empty() ? proto::http::auth_t::type_t::BASIC : proto::http::auth_t::type_t::NONE);
 		// Устанавливаем контекст TLS для защищённого прокси-сервера
-		settings.ctl = (((this->_proxy.scheme == "https") && (this->_ctl > 0)) ? this->_ctl : 0);
+		settings.ctl = (((this->_proxy.scheme() == "https") && (this->_ctl > 0)) ? this->_ctl : 0);
 		// Определяем тип прокси-клиента по схеме адреса
-		settings.type = (((this->_proxy.scheme == "socks5") || (this->_proxy.scheme == "socks5h")) ? web_t::proxy_t::type_t::SOCKS5 : web_t::proxy_t::type_t::HTTP);
+		settings.type = (((this->_proxy.scheme() == "socks5") || (this->_proxy.scheme() == "socks5h")) ? web_t::proxy_t::type_t::SOCKS5 : web_t::proxy_t::type_t::HTTP);
 		// Устанавливаем параметры прокси-сервера
 		client.proxy(settings);
 	}
@@ -422,7 +435,7 @@ bool awh::client::Awh::setup(web_t & client, const url_t & url) noexcept {
  * @return       результат настройки
  *
  */
-bool awh::client::Awh::setup(websocket_t & client, const url_t & url) noexcept {
+bool awh::client::Awh::setup(websocket_t & client, const uri_t & url) noexcept {
 	// Тип сокета транспорта
 	event::type_t type = this->_type;
 	// Протокол транспорта
@@ -467,9 +480,9 @@ bool awh::client::Awh::setup(websocket_t & client, const url_t & url) noexcept {
 		// Устанавливаем список предлагаемых подпротоколов
 		client.subprotocols(this->_subprotocols);
 	// Устанавливаем путь запроса переключения протокола
-	client.path(url.target());
+	client.path(url.print(uri_t::item_t::REQUEST));
 	// Устанавливаем адрес назначения
-	if(!client.setTarget(url.host) || !client.setTargetPort(url.port))
+	if(!client.setTarget(url.host()) || !client.setTargetPort(url.port()))
 		// Возвращаем отказ настройки
 		return false;
 	// Устанавливаем схему авторизации из настроек либо BASIC при наличии userinfo
@@ -477,29 +490,29 @@ bool awh::client::Awh::setup(websocket_t & client, const url_t & url) noexcept {
 		// Устанавливаем заданную схему авторизации
 		client.scheme(this->_scheme, this->_hash);
 	// Если схема не задана, но передан пользователь
-	else if(!url.user.empty())
+	else if(!url.user().username.empty())
 		// Устанавливаем базовую авторизацию
 		client.scheme(proto::http::auth_t::type_t::BASIC);
 	// Если передан пользователь, устанавливаем логин
-	if(!url.user.empty())
+	if(!url.user().username.empty())
 		// Устанавливаем логин пользователя
-		client.user(url.user);
+		client.user(url.user().username);
 	// Если передан пароль, устанавливаем пароль
-	if(!url.pass.empty())
+	if(!url.user().password.empty())
 		// Устанавливаем пароль пользователя
-		client.pass(url.pass);
+		client.pass(url.user().password);
 	// Если задан прокси-сервер, настраиваем его
-	if(!this->_proxy.empty()){
+	if(::__awh_uri_ready__(this->_proxy)){
 		// Создаём параметры прокси-сервера
 		websocket_t::proxy_t settings;
 		// Устанавливаем адрес прокси-сервера
-		settings.host = this->_proxy.host;
+		settings.host = this->_proxy.host();
 		// Устанавливаем порт прокси-сервера
-		settings.port = this->_proxy.port;
+		settings.port = this->_proxy.port();
 		// Устанавливаем логин прокси-сервера
-		settings.user = this->_proxy.user;
+		settings.user = this->_proxy.user().username;
 		// Устанавливаем пароль прокси-сервера
-		settings.pass = this->_proxy.pass;
+		settings.pass = this->_proxy.user().password;
 		// Устанавливаем транспорт целевого соединения
 		settings.target.socket = this->_proxyTargetType;
 		// Устанавливаем транспорт обмена с прокси-сервером
@@ -513,11 +526,11 @@ bool awh::client::Awh::setup(websocket_t & client, const url_t & url) noexcept {
 		// Устанавливаем версию HTTP обмена с прокси-сервером
 		settings.version = proto::http::version_t::HTTP1_1;
 		// Устанавливаем схему авторизации на прокси-сервере
-		settings.scheme = (!this->_proxy.user.empty() ? proto::http::auth_t::type_t::BASIC : proto::http::auth_t::type_t::NONE);
+		settings.scheme = (!this->_proxy.user().username.empty() ? proto::http::auth_t::type_t::BASIC : proto::http::auth_t::type_t::NONE);
 		// Устанавливаем контекст TLS для защищённого прокси-сервера
-		settings.ctl = (((this->_proxy.scheme == "https") && (this->_ctl > 0)) ? this->_ctl : 0);
+		settings.ctl = (((this->_proxy.scheme() == "https") && (this->_ctl > 0)) ? this->_ctl : 0);
 		// Определяем тип прокси-клиента по схеме адреса
-		settings.type = (((this->_proxy.scheme == "socks5") || (this->_proxy.scheme == "socks5h")) ? websocket_t::proxy_t::type_t::SOCKS5 : websocket_t::proxy_t::type_t::HTTP);
+		settings.type = (((this->_proxy.scheme() == "socks5") || (this->_proxy.scheme() == "socks5h")) ? websocket_t::proxy_t::type_t::SOCKS5 : websocket_t::proxy_t::type_t::HTTP);
 		// Устанавливаем параметры прокси-сервера
 		client.proxy(settings);
 	}
@@ -532,13 +545,15 @@ bool awh::client::Awh::setup(websocket_t & client, const url_t & url) noexcept {
  * @return        подготовленные заголовки
  *
  */
-awh::proto::http::headers_t awh::client::Awh::headers(const proto::http::headers_t & headers, const url_t & url) const noexcept {
+awh::proto::http::headers_t awh::client::Awh::headers(const proto::http::headers_t & headers, const uri_t & url) const noexcept {
 	// Копируем исходные заголовки
 	proto::http::headers_t result(headers);
+	// Параметры авторити адреса для заголовка Host
+	const string authority = url.print(uri_t::item_t::HOST, uri_t::format_t::SMART);
 	// Если заголовок Host не задан, добавляем его из адреса
-	if(!result.has("Host") && !url.authority().empty())
+	if(!result.has("Host") && !authority.empty())
 		// Устанавливаем заголовок Host
-		result.emplace("Host", url.authority(), proto::http::headers_t::mode_t::REPLACE);
+		result.emplace("Host", authority, proto::http::headers_t::mode_t::REPLACE);
 	// Добавляем стандартные заголовки запроса
 	static_cast <void> (result.addDefaultHeaders());
 	// Возвращаем подготовленные заголовки
@@ -606,9 +621,9 @@ void awh::client::Awh::start() noexcept {
  * @return    результат подготовки
  *
  */
-bool awh::client::Awh::open(const url_t & url) noexcept {
+bool awh::client::Awh::open(const uri_t & url) noexcept {
 	// Если адрес не разобран, подготовка невозможна
-	if(url.empty())
+	if(!::__awh_uri_ready__(url))
 		// Возвращаем отказ
 		return false;
 	// Выбираем прикладной протокол по адресу и режиму
@@ -618,7 +633,7 @@ bool awh::client::Awh::open(const url_t & url) noexcept {
 		// Возвращаем отказ
 		return false;
 	// Проверяем необходимость контекста безопасности TLS
-	const bool secure = ((url.scheme == "https") || (url.scheme == "wss") || (this->_version == proto::http::version_t::HTTP3));
+	const bool secure = ((url.scheme() == "https") || (url.scheme() == "wss") || (this->_version == proto::http::version_t::HTTP3));
 	// Защищённое соединение невозможно без контекста безопасности TLS
 	if(secure && (this->_ctl == 0))
 		// Возвращаем отказ
@@ -685,7 +700,7 @@ bool awh::client::Awh::open(const url_t & url) noexcept {
 		 */
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL, error.what());
+			log::debug("%s", __PRETTY_FUNCTION__, {url.print()}, log::flag_t::CRITICAL, error.what());
 		/**
 		 * Если режим отладки не включён
 		 */
@@ -769,7 +784,7 @@ void awh::client::Awh::redirects(const uint8_t limit) noexcept {
  * @param proxy адрес прокси-сервера
  *
  */
-void awh::client::Awh::proxy(const url_t & proxy) noexcept {
+void awh::client::Awh::proxy(const uri_t & proxy) noexcept {
 	// Запоминаем адрес прокси-сервера
 	this->_proxy = proxy;
 }
@@ -934,19 +949,19 @@ bool awh::client::Awh::sendData(const uint64_t rid, const void * buffer, const s
  * @return          идентификатор запроса (ноль при отказе)
  *
  */
-uint64_t awh::client::Awh::sendHeaders(const proto::http::method_t method, const url_t & url, const proto::http::headers_t & headers, const bool endStream) noexcept {
+uint64_t awh::client::Awh::sendHeaders(const proto::http::method_t method, const uri_t & url, const proto::http::headers_t & headers, const bool endStream) noexcept {
 	// Если HTTP-клиент не подготовлен, отправка невозможна
 	if(this->_web == nullptr)
 		// Возвращаем отказ
 		return 0;
 	// Если адрес запроса относится к другому происхождению, отказываем
-	if(url.empty() || (url.origin() != this->_url.origin()))
+	if(!::__awh_uri_ready__(url) || !url.sameOrigin(this->_url))
 		// Возвращаем отказ
 		return 0;
 	// Формируем подготовленные заголовки запроса
 	const proto::http::headers_t prepared = this->headers(headers, url);
 	// Отправляем заголовки запроса через HTTP-клиент
-	return this->_web->sendHeaders(method, url.target(), prepared, endStream);
+	return this->_web->sendHeaders(method, url.print(uri_t::item_t::REQUEST), prepared, endStream);
 }
 /**
  * @brief Метод асинхронной отправки HTTP-запроса
@@ -959,19 +974,19 @@ uint64_t awh::client::Awh::sendHeaders(const proto::http::method_t method, const
  * @return        идентификатор запроса (ноль при отказе)
  *
  */
-uint64_t awh::client::Awh::send(const proto::http::method_t method, const url_t & url, const proto::http::headers_t & headers, const void * buffer, const size_t size) noexcept {
+uint64_t awh::client::Awh::send(const proto::http::method_t method, const uri_t & url, const proto::http::headers_t & headers, const void * buffer, const size_t size) noexcept {
 	// Если HTTP-клиент не подготовлен, отправка невозможна
 	if(this->_web == nullptr)
 		// Возвращаем отказ
 		return 0;
 	// Если адрес запроса относится к другому происхождению, отказываем
-	if(url.empty() || (url.origin() != this->_url.origin()))
+	if(!::__awh_uri_ready__(url) || !url.sameOrigin(this->_url))
 		// Возвращаем отказ
 		return 0;
 	// Формируем подготовленные заголовки запроса
 	const proto::http::headers_t prepared = this->headers(headers, url);
 	// Отправляем запрос через HTTP-клиент
-	return this->_web->send(method, url.target(), prepared, buffer, size);
+	return this->_web->send(method, url.print(uri_t::item_t::REQUEST), prepared, buffer, size);
 }
 /**
  * @brief Метод выполнения синхронного GET-запроса
@@ -981,7 +996,7 @@ uint64_t awh::client::Awh::send(const proto::http::method_t method, const url_t 
  * @return        результат запроса
  *
  */
-awh::client::Awh::response_t awh::client::Awh::get(const url_t & url, const proto::http::headers_t & headers) noexcept {
+awh::client::Awh::response_t awh::client::Awh::get(const uri_t & url, const proto::http::headers_t & headers) noexcept {
 	// Отправляем GET-запрос по заданному адресу
 	return this->request(proto::http::method_t::GET, url, headers);
 }
@@ -993,7 +1008,7 @@ awh::client::Awh::response_t awh::client::Awh::get(const url_t & url, const prot
  * @return        результат запроса
  *
  */
-awh::client::Awh::response_t awh::client::Awh::del(const url_t & url, const proto::http::headers_t & headers) noexcept {
+awh::client::Awh::response_t awh::client::Awh::del(const uri_t & url, const proto::http::headers_t & headers) noexcept {
 	// Отправляем DELETE-запрос по заданному адресу
 	return this->request(proto::http::method_t::DELETE, url, headers);
 }
@@ -1005,7 +1020,7 @@ awh::client::Awh::response_t awh::client::Awh::del(const url_t & url, const prot
  * @return        результат запроса
  *
  */
-awh::client::Awh::response_t awh::client::Awh::head(const url_t & url, const proto::http::headers_t & headers) noexcept {
+awh::client::Awh::response_t awh::client::Awh::head(const uri_t & url, const proto::http::headers_t & headers) noexcept {
 	// Отправляем HEAD-запрос по заданному адресу
 	return this->request(proto::http::method_t::HEAD, url, headers);
 }
@@ -1017,7 +1032,7 @@ awh::client::Awh::response_t awh::client::Awh::head(const url_t & url, const pro
  * @return        результат запроса
  *
  */
-awh::client::Awh::response_t awh::client::Awh::options(const url_t & url, const proto::http::headers_t & headers) noexcept {
+awh::client::Awh::response_t awh::client::Awh::options(const uri_t & url, const proto::http::headers_t & headers) noexcept {
 	// Отправляем OPTIONS-запрос по заданному адресу
 	return this->request(proto::http::method_t::OPTIONS, url, headers);
 }
@@ -1031,7 +1046,7 @@ awh::client::Awh::response_t awh::client::Awh::options(const url_t & url, const 
  * @return        результат запроса
  *
  */
-awh::client::Awh::response_t awh::client::Awh::put(const url_t & url, const void * buffer, const size_t size, const proto::http::headers_t & headers) noexcept {
+awh::client::Awh::response_t awh::client::Awh::put(const uri_t & url, const void * buffer, const size_t size, const proto::http::headers_t & headers) noexcept {
 	// Отправляем PUT-запрос по заданному адресу
 	return this->request(proto::http::method_t::PUT, url, headers, buffer, size);
 }
@@ -1045,7 +1060,7 @@ awh::client::Awh::response_t awh::client::Awh::put(const url_t & url, const void
  * @return        результат запроса
  *
  */
-awh::client::Awh::response_t awh::client::Awh::post(const url_t & url, const void * buffer, const size_t size, const proto::http::headers_t & headers) noexcept {
+awh::client::Awh::response_t awh::client::Awh::post(const uri_t & url, const void * buffer, const size_t size, const proto::http::headers_t & headers) noexcept {
 	// Отправляем POST-запрос по заданному адресу
 	return this->request(proto::http::method_t::POST, url, headers, buffer, size);
 }
@@ -1059,7 +1074,7 @@ awh::client::Awh::response_t awh::client::Awh::post(const url_t & url, const voi
  * @return        результат запроса
  *
  */
-awh::client::Awh::response_t awh::client::Awh::patch(const url_t & url, const void * buffer, const size_t size, const proto::http::headers_t & headers) noexcept {
+awh::client::Awh::response_t awh::client::Awh::patch(const uri_t & url, const void * buffer, const size_t size, const proto::http::headers_t & headers) noexcept {
 	// Отправляем PATCH-запрос по заданному адресу
 	return this->request(proto::http::method_t::PATCH, url, headers, buffer, size);
 }
@@ -1074,11 +1089,11 @@ awh::client::Awh::response_t awh::client::Awh::patch(const url_t & url, const vo
  * @return        результат запроса
  *
  */
-awh::client::Awh::response_t awh::client::Awh::request(const proto::http::method_t method, const url_t & url, const proto::http::headers_t & headers, const void * buffer, const size_t size) noexcept {
+awh::client::Awh::response_t awh::client::Awh::request(const proto::http::method_t method, const uri_t & url, const proto::http::headers_t & headers, const void * buffer, const size_t size) noexcept {
 	// Результат запроса
 	response_t response;
 	// Проверяем, что адрес является HTTP-адресом
-	if(url.empty() || ((url.scheme != "http") && (url.scheme != "https"))){
+	if(!::__awh_uri_ready__(url) || ((url.scheme() != "http") && (url.scheme() != "https"))){
 		// Устанавливаем код ошибки
 		response.error = 1;
 		// Возвращаем результат с ошибкой
@@ -1144,16 +1159,11 @@ awh::client::Awh::response_t awh::client::Awh::request(const proto::http::method
 				// Сохраняем итоговый адрес запроса после перенаправлений
 				if((state->handle != nullptr) && (state->rid > 0)){
 					// Получаем итоговый адрес запроса
-					const uri_t uri = state->handle->requestURI(state->rid);
-					// Если адрес получен, сохраняем его в результате
-					if(!uri.empty()){
-						// Строка итогового адреса запроса
-						const string text = uri.print(uri_t::item_t::URI);
-						// Разбираем итоговый адрес запроса
-						if(!text.empty())
-							// Запоминаем итоговый адрес запроса
-							state->url = url_t::parse(text);
-					}
+					uri_t uri = state->handle->requestURI(state->rid);
+					// Если адрес пригоден, запоминаем его в результате
+					if(::__awh_uri_ready__(uri))
+						// Запоминаем итоговый адрес запроса
+						state->url = ::move(uri);
 				}
 				// Отмечаем завершение обмена
 				state->done = true;
@@ -1301,7 +1311,7 @@ awh::client::Awh::response_t awh::client::Awh::request(const proto::http::method
 		// Синхронный обмен в уже работающем цикле событий
 		if(unit::active()){
 			// Создаём состояние синхронного обмена
-			auto state = make_shared <Sync> (method, url.target(), requestHeaders, body, nullptr);
+			auto state = make_shared <Sync> (method, url.print(uri_t::item_t::REQUEST), requestHeaders, body, nullptr);
 			// Запоминаем исходный адрес запроса
 			state->url = url;
 			// Ставим подготовку и запуск обмена в очередь активного цикла
@@ -1359,7 +1369,12 @@ awh::client::Awh::response_t awh::client::Awh::request(const proto::http::method
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						log::debug("%s", __PRETTY_FUNCTION__, {static_cast <uint16_t> (state->method), state->requestHeaders.size(), state->requestBody.data(), state->requestBody.size()}, log::flag_t::CRITICAL, error.what());
+						log::debug("%s", __PRETTY_FUNCTION__, {
+							static_cast <uint16_t> (state->method),
+							state->requestHeaders.size(),
+							state->requestBody.data(),
+							state->requestBody.size()
+						}, log::flag_t::CRITICAL, error.what());
 					/**
 					 * Если режим отладки не включён
 					 */
@@ -1384,7 +1399,7 @@ awh::client::Awh::response_t awh::client::Awh::request(const proto::http::method
 				// Блокируем состояние обмена
 				wait_guard_t lock(state->mtx);
 				// Момент истечения таймаута ожидания
-				const auto deadline = (chrono::steady_clock::now() + chrono::milliseconds(this->_timeout));
+				const uint64_t deadline = (fmk::milliseconds() + this->_timeout);
 				/**
 				 * Ожидаем завершения обмена
 				 */
@@ -1401,7 +1416,7 @@ awh::client::Awh::response_t awh::client::Awh::request(const proto::http::method
 						break;
 					}
 					// Если таймаут истёк, завершаем ожидание ошибкой
-					if((this->_timeout > 0) && (chrono::steady_clock::now() >= deadline)){
+					if((this->_timeout > 0) && (fmk::milliseconds() >= deadline)){
 						// Устанавливаем код таймаута
 						state->error = 3;
 						// Запоминаем истечение таймаута
@@ -1485,7 +1500,7 @@ awh::client::Awh::response_t awh::client::Awh::request(const proto::http::method
 			return response;
 		}
 		// Создаём состояние синхронного обмена
-		auto state = make_shared <Sync> (method, url.target(), requestHeaders, body, client.get());
+		auto state = make_shared <Sync> (method, url.print(uri_t::item_t::REQUEST), requestHeaders, body, client.get());
 		// Запоминаем исходный адрес запроса
 		state->url = url;
 		// Подписываем локальный клиент на отклики обмена
@@ -1505,7 +1520,7 @@ awh::client::Awh::response_t awh::client::Awh::request(const proto::http::method
 			// Блокируем состояние обмена
 			wait_guard_t lock(state->mtx);
 			// Момент истечения таймаута ожидания
-			const auto deadline = (chrono::steady_clock::now() + chrono::milliseconds(this->_timeout));
+			const uint64_t deadline = (fmk::milliseconds() + this->_timeout);
 			/**
 			 * Ожидаем завершения обмена
 			 */
@@ -1520,15 +1535,15 @@ awh::client::Awh::response_t awh::client::Awh::request(const proto::http::method
 					break;
 				}
 				// Если таймаут истёк, завершаем ожидание ошибкой
-				if((this->_timeout > 0) && (chrono::steady_clock::now() >= deadline)){
+				if((this->_timeout > 0) && (fmk::milliseconds() >= deadline)){
 					// Устанавливаем код таймаута
 					state->error = 3;
-					// Помечаем обмен отменённым
-					state->cancelled = true;
-					// Отмечаем завершение ожидания
-					state->done = true;
 					// Запоминаем истечение таймаута
 					timedOut = true;
+					// Отмечаем завершение ожидания
+					state->done = true;
+					// Помечаем обмен отменённым
+					state->cancelled = true;
 					// Прерываем ожидание
 					break;
 				}

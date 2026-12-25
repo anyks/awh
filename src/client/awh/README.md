@@ -1,16 +1,17 @@
 # Единый клиент AWH
 
 `awh::client::Awh` (`awh_t`) — одна точка входа для HTTP- и WebSocket-клиента.
-Протокол выбирается по `url_t` и режиму:
+Протокол выбирается по `uri_t` и режиму:
 
 | схема URL | `mode_t::AUTO` | явный режим |
 |---|---|---|
 | `http`, `https` | HTTP | `mode_t::HTTP` |
 | `ws`, `wss` | WebSocket | `mode_t::WEBSOCKET` |
 
-`url_t` хранит схему, userinfo, хост, порт (нормализованный по схеме), путь,
-параметры и якорь. Тот же тип принимает `proxy(...)`: схемы `http`/`https`
-создают HTTP-прокси, `socks5` — SOCKS5, логин и пароль берутся из userinfo.
+Адрес задаётся через `uri_t`: его можно заполнить `parse(...)` или присваиванием
+строки, порт нормализуется по схеме, а `print(...)` отдаёт готовые части адреса.
+Тот же тип принимает `proxy(...)`: схемы `http`/`https` создают HTTP-прокси,
+`socks5` — SOCKS5, логин и пароль берутся из userinfo.
 
 ## Асинхронный HTTP и WebSocket
 
@@ -21,7 +22,9 @@ client.on <void (const uint64_t)> ("open", ...);
 client.on <void (const uint64_t, const uint16_t, const string &)> ("response", ...);
 client.on <void (const uint64_t, const uint8_t *, const size_t, const bool)> ("body", ...);
 client.on <void (const uint64_t)> ("complete", ...);
-client.open(url_t::parse("https://example.com/api")); // для TLS нужен ctl
+uri_t url;
+url = "https://example.com/api";
+client.open(url); // для TLS нужен ctl
 client.start();                                        // запускает цикл событий
 ```
 
@@ -42,7 +45,9 @@ WebSocket используются `sendMessage(...)`, `ping(...)`, `close(...)`
 ```cpp
 client::awh_t client;
 client.timeout(5000); // миллисекунды; 0 отключает таймаут
-const auto response = client.get(url_t::parse("https://example.com/api"));
+uri_t url;
+url = "https://example.com/api";
+const auto response = client.get(url);
 if(response.ok())
     use(response.body, response.headers, response.url);
 ```
