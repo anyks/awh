@@ -43,7 +43,7 @@ HTTP-отклики остаются прежними: `request`, `headers`, `bo
   проверку, чужой источник получает `403`.
 - `maxMessage(size)` — предельный размер сообщения; при превышении сервер
   закрывает сессию кодом `1009`.
-- `permessageDeflate(true)` — согласование сжатия по `Sec-WebSocket-Extensions`.
+- `permessageDeflate(true)` — согласование сжатия по `Sec-WebSocket-Extensions`; `permessageDeflate(compressor::event_t::ENCODE/DECODE, enabled)` включает направления сжатия отдельно.
 - `direct(true)` — прямой WebSocket поверх SCTP без HTTP-рукопожатия.
 
 Некорректное рукопожатие WebSocket перехватывается единым сервером и получает
@@ -58,5 +58,5 @@ HTTP-ответ `400`/`403` вместо передачи обычному HTTP-
   переданным в конструктор контекстом TLS и параметрами `params(...)`. Для SCTP
   используются унаследованные методы инициализации транспорта.
 - Сжатие WebSocket включается `permessageDeflate(true)` и согласуется с клиентом
-  по `Sec-WebSocket-Extensions`; авторизация выполняется HTTP-фронтом до
+  по `Sec-WebSocket-Extensions`; направления (`ENCODE`/`DECODE`) настраиваются отдельно; авторизация выполняется HTTP-фронтом до
   переключения протокола.

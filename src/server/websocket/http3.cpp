@@ -252,10 +252,12 @@ void awh::server::Websocket::Http3::upgrade(const uint64_t sid, peer_t & peer) n
 			peer.upgraded = true;
 			// Будим очередь потока без ожидания освобождения очереди
 			this->writable(sid, 0);
-			// Включаем сжатие исходящих сообщений при согласованном расширении
-			peer.ctx.compressed = answer.permessageDeflate;
 			// Помечаем контекст сессии согласованным расширением
 			peer.ctx.negotiated = answer.permessageDeflate;
+			// Включаем кодирование при согласованном расширении и разрешённом направлении
+			peer.ctx.encode.enabled = (answer.permessageDeflate && this->_server._encode.enabled);
+			// Включаем декодирование при согласованном расширении и разрешённом направлении
+			peer.ctx.decode.enabled = (answer.permessageDeflate && this->_server._decode.enabled);
 		// Если запрос рукопожатия некорректный
 		} else {
 			// Код состояния ответа отказа

@@ -13,7 +13,7 @@
  * @site https://anyks.com
  *
  * @brief Реализация единого клиентского фасада AWH — выбор протокола по URL,
- *        настройка HTTP- и WebSocket-клиентов, синхронный HTTP-обмен
+ *        настройка HTTP- и Websocket-клиентов, синхронный HTTP-обмен
  *
  * @copyright Copyright © 2026
  *
@@ -176,6 +176,12 @@ struct awh::client::Awh::Sync {
 };
 
 /**
+ * @brief Конструктор
+ *
+ */
+awh::client::Awh::Permessage::Permessage() noexcept : encode(false), decode(false) {}
+
+/**
  * @brief Метод проверки успешного ответа
  *
  * @return результат проверки
@@ -202,53 +208,53 @@ void awh::client::Awh::subscribe(web_t & client) noexcept {
 	// Передаём отклик открытия соединения
 	client.on <void (const uint64_t)> ("open", [this](const uint64_t id) noexcept {
 		// Выводим событие открытия соединения
-		this->call <void (const uint64_t)> ("open", id);
+		this->_callback.call <void (const uint64_t)> ("open", id);
 	}, _1);
 	// Передаём отклик ошибки
 	client.on <void (const uint16_t)> ("error", [this](const uint16_t code) noexcept {
 		// Выводим событие ошибки
-		this->call <void (const uint16_t)> ("error", code);
+		this->_callback.call <void (const uint16_t)> ("error", code);
 	}, _1);
 	// Передаём отклик завершения ответа
 	client.on <void (const uint64_t)> ("complete", [this](const uint64_t rid) noexcept {
 		// Выводим событие завершения ответа
-		this->call <void (const uint64_t)> ("complete", rid);
+		this->_callback.call <void (const uint64_t)> ("complete", rid);
 	}, _1);
 	// Передаём отклик готовности отправки
 	client.on <void (const uint64_t)> ("writable", [this](const uint64_t rid) noexcept {
 		// Выводим событие готовности отправки
-		this->call <void (const uint64_t)> ("writable", rid);
+		this->_callback.call <void (const uint64_t)> ("writable", rid);
 	}, _1);
 	// Передаём отклик заголовков ответа
 	client.on <void (const uint64_t, const proto::http::headers_t &)> ("headers", [this](const uint64_t rid, const proto::http::headers_t & headers) noexcept {
 		// Выводим событие заголовков ответа
-		this->call <void (const uint64_t, const proto::http::headers_t &)> ("headers", rid, headers);
+		this->_callback.call <void (const uint64_t, const proto::http::headers_t &)> ("headers", rid, headers);
 	}, _1, _2);
 	// Передаём отклик трейлеров ответа
 	client.on <void (const uint64_t, const proto::http::headers_t &)> ("trailers", [this](const uint64_t rid, const proto::http::headers_t & trailers) noexcept {
 		// Выводим событие трейлеров ответа
-		this->call <void (const uint64_t, const proto::http::headers_t &)> ("trailers", rid, trailers);
+		this->_callback.call <void (const uint64_t, const proto::http::headers_t &)> ("trailers", rid, trailers);
 	}, _1, _2);
 	// Передаём отклик строки ответа
 	client.on <void (const uint64_t, const uint16_t, const string &)> ("response", [this](const uint64_t rid, const uint16_t code, const string & message) noexcept {
 		// Выводим событие строки ответа
-		this->call <void (const uint64_t, const uint16_t, const string &)> ("response", rid, code, message);
+		this->_callback.call <void (const uint64_t, const uint16_t, const string &)> ("response", rid, code, message);
 	}, _1, _2, _3);
 	// Передаём отклик перенаправления
 	client.on <void (const uint64_t, const uint32_t, const string &)> ("redirect", [this](const uint64_t rid, const uint32_t code, const string & location) noexcept {
 		// Выводим событие перенаправления
-		this->call <void (const uint64_t, const uint32_t, const string &)> ("redirect", rid, code, location);
+		this->_callback.call <void (const uint64_t, const uint32_t, const string &)> ("redirect", rid, code, location);
 	}, _1, _2, _3);
 	// Передаём отклик тела ответа
 	client.on <void (const uint64_t, const uint8_t *, const size_t, const bool)> ("body", [this](const uint64_t rid, const uint8_t * data, const size_t size, const bool end) noexcept {
 		// Выводим событие тела ответа
-		this->call <void (const uint64_t, const uint8_t *, const size_t, const bool)> ("body", rid, data, size, end);
+		this->_callback.call <void (const uint64_t, const uint8_t *, const size_t, const bool)> ("body", rid, data, size, end);
 	}, _1, _2, _3, _4);
 }
 /**
- * @brief Метод передачи общих откликов WebSocket-клиенту
+ * @brief Метод передачи общих откликов Websocket-клиенту
  *
- * @param client объект WebSocket-клиента
+ * @param client объект Websocket-клиента
  *
  */
 void awh::client::Awh::subscribe(websocket_t & client) noexcept {
@@ -257,12 +263,12 @@ void awh::client::Awh::subscribe(websocket_t & client) noexcept {
 		// Запоминаем идентификатор открытой сессии
 		this->_wid = sid;
 		// Выводим событие открытия сессии
-		this->call <void (const uint64_t)> ("open", sid);
+		this->_callback.call <void (const uint64_t)> ("open", sid);
 	}, _1);
 	// Передаём отклик ошибки
 	client.on <void (const uint16_t)> ("error", [this](const uint16_t code) noexcept {
 		// Выводим событие ошибки
-		this->call <void (const uint16_t)> ("error", code);
+		this->_callback.call <void (const uint16_t)> ("error", code);
 	}, _1);
 	// Передаём отклик закрытия сессии
 	client.on <void (const uint64_t, const uint16_t)> ("close", [this](const uint64_t sid, const uint16_t code) noexcept {
@@ -271,22 +277,22 @@ void awh::client::Awh::subscribe(websocket_t & client) noexcept {
 			// Сбрасываем активную сессию
 			this->_wid = 0;
 		// Выводим событие закрытия сессии
-		this->call <void (const uint64_t, const uint16_t)> ("close", sid, code);
+		this->_callback.call <void (const uint64_t, const uint16_t)> ("close", sid, code);
 	}, _1, _2);
 	// Передаём отклик проверки доступности
 	client.on <void (const uint64_t, const uint8_t *, const size_t)> ("ping", [this](const uint64_t sid, const uint8_t * data, const size_t size) noexcept {
 		// Выводим событие проверки доступности
-		this->call <void (const uint64_t, const uint8_t *, const size_t)> ("ping", sid, data, size);
+		this->_callback.call <void (const uint64_t, const uint8_t *, const size_t)> ("ping", sid, data, size);
 	}, _1, _2, _3);
 	// Передаём отклик ответа на проверку доступности
 	client.on <void (const uint64_t, const uint8_t *, const size_t)> ("pong", [this](const uint64_t sid, const uint8_t * data, const size_t size) noexcept {
 		// Выводим событие ответа на проверку доступности
-		this->call <void (const uint64_t, const uint8_t *, const size_t)> ("pong", sid, data, size);
+		this->_callback.call <void (const uint64_t, const uint8_t *, const size_t)> ("pong", sid, data, size);
 	}, _1, _2, _3);
 	// Передаём отклик сообщения
 	client.on <void (const uint64_t, const uint8_t *, const size_t, const bool)> ("message", [this](const uint64_t sid, const uint8_t * data, const size_t size, const bool text) noexcept {
 		// Выводим событие сообщения
-		this->call <void (const uint64_t, const uint8_t *, const size_t, const bool)> ("message", sid, data, size, text);
+		this->_callback.call <void (const uint64_t, const uint8_t *, const size_t, const bool)> ("message", sid, data, size, text);
 	}, _1, _2, _3, _4);
 }
 /**
@@ -299,7 +305,7 @@ void awh::client::Awh::subscribe(websocket_t & client) noexcept {
 awh::client::Awh::mode_t awh::client::Awh::select(const uri_t & url) const noexcept {
 	// Признак HTTP-схемы адреса
 	const bool http = ((url.scheme() == "http") || (url.scheme() == "https"));
-	// Признак WebSocket-схемы адреса
+	// Признак Websocket-схемы адреса
 	const bool websocket = ((url.scheme() == "ws") || (url.scheme() == "wss"));
 	// Если схема не относится к поддерживаемым, отказываем
 	if(!http && !websocket)
@@ -428,9 +434,9 @@ bool awh::client::Awh::setup(web_t & client, const uri_t & url) noexcept {
 	return true;
 }
 /**
- * @brief Метод настройки WebSocket-клиента по адресу
+ * @brief Метод настройки Websocket-клиента по адресу
  *
- * @param client объект WebSocket-клиента
+ * @param client объект Websocket-клиента
  * @param url    адрес назначения
  * @return       результат настройки
  *
@@ -470,7 +476,15 @@ bool awh::client::Awh::setup(websocket_t & client, const uri_t & url) noexcept {
 	// Устанавливаем версию протокола HTTP
 	client.version(this->_version);
 	// Включаем поддержку permessage-deflate при необходимости
-	client.permessageDeflate(this->_permessage);
+	client.permessageDeflate((this->_permessage.encode || this->_permessage.decode));
+	// Запрещаем кодирование, если направление не включено
+	if(!this->_permessage.encode)
+		// Отключаем сжатие исходящих сообщений
+		client.permessageDeflate(compressor::event_t::ENCODE, false);
+	// Запрещаем декодирование, если направление не включено
+	if(!this->_permessage.decode)
+		// Отключаем приём сжатых сообщений
+		client.permessageDeflate(compressor::event_t::DECODE, false);
 	// Если задан источник запроса, передаём его клиенту
 	if(!this->_origin.empty())
 		// Устанавливаем заголовок Origin запроса
@@ -595,9 +609,9 @@ void awh::client::Awh::stop() noexcept {
 	if(this->_web != nullptr)
 		// Останавливаем HTTP-клиент
 		this->_web->stop();
-	// Если подготовлен WebSocket-клиент, останавливаем его
+	// Если подготовлен Websocket-клиент, останавливаем его
 	else if(this->_websocket != nullptr)
-		// Останавливаем WebSocket-клиент
+		// Останавливаем Websocket-клиент
 		this->_websocket->stop();
 }
 /**
@@ -609,9 +623,9 @@ void awh::client::Awh::start() noexcept {
 	if(this->_web != nullptr)
 		// Запускаем HTTP-клиент
 		this->_web->start();
-	// Если подготовлен WebSocket-клиент, запускаем его
+	// Если подготовлен Websocket-клиент, запускаем его
 	else if(this->_websocket != nullptr)
-		// Запускаем WebSocket-клиент
+		// Запускаем Websocket-клиент
 		this->_websocket->start();
 }
 /**
@@ -640,7 +654,7 @@ bool awh::client::Awh::open(const uri_t & url) noexcept {
 		return false;
 	// Освобождаем прежний HTTP-клиент
 	this->_web.reset();
-	// Освобождаем прежний WebSocket-клиент
+	// Освобождаем прежний Websocket-клиент
 	this->_websocket.reset();
 	// Запоминаем адрес активного назначения
 	this->_url = url;
@@ -669,23 +683,23 @@ bool awh::client::Awh::open(const uri_t & url) noexcept {
 				// Возвращаем отказ
 				return false;
 			}
-		// Если выбран WebSocket
+		// Если выбран Websocket
 		} else {
-			// Создаём WebSocket-клиент с учётом контекста безопасности и DNS-резолвера
+			// Создаём Websocket-клиент с учётом контекста безопасности и DNS-резолвера
 			if(this->_ctl > 0){
 				// Если передан DNS-резолвер, создаём клиент с ним
 				if(this->_dns != nullptr)
-					// Создаём WebSocket-клиент с контекстом и резолвером
+					// Создаём Websocket-клиент с контекстом и резолвером
 					this->_websocket = make_unique <websocket_t> (this->_ctl, this->_dns);
 				// Иначе создаём клиент только с контекстом
 				else this->_websocket = make_unique <websocket_t> (this->_ctl);
-			// Без контекста безопасности создаём обычный WebSocket-клиент
+			// Без контекста безопасности создаём обычный Websocket-клиент
 			} else this->_websocket = make_unique <websocket_t> ();
-			// Подписываем единый фасад на отклики WebSocket-клиента
+			// Подписываем единый фасад на отклики Websocket-клиента
 			this->subscribe(* this->_websocket);
-			// Настраиваем WebSocket-клиент по адресу
+			// Настраиваем Websocket-клиент по адресу
 			if(!this->setup(* this->_websocket, url)){
-				// Освобождаем неготовый WebSocket-клиент
+				// Освобождаем неготовый Websocket-клиент
 				this->_websocket.reset();
 				// Возвращаем отказ
 				return false;
@@ -710,7 +724,7 @@ bool awh::client::Awh::open(const uri_t & url) noexcept {
 		#endif
 		// Освобождаем неготовый HTTP-клиент
 		this->_web.reset();
-		// Освобождаем неготовый WebSocket-клиент
+		// Освобождаем неготовый Websocket-клиент
 		this->_websocket.reset();
 		// Возвращаем отказ
 		return false;
@@ -759,7 +773,7 @@ void awh::client::Awh::timeout(const uint32_t msec) noexcept {
 	this->_timeout = msec;
 }
 /**
- * @brief Метод установки значения заголовка Origin запроса WebSocket
+ * @brief Метод установки значения заголовка Origin запроса Websocket
  *
  * @param origin значение заголовка Origin запроса переключения протокола
  *
@@ -777,6 +791,40 @@ void awh::client::Awh::origin(string_view origin) noexcept {
 void awh::client::Awh::redirects(const uint8_t limit) noexcept {
 	// Запоминаем предел автоматических перенаправлений
 	this->_redirects = limit;
+}
+/**
+ * @brief Метод установки функций обратного вызова
+ *
+ * @param callback функции обратного вызова
+ *
+ */
+void awh::client::Awh::callback(const callback_t & callback) noexcept {
+	// Устанавливаем функцию обратного вызова на событие тела ответа
+	this->_callback.set("body", callback);
+	// Устанавливаем функцию обратного вызова на событие проверки доступности
+	this->_callback.set("ping", callback);
+	// Устанавливаем функцию обратного вызова на событие ответа на проверку доступности
+	this->_callback.set("pong", callback);
+	// Устанавливаем функцию обратного вызова на событие открытия соединения
+	this->_callback.set("open", callback);
+	// Устанавливаем функцию обратного вызова на событие получения ошибки
+	this->_callback.set("error", callback);
+	// Устанавливаем функцию обратного вызова на событие закрытия сессии
+	this->_callback.set("close", callback);
+	// Устанавливаем функцию обратного вызова на событие входящего сообщения
+	this->_callback.set("message", callback);
+	// Устанавливаем функцию обратного вызова на событие заголовков ответа
+	this->_callback.set("headers", callback);
+	// Устанавливаем функцию обратного вызова на событие готовности отправки
+	this->_callback.set("writable", callback);
+	// Устанавливаем функцию обратного вызова на событие завершения ответа
+	this->_callback.set("complete", callback);
+	// Устанавливаем функцию обратного вызова на событие трейлеров ответа
+	this->_callback.set("trailers", callback);
+	// Устанавливаем функцию обратного вызова на событие строки ответа
+	this->_callback.set("response", callback);
+	// Устанавливаем функцию обратного вызова на событие перенаправления
+	this->_callback.set("redirect", callback);
 }
 /**
  * @brief Метод установки адреса прокси-сервера
@@ -821,11 +869,30 @@ void awh::client::Awh::proxyExchange(const event::type_t type, const event::prot
  *
  */
 void awh::client::Awh::permessageDeflate(const bool enabled) noexcept {
-	// Запоминаем признак поддержки permessage-deflate
-	this->_permessage = enabled;
+	// Запоминаем признак сжатия исходящих сообщений
+	this->_permessage.encode = enabled;
+	// Запоминаем признак приёма сжатых сообщений
+	this->_permessage.decode = enabled;
 }
 /**
- * @brief Метод установки списка предлагаемых подпротоколов WebSocket
+ * @brief Метод включения направления permessage-deflate
+ *
+ * @param event   направление обработки данных
+ * @param enabled признак включения сжатия направления
+ *
+ */
+void awh::client::Awh::permessageDeflate(const compressor::event_t event, const bool enabled) noexcept {
+	// Если направление кодирования — запоминаем признак сжатия исходящих сообщений
+	if(event == compressor::event_t::ENCODE)
+		// Запоминаем признак сжатия исходящих сообщений
+		this->_permessage.encode = enabled;
+	// Если направление декодирования — запоминаем признак приёма сжатых сообщений
+	else if(event == compressor::event_t::DECODE)
+		// Запоминаем признак приёма сжатых сообщений
+		this->_permessage.decode = enabled;
+}
+/**
+ * @brief Метод установки списка предлагаемых подпротоколов Websocket
  *
  * @param subprotocols список предлагаемых подпротоколов
  *
@@ -1099,7 +1166,7 @@ awh::client::Awh::response_t awh::client::Awh::request(const proto::http::method
 		// Возвращаем результат с ошибкой
 		return response;
 	}
-	// В режиме WebSocket синхронный HTTP недоступен
+	// В режиме Websocket синхронный HTTP недоступен
 	if(this->_mode == mode_t::WEBSOCKET){
 		// Устанавливаем код ошибки
 		response.error = 1;
@@ -1617,7 +1684,7 @@ awh::client::Awh::response_t awh::client::Awh::request(const proto::http::method
 	return response;
 }
 /**
- * @brief Метод отправки PING WebSocket
+ * @brief Метод отправки PING Websocket
  *
  * @param buffer буфер полезной нагрузки
  * @param size   размер полезной нагрузки
@@ -1625,7 +1692,7 @@ awh::client::Awh::response_t awh::client::Awh::request(const proto::http::method
  *
  */
 bool awh::client::Awh::ping(const void * buffer, const size_t size) noexcept {
-	// Отправляем PING через активный WebSocket-клиент
+	// Отправляем PING через активный Websocket-клиент
 	return ((this->_websocket != nullptr) ? this->_websocket->ping(buffer, size) : false);
 }
 /**
@@ -1636,9 +1703,9 @@ bool awh::client::Awh::ping(const void * buffer, const size_t size) noexcept {
  *
  */
 void awh::client::Awh::close(const uint64_t code, string_view reason) noexcept {
-	// Если активен WebSocket-клиент, закрываем его сессию
+	// Если активен Websocket-клиент, закрываем его сессию
 	if(this->_websocket != nullptr)
-		// Закрываем активную сессию WebSocket
+		// Закрываем активную сессию Websocket
 		this->_websocket->close(this->_wid, code, reason);
 	// Если активен HTTP-клиент, закрываем его соединение
 	else if(this->_web != nullptr)
@@ -1646,7 +1713,7 @@ void awh::client::Awh::close(const uint64_t code, string_view reason) noexcept {
 		this->_web->close(code, reason);
 }
 /**
- * @brief Метод отправки сообщения WebSocket
+ * @brief Метод отправки сообщения Websocket
  *
  * @param buffer буфер полезной нагрузки
  * @param size   размер полезной нагрузки
@@ -1655,11 +1722,11 @@ void awh::client::Awh::close(const uint64_t code, string_view reason) noexcept {
  *
  */
 bool awh::client::Awh::sendMessage(const void * buffer, const size_t size, const bool text) noexcept {
-	// Отправляем сообщение через активный WebSocket-клиент
+	// Отправляем сообщение через активный Websocket-клиент
 	return ((this->_websocket != nullptr) ? this->_websocket->sendMessage(this->_wid, buffer, size, text) : false);
 }
 /**
- * @brief Метод отправки сообщения WebSocket в поток
+ * @brief Метод отправки сообщения Websocket в поток
  *
  * @param sid    идентификатор потока
  * @param buffer буфер полезной нагрузки
@@ -1669,7 +1736,7 @@ bool awh::client::Awh::sendMessage(const void * buffer, const size_t size, const
  *
  */
 bool awh::client::Awh::sendMessage(const uint64_t sid, const void * buffer, const size_t size, const bool text) noexcept {
-	// Отправляем сообщение в поток через активный WebSocket-клиент
+	// Отправляем сообщение в поток через активный Websocket-клиент
 	return ((this->_websocket != nullptr) ? this->_websocket->sendMessage(sid, buffer, size, text) : false);
 }
 /**
@@ -1677,7 +1744,7 @@ bool awh::client::Awh::sendMessage(const uint64_t sid, const void * buffer, cons
  *
  */
 awh::client::Awh::Awh() noexcept :
- _permessage(false), _redirects(15), _timeout(30000), _wid(0),
+ _redirects(15), _timeout(30000), _wid(0),
  _mode(mode_t::AUTO), _ctl(0), _type(event::type_t::NONE),
  _family(event::family_t::IPV4), _protocol(event::protocol_t::NONE),
  _proxyTargetType(event::type_t::STREAM), _proxyExchangeType(event::type_t::STREAM),

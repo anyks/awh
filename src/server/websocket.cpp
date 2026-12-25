@@ -872,6 +872,29 @@ void awh::server::Websocket::version(const proto::http::version_t version) noexc
 void awh::server::Websocket::permessageDeflate(const bool enabled) noexcept {
 	// Запоминаем признак готовности к расширению permessage-deflate
 	this->_permessage = enabled;
+	// Включаем кодирование permessage-deflate
+	this->_encode.enabled = enabled;
+	// Включаем декодирование permessage-deflate
+	this->_decode.enabled = enabled;
+}
+/**
+ * @brief Метод включения направления permessage-deflate (RFC 7692)
+ *
+ * @param event   направление обработки данных
+ * @param enabled признак включения сжатия направления
+ *
+ */
+void awh::server::Websocket::permessageDeflate(const compressor::event_t event, const bool enabled) noexcept {
+	// Если направление кодирования — запоминаем признак сжатия исходящих сообщений
+	if(event == compressor::event_t::ENCODE)
+		// Запоминаем признак кодирования permessage-deflate
+		this->_encode.enabled = enabled;
+	// Если направление декодирования — запоминаем признак приёма сжатых сообщений
+	else if(event == compressor::event_t::DECODE)
+		// Запоминаем признак декодирования permessage-deflate
+		this->_decode.enabled = enabled;
+	// Расширение согласуется, пока включено хотя бы одно направление
+	this->_permessage = (this->_encode.enabled || this->_decode.enabled);
 }
 /**
  * @brief Метод установки функций обратного вызова

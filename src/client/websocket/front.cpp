@@ -221,8 +221,6 @@ bool awh::client::Websocket::Front::answer(peer_t & peer) noexcept {
 			peer.codec.takeover(compressor::event_t::DECODE, !serverNoTakeover);
 			// Применяем согласованный запрет клиента к кодированию сессии
 			peer.codec.takeover(compressor::event_t::ENCODE, !clientNoTakeover);
-			// Включаем сжатие исходящих сообщений контекста сессии
-			peer.ctx.compressed = true;
 			// Помечаем контекст сессии согласованным расширением
 			peer.ctx.negotiated = true;
 			// Применяем окно кодирования согласованного расширения к контексту сессии
@@ -233,6 +231,10 @@ bool awh::client::Websocket::Front::answer(peer_t & peer) noexcept {
 			peer.ctx.encode.takeover = !clientNoTakeover;
 			// Применяем согласованный контекст декодирования к контексту сессии
 			peer.ctx.decode.takeover = !serverNoTakeover;
+			// Включаем кодирование при разрешённом направлении
+			peer.ctx.encode.enabled = this->_client._encode.enabled;
+			// Включаем декодирование при разрешённом направлении
+			peer.ctx.decode.enabled = this->_client._decode.enabled;
 		// Если ответ сервера содержит некорректный элемент расширения — разрываем соединение
 		} else if(invalid)
 			// Сообщаем о неудачной проверке ответа сервера

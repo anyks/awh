@@ -141,10 +141,12 @@ void awh::server::Websocket::Http2::upgrade(const uint32_t sid, peer_t & peer) n
 			this->_parser.sendHeaders(sid, headers, false);
 			// Ставим признак выполненного переключения потока
 			peer.upgraded = true;
-			// Включаем сжатие исходящих сообщений при согласованном расширении
-			peer.ctx.compressed = answer.permessageDeflate;
 			// Помечаем контекст сессии согласованным расширением
 			peer.ctx.negotiated = answer.permessageDeflate;
+			// Включаем кодирование при согласованном расширении и разрешённом направлении
+			peer.ctx.encode.enabled = (answer.permessageDeflate && this->_server._encode.enabled);
+			// Включаем декодирование при согласованном расширении и разрешённом направлении
+			peer.ctx.decode.enabled = (answer.permessageDeflate && this->_server._decode.enabled);
 		// Если запрос рукопожатия некорректный
 		} else {
 			// Код состояния ответа отказа

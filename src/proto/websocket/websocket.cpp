@@ -476,7 +476,7 @@ awh::proto::Websocket::Frame::Frame() noexcept :
  *
  */
 awh::proto::Websocket::Direction::Direction() noexcept :
- takeover(false), offerWindow(false), windowBits(0) {}
+ enabled(false), takeover(false), offerWindow(false), windowBits(0) {}
 
  /**
  * @brief Конструктор
@@ -537,7 +537,7 @@ bool awh::proto::Websocket::encodeFrame(uint8_t ** buffer, size_t & size, ctx_t 
 		// Полезная нагрузка, уходящая в кадр (после возможного сжатия сообщения)
 		vector <uint8_t> wire = ctx.frame.payload;
 		// Признак сжатия завершающего кадра данных permessage-deflate
-		const bool deflate = (ctx.compressed && ctx.frame.fin && !::__awh_is_control__(static_cast <uint8_t> (ctx.frame.opcode)) && (ctx.frame.opcode != opcode_t::CONTINUATION));
+		const bool deflate = (ctx.negotiated && ctx.encode.enabled && ctx.frame.fin && !::__awh_is_control__(static_cast <uint8_t> (ctx.frame.opcode)) && (ctx.frame.opcode != opcode_t::CONTINUATION));
 		// Если кадр подлежит сжатию сообщением — сжимаем его полезную нагрузку
 		if(deflate){
 			// Сжатая полезная нагрузка сообщения permessage-deflate
@@ -707,8 +707,8 @@ bool awh::proto::Websocket::decodeFrame(const void * buffer, const size_t size, 
 		const bool rsv1 = ((data[0] & 0x40) != 0);
 		// Код операции кадра до полного разбора заголовка
 		const uint8_t opcode = static_cast <uint8_t> (data[0] & 0x0F);
-		// Бит RSV1 допустим только при согласованном расширении на первом кадре данных
-		if(rsv1 && (!ctx.negotiated || ::__awh_is_control__(opcode) || (opcode == 0x00))){
+		// Бит RSV1 допустим только при согласованном расширении и включённом декодировании на первом кадре данных
+		if(rsv1 && (!ctx.negotiated || !ctx.decode.enabled || ::__awh_is_control__(opcode) || (opcode == 0x00))){
 			// Ставим состояние бракованных данных
 			ctx.state = state_t::BAD;
 			// Сообщаем о неудачном разборе
@@ -717,7 +717,7 @@ bool awh::proto::Websocket::decodeFrame(const void * buffer, const size_t size, 
 		// Определяем полный размер кадра с учётом согласованного бита RSV1
 		size_t frame = frameSize(data, length);
 		// Если статический разбор отверг только бит RSV1 согласованного расширения
-		if((frame == SIZE_MAX) && rsv1 && ctx.negotiated){
+		if((frame == SIZE_MAX) && rsv1 && ctx.negotiated && ctx.decode.enabled){
 			// Записываем первый октет без бита RSV1 в копию заголовка
 			uint8_t plain[10] = {0};
 			/**

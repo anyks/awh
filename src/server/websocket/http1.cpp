@@ -121,13 +121,15 @@ bool awh::server::Websocket::Http1::upgrade(peer_t & peer) noexcept {
 				this->debug("RESPONSE", response);
 			#endif
 			// Отправляем ответ переключения протокола соединению
-			if((result =  this->_server.server_t::send(this->_eid, reinterpret_cast <const uint8_t *> (response.data()), response.size()) == response.size())){
-				// Включаем сжатие исходящих сообщений при согласованном расширении
-				peer.ctx.compressed = answer.permessageDeflate;
-				// Помечаем контекст сессии согласованным расширением
-				peer.ctx.negotiated = answer.permessageDeflate;
+			if((result = this->_server.server_t::send(this->_eid, reinterpret_cast <const uint8_t *> (response.data()), response.size()) == response.size())){
 				// Ставим признак выполненного переключения протокола
 				peer.upgraded = true;
+				// Помечаем контекст сессии согласованным расширением
+				peer.ctx.negotiated = answer.permessageDeflate;
+				// Включаем кодирование при согласованном расширении и разрешённом направлении
+				peer.ctx.encode.enabled = (answer.permessageDeflate && this->_server._encode.enabled);
+				// Включаем декодирование при согласованном расширении и разрешённом направлении
+				peer.ctx.decode.enabled = (answer.permessageDeflate && this->_server._decode.enabled);
 				// Сбрасываем парсер HTTP для освобождения состояния запроса
 				this->_parser.reset();
 			}

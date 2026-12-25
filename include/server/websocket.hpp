@@ -515,7 +515,13 @@ namespace awh {
 			#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun) || defined(DOXYGEN)
 			private:
 				/**
-				 * Открываем базовую перегрузку сообщения, чтобы своя её не прятала
+				 * \~russian
+				 * @brief Открываем базовую перегрузку сообщения, чтобы своя её не прятала
+				 *
+				 * \~english
+				 * @brief Expose the base message overload so that a custom one doesn't hide it
+				 *
+				 * \~
 				 */
 				using server_t::message;
 				/**
@@ -658,6 +664,23 @@ namespace awh {
 				 * \~
 				 */
 				void permessageDeflate(const bool enabled = true) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод включения направления permessage-deflate (RFC 7692)
+				 *
+				 * @param event   направление обработки данных
+				 * @param enabled признак включения сжатия направления
+				 *
+				 * \~english
+				 * @brief Method of enabling a direction of permessage-deflate (RFC 7692)
+				 *
+				 * @param event   direction of the data processing
+				 * @param enabled sign of enabling the compression of the direction
+				 *
+				 * \~
+				 */
+				void permessageDeflate(const compressor::event_t event, const bool enabled) noexcept;
+			public:
 				/**
 				 * \~russian
 				 * @brief Метод установки функций обратного вызова

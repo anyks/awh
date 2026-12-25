@@ -157,12 +157,18 @@ client.close(sid, 1001, "");                              // закрыть од
 
 ## permessage-deflate (RFC 7692)
 
-Расширение включается методом `permessageDeflate(true)`. Параметры направлений задаются
-одним методом с указанием направления — `compressor::event_t::ENCODE` (собственное
-кодирование фасада) либо `compressor::event_t::DECODE` (декодирование):
+Расширение включается методом `permessageDeflate(true)` (оба направления) либо
+по направлениям — `permessageDeflate(compressor::event_t::ENCODE, enabled)` для
+сжатия исходящих сообщений и `permessageDeflate(compressor::event_t::DECODE, enabled)`
+для приёма сжатых. Направления независимы: можно принимать сжатые сообщения и
+отдавать несжатые или наоборот. Параметры направлений задаются методами с указанием
+направления — `compressor::event_t::ENCODE` (собственное кодирование фасада) либо
+`compressor::event_t::DECODE` (декодирование):
 
 ```cpp
 client.permessageDeflate(true);
+client.permessageDeflate(compressor::event_t::ENCODE, true);  // сжимать исходящие
+client.permessageDeflate(compressor::event_t::DECODE, true);  // принимать сжатые
 client.takeover(compressor::event_t::ENCODE, true);   // контекст сжатия между сообщениями
 client.takeover(compressor::event_t::DECODE, false);  // декодирование без переиспользования
 client.windowBits(compressor::event_t::ENCODE, 12);   // предел окна собственного сжатия

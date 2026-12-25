@@ -2123,7 +2123,7 @@ TEST_F(WebsocketFacadeTest, CodecPermessageDeflateTakeover){
 	// Устанавливаем клиентскую роль контекста многократного сообщения
 	ctxClient.role = proto::websocket_t::role_t::CLIENT;
 	// Включаем сжатие исходящих сообщений контекста клиента
-	ctxClient.compressed = true;
+	ctxClient.encode.enabled = true;
 	// Помечаем контекст клиента согласованным расширением
 	ctxClient.negotiated = true;
 	// Включаем переиспользование контекста кодирования в контексте клиента
@@ -2134,6 +2134,8 @@ TEST_F(WebsocketFacadeTest, CodecPermessageDeflateTakeover){
 	ctxServer.role = proto::websocket_t::role_t::SERVER;
 	// Помечаем контекст сервера согласованным расширением
 	ctxServer.negotiated = true;
+	// Включаем декодирование сжатых сообщений контекста сервера
+	ctxServer.decode.enabled = true;
 	/**
 	 * Перебираем сообщения многократного обмена для проверки сжатия
 	 */
@@ -2188,7 +2190,7 @@ TEST_F(WebsocketFacadeTest, CodecPermessageDeflateNoTakeover){
 	// Устанавливаем клиентскую роль контекста однократного сообщения
 	ctxClient.role = proto::websocket_t::role_t::CLIENT;
 	// Включаем сжатие исходящих сообщений контекста клиента
-	ctxClient.compressed = true;
+	ctxClient.encode.enabled = true;
 	// Помечаем контекст клиента согласованным расширением
 	ctxClient.negotiated = true;
 	// Контекст сервера однократного сообщения
@@ -2197,6 +2199,8 @@ TEST_F(WebsocketFacadeTest, CodecPermessageDeflateNoTakeover){
 	ctxServer.role = proto::websocket_t::role_t::SERVER;
 	// Помечаем контекст сервера согласованным расширением
 	ctxServer.negotiated = true;
+	// Включаем декодирование сжатых сообщений контекста сервера
+	ctxServer.decode.enabled = true;
 	// Устанавливаем текстовый код операции сообщения
 	ctxClient.frame.opcode = proto::websocket_t::opcode_t::TEXT;
 	// Устанавливаем завершающий кадр сообщения
@@ -2283,7 +2287,7 @@ TEST_F(WebsocketFacadeTest, CodecPermessageDeflateDirectionalTakeover){
 	// Устанавливаем клиентскую роль контекста
 	ctxClient.role = proto::websocket_t::role_t::CLIENT;
 	// Включаем сжатие исходящих сообщений контекста клиента
-	ctxClient.compressed = true;
+	ctxClient.encode.enabled = true;
 	// Помечаем контекст клиента согласованным расширением
 	ctxClient.negotiated = true;
 	// Включаем переиспользование контекста кодирования в контексте клиента
@@ -2294,6 +2298,8 @@ TEST_F(WebsocketFacadeTest, CodecPermessageDeflateDirectionalTakeover){
 	ctxServer.role = proto::websocket_t::role_t::SERVER;
 	// Помечаем контекст сервера согласованным расширением
 	ctxServer.negotiated = true;
+	// Включаем декодирование сжатых сообщений контекста сервера
+	ctxServer.decode.enabled = true;
 	/**
 	 * Перебираем сообщения многократного обмена для проверки направлений
 	 */
@@ -2320,6 +2326,96 @@ TEST_F(WebsocketFacadeTest, CodecPermessageDeflateDirectionalTakeover){
 		ASSERT_EQ(ctxServer.message.size(), 200u);
 		ASSERT_EQ(ctxServer.message.front(), static_cast <uint8_t> ('a' + round));
 	}
+}
+
+/**
+ * @brief Метод проверки раздельного включения направлений permessage-deflate
+ *
+ * @details Клиент без исходящего сжатия формирует кадр без RSV1, а сервер без
+ *          декодирования отклоняет сжатый кадр как нарушение протокола.
+ *
+ */
+TEST_F(WebsocketFacadeTest, CodecPermessageDeflateDirectionalEnable){
+	// Клиентский кодек
+	proto::websocket::client_t client;
+	// Включаем расширение клиентского кодека
+	client.permessageDeflate(true);
+	// Серверный кодек
+	proto::websocket::server_t server;
+	// Включаем расширение серверного кодека
+	server.permessageDeflate(true);
+	// Контекст клиента без исходящего сжатия, но с приёмом сжатых сообщений
+	proto::websocket_t::ctx_t ctxClient;
+	// Устанавливаем клиентскую роль контекста
+	ctxClient.role = proto::websocket_t::role_t::CLIENT;
+	// Помечаем контекст клиента согласованным расширением
+	ctxClient.negotiated = true;
+	// Отключаем исходящее сжатие клиента
+	ctxClient.encode.enabled = false;
+	// Включаем декодирование входящих сообщений клиента
+	ctxClient.decode.enabled = true;
+	// Контекст сервера без исходящего сжатия, но с декодированием входящих
+	proto::websocket_t::ctx_t ctxServer;
+	// Устанавливаем серверную роль контекста
+	ctxServer.role = proto::websocket_t::role_t::SERVER;
+	// Помечаем контекст сервера согласованным расширением
+	ctxServer.negotiated = true;
+	// Отключаем исходящее сжатие сервера
+	ctxServer.encode.enabled = false;
+	// Включаем декодирование входящих сообщений сервера
+	ctxServer.decode.enabled = true;
+	// Формируем несжатый кадр клиента
+	ctxClient.frame.opcode = proto::websocket_t::opcode_t::TEXT;
+	// Устанавливаем завершающий кадр сообщения
+	ctxClient.frame.fin = true;
+	// Задаём полезную нагрузку сообщения
+	ctxClient.frame.payload = {'H', 'e', 'l', 'l', 'o'};
+	// Буфер собранного кадра
+	uint8_t * wire = nullptr;
+	// Размер собранного кадра
+	size_t wireSize = 0;
+	// Собираем кадр клиента без сжатия
+	ASSERT_TRUE(client.buffer(&wire, wireSize, ctxClient));
+	// Бит RSV1 не выставлен
+	EXPECT_EQ(wire[0] & 0x40, 0);
+	// Сервер принимает несжатый кадр
+	ASSERT_TRUE(server.parse(wire, wireSize, ctxServer));
+	// Сообщение разобрано полностью
+	ASSERT_EQ(ctxServer.state, proto::websocket_t::state_t::COMPLETE);
+	// Полезная нагрузка совпадает с исходной
+	ASSERT_EQ(string(ctxServer.message.begin(), ctxServer.message.end()), "Hello");
+	// Включаем исходящее сжатие клиента
+	ctxClient.encode.enabled = true;
+	// Собираем сжатый кадр клиента
+	ASSERT_TRUE(client.buffer(&wire, wireSize, ctxClient));
+	// Бит RSV1 выставлен
+	ASSERT_NE(wire[0] & 0x40, 0);
+	// Контекст сервера с запрещённым декодированием
+	proto::websocket_t::ctx_t ctxReject;
+	// Устанавливаем серверную роль контекста
+	ctxReject.role = proto::websocket_t::role_t::SERVER;
+	// Помечаем контекст согласованным расширением
+	ctxReject.negotiated = true;
+	// Отключаем декодирование входящих сообщений
+	ctxReject.decode.enabled = false;
+	// Сжатый кадр при выключенном декодировании отклоняется
+	EXPECT_FALSE(server.parse(wire, wireSize, ctxReject));
+	// Состояние разбора указывает на нарушение протокола
+	EXPECT_EQ(ctxReject.state, proto::websocket_t::state_t::BAD);
+	// Сервер без исходящего сжатия собирает несжатый кадр
+	ctxServer.frame.opcode = proto::websocket_t::opcode_t::TEXT;
+	// Устанавливаем завершающий кадр серверного сообщения
+	ctxServer.frame.fin = true;
+	// Задаём полезную нагрузку серверного сообщения
+	ctxServer.frame.payload = {'W', 'o', 'r', 'l', 'd'};
+	// Буфер собранного серверного кадра
+	uint8_t * output = nullptr;
+	// Размер собранного серверного кадра
+	size_t outputSize = 0;
+	// Собираем кадр сервера
+	ASSERT_TRUE(server.buffer(&output, outputSize, ctxServer));
+	// Бит RSV1 серверного кадра не выставлен
+	EXPECT_EQ(output[0] & 0x40, 0);
 }
 
 /**

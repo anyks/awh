@@ -271,6 +271,8 @@ namespace awh {
 				 * \~
 				 */
 				typedef struct __AWH_SHARED_EXPORT__ Direction {
+					// Признак включения направления
+					bool enabled;
 					// Признак переиспользования контекста направления
 					bool takeover;
 					// Признак поддержки окна направления в предложении клиента
@@ -300,7 +302,7 @@ namespace awh {
 				typedef struct __AWH_SHARED_EXPORT__ Context {
 					// Признак полученного кадра закрытия
 					bool closed;
-					// Признак сжатого сообщения permessage-deflate (RFC 7692)
+					// Признак сжатия текущего входящего сообщения permessage-deflate (RFC 7692)
 					bool compressed;
 					// Признак согласованного расширения permessage-deflate (RFC 7692)
 					bool negotiated;

@@ -38,7 +38,7 @@ WebSocket используются `sendMessage(...)`, `ping(...)`, `close(...)`
 Общие настройки клиента: `redirects(limit)`, `compressors(...)`, `codec(...)`,
 `proxy(...)` и, при необходимости, отдельные транспорты прокси
 `proxyExchange(type, protocol)` и `proxyTarget(type, protocol)`. Для WebSocket
-доступны `origin(value)` и `subprotocols(list)`, а также `permessageDeflate(true)`.
+доступны `origin(value)` и `subprotocols(list)`, а также `permessageDeflate(true)`. Направления сжатия включаются отдельно: `permessageDeflate(compressor::event_t::ENCODE, enabled)` для исходящих сообщений и `permessageDeflate(compressor::event_t::DECODE, enabled)` для приёма сжатых.
 
 ## Синхронный HTTP
 
@@ -71,4 +71,4 @@ if(response.ok())
   `transport(...)`, транспортные параметры QUIC — `params(...)`.
 - В одном экземпляре активно одно соединение; после `close`/`stop` можно
   открыть другой адрес.
-- Для WebSocket сжатие сообщений включается `permessageDeflate(true)` до `open()`.
+- Для WebSocket сжатие сообщений включается `permessageDeflate(true)` до `open()`; `permessageDeflate(compressor::event_t::ENCODE/DECODE, enabled)` управляет направлениями отдельно.

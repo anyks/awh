@@ -162,6 +162,27 @@ namespace awh {
 					 */
 					explicit Listener() noexcept;
 				} listener_t;
+			private:
+				/**
+				 * \~russian
+				 * @brief Открываем базовую перегрузку отправки, чтобы своя её не прятала
+				 *
+				 * \~english
+				 * @brief Expose the base overload of the send method so that a custom implementation doesn't hide it
+				 *
+				 * \~
+				 */
+				using server_t::send;
+				/**
+				 * \~russian
+				 * @brief Открываем базовую перегрузку источника данных, чтобы своя её не прятала
+				 *
+				 * \~english
+				 * @brief We expose the base overload of the data source so that our own implementation doesn't hide it
+				 *
+				 * \~
+				 */
+				using server_t::dataSource;
 			public:
 				/**
 				 * \~russian
@@ -461,7 +482,13 @@ namespace awh {
 			#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun) || defined(DOXYGEN)
 			private:
 				/**
-				 * Открываем базовую перегрузку сообщения, чтобы своя её не прятала
+				 * \~russian
+				 * @brief Открываем базовую перегрузку сообщения, чтобы своя её не прятала
+				 *
+				 * \~english
+				 * @brief Expose the base message overload so that a custom one doesn't hide it
+				 *
+				 * \~
 				 */
 				using server_t::message;
 				/**
@@ -624,15 +651,6 @@ namespace awh {
 				 * \~
 				 */
 				virtual bool upgradeRequest(const event::id_t cid, const uint64_t sid, const proto::http::request_t & request, const proto::http::headers_t & headers) noexcept;
-			public:
-				/**
-				 * Открываем базовую перегрузку отправки, чтобы своя её не прятала
-				 */
-				using server_t::send;
-				/**
-				 * Открываем базовую перегрузку источника данных, чтобы своя её не прятала
-				 */
-				using server_t::dataSource;
 			public:
 				/**
 				 * \~russian

@@ -13,11 +13,11 @@
  * @site https://anyks.com
  *
  * \~russian
- * @brief Заголовочный файл единого клиентского фасада AWH — выбор HTTP или WebSocket
+ * @brief Заголовочный файл единого клиентского фасада AWH — выбор HTTP или Websocket
  *        по схеме URL и режиму, асинхронный и синхронный HTTP, прокси из URL
  *
  * \~english
- * @brief Header file of the unified AWH client facade — choosing HTTP or WebSocket
+ * @brief Header file of the unified AWH client facade — choosing HTTP or Websocket
  *        by the URL scheme and mode, asynchronous and synchronous HTTP, proxy from URL
  *
  * \~
@@ -39,6 +39,7 @@
 #include <memory>
 #include <cstdint>
 #include <string_view>
+#include <type_traits>
 #include <unordered_map>
 
 /**
@@ -81,20 +82,20 @@ namespace awh {
 		 *
 		 * @details Один экземпляр обслуживает одно активное соединение. Протокол
 		 *          выбирается по схеме URL и режиму: http и https дают HTTP, ws и wss
-		 *          дают WebSocket. Для HTTP доступны асинхронный и синхронный режимы,
-		 *          для WebSocket — только асинхронный.
+		 *          дают Websocket. Для HTTP доступны асинхронный и синхронный режимы,
+		 *          для Websocket — только асинхронный.
 		 *
 		 * \~english
 		 * @brief Class of the unified AWH client
 		 *
 		 * @details One instance serves one active connection. The protocol is selected
 		 *          by the URL scheme and mode: http and https give HTTP, ws and wss
-		 *          give WebSocket. HTTP supports asynchronous and synchronous modes,
-		 *          WebSocket supports the asynchronous mode only.
+		 *          give Websocket. HTTP supports asynchronous and synchronous modes,
+		 *          Websocket supports the asynchronous mode only.
 		 *
 		 * \~
 		 */
-		typedef class __AWH_SHARED_EXPORT__ Awh : public Callback {
+		typedef class __AWH_SHARED_EXPORT__ Awh {
 			private:
 				/**
 				 * \~russian
@@ -119,7 +120,7 @@ namespace awh {
 				enum class mode_t : uint8_t {
 					AUTO      = 0x00, // Протокол выбирается по схеме URL
 					HTTP      = 0x01, // Принудительно используется HTTP
-					WEBSOCKET = 0x02  // Принудительно используется WebSocket
+					WEBSOCKET = 0x02  // Принудительно используется Websocket
 				};
 			public:
 				/**
@@ -142,6 +143,32 @@ namespace awh {
 				 * \~
 				 */
 				using decompress_callback_t = web_t::decompress_callback_t;
+			private:
+				/**
+				 * \~russian
+				 * @brief Структура активации компрессии/декомпрессии Websocket
+				 *
+				 * \~english
+				 * @brief Websocket Compression/Decompression Activation Structure
+				 *
+				 * \~
+				 */
+				typedef struct __AWH_SHARED_EXPORT__ Permessage {
+					// Признак сжатия исходящих сообщений permessage-deflate
+					bool encode;
+					// Признак приёма сжатых сообщений permessage-deflate
+					bool decode;
+					/**
+					 * \~russian
+					 * @brief Конструктор
+					 *
+					 * \~english
+					 * @brief Constructor
+					 *
+					 * \~
+					 */
+					explicit Permessage() noexcept;
+				} permessage_t;
 			public:
 				/**
 				 * \~russian
@@ -198,16 +225,13 @@ namespace awh {
 						explicit Response() noexcept;
 				} response_t;
 			private:
-				// Признак поддержки permessage-deflate
-				bool _permessage;
-			private:
 				// Предел автоматических перенаправлений
 				uint8_t _redirects;
 			private:
 				// Таймаут синхронного HTTP-обмена в миллисекундах
 				uint32_t _timeout;
 			private:
-				// Идентификатор активной WebSocket-сессии
+				// Идентификатор активной Websocket-сессии
 				uint64_t _wid;
 			private:
 				// Адрес активного назначения
@@ -216,6 +240,11 @@ namespace awh {
 				uri_t _proxy;
 				// Выбранный режим прикладного протокола
 				mode_t _mode;
+				// Объект управления функциями обратного вызова
+				callback_t _callback;
+			private:
+				// Параметры компрессии Websocket-сессии
+				permessage_t _permessage;
 			private:
 				// Идентификатор шаблона контекста безопасности TLS
 				tls::coder::id_t _ctl;
@@ -247,10 +276,10 @@ namespace awh {
 				// Транспортные параметры соединения QUIC
 				proto::quic::params::params_t _quic;
 			private:
-				// Значение заголовка Origin запроса WebSocket
+				// Значение заголовка Origin запроса Websocket
 				string _origin;
 			private:
-				// Список предлагаемых подпротоколов WebSocket
+				// Список предлагаемых подпротоколов Websocket
 				vector <string> _subprotocols;
 				// Список поддерживаемых встроенных кодеков компрессии
 				vector <compressor::method_t> _compressors;
@@ -260,7 +289,7 @@ namespace awh {
 			private:
 				// Объект HTTP-клиента
 				unique_ptr <web_t> _web;
-				// Объект WebSocket-клиента
+				// Объект Websocket-клиента
 				unique_ptr <websocket_t> _websocket;
 			private:
 				// Объект DNS-резолвера
@@ -282,14 +311,14 @@ namespace awh {
 				void subscribe(web_t & client) noexcept;
 				/**
 				 * \~russian
-				 * @brief Метод передачи общих откликов WebSocket-клиенту
+				 * @brief Метод передачи общих откликов Websocket-клиенту
 				 *
-				 * @param client объект WebSocket-клиента
+				 * @param client объект Websocket-клиента
 				 *
 				 * \~english
-				 * @brief Method of passing common callbacks to the WebSocket client
+				 * @brief Method of passing common callbacks to the Websocket client
 				 *
-				 * @param client WebSocket client object
+				 * @param client Websocket client object
 				 *
 				 * \~
 				 */
@@ -332,16 +361,16 @@ namespace awh {
 				bool setup(web_t & client, const uri_t & url) noexcept;
 				/**
 				 * \~russian
-				 * @brief Метод настройки WebSocket-клиента по адресу
+				 * @brief Метод настройки Websocket-клиента по адресу
 				 *
-				 * @param client объект WebSocket-клиента
+				 * @param client объект Websocket-клиента
 				 * @param url    адрес назначения
 				 * @return       результат настройки
 				 *
 				 * \~english
-				 * @brief Method of configuring the WebSocket client by the address
+				 * @brief Method of configuring the Websocket client by the address
 				 *
-				 * @param client WebSocket client object
+				 * @param client Websocket client object
 				 * @param url    destination address
 				 * @return       result of the configuration
 				 *
@@ -489,12 +518,12 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Метод установки значения заголовка Origin запроса WebSocket
+				 * @brief Метод установки значения заголовка Origin запроса Websocket
 				 *
 				 * @param origin значение заголовка Origin запроса переключения протокола
 				 *
 				 * \~english
-				 * @brief Method of setting the value of the Origin header of a WebSocket request
+				 * @brief Method of setting the value of the Origin header of a Websocket request
 				 *
 				 * @param origin value of the Origin header of the protocol switching request
 				 *
@@ -516,6 +545,21 @@ namespace awh {
 				 * \~
 				 */
 				void redirects(const uint8_t limit = 15) noexcept;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод установки функций обратного вызова
+				 *
+				 * @param callback функции обратного вызова
+				 *
+				 * \~english
+				 * @brief Method of setting the callback functions
+				 *
+				 * @param callback callback functions
+				 *
+				 * \~
+				 */
+				void callback(const callback_t & callback) noexcept;
 			public:
 				/**
 				 * \~russian
@@ -580,12 +624,28 @@ namespace awh {
 				void permessageDeflate(const bool enabled = true) noexcept;
 				/**
 				 * \~russian
-				 * @brief Метод установки списка предлагаемых подпротоколов WebSocket
+				 * @brief Метод включения направления permessage-deflate
+				 *
+				 * @param event   направление обработки данных
+				 * @param enabled признак включения сжатия направления
+				 *
+				 * \~english
+				 * @brief Method of enabling a direction of permessage-deflate
+				 *
+				 * @param event   direction of the data processing
+				 * @param enabled sign of enabling the compression of the direction
+				 *
+				 * \~
+				 */
+				void permessageDeflate(const compressor::event_t event, const bool enabled) noexcept;
+				/**
+				 * \~russian
+				 * @brief Метод установки списка предлагаемых подпротоколов Websocket
 				 *
 				 * @param subprotocols список предлагаемых подпротоколов
 				 *
 				 * \~english
-				 * @brief Method of setting the list of the offered WebSocket subprotocols
+				 * @brief Method of setting the list of the offered Websocket subprotocols
 				 *
 				 * @param subprotocols list of the offered subprotocols
 				 *
@@ -956,14 +1016,14 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Метод отправки PING WebSocket
+				 * @brief Метод отправки PING Websocket
 				 *
 				 * @param buffer буфер полезной нагрузки
 				 * @param size   размер полезной нагрузки
 				 * @return       результат отправки
 				 *
 				 * \~english
-				 * @brief Method of sending a WebSocket PING
+				 * @brief Method of sending a Websocket PING
 				 *
 				 * @param buffer payload buffer
 				 * @param size   payload size
@@ -991,7 +1051,7 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Метод отправки сообщения WebSocket
+				 * @brief Метод отправки сообщения Websocket
 				 *
 				 * @param buffer буфер полезной нагрузки
 				 * @param size   размер полезной нагрузки
@@ -999,7 +1059,7 @@ namespace awh {
 				 * @return       результат отправки
 				 *
 				 * \~english
-				 * @brief Method of sending a WebSocket message
+				 * @brief Method of sending a Websocket message
 				 *
 				 * @param buffer payload buffer
 				 * @param size   payload size
@@ -1011,7 +1071,7 @@ namespace awh {
 				bool sendMessage(const void * buffer, const size_t size, const bool text = true) noexcept;
 				/**
 				 * \~russian
-				 * @brief Метод отправки сообщения WebSocket в поток
+				 * @brief Метод отправки сообщения Websocket в поток
 				 *
 				 * @param sid    идентификатор потока
 				 * @param buffer буфер полезной нагрузки
@@ -1020,7 +1080,7 @@ namespace awh {
 				 * @return       результат отправки
 				 *
 				 * \~english
-				 * @brief Method of sending a WebSocket message to a stream
+				 * @brief Method of sending a Websocket message to a stream
 				 *
 				 * @param sid    stream identifier
 				 * @param buffer payload buffer
@@ -1031,6 +1091,214 @@ namespace awh {
 				 * \~
 				 */
 				bool sendMessage(const uint64_t sid, const void * buffer, const size_t size, const bool text = true) noexcept;
+			public:
+				/**
+				 * \~russian
+				 * @brief Шаблон метода подключения функции обратного вызова
+				 *
+				 * @tparam T    тип функции обратного вызова
+				 * @tparam Args аргументы функции обратного вызова
+				 *
+				 * \~english
+				 * @brief Template of the callback function connection method
+				 *
+				 * @tparam T    callback function type
+				 * @tparam Args callback function arguments
+				 *
+				 * \~
+				 */
+				template <typename T, class... Args>
+				/**
+				 * \~russian
+				 * @brief Метод подключения функции обратного вызова
+				 *
+				 * @param name идентификатор функции обратного вызова
+				 * @param args аргументы функции обратного вызова
+				 * @return     идентификатор добавленной функции обратного вызова
+				 *
+				 * \~english
+				 * @brief Method of connecting a callback function
+				 *
+				 * @param name callback function identifier
+				 * @param args callback function arguments
+				 * @return     identifier of the added callback function
+				 *
+				 * \~
+				 */
+				auto on(const char * name, Args... args) noexcept -> uint32_t {
+					// Если мы получили название функции обратного вызова
+					if(name != nullptr)
+						// Устанавливаем функцию обратного вызова
+						return this->_callback.on <T> (name, args...);
+					// Возвращаем значение по умолчанию
+					return 0;
+				}
+				/**
+				 * \~russian
+				 * @brief Шаблон метода подключения функции обратного вызова
+				 *
+				 * @tparam T    тип функции обратного вызова
+				 * @tparam Args аргументы функции обратного вызова
+				 *
+				 * \~english
+				 * @brief Template of the callback function connection method
+				 *
+				 * @tparam T    callback function type
+				 * @tparam Args callback function arguments
+				 *
+				 * \~
+				 */
+				template <typename T, class... Args>
+				/**
+				 * \~russian
+				 * @brief Метод подключения функции обратного вызова
+				 *
+				 * @param name идентификатор функции обратного вызова
+				 * @param args аргументы функции обратного вызова
+				 * @return     идентификатор добавленной функции обратного вызова
+				 *
+				 * \~english
+				 * @brief Method of connecting a callback function
+				 *
+				 * @param name callback function identifier
+				 * @param args callback function arguments
+				 * @return     identifier of the added callback function
+				 *
+				 * \~
+				 */
+				auto on(string_view name, Args... args) noexcept -> uint32_t {
+					// Если мы получили название функции обратного вызова
+					if(!name.empty())
+						// Устанавливаем функцию обратного вызова
+						return this->_callback.on <T> (name, args...);
+					// Возвращаем значение по умолчанию
+					return 0;
+				}
+				/**
+				 * \~russian
+				 * @brief Шаблон метода подключения функции обратного вызова
+				 *
+				 * @tparam T    тип функции обратного вызова
+				 * @tparam Args аргументы функции обратного вызова
+				 *
+				 * \~english
+				 * @brief Template of the callback function connection method
+				 *
+				 * @tparam T    callback function type
+				 * @tparam Args callback function arguments
+				 *
+				 * \~
+				 */
+				template <typename T, class... Args>
+				/**
+				 * \~russian
+				 * @brief Метод подключения функции обратного вызова
+				 *
+				 * @param name идентификатор функции обратного вызова
+				 * @param args аргументы функции обратного вызова
+				 * @return     идентификатор добавленной функции обратного вызова
+				 *
+				 * \~english
+				 * @brief Method of connecting a callback function
+				 *
+				 * @param name callback function identifier
+				 * @param args callback function arguments
+				 * @return     identifier of the added callback function
+				 *
+				 * \~
+				 */
+				auto on(const string & name, Args... args) noexcept -> uint32_t {
+					// Если мы получили название функции обратного вызова
+					if(!name.empty())
+						// Устанавливаем функцию обратного вызова
+						return this->_callback.on <T> (name, args...);
+					// Возвращаем значение по умолчанию
+					return 0;
+				}
+				/**
+				 * \~russian
+				 * @brief Шаблон метода подключения функции обратного вызова
+				 *
+				 * @tparam T    тип функции обратного вызова
+				 * @tparam Args аргументы функции обратного вызова
+				 *
+				 * \~english
+				 * @brief Template of the callback function connection method
+				 *
+				 * @tparam T    callback function type
+				 * @tparam Args callback function arguments
+				 *
+				 * \~
+				 */
+				template <typename T, class... Args>
+				/**
+				 * \~russian
+				 * @brief Метод подключения функции обратного вызова
+				 *
+				 * @param fid  идентификатор функции обратного вызова
+				 * @param args аргументы функции обратного вызова
+				 * @return     идентификатор добавленной функции обратного вызова
+				 *
+				 * \~english
+				 * @brief Method of connecting a callback function
+				 *
+				 * @param fid  callback function identifier
+				 * @param args callback function arguments
+				 * @return     identifier of the added callback function
+				 *
+				 * \~
+				 */
+				auto on(const uint32_t fid, Args... args) noexcept -> uint32_t {
+					// Если мы получили идентификатор функции обратного вызова
+					if(fid > 0)
+						// Устанавливаем функцию обратного вызова
+						return this->_callback.on <T> (fid, args...);
+					// Возвращаем значение по умолчанию
+					return 0;
+				}
+				/**
+				 * \~russian
+				 * @brief Шаблон метода подключения функции обратного вызова
+				 *
+				 * @tparam A    тип идентификатора функции
+				 * @tparam B    тип функции обратного вызова
+				 * @tparam Args аргументы функции обратного вызова
+				 *
+				 * \~english
+				 * @brief Template of the callback function connection method
+				 *
+				 * @tparam A    function identifier type
+				 * @tparam B    callback function type
+				 * @tparam Args callback function arguments
+				 *
+				 * \~
+				 */
+				template <typename A, typename B, class... Args>
+				/**
+				 * \~russian
+				 * @brief Метод подключения функции обратного вызова
+				 *
+				 * @param fid  идентификатор функции обратного вызова
+				 * @param args аргументы функции обратного вызова
+				 * @return     идентификатор добавленной функции обратного вызова
+				 *
+				 * \~english
+				 * @brief Method of connecting a callback function
+				 *
+				 * @param fid  callback function identifier
+				 * @param args callback function arguments
+				 * @return     identifier of the added callback function
+				 *
+				 * \~
+				 */
+				auto on(const A fid, Args... args) noexcept -> uint32_t {
+					// Если мы получили на вход число
+					if constexpr (is_arithmetic_v <A> || is_enum_v <A>)
+						// Устанавливаем функцию обратного вызова
+						return this->_callback.on <B> (static_cast <uint32_t> (fid), args...);
+					// Возвращаем значение по умолчанию
+					return 0;
+				}
 			public:
 				/**
 				 * \~russian

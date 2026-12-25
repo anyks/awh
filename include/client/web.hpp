@@ -681,7 +681,13 @@ namespace awh {
 			#if defined(__linux__) || defined(__FreeBSD__) || defined(__sun) || defined(DOXYGEN)
 			private:
 				/**
-				 * Открываем базовую перегрузку сообщения, чтобы своя её не прятала
+				 * \~russian
+				 * @brief Открываем базовую перегрузку сообщения, чтобы своя её не прятала
+				 *
+				 * \~english
+				 * @brief Expose the base message overload so that a custom one doesn't hide it
+				 *
+				 * \~
 				 */
 				using client_t::message;
 				/**
