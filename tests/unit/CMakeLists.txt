@@ -116,6 +116,7 @@ if (${GTest_FOUND})
                 dns/dns.cpp
                 dns/late.cpp
                 dns/dot.cpp
+                dns/doh.cpp
                 dns/ntp.cpp
             )
         # Если не нужно собрать тесты для модуля DNS-резолвера

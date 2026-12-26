@@ -206,6 +206,13 @@ bool awh::unit::DNS::Secure::createTLS(slot_t & slot) noexcept {
 			// Обрабатываем данные TLS
 			this->readTLS(eid, event, data, size);
 		}));
+		// Если выбран протокол DoH — создаём парсер HTTP/2 соединения
+		if((this->_dns->_resolver.protocol == DNS::protocol_t::DOH) && !this->createHTTP2(slot)){
+			// Освобождаем контексты TLS соединения
+			this->destroyTLS(slot);
+			// Возвращаем отказ
+			return false;
+		}
 		// Возвращаем успешный результат
 		return true;
 	/**
@@ -217,7 +224,7 @@ bool awh::unit::DNS::Secure::createTLS(slot_t & slot) noexcept {
 		 */
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL, error.what());
+			log::debug("%s", __PRETTY_FUNCTION__, {slot.eid}, log::flag_t::CRITICAL, error.what());
 		/**
 		 * Если режим отладки не включён
 		 */
@@ -240,6 +247,8 @@ void awh::unit::DNS::Secure::destroyTLS(slot_t & slot) noexcept {
 	 * Выполняем перехват ошибок
 	 */
 	try {
+		// Освобождаем парсер HTTP/2 соединения
+		this->destroyHTTP2(slot);
 		// Если транспортный контекст TLS установлен
 		if(slot.ctl > 0){
 			// Снимаем отклик данных TLS
@@ -269,7 +278,7 @@ void awh::unit::DNS::Secure::destroyTLS(slot_t & slot) noexcept {
 		 */
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL, error.what());
+			log::debug("%s", __PRETTY_FUNCTION__, {slot.eid}, log::flag_t::CRITICAL, error.what());
 		/**
 		 * Если режим отладки не включён
 		 */
@@ -327,16 +336,29 @@ void awh::unit::DNS::Secure::deferred(const event::id_t eid) noexcept {
 		slot_t & slot = slotIt->second;
 		// Снимаем признак запланированной отправки
 		slot.scheduled = false;
-		// Если соединение готово, есть отложенный кадр и чтение завершено
+		// Если соединение готово, есть отложенный DNS-запрос и чтение завершено
 		if((slot.phase == phase_t::READY) && !slot.pending.empty() && !slot.reading){
-			// Извлекаем отложенный кадр DoT
-			vector <uint8_t> frame = ::move(slot.pending);
-			// Очищаем отложенный кадр
-			slot.pending.clear();
-			// Шифруем и отправляем отложенный кадр
-			if(!tls::coder::io::encrypt(slot.ctl, frame.data(), frame.size()))
-				// Завершаем привязанный DNS-запрос отказом
-				this->fail(eid, event::error_t::CONNECTION_FAIL, "DNS TLS encryption failed");
+			// Если выбран протокол DoH
+			if(this->_dns->_resolver.protocol == DNS::protocol_t::DOH){
+				// Извлекаем отложенный DNS-запрос
+				vector <uint8_t> request = ::move(slot.pending);
+				// Очищаем отложенный DNS-запрос
+				slot.pending.clear();
+				// Отправляем DNS-запрос методом POST поверх HTTP/2
+				if(!this->sendHTTP2(slot, request.data(), request.size()))
+					// Планируем отказ соединения
+					this->abortHTTP2(eid, "DNS DoH request failed");
+			// Иначе извлекаем отложенный кадр DoT
+			} else {
+				// Извлекаем отложенный кадр DoT
+				vector <uint8_t> frame = ::move(slot.pending);
+				// Очищаем отложенный кадр
+				slot.pending.clear();
+				// Шифруем и отправляем отложенный кадр
+				if(!tls::coder::io::encrypt(slot.ctl, frame.data(), frame.size()))
+					// Завершаем привязанный DNS-запрос отказом
+					this->fail(eid, event::error_t::CONNECTION_FAIL, "DNS TLS encryption failed");
+			}
 		}
 	/**
 	 * Если возникает ошибка
@@ -508,6 +530,20 @@ void awh::unit::DNS::Secure::read(const event::id_t eid, const uint8_t * data, c
 		if(!decrypted)
 			// Завершаем привязанный DNS-запрос отказом
 			this->fail(eid, event::error_t::CONNECTION_FAIL, "DNS TLS decryption failed");
+		// Если расшифровка выполнена
+		else {
+			// Если выбран протокол DoH
+			if(this->_dns->_resolver.protocol == DNS::protocol_t::DOH){
+				// Отправляем накопленные исходящие кадры HTTP/2
+				this->flushHTTP2(eid);
+				// Ищем состояние соединения события
+				auto current = this->_slots.find(eid);
+				// Если соединение найдено и ожидает ответа активного потока
+				if((current != this->_slots.end()) && !current->second.failing && (current->second.stream != 0))
+					// Продолжаем прерванное чтением ожидание ответа
+					engine::timer::rearm(eid, event::action_t::READ);
+			}
+		}
 	/**
 	 * Если возникает ошибка
 	 */
@@ -542,16 +578,28 @@ void awh::unit::DNS::Secure::fail(const event::id_t eid, const event::error_t er
 	if(slotIt != this->_slots.end()){
 		// Ссылка на состояние соединения
 		slot_t & slot = slotIt->second;
-		// Устанавливаем фазу простоя
-		slot.phase = phase_t::IDLE;
-		// Очищаем отложенный DNS-пакет
-		slot.pending.clear();
+		// Сбрасываем состояние протокола HTTP/2
+		slot.stream = 0;
+		// Сбрасываем код состояния HTTP-ответа
+		slot.status = 0;
+		// Сбрасываем позицию выданного шифротекста
+		slot.offset = 0;
 		// Очищаем накопитель расшифрованных октетов
 		slot.rx.clear();
 		// Очищаем очередь шифротекста
 		slot.tx.clear();
-		// Сбрасываем позицию выданного шифротекста
-		slot.offset = 0;
+		// Очищаем отложенный DNS-пакет
+		slot.pending.clear();
+		// Очищаем очередь исходящих кадров HTTP/2
+		slot.httpOut.clear();
+		// Сбрасываем тип содержимого HTTP-ответа
+		slot.contentType.clear();
+		// Сбрасываем признак запланированного отказа HTTP/2
+		slot.failing = false;
+		// Сбрасываем признак отправленной преамбулы HTTP/2
+		slot.http2Started = false;
+		// Устанавливаем фазу простоя
+		slot.phase = phase_t::IDLE;
 	}
 	// Завершаем привязанный DNS-запрос отказом в резолвере
 	this->_dns->failTransfer(eid, error, description);
@@ -606,9 +654,6 @@ void awh::unit::DNS::Secure::stateTLS(const event::id_t eid, const tls::coder::s
 			case static_cast <uint8_t> (tls::coder::state_t::HANDSHAKE_FAILED):
 				// Завершаем привязанный DNS-запрос отказом
 				this->fail(eid, event::error_t::CONNECTION_FAIL, "DNS TLS handshake failed");
-			break;
-			// Если контекст TLS уничтожен — ничего не делаем
-			default:
 			break;
 		}
 	/**
@@ -679,6 +724,13 @@ void awh::unit::DNS::Secure::readTLS(const event::id_t eid, const tls::coder::ev
 			break;
 			// Если данные расшифрованы TLS
 			case static_cast <uint8_t> (tls::coder::event_t::DECRYPTION):
+				// Если выбран протокол DoH — передаём октеты парсеру HTTP/2
+				if(this->_dns->_resolver.protocol == DNS::protocol_t::DOH){
+					// Разбираем ответ HTTP/2
+					this->parseHTTP2(eid, data, size);
+					// Завершаем обработку
+					break;
+				}
 				// Проверяем предельный размер накопителя ответа
 				if((slot.rx.size() + size) > 0x20000){
 					// Завершаем привязанный DNS-запрос отказом
@@ -1111,6 +1163,41 @@ bool awh::unit::DNS::Secure::send(const event::id_t eid, const uint8_t * data, c
 					}
 				});
 			}
+			// Возвращаем успешную постановку запроса в обработку
+			return true;
+		}
+		// Если выбран протокол DoH
+		if(this->_dns->_resolver.protocol == DNS::protocol_t::DOH){
+			// Если соединение ещё не готово к обмену
+			if(slot.phase != phase_t::READY){
+				// Если соединение не установлено — пересоздаём его
+				if(slot.phase == phase_t::IDLE){
+					// Пересоздаём защищённое соединение
+					if(!this->restart(eid)){
+						// Планируем отказ соединения
+						this->abortHTTP2(eid, "DNS DoH connection failed");
+						// Возвращаем успешную постановку запроса в обработку
+						return true;
+					}
+				}
+				// Откладываем DNS-запрос до завершения рукопожатия
+				slot.pending.assign(data, (data + size));
+				// Возвращаем успешную постановку в ожидание
+				return true;
+			}
+			// Если отправка выполняется внутри обработки чтения TLS
+			if(slot.reading){
+				// Откладываем DNS-запрос до окончания оборота событий
+				slot.pending.assign(data, (data + size));
+				// Планируем отложенную отправку DNS-запроса
+				this->schedule(eid);
+				// Возвращаем успешную постановку в ожидание
+				return true;
+			}
+			// Отправляем DNS-запрос методом POST поверх HTTP/2
+			if(!this->sendHTTP2(slot, data, size))
+				// Планируем отказ соединения
+				this->abortHTTP2(eid, "DNS DoH request failed");
 			// Возвращаем успешную постановку запроса в обработку
 			return true;
 		}

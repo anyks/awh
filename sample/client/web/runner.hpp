@@ -45,9 +45,9 @@
 #include "../../../include/sys/fmk.hpp"
 #include "../../../include/sys/log.hpp"
 #include "../../../include/net/addr.hpp"
+#include "../../../include/client/web.hpp"
 #include "../../../include/unit/dns/dns.hpp"
 #include "../../../include/unit/notifier.hpp"
-#include "../../../include/client/web.hpp"
 #include "../../../include/compressor/block.hpp"
 #include "../../../include/proto/quic/params.hpp"
 #include "../../../include/cryptography/tls/coder.hpp"
@@ -164,6 +164,8 @@ namespace webclient {
 		string cacert;
 		// Метод запроса
 		string method;
+		// Путь HTTP-ресурса DNS over HTTPS
+		string dnsPath;
 		// Строка User-Agent (пустая отключает заголовок)
 		string userAgent;
 		// Список DNS-серверов через запятую
@@ -199,10 +201,12 @@ namespace webclient {
 		 scheme(scheme_t::NONE), version(version_t::AUTO),
 		 mode(body_mode_t::FIXED), family(event::family_t::IPV4),
 		 dnsProtocol(unit::dns_t::protocol_t::UDP),
-		 url{""}, key{""}, body{""}, user{""}, pass{""}, hash{"SHA256"},
-		 token{""}, keyId{""}, label{"sig1"}, dnsCA{""}, cacert{""}, method{"GET"},
-		 userAgent{""}, dnsServers{""}, resolveHost{""}, resolveAddr{""}, dnsServerName{""},
-		 post{nullptr} {}
+		 url{""}, key{""}, body{""}, user{""},
+		 pass{""}, hash{"SHA256"}, token{""},
+		 keyId{""}, label{"sig1"}, dnsCA{""},
+		 cacert{""}, method{"GET"}, dnsPath{"/dns-query"},
+		 userAgent{""}, dnsServers{""}, resolveHost{""},
+		 resolveAddr{""}, dnsServerName{""}, post{nullptr} {}
 	} options_t;
 	/**
 	 * @brief Итоги одного ответа сервера
@@ -1134,6 +1138,8 @@ namespace webclient {
 						if(!options.dnsServerName.empty())
 							// Устанавливаем имя сервера для SNI и проверки сертификата
 							this->_dns->setServerName(options.dnsServerName);
+						// Устанавливаем путь HTTP-ресурса DNS over HTTPS
+						this->_dns->setPath(options.dnsPath);
 						// Если файл доверенных центров DNS задан
 						if(!options.dnsCA.empty())
 							// Устанавливаем файл доверенных центров

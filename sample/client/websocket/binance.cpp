@@ -83,6 +83,8 @@ typedef struct DnsOptions {
 	event::family_t family;
 	// Протокол DNS-резолвера
 	unit::dns_t::protocol_t protocol;
+	// Путь HTTP-ресурса DNS over HTTPS
+	string path;
 	// Путь к файлу доверенных центров DNS TLS
 	string cafile;
 	// Имя сервера DNS для TLS
@@ -98,10 +100,11 @@ typedef struct DnsOptions {
 	 *
 	 */
 	explicit DnsOptions() noexcept :
-	 grease(false), ocsp(false),
+	 ocsp(false), grease(false),
 	 port(0), family(event::family_t::IPV4),
 	 protocol(unit::dns_t::protocol_t::UDP),
-	 cafile{""}, serverName{""},
+	 path{"/dns-query"}, cafile{""},
+	 serverName{""},
 	 servers{"77.88.8.8", "77.88.8.1"} {}
 } dns_options_t;
 
@@ -292,6 +295,8 @@ typedef class Demo {
 					if(!dnsOptions.serverName.empty())
 						// Устанавливаем имя сервера для SNI и проверки сертификата
 						this->_dns->setServerName(dnsOptions.serverName);
+					// Устанавливаем путь HTTP-ресурса DNS over HTTPS
+					this->_dns->setPath(dnsOptions.path);
 					// Если файл доверенных центров DNS задан
 					if(!dnsOptions.cafile.empty())
 						// Устанавливаем файл доверенных центров
@@ -429,20 +434,22 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 	fmk::initialize();
 	// Создаём объект сбора параметров запуска приложения
 	args::args_t args;
-	// Описываем имя сервера DNS для TLS
-	static_cast <void> (args.schema().add("dns-server-name", 0, args::Schema::value_t::OPTIONAL, "TLS server name for DoT DNS"));
 	// Описываем включение GREASE-значений в рукопожатие DNS TLS
 	static_cast <void> (args.schema().add("dns-grease", 0, args::Schema::value_t::NONE, "add GREASE values to DNS TLS handshake"));
 	// Описываем включение OCSP-сшивки в рукопожатие DNS TLS
 	static_cast <void> (args.schema().add("dns-ocsp", 0, args::Schema::value_t::NONE, "request and verify DNS TLS OCSP stapling"));
-	// Описываем файл доверенных центров DNS TLS
-	static_cast <void> (args.schema().add("dns-ca", 0, args::Schema::value_t::OPTIONAL, "trusted CA certificate file for DoT DNS"));
+	// Описываем имя сервера DNS для TLS
+	static_cast <void> (args.schema().add("dns-server-name", 0, args::Schema::value_t::OPTIONAL, "TLS server name for DoT/DoH DNS"));
 	// Описываем файл конфигураций ECH для DNS TLS
 	static_cast <void> (args.schema().add("dns-ech-file", 0, args::Schema::value_t::REQUIRED, "file with ECHConfigList for DNS TLS"));
+	// Описываем файл доверенных центров DNS TLS
+	static_cast <void> (args.schema().add("dns-ca", 0, args::Schema::value_t::OPTIONAL, "trusted CA certificate file for DoT/DoH DNS"));
+	// Описываем путь HTTP-ресурса DNS over HTTPS
+	static_cast <void> (args.schema().add("dns-path", 0, args::Schema::value_t::OPTIONAL, "DoH HTTP resource path (default /dns-query)"));
 	// Описываем порт DNS-сервера
-	static_cast <void> (args.schema().add("dns-port", 0, args::Schema::value_t::OPTIONAL, "DNS server port (default 53 udp, 853 dot)"));
+	static_cast <void> (args.schema().add("dns-port", 0, args::Schema::value_t::OPTIONAL, "DNS server port (default 53 udp, 853 dot, 443 doh)"));
 	// Описываем протокол DNS-резолвера
-	static_cast <void> (args.schema().add("dns-protocol", 0, args::Schema::value_t::OPTIONAL, "DNS resolver protocol: udp or dot (default udp)"));
+	static_cast <void> (args.schema().add("dns-protocol", 0, args::Schema::value_t::OPTIONAL, "DNS resolver protocol: udp, dot or doh (default udp)"));
 	// Описываем параметр предельного числа принятых сообщений
 	static_cast <void> (args.schema().add("limit", 'l', args::Schema::value_t::OPTIONAL, "message limit before completion (default 5, 0 - no limit)"));
 	// Описываем список DNS-серверов через запятую
@@ -476,7 +483,7 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 	// Список потоков подписки демонстрации
 	vector <string> streams;
 	// Потоки подписки из именованного параметра либо значение по умолчанию
-	const string symbols = args.has("symbols") ? args.get <string> ("symbols") : "btcusdt@aggTrade,ethusdt@aggTrade";
+	const string symbols = (args.has("symbols") ? args.get <string> ("symbols") : "btcusdt@aggTrade,ethusdt@aggTrade");
 	// Разделяем значение параметра потоков на отдельные потоки
 	fmk::split(symbols, ",", streams);
 	// Если список потоков подписки пуст
@@ -565,6 +572,10 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 		if(name == "dot")
 			// Протокол DoT
 			dnsOptions.protocol = unit::dns_t::protocol_t::DOT;
+		// Включаем протокол DoH
+		else if(name == "doh")
+			// Протокол DoH
+			dnsOptions.protocol = unit::dns_t::protocol_t::DOH;
 		// Включаем протокол UDP
 		else if(name == "udp")
 			// Протокол UDP
@@ -595,6 +606,10 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 	if(args.has("dns-server-name"))
 		// Устанавливаем имя сервера DNS для TLS
 		dnsOptions.serverName = args.get <string> ("dns-server-name");
+	// Если путь HTTP-ресурса DoH задан параметром запуска
+	if(args.has("dns-path"))
+		// Устанавливаем путь HTTP-ресурса DoH
+		dnsOptions.path = args.get <string> ("dns-path");
 	// Если файл доверенных центров DNS задан параметром запуска
 	if(args.has("dns-ca"))
 		// Устанавливаем файл доверенных центров DNS TLS

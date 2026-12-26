@@ -98,12 +98,14 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 	static_cast <void> (args.schema().add("dns-server-name", 0, args::schema_t::value_t::OPTIONAL, "TLS server name for DoT/DoH DNS"));
 	// Описываем файл конфигураций ECH для DNS TLS
 	static_cast <void> (args.schema().add("dns-ech-file", 0, args::schema_t::value_t::REQUIRED, "file with ECHConfigList for DNS TLS"));
+	// Описываем путь HTTP-ресурса DNS over HTTPS
+	static_cast <void> (args.schema().add("dns-path", 0, args::schema_t::value_t::OPTIONAL, "DoH HTTP resource path (default /dns-query)"));
 	// Описываем порт DNS-сервера
-	static_cast <void> (args.schema().add("dns-port", 0, args::schema_t::value_t::OPTIONAL, "DNS server port (default 53 udp, 853 dot)"));
+	static_cast <void> (args.schema().add("dns-port", 0, args::schema_t::value_t::OPTIONAL, "DNS server port (default 53 udp, 853 dot, 443 doh)"));
 	// Описываем режим прикладного протокола
 	static_cast <void> (args.schema().add("mode", 'm', args::schema_t::value_t::OPTIONAL, "protocol mode: auto, http or websocket (default auto)"));
 	// Описываем протокол DNS-резолвера
-	static_cast <void> (args.schema().add("dns-protocol", 0, args::schema_t::value_t::OPTIONAL, "DNS resolver protocol: udp or dot (default udp)"));
+	static_cast <void> (args.schema().add("dns-protocol", 0, args::schema_t::value_t::OPTIONAL, "DNS resolver protocol: udp, dot or doh (default udp)"));
 	// Описываем сжатие цепочки сертификатов DNS TLS
 	static_cast <void> (args.schema().add("dns-compress", 0, args::schema_t::value_t::OPTIONAL, "DNS TLS certificate compression: zlib, brotli, zstd (no value: all)"));
 	// Разбираем аргументы запуска
@@ -170,6 +172,10 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 	if(dnsProtocolName == "dot")
 		// Протокол DoT
 		dnsProtocol = unit::dns_t::protocol_t::DOT;
+	// Включаем протокол DoH
+	else if(dnsProtocolName == "doh")
+		// Протокол DoH
+		dnsProtocol = unit::dns_t::protocol_t::DOH;
 	// Проверяем допустимость протокола
 	else if(dnsProtocolName != "udp") {
 		// Выводим сообщение об ошибке
@@ -196,7 +202,7 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 		dnsFamily = ((dnsAddress.type() == net_addr_t::type_t::IPV6) ? event::family_t::IPV6 : event::family_t::IPV4);
 	}
 	// Порт DNS-сервера по умолчанию для выбранного протокола
-	uint16_t dnsPort = ((dnsProtocol == unit::dns_t::protocol_t::DOT) ? 853 : 53);
+	uint16_t dnsPort = ((dnsProtocol == unit::dns_t::protocol_t::DOT) ? 853 : ((dnsProtocol == unit::dns_t::protocol_t::DOH) ? 443 : 53));
 	// Если порт DNS-сервера задан
 	if(args.has("dns-port")){
 		// Текст порта DNS-сервера
@@ -294,6 +300,10 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 	if(args.has("dns-server-name"))
 		// Устанавливаем имя сервера для SNI и проверки сертификата
 		dns.setServerName(args.get <string> ("dns-server-name"));
+	// Если путь HTTP-ресурса DoH задан
+	if(args.has("dns-path"))
+		// Устанавливаем путь HTTP-ресурса DoH
+		dns.setPath(args.get <string> ("dns-path"));
 	// Если файл доверенных центров задан
 	if(args.has("dns-ca"))
 		// Устанавливаем файл доверенных центров

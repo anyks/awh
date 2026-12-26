@@ -27,9 +27,11 @@
  * Стандартные заголовочные файлы
  */
 #include <string>
+#include <memory>
 #include <vector>
 #include <cstdint>
 #include <cstring>
+#include <string_view>
 #include <unordered_map>
 
 /**
@@ -40,6 +42,7 @@
 #include "../../../include/sys/log.hpp"
 #include "../../../include/unit/dns/dns.hpp"
 #include "../../../include/cryptography/tls/coder.hpp"
+#include "../../../include/proto/http/parser/http2/http.hpp"
 
 /**
  * Используем пространство имён AWH
@@ -85,8 +88,16 @@ namespace awh {
 				typedef struct Slot {
 					// Признак обработки чтения шифротекста TLS
 					bool reading;
+					// Признак запланированного отказа соединения HTTP/2
+					bool failing;
 					// Признак запланированной отправки отложенного кадра
 					bool scheduled;
+					// Признак отправки клиентской преамбулы HTTP/2
+					bool http2Started;
+					// Идентификатор активного потока HTTP/2
+					uint32_t stream;
+					// Код состояния HTTP-ответа
+					uint16_t status;
 					// Позиция уже выданного шифротекста TLS
 					size_t offset;
 					// Фаза установления защищённого соединения
@@ -101,21 +112,30 @@ namespace awh {
 					tls::coder::id_t ctl;
 					// Причина отказа конфигурации TLS соединения
 					string error;
+					// Тип содержимого HTTP-ответа DoH
+					string contentType;
 					// Очередь исходящего шифротекста TLS
 					vector <uint8_t> tx;
-					// Накопитель расшифрованных октетов DoT
+					// Накопитель расшифрованных октетов DoT или тела ответа DoH
 					vector <uint8_t> rx;
-					// Ожидающий отправки DNS-пакет в кадре DoT
+					// Ожидающий отправки DNS-пакет
 					vector <uint8_t> pending;
+					// Очередь исходящих кадров HTTP/2
+					vector <uint8_t> httpOut;
+					// Парсер HTTP/2 соединения DoH
+					unique_ptr <proto::http::parser_http2_t> http2;
 					/**
 					 * @brief Конструктор
 					 *
 					 */
 					explicit Slot() noexcept :
-					 reading(false), scheduled(false),
-					 offset(0), phase(phase_t::IDLE),
-					 eid(0), family(event::family_t::NONE),
-					 cts(0), ctl(0), error{""} {}
+					 reading(false), failing(false),
+					 scheduled(false), http2Started(false),
+					 stream(0), status(0), offset(0),
+					 phase(phase_t::IDLE), eid(0),
+					 family(event::family_t::NONE),
+					 cts(0), ctl(0), error{""},
+					 contentType{""}, http2(nullptr) {}
 				} slot_t;
 			private:
 				/**
@@ -153,6 +173,145 @@ namespace awh {
 				 *
 				 */
 				void destroyTLS(slot_t & slot) noexcept;
+			private:
+				/**
+				 * @brief Метод создания парсера HTTP/2 соединения DoH
+				 *
+				 * @param slot состояние соединения
+				 * @return     результат создания парсера HTTP/2
+				 *
+				 */
+				bool createHTTP2(slot_t & slot) noexcept;
+				/**
+				 * @brief Метод освобождения парсера HTTP/2 соединения DoH
+				 *
+				 * @param slot состояние соединения
+				 *
+				 */
+				void destroyHTTP2(slot_t & slot) noexcept;
+			private:
+				/**
+				 * @brief Метод отправки накопленных кадров HTTP/2 в TLS
+				 *
+				 * @param eid идентификатор события резолвера
+				 * @return    результат отправки
+				 *
+				 */
+				bool flushHTTP2(const event::id_t eid) noexcept;
+				/**
+				 * @brief Метод отправки DNS-запроса методом POST поверх HTTP/2
+				 *
+				 * @param slot состояние соединения
+				 * @param data данные DNS-запроса
+				 * @param size размер DNS-запроса
+				 * @return     результат отправки
+				 *
+				 */
+				bool sendHTTP2(slot_t & slot, const uint8_t * data, const size_t size) noexcept;
+			private:
+				/**
+				 * @brief Метод приёма исходящих кадров HTTP/2 от парсера
+				 *
+				 * @param eid  идентификатор события резолвера
+				 * @param data данные исходящих кадров HTTP/2
+				 * @param size размер исходящих кадров HTTP/2
+				 * @return     число принятых октетов
+				 *
+				 */
+				size_t writeHTTP2(const event::id_t eid, const void * data, const size_t size) noexcept;
+			private:
+				/**
+				 * @brief Метод завершения и проверки ответа HTTP/2
+				 *
+				 * @param eid идентификатор события резолвера
+				 * @param sid идентификатор потока HTTP/2
+				 *
+				 */
+				void finishHTTP2(const event::id_t eid, const uint32_t sid) noexcept;
+				/**
+				 * @brief Метод планирования отказа соединения HTTP/2
+				 *
+				 * @param eid         идентификатор события резолвера
+				 * @param description описание ошибки
+				 *
+				 */
+				void abortHTTP2(const event::id_t eid, const string & description) noexcept;
+			private:
+				/**
+				 * @brief Метод разбора расшифрованных октетов HTTP/2
+				 *
+				 * @param eid  идентификатор события резолвера
+				 * @param data данные ответа HTTP/2
+				 * @param size размер данных ответа HTTP/2
+				 *
+				 */
+				void parseHTTP2(const event::id_t eid, const uint8_t * data, const size_t size) noexcept;
+			private:
+				/**
+				 * @brief Метод обработки закрытия потока HTTP/2
+				 *
+				 * @param eid   идентификатор события резолвера
+				 * @param sid   идентификатор потока HTTP/2
+				 * @param code  код ошибки закрытия потока
+				 *
+				 */
+				void closeHTTP2(const event::id_t eid, const uint32_t sid, const proto::http::parser_http2_t::error_t code) noexcept;
+				/**
+				 * @brief Метод обработки ошибки парсера HTTP/2
+				 *
+				 * @param eid     идентификатор события резолвера
+				 * @param error   код ошибки протокола HTTP/2
+				 * @param message описание ошибки протокола HTTP/2
+				 *
+				 */
+				void errorHTTP2(const event::id_t eid, const proto::http::parser_http2_t::error_t error, const string_view message) noexcept;
+			private:
+				/**
+				 * @brief Метод обработки фрагмента тела ответа HTTP/2
+				 *
+				 * @param eid       идентификатор события резолвера
+				 * @param sid       идентификатор потока HTTP/2
+				 * @param data      данные фрагмента тела ответа
+				 * @param size      размер фрагмента тела ответа
+				 * @param endStream признак завершения потока
+				 * @return          признак продолжения разбора
+				 *
+				 */
+				bool dataHTTP2(const event::id_t eid, const uint32_t sid, const void * data, const size_t size, const bool endStream) noexcept;
+				/**
+				 * @brief Метод обработки провайдера заголовков ответа HTTP/2
+				 *
+				 * @param eid       идентификатор события резолвера
+				 * @param sid       идентификатор потока HTTP/2
+				 * @param provider  провайдер заголовков ответа
+				 * @param endStream признак завершения потока
+				 * @return          признак продолжения разбора
+				 *
+				 */
+				bool providerHTTP2(const event::id_t eid, const uint32_t sid, const proto::http::provider_t * provider, const bool endStream) noexcept;
+			private:
+				/**
+				 * @brief Метод обработки кадра GOAWAY HTTP/2
+				 *
+				 * @param eid   идентификатор события резолвера
+				 * @param sid   последний обработанный идентификатор потока
+				 * @param code  код ошибки завершения соединения
+				 * @param debug отладочные данные кадра GOAWAY
+				 *
+				 */
+				void goawayHTTP2(const event::id_t eid, const uint32_t sid, const proto::http::parser_http2_t::error_t code, const string_view debug) noexcept;
+				/**
+				 * @brief Метод обработки заголовка ответа HTTP/2
+				 *
+				 * @param eid   идентификатор события резолвера
+				 * @param sid   идентификатор потока HTTP/2
+				 * @param name  имя HTTP-заголовка
+				 * @param value значение HTTP-заголовка
+				 * @param part  часть HTTP-сообщения
+				 * @return      признак продолжения разбора
+				 *
+				 */
+				bool headerHTTP2(const event::id_t eid, const uint32_t sid, const string_view name, const string_view value, const proto::http::parser_t::part_t part) noexcept;
 			private:
 				/**
 				 * @brief Метод постановки шифротекста TLS в очередь отправки

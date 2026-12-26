@@ -1719,7 +1719,8 @@ awh::unit::DNS::Servers::Servers() noexcept :
 awh::unit::DNS::Resolver::Resolver() noexcept :
  ocsp(false), grease(false),
  port(53), delay(5000), protocol(protocol_t::UDP),
- cafile{""}, prefix{AWH_SHORT_NAME}, serverName{""},
+ path{"/dns-query"}, cafile{""},
+ prefix{AWH_SHORT_NAME}, serverName{""},
  sourceIPv4(nullptr), sourceIPv6(nullptr) {}
 
 /**
@@ -1783,6 +1784,10 @@ bool awh::unit::DNS::sendPacket(const event::id_t eid, const uint8_t * data, con
 		return (engine::io::send(eid, data, size) > 0);
 	// Если выбран DNS over TLS
 	if(this->_resolver.protocol == protocol_t::DOT)
+		// Отправляем DNS-запрос через защищённое соединение
+		return this->_secure->send(eid, data, size);
+	// Если выбран DNS over HTTPS
+	if(this->_resolver.protocol == protocol_t::DOH)
 		// Отправляем DNS-запрос через защищённое соединение
 		return this->_secure->send(eid, data, size);
 	// Для остальных протоколов отправка пока не поддержана
@@ -5642,6 +5647,56 @@ void awh::unit::DNS::setTimeout(const uint32_t delay) noexcept {
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
 			log::debug("%s", __PRETTY_FUNCTION__, {delay}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+/**
+ * @brief Метод установки пути HTTP-ресурса DNS over HTTPS
+ *
+ * @param path путь HTTP-ресурса DNS over HTTPS
+ *
+ */
+void awh::unit::DNS::setPath(string_view path) noexcept {
+	/**
+	 * Выполняем перехват ошибок
+	 */
+	try {
+		// Формируемый путь HTTP-ресурса DNS over HTTPS
+		string result = "";
+		// Если путь задан
+		if(!path.empty()){
+			// Копируем путь HTTP-ресурса DNS over HTTPS
+			result.assign(path.data(), path.size());
+			// Если путь не начинается с косой черты — добавляем её
+			if(result.front() != '/')
+				// Добавляем косую черту в начало пути
+				result.insert(result.begin(), '/');
+		// Иначе используем путь по умолчанию
+		} else result = "/dns-query";
+		// Если путь HTTP-ресурса не изменился — выходим
+		if(this->_resolver.path == result)
+			// Выходим из метода
+			return;
+		// Запоминаем путь HTTP-ресурса DNS over HTTPS
+		this->_resolver.path = ::move(result);
+		// Пересоздаём пулы событий резолвера
+		this->reinitPools();
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {path}, log::flag_t::CRITICAL, error.what());
 		/**
 		 * Если режим отладки не включён
 		 */

@@ -372,28 +372,30 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 	addOption(parser, "pull-chunk", 0, args::Schema::value_t::REQUIRED, "pull source chunk size in bytes");
 	// Произвольный кодек x-rev
 	addOption(parser, "custom-codec", 0, args::Schema::value_t::NONE, "enable custom x-rev content coding");
-	// Имя сервера DNS для TLS
-	addOption(parser, "dns-server-name", 0, args::Schema::value_t::REQUIRED, "TLS server name for DoT DNS");
 	// GREASE-значения в рукопожатии DNS TLS
 	addOption(parser, "dns-grease", 0, args::Schema::value_t::NONE, "add GREASE values to DNS TLS handshake");
 	// OCSP-сшивка DNS TLS
 	addOption(parser, "dns-ocsp", 0, args::Schema::value_t::NONE, "request and verify DNS TLS OCSP stapling");
-	// Файл доверенных центров DNS TLS
-	addOption(parser, "dns-ca", 0, args::Schema::value_t::REQUIRED, "trusted CA certificate file for DoT DNS");
-	// Протокол DNS-резолвера
-	addOption(parser, "dns-protocol", 0, args::Schema::value_t::REQUIRED, "DNS resolver protocol: udp or dot");
 	// Метка подписи HMAC
 	addOption(parser, "hmac-label", 0, args::Schema::value_t::REQUIRED, "HMAC signature label (default sig1)");
+	// Имя сервера DNS для TLS
+	addOption(parser, "dns-server-name", 0, args::Schema::value_t::REQUIRED, "TLS server name for DoT/DoH DNS");
 	// Файл конфигураций ECH для DNS TLS
 	addOption(parser, "dns-ech-file", 0, args::Schema::value_t::REQUIRED, "file with ECHConfigList for DNS TLS");
 	// Сжатие ответа всеми кодеками
 	addOption(parser, "compressed", 0, args::Schema::value_t::NONE, "accept and decode gzip, deflate, br, zstd");
 	// Сторожевой таймаут
 	addOption(parser, "max-time", 0, args::Schema::value_t::REQUIRED, "watchdog timeout in seconds (default 15)");
-	// Порт DNS-сервера
-	addOption(parser, "dns-port", 0, args::Schema::value_t::REQUIRED, "DNS server port (default 53 udp, 853 dot)");
+	// Файл доверенных центров DNS TLS
+	addOption(parser, "dns-ca", 0, args::Schema::value_t::REQUIRED, "trusted CA certificate file for DoT/DoH DNS");
+	// Протокол DNS-резолвера
+	addOption(parser, "dns-protocol", 0, args::Schema::value_t::REQUIRED, "DNS resolver protocol: udp, dot or doh");
+	// Путь HTTP-ресурса DNS over HTTPS
+	addOption(parser, "dns-path", 0, args::Schema::value_t::REQUIRED, "DoH HTTP resource path (default /dns-query)");
 	// Подмена адреса подключения
 	addOption(parser, "resolve", 0, args::Schema::value_t::REQUIRED, "connect HOST to ADDR keeping Host/SNI (HOST:ADDR)");
+	// Порт DNS-сервера
+	addOption(parser, "dns-port", 0, args::Schema::value_t::REQUIRED, "DNS server port (default 53 udp, 853 dot, 443 doh)");
 	// Алгоритм хэширования авторизации
 	addOption(parser, "auth-hash", 0, args::Schema::value_t::REQUIRED, "auth hash: MD5, SHA1, SHA224, SHA256, SHA384, SHA512");
 	// Строка User-Agent
@@ -718,6 +720,10 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 		if(name == "dot")
 			// Протокол DoT
 			options.dnsProtocol = unit::dns_t::protocol_t::DOT;
+		// Включаем протокол DoH
+		else if(name == "doh")
+			// Протокол DoH
+			options.dnsProtocol = unit::dns_t::protocol_t::DOH;
 		// Включаем протокол UDP
 		else if(name == "udp")
 			// Протокол UDP
@@ -742,6 +748,10 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 	if(parseError.empty() && parser.has("dns-server-name"))
 		// Устанавливаем имя сервера DNS для TLS
 		options.dnsServerName = parser.get <string> ("dns-server-name");
+	// Путь HTTP-ресурса DNS over HTTPS
+	if(parseError.empty() && parser.has("dns-path"))
+		// Устанавливаем путь HTTP-ресурса DNS over HTTPS
+		options.dnsPath = parser.get <string> ("dns-path");
 	// Файл доверенных центров DNS TLS
 	if(parseError.empty() && parser.has("dns-ca"))
 		// Устанавливаем файл доверенных центров DNS TLS

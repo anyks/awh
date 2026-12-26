@@ -548,6 +548,8 @@ namespace awh {
 					protocol_t protocol;
 					// Список DNS-серверов для выполнения запросов
 					servers_t nameServers;
+					// Путь HTTP-ресурса DNS over HTTPS (по умолчанию /dns-query)
+					string path;
 					// Путь к файлу доверенных центров сертификации TLS
 					string cafile;
 					// Префикс для переменных окружения (по умолчанию "AWH")
@@ -1358,6 +1360,27 @@ namespace awh {
 				 * \~
 				 */
 				void setTimeout(const uint32_t delay) noexcept;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод установки пути HTTP-ресурса DNS over HTTPS
+				 *
+				 * @details Путь используется как псевдозаголовок `:path` запроса DoH.
+				 *          Пустой путь сбрасывает значение к пути по умолчанию `/dns-query`.
+				 *
+				 * @param path путь HTTP-ресурса DNS over HTTPS
+				 *
+				 * \~english
+				 * @brief Method of setting the HTTP resource path of DNS over HTTPS
+				 *
+				 * @details The path is used as the `:path` pseudo-header of the DoH request.
+				 *          An empty path resets the value to the default path `/dns-query`.
+				 *
+				 * @param path HTTP resource path of DNS over HTTPS
+				 *
+				 * \~
+				 */
+				void setPath(string_view path) noexcept;
 			public:
 				/**
 				 * \~russian
