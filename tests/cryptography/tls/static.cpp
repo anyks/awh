@@ -40,23 +40,23 @@ using namespace awh;
  */
 TEST_F(TlsFixture, ContextCreateTest){
 	// Создаём шаблон контекста безопасности клиента поверх TCP
-	const tls::coder::id_t client = tls::coder::context(event::node_t::CLIENT, event::protocol_t::TCP);
+	const tls::coder::id_t client = tls::coder::io::context(event::node_t::CLIENT, event::protocol_t::TCP);
 	// Проверяем что шаблон контекста клиента создан
 	ASSERT_NE(client, 0u);
 	// Создаём шаблон контекста безопасности сервера поверх TCP
-	const tls::coder::id_t server = tls::coder::context(event::node_t::SERVER, event::protocol_t::TCP);
+	const tls::coder::id_t server = tls::coder::io::context(event::node_t::SERVER, event::protocol_t::TCP);
 	// Проверяем что шаблон контекста сервера создан
 	ASSERT_NE(server, 0u);
 	// Проверяем что идентификаторы шаблонов различаются
 	ASSERT_NE(client, server);
 	// Создаём шаблон контекста безопасности клиента поверх UDP
-	const tls::coder::id_t datagram = tls::coder::context(event::node_t::CLIENT, event::protocol_t::UDP);
+	const tls::coder::id_t datagram = tls::coder::io::context(event::node_t::CLIENT, event::protocol_t::UDP);
 	// Проверяем что шаблон контекста поверх UDP создан
 	ASSERT_NE(datagram, 0u);
 	// Выполняем удаление созданных шаблонов контекста
-	ASSERT_TRUE(tls::coder::destroy(client));
-	ASSERT_TRUE(tls::coder::destroy(server));
-	ASSERT_TRUE(tls::coder::destroy(datagram));
+	ASSERT_TRUE(tls::coder::io::destroy(client));
+	ASSERT_TRUE(tls::coder::io::destroy(server));
+	ASSERT_TRUE(tls::coder::io::destroy(datagram));
 }
 
 /**
@@ -69,15 +69,15 @@ TEST_F(TlsFixture, ContextCreateTest){
  */
 TEST_F(TlsFixture, TransportCreateTest){
 	// Создаём шаблон контекста безопасности клиента
-	const tls::coder::id_t context = tls::coder::context(event::node_t::CLIENT, event::protocol_t::TCP);
+	const tls::coder::id_t context = tls::coder::io::context(event::node_t::CLIENT, event::protocol_t::TCP);
 	// Проверяем что шаблон контекста создан
 	ASSERT_NE(context, 0u);
 	// Создаём первый транспортный уровень из шаблона контекста
-	const tls::coder::id_t first = tls::coder::transport(context);
+	const tls::coder::id_t first = tls::coder::io::transport(context);
 	// Проверяем что транспортный уровень создан
 	ASSERT_NE(first, 0u);
 	// Создаём второй транспортный уровень из того же шаблона контекста
-	const tls::coder::id_t second = tls::coder::transport(context);
+	const tls::coder::id_t second = tls::coder::io::transport(context);
 	// Проверяем что второй транспортный уровень создан
 	ASSERT_NE(second, 0u);
 	// Проверяем что транспортные уровни различаются
@@ -85,9 +85,9 @@ TEST_F(TlsFixture, TransportCreateTest){
 	// Проверяем что транспортный уровень отличается от шаблона контекста
 	ASSERT_NE(first, context);
 	// Выполняем удаление созданных объектов
-	ASSERT_TRUE(tls::coder::destroy(first));
-	ASSERT_TRUE(tls::coder::destroy(second));
-	ASSERT_TRUE(tls::coder::destroy(context));
+	ASSERT_TRUE(tls::coder::io::destroy(first));
+	ASSERT_TRUE(tls::coder::io::destroy(second));
+	ASSERT_TRUE(tls::coder::io::destroy(context));
 }
 
 /**
@@ -107,31 +107,31 @@ TEST_F(TlsFixture, TransportCreateTest){
  */
 TEST_F(TlsFixture, LateCallAfterInternalErrorTest){
 	// Создаём шаблон контекста безопасности клиента
-	const tls::coder::id_t context = tls::coder::context(event::node_t::CLIENT, event::protocol_t::TCP);
+	const tls::coder::id_t context = tls::coder::io::context(event::node_t::CLIENT, event::protocol_t::TCP);
 	// Проверяем что шаблон контекста создан
 	ASSERT_NE(context, 0u);
 	// Создаём транспортный уровень из шаблона контекста
-	const tls::coder::id_t transport = tls::coder::transport(context);
+	const tls::coder::id_t transport = tls::coder::io::transport(context);
 	// Проверяем что транспортный уровень создан
 	ASSERT_NE(transport, 0u);
 	// Буфер заведомо негодных данных, доводящий разбор до неустранимой ошибки
 	const std::vector <uint8_t> garbage(64, static_cast <uint8_t> ('z'));
 	// Выполняем расшифровку негодных данных и получаем отказ
-	ASSERT_FALSE(tls::coder::decrypt(transport, garbage.data(), garbage.size()));
+	ASSERT_FALSE(tls::coder::io::decrypt(transport, garbage.data(), garbage.size()));
 	/**
 	 * Участник помечен мусорным изнутри разбора, но памяти не отдал: все три работы
 	 * обязаны отвечать отказом, а не читать освобождённое
 	 */
 	// Выполняем запоздалую расшифровку на том же опознавателе
-	ASSERT_FALSE(tls::coder::decrypt(transport, garbage.data(), garbage.size()));
+	ASSERT_FALSE(tls::coder::io::decrypt(transport, garbage.data(), garbage.size()));
 	// Выполняем запоздалое шифрование на том же опознавателе
-	ASSERT_FALSE(tls::coder::encrypt(transport, garbage.data(), garbage.size()));
+	ASSERT_FALSE(tls::coder::io::encrypt(transport, garbage.data(), garbage.size()));
 	// Выполняем запоздалое рукопожатие на том же опознавателе
-	ASSERT_FALSE(tls::coder::handshake(transport));
+	ASSERT_FALSE(tls::coder::io::handshake(transport));
 	// Выполняем снятие транспортного уровня - только оно возвращает память
-	ASSERT_TRUE(tls::coder::destroy(transport));
+	ASSERT_TRUE(tls::coder::io::destroy(transport));
 	// Выполняем снятие шаблона контекста безопасности
-	ASSERT_TRUE(tls::coder::destroy(context));
+	ASSERT_TRUE(tls::coder::io::destroy(context));
 }
 
 /**
@@ -151,11 +151,11 @@ TEST_F(TlsFixture, LateCallAfterInternalErrorTest){
  */
 TEST_F(TlsFixture, DestroyNotifiesStateTest){
 	// Создаём шаблон контекста безопасности клиента
-	const tls::coder::id_t context = tls::coder::context(event::node_t::CLIENT, event::protocol_t::TCP);
+	const tls::coder::id_t context = tls::coder::io::context(event::node_t::CLIENT, event::protocol_t::TCP);
 	// Проверяем что шаблон контекста создан
 	ASSERT_NE(context, 0u);
 	// Создаём транспортный уровень из шаблона контекста
-	const tls::coder::id_t transport = tls::coder::transport(context);
+	const tls::coder::id_t transport = tls::coder::io::transport(context);
 	// Проверяем что транспортный уровень создан
 	ASSERT_NE(transport, 0u);
 	// Количество полученных извещений о снятии
@@ -163,7 +163,7 @@ TEST_F(TlsFixture, DestroyNotifiesStateTest){
 	// Опознаватель, с каким пришло извещение о снятии
 	tls::coder::id_t reported = 0;
 	// Устанавливаем отклик состояния транспортного уровня
-	ASSERT_TRUE(tls::coder::on(transport, [&](const tls::coder::id_t id, const tls::coder::state_t state) noexcept {
+	ASSERT_TRUE(tls::coder::io::on(transport, [&](const tls::coder::id_t id, const tls::coder::state_t state) noexcept {
 		// Если состояние является снятием контекста
 		if(state == tls::coder::state_t::DESTROYED){
 			// Выполняем подсчёт извещений о снятии
@@ -173,13 +173,13 @@ TEST_F(TlsFixture, DestroyNotifiesStateTest){
 		}
 	}));
 	// Выполняем снятие транспортного уровня
-	ASSERT_TRUE(tls::coder::destroy(transport));
+	ASSERT_TRUE(tls::coder::io::destroy(transport));
 	// Проверяем что извещение о снятии получено ровно одно
 	ASSERT_EQ(destroyed, 1u);
 	// Проверяем что извещение пришло с опознавателем снятого уровня
 	ASSERT_EQ(reported, transport);
 	// Выполняем снятие шаблона контекста безопасности
-	ASSERT_TRUE(tls::coder::destroy(context));
+	ASSERT_TRUE(tls::coder::io::destroy(context));
 }
 
 /**
@@ -194,27 +194,27 @@ TEST_F(TlsFixture, CertificateSetupTest){
 	ASSERT_FALSE(this->_certificate.empty());
 	ASSERT_FALSE(this->_privateKey.empty());
 	// Создаём шаблон контекста безопасности сервера
-	const tls::coder::id_t context = tls::coder::context(event::node_t::SERVER, event::protocol_t::TCP);
+	const tls::coder::id_t context = tls::coder::io::context(event::node_t::SERVER, event::protocol_t::TCP);
 	// Проверяем что шаблон контекста создан
 	ASSERT_NE(context, 0u);
 	// Устанавливаем сертификат тестового узла
-	tls::coder::certificate(context, this->_certificate);
+	tls::coder::certificate::set(context, this->_certificate);
 	// Устанавливаем приватный ключ тестового узла
-	tls::coder::privateKey(context, this->_privateKey);
+	tls::coder::certificate::privateKey(context, this->_privateKey);
 	// Устанавливаем несуществующий сертификат - обработка обязана быть безопасной
-	tls::coder::certificate(context, "/nonexistent/path/to/certificate.pem");
+	tls::coder::certificate::set(context, "/nonexistent/path/to/certificate.pem");
 	// Устанавливаем несуществующий приватный ключ
-	tls::coder::privateKey(context, "/nonexistent/path/to/private.key");
+	tls::coder::certificate::privateKey(context, "/nonexistent/path/to/private.key");
 	// Устанавливаем пустой путь к сертификату
-	tls::coder::certificate(context, "");
+	tls::coder::certificate::set(context, "");
 	// Проверяем что шаблон контекста остался работоспособным
-	const tls::coder::id_t transport = tls::coder::transport(context);
+	const tls::coder::id_t transport = tls::coder::io::transport(context);
 	// Проверяем что транспортный уровень создан
 	ASSERT_NE(transport, 0u);
 	// Выполняем удаление транспортного уровня
-	ASSERT_TRUE(tls::coder::destroy(transport));
+	ASSERT_TRUE(tls::coder::io::destroy(transport));
 	// Выполняем удаление шаблона контекста
-	ASSERT_TRUE(tls::coder::destroy(context));
+	ASSERT_TRUE(tls::coder::io::destroy(context));
 }
 
 /**
@@ -225,25 +225,25 @@ TEST_F(TlsFixture, CertificateSetupTest){
  */
 TEST_F(TlsFixture, CertificateAuthoritySetupTest){
 	// Создаём шаблон контекста безопасности клиента
-	const tls::coder::id_t context = tls::coder::context(event::node_t::CLIENT, event::protocol_t::TCP);
+	const tls::coder::id_t context = tls::coder::io::context(event::node_t::CLIENT, event::protocol_t::TCP);
 	// Проверяем что шаблон контекста создан
 	ASSERT_NE(context, 0u);
 	// Устанавливаем доверенный центр сертификации файлом
-	tls::coder::ca(context, this->_certificate);
+	tls::coder::certificate::ca(context, this->_certificate);
 	// Устанавливаем доверенный центр сертификации каталогом и файлом
-	tls::coder::ca(context, "", this->_certificate);
+	tls::coder::certificate::ca(context, "", this->_certificate);
 	// Устанавливаем несуществующий доверенный центр сертификации
-	tls::coder::ca(context, "/nonexistent/path/to/ca.pem");
+	tls::coder::certificate::ca(context, "/nonexistent/path/to/ca.pem");
 	// Устанавливаем пустой путь к доверенному центру сертификации
-	tls::coder::ca(context, "");
+	tls::coder::certificate::ca(context, "");
 	// Проверяем что шаблон контекста остался работоспособным
-	const tls::coder::id_t transport = tls::coder::transport(context);
+	const tls::coder::id_t transport = tls::coder::io::transport(context);
 	// Проверяем что транспортный уровень создан
 	ASSERT_NE(transport, 0u);
 	// Выполняем удаление транспортного уровня
-	ASSERT_TRUE(tls::coder::destroy(transport));
+	ASSERT_TRUE(tls::coder::io::destroy(transport));
 	// Выполняем удаление шаблона контекста
-	ASSERT_TRUE(tls::coder::destroy(context));
+	ASSERT_TRUE(tls::coder::io::destroy(context));
 }
 
 /**
@@ -255,27 +255,27 @@ TEST_F(TlsFixture, CertificateAuthoritySetupTest){
  */
 TEST_F(TlsFixture, NegotiationSetupTest){
 	// Создаём шаблон контекста безопасности клиента
-	const tls::coder::id_t context = tls::coder::context(event::node_t::CLIENT, event::protocol_t::TCP);
+	const tls::coder::id_t context = tls::coder::io::context(event::node_t::CLIENT, event::protocol_t::TCP);
 	// Проверяем что шаблон контекста создан
 	ASSERT_NE(context, 0u);
 	// Устанавливаем список протоколов приложения
-	tls::coder::alpn(context, {tls::coder::alpn_t{0, "h2"}, tls::coder::alpn_t{0, "http/1.1"}});
+	tls::coder::alpn::set(context, {tls::coder::alpn_t{0, "h2"}, tls::coder::alpn_t{0, "http/1.1"}});
 	// Устанавливаем доменное имя удалённого узла
-	tls::coder::serverNameIndication(context, "example.com");
+	tls::coder::sni::set(context, "example.com");
 	// Проверяем что доменное имя сохранено
-	ASSERT_EQ(tls::coder::serverNameIndication(context), "example.com");
+	ASSERT_EQ(tls::coder::sni::get(context), "example.com");
 	// Устанавливаем режим единственного сертификата
-	tls::coder::mode(context, tls::coder::mode_t::UNICERT);
+	tls::coder::mode::set(context, tls::coder::mode_t::UNICERT);
 	// Устанавливаем проверку доменного имени удалённого узла
-	tls::coder::validateServerNameIndication(context, true);
+	tls::coder::sni::validate(context, true);
 	// Проверяем что шаблон контекста остался работоспособным
-	const tls::coder::id_t transport = tls::coder::transport(context);
+	const tls::coder::id_t transport = tls::coder::io::transport(context);
 	// Проверяем что транспортный уровень создан
 	ASSERT_NE(transport, 0u);
 	// Выполняем удаление транспортного уровня
-	ASSERT_TRUE(tls::coder::destroy(transport));
+	ASSERT_TRUE(tls::coder::io::destroy(transport));
 	// Выполняем удаление шаблона контекста
-	ASSERT_TRUE(tls::coder::destroy(context));
+	ASSERT_TRUE(tls::coder::io::destroy(context));
 }
 
 /**
@@ -296,15 +296,15 @@ TEST_F(TlsFixture, InvalidIdentifierTest){
 	// Недопустимый идентификатор объекта
 	const tls::coder::id_t invalid = 0;
 	// Проверяем отказ создания транспортного уровня по недопустимому идентификатору
-	ASSERT_EQ(tls::coder::transport(invalid), 0u);
+	ASSERT_EQ(tls::coder::io::transport(invalid), 0u);
 	// Проверяем отказ удаления несуществующего объекта
-	ASSERT_FALSE(tls::coder::destroy(invalid));
+	ASSERT_FALSE(tls::coder::io::destroy(invalid));
 	// Выполняем настройку несуществующего объекта - обработка обязана быть безопасной
-	tls::coder::ca(invalid, this->_certificate);
+	tls::coder::certificate::ca(invalid, this->_certificate);
 	// Выполняем установку сертификата несуществующего объекта
-	tls::coder::certificate(invalid, this->_certificate);
+	tls::coder::certificate::set(invalid, this->_certificate);
 	// Выполняем установку доменного имени несуществующего объекта
-	tls::coder::serverNameIndication(invalid, "example.com");
+	tls::coder::sni::set(invalid, "example.com");
 	// Проверяем что доменное имя несуществующего объекта пустое
-	ASSERT_TRUE(tls::coder::serverNameIndication(invalid).empty());
+	ASSERT_TRUE(tls::coder::sni::get(invalid).empty());
 }

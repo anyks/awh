@@ -185,14 +185,14 @@ int32_t main(){
 	// Создаём объект DNS-резолвера
 	unit::dns_t dns(event::family_t::IPV4);
 	// Регистрируем объект транспортного уровня безопасности
-	const tls::coder::id_t cts = tls::coder::context(event::node_t::CLIENT, event::protocol_t::TCP);
+	const tls::coder::id_t cts = tls::coder::io::context(event::node_t::CLIENT, event::protocol_t::TCP);
 	// Устанавливаем ALPN протоколы TLS
-	tls::coder::alpn(cts, {
+	tls::coder::alpn::set(cts, {
 		{0,"http/1.1"},
 		{1,"h2"}
 	});
 	// Устанавливаем список доступных шифров TLS
-	tls::coder::ciphers(cts, {
+	tls::coder::ciphers::set(cts, {
 		tls::cipher_t::TLS_AES_128_GCM_SHA256,
 		tls::cipher_t::TLS_AES_256_GCM_SHA384,
 		tls::cipher_t::TLS_CHACHA20_POLY1305_SHA256,
@@ -210,19 +210,19 @@ int32_t main(){
 		tls::cipher_t::AES256_SHA
 	});
 	// Устанавливаем компрессор для транспортного уровня TLS
-	tls::coder::compressors(cts, {
+	tls::coder::compressors::set(cts, {
 		compressor::method_t::ZLIB,
 		compressor::method_t::ZSTD,
 		compressor::method_t::BROTLI
 	});
 	// Устанавливаем файл центра сертификации TLS
-	tls::coder::ca(cts, "../sh/certificates", "ca.pem");
+	tls::coder::certificate::ca(cts, "../sh/certificates", "ca.pem");
 	// Устанавливаем имя хоста TLS
-	tls::coder::serverNameIndication(cts, "anyks.net");
+	tls::coder::sni::set(cts, "anyks.net");
 	// Включаем проверку имени хоста TLS
-	tls::coder::validateServerNameIndication(cts, false);
+	tls::coder::sni::validate(cts, false);
 	// Создаём объект клиента
-	client_t client(tls::coder::transport(cts), &dns);
+	client_t client(tls::coder::io::transport(cts), &dns);
 	// Устанавливаем список поддерживаемых DNS-серверов
 	dns.setServers(vector <string> {"77.88.8.8", "77.88.8.1"});
 	// Создаём событие клиента и сохраняем его идентификатор

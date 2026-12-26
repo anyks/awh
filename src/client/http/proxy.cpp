@@ -171,7 +171,7 @@ void awh::client::HttpProxy::handshake() noexcept {
 		// Если объект транспортного уровня безопасности к цели установлен
 		if(this->_ctl > 0){
 			// Если рукопожатие TLS к цели не выполнено
-			if(!tls::coder::handshake(this->_ctl)){
+			if(!tls::coder::io::handshake(this->_ctl)){
 				// Если функция обратного вызова не установлена
 				if(!this->_callback.is("error_tls")){
 					/**
@@ -553,7 +553,7 @@ void awh::client::HttpProxy::connect(const event::id_t eid, const bool ok) noexc
 					// Задаём задержку переподключения после обрыва соединения прокси
 					this->_unit->client.setTimeout(this->_id.eid, event::action_t::RECONNECT, 100);
 					// Если сброс контекста TLS под новый сокет либо рукопожатие TLS к прокси не выполнены
-					if(!tls::coder::reset(this->_id.ctl) || !tls::coder::handshake(this->_id.ctl)){
+					if(!tls::coder::io::reset(this->_id.ctl) || !tls::coder::io::handshake(this->_id.ctl)){
 						// Если функция обратного вызова не установлена
 						if(!this->_callback.is("error_tls")){
 							/**
@@ -739,7 +739,7 @@ void awh::client::HttpProxy::read(const event::id_t eid, const uint8_t * buffer,
 			// Если объект транспортного уровня безопасности к прокси установлен и данные ещё не расшифрованы
 			if((this->_id.ctl > 0) && !this->_plain){
 				// Если данные не расшифрованы
-				if(!tls::coder::decrypt(this->_id.ctl, buffer, size)){
+				if(!tls::coder::io::decrypt(this->_id.ctl, buffer, size)){
 					// Если функция обратного вызова не установлена
 					if(!this->_callback.is("error_tls")){
 						/**
@@ -1175,7 +1175,7 @@ void awh::client::HttpProxy::tunnel(const uint8_t * buffer, const size_t size) n
 	// Если объект транспортного уровня безопасности к цели установлен
 	if(this->_ctl > 0){
 		// Если данные туннеля не расшифрованы
-		if(!tls::coder::decrypt(this->_ctl, buffer, size)){
+		if(!tls::coder::io::decrypt(this->_ctl, buffer, size)){
 			// Если функция обратного вызова не установлена
 			if(!this->_callback.is("error_tls")){
 				/**
@@ -1312,7 +1312,7 @@ size_t awh::client::HttpProxy::sendToProxy(const void * buffer, const size_t siz
 	// Если объект транспортного уровня безопасности к прокси установлен
 	if(this->_id.ctl > 0){
 		// Если шифрование данных TLS к прокси выполнено успешно
-		if(tls::coder::encrypt(this->_id.ctl, buffer, size))
+		if(tls::coder::io::encrypt(this->_id.ctl, buffer, size))
 			// Возвращаем размер отправленных данных
 			return size;
 		// Возвращаем значение по умолчанию
@@ -1550,7 +1550,7 @@ size_t awh::client::HttpProxy::send(const void * buffer, const size_t size) noex
 				// Если объект транспортного уровня безопасности к цели установлен
 				if(this->_ctl > 0){
 					// Если шифрование данных TLS к цели выполнено успешно
-					if(tls::coder::encrypt(this->_ctl, buffer, size))
+					if(tls::coder::io::encrypt(this->_ctl, buffer, size))
 						// Возвращаем размер отправленных данных
 						return size;
 					// Возвращаем значение по умолчанию
@@ -1730,11 +1730,11 @@ bool awh::client::HttpProxy::targetTLS(const tls::coder::id_t ctl) noexcept {
 			// Устанавливаем идентификатор контекста безопасности TLS к цели
 			this->_ctl = ctl;
 			// Подписываемся на событие состояния TLS к цели
-			tls::coder::on(this->_ctl, std::bind(&http_proxy_t::stateTargetTLS, this, _1, _2));
+			tls::coder::io::on(this->_ctl, std::bind(&http_proxy_t::stateTargetTLS, this, _1, _2));
 			// Подписываемся на событие ошибок TLS к цели
-			tls::coder::on(this->_ctl, std::bind(&http_proxy_t::errorTargetTLS, this, _1, _2, _3));
+			tls::coder::io::on(this->_ctl, std::bind(&http_proxy_t::errorTargetTLS, this, _1, _2, _3));
 			// Подписываемся на событие шифрования/дешифрования данных TLS к цели
-			tls::coder::on(this->_ctl, std::bind(&http_proxy_t::processTargetTLS, this, _1, _2, _3, _4));
+			tls::coder::io::on(this->_ctl, std::bind(&http_proxy_t::processTargetTLS, this, _1, _2, _3, _4));
 			// Возвращаем положительный результат
 			return true;
 		}

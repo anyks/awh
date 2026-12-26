@@ -132,7 +132,7 @@ bool awh::unit::DNS::Secure::createTLS(slot_t & slot) noexcept {
 		// Сбрасываем причину отказа конфигурации TLS
 		slot.error.clear();
 		// Создаём шаблон контекста безопасности клиента TCP
-		const tls::coder::id_t cts = tls::coder::context(event::node_t::CLIENT, event::protocol_t::TCP);
+		const tls::coder::id_t cts = tls::coder::io::context(event::node_t::CLIENT, event::protocol_t::TCP);
 		// Если шаблон контекста безопасности не создан
 		if(cts == 0)
 			// Возвращаем отказ
@@ -140,11 +140,11 @@ bool awh::unit::DNS::Secure::createTLS(slot_t & slot) noexcept {
 		// Если имя сервера задано
 		if(!this->_dns->_resolver.serverName.empty())
 			// Устанавливаем имя сервера для SNI и проверки сертификата
-			tls::coder::serverNameIndication(cts, this->_dns->_resolver.serverName);
+			tls::coder::sni::set(cts, this->_dns->_resolver.serverName);
 		// Если выбран протокол DoH — объявляем прикладной протокол HTTP/2
 		if(this->_dns->_resolver.protocol == DNS::protocol_t::DOH)
 			// Устанавливаем прикладной протокол HTTP/2
-			tls::coder::alpn(cts, {tls::coder::alpn_t{0, "h2"}});
+			tls::coder::alpn::set(cts, {tls::coder::alpn_t{0, "h2"}});
 		// Путь к файлу доверенных центров сертификации
 		string capath = this->_dns->_resolver.cafile;
 		// Если файл доверенных центров не задан — ищем системный
@@ -154,34 +154,34 @@ bool awh::unit::DNS::Secure::createTLS(slot_t & slot) noexcept {
 		// Если файл доверенных центров найден
 		if(!capath.empty())
 			// Устанавливаем доверенные центры сертификации
-			tls::coder::ca(cts, capath);
+			tls::coder::certificate::ca(cts, capath);
 		// Если включены GREASE-значения
 		if(this->_dns->_resolver.grease)
 			// Включаем GREASE-значения в рукопожатие TLS
-			tls::coder::grease(cts, event::mode_t::ENABLED);
+			tls::coder::grease::set(cts, event::mode_t::ENABLED);
 		// Если заданы алгоритмы сжатия цепочки сертификатов
 		if(!this->_dns->_resolver.compressors.empty())
 			// Устанавливаем алгоритмы сжатия цепочки сертификатов
-			tls::coder::compressors(cts, this->_dns->_resolver.compressors);
+			tls::coder::compressors::set(cts, this->_dns->_resolver.compressors);
 		// Если включена OCSP-сшивка
 		if(this->_dns->_resolver.ocsp)
 			// Включаем запрос и проверку OCSP-сшивки
-			tls::coder::onlineCertificateStatusProtocol(cts);
+			tls::coder::ocsp::enable(cts);
 		// Если задан перечень конфигураций ECH
-		if(!this->_dns->_resolver.ech.empty() && !tls::coder::setKeysECH(cts, this->_dns->_resolver.ech)){
+		if(!this->_dns->_resolver.ech.empty() && !tls::coder::ech::set(cts, this->_dns->_resolver.ech)){
 			// Удаляем шаблон контекста безопасности
-			tls::coder::destroy(cts);
+			tls::coder::io::destroy(cts);
 			// Запоминаем причину отказа конфигурации ECH
 			slot.error.assign("Invalid ECH configuration");
 			// Возвращаем отказ
 			return false;
 		}
 		// Создаём транспортный контекст безопасности TLS
-		const tls::coder::id_t ctl = tls::coder::transport(cts);
+		const tls::coder::id_t ctl = tls::coder::io::transport(cts);
 		// Если транспортный контекст не создан
 		if(ctl == 0){
 			// Удаляем шаблон контекста безопасности
-			tls::coder::destroy(cts);
+			tls::coder::io::destroy(cts);
 			// Возвращаем отказ
 			return false;
 		}
@@ -192,17 +192,17 @@ bool awh::unit::DNS::Secure::createTLS(slot_t & slot) noexcept {
 		// Идентификатор события соединения
 		const event::id_t eid = slot.eid;
 		// Регистрируем отклик состояния TLS
-		tls::coder::on(ctl, static_cast <tls::coder::state_callback_t> ([this, eid](const tls::coder::id_t, const tls::coder::state_t state) noexcept {
+		tls::coder::io::on(ctl, static_cast <tls::coder::state_callback_t> ([this, eid](const tls::coder::id_t, const tls::coder::state_t state) noexcept {
 			// Обрабатываем состояние TLS
 			this->stateTLS(eid, state);
 		}));
 		// Регистрируем отклик ошибки TLS
-		tls::coder::on(ctl, static_cast <tls::coder::error_callback_t> ([this, eid](const tls::coder::id_t, const tls::coder::error_t error, const string & message) noexcept {
+		tls::coder::io::on(ctl, static_cast <tls::coder::error_callback_t> ([this, eid](const tls::coder::id_t, const tls::coder::error_t error, const string & message) noexcept {
 			// Обрабатываем ошибку TLS
 			this->errorTLS(eid, error, message);
 		}));
 		// Регистрируем отклик данных TLS
-		tls::coder::on(ctl, static_cast <tls::coder::read_callback_t> ([this, eid](const tls::coder::id_t, const tls::coder::event_t event, const uint8_t * data, const size_t size) noexcept {
+		tls::coder::io::on(ctl, static_cast <tls::coder::read_callback_t> ([this, eid](const tls::coder::id_t, const tls::coder::event_t event, const uint8_t * data, const size_t size) noexcept {
 			// Обрабатываем данные TLS
 			this->readTLS(eid, event, data, size);
 		}));
@@ -243,20 +243,20 @@ void awh::unit::DNS::Secure::destroyTLS(slot_t & slot) noexcept {
 		// Если транспортный контекст TLS установлен
 		if(slot.ctl > 0){
 			// Снимаем отклик данных TLS
-			tls::coder::on(slot.ctl, static_cast <tls::coder::read_callback_t> (nullptr));
+			tls::coder::io::on(slot.ctl, static_cast <tls::coder::read_callback_t> (nullptr));
 			// Снимаем отклик состояния TLS
-			tls::coder::on(slot.ctl, static_cast <tls::coder::state_callback_t> (nullptr));
+			tls::coder::io::on(slot.ctl, static_cast <tls::coder::state_callback_t> (nullptr));
 			// Снимаем отклик ошибки TLS
-			tls::coder::on(slot.ctl, static_cast <tls::coder::error_callback_t> (nullptr));
+			tls::coder::io::on(slot.ctl, static_cast <tls::coder::error_callback_t> (nullptr));
 			// Удаляем транспортный контекст TLS
-			tls::coder::destroy(slot.ctl);
+			tls::coder::io::destroy(slot.ctl);
 			// Сбрасываем транспортный контекст TLS
 			slot.ctl = 0;
 		}
 		// Если шаблон контекста безопасности установлен
 		if(slot.cts > 0){
 			// Удаляем шаблон контекста безопасности
-			tls::coder::destroy(slot.cts);
+			tls::coder::io::destroy(slot.cts);
 			// Сбрасываем шаблон контекста безопасности
 			slot.cts = 0;
 		}
@@ -334,7 +334,7 @@ void awh::unit::DNS::Secure::deferred(const event::id_t eid) noexcept {
 			// Очищаем отложенный кадр
 			slot.pending.clear();
 			// Шифруем и отправляем отложенный кадр
-			if(!tls::coder::encrypt(slot.ctl, frame.data(), frame.size()))
+			if(!tls::coder::io::encrypt(slot.ctl, frame.data(), frame.size()))
 				// Завершаем привязанный DNS-запрос отказом
 				this->fail(eid, event::error_t::CONNECTION_FAIL, "DNS TLS encryption failed");
 		}
@@ -412,7 +412,7 @@ void awh::unit::DNS::Secure::connected(const event::id_t eid, const bool ok) noe
 		// Устанавливаем фазу рукопожатия
 		slot.phase = phase_t::HANDSHAKING;
 		// Запускаем рукопожатие TLS
-		if(!tls::coder::handshake(slot.ctl))
+		if(!tls::coder::io::handshake(slot.ctl))
 			// Завершаем привязанный DNS-запрос отказом
 			this->fail(eid, event::error_t::CONNECTION_FAIL, "DNS TLS handshake failed");
 	/**
@@ -501,7 +501,7 @@ void awh::unit::DNS::Secure::read(const event::id_t eid, const uint8_t * data, c
 		// Отмечаем обработку чтения шифротекста
 		slot.reading = true;
 		// Расшифровываем поступивший шифротекст TLS
-		const bool decrypted = tls::coder::decrypt(slot.ctl, data, size);
+		const bool decrypted = tls::coder::io::decrypt(slot.ctl, data, size);
 		// Снимаем признак обработки чтения шифротекста
 		slot.reading = false;
 		// Если расшифровка не выполнена
@@ -1146,7 +1146,7 @@ bool awh::unit::DNS::Secure::send(const event::id_t eid, const uint8_t * data, c
 			return true;
 		}
 		// Шифруем и отправляем кадр по установленному соединению
-		return tls::coder::encrypt(slot.ctl, frame.data(), frame.size());
+		return tls::coder::io::encrypt(slot.ctl, frame.data(), frame.size());
 	/**
 	 * Если возникает ошибка
 	 */

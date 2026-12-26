@@ -269,15 +269,15 @@ typedef class Demo {
 				// Сохраняем список потоков подписки
 				this->_streams = streams;
 				// Контекст безопасности клиента TCP
-				const tls::coder::id_t ctl = tls::coder::context(event::node_t::CLIENT, event::protocol_t::TCP);
+				const tls::coder::id_t ctl = tls::coder::io::context(event::node_t::CLIENT, event::protocol_t::TCP);
 				// Если контекст безопасности клиента не создан
 				if(ctl == 0)
 					// Выходим из метода с отказом
 					return result;
 				// Устанавливаем ALPN протокола HTTP/1.1 клиенту
-				tls::coder::alpn(ctl, {tls::coder::alpn_t{1, "http/1.1"}});
+				tls::coder::alpn::set(ctl, {tls::coder::alpn_t{1, "http/1.1"}});
 				// Отключаем проверку имени сервера в сертификате публичного потока
-				tls::coder::validateServerNameIndication(ctl, false);
+				tls::coder::sni::validate(ctl, false);
 				// Создаём DNS-резолвер выбранного семейства
 				this->_dns = make_unique <unit::dns_t> (dnsOptions.family);
 				// Если список DNS-серверов задан
@@ -321,7 +321,7 @@ typedef class Demo {
 					// Устанавливаем порт DNS-сервера
 					this->_dns->setTargetPort(dnsOptions.port);
 				// Создаём клиентский фасад на клиентском контексте безопасности с DNS-резолвером
-				this->_client = make_unique <client::websocket_t> (tls::coder::transport(ctl), this->_dns.get());
+				this->_client = make_unique <client::websocket_t> (tls::coder::io::transport(ctl), this->_dns.get());
 				// Включаем расширение permessage-deflate клиентского фасада
 				this->_client->permessageDeflate(true);
 				// Включаем переиспользование контекста кодирования клиентского фасада

@@ -80,7 +80,7 @@ namespace {
 	 */
 	static void subscribe(endpoint_t & endpoint) noexcept {
 		// Устанавливаем функцию обратного вызова чтения
-		tls::coder::on(endpoint.transport, [&endpoint](const tls::coder::id_t, const tls::coder::event_t event, const uint8_t * buffer, const size_t size) noexcept -> void {
+		tls::coder::io::on(endpoint.transport, [&endpoint](const tls::coder::id_t, const tls::coder::event_t event, const uint8_t * buffer, const size_t size) noexcept -> void {
 			/**
 			 * Определяем тип события кодера
 			 */
@@ -98,7 +98,7 @@ namespace {
 			}
 		});
 		// Устанавливаем функцию обратного вызова изменения состояния
-		tls::coder::on(endpoint.transport, [&endpoint](const tls::coder::id_t, const tls::coder::state_t state) noexcept -> void {
+		tls::coder::io::on(endpoint.transport, [&endpoint](const tls::coder::id_t, const tls::coder::state_t state) noexcept -> void {
 			/**
 			 * Определяем состояние кодера
 			 */
@@ -138,7 +138,7 @@ namespace {
 		// Учитываем переданные пиру октеты
 		from.sent += buffer.size();
 		// Передаём шифртекст получателю на расшифровку
-		tls::coder::decrypt(to.transport, buffer.data(), buffer.size());
+		tls::coder::io::decrypt(to.transport, buffer.data(), buffer.size());
 		// Выводим количество переданных октетов
 		return buffer.size();
 	}
@@ -156,9 +156,9 @@ namespace {
 		 * продвигается подачей принятого шифртекста на расшифровку, как это
 		 * устроено в рабочих примерах модуля
 		 */
-		tls::coder::handshake(client.transport);
+		tls::coder::io::handshake(client.transport);
 		// Инициируем рукопожатие сервера
-		tls::coder::handshake(server.transport);
+		tls::coder::io::handshake(server.transport);
 		/**
 		 * Выполняем обмен до завершения рукопожатия на обоих эндпоинтах
 		 */
@@ -194,17 +194,17 @@ namespace {
 	 */
 	static void contexts(endpoint_t & client, endpoint_t & server, const std::string & certificate, const std::string & privateKey) noexcept {
 		// Создаём шаблоны контекста безопасности
-		client.context = tls::coder::context(event::node_t::CLIENT, event::protocol_t::TCP);
-		server.context = tls::coder::context(event::node_t::SERVER, event::protocol_t::TCP);
+		client.context = tls::coder::io::context(event::node_t::CLIENT, event::protocol_t::TCP);
+		server.context = tls::coder::io::context(event::node_t::SERVER, event::protocol_t::TCP);
 		// Устанавливаем сертификат и приватный ключ сервера
-		tls::coder::certificate(server.context, certificate);
-		tls::coder::privateKey(server.context, privateKey);
+		tls::coder::certificate::set(server.context, certificate);
+		tls::coder::certificate::privateKey(server.context, privateKey);
 		// Устанавливаем доверенный центр сертификации клиента
-		tls::coder::ca(client.context, certificate);
+		tls::coder::certificate::ca(client.context, certificate);
 		// Устанавливаем доменное имя удалённого узла на клиенте
-		tls::coder::serverNameIndication(client.context, "localhost");
+		tls::coder::sni::set(client.context, "localhost");
 		// Снимаем требование клиентского сертификата на сервере
-		tls::coder::validateServerNameIndication(server.context, false);
+		tls::coder::sni::validate(server.context, false);
 	}
 	/**
 	 * @brief Функция запуска транспортных уровней пары эндпоинтов
@@ -215,8 +215,8 @@ namespace {
 	 */
 	static void transports(endpoint_t & client, endpoint_t & server) noexcept {
 		// Создаём транспортные уровни
-		client.transport = tls::coder::transport(client.context);
-		server.transport = tls::coder::transport(server.context);
+		client.transport = tls::coder::io::transport(client.context);
+		server.transport = tls::coder::io::transport(server.context);
 		// Подключаем функции обратного вызова эндпоинтов
 		::subscribe(client);
 		::subscribe(server);
@@ -235,19 +235,19 @@ namespace {
 		// Эндпоинт сервера
 		::endpoint_t server;
 		// Создаём шаблон контекста безопасности клиента
-		client.context = tls::coder::context(event::node_t::CLIENT, event::protocol_t::TCP);
+		client.context = tls::coder::io::context(event::node_t::CLIENT, event::protocol_t::TCP);
 		// Если имя узла задано
 		if(!name.empty())
 			// Устанавливаем доменное имя удалённого узла клиенту
-			tls::coder::serverNameIndication(client.context, name);
+			tls::coder::sni::set(client.context, name);
 		// Отключаем проверку сертификата клиента: шаблоны несут самоподписанные сертификаты
-		tls::coder::validateServerNameIndication(client.context, false);
+		tls::coder::sni::validate(client.context, false);
 		// Связь сервера заводится из общего шаблона мультисертификатов
 		server.context = cts;
 		// Создаём транспортный уровень клиента
-		client.transport = tls::coder::transport(client.context);
+		client.transport = tls::coder::io::transport(client.context);
 		// Создаём транспортный уровень сервера
-		server.transport = tls::coder::transport(server.context);
+		server.transport = tls::coder::io::transport(server.context);
 		// Подключаем функции обратного вызова клиента
 		::subscribe(client);
 		// Подключаем функции обратного вызова сервера
@@ -255,11 +255,11 @@ namespace {
 		// Рукопожатие обменом шифртекста
 		const bool result = ::establish(client, server);
 		// Разрушаем транспортный уровень клиента: обмен завершён
-		tls::coder::destroy(client.transport);
+		tls::coder::io::destroy(client.transport);
 		// Разрушаем транспортный уровень сервера: обмен завершён
-		tls::coder::destroy(server.transport);
+		tls::coder::io::destroy(server.transport);
 		// Разрушаем шаблон контекста безопасности клиента
-		tls::coder::destroy(client.context);
+		tls::coder::io::destroy(client.context);
 		// Выводим признак успешного рукопожатия
 		return result;
 	}
@@ -282,31 +282,31 @@ TEST_F(TlsFixture, HandshakeLoopbackTest){
 	// Эндпоинт сервера
 	::endpoint_t server;
 	// Создаём шаблон контекста безопасности клиента
-	client.context = tls::coder::context(event::node_t::CLIENT, event::protocol_t::TCP);
+	client.context = tls::coder::io::context(event::node_t::CLIENT, event::protocol_t::TCP);
 	// Создаём шаблон контекста безопасности сервера
-	server.context = tls::coder::context(event::node_t::SERVER, event::protocol_t::TCP);
+	server.context = tls::coder::io::context(event::node_t::SERVER, event::protocol_t::TCP);
 	// Проверяем что шаблоны контекста созданы
 	ASSERT_NE(client.context, 0u);
 	ASSERT_NE(server.context, 0u);
 	// Устанавливаем сертификат сервера
-	tls::coder::certificate(server.context, this->_certificate);
+	tls::coder::certificate::set(server.context, this->_certificate);
 	// Устанавливаем приватный ключ сервера
-	tls::coder::privateKey(server.context, this->_privateKey);
+	tls::coder::certificate::privateKey(server.context, this->_privateKey);
 	// Устанавливаем доверенный центр сертификации клиента
-	tls::coder::ca(client.context, this->_certificate);
+	tls::coder::certificate::ca(client.context, this->_certificate);
 	// Устанавливаем доменное имя удалённого узла на клиенте
-	tls::coder::serverNameIndication(client.context, "localhost");
+	tls::coder::sni::set(client.context, "localhost");
 	/**
 	 * Снимаем проверку сертификата на сервере: шаблон контекста создаётся
 	 * с включённой проверкой, а на серверном узле это означает требование
 	 * клиентского сертификата, то есть взаимную аутентификацию. Тесты
 	 * проверяют односторонний TLS, поэтому требование снимается явно
 	 */
-	tls::coder::validateServerNameIndication(server.context, false);
+	tls::coder::sni::validate(server.context, false);
 	// Создаём транспортный уровень клиента
-	client.transport = tls::coder::transport(client.context);
+	client.transport = tls::coder::io::transport(client.context);
 	// Создаём транспортный уровень сервера
-	server.transport = tls::coder::transport(server.context);
+	server.transport = tls::coder::io::transport(server.context);
 	// Проверяем что транспортные уровни созданы
 	ASSERT_NE(client.transport, 0u);
 	ASSERT_NE(server.transport, 0u);
@@ -320,20 +320,20 @@ TEST_F(TlsFixture, HandshakeLoopbackTest){
 	ASSERT_TRUE(client.handshaked);
 	ASSERT_TRUE(server.handshaked);
 	// Проверяем что согласованный шифр доступен
-	ASSERT_FALSE(tls::coder::cipherInfo(client.transport).empty());
+	ASSERT_FALSE(tls::coder::ciphers::info(client.transport).empty());
 	// Передаваемое прикладное сообщение
 	const std::string message = "прикладные данные поверх установленного соединения";
 	// Шифруем прикладное сообщение на клиенте
-	ASSERT_TRUE(tls::coder::encrypt(client.transport, message.data(), message.size()));
+	ASSERT_TRUE(tls::coder::io::encrypt(client.transport, message.data(), message.size()));
 	// Передаём шифртекст серверу
 	ASSERT_GT(::transfer(client, server), 0u);
 	// Проверяем что сервер принял сообщение без искажений
 	ASSERT_EQ(server.incoming, message);
 	// Выполняем удаление созданных объектов
-	ASSERT_TRUE(tls::coder::destroy(client.transport));
-	ASSERT_TRUE(tls::coder::destroy(server.transport));
-	ASSERT_TRUE(tls::coder::destroy(client.context));
-	ASSERT_TRUE(tls::coder::destroy(server.context));
+	ASSERT_TRUE(tls::coder::io::destroy(client.transport));
+	ASSERT_TRUE(tls::coder::io::destroy(server.transport));
+	ASSERT_TRUE(tls::coder::io::destroy(client.context));
+	ASSERT_TRUE(tls::coder::io::destroy(server.context));
 }
 
 /**
@@ -352,32 +352,32 @@ TEST_F(TlsFixture, HandshakeAlpnTest){
 	// Эндпоинт сервера
 	::endpoint_t server;
 	// Создаём шаблоны контекста безопасности
-	client.context = tls::coder::context(event::node_t::CLIENT, event::protocol_t::TCP);
-	server.context = tls::coder::context(event::node_t::SERVER, event::protocol_t::TCP);
+	client.context = tls::coder::io::context(event::node_t::CLIENT, event::protocol_t::TCP);
+	server.context = tls::coder::io::context(event::node_t::SERVER, event::protocol_t::TCP);
 	// Проверяем что шаблоны контекста созданы
 	ASSERT_NE(client.context, 0u);
 	ASSERT_NE(server.context, 0u);
 	// Устанавливаем сертификат и приватный ключ сервера
-	tls::coder::certificate(server.context, this->_certificate);
-	tls::coder::privateKey(server.context, this->_privateKey);
+	tls::coder::certificate::set(server.context, this->_certificate);
+	tls::coder::certificate::privateKey(server.context, this->_privateKey);
 	// Устанавливаем доверенный центр сертификации клиента
-	tls::coder::ca(client.context, this->_certificate);
+	tls::coder::certificate::ca(client.context, this->_certificate);
 	// Устанавливаем доменное имя удалённого узла на клиенте
-	tls::coder::serverNameIndication(client.context, "localhost");
+	tls::coder::sni::set(client.context, "localhost");
 	// Устанавливаем список протоколов приложения клиента
-	tls::coder::alpn(client.context, {tls::coder::alpn_t{7, "h2"}, tls::coder::alpn_t{9, "http/1.1"}});
+	tls::coder::alpn::set(client.context, {tls::coder::alpn_t{7, "h2"}, tls::coder::alpn_t{9, "http/1.1"}});
 	// Устанавливаем список протоколов приложения сервера
-	tls::coder::alpn(server.context, {tls::coder::alpn_t{0, "h2"}, tls::coder::alpn_t{1, "http/1.1"}});
+	tls::coder::alpn::set(server.context, {tls::coder::alpn_t{0, "h2"}, tls::coder::alpn_t{1, "http/1.1"}});
 	/**
 	 * Снимаем проверку сертификата на сервере: шаблон контекста создаётся
 	 * с включённой проверкой, а на серверном узле это означает требование
 	 * клиентского сертификата, то есть взаимную аутентификацию. Тесты
 	 * проверяют односторонний TLS, поэтому требование снимается явно
 	 */
-	tls::coder::validateServerNameIndication(server.context, false);
+	tls::coder::sni::validate(server.context, false);
 	// Создаём транспортные уровни
-	client.transport = tls::coder::transport(client.context);
-	server.transport = tls::coder::transport(server.context);
+	client.transport = tls::coder::io::transport(client.context);
+	server.transport = tls::coder::io::transport(server.context);
 	// Проверяем что транспортные уровни созданы
 	ASSERT_NE(client.transport, 0u);
 	ASSERT_NE(server.transport, 0u);
@@ -390,18 +390,18 @@ TEST_F(TlsFixture, HandshakeAlpnTest){
 	ASSERT_TRUE(client.handshaked);
 	ASSERT_TRUE(server.handshaked);
 	// Проверяем что клиент получил свой числовой идентификатор согласованного протокола
-	ASSERT_EQ(tls::coder::alpn(client.transport), 7);
+	ASSERT_EQ(tls::coder::alpn::get(client.transport), 7);
 	// Проверяем что сервер получил свой числовой идентификатор согласованного протокола
-	ASSERT_EQ(tls::coder::alpn(server.transport), 0);
+	ASSERT_EQ(tls::coder::alpn::get(server.transport), 0);
 	// Проверяем что сведения клиента несут имя согласованного протокола
-	ASSERT_NE(tls::coder::info(client.transport).find("Protocol ALPN: h2\n"), std::string::npos);
+	ASSERT_NE(tls::coder::io::info(client.transport).find("Protocol ALPN: h2\n"), std::string::npos);
 	// Проверяем что сведения сервера несут имя согласованного протокола
-	ASSERT_NE(tls::coder::info(server.transport).find("Protocol ALPN: h2\n"), std::string::npos);
+	ASSERT_NE(tls::coder::io::info(server.transport).find("Protocol ALPN: h2\n"), std::string::npos);
 	// Разрушаем транспортные уровни и шаблоны контекста: обмен завершён
-	ASSERT_TRUE(tls::coder::destroy(client.transport));
-	ASSERT_TRUE(tls::coder::destroy(server.transport));
-	ASSERT_TRUE(tls::coder::destroy(client.context));
-	ASSERT_TRUE(tls::coder::destroy(server.context));
+	ASSERT_TRUE(tls::coder::io::destroy(client.transport));
+	ASSERT_TRUE(tls::coder::io::destroy(server.transport));
+	ASSERT_TRUE(tls::coder::io::destroy(client.context));
+	ASSERT_TRUE(tls::coder::io::destroy(server.context));
 }
 
 /**
@@ -419,35 +419,35 @@ TEST_F(TlsFixture, HandshakeAlpnHttp1Test){
 	// Эндпоинт сервера
 	::endpoint_t server;
 	// Создаём шаблон контекста безопасности клиента
-	client.context = tls::coder::context(event::node_t::CLIENT, event::protocol_t::TCP);
+	client.context = tls::coder::io::context(event::node_t::CLIENT, event::protocol_t::TCP);
 	// Создаём шаблон контекста безопасности сервера
-	server.context = tls::coder::context(event::node_t::SERVER, event::protocol_t::TCP);
+	server.context = tls::coder::io::context(event::node_t::SERVER, event::protocol_t::TCP);
 	// Проверяем что шаблоны контекста созданы
 	ASSERT_NE(client.context, 0u);
 	ASSERT_NE(server.context, 0u);
 	// Устанавливаем сертификат сервера
-	tls::coder::certificate(server.context, this->_certificate);
+	tls::coder::certificate::set(server.context, this->_certificate);
 	// Устанавливаем приватный ключ сервера
-	tls::coder::privateKey(server.context, this->_privateKey);
+	tls::coder::certificate::privateKey(server.context, this->_privateKey);
 	// Устанавливаем доверенный центр сертификации клиента
-	tls::coder::ca(client.context, this->_certificate);
+	tls::coder::certificate::ca(client.context, this->_certificate);
 	// Устанавливаем доменное имя удалённого узла на клиенте
-	tls::coder::serverNameIndication(client.context, "localhost");
+	tls::coder::sni::set(client.context, "localhost");
 	// Устанавливаем список протоколов приложения клиента
-	tls::coder::alpn(client.context, {tls::coder::alpn_t{7, "h2"}, tls::coder::alpn_t{9, "http/1.1"}});
+	tls::coder::alpn::set(client.context, {tls::coder::alpn_t{7, "h2"}, tls::coder::alpn_t{9, "http/1.1"}});
 	// Устанавливаем список протоколов приложения сервера
-	tls::coder::alpn(server.context, {tls::coder::alpn_t{1, "http/1.1"}});
+	tls::coder::alpn::set(server.context, {tls::coder::alpn_t{1, "http/1.1"}});
 	/**
 	 * Снимаем проверку сертификата на сервере: шаблон контекста создаётся
 	 * с включённой проверкой, а на серверном узле это означает требование
 	 * клиентского сертификата, то есть взаимную аутентификацию. Тесты
 	 * проверяют односторонний TLS, поэтому требование снимается явно
 	 */
-	tls::coder::validateServerNameIndication(server.context, false);
+	tls::coder::sni::validate(server.context, false);
 	// Создаём транспортный уровень клиента
-	client.transport = tls::coder::transport(client.context);
+	client.transport = tls::coder::io::transport(client.context);
 	// Создаём транспортный уровень сервера
-	server.transport = tls::coder::transport(server.context);
+	server.transport = tls::coder::io::transport(server.context);
 	// Проверяем что транспортные уровни созданы
 	ASSERT_NE(client.transport, 0u);
 	ASSERT_NE(server.transport, 0u);
@@ -460,18 +460,18 @@ TEST_F(TlsFixture, HandshakeAlpnHttp1Test){
 	ASSERT_TRUE(client.handshaked);
 	ASSERT_TRUE(server.handshaked);
 	// Проверяем что клиент получил свой числовой идентификатор http/1.1
-	ASSERT_EQ(tls::coder::alpn(client.transport), 9);
+	ASSERT_EQ(tls::coder::alpn::get(client.transport), 9);
 	// Проверяем что сервер получил свой числовой идентификатор http/1.1
-	ASSERT_EQ(tls::coder::alpn(server.transport), 1);
+	ASSERT_EQ(tls::coder::alpn::get(server.transport), 1);
 	// Проверяем что сведения клиента несут имя согласованного протокола
-	ASSERT_NE(tls::coder::info(client.transport).find("Protocol ALPN: http/1.1\n"), std::string::npos);
+	ASSERT_NE(tls::coder::io::info(client.transport).find("Protocol ALPN: http/1.1\n"), std::string::npos);
 	// Проверяем что сведения сервера несут имя согласованного протокола
-	ASSERT_NE(tls::coder::info(server.transport).find("Protocol ALPN: http/1.1\n"), std::string::npos);
+	ASSERT_NE(tls::coder::io::info(server.transport).find("Protocol ALPN: http/1.1\n"), std::string::npos);
 	// Разрушаем транспортные уровни и шаблоны контекста: обмен завершён
-	ASSERT_TRUE(tls::coder::destroy(client.transport));
-	ASSERT_TRUE(tls::coder::destroy(server.transport));
-	ASSERT_TRUE(tls::coder::destroy(client.context));
-	ASSERT_TRUE(tls::coder::destroy(server.context));
+	ASSERT_TRUE(tls::coder::io::destroy(client.transport));
+	ASSERT_TRUE(tls::coder::io::destroy(server.transport));
+	ASSERT_TRUE(tls::coder::io::destroy(client.context));
+	ASSERT_TRUE(tls::coder::io::destroy(server.context));
 }
 
 /**
@@ -489,31 +489,31 @@ TEST_F(TlsFixture, HandshakeAlpnAbsentTest){
 	// Эндпоинт сервера
 	::endpoint_t server;
 	// Создаём шаблон контекста безопасности клиента
-	client.context = tls::coder::context(event::node_t::CLIENT, event::protocol_t::TCP);
+	client.context = tls::coder::io::context(event::node_t::CLIENT, event::protocol_t::TCP);
 	// Создаём шаблон контекста безопасности сервера
-	server.context = tls::coder::context(event::node_t::SERVER, event::protocol_t::TCP);
+	server.context = tls::coder::io::context(event::node_t::SERVER, event::protocol_t::TCP);
 	// Проверяем что шаблоны контекста созданы
 	ASSERT_NE(client.context, 0u);
 	ASSERT_NE(server.context, 0u);
 	// Устанавливаем сертификат сервера
-	tls::coder::certificate(server.context, this->_certificate);
+	tls::coder::certificate::set(server.context, this->_certificate);
 	// Устанавливаем приватный ключ сервера
-	tls::coder::privateKey(server.context, this->_privateKey);
+	tls::coder::certificate::privateKey(server.context, this->_privateKey);
 	// Устанавливаем доверенный центр сертификации клиента
-	tls::coder::ca(client.context, this->_certificate);
+	tls::coder::certificate::ca(client.context, this->_certificate);
 	// Устанавливаем доменное имя удалённого узла на клиенте
-	tls::coder::serverNameIndication(client.context, "localhost");
+	tls::coder::sni::set(client.context, "localhost");
 	/**
 	 * Снимаем проверку сертификата на сервере: шаблон контекста создаётся
 	 * с включённой проверкой, а на серверном узле это означает требование
 	 * клиентского сертификата, то есть взаимную аутентификацию. Тесты
 	 * проверяют односторонний TLS, поэтому требование снимается явно
 	 */
-	tls::coder::validateServerNameIndication(server.context, false);
+	tls::coder::sni::validate(server.context, false);
 	// Создаём транспортный уровень клиента
-	client.transport = tls::coder::transport(client.context);
+	client.transport = tls::coder::io::transport(client.context);
 	// Создаём транспортный уровень сервера
-	server.transport = tls::coder::transport(server.context);
+	server.transport = tls::coder::io::transport(server.context);
 	// Проверяем что транспортные уровни созданы
 	ASSERT_NE(client.transport, 0u);
 	ASSERT_NE(server.transport, 0u);
@@ -526,13 +526,13 @@ TEST_F(TlsFixture, HandshakeAlpnAbsentTest){
 	ASSERT_TRUE(client.handshaked);
 	ASSERT_TRUE(server.handshaked);
 	// Проверяем что идентификатор протокола клиента остался нулевым
-	ASSERT_EQ(tls::coder::alpn(client.transport), 0);
+	ASSERT_EQ(tls::coder::alpn::get(client.transport), 0);
 	// Проверяем что идентификатор протокола сервера остался нулевым
-	ASSERT_EQ(tls::coder::alpn(server.transport), 0);
+	ASSERT_EQ(tls::coder::alpn::get(server.transport), 0);
 	// Сведения о соединении клиента
-	const std::string clientInfo = tls::coder::info(client.transport);
+	const std::string clientInfo = tls::coder::io::info(client.transport);
 	// Сведения о соединении сервера
-	const std::string serverInfo = tls::coder::info(server.transport);
+	const std::string serverInfo = tls::coder::io::info(server.transport);
 	// Проверяем что строка протокола клиента присутствует с пустым именем
 	ASSERT_NE(clientInfo.find("Protocol ALPN: \n"), std::string::npos);
 	// Проверяем что строка протокола сервера присутствует с пустым именем
@@ -542,10 +542,10 @@ TEST_F(TlsFixture, HandshakeAlpnAbsentTest){
 	// Проверяем что пустое имя не выдаётся за http/1.1
 	ASSERT_EQ(clientInfo.find("Protocol ALPN: http/1.1"), std::string::npos);
 	// Разрушаем транспортные уровни и шаблоны контекста: обмен завершён
-	ASSERT_TRUE(tls::coder::destroy(client.transport));
-	ASSERT_TRUE(tls::coder::destroy(server.transport));
-	ASSERT_TRUE(tls::coder::destroy(client.context));
-	ASSERT_TRUE(tls::coder::destroy(server.context));
+	ASSERT_TRUE(tls::coder::io::destroy(client.transport));
+	ASSERT_TRUE(tls::coder::io::destroy(server.transport));
+	ASSERT_TRUE(tls::coder::io::destroy(client.context));
+	ASSERT_TRUE(tls::coder::io::destroy(server.context));
 }
 
 /**
@@ -561,37 +561,37 @@ TEST_F(TlsFixture, HandshakeAlpnAbsentTest){
  */
 TEST_F(TlsFixture, HandshakeMulticertTest){
 	// Создаём базовый шаблон контекста безопасности сервера
-	const tls::coder::id_t base = tls::coder::context(event::node_t::SERVER, event::protocol_t::TCP);
+	const tls::coder::id_t base = tls::coder::io::context(event::node_t::SERVER, event::protocol_t::TCP);
 	// Устанавливаем режим работы с несколькими сертификатами TLS
-	tls::coder::mode(base, tls::coder::mode_t::MULTICERT);
+	tls::coder::mode::set(base, tls::coder::mode_t::MULTICERT);
 	// Устанавливаем сертификат базового шаблона
-	tls::coder::certificate(base, this->_certificate);
+	tls::coder::certificate::set(base, this->_certificate);
 	// Устанавливаем приватный ключ базового шаблона
-	tls::coder::privateKey(base, this->_privateKey);
+	tls::coder::certificate::privateKey(base, this->_privateKey);
 	// Отключаем проверку имени сервера в сертификате
-	tls::coder::validateServerNameIndication(base, false);
+	tls::coder::sni::validate(base, false);
 	// Создаём шаблон с точным именем anyks.com
-	const tls::coder::id_t named = tls::coder::context(event::node_t::SERVER, event::protocol_t::TCP);
+	const tls::coder::id_t named = tls::coder::io::context(event::node_t::SERVER, event::protocol_t::TCP);
 	// Устанавливаем режим работы с несколькими сертификатами TLS
-	tls::coder::mode(named, tls::coder::mode_t::MULTICERT);
+	tls::coder::mode::set(named, tls::coder::mode_t::MULTICERT);
 	// Заводим шаблон в карте сплайса под именем anyks.com
-	tls::coder::serverNameIndication(named, "anyks.com");
+	tls::coder::sni::set(named, "anyks.com");
 	// Устанавливаем сертификат именованного шаблона
-	tls::coder::certificate(named, this->_certificate);
+	tls::coder::certificate::set(named, this->_certificate);
 	// Устанавливаем приватный ключ именованного шаблона
-	tls::coder::privateKey(named, this->_privateKey);
+	tls::coder::certificate::privateKey(named, this->_privateKey);
 	// Отключаем проверку имени сервера в сертификате
-	tls::coder::validateServerNameIndication(named, false);
+	tls::coder::sni::validate(named, false);
 	// Создаём шаблон с точным именем broken.test
-	const tls::coder::id_t broken = tls::coder::context(event::node_t::SERVER, event::protocol_t::TCP);
+	const tls::coder::id_t broken = tls::coder::io::context(event::node_t::SERVER, event::protocol_t::TCP);
 	// Устанавливаем режим работы с несколькими сертификатами TLS
-	tls::coder::mode(broken, tls::coder::mode_t::MULTICERT);
+	tls::coder::mode::set(broken, tls::coder::mode_t::MULTICERT);
 	// Заводим шаблон в карте сплайса под именем broken.test
-	tls::coder::serverNameIndication(broken, "broken.test");
+	tls::coder::sni::set(broken, "broken.test");
 	// Устанавливаем сертификат без приватного ключа: подлинность шаблона негодна
-	tls::coder::certificate(broken, this->_certificate);
+	tls::coder::certificate::set(broken, this->_certificate);
 	// Отключаем проверку имени сервера в сертификате
-	tls::coder::validateServerNameIndication(broken, false);
+	tls::coder::sni::validate(broken, false);
 	// Именованный шаблон с годной подлинностью выбирается по имени и проходит
 	ASSERT_TRUE(::__awh_multicert__(base, "anyks.com"));
 	// Без имени узла связь остаётся на общей подлинности базового шаблона
@@ -601,11 +601,11 @@ TEST_F(TlsFixture, HandshakeMulticertTest){
 	// Негодная подлинность выбранного шаблона обрывает рукопожатие: выбор по имени сработал
 	ASSERT_FALSE(::__awh_multicert__(base, "broken.test"));
 	// Разрушаем именованный шаблон: обмен завершён
-	ASSERT_TRUE(tls::coder::destroy(named));
+	ASSERT_TRUE(tls::coder::io::destroy(named));
 	// Разрушаем шаблон с негодной подлинностью: обмен завершён
-	ASSERT_TRUE(tls::coder::destroy(broken));
+	ASSERT_TRUE(tls::coder::io::destroy(broken));
 	// Разрушаем базовый шаблон: обмен завершён
-	ASSERT_TRUE(tls::coder::destroy(base));
+	ASSERT_TRUE(tls::coder::io::destroy(base));
 }
 
 /**
@@ -621,30 +621,30 @@ TEST_F(TlsFixture, HandshakeUntrustedCertificateTest){
 	// Эндпоинт сервера
 	::endpoint_t server;
 	// Создаём шаблоны контекста безопасности
-	client.context = tls::coder::context(event::node_t::CLIENT, event::protocol_t::TCP);
-	server.context = tls::coder::context(event::node_t::SERVER, event::protocol_t::TCP);
+	client.context = tls::coder::io::context(event::node_t::CLIENT, event::protocol_t::TCP);
+	server.context = tls::coder::io::context(event::node_t::SERVER, event::protocol_t::TCP);
 	// Проверяем что шаблоны контекста созданы
 	ASSERT_NE(client.context, 0u);
 	ASSERT_NE(server.context, 0u);
 	// Устанавливаем сертификат и приватный ключ сервера
-	tls::coder::certificate(server.context, this->_certificate);
-	tls::coder::privateKey(server.context, this->_privateKey);
+	tls::coder::certificate::set(server.context, this->_certificate);
+	tls::coder::certificate::privateKey(server.context, this->_privateKey);
 	// Устанавливаем доменное имя удалённого узла на клиенте
-	tls::coder::serverNameIndication(client.context, "localhost");
+	tls::coder::sni::set(client.context, "localhost");
 	/**
 	 * Снимаем проверку сертификата на сервере: шаблон контекста создаётся
 	 * с включённой проверкой, а на серверном узле это означает требование
 	 * клиентского сертификата, то есть взаимную аутентификацию. Тест проверяет
 	 * односторонний TLS, поэтому требование снимается явно
 	 */
-	tls::coder::validateServerNameIndication(server.context, false);
+	tls::coder::sni::validate(server.context, false);
 	/**
 	 * Доверенный центр сертификации клиенту намеренно не задаётся: сертификат
 	 * сервера самоподписанный и в системном хранилище отсутствует
 	 */
-	client.transport = tls::coder::transport(client.context);
+	client.transport = tls::coder::io::transport(client.context);
 	// Создаём транспортный уровень сервера
-	server.transport = tls::coder::transport(server.context);
+	server.transport = tls::coder::io::transport(server.context);
 	// Проверяем что транспортные уровни созданы
 	ASSERT_NE(client.transport, 0u);
 	ASSERT_NE(server.transport, 0u);
@@ -660,8 +660,8 @@ TEST_F(TlsFixture, HandshakeUntrustedCertificateTest){
 	 * кодер помечает их на удаление самостоятельно, поэтому повторный вызов
 	 * отвергается. Удаляются только шаблоны контекста
 	 */
-	ASSERT_TRUE(tls::coder::destroy(client.context));
-	ASSERT_TRUE(tls::coder::destroy(server.context));
+	ASSERT_TRUE(tls::coder::io::destroy(client.context));
+	ASSERT_TRUE(tls::coder::io::destroy(server.context));
 }
 
 /**
@@ -689,10 +689,10 @@ TEST_F(TlsFixture, HandshakeCompressedCertificateTest){
 		// Запоминаем объём потока сервера
 		plain = server.sent;
 		// Выполняем удаление созданных объектов
-		ASSERT_TRUE(tls::coder::destroy(client.transport));
-		ASSERT_TRUE(tls::coder::destroy(server.transport));
-		ASSERT_TRUE(tls::coder::destroy(client.context));
-		ASSERT_TRUE(tls::coder::destroy(server.context));
+		ASSERT_TRUE(tls::coder::io::destroy(client.transport));
+		ASSERT_TRUE(tls::coder::io::destroy(server.transport));
+		ASSERT_TRUE(tls::coder::io::destroy(client.context));
+		ASSERT_TRUE(tls::coder::io::destroy(server.context));
 	}
 	/**
 	 * Перебираем методы сжатия сертификата
@@ -703,8 +703,8 @@ TEST_F(TlsFixture, HandshakeCompressedCertificateTest){
 		// Настраиваем контексты
 		::contexts(client, server, this->_certificate, this->_privateKey);
 		// Разрешаем сжатие сертификата обеим сторонам
-		tls::coder::compressors(client.context, {method});
-		tls::coder::compressors(server.context, {method});
+		tls::coder::compressors::set(client.context, {method});
+		tls::coder::compressors::set(server.context, {method});
 		// Запускаем транспортные уровни
 		::transports(client, server);
 		// Выполняем рукопожатие со сжатым сертификатом
@@ -712,10 +712,10 @@ TEST_F(TlsFixture, HandshakeCompressedCertificateTest){
 		// Проверяем что сертификат действительно ушёл сжатым
 		ASSERT_LT(server.sent, plain) << "метод " << static_cast <uint32_t> (method) << ": сжатие не случилось";
 		// Выполняем удаление созданных объектов
-		ASSERT_TRUE(tls::coder::destroy(client.transport));
-		ASSERT_TRUE(tls::coder::destroy(server.transport));
-		ASSERT_TRUE(tls::coder::destroy(client.context));
-		ASSERT_TRUE(tls::coder::destroy(server.context));
+		ASSERT_TRUE(tls::coder::io::destroy(client.transport));
+		ASSERT_TRUE(tls::coder::io::destroy(server.transport));
+		ASSERT_TRUE(tls::coder::io::destroy(client.context));
+		ASSERT_TRUE(tls::coder::io::destroy(server.context));
 	}
 }
 

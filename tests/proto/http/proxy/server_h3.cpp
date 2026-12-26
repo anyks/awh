@@ -483,7 +483,7 @@ namespace {
 				// Регистрируем коллбэк статуса прокси
 				this->_proxy->on <void (const event::status_t)> ("status", &H3Harness::proxyStatus, this, _1);
 				// Создаём QUIC-клиента на клиентском контексте безопасности
-				this->_client = std::make_unique <awh::client_t> (awh::tls::coder::transport(this->_security->context(awh::proto::quic::endpoint_t::CLIENT)));
+				this->_client = std::make_unique <awh::client_t> (awh::tls::coder::io::transport(this->_security->context(awh::proto::quic::endpoint_t::CLIENT)));
 				// Создаём событие клиента транспорта QUIC
 				this->_client->init(event::family_t::IPV4, event::type_t::DATAGRAM, event::protocol_t::QUIC);
 				// Устанавливаем транспортные параметры соединения клиента

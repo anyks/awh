@@ -338,7 +338,7 @@ namespace awhdemo {
 				// Если включён режим MULTICERT и клиент работает по TLS
 				if(this->_multicert && (this->_ctl > 0)){
 					// Субъект предъявленного сервером сертификата
-					const string peer = tls::coder::peerInfo(this->_ctl);
+					const string peer = tls::coder::peer::info(this->_ctl);
 					// Если субъект получен — проверяем выбор именованного сертификата
 					if(!peer.empty()){
 						// Выводим субъект сертификата сервера
@@ -604,31 +604,31 @@ namespace awhdemo {
 					// Устанавливаем протокол ALPN h3
 					alpn = {{0, "h3"}};
 				// Контекст безопасности сервера
-				const tls::coder::id_t cts = tls::coder::context(event::node_t::SERVER, protocol);
+				const tls::coder::id_t cts = tls::coder::io::context(event::node_t::SERVER, protocol);
 				// Если контекст безопасности сервера создан
 				if(cts > 0){
 					// Устанавливаем список протоколов ALPN серверу
-					tls::coder::alpn(cts, alpn);
+					tls::coder::alpn::set(cts, alpn);
 					// Устанавливаем сертификат сервера
-					tls::coder::certificate(cts, "../sh/certificates/server/cert.pem");
+					tls::coder::certificate::set(cts, "../sh/certificates/server/cert.pem");
 					// Устанавливаем приватный ключ сервера
-					tls::coder::privateKey(cts, "../sh/certificates/server/key.pem");
+					tls::coder::certificate::privateKey(cts, "../sh/certificates/server/key.pem");
 					// Отключаем проверку имени сервера в сертификате
-					tls::coder::validateServerNameIndication(cts, false);
+					tls::coder::sni::validate(cts, false);
 				}
 				// Контекст безопасности клиента
-				const tls::coder::id_t ctl = tls::coder::context(event::node_t::CLIENT, protocol);
+				const tls::coder::id_t ctl = tls::coder::io::context(event::node_t::CLIENT, protocol);
 				// Если контекст безопасности клиента создан
 				if(ctl > 0){
 					// Устанавливаем список протоколов ALPN клиенту
-					tls::coder::alpn(ctl, alpn);
+					tls::coder::alpn::set(ctl, alpn);
 					// Отключаем проверку имени сервера в сертификате
-					tls::coder::validateServerNameIndication(ctl, false);
+					tls::coder::sni::validate(ctl, false);
 				}
 				// Создаём серверный фасад на серверном контексте безопасности
 				this->_server = make_unique <server::awh_t> (cts);
 				// Создаём клиентский фасад на клиентском транспорте безопасности
-				this->_client = make_unique <client::awh_t> (tls::coder::transport(ctl));
+				this->_client = make_unique <client::awh_t> (tls::coder::io::transport(ctl));
 			}
 		private:
 			/**
@@ -883,39 +883,39 @@ namespace awhdemo {
 				// Если включён режим MULTICERT поверх TLS
 				if(settings.multicert){
 					// Контекст безопасности сервера TCP базового шаблона
-					const tls::coder::id_t cts = tls::coder::context(event::node_t::SERVER, event::protocol_t::TCP);
+					const tls::coder::id_t cts = tls::coder::io::context(event::node_t::SERVER, event::protocol_t::TCP);
 					// Устанавливаем режим мультисертификатов базового шаблона
-					tls::coder::mode(cts, tls::coder::mode_t::MULTICERT);
+					tls::coder::mode::set(cts, tls::coder::mode_t::MULTICERT);
 					// Контекст безопасности сервера TCP шаблона с точным доменным именем
-					const tls::coder::id_t ctsNamed = tls::coder::context(event::node_t::SERVER, event::protocol_t::TCP);
+					const tls::coder::id_t ctsNamed = tls::coder::io::context(event::node_t::SERVER, event::protocol_t::TCP);
 					// Устанавливаем режим мультисертификатов шаблона с точным именем
-					tls::coder::mode(ctsNamed, tls::coder::mode_t::MULTICERT);
+					tls::coder::mode::set(ctsNamed, tls::coder::mode_t::MULTICERT);
 					// Устанавливаем точное доменное имя шаблона после режима MULTICERT
-					tls::coder::serverNameIndication(ctsNamed, "anyks.com");
+					tls::coder::sni::set(ctsNamed, "anyks.com");
 					// Устанавливаем сертификат базового шаблона мультисертификатов
-					tls::coder::certificate(cts, "../sh/certificates/example/cert.pem");
+					tls::coder::certificate::set(cts, "../sh/certificates/example/cert.pem");
 					// Устанавливаем приватный ключ базового шаблона мультисертификатов
-					tls::coder::privateKey(cts, "../sh/certificates/example/key.pem");
+					tls::coder::certificate::privateKey(cts, "../sh/certificates/example/key.pem");
 					// Устанавливаем сертификат шаблона с точным доменным именем
-					tls::coder::certificate(ctsNamed, "../sh/certificates/server/cert.pem");
+					tls::coder::certificate::set(ctsNamed, "../sh/certificates/server/cert.pem");
 					// Устанавливаем приватный ключ шаблона с точным доменным именем
-					tls::coder::privateKey(ctsNamed, "../sh/certificates/server/key.pem");
+					tls::coder::certificate::privateKey(ctsNamed, "../sh/certificates/server/key.pem");
 					// Устанавливаем ALPN протокола серверу по версии HTTP
-					tls::coder::alpn(cts, ((settings.version == proto::http::version_t::HTTP2) ? vector <tls::coder::alpn_t> {{0, "h2"}} : vector <tls::coder::alpn_t> {{0, "http/1.1"}}));
+					tls::coder::alpn::set(cts, ((settings.version == proto::http::version_t::HTTP2) ? vector <tls::coder::alpn_t> {{0, "h2"}} : vector <tls::coder::alpn_t> {{0, "http/1.1"}}));
 					// Отключаем проверку имени сервера в сертификате
-					tls::coder::validateServerNameIndication(cts, false);
+					tls::coder::sni::validate(cts, false);
 					// Создаём серверный фасад на серверном контексте безопасности
 					this->_server = make_unique <server::awh_t> (cts);
 					// Контекст безопасности клиента TCP
-					const tls::coder::id_t ctl = tls::coder::context(event::node_t::CLIENT, event::protocol_t::TCP);
+					const tls::coder::id_t ctl = tls::coder::io::context(event::node_t::CLIENT, event::protocol_t::TCP);
 					// Устанавливаем ALPN клиента по версии HTTP
-					tls::coder::alpn(ctl, ((settings.version == proto::http::version_t::HTTP2) ? vector <tls::coder::alpn_t> {{0, "h2"}} : vector <tls::coder::alpn_t> {{0, "http/1.1"}}));
+					tls::coder::alpn::set(ctl, ((settings.version == proto::http::version_t::HTTP2) ? vector <tls::coder::alpn_t> {{0, "h2"}} : vector <tls::coder::alpn_t> {{0, "http/1.1"}}));
 					// Отключаем проверку имени сервера в сертификате
-					tls::coder::validateServerNameIndication(ctl, false);
+					tls::coder::sni::validate(ctl, false);
 					// Устанавливаем имя сервера в SNI запроса для выбора сертификата
-					tls::coder::serverNameIndication(ctl, "anyks.com");
+					tls::coder::sni::set(ctl, "anyks.com");
 					// Создаём транспортный уровень TLS клиента
-					this->_ctl = tls::coder::transport(ctl);
+					this->_ctl = tls::coder::io::transport(ctl);
 					// Создаём клиентский фасад на транспортном контексте безопасности
 					this->_client = make_unique <client::awh_t> (this->_ctl);
 				// Если нужны контексты безопасности TLS

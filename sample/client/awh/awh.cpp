@@ -326,7 +326,7 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 	// Если соединение защищено TLS
 	if(secure){
 		// Контекст безопасности клиента
-		const tls::coder::id_t ctl = tls::coder::context(event::node_t::CLIENT, event::protocol_t::TCP);
+		const tls::coder::id_t ctl = tls::coder::io::context(event::node_t::CLIENT, event::protocol_t::TCP);
 		// Если контекст безопасности не создан
 		if(ctl == 0){
 			// Выводим сообщение об ошибке
@@ -335,13 +335,13 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 			return EXIT_FAILURE;
 		}
 		// Устанавливаем имя сервера для SNI и проверки сертификата
-		tls::coder::serverNameIndication(ctl, url.host());
+		tls::coder::sni::set(ctl, url.host());
 		// Устанавливаем протокол ALPN HTTP/1.1
-		tls::coder::alpn(ctl, {tls::coder::alpn_t{0, "http/1.1"}});
+		tls::coder::alpn::set(ctl, {tls::coder::alpn_t{0, "http/1.1"}});
 		// Если проверка сертификата отключена
 		if(args.has("insecure"))
 			// Отключаем проверку сертификата и имени сервера
-			tls::coder::validateServerNameIndication(ctl, false);
+			tls::coder::sni::validate(ctl, false);
 		// Иначе загружаем доверенные центры
 		else {
 			// Путь к файлу доверенных центров
@@ -353,7 +353,7 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 			// Если файл доверенных центров найден
 			if(!caPath.empty())
 				// Загружаем доверенные центры
-				tls::coder::ca(ctl, caPath);
+				tls::coder::certificate::ca(ctl, caPath);
 			// Иначе проверка сертификата невозможна
 			else {
 				// Выводим сообщение об ошибке
@@ -363,7 +363,7 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 			}
 		}
 		// Создаём единый клиент на транспортном контексте TLS
-		clientPtr = make_unique <client::awh_t> (tls::coder::transport(ctl), & dns);
+		clientPtr = make_unique <client::awh_t> (tls::coder::io::transport(ctl), & dns);
 	// Иначе создаём единый клиент без TLS
 	} else clientPtr = make_unique <client::awh_t> (0, & dns);
 	// Ссылка на единый клиент

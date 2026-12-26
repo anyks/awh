@@ -53,7 +53,7 @@ settings.exchange.socket = event::type_t::STREAM;            // тип соке�
 settings.exchange.protocol = event::protocol_t::TCP;         // протокол обмена с прокси-сервером (TCP, SCTP, QUIC)
 settings.target.socket = event::type_t::STREAM;              // тип сокета транспорта целевого хоста туннеля
 settings.target.protocol = event::protocol_t::TCP;           // протокол транспорта целевого хоста туннеля
-settings.ctl = awh::tls::coder::transport(ctl);              // контекст безопасности TLS обмена с прокси-сервером
+settings.ctl = awh::tls::coder::io::transport(ctl);              // контекст безопасности TLS обмена с прокси-сервером
 client.proxy(settings);                                      // обмен пойдёт через туннель прокси
 ```
 
@@ -139,7 +139,7 @@ client.start();                                    // подключение п�
 `start`, `stop`.
 
 Для HTTP/3 фасад создаётся с TLS-контекстом:
-`client::websocket_t client(awh::tls::coder::transport(ctl))` и инициализируется как
+`client::websocket_t client(awh::tls::coder::io::transport(ctl))` и инициализируется как
 `init(IPV4, DATAGRAM, QUIC)` с параметрами QUIC (`params(...)` — метод базового клиента).
 
 Отправка и закрытие:

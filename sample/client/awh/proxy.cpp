@@ -338,25 +338,25 @@ typedef class ProxyDemo {
 			// Создаём цель и клиент с контекстами TLS либо без них
 			if(leg.tls){
 				// Контекст безопасности цели
-				const tls::coder::id_t cts = tls::coder::context(event::node_t::SERVER, event::protocol_t::TCP);
+				const tls::coder::id_t cts = tls::coder::io::context(event::node_t::SERVER, event::protocol_t::TCP);
 				// Устанавливаем ALPN протокола HTTP/1.1 цели
-				tls::coder::alpn(cts, {{0, "http/1.1"}});
+				tls::coder::alpn::set(cts, {{0, "http/1.1"}});
 				// Устанавливаем сертификат цели
-				tls::coder::certificate(cts, "../sh/certificates/server/cert.pem");
+				tls::coder::certificate::set(cts, "../sh/certificates/server/cert.pem");
 				// Устанавливаем приватный ключ цели
-				tls::coder::privateKey(cts, "../sh/certificates/server/key.pem");
+				tls::coder::certificate::privateKey(cts, "../sh/certificates/server/key.pem");
 				// Отключаем проверку имени сервера в сертификате цели
-				tls::coder::validateServerNameIndication(cts, false);
+				tls::coder::sni::validate(cts, false);
 				// Создаём целевой серверный фасад на контексте безопасности
 				this->_origin = make_unique <server::awh_t> (cts);
 				// Контекст безопасности клиента к цели
-				const tls::coder::id_t ctl = tls::coder::context(event::node_t::CLIENT, event::protocol_t::TCP);
+				const tls::coder::id_t ctl = tls::coder::io::context(event::node_t::CLIENT, event::protocol_t::TCP);
 				// Устанавливаем ALPN протокола HTTP/1.1 клиенту
-				tls::coder::alpn(ctl, {{0, "http/1.1"}});
+				tls::coder::alpn::set(ctl, {{0, "http/1.1"}});
 				// Отключаем проверку имени сервера в сертификате клиента
-				tls::coder::validateServerNameIndication(ctl, false);
+				tls::coder::sni::validate(ctl, false);
 				// Создаём клиентский фасад на транспорте безопасности
-				this->_client = make_unique <client::awh_t> (tls::coder::transport(ctl));
+				this->_client = make_unique <client::awh_t> (tls::coder::io::transport(ctl));
 			// Иначе стороны создаются без контекста безопасности
 			} else {
 				// Создаём целевой серверный фасад без TLS

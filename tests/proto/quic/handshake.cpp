@@ -317,7 +317,7 @@ TEST_F(QuicFixture, HandshakeAlpnMismatchTest){
 	ASSERT_GE(static_cast <uint64_t> (server.error()), static_cast <uint64_t> (awh::proto::quic::error_t::CRYPTO_ERROR));
 	ASSERT_LE(static_cast <uint64_t> (server.error()), (static_cast <uint64_t> (awh::proto::quic::error_t::CRYPTO_ERROR) + 0xFF));
 	// Удаляем созданный шаблон контекста безопасности
-	ASSERT_TRUE(awh::tls::coder::destroy(context));
+	ASSERT_TRUE(awh::tls::coder::io::destroy(context));
 }
 
 /**
@@ -330,15 +330,15 @@ TEST_F(QuicFixture, HandshakeVerifyFailedTest){
 	 * тестовый сертификат в качестве доверенного якоря, а здесь проверяется
 	 * отказ проверки самоподписанного сертификата без него
 	 */
-	const awh::tls::coder::id_t context = awh::tls::coder::context(awh::event::node_t::CLIENT, awh::event::protocol_t::QUIC);
+	const awh::tls::coder::id_t context = awh::tls::coder::io::context(awh::event::node_t::CLIENT, awh::event::protocol_t::QUIC);
 	// Проверяем что шаблон контекста создан
 	ASSERT_NE(context, 0u);
 	// Устанавливаем список поддерживаемых ALPN-протоколов
-	awh::tls::coder::alpn(context, {awh::tls::coder::alpn_t{0, "h3"}});
+	awh::tls::coder::alpn::set(context, {awh::tls::coder::alpn_t{0, "h3"}});
 	// Устанавливаем доменное имя удалённого сервера
-	awh::tls::coder::serverNameIndication(context, "localhost");
+	awh::tls::coder::sni::set(context, "localhost");
 	// Включаем проверку сертификата удалённого узла без доверенных центров
-	awh::tls::coder::validateServerNameIndication(context, true);
+	awh::tls::coder::sni::validate(context, true);
 	// Создаём эндпоинт клиента
 	handshake_t client(endpoint_t::CLIENT, context);
 	// Создаём эндпоинт сервера
@@ -357,7 +357,7 @@ TEST_F(QuicFixture, HandshakeVerifyFailedTest){
 	// Проверяем что клиент зарегистрировал ошибку транспорта
 	ASSERT_NE(client.error(), awh::proto::quic::error_t::NO_ERROR);
 	// Удаляем созданный шаблон контекста безопасности
-	ASSERT_TRUE(awh::tls::coder::destroy(context));
+	ASSERT_TRUE(awh::tls::coder::io::destroy(context));
 }
 
 /**

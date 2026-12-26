@@ -1034,7 +1034,7 @@ class H3WsHarness {
 			// Регистрируем коллбэк принятого сервером сообщения
 			this->_server->on <void (const event::id_t, const uint64_t, const uint8_t *, const size_t, const bool)> ("message", &H3WsHarness::serverMessage, this, _1, _2, _3, _4, _5);
 			// Создаём клиента на клиентском контексте безопасности
-			this->_client = std::make_unique <client_t> (awh::tls::coder::transport(this->_security->context(awh::proto::quic::endpoint_t::CLIENT)));
+			this->_client = std::make_unique <client_t> (awh::tls::coder::io::transport(this->_security->context(awh::proto::quic::endpoint_t::CLIENT)));
 			// Создаём событие клиента транспорта QUIC
 			this->_client->init(event::family_t::IPV4, event::type_t::DATAGRAM, event::protocol_t::QUIC);
 			// Устанавливаем транспортные параметры соединения клиента
@@ -1707,7 +1707,7 @@ namespace {
 					// Создаём серверный фасад на серверном контексте безопасности
 					this->_server = std::make_unique <server::websocket_t> (this->_security->context(awh::proto::quic::endpoint_t::SERVER));
 					// Создаём клиентский фасад на клиентском контексте безопасности
-					this->_client = std::make_unique <client::websocket_t> (awh::tls::coder::transport(this->_security->context(awh::proto::quic::endpoint_t::CLIENT)));
+					this->_client = std::make_unique <client::websocket_t> (awh::tls::coder::io::transport(this->_security->context(awh::proto::quic::endpoint_t::CLIENT)));
 					// Устанавливаем транспортные параметры соединений QUIC серверу
 					this->_server->params(this->makeParams());
 					// Устанавливаем транспортные параметры соединения QUIC клиенту
@@ -2888,15 +2888,15 @@ namespace {
 				// Если обмен ведётся с TLS к целевому хосту — целевой сервер работает на контексте безопасности
 				if(leg.tls){
 					// Контекст безопасности целевого сервера
-					const tls::coder::id_t cts = tls::coder::context(event::node_t::SERVER, event::protocol_t::TCP);
+					const tls::coder::id_t cts = tls::coder::io::context(event::node_t::SERVER, event::protocol_t::TCP);
 					// Устанавливаем приватный ключ целевого сервера из каталога образцов
-					tls::coder::privateKey(cts, "../sh/certificates/server/key.pem");
+					tls::coder::certificate::privateKey(cts, "../sh/certificates/server/key.pem");
 					// Устанавливаем сертификат целевого сервера из каталога образцов
-					tls::coder::certificate(cts, "../sh/certificates/server/cert.pem");
+					tls::coder::certificate::set(cts, "../sh/certificates/server/cert.pem");
 					// Отключаем проверку имени сервера в сертификате
-					tls::coder::validateServerNameIndication(cts, false);
+					tls::coder::sni::validate(cts, false);
 					// Устанавливаем ALPN протоколов целевому серверу
-					tls::coder::alpn(cts, {{0, "h2"}, {1, "http/1.1"}});
+					tls::coder::alpn::set(cts, {{0, "h2"}, {1, "http/1.1"}});
 					// Создаём целевой серверный фасад WebSocket на контексте безопасности
 					this->_origin = std::make_unique <server::websocket_t> (cts);
 					// Включаем мультипротокольный режим выбора фронта по ALPN
@@ -2920,15 +2920,15 @@ namespace {
 				// Если обмен с прокси-сервером идёт по QUIC — прокси-сервер работает на контексте безопасности
 				if((leg.exchangeProtocol == event::protocol_t::QUIC) && !this->_socks5){
 					// Контекст безопасности прокси-сервера QUIC
-					const tls::coder::id_t cts = tls::coder::context(event::node_t::SERVER, event::protocol_t::QUIC);
+					const tls::coder::id_t cts = tls::coder::io::context(event::node_t::SERVER, event::protocol_t::QUIC);
 					// Устанавливаем ALPN протокола HTTP/3 прокси-серверу
-					tls::coder::alpn(cts, {tls::coder::alpn_t{0, "h3"}});
+					tls::coder::alpn::set(cts, {tls::coder::alpn_t{0, "h3"}});
 					// Устанавливаем приватный ключ прокси-сервера из каталога образцов
-					tls::coder::privateKey(cts, "../sh/certificates/server/key.pem");
+					tls::coder::certificate::privateKey(cts, "../sh/certificates/server/key.pem");
 					// Устанавливаем сертификат прокси-сервера из каталога образцов
-					tls::coder::certificate(cts, "../sh/certificates/server/cert.pem");
+					tls::coder::certificate::set(cts, "../sh/certificates/server/cert.pem");
 					// Отключаем проверку имени сервера в сертификате
-					tls::coder::validateServerNameIndication(cts, false);
+					tls::coder::sni::validate(cts, false);
 					// Создаём серверный фасад HTTP-прокси на контексте безопасности
 					this->_proxy = std::make_unique <server::http_proxy_t> (cts);
 					// Транспортные параметры соединений QUIC прокси-сервера
@@ -2993,13 +2993,13 @@ namespace {
 				// Если обмен ведётся с TLS к целевому хосту — клиент работает на контексте безопасности
 				if(leg.tls){
 					// Контекст безопасности клиента к целевому хосту
-					const tls::coder::id_t ctl = tls::coder::context(event::node_t::CLIENT, event::protocol_t::TCP);
+					const tls::coder::id_t ctl = tls::coder::io::context(event::node_t::CLIENT, event::protocol_t::TCP);
 					// Отключаем проверку имени сервера в сертификате
-					tls::coder::validateServerNameIndication(ctl, false);
+					tls::coder::sni::validate(ctl, false);
 					// Устанавливаем ALPN протокола клиенту
-					tls::coder::alpn(ctl, {tls::coder::alpn_t{9, "http/1.1"}});
+					tls::coder::alpn::set(ctl, {tls::coder::alpn_t{9, "http/1.1"}});
 					// Создаём клиентский фасад WebSocket на контексте безопасности
-					this->_client = std::make_unique <client::websocket_t> (tls::coder::transport(ctl));
+					this->_client = std::make_unique <client::websocket_t> (tls::coder::io::transport(ctl));
 				// Иначе клиент работает без TLS
 				} else
 					// Создаём клиентский фасад WebSocket
@@ -3048,13 +3048,13 @@ namespace {
 				// Если обмен с прокси-сервером идёт по QUIC — прокси-клиенту нужен контекст безопасности
 				if(leg.exchangeProtocol == event::protocol_t::QUIC){
 					// Контекст безопасности клиента обмена с прокси-сервером
-					const tls::coder::id_t ctl = tls::coder::context(event::node_t::CLIENT, event::protocol_t::QUIC);
+					const tls::coder::id_t ctl = tls::coder::io::context(event::node_t::CLIENT, event::protocol_t::QUIC);
 					// Устанавливаем ALPN протокола HTTP/3 клиенту обмена с прокси-сервером
-					tls::coder::alpn(ctl, {tls::coder::alpn_t{0, "h3"}});
+					tls::coder::alpn::set(ctl, {tls::coder::alpn_t{0, "h3"}});
 					// Отключаем проверку имени сервера в сертификате
-					tls::coder::validateServerNameIndication(ctl, false);
+					tls::coder::sni::validate(ctl, false);
 					// Передаём транспортный контекст безопасности прокси-клиенту
-					settings.ctl = tls::coder::transport(ctl);
+					settings.ctl = tls::coder::io::transport(ctl);
 				}
 				// Подключаем клиентский фасад через прокси-сервер
 				this->_client->proxy(settings);
@@ -3155,11 +3155,11 @@ namespace {
 				// Сбрасываем признак полученного отказа клиентского фасада
 				this->_refused = false;
 				// Контекст безопасности клиента к целевому хосту
-				const tls::coder::id_t ctl = tls::coder::context(event::node_t::CLIENT, event::protocol_t::TCP);
+				const tls::coder::id_t ctl = tls::coder::io::context(event::node_t::CLIENT, event::protocol_t::TCP);
 				// Отключаем проверку имени сервера в сертификате
-				tls::coder::validateServerNameIndication(ctl, false);
+				tls::coder::sni::validate(ctl, false);
 				// Создаём клиентский фасад WebSocket на контексте безопасности
-				this->_client = std::make_unique <client::websocket_t> (tls::coder::transport(ctl));
+				this->_client = std::make_unique <client::websocket_t> (tls::coder::io::transport(ctl));
 				// Создаём событие клиентского фасада
 				this->_client->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
 				// Устанавливаем адрес целевого сервера на локальной петле
@@ -4329,7 +4329,7 @@ namespace {
 					// Создаём серверный фасад на серверном контексте безопасности
 					this->_server = std::make_unique <server::websocket_t> (this->_security->context(awh::proto::quic::endpoint_t::SERVER));
 					// Создаём клиентский фасад на клиентском контексте безопасности
-					this->_client = std::make_unique <client::websocket_t> (awh::tls::coder::transport(this->_security->context(awh::proto::quic::endpoint_t::CLIENT)));
+					this->_client = std::make_unique <client::websocket_t> (awh::tls::coder::io::transport(this->_security->context(awh::proto::quic::endpoint_t::CLIENT)));
 					// Устанавливаем транспортные параметры соединений QUIC серверу
 					this->_server->params(this->makeParams());
 					// Устанавливаем транспортные параметры соединения QUIC клиенту

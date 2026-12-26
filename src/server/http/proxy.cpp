@@ -2417,7 +2417,7 @@ void awh::server::HttpProxy::accept(const event::id_t eid, const event::id_t cid
 	// Если настроен входящий транспорт TLS — запускаем рукопожатие с клиентом
 	if((this->_unit != nullptr) && (this->_id.cts > 0)){
 		// Создаём идентификатор транспортного уровня TLS
-		tls::coder::id_t ctl = tls::coder::transport(this->_id.cts);
+		tls::coder::id_t ctl = tls::coder::io::transport(this->_id.cts);
 		/**
 		 * Если сопоставление клиента с транспортом TLS зарегистрировано
 		 */
@@ -2434,36 +2434,36 @@ void awh::server::HttpProxy::accept(const event::id_t eid, const event::id_t cid
 				// Если клиент работает с адресами IPv4
 				case static_cast <uint8_t> (event::family_t::IPV4):
 					// Устанавливаем клиента TLS для события
-					tls::coder::peer(ctl, this->_unit->server.getAddress(cid, event::address_t::IPV4), this->_unit->server.getPort(cid));
+					tls::coder::peer::set(ctl, this->_unit->server.getAddress(cid, event::address_t::IPV4), this->_unit->server.getPort(cid));
 				break;
 				// Если клиент работает с адресами IPv6
 				case static_cast <uint8_t> (event::family_t::IPV6):
 					// Устанавливаем клиента TLS для события
-					tls::coder::peer(ctl, this->_unit->server.getAddress(cid, event::address_t::IPV6), this->_unit->server.getPort(cid));
+					tls::coder::peer::set(ctl, this->_unit->server.getAddress(cid, event::address_t::IPV6), this->_unit->server.getPort(cid));
 				break;
 			}
 			// Регистрируем функцию обратного вызова на изменение состояния TLS
-			tls::coder::on(ctl, [this, cid](const tls::coder::id_t id, const tls::coder::state_t state) noexcept {
+			tls::coder::io::on(ctl, [this, cid](const tls::coder::id_t id, const tls::coder::state_t state) noexcept {
 				// Передаём изменение состояния транспортного уровня TLS
 				this->stateTLS(id, cid, state);
 			});
 			// Регистрируем функцию обратного вызова на получение ошибок TLS
-			tls::coder::on(ctl, [this, cid](const tls::coder::id_t id, const tls::coder::error_t error, const string & message) noexcept {
+			tls::coder::io::on(ctl, [this, cid](const tls::coder::id_t id, const tls::coder::error_t error, const string & message) noexcept {
 				// Передаём ошибку транспортного уровня TLS
 				this->errorTLS(id, cid, error, message);
 			});
 			// Регистрируем функцию обратного вызова на получение снимка браузера отправившего ClientHello
-			tls::coder::on(ctl, [this, cid](const tls::coder::id_t id, const fingerprint::profile_t & browser) noexcept {
+			tls::coder::io::on(ctl, [this, cid](const tls::coder::id_t id, const fingerprint::profile_t & browser) noexcept {
 				// Передаём снимок браузера отправившего ClientHello
 				this->fingerprintTLS(id, cid, browser);
 			});
 			// Устанавливаем функцию обратного вызова на событие шифрования/дешифрования данных TLS
-			tls::coder::on(ctl, [this, cid](const tls::coder::id_t id, const tls::coder::event_t event, const uint8_t * buffer, const size_t size) noexcept {
+			tls::coder::io::on(ctl, [this, cid](const tls::coder::id_t id, const tls::coder::event_t event, const uint8_t * buffer, const size_t size) noexcept {
 				// Передаём событие шифрования/дешифрования транспортного уровня TLS
 				this->processTLS(id, cid, event, buffer, size, nullptr);
 			});
 			// Если рукопожатие TLS выполнено — ждём события его завершения
-			if(tls::coder::handshake(ctl))
+			if(tls::coder::io::handshake(ctl))
 				// Выходим из функции
 				return;
 		}
@@ -2783,7 +2783,7 @@ size_t awh::server::HttpProxy::sendEngine(const event::id_t eid, const void * bu
 	// Если для клиента установлен транспорт TLS — шифруем исходящие данные
 	if(record != this->_tls.safety.end()){
 		// Шифруем данные клиента; шифротекст уйдёт в сокет через событие шифрования TLS
-		if(!tls::coder::encrypt(record->second, buffer, size))
+		if(!tls::coder::io::encrypt(record->second, buffer, size))
 			// Возвращаем нулевой результат при отказе шифрования
 			return 0;
 		// Возвращаем размер принятых к шифрованию данных
@@ -2938,7 +2938,7 @@ void awh::server::HttpProxy::read(const event::id_t eid, const uint8_t * buffer,
 		 */
 		if(this->activeTLS(eid)){
 			// Если данные клиента не расшифрованы — сообщаем об ошибке транспортного уровня
-			if(!tls::coder::decrypt(this->_tls.safety[eid], buffer, size)){
+			if(!tls::coder::io::decrypt(this->_tls.safety[eid], buffer, size)){
 				// Если функция обратного вызова не установлена
 				if(!this->_callback.is("error_tls")){
 					/**

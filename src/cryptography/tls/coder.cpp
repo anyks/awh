@@ -180,7 +180,7 @@ namespace {
 	/**
 	 * @brief Объект для работы с отпечатками TLS
 	 *
-	 * @details Задаётся функцией fingerprint() и принадлежит тому потоку,
+	 * @details Задаётся функцией browser::store() и принадлежит тому потоку,
 	 *          который его задал: у каждого потока свой обмен и свои отпечатки
 	 *
 	 */
@@ -652,8 +652,8 @@ namespace {
 		 * @details Транспорт QUIC рукопожатия собственным контекстом связи не ведёт -
 		 *          его выполняет машинка QUIC отдельной связью по уровням, - и цепочка
 		 *          сертификатов собеседника до связи транспортного уровня не доходит.
-		 *          Машинка сообщает её в verified(), откуда имя владельца и сохраняется
-		 *          здесь, чтобы peerInfo() отдавал его и для QUIC.
+		 *          Машинка сообщает её в quic::verified(), откуда имя владельца и сохраняется
+		 *          здесь, чтобы peer::info() отдавал его и для QUIC.
 		 *
 		 */
 		string peerSubject;
@@ -2453,9 +2453,7 @@ namespace compressor {
  *
  */
 awh::tls::coder::CipherInfo::CipherInfo() noexcept :
- tls13(false),
- name{""}, origin{""},
- cipher(cipher_t::UNKNOWN) {}
+ tls13(false), name{""}, origin{""}, cipher(cipher_t::UNKNOWN) {}
 
 /**
  * @brief Конструктор
@@ -2499,16 +2497,7 @@ void awh::tls::coder::threadSafety(const bool mode) noexcept {
 	// Устанавливаем режим безопасности работы потоков
 	::__awh_thread_safety__ = (mode ? event::mode_t::ENABLED : event::mode_t::DISABLED);
 }
-/**
- * @brief Функция подключения объекта для работы с отпечатками TLS
- *
- * @param fgp объект для работы с отпечатками TLS
- *
- */
-void awh::tls::coder::fingerprint(const fingerprint::store_t * fgp) noexcept {
-	// Сохраняем объект для работы с отпечатками TLS
-	::__awh_fgp__ = fgp;
-}
+
 /**
  * @brief Функция получения общей информации о TLS соединении
  *
@@ -2516,7 +2505,7 @@ void awh::tls::coder::fingerprint(const fingerprint::store_t * fgp) noexcept {
  * @return   общая информация о TLS соединении
  *
  */
-string awh::tls::coder::info(const id_t id) noexcept {
+string awh::tls::coder::io::info(const id_t id) noexcept {
 	/**
 	 * Перехватываем ошибки
 	 */
@@ -2580,13 +2569,1323 @@ string awh::tls::coder::info(const id_t id) noexcept {
 	return "";
 }
 /**
+ * @brief Функция сброса связи TLS для повторного рукопожатия
+ *
+ * @details Связь заменяется новой, заведённой из того же шаблона контекста
+ *          безопасности: настройки сохраняются, ключи и счётчики начинаются
+ *          заново, признак выполненного рукопожатия снимается. close_notify
+ *          не отправляется - сброс работает после обрыва соединения. Сервер
+ *          дейтаграммного транспорта, как и после io::transport(), ждёт установки
+ *          адреса собеседника работой peer::set().
+ *
+ * @param id идентификатор транспортного уровня
+ * @return   результат выполнения сброса
+ *
+ */
+bool awh::tls::coder::io::reset(const id_t id) noexcept {
+	// Переменная результата
+	bool result = false;
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Закрепляем участника в глобальном реестре TLS
+		const auto pin = ::ssl::registry::pin(id);
+		// Если идентификатор контекста TLS найден
+		if(pin != nullptr){
+			/**
+			 * Определяем уровень транспортной безопасности
+			 */
+			switch(static_cast <uint8_t> (reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer)){
+				// Если уровень является шаблонным контекстом безопасности
+				case static_cast <uint8_t> (layer_t::CTS): {
+					// Извлекаем объект шаблона контекста безопасности
+					auto member = reinterpret_cast <::cts_t *> (static_cast <uintptr_t> (id));
+					// Если функция обратного вызова состояния установлена
+					if(member->callback.state != nullptr)
+						// Вызываем функцию обратного вызова состояния
+						member->callback.state(id, state_t::FAILED);
+					// Получаем текст ошибки
+					const string error = "Invalid layer for reset operation";
+					// Если функция обратного вызова ошибки установлена
+					if(member->callback.error != nullptr)
+						// Вызываем функцию обратного вызова ошибки
+						member->callback.error(id, error_t::INVALID_LAYER, error);
+					// Если функция обратного вызова ошибки не установлена
+					else {
+						/**
+						 * Если включён режим отладки
+						 */
+						#if defined(DEBUG_MODE)
+							// Записываем ошибку в лог
+							log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.c_str());
+						/**
+						 * Если режим отладки не включён
+						 */
+						#else
+							// Записываем ошибку в лог
+							log::print("%s", log::flag_t::CRITICAL, error.c_str());
+						#endif
+					}
+				} break;
+				// Если уровень является транспортной передачей данных
+				case static_cast <uint8_t> (layer_t::CTL): {
+					// Извлекаем объект транспортного уровня передачи
+					auto member = reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id));
+					// Создаём охранника участника обмена защищёнными данными
+					::local::guard_t guard(member);
+					// Если участник помечен мусорным
+					if(member->state & ::state::GARBAGE_MODE)
+						// Выходим из переключателя
+						break;
+					// Если шаблон контекста безопасности отсутствует
+					if(member->cts == nullptr)
+						// Выходим из переключателя
+						break;
+					// Если связь из настроек шаблона заведена
+					if(::ssl::establish(member, member->cts, id)){
+						// Снимаем признак выполненного рукопожатия
+						member->state &= ~state::HANDSHAKE_MODE;
+						// Очищаем буфер сборки ClientHello
+						member->hello.clear();
+						// Сбрасываем выбранный ALPN-протокол
+						member->alpn.id = 0;
+						// Если узел является клиентом и идентификатор цифрового отпечатка браузера установлен
+						if((member->node == event::node_t::CLIENT) && (member->fid != 0) && (::__awh_fgp__ != nullptr))
+							// Повторно активируем наложение цифрового отпечатка браузера на TLS-соединение
+							tls::coder::browser::set(id, member->fid);
+						// Устанавливаем положительный результат
+						result = true;
+					// Если связь завести не удалось
+					} else {
+						// Отбрасываем негодную связь клиента: повторный сброс заведёт её заново
+						member->client.reset();
+						// Отбрасываем негодную связь сервера: повторный сброс заведёт её заново
+						member->server.reset();
+					}
+				} break;
+			}
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+	// Возвращаем результат
+	return result;
+}
+/**
+ * @brief Функция удаления контекста TLS
+ *
+ * @note После io::destroy() id помечается GARBAGE_MODE; дальнейшие вызовы функций
+ *       с этим id недопустимы. Физическое удаление из реестра — при refs==0.
+ *
+ * @param id идентификатор транспортного уровня или шаблона контекста безопасности
+ * @return   результат выполнения удаления
+ *
+ */
+bool awh::tls::coder::io::destroy(const id_t id) noexcept {
+	// Переменная результата
+	bool result = false;
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		/**
+		 * @brief Закрепляем участника в глобальном реестре TLS
+		 *
+		 * @details Закрепление идёт с допуском помеченных мусорным: участника мог пометить
+		 *          путь ошибки внутри самих работ обмена, и отказ в снятии оставил бы его
+		 *          память удержанной до конца работы приложения.
+		 *
+		 */
+		const auto pin = ::ssl::registry::pin(id, true);
+		// Если идентификатор контекста TLS найден
+		if((result = (pin != nullptr))){
+			// Извлекаем участника обмена защищёнными данными
+			::member_t * member = reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id));
+			// Признак участника, уже помеченного мусорным путём ошибки
+			const bool garbage = ((member->state & ::state::GARBAGE_MODE) > 0);
+			/**
+			 * Определяем уровень транспортной безопасности
+			 */
+			switch(static_cast <uint8_t> (member->layer)){
+				// Если уровень является шаблонным контекстом безопасности
+				case static_cast <uint8_t> (layer_t::CTS): {
+					// Извлекаем объект шаблона контекста безопасности
+					auto member = reinterpret_cast <::cts_t *> (static_cast <uintptr_t> (id));
+					// Если узел является сервером
+					if(member->node == event::node_t::SERVER){
+						// Если название хоста уже установлено
+						if(!member->host.empty())
+							// Ищем запись в глобальной карте сопоставления имён хостов и идентификаторов узлов TLS
+							::ssl::registry::spliceErase(member->proto, member->host);
+					}
+					/**
+					 * @brief Если функция обратного вызова состояния установлена, а участник ещё не помечен
+					 *
+					 * @details Извещение уходит один раз: путь ошибки внутри работ обмена уже
+					 *          известил вызывающую сторону, пометив участника мусорным, и второе
+					 *          извещение о том же событии выдало бы одно снятие за два.
+					 *
+					 */
+					if(!garbage && (member->callback.state != nullptr))
+						// Вызываем функцию обратного вызова состояния
+						member->callback.state(id, state_t::DESTROYED);
+					/**
+					 * @brief Устанавливаем режим удаления участника обмена защищёнными данными
+					 *
+					 * @details Признак снятия ставится вместе с признаком мусорного: память
+					 *          возвращается охранником лишь по нему, и ставит его одно только
+					 *          снятие по требованию вызывающей стороны.
+					 *
+					 */
+					member->state |= (::state::GARBAGE_MODE | ::state::RELEASED_MODE);
+				} break;
+				// Если уровень является транспортной передачей данных
+				case static_cast <uint8_t> (layer_t::CTL): {
+					// Извлекаем объект транспортного уровня передачи
+					auto member = reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id));
+					/**
+					 * @brief Если функция обратного вызова состояния установлена, а участник ещё не помечен
+					 *
+					 * @details Извещение уходит один раз: путь ошибки внутри работ обмена уже
+					 *          известил вызывающую сторону, пометив участника мусорным, и второе
+					 *          извещение о том же событии выдало бы одно снятие за два.
+					 *
+					 */
+					if(!garbage && (member->callback.state != nullptr))
+						// Вызываем функцию обратного вызова состояния
+						member->callback.state(id, state_t::DESTROYED);
+					/**
+					 * @brief Устанавливаем режим удаления участника обмена защищёнными данными
+					 *
+					 * @details Признак снятия ставится вместе с признаком мусорного: память
+					 *          возвращается охранником лишь по нему, и ставит его одно только
+					 *          снятие по требованию вызывающей стороны.
+					 *
+					 */
+					member->state |= (::state::GARBAGE_MODE | ::state::RELEASED_MODE);
+				} break;
+			}
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+	// Возвращаем результат
+	return result;
+}
+/**
+ * @brief Функция завершения TLS соединения
+ *
+ * @param id идентификатор события
+ * @return   результат выполнения завершения
+ *
+ */
+bool awh::tls::coder::io::shutdown(const id_t id) noexcept {
+	// Переменная результата
+	bool result = false;
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Закрепляем участника в глобальном реестре TLS
+		const auto pin = ::ssl::registry::pin(id);
+		// Если идентификатор контекста TLS найден
+		if(pin != nullptr){
+			/**
+			 * Определяем уровень транспортной безопасности
+			 */
+			switch(static_cast <uint8_t> (reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer)){
+				// Если уровень является шаблонным контекстом безопасности
+				case static_cast <uint8_t> (layer_t::CTS): {
+					// Извлекаем объект шаблона контекста безопасности
+					auto member = reinterpret_cast <::cts_t *> (static_cast <uintptr_t> (id));
+					// Если функция обратного вызова состояния установлена
+					if(member->callback.state != nullptr)
+						// Вызываем функцию обратного вызова состояния
+						member->callback.state(id, state_t::FAILED);
+					// Получаем текст ошибки
+					const string error = "Invalid layer for shutdown operation";
+					// Если функция обратного вызова ошибки установлена
+					if(member->callback.error != nullptr)
+						// Вызываем функцию обратного вызова ошибки
+						member->callback.error(id, error_t::INVALID_LAYER, error);
+					// Если функция обратного вызова ошибки не установлена
+					else {
+						/**
+						 * Если включён режим отладки
+						 */
+						#if defined(DEBUG_MODE)
+							// Записываем ошибку в лог
+							log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.c_str());
+						/**
+						 * Если режим отладки не включён
+						 */
+						#else
+							// Записываем ошибку в лог
+							log::print("%s", log::flag_t::CRITICAL, error.c_str());
+						#endif
+					}
+				} break;
+				// Если уровень является транспортной передачей данных
+				case static_cast <uint8_t> (layer_t::CTL): {
+					// Извлекаем объект транспортного уровня передачи
+					auto member = reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id));
+					// Создаём охранника участника обмена защищёнными данными
+					::local::guard_t guard(member);
+					// Если узел является клиентом и связь заведена
+					if((member->node == event::node_t::CLIENT) && (member->client != nullptr))
+						// Завершаем связь клиента
+						result = (member->client->close() == nts::context::error_t::NONE);
+					// Если узел является сервером и связь заведена
+					else if((member->node == event::node_t::SERVER) && (member->server != nullptr))
+						// Завершаем связь сервера
+						result = (member->server->close() == nts::context::error_t::NONE);
+					/**
+					 * Выдаём накопленные байты после завершения связи.
+					 * close_notify попадает в накопитель и должен быть отправлен пиру немедленно.
+					 */
+					if(result && !::ssl::emitOutput(member, id))
+						// Устанавливаем отрицательный результат
+						result = false;
+					// Возвращаем результат
+					return result;
+				}
+			}
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+	// Возвращаем результат
+	return result;
+}
+/**
+ * @brief Функция выполнения TLS рукопожатия
+ *
+ * @note Hot path: id — валидный CTL из io::transport(); __awh_ssl_ids__ не проверяется.
+ *       Параллельные вызовы на один id должен сериализовать вызывающий код.
+ *
+ * @param id идентификатор события
+ * @return   результат выполнения рукопожатия
+ *
+ */
+bool awh::tls::coder::io::handshake(const id_t id) noexcept {
+	// Переменная результата
+	bool result = false;
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		/**
+		 * Определяем уровень транспортной безопасности
+		 */
+		switch(static_cast <uint8_t> (reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer)){
+			// Если уровень является шаблонным контекстом безопасности
+			case static_cast <uint8_t> (layer_t::CTS): {
+				// Извлекаем объект шаблона контекста безопасности
+				auto member = reinterpret_cast <::cts_t *> (static_cast <uintptr_t> (id));
+				// Создаём охранника участника обмена защищёнными данными
+				::local::guard_t guard(member);
+				// Если функция обратного вызова состояния установлена
+				if(member->callback.state != nullptr)
+					// Вызываем функцию обратного вызова состояния
+					member->callback.state(id, state_t::FAILED);
+				// Получаем текст ошибки
+				const string error = "Invalid layer for handshake operation";
+				// Если функция обратного вызова ошибки установлена
+				if(member->callback.error != nullptr)
+					// Вызываем функцию обратного вызова ошибки
+					member->callback.error(id, error_t::INVALID_LAYER, error);
+				// Если функция обратного вызова ошибки не установлена
+				else {
+					/**
+					 * Если включён режим отладки
+					 */
+					#if defined(DEBUG_MODE)
+						// Записываем ошибку в лог
+						log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.c_str());
+					/**
+					 * Если режим отладки не включён
+					 */
+					#else
+						// Записываем ошибку в лог
+						log::print("%s", log::flag_t::CRITICAL, error.c_str());
+					#endif
+				}
+			} break;
+			// Если уровень является транспортной передачей данных
+			case static_cast <uint8_t> (layer_t::CTL): {
+				// Извлекаем объект транспортного уровня передачи
+				auto member = reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id));
+				// Создаём охранника участника обмена защищёнными данными
+				::local::guard_t guard(member);
+				// Если участник помечен мусорным
+				if(member->state & ::state::GARBAGE_MODE)
+					// Выходим из переключателя
+					break;
+				// Если рукопожатие ещё не выполнено
+				if(!(result = (member->state & state::HANDSHAKE_MODE))){
+					// Выдаём накопленные байты отправки
+					result = ::ssl::emitOutput(member, id);
+					// Если связь установлена
+					if(::ssl::established(member)){
+						// Если цепочка сертификатов собеседника не прошла проверку доверия
+						if(!::ssl::verifyPeer(member)){
+							// Вызываем отказ доверия сертификату собеседника
+							::ssl::fail(member, id, error_t::CERT_FAILED, "Certificate is not trusted");
+							// Выходим из переключателя
+							break;
+						}
+						// Устанавливаем режим выполненного рукопожатия
+						member->state |= state::HANDSHAKE_MODE;
+						// Очищаем буфер сборки ClientHello
+						member->hello.clear();
+						// Индекс протокола
+						size_t index = 0;
+						// Название активного протокола связи
+						const string & proto = (
+							(member->node == event::node_t::CLIENT) ?
+							member->client->protocol() :
+							member->server->protocol()
+						);
+						/**
+						 * Перебираем список поддерживаемых ALPN-протоколов
+						 */
+						for(size_t i = 0; i < member->alpn.buffer.size();){
+							// Извлекаем размер протокола
+							const size_t size = member->alpn.buffer[i];
+							// Если размер протокола некорректен или выходит за пределы буфера
+							if((size == 0) || ((i + 1 + size) > member->alpn.buffer.size()))
+								// Выходим из цикла
+								break;
+							// Если протокол совпадает с активным протоколом
+							if((size == proto.size()) && (::memcmp(&member->alpn.buffer[i + 1], proto.data(), size) == 0)){
+								// Если индекс протокола не выходит за пределы списка
+								if(index < member->alpn.ids.size())
+									// Устанавливаем активный протокол
+									member->alpn.id = member->alpn.ids[index];
+								// Выходим из цикла
+								break;
+							}
+							// Смещаем смещение на размер протокола
+							i += (1 + size);
+							// Увеличиваем индекс протокола
+							index++;
+						}
+						// Если функция обратного вызова состояния установлена
+						if(member->callback.state != nullptr)
+							// Вызываем функцию обратного вызова состояния
+							member->callback.state(id, state_t::HANDSHAKED);
+						// Если узел является сервером и функция обратного вызова отпечатка установлена
+						if((member->node == event::node_t::SERVER) && (member->callback.fingerprint != nullptr)){
+							// Профиль отпечатка браузера
+							nts::fingerprint::profile_t profile;
+							// Если профиль отпечатка извлечён
+							if(member->server->profile(profile) == nts::context::error_t::NONE){
+								// Профиль отпечатка приветствия клиента для потребителя
+								fingerprint::profile_t wrapped;
+								// Заимствуем профиль отпечатка приветствия клиента
+								fingerprint::Access::borrow(wrapped, &profile);
+								// Вызываем функцию обратного вызова отпечатка браузера
+								member->callback.fingerprint(id, wrapped);
+							}
+						}
+					}
+				}
+			} break;
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+	// Возвращаем результат
+	return result;
+}
+/**
+ * @brief Функция повторной передачи данных
+ *
+ * @param id идентификатор события
+ * @return   результат выполнения повторной передачи
+ *
+ */
+bool awh::tls::coder::io::retransmit(const id_t id) noexcept {
+	// Переменная результата
+	bool result = false;
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Закрепляем участника в глобальном реестре TLS
+		const auto pin = ::ssl::registry::pin(id);
+		// Если идентификатор контекста TLS найден
+		if(pin != nullptr){
+			/**
+			 * Определяем уровень транспортной безопасности
+			 */
+			switch(static_cast <uint8_t> (reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer)){
+				// Если уровень является шаблонным контекстом безопасности
+				case static_cast <uint8_t> (layer_t::CTS): {
+					// Извлекаем объект шаблона контекста безопасности
+					auto member = reinterpret_cast <::cts_t *> (static_cast <uintptr_t> (id));
+					// Если функция обратного вызова состояния установлена
+					if(member->callback.state != nullptr)
+						// Вызываем функцию обратного вызова состояния
+						member->callback.state(id, state_t::FAILED);
+					// Получаем текст ошибки
+					const string error = "Invalid layer for retransmit operation";
+					// Если функция обратного вызова ошибки установлена
+					if(member->callback.error != nullptr)
+						// Вызываем функцию обратного вызова ошибки
+						member->callback.error(id, error_t::INVALID_LAYER, error);
+					// Если функция обратного вызова ошибки не установлена
+					else {
+						/**
+						 * Если включён режим отладки
+						 */
+						#if defined(DEBUG_MODE)
+							// Записываем ошибку в лог
+							log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.c_str());
+						/**
+						 * Если режим отладки не включён
+						 */
+						#else
+							// Записываем ошибку в лог
+							log::print("%s", log::flag_t::CRITICAL, error.c_str());
+						#endif
+					}
+				} break;
+				// Если уровень является транспортной передачей данных
+				case static_cast <uint8_t> (layer_t::CTL): {
+					// Извлекаем объект транспортного уровня передачи
+					auto member = reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id));
+					/**
+					 * Дослать данные, задержавшиеся в BIO буфере записи: доставка по UDP
+					 * ненадёжна (DTLS/QUIC), и повторная передача снимает застрявшие записи.
+					 * Пустой буфер - не ошибка, а успешный холостой вызов: слать нечего,
+					 * всё уже отправлено. Ошибкой считается лишь сбой выдачи, который
+					 * emitOutput() и отражает, возвращая false
+					 */
+					result = ::ssl::emitOutput(member, id);
+				} break;
+			}
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+	// Возвращаем результат
+	return result;
+}
+/**
+ * @brief Функция создания идентификатора транспортного уровня
+ *
+ * @param id идентификатор шаблона контекста безопасности
+ * @return   идентификатор транспортного уровня
+ *
+ */
+awh::tls::coder::id_t awh::tls::coder::io::transport(const id_t id) noexcept {
+	// Переменная результата
+	id_t result = 0;
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Закрепляем участника в глобальном реестре TLS
+		const auto pin = ::ssl::registry::pin(id);
+		// Если идентификатор контекста TLS найден
+		if(pin != nullptr){
+			/**
+			 * Определяем уровень транспортной безопасности
+			 */
+			switch(static_cast <uint8_t> (reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer)){
+				// Если уровень является шаблонным контекстом безопасности
+				case static_cast <uint8_t> (layer_t::CTS): {
+					// Извлекаем объект шаблона контекста безопасности
+					auto cts = reinterpret_cast <::cts_t *> (static_cast <uintptr_t> (id));
+					// Создаём новый транспортный уровень передачи и добавляем его в контейнер
+					auto ret = ::ssl::registry::emplace(::make_unique <::ctl_t> ());
+					// Извлекаем объект транспортного уровня передачи
+					::ctl_t * member = awh_cast <::ctl_t *> ((* ret).get());
+					{
+						// Устанавливаем шаблон контекста безопасности
+						member->cts = cts;
+						// Сохраняем итератор уровня защищённых сокетов
+						member->iterator = ret;
+						// Устанавливаем идентификатор цифрового отпечатка браузера
+						member->fid = cts->fid;
+						// Копируем список ECHConfig из шаблона контекста безопасности
+						member->ech = cts->ech;
+						// Устанавливаем ALPN-протоколы
+						member->alpn = cts->alpn;
+						// Устанавливаем тип узла события
+						member->node = cts->node;
+						// Устанавливаем тип протокола события
+						member->proto = cts->proto;
+						// Устанавливаем объект состояния
+						member->state = cts->state;
+						// Устанавливаем хост для уровня защищённых сокетов
+						member->host.name = cts->host;
+						// Получаем идентификатор контекста TLS
+						result = static_cast <id_t> (reinterpret_cast <uintptr_t> ((* ret).get()));
+						// Если связь завести не удалось
+						if(!::ssl::establish(member, cts, id)){
+							// Удаляем контекст TLS из контейнера уровней защищённых сокетов
+							member->erase(::__awh_ssl_members__);
+							// Выходим из функции
+							return 0;
+						}
+						// Сохраняем идентификатор контекста TLS в глобальном наборе идентификаторов контекстов TLS
+						::ssl::registry::add(result);
+						// Если идентификатор цифрового отпечатка браузера установлен — применяем CTL-настройки отпечатка
+						if((member->node == event::node_t::CLIENT) && (member->fid != 0) && (::__awh_fgp__ != nullptr))
+							// Активируем поддержку наложения цифрового отпечатка браузера на TLS-соединение
+							tls::coder::browser::set(result, member->fid);
+					}
+				} break;
+				// Если уровень является транспортной передачей данных
+				case static_cast <uint8_t> (layer_t::CTL): {
+					// Извлекаем объект транспортного уровня передачи
+					auto ctl = reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id));
+					// Если шаблон контекста безопасности отсутствует
+					if(ctl->cts == nullptr)
+						// Выходим из функции
+						return 0;
+					// Создаём новый транспортный уровень передачи и добавляем его в контейнер
+					auto ret = ::ssl::registry::emplace(::make_unique <::ctl_t> ());
+					// Извлекаем объект транспортного уровня передачи
+					::ctl_t * member = awh_cast <::ctl_t *> ((* ret).get());
+					{
+						// Сохраняем итератор уровня защищённых сокетов
+						member->iterator = ret;
+						// Устанавливаем шаблон контекста безопасности
+						member->cts = ctl->cts;
+						// Устанавливаем идентификатор цифрового отпечатка браузера
+						member->fid = ctl->fid;
+						// Копируем список ECHConfig из транспортного уровня
+						member->ech = ctl->ech;
+						// Устанавливаем ALPN-протоколы
+						member->alpn = ctl->alpn;
+						// Устанавливаем тип узла события
+						member->node = ctl->node;
+						// Устанавливаем тип протокола события
+						member->proto = ctl->proto;
+						// Устанавливаем объект состояния
+						member->state = ctl->state;
+						// Устанавливаем хост для уровня защищённых сокетов
+						member->host.name = ctl->host.name;
+						// Получаем идентификатор контекста TLS
+						result = static_cast <id_t> (reinterpret_cast <uintptr_t> ((* ret).get()));
+						// Если связь завести не удалось
+						if(!::ssl::establish(member, ctl->cts, id)){
+							// Удаляем контекст TLS из контейнера уровней защищённых сокетов
+							member->erase(::__awh_ssl_members__);
+							// Выходим из функции
+							return 0;
+						}
+						// Сохраняем идентификатор контекста TLS в глобальном наборе идентификаторов контекстов TLS
+						::ssl::registry::add(result);
+					}
+				} break;
+			}
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+	// Возвращаем результат
+	return result;
+}
+/**
+ * @brief Функция создания идентификатора шаблона контекста безопасности
+ *
+ * @param node  тип узла события
+ * @param proto тип протокола события
+ * @return      идентификатор шаблона контекста безопасности
+ *
+ */
+awh::tls::coder::id_t awh::tls::coder::io::context(const event::node_t node, const event::protocol_t proto) noexcept {
+	// Инициализируем TLS-модуль
+	::ssl::init();
+	// Переменная результата
+	id_t result = 0;
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Создаём новый уровень защищённых сокетов и добавляем его в контейнер
+		auto ret = ::ssl::registry::emplace(::make_unique <::cts_t> ());
+		// Извлекаем объект шаблона контекста безопасности
+		::cts_t * member = awh_cast <::cts_t *> ((* ret).get());
+		// Устанавливаем тип узла события
+		member->node = node;
+		// Устанавливаем тип протокола события
+		member->proto = proto;
+		// Сохраняем итератор уровня защищённых сокетов
+		member->iterator = ret;
+		// Устанавливаем режим проверки сертификата
+		member->state |= state::CERTIFICATE_VERIFY;
+		// Получаем идентификатор контекста TLS
+		result = static_cast <id_t> (reinterpret_cast <uintptr_t> ((* ret).get()));
+		/**
+		 * Определяем тип протокола подключения
+		 */
+		switch(static_cast <uint8_t> (proto)){
+			// Если протокол подключения QUIC
+			case static_cast <uint8_t> (event::protocol_t::QUIC):
+				// Транспорт QUIC допускает исключительно издание TLS 1.3 (RFC 9001 §4.2)
+				member->lowest = member->highest = 0x0304;
+			break;
+			// Во всех остальных случаях
+			default: {
+				// Устанавливаем наименьшее дозволенное издание TLS 1.2
+				member->lowest = 0x0303;
+				// Устанавливаем наибольшее дозволенное издание TLS 1.3
+				member->highest = 0x0304;
+			}
+		}
+		// Сохраняем идентификатор контекста TLS в глобальном наборе идентификаторов контекстов TLS
+		::ssl::registry::add(result);
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug(
+				"%s", __PRETTY_FUNCTION__, {
+					static_cast <uint16_t> (node),
+					static_cast <uint16_t> (proto)
+				}, log::flag_t::CRITICAL, error.what()
+			);
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+	// Возвращаем результат
+	return result;
+}
+/**
+ * @brief Функция шифрования данных
+ *
+ * @note Hot path: id — валидный CTL из io::transport(); __awh_ssl_ids__ не проверяется.
+ *       Параллельные вызовы на один id должен сериализовать вызывающий код.
+ *
+ * @param id     идентификатор события
+ * @param buffer буфер данных для шифрования
+ * @param size   размер буфера данных для шифрования
+ * @return       результат выполнения шифрования
+ *
+ */
+bool awh::tls::coder::io::encrypt(const id_t id, const void * buffer, const size_t size) noexcept {
+	// Переменная результата
+	bool result = false;
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Если данные для шифрования переданы корректно
+		if((buffer != nullptr) && (size > 0)){
+			/**
+			 * Определяем уровень транспортной безопасности
+			 */
+			switch(static_cast <uint8_t> (reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer)){
+				// Если уровень является шаблонным контекстом безопасности
+				case static_cast <uint8_t> (layer_t::CTS): {
+					// Извлекаем объект шаблона контекста безопасности
+					auto member = reinterpret_cast <::cts_t *> (static_cast <uintptr_t> (id));
+					// Создаём охранника участника обмена защищёнными данными
+					::local::guard_t guard(member);
+					// Если функция обратного вызова состояния установлена
+					if(member->callback.state != nullptr)
+						// Вызываем функцию обратного вызова состояния
+						member->callback.state(id, state_t::FAILED);
+					// Получаем текст ошибки
+					const string error = "Invalid layer for encryption operation";
+					// Если функция обратного вызова ошибки установлена
+					if(member->callback.error != nullptr)
+						// Вызываем функцию обратного вызова ошибки
+						member->callback.error(id, error_t::INVALID_LAYER, error);
+					// Если функция обратного вызова ошибки не установлена
+					else {
+						/**
+						 * Если включён режим отладки
+						 */
+						#if defined(DEBUG_MODE)
+							// Записываем ошибку в лог
+							log::debug("%s", __PRETTY_FUNCTION__, {id, buffer, size}, log::flag_t::CRITICAL, error.c_str());
+						/**
+						 * Если режим отладки не включён
+						 */
+						#else
+							// Записываем ошибку в лог
+							log::print("%s", log::flag_t::CRITICAL, error.c_str());
+						#endif
+					}
+				} break;
+				// Если уровень является транспортной передачей данных
+				case static_cast <uint8_t> (layer_t::CTL): {
+					// Извлекаем объект транспортного уровня передачи
+					auto member = reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id));
+					// Создаём охранника участника обмена защищёнными данными
+					::local::guard_t guard(member);
+					// Если рукопожатие выполнено успешно
+					if(member->state & state::HANDSHAKE_MODE){
+						// Если данные отправлены успешно
+						if((result = (::ssl::writeData(member, buffer, size) == nts::context::error_t::NONE))){
+							// Если функция обратного вызова записи данных установлена
+							if(member->callback.write != nullptr)
+								// Вызываем функцию обратного вызова записи данных
+								member->callback.write(id, event_t::ENCRYPTION, size);
+							// Выдаём накопленные байты отправки
+							result = ::ssl::emitOutput(member, id);
+						// Если данные не отправлены
+						} else {
+							// Выводим отказ записи данных
+							::ssl::fail(member, id, error_t::WRITE_FAILED, "Write is failed");
+							// Устанавливаем отрицательный результат
+							result = false;
+						}
+					// Если рукопожатие не выполнено
+					} else {
+						// Если функция обратного вызова состояния установлена
+						if(member->callback.state != nullptr)
+							// Вызываем функцию обратного вызова состояния
+							member->callback.state(id, state_t::FAILED);
+						// Получаем текст ошибки
+						const string error = ::ssl::error(id, "Handshake has not yet been completed");
+						// Если функция обратного вызова ошибки установлена
+						if(member->callback.error != nullptr)
+							// Вызываем функцию обратного вызова ошибки
+							member->callback.error(id, error_t::HANDSHAKE_FAILED, error);
+						// Если функция обратного вызова ошибки не установлена
+						else {
+							/**
+							 * Если включён режим отладки
+							 */
+							#if defined(DEBUG_MODE)
+								// Записываем ошибку в лог
+								log::debug("%s", __PRETTY_FUNCTION__, {id, buffer, size}, log::flag_t::WARNING, error.c_str());
+							/**
+							 * Если режим отладки не включён
+							 */
+							#else
+								// Записываем ошибку в лог
+								log::print("%s", log::flag_t::WARNING, error.c_str());
+							#endif
+						}
+					}
+				} break;
+			}
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id, buffer, size}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+	// Возвращаем результат
+	return result;
+}
+/**
+ * @brief Функция расшифровки данных
+ *
+ * @param id     идентификатор события
+ * @param buffer буфер данных для расшифровки
+ * @param size   размер буфера данных для расшифровки
+ * @return       результат выполнения расшифровки
+ *
+ */
+bool awh::tls::coder::io::decrypt(const id_t id, const void * buffer, const size_t size) noexcept {
+	// Переменная результата
+	bool result = false;
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Если данные для шифрования переданы корректно
+		if((buffer != nullptr) && (size > 0)){
+			/**
+			 * Определяем уровень транспортной безопасности
+			 */
+			switch(static_cast <uint8_t> (reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer)){
+				// Если уровень является шаблонным контекстом безопасности
+				case static_cast <uint8_t> (layer_t::CTS): {
+					// Извлекаем объект шаблона контекста безопасности
+					auto member = reinterpret_cast <::cts_t *> (static_cast <uintptr_t> (id));
+					// Создаём охранника участника обмена защищёнными данными
+					::local::guard_t guard(member);
+					// Если функция обратного вызова состояния установлена
+					if(member->callback.state != nullptr)
+						// Вызываем функцию обратного вызова состояния
+						member->callback.state(id, state_t::FAILED);
+					// Получаем текст ошибки
+					const string error = "Invalid layer for decryption operation";
+					// Если функция обратного вызова ошибки установлена
+					if(member->callback.error != nullptr)
+						// Вызываем функцию обратного вызова ошибки
+						member->callback.error(id, error_t::INVALID_LAYER, error);
+					// Если функция обратного вызова ошибки не установлена
+					else {
+						/**
+						 * Если включён режим отладки
+						 */
+						#if defined(DEBUG_MODE)
+							// Записываем ошибку в лог
+							log::debug("%s", __PRETTY_FUNCTION__, {id, buffer, size}, log::flag_t::CRITICAL, error.c_str());
+						/**
+						 * Если режим отладки не включён
+						 */
+						#else
+							// Записываем ошибку в лог
+							log::print("%s", log::flag_t::CRITICAL, error.c_str());
+						#endif
+					}
+				} break;
+				// Если уровень является транспортной передачей данных
+				case static_cast <uint8_t> (layer_t::CTL): {
+					// Извлекаем объект транспортного уровня передачи
+					auto member = reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id));
+					// Создаём охранника участника обмена защищёнными данными
+					::local::guard_t guard(member);
+					// Если принятые байты поданы успешно
+					if((result = (::ssl::pushInput(member, buffer, size) == nts::context::error_t::NONE))){
+						// Если функция обратного вызова записи данных установлена
+						if(member->callback.write != nullptr)
+							// Вызываем функцию обратного вызова записи данных
+							member->callback.write(id, event_t::DECRYPTION, size);
+						// Выдаём накопленные байты отправки
+						::ssl::emitOutput(member, id);
+						// Если рукопожатие ещё не выполнено
+						if(!(member->state & state::HANDSHAKE_MODE)){
+							// Проводим рукопожатие TLS
+							result = tls::coder::io::handshake(id);
+							// Если рукопожатие ещё не выполнено
+							if(!result || !(member->state & state::HANDSHAKE_MODE))
+								// Возвращаем результат
+								return result;
+						}
+						// Буфер принятых прикладных данных
+						vector <uint8_t> plain;
+						/**
+						 * Читаем все принятые прикладные данные из связи
+						 */
+						while((::ssl::readData(member, plain) == nts::context::error_t::NONE) && !plain.empty()){
+							// Если функция обратного вызова чтения данных установлена
+							if(member->callback.read != nullptr)
+								// Вызываем функцию обратного вызова чтения данных
+								member->callback.read(id, event_t::DECRYPTION, plain.data(), plain.size());
+							// Очищаем буфер принятых данных
+							plain.clear();
+						}
+					// Если принятые байты не поданы
+					} else {
+						// Выводим отказ чтения данных
+						::ssl::fail(member, id, error_t::READ_FAILED, "Read is failed");
+						// Устанавливаем отрицательный результат
+						result = false;
+					}
+				} break;
+			}
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id, buffer, size}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+	// Возвращаем результат
+	return result;
+}
+/**
+ * @brief Функция установки функции обратного вызова получения данных
+ *
+ * @param id       идентификатор транспортного уровня
+ * @param callback функция обратного вызова для установки
+ * @return         результат установки функции обратного вызова
+ *
+ */
+bool awh::tls::coder::io::on(const id_t id, read_callback_t callback) noexcept {
+	// Переменная результата
+	bool result = false;
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Закрепляем участника в глобальном реестре TLS
+		const auto pin = ::ssl::registry::pin(id);
+		// Если идентификатор контекста TLS найден
+		if(pin != nullptr){
+			// Если уровень является транспортной передачей данных
+			if((result = (reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer == layer_t::CTL))){
+				// Извлекаем объект транспортного уровня передачи
+				auto member = reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id));
+				// Устанавливаем функцию обратного вызова получения данных
+				member->callback.read = ::move(callback);
+			}
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+	// Возвращаем результат
+	return result;
+}
+/**
+ * @brief Функция установки функции обратного вызова передачи данных
+ *
+ * @param id       идентификатор транспортного уровня
+ * @param callback функция обратного вызова для установки
+ * @return         результат установки функции обратного вызова
+ *
+ */
+bool awh::tls::coder::io::on(const id_t id, write_callback_t callback) noexcept {
+	// Переменная результата
+	bool result = false;
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Закрепляем участника в глобальном реестре TLS
+		const auto pin = ::ssl::registry::pin(id);
+		// Если идентификатор контекста TLS найден
+		if(pin != nullptr){
+			// Если уровень является транспортной передачей данных
+			if((result = (reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer == layer_t::CTL))){
+				// Извлекаем объект транспортного уровня передачи
+				auto member = reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id));
+				// Устанавливаем функцию обратного вызова передачи данных
+				member->callback.write = ::move(callback);
+			}
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+	// Возвращаем результат
+	return result;
+}
+/**
+ * @brief Функция установки функции обратного вызова изменения состояния
+ *
+ * @param id       идентификатор транспортного уровня
+ * @param callback функция обратного вызова для установки
+ * @return         результат установки функции обратного вызова
+ *
+ */
+bool awh::tls::coder::io::on(const id_t id, state_callback_t callback) noexcept {
+	// Переменная результата
+	bool result = false;
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Закрепляем участника в глобальном реестре TLS
+		const auto pin = ::ssl::registry::pin(id);
+		// Если идентификатор контекста TLS найден
+		if((result = (pin != nullptr))){
+			/**
+			 * Определяем уровень транспортной безопасности
+			 */
+			switch(static_cast <uint8_t> (reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer)){
+				// Если уровень является шаблонным контекстом безопасности
+				case static_cast <uint8_t> (layer_t::CTS): {
+					// Извлекаем объект шаблона контекста безопасности
+					auto member = reinterpret_cast <::cts_t *> (static_cast <uintptr_t> (id));
+					// Устанавливаем функцию обратного вызова изменения состояния
+					member->callback.state = ::move(callback);
+				} break;
+				// Если уровень является транспортной передачей данных
+				case static_cast <uint8_t> (layer_t::CTL): {
+					// Извлекаем объект транспортного уровня передачи
+					auto member = reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id));
+					// Устанавливаем функцию обратного вызова изменения состояния
+					member->callback.state = ::move(callback);
+				} break;
+			}
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+	// Возвращаем результат
+	return result;
+}
+/**
+ * @brief Функция установки функции обратного вызова получения ошибок
+ *
+ * @param id       идентификатор транспортного уровня
+ * @param callback функция обратного вызова для установки
+ * @return         результат установки функции обратного вызова
+ *
+ */
+bool awh::tls::coder::io::on(const id_t id, error_callback_t callback) noexcept {
+	// Переменная результата
+	bool result = false;
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Закрепляем участника в глобальном реестре TLS
+		const auto pin = ::ssl::registry::pin(id);
+		// Если идентификатор контекста TLS найден
+		if((result = (pin != nullptr))){
+			/**
+			 * Определяем уровень транспортной безопасности
+			 */
+			switch(static_cast <uint8_t> (reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer)){
+				// Если уровень является шаблонным контекстом безопасности
+				case static_cast <uint8_t> (layer_t::CTS): {
+					// Извлекаем объект шаблона контекста безопасности
+					auto member = reinterpret_cast <::cts_t *> (static_cast <uintptr_t> (id));
+					// Устанавливаем функцию обратного вызова получения ошибок
+					member->callback.error = ::move(callback);
+				} break;
+				// Если уровень является транспортной передачей данных
+				case static_cast <uint8_t> (layer_t::CTL): {
+					// Извлекаем объект транспортного уровня передачи
+					auto member = reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id));
+					// Устанавливаем функцию обратного вызова получения ошибок
+					member->callback.error = ::move(callback);
+				} break;
+			}
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+	// Возвращаем результат
+	return result;
+}
+/**
+ * @brief Функция установки функции обратного вызова получения снимка браузера приславшего ClientHello
+ *
+ * @param id       идентификатор транспортного уровня
+ * @param callback функция обратного вызова для установки
+ * @return         результат установки функции обратного вызова
+ *
+ */
+bool awh::tls::coder::io::on(const id_t id, fingerprint_callback_t callback) noexcept {
+	// Переменная результата
+	bool result = false;
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Закрепляем участника в глобальном реестре TLS
+		const auto pin = ::ssl::registry::pin(id);
+		// Если идентификатор контекста TLS найден
+		if(pin != nullptr){
+			// Если уровень является транспортной передачей данных
+			if((result = (reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer == layer_t::CTL))){
+				// Извлекаем объект транспортного уровня передачи
+				auto member = reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id));
+				// Устанавливаем функцию обратного вызова получения снимка браузера приславшего ClientHello
+				member->callback.fingerprint = ::move(callback);
+			}
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+	// Возвращаем результат
+	return result;
+}
+
+/**
  * @brief Функция получения информации о одноразовом узле TLS
  *
  * @param id идентификатор события
  * @return   информация о одноразовом узле TLS
  *
  */
-string awh::tls::coder::peerInfo(const id_t id) noexcept {
+string awh::tls::coder::peer::info(const id_t id) noexcept {
 	/**
 	 * Перехватываем ошибки
 	 */
@@ -2643,974 +3942,6 @@ string awh::tls::coder::peerInfo(const id_t id) noexcept {
 	return "";
 }
 /**
- * @brief Функция получения информации о шифре
- *
- * @param id идентификатор события
- * @return   информация о шифре
- *
- */
-string awh::tls::coder::cipherInfo(const id_t id) noexcept {
-	/**
-	 * Перехватываем ошибки
-	 */
-	try {
-		// Закрепляем участника в глобальном реестре TLS
-		const auto pin = ::ssl::registry::pin(id);
-		// Если идентификатор контекста TLS найден
-		if(pin != nullptr){
-			/**
-			 * Определяем уровень транспортной безопасности
-			 */
-			switch(static_cast <uint8_t> (reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer)){
-				// Если уровень является шаблонным контекстом безопасности
-				case static_cast <uint8_t> (layer_t::CTS): {
-					// Извлекаем объект шаблона контекста безопасности
-					auto member = reinterpret_cast <::cts_t *> (static_cast <uintptr_t> (id));
-					// Если функция обратного вызова состояния установлена
-					if(member->callback.state != nullptr)
-						// Вызываем функцию обратного вызова состояния
-						member->callback.state(id, state_t::FAILED);
-					// Получаем текст ошибки
-					const string error = "Invalid layer for cipher info operation";
-					// Если функция обратного вызова ошибки установлена
-					if(member->callback.error != nullptr)
-						// Вызываем функцию обратного вызова ошибки
-						member->callback.error(id, error_t::CIPHER_FAILED, error);
-					// Если функция обратного вызова ошибки не установлена
-					else {
-						/**
-						 * Если включён режим отладки
-						 */
-						#if defined(DEBUG_MODE)
-							// Записываем ошибку в лог
-							log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.c_str());
-						/**
-						 * Если режим отладки не включён
-						 */
-						#else
-							// Записываем ошибку в лог
-							log::print("%s", log::flag_t::CRITICAL, error.c_str());
-						#endif
-					}
-				} break;
-				// Если уровень является транспортной передачей данных
-				case static_cast <uint8_t> (layer_t::CTL): {
-					// Извлекаем объект транспортного уровня передачи
-					auto member = reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id));
-					// Если узел является клиентом и связь заведена
-					if((member->node == event::node_t::CLIENT) && (member->client != nullptr))
-						// Извлекаем информацию о шифре
-						return ::ssl::suiteName(member->client->suite());
-					// Если узел является сервером и связь заведена
-					if((member->node == event::node_t::SERVER) && (member->server != nullptr))
-						// Извлекаем информацию о шифре
-						return ::ssl::suiteName(member->server->suite());
-				} break;
-			}
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-	// Возвращаем пустую строку
-	return "";
-}
-/**
- * @brief Функция получения информации о сертификате
- *
- * @param id идентификатор события
- * @return   информация о сертификате
- *
- */
-string awh::tls::coder::certificateInfo(const id_t id) noexcept {
-	/**
-	 * Перехватываем ошибки
-	 */
-	try {
-		// Закрепляем участника в глобальном реестре TLS
-		const auto pin = ::ssl::registry::pin(id);
-		// Если идентификатор контекста TLS найден
-		if(pin != nullptr){
-			// Если уровень является транспортной передачей данных
-			if(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer == layer_t::CTL){
-				// Извлекаем объект транспортного уровня передачи
-				auto member = reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id));
-				// Цепочка сертификатов собеседника
-				const vector <vector <uint8_t>> & chain = (member->node == event::node_t::CLIENT) ? member->client->peer() : member->server->peer();
-				// Если цепочка сертификатов не пустая
-				if(!chain.empty()){
-					// Объект сертификата
-					nts::x509::certificate_t cert;
-					// Если сертификат разобран
-					if(cert.parse(nts::view_t(chain.front().data(), chain.front().size())) == nts::x509::error_t::NONE){
-						// Имя владельца
-						string subject = "";
-						// Имя издателя
-						string issuer = "";
-						// Преобразуем имена в текст
-						::ssl::nameText(cert.subjects(), subject);
-						::ssl::nameText(cert.issuers(), issuer);
-						// Возвращаем результат
-						return fmk::format("Subject: %s\nIssuer: %s", subject.c_str(), issuer.c_str());
-					}
-				}
-			}
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-	// Возвращаем пустую строку
-	return "";
-}
-/**
- * @brief Функция получения информации о списке отзыва сертификатов
- *
- * @param id идентификатор события
- * @return   информация о списке отзыва сертификатов
- *
- */
-string awh::tls::coder::certificateRevocationListInfo(const id_t id) noexcept {
-	/**
-	 * Перехватываем ошибки
-	 */
-	try {
-		// Закрепляем участника в глобальном реестре TLS
-		const auto pin = ::ssl::registry::pin(id);
-		// Если идентификатор контекста TLS найден
-		if(pin != nullptr){
-			// Получаем объект шаблона контекста безопасности
-			::cts_t * cts = ::ssl::templateOf(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id)));
-			// Если шаблон контекста безопасности получен и запас несёт списки отзыва
-			if((cts != nullptr) && (cts->store.lists() > 0)){
-				// Переменная результата
-				string result = "";
-				/**
-				 * Перебираем списки отзыва запаса
-				 */
-				for(size_t i = 0; i < cts->store.lists(); i++){
-					// Получаем список отзыва
-					const nts::view_t list = cts->store.list(i);
-					// Если результат уже сформирован
-					if(!result.empty())
-						// Добавляем разделитель
-						result.append("\n");
-					// Добавляем размер списка отзыва в результат
-					result.append(fmk::format("Certificate Revocation List: %zu bytes", list.size));
-				}
-				// Возвращаем результат
-				return result;
-			}
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-	// Возвращаем пустую строку
-	return "";
-}
-/**
- * @brief Функция получения списка доступных шифров
- *
- * @param id идентификатор события
- * @return   список доступных шифров
- *
- */
-vector <awh::tls::coder::cipher_info_t> awh::tls::coder::availableCiphers(const id_t id) noexcept {
-	// Переменная результата
-	vector <cipher_info_t> result;
-	/**
-	 * Перехватываем ошибки
-	 */
-	try {
-		// Закрепляем участника в глобальном реестре TLS
-		const auto pin = ::ssl::registry::pin(id);
-		// Если идентификатор контекста TLS найден
-		if(pin != nullptr){
-			// Объект для хранения информации о шифре
-			cipher_info_t info;
-			// Стандартные шифры TLSv1.3
-			static const struct { uint16_t code; const char * name; const char * origin; } ciphers[] = {
-				{ 0x1301, "AES_128_GCM_SHA256", "TLS_AES_128_GCM_SHA256" },
-				{ 0x1302, "AES_256_GCM_SHA384", "TLS_AES_256_GCM_SHA384" },
-				{ 0x1303, "CHACHA20_POLY1305_SHA256", "TLS_CHACHA20_POLY1305_SHA256" }
-			};
-			/**
-			 * Добавляем стандартные шифры TLSv1.3 в результат
-			 */
-			for(const auto & cipher : ciphers){
-				// Определяем поддерживает ли шифр TLSv1.3
-				info.tls13 = true;
-				// Получаем код шифра
-				info.cipher = ::ssl::cipherCode(static_cast <nts::protect::suite_t> (cipher.code));
-				// Получаем название шифра
-				info.name = cipher.name;
-				// Получаем стандартное название шифра
-				info.origin = cipher.origin;
-				// Добавляем информацию о шифре в результат
-				result.push_back(::move(info));
-			}
-			// Получаем объект шаблона контекста безопасности
-			::cts_t * cts = ::ssl::templateOf(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id)));
-			// Если шаблон контекста безопасности получен
-			if(cts != nullptr){
-				/**
-				 * Добавляем настроенные наборы шифрования издания TLS 1.2 в результат
-				 */
-				for(const auto & suite : cts->suites){
-					// Получаем код шифра
-					info.cipher = ::ssl::cipherCode(suite);
-					// Если код шифра известен и не относится к TLS 1.3
-					if((info.cipher != cipher_t::UNKNOWN) && (static_cast <uint16_t> (suite) < 0x1301)){
-						// Определяем что шифр не относится к TLSv1.3
-						info.tls13 = false;
-						// Получаем название шифра
-						info.name = ::ssl::suiteName(suite);
-						// Получаем стандартное название шифра
-						info.origin = info.name;
-						// Добавляем информацию о шифре в результат
-						result.push_back(::move(info));
-					}
-				}
-			}
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-	// Возвращаем результат
-	return result;
-}
-/**
- * @brief Функция извлечения сертификата TLS
- *
- * @param id идентификатор события
- * @return   активный протокол
- *
- */
-string awh::tls::coder::certificateExtract(const id_t id) noexcept {
-	/**
-	 * Перехватываем ошибки
-	 */
-	try {
-		// Закрепляем участника в глобальном реестре TLS
-		const auto pin = ::ssl::registry::pin(id);
-		// Если идентификатор контекста TLS найден
-		if(pin != nullptr){
-			// Если уровень является транспортной передачей данных
-			if(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer == layer_t::CTL){
-				// Извлекаем объект транспортного уровня передачи
-				auto member = reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id));
-				// Цепочка сертификатов собеседника
-				const vector <vector <uint8_t>> & chain = (member->node == event::node_t::CLIENT) ? member->client->peer() : member->server->peer();
-				// Если цепочка сертификатов не пустая
-				if(!chain.empty()){
-					// Переменная результата
-					string result = "";
-					// Кодируем сертификат в PEM
-					nts::pem::encode(nts::pem::block_t{"CERTIFICATE", chain.front()}, result);
-					// Возвращаем результат
-					return result;
-				}
-			}
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-	// Возвращаем пустую строку
-	return "";
-}
-/**
- * @brief Функция проверки валидности сертификата
- *
- * @note Только для CTL. На CLIENT проверяет сертификат пира (сервера)
- *       по member->host.name (ожидаемое имя/SNI). На SERVER peer-сертификат —
- *       сертификат клиента, host.name — SNI клиента; вызывающий код должен
- *       понимать эту семантику (mTLS и т.п.).
- *
- * @param id идентификатор события
- * @return   результат проверки валидности сертификата
- *
- */
-bool awh::tls::coder::validateCertificate(const id_t id) noexcept {
-	// Переменная результата
-	bool result = false;
-	/**
-	 * Перехватываем ошибки
-	 */
-	try {
-		// Закрепляем участника в глобальном реестре TLS
-		const auto pin = ::ssl::registry::pin(id);
-		// Если идентификатор контекста TLS найден
-		if(pin != nullptr){
-			// Если уровень является транспортной передачей данных
-			if(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer == layer_t::CTL){
-				// Извлекаем объект транспортного уровня передачи
-				auto member = reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id));
-				// Создаём охранника участника обмена защищёнными данными
-				::local::guard_t guard(member);
-				// Цепочка сертификатов собеседника
-				const vector <vector <uint8_t>> & chain = (member->node == event::node_t::CLIENT) ? member->client->peer() : member->server->peer();
-				// Если цепочка сертификатов не пустая и шаблон контекста безопасности получен
-				if(!chain.empty() && (member->cts != nullptr))
-					// Проверяем цепочку сертификатов против запаса доверия
-					result = (nts::trust::verify(chain, member->cts->store, 0) == nts::trust::error_t::NONE);
-			}
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-	// Возвращаем результат
-	return result;
-}
-/**
- * @brief Функция проверки принятия ECH собеседником
- *
- * @param id идентификатор события
- * @return   признак принятия ECH
- *
- */
-bool awh::tls::coder::shrouded(const id_t id) noexcept {
-	// Переменная результата
-	bool result = false;
-	/**
-	 * Перехватываем ошибки
-	 */
-	try {
-		// Закрепляем участника в глобальном реестре TLS
-		const auto pin = ::ssl::registry::pin(id);
-		// Если идентификатор контекста TLS найден
-		if(pin != nullptr){
-			// Если уровень является транспортной передачей данных
-			if(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer == layer_t::CTL){
-				// Извлекаем объект транспортного уровня передачи
-				auto member = reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id));
-				// Создаём охранника участника обмена защищёнными данными
-				::local::guard_t guard(member);
-				// Если узел является клиентом и связь заведена
-				if((member->node == event::node_t::CLIENT) && (member->client != nullptr))
-					// Проверяем принятие ECH клиентом
-					result = member->client->shrouded();
-				// Если узел является сервером и связь заведена
-				else if((member->node == event::node_t::SERVER) && (member->server != nullptr))
-					// Проверяем принятие ECH сервером
-					result = member->server->shrouded();
-			}
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-	// Возвращаем результат
-	return result;
-}
-/**
- * @brief Функция установки проверки доменного имени сервера
- *
- * @param id   идентификатор события
- * @param mode режим проверки доменного имени сервера
- *
- */
-void awh::tls::coder::validateServerNameIndication(const id_t id, const bool mode) noexcept {
-	/**
-	 * Перехватываем ошибки
-	 */
-	try {
-		// Закрепляем участника в глобальном реестре TLS
-		const auto pin = ::ssl::registry::pin(id);
-		// Если идентификатор контекста TLS найден
-		if(pin != nullptr){
-			// Извлекаем участника обмена защищёнными данными
-			auto member = reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id));
-			// Если режим проверки имени хоста сервера установлен
-			if(mode)
-				// Устанавливаем режим проверки сертификата
-				member->state |= state::CERTIFICATE_VERIFY;
-			// Снимаем режим проверки сертификата
-			else member->state &= ~state::CERTIFICATE_VERIFY;
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id, mode}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-}
-/**
- * @brief Функция получения режима работы TLS
- *
- * @param id идентификатор события
- * @return   режим работы TLS
- *
- */
-awh::tls::coder::mode_t awh::tls::coder::mode(const id_t id) noexcept {
-	/**
-	 * Перехватываем ошибки
-	 */
-	try {
-		// Закрепляем участника в глобальном реестре TLS
-		const auto pin = ::ssl::registry::pin(id);
-		// Если идентификатор контекста TLS найден
-		if(pin != nullptr){
-			/**
-			 * Определяем уровень транспортной безопасности
-			 */
-			switch(static_cast <uint8_t> (reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer)){
-				// Если уровень является шаблонным контекстом безопасности
-				case static_cast <uint8_t> (layer_t::CTS): {
-					// Извлекаем объект шаблона контекста безопасности
-					auto member = reinterpret_cast <::cts_t *> (static_cast <uintptr_t> (id));
-					// Если установлен режим работы с несколькими сертификатами TLS
-					if(member->state & state::MULTICERT_MODE)
-						// Возвращаем режим работы с несколькими сертификатами TLS
-						return mode_t::MULTICERT;
-					// Возвращаем режим работы с одним сертификатом TLS
-					else return mode_t::UNICERT;
-				}
-				// Если уровень является транспортной передачей данных
-				case static_cast <uint8_t> (layer_t::CTL): {
-					// Извлекаем объект транспортного уровня передачи
-					auto member = reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id));
-					// Если установлен режим работы с несколькими сертификатами TLS
-					if(member->state & state::MULTICERT_MODE)
-						// Возвращаем режим работы с несколькими сертификатами TLS
-						return mode_t::MULTICERT;
-					// Возвращаем режим работы с одним сертификатом TLS
-					else return mode_t::UNICERT;
-				}
-			}
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-	// Возвращаем режим работы TLS по умолчанию
-	return mode_t::NONE;
-}
-/**
- * @brief Функция установки режима работы TLS
- *
- * @param id   идентификатор события
- * @param mode режим работы TLS
- *
- */
-void awh::tls::coder::mode(const id_t id, const mode_t mode) noexcept {
-	/**
-	 * Перехватываем ошибки
-	 */
-	try {
-		// Закрепляем участника в глобальном реестре TLS
-		const auto pin = ::ssl::registry::pin(id);
-		// Если идентификатор контекста TLS найден
-		if(pin != nullptr){
-			/**
-			 * Определяем уровень транспортной безопасности
-			 */
-			switch(static_cast <uint8_t> (reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer)){
-				// Если уровень является шаблонным контекстом безопасности
-				case static_cast <uint8_t> (layer_t::CTS): {
-					// Извлекаем объект шаблона контекста безопасности
-					auto member = reinterpret_cast <::cts_t *> (static_cast <uintptr_t> (id));
-					/**
-					 * Определяем режим работы TLS
-					 */
-					switch(static_cast <uint8_t> (mode)){
-						// Если режим работы с одним сертификатом TLS
-						case static_cast <uint8_t> (mode_t::UNICERT): {
-							// Снимаем режим работы с несколькими сертификатами TLS
-							member->state &= ~state::MULTICERT_MODE;
-							// Если узел является сервером
-							if(member->node == event::node_t::SERVER){
-								// Если название хоста уже установлено
-								if(!member->host.empty())
-									// Ищем запись в глобальной карте сопоставления имён хостов и идентификаторов узлов TLS
-									::ssl::registry::spliceErase(member->proto, member->host);
-							}
-						} break;
-						// Если режим работы с несколькими сертификатами TLS
-						case static_cast <uint8_t> (mode_t::MULTICERT):
-							// Устанавливаем режим работы с несколькими сертификатами TLS
-							member->state |= state::MULTICERT_MODE;
-						break;
-					}
-				} break;
-				// Если уровень является транспортной передачей данных
-				case static_cast <uint8_t> (layer_t::CTL): {
-					// Извлекаем объект транспортного уровня передачи
-					auto member = reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id));
-					/**
-					 * Определяем режим работы TLS
-					 */
-					switch(static_cast <uint8_t> (mode)){
-						// Если режим работы с одним сертификатом TLS
-						case static_cast <uint8_t> (mode_t::UNICERT):
-							// Снимаем режим работы с несколькими сертификатами TLS
-							member->state &= ~state::MULTICERT_MODE;
-						break;
-						// Если режим работы с несколькими сертификатами TLS
-						case static_cast <uint8_t> (mode_t::MULTICERT):
-							// Устанавливаем режим работы с несколькими сертификатами TLS
-							member->state |= state::MULTICERT_MODE;
-						break;
-					}
-				} break;
-			}
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id, static_cast <uint16_t> (mode)}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-}
-/**
- * @brief Функция получения доменного имени сервера
- *
- * @param id идентификатор события
- * @return   доменное имя сервера
- *
- */
-string awh::tls::coder::serverNameIndication(const id_t id) noexcept {
-	/**
-	 * Перехватываем ошибки
-	 */
-	try {
-		// Закрепляем участника в глобальном реестре TLS
-		const auto pin = ::ssl::registry::pin(id);
-		// Если идентификатор контекста TLS найден
-		if(pin != nullptr){
-			/**
-			 * Определяем уровень транспортной безопасности
-			 */
-			switch(static_cast <uint8_t> (reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer)){
-				// Если уровень является шаблонным контекстом безопасности
-				case static_cast <uint8_t> (layer_t::CTS):
-					// Извлекаем имя хоста сервера
-					return reinterpret_cast <::cts_t *> (static_cast <uintptr_t> (id))->host;
-				// Если уровень является транспортной передачей данных
-				case static_cast <uint8_t> (layer_t::CTL):
-					// Извлекаем имя хоста сервера
-					return reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id))->host.name;
-			}
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-	// Возвращаем пустую строку
-	return "";
-}
-/**
- * @brief Функция установки доменного имени сервера
- *
- * @param id  идентификатор события
- * @param sni доменное имя сервера
- *
- */
-void awh::tls::coder::serverNameIndication(const id_t id, string_view sni) noexcept {
-	/**
-	 * Перехватываем ошибки
-	 */
-	try {
-		// Если имя хоста сервера не пустое
-		if(!sni.empty()){
-			// Закрепляем участника в глобальном реестре TLS
-			const auto pin = ::ssl::registry::pin(id);
-			// Если идентификатор контекста TLS найден
-			if(pin != nullptr){
-				// Получаем объект шаблона контекста безопасности
-				::cts_t * cts = ::ssl::templateOf(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id)));
-				// Если шаблон контекста безопасности получен
-				if(cts != nullptr){
-					// Если узел является сервером и установлен режим работы с несколькими сертификатами TLS
-					if((cts->node == event::node_t::SERVER) && (cts->state & state::MULTICERT_MODE)){
-						// Если название хоста уже установлено
-						if(!cts->host.empty())
-							// Ищем запись в глобальной карте сопоставления имён хостов и идентификаторов узлов TLS
-							::ssl::registry::spliceErase(cts->proto, cts->host);
-						// Добавляем новую запись в глобальную карту сопоставления имён хостов и идентификаторов узлов TLS
-						::ssl::registry::spliceEmplace(cts->proto, string{sni}, id);
-					}
-					// Устанавливаем хост для уровня защищённых сокетов
-					cts->host = sni;
-				}
-			}
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id, sni}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-}
-/**
- * @brief Функция извлечения кэшированного билета возобновления сессии (RFC 9001 §4.6)
- *
- * @note Билеты возобновления хранятся на шаблонном контексте безопасности
- *       по ключу сервера (SNI либо адрес эндпоинта), что делает
- *       возобновление сессии прозрачным для вызывающего кода
- *
- * @param id      идентификатор шаблонного контекста безопасности
- * @param key     ключ сервера (SNI либо адрес эндпоинта)
- * @param session объект для извлечения сериализованного билета возобновления
- * @return        результат извлечения (билет найден)
- *
- */
-bool awh::tls::coder::session(const id_t id, string_view key, string & session) noexcept {
-	// Сбрасываем результат извлечения билета возобновления
-	session.clear();
-	/**
-	 * Перехватываем ошибки
-	 */
-	try {
-		// Закрепляем участника в глобальном реестре TLS
-		const auto pin = ::ssl::registry::pin(id);
-		// Если идентификатор контекста TLS найден и является шаблонным контекстом безопасности
-		if((pin != nullptr) && (reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer == layer_t::CTS)){
-			// Извлекаем объект шаблона контекста безопасности
-			auto member = reinterpret_cast <::cts_t *> (static_cast <uintptr_t> (id));
-			// Ищем билет возобновления по ключу сервера
-			auto iter = member->sessions.find(string{key});
-			// Если билет возобновления найден
-			if(iter != member->sessions.end())
-				// Возвращаем сохранённый билет возобновления сессии
-				session = iter->second;
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id, key, session}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-	// Выводим результат извлечения билета возобновления сессии
-	return !session.empty();
-}
-/**
- * @brief Функция сохранения билета возобновления сессии в кэш (RFC 9001 §4.6)
- *
- * @param id      идентификатор шаблонного контекста безопасности
- * @param key     ключ сервера (SNI либо адрес эндпоинта)
- * @param session сериализованный билет возобновления для сохранения
- *
- */
-void awh::tls::coder::session(const id_t id, string_view key, string_view session) noexcept {
-	/**
-	 * Перехватываем ошибки
-	 */
-	try {
-		// Закрепляем участника в глобальном реестре TLS
-		const auto pin = ::ssl::registry::pin(id);
-		// Если идентификатор контекста TLS найден и является шаблонным контекстом безопасности
-		if((pin != nullptr) && (reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer == layer_t::CTS)){
-			// Извлекаем объект шаблона контекста безопасности
-			auto member = reinterpret_cast <::cts_t *> (static_cast <uintptr_t> (id));
-			// Если билет возобновления пуст - удаляем запись из кэша по ключу сервера
-			if(session.empty())
-				// Удаляем билет возобновления из кэша по ключу сервера
-				member->sessions.erase(string{key});
-			// Сохраняем билет возобновления в кэш по ключу сервера
-			else member->sessions[string{key}].assign(session.begin(), session.end());
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id, key, session}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-}
-/**
- * @brief Функция сохранения билета возобновления, выданного сервером (RFC 9001 §4.6)
- *
- * @param id     идентификатор шаблонного контекста безопасности
- * @param ticket сериализованный билет возобновления для сохранения
- * @param early  контекст ранних данных связи, выдавшей билет
- *
- */
-void awh::tls::coder::ticket(const id_t id, string_view ticket, string_view early) noexcept {
-	/**
-	 * Перехватываем ошибки
-	 */
-	try {
-		// Закрепляем участника в глобальном реестре TLS
-		const auto pin = ::ssl::registry::pin(id);
-		// Если идентификатор контекста TLS найден и является шаблонным контекстом безопасности
-		if((pin != nullptr) && (reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer == layer_t::CTS)){
-			// Извлекаем объект шаблона контекста безопасности
-			auto member = reinterpret_cast <::cts_t *> (static_cast <uintptr_t> (id));
-			/**
-			 * Запас выданных билетов ограничен: билет пригоден одному возобновлению,
-			 * а запас пополняется всякой выдачей, и его неограниченный рост дал бы
-			 * утечку памяти серверу под долгой нагрузкой
-			 */
-			while(member->issued.size() >= 8)
-				// Снимаем самый старый билет из запаса
-				member->issued.pop_front();
-			// Помещаем выданный билет в запас с контекстом ранних данных его связи
-			member->issued.emplace_back(string{ticket}, string{early});
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id, ticket, early}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-}
-/**
- * @brief Функция извлечения билетов возобновления, выданных сервером (RFC 9001 §4.6)
- *
- * @param id      идентификатор шаблонного контекста безопасности
- * @param early   контекст ранних данных связи, признающей билеты
- * @param tickets объект для извлечения сериализованных билетов возобновления
- * @return        результат извлечения (найден хотя бы один билет)
- *
- */
-bool awh::tls::coder::tickets(const id_t id, string_view early, vector <string> & tickets) noexcept {
-	// Сбрасываем результат извлечения билетов возобновления
-	tickets.clear();
-	/**
-	 * Перехватываем ошибки
-	 */
-	try {
-		// Закрепляем участника в глобальном реестре TLS
-		const auto pin = ::ssl::registry::pin(id);
-		// Если идентификатор контекста TLS найден и является шаблонным контекстом безопасности
-		if((pin != nullptr) && (reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer == layer_t::CTS)){
-			// Извлекаем объект шаблона контекста безопасности
-			auto member = reinterpret_cast <::cts_t *> (static_cast <uintptr_t> (id));
-			/**
-			 * Перебираем запас выданных билетов
-			 */
-			for(const auto & item : member->issued){
-				// Если контекст ранних данных разошёлся либо билет уже взят результатом
-				if((item.second != early) || (::find(tickets.begin(), tickets.end(), item.first) != tickets.end()))
-					// Переходим к следующему билету
-					continue;
-				// Добавляем запись билета к результату
-				tickets.push_back(item.first);
-			}
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id, early}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-	// Выводим результат извлечения билетов возобновления
-	return !tickets.empty();
-}
-/**
  * @brief Функция установки адреса и порта отдалённого узла
  *
  * @param id   идентификатор события
@@ -3619,7 +3950,7 @@ bool awh::tls::coder::tickets(const id_t id, string_view early, vector <string> 
  * @return     результат выполнения установки
  *
  */
-bool awh::tls::coder::peer(const id_t id, string_view ip, const uint16_t port) noexcept {
+bool awh::tls::coder::peer::set(const id_t id, string_view ip, const uint16_t port) noexcept {
 	/**
 	 * Перехватываем ошибки
 	 */
@@ -3796,14 +4127,14 @@ bool awh::tls::coder::peer(const id_t id, string_view ip, const uint16_t port) n
 									 * Если включён режим отладки
 									 */
 									#if defined(DEBUG_MODE)
-									// Записываем ошибку в лог
-									log::debug("%s", __PRETTY_FUNCTION__, {id, ip, port}, log::flag_t::CRITICAL, error.c_str());
+										// Записываем ошибку в лог
+										log::debug("%s", __PRETTY_FUNCTION__, {id, ip, port}, log::flag_t::CRITICAL, error.c_str());
 									/**
 									 * Если режим отладки не включён
 									 */
 									#else
-									// Записываем ошибку в лог
-									log::print("%s", log::flag_t::CRITICAL, error.c_str());
+										// Записываем ошибку в лог
+										log::print("%s", log::flag_t::CRITICAL, error.c_str());
 									#endif
 								}
 								// Возвращаем отрицательный результат
@@ -3837,251 +4168,724 @@ bool awh::tls::coder::peer(const id_t id, string_view ip, const uint16_t port) n
 	// Возвращаем значение по умолчанию
 	return false;
 }
+
 /**
- * @brief Функция сброса связи TLS для повторного рукопожатия
- *
- * @details Связь заменяется новой, заведённой из того же шаблона контекста
- *          безопасности: настройки сохраняются, ключи и счётчики начинаются
- *          заново, признак выполненного рукопожатия снимается. close_notify
- *          не отправляется - сброс работает после обрыва соединения. Сервер
- *          дейтаграммного транспорта, как и после transport(), ждёт установки
- *          адреса собеседника работой peer().
- *
- * @param id идентификатор транспортного уровня
- * @return   результат выполнения сброса
- *
- */
-bool awh::tls::coder::reset(const id_t id) noexcept {
-	// Переменная результата
-	bool result = false;
-	/**
-	 * Перехватываем ошибки
-	 */
-	try {
-		// Закрепляем участника в глобальном реестре TLS
-		const auto pin = ::ssl::registry::pin(id);
-		// Если идентификатор контекста TLS найден
-		if(pin != nullptr){
-			/**
-			 * Определяем уровень транспортной безопасности
-			 */
-			switch(static_cast <uint8_t> (reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer)){
-				// Если уровень является шаблонным контекстом безопасности
-				case static_cast <uint8_t> (layer_t::CTS): {
-					// Извлекаем объект шаблона контекста безопасности
-					auto member = reinterpret_cast <::cts_t *> (static_cast <uintptr_t> (id));
-					// Если функция обратного вызова состояния установлена
-					if(member->callback.state != nullptr)
-						// Вызываем функцию обратного вызова состояния
-						member->callback.state(id, state_t::FAILED);
-					// Получаем текст ошибки
-					const string error = "Invalid layer for reset operation";
-					// Если функция обратного вызова ошибки установлена
-					if(member->callback.error != nullptr)
-						// Вызываем функцию обратного вызова ошибки
-						member->callback.error(id, error_t::INVALID_LAYER, error);
-					// Если функция обратного вызова ошибки не установлена
-					else {
-						/**
-						 * Если включён режим отладки
-						 */
-						#if defined(DEBUG_MODE)
-							// Записываем ошибку в лог
-							log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.c_str());
-						/**
-						 * Если режим отладки не включён
-						 */
-						#else
-							// Записываем ошибку в лог
-							log::print("%s", log::flag_t::CRITICAL, error.c_str());
-						#endif
-					}
-				} break;
-				// Если уровень является транспортной передачей данных
-				case static_cast <uint8_t> (layer_t::CTL): {
-					// Извлекаем объект транспортного уровня передачи
-					auto member = reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id));
-					// Создаём охранника участника обмена защищёнными данными
-					::local::guard_t guard(member);
-					// Если участник помечен мусорным
-					if(member->state & ::state::GARBAGE_MODE)
-						// Выходим из переключателя
-						break;
-					// Если шаблон контекста безопасности отсутствует
-					if(member->cts == nullptr)
-						// Выходим из переключателя
-						break;
-					// Если связь из настроек шаблона заведена
-					if(::ssl::establish(member, member->cts, id)){
-						// Снимаем признак выполненного рукопожатия
-						member->state &= ~state::HANDSHAKE_MODE;
-						// Очищаем буфер сборки ClientHello
-						member->hello.clear();
-						// Сбрасываем выбранный ALPN-протокол
-						member->alpn.id = 0;
-						// Если узел является клиентом и идентификатор цифрового отпечатка браузера установлен
-						if((member->node == event::node_t::CLIENT) && (member->fid != 0) && (::__awh_fgp__ != nullptr))
-							// Повторно активируем наложение цифрового отпечатка браузера на TLS-соединение
-							tls::coder::browser(id, member->fid);
-						// Устанавливаем положительный результат
-						result = true;
-					// Если связь завести не удалось
-					} else {
-						// Отбрасываем негодную связь клиента: повторный сброс заведёт её заново
-						member->client.reset();
-						// Отбрасываем негодную связь сервера: повторный сброс заведёт её заново
-						member->server.reset();
-					}
-				} break;
-			}
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-	// Возвращаем результат
-	return result;
-}
-/**
- * @brief Функция удаления контекста TLS
- *
- * @note После destroy() id помечается GARBAGE_MODE; дальнейшие вызовы функций
- *       с этим id недопустимы. Физическое удаление из реестра — при refs==0.
- *
- * @param id идентификатор транспортного уровня или шаблона контекста безопасности
- * @return   результат выполнения удаления
- *
- */
-bool awh::tls::coder::destroy(const id_t id) noexcept {
-	// Переменная результата
-	bool result = false;
-	/**
-	 * Перехватываем ошибки
-	 */
-	try {
-		/**
-		 * @brief Закрепляем участника в глобальном реестре TLS
-		 *
-		 * @details Закрепление идёт с допуском помеченных мусорным: участника мог пометить
-		 *          путь ошибки внутри самих работ обмена, и отказ в снятии оставил бы его
-		 *          память удержанной до конца работы приложения.
-		 *
-		 */
-		const auto pin = ::ssl::registry::pin(id, true);
-		// Если идентификатор контекста TLS найден
-		if((result = (pin != nullptr))){
-			// Извлекаем участника обмена защищёнными данными
-			::member_t * member = reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id));
-			// Признак участника, уже помеченного мусорным путём ошибки
-			const bool garbage = ((member->state & ::state::GARBAGE_MODE) > 0);
-			/**
-			 * Определяем уровень транспортной безопасности
-			 */
-			switch(static_cast <uint8_t> (member->layer)){
-				// Если уровень является шаблонным контекстом безопасности
-				case static_cast <uint8_t> (layer_t::CTS): {
-					// Извлекаем объект шаблона контекста безопасности
-					auto member = reinterpret_cast <::cts_t *> (static_cast <uintptr_t> (id));
-					// Если узел является сервером
-					if(member->node == event::node_t::SERVER){
-						// Если название хоста уже установлено
-						if(!member->host.empty())
-							// Ищем запись в глобальной карте сопоставления имён хостов и идентификаторов узлов TLS
-							::ssl::registry::spliceErase(member->proto, member->host);
-					}
-					/**
-					 * @brief Если функция обратного вызова состояния установлена, а участник ещё не помечен
-					 *
-					 * @details Извещение уходит один раз: путь ошибки внутри работ обмена уже
-					 *          известил вызывающую сторону, пометив участника мусорным, и второе
-					 *          извещение о том же событии выдало бы одно снятие за два.
-					 *
-					 */
-					if(!garbage && (member->callback.state != nullptr))
-						// Вызываем функцию обратного вызова состояния
-						member->callback.state(id, state_t::DESTROYED);
-					/**
-					 * @brief Устанавливаем режим удаления участника обмена защищёнными данными
-					 *
-					 * @details Признак снятия ставится вместе с признаком мусорного: память
-					 *          возвращается охранником лишь по нему, и ставит его одно только
-					 *          снятие по требованию вызывающей стороны.
-					 *
-					 */
-					member->state |= (::state::GARBAGE_MODE | ::state::RELEASED_MODE);
-				} break;
-				// Если уровень является транспортной передачей данных
-				case static_cast <uint8_t> (layer_t::CTL): {
-					// Извлекаем объект транспортного уровня передачи
-					auto member = reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id));
-					/**
-					 * @brief Если функция обратного вызова состояния установлена, а участник ещё не помечен
-					 *
-					 * @details Извещение уходит один раз: путь ошибки внутри работ обмена уже
-					 *          известил вызывающую сторону, пометив участника мусорным, и второе
-					 *          извещение о том же событии выдало бы одно снятие за два.
-					 *
-					 */
-					if(!garbage && (member->callback.state != nullptr))
-						// Вызываем функцию обратного вызова состояния
-						member->callback.state(id, state_t::DESTROYED);
-					/**
-					 * @brief Устанавливаем режим удаления участника обмена защищёнными данными
-					 *
-					 * @details Признак снятия ставится вместе с признаком мусорного: память
-					 *          возвращается охранником лишь по нему, и ставит его одно только
-					 *          снятие по требованию вызывающей стороны.
-					 *
-					 */
-					member->state |= (::state::GARBAGE_MODE | ::state::RELEASED_MODE);
-				} break;
-			}
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-	// Возвращаем результат
-	return result;
-}
-/**
- * @brief Функция завершения TLS соединения
+ * @brief Функция получения доменного имени сервера
  *
  * @param id идентификатор события
- * @return   результат выполнения завершения
+ * @return   доменное имя сервера
  *
  */
-bool awh::tls::coder::shutdown(const id_t id) noexcept {
-	// Переменная результата
-	bool result = false;
+string awh::tls::coder::sni::get(const id_t id) noexcept {
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Закрепляем участника в глобальном реестре TLS
+		const auto pin = ::ssl::registry::pin(id);
+		// Если идентификатор контекста TLS найден
+		if(pin != nullptr){
+			/**
+			 * Определяем уровень транспортной безопасности
+			 */
+			switch(static_cast <uint8_t> (reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer)){
+				// Если уровень является шаблонным контекстом безопасности
+				case static_cast <uint8_t> (layer_t::CTS):
+					// Извлекаем имя хоста сервера
+					return reinterpret_cast <::cts_t *> (static_cast <uintptr_t> (id))->host;
+				// Если уровень является транспортной передачей данных
+				case static_cast <uint8_t> (layer_t::CTL):
+					// Извлекаем имя хоста сервера
+					return reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id))->host.name;
+			}
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+	// Возвращаем пустую строку
+	return "";
+}
+/**
+ * @brief Функция установки доменного имени сервера
+ *
+ * @param id  идентификатор события
+ * @param sni доменное имя сервера
+ *
+ */
+void awh::tls::coder::sni::set(const id_t id, string_view sni) noexcept {
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Если имя хоста сервера не пустое
+		if(!sni.empty()){
+			// Закрепляем участника в глобальном реестре TLS
+			const auto pin = ::ssl::registry::pin(id);
+			// Если идентификатор контекста TLS найден
+			if(pin != nullptr){
+				// Получаем объект шаблона контекста безопасности
+				::cts_t * cts = ::ssl::templateOf(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id)));
+				// Если шаблон контекста безопасности получен
+				if(cts != nullptr){
+					// Если узел является сервером и установлен режим работы с несколькими сертификатами TLS
+					if((cts->node == event::node_t::SERVER) && (cts->state & state::MULTICERT_MODE)){
+						// Если название хоста уже установлено
+						if(!cts->host.empty())
+							// Ищем запись в глобальной карте сопоставления имён хостов и идентификаторов узлов TLS
+							::ssl::registry::spliceErase(cts->proto, cts->host);
+						// Добавляем новую запись в глобальную карту сопоставления имён хостов и идентификаторов узлов TLS
+						::ssl::registry::spliceEmplace(cts->proto, string{sni}, id);
+					}
+					// Устанавливаем хост для уровня защищённых сокетов
+					cts->host = sni;
+				}
+			}
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id, sni}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+/**
+ * @brief Функция установки проверки доменного имени сервера
+ *
+ * @param id   идентификатор события
+ * @param mode режим проверки доменного имени сервера
+ *
+ */
+void awh::tls::coder::sni::validate(const id_t id, const bool mode) noexcept {
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Закрепляем участника в глобальном реестре TLS
+		const auto pin = ::ssl::registry::pin(id);
+		// Если идентификатор контекста TLS найден
+		if(pin != nullptr){
+			// Извлекаем участника обмена защищёнными данными
+			auto member = reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id));
+			// Если режим проверки имени хоста сервера установлен
+			if(mode)
+				// Устанавливаем режим проверки сертификата
+				member->state |= state::CERTIFICATE_VERIFY;
+			// Снимаем режим проверки сертификата
+			else member->state &= ~state::CERTIFICATE_VERIFY;
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id, mode}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+
+/**
+ * @brief Функция получения режима работы TLS
+ *
+ * @param id идентификатор события
+ * @return   режим работы TLS
+ *
+ */
+awh::tls::coder::mode_t awh::tls::coder::mode::get(const id_t id) noexcept {
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Закрепляем участника в глобальном реестре TLS
+		const auto pin = ::ssl::registry::pin(id);
+		// Если идентификатор контекста TLS найден
+		if(pin != nullptr){
+			/**
+			 * Определяем уровень транспортной безопасности
+			 */
+			switch(static_cast <uint8_t> (reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer)){
+				// Если уровень является шаблонным контекстом безопасности
+				case static_cast <uint8_t> (layer_t::CTS): {
+					// Извлекаем объект шаблона контекста безопасности
+					auto member = reinterpret_cast <::cts_t *> (static_cast <uintptr_t> (id));
+					// Если установлен режим работы с несколькими сертификатами TLS
+					if(member->state & state::MULTICERT_MODE)
+						// Возвращаем режим работы с несколькими сертификатами TLS
+						return mode_t::MULTICERT;
+					// Возвращаем режим работы с одним сертификатом TLS
+					else return mode_t::UNICERT;
+				}
+				// Если уровень является транспортной передачей данных
+				case static_cast <uint8_t> (layer_t::CTL): {
+					// Извлекаем объект транспортного уровня передачи
+					auto member = reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id));
+					// Если установлен режим работы с несколькими сертификатами TLS
+					if(member->state & state::MULTICERT_MODE)
+						// Возвращаем режим работы с несколькими сертификатами TLS
+						return mode_t::MULTICERT;
+					// Возвращаем режим работы с одним сертификатом TLS
+					else return mode_t::UNICERT;
+				}
+			}
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+	// Возвращаем режим работы TLS по умолчанию
+	return mode_t::NONE;
+}
+/**
+ * @brief Функция установки режима работы TLS
+ *
+ * @param id   идентификатор события
+ * @param mode режим работы TLS
+ *
+ */
+void awh::tls::coder::mode::set(const id_t id, const mode_t mode) noexcept {
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Закрепляем участника в глобальном реестре TLS
+		const auto pin = ::ssl::registry::pin(id);
+		// Если идентификатор контекста TLS найден
+		if(pin != nullptr){
+			/**
+			 * Определяем уровень транспортной безопасности
+			 */
+			switch(static_cast <uint8_t> (reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer)){
+				// Если уровень является шаблонным контекстом безопасности
+				case static_cast <uint8_t> (layer_t::CTS): {
+					// Извлекаем объект шаблона контекста безопасности
+					auto member = reinterpret_cast <::cts_t *> (static_cast <uintptr_t> (id));
+					/**
+					 * Определяем режим работы TLS
+					 */
+					switch(static_cast <uint8_t> (mode)){
+						// Если режим работы с одним сертификатом TLS
+						case static_cast <uint8_t> (mode_t::UNICERT): {
+							// Снимаем режим работы с несколькими сертификатами TLS
+							member->state &= ~state::MULTICERT_MODE;
+							// Если узел является сервером
+							if(member->node == event::node_t::SERVER){
+								// Если название хоста уже установлено
+								if(!member->host.empty())
+									// Ищем запись в глобальной карте сопоставления имён хостов и идентификаторов узлов TLS
+									::ssl::registry::spliceErase(member->proto, member->host);
+							}
+						} break;
+						// Если режим работы с несколькими сертификатами TLS
+						case static_cast <uint8_t> (mode_t::MULTICERT):
+							// Устанавливаем режим работы с несколькими сертификатами TLS
+							member->state |= state::MULTICERT_MODE;
+						break;
+					}
+				} break;
+				// Если уровень является транспортной передачей данных
+				case static_cast <uint8_t> (layer_t::CTL): {
+					// Извлекаем объект транспортного уровня передачи
+					auto member = reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id));
+					/**
+					 * Определяем режим работы TLS
+					 */
+					switch(static_cast <uint8_t> (mode)){
+						// Если режим работы с одним сертификатом TLS
+						case static_cast <uint8_t> (mode_t::UNICERT):
+							// Снимаем режим работы с несколькими сертификатами TLS
+							member->state &= ~state::MULTICERT_MODE;
+						break;
+						// Если режим работы с несколькими сертификатами TLS
+						case static_cast <uint8_t> (mode_t::MULTICERT):
+							// Устанавливаем режим работы с несколькими сертификатами TLS
+							member->state |= state::MULTICERT_MODE;
+						break;
+					}
+				} break;
+			}
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id, static_cast <uint16_t> (mode)}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+
+/**
+ * @brief Функция извлечения активного протокола
+ *
+ * @param id идентификатор события
+ * @return   метод активного протокола
+ *
+ */
+uint8_t awh::tls::coder::alpn::get(const id_t id) noexcept {
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Закрепляем участника в глобальном реестре TLS
+		const auto pin = ::ssl::registry::pin(id);
+		// Если идентификатор контекста TLS найден
+		if(pin != nullptr){
+			/**
+			 * Определяем уровень транспортной безопасности
+			 */
+			switch(static_cast <uint8_t> (reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer)){
+				// Если уровень является шаблонным контекстом безопасности
+				case static_cast <uint8_t> (layer_t::CTS):
+					// Извлекаем объект транспортного уровня передачи
+					return reinterpret_cast <::cts_t *> (static_cast <uintptr_t> (id))->alpn.id;
+				// Если уровень является транспортной передачей данных
+				case static_cast <uint8_t> (layer_t::CTL):
+					// Извлекаем объект транспортного уровня передачи
+					return reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id))->alpn.id;
+			}
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+	// Возвращаем значение по умолчанию
+	return -1;
+}
+/**
+ * @brief Функция установки поддерживаемых ALPN-протоколов
+ *
+ * @param id   идентификатор события
+ * @param alpn список поддерживаемых ALPN-протоколов
+ *
+ */
+void awh::tls::coder::alpn::set(const id_t id, const vector <alpn_t> & alpn) noexcept {
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Если список поддерживаемых ALPN-протоколов не пустой
+		if(!alpn.empty()){
+			// Закрепляем участника в глобальном реестре TLS
+			const auto pin = ::ssl::registry::pin(id);
+			// Если идентификатор контекста TLS найден
+			if(pin != nullptr){
+				// Получаем объект шаблона контекста безопасности
+				::cts_t * cts = ::ssl::templateOf(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id)));
+				// Если шаблон контекста безопасности получен
+				if(cts != nullptr){
+					// Сбрасываем список идентификаторов поддерживаемых ALPN-протоколов
+					cts->alpn.ids.clear();
+					// Сбрасываем буфер поддерживаемых ALPN-протоколов
+					cts->alpn.buffer.clear();
+					/**
+					 * Перебираем весь список поддерживаемых ALPN-протоколов
+					 */
+					for(const auto & item : alpn){
+						// Длина имени ALPN-протокола в wire-формате — один байт (1..255)
+						if(item.protocol.empty() || (item.protocol.size() > 255)){
+							// Получаем текст ошибки
+							const string error = ::ssl::error(id, "ALPN protocol name length must be 1..255 bytes");
+							/**
+							 * Если включён режим отладки
+							 */
+							#if defined(DEBUG_MODE)
+								// Записываем ошибку в лог
+								log::debug("%s", __PRETTY_FUNCTION__, {id, item.protocol}, log::flag_t::WARNING, error.c_str());
+							/**
+							 * Если режим отладки не включён
+							 */
+							#else
+								// Записываем ошибку в лог
+								log::print("%s", log::flag_t::WARNING, error.c_str());
+							#endif
+							// Пропускаем некорректный протокол
+							continue;
+						}
+						// Добавляем идентификатор протокола в список поддерживаемых протоколов
+						cts->alpn.ids.push_back(item.id);
+						// Добавляем в буфер длину названия протокола
+						cts->alpn.buffer.push_back(static_cast <uint8_t> (item.protocol.size()));
+						// Добавляем в буфер название протокола
+						cts->alpn.buffer.insert(cts->alpn.buffer.end(), item.protocol.begin(), item.protocol.end());
+					}
+					// Если после фильтрации не осталось допустимых протоколов
+					if(cts->alpn.ids.empty())
+						// Завершаем выполнение функции
+						return;
+					// Устанавливаем идентификатор выбранного ALPN-протокола
+					cts->alpn.id = cts->alpn.ids.front();
+				}
+			}
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id, alpn.size()}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+/**
+ * @brief Функция получения списка поддерживаемых ALPN-протоколов
+ *
+ * @note Выдаёт настроенный список, а не согласованный протокол:
+ *       согласованный отдаёт alpn::get() по идентификатору транспортного
+ *       уровня. Предназначен для протоколов, которые ведут собственный
+ *       обмен данными поверх настроенного контекста и применяют список
+ *       к своему объекту TLS самостоятельно
+ *
+ * @param id идентификатор транспортного уровня или шаблона контекста безопасности
+ * @return   список поддерживаемых ALPN-протоколов
+ *
+ */
+vector <awh::tls::coder::alpn_t> awh::tls::coder::alpn::protocols(const id_t id) noexcept {
+	// Результирующий список поддерживаемых ALPN-протоколов
+	vector <alpn_t> result;
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Закрепляем участника в глобальном реестре TLS
+		const auto pin = ::ssl::registry::pin(id);
+		// Если идентификатор контекста TLS не найден
+		if(pin == nullptr)
+			// Выводим пустой результат
+			return result;
+		// Список идентификаторов поддерживаемых протоколов
+		const vector <uint8_t> * ids = nullptr;
+		// Буфер поддерживаемых протоколов в проводном формате
+		const vector <uint8_t> * buffer = nullptr;
+		/**
+		 * Определяем уровень транспортной безопасности
+		 */
+		switch(static_cast <uint8_t> (reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer)){
+			// Если уровень является шаблонным контекстом безопасности
+			case static_cast <uint8_t> (layer_t::CTS): {
+				// Извлекаем объект шаблона контекста безопасности
+				auto member = reinterpret_cast <::cts_t *> (static_cast <uintptr_t> (id));
+				// Получаем список идентификаторов поддерживаемых протоколов
+				ids = &member->alpn.ids;
+				// Получаем буфер поддерживаемых протоколов
+				buffer = &member->alpn.buffer;
+			} break;
+			// Если уровень является транспортным уровнем передачи
+			case static_cast <uint8_t> (layer_t::CTL): {
+				// Извлекаем объект транспортного уровня передачи
+				auto member = reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id));
+				// Получаем список идентификаторов поддерживаемых протоколов
+				ids = &member->alpn.ids;
+				// Получаем буфер поддерживаемых протоколов
+				buffer = &member->alpn.buffer;
+			} break;
+		}
+		// Если буфер поддерживаемых протоколов не получен
+		if((buffer == nullptr) || (ids == nullptr))
+			// Выводим пустой результат
+			return result;
+		// Индекс протокола в списке идентификаторов
+		size_t index = 0;
+		/**
+		 * Разбираем буфер протоколов проводного формата: каждая запись состоит
+		 * из октета длины названия и самого названия
+		 */
+		for(size_t offset = 0; offset < buffer->size();){
+			// Получаем длину названия протокола
+			const size_t length = static_cast <size_t> ((* buffer)[offset]);
+			// Если запись выходит за пределы буфера
+			if((length == 0) || ((offset + 1 + length) > buffer->size()))
+				// Прекращаем разбор буфера
+				break;
+			// Формируем запись поддерживаемого протокола
+			alpn_t item{0, ""};
+			// Устанавливаем идентификатор протокола
+			item.id = ((index < ids->size()) ? (* ids)[index] : 0);
+			// Устанавливаем название протокола
+			item.protocol.assign(reinterpret_cast <const char *> (buffer->data() + offset + 1), length);
+			// Добавляем запись в результирующий список
+			result.push_back(item);
+			// Сдвигаем смещение разбора за записью
+			offset += (1 + length);
+			// Продвигаем индекс протокола
+			index++;
+		}
+	/**
+	 * Перехватываем ошибку
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+	// Выводим результат
+	return result;
+}
+/**
+ * @brief Функция установки поддерживаемых ALPS-протоколов
+ *
+ * @param id   идентификатор события
+ * @param alps список поддерживаемых ALPS-протоколов
+ * @param std  флаг поддерживаемого стандарта
+ *
+ */
+void awh::tls::coder::alpn::alps(const id_t id, const vector <alpn_t> & alps, const standard_t std) noexcept {
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Если список поддерживаемых ALPS-протоколов не пустой
+		if(!alps.empty()){
+			// Закрепляем участника в глобальном реестре TLS
+			const auto pin = ::ssl::registry::pin(id);
+			// Если идентификатор контекста TLS найден
+			if(pin != nullptr){
+				// Получаем объект шаблона контекста безопасности
+				::cts_t * cts = ::ssl::templateOf(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id)));
+				// Если шаблон контекста безопасности получен
+				if(cts != nullptr){
+					// Если узел является клиентом
+					if(cts->node == event::node_t::CLIENT){
+						// Очищаем список настроек ALPS
+						cts->alps.clear();
+						/**
+						 * Перебираем весь список поддерживаемых ALPS-протоколов
+						 */
+						for(const auto & item : alps){
+							// Длина имени ALPS-протокола — один байт (1..255)
+							if(item.protocol.empty() || (item.protocol.size() > 255)){
+								// Получаем текст ошибки
+								const string error = ::ssl::error(id, "ALPS protocol name length must be 1..255 bytes");
+								/**
+								 * Если включён режим отладки
+								 */
+								#if defined(DEBUG_MODE)
+									// Записываем ошибку в лог
+									log::debug("%s", __PRETTY_FUNCTION__, {id, item.protocol}, log::flag_t::WARNING, error.c_str());
+								/**
+								 * Если режим отладки не включён
+								 */
+								#else
+									// Записываем ошибку в лог
+									log::print("%s", log::flag_t::WARNING, error.c_str());
+								#endif
+								// Пропускаем некорректный протокол
+								continue;
+							}
+							// Объявляем настройки ALPS для протокола с пустыми настройками
+							cts->alps.emplace_back(item.protocol, vector <uint8_t> {});
+						}
+						/**
+						 * Определяем точку кода расширения ALPS
+						 */
+						switch(static_cast <uint8_t> (std)){
+							// Если стандарт соответствует новому
+							case static_cast <uint8_t> (standard_t::NEW):
+								// Устанавливаем новую точку кода ALPS
+								cts->alpsType = nts::extension::type_t::SETTINGS;
+							break;
+							// Если стандарт соответствует старому
+							case static_cast <uint8_t> (standard_t::OLD):
+								// Устанавливаем прежнюю точку кода ALPS
+								cts->alpsType = nts::extension::type_t::SETTINGS_OLD;
+							break;
+						}
+					// Если узел является сервером
+					} else {
+						// Если функция обратного вызова состояния установлена
+						if(cts->callback.state != nullptr)
+							// Вызываем функцию обратного вызова состояния
+							cts->callback.state(id, state_t::FAILED);
+						// Получаем текст ошибки
+						const string error = ::ssl::error(id, "ALPS protocols are only allowed to be added for the client");
+						// Если функция обратного вызова ошибки установлена
+						if(cts->callback.error != nullptr)
+							// Вызываем функцию обратного вызова ошибки
+							cts->callback.error(id, error_t::ALPS_FAILED, error);
+						// Если функция обратного вызова ошибки не установлена
+						else {
+							/**
+							 * Если включён режим отладки
+							 */
+							#if defined(DEBUG_MODE)
+								// Записываем ошибку в лог
+								log::debug("%s", __PRETTY_FUNCTION__, {id, alps.size()}, log::flag_t::WARNING, error.c_str());
+							/**
+							 * Если режим отладки не включён
+							 */
+							#else
+								// Записываем ошибку в лог
+								log::print("%s", log::flag_t::WARNING, error.c_str());
+							#endif
+						}
+					}
+				}
+			}
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id, alps.size()}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+
+/**
+ * @brief Функция активации поддержки расширения Next Protocol Negotiation (NPN)
+ *
+ * @param id   идентификатор события
+ * @param mode режим активации/деактивации поддержки расширения
+ *
+ */
+void awh::tls::coder::npn::set(const id_t id, const event::mode_t mode) noexcept {
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Закрепляем участника в глобальном реестре TLS
+		const auto pin = ::ssl::registry::pin(id);
+		// Если идентификатор контекста TLS найден
+		if(pin != nullptr){
+			// Получаем объект шаблона контекста безопасности
+			::cts_t * cts = ::ssl::templateOf(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id)));
+			// Если шаблон контекста безопасности получен
+			if(cts != nullptr)
+				// Устанавливаем признак выработки следующего протокола
+				cts->npn = (mode == event::mode_t::ENABLED);
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id, static_cast <uint16_t> (mode)}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+
+/**
+ * @brief Функция получения информации о шифре
+ *
+ * @param id идентификатор события
+ * @return   информация о шифре
+ *
+ */
+string awh::tls::coder::ciphers::info(const id_t id) noexcept {
 	/**
 	 * Перехватываем ошибки
 	 */
@@ -4103,11 +4907,11 @@ bool awh::tls::coder::shutdown(const id_t id) noexcept {
 						// Вызываем функцию обратного вызова состояния
 						member->callback.state(id, state_t::FAILED);
 					// Получаем текст ошибки
-					const string error = "Invalid layer for shutdown operation";
+					const string error = "Invalid layer for cipher info operation";
 					// Если функция обратного вызова ошибки установлена
 					if(member->callback.error != nullptr)
 						// Вызываем функцию обратного вызова ошибки
-						member->callback.error(id, error_t::INVALID_LAYER, error);
+						member->callback.error(id, error_t::CIPHER_FAILED, error);
 					// Если функция обратного вызова ошибки не установлена
 					else {
 						/**
@@ -4129,23 +4933,916 @@ bool awh::tls::coder::shutdown(const id_t id) noexcept {
 				case static_cast <uint8_t> (layer_t::CTL): {
 					// Извлекаем объект транспортного уровня передачи
 					auto member = reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id));
-					// Создаём охранника участника обмена защищёнными данными
-					::local::guard_t guard(member);
 					// Если узел является клиентом и связь заведена
 					if((member->node == event::node_t::CLIENT) && (member->client != nullptr))
-						// Завершаем связь клиента
-						result = (member->client->close() == nts::context::error_t::NONE);
+						// Извлекаем информацию о шифре
+						return ::ssl::suiteName(member->client->suite());
 					// Если узел является сервером и связь заведена
-					else if((member->node == event::node_t::SERVER) && (member->server != nullptr))
-						// Завершаем связь сервера
-						result = (member->server->close() == nts::context::error_t::NONE);
+					if((member->node == event::node_t::SERVER) && (member->server != nullptr))
+						// Извлекаем информацию о шифре
+						return ::ssl::suiteName(member->server->suite());
+				} break;
+			}
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+	// Возвращаем пустую строку
+	return "";
+}
+/**
+ * @brief Функция получения списка доступных шифров
+ *
+ * @param id идентификатор события
+ * @return   список доступных шифров
+ *
+ */
+vector <awh::tls::coder::cipher_info_t> awh::tls::coder::ciphers::available(const id_t id) noexcept {
+	// Переменная результата
+	vector <cipher_info_t> result;
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Закрепляем участника в глобальном реестре TLS
+		const auto pin = ::ssl::registry::pin(id);
+		// Если идентификатор контекста TLS найден
+		if(pin != nullptr){
+			// Объект для хранения информации о шифре
+			cipher_info_t info;
+			// Стандартные шифры TLSv1.3
+			static const struct { uint16_t code; const char * name; const char * origin; } ciphers[] = {
+				{ 0x1301, "AES_128_GCM_SHA256", "TLS_AES_128_GCM_SHA256" },
+				{ 0x1302, "AES_256_GCM_SHA384", "TLS_AES_256_GCM_SHA384" },
+				{ 0x1303, "CHACHA20_POLY1305_SHA256", "TLS_CHACHA20_POLY1305_SHA256" }
+			};
+			/**
+			 * Добавляем стандартные шифры TLSv1.3 в результат
+			 */
+			for(const auto & cipher : ciphers){
+				// Определяем поддерживает ли шифр TLSv1.3
+				info.tls13 = true;
+				// Получаем код шифра
+				info.cipher = ::ssl::cipherCode(static_cast <nts::protect::suite_t> (cipher.code));
+				// Получаем название шифра
+				info.name = cipher.name;
+				// Получаем стандартное название шифра
+				info.origin = cipher.origin;
+				// Добавляем информацию о шифре в результат
+				result.push_back(::move(info));
+			}
+			// Получаем объект шаблона контекста безопасности
+			::cts_t * cts = ::ssl::templateOf(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id)));
+			// Если шаблон контекста безопасности получен
+			if(cts != nullptr){
+				/**
+				 * Добавляем настроенные наборы шифрования издания TLS 1.2 в результат
+				 */
+				for(const auto & suite : cts->suites){
+					// Получаем код шифра
+					info.cipher = ::ssl::cipherCode(suite);
+					// Если код шифра известен и не относится к TLS 1.3
+					if((info.cipher != cipher_t::UNKNOWN) && (static_cast <uint16_t> (suite) < 0x1301)){
+						// Определяем что шифр не относится к TLSv1.3
+						info.tls13 = false;
+						// Получаем название шифра
+						info.name = ::ssl::suiteName(suite);
+						// Получаем стандартное название шифра
+						info.origin = info.name;
+						// Добавляем информацию о шифре в результат
+						result.push_back(::move(info));
+					}
+				}
+			}
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+	// Возвращаем результат
+	return result;
+}
+/**
+ * @brief Функция установки алгоритмов шифрования
+ *
+ * @param id      идентификатор события
+ * @param ciphers список алгоритмов шифрования для установки
+ *
+ */
+void awh::tls::coder::ciphers::set(const id_t id, const vector <cipher_t> & ciphers) noexcept {
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Если список алгоритмов шифрования не пустой
+		if(!ciphers.empty()){
+			// Закрепляем участника в глобальном реестре TLS
+			const auto pin = ::ssl::registry::pin(id);
+			// Если идентификатор контекста TLS найден
+			if(pin != nullptr){
+				// Получаем объект шаблона контекста безопасности
+				::cts_t * cts = ::ssl::templateOf(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id)));
+				// Если шаблон контекста безопасности получен
+				if(cts != nullptr){
+					// Очищаем список наборов шифрования
+					cts->suites.clear();
 					/**
-					 * Выдаём накопленные байты после завершения связи.
-					 * close_notify попадает в накопитель и должен быть отправлен пиру немедленно.
+					 * Перебираем все алгоритмы шифрования для установки
 					 */
-					if(result && !::ssl::emitOutput(member, id))
-						// Устанавливаем отрицательный результат
-						result = false;
+					for(auto & item : ciphers){
+						// Получаем код набора шифрования
+						const nts::protect::suite_t code = ::ssl::suiteCode(item);
+						// Если код набора шифрования поддерживается
+						if(code != nts::protect::suite_t::NONE)
+							// Добавляем код набора шифрования в список
+							cts->suites.push_back(code);
+					}
+				}
+			}
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id, ciphers.size()}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+
+/**
+ * @brief Функция установки поддерживаемых групп эллиптических кривых
+ *
+ * @param id     идентификатор события
+ * @param groups список поддерживаемых групп эллиптических кривых
+ *
+ */
+void awh::tls::coder::groups::set(const id_t id, const vector <group_t> & groups) noexcept {
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Если список групп эллиптических кривых не пустой
+		if(!groups.empty()){
+			// Закрепляем участника в глобальном реестре TLS
+			const auto pin = ::ssl::registry::pin(id);
+			// Если идентификатор контекста TLS найден
+			if(pin != nullptr){
+				// Получаем объект шаблона контекста безопасности
+				::cts_t * cts = ::ssl::templateOf(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id)));
+				// Если шаблон контекста безопасности получен
+				if(cts != nullptr){
+					// Очищаем список кривых обмена ключами
+					cts->groups.clear();
+					/**
+					 * Перебираем все группы эллиптических кривых для установки
+					 */
+					for(auto & item : groups){
+						// Получаем код группы эллиптической кривой
+						const nts::extension::group_t code = ::ssl::groupCode(item);
+						// Если код группы поддерживается
+						if(code != nts::extension::group_t::NONE)
+							// Добавляем код группы в список
+							cts->groups.push_back(code);
+					}
+				}
+			}
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id, groups.size()}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+
+/**
+ * @brief Функция генерации заранее клиентом эфемерного ключа и отправки серверу для поддерживаемых групп эллиптических кривых
+ *
+ * @param id     идентификатор события
+ * @param groups список поддерживаемых групп эллиптических кривых для ключевого обмена
+ * @param grease флаг активации/деактивации ложного ключа EncryptedClientHello (ECH)
+ *
+ */
+void awh::tls::coder::keyshare::set(const id_t id, const vector <group_t> & groups, const event::mode_t grease) noexcept {
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Если список поддерживаемых групп эллиптических кривых не пустой
+		if(!groups.empty()){
+			// Закрепляем участника в глобальном реестре TLS
+			const auto pin = ::ssl::registry::pin(id);
+			// Если идентификатор контекста TLS найден
+			if(pin != nullptr){
+				// Получаем объект шаблона контекста безопасности
+				::cts_t * cts = ::ssl::templateOf(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id)));
+				// Если шаблон контекста безопасности получен
+				if(cts != nullptr){
+					// Если узел является клиентом
+					if(cts->node == event::node_t::CLIENT){
+						// Очищаем список групп долей ключа
+						cts->shares.clear();
+						/**
+						 * Перебираем все группы эллиптических кривых для установки
+						 */
+						for(auto & item : groups){
+							// Получаем код группы эллиптической кривой
+							const nts::extension::group_t code = ::ssl::groupCode(item);
+							// Если код группы поддерживается
+							if(code != nts::extension::group_t::NONE)
+								// Добавляем код группы в список долей ключа
+								cts->shares.push_back(code);
+						}
+						// Устанавливаем признак вставки значений GREASE
+						cts->grease = (grease == event::mode_t::ENABLED);
+					// Если узел является сервером
+					} else {
+						// Если функция обратного вызова состояния установлена
+						if(cts->callback.state != nullptr)
+							// Вызываем функцию обратного вызова состояния
+							cts->callback.state(id, state_t::FAILED);
+						// Получаем текст ошибки
+						const string error = ::ssl::error(id, "Groups elliptic curves are only allowed to be added for the client");
+						// Если функция обратного вызова ошибки установлена
+						if(cts->callback.error != nullptr)
+							// Вызываем функцию обратного вызова ошибки
+							cts->callback.error(id, error_t::CURVE_FAILED, error);
+						// Если функция обратного вызова ошибки не установлена
+						else {
+							/**
+							 * Если включён режим отладки
+							 */
+							#if defined(DEBUG_MODE)
+								// Записываем ошибку в лог
+								log::debug("%s", __PRETTY_FUNCTION__, {id, groups.size(), static_cast <uint16_t> (grease)}, log::flag_t::WARNING, error.c_str());
+							/**
+							 * Если режим отладки не включён
+							 */
+							#else
+								// Записываем ошибку в лог
+								log::print("%s", log::flag_t::WARNING, error.c_str());
+							#endif
+						}
+					}
+				}
+			}
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id, groups.size(), static_cast <uint16_t> (grease)}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+
+/**
+ * @brief Функция установки поддерживаемых алгоритмов подписи
+ *
+ * @param id         идентификатор события
+ * @param signatures список поддерживаемых алгоритмов подписи
+ *
+ */
+void awh::tls::coder::signature::set(const id_t id, const vector <signature_t> & signatures) noexcept {
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Если список алгоритмов подписи не пустой
+		if(!signatures.empty()){
+			// Закрепляем участника в глобальном реестре TLS
+			const auto pin = ::ssl::registry::pin(id);
+			// Если идентификатор контекста TLS найден
+			if(pin != nullptr){
+				// Получаем объект шаблона контекста безопасности
+				::cts_t * cts = ::ssl::templateOf(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id)));
+				// Если шаблон контекста безопасности получен
+				if(cts != nullptr){
+					// Очищаем список схем подписи
+					cts->schemes.clear();
+					/**
+					 * Перебираем все алгоритмы подписи для установки
+					 */
+					for(auto & item : signatures){
+						// Получаем код схемы подписи
+						const nts::extension::scheme_t code = ::ssl::schemeCode(item);
+						// Если код схемы подписи поддерживается
+						if(code != nts::extension::scheme_t::NONE)
+							// Добавляем код схемы подписи в список
+							cts->schemes.push_back(code);
+					}
+				}
+			}
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id, signatures.size()}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+
+/**
+ * @brief Функция установки поддерживаемых алгоритмов компрессии сертификата
+ *
+ * @param id      идентификатор события
+ * @param methods список поддерживаемых алгоритмов компрессии сертификата
+ *
+ */
+void awh::tls::coder::compressors::set(const id_t id, const vector <compressor::method_t> & methods) noexcept {
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Если список поддерживаемых алгоритмов компрессии сертификата не пустой
+		if(!methods.empty()){
+			// Закрепляем участника в глобальном реестре TLS
+			const auto pin = ::ssl::registry::pin(id);
+			// Если идентификатор контекста TLS найден
+			if(pin != nullptr){
+				// Получаем объект шаблона контекста безопасности
+				::cts_t * cts = ::ssl::templateOf(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id)));
+				// Если шаблон контекста безопасности получен
+				if(cts != nullptr){
+					// Очищаем список алгоритмов сжатия цепочки сертификатов
+					cts->codecs.clear();
+					/**
+					 * Перебираем все поддерживаемые алгоритмы компрессии сертификата
+					 */
+					for(auto & method : methods){
+						/**
+						 * Определяем поддерживаемый алгоритм компрессии сертификата
+						 */
+						switch(static_cast <uint8_t> (method)){
+							// Если алгоритм компрессии сертификата соответствует Zlib
+							case static_cast <uint8_t> (compressor::method_t::ZLIB):
+								// Добавляем алгоритм компрессии сертификата Zlib в список
+								cts->codecs.emplace_back(0x01, &::compressor::compressZlib, &::compressor::decompressZlib, nullptr);
+							break;
+							// Если алгоритм компрессии сертификата соответствует Brotli
+							case static_cast <uint8_t> (compressor::method_t::BROTLI):
+								// Добавляем алгоритм компрессии сертификата Brotli в список
+								cts->codecs.emplace_back(0x02, &::compressor::compressBrotli, &::compressor::decompressBrotli, nullptr);
+							break;
+							// Если алгоритм компрессии сертификата соответствует Zstandard
+							case static_cast <uint8_t> (compressor::method_t::ZSTD):
+								// Добавляем алгоритм компрессии сертификата Zstandard в список
+								cts->codecs.emplace_back(0x03, &::compressor::compressZstandard, &::compressor::decompressZstandard, nullptr);
+							break;
+						}
+					}
+				}
+			}
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id, methods.size()}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+
+/**
+ * @brief Функция активации/деактивации GREASE-значений (мусорных кодов)
+ *
+ * @param id   идентификатор события
+ * @param mode режим активации/деактивации
+ *
+ */
+void awh::tls::coder::grease::set(const id_t id, const event::mode_t mode) noexcept {
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Закрепляем участника в глобальном реестре TLS
+		const auto pin = ::ssl::registry::pin(id);
+		// Если идентификатор контекста TLS найден
+		if(pin != nullptr){
+			// Получаем объект шаблона контекста безопасности
+			::cts_t * cts = ::ssl::templateOf(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id)));
+			// Если шаблон контекста безопасности получен
+			if(cts != nullptr){
+				// Если узел является клиентом
+				if(cts->node == event::node_t::CLIENT)
+					// Устанавливаем признак вставки значений GREASE
+					cts->grease = (mode == event::mode_t::ENABLED);
+				// Если узел является сервером
+				else {
+					// Если функция обратного вызова состояния установлена
+					if(cts->callback.state != nullptr)
+						// Вызываем функцию обратного вызова состояния
+						cts->callback.state(id, state_t::FAILED);
+					// Получаем текст ошибки
+					const string error = ::ssl::error(id, "GREASE codes are only allowed to be added for the client");
+					// Если функция обратного вызова ошибки установлена
+					if(cts->callback.error != nullptr)
+						// Вызываем функцию обратного вызова ошибки
+						cts->callback.error(id, error_t::CTS_FAILED, error);
+					// Если функция обратного вызова ошибки не установлена
+					else {
+						/**
+						 * Если включён режим отладки
+						 */
+						#if defined(DEBUG_MODE)
+							// Записываем ошибку в лог
+							log::debug("%s", __PRETTY_FUNCTION__, {id, static_cast <uint16_t> (mode)}, log::flag_t::WARNING, error.c_str());
+						/**
+						 * Если режим отладки не включён
+						 */
+						#else
+							// Записываем ошибку в лог
+							log::print("%s", log::flag_t::WARNING, error.c_str());
+						#endif
+					}
+				}
+			}
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id, static_cast <uint16_t> (mode)}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+
+/**
+ * @brief Функция перемешивания поддерживаемых расширений TLS для имитации поведения различных браузеров
+ *
+ * @param id   идентификатор события
+ * @param mode режим активации/деактивации перемешивания расширений
+ *
+ */
+void awh::tls::coder::extensions::permute(const id_t id, const event::mode_t mode) noexcept {
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Закрепляем участника в глобальном реестре TLS
+		const auto pin = ::ssl::registry::pin(id);
+		// Если идентификатор контекста TLS найден
+		if(pin != nullptr){
+			// Получаем объект шаблона контекста безопасности
+			::cts_t * cts = ::ssl::templateOf(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id)));
+			// Если шаблон контекста безопасности получен
+			if(cts != nullptr){
+				// Если узел является клиентом
+				if(cts->node == event::node_t::CLIENT)
+					// Устанавливаем признак перемешивания расширений
+					cts->permute = (mode == event::mode_t::ENABLED);
+				// Если узел является сервером
+				else {
+					// Если функция обратного вызова состояния установлена
+					if(cts->callback.state != nullptr)
+						// Вызываем функцию обратного вызова состояния
+						cts->callback.state(id, state_t::FAILED);
+					// Получаем текст ошибки
+					const string error = ::ssl::error(id, "Permuting extensions is only allowed to be added for the client");
+					// Если функция обратного вызова ошибки установлена
+					if(cts->callback.error != nullptr)
+						// Вызываем функцию обратного вызова ошибки
+						cts->callback.error(id, error_t::CTS_FAILED, error);
+					// Если функция обратного вызова ошибки не установлена
+					else {
+						/**
+						 * Если включён режим отладки
+						 */
+						#if defined(DEBUG_MODE)
+							// Записываем ошибку в лог
+							log::debug("%s", __PRETTY_FUNCTION__, {id, static_cast <uint16_t> (mode)}, log::flag_t::WARNING, error.c_str());
+						/**
+						 * Если режим отладки не включён
+						 */
+						#else
+							// Записываем ошибку в лог
+							log::print("%s", log::flag_t::WARNING, error.c_str());
+						#endif
+					}
+				}
+			}
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id, static_cast <uint16_t> (mode)}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+
+/**
+ * @brief Функция активации поддержки SCT (Signed Certificate Timestamp)
+ *
+ * @param id идентификатор события
+ *
+ */
+void awh::tls::coder::sct::enable(const id_t id) noexcept {
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Закрепляем участника в глобальном реестре TLS
+		const auto pin = ::ssl::registry::pin(id);
+		// Если идентификатор контекста TLS найден
+		if(pin != nullptr){
+			// Получаем объект шаблона контекста безопасности
+			::cts_t * cts = ::ssl::templateOf(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id)));
+			// Если шаблон контекста безопасности получен
+			if(cts != nullptr)
+				// Включаем запрос меток времени сертификата
+				cts->sct = true;
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+/**
+ * @brief Функция деактивации поддержки SCT (Signed Certificate Timestamp)
+ *
+ * @param id идентификатор события
+ *
+ */
+void awh::tls::coder::sct::disable(const id_t id) noexcept {
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Закрепляем участника в глобальном реестре TLS
+		const auto pin = ::ssl::registry::pin(id);
+		// Если идентификатор контекста TLS найден
+		if(pin != nullptr){
+			// Получаем объект шаблона контекста безопасности
+			::cts_t * cts = ::ssl::templateOf(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id)));
+			// Если шаблон контекста безопасности получен
+			if(cts != nullptr)
+				// Выключаем запрос меток времени сертификата
+				cts->sct = false;
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+
+/**
+ * @brief Функция активации поддержки Stapling (OCSP)
+ *
+ * @param id идентификатор события
+ *
+ */
+void awh::tls::coder::ocsp::enable(const id_t id) noexcept {
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Закрепляем участника в глобальном реестре TLS
+		const auto pin = ::ssl::registry::pin(id);
+		// Если идентификатор контекста TLS найден
+		if(pin != nullptr){
+			// Получаем объект шаблона контекста безопасности
+			::cts_t * cts = ::ssl::templateOf(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id)));
+			// Если шаблон контекста безопасности получен
+			if(cts != nullptr)
+				// Включаем запрос состояния сертификата
+				cts->ocsp = true;
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+/**
+ * @brief Функция деактивации поддержки Stapling (OCSP)
+ *
+ * @param id идентификатор события
+ *
+ */
+void awh::tls::coder::ocsp::disable(const id_t id) noexcept {
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Закрепляем участника в глобальном реестре TLS
+		const auto pin = ::ssl::registry::pin(id);
+		// Если идентификатор контекста TLS найден
+		if(pin != nullptr){
+			// Получаем объект шаблона контекста безопасности
+			::cts_t * cts = ::ssl::templateOf(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id)));
+			// Если шаблон контекста безопасности получен
+			if(cts != nullptr)
+				// Выключаем запрос состояния сертификата
+				cts->ocsp = false;
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+/**
+ * @brief Функция установки готового ответа OCSP для сшивки
+ *
+ * @param id       идентификатор события
+ * @param response запись ответа OCSP по RFC 6960
+ * @param index    место сертификата в цепочке, ноль — лист
+ *
+ */
+void awh::tls::coder::ocsp::response(const id_t id, const vector <uint8_t> & response, const size_t index) noexcept {
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Закрепляем участника в глобальном реестре TLS
+		const auto pin = ::ssl::registry::pin(id);
+		// Если идентификатор контекста TLS найден
+		if(pin != nullptr){
+			// Если уровень является транспортной передачей данных
+			if(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer == layer_t::CTL){
+				// Извлекаем объект транспортного уровня передачи
+				auto member = reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id));
+				// Создаём охранника участника обмена защищёнными данными
+				::local::guard_t guard(member);
+				// Если узел является клиентом и связь заведена
+				if((member->node == event::node_t::CLIENT) && (member->client != nullptr))
+					// Устанавливаем ответ о состоянии своего сертификата
+					member->client->status(response, index);
+				// Если узел является сервером и связь заведена
+				else if((member->node == event::node_t::SERVER) && (member->server != nullptr))
+					// Устанавливаем ответ о состоянии своего сертификата
+					member->server->status(response, index);
+			}
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id, response.size(), index}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+
+/**
+ * @brief Функция проверки валидности сертификата
+ *
+ * @note Только для CTL. На CLIENT проверяет сертификат пира (сервера)
+ *       по member->host.name (ожидаемое имя/SNI). На SERVER peer-сертификат —
+ *       сертификат клиента, host.name — SNI клиента; вызывающий код должен
+ *       понимать эту семантику (mTLS и т.п.).
+ *
+ * @param id идентификатор события
+ * @return   результат проверки валидности сертификата
+ *
+ */
+bool awh::tls::coder::certificate::validate(const id_t id) noexcept {
+	// Переменная результата
+	bool result = false;
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Закрепляем участника в глобальном реестре TLS
+		const auto pin = ::ssl::registry::pin(id);
+		// Если идентификатор контекста TLS найден
+		if(pin != nullptr){
+			// Если уровень является транспортной передачей данных
+			if(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer == layer_t::CTL){
+				// Извлекаем объект транспортного уровня передачи
+				auto member = reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id));
+				// Создаём охранника участника обмена защищёнными данными
+				::local::guard_t guard(member);
+				// Цепочка сертификатов собеседника
+				const vector <vector <uint8_t>> & chain = (member->node == event::node_t::CLIENT) ? member->client->peer() : member->server->peer();
+				// Если цепочка сертификатов не пустая и шаблон контекста безопасности получен
+				if(!chain.empty() && (member->cts != nullptr))
+					// Проверяем цепочку сертификатов против запаса доверия
+					result = (nts::trust::verify(chain, member->cts->store, 0) == nts::trust::error_t::NONE);
+			}
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+	// Возвращаем результат
+	return result;
+}
+/**
+ * @brief Функция извлечения сертификата TLS
+ *
+ * @param id идентификатор события
+ * @return   активный протокол
+ *
+ */
+string awh::tls::coder::certificate::extract(const id_t id) noexcept {
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Закрепляем участника в глобальном реестре TLS
+		const auto pin = ::ssl::registry::pin(id);
+		// Если идентификатор контекста TLS найден
+		if(pin != nullptr){
+			// Если уровень является транспортной передачей данных
+			if(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer == layer_t::CTL){
+				// Извлекаем объект транспортного уровня передачи
+				auto member = reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id));
+				// Цепочка сертификатов собеседника
+				const vector <vector <uint8_t>> & chain = (member->node == event::node_t::CLIENT) ? member->client->peer() : member->server->peer();
+				// Если цепочка сертификатов не пустая
+				if(!chain.empty()){
+					// Переменная результата
+					string result = "";
+					// Кодируем сертификат в PEM
+					nts::pem::encode(nts::pem::block_t{"CERTIFICATE", chain.front()}, result);
 					// Возвращаем результат
 					return result;
 				}
@@ -4169,143 +5866,49 @@ bool awh::tls::coder::shutdown(const id_t id) noexcept {
 			log::print("%s", log::flag_t::CRITICAL, error.what());
 		#endif
 	}
-	// Возвращаем результат
-	return result;
+	// Возвращаем пустую строку
+	return "";
 }
 /**
- * @brief Функция выполнения TLS рукопожатия
- *
- * @note Hot path: id — валидный CTL из transport(); __awh_ssl_ids__ не проверяется.
- *       Параллельные вызовы на один id должен сериализовать вызывающий код.
+ * @brief Функция получения информации о сертификате
  *
  * @param id идентификатор события
- * @return   результат выполнения рукопожатия
+ * @return   информация о сертификате
  *
  */
-bool awh::tls::coder::handshake(const id_t id) noexcept {
-	// Переменная результата
-	bool result = false;
+string awh::tls::coder::certificate::info(const id_t id) noexcept {
 	/**
 	 * Перехватываем ошибки
 	 */
 	try {
-		/**
-		 * Определяем уровень транспортной безопасности
-		 */
-		switch(static_cast <uint8_t> (reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer)){
-			// Если уровень является шаблонным контекстом безопасности
-			case static_cast <uint8_t> (layer_t::CTS): {
-				// Извлекаем объект шаблона контекста безопасности
-				auto member = reinterpret_cast <::cts_t *> (static_cast <uintptr_t> (id));
-				// Создаём охранника участника обмена защищёнными данными
-				::local::guard_t guard(member);
-				// Если функция обратного вызова состояния установлена
-				if(member->callback.state != nullptr)
-					// Вызываем функцию обратного вызова состояния
-					member->callback.state(id, state_t::FAILED);
-				// Получаем текст ошибки
-				const string error = "Invalid layer for handshake operation";
-				// Если функция обратного вызова ошибки установлена
-				if(member->callback.error != nullptr)
-					// Вызываем функцию обратного вызова ошибки
-					member->callback.error(id, error_t::INVALID_LAYER, error);
-				// Если функция обратного вызова ошибки не установлена
-				else {
-					/**
-					 * Если включён режим отладки
-					 */
-					#if defined(DEBUG_MODE)
-						// Записываем ошибку в лог
-						log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.c_str());
-					/**
-					 * Если режим отладки не включён
-					 */
-					#else
-						// Записываем ошибку в лог
-						log::print("%s", log::flag_t::CRITICAL, error.c_str());
-					#endif
-				}
-			} break;
+		// Закрепляем участника в глобальном реестре TLS
+		const auto pin = ::ssl::registry::pin(id);
+		// Если идентификатор контекста TLS найден
+		if(pin != nullptr){
 			// Если уровень является транспортной передачей данных
-			case static_cast <uint8_t> (layer_t::CTL): {
+			if(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer == layer_t::CTL){
 				// Извлекаем объект транспортного уровня передачи
 				auto member = reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id));
-				// Создаём охранника участника обмена защищёнными данными
-				::local::guard_t guard(member);
-				// Если участник помечен мусорным
-				if(member->state & ::state::GARBAGE_MODE)
-					// Выходим из переключателя
-					break;
-				// Если рукопожатие ещё не выполнено
-				if(!(result = (member->state & state::HANDSHAKE_MODE))){
-					// Выдаём накопленные байты отправки
-					result = ::ssl::emitOutput(member, id);
-					// Если связь установлена
-					if(::ssl::established(member)){
-						// Если цепочка сертификатов собеседника не прошла проверку доверия
-						if(!::ssl::verifyPeer(member)){
-							// Вызываем отказ доверия сертификату собеседника
-							::ssl::fail(member, id, error_t::CERT_FAILED, "Certificate is not trusted");
-							// Выходим из переключателя
-							break;
-						}
-						// Устанавливаем режим выполненного рукопожатия
-						member->state |= state::HANDSHAKE_MODE;
-						// Очищаем буфер сборки ClientHello
-						member->hello.clear();
-						// Индекс протокола
-						size_t index = 0;
-						// Название активного протокола связи
-						const string & proto = (
-							(member->node == event::node_t::CLIENT) ?
-							member->client->protocol() :
-							member->server->protocol()
-						);
-						/**
-						 * Перебираем список поддерживаемых ALPN-протоколов
-						 */
-						for(size_t i = 0; i < member->alpn.buffer.size();){
-							// Извлекаем размер протокола
-							const size_t size = member->alpn.buffer[i];
-							// Если размер протокола некорректен или выходит за пределы буфера
-							if((size == 0) || ((i + 1 + size) > member->alpn.buffer.size()))
-								// Выходим из цикла
-								break;
-							// Если протокол совпадает с активным протоколом
-							if((size == proto.size()) && (::memcmp(&member->alpn.buffer[i + 1], proto.data(), size) == 0)){
-								// Если индекс протокола не выходит за пределы списка
-								if(index < member->alpn.ids.size())
-									// Устанавливаем активный протокол
-									member->alpn.id = member->alpn.ids[index];
-								// Выходим из цикла
-								break;
-							}
-							// Смещаем смещение на размер протокола
-							i += 1 + size;
-							// Увеличиваем индекс протокола
-							index++;
-						}
-						// Если функция обратного вызова состояния установлена
-						if(member->callback.state != nullptr)
-							// Вызываем функцию обратного вызова состояния
-							member->callback.state(id, state_t::HANDSHAKED);
-						// Если узел является сервером и функция обратного вызова отпечатка установлена
-						if((member->node == event::node_t::SERVER) && (member->callback.fingerprint != nullptr)){
-							// Профиль отпечатка браузера
-							nts::fingerprint::profile_t profile;
-							// Если профиль отпечатка извлечён
-							if(member->server->profile(profile) == nts::context::error_t::NONE){
-								// Профиль отпечатка приветствия клиента для потребителя
-								fingerprint::profile_t wrapped;
-								// Заимствуем профиль отпечатка приветствия клиента
-								fingerprint::Access::borrow(wrapped, &profile);
-								// Вызываем функцию обратного вызова отпечатка браузера
-								member->callback.fingerprint(id, wrapped);
-							}
-						}
+				// Цепочка сертификатов собеседника
+				const vector <vector <uint8_t>> & chain = (member->node == event::node_t::CLIENT) ? member->client->peer() : member->server->peer();
+				// Если цепочка сертификатов не пустая
+				if(!chain.empty()){
+					// Объект сертификата
+					nts::x509::certificate_t cert;
+					// Если сертификат разобран
+					if(cert.parse(nts::view_t(chain.front().data(), chain.front().size())) == nts::x509::error_t::NONE){
+						// Имя издателя
+						string issuer = "";
+						// Имя владельца
+						string subject = "";
+						// Преобразуем имена в текст
+						::ssl::nameText(cert.issuers(), issuer);
+						::ssl::nameText(cert.subjects(), subject);
+						// Возвращаем результат
+						return fmk::format("Subject: %s\nIssuer: %s", subject.c_str(), issuer.c_str());
 					}
 				}
-			} break;
+			}
 		}
 	/**
 	 * Если возникает ошибка
@@ -4325,19 +5928,17 @@ bool awh::tls::coder::handshake(const id_t id) noexcept {
 			log::print("%s", log::flag_t::CRITICAL, error.what());
 		#endif
 	}
-	// Возвращаем результат
-	return result;
+	// Возвращаем пустую строку
+	return "";
 }
 /**
- * @brief Функция повторной передачи данных
+ * @brief Функция получения информации о списке отзыва сертификатов
  *
  * @param id идентификатор события
- * @return   результат выполнения повторной передачи
+ * @return   информация о списке отзыва сертификатов
  *
  */
-bool awh::tls::coder::retransmit(const id_t id) noexcept {
-	// Переменная результата
-	bool result = false;
+string awh::tls::coder::certificate::revocationListInfo(const id_t id) noexcept {
 	/**
 	 * Перехватываем ошибки
 	 */
@@ -4346,24 +5947,670 @@ bool awh::tls::coder::retransmit(const id_t id) noexcept {
 		const auto pin = ::ssl::registry::pin(id);
 		// Если идентификатор контекста TLS найден
 		if(pin != nullptr){
-			/**
-			 * Определяем уровень транспортной безопасности
-			 */
-			switch(static_cast <uint8_t> (reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer)){
-				// Если уровень является шаблонным контекстом безопасности
-				case static_cast <uint8_t> (layer_t::CTS): {
-					// Извлекаем объект шаблона контекста безопасности
-					auto member = reinterpret_cast <::cts_t *> (static_cast <uintptr_t> (id));
+			// Получаем объект шаблона контекста безопасности
+			::cts_t * cts = ::ssl::templateOf(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id)));
+			// Если шаблон контекста безопасности получен и запас несёт списки отзыва
+			if((cts != nullptr) && (cts->store.lists() > 0)){
+				// Переменная результата
+				string result = "";
+				/**
+				 * Перебираем списки отзыва запаса
+				 */
+				for(size_t i = 0; i < cts->store.lists(); i++){
+					// Получаем список отзыва
+					const nts::view_t list = cts->store.list(i);
+					// Если результат уже сформирован
+					if(!result.empty())
+						// Добавляем разделитель
+						result.append("\n");
+					// Добавляем размер списка отзыва в результат
+					result.append(fmk::format("Certificate Revocation List: %zu bytes", list.size));
+				}
+				// Возвращаем результат
+				return result;
+			}
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+	// Возвращаем пустую строку
+	return "";
+}
+/**
+ * @brief Функция установки списка отзыва сертификатов
+ *
+ * @param id       идентификатор транспортного уровня или шаблона контекста безопасности
+ * @param filename путь к файлу списка отзыва сертификатов
+ *
+ */
+void awh::tls::coder::certificate::revocationList(const id_t id, string_view filename) noexcept {
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Если путь к файлу списка отзыва сертификатов указан
+		if(!filename.empty()){
+			// Закрепляем участника в глобальном реестре TLS
+			const auto pin = ::ssl::registry::pin(id);
+			// Если идентификатор контекста TLS найден
+			if(pin != nullptr){
+				// Получаем объект шаблона контекста безопасности
+				::cts_t * cts = ::ssl::templateOf(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id)));
+				// Если шаблон контекста безопасности получен
+				if(cts != nullptr){
+					// Содержимое файла списка отзыва
+					vector <uint8_t> content;
+					// Если файл списка отзыва прочитан
+					if(::ssl::readFile(filename, content)){
+						// Если список отзыва не добавлен в запас
+						if(!cts->store.addList(nts::view_t(content.data(), content.size()))){
+							// Если функция обратного вызова состояния установлена
+							if(cts->callback.state != nullptr)
+								// Вызываем функцию обратного вызова состояния
+								cts->callback.state(id, state_t::FAILED);
+							// Получаем текст ошибки
+							const string error = ::ssl::error(id, "Certificate revocation list cannot be set");
+							// Если функция обратного вызова ошибки установлена
+							if(cts->callback.error != nullptr)
+								// Вызываем функцию обратного вызова ошибки
+								cts->callback.error(id, error_t::CRL_FAILED, error);
+							// Если функция обратного вызова ошибки не установлена
+							else {
+								/**
+								 * Если включён режим отладки
+								 */
+								#if defined(DEBUG_MODE)
+									// Записываем ошибку в лог
+									log::debug("%s", __PRETTY_FUNCTION__, {id, filename}, log::flag_t::CRITICAL, error.c_str());
+								/**
+								 * Если режим отладки не включён
+								 */
+								#else
+									// Записываем ошибку в лог
+									log::print("%s", log::flag_t::CRITICAL, error.c_str());
+								#endif
+							}
+						}
+					}
+				}
+			}
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id, filename}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+/**
+ * @brief Функция установки сертификатов доверенных центров сертификации
+ *
+ * @param id       идентификатор транспортного уровня или шаблона контекста безопасности
+ * @param filename путь к файлу сертификата доверенных центров сертификации
+ *
+ */
+void awh::tls::coder::certificate::ca(const id_t id, string_view filename) noexcept {
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Если путь к файлу сертификата доверенного центра указан
+		if(!filename.empty()){
+			// Закрепляем участника в глобальном реестре TLS
+			const auto pin = ::ssl::registry::pin(id);
+			// Если идентификатор контекста TLS найден
+			if(pin != nullptr){
+				// Получаем объект шаблона контекста безопасности
+				::cts_t * cts = ::ssl::templateOf(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id)));
+				// Если шаблон контекста безопасности получен
+				if(cts != nullptr){
+					// Содержимое файла сертификатов доверенного центра
+					vector <uint8_t> content;
+					// Если файл сертификатов доверенного центра прочитан
+					if(::ssl::readFile(filename, content)){
+						// Цепочка сертификатов доверенного центра
+						vector <vector <uint8_t>> certs;
+						// Если цепочка сертификатов не декодирована
+						if(nts::pem::certificates(string(content.begin(), content.end()), certs) != nts::pem::error_t::NONE){
+							// Если функция обратного вызова состояния установлена
+							if(cts->callback.state != nullptr)
+								// Вызываем функцию обратного вызова состояния
+								cts->callback.state(id, state_t::FAILED);
+							// Получаем текст ошибки
+							const string error = ::ssl::error(id, "Failed to load CA file");
+							// Если функция обратного вызова ошибки установлена
+							if(cts->callback.error != nullptr)
+								// Вызываем функцию обратного вызова ошибки
+								cts->callback.error(id, error_t::CA_FAILED, error);
+							// Если функция обратного вызова ошибки не установлена
+							else {
+								/**
+								 * Если включён режим отладки
+								 */
+								#if defined(DEBUG_MODE)
+									// Записываем ошибку в лог
+									log::debug("%s", __PRETTY_FUNCTION__, {id, filename}, log::flag_t::CRITICAL, error.c_str());
+								/**
+								 * Если режим отладки не включён
+								 */
+								#else
+									// Записываем ошибку в лог
+									log::print("%s", log::flag_t::CRITICAL, error.c_str());
+								#endif
+							}
+							// Выходим из функции
+							return;
+						}
+						/**
+						 * Добавляем сертификаты доверенного центра в запас
+						 */
+						for(auto & cert : certs)
+							// Добавляем сертификат в запас доверенных центров
+							cts->store.add(nts::view_t(cert.data(), cert.size()));
+					// Если файл сертификатов доверенного центра не прочитан
+					} else {
+						// Если функция обратного вызова состояния установлена
+						if(cts->callback.state != nullptr)
+							// Вызываем функцию обратного вызова состояния
+							cts->callback.state(id, state_t::FAILED);
+						// Получаем текст ошибки
+						const string error = ::ssl::error(id, "Failed to read CA file");
+						// Если функция обратного вызова ошибки установлена
+						if(cts->callback.error != nullptr)
+							// Вызываем функцию обратного вызова ошибки
+							cts->callback.error(id, error_t::CA_FAILED, error);
+						// Если функция обратного вызова ошибки не установлена
+						else {
+							/**
+							 * Если включён режим отладки
+							 */
+							#if defined(DEBUG_MODE)
+								// Записываем ошибку в лог
+								log::debug("%s", __PRETTY_FUNCTION__, {id, filename}, log::flag_t::CRITICAL, error.c_str());
+							/**
+							 * Если режим отладки не включён
+							 */
+							#else
+								// Записываем ошибку в лог
+								log::print("%s", log::flag_t::CRITICAL, error.c_str());
+							#endif
+						}
+					}
+				}
+			}
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id, filename}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+/**
+ * @brief Функция установки сертификатов доверенных центров сертификации
+ *
+ * @param id   идентификатор транспортного уровня или шаблона контекста безопасности
+ * @param dir  адрес директории с сертификатами доверенных центров сертификации
+ * @param file путь к файлу сертификата доверенного центра сертификации
+ *
+ */
+void awh::tls::coder::certificate::ca(const id_t id, string_view dir, string_view file) noexcept {
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Если путь к файлу сертификата доверенного центра указан
+		if(!file.empty()){
+			// Закрепляем участника в глобальном реестре TLS
+			const auto pin = ::ssl::registry::pin(id);
+			// Если идентификатор контекста TLS найден
+			if(pin != nullptr){
+				// Получаем объект шаблона контекста безопасности
+				::cts_t * cts = ::ssl::templateOf(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id)));
+				// Если шаблон контекста безопасности получен
+				if(cts != nullptr){
+					// Содержимое файла сертификатов доверенного центра
+					vector <uint8_t> content;
+					// Полный путь к файлу сертификатов доверенного центра
+					string path{dir};
+					// Если каталог указан и не оканчивается разделителем
+					if(!path.empty() && (path.back() != AWH_FS_SEPARATOR[0]))
+						// Добавляем разделитель каталога
+						path.append(AWH_FS_SEPARATOR);
+					// Добавляем имя файла к пути
+					path.append(file);
+					// Если файл сертификатов доверенного центра прочитан
+					if(::ssl::readFile(path, content)){
+						// Цепочка сертификатов доверенного центра
+						vector <vector <uint8_t>> certs;
+						// Если цепочка сертификатов не декодирована
+						if(nts::pem::certificates(string(content.begin(), content.end()), certs) != nts::pem::error_t::NONE){
+							// Если функция обратного вызова состояния установлена
+							if(cts->callback.state != nullptr)
+								// Вызываем функцию обратного вызова состояния
+								cts->callback.state(id, state_t::FAILED);
+							// Получаем текст ошибки
+							const string error = ::ssl::error(id, "Failed to load CA file");
+							// Если функция обратного вызова ошибки установлена
+							if(cts->callback.error != nullptr)
+								// Вызываем функцию обратного вызова ошибки
+								cts->callback.error(id, error_t::CA_FAILED, error);
+							// Если функция обратного вызова ошибки не установлена
+							else {
+								/**
+								 * Если включён режим отладки
+								 */
+								#if defined(DEBUG_MODE)
+									// Записываем ошибку в лог
+									log::debug("%s", __PRETTY_FUNCTION__, {id, dir, file}, log::flag_t::CRITICAL, error.c_str());
+								/**
+								 * Если режим отладки не включён
+								 */
+								#else
+									// Записываем ошибку в лог
+									log::print("%s", log::flag_t::CRITICAL, error.c_str());
+								#endif
+							}
+							// Выходим из функции
+							return;
+						}
+						/**
+						 * Добавляем сертификаты доверенного центра в запас
+						 */
+						for(auto & cert : certs)
+							// Добавляем сертификат в запас доверенных центров
+							cts->store.add(nts::view_t(cert.data(), cert.size()));
+					// Если файл сертификатов доверенного центра не прочитан
+					} else {
+						// Если функция обратного вызова состояния установлена
+						if(cts->callback.state != nullptr)
+							// Вызываем функцию обратного вызова состояния
+							cts->callback.state(id, state_t::FAILED);
+						// Получаем текст ошибки
+						const string error = ::ssl::error(id, "Failed to read CA file");
+						// Если функция обратного вызова ошибки установлена
+						if(cts->callback.error != nullptr)
+							// Вызываем функцию обратного вызова ошибки
+							cts->callback.error(id, error_t::CA_FAILED, error);
+						// Если функция обратного вызова ошибки не установлена
+						else {
+							/**
+							 * Если включён режим отладки
+							 */
+							#if defined(DEBUG_MODE)
+								// Записываем ошибку в лог
+								log::debug("%s", __PRETTY_FUNCTION__, {id, dir, file}, log::flag_t::CRITICAL, error.c_str());
+							/**
+							 * Если режим отладки не включён
+							 */
+							#else
+								// Записываем ошибку в лог
+								log::print("%s", log::flag_t::CRITICAL, error.c_str());
+							#endif
+						}
+					}
+				}
+			}
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id, dir, file}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+/**
+ * @brief Функция установки клиентского сертификата
+ *
+ * @param id       идентификатор транспортного уровня или шаблона контекста безопасности
+ * @param filename путь к файлу клиентского сертификата
+ * @param type     тип файла клиентского сертификата
+ *
+ */
+void awh::tls::coder::certificate::set(const id_t id, string_view filename, const type_t type) noexcept {
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Если путь к файлу сертификата указан
+		if(!filename.empty()){
+			// Закрепляем участника в глобальном реестре TLS
+			const auto pin = ::ssl::registry::pin(id);
+			// Если идентификатор контекста TLS найден
+			if(pin != nullptr){
+				// Получаем объект шаблона контекста безопасности
+				::cts_t * cts = ::ssl::templateOf(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id)));
+				// Если шаблон контекста безопасности получен
+				if(cts != nullptr){
+					// Содержимое файла сертификата
+					vector <uint8_t> content;
+					// Если файл сертификата прочитан
+					if(::ssl::readFile(filename, content)){
+						// Очищаем цепочку сертификатов своей стороны
+						cts->credential.chain.clear();
+						// Если тип файла PEM
+						if(type == type_t::PEM){
+							// Если цепочка сертификатов не декодирована
+							if(nts::pem::certificates(string(content.begin(), content.end()), cts->credential.chain) != nts::pem::error_t::NONE){
+								// Если функция обратного вызова состояния установлена
+								if(cts->callback.state != nullptr)
+									// Вызываем функцию обратного вызова состояния
+									cts->callback.state(id, state_t::FAILED);
+								// Получаем текст ошибки
+								const string error = ::ssl::error(id, "Certificate cannot be set");
+								// Если функция обратного вызова ошибки установлена
+								if(cts->callback.error != nullptr)
+									// Вызываем функцию обратного вызова ошибки
+									cts->callback.error(id, error_t::CERT_FAILED, error);
+								// Если функция обратного вызова ошибки не установлена
+								else {
+									/**
+									 * Если включён режим отладки
+									 */
+									#if defined(DEBUG_MODE)
+										// Записываем ошибку в лог
+										log::debug("%s", __PRETTY_FUNCTION__, {id, filename, static_cast <uint16_t> (type)}, log::flag_t::CRITICAL, error.c_str());
+									/**
+									 * Если режим отладки не включён
+									 */
+									#else
+										// Записываем ошибку в лог
+										log::print("%s", log::flag_t::CRITICAL, error.c_str());
+									#endif
+								}
+								// Выходим из функции
+								return;
+							}
+						// Если тип файла ASN1
+						} else
+							// Кладём DER сертификата в цепочку
+							cts->credential.chain.push_back(::move(content));
+					// Если файл сертификата не прочитан
+					} else {
+						// Если функция обратного вызова состояния установлена
+						if(cts->callback.state != nullptr)
+							// Вызываем функцию обратного вызова состояния
+							cts->callback.state(id, state_t::FAILED);
+						// Получаем текст ошибки
+						const string error = ::ssl::error(id, "Certificate cannot be set");
+						// Если функция обратного вызова ошибки установлена
+						if(cts->callback.error != nullptr)
+							// Вызываем функцию обратного вызова ошибки
+							cts->callback.error(id, error_t::CERT_FAILED, error);
+						// Если функция обратного вызова ошибки не установлена
+						else {
+							/**
+							 * Если включён режим отладки
+							 */
+							#if defined(DEBUG_MODE)
+								// Записываем ошибку в лог
+								log::debug("%s", __PRETTY_FUNCTION__, {id, filename, static_cast <uint16_t> (type)}, log::flag_t::CRITICAL, error.c_str());
+							/**
+							 * Если режим отладки не включён
+							 */
+							#else
+								// Записываем ошибку в лог
+								log::print("%s", log::flag_t::CRITICAL, error.c_str());
+							#endif
+						}
+					}
+				}
+			}
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id, filename, static_cast <uint16_t> (type)}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+/**
+ * @brief Функция установки приватного ключа клиента
+ *
+ * @param id       идентификатор транспортного уровня или шаблона контекста безопасности
+ * @param filename путь к файлу приватного ключа клиента
+ * @param type     тип файла приватного ключа клиента
+ *
+ */
+void awh::tls::coder::certificate::privateKey(const id_t id, string_view filename, const type_t type) noexcept {
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Если путь к файлу приватного ключа указан
+		if(!filename.empty()){
+			// Закрепляем участника в глобальном реестре TLS
+			const auto pin = ::ssl::registry::pin(id);
+			// Если идентификатор контекста TLS найден
+			if(pin != nullptr){
+				// Получаем объект шаблона контекста безопасности
+				::cts_t * cts = ::ssl::templateOf(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id)));
+				// Если шаблон контекста безопасности получен
+				if(cts != nullptr){
+					// Содержимое файла приватного ключа
+					vector <uint8_t> content;
+					// Если файл приватного ключа прочитан
+					if(::ssl::readFile(filename, content)){
+						// Если тип файла PEM
+						if(type == type_t::PEM){
+							// Набор записей PEM
+							vector <nts::pem::block_t> blocks;
+							// Если записи PEM не разобраны
+							if((nts::pem::decode(string(content.begin(), content.end()), blocks) != nts::pem::error_t::NONE) || blocks.empty() || blocks[0].data.empty()){
+								// Если функция обратного вызова состояния установлена
+								if(cts->callback.state != nullptr)
+									// Вызываем функцию обратного вызова состояния
+									cts->callback.state(id, state_t::FAILED);
+								// Получаем текст ошибки
+								const string error = ::ssl::error(id, "Private key cannot be set");
+								// Если функция обратного вызова ошибки установлена
+								if(cts->callback.error != nullptr)
+									// Вызываем функцию обратного вызова ошибки
+									cts->callback.error(id, error_t::PRIVATE_KEY_FAILED, error);
+								// Если функция обратного вызова ошибки не установлена
+								else {
+									/**
+									 * Если включён режим отладки
+									 */
+									#if defined(DEBUG_MODE)
+										// Записываем ошибку в лог
+										log::debug("%s", __PRETTY_FUNCTION__, {id, filename, static_cast <uint16_t> (type)}, log::flag_t::CRITICAL, error.c_str());
+									/**
+									 * Если режим отладки не включён
+									 */
+									#else
+										// Записываем ошибку в лог
+										log::print("%s", log::flag_t::CRITICAL, error.c_str());
+									#endif
+								}
+								// Выходим из функции
+								return;
+							}
+							// Кладём DER приватного ключа в подлинность
+							cts->credential.secret = ::move(blocks[0].data);
+						// Если тип файла ASN1
+						} else
+							// Кладём DER приватного ключа в подлинность
+							cts->credential.secret = ::move(content);
+					// Если файл приватного ключа не прочитан
+					} else {
+						// Если функция обратного вызова состояния установлена
+						if(cts->callback.state != nullptr)
+							// Вызываем функцию обратного вызова состояния
+							cts->callback.state(id, state_t::FAILED);
+						// Получаем текст ошибки
+						const string error = ::ssl::error(id, "Private key cannot be set");
+						// Если функция обратного вызова ошибки установлена
+						if(cts->callback.error != nullptr)
+							// Вызываем функцию обратного вызова ошибки
+							cts->callback.error(id, error_t::PRIVATE_KEY_FAILED, error);
+						// Если функция обратного вызова ошибки не установлена
+						else {
+							/**
+							 * Если включён режим отладки
+							 */
+							#if defined(DEBUG_MODE)
+								// Записываем ошибку в лог
+								log::debug("%s", __PRETTY_FUNCTION__, {id, filename, static_cast <uint16_t> (type)}, log::flag_t::CRITICAL, error.c_str());
+							/**
+							 * Если режим отладки не включён
+							 */
+							#else
+								// Записываем ошибку в лог
+								log::print("%s", log::flag_t::CRITICAL, error.c_str());
+							#endif
+						}
+					}
+				}
+			}
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id, filename, static_cast <uint16_t> (type)}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+
+/**
+ * @brief Функция подключения объекта для работы с отпечатками TLS
+ *
+ * @param fgp объект для работы с отпечатками TLS
+ *
+ */
+void awh::tls::coder::browser::store(const fingerprint::store_t * fgp) noexcept {
+	// Сохраняем объект для работы с отпечатками TLS
+	::__awh_fgp__ = fgp;
+}
+/**
+ * @brief Функция активации поддержки наложения цифрового отпечатка браузера на TLS-соединение
+ *
+ * @param id  идентификатор события
+ * @param fid идентификатор цифрового отпечатка браузера
+ *
+ */
+void awh::tls::coder::browser::set(const id_t id, const uint8_t fid) noexcept {
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Закрепляем участника в глобальном реестре TLS
+		const auto pin = ::ssl::registry::pin(id);
+		// Если идентификатор контекста TLS найден
+		if(pin != nullptr){
+			// Получаем объект шаблона контекста безопасности
+			::cts_t * cts = ::ssl::templateOf(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id)));
+			// Если шаблон контекста безопасности получен
+			if(cts != nullptr){
+				// Если узел является клиентом и хранилище отпечатков установлено
+				if((cts->node == event::node_t::CLIENT) && (::__awh_fgp__ != nullptr)){
+					// Устанавливаем идентификатор цифрового отпечатка браузера
+					cts->fid = fid;
+					// Получаем склад отпечатков приветствия клиента
+					const nts::fingerprint::store_t * store = fingerprint::Access::store(::__awh_fgp__);
+					// Если шаблон отпечатка браузера пустой
+					if((fid != 0) && ((store == nullptr) || (store->get(fid) == nullptr))){
+						/**
+						 * Если включён режим отладки
+						 */
+						#if defined(DEBUG_MODE)
+							// Записываем предупреждение в лог
+							log::debug("%s", __PRETTY_FUNCTION__, {id, fid}, log::flag_t::WARNING, "Browser fingerprint template is empty");
+						/**
+						 * Если режим отладки не включён
+						 */
+						#else
+							// Записываем предупреждение в лог
+							log::print("%s", log::flag_t::WARNING, "Browser fingerprint template is empty");
+						#endif
+					}
+				// Если узел является сервером либо хранилище отпечатков не установлено
+				} else {
 					// Если функция обратного вызова состояния установлена
-					if(member->callback.state != nullptr)
+					if(cts->callback.state != nullptr)
 						// Вызываем функцию обратного вызова состояния
-						member->callback.state(id, state_t::FAILED);
+						cts->callback.state(id, state_t::FAILED);
 					// Получаем текст ошибки
-					const string error = "Invalid layer for retransmit operation";
+					const string error = ::ssl::error(id, "Activation browser fingerprint for TLS connections, supported for the client only");
 					// Если функция обратного вызова ошибки установлена
-					if(member->callback.error != nullptr)
+					if(cts->callback.error != nullptr)
 						// Вызываем функцию обратного вызова ошибки
-						member->callback.error(id, error_t::INVALID_LAYER, error);
+						cts->callback.error(id, error_t::CTS_FAILED, error);
 					// Если функция обратного вызова ошибки не установлена
 					else {
 						/**
@@ -4371,29 +6618,16 @@ bool awh::tls::coder::retransmit(const id_t id) noexcept {
 						 */
 						#if defined(DEBUG_MODE)
 							// Записываем ошибку в лог
-							log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.c_str());
+							log::debug("%s", __PRETTY_FUNCTION__, {id, fid}, log::flag_t::WARNING, error.c_str());
 						/**
 						 * Если режим отладки не включён
 						 */
 						#else
 							// Записываем ошибку в лог
-							log::print("%s", log::flag_t::CRITICAL, error.c_str());
+							log::print("%s", log::flag_t::WARNING, error.c_str());
 						#endif
 					}
-				} break;
-				// Если уровень является транспортной передачей данных
-				case static_cast <uint8_t> (layer_t::CTL): {
-					// Извлекаем объект транспортного уровня передачи
-					auto member = reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id));
-					/**
-					 * Дослать данные, задержавшиеся в BIO буфере записи: доставка по UDP
-					 * ненадёжна (DTLS/QUIC), и повторная передача снимает застрявшие записи.
-					 * Пустой буфер - не ошибка, а успешный холостой вызов: слать нечего,
-					 * всё уже отправлено. Ошибкой считается лишь сбой выдачи, который
-					 * emitOutput() и отражает, возвращая false
-					 */
-					result = ::ssl::emitOutput(member, id);
-				} break;
+				}
 			}
 		}
 	/**
@@ -4405,7 +6639,7 @@ bool awh::tls::coder::retransmit(const id_t id) noexcept {
 		 */
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
+			log::debug("%s", __PRETTY_FUNCTION__, {id, fid}, log::flag_t::CRITICAL, error.what());
 		/**
 		 * Если режим отладки не включён
 		 */
@@ -4414,65 +6648,40 @@ bool awh::tls::coder::retransmit(const id_t id) noexcept {
 			log::print("%s", log::flag_t::CRITICAL, error.what());
 		#endif
 	}
-	// Возвращаем результат
-	return result;
 }
+
 /**
- * @brief Функция создания связи TLS с переносом рукопожатия по уровням (QUIC)
+ * @brief Функция проверки принятия ECH собеседником
  *
- * @param id идентификатор шаблона контекста безопасности
- * @return   связь TLS во владение вызывающему коду либо nullptr
+ * @param id идентификатор события
+ * @return   признак принятия ECH
  *
  */
-void * awh::tls::coder::quicContext(const id_t id) noexcept {
+bool awh::tls::coder::ech::shrouded(const id_t id) noexcept {
+	// Переменная результата
+	bool result = false;
 	/**
 	 * Перехватываем ошибки
 	 */
 	try {
 		// Закрепляем участника в глобальном реестре TLS
-		auto pin = ::ssl::registry::pin(id);
+		const auto pin = ::ssl::registry::pin(id);
 		// Если идентификатор контекста TLS найден
 		if(pin != nullptr){
-			// Объект уровня транспортной безопасности
-			::member_t * member = reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id));
-			/**
-			 * Уровнем может быть и транспортная передача: соединение QUIC создают
-			 * и по шаблону, и по передаче - передача несёт шаблон сама, и связь
-			 * строится по этому шаблону
-			 */
-			if(member->layer == layer_t::CTL){
+			// Если уровень является транспортной передачей данных
+			if(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer == layer_t::CTL){
 				// Извлекаем объект транспортного уровня передачи
-				auto ctl = reinterpret_cast <::ctl_t *> (member);
-				// Если шаблон контекста безопасности отсутствует - выходим из функции
-				if(ctl->cts == nullptr)
-					// Возвращаем пустой результат
-					return nullptr;
-				// Переходим к шаблону контекста безопасности передачи
-				member = reinterpret_cast <::member_t *> (ctl->cts);
-				// Закрепляем шаблон контекста безопасности в глобальном реестре TLS
-				pin = ::ssl::registry::pin(static_cast <id_t> (reinterpret_cast <uintptr_t> (member)));
-			}
-			// Если уровень является шаблонным контекстом безопасности
-			if((pin != nullptr) && (member->layer == layer_t::CTS)){
-				// Извлекаем объект шаблона контекста безопасности
-				auto cts = reinterpret_cast <::cts_t *> (member);
-				// Если узел является клиентом
-				if(cts->node == event::node_t::CLIENT){
-					// Создаём связь клиента TLS
-					auto ctx = ::make_unique <nts::client::context_t> ();
-					// Применяем настройки шаблона к связи
-					::ssl::applySettings<true>(* ctx, cts);
-					// Возвращаем связь во владение вызывающему коду
-					return reinterpret_cast <void *> (ctx.release());
-				// Если узел является сервером
-				} else if(cts->node == event::node_t::SERVER) {
-					// Создаём связь сервера TLS
-					auto ctx = ::make_unique <nts::server::context_t> ();
-					// Применяем настройки шаблона к связи
-					::ssl::applySettings<false>(* ctx, cts);
-					// Возвращаем связь во владение вызывающему коду
-					return reinterpret_cast <void *> (ctx.release());
-				}
+				auto member = reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id));
+				// Создаём охранника участника обмена защищёнными данными
+				::local::guard_t guard(member);
+				// Если узел является клиентом и связь заведена
+				if((member->node == event::node_t::CLIENT) && (member->client != nullptr))
+					// Проверяем принятие ECH клиентом
+					result = member->client->shrouded();
+				// Если узел является сервером и связь заведена
+				else if((member->node == event::node_t::SERVER) && (member->server != nullptr))
+					// Проверяем принятие ECH сервером
+					result = member->server->shrouded();
 			}
 		}
 	/**
@@ -4485,299 +6694,6 @@ void * awh::tls::coder::quicContext(const id_t id) noexcept {
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
 			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-	// Возвращаем пустой результат
-	return nullptr;
-}
-/**
- * @brief Функция проверки цепочки сертификатов собеседника запасом доверенных (QUIC)
- *
- * @param id    идентификатор шаблона контекста безопасности
- * @param chain цепочка сертификатов собеседника от своего к издателю
- * @return      результат проверки (false - доверие цепочке не сложилось)
- *
- */
-bool awh::tls::coder::verified(const id_t id, const vector <vector <uint8_t>> & chain) noexcept {
-	/**
-	 * Перехватываем ошибки
-	 */
-	try {
-		// Закрепляем участника в глобальном реестре TLS
-		const auto pin = ::ssl::registry::pin(id);
-		// Если идентификатор контекста TLS найден
-		if(pin != nullptr){
-			// Объект участника обмена защищёнными данными
-			::member_t * member = reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id));
-			/**
-			 * @brief Если участник является транспортным уровнем передачи и цепочка собеседника не пуста
-			 *
-			 * @details Транспорт QUIC рукопожатия собственным контекстом связи не ведёт: цепочка
-			 *          собеседника до связи транспортного уровня не доходит, и имя владельца
-			 *          сохраняется здесь для peerInfo().
-			 *
-			 */
-			if((member->layer == layer_t::CTL) && !chain.empty()){
-				// Объект сертификата собеседника
-				nts::x509::certificate_t cert;
-				// Если сертификат собеседника разобран
-				if(cert.parse(nts::view_t(chain.front().data(), chain.front().size())) == nts::x509::error_t::NONE){
-					// Имя владельца сертификата собеседника
-					string subject = "";
-					// Преобразуем имя владельца в текст
-					::ssl::nameText(cert.subjects(), subject);
-					// Запоминаем имя владельца для сведений о связи
-					reinterpret_cast <::ctl_t *> (member)->peerSubject = ::move(subject);
-				}
-			}
-			// Извлекаем объект шаблона контекста безопасности
-			::cts_t * cts = ::ssl::templateOf(member);
-			// Если шаблон контекста безопасности получен
-			if(cts != nullptr){
-				// Если проверка сертификата собеседника не требуется
-				if((cts->state & state::CERTIFICATE_VERIFY) == 0)
-					// Выводим положительный результат
-					return true;
-				// Роль собеседника для суждения назначения сертификата
-				const nts::trust::role_t role = ((cts->node == event::node_t::CLIENT) ? nts::trust::role_t::SERVER : nts::trust::role_t::CLIENT);
-				// Если цепочка собеседника не прошла проверку доверия
-				if(nts::trust::verify(chain, cts->store, ::time(nullptr), role) != nts::trust::error_t::NONE)
-					// Выводим отрицательный результат
-					return false;
-				// Если имя узла не отвечает ни одному имени сертификата
-				if(!cts->host.empty() && (chain.empty() || (nts::trust::belongs(nts::view_t(chain[0].data(), chain[0].size()), cts->host) != nts::trust::error_t::NONE)))
-					// Выводим отрицательный результат
-					return false;
-				// Выводим положительный результат
-				return true;
-			}
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-	// Возвращаем отрицательный результат
-	return false;
-}
-/**
- * @brief Функция создания идентификатора транспортного уровня
- *
- * @param id идентификатор шаблона контекста безопасности
- * @return   идентификатор транспортного уровня
- *
- */
-awh::tls::coder::id_t awh::tls::coder::transport(const id_t id) noexcept {
-	// Переменная результата
-	id_t result = 0;
-	/**
-	 * Перехватываем ошибки
-	 */
-	try {
-		// Закрепляем участника в глобальном реестре TLS
-		const auto pin = ::ssl::registry::pin(id);
-		// Если идентификатор контекста TLS найден
-		if(pin != nullptr){
-			/**
-			 * Определяем уровень транспортной безопасности
-			 */
-			switch(static_cast <uint8_t> (reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer)){
-				// Если уровень является шаблонным контекстом безопасности
-				case static_cast <uint8_t> (layer_t::CTS): {
-					// Извлекаем объект шаблона контекста безопасности
-					auto cts = reinterpret_cast <::cts_t *> (static_cast <uintptr_t> (id));
-					// Создаём новый транспортный уровень передачи и добавляем его в контейнер
-					auto ret = ::ssl::registry::emplace(::make_unique <::ctl_t> ());
-					// Извлекаем объект транспортного уровня передачи
-					::ctl_t * member = awh_cast <::ctl_t *> ((* ret).get());
-					{
-						// Устанавливаем шаблон контекста безопасности
-						member->cts = cts;
-						// Устанавливаем идентификатор цифрового отпечатка браузера
-						member->fid = cts->fid;
-						// Устанавливаем ALPN-протоколы
-						member->alpn = cts->alpn;
-						// Устанавливаем тип узла события
-						member->node = cts->node;
-						// Устанавливаем тип протокола события
-						member->proto = cts->proto;
-						// Устанавливаем объект состояния
-						member->state = cts->state;
-						// Сохраняем итератор уровня защищённых сокетов
-						member->iterator = ret;
-						// Получаем идентификатор контекста TLS
-						result = static_cast <id_t> (reinterpret_cast <uintptr_t> ((* ret).get()));
-						// Устанавливаем хост для уровня защищённых сокетов
-						member->host.name = cts->host;
-						// Копируем список ECHConfig из шаблона контекста безопасности
-						member->ech = cts->ech;
-						// Если связь завести не удалось
-						if(!::ssl::establish(member, cts, id)){
-							// Удаляем контекст TLS из контейнера уровней защищённых сокетов
-							member->erase(::__awh_ssl_members__);
-							// Выходим из функции
-							return 0;
-						}
-						// Сохраняем идентификатор контекста TLS в глобальном наборе идентификаторов контекстов TLS
-						::ssl::registry::add(result);
-						// Если идентификатор цифрового отпечатка браузера установлен — применяем CTL-настройки отпечатка
-						if((member->node == event::node_t::CLIENT) && (member->fid != 0) && (::__awh_fgp__ != nullptr))
-							// Активируем поддержку наложения цифрового отпечатка браузера на TLS-соединение
-							tls::coder::browser(result, member->fid);
-					}
-				} break;
-				// Если уровень является транспортной передачей данных
-				case static_cast <uint8_t> (layer_t::CTL): {
-					// Извлекаем объект транспортного уровня передачи
-					auto ctl = reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id));
-					// Если шаблон контекста безопасности отсутствует
-					if(ctl->cts == nullptr)
-						// Выходим из функции
-						return 0;
-					// Создаём новый транспортный уровень передачи и добавляем его в контейнер
-					auto ret = ::ssl::registry::emplace(::make_unique <::ctl_t> ());
-					// Извлекаем объект транспортного уровня передачи
-					::ctl_t * member = awh_cast <::ctl_t *> ((* ret).get());
-					{
-						// Устанавливаем шаблон контекста безопасности
-						member->cts = ctl->cts;
-						// Устанавливаем идентификатор цифрового отпечатка браузера
-						member->fid = ctl->fid;
-						// Устанавливаем ALPN-протоколы
-						member->alpn = ctl->alpn;
-						// Устанавливаем тип узла события
-						member->node = ctl->node;
-						// Устанавливаем тип протокола события
-						member->proto = ctl->proto;
-						// Устанавливаем объект состояния
-						member->state = ctl->state;
-						// Сохраняем итератор уровня защищённых сокетов
-						member->iterator = ret;
-						// Получаем идентификатор контекста TLS
-						result = static_cast <id_t> (reinterpret_cast <uintptr_t> ((* ret).get()));
-						// Устанавливаем хост для уровня защищённых сокетов
-						member->host.name = ctl->host.name;
-						// Копируем список ECHConfig из транспортного уровня
-						member->ech = ctl->ech;
-						// Если связь завести не удалось
-						if(!::ssl::establish(member, ctl->cts, id)){
-							// Удаляем контекст TLS из контейнера уровней защищённых сокетов
-							member->erase(::__awh_ssl_members__);
-							// Выходим из функции
-							return 0;
-						}
-						// Сохраняем идентификатор контекста TLS в глобальном наборе идентификаторов контекстов TLS
-						::ssl::registry::add(result);
-					}
-				} break;
-			}
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-	// Возвращаем результат
-	return result;
-}
-/**
- * @brief Функция создания идентификатора шаблона контекста безопасности
- *
- * @param node  тип узла события
- * @param proto тип протокола события
- * @return      идентификатор шаблона контекста безопасности
- *
- */
-awh::tls::coder::id_t awh::tls::coder::context(const event::node_t node, const event::protocol_t proto) noexcept {
-	// Инициализируем TLS-модуль
-	::ssl::init();
-	// Переменная результата
-	id_t result = 0;
-	/**
-	 * Перехватываем ошибки
-	 */
-	try {
-		// Создаём новый уровень защищённых сокетов и добавляем его в контейнер
-		auto ret = ::ssl::registry::emplace(::make_unique <::cts_t> ());
-		// Извлекаем объект шаблона контекста безопасности
-		::cts_t * member = awh_cast <::cts_t *> ((* ret).get());
-		// Устанавливаем тип узла события
-		member->node = node;
-		// Устанавливаем тип протокола события
-		member->proto = proto;
-		// Сохраняем итератор уровня защищённых сокетов
-		member->iterator = ret;
-		// Устанавливаем режим проверки сертификата
-		member->state |= state::CERTIFICATE_VERIFY;
-		// Получаем идентификатор контекста TLS
-		result = static_cast <id_t> (reinterpret_cast <uintptr_t> ((* ret).get()));
-		/**
-		 * Определяем тип протокола подключения
-		 */
-		switch(static_cast <uint8_t> (proto)){
-			// Если протокол подключения QUIC
-			case static_cast <uint8_t> (event::protocol_t::QUIC):
-				// Транспорт QUIC допускает исключительно издание TLS 1.3 (RFC 9001 §4.2)
-				member->lowest = member->highest = 0x0304;
-			break;
-			// Во всех остальных случаях
-			default:
-				// Устанавливаем наименьшее дозволенное издание TLS 1.2
-				member->lowest = 0x0303;
-				// Устанавливаем наибольшее дозволенное издание TLS 1.3
-				member->highest = 0x0304;
-			break;
-		}
-		// Сохраняем идентификатор контекста TLS в глобальном наборе идентификаторов контекстов TLS
-		::ssl::registry::add(result);
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug(
-				"%s", __PRETTY_FUNCTION__,
-				{
-					static_cast <uint16_t> (node),
-					static_cast <uint16_t> (proto)
-				}, log::flag_t::CRITICAL, error.what()
-			);
 		/**
 		 * Если режим отладки не включён
 		 */
@@ -4793,26 +6709,26 @@ awh::tls::coder::id_t awh::tls::coder::context(const event::node_t node, const e
  * @brief Функция получения сериализованного ECHConfigList для публикации в DNS
  *
  * @details Функция возвращает ECHConfigList, сохранённый в памяти после вызова
- *          setKeysECH(). Для сервера содержит публичные ECHConfig, которые
+ *          ech::set(). Для сервера содержит публичные ECHConfig, которые
  *          нужно опубликовать через DNS HTTPS-запись (поле eckparam), чтобы
  *          клиенты могли найти публичный ключ и зашифровать ClientHello.
  *
  *          Пример использования для сервера:
  *          @code
  *          // Шаг 1: настраиваем ECH на сервере
- *          coder.serverNameIndication(ctx, "example.com");
- *          coder.setKeysECH(ctx, {}); // {} = автогенерация ключа
+ *          tls::coder::sni::set(ctx, "example.com");
+ *          tls::coder::ech::set(ctx, {}); // {} = автогенерация ключа
  *
  *          // Шаг 2: получаем ECHConfigList для DNS
- *          vector <uint8_t> echDns = coder.getKeysECH(ctx);
+ *          vector <uint8_t> echDns = tls::coder::ech::get(ctx);
  *          // Опубликовать echDns через DNS HTTPS-запись
  *          @endcode
  *
  *          Пример использования для клиента:
  *          @code
- *          // ECHConfigList из DNS HTTPS-записи был передан через setKeysECH().
- *          // getKeysECH() возвращает те же байты, которые были сохранены.
- *          vector <uint8_t> echDns = coder.getKeysECH(ctx);
+ *          // ECHConfigList из DNS HTTPS-записи был передан через ech::set().
+ *          // ech::get() возвращает те же байты, которые были сохранены.
+ *          vector <uint8_t> echDns = tls::coder::ech::get(ctx);
  *          @endcode
  *
  * @param id идентификатор события
@@ -4821,7 +6737,7 @@ awh::tls::coder::id_t awh::tls::coder::context(const event::node_t node, const e
  *           Возвращает пустой вектор если ECH не был настроен.
  *
  */
-vector <uint8_t> awh::tls::coder::getKeysECH(const id_t id) noexcept {
+vector <uint8_t> awh::tls::coder::ech::get(const id_t id) noexcept {
 	/**
 	 * Перехватываем ошибки
 	 */
@@ -4873,12 +6789,12 @@ vector <uint8_t> awh::tls::coder::getKeysECH(const id_t id) noexcept {
  *
  *          <b>Клиент (CTS или CTL):</b> @p keys — сериализованный ECHConfigList
  *          из DNS HTTPS-записи. Сохраняется и применяется к каждому новому
- *          SSL-соединению при вызове transport().
+ *          SSL-соединению при вызове io::transport().
  *
  *          <b>Сервер (CTS):</b> @p keys — 32-байтовый приватный X25519 ключ.
  *          Если @p keys пустой — ключ генерируется автоматически.
  *          После успешной установки публичная часть ECHConfigList
- *          доступна через getKeysECH() для публикации в DNS.
+ *          доступна через ech::get() для публикации в DNS.
  *          Для сервера CTL-уровень ECH не поддерживается; настройка
  *          должна выполняться через CTS до создания транспорта.
  *
@@ -4886,17 +6802,17 @@ vector <uint8_t> awh::tls::coder::getKeysECH(const id_t id) noexcept {
  *          @code
  *          // ECHConfigList из DNS HTTPS-записи (поле eckparam)
  *          vector <uint8_t> echFromDns = fetchEchFromDns("example.com");
- *          coder.setKeysECH(ctx, echFromDns); // ctx = CTS клиента
- *          // Теперь каждый transport(ctx) будет шифровать ClientHello
+ *          tls::coder::ech::set(ctx, echFromDns); // ctx = CTS клиента
+ *          // Теперь каждый io::transport(ctx) будет шифровать ClientHello
  *          @endcode
  *
  *          Пример для сервера:
  *          @code
  *          // {} = автогенерация ключа; либо передать 32-байтовый X25519 приватный ключ
- *          coder.serverNameIndication(ctx, "example.com");
- *          coder.setKeysECH(ctx, {}); // ctx = CTS сервера
+ *          tls::coder::sni::set(ctx, "example.com");
+ *          tls::coder::ech::set(ctx, {}); // ctx = CTS сервера
  *          // Получить ECHConfigList для DNS:
- *          vector <uint8_t> forDns = coder.getKeysECH(ctx);
+ *          vector <uint8_t> forDns = tls::coder::ech::get(ctx);
  *          @endcode
  *
  * @param id   идентификатор события
@@ -4904,7 +6820,7 @@ vector <uint8_t> awh::tls::coder::getKeysECH(const id_t id) noexcept {
  * @return     результат выполнения установки
  *
  */
-bool awh::tls::coder::setKeysECH(const id_t id, const vector <uint8_t> & keys) noexcept {
+bool awh::tls::coder::ech::set(const id_t id, const vector <uint8_t> & keys) noexcept {
 	// Переменная результата
 	bool result = false;
 	/**
@@ -5040,7 +6956,7 @@ bool awh::tls::coder::setKeysECH(const id_t id, const vector <uint8_t> & keys) n
 /**
  * @brief Функция установки ключей EncryptedClientHello (ECH)
  *
- * @details Перегрузка setKeysECH() для сырого указателя вместо vector.
+ * @details Перегрузка ech::set() для сырого указателя вместо vector.
  *          Поведение идентично первой перегрузке; см. ее документацию.
  *
  *          Для сервера если @p keys равен nullptr или @p size равен 0 —
@@ -5052,7 +6968,7 @@ bool awh::tls::coder::setKeysECH(const id_t id, const vector <uint8_t> & keys) n
  * @return     результат выполнения установки
  *
  */
-bool awh::tls::coder::setKeysECH(const id_t id, const uint8_t * keys, const size_t size) noexcept {
+bool awh::tls::coder::ech::set(const id_t id, const uint8_t * keys, const size_t size) noexcept {
 	// Список ключей ECH
 	vector <uint8_t> list;
 	// Если ключи переданы
@@ -5060,120 +6976,137 @@ bool awh::tls::coder::setKeysECH(const id_t id, const uint8_t * keys, const size
 		// Копируем ключи в список
 		list.assign(keys, keys + size);
 	// Устанавливаем ключи ECH
-	return tls::coder::setKeysECH(id, list);
+	return tls::coder::ech::set(id, list);
 }
+
 /**
- * @brief Функция шифрования данных
+ * @brief Функция извлечения кэшированного билета возобновления сессии (RFC 9001 §4.6)
  *
- * @note Hot path: id — валидный CTL из transport(); __awh_ssl_ids__ не проверяется.
- *       Параллельные вызовы на один id должен сериализовать вызывающий код.
+ * @note Билеты возобновления хранятся на шаблонном контексте безопасности
+ *       по ключу сервера (SNI либо адрес эндпоинта), что делает
+ *       возобновление сессии прозрачным для вызывающего кода
  *
- * @param id     идентификатор события
- * @param buffer буфер данных для шифрования
- * @param size   размер буфера данных для шифрования
- * @return       результат выполнения шифрования
+ * @param id      идентификатор шаблонного контекста безопасности
+ * @param key     ключ сервера (SNI либо адрес эндпоинта)
+ * @param session объект для извлечения сериализованного билета возобновления
+ * @return        результат извлечения (билет найден)
  *
  */
-bool awh::tls::coder::encrypt(const id_t id, const void * buffer, const size_t size) noexcept {
-	// Переменная результата
-	bool result = false;
+bool awh::tls::coder::session::get(const id_t id, string_view key, string & session) noexcept {
+	// Сбрасываем результат извлечения билета возобновления
+	session.clear();
 	/**
 	 * Перехватываем ошибки
 	 */
 	try {
-		// Если данные для шифрования переданы корректно
-		if((buffer != nullptr) && (size > 0)){
+		// Закрепляем участника в глобальном реестре TLS
+		const auto pin = ::ssl::registry::pin(id);
+		// Если идентификатор контекста TLS найден и является шаблонным контекстом безопасности
+		if((pin != nullptr) && (reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer == layer_t::CTS)){
+			// Извлекаем объект шаблона контекста безопасности
+			auto member = reinterpret_cast <::cts_t *> (static_cast <uintptr_t> (id));
+			// Ищем билет возобновления по ключу сервера
+			auto iter = member->sessions.find(string{key});
+			// Если билет возобновления найден
+			if(iter != member->sessions.end())
+				// Возвращаем сохранённый билет возобновления сессии
+				session = iter->second;
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id, key, session}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+	// Выводим результат извлечения билета возобновления сессии
+	return !session.empty();
+}
+/**
+ * @brief Функция сохранения билета возобновления сессии в кэш (RFC 9001 §4.6)
+ *
+ * @param id      идентификатор шаблонного контекста безопасности
+ * @param key     ключ сервера (SNI либо адрес эндпоинта)
+ * @param session сериализованный билет возобновления для сохранения
+ *
+ */
+void awh::tls::coder::session::set(const id_t id, string_view key, string_view session) noexcept {
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Закрепляем участника в глобальном реестре TLS
+		const auto pin = ::ssl::registry::pin(id);
+		// Если идентификатор контекста TLS найден и является шаблонным контекстом безопасности
+		if((pin != nullptr) && (reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer == layer_t::CTS)){
+			// Извлекаем объект шаблона контекста безопасности
+			auto member = reinterpret_cast <::cts_t *> (static_cast <uintptr_t> (id));
+			// Если билет возобновления пуст - удаляем запись из кэша по ключу сервера
+			if(session.empty())
+				// Удаляем билет возобновления из кэша по ключу сервера
+				member->sessions.erase(string{key});
+			// Сохраняем билет возобновления в кэш по ключу сервера
+			else member->sessions[string{key}].assign(session.begin(), session.end());
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id, key, session}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+/**
+ * @brief Функция сохранения билета возобновления, выданного сервером (RFC 9001 §4.6)
+ *
+ * @param id     идентификатор шаблонного контекста безопасности
+ * @param ticket сериализованный билет возобновления для сохранения
+ * @param early  контекст ранних данных связи, выдавшей билет
+ *
+ */
+void awh::tls::coder::session::ticket(const id_t id, string_view ticket, string_view early) noexcept {
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Закрепляем участника в глобальном реестре TLS
+		const auto pin = ::ssl::registry::pin(id);
+		// Если идентификатор контекста TLS найден и является шаблонным контекстом безопасности
+		if((pin != nullptr) && (reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer == layer_t::CTS)){
+			// Извлекаем объект шаблона контекста безопасности
+			auto member = reinterpret_cast <::cts_t *> (static_cast <uintptr_t> (id));
 			/**
-			 * Определяем уровень транспортной безопасности
+			 * Запас выданных билетов ограничен: билет пригоден одному возобновлению,
+			 * а запас пополняется всякой выдачей, и его неограниченный рост дал бы
+			 * утечку памяти серверу под долгой нагрузкой
 			 */
-			switch(static_cast <uint8_t> (reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer)){
-				// Если уровень является шаблонным контекстом безопасности
-				case static_cast <uint8_t> (layer_t::CTS): {
-					// Извлекаем объект шаблона контекста безопасности
-					auto member = reinterpret_cast <::cts_t *> (static_cast <uintptr_t> (id));
-					// Создаём охранника участника обмена защищёнными данными
-					::local::guard_t guard(member);
-					// Если функция обратного вызова состояния установлена
-					if(member->callback.state != nullptr)
-						// Вызываем функцию обратного вызова состояния
-						member->callback.state(id, state_t::FAILED);
-					// Получаем текст ошибки
-					const string error = "Invalid layer for encryption operation";
-					// Если функция обратного вызова ошибки установлена
-					if(member->callback.error != nullptr)
-						// Вызываем функцию обратного вызова ошибки
-						member->callback.error(id, error_t::INVALID_LAYER, error);
-					// Если функция обратного вызова ошибки не установлена
-					else {
-						/**
-						 * Если включён режим отладки
-						 */
-						#if defined(DEBUG_MODE)
-							// Записываем ошибку в лог
-							log::debug("%s", __PRETTY_FUNCTION__, {id, buffer, size}, log::flag_t::CRITICAL, error.c_str());
-						/**
-						 * Если режим отладки не включён
-						 */
-						#else
-							// Записываем ошибку в лог
-							log::print("%s", log::flag_t::CRITICAL, error.c_str());
-						#endif
-					}
-				} break;
-				// Если уровень является транспортной передачей данных
-				case static_cast <uint8_t> (layer_t::CTL): {
-					// Извлекаем объект транспортного уровня передачи
-					auto member = reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id));
-					// Создаём охранника участника обмена защищёнными данными
-					::local::guard_t guard(member);
-					// Если рукопожатие выполнено успешно
-					if(member->state & state::HANDSHAKE_MODE){
-						// Если данные отправлены успешно
-						if((result = (::ssl::writeData(member, buffer, size) == nts::context::error_t::NONE))){
-							// Если функция обратного вызова записи данных установлена
-							if(member->callback.write != nullptr)
-								// Вызываем функцию обратного вызова записи данных
-								member->callback.write(id, event_t::ENCRYPTION, size);
-							// Выдаём накопленные байты отправки
-							result = ::ssl::emitOutput(member, id);
-						// Если данные не отправлены
-						} else {
-							// Выводим отказ записи данных
-							::ssl::fail(member, id, error_t::WRITE_FAILED, "Write is failed");
-							// Устанавливаем отрицательный результат
-							result = false;
-						}
-					// Если рукопожатие не выполнено
-					} else {
-						// Если функция обратного вызова состояния установлена
-						if(member->callback.state != nullptr)
-							// Вызываем функцию обратного вызова состояния
-							member->callback.state(id, state_t::FAILED);
-						// Получаем текст ошибки
-						const string error = ::ssl::error(id, "Handshake has not yet been completed");
-						// Если функция обратного вызова ошибки установлена
-						if(member->callback.error != nullptr)
-							// Вызываем функцию обратного вызова ошибки
-							member->callback.error(id, error_t::HANDSHAKE_FAILED, error);
-						// Если функция обратного вызова ошибки не установлена
-						else {
-							/**
-							 * Если включён режим отладки
-							 */
-							#if defined(DEBUG_MODE)
-								// Записываем ошибку в лог
-								log::debug("%s", __PRETTY_FUNCTION__, {id, buffer, size}, log::flag_t::WARNING, error.c_str());
-							/**
-							 * Если режим отладки не включён
-							 */
-							#else
-								// Записываем ошибку в лог
-								log::print("%s", log::flag_t::WARNING, error.c_str());
-							#endif
-						}
-					}
-				} break;
-			}
+			while(member->issued.size() >= 8)
+				// Снимаем самый старый билет из запаса
+				member->issued.pop_front();
+			// Помещаем выданный билет в запас с контекстом ранних данных его связи
+			member->issued.emplace_back(string{ticket}, string{early});
 		}
 	/**
 	 * Если возникает ошибка
@@ -5184,7 +7117,7 @@ bool awh::tls::coder::encrypt(const id_t id, const void * buffer, const size_t s
 		 */
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id, buffer, size}, log::flag_t::CRITICAL, error.what());
+			log::debug("%s", __PRETTY_FUNCTION__, {id, ticket, early}, log::flag_t::CRITICAL, error.what());
 		/**
 		 * Если режим отладки не включён
 		 */
@@ -5193,108 +7126,39 @@ bool awh::tls::coder::encrypt(const id_t id, const void * buffer, const size_t s
 			log::print("%s", log::flag_t::CRITICAL, error.what());
 		#endif
 	}
-	// Возвращаем результат
-	return result;
 }
 /**
- * @brief Функция расшифровки данных
+ * @brief Функция извлечения билетов возобновления, выданных сервером (RFC 9001 §4.6)
  *
- * @param id     идентификатор события
- * @param buffer буфер данных для расшифровки
- * @param size   размер буфера данных для расшифровки
- * @return       результат выполнения расшифровки
+ * @param id      идентификатор шаблонного контекста безопасности
+ * @param early   контекст ранних данных связи, признающей билеты
+ * @param tickets объект для извлечения сериализованных билетов возобновления
+ * @return        результат извлечения (найден хотя бы один билет)
  *
  */
-bool awh::tls::coder::decrypt(const id_t id, const void * buffer, const size_t size) noexcept {
-	// Переменная результата
-	bool result = false;
+bool awh::tls::coder::session::tickets(const id_t id, string_view early, vector <string> & tickets) noexcept {
+	// Сбрасываем результат извлечения билетов возобновления
+	tickets.clear();
 	/**
 	 * Перехватываем ошибки
 	 */
 	try {
-		// Если данные для шифрования переданы корректно
-		if((buffer != nullptr) && (size > 0)){
+		// Закрепляем участника в глобальном реестре TLS
+		const auto pin = ::ssl::registry::pin(id);
+		// Если идентификатор контекста TLS найден и является шаблонным контекстом безопасности
+		if((pin != nullptr) && (reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer == layer_t::CTS)){
+			// Извлекаем объект шаблона контекста безопасности
+			auto member = reinterpret_cast <::cts_t *> (static_cast <uintptr_t> (id));
 			/**
-			 * Определяем уровень транспортной безопасности
+			 * Перебираем запас выданных билетов
 			 */
-			switch(static_cast <uint8_t> (reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer)){
-				// Если уровень является шаблонным контекстом безопасности
-				case static_cast <uint8_t> (layer_t::CTS): {
-					// Извлекаем объект шаблона контекста безопасности
-					auto member = reinterpret_cast <::cts_t *> (static_cast <uintptr_t> (id));
-					// Создаём охранника участника обмена защищёнными данными
-					::local::guard_t guard(member);
-					// Если функция обратного вызова состояния установлена
-					if(member->callback.state != nullptr)
-						// Вызываем функцию обратного вызова состояния
-						member->callback.state(id, state_t::FAILED);
-					// Получаем текст ошибки
-					const string error = "Invalid layer for decryption operation";
-					// Если функция обратного вызова ошибки установлена
-					if(member->callback.error != nullptr)
-						// Вызываем функцию обратного вызова ошибки
-						member->callback.error(id, error_t::INVALID_LAYER, error);
-					// Если функция обратного вызова ошибки не установлена
-					else {
-						/**
-						 * Если включён режим отладки
-						 */
-						#if defined(DEBUG_MODE)
-							// Записываем ошибку в лог
-							log::debug("%s", __PRETTY_FUNCTION__, {id, buffer, size}, log::flag_t::CRITICAL, error.c_str());
-						/**
-						 * Если режим отладки не включён
-						 */
-						#else
-							// Записываем ошибку в лог
-							log::print("%s", log::flag_t::CRITICAL, error.c_str());
-						#endif
-					}
-				} break;
-				// Если уровень является транспортной передачей данных
-				case static_cast <uint8_t> (layer_t::CTL): {
-					// Извлекаем объект транспортного уровня передачи
-					auto member = reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id));
-					// Создаём охранника участника обмена защищёнными данными
-					::local::guard_t guard(member);
-					// Если принятые байты поданы успешно
-					if((result = (::ssl::pushInput(member, buffer, size) == nts::context::error_t::NONE))){
-						// Если функция обратного вызова записи данных установлена
-						if(member->callback.write != nullptr)
-							// Вызываем функцию обратного вызова записи данных
-							member->callback.write(id, event_t::DECRYPTION, size);
-						// Выдаём накопленные байты отправки
-						::ssl::emitOutput(member, id);
-						// Если рукопожатие ещё не выполнено
-						if(!(member->state & state::HANDSHAKE_MODE)){
-							// Проводим рукопожатие TLS
-							result = tls::coder::handshake(id);
-							// Если рукопожатие ещё не выполнено
-							if(!result || !(member->state & state::HANDSHAKE_MODE))
-								// Возвращаем результат
-								return result;
-						}
-						// Буфер принятых прикладных данных
-						vector <uint8_t> plain;
-						/**
-						 * Читаем все принятые прикладные данные из связи
-						 */
-						while((::ssl::readData(member, plain) == nts::context::error_t::NONE) && !plain.empty()){
-							// Если функция обратного вызова чтения данных установлена
-							if(member->callback.read != nullptr)
-								// Вызываем функцию обратного вызова чтения данных
-								member->callback.read(id, event_t::DECRYPTION, plain.data(), plain.size());
-							// Очищаем буфер принятых данных
-							plain.clear();
-						}
-					// Если принятые байты не поданы
-					} else {
-						// Выводим отказ чтения данных
-						::ssl::fail(member, id, error_t::READ_FAILED, "Read is failed");
-						// Устанавливаем отрицательный результат
-						result = false;
-					}
-				} break;
+			for(const auto & item : member->issued){
+				// Если контекст ранних данных разошёлся либо билет уже взят результатом
+				if((item.second != early) || (::find(tickets.begin(), tickets.end(), item.first) != tickets.end()))
+					// Переходим к следующему билету
+					continue;
+				// Добавляем запись билета к результату
+				tickets.push_back(item.first);
 			}
 		}
 	/**
@@ -5306,7 +7170,7 @@ bool awh::tls::coder::decrypt(const id_t id, const void * buffer, const size_t s
 		 */
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id, buffer, size}, log::flag_t::CRITICAL, error.what());
+			log::debug("%s", __PRETTY_FUNCTION__, {id, early, tickets.size()}, log::flag_t::CRITICAL, error.what());
 		/**
 		 * Если режим отладки не включён
 		 */
@@ -5315,624 +7179,70 @@ bool awh::tls::coder::decrypt(const id_t id, const void * buffer, const size_t s
 			log::print("%s", log::flag_t::CRITICAL, error.what());
 		#endif
 	}
-	// Возвращаем результат
-	return result;
+	// Выводим результат извлечения билетов возобновления
+	return !tickets.empty();
 }
+
 /**
- * @brief Функция установки поддерживаемых групп эллиптических кривых
+ * @brief Функция создания связи TLS с переносом рукопожатия по уровням (QUIC)
  *
- * @param id     идентификатор события
- * @param groups список поддерживаемых групп эллиптических кривых
+ * @param id идентификатор шаблона контекста безопасности
+ * @return   связь TLS во владение вызывающему коду либо nullptr
  *
  */
-void awh::tls::coder::groups(const id_t id, const vector <group_t> & groups) noexcept {
-	/**
-	 * Перехватываем ошибки
-	 */
-	try {
-		// Если список групп эллиптических кривых не пустой
-		if(!groups.empty()){
-			// Закрепляем участника в глобальном реестре TLS
-			const auto pin = ::ssl::registry::pin(id);
-			// Если идентификатор контекста TLS найден
-			if(pin != nullptr){
-				// Получаем объект шаблона контекста безопасности
-				::cts_t * cts = ::ssl::templateOf(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id)));
-				// Если шаблон контекста безопасности получен
-				if(cts != nullptr){
-					// Очищаем список кривых обмена ключами
-					cts->groups.clear();
-					/**
-					 * Перебираем все группы эллиптических кривых для установки
-					 */
-					for(auto & item : groups){
-						// Получаем код группы эллиптической кривой
-						const nts::extension::group_t code = ::ssl::groupCode(item);
-						// Если код группы поддерживается
-						if(code != nts::extension::group_t::NONE)
-							// Добавляем код группы в список
-							cts->groups.push_back(code);
-					}
-				}
-			}
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id, groups.size()}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-}
-/**
- * @brief Функция установки алгоритмов шифрования
- *
- * @param id      идентификатор события
- * @param ciphers список алгоритмов шифрования для установки
- *
- */
-void awh::tls::coder::ciphers(const id_t id, const vector <cipher_t> & ciphers) noexcept {
-	/**
-	 * Перехватываем ошибки
-	 */
-	try {
-		// Если список алгоритмов шифрования не пустой
-		if(!ciphers.empty()){
-			// Закрепляем участника в глобальном реестре TLS
-			const auto pin = ::ssl::registry::pin(id);
-			// Если идентификатор контекста TLS найден
-			if(pin != nullptr){
-				// Получаем объект шаблона контекста безопасности
-				::cts_t * cts = ::ssl::templateOf(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id)));
-				// Если шаблон контекста безопасности получен
-				if(cts != nullptr){
-					// Очищаем список наборов шифрования
-					cts->suites.clear();
-					/**
-					 * Перебираем все алгоритмы шифрования для установки
-					 */
-					for(auto & item : ciphers){
-						// Получаем код набора шифрования
-						const nts::protect::suite_t code = ::ssl::suiteCode(item);
-						// Если код набора шифрования поддерживается
-						if(code != nts::protect::suite_t::NONE)
-							// Добавляем код набора шифрования в список
-							cts->suites.push_back(code);
-					}
-				}
-			}
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id, ciphers.size()}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-}
-/**
- * @brief Функция активации/деактивации GREASE-значений (мусорных кодов)
- *
- * @param id   идентификатор события
- * @param mode режим активации/деактивации
- *
- */
-void awh::tls::coder::grease(const id_t id, const event::mode_t mode) noexcept {
+void * awh::tls::coder::quic::context(const id_t id) noexcept {
 	/**
 	 * Перехватываем ошибки
 	 */
 	try {
 		// Закрепляем участника в глобальном реестре TLS
-		const auto pin = ::ssl::registry::pin(id);
+		auto pin = ::ssl::registry::pin(id);
 		// Если идентификатор контекста TLS найден
 		if(pin != nullptr){
-			// Получаем объект шаблона контекста безопасности
-			::cts_t * cts = ::ssl::templateOf(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id)));
-			// Если шаблон контекста безопасности получен
-			if(cts != nullptr){
-				// Если узел является клиентом
-				if(cts->node == event::node_t::CLIENT)
-					// Устанавливаем признак вставки значений GREASE
-					cts->grease = (mode == event::mode_t::ENABLED);
-				// Если узел является сервером
-				else {
-					// Если функция обратного вызова состояния установлена
-					if(cts->callback.state != nullptr)
-						// Вызываем функцию обратного вызова состояния
-						cts->callback.state(id, state_t::FAILED);
-					// Получаем текст ошибки
-					const string error = ::ssl::error(id, "GREASE codes are only allowed to be added for the client");
-					// Если функция обратного вызова ошибки установлена
-					if(cts->callback.error != nullptr)
-						// Вызываем функцию обратного вызова ошибки
-						cts->callback.error(id, error_t::CTS_FAILED, error);
-					// Если функция обратного вызова ошибки не установлена
-					else {
-						/**
-						 * Если включён режим отладки
-						 */
-						#if defined(DEBUG_MODE)
-							// Записываем ошибку в лог
-							log::debug("%s", __PRETTY_FUNCTION__, {id, static_cast <uint16_t> (mode)}, log::flag_t::WARNING, error.c_str());
-						/**
-						 * Если режим отладки не включён
-						 */
-						#else
-							// Записываем ошибку в лог
-							log::print("%s", log::flag_t::WARNING, error.c_str());
-						#endif
-					}
-				}
-			}
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id, static_cast <uint16_t> (mode)}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-}
-/**
- * @brief Функция перемешивания поддерживаемых расширений TLS для имитации поведения различных браузеров
- *
- * @param id   идентификатор события
- * @param mode режим активации/деактивации перемешивания расширений
- *
- */
-void awh::tls::coder::permuteExtensions(const id_t id, const event::mode_t mode) noexcept {
-	/**
-	 * Перехватываем ошибки
-	 */
-	try {
-		// Закрепляем участника в глобальном реестре TLS
-		const auto pin = ::ssl::registry::pin(id);
-		// Если идентификатор контекста TLS найден
-		if(pin != nullptr){
-			// Получаем объект шаблона контекста безопасности
-			::cts_t * cts = ::ssl::templateOf(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id)));
-			// Если шаблон контекста безопасности получен
-			if(cts != nullptr){
-				// Если узел является клиентом
-				if(cts->node == event::node_t::CLIENT)
-					// Устанавливаем признак перемешивания расширений
-					cts->permute = (mode == event::mode_t::ENABLED);
-				// Если узел является сервером
-				else {
-					// Если функция обратного вызова состояния установлена
-					if(cts->callback.state != nullptr)
-						// Вызываем функцию обратного вызова состояния
-						cts->callback.state(id, state_t::FAILED);
-					// Получаем текст ошибки
-					const string error = ::ssl::error(id, "Permuting extensions is only allowed to be added for the client");
-					// Если функция обратного вызова ошибки установлена
-					if(cts->callback.error != nullptr)
-						// Вызываем функцию обратного вызова ошибки
-						cts->callback.error(id, error_t::CTS_FAILED, error);
-					// Если функция обратного вызова ошибки не установлена
-					else {
-						/**
-						 * Если включён режим отладки
-						 */
-						#if defined(DEBUG_MODE)
-							// Записываем ошибку в лог
-							log::debug("%s", __PRETTY_FUNCTION__, {id, static_cast <uint16_t> (mode)}, log::flag_t::WARNING, error.c_str());
-						/**
-						 * Если режим отладки не включён
-						 */
-						#else
-							// Записываем ошибку в лог
-							log::print("%s", log::flag_t::WARNING, error.c_str());
-						#endif
-					}
-				}
-			}
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id, static_cast <uint16_t> (mode)}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-}
-/**
- * @brief Функция активации поддержки SCT (Signed Certificate Timestamp)
- *
- * @param id идентификатор события
- *
- */
-void awh::tls::coder::signedCertificateTimestamp(const id_t id) noexcept {
-	/**
-	 * Перехватываем ошибки
-	 */
-	try {
-		// Закрепляем участника в глобальном реестре TLS
-		const auto pin = ::ssl::registry::pin(id);
-		// Если идентификатор контекста TLS найден
-		if(pin != nullptr){
-			// Получаем объект шаблона контекста безопасности
-			::cts_t * cts = ::ssl::templateOf(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id)));
-			// Если шаблон контекста безопасности получен
-			if(cts != nullptr)
-				// Включаем запрос меток времени сертификата
-				cts->sct = true;
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-}
-/**
- * @brief Функция активации поддержки Stapling (OCSP)
- *
- * @param id идентификатор события
- *
- */
-void awh::tls::coder::onlineCertificateStatusProtocol(const id_t id) noexcept {
-	/**
-	 * Перехватываем ошибки
-	 */
-	try {
-		// Закрепляем участника в глобальном реестре TLS
-		const auto pin = ::ssl::registry::pin(id);
-		// Если идентификатор контекста TLS найден
-		if(pin != nullptr){
-			// Получаем объект шаблона контекста безопасности
-			::cts_t * cts = ::ssl::templateOf(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id)));
-			// Если шаблон контекста безопасности получен
-			if(cts != nullptr)
-				// Включаем запрос состояния сертификата
-				cts->ocsp = true;
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-}
-/**
- * @brief Функция установки готового ответа OCSP для сшивки
- *
- * @param id       идентификатор события
- * @param response запись ответа OCSP по RFC 6960
- * @param index    место сертификата в цепочке, ноль — лист
- *
- */
-void awh::tls::coder::onlineCertificateStatusProtocol(const id_t id, const vector <uint8_t> & response, const size_t index) noexcept {
-	/**
-	 * Перехватываем ошибки
-	 */
-	try {
-		// Закрепляем участника в глобальном реестре TLS
-		const auto pin = ::ssl::registry::pin(id);
-		// Если идентификатор контекста TLS найден
-		if(pin != nullptr){
-			// Если уровень является транспортной передачей данных
-			if(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer == layer_t::CTL){
+			// Объект уровня транспортной безопасности
+			::member_t * member = reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id));
+			/**
+			 * Уровнем может быть и транспортная передача: соединение QUIC создают
+			 * и по шаблону, и по передаче - передача несёт шаблон сама, и связь
+			 * строится по этому шаблону
+			 */
+			if(member->layer == layer_t::CTL){
 				// Извлекаем объект транспортного уровня передачи
-				auto member = reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id));
-				// Создаём охранника участника обмена защищёнными данными
-				::local::guard_t guard(member);
-				// Если узел является клиентом и связь заведена
-				if((member->node == event::node_t::CLIENT) && (member->client != nullptr))
-					// Устанавливаем ответ о состоянии своего сертификата
-					member->client->status(response, index);
-				// Если узел является сервером и связь заведена
-				else if((member->node == event::node_t::SERVER) && (member->server != nullptr))
-					// Устанавливаем ответ о состоянии своего сертификата
-					member->server->status(response, index);
+				auto ctl = reinterpret_cast <::ctl_t *> (member);
+				// Если шаблон контекста безопасности отсутствует - выходим из функции
+				if(ctl->cts == nullptr)
+					// Возвращаем пустой результат
+					return nullptr;
+				// Переходим к шаблону контекста безопасности передачи
+				member = reinterpret_cast <::member_t *> (ctl->cts);
+				// Закрепляем шаблон контекста безопасности в глобальном реестре TLS
+				pin = ::ssl::registry::pin(static_cast <id_t> (reinterpret_cast <uintptr_t> (member)));
 			}
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id, response.size(), index}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-}
-/**
- * @brief Функция активации поддержки расширения Next Protocol Negotiation (NPN)
- *
- * @param id   идентификатор события
- * @param mode режим активации/деактивации поддержки расширения
- *
- */
-void awh::tls::coder::nextProtocolNegotiation(const id_t id, const event::mode_t mode) noexcept {
-	/**
-	 * Перехватываем ошибки
-	 */
-	try {
-		// Закрепляем участника в глобальном реестре TLS
-		const auto pin = ::ssl::registry::pin(id);
-		// Если идентификатор контекста TLS найден
-		if(pin != nullptr){
-			// Получаем объект шаблона контекста безопасности
-			::cts_t * cts = ::ssl::templateOf(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id)));
-			// Если шаблон контекста безопасности получен
-			if(cts != nullptr)
-				// Устанавливаем признак выработки следующего протокола
-				cts->npn = (mode == event::mode_t::ENABLED);
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id, static_cast <uint16_t> (mode)}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-}
-/**
- * @brief Функция активации поддержки наложения цифрового отпечатка браузера на TLS-соединение
- *
- * @param id  идентификатор события
- * @param fid идентификатор цифрового отпечатка браузера
- *
- */
-void awh::tls::coder::browser(const id_t id, const uint8_t fid) noexcept {
-	/**
-	 * Перехватываем ошибки
-	 */
-	try {
-		// Закрепляем участника в глобальном реестре TLS
-		const auto pin = ::ssl::registry::pin(id);
-		// Если идентификатор контекста TLS найден
-		if(pin != nullptr){
-			// Получаем объект шаблона контекста безопасности
-			::cts_t * cts = ::ssl::templateOf(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id)));
-			// Если шаблон контекста безопасности получен
-			if(cts != nullptr){
-				// Если узел является клиентом и хранилище отпечатков установлено
-				if((cts->node == event::node_t::CLIENT) && (::__awh_fgp__ != nullptr)){
-					// Устанавливаем идентификатор цифрового отпечатка браузера
-					cts->fid = fid;
-					// Получаем склад отпечатков приветствия клиента
-					const nts::fingerprint::store_t * store = fingerprint::Access::store(::__awh_fgp__);
-					// Если шаблон отпечатка браузера пустой
-					if((fid != 0) && ((store == nullptr) || (store->get(fid) == nullptr))){
-						/**
-						 * Если включён режим отладки
-						 */
-						#if defined(DEBUG_MODE)
-							// Записываем предупреждение в лог
-							log::debug("%s", __PRETTY_FUNCTION__, {id, fid}, log::flag_t::WARNING, "Browser fingerprint template is empty");
-						/**
-						 * Если режим отладки не включён
-						 */
-						#else
-							// Записываем предупреждение в лог
-							log::print("%s", log::flag_t::WARNING, "Browser fingerprint template is empty");
-						#endif
-					}
-				// Если узел является сервером либо хранилище отпечатков не установлено
-				} else {
-					// Если функция обратного вызова состояния установлена
-					if(cts->callback.state != nullptr)
-						// Вызываем функцию обратного вызова состояния
-						cts->callback.state(id, state_t::FAILED);
-					// Получаем текст ошибки
-					const string error = ::ssl::error(id, "Activation browser fingerprint for TLS connections, supported for the client only");
-					// Если функция обратного вызова ошибки установлена
-					if(cts->callback.error != nullptr)
-						// Вызываем функцию обратного вызова ошибки
-						cts->callback.error(id, error_t::CTS_FAILED, error);
-					// Если функция обратного вызова ошибки не установлена
-					else {
-						/**
-						 * Если включён режим отладки
-						 */
-						#if defined(DEBUG_MODE)
-							// Записываем ошибку в лог
-							log::debug("%s", __PRETTY_FUNCTION__, {id, fid}, log::flag_t::WARNING, error.c_str());
-						/**
-						 * Если режим отладки не включён
-						 */
-						#else
-							// Записываем ошибку в лог
-							log::print("%s", log::flag_t::WARNING, error.c_str());
-						#endif
-					}
-				}
-			}
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id, fid}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-}
-/**
- * @brief Функция получения списка поддерживаемых ALPN-протоколов
- *
- * @note Выдаёт настроенный список, а не согласованный протокол:
- *       согласованный отдаёт alpn() по идентификатору транспортного
- *       уровня. Предназначен для протоколов, которые ведут собственный
- *       обмен данными поверх настроенного контекста и применяют список
- *       к своему объекту TLS самостоятельно
- *
- * @param id идентификатор транспортного уровня или шаблона контекста безопасности
- * @return   список поддерживаемых ALPN-протоколов
- *
- */
-vector <awh::tls::coder::alpn_t> awh::tls::coder::protocols(const id_t id) noexcept {
-	// Результирующий список поддерживаемых ALPN-протоколов
-	vector <alpn_t> result;
-	/**
-	 * Перехватываем ошибки
-	 */
-	try {
-		// Закрепляем участника в глобальном реестре TLS
-		const auto pin = ::ssl::registry::pin(id);
-		// Если идентификатор контекста TLS не найден
-		if(pin == nullptr)
-			// Выводим пустой результат
-			return result;
-		// Список идентификаторов поддерживаемых протоколов
-		const vector <uint8_t> * ids = nullptr;
-		// Буфер поддерживаемых протоколов в проводном формате
-		const vector <uint8_t> * buffer = nullptr;
-		/**
-		 * Определяем уровень транспортной безопасности
-		 */
-		switch(static_cast <uint8_t> (reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer)){
 			// Если уровень является шаблонным контекстом безопасности
-			case static_cast <uint8_t> (layer_t::CTS): {
+			if((pin != nullptr) && (member->layer == layer_t::CTS)){
 				// Извлекаем объект шаблона контекста безопасности
-				auto member = reinterpret_cast <::cts_t *> (static_cast <uintptr_t> (id));
-				// Получаем список идентификаторов поддерживаемых протоколов
-				ids = &member->alpn.ids;
-				// Получаем буфер поддерживаемых протоколов
-				buffer = &member->alpn.buffer;
-			} break;
-			// Если уровень является транспортным уровнем передачи
-			case static_cast <uint8_t> (layer_t::CTL): {
-				// Извлекаем объект транспортного уровня передачи
-				auto member = reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id));
-				// Получаем список идентификаторов поддерживаемых протоколов
-				ids = &member->alpn.ids;
-				// Получаем буфер поддерживаемых протоколов
-				buffer = &member->alpn.buffer;
-			} break;
-		}
-		// Если буфер поддерживаемых протоколов не получен
-		if((buffer == nullptr) || (ids == nullptr))
-			// Выводим пустой результат
-			return result;
-		// Индекс протокола в списке идентификаторов
-		size_t index = 0;
-		/**
-		 * Разбираем буфер протоколов проводного формата: каждая запись состоит
-		 * из октета длины названия и самого названия
-		 */
-		for(size_t offset = 0; offset < buffer->size();){
-			// Получаем длину названия протокола
-			const size_t length = static_cast <size_t> ((* buffer)[offset]);
-			// Если запись выходит за пределы буфера
-			if((length == 0) || ((offset + 1 + length) > buffer->size()))
-				// Прекращаем разбор буфера
-				break;
-			// Формируем запись поддерживаемого протокола
-			alpn_t item{0, ""};
-			// Устанавливаем идентификатор протокола
-			item.id = ((index < ids->size()) ? (* ids)[index] : 0);
-			// Устанавливаем название протокола
-			item.protocol.assign(reinterpret_cast <const char *> (buffer->data() + offset + 1), length);
-			// Добавляем запись в результирующий список
-			result.push_back(item);
-			// Сдвигаем смещение разбора за записью
-			offset += (1 + length);
-			// Продвигаем индекс протокола
-			index++;
+				auto cts = reinterpret_cast <::cts_t *> (member);
+				// Если узел является клиентом
+				if(cts->node == event::node_t::CLIENT){
+					// Создаём связь клиента TLS
+					auto ctx = ::make_unique <nts::client::context_t> ();
+					// Применяем настройки шаблона к связи
+					::ssl::applySettings<true>(* ctx, cts);
+					// Возвращаем связь во владение вызывающему коду
+					return reinterpret_cast <void *> (ctx.release());
+				// Если узел является сервером
+				} else if(cts->node == event::node_t::SERVER) {
+					// Создаём связь сервера TLS
+					auto ctx = ::make_unique <nts::server::context_t> ();
+					// Применяем настройки шаблона к связи
+					::ssl::applySettings<false>(* ctx, cts);
+					// Возвращаем связь во владение вызывающему коду
+					return reinterpret_cast <void *> (ctx.release());
+				}
+			}
 		}
 	/**
-	 * Перехватываем ошибку
+	 * Если возникает ошибка
 	 */
 	} catch(const exception & error) {
 		/**
@@ -5949,17 +7259,18 @@ vector <awh::tls::coder::alpn_t> awh::tls::coder::protocols(const id_t id) noexc
 			log::print("%s", log::flag_t::CRITICAL, error.what());
 		#endif
 	}
-	// Выводим результат
-	return result;
+	// Возвращаем пустой результат
+	return nullptr;
 }
 /**
- * @brief Функция извлечения активного протокола
+ * @brief Функция проверки цепочки сертификатов собеседника запасом доверенных (QUIC)
  *
- * @param id идентификатор события
- * @return   метод активного протокола
+ * @param id    идентификатор шаблона контекста безопасности
+ * @param chain цепочка сертификатов собеседника от своего к издателю
+ * @return      результат проверки (false - доверие цепочке не сложилось)
  *
  */
-uint8_t awh::tls::coder::alpn(const id_t id) noexcept {
+bool awh::tls::coder::quic::verified(const id_t id, const vector <vector <uint8_t>> & chain) noexcept {
 	/**
 	 * Перехватываем ошибки
 	 */
@@ -5968,225 +7279,49 @@ uint8_t awh::tls::coder::alpn(const id_t id) noexcept {
 		const auto pin = ::ssl::registry::pin(id);
 		// Если идентификатор контекста TLS найден
 		if(pin != nullptr){
+			// Объект участника обмена защищёнными данными
+			::member_t * member = reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id));
 			/**
-			 * Определяем уровень транспортной безопасности
+			 * @brief Если участник является транспортным уровнем передачи и цепочка собеседника не пуста
+			 *
+			 * @details Транспорт QUIC рукопожатия собственным контекстом связи не ведёт: цепочка
+			 *          собеседника до связи транспортного уровня не доходит, и имя владельца
+			 *          сохраняется здесь для peer::info().
+			 *
 			 */
-			switch(static_cast <uint8_t> (reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer)){
-				// Если уровень является шаблонным контекстом безопасности
-				case static_cast <uint8_t> (layer_t::CTS):
-					// Извлекаем объект транспортного уровня передачи
-					return reinterpret_cast <::cts_t *> (static_cast <uintptr_t> (id))->alpn.id;
-				// Если уровень является транспортной передачей данных
-				case static_cast <uint8_t> (layer_t::CTL):
-					// Извлекаем объект транспортного уровня передачи
-					return reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id))->alpn.id;
-			}
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-	// Возвращаем значение по умолчанию
-	return -1;
-}
-/**
- * @brief Функция установки поддерживаемых ALPN-протоколов
- *
- * @param id   идентификатор события
- * @param alpn список поддерживаемых ALPN-протоколов
- *
- */
-void awh::tls::coder::alpn(const id_t id, const vector <alpn_t> & alpn) noexcept {
-	/**
-	 * Перехватываем ошибки
-	 */
-	try {
-		// Если список поддерживаемых ALPN-протоколов не пустой
-		if(!alpn.empty()){
-			// Закрепляем участника в глобальном реестре TLS
-			const auto pin = ::ssl::registry::pin(id);
-			// Если идентификатор контекста TLS найден
-			if(pin != nullptr){
-				// Получаем объект шаблона контекста безопасности
-				::cts_t * cts = ::ssl::templateOf(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id)));
-				// Если шаблон контекста безопасности получен
-				if(cts != nullptr){
-					// Сбрасываем список идентификаторов поддерживаемых ALPN-протоколов
-					cts->alpn.ids.clear();
-					// Сбрасываем буфер поддерживаемых ALPN-протоколов
-					cts->alpn.buffer.clear();
-					/**
-					 * Перебираем весь список поддерживаемых ALPN-протоколов
-					 */
-					for(const auto & item : alpn){
-						// Длина имени ALPN-протокола в wire-формате — один байт (1..255)
-						if(item.protocol.empty() || (item.protocol.size() > 255)){
-							// Получаем текст ошибки
-							const string error = ::ssl::error(id, "ALPN protocol name length must be 1..255 bytes");
-							/**
-							 * Если включён режим отладки
-							 */
-							#if defined(DEBUG_MODE)
-								// Записываем ошибку в лог
-								log::debug("%s", __PRETTY_FUNCTION__, {id, item.protocol}, log::flag_t::WARNING, error.c_str());
-							/**
-							 * Если режим отладки не включён
-							 */
-							#else
-								// Записываем ошибку в лог
-								log::print("%s", log::flag_t::WARNING, error.c_str());
-							#endif
-							// Пропускаем некорректный протокол
-							continue;
-						}
-						// Добавляем идентификатор протокола в список поддерживаемых протоколов
-						cts->alpn.ids.push_back(item.id);
-						// Добавляем в буфер длину названия протокола
-						cts->alpn.buffer.push_back(static_cast <uint8_t> (item.protocol.size()));
-						// Добавляем в буфер название протокола
-						cts->alpn.buffer.insert(cts->alpn.buffer.end(), item.protocol.begin(), item.protocol.end());
-					}
-					// Если после фильтрации не осталось допустимых протоколов
-					if(cts->alpn.ids.empty())
-						// Завершаем выполнение функции
-						return;
-					// Устанавливаем идентификатор выбранного ALPN-протокола
-					cts->alpn.id = cts->alpn.ids.front();
+			if((member->layer == layer_t::CTL) && !chain.empty()){
+				// Объект сертификата собеседника
+				nts::x509::certificate_t cert;
+				// Если сертификат собеседника разобран
+				if(cert.parse(nts::view_t(chain.front().data(), chain.front().size())) == nts::x509::error_t::NONE){
+					// Имя владельца сертификата собеседника
+					string subject = "";
+					// Преобразуем имя владельца в текст
+					::ssl::nameText(cert.subjects(), subject);
+					// Запоминаем имя владельца для сведений о связи
+					reinterpret_cast <::ctl_t *> (member)->peerSubject = ::move(subject);
 				}
 			}
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id, alpn.size()}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-}
-/**
- * @brief Функция установки поддерживаемых ALPS-протоколов
- *
- * @param id   идентификатор события
- * @param alps список поддерживаемых ALPS-протоколов
- * @param std  флаг поддерживаемого стандарта
- *
- */
-void awh::tls::coder::alps(const id_t id, const vector <alpn_t> & alps, const standard_t std) noexcept {
-	/**
-	 * Перехватываем ошибки
-	 */
-	try {
-		// Если список поддерживаемых ALPS-протоколов не пустой
-		if(!alps.empty()){
-			// Закрепляем участника в глобальном реестре TLS
-			const auto pin = ::ssl::registry::pin(id);
-			// Если идентификатор контекста TLS найден
-			if(pin != nullptr){
-				// Получаем объект шаблона контекста безопасности
-				::cts_t * cts = ::ssl::templateOf(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id)));
-				// Если шаблон контекста безопасности получен
-				if(cts != nullptr){
-					// Если узел является клиентом
-					if(cts->node == event::node_t::CLIENT){
-						// Очищаем список настроек ALPS
-						cts->alps.clear();
-						/**
-						 * Перебираем весь список поддерживаемых ALPS-протоколов
-						 */
-						for(const auto & item : alps){
-							// Длина имени ALPS-протокола — один байт (1..255)
-							if(item.protocol.empty() || (item.protocol.size() > 255)){
-								// Получаем текст ошибки
-								const string error = ::ssl::error(id, "ALPS protocol name length must be 1..255 bytes");
-								/**
-								 * Если включён режим отладки
-								 */
-								#if defined(DEBUG_MODE)
-									// Записываем ошибку в лог
-									log::debug("%s", __PRETTY_FUNCTION__, {id, item.protocol}, log::flag_t::WARNING, error.c_str());
-								/**
-								 * Если режим отладки не включён
-								 */
-								#else
-									// Записываем ошибку в лог
-									log::print("%s", log::flag_t::WARNING, error.c_str());
-								#endif
-								// Пропускаем некорректный протокол
-								continue;
-							}
-							// Объявляем настройки ALPS для протокола с пустыми настройками
-							cts->alps.emplace_back(item.protocol, vector <uint8_t> {});
-						}
-						/**
-						 * Определяем точку кода расширения ALPS
-						 */
-						switch(static_cast <uint8_t> (std)){
-							// Если стандарт соответствует новому
-							case static_cast <uint8_t> (standard_t::NEW):
-								// Устанавливаем новую точку кода ALPS
-								cts->alpsType = nts::extension::type_t::SETTINGS;
-							break;
-							// Если стандарт соответствует старому
-							case static_cast <uint8_t> (standard_t::OLD):
-								// Устанавливаем прежнюю точку кода ALPS
-								cts->alpsType = nts::extension::type_t::SETTINGS_OLD;
-							break;
-						}
-					// Если узел является сервером
-					} else {
-						// Если функция обратного вызова состояния установлена
-						if(cts->callback.state != nullptr)
-							// Вызываем функцию обратного вызова состояния
-							cts->callback.state(id, state_t::FAILED);
-						// Получаем текст ошибки
-						const string error = ::ssl::error(id, "ALPS protocols are only allowed to be added for the client");
-						// Если функция обратного вызова ошибки установлена
-						if(cts->callback.error != nullptr)
-							// Вызываем функцию обратного вызова ошибки
-							cts->callback.error(id, error_t::ALPS_FAILED, error);
-						// Если функция обратного вызова ошибки не установлена
-						else {
-							/**
-							 * Если включён режим отладки
-							 */
-							#if defined(DEBUG_MODE)
-								// Записываем ошибку в лог
-								log::debug("%s", __PRETTY_FUNCTION__, {id, alps.size()}, log::flag_t::WARNING, error.c_str());
-							/**
-							 * Если режим отладки не включён
-							 */
-							#else
-								// Записываем ошибку в лог
-								log::print("%s", log::flag_t::WARNING, error.c_str());
-							#endif
-						}
-					}
-				}
+			// Извлекаем объект шаблона контекста безопасности
+			::cts_t * cts = ::ssl::templateOf(member);
+			// Если шаблон контекста безопасности получен
+			if(cts != nullptr){
+				// Если проверка сертификата собеседника не требуется
+				if((cts->state & state::CERTIFICATE_VERIFY) == 0)
+					// Выводим положительный результат
+					return true;
+				// Роль собеседника для суждения назначения сертификата
+				const nts::trust::role_t role = ((cts->node == event::node_t::CLIENT) ? nts::trust::role_t::SERVER : nts::trust::role_t::CLIENT);
+				// Если цепочка собеседника не прошла проверку доверия
+				if(nts::trust::verify(chain, cts->store, ::time(nullptr), role) != nts::trust::error_t::NONE)
+					// Выводим отрицательный результат
+					return false;
+				// Если имя узла не отвечает ни одному имени сертификата
+				if(!cts->host.empty() && (chain.empty() || (nts::trust::belongs(nts::view_t(chain[0].data(), chain[0].size()), cts->host) != nts::trust::error_t::NONE)))
+					// Выводим отрицательный результат
+					return false;
+				// Выводим положительный результат
+				return true;
 			}
 		}
 	/**
@@ -6198,7 +7333,7 @@ void awh::tls::coder::alps(const id_t id, const vector <alpn_t> & alps, const st
 		 */
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id, alps.size()}, log::flag_t::CRITICAL, error.what());
+			log::debug("%s", __PRETTY_FUNCTION__, {id, chain.size()}, log::flag_t::CRITICAL, error.what());
 		/**
 		 * Если режим отладки не включён
 		 */
@@ -6207,1042 +7342,6 @@ void awh::tls::coder::alps(const id_t id, const vector <alpn_t> & alps, const st
 			log::print("%s", log::flag_t::CRITICAL, error.what());
 		#endif
 	}
-}
-/**
- * @brief Функция установки поддерживаемых алгоритмов подписи
- *
- * @param id         идентификатор события
- * @param signatures список поддерживаемых алгоритмов подписи
- *
- */
-void awh::tls::coder::signature(const id_t id, const vector <signature_t> & signatures) noexcept {
-	/**
-	 * Перехватываем ошибки
-	 */
-	try {
-		// Если список алгоритмов подписи не пустой
-		if(!signatures.empty()){
-			// Закрепляем участника в глобальном реестре TLS
-			const auto pin = ::ssl::registry::pin(id);
-			// Если идентификатор контекста TLS найден
-			if(pin != nullptr){
-				// Получаем объект шаблона контекста безопасности
-				::cts_t * cts = ::ssl::templateOf(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id)));
-				// Если шаблон контекста безопасности получен
-				if(cts != nullptr){
-					// Очищаем список схем подписи
-					cts->schemes.clear();
-					/**
-					 * Перебираем все алгоритмы подписи для установки
-					 */
-					for(auto & item : signatures){
-						// Получаем код схемы подписи
-						const nts::extension::scheme_t code = ::ssl::schemeCode(item);
-						// Если код схемы подписи поддерживается
-						if(code != nts::extension::scheme_t::NONE)
-							// Добавляем код схемы подписи в список
-							cts->schemes.push_back(code);
-					}
-				}
-			}
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id, signatures.size()}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-}
-/**
- * @brief Функция установки поддерживаемых алгоритмов компрессии сертификата
- *
- * @param id     идентификатор события
- * @param methods список поддерживаемых алгоритмов компрессии сертификата
- *
- */
-void awh::tls::coder::compressors(const id_t id, const vector <compressor::method_t> & methods) noexcept {
-	/**
-	 * Перехватываем ошибки
-	 */
-	try {
-		// Если список поддерживаемых алгоритмов компрессии сертификата не пустой
-		if(!methods.empty()){
-			// Закрепляем участника в глобальном реестре TLS
-			const auto pin = ::ssl::registry::pin(id);
-			// Если идентификатор контекста TLS найден
-			if(pin != nullptr){
-				// Получаем объект шаблона контекста безопасности
-				::cts_t * cts = ::ssl::templateOf(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id)));
-				// Если шаблон контекста безопасности получен
-				if(cts != nullptr){
-					// Очищаем список алгоритмов сжатия цепочки сертификатов
-					cts->codecs.clear();
-					/**
-					 * Перебираем все поддерживаемые алгоритмы компрессии сертификата
-					 */
-					for(auto & method : methods){
-						/**
-						 * Определяем поддерживаемый алгоритм компрессии сертификата
-						 */
-						switch(static_cast <uint8_t> (method)){
-							// Если алгоритм компрессии сертификата соответствует Zlib
-							case static_cast <uint8_t> (compressor::method_t::ZLIB):
-								// Добавляем алгоритм компрессии сертификата Zlib в список
-								cts->codecs.emplace_back(0x01, &::compressor::compressZlib, &::compressor::decompressZlib, nullptr);
-							break;
-							// Если алгоритм компрессии сертификата соответствует Brotli
-							case static_cast <uint8_t> (compressor::method_t::BROTLI):
-								// Добавляем алгоритм компрессии сертификата Brotli в список
-								cts->codecs.emplace_back(0x02, &::compressor::compressBrotli, &::compressor::decompressBrotli, nullptr);
-							break;
-							// Если алгоритм компрессии сертификата соответствует Zstandard
-							case static_cast <uint8_t> (compressor::method_t::ZSTD):
-								// Добавляем алгоритм компрессии сертификата Zstandard в список
-								cts->codecs.emplace_back(0x03, &::compressor::compressZstandard, &::compressor::decompressZstandard, nullptr);
-							break;
-						}
-					}
-				}
-			}
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id, methods.size()}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-}
-/**
- * @brief Функция генерации заранее клиентом эфемерного ключа и отправки серверу для поддерживаемых групп эллиптических кривых
- *
- * @param id     идентификатор события
- * @param groups список поддерживаемых групп эллиптических кривых для ключевого обмена
- * @param grease флаг активации/деактивации ложного ключа EncryptedClientHello (ECH)
- *
- */
-void awh::tls::coder::keyShare(const id_t id, const vector <group_t> & groups, const event::mode_t grease) noexcept {
-	/**
-	 * Перехватываем ошибки
-	 */
-	try {
-		// Если список поддерживаемых групп эллиптических кривых не пустой
-		if(!groups.empty()){
-			// Закрепляем участника в глобальном реестре TLS
-			const auto pin = ::ssl::registry::pin(id);
-			// Если идентификатор контекста TLS найден
-			if(pin != nullptr){
-				// Получаем объект шаблона контекста безопасности
-				::cts_t * cts = ::ssl::templateOf(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id)));
-				// Если шаблон контекста безопасности получен
-				if(cts != nullptr){
-					// Если узел является клиентом
-					if(cts->node == event::node_t::CLIENT){
-						// Очищаем список групп долей ключа
-						cts->shares.clear();
-						/**
-						 * Перебираем все группы эллиптических кривых для установки
-						 */
-						for(auto & item : groups){
-							// Получаем код группы эллиптической кривой
-							const nts::extension::group_t code = ::ssl::groupCode(item);
-							// Если код группы поддерживается
-							if(code != nts::extension::group_t::NONE)
-								// Добавляем код группы в список долей ключа
-								cts->shares.push_back(code);
-						}
-						// Устанавливаем признак вставки значений GREASE
-						cts->grease = (grease == event::mode_t::ENABLED);
-					// Если узел является сервером
-					} else {
-						// Если функция обратного вызова состояния установлена
-						if(cts->callback.state != nullptr)
-							// Вызываем функцию обратного вызова состояния
-							cts->callback.state(id, state_t::FAILED);
-						// Получаем текст ошибки
-						const string error = ::ssl::error(id, "Groups elliptic curves are only allowed to be added for the client");
-						// Если функция обратного вызова ошибки установлена
-						if(cts->callback.error != nullptr)
-							// Вызываем функцию обратного вызова ошибки
-							cts->callback.error(id, error_t::CURVE_FAILED, error);
-						// Если функция обратного вызова ошибки не установлена
-						else {
-							/**
-							 * Если включён режим отладки
-							 */
-							#if defined(DEBUG_MODE)
-								// Записываем ошибку в лог
-								log::debug("%s", __PRETTY_FUNCTION__, {id, groups.size(), static_cast <uint16_t> (grease)}, log::flag_t::WARNING, error.c_str());
-							/**
-							 * Если режим отладки не включён
-							 */
-							#else
-								// Записываем ошибку в лог
-								log::print("%s", log::flag_t::WARNING, error.c_str());
-							#endif
-						}
-					}
-				}
-			}
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id, groups.size(), static_cast <uint16_t> (grease)}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-}
-/**
- * @brief Функция установки сертификатов доверенных центров сертификации
- *
- * @param id       идентификатор транспортного уровня или шаблона контекста безопасности
- * @param filename путь к файлу сертификата доверенных центров сертификации
- *
- */
-void awh::tls::coder::ca(const id_t id, string_view filename) noexcept {
-	/**
-	 * Перехватываем ошибки
-	 */
-	try {
-		// Если путь к файлу сертификата доверенного центра указан
-		if(!filename.empty()){
-			// Закрепляем участника в глобальном реестре TLS
-			const auto pin = ::ssl::registry::pin(id);
-			// Если идентификатор контекста TLS найден
-			if(pin != nullptr){
-				// Получаем объект шаблона контекста безопасности
-				::cts_t * cts = ::ssl::templateOf(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id)));
-				// Если шаблон контекста безопасности получен
-				if(cts != nullptr){
-					// Содержимое файла сертификатов доверенного центра
-					vector <uint8_t> content;
-					// Если файл сертификатов доверенного центра прочитан
-					if(::ssl::readFile(filename, content)){
-						// Цепочка сертификатов доверенного центра
-						vector <vector <uint8_t>> certs;
-						// Если цепочка сертификатов не декодирована
-						if(nts::pem::certificates(string(content.begin(), content.end()), certs) != nts::pem::error_t::NONE){
-							// Если функция обратного вызова состояния установлена
-							if(cts->callback.state != nullptr)
-								// Вызываем функцию обратного вызова состояния
-								cts->callback.state(id, state_t::FAILED);
-							// Получаем текст ошибки
-							const string error = ::ssl::error(id, "Failed to load CA file");
-							// Если функция обратного вызова ошибки установлена
-							if(cts->callback.error != nullptr)
-								// Вызываем функцию обратного вызова ошибки
-								cts->callback.error(id, error_t::CA_FAILED, error);
-							// Если функция обратного вызова ошибки не установлена
-							else {
-								/**
-								 * Если включён режим отладки
-								 */
-								#if defined(DEBUG_MODE)
-									// Записываем ошибку в лог
-									log::debug("%s", __PRETTY_FUNCTION__, {id, filename}, log::flag_t::CRITICAL, error.c_str());
-								/**
-								 * Если режим отладки не включён
-								 */
-								#else
-									// Записываем ошибку в лог
-									log::print("%s", log::flag_t::CRITICAL, error.c_str());
-								#endif
-							}
-							// Выходим из функции
-							return;
-						}
-						/**
-						 * Добавляем сертификаты доверенного центра в запас
-						 */
-						for(auto & cert : certs)
-							// Добавляем сертификат в запас доверенных центров
-							cts->store.add(nts::view_t(cert.data(), cert.size()));
-					// Если файл сертификатов доверенного центра не прочитан
-					} else {
-						// Если функция обратного вызова состояния установлена
-						if(cts->callback.state != nullptr)
-							// Вызываем функцию обратного вызова состояния
-							cts->callback.state(id, state_t::FAILED);
-						// Получаем текст ошибки
-						const string error = ::ssl::error(id, "Failed to read CA file");
-						// Если функция обратного вызова ошибки установлена
-						if(cts->callback.error != nullptr)
-							// Вызываем функцию обратного вызова ошибки
-							cts->callback.error(id, error_t::CA_FAILED, error);
-						// Если функция обратного вызова ошибки не установлена
-						else {
-							/**
-							 * Если включён режим отладки
-							 */
-							#if defined(DEBUG_MODE)
-								// Записываем ошибку в лог
-								log::debug("%s", __PRETTY_FUNCTION__, {id, filename}, log::flag_t::CRITICAL, error.c_str());
-							/**
-							 * Если режим отладки не включён
-							 */
-							#else
-								// Записываем ошибку в лог
-								log::print("%s", log::flag_t::CRITICAL, error.c_str());
-							#endif
-						}
-					}
-				}
-			}
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id, filename}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-}
-/**
- * @brief Функция установки сертификатов доверенных центров сертификации
- *
- * @param id   идентификатор транспортного уровня или шаблона контекста безопасности
- * @param dir  адрес директории с сертификатами доверенных центров сертификации
- * @param file путь к файлу сертификата доверенного центра сертификации
- *
- */
-void awh::tls::coder::ca(const id_t id, string_view dir, string_view file) noexcept {
-	/**
-	 * Перехватываем ошибки
-	 */
-	try {
-		// Если путь к файлу сертификата доверенного центра указан
-		if(!file.empty()){
-			// Закрепляем участника в глобальном реестре TLS
-			const auto pin = ::ssl::registry::pin(id);
-			// Если идентификатор контекста TLS найден
-			if(pin != nullptr){
-				// Получаем объект шаблона контекста безопасности
-				::cts_t * cts = ::ssl::templateOf(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id)));
-				// Если шаблон контекста безопасности получен
-				if(cts != nullptr){
-					// Содержимое файла сертификатов доверенного центра
-					vector <uint8_t> content;
-					// Полный путь к файлу сертификатов доверенного центра
-					string path{dir};
-					// Если каталог указан и не оканчивается разделителем
-					if(!path.empty() && (path.back() != AWH_FS_SEPARATOR[0]))
-						// Добавляем разделитель каталога
-						path.append(AWH_FS_SEPARATOR);
-					// Добавляем имя файла к пути
-					path.append(file);
-					// Если файл сертификатов доверенного центра прочитан
-					if(::ssl::readFile(path, content)){
-						// Цепочка сертификатов доверенного центра
-						vector <vector <uint8_t>> certs;
-						// Если цепочка сертификатов не декодирована
-						if(nts::pem::certificates(string(content.begin(), content.end()), certs) != nts::pem::error_t::NONE){
-							// Если функция обратного вызова состояния установлена
-							if(cts->callback.state != nullptr)
-								// Вызываем функцию обратного вызова состояния
-								cts->callback.state(id, state_t::FAILED);
-							// Получаем текст ошибки
-							const string error = ::ssl::error(id, "Failed to load CA file");
-							// Если функция обратного вызова ошибки установлена
-							if(cts->callback.error != nullptr)
-								// Вызываем функцию обратного вызова ошибки
-								cts->callback.error(id, error_t::CA_FAILED, error);
-							// Если функция обратного вызова ошибки не установлена
-							else {
-								/**
-								 * Если включён режим отладки
-								 */
-								#if defined(DEBUG_MODE)
-									// Записываем ошибку в лог
-									log::debug("%s", __PRETTY_FUNCTION__, {id, dir, file}, log::flag_t::CRITICAL, error.c_str());
-								/**
-								 * Если режим отладки не включён
-								 */
-								#else
-									// Записываем ошибку в лог
-									log::print("%s", log::flag_t::CRITICAL, error.c_str());
-								#endif
-							}
-							// Выходим из функции
-							return;
-						}
-						/**
-						 * Добавляем сертификаты доверенного центра в запас
-						 */
-						for(auto & cert : certs)
-							// Добавляем сертификат в запас доверенных центров
-							cts->store.add(nts::view_t(cert.data(), cert.size()));
-					// Если файл сертификатов доверенного центра не прочитан
-					} else {
-						// Если функция обратного вызова состояния установлена
-						if(cts->callback.state != nullptr)
-							// Вызываем функцию обратного вызова состояния
-							cts->callback.state(id, state_t::FAILED);
-						// Получаем текст ошибки
-						const string error = ::ssl::error(id, "Failed to read CA file");
-						// Если функция обратного вызова ошибки установлена
-						if(cts->callback.error != nullptr)
-							// Вызываем функцию обратного вызова ошибки
-							cts->callback.error(id, error_t::CA_FAILED, error);
-						// Если функция обратного вызова ошибки не установлена
-						else {
-							/**
-							 * Если включён режим отладки
-							 */
-							#if defined(DEBUG_MODE)
-								// Записываем ошибку в лог
-								log::debug("%s", __PRETTY_FUNCTION__, {id, dir, file}, log::flag_t::CRITICAL, error.c_str());
-							/**
-							 * Если режим отладки не включён
-							 */
-							#else
-								// Записываем ошибку в лог
-								log::print("%s", log::flag_t::CRITICAL, error.c_str());
-							#endif
-						}
-					}
-				}
-			}
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id, dir, file}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-}
-/**
- * @brief Функция установки списка отзыва сертификатов
- *
- * @param id       идентификатор транспортного уровня или шаблона контекста безопасности
- * @param filename путь к файлу списка отзыва сертификатов
- *
- */
-void awh::tls::coder::certificateRevocationList(const id_t id, string_view filename) noexcept {
-	/**
-	 * Перехватываем ошибки
-	 */
-	try {
-		// Если путь к файлу списка отзыва сертификатов указан
-		if(!filename.empty()){
-			// Закрепляем участника в глобальном реестре TLS
-			const auto pin = ::ssl::registry::pin(id);
-			// Если идентификатор контекста TLS найден
-			if(pin != nullptr){
-				// Получаем объект шаблона контекста безопасности
-				::cts_t * cts = ::ssl::templateOf(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id)));
-				// Если шаблон контекста безопасности получен
-				if(cts != nullptr){
-					// Содержимое файла списка отзыва
-					vector <uint8_t> content;
-					// Если файл списка отзыва прочитан
-					if(::ssl::readFile(filename, content)){
-						// Если список отзыва не добавлен в запас
-						if(!cts->store.addList(nts::view_t(content.data(), content.size()))){
-							// Если функция обратного вызова состояния установлена
-							if(cts->callback.state != nullptr)
-								// Вызываем функцию обратного вызова состояния
-								cts->callback.state(id, state_t::FAILED);
-							// Получаем текст ошибки
-							const string error = ::ssl::error(id, "Certificate revocation list cannot be set");
-							// Если функция обратного вызова ошибки установлена
-							if(cts->callback.error != nullptr)
-								// Вызываем функцию обратного вызова ошибки
-								cts->callback.error(id, error_t::CRL_FAILED, error);
-							// Если функция обратного вызова ошибки не установлена
-							else {
-								/**
-								 * Если включён режим отладки
-								 */
-								#if defined(DEBUG_MODE)
-									// Записываем ошибку в лог
-									log::debug("%s", __PRETTY_FUNCTION__, {id, filename}, log::flag_t::CRITICAL, error.c_str());
-								/**
-								 * Если режим отладки не включён
-								 */
-								#else
-									// Записываем ошибку в лог
-									log::print("%s", log::flag_t::CRITICAL, error.c_str());
-								#endif
-							}
-						}
-					}
-				}
-			}
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id, filename}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-}
-/**
- * @brief Функция установки приватного ключа клиента
- *
- * @param id       идентификатор транспортного уровня или шаблона контекста безопасности
- * @param filename путь к файлу приватного ключа клиента
- * @param type     тип файла приватного ключа клиента
- *
- */
-void awh::tls::coder::privateKey(const id_t id, string_view filename, const type_t type) noexcept {
-	/**
-	 * Перехватываем ошибки
-	 */
-	try {
-		// Если путь к файлу приватного ключа указан
-		if(!filename.empty()){
-			// Закрепляем участника в глобальном реестре TLS
-			const auto pin = ::ssl::registry::pin(id);
-			// Если идентификатор контекста TLS найден
-			if(pin != nullptr){
-				// Получаем объект шаблона контекста безопасности
-				::cts_t * cts = ::ssl::templateOf(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id)));
-				// Если шаблон контекста безопасности получен
-				if(cts != nullptr){
-					// Содержимое файла приватного ключа
-					vector <uint8_t> content;
-					// Если файл приватного ключа прочитан
-					if(::ssl::readFile(filename, content)){
-						// Если тип файла PEM
-						if(type == type_t::PEM){
-							// Набор записей PEM
-							vector <nts::pem::block_t> blocks;
-							// Если записи PEM не разобраны
-							if((nts::pem::decode(string(content.begin(), content.end()), blocks) != nts::pem::error_t::NONE) || blocks.empty() || blocks[0].data.empty()){
-								// Если функция обратного вызова состояния установлена
-								if(cts->callback.state != nullptr)
-									// Вызываем функцию обратного вызова состояния
-									cts->callback.state(id, state_t::FAILED);
-								// Получаем текст ошибки
-								const string error = ::ssl::error(id, "Private key cannot be set");
-								// Если функция обратного вызова ошибки установлена
-								if(cts->callback.error != nullptr)
-									// Вызываем функцию обратного вызова ошибки
-									cts->callback.error(id, error_t::PRIVATE_KEY_FAILED, error);
-								// Если функция обратного вызова ошибки не установлена
-								else {
-									/**
-									 * Если включён режим отладки
-									 */
-									#if defined(DEBUG_MODE)
-										// Записываем ошибку в лог
-										log::debug("%s", __PRETTY_FUNCTION__, {id, filename, static_cast <uint16_t> (type)}, log::flag_t::CRITICAL, error.c_str());
-									/**
-									 * Если режим отладки не включён
-									 */
-									#else
-										// Записываем ошибку в лог
-										log::print("%s", log::flag_t::CRITICAL, error.c_str());
-									#endif
-								}
-								// Выходим из функции
-								return;
-							}
-							// Кладём DER приватного ключа в подлинность
-							cts->credential.secret = ::move(blocks[0].data);
-						// Если тип файла ASN1
-						} else
-							// Кладём DER приватного ключа в подлинность
-							cts->credential.secret = ::move(content);
-					// Если файл приватного ключа не прочитан
-					} else {
-						// Если функция обратного вызова состояния установлена
-						if(cts->callback.state != nullptr)
-							// Вызываем функцию обратного вызова состояния
-							cts->callback.state(id, state_t::FAILED);
-						// Получаем текст ошибки
-						const string error = ::ssl::error(id, "Private key cannot be set");
-						// Если функция обратного вызова ошибки установлена
-						if(cts->callback.error != nullptr)
-							// Вызываем функцию обратного вызова ошибки
-							cts->callback.error(id, error_t::PRIVATE_KEY_FAILED, error);
-						// Если функция обратного вызова ошибки не установлена
-						else {
-							/**
-							 * Если включён режим отладки
-							 */
-							#if defined(DEBUG_MODE)
-								// Записываем ошибку в лог
-								log::debug("%s", __PRETTY_FUNCTION__, {id, filename, static_cast <uint16_t> (type)}, log::flag_t::CRITICAL, error.c_str());
-							/**
-							 * Если режим отладки не включён
-							 */
-							#else
-								// Записываем ошибку в лог
-								log::print("%s", log::flag_t::CRITICAL, error.c_str());
-							#endif
-						}
-					}
-				}
-			}
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id, filename, static_cast <uint16_t> (type)}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-}
-/**
- * @brief Функция установки клиентского сертификата
- *
- * @param id       идентификатор транспортного уровня или шаблона контекста безопасности
- * @param filename путь к файлу клиентского сертификата
- * @param type     тип файла клиентского сертификата
- *
- */
-void awh::tls::coder::certificate(const id_t id, string_view filename, const type_t type) noexcept {
-	/**
-	 * Перехватываем ошибки
-	 */
-	try {
-		// Если путь к файлу сертификата указан
-		if(!filename.empty()){
-			// Закрепляем участника в глобальном реестре TLS
-			const auto pin = ::ssl::registry::pin(id);
-			// Если идентификатор контекста TLS найден
-			if(pin != nullptr){
-				// Получаем объект шаблона контекста безопасности
-				::cts_t * cts = ::ssl::templateOf(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id)));
-				// Если шаблон контекста безопасности получен
-				if(cts != nullptr){
-					// Содержимое файла сертификата
-					vector <uint8_t> content;
-					// Если файл сертификата прочитан
-					if(::ssl::readFile(filename, content)){
-						// Очищаем цепочку сертификатов своей стороны
-						cts->credential.chain.clear();
-						// Если тип файла PEM
-						if(type == type_t::PEM){
-							// Если цепочка сертификатов не декодирована
-							if(nts::pem::certificates(string(content.begin(), content.end()), cts->credential.chain) != nts::pem::error_t::NONE){
-								// Если функция обратного вызова состояния установлена
-								if(cts->callback.state != nullptr)
-									// Вызываем функцию обратного вызова состояния
-									cts->callback.state(id, state_t::FAILED);
-								// Получаем текст ошибки
-								const string error = ::ssl::error(id, "Certificate cannot be set");
-								// Если функция обратного вызова ошибки установлена
-								if(cts->callback.error != nullptr)
-									// Вызываем функцию обратного вызова ошибки
-									cts->callback.error(id, error_t::CERT_FAILED, error);
-								// Если функция обратного вызова ошибки не установлена
-								else {
-									/**
-									 * Если включён режим отладки
-									 */
-									#if defined(DEBUG_MODE)
-										// Записываем ошибку в лог
-										log::debug("%s", __PRETTY_FUNCTION__, {id, filename, static_cast <uint16_t> (type)}, log::flag_t::CRITICAL, error.c_str());
-									/**
-									 * Если режим отладки не включён
-									 */
-									#else
-										// Записываем ошибку в лог
-										log::print("%s", log::flag_t::CRITICAL, error.c_str());
-									#endif
-								}
-								// Выходим из функции
-								return;
-							}
-						// Если тип файла ASN1
-						} else
-							// Кладём DER сертификата в цепочку
-							cts->credential.chain.push_back(::move(content));
-					// Если файл сертификата не прочитан
-					} else {
-						// Если функция обратного вызова состояния установлена
-						if(cts->callback.state != nullptr)
-							// Вызываем функцию обратного вызова состояния
-							cts->callback.state(id, state_t::FAILED);
-						// Получаем текст ошибки
-						const string error = ::ssl::error(id, "Certificate cannot be set");
-						// Если функция обратного вызова ошибки установлена
-						if(cts->callback.error != nullptr)
-							// Вызываем функцию обратного вызова ошибки
-							cts->callback.error(id, error_t::CERT_FAILED, error);
-						// Если функция обратного вызова ошибки не установлена
-						else {
-							/**
-							 * Если включён режим отладки
-							 */
-							#if defined(DEBUG_MODE)
-								// Записываем ошибку в лог
-								log::debug("%s", __PRETTY_FUNCTION__, {id, filename, static_cast <uint16_t> (type)}, log::flag_t::CRITICAL, error.c_str());
-							/**
-							 * Если режим отладки не включён
-							 */
-							#else
-								// Записываем ошибку в лог
-								log::print("%s", log::flag_t::CRITICAL, error.c_str());
-							#endif
-						}
-					}
-				}
-			}
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id, filename, static_cast <uint16_t> (type)}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-}
-/**
- * @brief Функция установки функции обратного вызова получения данных
- *
- * @param id       идентификатор транспортного уровня
- * @param callback функция обратного вызова для установки
- * @return         результат установки функции обратного вызова
- *
- */
-bool awh::tls::coder::on(const id_t id, read_callback_t callback) noexcept {
-	// Переменная результата
-	bool result = false;
-	/**
-	 * Перехватываем ошибки
-	 */
-	try {
-		// Закрепляем участника в глобальном реестре TLS
-		const auto pin = ::ssl::registry::pin(id);
-		// Если идентификатор контекста TLS найден
-		if(pin != nullptr){
-			// Если уровень является транспортной передачей данных
-			if((result = (reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer == layer_t::CTL))){
-				// Извлекаем объект транспортного уровня передачи
-				auto member = reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id));
-				// Устанавливаем функцию обратного вызова получения данных
-				member->callback.read = ::move(callback);
-			}
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-	// Возвращаем результат
-	return result;
-}
-/**
- * @brief Функция установки функции обратного вызова передачи данных
- *
- * @param id       идентификатор транспортного уровня
- * @param callback функция обратного вызова для установки
- * @return         результат установки функции обратного вызова
- *
- */
-bool awh::tls::coder::on(const id_t id, write_callback_t callback) noexcept {
-	// Переменная результата
-	bool result = false;
-	/**
-	 * Перехватываем ошибки
-	 */
-	try {
-		// Закрепляем участника в глобальном реестре TLS
-		const auto pin = ::ssl::registry::pin(id);
-		// Если идентификатор контекста TLS найден
-		if(pin != nullptr){
-			// Если уровень является транспортной передачей данных
-			if((result = (reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer == layer_t::CTL))){
-				// Извлекаем объект транспортного уровня передачи
-				auto member = reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id));
-				// Устанавливаем функцию обратного вызова передачи данных
-				member->callback.write = ::move(callback);
-			}
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-	// Возвращаем результат
-	return result;
-}
-/**
- * @brief Функция установки функции обратного вызова изменения состояния
- *
- * @param id       идентификатор транспортного уровня
- * @param callback функция обратного вызова для установки
- * @return         результат установки функции обратного вызова
- *
- */
-bool awh::tls::coder::on(const id_t id, state_callback_t callback) noexcept {
-	// Переменная результата
-	bool result = false;
-	/**
-	 * Перехватываем ошибки
-	 */
-	try {
-		// Закрепляем участника в глобальном реестре TLS
-		const auto pin = ::ssl::registry::pin(id);
-		// Если идентификатор контекста TLS найден
-		if((result = (pin != nullptr))){
-			/**
-			 * Определяем уровень транспортной безопасности
-			 */
-			switch(static_cast <uint8_t> (reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer)){
-				// Если уровень является шаблонным контекстом безопасности
-				case static_cast <uint8_t> (layer_t::CTS): {
-					// Извлекаем объект шаблона контекста безопасности
-					auto member = reinterpret_cast <::cts_t *> (static_cast <uintptr_t> (id));
-					// Устанавливаем функцию обратного вызова изменения состояния
-					member->callback.state = ::move(callback);
-				} break;
-				// Если уровень является транспортной передачей данных
-				case static_cast <uint8_t> (layer_t::CTL): {
-					// Извлекаем объект транспортного уровня передачи
-					auto member = reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id));
-					// Устанавливаем функцию обратного вызова изменения состояния
-					member->callback.state = ::move(callback);
-				} break;
-			}
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-	// Возвращаем результат
-	return result;
-}
-/**
- * @brief Функция установки функции обратного вызова получения ошибок
- *
- * @param id       идентификатор транспортного уровня
- * @param callback функция обратного вызова для установки
- * @return         результат установки функции обратного вызова
- *
- */
-bool awh::tls::coder::on(const id_t id, error_callback_t callback) noexcept {
-	// Переменная результата
-	bool result = false;
-	/**
-	 * Перехватываем ошибки
-	 */
-	try {
-		// Закрепляем участника в глобальном реестре TLS
-		const auto pin = ::ssl::registry::pin(id);
-		// Если идентификатор контекста TLS найден
-		if((result = (pin != nullptr))){
-			/**
-			 * Определяем уровень транспортной безопасности
-			 */
-			switch(static_cast <uint8_t> (reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer)){
-				// Если уровень является шаблонным контекстом безопасности
-				case static_cast <uint8_t> (layer_t::CTS): {
-					// Извлекаем объект шаблона контекста безопасности
-					auto member = reinterpret_cast <::cts_t *> (static_cast <uintptr_t> (id));
-					// Устанавливаем функцию обратного вызова получения ошибок
-					member->callback.error = ::move(callback);
-				} break;
-				// Если уровень является транспортной передачей данных
-				case static_cast <uint8_t> (layer_t::CTL): {
-					// Извлекаем объект транспортного уровня передачи
-					auto member = reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id));
-					// Устанавливаем функцию обратного вызова получения ошибок
-					member->callback.error = ::move(callback);
-				} break;
-			}
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-	// Возвращаем результат
-	return result;
-}
-/**
- * @brief Функция установки функции обратного вызова получения снимка браузера приславшего ClientHello
- *
- * @param id       идентификатор транспортного уровня
- * @param callback функция обратного вызова для установки
- * @return         результат установки функции обратного вызова
- *
- */
-bool awh::tls::coder::on(const id_t id, fingerprint_callback_t callback) noexcept {
-	// Переменная результата
-	bool result = false;
-	/**
-	 * Перехватываем ошибки
-	 */
-	try {
-		// Закрепляем участника в глобальном реестре TLS
-		const auto pin = ::ssl::registry::pin(id);
-		// Если идентификатор контекста TLS найден
-		if(pin != nullptr){
-			// Если уровень является транспортной передачей данных
-			if((result = (reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer == layer_t::CTL))){
-				// Извлекаем объект транспортного уровня передачи
-				auto member = reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id));
-				// Устанавливаем функцию обратного вызова получения снимка браузера приславшего ClientHello
-				member->callback.fingerprint = ::move(callback);
-			}
-		}
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-	// Возвращаем результат
-	return result;
+	// Возвращаем отрицательный результат
+	return false;
 }

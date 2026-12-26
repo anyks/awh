@@ -240,13 +240,13 @@ namespace scenarios {
 					// Протокол контекста безопасности
 					const event::protocol_t protocol = ((this->_settings.protocol == event::protocol_t::QUIC) ? event::protocol_t::QUIC : event::protocol_t::TCP);
 					// Шаблон контекста безопасности сервера
-					const tls::coder::id_t cts = tls::coder::context(event::node_t::SERVER, protocol);
+					const tls::coder::id_t cts = tls::coder::io::context(event::node_t::SERVER, protocol);
 					// Устанавливаем сертификат сервера
-					tls::coder::certificate(cts, "../sh/certificates/server/cert.pem");
+					tls::coder::certificate::set(cts, "../sh/certificates/server/cert.pem");
 					// Устанавливаем приватный ключ сервера
-					tls::coder::privateKey(cts, "../sh/certificates/server/key.pem");
+					tls::coder::certificate::privateKey(cts, "../sh/certificates/server/key.pem");
 					// Отключаем проверку имени клиента сервером
-					tls::coder::validateServerNameIndication(cts, false);
+					tls::coder::sni::validate(cts, false);
 					// Список ALPN протоколов сервера
 					vector <tls::coder::alpn_t> alpn;
 					// Если транспорт QUIC — устанавливаем HTTP/3
@@ -266,7 +266,7 @@ namespace scenarios {
 						// Устанавливаем ALPN HTTP/1.1
 						alpn = {tls::coder::alpn_t{0, "http/1.1"}};
 					// Устанавливаем ALPN серверу
-					tls::coder::alpn(cts, alpn);
+					tls::coder::alpn::set(cts, alpn);
 					// Создаём серверный фасад на контексте безопасности
 					this->_server = make_unique <server::web_t> (cts);
 					// Для QUIC задаём параметры соединения
@@ -909,9 +909,9 @@ namespace scenarios {
 			 */
 			proto::http::version_t requestVersion() noexcept {
 				// Идентификатор согласованного протокола ALPN
-				const uint8_t selected = tls::coder::alpn(this->_ctl);
+				const uint8_t selected = tls::coder::alpn::get(this->_ctl);
 				// Список настроенных протоколов ALPN
-				const vector <tls::coder::alpn_t> protocols = tls::coder::protocols(this->_ctl);
+				const vector <tls::coder::alpn_t> protocols = tls::coder::alpn::protocols(this->_ctl);
 				/**
 				 * Ищем согласованный протокол в списке
 				 */
@@ -1040,15 +1040,15 @@ namespace scenarios {
 				// Очищаем тело прошлого ответа
 				this->_body.clear();
 				// Шаблон контекста безопасности клиента
-				const tls::coder::id_t cts = tls::coder::context(event::node_t::CLIENT, event::protocol_t::TCP);
+				const tls::coder::id_t cts = tls::coder::io::context(event::node_t::CLIENT, event::protocol_t::TCP);
 				// Устанавливаем имя сервера для SNI
-				tls::coder::serverNameIndication(cts, "localhost");
+				tls::coder::sni::set(cts, "localhost");
 				// Отключаем проверку сертификата локального стенда
-				tls::coder::validateServerNameIndication(cts, false);
+				tls::coder::sni::validate(cts, false);
 				// Устанавливаем оба протокола ALPN
-				tls::coder::alpn(cts, {tls::coder::alpn_t{0, "http/1.1"}, tls::coder::alpn_t{1, "h2"}});
+				tls::coder::alpn::set(cts, {tls::coder::alpn_t{0, "http/1.1"}, tls::coder::alpn_t{1, "h2"}});
 				// Создаём транспортный контекст безопасности клиента
-				this->_ctl = tls::coder::transport(cts);
+				this->_ctl = tls::coder::io::transport(cts);
 				// Создаём клиентский фасад WEB на контексте безопасности
 				this->_client = make_unique <client::web_t> (this->_ctl);
 				// Создаём событие клиента потокового транспорта TCP

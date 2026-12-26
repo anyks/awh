@@ -5279,7 +5279,7 @@ awh::proto::quic::status_t awh::proto::quic::Connection::connect() noexcept {
 		// Кэшированный билет возобновления сессии
 		string ticket;
 		// Если билет возобновления найден в кэше кодера по ключу сервера
-		if(tls::coder::session(this->_ctx, this->sessionKey(), ticket))
+		if(tls::coder::session::get(this->_ctx, this->sessionKey(), ticket))
 			// Подставляем билет возобновления соединению
 			this->session(ticket);
 	}
@@ -7570,7 +7570,7 @@ bool awh::proto::quic::Connection::rotate() noexcept {
  */
 string awh::proto::quic::Connection::sessionKey() const noexcept {
 	// Извлекаем доменное имя сервера (SNI) шаблона контекста безопасности
-	const string sni = tls::coder::serverNameIndication(this->_ctx);
+	const string sni = tls::coder::sni::get(this->_ctx);
 	// Если доменное имя сервера установлено - используем его как ключ сервера
 	if(!sni.empty())
 		// Выводим доменное имя сервера в качестве ключа
@@ -7594,7 +7594,7 @@ void awh::proto::quic::Connection::persist() noexcept {
 		// Выходим из метода
 		return;
 	// Сохраняем билет возобновления в кэш кодера по ключу сервера
-	tls::coder::session(this->_ctx, this->sessionKey(), session);
+	tls::coder::session::set(this->_ctx, this->sessionKey(), session);
 	// Отмечаем билет возобновления сохранённым (сохранение выполняется однократно)
 	this->_persisted = true;
 }

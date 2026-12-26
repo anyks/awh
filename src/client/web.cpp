@@ -315,7 +315,7 @@ void awh::client::Web::proxyConnected(const bool ok) noexcept {
 	// Если задан контекст безопасности TLS — рукопожатие с целевым хостом ведём поверх туннеля
 	if((this->_id.ctl > 0) && !this->tunnelStreams()){
 		// Начинаем рукопожатие TLS с целевым хостом
-		if(!tls::coder::handshake(this->_id.ctl)){
+		if(!tls::coder::io::handshake(this->_id.ctl)){
 			/**
 			 * Если включён режим отладки
 			 */
@@ -350,7 +350,7 @@ void awh::client::Web::proxyOctets(const uint8_t * buffer, const size_t size) no
 	// Если задан контекст безопасности TLS — октеты туннеля расшифровываем
 	if((this->_id.ctl > 0) && !this->tunnelStreams())
 		// Расшифровываем октеты контекстом безопасности TLS к целевому хосту
-		tls::coder::decrypt(this->_id.ctl, buffer, size);
+		tls::coder::io::decrypt(this->_id.ctl, buffer, size);
 	// Иначе октеты туннеля принадлежат протоколу обмена
 	else
 		// Передаём октеты туннеля обработчику получения данных
@@ -404,9 +404,9 @@ bool awh::client::Web::retargetOrigin(const string & host, const uint16_t port) 
 	// Если задан контекст безопасности TLS
 	if(this->_id.ctl > 0){
 		// Устанавливаем имя сервера нового origin для SNI
-		tls::coder::serverNameIndication(this->_id.ctl, host);
+		tls::coder::sni::set(this->_id.ctl, host);
 		// Для потокового транспорта сбрасываем TLS-сессию под новое рукопожатие
-		if((this->_params.protocol != event::protocol_t::QUIC) && !tls::coder::reset(this->_id.ctl)){
+		if((this->_params.protocol != event::protocol_t::QUIC) && !tls::coder::io::reset(this->_id.ctl)){
 			/**
 			 * Если включён режим отладки
 			 */
@@ -467,9 +467,9 @@ awh::proto::http::version_t awh::client::Web::negotiatedVersion() const noexcept
 	// Для TLS выбираем версию по согласованному ALPN
 	if((this->_id.ctl > 0) && (this->_params.protocol != event::protocol_t::QUIC)){
 		// Идентификатор согласованного протокола ALPN
-		const uint8_t selected = tls::coder::alpn(this->_id.ctl);
+		const uint8_t selected = tls::coder::alpn::get(this->_id.ctl);
 		// Список настроенных протоколов ALPN
-		const vector <tls::coder::alpn_t> protocols = tls::coder::protocols(this->_id.ctl);
+		const vector <tls::coder::alpn_t> protocols = tls::coder::alpn::protocols(this->_id.ctl);
 		/**
 		 * Ищем согласованный протокол в списке настроенных
 		 */
@@ -559,7 +559,7 @@ size_t awh::client::Web::transportSend(const void * buffer, const size_t size) n
 		// Если обмен идёт через туннель прокси-клиента и задан контекст безопасности — шифруем октеты
 		if(this->proxied() && !this->tunnelStreams() && (this->_id.ctl > 0)){
 			// Шифруем октеты контекстом безопасности TLS к целевому хосту
-			if(!tls::coder::encrypt(this->_id.ctl, buffer, size)){
+			if(!tls::coder::io::encrypt(this->_id.ctl, buffer, size)){
 				/**
 				 * Если включён режим отладки
 				 */
@@ -1509,7 +1509,7 @@ bool awh::client::Web::browser(const uint8_t fid) noexcept {
 		return false;
 	}
 	// Налагаем браузерный отпечаток TLS на контекст клиента
-	tls::coder::browser(this->_id.ctl, fid);
+	tls::coder::browser::set(this->_id.ctl, fid);
 	// Выводим успешный результат применения шаблона
 	return true;
 }

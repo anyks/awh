@@ -69,21 +69,21 @@ int32_t main(){
 		// Флаг завершения работы
 		bool stop = false;
 		// Регистрируем объект транспортного уровня безопасности
-		tls::coder::id_t cts = tls::coder::context(event::node_t::CLIENT, event::protocol_t::TCP);
+		tls::coder::id_t cts = tls::coder::io::context(event::node_t::CLIENT, event::protocol_t::TCP);
 		// Устанавливаем ALPN протоколы TLS
-		tls::coder::alpn(cts, {{5,"http/1.1"}});
-		// tls::coder::alpn(cts, {{0,"http/1.1"},{1,"h2"},{2,"h3"}});
+		tls::coder::alpn::set(cts, {{5,"http/1.1"}});
+		// tls::coder::alpn::set(cts, {{0,"http/1.1"},{1,"h2"},{2,"h3"}});
 		// Устанавливаем файл центра сертификации TLS
-		tls::coder::ca(cts, "../sh/certificates", "ca.pem");
+		tls::coder::certificate::ca(cts, "../sh/certificates", "ca.pem");
 		// Включаем проверку имени хоста TLS
-		// tls::coder::validateServerNameIndication(cts, false);
+		// tls::coder::sni::validate(cts, false);
 		// Устанавливаем имя хоста TLS
-		// tls::coder::serverNameIndication(cts, "contms.ru");
-		tls::coder::serverNameIndication(cts, "www.google.com");
+		// tls::coder::sni::set(cts, "contms.ru");
+		tls::coder::sni::set(cts, "www.google.com");
 		// Создаём идентификатор транспортного уровня DTLS
-		tls::coder::id_t ctl = tls::coder::transport(cts);
+		tls::coder::id_t ctl = tls::coder::io::transport(cts);
 		// Регистрируем функцию обратного вызова на успешное завершение рукопожатия TLS
-		tls::coder::on(ctl, [](const tls::coder::id_t id, const tls::coder::state_t state) noexcept -> void {
+		tls::coder::io::on(ctl, [](const tls::coder::id_t id, const tls::coder::state_t state) noexcept -> void {
 			/**
 			 * Обрабатываем входящие состояния DTLS
 			 */
@@ -101,16 +101,16 @@ int32_t main(){
 				// Если состояние рукопожатия успешно завершено
 				case static_cast <uint8_t> (tls::coder::state_t::HANDSHAKED): {
 					// Записываем в лог сообщение об успешном завершении рукопожатия TLS и выводим выбранный ALPN протокол
-					cout << " !!!!!!!!!!!!!!!! HANDSHAKE COMPLETE !!!!!!!!!!!!!!!!!\n\n" << tls::coder::info(id) << endl;
-					cout << " !!!!!!!!!!!!!!!! SELECTED ALPN PROTOCOL !!!!!!!!!!!!!!!!!\n\n" << static_cast <uint16_t> (tls::coder::alpn(id)) << endl;
+					cout << " !!!!!!!!!!!!!!!! HANDSHAKE COMPLETE !!!!!!!!!!!!!!!!!\n\n" << tls::coder::io::info(id) << endl;
+					cout << " !!!!!!!!!!!!!!!! SELECTED ALPN PROTOCOL !!!!!!!!!!!!!!!!!\n\n" << static_cast <uint16_t> (tls::coder::alpn::get(id)) << endl;
 					cout << " !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n\n";
 					cout << "Версия A-NTS: " << tls::coder::version() << endl << endl;
-					cout << "Cipher: " << tls::coder::cipherInfo(id) << endl << endl;
-					cout << "Certificate: " << tls::coder::certificateInfo(id) << endl << endl;
-					cout << "CRL Info: " << tls::coder::certificateRevocationListInfo(id) << endl << endl;
-					cout << "Certificate Validation: " << (tls::coder::validateCertificate(id) ? "Valid" : "Invalid") << endl << endl;
+					cout << "Cipher: " << tls::coder::ciphers::info(id) << endl << endl;
+					cout << "Certificate: " << tls::coder::certificate::info(id) << endl << endl;
+					cout << "CRL Info: " << tls::coder::certificate::revocationListInfo(id) << endl << endl;
+					cout << "Certificate Validation: " << (tls::coder::certificate::validate(id) ? "Valid" : "Invalid") << endl << endl;
 					// Записываем в лог информацию о TLS соединении
-					cout << tls::coder::peerInfo(id) << endl;
+					cout << tls::coder::peer::info(id) << endl;
 					// Текст запроса к серверу
 					const string request =
 						"GET / HTTP/1.1\r\n"
@@ -119,7 +119,7 @@ int32_t main(){
 						"User-Agent: iouring-opentls-sample/1.0\r\n"
 						"\r\n";
 					// Если данные успешно зашифрованы TLS
-					if(tls::coder::encrypt(id, request.c_str(), request.size()))
+					if(tls::coder::io::encrypt(id, request.c_str(), request.size()))
 						// Записываем в лог сообщение об успешном шифровании данных TLS
 						log::print("Успешно зашифрованы данные TLS: ID=%" PRIu64 ", %zu байт", log::flag_t::INFO, id, request.size());
 					// Если данные не отправлены
@@ -128,12 +128,12 @@ int32_t main(){
 			}
 		});
 		// Регистрируем функцию обратного вызова на получение ошибок TLS
-		tls::coder::on(ctl, [](const tls::coder::id_t id, [[maybe_unused]] const tls::coder::error_t error, const string & message) noexcept -> void {
+		tls::coder::io::on(ctl, [](const tls::coder::id_t id, [[maybe_unused]] const tls::coder::error_t error, const string & message) noexcept -> void {
 			// Записываем в лог сообщение о предупреждающей ошибке TLS
 			log::print("Ошибка TLS: ID=%" PRIu64 ", Сообщение=%s", log::flag_t::CRITICAL, id, message.c_str());
 		});
 		// Регистрируем функцию обратного вызова на запись данных TLS
-		tls::coder::on(ctl, [](const tls::coder::id_t id, const tls::coder::event_t event, const size_t size) noexcept -> void {
+		tls::coder::io::on(ctl, [](const tls::coder::id_t id, const tls::coder::event_t event, const size_t size) noexcept -> void {
 			/**
 			 * Обрабатываем тип события TLS
 			 */
@@ -151,7 +151,7 @@ int32_t main(){
 			}
 		});
 		// Регистрируем функцию обратного вызова на чтение данных TLS
-		tls::coder::on(ctl, [eid, &stop](const tls::coder::id_t id, const tls::coder::event_t event, const uint8_t * buffer, const size_t size) noexcept -> void {
+		tls::coder::io::on(ctl, [eid, &stop](const tls::coder::id_t id, const tls::coder::event_t event, const uint8_t * buffer, const size_t size) noexcept -> void {
 			/**
 			 * Обрабатываем тип события TLS
 			 */
@@ -271,7 +271,7 @@ int32_t main(){
 				// Устанавливаем функцию обратного вызова на чтение из события
 				engine::io::on(eid, [ctl](const event::id_t eid, const uint8_t * data, const size_t size) noexcept -> void {
 					// Если данные успешно дешифрованы TLS
-					if(tls::coder::decrypt(ctl, data, size))
+					if(tls::coder::io::decrypt(ctl, data, size))
 						// Записываем в лог сообщение об успешном дешифровании данных TLS
 						log::print("Успешно дешифрованы данные TLS: ID=%" PRIu64 ", %zu байт", log::flag_t::INFO, ctl, size);
 					// Если данные не отправлены
@@ -342,7 +342,7 @@ int32_t main(){
 					// Если подключение успешно
 					if(ok){
 						// Если рукопожатие TLS успешно
-						if(tls::coder::handshake(ctl))
+						if(tls::coder::io::handshake(ctl))
 							// Записываем в лог сообщение о начале рукопожатия TLS
 							log::print("Начинаем процесс рукопожатия: ID=%u", log::flag_t::INFO, ctl);
 						// Если рукопожатие TLS не выполнено

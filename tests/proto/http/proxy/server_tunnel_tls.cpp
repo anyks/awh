@@ -362,7 +362,7 @@ namespace {
 				 * откликами, привязанными к фасаду клиента, который прогон разрушит
 				 */
 				// Заводим транспортный уровень TLS к цели по клиентскому шаблону
-				this->_ctl = awh::tls::coder::transport(this->_security->client());
+				this->_ctl = awh::tls::coder::io::transport(this->_security->client());
 				/**
 				 * Создаём фасад клиента HTTP-прокси без TLS к самому прокси: соединение
 				 * с прокси открытое, а TLS поднимается к конечному узлу сквозь туннель
@@ -466,7 +466,7 @@ namespace {
 				// Если транспортный уровень заводился прогоном
 				if(this->_ctl > 0)
 					// Снимаем транспортный уровень TLS к цели
-					awh::tls::coder::destroy(this->_ctl);
+					awh::tls::coder::io::destroy(this->_ctl);
 				// Разрушаем фасад клиента HTTP-прокси
 				this->_client.reset(nullptr);
 				// Разрушаем фасад сервера HTTP-прокси в роли прокси
@@ -805,7 +805,7 @@ namespace {
 				// Регистрируем коллбэк приёма подключения клиента прокси
 				this->_proxy->on <void (const event::id_t, const event::id_t)> ("accept", &InboundHarness::proxyAccept, this, _1, _2);
 				// Заводим транспортный уровень TLS клиента к прокси по клиентскому шаблону
-				this->_ctl = awh::tls::coder::transport(this->_security->client());
+				this->_ctl = awh::tls::coder::io::transport(this->_security->client());
 				// Создаём сырой TCP-клиент с транспортом TLS к самому прокси
 				this->_client = std::make_unique <awh::client_t> (this->_ctl);
 				// Создаём событие клиента потокового транспорта поверх TCP
@@ -906,7 +906,7 @@ namespace {
 				// Если транспортный уровень заводился прогоном
 				if(this->_ctl > 0)
 					// Снимаем транспортный уровень клиента
-					awh::tls::coder::destroy(this->_ctl);
+					awh::tls::coder::io::destroy(this->_ctl);
 				// Разрушаем фасад клиента HTTP-прокси
 				this->_client.reset(nullptr);
 				// Разрушаем фасад сервера HTTP-прокси в роли прокси

@@ -272,31 +272,31 @@ namespace {
 					// Выходим из конструктора - контексты останутся несозданными
 					return;
 				// Создаём шаблон контекста безопасности сервера поверх TCP
-				this->_server = awh::tls::coder::context(awh::event::node_t::SERVER, awh::event::protocol_t::TCP);
+				this->_server = awh::tls::coder::io::context(awh::event::node_t::SERVER, awh::event::protocol_t::TCP);
 				// Если шаблон контекста безопасности сервера создан
 				if(this->_server > 0){
 					// Устанавливаем сертификат тестового узла
-					awh::tls::coder::certificate(this->_server, this->_certificate);
+					awh::tls::coder::certificate::set(this->_server, this->_certificate);
 					// Устанавливаем приватный ключ тестового узла
-					awh::tls::coder::privateKey(this->_server, this->_privateKey);
+					awh::tls::coder::certificate::privateKey(this->_server, this->_privateKey);
 					/**
 					 * Снимаем проверку на сервере: шаблон контекста создаётся с включённой
 					 * проверкой, а на серверном узле это означает требование клиентского
 					 * сертификата, то есть взаимную аутентификацию. Проверяется односторонний
 					 * TLS, поэтому требование снимается явно
 					 */
-					awh::tls::coder::validateServerNameIndication(this->_server, false);
+					awh::tls::coder::sni::validate(this->_server, false);
 				}
 				// Создаём шаблон контекста безопасности клиента поверх TCP
-				this->_client = awh::tls::coder::context(awh::event::node_t::CLIENT, awh::event::protocol_t::TCP);
+				this->_client = awh::tls::coder::io::context(awh::event::node_t::CLIENT, awh::event::protocol_t::TCP);
 				// Если шаблон контекста безопасности клиента создан
 				if(this->_client > 0){
 					// Устанавливаем доменное имя удалённого узла
-					awh::tls::coder::serverNameIndication(this->_client, "localhost");
+					awh::tls::coder::sni::set(this->_client, "localhost");
 					// Устанавливаем доверенный центр сертификации тестового узла
-					awh::tls::coder::ca(this->_client, this->_certificate);
+					awh::tls::coder::certificate::ca(this->_client, this->_certificate);
 					// Снимаем проверку сертификата удалённого узла (сертификат самоподписанный)
-					awh::tls::coder::validateServerNameIndication(this->_client, false);
+					awh::tls::coder::sni::validate(this->_client, false);
 				}
 			}
 			/**
@@ -594,7 +594,7 @@ namespace {
 				 * откликами, привязанными к фасаду клиента, который прогон разрушит
 				 */
 				// Заводим транспортный уровень клиента по шаблону
-				this->_ctl = awh::tls::coder::transport(this->_security->client());
+				this->_ctl = awh::tls::coder::io::transport(this->_security->client());
 				// Создаём фасад клиента HTTP-прокси на транспорте клиентского шаблона контекста безопасности
 				this->_client = std::make_unique <awh::client::http_proxy_t> (this->_ctl, &this->_dns);
 				// Создаём событие клиента потокового транспорта поверх TCP
@@ -707,7 +707,7 @@ namespace {
 				// Если транспортный уровень заводился прогоном
 				if(this->_ctl > 0)
 					// Снимаем транспортный уровень клиента
-					awh::tls::coder::destroy(this->_ctl);
+					awh::tls::coder::io::destroy(this->_ctl);
 				// Разрушаем фасад клиента HTTP-прокси
 				this->_client.reset(nullptr);
 				// Разрушаем фасад сервера-прокси

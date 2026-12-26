@@ -276,7 +276,7 @@ namespace sample {
 				// Создаём объект DNS-резолвера
 				unit::dns_t dns(event::family_t::IPV4);
 				// Регистрируем шаблон контекста безопасности для транспорта приёма
-				const tls::coder::id_t cts = tls::coder::context(event::node_t::SERVER, listen);
+				const tls::coder::id_t cts = tls::coder::io::context(event::node_t::SERVER, listen);
 				// Если шаблон контекста безопасности не создан
 				if(cts == 0){
 					// Записываем в лог сообщение об ошибке
@@ -285,13 +285,13 @@ namespace sample {
 					return EXIT_FAILURE;
 				}
 				// Устанавливаем список поддерживаемых ALPN-протоколов
-				tls::coder::alpn(cts, {{0, "h2"}, {1, "http/1.1"}});
+				tls::coder::alpn::set(cts, {{0, "h2"}, {1, "http/1.1"}});
 				// Устанавливаем сертификат сервера
-				tls::coder::certificate(cts, cert);
+				tls::coder::certificate::set(cts, cert);
 				// Устанавливаем приватный ключ сервера
-				tls::coder::privateKey(cts, key);
+				tls::coder::certificate::privateKey(cts, key);
 				// Снимаем требование клиентского сертификата
-				tls::coder::validateServerNameIndication(cts, false);
+				tls::coder::sni::validate(cts, false);
 				// Создаём объект HTTP-прокси-сервера на шаблоне контекста безопасности
 				awh::server::http_proxy_t proxy(cts, &dns);
 				// Устанавливаем список поддерживаемых DNS-серверов
@@ -350,7 +350,7 @@ namespace sample {
 				// Создаём объект DNS-резолвера
 				unit::dns_t dns(event::family_t::IPV4);
 				// Регистрируем шаблон контекста безопасности для транспорта QUIC
-				const tls::coder::id_t cts = tls::coder::context(event::node_t::SERVER, event::protocol_t::QUIC);
+				const tls::coder::id_t cts = tls::coder::io::context(event::node_t::SERVER, event::protocol_t::QUIC);
 				// Если шаблон контекста безопасности не создан
 				if(cts == 0){
 					// Записываем в лог сообщение об ошибке
@@ -359,13 +359,13 @@ namespace sample {
 					return EXIT_FAILURE;
 				}
 				// Устанавливаем список поддерживаемых ALPN-протоколов (RFC 9001 §8.1)
-				tls::coder::alpn(cts, {tls::coder::alpn_t{0, "h3"}});
+				tls::coder::alpn::set(cts, {tls::coder::alpn_t{0, "h3"}});
 				// Устанавливаем сертификат сервера
-				tls::coder::certificate(cts, cert);
+				tls::coder::certificate::set(cts, cert);
 				// Устанавливаем приватный ключ сервера
-				tls::coder::privateKey(cts, key);
+				tls::coder::certificate::privateKey(cts, key);
 				// Снимаем требование клиентского сертификата
-				tls::coder::validateServerNameIndication(cts, false);
+				tls::coder::sni::validate(cts, false);
 				// Создаём объект HTTP-прокси-сервера на шаблоне контекста безопасности
 				awh::server::http_proxy_t proxy(cts, &dns);
 				// Устанавливаем список поддерживаемых DNS-серверов

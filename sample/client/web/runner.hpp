@@ -559,9 +559,9 @@ namespace webclient {
 					// Выводим HTTP/1.1
 					return proto::http::version_t::HTTP1_1;
 				// Идентификатор согласованного протокола ALPN
-				const uint8_t selected = tls::coder::alpn(ctl);
+				const uint8_t selected = tls::coder::alpn::get(ctl);
 				// Список настроенных протоколов ALPN
-				const vector <tls::coder::alpn_t> protocols = tls::coder::protocols(ctl);
+				const vector <tls::coder::alpn_t> protocols = tls::coder::alpn::protocols(ctl);
 				/**
 				 * Ищем согласованный протокол в списке
 				 */
@@ -597,9 +597,9 @@ namespace webclient {
 					// Выводим пустое имя
 					return "";
 				// Идентификатор согласованного протокола ALPN
-				const uint8_t selected = tls::coder::alpn(ctl);
+				const uint8_t selected = tls::coder::alpn::get(ctl);
 				// Список настроенных протоколов ALPN
-				const vector <tls::coder::alpn_t> protocols = tls::coder::protocols(ctl);
+				const vector <tls::coder::alpn_t> protocols = tls::coder::alpn::protocols(ctl);
 				/**
 				 * Ищем согласованный протокол в списке
 				 */
@@ -1166,9 +1166,9 @@ namespace webclient {
 				// Если обмен защищён или идёт по QUIC — создаём контекст TLS
 				if(tls || quic){
 					// Шаблон контекста безопасности клиента
-					const tls::coder::id_t cts = tls::coder::context(event::node_t::CLIENT, protocol);
+					const tls::coder::id_t cts = tls::coder::io::context(event::node_t::CLIENT, protocol);
 					// Устанавливаем имя сервера для SNI и проверки сертификата
-					tls::coder::serverNameIndication(cts, host);
+					tls::coder::sni::set(cts, host);
 					// Выбираем список ALPN протоколов
 					vector <tls::coder::alpn_t> alpn;
 					// Явно заданная версия HTTP/2
@@ -1188,11 +1188,11 @@ namespace webclient {
 						// Устанавливаем оба протокола с приоритетом HTTP/1.1
 						alpn = {tls::coder::alpn_t{0, "http/1.1"}, tls::coder::alpn_t{1, "h2"}};
 					// Устанавливаем список ALPN протоколов
-					tls::coder::alpn(cts, alpn);
+					tls::coder::alpn::set(cts, alpn);
 					// Если проверка сертификата отключена — снимаем проверку
 					if(options.insecure)
 						// Отключаем проверку сертификата и имени сервера
-						tls::coder::validateServerNameIndication(cts, false);
+						tls::coder::sni::validate(cts, false);
 					// Иначе загружаем доверенные центры
 					else {
 						// Путь к файлу доверенных центров
@@ -1204,10 +1204,10 @@ namespace webclient {
 						// Если файл доверенных центров найден — загружаем его
 						if(!caPath.empty())
 							// Загружаем доверенные центры
-							tls::coder::ca(cts, caPath);
+							tls::coder::certificate::ca(cts, caPath);
 					}
 					// Создаём транспортный контекст безопасности клиента
-					this->_ctl = tls::coder::transport(cts);
+					this->_ctl = tls::coder::io::transport(cts);
 				}
 				// Создаём клиентский фасад в зависимости от наличия TLS и DNS
 				if((this->_ctl > 0) && (this->_dns != nullptr))

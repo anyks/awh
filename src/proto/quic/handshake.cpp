@@ -230,7 +230,7 @@ awh::proto::quic::status_t awh::proto::quic::Handshake::processImpl(T & ctx) noe
 	// Если связь установлена
 	if(ctx.established()){
 		// Если цепочка сертификатов собеседника не прошла проверку доверия
-		if(!tls::coder::verified(this->_ctx, ctx.peer())){
+		if(!tls::coder::quic::verified(this->_ctx, ctx.peer())){
 			// Устанавливаем состояние ошибки хендшейка
 			this->_state = state_t::FAILED;
 			// Записываем ошибку в лог
@@ -273,7 +273,7 @@ awh::proto::quic::status_t awh::proto::quic::Handshake::processImpl(T & ctx) noe
 						// Если билет записан в октеты
 						if(nts::context::encode(item, record) == nts::context::error_t::NONE)
 							// Сохраняем выданный билет в запас шаблона контекста безопасности
-							tls::coder::ticket(this->_ctx, string_view(reinterpret_cast <const char *> (record.data()), record.size()), this->_early);
+							tls::coder::session::ticket(this->_ctx, string_view(reinterpret_cast <const char *> (record.data()), record.size()), this->_early);
 					}
 				// Иначе записываем предупреждение в лог
 				} else log::print("QUIC TLS ticket is not issued", log::flag_t::WARNING);
@@ -555,7 +555,7 @@ awh::proto::quic::status_t awh::proto::quic::Handshake::start() noexcept {
 			// Записи признаваемых билетов возобновления
 			vector <string> records;
 			// Если записи билетов найдены по контексту ранних данных
-			if(tls::coder::tickets(this->_ctx, this->_early, records)){
+			if(tls::coder::session::tickets(this->_ctx, this->_early, records)){
 				// Признаваемые билеты возобновления
 				vector <nts::context::ticket_t> recognized;
 				// Резервируем место под билеты
@@ -811,9 +811,9 @@ awh::proto::quic::error_t awh::proto::quic::Handshake::error() const noexcept {
 awh::proto::quic::Handshake::Handshake(const endpoint_t endpoint, const tls::coder::id_t ctx) noexcept :
  _issued(false), _rejected(false), _state(state_t::NONE), _endpoint(endpoint),
  _ctx(ctx), _params{""}, _early{""}, _ticket{""}, _session{""},
- _protocols(tls::coder::protocols(ctx)) {
+ _protocols(tls::coder::alpn::protocols(ctx)) {
 	// Создаём связь TLS по уровням из шаблона контекста безопасности
-	void * context = tls::coder::quicContext(ctx);
+	void * context = tls::coder::quic::context(ctx);
 	// Если связь создана
 	if(context != nullptr){
 		// Если локальный эндпоинт является клиентом

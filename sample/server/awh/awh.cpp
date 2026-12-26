@@ -137,7 +137,7 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 			return EXIT_FAILURE;
 		}
 		// Контекст безопасности сервера
-		const tls::coder::id_t cts = tls::coder::context(event::node_t::SERVER, event::protocol_t::TCP);
+		const tls::coder::id_t cts = tls::coder::io::context(event::node_t::SERVER, event::protocol_t::TCP);
 		// Если контекст безопасности не создан
 		if(cts == 0){
 			// Выводим сообщение об ошибке
@@ -146,13 +146,13 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 			return EXIT_FAILURE;
 		}
 		// Устанавливаем сертификат сервера
-		tls::coder::certificate(cts, cert);
+		tls::coder::certificate::set(cts, cert);
 		// Устанавливаем приватный ключ сервера
-		tls::coder::privateKey(cts, key);
+		tls::coder::certificate::privateKey(cts, key);
 		// Устанавливаем протокол ALPN HTTP/1.1
-		tls::coder::alpn(cts, {tls::coder::alpn_t{0, "http/1.1"}});
+		tls::coder::alpn::set(cts, {tls::coder::alpn_t{0, "http/1.1"}});
 		// Отключаем проверку клиентского сертификата
-		tls::coder::validateServerNameIndication(cts, false);
+		tls::coder::sni::validate(cts, false);
 		// Создаём единый сервер на контексте безопасности
 		serverPtr = make_unique <server::awh_t> (cts);
 	// Иначе создаём единый сервер без TLS

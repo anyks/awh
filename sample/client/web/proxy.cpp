@@ -325,15 +325,15 @@ typedef class Demo {
 			// Если обмен ведётся с TLS — целевой сервер работает на контексте безопасности
 			if(leg.tls){
 				// Контекст безопасности целевого сервера
-				const tls::coder::id_t cts = tls::coder::context(event::node_t::SERVER, event::protocol_t::TCP);
+				const tls::coder::id_t cts = tls::coder::io::context(event::node_t::SERVER, event::protocol_t::TCP);
 				// Устанавливаем приватный ключ целевого сервера из каталога образцов
-				tls::coder::privateKey(cts, "../sh/certificates/server/key.pem");
+				tls::coder::certificate::privateKey(cts, "../sh/certificates/server/key.pem");
 				// Устанавливаем сертификат целевого сервера из каталога образцов
-				tls::coder::certificate(cts, "../sh/certificates/server/cert.pem");
+				tls::coder::certificate::set(cts, "../sh/certificates/server/cert.pem");
 				// Отключаем проверку имени сервера в сертификате
-				tls::coder::validateServerNameIndication(cts, false);
+				tls::coder::sni::validate(cts, false);
 				// Устанавливаем ALPN протоколов целевому серверу
-				tls::coder::alpn(cts, {{0, "h2"}, {1, "http/1.1"}});
+				tls::coder::alpn::set(cts, {{0, "h2"}, {1, "http/1.1"}});
 				// Создаём целевой серверный фасад WEB на контексте безопасности
 				this->_origin = make_unique <server::web_t> (cts);
 				// Включаем мультипротокольный режим выбора фронта по ALPN
@@ -359,15 +359,15 @@ typedef class Demo {
 			// Если обмен с прокси-сервером идёт по QUIC — прокси-сервер работает на контексте безопасности
 			if((leg.exchange.protocol == event::protocol_t::QUIC) && !leg.socks5){
 				// Контекст безопасности прокси-сервера QUIC
-				const tls::coder::id_t cts = tls::coder::context(event::node_t::SERVER, event::protocol_t::QUIC);
+				const tls::coder::id_t cts = tls::coder::io::context(event::node_t::SERVER, event::protocol_t::QUIC);
 				// Устанавливаем ALPN протокола HTTP/3 прокси-серверу
-				tls::coder::alpn(cts, {tls::coder::alpn_t{0, "h3"}});
+				tls::coder::alpn::set(cts, {tls::coder::alpn_t{0, "h3"}});
 				// Устанавливаем приватный ключ прокси-сервера из каталога образцов
-				tls::coder::privateKey(cts, "../sh/certificates/server/key.pem");
+				tls::coder::certificate::privateKey(cts, "../sh/certificates/server/key.pem");
 				// Устанавливаем сертификат прокси-сервера из каталога образцов
-				tls::coder::certificate(cts, "../sh/certificates/server/cert.pem");
+				tls::coder::certificate::set(cts, "../sh/certificates/server/cert.pem");
 				// Отключаем проверку имени сервера в сертификате
-				tls::coder::validateServerNameIndication(cts, false);
+				tls::coder::sni::validate(cts, false);
 				// Создаём серверный фасад HTTP-прокси на контексте безопасности
 				this->_proxy = make_unique <server::http_proxy_t> (cts);
 				// Транспортные параметры соединений QUIC прокси-сервера
@@ -419,13 +419,13 @@ typedef class Demo {
 			// Если обмен ведётся с TLS — клиент работает на контексте безопасности к целевому хосту
 			if(leg.tls){
 				// Контекст безопасности клиента к целевому хосту
-				const tls::coder::id_t ctl = tls::coder::context(event::node_t::CLIENT, event::protocol_t::TCP);
+				const tls::coder::id_t ctl = tls::coder::io::context(event::node_t::CLIENT, event::protocol_t::TCP);
 				// Отключаем проверку имени сервера в сертификате
-				tls::coder::validateServerNameIndication(ctl, false);
+				tls::coder::sni::validate(ctl, false);
 				// Устанавливаем ALPN протокола клиенту
-				tls::coder::alpn(ctl, {tls::coder::alpn_t{9, "http/1.1"}});
+				tls::coder::alpn::set(ctl, {tls::coder::alpn_t{9, "http/1.1"}});
 				// Создаём клиентский фасад WEB на контексте безопасности
-				this->_client = make_unique <client::web_t> (tls::coder::transport(ctl));
+				this->_client = make_unique <client::web_t> (tls::coder::io::transport(ctl));
 			// Иначе клиент работает без TLS
 			} else
 				// Создаём клиентский фасад WEB
@@ -455,13 +455,13 @@ typedef class Demo {
 			// Если обмен с прокси-сервером идёт по QUIC — прокси-клиенту нужен контекст безопасности
 			if(leg.exchange.protocol == event::protocol_t::QUIC){
 				// Контекст безопасности клиента обмена с прокси-сервером
-				const tls::coder::id_t ctl = tls::coder::context(event::node_t::CLIENT, event::protocol_t::QUIC);
+				const tls::coder::id_t ctl = tls::coder::io::context(event::node_t::CLIENT, event::protocol_t::QUIC);
 				// Устанавливаем ALPN протокола HTTP/3 клиенту обмена с прокси-сервером
-				tls::coder::alpn(ctl, {tls::coder::alpn_t{0, "h3"}});
+				tls::coder::alpn::set(ctl, {tls::coder::alpn_t{0, "h3"}});
 				// Отключаем проверку имени сервера в сертификате
-				tls::coder::validateServerNameIndication(ctl, false);
+				tls::coder::sni::validate(ctl, false);
 				// Передаём транспортный контекст безопасности прокси-клиенту
-				settings.ctl = tls::coder::transport(ctl);
+				settings.ctl = tls::coder::io::transport(ctl);
 			}
 			// Указываем тип сокета транспорта целевого хоста туннеля
 			settings.target.socket = leg.target.socket;

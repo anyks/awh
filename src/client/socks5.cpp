@@ -434,7 +434,7 @@ void awh::client::Socks5::parse(const event::id_t eid, const uint8_t * buffer, c
 					// Если объект транспортного уровня безопасности установлен
 					if(this->_id.ctl > 0){
 						// Если данные не расшифрованы
-						if(!tls::coder::decrypt(this->_id.ctl, buffer, size)){
+						if(!tls::coder::io::decrypt(this->_id.ctl, buffer, size)){
 							// Если функция обратного вызова не установлена
 							if(!this->_callback.is("error_tls")){
 								/**
@@ -463,7 +463,7 @@ void awh::client::Socks5::parse(const event::id_t eid, const uint8_t * buffer, c
 							// Если объект транспортного уровня безопасности установлен
 							if(this->_id.ctl > 0){
 								// Если данные не расшифрованы
-								if(!tls::coder::decrypt(this->_id.ctl, buffer + this->_endpoint.udp.ctx.size, size - this->_endpoint.udp.ctx.size)){
+								if(!tls::coder::io::decrypt(this->_id.ctl, buffer + this->_endpoint.udp.ctx.size, size - this->_endpoint.udp.ctx.size)){
 									// Если функция обратного вызова не установлена
 									if(!this->_callback.is("error_tls")){
 										/**
@@ -887,7 +887,7 @@ void awh::client::Socks5::parse(const event::id_t eid, const uint8_t * buffer, c
 								// Если объект транспортного уровня безопасности установлен
 								if(this->_id.ctl > 0){
 									// Если рукопожатие TLS не выполнено
-									if(!tls::coder::handshake(this->_id.ctl)){
+									if(!tls::coder::io::handshake(this->_id.ctl)){
 										// Если функция обратного вызова не установлена
 										if(!this->_callback.is("error_tls")){
 											/**
@@ -1116,7 +1116,7 @@ void awh::client::Socks5::resolve(const unit::dns_t::id_t, const event::family_t
 								// Если объект транспортного уровня безопасности установлен
 								if(this->_id.ctl > 0){
 									// Если рукопожатие TLS не выполнено
-									if(!tls::coder::handshake(this->_id.ctl)){
+									if(!tls::coder::io::handshake(this->_id.ctl)){
 										// Если функция обратного вызова не установлена
 										if(!this->_callback.is("error_tls")){
 											/**
@@ -1629,7 +1629,7 @@ size_t awh::client::Socks5::send(const void * buffer, const size_t size) noexcep
 				// Если идентификатор TLS и объект TLS установлены
 				if(this->_id.ctl > 0){
 					// Если шифрование данных TLS выполнено успешно
-					if(tls::coder::encrypt(this->_id.ctl, buffer, size))
+					if(tls::coder::io::encrypt(this->_id.ctl, buffer, size))
 						// Возвращаем размер отправленных данных
 						return size;
 					// Возвращаем значение по умолчанию
@@ -1642,7 +1642,7 @@ size_t awh::client::Socks5::send(const void * buffer, const size_t size) noexcep
 				// Если идентификатор TLS и объект TLS установлены
 				if(this->_id.ctl > 0){
 					// Если шифрование данных TLS выполнено успешно
-					if(tls::coder::encrypt(this->_id.ctl, buffer, size))
+					if(tls::coder::io::encrypt(this->_id.ctl, buffer, size))
 						// Возвращаем размер отправленных данных
 						return size;
 					// Возвращаем значение по умолчанию

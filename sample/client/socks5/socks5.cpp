@@ -180,19 +180,19 @@ int32_t main(){
 	// Создаём объект DNS-резолвера
 	unit::dns_t dns(event::family_t::IPV4);
 	// Регистрируем объект транспортного уровня безопасности TLS
-	const tls::coder::id_t cts = tls::coder::context(event::node_t::CLIENT, event::protocol_t::TCP);
+	const tls::coder::id_t cts = tls::coder::io::context(event::node_t::CLIENT, event::protocol_t::TCP);
 	// Устанавливаем хост сервера для подключения клиента
 	const string host = "anyks.com";
 	// Устанавливаем ALPN протоколы TLS
-	tls::coder::alpn(cts, {{0,"http/1.1"}});
+	tls::coder::alpn::set(cts, {{0,"http/1.1"}});
 	// Устанавливаем файл центра сертификации TLS
-	tls::coder::ca(cts, "../sh/certificates", "ca.pem");
+	tls::coder::certificate::ca(cts, "../sh/certificates", "ca.pem");
 	// Включаем проверку имени хоста TLS
-	tls::coder::validateServerNameIndication(cts, true);
+	tls::coder::sni::validate(cts, true);
 	// Устанавливаем имя хоста TLS
-	tls::coder::serverNameIndication(cts, host);
+	tls::coder::sni::set(cts, host);
 	// Создаём объект клиента
-	client::socks5_t client(tls::coder::transport(cts), &dns);
+	client::socks5_t client(tls::coder::io::transport(cts), &dns);
 	// Устанавливаем список поддерживаемых DNS-серверов
 	dns.setServers(vector <string> {"77.88.8.8", "77.88.8.1"});
 	// Создаём событие клиента и сохраняем его идентификатор

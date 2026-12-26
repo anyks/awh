@@ -444,7 +444,7 @@ class DOTStubServer {
 				// Завершаем обслуживание
 				return;
 			// Создаём транспортный контекст безопасности сервера
-			const tls::coder::id_t ctl = tls::coder::transport(cts);
+			const tls::coder::id_t ctl = tls::coder::io::transport(cts);
 			// Если транспортный контекст не создан
 			if(ctl == 0)
 				// Завершаем обслуживание
@@ -452,7 +452,7 @@ class DOTStubServer {
 			// Если задан готовый ответ OCSP для сшивки
 			if(!this->_staple.empty())
 				// Устанавливаем ответ OCSP для сшивки
-				tls::coder::onlineCertificateStatusProtocol(ctl, this->_staple);
+				tls::coder::ocsp::response(ctl, this->_staple);
 			// Исходящий шифротекст TLS
 			std::string outgoing;
 			// Входящий открытый текст TLS
@@ -477,7 +477,7 @@ class DOTStubServer {
 				return true;
 			};
 			// Регистрируем отклик данных TLS
-			tls::coder::on(ctl, static_cast <tls::coder::read_callback_t> ([&](const tls::coder::id_t, const tls::coder::event_t event, const uint8_t * data, const size_t size) noexcept {
+			tls::coder::io::on(ctl, static_cast <tls::coder::read_callback_t> ([&](const tls::coder::id_t, const tls::coder::event_t event, const uint8_t * data, const size_t size) noexcept {
 				// Если данные зашифрованы — копим шифротекст для отправки
 				if(event == tls::coder::event_t::ENCRYPTION)
 					// Накапливаем исходящий шифротекст
@@ -488,7 +488,7 @@ class DOTStubServer {
 					incoming.append(reinterpret_cast <const char *> (data), size);
 			}));
 			// Регистрируем отклик состояния TLS
-			tls::coder::on(ctl, static_cast <tls::coder::state_callback_t> ([&](const tls::coder::id_t, const tls::coder::state_t state) noexcept {
+			tls::coder::io::on(ctl, static_cast <tls::coder::state_callback_t> ([&](const tls::coder::id_t, const tls::coder::state_t state) noexcept {
 				// Если рукопожатие или работа TLS завершились отказом
 				if((state == tls::coder::state_t::FAILED) || (state == tls::coder::state_t::HANDSHAKE_FAILED))
 					// Отмечаем отказ TLS
@@ -499,12 +499,12 @@ class DOTStubServer {
 					handshaked = true;
 			}));
 			// Регистрируем отклик ошибки TLS
-			tls::coder::on(ctl, static_cast <tls::coder::error_callback_t> ([&](const tls::coder::id_t, const tls::coder::error_t, const std::string &) noexcept {
+			tls::coder::io::on(ctl, static_cast <tls::coder::error_callback_t> ([&](const tls::coder::id_t, const tls::coder::error_t, const std::string &) noexcept {
 				// Отмечаем отказ TLS
 				failed = true;
 			}));
 			// Регистрируем отклик отпечатка приветствия клиента
-			tls::coder::on(ctl, static_cast <tls::coder::fingerprint_callback_t> ([this](const tls::coder::id_t, const fingerprint::profile_t & profile) noexcept {
+			tls::coder::io::on(ctl, static_cast <tls::coder::fingerprint_callback_t> ([this](const tls::coder::id_t, const fingerprint::profile_t & profile) noexcept {
 				/**
 				 * Выполняем перехват ошибок
 				 */
@@ -531,7 +531,7 @@ class DOTStubServer {
 				}
 			}));
 			// Запускаем рукопожатие TLS
-			tls::coder::handshake(ctl);
+			tls::coder::io::handshake(ctl);
 			// Сбрасываем накопленный шифротекст в сокет
 			if(!outgoing.empty()){
 				// Отправляем шифротекст в сокет
@@ -565,7 +565,7 @@ class DOTStubServer {
 					// Прерываем обслуживание
 					break;
 				// Расшифровываем принятый шифротекст
-				if(!tls::coder::decrypt(ctl, buffer, static_cast <size_t> (received)) && failed)
+				if(!tls::coder::io::decrypt(ctl, buffer, static_cast <size_t> (received)) && failed)
 					// Прерываем обслуживание
 					break;
 				// Отправляем накопленный ответ рукопожатия
@@ -580,7 +580,7 @@ class DOTStubServer {
 				// Если рукопожатие завершено и признак ECH ещё не снят
 				if(handshaked && !shroudedCaptured){
 					// Запоминаем признак принятия ECH сервером
-					this->_shrouded.store(tls::coder::shrouded(ctl));
+					this->_shrouded.store(tls::coder::ech::shrouded(ctl));
 					// Отмечаем снятый признак принятия ECH
 					shroudedCaptured = true;
 				}
@@ -647,7 +647,7 @@ class DOTStubServer {
 						// Делим кадр на две части
 						const size_t half = (framed.size() / 2);
 						// Шифруем первую часть кадра
-						const bool first = tls::coder::encrypt(ctl, framed.data(), half);
+						const bool first = tls::coder::io::encrypt(ctl, framed.data(), half);
 						// Отправляем первую часть шифротекста
 						if(first && !outgoing.empty()){
 							// Отправляем шифротекст в сокет
@@ -658,7 +658,7 @@ class DOTStubServer {
 						// Выдерживаем паузу перед отправкой второй части кадра
 						std::this_thread::sleep_for(std::chrono::milliseconds(10));
 						// Шифруем вторую часть кадра
-						const bool second = tls::coder::encrypt(ctl, (framed.data() + half), (framed.size() - half));
+						const bool second = tls::coder::io::encrypt(ctl, (framed.data() + half), (framed.size() - half));
 						// Если хотя бы одна часть не зашифрована — прерываем
 						if(!first || !second)
 							// Прерываем обслуживание
@@ -670,7 +670,7 @@ class DOTStubServer {
 						// Дописываем кадр с ответом
 						__awh_dot_frame_append__(framed, answer);
 						// Шифруем кадр ответа
-						if(!tls::coder::encrypt(ctl, framed.data(), framed.size()))
+						if(!tls::coder::io::encrypt(ctl, framed.data(), framed.size()))
 							// Прерываем обслуживание
 							break;
 					}
@@ -684,15 +684,15 @@ class DOTStubServer {
 				}
 			}
 			// Снимаем отклик отпечатка приветствия клиента
-			tls::coder::on(ctl, static_cast <tls::coder::fingerprint_callback_t> (nullptr));
+			tls::coder::io::on(ctl, static_cast <tls::coder::fingerprint_callback_t> (nullptr));
 			// Снимаем отклики TLS
-			tls::coder::on(ctl, static_cast <tls::coder::state_callback_t> (nullptr));
+			tls::coder::io::on(ctl, static_cast <tls::coder::state_callback_t> (nullptr));
 			// Снимаем отклик ошибки TLS
-			tls::coder::on(ctl, static_cast <tls::coder::error_callback_t> (nullptr));
+			tls::coder::io::on(ctl, static_cast <tls::coder::error_callback_t> (nullptr));
 			// Снимаем отклик данных TLS
-			tls::coder::on(ctl, static_cast <tls::coder::read_callback_t> (nullptr));
+			tls::coder::io::on(ctl, static_cast <tls::coder::read_callback_t> (nullptr));
 			// Удаляем транспортный контекст TLS
-			tls::coder::destroy(ctl);
+			tls::coder::io::destroy(ctl);
 		}
 		/**
 		 * @brief Метод приёма соединений и обслуживания вопросов
@@ -911,7 +911,7 @@ class DOTStubServer {
 				return false;
 			}
 			// Создаём шаблон контекста безопасности сервера
-			this->_cts = tls::coder::context(event::node_t::SERVER, event::protocol_t::TCP);
+			this->_cts = tls::coder::io::context(event::node_t::SERVER, event::protocol_t::TCP);
 			// Если шаблон контекста безопасности не создан
 			if(this->_cts == 0){
 				// Закрываем сокет
@@ -922,23 +922,23 @@ class DOTStubServer {
 				return false;
 			}
 			// Устанавливаем сертификат сервера
-			tls::coder::certificate(this->_cts, this->_certificate);
+			tls::coder::certificate::set(this->_cts, this->_certificate);
 			// Устанавливаем приватный ключ сервера
-			tls::coder::privateKey(this->_cts, this->_privateKey);
+			tls::coder::certificate::privateKey(this->_cts, this->_privateKey);
 			// Отключаем требование клиентского сертификата
-			tls::coder::validateServerNameIndication(this->_cts, false);
+			tls::coder::sni::validate(this->_cts, false);
 			// Устанавливаем публичное имя сервера для конфигурации ECH
-			tls::coder::serverNameIndication(this->_cts, std::string("localhost"));
+			tls::coder::sni::set(this->_cts, std::string("localhost"));
 			// Если заданы алгоритмы сжатия цепочки сертификатов
 			if(!this->_compressors.empty())
 				// Устанавливаем алгоритмы сжатия цепочки сертификатов
-				tls::coder::compressors(this->_cts, this->_compressors);
+				tls::coder::compressors::set(this->_cts, this->_compressors);
 			// Если включена поддержка ECH
 			if(this->_withEch){
 				// Генерируем конфигурацию ECH сервера
-				if(!tls::coder::setKeysECH(this->_cts, {})){
+				if(!tls::coder::ech::set(this->_cts, {})){
 					// Удаляем шаблон контекста безопасности
-					tls::coder::destroy(this->_cts);
+					tls::coder::io::destroy(this->_cts);
 					// Сбрасываем шаблон контекста безопасности
 					this->_cts = 0;
 					// Закрываем сокет
@@ -949,7 +949,7 @@ class DOTStubServer {
 					return false;
 				}
 				// Получаем публичный перечень конфигураций ECH
-				this->_echConfig = tls::coder::getKeysECH(this->_cts);
+				this->_echConfig = tls::coder::ech::get(this->_cts);
 			}
 			// Отмечаем работу сервера
 			this->_running.store(true);
@@ -983,7 +983,7 @@ class DOTStubServer {
 			// Если шаблон контекста безопасности заведён
 			if(this->_cts > 0){
 				// Удаляем шаблон контекста безопасности
-				tls::coder::destroy(this->_cts);
+				tls::coder::io::destroy(this->_cts);
 				// Сбрасываем шаблон контекста безопасности
 				this->_cts = 0;
 			}

@@ -5620,7 +5620,7 @@ TEST_F(QuicFixture, ConnectionVerifyWithCaTest){
 	ASSERT_EQ(client.error(), awh::proto::quic::error_t::NO_ERROR);
 	ASSERT_EQ(server.error(), awh::proto::quic::error_t::NO_ERROR);
 	// Удаляем созданный шаблон контекста безопасности
-	ASSERT_TRUE(awh::tls::coder::destroy(context));
+	ASSERT_TRUE(awh::tls::coder::io::destroy(context));
 }
 
 /**
@@ -5638,15 +5638,15 @@ TEST_F(QuicFixture, ConnectionVerifyWithoutCaTest){
 	 * тестовый сертификат в качестве доверенного якоря, а здесь проверяется
 	 * поведение именно без него
 	 */
-	const awh::tls::coder::id_t context = awh::tls::coder::context(awh::event::node_t::CLIENT, awh::event::protocol_t::QUIC);
+	const awh::tls::coder::id_t context = awh::tls::coder::io::context(awh::event::node_t::CLIENT, awh::event::protocol_t::QUIC);
 	// Проверяем что шаблон контекста создан
 	ASSERT_NE(context, 0u);
 	// Устанавливаем список поддерживаемых ALPN-протоколов
-	awh::tls::coder::alpn(context, {awh::tls::coder::alpn_t{0, "h3"}});
+	awh::tls::coder::alpn::set(context, {awh::tls::coder::alpn_t{0, "h3"}});
 	// Устанавливаем доменное имя удалённого узла
-	awh::tls::coder::serverNameIndication(context, "localhost");
+	awh::tls::coder::sni::set(context, "localhost");
 	// Включаем проверку сертификата удалённого узла без доверенных центров
-	awh::tls::coder::validateServerNameIndication(context, true);
+	awh::tls::coder::sni::validate(context, true);
 	// Создаём соединение клиента
 	connection_t client(endpoint_t::CLIENT, context);
 	// Создаём соединение сервера
@@ -5668,7 +5668,7 @@ TEST_F(QuicFixture, ConnectionVerifyWithoutCaTest){
 	// Проверяем что клиент сообщил об ошибке криптографического уровня (RFC 9001 §4.8)
 	ASSERT_GE(static_cast <uint64_t> (client.error()), static_cast <uint64_t> (awh::proto::quic::error_t::CRYPTO_ERROR));
 	// Удаляем созданный шаблон контекста безопасности
-	ASSERT_TRUE(awh::tls::coder::destroy(context));
+	ASSERT_TRUE(awh::tls::coder::io::destroy(context));
 }
 
 /**

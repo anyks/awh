@@ -370,7 +370,7 @@ void awh::Server::status(const uint8_t index, const event::status_t status) noex
 								 */
 								for(const auto & id : garbage)
 									// Уничтожаем объект TLS по найденному идентификатору TLS
-									tls::coder::destroy(id);
+									tls::coder::io::destroy(id);
 							}
 						}
 						// Если сервер принадлежит к QUIC
@@ -437,7 +437,7 @@ void awh::Server::accept(const event::id_t eid, const event::id_t cid) noexcept 
 	// Если объект транспортного уровня безопасности установлен
 	if((this->_unit != nullptr) && (this->_id.cts > 0)){
 		// Создаём идентификатор транспортного уровня TLS/DTLS
-		tls::coder::id_t ctl = tls::coder::transport(this->_id.cts);
+		tls::coder::id_t ctl = tls::coder::io::transport(this->_id.cts);
 		// Добавляем сопоставление идентификатора клиента с идентификатором TLS
 		if(this->_tls.safety.emplace(cid, ctl).second){
 			/**
@@ -453,24 +453,24 @@ void awh::Server::accept(const event::id_t eid, const event::id_t cid) noexcept 
 				// Если клиент работает с адресами IPv4
 				case static_cast <uint8_t> (event::family_t::IPV4):
 					// Устанавливаем клиента TLS для события
-					tls::coder::peer(ctl, this->_unit->server.getAddress(cid, event::address_t::IPV4), this->_unit->server.getPort(cid));
+					tls::coder::peer::set(ctl, this->_unit->server.getAddress(cid, event::address_t::IPV4), this->_unit->server.getPort(cid));
 				break;
 				// Если клиент работает с адресами IPv6
 				case static_cast <uint8_t> (event::family_t::IPV6):
 					// Устанавливаем клиента TLS для события
-					tls::coder::peer(ctl, this->_unit->server.getAddress(cid, event::address_t::IPV6), this->_unit->server.getPort(cid));
+					tls::coder::peer::set(ctl, this->_unit->server.getAddress(cid, event::address_t::IPV6), this->_unit->server.getPort(cid));
 				break;
 			}
 			// Регистрируем функцию обратного вызова на изменение состояния TLS
-			tls::coder::on(ctl, std::bind(&server_t::stateTLS, this, _1, cid, _2));
+			tls::coder::io::on(ctl, std::bind(&server_t::stateTLS, this, _1, cid, _2));
 			// Регистрируем функцию обратного вызова на получение ошибок TLS
-			tls::coder::on(ctl, std::bind(&server_t::errorTLS, this, _1, cid, _2, _3));
+			tls::coder::io::on(ctl, std::bind(&server_t::errorTLS, this, _1, cid, _2, _3));
 			// Регистрируем функцию обратного вызова на получение снимка браузера отправившего ClientHello
-			tls::coder::on(ctl, std::bind(&server_t::fingerprintTLS, this, _1, cid, _2));
+			tls::coder::io::on(ctl, std::bind(&server_t::fingerprintTLS, this, _1, cid, _2));
 			// Устанавливаем функцию обратного вызова на событие шифрования/дешифрования данных TLS
-			tls::coder::on(ctl, std::bind(&server_t::processTLS, this, _1, cid, _2, _3, _4, nullptr));
+			tls::coder::io::on(ctl, std::bind(&server_t::processTLS, this, _1, cid, _2, _3, _4, nullptr));
 			// Если рукопожатие TLS не выполнено
-			if(!tls::coder::handshake(ctl)){
+			if(!tls::coder::io::handshake(ctl)){
 				// Если функция обратного вызова не установлена
 				if(!this->_callback.is("error_tls")){
 					/**
@@ -689,7 +689,7 @@ void awh::Server::resolve(const unit::dns_t::id_t, const event::family_t family,
 			// Если для клиента установлен транспортный уровень безопасности — расшифровываем полезную нагрузку
 			if((this->_id.cts > 0) && (safety != this->_tls.safety.end())){
 				// Расшифровываем полезную нагрузку сообщения слоем записей TLS (номер потока остаётся в заголовке SCTP)
-				tls::coder::decrypt(safety->second, data, size);
+				tls::coder::io::decrypt(safety->second, data, size);
 			// Без TLS выдаём данные потока приложения напрямую
 			} else this->stream(cid, info.num, string(reinterpret_cast <const char *> (data), size), this->_sctp.fin[cid]);
 		}
@@ -750,7 +750,7 @@ void awh::Server::state(const event::id_t eid, const event::status_t status, voi
 						 */
 						for(const auto & id : garbage)
 							// Уничтожаем объект TLS по найденному идентификатору TLS
-							tls::coder::destroy(id);
+							tls::coder::io::destroy(id);
 					}
 				}
 				// Обнуляем номера потоков принятых сообщений завершаемого сервера
@@ -776,7 +776,7 @@ void awh::Server::state(const event::id_t eid, const event::status_t status, voi
 						// Удаляем сопоставление идентификатора клиента с идентификатором TLS
 						this->_tls.safety.erase(i);
 						// Уничтожаем объект TLS по найденному идентификатору TLS
-						tls::coder::destroy(ctx);
+						tls::coder::io::destroy(ctx);
 					}
 				}
 				// Удаляем номер потока принятого сообщения завершившегося клиента
@@ -824,7 +824,7 @@ void awh::Server::read(const event::id_t eid, const uint8_t * buffer, const size
 			// Если для данного идентификатора события клиента найден идентификатор TLS
 			if(i != this->_tls.safety.end()){
 				// Если данные не расшифрованы
-				if(!tls::coder::decrypt(i->second, buffer, size)){
+				if(!tls::coder::io::decrypt(i->second, buffer, size)){
 					// Если функция обратного вызова не установлена
 					if(!this->_callback.is("error_tls")){
 						/**
@@ -1361,7 +1361,7 @@ void awh::Server::stop() noexcept {
 							 */
 							for(const auto & id : garbage)
 								// Уничтожаем объект TLS по найденному идентификатору TLS
-								tls::coder::destroy(id);
+								tls::coder::io::destroy(id);
 						}
 					}
 					// Если сервер принадлежит к QUIC
@@ -1601,7 +1601,7 @@ void awh::Server::destroy(const event::id_t eid) noexcept {
 						// Удаляем сопоставление идентификатора клиента с идентификатором TLS
 						this->_tls.safety.erase(i);
 						// Уничтожаем объект TLS по найденному идентификатору TLS
-						tls::coder::destroy(ctx);
+						tls::coder::io::destroy(ctx);
 					}
 				}
 				// Уничтожаем событие клиента
@@ -1664,7 +1664,7 @@ bool awh::Server::setContext(const event::id_t eid, void * ctx) noexcept {
 		// Если для данного идентификатора события клиента найден идентификатор TLS
 		if(i != this->_tls.safety.end())
 			// Устанавливаем функцию обратного вызова на событие шифрования/дешифрования данных TLS
-			tls::coder::on(i->second, std::bind(&server_t::processTLS, this, _1, eid, _2, _3, _4, ctx));
+			tls::coder::io::on(i->second, std::bind(&server_t::processTLS, this, _1, eid, _2, _3, _4, ctx));
 	}
 	// Выводим результат
 	return result;
@@ -2211,7 +2211,7 @@ size_t awh::Server::send(const event::id_t eid, const void * buffer, const size_
 				// Если для данного идентификатора события клиента найден идентификатор TLS
 				if(i != this->_tls.safety.end()){
 					// Если шифрование данных TLS выполнено успешно
-					if(tls::coder::encrypt(i->second, buffer, size))
+					if(tls::coder::io::encrypt(i->second, buffer, size))
 						// Возвращаем размер отправленных данных
 						return size;
 				}
@@ -2271,7 +2271,7 @@ size_t awh::Server::send(const event::id_t cid, const uint64_t sid, const void *
 					// Сохраняем номер потока отправляемого сообщения на время шифрования TLS
 					this->_sctp.tx[cid] = sid;
 					// Шифруем полезную нагрузку сообщения слоем записей TLS (номер потока уходит в заголовке SCTP)
-					tls::coder::encrypt(safety->second, buffer, size);
+					tls::coder::io::encrypt(safety->second, buffer, size);
 					// Возвращаем размер данных, принятых к отправке
 					return size;
 				}

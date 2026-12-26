@@ -668,7 +668,7 @@ namespace {
 				// Регистрируем коллбэк извещения об аварийном завершении потока удалённым эндпоинтом
 				this->_server->on <void (const event::id_t, const uint64_t, const uint64_t)> ("abort", &Harness::serverAbort, this, _1, _2, _3);
 				// Создаём фасад клиента QUIC на транспорте клиентского шаблона контекста безопасности
-				this->_client = std::make_unique <awh::client_t> (awh::tls::coder::transport(this->_security->context(awh::proto::quic::endpoint_t::CLIENT)));
+				this->_client = std::make_unique <awh::client_t> (awh::tls::coder::io::transport(this->_security->context(awh::proto::quic::endpoint_t::CLIENT)));
 				// Создаём событие клиента транспорта QUIC поверх UDP
 				this->_client->init(event::family_t::IPV4, event::type_t::DATAGRAM, event::protocol_t::QUIC);
 				// Устанавливаем локальные транспортные параметры соединения клиента

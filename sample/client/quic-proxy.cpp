@@ -270,7 +270,7 @@ int32_t main([[maybe_unused]] int32_t argc, [[maybe_unused]] char * argv[]){
 	// Создаём объект исполнителя для обработки событий клиента
 	Executor executor(&timer);
 	// Регистрируем шаблон контекста безопасности для транспорта QUIC
-	const tls::coder::id_t cts = tls::coder::context(event::node_t::CLIENT, event::protocol_t::QUIC);
+	const tls::coder::id_t cts = tls::coder::io::context(event::node_t::CLIENT, event::protocol_t::QUIC);
 	// Если шаблон контекста безопасности не создан
 	if(cts == 0){
 		// Записываем в лог сообщение об ошибке
@@ -279,15 +279,15 @@ int32_t main([[maybe_unused]] int32_t argc, [[maybe_unused]] char * argv[]){
 		return EXIT_FAILURE;
 	}
 	// Устанавливаем список поддерживаемых ALPN-протоколов (RFC 9001 §8.1)
-	tls::coder::alpn(cts, {tls::coder::alpn_t{0, "h3"}});
+	tls::coder::alpn::set(cts, {tls::coder::alpn_t{0, "h3"}});
 	// Снимаем проверку сертификата удалённого сервера для локального прогона
-	tls::coder::validateServerNameIndication(cts, false);
+	tls::coder::sni::validate(cts, false);
 	// Устанавливаем сертификат клиента
-	tls::coder::certificate(cts, "../sh/certificates/client/cert.pem");
+	tls::coder::certificate::set(cts, "../sh/certificates/client/cert.pem");
 	// Устанавливаем приватный ключ клиента
-	tls::coder::privateKey(cts, "../sh/certificates/client/key.pem");
+	tls::coder::certificate::privateKey(cts, "../sh/certificates/client/key.pem");
 	// Создаём объект клиента QUIC на шаблоне контекста безопасности
-	client_t client(tls::coder::transport(cts));
+	client_t client(tls::coder::io::transport(cts));
 	// Создаём событие клиента транспорта QUIC поверх UDP
 	client.init(event::family_t::IPV4, event::type_t::DATAGRAM, event::protocol_t::QUIC);
 	// Локальные транспортные параметры соединения QUIC (RFC 9000 §7.4)

@@ -282,34 +282,34 @@ awh::tls::coder::id_t QuicSecurity::make(const awh::proto::quic::endpoint_t endp
 	// Определяем роль узла кодера
 	const awh::event::node_t node = ((endpoint == awh::proto::quic::endpoint_t::CLIENT) ? awh::event::node_t::CLIENT : awh::event::node_t::SERVER);
 	// Создаём шаблон контекста безопасности протокола QUIC
-	const awh::tls::coder::id_t result = awh::tls::coder::context(node, awh::event::protocol_t::QUIC);
+	const awh::tls::coder::id_t result = awh::tls::coder::io::context(node, awh::event::protocol_t::QUIC);
 	// Если шаблон контекста безопасности не создан
 	if(result == 0)
 		// Выводим отрицательный результат
 		return result;
 	// Устанавливаем список поддерживаемых ALPN-протоколов
-	awh::tls::coder::alpn(result, protocols);
+	awh::tls::coder::alpn::set(result, protocols);
 	// Если эндпоинт является сервером
 	if(endpoint == awh::proto::quic::endpoint_t::SERVER){
 		// Устанавливаем сертификат тестового узла
-		awh::tls::coder::certificate(result, this->_certificate);
+		awh::tls::coder::certificate::set(result, this->_certificate);
 		// Устанавливаем приватный ключ тестового узла
-		awh::tls::coder::privateKey(result, this->_privateKey);
+		awh::tls::coder::certificate::privateKey(result, this->_privateKey);
 		/**
 		 * Снимаем проверку на сервере: шаблон контекста создаётся с включённой
 		 * проверкой, а на серверном узле это означает требование клиентского
 		 * сертификата, то есть взаимную аутентификацию. Тесты проверяют
 		 * односторонний TLS, поэтому требование снимается явно
 		 */
-		awh::tls::coder::validateServerNameIndication(result, false);
+		awh::tls::coder::sni::validate(result, false);
 	// Если эндпоинт является клиентом
 	} else {
 		// Устанавливаем доменное имя удалённого узла
-		awh::tls::coder::serverNameIndication(result, "localhost");
+		awh::tls::coder::sni::set(result, "localhost");
 		// Устанавливаем доверенный центр сертификации тестового узла
-		awh::tls::coder::ca(result, this->_certificate);
+		awh::tls::coder::certificate::ca(result, this->_certificate);
 		// Устанавливаем режим проверки сертификата удалённого узла
-		awh::tls::coder::validateServerNameIndication(result, validate);
+		awh::tls::coder::sni::validate(result, validate);
 	}
 	// Выводим созданный шаблон контекста безопасности
 	return result;

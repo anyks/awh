@@ -199,9 +199,9 @@ int32_t main([[maybe_unused]] int32_t argc, [[maybe_unused]] char * argv[]){
 	// Создаём объект отпечатка браузера
 	awh::fingerprint::Store fgp;
 	// Устанавливаем объект для работы с отпечатками TLS
-	tls::coder::fingerprint(&fgp);
+	tls::coder::browser::store(&fgp);
 	// Регистрируем шаблон контекста безопасности для транспорта QUIC
-	const tls::coder::id_t cts = tls::coder::context(event::node_t::SERVER, event::protocol_t::QUIC);
+	const tls::coder::id_t cts = tls::coder::io::context(event::node_t::SERVER, event::protocol_t::QUIC);
 	// Если шаблон контекста безопасности не создан
 	if(cts == 0){
 		// Записываем в лог сообщение об ошибке
@@ -210,17 +210,17 @@ int32_t main([[maybe_unused]] int32_t argc, [[maybe_unused]] char * argv[]){
 		return EXIT_FAILURE;
 	}
 	// Устанавливаем список поддерживаемых ALPN-протоколов (RFC 9001 §8.1)
-	tls::coder::alpn(cts, {tls::coder::alpn_t{0, "h3"}});
+	tls::coder::alpn::set(cts, {tls::coder::alpn_t{0, "h3"}});
 	// Устанавливаем сертификат сервера
-	tls::coder::certificate(cts, "../sh/certificates/server/cert.pem");
+	tls::coder::certificate::set(cts, "../sh/certificates/server/cert.pem");
 	// Устанавливаем приватный ключ сервера
-	tls::coder::privateKey(cts, "../sh/certificates/server/key.pem");
+	tls::coder::certificate::privateKey(cts, "../sh/certificates/server/key.pem");
 	/**
 	 * Снимаем проверку сертификата удалённого узла: на серверном узле это означает
 	 * требование клиентского сертификата (взаимная аутентификация), для эхо-сервера
 	 * оно не нужно
 	 */
-	tls::coder::validateServerNameIndication(cts, false);
+	tls::coder::sni::validate(cts, false);
 	// Создаём объект сервера QUIC на шаблоне контекста безопасности
 	server_t server(cts);
 	// Создаём событие сервера транспорта QUIC поверх UDP

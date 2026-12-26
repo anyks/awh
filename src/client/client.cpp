@@ -295,7 +295,7 @@ void awh::Client::connect(const event::id_t, const bool ok) noexcept {
 			// Если подключение успешно
 			if(ok){
 				// Если рукопожатие TLS не выполнено
-				if(!tls::coder::handshake(this->_id.ctl)){
+				if(!tls::coder::io::handshake(this->_id.ctl)){
 					// Если функция обратного вызова не установлена
 					if(!this->_callback.is("error_tls")){
 						/**
@@ -482,7 +482,7 @@ void awh::Client::read(const event::id_t, const uint8_t * buffer, const size_t s
 		// Если объект транспортного уровня безопасности установлен
 		if(this->_id.ctl > 0){
 			// Если данные не расшифрованы
-			if(!tls::coder::decrypt(this->_id.ctl, buffer, size)){
+			if(!tls::coder::io::decrypt(this->_id.ctl, buffer, size)){
 				// Если функция обратного вызова не установлена
 				if(!this->_callback.is("error_tls")){
 					/**
@@ -684,7 +684,7 @@ void awh::Client::resolve(const unit::dns_t::id_t, const event::family_t family,
 			// Если объект транспортного уровня безопасности установлен
 			if(this->_id.ctl > 0){
 				// Расшифровываем полезную нагрузку сообщения слоем записей TLS (номер потока остаётся в заголовке SCTP)
-				tls::coder::decrypt(this->_id.ctl, data, size);
+				tls::coder::io::decrypt(this->_id.ctl, data, size);
 			// Без TLS выдаём данные потока приложения напрямую
 			} else this->stream(eid, info.num, string(reinterpret_cast <const char *> (data), size), this->_sctp.fin);
 		}
@@ -1300,7 +1300,7 @@ size_t awh::Client::send(const void * buffer, const size_t size) noexcept {
 			// Если идентификатор TLS и объект TLS установлены
 			if(this->_id.ctl > 0){
 				// Если шифрование данных TLS выполнено успешно
-				if(tls::coder::encrypt(this->_id.ctl, buffer, size))
+				if(tls::coder::io::encrypt(this->_id.ctl, buffer, size))
 					// Возвращаем размер отправленных данных
 					return size;
 				// Возвращаем значение по умолчанию
@@ -1726,7 +1726,7 @@ size_t awh::Client::send(const uint64_t sid, const void * buffer, const size_t s
 						// Сохраняем номер потока отправляемого сообщения на время шифрования TLS
 						this->_sctp.tx = sid;
 						// Шифруем полезную нагрузку сообщения слоем записей TLS (номер потока уходит в заголовке SCTP)
-						tls::coder::encrypt(this->_id.ctl, buffer, size);
+						tls::coder::io::encrypt(this->_id.ctl, buffer, size);
 						// Возвращаем размер данных, принятых к отправке
 						return size;
 					}
@@ -3546,11 +3546,11 @@ awh::Client::Client(const tls::coder::id_t ctl) noexcept :
 		// Устанавливаем идентификатор контекста безопасности
 		this->_id.ctl = ctl;
 		// Устанавливаем функцию обратного вызова на событие состояния TLS
-		tls::coder::on(this->_id.ctl, std::bind(&client_t::stateTLS, this, _1, _2));
+		tls::coder::io::on(this->_id.ctl, std::bind(&client_t::stateTLS, this, _1, _2));
 		// Устанавливаем функцию обратного вызова на событие ошибок TLS
-		tls::coder::on(this->_id.ctl, std::bind(&client_t::errorTLS, this, _1, _2, _3));
+		tls::coder::io::on(this->_id.ctl, std::bind(&client_t::errorTLS, this, _1, _2, _3));
 		// Устанавливаем функцию обратного вызова на событие шифрования/дешифрования данных TLS
-		tls::coder::on(this->_id.ctl, std::bind(&client_t::processTLS, this, _1, _2, _3, _4));
+		tls::coder::io::on(this->_id.ctl, std::bind(&client_t::processTLS, this, _1, _2, _3, _4));
 	}
 	// Создаём объект юнита клиента
 	this->_unit = make_unique <unit_t> ();
@@ -3625,11 +3625,11 @@ awh::Client::Client(const tls::coder::id_t ctl, unit::dns_t * dns) noexcept :
 		// Устанавливаем идентификатор контекста безопасности
 		this->_id.ctl = ctl;
 		// Устанавливаем функцию обратного вызова на событие состояния TLS
-		tls::coder::on(this->_id.ctl, std::bind(&client_t::stateTLS, this, _1, _2));
+		tls::coder::io::on(this->_id.ctl, std::bind(&client_t::stateTLS, this, _1, _2));
 		// Устанавливаем функцию обратного вызова на событие ошибок TLS
-		tls::coder::on(this->_id.ctl, std::bind(&client_t::errorTLS, this, _1, _2, _3));
+		tls::coder::io::on(this->_id.ctl, std::bind(&client_t::errorTLS, this, _1, _2, _3));
 		// Устанавливаем функцию обратного вызова на событие шифрования/дешифрования данных TLS
-		tls::coder::on(this->_id.ctl, std::bind(&client_t::processTLS, this, _1, _2, _3, _4));
+		tls::coder::io::on(this->_id.ctl, std::bind(&client_t::processTLS, this, _1, _2, _3, _4));
 	}
 	// Создаём объект юнита клиента
 	this->_unit = make_unique <unit_t> ();

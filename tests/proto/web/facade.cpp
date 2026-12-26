@@ -992,7 +992,7 @@ namespace {
 					// Создаём серверный фасад на серверном контексте безопасности
 					this->_server = std::make_unique <server::web_t> (this->_cts);
 					// Создаём клиентский фасад на транспортном контексте безопасности
-					this->_client = std::make_unique <client::web_t> (tls::coder::transport(this->_ctl));
+					this->_client = std::make_unique <client::web_t> (tls::coder::io::transport(this->_ctl));
 					// Создаём событие сервера потокового транспорта TCP
 					this->_server->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
 				// Если транспорт QUIC — фасады создаются на контекстах безопасности TLS
@@ -1000,7 +1000,7 @@ namespace {
 					// Создаём серверный фасад на серверном контексте безопасности
 					this->_server = std::make_unique <server::web_t> (this->_security->context(awh::proto::quic::endpoint_t::SERVER));
 					// Создаём клиентский фасад на клиентском контексте безопасности
-					this->_client = std::make_unique <client::web_t> (awh::tls::coder::transport(this->_security->context(awh::proto::quic::endpoint_t::CLIENT)));
+					this->_client = std::make_unique <client::web_t> (awh::tls::coder::io::transport(this->_security->context(awh::proto::quic::endpoint_t::CLIENT)));
 					// Устанавливаем транспортные параметры соединений QUIC серверу
 					this->_server->params(this->makeParams());
 					// Устанавливаем транспортные параметры соединения QUIC клиенту
@@ -3051,27 +3051,27 @@ TEST_F(WebTlsFixture, FingerprintTls){
 	// Создаём склад отпечатков приветствия клиента
 	awh::fingerprint::Store store;
 	// Устанавливаем склад отпечатков для кодера TLS
-	tls::coder::fingerprint(&store);
+	tls::coder::browser::store(&store);
 	// Создаём контекст безопасности сервера для TCP
-	const tls::coder::id_t cts = tls::coder::context(event::node_t::SERVER, event::protocol_t::TCP);
+	const tls::coder::id_t cts = tls::coder::io::context(event::node_t::SERVER, event::protocol_t::TCP);
 	// Устанавливаем сертификат тестового сервера
-	tls::coder::certificate(cts, "../sh/certificates/server/cert.pem");
+	tls::coder::certificate::set(cts, "../sh/certificates/server/cert.pem");
 	// Устанавливаем приватный ключ тестового сервера
-	tls::coder::privateKey(cts, "../sh/certificates/server/key.pem");
+	tls::coder::certificate::privateKey(cts, "../sh/certificates/server/key.pem");
 	// Снимаем проверку имени сервера на серверном узле
-	tls::coder::validateServerNameIndication(cts, false);
+	tls::coder::sni::validate(cts, false);
 	// Устанавливаем ALPN протокола HTTP/1.1 серверу
-	tls::coder::alpn(cts, {tls::coder::alpn_t{0, "http/1.1"}});
+	tls::coder::alpn::set(cts, {tls::coder::alpn_t{0, "http/1.1"}});
 	// Создаём контекст безопасности клиента для TCP
-	const tls::coder::id_t ctl = tls::coder::context(event::node_t::CLIENT, event::protocol_t::TCP);
+	const tls::coder::id_t ctl = tls::coder::io::context(event::node_t::CLIENT, event::protocol_t::TCP);
 	// Устанавливаем доменное имя удалённого узла
-	tls::coder::serverNameIndication(ctl, "localhost");
+	tls::coder::sni::set(ctl, "localhost");
 	// Устанавливаем доверенный центр сертификации тестового узла
-	tls::coder::ca(ctl, "../sh/certificates/ca.pem");
+	tls::coder::certificate::ca(ctl, "../sh/certificates/ca.pem");
 	// Снимаем проверку имени сервера на клиентском узле
-	tls::coder::validateServerNameIndication(ctl, false);
+	tls::coder::sni::validate(ctl, false);
 	// Устанавливаем ALPN протокола HTTP/1.1 клиенту
-	tls::coder::alpn(ctl, {tls::coder::alpn_t{0, "http/1.1"}});
+	tls::coder::alpn::set(ctl, {tls::coder::alpn_t{0, "http/1.1"}});
 	// Создаём интеграционное окружение WEB поверх TLS
 	WebFacadeHarness harness(proto::http::version_t::HTTP1_1, nullptr, proto::http::auth_t::type_t::NONE, proto::http::auth_t::hash_t::SHA256, cts, ctl);
 	// Включаем мультипротокольный режим сервера для выбора фронта по ALPN
@@ -3087,15 +3087,15 @@ TEST_F(WebTlsFixture, FingerprintTls){
 	// Проверяем что отпечаток JA3 сформирован
 	ASSERT_FALSE(result.ja3.empty());
 	// Создаём контекст безопасности клиента с расширенным списком ALPN для отличного профиля
-	const tls::coder::id_t captureCtl = tls::coder::context(event::node_t::CLIENT, event::protocol_t::TCP);
+	const tls::coder::id_t captureCtl = tls::coder::io::context(event::node_t::CLIENT, event::protocol_t::TCP);
 	// Устанавливаем доменное имя удалённого узла
-	tls::coder::serverNameIndication(captureCtl, "localhost");
+	tls::coder::sni::set(captureCtl, "localhost");
 	// Устанавливаем доверенный центр сертификации тестового узла
-	tls::coder::ca(captureCtl, "../sh/certificates/ca.pem");
+	tls::coder::certificate::ca(captureCtl, "../sh/certificates/ca.pem");
 	// Снимаем проверку имени сервера на клиентском узле
-	tls::coder::validateServerNameIndication(captureCtl, false);
+	tls::coder::sni::validate(captureCtl, false);
 	// Устанавливаем расширенный список ALPN протоколов клиенту
-	tls::coder::alpn(captureCtl, {tls::coder::alpn_t{0, "h2"}, tls::coder::alpn_t{1, "http/1.1"}});
+	tls::coder::alpn::set(captureCtl, {tls::coder::alpn_t{0, "h2"}, tls::coder::alpn_t{1, "http/1.1"}});
 	// Создаём окружение захвата отличного профиля отпечатка
 	WebFacadeHarness captureHarness(proto::http::version_t::HTTP1_1, nullptr, proto::http::auth_t::type_t::NONE, proto::http::auth_t::hash_t::SHA256, cts, captureCtl);
 	// Включаем мультипротокольный режим сервера для выбора фронта по ALPN
@@ -3157,7 +3157,7 @@ TEST_F(WebTlsFixture, FingerprintTls){
 	// Проверяем получение профиля из поднятого склада
 	ASSERT_TRUE(restored.get(fid, restoredProfile));
 	// Устанавливаем склад отпечатков для кодера TLS
-	tls::coder::fingerprint(&installed);
+	tls::coder::browser::store(&installed);
 	// Создаём второе окружение WEB поверх TLS с установкой браузерного шаблона
 	WebFacadeHarness browserHarness(proto::http::version_t::HTTP1_1, nullptr, proto::http::auth_t::type_t::NONE, proto::http::auth_t::hash_t::SHA256, cts, ctl);
 	// Включаем мультипротокольный режим сервера для выбора фронта по ALPN

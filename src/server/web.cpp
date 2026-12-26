@@ -360,7 +360,7 @@ void awh::server::Web::stateTLS(const tls::coder::id_t id, const event::id_t eid
 			// Маркер имени согласованного ALPN-протокола в информационной строке
 			const string marker = "Protocol ALPN: ";
 			// Информационная строка TLS-соединения с согласованным именем ALPN
-			const string info = tls::coder::info(id);
+			const string info = tls::coder::io::info(id);
 			// Начало имени согласованного ALPN-протокола в информационной строке
 			const size_t begin = info.find(marker);
 			// Имя согласованного ALPN-протокола этого соединения с переводом строки

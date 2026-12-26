@@ -295,7 +295,7 @@ namespace sample {
 				// Тип сокета транспорта до прокси
 				const event::type_t type = ((protocol == event::protocol_t::QUIC) ? event::type_t::DATAGRAM : (seqpacket ? event::type_t::SEQPACKET : event::type_t::STREAM));
 				// Создаём контекст безопасности для HTTP/2 и HTTP/3 поверх QUIC
-				const tls::coder::id_t cts = (((version == proto::http::version_t::HTTP1_1) || seqpacket) ? 0 : tls::coder::context(event::node_t::CLIENT, protocol));
+				const tls::coder::id_t cts = (((version == proto::http::version_t::HTTP1_1) || seqpacket) ? 0 : tls::coder::io::context(event::node_t::CLIENT, protocol));
 				// Если контекст безопасности не создан, завершаем работу с ошибкой
 				if((version != proto::http::version_t::HTTP1_1) && !seqpacket && (cts == 0)){
 					// Выводим сообщение об ошибке создания контекста
@@ -306,18 +306,18 @@ namespace sample {
 				// Если контекст безопасности создан, устанавливаем его параметры
 				if(cts > 0){
 					// Устанавливаем ALPN протоколы TLS
-					tls::coder::alpn(cts, {{0, (version == proto::http::version_t::HTTP3 ? "h3" : "h2")}});
+					tls::coder::alpn::set(cts, {{0, (version == proto::http::version_t::HTTP3 ? "h3" : "h2")}});
 					// Устанавливаем доверенный центр сертификации
-					tls::coder::ca(cts, caFile);
+					tls::coder::certificate::ca(cts, caFile);
 					// Устанавливаем имя хоста TLS
-					tls::coder::serverNameIndication(cts, host);
+					tls::coder::sni::set(cts, host);
 					// Включаем проверку имени хоста TLS
-					tls::coder::validateServerNameIndication(cts, true);
+					tls::coder::sni::validate(cts, true);
 				}
 				// Создаём объект клиента HTTP-прокси
-				awh::client::http_proxy_t client(((cts == 0) ? 0 : tls::coder::transport(cts)), &dns);
+				awh::client::http_proxy_t client(((cts == 0) ? 0 : tls::coder::io::transport(cts)), &dns);
 				// Создаём контекст безопасности TLS к целевому хосту поверх туннеля
-				const tls::coder::id_t ctt = (targetTLS ? tls::coder::context(event::node_t::CLIENT, event::protocol_t::TCP) : 0);
+				const tls::coder::id_t ctt = (targetTLS ? tls::coder::io::context(event::node_t::CLIENT, event::protocol_t::TCP) : 0);
 				// Если контекст безопасности к цели запрошен, но не создан — завершаем работу с ошибкой
 				if(targetTLS && (ctt == 0)){
 					// Выводим сообщение об ошибке создания контекста
@@ -328,15 +328,15 @@ namespace sample {
 				// Если контекст безопасности к цели создан, устанавливаем его параметры
 				if(ctt > 0){
 					// Устанавливаем ALPN протоколы TLS к цели
-					tls::coder::alpn(ctt, {{0, "http/1.1"}});
+					tls::coder::alpn::set(ctt, {{0, "http/1.1"}});
 					// Устанавливаем доверенный центр сертификации цели
-					tls::coder::ca(ctt, caFile);
+					tls::coder::certificate::ca(ctt, caFile);
 					// Устанавливаем имя целевого хоста TLS
-					tls::coder::serverNameIndication(ctt, target);
+					tls::coder::sni::set(ctt, target);
 					// Включаем проверку имени целевого хоста TLS
-					tls::coder::validateServerNameIndication(ctt, true);
+					tls::coder::sni::validate(ctt, true);
 					// Устанавливаем контекст безопасности TLS к целевому хосту поверх туннеля
-					if(!client.targetTLS(tls::coder::transport(ctt))){
+					if(!client.targetTLS(tls::coder::io::transport(ctt))){
 						// Выводим сообщение об ошибке установки контекста
 						log::print("Failed to set target TLS context", log::flag_t::CRITICAL);
 						// Завершаем работу с ошибкой

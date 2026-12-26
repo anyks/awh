@@ -64,19 +64,19 @@ int32_t main(){
 	// Инициализируем асинхронный движок ввода-вывода
 	if(engine::io::initialize()){
 		// Регистрируем объект транспортного уровня безопасности
-		tls::coder::id_t cts = tls::coder::context(event::node_t::SERVER, event::protocol_t::UDP);
+		tls::coder::id_t cts = tls::coder::io::context(event::node_t::SERVER, event::protocol_t::UDP);
 		// Устанавливаем ALPN протоколы TLS
-		tls::coder::alpn(cts, {{0,"h2"},{1,"h3"},{2,"http/1.1"}});
+		tls::coder::alpn::set(cts, {{0,"h2"},{1,"h3"},{2,"http/1.1"}});
 		// Устанавливаем файл центра сертификации DTLS
-		tls::coder::ca(cts, "../sh/certificates", "ca.pem");
+		tls::coder::certificate::ca(cts, "../sh/certificates", "ca.pem");
 		// Включаем проверку имени хоста DTLS
-		tls::coder::validateServerNameIndication(cts, false);
+		tls::coder::sni::validate(cts, false);
 		// Устанавливаем клиентский сертификат DTLS
-		tls::coder::certificate(cts, "../sh/certificates/server/cert.pem");
+		tls::coder::certificate::set(cts, "../sh/certificates/server/cert.pem");
 		// Устанавливаем приватный ключ DTLS
-		tls::coder::privateKey(cts, "../sh/certificates/server/key.pem");
+		tls::coder::certificate::privateKey(cts, "../sh/certificates/server/key.pem");
 		// Регистрируем функцию обратного вызова на получение ошибок DTLS
-		tls::coder::on(cts, [](const tls::coder::id_t id, [[maybe_unused]] const tls::coder::error_t error, const string & message) noexcept -> void {
+		tls::coder::io::on(cts, [](const tls::coder::id_t id, [[maybe_unused]] const tls::coder::error_t error, const string & message) noexcept -> void {
 			// Записываем в лог сообщение о предупреждающей ошибке DTLS
 			log::print("Ошибка DTLS: ID=%" PRIu64 ", Сообщение=%s", log::flag_t::CRITICAL, id, message.c_str());
 		});
@@ -166,14 +166,14 @@ int32_t main(){
 				// Записываем в лог сообщение о принятии события
 				log::print("Событие принято: ID=%u, Клиентский ID=%u, ADDR=%s:%d", log::flag_t::INFO, eid, cid, engine::address::get(cid, event::address_t::IPV4).c_str(), engine::source::port::get(cid));
 				// Создаём идентификатор транспортного уровня DTLS
-				tls::coder::id_t ctl = tls::coder::transport(cts);
+				tls::coder::id_t ctl = tls::coder::io::transport(cts);
 				// Регистрируем функцию обратного вызова на получение ошибок DTLS
-				tls::coder::on(ctl, [](const tls::coder::id_t id, [[maybe_unused]] const tls::coder::error_t error, const string & message) noexcept -> void {
+				tls::coder::io::on(ctl, [](const tls::coder::id_t id, [[maybe_unused]] const tls::coder::error_t error, const string & message) noexcept -> void {
 					// Записываем в лог сообщение о предупреждающей ошибке DTLS
 					log::print("Ошибка DTLS: ID=%" PRIu64 ", Сообщение=%s", log::flag_t::CRITICAL, id, message.c_str());
 				});
 				// Регистрируем функцию обратного вызова на запись данных DTLS
-				tls::coder::on(ctl, [](const tls::coder::id_t id, const tls::coder::event_t event, const size_t size) noexcept -> void {
+				tls::coder::io::on(ctl, [](const tls::coder::id_t id, const tls::coder::event_t event, const size_t size) noexcept -> void {
 					/**
 					 * Обрабатываем тип события DTLS
 					 */
@@ -191,7 +191,7 @@ int32_t main(){
 					}
 				});
 				// Регистрируем функцию обратного вызова на успешное завершение рукопожатия DTLS
-				tls::coder::on(ctl, [](const tls::coder::id_t id, const tls::coder::state_t state) noexcept -> void {
+				tls::coder::io::on(ctl, [](const tls::coder::id_t id, const tls::coder::state_t state) noexcept -> void {
 					/**
 					 * Обрабатываем входящие состояния DTLS
 					 */
@@ -209,24 +209,24 @@ int32_t main(){
 						// Если состояние рукопожатия успешно завершено
 						case static_cast <uint8_t> (tls::coder::state_t::HANDSHAKED): {
 							// Записываем в лог сообщение об успешном завершении рукопожатия DTLS и выводим выбранный ALPN протокол
-							cout << " !!!!!!!!!!!!!!!! HANDSHAKE COMPLETE !!!!!!!!!!!!!!!!!\n\n" << tls::coder::info(id) << endl;
-							cout << " !!!!!!!!!!!!!!!! SELECTED ALPN PROTOCOL !!!!!!!!!!!!!!!!!\n\n" << static_cast <uint16_t> (tls::coder::alpn(id)) << endl;
-							cout << " !!!!!!!!!!!!!!!! HOSTNAME !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n\n" << tls::coder::serverNameIndication(id) << endl << endl;
+							cout << " !!!!!!!!!!!!!!!! HANDSHAKE COMPLETE !!!!!!!!!!!!!!!!!\n\n" << tls::coder::io::info(id) << endl;
+							cout << " !!!!!!!!!!!!!!!! SELECTED ALPN PROTOCOL !!!!!!!!!!!!!!!!!\n\n" << static_cast <uint16_t> (tls::coder::alpn::get(id)) << endl;
+							cout << " !!!!!!!!!!!!!!!! HOSTNAME !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n\n" << tls::coder::sni::get(id) << endl << endl;
 							cout << " !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n\n";
 							cout << "Версия A-NTS: " << tls::coder::version() << endl << endl;
-							cout << "Cipher: " << tls::coder::cipherInfo(id) << endl << endl;
-							cout << "Certificate: " << tls::coder::certificateInfo(id) << endl << endl;
-							cout << "CRL Info: " << tls::coder::certificateRevocationListInfo(id) << endl << endl;
-							cout << "Certificate Validation: " << (tls::coder::validateCertificate(id) ? "Valid" : "Invalid") << endl << endl;
+							cout << "Cipher: " << tls::coder::ciphers::info(id) << endl << endl;
+							cout << "Certificate: " << tls::coder::certificate::info(id) << endl << endl;
+							cout << "CRL Info: " << tls::coder::certificate::revocationListInfo(id) << endl << endl;
+							cout << "Certificate Validation: " << (tls::coder::certificate::validate(id) ? "Valid" : "Invalid") << endl << endl;
 							// Возвращаем данные сертификата DTLS
-							cout << "Certificate data:\n" << tls::coder::certificateExtract(id) << endl << endl;
+							cout << "Certificate data:\n" << tls::coder::certificate::extract(id) << endl << endl;
 							// Записываем в лог сообщение об успешном завершении рукопожатия DTLS и выводим выбранный ALPN протокол
-							log::print("Рукопожатие DTLS успешно завершено: ID=%" PRIu64 ", ALPN протокол=%d", log::flag_t::INFO, id, tls::coder::alpn(id));
+							log::print("Рукопожатие DTLS успешно завершено: ID=%" PRIu64 ", ALPN протокол=%d", log::flag_t::INFO, id, tls::coder::alpn::get(id));
 							// Записываем в лог информацию о DTLS соединении
-							cout << tls::coder::peerInfo(id) << endl;
+							cout << tls::coder::peer::info(id) << endl;
 							/*
 							// Выполняем повторную передачу данных TLS
-							if(tls::coder::retransmit(id))
+							if(tls::coder::io::retransmit(id))
 								// Записываем в лог сообщение об успешной повторной передаче данных TLS
 								log::print("Успешно выполнена повторная передача данных TLS: ID=%" PRIu64 "", log::flag_t::INFO, id);
 							// Записываем ошибку в лог повторной передачи данных TLS
@@ -236,9 +236,9 @@ int32_t main(){
 					}
 				});
 				// Устанавливаем клиента DTLS для события
-				tls::coder::peer(ctl, engine::address::get(cid, event::address_t::IPV4), engine::source::port::get(cid));
+				tls::coder::peer::set(ctl, engine::address::get(cid, event::address_t::IPV4), engine::source::port::get(cid));
 				// Регистрируем функцию обратного вызова на чтение данных DTLS
-				tls::coder::on(ctl, [cid](const tls::coder::id_t id, const tls::coder::event_t event, const uint8_t * buffer, const size_t size) noexcept -> void {
+				tls::coder::io::on(ctl, [cid](const tls::coder::id_t id, const tls::coder::event_t event, const uint8_t * buffer, const size_t size) noexcept -> void {
 					/**
 					 * Обрабатываем тип события DTLS
 					 */
@@ -259,7 +259,7 @@ int32_t main(){
 							// Записываем в лог сообщение полученных данных с сервера
 							log::print("Получены данные с сервера DTLS: ID=%" PRIu64 ", Размер=%zu байт.\n\n%s", log::flag_t::INFO, id, size, response.c_str());
 							// Если данные успешно зашифрованы DTLS
-							if(tls::coder::encrypt(id, response.c_str(), response.size()))
+							if(tls::coder::io::encrypt(id, response.c_str(), response.size()))
 								// Записываем в лог сообщение об успешном шифровании данных DTLS
 								log::print("Успешно зашифрованы данные DTLS: ID=%" PRIu64 ", %zu байт", log::flag_t::INFO, id, response.size());
 							// Если данные не отправлены
@@ -348,11 +348,11 @@ int32_t main(){
 				// Устанавливаем функцию обратного вызова на чтение из события
 				engine::io::on(cid, [ctl](const event::id_t eid, const uint8_t * data, const size_t size) noexcept -> void {
 					// Если данные успешно дешифрованы DTLS
-					if(tls::coder::decrypt(ctl, data, size)){
+					if(tls::coder::io::decrypt(ctl, data, size)){
 						// Записываем в лог сообщение об успешном дешифровании данных DTLS
 						log::print("Успешно дешифрованы данные DTLS: ID=%" PRIu64 ", %zu байт", log::flag_t::INFO, ctl, size);
 						// Если рукопожатие DTLS успешно
-						if(tls::coder::handshake(ctl))
+						if(tls::coder::io::handshake(ctl))
 							// Записываем в лог сообщение о начале рукопожатия DTLS
 							log::print("Начинаем процесс рукопожатия: ID=%" PRIu64 "", log::flag_t::INFO, ctl);
 						// Если рукопожатие DTLS не выполнено

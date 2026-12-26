@@ -406,25 +406,25 @@ namespace webdemo {
 				// Если транспорт QUIC — фасады создаются на контекстах безопасности TLS
 				if(protocol == event::protocol_t::QUIC){
 					// Контекст безопасности сервера QUIC
-					const tls::coder::id_t cts = tls::coder::context(event::node_t::SERVER, event::protocol_t::QUIC);
+					const tls::coder::id_t cts = tls::coder::io::context(event::node_t::SERVER, event::protocol_t::QUIC);
 					// Устанавливаем ALPN протокола HTTP/3 серверу
-					tls::coder::alpn(cts, {tls::coder::alpn_t{0, "h3"}});
+					tls::coder::alpn::set(cts, {tls::coder::alpn_t{0, "h3"}});
 					// Устанавливаем приватный ключ сервера
-					tls::coder::privateKey(cts, "../sh/certificates/server/key.pem");
+					tls::coder::certificate::privateKey(cts, "../sh/certificates/server/key.pem");
 					// Устанавливаем сертификат сервера
-					tls::coder::certificate(cts, "../sh/certificates/server/cert.pem");
+					tls::coder::certificate::set(cts, "../sh/certificates/server/cert.pem");
 					// Отключаем проверку имени сервера в сертификате
-					tls::coder::validateServerNameIndication(cts, false);
+					tls::coder::sni::validate(cts, false);
 					// Создаём серверный фасад на серверном контексте безопасности
 					this->_server = make_unique <server::web_t> (cts);
 					// Контекст безопасности клиента QUIC
-					const tls::coder::id_t ctl = tls::coder::context(event::node_t::CLIENT, event::protocol_t::QUIC);
+					const tls::coder::id_t ctl = tls::coder::io::context(event::node_t::CLIENT, event::protocol_t::QUIC);
 					// Устанавливаем ALPN протокола HTTP/3 клиенту
-					tls::coder::alpn(ctl, {tls::coder::alpn_t{0, "h3"}});
+					tls::coder::alpn::set(ctl, {tls::coder::alpn_t{0, "h3"}});
 					// Отключаем проверку имени сервера в сертификате
-					tls::coder::validateServerNameIndication(ctl, false);
+					tls::coder::sni::validate(ctl, false);
 					// Создаём клиентский фасад на транспортном контексте безопасности
-					this->_client = make_unique <client::web_t> (tls::coder::transport(ctl));
+					this->_client = make_unique <client::web_t> (tls::coder::io::transport(ctl));
 					// Устанавливаем транспортные параметры серверу
 					this->_server->params(this->makeParams());
 					// Устанавливаем транспортные параметры клиенту

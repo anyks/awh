@@ -1122,7 +1122,7 @@ class H2ExchangeHarness {
 			// Если проверяется входящий TLS — заводим транспортный уровень клиента к прокси
 			if(this->_security != nullptr)
 				// Заводим транспортный уровень TLS клиента к прокси
-				this->_ctl = awh::tls::coder::transport(this->_security->client());
+				this->_ctl = awh::tls::coder::io::transport(this->_security->client());
 			// Создаём фасад сырого TCP-клиента (с TLS к прокси при заданном окружении)
 			this->_client = ((this->_ctl > 0) ?
 			                 std::make_unique <awh::client_t> (this->_ctl) :
@@ -1243,7 +1243,7 @@ class H2ExchangeHarness {
 			// Если транспортный уровень заводился прогоном — снимаем его до фасадов
 			if(this->_ctl > 0)
 				// Снимаем транспортный уровень клиента
-				awh::tls::coder::destroy(this->_ctl);
+				awh::tls::coder::io::destroy(this->_ctl);
 			// Разрушаем парсер HTTP/2 клиента
 			this->_parser.reset(nullptr);
 			// Разрушаем фасад сырого TCP-клиента

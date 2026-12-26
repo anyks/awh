@@ -488,7 +488,7 @@ TEST(AwhUnifiedTest, WebSocketEchoH3){
 	// Устанавливаем число однонаправленных потоков
 	params.initialMaxStreamsUni = 100;
 	// Создаём единый сервер на серверном контексте TLS
-	awh::server::awh_t server(awh::tls::coder::transport(security.context(awh::proto::quic::endpoint_t::SERVER)));
+	awh::server::awh_t server(awh::tls::coder::io::transport(security.context(awh::proto::quic::endpoint_t::SERVER)));
 	// Выбираем версию HTTP/3
 	server.version(awh::proto::http::version_t::HTTP3);
 	// Устанавливаем транспортные параметры QUIC
@@ -501,7 +501,7 @@ TEST(AwhUnifiedTest, WebSocketEchoH3){
 		server.sendMessage(cid, sid, data, size, text);
 	}, _1, _2, _3, _4, _5);
 	// Создаём единый клиент на клиентском контексте TLS
-	awh::client::awh_t client(awh::tls::coder::transport(security.context(awh::proto::quic::endpoint_t::CLIENT)));
+	awh::client::awh_t client(awh::tls::coder::io::transport(security.context(awh::proto::quic::endpoint_t::CLIENT)));
 	// Выбираем версию HTTP/3
 	client.version(awh::proto::http::version_t::HTTP3);
 	// Устанавливаем транспортные параметры QUIC
@@ -2712,7 +2712,7 @@ TEST(AwhUnifiedTest, MixedHttpWebSocketH3){
 	// Условная переменная завершения проверки
 	std::condition_variable waiter;
 	// Создаём единый сервер на серверном контексте TLS
-	awh::server::awh_t server(awh::tls::coder::transport(security.context(awh::proto::quic::endpoint_t::SERVER)));
+	awh::server::awh_t server(awh::tls::coder::io::transport(security.context(awh::proto::quic::endpoint_t::SERVER)));
 	// Выбираем версию HTTP/3
 	server.version(awh::proto::http::version_t::HTTP3);
 	// Устанавливаем транспортные параметры QUIC
@@ -2777,7 +2777,7 @@ TEST(AwhUnifiedTest, MixedHttpWebSocketH3){
 		respondHttp();
 	}, _1, _2, _3, _4, _5);
 	// Создаём HTTP/3-клиент на клиентском транспорте TLS
-	awh::client::web_t client(awh::tls::coder::transport(security.context(awh::proto::quic::endpoint_t::CLIENT)));
+	awh::client::web_t client(awh::tls::coder::io::transport(security.context(awh::proto::quic::endpoint_t::CLIENT)));
 	// Инициализируем событие клиента QUIC-транспортом
 	client.init(event::family_t::IPV4, event::type_t::DATAGRAM, event::protocol_t::QUIC);
 	// Устанавливаем транспортные параметры QUIC
@@ -3243,7 +3243,7 @@ TEST(AwhUnifiedTest, Http3SyncRequest){
 	// Устанавливаем число однонаправленных потоков
 	params.initialMaxStreamsUni = 100;
 	// Создаём единый сервер на серверном контексте TLS
-	awh::server::awh_t server(awh::tls::coder::transport(security.context(awh::proto::quic::endpoint_t::SERVER)));
+	awh::server::awh_t server(awh::tls::coder::io::transport(security.context(awh::proto::quic::endpoint_t::SERVER)));
 	// Выбираем версию HTTP/3
 	server.version(awh::proto::http::version_t::HTTP3);
 	// Устанавливаем транспортные параметры QUIC
@@ -3305,7 +3305,7 @@ TEST(AwhUnifiedTest, Http3SyncRequest){
 		FAIL() << "server loop was not launched";
 	}
 	// Создаём единый клиент на клиентском контексте TLS
-	awh::client::awh_t client(awh::tls::coder::transport(security.context(awh::proto::quic::endpoint_t::CLIENT)));
+	awh::client::awh_t client(awh::tls::coder::io::transport(security.context(awh::proto::quic::endpoint_t::CLIENT)));
 	// Выбираем версию HTTP/3
 	client.version(awh::proto::http::version_t::HTTP3);
 	// Устанавливаем транспортные параметры QUIC
@@ -3339,9 +3339,9 @@ TEST(AwhUnifiedTest, TlsAlpnHttp2){
 	// Без готового окружения проверка невозможна
 	ASSERT_TRUE(security.ready());
 	// Устанавливаем ALPN протокола HTTP/2 серверу
-	awh::tls::coder::alpn(security.server(), {awh::tls::coder::alpn_t{0, "h2"}});
+	awh::tls::coder::alpn::set(security.server(), {awh::tls::coder::alpn_t{0, "h2"}});
 	// Устанавливаем ALPN протокола HTTP/2 клиенту
-	awh::tls::coder::alpn(security.client(), {awh::tls::coder::alpn_t{0, "h2"}});
+	awh::tls::coder::alpn::set(security.client(), {awh::tls::coder::alpn_t{0, "h2"}});
 	// Создаём единый сервер на серверном контексте TLS
 	awh::server::awh_t server(security.server());
 	// Выбираем версию HTTP/2
@@ -3403,7 +3403,7 @@ TEST(AwhUnifiedTest, TlsAlpnHttp2){
 		FAIL() << "server loop was not launched";
 	}
 	// Создаём единый клиент на клиентском транспорте TLS
-	awh::client::awh_t client(awh::tls::coder::transport(security.client()));
+	awh::client::awh_t client(awh::tls::coder::io::transport(security.client()));
 	// Выбираем версию HTTP/2
 	client.version(awh::proto::http::version_t::HTTP2);
 	// Устанавливаем таймаут синхронного обмена
@@ -3435,9 +3435,9 @@ TEST(AwhUnifiedTest, TlsWssEcho){
 	// Без готового окружения проверка невозможна
 	ASSERT_TRUE(security.ready());
 	// Устанавливаем ALPN протокола HTTP/1.1 серверу
-	awh::tls::coder::alpn(security.server(), {awh::tls::coder::alpn_t{0, "http/1.1"}});
+	awh::tls::coder::alpn::set(security.server(), {awh::tls::coder::alpn_t{0, "http/1.1"}});
 	// Устанавливаем ALPN протокола HTTP/1.1 клиенту
-	awh::tls::coder::alpn(security.client(), {awh::tls::coder::alpn_t{0, "http/1.1"}});
+	awh::tls::coder::alpn::set(security.client(), {awh::tls::coder::alpn_t{0, "http/1.1"}});
 	// Результат полученного эха
 	string echoed = "";
 	// Признак завершения проверки
@@ -3458,7 +3458,7 @@ TEST(AwhUnifiedTest, TlsWssEcho){
 		server.sendMessage(cid, sid, data, size, text);
 	}, _1, _2, _3, _4, _5);
 	// Создаём единый клиент на клиентском транспорте TLS
-	awh::client::awh_t client(awh::tls::coder::transport(security.client()));
+	awh::client::awh_t client(awh::tls::coder::io::transport(security.client()));
 	// Выбираем режим WebSocket
 	client.mode(awh::client::Awh::mode_t::WEBSOCKET);
 	// Адрес WebSocket-сервера

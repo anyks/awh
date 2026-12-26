@@ -346,7 +346,7 @@ void awh::client::Websocket::proxyConnected(const bool ok) noexcept {
 	// Если задан контекст безопасности TLS — рукопожатие с целевым хостом ведём поверх туннеля
 	if((this->_id.ctl > 0) && !this->tunnelStreams()){
 		// Начинаем рукопожатие TLS с целевым хостом
-		if(!tls::coder::handshake(this->_id.ctl)){
+		if(!tls::coder::io::handshake(this->_id.ctl)){
 			// Если функция обратного вызова установлена
 			if(this->_callback.is("error"))
 				// Уведомляем потребителя об отказе рукопожатия TLS
@@ -368,7 +368,7 @@ void awh::client::Websocket::proxyOctets(const uint8_t * buffer, const size_t si
 	// Если задан контекст безопасности TLS — октеты туннеля расшифровываем
 	if((this->_id.ctl > 0) && !this->tunnelStreams())
 		// Расшифровываем октеты контекстом безопасности TLS к целевому хосту
-		tls::coder::decrypt(this->_id.ctl, buffer, size);
+		tls::coder::io::decrypt(this->_id.ctl, buffer, size);
 	// Иначе октеты туннеля принадлежат протоколу обмена
 	else
 		// Передаём октеты туннеля обработчику получения данных
@@ -410,7 +410,7 @@ size_t awh::client::Websocket::transportSend(const void * buffer, const size_t s
 		// Если обмен идёт через туннель прокси-клиента и задан контекст безопасности — шифруем октеты
 		if(this->proxied() && !this->tunnelStreams() && (this->_id.ctl > 0)){
 			// Шифруем октеты контекстом безопасности TLS к целевому хосту
-			if(!tls::coder::encrypt(this->_id.ctl, buffer, size))
+			if(!tls::coder::io::encrypt(this->_id.ctl, buffer, size))
 				// Выводим результат отказа шифрования
 				return result;
 			// Шифротекст уходит в туннель обработчиком события шифрования

@@ -125,17 +125,17 @@ class Executor {
 			// Устананавливаем опции события
 			if(server->setOptions(cid, event::options::NO_SIGILL | event::options::NO_SIGPIPE | event::options::REUSE_ADDR | event::options::NO_IO_BLOCK | event::options::CLOSE_ON_EXEC | event::options::TCP_NO_DELAY | event::options::AUTO_RECONNECT)){
 				// Записываем в лог сообщение об успешном завершении рукопожатия TLS и выводим выбранный ALPN протокол
-				cout << " !!!!!!!!!!!!!!!! HANDSHAKE COMPLETE !!!!!!!!!!!!!!!!!\n\n" << tls::coder::info(tid) << endl;
-				cout << " !!!!!!!!!!!!!!!! SELECTED ALPN PROTOCOL !!!!!!!!!!!!!!!!!\n\n" << (u_short) tls::coder::alpn(tid) << endl;
-				cout << " !!!!!!!!!!!!!!!! HOSTNAME !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n\n" << tls::coder::serverNameIndication(tid) << endl << endl;
+				cout << " !!!!!!!!!!!!!!!! HANDSHAKE COMPLETE !!!!!!!!!!!!!!!!!\n\n" << tls::coder::io::info(tid) << endl;
+				cout << " !!!!!!!!!!!!!!!! SELECTED ALPN PROTOCOL !!!!!!!!!!!!!!!!!\n\n" << (u_short) tls::coder::alpn::get(tid) << endl;
+				cout << " !!!!!!!!!!!!!!!! HOSTNAME !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n\n" << tls::coder::sni::get(tid) << endl << endl;
 				cout << " !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n\n";
 				cout << "A-NTS version: " << tls::coder::version() << endl << endl;
-				cout << "Cipher: " << tls::coder::cipherInfo(tid) << endl << endl;
-				cout << "Certificate: " << tls::coder::certificateInfo(tid) << endl << endl;
-				cout << "CRL Info: " << tls::coder::certificateRevocationListInfo(tid) << endl << endl;
-				cout << "Certificate Validation: " << (tls::coder::validateCertificate(tid) ? "Valid" : "Invalid") << endl << endl;
+				cout << "Cipher: " << tls::coder::ciphers::info(tid) << endl << endl;
+				cout << "Certificate: " << tls::coder::certificate::info(tid) << endl << endl;
+				cout << "CRL Info: " << tls::coder::certificate::revocationListInfo(tid) << endl << endl;
+				cout << "Certificate Validation: " << (tls::coder::certificate::validate(tid) ? "Valid" : "Invalid") << endl << endl;
 				// Записываем в лог сообщение об успешном завершении рукопожатия TLS и выводим выбранный ALPN протокол
-				log::print("TLS handshake complete: ID=%" PRIu64 ", ALPN protocol=%d", log::flag_t::INFO, tid, tls::coder::alpn(tid));
+				log::print("TLS handshake complete: ID=%" PRIu64 ", ALPN protocol=%d", log::flag_t::INFO, tid, tls::coder::alpn::get(tid));
 			}
 		}
 		/**
@@ -219,7 +219,7 @@ int32_t main(){
 	// Создаём объект отпечатка браузера
 	awh::fingerprint::Store fgp;
 	// Устанавливаем объект для работы с отпечатками TLS
-	tls::coder::fingerprint(&fgp);
+	tls::coder::browser::store(&fgp);
 	/*
 	// Создаём объект DNS-резолвера
 	unit::dns_t dns(event::family_t::IPV4);
@@ -229,7 +229,7 @@ int32_t main(){
 	dns.setServers(vector <string> {"77.88.8.8", "77.88.8.1"});
 	*/
 	// Регистрируем объект транспортного уровня безопасности
-	const tls::coder::id_t cts = tls::coder::context(event::node_t::SERVER, event::protocol_t::TCP);
+	const tls::coder::id_t cts = tls::coder::io::context(event::node_t::SERVER, event::protocol_t::TCP);
 	// Создаём объект сервера
 	server_t server(cts);
 	// Создаём событие сервера и сохраняем его идентификатор
@@ -241,14 +241,14 @@ int32_t main(){
 	// Записываем ошибку в лог установки опций события
 	else cout << " Failed to set event options!" << endl;
 	// Устанавливаем ALPN протоколы TLS
-	tls::coder::alpn(cts, {
+	tls::coder::alpn::set(cts, {
 		{0,"h3"},
 		{1,"http/1.1"}
 	});
 	// Устанавливаем файл центра сертификации TLS
-	tls::coder::ca(cts, "../sh/certificates", "ca.pem");
+	tls::coder::certificate::ca(cts, "../sh/certificates", "ca.pem");
 	// Устанавливаем список доступных шифров TLS
-	tls::coder::ciphers(cts, {
+	tls::coder::ciphers::set(cts, {
 		tls::cipher_t::TLS_AES_128_GCM_SHA256,
 		tls::cipher_t::TLS_AES_256_GCM_SHA384,
 		tls::cipher_t::TLS_CHACHA20_POLY1305_SHA256,
@@ -266,17 +266,17 @@ int32_t main(){
 		tls::cipher_t::AES256_SHA
 	});
 	// Устанавливаем компрессор для транспортного уровня TLS
-	tls::coder::compressors(cts, {
+	tls::coder::compressors::set(cts, {
 		compressor::method_t::ZLIB,
 		compressor::method_t::ZSTD,
 		compressor::method_t::BROTLI
 	});
 	// Включаем проверку имени хоста TLS
-	tls::coder::validateServerNameIndication(cts, false);
+	tls::coder::sni::validate(cts, false);
 	// Устанавливаем клиентский сертификат TLS
-	tls::coder::certificate(cts, "../sh/certificates/server/cert.pem");
+	tls::coder::certificate::set(cts, "../sh/certificates/server/cert.pem");
 	// Устанавливаем приватный ключ TLS
-	tls::coder::privateKey(cts, "../sh/certificates/server/key.pem");
+	tls::coder::certificate::privateKey(cts, "../sh/certificates/server/key.pem");
 	// Устанавливаем порт и хост сервера
 	// if(server.setPort(2222) && server.setHost("localhost")){
 	if(server.setPort(2222) && server.setHost("127.0.0.1")){

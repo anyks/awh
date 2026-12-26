@@ -558,7 +558,7 @@ namespace {
 				// Создаём фасад сырого TCP-клиента без транспортного шифрования
 				if(this->_security != nullptr){
 					// Создаём транспортный уровень TLS клиента
-					this->_ctl = tls::coder::transport(this->_security->client());
+					this->_ctl = tls::coder::io::transport(this->_security->client());
 					// Создаём клиента поверх TLS
 					this->_client = std::make_unique <awh::client_t> (this->_ctl);
 				// Создаём клиента без транспортного шифрования
@@ -691,7 +691,7 @@ namespace {
 				// Транспорт TLS уведомляет фасад о разрушении, поэтому фасад должен ещё существовать.
 				if(this->_ctl != 0)
 					// Уничтожаем транспортный уровень TLS при живом фасаде
-					tls::coder::destroy(this->_ctl);
+					tls::coder::io::destroy(this->_ctl);
 				// Разрушаем фасад сырого TCP-клиента
 				this->_client.reset(nullptr);
 				// Разрушаем фасад сервера HTTP-прокси в роли прокси
