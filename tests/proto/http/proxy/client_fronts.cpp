@@ -40,7 +40,7 @@
 /**
  * Подключаем внутренний заголовочный файл фронтов клиента HTTP-прокси
  */
-#include "../../../src/client/http/proxy/internal/front.hpp"
+#include "../../../../src/client/http/proxy/internal/front.hpp"
 
 /**
  * Используем пространство имён AWH

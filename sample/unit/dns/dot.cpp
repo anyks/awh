@@ -23,7 +23,9 @@
  * Стандартные заголовочные файлы
  */
 #include <string>
+#include <fstream>
 #include <cstdlib>
+#include <iterator>
 #include <iostream>
 
 /**
@@ -67,10 +69,16 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 	fmk::initialize();
 	// Создаём объект сбора параметров запуска приложения
 	args::args_t args;
+	// Описываем включение GREASE-значений в рукопожатие TLS
+	static_cast <void> (args.schema().add("grease", 0, args::schema_t::value_t::NONE, "add GREASE values (RFC 8701)"));
 	// Описываем файл доверенных центров сертификации
 	static_cast <void> (args.schema().add("ca", 'c', args::schema_t::value_t::REQUIRED, "trusted CA certificate file"));
+	// Описываем включение OCSP-сшивки в рукопожатие TLS
+	static_cast <void> (args.schema().add("ocsp", 0, args::schema_t::value_t::NONE, "request and verify OCSP stapling"));
 	// Описываем порт DoT-сервера
 	static_cast <void> (args.schema().add("port", 'p', args::schema_t::value_t::REQUIRED, "DoT server port (default 853)"));
+	// Описываем файл с сериализованным перечнем конфигураций ECH
+	static_cast <void> (args.schema().add("ech-file", 0, args::schema_t::value_t::REQUIRED, "file with serialized ECHConfigList"));
 	// Описываем доменное имя для запроса
 	static_cast <void> (args.schema().add("domain", 'd', args::schema_t::value_t::REQUIRED, "domain name to resolve (default ya.ru)"));
 	// Описываем число попыток повторной отправки
@@ -83,6 +91,8 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 	static_cast <void> (args.schema().add("server-name", 'n', args::schema_t::value_t::REQUIRED, "TLS server name (default common.dot.dns.yandex.net)"));
 	// Описываем тип запрашиваемой записи
 	static_cast <void> (args.schema().add("record", 'r', args::schema_t::value_t::REQUIRED, "record type: A, AAAA, CNAME, MX, TXT, NS, SOA, PTR, ANY (default A)"));
+	// Описываем сжатие цепочки сертификатов TLS
+	static_cast <void> (args.schema().add("compress", 0, args::schema_t::value_t::OPTIONAL, "certificate compression methods: zlib, brotli, zstd (no value: all)"));
 	// Разбираем аргументы запуска
 	if(!args.parse(argc, const_cast <const char **> (argv))){
 		/**
@@ -193,6 +203,77 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 		// Возвращаем признак отказа
 		return EXIT_FAILURE;
 	}
+	// Список алгоритмов сжатия цепочки сертификатов
+	vector <compressor::method_t> compressors;
+	// Если задано сжатие цепочки сертификатов
+	if(args.has("compress")){
+		// Текст параметра сжатия цепочки сертификатов
+		string text = args.get <string> ("compress");
+		// Если значение не задано — включаем все поддерживаемые алгоритмы
+		if(text.empty() || (text == "true"))
+			// Устанавливаем все поддерживаемые алгоритмы
+			compressors = {compressor::method_t::ZLIB, compressor::method_t::BROTLI, compressor::method_t::ZSTD};
+		// Иначе разбираем перечень алгоритмов
+		else {
+			// Перечень имён алгоритмов сжатия
+			vector <string> names;
+			// Разделяем список алгоритмов по запятой
+			fmk::split(text, ",", names);
+			/**
+			 * Перебираем имена алгоритмов сжатия
+			 */
+			for(auto & name : names){
+				// Приводим имя алгоритма к нижнему регистру
+				fmk::transform(name, fmk::transform_t::LOWER_CASE);
+				// Убираем пробелы по краям имени алгоритма
+				fmk::transform(name, fmk::transform_t::TRIM);
+				// Если алгоритм сжатия Zlib
+				if(name == "zlib")
+					// Добавляем алгоритм сжатия Zlib
+					compressors.push_back(compressor::method_t::ZLIB);
+				// Если алгоритм сжатия Brotli
+				else if(name == "brotli")
+					// Добавляем алгоритм сжатия Brotli
+					compressors.push_back(compressor::method_t::BROTLI);
+				// Если алгоритм сжатия Zstandard
+				else if(name == "zstd")
+					// Добавляем алгоритм сжатия Zstandard
+					compressors.push_back(compressor::method_t::ZSTD);
+				// Если алгоритм сжатия неизвестен
+				else {
+					// Выводим сообщение об ошибке
+					cout << "invalid compression method: " << name << endl;
+					// Возвращаем признак отказа
+					return EXIT_FAILURE;
+				}
+			}
+		}
+	}
+	// Перечень конфигураций ECH
+	vector <uint8_t> ech;
+	// Если задан файл конфигураций ECH
+	if(args.has("ech-file")){
+		// Путь к файлу конфигураций ECH
+		const string filename = args.get <string> ("ech-file");
+		// Поток чтения файла конфигураций ECH
+		ifstream file(filename, ios::binary);
+		// Если файл не открыт
+		if(!file){
+			// Выводим сообщение об ошибке
+			cout << "failed to open ECH file: " << filename << endl;
+			// Возвращаем признак отказа
+			return EXIT_FAILURE;
+		}
+		// Читаем содержимое файла конфигураций ECH
+		ech.assign(istreambuf_iterator <char> (file), istreambuf_iterator <char> ());
+		// Если файл конфигураций ECH пуст
+		if(ech.empty()){
+			// Выводим сообщение об ошибке
+			cout << "empty ECH file: " << filename << endl;
+			// Возвращаем признак отказа
+			return EXIT_FAILURE;
+		}
+	}
 	// Объект работы с сетевыми адресами
 	net_addr_t addr;
 	// Разбираем адрес DoT-сервера
@@ -220,6 +301,22 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 	if(!cafile.empty())
 		// Устанавливаем файл доверенных центров
 		dns.setCAFile(cafile);
+	// Если включены GREASE-значения
+	if(args.has("grease"))
+		// Включаем GREASE-значения
+		dns.setGrease(true);
+	// Если заданы алгоритмы сжатия цепочки сертификатов
+	if(!compressors.empty())
+		// Устанавливаем алгоритмы сжатия цепочки сертификатов
+		dns.setCertificateCompression(compressors);
+	// Если включена OCSP-сшивка
+	if(args.has("ocsp"))
+		// Включаем OCSP-сшивку
+		dns.setOCSPStapling(true);
+	// Если задан перечень конфигураций ECH
+	if(!ech.empty())
+		// Устанавливаем перечень конфигураций ECH
+		dns.setECH(ech);
 	// Оставляем одно соединение в пуле резолверов
 	dns.init(family, 1);
 	// Включаем протокол DoT

@@ -29,7 +29,9 @@
 /**
  * Стандартные модули
  */
+#include <fstream>
 #include <iostream>
+#include <iterator>
 
 /**
  * Подключаем общий раннер клиентских запросов WEB
@@ -372,24 +374,32 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 	addOption(parser, "custom-codec", 0, args::Schema::value_t::NONE, "enable custom x-rev content coding");
 	// Имя сервера DNS для TLS
 	addOption(parser, "dns-server-name", 0, args::Schema::value_t::REQUIRED, "TLS server name for DoT DNS");
+	// GREASE-значения в рукопожатии DNS TLS
+	addOption(parser, "dns-grease", 0, args::Schema::value_t::NONE, "add GREASE values to DNS TLS handshake");
+	// OCSP-сшивка DNS TLS
+	addOption(parser, "dns-ocsp", 0, args::Schema::value_t::NONE, "request and verify DNS TLS OCSP stapling");
 	// Файл доверенных центров DNS TLS
 	addOption(parser, "dns-ca", 0, args::Schema::value_t::REQUIRED, "trusted CA certificate file for DoT DNS");
 	// Протокол DNS-резолвера
 	addOption(parser, "dns-protocol", 0, args::Schema::value_t::REQUIRED, "DNS resolver protocol: udp or dot");
-	// Порт DNS-сервера
-	addOption(parser, "dns-port", 0, args::Schema::value_t::REQUIRED, "DNS server port (default 53 udp, 853 dot)");
 	// Метка подписи HMAC
 	addOption(parser, "hmac-label", 0, args::Schema::value_t::REQUIRED, "HMAC signature label (default sig1)");
-	// Строка User-Agent
-	addOption(parser, "user-agent", 'A', args::Schema::value_t::REQUIRED, "User-Agent header (default generated; empty disables)");
+	// Файл конфигураций ECH для DNS TLS
+	addOption(parser, "dns-ech-file", 0, args::Schema::value_t::REQUIRED, "file with ECHConfigList for DNS TLS");
 	// Сжатие ответа всеми кодеками
 	addOption(parser, "compressed", 0, args::Schema::value_t::NONE, "accept and decode gzip, deflate, br, zstd");
 	// Сторожевой таймаут
 	addOption(parser, "max-time", 0, args::Schema::value_t::REQUIRED, "watchdog timeout in seconds (default 15)");
+	// Порт DNS-сервера
+	addOption(parser, "dns-port", 0, args::Schema::value_t::REQUIRED, "DNS server port (default 53 udp, 853 dot)");
 	// Подмена адреса подключения
 	addOption(parser, "resolve", 0, args::Schema::value_t::REQUIRED, "connect HOST to ADDR keeping Host/SNI (HOST:ADDR)");
 	// Алгоритм хэширования авторизации
 	addOption(parser, "auth-hash", 0, args::Schema::value_t::REQUIRED, "auth hash: MD5, SHA1, SHA224, SHA256, SHA384, SHA512");
+	// Строка User-Agent
+	addOption(parser, "user-agent", 'A', args::Schema::value_t::REQUIRED, "User-Agent header (default generated; empty disables)");
+	// Сжатие цепочки сертификатов DNS TLS
+	addOption(parser, "dns-compress", 0, args::Schema::value_t::OPTIONAL, "DNS TLS certificate compression: zlib, brotli, zstd (no value: all)");
 	// Разбираем набор аргументов запуска через модуль args
 	if(!parser.parse(argc, const_cast <const char **> (argv))){
 		/**
@@ -736,6 +746,77 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 	if(parseError.empty() && parser.has("dns-ca"))
 		// Устанавливаем файл доверенных центров DNS TLS
 		options.dnsCA = parser.get <string> ("dns-ca");
+	// GREASE-значения в рукопожатии DNS TLS
+	if(parseError.empty())
+		// Включаем GREASE-значения по флагу
+		options.dnsGrease = parser.has("dns-grease");
+	// Сжатие цепочки сертификатов DNS TLS
+	if(parseError.empty() && parser.has("dns-compress")){
+		// Текст параметра сжатия цепочки сертификатов
+		string text = parser.get <string> ("dns-compress");
+		// Если значение не задано — включаем все поддерживаемые алгоритмы
+		if(text.empty() || (text == "true"))
+			// Устанавливаем все поддерживаемые алгоритмы
+			options.dnsCompressors = {compressor::method_t::ZLIB, compressor::method_t::BROTLI, compressor::method_t::ZSTD};
+		// Иначе разбираем перечень алгоритмов
+		else {
+			// Перечень имён алгоритмов сжатия
+			vector <string> names;
+			// Разделяем список алгоритмов по запятой
+			fmk::split(text, ",", names);
+			/**
+			 * Перебираем имена алгоритмов сжатия
+			 */
+			for(auto & name : names){
+				// Приводим имя алгоритма к нижнему регистру
+				fmk::transform(name, fmk::transform_t::LOWER_CASE);
+				// Убираем пробелы по краям имени алгоритма
+				fmk::transform(name, fmk::transform_t::TRIM);
+				// Если алгоритм сжатия Zlib
+				if(name == "zlib")
+					// Добавляем алгоритм сжатия Zlib
+					options.dnsCompressors.push_back(compressor::method_t::ZLIB);
+				// Если алгоритм сжатия Brotli
+				else if(name == "brotli")
+					// Добавляем алгоритм сжатия Brotli
+					options.dnsCompressors.push_back(compressor::method_t::BROTLI);
+				// Если алгоритм сжатия Zstandard
+				else if(name == "zstd")
+					// Добавляем алгоритм сжатия Zstandard
+					options.dnsCompressors.push_back(compressor::method_t::ZSTD);
+				// Если алгоритм сжатия неизвестен
+				else parseError = ("invalid DNS compression method: " + name);
+			}
+			// Если алгоритмы сжатия не заданы
+			if(parseError.empty() && options.dnsCompressors.empty())
+				// Записываем ошибку пустого списка алгоритмов сжатия
+				parseError = "empty DNS compression methods";
+		}
+	}
+	// OCSP-сшивка DNS TLS
+	if(parseError.empty())
+		// Включаем OCSP-сшивку по флагу
+		options.dnsOCSP = parser.has("dns-ocsp");
+	// Файл конфигураций ECH для DNS TLS
+	if(parseError.empty() && parser.has("dns-ech-file")){
+		// Путь к файлу конфигураций ECH
+		const string filename = parser.get <string> ("dns-ech-file");
+		// Поток чтения файла конфигураций ECH
+		ifstream file(filename, ios::binary);
+		// Если файл не открыт
+		if(!file)
+			// Записываем ошибку открытия файла конфигураций ECH
+			parseError = ("failed to open DNS ECH file: " + filename);
+		// Иначе читаем файл конфигураций ECH
+		else {
+			// Читаем содержимое файла конфигураций ECH
+			options.dnsECH.assign(istreambuf_iterator <char> (file), istreambuf_iterator <char> ());
+			// Если файл конфигураций ECH пуст
+			if(options.dnsECH.empty())
+				// Записываем ошибку пустого файла конфигураций ECH
+				parseError = ("empty DNS ECH file: " + filename);
+		}
+	}
 	// Строка User-Agent
 	if(parseError.empty() && parser.has("user-agent")){
 		// Отмечаем явное задание строки User-Agent

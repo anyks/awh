@@ -129,6 +129,8 @@ bool awh::unit::DNS::Secure::createTLS(slot_t & slot) noexcept {
 	 * Выполняем перехват ошибок
 	 */
 	try {
+		// Сбрасываем причину отказа конфигурации TLS
+		slot.error.clear();
 		// Создаём шаблон контекста безопасности клиента TCP
 		const tls::coder::id_t cts = tls::coder::context(event::node_t::CLIENT, event::protocol_t::TCP);
 		// Если шаблон контекста безопасности не создан
@@ -139,6 +141,10 @@ bool awh::unit::DNS::Secure::createTLS(slot_t & slot) noexcept {
 		if(!this->_dns->_resolver.serverName.empty())
 			// Устанавливаем имя сервера для SNI и проверки сертификата
 			tls::coder::serverNameIndication(cts, this->_dns->_resolver.serverName);
+		// Если выбран протокол DoH — объявляем прикладной протокол HTTP/2
+		if(this->_dns->_resolver.protocol == DNS::protocol_t::DOH)
+			// Устанавливаем прикладной протокол HTTP/2
+			tls::coder::alpn(cts, {tls::coder::alpn_t{0, "h2"}});
 		// Путь к файлу доверенных центров сертификации
 		string capath = this->_dns->_resolver.cafile;
 		// Если файл доверенных центров не задан — ищем системный
@@ -149,6 +155,27 @@ bool awh::unit::DNS::Secure::createTLS(slot_t & slot) noexcept {
 		if(!capath.empty())
 			// Устанавливаем доверенные центры сертификации
 			tls::coder::ca(cts, capath);
+		// Если включены GREASE-значения
+		if(this->_dns->_resolver.grease)
+			// Включаем GREASE-значения в рукопожатие TLS
+			tls::coder::grease(cts, event::mode_t::ENABLED);
+		// Если заданы алгоритмы сжатия цепочки сертификатов
+		if(!this->_dns->_resolver.compressors.empty())
+			// Устанавливаем алгоритмы сжатия цепочки сертификатов
+			tls::coder::compressors(cts, this->_dns->_resolver.compressors);
+		// Если включена OCSP-сшивка
+		if(this->_dns->_resolver.ocsp)
+			// Включаем запрос и проверку OCSP-сшивки
+			tls::coder::onlineCertificateStatusProtocol(cts);
+		// Если задан перечень конфигураций ECH
+		if(!this->_dns->_resolver.ech.empty() && !tls::coder::setKeysECH(cts, this->_dns->_resolver.ech)){
+			// Удаляем шаблон контекста безопасности
+			tls::coder::destroy(cts);
+			// Запоминаем причину отказа конфигурации ECH
+			slot.error.assign("Invalid ECH configuration");
+			// Возвращаем отказ
+			return false;
+		}
 		// Создаём транспортный контекст безопасности TLS
 		const tls::coder::id_t ctl = tls::coder::transport(cts);
 		// Если транспортный контекст не создан
@@ -982,6 +1009,15 @@ bool awh::unit::DNS::Secure::open(const event::family_t family, const uint16_t c
 			engine::timer::timeout(eid, event::action_t::CONNECT, this->_dns->_resolver.delay);
 			// Создаём контексты безопасности TLS
 			if(!this->createTLS(slot)){
+				// Если причина отказа — негодная конфигурация TLS, оставляем событие для отказа запросу
+				if(!slot.error.empty()){
+					// Возвращаем событие в очередь свободных резолверов
+					this->_dns->_resolver.queue.push(eid);
+					// Отмечаем создание слота с ошибкой конфигурации
+					result = true;
+					// Переходим к следующему событию
+					continue;
+				}
 				// Удаляем состояние соединения
 				this->_slots.erase(eid);
 				// Снимаем отклики и удаляем событие
@@ -1056,6 +1092,28 @@ bool awh::unit::DNS::Secure::send(const event::id_t eid, const uint8_t * data, c
 			return false;
 		// Ссылка на состояние соединения
 		slot_t & slot = slotIt->second;
+		// Если соединение помечено ошибкой конфигурации TLS
+		if(!slot.error.empty()){
+			// Если отказ ещё не запланирован
+			if(!slot.scheduled){
+				// Отмечаем запланированный отказ
+				slot.scheduled = true;
+				// Планируем отказ запроса на следующий оборот цикла событий
+				unit::post([this, eid]() noexcept {
+					// Ищем состояние соединения события
+					auto slotIt = this->_slots.find(eid);
+					// Если состояние соединения найдено
+					if(slotIt != this->_slots.end()){
+						// Снимаем признак запланированного отказа
+						slotIt->second.scheduled = false;
+						// Завершаем привязанный DNS-запрос отказом
+						this->fail(eid, event::error_t::CONNECTION_FAIL, slotIt->second.error);
+					}
+				});
+			}
+			// Возвращаем успешную постановку запроса в обработку
+			return true;
+		}
 		// Формируем кадр DoT: двухоктетная длина big-endian и DNS-пакет
 		vector <uint8_t> frame(size + 2);
 		// Записываем старший октет длины кадра

@@ -51,11 +51,11 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include "../../../include/client/client.hpp"
-#include "../../../include/server/http/proxy.hpp"
-#include "../../../include/server/server.hpp"
-#include "../../../include/proto/http/parser/http2/h2.hpp"
-#include "../../../include/proto/http/parser/http2/http.hpp"
+#include "../../../../include/client/client.hpp"
+#include "../../../../include/server/http/proxy.hpp"
+#include "../../../../include/server/server.hpp"
+#include "../../../../include/proto/http/parser/http2/h2.hpp"
+#include "../../../../include/proto/http/parser/http2/http.hpp"
 
 /**
  * Используем пространство имён AWH

@@ -46,10 +46,10 @@
 /**
  * Подключаем заголовочные файлы фасадов и парсера HTTP/3
  */
-#include "../../../include/client/client.hpp"
-#include "../../../include/server/server.hpp"
-#include "../../../include/server/http/proxy.hpp"
-#include "../../../include/proto/http/parser/http3/http.hpp"
+#include "../../../../include/client/client.hpp"
+#include "../../../../include/server/server.hpp"
+#include "../../../../include/server/http/proxy.hpp"
+#include "../../../../include/proto/http/parser/http3/http.hpp"
 #include "../../../../include/sys/log.hpp"
 
 /**

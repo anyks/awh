@@ -34,8 +34,10 @@
 #include <vector>
 #include <future>
 #include <thread>
+#include <fstream>
 #include <cstdlib>
 #include <cstdint>
+#include <iterator>
 #include <iostream>
 
 /**
@@ -44,8 +46,8 @@
 #include "../../../include/sys/fmk.hpp"
 #include "../../../include/sys/log.hpp"
 #include "../../../include/net/addr.hpp"
-#include "../../../include/unit/dns/dns.hpp"
 #include "../../../include/args/args.hpp"
+#include "../../../include/unit/dns/dns.hpp"
 #include "../../../include/unit/notifier.hpp"
 #include "../../../include/client/websocket.hpp"
 #include "../../../include/num/lexical/lexical.hpp"
@@ -71,6 +73,10 @@ using namespace std::placeholders;
  *
  */
 typedef struct DnsOptions {
+	// Признак включения OCSP-сшивки
+	bool ocsp;
+	// Признак включения GREASE-значений
+	bool grease;
 	// Порт DNS-сервера
 	uint16_t port;
 	// Семейство IP-адресов DNS-сервера
@@ -81,13 +87,18 @@ typedef struct DnsOptions {
 	string cafile;
 	// Имя сервера DNS для TLS
 	string serverName;
+	// Перечень конфигураций ECH
+	vector <uint8_t> ech;
 	// Список адресов DNS-серверов
 	vector <string> servers;
+	// Алгоритмы сжатия цепочки сертификатов TLS
+	vector <compressor::method_t> compressors;
 	/**
 	 * @brief Конструктор
 	 *
 	 */
 	explicit DnsOptions() noexcept :
+	 grease(false), ocsp(false),
 	 port(0), family(event::family_t::IPV4),
 	 protocol(unit::dns_t::protocol_t::UDP),
 	 cafile{""}, serverName{""},
@@ -285,6 +296,22 @@ typedef class Demo {
 					if(!dnsOptions.cafile.empty())
 						// Устанавливаем файл доверенных центров
 						this->_dns->setCAFile(dnsOptions.cafile);
+					// Если включены GREASE-значения
+					if(dnsOptions.grease)
+						// Включаем GREASE-значения
+						this->_dns->setGrease(true);
+					// Если заданы алгоритмы сжатия цепочки сертификатов
+					if(!dnsOptions.compressors.empty())
+						// Устанавливаем алгоритмы сжатия цепочки сертификатов
+						this->_dns->setCertificateCompression(dnsOptions.compressors);
+					// Если включена OCSP-сшивка
+					if(dnsOptions.ocsp)
+						// Включаем OCSP-сшивку
+						this->_dns->setOCSPStapling(true);
+					// Если задан перечень конфигураций ECH
+					if(!dnsOptions.ech.empty())
+						// Устанавливаем перечень конфигураций ECH
+						this->_dns->setECH(dnsOptions.ech);
 					// Оставляем одно соединение в пуле резолверов
 					this->_dns->init(dnsOptions.family, 1);
 					// Включаем выбранный протокол DNS
@@ -404,8 +431,14 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 	args::args_t args;
 	// Описываем имя сервера DNS для TLS
 	static_cast <void> (args.schema().add("dns-server-name", 0, args::Schema::value_t::OPTIONAL, "TLS server name for DoT DNS"));
+	// Описываем включение GREASE-значений в рукопожатие DNS TLS
+	static_cast <void> (args.schema().add("dns-grease", 0, args::Schema::value_t::NONE, "add GREASE values to DNS TLS handshake"));
+	// Описываем включение OCSP-сшивки в рукопожатие DNS TLS
+	static_cast <void> (args.schema().add("dns-ocsp", 0, args::Schema::value_t::NONE, "request and verify DNS TLS OCSP stapling"));
 	// Описываем файл доверенных центров DNS TLS
 	static_cast <void> (args.schema().add("dns-ca", 0, args::Schema::value_t::OPTIONAL, "trusted CA certificate file for DoT DNS"));
+	// Описываем файл конфигураций ECH для DNS TLS
+	static_cast <void> (args.schema().add("dns-ech-file", 0, args::Schema::value_t::REQUIRED, "file with ECHConfigList for DNS TLS"));
 	// Описываем порт DNS-сервера
 	static_cast <void> (args.schema().add("dns-port", 0, args::Schema::value_t::OPTIONAL, "DNS server port (default 53 udp, 853 dot)"));
 	// Описываем протокол DNS-резолвера
@@ -414,10 +447,12 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 	static_cast <void> (args.schema().add("limit", 'l', args::Schema::value_t::OPTIONAL, "message limit before completion (default 5, 0 - no limit)"));
 	// Описываем список DNS-серверов через запятую
 	static_cast <void> (args.schema().add("dns", 0, args::Schema::value_t::OPTIONAL, "DNS servers separated by commas (default 77.88.8.8,77.88.8.1)"));
-	// Описываем параметр сторожевого таймаута в миллисекундах
-	static_cast <void> (args.schema().add("timeout", 't', args::Schema::value_t::OPTIONAL, "watchdog timeout in milliseconds (default 30000 without --limit, 0 - no watchdog)"));
+	// Описываем сжатие цепочки сертификатов DNS TLS
+	static_cast <void> (args.schema().add("dns-compress", 0, args::Schema::value_t::OPTIONAL, "DNS TLS certificate compression: zlib, brotli, zstd (no value: all)"));
 	// Описываем параметр потоков подписки через запятую
 	static_cast <void> (args.schema().add("symbols", 's', args::Schema::value_t::OPTIONAL, "Binance threads separated by commas (default btcusdt@aggTrade,ethusdt@aggTrade)"));
+	// Описываем параметр сторожевого таймаута в миллисекундах
+	static_cast <void> (args.schema().add("timeout", 't', args::Schema::value_t::OPTIONAL, "watchdog timeout in milliseconds (default 30000 without --limit, 0 - no watchdog)"));
 	// Разбираем набор аргументов запуска
 	if(!args.parse(argc, const_cast <const char **> (argv))){
 		/**
@@ -564,6 +599,81 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 	if(args.has("dns-ca"))
 		// Устанавливаем файл доверенных центров DNS TLS
 		dnsOptions.cafile = args.get <string> ("dns-ca");
+	// Если включены GREASE-значения
+	if(args.has("dns-grease"))
+		// Включаем GREASE-значения
+		dnsOptions.grease = true;
+	// Если задано сжатие цепочки сертификатов DNS TLS
+	if(args.has("dns-compress")){
+		// Текст параметра сжатия цепочки сертификатов
+		string text = args.get <string> ("dns-compress");
+		// Если значение не задано — включаем все поддерживаемые алгоритмы
+		if(text.empty() || (text == "true"))
+			// Устанавливаем все поддерживаемые алгоритмы
+			dnsOptions.compressors = {compressor::method_t::ZLIB, compressor::method_t::BROTLI, compressor::method_t::ZSTD};
+		// Иначе разбираем перечень алгоритмов
+		else {
+			// Перечень имён алгоритмов сжатия
+			vector <string> names;
+			// Разделяем список алгоритмов по запятой
+			fmk::split(text, ",", names);
+			/**
+			 * Перебираем имена алгоритмов сжатия
+			 */
+			for(auto & name : names){
+				// Приводим имя алгоритма к нижнему регистру
+				fmk::transform(name, fmk::transform_t::LOWER_CASE);
+				// Убираем пробелы по краям имени алгоритма
+				fmk::transform(name, fmk::transform_t::TRIM);
+				// Если алгоритм сжатия Zlib
+				if(name == "zlib")
+					// Добавляем алгоритм сжатия Zlib
+					dnsOptions.compressors.push_back(compressor::method_t::ZLIB);
+				// Если алгоритм сжатия Brotli
+				else if(name == "brotli")
+					// Добавляем алгоритм сжатия Brotli
+					dnsOptions.compressors.push_back(compressor::method_t::BROTLI);
+				// Если алгоритм сжатия Zstandard
+				else if(name == "zstd")
+					// Добавляем алгоритм сжатия Zstandard
+					dnsOptions.compressors.push_back(compressor::method_t::ZSTD);
+				// Если алгоритм сжатия неизвестен
+				else {
+					// Выводим сообщение об ошибке
+					cout << "invalid DNS compression method: " << name << endl;
+					// Выходим из приложения с кодом отказа
+					return EXIT_FAILURE;
+				}
+			}
+		}
+	}
+	// Если включена OCSP-сшивка
+	if(args.has("dns-ocsp"))
+		// Включаем OCSP-сшивку
+		dnsOptions.ocsp = true;
+	// Если задан файл конфигураций ECH
+	if(args.has("dns-ech-file")){
+		// Путь к файлу конфигураций ECH
+		const string filename = args.get <string> ("dns-ech-file");
+		// Поток чтения файла конфигураций ECH
+		ifstream file(filename, ios::binary);
+		// Если файл не открыт
+		if(!file){
+			// Выводим сообщение об ошибке
+			cout << "failed to open DNS ECH file: " << filename << endl;
+			// Выходим из приложения с кодом отказа
+			return EXIT_FAILURE;
+		}
+		// Читаем содержимое файла конфигураций ECH
+		dnsOptions.ech.assign(istreambuf_iterator <char> (file), istreambuf_iterator <char> ());
+		// Если файл конфигураций ECH пуст
+		if(dnsOptions.ech.empty()){
+			// Выводим сообщение об ошибке
+			cout << "empty DNS ECH file: " << filename << endl;
+			// Выходим из приложения с кодом отказа
+			return EXIT_FAILURE;
+		}
+	}
 	// Запускаем демонстрацию публичного потока Binance
 	return (demo_t().execute(streams, limit, timeout, dnsOptions) ? EXIT_SUCCESS : EXIT_FAILURE);
 }

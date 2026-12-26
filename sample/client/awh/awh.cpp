@@ -24,7 +24,9 @@
 #include <string>
 #include <memory>
 #include <vector>
+#include <fstream>
 #include <cstdlib>
+#include <iterator>
 #include <iostream>
 
 /**
@@ -35,9 +37,9 @@
 #include "../../../include/sys/log.hpp"
 #include "../../../include/net/uri.hpp"
 #include "../../../include/net/addr.hpp"
-#include "../../../include/unit/dns/dns.hpp"
 #include "../../../include/args/args.hpp"
 #include "../../../include/client/awh.hpp"
+#include "../../../include/unit/dns/dns.hpp"
 #include "../../../include/num/lexical/lexical.hpp"
 #include "../../../include/cryptography/tls/coder.hpp"
 
@@ -86,16 +88,24 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 	static_cast <void> (args.schema().add("message", 'd', args::schema_t::value_t::OPTIONAL, "Websocket message (default hello)"));
 	// Описываем отключение проверки сертификата TLS
 	static_cast <void> (args.schema().add("insecure", 'k', args::schema_t::value_t::NONE, "disable TLS certificate verification"));
+	// Описываем включение GREASE-значений в рукопожатие DNS TLS
+	static_cast <void> (args.schema().add("dns-grease", 0, args::schema_t::value_t::NONE, "add GREASE values to DNS TLS handshake"));
+	// Описываем включение OCSP-сшивки в рукопожатие DNS TLS
+	static_cast <void> (args.schema().add("dns-ocsp", 0, args::schema_t::value_t::NONE, "request and verify DNS TLS OCSP stapling"));
 	// Описываем файл доверенных центров сертификации DNS TLS
 	static_cast <void> (args.schema().add("dns-ca", 0, args::schema_t::value_t::OPTIONAL, "trusted CA certificate file for DNS TLS"));
 	// Описываем имя сервера DNS для TLS
 	static_cast <void> (args.schema().add("dns-server-name", 0, args::schema_t::value_t::OPTIONAL, "TLS server name for DoT/DoH DNS"));
+	// Описываем файл конфигураций ECH для DNS TLS
+	static_cast <void> (args.schema().add("dns-ech-file", 0, args::schema_t::value_t::REQUIRED, "file with ECHConfigList for DNS TLS"));
 	// Описываем порт DNS-сервера
 	static_cast <void> (args.schema().add("dns-port", 0, args::schema_t::value_t::OPTIONAL, "DNS server port (default 53 udp, 853 dot)"));
 	// Описываем режим прикладного протокола
 	static_cast <void> (args.schema().add("mode", 'm', args::schema_t::value_t::OPTIONAL, "protocol mode: auto, http or websocket (default auto)"));
 	// Описываем протокол DNS-резолвера
 	static_cast <void> (args.schema().add("dns-protocol", 0, args::schema_t::value_t::OPTIONAL, "DNS resolver protocol: udp or dot (default udp)"));
+	// Описываем сжатие цепочки сертификатов DNS TLS
+	static_cast <void> (args.schema().add("dns-compress", 0, args::schema_t::value_t::OPTIONAL, "DNS TLS certificate compression: zlib, brotli, zstd (no value: all)"));
 	// Разбираем аргументы запуска
 	if(!args.parse(argc, const_cast <const char **> (argv))){
 		/**
@@ -199,6 +209,77 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 			return EXIT_FAILURE;
 		}
 	}
+	// Список алгоритмов сжатия цепочки сертификатов DNS TLS
+	vector <compressor::method_t> dnsCompressors;
+	// Если задано сжатие цепочки сертификатов DNS TLS
+	if(args.has("dns-compress")){
+		// Текст параметра сжатия цепочки сертификатов
+		string text = args.get <string> ("dns-compress");
+		// Если значение не задано — включаем все поддерживаемые алгоритмы
+		if(text.empty() || (text == "true"))
+			// Устанавливаем все поддерживаемые алгоритмы
+			dnsCompressors = {compressor::method_t::ZLIB, compressor::method_t::BROTLI, compressor::method_t::ZSTD};
+		// Иначе разбираем перечень алгоритмов
+		else {
+			// Перечень имён алгоритмов сжатия
+			vector <string> names;
+			// Разделяем список алгоритмов по запятой
+			fmk::split(text, ",", names);
+			/**
+			 * Перебираем имена алгоритмов сжатия
+			 */
+			for(auto & name : names){
+				// Приводим имя алгоритма к нижнему регистру
+				fmk::transform(name, fmk::transform_t::LOWER_CASE);
+				// Убираем пробелы по краям имени алгоритма
+				fmk::transform(name, fmk::transform_t::TRIM);
+				// Если алгоритм сжатия Zlib
+				if(name == "zlib")
+					// Добавляем алгоритм сжатия Zlib
+					dnsCompressors.push_back(compressor::method_t::ZLIB);
+				// Если алгоритм сжатия Brotli
+				else if(name == "brotli")
+					// Добавляем алгоритм сжатия Brotli
+					dnsCompressors.push_back(compressor::method_t::BROTLI);
+				// Если алгоритм сжатия Zstandard
+				else if(name == "zstd")
+					// Добавляем алгоритм сжатия Zstandard
+					dnsCompressors.push_back(compressor::method_t::ZSTD);
+				// Если алгоритм сжатия неизвестен
+				else {
+					// Выводим сообщение об ошибке
+					cout << "invalid DNS compression method: " << name << endl;
+					// Возвращаем признак отказа
+					return EXIT_FAILURE;
+				}
+			}
+		}
+	}
+	// Перечень конфигураций ECH для DNS TLS
+	vector <uint8_t> dnsECH;
+	// Если задан файл конфигураций ECH
+	if(args.has("dns-ech-file")){
+		// Путь к файлу конфигураций ECH
+		const string filename = args.get <string> ("dns-ech-file");
+		// Поток чтения файла конфигураций ECH
+		ifstream file(filename, ios::binary);
+		// Если файл не открыт
+		if(!file){
+			// Выводим сообщение об ошибке
+			cout << "failed to open DNS ECH file: " << filename << endl;
+			// Возвращаем признак отказа
+			return EXIT_FAILURE;
+		}
+		// Читаем содержимое файла конфигураций ECH
+		dnsECH.assign(istreambuf_iterator <char> (file), istreambuf_iterator <char> ());
+		// Если файл конфигураций ECH пуст
+		if(dnsECH.empty()){
+			// Выводим сообщение об ошибке
+			cout << "empty DNS ECH file: " << filename << endl;
+			// Возвращаем признак отказа
+			return EXIT_FAILURE;
+		}
+	}
 	// Создаём резолвер доменных имён
 	unit::dns_t dns(dnsFamily);
 	// Если протокол DNS-резолвера или порт заданы явно
@@ -217,6 +298,22 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 	if(args.has("dns-ca"))
 		// Устанавливаем файл доверенных центров
 		dns.setCAFile(args.get <string> ("dns-ca"));
+	// Если включены GREASE-значения
+	if(args.has("dns-grease"))
+		// Включаем GREASE-значения
+		dns.setGrease(true);
+	// Если заданы алгоритмы сжатия цепочки сертификатов
+	if(!dnsCompressors.empty())
+		// Устанавливаем алгоритмы сжатия цепочки сертификатов
+		dns.setCertificateCompression(dnsCompressors);
+	// Если включена OCSP-сшивка
+	if(args.has("dns-ocsp"))
+		// Включаем OCSP-сшивку
+		dns.setOCSPStapling(true);
+	// Если задан перечень конфигураций ECH
+	if(!dnsECH.empty())
+		// Устанавливаем перечень конфигураций ECH
+		dns.setECH(dnsECH);
 	// Если выбран шифрованный транспорт DNS
 	if(dnsProtocol != unit::dns_t::protocol_t::UDP){
 		// Оставляем одно соединение в пуле резолверов

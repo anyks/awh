@@ -104,8 +104,12 @@ namespace webclient {
 	typedef struct Options {
 		// Признак следования перенаправлениям
 		bool follow;
+		// Признак включения OCSP-сшивки DNS TLS
+		bool dnsOCSP;
 		// Признак отказа от проверки сертификата
 		bool insecure;
+		// Признак включения GREASE-значений в рукопожатие DNS TLS
+		bool dnsGrease;
 		// Признак регистрации произвольного кодека x-rev
 		bool customCodec;
 		// Признак сжатия тела запроса GZip
@@ -170,12 +174,16 @@ namespace webclient {
 		string resolveAddr;
 		// Имя сервера DNS для TLS
 		string dnsServerName;
+		// Перечень конфигураций ECH для DNS TLS
+		vector <uint8_t> dnsECH;
 		// Список встроенных кодеков сжатия ответа
 		vector <string> compressors;
 		// Заголовки запроса
 		vector <pair <string, string>> headers;
 		// Трейлеры запроса
 		vector <pair <string, string>> trailers;
+		// Алгоритмы сжатия цепочки сертификатов DNS TLS
+		vector <compressor::method_t> dnsCompressors;
 		// Функция планирования задачи в потоке внешнего цикла событий
 		function <void (function <void ()>)> post;
 		/**
@@ -183,8 +191,9 @@ namespace webclient {
 		 *
 		 */
 		explicit Options() noexcept :
-		 follow(false), insecure(false), customCodec(false),
-		 requestGzip(false), userAgentSet(false), externalLoop(false),
+		 follow(false), dnsOCSP(false), insecure(false),
+		 dnsGrease(false), customCodec(false), requestGzip(false),
+		 userAgentSet(false), externalLoop(false),
 		 retries(0), redirects(15), dnsPort(0),
 		 timeout(15000), pingToken(0), pullChunk(0),
 		 scheme(scheme_t::NONE), version(version_t::AUTO),
@@ -1129,6 +1138,22 @@ namespace webclient {
 						if(!options.dnsCA.empty())
 							// Устанавливаем файл доверенных центров
 							this->_dns->setCAFile(options.dnsCA);
+						// Если включены GREASE-значения
+						if(options.dnsGrease)
+							// Включаем GREASE-значения
+							this->_dns->setGrease(true);
+						// Если заданы алгоритмы сжатия цепочки сертификатов
+						if(!options.dnsCompressors.empty())
+							// Устанавливаем алгоритмы сжатия цепочки сертификатов
+							this->_dns->setCertificateCompression(options.dnsCompressors);
+						// Если включена OCSP-сшивка
+						if(options.dnsOCSP)
+							// Включаем OCSP-сшивку
+							this->_dns->setOCSPStapling(true);
+						// Если задан перечень конфигураций ECH
+						if(!options.dnsECH.empty())
+							// Устанавливаем перечень конфигураций ECH
+							this->_dns->setECH(options.dnsECH);
 						// Оставляем одно соединение в пуле резолверов
 						this->_dns->init(family, 1);
 						// Включаем выбранный протокол DNS

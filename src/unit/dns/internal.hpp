@@ -99,6 +99,8 @@ namespace awh {
 					tls::coder::id_t cts;
 					// Транспортный контекст безопасности TLS
 					tls::coder::id_t ctl;
+					// Причина отказа конфигурации TLS соединения
+					string error;
 					// Очередь исходящего шифротекста TLS
 					vector <uint8_t> tx;
 					// Накопитель расшифрованных октетов DoT
@@ -113,7 +115,7 @@ namespace awh {
 					 reading(false), scheduled(false),
 					 offset(0), phase(phase_t::IDLE),
 					 eid(0), family(event::family_t::NONE),
-					 cts(0), ctl(0) {}
+					 cts(0), ctl(0), error{""} {}
 				} slot_t;
 			private:
 				/**

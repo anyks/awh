@@ -1717,8 +1717,9 @@ awh::unit::DNS::Servers::Servers() noexcept :
  *
  */
 awh::unit::DNS::Resolver::Resolver() noexcept :
+ ocsp(false), grease(false),
  port(53), delay(5000), protocol(protocol_t::UDP),
- cafile{""}, prefix{AWH_SHORT_NAME}, serverName{""}, 
+ cafile{""}, prefix{AWH_SHORT_NAME}, serverName{""},
  sourceIPv4(nullptr), sourceIPv6(nullptr) {}
 
 /**
@@ -1727,6 +1728,45 @@ awh::unit::DNS::Resolver::Resolver() noexcept :
  */
 awh::unit::DNS::Transfer::Transfer() noexcept : attempts(3), maxPackets(200) {}
 
+/**
+ * @brief Метод пересоздания пулов событий резолвера
+ *
+ */
+void awh::unit::DNS::reinitPools() noexcept {
+	/**
+	 * Выполняем перехват ошибок
+	 */
+	try {
+		// Если используется шифрованный транспорт
+		if(this->_resolver.protocol != protocol_t::UDP){
+			// Если пул IPv4 создан — пересоздаём его
+			if(!this->_resolver.idv4.empty())
+				// Пересоздаём пул IPv4
+				this->init(event::family_t::IPV4, static_cast <uint16_t> (this->_resolver.idv4.size()));
+			// Если пул IPv6 создан — пересоздаём его
+			if(!this->_resolver.idv6.empty())
+				// Пересоздаём пул IPv6
+				this->init(event::family_t::IPV6, static_cast <uint16_t> (this->_resolver.idv6.size()));
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
 /**
  * @brief Метод отправки DNS-пакета выбранным протоколом
  *
@@ -5230,6 +5270,82 @@ void awh::unit::DNS::threadSafety(const bool mode) noexcept {
 	::__awh_thread_safety__ = (mode ? event::mode_t::ENABLED : event::mode_t::DISABLED);
 }
 /**
+ * @brief Метод включения GREASE-значений в рукопожатие TLS
+ *
+ * @param enabled признак включения GREASE-значений
+ *
+ */
+void awh::unit::DNS::setGrease(const bool enabled) noexcept {
+	/**
+	 * Выполняем перехват ошибок
+	 */
+	try {
+		// Если режим GREASE не изменился — выходим
+		if(this->_resolver.grease == enabled)
+			// Выходим из метода
+			return;
+		// Запоминаем режим GREASE
+		this->_resolver.grease = enabled;
+		// Пересоздаём пулы событий резолвера
+		this->reinitPools();
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {enabled}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+/**
+ * @brief Метод включения OCSP-сшивки в рукопожатие TLS
+ *
+ * @param enabled признак включения OCSP-сшивки
+ *
+ */
+void awh::unit::DNS::setOCSPStapling(const bool enabled) noexcept {
+	/**
+	 * Выполняем перехват ошибок
+	 */
+	try {
+		// Если режим OCSP-сшивки не изменился — выходим
+		if(this->_resolver.ocsp == enabled)
+			// Выходим из метода
+			return;
+		// Запоминаем режим OCSP-сшивки
+		this->_resolver.ocsp = enabled;
+		// Пересоздаём пулы событий резолвера
+		this->reinitPools();
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {enabled}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+/**
  * @brief Метод установки префикса переменной окружения
  *
  * @param prefix префикс переменной окружения для установки
@@ -5656,6 +5772,82 @@ void awh::unit::DNS::setProtocol(const protocol_t protocol) noexcept {
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
 			log::debug("%s", __PRETTY_FUNCTION__, {static_cast <uint16_t> (protocol)}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+/**
+ * @brief Метод установки конфигураций ECH для рукопожатия TLS
+ *
+ * @param config сериализованный перечень конфигураций ECH
+ *
+ */
+void awh::unit::DNS::setECH(const vector <uint8_t> & config) noexcept {
+	/**
+	 * Выполняем перехват ошибок
+	 */
+	try {
+		// Если перечень конфигураций ECH не изменился — выходим
+		if(this->_resolver.ech == config)
+			// Выходим из метода
+			return;
+		// Запоминаем перечень конфигураций ECH
+		this->_resolver.ech = config;
+		// Пересоздаём пулы событий резолвера
+		this->reinitPools();
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {config.size()}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+/**
+ * @brief Метод установки алгоритмов сжатия цепочки сертификатов TLS
+ *
+ * @param methods список алгоритмов сжатия цепочки сертификатов
+ *
+ */
+void awh::unit::DNS::setCertificateCompression(const vector <compressor::method_t> & methods) noexcept {
+	/**
+	 * Выполняем перехват ошибок
+	 */
+	try {
+		// Если список алгоритмов сжатия не изменился — выходим
+		if(this->_resolver.compressors == methods)
+			// Выходим из метода
+			return;
+		// Запоминаем список алгоритмов сжатия цепочки сертификатов
+		this->_resolver.compressors = methods;
+		// Пересоздаём пулы событий резолвера
+		this->reinitPools();
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {methods.size()}, log::flag_t::CRITICAL, error.what());
 		/**
 		 * Если режим отладки не включён
 		 */

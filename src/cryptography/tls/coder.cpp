@@ -32,7 +32,6 @@
 #include <cstring>
 #include <algorithm>
 #include <shared_mutex>
-#include "../../../include/net/event.hpp"
 #include <unordered_set>
 #include <unordered_map>
 
@@ -40,10 +39,12 @@
  * Заголовочные файлы библиотеки A-NTS
  */
 #include <pem/pem.hpp>
-#include <hpke/hpke.hpp>
-#include <x509/x509.hpp>
+#include <ech/ech.hpp>
 #include <x509/crl.hpp>
+#include <x509/x509.hpp>
+#include <hpke/hpke.hpp>
 #include <protect/protect.hpp>
+#include <entropy/entropy.hpp>
 #include <extension/extension.hpp>
 #include <anyks/nts/client/client.hpp>
 #include <anyks/nts/server/server.hpp>
@@ -79,9 +80,10 @@
 #include "../../../include/sys/os.hpp"
 #include "../../../include/sys/fmk.hpp"
 #include "../../../include/sys/log.hpp"
+#include "../../../include/net/net.hpp"
+#include "../../../include/net/event.hpp"
 #include "../../../include/sys/locker.hpp"
 #include "../../../include/sys/macro/global.hpp"
-#include "../../../include/net/net.hpp"
 
 /**
  * Подключаем заголовочный файл модуля
@@ -599,6 +601,8 @@ namespace {
 		unordered_map <string, string> sessions;
 		// ECHConfigList для клиентов
 		vector <uint8_t> ech;
+		// Приватный ключ ECH сервера
+		vector <uint8_t> echSecret;
 		// Наборы шифрования от предпочтительного к запасному
 		vector <nts::protect::suite_t> suites;
 		// Алгоритмы сжатия цепочки сертификатов
@@ -1229,9 +1233,12 @@ namespace ssl {
 			// Включаем выработку следующего протокола
 			ctx.negotiation(true);
 		// Если запрос состояния сертификата включён
-		if(cts->ocsp)
+		if(cts->ocsp){
 			// Включаем запрос состояния сертификата
 			ctx.status(true);
+			// Включаем проверку полученного ответа о состоянии сертификата
+			ctx.verification(true, 0, cts->store);
+		}
 		/**
 		 * Объявляем настройки ALPS по прикладным протоколам
 		 */
@@ -1275,6 +1282,13 @@ namespace ssl {
 			}
 		// Если сторона является сервером
 		} else {
+			// Если конфигурация ECH сервера задана
+			if(!cts->echSecret.empty()){
+				// Публичное имя конфигурации ECH
+				const string name = (cts->host.empty() ? string("localhost") : cts->host);
+				// Устанавливаем конфигурацию ECH сервера
+				ctx.ech(cts->echSecret, name, 1, 64);
+			}
 			// Если установлен режим работы с несколькими сертификатами TLS
 			if(cts->state & ::state::MULTICERT_MODE){
 				// Выбор подлинности по имени узла из приветствия клиента
@@ -3012,6 +3026,61 @@ bool awh::tls::coder::validateCertificate(const id_t id) noexcept {
 				if(!chain.empty() && (member->cts != nullptr))
 					// Проверяем цепочку сертификатов против запаса доверия
 					result = (nts::trust::verify(chain, member->cts->store, 0) == nts::trust::error_t::NONE);
+			}
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+	// Возвращаем результат
+	return result;
+}
+/**
+ * @brief Функция проверки принятия ECH собеседником
+ *
+ * @param id идентификатор события
+ * @return   признак принятия ECH
+ *
+ */
+bool awh::tls::coder::shrouded(const id_t id) noexcept {
+	// Переменная результата
+	bool result = false;
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Закрепляем участника в глобальном реестре TLS
+		const auto pin = ::ssl::registry::pin(id);
+		// Если идентификатор контекста TLS найден
+		if(pin != nullptr){
+			// Если уровень является транспортной передачей данных
+			if(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer == layer_t::CTL){
+				// Извлекаем объект транспортного уровня передачи
+				auto member = reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id));
+				// Создаём охранника участника обмена защищёнными данными
+				::local::guard_t guard(member);
+				// Если узел является клиентом и связь заведена
+				if((member->node == event::node_t::CLIENT) && (member->client != nullptr))
+					// Проверяем принятие ECH клиентом
+					result = member->client->shrouded();
+				// Если узел является сервером и связь заведена
+				else if((member->node == event::node_t::SERVER) && (member->server != nullptr))
+					// Проверяем принятие ECH сервером
+					result = member->server->shrouded();
 			}
 		}
 	/**
@@ -4850,10 +4919,101 @@ bool awh::tls::coder::setKeysECH(const id_t id, const vector <uint8_t> & keys) n
 			::cts_t * cts = ::ssl::templateOf(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id)));
 			// Если шаблон контекста безопасности получен
 			if(cts != nullptr){
-				// Сохраняем список ECHConfig в шаблоне контекста
-				cts->ech = keys;
-				// Устанавливаем положительный результат
-				result = true;
+				// Если узел является клиентом
+				if(cts->node == event::node_t::CLIENT){
+					// Если передан непустой перечень конфигураций ECH
+					if(!keys.empty()){
+						// Разобранные конфигурации ECH
+						vector <nts::ech::config_t> configs;
+						// Если перечень конфигураций ECH негоден
+						if(nts::ech::parse(nts::view_t(keys.data(), keys.size()), configs) != nts::ech::error_t::NONE){
+							// Получаем текст ошибки
+							const string error = ::ssl::error(id, "Invalid ECH configurations");
+							// Если функция обратного вызова ошибки установлена
+							if(cts->callback.error != nullptr)
+								// Вызываем функцию обратного вызова ошибки
+								cts->callback.error(id, error_t::SNI_FAILED, error);
+							// Иначе записываем ошибку в лог
+							else log::print("%s", log::flag_t::WARNING, error.c_str());
+							// Возвращаем отказ
+							return false;
+						}
+					}
+					// Сохраняем список ECHConfig в шаблоне контекста
+					cts->ech = keys;
+					// Устанавливаем положительный результат
+					result = true;
+				// Если узел является сервером
+				} else if(cts->node == event::node_t::SERVER) {
+					// Для сервера ECH настраивается только в шаблоне контекста
+					if(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer != layer_t::CTS){
+						// Получаем текст ошибки
+						const string error = ::ssl::error(id, "ECH is only allowed to be added for the server template");
+						// Если функция обратного вызова ошибки установлена
+						if(cts->callback.error != nullptr)
+							// Вызываем функцию обратного вызова ошибки
+							cts->callback.error(id, error_t::SNI_FAILED, error);
+						// Иначе записываем ошибку в лог
+						else log::print("%s", log::flag_t::WARNING, error.c_str());
+						// Возвращаем отказ
+						return false;
+					}
+					// Приватный ключ ECH сервера
+					vector <uint8_t> secret = keys;
+					// Если приватный ключ не задан — генерируем случайный
+					if(secret.empty()){
+						// Выделяем место под приватный ключ X25519
+						secret.resize(32);
+						// Если случайный ключ не выработан
+						if(!nts::entropy::bytes(secret.data(), secret.size())){
+							// Получаем текст ошибки
+							const string error = ::ssl::error(id, "Failed to generate ECH key");
+							// Если функция обратного вызова ошибки установлена
+							if(cts->callback.error != nullptr)
+								// Вызываем функцию обратного вызова ошибки
+								cts->callback.error(id, error_t::SNI_FAILED, error);
+							// Иначе записываем ошибку в лог
+							else log::print("%s", log::flag_t::WARNING, error.c_str());
+							// Возвращаем отказ
+							return false;
+						}
+					// Если переданный приватный ключ неверной длины
+					} else if(secret.size() != 32) {
+						// Получаем текст ошибки
+						const string error = ::ssl::error(id, "Invalid ECH private key length");
+						// Если функция обратного вызова ошибки установлена
+						if(cts->callback.error != nullptr)
+							// Вызываем функцию обратного вызова ошибки
+							cts->callback.error(id, error_t::SNI_FAILED, error);
+						// Иначе записываем ошибку в лог
+						else log::print("%s", log::flag_t::WARNING, error.c_str());
+						// Возвращаем отказ
+						return false;
+					}
+					// Публичное имя конфигурации ECH
+					const string name = (cts->host.empty() ? string("localhost") : cts->host);
+					// Временная связь сервера для получения публичного перечня ECH
+					nts::server::context_t context;
+					// Устанавливаем конфигурацию ECH сервера
+					if(context.ech(secret, name, 1, 64) != nts::context::error_t::NONE){
+						// Получаем текст ошибки
+						const string error = ::ssl::error(id, "Failed to configure ECH");
+						// Если функция обратного вызова ошибки установлена
+						if(cts->callback.error != nullptr)
+							// Вызываем функцию обратного вызова ошибки
+							cts->callback.error(id, error_t::SNI_FAILED, error);
+						// Иначе записываем ошибку в лог
+						else log::print("%s", log::flag_t::WARNING, error.c_str());
+						// Возвращаем отказ
+						return false;
+					}
+					// Запоминаем приватный ключ ECH сервера
+					cts->echSecret = ::move(secret);
+					// Сохраняем публичный перечень конфигураций ECH
+					cts->ech = context.ech();
+					// Устанавливаем положительный результат
+					result = true;
+				}
 			}
 		}
 	/**
@@ -5493,6 +5653,58 @@ void awh::tls::coder::onlineCertificateStatusProtocol(const id_t id) noexcept {
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
 			log::debug("%s", __PRETTY_FUNCTION__, {id}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+/**
+ * @brief Функция установки готового ответа OCSP для сшивки
+ *
+ * @param id       идентификатор события
+ * @param response запись ответа OCSP по RFC 6960
+ * @param index    место сертификата в цепочке, ноль — лист
+ *
+ */
+void awh::tls::coder::onlineCertificateStatusProtocol(const id_t id, const vector <uint8_t> & response, const size_t index) noexcept {
+	/**
+	 * Перехватываем ошибки
+	 */
+	try {
+		// Закрепляем участника в глобальном реестре TLS
+		const auto pin = ::ssl::registry::pin(id);
+		// Если идентификатор контекста TLS найден
+		if(pin != nullptr){
+			// Если уровень является транспортной передачей данных
+			if(reinterpret_cast <::member_t *> (static_cast <uintptr_t> (id))->layer == layer_t::CTL){
+				// Извлекаем объект транспортного уровня передачи
+				auto member = reinterpret_cast <::ctl_t *> (static_cast <uintptr_t> (id));
+				// Создаём охранника участника обмена защищёнными данными
+				::local::guard_t guard(member);
+				// Если узел является клиентом и связь заведена
+				if((member->node == event::node_t::CLIENT) && (member->client != nullptr))
+					// Устанавливаем ответ о состоянии своего сертификата
+					member->client->status(response, index);
+				// Если узел является сервером и связь заведена
+				else if((member->node == event::node_t::SERVER) && (member->server != nullptr))
+					// Устанавливаем ответ о состоянии своего сертификата
+					member->server->status(response, index);
+			}
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {id, response.size(), index}, log::flag_t::CRITICAL, error.what());
 		/**
 		 * Если режим отладки не включён
 		 */

@@ -691,6 +691,28 @@ namespace awh {
 			__AWH_SHARED_EXPORT__ bool validateCertificate(const id_t id) noexcept;
 			/**
 			 * \~russian
+			 * @brief Функция проверки принятия ECH собеседником
+			 *
+			 * @note Только для CTL. Возвращает признак того, что рукопожатие
+			 *       идёт по внутреннему приветствию (имя узла скрыто).
+			 *
+			 * @param id идентификатор события
+			 * @return   признак принятия ECH
+			 *
+			 * \~english
+			 * @brief Function checking the acceptance of ECH by the interlocutor
+			 *
+			 * @note Only for CTL. Returns the flag that the handshake goes
+			 *       by the inner greeting (the host name is hidden).
+			 *
+			 * @param id event identifier
+			 * @return   flag of the ECH acceptance
+			 *
+			 * \~
+			 */
+			__AWH_SHARED_EXPORT__ bool shrouded(const id_t id) noexcept;
+			/**
+			 * \~russian
 			 * @brief Функция установки проверки доменного имени сервера
 			 *
 			 * @param id   идентификатор события
@@ -1447,6 +1469,30 @@ namespace awh {
 			 * \~
 			 */
 			__AWH_SHARED_EXPORT__ void onlineCertificateStatusProtocol(const id_t id) noexcept;
+			/**
+			 * \~russian
+			 * @brief Функция установки готового ответа OCSP для сшивки
+			 *
+			 * @note Только для CTL. Ответ не разбирается кодером и сшивается
+			 *       в расширение status_request записи цепочки сертификатов.
+			 *
+			 * @param id       идентификатор события
+			 * @param response запись ответа OCSP по RFC 6960
+			 * @param index    место сертификата в цепочке, ноль — лист
+			 *
+			 * \~english
+			 * @brief Function setting the ready OCSP response for the stapling
+			 *
+			 * @note Only for CTL. The response is not parsed by the coder and is
+			 *       stapled into the status_request extension of the certificate chain entry.
+			 *
+			 * @param id       event identifier
+			 * @param response record of the OCSP response by RFC 6960
+			 * @param index    place of the certificate in the chain, zero is the leaf
+			 *
+			 * \~
+			 */
+			__AWH_SHARED_EXPORT__ void onlineCertificateStatusProtocol(const id_t id, const vector <uint8_t> & response, const size_t index = 0) noexcept;
 			/**
 			 * \~russian
 			 * @brief Функция активации поддержки расширения Next Protocol Negotiation (NPN)

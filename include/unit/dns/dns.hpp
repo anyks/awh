@@ -45,6 +45,7 @@
 #include "../../net/addr.hpp"
 #include "../../sys/locker.hpp"
 #include "../../container/binbox.hpp"
+#include "../../compressor/types.hpp"
 
 /**
  * \~russian
@@ -533,6 +534,10 @@ namespace awh {
 				 * \~
 				 */
 				typedef struct __AWH_SHARED_EXPORT__ Resolver {
+					// Признак запроса и проверки OCSP-сшивки
+					bool ocsp;
+					// Признак вставки значений GREASE в рукопожатие TLS
+					bool grease;
 					// UDP-порт DNS-сервера (по умолчанию 53)
 					uint16_t port;
 					// Таймаут ожидания ответа от DNS-сервера (в миллисекундах, по умолчанию 5000)
@@ -549,10 +554,14 @@ namespace awh {
 					string prefix;
 					// Имя сервера для SNI, Host и проверки сертификата
 					string serverName;
+					// Сериализованный перечень конфигураций ECH клиента
+					vector <uint8_t> ech;
 					// Идентификаторы событий DNS-резолвера для IPv4
 					vector <event::id_t> idv4;
 					// Идентификаторы событий DNS-резолвера для IPv6
 					vector <event::id_t> idv6;
+					// Алгоритмы сжатия цепочки сертификатов TLS
+					vector <compressor::method_t> compressors;
 					// Локальный адрес источника для запросов IPv4
 					unique_ptr <net::addr_t> sourceIPv4;
 					// Локальный адрес источника для запросов IPv6
@@ -567,16 +576,6 @@ namespace awh {
 					 * \~
 					 */
 					explicit Resolver() noexcept;
-					/**
-					 * \~russian
-					 * @brief Деструктор
-					 *
-					 * \~english
-					 * @brief Destructor
-					 *
-					 * \~
-					 */
-					~Resolver() noexcept = default;
 				} resolver_t;
 				/**
 				 * \~russian
@@ -643,6 +642,17 @@ namespace awh {
 			private:
 				// Состояние шифрованного транспорта
 				unique_ptr <Secure> _secure;
+			private:
+				/**
+				 * \~russian
+				 * @brief Метод пересоздания пулов событий резолвера
+				 *
+				 * \~english
+				 * @brief Method of recreating the resolver event pools
+				 *
+				 * \~
+				 */
+				void reinitPools() noexcept;
 			private:
 				/**
 				 * \~russian
@@ -1245,6 +1255,50 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
+				 * @brief Метод включения GREASE-значений в рукопожатие TLS
+				 *
+				 * @details Значения GREASE по RFC 8701 добавляются в ClientHello
+				 *          при установлении защищённого соединения DoT или DoH.
+				 *
+				 * @param enabled признак включения GREASE-значений
+				 *
+				 * \~english
+				 * @brief Method of enabling the GREASE values in the TLS handshake
+				 *
+				 * @details The GREASE values by RFC 8701 are added to ClientHello
+				 *          upon establishing a DoT or DoH secured connection.
+				 *
+				 * @param enabled flag of enabling the GREASE values
+				 *
+				 * \~
+				 */
+				void setGrease(const bool enabled) noexcept;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод включения OCSP-сшивки в рукопожатие TLS
+				 *
+				 * @details При включении в ClientHello запрашивается состояние
+				 *          сертификата сервера (status_request), а полученный ответ
+				 *          проверяется средствами TLS.
+				 *
+				 * @param enabled признак включения OCSP-сшивки
+				 *
+				 * \~english
+				 * @brief Method of enabling the OCSP stapling in the TLS handshake
+				 *
+				 * @details When enabled, the certificate status of the server
+				 *          (status_request) is requested in ClientHello, and the received
+				 *          response is verified by the TLS facilities.
+				 *
+				 * @param enabled flag of enabling the OCSP stapling
+				 *
+				 * \~
+				 */
+				void setOCSPStapling(const bool enabled) noexcept;
+			public:
+				/**
+				 * \~russian
 				 * @brief Метод установки префикса переменной окружения
 				 *
 				 * @param prefix префикс переменной окружения для установки
@@ -1367,6 +1421,52 @@ namespace awh {
 				 * \~
 				 */
 				void setProtocol(const protocol_t protocol) noexcept;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод установки конфигураций ECH для рукопожатия TLS
+				 *
+				 * @details Принимает сериализованный ECHConfigList из DNS HTTPS-записи
+				 *          и применяет его при установлении защищённого соединения
+				 *          DoT или DoH. Пустой список отключает ECH.
+				 *
+				 * @param config сериализованный перечень конфигураций ECH
+				 *
+				 * \~english
+				 * @brief Method of setting the ECH configurations for the TLS handshake
+				 *
+				 * @details Accepts the serialized ECHConfigList from the DNS HTTPS record
+				 *          and applies it upon establishing a DoT or DoH secured connection.
+				 *          An empty list disables ECH.
+				 *
+				 * @param config serialized list of the ECH configurations
+				 *
+				 * \~
+				 */
+				void setECH(const vector <uint8_t> & config) noexcept;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод установки алгоритмов сжатия цепочки сертификатов TLS
+				 *
+				 * @details Алгоритмы сжатия по RFC 8879 объявляются в ClientHello
+				 *          при установлении защищённого соединения DoT или DoH.
+				 *          Пустой список отключает сжатие цепочки сертификатов.
+				 *
+				 * @param methods список алгоритмов сжатия цепочки сертификатов
+				 *
+				 * \~english
+				 * @brief Method of setting the algorithms of the TLS certificate chain compression
+				 *
+				 * @details The compression algorithms by RFC 8879 are announced in ClientHello
+				 *          upon establishing a DoT or DoH secured connection.
+				 *          An empty list disables the certificate chain compression.
+				 *
+				 * @param methods list of the certificate chain compression algorithms
+				 *
+				 * \~
+				 */
+				void setCertificateCompression(const vector <compressor::method_t> & methods) noexcept;
 			public:
 				/**
 				 * \~russian

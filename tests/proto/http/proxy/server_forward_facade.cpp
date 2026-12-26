@@ -65,9 +65,9 @@
 /**
  * Подключаем заголовочные файлы фасадов клиента, сервера HTTP-прокси и сервера
  */
-#include "../../../include/client/client.hpp"
-#include "../../../include/server/http/proxy.hpp"
-#include "../../../include/server/server.hpp"
+#include "../../../../include/client/client.hpp"
+#include "../../../../include/server/http/proxy.hpp"
+#include "../../../../include/server/server.hpp"
 #include "../../../../include/sys/log.hpp"
 
 /**

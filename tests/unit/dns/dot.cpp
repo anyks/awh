@@ -31,6 +31,7 @@
 #include <atomic>
 #include <chrono>
 #include <vector>
+#include <utility>
 #include <thread>
 #include <cstring>
 #include <cstdio>
@@ -143,6 +144,66 @@ namespace {
 	 *
 	 */
 	static constexpr const char * PORTED_DOMAIN = "dot-ported.test";
+	/**
+	 * @brief Доменное имя проверки включённого GREASE
+	 *
+	 */
+	static constexpr const char * GREASE_ON_DOMAIN = "dot-grease-on.test";
+	/**
+	 * @brief Доменное имя проверки выключенного GREASE
+	 *
+	 */
+	static constexpr const char * GREASE_OFF_DOMAIN = "dot-grease-off.test";
+	/**
+	 * @brief Доменное имя проверки GREASE без конфигурации ECH
+	 *
+	 */
+	static constexpr const char * GREASE_ECH_DOMAIN = "dot-grease-ech.test";
+	/**
+	 * @brief Доменное имя проверки сжатия сертификата без алгоритмов
+	 *
+	 */
+	static constexpr const char * COMPRESS_PLAIN_DOMAIN = "dot-compress-plain.test";
+	/**
+	 * @brief Доменное имя проверки сжатия сертификата Zlib
+	 *
+	 */
+	static constexpr const char * COMPRESS_ZLIB_DOMAIN = "dot-compress-zlib.test";
+	/**
+	 * @brief Доменное имя проверки сжатия сертификата Brotli
+	 *
+	 */
+	static constexpr const char * COMPRESS_BROTLI_DOMAIN = "dot-compress-brotli.test";
+	/**
+	 * @brief Доменное имя проверки сжатия сертификата Zstandard
+	 *
+	 */
+	static constexpr const char * COMPRESS_ZSTD_DOMAIN = "dot-compress-zstd.test";
+	/**
+	 * @brief Доменное имя проверки включённой OCSP-сшивки
+	 *
+	 */
+	static constexpr const char * OCSP_ON_DOMAIN = "dot-ocsp-on.test";
+	/**
+	 * @brief Доменное имя проверки выключенной OCSP-сшивки
+	 *
+	 */
+	static constexpr const char * OCSP_OFF_DOMAIN = "dot-ocsp-off.test";
+	/**
+	 * @brief Доменное имя проверки негодной OCSP-сшивки
+	 *
+	 */
+	static constexpr const char * OCSP_BAD_DOMAIN = "dot-ocsp-bad.test";
+	/**
+	 * @brief Доменное имя проверки принятого ECH
+	 *
+	 */
+	static constexpr const char * ECH_ACCEPTED_DOMAIN = "dot-ech-accepted.test";
+	/**
+	 * @brief Доменное имя проверки негодной конфигурации ECH
+	 *
+	 */
+	static constexpr const char * ECH_INVALID_DOMAIN = "dot-ech-invalid.test";
 	/**
 	 * @brief Функция получения пути к временному каталогу
 	 *
@@ -297,10 +358,18 @@ class DOTStubServer {
 		int32_t _fd;
 		// Порт прослушивания сервера
 		uint16_t _port;
+		// Шаблон контекста безопасности сервера
+		tls::coder::id_t _cts;
 		// Путь к файлу сертификата сервера
 		std::string _certificate;
 		// Путь к файлу приватного ключа сервера
 		std::string _privateKey;
+		// Публичный перечень конфигураций ECH сервера
+		std::vector <uint8_t> _echConfig;
+		// Алгоритмы сжатия цепочки сертификатов
+		std::vector <awh::compressor::method_t> _compressors;
+		// Ответ OCSP для сшивки сервером
+		std::vector <uint8_t> _staple;
 	private:
 		// Задержка ответа на вопрос в миллисекундах
 		uint32_t _delay;
@@ -310,6 +379,8 @@ class DOTStubServer {
 		uint32_t _foreign;
 		// Признак разбиения ответа на две записи TLS
 		bool _split;
+		// Признак включения ECH на сервере
+		bool _withEch;
 	private:
 		// Признак работы нити сервера
 		std::atomic <bool> _running;
@@ -317,6 +388,16 @@ class DOTStubServer {
 		std::atomic <uint32_t> _received;
 		// Число принятых соединений
 		std::atomic <uint32_t> _connections;
+		// Признак принятия ECH сервером
+		std::atomic <bool> _shrouded;
+		// Признак наличия GREASE в приветствии клиента
+		std::atomic <bool> _grease;
+		// Признак запроса status_request в приветствии клиента
+		std::atomic <bool> _statusRequest;
+		// Признак предложения сжатия сертификата в приветствии клиента
+		std::atomic <bool> _compressCertificate;
+		// Объём потока рукопожатия сервера в байтах
+		std::atomic <size_t> _handshakeBytes;
 	private:
 		// Нить приёма соединений
 		std::thread _thread;
@@ -357,32 +438,44 @@ class DOTStubServer {
 		 */
 		void handle(const int32_t client) noexcept {
 			// Контекст безопасности сервера
-			const tls::coder::id_t cts = tls::coder::context(event::node_t::SERVER, event::protocol_t::TCP);
+			const tls::coder::id_t cts = this->_cts;
 			// Если контекст безопасности не создан
 			if(cts == 0)
 				// Завершаем обслуживание
 				return;
-			// Устанавливаем сертификат сервера
-			tls::coder::certificate(cts, this->_certificate);
-			// Устанавливаем приватный ключ сервера
-			tls::coder::privateKey(cts, this->_privateKey);
-			// Отключаем требование клиентского сертификата
-			tls::coder::validateServerNameIndication(cts, false);
 			// Создаём транспортный контекст безопасности сервера
 			const tls::coder::id_t ctl = tls::coder::transport(cts);
 			// Если транспортный контекст не создан
-			if(ctl == 0){
-				// Удаляем контекст безопасности
-				tls::coder::destroy(cts);
+			if(ctl == 0)
 				// Завершаем обслуживание
 				return;
-			}
+			// Если задан готовый ответ OCSP для сшивки
+			if(!this->_staple.empty())
+				// Устанавливаем ответ OCSP для сшивки
+				tls::coder::onlineCertificateStatusProtocol(ctl, this->_staple);
 			// Исходящий шифротекст TLS
 			std::string outgoing;
 			// Входящий открытый текст TLS
 			std::string incoming;
 			// Признак отказа TLS
 			bool failed = false;
+			// Признак завершённого рукопожатия TLS
+			bool handshaked = false;
+			// Признак снятого признака принятия ECH
+			bool shroudedCaptured = false;
+			// Объём отправленных сервером октетов
+			size_t sentTotal = 0;
+			// Функция отправки данных в сокет с учётом объёма потока
+			auto flush = [&](const std::string & data) noexcept -> bool {
+				// Если данные не отправлены
+				if(!sendAll(client, data))
+					// Возвращаем отказ
+					return false;
+				// Учитываем отправленный объём
+				sentTotal += data.size();
+				// Возвращаем успешную отправку
+				return true;
+			};
 			// Регистрируем отклик данных TLS
 			tls::coder::on(ctl, static_cast <tls::coder::read_callback_t> ([&](const tls::coder::id_t, const tls::coder::event_t event, const uint8_t * data, const size_t size) noexcept {
 				// Если данные зашифрованы — копим шифротекст для отправки
@@ -400,18 +493,49 @@ class DOTStubServer {
 				if((state == tls::coder::state_t::FAILED) || (state == tls::coder::state_t::HANDSHAKE_FAILED))
 					// Отмечаем отказ TLS
 					failed = true;
+				// Если рукопожатие выполнено
+				else if(state == tls::coder::state_t::HANDSHAKED)
+					// Отмечаем завершение рукопожатия
+					handshaked = true;
 			}));
 			// Регистрируем отклик ошибки TLS
 			tls::coder::on(ctl, static_cast <tls::coder::error_callback_t> ([&](const tls::coder::id_t, const tls::coder::error_t, const std::string &) noexcept {
 				// Отмечаем отказ TLS
 				failed = true;
 			}));
+			// Регистрируем отклик отпечатка приветствия клиента
+			tls::coder::on(ctl, static_cast <tls::coder::fingerprint_callback_t> ([this](const tls::coder::id_t, const fingerprint::profile_t & profile) noexcept {
+				/**
+				 * Выполняем перехват ошибок
+				 */
+				try {
+					// Текстовая печать профиля приветствия
+					string text;
+					// Если профиль напечатан
+					if(fingerprint::print(profile, text)){
+						// Запоминаем наличие GREASE в приветствии
+						this->_grease.store(text.find("GREASE Used    : yes") != string::npos);
+						// Запоминаем наличие запроса status_request в приветствии
+						this->_statusRequest.store(text.find("status_request") != string::npos);
+						// Запоминаем наличие расширения compress_certificate в приветствии
+						this->_compressCertificate.store(text.find("compress_certificate") != string::npos);
+					}
+				/**
+				 * Если возникает ошибка
+				 */
+				} catch(const exception &) {
+					// Сбрасываем признаки отпечатка приветствия
+					this->_grease.store(false);
+					this->_statusRequest.store(false);
+					this->_compressCertificate.store(false);
+				}
+			}));
 			// Запускаем рукопожатие TLS
 			tls::coder::handshake(ctl);
 			// Сбрасываем накопленный шифротекст в сокет
 			if(!outgoing.empty()){
 				// Отправляем шифротекст в сокет
-				sendAll(client, outgoing);
+				flush(outgoing);
 				// Очищаем исходящий шифротекст
 				outgoing.clear();
 			}
@@ -424,7 +548,7 @@ class DOTStubServer {
 				// Отправляем накопленный шифротекст
 				if(!outgoing.empty()){
 					// Отправляем шифротекст в сокет
-					if(!sendAll(client, outgoing))
+					if(!flush(outgoing))
 						// Прерываем обслуживание
 						break;
 					// Очищаем исходящий шифротекст
@@ -447,11 +571,18 @@ class DOTStubServer {
 				// Отправляем накопленный ответ рукопожатия
 				if(!outgoing.empty()){
 					// Отправляем шифротекст в сокет
-					if(!sendAll(client, outgoing))
+					if(!flush(outgoing))
 						// Прерываем обслуживание
 						break;
 					// Очищаем исходящий шифротекст
 					outgoing.clear();
+				}
+				// Если рукопожатие завершено и признак ECH ещё не снят
+				if(handshaked && !shroudedCaptured){
+					// Запоминаем признак принятия ECH сервером
+					this->_shrouded.store(tls::coder::shrouded(ctl));
+					// Отмечаем снятый признак принятия ECH
+					shroudedCaptured = true;
 				}
 				/**
 				 * Разбираем поступившие кадры DoT
@@ -476,6 +607,10 @@ class DOTStubServer {
 					incoming.erase(0, (length + 2));
 					// Учитываем принятый вопрос
 					this->_received.fetch_add(1);
+					// Если объём потока рукопожатия ещё не зафиксирован
+					if(this->_handshakeBytes.load() == 0)
+						// Запоминаем объём потока рукопожатия сервера
+						this->_handshakeBytes.store(sentTotal);
 					// Если сервер молчит — пропускаем ответ
 					if(this->_silent)
 						// Переходим к следующему кадру
@@ -516,7 +651,7 @@ class DOTStubServer {
 						// Отправляем первую часть шифротекста
 						if(first && !outgoing.empty()){
 							// Отправляем шифротекст в сокет
-							sendAll(client, outgoing);
+							flush(outgoing);
 							// Очищаем исходящий шифротекст
 							outgoing.clear();
 						}
@@ -542,12 +677,14 @@ class DOTStubServer {
 					// Отправляем накопленный шифротекст
 					if(!outgoing.empty()){
 						// Отправляем шифротекст в сокет
-						sendAll(client, outgoing);
+						flush(outgoing);
 						// Очищаем исходящий шифротекст
 						outgoing.clear();
 					}
 				}
 			}
+			// Снимаем отклик отпечатка приветствия клиента
+			tls::coder::on(ctl, static_cast <tls::coder::fingerprint_callback_t> (nullptr));
 			// Снимаем отклики TLS
 			tls::coder::on(ctl, static_cast <tls::coder::state_callback_t> (nullptr));
 			// Снимаем отклик ошибки TLS
@@ -556,8 +693,6 @@ class DOTStubServer {
 			tls::coder::on(ctl, static_cast <tls::coder::read_callback_t> (nullptr));
 			// Удаляем транспортный контекст TLS
 			tls::coder::destroy(ctl);
-			// Удаляем контекст безопасности
-			tls::coder::destroy(cts);
 		}
 		/**
 		 * @brief Метод приёма соединений и обслуживания вопросов
@@ -618,6 +753,97 @@ class DOTStubServer {
 		uint32_t connections() const noexcept {
 			// Возвращаем число принятых соединений
 			return this->_connections.load();
+		}
+		/**
+		 * @brief Метод получения перечня конфигураций ECH сервера
+		 *
+		 * @return перечень конфигураций ECH сервера
+		 *
+		 */
+		const std::vector <uint8_t> & echConfig() const noexcept {
+			// Возвращаем перечень конфигураций ECH сервера
+			return this->_echConfig;
+		}
+		/**
+		 * @brief Метод получения признака принятия ECH сервером
+		 *
+		 * @return признак принятия ECH сервером
+		 *
+		 */
+		bool shrouded() const noexcept {
+			// Возвращаем признак принятия ECH сервером
+			return this->_shrouded.load();
+		}
+		/**
+		 * @brief Метод получения признака наличия GREASE в приветствии клиента
+		 *
+		 * @return признак наличия GREASE в приветствии клиента
+		 *
+		 */
+		bool grease() const noexcept {
+			// Возвращаем признак наличия GREASE в приветствии клиента
+			return this->_grease.load();
+		}
+		/**
+		 * @brief Метод получения признака запроса status_request в приветствии клиента
+		 *
+		 * @return признак запроса status_request в приветствии клиента
+		 *
+		 */
+		bool statusRequest() const noexcept {
+			// Возвращаем признак запроса status_request в приветствии клиента
+			return this->_statusRequest.load();
+		}
+		/**
+		 * @brief Метод получения признака предложения сжатия сертификата
+		 *
+		 * @return признак предложения сжатия сертификата
+		 *
+		 */
+		bool compressCertificate() const noexcept {
+			// Возвращаем признак предложения сжатия сертификата
+			return this->_compressCertificate.load();
+		}
+		/**
+		 * @brief Метод получения объёма потока рукопожатия сервера
+		 *
+		 * @return объём потока рукопожатия сервера в байтах
+		 *
+		 */
+		size_t handshakeBytes() const noexcept {
+			// Возвращаем объём потока рукопожатия сервера
+			return this->_handshakeBytes.load();
+		}
+	public:
+		/**
+		 * @brief Метод включения поддержки ECH на сервере
+		 *
+		 * @param enabled признак включения поддержки ECH
+		 *
+		 */
+		void enableEch(const bool enabled) noexcept {
+			// Запоминаем признак включения поддержки ECH
+			this->_withEch = enabled;
+		}
+		/**
+		 * @brief Метод установки алгоритмов сжатия цепочки сертификатов
+		 *
+		 * @param methods список алгоритмов сжатия цепочки сертификатов
+		 *
+		 */
+		void compressors(const std::vector <awh::compressor::method_t> & methods) noexcept {
+			// Запоминаем алгоритмы сжатия цепочки сертификатов
+			this->_compressors = methods;
+		}
+		/**
+		 * @brief Метод установки готового ответа OCSP для сшивки
+		 *
+		 * @param response запись ответа OCSP
+		 *
+		 */
+		void staple(const std::vector <uint8_t> & response) noexcept {
+			// Запоминаем ответ OCSP для сшивки
+			this->_staple = response;
 		}
 	public:
 		/**
@@ -684,6 +910,47 @@ class DOTStubServer {
 				// Возвращаем отказ
 				return false;
 			}
+			// Создаём шаблон контекста безопасности сервера
+			this->_cts = tls::coder::context(event::node_t::SERVER, event::protocol_t::TCP);
+			// Если шаблон контекста безопасности не создан
+			if(this->_cts == 0){
+				// Закрываем сокет
+				::closesocket(this->_fd);
+				// Сбрасываем дескриптор
+				this->_fd = -1;
+				// Возвращаем отказ
+				return false;
+			}
+			// Устанавливаем сертификат сервера
+			tls::coder::certificate(this->_cts, this->_certificate);
+			// Устанавливаем приватный ключ сервера
+			tls::coder::privateKey(this->_cts, this->_privateKey);
+			// Отключаем требование клиентского сертификата
+			tls::coder::validateServerNameIndication(this->_cts, false);
+			// Устанавливаем публичное имя сервера для конфигурации ECH
+			tls::coder::serverNameIndication(this->_cts, std::string("localhost"));
+			// Если заданы алгоритмы сжатия цепочки сертификатов
+			if(!this->_compressors.empty())
+				// Устанавливаем алгоритмы сжатия цепочки сертификатов
+				tls::coder::compressors(this->_cts, this->_compressors);
+			// Если включена поддержка ECH
+			if(this->_withEch){
+				// Генерируем конфигурацию ECH сервера
+				if(!tls::coder::setKeysECH(this->_cts, {})){
+					// Удаляем шаблон контекста безопасности
+					tls::coder::destroy(this->_cts);
+					// Сбрасываем шаблон контекста безопасности
+					this->_cts = 0;
+					// Закрываем сокет
+					::closesocket(this->_fd);
+					// Сбрасываем дескриптор
+					this->_fd = -1;
+					// Возвращаем отказ
+					return false;
+				}
+				// Получаем публичный перечень конфигураций ECH
+				this->_echConfig = tls::coder::getKeysECH(this->_cts);
+			}
 			// Отмечаем работу сервера
 			this->_running.store(true);
 			// Запускаем нить приёма соединений
@@ -713,6 +980,13 @@ class DOTStubServer {
 				// Сбрасываем дескриптор
 				this->_fd = -1;
 			}
+			// Если шаблон контекста безопасности заведён
+			if(this->_cts > 0){
+				// Удаляем шаблон контекста безопасности
+				tls::coder::destroy(this->_cts);
+				// Сбрасываем шаблон контекста безопасности
+				this->_cts = 0;
+			}
 		}
 	public:
 		/**
@@ -723,9 +997,11 @@ class DOTStubServer {
 		 *
 		 */
 		explicit DOTStubServer(const std::string & certificate, const std::string & privateKey) noexcept :
-		 _fd(-1), _port(0), _certificate(certificate), _privateKey(privateKey),
-		 _delay(0), _silent(false), _foreign(0), _split(false),
-		 _running(false), _received(0), _connections(0) {}
+		 _fd(-1), _port(0), _cts(0), _certificate(certificate), _privateKey(privateKey),
+		 _delay(0), _silent(false), _foreign(0), _split(false), _withEch(false),
+		 _running(false), _received(0), _connections(0),
+		 _shrouded(false), _grease(false), _statusRequest(false),
+		 _compressCertificate(false), _handshakeBytes(0) {}
 		/**
 		 * @brief Деструктор
 		 *
@@ -801,6 +1077,112 @@ class DOTUnitFixture : public DNSUnitFixture {
 			dns.init(awh::event::family_t::IPV4, 1);
 			// Включаем протокол DoT
 			dns.setProtocol(awh::unit::dns_t::protocol_t::DOT);
+		}
+	protected:
+		/**
+		 * @brief Структура итога проверки защищённого разрешения
+		 *
+		 */
+		typedef struct MaskedOutcome {
+			// Итог разрешения доменного имени
+			outcome_t outcome;
+			// Признак полученной ошибки резолвера
+			bool errored;
+			// Описание полученной ошибки резолвера
+			std::string description;
+			/**
+			 * @brief Конструктор
+			 *
+			 */
+			MaskedOutcome() noexcept :
+			 outcome(), errored(false), description{""} {}
+		} masked_outcome_t;
+	protected:
+		/**
+		 * @brief Метод разрешения доменного имени через настроенный резолвер
+		 *
+		 * @param dns     объект DNS-резолвера
+		 * @param domain  доменное имя для разрешения
+		 * @param timeout сторожевой таймаут в миллисекундах
+		 * @return        итог разрешения доменного имени
+		 *
+		 */
+		masked_outcome_t resolveDot(awh::unit::dns_t & dns, const std::string & domain, const uint32_t timeout = TEST_DELAY * 5) const noexcept {
+			// Итог разрешения доменного имени
+			masked_outcome_t result;
+			// Таймер завершения проверки
+			awh::unit::timer_t timer;
+			// Заводим таймер остановки
+			const awh::event::id_t tid = timer.timeout(timeout);
+			// Регистрируем отклик получения адреса
+			dns.on <void (const awh::unit::dns_t::id_t, const awh::event::family_t, const std::string &, const awh::net::addr_t *)> (
+				"address", [&dns, &timer, &result](const awh::unit::dns_t::id_t, const awh::event::family_t, const std::string & resolvedDomain, const awh::net::addr_t * ip) noexcept -> void {
+					// Запоминаем успешный результат
+					result.outcome.resolved = true;
+					// Запоминаем доменное имя
+					result.outcome.domain = resolvedDomain;
+					// Если адрес получен
+					if(ip != nullptr){
+						// Объект работы с сетевыми адресами
+						awh::net_addr_t addr;
+						// Устанавливаем полученный адрес
+						addr.source(ip);
+						// Запоминаем строковый адрес
+						result.outcome.address = static_cast <std::string> (addr);
+					}
+					// Останавливаем таймер
+					timer.stop();
+					// Останавливаем резолвер
+					dns.stop();
+				}, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3, std::placeholders::_4
+			);
+			// Регистрируем отклик отказа разрешения
+			dns.on <void (const awh::unit::dns_t::id_t, const awh::unit::dns_t::record_t, const std::string &)> (
+				"failure", [&dns, &timer, &result](const awh::unit::dns_t::id_t, const awh::unit::dns_t::record_t, const std::string &) noexcept -> void {
+					// Запоминаем отказ разрешения
+					result.outcome.failed = true;
+					// Останавливаем таймер
+					timer.stop();
+					// Останавливаем резолвер
+					dns.stop();
+				}, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3
+			);
+			// Регистрируем отклик исчерпания числа попыток
+			dns.on <void (const awh::unit::dns_t::id_t, const std::string &, const uint8_t)> (
+				"attempts", [&result](const awh::unit::dns_t::id_t, const std::string &, const uint8_t attempts) noexcept -> void {
+					// Запоминаем число выполненных попыток
+					result.outcome.attempts = attempts;
+				}, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3
+			);
+			// Регистрируем отклик ошибки резолвера
+			dns.on <void (const awh::event::id_t, const awh::event::error_t, const std::string &)> (
+				"error", [&result](const awh::event::id_t, const awh::event::error_t, const std::string & description) noexcept -> void {
+					// Запоминаем признак полученной ошибки
+					result.errored = true;
+					// Запоминаем описание полученной ошибки
+					result.description = description;
+				}, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3
+			);
+			// Запускаем разрешение при запуске резолвера
+			dns.on <void (const awh::event::status_t)> (
+				"status", [&dns, &domain](const awh::event::status_t status) noexcept -> void {
+					// Если резолвер запущен
+					if(status == awh::event::status_t::LAUNCHED)
+						// Разрешаем доменное имя
+						dns.resolve(dns.issue(), awh::event::family_t::IPV4, domain);
+				}, std::placeholders::_1
+			);
+			// Останавливаем резолвер по таймеру
+			timer.on <void (const awh::event::id_t)> (tid, [&dns, &timer](const awh::event::id_t) noexcept -> void {
+				// Останавливаем таймер
+				timer.stop();
+				// Останавливаем резолвер
+				dns.stop();
+			}, std::placeholders::_1);
+			// Запускаем резолвер
+			dns.start();
+			// Возвращаем итог разрешения доменного имени
+			return result;
 		}
 };
 
@@ -1260,4 +1642,285 @@ TEST_F(DOTUnitFixture, DotTargetPortAppliesAfterServers) {
 	ASSERT_TRUE(result.resolved);
 	// Проверяем отсутствие отказа
 	ASSERT_FALSE(result.failed);
+}
+
+/**
+ * @brief Проверка включения и выключения GREASE в рукопожатии DoT
+ *
+ */
+TEST_F(DOTUnitFixture, DotGreaseHandshakeTest) {
+	// Проверка с включёнными GREASE-значениями
+	{
+		// Создаём подставной DoT-сервер
+		DOTStubServer server(this->_certificate, this->_privateKey);
+		// Запускаем сервер, отвечающий сразу
+		ASSERT_TRUE(server.start(0, false));
+		// Создаём резолвер
+		awh::unit::dns_t dns(awh::event::family_t::IPV4);
+		// Настраиваем резолвер на подставной сервер
+		this->setupDot(dns, server, TEST_DELAY, 1);
+		// Включаем GREASE-значения
+		dns.setGrease(true);
+		// Разрешаем доменное имя
+		const masked_outcome_t result = this->resolveDot(dns, GREASE_ON_DOMAIN);
+		// Останавливаем подставной сервер
+		server.stop();
+		// Проверяем успешное разрешение
+		ASSERT_TRUE(result.outcome.resolved);
+		// Проверяем отсутствие отказа
+		ASSERT_FALSE(result.outcome.failed);
+		// Проверяем наличие GREASE в приветствии клиента
+		ASSERT_TRUE(server.grease());
+		// Проверяем отсутствие принятого ECH
+		ASSERT_FALSE(server.shrouded());
+	}
+	// Проверка с выключенными GREASE-значениями
+	{
+		// Создаём подставной DoT-сервер
+		DOTStubServer server(this->_certificate, this->_privateKey);
+		// Запускаем сервер, отвечающий сразу
+		ASSERT_TRUE(server.start(0, false));
+		// Создаём резолвер
+		awh::unit::dns_t dns(awh::event::family_t::IPV4);
+		// Настраиваем резолвер на подставной сервер
+		this->setupDot(dns, server, TEST_DELAY, 1);
+		// Разрешаем доменное имя
+		const masked_outcome_t result = this->resolveDot(dns, GREASE_OFF_DOMAIN);
+		// Останавливаем подставной сервер
+		server.stop();
+		// Проверяем успешное разрешение
+		ASSERT_TRUE(result.outcome.resolved);
+		// Проверяем отсутствие отказа
+		ASSERT_FALSE(result.outcome.failed);
+		// Проверяем отсутствие GREASE в приветствии клиента
+		ASSERT_FALSE(server.grease());
+	}
+	// Проверка GREASE без конфигурации ECH
+	{
+		// Создаём подставной DoT-сервер
+		DOTStubServer server(this->_certificate, this->_privateKey);
+		// Запускаем сервер, отвечающий сразу
+		ASSERT_TRUE(server.start(0, false));
+		// Создаём резолвер
+		awh::unit::dns_t dns(awh::event::family_t::IPV4);
+		// Настраиваем резолвер на подставной сервер
+		this->setupDot(dns, server, TEST_DELAY, 1);
+		// Включаем GREASE-значения без конфигурации ECH
+		dns.setGrease(true);
+		// Разрешаем доменное имя
+		const masked_outcome_t result = this->resolveDot(dns, GREASE_ECH_DOMAIN);
+		// Останавливаем подставной сервер
+		server.stop();
+		// Проверяем успешное разрешение
+		ASSERT_TRUE(result.outcome.resolved);
+		// Проверяем отсутствие отказа
+		ASSERT_FALSE(result.outcome.failed);
+		// Проверяем наличие GREASE в приветствии клиента
+		ASSERT_TRUE(server.grease());
+		// Проверяем отсутствие принятого ECH
+		ASSERT_FALSE(server.shrouded());
+	}
+}
+
+/**
+ * @brief Проверка сжатия цепочки сертификатов (RFC 8879) в рукопожатии DoT
+ *
+ */
+TEST_F(DOTUnitFixture, DotCertificateCompressionTest) {
+	// Объём потока рукопожатия без сжатия
+	size_t plain = 0;
+	{
+		// Создаём подставной DoT-сервер
+		DOTStubServer server(this->_certificate, this->_privateKey);
+		// Запускаем сервер, отвечающий сразу
+		ASSERT_TRUE(server.start(0, false));
+		// Создаём резолвер
+		awh::unit::dns_t dns(awh::event::family_t::IPV4);
+		// Настраиваем резолвер на подставной сервер
+		this->setupDot(dns, server, TEST_DELAY, 1);
+		// Разрешаем доменное имя без сжатия сертификата
+		const masked_outcome_t result = this->resolveDot(dns, COMPRESS_PLAIN_DOMAIN);
+		// Останавливаем подставной сервер
+		server.stop();
+		// Проверяем успешное разрешение
+		ASSERT_TRUE(result.outcome.resolved);
+		// Проверяем отсутствие расширения сжатия в приветствии клиента
+		ASSERT_FALSE(server.compressCertificate());
+		// Запоминаем объём потока рукопожатия без сжатия
+		plain = server.handshakeBytes();
+		// Проверяем, что объём потока рукопожатия измерен
+		ASSERT_GT(plain, static_cast <size_t> (0));
+	}
+	// Набор проверяемых алгоритмов сжатия
+	const std::pair <awh::compressor::method_t, const char *> cases[] = {
+		{awh::compressor::method_t::ZLIB, COMPRESS_ZLIB_DOMAIN},
+		{awh::compressor::method_t::BROTLI, COMPRESS_BROTLI_DOMAIN},
+		{awh::compressor::method_t::ZSTD, COMPRESS_ZSTD_DOMAIN}
+	};
+	/**
+	 * Перебираем проверяемые алгоритмы сжатия
+	 */
+	for(const auto & item : cases){
+		// Создаём подставной DoT-сервер
+		DOTStubServer server(this->_certificate, this->_privateKey);
+		// Разрешаем сжатие цепочки сертификатов на сервере
+		server.compressors({item.first});
+		// Запускаем сервер, отвечающий сразу
+		ASSERT_TRUE(server.start(0, false));
+		// Создаём резолвер
+		awh::unit::dns_t dns(awh::event::family_t::IPV4);
+		// Настраиваем резолвер на подставной сервер
+		this->setupDot(dns, server, TEST_DELAY, 1);
+		// Включаем сжатие цепочки сертификатов на клиенте
+		dns.setCertificateCompression({item.first});
+		// Разрешаем доменное имя со сжатием сертификата
+		const masked_outcome_t result = this->resolveDot(dns, item.second);
+		// Останавливаем подставной сервер
+		server.stop();
+		// Проверяем успешное разрешение
+		ASSERT_TRUE(result.outcome.resolved) << "метод " << static_cast <uint32_t> (item.first);
+		// Проверяем отсутствие отказа
+		ASSERT_FALSE(result.outcome.failed);
+		// Проверяем наличие расширения сжатия в приветствии клиента
+		ASSERT_TRUE(server.compressCertificate());
+		// Проверяем, что поток рукопожатия со сжатием стал короче
+		ASSERT_LT(server.handshakeBytes(), plain) << "метод " << static_cast <uint32_t> (item.first);
+	}
+}
+
+/**
+ * @brief Проверка OCSP-сшивки в рукопожатии DoT
+ *
+ */
+TEST_F(DOTUnitFixture, DotOCSPStaplingTest) {
+	// Проверка включённого запроса OCSP-сшивки без ответа сервера
+	{
+		// Создаём подставной DoT-сервер
+		DOTStubServer server(this->_certificate, this->_privateKey);
+		// Запускаем сервер, отвечающий сразу
+		ASSERT_TRUE(server.start(0, false));
+		// Создаём резолвер
+		awh::unit::dns_t dns(awh::event::family_t::IPV4);
+		// Настраиваем резолвер на подставной сервер
+		this->setupDot(dns, server, TEST_DELAY, 1);
+		// Включаем запрос OCSP-сшивки
+		dns.setOCSPStapling(true);
+		// Разрешаем доменное имя
+		const masked_outcome_t result = this->resolveDot(dns, OCSP_ON_DOMAIN);
+		// Останавливаем подставной сервер
+		server.stop();
+		// Проверяем успешное разрешение
+		ASSERT_TRUE(result.outcome.resolved);
+		// Проверяем отсутствие отказа
+		ASSERT_FALSE(result.outcome.failed);
+		// Проверяем наличие запроса status_request в приветствии клиента
+		ASSERT_TRUE(server.statusRequest());
+	}
+	// Проверка выключенного запроса OCSP-сшивки
+	{
+		// Создаём подставной DoT-сервер
+		DOTStubServer server(this->_certificate, this->_privateKey);
+		// Запускаем сервер, отвечающий сразу
+		ASSERT_TRUE(server.start(0, false));
+		// Создаём резолвер
+		awh::unit::dns_t dns(awh::event::family_t::IPV4);
+		// Настраиваем резолвер на подставной сервер
+		this->setupDot(dns, server, TEST_DELAY, 1);
+		// Разрешаем доменное имя
+		const masked_outcome_t result = this->resolveDot(dns, OCSP_OFF_DOMAIN);
+		// Останавливаем подставной сервер
+		server.stop();
+		// Проверяем успешное разрешение
+		ASSERT_TRUE(result.outcome.resolved);
+		// Проверяем отсутствие отказа
+		ASSERT_FALSE(result.outcome.failed);
+		// Проверяем отсутствие запроса status_request в приветствии клиента
+		ASSERT_FALSE(server.statusRequest());
+	}
+	// Проверка отклонения негодной OCSP-сшивки
+	{
+		// Создаём подставной DoT-сервер
+		DOTStubServer server(this->_certificate, this->_privateKey);
+		// Задаём заведомо негодную запись ответа OCSP
+		server.staple(std::vector <uint8_t> {0x30, 0x03, 0x0A, 0x01, 0x00});
+		// Запускаем сервер, отвечающий сразу
+		ASSERT_TRUE(server.start(0, false));
+		// Создаём резолвер
+		awh::unit::dns_t dns(awh::event::family_t::IPV4);
+		// Настраиваем резолвер на подставной сервер
+		this->setupDot(dns, server, TEST_DELAY, 1);
+		// Включаем запрос и проверку OCSP-сшивки
+		dns.setOCSPStapling(true);
+		// Разрешаем доменное имя
+		const masked_outcome_t result = this->resolveDot(dns, OCSP_BAD_DOMAIN);
+		// Останавливаем подставной сервер
+		server.stop();
+		// Проверяем отказ разрешения
+		ASSERT_TRUE(result.outcome.failed);
+		// Проверяем отсутствие полученного адреса
+		ASSERT_FALSE(result.outcome.resolved);
+		// Проверяем наличие ошибки резолвера
+		ASSERT_TRUE(result.errored);
+		// Проверяем непустое описание ошибки резолвера
+		ASSERT_FALSE(result.description.empty());
+	}
+}
+
+/**
+ * @brief Проверка ECH в рукопожатии DoT
+ *
+ */
+TEST_F(DOTUnitFixture, DotECHHandshakeTest) {
+	// Проверка принятия корректной конфигурации ECH
+	{
+		// Создаём подставной DoT-сервер
+		DOTStubServer server(this->_certificate, this->_privateKey);
+		// Включаем поддержку ECH на сервере
+		server.enableEch(true);
+		// Запускаем сервер, отвечающий сразу
+		ASSERT_TRUE(server.start(0, false));
+		// Проверяем, что перечень конфигураций ECH выработан
+		ASSERT_FALSE(server.echConfig().empty());
+		// Создаём резолвер
+		awh::unit::dns_t dns(awh::event::family_t::IPV4);
+		// Настраиваем резолвер на подставной сервер
+		this->setupDot(dns, server, TEST_DELAY, 1);
+		// Передаём резолверу конфигурацию ECH сервера
+		dns.setECH(server.echConfig());
+		// Разрешаем доменное имя
+		const masked_outcome_t result = this->resolveDot(dns, ECH_ACCEPTED_DOMAIN);
+		// Останавливаем подставной сервер
+		server.stop();
+		// Проверяем успешное разрешение
+		ASSERT_TRUE(result.outcome.resolved);
+		// Проверяем отсутствие отказа
+		ASSERT_FALSE(result.outcome.failed);
+		// Проверяем, что ECH принят сервером
+		ASSERT_TRUE(server.shrouded());
+	}
+	// Проверка отказа при негодной конфигурации ECH
+	{
+		// Создаём подставной DoT-сервер
+		DOTStubServer server(this->_certificate, this->_privateKey);
+		// Запускаем сервер, отвечающий сразу
+		ASSERT_TRUE(server.start(0, false));
+		// Создаём резолвер
+		awh::unit::dns_t dns(awh::event::family_t::IPV4);
+		// Настраиваем резолвер на подставной сервер
+		this->setupDot(dns, server, TEST_DELAY, 1);
+		// Задаём заведомо негодный перечень конфигураций ECH
+		dns.setECH(std::vector <uint8_t> {0x00, 0x02, 0xFE, 0x0C});
+		// Разрешаем доменное имя
+		const masked_outcome_t result = this->resolveDot(dns, ECH_INVALID_DOMAIN);
+		// Останавливаем подставной сервер
+		server.stop();
+		// Проверяем отсутствие полученного адреса
+		ASSERT_FALSE(result.outcome.resolved);
+		// Проверяем отказ разрешения
+		ASSERT_TRUE(result.outcome.failed);
+		// Проверяем наличие ошибки резолвера
+		ASSERT_TRUE(result.errored);
+		// Проверяем непустое описание ошибки резолвера
+		ASSERT_FALSE(result.description.empty());
+	}
 }
