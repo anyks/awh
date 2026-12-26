@@ -22,17 +22,22 @@
  * Стандартные заголовочные файлы
  */
 #include <string>
+#include <memory>
+#include <vector>
 #include <cstdlib>
 #include <iostream>
 
 /**
  * Подключаем заголовочные файлы проекта
  */
+#include "../../../include/sys/fs.hpp"
 #include "../../../include/sys/fmk.hpp"
 #include "../../../include/sys/log.hpp"
 #include "../../../include/net/uri.hpp"
+#include "../../../include/unit/dns.hpp"
 #include "../../../include/args/args.hpp"
 #include "../../../include/client/awh.hpp"
+#include "../../../include/cryptography/tls/coder.hpp"
 
 /**
  * Подавляем системный макрос OPTIONAL, занявший имя члена перечисления args::Schema
@@ -67,12 +72,16 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 	args::args_t args;
 	// Описываем признак синхронного HTTP-запроса
 	static_cast <void> (args.schema().add("sync", 's', args::schema_t::value_t::NONE, "perform a synchronous HTTP GET"));
+	// Описываем файл доверенных центров сертификации TLS
+	static_cast <void> (args.schema().add("cacert", 'c', args::schema_t::value_t::OPTIONAL, "trusted CA certificate file"));
 	// Описываем необязательный адрес прокси-сервера
 	static_cast <void> (args.schema().add("proxy", 'p', args::schema_t::value_t::OPTIONAL, "proxy URL (http/https/socks5)"));
 	// Описываем обязательный адрес назначения
 	static_cast <void> (args.schema().add("url", 'u', args::schema_t::value_t::REQUIRED, "destination URL (http/https/ws/wss)"));
 	// Описываем передаваемое сообщение Websocket
 	static_cast <void> (args.schema().add("message", 'd', args::schema_t::value_t::OPTIONAL, "Websocket message (default hello)"));
+	// Описываем отключение проверки сертификата TLS
+	static_cast <void> (args.schema().add("insecure", 'k', args::schema_t::value_t::NONE, "disable TLS certificate verification"));
 	// Описываем режим прикладного протокола
 	static_cast <void> (args.schema().add("mode", 'm', args::schema_t::value_t::OPTIONAL, "protocol mode: auto, http or websocket (default auto)"));
 	// Разбираем аргументы запуска
@@ -88,10 +97,20 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 		// Возвращаем признак отказа
 		return EXIT_FAILURE;
 	}
+	// Адрес назначения из параметров запуска
+	string target = "";
+	// Если задан именованный параметр адреса
+	if(args.has("url"))
+		// Берём адрес из параметра
+		target = args.get <string> ("url");
+	// Если адрес не задан параметром и передан одним позиционным доводом
+	else if(args.operands().size() == 1)
+		// Берём адрес из позиционного довода
+		target = args.operands().front();
 	// Разбираем адрес назначения
 	uri_t url;
-	// Заполняем URI из параметров запуска
-	url = args.get <string> ("url");
+	// Заполняем URI из найденного адреса
+	url = target;
 	// Если адрес не разобран, завершаем работу
 	if(url.empty() || (url.type() == uri_t::type_t::NONE) || url.scheme().empty() || url.host().empty()){
 		// Выводим сообщение об ошибке
@@ -99,8 +118,77 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 		// Возвращаем признак отказа
 		return EXIT_FAILURE;
 	}
-	// Создаём единый клиент
-	client::awh_t client;
+	// Функция поиска системного файла доверенных центров
+	auto systemCA = []() noexcept -> string {
+		// Кандидаты путей доверенных центров сертификации
+		const vector <string> paths = {
+			"/etc/ssl/cert.pem",
+			"/etc/ssl/certs/ca-certificates.crt",
+			"/etc/pki/tls/certs/ca-bundle.crt"
+		};
+		/**
+		 * Перебираем пути доверенных центров
+		 */
+		for(const auto & path : paths){
+			// Если файл доверенных центров существует — выводим его путь
+			if(fs::type(path) == fs::type_t::FILE)
+				// Выводим найденный путь
+				return path;
+		}
+		// Файл доверенных центров не найден
+		return "";
+	};
+	// Признак защищённого соединения TLS
+	const bool secure = ((url.scheme() == "https") || (url.scheme() == "wss"));
+	// Создаём резолвер доменных имён
+	unit::dns_t dns(event::family_t::IPV4);
+	// Указатель на единый клиент
+	unique_ptr <client::awh_t> clientPtr;
+	// Если соединение защищено TLS
+	if(secure){
+		// Контекст безопасности клиента
+		const tls::coder::id_t ctl = tls::coder::context(event::node_t::CLIENT, event::protocol_t::TCP);
+		// Если контекст безопасности не создан
+		if(ctl == 0){
+			// Выводим сообщение об ошибке
+			cout << "failed to create TLS context" << endl;
+			// Возвращаем признак отказа
+			return EXIT_FAILURE;
+		}
+		// Устанавливаем имя сервера для SNI и проверки сертификата
+		tls::coder::serverNameIndication(ctl, url.host());
+		// Устанавливаем протокол ALPN HTTP/1.1
+		tls::coder::alpn(ctl, {tls::coder::alpn_t{0, "http/1.1"}});
+		// Если проверка сертификата отключена
+		if(args.has("insecure"))
+			// Отключаем проверку сертификата и имени сервера
+			tls::coder::validateServerNameIndication(ctl, false);
+		// Иначе загружаем доверенные центры
+		else {
+			// Путь к файлу доверенных центров
+			string caPath = (args.has("cacert") ? args.get <string> ("cacert") : string());
+			// Если путь не задан — ищем системный файл
+			if(caPath.empty())
+				// Ищем системный файл доверенных центров
+				caPath = systemCA();
+			// Если файл доверенных центров найден
+			if(!caPath.empty())
+				// Загружаем доверенные центры
+				tls::coder::ca(ctl, caPath);
+			// Иначе проверка сертификата невозможна
+			else {
+				// Выводим сообщение об ошибке
+				cout << "CA bundle not found, use --cacert or --insecure" << endl;
+				// Возвращаем признак отказа
+				return EXIT_FAILURE;
+			}
+		}
+		// Создаём единый клиент на транспортном контексте TLS
+		clientPtr = make_unique <client::awh_t> (tls::coder::transport(ctl), & dns);
+	// Иначе создаём единый клиент без TLS
+	} else clientPtr = make_unique <client::awh_t> (0, & dns);
+	// Ссылка на единый клиент
+	client::awh_t & client = *clientPtr;
 	// Если задан адрес прокси-сервера, подключаем его
 	if(args.has("proxy")){
 		// Разбираем адрес прокси-сервера
