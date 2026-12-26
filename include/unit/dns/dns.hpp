@@ -14,13 +14,15 @@
  *
  * \~russian
  * @brief Заголовочный файл модуля DNS-резолвера — класс unit::DNS,
- *        выполняющий асинхронный разбор доменных имён по записям A, AAAA, MX, TXT и другим, с пулом DNS-серверов,
- *        раунд-робин распределением, кешированием и контролем таймаутов
+ *        выполняющий асинхронный разбор доменных имён по записям A, AAAA, MX, TXT и другим по UDP,
+ *        DNS over TLS (RFC 7858) и DNS over HTTPS (RFC 8484), с пулом DNS-серверов,
+ *        раунд-робин распределением, кешированием, контролем таймаутов и опциональной маскировкой TLS-рукопожатия
  *
  * \~english
  * @brief Header file of the DNS resolver module — the unit::DNS class,
- *        which performs the asynchronous resolution of the domain names by the A, AAAA, MX, TXT and other records, with a pool of DNS servers,
- *        round-robin distribution, caching and control of the timeouts
+ *        which performs the asynchronous resolution of the domain names by the A, AAAA, MX, TXT and other records over UDP,
+ *        DNS over TLS (RFC 7858) and DNS over HTTPS (RFC 8484), with a pool of DNS servers,
+ *        round-robin distribution, caching, timeout control and optional TLS handshake masking
  *
  * \~
  *
@@ -1450,8 +1452,9 @@ namespace awh {
 				 * @brief Метод установки конфигураций ECH для рукопожатия TLS
 				 *
 				 * @details Принимает сериализованный ECHConfigList из DNS HTTPS-записи
-				 *          и применяет его при установлении защищённого соединения
-				 *          DoT или DoH. Пустой список отключает ECH.
+				 *          (TYPE65, параметр `ech`) сервера имён и применяет его при установлении
+				 *          защищённого соединения DoT или DoH. Резолвер не запрашивает HTTPS-запись
+				 *          самостоятельно: перечень передаёт вызывающий код. Пустой список отключает ECH.
 				 *
 				 * @param config сериализованный перечень конфигураций ECH
 				 *
@@ -1459,8 +1462,10 @@ namespace awh {
 				 * @brief Method of setting the ECH configurations for the TLS handshake
 				 *
 				 * @details Accepts the serialized ECHConfigList from the DNS HTTPS record
-				 *          and applies it upon establishing a DoT or DoH secured connection.
-				 *          An empty list disables ECH.
+				 *          (TYPE65, `ech` parameter) of the DNS server name and applies it upon
+				 *          establishing a DoT or DoH secured connection. The resolver does not
+				 *          query the HTTPS record itself: the caller supplies the list. An empty
+				 *          list disables ECH.
 				 *
 				 * @param config serialized list of the ECH configurations
 				 *

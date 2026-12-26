@@ -37,6 +37,9 @@
 | **Websocket**              | 6455 |
 | **WebSockets with HTTP/2** | 8441 |
 | **WebSockets with HTTP/3** | 9220 |
+| **DNS**                    | 1035 |
+| **DNS over TLS (DoT)**     | 7858 |
+| **DNS over HTTPS (DoH)**   | 8484 |
 
 ### Implemented HTTP authentications
 | Name       | Description |
@@ -1010,6 +1013,93 @@ $ ./client-http3-connect-tls proxy-host proxy-port target-host target-port user 
 These three use ALPN `http/1.1` and the host name verification against the
 target host; the CA file is the same optional argument and defaults to
 `../sh/certificates/ca.pem`.
+
+---
+
+### DNS resolver (UDP, DoT, DoH)
+
+`awh::unit::dns_t` resolves `A`, `AAAA`, `CNAME`, `MX`, `TXT`, `NS`, `SOA`,
+`PTR` and `ANY` records. UDP is the default transport, so existing code keeps
+its behaviour unchanged. `setProtocol()` switches the same resolver, cache,
+queue, round-robin pool and retry logic to DNS over TLS (RFC 7858) or DNS over
+HTTPS over HTTP/2 (RFC 8484):
+
+```c++
+awh::unit::dns_t dns(awh::event::family_t::IPV4);
+dns.setTargetPort(853);
+dns.setServers(awh::event::family_t::IPV4, {"77.88.8.8"});
+dns.setServerName("common.dot.dns.yandex.net");
+dns.init(awh::event::family_t::IPV4, 1);
+dns.setProtocol(awh::unit::dns_t::protocol_t::DOT);
+```
+
+The connection address is always taken from `setServers()` (IPv4 or IPv6
+literal, no bootstrap resolution of the server name). `setServerName()` sets
+SNI and the certificate verification name for DoT and the `:authority`/SNI
+for DoH. `setPath()` sets the DoH HTTP resource path (default `/dns-query`).
+Certificate verification is always enabled against the system trust store or
+a file passed to `setCAFile()`; there is no silent fallback to UDP on errors —
+failures are reported through `error`/`failure` callbacks.
+
+DoH uses `protocol_t::DOH`, port 443, `POST /dns-query` with
+`content-type`/`accept: application/dns-message` and HTTP/2; the connection is
+reused for sequential questions. DoT uses `protocol_t::DOT`, port 853 and
+RFC 7858 two-byte length framing.
+
+TLS handshake masking is optional and off by default for both DoT and DoH:
+
+```c++
+dns.setGrease(true);
+dns.setCertificateCompression({
+	awh::compressor::method_t::ZLIB,
+	awh::compressor::method_t::BROTLI,
+	awh::compressor::method_t::ZSTD
+});
+dns.setOCSPStapling(true);
+dns.setECH(echConfigList);
+```
+
+- `setGrease(true)` adds GREASE values (RFC 8701) to ClientHello.
+- `setCertificateCompression()` announces RFC 8879 certificate compression
+  algorithms; an empty list disables compression.
+- `setOCSPStapling(true)` requests `status_request` and verifies the stapled
+  OCSP response.
+- `setECH()` takes the serialized ECHConfigList wire bytes from the DNS HTTPS
+  record (TYPE65, `ech` SvcParam) published for the resolver host name. The
+  resolver does not fetch the HTTPS record itself: the caller obtains the
+  `ech` value from DNS and passes it; an empty vector disables ECH, and an
+  invalid list is reported through `error`/`failure`. Yandex DoT/DoH
+  endpoints (`common.dot.dns.yandex.net`) publish no HTTPS record with an
+  `ech` parameter, so ECH needs a provider that publishes one; GREASE,
+  certificate compression and OCSP work with Yandex.
+
+Yandex checkpoints (`77.88.8.8:853` for DoT, `77.88.8.8:443` for DoH, SNI
+`common.dot.dns.yandex.net`) and IPv6 `2a02:6b8::feed:0ff`,
+`2a02:6b8:0:1::feed:0ff` are demonstrated by the dedicated samples:
+
+```bash
+$ ./unit-dot --server 77.88.8.8 --server-name common.dot.dns.yandex.net --domain ya.ru --record A --grease --compress --ocsp
+$ ./unit-doh --server 77.88.8.8 --server-name common.dot.dns.yandex.net --path /dns-query --domain ya.ru --record A --grease --compress --ocsp
+$ ./unit-dot --server 2a02:6b8::feed:0ff --record AAAA
+$ ./unit-doh --server 2a02:6b8::feed:0ff --record AAAA
+```
+
+Both samples accept `--server`, `--port`, `--server-name`, `--ca`, `--domain`,
+`--record`, `--grease`, `--compress [zlib,brotli,zstd]`, `--ocsp` and
+`--ech-file FILE` (serialized ECHConfigList); `unit-doh` also accepts `--path`.
+
+The existing client samples gained the same resolver settings without changing
+their UDP defaults: `client-awh` accepts `--dns-server` (single address),
+`client-web-curl` and `client-websocket-binance` accept `--dns` (comma-separated
+list); all three accept `--dns-protocol udp|dot|doh`, `--dns-port`,
+`--dns-server-name`, `--dns-path`, `--dns-ca`, `--dns-grease`, `--dns-compress`,
+`--dns-ocsp` and `--dns-ech-file`:
+
+```bash
+$ ./client-awh https://anyks.com --sync --dns-protocol dot --dns-server 77.88.8.8 --dns-port 853 --dns-server-name common.dot.dns.yandex.net --dns-grease --dns-compress=zlib --dns-ocsp
+$ ./client-web-curl --dns-protocol doh --dns 77.88.8.8 --dns-port 443 --dns-server-name common.dot.dns.yandex.net --dns-grease --dns-compress=zlib --dns-ocsp https://anyks.com
+$ ./client-websocket-binance --dns-protocol doh --dns 77.88.8.8 --dns-server-name common.dot.dns.yandex.net --limit 1
+```
 
 ---
 
