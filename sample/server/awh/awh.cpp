@@ -22,17 +22,20 @@
  * Стандартные заголовочные файлы
  */
 #include <string>
+#include <memory>
 #include <cstdlib>
 #include <iostream>
 
 /**
  * Подключаем заголовочные файлы проекта
  */
+#include "../../../include/sys/fs.hpp"
 #include "../../../include/sys/fmk.hpp"
 #include "../../../include/sys/log.hpp"
 #include "../../../include/net/uri.hpp"
 #include "../../../include/args/args.hpp"
 #include "../../../include/server/awh.hpp"
+#include "../../../include/cryptography/tls/coder.hpp"
 
 /**
  * Подавляем системный макрос OPTIONAL, занявший имя члена перечисления args::Schema
@@ -67,6 +70,10 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 	args::args_t args;
 	// Описываем адрес слушателя
 	static_cast <void> (args.schema().add("url", 'u', args::schema_t::value_t::OPTIONAL, "listener URL (default http://127.0.0.1:8080)"));
+	// Описываем файл сертификата TLS
+	static_cast <void> (args.schema().add("cert", 'c', args::schema_t::value_t::OPTIONAL, "TLS certificate file (default ../sh/certificates/server/cert.pem)"));
+	// Описываем файл приватного ключа TLS
+	static_cast <void> (args.schema().add("key", 'k', args::schema_t::value_t::OPTIONAL, "TLS private key file (default ../sh/certificates/server/key.pem)"));
 	// Разбираем аргументы запуска
 	if(!args.parse(argc, const_cast <const char **> (argv))){
 		/**
@@ -80,10 +87,24 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 		// Возвращаем признак отказа
 		return EXIT_FAILURE;
 	}
+	// Адрес слушателя из параметров запуска
+	string target = "";
+	// Если задан именованный параметр адреса
+	if(args.has("url"))
+		// Берём адрес из параметра
+		target = args.get <string> ("url");
+	// Если адрес не задан параметром и передан одним позиционным доводом
+	else if(args.operands().size() == 1)
+		// Берём адрес из позиционного довода
+		target = args.operands().front();
+	// Если адрес не задан ни параметром, ни позиционным доводом
+	if(target.empty() && args.operands().empty())
+		// Используем адрес слушателя по умолчанию
+		target = "http://127.0.0.1:8080";
 	// Извлекаем адрес слушателя
 	uri_t url;
-	// Заполняем URI слушателя из параметров запуска
-	url.parse(args.has("url") ? args.get <string> ("url") : "http://127.0.0.1:8080");
+	// Заполняем URI слушателя из найденного адреса
+	url.parse(target);
 	// Если адрес не разобран, завершаем работу
 	if(url.empty() || (url.type() == uri_t::type_t::NONE) || url.scheme().empty() || url.host().empty()){
 		// Выводим сообщение об ошибке
@@ -91,8 +112,53 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 		// Возвращаем признак отказа
 		return EXIT_FAILURE;
 	}
-	// Создаём единый сервер
-	server::awh_t server;
+	// Признак защищённого соединения TLS
+	const bool secure = ((url.scheme() == "https") || (url.scheme() == "wss"));
+	// Указатель на единый сервер
+	unique_ptr <server::awh_t> serverPtr;
+	// Если слушатель защищён TLS
+	if(secure){
+		// Путь к файлу сертификата сервера
+		const string cert = (args.has("cert") ? args.get <string> ("cert") : string("../sh/certificates/server/cert.pem"));
+		// Путь к файлу приватного ключа сервера
+		const string key = (args.has("key") ? args.get <string> ("key") : string("../sh/certificates/server/key.pem"));
+		// Если файл сертификата не найден
+		if(fs::type(cert) != fs::type_t::FILE){
+			// Выводим сообщение об ошибке
+			cout << "certificate file not found: " << cert << endl;
+			// Возвращаем признак отказа
+			return EXIT_FAILURE;
+		}
+		// Если файл приватного ключа не найден
+		if(fs::type(key) != fs::type_t::FILE){
+			// Выводим сообщение об ошибке
+			cout << "private key file not found: " << key << endl;
+			// Возвращаем признак отказа
+			return EXIT_FAILURE;
+		}
+		// Контекст безопасности сервера
+		const tls::coder::id_t cts = tls::coder::context(event::node_t::SERVER, event::protocol_t::TCP);
+		// Если контекст безопасности не создан
+		if(cts == 0){
+			// Выводим сообщение об ошибке
+			cout << "failed to create TLS context" << endl;
+			// Возвращаем признак отказа
+			return EXIT_FAILURE;
+		}
+		// Устанавливаем сертификат сервера
+		tls::coder::certificate(cts, cert);
+		// Устанавливаем приватный ключ сервера
+		tls::coder::privateKey(cts, key);
+		// Устанавливаем протокол ALPN HTTP/1.1
+		tls::coder::alpn(cts, {tls::coder::alpn_t{0, "http/1.1"}});
+		// Отключаем проверку клиентского сертификата
+		tls::coder::validateServerNameIndication(cts, false);
+		// Создаём единый сервер на контексте безопасности
+		serverPtr = make_unique <server::awh_t> (cts);
+	// Иначе создаём единый сервер без TLS
+	} else serverPtr = make_unique <server::awh_t> ();
+	// Ссылка на единый сервер
+	server::awh_t & server = *serverPtr;
 	// Настраиваем слушатель по адресу
 	if(!server.bind(url)){
 		// Выводим сообщение об ошибке настройки
