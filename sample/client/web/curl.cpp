@@ -370,6 +370,14 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 	addOption(parser, "pull-chunk", 0, args::Schema::value_t::REQUIRED, "pull source chunk size in bytes");
 	// Произвольный кодек x-rev
 	addOption(parser, "custom-codec", 0, args::Schema::value_t::NONE, "enable custom x-rev content coding");
+	// Имя сервера DNS для TLS
+	addOption(parser, "dns-server-name", 0, args::Schema::value_t::REQUIRED, "TLS server name for DoT DNS");
+	// Файл доверенных центров DNS TLS
+	addOption(parser, "dns-ca", 0, args::Schema::value_t::REQUIRED, "trusted CA certificate file for DoT DNS");
+	// Протокол DNS-резолвера
+	addOption(parser, "dns-protocol", 0, args::Schema::value_t::REQUIRED, "DNS resolver protocol: udp or dot");
+	// Порт DNS-сервера
+	addOption(parser, "dns-port", 0, args::Schema::value_t::REQUIRED, "DNS server port (default 53 udp, 853 dot)");
 	// Метка подписи HMAC
 	addOption(parser, "hmac-label", 0, args::Schema::value_t::REQUIRED, "HMAC signature label (default sig1)");
 	// Строка User-Agent
@@ -692,6 +700,42 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 	if(parseError.empty() && parser.has("dns"))
 		// Устанавливаем список DNS-серверов
 		options.dnsServers = parser.get <string> ("dns");
+	// Протокол DNS-резолвера
+	if(parseError.empty() && parser.has("dns-protocol")){
+		// Имя протокола DNS в нижнем регистре
+		const string name = fmk::transform(parser.get <string> ("dns-protocol"), fmk::transform_t::LOWER_CASE);
+		// Включаем протокол DoT
+		if(name == "dot")
+			// Протокол DoT
+			options.dnsProtocol = unit::dns_t::protocol_t::DOT;
+		// Включаем протокол UDP
+		else if(name == "udp")
+			// Протокол UDP
+			options.dnsProtocol = unit::dns_t::protocol_t::UDP;
+		// Неизвестный протокол DNS
+		else parseError = ("unsupported DNS protocol: " + name);
+	}
+	// Порт DNS-сервера
+	if(parseError.empty() && parser.has("dns-port")){
+		// Текст порта DNS-сервера
+		const string text = parser.get <string> ("dns-port");
+		// Разобранный порт DNS-сервера
+		uint64_t port = 0;
+		// Разбираем порт DNS-сервера лексическим модулем
+		if(!parseUnsigned(text, port) || (port == 0) || (port > 65535))
+			// Записываем ошибку порта DNS-сервера
+			parseError = ("invalid DNS port: " + text);
+		// Иначе устанавливаем порт DNS-сервера
+		else options.dnsPort = static_cast <uint16_t> (port);
+	}
+	// Имя сервера DNS для TLS
+	if(parseError.empty() && parser.has("dns-server-name"))
+		// Устанавливаем имя сервера DNS для TLS
+		options.dnsServerName = parser.get <string> ("dns-server-name");
+	// Файл доверенных центров DNS TLS
+	if(parseError.empty() && parser.has("dns-ca"))
+		// Устанавливаем файл доверенных центров DNS TLS
+		options.dnsCA = parser.get <string> ("dns-ca");
 	// Строка User-Agent
 	if(parseError.empty() && parser.has("user-agent")){
 		// Отмечаем явное задание строки User-Agent

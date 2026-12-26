@@ -92,7 +92,40 @@ namespace awh {
 				 * \~
 				 */
 				using id_t = uint16_t;
+			private:
+				/**
+				 * \~russian
+				 * @brief Класс состояния шифрованного транспорта резолвера (DoT/DoH)
+				 *
+				 * \~english
+				 * @brief Status class for the resolver's encrypted transport (DoT/DoH)
+				 *
+				 * \~
+				 */
+				class Secure;
 			public:
+				/**
+				 * \~russian
+				 * @brief Протоколы доставки DNS-запросов
+				 *
+				 * @details Определяют транспорт, которым резолвер отправляет сформированный
+				 *          DNS-пакет: обычные UDP-дейтаграммы, DNS over TLS (RFC 7858) или
+				 *          DNS over HTTPS (RFC 8484).
+				 *
+				 * \~english
+				 * @brief Protocols of the delivery of the DNS requests
+				 *
+				 * @details Determine the transport by which the resolver sends the formed
+				 *          DNS packet: ordinary UDP datagrams, DNS over TLS (RFC 7858) or
+				 *          DNS over HTTPS (RFC 8484).
+				 *
+				 * \~
+				 */
+				enum class protocol_t : uint8_t {
+					UDP = 0x00, // Обычный DNS поверх UDP
+					DOT = 0x01, // DNS over TLS (RFC 7858)
+					DOH = 0x02  // DNS over HTTPS (RFC 8484)
+				};
 				/**
 				 * \~russian
 				 * @brief Типы DNS-записей
@@ -500,16 +533,22 @@ namespace awh {
 				 * \~
 				 */
 				typedef struct __AWH_SHARED_EXPORT__ Resolver {
-					// Префикс для переменных окружения (по умолчанию "AWH")
-					string prefix;
 					// UDP-порт DNS-сервера (по умолчанию 53)
 					uint16_t port;
 					// Таймаут ожидания ответа от DNS-сервера (в миллисекундах, по умолчанию 5000)
 					uint32_t delay;
 					// Очередь свободных идентификаторов событий DNS-резолвера (IPv4 и IPv6)
 					queue_t queue;
+					// Протокол доставки DNS-запросов
+					protocol_t protocol;
 					// Список DNS-серверов для выполнения запросов
 					servers_t nameServers;
+					// Путь к файлу доверенных центров сертификации TLS
+					string cafile;
+					// Префикс для переменных окружения (по умолчанию "AWH")
+					string prefix;
+					// Имя сервера для SNI, Host и проверки сертификата
+					string serverName;
 					// Идентификаторы событий DNS-резолвера для IPv4
 					vector <event::id_t> idv4;
 					// Идентификаторы событий DNS-резолвера для IPv6
@@ -602,6 +641,49 @@ namespace awh {
 				// Блокировка доступа к состоянию передачи DNS-запросов
 				mutable lock_state_t <std::mutex> _mtx;
 			private:
+				// Состояние шифрованного транспорта
+				unique_ptr <Secure> _secure;
+			private:
+				/**
+				 * \~russian
+				 * @brief Метод отправки DNS-пакета выбранным протоколом
+				 *
+				 * @param eid  идентификатор события резолвера
+				 * @param data данные DNS-пакета
+				 * @param size размер DNS-пакета
+				 * @return     результат отправки
+				 *
+				 * \~english
+				 * @brief Method of sending a DNS packet by the selected protocol
+				 *
+				 * @param eid  identifier of the resolver event
+				 * @param data data of the DNS packet
+				 * @param size size of the DNS packet
+				 * @return     result of the sending
+				 *
+				 * \~
+				 */
+				bool sendPacket(const event::id_t eid, const uint8_t * data, const size_t size) noexcept;
+			private:
+				/**
+				 * \~russian
+				 * @brief Метод отказа привязанного к событию DNS-запроса
+				 *
+				 * @param eid         идентификатор события резолвера
+				 * @param error       код ошибки
+				 * @param description описание ошибки
+				 *
+				 * \~english
+				 * @brief Method of failing the DNS request attached to the event
+				 *
+				 * @param eid         identifier of the resolver event
+				 * @param error       error code
+				 * @param description description of the error
+				 *
+				 * \~
+				 */
+				void failTransfer(const event::id_t eid, const event::error_t error, const string & description) noexcept;
+			private:
 				/**
 				 * \~russian
 				 * @brief Метод сохранения дампа DNS-кэша в файл
@@ -639,14 +721,14 @@ namespace awh {
 				 * \~russian
 				 * @brief Метод обработки событий загрузки локальных хостов
 				 *
-				 * @param      идентификатор события загрузки локальных хостов
+				 * @param eid  идентификатор события загрузки локальных хостов
 				 * @param data данные события загрузки локальных хостов
 				 * @param size размер данных события загрузки локальных хостов
 				 *
 				 * \~english
 				 * @brief Method of processing the loading events of the local hosts
 				 *
-				 * @param      identifier of the loading event of the local hosts
+				 * @param eid  identifier of the loading event of the local hosts
 				 * @param data data of the loading event of the local hosts
 				 * @param size data size of the loading event of the local hosts
 				 *
@@ -1222,6 +1304,69 @@ namespace awh {
 				 * \~
 				 */
 				void setTimeout(const uint32_t delay) noexcept;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод установки файла доверенных центров сертификации TLS
+				 *
+				 * @details При отсутствии заданного файла используется системное хранилище
+				 *          доверенных центров сертификации, если оно найдено.
+				 *
+				 * @param filename путь к файлу доверенных центров сертификации
+				 *
+				 * \~english
+				 * @brief Method of setting the file of the trusted certification authorities of TLS
+				 *
+				 * @details If no file is set, the system store of the trusted certification
+				 *          authorities is used when found.
+				 *
+				 * @param filename path to the file of the trusted certification authorities
+				 *
+				 * \~
+				 */
+				void setCAFile(string_view filename) noexcept;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод установки имени сервера для TLS
+				 *
+				 * @details Имя используется как SNI и имя для проверки сертификата в DoT,
+				 *          а также как имя узла (`:authority`/`Host`) и SNI в DoH.
+				 *          Адрес подключения при этом остаётся из списка DNS-серверов.
+				 *
+				 * @param name доменное имя сервера DNS
+				 *
+				 * \~english
+				 * @brief Method of setting the server name for TLS
+				 *
+				 * @details The name is used as SNI and the certificate verification name in DoT,
+				 *          and also as the host name (`:authority`/`Host`) and SNI in DoH.
+				 *          The connection address still comes from the list of DNS servers.
+				 *
+				 * @param name domain name of the DNS server
+				 *
+				 * \~
+				 */
+				void setServerName(string_view name) noexcept;
+			public:
+				/**
+				 * \~russian
+				 * @brief Метод установки протокола доставки DNS-запросов
+				 *
+				 * @details При смене протокола существующие события резолверов пересоздаются:
+				 *          для UDP остаются дейтаграммные сокеты, для DoT создаются
+				 *          потоковые TLS-соединения, для DoH — соединения HTTPS.
+				 *
+				 * \~english
+				 * @brief Method of setting the protocol of the delivery of the DNS requests
+				 *
+				 * @details On a protocol change the existing resolver events are recreated:
+				 *          UDP keeps datagram sockets, DoT creates stream TLS connections,
+				 *          DoH creates HTTPS connections.
+				 *
+				 * \~
+				 */
+				void setProtocol(const protocol_t protocol) noexcept;
 			public:
 				/**
 				 * \~russian

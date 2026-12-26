@@ -33,7 +33,7 @@
 #include <unordered_set>
 
 /**
- * Для операционной системы MS Windows
+ * @brief Для операционной системы MS Windows
  *
  * @note Заголовки эти принадлежат POSIX и у MS Windows отсутствуют.
  *       Соответствующие им объявления приходят там из winsock2.h,
@@ -70,6 +70,11 @@
 #include "../../include/sys/macro/global.hpp"
 #include "../../include/encoding/ascii.hpp"
 #include "../../include/encoding/idna/idna.hpp"
+
+/**
+ * Подключаем внутренний заголовочный файл проекта
+ */
+#include "dns/internal.hpp"
 
 /**
  * Используем стандартное пространство имён
@@ -221,7 +226,7 @@ namespace {
 	 * @return  результат сравнения
 	 *
 	 */
-	static __AWH_INLINE__ bool sameAddress(const net::addr_t * a, const net::addr_t * b) noexcept {
+	static __AWH_INLINE__ bool __awh_same_address__(const net::addr_t * a, const net::addr_t * b) noexcept {
 		// Если один из адресов не передан
 		if((a == nullptr) || (b == nullptr))
 			// Адреса не совпадают
@@ -253,13 +258,13 @@ namespace {
 	 * @param record  запись для добавления или обновления
 	 *
 	 */
-	static __AWH_INLINE__ void upsertEntryIP(vector <entry_ip_t> & entries, entry_ip_t && record) noexcept {
+	static __AWH_INLINE__ void __awh_upsert_entry_ip__(vector <entry_ip_t> & entries, entry_ip_t && record) noexcept {
 		/**
 		 * Выполняем перебор всех записей домена
 		 */
 		for(auto & entry : entries){
 			// Если IP-адрес уже присутствует в списке
-			if(sameAddress(entry.ip.get(), record.ip.get())){
+			if(::__awh_same_address__(entry.ip.get(), record.ip.get())){
 				// Обновляем время жизни записи
 				entry.life = record.life;
 				// Обновляем флаг локальной записи
@@ -278,7 +283,7 @@ namespace {
 	 * @param record  запись для добавления или обновления
 	 *
 	 */
-	static __AWH_INLINE__ void upsertEntryDomain(vector <entry_domain_t> & entries, entry_domain_t && record) noexcept {
+	static __AWH_INLINE__ void __awh_upsert_entry_domain__(vector <entry_domain_t> & entries, entry_domain_t && record) noexcept {
 		/**
 		 * Выполняем перебор всех записей IP-адреса
 		 */
@@ -404,7 +409,7 @@ namespace {
 	 * @return    абсолютное время истечения записи (в миллисекундах)
 	 *
 	 */
-	static constexpr uint64_t cacheLifeFromTtl(const uint64_t now, const uint32_t ttl) noexcept {
+	static constexpr uint64_t __awh_cache_life_from_ttl__(const uint64_t now, const uint32_t ttl) noexcept {
 		// Если время жизни не установлено
 		if(ttl == 0)
 			// Возвращаем нулевое значение (запись без срока истечения)
@@ -1712,8 +1717,8 @@ awh::unit::DNS::Servers::Servers() noexcept :
  *
  */
 awh::unit::DNS::Resolver::Resolver() noexcept :
- prefix{AWH_SHORT_NAME},
- port(53), delay(5000),
+ port(53), delay(5000), protocol(protocol_t::UDP),
+ cafile{""}, prefix{AWH_SHORT_NAME}, serverName{""}, 
  sourceIPv4(nullptr), sourceIPv6(nullptr) {}
 
 /**
@@ -1722,6 +1727,104 @@ awh::unit::DNS::Resolver::Resolver() noexcept :
  */
 awh::unit::DNS::Transfer::Transfer() noexcept : attempts(3), maxPackets(200) {}
 
+/**
+ * @brief Метод отправки DNS-пакета выбранным протоколом
+ *
+ * @param eid  идентификатор события резолвера
+ * @param data данные DNS-пакета
+ * @param size размер DNS-пакета
+ * @return     результат отправки
+ *
+ */
+bool awh::unit::DNS::sendPacket(const event::id_t eid, const uint8_t * data, const size_t size) noexcept {
+	// Если выбран обычный DNS поверх UDP
+	if(this->_resolver.protocol == protocol_t::UDP)
+		// Отправляем дейтаграмму DNS-запроса
+		return (engine::io::send(eid, data, size) > 0);
+	// Если выбран DNS over TLS
+	if(this->_resolver.protocol == protocol_t::DOT)
+		// Отправляем DNS-запрос через защищённое соединение
+		return this->_secure->send(eid, data, size);
+	// Для остальных протоколов отправка пока не поддержана
+	return false;
+}
+/**
+ * @brief Метод отказа привязанного к событию DNS-запроса
+ *
+ * @param eid         идентификатор события резолвера
+ * @param error       код ошибки
+ * @param description описание ошибки
+ *
+ */
+void awh::unit::DNS::failTransfer(const event::id_t eid, const event::error_t error, const string & description) noexcept {
+	/**
+	 * Выполняем перехват ошибок
+	 */
+	try {
+		// Идентификатор DNS-запроса
+		id_t id = 0;
+		// Признак найденной привязки события
+		bool found = false;
+		// Доменное имя запроса
+		string domain = "unknown";
+		// Тип записи запроса
+		record_t record = record_t::NONE;
+		{
+			// Блокируем доступ к состоянию передачи DNS-запросов
+			const locker_t <> lock(this->_mtx);
+			// Ищем привязку события к DNS-запросу
+			auto attachedIt = this->_transfer.attached.find(eid);
+			// Если привязка события найдена
+			if(attachedIt != this->_transfer.attached.end()){
+				// Получаем идентификатор DNS-запроса
+				id = attachedIt->second;
+				// Ищем активный пакет DNS-запроса
+				auto waitingIt = this->_transfer.waiting.find(id);
+				// Если активный пакет найден
+				if(waitingIt != this->_transfer.waiting.end()){
+					// Смещение флагов вопроса в DNS-пакете
+					size_t offset = sizeof(::dns::head_t);
+					// Декодируем доменное имя из DNS-пакета
+					domain = ::dns::decodeDomainName(waitingIt->second.payload.buffer.get(), waitingIt->second.payload.size, offset);
+					// Читаемые флаги вопроса DNS-пакета
+					::dns::q_flags_t qflags;
+					// Читаем флаги вопроса из DNS-пакета
+					::memcpy(&qflags, &waitingIt->second.payload.buffer.get()[offset], sizeof(qflags));
+					// Извлекаем тип записи из флагов вопроса
+					record = static_cast <record_t> (ntohs(qflags.type));
+					// Удаляем активный пакет из очереди
+					this->_transfer.waiting.erase(waitingIt);
+				}
+				// Удаляем привязку события к DNS-запросу
+				this->_transfer.attached.erase(attachedIt);
+				// Возвращаем событие в очередь свободных резолверов
+				this->_resolver.queue.push(eid);
+				// Отмечаем найденную привязку
+				found = true;
+			}
+		}
+		// Если привязка события не найдена — выходим
+		if(!found)
+			// Завершаем обработку
+			return;
+		// Получаем идентификатор функции обратного вызова ошибки
+		const callback_t::id_t fid = this->_callback.id("error");
+		// Если функция обратного вызова ошибки установлена
+		if(this->_callback.is(fid))
+			// Вызываем функцию обратного вызова ошибки
+			this->_callback.call <void (const event::id_t, const event::error_t, const string &)> (fid, eid, error, description);
+		// Иначе записываем ошибку в лог
+		else log::print("%s", log::flag_t::WARNING, description.c_str());
+		// Вызываем функцию обратного вызова отказа резолвинга
+		this->_callback.call <void (const id_t, const record_t, const string &)> ("failure", id, record, domain);
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		// Записываем ошибку в лог
+		log::print("%s", log::flag_t::CRITICAL, error.what());
+	}
+}
 /**
  * @brief Метод сохранения дампа DNS-кэша в файл
  *
@@ -2398,7 +2501,7 @@ void awh::unit::DNS::response(const event::id_t eid, const uint8_t * data, const
 			// Выполняем поиск привязки события к DNS-запросу
 			auto attachedIt = this->_transfer.attached.find(eid);
 			/**
-			 * Если привязка отсутствует или идентификатор не совпадает
+			 * @brief Если привязка отсутствует или идентификатор не совпадает
 			 *
 			 * @note Ожидание при этом продолжается с прерванного места: приход данных
 			 *       снял срок ожидания ответа, а ответ оказался не наш - чужой, шумовой
@@ -2407,6 +2510,7 @@ void awh::unit::DNS::response(const event::id_t eid, const uint8_t * data, const
 			 *       нечем. Продолжается оно именно остатком, а не сроком полным, иначе
 			 *       всякий чужой ответ отодвигал бы отказ и поток таких ответов не дал
 			 *       бы наступить ему вовсе
+			 *
 			 */
 			if((attachedIt == this->_transfer.attached.end()) || (attachedIt->second != id)){
 				// Выполняем продолжение прерванного ожидания ответа
@@ -2417,11 +2521,12 @@ void awh::unit::DNS::response(const event::id_t eid, const uint8_t * data, const
 			// Выполняем поиск пакета в контейнере активных пакетов
 			auto waitingIt = this->_transfer.waiting.find(id);
 			/**
-			 * Если пакет не найден в контейнере активных пакетов
+			 * @brief Если пакет не найден в контейнере активных пакетов
 			 *
 			 * @note Ожидание здесь не продолжается: вопроса с таким номером на учёте
 			 *       нет вовсе, а значит срок по нему уже истёк и отказ выдан. Ответ
 			 *       этот запоздал, и ждать по нему больше нечего
+			 *
 			 */
 			if(waitingIt == this->_transfer.waiting.end())
 				// Игнорируем ответ без ожидающего запроса
@@ -3021,7 +3126,7 @@ void awh::unit::DNS::response(const event::id_t eid, const uint8_t * data, const
 						// Удаляем пакет из очереди на отправку
 						this->_transfer.packets.pop();
 						// Отправляем DNS-запрос
-						engine::io::send(eid, ret.first->second.payload.buffer.get(), ret.first->second.payload.size);
+						this->sendPacket(eid, ret.first->second.payload.buffer.get(), ret.first->second.payload.size);
 						// Выходим из функции
 						return;
 					}
@@ -3067,7 +3172,7 @@ bool awh::unit::DNS::timeout(const event::id_t eid, const event::action_t action
 	 */
 	try {
 		// Если таймаут истёк для действия чтения
-		if(action == event::action_t::READ){
+		if((action == event::action_t::READ) || ((this->_resolver.protocol != protocol_t::UDP) && (action == event::action_t::CONNECT))){
 			// Идентификатор DNS-запроса
 			id_t id = 0;
 			// Декодируем доменное имя
@@ -3118,8 +3223,12 @@ bool awh::unit::DNS::timeout(const event::id_t eid, const event::action_t action
 							if(const net::addr_t * server = this->_resolver.nameServers.get(family))
 								// Переключаем DNS-резолвер на следующий сервер
 								engine::target::set(eid, server);
+							// Для шифрованного транспорта пересоздаём соединение
+							if(this->_resolver.protocol != protocol_t::UDP)
+								// Пересоздаём защищённое соединение к выбранному серверу
+								this->_secure->restart(eid);
 							// Повторно отправляем DNS-запрос
-							engine::io::send(eid, j->second.payload.buffer.get(), j->second.payload.size);
+							this->sendPacket(eid, j->second.payload.buffer.get(), j->second.payload.size);
 							// Продолжаем ожидание ответа
 							return false;
 						}
@@ -3134,11 +3243,12 @@ bool awh::unit::DNS::timeout(const event::id_t eid, const event::action_t action
 						// Читаемые флаги вопроса пакета запроса
 						::dns::q_flags_t qflags;
 						/**
-						 * Выполняем чтение флагов вопроса переносом байтов
+						 * @brief Выполняем чтение флагов вопроса переносом байтов
 						 *
 						 * @note Флаги стоят за доменным именем произвольной длины, и место
 						 *       их в пакете выравниванию не подчиняется: читать их
 						 *       наложением записи нельзя
+						 *
 						 */
 						::memcpy(&qflags, &j->second.payload.buffer.get()[offset], sizeof(qflags));
 						// Извлекаем тип запроса из флагов запроса
@@ -3152,11 +3262,12 @@ bool awh::unit::DNS::timeout(const event::id_t eid, const event::action_t action
 								// Получаем указатель на заголовок DNS
 								::dns::head_t * header = reinterpret_cast <::dns::head_t *> (this->_transfer.packets.front().payload.buffer.get());
 								/**
-								 * Если номер очередного вопроса на учёте ещё не занят
+								 * @brief Если номер очередного вопроса на учёте ещё не занят
 								 *
 								 * @note Сличается он до переноса пакета по той же причине,
 								 *       что и при разборе ответа: занятый номер обратил бы
 								 *       перенос в потерю вопроса и повторную отправку чужого
+								 *
 								 */
 								if(this->_transfer.waiting.find(ntohs(header->id)) == this->_transfer.waiting.end()){
 									// Добавляем пакет в контейнер активных пакетов
@@ -3166,7 +3277,7 @@ bool awh::unit::DNS::timeout(const event::id_t eid, const event::action_t action
 									// Удаляем пакет из очереди на отправку
 									this->_transfer.packets.pop();
 									// Отправляем DNS-запрос
-									engine::io::send(eid, ret.first->second.payload.buffer.get(), ret.first->second.payload.size);
+									this->sendPacket(eid, ret.first->second.payload.buffer.get(), ret.first->second.payload.size);
 									// Продолжаем ожидание ответа
 									return false;
 								}
@@ -3320,7 +3431,7 @@ string awh::unit::DNS::encode(string_view domain) const noexcept {
 		// Если доменное имя передано
 		if(!domain.empty() && (domain.front() != '-') && (domain.back() != '-')){
 			/**
-			 * Для операционной системы MS Windows, если не затребован модуль приведения
+			 * @brief Для операционной системы MS Windows, если не затребован модуль приведения
 			 *
 			 * @details Приведение доменных имён средствами операционной системы задано
 			 *          прежним изданием стандарта и с приложением по обработке доменных
@@ -3419,7 +3530,7 @@ string awh::unit::DNS::decode(string_view domain) const noexcept {
 		// Если доменное имя передано
 		if(!domain.empty() && (domain.front() != '-') && (domain.back() != '-')){
 			/**
-			 * Для операционной системы MS Windows, если не затребован модуль приведения
+			 * @brief Для операционной системы MS Windows, если не затребован модуль приведения
 			 *
 			 * @details Приведение доменных имён средствами операционной системы задано
 			 *          прежним изданием стандарта и с приложением по обработке доменных
@@ -4893,7 +5004,7 @@ void awh::unit::DNS::pushAddressToCache(string_view domain, const net::addr_t * 
 				// Если время жизни кэша установлено
 				if(ttl > 0)
 					// Устанавливаем время жизни
-					record.life = ::cacheLifeFromTtl(now, ttl);
+					record.life = ::__awh_cache_life_from_ttl__(now, ttl);
 				/**
 				 * Определяем тип адреса
 				 */
@@ -4915,9 +5026,9 @@ void awh::unit::DNS::pushAddressToCache(string_view domain, const net::addr_t * 
 							// Если время жизни кэша установлено
 							if(ttl > 0)
 								// Устанавливаем время жизни
-								record.life = ::cacheLifeFromTtl(now, ttl);
+								record.life = ::__awh_cache_life_from_ttl__(now, ttl);
 							// Выполняем добавление или обновление IP-адреса
-							::upsertEntryDomain(i->second, ::move(record));
+							::__awh_upsert_entry_domain__(i->second, ::move(record));
 						// Если IP-адрес не найден в кэше
 						} else {
 							// Создаём список записей IP-адресов
@@ -4945,9 +5056,9 @@ void awh::unit::DNS::pushAddressToCache(string_view domain, const net::addr_t * 
 							// Устанавливаем доменное имя
 							record.domain = domain;
 							// Устанавливаем время жизни
-							record.life = ::cacheLifeFromTtl(now, ttl);
+							record.life = ::__awh_cache_life_from_ttl__(now, ttl);
 							// Выполняем добавление или обновление IP-адреса
-							::upsertEntryDomain(i->second, ::move(record));
+							::__awh_upsert_entry_domain__(i->second, ::move(record));
 						// Если IP-адрес не найден в кэше
 						} else {
 							// Создаём список записей IP-адресов
@@ -4962,7 +5073,7 @@ void awh::unit::DNS::pushAddressToCache(string_view domain, const net::addr_t * 
 					} break;
 				}
 				// Выполняем добавление или обновление IP-адреса
-				::upsertEntryIP(i->second, ::move(record));
+				::__awh_upsert_entry_ip__(i->second, ::move(record));
 			// Если в кэше доменное имя не найдено
 			} else {
 				// Создаём список записей IP-адресов
@@ -4970,7 +5081,7 @@ void awh::unit::DNS::pushAddressToCache(string_view domain, const net::addr_t * 
 				// Получаем текущую метку времени
 				const uint64_t now = fmk::timestamp <uint64_t> (fmk::chrono_t::MILLISECONDS);
 				// Устанавливаем время жизни
-				entry.back().life = ::cacheLifeFromTtl(now, ttl);
+				entry.back().life = ::__awh_cache_life_from_ttl__(now, ttl);
 				/**
 				 * Определяем тип адреса
 				 */
@@ -4990,9 +5101,9 @@ void awh::unit::DNS::pushAddressToCache(string_view domain, const net::addr_t * 
 							// Устанавливаем доменное имя
 							record.domain = domain;
 							// Устанавливаем время жизни
-							record.life = ::cacheLifeFromTtl(now, ttl);
+							record.life = ::__awh_cache_life_from_ttl__(now, ttl);
 							// Выполняем добавление или обновление IP-адреса
-							::upsertEntryDomain(i->second, ::move(record));
+							::__awh_upsert_entry_domain__(i->second, ::move(record));
 						// Если IP-адрес не найден в кэше
 						} else {
 							// Создаём список записей IP-адресов
@@ -5000,7 +5111,7 @@ void awh::unit::DNS::pushAddressToCache(string_view domain, const net::addr_t * 
 							// Устанавливаем доменное имя
 							entry.back().domain = domain;
 							// Устанавливаем время жизни
-							entry.back().life = ::cacheLifeFromTtl(now, ttl);
+							entry.back().life = ::__awh_cache_life_from_ttl__(now, ttl);
 							// Добавляем новую запись в кэш IP-адресов
 							::__awh_cache__.ipv4.emplace(awh_cast <const net::addr_net_ipv4_t *> (ip)->address, ::move(entry));
 						}
@@ -5020,9 +5131,9 @@ void awh::unit::DNS::pushAddressToCache(string_view domain, const net::addr_t * 
 							// Устанавливаем доменное имя
 							record.domain = domain;
 							// Устанавливаем время жизни
-							record.life = ::cacheLifeFromTtl(now, ttl);
+							record.life = ::__awh_cache_life_from_ttl__(now, ttl);
 							// Выполняем добавление или обновление IP-адреса
-							::upsertEntryDomain(i->second, ::move(record));
+							::__awh_upsert_entry_domain__(i->second, ::move(record));
 						// Если IP-адрес не найден в кэше
 						} else {
 							// Создаём список записей IP-адресов
@@ -5032,7 +5143,7 @@ void awh::unit::DNS::pushAddressToCache(string_view domain, const net::addr_t * 
 							// Если время жизни кэша установлено
 							if(ttl > 0)
 								// Устанавливаем время жизни
-								entry.back().life = ::cacheLifeFromTtl(now, ttl);
+								entry.back().life = ::__awh_cache_life_from_ttl__(now, ttl);
 							// Добавляем новую запись в кэш IP-адресов
 							::__awh_cache__.ipv6.emplace(awh_cast <const net::addr_net_ipv6_t *> (ip)->address, ::move(entry));
 						}
@@ -5425,6 +5536,136 @@ void awh::unit::DNS::setTimeout(const uint32_t delay) noexcept {
 	}
 }
 /**
+ * @brief Метод установки файла доверенных центров сертификации TLS
+ *
+ * @param filename путь к файлу доверенных центров сертификации
+ *
+ */
+void awh::unit::DNS::setCAFile(string_view filename) noexcept {
+	/**
+	 * Выполняем перехват ошибок
+	 */
+	try {
+		// Обновляем путь к файлу доверенных центров сертификации
+		this->_resolver.cafile.assign(filename.data(), filename.size());
+		// Если используется шифрованный транспорт
+		if(this->_resolver.protocol != protocol_t::UDP){
+			// Если пул IPv4 создан — пересоздаём его
+			if(!this->_resolver.idv4.empty())
+				// Пересоздаём пул IPv4
+				this->init(event::family_t::IPV4, static_cast <uint16_t> (this->_resolver.idv4.size()));
+			// Если пул IPv6 создан — пересоздаём его
+			if(!this->_resolver.idv6.empty())
+				// Пересоздаём пул IPv6
+				this->init(event::family_t::IPV6, static_cast <uint16_t> (this->_resolver.idv6.size()));
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {filename}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+/**
+ * @brief Метод установки имени сервера для TLS
+ *
+ * @param name доменное имя сервера DNS
+ *
+ */
+void awh::unit::DNS::setServerName(string_view name) noexcept {
+	/**
+	 * Выполняем перехват ошибок
+	 */
+	try {
+		// Обновляем имя сервера для TLS
+		this->_resolver.serverName.assign(name.data(), name.size());
+		// Если используется шифрованный транспорт
+		if(this->_resolver.protocol != protocol_t::UDP){
+			// Если пул IPv4 создан — пересоздаём его
+			if(!this->_resolver.idv4.empty())
+				// Пересоздаём пул IPv4
+				this->init(event::family_t::IPV4, static_cast <uint16_t> (this->_resolver.idv4.size()));
+			// Если пул IPv6 создан — пересоздаём его
+			if(!this->_resolver.idv6.empty())
+				// Пересоздаём пул IPv6
+				this->init(event::family_t::IPV6, static_cast <uint16_t> (this->_resolver.idv6.size()));
+		}
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {name}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+/**
+ * @brief Метод установки протокола доставки DNS-запросов
+ *
+ * @param protocol протокол доставки DNS-запросов
+ *
+ */
+void awh::unit::DNS::setProtocol(const protocol_t protocol) noexcept {
+	/**
+	 * Выполняем перехват ошибок
+	 */
+	try {
+		// Если протокол не изменился — выходим
+		if(this->_resolver.protocol == protocol)
+			// Выходим из метода
+			return;
+		// Запоминаем новый протокол доставки
+		this->_resolver.protocol = protocol;
+		// Если пул IPv4 создан — пересоздаём его
+		if(!this->_resolver.idv4.empty())
+			// Пересоздаём пул IPv4
+			this->init(event::family_t::IPV4, static_cast <uint16_t> (this->_resolver.idv4.size()));
+		// Если пул IPv6 создан — пересоздаём его
+		if(!this->_resolver.idv6.empty())
+			// Пересоздаём пул IPv6
+			this->init(event::family_t::IPV6, static_cast <uint16_t> (this->_resolver.idv6.size()));
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {static_cast <uint16_t> (protocol)}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+}
+/**
  * @brief Метод получения количества DNS-резолверов для выполнения запросов к DNS-серверам
  *
  * @param family семейство IP-адресов IPv4/IPv6
@@ -5487,6 +5728,12 @@ bool awh::unit::DNS::init(const event::family_t family, const uint16_t count) no
 	try {
 		// Блокируем доступ к состоянию передачи DNS-запросов и очереди резолверов
 		const locker_t <> lock(this->_mtx);
+		// Освобождаем события прошлой инициализации семейства
+		this->_secure->detach(family);
+		// Для шифрованных протоколов создаём пул защищённых соединений
+		if(this->_resolver.protocol != protocol_t::UDP)
+			// Возвращаем результат создания пула защищённых соединений
+			return this->_secure->open(family, count);
 		/**
 		 * Определяем семейство события
 		 */
@@ -5731,7 +5978,7 @@ void awh::unit::DNS::setTargetPort(const uint16_t port) noexcept {
 		// Устанавливаем порт события
 		this->_resolver.port = port;
 		/**
-		 * Переносим новый порт на уже заведённые события резолвера
+		 * @brief Переносим новый порт на уже заведённые события резолвера
 		 *
 		 * @warning Без переноса метод оставался ловушкой: события заводятся ещё
 		 *          конструктором, порт им достаётся пятьдесят третий, и заданный
@@ -5745,6 +5992,7 @@ void awh::unit::DNS::setTargetPort(const uint16_t port) noexcept {
 		 *       дейтаграммный клиент к серверу **подключается**, и порт назначения
 		 *       закреплён за сокетом самим подключением. Выставление порта уже
 		 *       подключённому сокету настройку меняет, а движение - нет
+		 *
 		 */
 		if(!this->_resolver.idv4.empty())
 			// Переинициализируем DNS-резолвер для семейства IPv4
@@ -6890,7 +7138,7 @@ bool awh::unit::DNS::search(const id_t id, const net::addr_t * ip, const uint32_
 				// Добавляем идентификатор события клиента DNS-резолвера в контейнер соответствий с DNS-запросами
 				else this->_transfer.attached.emplace(eid, id);
 				// Отправляем DNS-запрос
-				return (engine::io::send(eid, ::dns::buffer, size) > 0);
+				return this->sendPacket(eid, ::dns::buffer, size);
 			}
 		}
 	/**
@@ -7108,7 +7356,7 @@ bool awh::unit::DNS::request(const id_t id, const record_t record, string_view d
 			// Добавляем идентификатор события клиента DNS-резолвера в контейнер соответствий с DNS-запросами
 			else this->_transfer.attached.emplace(eid, id);
 			// Отправляем DNS-запрос
-			return (engine::io::send(eid, ::dns::buffer, size) > 0);
+			return this->sendPacket(eid, ::dns::buffer, size);
 		}
 	/**
 	 * Если возникает ошибка
@@ -7414,7 +7662,7 @@ bool awh::unit::DNS::resolve(const id_t id, const event::family_t family, string
 				// Добавляем идентификатор события клиента DNS-резолвера в контейнер соответствий с DNS-запросами
 				else this->_transfer.attached.emplace(eid, id);
 				// Отправляем DNS-запрос
-				return (engine::io::send(eid, ::dns::buffer, size) > 0);
+				return this->sendPacket(eid, ::dns::buffer, size);
 			}
 		}
 	/**
@@ -7496,6 +7744,8 @@ awh::unit::DNS::DNS() noexcept : unit_t(), _addr(), _binbox() {
 	 * Инициализация DNS-сервера
 	 */
 	this->_resolver.nameServers.init();
+	// Создаём состояние шифрованного транспорта
+	this->_secure = make_unique <secure_t> (this);
 	// Выполняем инициализацию 5-и DNS-резолверов IPv4 по умолчанию
 	this->init(event::family_t::IPV4, 5);
 	// Выполняем инициализацию 5-и DNS-резолверов IPv6 по умолчанию
@@ -7507,7 +7757,7 @@ awh::unit::DNS::DNS() noexcept : unit_t(), _addr(), _binbox() {
  * @param family семейство IP-адресов IPv4/IPv6
  *
  */
-awh::unit::DNS::DNS(const event::family_t family) noexcept : unit_t(), _addr(), _binbox() {
+awh::unit::DNS::DNS(const event::family_t family) noexcept : _secure(nullptr) {
 	// Активируем работу мьютекса блокировки доступа к состоянию передачи DNS-запросов
 	this->_mtx.enabled = (::__awh_thread_safety__ == event::mode_t::ENABLED);
 	// Устанавливаем режим безопасности работы потоков для функции обратного вызова
@@ -7561,6 +7811,8 @@ awh::unit::DNS::DNS(const event::family_t family) noexcept : unit_t(), _addr(), 
 	 * Инициализация DNS-сервера
 	 */
 	this->_resolver.nameServers.init();
+	// Создаём состояние шифрованного транспорта
+	this->_secure = make_unique <secure_t> (this);
 	// Выполняем инициализацию 5-и DNS-резолверов
 	this->init(family, 5);
 }
@@ -7569,6 +7821,13 @@ awh::unit::DNS::DNS(const event::family_t family) noexcept : unit_t(), _addr(), 
  *
  */
 awh::unit::DNS::~DNS() noexcept {
+	// Если состояние шифрованного транспорта создано
+	if(this->_secure != nullptr){
+		// Освобождаем события и контексты TLS IPv4
+		this->_secure->detach(event::family_t::IPV4);
+		// Освобождаем события и контексты TLS IPv6
+		this->_secure->detach(event::family_t::IPV6);
+	}
 	// Если событие таймера для периодической очистки кэша активно
 	if(::__awh_cache__.tid > 0)
 		// Удаляем событие таймера для периодической очистки кэша

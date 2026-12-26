@@ -118,6 +118,8 @@ namespace webclient {
 		uint8_t retries;
 		// Предел перенаправлений
 		uint8_t redirects;
+		// Порт DNS-сервера
+		uint16_t dnsPort;
 		// Сторожевой таймаут в миллисекундах
 		uint32_t timeout;
 		// Токен проверки живости соединения (ноль отключает)
@@ -132,6 +134,8 @@ namespace webclient {
 		body_mode_t mode;
 		// Семейство адресов по умолчанию
 		event::family_t family;
+		// Протокол DNS-резолвера
+		unit::dns_t::protocol_t dnsProtocol;
 		// Адрес запроса
 		string url;
 		// Объявляем key
@@ -150,6 +154,8 @@ namespace webclient {
 		string keyId;
 		// Метка подписи HMAC
 		string label;
+		// Путь к файлу доверенных центров DNS TLS
+		string dnsCA;
 		// Путь к файлу доверенных центров сертификации
 		string cacert;
 		// Метод запроса
@@ -162,6 +168,8 @@ namespace webclient {
 		string resolveHost;
 		// Объявляем resolveAddr
 		string resolveAddr;
+		// Имя сервера DNS для TLS
+		string dnsServerName;
 		// Список встроенных кодеков сжатия ответа
 		vector <string> compressors;
 		// Заголовки запроса
@@ -177,13 +185,15 @@ namespace webclient {
 		explicit Options() noexcept :
 		 follow(false), insecure(false), customCodec(false),
 		 requestGzip(false), userAgentSet(false), externalLoop(false),
-		 retries(0), redirects(15), timeout(15000), pingToken(0), pullChunk(0),
+		 retries(0), redirects(15), dnsPort(0),
+		 timeout(15000), pingToken(0), pullChunk(0),
 		 scheme(scheme_t::NONE), version(version_t::AUTO),
 		 mode(body_mode_t::FIXED), family(event::family_t::IPV4),
+		 dnsProtocol(unit::dns_t::protocol_t::UDP),
 		 url{""}, key{""}, body{""}, user{""}, pass{""}, hash{"SHA256"},
-		 token{""}, keyId{""}, label{"sig1"}, cacert{""}, method{"GET"},
-		 userAgent{""}, dnsServers{""}, resolveHost{""},
-		 resolveAddr{""}, post{nullptr} {}
+		 token{""}, keyId{""}, label{"sig1"}, dnsCA{""}, cacert{""}, method{"GET"},
+		 userAgent{""}, dnsServers{""}, resolveHost{""}, resolveAddr{""}, dnsServerName{""},
+		 post{nullptr} {}
 	} options_t;
 	/**
 	 * @brief Итоги одного ответа сервера
@@ -1107,6 +1117,26 @@ namespace webclient {
 						// Устанавливаем DNS-серверы резолверу
 						this->_dns->setServers(servers);
 					}
+					// Если выбран шифрованный протокол DNS
+					if(options.dnsProtocol != unit::dns_t::protocol_t::UDP){
+						// Устанавливаем порт DNS-сервера
+						this->_dns->setTargetPort((options.dnsPort > 0) ? options.dnsPort : static_cast <uint16_t> ((options.dnsProtocol == unit::dns_t::protocol_t::DOT) ? 853 : 443));
+						// Если имя сервера DNS задано
+						if(!options.dnsServerName.empty())
+							// Устанавливаем имя сервера для SNI и проверки сертификата
+							this->_dns->setServerName(options.dnsServerName);
+						// Если файл доверенных центров DNS задан
+						if(!options.dnsCA.empty())
+							// Устанавливаем файл доверенных центров
+							this->_dns->setCAFile(options.dnsCA);
+						// Оставляем одно соединение в пуле резолверов
+						this->_dns->init(family, 1);
+						// Включаем выбранный протокол DNS
+						this->_dns->setProtocol(options.dnsProtocol);
+					// Иначе при явном порте применяем его к UDP-резолверу
+					} else if(options.dnsPort > 0)
+						// Устанавливаем порт DNS-сервера
+						this->_dns->setTargetPort(options.dnsPort);
 				}
 				// Если обмен защищён или идёт по QUIC — создаём контекст TLS
 				if(tls || quic){

@@ -34,9 +34,11 @@
 #include "../../../include/sys/fmk.hpp"
 #include "../../../include/sys/log.hpp"
 #include "../../../include/net/uri.hpp"
+#include "../../../include/net/addr.hpp"
 #include "../../../include/unit/dns.hpp"
 #include "../../../include/args/args.hpp"
 #include "../../../include/client/awh.hpp"
+#include "../../../include/num/lexical/lexical.hpp"
 #include "../../../include/cryptography/tls/coder.hpp"
 
 /**
@@ -76,14 +78,24 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 	static_cast <void> (args.schema().add("cacert", 'c', args::schema_t::value_t::OPTIONAL, "trusted CA certificate file"));
 	// Описываем необязательный адрес прокси-сервера
 	static_cast <void> (args.schema().add("proxy", 'p', args::schema_t::value_t::OPTIONAL, "proxy URL (http/https/socks5)"));
+	// Описываем адрес DNS-сервера
+	static_cast <void> (args.schema().add("dns-server", 0, args::schema_t::value_t::OPTIONAL, "DNS server IPv4/IPv6 address"));
 	// Описываем обязательный адрес назначения
 	static_cast <void> (args.schema().add("url", 'u', args::schema_t::value_t::REQUIRED, "destination URL (http/https/ws/wss)"));
 	// Описываем передаваемое сообщение Websocket
 	static_cast <void> (args.schema().add("message", 'd', args::schema_t::value_t::OPTIONAL, "Websocket message (default hello)"));
 	// Описываем отключение проверки сертификата TLS
 	static_cast <void> (args.schema().add("insecure", 'k', args::schema_t::value_t::NONE, "disable TLS certificate verification"));
+	// Описываем файл доверенных центров сертификации DNS TLS
+	static_cast <void> (args.schema().add("dns-ca", 0, args::schema_t::value_t::OPTIONAL, "trusted CA certificate file for DNS TLS"));
+	// Описываем имя сервера DNS для TLS
+	static_cast <void> (args.schema().add("dns-server-name", 0, args::schema_t::value_t::OPTIONAL, "TLS server name for DoT/DoH DNS"));
+	// Описываем порт DNS-сервера
+	static_cast <void> (args.schema().add("dns-port", 0, args::schema_t::value_t::OPTIONAL, "DNS server port (default 53 udp, 853 dot)"));
 	// Описываем режим прикладного протокола
 	static_cast <void> (args.schema().add("mode", 'm', args::schema_t::value_t::OPTIONAL, "protocol mode: auto, http or websocket (default auto)"));
+	// Описываем протокол DNS-резолвера
+	static_cast <void> (args.schema().add("dns-protocol", 0, args::schema_t::value_t::OPTIONAL, "DNS resolver protocol: udp or dot (default udp)"));
 	// Разбираем аргументы запуска
 	if(!args.parse(argc, const_cast <const char **> (argv))){
 		/**
@@ -140,8 +152,78 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 	};
 	// Признак защищённого соединения TLS
 	const bool secure = ((url.scheme() == "https") || (url.scheme() == "wss"));
+	// Протокол DNS-резолвера из параметров запуска
+	const string dnsProtocolName = (args.has("dns-protocol") ? fmk::transform(args.get <string> ("dns-protocol"), fmk::transform_t::LOWER_CASE) : "udp");
+	// Выбираем протокол DNS-резолвера
+	unit::dns_t::protocol_t dnsProtocol = unit::dns_t::protocol_t::UDP;
+	// Включаем протокол DoT
+	if(dnsProtocolName == "dot")
+		// Протокол DoT
+		dnsProtocol = unit::dns_t::protocol_t::DOT;
+	// Проверяем допустимость протокола
+	else if(dnsProtocolName != "udp") {
+		// Выводим сообщение об ошибке
+		cout << "unsupported DNS protocol: " << dnsProtocolName << endl;
+		// Возвращаем признак отказа
+		return EXIT_FAILURE;
+	}
+	// Семейство IP-адресов DNS-сервера
+	event::family_t dnsFamily = event::family_t::IPV4;
+	// Адрес DNS-сервера из параметров запуска
+	const string dnsServer = (args.has("dns-server") ? args.get <string> ("dns-server") : "");
+	// Если адрес DNS-сервера задан
+	if(!dnsServer.empty()){
+		// Объект для разбора адреса DNS-сервера
+		net_addr_t dnsAddress;
+		// Разбираем адрес DNS-сервера
+		if(!dnsAddress.parse(dnsServer)){
+			// Выводим сообщение об ошибке
+			cout << "invalid DNS server address: " << dnsServer << endl;
+			// Возвращаем признак отказа
+			return EXIT_FAILURE;
+		}
+		// Выбираем семейство по типу адреса DNS-сервера
+		dnsFamily = ((dnsAddress.type() == net_addr_t::type_t::IPV6) ? event::family_t::IPV6 : event::family_t::IPV4);
+	}
+	// Порт DNS-сервера по умолчанию для выбранного протокола
+	uint16_t dnsPort = ((dnsProtocol == unit::dns_t::protocol_t::DOT) ? 853 : 53);
+	// Если порт DNS-сервера задан
+	if(args.has("dns-port")){
+		// Текст порта DNS-сервера
+		const string text = args.get <string> ("dns-port");
+		// Разбираем порт собственным лексическим модулем
+		if(!lexical::fromChars(text.data(), (text.data() + text.size()), dnsPort) || (dnsPort == 0)){
+			// Выводим сообщение об ошибке
+			cout << "invalid DNS server port" << endl;
+			// Возвращаем признак отказа
+			return EXIT_FAILURE;
+		}
+	}
 	// Создаём резолвер доменных имён
-	unit::dns_t dns(event::family_t::IPV4);
+	unit::dns_t dns(dnsFamily);
+	// Если протокол DNS-резолвера или порт заданы явно
+	if((dnsProtocol != unit::dns_t::protocol_t::UDP) || args.has("dns-port"))
+		// Устанавливаем порт DNS-сервера
+		dns.setTargetPort(dnsPort);
+	// Если адрес DNS-сервера задан
+	if(!dnsServer.empty())
+		// Устанавливаем адрес DNS-сервера
+		dns.setServers(dnsFamily, {dnsServer});
+	// Если имя сервера DNS задано
+	if(args.has("dns-server-name"))
+		// Устанавливаем имя сервера для SNI и проверки сертификата
+		dns.setServerName(args.get <string> ("dns-server-name"));
+	// Если файл доверенных центров задан
+	if(args.has("dns-ca"))
+		// Устанавливаем файл доверенных центров
+		dns.setCAFile(args.get <string> ("dns-ca"));
+	// Если выбран шифрованный транспорт DNS
+	if(dnsProtocol != unit::dns_t::protocol_t::UDP){
+		// Оставляем одно соединение в пуле резолверов
+		dns.init(dnsFamily, 1);
+		// Включаем выбранный протокол DNS
+		dns.setProtocol(dnsProtocol);
+	}
 	// Указатель на единый клиент
 	unique_ptr <client::awh_t> clientPtr;
 	// Если соединение защищено TLS

@@ -43,12 +43,13 @@
  */
 #include "../../../include/sys/fmk.hpp"
 #include "../../../include/sys/log.hpp"
+#include "../../../include/net/addr.hpp"
 #include "../../../include/unit/dns.hpp"
-#include "../../../include/unit/notifier.hpp"
 #include "../../../include/args/args.hpp"
+#include "../../../include/unit/notifier.hpp"
 #include "../../../include/client/websocket.hpp"
-#include "../../../include/cryptography/tls/coder.hpp"
 #include "../../../include/num/lexical/lexical.hpp"
+#include "../../../include/cryptography/tls/coder.hpp"
 
 /**
  * Подавляем системный макрос OPTIONAL заголовков MS Windows, занявший имя члена
@@ -64,6 +65,34 @@ using namespace awh;
  * Используем пространство имён заполнителей связывания функций
  */
 using namespace std::placeholders;
+
+/**
+ * @brief Параметры DNS-резолвера демонстрации
+ *
+ */
+typedef struct DnsOptions {
+	// Порт DNS-сервера
+	uint16_t port;
+	// Семейство IP-адресов DNS-сервера
+	event::family_t family;
+	// Протокол DNS-резолвера
+	unit::dns_t::protocol_t protocol;
+	// Путь к файлу доверенных центров DNS TLS
+	string cafile;
+	// Имя сервера DNS для TLS
+	string serverName;
+	// Список адресов DNS-серверов
+	vector <string> servers;
+	/**
+	 * @brief Конструктор
+	 *
+	 */
+	explicit DnsOptions() noexcept :
+	 port(0), family(event::family_t::IPV4),
+	 protocol(unit::dns_t::protocol_t::UDP),
+	 cafile{""}, serverName{""},
+	 servers{"77.88.8.8", "77.88.8.1"} {}
+} dns_options_t;
 
 /**
  * @brief Класс демонстрационного окружения клиента публичного потока Binance
@@ -206,13 +235,14 @@ typedef class Demo {
 		/**
 		 * @brief Метод выполнения демонстрации
 		 *
-		 * @param streams список потоков подписки aggTrade
-		 * @param limit   предельное число принятых сообщений (0 — без предела)
-		 * @param timeout сторожевой таймаут в миллисекундах (0 — без таймаута)
-		 * @return        признак успешного обмена
+		 * @param streams    список потоков подписки aggTrade
+		 * @param limit      предельное число принятых сообщений (0 — без предела)
+		 * @param timeout    сторожевой таймаут в миллисекундах (0 — без таймаута)
+		 * @param dnsOptions параметры DNS-резолвера
+		 * @return           признак успешного обмена
 		 *
 		 */
-		bool execute(const vector <string> & streams, const size_t limit, const uint32_t timeout) noexcept {
+		bool execute(const vector <string> & streams, const size_t limit, const uint32_t timeout, const dns_options_t & dnsOptions) noexcept {
 			// Результат работы функции
 			bool result = false;
 			/**
@@ -237,10 +267,32 @@ typedef class Demo {
 				tls::coder::alpn(ctl, {tls::coder::alpn_t{1, "http/1.1"}});
 				// Отключаем проверку имени сервера в сертификате публичного потока
 				tls::coder::validateServerNameIndication(ctl, false);
-				// Создаём клиентский фасад на клиентском контексте безопасности
-				this->_dns = make_unique <unit::dns_t> (event::family_t::IPV4);
-				// Устанавливаем публичный DNS-сервер резолвинга имени потока
-				this->_dns->setServers(vector <string> {"77.88.8.8", "77.88.8.1"});
+				// Создаём DNS-резолвер выбранного семейства
+				this->_dns = make_unique <unit::dns_t> (dnsOptions.family);
+				// Если список DNS-серверов задан
+				if(!dnsOptions.servers.empty())
+					// Устанавливаем DNS-серверы резолвинга имени потока
+					this->_dns->setServers(dnsOptions.family, dnsOptions.servers);
+				// Если выбран шифрованный протокол DNS
+				if(dnsOptions.protocol != unit::dns_t::protocol_t::UDP){
+					// Устанавливаем порт DNS-сервера
+					this->_dns->setTargetPort((dnsOptions.port > 0) ? dnsOptions.port : static_cast <uint16_t> ((dnsOptions.protocol == unit::dns_t::protocol_t::DOT) ? 853 : 443));
+					// Если имя сервера DNS задано
+					if(!dnsOptions.serverName.empty())
+						// Устанавливаем имя сервера для SNI и проверки сертификата
+						this->_dns->setServerName(dnsOptions.serverName);
+					// Если файл доверенных центров DNS задан
+					if(!dnsOptions.cafile.empty())
+						// Устанавливаем файл доверенных центров
+						this->_dns->setCAFile(dnsOptions.cafile);
+					// Оставляем одно соединение в пуле резолверов
+					this->_dns->init(dnsOptions.family, 1);
+					// Включаем выбранный протокол DNS
+					this->_dns->setProtocol(dnsOptions.protocol);
+				// Иначе при явном порте применяем его к UDP-резолверу
+				} else if(dnsOptions.port > 0)
+					// Устанавливаем порт DNS-сервера
+					this->_dns->setTargetPort(dnsOptions.port);
 				// Создаём клиентский фасад на клиентском контексте безопасности с DNS-резолвером
 				this->_client = make_unique <client::websocket_t> (tls::coder::transport(ctl), this->_dns.get());
 				// Включаем расширение permessage-deflate клиентского фасада
@@ -350,8 +402,18 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 	fmk::initialize();
 	// Создаём объект сбора параметров запуска приложения
 	args::args_t args;
+	// Описываем имя сервера DNS для TLS
+	static_cast <void> (args.schema().add("dns-server-name", 0, args::Schema::value_t::OPTIONAL, "TLS server name for DoT DNS"));
+	// Описываем файл доверенных центров DNS TLS
+	static_cast <void> (args.schema().add("dns-ca", 0, args::Schema::value_t::OPTIONAL, "trusted CA certificate file for DoT DNS"));
+	// Описываем порт DNS-сервера
+	static_cast <void> (args.schema().add("dns-port", 0, args::Schema::value_t::OPTIONAL, "DNS server port (default 53 udp, 853 dot)"));
+	// Описываем протокол DNS-резолвера
+	static_cast <void> (args.schema().add("dns-protocol", 0, args::Schema::value_t::OPTIONAL, "DNS resolver protocol: udp or dot (default udp)"));
 	// Описываем параметр предельного числа принятых сообщений
 	static_cast <void> (args.schema().add("limit", 'l', args::Schema::value_t::OPTIONAL, "message limit before completion (default 5, 0 - no limit)"));
+	// Описываем список DNS-серверов через запятую
+	static_cast <void> (args.schema().add("dns", 0, args::Schema::value_t::OPTIONAL, "DNS servers separated by commas (default 77.88.8.8,77.88.8.1)"));
 	// Описываем параметр сторожевого таймаута в миллисекундах
 	static_cast <void> (args.schema().add("timeout", 't', args::Schema::value_t::OPTIONAL, "watchdog timeout in milliseconds (default 30000 without --limit, 0 - no watchdog)"));
 	// Описываем параметр потоков подписки через запятую
@@ -424,8 +486,86 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 	} else if(args.has("limit"))
 		// Снимаем сторожевой таймаут при заданном пределе сообщений
 		timeout = 0;
+	// Параметры DNS-резолвера демонстрации
+	dns_options_t dnsOptions;
+	// Если список DNS-серверов задан параметром запуска
+	if(args.has("dns")){
+		// Сбрасываем список DNS-серверов по умолчанию
+		dnsOptions.servers.clear();
+		// Разделяем список DNS-серверов через запятую
+		fmk::split(args.get <string> ("dns"), ",", dnsOptions.servers);
+		/**
+		 * Убираем пробелы вокруг адресов DNS-серверов
+		 */
+		for(auto & server : dnsOptions.servers)
+			// Убираем пробелы по краям адреса DNS-сервера
+			fmk::transform(server, fmk::transform_t::TRIM);
+	}
+	// Если адреса DNS-серверов не заданы
+	if(dnsOptions.servers.empty()){
+		// Выводим подсказку по запуску приложения
+		cout << args.usage() << endl;
+		// Выходим из приложения с кодом отказа
+		return EXIT_FAILURE;
+	}
+	// Проверяем адрес первого DNS-сервера и определяем семейство
+	{
+		// Объект для разбора адреса DNS-сервера
+		net_addr_t addr;
+		// Разбираем адрес первого DNS-сервера
+		if(!addr.parse(dnsOptions.servers.front())){
+			// Выводим сообщение об ошибке
+			cout << "invalid DNS server address: " << dnsOptions.servers.front() << endl;
+			// Выходим из приложения с кодом отказа
+			return EXIT_FAILURE;
+		}
+		// Выбираем семейство по типу адреса DNS-сервера
+		dnsOptions.family = ((addr.type() == net_addr_t::type_t::IPV6) ? event::family_t::IPV6 : event::family_t::IPV4);
+	}
+	// Если протокол DNS-резолвера задан параметром запуска
+	if(args.has("dns-protocol")){
+		// Имя протокола DNS в нижнем регистре
+		const string name = fmk::transform(args.get <string> ("dns-protocol"), fmk::transform_t::LOWER_CASE);
+		// Включаем протокол DoT
+		if(name == "dot")
+			// Протокол DoT
+			dnsOptions.protocol = unit::dns_t::protocol_t::DOT;
+		// Включаем протокол UDP
+		else if(name == "udp")
+			// Протокол UDP
+			dnsOptions.protocol = unit::dns_t::protocol_t::UDP;
+		// Неизвестный протокол DNS
+		else {
+			// Выводим сообщение об ошибке
+			cout << "unsupported DNS protocol: " << name << endl;
+			// Выходим из приложения с кодом отказа
+			return EXIT_FAILURE;
+		}
+	}
+	// Если порт DNS-сервера задан параметром запуска
+	if(args.has("dns-port")){
+		// Текст порта DNS-сервера
+		const string text = args.get <string> ("dns-port");
+		// Разбираем порт DNS-сервера собственным лексическим модулем
+		const auto parsed = lexical::fromChars(text.data(), (text.data() + text.size()), dnsOptions.port);
+		// Проверяем корректность разбора порта
+		if(!parsed || (dnsOptions.port == 0)){
+			// Выводим сообщение об ошибке
+			cout << "invalid DNS server port: " << text << endl;
+			// Выходим из приложения с кодом отказа
+			return EXIT_FAILURE;
+		}
+	}
+	// Если имя сервера DNS задано параметром запуска
+	if(args.has("dns-server-name"))
+		// Устанавливаем имя сервера DNS для TLS
+		dnsOptions.serverName = args.get <string> ("dns-server-name");
+	// Если файл доверенных центров DNS задан параметром запуска
+	if(args.has("dns-ca"))
+		// Устанавливаем файл доверенных центров DNS TLS
+		dnsOptions.cafile = args.get <string> ("dns-ca");
 	// Запускаем демонстрацию публичного потока Binance
-	return (demo_t().execute(streams, limit, timeout) ? EXIT_SUCCESS : EXIT_FAILURE);
+	return (demo_t().execute(streams, limit, timeout, dnsOptions) ? EXIT_SUCCESS : EXIT_FAILURE);
 }
 
 /**

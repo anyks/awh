@@ -1512,6 +1512,7 @@ SET(SOURCE_FILES
     "${CMAKE_SOURCE_DIR}/src/cryptography/honey/token.cpp"
     "${CMAKE_SOURCE_DIR}/src/unit/fs.cpp"
     "${CMAKE_SOURCE_DIR}/src/unit/dns.cpp"
+    "${CMAKE_SOURCE_DIR}/src/unit/dns/dot.cpp"
     "${CMAKE_SOURCE_DIR}/src/unit/ntp.cpp"
     "${CMAKE_SOURCE_DIR}/src/unit/icmp.cpp"
     "${CMAKE_SOURCE_DIR}/src/unit/portmap.cpp"
@@ -2129,6 +2130,8 @@ if (${CMAKE_BUILD_SAMPLES})
 
     # Устанавливаем имя приложения работы с юнитом резолвером доменных имён
     SET(UNIT_APP_DNS_NAME unit-dns)
+    # Устанавливаем имя приложения работы с юнитом резолвером DoT
+    SET(UNIT_APP_DOT_NAME unit-dot)
     # Указываем что нужно собрать приложение работы с юнитом резолвером доменных имён
     option(CMAKE_BUILD_UNIT_DNS_APP_SAMPLE "Build Unit DNS app sample" ON)
 
@@ -3029,6 +3032,8 @@ if (${CMAKE_BUILD_SAMPLES})
         message(STATUS "Build sample UNIT DNS: Yes\n")
         # Выполняем создание приложения работы с юнитом резолвером доменных имён
         add_sample(${UNIT_APP_DNS_NAME} sample/unit/dns.cpp unit)
+        # Выполняем создание приложения работы с юнитом резолвером DoT
+        add_sample(${UNIT_APP_DOT_NAME} sample/unit/dot.cpp unit)
     # Если не нужно собирать семплы для работы с юнитом резолвером доменных имён
     else()
         # Выводим сообщение о сборке семпла
@@ -4331,6 +4336,12 @@ if (CMAKE_SHARED_BUILD_LIB)
             # Выполняем сборку приложения работы с юнитом резолвером доменных имён
             target_link_libraries(
                 ${UNIT_APP_DNS_NAME}
+                ${AWH_LIB_NAME}
+                ${AWH_FLAGS}
+            )
+            # Выполняем сборку приложения работы с юнитом резолвером DoT
+            target_link_libraries(
+                ${UNIT_APP_DOT_NAME}
                 ${AWH_LIB_NAME}
                 ${AWH_FLAGS}
             )
@@ -5782,6 +5793,13 @@ else (CMAKE_SHARED_BUILD_LIB)
             # Выполняем сборку приложения работы с юнитом резолвером доменных имён
             target_link_libraries(
                 ${UNIT_APP_DNS_NAME}
+                ${AWH_LIB_NAME}
+                ${DEPEND_LIBRARY}
+                ${AWH_FLAGS}
+            )
+            # Выполняем сборку приложения работы с юнитом резолвером DoT
+            target_link_libraries(
+                ${UNIT_APP_DOT_NAME}
                 ${AWH_LIB_NAME}
                 ${DEPEND_LIBRARY}
                 ${AWH_FLAGS}
@@ -7273,6 +7291,12 @@ if (${CMAKE_BUILD_SAMPLES})
                     COMMENT "Sign target \"${UNIT_APP_DNS_NAME}\" to enable core dump on macOS"
                     VERBATIM
                 )
+                # Выполняем сборку приложения работы с юнитом резолвером DoT
+                add_custom_command(TARGET "${UNIT_APP_DOT_NAME}" POST_BUILD
+                    COMMAND bash "${CMAKE_SOURCE_DIR}/sh/core_dump.sh" "$<TARGET_FILE:${UNIT_APP_DOT_NAME}>" "${entitlements_file}"
+                    COMMENT "Sign target \"${UNIT_APP_DOT_NAME}\" to enable core dump on macOS"
+                    VERBATIM
+                )
             endif (${CMAKE_BUILD_UNIT_DNS_APP_SAMPLE})
 
             # Если нужно собрать семплы для работы с юнитом синхронизации времени NTP
@@ -7994,6 +8018,8 @@ if (${CMAKE_BUILD_SAMPLES})
             if (${CMAKE_BUILD_UNIT_DNS_APP_SAMPLE})
                 # Выполняем анализ приложения работы с юнитом резолвером доменных имён
                 pvs_studio_add_target(TARGET ${UNIT_APP_DNS_NAME}.analyze ALL OUTPUT FORMAT json ANALYZE ${UNIT_APP_DNS_NAME} MODE GA:1,2 LOG target.err ARGS -e ${CMAKE_CURRENT_BINARY_DIR})
+                # Выполняем анализ приложения работы с юнитом резолвером DoT
+                pvs_studio_add_target(TARGET ${UNIT_APP_DOT_NAME}.analyze ALL OUTPUT FORMAT json ANALYZE ${UNIT_APP_DOT_NAME} MODE GA:1,2 LOG target.err ARGS -e ${CMAKE_CURRENT_BINARY_DIR})
             endif (${CMAKE_BUILD_UNIT_DNS_APP_SAMPLE})
 
             # Если нужно собрать семплы для работы с юнитом синхронизации времени NTP
@@ -8590,6 +8616,8 @@ if (${CMAKE_BUILD_SAMPLES})
     if (${CMAKE_BUILD_UNIT_DNS_APP_SAMPLE})
         # Устанавливаем приложение работы с юнитом резолвером доменных имён
         install(TARGETS ${UNIT_APP_DNS_NAME} DESTINATION "${CMAKE_INSTALL_PREFIX}/bin/${CMAKE_PROJECT_NAME}")
+        # Устанавливаем приложение работы с юнитом резолвером DoT
+        install(TARGETS ${UNIT_APP_DOT_NAME} DESTINATION "${CMAKE_INSTALL_PREFIX}/bin/${CMAKE_PROJECT_NAME}")
     endif (${CMAKE_BUILD_UNIT_DNS_APP_SAMPLE})
 
     # Если нужно собрать семплы для работы с юнитом синхронизации времени NTP
