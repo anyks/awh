@@ -984,6 +984,9 @@ $ cmake --build .
 
 ### Example client
 
+The complete catalog of samples with every command-line option and usage
+examples is in [sample/README.md](sample/README.md).
+
 `awh::client::HttpProxy` supports HTTP/1.1, HTTP/2 and HTTP/3 in CONNECT
 and FORWARD modes. The client samples in `sample/client/http/proxy` run against
 the corresponding server samples:
@@ -1093,7 +1096,9 @@ their UDP defaults: `client-awh` accepts `--dns-server` (single address),
 `client-web-curl` and `client-websocket-binance` accept `--dns` (comma-separated
 list); all three accept `--dns-protocol udp|dot|doh`, `--dns-port`,
 `--dns-server-name`, `--dns-path`, `--dns-ca`, `--dns-grease`, `--dns-compress`,
-`--dns-ocsp` and `--dns-ech-file`:
+`--dns-ocsp` and `--dns-ech-file`. For `dot` and `doh` the server name defaults
+to `common.dot.dns.yandex.net`, matching the default Yandex DNS servers, so
+`--dns-protocol doh --dns-grease` works without extra options:
 
 ```bash
 $ ./client-awh https://anyks.com --sync --dns-protocol dot --dns-server 77.88.8.8 --dns-port 853 --dns-server-name common.dot.dns.yandex.net --dns-grease --dns-compress=zlib --dns-ocsp

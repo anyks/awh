@@ -378,8 +378,6 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 	addOption(parser, "dns-ocsp", 0, args::Schema::value_t::NONE, "request and verify DNS TLS OCSP stapling");
 	// Метка подписи HMAC
 	addOption(parser, "hmac-label", 0, args::Schema::value_t::REQUIRED, "HMAC signature label (default sig1)");
-	// Имя сервера DNS для TLS
-	addOption(parser, "dns-server-name", 0, args::Schema::value_t::REQUIRED, "TLS server name for DoT/DoH DNS");
 	// Файл конфигураций ECH для DNS TLS
 	addOption(parser, "dns-ech-file", 0, args::Schema::value_t::REQUIRED, "file with ECHConfigList for DNS TLS");
 	// Сжатие ответа всеми кодеками
@@ -402,6 +400,8 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 	addOption(parser, "user-agent", 'A', args::Schema::value_t::REQUIRED, "User-Agent header (default generated; empty disables)");
 	// Сжатие цепочки сертификатов DNS TLS
 	addOption(parser, "dns-compress", 0, args::Schema::value_t::OPTIONAL, "DNS TLS certificate compression: zlib, brotli, zstd (no value: all)");
+	// Имя сервера DNS для TLS
+	addOption(parser, "dns-server-name", 0, args::Schema::value_t::REQUIRED, "TLS server name for DoT/DoH DNS (default common.dot.dns.yandex.net)");
 	// Разбираем набор аргументов запуска через модуль args
 	if(!parser.parse(argc, const_cast <const char **> (argv))){
 		/**

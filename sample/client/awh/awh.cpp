@@ -95,7 +95,7 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 	// Описываем файл доверенных центров сертификации DNS TLS
 	static_cast <void> (args.schema().add("dns-ca", 0, args::schema_t::value_t::OPTIONAL, "trusted CA certificate file for DNS TLS"));
 	// Описываем имя сервера DNS для TLS
-	static_cast <void> (args.schema().add("dns-server-name", 0, args::schema_t::value_t::OPTIONAL, "TLS server name for DoT/DoH DNS"));
+	static_cast <void> (args.schema().add("dns-server-name", 0, args::schema_t::value_t::OPTIONAL, "TLS server name for DoT/DoH DNS (default common.dot.dns.yandex.net)"));
 	// Описываем файл конфигураций ECH для DNS TLS
 	static_cast <void> (args.schema().add("dns-ech-file", 0, args::schema_t::value_t::REQUIRED, "file with ECHConfigList for DNS TLS"));
 	// Описываем путь HTTP-ресурса DNS over HTTPS
@@ -300,6 +300,10 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 	if(args.has("dns-server-name"))
 		// Устанавливаем имя сервера для SNI и проверки сертификата
 		dns.setServerName(args.get <string> ("dns-server-name"));
+	// Если выбран шифрованный протокол и имя сервера не задано
+	else if(dnsProtocol != unit::dns_t::protocol_t::UDP)
+		// Устанавливаем имя сервера по умолчанию
+		dns.setServerName("common.dot.dns.yandex.net");
 	// Если путь HTTP-ресурса DoH задан
 	if(args.has("dns-path"))
 		// Устанавливаем путь HTTP-ресурса DoH

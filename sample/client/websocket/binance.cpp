@@ -104,7 +104,7 @@ typedef struct DnsOptions {
 	 port(0), family(event::family_t::IPV4),
 	 protocol(unit::dns_t::protocol_t::UDP),
 	 path{"/dns-query"}, cafile{""},
-	 serverName{""},
+	 serverName{"common.dot.dns.yandex.net"},
 	 servers{"77.88.8.8", "77.88.8.1"} {}
 } dns_options_t;
 
@@ -438,8 +438,6 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 	static_cast <void> (args.schema().add("dns-grease", 0, args::Schema::value_t::NONE, "add GREASE values to DNS TLS handshake"));
 	// Описываем включение OCSP-сшивки в рукопожатие DNS TLS
 	static_cast <void> (args.schema().add("dns-ocsp", 0, args::Schema::value_t::NONE, "request and verify DNS TLS OCSP stapling"));
-	// Описываем имя сервера DNS для TLS
-	static_cast <void> (args.schema().add("dns-server-name", 0, args::Schema::value_t::OPTIONAL, "TLS server name for DoT/DoH DNS"));
 	// Описываем файл конфигураций ECH для DNS TLS
 	static_cast <void> (args.schema().add("dns-ech-file", 0, args::Schema::value_t::REQUIRED, "file with ECHConfigList for DNS TLS"));
 	// Описываем файл доверенных центров DNS TLS
@@ -456,6 +454,8 @@ int32_t main(const int32_t argc, char * argv[]) noexcept {
 	static_cast <void> (args.schema().add("dns", 0, args::Schema::value_t::OPTIONAL, "DNS servers separated by commas (default 77.88.8.8,77.88.8.1)"));
 	// Описываем сжатие цепочки сертификатов DNS TLS
 	static_cast <void> (args.schema().add("dns-compress", 0, args::Schema::value_t::OPTIONAL, "DNS TLS certificate compression: zlib, brotli, zstd (no value: all)"));
+	// Описываем имя сервера DNS для TLS
+	static_cast <void> (args.schema().add("dns-server-name", 0, args::Schema::value_t::OPTIONAL, "TLS server name for DoT/DoH DNS (default common.dot.dns.yandex.net)"));
 	// Описываем параметр потоков подписки через запятую
 	static_cast <void> (args.schema().add("symbols", 's', args::Schema::value_t::OPTIONAL, "Binance threads separated by commas (default btcusdt@aggTrade,ethusdt@aggTrade)"));
 	// Описываем параметр сторожевого таймаута в миллисекундах

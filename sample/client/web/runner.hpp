@@ -205,8 +205,8 @@ namespace webclient {
 		 pass{""}, hash{"SHA256"}, token{""},
 		 keyId{""}, label{"sig1"}, dnsCA{""},
 		 cacert{""}, method{"GET"}, dnsPath{"/dns-query"},
-		 userAgent{""}, dnsServers{""}, resolveHost{""},
-		 resolveAddr{""}, dnsServerName{""}, post{nullptr} {}
+		 userAgent{""}, dnsServers{""}, resolveHost{""}, resolveAddr{""},
+		 dnsServerName{"common.dot.dns.yandex.net"}, post{nullptr} {}
 	} options_t;
 	/**
 	 * @brief Итоги одного ответа сервера
