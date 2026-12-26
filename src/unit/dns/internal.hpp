@@ -114,6 +114,8 @@ namespace awh {
 					string error;
 					// Тип содержимого HTTP-ответа DoH
 					string contentType;
+					// Заголовки ответа HTTP/2 для отладочной печати
+					string debugHeaders;
 					// Очередь исходящего шифротекста TLS
 					vector <uint8_t> tx;
 					// Накопитель расшифрованных октетов DoT или тела ответа DoH
@@ -135,7 +137,8 @@ namespace awh {
 					 phase(phase_t::IDLE), eid(0),
 					 family(event::family_t::NONE),
 					 cts(0), ctl(0), error{""},
-					 contentType{""}, http2(nullptr) {}
+					 contentType{""}, debugHeaders{""},
+					 http2(nullptr) {}
 				} slot_t;
 			private:
 				/**
@@ -413,6 +416,35 @@ namespace awh {
 				 *
 				 */
 				void readTLS(const event::id_t eid, const tls::coder::event_t event, const uint8_t * data, const size_t size) noexcept;
+			private:
+				/**
+				 * @brief Метод вывода отладочного сообщения в стандартный поток вывода
+				 *
+				 * @param banner заголовок направления сообщения
+				 * @param text   текст сообщения
+				 *
+				 */
+				static void debug(const string & banner, const string & text) noexcept;
+				/**
+				 * @brief Метод формирования текста DNS-сообщения для отладочной печати
+				 *
+				 * @param data данные DNS-сообщения
+				 * @param size размер DNS-сообщения
+				 * @return     текст DNS-сообщения
+				 *
+				 */
+				static string debugMessage(const uint8_t * data, const size_t size) noexcept;
+			private:
+				/**
+				 * @brief Метод вывода DNS-сообщения DoT в стандартный поток вывода
+				 *
+				 * @param banner заголовок направления сообщения
+				 * @param eid    идентификатор события резолвера
+				 * @param data   данные DNS-сообщения
+				 * @param size   размер DNS-сообщения
+				 *
+				 */
+				void debugDot(const string & banner, const event::id_t eid, const uint8_t * data, const size_t size) noexcept;
 			public:
 				/**
 				 * @brief Метод пересоздания защищённого соединения события

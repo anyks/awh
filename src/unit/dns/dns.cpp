@@ -1339,6 +1339,415 @@ namespace dns {
 };
 
 /**
+ * Если включён режим отладки
+ */
+#if defined(DEBUG_MODE)
+	/**
+	 * @brief Метод вывода отладочного сообщения в стандартный поток вывода
+	 *
+	 * @param banner заголовок направления сообщения
+	 * @param text   текст сообщения
+	 *
+	 */
+	void awh::unit::DNS::Secure::debug(const string & banner, const string & text) noexcept {
+		// Выводим заголовок направления сообщения
+		std::cout << "\x1B[33m\x1B[1m^^^^^^^^^ " << banner << " ^^^^^^^^^\x1B[0m" << std::endl;
+		// Выводим текст сообщения
+		std::cout << text << std::endl << std::flush;
+	}
+	/**
+	 * @brief Метод формирования текста DNS-сообщения для отладочной печати
+	 *
+	 * @param data данные DNS-сообщения
+	 * @param size размер DNS-сообщения
+	 * @return     текст DNS-сообщения
+	 *
+	 */
+	string awh::unit::DNS::Secure::debugMessage(const uint8_t * data, const size_t size) noexcept {
+		// Текст отладочного представления DNS-сообщения
+		string text;
+		/**
+		 * @brief Функция дописывания шестнадцатеричного дампа данных
+		 *
+		 * @param buffer буфер данных
+		 * @param length размер буфера данных
+		 *
+		 */
+		auto appendHex = [&text](const uint8_t * buffer, const size_t length) noexcept {
+			// Ограничиваем объём выводимых октетов
+			const size_t limit = ((length > 512) ? 512 : length);
+			/**
+			 * Перебираем октеты буфера
+			 */
+			for(size_t i = 0; i < limit; i++){
+				// Начинаем очередную строку с адреса
+				if((i % 16) == 0)
+					// Дописываем адрес начала строки
+					text.append(fmk::format("%04llx: ", static_cast <unsigned long long> (i)));
+				// Дописываем очередной октет
+				text.append(fmk::format("%02x ", static_cast <uint32_t> (buffer[i])));
+				// Завершаем строку после шестнадцати октетов
+				if(((i % 16) == 15) || ((i + 1) == limit))
+					// Дописываем перевод строки
+					text.append("\r\n");
+			}
+		};
+		/**
+		 * @brief Функция получения текстового имени типа записи DNS
+		 *
+		 * @param type числовой тип записи DNS
+		 * @return     текстовое имя типа записи
+		 *
+		 */
+		auto typeName = [](const uint16_t type) noexcept -> string {
+			/**
+			 * Определяем имя типа записи DNS
+			 */
+			switch(type){
+				// Запись A
+				case static_cast <uint16_t> (dns_t::record_t::A): return "A";
+				// Запись NS
+				case static_cast <uint16_t> (dns_t::record_t::NS): return "NS";
+				// Запись CNAME
+				case static_cast <uint16_t> (dns_t::record_t::CNAME): return "CNAME";
+				// Запись SOA
+				case static_cast <uint16_t> (dns_t::record_t::SOA): return "SOA";
+				// Запись PTR
+				case static_cast <uint16_t> (dns_t::record_t::PTR): return "PTR";
+				// Запись MX
+				case static_cast <uint16_t> (dns_t::record_t::MX): return "MX";
+				// Запись TXT
+				case static_cast <uint16_t> (dns_t::record_t::TXT): return "TXT";
+				// Запись AAAA
+				case static_cast <uint16_t> (dns_t::record_t::AAAA): return "AAAA";
+				// Запись ANY
+				case static_cast <uint16_t> (dns_t::record_t::ANY): return "ANY";
+				// Неизвестный тип записи
+				default: return fmk::format("TYPE%u", static_cast <uint32_t> (type));
+			}
+		};
+		/**
+		 * @brief Функция получения текстового имени класса записи DNS
+		 *
+		 * @param cls числовой класс записи DNS
+		 * @return    текстовое имя класса записи
+		 *
+		 */
+		auto className = [](const uint16_t cls) noexcept -> string {
+			// Класс IN
+			if(cls == 1)
+				// Возвращаем имя класса IN
+				return "IN";
+			// Возвращаем имя неизвестного класса
+			return fmk::format("CLASS%u", static_cast <uint32_t> (cls));
+		};
+		/**
+		 * @brief Функция получения текстового имени кода операции DNS
+		 *
+		 * @param opcode код операции DNS
+		 * @return       текстовое имя кода операции
+		 *
+		 */
+		auto opcodeName = [](const uint8_t opcode) noexcept -> string {
+			/**
+			 * Определяем имя кода операции DNS
+			 */
+			switch(opcode){
+				// Обычный запрос
+				case 0: return "QUERY";
+				// Обратный запрос
+				case 1: return "IQUERY";
+				// Запрос состояния
+				case 2: return "STATUS";
+				// Операция уведомления
+				case 3: return "NOTIFY";
+				// Операция обновления
+				case 4: return "UPDATE";
+				// Неизвестный код операции
+				default: return fmk::format("OPCODE%u", static_cast <uint32_t> (opcode));
+			}
+		};
+		/**
+		 * @brief Функция получения текстового имени кода ответа DNS
+		 *
+		 * @param rcode код ответа DNS
+		 * @return      текстовое имя кода ответа
+		 *
+		 */
+		auto rcodeName = [](const uint8_t rcode) noexcept -> string {
+			/**
+			 * Определяем имя кода ответа DNS
+			 */
+			switch(rcode){
+				// Успешное выполнение
+				case 0: return "NOERROR";
+				// Ошибка формата запроса
+				case 1: return "FORMERR";
+				// Отказ сервера
+				case 2: return "SERVFAIL";
+				// Доменное имя не существует
+				case 3: return "NXDOMAIN";
+				// Операция не поддерживается
+				case 4: return "NOTIMP";
+				// Запрос отклонён
+				case 5: return "REFUSED";
+				// Неизвестный код ответа
+				default: return fmk::format("RCODE%u", static_cast <uint32_t> (rcode));
+			}
+		};
+		// Если данных нет
+		if((data == nullptr) || (size == 0))
+			// Возвращаем пустой текст
+			return text;
+		// Если данных недостаточно для заголовка DNS
+		if(size < sizeof(::dns::head_t)){
+			// Дописываем заголовок шестнадцатеричного дампа
+			text.append(";; RAW PAYLOAD:\r\n");
+			// Дописываем шестнадцатеричный дамп сообщения
+			appendHex(data, size);
+			// Возвращаем собранный текст
+			return text;
+		}
+		// Указатель на заголовок DNS
+		const ::dns::head_t * header = reinterpret_cast <const ::dns::head_t *> (data);
+		// Число вопросов в заголовке DNS
+		const uint16_t qdcount = ::dns::readU16(data + 4);
+		// Число ответов в заголовке DNS
+		const uint16_t ancount = ::dns::readU16(data + 6);
+		// Число записей авторитетных серверов в заголовке DNS
+		const uint16_t nscount = ::dns::readU16(data + 8);
+		// Число дополнительных записей в заголовке DNS
+		const uint16_t arcount = ::dns::readU16(data + 10);
+		// Идентификатор DNS-сообщения
+		const uint16_t id = ntohs(header->id);
+		// Дописываем строку заголовка DNS
+		text
+		 .append(";; ->>HEADER<<- opcode: ")
+		 .append(opcodeName(static_cast <uint8_t> (header->opcode)))
+		 .append(", status: ")
+		 .append(rcodeName(static_cast <uint8_t> (header->rcode)))
+		 .append(", id: ")
+		 .append(::to_string(id))
+		 .append("\r\n");
+		// Флаги DNS-сообщения
+		string flags = "";
+		// Если установлен признак ответа
+		if(header->qr)
+			// Дописываем флаг qr
+			flags.append(" qr");
+		// Если установлен признак авторитетного ответа
+		if(header->aa)
+			// Дописываем флаг aa
+			flags.append(" aa");
+		// Если установлен признак усечения
+		if(header->tc)
+			// Дописываем флаг tc
+			flags.append(" tc");
+		// Если установлен признак рекурсивного разрешения
+		if(header->rd)
+			// Дописываем флаг rd
+			flags.append(" rd");
+		// Если установлен признак поддержки рекурсии
+		if(header->ra)
+			// Дописываем флаг ra
+			flags.append(" ra");
+		// Дописываем строку флагов и счётчиков DNS
+		text
+		 .append(";; flags:")
+		 .append(flags)
+		 .append("; QUERY: ")
+		 .append(::to_string(qdcount))
+		 .append(", ANSWER: ")
+		 .append(::to_string(ancount))
+		 .append(", AUTHORITY: ")
+		 .append(::to_string(nscount))
+		 .append(", ADDITIONAL: ")
+		 .append(::to_string(arcount))
+		 .append("\r\n");
+		// Смещение после заголовка DNS
+		size_t offset = sizeof(::dns::head_t);
+		// Если в сообщении есть вопросы
+		if(qdcount > 0){
+			// Дописываем заголовок секции вопросов
+			text.append("\r\n;; QUESTION SECTION:\r\n");
+			/**
+			 * Перебираем вопросы DNS-сообщения
+			 */
+			for(uint16_t i = 0; i < qdcount; i++){
+				// Буфер декодированного доменного имени
+				char name[0xFF] = {0};
+				// Если доменное имя декодировать не удалось или данных не хватает
+				if(!::dns::decodeDomainName(data, size, offset, name, sizeof(name)) || ((offset + 4) > size))
+					// Завершаем разбор вопросов
+					break;
+				// Тип запрашиваемой записи
+				const uint16_t type = ::dns::readU16(data + offset);
+				// Класс запрашиваемой записи
+				const uint16_t cls = ::dns::readU16(data + offset + 2);
+				// Сдвигаем смещение на поля типа и класса
+				offset += 4;
+				// Дописываем строку вопроса
+				text
+				 .append(";")
+				 .append((name[0] == '\0') ? "." : string{name})
+				 .append(" ")
+				 .append(className(cls))
+				 .append(" ")
+				 .append(typeName(type))
+				 .append("\r\n");
+			}
+		}
+		// Результат разбора записей DNS-сообщения
+		::dns::dns_result_t result;
+		// Разбираем DNS-сообщение
+		const bool parsed = ::dns::parse(data, size, result);
+		// Признак наличия разобранных записей
+		const bool records = (!result.a.empty() || !result.aaaa.empty() || !result.ns.empty() || !result.cname.empty() || !result.mx.empty() || !result.txt.empty() || !result.soa.empty() || !result.ptr.empty());
+		// Если разобранные записи присутствуют
+		if(records){
+			// Дописываем заголовок секции ответов
+			text.append("\r\n;; ANSWER SECTION:\r\n");
+			/**
+			 * Перебираем A-записи ответа
+			 */
+			for(const auto & answer : result.a){
+				// Объект строкового представления IPv4-адреса
+				net_addr_t addr;
+				// Устанавливаем IPv4-адрес
+				addr.v4(answer.ip);
+				// Дописываем строку A-записи
+				text
+				 .append(answer.name)
+				 .append(" ")
+				 .append(::to_string(answer.ttl))
+				 .append(" IN A ")
+				 .append(static_cast <string> (addr))
+				 .append("\r\n");
+			}
+			/**
+			 * Перебираем AAAA-записи ответа
+			 */
+			for(const auto & answer : result.aaaa){
+				// Объект строкового представления IPv6-адреса
+				net_addr_t addr;
+				// Устанавливаем IPv6-адрес
+				addr.v6(answer.ip);
+				// Дописываем строку AAAA-записи
+				text
+				 .append(answer.name)
+				 .append(" ")
+				 .append(::to_string(answer.ttl))
+				 .append(" IN AAAA ")
+				 .append(static_cast <string> (addr))
+				 .append("\r\n");
+			}
+			/**
+			 * Перебираем NS-записи ответа
+			 */
+			for(const auto & answer : result.ns)
+				// Дописываем строку NS-записи
+				text
+				 .append(answer.name)
+				 .append(" ")
+				 .append(::to_string(answer.ttl))
+				 .append(" IN NS ")
+				 .append(answer.server)
+				 .append("\r\n");
+			/**
+			 * Перебираем CNAME-записи ответа
+			 */
+			for(const auto & answer : result.cname)
+				// Дописываем строку CNAME-записи
+				text
+				 .append(answer.name)
+				 .append(" ")
+				 .append(::to_string(answer.ttl))
+				 .append(" IN CNAME ")
+				 .append(answer.canonical)
+				 .append("\r\n");
+			/**
+			 * Перебираем MX-записи ответа
+			 */
+			for(const auto & answer : result.mx)
+				// Дописываем строку MX-записи
+				text
+				 .append(answer.name)
+				 .append(" ")
+				 .append(::to_string(answer.ttl))
+				 .append(" IN MX ")
+				 .append(::to_string(answer.preference))
+				 .append(" ")
+				 .append(answer.server)
+				 .append("\r\n");
+			/**
+			 * Перебираем TXT-записи ответа
+			 */
+			for(const auto & answer : result.txt){
+				// Дописываем начало строки TXT-записи
+				text
+				 .append(answer.name)
+				 .append(" ")
+				 .append(::to_string(answer.ttl))
+				 .append(" IN TXT");
+				/**
+				 * Перебираем строки TXT-записи
+				 */
+				for(const auto & value : answer.texts)
+					// Дописываем очередную строку TXT-записи
+					text.append(" \"").append(value).append("\"");
+				// Завершаем строку TXT-записи
+				text.append("\r\n");
+			}
+			/**
+			 * Перебираем PTR-записи ответа
+			 */
+			for(const auto & answer : result.ptr)
+				// Дописываем строку PTR-записи
+				text
+				 .append(answer.name)
+				 .append(" ")
+				 .append(::to_string(answer.ttl))
+				 .append(" IN PTR ")
+				 .append(answer.domain)
+				 .append("\r\n");
+			/**
+			 * Перебираем SOA-записи ответа
+			 */
+			for(const auto & answer : result.soa)
+				// Дописываем строку SOA-записи
+				text
+				 .append(answer.name)
+				 .append(" ")
+				 .append(::to_string(answer.ttl))
+				 .append(" IN SOA ")
+				 .append(answer.mname)
+				 .append(" ")
+				 .append(answer.rname)
+				 .append(" ")
+				 .append(::to_string(answer.serial))
+				 .append(" ")
+				 .append(::to_string(answer.refresh))
+				 .append(" ")
+				 .append(::to_string(answer.retry))
+				 .append(" ")
+				 .append(::to_string(answer.expire))
+				 .append(" ")
+				 .append(::to_string(answer.minimum))
+				 .append("\r\n");
+		}
+		// Если разобрать DNS-сообщение не удалось
+		if(!parsed){
+			// Дописываем заголовок шестнадцатеричного дампа
+			text.append("\r\n;; RAW PAYLOAD:\r\n");
+			// Дописываем шестнадцатеричный дамп сообщения
+			appendHex(data, size);
+		}
+		// Возвращаем собранный текст
+		return text;
+	}
+#endif
+
+/**
  * @brief Конструктор
  *
  */

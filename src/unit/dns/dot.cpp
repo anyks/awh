@@ -113,6 +113,13 @@ void awh::unit::DNS::Secure::parse(slot_t & slot) noexcept {
 		vector <uint8_t> message(slot.rx.begin() + 2, (slot.rx.begin() + 2 + length));
 		// Удаляем разобранный кадр из накопителя
 		slot.rx.erase(slot.rx.begin(), (slot.rx.begin() + 2 + length));
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Выводим входящий DNS-ответ DoT в стандартный поток вывода
+			this->debugDot("RESPONSE", slot.eid, message.data(), message.size());
+		#endif
 		// Передаём DNS-сообщение общему обработчику резолвера
 		this->_dns->response(slot.eid, message.data(), message.size());
 	}
@@ -354,6 +361,15 @@ void awh::unit::DNS::Secure::deferred(const event::id_t eid) noexcept {
 				vector <uint8_t> frame = ::move(slot.pending);
 				// Очищаем отложенный кадр
 				slot.pending.clear();
+				/**
+				 * Если включён режим отладки
+				 */
+				#if defined(DEBUG_MODE)
+					// Если кадр DoT содержит DNS-сообщение
+					if(frame.size() > 2)
+						// Выводим исходящий DNS-запрос DoT в стандартный поток вывода
+						this->debugDot("REQUEST", eid, (frame.data() + 2), (frame.size() - 2));
+				#endif
 				// Шифруем и отправляем отложенный кадр
 				if(!tls::coder::io::encrypt(slot.ctl, frame.data(), frame.size()))
 					// Завершаем привязанный DNS-запрос отказом
@@ -594,6 +610,13 @@ void awh::unit::DNS::Secure::fail(const event::id_t eid, const event::error_t er
 		slot.httpOut.clear();
 		// Сбрасываем тип содержимого HTTP-ответа
 		slot.contentType.clear();
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Очищаем накопленные заголовки ответа
+			slot.debugHeaders.clear();
+		#endif
 		// Сбрасываем признак запланированного отказа HTTP/2
 		slot.failing = false;
 		// Сбрасываем признак отправленной преамбулы HTTP/2
@@ -762,6 +785,23 @@ void awh::unit::DNS::Secure::readTLS(const event::id_t eid, const tls::coder::ev
 			log::print("%s", log::flag_t::CRITICAL, error.what());
 		#endif
 	}
+}
+/**
+ * @brief Метод вывода DNS-сообщения DoT в стандартный поток вывода
+ *
+ * @param banner заголовок направления сообщения
+ * @param eid    идентификатор события резолвера
+ * @param data   данные DNS-сообщения
+ * @param size   размер DNS-сообщения
+ *
+ */
+void awh::unit::DNS::Secure::debugDot(const string & banner, const event::id_t eid, const uint8_t * data, const size_t size) noexcept {
+	// Формируем текст отладочного вывода DoT
+	string text = fmk::format("DoT %s:%u (%llu bytes)\r\n", engine::target::get(eid).c_str(), static_cast <uint32_t> (this->_dns->_resolver.port), static_cast <uint64_t> (size));
+	// Дописываем разобранное DNS-сообщение
+	text.append(secure_t::debugMessage(data, size));
+	// Выводим сообщение в стандартный поток вывода
+	secure_t::debug(banner, text);
 }
 /**
  * @brief Метод пересоздания защищённого соединения события
@@ -1232,6 +1272,13 @@ bool awh::unit::DNS::Secure::send(const event::id_t eid, const uint8_t * data, c
 			// Возвращаем успешную постановку в ожидание
 			return true;
 		}
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Выводим исходящий DNS-запрос DoT в стандартный поток вывода
+			this->debugDot("REQUEST", eid, data, size);
+		#endif
 		// Шифруем и отправляем кадр по установленному соединению
 		return tls::coder::io::encrypt(slot.ctl, frame.data(), frame.size());
 	/**

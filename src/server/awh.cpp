@@ -20,6 +20,11 @@
  */
 
 /**
+ * Стандартные заголовочные файлы
+ */
+#include <iostream>
+
+/**
  * Подключаем заголовочные файлы проекта
  */
 #include "../../include/sys/fmk.hpp"
@@ -35,6 +40,106 @@
  * Используем стандартное пространство имён
  */
 using namespace std;
+
+/**
+ * Если включён режим отладки
+ */
+#if defined(DEBUG_MODE)
+	/**
+	 * @brief Пространство имён вспомогательных функций отладочной печати
+	 *
+	 */
+	namespace {
+		/**
+		 * Пространство имён библиотеки
+		 */
+		using namespace awh;
+
+		/**
+		 * @brief Функция вывода отладочного сообщения в стандартный поток вывода
+		 *
+		 * @param banner заголовок направления сообщения
+		 * @param text   текст сообщения
+		 *
+		 */
+		static __AWH_INLINE__ void __awh_awh_debug__(const string & banner, const string & text) noexcept {
+			// Выводим заголовок направления сообщения
+			std::cout << "\x1B[33m\x1B[1m^^^^^^^^^ " << banner << " ^^^^^^^^^\x1B[0m" << std::endl;
+			// Выводим текст сообщения
+			std::cout << text << std::endl << std::flush;
+		}
+		/**
+		 * @brief Функция вывода кадра Websocket в стандартный поток вывода
+		 *
+		 * @param banner  заголовок направления кадра
+		 * @param opcode  код операции кадра
+		 * @param payload полезная нагрузка кадра
+		 * @param fin     признак завершающего кадра
+		 *
+		 */
+		static __AWH_INLINE__ void __awh_awh_debug_frame__(const string & banner, const proto::websocket_t::opcode_t opcode, const vector <uint8_t> & payload, const bool fin) noexcept {
+			// Имя кода операции кадра
+			string name = "";
+			// Если кадр несёт текстовые данные
+			if(opcode == proto::websocket_t::opcode_t::TEXT)
+				// Устанавливаем имя текстового кадра
+				name = "TEXT";
+			// Если кадр несёт двоичные данные
+			else if(opcode == proto::websocket_t::opcode_t::BINARY)
+				// Устанавливаем имя двоичного кадра
+				name = "BINARY";
+			// Если кадр продолжает сообщение
+			else if(opcode == proto::websocket_t::opcode_t::CONTINUATION)
+				// Устанавливаем имя кадра продолжения
+				name = "CONTINUATION";
+			// Если кадр проверяет доступность
+			else if(opcode == proto::websocket_t::opcode_t::PING)
+				// Устанавливаем имя кадра проверки доступности
+				name = "PING";
+			// Если кадр отвечает на проверку доступности
+			else if(opcode == proto::websocket_t::opcode_t::PONG)
+				// Устанавливаем имя кадра ответа на проверку
+				name = "PONG";
+			// Если кадр закрывает соединение
+			else if(opcode == proto::websocket_t::opcode_t::CLOSE)
+				// Устанавливаем имя кадра закрытия
+				name = "CLOSE";
+			// Иначе имя кода операции неизвестно
+			else name = "UNKNOWN";
+			// Признак возможности прямого вывода полезной нагрузки
+			bool printable = (!payload.empty() && (payload.size() <= 1024));
+			// Текст кадра для вывода
+			string text = fmk::format("opcode=%s, fin=%u, size=%llu bytes\r\n", name.c_str(), static_cast <uint32_t> (fin ? 1 : 0), static_cast <unsigned long long> (payload.size()));
+			/**
+			 * Проверяем полезную нагрузку на печатаемость
+			 */
+			if(printable){
+				/**
+				 * Перебираем октеты полезной нагрузки
+				 */
+				for(const uint8_t symbol : payload){
+					// Непечатаемые символы запрещают прямой вывод кадра
+					if((symbol < 0x20) && (symbol != '\r') && (symbol != '\n') && (symbol != '\t')){
+						// Запрещаем прямой вывод полезной нагрузки
+						printable = false;
+						// Прерываем проверку
+						break;
+					}
+				}
+			}
+			// Выводим полезную нагрузку либо пометку об её опущении
+			if(printable)
+				// Дописываем полезную нагрузку кадра
+				text.append(reinterpret_cast <const char *> (payload.data()), payload.size());
+			// Непечатаемую либо крупную нагрузку опускаем
+			else if(!payload.empty())
+				// Дописываем пометку об опущении нагрузки
+				text.append((payload.size() > 1024) ? "... (payload preview omitted)\r\n" : "... (binary payload omitted)\r\n");
+			// Выводим кадр в стандартный поток вывода
+			::__awh_awh_debug__(banner, text);
+		}
+	}
+#endif
 
 /**
  * @brief Состояние Websocket-сессии потока
@@ -111,6 +216,13 @@ bool awh::server::Awh::dispatch(Socket & session) noexcept {
 	 * Выполняем перехват ошибок
 	 */
 	try {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Выводим принятый кадр Websocket в стандартный поток вывода
+			::__awh_awh_debug_frame__("RECEIVE MESSAGE", session.websocket.ctx.frame.opcode, session.websocket.ctx.frame.payload, session.websocket.ctx.frame.fin);
+		#endif
 		/**
 		 * Определяем код операции разобранного кадра
 		 */
@@ -269,6 +381,13 @@ bool awh::server::Awh::frame(Socket & session, const proto::websocket_t::opcode_
 	 * Выполняем перехват ошибок
 	 */
 	try {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Выводим отправляемый кадр Websocket в стандартный поток вывода
+			::__awh_awh_debug_frame__("SEND MESSAGE", opcode, payload, fin);
+		#endif
 		// Собранный кадр Websocket
 		vector <uint8_t> data;
 		// Собираем немаскированный кадр через общую сессию
@@ -514,6 +633,13 @@ bool awh::server::Awh::upgradeRequest(const event::id_t cid, const uint64_t sid,
 				response.append("Sec-Websocket-Extensions: ").append(websocketExtensionHeader(answer)).append("\r\n");
 			// Завершаем заголовки ответа
 			response.append("\r\n");
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Выводим ответ переключения протокола в стандартный поток вывода
+				::__awh_awh_debug__("RESPONSE", response);
+			#endif
 			// Отправляем ответ переключения соединению
 			const size_t sent = server_t::send(cid, response.data(), response.size());
 			// Если транспорт принял не все октеты - сохраняем остаток
@@ -534,6 +660,23 @@ bool awh::server::Awh::upgradeRequest(const event::id_t cid, const uint64_t sid,
 			if(answer.permessageDeflate)
 				// Устанавливаем согласованное расширение permessage-deflate
 				response.emplace("Sec-Websocket-Extensions", websocketExtensionHeader(answer), proto::http::headers_t::mode_t::REPLACE);
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Версия протокола HTTP для отладочного вывода
+				const string version = ((request.version == proto::http::version_t::HTTP2) ? "HTTP/2" : "HTTP/3");
+				// Текст ответа переключения протокола
+				string text = version + " 200 OK\r\n";
+				/**
+				 * Перебираем заголовки ответа переключения
+				 */
+				for(const auto & field : response)
+					// Дописываем строку заголовка ответа
+					text.append(field.name).append(": ").append(field.value).append("\r\n");
+				// Выводим ответ переключения протокола в стандартный поток вывода
+				::__awh_awh_debug__("RESPONSE", text);
+			#endif
 			// Отправляем заголовки ответа переключения
 			if(!this->upgradeHeaders(cid, sid, response))
 				// Возвращаем отказ перехвата

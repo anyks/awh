@@ -115,6 +115,13 @@ bool awh::unit::DNS::Secure::createHTTP2(slot_t & slot) noexcept {
 		slot.httpOut.clear();
 		// Сбрасываем тип содержимого ответа
 		slot.contentType.clear();
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Очищаем накопленные заголовки ответа
+			slot.debugHeaders.clear();
+		#endif
 		// Сбрасываем признак запланированного отказа
 		slot.failing = false;
 		// Сбрасываем состояние HTTP/2 соединения
@@ -200,6 +207,13 @@ void awh::unit::DNS::Secure::destroyHTTP2(slot_t & slot) noexcept {
 		slot.httpOut.clear();
 		// Сбрасываем тип содержимого ответа
 		slot.contentType.clear();
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Очищаем накопленные заголовки ответа
+			slot.debugHeaders.clear();
+		#endif
 		// Сбрасываем признак запланированного отказа
 		slot.failing = false;
 		// Сбрасываем признак отправленной преамбулы HTTP/2
@@ -348,6 +362,10 @@ bool awh::unit::DNS::Secure::sendHTTP2(slot_t & slot, const uint8_t * data, cons
 			// Возвращаем отказ
 			return false;
 		}
+		// Значение псевдозаголовка пути запроса
+		const string path = (this->_dns->_resolver.path.empty() ? "/dns-query" : this->_dns->_resolver.path);
+		// Значение псевдозаголовка authority
+		const string authority = ::__awh_doh_authority__(this->_dns->_resolver.serverName, this->_dns->_resolver.port);
 		// Заголовки POST-запроса DNS over HTTPS
 		vector <proto::http::h2::hpack::field_t> fields;
 		// Дописываем псевдозаголовок метода POST
@@ -355,9 +373,9 @@ bool awh::unit::DNS::Secure::sendHTTP2(slot_t & slot, const uint8_t * data, cons
 		// Дописываем псевдозаголовок схемы HTTPS
 		fields.emplace_back(":scheme", "https");
 		// Дописываем псевдозаголовок authority
-		fields.emplace_back(":authority", ::__awh_doh_authority__(this->_dns->_resolver.serverName, this->_dns->_resolver.port));
+		fields.emplace_back(":authority", authority);
 		// Дописываем псевдозаголовок пути запроса
-		fields.emplace_back(":path", (this->_dns->_resolver.path.empty() ? "/dns-query" : this->_dns->_resolver.path));
+		fields.emplace_back(":path", path);
 		// Дописываем тип отправляемого содержимого
 		fields.emplace_back("content-type", "application/dns-message");
 		// Дописываем ожидаемый тип принимаемого содержимого
@@ -372,6 +390,33 @@ bool awh::unit::DNS::Secure::sendHTTP2(slot_t & slot, const uint8_t * data, cons
 		slot.rx.clear();
 		// Сбрасываем тип содержимого ответа
 		slot.contentType.clear();
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Очищаем накопленные заголовки ответа
+			slot.debugHeaders.clear();
+			// Формируем стартовую строку запроса
+			string head = "POST https://" + authority + path + " HTTP/2\r\n";
+			// Дописываем псевдозаголовок метода
+			head.append(":method: POST\r\n");
+			// Дописываем псевдозаголовок схемы
+			head.append(":scheme: https\r\n");
+			// Дописываем псевдозаголовок authority
+			head.append(":authority: ").append(authority).append("\r\n");
+			// Дописываем псевдозаголовок пути
+			head.append(":path: ").append(path).append("\r\n");
+			// Дописываем тип содержимого запроса
+			head.append("content-type: application/dns-message\r\n");
+			// Дописываем ожидаемый тип содержимого
+			head.append("accept: application/dns-message\r\n");
+			// Дописываем длину тела запроса
+			head.append("content-length: ").append(::to_string(size)).append("\r\n");
+			// Выводим заголовки запроса DoH
+			secure_t::debug("REQUEST", head);
+			// Выводим DNS-запрос DoH
+			secure_t::debug("REQUEST BODY", secure_t::debugMessage(data, size));
+		#endif
 		// Отправляем заголовки POST-запроса
 		slot.http2->sendHeaders(sid, fields, false);
 		// Если тело DNS-запроса не принято парсером HTTP/2
@@ -485,6 +530,23 @@ void awh::unit::DNS::Secure::finishHTTP2(const event::id_t eid, const uint32_t s
 		const uint16_t status = slot.status;
 		// Запоминаем тип содержимого ответа
 		const string contentType = slot.contentType;
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Формируем строку состояния ответа HTTP/2
+			string head = fmk::format("HTTP/2 %u %s\r\n", static_cast <uint32_t> (status), string(proto::http::statusMessage(status)).c_str());
+			// Дописываем полученные заголовки ответа
+			head.append(slot.debugHeaders);
+			// Выводим заголовки ответа DoH
+			secure_t::debug("RESPONSE", head);
+			// Если тело ответа не пустое
+			if(!slot.rx.empty())
+				// Выводим DNS-ответ DoH
+				secure_t::debug("RESPONSE BODY", secure_t::debugMessage(slot.rx.data(), slot.rx.size()));
+			// Очищаем накопленные заголовки ответа
+			slot.debugHeaders.clear();
+		#endif
 		// Сбрасываем идентификатор активного потока
 		slot.stream = 0;
 		// Сбрасываем код состояния ответа
@@ -921,10 +983,22 @@ bool awh::unit::DNS::Secure::headerHTTP2(const event::id_t eid, const uint32_t s
 		if(slot.failing || (slot.stream == 0) || (sid != slot.stream))
 			// Продолжаем разбор
 			return true;
-		// Если получен заголовок content-type заголовочной части ответа
-		if((part == proto::http::parser_t::part_t::HEADERS) && fmk::compare(name, string_view("content-type")))
-			// Запоминаем тип содержимого ответа
-			slot.contentType.assign(value.data(), value.size());
+		// Если получен заголовок заголовочной части ответа
+		if(part == proto::http::parser_t::part_t::HEADERS){
+			// Если получен заголовок content-type
+			if(fmk::compare(name, string_view("content-type")))
+				// Запоминаем тип содержимого ответа
+				slot.contentType.assign(value.data(), value.size());
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Если заголовок не является псевдозаголовком
+				if(!name.empty() && (name.front() != ':'))
+					// Дописываем заголовок ответа для отладочной печати
+					slot.debugHeaders.append(name.data(), name.size()).append(": ").append(value.data(), value.size()).append("\r\n");
+			#endif
+		}
 		// Продолжаем разбор
 		return true;
 	/**

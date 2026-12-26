@@ -39,6 +39,18 @@
 
 ---
 
+## Отладочная печать обмена
+
+В отладочной сборке (`-DCMAKE_BUILD_TYPE=Debug`, макрос `DEBUG_MODE`) модули
+web, websocket, единый AWH и резолверы DoT/DoH печатают в стандартный поток
+вывода входящие и исходящие сообщения блоками `^^^^^^^^^ REQUEST ^^^^^^^^^`,
+`RESPONSE`, `REQUEST BODY`, `RESPONSE BODY` (WebSocket — ещё и кадры
+`SEND MESSAGE` / `RECEIVE MESSAGE`). Для DoT выводится разобранное
+DNS-сообщение в формате dig; для DoH — HTTP/2-заголовки POST-запроса и ответа
+плюс DNS-тело. В выпускной сборке (`Release`) эта печать не компилируется.
+
+---
+
 ## unit
 
 ### unit-dot — DNS over TLS (RFC 7858)
