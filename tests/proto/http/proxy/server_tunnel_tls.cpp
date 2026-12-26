@@ -77,7 +77,7 @@
 #include "../../../include/client/http/proxy.hpp"
 #include "../../../include/server/http/proxy.hpp"
 #include "../../../include/server/server.hpp"
-#include "../../../include/unit/dns.hpp"
+#include "../../../include/unit/dns/dns.hpp"
 #include "../../../../include/sys/log.hpp"
 
 /**

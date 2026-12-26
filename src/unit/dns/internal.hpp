@@ -38,7 +38,7 @@
 #include "../../../include/sys/fs.hpp"
 #include "../../../include/sys/fmk.hpp"
 #include "../../../include/sys/log.hpp"
-#include "../../../include/unit/dns.hpp"
+#include "../../../include/unit/dns/dns.hpp"
 #include "../../../include/cryptography/tls/coder.hpp"
 
 /**

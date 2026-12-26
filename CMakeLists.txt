@@ -1511,7 +1511,7 @@ SET(SOURCE_FILES
     "${CMAKE_SOURCE_DIR}/src/cryptography/honey/tpm.cpp"
     "${CMAKE_SOURCE_DIR}/src/cryptography/honey/token.cpp"
     "${CMAKE_SOURCE_DIR}/src/unit/fs.cpp"
-    "${CMAKE_SOURCE_DIR}/src/unit/dns.cpp"
+    "${CMAKE_SOURCE_DIR}/src/unit/dns/dns.cpp"
     "${CMAKE_SOURCE_DIR}/src/unit/dns/dot.cpp"
     "${CMAKE_SOURCE_DIR}/src/unit/ntp.cpp"
     "${CMAKE_SOURCE_DIR}/src/unit/icmp.cpp"
@@ -3031,9 +3031,9 @@ if (${CMAKE_BUILD_SAMPLES})
         # Выводим сообщение о сборке семпла
         message(STATUS "Build sample UNIT DNS: Yes\n")
         # Выполняем создание приложения работы с юнитом резолвером доменных имён
-        add_sample(${UNIT_APP_DNS_NAME} sample/unit/dns.cpp unit)
+        add_sample(${UNIT_APP_DNS_NAME} sample/unit/dns/dns.cpp unit)
         # Выполняем создание приложения работы с юнитом резолвером DoT
-        add_sample(${UNIT_APP_DOT_NAME} sample/unit/dot.cpp unit)
+        add_sample(${UNIT_APP_DOT_NAME} sample/unit/dns/dot.cpp unit)
     # Если не нужно собирать семплы для работы с юнитом резолвером доменных имён
     else()
         # Выводим сообщение о сборке семпла

@@ -36,7 +36,7 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include "../unit/dns.hpp"
+#include "../unit/dns/dns.hpp"
 #include "../unit/client.hpp"
 #include "../unit/quic/client.hpp"
 #include "../cryptography/tls/coder.hpp"

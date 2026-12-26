@@ -41,10 +41,10 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include "unit.hpp"
-#include "../net/addr.hpp"
-#include "../sys/locker.hpp"
-#include "../container/binbox.hpp"
+#include "../unit.hpp"
+#include "../../net/addr.hpp"
+#include "../../sys/locker.hpp"
+#include "../../container/binbox.hpp"
 
 /**
  * \~russian

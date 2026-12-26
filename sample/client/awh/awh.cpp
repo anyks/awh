@@ -35,7 +35,7 @@
 #include "../../../include/sys/log.hpp"
 #include "../../../include/net/uri.hpp"
 #include "../../../include/net/addr.hpp"
-#include "../../../include/unit/dns.hpp"
+#include "../../../include/unit/dns/dns.hpp"
 #include "../../../include/args/args.hpp"
 #include "../../../include/client/awh.hpp"
 #include "../../../include/num/lexical/lexical.hpp"

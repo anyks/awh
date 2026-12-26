@@ -45,7 +45,7 @@
 #include "../../../include/sys/fmk.hpp"
 #include "../../../include/sys/log.hpp"
 #include "../../../include/net/addr.hpp"
-#include "../../../include/unit/dns.hpp"
+#include "../../../include/unit/dns/dns.hpp"
 #include "../../../include/unit/notifier.hpp"
 #include "../../../include/client/web.hpp"
 #include "../../../include/compressor/block.hpp"

@@ -44,7 +44,7 @@
 	/**
 	 * Подключаем единую точку подключения системных заголовков MS Windows
 	 */
-	#include "../../include/sys/macro/win32.hpp"
+	#include "../../../include/sys/macro/win32.hpp"
 /**
  * Для всех остальных операционных систем
  */
@@ -63,18 +63,18 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include "../../include/unit/dns.hpp"
-#include "../../include/sys/fmk.hpp"
-#include "../../include/sys/log.hpp"
-#include "../../include/sys/macro/lib.hpp"
-#include "../../include/sys/macro/global.hpp"
-#include "../../include/encoding/ascii.hpp"
-#include "../../include/encoding/idna/idna.hpp"
+#include "../../../include/unit/dns/dns.hpp"
+#include "../../../include/sys/fmk.hpp"
+#include "../../../include/sys/log.hpp"
+#include "../../../include/sys/macro/lib.hpp"
+#include "../../../include/sys/macro/global.hpp"
+#include "../../../include/encoding/ascii.hpp"
+#include "../../../include/encoding/idna/idna.hpp"
 
 /**
  * Подключаем внутренний заголовочный файл проекта
  */
-#include "dns/internal.hpp"
+#include "internal.hpp"
 
 /**
  * Используем стандартное пространство имён

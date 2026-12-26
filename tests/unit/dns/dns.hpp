@@ -28,7 +28,7 @@
  * Подключаем заголовочные файлы проекта
  */
 #include "../../main.hpp"
-#include "../../../include/unit/dns.hpp"
+#include "../../../include/unit/dns/dns.hpp"
 
 /**
  * Стандартные заголовочные файлы
