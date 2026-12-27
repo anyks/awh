@@ -36,6 +36,7 @@
  */
 #include <memory>
 #include <string>
+#include <unistd.h>
 
 /**
  * @brief Срок жизни адресной записи кэша в проверках в секундах
@@ -340,4 +341,138 @@ TEST_F(DNSUnitFixture, DnsResolversAndSearchRefusals) {
 	ASSERT_FALSE(bare.search(bare.issue(), "203.0.113.7"));
 	// Проверяем отказ обратного поиска объектом адреса nullptr
 	ASSERT_FALSE(bare.search(bare.issue(), static_cast <const awh::net::addr_t *> (nullptr)));
+}
+
+/**
+ * @brief Проверка загрузки локальных хостов из файла
+ *
+ * @details Файл hosts с записями и комментариями обязан загрузиться
+ *          локальными записями кэша обоих семейств; отсутствующий файл
+ *          и пустой путь обязаны приниматься без аварии
+ *
+ */
+TEST_F(DNSUnitFixture, DnsHostsFileLoadsLocalEntries) {
+	// Создаём объект DNS-резолвера
+	awh::unit::dns_t dns;
+	// Доменное имя проверки
+	const std::string domain = "hosts-local.test";
+	// Убираем остатки домена проверки из общего кэша прежними прогонами
+	dns.clearCache(domain);
+	// Путь временного файла hosts с суффиксом процесса
+	const std::string hostsPath = (std::string("/tmp/awh-unit-hosts-") + std::to_string(::getpid()));
+	// Содержимое файла hosts с комментарием и двумя семействами
+	const std::string content = "203.0.113.31 hosts-local.test # local entry\n2001:db8::31 hosts-local.test\n";
+	// Записываем файл hosts
+	ASSERT_TRUE(awh::fs::write(hostsPath, content));
+	// Устанавливаем путь к файлу локальных хостов
+	dns.setHostsAddress(hostsPath);
+	// Извлекаем адрес IPv4 локальной записи из кэша
+	ASSERT_EQ(dns.extractAddressFromCache(awh::event::family_t::IPV4, domain), "203.0.113.31");
+	// Извлекаем адрес IPv6 локальной записи из кэша
+	ASSERT_EQ(dns.extractAddressFromCache(awh::event::family_t::IPV6, domain), "2001:DB8::31");
+	// Проверяем загрузку отсутствующего файла хостов: обязана быть безопасной
+	dns.setHostsAddress("/tmp/awh-unit-hosts-absent-" + std::to_string(::getpid()));
+	// Проверяем пустой путь к файлу хостов: обязана быть безопасной
+	dns.setHostsAddress("");
+	// Убираем домен проверки из общего кэша
+	dns.clearCache(domain);
+	// Удаляем временный файл hosts
+	(void) awh::fs::unlink(hostsPath);
+}
+
+/**
+ * @brief Проверка дампа кэша с перезагрузкой после очистки
+ *
+ * @details Запись кэша обязана сохраняться дампом в файл по интервалу,
+ *          а новый резолвер с тем же путём дампа обязан восстановить
+ *          запись; пустой путь и нулевой интервал обязаны быть безопасны
+ *
+ */
+TEST_F(DNSUnitFixture, DnsDumpReloadsCache) {
+	// Создаём объект DNS-резолвера
+	awh::unit::dns_t dns;
+	// Доменное имя проверки
+	const std::string domain = "dump-reload.test";
+	// Убираем остатки домена проверки из общего кэша прежними прогонами
+	dns.clearCache(domain);
+	// Путь временного файла дампа с суффиксом процесса
+	const std::string dumpPath = (std::string("/tmp/awh-unit-dump-") + std::to_string(::getpid()) + ".dat");
+	// Удаляем остатки дампа прежними прогонами
+	(void) awh::fs::unlink(dumpPath);
+	// Добавляем запись в кэш
+	dns.pushAddressToCache(domain, "203.0.113.41", TEST_TTL);
+	// Устанавливаем путь дампа с коротким интервалом сохранения
+	dns.setDumpAddress(dumpPath, 100);
+	// Запускаем резолвер в фоновом потоке: дамп пишет его таймер цикла
+	std::thread worker([&dns]() noexcept {
+		// Запускаем цикл событий резолвера до остановки
+		dns.start();
+	});
+	// Ожидаем проход интервала дампа в цикле ожидания
+	{
+		// Конечный момент ожидания дампа
+		const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(10000);
+		/**
+		 * Ожидаем появления файла дампа до срока
+		 */
+		while((awh::fs::type(dumpPath) == awh::fs::type_t::NONE) && (std::chrono::steady_clock::now() < deadline))
+			// Пауза между проверками появления файла дампа
+			std::this_thread::sleep_for(std::chrono::milliseconds(50));
+	}
+	// Останавливаем резолвер и дожидаемся завершения его потока
+	dns.stop();
+	// Дожидаемся завершения фонового потока цикла штатно
+	worker.join();
+	// Файл дампа обязан появиться после интервала
+	ASSERT_EQ(awh::fs::type(dumpPath), awh::fs::type_t::FILE);
+	// Очищаем кэш домена перед перезагрузкой
+	dns.clearCache(domain);
+	// Проверяем отсутствие адреса после очистки кэша
+	ASSERT_EQ(dns.extractAddressFromCache(awh::event::family_t::IPV4, domain), "");
+	// Создаём новый резолвер и загружаем дамп тем же путём
+	awh::unit::dns_t restored;
+	// Устанавливаем путь дампа без интервала у восстановленного резолвера
+	restored.setDumpAddress(dumpPath, 0);
+	// Запоминаем, что файл дампа к этому моменту существует
+	// Восстановленная запись обязана читаться из кэша
+	ASSERT_EQ(restored.extractAddressFromCache(awh::event::family_t::IPV4, domain), "203.0.113.41");
+	// Снимаем дамп пустым путём с интервалом: прежний таймер обязан сняться
+	restored.setDumpAddress("", 100);
+	// Убираем домен проверки из общего кэша восстановленного резолвера
+	restored.clearCache(domain);
+	// Убираем домен проверки из общего кэша исходного резолвера
+	dns.clearCache(domain);
+	// Удаляем временный файл дампа
+	(void) awh::fs::unlink(dumpPath);
+}
+
+/**
+ * @brief Проверка сборщика устаревших записей кэша
+ *
+ * @details Запись с истёкшим сроком обязана извлекаться пустой ещё до
+ *          сборки, а сборщик при следующем push с тем же доменом
+ *          обязан убрать устаревшее и не сломать свежую запись
+ *
+ */
+TEST_F(DNSUnitFixture, DnsExpiredEntriesSkipped) {
+	// Создаём объект DNS-резолвера
+	awh::unit::dns_t dns;
+	// Доменное имя проверки
+	const std::string domain = "cache-expired.test";
+	// Убираем остатки домена проверки из общего кэша прежними прогонами
+	dns.clearCache(domain);
+	// Добавляем запись с коротким сроком жизни в одну секунду
+	dns.pushAddressToCache(domain, "203.0.113.51", 1);
+	// Извлекаем адрес до истечения срока
+	ASSERT_EQ(dns.extractAddressFromCache(awh::event::family_t::IPV4, domain), "203.0.113.51");
+	// Ожидаем истечения срока записи кэша
+	std::this_thread::sleep_for(std::chrono::milliseconds(1200));
+	// Извлекаем адрес после истечения срока: запись обязана пропускаться
+	ASSERT_EQ(dns.extractAddressFromCache(awh::event::family_t::IPV4, domain), "");
+	// Добавляем свежую запись тем же доменом после истечения срока
+	dns.pushAddressToCache(domain, "203.0.113.52", TEST_TTL);
+	// Свежая запись обязана читаться после устаревшей
+	ASSERT_EQ(dns.extractAddressFromCache(awh::event::family_t::IPV4, domain), "203.0.113.52");
+	// Убираем домен проверки из общего кэша
+	dns.clearCache(domain);
 }
