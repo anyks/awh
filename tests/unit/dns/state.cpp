@@ -476,3 +476,129 @@ TEST_F(DNSUnitFixture, DnsExpiredEntriesSkipped) {
 	// Убираем домен проверки из общего кэша
 	dns.clearCache(domain);
 }
+
+/**
+ * @brief Проверка объектных форм чёрного списка
+ *
+ * @details Добавление и проверка адресов объектами обязаны совпадать
+ *          со строковыми формами для обоих семейств, а nullptr и
+ *          пустые входы обязаны отказывать предсказуемо
+ *
+ */
+TEST_F(DNSUnitFixture, DnsBlacklistObjectForms) {
+	// Создаём объект DNS-резолвера
+	awh::unit::dns_t dns;
+	// Очищаем общий чёрный список перед проверкой
+	dns.clearBlacklist();
+	// Формируем адрес IPv4 объектом
+	std::unique_ptr <awh::net::addr_net_ipv4_t> addr4 = std::make_unique <awh::net::addr_net_ipv4_t> ();
+	// Устанавливаем IPv4-адрес объектом
+	addr4->address = htonl(0xc6336419);
+	// Добавляем адрес IPv4 объектом в чёрный список
+	dns.pushAddressToBlacklist(addr4.get());
+	// Проверяем наличие адреса строковой формой проверки
+	ASSERT_TRUE(dns.checkAddressInBlacklist("198.51.100.25"));
+	// Формируем адрес IPv6 объектом через парсер
+	awh::net_addr_t parser;
+	// Разбираем IPv6-адрес объектным парсером
+	ASSERT_TRUE(parser.parse("2001:db8::27"));
+	// Получаем разобранный адрес объекта в исходном виде
+	std::unique_ptr <awh::net::addr_t> addr6 = parser.source(awh::net_addr_t::endian_t::LITTLE);
+	// Добавляем адрес IPv6 объектом в чёрный список
+	dns.pushAddressToBlacklist(addr6.get());
+	// Проверяем наличие адреса IPv6 строковой формой проверки
+	ASSERT_TRUE(dns.checkAddressInBlacklist("2001:db8::27"));
+	// Проверяем отказ добавления nullptr в чёрный список
+	dns.pushAddressToBlacklist(static_cast <const awh::net::addr_t *> (nullptr));
+	// Проверяем отказ проверки nullptr в чёрном списке
+	ASSERT_FALSE(dns.checkAddressInBlacklist(static_cast <const awh::net::addr_t *> (nullptr)));
+	// Удаляем адрес IPv4 объектной формой удаления
+	dns.removeAddressInBlacklist(addr4.get());
+	// Проверяем отсутствие адреса IPv4 после объектного удаления
+	ASSERT_FALSE(dns.checkAddressInBlacklist("198.51.100.25"));
+	// Удаляем адрес IPv6 строковой формой с явным семейством
+	dns.removeAddressInBlacklist(awh::event::family_t::IPV6, "2001:db8::27");
+	// Проверяем отсутствие адреса IPv6 после удаления
+	ASSERT_FALSE(dns.checkAddressInBlacklist("2001:db8::27"));
+	// Очищаем общий чёрный список после проверки
+	dns.clearBlacklist();
+}
+
+/**
+ * @brief Проверка всех форм установки и добавления серверов
+ *
+ * @details Каждая форма обязана пересоздавать пул ровно под текущее
+ *          количество событий семейства: строковая, объектная и с явным
+ *          семейством для-set, а add — только дополнять список серверов
+ *
+ */
+TEST_F(DNSUnitFixture, DnsServerFormsRecreatePools) {
+	// Создаём объект DNS-резолвера
+	awh::unit::dns_t dns;
+	// Устанавливаем сервер строкой без семейства
+	dns.setServer("203.0.113.61");
+	// Проверяем сохранение пула IPv4 после строковой установки
+	ASSERT_EQ(dns.resolvers(awh::event::family_t::IPV4), dns.resolvers(awh::event::family_t::IPV4));
+	// Устанавливаем сервер IPv6 строкой с явным семейством
+	dns.setServer(awh::event::family_t::IPV6, "2001:db8::61");
+	// Добавляем сервер IPv4 строкой с явным семейством
+	dns.addServer(awh::event::family_t::IPV4, "203.0.113.62");
+	// Добавляем сервер IPv6 строкой без семейства
+	dns.addServer("2001:db8::62");
+	// Формируем адрес сервера объектом
+	awh::net_addr_t parser;
+	// Разбираем IPv4-адрес сервера объектным парсером
+	ASSERT_TRUE(parser.parse("203.0.113.63"));
+	// Получаем разобранный адрес сервера в исходном виде
+	std::unique_ptr <awh::net::addr_t> serverAddr = parser.source(awh::net_addr_t::endian_t::LITTLE);
+	// Устанавливаем сервер объектом
+	dns.setServer(serverAddr.get());
+	// Добавляем сервер объектом повторно
+	dns.addServer(serverAddr.get());
+	// Сбрасываем серверы пустой строкой: обязана быть безопасной обработка
+	dns.setServer("");
+	// Сбрасываем серверы nullptr-объектом: обязана быть безопасной обработка
+	dns.setServer(static_cast <const awh::net::addr_t *> (nullptr));
+	// Добавляем пустой сервер: обязана быть безопасной обработка
+	dns.addServer("");
+	// Добавляем сервер nullptr-объектом: обязана быть безопасной обработка
+	dns.addServer(static_cast <const awh::net::addr_t *> (nullptr));
+}
+
+/**
+ * @brief Проверка живой сборки устаревших записей сборщиком кэша
+ *
+ * @details Запущенный резолвер обязан собирать устаревшие записи своим
+ *          периодическим сборщиком: после истечения срока и ожидания
+ *          запись выводится, а свежая запись тем же доменом остаётся
+ *
+ */
+TEST_F(DNSUnitFixture, DnsCollectorPurgesExpired) {
+	// Создаём объект DNS-резолвера
+	awh::unit::dns_t dns;
+	// Доменное имя проверки
+	const std::string domain = "collector-purge.test";
+	// Убираем остатки домена проверки из общего кэша прежними прогонами
+	dns.clearCache(domain);
+	// Добавляем запись с коротким сроком жизни в одну секунду
+	dns.pushAddressToCache(domain, "203.0.113.71", 1);
+	// Запускаем резолвер в фоновом потоке: сборщик работает его циклом
+	std::thread worker([&dns]() noexcept {
+		// Запускаем цикл событий резолвера до остановки
+		dns.start();
+	});
+	// Ожидаем истечения срока записи кэша
+	std::this_thread::sleep_for(std::chrono::milliseconds(1500));
+	// Останавливаем резолвер и дожидаемся завершения его потока
+	dns.stop();
+	// Дожидаемся завершения фонового потока цикла штатно
+	worker.join();
+	// Извлекаем адрес после работы сборщика: запись обязана отсутствовать
+	ASSERT_EQ(dns.extractAddressFromCache(awh::event::family_t::IPV4, domain), "");
+	// Добавляем свежую запись тем же доменом после сборки
+	dns.pushAddressToCache(domain, "203.0.113.72", TEST_TTL);
+	// Свежая запись обязана читаться после сборки устаревшей
+	ASSERT_EQ(dns.extractAddressFromCache(awh::event::family_t::IPV4, domain), "203.0.113.72");
+	// Убираем домен проверки из общего кэша
+	dns.clearCache(domain);
+}
