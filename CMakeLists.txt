@@ -8466,6 +8466,17 @@ if (CMAKE_BUILD_TESTS)
             endif()
             # Каталог для HTML-отчёта о покрытии
             SET(AWH_COVERAGE_REPORT_DIR "${CMAKE_BINARY_DIR}/coverage")
+            # Совокупность существующих unit-тестов всех модулей: прогон
+            # одного лишь net/sys/proto давал остальным модулям нулевое
+            # покрытие формально, при живых тестах у них
+            SET(AWH_COVERAGE_TEST_BINS "")
+            SET(AWH_COVERAGE_TEST_DEPS "")
+            foreach(AWH_COVERAGE_MODULE alloc args codec container cryptography encoding net num proto regex sys unit)
+                if (TARGET ${PROJECT_NAME}_UNITTEST_${AWH_COVERAGE_MODULE})
+                    list(APPEND AWH_COVERAGE_TEST_BINS "$<TARGET_FILE:${PROJECT_NAME}_UNITTEST_${AWH_COVERAGE_MODULE}>")
+                    list(APPEND AWH_COVERAGE_TEST_DEPS ${PROJECT_NAME}_UNITTEST_${AWH_COVERAGE_MODULE})
+                endif()
+            endforeach()
             # Цель формирования отчёта о покрытии (прогон тестов + HTML-отчёт)
             add_custom_target(coverage
                 # Запускаем скрипт прогона тестов и формирования отчёта о покрытии
@@ -8475,10 +8486,10 @@ if (CMAKE_BUILD_TESTS)
                     -DREPORT_DIR=${AWH_COVERAGE_REPORT_DIR}
                     -DGCOVR=${GCOVR_EXECUTABLE}
                     -DGCOV_TOOL=${AWH_GCOV_TOOL}
-                    "-DTEST_BINS=$<TARGET_FILE:${PROJECT_NAME}_UNITTEST_net>;$<TARGET_FILE:${PROJECT_NAME}_UNITTEST_sys>;$<TARGET_FILE:${PROJECT_NAME}_UNITTEST_proto>"
+                    "-DTEST_BINS=${AWH_COVERAGE_TEST_BINS}"
                     -P ${CMAKE_SOURCE_DIR}/tests/coverage.cmake
                 # Перед формированием отчёта собираем тесты
-                DEPENDS ${PROJECT_NAME}_UNITTEST_net ${PROJECT_NAME}_UNITTEST_sys ${PROJECT_NAME}_UNITTEST_proto
+                DEPENDS ${AWH_COVERAGE_TEST_DEPS}
                 # Рабочий каталог
                 WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
                 # Описание цели

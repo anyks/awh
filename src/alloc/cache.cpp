@@ -796,7 +796,9 @@ bool awh::alloc::Cache::init(central_t * central, classes_t * classes, const siz
 	 *          накопленное - занятое прикладным кодом уехало бы вниз на пустом месте.
 	 *
 	 */
-	::memset(this->_lists, 0, sizeof(this->_lists));
+	for(size_t i = 0; i < classes_t::LIMIT; i++)
+		// Сбрасываем счётчик и голову списка разряда в исходное состояние
+		this->_lists[i] = list_t();
 	// Кэш заведён
 	return true;
 }
@@ -915,10 +917,7 @@ awh::alloc::Cache::Cache() noexcept :
  _busy(false), _watch(0), _freed(0), _stocked(0),
  _watched(0), _kept(LIMIT), _bytes(0), _limit(LIMIT),
  _tally(0), _yield(false), _next(nullptr), _central(nullptr),
- _classes(nullptr), _owner(nullptr), _hint(nullptr) {
-	// Обнуляем списки свободных блоков
-	::memset(this->_lists, 0, sizeof(this->_lists));
-}
+ _classes(nullptr), _owner(nullptr), _hint(nullptr) {}
 
 /**
  * @brief Метод заведения кэша текущему потоку

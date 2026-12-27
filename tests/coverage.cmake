@@ -21,7 +21,7 @@ foreach(TEST_BIN IN LISTS TEST_BINS)
 		# Запускаем тест (падение теста не прерывает формирование отчёта)
 		execute_process(
 			COMMAND "${TEST_BIN}"
-			WORKING_DIRECTORY "${BIN_DIR}"
+			WORKING_DIRECTORY "${REPORT_DIR}"
 			RESULT_VARIABLE TEST_RESULT
 		)
 		# Если тест завершился с ошибкой
@@ -41,6 +41,10 @@ set(GCOVR_CMD
 	--gcov-executable "${GCOV_TOOL}"
 	--exclude-unreachable-branches
 	--exclude-throw-branches
+	--gcov-suspicious-hits-threshold 100000000000
+	# Один воркер: параллельный разбор llvm-cov на macOS падает
+	# исключением воркера и обрывает формирование отчёта целиком
+	-j 1
 	--print-summary
 	--html-details "${REPORT_DIR}/index.html"
 	"${BIN_DIR}"
@@ -52,7 +56,7 @@ message(STATUS "Generating coverage report into ${REPORT_DIR}/index.html")
 # Запускаем формирование отчёта о покрытии
 execute_process(
 	COMMAND ${GCOVR_CMD}
-	WORKING_DIRECTORY "${BIN_DIR}"
+	WORKING_DIRECTORY "${REPORT_DIR}"
 	RESULT_VARIABLE GCOVR_RESULT
 )
 
@@ -60,6 +64,49 @@ execute_process(
 if(NOT GCOVR_RESULT EQUAL 0)
 	# Прерываем выполнение с ошибкой
 	message(FATAL_ERROR "gcovr failed with code ${GCOVR_RESULT}")
+endif()
+
+# Формируем JSON-сводку и полные JSON-данные: по ним строятся постраничные
+# агрегаты по модулям (tools/coverage_modules.py) и разбор непокрытых строк
+set(GCOVR_JSON_CMD
+	"${GCOVR}"
+	--root "${SRC_DIR}"
+	--filter "${SRC_DIR}/src/"
+	--filter "${SRC_DIR}/include/"
+	--gcov-executable "${GCOV_TOOL}"
+	--exclude-unreachable-branches
+	--exclude-throw-branches
+	--gcov-suspicious-hits-threshold 100000000000
+	# Один воркер: параллельный разбор llvm-cov на macOS падает
+	# исключением воркера и обрывает формирование отчёта целиком
+	-j 1
+	"${BIN_DIR}"
+)
+
+# Запускаем формирование сводки покрытия в JSON
+execute_process(
+	COMMAND ${GCOVR_JSON_CMD} --json-summary "${REPORT_DIR}/coverage.json"
+	WORKING_DIRECTORY "${REPORT_DIR}"
+	RESULT_VARIABLE GCOVR_JSON_RESULT
+)
+
+# Если формирование сводки завершилось с ошибкой
+if(NOT GCOVR_JSON_RESULT EQUAL 0)
+	# Прерываем выполнение с ошибкой
+	message(FATAL_ERROR "gcovr json-summary failed with code ${GCOVR_JSON_RESULT}")
+endif()
+
+# Запускаем формирование полных данных покрытия в JSON
+execute_process(
+	COMMAND ${GCOVR_JSON_CMD} --json "${REPORT_DIR}/coverage-full.json"
+	WORKING_DIRECTORY "${REPORT_DIR}"
+	RESULT_VARIABLE GCOVR_FULL_RESULT
+)
+
+# Если формирование полных данных завершилось с ошибкой
+if(NOT GCOVR_FULL_RESULT EQUAL 0)
+	# Прерываем выполнение с ошибкой
+	message(FATAL_ERROR "gcovr json failed with code ${GCOVR_FULL_RESULT}")
 endif()
 
 # Выводим сообщение об успешном формировании отчёта
