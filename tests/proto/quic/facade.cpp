@@ -1453,3 +1453,54 @@ TEST_F(QuicFacadeTest, UnitDelegatesRefuseWithoutEvent){
 	ASSERT_FALSE(server.clusterSetBufferSize(static_cast <pid_t> (424242), awh::event::action_t::READ, 4096));
 }
 
+/**
+ * @brief Тест мультикаст-подписки юнитов QUIC на живом событии
+ *
+ * @details Подписка юнита клиента на группу рассылки через интерфейс петли
+ *          обязана приниматься движком до фиксации настроек (сокет ещё не
+ *          заведён - вступление откладывается), а объектная форма с
+ *          nullptr обязана отказывать без аварии; тот же контракт у юнита
+ *          сервера на его слушателе
+ *
+ */
+TEST_F(QuicFacadeTest, UnitMembershipAcceptedOnLiveEvent){
+	// Создаём юнит клиента QUIC
+	awh::unit::quic_client_t client;
+	// Устанавливаем клиентский шаблон контекста безопасности
+	client.context(awh::tls::coder::io::transport(this->_security->context(awh::proto::quic::endpoint_t::CLIENT)));
+	// Создаём событие клиента QUIC
+	const awh::event::id_t eid = client.issue(awh::event::family_t::IPV4);
+	// Проверяем, что событие клиента создано
+	ASSERT_NE(eid, 0);
+	// Создаём событие клиента повторно: обязан вернуться тот же идентификатор
+	ASSERT_EQ(client.issue(awh::event::family_t::IPV4), eid);
+	// Подписываем клиента на мультикаст-группу через интерфейс петли
+	ASSERT_TRUE(client.membership(eid, awh::event::mode_t::ENABLED, "239.0.0.1", "127.0.0.1", 5000));
+	// Проверяем отказ объектной формы подписки с nullptr-группой
+	ASSERT_FALSE(client.membership(eid, awh::event::mode_t::ENABLED, static_cast <const awh::net::addr_t *> (nullptr), static_cast <const awh::net::addr_t *> (nullptr), 5000));
+	// Отписываем клиента от мультикаст-группы
+	ASSERT_TRUE(client.membership(eid, awh::event::mode_t::DISABLED, "239.0.0.1", "127.0.0.1", 5000));
+	// Уничтожаем событие клиента
+	client.destroy(eid);
+	// Проверяем отказ подписки уничтоженного события
+	ASSERT_FALSE(client.membership(eid, awh::event::mode_t::ENABLED, "239.0.0.1", "127.0.0.1", 5000));
+	// Создаём юнит сервера QUIC
+	awh::unit::quic_server_t server;
+	// Устанавливаем серверный шаблон контекста безопасности
+	server.context(this->_security->context(awh::proto::quic::endpoint_t::SERVER));
+	// Создаём слушатель сервера QUIC
+	const awh::event::id_t sid = server.issue(awh::event::family_t::IPV4);
+	// Проверяем, что слушатель сервера создан
+	ASSERT_NE(sid, 0);
+	// Подписываем слушатель на мультикаст-группу через интерфейс петли
+	ASSERT_TRUE(server.membership(sid, awh::event::mode_t::ENABLED, "239.0.0.1", "127.0.0.1", 5000));
+	// Проверяем отказ объектной формы подписки с nullptr-группой
+	ASSERT_FALSE(server.membership(sid, awh::event::mode_t::ENABLED, static_cast <const awh::net::addr_t *> (nullptr), static_cast <const awh::net::addr_t *> (nullptr), 5000));
+	// Отписываем слушатель от мультикаст-группы
+	ASSERT_TRUE(server.membership(sid, awh::event::mode_t::DISABLED, "239.0.0.1", "127.0.0.1", 5000));
+	// Уничтожаем слушатель сервера
+	server.destroy(sid);
+	// Проверяем отказ подписки уничтоженного слушателя
+	ASSERT_FALSE(server.membership(sid, awh::event::mode_t::ENABLED, "239.0.0.1", "127.0.0.1", 5000));
+}
+
