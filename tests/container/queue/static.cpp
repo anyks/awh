@@ -240,3 +240,81 @@ TEST_F(QueueFixture, ResetAndThreadSafetyQueueTest){
 	// Проверяем нулевую ёмкость после второго сброса
 	ASSERT_EQ(this->_queue->capacity(), 0U);
 }
+
+/**
+ * @brief Проверка перемещения, копирования и обмена очередями
+ *
+ * @details Перемещённая очередь обязана передать записи и опустошить
+ *          источник, копия обязана сохранить источник, а обмен двух
+ *          непустых очередей обязан обменять содержимое и счётчики
+ *
+ */
+TEST_F(QueueFixture, MoveCopySwapQueueTest){
+	// Очищаем очередь фикстуры и освобождаем память
+	this->_queue->reset();
+	// Устанавливаем просторные лимиты проверки
+	this->_queue->setMaxMemory(65536);
+	// Устанавливаем просторный лимит записей проверки
+	this->_queue->setMaxRecords(65536);
+	// Добавляем запись в очередь
+	const size_t value = 31337;
+	// Добавляем запись в очередь
+	this->_queue->push(&value, sizeof(value));
+	// Создаём копию очереди
+	awh::queue_t copied(*this->_queue);
+	// Проверяем количество записей копии
+	ASSERT_EQ(copied.count(), 1U);
+	// Извлекаемое число копии
+	size_t copiedValue = 0;
+	// Копируем данные головной записи копии в число
+	::memcpy(&copiedValue, copied.data(), copied.size());
+	// Проверяем значение копии
+	ASSERT_EQ(copiedValue, value);
+	// Проверяем сохранение источника копирования
+	ASSERT_EQ(this->_queue->count(), 1U);
+	// Создаём перемещённую очередь из фикстурной
+	awh::queue_t moved(std::move(*this->_queue));
+	// Проверяем количество записей перемещённой очереди
+	ASSERT_EQ(moved.count(), 1U);
+	// Проверяем опустошение источника перемещения
+	ASSERT_EQ(this->_queue->count(), 0U);
+	// Извлекаемое число перемещённой очереди
+	size_t movedValue = 0;
+	// Копируем данные головной записи перемещённой очереди в число
+	::memcpy(&movedValue, moved.data(), moved.size());
+	// Проверяем значение перемещённой очереди
+	ASSERT_EQ(movedValue, value);
+	// Создаём вторую очередь с другой записью для обмена
+	awh::queue_t other;
+	// Добавляем запись во вторую очередь
+	const size_t otherValue = 555;
+	// Добавляем значение во вторую очередь
+	other.push(&otherValue, sizeof(otherValue));
+	// Обмениваем перемещённую очередь со второй очередью
+	moved.swap(other);
+	// Проверяем количество записей после обмена
+	ASSERT_EQ(moved.count(), 1U);
+	ASSERT_EQ(other.count(), 1U);
+	// Извлекаемое число первой очереди после обмена
+	size_t firstValue = 0;
+	// Копируем данные головной записи первой очереди в число
+	::memcpy(&firstValue, moved.data(), moved.size());
+	// Первая очередь обязана получить значение второй
+	ASSERT_EQ(firstValue, otherValue);
+	// Извлекаемое число второй очереди после обмена
+	size_t secondValue = 0;
+	// Копируем данные головной записи второй очереди в число
+	::memcpy(&secondValue, other.data(), other.size());
+	// Вторая очередь обязана получить прежнее значение первой
+	ASSERT_EQ(secondValue, value);
+	// Обмениваем очередь с самой собой: состояние обязано сохраниться
+	moved.swap(moved);
+	// Проверяем количество записей после обмена с собой
+	ASSERT_EQ(moved.count(), 1U);
+	// Извлекаемое число после обмена с собой
+	size_t selfValue = 0;
+	// Копируем данные головной записи в число
+	::memcpy(&selfValue, moved.data(), moved.size());
+	// Значение после обмена с собой обязано сохраниться
+	ASSERT_EQ(selfValue, otherValue);
+}

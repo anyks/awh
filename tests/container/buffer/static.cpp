@@ -622,3 +622,81 @@ TEST_F(BufferFixture, PushRejectsEmptyBufferTest){
 	// Проверяем что пустой буфер получил опорные данные
 	ASSERT_EQ(std::string(static_cast <const char *> (empty.data()), empty.size()), "base");
 }
+
+/**
+ * @brief Метод проверки всех форм присваивания буфера
+ *
+ * @details Присваивание от строки, перемещаемой строки, вектора байт
+ *          и другого буфера — копированием и перемещением — обязано
+ *          ставить содержимое и размеры, перемещённый источник обязан
+ *          опустеть, а присваивание пустого указателя обязано очистить
+ *
+ */
+TEST_F(BufferFixture, AssignmentFormsBufferTest){
+	// Создаём буфер данных
+	awh::buffer_t buffer;
+	// Присваиваем буферу строку литералом
+	buffer = "literal";
+	// Проверяем содержимое после присваивания литералом
+	ASSERT_EQ(std::string(static_cast <const char *> (buffer.data()), buffer.size()), "literal");
+	// Присваиваем буферу строку копированием
+	const std::string copied = "copied";
+	// Присваиваем буферу строку по ссылке
+	buffer = copied;
+	// Проверяем содержимое после копирования строки
+	ASSERT_EQ(std::string(static_cast <const char *> (buffer.data()), buffer.size()), "copied");
+	// Проверяем сохранение источника копирования
+	ASSERT_EQ(copied, "copied");
+	// Присваиваем буферу перемещаемую строку
+	std::string movedText = "moved-text";
+	// Присваиваем буферу строку перемещением
+	buffer = std::move(movedText);
+	// Проверяем содержимое после перемещения строки
+	ASSERT_EQ(std::string(static_cast <const char *> (buffer.data()), buffer.size()), "moved-text");
+	// Источник перемещения строки обязан очиститься
+	ASSERT_TRUE(movedText.empty());
+	// Присваиваем буферу вектор байт копированием
+	const std::vector <uint8_t> bytes = {9, 8, 7};
+	// Присваиваем буферу вектор байт по ссылке
+	buffer = bytes;
+	// Проверяем размер после копирования вектора
+	ASSERT_EQ(buffer.size(), bytes.size());
+	// Проверяем содержимое после копирования вектора
+	ASSERT_TRUE(std::memcmp(buffer.data(), bytes.data(), bytes.size()) == 0);
+	// Присваиваем буферу вектор байт перемещением
+	std::vector <uint8_t> moveBytes = {1, 2, 3, 4};
+	// Присваиваем буферу вектор байт перемещением
+	buffer = std::move(moveBytes);
+	// Проверяем размер после перемещения вектора
+	ASSERT_EQ(buffer.size(), 4U);
+	// Проверяем содержимое после перемещения вектора
+	ASSERT_EQ(static_cast <const uint8_t *> (buffer.data())[3], 4);
+	// Создаём второй буфер с опорными данными
+	awh::buffer_t other;
+	// Заполняем второй буфер данными
+	ASSERT_TRUE(other.push(std::string("other-data")));
+	// Присваиваем буферу второй буфер копированием
+	buffer = other;
+	// Проверяем содержимое после копирования буфера
+	ASSERT_EQ(std::string(static_cast <const char *> (buffer.data()), buffer.size()), "other-data");
+	// Проверяем сохранение источника копирования буфера
+	ASSERT_EQ(std::string(static_cast <const char *> (other.data()), other.size()), "other-data");
+	// Присваиваем буферу второй буфер перемещением
+	buffer = std::move(other);
+	// Проверяем содержимое после перемещения буфера
+	ASSERT_EQ(std::string(static_cast <const char *> (buffer.data()), buffer.size()), "other-data");
+	// Источник перемещения буфера обязан опустеть
+	ASSERT_TRUE(other.empty());
+	// Создаём буфер перемещающим конструктором
+	awh::buffer_t constructed(std::move(buffer));
+	// Проверяем содержимое сконструированного буфера
+	ASSERT_EQ(std::string(static_cast <const char *> (constructed.data()), constructed.size()), "other-data");
+	// Источник конструктора перемещения обязан опустеть
+	ASSERT_TRUE(buffer.empty());
+	// Присваиваем сконструированному буферу пустой указатель
+	constructed = static_cast <const char *> (nullptr);
+	// Буфер после пустого присваивания обязан очиститься
+	ASSERT_TRUE(constructed.empty());
+	// Проверяем числовое преобразование пустого буфера
+	ASSERT_EQ(static_cast <size_t> (constructed), 0U);
+}
