@@ -62,7 +62,7 @@
 	 *
 	 * \~
 	 */
-	#define AWH_MAX_MEMORY_QUEUE AWH_MAX_BODY_SIZE
+	#define AWH_MAX_MEMORY_QUEUE 0xA00000
 #endif
 
 /**

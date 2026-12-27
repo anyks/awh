@@ -46,7 +46,7 @@
 	 *
 	 * \~
 	 */
-	#define AWH_MAX_MEMORY_BUFFER AWH_MAX_BODY_SIZE
+	#define AWH_MAX_MEMORY_BUFFER 0xA00000
 #endif
 
 /**

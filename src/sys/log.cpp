@@ -1521,9 +1521,9 @@ namespace awh {
 			 */
 			State::State() noexcept :
 			 _async(false), _level(level_t::ALL), _sep(separator_t::ALWAYS),
-			 _name{AWH_SHORT_NAME}, _format{DATE_FORMAT}, _filename{""},
-			 _maxSize(MAX_SIZE_LOGFILE), _sepSize(0x400), _maxQueue(0), _maxFiles(0),
-			 _overflow(overflow_t::DROP_OLD), _pid(0),
+			 _name{AWH_SHORT_NAME}, _format{AWH_DATE_FORMAT_LOGFILE},
+			 _filename{""}, _maxSize(AWH_MAX_SIZE_LOGFILE), _sepSize(0x400),
+			 _maxQueue(0), _maxFiles(0), _overflow(overflow_t::DROP_OLD), _pid(0),
 			 _counter{1}, _screen(Screen <payload_t>::health_t::DEAD), _callback(nullptr) {
 				// Запоминаем идентификатор родительского процесса
 				this->_pid = ::getpid();

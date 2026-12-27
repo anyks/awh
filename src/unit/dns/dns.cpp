@@ -63,13 +63,17 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include "../../../include/unit/dns/dns.hpp"
 #include "../../../include/sys/fmk.hpp"
 #include "../../../include/sys/log.hpp"
 #include "../../../include/sys/macro/lib.hpp"
-#include "../../../include/sys/macro/global.hpp"
 #include "../../../include/encoding/ascii.hpp"
+#include "../../../include/sys/macro/global.hpp"
 #include "../../../include/encoding/idna/idna.hpp"
+
+/**
+ * Подключаем заголовочный файл модуля
+ */
+#include "../../../include/unit/dns/dns.hpp"
 
 /**
  * Подключаем внутренний заголовочный файл проекта
@@ -85,38 +89,6 @@ using namespace std;
  * Используем пространство имён placeholders
  */
 using namespace placeholders;
-
-/**
- * Если стандартные DNS-серверы IPv4 не установлены
- */
-#if !defined(AWH_IPV4_NS)
-	/**
-	 * Устанавливаем стандартные DNS-серверы IPv4
-	 */
-	#define AWH_IPV4_NS \
-		"8.8.8.8", \
-		"8.8.4.4", \
-		"1.1.1.1", \
-		"1.0.0.1", \
-		"77.88.8.8", \
-		"77.88.8.1"
-#endif
-
-/**
- * Если стандартные DNS-серверы IPv6 не установлены
- */
-#if !defined(AWH_IPV6_NS)
-	/**
-	 * Устанавливаем стандартные DNS-серверы IPv6
-	 */
-	#define AWH_IPV6_NS \
-		"2001:4860:4860::8888", \
-		"2001:4860:4860::8844", \
-		"2606:4700:4700::1111", \
-		"2606:4700:4700::1001", \
-		"2A02:6B8::FEED:0FF", \
-		"2A02:6B8:0:1::FEED:0FF"
-#endif
 
 /**
  * @brief Пространство имён со списком DNS-серверов

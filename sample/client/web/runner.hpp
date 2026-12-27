@@ -48,6 +48,7 @@
 #include "../../../include/client/web.hpp"
 #include "../../../include/unit/dns/dns.hpp"
 #include "../../../include/unit/notifier.hpp"
+#include "../../../include/sys/macro/lib.hpp"
 #include "../../../include/compressor/block.hpp"
 #include "../../../include/proto/quic/params.hpp"
 #include "../../../include/cryptography/tls/coder.hpp"
@@ -533,22 +534,92 @@ namespace webclient {
 			 */
 			static string systemCA() noexcept {
 				// Кандидаты путей доверенных центров сертификации
-				const vector <string> candidates = {
-					"/etc/ssl/cert.pem",
-					"/etc/ssl/certs/ca-certificates.crt",
-					"/etc/pki/tls/certs/ca-bundle.crt"
-				};
+				const vector <string> candidates = {AWH_TLS_CA_FILES};
 				/**
 				 * Перебираем пути доверенных центров
 				 */
 				for(const string & path : candidates){
-					// Если файл доверенных центров существует — выводим его путь
-					if(fs::type(path) == fs::type_t::FILE)
+					// Тип файла или каталога доверенных центров с учётом символьных ссылок
+					const fs::type_t type = fs::type(path, false);
+					// Если файл или каталог доверенных центров существует — выводим его путь
+					if((type == fs::type_t::FILE) || (type == fs::type_t::DIR))
 						// Выводим найденный путь
 						return path;
 				}
+				/**
+				 * Для операционной системы MS Windows
+				 */
+				#if defined(_WIN32) || defined(_WIN64)
+					// Значение переменной PATH для поиска поставки MSYS2
+					const char * env = ::getenv("PATH");
+					// Если переменная PATH задана
+					if(env != nullptr){
+						// Элементы переменной PATH
+						vector <string> items;
+						// Разделяем PATH по разделителю Windows
+						fmk::split(string(env), ";", items);
+						/**
+						 * Перебираем элементы PATH
+						 */
+						for(auto & item : items){
+							// Убираем пробелы по краям элемента PATH
+							fmk::transform(item, fmk::transform_t::TRIM);
+							// Приводим элемент PATH к нижнему регистру
+							string lower(item);
+							// Переводим буквы элемента PATH в нижний регистр
+							fmk::transform(lower, fmk::transform_t::LOWER_CASE);
+							// Префикс поставки MSYS2 из элемента PATH
+							string prefix = "";
+							// Если элемент указывает на каталог bin поставки mingw64
+							if((lower.size() > 12) && (lower.substr(lower.size() - 12) == "\\mingw64\\bin"))
+								// Вычисляем префикс поставки mingw64
+								prefix = item.substr(0, (item.size() - 4));
+							// Если элемент указывает на каталог bin поставки usr
+							else if((lower.size() > 8) && (lower.substr(lower.size() - 8) == "\\usr\\bin"))
+								// Вычисляем префикс поставки usr
+								prefix = item.substr(0, (item.size() - 4));
+							// Если префикс поставки определён
+							if(!prefix.empty()){
+								// Путь к файлу доверенных центров mingw64
+								string path = (prefix + "\\etc\\ssl\\certs\\ca-bundle.crt");
+								// Если файл доверенных центров существует
+								if(fs::type(path, false) == fs::type_t::FILE)
+									// Возвращаем найденный путь
+									return path;
+								// Путь к файлу доверенных центров usr
+								path.assign(prefix).append("\\ssl\\certs\\ca-bundle.crt");
+								// Если файл доверенных центров существует
+								if(fs::type(path, false) == fs::type_t::FILE)
+									// Возвращаем найденный путь
+									return path;
+							}
+						}
+					}
+				#endif
 				// Файл доверенных центров не найден
 				return "";
+			}
+			/**
+			 * @brief Метод загрузки сертификатов доверенных центров из файла или каталога
+			 *
+			 * @param id   идентификатор контекста TLS
+			 * @param path путь к файлу или каталогу доверенных центров
+			 *
+			 */
+			static void loadCA(const tls::coder::id_t id, const string & path) noexcept {
+				// Если передан каталог доверенных центров
+				if(fs::type(path, false) == fs::type_t::DIR){
+					// Обходим файлы каталога доверенных центров
+					fs::walkdir(path, "pem", false, [id](const fs::type_t fileType, const string_view file) noexcept -> bool {
+						// Если найден файл сертификата
+						if(fileType == fs::type_t::FILE)
+							// Загружаем сертификат доверенного центра
+							tls::coder::certificate::ca(id, file);
+						// Продолжаем обход каталога
+						return true;
+					});
+				// Иначе загружаем файл доверенных центров
+				} else tls::coder::certificate::ca(id, path);
 			}
 			/**
 			 * @brief Метод определения согласованной версии HTTP по ALPN
@@ -1210,7 +1281,7 @@ namespace webclient {
 						// Если файл доверенных центров найден — загружаем его
 						if(!caPath.empty())
 							// Загружаем доверенные центры
-							tls::coder::certificate::ca(cts, caPath);
+							Runner::loadCA(cts, caPath);
 					}
 					// Создаём транспортный контекст безопасности клиента
 					this->_ctl = tls::coder::io::transport(cts);
