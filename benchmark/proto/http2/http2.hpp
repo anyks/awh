@@ -69,7 +69,7 @@ namespace awh {
 			 * @return      набор заголовков запроса
 			 *
 			 */
-			std::vector <awh::http::h2::hpack::field_t> request(const size_t index) noexcept;
+			std::vector <awh::proto::http::h2::hpack::field_t> request(const size_t index) noexcept;
 			/**
 			 * @brief Функция получения эталонного набора заголовков ответа сервера
 			 *
@@ -77,7 +77,7 @@ namespace awh {
 			 * @return      набор заголовков ответа
 			 *
 			 */
-			std::vector <awh::http::h2::hpack::field_t> response(const size_t index) noexcept;
+			std::vector <awh::proto::http::h2::hpack::field_t> response(const size_t index) noexcept;
 			/**
 			 * @brief Функция получения эталонного тела ответа
 			 *
@@ -100,7 +100,7 @@ namespace awh {
 			 * @return       размер набора заголовков в октетах
 			 *
 			 */
-			size_t length(const std::vector <awh::http::h2::hpack::field_t> & fields) noexcept;
+			size_t length(const std::vector <awh::proto::http::h2::hpack::field_t> & fields) noexcept;
 			/**
 			 * @brief Функция сборки кадра HTTP/2
 			 *

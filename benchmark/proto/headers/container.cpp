@@ -268,7 +268,7 @@ namespace {
 		// Выполняем прогон измеряемой операции
 		return measure(ROUNDS, counting, []([[maybe_unused]] const size_t index) noexcept -> uint64_t {
 			// Создаём контейнер заголовков
-			awh::http::headers_t object(awh::http::proto_t::HTTP1);
+			awh::proto::http::headers_t object(awh::proto::http::proto_t::HTTP1);
 			// Наполняем контейнер полями образца
 			fill(object);
 			// Выводим итог наполнения контейнера
@@ -288,7 +288,7 @@ namespace {
 	 */
 	static outcome_t lookup(const bool counting) noexcept {
 		// Создаём контейнер заголовков сценария
-		static awh::http::headers_t object(awh::http::proto_t::HTTP1);
+		static awh::proto::http::headers_t object(awh::proto::http::proto_t::HTTP1);
 		// Наполняем контейнер полями образца, если он ещё не наполнен
 		if(object.empty())
 			// Наполняем контейнер полями образца
@@ -311,9 +311,9 @@ namespace {
 	 */
 	static outcome_t serializing(const bool counting) noexcept {
 		// Создаём контейнер заголовков сценария
-		static awh::http::headers_t object(awh::http::proto_t::HTTP1);
+		static awh::proto::http::headers_t object(awh::proto::http::proto_t::HTTP1);
 		// Создаём объект запроса клиента
-		static awh::http::request_t request(awh::http::version_t::HTTP1_1, awh::http::method_t::GET, std::string("/index.html"));
+		static awh::proto::http::request_t request(awh::proto::http::version_t::HTTP1_1, awh::proto::http::method_t::GET, std::string("/index.html"));
 		// Наполняем контейнер полями образца, если он ещё не наполнен
 		if(object.empty()){
 			// Устанавливаем провайдер запроса
@@ -324,7 +324,7 @@ namespace {
 		// Выполняем прогон измеряемой операции
 		return measure(ROUNDS, counting, []([[maybe_unused]] const size_t index) noexcept -> uint64_t {
 			// Выводим длину собранного сообщения
-			return static_cast <uint64_t> (object.print(awh::http::proto_t::HTTP1).size());
+			return static_cast <uint64_t> (object.print(awh::proto::http::proto_t::HTTP1).size());
 		});
 	}
 	/**
@@ -342,7 +342,7 @@ namespace {
 	 */
 	static outcome_t replacing(const bool counting) noexcept {
 		// Создаём контейнер заголовков сценария
-		static awh::http::headers_t object(awh::http::proto_t::HTTP1);
+		static awh::proto::http::headers_t object(awh::proto::http::proto_t::HTTP1);
 		// Наполняем контейнер полями образца, если он ещё не наполнен
 		if(object.empty())
 			// Наполняем контейнер полями образца
@@ -351,7 +351,7 @@ namespace {
 		return measure(LIGHT_ROUNDS, counting, [](const size_t index) noexcept -> uint64_t {
 			// Выполняем замену значения поля очередным образцом
 			return static_cast <uint64_t> (object.emplace(
-				REPLACE, REPLACEMENTS[index & 1], awh::http::headers_t::mode_t::REPLACE
+				REPLACE, REPLACEMENTS[index & 1], awh::proto::http::headers_t::mode_t::REPLACE
 			));
 		});
 	}

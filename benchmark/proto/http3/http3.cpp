@@ -42,9 +42,9 @@ using namespace std;
  * @return      набор полей запроса
  *
  */
-vector <awh::http::h3::qpack::field_t> awh::benchmark::http3::request(const size_t index) noexcept {
+vector <awh::proto::http::h3::qpack::field_t> awh::benchmark::http3::request(const size_t index) noexcept {
 	// Результат работы функции - набор полей запроса
-	vector <awh::http::h3::qpack::field_t> result;
+	vector <awh::proto::http::h3::qpack::field_t> result;
 	// Резервируем память под набор полей
 	result.reserve(12);
 	// Дописываем псевдо-поле метода запроса
@@ -82,9 +82,9 @@ vector <awh::http::h3::qpack::field_t> awh::benchmark::http3::request(const size
  * @return      набор полей ответа
  *
  */
-vector <awh::http::h3::qpack::field_t> awh::benchmark::http3::response(const size_t index) noexcept {
+vector <awh::proto::http::h3::qpack::field_t> awh::benchmark::http3::response(const size_t index) noexcept {
 	// Результат работы функции - набор полей ответа
-	vector <awh::http::h3::qpack::field_t> result;
+	vector <awh::proto::http::h3::qpack::field_t> result;
 	// Резервируем память под набор полей
 	result.reserve(8);
 	// Дописываем псевдо-поле статуса ответа
@@ -121,7 +121,7 @@ const string & awh::benchmark::http3::payload() noexcept {
  * @return       размер набора полей в октетах
  *
  */
-size_t awh::benchmark::http3::length(const vector <awh::http::h3::qpack::field_t> & fields) noexcept {
+size_t awh::benchmark::http3::length(const vector <awh::proto::http::h3::qpack::field_t> & fields) noexcept {
 	// Результат работы функции - размер набора полей
 	size_t result = 0;
 	/**
@@ -240,12 +240,12 @@ string awh::benchmark::http3::control() noexcept {
 	// Нагрузка кадра параметров соединения
 	string options;
 	// Дописываем ёмкость динамической таблицы QPACK
-	options += (awh::benchmark::http3::varint(static_cast <uint64_t> (awh::http::h3::setting_t::QPACK_MAX_TABLE_CAPACITY)) +
-	            awh::benchmark::http3::varint(awh::http::h3::proto::QPACK_TABLE_CAPACITY));
+	options += (awh::benchmark::http3::varint(static_cast <uint64_t> (awh::proto::http::h3::setting_t::QPACK_MAX_TABLE_CAPACITY)) +
+	            awh::benchmark::http3::varint(awh::proto::http::h3::proto::QPACK_TABLE_CAPACITY));
 	// Дописываем число потоков, которым разрешено ожидать пополнения таблицы
-	options += (awh::benchmark::http3::varint(static_cast <uint64_t> (awh::http::h3::setting_t::QPACK_BLOCKED_STREAMS)) +
-	            awh::benchmark::http3::varint(awh::http::h3::proto::QPACK_BLOCKED_STREAMS));
+	options += (awh::benchmark::http3::varint(static_cast <uint64_t> (awh::proto::http::h3::setting_t::QPACK_BLOCKED_STREAMS)) +
+	            awh::benchmark::http3::varint(awh::proto::http::h3::proto::QPACK_BLOCKED_STREAMS));
 	// Выводим байты управляющего потока
-	return (awh::benchmark::http3::varint(static_cast <uint64_t> (awh::http::h3::unistream_t::CONTROL)) +
-	        awh::benchmark::http3::frame(static_cast <uint64_t> (awh::http::h3::frame_t::SETTINGS), options));
+	return (awh::benchmark::http3::varint(static_cast <uint64_t> (awh::proto::http::h3::unistream_t::CONTROL)) +
+	        awh::benchmark::http3::frame(static_cast <uint64_t> (awh::proto::http::h3::frame_t::SETTINGS), options));
 }

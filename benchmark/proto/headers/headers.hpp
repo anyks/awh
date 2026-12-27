@@ -114,7 +114,7 @@ namespace awh {
 			 * @param object наполняемый контейнер заголовков
 			 *
 			 */
-			void fill(http::headers_t & object) noexcept;
+			void fill(proto::http::headers_t & object) noexcept;
 			/**
 			 * @brief Функция получения названия поля образца
 			 *

@@ -267,22 +267,22 @@ namespace {
 		// Получаем свободный порт петлевого интерфейса
 		const uint16_t number = port();
 		// Добавляем новое событие сервера
-		const awh::event::id_t server = awh::engine::event(
+		const awh::event::id_t server = awh::engine::io::event(
 			awh::event::node_t::SERVER, awh::event::family_t::IPV4,
 			awh::event::type_t::DATAGRAM, awh::event::protocol_t::UDP
 		);
 		// Устанавливаем порт события сервера
-		awh::engine::setSourcePort(server, number);
+		awh::engine::source::port::set(server, number);
 		// Добавляем событие предельного срока прогона
-		const awh::event::id_t deadline = awh::engine::event(awh::event::node_t::TIMEOUT, awh::event::family_t::TIMER);
+		const awh::event::id_t deadline = awh::engine::io::event(awh::event::node_t::TIMEOUT, awh::event::family_t::TIMER);
 		// Если инициализация движка не выполнена
-		if(!awh::engine::initialize())
+		if(!awh::engine::io::initialize())
 			// Выводим пустые итоги прогона
 			return result;
 		// Устанавливаем опции события сервера
-		awh::engine::setOptions(server, options());
+		awh::engine::options::set(server, options());
 		// Устанавливаем адрес события сервера
-		awh::engine::setAddress(server, awh::event::address_t::IPV4, "127.0.0.1");
+		awh::engine::address::set(server, awh::event::address_t::IPV4, "127.0.0.1");
 		/**
 		 * Расширяем приёмный буфер события сервера
 		 *
@@ -308,11 +308,11 @@ namespace {
 		 *       первой пришедшей датаграммой, и сторона сервера узнаёт об
 		 *       отправителе только отсюда
 		 */
-		awh::engine::on(server, static_cast <awh::engine::callback::accept_t> ([&accepted](
+		awh::engine::io::on(server, static_cast <awh::engine::callback::accept_t> ([&accepted](
 			[[maybe_unused]] const awh::event::id_t sid, const awh::event::id_t cid
 		) noexcept -> void {
 			// Устанавливаем опции события сессии отправителя
-			awh::engine::setOptions(cid, options());
+			awh::engine::options::set(cid, options());
 			// Создаём состояние сессии отправителя
 			accepted.push_back(unique_ptr <sender_t> (new sender_t));
 			// Запоминаем идентификатор события сессии отправителя
@@ -321,21 +321,21 @@ namespace {
 			 * Устанавливаем функцию обратного вызова на чтение из сессии отправителя:
 			 * сервер возвращает принятые октеты как есть
 			 */
-			awh::engine::on(cid, [](const awh::event::id_t eid, const uint8_t * data, const size_t size) noexcept -> void {
+			awh::engine::io::on(cid, [](const awh::event::id_t eid, const uint8_t * data, const size_t size) noexcept -> void {
 				// Отправляем принятые октеты обратно отправителю
-				awh::engine::send(eid, data, size);
+				awh::engine::io::send(eid, data, size);
 			});
 		}));
 		// Выполняем фиксацию настроек события сервера
-		awh::engine::commit(server);
+		awh::engine::io::commit(server);
 		/**
 		 * Расширяем приёмный буфер события сервера
 		 *
 		 * @warning Идёт ПОСЛЕ фиксации намеренно, см. пояснение у стороны отправителя
 		 */
-		awh::engine::setBufferSize(server, awh::event::action_t::READ, DATAGRAM_BUFFER);
+		awh::engine::buffer::size::set(server, awh::event::action_t::READ, DATAGRAM_BUFFER);
 		// Выполняем запуск события сервера
-		awh::engine::launch(server);
+		awh::engine::io::launch(server);
 		// Список отправителей
 		vector <unique_ptr <sender_t>> clients;
 		// Резервируем место под отправителей
@@ -349,32 +349,32 @@ namespace {
 			// Получаем состояние отправителя
 			sender_t * sender = clients.back().get();
 			// Добавляем новое событие отправителя
-			sender->id = awh::engine::event(
+			sender->id = awh::engine::io::event(
 				awh::event::node_t::CLIENT, awh::event::family_t::IPV4,
 				awh::event::type_t::DATAGRAM, awh::event::protocol_t::UDP
 			);
 			// Устанавливаем порт назначения события отправителя
-			awh::engine::setTargetPort(sender->id, number);
+			awh::engine::target::port::set(sender->id, number);
 			// Устанавливаем опции события отправителя
-			awh::engine::setOptions(sender->id, options());
+			awh::engine::options::set(sender->id, options());
 			// Устанавливаем локальный адрес события отправителя
-			awh::engine::setAddress(sender->id, awh::event::address_t::IPV4, "0.0.0.0");
+			awh::engine::address::set(sender->id, awh::event::address_t::IPV4, "0.0.0.0");
 			// Устанавливаем адрес назначения события отправителя
-			awh::engine::setTarget(sender->id, "127.0.0.1");
+			awh::engine::target::set(sender->id, "127.0.0.1");
 			/**
 			 * Устанавливаем функцию обратного вызова на чтение из события отправителя
 			 *
 			 * @note Накопления принятых октетов здесь нет намеренно: датаграмма
 			 *       приходит целиком, и всякий вызов отклика есть ровно один обмен
 			 */
-			awh::engine::on(sender->id, [&state]([[maybe_unused]] const awh::event::id_t eid, [[maybe_unused]] const uint8_t * data, [[maybe_unused]] const size_t size) noexcept -> void {
+			awh::engine::io::on(sender->id, [&state]([[maybe_unused]] const awh::event::id_t eid, [[maybe_unused]] const uint8_t * data, [[maybe_unused]] const size_t size) noexcept -> void {
 				// Если обмен следует продолжать
 				if(::account(state))
 					// Отправляем следующую датаграмму
-					awh::engine::send(eid, payload, ECHO_PAYLOAD);
+					awh::engine::io::send(eid, payload, ECHO_PAYLOAD);
 			});
 			// Выполняем фиксацию настроек события отправителя
-			awh::engine::commit(sender->id);
+			awh::engine::io::commit(sender->id);
 			/**
 			 * Расширяем приёмный буфер события отправителя
 			 *
@@ -383,18 +383,18 @@ namespace {
 			 *          вызов стоял до фиксации и уходил в дескриптор -1: настройка
 			 *          не применялась ВОВСЕ, отказ виден был лишь записью журнала
 			 */
-			awh::engine::setBufferSize(sender->id, awh::event::action_t::READ, DATAGRAM_BUFFER);
+			awh::engine::buffer::size::set(sender->id, awh::event::action_t::READ, DATAGRAM_BUFFER);
 			// Выполняем запуск события отправителя
-			awh::engine::launch(sender->id);
+			awh::engine::io::launch(sender->id);
 			// Отправляем первую датаграмму, начиная обмен
-			awh::engine::send(sender->id, payload, ECHO_PAYLOAD);
+			awh::engine::io::send(sender->id, payload, ECHO_PAYLOAD);
 		}
 		// Устанавливаем предельный срок прогона
-		awh::engine::setTimeout(deadline, awh::event::action_t::NONE, DEADLINE);
+		awh::engine::timer::timeout(deadline, awh::event::action_t::NONE, DEADLINE);
 		/**
 		 * Устанавливаем функцию обратного вызова на событие предельного срока
 		 */
-		awh::engine::on(deadline, [&state]([[maybe_unused]] const awh::event::id_t eid, const awh::event::status_t status) noexcept -> void {
+		awh::engine::io::on(deadline, [&state]([[maybe_unused]] const awh::event::id_t eid, const awh::event::status_t status) noexcept -> void {
 			// Если предельный срок прогона истёк
 			if(status == awh::event::status_t::SUCCESS){
 				// Отмечаем прогон упёршимся в предельный срок
@@ -404,20 +404,20 @@ namespace {
 			}
 		});
 		// Выполняем фиксацию настроек события предельного срока
-		awh::engine::commit(deadline);
+		awh::engine::io::commit(deadline);
 		// Выполняем запуск события предельного срока
-		awh::engine::launch(deadline);
+		awh::engine::io::launch(deadline);
 		/**
 		 * Запускаем опрос событий до выполнения требуемого количества обменов
 		 */
-		while(!state.stop && awh::engine::poll());
+		while(!state.stop && awh::engine::io::poll());
 		// Если прогон упёрся в предельный срок
 		if(state.expired){
 			// Закрываем окно замера, оставшееся открытым
 			awh::benchmark::counting(false);
 			awh::benchmark::syscall::counting(false);
 			// Уничтожаем все события движка
-			awh::engine::deinitialize();
+			awh::engine::io::deinitialize();
 			// Выводим пустые итоги прогона: обмен не состоялся
 			return result;
 		}
@@ -430,7 +430,7 @@ namespace {
 		// Собираем показатели учёта
 		collect(result);
 		// Уничтожаем все события движка
-		awh::engine::deinitialize();
+		awh::engine::io::deinitialize();
 		// Выводим итоги прогона сценария
 		return result;
 	}

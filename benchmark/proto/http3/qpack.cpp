@@ -40,7 +40,7 @@ using namespace std;
 /**
  * Подписываемся на пространство имён QPACK
  */
-using namespace awh::http::h3::qpack;
+using namespace awh::proto::http::h3::qpack;
 
 /**
  * @brief Внутренние параметры и сценарии бенчмарков сжатия полей
@@ -184,7 +184,7 @@ namespace {
 			// Количество разобранных октетов подтверждения
 			size_t consumed = 0;
 			// Код ошибки разбора подтверждения
-			awh::http::h3::error_t error = awh::http::h3::error_t::H3_NO_ERROR;
+			awh::proto::http::h3::error_t error = awh::proto::http::h3::error_t::H3_NO_ERROR;
 			// Подаём подтверждение секции кодеру
 			encoder.decodeDecoderStream(confirmation, consumed, error);
 		}
@@ -213,7 +213,7 @@ namespace {
 			// Количество разобранных октетов подтверждения
 			size_t consumed = 0;
 			// Код ошибки разбора подтверждения
-			awh::http::h3::error_t error = awh::http::h3::error_t::H3_NO_ERROR;
+			awh::proto::http::h3::error_t error = awh::proto::http::h3::error_t::H3_NO_ERROR;
 			// Подаём подтверждение секции кодеру
 			encoder.decodeDecoderStream(confirmation, consumed, error);
 		}
@@ -293,7 +293,7 @@ namespace {
 			// Количество разобранных октетов подтверждения
 			size_t used = 0;
 			// Код ошибки разбора подтверждения
-			awh::http::h3::error_t issue = awh::http::h3::error_t::H3_NO_ERROR;
+			awh::proto::http::h3::error_t issue = awh::proto::http::h3::error_t::H3_NO_ERROR;
 			/**
 			 * Подтверждаем секцию сразу: без подтверждений кодер отказывается
 			 * от динамической таблицы, и замер пришёлся бы на путь с одними
@@ -306,7 +306,7 @@ namespace {
 		// Список декодированных полей
 		vector <field_view_t> fields;
 		// Код ошибки декодирования
-		awh::http::h3::error_t error = awh::http::h3::error_t::H3_NO_ERROR;
+		awh::proto::http::h3::error_t error = awh::proto::http::h3::error_t::H3_NO_ERROR;
 		// Количество декодированных полей
 		size_t headers = 0;
 		// Если измеряются выделения памяти - включаем учёт
@@ -327,7 +327,7 @@ namespace {
 			// Если инструкции потока кодера есть
 			if(!deltas[i].empty()){
 				// Если разбор инструкций потока кодера не удался
-				if(decoder.decodeEncoderStream(deltas[i], consumed, error) != awh::http::h3::status_t::OK){
+				if(decoder.decodeEncoderStream(deltas[i], consumed, error) != awh::proto::http::h3::status_t::OK){
 					// Устанавливаем сведения о неудачном прогоне
 					result.details = "прогон не выполнен: инструкция потока кодера не разобрана";
 					// Выводим результат измерения
@@ -337,7 +337,7 @@ namespace {
 				decoder.consumePending(decoder.pending().size());
 			}
 			// Если декодирование секции не удалось
-			if(decoder.decode(static_cast <uint64_t> (i * 4), sections[i], fields, 0, error) != awh::http::h3::status_t::OK){
+			if(decoder.decode(static_cast <uint64_t> (i * 4), sections[i], fields, 0, error) != awh::proto::http::h3::status_t::OK){
 				// Устанавливаем сведения о неудачном прогоне
 				result.details = "прогон не выполнен: секция полей не декодирована";
 				// Выводим результат измерения
@@ -436,7 +436,7 @@ namespace {
 			// Количество разобранных октетов подтверждения
 			size_t consumed = 0;
 			// Код ошибки разбора подтверждения
-			awh::http::h3::error_t issue = awh::http::h3::error_t::H3_NO_ERROR;
+			awh::proto::http::h3::error_t issue = awh::proto::http::h3::error_t::H3_NO_ERROR;
 			// Подаём подтверждение секции кодеру
 			encoder.decodeDecoderStream(confirmation, consumed, issue);
 			// Если закодирована первая секция - запоминаем её объём

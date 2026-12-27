@@ -276,19 +276,19 @@ namespace {
 		// Получаем свободный порт петлевого интерфейса
 		const uint16_t number = port();
 		// Добавляем новое событие сервера
-		const awh::event::id_t server = awh::engine::event(awh::event::node_t::SERVER, awh::event::family_t::IPV4, awh::event::type_t::STREAM, awh::event::protocol_t::TCP);
+		const awh::event::id_t server = awh::engine::io::event(awh::event::node_t::SERVER, awh::event::family_t::IPV4, awh::event::type_t::STREAM, awh::event::protocol_t::TCP);
 		// Устанавливаем порт события сервера
-		awh::engine::setSourcePort(server, number);
+		awh::engine::source::port::set(server, number);
 		// Если инициализация движка не выполнена
-		if(!awh::engine::initialize())
+		if(!awh::engine::io::initialize())
 			// Выводим пустые итоги прогона
 			return result;
 		// Устанавливаем опции события сервера
-		awh::engine::setOptions(server, options());
+		awh::engine::options::set(server, options());
 		// Устанавливаем адрес события сервера
-		awh::engine::setAddress(server, awh::event::address_t::IPV4, "127.0.0.1");
+		awh::engine::address::set(server, awh::event::address_t::IPV4, "127.0.0.1");
 		// Устанавливаем функцию обратного вызова на принятие входящего подключения
-		awh::engine::on(server, static_cast <awh::engine::callback::accept_t> ([&state]([[maybe_unused]] const awh::event::id_t sid, const awh::event::id_t cid) noexcept -> void {
+		awh::engine::io::on(server, static_cast <awh::engine::callback::accept_t> ([&state]([[maybe_unused]] const awh::event::id_t sid, const awh::event::id_t cid) noexcept -> void {
 			/**
 			 * Устанавливаем опции принятого подключения вместе с немедленным обрывом
 			 *
@@ -296,21 +296,21 @@ namespace {
 			 *       немедленного обрыва все они остались бы в TIME_WAIT на тридцать
 			 *       секунд, отравив последующие сценарии набора
 			 */
-			awh::engine::setOptions(cid, options() | awh::event::options::HARD_CLOSE);
+			awh::engine::options::set(cid, options() | awh::event::options::HARD_CLOSE);
 			/**
 			 * Устанавливаем функцию обратного вызова на чтение из принятого подключения:
 			 * сервер возвращает принятые октеты как есть, разбор сообщения на его
 			 * стороне не нужен - границы восстанавливает принимающий клиент
 			 */
-			awh::engine::on(cid, [](const awh::event::id_t eid, const uint8_t * data, const size_t size) noexcept -> void {
+			awh::engine::io::on(cid, [](const awh::event::id_t eid, const uint8_t * data, const size_t size) noexcept -> void {
 				// Отправляем принятые данные обратно клиенту
-				awh::engine::send(eid, data, size);
+				awh::engine::io::send(eid, data, size);
 			});
 			// Считаем принятое сервером подключение
 			state.accepted++;
 		}));
 		// Выполняем фиксацию настроек события сервера
-		awh::engine::commit(server);
+		awh::engine::io::commit(server);
 		/**
 		 * Переводим событие сервера в режим прослушивания
 		 *
@@ -321,9 +321,9 @@ namespace {
 		 *       двадцать четыре сценарию не хватает. Сверх предела движок
 		 *       принимает подключение и тут же закрывает его, сообщая об отмене
 		 */
-		awh::engine::listen(server, IDLE_WATCHED);
+		awh::engine::io::listen(server, IDLE_WATCHED);
 		// Запускаем событие сервера
-		awh::engine::launch(server);
+		awh::engine::io::launch(server);
 		// Список состояний клиентских подключений
 		vector <unique_ptr <connection_t>> clients;
 		// Резервируем память под состояния клиентских подключений
@@ -337,21 +337,21 @@ namespace {
 			// Получаем состояние созданного подключения
 			connection_t * connection = clients.back().get();
 			// Добавляем новое событие клиента
-			connection->id = awh::engine::event(awh::event::node_t::CLIENT, awh::event::family_t::IPV4, awh::event::type_t::STREAM, awh::event::protocol_t::TCP);
+			connection->id = awh::engine::io::event(awh::event::node_t::CLIENT, awh::event::family_t::IPV4, awh::event::type_t::STREAM, awh::event::protocol_t::TCP);
 			// Устанавливаем порт назначения события клиента
-			awh::engine::setTargetPort(connection->id, number);
+			awh::engine::target::port::set(connection->id, number);
 			// Устанавливаем опции события клиента вместе с немедленным обрывом соединения
-			awh::engine::setOptions(connection->id, options() | awh::event::options::HARD_CLOSE);
+			awh::engine::options::set(connection->id, options() | awh::event::options::HARD_CLOSE);
 			// Устанавливаем адрес привязки события клиента
-			awh::engine::setAddress(connection->id, awh::event::address_t::IPV4, "0.0.0.0");
+			awh::engine::address::set(connection->id, awh::event::address_t::IPV4, "0.0.0.0");
 			// Устанавливаем адрес назначения события клиента
-			awh::engine::setTarget(connection->id, "127.0.0.1");
+			awh::engine::target::set(connection->id, "127.0.0.1");
 			/**
 			 * Устанавливаем функцию обратного вызова на чтение из события клиента:
 			 * границы сообщения восстанавливаются накоплением принятых октетов,
 			 * поскольку поток TCP вправе доставить ответ по частям
 			 */
-			awh::engine::on(connection->id, [&state, connection](const awh::event::id_t eid, const uint8_t *, const size_t size) noexcept -> void {
+			awh::engine::io::on(connection->id, [&state, connection](const awh::event::id_t eid, const uint8_t *, const size_t size) noexcept -> void {
 				// Накапливаем количество принятых октетов текущего сообщения
 				connection->received += size;
 				// Если сообщение принято не полностью
@@ -363,14 +363,14 @@ namespace {
 				// Если обмен следует продолжать
 				if(::account(state))
 					// Отправляем следующее сообщение обмена
-					awh::engine::send(eid, payload, ECHO_PAYLOAD);
+					awh::engine::io::send(eid, payload, ECHO_PAYLOAD);
 			});
 			// Выполняем фиксацию настроек события клиента
-			awh::engine::commit(connection->id);
+			awh::engine::io::commit(connection->id);
 			// Выполняем подключение клиента к серверу
-			awh::engine::connect(connection->id);
+			awh::engine::io::connect(connection->id);
 			// Запускаем событие клиента
-			awh::engine::launch(connection->id);
+			awh::engine::io::launch(connection->id);
 			// Если порция подключений подана не полностью, продолжаем её подачу
 			if((((i + 1) % IDLE_BATCH) != 0) && ((i + 1) < IDLE_WATCHED))
 				// Переходим к следующему подключению порции
@@ -382,7 +382,7 @@ namespace {
 			 */
 			while(state.accepted <= i){
 				// Если опрос событий завершился ошибкой
-				if(!awh::engine::poll(IDLE_POLL))
+				if(!awh::engine::io::poll(IDLE_POLL))
 					// Прекращаем прогон сценария
 					return result;
 				// Если порция подключений не установилась в отведённый срок
@@ -404,11 +404,11 @@ namespace {
 		 */
 		for(size_t i = 0; i < IDLE_ACTIVE; i++)
 			// Отправляем первое сообщение обмена
-			awh::engine::send(clients[i]->id, payload, ECHO_PAYLOAD);
+			awh::engine::io::send(clients[i]->id, payload, ECHO_PAYLOAD);
 		/**
 		 * Запускаем опрос событий до выполнения требуемого количества обменов
 		 */
-		while(!state.stop && awh::engine::poll());
+		while(!state.stop && awh::engine::io::poll());
 		// Устанавливаем количество выполненных операций
 		result.operations = state.done;
 		// Устанавливаем объём переданных данных с учётом обоих направлений обмена
@@ -418,7 +418,7 @@ namespace {
 		// Снимаем показатели окружения по итогам замера
 		collect(result);
 		// Выполняем деинициализацию движка
-		awh::engine::deinitialize();
+		awh::engine::io::deinitialize();
 		// Выводим итоги прогона сценария
 		return result;
 	}

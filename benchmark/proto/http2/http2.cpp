@@ -42,9 +42,9 @@ using namespace std;
  * @return      набор заголовков запроса
  *
  */
-vector <awh::http::h2::hpack::field_t> awh::benchmark::http2::request(const size_t index) noexcept {
+vector <awh::proto::http::h2::hpack::field_t> awh::benchmark::http2::request(const size_t index) noexcept {
 	// Результат работы функции - набор заголовков запроса
-	vector <awh::http::h2::hpack::field_t> result;
+	vector <awh::proto::http::h2::hpack::field_t> result;
 	// Резервируем память под набор заголовков
 	result.reserve(12);
 	// Дописываем псевдо-заголовок метода запроса
@@ -82,9 +82,9 @@ vector <awh::http::h2::hpack::field_t> awh::benchmark::http2::request(const size
  * @return      набор заголовков ответа
  *
  */
-vector <awh::http::h2::hpack::field_t> awh::benchmark::http2::response(const size_t index) noexcept {
+vector <awh::proto::http::h2::hpack::field_t> awh::benchmark::http2::response(const size_t index) noexcept {
 	// Результат работы функции - набор заголовков ответа
-	vector <awh::http::h2::hpack::field_t> result;
+	vector <awh::proto::http::h2::hpack::field_t> result;
 	// Резервируем память под набор заголовков
 	result.reserve(8);
 	// Дописываем псевдо-заголовок статуса ответа
@@ -121,7 +121,7 @@ const string & awh::benchmark::http2::payload() noexcept {
  * @return       размер набора заголовков в октетах
  *
  */
-size_t awh::benchmark::http2::length(const vector <awh::http::h2::hpack::field_t> & fields) noexcept {
+size_t awh::benchmark::http2::length(const vector <awh::proto::http::h2::hpack::field_t> & fields) noexcept {
 	// Результат работы функции - размер набора заголовков
 	size_t result = 0;
 	/**
@@ -174,7 +174,7 @@ string awh::benchmark::http2::frame(const uint8_t type, const uint8_t flags, con
  */
 string awh::benchmark::http2::preface() noexcept {
 	// Результат работы функции - преамбула соединения
-	string result(awh::http::h2::proto::PREFACE);
+	string result(awh::proto::http::h2::proto::PREFACE);
 	// Дописываем кадр SETTINGS без параметров
 	result += awh::benchmark::http2::frame(0x04, 0x00, 0, "");
 	// Выводим преамбулу соединения

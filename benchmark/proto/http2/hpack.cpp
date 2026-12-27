@@ -41,7 +41,7 @@ using namespace std;
 /**
  * Подписываемся на пространство имён HPACK
  */
-using namespace awh::http::h2::hpack;
+using namespace awh::proto::http::h2::hpack;
 
 /**
  * @brief Внутренние параметры и сценарии бенчмарков сжатия заголовков
@@ -238,7 +238,7 @@ namespace {
 		// Список декодированных заголовков
 		vector <field_view_t> fields;
 		// Код ошибки декодирования
-		awh::http::h2::error_t error = awh::http::h2::error_t::NO_ERROR;
+		awh::proto::http::h2::error_t error = awh::proto::http::h2::error_t::NO_ERROR;
 		// Количество декодированных заголовков
 		size_t headers = 0;
 		// Если измеряются выделения памяти - включаем учёт
@@ -252,7 +252,7 @@ namespace {
 		 */
 		for(size_t i = 0; i < BLOCK_ROUNDS; i++){
 			// Если декодирование блока не удалось
-			if(decoder.decode(blocks[i], fields, 0, error) != awh::http::h2::status_t::OK){
+			if(decoder.decode(blocks[i], fields, 0, error) != awh::proto::http::h2::status_t::OK){
 				// Устанавливаем сведения о неудачном прогоне
 				result.details = "прогон не выполнен: блок заголовков не декодирован";
 				// Выводим результат измерения

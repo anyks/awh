@@ -185,9 +185,9 @@ namespace {
  * @return         идентификатор шаблона контекста безопасности
  *
  */
-awh::tls::coder::id_t awh::benchmark::quic::Security::context(const awh::quic::endpoint_t endpoint) const noexcept {
+awh::tls::coder::id_t awh::benchmark::quic::Security::context(const awh::proto::quic::endpoint_t endpoint) const noexcept {
 	// Выводим шаблон контекста безопасности запрошенной роли
-	return ((endpoint == awh::quic::endpoint_t::CLIENT) ? this->_client : this->_server);
+	return ((endpoint == awh::proto::quic::endpoint_t::CLIENT) ? this->_client : this->_server);
 }
 /**
  * @brief Конструктор
@@ -214,31 +214,31 @@ awh::benchmark::quic::Security::Security() noexcept :
 		// Выходим из конструктора - контексты останутся несозданными
 		return;
 	// Создаём шаблоны контекста безопасности протокола QUIC
-	this->_client = awh::tls::coder::context(event::node_t::CLIENT, event::protocol_t::QUIC);
+	this->_client = awh::tls::coder::io::context(event::node_t::CLIENT, event::protocol_t::QUIC);
 	// Создаём шаблон контекста безопасности сервера
-	this->_server = awh::tls::coder::context(event::node_t::SERVER, event::protocol_t::QUIC);
+	this->_server = awh::tls::coder::io::context(event::node_t::SERVER, event::protocol_t::QUIC);
 	// Если шаблоны контекста безопасности не созданы
 	if((this->_client == 0) || (this->_server == 0))
 		// Выходим из конструктора
 		return;
 	// Устанавливаем список поддерживаемых ALPN-протоколов клиента (RFC 9001 §8.1)
-	awh::tls::coder::alpn(this->_client, {tls::coder::alpn_t{0, "h3"}});
+	awh::tls::coder::alpn::set(this->_client, {tls::coder::alpn_t{0, "h3"}});
 	// Устанавливаем список поддерживаемых ALPN-протоколов сервера
-	awh::tls::coder::alpn(this->_server, {tls::coder::alpn_t{0, "h3"}});
+	awh::tls::coder::alpn::set(this->_server, {tls::coder::alpn_t{0, "h3"}});
 	// Устанавливаем доменное имя удалённого узла на клиенте
-	awh::tls::coder::serverNameIndication(this->_client, "localhost");
+	awh::tls::coder::sni::set(this->_client, "localhost");
 	// Снимаем проверку сертификата удалённого узла на клиенте
-	awh::tls::coder::validateServerNameIndication(this->_client, false);
+	awh::tls::coder::sni::validate(this->_client, false);
 	// Устанавливаем сертификат узла бенчмарка на сервере
-	awh::tls::coder::certificate(this->_server, this->_certificate);
+	awh::tls::coder::certificate::set(this->_server, this->_certificate);
 	// Устанавливаем приватный ключ узла бенчмарка на сервере
-	awh::tls::coder::privateKey(this->_server, this->_privateKey);
+	awh::tls::coder::certificate::privateKey(this->_server, this->_privateKey);
 	/**
 	 * Снимаем проверку на сервере: шаблон контекста создаётся с включённой
 	 * проверкой, а на серверном узле это означает требование клиентского
 	 * сертификата, то есть взаимную аутентификацию
 	 */
-	awh::tls::coder::validateServerNameIndication(this->_server, false);
+	awh::tls::coder::sni::validate(this->_server, false);
 }
 /**
  * @brief Деструктор
@@ -272,9 +272,9 @@ awh::benchmark::quic::Security & awh::benchmark::quic::security() noexcept {
  * @param connection объект соединения
  *
  */
-void awh::benchmark::quic::configure(awh::quic::connection_t & connection) noexcept {
+void awh::benchmark::quic::configure(awh::proto::quic::connection_t & connection) noexcept {
 	// Транспортные параметры эндпоинта
-	awh::quic::params::params_t params;
+	awh::proto::quic::params::params_t params;
 	/**
 	 * Лимиты выбраны заведомо широкими: бенчмарк измеряет стоимость обработки,
 	 * а не поведение flow control, поэтому упираться в окна он не должен
@@ -302,7 +302,7 @@ void awh::benchmark::quic::configure(awh::quic::connection_t & connection) noexc
  * @return       результат установления соединения
  *
  */
-bool awh::benchmark::quic::establish(awh::quic::connection_t & client, awh::quic::connection_t & server, uint64_t & now) noexcept {
+bool awh::benchmark::quic::establish(awh::proto::quic::connection_t & client, awh::proto::quic::connection_t & server, uint64_t & now) noexcept {
 	// Буфер передаваемой датаграммы
 	std::string datagram = "";
 	/**
@@ -328,8 +328,8 @@ bool awh::benchmark::quic::establish(awh::quic::connection_t & client, awh::quic
 			client.read(reinterpret_cast <const uint8_t *> (datagram.data()), datagram.size(), now);
 		}
 		// Если соединение установлено на обоих эндпоинтах
-		if((client.state() == awh::quic::connection_t::state_t::CONNECTED) &&
-		   (server.state() == awh::quic::connection_t::state_t::CONNECTED))
+		if((client.state() == awh::proto::quic::connection_t::state_t::CONNECTED) &&
+		   (server.state() == awh::proto::quic::connection_t::state_t::CONNECTED))
 			// Выводим положительный результат
 			return true;
 	}

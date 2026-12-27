@@ -311,15 +311,15 @@ namespace {
 	 * @return образец просьбы о перенаправлении порта
 	 *
 	 */
-	static const proto::portmap::pcp_t::request_t & pcpRequest() noexcept {
+	static const proto::portmap::pcp::request_t & pcpRequest() noexcept {
 		// Собираемый образец просьбы о перенаправлении порта
-		static const proto::portmap::pcp_t::request_t result = []() noexcept -> proto::portmap::pcp_t::request_t {
+		static const proto::portmap::pcp::request_t result = []() noexcept -> proto::portmap::pcp::request_t {
 			// Собираемая просьба о перенаправлении порта
-			proto::portmap::pcp_t::request_t result;
+			proto::portmap::pcp::request_t result;
 			// Устанавливаем вид запрашиваемого действия
-			result.opcode = proto::portmap::pcp_t::opcode_t::MAP;
+			result.opcode = proto::portmap::pcp::opcode_t::MAP;
 			// Устанавливаем договор передачи перенаправляемого порта
-			result.proto = proto::portmap::pcp_t::proto_t::TCP;
+			result.proto = proto::portmap::pcp::proto_t::TCP;
 			// Устанавливаем запрашиваемый срок жизни перенаправления
 			result.lifeTime = 3600;
 			// Устанавливаем внутренний порт перенаправления
@@ -338,13 +338,13 @@ namespace {
 	 * @return образец просьбы о перенаправлении порта
 	 *
 	 */
-	static const proto::portmap::natpmp_t::request_t & natpmpRequest() noexcept {
+	static const proto::portmap::natpmp::request_t & natpmpRequest() noexcept {
 		// Собираемый образец просьбы о перенаправлении порта
-		static const proto::portmap::natpmp_t::request_t result = []() noexcept -> proto::portmap::natpmp_t::request_t {
+		static const proto::portmap::natpmp::request_t result = []() noexcept -> proto::portmap::natpmp::request_t {
 			// Собираемая просьба о перенаправлении порта
-			proto::portmap::natpmp_t::request_t result;
+			proto::portmap::natpmp::request_t result;
 			// Устанавливаем договор передачи перенаправляемого порта
-			result.proto = proto::portmap::natpmp_t::proto_t::TCP;
+			result.proto = proto::portmap::natpmp::proto_t::TCP;
 			// Устанавливаем внутренний порт перенаправления
 			result.internalPort = 8080;
 			// Устанавливаем внешний порт перенаправления
@@ -380,17 +380,17 @@ namespace {
 	 * @return образец доводов вызова службы
 	 *
 	 */
-	static const vector <proto::portmap::soap_t::argument_t> & soapArguments() noexcept {
+	static const vector <proto::portmap::soap::argument_t> & soapArguments() noexcept {
 		// Собираемый образец доводов вызова службы
-		static const vector <proto::portmap::soap_t::argument_t> result = []() noexcept -> vector <proto::portmap::soap_t::argument_t> {
+		static const vector <proto::portmap::soap::argument_t> result = []() noexcept -> vector <proto::portmap::soap::argument_t> {
 			// Собираемые доводы вызова службы
-			vector <proto::portmap::soap_t::argument_t> result;
+			vector <proto::portmap::soap::argument_t> result;
 			/**
 			 * Выполняем сборку доводов вызова открытия перенаправления
 			 */
 			for(const char * name : {"NewRemoteHost", "NewExternalPort", "NewProtocol", "NewInternalPort", "NewInternalClient"}){
 				// Собираемый очередной довод вызова службы
-				proto::portmap::soap_t::argument_t argument;
+				proto::portmap::soap::argument_t argument;
 				// Устанавливаем название довода вызова службы
 				argument.name = name;
 				// Устанавливаем значение довода вызова службы
@@ -429,16 +429,14 @@ namespace {
 	 *
 	 */
 	static awh::benchmark::result_t pcpBuild(const bool counting) noexcept {
-		// Объект кодека договора PCP
-		static proto::portmap::pcp_t pcp;
 		// Буфер собираемой просьбы о перенаправлении порта
 		static uint8_t buffer[1500];
 		// Выполняем прогон измеряемой операции
 		const outcome_t outcome = measure(BINARY_ROUNDS, counting, [](const size_t) noexcept -> uint64_t {
 			// Код ошибки сборки просьбы
-			proto::portmap::pcp_t::error_t error = proto::portmap::pcp_t::error_t::NONE;
+			proto::portmap::pcp::error_t error = proto::portmap::pcp::error_t::NONE;
 			// Выводим размер собранной просьбы о перенаправлении порта
-			return static_cast <uint64_t> (pcp.request(buffer, sizeof(buffer), pcpRequest(), error));
+			return static_cast <uint64_t> (proto::portmap::pcp::request(buffer, sizeof(buffer), pcpRequest(), error));
 		});
 		// Выводим результат измерения
 		return (counting ? memory(outcome) : speed(outcome));
@@ -472,12 +470,10 @@ namespace {
 	static awh::benchmark::result_t pcpParse() noexcept {
 		// Результат измерения
 		awh::benchmark::result_t result;
-		// Объект кодека договора PCP
-		static proto::portmap::pcp_t pcp;
 		// Буфер разбираемого ответа маршрутизатора
 		static uint8_t answer[1500];
 		// Код ошибки сборки просьбы
-		proto::portmap::pcp_t::error_t error = proto::portmap::pcp_t::error_t::NONE;
+		proto::portmap::pcp::error_t error = proto::portmap::pcp::error_t::NONE;
 		/**
 		 * Собираем разбираемый ответ из просьбы, выставив признак ответа
 		 *
@@ -485,7 +481,7 @@ namespace {
 		 *       образец, записанный вручную, разошёлся бы с кодеком при первом же
 		 *       изменении договора, и замер пошёл бы по пути отказа
 		 */
-		static const size_t size = pcp.request(answer, sizeof(answer), pcpRequest(), error);
+		static const size_t size = proto::portmap::pcp::request(answer, sizeof(answer), pcpRequest(), error);
 		// Выставляем признак ответа маршрутизатора
 		answer[1] |= 0x80;
 		// Выставляем успешный итог обращения
@@ -498,13 +494,13 @@ namespace {
 		 */
 		{
 			// Разбираемый ответ маршрутизатора
-			proto::portmap::pcp_t::answer_t got;
+			proto::portmap::pcp::response_t got;
 			// Код ошибки разбора ответа
-			proto::portmap::pcp_t::error_t reason = proto::portmap::pcp_t::error_t::NONE;
+			proto::portmap::pcp::error_t reason = proto::portmap::pcp::error_t::NONE;
 			/**
 			 * Если разбор собранного ответа выполнить не удалось
 			 */
-			if(!pcp.parse(answer, size, got, reason)){
+			if(!proto::portmap::pcp::parse(answer, size, got, reason)){
 				// Помечаем измерение как не выполненное
 				result.skipped = true;
 				// Устанавливаем причину, по которой измерение не выполнялось
@@ -516,11 +512,11 @@ namespace {
 		// Выполняем прогон измеряемой операции
 		const outcome_t outcome = measure(BINARY_ROUNDS, false, [](const size_t) noexcept -> uint64_t {
 			// Разбираемый ответ маршрутизатора
-			proto::portmap::pcp_t::answer_t got;
+			proto::portmap::pcp::response_t got;
 			// Код ошибки разбора ответа
-			proto::portmap::pcp_t::error_t reason = proto::portmap::pcp_t::error_t::NONE;
+			proto::portmap::pcp::error_t reason = proto::portmap::pcp::error_t::NONE;
 			// Выводим срок жизни разобранного перенаправления
-			return (pcp.parse(answer, size, got, reason) ? static_cast <uint64_t> (got.lifeTime) : 0);
+			return (proto::portmap::pcp::parse(answer, size, got, reason) ? static_cast <uint64_t> (got.lifeTime) : 0);
 		});
 		// Выводим результат измерения
 		return speed(outcome);
@@ -533,16 +529,14 @@ namespace {
 	 *
 	 */
 	static awh::benchmark::result_t natpmpBuild(const bool counting) noexcept {
-		// Объект кодека договора NAT-PMP
-		static proto::portmap::natpmp_t natpmp;
 		// Буфер собираемой просьбы о перенаправлении порта
 		static uint8_t buffer[1500];
 		// Выполняем прогон измеряемой операции
 		const outcome_t outcome = measure(BINARY_ROUNDS, counting, [](const size_t) noexcept -> uint64_t {
 			// Код ошибки сборки просьбы
-			proto::portmap::natpmp_t::error_t error = proto::portmap::natpmp_t::error_t::NONE;
+			proto::portmap::natpmp::error_t error = proto::portmap::natpmp::error_t::NONE;
 			// Выводим размер собранной просьбы о перенаправлении порта
-			return static_cast <uint64_t> (natpmp.mapping(buffer, sizeof(buffer), natpmpRequest(), error));
+			return static_cast <uint64_t> (proto::portmap::natpmp::mapping(buffer, sizeof(buffer), natpmpRequest(), error));
 		});
 		// Выводим результат измерения
 		return (counting ? memory(outcome) : speed(outcome));
@@ -576,8 +570,6 @@ namespace {
 	static awh::benchmark::result_t natpmpParse() noexcept {
 		// Результат измерения
 		awh::benchmark::result_t result;
-		// Объект кодека договора NAT-PMP
-		static proto::portmap::natpmp_t natpmp;
 		/**
 		 * Разбираемый ответ маршрутизатора о перенаправлении порта
 		 *
@@ -593,13 +585,13 @@ namespace {
 		 */
 		{
 			// Разбираемый ответ маршрутизатора
-			proto::portmap::natpmp_t::answer_t got;
+			proto::portmap::natpmp::response_t got;
 			// Код ошибки разбора ответа
-			proto::portmap::natpmp_t::error_t reason = proto::portmap::natpmp_t::error_t::NONE;
+			proto::portmap::natpmp::error_t reason = proto::portmap::natpmp::error_t::NONE;
 			/**
 			 * Если разбор образца ответа выполнить не удалось
 			 */
-			if(!natpmp.parse(answer, sizeof(answer), got, reason)){
+			if(!proto::portmap::natpmp::parse(answer, sizeof(answer), got, reason)){
 				// Помечаем измерение как не выполненное
 				result.skipped = true;
 				// Устанавливаем причину, по которой измерение не выполнялось
@@ -611,11 +603,11 @@ namespace {
 		// Выполняем прогон измеряемой операции
 		const outcome_t outcome = measure(BINARY_ROUNDS, false, [](const size_t) noexcept -> uint64_t {
 			// Разбираемый ответ маршрутизатора
-			proto::portmap::natpmp_t::answer_t got;
+			proto::portmap::natpmp::response_t got;
 			// Код ошибки разбора ответа
-			proto::portmap::natpmp_t::error_t reason = proto::portmap::natpmp_t::error_t::NONE;
+			proto::portmap::natpmp::error_t reason = proto::portmap::natpmp::error_t::NONE;
 			// Выводим срок жизни разобранного перенаправления
-			return (natpmp.parse(answer, sizeof(answer), got, reason) ? static_cast <uint64_t> (got.lifeTime) : 0);
+			return (proto::portmap::natpmp::parse(answer, sizeof(answer), got, reason) ? static_cast <uint64_t> (got.lifeTime) : 0);
 		});
 		// Выводим результат измерения
 		return speed(outcome);
@@ -627,12 +619,10 @@ namespace {
 	 *
 	 */
 	static awh::benchmark::result_t ssdpBuild() noexcept {
-		// Объект кодека договора SSDP
-		static proto::portmap::ssdp_t ssdp;
 		// Выполняем прогон измеряемой операции
 		const outcome_t outcome = measure(TEXT_ROUNDS, false, [](const size_t) noexcept -> uint64_t {
 			// Выводим размер собранной просьбы обнаружения устройства
-			return static_cast <uint64_t> (ssdp.search(proto::portmap::ssdp_t::TARGET_GATEWAY).size());
+			return static_cast <uint64_t> (proto::portmap::ssdp::search(proto::portmap::ssdp::TARGET_GATEWAY).size());
 		});
 		// Выводим результат измерения
 		return speed(outcome);
@@ -646,20 +636,18 @@ namespace {
 	static awh::benchmark::result_t ssdpParse() noexcept {
 		// Результат измерения
 		awh::benchmark::result_t result;
-		// Объект кодека договора SSDP
-		static proto::portmap::ssdp_t ssdp;
 		/**
 		 * Если разбор образца ответа отказывает
 		 */
 		{
 			// Разбираемый ответ маршрутизатора
-			proto::portmap::ssdp_t::answer_t got;
+			proto::portmap::ssdp::response_t got;
 			// Код ошибки разбора ответа
-			proto::portmap::ssdp_t::error_t reason = proto::portmap::ssdp_t::error_t::NONE;
+			proto::portmap::ssdp::error_t reason = proto::portmap::ssdp::error_t::NONE;
 			/**
 			 * Если разбор образца ответа выполнить не удалось
 			 */
-			if(!ssdp.parse(ssdpAnswer(), got, reason)){
+			if(!proto::portmap::ssdp::parse(ssdpAnswer(), got, reason)){
 				// Помечаем измерение как не выполненное
 				result.skipped = true;
 				// Устанавливаем причину, по которой измерение не выполнялось
@@ -671,11 +659,11 @@ namespace {
 		// Выполняем прогон измеряемой операции
 		const outcome_t outcome = measure(TEXT_ROUNDS, false, [](const size_t) noexcept -> uint64_t {
 			// Разбираемый ответ маршрутизатора
-			proto::portmap::ssdp_t::answer_t got;
+			proto::portmap::ssdp::response_t got;
 			// Код ошибки разбора ответа
-			proto::portmap::ssdp_t::error_t reason = proto::portmap::ssdp_t::error_t::NONE;
+			proto::portmap::ssdp::error_t reason = proto::portmap::ssdp::error_t::NONE;
 			// Выводим размер разобранного адреса описания устройства
-			return (ssdp.parse(ssdpAnswer(), got, reason) ? static_cast <uint64_t> (got.location.size()) : 0);
+			return (proto::portmap::ssdp::parse(ssdpAnswer(), got, reason) ? static_cast <uint64_t> (got.location.size()) : 0);
 		});
 		// Выводим результат измерения
 		return speed(outcome);
@@ -687,12 +675,10 @@ namespace {
 	 *
 	 */
 	static awh::benchmark::result_t soapBuild() noexcept {
-		// Объект кодека договора SOAP
-		static proto::portmap::soap_t soap;
 		// Выполняем прогон измеряемой операции
 		const outcome_t outcome = measure(TEXT_ROUNDS, false, [](const size_t) noexcept -> uint64_t {
 			// Выводим размер собранного вызова службы устройства
-			return static_cast <uint64_t> (soap.request(
+			return static_cast <uint64_t> (proto::portmap::soap::request(
 				"urn:schemas-upnp-org:service:WANIPConnection:1", "AddPortMapping", soapArguments()
 			).size());
 		});
@@ -708,10 +694,8 @@ namespace {
 	static awh::benchmark::result_t soapParse() noexcept {
 		// Результат измерения
 		awh::benchmark::result_t result;
-		// Объект кодека договора SOAP
-		static proto::portmap::soap_t soap;
 		// Разбираемый ответ службы устройства
-		static const string answer = soap.request(
+		static const string answer = proto::portmap::soap::request(
 			"urn:schemas-upnp-org:service:WANIPConnection:1", "AddPortMappingResponse", soapArguments()
 		);
 		/**
@@ -719,13 +703,13 @@ namespace {
 		 */
 		{
 			// Разбираемый ответ службы устройства
-			proto::portmap::soap_t::answer_t got;
+			proto::portmap::soap::response_t got;
 			// Код ошибки разбора ответа
-			proto::portmap::soap_t::error_t reason = proto::portmap::soap_t::error_t::NONE;
+			proto::portmap::soap::error_t reason = proto::portmap::soap::error_t::NONE;
 			/**
 			 * Если разбор образца ответа выполнить не удалось
 			 */
-			if(!soap.parse(answer, got, reason)){
+			if(!proto::portmap::soap::parse(answer, got, reason)){
 				// Помечаем измерение как не выполненное
 				result.skipped = true;
 				// Устанавливаем причину, по которой измерение не выполнялось
@@ -737,11 +721,11 @@ namespace {
 		// Выполняем прогон измеряемой операции
 		const outcome_t outcome = measure(TEXT_ROUNDS, false, [](const size_t) noexcept -> uint64_t {
 			// Разбираемый ответ службы устройства
-			proto::portmap::soap_t::answer_t got;
+			proto::portmap::soap::response_t got;
 			// Код ошибки разбора ответа
-			proto::portmap::soap_t::error_t reason = proto::portmap::soap_t::error_t::NONE;
+			proto::portmap::soap::error_t reason = proto::portmap::soap::error_t::NONE;
 			// Выводим количество разобранных доводов ответа службы
-			return (soap.parse(answer, got, reason) ? static_cast <uint64_t> (got.arguments.size()) : 0);
+			return (proto::portmap::soap::parse(answer, got, reason) ? static_cast <uint64_t> (got.arguments.size()) : 0);
 		});
 		// Выводим результат измерения
 		return speed(outcome);

@@ -123,9 +123,9 @@ namespace {
 		 */
 		explicit Fleet(const awh::event::timer_t mode, const size_t count) noexcept {
 			// Устанавливаем тип внутренних таймеров движка
-			awh::engine::setInternalTimer(mode);
+			awh::engine::timer::internal::set(mode);
 			// Если инициализация движка не выполнена
-			if(!awh::engine::initialize())
+			if(!awh::engine::io::initialize())
 				// Прекращаем подготовку набора
 				return;
 			// Резервируем память под список идентификаторов событий
@@ -135,11 +135,11 @@ namespace {
 			 */
 			for(size_t i = 0; i < count; i++){
 				// Добавляем новое событие таймера
-				const awh::event::id_t id = awh::engine::event(awh::event::node_t::TIMEOUT, awh::event::family_t::TIMER);
+				const awh::event::id_t id = awh::engine::io::event(awh::event::node_t::TIMEOUT, awh::event::family_t::TIMER);
 				// Устанавливаем дедлайн таймера с разбросом по диапазону
-				awh::engine::setTimeout(id, awh::event::action_t::NONE, deadline(i));
+				awh::engine::timer::timeout(id, awh::event::action_t::NONE, deadline(i));
 				// Выполняем фиксацию настроек события таймера
-				awh::engine::commit(id);
+				awh::engine::io::commit(id);
 				// Запоминаем идентификатор созданного события
 				this->ids.push_back(id);
 			}
@@ -150,7 +150,7 @@ namespace {
 		 */
 		~Fleet() noexcept {
 			// Выполняем деинициализацию движка
-			awh::engine::deinitialize();
+			awh::engine::io::deinitialize();
 		}
 		/**
 		 * @brief Функция вычисления дедлайна таймера
@@ -173,7 +173,7 @@ namespace {
 			 */
 			for(size_t i = 0; i < this->ids.size(); i++)
 				// Ставим таймер в структуру дедлайнов
-				awh::engine::launch(this->ids[i]);
+				awh::engine::io::launch(this->ids[i]);
 		}
 		/**
 		 * @brief Функция снятия всех таймеров набора
@@ -188,7 +188,7 @@ namespace {
 			 */
 			for(size_t i = 0; i < this->ids.size(); i++)
 				// Снимаем таймер со структуры дедлайнов
-				awh::engine::setTimeout(this->ids[i], awh::event::action_t::NONE, 0);
+				awh::engine::timer::timeout(this->ids[i], awh::event::action_t::NONE, 0);
 		}
 		/**
 		 * @brief Функция восстановления задержек всех таймеров набора
@@ -204,7 +204,7 @@ namespace {
 			 */
 			for(size_t i = 0; i < this->ids.size(); i++)
 				// Возвращаем таймеру заданную ему задержку
-				awh::engine::setTimeout(this->ids[i], awh::event::action_t::NONE, deadline(i));
+				awh::engine::timer::timeout(this->ids[i], awh::event::action_t::NONE, deadline(i));
 		}
 	} fleet_t;
 
@@ -314,7 +314,7 @@ namespace {
 			 */
 			for(size_t i = 0; i < fleet.ids.size(); i++)
 				// Снимаем таймер со структуры дедлайнов
-				awh::engine::setTimeout(fleet.ids[i], awh::event::action_t::NONE, 0);
+				awh::engine::timer::timeout(fleet.ids[i], awh::event::action_t::NONE, 0);
 			// Запоминаем момент окончания замера
 			const auto finish = std::chrono::steady_clock::now();
 			// Закрываем окно замера: счётчики обязаны остановиться там же, где часы
@@ -383,7 +383,7 @@ namespace {
 			 */
 			for(size_t i = 0; i < fleet.ids.size(); i++)
 				// Сдвигаем дедлайн таймера вперёд
-				awh::engine::setTimeout(fleet.ids[i], awh::event::action_t::NONE, (fleet_t::deadline(i) + shift));
+				awh::engine::timer::timeout(fleet.ids[i], awh::event::action_t::NONE, (fleet_t::deadline(i) + shift));
 			// Запоминаем момент окончания замера
 			const auto finish = std::chrono::steady_clock::now();
 			// Закрываем окно замера: счётчики обязаны остановиться там же, где часы

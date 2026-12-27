@@ -41,7 +41,7 @@ using namespace std;
 /**
  * Подписываемся на пространство имён HTTP-протокола
  */
-using namespace awh::http;
+using namespace awh::proto::http;
 
 /**
  * @brief Внутренние параметры и сценарии бенчмарков пропускной способности

@@ -82,7 +82,7 @@ namespace awh {
 					 * @return         идентификатор шаблона контекста безопасности
 					 *
 					 */
-					awh::tls::coder::id_t context(const awh::quic::endpoint_t endpoint) const noexcept;
+					awh::tls::coder::id_t context(const awh::proto::quic::endpoint_t endpoint) const noexcept;
 				public:
 					/**
 					 * Запрещаем копирование и перемещение (окружение владеет контекстами кодера)
@@ -120,7 +120,7 @@ namespace awh {
 			 * @param connection объект соединения
 			 *
 			 */
-			void configure(awh::quic::connection_t & connection) noexcept;
+			void configure(awh::proto::quic::connection_t & connection) noexcept;
 			/**
 			 * @brief Функция выполнения хендшейка между клиентом и сервером
 			 *
@@ -130,7 +130,7 @@ namespace awh {
 			 * @return       результат установления соединения
 			 *
 			 */
-			bool establish(awh::quic::connection_t & client, awh::quic::connection_t & server, uint64_t & now) noexcept;
+			bool establish(awh::proto::quic::connection_t & client, awh::proto::quic::connection_t & server, uint64_t & now) noexcept;
 		};
 	};
 };

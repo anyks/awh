@@ -130,9 +130,9 @@ namespace {
 		size_t fired = 0;
 		// Создаём объект асинхронного движка ввода-вывода
 		// Устанавливаем тип внутренних таймеров движка
-		awh::engine::setInternalTimer(mode);
+		awh::engine::timer::internal::set(mode);
 		// Если инициализация движка не выполнена
-		if(!awh::engine::initialize())
+		if(!awh::engine::io::initialize())
 			// Выводим пустые итоги прогона
 			return result;
 		// Включаем учёт выделений памяти
@@ -146,25 +146,25 @@ namespace {
 		 */
 		for(size_t i = 0; i < TIMER_COUNT; i++){
 			// Добавляем новое событие таймера
-			const awh::event::id_t id = awh::engine::event(awh::event::node_t::TIMEOUT, awh::event::family_t::TIMER);
+			const awh::event::id_t id = awh::engine::io::event(awh::event::node_t::TIMEOUT, awh::event::family_t::TIMER);
 			// Устанавливаем дедлайн таймера с разбросом по диапазону
-			awh::engine::setTimeout(id, awh::event::action_t::NONE, (1 + static_cast <uint32_t> (i % TIMER_SPREAD)));
+			awh::engine::timer::timeout(id, awh::event::action_t::NONE, (1 + static_cast <uint32_t> (i % TIMER_SPREAD)));
 			// Устанавливаем функцию обратного вызова на срабатывание таймера
-			awh::engine::on(id, static_cast <awh::engine::callback::status_t> ([&fired]([[maybe_unused]] const awh::event::id_t eid, const awh::event::status_t status) noexcept -> void {
+			awh::engine::io::on(id, static_cast <awh::engine::callback::status_t> ([&fired]([[maybe_unused]] const awh::event::id_t eid, const awh::event::status_t status) noexcept -> void {
 				// Если таймер сработал
 				if(status == awh::event::status_t::SUCCESS)
 					// Считаем сработавший таймер
 					fired++;
 			}));
 			// Выполняем фиксацию настроек события таймера
-			awh::engine::commit(id);
+			awh::engine::io::commit(id);
 			// Запускаем событие таймера
-			awh::engine::launch(id);
+			awh::engine::io::launch(id);
 		}
 		/**
 		 * Запускаем опрос событий до срабатывания всех таймеров
 		 */
-		while((fired < TIMER_COUNT) && awh::engine::poll());
+		while((fired < TIMER_COUNT) && awh::engine::io::poll());
 		// Запоминаем момент окончания замера
 		const auto finish = std::chrono::steady_clock::now();
 		// Закрываем окно замера: счётчики обязаны остановиться там же, где часы
@@ -177,7 +177,7 @@ namespace {
 		// Снимаем показатели окружения по итогам замера
 		collect(result);
 		// Выполняем деинициализацию движка
-		awh::engine::deinitialize();
+		awh::engine::io::deinitialize();
 		// Выводим итоги прогона сценария
 		return result;
 	}
@@ -219,7 +219,7 @@ namespace {
 	/**
 	 * @brief Функция прогона сценария таймеров на сложной структуре хранения
 	 *
-	 * @details Сложная структура хранения включается методом `setInternalTimer`
+	 * @details Сложная структура хранения включается методом `engine::timer::internal::set`
 	 *          и отличается от простой устройством очереди дедлайнов. Сценарий
 	 *          снимает обе: показатель прямо отвечает на вопрос, какую из них
 	 *          выбирать под нагрузку из десятков тысяч одновременных таймеров

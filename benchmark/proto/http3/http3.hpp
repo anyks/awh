@@ -86,7 +86,7 @@ namespace awh {
 			 * @return      набор полей запроса
 			 *
 			 */
-			std::vector <awh::http::h3::qpack::field_t> request(const size_t index) noexcept;
+			std::vector <awh::proto::http::h3::qpack::field_t> request(const size_t index) noexcept;
 			/**
 			 * @brief Функция получения эталонного набора полей ответа сервера
 			 *
@@ -94,7 +94,7 @@ namespace awh {
 			 * @return      набор полей ответа
 			 *
 			 */
-			std::vector <awh::http::h3::qpack::field_t> response(const size_t index) noexcept;
+			std::vector <awh::proto::http::h3::qpack::field_t> response(const size_t index) noexcept;
 			/**
 			 * @brief Функция получения эталонного тела ответа
 			 *
@@ -117,7 +117,7 @@ namespace awh {
 			 * @return       размер набора полей в октетах
 			 *
 			 */
-			size_t length(const std::vector <awh::http::h3::qpack::field_t> & fields) noexcept;
+			size_t length(const std::vector <awh::proto::http::h3::qpack::field_t> & fields) noexcept;
 			/**
 			 * @brief Функция кодирования целого переменной длины QUIC (RFC 9000 §16)
 			 *

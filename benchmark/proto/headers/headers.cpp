@@ -104,11 +104,11 @@ const char * awh::benchmark::headers::value(const size_t index) noexcept {
  * @param object наполняемый контейнер заголовков
  *
  */
-void awh::benchmark::headers::fill(http::headers_t & object) noexcept {
+void awh::benchmark::headers::fill(proto::http::headers_t & object) noexcept {
 	/**
 	 * Проходим по всем полям образца
 	 */
 	for(size_t i = 0; i < FIELDS; i++)
 		// Добавляем очередное поле образца, сохраняя одноимённые
-		object.emplace(NAMES[i], VALUES[i], http::headers_t::mode_t::APPEND);
+		object.emplace(NAMES[i], VALUES[i], proto::http::headers_t::mode_t::APPEND);
 }

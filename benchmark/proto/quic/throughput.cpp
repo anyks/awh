@@ -40,7 +40,7 @@ using namespace std;
 /**
  * Подписываемся на пространство имён протокола QUIC
  */
-using namespace awh::quic;
+using namespace awh::proto::quic;
 
 /**
  * @brief Внутренние параметры и сценарии бенчмарков пропускной способности
