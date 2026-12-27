@@ -617,3 +617,71 @@ TEST_F(BinBoxFixture, LoadMismatchedContainerRejectedTest){
 	// Проверяем пустоту контейнера после отсутствующего файла
 	ASSERT_TRUE(absent.empty());
 }
+
+/**
+ * @brief Проверка отказа разбора усечённого и битого дампа
+ *
+ * @details Усечение на заголовке, на размере тела, на служебных полях
+ *          тела и на полезной нагрузке записи, а также запись с нулевым
+ *          идентификатором или нулевым размером обязаны оставлять
+ *          загружающий контейнер пустым, не извлекая ни одной записи
+ *
+ */
+TEST_F(BinBoxFixture, TruncatedDumpStagesRejectedTest){
+	// Добавляем запись в контейнер
+	ASSERT_TRUE(this->_binbox->add("Blob", std::string{"payload"}));
+	// Устанавливаем название сохраняемого контейнера
+	this->_binbox->setName("saved");
+	// Преобразуем контейнер в бинарный буфер
+	const std::vector <uint8_t> buffer = static_cast <std::vector <uint8_t>> (*this->_binbox);
+	// Размер заголовка дампа по его формату «имя/версия»
+	const size_t headerSize = std::string("saved/5.0.0").size();
+	/**
+	 * Перебираем длины усечения по стадиям разбора дампа
+	 */
+	for(const size_t cut : {headerSize - 1, headerSize + 2, headerSize + sizeof(uintmax_t) + 2, buffer.size() - 2}){
+		// Создаём контейнер усечения
+		awh::binbox_t truncated;
+		// Устанавливаем тому же названию, что у сохранённого
+		truncated.setName("saved");
+		// Присваиваем усечённый буфер дампа заданной длины
+		truncated = std::vector <uint8_t> (buffer.begin(), buffer.begin() + cut);
+		// Проверяем пустоту контейнера после усечённого дампа
+		ASSERT_TRUE(truncated.empty());
+	}
+	// Создаём контейнер битой записи
+	awh::binbox_t broken;
+	// Устанавливаем тому же названию, что у сохранённого
+	broken.setName("saved");
+	// Копируем целый дамп для порчи записи
+	std::vector <uint8_t> damaged = buffer;
+	// Размер тела дампа в его формате: версия, число записей
+	// и запись из идентификатора, размера и полезных данных
+	const size_t bodyOffset = headerSize + sizeof(uintmax_t) + 2 * sizeof(uint32_t);
+	// Портим идентификатор единственной записи нулевым значением
+	::memset(damaged.data() + bodyOffset, 0, sizeof(uint64_t));
+	// Присваиваем дамп с битой записью
+	broken = damaged;
+	// Проверяем пустоту контейнера после битой записи
+	ASSERT_TRUE(broken.empty());
+	// Создаём контейнер записи с нулевым размером
+	awh::binbox_t zeroSized;
+	// Устанавливаем тому же названию, что у сохранённого
+	zeroSized.setName("saved");
+	// Копируем целый дамп для порчи размера записи
+	std::vector <uint8_t> zeroed = buffer;
+	// Портим размер единственной записи нулевым значением
+	::memset(zeroed.data() + bodyOffset + sizeof(uint64_t), 0, sizeof(uintmax_t));
+	// Присваиваем дамп с нулевым размером записи
+	zeroSized = zeroed;
+	// Проверяем пустоту контейнера после нулевого размера записи
+	ASSERT_TRUE(zeroSized.empty());
+	// Проверяем целый дамп после всех усечений: запись обязана читаться
+	awh::binbox_t whole;
+	// Устанавливаем тому же названию, что у сохранённого
+	whole.setName("saved");
+	// Присваиваем целый буфер дампа
+	whole = buffer;
+	// Проверяем запись целого дампа
+	ASSERT_EQ(whole.get <std::string> ("Blob"), "payload");
+}

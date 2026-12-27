@@ -745,3 +745,105 @@ TEST_F(BufferFixture, RawNormalizationBufferTest){
 	// Ёмкость пустого буфера после raw() обязана освободиться
 	ASSERT_EQ(buffer.capacity(), 0U);
 }
+
+/**
+ * @brief Метод проверки обхода буфера итераторами
+ *
+ * @details Итераторы обязаны идти от первого элемента к конечному
+ *          по порядку добавления, разыменование обязано давать значения,
+ *          а сравнение итераторов обязано различать позиции
+ *
+ */
+TEST_F(BufferFixture, IteratorTraversalBufferTest){
+	// Создаём буфер данных
+	awh::buffer_t buffer;
+	/**
+	 * Добавляем элементы по порядку
+	 */
+	for(uint16_t value : std::vector <uint16_t> ({10, 20, 30}))
+		// Добавляем элемент в буфер
+		ASSERT_TRUE(buffer.push(value));
+	// Собранные итератором значения
+	std::vector <uint16_t> collected;
+	/**
+	 * Обходим буфер итератором от начала до конца
+	 */
+	for(auto it = buffer.begin <uint16_t> (); it != buffer.end <uint16_t> (); ++it)
+		// Собираем очередное значение итератора
+		collected.push_back(*it);
+	// Итератор обязан собрать значения по порядку добавления
+	ASSERT_EQ(collected, std::vector <uint16_t> ({10, 20, 30}));
+	// Проверяем сравнение начального и конечного итераторов
+	ASSERT_NE(buffer.begin <uint16_t> (), buffer.end <uint16_t> ());
+	// Проверяем разыменование через указатель итератора
+	ASSERT_EQ(*buffer.begin <uint16_t> (), 10);
+	// Константный буфер для const-обхода
+	const awh::buffer_t & view = buffer;
+	// Собранные const-итератором значения
+	std::vector <uint16_t> constCollected;
+	/**
+	 * Обходим const-буфер const-итератором
+	 */
+	for(auto it = view.begin <uint16_t> (); it != view.end <uint16_t> (); ++it)
+		// Собираем очередное значение const-итератора
+		constCollected.push_back(*it);
+	// Const-итератор обязан собрать те же значения
+	ASSERT_EQ(constCollected, std::vector <uint16_t> ({10, 20, 30}));
+	// Проверяем разыменование cbegin const-буфера против begin
+	ASSERT_EQ(*view.cbegin <uint16_t> (), *view.begin <uint16_t> ());
+	// Проверяем различие cbegin и cend const-буфера
+	ASSERT_TRUE(view.cbegin <uint16_t> () != view.cend <uint16_t> ());
+}
+
+/**
+ * @brief Метод проверки копирования конструктором, сравнения и потоков
+ *
+ * @details Копирующий конструктор обязан дать равный независимый буфер,
+ *          сравнение обязано различать равные, пустые и разные буферы,
+ *          а потоковый ввод-вывод обязан roundtrip-ить содержимое
+ *
+ */
+TEST_F(BufferFixture, CopyConstructCompareStreamBufferTest){
+	// Создаём исходный буфер данных
+	awh::buffer_t origin;
+	// Заполняем исходный буфер данными
+	ASSERT_TRUE(origin.push(std::string("stream-data")));
+	// Создаём копию копирующим конструктором
+	awh::buffer_t copied(origin);
+	// Проверяем равенство копии исходному буферу
+	ASSERT_EQ(copied, origin);
+	// Изменяем копию
+	copied.clear();
+	// Проверяем неравенство после очистки копии
+	ASSERT_FALSE(copied == origin);
+	// Проверяем сохранение исходного буфера после очистки копии
+	ASSERT_EQ(std::string(static_cast <const char *> (origin.data()), origin.size()), "stream-data");
+	// Проверяем равенство двух пустых буферов
+	awh::buffer_t emptyA;
+	// Создаём второй пустой буфер
+	awh::buffer_t emptyB;
+	// Пустые буферы обязаны быть равны
+	ASSERT_EQ(emptyA, emptyB);
+	// Проверяем неравенство буферов разного размера
+	ASSERT_FALSE(emptyA == origin);
+	// Выводим буфер в поток
+	std::ostringstream out;
+	// Записываем буфер в поток вывода
+	out << origin;
+	// Поток обязан содержать содержимое буфера
+	ASSERT_EQ(out.str(), "stream-data");
+	// Вводим текст из потока обратно в буфер
+	std::istringstream in("stream-data");
+	// Создаём буфер приёма из потока
+	awh::buffer_t received;
+	// Читаем текст из потока в буфер
+	in >> received;
+	// Принятый буфер обязан совпасть с исходным содержимым
+	ASSERT_EQ(std::string(static_cast <const char *> (received.data()), received.size()), "stream-data");
+	// Проверяем ввод из пустого потока: буфер обязан остаться прежним
+	std::istringstream emptyIn("");
+	// Читаем пустой поток в буфер
+	emptyIn >> received;
+	// Буфер после пустого ввода обязан сохраниться
+	ASSERT_EQ(std::string(static_cast <const char *> (received.data()), received.size()), "stream-data");
+}
