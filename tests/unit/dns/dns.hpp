@@ -69,6 +69,8 @@ class DNSStubServer {
 		 *       отвечает как обычно
 		 */
 		uint32_t _foreign;
+		// Код итога ответа сервера имён (rcode)
+		uint8_t _rcode;
 	private:
 		// Признак работы нити сервера
 		std::atomic <bool> _running;
@@ -105,10 +107,11 @@ class DNSStubServer {
 		 * @param delay   задержка ответа на вопрос в миллисекундах
 		 * @param silent  признак того, что отвечать на вопросы не следует вовсе
 		 * @param foreign число ответов, выдаваемых с подменённым номером вопроса
+		 * @param rcode   код итога ответа сервера имён
 		 * @return        результат запуска сервера
 		 *
 		 */
-		bool start(const uint32_t delay, const bool silent, const uint32_t foreign = 0) noexcept;
+		bool start(const uint32_t delay, const bool silent, const uint32_t foreign = 0, const uint8_t rcode = 0) noexcept;
 		/**
 		 * @brief Метод остановки сервера
 		 *

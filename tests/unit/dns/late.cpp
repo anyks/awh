@@ -641,3 +641,103 @@ TEST_F(DNSUnitFixture, DnsIdentifiersAreNotSequential) {
 	 */
 	ASSERT_LT(sequential, static_cast <size_t> (COUNT / 4));
 }
+
+/**
+ * @brief Доменное имя проверки кодов итога ответа сервера имён
+ *
+ */
+static constexpr const char * RCODE_DOMAIN = "rcode.test";
+
+/**
+ * @brief Проверка кодов итога ответа сервера имён
+ *
+ * @details Каждый ненулевой код итога резолвер обязан сообщить колбэком
+ *          ошибки с собственным типом ошибки и не сообщить адрес: код один -
+ *          UNKNOWN, два - CONNECTION_FAIL, три - NOT_FOUND, четыре -
+ *          INVALID_ADDRESS, пять - ACCESS_DENIED
+ *
+ */
+TEST_F(DNSUnitFixture, DnsRcodeErrorsReported) {
+	// Ожидаемые типы ошибок по кодам итога
+	const awh::event::error_t expected[] = {
+		awh::event::error_t::UNKNOWN,
+		awh::event::error_t::CONNECTION_FAIL,
+		awh::event::error_t::NOT_FOUND,
+		awh::event::error_t::INVALID_ADDRESS,
+		awh::event::error_t::ACCESS_DENIED
+	};
+	/**
+	 * Перебираем коды итога от первого до пятого
+	 */
+	for(uint8_t rcode = 1; rcode <= 5; ++rcode){
+		// Создаём подставной сервер имён с кодом итога
+		DNSStubServer server;
+		// Запускаем подставной сервер имён с ненулевым кодом итога
+		ASSERT_TRUE(server.start(0, false, 0, rcode));
+		// Создаём объект DNS-резолвера
+		awh::unit::dns_t dns(awh::event::family_t::IPV4);
+		// Убираем остатки домена проверки из общего кэша
+		dns.clearCache(RCODE_DOMAIN);
+		// Настраиваем резолвер на подставной сервер имён
+		this->setup(dns, server, TEST_DELAY, 1);
+		// Собираемый итог разрешения доменного имени
+		outcome_t result;
+		// Тип ошибки, сообщённой колбэком
+		awh::event::error_t reported = awh::event::error_t::NONE;
+		/**
+		 * Устанавливаем функцию обратного вызова на получение адреса
+		 */
+		dns.on <void (const awh::unit::dns_t::id_t, const awh::event::family_t, const std::string &, const awh::net::addr_t *)> (
+			"address", [&result](const awh::unit::dns_t::id_t, const awh::event::family_t, const std::string &, const awh::net::addr_t *) noexcept -> void {
+				// Запоминаем, что адрес получен
+				result.resolved = true;
+			}, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3, std::placeholders::_4
+		);
+		/**
+		 * Устанавливаем функцию обратного вызова на ошибку движка
+		 */
+		dns.on <void (const awh::event::id_t, const awh::event::error_t, const std::string &)> (
+			"error", [&reported](const awh::event::id_t, const awh::event::error_t error, const std::string &) noexcept -> void {
+				// Запоминаем тип сообщённой ошибки
+				reported = error;
+			}, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3
+		);
+		/**
+		 * Устанавливаем функцию обратного вызова на событие резолвера
+		 */
+		dns.on <void (const awh::event::status_t)> (
+			"status", [&dns](const awh::event::status_t status) noexcept -> void {
+				// Если резолвер запущен
+				if(status == awh::event::status_t::LAUNCHED)
+					// Разрешаем доменное имя проверки
+					dns.resolve(dns.issue(), awh::event::family_t::IPV4, RCODE_DOMAIN);
+			}, std::placeholders::_1
+		);
+		/**
+		 * Узел таймера, которым работа резолвера завершается
+		 */
+		awh::unit::timer_t timer;
+		// Заводим таймер остановки работы резолвера
+		const awh::event::id_t tid = timer.timeout(TEST_DELAY);
+		// Устанавливаем функцию обратного вызова на срабатывание таймера
+		timer.on <void (const awh::event::id_t)> (
+			tid, [&dns, &timer](const awh::event::id_t) noexcept -> void {
+				// Останавливаем работу таймера остановки
+				timer.stop();
+				// Останавливаем работу резолвера
+				dns.stop();
+			}, std::placeholders::_1
+		);
+		// Запускаем работу резолвера
+		dns.start();
+		// Останавливаем подставной сервер имён
+		server.stop();
+		// Проверяем, что сервер вопрос принял
+		ASSERT_GE(server.received(), static_cast <uint32_t> (1));
+		// Проверяем, что адрес при ненулевом коде не получен
+		ASSERT_FALSE(result.resolved);
+		// Проверяем тип ошибки по коду итога ответа
+		ASSERT_EQ(reported, expected[rcode - 1]);
+	}
+}
+

@@ -79,7 +79,7 @@ static constexpr size_t DNS_HEADER_SIZE = 12;
  *
  */
 DNSStubServer::DNSStubServer() noexcept :
- _fd(-1), _port(0), _delay(0), _silent(false), _foreign(0), _running(false), _received(0) {}
+ _fd(-1), _port(0), _delay(0), _silent(false), _foreign(0), _rcode(0), _running(false), _received(0) {}
 
 /**
  * @brief Деструктор класса "DNSStubServer"
@@ -118,16 +118,19 @@ uint32_t DNSStubServer::received() const noexcept {
  * @param delay   задержка ответа на вопрос в миллисекундах
  * @param silent  признак того, что отвечать на вопросы не следует вовсе
  * @param foreign число ответов, выдаваемых с подменённым номером вопроса
+ * @param rcode   код итога ответа сервера имён
  * @return        результат запуска сервера
  *
  */
-bool DNSStubServer::start(const uint32_t delay, const bool silent, const uint32_t foreign) noexcept {
+bool DNSStubServer::start(const uint32_t delay, const bool silent, const uint32_t foreign, const uint8_t rcode) noexcept {
 	// Запоминаем задержку ответа на вопрос
 	this->_delay = delay;
 	// Запоминаем признак того, что отвечать не следует
 	this->_silent = silent;
 	// Запоминаем число ответов, выдаваемых с подменённым номером вопроса
 	this->_foreign = foreign;
+	// Запоминаем код итога ответа сервера имён
+	this->_rcode = rcode;
 	// Выполняем создание дейтаграммного сокета
 	this->_fd = ::socket(AF_INET, SOCK_DGRAM, 0);
 	// Если сокет создать не удалось
@@ -294,13 +297,13 @@ void DNSStubServer::run() noexcept {
 		 * Выставляем признаки ответа
 		 *
 		 * @note Первый октет признаков несёт признак ответа и рекурсию, второй -
-		 *       разрешённую рекурсию и нулевой код итога
+		 *       разрешённую рекурсию и код итога из запуска сервера
 		 */
 		answer[2] = 0x81;
-		answer[3] = 0x80;
+		answer[3] = static_cast <uint8_t> ((this->_rcode & 0x0F));
 		// Выставляем число записей в ответе
 		answer[6] = 0x00;
-		answer[7] = 0x01;
+		answer[7] = static_cast <uint8_t> ((this->_rcode != 0) ? 0x00 : 0x01);
 		/**
 		 * Дописываем запись ответа сжатой ссылкой на имя вопроса
 		 *

@@ -714,3 +714,55 @@ TEST_F(DNSUnitFixture, DnsConfigurationFormsAndRefusals) {
 	ASSERT_EQ(dns.resolvers(awh::event::family_t::NONE), 0);
 }
 
+/**
+ * @brief Проверка повторной загрузки локальных хостов
+ *
+ * @details Повторная загрузка файла hosts обязана сначала убирать прежние
+ *          локальные записи кэша и как глобально, так и доменно, а затем
+ *          вносить новые: запись отсутствующего домена из прежней загрузки
+ *          обязана исчезнуть, новая обязана появиться
+ *
+ */
+TEST_F(DNSUnitFixture, DnsHostsReloadReplacesLocalEntries) {
+	// Создаём объект DNS-резолвера
+	awh::unit::dns_t dns;
+	// Домен проверки прежней загрузки hosts
+	const std::string former = "hosts-former.test";
+	// Домен проверки новой загрузки hosts
+	const std::string current = "hosts-current.test";
+	// Убираем остатки обоих доменов из общего кэша прежними прогонами
+	dns.clearCache(former);
+	dns.clearCache(current);
+	// Путь временного файла hosts с суффиксом процесса
+	const std::string hostsPath = (std::string("/tmp/awh-unit-hosts-reload-") + std::to_string(::getpid()));
+	// Содержимое первой загрузки hosts с обоими семействами прежнего домена
+	const std::string firstContent = "203.0.113.91 hosts-former.test\n2001:db8::91 hosts-former.test\n";
+	// Записываем файл hosts первой загрузки
+	ASSERT_TRUE(awh::fs::write(hostsPath, firstContent));
+	// Загружаем hosts первой записи
+	dns.setHostsAddress(hostsPath);
+	// Проверяем адрес IPv4 прежнего домена после первой загрузки
+	ASSERT_EQ(dns.extractAddressFromCache(awh::event::family_t::IPV4, former), "203.0.113.91");
+	// Проверяем адрес IPv6 прежнего домена после первой загрузки
+	ASSERT_EQ(dns.extractAddressFromCache(awh::event::family_t::IPV6, former), "2001:DB8::91");
+	// Содержимое второй загрузки hosts с новым доменом и другим адресом IPv6
+	const std::string secondContent = "203.0.113.92 hosts-current.test\n2001:db8::92 hosts-former.test\n";
+	// Записываем файл hosts второй загрузки
+	ASSERT_TRUE(awh::fs::write(hostsPath, secondContent));
+	// Загружаем hosts второй записи: прежние локальные обязаны сняться
+	dns.setHostsAddress(hostsPath);
+	// Проверяем отсутствие адреса IPv4 прежнего домена после повторной загрузки
+	ASSERT_EQ(dns.extractAddressFromCache(awh::event::family_t::IPV4, former), "");
+	// Проверяем адрес IPv6 прежнего домена после повторной загрузки
+	ASSERT_EQ(dns.extractAddressFromCache(awh::event::family_t::IPV6, former), "2001:DB8::92");
+	// Проверяем адрес IPv4 нового домена после повторной загрузки
+	ASSERT_EQ(dns.extractAddressFromCache(awh::event::family_t::IPV4, current), "203.0.113.92");
+	// Проверяем пустой путь к файлу хостов: обязана быть безопасной операция
+	dns.setHostsAddress("");
+	// Убираем оба домена проверки из общего кэша
+	dns.clearCache(former);
+	dns.clearCache(current);
+	// Удаляем временный файл hosts
+	(void) awh::fs::unlink(hostsPath);
+}
+
