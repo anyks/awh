@@ -739,3 +739,77 @@ TEST_F(Socks5FailureTest, ClientDeadProxyRefused){
 	// Проверяем неудачу установки туннеля к молчащему прокси
 	ASSERT_FALSE(connected);
 }
+
+/**
+ * @brief Тест делегатов управления фасадом сервера SOCKS5 с неизвестным событием
+ *
+ * @details Неизвестный идентификатор события обязан отказывать предсказуемо
+ *          во всех делегатах чтения и установки: интерфейс, порты, адреса,
+ *          цели пира, размеры буферов и режимы использования таймаутов
+ *          обязаны отдавать пустые значения и отказы без аварии и без
+ *          изменения состояния, а установка транспорта цели принимается
+ *          без эффекта до запуска
+ *
+ */
+TEST_F(Socks5FailureTest, ManagementDelegatesUnknownEvent){
+	// Создаём фасад сервера SOCKS5
+	awh::server::socks5_t proxy;
+	// Проверяем пустой интерфейс сервера без инициализации
+	ASSERT_EQ(proxy.getIface(), "");
+	// Проверяем пустой интерфейс неизвестного события
+	ASSERT_EQ(proxy.getIface(424242), "");
+	// Проверяем нулевой порт сервера без инициализации
+	ASSERT_EQ(proxy.getSourcePort(), 0);
+	// Проверяем нулевой порт неизвестного события
+	ASSERT_EQ(proxy.getSourcePort(424242), 0);
+	// Проверяем отказ установки порта сервера без инициализации
+	ASSERT_FALSE(proxy.setSourcePort(1080));
+	// Проверяем отказ установки интерфейса неизвестному событию
+	ASSERT_FALSE(proxy.setIface(424242, "lo"));
+	// Проверяем нулевой порт цели неизвестного события
+	ASSERT_EQ(proxy.getTargetPort(424242), 0);
+	// Проверяем пустой адрес цели неизвестного события
+	ASSERT_EQ(proxy.getTarget(424242), "");
+	// Создаём приёмник объектной формы адреса цели
+	std::unique_ptr <awh::net::addr_t> target;
+	// Проверяем отказ объектной формы адреса цели неизвестного события
+	ASSERT_FALSE(proxy.getTarget(424242, target));
+	// Проверяем пустой адрес неизвестного события
+	ASSERT_EQ(proxy.getAddress(424242, awh::event::address_t::IPV4), "");
+	// Проверяем пустой адрес сервера без инициализации
+	ASSERT_EQ(proxy.getAddress(awh::event::address_t::IPV4), "");
+	// Создаём приёмник объектной формы адреса сервера
+	std::unique_ptr <awh::net::addr_t> address;
+	// Проверяем отказ объектной формы адреса сервера без инициализации
+	ASSERT_FALSE(proxy.getAddress(awh::event::address_t::IPV4, address));
+	// Проверяем отказ объектной формы адреса неизвестного события
+	ASSERT_FALSE(proxy.getAddress(424242, awh::event::address_t::IPV4, address));
+	// Проверяем отказ установки адреса сервера без инициализации
+	ASSERT_FALSE(proxy.setAddress(awh::event::address_t::IPV4, "127.0.0.1"));
+	// Проверяем отказ установки адреса неизвестному событию
+	ASSERT_FALSE(proxy.setAddress(424242, awh::event::address_t::IPV4, "127.0.0.1"));
+	// Проверяем нулевой размер буфера неизвестного события
+	ASSERT_EQ(proxy.getBufferSize(424242, awh::event::action_t::READ), 0U);
+	// Проверяем отказ установки размера буфера неизвестного события
+	ASSERT_FALSE(proxy.setBufferSize(424242, awh::event::action_t::READ, 4096));
+	// Проверяем неопределённый режим использования таймаута чтения сервера
+	ASSERT_EQ(proxy.getUsageReadTimeout(), awh::event::usage_t::NONE);
+	// Проверяем неопределённый режим использования таймаута чтения неизвестного события
+	ASSERT_EQ(proxy.getUsageReadTimeout(424242), awh::event::usage_t::NONE);
+	// Устанавливаем режим использования таймаута чтения неизвестному событию
+	proxy.setUsageReadTimeout(424242, awh::event::usage_t::REUSABLE);
+	// Устанавливаем режим использования таймаута чтения сервера без инициализации
+	proxy.setUsageReadTimeout(awh::event::usage_t::REUSABLE);
+	// Проверяем нулевой таймаут сервера без инициализации
+	ASSERT_EQ(proxy.getTimeout(awh::event::action_t::READ), 0U);
+	// Проверяем нулевой таймаут неизвестного события
+	ASSERT_EQ(proxy.getTimeout(424242, awh::event::action_t::READ), 0U);
+	// Устанавливаем таймаут неизвестному событию
+	proxy.setTimeout(424242, awh::event::action_t::READ, 250);
+	// Устанавливаем транспорт цели до запуска
+	proxy.targetTransport();
+	// Проверяем повторный пустой интерфейс неизвестного события после всех отказов
+	ASSERT_EQ(proxy.getIface(424242), "");
+	// Проверяем повторный отказ паузы неизвестного события
+	ASSERT_FALSE(proxy.pause(424242));
+}
