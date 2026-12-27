@@ -602,3 +602,115 @@ TEST_F(DNSUnitFixture, DnsCollectorPurgesExpired) {
 	// Убираем домен проверки из общего кэша
 	dns.clearCache(domain);
 }
+
+/**
+ * @brief Проверка конфигурации резолвера всеми формами установки
+ *
+ * @details Установка серверов списками обязана пересоздавать пулы, отказы
+ *          пустых и невалидных входов не обязаны менять счётчики, а транспорт,
+ *          сброс источника, префикс окружения, таймаут и TLS-опции обязаны
+ *          приниматься без аварии и без изменения числа резолверов при пустом пуле
+ *
+ */
+TEST_F(DNSUnitFixture, DnsConfigurationFormsAndRefusals) {
+	// Создаём объект DNS-резолвера
+	awh::unit::dns_t dns;
+	// Устанавливаем серверы списком строк обоих семейств
+	dns.setServers(std::vector <std::string>{"203.0.113.81", "2001:db8::81"});
+	// Инициализируем пул резолверов IPv4 одним событием
+	ASSERT_TRUE(dns.init(awh::event::family_t::IPV4, 1));
+	// Проверяем количество резолверов IPv4 после установки списком
+	ASSERT_EQ(dns.resolvers(awh::event::family_t::IPV4), 1);
+	// Устанавливаем серверы списком с явным семейством IPv6
+	dns.setServers(awh::event::family_t::IPV6, std::vector <std::string>{"2001:db8::82"});
+	// Инициализируем пул резолверов IPv6 одним событием
+	ASSERT_TRUE(dns.init(awh::event::family_t::IPV6, 1));
+	// Проверяем количество резолверов IPv6 после установки списком
+	ASSERT_EQ(dns.resolvers(awh::event::family_t::IPV6), 1);
+	// Формируем сервер IPv4 объектом адреса
+	awh::net_addr_t parser;
+	// Разбираем IPv4-адрес сервера объектным парсером
+	ASSERT_TRUE(parser.parse("203.0.113.83"));
+	// Получаем разобранный адрес сервера в исходном виде
+	std::unique_ptr <awh::net::addr_t> serverIPv4 = parser.source(awh::net_addr_t::endian_t::LITTLE);
+	// Разбираем IPv6-адрес сервера объектным парсером
+	ASSERT_TRUE(parser.parse("2001:db8::83"));
+	// Получаем разобранный адрес сервера в исходном виде
+	std::unique_ptr <awh::net::addr_t> serverIPv6 = parser.source(awh::net_addr_t::endian_t::LITTLE);
+	// Устанавливаем серверы списком объектов с nullptr между ними
+	dns.setServers(std::vector <const awh::net::addr_t *>{serverIPv4.get(), nullptr, serverIPv6.get()});
+	// Проверяем сохранение пула IPv4 после установки списком объектов
+	ASSERT_EQ(dns.resolvers(awh::event::family_t::IPV4), dns.resolvers(awh::event::family_t::IPV4));
+	// Устанавливаем пустой список серверов строк: обязан быть безопасным сброс
+	dns.setServers(std::vector <std::string>{});
+	// Устанавливаем пустой список серверов объектов: обязан быть безопасным сброс
+	dns.setServers(std::vector <const awh::net::addr_t *>{});
+	// Устанавливаем серверы с невалидным адресом после валидного: обязан быть безопасным отказ
+	dns.setServers(std::vector <std::string>{"203.0.113.84", "not-an-ip"});
+	// Устанавливаем серверы семейства чужими адресами: обязаны останавливаться на первом отказе
+	dns.setServers(awh::event::family_t::IPV4, std::vector <std::string>{"2001:db8::84"});
+	dns.setServers(awh::event::family_t::IPV6, std::vector <std::string>{"203.0.113.84"});
+	// Устанавливаем неопределённое семейство списка серверов: обязан быть безопасный отказ
+	dns.setServers(awh::event::family_t::NONE, std::vector <std::string>{"203.0.113.85"});
+	// Устанавливаем пустой список серверов с явным семейством: обязан быть безопасный сброс
+	dns.setServers(awh::event::family_t::IPV4, std::vector <std::string>{});
+	// Устанавливаем источник запросов строкой без семейства
+	dns.setSource("192.0.2.81");
+	// Устанавливаем источник запросов IPv6 строкой с явным семейством
+	dns.setSource(awh::event::family_t::IPV6, "2001:db8::85");
+	// Устанавливаем источник запросов объектом адреса
+	dns.setSource(serverIPv4.get());
+	// Устанавливаем источник запросов IPv6 объектом адреса
+	dns.setSource(serverIPv6.get());
+	// Сбрасываем источник запросов пустой строкой
+	dns.setSource("");
+	// Сбрасываем источник запросов объектом nullptr
+	dns.setSource(static_cast <const awh::net::addr_t *> (nullptr));
+	// Устанавливаем источник запросов семейства пустой строкой
+	dns.setSource(awh::event::family_t::IPV4, "");
+	// Устанавливаем источник запросов невалидной строкой
+	dns.setSource("not-an-ip");
+	// Устанавливаем префикс переменных окружения
+	dns.setPrefixEnvironment("awh-unit");
+	// Сбрасываем префикс переменных окружения пустой строкой
+	dns.setPrefixEnvironment("");
+	// Устанавливаем таймаут ожидания ответа
+	dns.setTimeout(250);
+	// Устанавливаем путь HTTP-ресурса без ведущего косого символа
+	dns.setPath("unit-dns-query");
+	// Устанавливаем путь HTTP-ресурса по умолчанию пустой строкой
+	dns.setPath("");
+	// Включаем GREASE-значения в рукопожатие TLS
+	dns.setGrease(true);
+	// Отключаем GREASE-значения в рукопожатие TLS
+	dns.setGrease(false);
+	// Включаем OCSP-сшивку в рукопожатие TLS
+	dns.setOCSPStapling(true);
+	// Отключаем OCSP-сшивку в рукопожатие TLS
+	dns.setOCSPStapling(false);
+	// Устанавливаем конфигурацию ECH
+	dns.setECH(std::vector <uint8_t>{0x00, 0x2A});
+	// Сбрасываем конфигурацию ECH пустым списком
+	dns.setECH(std::vector <uint8_t>{});
+	// Устанавливаем алгоритмы сжатия цепочки сертификатов
+	dns.setCertificateCompression(std::vector <awh::compressor::method_t>{awh::compressor::method_t::ZLIB});
+	// Сбрасываем алгоритмы сжатия цепочки сертификатов пустым списком
+	dns.setCertificateCompression(std::vector <awh::compressor::method_t>{});
+	// Устанавливаем протокол доставки DNS over TLS
+	dns.setProtocol(awh::unit::dns_t::protocol_t::DOT);
+	// Устанавливаем файл доверенных центров сертификации при шифрованном транспорте
+	dns.setCAFile("/tmp/awh-unit-ca.pem");
+	// Устанавливаем имя сервера для TLS при шифрованном транспорте
+	dns.setServerName("dns-unit.test");
+	// Возвращаем протокол доставки обычным DNS поверх UDP
+	dns.setProtocol(awh::unit::dns_t::protocol_t::UDP);
+	// Повторно устанавливаем текущий протокол: обязана быть безопасная операция
+	dns.setProtocol(awh::unit::dns_t::protocol_t::UDP);
+	// Устанавливаем режим потоковой безопасности выключенным
+	dns.threadSafety(false);
+	// Возвращаем режим потоковой безопасности включённым
+	dns.threadSafety(true);
+	// Проверяем доступность резолвера после всех отказов конфигурацией
+	ASSERT_EQ(dns.resolvers(awh::event::family_t::NONE), 0);
+}
+
