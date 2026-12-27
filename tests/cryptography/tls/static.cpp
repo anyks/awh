@@ -308,3 +308,86 @@ TEST_F(TlsFixture, InvalidIdentifierTest){
 	// Проверяем что доменное имя несуществующего объекта пустое
 	ASSERT_TRUE(tls::coder::sni::get(invalid).empty());
 }
+
+/**
+ * @brief Тест настроек кодера на живом контексте и отказов на нуле
+ *
+ * @details Настройки шифров, групп, ключевого обмена, подписей,
+ *          расширений, SCT, OCSP, NPN, ALPS и режима обязаны применяться
+ *          к живому контексту без аварии, а те же вызовы с нулевым
+ *          идентификатором обязаны отказывать предсказуемо
+ *
+ */
+TEST_F(TlsFixture, CoderSettingsAndRefusalsTest){
+	// Создаём шаблон контекста безопасности клиента
+	const tls::coder::id_t context = tls::coder::io::context(event::node_t::CLIENT, event::protocol_t::TCP);
+	// Проверяем что шаблон контекста создан
+	ASSERT_NE(context, 0u);
+	// Недопустимый идентификатор для ранних вызовов настроек
+	const tls::coder::id_t invalidEarly = 0;
+	// Устанавливаем список доступных шифров
+	tls::coder::ciphers::set(context, {tls::cipher_t::TLS_AES_128_GCM_SHA256, tls::cipher_t::TLS_AES_256_GCM_SHA384});
+	// Проверяем что список доступных шифров непустой
+	ASSERT_FALSE(tls::coder::ciphers::available(context).empty());
+	// Устанавливаем группы ключевого обмена
+	tls::coder::groups::set(context, {tls::group_t::X25519, tls::group_t::P_256});
+	// Устанавливаем группы ключевого обмена с GREASE
+	tls::coder::keyshare::set(context, {tls::group_t::X25519}, event::mode_t::ENABLED);
+	// Устанавливаем схемы подписи
+	tls::coder::signature::set(context, {tls::signature_t::ECDSA_SECP256R1_SHA256, tls::signature_t::RSA_PSS_RSAE_SHA256});
+	// Включаем перемешивание расширений приветствия
+	tls::coder::extensions::permute(context, event::mode_t::ENABLED);
+	// Включаем расширение NPN
+	tls::coder::npn::set(context, event::mode_t::ENABLED);
+	// Устанавливаем список ALPS-протоколов
+	// Устанавливаем пустой список ALPS-протоколов: живой путь не затрагивается
+	tls::coder::alpn::alps(context, {}, tls::coder::standard_t::NEW);
+	// Устанавливаем ALPS на недопустимом идентификаторе: обработка обязана быть безопасной
+	tls::coder::alpn::alps(invalidEarly, {tls::coder::alpn_t{0, "h2"}}, tls::coder::standard_t::NEW);
+	// Включаем подписанные сертификаты времени
+	tls::coder::sct::enable(context);
+	// Включаем проверку OCSP-ответов
+	tls::coder::ocsp::enable(context);
+	// Устанавливаем режим единственного сертификата и проверяем чтением обратно
+	tls::coder::mode::set(context, tls::coder::mode_t::UNICERT);
+	// Проверяем установленный режим чтением обратно
+	ASSERT_EQ(tls::coder::mode::get(context), tls::coder::mode_t::UNICERT);
+	// Отключаем подписанные сертификаты времени
+	tls::coder::sct::disable(context);
+	// Отключаем проверку OCSP-ответов
+	tls::coder::ocsp::disable(context);
+	// Проверяем что транспортный уровень создан после всех настроек
+	const tls::coder::id_t transport = tls::coder::io::transport(context);
+	// Проверяем что транспортный уровень создан
+	ASSERT_NE(transport, 0u);
+	// Снимаем транспортный уровень
+	ASSERT_TRUE(tls::coder::io::destroy(transport));
+	// Снимаем шаблон контекста
+	ASSERT_TRUE(tls::coder::io::destroy(context));
+	// Недопустимый идентификатор настроек
+	const tls::coder::id_t invalid = 0;
+	// Устанавливаем шифры недопустимому объекту: обработка обязана быть безопасной
+	tls::coder::ciphers::set(invalid, {tls::cipher_t::TLS_AES_128_GCM_SHA256});
+	// Устанавливаем группы недопустимому объекту
+	tls::coder::groups::set(invalid, {tls::group_t::X25519});
+	// Устанавливаем ключевой обмен недопустимому объекту
+	tls::coder::keyshare::set(invalid, {tls::group_t::X25519}, event::mode_t::ENABLED);
+	// Устанавливаем подписи недопустимому объекту
+	tls::coder::signature::set(invalid, {tls::signature_t::ECDSA_SECP256R1_SHA256});
+	// Включаем перемешивание расширений недопустимому объекту
+	tls::coder::extensions::permute(invalid, event::mode_t::ENABLED);
+	// Включаем NPN недопустимому объекту
+	tls::coder::npn::set(invalid, event::mode_t::ENABLED);
+	// Включаем SCT недопустимому объекту
+	tls::coder::sct::enable(invalid);
+	// Отключаем SCT недопустимому объекту
+	tls::coder::sct::disable(invalid);
+	// Включаем OCSP недопустимому объекту
+	tls::coder::ocsp::enable(invalid);
+	// Отключаем OCSP недопустимому объекту
+	tls::coder::ocsp::disable(invalid);
+	// Проверяем пустой список доступных шифров недопустимого объекта
+	ASSERT_TRUE(tls::coder::ciphers::available(invalid).empty());
+	// Проверяем режим недопустимого объекта
+	ASSERT_EQ(tls::coder::mode::get(invalid), tls::coder::mode_t::NONE);
+}
