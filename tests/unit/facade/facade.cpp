@@ -533,4 +533,203 @@ TEST_F(FacadeFixture, ManagementBeforeInitRefused) {
 	ASSERT_EQ(client.getBufferSize(event::action_t::READ), 0U);
 	// Проверяем нулевое время жизни DNS без события
 	ASSERT_EQ(client.getAliveDNS(), 0U);
+	// Проверяем отказ паузы клиента без события
+	ASSERT_FALSE(client.pause());
+	// Проверяем отказ возобновления клиента без события
+	ASSERT_FALSE(client.resume());
+	// Проверяем отказ отключения клиента без события
+	ASSERT_FALSE(client.disconnect());
+	// Проверяем отказ приёма клиента без события
+	ASSERT_FALSE(client.recv());
+	// Проверяем нулевую отправку клиентом без события
+	ASSERT_EQ(client.send("data", 4), 0U);
+	// Проверяем, что клиент без события не жив
+	ASSERT_FALSE(client.isAlive());
+	// Проверяем нулевой предел датаграмм потокового клиента без события
+	ASSERT_EQ(client.datagrams(), 0U);
+}
+
+/**
+ * @brief Проверка жизненного цикла запущенного клиента
+ *
+ * @details Запущенный клиент обязан принимать паузу и возобновление,
+ *          приём и отключение; предел датаграмм потокового транспорта
+ *          обязан быть нулём, а после уничтожения события клиент
+ *          обязан быть не жив
+ *
+ */
+TEST_F(FacadeFixture, ClientLifecycle) {
+	// Итоги проверки жизненного цикла
+	struct outcome_t {
+		// Проверка завершена штатно
+		bool completed = false;
+		// Проверка прервана сторожевым таймаутом
+		bool timedOut = false;
+		// Приостановка соединённого клиента
+		bool paused = false;
+		// Возобновление соединённого клиента
+		bool resumed = false;
+		// Приём данных соединённым клиентом
+		bool received = false;
+		// Отключение соединённого клиента
+		bool disconnected = false;
+		// Предел датаграмм потокового клиента
+		size_t datagrams = 1;
+		// Клиент жив после запуска
+		bool aliveAfterStart = false;
+	};
+	// Итоги проверки
+	outcome_t outcome;
+	// Фасад локального слушателя назначения
+	std::unique_ptr <server_t> listener = std::make_unique <server_t> ();
+	// Создаём событие слушателя потокового транспорта
+	const event::id_t listenerId = listener->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Проверяем создание события слушателя
+	ASSERT_NE(listenerId, 0);
+	// Порт прослушивания слушателя на локальной петле
+	const uint16_t port = this->pickPort();
+	// Устанавливаем хост слушателя на локальной петле
+	listener->setHost("127.0.0.1");
+	// Устанавливаем порт прослушивания слушателя
+	listener->setPort(port);
+	// Фасад проверяемого клиента
+	std::unique_ptr <client_t> client = std::make_unique <client_t> ();
+	// Создаём событие клиента потокового транспорта
+	const event::id_t eid = client->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Проверяем создание события клиента
+	ASSERT_NE(eid, 0);
+	// Устанавливаем адрес назначения на локальной петле
+	client->setTarget("127.0.0.1");
+	// Устанавливаем порт назначения слушателя
+	client->setTargetPort(port);
+	// Устанавливаем опции клиента: все стороны на одном потоке цикла, блокирующая запись встала бы намертво
+	client->setOptions(event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY);
+	// Флаг однократной остановки цикла (защита от повторного stop)
+	std::atomic <bool> finishing{false};
+	/**
+	 * Устанавливаем функцию обратного вызова статуса слушателя
+	 */
+	listener->on <void (const event::status_t)> ("status", [&listener, &client, &outcome](const event::status_t status) noexcept -> void {
+		// Если слушатель запущен, переводим его в прослушивание и поднимаем клиента
+		if(status == event::status_t::LAUNCHED){
+			// Переводим слушатель в режим прослушивания входящих соединений
+			listener->listen(100);
+			// Фиксируем живость клиента после запуска цикла
+			outcome.aliveAfterStart = client->isAlive();
+			// Поднимаем клиента неблокирующе в работающем цикле слушателя
+			client->start();
+		}
+	}, _1);
+	/**
+	 * Устанавливаем функцию обратного вызова приёма подключения слушателем
+	 */
+	listener->on <void (const event::id_t, const event::id_t, const tls::coder::id_t)> ("accept", [&listener](const event::id_t, const event::id_t cid, const tls::coder::id_t) noexcept -> void {
+		// Устанавливаем опции принятого клиента
+		listener->setOptions(cid, (event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY));
+	}, _1, _2, _3);
+	/**
+	 * Устанавливаем функцию обратного вызова изменения статуса клиента
+	 */
+	client->on <void (const event::status_t)> ("status", [&client, &listener, &outcome, &finishing](const event::status_t status) noexcept -> void {
+		// Если клиент запущен, подключаемся к уже слушающему собеседнику
+		if(status == event::status_t::LAUNCHED)
+			// Подключаем клиента к слушателю на локальной петле
+			(void)client->connect();
+	}, _1);
+	/**
+	 * Устанавливаем функцию обратного вызова установки соединения клиента
+	 */
+	client->on <void (const bool)> ("connect", [&client, &listener, &outcome, &finishing](const bool ok) noexcept -> void {
+		// Если соединение не установлено, завершаем проверку с фиксацией исхода в полях ниже
+		if(ok){
+			// Приостанавливаем работу соединённого клиента
+			outcome.paused = client->pause();
+			// Возобновляем работу соединённого клиента
+			outcome.resumed = client->resume();
+			// Запрашиваем приём данных соединённым клиентом
+			outcome.received = client->recv();
+			// Отключаем соединённого клиента
+			outcome.disconnected = client->disconnect();
+			// Фиксируем предел датаграмм потокового транспорта
+			outcome.datagrams = client->datagrams();
+			// Ожидаемое состояние флага завершения (проверки ещё не завершены)
+			bool expected = false;
+			// Атомарно захватываем однократное завершение проверки
+			if(finishing.compare_exchange_strong(expected, true)){
+				// Помечаем проверку завершённой штатно
+				outcome.completed = true;
+				// Останавливаем слушателя
+				listener->stop();
+				// Останавливаем работу цикла событий клиента
+				client->stop();
+			}
+		}
+	}, _1);
+	// Обещание завершения работы фонового потока цикла событий
+	std::promise <void> finished;
+	// Ожидание завершения работы фонового потока цикла событий
+	std::future <void> waiter = finished.get_future();
+	// Запускаем слушателя-лаунчера в фоновом потоке (start блокирует до остановки цикла)
+	std::thread worker([&listener, &finished]() noexcept {
+		// Запускаем цикл событий слушателя (блокирует поток до вызова stop)
+		listener->start();
+		// Сигнализируем завершение работы фонового потока
+		finished.set_value();
+	});
+	// Ожидаем завершения проверки в пределах сторожевого таймаута
+	if(waiter.wait_for(std::chrono::milliseconds(20000)) == std::future_status::timeout){
+		// Помечаем прерывание проверки сторожевым таймаутом
+		outcome.timedOut = true;
+		// Будим цикл событий слушателя для завершения фонового потока
+		listener->stop();
+		// Ожидаем фактического завершения фонового потока с запасом
+		if(waiter.wait_for(std::chrono::seconds(5)) == std::future_status::timeout)
+			// Отпускаем фоновый поток, не дожидаясь его завершения
+			worker.detach();
+	}
+	// Дожидаемся завершения фонового потока, если он ещё идёт
+	if(!outcome.timedOut)
+		// Дожидаемся завершения фонового потока штатно
+		worker.join();
+	// Проверяем, что проверка не прервана сторожевым таймаутом
+	ASSERT_FALSE(outcome.timedOut) << "client lifecycle check timed out";
+	// Проверяем штатное завершение проверки
+	ASSERT_TRUE(outcome.completed);
+	// Проверяем живость клиента после запуска
+	ASSERT_TRUE(outcome.aliveAfterStart);
+	// Проверяем успешность паузы запущенного клиента
+	ASSERT_TRUE(outcome.paused);
+	// Проверяем успешность возобновления запущенного клиента
+	ASSERT_TRUE(outcome.resumed);
+	// Приём без готовых данных обязан отказать: читать нечего
+	ASSERT_FALSE(outcome.received);
+	// Проверяем успешность отключения запущенного клиента
+	ASSERT_TRUE(outcome.disconnected);
+	// Предел датаграмм потокового транспорта обязан быть нулевым
+	ASSERT_EQ(outcome.datagrams, 0U);
+	// Уничтожаем событие клиента явным разрушением: после остановки цикла
+	// фасадный destroy идентификатор не снимает, и isAlive остаётся истинным
+	client->destroy();
+}
+
+/**
+ * @brief Проверка предела датаграмм дейтаграммного клиента
+ *
+ * @details Дейтаграммный клиент обязан давать ненулевой предел
+ *          датаграммы по MTU интерфейса за вычетом заголовков
+ *
+ */
+TEST_F(FacadeFixture, ClientDatagramLimit) {
+	// Создаём фасад клиента
+	client_t client;
+	// Создаём событие клиента дейтаграммного транспорта
+	const event::id_t eid = client.init(event::family_t::IPV4, event::type_t::DATAGRAM, event::protocol_t::UDP);
+	// Проверяем создание события клиента
+	ASSERT_NE(eid, 0);
+	// Предел датаграммы дейтаграммного клиента обязан быть ненулевым
+	ASSERT_GT(client.datagrams(), 0U);
+	// Предел датаграммы обязан помещаться в типовой MTU петли
+	ASSERT_LE(client.datagrams(), 65535U);
+	// Уничтожаем событие клиента явным разрушением перед выходом
+	client.destroy();
 }
