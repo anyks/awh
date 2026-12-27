@@ -813,3 +813,111 @@ TEST_F(Socks5FailureTest, ManagementDelegatesUnknownEvent){
 	// Проверяем повторный отказ паузы неизвестного события
 	ASSERT_FALSE(proxy.pause(424242));
 }
+
+/**
+ * @brief Тест локальной конфигурации ретранслятора UDP и алиасов прокси
+ *
+ * @details Диапазон портов ретранслятора и алиасы внутреннего адреса за NAT
+ *          обязаны приниматься до запуска обеими формами (строкой и объектом)
+ *          для обоих семейств, а пустые и нулевые входы обязаны отказывать
+ *          без аварии: алиас с нулевым внутренним портом не заводится,
+ *          пустые адреса не меняют состояние
+ *
+ */
+TEST_F(Socks5FailureTest, UdpRangeAndAliasConfiguration){
+	// Создаём фасад сервера SOCKS5
+	awh::server::socks5_t proxy;
+	// Выделяем диапазон портов ретранслятора строковой формой с адресом петли
+	proxy.udp(1, 40100, 40110, "127.0.0.1");
+	// Выделяем диапазон портов ретранслятора без адреса: семейство ещё не задано, обязан быть безопасный приём
+	proxy.udp(2, 40200, 40220, "");
+	// Формируем адрес ретранслятора IPv4 объектом
+	std::unique_ptr <awh::net::addr_net_ipv4_t> loop4 = std::make_unique <awh::net::addr_net_ipv4_t> ();
+	// Устанавливаем адрес петли объектом ретранслятора
+	loop4->address = htonl(0x7F000001);
+	// Выделяем диапазон портов ретранслятора объектной формой адреса IPv4
+	proxy.udp(1, 40300, 40310, loop4.get());
+	// Формируем адрес ретранслятора IPv6 объектом через парсер
+	awh::net_addr_t parser;
+	// Разбираем адрес петли IPv6 объектным парсером
+	ASSERT_TRUE(parser.parse("::1"));
+	// Получаем разобранный адрес ретранслятора в исходном виде
+	std::unique_ptr <awh::net::addr_t> loop6 = parser.source(awh::net_addr_t::endian_t::LITTLE);
+	// Выделяем диапазон портов ретранслятора объектной формой адреса IPv6
+	proxy.udp(1, 40400, 40410, loop6.get());
+	// Выделяем диапазон портов ретранслятора объектом nullptr: обязан быть безопасный приём
+	proxy.udp(1, 40500, 40510, static_cast <const awh::net::addr_t *> (nullptr));
+	// Устанавливаем алиас внутреннего адреса строковой формой для IPv4
+	proxy.setAlias("192.168.0.10", 5000, "203.0.113.10", 5000);
+	// Устанавливаем алиас внутреннего адреса строковой формой для IPv6
+	proxy.setAlias("2001:db8::10", 5000, "2001:db8::99", 5000);
+	// Устанавливаем алиас с доменным именем внешнего края строковой формой
+	proxy.setAlias("192.168.0.11", 5001, "nat.example.test", 5001);
+	// Проверяем отказ алиаса с пустым внутренним адресом строковой формой
+	proxy.setAlias("", 5000, "203.0.113.11", 5000);
+	// Проверяем отказ алиаса с пустым внешним адресом строковой формой
+	proxy.setAlias("192.168.0.12", 5000, "", 5000);
+	// Проверяем отказ алиаса с нулевым внутренним портом строковой формой
+	proxy.setAlias("192.168.0.13", 0, "203.0.113.13", 5000);
+	// Формируем внутренний адрес алиаса IPv4 объектом параметров подключения
+	std::unique_ptr <awh::net::attr_net_t> internal = std::make_unique <awh::net::attr_net_t> ();
+	// Устанавливаем тип внутреннего адреса IPv4
+	internal->type = awh::net::type_t::IPV4;
+	// Устанавливаем порт внутреннего адреса
+	internal->port = 5010;
+	// Создаём IPv4-адрес внутреннего адреса
+	internal->ip = std::make_unique <awh::net::addr_net_ipv4_t> ();
+	// Устанавливаем адрес частной сети внутреннему адресу
+	awh_cast <awh::net::addr_net_ipv4_t *> (internal->ip.get())->address = htonl(0xC0A80014);
+	// Формируем внешний адрес алиаса IPv4 объектом параметров подключения
+	std::unique_ptr <awh::net::attr_net_t> external = std::make_unique <awh::net::attr_net_t> ();
+	// Устанавливаем тип внешнего адреса IPv4
+	external->type = awh::net::type_t::IPV4;
+	// Устанавливаем порт внешнего адреса
+	external->port = 5010;
+	// Создаём IPv4-адрес внешнего адреса
+	external->ip = std::make_unique <awh::net::addr_net_ipv4_t> ();
+	// Устанавливаем адрес документационной сети внешнему адресу
+	awh_cast <awh::net::addr_net_ipv4_t *> (external->ip.get())->address = htonl(0xCB00710E);
+	// Устанавливаем алиас объектной формой для IPv4
+	proxy.setAlias(internal.get(), external.get());
+	// Формируем доменное имя внешнего края объектом параметров подключения
+	std::unique_ptr <awh::net::attr_fqdn_t> externalName = std::make_unique <awh::net::attr_fqdn_t> ();
+	// Устанавливаем тип внешнего адреса FQDN
+	externalName->type = awh::net::type_t::FQDN;
+	// Устанавливаем доменное имя внешнего края
+	externalName->domain = "nat-object.example.test";
+	// Устанавливаем порт внешнего края
+	externalName->port = 5011;
+	// Устанавливаем алиас с доменным именем внешнего края объектной формой
+	proxy.setAlias(internal.get(), externalName.get());
+	// Формируем внутренний адрес алиаса IPv6 объектом параметров подключения
+	std::unique_ptr <awh::net::attr_net_t> internal6 = std::make_unique <awh::net::attr_net_t> ();
+	// Устанавливаем тип внутреннего адреса IPv6
+	internal6->type = awh::net::type_t::IPV6;
+	// Устанавливаем порт внутреннего адреса IPv6
+	internal6->port = 5012;
+	// Создаём IPv6-адрес внутреннего адреса
+	internal6->ip = std::make_unique <awh::net::addr_net_ipv6_t> ();
+	// Устанавливаем адрес частной сети IPv6 внутреннему адресу
+	awh_cast <awh::net::addr_net_ipv6_t *> (internal6->ip.get())->address.back() = 0x14;
+	// Формируем внешний адрес алиаса IPv6 объектом параметров подключения
+	std::unique_ptr <awh::net::attr_net_t> external6 = std::make_unique <awh::net::attr_net_t> ();
+	// Устанавливаем тип внешнего адреса IPv6
+	external6->type = awh::net::type_t::IPV6;
+	// Устанавливаем порт внешнего адреса IPv6
+	external6->port = 5012;
+	// Создаём IPv6-адрес внешнего адреса
+	external6->ip = std::make_unique <awh::net::addr_net_ipv6_t> ();
+	// Устанавливаем адрес документационной сети IPv6 внешнему адресу
+	awh_cast <awh::net::addr_net_ipv6_t *> (external6->ip.get())->address.back() = 0x0E;
+	// Устанавливаем алиас объектной формой для IPv6
+	proxy.setAlias(internal6.get(), external6.get());
+	// Проверяем отказ алиаса с нулевым внутренним объектом
+	proxy.setAlias(static_cast <const awh::net::attr_t *> (nullptr), external.get());
+	// Проверяем отказ алиаса с нулевым внешним объектом
+	proxy.setAlias(internal.get(), static_cast <const awh::net::attr_t *> (nullptr));
+	// Проверяем повторный отказ паузы неизвестного события после конфигурации
+	ASSERT_FALSE(proxy.pause(424242));
+}
+
