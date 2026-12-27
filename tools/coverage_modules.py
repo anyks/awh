@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""Агрегат покрытия gcovr по модулям src/ и include/ из coverage-full.json."""
+"""Агрегат покрытия gcovr по модулям src/ и include/ из coverage-full.json.
+
+Режим --fail-under N: код выхода 1, если любой модуль src/* (кроме
+исключённых префиксов --exclude-prefix) ниже N процентов по строкам.
+Режим --baseline FILE: код выхода 1, если модуль src/* ниже своего
+процента из baseline-файла (ratchet: покрытие не должно падать).
+"""
 import json
 import sys
 from collections import defaultdict
@@ -21,8 +27,27 @@ def module_of(path):
 
 
 def main():
-    src = sys.argv[1] if len(sys.argv) > 1 else "coverage-full.json"
-    out_json = sys.argv[2] if len(sys.argv) > 2 else None
+    args = sys.argv[1:]
+    fail_under = None
+    baseline = None
+    excludes = []
+    positional = []
+    i = 0
+    while i < len(args):
+        if args[i] == "--fail-under" and i + 1 < len(args):
+            fail_under = float(args[i + 1])
+            i += 2
+        elif args[i] == "--baseline" and i + 1 < len(args):
+            baseline = args[i + 1]
+            i += 2
+        elif args[i] == "--exclude-prefix" and i + 1 < len(args):
+            excludes.append(args[i + 1])
+            i += 2
+        else:
+            positional.append(args[i])
+            i += 1
+    src = positional[0] if positional else "coverage-full.json"
+    out_json = positional[1] if len(positional) > 1 else None
     with open(src, encoding="utf-8") as fh:
         data = json.load(fh)
 
@@ -63,6 +88,40 @@ def main():
     if out_json:
         with open(out_json, "w", encoding="utf-8") as fh:
             json.dump(result, fh, ensure_ascii=False, indent=1, sort_keys=True)
+
+    if fail_under is not None:
+        failed = []
+        for mod in sorted(result):
+            if not mod.startswith("src/"):
+                continue
+            if any(mod.startswith(prefix) for prefix in excludes):
+                continue
+            if result[mod]["pct"] < fail_under:
+                failed.append((mod, result[mod]["pct"]))
+        if failed:
+            print(f"FAIL: модули ниже {fail_under}%:", file=sys.stderr)
+            for mod, pct in failed:
+                print(f"  {mod}: {pct:.2f}%", file=sys.stderr)
+            sys.exit(1)
+        print(f"OK: все модули src/* не ниже {fail_under}%")
+
+    if baseline is not None:
+        with open(baseline, encoding="utf-8") as fh:
+            floor = json.load(fh)
+        failed = []
+        for mod in sorted(floor):
+            if mod not in result:
+                print(f"baseline module missing in report: {mod}", file=sys.stderr)
+                failed.append((mod, 0.0))
+                continue
+            if result[mod]["pct"] < float(floor[mod]):
+                failed.append((mod, result[mod]["pct"]))
+        if failed:
+            print("FAIL: модули ниже baseline:", file=sys.stderr)
+            for mod, pct in failed:
+                print(f"  {mod}: {pct:.2f}% (baseline {floor[mod]})", file=sys.stderr)
+            sys.exit(1)
+        print("OK: все модули src/* не ниже baseline")
 
 
 if __name__ == "__main__":

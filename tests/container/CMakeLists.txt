@@ -68,6 +68,8 @@ if (${GTest_FOUND})
         option(CMAKE_BUILD_${UNIT_TEST_NAME}_QUEUE_TEST "Build unit QUEUE test for ${UNIT_TEST_NAME}" ON)
         # Указываем что нужно собрать тесты для модуля работы с буферами
         option(CMAKE_BUILD_${UNIT_TEST_NAME}_BUFFER_TEST "Build unit BUFFER test for ${UNIT_TEST_NAME}" ON)
+        # Указываем что нужно собрать тесты для модуля работы с бинарными контейнерами
+        option(CMAKE_BUILD_${UNIT_TEST_NAME}_BINBOX_TEST "Build unit BINBOX test for ${UNIT_TEST_NAME}" ON)
 
         # Если нужно собрать тесты для модуля работы с очередями
         if (${CMAKE_BUILD_${UNIT_TEST_NAME}_QUEUE_TEST})
@@ -100,6 +102,21 @@ if (${GTest_FOUND})
             # Выводим сообщение о сборке тестов для модуля работы с буферами
             message(STATUS "Build tests BUFFER module: No\n")
         endif (${CMAKE_BUILD_${UNIT_TEST_NAME}_BUFFER_TEST})
+
+        # Если нужно собрать тесты для модуля работы с бинарными контейнерами
+        if (${CMAKE_BUILD_${UNIT_TEST_NAME}_BINBOX_TEST})
+            # Выводим сообщение о сборке тестов для модуля работы с бинарными контейнерами
+            message(STATUS "Build tests BINBOX module: Yes\n")
+            # Дополняем список источников тестами для модуля работы с бинарными контейнерами
+            list(APPEND ${PROJECT_NAME}_UNITTEST_SOURCES
+                binbox/binbox.cpp
+                binbox/static.cpp
+            )
+        # Если не нужно собрать тесты для модуля работы с бинарными контейнерами
+        else()
+            # Выводим сообщение о сборке тестов для модуля работы с бинарными контейнерами
+            message(STATUS "Build tests BINBOX module: No\n")
+        endif (${CMAKE_BUILD_${UNIT_TEST_NAME}_BINBOX_TEST})
 
         ##
          # Библиотеки GTest для линковки

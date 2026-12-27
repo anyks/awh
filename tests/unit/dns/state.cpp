@@ -1,0 +1,259 @@
+/**
+ * @file state.cpp
+ * @date 2026-12-27
+ *
+ * @license{LicenseRef-AWH-1.0}
+ *
+ * @author Yuriy Lobarev
+ *
+ * @telegram{forman}
+ * @phone{+7 (910) 983-95-90}
+ *
+ * @email forman@anyks.com
+ * @site https://anyks.com
+ *
+ * @brief Проверка локального состояния DNS-резолвера —
+ *        кэш адресов, чёрный список, кодирование и декодирование
+ *        интернациональных доменных имён
+ *
+ * @details Кэш и чёрный список резолвера глобальны на процесс, поэтому
+ *          каждая проверка ведёт своё доменное имя и свои адреса и по
+ *          завершении себя из общего состояния убирает: соседние проверки
+ *          того же набора гоняют обмен через подставной сервер и обязаны
+ *          не найти в кэше чужих ответов
+ *
+ * @copyright Copyright © 2026
+ *
+ */
+
+/**
+ * Подключаем заголовочные файлы проекта
+ */
+#include "dns.hpp"
+
+/**
+ * Стандартные заголовочные файлы
+ */
+#include <memory>
+#include <string>
+
+/**
+ * @brief Срок жизни адресной записи кэша в проверках в секундах
+ *
+ */
+static constexpr uint32_t TEST_TTL = 3600;
+
+/**
+ * @brief Проверка добавления адреса в кэш и его извлечения по домену
+ *
+ * @details Запись IPv4 обязана читаться строкой и объектом адреса, запись
+ *          IPv6 - только семейством IPv6, а домен с истёкшим сроком и с
+ *          нулевым сроком обязан отсутствовать в кэше
+ *
+ */
+TEST_F(DNSUnitFixture, DnsCachePushExtract) {
+	// Создаём объект DNS-резолвера
+	awh::unit::dns_t dns;
+	// Доменное имя проверки
+	const std::string domain = "cache-push.test";
+	// Убираем остатки домена проверки из общего кэша прежними прогонами
+	dns.clearCache(domain);
+	// Добавляем запись IPv4 в кэш по доменному имени
+	dns.pushAddressToCache(domain, "203.0.113.7", TEST_TTL);
+	// Извлекаем адрес IPv4 кэша строкой
+	ASSERT_EQ(dns.extractAddressFromCache(awh::event::family_t::IPV4, domain), "203.0.113.7");
+	// Проверяем отсутствие адреса IPv6 для того же домена
+	ASSERT_EQ(dns.extractAddressFromCache(awh::event::family_t::IPV6, domain), "");
+	// Извлекаем адрес IPv4 кэша объектом адреса
+	std::unique_ptr <awh::net::addr_t> value = nullptr;
+	// Проверяем успешность извлечения объектом адреса
+	ASSERT_TRUE(dns.extractAddressFromCache(awh::event::family_t::IPV4, domain, value));
+	// Проверяем ненулевой объект извлечённого адреса
+	ASSERT_NE(value.get(), nullptr);
+	// Проверяем размер извлечённого адреса IPv4
+	ASSERT_EQ(value->size, 4);
+	// Проверяем числовое значение извлечённого адреса IPv4
+	ASSERT_EQ(awh_cast <awh::net::addr_net_ipv4_t *> (value.get())->address, htonl(0xcb007107));
+	// Добавляем запись IPv6 в кэш тем же доменом второй формой
+	dns.pushAddressToCache(awh::event::family_t::IPV6, domain, "2001:db8::7", TEST_TTL);
+	// Извлекаем адрес IPv6 кэша строкой
+	ASSERT_EQ(dns.extractAddressFromCache(awh::event::family_t::IPV6, domain), "2001:DB8::7");
+	// Проверяем, что запись IPv4 пережила добавление IPv6
+	ASSERT_EQ(dns.extractAddressFromCache(awh::event::family_t::IPV4, domain), "203.0.113.7");
+	// Добавляем адрес объектом
+	std::unique_ptr <awh::net::addr_net_ipv4_t> addr = std::make_unique <awh::net::addr_net_ipv4_t> ();
+	// Устанавливаем адрес объектом записи кэша
+	addr->address = htonl(0xc0000208);
+	// Доменное имя второй записи кэша
+	const std::string other = "cache-object.test";
+	// Убираем остатки второго домена из общего кэша
+	dns.clearCache(other);
+	// Добавляем адрес объектом в кэш
+	dns.pushAddressToCache(other, addr.get(), TEST_TTL);
+	// Извлекаем адрес второй записи строкой
+	ASSERT_EQ(dns.extractAddressFromCache(awh::event::family_t::IPV4, other), "192.0.2.8");
+	// Проверяем отказ добавления с нулевым сроком жизни
+	dns.pushAddressToCache("cache-zero-ttl.test", "203.0.113.9", 0);
+	// Проверяем отсутствие записи с нулевым сроком жизни в кэше
+	ASSERT_EQ(dns.extractAddressFromCache(awh::event::family_t::IPV4, "cache-zero-ttl.test"), "");
+	// Проверяем отсутствие неизвестного домена в кэше
+	ASSERT_EQ(dns.extractAddressFromCache(awh::event::family_t::IPV4, "cache-absent.test"), "");
+	// Проверяем пустой домен чтения из кэша
+	ASSERT_EQ(dns.extractAddressFromCache(awh::event::family_t::IPV4, ""), "");
+	// Убираем домены проверки из общего кэша
+	dns.clearCache(domain);
+	dns.clearCache(other);
+	// Проверяем очистку кэша по доменному имени
+	ASSERT_EQ(dns.extractAddressFromCache(awh::event::family_t::IPV4, domain), "");
+	ASSERT_EQ(dns.extractAddressFromCache(awh::event::family_t::IPV6, domain), "");
+	ASSERT_EQ(dns.extractAddressFromCache(awh::event::family_t::IPV4, other), "");
+}
+
+/**
+ * @brief Проверка очистки кэша по семейству и целиком
+ *
+ * @details Очистка семейством обязана убрать только адреса этого семейства,
+ *          а очистка по паре семейство и домен - только указанную запись
+ *
+ */
+TEST_F(DNSUnitFixture, DnsCacheClearByFamily) {
+	// Создаём объект DNS-резолвера
+	awh::unit::dns_t dns;
+	// Доменное имя проверки
+	const std::string domain = "cache-family.test";
+	// Убираем остатки домена проверки из общего кэша прежними прогонами
+	dns.clearCache(domain);
+	// Добавляем запись IPv4 в кэш
+	dns.pushAddressToCache(domain, "203.0.113.11", TEST_TTL);
+	// Добавляем запись IPv6 в кэш
+	dns.pushAddressToCache(awh::event::family_t::IPV6, domain, "2001:db8::11", TEST_TTL);
+	// Очищаем кэш по паре семейство и домен для IPv4
+	dns.clearCache(awh::event::family_t::IPV4, domain);
+	// Проверяем отсутствие записи IPv4 после очистки по семейству
+	ASSERT_EQ(dns.extractAddressFromCache(awh::event::family_t::IPV4, domain), "");
+	// Проверяем сохранение записи IPv6 после очистки IPv4
+	ASSERT_EQ(dns.extractAddressFromCache(awh::event::family_t::IPV6, domain), "2001:DB8::11");
+	// Добавляем запись IPv4 в кэш повторно
+	dns.pushAddressToCache(domain, "203.0.113.12", TEST_TTL);
+	// Очищаем кэш целиком по семейству IPv6
+	dns.clearCache(awh::event::family_t::IPV6);
+	// Проверяем отсутствие записи IPv6 после очистки семейства
+	ASSERT_EQ(dns.extractAddressFromCache(awh::event::family_t::IPV6, domain), "");
+	// Проверяем сохранение записи IPv4 после очистки IPv6
+	ASSERT_EQ(dns.extractAddressFromCache(awh::event::family_t::IPV4, domain), "203.0.113.12");
+	// Очищаем кэш целиком
+	dns.clearCache();
+	// Проверяем пустоту кэша после полной очистки
+	ASSERT_EQ(dns.extractAddressFromCache(awh::event::family_t::IPV4, domain), "");
+}
+
+/**
+ * @brief Проверка чёрного списка адресов
+ *
+ * @details Добавление всеми тремя формами обязано читаться всеми тремя
+ *          формами проверки, удаление - убирать адрес, а очистка по
+ *          семейству - только адреса этого семейства
+ *
+ */
+TEST_F(DNSUnitFixture, DnsBlacklistLifecycle) {
+	// Создаём объект DNS-резолвера
+	awh::unit::dns_t dns;
+	// Очищаем чёрный список целиком перед проверкой
+	dns.clearBlacklist();
+	// Проверяем отсутствие адреса в чёрном списке до добавления
+	ASSERT_FALSE(dns.checkAddressInBlacklist("198.51.100.23"));
+	// Добавляем адрес IPv4 строкой в чёрный список
+	dns.pushAddressToBlacklist("198.51.100.23");
+	// Проверяем наличие адреса строковой формой проверки
+	ASSERT_TRUE(dns.checkAddressInBlacklist("198.51.100.23"));
+	// Проверяем наличие адреса формой с явным семейством
+	ASSERT_TRUE(dns.checkAddressInBlacklist(awh::event::family_t::IPV4, "198.51.100.23"));
+	// Проверяем отсутствие адреса формой чужого семейства
+	ASSERT_FALSE(dns.checkAddressInBlacklist(awh::event::family_t::IPV6, "198.51.100.23"));
+	// Формируем адрес объектом
+	std::unique_ptr <awh::net::addr_net_ipv4_t> addr = std::make_unique <awh::net::addr_net_ipv4_t> ();
+	// Устанавливаем адрес объектом чёрного списка
+	addr->address = htonl(0xc6336417);
+	// Проверяем наличие адреса формой объекта адреса
+	ASSERT_TRUE(dns.checkAddressInBlacklist(addr.get()));
+	// Добавляем адрес IPv6 строкой с явным семейством
+	dns.pushAddressToBlacklist(awh::event::family_t::IPV6, "2001:db8::23");
+	// Проверяем наличие адреса IPv6 строковой формой проверки
+	ASSERT_TRUE(dns.checkAddressInBlacklist("2001:db8::23"));
+	// Удаляем адрес IPv4 формой с явным семейством
+	dns.removeAddressInBlacklist(awh::event::family_t::IPV4, "198.51.100.23");
+	// Проверяем отсутствие адреса после удаления
+	ASSERT_FALSE(dns.checkAddressInBlacklist("198.51.100.23"));
+	// Проверяем сохранение адреса IPv6 после удаления IPv4
+	ASSERT_TRUE(dns.checkAddressInBlacklist("2001:db8::23"));
+	// Удаляем адрес IPv6 объектом адреса
+	std::unique_ptr <awh::net::addr_net_ipv6_t> addr6 = std::make_unique <awh::net::addr_net_ipv6_t> ();
+	// Заполняем адрес IPv6 объектом чёрного списка
+	awh::net_addr_t parser;
+	// Разбираем адрес IPv6 объектным парсером
+	ASSERT_TRUE(parser.parse("2001:db8::23"));
+	// Копируем разобранный адрес в объект проверки
+	::memcpy(&addr6->address[0], &awh_cast <awh::net::addr_net_ipv6_t *> (parser.source(awh::net_addr_t::endian_t::LITTLE).get())->address[0], 16);
+	// Удаляем адрес IPv6 объектом адреса
+	dns.removeAddressInBlacklist(addr6.get());
+	// Проверяем отсутствие адреса IPv6 после удаления объектом
+	ASSERT_FALSE(dns.checkAddressInBlacklist("2001:db8::23"));
+	// Добавляем адрес строкой повторно
+	dns.pushAddressToBlacklist("198.51.100.24");
+	// Удаляем адрес строковой формой удаления
+	dns.removeAddressInBlacklist("198.51.100.24");
+	// Проверяем отсутствие адреса после строкового удаления
+	ASSERT_FALSE(dns.checkAddressInBlacklist("198.51.100.24"));
+	// Добавляем адреса обоих семейств перед очисткой по семейству
+	dns.pushAddressToBlacklist("198.51.100.25");
+	dns.pushAddressToBlacklist(awh::event::family_t::IPV6, "2001:db8::25");
+	// Очищаем чёрный список по семейству IPv4
+	dns.clearBlacklist(awh::event::family_t::IPV4);
+	// Проверяем отсутствие адреса IPv4 после очистки семейства
+	ASSERT_FALSE(dns.checkAddressInBlacklist("198.51.100.25"));
+	// Проверяем сохранение адреса IPv6 после очистки IPv4
+	ASSERT_TRUE(dns.checkAddressInBlacklist("2001:db8::25"));
+	// Очищаем чёрный список целиком
+	dns.clearBlacklist();
+	// Проверяем пустоту чёрного списка после полной очистки
+	ASSERT_FALSE(dns.checkAddressInBlacklist("2001:db8::25"));
+	// Проверяем отказ пустого и невалидного адреса
+	ASSERT_FALSE(dns.checkAddressInBlacklist(""));
+	ASSERT_FALSE(dns.checkAddressInBlacklist("not-an-ip"));
+	ASSERT_FALSE(dns.checkAddressInBlacklist(nullptr));
+}
+
+/**
+ * @brief Проверка кодирования и декодирования доменных имён
+ *
+ * @details Интернациональное имя обязано кодироваться в punycode и
+ *          декодироваться обратно, имя с ведущим или замыкающим дефисом
+ *          и пустое имя обязаны отказывать пустой строкой
+ *
+ */
+TEST_F(DNSUnitFixture, DnsEncodeDecodeNames) {
+	// Создаём объект DNS-резолвера
+	awh::unit::dns_t dns;
+	// Кодируем интернациональное доменное имя в punycode
+	const std::string encoded = dns.encode("проверка.test");
+	// Проверяем непустоту закодированного имени
+	ASSERT_FALSE(encoded.empty());
+	// Проверяем маркер punycode в закодированном имени
+	ASSERT_NE(encoded.find("xn--"), std::string::npos);
+	// Декодируем закодированное имя обратно
+	const std::string decoded = dns.decode(encoded);
+	// Проверяем возврат исходного интернационального имени
+	ASSERT_EQ(decoded, "проверка.test");
+	// Кодируем обычное доменное имя
+	ASSERT_EQ(dns.encode("plain.example.test"), "plain.example.test");
+	// Декодируем обычное доменное имя
+	ASSERT_EQ(dns.decode("plain.example.test"), "plain.example.test");
+	// Проверяем отказ пустого имени кодирования
+	ASSERT_EQ(dns.encode(""), "");
+	// Проверяем отказ пустого имени декодирования
+	ASSERT_EQ(dns.decode(""), "");
+	// Проверяем отказ имени с ведущим дефисом
+	ASSERT_EQ(dns.encode("-leading.test"), "");
+	// Проверяем отказ имени с замыкающим дефисом
+	ASSERT_EQ(dns.encode("trailing-.test"), "");
+}

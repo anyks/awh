@@ -41,7 +41,10 @@ set(GCOVR_CMD
 	--gcov-executable "${GCOV_TOOL}"
 	--exclude-unreachable-branches
 	--exclude-throw-branches
-	--gcov-suspicious-hits-threshold 100000000000
+	--gcov-suspicious-hits-threshold 10000000000000
+	# Сиротские .gcda тестовых TU без парных .gcno после пересборок
+	# обязаны пропускаться, а не обрывать разбор всего дерева
+	--gcov-ignore-errors=no_working_dir_found
 	# Один воркер: параллельный разбор llvm-cov на macOS падает
 	# исключением воркера и обрывает формирование отчёта целиком
 	-j 1
@@ -76,7 +79,10 @@ set(GCOVR_JSON_CMD
 	--gcov-executable "${GCOV_TOOL}"
 	--exclude-unreachable-branches
 	--exclude-throw-branches
-	--gcov-suspicious-hits-threshold 100000000000
+	--gcov-suspicious-hits-threshold 10000000000000
+	# Сиротские .gcda тестовых TU без парных .gcno после пересборок
+	# обязаны пропускаться, а не обрывать разбор всего дерева
+	--gcov-ignore-errors=no_working_dir_found
 	# Один воркер: параллельный разбор llvm-cov на macOS падает
 	# исключением воркера и обрывает формирование отчёта целиком
 	-j 1

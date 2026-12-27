@@ -118,12 +118,31 @@ if (${GTest_FOUND})
                 dns/dot.cpp
                 dns/doh.cpp
                 dns/ntp.cpp
+                dns/icmp.cpp
+                dns/state.cpp
             )
         # Если не нужно собрать тесты для модуля DNS-резолвера
         else()
             # Выводим сообщение о сборке тестов для модуля DNS-резолвера
             message(STATUS "Build tests DNS resolver module: No\n")
         endif (${CMAKE_BUILD_${UNIT_TEST_NAME}_DNS_TEST})
+
+        # Указываем что нужно собрать тесты для фундаментных фасадов сервера и клиента
+        option(CMAKE_BUILD_${UNIT_TEST_NAME}_FACADE_TEST "Build unit facade test for ${UNIT_TEST_NAME}" ON)
+
+        # Если нужно собрать тесты для фундаментных фасадов сервера и клиента
+        if (${CMAKE_BUILD_${UNIT_TEST_NAME}_FACADE_TEST})
+            # Выводим сообщение о сборке тестов для фундаментных фасадов
+            message(STATUS "Build tests facade module: Yes\n")
+            # Дополняем список источников тестами для фундаментных фасадов
+            list(APPEND ${PROJECT_NAME}_UNITTEST_SOURCES
+                facade/facade.cpp
+            )
+        # Если не нужно собрать тесты для фундаментных фасадов сервера и клиента
+        else()
+            # Выводим сообщение о сборке тестов фундаментных фасадов: No
+            message(STATUS "Build tests facade module: No\n")
+        endif (${CMAKE_BUILD_${UNIT_TEST_NAME}_FACADE_TEST})
 
         ##
          # Библиотеки GTest для линковки

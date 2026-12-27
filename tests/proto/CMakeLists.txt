@@ -248,6 +248,7 @@ if (${GTest_FOUND})
                 socks5/static.cpp
                 socks5/parameterized.cpp
                 socks5/facade.cpp
+                socks5/failure.cpp
             )
         # Если не нужно собрать тесты для подмодуля протокола SOCKS5
         else()

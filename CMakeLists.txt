@@ -8496,6 +8496,47 @@ if (CMAKE_BUILD_TESTS)
                 COMMENT "Running unit tests and generating code coverage report"
                 VERBATIM
             )
+            # Пороговый гейт покрытия (ratchet): модуль src/* ниже своего
+            # процента из baseline-файла валит проверку. Процент baseline
+            # поднимается волнами до проектной цели 80% строк; платформенные
+            # бэкенды чужих платформ из гейта исключены (исполняются только
+            # на своей платформе)
+            option(AWH_COVERAGE_GATE "Enable per-module coverage gate target" ON)
+            SET(AWH_COVERAGE_BASELINE_FILE "${CMAKE_SOURCE_DIR}/tools/coverage-baseline.json" CACHE FILEPATH "Per-module coverage floor for the gate")
+            # Если пороговый гейт покрытия включён
+            if (AWH_COVERAGE_GATE)
+                # Платформенные исключения гейта по текущей платформе сборки
+                if (APPLE)
+                    SET(AWH_COVERAGE_EXCLUDE_PREFIXES "src/net/backend/win" "src/net/backend/gnu" "src/net/backend/sun")
+                elseif (WIN32)
+                    SET(AWH_COVERAGE_EXCLUDE_PREFIXES "src/net/backend/bsd" "src/net/backend/gnu" "src/net/backend/sun")
+                elseif (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+                    SET(AWH_COVERAGE_EXCLUDE_PREFIXES "src/net/backend/bsd" "src/net/backend/win" "src/net/backend/sun")
+                else()
+                    SET(AWH_COVERAGE_EXCLUDE_PREFIXES "src/net/backend/bsd" "src/net/backend/win" "src/net/backend/gnu")
+                endif()
+                # Аргументы исключения для скрипта гейта
+                SET(AWH_COVERAGE_EXCLUDE_ARGS "")
+                foreach(AWH_COVERAGE_EXCLUDE IN LISTS AWH_COVERAGE_EXCLUDE_PREFIXES)
+                    list(APPEND AWH_COVERAGE_EXCLUDE_ARGS --exclude-prefix ${AWH_COVERAGE_EXCLUDE})
+                endforeach()
+                # Цель пороговой проверки покрытия по готовому отчёту
+                add_custom_target(coverage-check
+                    # Проверяем постраничную таблицу модулей против baseline
+                    COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/coverage_modules.py
+                        ${AWH_COVERAGE_REPORT_DIR}/coverage-full.json
+                        ${AWH_COVERAGE_REPORT_DIR}/coverage-modules.json
+                        --baseline ${AWH_COVERAGE_BASELINE_FILE}
+                    # Перед проверкой отчёт обязан существовать: зависимость от цели прогона
+                    DEPENDS coverage
+                    # Рабочий каталог
+                    WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
+                    # Описание цели
+                    COMMENT "Checking per-module coverage against baseline gate"
+                    VERBATIM
+                )
+            # Если пороговый гейт покрытия выключен
+            endif()
             # Цель сброса накопленных счётчиков покрытия
             add_custom_target(coverage-clean
                 # Удаляем все накопленные данные покрытия

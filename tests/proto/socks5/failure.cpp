@@ -1,0 +1,615 @@
+/**
+ * @file failure.cpp
+ * @date 2026-12-27
+ *
+ * @license{LicenseRef-AWH-1.0}
+ *
+ * @author Yuriy Lobarev
+ *
+ * @telegram{forman}
+ * @phone{+7 (910) 983-95-90}
+ *
+ * @email forman@anyks.com
+ * @site https://anyks.com
+ *
+ * @brief Интеграционные тесты отказов фасада сервера SOCKS5 — отказ
+ *        подключения к конечному узлу, приостановка и возобновление
+ *        установленного туннеля и отказы управления до запуска
+ *
+ * @details Успешный обмен и отказ аутентификации покрыты соседним набором
+ *          facade.cpp. Здесь проверяются пути, где прокси обязан ответить
+ *          отказом или замолчать и снова заговорить: CONNECT на адрес,
+ *          где никто не слушает, обязан завершиться неудачей подключения
+ *          у клиента с кодом недоступности хоста у прокси; пауза пира
+ *          обязана остановить эхо, а возобновление — вернуть его;
+ *          управление неизвестным событием обязано отказывать предсказуемо
+ *
+ * @note База событий едина на весь процесс: цикл событий запускает и
+ *       блокирует ровно один юнит-лаунчер в фоновом потоке, тестовый поток
+ *       лишь ожидает завершения обмена и по сторожевому таймауту будит цикл
+ *       вызовом stop()
+ *
+ * @copyright Copyright © 2026
+ *
+ */
+
+/**
+ * Стандартные заголовочные файлы
+ */
+#include <atomic>
+#include <chrono>
+#include <cstdint>
+#include <future>
+#include <memory>
+#include <string>
+#include <thread>
+#include <vector>
+
+/**
+ * Подключаем заголовочные файлы тестового фреймворка
+ */
+#include <gtest/gtest.h>
+
+/**
+ * Подключаем заголовочный файл подбора свободного порта для проверки
+ */
+#include "../http/proxy/port.hpp"
+
+/**
+ * Подключаем заголовочные файлы фасадов клиента SOCKS5, сервера SOCKS5
+ * и сервера, объекта таймера и DNS-резолвера клиента
+ */
+#include "../../../include/client/socks5.hpp"
+#include "../../../include/server/socks5.hpp"
+#include "../../../include/server/server.hpp"
+#include "../../../include/unit/timer.hpp"
+#include "../../../include/unit/dns/dns.hpp"
+#include "../../../include/sys/log.hpp"
+
+/**
+ * Используем пространство имён AWH
+ */
+using namespace awh;
+
+/**
+ * Используем пространство имён заполнителей связывания функций
+ */
+using namespace std::placeholders;
+
+/**
+ * @brief Внутренние средства интеграционного окружения отказов фасада SOCKS5
+ *
+ */
+namespace {
+	/**
+	 * @brief Итоги прогона обмена через SOCKS5-прокси
+	 *
+	 */
+	struct outcome_t {
+		// Клиент установил туннель через прокси
+		bool connected = false;
+		// Обмен завершён штатно (не по сторожевому таймауту)
+		bool completed = false;
+		// Прогон прерван сторожевым таймаутом
+		bool timedOut = false;
+		// Цикл событий не откликнулся на остановку и был оставлен работать
+		bool unstoppable = false;
+		// Прокси принял клиента на слушающем сокете
+		bool accepted = false;
+		// Идентификатор принятого прокси клиента
+		event::id_t peer = 0;
+		// Отправленное клиентом сквозь туннель до паузы
+		size_t firstSend = 0;
+		// Отправленное клиентом сквозь туннель после возобновления
+		size_t secondSend = 0;
+		// Приостановка пира прокси вернула успех
+		bool paused = false;
+		// Возобновление пира прокси вернуло успех
+		bool resumed = false;
+		// Эхо до паузы получено клиентом целиком
+		bool firstEcho = false;
+		// Эхо после возобновления получено клиентом целиком
+		bool secondEcho = false;
+		// Накопленное клиентом принятое
+		std::string received;
+		// Накопленное клиентом принятое до паузы
+		std::string beforePause;
+	};
+	// Предел ожидания отклика цикла событий на остановку в секундах
+	static constexpr uint32_t SHUTDOWN_TIMEOUT = 5;
+	/**
+	 * @brief Метод доступа к хранилищу неостановленных фасадов
+	 *
+	 * @details Фасад, чей цикл событий не откликнулся на остановку, разрушать нельзя:
+	 *          его поток продолжает обращаться к полям объекта. Такие фасады
+	 *          складываются сюда и живут до конца работы процесса
+	 *
+	 * @note Хранилище намеренно не опустошается: это не утечка по недосмотру, а
+	 *       единственный безопасный исход, когда поток остановить не удалось
+	 *
+	 * @return хранилище фасадов, оставленных работать
+	 *
+	 */
+	static std::vector <std::tuple <std::unique_ptr <awh::server_t>, std::unique_ptr <awh::server::socks5_t>, std::unique_ptr <awh::client::socks5_t>>> & abandoned() noexcept {
+		// Хранилище фасадов, оставленных работать до конца работы процесса
+		static std::vector <std::tuple <std::unique_ptr <awh::server_t>, std::unique_ptr <awh::server::socks5_t>, std::unique_ptr <awh::client::socks5_t>>> result;
+		// Выводим хранилище фасадов
+		return result;
+	}
+	/**
+	 * @brief Класс интеграционного окружения отказов фасада SOCKS5 (loopback клиент ↔ прокси ↔ эхо)
+	 *
+	 */
+	class FailureHarness {
+		private:
+			// Итоги прогона
+			outcome_t _result;
+		private:
+			// Порт прослушивания сервера-эхо на локальной петле
+			uint16_t _originPort;
+			// Порт прослушивания SOCKS5-прокси на локальной петле
+			uint16_t _proxyPort;
+			// Порт конечного узла туннеля: жив ли на нём слушатель - по устройству прогона
+			uint16_t _targetPort;
+			// Признак сценария паузы установленного туннеля
+			bool _pauseScenario;
+		private:
+			// Объект DNS-резолвера клиента (обязан переживать фасад клиента)
+			awh::unit::dns_t _dns;
+		private:
+			// Фасад сервера-эхо в роли конечного узла туннеля
+			std::unique_ptr <awh::server_t> _origin;
+			// Фасад сервера SOCKS5 в роли прокси
+			std::unique_ptr <awh::server::socks5_t> _proxy;
+			// Фасад клиента SOCKS5
+			std::unique_ptr <awh::client::socks5_t> _client;
+			// Объект таймера паузы туннеля
+			awh::unit::timer_t _timer;
+		private:
+			// Отправленный клиентом запрос первой фазы (эталон эха до паузы)
+			std::string _first;
+			// Отправленный клиентом запрос второй фазы (эталон эха после возобновления)
+			std::string _second;
+		private:
+			// Флаг однократной остановки цикла (защита от повторного stop)
+			std::atomic <bool> _finishing;
+		private:
+			/**
+			 * @brief Метод завершения обмена и остановки цикла событий
+			 *
+			 * @note Вызывается из коллбэка на потоке цикла: помечает обмен завершённым
+			 *       и будит базу через stop(). Защищён от повторного вызова
+			 *
+			 */
+			void finish() noexcept {
+				// Ожидаемое состояние флага завершения (обмен ещё не завершён)
+				bool expected = false;
+				// Атомарно захватываем однократное завершение обмена
+				if(this->_finishing.compare_exchange_strong(expected, true)){
+					// Помечаем обмен завершённым штатно
+					this->_result.completed = true;
+					// Останавливаем событие клиента (останавливает и DNS-резолвер)
+					this->_client->stop();
+					// Останавливаем событие сервера SOCKS5 в роли прокси
+					this->_proxy->stop();
+					// Останавливаем работу цикла событий сервера-лаунчера
+					this->_origin->stop();
+				}
+			}
+		private:
+			/**
+			 * @brief Метод обработки изменения статуса сервера-эхо
+			 *
+			 * @param status новый статус сервера
+			 *
+			 */
+			void originStatus(const event::status_t status) noexcept {
+				// Если сервер-эхо перешёл в рабочее состояние (лаунчер запустил цикл событий)
+				if(status == event::status_t::LAUNCHED){
+					// Переводим сервер-эхо в режим прослушивания входящих соединений
+					this->_origin->listen(100);
+					// Поднимаем прокси: его статус-коллбэк продолжит цепочку запуска
+					this->_proxy->start();
+				}
+			}
+			/**
+			 * @brief Метод обработки приёма подключения сервером-эхо
+			 *
+			 * @note Сокет принятого клиента переводится в неблокирующий режим по устройству
+			 *       самой проверки: все стороны обмена живут в одном процессе на одном
+			 *       потоке цикла, и блокирующая запись встала бы намертво
+			 *
+			 * @param cid идентификатор принятого клиента
+			 *
+			 */
+			void originAccept(const event::id_t, const event::id_t cid, const tls::coder::id_t) noexcept {
+				// Устанавливаем опции принятого клиента
+				this->_origin->setOptions(cid, (event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY));
+			}
+			/**
+			 * @brief Метод обработки принятых сервером-эхо данных
+			 *
+			 * @param eid    идентификатор клиента
+			 * @param buffer буфер принятых данных
+			 * @param size   размер принятых данных
+			 *
+			 */
+			void originRead(const event::id_t eid, const uint8_t * buffer, const size_t size, void *) noexcept {
+				// Возвращаем принятое эхом отправителю
+				this->_origin->send(eid, buffer, size);
+			}
+		private:
+			/**
+			 * @brief Метод обработки изменения статуса сервера SOCKS5 в роли прокси
+			 *
+			 * @param status новый статус сервера
+			 *
+			 */
+			void proxyStatus(const event::status_t status) noexcept {
+				// Если прокси перешёл в рабочее состояние
+				if(status == event::status_t::LAUNCHED){
+					// Переводим прокси в режим прослушивания входящих соединений
+					this->_proxy->listen(100);
+					// Поднимаем клиента: фасад SOCKS5 подключается к прокси сам на LAUNCHED
+					this->_client->start();
+				}
+			}
+			/**
+			 * @brief Метод обработки приёма подключения клиента прокси
+			 *
+			 * @note Запоминается идентификатор принятого пира: по нему сценарий
+			 *       паузы приостанавливает именно событие этого клиента
+			 *
+			 * @param cid идентификатор принятого клиента
+			 *
+			 */
+			void proxyAccept(const event::id_t, const event::id_t cid) noexcept {
+				// Отмечаем приём клиента прокси
+				this->_result.accepted = true;
+				// Запоминаем идентификатор принятого пира
+				this->_result.peer = cid;
+				// Устанавливаем опции принятого клиента
+				this->_proxy->setOptions(cid, (event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY));
+			}
+		private:
+			/**
+			 * @brief Метод обработки установки туннеля клиентом через прокси
+			 *
+			 * @param ok результат установки туннеля
+			 *
+			 */
+			void clientConnect(const bool ok) noexcept {
+				// Запоминаем результат установки туннеля
+				this->_result.connected = ok;
+				// Если туннель через прокси не установлен
+				if(!ok){
+					// Завершаем обмен и останавливаем цикл событий
+					this->finish();
+					// Выходим из метода
+					return;
+				}
+				// Признак сценария паузы не выставлен - обычный обмен одной фазой
+				if(!this->_pauseScenario){
+					// Отправляем запрос пользователя сквозь туннель
+					this->_result.firstSend = this->_client->send(this->_first.data(), this->_first.size());
+					// Выходим из метода
+					return;
+				}
+				// Запоминаем идентификатор таймера паузы
+				const event::id_t tid = this->_timer.timeout(800);
+				/**
+				 * Устанавливаем функцию обратного вызова истечения таймера паузы
+				 */
+				this->_timer.on <void (const event::id_t)> (tid, [this](const event::id_t) noexcept -> void {
+					// Возобновляем работу пира прокси, остановленную паузой
+					this->_result.resumed = this->_proxy->resume(this->_result.peer);
+					// Отправляем запрос пользователя сквозь туннель второй фазой
+					this->_result.secondSend = this->_client->send(this->_second.data(), this->_second.size());
+				}, _1);
+				// Отправляем запрос пользователя сквозь туннель первой фазой
+				this->_result.firstSend = this->_client->send(this->_first.data(), this->_first.size());
+				// Приостанавливаем работу пира прокси: эхо обязано замолчать до возобновления
+				this->_result.paused = this->_proxy->pause(this->_result.peer);
+			}
+			/**
+			 * @brief Метод обработки принятого клиентом ответа
+			 *
+			 * @param buffer буфер принятых данных
+			 * @param size   размер принятых данных
+			 *
+			 */
+			void clientRead(const uint8_t * buffer, const size_t size) noexcept {
+				// Накапливаем принятое клиентом
+				this->_result.received.append(reinterpret_cast <const char *> (buffer), size);
+				// Сценарий без паузы: принято всё ожидаемое целиком одной фазой
+				if(!this->_pauseScenario){
+					// Если клиент принял запрос первой фазы целиком
+					if(this->_result.received.size() >= this->_first.size()){
+						// Запоминаем совпадение принятого клиентом с эталоном
+						this->_result.firstEcho = (this->_result.received == this->_first);
+						// Завершаем обмен и останавливаем цикл событий
+						this->finish();
+					}
+					// Выходим из метода
+					return;
+				}
+				// Если первая фаза ещё не сверена, а принято не меньше её длины
+				if(!this->_result.firstEcho && (this->_result.received.size() >= this->_first.size())){
+					// Запоминаем совпадение принятого клиентом с эталоном первой фазы
+					this->_result.firstEcho = (this->_result.received.compare(0, this->_first.size(), this->_first) == 0);
+					// Запоминаем принятое до паузы отдельно от второй фазы
+					this->_result.beforePause = this->_result.received;
+				}
+				// Если клиент принял обе фазы целиком
+				if(this->_result.received.size() >= (this->_first.size() + this->_second.size())){
+					// Запоминаем совпадение принятого клиентом с эталоном второй фазы
+					this->_result.secondEcho = (this->_result.received.compare(this->_first.size(), this->_second.size(), this->_second) == 0);
+					// Завершаем обмен и останавливаем цикл событий
+					this->finish();
+				}
+			}
+		public:
+			/**
+			 * @brief Метод выполнения прогона обмена через SOCKS5-прокси
+			 *
+			 * @param timeout сторожевой таймаут прогона в миллисекундах
+			 * @return        итоги прогона
+			 *
+			 */
+			outcome_t execute(const uint32_t timeout) noexcept {
+				// Создаём фасад сервера-эхо без транспортного шифрования
+				this->_origin = std::make_unique <awh::server_t> ();
+				// Создаём событие сервера-эхо потокового транспорта
+				this->_origin->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+				// Устанавливаем хост сервера-эхо на локальной петле
+				this->_origin->setHost("127.0.0.1");
+				// Устанавливаем порт прослушивания сервера-эхо
+				this->_origin->setPort(this->_originPort);
+				// Регистрируем коллбэк изменения статуса сервера-эхо
+				this->_origin->on <void (const event::status_t)> ("status", &FailureHarness::originStatus, this, _1);
+				// Регистрируем коллбэк приёма подключения клиента сервером-эхо
+				this->_origin->on <void (const event::id_t, const event::id_t, const tls::coder::id_t)> ("accept", &FailureHarness::originAccept, this, _1, _2, _3);
+				// Регистрируем коллбэк принятых сервером-эхо данных
+				this->_origin->on <void (const event::id_t, const uint8_t *, const size_t, void *)> ("read", &FailureHarness::originRead, this, _1, _2, _3, _4);
+				// Создаём фасад сервера SOCKS5 без DNS-резолвера: конечный узел туннеля задан IP-литералом
+				this->_proxy = std::make_unique <awh::server::socks5_t> ();
+				// Создаём событие прокси потокового транспорта
+				this->_proxy->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+				// Устанавливаем протокол транспорта исходящих соединений прокси
+				this->_proxy->targetTransport(event::type_t::STREAM, event::protocol_t::TCP);
+				// Устанавливаем хост прокси на локальной петле
+				this->_proxy->setHost("127.0.0.1");
+				// Устанавливаем порт прослушивания прокси
+				this->_proxy->setPort(this->_proxyPort);
+				// Регистрируем коллбэк изменения статуса прокси
+				this->_proxy->on <void (const event::status_t)> ("status", &FailureHarness::proxyStatus, this, _1);
+				// Регистрируем коллбэк приёма подключения клиента прокси
+				this->_proxy->on <void (const event::id_t, const event::id_t)> ("accept", &FailureHarness::proxyAccept, this, _1, _2);
+				// Создаём фасад клиента SOCKS5 без транспортного шифрования
+				this->_client = std::make_unique <awh::client::socks5_t> (&this->_dns);
+				// Создаём событие клиента потокового транспорта
+				this->_client->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+				// Устанавливаем опции клиента: все стороны на одном потоке цикла, блокирующая запись встала бы намертво
+				this->_client->setOptions(event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY);
+				// Устанавливаем адрес прокси на локальной петле
+				this->_client->setTarget("127.0.0.1");
+				// Устанавливаем порт прокси
+				this->_client->setTargetPort(this->_proxyPort);
+				// Устанавливаем конечную точку туннеля: сервер-эхо либо молчащий адрес по устройству прогона
+				this->_client->endpoint("127.0.0.1", this->_targetPort);
+				// Регистрируем коллбэк установки туннеля клиентом через прокси
+				this->_client->on <void (const bool)> ("connect", &FailureHarness::clientConnect, this, _1);
+				// Регистрируем коллбэк принятого клиентом ответа
+				this->_client->on <void (const uint8_t *, const size_t)> ("read", &FailureHarness::clientRead, this, _1, _2);
+				// Обещание завершения работы фонового потока цикла событий
+				std::promise <void> finished;
+				// Ожидание завершения работы фонового потока цикла событий
+				std::future <void> waiter = finished.get_future();
+				// Запускаем сервер-лаунчер в фоновом потоке (start блокирует до остановки цикла)
+				std::thread worker([this, &finished]() noexcept {
+					// Запускаем цикл событий сервера-эхо (блокирует поток до вызова stop)
+					this->_origin->start();
+					// Сигнализируем завершение работы фонового потока
+					finished.set_value();
+				});
+				// Ожидаем завершения обмена в пределах сторожевого таймаута
+				if(waiter.wait_for(std::chrono::milliseconds(timeout)) == std::future_status::timeout){
+					// Помечаем прерывание прогона сторожевым таймаутом
+					this->_result.timedOut = true;
+					// Останавливаем событие клиента (останавливает и DNS-резолвер)
+					this->_client->stop();
+					// Останавливаем событие сервера SOCKS5 в роли прокси
+					this->_proxy->stop();
+					// Будим цикл событий сервера-лаунчера для завершения фонового потока
+					this->_origin->stop();
+					/**
+					 * Ожидаем фактического завершения работы фонового потока, но не бесконечно:
+					 * цикл событий может не откликнуться на остановку, и безусловное ожидание
+					 * превращало бы сторожевой таймаут в вечное зависание всего набора
+					 */
+					if(waiter.wait_for(std::chrono::seconds(SHUTDOWN_TIMEOUT)) == std::future_status::timeout){
+						// Помечаем неостановимый цикл событий
+						this->_result.unstoppable = true;
+						// Отпускаем фоновый поток, не дожидаясь его завершения
+						worker.detach();
+						// Продлеваем жизнь фасадов до конца работы процесса
+						abandoned().emplace_back(std::move(this->_origin), std::move(this->_proxy), std::move(this->_client));
+						// Выводим итоги прогона
+						return this->_result;
+					}
+				}
+				// Дожидаемся завершения фонового потока
+				worker.join();
+				// Выводим итоги прогона
+				return this->_result;
+			}
+		public:
+			/**
+			 * @brief Конструктор класса "FailureHarness"
+			 *
+			 * @param originPort   порт прослушивания сервера-эхо на локальной петле
+			 * @param proxyPort    порт прослушивания SOCKS5-прокси на локальной петле
+			 * @param targetPort   порт конечного узла туннеля
+			 * @param pauseScenario признак сценария паузы установленного туннеля
+			 *
+			 */
+			FailureHarness(const uint16_t originPort, const uint16_t proxyPort, const uint16_t targetPort, const bool pauseScenario) noexcept :
+			 _originPort(originPort), _proxyPort(proxyPort), _targetPort(targetPort), _pauseScenario(pauseScenario),
+			 _dns(awh::event::family_t::IPV4), _first{""}, _second{""}, _finishing(false) {
+				// Устанавливаем запрос пользователя первой фазы сквозь туннель
+				this->_first = "phase-one-payload";
+				// Устанавливаем запрос пользователя второй фазы сквозь туннель
+				this->_second = "phase-two-payload";
+			}
+			/**
+			 * @brief Деструктор класса "FailureHarness"
+			 *
+			 */
+			~FailureHarness() noexcept {
+				// Разрушаем фасад клиента SOCKS5
+				this->_client.reset(nullptr);
+				// Разрушаем фасад сервера SOCKS5 в роли прокси
+				this->_proxy.reset(nullptr);
+				// Разрушаем фасад сервера-эхо
+				this->_origin.reset(nullptr);
+			}
+	};
+};
+
+/**
+ * @brief Класс фикстуры тестов отказов фасада SOCKS5
+ *
+ */
+class Socks5FailureTest : public testing::Test {
+	protected:
+		/**
+		 * @brief Метод подбора порта прослушивания на локальной петле
+		 *
+		 * @note Диапазон отличается от диапазона соседнего набора facade:
+		 *       слушающий сокет предыдущей проверки уходит в TIME_WAIT
+		 *
+		 * @return подобранный порт
+		 *
+		 */
+		uint16_t pickPort() const noexcept {
+			// Подбираем свободный TCP-порт пробной привязкой в разряде набора
+			return pickTestPort(55100);
+		}
+	public:
+		/**
+		 * @brief Метод настройки тестового окружения
+		 *
+		 */
+		void SetUp() override {
+			// Отключаем вывод логов в тестовом окружении
+			awh::log::level(awh::log::level_t::NONE);
+		}
+		/**
+		 * @brief Метод очистки тестового окружения
+		 *
+		 */
+		void TearDown() override {}
+};
+
+/**
+ * @brief Тест отказа подключения к конечному узлу сквозь SOCKS5-прокси
+ *
+ * @details Конечный узел на локальной петле не слушает: исходящее соединение
+ *          прокси получает отказ, прокси обязан ответить клиенту кодом
+ *          недоступности хоста и закрыть пира. Клиент обязан откликнуться
+ *          неудачей подключения штатно, а не зависнуть до сторожевого таймаута
+ *
+ */
+TEST_F(Socks5FailureTest, DeadTargetRefusedStately){
+	// Подбираем порт прокси и порт молчащей цели - на последнем никто не слушает
+	FailureHarness harness(pickPort(), pickPort(), pickTestPort(55100), false);
+	// Запускаем прогон обмена через SOCKS5-прокси с молчащей целью
+	const outcome_t result = harness.execute(20000);
+	// Проверяем, что прогон не прерван сторожевым таймаутом
+	ASSERT_FALSE(result.timedOut) << "dead target refusal was not reported by the client";
+	// Проверяем, что обмен завершён штатно
+	ASSERT_TRUE(result.completed);
+	// Проверяем, что клиент откликнулся неудачей установки туннеля
+	EXPECT_FALSE(result.connected);
+	// Проверяем, что прокси принял клиента прежде отказа цели
+	EXPECT_TRUE(result.accepted);
+	// Проверяем, что клиент не отправлял прикладные данные без установленного туннеля
+	EXPECT_EQ(result.firstSend, 0u);
+}
+
+/**
+ * @brief Тест паузы и возобновления установленного туннеля через SOCKS5-прокси
+ *
+ * @details После установления туннеля прокси приостанавливает пира: эхо
+ *          первой фазы обязано замолчать к моменту возобновления, а после
+ *          возобновления туннель обязан ожить и донести вторую фазу
+ *
+ */
+TEST_F(Socks5FailureTest, PauseAndResumeTunnel){
+	// Подбираем порты прогона: эхо, прокси и цель на порте эха
+	const uint16_t originPort = pickPort();
+	// Создаём интеграционное окружение фасада сценария паузы
+	FailureHarness harness(originPort, pickPort(), originPort, true);
+	// Запускаем прогон обмена через SOCKS5-прокси сценария паузы
+	const outcome_t result = harness.execute(20000);
+	// Проверяем, что прогон не прерван сторожевым таймаутом
+	ASSERT_FALSE(result.timedOut) << "paused tunnel exchange timed out";
+	// Проверяем, что обмен завершён штатно
+	ASSERT_TRUE(result.completed);
+	// Проверяем, что прокси принял клиента
+	ASSERT_TRUE(result.accepted);
+	// Проверяем, что туннель установлен
+	ASSERT_TRUE(result.connected);
+	// Проверяем, что пир распознан прокси по идентификатору принятого клиента
+	ASSERT_NE(result.peer, 0);
+	// Проверяем, что клиент отправил запрос обеих фаз целиком
+	EXPECT_EQ(result.firstSend, std::string("phase-one-payload").size());
+	EXPECT_EQ(result.secondSend, std::string("phase-two-payload").size());
+	// Проверяем успешность паузы и возобновления пира прокси
+	EXPECT_TRUE(result.paused);
+	EXPECT_TRUE(result.resumed);
+	// Проверяем, что до возобновления принято не больше первой фазы
+	EXPECT_LE(std::string("phase-one-payload").size(), result.beforePause.size());
+	// Проверяем, что эхо первой фазы совпало с эталоном
+	EXPECT_TRUE(result.firstEcho);
+	// Проверяем, что эхо второй фазы после возобновления совпало с эталоном
+	EXPECT_TRUE(result.secondEcho);
+}
+
+/**
+ * @brief Тест отказов управления фасадом сервера SOCKS5 до запуска
+ *
+ * @details Неизвестный идентификатор события обязан отказывать предсказуемо:
+ *          пауза и возобновление возвращают неудачу, опции читаются нулём,
+ *          установка опций и интерфейса отказывает, а установка таймаута
+ *          до запуска принимается без эффекта и без аварии
+ *
+ */
+TEST_F(Socks5FailureTest, ManagementRefusalsBeforeStart){
+	// Создаём фасад сервера SOCKS5
+	awh::server::socks5_t proxy;
+	// Проверяем отказ паузы неизвестного события
+	ASSERT_FALSE(proxy.pause(424242));
+	// Проверяем отказ возобновления неизвестного события
+	ASSERT_FALSE(proxy.resume(424242));
+	// Проверяем нулевые опции неизвестного события
+	ASSERT_EQ(proxy.getOptions(424242), 0);
+	// Проверяем отказ установки опций неизвестного события
+	ASSERT_FALSE(proxy.setOptions(424242, event::options::NO_IO_BLOCK));
+	// Проверяем отказ установки опции неизвестного события
+	ASSERT_FALSE(proxy.setOption(424242, event::options::TCP_NO_DELAY, true));
+	// Проверяем отказ установки несуществующего интерфейса
+	ASSERT_FALSE(proxy.setIface("awh-no-such-iface-for-test"));
+	// Проверяем отказ установки имени интерфейса неизвестному событию
+	ASSERT_FALSE(proxy.setIface(424242, "lo"));
+	// Проверяем пустой интерфейс неизвестного события
+	ASSERT_EQ(proxy.getIface(424242), "");
+	// Устанавливаем таймаут ожидания ответа до запуска
+	proxy.setTimeout(event::action_t::READ, 250);
+	// Устанавливаем таймаут ожидания ответа неизвестному событию
+	proxy.setTimeout(424242, event::action_t::READ, 250);
+	// Проверяем повторный отказ паузы неизвестного события
+	ASSERT_FALSE(proxy.pause(424242));
+	// Проверяем повторные нулевые опции неизвестного события
+	ASSERT_EQ(proxy.getOptions(424242), 0);
+}

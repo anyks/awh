@@ -1,0 +1,18 @@
+{
+ "src/alloc": 81.2,
+ "src/args": 90.3,
+ "src/client": 64.2,
+ "src/codec": 95.1,
+ "src/compressor": 86.9,
+ "src/container": 66.2,
+ "src/cryptography": 76.5,
+ "src/encoding": 85.7,
+ "src/net": 93.7,
+ "src/net/backend/bsd": 38.2,
+ "src/num": 90.2,
+ "src/proto": 86.7,
+ "src/regex": 93.9,
+ "src/server": 53.0,
+ "src/sys": 78.6,
+ "src/unit": 46.7
+}
