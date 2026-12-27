@@ -251,7 +251,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Settings"
  *
  */
 awh::codec::ini::Document::Settings::Settings() noexcept :
@@ -4078,7 +4078,7 @@ bool awh::codec::ini::Document::prune(const string & path) noexcept {
 	return whole.graft(* this);
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Document"
  *
  */
 awh::codec::ini::Document::Document() noexcept :
@@ -4097,7 +4097,7 @@ awh::codec::ini::Document::Document() noexcept :
 	this->settings(settings_t());
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Document"
  *
  * @param settings настройки дерева настроек
  *
@@ -4110,7 +4110,7 @@ awh::codec::ini::Document::Document(const settings_t & settings) noexcept :
 }
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Record"
  *
  */
 awh::codec::ini::Document::Record::Record() noexcept :
@@ -4118,7 +4118,7 @@ awh::codec::ini::Document::Record::Record() noexcept :
  kind(kind_t::NONE), placement(placement_t::OWN), section(0) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Section"
  *
  */
 awh::codec::ini::Document::Section::Section() noexcept : declared(false) {}

@@ -705,7 +705,7 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор класса "Settings"
 							 *
 							 * @details Умолчание берёт общее пересечение сложившихся наречий:
 							 *          признаются оба знака примечания, разделителем служит знак
@@ -713,7 +713,7 @@ namespace awh {
 							 *          не признаётся, подразделы не выделяются.
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the class "Settings"
 							 *
 							 * @details The default takes the common intersection of the established dialects:
 							 *          both comment characters are recognized, the equals sign serves as the
@@ -782,14 +782,14 @@ namespace awh {
 						size_t logical;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Piece"
 						 *
 						 * @param logical положение начала отрезка в собранной логической строке
 						 * @param source  положение начала отрезка в приведённом исходном тексте
 						 * @param length  длина отрезка в байтах
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Piece"
 						 *
 						 * @param logical position of the beginning of the segment in the assembled logical line
 						 * @param source  position of the beginning of the segment in the converted source text
@@ -1812,22 +1812,22 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Reader"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Reader"
 					 *
 					 * \~
 					 */
 					explicit Reader() noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Reader"
 					 *
 					 * @param settings настройки разбора текста настроек
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Reader"
 					 *
 					 * @param settings settings of the parsing of a settings text
 					 *

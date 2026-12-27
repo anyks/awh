@@ -446,11 +446,11 @@ namespace awh {
 						uint64_t stamp;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Mode_Digest"
 						 *
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Mode_Digest"
 						 *
 						 * \~
 						 */
@@ -506,11 +506,11 @@ namespace awh {
 						unordered_map <string, pair <string, list <string>::iterator>> lncs;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Digest"
 						 *
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Digest"
 						 *
 						 * \~
 						 */
@@ -541,11 +541,11 @@ namespace awh {
 						uint64_t expires;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Sign_Date"
 						 *
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Sign_Date"
 						 *
 						 * \~
 						 */
@@ -599,11 +599,11 @@ namespace awh {
 						unordered_map <string, list <string>::iterator> usedNonces;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Sign"
 						 *
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Sign"
 						 *
 						 * \~
 						 */
@@ -697,11 +697,11 @@ namespace awh {
 						function <bool (const string &, const string &)> checkUser;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Callback"
 						 *
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Callback"
 						 *
 						 * \~
 						 */
@@ -740,11 +740,11 @@ namespace awh {
 						uint64_t signStrictMaxAge;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Mode_Params"
 						 *
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Mode_Params"
 						 *
 						 * \~
 						 */
@@ -790,11 +790,11 @@ namespace awh {
 						callback_t callback;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Params"
 						 *
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Params"
 						 *
 						 * \~
 						 */
@@ -1005,7 +1005,7 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор класса "Scheme"
 							 *
 							 * @param owner  сторона работы (клиент/сервер)
 							 * @param params общие параметры авторизации
@@ -1013,7 +1013,7 @@ namespace awh {
 							 *
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the class "Scheme"
 							 *
 							 * @param owner  side of the work (client/server)
 							 * @param params common parameters of the authorization
@@ -1024,11 +1024,11 @@ namespace awh {
 							explicit Scheme(const owner_t owner, params_t & params, const crypto_t * crypto) noexcept;
 							/**
 							 * \~russian
-							 * @brief Деструктор
+							 * @brief Деструктор класса "Scheme"
 							 *
 							 *
 							 * \~english
-							 * @brief Destructor
+							 * @brief Destructor of the class "Scheme"
 							 *
 							 * \~
 							 */
@@ -1844,12 +1844,12 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Authorization"
 					 *
 					 * @param owner сторона работы (клиент/сервер)
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Authorization"
 					 *
 					 * @param owner side of the work (a client/a server)
 					 *
@@ -1858,10 +1858,10 @@ namespace awh {
 					explicit Authorization(const owner_t owner) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор класса "Authorization"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the class "Authorization"
 					 *
 					 * \~
 					 */

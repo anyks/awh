@@ -79,7 +79,7 @@ namespace {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Stream"
 			 *
 			 * @param seed зерно потока
 			 *

@@ -43,14 +43,14 @@ using namespace std;
 using namespace placeholders;
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Listener"
  *
  */
 awh::server::Websocket::Listener::Listener() noexcept :
  type(event::type_t::NONE), protocol(event::protocol_t::NONE) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Peer"
  *
  */
 awh::server::Websocket::Peer::Peer() noexcept :
@@ -1367,7 +1367,7 @@ bool awh::server::Websocket::sendMessage(const event::id_t cid, const uint64_t s
 	return result;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Websocket"
  *
  */
 awh::server::Websocket::Websocket() noexcept :
@@ -1414,7 +1414,7 @@ awh::server::Websocket::Websocket(const tls::coder::id_t cts) noexcept :
 	#endif
 }
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Websocket"
  *
  */
 awh::server::Websocket::~Websocket() noexcept {

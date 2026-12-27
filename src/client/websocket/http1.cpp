@@ -448,7 +448,7 @@ void awh::client::Websocket::Http1::read(const uint8_t * buffer, const size_t si
 	}
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Http1"
  *
  * @param client фасад клиента WebSocket
  *

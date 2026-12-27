@@ -30,7 +30,7 @@
 using namespace std;
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Limits"
  *
  */
 awh::proto::http::Parser::Limits::Limits() noexcept :
@@ -76,7 +76,7 @@ void awh::proto::http::Parser::reset() noexcept {
 	this->_status = status_t::NONE;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Parser"
  *
  * @param direct направление потока данных
  *
@@ -84,7 +84,7 @@ void awh::proto::http::Parser::reset() noexcept {
 awh::proto::http::Parser::Parser(const direct_t direct) noexcept :
  _status(status_t::NONE), _direct(direct) {}
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Parser"
  *
  */
 awh::proto::http::Parser::~Parser() noexcept {}

@@ -6475,7 +6475,7 @@ bool awh::regex::Parser::parse(string_view pattern, const uint32_t flags) noexce
 	return true;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Parser"
  *
  */
 awh::regex::Parser::Parser() noexcept :
@@ -6492,13 +6492,13 @@ awh::regex::Parser::Parser() noexcept :
 }
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Deferred"
  *
  */
 awh::regex::Parser::Deferred::Deferred() noexcept :
  node(INVALID_NODE), name(0), offset(0) {}
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Parser"
  *
  */
 awh::regex::Parser::~Parser() noexcept = default;

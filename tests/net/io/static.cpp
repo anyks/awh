@@ -24700,14 +24700,14 @@ typedef struct Bandwidth_Consumer {
 	// Достигнутая скорость передачи в октетах в секунду
 	double rate;
 	/**
-	 * @brief Конструктор
+	 * @brief Конструктор структуры "Bandwidth_Consumer"
 	 *
 	 */
 	explicit Bandwidth_Consumer() noexcept :
 	 egress{""}, ingress{""}, sender(0), receiver(0),
 	 queued(0), received(0), returned(0), backlog(0), offset(0), ready(false), corrupted(false), rate(0.0) {}
 	/**
-	 * @brief Конструктор
+	 * @brief Конструктор структуры "Bandwidth_Consumer"
 	 *
 	 * @param egress  предел на отправку данных
 	 * @param ingress предел на приём данных

@@ -250,14 +250,14 @@ namespace awh {
 			explicit Params() noexcept;
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Params"
 			 *
 			 * @param memory память в кибибайтах
 			 * @param passes число проходов
 			 * @param lanes  число дорожек
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Params"
 			 *
 			 * @param memory memory in kibibytes
 			 * @param passes number of the passes
@@ -348,10 +348,10 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Деструктор
+				 * @brief Деструктор класса "Anchor"
 				 *
 				 * \~english
-				 * @brief Destructor
+				 * @brief Destructor of the class "Anchor"
 				 *
 				 * \~
 				 */
@@ -483,13 +483,13 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Tsa"
 				 *
 				 * @param transport функция обмена с сервисом времени
 				 * @param trusted   сертификаты цепочки сервиса в кодировке DER
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Tsa"
 				 *
 				 * @param transport function of the exchange with the time service
 				 * @param trusted   certificates of the chain of the service in the DER encoding
@@ -499,10 +499,10 @@ namespace awh {
 				explicit Tsa(const transport_t & transport, const vector <vector <uint8_t>> & trusted) noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор
+				 * @brief Деструктор класса "Tsa"
 				 *
 				 * \~english
-				 * @brief Destructor
+				 * @brief Destructor of the class "Tsa"
 				 *
 				 * \~
 				 */
@@ -637,12 +637,12 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Tpm"
 				 *
 				 * @param transport функция обмена с модулем TPM
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Tpm"
 				 *
 				 * @param transport function of the exchange with the TPM module
 				 *
@@ -651,10 +651,10 @@ namespace awh {
 				explicit Tpm(const transport_t & transport) noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор
+				 * @brief Деструктор класса "Tpm"
 				 *
 				 * \~english
-				 * @brief Destructor
+				 * @brief Destructor of the class "Tpm"
 				 *
 				 * \~
 				 */
@@ -797,7 +797,7 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Token"
 				 *
 				 * @param module путь к динамическому модулю PKCS#11
 				 * @param uri    адрес токена и ключа в записи RFC 7512
@@ -806,7 +806,7 @@ namespace awh {
 				 * @param clock  якорь, который даёт текущее время
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Token"
 				 *
 				 * @param module path to the dynamic PKCS#11 module
 				 * @param uri    address of the token and of the key in the RFC 7512 record
@@ -819,10 +819,10 @@ namespace awh {
 				explicit Token(const string & module, const string & uri, const string & pin, const scheme_t scheme, anchor_t & clock) noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор
+				 * @brief Деструктор класса "Token"
 				 *
 				 * \~english
-				 * @brief Destructor
+				 * @brief Destructor of the class "Token"
 				 *
 				 * \~
 				 */
@@ -1273,20 +1273,20 @@ namespace awh {
 		public:
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Honey"
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the class "Honey"
 			 *
 			 * \~
 			 */
 			explicit Honey() noexcept;
 			/**
 			 * \~russian
-			 * @brief Деструктор
+			 * @brief Деструктор класса "Honey"
 			 *
 			 * \~english
-			 * @brief Destructor
+			 * @brief Destructor of the class "Honey"
 			 *
 			 * \~
 			 */

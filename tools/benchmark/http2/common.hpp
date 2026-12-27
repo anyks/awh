@@ -147,7 +147,7 @@ namespace rival {
 		 */
 		bool sensitive;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Field"
 		 *
 		 * @param name      название заголовка
 		 * @param value     значение заголовка
@@ -175,7 +175,7 @@ namespace rival {
 		// Суммарный объём выделенной памяти в октетах
 		size_t allocated;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Outcome"
 		 *
 		 */
 		explicit Outcome() noexcept :

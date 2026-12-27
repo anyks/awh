@@ -188,41 +188,41 @@ namespace {
 };
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Setting"
  *
  */
 awh::proto::http::h2::frame::Setting::Setting() noexcept :
  id(setting_t::HEADER_TABLE_SIZE), value(0) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Data"
  *
  */
 awh::proto::http::h2::frame::Data::Data() noexcept : endStream(false), data{""} {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Priority"
  *
  */
 awh::proto::http::h2::frame::Priority::Priority() noexcept :
  exclusive(false), weight(0), streamDep(0) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Goaway"
  *
  */
 awh::proto::http::h2::frame::Goaway::Goaway() noexcept :
  code(error_t::NO_ERROR), lastStreamId(0), debugData{""} {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Header"
  *
  */
 awh::proto::http::h2::frame::Header::Header() noexcept :
  type(frame_t::DATA), flags(flag::NONE), length(0), streamId(0) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Headers"
  *
  */
 awh::proto::http::h2::frame::Headers::Headers() noexcept :
@@ -234,7 +234,7 @@ awh::proto::http::h2::frame::Headers::Headers() noexcept :
  block{""} {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Push_Promise"
  *
  */
 awh::proto::http::h2::frame::Push_Promise::Push_Promise() noexcept :

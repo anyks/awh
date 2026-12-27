@@ -252,12 +252,12 @@ void awh::unit::Timer::callback(const callback_t & callback) noexcept {
 		this->_callback.set(eid, callback);
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Timer"
  *
  */
 awh::unit::Timer::Timer() noexcept : unit_t() {}
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Timer"
  *
  */
 awh::unit::Timer::~Timer() noexcept {

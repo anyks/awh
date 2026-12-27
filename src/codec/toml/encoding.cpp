@@ -1519,7 +1519,7 @@ void awh::codec::toml::Decoder::reset() noexcept {
 		this->_encoding = encoding_t::NONE;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Decoder"
  *
  */
 awh::codec::toml::Decoder::Decoder() noexcept :

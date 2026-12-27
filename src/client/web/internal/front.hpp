@@ -135,7 +135,7 @@ namespace awh {
 					// Провайдер ответа сервера
 					unique_ptr <proto::http::response_t> response;
 					/**
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "State"
 					 *
 					 */
 					explicit State() noexcept;
@@ -650,14 +650,14 @@ namespace awh {
 				const proto::http::provider_t * response(const uint64_t rid) const noexcept;
 			public:
 				/**
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Front"
 				 *
 				 * @param client фасад клиента WEB
 				 *
 				 */
 				explicit Front(web_t & client) noexcept;
 				/**
-				 * @brief Деструктор
+				 * @brief Деструктор класса "Front"
 				 *
 				 */
 				virtual ~Front() noexcept;
@@ -759,14 +759,14 @@ namespace awh {
 				void read(const uint8_t * buffer, const size_t size) noexcept override;
 			public:
 				/**
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Http1"
 				 *
 				 * @param client фасад клиента WEB
 				 *
 				 */
 				explicit Http1(web_t & client) noexcept;
 				/**
-				 * @brief Деструктор
+				 * @brief Деструктор класса "Http1"
 				 *
 				 */
 				~Http1() noexcept override;
@@ -867,14 +867,14 @@ namespace awh {
 				void writable(const uint64_t sid, const size_t room) noexcept override;
 			public:
 				/**
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Http2"
 				 *
 				 * @param client фасад клиента WEB
 				 *
 				 */
 				explicit Http2(web_t & client) noexcept;
 				/**
-				 * @brief Деструктор
+				 * @brief Деструктор класса "Http2"
 				 *
 				 */
 				~Http2() noexcept override;
@@ -1044,14 +1044,14 @@ namespace awh {
 				void stream(const uint64_t sid, const string & data, const bool fin) noexcept override;
 			public:
 				/**
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Http3"
 				 *
 				 * @param client фасад клиента WEB
 				 *
 				 */
 				explicit Http3(web_t & client) noexcept;
 				/**
-				 * @brief Деструктор
+				 * @brief Деструктор класса "Http3"
 				 *
 				 */
 				~Http3() noexcept override;

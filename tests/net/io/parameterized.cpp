@@ -1210,7 +1210,7 @@ TEST_P(IoIPCTestParameterizedFixture, IoIPCTest){
 					 */
 					struct child_guard_t {
 						/**
-						 * @brief Деструктор
+						 * @brief Деструктор структуры "child_guard_t"
 						 *
 						 */
 						~child_guard_t() noexcept {
@@ -1782,7 +1782,7 @@ TEST_P(IoIPCTestParameterizedFixture, IoIPCTest){
 					 */
 					struct child_guard_t {
 						/**
-						 * @brief Деструктор
+						 * @brief Деструктор структуры "child_guard_t"
 						 *
 						 */
 						~child_guard_t() noexcept {

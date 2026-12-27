@@ -176,7 +176,7 @@ namespace awh {
 			// Дополнительные сведения о прогоне для вывода
 			std::string details;
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Result"
 			 *
 			 */
 			explicit Result() noexcept;
@@ -198,7 +198,7 @@ namespace awh {
 			// Функция выполнения сценария
 			std::function <result_t ()> run;
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Scenario"
 			 *
 			 */
 			explicit Scenario() noexcept;

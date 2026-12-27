@@ -235,10 +235,10 @@ namespace awh {
 					size_t regions;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "State"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "State"
 					 *
 					 * \~
 					 */
@@ -271,10 +271,10 @@ namespace awh {
 					size_t returns;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "List"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "List"
 					 *
 					 * \~
 					 */
@@ -304,13 +304,13 @@ namespace awh {
 					struct Kept * next;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Kept"
 					 *
 					 * @param pages размер области в страницах кучи
 					 * @param next  следующая придержанная область того же размера
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Kept"
 					 *
 					 * @param pages size of the region in heap pages
 					 * @param next  next held region of the same size
@@ -937,10 +937,10 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Central"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Central"
 				 *
 				 * \~
 				 */

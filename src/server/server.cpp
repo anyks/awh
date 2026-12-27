@@ -42,20 +42,20 @@ using namespace std;
 using namespace placeholders;
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Domain_Name_System"
  *
  */
 awh::Server::Domain_Name_System::Domain_Name_System() noexcept :
  id(0), alive(15000), client(nullptr) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Identifier"
  *
  */
 awh::Server::Identifier::Identifier() noexcept : eid(0), cts(0) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Params"
  *
  */
 awh::Server::Params::Params() noexcept :
@@ -63,7 +63,7 @@ awh::Server::Params::Params() noexcept :
  protocol(event::protocol_t::NONE) {}
 
  /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Ciphertext"
  *
  */
 awh::Server::TLS::Ciphertext::Ciphertext() noexcept : offset(0), buffer{""} {}
@@ -4495,7 +4495,7 @@ bool awh::Server::clusterSetBufferSize(const pid_t pid, const event::action_t ac
 	);
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Server"
  *
  */
 awh::Server::Server() noexcept :
@@ -4586,7 +4586,7 @@ awh::Server::Server() noexcept :
 	this->_unit->quic.on <void (const pid_t, const event::status_t, const size_t)> ("cluster_available", &server_t::availableCluster, this, _1, _2, _3);
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Server"
  *
  * @param dns объект DNS-резолвера
  *
@@ -4695,7 +4695,7 @@ awh::Server::Server(unit::dns_t * dns) noexcept :
 	}
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Server"
  *
  * @param cts идентификатор шаблона контекста безопасности
  *
@@ -4790,7 +4790,7 @@ awh::Server::Server(const tls::coder::id_t cts) noexcept :
 	this->_unit->quic.on <void (const pid_t, const event::status_t, const size_t)> ("cluster_available", &server_t::availableCluster, this, _1, _2, _3);
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Server"
  *
  * @param cts идентификатор шаблона контекста безопасности
  * @param dns объект DNS-резолвера
@@ -4902,7 +4902,7 @@ awh::Server::Server(const tls::coder::id_t cts, unit::dns_t * dns) noexcept :
 	}
 }
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Server"
  *
  */
 awh::Server::~Server() noexcept {

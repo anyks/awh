@@ -105,7 +105,7 @@ class Random {
 		}
 	public:
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор класса "Random"
 		 *
 		 * @param seed начальное состояние источника
 		 *

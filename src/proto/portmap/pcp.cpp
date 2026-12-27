@@ -155,13 +155,13 @@ namespace {
 };
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Option"
  *
  */
 awh::proto::portmap::pcp::Option::Option() noexcept : code(option_t::NONE) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Request"
  *
  */
 awh::proto::portmap::pcp::Request::Request() noexcept :
@@ -170,7 +170,7 @@ awh::proto::portmap::pcp::Request::Request() noexcept :
  nonce{0}, client{0}, remote{0}, external{0} {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Response"
  *
  */
 awh::proto::portmap::pcp::Response::Response() noexcept :

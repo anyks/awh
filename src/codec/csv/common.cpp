@@ -821,14 +821,14 @@ bool awh::codec::csv::boolean(const string_view text, bool & result) noexcept {
 }
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Location"
  *
  */
 awh::codec::csv::Location::Location() noexcept :
  field(NO_INDEX), record(0) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Field"
  *
  */
 awh::codec::csv::Field::Field() noexcept :

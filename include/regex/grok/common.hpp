@@ -195,10 +195,10 @@ namespace awh {
 			string name;
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Field"
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Field"
 			 *
 			 * \~
 			 */
@@ -228,10 +228,10 @@ namespace awh {
 			string value;
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Value"
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Value"
 			 *
 			 * \~
 			 */
@@ -263,10 +263,10 @@ namespace awh {
 			vector <field_t> fields;
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Expression"
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Expression"
 			 *
 			 * \~
 			 */

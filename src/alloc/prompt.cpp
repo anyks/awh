@@ -136,7 +136,7 @@ namespace {
 				}
 			public:
 				/**
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Silence"
 				 *
 				 */
 				explicit Silence() noexcept : _muted(false), _tty(-1) {
@@ -192,7 +192,7 @@ namespace {
 				 */
 				Silence & operator = (const Silence &) = delete;
 				/**
-				 * @brief Деструктор
+				 * @brief Деструктор класса "Silence"
 				 *
 				 */
 				~Silence() noexcept {

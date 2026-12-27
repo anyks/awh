@@ -685,10 +685,10 @@ namespace awh {
 			uint32_t propertyCount;
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "ClassRef"
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "ClassRef"
 			 *
 			 * \~
 			 */
@@ -710,23 +710,23 @@ namespace awh {
 			uint32_t begin;
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Range"
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Range"
 			 *
 			 * \~
 			 */
 			explicit Range() noexcept;
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Range"
 			 *
 			 * @param begin нижняя граница диапазона включительно
 			 * @param end   верхняя граница диапазона включительно
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Range"
 			 *
 			 * @param begin lower bound of the range inclusive
 			 * @param end   upper bound of the range inclusive
@@ -769,23 +769,23 @@ namespace awh {
 			uint8_t negative;
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Property"
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Property"
 			 *
 			 * \~
 			 */
 			explicit Property() noexcept;
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Property"
 			 *
 			 * @param id       идентификатор свойства Юникода
 			 * @param negative флаг отрицания свойства
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Property"
 			 *
 			 * @param id       Unicode property identifier
 			 * @param negative property negation flag
@@ -831,10 +831,10 @@ namespace awh {
 			vector <property_t> properties;
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Class"
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Class"
 			 *
 			 * \~
 			 */
@@ -973,23 +973,23 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Span"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Span"
 				 *
 				 * \~
 				 */
 				explicit Span() noexcept : count(0), records(nullptr) {}
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Span"
 				 *
 				 * @param records указание на начало обозреваемого участка
 				 * @param count   количество записей обозреваемого участка
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Span"
 				 *
 				 * @param records pointer to the beginning of the viewed span
 				 * @param count   number of records of the viewed span
@@ -1854,10 +1854,10 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Sequence"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Sequence"
 				 *
 				 * \~
 				 */
@@ -1984,10 +1984,10 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Деструктор
+				 * @brief Деструктор класса "Sequence"
 				 *
 				 * \~english
-				 * @brief Destructor
+				 * @brief Destructor of the class "Sequence"
 				 *
 				 * \~
 				 */
@@ -2020,10 +2020,10 @@ namespace awh {
 			Span <property_t> properties;
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "ClassView"
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "ClassView"
 			 *
 			 * \~
 			 */
@@ -2239,10 +2239,10 @@ namespace awh {
 			};
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Node"
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Node"
 			 *
 			 * \~
 			 */

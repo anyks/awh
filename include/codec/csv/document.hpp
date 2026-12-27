@@ -1369,22 +1369,22 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Document"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Document"
 					 *
 					 * \~
 					 */
 					explicit Document() noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Document"
 					 *
 					 * @param settings настройки контейнера
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Document"
 					 *
 					 * @param settings settings of the container
 					 *
@@ -1393,10 +1393,10 @@ namespace awh {
 					explicit Document(const settings_t & settings) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор класса "Document"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the class "Document"
 					 *
 					 * \~
 					 */

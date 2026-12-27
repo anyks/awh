@@ -931,10 +931,10 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Name"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Name"
 					 *
 					 * \~
 					 */
@@ -1026,10 +1026,10 @@ namespace awh {
 				location_t location;
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор структуры "Property"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the structure "Property"
 				 *
 				 * \~
 				 */
@@ -1086,10 +1086,10 @@ namespace awh {
 				placement_t placement;
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор структуры "Comment"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the structure "Comment"
 				 *
 				 * \~
 				 */
@@ -1247,10 +1247,10 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Index"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Index"
 					 *
 					 * \~
 					 */
@@ -1285,10 +1285,10 @@ namespace awh {
 					Index(const Index & index) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор класса "Index"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the class "Index"
 					 *
 					 * \~
 					 */
@@ -1565,10 +1565,10 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Records"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Records"
 					 *
 					 * \~
 					 */
@@ -1603,10 +1603,10 @@ namespace awh {
 					Records(const Records & records) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор класса "Records"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the class "Records"
 					 *
 					 * \~
 					 */

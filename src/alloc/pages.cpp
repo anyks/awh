@@ -39,14 +39,14 @@
 using namespace std;
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "State"
  *
  */
 awh::alloc::Pages::State::State() noexcept :
  used(0), free(0), total(0), purged(0), chunks(0) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Span"
  *
  */
 awh::alloc::Pages::Span::Span() noexcept :
@@ -55,14 +55,14 @@ awh::alloc::Pages::Span::Span() noexcept :
  next(nullptr), prev(nullptr), chunk(nullptr), stack(nullptr), base(nullptr) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Chunk"
  *
  */
 awh::alloc::Pages::Chunk::Chunk() noexcept :
  used(0), size(0), served(0), next(nullptr), base(nullptr) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Registry"
  *
  */
 awh::alloc::Pages::Registry::Registry() noexcept :
@@ -2228,7 +2228,7 @@ const awh::alloc::Pages::state_t & awh::alloc::Pages::state() const noexcept {
 	return this->_state;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Pages"
  *
  */
 awh::alloc::Pages::Pages() noexcept :

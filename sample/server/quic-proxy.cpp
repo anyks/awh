@@ -307,7 +307,7 @@ class Proxy {
 		}
 	public:
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор класса "Proxy"
 		 *
 		 * @param server объект QUIC-сервера (фронтенд)
 		 * @param client объект клиента (исходящие соединения к бэкенду)

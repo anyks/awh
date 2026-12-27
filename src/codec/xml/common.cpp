@@ -971,7 +971,7 @@ template bool awh::codec::xml::numeric <float> (const string_view, float &) noex
 template bool awh::codec::xml::numeric <double> (const string_view, double &) noexcept;
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Attribute"
  *
  */
 awh::codec::xml::Attribute::Attribute() noexcept : defaulted(false) {}

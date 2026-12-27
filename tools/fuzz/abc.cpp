@@ -123,7 +123,7 @@ namespace {
 		// Количество поверенных заслонов разбора от враждебной записи
 		uint64_t guarded;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Statistic"
 		 *
 		 */
 		Statistic() noexcept :
@@ -182,7 +182,7 @@ namespace {
 			 (this->indefinite != other.indefinite) || (this->depth != other.depth));
 		}
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Event"
 		 *
 		 */
 		Event() noexcept :
@@ -825,7 +825,7 @@ namespace {
 			// Запоминаемые события разбора
 			vector <Event> * events;
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Sink"
 			 *
 			 */
 			Sink() noexcept : target(-1), counter(0), skipped(false), events(nullptr) {}

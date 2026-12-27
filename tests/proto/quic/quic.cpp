@@ -315,7 +315,7 @@ awh::tls::coder::id_t QuicSecurity::make(const awh::proto::quic::endpoint_t endp
 	return result;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "QuicSecurity"
  *
  */
 QuicSecurity::QuicSecurity() noexcept :
@@ -344,7 +344,7 @@ QuicSecurity::QuicSecurity() noexcept :
 	this->_server = this->make(awh::proto::quic::endpoint_t::SERVER, {awh::tls::coder::alpn_t{0, "h3"}});
 }
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "QuicSecurity"
  *
  */
 QuicSecurity::~QuicSecurity() noexcept {

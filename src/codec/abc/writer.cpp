@@ -1985,13 +1985,13 @@ bool awh::codec::abc::Writer::settings(const settings_t & settings) noexcept {
 	return true;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Writer"
  *
  */
 awh::codec::abc::Writer::Writer() noexcept :
  _failed(false), _documents(0), _error(error_t::NONE) {}
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Writer"
  *
  * @param settings настройки записи текста
  *
@@ -2002,7 +2002,7 @@ awh::codec::abc::Writer::Writer(const settings_t & settings) noexcept : Writer()
 }
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Naming"
  *
  * @param offset смещение записи имени поля
  * @param length длина записи имени поля
@@ -2012,7 +2012,7 @@ awh::codec::abc::Writer::Writer(const settings_t & settings) noexcept : Writer()
 awh::codec::abc::Writer::Naming::Naming() noexcept :
  offset(0), length(0), digest(0) {}
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Naming"
  *
  * @param offset смещение записи имени поля
  * @param length длина записи имени поля
@@ -2023,7 +2023,7 @@ awh::codec::abc::Writer::Naming::Naming(const uint32_t offset, const uint32_t le
  offset(offset), length(length), digest(digest) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Frame"
  *
  */
 awh::codec::abc::Writer::Frame::Frame() noexcept :
@@ -2032,7 +2032,7 @@ awh::codec::abc::Writer::Frame::Frame() noexcept :
  base(0), hashed(0), spanned(0), remain(0) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Cut"
  *
  * @param offset смещение врезки в буфере собираемой записи
  * @param buffer буфер октетов врезки

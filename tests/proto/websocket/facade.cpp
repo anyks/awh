@@ -110,7 +110,7 @@ namespace {
 		// Код закрытия сессии по событию фасада
 		uint16_t closeCode;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Result"
 		 *
 		 */
 		explicit Result() noexcept :
@@ -149,7 +149,7 @@ namespace {
 				}
 			}
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "ProbeClient"
 			 *
 			 */
 			explicit ProbeClient() noexcept : client_t(), _connected(false) {}
@@ -370,7 +370,7 @@ namespace {
 				return this->_result;
 			}
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Harness"
 			 *
 			 */
 			explicit Harness() noexcept : _notifier(), _watchdog(0), _server(), _client(), _codec(), _ctx(), _rx(), _stage(0), _port(0), _result() {}
@@ -682,7 +682,7 @@ class H2Harness {
 			return this->_result;
 		}
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор класса "H2Harness"
 		 *
 		 */
 		explicit H2Harness() noexcept : _notifier(), _watchdog(0), _server(), _client(), _parser(), _codec(), _ctx(), _streamId(0), _requestSent(false), _frameSent(false), _rx(), _result() {}
@@ -1084,7 +1084,7 @@ class H3WsHarness {
 			return this->_result;
 		}
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор класса "H3WsHarness"
 		 *
 		 * @param security тестовое окружение транспортной безопасности
 		 * @param port     порт прослушивания сервера
@@ -1354,7 +1354,7 @@ namespace {
 				return result;
 			}
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "SctpHarness"
 			 *
 			 */
 			explicit SctpHarness() noexcept : _notifier(), _watchdog(0), _server(), _client(), _codec(), _ctx(), _rx(), _echoed(false), _timedOut(false) {}
@@ -1901,7 +1901,7 @@ namespace {
 				this->_waitPong = waitPong;
 			}
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "ClientFacadeHarness"
 			 *
 			 */
 			explicit ClientFacadeHarness(const event::type_t type = event::type_t::STREAM, const event::protocol_t protocol = event::protocol_t::TCP, const proto::http::version_t version = proto::http::version_t::HTTP1_1, QuicSecurity * security = nullptr, const proto::http::auth_t::type_t scheme = proto::http::auth_t::type_t::NONE, const proto::http::auth_t::hash_t hash = proto::http::auth_t::hash_t::SHA256, const bool multi = false, const bool permessage = false) noexcept : _notifier(), _watchdog(0), _server(), _client(), _security(security), _port(0), _result(), _type(type), _protocol(protocol), _version(version), _scheme(scheme), _hash(hash), _multi(multi), _permessage(permessage), _origin(), _origins(), _attempts(1), _clientPing(false), _serverPing(false), _pingInterval(0), _waitPong(0), _clientPayload(), _serverPayload() {}
@@ -3196,7 +3196,7 @@ namespace {
 				return this->_refused;
 			}
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "ClientFacadeProxyHarness"
 			 *
 			 */
 			explicit ClientFacadeProxyHarness() noexcept : _notifier(), _watchdog(0), _result(), _refused(false), _socks5(false), _closing(false), _wrongAuth(false), _originPort(pickTestPort(24700)), _proxyPort(pickTestPort(24800)), _scheme(proto::http::auth_t::type_t::NONE), _hash(proto::http::auth_t::hash_t::MD5), _dns(event::family_t::IPV4), _origin(), _proxy(), _socks(), _client() {}
@@ -3791,7 +3791,7 @@ namespace {
 				return this->_broken;
 			}
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "ClientFacadeFragmentHarness"
 			 *
 			 */
 			explicit ClientFacadeFragmentHarness() noexcept :
@@ -4067,7 +4067,7 @@ namespace {
 				return this->_broken;
 			}
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "ClientFacadeDeflateHarness"
 			 *
 			 */
 			explicit ClientFacadeDeflateHarness() noexcept : _notifier(), _watchdog(0), _server(), _client(), _port(0), _result(), _broken(false), _burst(false), _received(0), _expected() {
@@ -4413,7 +4413,7 @@ namespace {
 				return this->_broken;
 			}
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "ClientFacadeLargeHarness"
 			 *
 			 * @param type     тип сокета транспорта прогона
 			 * @param protocol протокол транспорта прогона
@@ -4744,7 +4744,7 @@ namespace {
 				return this->_result;
 			}
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "ServerPingTimeoutHarness"
 			 *
 			 */
 			explicit ServerPingTimeoutHarness() noexcept : _notifier(), _watchdog(0), _server(), _client(), _rx(), _stage(0), _port(0), _result(), _pingSeen(false) {}
@@ -5234,7 +5234,7 @@ namespace {
 				return this->_result;
 			}
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "ClientPingTimeoutHarness"
 			 *
 			 */
 			explicit ClientPingTimeoutHarness() noexcept :

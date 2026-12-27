@@ -3410,7 +3410,7 @@ bool awh::codec::abc::Reader::settings(const settings_t & settings) noexcept {
 	return true;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Reader"
  *
  */
 awh::codec::abc::Reader::Reader() noexcept :
@@ -3428,7 +3428,7 @@ awh::codec::abc::Reader::Reader() noexcept :
 	this->_location.depth = 0;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Reader"
  *
  * @param settings настройки разбора текста
  *
@@ -3439,7 +3439,7 @@ awh::codec::abc::Reader::Reader(const settings_t & settings) noexcept : Reader()
 }
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Value"
  *
  */
 awh::codec::abc::Reader::Value::Value() noexcept :
@@ -3448,7 +3448,7 @@ awh::codec::abc::Reader::Value::Value() noexcept :
  real(0.0), count(0), number(0), integer(0), exponent(0) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Frame"
  *
  */
 awh::codec::abc::Reader::Frame::Frame() noexcept :
@@ -3456,7 +3456,7 @@ awh::codec::abc::Reader::Frame::Frame() noexcept :
  mapping(false), indefinite(false), expectKey(false),
  base(0), mark(0), hashed(0), beyond(0), remain(0), gathered(0) {}
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Record"
  *
  */
 awh::codec::abc::Reader::Record::Record() noexcept :
@@ -3464,7 +3464,7 @@ awh::codec::abc::Reader::Record::Record() noexcept :
  real(0.0), count(0), number(0), integer(0), exponent(0),
  type(type_t::UNDEFINED), event(event_t::NONE) {}
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Naming"
  *
  * @param offset смещение записи имени поля
  * @param length длина записи имени поля

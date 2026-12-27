@@ -59,7 +59,7 @@
 using namespace std;
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Address"
  *
  * @param size размер адреса
  *
@@ -67,14 +67,14 @@ using namespace std;
 awh::net::Address::Address(const uint16_t size) noexcept : size(size) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Address_MAC"
  *
  */
 awh::net::Address_MAC::Address_MAC() noexcept :
  addr_t(6), address{0} {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Address_Network"
  *
  * @param prefix префикс сети
  * @param size   размер адреса
@@ -84,27 +84,27 @@ awh::net::Address_Network::Address_Network(const uint8_t prefix, const uint16_t 
  addr_t(size), prefix(prefix) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Address_Network_IPv4"
  *
  */
 awh::net::Address_Network_IPv4::Address_Network_IPv4() noexcept :
  addr_net_t(32, 4), address(0) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Address_Network_IPv6"
  *
  */
 awh::net::Address_Network_IPv6::Address_Network_IPv6() noexcept :
  addr_net_t(128, 16), zone(0), address{0} {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Address_Filesystem"
  *
  */
 awh::net::Address_Filesystem::Address_Filesystem() noexcept : address{""} {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Source"
  *
  * @param ip адрес сетевого подключения
  *
@@ -114,7 +114,7 @@ awh::net::Source::Source(unique_ptr <addr_t> ip) noexcept :
  mac(make_unique <addr_mac_t> ()) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Attributes"
  *
  * @param type тип адреса подключения
  *
@@ -122,33 +122,33 @@ awh::net::Source::Source(unique_ptr <addr_t> ip) noexcept :
 awh::net::Attributes::Attributes(const type_t type) noexcept : type(type) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Attributes_FQDN"
  *
  */
 awh::net::Attributes_FQDN::Attributes_FQDN() noexcept :
  attr_t(type_t::FQDN), port(0), domain{""} {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Attributes_Network"
  *
  */
 awh::net::Attributes_Network::Attributes_Network() noexcept :
  attr_t(type_t::NONE), port(0), ip(nullptr) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Attributes_Unix_Domain_Socket"
  *
  */
 awh::net::Attributes_Unix_Domain_Socket::Attributes_Unix_Domain_Socket() noexcept :
  attr_t(type_t::FS), path(nullptr) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Origin_Key"
  *
  */
 awh::net::Origin_Key::Origin_Key() noexcept : size(0), data{0} {}
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Origin_Key"
  *
  * @param data данные ключа сессии
  * @param size размер ключа сессии
@@ -165,7 +165,7 @@ awh::net::Origin_Key::Origin_Key(const uint8_t * data, const uint8_t size) noexc
 }
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Datagram_Info"
  *
  */
 awh::net::Datagram_Info::Datagram_Info() noexcept :
@@ -176,7 +176,7 @@ awh::net::Datagram_Info::Datagram_Info() noexcept :
  trafficClass(event::dscp_t::CS0) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Tunnel_Info"
  *
  */
 awh::net::Tunnel_Info::Tunnel_Info() noexcept :
@@ -186,7 +186,7 @@ awh::net::Tunnel_Info::Tunnel_Info() noexcept :
  target(nullptr), source(nullptr) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Interface"
  *
  */
 awh::net::Interface::Interface() noexcept : name{""}, mtu(0), flags{} {}
@@ -196,7 +196,7 @@ awh::net::Interface::Interface() noexcept : name{""}, mtu(0), flags{} {}
  */
 #if defined(__linux__) || defined(__FreeBSD__) || defined(__sun)
 	/**
-	 * @brief Конструктор
+	 * @brief Конструктор структуры "Message_Info"
 	 *
 	 */
 	awh::net::sctp::Message_Info::Message_Info() noexcept :
@@ -204,7 +204,7 @@ awh::net::Interface::Interface() noexcept : name{""}, mtu(0), flags{} {}
 	 num(0), ttl(0), ctx(0) {}
 
 	/**
-	 * @brief Конструктор
+	 * @brief Конструктор структуры "Received_Message_Info"
 	 *
 	 */
 	awh::net::sctp::Received_Message_Info::Received_Message_Info() noexcept :
@@ -212,7 +212,7 @@ awh::net::Interface::Interface() noexcept : name{""}, mtu(0), flags{} {}
 	 ctx(0), ppid(0), cumtsn(0) {}
 
 	/**
-	 * @brief Конструктор
+	 * @brief Конструктор структуры "Initialization_Message"
 	 *
 	 */
 	awh::net::sctp::Initialization_Message::Initialization_Message() noexcept :
@@ -220,7 +220,7 @@ awh::net::Interface::Interface() noexcept : name{""}, mtu(0), flags{} {}
 	 ostreams(5), istreams(5) {}
 
 	/**
-	 * @brief Конструктор
+	 * @brief Конструктор структуры "Status"
 	 *
 	 */
 	awh::net::sctp::Status::Status() noexcept :
@@ -231,27 +231,27 @@ awh::net::Interface::Interface() noexcept : name{""}, mtu(0), flags{} {}
 	 state(state_status_t::NONE) {}
 
 	/**
-	 * @brief Конструктор
+	 * @brief Конструктор структуры "Error"
 	 *
 	 */
 	awh::net::sctp::Error::Error() noexcept :
 	 code(0), message{""} {}
 
 	/**
-	 * @brief Конструктор
+	 * @brief Конструктор структуры "Event"
 	 *
 	 */
 	awh::net::sctp::Event::Event() noexcept :
 	 id(0), type(event_type_t::NONE) {}
 
 	/**
-	 * @brief Конструктор
+	 * @brief Конструктор структуры "Event_Adaptation"
 	 *
 	 */
 	awh::net::sctp::Event_Adaptation::Event_Adaptation() noexcept : indication(0) {}
 
 	/**
-	 * @brief Конструктор
+	 * @brief Конструктор структуры "Event_Association_Change"
 	 *
 	 */
 	awh::net::sctp::Event_Association_Change::Event_Association_Change() noexcept :
@@ -259,21 +259,21 @@ awh::net::Interface::Interface() noexcept : name{""}, mtu(0), flags{} {}
 	 state(assoc_state_t::NONE) {}
 
 	/**
-	 * @brief Конструктор
+	 * @brief Конструктор структуры "Event_Association_Reset"
 	 *
 	 */
 	awh::net::sctp::Event_Association_Reset::Event_Association_Reset() noexcept :
 	 localTSN(0), remoteTSN(0) {}
 
 	/**
-	 * @brief Конструктор
+	 * @brief Конструктор структуры "Event_Address_Change"
 	 *
 	 */
 	awh::net::sctp::Event_Address_Change::Event_Address_Change() noexcept :
 	 state(paddr_state_t::NONE), addr(nullptr) {}
 
 	/**
-	 * @brief Конструктор
+	 * @brief Конструктор структуры "Partial_Delivery_Event"
 	 *
 	 */
 	awh::net::sctp::Partial_Delivery_Event::Partial_Delivery_Event() noexcept :
@@ -281,20 +281,20 @@ awh::net::Interface::Interface() noexcept : name{""}, mtu(0), flags{} {}
 	 indication(pdapi_indics_t::NONE) {}
 
 	/**
-	 * @brief Конструктор
+	 * @brief Конструктор структуры "Event_Authentication"
 	 *
 	 */
 	awh::net::sctp::Event_Authentication::Event_Authentication() noexcept :
 	 key(0), indication(auth_indics_t::NONE) {}
 
 	/**
-	 * @brief Конструктор
+	 * @brief Конструктор структуры "Event_Send_Failed"
 	 *
 	 */
 	awh::net::sctp::Event_Send_Failed::Event_Send_Failed() noexcept : status(send_failed_t::NONE) {}
 
 	/**
-	 * @brief Конструктор
+	 * @brief Конструктор структуры "Event_Stream_Change"
 	 *
 	 */
 	awh::net::sctp::Event_Stream_Change::Event_Stream_Change() noexcept :

@@ -50,7 +50,7 @@ namespace awh {
 		 captures(0), newline(newline_t::LF) {}
 
 		 /**
-		  * @brief Конструктор
+		  * @brief Конструктор структуры "Instruction"
 		  *
 		  */
 		Instruction::Instruction() noexcept : type(opcode_t::MATCH), repeat(1), flags(0), letter{} {}

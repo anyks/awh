@@ -535,7 +535,7 @@ TEST(GuardFixture, DisabledGuardStaysDisabled){
 			size_t _taken;
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Blind"
 			 *
 			 */
 			Blind() noexcept : _system(), _taken(0) {}

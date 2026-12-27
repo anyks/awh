@@ -65,7 +65,7 @@ namespace {
 		// Количество переданных пиру октетов шифртекста
 		size_t sent;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Endpoint"
 		 *
 		 */
 		explicit Endpoint() noexcept :

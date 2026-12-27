@@ -92,7 +92,7 @@ namespace {
 		qos_remove_t remove;     // Снятие потока с сокета
 		qos_set_t set;           // Правка настроек потока
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "qwave_t"
 		 *
 		 */
 		qwave_t() noexcept :
@@ -111,7 +111,7 @@ namespace {
 		awh::event::dscp_t dscp;   // Запрошенный класс обслуживания
 		QOS_FLOWID flow;           // Номер заведённого потока
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "entry_t"
 		 *
 		 */
 		entry_t() noexcept : dscp(awh::event::dscp_t::CS0), flow(0) {}
@@ -139,7 +139,7 @@ namespace {
 	 */
 	struct muted_state_t : public awh::lock_state_t <MutexType> {
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "muted_state_t"
 		 *
 		 */
 		muted_state_t() noexcept {

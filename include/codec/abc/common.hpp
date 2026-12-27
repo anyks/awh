@@ -750,23 +750,23 @@ namespace awh {
 				const void * buffer;
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор структуры "Piece"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the structure "Piece"
 				 *
 				 * \~
 				 */
 				explicit Piece() noexcept;
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор структуры "Piece"
 				 *
 				 * @param buffer буфер октетов куска выдачи
 				 * @param size   размер октетов куска выдачи
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the structure "Piece"
 				 *
 				 * @param buffer buffer of the octets of the piece of the issuance
 				 * @param size   size of the octets of the piece of the issuance
@@ -800,10 +800,10 @@ namespace awh {
 				uint32_t depth;
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор структуры "Location"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the structure "Location"
 				 *
 				 * \~
 				 */

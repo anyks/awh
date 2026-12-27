@@ -197,20 +197,20 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Timer"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Timer"
 				 *
 				 * \~
 				 */
 				explicit Timer() noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор
+				 * @brief Деструктор класса "Timer"
 				 *
 				 * \~english
-				 * @brief Destructor
+				 * @brief Destructor of the class "Timer"
 				 *
 				 * \~
 				 */

@@ -266,10 +266,10 @@ namespace awh {
 					char delimiter;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Settings"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Settings"
 					 *
 					 * \~
 					 */
@@ -1101,20 +1101,20 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Args"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Args"
 				 *
 				 * \~
 				 */
 				explicit Args() noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор
+				 * @brief Деструктор класса "Args"
 				 *
 				 * \~english
-				 * @brief Destructor
+				 * @brief Destructor of the class "Args"
 				 *
 				 * \~
 				 */

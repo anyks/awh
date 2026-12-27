@@ -89,7 +89,7 @@ namespace {
 	 */
 	struct SilencerSetup {
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "SilencerSetup"
 		 *
 		 */
 		SilencerSetup() noexcept {

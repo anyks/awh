@@ -43,14 +43,14 @@ using namespace std;
 using namespace placeholders;
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Transport"
  *
  */
 awh::client::Websocket::Proxy::Transport::Transport() noexcept :
  socket(event::type_t::STREAM), protocol(event::protocol_t::TCP) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Proxy"
  *
  */
 awh::client::Websocket::Proxy::Proxy() noexcept :
@@ -62,7 +62,7 @@ awh::client::Websocket::Proxy::Proxy() noexcept :
  scheme(proto::http::auth_t::type_t::NONE) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Peer"
  *
  */
 awh::client::Websocket::Peer::Peer() noexcept :
@@ -1442,7 +1442,7 @@ bool awh::client::Websocket::sendMessage(const uint64_t sid, const void * buffer
 	return result;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Websocket"
  *
  */
 awh::client::Websocket::Websocket() noexcept :
@@ -1521,7 +1521,7 @@ awh::client::Websocket::Websocket(const tls::coder::id_t ctl, unit::dns_t * dns)
 	#endif
 }
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Websocket"
  *
  */
 awh::client::Websocket::~Websocket() noexcept {

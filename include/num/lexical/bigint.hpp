@@ -228,10 +228,10 @@ namespace awh {
 			uint16_t length;
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Limbs"
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Limbs"
 			 *
 			 * \~
 			 */
@@ -1267,11 +1267,11 @@ namespace awh {
 			limbs_t <BIGINT_LIMBS> vec;
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "BigInt"
 			 *
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "BigInt"
 			 *
 			 * \~
 			 */
@@ -1322,12 +1322,12 @@ namespace awh {
 			BigInt & operator = (BigInt &&) = delete;
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "BigInt"
 			 *
 			 * @param value исходное 64-битное значение
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "BigInt"
 			 *
 			 * @param value source 64-bit value
 			 *

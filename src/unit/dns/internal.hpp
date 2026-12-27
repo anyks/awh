@@ -127,7 +127,7 @@ namespace awh {
 					// Парсер HTTP/2 соединения DoH
 					unique_ptr <proto::http::parser_http2_t> http2;
 					/**
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Slot"
 					 *
 					 */
 					explicit Slot() noexcept :
@@ -484,14 +484,14 @@ namespace awh {
 				bool send(const event::id_t eid, const uint8_t * data, const size_t size) noexcept;
 			public:
 				/**
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Secure"
 				 *
 				 * @param owner резолвер-владелец состояния
 				 *
 				 */
 				explicit Secure(dns_t * owner) noexcept : _dns(owner) {}
 				/**
-				 * @brief Деструктор
+				 * @brief Деструктор класса "Secure"
 				 *
 				 */
 				~Secure() noexcept = default;

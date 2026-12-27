@@ -489,13 +489,13 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Front"
 				 *
 				 * @param server фасад прокси-сервера
 				 * @param eid    идентификатор события соединения
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Front"
 				 *
 				 * @param server proxy server facade
 				 * @param eid    connection event identifier
@@ -505,10 +505,10 @@ namespace awh {
 				explicit Front(http_proxy_t & server, const event::id_t eid) noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор
+				 * @brief Деструктор класса "Front"
 				 *
 				 * \~english
-				 * @brief Destructor
+				 * @brief Destructor of the class "Front"
 				 *
 				 * \~
 				 */
@@ -772,13 +772,13 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Http2"
 				 *
 				 * @param server фасад прокси-сервера
 				 * @param eid    идентификатор события соединения
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Http2"
 				 *
 				 * @param server proxy server facade
 				 * @param eid    connection event identifier
@@ -1243,13 +1243,13 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Http3"
 				 *
 				 * @param server фасад прокси-сервера
 				 * @param eid    идентификатор события соединения
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Http3"
 				 *
 				 * @param server proxy server facade
 				 * @param eid    connection event identifier

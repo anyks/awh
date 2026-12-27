@@ -340,7 +340,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Settings"
  *
  */
 awh::codec::toml::Reader::Settings::Settings() noexcept :
@@ -677,7 +677,7 @@ void awh::codec::toml::Reader::Names::Slot::release() noexcept {
 	this->state = FREE;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Slot"
  *
  */
 awh::codec::toml::Reader::Names::Slot::Slot() noexcept : state(FREE), kind(static_cast <kind_t> (0)), length(0), key{} {}
@@ -1035,12 +1035,12 @@ awh::codec::toml::Reader::Names & awh::codec::toml::Reader::Names::operator = (N
 	return (* this);
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Names"
  *
  */
 awh::codec::toml::Reader::Names::Names() noexcept : capacity(64), occupied(0), buried(0), slots(this->embedded), detached(false) {}
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Names"
  *
  * @param names копируемый указатель имён
  *
@@ -1060,7 +1060,7 @@ awh::codec::toml::Reader::Names::Names(Names && names) noexcept : Names() {
 	(* this) = ::move(names);
 }
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Names"
  *
  */
 awh::codec::toml::Reader::Names::~Names() noexcept {
@@ -5921,7 +5921,7 @@ void awh::codec::toml::Reader::reset() noexcept {
 	this->_errorLocation = location_t();
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Reader"
  *
  */
 awh::codec::toml::Reader::Reader() noexcept :
@@ -5934,7 +5934,7 @@ awh::codec::toml::Reader::Reader() noexcept :
  _error(error_t::NONE),
  _decoding(error_t::NONE) {}
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Reader"
  *
  * @param settings настройки разбора текста настроек
  *
@@ -5952,13 +5952,13 @@ awh::codec::toml::Reader::Reader(const settings_t & settings) noexcept :
 }
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Segment"
  *
  */
 awh::codec::toml::Reader::Segment::Segment() noexcept : naming(naming_t::BARE) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Item"
  *
  */
 awh::codec::toml::Reader::Item::Item() noexcept :
@@ -5968,7 +5968,7 @@ awh::codec::toml::Reader::Item::Item() noexcept :
  radix(radix_t::DECIMAL), quoting(string_t::BASIC) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Pending"
  *
  * @param name    объявляемое полное имя
  * @param kind    род объявляемого имени

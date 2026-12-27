@@ -127,13 +127,13 @@ namespace awh {
 		public:
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Holder"
 			 *
 			 * @param status ссылка на стек статусов
 			 * @param mtx    ссылка на внешний мьютекс владельца стека статусов
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the class "Holder"
 			 *
 			 * @param status reference to the stack of statuses
 			 * @param mtx    reference to the external mutex of the owner of the stack of statuses
@@ -144,10 +144,10 @@ namespace awh {
 			 _flag(false), _status(status), _mtx(mtx) {}
 			/**
 			 * \~russian
-			 * @brief Деструктор
+			 * @brief Деструктор класса "Holder"
 			 *
 			 * \~english
-			 * @brief Destructor
+			 * @brief Destructor of the class "Holder"
 			 *
 			 * \~
 			 */

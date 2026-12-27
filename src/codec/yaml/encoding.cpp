@@ -1578,7 +1578,7 @@ bool awh::codec::yaml::Decoder::convert(const void * buffer, const size_t size, 
 	return false;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Decoder"
  *
  */
 awh::codec::yaml::Decoder::Decoder() noexcept :

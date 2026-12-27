@@ -298,10 +298,10 @@ namespace awh {
 					string internalClient;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Mapping"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Mapping"
 					 *
 					 * \~
 					 */
@@ -394,10 +394,10 @@ namespace awh {
 					string internalClient;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Pinhole"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Pinhole"
 					 *
 					 * \~
 					 */
@@ -435,10 +435,10 @@ namespace awh {
 					bool valid() const noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Request"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Request"
 					 *
 					 * \~
 					 */

@@ -116,7 +116,7 @@ namespace {
 		// Состояние прогона сценария
 		echo_t * state;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Connection"
 		 *
 		 */
 		explicit Connection() noexcept :
@@ -159,7 +159,7 @@ namespace {
 		// Конец измерения передачи
 		std::chrono::steady_clock::time_point finish;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Stream"
 		 *
 		 */
 		explicit Stream() noexcept :
@@ -198,7 +198,7 @@ namespace {
 		// Количество полных измеренных циклов
 		size_t done;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Handshake"
 		 *
 		 */
 		explicit Handshake() noexcept :
@@ -352,7 +352,7 @@ namespace {
 		// Буфер следующей отправки
 		char pending[ECHO_PAYLOAD];
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Echo_Peer"
 		 *
 		 */
 		explicit Echo_Peer() noexcept :
@@ -392,7 +392,7 @@ namespace {
 		// Серверные подключения, живущие до закрытия цикла
 		vector <unique_ptr <echo_peer_t>> peers;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Echo_State"
 		 *
 		 */
 		explicit Echo_State() noexcept :
@@ -929,7 +929,7 @@ namespace {
 		// Состояние прогона сценария
 		echo_t * state;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Datagram"
 		 *
 		 */
 		explicit Datagram() noexcept : handle{}, state(nullptr) {}

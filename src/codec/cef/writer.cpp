@@ -1042,13 +1042,13 @@ bool awh::codec::cef::Writer::write(const abc::value_t & value, string & result)
 	return true;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Writer"
  *
  */
 awh::codec::cef::Writer::Writer() noexcept :
  _error(error_t::NONE) {}
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Writer"
  *
  * @param settings настройки записи текста
  *
@@ -1059,7 +1059,7 @@ awh::codec::cef::Writer::Writer(const settings_t & settings) noexcept : Writer()
 }
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Settings"
  *
  */
 awh::codec::cef::Writer::Settings::Settings() noexcept :

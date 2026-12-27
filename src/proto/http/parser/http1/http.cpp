@@ -1426,7 +1426,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор
+ * @brief Метод получения строгого набора ограничений
  *
  */
 awh::proto::http::Parser_HTTP::Limits awh::proto::http::Parser_HTTP::Limits::strict() noexcept {
@@ -1443,7 +1443,7 @@ awh::proto::http::Parser_HTTP::Limits awh::proto::http::Parser_HTTP::Limits::str
 }
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Limits"
  *
  */
 awh::proto::http::Parser_HTTP::Limits::Limits() noexcept :
@@ -1456,7 +1456,7 @@ awh::proto::http::Parser_HTTP::Limits::Limits() noexcept :
  maxChunkSize(MAX_CHUNK_SIZE) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Flags"
  *
  */
 awh::proto::http::Parser_HTTP::Message::Flags::Flags() noexcept :
@@ -1607,21 +1607,21 @@ awh::proto::http::Parser_HTTP::Message::Message(const Message & message) noexcep
  bodySize(message.bodySize),
  provider(message.provider != nullptr ? message.provider->clone() : nullptr) {}
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Message"
  *
  */
 awh::proto::http::Parser_HTTP::Message::Message() noexcept :
  part(part_t::NONE), phase(phase_t::NONE), bodySize(-1), provider(nullptr) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Header"
  *
  */
 awh::proto::http::Parser_HTTP::Header::Header() noexcept :
  name{""}, value{""}, chunkExt{""} {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Statistics_Body"
  *
  */
 awh::proto::http::Parser_HTTP::Statistics_Body::Statistics_Body() noexcept :
@@ -1629,14 +1629,14 @@ awh::proto::http::Parser_HTTP::Statistics_Body::Statistics_Body() noexcept :
  contentLength(0), bytesRemaining(0) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Statistics_Headers"
  *
  */
 awh::proto::http::Parser_HTTP::Statistics_Headers::Statistics_Headers() noexcept :
  count(0), bytes(0), lineBytes(0), chunkLineBytes(0) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Flags"
  *
  */
 awh::proto::http::Parser_HTTP::Flags::Flags() noexcept :
@@ -1647,7 +1647,7 @@ awh::proto::http::Parser_HTTP::Flags::Flags() noexcept :
  transferEncodingChunkedFinal(false) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Sender"
  *
  */
 awh::proto::http::Parser_HTTP::Sender::Sender() noexcept :
@@ -1664,7 +1664,7 @@ awh::proto::http::Parser_HTTP::Sender::Sender() noexcept :
  source(nullptr) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Callbacks"
  *
  */
 awh::proto::http::Parser_HTTP::Callbacks::Callbacks() noexcept :
@@ -7269,7 +7269,7 @@ void awh::proto::http::Parser_HTTP::on(writable_callback_t callback) noexcept {
 	this->_callbacks.writable = ::move(callback);
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Parser_HTTP"
  *
  * @param direct направление трафика (запрос/ответ)
  *
@@ -7296,7 +7296,7 @@ awh::proto::http::Parser_HTTP::Parser_HTTP(const direct_t direct) noexcept :
 	}
 }
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Parser_HTTP"
  *
  */
 awh::proto::http::Parser_HTTP::~Parser_HTTP() noexcept {}

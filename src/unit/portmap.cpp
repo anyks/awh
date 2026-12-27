@@ -110,7 +110,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Mapping"
  *
  */
 awh::unit::Portmap::Mapping::Mapping() noexcept :
@@ -119,13 +119,13 @@ awh::unit::Portmap::Mapping::Mapping() noexcept :
  remoteHost{""}, description{""}, internalClient{""} {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Exchange"
  *
  */
 awh::unit::Portmap::Exchange::Exchange() noexcept : waiting(false), attempt(0), eid(0) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Epoch"
  *
  */
 awh::unit::Portmap::Epoch::Epoch() noexcept : filled(false), value(0), stamp(0) {}
@@ -3686,7 +3686,7 @@ void awh::unit::Portmap::callback(const callback_t & callback) noexcept {
 	this->_callback.set("mappings", callback);
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Portmap"
  *
  */
 awh::unit::Portmap::Portmap() noexcept :
@@ -3698,7 +3698,7 @@ awh::unit::Portmap::Portmap() noexcept :
  _control{""}, _service{""}, _location{""},
  _parser(awh::proto::http::direct_t::RESPONSE), _address(nullptr) {}
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Portmap"
  *
  */
 awh::unit::Portmap::~Portmap() noexcept {

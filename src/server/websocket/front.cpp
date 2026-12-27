@@ -1013,7 +1013,7 @@ bool awh::server::Websocket::Front::sendFrame(const uint64_t sid, const proto::w
 	return result;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Front"
  *
  * @param server фасад сервера WebSocket
  * @param eid    идентификатор события соединения
@@ -1022,7 +1022,7 @@ bool awh::server::Websocket::Front::sendFrame(const uint64_t sid, const proto::w
 awh::server::Websocket::Front::Front(websocket_t & server, const event::id_t eid) noexcept :
  _flushing(false), _eid(eid), _pingSeq(0), _server(server) {}
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Front"
  *
  */
 awh::server::Websocket::Front::~Front() noexcept = default;

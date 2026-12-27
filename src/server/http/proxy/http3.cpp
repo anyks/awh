@@ -1202,7 +1202,7 @@ bool awh::server::HttpProxy::Http3::data(const uint8_t * buffer, const size_t si
 	return this->queue(buffer, size, endStream, sid);
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Http3"
  *
  * @param server фасад прокси-сервера
  * @param eid    идентификатор события соединения

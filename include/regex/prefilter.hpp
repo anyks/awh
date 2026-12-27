@@ -941,10 +941,10 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Prefilter"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Prefilter"
 				 *
 				 * \~
 				 */

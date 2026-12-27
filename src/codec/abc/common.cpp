@@ -781,13 +781,13 @@ bool awh::codec::abc::indexed(const string_view segment, size_t & result) noexce
 }
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Piece"
  *
  */
 awh::codec::abc::Piece::Piece() noexcept : size(0), buffer(nullptr) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Piece"
  *
  * @param buffer буфер октетов куска выдачи
  * @param size   размер октетов куска выдачи
@@ -796,7 +796,7 @@ awh::codec::abc::Piece::Piece() noexcept : size(0), buffer(nullptr) {}
 awh::codec::abc::Piece::Piece(const void * buffer, const size_t size) noexcept : size(size), buffer(buffer) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Location"
  *
  */
 awh::codec::abc::Location::Location() noexcept : depth(0) {}

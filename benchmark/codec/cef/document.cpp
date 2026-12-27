@@ -50,7 +50,7 @@ namespace {
 	 */
 	struct SilentCefDocument {
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "SilentCefDocument"
 		 *
 		 */
 		SilentCefDocument() noexcept {

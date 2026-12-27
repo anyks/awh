@@ -332,10 +332,10 @@ namespace awh {
 				cipher_t cipher;
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор структуры "CipherInfo"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the structure "CipherInfo"
 				 *
 				 * \~
 				 */
@@ -357,23 +357,23 @@ namespace awh {
 				string protocol;
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор структуры "ALPN"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the structure "ALPN"
 				 *
 				 * \~
 				 */
 				explicit ALPN() noexcept;
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор структуры "ALPN"
 				 *
 				 * @param id       идентификатор ALPN-протокола
 				 * @param protocol название ALPN-протокола
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the structure "ALPN"
 				 *
 				 * @param id       identifier of the ALPN protocol
 				 * @param protocol name of the ALPN protocol

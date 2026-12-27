@@ -2717,7 +2717,7 @@ const awh::proto::http::provider_t * awh::client::Web::Front::response(const uin
 	return (((current != nullptr) && current->headersDone) ? current->response.get() : nullptr);
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Front"
  *
  * @param client фасад клиента WEB
  *
@@ -2725,7 +2725,7 @@ const awh::proto::http::provider_t * awh::client::Web::Front::response(const uin
 awh::client::Web::Front::Front(web_t & client) noexcept :
  _client(client), _nextRid(0) {}
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Front"
  *
  */
 awh::client::Web::Front::~Front() noexcept {

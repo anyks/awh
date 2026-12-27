@@ -1049,7 +1049,7 @@ class DOHStubServer {
 		}
 	public:
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор класса "DOHStubServer"
 		 *
 		 * @param certificate путь к файлу сертификата сервера
 		 * @param privateKey  путь к файлу приватного ключа сервера
@@ -1064,7 +1064,7 @@ class DOHStubServer {
 		 _shrouded(false), _grease(false), _statusRequest(false),
 		 _compressCertificate(false) {}
 		/**
-		 * @brief Деструктор
+		 * @brief Деструктор класса "DOHStubServer"
 		 *
 		 */
 		~DOHStubServer() noexcept {
@@ -1154,7 +1154,7 @@ class DOHUnitFixture : public DNSUnitFixture {
 			// Число успешно разрешённых доменных имён
 			uint32_t resolved;
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "DohOutcome"
 			 *
 			 */
 			DohOutcome() noexcept :

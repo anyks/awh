@@ -372,12 +372,12 @@ namespace awh {
 		public:
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Threadpool"
 			 *
 			 * @param count количество потоков
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the class "Threadpool"
 			 *
 			 * @param count number of threads
 			 *
@@ -397,10 +397,10 @@ namespace awh {
 			}
 			/**
 			 * \~russian
-			 * @brief Деструктор
+			 * @brief Деструктор класса "Threadpool"
 			 *
 			 * \~english
-			 * @brief Destructor
+			 * @brief Destructor of the class "Threadpool"
 			 *
 			 * \~
 			 */

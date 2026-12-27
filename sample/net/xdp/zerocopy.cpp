@@ -69,7 +69,7 @@
 		// Метка полезной нагрузки искомого кадра
 		string marker;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Params"
 		 *
 		 */
 		explicit Params() noexcept : iface{""}, queue(0), seconds(10), marker{""} {}

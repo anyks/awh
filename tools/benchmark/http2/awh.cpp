@@ -149,7 +149,7 @@ namespace {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Codec"
 			 *
 			 */
 			explicit Codec() noexcept : _encoder(rival::TABLE_SIZE), _decoder(rival::TABLE_SIZE) {
@@ -207,7 +207,7 @@ namespace {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Server"
 			 *
 			 * @param answering отвечать на принятые запросы
 			 *
@@ -345,7 +345,7 @@ namespace {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Pair"
 			 *
 			 */
 			explicit Pair() noexcept :

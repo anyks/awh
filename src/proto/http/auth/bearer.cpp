@@ -167,7 +167,7 @@ string awh::proto::http::Bearer::header(const bool full) noexcept {
 	return result;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Bearer"
  *
  * @param owner  сторона работы (клиент/сервер)
  * @param params общие параметры авторизации
@@ -177,7 +177,7 @@ string awh::proto::http::Bearer::header(const bool full) noexcept {
 awh::proto::http::Bearer::Bearer(const auth_t::owner_t owner, auth_t::params_t & params, const crypto_t * crypto) noexcept :
  auth_t::scheme_t(owner, params, crypto) {}
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Bearer"
  *
  */
 awh::proto::http::Bearer::~Bearer() noexcept {}

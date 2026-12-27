@@ -990,7 +990,7 @@ class DOTStubServer {
 		}
 	public:
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор класса "DOTStubServer"
 		 *
 		 * @param certificate путь к файлу сертификата сервера
 		 * @param privateKey  путь к файлу приватного ключа сервера
@@ -1003,7 +1003,7 @@ class DOTStubServer {
 		 _shrouded(false), _grease(false), _statusRequest(false),
 		 _compressCertificate(false), _handshakeBytes(0) {}
 		/**
-		 * @brief Деструктор
+		 * @brief Деструктор класса "DOTStubServer"
 		 *
 		 */
 		~DOTStubServer() noexcept {
@@ -1091,7 +1091,7 @@ class DOTUnitFixture : public DNSUnitFixture {
 			// Описание полученной ошибки резолвера
 			std::string description;
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "MaskedOutcome"
 			 *
 			 */
 			MaskedOutcome() noexcept :

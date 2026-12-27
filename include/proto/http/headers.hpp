@@ -200,10 +200,10 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор класса "Header"
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the class "Header"
 							 *
 							 * \~
 							 */
@@ -240,14 +240,14 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор класса "Header_Hash"
 							 *
 							 * @note Ключевого слова explicit здесь быть не должно: unordered_map
 							 *       создаёт объекты хеш-функции и предиката равенства списочной
 							 *       инициализацией, а та явный конструктор не берёт
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the class "Header_Hash"
 							 *
 							 * @note There is not obliged to be the keyword explicit here: unordered_map
 							 *       creates the objects of the hash function and of the predicate of the equality by a list
@@ -288,14 +288,14 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор класса "Header_Name_Hash"
 							 *
 							 * @note Ключевого слова explicit здесь быть не должно: unordered_map
 							 *       создаёт объекты хеш-функции и предиката равенства списочной
 							 *       инициализацией, а та явный конструктор не берёт
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the class "Header_Name_Hash"
 							 *
 							 * @note There is not obliged to be the keyword explicit here: unordered_map
 							 *       creates the objects of the hash function and of the predicate of the equality by a list
@@ -338,14 +338,14 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор класса "Header_Name_Equal"
 							 *
 							 * @note Ключевого слова explicit здесь быть не должно: unordered_map
 							 *       создаёт объекты хеш-функции и предиката равенства списочной
 							 *       инициализацией, а та явный конструктор не берёт
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the class "Header_Name_Equal"
 							 *
 							 * @note There is not obliged to be the keyword explicit here: unordered_map
 							 *       creates the objects of the hash function and of the predicate of the equality by a list
@@ -678,12 +678,12 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор класса "Iterator"
 							 *
 							 * @param it итератор для установки
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the class "Iterator"
 							 *
 							 * @param it iterator for the setting
 							 *
@@ -894,12 +894,12 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор класса "Const_Iterator"
 							 *
 							 * @param it итератор для установки
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the class "Const_Iterator"
 							 *
 							 * @param it iterator for the setting
 							 *
@@ -926,10 +926,10 @@ namespace awh {
 						string version;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Ident"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Ident"
 						 *
 						 * \~
 						 */
@@ -951,10 +951,10 @@ namespace awh {
 						size_t records;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Max"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Max"
 						 *
 						 * \~
 						 */
@@ -2597,12 +2597,12 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Headers"
 					 *
 					 * @param proto протокол HTTP-запроса/ответа
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Headers"
 					 *
 					 * @param proto protocol of the HTTP request/answer
 					 *
@@ -2611,12 +2611,12 @@ namespace awh {
 					explicit Headers(const proto_t proto) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Headers"
 					 *
 					 * @param provider объект провайдера HTTP-запроса/ответа
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Headers"
 					 *
 					 * @param provider object of the provider of the HTTP request/answer
 					 *
@@ -2625,12 +2625,12 @@ namespace awh {
 					explicit Headers(const provider_t * provider) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Headers"
 					 *
 					 * @param provider объект провайдера HTTP-запроса/ответа
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Headers"
 					 *
 					 * @param provider object of the provider of the HTTP request/answer
 					 *
@@ -2640,12 +2640,12 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Headers"
 					 *
 					 * @param headers список заголовков инициализации
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Headers"
 					 *
 					 * @param headers list of the headers of the initialization
 					 *
@@ -2654,12 +2654,12 @@ namespace awh {
 					explicit Headers(const fields_t & headers) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Headers"
 					 *
 					 * @param headers список заголовков инициализации
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Headers"
 					 *
 					 * @param headers list of the headers of the initialization
 					 *
@@ -2668,12 +2668,12 @@ namespace awh {
 					explicit Headers(const entries_t & headers) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Headers"
 					 *
 					 * @param headers список заголовков инициализации
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Headers"
 					 *
 					 * @param headers list of the headers of the initialization
 					 *
@@ -2682,12 +2682,12 @@ namespace awh {
 					explicit Headers(const multimap_t & headers) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Headers"
 					 *
 					 * @param headers список заголовков инициализации
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Headers"
 					 *
 					 * @param headers list of the headers of the initialization
 					 *
@@ -2697,13 +2697,13 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Headers"
 					 *
 					 * @param proto   протокол HTTP-запроса/ответа
 					 * @param headers список заголовков инициализации
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Headers"
 					 *
 					 * @param proto   protocol of the HTTP request/answer
 					 * @param headers list of the headers of the initialization
@@ -2713,13 +2713,13 @@ namespace awh {
 					explicit Headers(const proto_t proto, const fields_t & headers) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Headers"
 					 *
 					 * @param proto   протокол HTTP-запроса/ответа
 					 * @param headers список заголовков инициализации
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Headers"
 					 *
 					 * @param proto   protocol of the HTTP request/answer
 					 * @param headers list of the headers of the initialization
@@ -2729,13 +2729,13 @@ namespace awh {
 					explicit Headers(const proto_t proto, const entries_t & headers) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Headers"
 					 *
 					 * @param proto   протокол HTTP-запроса/ответа
 					 * @param headers список заголовков инициализации
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Headers"
 					 *
 					 * @param proto   protocol of the HTTP request/answer
 					 * @param headers list of the headers of the initialization
@@ -2745,13 +2745,13 @@ namespace awh {
 					explicit Headers(const proto_t proto, const multimap_t & headers) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Headers"
 					 *
 					 * @param proto   протокол HTTP-запроса/ответа
 					 * @param headers список заголовков инициализации
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Headers"
 					 *
 					 * @param proto   protocol of the HTTP request/answer
 					 * @param headers list of the headers of the initialization
@@ -2762,13 +2762,13 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Headers"
 					 *
 					 * @param provider объект провайдера HTTP-запроса/ответа
 					 * @param headers  список заголовков инициализации
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Headers"
 					 *
 					 * @param provider object of the provider of the HTTP request/answer
 					 * @param headers  list of the headers of the initialization
@@ -2778,13 +2778,13 @@ namespace awh {
 					explicit Headers(const provider_t * provider, const fields_t & headers) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Headers"
 					 *
 					 * @param provider объект провайдера HTTP-запроса/ответа
 					 * @param headers  список заголовков инициализации
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Headers"
 					 *
 					 * @param provider object of the provider of the HTTP request/answer
 					 * @param headers  list of the headers of the initialization
@@ -2794,13 +2794,13 @@ namespace awh {
 					explicit Headers(const provider_t * provider, const entries_t & headers) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Headers"
 					 *
 					 * @param provider объект провайдера HTTP-запроса/ответа
 					 * @param headers  список заголовков инициализации
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Headers"
 					 *
 					 * @param provider object of the provider of the HTTP request/answer
 					 * @param headers  list of the headers of the initialization
@@ -2810,13 +2810,13 @@ namespace awh {
 					explicit Headers(const provider_t * provider, const multimap_t & headers) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Headers"
 					 *
 					 * @param provider объект провайдера HTTP-запроса/ответа
 					 * @param headers  список заголовков инициализации
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Headers"
 					 *
 					 * @param provider object of the provider of the HTTP request/answer
 					 * @param headers  list of the headers of the initialization
@@ -2827,13 +2827,13 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Headers"
 					 *
 					 * @param provider объект провайдера HTTP-запроса/ответа
 					 * @param headers  список заголовков инициализации
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Headers"
 					 *
 					 * @param provider object of the provider of the HTTP request/answer
 					 * @param headers  list of the headers of the initialization
@@ -2843,13 +2843,13 @@ namespace awh {
 					explicit Headers(unique_ptr <provider_t> && provider, const fields_t & headers) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Headers"
 					 *
 					 * @param provider объект провайдера HTTP-запроса/ответа
 					 * @param headers  список заголовков инициализации
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Headers"
 					 *
 					 * @param provider object of the provider of the HTTP request/answer
 					 * @param headers  list of the headers of the initialization
@@ -2859,13 +2859,13 @@ namespace awh {
 					explicit Headers(unique_ptr <provider_t> && provider, const entries_t & headers) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Headers"
 					 *
 					 * @param provider объект провайдера HTTP-запроса/ответа
 					 * @param headers  список заголовков инициализации
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Headers"
 					 *
 					 * @param provider object of the provider of the HTTP request/answer
 					 * @param headers  list of the headers of the initialization
@@ -2875,13 +2875,13 @@ namespace awh {
 					explicit Headers(unique_ptr <provider_t> && provider, const multimap_t & headers) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Headers"
 					 *
 					 * @param provider объект провайдера HTTP-запроса/ответа
 					 * @param headers  список заголовков инициализации
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Headers"
 					 *
 					 * @param provider object of the provider of the HTTP request/answer
 					 * @param headers  list of the headers of the initialization
@@ -2892,14 +2892,14 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Headers"
 					 *
 					 * @param proto    протокол HTTP-запроса/ответа
 					 * @param provider объект провайдера HTTP-запроса/ответа
 					 * @param headers  список заголовков инициализации
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Headers"
 					 *
 					 * @param proto    protocol of the HTTP request/answer
 					 * @param provider object of the provider of the HTTP request/answer
@@ -2910,14 +2910,14 @@ namespace awh {
 					explicit Headers(const proto_t proto, const provider_t * provider, const fields_t & headers) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Headers"
 					 *
 					 * @param proto    протокол HTTP-запроса/ответа
 					 * @param provider объект провайдера HTTP-запроса/ответа
 					 * @param headers  список заголовков инициализации
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Headers"
 					 *
 					 * @param proto    protocol of the HTTP request/answer
 					 * @param provider object of the provider of the HTTP request/answer
@@ -2928,14 +2928,14 @@ namespace awh {
 					explicit Headers(const proto_t proto, const provider_t * provider, const entries_t & headers) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Headers"
 					 *
 					 * @param proto    протокол HTTP-запроса/ответа
 					 * @param provider объект провайдера HTTP-запроса/ответа
 					 * @param headers  список заголовков инициализации
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Headers"
 					 *
 					 * @param proto    protocol of the HTTP request/answer
 					 * @param provider object of the provider of the HTTP request/answer
@@ -2946,14 +2946,14 @@ namespace awh {
 					explicit Headers(const proto_t proto, const provider_t * provider, const multimap_t & headers) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Headers"
 					 *
 					 * @param proto    протокол HTTP-запроса/ответа
 					 * @param provider объект провайдера HTTP-запроса/ответа
 					 * @param headers  список заголовков инициализации
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Headers"
 					 *
 					 * @param proto    protocol of the HTTP request/answer
 					 * @param provider object of the provider of the HTTP request/answer
@@ -2965,14 +2965,14 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Headers"
 					 *
 					 * @param proto    протокол HTTP-запроса/ответа
 					 * @param provider объект провайдера HTTP-запроса/ответа
 					 * @param headers  список заголовков инициализации
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Headers"
 					 *
 					 * @param proto    protocol of the HTTP request/answer
 					 * @param provider object of the provider of the HTTP request/answer
@@ -2983,14 +2983,14 @@ namespace awh {
 					explicit Headers(const proto_t proto, unique_ptr <provider_t> && provider, const fields_t & headers) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Headers"
 					 *
 					 * @param proto    протокол HTTP-запроса/ответа
 					 * @param provider объект провайдера HTTP-запроса/ответа
 					 * @param headers  список заголовков инициализации
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Headers"
 					 *
 					 * @param proto    protocol of the HTTP request/answer
 					 * @param provider object of the provider of the HTTP request/answer
@@ -3001,14 +3001,14 @@ namespace awh {
 					explicit Headers(const proto_t proto, unique_ptr <provider_t> && provider, const entries_t & headers) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Headers"
 					 *
 					 * @param proto    протокол HTTP-запроса/ответа
 					 * @param provider объект провайдера HTTP-запроса/ответа
 					 * @param headers  список заголовков инициализации
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Headers"
 					 *
 					 * @param proto    protocol of the HTTP request/answer
 					 * @param provider object of the provider of the HTTP request/answer
@@ -3019,14 +3019,14 @@ namespace awh {
 					explicit Headers(const proto_t proto, unique_ptr <provider_t> && provider, const multimap_t & headers) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Headers"
 					 *
 					 * @param proto    протокол HTTP-запроса/ответа
 					 * @param provider объект провайдера HTTP-запроса/ответа
 					 * @param headers  список заголовков инициализации
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Headers"
 					 *
 					 * @param proto    protocol of the HTTP request/answer
 					 * @param provider object of the provider of the HTTP request/answer
@@ -3038,10 +3038,10 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор класса "Headers"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the class "Headers"
 					 *
 					 * \~
 					 */

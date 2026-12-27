@@ -93,12 +93,12 @@ namespace awh {
 					Security & operator = (Security &&) = delete;
 				public:
 					/**
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Security"
 					 *
 					 */
 					explicit Security() noexcept;
 					/**
-					 * @brief Деструктор
+					 * @brief Деструктор класса "Security"
 					 *
 					 */
 					~Security() noexcept;

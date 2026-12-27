@@ -112,7 +112,7 @@ namespace {
 		// Конец измерения передачи
 		std::chrono::steady_clock::time_point finish;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "State"
 		 *
 		 */
 		explicit State() noexcept :

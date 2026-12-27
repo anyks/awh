@@ -190,7 +190,7 @@ namespace {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Codec"
 			 *
 			 */
 			explicit Codec() noexcept : _decoder(rival::TABLE_CAPACITY, rival::BLOCKED_STREAMS) {
@@ -253,7 +253,7 @@ namespace {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Server"
 			 *
 			 * @param requests признак сценария разбора потока запросов
 			 *
@@ -408,7 +408,7 @@ namespace {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Pair"
 			 *
 			 */
 			explicit Pair() noexcept :

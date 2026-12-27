@@ -352,7 +352,7 @@ namespace ntp {
 		// Отметки времени в долях секунды для передачи
 		uint32_t transmitedTimeStampSecFrac;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Packet"
 		 *
 		 */
 		explicit Packet() noexcept :
@@ -653,7 +653,7 @@ void awh::unit::NTP::Servers::push(const net::addr_t * server) noexcept {
 	}
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Servers"
  *
  */
 awh::unit::NTP::Servers::Servers() noexcept :
@@ -661,7 +661,7 @@ awh::unit::NTP::Servers::Servers() noexcept :
  _initializedIPv4(false), _initializedIPv6(false) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Client"
  *
  */
 awh::unit::NTP::Client::Client() noexcept :
@@ -670,7 +670,7 @@ awh::unit::NTP::Client::Client() noexcept :
  eid(0), source(nullptr) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Transfer"
  *
  */
 awh::unit::NTP::Transfer::Transfer() noexcept :
@@ -2010,7 +2010,7 @@ bool awh::unit::NTP::sync(const version_t version) noexcept {
 	return false;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "NTP"
  *
  */
 awh::unit::NTP::NTP() noexcept : unit_t(), _addr() {
@@ -2040,7 +2040,7 @@ awh::unit::NTP::NTP() noexcept : unit_t(), _addr() {
 	this->_client.servers.init();
 }
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "NTP"
  *
  */
 awh::unit::NTP::~NTP() noexcept {

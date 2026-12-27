@@ -671,14 +671,14 @@ namespace {
 };
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Settings"
  *
  */
 awh::codec::yaml::Document::Settings::Settings() noexcept :
  retain(false), maxExpansion(0) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Properties"
  *
  */
 awh::codec::yaml::Document::Properties::Properties() noexcept :
@@ -687,7 +687,7 @@ awh::codec::yaml::Document::Properties::Properties() noexcept :
  keyAnchor(0), keyAnchored(0) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Node"
  *
  */
 awh::codec::yaml::Document::Node::Node() noexcept :
@@ -1163,7 +1163,7 @@ bool awh::codec::yaml::Document::digest(reader_t & reader) noexcept {
 		// Собранное имя пары, значения своего ожидающее
 		string name;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Level"
 		 *
 		 * @param index   номер узла вместилища в перечне узлов
 		 * @param mapping признак того, что вместилище является отображением пар
@@ -1196,7 +1196,7 @@ bool awh::codec::yaml::Document::digest(reader_t & reader) noexcept {
 		// Запись имени пары
 		string text;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Keyed"
 		 *
 		 */
 		explicit Keyed() noexcept :
@@ -8226,7 +8226,7 @@ bool awh::codec::yaml::Document::save(const string & filename) const noexcept {
 	return true;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Document"
  *
  */
 awh::codec::yaml::Document::Document() noexcept :
@@ -8234,7 +8234,7 @@ awh::codec::yaml::Document::Document() noexcept :
  _schema(schema_t::CORE), _encoding(encoding_t::NONE),
  _error(error_t::NONE), _source{""}, _storage{""} {}
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Document"
  *
  * @param settings настройки разбора документа
  *
@@ -9165,13 +9165,13 @@ bool awh::codec::yaml::Document::Value::value(string & result) const noexcept {
 	return true;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Value"
  *
  */
 awh::codec::yaml::Document::Value::Value() noexcept :
  _index(0), _stamp(0), _bound(0), _doc(nullptr) {}
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Value"
  *
  * @param doc   документ, которому принадлежит узел
  * @param index номер узла в перечне узлов документа

@@ -102,7 +102,7 @@ namespace {
 		// Признаки годности всех знаков области ASCII
 		bool data[128];
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Allowed"
 		 *
 		 */
 		constexpr Allowed() noexcept : data() {
@@ -128,7 +128,7 @@ namespace {
 #define ASCII_ALLOWED __awh_allowed__.data
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Settings"
  *
  */
 awh::codec::csv::Writer::Settings::Settings() noexcept :
@@ -1297,14 +1297,14 @@ bool awh::codec::csv::Writer::settings(const settings_t & settings) noexcept {
 	return true;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Writer"
  *
  */
 awh::codec::csv::Writer::Writer() noexcept :
  _marked(false), _started(false),
  _origin(0), _refusals(0), _error(error_t::NONE) {}
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Writer"
  *
  * @param settings настройки записи текста
  *

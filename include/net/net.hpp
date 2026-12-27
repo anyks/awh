@@ -384,12 +384,12 @@ namespace awh {
 			uint16_t size;
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Address"
 			 *
 			 * @param size размер адреса
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Address"
 			 *
 			 * @param size size of the address
 			 *
@@ -398,11 +398,11 @@ namespace awh {
 			explicit Address(const uint16_t size = 0) noexcept;
 			/**
 			 * \~russian
-			 * @brief Деструктор
+			 * @brief Деструктор структуры "Address"
 			 *
 			 *
 			 * \~english
-			 * @brief Destructor
+			 * @brief Destructor of the structure "Address"
 			 *
 			 * \~
 			 */
@@ -443,11 +443,11 @@ namespace awh {
 			array <uint8_t, 6> address;
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Address_MAC"
 			 *
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Address_MAC"
 			 *
 			 * \~
 			 */
@@ -488,13 +488,13 @@ namespace awh {
 			uint8_t prefix;
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Address_Network"
 			 *
 			 * @param prefix префикс сети
 			 * @param size   размер адреса
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Address_Network"
 			 *
 			 * @param prefix prefix of the network
 			 * @param size   size of the address
@@ -531,20 +531,20 @@ namespace awh {
 			uint32_t address;
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Address_Network_IPv4"
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Address_Network_IPv4"
 			 *
 			 * \~
 			 */
 			explicit Address_Network_IPv4() noexcept;
 			/**
 			 * \~russian
-			 * @brief Деструктор
+			 * @brief Деструктор структуры "Address_Network_IPv4"
 			 *
 			 * \~english
-			 * @brief Destructor
+			 * @brief Destructor of the structure "Address_Network_IPv4"
 			 *
 			 * \~
 			 */
@@ -590,10 +590,10 @@ namespace awh {
 			array <uint8_t, 16> address;
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Address_Network_IPv6"
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Address_Network_IPv6"
 			 *
 			 * \~
 			 */
@@ -637,10 +637,10 @@ namespace awh {
 			string address;
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Address_Filesystem"
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Address_Filesystem"
 			 *
 			 * \~
 			 */
@@ -685,12 +685,12 @@ namespace awh {
 			unique_ptr <addr_t> mac;
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Source"
 			 *
 			 * @param ip адрес сетевого подключения
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Source"
 			 *
 			 * @param ip address of the network connection
 			 *
@@ -771,12 +771,12 @@ namespace awh {
 			type_t type;
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Attributes"
 			 *
 			 * @param type тип адреса подключения
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Attributes"
 			 *
 			 * @param type type of the address of the connection
 			 *
@@ -785,10 +785,10 @@ namespace awh {
 			explicit Attributes(const type_t type) noexcept;
 			/**
 			 * \~russian
-			 * @brief Деструктор
+			 * @brief Деструктор структуры "Attributes"
 			 *
 			 * \~english
-			 * @brief Destructor
+			 * @brief Destructor of the structure "Attributes"
 			 *
 			 * \~
 			 */
@@ -827,10 +827,10 @@ namespace awh {
 			string domain;
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Attributes_FQDN"
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Attributes_FQDN"
 			 *
 			 * \~
 			 */
@@ -889,10 +889,10 @@ namespace awh {
 			unique_ptr <addr_t> ip;
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Attributes_Network"
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Attributes_Network"
 			 *
 			 * \~
 			 */
@@ -931,10 +931,10 @@ namespace awh {
 			unique_ptr <addr_t> path;
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Attributes_Unix_Domain_Socket"
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Attributes_Unix_Domain_Socket"
 			 *
 			 * \~
 			 */
@@ -986,23 +986,23 @@ namespace awh {
 			uint8_t data[MAX_ORIGIN_KEY_SIZE];
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Origin_Key"
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Origin_Key"
 			 *
 			 * \~
 			 */
 			explicit Origin_Key() noexcept;
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Origin_Key"
 			 *
 			 * @param data данные ключа сессии
 			 * @param size размер ключа сессии
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Origin_Key"
 			 *
 			 * @param data data of the key of the session
 			 * @param size size of the key of the session
@@ -1072,10 +1072,10 @@ namespace awh {
 			event::dscp_t trafficClass;
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Datagram_Info"
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Datagram_Info"
 			 *
 			 * \~
 			 */
@@ -1134,10 +1134,10 @@ namespace awh {
 			unique_ptr <attr_t> source;
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Tunnel_Info"
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Tunnel_Info"
 			 *
 			 * \~
 			 */
@@ -1181,10 +1181,10 @@ namespace awh {
 			unordered_set <event::eth_flag_t> flags; // Флаги интерфейса
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Interface"
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Interface"
 			 *
 			 * \~
 			 */
@@ -1768,10 +1768,10 @@ namespace awh {
 					unordered_set <info_t> flags; // Флаги сообщения
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Message_Info"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Message_Info"
 					 *
 					 * \~
 					 */
@@ -1832,10 +1832,10 @@ namespace awh {
 					unordered_set <receipt_t> flags; // Флаги полученного сообщения
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Received_Message_Info"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Received_Message_Info"
 					 *
 					 * \~
 					 */
@@ -1867,10 +1867,10 @@ namespace awh {
 					uint16_t istreams;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Initialization_Message"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Initialization_Message"
 					 *
 					 * \~
 					 */
@@ -1905,10 +1905,10 @@ namespace awh {
 					state_status_t state; // Текущее состояние ассоциации
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Status"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Status"
 					 *
 					 * \~
 					 */
@@ -1934,10 +1934,10 @@ namespace awh {
 					string message; // Сообщение ошибки события
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Error"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Error"
 					 *
 					 * \~
 					 */
@@ -1964,20 +1964,20 @@ namespace awh {
 					event_type_t type;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Event"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Event"
 					 *
 					 * \~
 					 */
 					explicit Event() noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор структуры "Event"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the structure "Event"
 					 *
 					 * \~
 					 */
@@ -2002,20 +2002,20 @@ namespace awh {
 					uint32_t indication;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Event_Adaptation"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Event_Adaptation"
 					 *
 					 * \~
 					 */
 					explicit Event_Adaptation() noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор структуры "Event_Adaptation"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the structure "Event_Adaptation"
 					 *
 					 * \~
 					 */
@@ -2045,20 +2045,20 @@ namespace awh {
 					vector <assoc_info_t> info; // Дополнительная информация события
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Event_Association_Change"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Event_Association_Change"
 					 *
 					 * \~
 					 */
 					explicit Event_Association_Change() noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор структуры "Event_Association_Change"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the structure "Event_Association_Change"
 					 *
 					 * \~
 					 */
@@ -2089,20 +2089,20 @@ namespace awh {
 					unordered_set <assoc_reset_t> flags;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Event_Association_Reset"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Event_Association_Reset"
 					 *
 					 * \~
 					 */
 					explicit Event_Association_Reset() noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор структуры "Event_Association_Reset"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the structure "Event_Association_Reset"
 					 *
 					 * \~
 					 */
@@ -2129,20 +2129,20 @@ namespace awh {
 					vector <uint8_t> data; // Дополнительная информация события
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Event_Remote_Error"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Event_Remote_Error"
 					 *
 					 * \~
 					 */
 					explicit Event_Remote_Error() noexcept = default;
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор структуры "Event_Remote_Error"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the structure "Event_Remote_Error"
 					 *
 					 * \~
 					 */
@@ -2170,20 +2170,20 @@ namespace awh {
 					unique_ptr <addr_t> addr; // Адрес однорангового узла
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Event_Address_Change"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Event_Address_Change"
 					 *
 					 * \~
 					 */
 					explicit Event_Address_Change() noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор структуры "Event_Address_Change"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the structure "Event_Address_Change"
 					 *
 					 * \~
 					 */
@@ -2211,20 +2211,20 @@ namespace awh {
 					pdapi_indics_t indication; // Индикатор частичной доставки
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Partial_Delivery_Event"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Partial_Delivery_Event"
 					 *
 					 * \~
 					 */
 					explicit Partial_Delivery_Event() noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор структуры "Partial_Delivery_Event"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the structure "Partial_Delivery_Event"
 					 *
 					 * \~
 					 */
@@ -2249,20 +2249,20 @@ namespace awh {
 					auth_indics_t indication; // Индикатор аутентификации
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Event_Authentication"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Event_Authentication"
 					 *
 					 * \~
 					 */
 					explicit Event_Authentication() noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор структуры "Event_Authentication"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the structure "Event_Authentication"
 					 *
 					 * \~
 					 */
@@ -2290,20 +2290,20 @@ namespace awh {
 					vector <uint8_t> data; // Дополнительная информация события
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Event_Send_Failed"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Event_Send_Failed"
 					 *
 					 * \~
 					 */
 					explicit Event_Send_Failed() noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор структуры "Event_Send_Failed"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the structure "Event_Send_Failed"
 					 *
 					 * \~
 					 */
@@ -2328,20 +2328,20 @@ namespace awh {
 					unordered_set <stream_reset_t> flags; // Типы сброса потоков
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Event_Stream_Reset"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Event_Stream_Reset"
 					 *
 					 * \~
 					 */
 					explicit Event_Stream_Reset() noexcept = default;
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор структуры "Event_Stream_Reset"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the structure "Event_Stream_Reset"
 					 *
 					 * \~
 					 */
@@ -2372,20 +2372,20 @@ namespace awh {
 					unordered_set <stream_change_t> flags;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Event_Stream_Change"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Event_Stream_Change"
 					 *
 					 * \~
 					 */
 					explicit Event_Stream_Change() noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор структуры "Event_Stream_Change"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the structure "Event_Stream_Change"
 					 *
 					 * \~
 					 */

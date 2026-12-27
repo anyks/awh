@@ -140,10 +140,10 @@ namespace awh {
 				unique_ptr <net::addr_t> destination;
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор структуры "Route"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the structure "Route"
 				 *
 				 * \~
 				 */

@@ -386,7 +386,7 @@ bool awh::codec::yaml::Writer::settings(const settings_t & settings) noexcept {
 	return true;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Settings"
  *
  */
 awh::codec::yaml::Writer::Settings::Settings() noexcept :
@@ -3614,7 +3614,7 @@ bool awh::codec::yaml::Writer::finish() noexcept {
 	return true;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Writer"
  *
  */
 awh::codec::yaml::Writer::Writer() noexcept :
@@ -3622,7 +3622,7 @@ awh::codec::yaml::Writer::Writer() noexcept :
  _hanging(false), _verbatim(false), _transferred(false),
  _margin(0), _taken(0), _error(error_t::NONE) {}
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Writer"
  *
  * @param settings настройки записи текста
  *
@@ -3636,7 +3636,7 @@ awh::codec::yaml::Writer::Writer(const settings_t & settings) noexcept :
 }
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Level"
  *
  * @param kind     вид открытого вместилища
  * @param layout   построение, каким записывается вместилище

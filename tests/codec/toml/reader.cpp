@@ -98,7 +98,7 @@ struct Event {
 	 */
 	uint64_t offset;
 	/**
-	 * @brief Конструктор
+	 * @brief Конструктор структуры "Event"
 	 *
 	 */
 	Event() noexcept : event(0), type(0), integer(0), boolean(false), line(0), column(0), offset(0) {}

@@ -142,7 +142,7 @@ namespace scenarios {
 		// Объявляем redirectLocation
 		string redirectLocation = "";
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "ServerSettings"
 		 *
 		 */
 		explicit ServerSettings() noexcept :
@@ -846,7 +846,7 @@ namespace scenarios {
 				return this->_port;
 			}
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "LocalServer"
 			 *
 			 * @param settings настройки сервера
 			 *
@@ -857,7 +857,7 @@ namespace scenarios {
 			 _path{""}, _body{""}, lastPath{""}, lastBody{""}, lastMethod{""}, lastTrailer{""},
 			 lastTestHeader{""}, _server(nullptr) {}
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор класса "LocalServer"
 			 *
 			 */
 			~LocalServer() noexcept {
@@ -1119,7 +1119,7 @@ namespace scenarios {
 				return (this->_done && !this->_failed && (this->_code == 200));
 			}
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "FacadeSwitch"
 			 *
 			 */
 			explicit FacadeSwitch() noexcept :
@@ -2170,7 +2170,7 @@ namespace scenarios {
 				return (this->_failed == 0);
 			}
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Suite"
 			 *
 			 */
 			explicit Suite() noexcept : _passed(0), _failed(0), _post(nullptr) {}

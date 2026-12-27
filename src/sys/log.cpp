@@ -216,13 +216,13 @@ namespace awh {
 					explicit Payload(const Payload & payload) noexcept;
 				public:
 					/**
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Payload"
 					 *
 					 */
 					explicit Payload() noexcept;
 				public:
 					/**
-					 * @brief Деструктор
+					 * @brief Деструктор класса "Payload"
 					 *
 					 */
 					~Payload() noexcept = default;
@@ -249,12 +249,12 @@ namespace awh {
 					virtual void write(const payload_t & payload) const noexcept = 0;
 				public:
 					/**
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Sink"
 					 *
 					 */
 					explicit Sink() noexcept = default;
 					/**
-					 * @brief Деструктор
+					 * @brief Деструктор класса "Sink"
 					 *
 					 */
 					virtual ~Sink() noexcept = default;
@@ -275,12 +275,12 @@ namespace awh {
 					void write(const payload_t & payload) const noexcept override;
 				public:
 					/**
-					 * @brief Конструктор
+					 * @brief Конструктор класса "ConsoleSink"
 					 *
 					 */
 					explicit ConsoleSink() noexcept = default;
 					/**
-					 * @brief Деструктор
+					 * @brief Деструктор класса "ConsoleSink"
 					 *
 					 */
 					virtual ~ConsoleSink() noexcept = default;
@@ -336,12 +336,12 @@ namespace awh {
 					void write(const payload_t & payload) const noexcept override;
 				public:
 					/**
-					 * @brief Конструктор
+					 * @brief Конструктор класса "FileSink"
 					 *
 					 */
 					explicit FileSink() noexcept;
 					/**
-					 * @brief Деструктор
+					 * @brief Деструктор класса "FileSink"
 					 *
 					 */
 					~FileSink() noexcept;
@@ -362,12 +362,12 @@ namespace awh {
 					void write(const payload_t & payload) const noexcept override;
 				public:
 					/**
-					 * @brief Конструктор
+					 * @brief Конструктор класса "SyslogSink"
 					 *
 					 */
 					explicit SyslogSink() noexcept = default;
 					/**
-					 * @brief Деструктор
+					 * @brief Деструктор класса "SyslogSink"
 					 *
 					 */
 					virtual ~SyslogSink() noexcept = default;
@@ -388,12 +388,12 @@ namespace awh {
 					void write(const payload_t & payload) const noexcept override;
 				public:
 					/**
-					 * @brief Конструктор
+					 * @brief Конструктор класса "CallbackSink"
 					 *
 					 */
 					explicit CallbackSink() noexcept = default;
 					/**
-					 * @brief Деструктор
+					 * @brief Деструктор класса "CallbackSink"
 					 *
 					 */
 					virtual ~CallbackSink() noexcept = default;
@@ -466,12 +466,12 @@ namespace awh {
 					function <void (const flag_t, string_view)> _callback;
 				public:
 					/**
-					 * @brief Конструктор
+					 * @brief Конструктор класса "State"
 					 *
 					 */
 					explicit State() noexcept;
 					/**
-					 * @brief Деструктор
+					 * @brief Деструктор класса "State"
 					 *
 					 */
 					~State() noexcept;
@@ -641,7 +641,7 @@ namespace awh {
 				this->date = payload.date;
 			}
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Payload"
 			 *
 			 */
 			Payload::Payload() noexcept : flag(flag_t::NONE), text{""}, date{""} {}
@@ -1146,12 +1146,12 @@ namespace awh {
 				}
 			}
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "FileSink"
 			 *
 			 */
 			FileSink::FileSink() noexcept : Sink(), _pid(0), _fd(-1), _opened{""}, _size(0) {}
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор класса "FileSink"
 			 *
 			 */
 			FileSink::~FileSink() noexcept {
@@ -1516,7 +1516,7 @@ namespace awh {
 		 */
 		namespace {
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "State"
 			 *
 			 */
 			State::State() noexcept :
@@ -1538,7 +1538,7 @@ namespace awh {
 				rebuild(* this);
 			}
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор класса "State"
 			 *
 			 */
 			State::~State() noexcept {

@@ -58,7 +58,7 @@ namespace {
 	 */
 	struct Silent {
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Silent"
 		 *
 		 */
 		Silent() noexcept {
@@ -123,7 +123,7 @@ namespace {
 		// Количество круговых ходов снятого значения через перезапись
 		uint64_t mirrored;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Statistic"
 		 *
 		 */
 		Statistic() noexcept :
@@ -193,7 +193,7 @@ namespace {
 			);
 		}
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Event"
 		 *
 		 */
 		Event() noexcept :

@@ -521,10 +521,10 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Small_Vector"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Small_Vector"
 					 *
 					 * \~
 					 */
@@ -532,10 +532,10 @@ namespace awh {
 					 _size(0), _cap(N), _data(reinterpret_cast <T *> (this->_storage)) {}
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор класса "Small_Vector"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the class "Small_Vector"
 					 *
 					 * \~
 					 */

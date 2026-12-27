@@ -212,7 +212,7 @@ namespace awh {
 				// Сводка по системным вызовам для вывода
 				std::string calls;
 				/**
-				 * @brief Конструктор
+				 * @brief Конструктор структуры "Outcome"
 				 *
 				 */
 				explicit Outcome() noexcept :

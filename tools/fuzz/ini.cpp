@@ -101,7 +101,7 @@ namespace {
 	 */
 	struct Silent {
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Silent"
 		 *
 		 */
 		Silent() noexcept {
@@ -162,7 +162,7 @@ namespace {
 		 */
 		uint64_t untranscodable;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Statistic"
 		 *
 		 */
 		Statistic() noexcept :
@@ -221,7 +221,7 @@ namespace {
 			);
 		}
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Event"
 		 *
 		 */
 		Event() noexcept : event(0), quoted(false), valueless(false), append(false), line(0), column(0), offset(0) {}

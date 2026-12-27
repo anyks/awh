@@ -120,7 +120,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Settings"
  *
  */
 codec::json::Writer::Settings::Settings() noexcept :
@@ -1631,7 +1631,7 @@ bool codec::json::Writer::settings(const settings_t & settings) noexcept {
 	return true;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Writer"
  *
  */
 codec::json::Writer::Writer() noexcept :
@@ -1639,7 +1639,7 @@ codec::json::Writer::Writer() noexcept :
  _started(false), _separated(false),
  _error(error_t::NONE), _taken(0) {}
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Writer"
  *
  * @param settings настройки записи текста
  *

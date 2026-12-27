@@ -277,10 +277,10 @@ namespace awh {
 							fields_t trailers;
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор структуры "Context"
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the structure "Context"
 							 *
 							 * \~
 							 */
@@ -331,10 +331,10 @@ namespace awh {
 							fields_t trailers;
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор структуры "Parsed_Request"
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the structure "Parsed_Request"
 							 *
 							 * \~
 							 */
@@ -1456,20 +1456,20 @@ namespace awh {
 					public:
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор класса "Server"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the class "Server"
 						 *
 						 * \~
 						 */
 						explicit Server() noexcept;
 						/**
 						 * \~russian
-						 * @brief Деструктор
+						 * @brief Деструктор класса "Server"
 						 *
 						 * \~english
-						 * @brief Destructor
+						 * @brief Destructor of the class "Server"
 						 *
 						 * \~
 						 */

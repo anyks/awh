@@ -116,12 +116,12 @@ class DNSStubServer {
 		void stop() noexcept;
 	public:
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор класса "DNSStubServer"
 		 *
 		 */
 		DNSStubServer() noexcept;
 		/**
-		 * @brief Деструктор
+		 * @brief Деструктор класса "DNSStubServer"
 		 *
 		 */
 		~DNSStubServer() noexcept;
@@ -189,12 +189,12 @@ class NTPStubServer {
 		void stop() noexcept;
 	public:
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор класса "NTPStubServer"
 		 *
 		 */
 		NTPStubServer() noexcept;
 		/**
-		 * @brief Деструктор
+		 * @brief Деструктор класса "NTPStubServer"
 		 *
 		 */
 		~NTPStubServer() noexcept;
@@ -238,7 +238,7 @@ class DNSUnitFixture : public testing::Test {
 			// Число выполненных попыток обращения к серверу имён
 			uint8_t attempts;
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Outcome"
 			 *
 			 */
 			Outcome() noexcept :

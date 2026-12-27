@@ -223,10 +223,10 @@ namespace awh {
 					bool applied;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Patch"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Patch"
 					 *
 					 * \~
 					 */
@@ -497,20 +497,20 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "PECapture"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "PECapture"
 				 *
 				 * \~
 				 */
 				PECapture() noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор
+				 * @brief Деструктор класса "PECapture"
 				 *
 				 * \~english
-				 * @brief Destructor
+				 * @brief Destructor of the class "PECapture"
 				 *
 				 * \~
 				 */

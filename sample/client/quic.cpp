@@ -298,7 +298,7 @@ class Executor {
 		}
 	public:
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор класса "Executor"
 		 *
 		 */
 		Executor() : _sid(awh::proto::quic::connection_t::INVALID_STREAM), _streamDone(false), _datagramDone(false) {}

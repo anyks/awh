@@ -92,7 +92,7 @@ typedef struct Sending {
 	// Содержимое отправляемого файла
 	vector <uint8_t> payload;
 	/**
-	 * @brief Конструктор
+	 * @brief Конструктор структуры "Sending"
 	 *
 	 */
 	Sending() noexcept :

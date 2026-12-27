@@ -70,7 +70,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Settings"
  *
  */
 awh::codec::abc::Assembler::Settings::Settings() noexcept :
@@ -790,7 +790,7 @@ void awh::codec::abc::Assembler::settings(const settings_t & settings) noexcept 
 		this->_settings.block = 1;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Assembler"
  *
  */
 awh::codec::abc::Assembler::Assembler() noexcept :
@@ -1112,7 +1112,7 @@ awh::codec::abc::packer_t & awh::codec::abc::Loader::packer() noexcept {
 	return this->_packer;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Loader"
  *
  */
 awh::codec::abc::Loader::Loader() noexcept :

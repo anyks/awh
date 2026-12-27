@@ -89,10 +89,10 @@ namespace awh {
 				unit::dns_t * client;
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор структуры "Domain_Name_System"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the structure "Domain_Name_System"
 				 *
 				 * \~
 				 */
@@ -148,10 +148,10 @@ namespace awh {
 				tls::coder::id_t cts;
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор структуры "Identifier"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the structure "Identifier"
 				 *
 				 * \~
 				 */
@@ -174,10 +174,10 @@ namespace awh {
 				event::protocol_t protocol;
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор структуры "Params"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the structure "Params"
 				 *
 				 * \~
 				 */
@@ -274,10 +274,10 @@ namespace awh {
 						string buffer;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Ciphertext"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Ciphertext"
 						 *
 						 * \~
 						 */
@@ -2881,22 +2881,22 @@ namespace awh {
 		public:
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Server"
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the class "Server"
 			 *
 			 * \~
 			 */
 			explicit Server() noexcept;
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Server"
 			 *
 			 * @param dns объект DNS-резолвера
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the class "Server"
 			 *
 			 * @param dns DNS resolver object
 			 *
@@ -2905,12 +2905,12 @@ namespace awh {
 			explicit Server(unit::dns_t * dns) noexcept;
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Server"
 			 *
 			 * @param cts идентификатор шаблона контекста безопасности
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the class "Server"
 			 *
 			 * @param cts security context template identifier
 			 *
@@ -2919,13 +2919,13 @@ namespace awh {
 			explicit Server(const tls::coder::id_t cts) noexcept;
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Server"
 			 *
 			 * @param cts идентификатор шаблона контекста безопасности
 			 * @param dns объект DNS-резолвера
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the class "Server"
 			 *
 			 * @param cts security context template identifier
 			 * @param dns DNS resolver object
@@ -2936,10 +2936,10 @@ namespace awh {
 		public:
 			/**
 			 * \~russian
-			 * @brief Деструктор
+			 * @brief Деструктор класса "Server"
 			 *
 			 * \~english
-			 * @brief Destructor
+			 * @brief Destructor of the class "Server"
 			 *
 			 * \~
 			 */

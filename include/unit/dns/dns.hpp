@@ -171,20 +171,20 @@ namespace awh {
 					unique_ptr <uint8_t []> buffer;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Payload"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Payload"
 					 *
 					 * \~
 					 */
 					explicit Payload() noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор структуры "Payload"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the structure "Payload"
 					 *
 					 * \~
 					 */
@@ -277,20 +277,20 @@ namespace awh {
 					public:
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор класса "Packet"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the class "Packet"
 						 *
 						 * \~
 						 */
 						explicit Packet() noexcept;
 						/**
 						 * \~russian
-						 * @brief Деструктор
+						 * @brief Деструктор класса "Packet"
 						 *
 						 * \~english
-						 * @brief Destructor
+						 * @brief Destructor of the class "Packet"
 						 *
 						 * \~
 						 */
@@ -389,20 +389,20 @@ namespace awh {
 					public:
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор класса "SimpleQueue"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the class "SimpleQueue"
 						 *
 						 * \~
 						 */
 						explicit SimpleQueue() noexcept;
 						/**
 						 * \~russian
-						 * @brief Деструктор
+						 * @brief Деструктор класса "SimpleQueue"
 						 *
 						 * \~english
-						 * @brief Destructor
+						 * @brief Destructor of the class "SimpleQueue"
 						 *
 						 * \~
 						 */
@@ -500,20 +500,20 @@ namespace awh {
 					public:
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор класса "Servers"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the class "Servers"
 						 *
 						 * \~
 						 */
 						explicit Servers() noexcept;
 						/**
 						 * \~russian
-						 * @brief Деструктор
+						 * @brief Деструктор класса "Servers"
 						 *
 						 * \~english
-						 * @brief Destructor
+						 * @brief Destructor of the class "Servers"
 						 *
 						 * \~
 						 */
@@ -572,10 +572,10 @@ namespace awh {
 					unique_ptr <net::addr_t> sourceIPv6;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Resolver"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Resolver"
 					 *
 					 * \~
 					 */
@@ -611,20 +611,20 @@ namespace awh {
 					unordered_map <event::id_t, id_t> attached;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Transfer"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Transfer"
 					 *
 					 * \~
 					 */
 					explicit Transfer() noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор структуры "Transfer"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the structure "Transfer"
 					 *
 					 * \~
 					 */
@@ -1974,22 +1974,22 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "DNS"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "DNS"
 				 *
 				 * \~
 				 */
 				explicit DNS() noexcept;
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "DNS"
 				 *
 				 * @param family семейство IP-адресов IPv4/IPv6
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "DNS"
 				 *
 				 * @param family family of the IP addresses IPv4/IPv6
 				 *
@@ -1998,10 +1998,10 @@ namespace awh {
 				explicit DNS(const event::family_t family) noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор
+				 * @brief Деструктор класса "DNS"
 				 *
 				 * \~english
-				 * @brief Destructor
+				 * @brief Destructor of the class "DNS"
 				 *
 				 * \~
 				 */

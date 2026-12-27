@@ -949,10 +949,10 @@ namespace awh {
 				uint32_t depth;
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор структуры "Location"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the structure "Location"
 				 *
 				 * \~
 				 */

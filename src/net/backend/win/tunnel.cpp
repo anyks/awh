@@ -145,7 +145,7 @@ namespace {
 		wintun_allocate_t allocate;   // Отведение места под отправку
 		wintun_send_t send;           // Отправка пакета
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "wintun_t"
 		 *
 		 */
 		wintun_t() noexcept :
@@ -168,7 +168,7 @@ namespace {
 		OVERLAPPED overlapped;               // Описатель упреждающего приёма
 		std::vector <uint8_t> buffer;        // Буфер упреждающего приёма
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "entry_t"
 		 *
 		 */
 		entry_t() noexcept :
@@ -194,7 +194,7 @@ namespace {
 	template <typename MutexType = std::mutex>
 	struct muted_state_t : public awh::lock_state_t <MutexType> {
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "muted_state_t"
 		 *
 		 */
 		muted_state_t() noexcept {

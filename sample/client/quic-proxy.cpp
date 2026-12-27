@@ -241,7 +241,7 @@ class Executor {
 		}
 	public:
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор класса "Executor"
 		 *
 		 * @param timer объект таймера для отложенной отправки нагрузки
 		 *

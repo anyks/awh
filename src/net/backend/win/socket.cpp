@@ -202,7 +202,7 @@ namespace {
 	 */
 	struct Muted_State : public lock_state_t <MutexType> {
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Muted_State"
 		 *
 		 */
 		explicit Muted_State() noexcept {
@@ -391,7 +391,7 @@ namespace {
 	 */
 	const struct Winsock {
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Winsock"
 		 *
 		 */
 		explicit Winsock() noexcept {

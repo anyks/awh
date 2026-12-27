@@ -92,7 +92,7 @@ namespace {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "QuicRandom"
 			 *
 			 * @param seed зерно генератора
 			 *

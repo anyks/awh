@@ -93,13 +93,13 @@ namespace awh {
 			uint64_t mantissa;
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Decimal"
 			 *
 			 * @param mantissa мантисса десятичного представления числа
 			 * @param exponent показатель степени десяти десятичного представления числа
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Decimal"
 			 *
 			 * @param mantissa mantissa of the decimal representation of the number
 			 * @param exponent exponent of the power of ten of the decimal representation of the number

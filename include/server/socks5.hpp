@@ -191,10 +191,10 @@ namespace awh {
 					public:
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор класса "Origin"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the class "Origin"
 						 *
 						 * \~
 						 */
@@ -259,10 +259,10 @@ namespace awh {
 					vector <uint8_t> rx;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Peer"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Peer"
 					 *
 					 * \~
 					 */
@@ -306,10 +306,10 @@ namespace awh {
 					unordered_set <event::id_t> eventSet;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "UDP_Server"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "UDP_Server"
 					 *
 					 * \~
 					 */
@@ -1739,22 +1739,22 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Socks5"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Socks5"
 				 *
 				 * \~
 				 */
 				explicit Socks5() noexcept;
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Socks5"
 				 *
 				 * @param dns объект DNS-резолвера
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Socks5"
 				 *
 				 * @param dns DNS resolver object
 				 *
@@ -1764,10 +1764,10 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Деструктор
+				 * @brief Деструктор класса "Socks5"
 				 *
 				 * \~english
-				 * @brief Destructor
+				 * @brief Destructor of the class "Socks5"
 				 *
 				 * \~
 				 */

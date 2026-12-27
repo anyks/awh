@@ -176,7 +176,7 @@ namespace {
 		// Суммарный объём выделенной памяти в октетах
 		size_t bytes;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Transfer"
 		 *
 		 */
 		explicit Transfer() noexcept :

@@ -62,7 +62,7 @@ class Executor {
 			action_t action; // Действие запроса VPN-клиента
 			size_t size;     // Размер данных сообщения VPN-клиента
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Record"
 			 *
 			 */
 			Record() noexcept : action(action_t::NONE), size(0) {}
@@ -334,7 +334,7 @@ class Executor {
 		}
 	public:
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор класса "Executor"
 		 *
 		 * @param tun объект туннеля
 		 * @param med объект посредника между сервером и туннелем

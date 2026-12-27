@@ -254,10 +254,10 @@ namespace awh {
 						crypto::keys_t write;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Level"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Level"
 						 *
 						 * \~
 						 */
@@ -830,7 +830,7 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Handshake"
 					 *
 					 * @note Контекст TLS обязателен: вся настройка криптографии выполняется
 					 *       на нём средствами модуля транспортной безопасности, поэтому
@@ -841,7 +841,7 @@ namespace awh {
 					 * @param ctx      идентификатор шаблона контекста безопасности
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Handshake"
 					 *
 					 * @note The TLS context is obligatory: the whole configuration of the cryptography is performed
 					 *       on it by the means of the transport security module, therefore
@@ -856,10 +856,10 @@ namespace awh {
 					explicit Handshake(const endpoint_t endpoint, const tls::coder::id_t ctx) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор класса "Handshake"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the class "Handshake"
 					 *
 					 * \~
 					 */

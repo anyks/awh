@@ -94,7 +94,7 @@ namespace {
 		// Количество записей, оборот выдержавших
 		uint64_t mirrored;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Totals"
 		 *
 		 */
 		Totals() noexcept :

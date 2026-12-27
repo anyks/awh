@@ -74,7 +74,7 @@ typedef struct Counter {
 	// Контрольная сумма принятых октетов
 	uint64_t hash;
 	/**
-	 * @brief Конструктор
+	 * @brief Конструктор структуры "Counter"
 	 *
 	 */
 	Counter() noexcept : bytes(0), records(0), hash(0xCBF29CE484222325ULL) {}

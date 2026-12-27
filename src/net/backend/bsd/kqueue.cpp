@@ -724,7 +724,7 @@ namespace {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Origin_Identifier"
 			 *
 			 */
 			explicit Origin_Identifier() noexcept :
@@ -866,7 +866,7 @@ namespace std {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Origin_Identifier_Hash"
 			 *
 			 */
 			Origin_Identifier_Hash() noexcept = default;
@@ -905,7 +905,7 @@ namespace io {
 			 */
 			engine::callback::sctp::message_t message;
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "SCTP_Callback"
 			 *
 			 */
 			explicit SCTP_Callback() noexcept :
@@ -963,7 +963,7 @@ namespace io {
 			// Список типов SCTP-событий для подписки
 			net::sctp::event_types_t events;
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "SCTP_Endpoint"
 			 *
 			 */
 			explicit SCTP_Endpoint() noexcept :
@@ -1030,7 +1030,7 @@ namespace io {
 				const sctp_endpoint_t & endpoint() const noexcept;
 			public:
 				/**
-				 * @brief Конструктор
+				 * @brief Конструктор класса "SCTP_Transfer"
 				 *
 				 */
 				explicit SCTP_Transfer() noexcept : _sctp(nullptr) {}
@@ -1118,7 +1118,7 @@ namespace io {
 		// Параметры подключения сервера
 		struct sockaddr_storage server;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Endpoint"
 		 *
 		 */
 		explicit Endpoint() noexcept :
@@ -1140,7 +1140,7 @@ namespace io {
 		// Метаданные последнего принятого пакета
 		net::dgram_info_t info;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "RAW_Endpoint"
 		 *
 		 */
 		explicit RAW_Endpoint() noexcept = default;
@@ -1178,7 +1178,7 @@ namespace io {
 			sctp_transfer_t sctp;
 		#endif
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Transfer"
 		 *
 		 */
 		explicit Transfer() noexcept :
@@ -1206,7 +1206,7 @@ namespace io {
 		// Размер очереди ожидания подключения
 		uint16_t depth;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Backlog"
 		 *
 		 */
 		explicit Backlog() noexcept :
@@ -1270,7 +1270,7 @@ namespace io {
 		 */
 		bool handed;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "State"
 		 *
 		 */
 		explicit State() noexcept :
@@ -1296,7 +1296,7 @@ namespace io {
 		event::usage_t usage;   // Режим использования таймаута
 		event::status_t status; // Статус таймаута
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Timeout"
 		 *
 		 * @param id идентификатор таймаута
 		 *
@@ -1323,7 +1323,7 @@ namespace io {
 		// Таймаут записи
 		timeout_t write;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Timeouts"
 		 *
 		 */
 		explicit Timeouts() noexcept :
@@ -1340,7 +1340,7 @@ namespace io {
 		// Таймаут переподключения
 		timeout_t reconnect;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Timeouts_Client"
 		 *
 		 */
 		explicit Timeouts_Client() noexcept :
@@ -1370,7 +1370,7 @@ namespace io {
 		// Таймаут пропускной способности
 		timeout_t timeout;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Ratewidth"
 		 *
 		 * @param tid идентификатор таймаута пропускной способности
 		 *
@@ -1389,7 +1389,7 @@ namespace io {
 		// Пропускная способность записи
 		wrate_t write;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Bandwidth"
 		 *
 		 */
 		explicit Bandwidth() noexcept : read(5), write(6) {};
@@ -1432,13 +1432,13 @@ namespace io {
 			this->status = nullptr;
 		}
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Callbacks"
 		 *
 		 */
 		explicit Callbacks() noexcept :
 		 spool(nullptr), error(nullptr), status(nullptr) {}
 		/**
-		 * @brief Деструктор
+		 * @brief Деструктор структуры "Callbacks"
 		 *
 		 */
 		virtual ~Callbacks() = default;
@@ -1474,7 +1474,7 @@ namespace io {
 			this->vnode = nullptr;
 		}
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Filesystem_Callbacks"
 		 *
 		 */
 		explicit Filesystem_Callbacks() noexcept :
@@ -1508,7 +1508,7 @@ namespace io {
 			this->inject = nullptr;
 		}
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Mediator_Callbacks"
 		 *
 		 */
 		explicit Mediator_Callbacks() noexcept :
@@ -1549,7 +1549,7 @@ namespace io {
 			this->traffic = nullptr;
 		}
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Server_Callbacks"
 		 *
 		 */
 		explicit Server_Callbacks() noexcept :
@@ -1591,7 +1591,7 @@ namespace io {
 			this->source = nullptr;
 		}
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Tunnel_Callbacks"
 		 *
 		 */
 		explicit Tunnel_Callbacks() noexcept :
@@ -1655,7 +1655,7 @@ namespace io {
 			this->source = nullptr;
 		}
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Client_Callbacks"
 		 *
 		 */
 		explicit Client_Callbacks() noexcept :
@@ -1715,7 +1715,7 @@ namespace io {
 			this->source = nullptr;
 		}
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Peer_Callbacks"
 		 *
 		 */
 		explicit Peer_Callbacks() noexcept :
@@ -1745,7 +1745,7 @@ namespace io {
 		string group;       // Адрес группы рассылки
 		string source;      // Адрес сетевого интерфейса подписки
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Deferred_Membership"
 		 *
 		 */
 		explicit Deferred_Membership() noexcept :
@@ -1795,7 +1795,7 @@ namespace io {
 			return nullptr;
 		}
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Node"
 		 *
 		 */
 		explicit Node() noexcept : id(0), refs(0), iface{""} {
@@ -1803,7 +1803,7 @@ namespace io {
 			::io::living.emplace(this);
 		}
 		/**
-		 * @brief Деструктор
+		 * @brief Деструктор структуры "Node"
 		 *
 		 */
 		virtual ~Node() noexcept {
@@ -1851,12 +1851,12 @@ namespace io {
 			return &this->callbacks;
 		}
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Timer"
 		 *
 		 */
 		explicit Timer() noexcept : timeout(USER_TIMEOUT_ID) {}
 		/**
-		 * @brief Деструктор
+		 * @brief Деструктор структуры "Timer"
 		 *
 		 */
 		virtual ~Timer() = default;
@@ -1893,7 +1893,7 @@ namespace io {
 			return &this->callbacks;
 		}
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "User"
 		 *
 		 */
 		explicit User() noexcept :
@@ -1920,12 +1920,12 @@ namespace io {
 			return &this->callbacks;
 		}
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Filesystem"
 		 *
 		 */
 		explicit Filesystem() noexcept : path(nullptr) {}
 		/**
-		 * @brief Деструктор
+		 * @brief Деструктор структуры "Filesystem"
 		 *
 		 */
 		virtual ~Filesystem() = default;
@@ -1951,7 +1951,7 @@ namespace io {
 		// Структура статистики файла
 		struct stat info;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Filename"
 		 *
 		 */
 		explicit Filename() noexcept :
@@ -1976,7 +1976,7 @@ namespace io {
 		// Множество уже прочитанных записей каталога
 		unordered_map <string, event::vnode_t> entries;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Dirname"
 		 *
 		 */
 		explicit Dirname() noexcept :
@@ -2007,7 +2007,7 @@ namespace io {
 			return &this->callbacks;
 		}
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Inter_Process_Communication"
 		 *
 		 */
 		explicit Inter_Process_Communication() noexcept :
@@ -2067,7 +2067,7 @@ namespace io {
 			return &this->callbacks;
 		}
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Tunnel"
 		 *
 		 */
 		explicit Tunnel() noexcept :
@@ -2100,7 +2100,7 @@ namespace io {
 			return &this->callbacks;
 		}
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Mediator"
 		 *
 		 */
 		explicit Mediator() noexcept : dest(0), host(nullptr) {}
@@ -2128,12 +2128,12 @@ namespace io {
 			return &this->callbacks;
 		}
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Remote"
 		 *
 		 */
 		explicit Remote() noexcept : remote(nullptr) {}
 		/**
-		 * @brief Деструктор
+		 * @brief Деструктор структуры "Remote"
 		 *
 		 */
 		virtual ~Remote() = default;
@@ -2245,7 +2245,7 @@ namespace io {
 		 */
 		event::id_t owner;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Peer"
 		 *
 		 * @param owner опознаватель узла сервера, принявшего подключение
 		 *
@@ -2275,7 +2275,7 @@ namespace io {
 		 */
 		vector <origin_id_t> keys;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Origin"
 		 *
 		 */
 		explicit Origin() noexcept :
@@ -2426,7 +2426,7 @@ namespace io {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Client"
 			 *
 			 */
 			explicit Client() noexcept :
@@ -2511,7 +2511,7 @@ namespace io {
 			return &this->callbacks;
 		}
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Server"
 		 *
 		 */
 		explicit Server() noexcept :
@@ -2711,7 +2711,7 @@ namespace {
 				// Объект узла события
 				unique_ptr <::io::node_t> second;
 				/**
-				 * @brief Конструктор
+				 * @brief Конструктор структуры "Entry"
 				 *
 				 */
 				explicit Entry() noexcept : first(0) {}
@@ -2727,7 +2727,7 @@ namespace {
 				// Слоты чанка
 				Entry slots[CHUNK_SIZE];
 				/**
-				 * @brief Конструктор
+				 * @brief Конструктор структуры "Chunk"
 				 *
 				 */
 				Chunk() noexcept : count(0) {}
@@ -2815,7 +2815,7 @@ namespace {
 					bool operator != (const Iterator & item) const noexcept;
 				public:
 					/**
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Iterator"
 					 *
 					 * @param owner объект хранилища
 					 * @param chunk номер чанка
@@ -2901,7 +2901,7 @@ namespace {
 			pair <Iterator, bool> emplace(const event::id_t id, unique_ptr <::io::node_t> && node) noexcept;
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Storage_Transport_Layer_Nodes"
 			 *
 			 */
 			explicit Storage_Transport_Layer_Nodes() noexcept;
@@ -3032,7 +3032,7 @@ namespace {
 		return !((* this) == item);
 	}
 	/**
-	 * @brief Конструктор
+	 * @brief Конструктор класса "Iterator"
 	 *
 	 * @param owner объект хранилища
 	 * @param chunk номер чанка
@@ -3284,7 +3284,7 @@ namespace {
 		return make_pair(Iterator(this, index, offset), true);
 	}
 	/**
-	 * @brief Конструктор
+	 * @brief Конструктор класса "Storage_Transport_Layer_Nodes"
 	 *
 	 */
 	Storage_Transport_Layer_Nodes::Storage_Transport_Layer_Nodes() noexcept : _base(0), _count(0) {}
@@ -3767,7 +3767,7 @@ namespace {
 			bool garbage() const noexcept;
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Guard_Transport_Layer_Node"
 			 *
 			 * @param node объект узла события
 			 *
@@ -3786,7 +3786,7 @@ namespace {
 			Guard_Transport_Layer_Node & operator = (const Guard_Transport_Layer_Node &) = delete;
 		public:
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор класса "Guard_Transport_Layer_Node"
 			 *
 			 * @details Уничтожение узла вынесено из деструктора в отдельный метод,
 			 *          а сам деструктор оставлен пригодным для встраивания. Охранник
@@ -3821,7 +3821,7 @@ namespace {
 		);
 	}
 	/**
-	 * @brief Конструктор
+	 * @brief Конструктор класса "Guard_Transport_Layer_Node"
 	 *
 	 * @param node объект узла события
 	 *
@@ -5479,7 +5479,7 @@ namespace local {
 			explicit operator bool () noexcept;
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Watchdog"
 			 *
 			 * @param volume объявленный ядром объём к получению в октетах, ноль - объём неизвестен
 			 *
@@ -5531,7 +5531,7 @@ namespace local {
 		return (now < this->_deadline);
 	}
 	/**
-	 * @brief Конструктор
+	 * @brief Конструктор класса "Watchdog"
 	 *
 	 * @param volume объявленный ядром объём к получению в октетах, ноль - объём неизвестен
 	 *
@@ -7111,7 +7111,7 @@ namespace timer {
 		// Идентификатор события, чей срок снят последним
 		event::id_t did;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Continued"
 		 *
 		 */
 		explicit Continued() noexcept :
@@ -7291,7 +7291,7 @@ namespace timer {
 				return (this->packed == key.packed);
 			}
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Key"
 			 *
 			 * @param id  идентификатор таймера (для внутреннего использования)
 			 * @param eid идентификатор события для которого устанавливается таймер
@@ -20808,7 +20808,7 @@ namespace io {
 		// Счётчик глубины
 		uint16_t & value;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Depth_Guard"
 		 *
 		 * @param value Поднимаем счётчик глубины на входе
 		 *
@@ -20818,7 +20818,7 @@ namespace io {
 			this->value++;
 		}
 		/**
-		 * @brief Деструктор
+		 * @brief Деструктор структуры "Depth_Guard"
 		 *
 		 */
 		~Depth_Guard() noexcept {

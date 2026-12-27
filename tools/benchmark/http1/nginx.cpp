@@ -355,7 +355,7 @@ namespace {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Engine"
 			 *
 			 */
 			explicit Engine() noexcept :

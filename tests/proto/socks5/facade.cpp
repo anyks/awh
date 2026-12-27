@@ -252,7 +252,7 @@ namespace {
 			Security & operator = (Security &&) = delete;
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Security"
 			 *
 			 */
 			explicit Security() noexcept :
@@ -304,7 +304,7 @@ namespace {
 				}
 			}
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор класса "Security"
 			 *
 			 */
 			~Security() noexcept {
@@ -671,7 +671,7 @@ namespace {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Harness"
 			 *
 			 * @param tls        признак TLS к конечному узлу сквозь туннель
 			 * @param authOk     признак предъявления клиентом верной пары имя/пароль
@@ -691,7 +691,7 @@ namespace {
 				this->_expected = this->_payload;
 			}
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор класса "Harness"
 			 *
 			 * @details Снимает транспортный уровень, заведённый прогоном. Порядок обязателен и
 			 *          именно таков: сперва снимается участник, и лишь затем разрушаются
@@ -1019,7 +1019,7 @@ namespace {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "UdpHarness"
 			 *
 			 * @param originPort порт приёма сервера-эхо UDP на локальной петле
 			 * @param proxyPort  порт прослушивания прокси на локальной петле
@@ -1039,7 +1039,7 @@ namespace {
 				this->_expected = this->_payload;
 			}
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор класса "UdpHarness"
 			 *
 			 */
 			~UdpHarness() noexcept {

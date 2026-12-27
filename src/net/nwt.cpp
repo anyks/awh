@@ -1495,7 +1495,7 @@ awh::nwt::URL::URL(const url_t & url) noexcept {
 	this->schema = url.schema;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "URL"
  *
  */
 awh::nwt::URL::URL() noexcept :

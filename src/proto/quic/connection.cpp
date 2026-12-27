@@ -231,7 +231,7 @@ namespace {
 			// Данные ключа подписи токенов
 			std::string data;
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Key"
 			 *
 			 */
 			explicit Key() noexcept : ready(false), data(32, '\0') {
@@ -552,7 +552,7 @@ void awh::proto::quic::Chunked_FIFO::clear(vector <string> & pool) noexcept {
 	this->_bytes = 0;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Chunked_FIFO"
  *
  */
 awh::proto::quic::Chunked_FIFO::Chunked_FIFO() noexcept : _bytes(0) {}
@@ -577,7 +577,7 @@ awh::proto::quic::Connection::Sent::Sent() noexcept :
  *
  */
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Congestion"
  *
  */
 awh::proto::quic::Connection::Congestion::Congestion() noexcept :
@@ -585,14 +585,14 @@ awh::proto::quic::Connection::Congestion::Congestion() noexcept :
  inRecovery(false), probes(0), acked(0), hasAcked(false) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Rtt"
  *
  */
 awh::proto::quic::Connection::Rtt::Rtt() noexcept :
  latest(0), minimum(0), smoothed(0), variation(0), sampled(false), ptoCount(0) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Path"
  *
  */
 awh::proto::quic::Connection::Path::Path() noexcept :
@@ -601,7 +601,7 @@ awh::proto::quic::Connection::Path::Path() noexcept :
  previous{""}, migrations(0) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Close"
  *
  */
 awh::proto::quic::Connection::Close::Close() noexcept :
@@ -609,35 +609,35 @@ awh::proto::quic::Connection::Close::Close() noexcept :
  threshold(1), deadline(0), reason{""} {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Token"
  *
  */
 awh::proto::quic::Connection::Token::Token() noexcept :
  retry(false), queued(false), initial{""}, retried{""}, address{""}, reset{""} {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Phase"
  *
  */
 awh::proto::quic::Connection::Phase::Phase() noexcept :
  current(false), ready(false), hasPrevious(false), sent(0), packets(0), discard(0) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Routing"
  *
  */
 awh::proto::quic::Connection::Routing::Routing() noexcept :
  sequence(0), retirePrior(0), issuedSeq(1), retired(false) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Marking"
  *
  */
 awh::proto::quic::Connection::Marking::Marking() noexcept :
  received(event::ecn_t::NOT_ECT), enabled(false), failed(false) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Limits"
  *
  */
 awh::proto::quic::Connection::Limits::Limits() noexcept :
@@ -647,7 +647,7 @@ awh::proto::quic::Connection::Limits::Limits() noexcept :
  uniBlockedAt(numeric_limits <uint64_t>::max()), cap(MAX_STREAMS_ADVERTISED) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Flow"
  *
  */
 awh::proto::quic::Connection::Flow::Flow() noexcept :
@@ -655,27 +655,27 @@ awh::proto::quic::Connection::Flow::Flow() noexcept :
  rxData(0), rxConsumed(0), rxMax(0), rxQueued(false) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Buffers"
  *
  */
 awh::proto::quic::Connection::Buffers::Buffers() noexcept :
  datagram{""}, plain{""}, header{""} {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Dgram"
  *
  */
 awh::proto::quic::Connection::Dgram::Dgram() noexcept {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Identity"
  *
  */
 awh::proto::quic::Connection::Identity::Identity() noexcept :
  updated(false), retried(false), relocated(false) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Amplify"
  *
  * @param endpoint роль локального эндпоинта на соединении
  *
@@ -683,13 +683,13 @@ awh::proto::quic::Connection::Identity::Identity() noexcept :
 awh::proto::quic::Connection::Amplify::Amplify(const endpoint_t endpoint) noexcept :
  received(0), sent(0), validated(endpoint == endpoint_t::CLIENT) {}
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "AEAD"
  *
  */
 awh::proto::quic::Connection::AEAD::AEAD() noexcept :
  failures(0), confidentiality(AEAD_CONFIDENTIALITY_LIMIT), integrity(AEAD_INTEGRITY_LIMIT) {}
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Core"
  *
  * @param endpoint роль локального эндпоинта на соединении
  *
@@ -698,23 +698,23 @@ awh::proto::quic::Connection::Core::Core(const endpoint_t endpoint) noexcept :
  endpoint(endpoint), state(state_t::NONE), error(error_t::NO_ERROR),
  flags(flags::NONE), options(options::ROAMING), address{""} {}
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Times"
  *
  */
 awh::proto::quic::Connection::Times::Times() noexcept :
  now(0), idle(0) {}
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Transport"
  *
  */
 awh::proto::quic::Connection::Transport::Transport() noexcept : resumed(false) {}
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Cids"
  *
  */
 awh::proto::quic::Connection::Cids::Cids() noexcept {}
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Crypto"
  *
  * @param endpoint роль локального эндпоинта на соединении
  * @param ctx      идентификатор шаблона контекста безопасности
@@ -724,13 +724,13 @@ awh::proto::quic::Connection::Crypto::Crypto(const endpoint_t endpoint, const tl
  handshake(endpoint, ctx) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Streams"
  *
  */
 awh::proto::quic::Connection::Streams::Streams() noexcept : cursor(0) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Pmtu"
  *
  */
 awh::proto::quic::Connection::Pmtu::Pmtu() noexcept :
@@ -738,7 +738,7 @@ awh::proto::quic::Connection::Pmtu::Pmtu() noexcept :
  probe(0), count(0), blackhole(0), queued(false) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "RemoteCid"
  *
  */
 awh::proto::quic::Connection::RemoteCid::RemoteCid() noexcept : seq(0), used(false), hasToken(false), resetToken{0} {}
@@ -6436,7 +6436,7 @@ bool awh::proto::quic::Connection::write(string & output, const uint64_t now) no
 		// Флаг наличия ack-eliciting фреймов в нагрузке
 		bool elicit;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Spec"
 		 *
 		 */
 		explicit Spec() noexcept : level(level_t::INITIAL), elicit(false) {}
@@ -8399,7 +8399,7 @@ const awh::proto::quic::handshake_t & awh::proto::quic::Connection::handshake() 
 	return this->_crypto.handshake;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Connection"
  *
  * @param endpoint роль локального эндпоинта на соединении
  * @param ctx      идентификатор шаблона контекста безопасности

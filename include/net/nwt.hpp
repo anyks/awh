@@ -305,22 +305,22 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "URL"
 				 *
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "URL"
 				 *
 				 * \~
 				 */
 				explicit URL() noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор
+				 * @brief Деструктор класса "URL"
 				 *
 				 *
 				 * \~english
-				 * @brief Destructor
+				 * @brief Destructor of the class "URL"
 				 *
 				 * \~
 				 */

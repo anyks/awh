@@ -70,7 +70,7 @@ namespace {
 		// Число отказов выдачи
 		size_t refused;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Outcome"
 		 *
 		 */
 		Outcome() noexcept : cost(0.0), heap(0), refused(0) {}

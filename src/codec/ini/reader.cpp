@@ -444,7 +444,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Settings"
  *
  */
 awh::codec::ini::Reader::Settings::Settings() noexcept :
@@ -3382,7 +3382,7 @@ template bool awh::codec::ini::Reader::value <unsigned long long> (unsigned long
 template bool awh::codec::ini::Reader::value <float> (float &, const boolean_t) const noexcept;
 template bool awh::codec::ini::Reader::value <double> (double &, const boolean_t) const noexcept;
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Reader"
  *
  */
 awh::codec::ini::Reader::Reader() noexcept :
@@ -3391,7 +3391,7 @@ awh::codec::ini::Reader::Reader() noexcept :
  _error(error_t::NONE), _decoding(error_t::NONE),
  _start(0), _offset(0), _line(1), _base(0) {}
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Reader"
  *
  * @param settings настройки разбора текста настроек
  *
@@ -3406,7 +3406,7 @@ awh::codec::ini::Reader::Reader(const settings_t & settings) noexcept :
 }
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Piece"
  *
  * @param logical положение начала отрезка в собранной логической строке
  * @param source  положение начала отрезка в приведённом исходном тексте

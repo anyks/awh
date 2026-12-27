@@ -249,12 +249,12 @@ awh::proto::websocket_t::handshake_t awh::proto::websocket::Client::request(cons
 	return result;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Client"
  *
  */
 awh::proto::websocket::Client::Client() noexcept : _key{""} {}
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Client"
  *
  */
 awh::proto::websocket::Client::~Client() noexcept = default;

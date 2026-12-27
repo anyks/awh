@@ -206,10 +206,10 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор структуры "Field_View"
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the structure "Field_View"
 							 *
 							 * \~
 							 */
@@ -254,23 +254,23 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор структуры "Field"
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the structure "Field"
 							 *
 							 * \~
 							 */
 							explicit Field() noexcept;
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор структуры "Field"
 							 *
 							 * @param name  название заголовка
 							 * @param value значение заголовка
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the structure "Field"
 							 *
 							 * @param name  name of the header
 							 * @param value value of the header
@@ -280,14 +280,14 @@ namespace awh {
 							explicit Field(string name, string value) noexcept;
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор структуры "Field"
 							 *
 							 * @param name      название заголовка
 							 * @param value     значение заголовка
 							 * @param sensitive флаг чувствительного значения
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the structure "Field"
 							 *
 							 * @param name      name of the header
 							 * @param value     value of the header
@@ -856,13 +856,13 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор класса "DynamicTable"
 							 *
 							 * @param maxSize  максимальный размер таблицы
 							 * @param indexing сопровождать индекс записей для поиска по названию
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the class "DynamicTable"
 							 *
 							 * @param maxSize  largest size of the table
 							 * @param indexing to maintain the index of the records for the search by the name
@@ -872,10 +872,10 @@ namespace awh {
 							explicit DynamicTable(const uint32_t maxSize = proto::DEFAULT_HEADER_TABLE_SIZE, const bool indexing = false) noexcept;
 							/**
 							 * \~russian
-							 * @brief Деструктор
+							 * @brief Деструктор класса "DynamicTable"
 							 *
 							 * \~english
-							 * @brief Destructor
+							 * @brief Destructor of the class "DynamicTable"
 							 *
 							 * \~
 							 */
@@ -927,10 +927,10 @@ namespace awh {
 								string_view value;
 								/**
 								 * \~russian
-								 * @brief Конструктор
+								 * @brief Конструктор структуры "Slice"
 								 *
 								 * \~english
-								 * @brief Constructor
+								 * @brief Constructor of the structure "Slice"
 								 *
 								 * \~
 								 */
@@ -1071,12 +1071,12 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор класса "Decoder"
 							 *
 							 * @param maxTableSize максимальный размер динамической таблицы
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the class "Decoder"
 							 *
 							 * @param maxTableSize largest size of the dynamic table
 							 *
@@ -1085,10 +1085,10 @@ namespace awh {
 							explicit Decoder(const uint32_t maxTableSize = proto::DEFAULT_HEADER_TABLE_SIZE) noexcept;
 							/**
 							 * \~russian
-							 * @brief Деструктор
+							 * @brief Деструктор класса "Decoder"
 							 *
 							 * \~english
-							 * @brief Destructor
+							 * @brief Destructor of the class "Decoder"
 							 *
 							 * \~
 							 */
@@ -1491,12 +1491,12 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор класса "Encoder"
 							 *
 							 * @param maxTableSize максимальный размер динамической таблицы
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the class "Encoder"
 							 *
 							 * @param maxTableSize largest size of the dynamic table
 							 *
@@ -1505,10 +1505,10 @@ namespace awh {
 							explicit Encoder(const uint32_t maxTableSize = proto::DEFAULT_HEADER_TABLE_SIZE) noexcept;
 							/**
 							 * \~russian
-							 * @brief Деструктор
+							 * @brief Деструктор класса "Encoder"
 							 *
 							 * \~english
-							 * @brief Destructor
+							 * @brief Destructor of the class "Encoder"
 							 *
 							 * \~
 							 */

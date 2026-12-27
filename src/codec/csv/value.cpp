@@ -1480,7 +1480,7 @@ bool awh::codec::csv::Value::operator != (const value_t & value) const noexcept 
 	return !((* this) == value);
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Value"
  *
  */
 awh::codec::csv::Value::Value() noexcept :
@@ -1690,7 +1690,7 @@ void awh::codec::csv::Builder::reset() noexcept {
 	this->_opened = false;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Builder"
  *
  */
 awh::codec::csv::Builder::Builder() noexcept :

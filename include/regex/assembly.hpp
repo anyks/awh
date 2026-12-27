@@ -398,20 +398,20 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Assembly"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Assembly"
 				 *
 				 * \~
 				 */
 				explicit Assembly() noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор
+				 * @brief Деструктор класса "Assembly"
 				 *
 				 * \~english
-				 * @brief Destructor
+				 * @brief Destructor of the class "Assembly"
 				 *
 				 * \~
 				 */

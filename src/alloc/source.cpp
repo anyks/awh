@@ -178,13 +178,13 @@ bool awh::alloc::Source::protect(void * addr, const size_t size, const bool open
 }
 
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Source"
  *
  */
 awh::alloc::Source::~Source() noexcept {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "SystemSource"
  *
  */
 awh::alloc::SystemSource::SystemSource() noexcept :

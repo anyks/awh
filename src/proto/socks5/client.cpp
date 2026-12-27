@@ -109,7 +109,7 @@ namespace {
 		// Тип адреса
 		uint8_t atyp;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "UDP"
 		 *
 		 */
 		explicit UDP() noexcept :
@@ -131,7 +131,7 @@ namespace {
 		// Статус авторизации на сервере
 		uint8_t status;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Auth"
 		 *
 		 */
 		explicit Auth() noexcept :
@@ -153,7 +153,7 @@ namespace {
 		// Выбранный метод сервера
 		uint8_t method;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Header"
 		 *
 		 */
 		explicit Header() noexcept :
@@ -175,7 +175,7 @@ namespace {
 		// Порт сервера
 		uint16_t port;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "IPv4"
 		 *
 		 */
 		explicit IPv4() noexcept : host(0), port(0) {}
@@ -196,7 +196,7 @@ namespace {
 		// Порт сервера
 		uint16_t port;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "IPv6"
 		 *
 		 */
 		explicit IPv6() noexcept : host{0}, port(0) {}
@@ -221,7 +221,7 @@ namespace {
 		// Тип подключения
 		uint8_t type;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Response"
 		 *
 		 */
 		explicit Response() noexcept :
@@ -971,13 +971,13 @@ void awh::proto::socks5::Client::setUser(const string & username, const string &
 	this->_password = (password.length() <= 0xFF) ? password : password.substr(0, 0xFF);
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Client"
  *
  */
 awh::proto::socks5::Client::Client() noexcept :
  socks5_t(), _username{""}, _password{""} {}
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Client"
  *
  */
 awh::proto::socks5::Client::~Client() noexcept = default;

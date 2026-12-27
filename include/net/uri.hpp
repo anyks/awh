@@ -416,10 +416,10 @@ namespace awh {
 				string password;
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор структуры "User"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the structure "User"
 				 *
 				 * \~
 				 */
@@ -1874,10 +1874,10 @@ namespace awh {
 		public:
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Uniform_Resource_Identifier"
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the class "Uniform_Resource_Identifier"
 			 *
 			 * \~
 			 */
@@ -1885,11 +1885,11 @@ namespace awh {
 		public:
 			/**
 			 * \~russian
-			 * @brief Деструктор
+			 * @brief Деструктор класса "Uniform_Resource_Identifier"
 			 *
 			 *
 			 * \~english
-			 * @brief Destructor
+			 * @brief Destructor of the class "Uniform_Resource_Identifier"
 			 *
 			 * \~
 			 */

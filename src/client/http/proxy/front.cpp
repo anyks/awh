@@ -35,7 +35,7 @@
 using namespace std;
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Stream"
  *
  */
 awh::client::HttpProxy::Front::Stream::Stream() noexcept :
@@ -514,7 +514,7 @@ awh::client::HttpProxy::Front::Front(http_proxy_t & owner) noexcept :
  _failed(false), _aborted(false), _flushing(false),
  _sid(proto::quic::connection_t::INVALID_STREAM), _owner(owner) {}
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Front"
  *
  */
 awh::client::HttpProxy::Front::~Front() noexcept {

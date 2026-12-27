@@ -318,12 +318,12 @@ const awh::alloc::functions_t & awh::alloc::ELFCapture::originals() const noexce
 	return this->_originals;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "ELFCapture"
  *
  */
 awh::alloc::ELFCapture::ELFCapture() noexcept : _originals(), _acquired(false) {}
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "ELFCapture"
  *
  * @details Захват здесь НЕ снимается намеренно. Память, выданная нами, живёт дольше
  *          самого захвата: разрушители статических объектов чужих единиц трансляции

@@ -174,10 +174,10 @@ namespace awh {
 						uint64_t value;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Setting"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Setting"
 						 *
 						 * \~
 						 */
@@ -199,10 +199,10 @@ namespace awh {
 						uint64_t length;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Header"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Header"
 						 *
 						 * \~
 						 */
@@ -224,10 +224,10 @@ namespace awh {
 						string_view block;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Push_Promise"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Push_Promise"
 						 *
 						 * \~
 						 */
@@ -251,10 +251,10 @@ namespace awh {
 						string_view value;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Priority_Update"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Priority_Update"
 						 *
 						 * \~
 						 */

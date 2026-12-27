@@ -126,14 +126,14 @@ namespace awh {
 			}
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Output"
 			 *
 			 * @param ptr   указатель на первый символ за записанным числом
 			 * @param ec    код ошибки стандартной библиотеки
 			 * @param error код причины отказа при записи числовой строки
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Output"
 			 *
 			 * @param ptr   pointer to the first character past the written number
 			 * @param ec    error code of the standard library

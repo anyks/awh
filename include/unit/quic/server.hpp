@@ -371,10 +371,10 @@ namespace awh {
 					public:
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор класса "Session"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the class "Session"
 						 *
 						 * \~
 						 */
@@ -414,20 +414,20 @@ namespace awh {
 					public:
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор класса "ClusterParams"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the class "ClusterParams"
 						 *
 						 * \~
 						 */
 						explicit ClusterParams() noexcept;
 						/**
 						 * \~russian
-						 * @brief Деструктор
+						 * @brief Деструктор класса "ClusterParams"
 						 *
 						 * \~english
-						 * @brief Destructor
+						 * @brief Destructor of the class "ClusterParams"
 						 *
 						 * \~
 						 */
@@ -3018,20 +3018,20 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "QuicServer"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "QuicServer"
 				 *
 				 * \~
 				 */
 				explicit QuicServer() noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор
+				 * @brief Деструктор класса "QuicServer"
 				 *
 				 * \~english
-				 * @brief Destructor
+				 * @brief Destructor of the class "QuicServer"
 				 *
 				 * \~
 				 */

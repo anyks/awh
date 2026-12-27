@@ -529,7 +529,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Route"
  *
  */
 awh::eth::gateway::Route::Route() noexcept :

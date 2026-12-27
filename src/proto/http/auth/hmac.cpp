@@ -779,7 +779,7 @@ void awh::proto::http::Hmac::headers(vector <pair <string, string>> & result) no
 	}
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Hmac"
  *
  * @param owner  сторона работы (клиент/сервер)
  * @param params общие параметры авторизации
@@ -789,7 +789,7 @@ void awh::proto::http::Hmac::headers(vector <pair <string, string>> & result) no
 awh::proto::http::Hmac::Hmac(const auth_t::owner_t owner, auth_t::params_t & params, const crypto_t * crypto) noexcept :
  auth_t::scheme_t(owner, params, crypto) {}
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Hmac"
  *
  */
 awh::proto::http::Hmac::~Hmac() noexcept = default;

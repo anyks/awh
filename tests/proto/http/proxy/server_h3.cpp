@@ -619,7 +619,7 @@ namespace {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "H3Harness"
 			 *
 			 * @param originPort порт источника HTTP/1
 			 * @param proxyPort  порт QUIC-прокси
@@ -630,7 +630,7 @@ namespace {
 			 _originPort(originPort), _proxyPort(proxyPort), _requestMode(requestMode), _parallelMode(parallelMode), _connectMode(connectMode), _security(security),
 			 _originRx{""}, _stream(awh::proto::quic::connection_t::INVALID_STREAM), _streamSecond(awh::proto::quic::connection_t::INVALID_STREAM), _tunnelSent(false), _finishing(false) {}
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор класса "H3Harness"
 			 *
 			 */
 			~H3Harness() noexcept {

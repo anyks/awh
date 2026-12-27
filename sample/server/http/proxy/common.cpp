@@ -162,7 +162,7 @@ namespace sample {
 					}
 				public:
 					/**
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Executor"
 					 *
 					 * @param mode режим демонстрации
 					 *

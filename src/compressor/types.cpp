@@ -60,7 +60,7 @@ bool awh::compressor::fits(const size_t size, const method_t method) noexcept {
 	return true;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Params"
  *
  */
 awh::compressor::Params::Params() noexcept : wbits(15), level(-1), limit(0) {}

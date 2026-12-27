@@ -205,7 +205,7 @@ namespace {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Temporary"
 			 *
 			 * @param name отличительная часть названия временного файла
 			 *
@@ -232,7 +232,7 @@ namespace {
 				(void) ::remove(this->_filename.c_str());
 			}
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор класса "Temporary"
 			 *
 			 */
 			~Temporary() noexcept {
@@ -268,7 +268,7 @@ namespace {
 			string _path;
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Remover"
 			 *
 			 * @param path сносимый путь проверки
 			 *
@@ -278,7 +278,7 @@ namespace {
 				(void) ::remove(this->_path.c_str());
 			}
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор класса "Remover"
 			 *
 			 */
 			~Remover() noexcept {
@@ -352,7 +352,7 @@ namespace {
 			void (* _handler)(int);
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "FileSizeLimit"
 			 *
 			 * @param bytes предел размера файла в октетах
 			 *
@@ -372,7 +372,7 @@ namespace {
 				::setrlimit(RLIMIT_FSIZE, &limit);
 			}
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор класса "FileSizeLimit"
 			 *
 			 */
 			~FileSizeLimit() noexcept {

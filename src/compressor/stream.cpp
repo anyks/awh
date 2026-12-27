@@ -182,12 +182,12 @@ namespace awh {
 				}
 			public:
 				/**
-				 * @brief Конструктор
+				 * @brief Конструктор класса "coder_t"
 				 *
 				 */
 				coder_t() noexcept : _total(0), _limit(UINT64_MAX) {}
 				/**
-				 * @brief Деструктор
+				 * @brief Деструктор класса "coder_t"
 				 *
 				 */
 				virtual ~coder_t() = default;
@@ -447,7 +447,7 @@ namespace {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "zlib_coder_t"
 			 *
 			 * @param method метод компрессии
 			 * @param event  направление операции
@@ -504,7 +504,7 @@ namespace {
 				this->_init = (ret == Z_OK);
 			}
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор класса "zlib_coder_t"
 			 *
 			 */
 			~zlib_coder_t() noexcept override {
@@ -711,7 +711,7 @@ namespace {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "zstd_coder_t"
 			 *
 			 * @param event  направление операции
 			 * @param params параметры инициализации
@@ -760,7 +760,7 @@ namespace {
 				}
 			}
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор класса "zstd_coder_t"
 			 *
 			 */
 			~zstd_coder_t() noexcept override {
@@ -954,7 +954,7 @@ namespace {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "brotli_coder_t"
 			 *
 			 * @param event  направление операции
 			 * @param params параметры инициализации
@@ -983,7 +983,7 @@ namespace {
 				}
 			}
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор класса "brotli_coder_t"
 			 *
 			 */
 			~brotli_coder_t() noexcept override {
@@ -1227,7 +1227,7 @@ namespace {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "lzma_coder_t"
 			 *
 			 * @param event  направление операции
 			 * @param params параметры инициализации
@@ -1262,7 +1262,7 @@ namespace {
 				this->_init = (ret == LZMA_OK);
 			}
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор класса "lzma_coder_t"
 			 *
 			 */
 			~lzma_coder_t() noexcept override {
@@ -1483,7 +1483,7 @@ namespace {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "bzip2_coder_t"
 			 *
 			 * @param event  направление операции
 			 * @param params параметры инициализации
@@ -1516,7 +1516,7 @@ namespace {
 				this->_init = (ret == BZ_OK);
 			}
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор класса "bzip2_coder_t"
 			 *
 			 */
 			~bzip2_coder_t() noexcept override {
@@ -1770,7 +1770,7 @@ namespace {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "lz4_coder_t"
 			 *
 			 * @param event  направление операции
 			 * @param params параметры инициализации
@@ -1803,7 +1803,7 @@ namespace {
 				}
 			}
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор класса "lz4_coder_t"
 			 *
 			 */
 			~lz4_coder_t() noexcept override {
@@ -2045,7 +2045,7 @@ namespace {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "lizard_coder_t"
 			 *
 			 * @param event  направление операции
 			 * @param params параметры инициализации
@@ -2078,7 +2078,7 @@ namespace {
 				}
 			}
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор класса "lizard_coder_t"
 			 *
 			 */
 			~lizard_coder_t() noexcept override {
@@ -2434,7 +2434,7 @@ awh::compressor::Stream::Stream() noexcept :
  _event(event_t::NONE), _method(method_t::NONE),
  _coder(nullptr) {}
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Stream"
  *
  * @param method метод компрессии
  * @param event  направление операции
@@ -2477,7 +2477,7 @@ awh::compressor::Stream::Stream(const method_t method, const event_t event, cons
 		this->_coder->limit(params.limit);
 }
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Stream"
  *
  */
 awh::compressor::Stream::~Stream() noexcept {}

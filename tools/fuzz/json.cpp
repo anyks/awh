@@ -58,7 +58,7 @@ namespace {
 	 */
 	struct Silent {
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Silent"
 		 *
 		 */
 		Silent() noexcept {
@@ -184,7 +184,7 @@ namespace {
 		// Количество значений, сброшенных в дереве документа по указателю
 		uint64_t resets;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Statistic"
 		 *
 		 */
 		Statistic() noexcept :
@@ -232,7 +232,7 @@ namespace {
 		// Положение отказа в строке
 		uint32_t column;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Outcome"
 		 *
 		 */
 		Outcome() noexcept : error(json::error_t::NONE), offset(0), line(0), column(0) {}

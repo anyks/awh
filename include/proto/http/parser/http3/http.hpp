@@ -403,10 +403,10 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор структуры "Limits"
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the structure "Limits"
 							 *
 							 * \~
 							 */
@@ -436,10 +436,10 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор структуры "Settings"
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the structure "Settings"
 							 *
 							 * \~
 							 */
@@ -461,10 +461,10 @@ namespace awh {
 						bool incremental;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Priority"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Priority"
 						 *
 						 * \~
 						 */
@@ -962,10 +962,10 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор класса "Ratelim"
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the class "Ratelim"
 							 *
 							 * \~
 							 */
@@ -1058,10 +1058,10 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор структуры "Ring"
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the structure "Ring"
 							 *
 							 * \~
 							 */
@@ -1093,10 +1093,10 @@ namespace awh {
 						uint64_t id;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Signal"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Signal"
 						 *
 						 * \~
 						 */
@@ -1130,10 +1130,10 @@ namespace awh {
 						size_t digest;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Promise"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Promise"
 						 *
 						 * \~
 						 */
@@ -1184,10 +1184,10 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор структуры "Framing"
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the structure "Framing"
 							 *
 							 * \~
 							 */
@@ -1532,10 +1532,10 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор структуры "Stream"
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the structure "Stream"
 							 *
 							 * \~
 							 */
@@ -1571,10 +1571,10 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор структуры "Outgoing"
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the structure "Outgoing"
 							 *
 							 * \~
 							 */
@@ -1606,10 +1606,10 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор структуры "Unistream"
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the structure "Unistream"
 							 *
 							 * \~
 							 */
@@ -1668,10 +1668,10 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор структуры "Callbacks"
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the structure "Callbacks"
 							 *
 							 * \~
 							 */
@@ -3911,12 +3911,12 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Parser_HTTP3"
 					 *
 					 * @param direct направление разбора сообщений
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Parser_HTTP3"
 					 *
 					 * @param direct direction of the parsing of the messages
 					 *
@@ -3925,10 +3925,10 @@ namespace awh {
 					explicit Parser_HTTP3(const direct_t direct) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор класса "Parser_HTTP3"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the class "Parser_HTTP3"
 					 *
 					 * \~
 					 */

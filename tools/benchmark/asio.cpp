@@ -75,7 +75,7 @@ namespace {
 		// Количество требуемых обменов
 		size_t rounds;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "echo_t"
 		 *
 		 * @param rounds количество требуемых обменов
 		 *
@@ -95,7 +95,7 @@ namespace {
 		// Буфер обмена данными подключения
 		array <char, ECHO_PAYLOAD> buffer;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "session_t"
 		 *
 		 * @param context цикл событий стенда
 		 *
@@ -256,7 +256,7 @@ namespace {
 		// Буфер обмена данными приёмника
 		array <char, ECHO_PAYLOAD> buffer;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "datagram_t"
 		 *
 		 * @param context цикл событий стенда
 		 * @param rounds  количество требуемых обменов
@@ -277,7 +277,7 @@ namespace {
 		// Буфер обмена данными отправителя
 		array <char, ECHO_PAYLOAD> buffer;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "emitter_t"
 		 *
 		 * @param context цикл событий стенда
 		 *

@@ -390,10 +390,10 @@ namespace awh {
 						Vessel * vessel;
 						/**
 						 * \~russian
-						 * @brief Деструктор
+						 * @brief Деструктор структуры "Sealer"
 						 *
 						 * \~english
-						 * @brief Destructor
+						 * @brief Destructor of the structure "Sealer"
 						 *
 						 * \~
 						 */
@@ -430,12 +430,12 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Vessel"
 				 *
 				 * @param secrecy строгость приёмника
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Vessel"
 				 *
 				 * @param secrecy strictness of the vessel
 				 *
@@ -495,10 +495,10 @@ namespace awh {
 				Vessel & operator = (Vessel && vessel) noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор
+				 * @brief Деструктор класса "Vessel"
 				 *
 				 * \~english
-				 * @brief Destructor
+				 * @brief Destructor of the class "Vessel"
 				 *
 				 * \~
 				 */

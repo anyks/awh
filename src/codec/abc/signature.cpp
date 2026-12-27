@@ -679,13 +679,13 @@ bool awh::codec::abc::fingerprint(const crypto_t & crypto, const string & name, 
 	return true;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Merkle"
  *
  */
 awh::codec::abc::Merkle::Merkle() noexcept : _crypto(nullptr) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Sign"
  *
  */
 awh::codec::abc::Sign::Sign() noexcept :

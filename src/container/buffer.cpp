@@ -45,7 +45,7 @@
 using namespace std;
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Range"
  *
  */
 awh::Buffer::Range::Range() noexcept :
@@ -145,7 +145,7 @@ awh::Buffer::Writer::Writer(Writer && other) noexcept :
 	other._applied = true;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Writer"
  *
  * @param buffer   буфер для записи
  * @param data     указатель на зарезервированную область
@@ -1648,7 +1648,7 @@ awh::Buffer::Buffer(const buffer_t & buffer) noexcept {
 	}
 }
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Buffer"
  *
  */
 awh::Buffer::~Buffer() noexcept {}

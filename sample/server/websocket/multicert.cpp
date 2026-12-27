@@ -491,7 +491,7 @@ typedef class Demo {
 			return success;
 		}
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор класса "Demo"
 		 *
 		 */
 		explicit Demo() noexcept :

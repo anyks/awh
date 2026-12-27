@@ -73,7 +73,7 @@ typedef struct Ruling {
 	// Число октетов, снимаемых вместе с меткою
 	size_t consumed;
 	/**
-	 * @brief Конструктор
+	 * @brief Конструктор структуры "Ruling"
 	 *
 	 */
 	Ruling() noexcept : verdict(verdict_t::REFUSAL), value(0), indefinite(false), consumed(0) {}
@@ -255,7 +255,7 @@ typedef struct Tally {
 	// Длина октетов первого расхождения
 	size_t length;
 	/**
-	 * @brief Конструктор
+	 * @brief Конструктор структуры "Tally"
 	 *
 	 */
 	Tally() noexcept :

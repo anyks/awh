@@ -650,10 +650,10 @@ namespace awh {
 					size_t position;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Fixup"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Fixup"
 					 *
 					 * \~
 					 */
@@ -1627,10 +1627,10 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Emitter"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Emitter"
 				 *
 				 * \~
 				 */

@@ -1683,11 +1683,11 @@ namespace awh {
 				uint64_t nanoseconds;  // Количество наносекунд в миллисекунде, от 0 до 999999, microseconds - его старшая часть
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор структуры "DateTime"
 				 *
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the structure "DateTime"
 				 *
 				 * \~
 				 */
@@ -5540,10 +5540,10 @@ namespace awh {
 		public:
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Chrono"
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the class "Chrono"
 			 *
 			 * \~
 			 */
@@ -5551,10 +5551,10 @@ namespace awh {
 		public:
 			/**
 			 * \~russian
-			 * @brief Деструктор
+			 * @brief Деструктор класса "Chrono"
 			 *
 			 * \~english
-			 * @brief Destructor
+			 * @brief Destructor of the class "Chrono"
 			 *
 			 * \~
 			 */

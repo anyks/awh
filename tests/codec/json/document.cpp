@@ -170,7 +170,7 @@ namespace {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Scratch"
 			 *
 			 * @param name имя временного файла проверки
 			 *
@@ -180,7 +180,7 @@ namespace {
 				::remove(this->_path.c_str());
 			}
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор класса "Scratch"
 			 *
 			 */
 			~Scratch() noexcept {
@@ -2068,7 +2068,7 @@ TEST(CodecJsonDocument, WriteFailureIsNotSuccess) {
 		// Прежний обработчик сигнала превышения предела
 		void (* handler)(int32_t);
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Guard"
 		 *
 		 */
 		Guard() noexcept {
@@ -2084,7 +2084,7 @@ TEST(CodecJsonDocument, WriteFailureIsNotSuccess) {
 			::setrlimit(RLIMIT_FSIZE, &bound);
 		}
 		/**
-		 * @brief Деструктор
+		 * @brief Деструктор структуры "Guard"
 		 *
 		 */
 		~Guard() noexcept {
@@ -3371,12 +3371,12 @@ TEST(CodecJsonDocument, NumberRoundTripIsDeafToTheRoundingMode) {
 		// Прежний режим округления
 		int mode;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Guard"
 		 *
 		 */
 		Guard() noexcept : mode(::fegetround()) {}
 		/**
-		 * @brief Деструктор
+		 * @brief Деструктор структуры "Guard"
 		 *
 		 */
 		~Guard() noexcept {

@@ -100,7 +100,7 @@ namespace {
 		// Количество расхождений содержимого
 		uint64_t diverged;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Tally"
 		 *
 		 */
 		Tally() noexcept : rounds(0), refused(0), survived(0), diverged(0) {}

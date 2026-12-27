@@ -260,10 +260,10 @@ namespace awh {
 			size_t limit;
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Params"
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Params"
 			 *
 			 * \~
 			 */

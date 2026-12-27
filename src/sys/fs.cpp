@@ -203,7 +203,7 @@ namespace awh {
 					// Объект дескриптора вложенного каталога
 					dir::_WDIR * handle;
 					/**
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Place"
 					 *
 					 * @param handle  объект дескриптора вложенного каталога
 					 * @param address адрес вложенного каталога
@@ -400,19 +400,19 @@ namespace awh {
 				operator dir::_WDIR * () const noexcept;
 			public:
 				/**
-				 * @brief Конструктор
+				 * @brief Конструктор класса "HandleDir"
 				 *
 				 */
 				explicit HandleDir() noexcept;
 				/**
-				 * @brief Конструктор
+				 * @brief Конструктор класса "HandleDir"
 				 *
 				 * @param handle объект дескриптора
 				 *
 				 */
 				explicit HandleDir(dir::_WDIR * handle) noexcept;
 				/**
-				 * @brief Деструктор
+				 * @brief Деструктор класса "HandleDir"
 				 *
 				 */
 				~HandleDir() noexcept;
@@ -663,7 +663,7 @@ namespace awh {
 			return _handle;
 		}
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор класса "HandleDir"
 		 *
 		 */
 		HandleDir::HandleDir() noexcept :
@@ -672,7 +672,7 @@ namespace awh {
 		 _pending{""}, _address{""},
 		 _handle(nullptr) {}
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор класса "HandleDir"
 		 *
 		 * @param handle объект дескриптора
 		 *
@@ -683,7 +683,7 @@ namespace awh {
 		 _pending{""}, _address{""},
 		 _handle(handle) {}
 		/**
-		 * @brief Деструктор
+		 * @brief Деструктор класса "HandleDir"
 		 *
 		 */
 		HandleDir::~HandleDir() noexcept {
@@ -725,19 +725,19 @@ namespace awh {
 				operator HANDLE() const noexcept;
 			public:
 				/**
-				 * @brief Конструктор
+				 * @brief Конструктор класса "HandleFile"
 				 *
 				 */
 				explicit HandleFile() noexcept;
 				/**
-				 * @brief Конструктор
+				 * @brief Конструктор класса "HandleFile"
 				 *
 				 * @param handle объект дескриптора
 				 *
 				 */
 				explicit HandleFile(HANDLE handle) noexcept;
 				/**
-				 * @brief Деструктор
+				 * @brief Деструктор класса "HandleFile"
 				 *
 				 */
 				~HandleFile() noexcept;
@@ -778,19 +778,19 @@ namespace awh {
 			return _handle;
 		}
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор класса "HandleFile"
 		 *
 		 */
 		HandleFile::HandleFile() noexcept : _handle(INVALID_HANDLE_VALUE) {}
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор класса "HandleFile"
 		 *
 		 * @param handle объект дескриптора
 		 *
 		 */
 		HandleFile::HandleFile(HANDLE handle) noexcept : _handle(handle) {}
 		/**
-		 * @brief Деструктор
+		 * @brief Деструктор класса "HandleFile"
 		 *
 		 */
 		HandleFile::~HandleFile() noexcept {
@@ -819,7 +819,7 @@ namespace awh {
 					// Объект дескриптора вложенного каталога
 					dir::DIR * handle;
 					/**
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Place"
 					 *
 					 * @param handle  объект дескриптора вложенного каталога
 					 * @param address адрес вложенного каталога
@@ -1016,19 +1016,19 @@ namespace awh {
 				operator dir::DIR * () const noexcept;
 			public:
 				/**
-				 * @brief Конструктор
+				 * @brief Конструктор класса "HandleDir"
 				 *
 				 */
 				explicit HandleDir() noexcept;
 				/**
-				 * @brief Конструктор
+				 * @brief Конструктор класса "HandleDir"
 				 *
 				 * @param dir объект каталога
 				 *
 				 */
 				explicit HandleDir(dir::DIR * dir) noexcept;
 				/**
-				 * @brief Деструктор
+				 * @brief Деструктор класса "HandleDir"
 				 *
 				 */
 				~HandleDir() noexcept;
@@ -1279,7 +1279,7 @@ namespace awh {
 			return _handle;
 		}
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор класса "HandleDir"
 		 *
 		 */
 		HandleDir::HandleDir() noexcept :
@@ -1288,7 +1288,7 @@ namespace awh {
 		 _pending{""}, _address{""},
 		 _handle(nullptr) {}
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор класса "HandleDir"
 		 *
 		 * @param handle объект дескриптора
 		 *
@@ -1299,7 +1299,7 @@ namespace awh {
 		 _pending{""}, _address{""},
 		 _handle(handle) {}
 		/**
-		 * @brief Деструктор
+		 * @brief Деструктор класса "HandleDir"
 		 *
 		 */
 		HandleDir::~HandleDir() noexcept {
@@ -1341,19 +1341,19 @@ namespace awh {
 				operator int32_t () const noexcept;
 			public:
 				/**
-				 * @brief Конструктор
+				 * @brief Конструктор класса "HandleFile"
 				 *
 				 */
 				explicit HandleFile() noexcept;
 				/**
-				 * @brief Конструктор
+				 * @brief Конструктор класса "HandleFile"
 				 *
 				 * @param fd файловый дескриптор
 				 *
 				 */
 				explicit HandleFile(const int32_t fd) noexcept;
 				/**
-				 * @brief Деструктор
+				 * @brief Деструктор класса "HandleFile"
 				 *
 				 */
 				~HandleFile() noexcept;
@@ -1391,19 +1391,19 @@ namespace awh {
 			return _fd;
 		}
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор класса "HandleFile"
 		 *
 		 */
 		HandleFile::HandleFile() noexcept : _fd(-1) {}
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор класса "HandleFile"
 		 *
 		 * @param fd файловый дескриптор
 		 *
 		 */
 		HandleFile::HandleFile(const int32_t fd) noexcept : _fd(fd) {}
 		/**
-		 * @brief Деструктор
+		 * @brief Деструктор класса "HandleFile"
 		 *
 		 */
 		HandleFile::~HandleFile() noexcept {
@@ -1680,19 +1680,19 @@ namespace {
 				}
 			public:
 				/**
-				 * @brief Конструктор
+				 * @brief Конструктор класса "ComGuard"
 				 *
 				 */
 				ComGuard() noexcept : _ptr(nullptr) {}
 				/**
-				 * @brief Конструктор
+				 * @brief Конструктор класса "ComGuard"
 				 *
 				 * @param ptr указатель на COM-интерфейс
 				 *
 				 */
 				ComGuard(T * ptr) noexcept : _ptr(ptr) {}
 				/**
-				 * @brief Деструктор
+				 * @brief Деструктор класса "ComGuard"
 				 *
 				 */
 				~ComGuard() noexcept {
@@ -1756,7 +1756,7 @@ namespace {
 				ComScope & operator = (const ComScope &) = delete;
 			public:
 				/**
-				 * @brief Конструктор
+				 * @brief Конструктор класса "ComScope"
 				 *
 				 */
 				ComScope() noexcept : _init(::CoInitialize(nullptr)) {}
@@ -1766,7 +1766,7 @@ namespace {
 				 */
 				ComScope(const ComScope &) = delete;
 				/**
-				 * @brief Деструктор
+				 * @brief Деструктор класса "ComScope"
 				 *
 				 */
 				~ComScope() noexcept {
@@ -1970,10 +1970,10 @@ namespace {
 
 /**
  * \~russian
- * @brief Конструктор
+ * @brief Конструктор структуры "Owner"
  *
  * \~english
- * @brief Constructor
+ * @brief Constructor of the structure "Owner"
  *
  * \~
  */
@@ -1984,10 +1984,10 @@ awh::fs::Owner::Owner() noexcept :
 
 /**
  * \~russian
- * @brief Конструктор
+ * @brief Конструктор структуры "Inode"
  *
  * \~english
- * @brief Constructor
+ * @brief Constructor of the structure "Inode"
  *
  * \~
  */

@@ -618,7 +618,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Settings"
  *
  */
 awh::codec::xml::Reader::Settings::Settings() noexcept :
@@ -9346,7 +9346,7 @@ bool awh::codec::xml::Reader::inject(const size_t begin, const size_t end, const
 	return true;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Reader"
  *
  */
 awh::codec::xml::Reader::Reader() noexcept :
@@ -9366,7 +9366,7 @@ awh::codec::xml::Reader::Reader() noexcept :
 	this->reset();
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Reader"
  *
  * @param settings настройки разбора текста разметки
  *
@@ -9388,7 +9388,7 @@ awh::codec::xml::Reader::Reader(const settings_t & settings) noexcept :
 	this->reset();
 }
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Reader"
  *
  */
 awh::codec::xml::Reader::~Reader() noexcept {
@@ -9403,7 +9403,7 @@ awh::codec::xml::Reader::~Reader() noexcept {
 }
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Entity"
  *
  */
 awh::codec::xml::Reader::Entity::Entity() noexcept :
@@ -9411,14 +9411,14 @@ awh::codec::xml::Reader::Entity::Entity() noexcept :
  unparsed(false), external(false) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Default"
  *
  */
 awh::codec::xml::Reader::Default::Default() noexcept :
  tokenized(false), defaulted(false) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Survey"
  *
  */
 awh::codec::xml::Reader::Survey::Survey() noexcept :
@@ -9427,25 +9427,25 @@ awh::codec::xml::Reader::Survey::Survey() noexcept :
  begin(string::npos), offset(9) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Digest"
  *
  */
 awh::codec::xml::Reader::Digest::Digest() noexcept : hash(0), index(0) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Splice"
  *
  */
 awh::codec::xml::Reader::Splice::Splice() noexcept : end(0), depth(0), delta(0) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Title"
  *
  */
 awh::codec::xml::Reader::Title::Title() noexcept : local(0), prefix(0) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Element"
  *
  */
 awh::codec::xml::Reader::Element::Element() noexcept :
@@ -9453,7 +9453,7 @@ awh::codec::xml::Reader::Element::Element() noexcept :
  space(space_t::DEFAULT), trunc(0), bindings(0) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Record"
  *
  */
 awh::codec::xml::Reader::Record::Record() noexcept : defaulted(false) {}

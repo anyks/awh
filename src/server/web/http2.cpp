@@ -334,7 +334,7 @@ bool awh::server::Web::Http2::ping(const uint64_t token) noexcept {
 	}
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Http2"
  *
  * @param server фасад сервера WEB
  * @param eid    идентификатор события соединения
@@ -421,7 +421,7 @@ awh::server::Web::Http2::Http2(web_t & server, const event::id_t eid) noexcept :
 	this->_parser.sendPreface();
 }
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Http2"
  *
  */
 awh::server::Web::Http2::~Http2() noexcept = default;

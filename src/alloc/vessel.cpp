@@ -285,7 +285,7 @@ void awh::alloc::Vessel::wipe() noexcept {
 awh::alloc::Vessel::Vessel(const secrecy_t secrecy) noexcept :
  _area(nullptr), _capacity(0), _length(0), _secrecy(secrecy), _shelter() {}
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Vessel"
  *
  */
 awh::alloc::Vessel::~Vessel() noexcept {

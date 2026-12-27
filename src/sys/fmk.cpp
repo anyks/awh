@@ -1370,7 +1370,7 @@ namespace {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Symbols"
 			 *
 			 */
 			explicit Symbols() noexcept {
@@ -1788,7 +1788,7 @@ namespace {
 		public:
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "State"
 			 *
 			 */
 			explicit State() noexcept {
@@ -1798,7 +1798,7 @@ namespace {
 				fmk::setLocale();
 			}
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор класса "State"
 			 *
 			 */
 			~State() noexcept = default;

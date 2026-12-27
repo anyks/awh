@@ -38,26 +38,26 @@ using namespace std;
 using namespace placeholders;
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Domain_Name_System"
  *
  */
 awh::Client::Domain_Name_System::Domain_Name_System() noexcept :
  id(0), alive(15000), client(nullptr) {}
 	
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Identifier"
  *
  */
 awh::Client::Identifier::Identifier() noexcept : eid(0), ctl(0) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "SCTP"
  *
  */
 awh::Client::SCTP::SCTP() noexcept : fin(false), rx(0), tx(0), stream(0) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Params"
  *
  */
 awh::Client::Params::Params() noexcept :
@@ -3374,7 +3374,7 @@ awh::event::id_t awh::Client::init(const event::family_t family, const event::ty
 	return this->_id.eid;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Client"
  *
  */
 awh::Client::Client() noexcept :
@@ -3435,7 +3435,7 @@ awh::Client::Client() noexcept :
 	this->_unit->quic.on <void (const event::id_t, const string &)> ("datagram", static_cast <void (client_t::*)(const event::id_t, const string &)> (&client_t::message), this, _1, _2);
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Client"
  *
  * @param dns объект DNS-резолвера
  *
@@ -3530,7 +3530,7 @@ awh::Client::Client(unit::dns_t * dns) noexcept :
 	}
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Client"
  *
  * @param ctl идентификатор контекста безопасности
  *
@@ -3608,7 +3608,7 @@ awh::Client::Client(const tls::coder::id_t ctl) noexcept :
 	this->_unit->quic.on <void (const event::id_t, const string &)> ("datagram", static_cast <void (client_t::*)(const event::id_t, const string &)> (&client_t::message), this, _1, _2);
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Client"
  *
  * @param ctl идентификатор контекста безопасности
  * @param dns объект DNS-резолвера
@@ -3719,7 +3719,7 @@ awh::Client::Client(const tls::coder::id_t ctl, unit::dns_t * dns) noexcept :
 	}
 }
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Client"
  *
  */
 awh::Client::~Client() noexcept {

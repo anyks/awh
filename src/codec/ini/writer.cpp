@@ -273,7 +273,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Settings"
  *
  */
 awh::codec::ini::Writer::Settings::Settings() noexcept :
@@ -2386,14 +2386,14 @@ template bool awh::codec::ini::Writer::number <unsigned long long> (const string
 template bool awh::codec::ini::Writer::number <float> (const string_view, const float) noexcept;
 template bool awh::codec::ini::Writer::number <double> (const string_view, const double) noexcept;
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Writer"
  *
  */
 awh::codec::ini::Writer::Writer() noexcept :
  _valued(false), _guarded(false), _sectioned(false),
  _error(error_t::NONE), _written(newline_t::LF) {}
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Writer"
  *
  * @param settings настройки записи текста настроек
  *

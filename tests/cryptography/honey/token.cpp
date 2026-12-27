@@ -51,7 +51,7 @@ class FixedClock : public awh::honey::anchor_t {
 		uint64_t _time;
 	public:
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор класса "FixedClock"
 		 *
 		 * @param time время якоря в секундах
 		 *
@@ -240,7 +240,7 @@ class TokenFixture : public ::testing::Test {
 		// Якорь токена
 		std::unique_ptr <awh::honey::token_t> anchor;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор класса "TokenFixture"
 		 *
 		 */
 		TokenFixture() noexcept : scheme(awh::honey::token_t::scheme_t::PKCS1), clock(1000) {}

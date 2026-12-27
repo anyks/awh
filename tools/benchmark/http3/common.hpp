@@ -154,7 +154,7 @@ namespace rival {
 		 */
 		bool sensitive;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Field"
 		 *
 		 * @param name      название поля
 		 * @param value     значение поля
@@ -180,7 +180,7 @@ namespace rival {
 		// Признак завершения потока
 		bool fin;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Piece"
 		 *
 		 * @param sid  идентификатор потока
 		 * @param data октеты потока
@@ -206,7 +206,7 @@ namespace rival {
 		// Идентификатор потока, которому принадлежит секция
 		uint64_t sid;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Encoded"
 		 *
 		 * @param instructions инструкции потока кодера
 		 * @param section      октеты секции полей
@@ -236,7 +236,7 @@ namespace rival {
 		// Суммарный объём выделенной памяти в октетах
 		size_t allocated;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Outcome"
 		 *
 		 */
 		explicit Outcome() noexcept :

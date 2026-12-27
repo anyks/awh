@@ -102,14 +102,14 @@ namespace {
 };
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "UDP_Header"
  *
  */
 awh::proto::Socks5::UDP_Header::UDP_Header() noexcept :
  frag(0x00), size(0), host(nullptr) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Context"
  *
  */
 awh::proto::Socks5::Context::Context() noexcept :
@@ -268,12 +268,12 @@ size_t awh::proto::Socks5::frameSize(const socks5_t::state_t state, const uint8_
 	return 0;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Socks5"
  *
  */
 awh::proto::Socks5::Socks5() noexcept {}
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Socks5"
  *
  */
 awh::proto::Socks5::~Socks5() noexcept {}

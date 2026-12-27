@@ -67,7 +67,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Settings"
  *
  */
 awh::codec::abc::Editor::Settings::Settings() noexcept :
@@ -3273,7 +3273,7 @@ void awh::codec::abc::Editor::settings(const settings_t & settings) noexcept {
 	}
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Editor"
  *
  */
 awh::codec::abc::Editor::Editor() noexcept :
@@ -3284,7 +3284,7 @@ awh::codec::abc::Editor::Editor() noexcept :
  _merkle(), _packer(), _source(nullptr),
  _hash(crypto_t::hash_t::SHA256), _signer(nullptr) {}
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Editor"
  *
  */
 awh::codec::abc::Editor::~Editor() noexcept {
@@ -3296,7 +3296,7 @@ awh::codec::abc::Editor::~Editor() noexcept {
 	this->_schedule.stop();
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Edit"
  *
  */
 awh::codec::abc::Editor::Edit::Edit() noexcept : added(true), batch(0), number(0) {}

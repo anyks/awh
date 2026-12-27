@@ -584,10 +584,10 @@ namespace awh {
 						encoding_t encoding;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Settings"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Settings"
 						 *
 						 * \~
 						 */
@@ -664,10 +664,10 @@ namespace awh {
 						string value;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Entity"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Entity"
 						 *
 						 * \~
 						 */
@@ -733,10 +733,10 @@ namespace awh {
 						string prefix;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Default"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Default"
 						 *
 						 * \~
 						 */
@@ -788,10 +788,10 @@ namespace awh {
 						size_t offset;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Survey"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Survey"
 						 *
 						 * \~
 						 */
@@ -821,10 +821,10 @@ namespace awh {
 						uint32_t index;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Digest"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Digest"
 						 *
 						 * \~
 						 */
@@ -880,10 +880,10 @@ namespace awh {
 						string name;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Splice"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Splice"
 						 *
 						 * \~
 						 */
@@ -907,10 +907,10 @@ namespace awh {
 						size_t prefix;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Title"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Title"
 						 *
 						 * \~
 						 */
@@ -942,10 +942,10 @@ namespace awh {
 						uint32_t bindings;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Element"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Element"
 						 *
 						 * \~
 						 */
@@ -967,10 +967,10 @@ namespace awh {
 						span_t prefix;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Scope"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Scope"
 						 *
 						 * \~
 						 */
@@ -1000,10 +1000,10 @@ namespace awh {
 						string_view prefix;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Record"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Record"
 						 *
 						 * \~
 						 */
@@ -2961,22 +2961,22 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Reader"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Reader"
 					 *
 					 * \~
 					 */
 					explicit Reader() noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Reader"
 					 *
 					 * @param settings настройки разбора текста разметки
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Reader"
 					 *
 					 * @param settings settings of the parsing of a markup text
 					 *
@@ -2985,10 +2985,10 @@ namespace awh {
 					explicit Reader(const settings_t & settings) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор класса "Reader"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the class "Reader"
 					 *
 					 * \~
 					 */

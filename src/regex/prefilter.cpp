@@ -1793,7 +1793,7 @@ size_t awh::regex::Prefilter::bounded(string_view text, const size_t pos) const 
 	}
 #endif
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Prefilter"
  *
  */
 awh::regex::Prefilter::Prefilter() noexcept :

@@ -179,7 +179,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Settings"
  *
  */
 awh::args::Args::Settings::Settings() noexcept :
@@ -2319,7 +2319,7 @@ void awh::args::Args::lexing(const lexer_t::settings_t & settings) noexcept {
 	this->_lexer.settings(settings);
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Args"
  *
  */
 awh::args::Args::Args() noexcept : _prefix{""}, _root(codec::abc::kind_t::MAP) {
@@ -2335,7 +2335,7 @@ awh::args::Args::Args() noexcept : _prefix{""}, _root(codec::abc::kind_t::MAP) {
 	 */
 }
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Args"
  *
  */
 awh::args::Args::~Args() noexcept = default;

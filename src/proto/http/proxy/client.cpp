@@ -204,7 +204,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Context"
  *
  */
 awh::proto::http::proxy::Client::Context::Context() noexcept :
@@ -212,14 +212,14 @@ awh::proto::http::proxy::Client::Context::Context() noexcept :
  code(0), retries(0), host(nullptr) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Callbacks"
  *
  */
 awh::proto::http::proxy::Client::Callbacks::Callbacks() noexcept :
  trailer(nullptr), response(nullptr), completed(nullptr), data(nullptr) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Forward_Request"
  *
  */
 awh::proto::http::proxy::Client::Forward_Request::Forward_Request() noexcept :
@@ -1337,7 +1337,7 @@ void awh::proto::http::proxy::Client::on(parser_http_t::data_callback_t callback
 	this->_callbacks.data = ::move(callback);
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Client"
  *
  */
 awh::proto::http::proxy::Client::Client() noexcept :
@@ -1354,7 +1354,7 @@ awh::proto::http::proxy::Client::Client() noexcept :
 }
 
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Client"
  *
  */
 awh::proto::http::proxy::Client::~Client() noexcept = default;

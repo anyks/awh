@@ -1623,7 +1623,7 @@ bool awh::codec::xml::Decoder::refuse(const error_t error) noexcept {
 	return false;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Decoder"
  *
  */
 awh::codec::xml::Decoder::Decoder() noexcept :

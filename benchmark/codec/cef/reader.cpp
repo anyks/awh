@@ -51,7 +51,7 @@ namespace {
 	 */
 	struct SilentCefReader {
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "SilentCefReader"
 		 *
 		 */
 		SilentCefReader() noexcept {

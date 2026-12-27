@@ -425,7 +425,7 @@ namespace dns {
 };
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Response"
  *
  */
 awh::unit::ICMP::Response::Response() noexcept :
@@ -433,7 +433,7 @@ awh::unit::ICMP::Response::Response() noexcept :
  timeToLive(0), address(nullptr) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Client"
  *
  */
 awh::unit::ICMP::Client::Client() noexcept :
@@ -441,7 +441,7 @@ awh::unit::ICMP::Client::Client() noexcept :
  target(nullptr), source(nullptr) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Transfer"
  *
  */
 awh::unit::ICMP::Transfer::Transfer() noexcept :
@@ -1818,12 +1818,12 @@ bool awh::unit::ICMP::ping(const id_t id, const uint16_t count, const mode_t mod
 	return result;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "ICMP"
  *
  */
 awh::unit::ICMP::ICMP() noexcept : unit_t(), _addr() {}
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "ICMP"
  *
  */
 awh::unit::ICMP::~ICMP() noexcept {

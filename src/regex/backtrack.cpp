@@ -1542,7 +1542,7 @@ bool awh::regex::Backtrack::run(const address_t address, const size_t pos, const
 		// Счётчик шагов сопоставления, исполнением ведомый
 		const size_t & steps;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Nesting"
 		 *
 		 * @param owner учитываемое исполнение с возвратом
 		 * @param steps счётчик шагов сопоставления, исполнением ведомый
@@ -1553,7 +1553,7 @@ bool awh::regex::Backtrack::run(const address_t address, const size_t pos, const
 			this->owner->_nested++;
 		}
 		/**
-		 * @brief Деструктор
+		 * @brief Деструктор структуры "Nesting"
 		 *
 		 */
 		~Nesting() noexcept {
@@ -3678,7 +3678,7 @@ bool awh::regex::Backtrack::exec(const program_t & program, string_view text, co
 		// Количество выполненных попыток сопоставления
 		const size_t * probes;
 		/**
-		 * @brief Деструктор
+		 * @brief Деструктор структуры "Spending"
 		 *
 		 */
 		~Spending() noexcept {
@@ -4329,7 +4329,7 @@ bool awh::regex::Backtrack::exec(const program_t & program, string_view text, co
 	}
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Backtrack"
  *
  */
 awh::regex::Backtrack::Backtrack() noexcept :
@@ -4346,7 +4346,7 @@ awh::regex::Backtrack::Backtrack() noexcept :
  _identity(0), _program(nullptr) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Point"
  *
  */
 awh::regex::Backtrack::Point::Point() noexcept :
@@ -4354,42 +4354,42 @@ awh::regex::Backtrack::Point::Point() noexcept :
  span(0), journal(0), pc(0), cell(0) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Change"
  *
  */
 awh::regex::Backtrack::Change::Change() noexcept :
  value(0), slot(0) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Table"
  *
  */
 awh::regex::Backtrack::Table::Table() noexcept :
  modes(0), bytes{0} {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Lookup"
  *
  */
 awh::regex::Backtrack::Lookup::Lookup() noexcept :
  modes(0), bytes(nullptr) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Remark"
  *
  */
 awh::regex::Backtrack::Remark::Remark() noexcept :
  value(0), cell(0) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Frame"
  *
  */
 awh::regex::Backtrack::Frame::Frame() noexcept :
  pos(0), depth(0), parent(0), journal(0), back(0), number(0) {}
 
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Backtrack"
  *
  */
 awh::regex::Backtrack::~Backtrack() noexcept = default;

@@ -254,10 +254,10 @@ namespace awh {
 			bool hidden;
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Shelter"
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Shelter"
 			 *
 			 * \~
 			 */
@@ -284,10 +284,10 @@ namespace awh {
 			const void * begin;
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Region"
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Region"
 			 *
 			 * \~
 			 */
@@ -626,7 +626,7 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Options"
 				 *
 				 * @details Помечен `constexpr` НЕ ради скорости, а ради порядка построения, и
 				 *          снимать пометку нельзя. Действующие настройки лежат переменной
@@ -641,7 +641,7 @@ namespace awh {
 				 * @note Довод общий с набором функций захвата; там же записано, чем это доказано
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Options"
 				 *
 				 * @details Marked constexpr NOT for speed but for construction order, and the mark
 				 *          cannot be removed. The effective settings live in a module variable, and

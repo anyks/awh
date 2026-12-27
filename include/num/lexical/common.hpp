@@ -536,14 +536,14 @@ namespace awh {
 			}
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Result"
 			 *
 			 * @param ptr   указатель на первый символ за разобранным числом
 			 * @param ec    код ошибки стандартной библиотеки
 			 * @param error код причины отказа при разборе числовой строки
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Result"
 			 *
 			 * @param ptr   pointer to the first character past the parsed number
 			 * @param ec    error code of the standard library
@@ -611,14 +611,14 @@ namespace awh {
 			UC decimalPoint;
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Options"
 			 *
 			 * @param format       допустимый формат записи числа
 			 * @param decimalPoint символ десятичной точки
 			 * @param base         основание системы счисления для целых чисел
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Options"
 			 *
 			 * @param format       admissible format of the number record
 			 * @param decimalPoint decimal point character
@@ -720,13 +720,13 @@ namespace awh {
 			}
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Span"
 			 *
 			 * @param ptr    указатель на начало диапазона
 			 * @param length количество элементов диапазона
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Span"
 			 *
 			 * @param ptr    pointer to the beginning of the range
 			 * @param length number of elements of the range
@@ -777,13 +777,13 @@ namespace awh {
 			uint64_t high;
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Value128"
 			 *
 			 * @param low  младшие 64 бита результата
 			 * @param high старшие 64 бита результата
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Value128"
 			 *
 			 * @param low  low 64 bits of the result
 			 * @param high high 64 bits of the result
@@ -856,13 +856,13 @@ namespace awh {
 			}
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Mantissa"
 			 *
 			 * @param mantissa значение мантиссы
 			 * @param power2   показатель степени двойки
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Mantissa"
 			 *
 			 * @param mantissa value of the mantissa
 			 * @param power2   exponent of the power of two

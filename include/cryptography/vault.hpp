@@ -165,10 +165,10 @@ namespace awh {
 				bool hidden;
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор структуры "Shelter"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the structure "Shelter"
 				 *
 				 * \~
 				 */
@@ -379,10 +379,10 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Handle"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Handle"
 					 *
 					 * \~
 					 */
@@ -413,12 +413,12 @@ namespace awh {
 					Handle(Handle && handle) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Handle"
 					 *
 					 * @param plain открытый текст тайны
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Handle"
 					 *
 					 * @param plain an open text of a secret
 					 *
@@ -427,10 +427,10 @@ namespace awh {
 					explicit Handle(buffer_t && plain) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор класса "Handle"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the class "Handle"
 					 *
 					 * \~
 					 */
@@ -769,7 +769,7 @@ namespace awh {
 			Vault(const Vault &) = delete;
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Vault"
 			 *
 			 * @note Склад заводится СТРОГИМ умолчанием: не сумев запретить подкачку своей
 			 *       памяти, он отвечает отказом, а не работает молча слабее обещанного.
@@ -790,7 +790,7 @@ namespace awh {
 			 * @param threading вид многопоточности склада
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the class "Vault"
 			 *
 			 * @note A vault is started by a STRICT default: not having managed to forbid a swap of its
 			 *      memory, it answers by a refusal, and not works silently weaker than promised.
@@ -815,10 +815,10 @@ namespace awh {
 			explicit Vault(const alloc::secrecy_t secrecy = alloc::secrecy_t::STRICT, const threading_t threading = threading_t::SHARED) noexcept;
 			/**
 			 * \~russian
-			 * @brief Деструктор
+			 * @brief Деструктор класса "Vault"
 			 *
 			 * \~english
-			 * @brief Destructor
+			 * @brief Destructor of the class "Vault"
 			 *
 			 * \~
 			 */

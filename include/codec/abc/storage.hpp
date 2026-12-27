@@ -794,13 +794,13 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Storage"
 					 *
 					 * @note Объекты фреймворка и журнала берутся УКАЗАТЕЛЯМИ от пользователя,
 					 *       как то заведено во всём AWH: заводить их у себя нельзя
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Storage"
 					 *
 					 * @note The objects of the framework and of the journal are taken by POINTERS from a user, as is the
 					 *       custom across all AWH: one cannot create them at oneself
@@ -810,10 +810,10 @@ namespace awh {
 					explicit Storage() noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор класса "Storage"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the class "Storage"
 					 *
 					 * \~
 					 */

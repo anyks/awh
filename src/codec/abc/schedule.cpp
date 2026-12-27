@@ -346,14 +346,14 @@ awh::codec::abc::Schedule::mode_t awh::codec::abc::Schedule::mode() const noexce
 	return this->_mode;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Schedule"
  *
  */
 awh::codec::abc::Schedule::Schedule() noexcept :
  _working(false), _mode(mode_t::NONE),
  _delay(0), _round(0), _stamp(0), _callback(nullptr) {}
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Schedule"
  *
  */
 awh::codec::abc::Schedule::~Schedule() noexcept {

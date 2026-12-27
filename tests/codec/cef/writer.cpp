@@ -58,7 +58,7 @@ namespace {
 	 */
 	typedef struct Environment {
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Environment"
 		 *
 		 */
 		explicit Environment() noexcept {
@@ -104,12 +104,12 @@ namespace {
 		 */
 		::std::string previous;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Locale_Guard"
 		 *
 		 */
 		explicit Locale_Guard() noexcept : previous(::setlocale(LC_NUMERIC, nullptr)) {}
 		/**
-		 * @brief Деструктор
+		 * @brief Деструктор структуры "Locale_Guard"
 		 *
 		 */
 		~Locale_Guard() noexcept {

@@ -1693,7 +1693,7 @@ typename enable_if <is_same <T, char>::value, awh::codec::toml::value_t &>::type
  */
 template awh::codec::toml::value_t & awh::codec::toml::Value::operator [] <char> (const char) noexcept;
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Value"
  *
  */
 awh::codec::toml::Value::Value() noexcept :
@@ -3727,7 +3727,7 @@ awh::codec::toml::value_t awh::codec::toml::Builder::finish() noexcept {
 	return result;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Builder"
  *
  */
 awh::codec::toml::Builder::Builder() noexcept : _done(false), _keyed(false) {}

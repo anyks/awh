@@ -86,7 +86,7 @@ namespace {
 				this->_locker.reset();
 			}
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "WaitGuard"
 			 *
 			 * @param mtx состояние блокировки
 			 *
@@ -96,7 +96,7 @@ namespace {
 				this->lock();
 			}
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор класса "WaitGuard"
 			 *
 			 */
 			~WaitGuard() noexcept {
@@ -160,7 +160,7 @@ struct awh::client::Awh::Sync {
 	// Указатель на выполняющий обмен клиент
 	web_t * handle;
 	/**
-	 * @brief Конструктор
+	 * @brief Конструктор структуры "Sync"
 	 *
 	 * @param method         метод запроса
 	 * @param target         цель запроса
@@ -176,7 +176,7 @@ struct awh::client::Awh::Sync {
 };
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Permessage"
  *
  */
 awh::client::Awh::Permessage::Permessage() noexcept : encode(false), decode(false) {}
@@ -192,7 +192,7 @@ bool awh::client::Awh::Response::ok() const noexcept {
 	return ((this->error == 0) && (this->code >= 200) && (this->code < 300));
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Response"
  *
  */
 awh::client::Awh::Response::Response() noexcept :
@@ -1842,7 +1842,7 @@ bool awh::client::Awh::sendMessage(const uint64_t sid, const void * buffer, cons
 	return ((this->_websocket != nullptr) ? this->_websocket->sendMessage(sid, buffer, size, text) : false);
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Awh"
  *
  */
 awh::client::Awh::Awh() noexcept :
@@ -1876,7 +1876,7 @@ awh::client::Awh::Awh(const tls::coder::id_t ctl, unit::dns_t * dns) noexcept : 
 	this->_dns = dns;
 }
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Awh"
  *
  */
 awh::client::Awh::~Awh() noexcept = default;

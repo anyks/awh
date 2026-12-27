@@ -353,10 +353,10 @@ namespace awh {
 						malformed_t malformed;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Settings"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Settings"
 						 *
 						 * \~
 						 */
@@ -447,13 +447,13 @@ namespace awh {
 						context_t context;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Level"
 						 *
 						 * @param context   вид окружения записываемого значения
 						 * @param multiline признак многострочной записи перечня
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Level"
 						 *
 						 * @param context   kind of the surrounding of the value being written
 						 * @param multiline flag of the multiline notation of an array
@@ -1641,22 +1641,22 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Writer"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Writer"
 					 *
 					 * \~
 					 */
 					explicit Writer() noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Writer"
 					 *
 					 * @param settings настройки записи текста настроек
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Writer"
 					 *
 					 * @param settings settings of the writing of a settings text
 					 *

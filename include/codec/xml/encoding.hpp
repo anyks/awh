@@ -494,10 +494,10 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Decoder"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Decoder"
 					 *
 					 * \~
 					 */

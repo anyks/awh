@@ -917,23 +917,23 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Node"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Node"
 					 *
 					 * \~
 					 */
 					explicit Node() noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Node"
 					 *
 					 * @param document дерево разметки, которому принадлежит узел
 					 * @param id       индекс узла в арене дерева разметки
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Node"
 					 *
 					 * @param document markup tree to which the node belongs
 					 * @param id       index of the node in the arena of the markup tree
@@ -1006,10 +1006,10 @@ namespace awh {
 						span_t local;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Title"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Title"
 						 *
 						 * \~
 						 */
@@ -1035,10 +1035,10 @@ namespace awh {
 						location_t location;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Property"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Property"
 						 *
 						 * \~
 						 */
@@ -1068,10 +1068,10 @@ namespace awh {
 						span_t prefix;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Scope"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Scope"
 						 *
 						 * \~
 						 */
@@ -1111,10 +1111,10 @@ namespace awh {
 						uint32_t attributes;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Record"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Record"
 						 *
 						 * \~
 						 */
@@ -1154,12 +1154,12 @@ namespace awh {
 						uint32_t count;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Entry"
 						 *
 						 * @param first номер первого узла разметки с этим именем
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Entry"
 						 *
 						 * @param first the number of the first markup node with this name
 						 *
@@ -2336,22 +2336,22 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Document"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Document"
 					 *
 					 * \~
 					 */
 					explicit Document() noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Document"
 					 *
 					 * @param settings настройки разбора документа
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Document"
 					 *
 					 * @param settings settings of the parsing of a document
 					 *
@@ -2360,10 +2360,10 @@ namespace awh {
 					explicit Document(const settings_t & settings) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор класса "Document"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the class "Document"
 					 *
 					 * \~
 					 */

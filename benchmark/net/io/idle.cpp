@@ -177,7 +177,7 @@ namespace {
 		// Количество принятых октетов текущего сообщения
 		size_t received;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Connection"
 		 *
 		 */
 		explicit Connection() noexcept : id(0), received(0) {}
@@ -203,7 +203,7 @@ namespace {
 		// Момент окончания замера
 		std::chrono::steady_clock::time_point finish;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "State"
 		 *
 		 */
 		explicit State() noexcept :

@@ -72,12 +72,12 @@ namespace {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "SctpSocket"
 			 *
 			 */
 			explicit SctpSocket() noexcept : fd(::socket(AF_INET, SOCK_STREAM, IPPROTO_SCTP)) {}
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор класса "SctpSocket"
 			 *
 			 */
 			~SctpSocket() noexcept {

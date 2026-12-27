@@ -170,7 +170,7 @@ namespace {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "RouteGuard"
 			 *
 			 */
 			explicit RouteGuard() noexcept :
@@ -197,7 +197,7 @@ namespace {
 				this->_saved = (this->_gateway > 0);
 			}
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор класса "RouteGuard"
 			 *
 			 */
 			~RouteGuard() noexcept {

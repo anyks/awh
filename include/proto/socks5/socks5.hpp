@@ -178,10 +178,10 @@ namespace awh {
 					unique_ptr <net::attr_t> host;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "UDP_Header"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "UDP_Header"
 					 *
 					 * \~
 					 */
@@ -207,10 +207,10 @@ namespace awh {
 					unique_ptr <net::attr_t> host;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Context"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Context"
 					 *
 					 * \~
 					 */
@@ -339,20 +339,20 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Socks5"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Socks5"
 				 *
 				 * \~
 				 */
 				explicit Socks5() noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор
+				 * @brief Деструктор класса "Socks5"
 				 *
 				 * \~english
-				 * @brief Destructor
+				 * @brief Destructor of the class "Socks5"
 				 *
 				 * \~
 				 */

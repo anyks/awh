@@ -550,7 +550,7 @@ namespace webdemo {
 				return success;
 			}
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Demo"
 			 *
 			 * @param scheme схема HTTP-авторизации демонстрации
 			 * @param hash   алгоритм хэширования HTTP-авторизации

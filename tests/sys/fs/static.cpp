@@ -1561,7 +1561,7 @@ TEST_F(FSFixture, FullpathDanglingSymlinkTest) {
 			// Адрес каталога проверки
 			std::string directory;
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор структуры "Guard"
 			 *
 			 */
 			~Guard() noexcept {

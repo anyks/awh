@@ -369,7 +369,7 @@ namespace {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Codec"
 			 *
 			 */
 			explicit Codec() noexcept : _encoder(nullptr), _decoder(nullptr) {
@@ -383,7 +383,7 @@ namespace {
 				this->restart();
 			}
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор класса "Codec"
 			 *
 			 */
 			~Codec() noexcept {
@@ -501,7 +501,7 @@ namespace {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Server"
 			 *
 			 * @param answering отвечать на принятые запросы
 			 *
@@ -561,7 +561,7 @@ namespace {
 				this->drain();
 			}
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор класса "Server"
 			 *
 			 */
 			~Server() noexcept {
@@ -714,7 +714,7 @@ namespace {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Pair"
 			 *
 			 */
 			explicit Pair() noexcept : _client(nullptr), _server(nullptr), _bidi(0), _completed(0) {
@@ -780,7 +780,7 @@ namespace {
 				this->pump();
 			}
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор класса "Pair"
 			 *
 			 */
 			~Pair() noexcept {

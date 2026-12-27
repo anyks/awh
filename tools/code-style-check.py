@@ -1048,6 +1048,9 @@ def check_file(path, lines, members, report, fixes=None):
     eng_words = re.compile(r"\b(the|with|from|where|which|this value|returns|performs?|we (perform|check|set|get))\b")
     for n, raw in enumerate(lines, 1):
         line = raw.rstrip("\n")
+        # голый вид конструктора/деструктора без имени типа (§7.2.2)
+        if re.match(r"^\s*\*\s*@brief\s+(?:Конструктор|Деструктор|Constructor|Destructor)\s*$", line):
+            report(path, n, "ERROR", "§7.2", "@brief конструктора/деструктора без типа — Конструктор класса/структуры \"Имя\" (Constructor of the class/structure \"Name\")")
         code, in_block = strip_comments_strings(line, in_block)
         # Вне тела определения местных лямбд нет: набор прошлого тела не должен
         # укрывать голый системный вызов в следующем определении.

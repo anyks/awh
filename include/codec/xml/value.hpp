@@ -177,10 +177,10 @@ namespace awh {
 						string prefix;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Property"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Property"
 						 *
 						 * \~
 						 */
@@ -208,10 +208,10 @@ namespace awh {
 						string prefix;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Namespace"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Namespace"
 						 *
 						 * \~
 						 */
@@ -250,12 +250,12 @@ namespace awh {
 						size_t count;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Entry"
 						 *
 						 * @param first номер первого вложенного узла с этим именем
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Entry"
 						 *
 						 * @param first the number of the first nested node with this name
 						 *
@@ -2239,14 +2239,14 @@ namespace awh {
 					Value & operator = (Value && value) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Value"
 					 *
 					 * @details Вид этот и есть общий у всех кодеков рамки: работа с файловой
 					 *          системой требует обоих объектов, и значение, заведённое без них, сохранять
 					 *          себя в файл не умеет.
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Value"
 					 *
 					 * @details This kind is the common one for all the codecs of the framework: a work with
 					 *          a file system asks both objects, and a value created without them cannot save
@@ -2353,10 +2353,10 @@ namespace awh {
 					Value(Value && value) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор класса "Value"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the class "Value"
 					 *
 					 * \~
 					 */
@@ -2622,20 +2622,20 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Builder"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Builder"
 					 *
 					 * \~
 					 */
 					explicit Builder() noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор класса "Builder"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the class "Builder"
 					 *
 					 * \~
 					 */

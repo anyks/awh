@@ -112,10 +112,10 @@ namespace awh {
 					unique_ptr <net::attr_t> attr;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Endpoint"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Endpoint"
 					 *
 					 * \~
 					 */
@@ -730,22 +730,22 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Socks5"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Socks5"
 				 *
 				 * \~
 				 */
 				explicit Socks5() noexcept;
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Socks5"
 				 *
 				 * @param dns объект DNS-резолвера
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Socks5"
 				 *
 				 * @param dns DNS resolver object
 				 *
@@ -754,12 +754,12 @@ namespace awh {
 				explicit Socks5(unit::dns_t * dns) noexcept;
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Socks5"
 				 *
 				 * @param ctl идентификатор контекста безопасности
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Socks5"
 				 *
 				 * @param ctl security context identifier
 				 *
@@ -768,13 +768,13 @@ namespace awh {
 				explicit Socks5(const tls::coder::id_t ctl) noexcept;
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Socks5"
 				 *
 				 * @param ctl идентификатор контекста безопасности
 				 * @param dns объект DNS-резолвера
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Socks5"
 				 *
 				 * @param ctl security context identifier
 				 * @param dns DNS resolver object
@@ -785,10 +785,10 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Деструктор
+				 * @brief Деструктор класса "Socks5"
 				 *
 				 * \~english
-				 * @brief Destructor
+				 * @brief Destructor of the class "Socks5"
 				 *
 				 * \~
 				 */

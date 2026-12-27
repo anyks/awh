@@ -259,7 +259,7 @@ namespace {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Codec"
 			 *
 			 */
 			explicit Codec() noexcept : _deflater(nullptr), _inflater(nullptr) {
@@ -269,7 +269,7 @@ namespace {
 				this->restart();
 			}
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор класса "Codec"
 			 *
 			 */
 			~Codec() noexcept {
@@ -364,7 +364,7 @@ namespace {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Server"
 			 *
 			 * @param answering отвечать на принятые запросы
 			 *
@@ -419,7 +419,7 @@ namespace {
 				::nghttp2_session_send(this->_session);
 			}
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор класса "Server"
 			 *
 			 */
 			~Server() noexcept {
@@ -553,7 +553,7 @@ namespace {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Pair"
 			 *
 			 */
 			explicit Pair() noexcept : _client(nullptr), _server(nullptr), _completed(0) {
@@ -645,7 +645,7 @@ namespace {
 				this->pump();
 			}
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор класса "Pair"
 			 *
 			 */
 			~Pair() noexcept {

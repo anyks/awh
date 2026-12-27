@@ -97,7 +97,7 @@ namespace {
 		// Количество показанных примеров отказа сборки
 		uint64_t shown;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Totals"
 		 *
 		 */
 		Totals() noexcept :

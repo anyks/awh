@@ -125,10 +125,10 @@ namespace awh {
 						uint32_t value;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Setting"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Setting"
 						 *
 						 * \~
 						 */
@@ -150,10 +150,10 @@ namespace awh {
 						string_view data;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Data"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Data"
 						 *
 						 * \~
 						 */
@@ -177,10 +177,10 @@ namespace awh {
 						uint32_t streamDep;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Priority"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Priority"
 						 *
 						 * \~
 						 */
@@ -204,10 +204,10 @@ namespace awh {
 						string_view debugData;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Goaway"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Goaway"
 						 *
 						 * \~
 						 */
@@ -233,10 +233,10 @@ namespace awh {
 						uint32_t streamId;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Header"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Header"
 						 *
 						 * \~
 						 */
@@ -268,10 +268,10 @@ namespace awh {
 						string_view block;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Headers"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Headers"
 						 *
 						 * \~
 						 */
@@ -295,10 +295,10 @@ namespace awh {
 						string_view block;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Push_Promise"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Push_Promise"
 						 *
 						 * \~
 						 */

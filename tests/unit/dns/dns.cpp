@@ -92,14 +92,14 @@ static constexpr size_t NTP_ORIGINATE_OFFSET = 24;
 static constexpr size_t NTP_TRANSMIT_OFFSET = 40;
 
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "DNSStubServer"
  *
  */
 DNSStubServer::DNSStubServer() noexcept :
  _fd(-1), _port(0), _delay(0), _silent(false), _foreign(0), _running(false), _received(0) {}
 
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "DNSStubServer"
  *
  */
 DNSStubServer::~DNSStubServer() noexcept {
@@ -394,14 +394,14 @@ void DNSUnitFixture::setup(awh::unit::dns_t & dns, const DNSStubServer & server,
 }
 
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "NTPStubServer"
  *
  */
 NTPStubServer::NTPStubServer() noexcept :
  _fd(-1), _port(0), _foreign(false), _running(false), _received(0) {}
 
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "NTPStubServer"
  *
  */
 NTPStubServer::~NTPStubServer() noexcept {

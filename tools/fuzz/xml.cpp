@@ -58,7 +58,7 @@ namespace {
 	 */
 	struct Silent {
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Silent"
 		 *
 		 */
 		Silent() noexcept {
@@ -117,7 +117,7 @@ namespace {
 		// Количество деревьев разметки, построенных с нуля
 		uint64_t scratches;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Statistic"
 		 *
 		 */
 		Statistic() noexcept :
@@ -168,7 +168,7 @@ namespace {
 			);
 		}
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Property"
 		 *
 		 */
 		Property() noexcept : defaulted(false), line(0), column(0) {}
@@ -244,7 +244,7 @@ namespace {
 			return false;
 		}
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Event"
 		 *
 		 */
 		Event() noexcept : event(0), depth(0), line(0), column(0), position(0), space(0), empty(false) {}

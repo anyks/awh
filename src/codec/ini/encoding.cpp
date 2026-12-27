@@ -1494,7 +1494,7 @@ void awh::codec::ini::Decoder::reset() noexcept {
 		this->_encoding = encoding_t::NONE;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Decoder"
  *
  */
 awh::codec::ini::Decoder::Decoder() noexcept :

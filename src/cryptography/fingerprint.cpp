@@ -167,18 +167,18 @@ awh::fingerprint::Profile::Profile(const profile_t & other) noexcept : _impl(mak
 		Access::adopt(*this, * source);
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Profile"
  *
  */
 awh::fingerprint::Profile::Profile() noexcept : _impl(make_unique <Impl> ()) {}
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Profile"
  *
  */
 awh::fingerprint::Profile::~Profile() noexcept = default;
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Imprint"
  *
  */
 awh::fingerprint::Imprint::Imprint() noexcept :
@@ -295,12 +295,12 @@ bool awh::fingerprint::Store::load(const uint8_t * data, const size_t size) noex
 	return (this->_impl->store.load(nts::view_t(data, size)) == nts::fingerprint::error_t::NONE);
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Store"
  *
  */
 awh::fingerprint::Store::Store() noexcept : _impl(make_unique <Impl> ()) {}
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Store"
  *
  */
 awh::fingerprint::Store::~Store() noexcept = default;

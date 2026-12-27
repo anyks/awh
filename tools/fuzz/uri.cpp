@@ -86,7 +86,7 @@ namespace {
 		// Количество проверок согласия полного и умного видов печати
 		uint64_t formats;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Statistic"
 		 *
 		 */
 		Statistic() noexcept :

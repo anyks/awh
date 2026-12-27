@@ -115,12 +115,12 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Provider"
 					 *
 					 * @param direct направление трафика (запрос/ответ)
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Provider"
 					 *
 					 * @param direct direction of the traffic (a request/an answer)
 					 *
@@ -129,13 +129,13 @@ namespace awh {
 					explicit Provider(const direct_t direct) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Provider"
 					 *
 					 * @param direct  направление трафика (запрос/ответ)
 					 * @param version версия протокола
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Provider"
 					 *
 					 * @param direct  direction of the traffic (a request/an answer)
 					 * @param version version of the protocol
@@ -146,10 +146,10 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор класса "Provider"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the class "Provider"
 					 *
 					 * \~
 					 */
@@ -300,22 +300,22 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Request"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Request"
 					 *
 					 * \~
 					 */
 					explicit Request() noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Request"
 					 *
 					 * @param uri параметры URI-запроса
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Request"
 					 *
 					 * @param uri parameters of the URI request
 					 *
@@ -324,12 +324,12 @@ namespace awh {
 					explicit Request(const string & uri) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Request"
 					 *
 					 * @param method метод запроса клиента
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Request"
 					 *
 					 * @param method method of the request of the client
 					 *
@@ -338,12 +338,12 @@ namespace awh {
 					explicit Request(const method_t method) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Request"
 					 *
 					 * @param version версия протокола
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Request"
 					 *
 					 * @param version version of the protocol
 					 *
@@ -352,13 +352,13 @@ namespace awh {
 					explicit Request(const version_t version) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Request"
 					 *
 					 * @param method метод запроса клиента
 					 * @param uri    параметры URI-запроса
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Request"
 					 *
 					 * @param method method of the request of the client
 					 * @param uri    parameters of the URI request
@@ -368,13 +368,13 @@ namespace awh {
 					explicit Request(const method_t method, const string & uri) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Request"
 					 *
 					 * @param version версия протокола
 					 * @param uri     параметры URI-запроса
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Request"
 					 *
 					 * @param version version of the protocol
 					 * @param uri     parameters of the URI request
@@ -384,13 +384,13 @@ namespace awh {
 					explicit Request(const version_t version, const string & uri) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Request"
 					 *
 					 * @param version версия протокола
 					 * @param method  метод запроса клиента
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Request"
 					 *
 					 * @param version version of the protocol
 					 * @param method  method of the request of the client
@@ -400,14 +400,14 @@ namespace awh {
 					explicit Request(const version_t version, const method_t method) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Request"
 					 *
 					 * @param version версия протокола
 					 * @param method  метод запроса клиента
 					 * @param uri     параметры URI-запроса
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Request"
 					 *
 					 * @param version version of the protocol
 					 * @param method  method of the request of the client
@@ -419,10 +419,10 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор класса "Request"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the class "Request"
 					 *
 					 * \~
 					 */
@@ -557,22 +557,22 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Response"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Response"
 					 *
 					 * \~
 					 */
 					explicit Response() noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Response"
 					 *
 					 * @param code код ответа сервера
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Response"
 					 *
 					 * @param code code of the answer of the server
 					 *
@@ -581,12 +581,12 @@ namespace awh {
 					explicit Response(const uint16_t code) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Response"
 					 *
 					 * @param message сообщение сервера
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Response"
 					 *
 					 * @param message message of the server
 					 *
@@ -595,12 +595,12 @@ namespace awh {
 					explicit Response(const string & message) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Response"
 					 *
 					 * @param version версия протокола
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Response"
 					 *
 					 * @param version version of the protocol
 					 *
@@ -609,13 +609,13 @@ namespace awh {
 					explicit Response(const version_t version) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Response"
 					 *
 					 * @param code    код ответа сервера
 					 * @param message сообщение сервера
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Response"
 					 *
 					 * @param code    code of the answer of the server
 					 * @param message message of the server
@@ -625,13 +625,13 @@ namespace awh {
 					explicit Response(const uint16_t code, const string & message) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Response"
 					 *
 					 * @param version версия протокола
 					 * @param code    код ответа сервера
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Response"
 					 *
 					 * @param version version of the protocol
 					 * @param code    code of the answer of the server
@@ -641,13 +641,13 @@ namespace awh {
 					explicit Response(const version_t version, const uint16_t code) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Response"
 					 *
 					 * @param version версия протокола
 					 * @param message сообщение сервера
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Response"
 					 *
 					 * @param version version of the protocol
 					 * @param message message of the server
@@ -657,14 +657,14 @@ namespace awh {
 					explicit Response(const version_t version, const string & message) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Response"
 					 *
 					 * @param version версия протокола
 					 * @param code    код ответа сервера
 					 * @param message сообщение сервера
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Response"
 					 *
 					 * @param version version of the protocol
 					 * @param code    code of the answer of the server
@@ -676,10 +676,10 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор класса "Response"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the class "Response"
 					 *
 					 * \~
 					 */

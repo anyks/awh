@@ -209,7 +209,7 @@ namespace {
 			Security & operator = (Security &&) = delete;
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Security"
 			 *
 			 */
 			explicit Security() noexcept :
@@ -261,7 +261,7 @@ namespace {
 				}
 			}
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор класса "Security"
 			 *
 			 */
 			~Security() noexcept {

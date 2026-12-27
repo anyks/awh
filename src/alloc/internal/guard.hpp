@@ -245,10 +245,10 @@ namespace awh {
 					size_t given;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "State"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "State"
 					 *
 					 * \~
 					 */
@@ -279,10 +279,10 @@ namespace awh {
 					struct Record * queue;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Record"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Record"
 					 *
 					 * \~
 					 */
@@ -660,10 +660,10 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Guard"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Guard"
 				 *
 				 * \~
 				 */
@@ -713,10 +713,10 @@ namespace awh {
 					size_t offset;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "State"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "State"
 					 *
 					 * \~
 					 */
@@ -969,10 +969,10 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Quarantine"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Quarantine"
 				 *
 				 * \~
 				 */

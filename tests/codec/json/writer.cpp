@@ -146,7 +146,7 @@ namespace {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Scratch"
 			 *
 			 * @param name имя временного файла проверки
 			 *
@@ -156,7 +156,7 @@ namespace {
 				::remove(this->_path.c_str());
 			}
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор класса "Scratch"
 			 *
 			 */
 			~Scratch() noexcept {

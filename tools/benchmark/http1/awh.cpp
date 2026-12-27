@@ -95,7 +95,7 @@ namespace {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Engine"
 			 *
 			 */
 			explicit Engine() noexcept : _parser(direct_t::REQUEST) {

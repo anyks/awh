@@ -161,12 +161,12 @@ class QuicSecurity {
 		QuicSecurity & operator = (QuicSecurity &&) = delete;
 	public:
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор класса "QuicSecurity"
 		 *
 		 */
 		explicit QuicSecurity() noexcept;
 		/**
-		 * @brief Деструктор
+		 * @brief Деструктор класса "QuicSecurity"
 		 *
 		 */
 		~QuicSecurity() noexcept;

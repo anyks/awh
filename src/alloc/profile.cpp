@@ -39,21 +39,21 @@
 using namespace std;
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Holding"
  *
  */
 awh::alloc::Holding::Holding() noexcept :
  size(0), depth(0), stamp(0), block(nullptr), frames(nullptr) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "State"
  *
  */
 awh::alloc::Profile::State::State() noexcept :
  live(0), bytes(0), dropped(0), enrolled(0) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Record"
  *
  */
 awh::alloc::Profile::Record::Record() noexcept :
@@ -797,7 +797,7 @@ void awh::alloc::Profile::adopt() noexcept {
 	this->_lock.reset();
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Profile"
  *
  */
 awh::alloc::Profile::Profile() noexcept :

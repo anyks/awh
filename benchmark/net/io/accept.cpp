@@ -134,7 +134,7 @@ namespace {
 		// Количество полных измеренных циклов
 		size_t done;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "State"
 		 *
 		 */
 		explicit State() noexcept :

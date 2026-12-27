@@ -346,7 +346,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Compiler"
  *
  */
 awh::regex::Compiler::Compiler() noexcept :
@@ -6037,12 +6037,12 @@ bool awh::regex::Compiler::build(const Parser & parser, program_t & program) noe
 }
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Piece"
  *
  */
 awh::regex::Compiler::Piece::Piece() noexcept : length(0), count(0), first(INVALID_NODE) {}
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Compiler"
  *
  */
 awh::regex::Compiler::~Compiler() noexcept = default;

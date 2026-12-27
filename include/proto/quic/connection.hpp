@@ -237,10 +237,10 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Chunked_FIFO"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Chunked_FIFO"
 					 *
 					 * \~
 					 */
@@ -491,10 +491,10 @@ namespace awh {
 						string data;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Chunk"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Chunk"
 						 *
 						 * \~
 						 */
@@ -596,10 +596,10 @@ namespace awh {
 						vector <std::pair <frame_t, uint64_t>> control;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Sent"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Sent"
 						 *
 						 * \~
 						 */
@@ -783,10 +783,10 @@ namespace awh {
 						bool controlPending;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Stream"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Stream"
 						 *
 						 * \~
 						 */
@@ -914,10 +914,10 @@ namespace awh {
 						bool pingQueued;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Space"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Space"
 						 *
 						 * \~
 						 */
@@ -1043,10 +1043,10 @@ namespace awh {
 						uint64_t migrations;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Path"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Path"
 						 *
 						 * \~
 						 */
@@ -1094,10 +1094,10 @@ namespace awh {
 						string reason;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Close"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Close"
 						 *
 						 * \~
 						 */
@@ -1143,10 +1143,10 @@ namespace awh {
 						bool hasAcked;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Congestion"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Congestion"
 						 *
 						 * \~
 						 */
@@ -1176,10 +1176,10 @@ namespace awh {
 						uint8_t ptoCount;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Rtt"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Rtt"
 						 *
 						 * \~
 						 */
@@ -1241,10 +1241,10 @@ namespace awh {
 						bool failed;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Marking"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Marking"
 						 *
 						 * \~
 						 */
@@ -1292,10 +1292,10 @@ namespace awh {
 						uint64_t cap;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Limits"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Limits"
 						 *
 						 * \~
 						 */
@@ -1329,10 +1329,10 @@ namespace awh {
 						bool rxQueued;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Flow"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Flow"
 						 *
 						 * \~
 						 */
@@ -1376,10 +1376,10 @@ namespace awh {
 						string payload[handshake_t::LEVELS];
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Buffers"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Buffers"
 						 *
 						 * \~
 						 */
@@ -1415,10 +1415,10 @@ namespace awh {
 						string stateless;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Dgram"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Dgram"
 						 *
 						 * \~
 						 */
@@ -1450,10 +1450,10 @@ namespace awh {
 						bool relocated;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Identity"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Identity"
 						 *
 						 * \~
 						 */
@@ -1487,12 +1487,12 @@ namespace awh {
 						bool validated;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Amplify"
 						 *
 						 * @param endpoint роль локального эндпоинта на соединении
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Amplify"
 						 *
 						 * @param endpoint role of the local endpoint on the connection
 						 *
@@ -1518,10 +1518,10 @@ namespace awh {
 						uint64_t integrity;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "AEAD"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "AEAD"
 						 *
 						 * \~
 						 */
@@ -1563,12 +1563,12 @@ namespace awh {
 						string address;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Core"
 						 *
 						 * @param endpoint роль локального эндпоинта на соединении
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Core"
 						 *
 						 * @param endpoint role of the local endpoint on the connection
 						 *
@@ -1592,10 +1592,10 @@ namespace awh {
 						uint64_t idle;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Times"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Times"
 						 *
 						 * \~
 						 */
@@ -1621,10 +1621,10 @@ namespace awh {
 						bool resumed;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Transport"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Transport"
 						 *
 						 * \~
 						 */
@@ -1760,10 +1760,10 @@ namespace awh {
 						uint64_t cursor;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Streams"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Streams"
 						 *
 						 * \~
 						 */
@@ -1819,10 +1819,10 @@ namespace awh {
 						string reset;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Token"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Token"
 						 *
 						 * \~
 						 */
@@ -1858,10 +1858,10 @@ namespace awh {
 						uint64_t discard;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Phase"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Phase"
 						 *
 						 * \~
 						 */
@@ -1917,10 +1917,10 @@ namespace awh {
 						bool queued;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Pmtu"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Pmtu"
 						 *
 						 * \~
 						 */
@@ -1960,10 +1960,10 @@ namespace awh {
 						uint8_t resetToken[RESET_TOKEN_SIZE];
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "RemoteCid"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "RemoteCid"
 						 *
 						 * \~
 						 */
@@ -2001,10 +2001,10 @@ namespace awh {
 						vector <cid_t> removed;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Routing"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Routing"
 						 *
 						 * \~
 						 */
@@ -2026,10 +2026,10 @@ namespace awh {
 						routing_t routing;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Cids"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Cids"
 						 *
 						 * \~
 						 */
@@ -2053,13 +2053,13 @@ namespace awh {
 						aead_t aead;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Crypto"
 						 *
 						 * @param endpoint роль локального эндпоинта на соединении
 						 * @param ctx      идентификатор шаблона контекста безопасности
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Crypto"
 						 *
 						 * @param endpoint role of the local endpoint on the connection
 						 * @param ctx      identifier of the template of the context of the safety
@@ -4770,7 +4770,7 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Connection"
 					 *
 					 * @note Криптография соединения целиком задаётся шаблоном контекста
 					 *       кодера транспортной безопасности: сертификаты, доверенные
@@ -4782,7 +4782,7 @@ namespace awh {
 					 * @param ctx      идентификатор шаблона контекста безопасности
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Connection"
 					 *
 					 * @note The cryptography of a connection is entirely set by the template of the context
 					 *       of the coder of the transport safety: the certificates, the trusted

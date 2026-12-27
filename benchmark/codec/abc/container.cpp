@@ -152,7 +152,7 @@ namespace {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Environment"
 			 *
 			 */
 			Environment() noexcept : _compressor(), _crypto() {

@@ -89,10 +89,10 @@ namespace awh {
 			const void * const * frames;
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Holding"
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Holding"
 			 *
 			 * \~
 			 */

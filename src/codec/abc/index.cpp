@@ -957,14 +957,14 @@ awh::codec::abc::packer_t & awh::codec::abc::Fetcher::packer() noexcept {
 	return this->_packer;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Fetcher"
  *
  */
 awh::codec::abc::Fetcher::Fetcher() noexcept :
  _opened(false), _cached(false), _origin(0), _index(),
  _error(error_t::NONE), _packer(), _source(nullptr) {}
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Entry"
  *
  */
 awh::codec::abc::Entry::Entry() noexcept :

@@ -61,7 +61,8 @@ using namespace awh;
  */
 static const struct Silencer {
 	/**
-	 * @brief Конструктор
+	 * @brief Конструктор структуры "Silencer"
+	 *
 	 */
 	Silencer() noexcept {
 		// Выполняем отключение вывода журнала работы стенда

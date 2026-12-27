@@ -273,10 +273,10 @@ namespace awh {
 					void * free;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "List"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "List"
 					 *
 					 * \~
 					 */
@@ -776,10 +776,10 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Cache"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Cache"
 				 *
 				 * \~
 				 */
@@ -1329,10 +1329,10 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Caches"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Caches"
 				 *
 				 * \~
 				 */

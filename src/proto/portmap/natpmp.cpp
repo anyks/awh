@@ -136,14 +136,14 @@ namespace {
 };
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Request"
  *
  */
 awh::proto::portmap::natpmp::Request::Request() noexcept :
  proto(proto_t::NONE), lifeTime(0), externalPort(0), internalPort(0) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Response"
  *
  */
 awh::proto::portmap::natpmp::Response::Response() noexcept :

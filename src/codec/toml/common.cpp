@@ -795,14 +795,14 @@ awh::codec::toml::encoding_t awh::codec::toml::encoding(const string_view text) 
 	return encoding_t::NONE;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Date"
  *
  */
 awh::codec::toml::Date::Date() noexcept :
  day(0), month(0), year(0) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Time"
  *
  */
 awh::codec::toml::Time::Time() noexcept :
@@ -810,7 +810,7 @@ awh::codec::toml::Time::Time() noexcept :
  digits(0), nanosecond(0) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Stamp"
  *
  */
 awh::codec::toml::Stamp::Stamp() noexcept :
@@ -818,13 +818,13 @@ awh::codec::toml::Stamp::Stamp() noexcept :
  negative(false), offset(NO_TIMEZONE) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Part"
  *
  */
 awh::codec::toml::Part::Part() noexcept : naming(naming_t::BARE) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Content"
  *
  */
 awh::codec::toml::Content::Content() noexcept :
@@ -832,7 +832,7 @@ awh::codec::toml::Content::Content() noexcept :
  type(type_t::NONE), radix(radix_t::DECIMAL),
  integer(0), quoting(string_t::BASIC) {}
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Comment"
  *
  */
 awh::codec::toml::Comment::Comment() noexcept : trailing(false) {}

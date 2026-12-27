@@ -62,7 +62,7 @@ namespace {
 		// Сокращённые и полные названия месяцев (Jan/January ...)
 		vector <std::pair <string, string>> nameMonths;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Params"
 		 *
 		 */
 		explicit Params() noexcept :
@@ -116,7 +116,7 @@ namespace {
 		// Индекс первого символа группы (относительно начала анализируемого текста)
 		ssize_t begin;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Match"
 		 *
 		 */
 		explicit Match() noexcept : end(-1), begin(-1) {}
@@ -205,12 +205,12 @@ namespace {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Matches"
 			 *
 			 */
 			explicit Matches() noexcept : _count(0) {}
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Matches"
 			 *
 			 * @param count количество групп совпадения в списке
 			 *
@@ -2313,7 +2313,7 @@ namespace ambient {
 			int32_t offsets[SIZE];
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Cache"
 			 *
 			 */
 			explicit Cache() noexcept :
@@ -2522,7 +2522,7 @@ namespace ambient {
 };
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "DateTime"
  *
  */
 awh::Chrono::DateTime::DateTime() noexcept :
@@ -14483,7 +14483,7 @@ string awh::Chrono::strip(string_view date, string_view format1, string_view for
 	return "";
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Chrono"
  *
  */
 awh::Chrono::Chrono() noexcept :

@@ -104,7 +104,7 @@ namespace {
 	 */
 	struct Silent {
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Silent"
 		 *
 		 */
 		Silent() noexcept {
@@ -203,7 +203,7 @@ namespace {
 		 */
 		double spread;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Timing"
 		 *
 		 */
 		Timing() noexcept : best(0.0), spread(0.0) {}

@@ -86,7 +86,7 @@ namespace awh {
 				// Полезная нагрузка записи
 				string data;
 				/**
-				 * @brief Конструктор
+				 * @brief Конструктор структуры "Record"
 				 *
 				 */
 				explicit Record() noexcept :

@@ -698,20 +698,20 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Unit"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Unit"
 				 *
 				 * \~
 				 */
 				explicit Unit() noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор
+				 * @brief Деструктор класса "Unit"
 				 *
 				 * \~english
-				 * @brief Destructor
+				 * @brief Destructor of the class "Unit"
 				 *
 				 * \~
 				 */

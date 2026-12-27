@@ -919,7 +919,7 @@ void awh::Hash::hash(const void * buffer, const size_t size, uint8_t * result, c
 	hashing::generate(buffer, size, this->_seed, result, length);
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Hash"
  *
  */
 awh::Hash::Hash() noexcept : _seed(0), _length(0), _offset(0) {
@@ -932,7 +932,7 @@ awh::Hash::Hash() noexcept : _seed(0), _length(0), _offset(0) {
 	hashing::initialize(this->_state, this->_seed);
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Hash"
  *
  * @param seed начальное значение хэширования
  *

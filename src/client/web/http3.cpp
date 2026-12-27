@@ -864,7 +864,7 @@ void awh::client::Web::Http3::stream(const uint64_t sid, const string & data, co
 }
 
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Http3"
  *
  * @param client фасад клиента WEB
  *
@@ -875,7 +875,7 @@ awh::client::Web::Http3::Http3(web_t & client) noexcept :
 	this->prepareParser();
 }
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Http3"
  *
  */
 awh::client::Web::Http3::~Http3() noexcept = default;

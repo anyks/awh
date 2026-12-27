@@ -376,10 +376,10 @@ namespace awh {
 						reader_t::settings_t reader;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Settings"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Settings"
 						 *
 						 * \~
 						 */
@@ -412,10 +412,10 @@ namespace awh {
 						naming_t naming;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Key"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Key"
 						 *
 						 * \~
 						 */
@@ -479,10 +479,10 @@ namespace awh {
 						uint32_t index;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Remark"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Remark"
 						 *
 						 * \~
 						 */
@@ -576,10 +576,10 @@ namespace awh {
 						vector <remark_t> remarks;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Node"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Node"
 						 *
 						 * \~
 						 */
@@ -637,10 +637,10 @@ namespace awh {
 						uint32_t table;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Record"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Record"
 						 *
 						 * \~
 						 */
@@ -1020,10 +1020,10 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор класса "Index"
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the class "Index"
 							 *
 							 * \~
 							 */
@@ -1040,10 +1040,10 @@ namespace awh {
 							Index(Index && index) noexcept;
 							/**
 							 * \~russian
-							 * @brief Деструктор
+							 * @brief Деструктор класса "Index"
 							 *
 							 * \~english
-							 * @brief Destructor
+							 * @brief Destructor of the class "Index"
 							 *
 							 * \~
 							 */
@@ -2983,22 +2983,22 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Document"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Document"
 					 *
 					 * \~
 					 */
 					explicit Document() noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Document"
 					 *
 					 * @param settings настройки дерева настроек
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Document"
 					 *
 					 * @param settings settings of the settings tree
 					 *
@@ -3007,10 +3007,10 @@ namespace awh {
 					explicit Document(const settings_t & settings) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор класса "Document"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the class "Document"
 					 *
 					 * \~
 					 */

@@ -1672,13 +1672,13 @@ awh::codec::syslog::writer_t::settings_t awh::codec::syslog::Document::writing()
 	return this->_writer.settings();
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Document"
  *
  */
 awh::codec::syslog::Document::Document() noexcept :
  _root(kind_t::MAP), _error(error_t::NONE) {}
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Document"
  *
  * @param settings настройки разбора документа
  *

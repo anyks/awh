@@ -941,7 +941,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Limits"
  *
  */
 awh::proto::http::Parser_HTTP2::Limits::Limits() noexcept :
@@ -956,7 +956,7 @@ awh::proto::http::Parser_HTTP2::Limits::Limits() noexcept :
  maxContinuationFrames(MAX_CONTINUATION_FRAMES) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Settings"
  *
  */
 awh::proto::http::Parser_HTTP2::Settings::Settings() noexcept :
@@ -1038,7 +1038,7 @@ void awh::proto::http::Parser_HTTP2::Ratelim::init(const uint64_t burst, const u
 	this->value = this->burst = burst;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Ratelim"
  *
  */
 awh::proto::http::Parser_HTTP2::Ratelim::Ratelim() noexcept :
@@ -1076,7 +1076,7 @@ void awh::proto::http::Parser_HTTP2::Stream::compactSendBuffer() noexcept {
 	}
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Stream"
  *
  */
 awh::proto::http::Parser_HTTP2::Stream::Stream() noexcept :
@@ -1092,13 +1092,13 @@ awh::proto::http::Parser_HTTP2::Stream::Stream() noexcept :
  source(nullptr), headers(nullptr) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Ratelims"
  *
  */
 awh::proto::http::Parser_HTTP2::Ratelims::Ratelims() noexcept : now(0) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Window"
  *
  */
 awh::proto::http::Parser_HTTP2::Window::Window() noexcept :
@@ -1108,21 +1108,21 @@ awh::proto::http::Parser_HTTP2::Window::Window() noexcept :
  localInit(h2::proto::DEFAULT_WINDOW_SIZE) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Buffer"
  *
  */
 awh::proto::http::Parser_HTTP2::Buffer::Buffer() noexcept :
  input{""}, deferred{""}, output{""}, outputPos(0) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Header_Block"
  *
  */
 awh::proto::http::Parser_HTTP2::Header_Block::Header_Block() noexcept :
  stream(0), frames(0), promised(0), buffer{""} {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Flags"
  *
  */
 awh::proto::http::Parser_HTTP2::Flags::Flags() noexcept :
@@ -1133,14 +1133,14 @@ awh::proto::http::Parser_HTTP2::Flags::Flags() noexcept :
  prefaceReceived(false) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Reset"
  *
  */
 awh::proto::http::Parser_HTTP2::Reset::Reset() noexcept :
  id(0), local(false) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Transfer"
  *
  */
 awh::proto::http::Parser_HTTP2::Transfer::Transfer() noexcept :
@@ -1158,21 +1158,21 @@ awh::proto::http::Parser_HTTP2::Transfer::Transfer() noexcept :
  outputHighWater(OUTPUT_HIGH_WATER) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Slot"
  *
  */
 awh::proto::http::Parser_HTTP2::Transfer::Slot::Slot() noexcept :
  urgency(0), incremental(false), id(0) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Pending"
  *
  */
 awh::proto::http::Parser_HTTP2::Transfer::Pending::Pending() noexcept :
  urgency(0), incremental(false), id(0) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Callbacks"
  *
  */
 awh::proto::http::Parser_HTTP2::Callbacks::Callbacks() noexcept :
@@ -6919,7 +6919,7 @@ void awh::proto::http::Parser_HTTP2::on(provider_callback_t callback) noexcept {
 	this->_callbacks.provider = ::move(callback);
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Parser_HTTP2"
  *
  * @param direct направление трафика (REQUEST - мы сервер, RESPONSE - мы клиент)
  *
@@ -6942,7 +6942,7 @@ awh::proto::http::Parser_HTTP2::Parser_HTTP2(const direct_t direct) noexcept :
 	this->_ratelims.prio.init(this->_limits.prioLimitBurst, this->_limits.prioLimitRate);
 }
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Parser_HTTP2"
  *
  */
 awh::proto::http::Parser_HTTP2::~Parser_HTTP2() noexcept = default;

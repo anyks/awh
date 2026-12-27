@@ -87,7 +87,7 @@ namespace awh {
 				 */
 				uint64_t accumulator;
 				/**
-				 * @brief Конструктор
+				 * @brief Конструктор структуры "Outcome"
 				 *
 				 */
 				explicit Outcome() noexcept :

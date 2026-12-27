@@ -136,10 +136,10 @@ namespace awh {
 					uint64_t high;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Range"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Range"
 					 *
 					 * \~
 					 */
@@ -169,10 +169,10 @@ namespace awh {
 					vector <range_t> ranges;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Ack"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Ack"
 					 *
 					 * \~
 					 */
@@ -196,10 +196,10 @@ namespace awh {
 					uint64_t finalSize;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Reset_Stream"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Reset_Stream"
 					 *
 					 * \~
 					 */
@@ -221,10 +221,10 @@ namespace awh {
 					uint64_t code;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Stop_Sending"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Stop_Sending"
 					 *
 					 * \~
 					 */
@@ -246,10 +246,10 @@ namespace awh {
 					string_view data;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Crypto"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Crypto"
 					 *
 					 * \~
 					 */
@@ -275,10 +275,10 @@ namespace awh {
 					string_view data;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Stream"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Stream"
 					 *
 					 * \~
 					 */
@@ -304,10 +304,10 @@ namespace awh {
 					uint8_t resetToken[RESET_TOKEN_SIZE];
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "New_Connection_Id"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "New_Connection_Id"
 					 *
 					 * \~
 					 */
@@ -333,10 +333,10 @@ namespace awh {
 					string_view reason;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Connection_Close"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Connection_Close"
 					 *
 					 * \~
 					 */

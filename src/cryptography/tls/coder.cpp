@@ -444,7 +444,7 @@ namespace {
 		// Параметры однорангового узла
 		unique_ptr <net::attr_net_t> peer;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Host"
 		 *
 		 */
 		explicit Host() noexcept :
@@ -462,7 +462,7 @@ namespace {
 		// Буфер ALPN-протоколов
 		vector <uint8_t> buffer;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "ALPN"
 		 *
 		 */
 		explicit ALPN() noexcept : id(0) {}
@@ -477,13 +477,13 @@ namespace {
 		// Функция обратного вызова при изменении состояния
 		::tls::coder::state_callback_t state;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Callback"
 		 *
 		 */
 		explicit Callback() noexcept :
 		 error(nullptr), state(nullptr) {}
 		/**
-		 * @brief Деструктор
+		 * @brief Деструктор структуры "Callback"
 		 *
 		 */
 		virtual ~Callback() noexcept = default;
@@ -500,7 +500,7 @@ namespace {
 		// Функция обратного вызова получения снимка браузера приславшего ClientHello
 		::tls::coder::fingerprint_callback_t fingerprint;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Callback_Transfer"
 		 *
 		 */
 		explicit Callback_Transfer() noexcept :
@@ -536,12 +536,12 @@ namespace {
 			void erase(members_t & members) noexcept;
 		public:
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор класса "Member"
 			 *
 			 */
 			virtual ~Member() noexcept = default;
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Member"
 			 *
 			 */
 			explicit Member(const layer_t layer) noexcept :
@@ -616,7 +616,7 @@ namespace {
 		// Настройки ALPS по прикладным протоколам
 		vector <pair <string, vector <uint8_t>>> alps;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Contex_Template_Security"
 		 *
 		 */
 		explicit Contex_Template_Security() noexcept :
@@ -626,7 +626,7 @@ namespace {
 		 lowest(0x0303), highest(0x0304), host{""},
 		 alpsType(nts::extension::type_t::SETTINGS) {}
 		/**
-		 * @brief Деструктор
+		 * @brief Деструктор структуры "Contex_Template_Security"
 		 *
 		 */
 		~Contex_Template_Security() noexcept = default;
@@ -664,14 +664,14 @@ namespace {
 		// Связь сервера протокола TLS
 		unique_ptr <nts::server::context_t> server;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Content_Transfer_Layer"
 		 *
 		 */
 		explicit Content_Transfer_Layer() noexcept :
 		 member_t(layer_t::CTL),
 		 cts(nullptr), client(nullptr), server(nullptr) {}
 		/**
-		 * @brief Деструктор
+		 * @brief Деструктор структуры "Content_Transfer_Layer"
 		 *
 		 */
 		~Content_Transfer_Layer() noexcept = default;
@@ -760,7 +760,7 @@ namespace {
 			bool garbage() const noexcept;
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Guard_Transport_Layer_Security"
 			 *
 			 * @param member объект участника обмена защищёнными данными
 			 *
@@ -779,7 +779,7 @@ namespace {
 			Guard_Transport_Layer_Security & operator = (const Guard_Transport_Layer_Security &) = delete;
 		public:
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор класса "Guard_Transport_Layer_Security"
 			 *
 			 */
 			~Guard_Transport_Layer_Security() noexcept;
@@ -803,7 +803,7 @@ namespace {
 		);
 	}
 	/**
-	 * @brief Конструктор
+	 * @brief Конструктор класса "Guard_Transport_Layer_Security"
 	 *
 	 * @param member объект участника обмена защищёнными данными
 	 *
@@ -822,7 +822,7 @@ namespace {
 		this->_member->refs.fetch_add(1, std::memory_order_relaxed);
 	}
 	/**
-	 * @brief Деструктор
+	 * @brief Деструктор класса "Guard_Transport_Layer_Security"
 	 *
 	 */
 	Guard_Transport_Layer_Security::~Guard_Transport_Layer_Security() noexcept {
@@ -913,7 +913,7 @@ namespace ssl {
 				Pin(Pin &&) noexcept = delete;
 			public:
 				/**
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Pin"
 				 *
 				 * @param member объект участника обмена защищёнными данными
 				 *
@@ -2449,19 +2449,19 @@ namespace compressor {
 };
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "CipherInfo"
  *
  */
 awh::tls::coder::CipherInfo::CipherInfo() noexcept :
  tls13(false), name{""}, origin{""}, cipher(cipher_t::UNKNOWN) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "ALPN"
  *
  */
 awh::tls::coder::ALPN::ALPN() noexcept : id(0), protocol{""} {}
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "ALPN"
  *
  * @param id       идентификатор ALPN-протокола
  * @param protocol название ALPN-протокола

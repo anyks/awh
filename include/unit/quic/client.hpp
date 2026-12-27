@@ -1790,20 +1790,20 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "QuicClient"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "QuicClient"
 				 *
 				 * \~
 				 */
 				explicit QuicClient() noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор
+				 * @brief Деструктор класса "QuicClient"
 				 *
 				 * \~english
-				 * @brief Destructor
+				 * @brief Destructor of the class "QuicClient"
 				 *
 				 * \~
 				 */

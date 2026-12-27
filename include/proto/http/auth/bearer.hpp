@@ -131,14 +131,14 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Bearer"
 					 *
 					 * @param owner  сторона работы (клиент/сервер)
 					 * @param params общие параметры авторизации
 					 * @param crypto объект криптографии
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Bearer"
 					 *
 					 * @param owner  side of the work (client/server)
 					 * @param params common parameters of the authorization
@@ -149,10 +149,10 @@ namespace awh {
 					explicit Bearer(const auth_t::owner_t owner, auth_t::params_t & params, const crypto_t * crypto) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор класса "Bearer"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the class "Bearer"
 					 *
 					 * \~
 					 */

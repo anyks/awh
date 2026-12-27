@@ -206,10 +206,10 @@ namespace awh {
 				bool is(const mark_t mark) const noexcept;
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор структуры "Entry"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the structure "Entry"
 				 *
 				 * \~
 				 */
@@ -440,20 +440,20 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Index"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Index"
 					 *
 					 * \~
 					 */
 					explicit Index() noexcept = default;
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор класса "Index"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the class "Index"
 					 *
 					 * \~
 					 */
@@ -756,20 +756,20 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Fetcher"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Fetcher"
 					 *
 					 * \~
 					 */
 					explicit Fetcher() noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор класса "Fetcher"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the class "Fetcher"
 					 *
 					 * \~
 					 */

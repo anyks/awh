@@ -1761,7 +1761,7 @@ bool awh::codec::json::Decoder::refuse(const error_t error) noexcept {
 	return false;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Decoder"
  *
  */
 awh::codec::json::Decoder::Decoder() noexcept :
@@ -1780,7 +1780,7 @@ awh::codec::json::Decoder::Decoder() noexcept :
 	this->_pending[3] = 0;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Chunk"
  *
  */
 awh::codec::json::Decoder::Chunk::Chunk() noexcept :

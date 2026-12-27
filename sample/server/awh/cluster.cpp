@@ -426,7 +426,7 @@ typedef class ClusterDemo {
 			return success;
 		}
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор класса "ClusterDemo"
 		 *
 		 */
 		explicit ClusterDemo() noexcept :

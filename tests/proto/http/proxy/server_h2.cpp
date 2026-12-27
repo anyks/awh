@@ -368,7 +368,7 @@ namespace {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "H2Harness"
 			 *
 			 * @param split      признак отправки преамбулы двумя порциями
 			 * @param proxyPort  порт прослушивания прокси на локальной петле
@@ -382,7 +382,7 @@ namespace {
 				this->_payload.append("\x00\x00\x00\x04\x00\x00\x00\x00\x00", 9u);
 			}
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор класса "H2Harness"
 			 *
 			 */
 			~H2Harness() noexcept {
@@ -1190,7 +1190,7 @@ class H2ExchangeHarness {
 		}
 	public:
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор класса "H2ExchangeHarness"
 		 *
 		 * @param connect     признак проверки CONNECT вместо FORWARD
 		 * @param originPort  порт прослушивания целевого узла
@@ -1236,7 +1236,7 @@ class H2ExchangeHarness {
 		 _originPort(originPort), _proxyPort(proxyPort), _upstreamPort(0), _mode(mode), _streamId(0), _streamSecond(0),
 		 _security(security), _ctl(0), _finishing(false), _tunnelSent(false) {}
 		/**
-		 * @brief Деструктор
+		 * @brief Деструктор класса "H2ExchangeHarness"
 		 *
 		 */
 		~H2ExchangeHarness() noexcept {

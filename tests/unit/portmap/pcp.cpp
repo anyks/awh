@@ -306,7 +306,7 @@ class PcpRouter {
 		}
 	public:
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор класса "PcpRouter"
 		 *
 		 */
 		PcpRouter() noexcept : _socket(-1), _working(false), _requests(0) {
@@ -366,7 +366,7 @@ class PcpRouter {
 			}
 		}
 		/**
-		 * @brief Деструктор
+		 * @brief Деструктор класса "PcpRouter"
 		 *
 		 */
 		~PcpRouter() noexcept {

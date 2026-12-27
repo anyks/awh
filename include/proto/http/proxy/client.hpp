@@ -276,10 +276,10 @@ namespace awh {
 							vector <pair <string, string>> trailers;
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор структуры "Context"
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the structure "Context"
 							 *
 							 * \~
 							 */
@@ -306,10 +306,10 @@ namespace awh {
 							parser_http_t::data_callback_t data;
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор структуры "Callbacks"
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the structure "Callbacks"
 							 *
 							 * \~
 							 */
@@ -353,10 +353,10 @@ namespace awh {
 							vector <pair <string, string>> trailers;
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор структуры "Forward_Request"
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the structure "Forward_Request"
 							 *
 							 * \~
 							 */
@@ -1077,20 +1077,20 @@ namespace awh {
 					public:
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор класса "Client"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the class "Client"
 						 *
 						 * \~
 						 */
 						explicit Client() noexcept;
 						/**
 						 * \~russian
-						 * @brief Деструктор
+						 * @brief Деструктор класса "Client"
 						 *
 						 * \~english
-						 * @brief Destructor
+						 * @brief Destructor of the class "Client"
 						 *
 						 * \~
 						 */

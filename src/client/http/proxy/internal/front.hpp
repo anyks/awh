@@ -107,10 +107,10 @@ namespace awh {
 					vector <pair <string, string>> trailers;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Stream"
 					 *
 					 * \~english
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Stream"
 					 *
 					 * \~
 					 */
@@ -510,10 +510,10 @@ namespace awh {
 				explicit Front(http_proxy_t & owner) noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор
+				 * @brief Деструктор класса "Front"
 				 *
 				 * \~english
-				 * @brief Destructor
+				 * @brief Destructor of the class "Front"
 				 *
 				 * \~
 				 */

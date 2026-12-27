@@ -334,14 +334,14 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Chain"
 				 *
 				 * @param hops звенья цепочки после первого в порядке прохождения
 				 * @param host имя узла конечной цели запроса
 				 * @param port порт конечной цели запроса
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Chain"
 				 *
 				 * @param hops chain hops after the first one in the order of traversal
 				 * @param host final request target host name
@@ -352,10 +352,10 @@ namespace awh {
 				explicit Chain(const vector <upstream_t> & hops, const string & host, const uint16_t port) noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор
+				 * @brief Деструктор класса "Chain"
 				 *
 				 * \~english
-				 * @brief Destructor
+				 * @brief Destructor of the class "Chain"
 				 *
 				 * \~
 				 */

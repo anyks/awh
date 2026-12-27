@@ -345,7 +345,7 @@ class Executor {
 		}
 	public:
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор класса "Executor"
 		 *
 		 */
 		Executor() {}

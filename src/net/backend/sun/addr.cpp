@@ -366,7 +366,7 @@ namespace {
 		// Название сетевого интерфейса
 		string iface;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Outward"
 		 *
 		 */
 		explicit Outward() noexcept :
@@ -401,7 +401,7 @@ namespace {
 	 */
 	struct muted_state_t : public lock_state_t <MutexType> {
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "muted_state_t"
 		 *
 		 */
 		muted_state_t() noexcept {

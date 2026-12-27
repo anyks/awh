@@ -68,7 +68,7 @@
 		// Число кадров отправки
 		uint32_t count;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Params"
 		 *
 		 */
 		explicit Params() noexcept : iface{""}, queue(0), count(3) {}

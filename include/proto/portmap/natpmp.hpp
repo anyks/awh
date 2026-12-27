@@ -307,10 +307,10 @@ namespace awh {
 					uint16_t internalPort;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Request"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Request"
 					 *
 					 * \~
 					 */
@@ -382,10 +382,10 @@ namespace awh {
 					uint16_t internalPort;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Response"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Response"
 					 *
 					 * \~
 					 */

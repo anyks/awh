@@ -899,10 +899,10 @@ namespace awh {
 				string_view name;
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор структуры "Part"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the structure "Part"
 				 *
 				 * \~
 				 */
@@ -926,10 +926,10 @@ namespace awh {
 				uint16_t year;
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор структуры "Date"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the structure "Date"
 				 *
 				 * \~
 				 */
@@ -987,10 +987,10 @@ namespace awh {
 				uint32_t nanosecond;
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор структуры "Time"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the structure "Time"
 				 *
 				 * \~
 				 */
@@ -1084,10 +1084,10 @@ namespace awh {
 				int32_t offset;
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор структуры "Stamp"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the structure "Stamp"
 				 *
 				 * \~
 				 */
@@ -1158,10 +1158,10 @@ namespace awh {
 				string_view text;
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор структуры "Content"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the structure "Content"
 				 *
 				 * \~
 				 */
@@ -1229,10 +1229,10 @@ namespace awh {
 				string_view text;
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор структуры "Comment"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the structure "Comment"
 				 *
 				 * \~
 				 */

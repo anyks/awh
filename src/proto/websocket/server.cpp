@@ -307,12 +307,12 @@ bool awh::proto::websocket::Server::buffer(uint8_t ** buffer, size_t & size, ctx
 	return result;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Server"
  *
  */
 awh::proto::websocket::Server::Server() noexcept = default;
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Server"
  *
  */
 awh::proto::websocket::Server::~Server() noexcept = default;

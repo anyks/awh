@@ -491,10 +491,10 @@ namespace awh {
 						}
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Node"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Node"
 						 *
 						 * \~
 						 */
@@ -1021,24 +1021,24 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор класса "Value"
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the class "Value"
 							 *
 							 * \~
 							 */
 							explicit Value() noexcept;
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор класса "Value"
 							 *
 							 * @param doc   документ, которому значение принадлежит
 							 * @param index номер узла значения в дереве документа
 							 * @param bound номер узла за последним узлом вместимого, какому значение принадлежит
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the class "Value"
 							 *
 							 * @param doc   document the value belongs to
 							 * @param index number of the node of the value in the tree of the document
@@ -1700,22 +1700,22 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Document"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Document"
 					 *
 					 * \~
 					 */
 					explicit Document() noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Document"
 					 *
 					 * @param settings настройки разбора документа
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Document"
 					 *
 					 * @param settings settings of the parsing of a document
 					 *
@@ -1724,10 +1724,10 @@ namespace awh {
 					explicit Document(const settings_t & settings) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор класса "Document"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the class "Document"
 					 *
 					 * \~
 					 */

@@ -241,24 +241,24 @@ namespace awh {
 			size_t offset;
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Location"
 			 *
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Location"
 			 *
 			 * \~
 			 */
 			Location() noexcept : index(0), offset(0) {}
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Location"
 			 *
 			 * @param index  порядковый номер довода в поданном наборе
 			 * @param offset смещение от начала довода в октетах
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Location"
 			 *
 			 * @param index  ordinal number of an argument in the submitted set
 			 * @param offset offset from the beginning of an argument in octets
@@ -315,11 +315,11 @@ namespace awh {
 			location_t location;
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Lexeme"
 			 *
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Lexeme"
 			 *
 			 * \~
 			 */

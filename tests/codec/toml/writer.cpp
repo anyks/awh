@@ -105,7 +105,7 @@ struct Scalar {
 	// Содержимое строкового значения
 	string text;
 	/**
-	 * @brief Конструктор
+	 * @brief Конструктор структуры "Scalar"
 	 *
 	 */
 	Scalar() noexcept :

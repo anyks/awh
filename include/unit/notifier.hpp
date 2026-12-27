@@ -258,20 +258,20 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Notifier"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Notifier"
 				 *
 				 * \~
 				 */
 				explicit Notifier() noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор
+				 * @brief Деструктор класса "Notifier"
 				 *
 				 * \~english
-				 * @brief Destructor
+				 * @brief Destructor of the class "Notifier"
 				 *
 				 * \~
 				 */

@@ -160,10 +160,10 @@ namespace awh {
 					bool decode;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Permessage"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Permessage"
 					 *
 					 * \~
 					 */
@@ -215,10 +215,10 @@ namespace awh {
 					public:
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор класса "Response"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the class "Response"
 						 *
 						 * \~
 						 */
@@ -1403,10 +1403,10 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Awh"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Awh"
 				 *
 				 * \~
 				 */
@@ -1443,10 +1443,10 @@ namespace awh {
 				explicit Awh(const tls::coder::id_t ctl, unit::dns_t * dns) noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор
+				 * @brief Деструктор класса "Awh"
 				 *
 				 * \~english
-				 * @brief Destructor
+				 * @brief Destructor of the class "Awh"
 				 *
 				 * \~
 				 */

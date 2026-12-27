@@ -318,10 +318,10 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Trace"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Trace"
 				 *
 				 * \~
 				 */

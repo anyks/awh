@@ -277,7 +277,7 @@ bool awh::codec::abc::Header::unpack(const void * buffer, const size_t size, err
 	return true;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Header"
  *
  */
 awh::codec::abc::Header::Header() noexcept :

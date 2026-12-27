@@ -42,7 +42,7 @@
 using namespace std;
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Cid"
  *
  */
 awh::proto::quic::Cid::Cid() noexcept : size(0), data{0} {}

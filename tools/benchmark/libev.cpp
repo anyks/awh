@@ -76,7 +76,7 @@ namespace {
 		// Состояние прогона сценария
 		echo_t * state;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Connection"
 		 *
 		 */
 		explicit Connection() noexcept : watcher{}, fd(-1), received(0), state(nullptr) {}
@@ -92,7 +92,7 @@ namespace {
 		// Список состояний принятых подключений
 		vector <unique_ptr <connection_t>> * accepted;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Acceptor"
 		 *
 		 */
 		explicit Acceptor() noexcept : watcher{}, accepted(nullptr) {}
@@ -118,7 +118,7 @@ namespace {
 		// Момент окончания замера
 		std::chrono::steady_clock::time_point finish;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Stream"
 		 *
 		 */
 		explicit Stream() noexcept :
@@ -147,7 +147,7 @@ namespace {
 		// Момент окончания замера
 		std::chrono::steady_clock::time_point finish;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Handshake"
 		 *
 		 */
 		explicit Handshake() noexcept :
@@ -353,7 +353,7 @@ namespace {
 		// Состояние прогона сценария
 		echo_t * state;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Datagram"
 		 *
 		 */
 		explicit Datagram() noexcept : watcher{}, fd(-1), state(nullptr) {}

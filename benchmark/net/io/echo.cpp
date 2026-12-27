@@ -113,7 +113,7 @@ namespace {
 		// Признак отправки текущего запроса после открытия окна
 		bool measured;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Connection"
 		 *
 		 */
 		explicit Connection() noexcept : id(0), received(0), warmed(0), measured(false) {}
@@ -143,7 +143,7 @@ namespace {
 		// Момент окончания замера
 		std::chrono::steady_clock::time_point finish;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "State"
 		 *
 		 */
 		explicit State() noexcept :

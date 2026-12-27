@@ -923,7 +923,7 @@ bool awh::client::Websocket::Http3::sendFrame(const uint64_t sid, const proto::w
 	return result;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Http3"
  *
  * @param client фасад клиента WebSocket
  *

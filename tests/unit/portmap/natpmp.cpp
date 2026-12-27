@@ -294,7 +294,7 @@ class Router {
 		}
 	public:
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор класса "Router"
 		 *
 		 */
 		Router() noexcept : _socket(-1), _working(false) {
@@ -354,7 +354,7 @@ class Router {
 			}
 		}
 		/**
-		 * @brief Деструктор
+		 * @brief Деструктор класса "Router"
 		 *
 		 */
 		~Router() noexcept {

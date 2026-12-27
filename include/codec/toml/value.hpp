@@ -1703,10 +1703,10 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Value"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Value"
 					 *
 					 * \~
 					 */
@@ -1981,10 +1981,10 @@ namespace awh {
 					Value(Value && value) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор класса "Value"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the class "Value"
 					 *
 					 * \~
 					 */
@@ -2393,20 +2393,20 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Builder"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Builder"
 					 *
 					 * \~
 					 */
 					explicit Builder() noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор класса "Builder"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the class "Builder"
 					 *
 					 * \~
 					 */

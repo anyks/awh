@@ -199,7 +199,7 @@ namespace {
 	class Subscription {
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Subscription"
 			 *
 			 * @param callback функция приёма отчётов журнала
 			 *
@@ -209,7 +209,7 @@ namespace {
 				awh::log::subscribe(::std::move(callback));
 			}
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор класса "Subscription"
 			 *
 			 */
 			~Subscription() noexcept {

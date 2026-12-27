@@ -52,7 +52,7 @@ struct awh::proto::quic::Client_Context {
 	// Связь клиента TLS
 	unique_ptr <nts::client::context_t> link;
 	/**
-	 * @brief Конструктор
+	 * @brief Конструктор структуры "Client_Context"
 	 *
 	 * @param context связь клиента TLS, принимаемая во владение
 	 *
@@ -69,7 +69,7 @@ struct awh::proto::quic::Server_Context {
 	// Связь сервера TLS
 	unique_ptr <nts::server::context_t> link;
 	/**
-	 * @brief Конструктор
+	 * @brief Конструктор структуры "Server_Context"
 	 *
 	 * @param context связь сервера TLS, принимаемая во владение
 	 *
@@ -802,7 +802,7 @@ awh::proto::quic::error_t awh::proto::quic::Handshake::error() const noexcept {
 	return error_t::NO_ERROR;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Handshake"
  *
  * @param endpoint роль локального эндпоинта на соединении
  * @param ctx      идентификатор шаблона контекста безопасности
@@ -825,7 +825,7 @@ awh::proto::quic::Handshake::Handshake(const endpoint_t endpoint, const tls::cod
 	}
 }
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Handshake"
  *
  */
 awh::proto::quic::Handshake::~Handshake() noexcept = default;

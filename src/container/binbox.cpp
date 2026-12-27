@@ -346,7 +346,7 @@ namespace binbox {
 };
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Record"
  *
  */
 awh::BinBox::Record::Record() noexcept : size(0), buffer(nullptr) {}
@@ -438,7 +438,7 @@ bool awh::BinBox::Iterator::operator != (const Iterator & other) const noexcept 
 	return (this->_it != other._it);
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Iterator"
  *
  * @param it  итератор для установки
  *
@@ -1566,7 +1566,7 @@ awh::BinBox::BinBox(BinBox && binbox) noexcept {
 	binbox._version = static_cast <uint32_t> (version_t(AWH_VERSION));
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "BinBox"
  *
  */
 awh::BinBox::BinBox() noexcept :
@@ -1577,7 +1577,7 @@ awh::BinBox::BinBox() noexcept :
 	this->_version = static_cast <uint32_t> (version_t(AWH_VERSION));
 }
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "BinBox"
  *
  */
 awh::BinBox::~BinBox() noexcept {}

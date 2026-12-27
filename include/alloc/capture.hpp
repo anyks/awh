@@ -338,7 +338,7 @@ namespace awh {
 			size_t (* alignedMsizeFrom)(void *, size_t, size_t, const Functions &);
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Functions"
 			 *
 			 * @note Помечен `constexpr` НЕ ради скорости, а ради порядка построения, и
 			 *       снимать пометку нельзя. Предмет этого вида лежит переменной модуля
@@ -358,7 +358,7 @@ namespace awh {
 			 *       файла. Падение приходило на обращение по нулю без стека вовсе
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Functions"
 			 *
 			 * @note constexpr is required for initialization order, not speed. Instances
 			 *       live at module scope (__awh_zone_hooks__ in zone capture and originals
@@ -544,10 +544,10 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Деструктор
+				 * @brief Деструктор класса "Capture"
 				 *
 				 * \~english
-				 * @brief Destructor
+				 * @brief Destructor of the class "Capture"
 				 *
 				 * \~
 				 */

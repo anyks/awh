@@ -537,20 +537,20 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Tunnel"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Tunnel"
 				 *
 				 * \~
 				 */
 				explicit Tunnel() noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор
+				 * @brief Деструктор класса "Tunnel"
 				 *
 				 * \~english
-				 * @brief Destructor
+				 * @brief Destructor of the class "Tunnel"
 				 *
 				 * \~
 				 */

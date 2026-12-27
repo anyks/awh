@@ -730,7 +730,7 @@ void awh::proto::http::h3::qpack::DynamicTable::clear() noexcept {
 	this->_dropped = 0;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "DynamicTable"
  *
  * @param capacity начальная ёмкость таблицы
  *
@@ -740,7 +740,7 @@ awh::proto::http::h3::qpack::DynamicTable::DynamicTable(const uint64_t capacity)
  _capacity(capacity), _inserts(0), _dropped(0), _indexing(false) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Slice"
  *
  */
 awh::proto::http::h3::qpack::Decoder::Slice::Slice() noexcept :
@@ -1811,7 +1811,7 @@ void awh::proto::http::h3::qpack::Decoder::clear() noexcept {
 	this->_maxBlocked = h3::proto::QPACK_BLOCKED_STREAMS;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Decoder"
  *
  * @param maxCapacity верхняя граница ёмкости динамической таблицы
  * @param maxBlocked  число потоков, которым разрешено ожидать пополнения таблицы
@@ -2679,7 +2679,7 @@ void awh::proto::http::h3::qpack::Encoder::clear() noexcept {
 		item = 0;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Encoder"
  *
  * @param maxCapacity верхняя граница ёмкости динамической таблицы
  * @param maxBlocked  число потоков, которым разрешено ожидать пополнения таблицы

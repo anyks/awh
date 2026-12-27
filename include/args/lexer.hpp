@@ -131,10 +131,10 @@ namespace awh {
 					size_t maxTokens;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Settings"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Settings"
 					 *
 					 * \~
 					 */
@@ -363,20 +363,20 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Lexer"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Lexer"
 				 *
 				 * \~
 				 */
 				explicit Lexer() noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор
+				 * @brief Деструктор класса "Lexer"
 				 *
 				 * \~english
-				 * @brief Destructor
+				 * @brief Destructor of the class "Lexer"
 				 *
 				 * \~
 				 */

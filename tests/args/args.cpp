@@ -76,7 +76,7 @@ namespace {
 			const size_t _previous;
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "StorageLimit"
 			 *
 			 * @param value временный предел роста массива
 			 *
@@ -86,7 +86,7 @@ namespace {
 				codec::abc::value_t::limit(value);
 			}
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор класса "StorageLimit"
 			 *
 			 */
 			~StorageLimit() noexcept {

@@ -149,7 +149,7 @@ class Executor {
 		}
 	public:
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор класса "Executor"
 		 *
 		 * @param client идентификатор события клиента
 		 *
@@ -157,7 +157,7 @@ class Executor {
 		Executor(const event::id_t client) noexcept :
 		 _client(client), _fiber(nullptr), _answer{""}, _done(false) {}
 		/**
-		 * @brief Деструктор
+		 * @brief Деструктор класса "Executor"
 		 *
 		 */
 		~Executor() noexcept {

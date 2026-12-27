@@ -53,7 +53,7 @@ class TestAnchor : public awh::honey::anchor_t {
 		uint64_t _now;
 	public:
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор класса "TestAnchor"
 		 *
 		 * @param now текущее время якоря
 		 *

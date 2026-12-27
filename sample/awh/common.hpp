@@ -158,7 +158,7 @@ namespace awhdemo {
 		// Поддерживаемый сервером подпротокол Websocket
 		string serverSubprotocol = "";
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Case"
 		 *
 		 */
 		explicit Case() noexcept :
@@ -1066,7 +1066,7 @@ namespace awhdemo {
 				return success;
 			}
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Demo"
 			 *
 			 */
 			explicit Demo() noexcept :

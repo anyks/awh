@@ -132,7 +132,7 @@ namespace {
 		 */
 		uint32_t zone;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "outward_t"
 		 *
 		 */
 		outward_t() noexcept : filled(false), deadline(0), address{}, mac{}, zone(0) {}
@@ -161,7 +161,7 @@ namespace {
 	 */
 	struct muted_state_t : public awh::lock_state_t <MutexType> {
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "muted_state_t"
 		 *
 		 */
 		muted_state_t() noexcept {

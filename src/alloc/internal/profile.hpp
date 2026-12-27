@@ -179,10 +179,10 @@ namespace awh {
 					size_t enrolled;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "State"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "State"
 					 *
 					 * \~
 					 */
@@ -235,10 +235,10 @@ namespace awh {
 					const void * frames[trace_t::DEPTH];
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Record"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Record"
 					 *
 					 * \~
 					 */
@@ -637,10 +637,10 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Profile"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Profile"
 				 *
 				 * \~
 				 */

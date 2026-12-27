@@ -90,7 +90,7 @@ namespace {
 		// Признак создания каталога именно этой проверкой
 		bool created;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Save_Directory"
 		 *
 		 * @param address адрес отдельного каталога проверки
 		 *
@@ -98,7 +98,7 @@ namespace {
 		explicit Save_Directory(const std::string & address) noexcept :
 		 address(address), created(::makeDirectory(address) == 0) {}
 		/**
-		 * @brief Деструктор
+		 * @brief Деструктор структуры "Save_Directory"
 		 *
 		 */
 		~Save_Directory() noexcept {
@@ -1842,7 +1842,7 @@ TEST(CodecSysLogDocument, FailedSaveKeepsThePreviousRecord) {
 			// Адрес каталога опыта
 			string directory;
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор структуры "Guard"
 			 *
 			 */
 			~Guard() noexcept {
@@ -1951,7 +1951,7 @@ TEST(CodecSysLogDocument, SaveThroughSymlinkKeepsTheLink) {
 			// Адрес каталога опыта
 			string directory;
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор структуры "Guard"
 			 *
 			 */
 			~Guard() noexcept {
@@ -2063,7 +2063,7 @@ TEST(CodecSysLogDocument, FailedReplaceLeavesNoLeftovers) {
 		// Адрес каталога опыта
 		string directory;
 		/**
-		 * @brief Деструктор
+		 * @brief Деструктор структуры "Guard"
 		 *
 		 */
 		~Guard() noexcept {
@@ -2128,7 +2128,7 @@ TEST(CodecSysLogDocument, EmptyDocumentSaveTouchesNothing) {
 		// Адрес каталога опыта
 		string directory;
 		/**
-		 * @brief Деструктор
+		 * @brief Деструктор структуры "Guard"
 		 *
 		 */
 		~Guard() noexcept {

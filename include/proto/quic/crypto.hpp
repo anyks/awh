@@ -228,10 +228,10 @@ namespace awh {
 					shared_ptr <mask_t> mask;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Keys"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Keys"
 					 *
 					 * \~
 					 */
@@ -259,14 +259,14 @@ namespace awh {
 					Keys & operator = (Keys &&) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор структуры "Keys"
 					 *
 					 * @note Затирает секрет и выведенные ключи в памяти до освобождения,
 					 *       чтобы ключевой материал не оставался в куче после разрыва
 					 *       соединения либо смены фазы (RFC 9001 §6, defense-in-depth)
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the structure "Keys"
 					 *
 					 * @note Wipes the secret and the derived keys in the memory before the release
 					 *       so that the key material does not remain in the heap after a break of a

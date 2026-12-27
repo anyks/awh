@@ -187,23 +187,23 @@ namespace awh {
 			uint32_t length;
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Span"
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Span"
 			 *
 			 * \~
 			 */
 			constexpr Span() noexcept : offset(0), length(0) {}
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Span"
 			 *
 			 * @param offset смещение начала отрезка в хранилище знаков
 			 * @param length длина отрезка в байтах
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Span"
 			 *
 			 * @param offset offset of the beginning of the segment in the storage of the characters
 			 * @param length length of the segment in bytes
@@ -260,10 +260,10 @@ namespace awh {
 			uint64_t offset;
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Location"
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Location"
 			 *
 			 * \~
 			 */
@@ -271,14 +271,14 @@ namespace awh {
 			 line(0), column(0), offset(static_cast <uint64_t> (~0ull)) {}
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Location"
 			 *
 			 * @param line   номер строки, считая с единицы
 			 * @param column положение в строке, считая с единицы
 			 * @param offset смещение от начала текста в байтах
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Location"
 			 *
 			 * @param line   line number counted from one
 			 * @param column position in the line counted from one

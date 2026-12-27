@@ -655,10 +655,10 @@ namespace awh {
 					json::format_t format;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Settings"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Settings"
 					 *
 					 * \~
 					 */
@@ -1491,20 +1491,20 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Bridge"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Bridge"
 				 *
 				 * \~
 				 */
 				explicit Bridge() noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор
+				 * @brief Деструктор класса "Bridge"
 				 *
 				 * \~english
-				 * @brief Destructor
+				 * @brief Destructor of the class "Bridge"
 				 *
 				 * \~
 				 */

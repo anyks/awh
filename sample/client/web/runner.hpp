@@ -190,7 +190,7 @@ namespace webclient {
 		// Функция планирования задачи в потоке внешнего цикла событий
 		function <void (function <void ()>)> post;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Options"
 		 *
 		 */
 		explicit Options() noexcept :
@@ -255,7 +255,7 @@ namespace webclient {
 		// Трейлеры ответа
 		proto::http::headers_t trailers;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Hop"
 		 *
 		 */
 		explicit Hop() noexcept :
@@ -276,7 +276,7 @@ namespace webclient {
 		// История всех обменов цепочки
 		vector <hop_t> hops;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Result"
 		 *
 		 */
 		explicit Result() noexcept : ok(false) {}
@@ -1845,7 +1845,7 @@ namespace webclient {
 				}
 			}
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Runner"
 			 *
 			 */
 			explicit Runner() noexcept :

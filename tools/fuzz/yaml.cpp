@@ -92,7 +92,7 @@ namespace {
 	 */
 	struct Silent {
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Silent"
 		 *
 		 */
 		Silent() noexcept {
@@ -183,7 +183,7 @@ namespace {
 		// Количество удавшихся переносов значения в дерево
 		uint64_t grafted;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Statistic"
 		 *
 		 */
 		Statistic() noexcept :
@@ -233,7 +233,7 @@ namespace {
 			);
 		}
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Event"
 		 *
 		 */
 		Event() noexcept :

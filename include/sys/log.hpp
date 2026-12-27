@@ -328,20 +328,20 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Argument"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Argument"
 				 *
 				 * \~
 				 */
 				explicit Argument() noexcept;
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Argument"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Argument"
 				 *
 				 * \~
 				 */

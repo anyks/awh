@@ -129,7 +129,7 @@ namespace {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Journal"
 			 *
 			 */
 			Journal() noexcept {
@@ -144,7 +144,7 @@ namespace {
 				});
 			}
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор класса "Journal"
 			 *
 			 */
 			~Journal() noexcept {

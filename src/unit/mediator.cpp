@@ -355,12 +355,12 @@ awh::event::id_t awh::unit::Mediator::issue(const event::family_t family) noexce
 	return result;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Mediator"
  *
  */
 awh::unit::Mediator::Mediator() noexcept : unit_t() {}
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Mediator"
  *
  */
 awh::unit::Mediator::~Mediator() noexcept {

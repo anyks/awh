@@ -188,10 +188,10 @@ namespace awh {
 					size_t given;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "State"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "State"
 					 *
 					 * \~
 					 */
@@ -277,10 +277,10 @@ namespace awh {
 					struct Record * spare;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Record"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Record"
 					 *
 					 * \~
 					 */
@@ -729,20 +729,20 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Huge"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Huge"
 				 *
 				 * \~
 				 */
 				explicit Huge() noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор
+				 * @brief Деструктор класса "Huge"
 				 *
 				 * \~english
-				 * @brief Destructor
+				 * @brief Destructor of the class "Huge"
 				 *
 				 * \~
 				 */

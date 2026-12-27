@@ -56,7 +56,7 @@ typedef class ProxyDemo {
 			// Название ноги демонстрации
 			string name;
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Leg"
 			 *
 			 */
 			explicit Leg() noexcept :
@@ -503,7 +503,7 @@ typedef class ProxyDemo {
 			return success;
 		}
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор класса "ProxyDemo"
 		 *
 		 */
 		explicit ProxyDemo() noexcept :

@@ -687,7 +687,7 @@ bool awh::server::Web::Http3::ping(const uint64_t token) noexcept {
  */
 void awh::server::Web::Http3::close([[maybe_unused]] const uint64_t code, [[maybe_unused]] string_view reason) noexcept {}
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Http3"
  *
  * @param server фасад сервера WEB
  * @param eid    идентификатор события соединения
@@ -787,7 +787,7 @@ awh::server::Web::Http3::Http3(web_t & server, const event::id_t eid) noexcept :
 	this->_parser.sendSettings();
 }
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Http3"
  *
  */
 awh::server::Web::Http3::~Http3() noexcept = default;

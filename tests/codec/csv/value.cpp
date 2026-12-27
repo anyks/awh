@@ -1366,7 +1366,7 @@ TEST(CodecCsvValue, NumberExtractionDoesNotDependOnTheLocale) {
 		// Прежняя числовая локаль процесса
 		string previous;
 		/**
-		 * @brief Деструктор
+		 * @brief Деструктор структуры "Guard"
 		 *
 		 */
 		~Guard() noexcept {

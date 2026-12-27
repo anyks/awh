@@ -57,7 +57,7 @@ namespace {
 	 */
 	struct Silent {
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Silent"
 		 *
 		 */
 		Silent() noexcept {
@@ -157,7 +157,7 @@ namespace {
 		// Количество таблиц, собранных договором правки
 		uint64_t assembled;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Statistic"
 		 *
 		 */
 		Statistic() noexcept :
@@ -189,7 +189,7 @@ namespace {
 		// Смещение начала события от начала исходного текста
 		uint64_t position;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Event"
 		 *
 		 */
 		Event() noexcept :

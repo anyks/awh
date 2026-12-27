@@ -652,7 +652,7 @@ namespace awh {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "State"
 			 *
 			 */
 			explicit State() noexcept :
@@ -662,7 +662,7 @@ namespace awh {
 			 cipher(crypto_t::cipher_t::NONE),
 			 event(crypto_t::event_t::NONE) {}
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор класса "State"
 			 *
 			 */
 			~State() noexcept {
@@ -719,7 +719,7 @@ namespace awh {
 					}
 				public:
 					/**
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Record"
 					 *
 					 */
 					explicit Record() noexcept :
@@ -775,12 +775,12 @@ namespace awh {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Keyring"
 			 *
 			 */
 			explicit Keyring() noexcept : checking(false), name{""} {}
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор класса "Keyring"
 			 *
 			 * @details Ключи освобождаются здесь по тому же доводу, что и ключ RSA: владеет
 			 *          ими эта структура, и освобождение, вынесенное наружу, держалось бы на
@@ -809,13 +809,13 @@ namespace awh {
 			crypto_t::key_type_t type;
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Key_RSA"
 			 *
 			 */
 			explicit Key_RSA() noexcept :
 			 type(crypto_t::key_type_t::NONE) {}
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор класса "Key_RSA"
 			 *
 			 * @details Секретные составляющие ключа затираются здесь: владеет им эта
 			 *          структура, и затирание, вынесенное наружу, держалось бы на том,
@@ -2131,7 +2131,7 @@ namespace driver {
 };
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Params_RSA"
  *
  */
 awh::Crypto::Params_RSA::Params_RSA() noexcept :
@@ -10031,7 +10031,7 @@ bool awh::Crypto::verifyFinalize(const vector <uint8_t> & signature) noexcept {
 	return outcome;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Crypto"
  *
  */
 awh::Crypto::Crypto() noexcept : _keyring(nullptr) {
@@ -10093,7 +10093,7 @@ awh::Crypto::Crypto() noexcept : _keyring(nullptr) {
 	}
 }
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Crypto"
  *
  */
 awh::Crypto::~Crypto() noexcept {

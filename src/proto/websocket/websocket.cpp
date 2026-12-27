@@ -463,7 +463,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Frame"
  *
  */
 awh::proto::Websocket::Frame::Frame() noexcept :
@@ -472,14 +472,14 @@ awh::proto::Websocket::Frame::Frame() noexcept :
  maskingKey{0, 0, 0, 0} {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Direction"
  *
  */
 awh::proto::Websocket::Direction::Direction() noexcept :
  enabled(false), takeover(false), offerWindow(false), windowBits(0) {}
 
  /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Context"
  *
  */
 awh::proto::Websocket::Context::Context() noexcept :
@@ -490,14 +490,14 @@ awh::proto::Websocket::Context::Context() noexcept :
  messageOpcode(opcode_t::CONTINUATION) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Status"
  *
  */
 awh::proto::Websocket::Status::Status() noexcept :
  noContextTakeover(false), maxWindowBits(0) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Handshake"
  *
  */
 awh::proto::Websocket::Handshake::Handshake() noexcept :
@@ -1395,7 +1395,7 @@ bool awh::proto::Websocket::parseDeflate(const string & header, const bool respo
 	return ::__awh_parse_ext__(header, response, serverWindowBits, serverNoContextTakeover, clientWindowBits, clientNoContextTakeover, clientWindowOffered, invalid);
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Websocket"
  *
  */
 awh::proto::Websocket::Websocket() noexcept :
@@ -1406,7 +1406,7 @@ awh::proto::Websocket::Websocket() noexcept :
 	this->_compressor.takeoverDeflate(compressor::event_t::DECODE, false);
 }
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Websocket"
  *
  */
 awh::proto::Websocket::~Websocket() noexcept = default;

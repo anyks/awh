@@ -237,10 +237,10 @@ namespace awh {
 				string_view anchor;
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор структуры "Content"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the structure "Content"
 				 *
 				 * \~
 				 */
@@ -398,10 +398,10 @@ namespace awh {
 						duplicate_t duplicates;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Settings"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Settings"
 						 *
 						 * \~
 						 */
@@ -523,12 +523,12 @@ namespace awh {
 						nesting_t kind;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Bracket"
 						 *
 						 * @param kind вид открытого поточного построения
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Bracket"
 						 *
 						 * @param kind kind of the opened flow construction
 						 *
@@ -572,14 +572,14 @@ namespace awh {
 						nesting_t kind;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Level"
 						 *
 						 * @param kind    вид открытого уровня вложенности
 						 * @param indent  отступ, на котором уровень открыт
 						 * @param implied признак открытия уровня значением пары на отступе имени её
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Level"
 						 *
 						 * @param kind    kind of the opened level of the nesting
 						 * @param indent  indentation at which the level is opened
@@ -605,10 +605,10 @@ namespace awh {
 						size_t offset;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Piece"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Piece"
 						 *
 						 * \~
 						 */
@@ -648,10 +648,10 @@ namespace awh {
 						location_t location;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Item"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Item"
 						 *
 						 * \~
 						 */
@@ -2137,22 +2137,22 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Reader"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Reader"
 					 *
 					 * \~
 					 */
 					explicit Reader() noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Reader"
 					 *
 					 * @param settings настройки разбора текста
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Reader"
 					 *
 					 * @param settings settings of the parsing of a text
 					 *

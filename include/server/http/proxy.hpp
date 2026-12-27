@@ -176,10 +176,10 @@ namespace awh {
 					string pass;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Upstream"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Upstream"
 					 *
 					 * \~
 					 */
@@ -232,10 +232,10 @@ namespace awh {
 					function <bool (const event::id_t, const string &, const uint16_t, const string &)> acl;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Callbacks"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Callbacks"
 					 *
 					 * \~
 					 */
@@ -257,10 +257,10 @@ namespace awh {
 					string host;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Endpoint"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Endpoint"
 					 *
 					 * \~
 					 */
@@ -282,23 +282,23 @@ namespace awh {
 					string value;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Field"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Field"
 					 *
 					 * \~
 					 */
 					explicit Field() noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Field"
 					 *
 					 * @param name  имя поля
 					 * @param value значение поля
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Field"
 					 *
 					 * @param name  field name
 					 * @param value field value
@@ -325,10 +325,10 @@ namespace awh {
 					string body;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "TX"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "TX"
 					 *
 					 * \~
 					 */
@@ -356,10 +356,10 @@ namespace awh {
 					vector <uint8_t> buffer;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "RX"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "RX"
 					 *
 					 * \~
 					 */
@@ -419,10 +419,10 @@ namespace awh {
 					unique_ptr <proto::http::proxy::server_t> module;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Request"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Request"
 					 *
 					 * \~
 					 */
@@ -467,10 +467,10 @@ namespace awh {
 							bool sending;
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор структуры "State"
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the structure "State"
 							 *
 							 * \~
 							 */
@@ -532,10 +532,10 @@ namespace awh {
 							vector <field_t> trailers;
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор структуры "Stream"
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the structure "Stream"
 							 *
 							 * \~
 							 */
@@ -579,7 +579,7 @@ namespace awh {
 						 * @param other перемещаемые параметры пира
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the class "Peer"
 						 *
 						 * @param other moved peer parameters
 						 *
@@ -589,10 +589,10 @@ namespace awh {
 					public:
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор класса "Peer"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the class "Peer"
 						 *
 						 * \~
 						 */
@@ -2566,22 +2566,22 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "HttpProxy"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "HttpProxy"
 				 *
 				 * \~
 				 */
 				explicit HttpProxy() noexcept;
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "HttpProxy"
 				 *
 				 * @param dns объект DNS-резолвера
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "HttpProxy"
 				 *
 				 * @param dns DNS resolver object
 				 *
@@ -2590,12 +2590,12 @@ namespace awh {
 				explicit HttpProxy(unit::dns_t * dns) noexcept;
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "HttpProxy"
 				 *
 				 * @param cts идентификатор шаблона контекста безопасности
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "HttpProxy"
 				 *
 				 * @param cts security context template identifier
 				 *
@@ -2604,13 +2604,13 @@ namespace awh {
 				explicit HttpProxy(const tls::coder::id_t cts) noexcept;
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "HttpProxy"
 				 *
 				 * @param cts идентификатор шаблона контекста безопасности
 				 * @param dns объект DNS-резолвера
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "HttpProxy"
 				 *
 				 * @param cts security context template identifier
 				 * @param dns DNS resolver object
@@ -2621,10 +2621,10 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Деструктор
+				 * @brief Деструктор класса "HttpProxy"
 				 *
 				 * \~english
-				 * @brief Destructor
+				 * @brief Destructor of the class "HttpProxy"
 				 *
 				 * \~
 				 */

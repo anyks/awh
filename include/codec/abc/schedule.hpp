@@ -407,14 +407,14 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Schedule"
 					 *
 					 * @details Журнала расписание не берёт намеренно: доносить ему не о чем -
 					 *          «ложь» его вызовов означает «отбой не затребован» либо «срок не наступил»,
 					 *          а это исходы работы, а не отказы. Пара берётся там, где она нужна.
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Schedule"
 					 *
 					 * @details The schedule does not take a journal on purpose: it has nothing to report - the "false"
 					 *          of its calls means "the beating out was not requested" or "the deadline has not come",
@@ -425,10 +425,10 @@ namespace awh {
 					explicit Schedule() noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор класса "Schedule"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the class "Schedule"
 					 *
 					 * \~
 					 */

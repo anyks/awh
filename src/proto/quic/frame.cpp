@@ -94,54 +94,54 @@ namespace {
 };
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Range"
  *
  */
 awh::proto::quic::frame::Range::Range() noexcept : low(0), high(0) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Ack"
  *
  */
 awh::proto::quic::frame::Ack::Ack() noexcept :
  hasEcn(false), delay(0), ect0(0), ect1(0), ce(0) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Reset_Stream"
  *
  */
 awh::proto::quic::frame::Reset_Stream::Reset_Stream() noexcept :
  streamId(0), code(0), finalSize(0) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Stop_Sending"
  *
  */
 awh::proto::quic::frame::Stop_Sending::Stop_Sending() noexcept :
  streamId(0), code(0) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Crypto"
  *
  */
 awh::proto::quic::frame::Crypto::Crypto() noexcept : offset(0), data{""} {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Stream"
  *
  */
 awh::proto::quic::frame::Stream::Stream() noexcept :
  fin(false), streamId(0), offset(0), data{""} {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "New_Connection_Id"
  *
  */
 awh::proto::quic::frame::New_Connection_Id::New_Connection_Id() noexcept :
  seq(0), retirePriorTo(0), resetToken{0} {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Connection_Close"
  *
  */
 awh::proto::quic::frame::Connection_Close::Connection_Close() noexcept :

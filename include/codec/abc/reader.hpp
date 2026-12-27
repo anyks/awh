@@ -457,10 +457,10 @@ namespace awh {
 						duplicate_t duplicates;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Settings"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Settings"
 						 *
 						 * \~
 						 */
@@ -549,10 +549,10 @@ namespace awh {
 						string_view data;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Value"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Value"
 						 *
 						 * \~
 						 */
@@ -779,10 +779,10 @@ namespace awh {
 						vector <uint8_t> key;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Frame"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Frame"
 						 *
 						 * \~
 						 */
@@ -888,10 +888,10 @@ namespace awh {
 						location_t location;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Record"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Record"
 						 *
 						 * \~
 						 */
@@ -932,14 +932,14 @@ namespace awh {
 						uint64_t digest;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Naming"
 						 *
 						 * @param offset смещение записи имени поля
 						 * @param length длина записи имени поля
 						 * @param digest свёртка записи имени поля
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Naming"
 						 *
 						 * @param offset offset of the record of the name of a field
 						 * @param length length of the record of the name of a field
@@ -1862,22 +1862,22 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Reader"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Reader"
 					 *
 					 * \~
 					 */
 					explicit Reader() noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Reader"
 					 *
 					 * @param settings настройки разбора текста
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Reader"
 					 *
 					 * @param settings settings of the parsing of a text
 					 *
@@ -1886,10 +1886,10 @@ namespace awh {
 					explicit Reader(const settings_t & settings) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор класса "Reader"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the class "Reader"
 					 *
 					 * \~
 					 */

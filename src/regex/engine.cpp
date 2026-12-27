@@ -37,15 +37,12 @@
 #include "internal/helpers.inc"
 
 /**
- * @brief Конструктор
- *
  * Используем стандартное пространство имён
- *
  */
 using namespace std;
 
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Engine"
  *
  */
 awh::regex::Engine::Engine() noexcept : _error(error_t::NONE) {}
@@ -1149,7 +1146,7 @@ awh::regex::Expression::Expression() noexcept :
  ready(false), automatic(false),
  reversible(false), backtracking(false) {}
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Engine"
  *
  */
 awh::regex::Engine::~Engine() noexcept = default;

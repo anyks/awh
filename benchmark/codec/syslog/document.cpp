@@ -43,7 +43,7 @@ namespace {
 	 */
 	struct SilentSysLogDocument {
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "SilentSysLogDocument"
 		 *
 		 */
 		SilentSysLogDocument() noexcept {

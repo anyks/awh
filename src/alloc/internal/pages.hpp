@@ -256,10 +256,10 @@ namespace awh {
 					size_t chunks;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "State"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "State"
 					 *
 					 * \~
 					 */
@@ -359,10 +359,10 @@ namespace awh {
 					uint8_t * base;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Span"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Span"
 					 *
 					 * \~
 					 */
@@ -399,10 +399,10 @@ namespace awh {
 					atomic <span_t *> index[PAGES];
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Chunk"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Chunk"
 					 *
 					 * \~
 					 */
@@ -536,10 +536,10 @@ namespace awh {
 					struct Registry * previous;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Registry"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Registry"
 					 *
 					 * \~
 					 */
@@ -1331,10 +1331,10 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Pages"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Pages"
 				 *
 				 * \~
 				 */

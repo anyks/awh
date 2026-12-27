@@ -686,7 +686,7 @@ namespace {
 		bool wholed;      // Признак успешности извлечения целого числа
 		int64_t whole;    // Извлечённое целое число со знаком
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "outcome_t"
 		 *
 		 */
 		outcome_t() noexcept : extracted(false), real(0.), wholed(false), whole(0) {}
@@ -3343,7 +3343,7 @@ TEST(CodecContract, SavingKeepsThePreviousFileOnWriteFailure) {
 			// Прежний обработчик превышения предела
 			void (* handler)(int);
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "guard_t"
 			 *
 			 */
 			guard_t() noexcept : handler(nullptr) {
@@ -3359,7 +3359,7 @@ TEST(CodecContract, SavingKeepsThePreviousFileOnWriteFailure) {
 				::setrlimit(RLIMIT_FSIZE, &lowered);
 			}
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор структуры "guard_t"
 			 *
 			 */
 			~guard_t() noexcept {
@@ -8478,7 +8478,7 @@ TEST(CodecContract, ValueSaveCleansItsTemporaryFileOnRefusal) {
 		// Путь к стерегомому каталогу
 		string path;
 		/**
-		 * @brief Деструктор
+		 * @brief Деструктор структуры "Guard"
 		 *
 		 */
 		~Guard() noexcept {

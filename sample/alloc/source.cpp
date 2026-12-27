@@ -253,7 +253,7 @@ namespace {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "ArenaSource"
 			 *
 			 */
 			ArenaSource() noexcept : _taken(0), _gap(0), _gapEnd(0) {}

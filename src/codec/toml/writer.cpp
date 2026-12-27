@@ -107,7 +107,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Settings"
  *
  */
 awh::codec::toml::Writer::Settings::Settings() noexcept :
@@ -3678,14 +3678,14 @@ template bool awh::codec::toml::Writer::number <unsigned long long> (const strin
 template bool awh::codec::toml::Writer::number <float> (const string_view, const float) noexcept;
 template bool awh::codec::toml::Writer::number <double> (const string_view, const double) noexcept;
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Writer"
  *
  */
 awh::codec::toml::Writer::Writer() noexcept :
  _torn(false), _tabled(false), _trailable(false),
  _length(0), _restore(0), _error(error_t::NONE), _written(newline_t::LF) {}
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Writer"
  *
  * @param settings настройки записи текста настроек
  *
@@ -3696,7 +3696,7 @@ awh::codec::toml::Writer::Writer(const settings_t & settings) noexcept :
  _written(settings.newline), _settings(settings) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Level"
  *
  * @param context   вид окружения записываемого значения
  * @param multiline признак многострочной записи перечня

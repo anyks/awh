@@ -1829,7 +1829,7 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Codegen"
 				 *
 				 * @details Журнала сам кодогенератор не ведёт: отказ порождения
 				 *          есть сужение охвата штатное, о каком сообщать нечего, -
@@ -1838,7 +1838,7 @@ namespace awh {
 				 *          отказы размещения какой лежат вне выражения вовсе.
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Codegen"
 				 *
 				 * @details The codegen itself does not keep the log: failure of
 				 *          generation is a regular narrowing of the scope, about which

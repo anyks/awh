@@ -256,10 +256,10 @@ namespace awh {
 					deflate_stream_t * decompress;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "BufferDeflate"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "BufferDeflate"
 					 *
 					 * \~
 					 */
@@ -281,10 +281,10 @@ namespace awh {
 					atomic_bool decompress;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Takeover"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Takeover"
 					 *
 					 * \~
 					 */
@@ -310,10 +310,10 @@ namespace awh {
 					atomic_int16_t wbits;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Window"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Window"
 					 *
 					 * \~
 					 */
@@ -345,10 +345,10 @@ namespace awh {
 					atomic_int16_t wbits;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Deflate"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Deflate"
 					 *
 					 * \~
 					 */
@@ -828,20 +828,20 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Block"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Block"
 				 *
 				 * \~
 				 */
 				explicit Block() noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор
+				 * @brief Деструктор класса "Block"
 				 *
 				 * \~english
-				 * @brief Destructor
+				 * @brief Destructor of the class "Block"
 				 *
 				 * \~
 				 */

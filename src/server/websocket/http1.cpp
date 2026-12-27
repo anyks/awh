@@ -397,7 +397,7 @@ void awh::server::Websocket::Http1::read(const uint8_t * buffer, const size_t si
 	}
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Http1"
  *
  * @param server фасад сервера WebSocket
  * @param eid    идентификатор события соединения

@@ -374,7 +374,7 @@ typedef class Demo {
 			return this->_echoed;
 		}
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор класса "Demo"
 		 *
 		 */
 		explicit Demo() noexcept :

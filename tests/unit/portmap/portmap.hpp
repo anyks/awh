@@ -93,7 +93,7 @@ class PortmapUnitFixture : public testing::Test {
 			// Перечень заведённых перенаправлений, прочитанный у маршрутизатора
 			std::vector <awh::unit::portmap_t::mapping_t> mappings;
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Outcome"
 			 *
 			 */
 			Outcome() noexcept :

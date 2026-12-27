@@ -253,7 +253,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Settings"
  *
  */
 awh::codec::json::Reader::Settings::Settings() noexcept :
@@ -1632,7 +1632,7 @@ bool awh::codec::json::Reader::settings(const settings_t & settings) noexcept {
 	return true;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Reader"
  *
  */
 awh::codec::json::Reader::Reader() noexcept :
@@ -1647,7 +1647,7 @@ awh::codec::json::Reader::Reader() noexcept :
 	this->marking();
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Reader"
  *
  * @param settings настройки разбора текста
  *
@@ -3615,14 +3615,14 @@ bool awh::codec::json::Reader::parse(const char letter) noexcept {
 	return true;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Value"
  *
  */
 awh::codec::json::Reader::Value::Value() noexcept :
 	kind(kind_t::NONE), modified(false) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Item"
  *
  */
 awh::codec::json::Reader::Item::Item() noexcept :

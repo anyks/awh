@@ -428,12 +428,12 @@ awh::event::id_t awh::unit::Tunnel::issue(const event::family_t family) noexcept
 	return result;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Tunnel"
  *
  */
 awh::unit::Tunnel::Tunnel() noexcept : unit_t() {}
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Tunnel"
  *
  */
 awh::unit::Tunnel::~Tunnel() noexcept {

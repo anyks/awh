@@ -371,10 +371,10 @@ namespace awh {
 						encoding_t encoding;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Settings"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Settings"
 						 *
 						 * \~
 						 */
@@ -447,10 +447,10 @@ namespace awh {
 						naming_t naming;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Segment"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Segment"
 						 *
 						 * \~
 						 */
@@ -504,10 +504,10 @@ namespace awh {
 						location_t location;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Item"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Item"
 						 *
 						 * \~
 						 */
@@ -546,14 +546,14 @@ namespace awh {
 						string name;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Pending"
 						 *
 						 * @param name    объявляемое полное имя
 						 * @param kind    род объявляемого имени
 						 * @param implied признак того, что имя заведено исподволь
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Pending"
 						 *
 						 * @param name    full name being declared
 						 * @param kind    kind of the name being declared
@@ -987,10 +987,10 @@ namespace awh {
 							public:
 								/**
 								 * \~russian
-								 * @brief Конструктор
+								 * @brief Конструктор структуры "Slot"
 								 *
 								 * \~english
-								 * @brief Constructor
+								 * @brief Constructor of the structure "Slot"
 								 *
 								 * \~
 								 */
@@ -1143,20 +1143,20 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор класса "Names"
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the class "Names"
 							 *
 							 * \~
 							 */
 							explicit Names() noexcept;
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор класса "Names"
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the class "Names"
 							 *
 							 * \~
 							 */
@@ -1173,10 +1173,10 @@ namespace awh {
 							Names(Names && names) noexcept;
 							/**
 							 * \~russian
-							 * @brief Деструктор
+							 * @brief Деструктор класса "Names"
 							 *
 							 * \~english
-							 * @brief Destructor
+							 * @brief Destructor of the class "Names"
 							 *
 							 * \~
 							 */
@@ -2101,22 +2101,22 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Reader"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Reader"
 					 *
 					 * \~
 					 */
 					explicit Reader() noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Reader"
 					 *
 					 * @param settings настройки разбора текста настроек
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Reader"
 					 *
 					 * @param settings settings of the parsing of a settings text
 					 *

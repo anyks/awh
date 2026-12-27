@@ -80,7 +80,7 @@ namespace {
 		// Количество проверок попадания в промежуток
 		uint64_t ranges;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Statistic"
 		 *
 		 */
 		Statistic() noexcept :

@@ -127,7 +127,7 @@ namespace awh {
 				bool parse(const uint8_t * data, const size_t size, const function <bool ()> & onFrame, const function <void (const proto::websocket_t::close_t)> & onFail) noexcept;
 			public:
 				/**
-				 * @brief Конструктор
+				 * @brief Конструктор класса "WebsocketSession"
 				 *
 				 */
 				explicit WebsocketSession() noexcept;

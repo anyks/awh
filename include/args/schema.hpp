@@ -243,10 +243,10 @@ namespace awh {
 					string description;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Param"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Param"
 					 *
 					 * \~
 					 */
@@ -489,20 +489,20 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Schema"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Schema"
 				 *
 				 * \~
 				 */
 				explicit Schema() noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор
+				 * @brief Деструктор класса "Schema"
 				 *
 				 * \~english
-				 * @brief Destructor
+				 * @brief Destructor of the class "Schema"
 				 *
 				 * \~
 				 */

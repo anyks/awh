@@ -218,10 +218,10 @@ namespace awh {
 						string_view text;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Value"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Value"
 						 *
 						 * \~
 						 */
@@ -368,10 +368,10 @@ namespace awh {
 						encoding_t encoding;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Settings"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Settings"
 						 *
 						 * \~
 						 */
@@ -466,10 +466,10 @@ namespace awh {
 						location_t location;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Item"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Item"
 						 *
 						 * \~
 						 */
@@ -1396,22 +1396,22 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Reader"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Reader"
 					 *
 					 * \~
 					 */
 					explicit Reader() noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Reader"
 					 *
 					 * @param settings настройки разбора текста
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Reader"
 					 *
 					 * @param settings settings of the parsing of a text
 					 *
@@ -1420,10 +1420,10 @@ namespace awh {
 					explicit Reader(const settings_t & settings) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор класса "Reader"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the class "Reader"
 					 *
 					 * \~
 					 */

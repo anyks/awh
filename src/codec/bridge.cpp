@@ -267,7 +267,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Settings"
  *
  */
 awh::codec::Bridge::Settings::Settings() noexcept : 
@@ -4842,7 +4842,7 @@ void awh::codec::Bridge::settings(const settings_t & settings) noexcept {
 	this->_settings = settings;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Bridge"
  *
  */
 awh::codec::Bridge::Bridge() noexcept :

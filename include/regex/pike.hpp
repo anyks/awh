@@ -156,10 +156,10 @@ namespace awh {
 					uint32_t slots;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Thread"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Thread"
 					 *
 					 * \~
 					 */
@@ -496,20 +496,20 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Pike"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Pike"
 				 *
 				 * \~
 				 */
 				explicit Pike() noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор
+				 * @brief Деструктор класса "Pike"
 				 *
 				 * \~english
-				 * @brief Destructor
+				 * @brief Destructor of the class "Pike"
 				 *
 				 * \~
 				 */

@@ -141,13 +141,13 @@ namespace {
 };
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Argument"
  *
  */
 awh::proto::portmap::soap::Argument::Argument() noexcept :
  name{""}, value{""} {}
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Argument"
  *
  * @param name  название довода
  * @param value значение довода
@@ -157,7 +157,7 @@ awh::proto::portmap::soap::Argument::Argument(const string_view name, const stri
  name{name}, value{value} {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Response"
  *
  */
 awh::proto::portmap::soap::Response::Response() noexcept : fault(false), code(0) {}

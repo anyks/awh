@@ -1027,22 +1027,22 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "HttpProxy"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "HttpProxy"
 				 *
 				 * \~
 				 */
 				explicit HttpProxy() noexcept;
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "HttpProxy"
 				 *
 				 * @param dns объект DNS-резолвера
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "HttpProxy"
 				 *
 				 * @param dns DNS resolver object
 				 *
@@ -1051,12 +1051,12 @@ namespace awh {
 				explicit HttpProxy(unit::dns_t * dns) noexcept;
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "HttpProxy"
 				 *
 				 * @param ctl идентификатор транспортного контекста безопасности TLS к прокси-серверу
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "HttpProxy"
 				 *
 				 * @param ctl TLS transport security context identifier to the proxy server
 				 *
@@ -1065,13 +1065,13 @@ namespace awh {
 				explicit HttpProxy(const tls::coder::id_t ctl) noexcept;
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "HttpProxy"
 				 *
 				 * @param ctl идентификатор транспортного контекста безопасности TLS к прокси-серверу
 				 * @param dns объект DNS-резолвера
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "HttpProxy"
 				 *
 				 * @param ctl TLS transport security context identifier to the proxy server
 				 * @param dns DNS resolver object
@@ -1082,10 +1082,10 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Деструктор
+				 * @brief Деструктор класса "HttpProxy"
 				 *
 				 * \~english
-				 * @brief Destructor
+				 * @brief Destructor of the class "HttpProxy"
 				 *
 				 * \~
 				 */

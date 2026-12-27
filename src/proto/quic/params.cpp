@@ -169,14 +169,14 @@ namespace {
 };
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Preferred_Address"
  *
  */
 awh::proto::quic::params::Preferred_Address::Preferred_Address() noexcept :
  ipv4Port(0), ipv6Port(0), ipv4{0}, ipv6{0}, resetToken{0} {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Params"
  *
  */
 awh::proto::quic::params::Params::Params() noexcept :

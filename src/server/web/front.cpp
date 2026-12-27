@@ -2460,7 +2460,7 @@ const awh::proto::http::provider_t * awh::server::Web::Front::request(const uint
 	return (((current != nullptr) && current->headersDone) ? current->request.get() : nullptr);
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Front"
  *
  * @param server фасад сервера WEB
  * @param eid    идентификатор события соединения
@@ -2469,7 +2469,7 @@ const awh::proto::http::provider_t * awh::server::Web::Front::request(const uint
 awh::server::Web::Front::Front(web_t & server, const event::id_t eid) noexcept :
  _server(server), _eid(eid) {}
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Front"
  *
  */
 awh::server::Web::Front::~Front() noexcept = default;

@@ -29,7 +29,7 @@
 #include "internal/classes.hpp"
 
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Classes"
  *
  */
 awh::alloc::Classes::Classes() noexcept : _count(0), _maximum(DEFAULT) {

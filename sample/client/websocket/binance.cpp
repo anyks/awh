@@ -96,7 +96,7 @@ typedef struct DnsOptions {
 	// Алгоритмы сжатия цепочки сертификатов TLS
 	vector <compressor::method_t> compressors;
 	/**
-	 * @brief Конструктор
+	 * @brief Конструктор структуры "DnsOptions"
 	 *
 	 */
 	explicit DnsOptions() noexcept :
@@ -415,7 +415,7 @@ typedef class Demo {
 			return result;
 		}
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор класса "Demo"
 		 *
 		 */
 		explicit Demo() noexcept : _failed(false), _limit(0), _received(0), _watchdog(0) {}

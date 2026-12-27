@@ -130,7 +130,7 @@ typedef struct Params {
 	// Признак установки маршрута через туннель
 	bool route;
 	/**
-	 * @brief Конструктор
+	 * @brief Конструктор структуры "Params"
 	 *
 	 */
 	explicit Params() noexcept :

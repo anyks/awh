@@ -2115,13 +2115,13 @@ awh::codec::yaml::encoding_t awh::codec::yaml::encoding(const string_view text) 
 }
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Location"
  *
  */
 awh::codec::yaml::Location::Location() noexcept : depth(0) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Stamp"
  *
  */
 awh::codec::yaml::Stamp::Stamp() noexcept :
@@ -2131,7 +2131,7 @@ awh::codec::yaml::Stamp::Stamp() noexcept :
  year(0), nanoseconds(0) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Numeric"
  *
  */
 awh::codec::yaml::Numeric::Numeric() noexcept :

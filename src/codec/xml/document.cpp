@@ -95,7 +95,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Record"
  *
  */
 awh::codec::xml::Document::Record::Record() noexcept :
@@ -1390,14 +1390,14 @@ void awh::codec::xml::Document::clear() noexcept {
 	this->_errorLocation = location_t();
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Document"
  *
  */
 awh::codec::xml::Document::Document() noexcept :
  _stamp(0), _encoding(encoding_t::NONE),
  _error(error_t::NONE), _storage{""} {}
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Document"
  *
  * @param settings настройки разбора документа
  *
@@ -1409,7 +1409,7 @@ awh::codec::xml::Document::Document(const settings_t & settings) noexcept :
 	this->settings(settings);
 }
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Document"
  *
  */
 awh::codec::xml::Document::~Document() noexcept {
@@ -2153,20 +2153,20 @@ bool awh::codec::xml::Node::has(const string_view local, const string_view uri) 
 	return false;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Node"
  *
  */
 awh::codec::xml::Node::Node() noexcept :
  _id(INVALID_NODE), _stamp(0), _document(nullptr) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Property"
  *
  */
 awh::codec::xml::Document::Property::Property() noexcept : defaulted(false) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Entry"
  *
  * @param first номер первого узла разметки с этим именем
  *

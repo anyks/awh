@@ -91,7 +91,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Response"
  *
  */
 awh::proto::portmap::ssdp::Response::Response() noexcept :

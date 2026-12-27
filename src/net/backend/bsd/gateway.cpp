@@ -110,7 +110,7 @@ namespace gw {
 		// Сетевой интерфейс маршрута (канальный уровень)
 		struct sockaddr_dl * ifp;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Addrs"
 		 *
 		 */
 		explicit Addrs() noexcept :
@@ -379,7 +379,7 @@ namespace gw {
 };
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Route"
  *
  */
 awh::eth::gateway::Route::Route() noexcept :

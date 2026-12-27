@@ -965,7 +965,7 @@ namespace {
 			size_t _givenBytes;
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Stingy"
 			 *
 			 * @param allowed число разрешённых выдач
 			 *
@@ -1408,7 +1408,7 @@ namespace {
 			size_t _metas;
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Grudging"
 			 *
 			 */
 			Grudging() noexcept : _system(), _metas(0) {}

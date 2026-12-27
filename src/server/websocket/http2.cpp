@@ -651,7 +651,7 @@ bool awh::server::Websocket::Http2::sendFrame(const uint64_t sid, const proto::w
 	return result;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Http2"
  *
  * @param server фасад сервера WebSocket
  * @param eid    идентификатор события соединения

@@ -136,7 +136,7 @@ namespace {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "SilentRouter"
 			 *
 			 */
 			SilentRouter() noexcept : _socket(-1), _working(false), _requests(0) {
@@ -178,7 +178,7 @@ namespace {
 				}
 			}
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор класса "SilentRouter"
 			 *
 			 */
 			~SilentRouter() noexcept {

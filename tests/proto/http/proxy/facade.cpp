@@ -248,7 +248,7 @@ namespace {
 			Security & operator = (Security &&) = delete;
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Security"
 			 *
 			 */
 			explicit Security() noexcept :
@@ -300,7 +300,7 @@ namespace {
 				}
 			}
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор класса "Security"
 			 *
 			 */
 			~Security() noexcept {
@@ -667,7 +667,7 @@ namespace {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Harness"
 			 *
 			 * @param mode     режим работы клиента через прокси
 			 * @param port     порт прослушивания прокси на локальной петле
@@ -694,7 +694,7 @@ namespace {
 				}
 			}
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор класса "Harness"
 			 *
 			 * @details Снимает транспортный уровень, заведённый прогоном. Порядок обязателен и
 			 *          именно таков: сперва снимается участник, и лишь затем разрушаются

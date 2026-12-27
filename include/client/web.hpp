@@ -201,10 +201,10 @@ namespace awh {
 							event::protocol_t protocol;
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор структуры "Transport"
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the structure "Transport"
 							 *
 							 * \~
 							 */
@@ -258,10 +258,10 @@ namespace awh {
 					public:
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор класса "Proxy"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the class "Proxy"
 						 *
 						 * \~
 						 */
@@ -1272,10 +1272,10 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Web"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Web"
 				 *
 				 * \~
 				 */
@@ -1312,10 +1312,10 @@ namespace awh {
 				explicit Web(const tls::coder::id_t ctl, unit::dns_t * dns) noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор
+				 * @brief Деструктор класса "Web"
 				 *
 				 * \~english
-				 * @brief Destructor
+				 * @brief Destructor of the class "Web"
 				 *
 				 * \~
 				 */

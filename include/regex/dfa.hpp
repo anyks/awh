@@ -323,10 +323,10 @@ namespace awh {
 					vector <address_t> list;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "State"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "State"
 					 *
 					 * \~
 					 */
@@ -769,20 +769,20 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Dfa"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Dfa"
 				 *
 				 * \~
 				 */
 				explicit Dfa() noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор
+				 * @brief Деструктор класса "Dfa"
 				 *
 				 * \~english
-				 * @brief Destructor
+				 * @brief Destructor of the class "Dfa"
 				 *
 				 * \~
 				 */

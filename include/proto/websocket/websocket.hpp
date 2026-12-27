@@ -252,10 +252,10 @@ namespace awh {
 					vector <uint8_t> payload;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Frame"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Frame"
 					 *
 					 * \~
 					 */
@@ -281,10 +281,10 @@ namespace awh {
 					uint16_t windowBits;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Direction"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Direction"
 					 *
 					 * \~
 					 */
@@ -332,10 +332,10 @@ namespace awh {
 					vector <uint8_t> pending;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Context"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Context"
 					 *
 					 * \~
 					 */
@@ -357,10 +357,10 @@ namespace awh {
 					uint16_t maxWindowBits;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Status"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Status"
 					 *
 					 * \~
 					 */
@@ -406,10 +406,10 @@ namespace awh {
 					vector <string> subprotocols;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Handshake"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Handshake"
 					 *
 					 * \~
 					 */
@@ -747,20 +747,20 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Websocket"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Websocket"
 				 *
 				 * \~
 				 */
 				explicit Websocket() noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор
+				 * @brief Деструктор класса "Websocket"
 				 *
 				 * \~english
-				 * @brief Destructor
+				 * @brief Destructor of the class "Websocket"
 				 *
 				 * \~
 				 */

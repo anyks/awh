@@ -650,10 +650,10 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Buffer"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Buffer"
 					 *
 					 * \~
 					 */
@@ -2561,10 +2561,10 @@ namespace awh {
 		public:
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Network_Address"
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the class "Network_Address"
 			 *
 			 * \~
 			 */
@@ -2572,10 +2572,10 @@ namespace awh {
 		public:
 			/**
 			 * \~russian
-			 * @brief Деструктор
+			 * @brief Деструктор класса "Network_Address"
 			 *
 			 * \~english
-			 * @brief Destructor
+			 * @brief Destructor of the class "Network_Address"
 			 *
 			 * \~
 			 */

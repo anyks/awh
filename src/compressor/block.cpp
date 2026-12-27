@@ -150,7 +150,7 @@ namespace driver {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Scope_Exit"
 			 *
 			 * @param fn функция освобождения ресурса
 			 *
@@ -167,7 +167,7 @@ namespace driver {
 			 */
 			Scope_Exit & operator = (const Scope_Exit &) = delete;
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор класса "Scope_Exit"
 			 *
 			 */
 			~Scope_Exit() noexcept {
@@ -315,12 +315,12 @@ namespace driver {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Zstd"
 			 *
 			 */
 			Zstd() noexcept : _decompress(nullptr), _oneshot(nullptr) {}
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор класса "Zstd"
 			 *
 			 */
 			~Zstd() noexcept {
@@ -3534,27 +3534,27 @@ namespace driver {
 };
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "BufferDeflate"
  *
  */
 awh::compressor::Block::BufferDeflate::BufferDeflate() noexcept :
  compress(nullptr), decompress(nullptr) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Takeover"
  *
  */
 awh::compressor::Block::Takeover::Takeover() noexcept :
  compress(false), decompress(false) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Window"
  *
  */
 awh::compressor::Block::Window::Window() noexcept : wbits(0) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Deflate"
  *
  */
 awh::compressor::Block::Deflate::Deflate() noexcept : wbits(0) {}
@@ -5029,7 +5029,7 @@ template void awh::compressor::Block::decompress(const void *, const size_t, con
  */
 template void awh::compressor::Block::decompress(const void *, const size_t, const method_t, vector <uint8_t> &, const size_t) const noexcept;
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Block"
  *
  */
 awh::compressor::Block::Block() noexcept :
@@ -5055,7 +5055,7 @@ awh::compressor::Block::Block() noexcept :
 	this->_zlib.wbits = static_cast <int16_t> (MAX_WBITS);
 }
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Block"
  *
  */
 awh::compressor::Block::~Block() noexcept {

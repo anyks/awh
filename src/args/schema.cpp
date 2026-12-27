@@ -193,7 +193,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Param"
  *
  */
 awh::args::Schema::Param::Param() noexcept :
@@ -653,16 +653,16 @@ void awh::args::Schema::application(const string_view application, const string_
 }
 /**
  * \~russian
- * @brief Конструктор
+ * @brief Конструктор класса "Schema"
  *
  * \~english
- * @brief Constructor
+ * @brief Constructor of the class "Schema"
  *
  * \~
  */
 awh::args::Schema::Schema() noexcept : _application{""}, _description{""} {}
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Schema"
  *
  */
 awh::args::Schema::~Schema() noexcept = default;

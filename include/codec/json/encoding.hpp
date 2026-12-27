@@ -294,10 +294,10 @@ namespace awh {
 						const char * head;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Chunk"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Chunk"
 						 *
 						 * \~
 						 */
@@ -628,10 +628,10 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Decoder"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Decoder"
 					 *
 					 * \~
 					 */

@@ -142,10 +142,10 @@ namespace awh {
 					uint64_t window;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "ClusterRestart"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "ClusterRestart"
 					 *
 					 * \~
 					 */
@@ -177,10 +177,10 @@ namespace awh {
 					string name;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "ClusterParams"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "ClusterParams"
 					 *
 					 * \~
 					 */
@@ -2293,20 +2293,20 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Server"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Server"
 				 *
 				 * \~
 				 */
 				explicit Server() noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор
+				 * @brief Деструктор класса "Server"
 				 *
 				 * \~english
-				 * @brief Destructor
+				 * @brief Destructor of the class "Server"
 				 *
 				 * \~
 				 */

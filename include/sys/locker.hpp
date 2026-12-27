@@ -311,13 +311,13 @@ namespace awh {
 		public:
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Enabled_Property"
 			 *
 			 * @param value    начальное значение свойства
 			 * @param callback функция обратного вызова для дополнительных действий при изменении значения 
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the class "Enabled_Property"
 			 *
 			 * @param value    initial value of the property
 			 * @param callback callback function for additional actions on a change of the value
@@ -493,10 +493,10 @@ namespace awh {
 		public:
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор класса "LockState"
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the class "LockState"
 			 *
 			 * \~
 			 */
@@ -875,13 +875,13 @@ namespace awh {
 		public:
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Locker"
 			 *
 			 * @param state объект состояния блокировок
 			 * @param mode  режим блокировки (по умолчанию Exclusive для обратной совместимости)
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the class "Locker"
 			 *
 			 * @param state object of the state of the locks
 			 * @param mode  locking mode (Exclusive by default for backward compatibility)
@@ -904,10 +904,10 @@ namespace awh {
 		public:
 			/**
 			 * \~russian
-			 * @brief Деструктор
+			 * @brief Деструктор класса "Locker"
 			 *
 			 * \~english
-			 * @brief Destructor
+			 * @brief Destructor of the class "Locker"
 			 *
 			 * \~
 			 */

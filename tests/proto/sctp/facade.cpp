@@ -96,7 +96,7 @@ namespace {
 		// Метаданные принятого сообщения
 		net::sctp::rinfo_t info;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Message"
 		 *
 		 */
 		explicit Message() noexcept = default;
@@ -148,7 +148,7 @@ namespace {
 				// Вид сокета транспорта: STREAM либо SEQPACKET
 				event::type_t type;
 				/**
-				 * @brief Конструктор
+				 * @brief Конструктор структуры "Config"
 				 *
 				 */
 				explicit Config() noexcept :
@@ -204,7 +204,7 @@ namespace {
 				 */
 				size_t buffer;
 				/**
-				 * @brief Конструктор
+				 * @brief Конструктор структуры "Result"
 				 *
 				 */
 				explicit Result() noexcept :
@@ -704,7 +704,7 @@ namespace {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Harness"
 			 *
 			 * @param config настройки прогона
 			 * @param port   порт прослушивания сервера на локальной петле

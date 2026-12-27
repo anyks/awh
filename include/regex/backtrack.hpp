@@ -1104,10 +1104,10 @@ namespace awh {
 					uint32_t slot;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Change"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Change"
 					 *
 					 * \~
 					 */
@@ -1137,10 +1137,10 @@ namespace awh {
 					uint8_t bytes[0x100];
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Table"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Table"
 					 *
 					 * \~
 					 */
@@ -1178,10 +1178,10 @@ namespace awh {
 					const uint8_t * bytes;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Lookup"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Lookup"
 					 *
 					 * \~
 					 */
@@ -1221,10 +1221,10 @@ namespace awh {
 					uint32_t cell;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Remark"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Remark"
 					 *
 					 * \~
 					 */
@@ -1272,10 +1272,10 @@ namespace awh {
 					uint32_t number;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Frame"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Frame"
 					 *
 					 * \~
 					 */
@@ -1391,10 +1391,10 @@ namespace awh {
 					uint32_t cell;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Point"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Point"
 					 *
 					 * \~
 					 */
@@ -2600,20 +2600,20 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Backtrack"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Backtrack"
 				 *
 				 * \~
 				 */
 				explicit Backtrack() noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор
+				 * @brief Деструктор класса "Backtrack"
 				 *
 				 * \~english
-				 * @brief Destructor
+				 * @brief Destructor of the class "Backtrack"
 				 *
 				 * \~
 				 */

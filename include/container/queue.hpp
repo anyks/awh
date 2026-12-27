@@ -126,10 +126,10 @@ namespace awh {
 				size_t offset; // Смещение для чтения данных
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор структуры "Range"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the structure "Range"
 				 *
 				 * \~
 				 */
@@ -157,10 +157,10 @@ namespace awh {
 				size_t records;
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор структуры "Max"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the structure "Max"
 				 *
 				 * \~
 				 */
@@ -377,12 +377,12 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Iterator"
 					 *
 					 * @param ptr позиция в контейнере
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Iterator"
 					 *
 					 * @param ptr position in the container
 					 *
@@ -589,12 +589,12 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Const_Iterator"
 					 *
 					 * @param ptr позиция в контейнере
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Const_Iterator"
 					 *
 					 * @param ptr position in the container
 					 *
@@ -1205,10 +1205,10 @@ namespace awh {
 			Queue(const Queue & queue) noexcept;
 			/**
 			 * \~russian
-			 * @brief Деструктор
+			 * @brief Деструктор класса "Queue"
 			 *
 			 * \~english
-			 * @brief Destructor
+			 * @brief Destructor of the class "Queue"
 			 *
 			 * \~
 			 */
@@ -1278,12 +1278,12 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "view"
 				 *
 				 * @param queue обёртываемая очередь
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "view"
 				 *
 				 * @param queue queue being wrapped
 				 *
@@ -1388,12 +1388,12 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "const_view"
 				 *
 				 * @param queue обёртываемая очередь
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "const_view"
 				 *
 				 * @param queue queue being wrapped
 				 *

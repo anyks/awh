@@ -1045,10 +1045,10 @@ namespace awh {
 		public:
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Screen"
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the class "Screen"
 			 *
 			 * \~
 			 */
@@ -1064,12 +1064,12 @@ namespace awh {
 			}
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Screen"
 			 *
 			 * @param health статус здоровья
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the class "Screen"
 			 *
 			 * @param health health status
 			 *
@@ -1089,10 +1089,10 @@ namespace awh {
 			}
 			/**
 			 * \~russian
-			 * @brief Деструктор
+			 * @brief Деструктор класса "Screen"
 			 *
 			 * \~english
-			 * @brief Destructor
+			 * @brief Destructor of the class "Screen"
 			 *
 			 * \~
 			 */

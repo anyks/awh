@@ -711,12 +711,12 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор класса "DynamicTable"
 							 *
 							 * @param capacity начальная ёмкость таблицы
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the class "DynamicTable"
 							 *
 							 * @param capacity initial capacity of the table
 							 *
@@ -725,10 +725,10 @@ namespace awh {
 							explicit DynamicTable(const uint64_t capacity = 0) noexcept;
 							/**
 							 * \~russian
-							 * @brief Деструктор
+							 * @brief Деструктор класса "DynamicTable"
 							 *
 							 * \~english
-							 * @brief Destructor
+							 * @brief Destructor of the class "DynamicTable"
 							 *
 							 * \~
 							 */
@@ -836,10 +836,10 @@ namespace awh {
 								string_view value;
 								/**
 								 * \~russian
-								 * @brief Конструктор
+								 * @brief Конструктор структуры "Slice"
 								 *
 								 * \~english
-								 * @brief Constructor
+								 * @brief Constructor of the structure "Slice"
 								 *
 								 * \~
 								 */
@@ -1308,13 +1308,13 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор класса "Decoder"
 							 *
 							 * @param maxCapacity верхняя граница ёмкости динамической таблицы
 							 * @param maxBlocked  число потоков, которым разрешено ожидать пополнения таблицы
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the class "Decoder"
 							 *
 							 * @param maxCapacity upper boundary of the capacity of the dynamic table
 							 * @param maxBlocked  number of the streams which are allowed to wait for a replenishment of the table
@@ -1324,10 +1324,10 @@ namespace awh {
 							explicit Decoder(const uint64_t maxCapacity = proto::QPACK_TABLE_CAPACITY, const uint64_t maxBlocked = proto::QPACK_BLOCKED_STREAMS) noexcept;
 							/**
 							 * \~russian
-							 * @brief Деструктор
+							 * @brief Деструктор класса "Decoder"
 							 *
 							 * \~english
-							 * @brief Destructor
+							 * @brief Destructor of the class "Decoder"
 							 *
 							 * \~
 							 */
@@ -2012,13 +2012,13 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор класса "Encoder"
 							 *
 							 * @param maxCapacity верхняя граница ёмкости динамической таблицы
 							 * @param maxBlocked  число потоков, которым разрешено ожидать пополнения таблицы
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the class "Encoder"
 							 *
 							 * @param maxCapacity upper boundary of the capacity of the dynamic table
 							 * @param maxBlocked  number of the streams which are allowed to wait for a replenishment of the table
@@ -2028,10 +2028,10 @@ namespace awh {
 							explicit Encoder(const uint64_t maxCapacity = 0, const uint64_t maxBlocked = 0) noexcept;
 							/**
 							 * \~russian
-							 * @brief Деструктор
+							 * @brief Деструктор класса "Encoder"
 							 *
 							 * \~english
-							 * @brief Destructor
+							 * @brief Destructor of the class "Encoder"
 							 *
 							 * \~
 							 */

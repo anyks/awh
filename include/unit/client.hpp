@@ -1544,20 +1544,20 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Client"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Client"
 				 *
 				 * \~
 				 */
 				explicit Client() noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор
+				 * @brief Деструктор класса "Client"
 				 *
 				 * \~english
-				 * @brief Destructor
+				 * @brief Destructor of the class "Client"
 				 *
 				 * \~
 				 */

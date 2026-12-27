@@ -2045,26 +2045,26 @@ bool awh::client::HttpProxy::endpoint(string_view addr, const uint16_t port) noe
 	return false;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "HttpProxy"
  *
  */
 awh::client::HttpProxy::HttpProxy() noexcept : HttpProxy(0, nullptr) {}
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "HttpProxy"
  *
  * @param dns объект DNS-резолвера
  *
  */
 awh::client::HttpProxy::HttpProxy(unit::dns_t * dns) noexcept : HttpProxy(0, dns) {}
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "HttpProxy"
  *
  * @param ctl идентификатор контекста безопасности TLS к прокси-серверу
  *
  */
 awh::client::HttpProxy::HttpProxy(const tls::coder::id_t ctl) noexcept : HttpProxy(ctl, nullptr) {}
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "HttpProxy"
  *
  * @param ctl идентификатор контекста безопасности TLS к прокси-серверу
  * @param dns объект DNS-резолвера
@@ -2101,7 +2101,7 @@ awh::client::HttpProxy::HttpProxy(const tls::coder::id_t ctl, unit::dns_t * dns)
 	}));
 }
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "HttpProxy"
  *
  */
 awh::client::HttpProxy::~HttpProxy() noexcept = default;

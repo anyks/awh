@@ -2529,7 +2529,7 @@ awh::regex::storage_error_t awh::regex::Storage::error() const noexcept {
 }
 
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Storage"
  *
  */
 awh::regex::Storage::Storage() noexcept :
@@ -2537,7 +2537,7 @@ awh::regex::Storage::Storage() noexcept :
  _method(compressor::method_t::NONE),
  _error(storage_error_t::NONE) {}
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Storage"
  *
  */
 awh::regex::Storage::~Storage() noexcept = default;

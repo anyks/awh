@@ -181,20 +181,20 @@ namespace awh {
 					public:
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор класса "Servers"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the class "Servers"
 						 *
 						 * \~
 						 */
 						explicit Servers() noexcept;
 						/**
 						 * \~russian
-						 * @brief Деструктор
+						 * @brief Деструктор класса "Servers"
 						 *
 						 * \~english
-						 * @brief Destructor
+						 * @brief Destructor of the class "Servers"
 						 *
 						 * \~
 						 */
@@ -228,20 +228,20 @@ namespace awh {
 					unique_ptr <net::addr_t> source;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Client"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Client"
 					 *
 					 * \~
 					 */
 					explicit Client() noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор структуры "Client"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the structure "Client"
 					 *
 					 * \~
 					 */
@@ -285,20 +285,20 @@ namespace awh {
 					version_t version;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Transfer"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Transfer"
 					 *
 					 * \~
 					 */
 					explicit Transfer() noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор структуры "Transfer"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the structure "Transfer"
 					 *
 					 * \~
 					 */
@@ -825,20 +825,20 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "NTP"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "NTP"
 				 *
 				 * \~
 				 */
 				explicit NTP() noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор
+				 * @brief Деструктор класса "NTP"
 				 *
 				 * \~english
-				 * @brief Destructor
+				 * @brief Destructor of the class "NTP"
 				 *
 				 * \~
 				 */

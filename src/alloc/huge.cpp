@@ -40,13 +40,13 @@
 awh::alloc::Huge::record_t * const awh::alloc::Huge::_tomb = reinterpret_cast <awh::alloc::Huge::record_t *> (static_cast <uintptr_t> (1));
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "State"
  *
  */
 awh::alloc::Huge::State::State() noexcept : live(0), taken(0), given(0) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Record"
  *
  */
 awh::alloc::Huge::Record::Record() noexcept :
@@ -55,7 +55,7 @@ awh::alloc::Huge::Record::Record() noexcept :
  base(nullptr), block(nullptr), spare(nullptr) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Huge"
  *
  */
 awh::alloc::Huge::Huge() noexcept :

@@ -425,10 +425,10 @@ namespace awh {
 						static Limits strict() noexcept;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Limits"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Limits"
 						 *
 						 * \~
 						 */
@@ -542,10 +542,10 @@ namespace awh {
 								bool expectContinue;
 								/**
 								 * \~russian
-								 * @brief Конструктор
+								 * @brief Конструктор структуры "Flags"
 								 *
 								 * \~english
-								 * @brief Constructor
+								 * @brief Constructor of the structure "Flags"
 								 *
 								 * \~
 								 */
@@ -670,10 +670,10 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор класса "Message"
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the class "Message"
 							 *
 							 * \~
 							 */
@@ -971,10 +971,10 @@ namespace awh {
 						string chunkExt;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Header"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Header"
 						 *
 						 * \~
 						 */
@@ -1002,10 +1002,10 @@ namespace awh {
 						uint64_t bytesRemaining;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Statistics_Body"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Statistics_Body"
 						 *
 						 * \~
 						 */
@@ -1031,10 +1031,10 @@ namespace awh {
 						size_t chunkLineBytes;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Statistics_Headers"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Statistics_Headers"
 						 *
 						 * \~
 						 */
@@ -1074,10 +1074,10 @@ namespace awh {
 						bool transferEncodingChunkedFinal;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Flags"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Flags"
 						 *
 						 * \~
 						 */
@@ -1174,10 +1174,10 @@ namespace awh {
 						data_source_callback_t source;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Sender"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Sender"
 						 *
 						 * \~
 						 */
@@ -1275,10 +1275,10 @@ namespace awh {
 						writable_callback_t writable;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Callbacks"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Callbacks"
 						 *
 						 * \~
 						 */
@@ -3013,7 +3013,7 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Parser_HTTP"
 					 *
 					 * @note Объект логирования обязателен: разбор записывает в него причину
 					 *       каждого отказа, и пустой указатель здесь означает разыменование
@@ -3027,7 +3027,7 @@ namespace awh {
 					 * @param direct направление трафика (запрос/ответ)
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Parser_HTTP"
 					 *
 					 * @note The object of the logging is obligatory: the parsing writes into it the reason
 					 *       of every refusal, and an empty pointer here means a dereferencing
@@ -3046,10 +3046,10 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор класса "Parser_HTTP"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the class "Parser_HTTP"
 					 *
 					 * \~
 					 */

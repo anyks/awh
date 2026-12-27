@@ -3674,7 +3674,7 @@ awh::codec::xml::value_t & awh::codec::xml::Value::operator = (value_t && value)
 	return (* this);
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Value"
  *
  */
 awh::codec::xml::Value::Value() noexcept :
@@ -3760,7 +3760,7 @@ awh::codec::xml::Value::Value(value_t && value) noexcept :
 }
 
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Builder"
  *
  */
 awh::codec::xml::Builder::Builder() noexcept {}
@@ -5234,21 +5234,21 @@ template typename std::enable_if <std::is_same <char, char>::value, const awh::c
 awh::codec::xml::Value::operator [] <char> (const char) const noexcept;
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Property"
  *
  */
 awh::codec::xml::Value::Property::Property() noexcept :
  uri{""}, value{""}, local{""}, prefix{""} {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Namespace"
  *
  */
 awh::codec::xml::Value::Namespace::Namespace() noexcept :
  uri{""}, prefix{""} {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Entry"
  *
  * @param first номер первого вложенного узла с этим именем
  *

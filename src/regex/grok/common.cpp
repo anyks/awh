@@ -26,29 +26,26 @@
 #include "../../../include/regex/grok/common.hpp"
 
 /**
- * @brief Конструктор
- *
  * Подписываемся на стандартное пространство имён
- *
  */
 using namespace std;
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Field"
  *
  */
 awh::grok::Field::Field() noexcept :
  number(0), kind(kind_t::TEXT) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Value"
  *
  */
 awh::grok::Value::Value() noexcept :
  kind(kind_t::TEXT) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Expression"
  *
  */
 awh::grok::Expression::Expression() noexcept :

@@ -247,10 +247,10 @@ namespace awh {
 					uint32_t offset;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Deferred"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Deferred"
 					 *
 					 * \~
 					 */
@@ -1865,20 +1865,20 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Parser"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Parser"
 				 *
 				 * \~
 				 */
 				explicit Parser() noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор
+				 * @brief Деструктор класса "Parser"
 				 *
 				 * \~english
-				 * @brief Destructor
+				 * @brief Destructor of the class "Parser"
 				 *
 				 * \~
 				 */

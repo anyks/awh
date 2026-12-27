@@ -331,7 +331,7 @@ namespace {
 		// Слоги арифметико-логических каналов и признаки их наличия
 		uint32_t als[6];
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Bundle"
 		 *
 		 */
 		explicit Bundle() noexcept :

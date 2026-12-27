@@ -333,10 +333,10 @@ namespace awh {
 				compressor::method_t method;
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор структуры "Chunk"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the structure "Chunk"
 				 *
 				 * \~
 				 */
@@ -596,10 +596,10 @@ namespace awh {
 						compressor::method_t numeric;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Settings"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Settings"
 						 *
 						 * \~
 						 */
@@ -800,20 +800,20 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Packer"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Packer"
 					 *
 					 * \~
 					 */
 					explicit Packer() noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор класса "Packer"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the class "Packer"
 					 *
 					 * \~
 					 */

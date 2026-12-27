@@ -93,10 +93,10 @@ namespace awh {
 			const void * begin;
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор структуры "Symbol"
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the structure "Symbol"
 			 *
 			 * \~
 			 */

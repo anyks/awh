@@ -293,7 +293,7 @@ namespace rival {
 		// Затраченное время в секундах
 		double seconds;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Outcome"
 		 *
 		 */
 		explicit Outcome() noexcept : operations(0), bytes(0), seconds(0.0) {}
@@ -322,7 +322,7 @@ namespace rival {
 		// Момент окончания замера
 		std::chrono::steady_clock::time_point finish;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Echo"
 		 *
 		 * @param connections количество одновременных подключений
 		 * @param count       требуемое количество обменов замера
@@ -554,7 +554,7 @@ namespace rival {
 	 */
 	static const struct Winsock {
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Winsock"
 		 *
 		 */
 		Winsock() noexcept {
@@ -564,7 +564,7 @@ namespace rival {
 			::WSAStartup(MAKEWORD(2, 2), &data);
 		}
 		/**
-		 * @brief Деструктор
+		 * @brief Деструктор структуры "Winsock"
 		 *
 		 */
 		~Winsock() noexcept {

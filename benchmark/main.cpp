@@ -530,14 +530,14 @@ std::string awh::benchmark::syscall::summary(const size_t operations) noexcept {
 	return std::string(buffer);
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Result"
  *
  */
 awh::benchmark::Result::Result() noexcept :
  skipped(false), invalid(false), value(0.0), reason{""}, details{""} {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Scenario"
  *
  */
 awh::benchmark::Scenario::Scenario() noexcept :

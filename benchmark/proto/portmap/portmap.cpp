@@ -177,7 +177,7 @@ namespace {
 		// Суммарный объём выделенной памяти в октетах
 		size_t bytes;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Outcome"
 		 *
 		 */
 		explicit Outcome() noexcept : operations(0), seconds(0.0), allocations(0), bytes(0) {}

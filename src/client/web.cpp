@@ -45,14 +45,14 @@ using namespace std;
 using namespace placeholders;
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Transport"
  *
  */
 awh::client::Web::Proxy::Transport::Transport() noexcept :
  socket(event::type_t::STREAM), protocol(event::protocol_t::TCP) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Proxy"
  *
  */
 awh::client::Web::Proxy::Proxy() noexcept :
@@ -1862,7 +1862,7 @@ void awh::client::Web::close(const uint64_t code, string_view reason) noexcept {
 	}
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Web"
  *
  */
 awh::client::Web::Web() noexcept :
@@ -1953,7 +1953,7 @@ awh::client::Web::Web(const tls::coder::id_t ctl, unit::dns_t * dns) noexcept :
 	#endif
 }
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Web"
  *
  */
 awh::client::Web::~Web() noexcept = default;

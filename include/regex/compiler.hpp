@@ -740,10 +740,10 @@ namespace awh {
 					node_id_t first;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Piece"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Piece"
 					 *
 					 * \~
 					 */
@@ -2451,20 +2451,20 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Compiler"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Compiler"
 				 *
 				 * \~
 				 */
 				explicit Compiler() noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор
+				 * @brief Деструктор класса "Compiler"
 				 *
 				 * \~english
-				 * @brief Destructor
+				 * @brief Destructor of the class "Compiler"
 				 *
 				 * \~
 				 */

@@ -1624,13 +1624,13 @@ bool awh::codec::syslog::Writer::write(const abc::value_t & value, string & resu
 	return true;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Writer"
  *
  */
 awh::codec::syslog::Writer::Writer() noexcept :
  _error(error_t::NONE), _standard(standard_t::AUTO) {}
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Writer"
  *
  * @param settings настройки записи текста
  *
@@ -1641,7 +1641,7 @@ awh::codec::syslog::Writer::Writer(const settings_t & settings) noexcept : Write
 }
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Settings"
  *
  */
 awh::codec::syslog::Writer::Settings::Settings() noexcept :

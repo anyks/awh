@@ -234,10 +234,10 @@ namespace awh {
 						separator_t separator;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Settings"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Settings"
 						 *
 						 * \~
 						 */
@@ -302,10 +302,10 @@ namespace awh {
 						vector <string> names;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Opened"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Opened"
 						 *
 						 * \~
 						 */
@@ -327,10 +327,10 @@ namespace awh {
 						string prefix;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Scope"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Scope"
 						 *
 						 * \~
 						 */
@@ -1193,22 +1193,22 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Writer"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Writer"
 					 *
 					 * \~
 					 */
 					explicit Writer() noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Writer"
 					 *
 					 * @param settings настройки записи текста разметки
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Writer"
 					 *
 					 * @param settings settings of the writing of a markup text
 					 *
@@ -1217,10 +1217,10 @@ namespace awh {
 					explicit Writer(const settings_t & settings) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор класса "Writer"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the class "Writer"
 					 *
 					 * \~
 					 */

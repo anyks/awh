@@ -1464,7 +1464,7 @@ uint32_t awh::codec::cef::Reader::severity() const noexcept {
 	return this->_severity;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Reader"
  *
  */
 awh::codec::cef::Reader::Reader() noexcept :
@@ -1472,7 +1472,7 @@ awh::codec::cef::Reader::Reader() noexcept :
  _severity(0), _state(state_t::HUNGRY), _event(event_t::NONE),
  _error(error_t::NONE), _stage(stage_t::RECORD), _field(field_t::VERSION) {}
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Reader"
  *
  * @param settings настройки разбора текста
  *
@@ -1483,7 +1483,7 @@ awh::codec::cef::Reader::Reader(const settings_t & settings) noexcept : Reader()
 }
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Settings"
  *
  */
 awh::codec::cef::Reader::Settings::Settings() noexcept :

@@ -143,10 +143,10 @@ namespace awh {
 					string_view payload;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор структуры "Header"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the structure "Header"
 					 *
 					 * \~
 					 */

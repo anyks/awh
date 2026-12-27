@@ -463,20 +463,20 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Filesystem"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Filesystem"
 				 *
 				 * \~
 				 */
 				explicit Filesystem() noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор
+				 * @brief Деструктор класса "Filesystem"
 				 *
 				 * \~english
-				 * @brief Destructor
+				 * @brief Destructor of the class "Filesystem"
 				 *
 				 * \~
 				 */

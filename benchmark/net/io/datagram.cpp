@@ -139,7 +139,7 @@ namespace {
 		// Идентификатор события отправителя
 		awh::event::id_t id;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Sender"
 		 *
 		 */
 		explicit Sender() noexcept : id(0) {}
@@ -169,7 +169,7 @@ namespace {
 		// Момент окончания замера
 		std::chrono::steady_clock::time_point finish;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "State"
 		 *
 		 */
 		explicit State() noexcept :

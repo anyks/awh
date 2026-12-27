@@ -2979,7 +2979,7 @@ awh::codec::json::Document::Value::operator [] <char> (const char) const noexcep
 template typename std::enable_if <std::is_same <char, char>::value, awh::codec::json::Document::value_t>::type
 awh::codec::json::Document::operator [] <char> (const char) const noexcept;
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Document"
  *
  */
 awh::codec::json::Document::Document() noexcept :
@@ -3009,7 +3009,7 @@ awh::codec::json::Document::Document() noexcept :
 	this->_nesting.reserve(NESTING);
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Document"
  *
  * @param settings настройки разбора документа
  *
@@ -3044,20 +3044,20 @@ awh::codec::json::Document::Document(const settings_t & settings) noexcept :
 }
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Settings"
  *
  */
 awh::codec::json::Document::Settings::Settings() noexcept :
  numbers(number_t::NATIVE), duplicates(duplicate_t::ERROR) {}
 
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Value"
  *
  */
 awh::codec::json::Document::Value::Value() noexcept :
  _index(NO_INDEX), _stamp(0), _bound(0), _doc(nullptr) {}
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Value"
  *
  * @param doc   документ, которому принадлежит узел
  * @param index номер узла в перечне узлов документа

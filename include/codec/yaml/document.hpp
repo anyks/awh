@@ -248,10 +248,10 @@ namespace awh {
 						reader_t::settings_t reader;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Settings"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Settings"
 						 *
 						 * \~
 						 */
@@ -346,10 +346,10 @@ namespace awh {
 						uint32_t keyAnchored;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Properties"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Properties"
 						 *
 						 * \~
 						 */
@@ -618,10 +618,10 @@ namespace awh {
 						}
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Node"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Node"
 						 *
 						 * \~
 						 */
@@ -1325,24 +1325,24 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор класса "Value"
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the class "Value"
 							 *
 							 * \~
 							 */
 							explicit Value() noexcept;
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор класса "Value"
 							 *
 							 * @param doc   документ, которому принадлежит узел
 							 * @param index номер узла в перечне узлов документа
 							 * @param bound номер узла за последним узлом вместилища
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the class "Value"
 							 *
 							 * @param doc   document to which the node belongs
 							 * @param index index of the node in the list of the nodes of the document
@@ -3181,22 +3181,22 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Document"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Document"
 					 *
 					 * \~
 					 */
 					explicit Document() noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Document"
 					 *
 					 * @param settings настройки разбора документа
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Document"
 					 *
 					 * @param settings settings of the parsing of a document
 					 *
@@ -3205,10 +3205,10 @@ namespace awh {
 					explicit Document(const settings_t & settings) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор класса "Document"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the class "Document"
 					 *
 					 * \~
 					 */

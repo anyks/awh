@@ -49,7 +49,7 @@ namespace {
 	 */
 	struct SilentCefWriter {
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "SilentCefWriter"
 		 *
 		 */
 		SilentCefWriter() noexcept {

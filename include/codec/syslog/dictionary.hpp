@@ -105,14 +105,14 @@ namespace awh {
 				string_view title;
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор структуры "Entry"
 				 *
 				 * @param code  числовой код
 				 * @param name  краткое имя
 				 * @param title заголовок
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the structure "Entry"
 				 *
 				 * @param code  numeric code
 				 * @param name  short name

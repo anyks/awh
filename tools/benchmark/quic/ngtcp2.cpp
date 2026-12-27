@@ -144,7 +144,7 @@ typedef struct Endpoint {
 	// Путь соединения (локальный и удалённый адреса)
 	ngtcp2_path_storage path;
 	/**
-	 * @brief Конструктор
+	 * @brief Конструктор структуры "Endpoint"
 	 *
 	 */
 	explicit Endpoint() noexcept : conn(nullptr), ctx(nullptr), ssl(nullptr) {

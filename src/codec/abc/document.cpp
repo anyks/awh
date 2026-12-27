@@ -84,7 +84,7 @@ namespace {
 		 */
 		codec::abc::duplicate_t duplicates;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Building"
 		 *
 		 */
 		explicit Building() noexcept :
@@ -1540,13 +1540,13 @@ const awh::codec::abc::location_t & awh::codec::abc::Document::errorLocation() c
 	return this->_location;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Document"
  *
  */
 awh::codec::abc::Document::Document() noexcept :
  _duplicates(duplicate_t::REFUSE), _error(error_t::NONE), _storage{""} {}
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Document"
  *
  * @param settings настройки разбора документа
  *
@@ -1558,7 +1558,7 @@ awh::codec::abc::Document::Document(const settings_t & settings) noexcept :
 }
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Node"
  *
  */
 awh::codec::abc::Document::Node::Node() noexcept :
@@ -2168,13 +2168,13 @@ bool awh::codec::abc::Document::Value::negative() const noexcept {
 	return this->_doc->_nodes.at(this->_index).negative;
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Value"
  *
  */
 awh::codec::abc::Document::Value::Value() noexcept :
  _bound(0), _index(NO_INDEX), _doc(nullptr) {}
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Value"
  *
  * @param doc   документ, которому значение принадлежит
  * @param index номер узла значения в дереве документа

@@ -393,7 +393,7 @@ namespace {
 			}
 		public:
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Codec"
 			 *
 			 */
 			explicit Codec() noexcept : _started(false) {
@@ -401,7 +401,7 @@ namespace {
 				this->restart();
 			}
 			/**
-			 * @brief Деструктор
+			 * @brief Деструктор класса "Codec"
 			 *
 			 */
 			~Codec() noexcept {

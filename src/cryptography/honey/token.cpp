@@ -107,7 +107,7 @@ namespace awh {
 				}
 			public:
 				/**
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Impl"
 				 *
 				 * @param module путь к динамическому модулю PKCS#11
 				 * @param uri    адрес токена и ключа в записи RFC 7512
@@ -223,7 +223,7 @@ namespace awh {
 			}
 		}
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор класса "Token"
 		 *
 		 * @param module путь к динамическому модулю PKCS#11
 		 * @param uri    адрес токена и ключа в записи RFC 7512
@@ -235,7 +235,7 @@ namespace awh {
 		Token::Token(const string & module, const string & uri, const string & pin, const scheme_t scheme, anchor_t & clock) noexcept :
 		 _impl(make_unique <impl_t> (module, uri, pin, scheme, clock)) {}
 		/**
-		 * @brief Деструктор
+		 * @brief Деструктор класса "Token"
 		 *
 		 */
 		Token::~Token() noexcept = default;

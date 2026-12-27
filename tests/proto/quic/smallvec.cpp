@@ -79,7 +79,8 @@ namespace {
 		Tracker(const Tracker &) = delete;
 		Tracker & operator = (const Tracker &) = delete;
 		/**
-		 * @brief Деструктор
+		 * @brief Деструктор структуры "Tracker"
+		 *
 		 */
 		~Tracker() noexcept { Tracker::live--; }
 	};

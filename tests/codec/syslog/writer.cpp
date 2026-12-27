@@ -75,12 +75,12 @@ namespace {
 		// Локаль записи чисел, действовавшая до подмены
 		string previous;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Locale_Guard"
 		 *
 		 */
 		explicit Locale_Guard() noexcept : previous(::setlocale(LC_NUMERIC, nullptr)) {}
 		/**
-		 * @brief Деструктор
+		 * @brief Деструктор структуры "Locale_Guard"
 		 *
 		 */
 		~Locale_Guard() noexcept {

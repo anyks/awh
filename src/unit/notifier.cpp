@@ -215,12 +215,12 @@ size_t awh::unit::Notifier::trigger(const event::id_t eid, const void * buffer, 
 	return engine::io::send(eid, buffer, size);
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Notifier"
  *
  */
 awh::unit::Notifier::Notifier() noexcept : unit_t() {}
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Notifier"
  *
  */
 awh::unit::Notifier::~Notifier() noexcept {

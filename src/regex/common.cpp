@@ -34,14 +34,12 @@ using namespace std;
  */
 namespace awh {
 	/**
-	 * @brief Конструктор
-	 *
-	 * Пространство имён типов и алгоритмов разбора регулярных выражений
+	 * @brief Пространство имён типов и алгоритмов разбора регулярных выражений
 	 *
 	 */
 	namespace regex {
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "ClassRef"
 		 *
 		 * Конструктор по умолчанию
 		 *
@@ -52,7 +50,7 @@ namespace awh {
 		 propertyCount(0) {}
 
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Range"
 		 *
 		 * Конструктор по умолчанию
 		 *
@@ -60,7 +58,7 @@ namespace awh {
 		Range::Range() noexcept : end(0), begin(0) {}
 
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Range"
 		 *
 		 * Конструктор по нижней и верхней границам
 		 *
@@ -76,7 +74,7 @@ namespace awh {
 		Property::Property() noexcept : id(0), negative(false) {}
 
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Property"
 		 *
 		 * Конструктор по идентификатору и признаку отрицания
 		 *
@@ -87,7 +85,7 @@ namespace awh {
 		Property::Property(const uint16_t id, const bool negative) noexcept : id(id), negative(negative ? 1 : 0) {}
 
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Class"
 		 *
 		 * Конструктор по умолчанию
 		 *
@@ -95,7 +93,7 @@ namespace awh {
 		Class::Class() noexcept : negative(false) {}
 
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "ClassView"
 		 *
 		 * Конструктор по умолчанию
 		 *

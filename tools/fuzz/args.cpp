@@ -92,7 +92,7 @@ typedef struct Statistic {
 	// Число найденных расхождений
 	uint64_t findings;
 	/**
-	 * @brief Конструктор
+	 * @brief Конструктор структуры "Statistic"
 	 *
 	 */
 	Statistic() noexcept :

@@ -567,20 +567,20 @@ namespace awh {
 		public:
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Network_Queue"
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the class "Network_Queue"
 			 *
 			 * \~
 			 */
 			explicit Network_Queue() noexcept;
 			/**
 			 * \~russian
-			 * @brief Деструктор
+			 * @brief Деструктор класса "Network_Queue"
 			 *
 			 * \~english
-			 * @brief Destructor
+			 * @brief Destructor of the class "Network_Queue"
 			 *
 			 * \~
 			 */

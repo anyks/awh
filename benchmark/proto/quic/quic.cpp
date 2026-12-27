@@ -190,7 +190,7 @@ awh::tls::coder::id_t awh::benchmark::quic::Security::context(const awh::proto::
 	return ((endpoint == awh::proto::quic::endpoint_t::CLIENT) ? this->_client : this->_server);
 }
 /**
- * @brief Конструктор
+ * @brief Конструктор класса "Security"
  *
  */
 awh::benchmark::quic::Security::Security() noexcept :
@@ -241,7 +241,7 @@ awh::benchmark::quic::Security::Security() noexcept :
 	awh::tls::coder::sni::validate(this->_server, false);
 }
 /**
- * @brief Деструктор
+ * @brief Деструктор класса "Security"
  *
  */
 awh::benchmark::quic::Security::~Security() noexcept {

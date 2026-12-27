@@ -347,11 +347,11 @@ namespace awh {
 						uint64_t spanned;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Settings"
 						 *
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Settings"
 						 *
 						 * \~
 						 */
@@ -386,14 +386,14 @@ namespace awh {
 						uint64_t digest;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Naming"
 						 *
 						 * @param offset смещение записи имени поля
 						 * @param length длина записи имени поля
 						 * @param digest свёртка записи имени поля
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Naming"
 						 *
 						 * @param offset offset of the record of the name of a field
 						 * @param length length of the record of the name of a field
@@ -404,14 +404,14 @@ namespace awh {
 						explicit Naming() noexcept;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Naming"
 						 *
 						 * @param offset смещение записи имени поля
 						 * @param length длина записи имени поля
 						 * @param digest свёртка записи имени поля
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Naming"
 						 *
 						 * @param offset offset of the record of the name of a field
 						 * @param length length of the record of the name of a field
@@ -538,10 +538,10 @@ namespace awh {
 						uint64_t remain;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Frame"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Frame"
 						 *
 						 * \~
 						 */
@@ -573,14 +573,14 @@ namespace awh {
 						const void * buffer;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Cut"
 						 *
 						 * @param offset смещение врезки в буфере собираемой записи
 						 * @param buffer буфер октетов врезки
 						 * @param size   размер октетов врезки
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Cut"
 						 *
 						 * @param offset offset of the insertion in the buffer of the assembled record
 						 * @param buffer buffer of the octets of the insertion
@@ -1494,22 +1494,22 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Writer"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Writer"
 					 *
 					 * \~
 					 */
 					explicit Writer() noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Writer"
 					 *
 					 * @param settings настройки записи текста
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Writer"
 					 *
 					 * @param settings settings of the writing of a text
 					 *
@@ -1518,10 +1518,10 @@ namespace awh {
 					explicit Writer(const settings_t & settings) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор класса "Writer"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the class "Writer"
 					 *
 					 * \~
 					 */

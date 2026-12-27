@@ -232,10 +232,10 @@ namespace awh {
 						string control;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Service"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Service"
 						 *
 						 * \~
 						 */
@@ -295,10 +295,10 @@ namespace awh {
 						vector <service_t> services;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Description"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Description"
 						 *
 						 * \~
 						 */
@@ -387,10 +387,10 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Device"
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Device"
 					 *
 					 * \~
 					 */

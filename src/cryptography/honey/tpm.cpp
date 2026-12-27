@@ -89,7 +89,7 @@ namespace awh {
 				}
 			public:
 				/**
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Impl"
 				 *
 				 * @param transport транспорт обмена с модулем TPM
 				 *
@@ -146,14 +146,14 @@ namespace awh {
 			return this->_impl->anchor.check(message, size, signature);
 		}
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор класса "Tpm"
 		 *
 		 * @param transport функция обмена с модулем TPM
 		 *
 		 */
 		Tpm::Tpm(const transport_t & transport) noexcept : _impl(make_unique <impl_t> (transport)) {}
 		/**
-		 * @brief Деструктор
+		 * @brief Деструктор класса "Tpm"
 		 *
 		 */
 		Tpm::~Tpm() noexcept = default;

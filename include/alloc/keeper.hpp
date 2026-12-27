@@ -245,10 +245,10 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Keeper"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Keeper"
 				 *
 				 * \~
 				 */
@@ -269,10 +269,10 @@ namespace awh {
 				template <typename U>
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Keeper"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the class "Keeper"
 				 *
 				 * \~
 				 */

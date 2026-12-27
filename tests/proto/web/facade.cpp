@@ -142,7 +142,7 @@ namespace {
 		// Количество полевых коллбэков trailer сервера
 		size_t serverTrailerFields;
 		/**
-		 * @brief Конструктор
+		 * @brief Конструктор структуры "Result"
 		 *
 		 */
 		explicit Result() noexcept :
@@ -1441,7 +1441,7 @@ namespace {
 		public:
 
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "WebFacadeHarness"
 			 *
 			 */
 			explicit WebFacadeHarness(const proto::http::version_t version = proto::http::version_t::HTTP1_1, QuicSecurity * security = nullptr, const proto::http::auth_t::type_t scheme = proto::http::auth_t::type_t::NONE, const proto::http::auth_t::hash_t hash = proto::http::auth_t::hash_t::SHA256, const tls::coder::id_t cts = 0, const tls::coder::id_t ctl = 0) noexcept : _notifier(), _watchdog(0), _server(), _client(), _port(0), _result(), _version(version), _type(event::type_t::NONE), _protocol(event::protocol_t::NONE), _method(proto::http::method_t::POST), _security(security), _requestMode(0), _responseMode(0), _rid(0), _clientPing(false), _serverPing(false), _serverPingSent(false), _pingUnsupported(false), _token(42), _redirectCode(0), _redirectLoop(false), _redirectLocation(), _portB(0), _crossOrigin(false), _listeningB(false), _sameListenerB(false), _payload("Hello"), _multi(false), _absolute(false), _requestGzip(false), _forceEncoding(), _redirectLimit(15), _compressors(), _codecs(), _scheme(scheme), _hash(hash), _cts(cts), _ctl(ctl), _browserFid(0) {}
@@ -3419,7 +3419,7 @@ namespace {
 				}
 			}
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "RawWebClient"
 			 *
 			 */
 			explicit RawWebClient() noexcept : client_t(), _connected(false) {}
@@ -3666,7 +3666,7 @@ namespace {
 				return this->_timedOut;
 			}
 			/**
-			 * @brief Конструктор
+			 * @brief Конструктор класса "RawWebHarness"
 			 *
 			 */
 			explicit RawWebHarness() noexcept :

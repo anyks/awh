@@ -31,22 +31,22 @@ using namespace std;
 using namespace awh;
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Setting"
  *
  */
 awh::proto::http::h3::frame::Setting::Setting() noexcept : id(0), value(0) {}
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Header"
  *
  */
 awh::proto::http::h3::frame::Header::Header() noexcept : type(0), length(0) {}
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Push_Promise"
  *
  */
 awh::proto::http::h3::frame::Push_Promise::Push_Promise() noexcept : pushId(0), block{} {}
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Priority_Update"
  *
  */
 awh::proto::http::h3::frame::Priority_Update::Priority_Update() noexcept : push(false), id(0), value{} {}

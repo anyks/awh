@@ -105,7 +105,7 @@ class ParserHttp3Fixture : public testing::Test {
 				bool refuse;
 			public:
 				/**
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Endpoint"
 				 *
 				 */
 				explicit Endpoint() noexcept : unistream(0), bistream(0), refuse(false) {}

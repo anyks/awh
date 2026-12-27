@@ -426,10 +426,10 @@ namespace awh {
 						uint32_t maxContinuationFrames;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Limits"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Limits"
 						 *
 						 * \~
 						 */
@@ -469,10 +469,10 @@ namespace awh {
 						uint32_t noRfc7540Priorities;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Settings"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Settings"
 						 *
 						 * \~
 						 */
@@ -1001,10 +1001,10 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор класса "Ratelim"
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the class "Ratelim"
 							 *
 							 * \~
 							 */
@@ -1251,10 +1251,10 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор класса "Stream"
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the class "Stream"
 							 *
 							 * \~
 							 */
@@ -1281,10 +1281,10 @@ namespace awh {
 						ratelim_t prio;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Ratelims"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Ratelims"
 						 *
 						 * \~
 						 */
@@ -1310,10 +1310,10 @@ namespace awh {
 						int32_t localInit;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Window"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Window"
 						 *
 						 * \~
 						 */
@@ -1373,10 +1373,10 @@ namespace awh {
 						size_t outputPos;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Buffer"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Buffer"
 						 *
 						 * \~
 						 */
@@ -1402,10 +1402,10 @@ namespace awh {
 						string buffer;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Header_Block"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Header_Block"
 						 *
 						 * \~
 						 */
@@ -1445,10 +1445,10 @@ namespace awh {
 						bool prefaceReceived;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Flags"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Flags"
 						 *
 						 * \~
 						 */
@@ -1478,10 +1478,10 @@ namespace awh {
 						bool local;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Reset"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Reset"
 						 *
 						 * \~
 						 */
@@ -1515,10 +1515,10 @@ namespace awh {
 							uint32_t id;
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор структуры "Slot"
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the structure "Slot"
 							 *
 							 * \~
 							 */
@@ -1542,10 +1542,10 @@ namespace awh {
 							uint32_t id;
 							/**
 							 * \~russian
-							 * @brief Конструктор
+							 * @brief Конструктор структуры "Pending"
 							 *
 							 * \~english
-							 * @brief Constructor
+							 * @brief Constructor of the structure "Pending"
 							 *
 							 * \~
 							 */
@@ -1705,10 +1705,10 @@ namespace awh {
 						unordered_map <uint32_t, stream_t> streams;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Transfer"
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Transfer"
 						 *
 						 * \~
 						 */
@@ -1897,11 +1897,11 @@ namespace awh {
 						provider_callback_t provider;
 						/**
 						 * \~russian
-						 * @brief Конструктор
+						 * @brief Конструктор структуры "Callbacks"
 						 *
 						 *
 						 * \~english
-						 * @brief Constructor
+						 * @brief Constructor of the structure "Callbacks"
 						 *
 						 * \~
 						 */
@@ -4156,12 +4156,12 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор
+					 * @brief Конструктор класса "Parser_HTTP2"
 					 *
 					 * @param direct направление трафика (REQUEST - мы сервер, RESPONSE - мы клиент)
 					 *
 					 * \~english
-					 * @brief Constructor
+					 * @brief Constructor of the class "Parser_HTTP2"
 					 *
 					 * @param direct direction of the traffic (REQUEST - we are a server, RESPONSE - we are a client)
 					 *
@@ -4171,10 +4171,10 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Деструктор
+					 * @brief Деструктор класса "Parser_HTTP2"
 					 *
 					 * \~english
-					 * @brief Destructor
+					 * @brief Destructor of the class "Parser_HTTP2"
 					 *
 					 * \~
 					 */

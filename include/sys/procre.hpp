@@ -102,10 +102,10 @@ namespace awh {
 				uint16_t dst;
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор структуры "Ports"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the structure "Ports"
 				 *
 				 * \~
 				 */
@@ -131,10 +131,10 @@ namespace awh {
 				unique_ptr <net::addr_t> dst;
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор структуры "Addresses"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the structure "Addresses"
 				 *
 				 * \~
 				 */
@@ -164,10 +164,10 @@ namespace awh {
 				event::protocol_t protocol;
 				/**
 				 * \~russian
-				 * @brief Конструктор
+				 * @brief Конструктор структуры "Info"
 				 *
 				 * \~english
-				 * @brief Constructor
+				 * @brief Constructor of the structure "Info"
 				 *
 				 * \~
 				 */
@@ -244,20 +244,20 @@ namespace awh {
 		public:
 			/**
 			 * \~russian
-			 * @brief Конструктор
+			 * @brief Конструктор класса "Process_Resolver"
 			 *
 			 * \~english
-			 * @brief Constructor
+			 * @brief Constructor of the class "Process_Resolver"
 			 *
 			 * \~
 			 */
 			explicit Process_Resolver() noexcept;
 			/**
 			 * \~russian
-			 * @brief Деструктор
+			 * @brief Деструктор класса "Process_Resolver"
 			 *
 			 * \~english
-			 * @brief Destructor
+			 * @brief Destructor of the class "Process_Resolver"
 			 *
 			 * \~
 			 */

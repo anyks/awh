@@ -406,7 +406,7 @@ namespace awh {
 			 */
 			#if defined(AWH_FIBER_UCONTEXT)
 				/**
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Context"
 				 *
 				 */
 				explicit Context() noexcept :
@@ -418,7 +418,7 @@ namespace awh {
 			 */
 			#elif defined(AWH_FIBER_WINAPI)
 				/**
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Context"
 				 *
 				 */
 				explicit Context() noexcept :
@@ -431,7 +431,7 @@ namespace awh {
 			 */
 			#elif defined(AWH_FIBER_ASM)
 				/**
-				 * @brief Конструктор
+				 * @brief Конструктор класса "Context"
 				 *
 				 */
 				explicit Context() noexcept :

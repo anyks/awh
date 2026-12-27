@@ -708,7 +708,7 @@ void awh::codec::abc::repair(const uint8_t * buffer, const size_t size, vector <
 }
 
 /**
- * @brief Конструктор
+ * @brief Конструктор структуры "Item"
  *
  */
 awh::codec::abc::Item::Item() noexcept :
