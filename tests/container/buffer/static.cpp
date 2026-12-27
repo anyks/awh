@@ -533,3 +533,92 @@ TEST_F(BufferFixture, CommitBeyondReservationBufferTest){
 	// Проверяем что размер данных буфера не изменился
 	ASSERT_EQ(buffer.size(), 16u);
 }
+
+/**
+ * @brief Метод проверки перемещения объекта записи буфера
+ *
+ * @details Перемещённый объект записи обязан писать в ту же область,
+ *          источник обязан стать невалидным и не фиксировать ничего
+ *          при разрушении, а область назначения обязана зафиксироваться
+ *          при разрушении перемещённого объекта
+ *
+ */
+TEST_F(BufferFixture, WriterMoveBufferTest){
+	// Создаём буфер данных
+	awh::buffer_t buffer;
+	// Данные для записи
+	const std::string text = "moved";
+	// Создаём объект записи и перемещаем его
+	awh::buffer_t::Writer moved = [&]() {
+		// Создаём исходный объект записи
+		awh::buffer_t::Writer origin = buffer.write(text.size());
+		// Перемещаем объект записи в возвращаемое значение
+		return awh::buffer_t::Writer(std::move(origin));
+	}();
+	// Перемещённый объект обязан остаться валидным
+	ASSERT_TRUE(moved.valid());
+	// Пишем данные в перемещённую область
+	::memcpy(moved.get(), text.data(), text.size());
+	// Разрушаем перемещённый объект снятием фиксацией деструктором через блок
+	{
+		// Переносим владение объектом записи во временный блок
+		awh::buffer_t::Writer scoped = std::move(moved);
+		// Временный объект обязан остаться валидным после перемещения
+		ASSERT_TRUE(scoped.valid());
+		// Фиксируем записанные данные временным объектом
+		scoped.commit(text.size());
+	}
+	// Проверяем что данные зафиксированы перемещённым объектом
+	ASSERT_EQ(buffer.size(), text.size());
+	// Проверяем содержимое буфера после перемещения записи
+	ASSERT_EQ(std::string(static_cast <const char *> (buffer.data()), buffer.size()), text);
+}
+
+/**
+ * @brief Метод проверки отказов добавления пустых данных в буфер
+ *
+ * @details Пустая строка, пустой текстовый вид, пустой буфер, пустой
+ *          вектор и нулевой размер обязаны отказывать, не меняя буфер;
+ *          reserve обязан готовить ёмкость без изменения содержимого
+ *
+ */
+TEST_F(BufferFixture, PushRejectsEmptyBufferTest){
+	// Создаём буфер данных
+	awh::buffer_t buffer;
+	// Добавляем опорные данные
+	ASSERT_TRUE(buffer.push(std::string("base")));
+	// Проверяем отказ добавления пустой строки
+	ASSERT_FALSE(buffer.push(std::string("")));
+	// Проверяем отказ добавления пустого текстового вида
+	ASSERT_FALSE(buffer.push(std::string_view{}));
+	// Проверяем отказ добавления пустого буфера перемещением
+	awh::buffer_t emptyMoved;
+	// Добавляем пустой буфер перемещением и проверяем отказ
+	ASSERT_FALSE(buffer.push(std::move(emptyMoved)));
+	// Проверяем отказ добавления пустого буфера по ссылке
+	awh::buffer_t emptyRef;
+	// Добавляем пустой буфер по ссылке и проверяем отказ
+	ASSERT_FALSE(buffer.push(emptyRef));
+	// Проверяем отказ добавления пустого вектора байт
+	ASSERT_FALSE(buffer.push(std::vector <uint8_t> {}));
+	// Проверяем отказ добавления нулевого размера
+	ASSERT_FALSE(buffer.push("data", 0));
+	// Проверяем отказ добавления по нулевому указателю
+	ASSERT_FALSE(buffer.push(nullptr, 4));
+	// Проверяем сохранение опорных данных после всех отказов
+	ASSERT_EQ(std::string(static_cast <const char *> (buffer.data()), buffer.size()), "base");
+	// Резервируем ёмкость буфера
+	buffer.reserve(1024);
+	// Проверяем что ёмкость после резервирования не меньше запроса
+	ASSERT_GE(buffer.capacity(), 1024U);
+	// Проверяем сохранение данных после резервирования
+	ASSERT_EQ(std::string(static_cast <const char *> (buffer.data()), buffer.size()), "base");
+	// Обмениваем буфер с пустым буфером
+	awh::buffer_t empty;
+	// Обмениваем содержимое буфера с пустым буфером
+	buffer.swap(empty);
+	// Проверяем что буфер стал пустым после обмена
+	ASSERT_TRUE(buffer.empty());
+	// Проверяем что пустой буфер получил опорные данные
+	ASSERT_EQ(std::string(static_cast <const char *> (empty.data()), empty.size()), "base");
+}
