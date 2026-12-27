@@ -884,3 +884,166 @@ TEST_F(FacadeFixture, ServerLifecycle) {
 	// Предел датаграмм потокового сервера обязан быть нулевым
 	ASSERT_EQ(outcome.datagrams, 0U);
 }
+
+/**
+ * @brief Проверка локальных делегатов фасада сервера без события
+ *
+ * @details Фасад сервера без инициализированного события обязан отказывать
+ *          предсказуемо во всех делегатах управления: опции, хопы, интерфейс,
+ *          порт, адреса, MTU, трансляция, буферы, таймауты, пропускная
+ *          способность, keep-alive, DSCP, обнаружение MTU и мультикаст обязаны
+ *          отдавать пустые значения и отказы, а кластерные делегаты без
+ *          кластера обязаны отвечать пустыми значениями и нулём
+ *
+ */
+TEST_F(FacadeFixture, ServerDelegatesRefuseWithoutEvent) {
+	// Создаём фасад сервера без события
+	server_t server;
+	// Уничтожаем неизвестное событие: обязана быть безопасной операция
+	server.destroy(424242);
+	// Проверяем, что неизвестное событие не живо
+	ASSERT_FALSE(server.isAlive(424242));
+	// Проверяем отказ установки контекста неизвестному событию
+	ASSERT_FALSE(server.setContext(424242, nullptr));
+	// Проверяем нулевую отправку неизвестному клиенту без события
+	ASSERT_EQ(server.send(424242, "data", 4), 0U);
+	// Проверяем нулевую отправку потоком неизвестному клиенту без события
+	ASSERT_EQ(server.send(424242, 7, "data", 4, false), 0U);
+	// Проверяем отказ датаграммы неизвестному клиенту без события
+	ASSERT_FALSE(server.datagram(424242, "data", 4));
+	// Проверяем отказ сброса потока неизвестного клиента без события
+	ASSERT_FALSE(server.reset(424242, 7, 0));
+	// Проверяем нулевой поток неизвестного клиента без события
+	ASSERT_EQ(server.open(424242, false), 0U);
+	// Завершаем неизвестное соединение: обязана быть безопасной операция
+	server.close(424242, 0, "no-event");
+	// Проверяем отказ сплайса неизвестных событий без события
+	ASSERT_FALSE(server.splice(424242, 424243));
+	// Проверяем нулевые опции неизвестного события
+	ASSERT_EQ(server.getOptions(424242), 0);
+	// Проверяем отказ установки опций неизвестного события
+	ASSERT_FALSE(server.setOptions(424242, event::options::NO_IO_BLOCK));
+	// Проверяем отказ установки опции неизвестного события
+	ASSERT_FALSE(server.setOption(424242, event::options::TCP_NO_DELAY, true));
+	// Проверяем пустые метаданные последнего пакета без события
+	ASSERT_EQ(server.getTrafficInfo().family, awh::event::family_t::NONE);
+	// Проверяем нулевое число хопов без события
+	ASSERT_EQ(server.getCountHops(), 0);
+	// Проверяем отказ установки числа хопов без события
+	ASSERT_FALSE(server.setCountHops(1));
+	// Проверяем минимальные хопы неизвестного события
+	ASSERT_EQ(server.getHops(424242), event::hops_t::LOOPBACK);
+	// Проверяем отказ установки хопов неизвестному событию
+	ASSERT_FALSE(server.setHops(424242, event::hops_t::LOOPBACK));
+	// Проверяем пустой интерфейс без события
+	ASSERT_EQ(server.getIface(), "");
+	// Проверяем отказ установки интерфейса без события
+	ASSERT_FALSE(server.setIface("lo"));
+	// Проверяем нулевой порт без события
+	ASSERT_EQ(server.getPort(), 0);
+	// Проверяем отказ установки порта без события
+	ASSERT_FALSE(server.setPort(1080));
+	// Проверяем нулевой порт неизвестного события
+	ASSERT_EQ(server.getPort(424242), 0);
+	// Проверяем отказ установки хоста без события
+	ASSERT_FALSE(server.setHost("127.0.0.1"));
+	// Проверяем отказ установки хоста пустой строкой без события
+	ASSERT_FALSE(server.setHost(""));
+	// Проверяем пустой адрес сервера без события
+	ASSERT_EQ(server.getAddress(event::address_t::IPV4), "");
+	// Проверяем отказ установки адреса сервера без события
+	ASSERT_FALSE(server.setAddress(event::address_t::IPV4, "127.0.0.1"));
+	// Проверяем пустой адрес неизвестного события
+	ASSERT_EQ(server.getAddress(424242, event::address_t::IPV4), "");
+	// Создаём приёмник объектной формы адреса сервера
+	std::unique_ptr <awh::net::addr_t> address;
+	// Проверяем отказ объектной формы адреса сервера без события
+	ASSERT_FALSE(server.getAddress(event::address_t::IPV4, address));
+	// Проверяем отказ объектной формы адреса неизвестного события
+	ASSERT_FALSE(server.getAddress(424242, event::address_t::IPV4, address));
+	// Проверяем отказ установки адреса сервера объектом без события
+	ASSERT_FALSE(server.setAddress(event::address_t::IPV4, static_cast <const awh::net::addr_t *> (nullptr)));
+	// Проверяем нулевой MTU неизвестного события
+	ASSERT_EQ(server.getMaximumTransmissionUnit(424242), 0);
+	// Проверяем отказ установки MTU неизвестному событию
+	ASSERT_FALSE(server.setMaximumTransmissionUnit(424242, 1200));
+	// Проверяем неопределённый режим трансляции неизвестного события
+	ASSERT_EQ(server.getDelivery(424242), event::delivery_mode_t::NONE);
+	// Проверяем отказ установки режима трансляции неизвестному событию
+	ASSERT_FALSE(server.setDelivery(424242, event::delivery_mode_t::UNICAST));
+	// Проверяем нулевой размер буфера неизвестного события
+	ASSERT_EQ(server.getBufferSize(424242, event::action_t::READ), 0U);
+	// Проверяем отказ установки размера буфера неизвестного события
+	ASSERT_FALSE(server.setBufferSize(424242, event::action_t::READ, 4096));
+	// Проверяем нулевое время жизни DNS без события
+	ASSERT_EQ(server.getAliveDNS(), 0U);
+	// Устанавливаем время жизни DNS без события: хранится локально
+	server.setAliveDNS(250);
+	// Проверяем неопределённый режим использования таймаута чтения сервера
+	ASSERT_EQ(server.getUsageReadTimeout(), event::usage_t::NONE);
+	// Проверяем неопределённый режим использования таймаута чтения неизвестного события
+	ASSERT_EQ(server.getUsageReadTimeout(424242), event::usage_t::NONE);
+	// Устанавливаем режим использования таймаута чтения сервера без события
+	server.setUsageReadTimeout(event::usage_t::REUSABLE);
+	// Устанавливаем режим использования таймаута чтения неизвестному событию
+	server.setUsageReadTimeout(424242, event::usage_t::REUSABLE);
+	// Проверяем нулевой таймаут сервера без события
+	ASSERT_EQ(server.getTimeout(event::action_t::READ), 0U);
+	// Проверяем нулевой таймаут неизвестного события
+	ASSERT_EQ(server.getTimeout(424242, event::action_t::READ), 0U);
+	// Устанавливаем таймаут сервера без события
+	server.setTimeout(event::action_t::READ, 250);
+	// Устанавливаем таймаут неизвестного события
+	server.setTimeout(424242, event::action_t::READ, 250);
+	// Проверяем отказ пропускной способности сервера без события
+	ASSERT_FALSE(server.bandwidth(event::limiting_t::EGRESS, "1mbps"));
+	// Проверяем отказ пропускной способности неизвестного события
+	ASSERT_FALSE(server.bandwidth(424242, event::limiting_t::EGRESS, "1mbps"));
+	// Проверяем отказ keep-alive неизвестного события
+	ASSERT_FALSE(server.keepAlive(424242, 1, 1, 1));
+	// Проверяем нулевой DSCP без события
+	ASSERT_EQ(server.getDifferentiatedServicesCodePoint(), awh::event::dscp_t::CS0);
+	// Проверяем отказ установки DSCP без события
+	ASSERT_FALSE(server.setDifferentiatedServicesCodePoint(awh::event::dscp_t::CS0));
+	// Проверяем неопределённый режим обнаружения MTU без события
+	ASSERT_EQ(server.getMaximumTransmissionUnitDiscover(), awh::event::mtu_discover_t::NONE);
+	// Проверяем отказ режима обнаружения MTU без события
+	ASSERT_FALSE(server.setMaximumTransmissionUnitDiscover(awh::event::mtu_discover_t::PROBE));
+	// Проверяем отказ мультикаст-подписки сервера без события
+	ASSERT_FALSE(server.membership(awh::event::mode_t::ENABLED, "239.0.0.1", "127.0.0.1", 5000));
+	// Проверяем отказ мультикаст-подписки объектами сервера без события
+	ASSERT_FALSE(server.membership(awh::event::mode_t::ENABLED, static_cast <const awh::net::addr_t *> (nullptr), static_cast <const awh::net::addr_t *> (nullptr), 5000));
+	// Устанавливаем водяные метки неизвестному клиенту без события
+	server.sendWaterMarks(424242, 4096, 2048);
+	// Назначаем источник данных потока неизвестному клиенту без события
+	server.dataSource(424242, 7, awh::proto::quic::connection_t::data_source_callback_t());
+	// Устанавливаем имя кластера без кластера
+	server.clusterName("unit-cluster");
+	// Проверяем мастерское семейство кластера без кластера
+	ASSERT_EQ(server.clusterFamily(), awh::unit::cluster_t::family_t::NONE);
+	// Проверяем выключенный режим кластера без кластера
+	ASSERT_EQ(server.clusterMode(), awh::event::mode_t::DISABLED);
+	// Включаем режим кластера без инициализированного кластера
+	server.clusterMode(awh::event::mode_t::ENABLED);
+	// Проверяем включённый режим кластера после установки
+	ASSERT_EQ(server.clusterMode(), awh::event::mode_t::ENABLED);
+	// Проверяем пустой список воркеров без кластера
+	ASSERT_TRUE(server.clusterWorkers().empty());
+	// Проверяем нулевую отправку кластера без события
+	ASSERT_EQ(server.clusterSend("data", 4), 0U);
+	// Проверяем нулевую отправку дочернему процессу без события
+	ASSERT_EQ(server.clusterSend(static_cast <pid_t> (424242), "data", 4), 0U);
+	// Проверяем нулевое вещание кластера без события
+	ASSERT_EQ(server.clusterBroadcast("data", 4), 0U);
+	// Устанавливаем флаг перерождения кластера без кластера
+	server.clusterRebirth(true);
+	// Устанавливаем предел перерождения кластера без кластера
+	server.clusterRebirthLimit(2, 1000);
+	// Устанавливаем тип события кластера без кластера
+	server.clusterSetTypeEventMessage(event::type_t::STREAM);
+	// Проверяем нулевой размер буфера кластера неизвестного процесса
+	ASSERT_EQ(server.clusterGetBufferSize(static_cast <pid_t> (424242), event::action_t::READ), 0U);
+	// Проверяем отказ установки размера буфера кластера неизвестному процессу
+	ASSERT_FALSE(server.clusterSetBufferSize(static_cast <pid_t> (424242), event::action_t::READ, 4096));
+}
+
