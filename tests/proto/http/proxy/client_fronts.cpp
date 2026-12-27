@@ -461,3 +461,41 @@ TEST_F(ClientFrontsFixture, Http3AbortLiveStreamRetiresIt){
 	// Состояние оборванного потока должно быть разрушено
 	EXPECT_EQ(front.states(), 0u);
 }
+
+/**
+ * @brief Тест локальных отказов фасадного клиента HTTP-прокси до запуска
+ *
+ * @details Клиент без события и без цели обязан отказывать предсказуемо:
+ *          подключение, пауза, возобновление, отключение, приём и
+ *          отправка возвращают неудачу и нуль, попытка повторного
+ *          подключения без события ничего не ломает
+ *
+ */
+TEST_F(ClientFrontsFixture, ClientRefusalsBeforeStart){
+	// Создаём фасад клиента HTTP-прокси без события
+	awh::client::http_proxy_t client(&this->_dns);
+	// Проверяем отказ подключения без события
+	ASSERT_FALSE(client.connect());
+	// Проверяем отказ паузы без события
+	ASSERT_FALSE(client.pause());
+	// Проверяем отказ возобновления без события
+	ASSERT_FALSE(client.resume());
+	// Проверяем отказ отключения без события
+	ASSERT_FALSE(client.disconnect());
+	// Проверяем отказ приёма без события
+	ASSERT_FALSE(client.recv());
+	// Проверяем нулевую отправку без события
+	ASSERT_EQ(client.send("GET / HTTP/1.1\r\n\r\n", 18), 0U);
+	// Проверяем нулевую потоковую отправку без события
+	ASSERT_EQ(client.send(7, "data", 4), 0U);
+	// Устанавливаем авторизацию до запуска: обязана быть безопасной
+	client.setUser("user", "pass");
+	// Устанавливаем токен доступа до запуска
+	client.setToken("token-value");
+	// Устанавливаем схему авторизации до запуска
+	client.scheme(awh::proto::http::auth_t::type_t::BASIC);
+	// Проверяем повторный отказ подключения без события
+	ASSERT_FALSE(client.connect());
+	// Проверяем повторную нулевую отправку без события
+	ASSERT_EQ(client.send("data", 4), 0U);
+}
