@@ -436,3 +436,54 @@ TEST_F(FmkFixture, ListSubstitutionIsSinglePassTest){
 	// Широкая перегрузка ведёт себя так же
 	ASSERT_EQ(awh::fmk::format(L"$1 | $2", std::vector <std::wstring> {L"a$2", L"b"}), L"a$2 | b");
 }
+
+/**
+ * @brief Тест прямого входа построения форматированной строки
+ *
+ * @details detail::formatted — та самая функция, через которую публичная
+ *          перегрузка «format» строит строку. Прямой вызов обязан дать
+ *          тот же итог при узком и широком форматах, включая пустой
+ *          формат и числовые доводы
+ *
+ */
+TEST_F(FmkFixture, DetailFormattedDirectTest){
+	// Узкий прямой формат со строкой и числом
+	ASSERT_EQ(awh::fmk::detail::formatted("%s=%d", "answer", 42), "answer=42");
+	// Широкий прямой формат со строкой и числом
+	ASSERT_EQ(awh::fmk::detail::formatted(L"%ls=%u", L"answer", 42U), L"answer=42");
+	// Узкий прямой формат без доводов
+	ASSERT_EQ(awh::fmk::detail::formatted("plain"), "plain");
+	// Широкий прямой формат без доводов
+	ASSERT_EQ(awh::fmk::detail::formatted(L"plain"), L"plain");
+	// Узкий прямой формат с дробным доводом
+	ASSERT_EQ(awh::fmk::detail::formatted("%.2f", 3.14159), "3.14");
+	// Широкий прямой формат с отрицательным числом
+	ASSERT_EQ(awh::fmk::detail::formatted(L"%d", -7), L"-7");
+}
+
+/**
+ * @brief Тест списков экранирования по умолчанию
+ *
+ * @details Оба списка обязаны быть непустыми наборами однострочных
+ *          escape-последовательностей и совпадать по составу между
+ *          узкой и широкой формами
+ *
+ */
+TEST_F(FmkFixture, DefaultEscapingListsTest){
+	// Узкий список экранирования по умолчанию
+	const std::vector <std::string> & narrow = awh::fmk::detail::escapingText();
+	// Широкий список экранирования по умолчанию
+	const std::vector <std::wstring> & wide = awh::fmk::detail::escapingWide();
+	// Узкий список обязан быть непустым
+	ASSERT_FALSE(narrow.empty());
+	// Широкий список обязан быть непустым
+	ASSERT_FALSE(wide.empty());
+	// Списки обязаны совпадать по количеству записей
+	ASSERT_EQ(narrow.size(), wide.size());
+	/**
+	 * Перебираем пары списков и сверяем каждую запись
+	 */
+	for(size_t i = 0; i < narrow.size(); i++)
+		// Записи пары обязаны совпадать при widen-переводе
+		ASSERT_EQ(awh::fmk::convert(narrow[i]), wide[i]);
+}

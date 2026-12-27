@@ -198,3 +198,131 @@ TEST_F(LogFixture, DebugArgumentsAreNotFormatLogTest){
 	// Сообщение обязано сформироваться по своему формату
 	ASSERT_NE(text.find("Path: wide"), std::string::npos) << text;
 }
+
+/**
+ * @brief Тест укладки доводов журнала по их видам
+ *
+ * @details Вид записи обязан совпасть с прежним поведением строкового
+ *          потока: логическое — числом, пустой указатель — нулём,
+ *          дробное — видом «%g», байт — числом, а не непечатным знаком
+ *
+ */
+TEST_F(LogFixture, ArgumentLayByKindLogTest){
+	// Уложенный результат проверки
+	std::string result;
+	// Довод логический истинный
+	awh::log::Argument(true).lay(result);
+	// Довод логический обязан лечь единицей
+	ASSERT_EQ(result, "1");
+	// Очищаем результат укладки
+	result.clear();
+	// Довод логический ложный
+	awh::log::Argument(false).lay(result);
+	// Довод ложный обязан лечь нулём
+	ASSERT_EQ(result, "0");
+	// Очищаем результат укладки
+	result.clear();
+	// Довод символьный
+	awh::log::Argument('q').lay(result);
+	// Символ обязан лечь как есть
+	ASSERT_EQ(result, "q");
+	// Очищаем результат укладки
+	result.clear();
+	// Довод знаковый
+	awh::log::Argument(-42).lay(result);
+	// Знаковое число обязано лечь десятичной записью
+	ASSERT_EQ(result, "-42");
+	// Очищаем результат укладки
+	result.clear();
+	// Довод беззнаковый
+	awh::log::Argument(4000000000U).lay(result);
+	// Беззнаковое число обязано лечь десятичной записью
+	ASSERT_EQ(result, "4000000000");
+	// Очищаем результат укладки
+	result.clear();
+	// Довод дробный
+	awh::log::Argument(3.5).lay(result);
+	// Дробное число обязано лечь видом «%g»
+	ASSERT_EQ(result, "3.5");
+	// Очищаем результат укладки
+	result.clear();
+	// Довод узкой строки
+	awh::log::Argument(std::string_view{"text"}).lay(result);
+	// Узкая строка обязана лечь как есть
+	ASSERT_EQ(result, "text");
+	// Очищаем результат укладки
+	result.clear();
+	// Довод широкой строки
+	awh::log::Argument(std::wstring_view{L"wide"}).lay(result);
+	// Широкая строка обязана лечь узкой рамкою
+	ASSERT_EQ(result, "wide");
+	// Очищаем результат укладки
+	result.clear();
+	// Довод пустого указателя
+	awh::log::Argument(nullptr).lay(result);
+	// Пустой указатель обязан лечь нулём
+	ASSERT_EQ(result, "0");
+	// Очищаем результат укладки
+	result.clear();
+	// Довод ненулевого указателя
+	const int marker = 0;
+	// Укладываем адрес локального объекта
+	awh::log::Argument(static_cast <const void *> (&marker)).lay(result);
+	// Адрес обязан лечь шестнадцатеричной записью с префиксом
+	ASSERT_EQ(result.rfind("0x", 0), 0U);
+	// Очищаем результат укладки
+	result.clear();
+	// Довод байта значением больше 127
+	awh::log::Argument(static_cast <unsigned char> (200)).lay(result);
+	// Байт обязан лечь числом, а не непечатным знаком
+	ASSERT_EQ(result, "200");
+}
+
+/**
+ * @brief Тест политик очереди асинхронного вывода журнала
+ *
+ * @details Установка максимального размера очереди, числа хранимых
+ *          архивов и политики переполнения обязана приниматься до и
+ *          после запуска асинхронного вывода; синхронный вывод после
+ *          установок обязан доходить до подписчика целиком
+ *
+ */
+TEST_F(LogFixture, QueuePoliciesLogTest){
+	// Последняя дошедшая до подписчика запись
+	std::string text;
+	// Счётчик записей, дошедших до подписчика
+	uint16_t received = 0;
+	// Выводим записи синхронно, чтобы запись дошла до выхода из вызова
+	awh::log::async(false);
+	// Разрешаем вывод записей в функцию обратного вызова
+	awh::log::mode({awh::log::mode_t::DEFERRED});
+	// Подписываемся на получение записей
+	awh::log::subscribe([&](const awh::log::flag_t, std::string_view record) noexcept -> void {
+		// Запоминаем, что запись до подписчика дошла
+		received++;
+		// Запоминаем текст записи
+		text.assign(record);
+	});
+	// Устанавливаем малый предел очереди до запуска асинхронного вывода
+	awh::log::maxQueue(2);
+	// Устанавливаем число хранимых архивов
+	awh::log::maxFiles(3);
+	// Устанавливаем политику сброса нового при переполнении
+	awh::log::overflow(awh::log::overflow_t::DROP_NEW);
+	// Включаем асинхронный вывод: установленные политики применяются к дочернему потоку
+	awh::log::async(true);
+	// Снимаем ограничение очереди уже запущенному потоку
+	awh::log::maxQueue(0);
+	// Устанавливаем политику ожидания уже запущенному потоку
+	awh::log::overflow(awh::log::overflow_t::WAIT);
+	// Возвращаем синхронный вывод для детерминированного наблюдения
+	awh::log::async(false);
+	// Пишем запись после всех установок
+	awh::log::print("queue-policy-probe", awh::log::flag_t::WARNING);
+	// Запись обязана дойти до подписчика
+	ASSERT_GT(received, static_cast <uint16_t> (0));
+	// Текст записи обязан содержать сообщение
+	ASSERT_NE(text.find("queue-policy-probe"), std::string::npos) << text;
+	// Восстанавливаем безлимитную очередь после проверки
+	awh::log::maxQueue(0);
+}

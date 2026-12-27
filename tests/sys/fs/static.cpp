@@ -1929,3 +1929,78 @@ TEST_F(FSFixture, ResolveFlagOnLinkAttributesTest){
 		ASSERT_TRUE(awh::fs::unlink(dir));
 	#endif
 }
+
+/**
+ * @brief Проверка защиты «только владелец» и атомарной подмены файла
+ *
+ * @details protect обязан ставить права 0600 существующему файлу и
+ *          отказывать отсутствующему и пустому пути; временный файл
+ *          рядом с целью обязан писаться тем же описателем, а подмена
+ *          обязана ставить новое содержимое цели и убирать временный
+ *
+ */
+TEST_F(FSFixture, ProtectAndReplaceAddressTest){
+	// Корневой каталог теста
+	const std::string dir = "test_protect_replace_unit";
+	// Удаляем остатки предыдущего запуска
+	if(awh::fs::type(dir) != awh::fs::type_t::NONE)
+		// Удаляем каталог рекурсивно
+		ASSERT_TRUE(awh::fs::unlink(dir));
+	// Создаём каталог
+	ASSERT_TRUE(awh::fs::mkdir(dir));
+	// Путь к файлу проверки и его содержимое
+	const std::string file = dir + "/secret.txt";
+	// Содержимое файла проверки
+	const std::string content = "secret-data";
+	// Записываем файл проверки
+	ASSERT_TRUE(awh::fs::write(file, content));
+	// Проверяем отказ защиты отсутствующего файла
+	ASSERT_FALSE(awh::fs::protect(dir + "/absent.txt"));
+	// Проверяем отказ защиты пустого пути
+	ASSERT_FALSE(awh::fs::protect(""));
+	/**
+	 * Для операционной системы не являющейся MS Windows
+	 */
+	#if !defined(_WIN32) && !defined(_WIN64)
+		// Ставим файлу защиту «только владелец»
+		ASSERT_TRUE(awh::fs::protect(file));
+		// Права файла обязаны стать 0600
+		ASSERT_EQ(awh::fs::chmod(file) & 0777, 0600);
+	#endif
+	// Создаём временный файл рядом с целью
+	std::string temporary;
+	// Заводим объект временного файла
+	awh::fs::handle_file_t handle = awh::fs::temporary(file, temporary);
+	// Объект временного файла обязан завестись
+	ASSERT_TRUE(handle != nullptr);
+	// Адрес временного файла обязан быть непустым
+	ASSERT_FALSE(temporary.empty());
+	// Адрес временного файла обязан отличаться от адреса цели
+	ASSERT_NE(temporary, file);
+	// Временный файл обязан существовать на диске рядом с целью
+	ASSERT_EQ(awh::fs::type(temporary), awh::fs::type_t::FILE);
+	// Записываем новое содержимое временным описателем
+	ASSERT_TRUE(awh::fs::write(temporary, "replaced-data", 13, awh::fs::seek_t::BEGIN, 0, handle));
+	// Сбрасываем записанное тем же описателем
+	ASSERT_TRUE(awh::fs::flush(temporary, true, handle));
+	// Закрываем описатель временного файла снятием объекта
+	handle.reset(nullptr);
+	// Подменяем целевой файл временным
+	ASSERT_TRUE(awh::fs::replaceAddress(temporary, file));
+	// Временный файл обязан исчезнуть после подмены
+	ASSERT_EQ(awh::fs::type(temporary), awh::fs::type_t::NONE);
+	// Цель обязана содержать заменённое содержимое
+	ASSERT_EQ(awh::fs::read <std::string> (file), "replaced-data");
+	// Проверяем отказ подмены отсутствующим временным файлом
+	ASSERT_FALSE(awh::fs::replaceAddress(dir + "/absent.tmp", file));
+	// Проверяем отказ временного файла для пустой цели
+	std::string rejected;
+	// Заводим временный файл пустой цели и проверяем отказ
+	ASSERT_EQ(awh::fs::temporary("", rejected), nullptr);
+	// Адрес отказавшего временного файла обязан остаться пустым
+	ASSERT_TRUE(rejected.empty());
+	// Удаляем каталог рекурсивно перед завершением
+	ASSERT_TRUE(awh::fs::unlink(dir));
+	// Каталог проверки обязан исчезнуть
+	ASSERT_EQ(awh::fs::type(dir), awh::fs::type_t::NONE);
+}
