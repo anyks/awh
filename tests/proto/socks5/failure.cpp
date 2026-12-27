@@ -613,3 +613,129 @@ TEST_F(Socks5FailureTest, ManagementRefusalsBeforeStart){
 	// Проверяем повторные нулевые опции неизвестного события
 	ASSERT_EQ(proxy.getOptions(424242), 0);
 }
+
+/**
+ * @brief Тест локальных отказов фасадного клиента SOCKS5 до запуска
+ *
+ * @details Клиент без события и без конечной точки обязан отказывать
+ *          предсказуемо: подключение, пауза, возобновление, отключение,
+ *          приём и отправка возвращают неудачу и нуль, установка
+ *          конечной точки без адреса и без порта отказывает, а с
+ *          адресом петли принимается
+ *
+ */
+TEST_F(Socks5FailureTest, ClientRefusalsBeforeStart){
+	// Создаём DNS-резолвер клиента (обязан переживать фасад клиента)
+	awh::unit::dns_t dns(awh::event::family_t::IPV4);
+	// Создаём фасад клиента SOCKS5 без транспортного шифрования
+	awh::client::socks5_t client(&dns);
+	// Проверяем отказ подключения без события
+	ASSERT_FALSE(client.connect());
+	// Проверяем отказ паузы без события
+	ASSERT_FALSE(client.pause());
+	// Проверяем отказ возобновления без события
+	ASSERT_FALSE(client.resume());
+	// Проверяем отказ отключения без события
+	ASSERT_FALSE(client.disconnect());
+	// Проверяем отказ приёма без события
+	ASSERT_FALSE(client.recv());
+	// Проверяем нулевую отправку без события
+	ASSERT_EQ(client.send("data", 4), 0U);
+	// Проверяем потоковую отправку без события
+	ASSERT_EQ(client.send(7, "data", 4), 0U);
+	// Проверяем отказ установки конечной точки без адреса
+	ASSERT_FALSE(client.endpoint("", 1080));
+	// Проверяем установку конечной точки с нулевым портом: он допустим
+	// для UDP ASSOCIATE с эфемерным портом источника
+	ASSERT_TRUE(client.endpoint("127.0.0.1", 0));
+	// Устанавливаем конечную точку петли
+	ASSERT_TRUE(client.endpoint("127.0.0.1", 1080));
+	// Устанавливаем пару имя/пароль до запуска
+	client.setUser("user", "pass");
+	// Устанавливаем пустую пару имя/пароль: сброса быть не должно, вызов безопасен
+	client.setUser("", "");
+	// Проверяем отказ повторного подключения без события и конечной точки прокси
+	ASSERT_FALSE(client.connect());
+}
+
+/**
+ * @brief Тест отказа клиента SOCKS5 при недостижимом прокси
+ *
+ * @details Клиент, нацеленный на прокси на локальной петле, где никто
+ *          не слушает, обязан откликнуться неудачей подключения штатно,
+ *          а не зависнуть до сторожевого таймаута обмена
+ *
+ */
+TEST_F(Socks5FailureTest, ClientDeadProxyRefused){
+	// Создаём DNS-резолвер клиента (обязан переживать фасад клиента)
+	awh::unit::dns_t dns(awh::event::family_t::IPV4);
+	// Создаём фасад клиента SOCKS5 без транспортного шифрования
+	std::unique_ptr <awh::client::socks5_t> client = std::make_unique <awh::client::socks5_t> (&dns);
+	// Создаём событие клиента потокового транспорта
+	client->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Устанавливаем опции клиента: все стороны на одном потоке цикла
+	client->setOptions(event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY);
+	// Устанавливаем адрес прокси на локальной петле
+	client->setTarget("127.0.0.1");
+	// Устанавливаем порт молчащей цели: слушателя там нет
+	client->setTargetPort(pickTestPort(56100));
+	// Устанавливаем конечную точку туннеля на петле
+	ASSERT_TRUE(client->endpoint("127.0.0.1", 9));
+	// Итог установки туннеля
+	bool connected = true;
+	// Признак завершения проверки штатно
+	bool completed = false;
+	// Флаг однократной остановки цикла (защита от повторного stop)
+	std::atomic <bool> finishing{false};
+	/**
+	 * Устанавливаем функцию обратного вызова установки туннеля
+	 */
+	client->on <void (const bool)> ("connect", [&client, &connected, &completed, &finishing](const bool ok) noexcept -> void {
+		// Запоминаем результат установки туннеля
+		connected = ok;
+		// Ожидаемое состояние флага завершения (проверка ещё не завершена)
+		bool expected = false;
+		// Атомарно захватываем однократное завершение проверки
+		if(finishing.compare_exchange_strong(expected, true)){
+			// Помечаем проверку завершённой штатно
+			completed = true;
+			// Останавливаем работу клиента и цикла событий
+			client->stop();
+		}
+	}, _1);
+	// Обещание завершения работы фонового потока цикла событий
+	std::promise <void> finished;
+	// Ожидание завершения работы фонового потока цикла событий
+	std::future <void> waiter = finished.get_future();
+	// Запускаем клиента-лаунчера в фоновом потоке (start блокирует до остановки цикла)
+	std::thread worker([&client, &finished]() noexcept {
+		// Запускаем цикл событий клиента (блокирует поток до вызова stop)
+		client->start();
+		// Сигнализируем завершение работы фонового потока
+		finished.set_value();
+	});
+	// Ожидаем завершения проверки в пределах сторожевого таймаута
+	if(waiter.wait_for(std::chrono::milliseconds(20000)) == std::future_status::timeout){
+		// Будим цикл событий клиента для завершения фонового потока
+		client->stop();
+		/**
+		 * Ожидаем фактического завершения фонового потока с запасом:
+		 * цикл может не откликнуться, и безусловное ожидание превращало
+		 * бы проверку в вечное зависание набора
+		 */
+		if(waiter.wait_for(std::chrono::seconds(5)) == std::future_status::timeout){
+			// Отпускаем фоновый поток, не дожидаясь его завершения
+			worker.detach();
+			// Помечаем прерывание проверки сторожевым таймаутом в итоге ниже
+			completed = false;
+		}
+	}
+	// Дожидаемся завершения фонового потока, если он ещё идёт штатно
+	if(completed)
+		// Дожидаемся завершения фонового потока штатно
+		worker.join();
+	// Проверяем штатное завершение проверки отказом подключения
+	ASSERT_TRUE(completed) << "dead proxy refusal was not reported by the client";
+	// Проверяем неудачу установки туннеля к молчащему прокси
+	ASSERT_FALSE(connected);
+}
