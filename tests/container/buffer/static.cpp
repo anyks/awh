@@ -700,3 +700,48 @@ TEST_F(BufferFixture, AssignmentFormsBufferTest){
 	// Проверяем числовое преобразование пустого буфера
 	ASSERT_EQ(static_cast <size_t> (constructed), 0U);
 }
+
+/**
+ * @brief Метод проверки нормализации сырого буфера и преобразований
+ *
+ * @details raw() на буфере со смещённым началом обязан нормализовать
+ *          хранилище: полезные данные в начале и размер равен размеру
+ *          данных; на пустом буфере raw() обязан освободить память
+ *
+ */
+TEST_F(BufferFixture, RawNormalizationBufferTest){
+	// Создаём буфер данных
+	awh::buffer_t buffer;
+	// Заполняем буфер данными
+	ASSERT_TRUE(buffer.push(std::string("0123456789")));
+	// Извлекаем данные с головы: начало диапазона смещается
+	buffer.consume(4);
+	// Получаем сырой буфер после смещения
+	const std::vector <uint8_t> & raw = buffer.raw();
+	// Сырой буфер обязан содержать только полезные данные остатка
+	ASSERT_EQ(raw.size(), 6U);
+	// Сырой буфер обязан начинаться с остатка данных
+	ASSERT_EQ(std::string(reinterpret_cast <const char *> (raw.data()), raw.size()), "456789");
+	// Проверяем преобразование в вектор байт того же содержимого
+	const std::vector <uint8_t> & converted = static_cast <const std::vector <uint8_t> &> (buffer);
+	// Преобразованный вектор обязан совпасть с сырым
+	ASSERT_EQ(converted, raw);
+	// Проверяем числовое преобразование буфера
+	ASSERT_EQ(static_cast <size_t> (buffer), 6U);
+	// Проверяем указательное преобразование в символьный указатель
+	const char * text = static_cast <const char *> (buffer);
+	// Символьный указатель обязан указать на начало полезных данных
+	ASSERT_EQ(std::string(text, buffer.size()), "456789");
+	// Проверяем указательное преобразование в байтовый указатель
+	const uint8_t * bytes = static_cast <const uint8_t *> (buffer);
+	// Байтовый указатель обязан совпасть с данными сырого буфера
+	ASSERT_EQ(bytes, raw.data());
+	// Очищаем буфер целиком
+	buffer.clear();
+	// Получаем сырой буфер пустого буфера
+	const std::vector <uint8_t> & emptyRaw = buffer.raw();
+	// Сырой буфер пустого буфера обязан быть пустым
+	ASSERT_TRUE(emptyRaw.empty());
+	// Ёмкость пустого буфера после raw() обязана освободиться
+	ASSERT_EQ(buffer.capacity(), 0U);
+}
