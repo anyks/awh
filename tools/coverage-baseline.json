@@ -1,7 +1,7 @@
 {
  "src/alloc": 81.3,
  "src/args": 90.3,
- "src/client": 64.2,
+ "src/client": 65.3,
  "src/codec": 95.1,
  "src/compressor": 86.9,
  "src/container": 80.6,
@@ -12,7 +12,7 @@
  "src/num": 90.2,
  "src/proto": 86.7,
  "src/regex": 93.9,
- "src/server": 53.0,
+ "src/server": 53.4,
  "src/sys": 80.0,
- "src/unit": 46.7
+ "src/unit": 48.5
 }

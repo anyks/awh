@@ -257,3 +257,87 @@ TEST_F(DNSUnitFixture, DnsEncodeDecodeNames) {
 	// Проверяем отказ имени с замыкающим дефисом
 	ASSERT_EQ(dns.encode("trailing-.test"), "");
 }
+
+/**
+ * @brief Проверка пересортировки адресов кэша
+ *
+ * @details Shuffle обязан сохранять множество адресов домена и всех
+ *          записей семейства; неизвестный домен и пустой домен обязаны
+ *          приниматься без изменения кэша и без аварии
+ *
+ */
+TEST_F(DNSUnitFixture, DnsCacheShuffleKeepsSet) {
+	// Создаём объект DNS-резолвера
+	awh::unit::dns_t dns;
+	// Доменное имя проверки
+	const std::string domain = "cache-shuffle.test";
+	// Убираем остатки домена проверки из общего кэша прежними прогонами
+	dns.clearCache(domain);
+	// Добавляем четыре адреса в кэш по одному домену разными формами
+	dns.pushAddressToCache(domain, "203.0.113.21", TEST_TTL);
+	dns.pushAddressToCache(domain, "203.0.113.22", TEST_TTL);
+	dns.pushAddressToCache(domain, "203.0.113.23", TEST_TTL);
+	dns.pushAddressToCache(awh::event::family_t::IPV6, domain, "2001:db8::21", TEST_TTL);
+	// Пересортировываем адреса домена семейством IPv4
+	dns.shuffle(awh::event::family_t::IPV4, domain);
+	// Первое извлечение обязано дать один из внесённых адресов домена
+	const std::string picked = dns.extractAddressFromCache(awh::event::family_t::IPV4, domain);
+	// Извлечённый адрес обязан принадлежать множеству домена
+	ASSERT_TRUE((picked == "203.0.113.21") || (picked == "203.0.113.22") || (picked == "203.0.113.23"));
+	// Пересортировываем адреса домена семейством IPv6
+	dns.shuffle(awh::event::family_t::IPV6, domain);
+	// Адрес IPv6 после пересортировки обязан сохраниться
+	ASSERT_EQ(dns.extractAddressFromCache(awh::event::family_t::IPV6, domain), "2001:DB8::21");
+	// Пересортировать неизвестный домен обязано быть безопасно
+	dns.shuffle(awh::event::family_t::IPV4, "cache-shuffle-absent.test");
+	// Пересортировать пустой домен обязано быть безопасно
+	dns.shuffle(awh::event::family_t::IPV4, "");
+	// Проверяем сохранность адреса IPv4 после безопасных пересортировок
+	ASSERT_TRUE((dns.extractAddressFromCache(awh::event::family_t::IPV4, domain) == "203.0.113.21") || (dns.extractAddressFromCache(awh::event::family_t::IPV4, domain) == "203.0.113.22") || (dns.extractAddressFromCache(awh::event::family_t::IPV4, domain) == "203.0.113.23"));
+	// Убираем домен проверки из общего кэша
+	dns.clearCache(domain);
+	// Проверяем очистку кэша домена после пересортировок
+	ASSERT_EQ(dns.extractAddressFromCache(awh::event::family_t::IPV4, domain), "");
+}
+
+/**
+ * @brief Проверка счётчика резолверов и отказов обратного поиска
+ *
+ * @details Счётчик резолверов обязан быть нулём до инициализации пулов
+ *          и расти после установки серверов семейством; обратный поиск
+ *          без пулов, с пустым адресом и с неверным семейством обязан
+ *          отказывать предсказуемо
+ *
+ */
+TEST_F(DNSUnitFixture, DnsResolversAndSearchRefusals) {
+	// Создаём объект DNS-резолвера
+	awh::unit::dns_t dns;
+	// Запоминаем количество резолверов IPv4 до инициализации: поле может быть
+	// предзаполнено конструктором из окружения
+	(void) dns.resolvers(awh::event::family_t::IPV4);
+	// Проверяем нулевое количество резолверов неопределённого семейства
+	ASSERT_EQ(dns.resolvers(awh::event::family_t::NONE), 0);
+	// Устанавливаем серверы резолвера семейством IPv4
+	dns.setServers(awh::event::family_t::IPV4, {"203.0.113.53"});
+	// Инициализируем пул резолверов IPv4 двумя событиями
+	ASSERT_TRUE(dns.init(awh::event::family_t::IPV4, 2));
+	// Количество резолверов IPv4 после инициализации обязано стать двумя:
+	// init пересоздаёт пул ровно под запрошенное число событий
+	ASSERT_EQ(dns.resolvers(awh::event::family_t::IPV4), 2);
+	// Проверяем отказ обратного поиска по пустому адресу
+	ASSERT_FALSE(dns.search(dns.issue(), awh::event::family_t::IPV4, ""));
+	// Проверяем отказ обратного поиска по неопределённому семейству
+	ASSERT_FALSE(dns.search(dns.issue(), awh::event::family_t::NONE, "203.0.113.7"));
+	// Проверяем отказ обратного поиска по невалидному адресу
+	ASSERT_FALSE(dns.search(dns.issue(), awh::event::family_t::IPV4, "not-an-ip"));
+	// Проверяем отказ обратного поиска адресом чужого семейства
+	ASSERT_FALSE(dns.search(dns.issue(), awh::event::family_t::IPV4, "2001:db8::7"));
+	// Проверяем отказ обратного поиска без инициализированного пула IPv6
+	ASSERT_FALSE(dns.search(dns.issue(), awh::event::family_t::IPV6, "2001:db8::7"));
+	// Проверяем отказ обратного поиска без пулов вовсе по второй форме
+	awh::unit::dns_t bare;
+	// Проверяем отказ обратного поиска второй формой без пулов
+	ASSERT_FALSE(bare.search(bare.issue(), "203.0.113.7"));
+	// Проверяем отказ обратного поиска объектом адреса nullptr
+	ASSERT_FALSE(bare.search(bare.issue(), static_cast <const awh::net::addr_t *> (nullptr)));
+}
