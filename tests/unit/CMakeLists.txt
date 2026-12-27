@@ -117,7 +117,6 @@ if (${GTest_FOUND})
                 dns/late.cpp
                 dns/dot.cpp
                 dns/doh.cpp
-                dns/ntp.cpp
                 dns/icmp.cpp
                 dns/state.cpp
                 notifier.cpp
@@ -129,6 +128,24 @@ if (${GTest_FOUND})
             # Выводим сообщение о сборке тестов для модуля DNS-резолвера
             message(STATUS "Build tests DNS resolver module: No\n")
         endif (${CMAKE_BUILD_${UNIT_TEST_NAME}_DNS_TEST})
+
+        # Указываем что нужно собрать тесты для модуля NTP-клиента
+        option(CMAKE_BUILD_${UNIT_TEST_NAME}_NTP_TEST "Build unit NTP client test for ${UNIT_TEST_NAME}" ON)
+
+        # Если нужно собрать тесты для модуля NTP-клиента
+        if (${CMAKE_BUILD_${UNIT_TEST_NAME}_NTP_TEST})
+            # Выводим сообщение о сборке тестов для модуля NTP-клиента
+            message(STATUS "Build tests NTP client module: Yes\n")
+            # Дополняем список источников тестами для модуля NTP-клиента
+            list(APPEND ${PROJECT_NAME}_UNITTEST_SOURCES
+                ntp/ntp.cpp
+                ntp/static.cpp
+            )
+        # Если не нужно собрать тесты для модуля NTP-клиента
+        else()
+            # Выводим сообщение о сборке тестов для модуля NTP-клиента: No
+            message(STATUS "Build tests NTP client module: No\n")
+        endif (${CMAKE_BUILD_${UNIT_TEST_NAME}_NTP_TEST})
 
         # Указываем что нужно собрать тесты для фундаментных фасадов сервера и клиента
         option(CMAKE_BUILD_${UNIT_TEST_NAME}_FACADE_TEST "Build unit facade test for ${UNIT_TEST_NAME}" ON)

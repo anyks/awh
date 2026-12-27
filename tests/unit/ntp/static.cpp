@@ -1,5 +1,5 @@
 /**
- * @file ntp.cpp
+ * @file static.cpp
  * @date 2026-08-04
  *
  * @license{LicenseRef-AWH-1.0}
@@ -22,8 +22,9 @@
 /**
  * Подключаем заголовочный файлы проекта
  */
-#include "dns.hpp"
+#include "ntp.hpp"
 #include "../../../include/unit/ntp.hpp"
+#include "../../proto/http/proxy/port.hpp"
 
 /**
  * Стандартные заголовочные файлы
@@ -43,7 +44,7 @@ static constexpr uint32_t NTP_DELAY = 300;
  *          бы и при подставном сервере вовсе неработающем
  *
  */
-TEST_F(DNSUnitFixture, NtpOwnAnswerAccepted) {
+TEST_F(NTPUnitFixture, NtpOwnAnswerAccepted) {
 	// Создаём подставной сервер времени
 	NTPStubServer server;
 	// Выполняем запуск подставного сервера времени, отвечающего как положено
@@ -119,7 +120,7 @@ TEST_F(DNSUnitFixture, NtpOwnAnswerAccepted) {
  *       оборваться мгновением прихода чужого пакета
  *
  */
-TEST_F(DNSUnitFixture, NtpForeignAnswerKeepsWaiting) {
+TEST_F(NTPUnitFixture, NtpForeignAnswerKeepsWaiting) {
 	// Создаём подставной сервер времени
 	NTPStubServer server;
 	// Выполняем запуск подставного сервера времени, отвечающего чужой меткой
@@ -196,4 +197,123 @@ TEST_F(DNSUnitFixture, NtpForeignAnswerKeepsWaiting) {
 	 *       чужого пакета, потрачены были бы единицы миллисекунд
 	 */
 	ASSERT_GE(spent, static_cast <int64_t> (NTP_DELAY));
+}
+/**
+ * @brief Проверка всех форм установки серверов NTP-клиента
+ *
+ * @details Установка одним сервером, объектом адреса и с явным семейством,
+ *          а также добавление серверов всеми тремя формами обязаны
+ *          приниматься без аварии; пустые входы обязаны быть безопасны
+ *
+ */
+TEST_F(NTPUnitFixture, NtpServerForms) {
+	// Создаём объект NTP-клиента
+	awh::unit::ntp_t ntp;
+	// Устанавливаем один сервер строкой без семейства
+	ntp.setServer("203.0.113.81");
+	// Устанавливаем сервер IPv6 строкой с явным семейством
+	ntp.setServer(awh::event::family_t::IPV6, "2001:db8::81");
+	// Формируем адрес сервера объектом через парсер
+	awh::net_addr_t parser;
+	// Разбираем IPv4-адрес сервера объектным парсером
+	ASSERT_TRUE(parser.parse("203.0.113.82"));
+	// Получаем разобранный адрес сервера в исходном виде
+	std::unique_ptr <awh::net::addr_t> serverAddr = parser.source(awh::net_addr_t::endian_t::LITTLE);
+	// Устанавливаем сервер объектом
+	ntp.setServer(serverAddr.get());
+	// Добавляем сервер строкой без семейства
+	ntp.addServer("203.0.113.83");
+	// Добавляем сервер IPv6 строкой с явным семейством
+	ntp.addServer(awh::event::family_t::IPV6, "2001:db8::83");
+	// Добавляем сервер объектом повторно
+	ntp.addServer(serverAddr.get());
+	// Устанавливаем список серверов вектором строк
+	ntp.setServers({std::string("203.0.113.84")});
+	// Устанавливаем список серверов вектором объектов
+	ntp.setServers({serverAddr.get()});
+	// Устанавливаем список серверов семейством вектором строк
+	ntp.setServers(awh::event::family_t::IPV4, {std::string("203.0.113.85")});
+	// Сбрасываем сервер пустой строкой: обязана быть безопасной обработка
+	ntp.setServer("");
+	// Сбрасываем сервер nullptr-объектом: обязана быть безопасной обработка
+	ntp.setServer(static_cast <const awh::net::addr_t *> (nullptr));
+	// Добавляем пустой сервер: обязана быть безопасной обработка
+	ntp.addServer("");
+	// Добавляем сервер nullptr-объектом: обязана быть безопасной обработка
+	ntp.addServer(static_cast <const awh::net::addr_t *> (nullptr));
+	// Устанавливаем префикс переменной окружения
+	ntp.setPrefixEnvironment("AWHNTP");
+	// Очищаем префикс переменной окружения пустой строкой
+	ntp.setPrefixEnvironment("");
+	// Устанавливаем срок ожидания до инициализации
+	ntp.setTimeout(1234);
+	// Устанавливаем число попыток до инициализации
+	ntp.setAttempts(7);
+	// Инициализируем клиента после всех установок
+	ASSERT_TRUE(ntp.init(awh::event::family_t::IPV4));
+}
+
+/**
+ * @brief Проверка исчерпания попыток NTP-клиента без сервера
+ *
+ * @details Клиент без отвечающего сервера обязан исчерпать попытки
+ *          и сообщить об этом колбэком «attempts» за отпущенное время,
+ *          а не зависнуть
+ *
+ */
+TEST_F(NTPUnitFixture, NtpSilentServerExhausts) {
+	// Подбираем свободный порт без слушателя пробной привязкой
+	const uint16_t silentPort = pickTestPort(55100);
+	// Создаём объект NTP-клиента
+	awh::unit::ntp_t ntp;
+	// Устанавливаем порт молчащего адресата без слушателя
+	ntp.setTargetPort(silentPort);
+	// Устанавливаем срок ожидания ответа сервера времени
+	ntp.setTimeout(NTP_DELAY);
+	// Устанавливаем две попытки обращения к серверу времени
+	ntp.setAttempts(2);
+	// Устанавливаем адрес подставного сервера времени
+	ntp.setServers(awh::event::family_t::IPV4, {"127.0.0.1"});
+	// Инициализируем NTP-клиента
+	ASSERT_TRUE(ntp.init(awh::event::family_t::IPV4));
+	// Признак исчерпания числа попыток
+	bool exhausted = false;
+	// Полученный счётчик исчерпанных попыток
+	uint8_t attempts = 0;
+	/**
+	 * Устанавливаем функцию обратного вызова на исчерпание числа попыток
+	 */
+	ntp.on <void (const uint8_t)> (
+		"attempts", [&ntp, &exhausted, &attempts](const uint8_t count) noexcept -> void {
+			// Запоминаем признак исчерпания числа попыток
+			exhausted = true;
+			// Запоминаем полученный счётчик попыток
+			attempts = count;
+			// Останавливаем работу клиента
+			ntp.stop();
+		}, std::placeholders::_1
+	);
+	/**
+	 * Устанавливаем функцию обратного вызова на событие клиента
+	 */
+	ntp.on <void (const awh::event::status_t)> (
+		"status", [&ntp](const awh::event::status_t status) noexcept -> void {
+			// Если клиент запущен
+			if(status == awh::event::status_t::LAUNCHED)
+				// Синхронизируем время с сервером
+				ntp.sync();
+		}, std::placeholders::_1
+	);
+	// Замеряем время начала обращения к серверу времени
+	const auto start = std::chrono::steady_clock::now();
+	// Запускаем работу клиента
+	ntp.start();
+	// Запоминаем время, потраченное на обращение
+	const int64_t spent = std::chrono::duration_cast <std::chrono::milliseconds> (std::chrono::steady_clock::now() - start).count();
+	// Проверяем исчерпание числа попыток молчащим адресатом
+	ASSERT_TRUE(exhausted);
+	// Счётчик попыток обязан быть ненулевым
+	ASSERT_GT(attempts, static_cast <uint8_t> (0));
+	// Обмен обязан продлиться не меньше двух сроков ожидания
+	ASSERT_GE(spent, static_cast <int64_t> (NTP_DELAY * 2 - 50));
 }
