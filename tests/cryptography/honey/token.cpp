@@ -419,3 +419,36 @@ TEST_F(TokenFixture, ForeignProofIsRefused){
 	// Доказательство чужого контейнера обязано быть отвергнуто
 	EXPECT_FALSE(honey.read(other.data(), other.size(), viewOf(text), back, std::string_view(), proof.data(), proof.size(), this->anchor.get()));
 }
+
+/**
+ * @brief Проверка локальных отказов якоря токена без модуля
+ *
+ * @details Токен с отсутствующим модулем PKCS#11 обязан быть неготовым:
+ *          сертификат пуст, подпись и проверка отказывают, а время
+ *          якоря обязано отдаваться делегированием часам проверки
+ *
+ */
+TEST(HoneyTokenLocal, MissingModuleIsNotReady){
+	// Часы проверки с заданным временем
+	FixedClock clock(424242);
+	// Якорь токена с отсутствующим модулем
+	awh::honey::token_t anchor("/nonexistent/awh-no-such-pkcs11.so", "pkcs11:token=absent", "", awh::honey::token_t::scheme_t::PKCS1, clock);
+	// Токен без модуля обязан быть неготовым
+	ASSERT_FALSE(anchor.ready());
+	// Сертификат неготового токена обязан быть пустым
+	ASSERT_TRUE(anchor.certificate().empty());
+	// Подпись неготовым токеном обязана отказать
+	std::vector <uint8_t> signature;
+	// Подписываем сообщение неготовым токеном и проверяем отказ
+	ASSERT_FALSE(anchor.sign("proof-message", 13, signature));
+	// Подпись после отказа обязана остаться пустой
+	ASSERT_TRUE(signature.empty());
+	// Проверка подписи неготовым токеном обязана отказать
+	ASSERT_FALSE(anchor.check("proof-message", 13, signature));
+	// Время якоря обязано делегироваться часам проверки
+	uint64_t now = 0;
+	// Получаем время якоря и проверяем делегацию
+	ASSERT_TRUE(anchor.now(now));
+	// Время якоря обязано совпасть с временем часов проверки
+	ASSERT_EQ(now, 424242U);
+}

@@ -469,6 +469,45 @@ TEST_F(TsaFixture, ExpiredProofIsRefused){
  * @details Без якоря доказательство не проверяется, а доказательство чужого контейнера не подходит
  *
  */
+/**
+ * @brief Проверка локальных отказов якоря сервиса времени с мёртвым транспортом
+ *
+ * @details Транспорт, всегда отказывающий обмену и отвечающий пустотой,
+ *          обязан давать отказ подписи, проверки и времени якоря без
+ *          обращения к живому сервису
+ *
+ */
+TEST(HoneyTsaLocal, DeadTransportIsRefused){
+	// Транспорт обмена, всегда отказывающий
+	awh::honey::tsa_t dead([](const std::vector <uint8_t> &, std::vector <uint8_t> &) noexcept -> bool {
+		// Мёртвый транспорт обмен не состоялся
+		return false;
+	}, {});
+	// Подпись мёртвым транспортом обязана отказать
+	std::vector <uint8_t> signature;
+	// Подписываем сообщение мёртвым якорем и проверяем отказ
+	ASSERT_FALSE(dead.sign("proof-message", 13, signature));
+	// Подпись после отказа обязана остаться пустой
+	ASSERT_TRUE(signature.empty());
+	// Проверка подписи мёртвым транспортом обязана отказать
+	ASSERT_FALSE(dead.check("proof-message", 13, signature));
+	// Время мёртвого якоря обязано отказать
+	uint64_t now = 0;
+	// Получаем время мёртвого якоря и проверяем отказ
+	ASSERT_FALSE(dead.now(now));
+	// Сертификат мёртвого якоря обязан быть пустым
+	ASSERT_TRUE(dead.certificate().empty());
+	// Транспорт, отвечающий пустотой, обязан отказываться обменом
+	awh::honey::tsa_t empty([](const std::vector <uint8_t> &, std::vector <uint8_t> & response) noexcept -> bool {
+		// Транспорт отвечает пустым буфером
+		response.clear();
+		// Флаг обмена формально истинный при пустом ответе
+		return true;
+	}, {});
+	// Подпись пустым транспортом обязана отказать
+	ASSERT_FALSE(empty.sign("proof-message", 13, signature));
+}
+
 TEST_F(TsaFixture, ForeignProofIsRefused){
 	// Состояние генератора псевдослучайных чисел
 	uint64_t state = 0x3C6EF372FE94F82B;

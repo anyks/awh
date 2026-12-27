@@ -1487,6 +1487,41 @@ TEST_F(CryptoFixture, UnknownHashCryptoTest){
 }
 
 /**
+ * @brief Тест отказов остальных форм хэширования и подписи
+ *
+ * @details Неизвестный тип хэш-суммы обязан отказывать пустым результатом
+ *          в каждой форме: строковый ключ, векторный буфер входа и
+ *          векторный результат; пустой вход обязан отказывать так же
+ *
+ */
+TEST_F(CryptoFixture, HashFormsRefusalCryptoTest){
+	// Текст для хэширования
+	const std::string text = "Anyks Framework";
+	// Ключ подписи строкой
+	const std::string key = "secret";
+	// Неизвестный тип хэширования векторного входа обязан отказать пустым результатом
+	EXPECT_TRUE(this->_crypto->hash <std::string> (std::vector <uint8_t> (text.begin(), text.end()), static_cast <awh::crypto_t::hash_t> (0xFE)).empty());
+	// Неизвестный тип хэширования в векторный результат обязан отказать пустым результатом
+	EXPECT_TRUE(this->_crypto->hash <std::vector <uint8_t>> (text, static_cast <awh::crypto_t::hash_t> (0xFE)).empty());
+	// Неизвестный тип хэширования в символьный вектор обязан отказать пустым результатом
+	EXPECT_TRUE(this->_crypto->hash <std::vector <char>> (text, static_cast <awh::crypto_t::hash_t> (0xFE)).empty());
+	// Неизвестный тип подписи строковым ключом обязан отказать пустым результатом
+	EXPECT_TRUE(this->_crypto->hmac <std::string> (key, text, static_cast <awh::crypto_t::hash_t> (0xFE)).empty());
+	// Неизвестный тип подписи векторного входа обязан отказать пустым результатом
+	EXPECT_TRUE(this->_crypto->hmac <std::string> (std::string_view(key), std::vector <uint8_t> (text.begin(), text.end()), static_cast <awh::crypto_t::hash_t> (0xFE)).empty());
+	// Неизвестный тип подписи в векторный результат обязан отказать пустым результатом
+	EXPECT_TRUE(this->_crypto->hmac <std::vector <uint8_t>> (key, text, static_cast <awh::crypto_t::hash_t> (0xFE)).empty());
+	// Пустой вход хэширования с известным типом обязан отказать пустым результатом
+	EXPECT_TRUE(this->_crypto->hash <std::string> (std::string_view{}, awh::crypto_t::hash_t::SHA256).empty());
+	// Пустой вход подписи с известным типом обязан отказать пустым результатом
+	EXPECT_TRUE(this->_crypto->hmac <std::string> (key, std::string_view{}, awh::crypto_t::hash_t::SHA256).empty());
+	// Известный тип хэширования векторного входа обязан дать непустой результат
+	EXPECT_FALSE(this->_crypto->hash <std::string> (std::vector <uint8_t> (text.begin(), text.end()), awh::crypto_t::hash_t::SHA256).empty());
+	// Известный тип подписи векторного входа обязан дать непустой результат
+	EXPECT_FALSE(this->_crypto->hmac <std::string> (std::string_view(key), std::vector <uint8_t> (text.begin(), text.end()), awh::crypto_t::hash_t::SHA256).empty());
+}
+
+/**
  * @brief Тест разрядности ввозимого ключа RSA
  *
  * @details Выработка ключа отвергает разрядность ниже двух тысяч, а ввод принимал
