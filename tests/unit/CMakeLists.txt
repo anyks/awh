@@ -120,6 +120,7 @@ if (${GTest_FOUND})
                 dns/ntp.cpp
                 dns/icmp.cpp
                 dns/state.cpp
+                notifier.cpp
             )
         # Если не нужно собрать тесты для модуля DNS-резолвера
         else()
