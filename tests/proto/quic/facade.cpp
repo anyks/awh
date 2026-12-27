@@ -46,6 +46,8 @@
  * Подключаем заголовочные файлы фасадов клиента и сервера
  */
 #include "../../../include/client/client.hpp"
+#include "../../../include/unit/quic/client.hpp"
+#include "../../../include/unit/quic/server.hpp"
 #include "../../../include/server/server.hpp"
 #include "../../../include/sys/log.hpp"
 
@@ -1263,3 +1265,191 @@ TEST_F(QuicFacadeTest, BaseFacadeTcpDataSourcePull){
 	// Проверяем, что принятый объём побайтово совпал с образцом источника
 	EXPECT_EQ(probe.rx, probe.payload) << "Принятый объём не совпадает с образцом источника";
 }
+
+/**
+ * @brief Тест отказов делегатов юнитов QUIC без события
+ *
+ * @details Юнит клиента без контекста безопасности и без события обязан
+ *          отказывать предсказуемо: issue возвращает нуль, подключение,
+ *          пауза, возобновление, отключение, приём и отправка отказывают,
+ *          чтение опций и адресов отдаёт пустые значения, а серверный юнит
+ *          без слушателя отвечает тем же по своим делегатам
+ *
+ */
+TEST_F(QuicFacadeTest, UnitDelegatesRefuseWithoutEvent){
+	// Создаём юнит клиента QUIC без контекста безопасности
+	awh::unit::quic_client_t client;
+	// Проверяем отказ создания события клиентом без контекста безопасности
+	ASSERT_EQ(client.issue(event::family_t::IPV4), 0);
+	// Проверяем отказ подключения неизвестного события
+	ASSERT_FALSE(client.connect(424242));
+	// Проверяем отказ подключения списка с одним неизвестным событием
+	ASSERT_FALSE(client.connect(std::vector <event::id_t>{424242}));
+	// Проверяем отказ подключения пустого списка событий
+	ASSERT_FALSE(client.connect(std::vector <event::id_t>{}));
+	// Проверяем отказ паузы неизвестного события
+	ASSERT_FALSE(client.pause(424242));
+	// Проверяем отказ возобновления неизвестного события
+	ASSERT_FALSE(client.resume(424242));
+	// Проверяем отказ отключения неизвестного события
+	ASSERT_FALSE(client.disconnect(424242));
+	// Проверяем отказ фиксации неизвестного события
+	ASSERT_FALSE(client.commit(424242));
+	// Проверяем отказ запуска неизвестного события
+	ASSERT_FALSE(client.launch(424242));
+	// Проверяем отказ приёма неизвестного события
+	ASSERT_FALSE(client.recv(424242));
+	// Проверяем нулевую отправку неизвестного события
+	ASSERT_EQ(client.send(424242, "data", 4), 0U);
+	// Проверяем нулевую отправку потоком без соединения
+	ASSERT_EQ(client.send(7, "data", 4), 0U);
+	// Проверяем отказ PING без соединения
+	ASSERT_FALSE(client.ping(7));
+	// Проверяем отказ сброса потока без соединения
+	ASSERT_FALSE(client.reset(7, 0));
+	// Проверяем отказ открытия потока без соединения
+	ASSERT_EQ(client.open(false), awh::proto::quic::connection_t::INVALID_STREAM);
+	// Проверяем отказ датаграммы приложения без соединения
+	ASSERT_FALSE(client.datagram("data"));
+	// Проверяем нулевой предел датаграмм приложения без соединения
+	ASSERT_EQ(client.datagrams(), 0U);
+	// Проверяем отказ досрочных данных без соединения
+	ASSERT_FALSE(client.early());
+	// Проверяем пустой ALPN без соединения
+	ASSERT_EQ(client.alpn().protocol, "");
+	// Устанавливаем водяные метки без соединения: обязаны быть безопасны
+	client.sendWaterMarks(1024, 512);
+	// Назначаем источник данных потока без соединения: обязан быть безопасен
+	client.dataSource(7, awh::proto::quic::connection_t::data_source_callback_t());
+	// Устанавливаем уведомление о перегрузке пути
+	client.ecn(true);
+	// Устанавливаем токен проверки адреса
+	client.token("unit-token");
+	// Проверяем сохранённый токен проверки адреса
+	ASSERT_EQ(client.token(), "unit-token");
+	// Сбрасываем токен проверки адреса пустой строкой
+	client.token("");
+	// Проверяем пустой токен после сброса
+	ASSERT_EQ(client.token(), "");
+	// Проверяем пустой интерфейс неизвестного события
+	ASSERT_EQ(client.getIface(424242), "");
+	// Проверяем отказ установки интерфейса неизвестного события
+	ASSERT_FALSE(client.setIface(424242, "lo"));
+	// Проверяем нулевой внутренний порт неизвестного события
+	ASSERT_EQ(client.getSourcePort(424242), 0);
+	// Проверяем отказ установки внутреннего порта неизвестного события
+	ASSERT_FALSE(client.setSourcePort(424242, 1080));
+	// Проверяем нулевой порт цели неизвестного события
+	ASSERT_EQ(client.getTargetPort(424242), 0);
+	// Проверяем отказ установки порта цели неизвестного события
+	ASSERT_FALSE(client.setTargetPort(424242, 1080));
+	// Проверяем пустой адрес цели неизвестного события
+	ASSERT_EQ(client.getTarget(424242), "");
+	// Проверяем отказ установки адреса цели неизвестному событию
+	ASSERT_FALSE(client.setTarget(424242, "127.0.0.1"));
+	// Создаём приёмник объектной формы адреса цели
+	std::unique_ptr <awh::net::addr_t> target;
+	// Проверяем отказ объектной формы адреса цели неизвестного события
+	ASSERT_FALSE(client.getTarget(424242, target));
+	// Проверяем отказ смены цели неизвестного события
+	ASSERT_FALSE(client.retarget(424242, "127.0.0.1", 443));
+	// Проверяем отказ сплайса неизвестных событий
+	ASSERT_FALSE(client.splice(424242, 424243));
+	// Проверяем нулевые опции неизвестного события
+	ASSERT_EQ(client.getOptions(424242), 0);
+	// Проверяем отказ установки опций неизвестного события
+	ASSERT_FALSE(client.setOptions(424242, event::options::NO_IO_BLOCK));
+	// Проверяем отказ установки опции неизвестного события
+	ASSERT_FALSE(client.setOption(424242, event::options::TCP_NO_DELAY, true));
+	// Проверяем минимальные хопы неизвестного события
+	ASSERT_EQ(client.getHops(424242), awh::event::hops_t::LOOPBACK);
+	// Проверяем отказ установки хопов неизвестному событию
+	ASSERT_FALSE(client.setHops(424242, awh::event::hops_t::LOOPBACK));
+	// Проверяем нулевое число хопов неизвестного события
+	ASSERT_EQ(client.getCountHops(424242), 0);
+	// Проверяем отказ установки числа хопов неизвестному событию
+	ASSERT_FALSE(client.setCountHops(424242, 1));
+	// Проверяем пустой адрес неизвестного события
+	ASSERT_EQ(client.getAddress(424242, awh::event::address_t::IPV4), "");
+	// Проверяем отказ установки адреса неизвестному событию
+	ASSERT_FALSE(client.setAddress(424242, awh::event::address_t::IPV4, "127.0.0.1"));
+	// Проверяем неопределённый режим трансляции неизвестного события
+	ASSERT_EQ(client.getDelivery(424242), awh::event::delivery_mode_t::NONE);
+	// Проверяем отказ установки режима трансляции неизвестному событию
+	ASSERT_FALSE(client.setDelivery(424242, awh::event::delivery_mode_t::UNICAST));
+	// Проверяем нулевой размер буфера неизвестного события
+	ASSERT_EQ(client.getBufferSize(424242, awh::event::action_t::READ), 0U);
+	// Проверяем отказ установки размера буфера неизвестного события
+	ASSERT_FALSE(client.setBufferSize(424242, awh::event::action_t::READ, 4096));
+	// Проверяем неопределённый режим использования таймаута чтения неизвестного события
+	ASSERT_EQ(client.getUsageReadTimeout(424242), awh::event::usage_t::NONE);
+	// Устанавливаем режим использования таймаута чтения неизвестному событию
+	client.setUsageReadTimeout(424242, awh::event::usage_t::REUSABLE);
+	// Проверяем нулевой таймаут неизвестного события
+	ASSERT_EQ(client.getTimeout(424242, awh::event::action_t::READ), 0U);
+	// Устанавливаем таймаут неизвестному событию
+	client.setTimeout(424242, awh::event::action_t::READ, 250);
+	// Проверяем отказ пропускной способности неизвестного события
+	ASSERT_FALSE(client.bandwidth(424242, awh::event::limiting_t::EGRESS, "1mbps"));
+	// Проверяем отказ keep-alive неизвестного события
+	ASSERT_FALSE(client.keepAlive(424242, 1, 1, 1));
+	// Проверяем нулевой MTU неизвестного события
+	ASSERT_EQ(client.getMaximumTransmissionUnit(424242), 0);
+	// Проверяем отказ установки MTU неизвестному событию
+	ASSERT_FALSE(client.setMaximumTransmissionUnit(424242, 1200));
+	// Проверяем неопределённый режим обнаружения MTU неизвестного события
+	ASSERT_EQ(client.getMaximumTransmissionUnitDiscover(424242), awh::event::mtu_discover_t::NONE);
+	// Проверяем отказ режима обнаружения MTU неизвестному событию
+	ASSERT_FALSE(client.setMaximumTransmissionUnitDiscover(424242, awh::event::mtu_discover_t::PROBE));
+	// Проверяем нулевой DSCP неизвестного события
+	ASSERT_EQ(client.getDifferentiatedServicesCodePoint(424242), awh::event::dscp_t::CS0);
+	// Проверяем отказ установки DSCP неизвестному событию
+	ASSERT_FALSE(client.setDifferentiatedServicesCodePoint(424242, awh::event::dscp_t::CS0));
+	// Проверяем отказ мультикаст-подписки неизвестного события
+	ASSERT_FALSE(client.membership(424242, awh::event::mode_t::ENABLED, "239.0.0.1", "127.0.0.1", 5000));
+	// Проверяем отказ мультикаст-подписки объектами неизвестного события
+	ASSERT_FALSE(client.membership(424242, awh::event::mode_t::ENABLED, static_cast <const awh::net::addr_t *> (nullptr), static_cast <const awh::net::addr_t *> (nullptr), 5000));
+	// Создаём юнит сервера QUIC без слушателя
+	awh::unit::quic_server_t server;
+	// Проверяем отказ паузы неизвестного слушателя
+	ASSERT_FALSE(server.pause(424242));
+	// Проверяем отказ возобновления неизвестного слушателя
+	ASSERT_FALSE(server.resume(424242));
+	// Проверяем отказ фиксации неизвестного слушателя
+	ASSERT_FALSE(server.commit(424242));
+	// Проверяем отказ запуска неизвестного слушателя
+	ASSERT_FALSE(server.launch(424242));
+	// Проверяем нулевой порт неизвестного слушателя
+	ASSERT_FALSE(server.getPort(424242) != 0);
+	// Проверяем отказ установки порта неизвестному слушателю
+	ASSERT_FALSE(server.setPort(424242, 1080));
+	// Проверяем пустой интерфейс неизвестного слушателя
+	ASSERT_EQ(server.getIface(424242), "");
+	// Проверяем режим кластера по умолчанию
+	ASSERT_EQ(server.clusterMode(), awh::event::mode_t::DISABLED);
+	// Устанавливаем режим кластера включённым
+	server.clusterMode(awh::event::mode_t::ENABLED);
+	// Проверяем включённый режим кластера после установки
+	ASSERT_EQ(server.clusterMode(), awh::event::mode_t::ENABLED);
+	// Устанавливаем число процессов кластера из числа ядер
+	server.clusterCount(0);
+	// Устанавливаем число процессов кластера явно
+	server.clusterCount(2);
+	// Устанавливаем тип события кластера без инициализированного кластера
+	server.clusterSetTypeEventMessage(event::type_t::STREAM);
+	// Проверяем нулевое вещание кластера без процесса
+	ASSERT_EQ(server.clusterBroadcast("data", 4), 0U);
+	// Проверяем нулевую отправку кластера без процесса
+	ASSERT_EQ(server.clusterSend("data", 4), 0U);
+	// Проверяем нулевую отправку кластеру неизвестного процесса
+	ASSERT_EQ(server.clusterSend(static_cast <pid_t> (424242), "data", 4), 0U);
+	// Устанавливаем флаг перерождения кластера без инициализированного кластера
+	server.clusterRebirth(true);
+	// Устанавливаем предел перерождения кластера без инициализированного кластера
+	server.clusterRebirthLimit(2, 1000);
+	// Проверяем нулевой размер буфера кластера неизвестного процесса
+	ASSERT_EQ(server.clusterGetBufferSize(static_cast <pid_t> (424242), awh::event::action_t::READ), 0U);
+	// Проверяем отказ установки размера буфера кластера неизвестному процессу
+	ASSERT_FALSE(server.clusterSetBufferSize(static_cast <pid_t> (424242), awh::event::action_t::READ, 4096));
+}
+
