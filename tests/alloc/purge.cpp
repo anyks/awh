@@ -2262,8 +2262,8 @@ TEST_F(AllocFixture, StartupOnlySettingsAreNotOverwritten){
  *
  * @details Настройки TIMED обязаны заводить поток обслуживания и отдавать
  *          системе свободное по отсрочке без явной просьбы приложения:
- *          после churn и ожидания отсрочки счётчик отданного обязан вырасти,
- *          а возврат к MANUAL обязан оставить поток работающим, но без
+ *          после churn свободное в куче обязано уйти обходом потока, а
+ *          возврат к MANUAL обязан оставить поток работающим, но без
  *          новых обходов отдачи
  *
  */
@@ -2282,18 +2282,18 @@ TEST_F(AllocFixture, TimedPurgeReturnsWithoutRequest){
 	(void) awh::alloc::allocator::purge();
 	// Набираем и освобождаем память
 	::churn(4096, 8192);
-	// Запоминаем отданное системе до ожидания обхода
-	const size_t before = awh::alloc::allocator::property(awh::alloc::property_t::UNMAPPED);
-	// Ожидаем прохода тактов потока обслуживания (шаг 50 мс) с запасом опросом до двух секунд
+	// Ожидаем освобождения кучи потоком обслуживания опросом до двух секунд:
+	// свободное обязано уйти, а счётчик отданного может и не вырасти, когда
+	// страницы повторно берутся уже отданными системе областями
 	const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(2000);
 	/**
-	 * Ожидаем роста счётчика отданного до срока
+	 * Ожидаем ухода свободного из кучи до срока
 	 */
-	while((awh::alloc::allocator::property(awh::alloc::property_t::UNMAPPED) <= before) && (std::chrono::steady_clock::now() < deadline))
-		// Пауза между опросами счётчика отданного
+	while((awh::alloc::allocator::property(awh::alloc::property_t::PAGEFREE) > 0) && (std::chrono::steady_clock::now() < deadline))
+		// Пауза между опросами свободного в куче
 		std::this_thread::sleep_for(std::chrono::milliseconds(50));
-	// Отданное системе обязано вырасти без явной просьбы purge()
-	EXPECT_GT(awh::alloc::allocator::property(awh::alloc::property_t::UNMAPPED), before);
+	// Свободного в страничной куче после обхода потока не должно статься
+	EXPECT_EQ(awh::alloc::allocator::property(awh::alloc::property_t::PAGEFREE), static_cast <size_t> (0));
 	// Возвращаем отдачу лишь по просьбе
 	options.purgeMode = awh::alloc::purge_t::MANUAL;
 	// Применяем возвращённую настройку: поток остаётся, обходы прекращаются
@@ -2304,8 +2304,8 @@ TEST_F(AllocFixture, TimedPurgeReturnsWithoutRequest){
  * @brief Тест отдачи при освобождении (ONFREE)
  *
  * @details Настройки ONFREE с нулевыми отсрочкой и порогом обязаны отдавать
- *          свободное системе прямо на освобождении: после churn отданное
- *          системе обязано вырасти без отдельной просьбы purge()
+ *          свободное системе прямо на освобождении: после churn свободного
+ *          в куче остаться не должно
  *
  */
 TEST_F(AllocFixture, OnFreePurgeReturnsOnFree){
