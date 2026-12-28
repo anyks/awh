@@ -71,6 +71,14 @@ class DNSStubServer {
 		uint32_t _foreign;
 		// Код итога ответа сервера имён (rcode)
 		uint8_t _rcode;
+		/**
+		 * Вид записи, выдаваемой в ответе стаба
+		 *
+		 * @note Вид берётся из вопроса: сервер отвечает записью того же вида,
+		 *       что спрашивали, - резолвер разбирает ответ по виду записи
+		 *
+		 */
+		uint16_t _qtype;
 	private:
 		// Признак работы нити сервера
 		std::atomic <bool> _running;
@@ -107,11 +115,12 @@ class DNSStubServer {
 		 * @param delay   задержка ответа на вопрос в миллисекундах
 		 * @param silent  признак того, что отвечать на вопросы не следует вовсе
 		 * @param foreign число ответов, выдаваемых с подменённым номером вопроса
+		 * @param qtype   вид записи, выдаваемой в ответе
 		 * @param rcode   код итога ответа сервера имён
 		 * @return        результат запуска сервера
 		 *
 		 */
-		bool start(const uint32_t delay, const bool silent, const uint32_t foreign = 0, const uint8_t rcode = 0) noexcept;
+		bool start(const uint32_t delay, const bool silent, const uint32_t foreign = 0, const uint8_t rcode = 0, const uint16_t qtype = 1) noexcept;
 		/**
 		 * @brief Метод остановки сервера
 		 *

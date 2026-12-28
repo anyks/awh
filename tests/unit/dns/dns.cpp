@@ -66,6 +66,12 @@
  *
  */
 static constexpr uint8_t STUB_ADDRESS[4] = {192, 0, 2, 77};
+// Эталонный IPv6-адрес AAAA-ответа стаба: документальный префикс 2001:db8::77
+static constexpr uint8_t STUB_ADDRESS_V6[16] = {0x20, 0x01, 0x0D, 0xB8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x4D};
+// Эталонный текст TXT-ответа стаба
+static constexpr char STUB_TEXT[] = "stub-txt-body";
+// Эталонные числовые поля SOA-ответа стаба: serial, refresh, retry, expire, minimum
+static constexpr uint32_t STUB_SOA_FIELDS[5] = {20261228, 7200, 3600, 1209600, 300};
 
 /**
  * @brief Размер заголовка сообщения DNS в октетах
@@ -79,7 +85,7 @@ static constexpr size_t DNS_HEADER_SIZE = 12;
  *
  */
 DNSStubServer::DNSStubServer() noexcept :
- _fd(-1), _port(0), _delay(0), _silent(false), _foreign(0), _rcode(0), _running(false), _received(0) {}
+ _fd(-1), _port(0), _delay(0), _silent(false), _foreign(0), _rcode(0), _qtype(1), _running(false), _received(0) {}
 
 /**
  * @brief Деструктор класса "DNSStubServer"
@@ -118,11 +124,12 @@ uint32_t DNSStubServer::received() const noexcept {
  * @param delay   задержка ответа на вопрос в миллисекундах
  * @param silent  признак того, что отвечать на вопросы не следует вовсе
  * @param foreign число ответов, выдаваемых с подменённым номером вопроса
+ * @param qtype   вид записи, выдаваемой в ответе
  * @param rcode   код итога ответа сервера имён
  * @return        результат запуска сервера
  *
  */
-bool DNSStubServer::start(const uint32_t delay, const bool silent, const uint32_t foreign, const uint8_t rcode) noexcept {
+bool DNSStubServer::start(const uint32_t delay, const bool silent, const uint32_t foreign, const uint8_t rcode, const uint16_t qtype) noexcept {
 	// Запоминаем задержку ответа на вопрос
 	this->_delay = delay;
 	// Запоминаем признак того, что отвечать не следует
@@ -131,6 +138,8 @@ bool DNSStubServer::start(const uint32_t delay, const bool silent, const uint32_
 	this->_foreign = foreign;
 	// Запоминаем код итога ответа сервера имён
 	this->_rcode = rcode;
+	// Запоминаем вид записи, выдаваемой в ответе
+	this->_qtype = qtype;
 	// Выполняем создание дейтаграммного сокета
 	this->_fd = ::socket(AF_INET, SOCK_DGRAM, 0);
 	// Если сокет создать не удалось
@@ -314,8 +323,8 @@ void DNSStubServer::run() noexcept {
 		answer.push_back(0xC0);
 		answer.push_back(static_cast <uint8_t> (DNS_HEADER_SIZE));
 		// Дописываем вид записи ответа
-		answer.push_back(0x00);
-		answer.push_back(0x01);
+		answer.push_back(static_cast <uint8_t> ((this->_qtype >> 8) & 0xFF));
+		answer.push_back(static_cast <uint8_t> (this->_qtype & 0xFF));
 		// Дописываем разряд записи ответа
 		answer.push_back(0x00);
 		answer.push_back(0x01);
@@ -324,14 +333,139 @@ void DNSStubServer::run() noexcept {
 		answer.push_back(0x00);
 		answer.push_back(0x00);
 		answer.push_back(0x3C);
-		// Дописываем размер данных записи ответа
-		answer.push_back(0x00);
-		answer.push_back(0x04);
+		// Собираемые данные записи ответа по её виду
+		std::vector <uint8_t> rdata;
 		/**
-		 * Дописываем сам адрес записи ответа
+		 * @brief Функция дописывания имени в развёрнутой записи
+		 *
 		 */
-		for(const uint8_t octet : STUB_ADDRESS)
-			// Дописываем октет адреса
+		const auto appendName = [&rdata](const char * name) noexcept -> void {
+			/**
+			 * Перебираем метки имени до завершающего нуля
+			 */
+			for(const char * p = name; *p != '\0';){
+				// Начало очередной метки имени
+				const char * label = p;
+				/**
+				 * Ищем конец очередной метки
+				 */
+				while((*p != '.') && (*p != '\0'))
+					// Сдвигаемся к следующему символу метки
+					p++;
+				// Длина очередной метки имени
+				const size_t length = static_cast <size_t> (p - label);
+				// Дописываем длину метки
+				rdata.push_back(static_cast <uint8_t> (length));
+				/**
+				 * Дописываем символы метки в данные записи
+				 */
+				for(size_t i = 0; i < length; i++)
+					// Дописываем символ метки
+					rdata.push_back(static_cast <uint8_t> (label[i]));
+				// Если метка не последняя - пропускаем разделитель
+				if(*p == '.')
+					// Сдвигаемся за разделитель меток
+					p++;
+			}
+			// Дописываем завершающий нуль развёрнутого имени
+			rdata.push_back(0x00);
+		};
+		/**
+		 * Определяем вид записи и собираем её данные
+		 */
+		switch(static_cast <uint8_t> (this->_qtype)){
+			// A-запись: четыре октета адреса как прежде
+			case 1: {
+				/**
+				 * Дописываем сам адрес записи ответа
+				 */
+				for(const uint8_t octet : STUB_ADDRESS)
+					// Дописываем октет адреса
+					rdata.push_back(octet);
+			} break;
+			// AAAA-запись: шестнадцать октетов адреса
+			case 28: {
+				/**
+				 * Дописываем октеты адреса через эталонную текстовую форму
+				 */
+				for(const uint8_t octet : STUB_ADDRESS_V6)
+					// Дописываем октет адреса
+					rdata.push_back(octet);
+			} break;
+			// NS-запись: развёрнутое имя сервера имён
+			case 2:
+				// Дописываем имя сервера имён в данные записи
+				appendName("ns1.stub.test");
+			break;
+			// CNAME-запись: развёрнутое каноническое имя
+			case 5:
+				// Дописываем имя канонического адресата в данные записи
+				appendName("alias.stub.test");
+			break;
+			// MX-запись: приоритет и развёрнутое имя почтового сервера
+			case 15: {
+				// Дописываем приоритет почтового сервера
+				rdata.push_back(0x00);
+				// Дописываем приоритет почтового сервера
+				rdata.push_back(0x0A);
+				// Дописываем имя почтового сервера в данные записи
+				appendName("mail.stub.test");
+			} break;
+			// TXT-запись: длина и текст текстовой строки
+			case 16: {
+				// Дописываем длину текстовой строки
+				rdata.push_back(static_cast <uint8_t> (sizeof(STUB_TEXT) - 1));
+				/**
+				 * Дописываем саму текстовую строку
+				 */
+				for(size_t i = 0; i < (sizeof(STUB_TEXT) - 1); i++)
+					// Дописываем символ текстовой строки
+					rdata.push_back(static_cast <uint8_t> (STUB_TEXT[i]));
+			} break;
+			// SOA-запись: два имени и пять числовых полей по четыре октета
+			case 6: {
+				// Дописываем имя главного сервера зоны в данные записи
+				appendName("ns1.stub.test");
+				// Дописываем имя ответственного лица зоны в данные записи
+				appendName("hostmaster.stub.test");
+				/**
+				 * Дописываем пять числовых полей SOA-записи
+				 */
+				for(const uint32_t value : STUB_SOA_FIELDS){
+					// Дописываем старший октет числового поля
+					rdata.push_back(static_cast <uint8_t> ((value >> 24) & 0xFF));
+					// Дописываем второй октет числового поля
+					rdata.push_back(static_cast <uint8_t> ((value >> 16) & 0xFF));
+					// Дописываем третий октет числового поля
+					rdata.push_back(static_cast <uint8_t> ((value >> 8) & 0xFF));
+					// Дописываем младший октет числового поля
+					rdata.push_back(static_cast <uint8_t> (value & 0xFF));
+				}
+			} break;
+			// PTR-запись: развёрнутое имя из обратной зоны
+			case 12:
+				// Дописываем имя обратной записи в данные записи
+				appendName("host77.stub.test");
+			break;
+			// Прочий вид записи: адрес как в A-записи прежнего образца
+			default: {
+				/**
+				 * Дописываем сам адрес записи ответа
+				 */
+				for(const uint8_t octet : STUB_ADDRESS)
+					// Дописываем октет адреса
+					rdata.push_back(octet);
+			} break;
+		}
+		// Дописываем размер данных записи ответа
+		answer.push_back(static_cast <uint8_t> (((rdata.size() >> 8) & 0xFF)));
+		// Дописываем размер данных записи ответа
+		answer.push_back(static_cast <uint8_t> ((rdata.size() & 0xFF)));
+		/**
+		 * Дописываем собранные данные записи ответа
+		 */
+		for(const uint8_t octet : rdata)
+			// Дописываем октет данных записи ответа
 			answer.push_back(octet);
 		// Выполняем отправку ответа
 		::sendto(this->_fd, reinterpret_cast <const char *> (answer.data()), answer.size(), 0, reinterpret_cast <struct sockaddr *> (&from), length);

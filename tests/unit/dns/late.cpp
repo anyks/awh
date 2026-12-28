@@ -82,6 +82,12 @@ static constexpr const char * FOREIGN_DOMAIN = "foreign.test";
 static constexpr const char * PORTED_DOMAIN = "ported.test";
 
 /**
+ * @brief Доменное имя, по которому ведётся проверка дампа кэша
+ *
+ */
+static constexpr const char * DUMP_DOMAIN = "dumped.test";
+
+/**
  * @brief Адрес, которым подставной сервер отвечает на всякий вопрос
  *
  */
@@ -101,11 +107,11 @@ TEST_F(DNSUnitFixture, DnsPromptAnswerAccepted) {
 	DNSStubServer server;
 	// Выполняем запуск подставного сервера имён, отвечающего сразу
 	ASSERT_TRUE(server.start(0, false));
-	// Выполняем проверку того, что порт сервером получен
+	// Проверяем, что порт сервером получен
 	ASSERT_GT(server.port(), static_cast <uint16_t> (0));
 	// Создаём объект DNS-резолвера
 	awh::unit::dns_t dns(awh::event::family_t::IPV4);
-	// Выполняем настройку резолвера на подставной сервер имён
+	// Настраиваем резолвер на подставной сервер имён
 	this->setup(dns, server, TEST_DELAY, 1);
 	// Собираемый итог разрешения доменного имени
 	outcome_t result;
@@ -220,7 +226,7 @@ TEST_F(DNSUnitFixture, DnsLateAnswerDiscarded) {
 	ASSERT_TRUE(server.start(TEST_DELAY * 4, false));
 	// Создаём объект DNS-резолвера
 	awh::unit::dns_t dns(awh::event::family_t::IPV4);
-	// Выполняем настройку резолвера на подставной сервер имён
+	// Настраиваем резолвер на подставной сервер имён
 	this->setup(dns, server, TEST_DELAY, 1);
 	// Собираемый итог разрешения доменного имени
 	outcome_t result;
@@ -536,7 +542,7 @@ TEST_F(DNSUnitFixture, DnsTargetPortAppliesAfterServers) {
 	dns.setServers(awh::event::family_t::IPV4, {"127.0.0.1"});
 	// Устанавливаем порт подставного сервера имён последним
 	dns.setTargetPort(server.port());
-	// Выполняем проверку того, что порт сервером получен
+	// Проверяем, что порт сервером получен
 	ASSERT_GT(server.port(), static_cast <uint16_t> (0));
 	// Собираемый итог разрешения доменного имени
 	outcome_t result;
@@ -746,3 +752,347 @@ TEST_F(DNSUnitFixture, DnsRcodeErrorsReported) {
 	}
 }
 
+
+TEST_F(DNSUnitFixture, DnsRecordTypesReported) {
+	// Ожидаемые проверки по видам записей: вид стаба, запрашиваемый вид,
+	// признак передачи адресов списком, признак передачи адресов оптом
+	struct case_t {
+		// Вид записи, выдаваемой подставным сервером имён
+		uint16_t stubType;
+		// Запрашиваемый вид записи резолвером
+		awh::unit::dns_t::record_t record;
+		// Признак передачи адресов списком ("addresses")
+		bool byList;
+		// Признак передачи адреса оптом ("address")
+		bool byOne;
+	};
+	// Виды записей проверки: адреса обоих семейств списком и по одному,
+	// именные записи своими колбэками, PTR обратным поиском целиком
+	const case_t cases[] = {
+		{1, awh::unit::dns_t::record_t::A, true, true},
+		{28, awh::unit::dns_t::record_t::AAAA, true, true},
+		{2, awh::unit::dns_t::record_t::NS, false, false},
+		{5, awh::unit::dns_t::record_t::CNAME, false, false},
+		{15, awh::unit::dns_t::record_t::MX, false, false},
+		{16, awh::unit::dns_t::record_t::TXT, false, false},
+		{6, awh::unit::dns_t::record_t::SOA, false, false}
+	};
+	/**
+	 * Перебираем виды записей проверки
+	 */
+	for(const case_t & sample : cases){
+		// Создаём подставной сервер имён, отвечающий записью проверяемого вида
+		DNSStubServer server;
+		// Запускаем подставной сервер имён с видом записи проверки
+		ASSERT_TRUE(server.start(0, false, 0, 0, sample.stubType));
+		// Проверяем, что порт сервером получен
+		ASSERT_GT(server.port(), static_cast <uint16_t> (0));
+		// Создаём объект DNS-резолвера
+		awh::unit::dns_t dns(awh::event::family_t::IPV4);
+		// Настраиваем резолвер на подставной сервер имён
+		this->setup(dns, server, TEST_DELAY, 1);
+		// Собираемый итог ответа сервера имён по видам записей
+		struct seen_t {
+			// Признак получения списка адресов
+			bool list = false;
+			// Признак получения адреса по одному
+			bool single = false;
+			// Семейство полученных адресов списком
+			awh::event::family_t family = awh::event::family_t::NONE;
+			// Полученные адреса списком в виде строк
+			std::vector <std::string> addresses;
+			// Полученный адрес по одному в виде строки
+			std::string address;
+			// Полученные серверы имён по доменному имени
+			std::unordered_multimap <std::string, std::string> ns;
+			// Полученные канонические имена по доменному имени
+			std::unordered_multimap <std::string, std::string> cname;
+			// Полученные почтовые серверы с приоритетами по доменному имени
+			std::unordered_multimap <std::string, std::pair <std::string, uint16_t>> mx;
+			// Полученные текстовые записи по доменному имени
+			std::unordered_multimap <std::string, std::string> txt;
+			// Полученное главное имя зоны
+			std::string mname;
+			// Полученное имя ответственного лица зоны
+			std::string rname;
+		};
+		// Собираемый итог ответа
+		seen_t seen;
+		// Объект работы с сетевыми адресами, которым адреса приводятся к строкам
+		awh::net_addr_t addr;
+		/**
+		 * Устанавливаем функцию обратного вызова на получение списка адресов
+		 */
+		dns.on <void (const awh::unit::dns_t::id_t, const awh::event::family_t, const std::string &, const std::vector <std::unique_ptr <awh::net::addr_t>> &)> (
+			"addresses", [&addr, &seen](const awh::unit::dns_t::id_t, const awh::event::family_t family, const std::string &, const std::vector <std::unique_ptr <awh::net::addr_t>> & list) noexcept -> void {
+				// Запоминаем получение списка адресов
+				seen.list = true;
+				// Запоминаем семейство списка адресов
+				seen.family = family;
+				/**
+				 * Перебираем адреса списка в строки
+				 */
+				for(const auto & ip : list){
+					// Устанавливаем адрес объекту работы с адресами
+					addr.source(ip.get());
+					// Запоминаем адрес списка в виде строки
+					seen.addresses.push_back(static_cast <std::string> (addr));
+				}
+			}, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3, std::placeholders::_4
+		);
+		/**
+		 * Устанавливаем функцию обратного вызова на получение адреса по одному
+		 */
+		dns.on <void (const awh::unit::dns_t::id_t, const awh::event::family_t, const std::string &, const awh::net::addr_t *)> (
+			"address", [&addr, &seen](const awh::unit::dns_t::id_t, const awh::event::family_t, const std::string &, const awh::net::addr_t * ip) noexcept -> void {
+				// Запоминаем получение адреса по одному
+				seen.single = true;
+				// Если адрес передан
+				if(ip != nullptr){
+					// Устанавливаем адрес объекту работы с адресами
+					addr.source(ip);
+					// Запоминаем адрес по одному в виде строки
+					seen.address = static_cast <std::string> (addr);
+				}
+			}, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3, std::placeholders::_4
+		);
+		/**
+		 * Устанавливаем функцию обратного вызова на получение серверов имён
+		 */
+		dns.on <void (const awh::unit::dns_t::id_t, const std::unordered_multimap <std::string, std::string> &)> (
+			"ns", [&seen](const awh::unit::dns_t::id_t, const std::unordered_multimap <std::string, std::string> & list) noexcept -> void {
+				// Запоминаем полученные серверы имён
+				seen.ns = list;
+			}, std::placeholders::_1, std::placeholders::_2
+		);
+		/**
+		 * Устанавливаем функцию обратного вызова на получение канонических имён
+		 */
+		dns.on <void (const awh::unit::dns_t::id_t, const std::unordered_multimap <std::string, std::string> &)> (
+			"cname", [&seen](const awh::unit::dns_t::id_t, const std::unordered_multimap <std::string, std::string> & list) noexcept -> void {
+				// Запоминаем полученные канонические имена
+				seen.cname = list;
+			}, std::placeholders::_1, std::placeholders::_2
+		);
+		/**
+		 * Устанавливаем функцию обратного вызова на получение почтовых серверов
+		 */
+		dns.on <void (const awh::unit::dns_t::id_t, const std::unordered_multimap <std::string, std::pair <std::string, uint16_t>> &)> (
+			"mx", [&seen](const awh::unit::dns_t::id_t, const std::unordered_multimap <std::string, std::pair <std::string, uint16_t>> & list) noexcept -> void {
+				// Запоминаем полученные почтовые серверы с приоритетами
+				seen.mx = list;
+			}, std::placeholders::_1, std::placeholders::_2
+		);
+		/**
+		 * Устанавливаем функцию обратного вызова на получение текстовых записей
+		 */
+		dns.on <void (const awh::unit::dns_t::id_t, const std::unordered_multimap <std::string, std::string> &)> (
+			"txt", [&seen](const awh::unit::dns_t::id_t, const std::unordered_multimap <std::string, std::string> & list) noexcept -> void {
+				// Запоминаем полученные текстовые записи
+				seen.txt = list;
+			}, std::placeholders::_1, std::placeholders::_2
+		);
+		/**
+		 * Устанавливаем функцию обратного вызова на получение главного имени зоны
+		 */
+		dns.on <void (const awh::unit::dns_t::id_t, std::string_view, std::string_view)> (
+			"soa", [&seen](const awh::unit::dns_t::id_t, std::string_view, std::string_view name) noexcept -> void {
+				// Запоминаем полученное главное имя зоны
+				seen.mname = name;
+			}, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3
+		);
+		/**
+		 * Устанавливаем функцию обратного вызова на получение имени ответственного лица зоны
+		 */
+		dns.on <void (const awh::unit::dns_t::id_t, std::string_view, std::string_view)> (
+			"rname", [&seen](const awh::unit::dns_t::id_t, std::string_view, std::string_view name) noexcept -> void {
+				// Запоминаем полученное имя ответственного лица зоны
+				seen.rname = name;
+			}, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3
+		);
+		/**
+		 * Устанавливаем функцию обратного вызова на событие резолвера
+		 */
+		dns.on <void (const awh::event::status_t)> (
+			"status", [&dns, &sample](const awh::event::status_t status) noexcept -> void {
+				// Если резолвер запущен
+				if(status == awh::event::status_t::LAUNCHED)
+					// Запрашиваем запись проверяемого вида доменного имени проверки
+					dns.request(dns.issue(), sample.record, PROMPT_DOMAIN);
+			}, std::placeholders::_1
+		);
+		/**
+		 * Узел таймера, которым работа резолвера завершается
+		 *
+		 * @note Срок берётся с запасом против TEST_DELAY: ответ сервера приходит
+		 *       немедленно, но под нагрузкой полного набора цикл может опоздать
+		 *       на один такт, и короткий сторожевой таймер обрывал бы проверку
+		 *       до прихода ответа, как в проверке кодов итога следом выше
+		 *
+		 */
+		awh::unit::timer_t timer;
+		// Заводим таймер остановки работы резолвера с запасом против срока ответа
+		const awh::event::id_t tid = timer.timeout(TEST_DELAY * 10);
+		// Устанавливаем функцию обратного вызова на срабатывание таймера
+		timer.on <void (const awh::event::id_t)> (
+			tid, [&dns, &timer](const awh::event::id_t) noexcept -> void {
+				// Останавливаем работу таймера остановки
+				timer.stop();
+				// Останавливаем работу резолвера
+				dns.stop();
+			}, std::placeholders::_1
+		);
+		// Запускаем работу резолвера
+		dns.start();
+		// Останавливаем подставной сервер имён
+		server.stop();
+		// Проверяем, что сервер вопрос принял
+		ASSERT_GE(server.received(), static_cast <uint32_t> (1));
+		// Проверяем соответствие приёма адресов списком ожидаемому по виду записи
+		ASSERT_EQ(seen.list, sample.byList);
+		// Проверяем соответствие приёма адреса по одному ожидаемому по виду записи
+		ASSERT_EQ(seen.single, sample.byOne);
+		// Если адресов списком приходит не должно - пропускаем адресные проверки
+		if(sample.record == awh::unit::dns_t::record_t::A)
+			// Проверяем адрес A-записи списком
+			ASSERT_EQ(seen.addresses, std::vector <std::string>{"192.0.2.77"});
+		// Если адресная проверка A-записи не применима - проверяем AAAA-запись
+		else if(sample.record == awh::unit::dns_t::record_t::AAAA){
+			// Проверяем семейство адресов списком
+			ASSERT_EQ(seen.family, awh::event::family_t::IPV6);
+			// Проверяем адрес AAAA-записи списком
+			ASSERT_EQ(seen.addresses, std::vector <std::string>{"2001:DB8::4D"});
+		}
+		// Если проверяемый вид - серверы имён, проверяем их содержимое
+		else if(sample.record == awh::unit::dns_t::record_t::NS)
+			// Проверяем сервер имён записи NS
+			ASSERT_EQ(seen.ns.find(PROMPT_DOMAIN)->second, "ns1.stub.test");
+		// Если проверяемый вид - канонические имена, проверяем их содержимое
+		else if(sample.record == awh::unit::dns_t::record_t::CNAME)
+			// Проверяем каноническое имя записи CNAME
+			ASSERT_EQ(seen.cname.find(PROMPT_DOMAIN)->second, "alias.stub.test");
+		// Если проверяемый вид - почтовые серверы, проверяем их содержимое и приоритет
+		else if(sample.record == awh::unit::dns_t::record_t::MX){
+			// Проверяем имя почтового сервера записи MX
+			ASSERT_EQ(seen.mx.find(PROMPT_DOMAIN)->second.first, "mail.stub.test");
+			// Проверяем приоритет почтового сервера записи MX
+			ASSERT_EQ(seen.mx.find(PROMPT_DOMAIN)->second.second, static_cast <uint16_t> (10));
+		}
+		// Если проверяемый вид - текстовые записи, проверяем их содержимое
+		else if(sample.record == awh::unit::dns_t::record_t::TXT)
+			// Проверяем текст записи TXT
+			ASSERT_EQ(seen.txt.find(PROMPT_DOMAIN)->second, "stub-txt-body");
+		// Если проверяемый вид - зона, проверяем главное имя и ответственное лицо
+		else if(sample.record == awh::unit::dns_t::record_t::SOA){
+			// Проверяем главное имя зоны записи SOA
+			ASSERT_EQ(seen.mname, "ns1.stub.test");
+			// Проверяем имя ответственного лица зоны записи SOA
+			ASSERT_EQ(seen.rname, "hostmaster.stub.test");
+		}
+	}
+}
+
+
+TEST_F(DNSUnitFixture, DnsCacheDumpReloadRoundTrip) {
+	// Создаём подставной сервер имён, отвечающий сразу
+	DNSStubServer server;
+	// Запускаем подставной сервер имён, отвечающий сразу
+	ASSERT_TRUE(server.start(0, false));
+	// Создаём объект DNS-резолвера
+	awh::unit::dns_t dns(awh::event::family_t::IPV4);
+	// Настраиваем резолвер на подставной сервер имён
+	this->setup(dns, server, TEST_DELAY, 1);
+	// Убираем остатки домена проверки из общего кэша прежними прогонами
+	dns.clearCache(DUMP_DOMAIN);
+	// Путь временного файла дампа с суффиксом процесса
+	const std::string dumpPath = (std::string("/tmp/awh-unit-dump-live-") + std::to_string(::getpid()) + ".dat");
+	// Удаляем остатки дампа прежними прогонами
+	(void) awh::fs::unlink(dumpPath);
+	// Собираемый итог разрешения доменного имени
+	outcome_t result;
+	// Объект работы с сетевыми адресами, которым адрес приводится к строке
+	awh::net_addr_t addr;
+	/**
+	 * Устанавливаем функцию обратного вызова на получение адреса
+	 */
+	dns.on <void (const awh::unit::dns_t::id_t, const awh::event::family_t, const std::string &, const awh::net::addr_t *)> (
+		"address", [&addr, &result](const awh::unit::dns_t::id_t, const awh::event::family_t, const std::string & domain, const awh::net::addr_t * ip) noexcept -> void {
+			// Запоминаем, что адрес получен
+			result.resolved = true;
+			// Запоминаем доменное имя, по которому получен итог
+			result.domain = domain;
+			// Если адрес получен
+			if(ip != nullptr){
+				// Устанавливаем полученный адрес объекту работы с адресами
+				addr.source(ip);
+				// Запоминаем полученный адрес в виде строки
+				result.address = static_cast <std::string> (addr);
+			}
+		}, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3, std::placeholders::_4
+	);
+	/**
+	 * Устанавливаем функцию обратного вызова на событие резолвера
+	 */
+	dns.on <void (const awh::event::status_t)> (
+		"status", [&dns](const awh::event::status_t status) noexcept -> void {
+			// Если резолвер запущен
+			if(status == awh::event::status_t::LAUNCHED)
+				// Разрешаем доменное имя проверки
+				dns.resolve(dns.issue(), awh::event::family_t::IPV4, DUMP_DOMAIN);
+		}, std::placeholders::_1
+	);
+	/**
+	 * Узел таймера, которым работа резолвера завершается
+	 *
+	 * @note Срок берётся с запасом против TEST_DELAY: ответ сервера приходит
+	 *       немедленно, но под нагрузкой полного набора цикл может опоздать
+	 *       на один такт, и короткий сторожевой таймер обрывал бы проверку
+	 *       до прихода ответа, как в проверке кодов итога перед ней
+	 *
+	 */
+	awh::unit::timer_t timer;
+	// Заводим таймер остановки работы резолвера с запасом против срока ответа
+	const awh::event::id_t tid = timer.timeout(TEST_DELAY * 10);
+	// Устанавливаем функцию обратного вызова на срабатывание таймера
+	timer.on <void (const awh::event::id_t)> (
+		tid, [&dns, &timer](const awh::event::id_t) noexcept -> void {
+			// Останавливаем работу таймера остановки
+			timer.stop();
+			// Останавливаем работу резолвера
+			dns.stop();
+		}, std::placeholders::_1
+	);
+	// Задаём сохранение дампа кэша по короткому интервалу: живой цикл обязан писать файл
+	dns.setDumpAddress(dumpPath, 100);
+	// Запускаем работу резолвера
+	dns.start();
+	// Останавливаем подставной сервер имён
+	server.stop();
+	// Проверяем, что сервер вопрос принял
+	ASSERT_GE(server.received(), static_cast <uint32_t> (1));
+	// Проверяем получение адреса разрешением доменного имени
+	ASSERT_TRUE(result.resolved);
+	// Проверяем адрес разрешением доменного имени
+	ASSERT_EQ(result.address, STUB_ADDRESS);
+	// Проверяем сохранение дампа кэша в файл по интервалу живого цикла
+	ASSERT_EQ(awh::fs::type(dumpPath), awh::fs::type_t::FILE);
+	// Очищаем кэш домена перед перезагрузкой
+	dns.clearCache(DUMP_DOMAIN);
+	// Проверяем отсутствие адреса после очистки кэша
+	ASSERT_EQ(dns.extractAddressFromCache(awh::event::family_t::IPV4, DUMP_DOMAIN), "");
+	// Создаём новый резолвер и загружаем дамп тем же путём
+	awh::unit::dns_t restored;
+	// Устанавливаем путь дампа без интервала у восстановленного резолвера
+	restored.setDumpAddress(dumpPath, 0);
+	// Поднимаем восстановленную запись дампа из файла в кэш
+	// Восстановленная запись обязана читаться из кэша
+	ASSERT_EQ(restored.extractAddressFromCache(awh::event::family_t::IPV4, DUMP_DOMAIN), STUB_ADDRESS);
+	// Снимаем дамп пустым путём с интервалом: прежний таймер обязан сняться
+	restored.setDumpAddress("", 100);
+	// Убираем домен проверки из общего кэша восстановленного резолвера
+	restored.clearCache(DUMP_DOMAIN);
+	// Убираем домен проверки из общего кэша исходного резолвера
+	dns.clearCache(DUMP_DOMAIN);
+	// Удаляем временный файл дампа проверки
+	(void) awh::fs::unlink(dumpPath);
+}

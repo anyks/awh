@@ -54,6 +54,11 @@
 #include "../../proto/http/proxy/port.hpp"
 
 /**
+ * Подключаем заголовочный файл подставного сервера имён DNS-проверок
+ */
+#include "../dns/dns.hpp"
+
+/**
  * Подключаем заголовочные файлы фасадов сервера и клиента
  */
 #include "../../../include/server/server.hpp"
@@ -557,6 +562,72 @@ TEST_F(FacadeFixture, ManagementBeforeInitRefused) {
 	ASSERT_FALSE(client.isAlive());
 	// Проверяем нулевой предел датаграмм потокового клиента без события
 	ASSERT_EQ(client.datagrams(), 0U);
+	// Проверяем пустой интерфейс клиента без события
+	ASSERT_EQ(client.getIface(), "");
+	// Проверяем отказ установки интерфейса клиента без события
+	ASSERT_FALSE(client.setIface("lo"));
+	// Проверяем нулевой порт цели клиента без события
+	ASSERT_EQ(client.getTargetPort(), 0);
+	// Проверяем отказ установки порта цели клиента без события
+	ASSERT_FALSE(client.setTargetPort(443));
+	// Проверяем пустой адрес цели клиента без события
+	ASSERT_EQ(client.getTarget(), "");
+	// Проверяем пустые метаданные последнего пакета клиента без события
+	ASSERT_EQ(client.getTrafficInfo().family, event::family_t::NONE);
+	// Проверяем нулевое число хопов без события
+	ASSERT_EQ(client.getCountHops(), static_cast <uint8_t> (0));
+	// Проверяем отказ установки числа хопов без события
+	ASSERT_FALSE(client.setCountHops(2));
+	// Проверяем режим максимальных хопов LOOPBACK без события
+	ASSERT_EQ(client.getHops(), event::hops_t::LOOPBACK);
+	// Проверяем отказ установки максимальных хопов без события
+	ASSERT_FALSE(client.setHops(event::hops_t::NETWORK));
+	// Проверяем нулевой таймаут чтения клиента без события
+	ASSERT_EQ(client.getTimeout(event::action_t::READ), 0U);
+	// Проверяем установку таймаута чтения клиентом без события: обязана быть безопасной операцией
+	client.setTimeout(event::action_t::READ, 250);
+	// Проверяем отказ пропускной способности клиента без события
+	ASSERT_FALSE(client.bandwidth(event::limiting_t::EGRESS, "1mbps"));
+	// Проверяем отказ параметров keep-alive клиента без события
+	ASSERT_FALSE(client.keepAlive(1, 1, 1));
+	// Проверяем значение DSCP CS0 клиента без события
+	ASSERT_EQ(client.getDifferentiatedServicesCodePoint(), awh::event::dscp_t::CS0);
+	// Проверяем отказ установки значения DSCP клиенту без события
+	ASSERT_FALSE(client.setDifferentiatedServicesCodePoint(awh::event::dscp_t::AF11));
+	// Проверяем отказ установки режима обнаружения MTU клиенту без события
+	ASSERT_FALSE(client.setMaximumTransmissionUnitDiscover(awh::event::mtu_discover_t::PROBE));
+	// Проверяем режим обнаружения MTU NONE без события
+	ASSERT_EQ(client.getMaximumTransmissionUnitDiscover(), awh::event::mtu_discover_t::NONE);
+	// Проверяем отказ установки опций клиента без события
+	ASSERT_FALSE(client.setOptions(event::options::NO_IO_BLOCK));
+	// Проверяем отказ установки отдельной опции клиента без события
+	ASSERT_FALSE(client.setOption(event::options::NO_SIGPIPE, true));
+	// Проверяем нулевые опции клиента без события
+	ASSERT_EQ(client.getOptions(), 0);
+	// Проверяем отказ установки адреса цели строкой клиенту без события
+	ASSERT_FALSE(client.setTarget("127.0.0.1"));
+	// Проверяем отказ установки адреса цели объектом клиенту без события
+	ASSERT_FALSE(client.setTarget(static_cast <const awh::net::addr_t *> (nullptr)));
+	// Проверяем отказ установки внутреннего адреса клиенту без события
+	ASSERT_FALSE(client.setAddress(event::address_t::IPV4, "127.0.0.1"));
+	// Проверяем пустой внутренний адрес клиента без события
+	ASSERT_EQ(client.getAddress(event::address_t::IPV4), "");
+	// Проверяем отказ мультиплексирования потока клиентом без события
+	ASSERT_EQ(client.open(false), 0U);
+	// Проверяем отказ датаграммы приложения клиентом без события
+	ASSERT_FALSE(client.datagram("data", 4));
+	// Проверяем отказ сплайса прямого направления клиентом без события
+	ASSERT_FALSE(client.splice(424242, event::direct_t::FORWARD));
+	// Проверяем отказ сплайса обратного направления клиентом без события
+	ASSERT_FALSE(client.splice(424242, event::direct_t::REVERSE));
+	// Проверяем отказ сброса потока клиентом без события
+	ASSERT_FALSE(client.reset(7, 0));
+	// Проверяем отказ переадресации клиента без события
+	ASSERT_FALSE(client.retarget("127.0.0.1", 443));
+	// Проверяем отказ отправки потоком клиентом без события
+	ASSERT_EQ(client.send(424242, "data", 4, false), 0U);
+	// Проверяем отказ ранней отправки данных клиентом без события
+	ASSERT_FALSE(client.early());
 }
 
 /**
@@ -1794,3 +1865,240 @@ TEST_F(FacadeFixture, ClientBulkCallbackDeliversLifecycle) {
 	// Проверяем, что после уничтожения события клиент не жив
 	ASSERT_FALSE(client->isAlive());
 }
+
+TEST_F(FacadeFixture, ServerDataSourcePull) {
+	// Итоги проверки вытягивания тела сервером
+	struct outcome_t {
+		// Проверка завершена штатно
+		bool completed = false;
+		// Проверка прервана сторожевым таймаутом
+		bool timedOut = false;
+		// Подключение состоялось
+		bool connected = false;
+		// Принятый клиентом объём обмена
+		std::string body;
+		// Идентификатор принятого клиента
+		event::id_t peer = 0;
+		// Смещение выданного источником тела
+		size_t offset = 0;
+	};
+	// Итоги проверки
+	outcome_t outcome;
+	// Эталонное тело pull-источника сервера: заведомо крупное, на несколько вытягиваний
+	const std::string payload(4096, 's');
+	// Фасад проверяемого сервера
+	std::unique_ptr <server_t> listener = std::make_unique <server_t> ();
+	// Создаём событие сервера потокового транспорта
+	const event::id_t listenerId = listener->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Проверяем создание события слушателя
+	ASSERT_NE(listenerId, 0);
+	// Порт прослушивания слушателя на локальной петле
+	const uint16_t port = this->pickPort();
+	// Устанавливаем хост слушателя на локальной петле
+	listener->setHost("127.0.0.1");
+	// Устанавливаем порт прослушивания слушателя
+	listener->setPort(port);
+	// Фасад клиента чтения вытянутого тела
+	std::unique_ptr <client_t> client = std::make_unique <client_t> ();
+	// Создаём событие клиента потокового транспорта
+	const event::id_t eid = client->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Проверяем создание события клиента
+	ASSERT_NE(eid, 0);
+	// Устанавливаем адрес назначения на локальной петле
+	client->setTarget("127.0.0.1");
+	// Устанавливаем порт назначения слушателя
+	client->setTargetPort(port);
+	// Устанавливаем опции клиента: все стороны на одном потоке цикла
+	client->setOptions(event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY);
+	// Флаг однократной остановки цикла (защита от повторного stop)
+	std::atomic <bool> finishing{false};
+	/**
+	 * Устанавливаем функцию обратного вызова статуса слушателя
+	 */
+	listener->on <void (const event::status_t)> ("status", [&listener, &client](const event::status_t status) noexcept -> void {
+		// Если слушатель запущен, переводим его в прослушивание и поднимаем клиента
+		if(status == event::status_t::LAUNCHED){
+			// Переводим слушатель в режим прослушивания входящих соединений
+			listener->listen(100);
+			// Поднимаем клиента неблокирующе в работающем цикле слушателя
+			client->start();
+		}
+	}, _1);
+	/**
+	 * Устанавливаем функцию обратного вызова приёма подключения слушателем
+	 */
+	listener->on <void (const event::id_t, const event::id_t, const tls::coder::id_t)> ("accept", [&listener, &outcome, &payload](const event::id_t, const event::id_t cid, const tls::coder::id_t) noexcept -> void {
+		// Устанавливаем опции принятого клиента
+		listener->setOptions(cid, (event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY));
+		// Запоминаем идентификатор принятого клиента
+		outcome.peer = cid;
+		// Назначаем pull-источник тела принятому клиенту: общий источник фасада
+		// обёрнут адаптером движка для не-QUIC транспорта
+		listener->dataSource(cid, 0, [&outcome, &payload](const uint64_t, uint8_t * buffer, const size_t capacity, bool & eof) noexcept -> int64_t {
+			// Оставшийся объём тела источника
+			const size_t remaining = (payload.size() - outcome.offset);
+			// Число октетов к выдаче за текущий вызов
+			const size_t count = ((capacity < remaining) ? capacity : remaining);
+			/**
+			 * Копируем образец источника в выданный буфер
+			 */
+			for(size_t i = 0; i < count; i++)
+				// Записываем октет образца в выданный буфер
+				buffer[i] = static_cast <uint8_t> (payload[outcome.offset + i]);
+			// Сдвигаем смещение выданного тела
+			outcome.offset += count;
+			// Если тело выдано полностью - сигнализируем конец данных
+			if(outcome.offset >= payload.size())
+				// Устанавливаем флаг конца данных
+				eof = true;
+			// Выводим число выданных октетов
+			return static_cast <int64_t> (count);
+		});
+		// Заводим вытягивание пустой отправкой: движок обязан сам тянуть источник
+		(void)listener->send(cid, nullptr, 0);
+	}, _1, _2, _3);
+	/**
+	 * Устанавливаем функцию обратного вызова статуса клиента
+	 */
+	client->on <void (const event::status_t)> ("status", [&client](const event::status_t status) noexcept -> void {
+		// Если клиент запущен, подключаемся к слушающему серверу
+		if(status == event::status_t::LAUNCHED)
+			// Подключаем клиента к серверу на локальной петле
+			(void)client->connect();
+	}, _1);
+	/**
+	 * Устанавливаем функцию обратного вызова установки соединения клиентом
+	 */
+	client->on <void (const bool)> ("connect", [&client, &outcome](const bool ok) noexcept -> void {
+		// Запоминаем установление соединения
+		outcome.connected = ok;
+		// Если соединение установлено, направляем серверу триггер вытягивания
+		if(ok)
+			// Отправляем пустоетело-триггер серверу
+			(void)client->send(nullptr, 0);
+	}, _1);
+	/**
+	 * Устанавливаем функцию обратного вызова чтения клиентом: вытянутое тело обязано собраться целиком
+	 */
+	client->on <void (const uint8_t *, const size_t)> ("read", [&client, &listener, &outcome, &finishing, &payload](const uint8_t * buffer, const size_t size) noexcept -> void {
+		// Накапливаем прочитанное вытянутое тело
+		outcome.body.append(reinterpret_cast <const char *> (buffer), size);
+		// Если тело принято целиком, завершаем проверку остановкой обеих сторон
+		if(outcome.body.size() >= payload.size()){
+			// Ожидаемое состояние флага завершения (проверка ещё не завершена)
+			bool expected = false;
+			// Атомарно захватываем однократное завершение проверки
+			if(finishing.compare_exchange_strong(expected, true)){
+				// Помечаем проверку завершённой штатно
+				outcome.completed = true;
+				// Останавливаем слушателя
+				listener->stop();
+				// Останавливаем работу цикла событий клиента
+				client->stop();
+			}
+		}
+	}, _1, _2);
+	// Обещание завершения работы фонового потока цикла событий
+	std::promise <void> finished;
+	// Ожидание завершения работы фонового потока цикла событий
+	std::future <void> waiter = finished.get_future();
+	// Запускаем слушателя-лаунчера в фоновом потоке (start блокирует до остановки цикла)
+	std::thread worker([&listener, &finished]() noexcept {
+		// Запускаем цикл событий слушателя (блокирует поток до вызова stop)
+		listener->start();
+		// Сигнализируем завершение работы фонового потока
+		finished.set_value();
+	});
+	// Ожидаем завершения проверки в пределах сторожевого таймаута
+	if(waiter.wait_for(std::chrono::milliseconds(20000)) == std::future_status::timeout){
+		// Помечаем прерывание проверки сторожевым таймаутом
+		outcome.timedOut = true;
+		// Будим цикл событий слушателя для завершения фонового потока
+		listener->stop();
+		// Ожидаем фактического завершения фонового потока с запасом
+		if(waiter.wait_for(std::chrono::seconds(5)) == std::future_status::timeout)
+			// Отпускаем фоновый поток, не дожидаясь его завершения
+			worker.detach();
+	}
+	// Дожидаемся завершения фонового потока, если он ещё идёт штатно
+	if(!outcome.timedOut)
+		// Дожидаемся завершения фонового потока штатно
+		worker.join();
+	// Проверяем, что проверка не прервана сторожевым таймаутом
+	ASSERT_FALSE(outcome.timedOut) << "server dataSource pull exchange timed out";
+	// Проверяем штатное завершение проверки
+	ASSERT_TRUE(outcome.completed);
+	// Проверяем установку соединения
+	ASSERT_TRUE(outcome.connected);
+	// Проверяем принятое слушателем идентификатор клиента
+	ASSERT_NE(outcome.peer, 0);
+	// Проверяем собранное клиентом тело вытянутого источника сервера
+	ASSERT_EQ(outcome.body, payload);
+	// Уничтожаем событие клиента явным разрушением
+	client->destroy();
+	// Проверяем, что после уничтожения события клиент не жив
+	ASSERT_FALSE(client->isAlive());
+}
+
+
+TEST_F(FacadeFixture, DatagramTrafficDelegates) {
+	// Фасад проверяемого сервера
+	server_t serverObject;
+	// Создаём событие сервера датаграммного транспорта
+	const event::id_t sid = serverObject.init(event::family_t::IPV4, event::type_t::DATAGRAM, event::protocol_t::UDP);
+	// Проверяем создание события сервера
+	ASSERT_NE(sid, 0);
+	// Порт прослушивания сервера на локальной петле
+	serverObject.setPort(this->pickPort());
+	// Устанавливаем максимальное число хопов собственному событию сервера
+	ASSERT_TRUE(serverObject.setHops(sid, event::hops_t::REGION));
+	// Проверяем максимальное число хопов собственного события сервера
+	ASSERT_EQ(serverObject.getHops(sid), event::hops_t::REGION);
+	// Устанавливаем число хопов последнего пакета собственному событию сервера
+	ASSERT_TRUE(serverObject.setCountHops(7));
+	// Проверяем число хопов последнего пакета собственного события сервера до принятого пакета
+	ASSERT_EQ(serverObject.getCountHops(), static_cast <uint8_t> (0));
+	// Снимаем метаданные последнего пакета собственного события сервера
+	const net::dgram_info_t serverInfo = serverObject.getTrafficInfo();
+	// Проверяем семейство метаданных собственного события сервера до принятого пакета
+	ASSERT_EQ(serverInfo.family, event::family_t::NONE);
+	// Проверяем протокол метаданных собственного события сервера до принятого пакета
+	ASSERT_EQ(serverInfo.protocol, event::protocol_t::NONE);
+	// Проверяем отказ получения максимальных хопов по неизвестному событию сервера
+	ASSERT_EQ(serverObject.getHops(static_cast <event::id_t> (0)), event::hops_t::LOOPBACK);
+	// Проверяем отказ установки максимальных хопов неизвестному событию сервера
+	ASSERT_FALSE(serverObject.setHops(static_cast <event::id_t> (0), event::hops_t::WORLD));
+	// Уничтожаем событие сервера явным разрушением
+	serverObject.destroy(sid);
+	// Проверяем, что после уничтожения максимальные хопы события сервера недоступны
+	ASSERT_EQ(serverObject.getHops(sid), event::hops_t::WORLD);
+	// Фасад клиента отправки датаграмм
+	client_t clientObject;
+	// Создаём событие клиента датаграммного транспорта
+	const event::id_t cid = clientObject.init(event::family_t::IPV4, event::type_t::DATAGRAM, event::protocol_t::UDP);
+	// Проверяем создание события клиента
+	ASSERT_NE(cid, 0);
+	// Устанавливаем порт назначения клиента-эхо на локальной петле
+	clientObject.setTargetPort(this->pickPort());
+	// Проверяем значение максимальных хопов собственного события клиента до пакета
+	ASSERT_EQ(clientObject.getHops(), event::hops_t::WORLD);
+	// Устанавливаем максимальное число хопов собственному событию клиента
+	ASSERT_TRUE(clientObject.setHops(event::hops_t::COMPANY));
+	// Проверяем максимальное число хопов собственного события клиента
+	ASSERT_EQ(clientObject.getHops(), event::hops_t::COMPANY);
+	// Устанавливаем число хопов последнего пакета собственному событию клиента
+	ASSERT_TRUE(clientObject.setCountHops(5));
+	// Проверяем число хопов последнего пакета собственного события клиента до принятого пакета
+	ASSERT_EQ(clientObject.getCountHops(), static_cast <uint8_t> (0));
+	// Снимаем метаданные последнего пакета собственного события клиента
+	const net::dgram_info_t clientInfo = clientObject.getTrafficInfo();
+	// Проверяем семейство метаданных собственного события клиента до принятого пакета
+	ASSERT_EQ(clientInfo.family, event::family_t::NONE);
+	// Проверяем протокол метаданных собственного события клиента до принятого пакета
+	ASSERT_EQ(clientInfo.protocol, event::protocol_t::NONE);
+	// Уничтожаем событие клиента явным разрушением
+	clientObject.destroy();
+	// Проверяем, что после уничтожения события клиент не жив
+	ASSERT_FALSE(clientObject.isAlive());
+}
+
