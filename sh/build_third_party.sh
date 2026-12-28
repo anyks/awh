@@ -451,6 +451,22 @@ restorelibs(){
 	fi
 }
 
+##
+ # Проверка кода возврата вложенного модуля
+ #
+ # Модули подключаются в общую оболочку, но сборку выполняет отдельная
+ # команда (cmake/ninja/make/git/rm). При обычном shell без set -e их
+ # отказы теряются, а главный скрипт всё равно печатает Success и
+ # возвращает ноль. Поэтому после каждого модуля здесь проверяется его
+ # код, а общий маркер успеха ставится лишь при полном успехе.
+ ##
+check_rc(){
+	if [ "$1" != "0" ]; then
+		echo "Dependency build failed with code $1"
+		exit 1
+	fi
+}
+
 # Если необходимо обновить или удалить зависимости
 if [ -n "$1" ]; then
 	# Если необходимо удалить или очистить модуль
@@ -458,7 +474,7 @@ if [ -n "$1" ]; then
 		# Производим перебор всех скриптов зависимостей
 		for i in $(ls $SCRIPTS | grep .sh$);
 		do
-			source $SCRIPTS/$i --clean || exit 1
+			source $SCRIPTS/$i --clean; check_rc $?
 		done
 
 		# Удаляем каталог зависимостей
@@ -475,7 +491,7 @@ if [ -n "$1" ]; then
 		# Производим перебор всех скриптов зависимостей
 		for i in $(ls $SCRIPTS | grep .sh$);
 		do
-			source $SCRIPTS/$i --reset || exit 1
+			source $SCRIPTS/$i --reset; check_rc $?
 		done
 
 		# Удаляем каталог зависимостей
@@ -492,7 +508,7 @@ if [ -n "$1" ]; then
 		# Производим перебор всех скриптов зависимостей
 		for i in $(ls $SCRIPTS | grep .sh$);
 		do
-			source $SCRIPTS/$i --update || exit 1
+			source $SCRIPTS/$i --update; check_rc $?
 		done
 
 		# Переименовываем расширение библиотек для Windows
@@ -531,7 +547,7 @@ else
 		# Производим перебор всех скриптов зависимостей
 		for i in $(ls $SCRIPTS | grep .sh$);
 		do
-			source $SCRIPTS/$i --build || exit 1
+			source $SCRIPTS/$i --build; check_rc $?
 		done
 	# Если зависимости найдены
 	else
@@ -553,19 +569,19 @@ else
 			type=$(echo "$i" | awk '{print $3;}')
 			# Если указан флаг ветки
 			if [ $flag = "--none" ]; then
-				source $SCRIPTS/*_$name.sh --build --n$type || exit 1
+				source $SCRIPTS/*_$name.sh --build --n$type; check_rc $?
 			# Если указан флаг ветки
 			elif [ $flag = "--branch" ]; then
-				source $SCRIPTS/*_$name.sh --build --b$type || exit 1
+				source $SCRIPTS/*_$name.sh --build --b$type; check_rc $?
 			# Если указан флаг тега
 			elif [ $flag = "--tag" ]; then
-				source $SCRIPTS/*_$name.sh --build --t$type || exit 1
+				source $SCRIPTS/*_$name.sh --build --t$type; check_rc $?
 			# Если указан коммит
 			elif [ $flag = "--commit" ]; then
-				source $SCRIPTS/*_$name.sh --build --c$type || exit 1
+				source $SCRIPTS/*_$name.sh --build --c$type; check_rc $?
 			# Если указана версия модуля
 			elif [ $flag = "--version" ]; then
-				source $SCRIPTS/*_$name.sh --build --v$type || exit 1
+				source $SCRIPTS/*_$name.sh --build --v$type; check_rc $?
 			fi
 		done <"$ROOT/../Requirements.txt"
 	fi
