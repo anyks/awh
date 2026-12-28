@@ -3356,3 +3356,64 @@ TEST_F(ChronoFixture, ExecutionGlobalStorageUnitsChronoTest){
 	// Проверяем, что разложение совпадает с форматированием того же штампа
 	ASSERT_EQ(this->_chrono->format(stamp, "%Y-%m-%d %H:%M:%S"), "2025-04-06 12:34:56");
 }
+
+/**
+ * @brief Тест текстовой установки составляющих даты
+ *
+ * @details Текстовая форма сеттера обязана принимать каждую составляющую
+ *          в её допустимом диапазоне и отвергать выход за диапазон без
+ *          изменения поля: дата, год, час, дни года, недели, минуты,
+ *          секунды и доли секунды задаются строкой и читаются обратно
+ *
+ */
+TEST_F(ChronoFixture, ExecutionTextUnitsSetChronoTest){
+	// Устанавливаем дату текстом
+	this->_chrono->set <std::string> ("26", awh::chrono_t::unit_t::DATE);
+	// Проверяем установленную дату чтением обратно
+	ASSERT_EQ(this->_chrono->get <uint8_t> (awh::chrono_t::unit_t::DATE, awh::chrono_t::storage_t::LOCAL), static_cast <uint8_t> (26));
+	// Проверяем отказ даты вне диапазона текстом
+	this->_chrono->set <std::string> ("32", awh::chrono_t::unit_t::DATE);
+	// Проверяем неизменность даты после отказа
+	ASSERT_EQ(this->_chrono->get <uint8_t> (awh::chrono_t::unit_t::DATE, awh::chrono_t::storage_t::LOCAL), static_cast <uint8_t> (26));
+	// Устанавливаем год текстом
+	this->_chrono->set <std::string> ("2031", awh::chrono_t::unit_t::YEAR);
+	// Проверяем установленный год чтением обратно
+	ASSERT_EQ(this->_chrono->get <uint16_t> (awh::chrono_t::unit_t::YEAR, awh::chrono_t::storage_t::LOCAL), static_cast <uint16_t> (2031));
+	// Устанавливаем час текстом
+	this->_chrono->set <std::string> ("9", awh::chrono_t::unit_t::HOUR);
+	// Проверяем установленный час чтением обратно
+	ASSERT_EQ(this->_chrono->get <uint8_t> (awh::chrono_t::unit_t::HOUR, awh::chrono_t::storage_t::LOCAL), static_cast <uint8_t> (9));
+	// Проверяем отказ часа вне диапазона текстом
+	this->_chrono->set <std::string> ("24", awh::chrono_t::unit_t::HOUR);
+	// Проверяем неизменность часа после отказа
+	ASSERT_EQ(this->_chrono->get <uint8_t> (awh::chrono_t::unit_t::HOUR, awh::chrono_t::storage_t::LOCAL), static_cast <uint8_t> (9));
+	// Устанавливаем прошедшие дни года текстом
+	this->_chrono->set <std::string> ("200", awh::chrono_t::unit_t::DAYS);
+	// Проверяем установленные дни года чтением обратно
+	ASSERT_EQ(this->_chrono->get <uint16_t> (awh::chrono_t::unit_t::DAYS, awh::chrono_t::storage_t::LOCAL), static_cast <uint16_t> (200));
+	// Устанавливаем недели года текстом
+	this->_chrono->set <std::string> ("40", awh::chrono_t::unit_t::WEEKS);
+	// Проверяем установленные недели чтением обратно
+	ASSERT_EQ(this->_chrono->get <uint8_t> (awh::chrono_t::unit_t::WEEKS, awh::chrono_t::storage_t::LOCAL), static_cast <uint8_t> (40));
+	// Устанавливаем минуты текстом
+	this->_chrono->set <std::string> ("47", awh::chrono_t::unit_t::MINUTES);
+	// Проверяем установленные минуты чтением обратно
+	ASSERT_EQ(this->_chrono->get <uint8_t> (awh::chrono_t::unit_t::MINUTES, awh::chrono_t::storage_t::LOCAL), static_cast <uint8_t> (47));
+	// Устанавливаем секунды текстом
+	this->_chrono->set <std::string> ("58", awh::chrono_t::unit_t::SECONDS);
+	// Проверяем установленные секунды чтением обратно
+	ASSERT_EQ(this->_chrono->get <uint8_t> (awh::chrono_t::unit_t::SECONDS, awh::chrono_t::storage_t::LOCAL), static_cast <uint8_t> (58));
+	// Устанавливаем микросекунды текстом: поле хранит долю миллисекунды
+	this->_chrono->set <std::string> ("1234567", awh::chrono_t::unit_t::MICROSECONDS);
+	// Проверяем остаток микросекунд чтением обратно
+	ASSERT_EQ(this->_chrono->get <uint32_t> (awh::chrono_t::unit_t::MICROSECONDS, awh::chrono_t::storage_t::LOCAL), static_cast <uint32_t> (567));
+	// Устанавливаем наносекунды текстом: поле хранит долю миллисекунды
+	this->_chrono->set <std::string> ("7654321", awh::chrono_t::unit_t::NANOSECONDS);
+	// Проверяем остаток наносекунд чтением обратно
+	ASSERT_EQ(this->_chrono->get <uint64_t> (awh::chrono_t::unit_t::NANOSECONDS, awh::chrono_t::storage_t::LOCAL), static_cast <uint64_t> (654321));
+	// Устанавливаем миллисекунды текстом
+	this->_chrono->set <std::string> ("864", awh::chrono_t::unit_t::MILLISECONDS);
+	// Проверяем установленные миллисекунды чтением обратно
+	ASSERT_EQ(this->_chrono->get <uint32_t> (awh::chrono_t::unit_t::MILLISECONDS, awh::chrono_t::storage_t::LOCAL), static_cast <uint32_t> (864));
+}
+

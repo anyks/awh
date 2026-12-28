@@ -766,3 +766,86 @@ TEST_F(DNSUnitFixture, DnsHostsReloadReplacesLocalEntries) {
 	(void) awh::fs::unlink(hostsPath);
 }
 
+
+/**
+ * @brief Проверка обратного поиска из кэша и постановки запросов
+ *
+ * @details Запись кэша ips→domain обязана отвечать на обратный поиск
+ *          колбэком "address" сразу, минуя сеть, для обоих семейств и
+ *          обеих форм (строка и объект); запросы request/resolve/search
+ *          без пулов и с пустым входом обязаны отказывать предсказуемо
+ *
+ */
+TEST_F(DNSUnitFixture, DnsSearchCacheHitAndRequestRefusals) {
+	// Создаём объект DNS-резолвера
+	awh::unit::dns_t dns;
+	// Убираем остатки домена проверки из общего кэша прежними прогонами
+	dns.clearCache("search-cache.test");
+	// Добавляем запись IPv4 в кэш: обратный поиск обязан найти её по адресу
+	dns.pushAddressToCache("search-cache.test", "203.0.113.77", TEST_TTL);
+	// Добавляем запись IPv6 в кэш тем же доменом
+	dns.pushAddressToCache(awh::event::family_t::IPV6, "search-cache.test", "2001:db8::77", TEST_TTL);
+	// Собираемый итог обратного поиска
+	outcome_t found;
+	// Семейство найденной записи
+	awh::event::family_t foundFamily = awh::event::family_t::NONE;
+	/**
+	 * Устанавливаем функцию обратного вызова на получение адреса
+	 */
+	dns.on <void (const awh::unit::dns_t::id_t, const awh::event::family_t, const std::string &, const awh::net::addr_t *)> (
+		"address", [&found, &foundFamily](const awh::unit::dns_t::id_t, const awh::event::family_t family, const std::string & domain, const awh::net::addr_t *) noexcept -> void {
+			// Запоминаем, что адрес получен
+			found.resolved = true;
+			// Запоминаем доменное имя найденной записи
+			found.domain = domain;
+			// Запоминаем семейство найденной записи
+			foundFamily = family;
+		}, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3, std::placeholders::_4
+	);
+	// Ищем домен по адресу IPv4 строковой формой с явным семейством
+	ASSERT_TRUE(dns.search(dns.issue(), awh::event::family_t::IPV4, "203.0.113.77"));
+	// Проверяем получение адреса из кэша колбэком
+	ASSERT_TRUE(found.resolved);
+	// Проверяем доменное имя найденной записи по адресу IPv4
+	ASSERT_EQ(found.domain, "search-cache.test");
+	// Проверяем семейство найденной записи по адресу IPv4
+	ASSERT_EQ(foundFamily, awh::event::family_t::IPV4);
+	// Сбрасываем итог обратного поиска по IPv4
+	found = outcome_t();
+	// Ищем домен по адресу IPv6 строковой формой с явным семейством
+	ASSERT_TRUE(dns.search(dns.issue(), awh::event::family_t::IPV6, "2001:db8::77"));
+	// Проверяем получение адреса IPv6 из кэша колбэком
+	ASSERT_TRUE(found.resolved);
+	// Проверяем доменное имя найденной записи по адресу IPv6
+	ASSERT_EQ(found.domain, "search-cache.test");
+	// Проверяем семейство найденной записи по адресу IPv6
+	ASSERT_EQ(foundFamily, awh::event::family_t::IPV6);
+	// Сбрасываем итог обратного поиска по IPv6
+	found = outcome_t();
+	// Формируем адрес IPv4 объектом для объектной формы обратного поиска
+	awh::net_addr_t parser;
+	// Разбираем IPv4-адрес объектным парсером
+	ASSERT_TRUE(parser.parse("203.0.113.77"));
+	// Получаем разобранный адрес в исходном виде
+	std::unique_ptr <awh::net::addr_t> addr4 = parser.source(awh::net_addr_t::endian_t::LITTLE);
+	// Ищем домен объектом адреса
+	ASSERT_TRUE(dns.search(dns.issue(), addr4.get()));
+	// Проверяем получение адреса объектной формой из кэша
+	ASSERT_TRUE(found.resolved);
+	// Проверяем доменное имя найденной записи объектной формой
+	ASSERT_EQ(found.domain, "search-cache.test");
+	// Проверяем постановку произвольного запроса без пулов в очередь ожидания
+	awh::unit::dns_t bare;
+	// Ставим произвольный запрос без пулов: очередь обязана принять пакет
+	ASSERT_TRUE(bare.request(bare.issue(), awh::unit::dns_t::record_t::A, "search-cache.test"));
+	// Проверяем отказ request с пустым доменом
+	ASSERT_FALSE(bare.request(bare.issue(), awh::unit::dns_t::record_t::A, ""));
+	// Проверяем постановку resolve без пулов второй формой в очередь ожидания
+	ASSERT_TRUE(bare.resolve(bare.issue(), "search-cache.test"));
+	// Проверяем отказ resolve с пустым доменом
+	ASSERT_FALSE(dns.resolve(dns.issue(), awh::event::family_t::IPV4, ""));
+	// Проверяем отказ resolve с неопределённым семейством
+	ASSERT_FALSE(dns.resolve(dns.issue(), awh::event::family_t::NONE, "search-cache.test"));
+	// Убираем домен проверки из общего кэша
+	dns.clearCache("search-cache.test");
+}

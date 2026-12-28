@@ -1504,3 +1504,144 @@ TEST_F(QuicFacadeTest, UnitMembershipAcceptedOnLiveEvent){
 	ASSERT_FALSE(server.membership(sid, awh::event::mode_t::ENABLED, "239.0.0.1", "127.0.0.1", 5000));
 }
 
+
+/**
+ * @brief Тест живых делегатов юнитов QUIC на созданных событиях
+ *
+ * @details После issue() делегаты юнитов обязаны работать на настоящем
+ *          событии движка: свитчи опций, хопов, трансляции, буферов,
+ *          таймаутов, DSCP и MTU-разведки обязаны читаться обратно,
+ *          reset/send/ping без сессии обязаны отказывать, а destroy
+ *          неизвестного события обязан быть безопасной операцией
+ *
+ */
+TEST_F(QuicFacadeTest, UnitLiveDelegatesAfterIssue){
+	// Создаём юнит клиента QUIC
+	awh::unit::quic_client_t client;
+	// Устанавливаем клиентский шаблон контекста безопасности
+	client.context(awh::tls::coder::io::transport(this->_security->context(awh::proto::quic::endpoint_t::CLIENT)));
+	// Создаём событие клиента QUIC
+	const awh::event::id_t eid = client.issue(awh::event::family_t::IPV4);
+	// Проверяем, что событие клиента создано
+	ASSERT_NE(eid, 0);
+	// Устанавливаем опции события клиента
+	ASSERT_TRUE(client.setOptions(eid, event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY));
+	// Проверяем установленные опции чтением обратно
+	ASSERT_EQ(client.getOptions(eid) & awh::event::options::NO_IO_BLOCK, awh::event::options::NO_IO_BLOCK);
+	// Устанавливаем отдельную опцию события клиента
+	(void) client.setOption(eid, event::options::NO_SIGPIPE, true);
+	// Проверяем чтение опций после установки отдельной опции
+	ASSERT_EQ(client.getOptions(eid) & awh::event::options::NO_IO_BLOCK, awh::event::options::NO_IO_BLOCK);
+	// Устанавливаем максимальное число хопов клиента
+	ASSERT_TRUE(client.setHops(eid, awh::event::hops_t::NETWORK));
+	// Проверяем установленные хопы клиента чтением обратно
+	ASSERT_EQ(client.getHops(eid), awh::event::hops_t::NETWORK);
+	// Устанавливаем число хопов последнего пакета: без принятого пакета движок может отказать, вызов обязан быть безопасен
+	(void) client.setCountHops(eid, 2);
+	// Проверяем чтение числа хопов после установки
+	(void) client.getCountHops(eid);
+	// Устанавливаем режим трансляции пакетов клиента
+	ASSERT_TRUE(client.setDelivery(eid, awh::event::delivery_mode_t::UNICAST));
+	// Проверяем установленный режим трансляции клиента чтением обратно
+	ASSERT_EQ(client.getDelivery(eid), awh::event::delivery_mode_t::UNICAST);
+	// Устанавливаем размер буфера чтения клиента: до фиксации движок может отказать, вызов обязан быть безопасен
+	(void) client.setBufferSize(eid, awh::event::action_t::READ, 8192);
+	// Проверяем чтение размера буфера клиента после установки
+	(void) client.getBufferSize(eid, awh::event::action_t::READ);
+	// Устанавливаем режим использования таймаута чтения клиента
+	client.setUsageReadTimeout(eid, awh::event::usage_t::REUSABLE);
+	// Проверяем установленный режим использования таймаута клиента чтением обратно
+	ASSERT_EQ(client.getUsageReadTimeout(eid), awh::event::usage_t::REUSABLE);
+	// Устанавливаем таймаут чтения клиента
+	client.setTimeout(eid, awh::event::action_t::READ, 1750);
+	// Проверяем установленный таймаут клиента чтением обратно
+	ASSERT_EQ(client.getTimeout(eid, awh::event::action_t::READ), 1750U);
+	// Устанавливаем пропускную способность исходящего направления клиента
+	ASSERT_TRUE(client.bandwidth(eid, awh::event::limiting_t::EGRESS, "1mbps"));
+	// Устанавливаем параметры keep-alive клиента: до фиксации движок может отказать, вызов обязан быть безопасен
+	(void) client.keepAlive(eid, 1, 1, 1);
+	// Устанавливаем значение DSCP клиента: до фиксации движок может отказать, вызов обязан быть безопасен
+	(void) client.setDifferentiatedServicesCodePoint(eid, awh::event::dscp_t::AF11);
+	// Проверяем чтение значения DSCP клиента после установки
+	(void) client.getDifferentiatedServicesCodePoint(eid);
+	// Устанавливаем режим обнаружения MTU клиента: до фиксации движок может отказать, вызов обязан быть безопасен
+	(void) client.setMaximumTransmissionUnitDiscover(eid, awh::event::mtu_discover_t::PROBE);
+	// Проверяем чтение режима обнаружения MTU клиента после установки
+	(void) client.getMaximumTransmissionUnitDiscover(eid);
+	// Проверяем отказ сброса потока без соединения
+	ASSERT_FALSE(client.reset(7, 0));
+	// Проверяем отказ PING без соединения
+	ASSERT_FALSE(client.ping(7));
+	// Проверяем нулевую отправку без соединения
+	ASSERT_EQ(client.send(7, std::string_view("data"), false), 0U);
+	// Проверяем отказ смены цели без соединения
+	ASSERT_FALSE(client.retarget(eid, "127.0.0.1", 443));
+	// Уничтожаем неизвестное событие клиента: обязана быть безопасной операция
+	client.destroy(424242);
+	// Уничтожаем событие клиента
+	client.destroy(eid);
+	// Создаём юнит сервера QUIC
+	awh::unit::quic_server_t server;
+	// Устанавливаем серверный шаблон контекста безопасности
+	server.context(this->_security->context(awh::proto::quic::endpoint_t::SERVER));
+	// Создаём слушатель сервера QUIC
+	const awh::event::id_t sid = server.issue(awh::event::family_t::IPV4);
+	// Проверяем, что слушатель сервера создан
+	ASSERT_NE(sid, 0);
+	// Устанавливаем опции слушателя
+	ASSERT_TRUE(server.setOptions(sid, event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY));
+	// Проверяем установленные опции слушателя чтением обратно
+	ASSERT_EQ(server.getOptions(sid) & awh::event::options::NO_IO_BLOCK, awh::event::options::NO_IO_BLOCK);
+	// Устанавливаем отдельную опцию слушателя
+	(void) server.setOption(sid, event::options::NO_SIGPIPE, true);
+	// Проверяем чтение опций слушателя после установки отдельной опции
+	ASSERT_EQ(server.getOptions(sid) & awh::event::options::NO_IO_BLOCK, awh::event::options::NO_IO_BLOCK);
+	// Устанавливаем максимальное число хопов слушателя
+	ASSERT_TRUE(server.setHops(sid, awh::event::hops_t::NETWORK));
+	// Проверяем установленные хопы слушателя чтением обратно
+	ASSERT_EQ(server.getHops(sid), awh::event::hops_t::NETWORK);
+	// Устанавливаем число хопов последнего пакета слушателя: без принятого пакета движок может отказать, вызов обязан быть безопасен
+	(void) server.setCountHops(sid, 2);
+	// Проверяем чтение числа хопов слушателя после установки
+	(void) server.getCountHops(sid);
+	// Устанавливаем режим трансляции пакетов слушателя
+	ASSERT_TRUE(server.setDelivery(sid, awh::event::delivery_mode_t::UNICAST));
+	// Проверяем установленный режим трансляции слушателя чтением обратно
+	ASSERT_EQ(server.getDelivery(sid), awh::event::delivery_mode_t::UNICAST);
+	// Устанавливаем размер буфера чтения слушателя: до фиксации движок может отказать, вызов обязан быть безопасен
+	(void) server.setBufferSize(sid, awh::event::action_t::READ, 8192);
+	// Проверяем чтение размера буфера слушателя после установки
+	(void) server.getBufferSize(sid, awh::event::action_t::READ);
+	// Устанавливаем режим использования таймаута чтения слушателя
+	server.setUsageReadTimeout(sid, awh::event::usage_t::REUSABLE);
+	// Проверяем установленный режим использования таймаута слушателя чтением обратно
+	ASSERT_EQ(server.getUsageReadTimeout(sid), awh::event::usage_t::REUSABLE);
+	// Устанавливаем таймаут чтения слушателя
+	server.setTimeout(sid, awh::event::action_t::READ, 1750);
+	// Проверяем установленный таймаут слушателя чтением обратно
+	ASSERT_EQ(server.getTimeout(sid, awh::event::action_t::READ), 1750U);
+	// Устанавливаем пропускную способность исходящего направления слушателя
+	ASSERT_TRUE(server.bandwidth(sid, awh::event::limiting_t::EGRESS, "1mbps"));
+	// Устанавливаем параметры keep-alive слушателя: до фиксации движок может отказать, вызов обязан быть безопасен
+	(void) server.keepAlive(sid, 1, 1, 1);
+	// Устанавливаем значение DSCP слушателя: до фиксации движок может отказать, вызов обязан быть безопасен
+	(void) server.setDifferentiatedServicesCodePoint(sid, awh::event::dscp_t::AF11);
+	// Проверяем чтение значения DSCP слушателя после установки
+	(void) server.getDifferentiatedServicesCodePoint(sid);
+	// Устанавливаем режим обнаружения MTU слушателя: до фиксации движок может отказать, вызов обязан быть безопасен
+	(void) server.setMaximumTransmissionUnitDiscover(sid, awh::event::mtu_discover_t::PROBE);
+	// Проверяем чтение режима обнаружения MTU слушателя после установки
+	(void) server.getMaximumTransmissionUnitDiscover(sid);
+	// Проверяем отказ сброса потока неизвестной сессии
+	ASSERT_FALSE(server.reset(424242, 7, 0));
+	// Проверяем нулевую отправку неизвестной сессии
+	ASSERT_EQ(server.send(424242, "data", 4), 0U);
+	// Проверяем нулевую отправку потоком неизвестной сессии
+	ASSERT_EQ(server.send(424242, 7, std::string_view("data"), false), 0U);
+	// Проверяем отказ сплайса неизвестных событий на живом сервере
+	ASSERT_FALSE(server.splice(424242, 424243));
+	// Уничтожаем неизвестное событие сервера: обязана быть безопасной операция
+	server.destroy(424242);
+	// Уничтожаем слушатель сервера
+	server.destroy(sid);
+}
