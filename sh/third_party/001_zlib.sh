@@ -130,8 +130,16 @@ if [ -n "$1" ]; then
 				# Удаляем старый файл кэша
 				rm -rf ./CMakeCache.txt
 
+				##
+				 # Систему объявляем Windows явно: cmake из MSYS2 (`/usr/bin/cmake`)
+				 # называет её MSYS и не ставит MINGW, отчего ресурс DLL собирается
+				 # обычным правилом CMake без GCC_WINDRES, и windres падает на
+				 # win32/zlib1.rc. С объявленной Windows ветка MINGW берёт своё
+				 # правило с ресурсом (проверено на стенде Windows 28.12.2026)
+				 ##
 				cmake \
 				 -DCMAKE_BUILD_TYPE="Release" \
+				 -DCMAKE_SYSTEM_NAME="Windows" \
 				 -DCMAKE_INSTALL_PREFIX="$PREFIX" \
 				 -DINSTALL_INC_DIR="$PREFIX/include/zlib" \
 				 -DBUILD_SHARED_LIBS="NO" \
