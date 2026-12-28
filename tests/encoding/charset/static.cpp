@@ -340,3 +340,24 @@ TEST_F(CharsetFixture, RoundtripAllCodepages){
 		}
 	}
 }
+
+TEST_F(CharsetFixture, TranscodeToAsciiAndReturningOverload){
+	// Текст с кириллицей для перекодировки в ASCII
+	const string source = "aПb";
+	// Результат перекодировки в ASCII со строгим порядком обязан отказать и очиститься
+	string strict = "";
+	// Перекодировка в ASCII со строгим порядком обязана отказать
+	ASSERT_FALSE(transcode(source, encoding_t::UTF8, encoding_t::ASCII, strict, replace_t::STRICT));
+	// Результат строгой перекодировки обязан очиститься
+	ASSERT_TRUE(strict.empty());
+	// Результат перекодировки в ASCII с пропуском обязан потерять кириллицу
+	ASSERT_EQ(transcode(source, encoding_t::UTF8, encoding_t::ASCII, replace_t::SKIP), "ab");
+	// Результат перекодировки в ASCII с заменой обязан нести вопросительные знаки
+	ASSERT_EQ(transcode(source, encoding_t::UTF8, encoding_t::ASCII, replace_t::REPLACE), "a?b");
+	// Битую запись UTF-8 с заменой обязан нести символ замены вместо битого байта
+	ASSERT_EQ(transcode("\xD0\x28", encoding_t::UTF8, encoding_t::UTF8, replace_t::REPLACE), "\xEF\xBF\xBD(");
+	// Битую запись UTF-8 с пропуском обязан терять первый байт
+	ASSERT_EQ(transcode("\xD0\x28", encoding_t::UTF8, encoding_t::UTF8, replace_t::SKIP), "(");
+	// Возвращающая перегрузка пустого текста обязана вернуть пустую строку
+	ASSERT_EQ(transcode("", encoding_t::UTF8, encoding_t::CP1251), "");
+}

@@ -847,3 +847,26 @@ TEST_F(BufferFixture, CopyConstructCompareStreamBufferTest){
 	// Буфер после пустого ввода обязан сохраниться
 	ASSERT_EQ(std::string(static_cast <const char *> (received.data()), received.size()), "stream-data");
 }
+
+TEST_F(BufferFixture, PushTextAndNullRefusalsBufferTest){
+	// Создаём буфер данных
+	awh::buffer_t buffer;
+	// Добавляем текст узкой строкой в буфер
+	ASSERT_TRUE(buffer.push("text-data"));
+	// Добавляем текст с явной длиной в буфер
+	ASSERT_TRUE(buffer.push("tail", static_cast <size_t> (4)));
+	// Проверяем содержимое после текстовых добавлений
+	ASSERT_EQ(std::string(static_cast <const char *> (buffer.data()), buffer.size()), "text-datatail");
+	// Проверяем отказ добавления пустого указателя
+	ASSERT_FALSE(buffer.push(static_cast <const char *> (nullptr)));
+	// Проверяем отказ добавления пустой строки
+	ASSERT_FALSE(buffer.push(""));
+	// Проверяем отказ добавления пустого буфера
+	awh::buffer_t empty;
+	// Добавление пустого буфера обязано отказать
+	ASSERT_FALSE(buffer.push(empty));
+	// Проверяем отказ добавления пустого вектора байт
+	ASSERT_FALSE(buffer.push(std::vector <uint8_t>()));
+	// Проверяем неизменность содержимого после отказов
+	ASSERT_EQ(std::string(static_cast <const char *> (buffer.data()), buffer.size()), "text-datatail");
+}

@@ -305,3 +305,22 @@ TEST_F(IdnaFixture, ErrorMessages){
 	// Сообщение неизвестного кода ошибки вне перечня
 	ASSERT_EQ(message(static_cast <error_t> (0xFF)), "unknown error");
 }
+
+TEST_F(IdnaFixture, BidirectionalMixedDigits){
+	// Метка справа налево с европейскими цифрами обязана проходить
+	ASSERT_TRUE(bidirectional({0x05D0, 0x0031, 0x05D1}));
+	// Метка справа налево с арабскими цифрами обязана проходить
+	ASSERT_TRUE(bidirectional({0x05D0, 0x0661, 0x05D1}));
+	// Метка слева направо с европейскими цифрами обязана проходить
+	ASSERT_TRUE(bidirectional({0x0061, 0x0031, 0x0062}));
+	// Метка справа налево с завершающим знаком сочетания обязана проходить
+	ASSERT_TRUE(bidirectional({0x05D0, 0x0301}));
+	// Метка слева направо с завершающим знаком сочетания обязана проходить
+	ASSERT_TRUE(bidirectional({0x0061, 0x0301}));
+	// Метка справа налево с недопустимым завершением обязана отклоняться
+	ASSERT_FALSE(bidirectional({0x05D0, 0x002D}));
+	// Метка слева направо с недопустимым завершением обязана отклоняться
+	ASSERT_FALSE(bidirectional({0x0061, 0x002D}));
+	// Метка из одного знака сочетания обязана отклоняться
+	ASSERT_FALSE(bidirectional({0x0301}));
+}
