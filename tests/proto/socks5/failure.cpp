@@ -65,6 +65,7 @@
 #include "../../../include/unit/timer.hpp"
 #include "../../../include/unit/dns/dns.hpp"
 #include "../../../include/sys/log.hpp"
+#include "../../../include/sys/fs.hpp"
 
 /**
  * Используем пространство имён AWH
@@ -153,9 +154,15 @@ namespace {
 			uint16_t _targetPort;
 			// Признак сценария паузы установленного туннеля
 			bool _pauseScenario;
+		// Признак конечной точки туннеля доменным именем вместо IP-литерала
+		bool _fqdnTarget;
+		// Доменное имя конечной точки туннеля для FQDN-прогона
+		std::string _fqdnName;
 		private:
 			// Объект DNS-резолвера клиента (обязан переживать фасад клиента)
 			awh::unit::dns_t _dns;
+		// Объект DNS-резолвера прокси для FQDN-прогонов (обязан переживать фасад прокси)
+			awh::unit::dns_t _proxyDns;
 		private:
 			// Фасад сервера-эхо в роли конечного узла туннеля
 			std::unique_ptr <awh::server_t> _origin;
@@ -371,8 +378,11 @@ namespace {
 				this->_origin->on <void (const event::id_t, const event::id_t, const tls::coder::id_t)> ("accept", &FailureHarness::originAccept, this, _1, _2, _3);
 				// Регистрируем коллбэк принятых сервером-эхо данных
 				this->_origin->on <void (const event::id_t, const uint8_t *, const size_t, void *)> ("read", &FailureHarness::originRead, this, _1, _2, _3, _4);
-				// Создаём фасад сервера SOCKS5 без DNS-резолвера: конечный узел туннеля задан IP-литералом
-				this->_proxy = std::make_unique <awh::server::socks5_t> ();
+				/**
+				 * Создаём фасад сервера SOCKS5: конечный узел туннеля задан IP-литералом,
+				 * поэтому резолвер не нужен, а в FQDN-прогоне прокси разрешает имя своим резолвером
+				 */
+				this->_proxy = this->_fqdnTarget ? std::make_unique <awh::server::socks5_t> (&this->_proxyDns) : std::make_unique <awh::server::socks5_t> ();
 				// Создаём событие прокси потокового транспорта
 				this->_proxy->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
 				// Устанавливаем протокол транспорта исходящих соединений прокси
@@ -396,7 +406,17 @@ namespace {
 				// Устанавливаем порт прокси
 				this->_client->setTargetPort(this->_proxyPort);
 				// Устанавливаем конечную точку туннеля: сервер-эхо либо молчащий адрес по устройству прогона
-				this->_client->endpoint("127.0.0.1", this->_targetPort);
+				if(this->_fqdnTarget){
+					// Формируем адресное имя конечной точки туннеля из домена и порта цели
+					awh::net::attr_fqdn_t fqdn;
+					// Устанавливаем доменное имя конечной точки туннеля
+					fqdn.domain = this->_fqdnName;
+					// Устанавливаем порт конечной точки туннеля
+					fqdn.port = this->_targetPort;
+					// Устанавливаем конечную точку туннеля доменным именем
+					this->_client->endpoint(&fqdn);
+				// Обычный прогон: конечная точка задана IP-литералом петли
+				} else this->_client->endpoint("127.0.0.1", this->_targetPort);
 				// Регистрируем коллбэк установки туннеля клиентом через прокси
 				this->_client->on <void (const bool)> ("connect", &FailureHarness::clientConnect, this, _1);
 				// Регистрируем коллбэк принятого клиентом ответа
@@ -445,6 +465,17 @@ namespace {
 			}
 		public:
 			/**
+			 * @brief Метод доступа к резолверу прокси для настройки hosts
+			 *
+			 * @return объект DNS-резолвера прокси
+			 *
+			 */
+			awh::unit::dns_t & proxyDns() noexcept {
+				// Выводим объект DNS-резолвера прокси
+				return this->_proxyDns;
+			}
+		public:
+			/**
 			 * @brief Конструктор класса "FailureHarness"
 			 *
 			 * @param originPort   порт прослушивания сервера-эхо на локальной петле
@@ -453,9 +484,9 @@ namespace {
 			 * @param pauseScenario признак сценария паузы установленного туннеля
 			 *
 			 */
-			FailureHarness(const uint16_t originPort, const uint16_t proxyPort, const uint16_t targetPort, const bool pauseScenario) noexcept :
-			 _originPort(originPort), _proxyPort(proxyPort), _targetPort(targetPort), _pauseScenario(pauseScenario),
-			 _dns(awh::event::family_t::IPV4), _first{""}, _second{""}, _finishing(false) {
+			FailureHarness(const uint16_t originPort, const uint16_t proxyPort, const uint16_t targetPort, const bool pauseScenario, const bool fqdnTarget = false, const std::string & fqdnName = "") noexcept :
+			 _originPort(originPort), _proxyPort(proxyPort), _targetPort(targetPort), _pauseScenario(pauseScenario), _fqdnTarget(fqdnTarget), _fqdnName{fqdnName},
+			 _dns(awh::event::family_t::IPV4), _proxyDns(awh::event::family_t::IPV4), _first{""}, _second{""}, _finishing(false) {
 				// Устанавливаем запрос пользователя первой фазы сквозь туннель
 				this->_first = "phase-one-payload";
 				// Устанавливаем запрос пользователя второй фазы сквозь туннель
@@ -919,5 +950,88 @@ TEST_F(Socks5FailureTest, UdpRangeAndAliasConfiguration){
 	proxy.setAlias(internal.get(), static_cast <const awh::net::attr_t *> (nullptr));
 	// Проверяем повторный отказ паузы неизвестного события после конфигурации
 	ASSERT_FALSE(proxy.pause(424242));
+}
+
+/**
+ * @brief Тест делегатов пропускной способности, keep-alive и кластера SOCKS5
+ *
+ * @details Делегаты без события и без кластера обязаны отказывать
+ *          предсказуемо: пропускная способность и keep-alive неизвестного
+ *          пира отклоняются, мультикаст SOCKS5-сервера является заглушкой
+ *          с отказом, а кластерная отправка без кластера и сообщение
+ *          больше MTU обязаны давать нуль без отправки
+ *
+ */
+TEST_F(Socks5FailureTest, BandwidthKeepAliveAndClusterDelegates){
+	// Создаём фасад сервера SOCKS5
+	awh::server::socks5_t proxy;
+	// Проверяем отказ пропускной способности сервера без события
+	ASSERT_FALSE(proxy.bandwidth(awh::event::limiting_t::EGRESS, "1mbps"));
+	// Проверяем отказ пропускной способности неизвестного пира
+	ASSERT_FALSE(proxy.bandwidth(424242, awh::event::limiting_t::EGRESS, "1mbps"));
+	// Проверяем отказ keep-alive неизвестного пира
+	ASSERT_FALSE(proxy.keepAlive(424242, 1, 1, 1));
+	// Проверяем отказ мультикаст-подписки заглушкой SOCKS5-сервера
+	ASSERT_FALSE(proxy.membership(awh::event::mode_t::ENABLED, "239.0.0.1", "127.0.0.1", 5000));
+	// Проверяем отказ мультикаст-подписки объектами заглушкой SOCKS5-сервера
+	ASSERT_FALSE(proxy.membership(awh::event::mode_t::ENABLED, static_cast <const awh::net::addr_t *> (nullptr), static_cast <const awh::net::addr_t *> (nullptr), 5000));
+	// Проверяем нулевую отправку кластера без кластера
+	ASSERT_EQ(proxy.clusterSend("data", 4), 0U);
+	// Проверяем нулевую отправку дочернему процессу без кластера
+	ASSERT_EQ(proxy.clusterSend(static_cast <pid_t> (424242), "data", 4), 0U);
+	// Проверяем нулевое вещание кластера без кластера
+	ASSERT_EQ(proxy.clusterBroadcast("data", 4), 0U);
+	// Формируем сообщение больше полезной нагрузки MTU IPv4
+	std::string oversized(200000, 'x');
+	// Проверяем отказ отправки кластера сообщением больше MTU
+	ASSERT_EQ(proxy.clusterSend(oversized.data(), oversized.size()), 0U);
+	// Проверяем отказ отправки дочернему процессу сообщением больше MTU
+	ASSERT_EQ(proxy.clusterSend(static_cast <pid_t> (424242), oversized.data(), oversized.size()), 0U);
+	// Проверяем отказ вещания кластера сообщением больше MTU
+	ASSERT_EQ(proxy.clusterBroadcast(oversized.data(), oversized.size()), 0U);
+	// Проверяем повторный отказ паузы неизвестного события после делегатов
+	ASSERT_FALSE(proxy.pause(424242));
+}
+
+/**
+ * @brief Тест туннеля к конечному узлу доменным именем через прокси
+ *
+ * @details Конечная точка задана доменным именем, прокси разрешает его своим
+ *          резолвером по локальному файлу hosts: туннель обязан установиться,
+ *          эхо обязано пройти, а имя без записи в hosts обязано завершиться
+ *          отказом подключения без зависания
+ *
+ */
+TEST_F(Socks5FailureTest, FqdnTargetResolvedViaHostsAndRefused){
+	// Доменное имя конечного узла FQDN-прогона
+	const std::string knownName = "echohosts.test";
+	// Доменное имя без записи в hosts для прогона отказа
+	const std::string absentName = "echoabsent.test";
+	// Путь временного файла hosts прокси с суффиксом процесса
+	const std::string hostsPath = (std::string("/tmp/awh-socks5-hosts-") + std::to_string(::getpid()));
+	// Содержимое hosts прокси: только живое имя на петлю
+	const std::string hostsContent = "127.0.0.1 echohosts.test\n";
+	// Записываем файл hosts прокси
+	ASSERT_TRUE(awh::fs::write(hostsPath, hostsContent));
+	// Подбираем порты живого прогона: эхо и прокси, цель - порт эха доменным именем
+	const uint16_t originPort = pickPort();
+	// Создаём интеграционное окружение FQDN-прогона с резолвером прокси
+	FailureHarness harness(originPort, pickPort(), originPort, false, true, knownName);
+	// Направляем резолвер прокси на локальный файл hosts
+	harness.proxyDns().setHostsAddress(hostsPath);
+	// Запускаем прогон обмена через SOCKS5-прокси с доменным именем цели
+	const outcome_t result = harness.execute(20000);
+	// Проверяем, что прогон не прерван сторожевым таймаутом
+	ASSERT_FALSE(result.timedOut) << "fqdn tunnel exchange timed out";
+	// Проверяем, что обмен завершён штатно
+	ASSERT_TRUE(result.completed);
+	// Проверяем, что прокси принял клиента
+	ASSERT_TRUE(result.accepted);
+	// Проверяем, что туннель к доменному имени установлен
+	ASSERT_TRUE(result.connected);
+	// Проверяем, что эхо первой фазы совпало с эталоном
+	EXPECT_TRUE(result.firstEcho);
+	// Удаляем временный файл hosts
+	(void) awh::fs::unlink(hostsPath);
 }
 

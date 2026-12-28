@@ -1047,3 +1047,125 @@ TEST_F(FacadeFixture, ServerDelegatesRefuseWithoutEvent) {
 	ASSERT_FALSE(server.clusterSetBufferSize(static_cast <pid_t> (424242), event::action_t::READ, 4096));
 }
 
+/**
+ * @brief Проверка локальных делегатов фасада клиента без события
+ *
+ * @details Фасад клиента без инициализированного события обязан отказывать
+ *          предсказуемо во всех делегатах управления: опции, хопы, интерфейс,
+ *          порты, цель, splice, адреса, трансляция, буферы, таймауты,
+ *          alive DNS, пропускная способность, keep-alive, DSCP, обнаружение
+ *          MTU и мультикаст — пустые значения и отказы без события, а после
+ *          init() на живом событии мультикаст-подписка обязана приниматься
+ *          движком до commit
+ *
+ */
+TEST_F(FacadeFixture, ClientDelegatesRefuseWithoutEvent) {
+	// Создаём фасад клиента без события
+	client_t client;
+	// Проверяем отказ остановки без события: обязана быть безопасной операция
+	client.stop();
+	// Проверяем отказ сброса потока без события
+	ASSERT_FALSE(client.reset(7, 0));
+	// Проверяем нулевой поток без события для транспорта без мультиплексирования
+	ASSERT_EQ(client.open(false), 0U);
+	// Проверяем нулевой поток без события однонаправленным
+	ASSERT_EQ(client.open(true), 0U);
+	// Завершаем соединение без события: обязана быть безопасной операция
+	client.close(0, "no-event");
+	// Проверяем отказ датаграммы без события
+	ASSERT_FALSE(client.datagram("data", 4));
+	// Устанавливаем водяные метки без события: обязаны быть безопасны
+	client.sendWaterMarks(4096, 2048);
+	// Назначаем источник данных потока без события: обязан быть безопасен
+	client.dataSource(7, awh::proto::quic::connection_t::data_source_callback_t());
+	// Проверяем отказ сплайса обоих направлений без события
+	ASSERT_FALSE(client.splice(424242, awh::event::direct_t::FORWARD));
+	ASSERT_FALSE(client.splice(424242, awh::event::direct_t::REVERSE));
+	// Проверяем нулевые опции без события
+	ASSERT_EQ(client.getOptions(), 0);
+	// Проверяем отказ установки опций без события
+	ASSERT_FALSE(client.setOptions(event::options::NO_IO_BLOCK));
+	// Проверяем отказ установки опции без события
+	ASSERT_FALSE(client.setOption(event::options::TCP_NO_DELAY, true));
+	// Проверяем пустые метаданные последнего пакета без события
+	ASSERT_EQ(client.getTrafficInfo().family, awh::event::family_t::NONE);
+	// Проверяем нулевое число хопов без события
+	ASSERT_EQ(client.getCountHops(), 0);
+	// Проверяем отказ установки числа хопов без события
+	ASSERT_FALSE(client.setCountHops(1));
+	// Проверяем минимальные хопы без события
+	ASSERT_EQ(client.getHops(), event::hops_t::LOOPBACK);
+	// Проверяем отказ установки хопов без события
+	ASSERT_FALSE(client.setHops(event::hops_t::LOOPBACK));
+	// Проверяем пустой интерфейс без события
+	ASSERT_EQ(client.getIface(), "");
+	// Проверяем отказ установки интерфейса без события
+	ASSERT_FALSE(client.setIface("lo"));
+	// Проверяем нулевой внутренний порт без события
+	ASSERT_EQ(client.getSourcePort(), 0);
+	// Проверяем отказ установки внутреннего порта без события
+	ASSERT_FALSE(client.setSourcePort(51124));
+	// Проверяем нулевой порт цели без события
+	ASSERT_EQ(client.getTargetPort(), 0);
+	// Проверяем отказ установки порта цели без события
+	ASSERT_FALSE(client.setTargetPort(443));
+	// Проверяем пустую цель без события
+	ASSERT_EQ(client.getTarget(), "");
+	// Проверяем отказ установки цели без события
+	ASSERT_FALSE(client.setTarget("127.0.0.1"));
+	// Создаём приёмник объектной формы цели
+	std::unique_ptr <awh::net::addr_t> target;
+	// Проверяем отказ объектной формы цели без события
+	ASSERT_FALSE(client.getTarget(target));
+	// Проверяем отказ смены цели без события
+	ASSERT_FALSE(client.retarget("127.0.0.1", 443));
+	// Проверяем пустой адрес без события
+	ASSERT_EQ(client.getAddress(event::address_t::IPV4), "");
+	// Проверяем отказ установки адреса без события
+	ASSERT_FALSE(client.setAddress(event::address_t::IPV4, "127.0.0.1"));
+	// Проверяем отказ установки адреса объектом без события
+	ASSERT_FALSE(client.setAddress(event::address_t::IPV4, static_cast <const awh::net::addr_t *> (nullptr)));
+	// Создаём приёмник объектной формы адреса
+	std::unique_ptr <awh::net::addr_t> address;
+	// Проверяем отказ объектной формы адреса без события
+	ASSERT_FALSE(client.getAddress(event::address_t::IPV4, address));
+	// Проверяем нулевой размер буфера без события
+	ASSERT_EQ(client.getBufferSize(event::action_t::READ), 0U);
+	// Проверяем отказ установки размера буфера без события
+	ASSERT_FALSE(client.setBufferSize(event::action_t::READ, 4096));
+	// Устанавливаем время жизни DNS без события: хранится локально
+	client.setAliveDNS(250);
+	// Проверяем нулевой таймаут без события
+	ASSERT_EQ(client.getTimeout(event::action_t::READ), 0U);
+	// Устанавливаем таймаут без события
+	client.setTimeout(event::action_t::READ, 250);
+	// Проверяем отказ пропускной способности без события
+	ASSERT_FALSE(client.bandwidth(event::limiting_t::EGRESS, "1mbps"));
+	// Проверяем отказ keep-alive без события
+	ASSERT_FALSE(client.keepAlive(1, 1, 1));
+	// Проверяем нулевой DSCP без события
+	ASSERT_EQ(client.getDifferentiatedServicesCodePoint(), awh::event::dscp_t::CS0);
+	// Проверяем отказ установки DSCP без события
+	ASSERT_FALSE(client.setDifferentiatedServicesCodePoint(awh::event::dscp_t::CS0));
+	// Проверяем неопределённый режим обнаружения MTU без события
+	ASSERT_EQ(client.getMaximumTransmissionUnitDiscover(), awh::event::mtu_discover_t::NONE);
+	// Проверяем отказ режима обнаружения MTU без события
+	ASSERT_FALSE(client.setMaximumTransmissionUnitDiscover(awh::event::mtu_discover_t::PROBE));
+	// Проверяем отказ мультикаст-подписки без события
+	ASSERT_FALSE(client.membership(awh::event::mode_t::ENABLED, "239.0.0.1", "127.0.0.1", 5000));
+	// Проверяем отказ мультикаст-подписки объектами без события
+	ASSERT_FALSE(client.membership(awh::event::mode_t::ENABLED, static_cast <const awh::net::addr_t *> (nullptr), static_cast <const awh::net::addr_t *> (nullptr), 5000));
+	// Создаём событие клиента потокового транспорта на петле
+	ASSERT_NE(client.init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP), 0);
+	// Подписываем клиента на мультикаст-группу до фиксации: движок откладывает вступление
+	ASSERT_TRUE(client.membership(awh::event::mode_t::ENABLED, "239.0.0.1", "127.0.0.1", 5000));
+	// Отписываем клиента от мультикаст-группы до фиксации
+	ASSERT_TRUE(client.membership(awh::event::mode_t::DISABLED, "239.0.0.1", "127.0.0.1", 5000));
+	// Проверяем отказ объектной формы подписки с nullptr-группой на живом событии
+	ASSERT_FALSE(client.membership(awh::event::mode_t::ENABLED, static_cast <const awh::net::addr_t *> (nullptr), static_cast <const awh::net::addr_t *> (nullptr), 5000));
+	// Уничтожаем событие клиента: обязана быть безопасной операция
+	client.destroy();
+	// Проверяем истинность идентификатора после уничтожения движком: фасад его не сбрасывает
+	ASSERT_TRUE(client.isAlive());
+}
+
