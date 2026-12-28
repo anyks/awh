@@ -4918,3 +4918,42 @@ TEST(CodecBridge, NestedContainerInINIListFollowsNarrow) {
 	// Проверяем то, что соседнее поле уцелело
 	ASSERT_NE(text.find("8080"), string::npos) << "соседнее поле потеряно; собрано: " << text;
 }
+
+TEST(CodecBridge, NestedMapInINISectionFollowsNarrow) {
+	// Создаём мост между контейнером ABC и текстовыми кодеками
+	bridge_t bridge;
+	// Собираемое дерево значений контейнера ABC
+	abc::value_t tree(abc::kind_t::MAP);
+	// Собираемое отображение раздела
+	abc::value_t section(abc::kind_t::MAP);
+	// Собираемое вложенное отображение свойства раздела
+	abc::value_t nested(abc::kind_t::MAP);
+	// Заводим свойство вложенного отображения
+	ASSERT_TRUE(nested.insert(string("inner"), abc::value_t(static_cast <uint64_t> (7)))) << "заведение свойства вложенного отображения отвечено отказом";
+	// Заводим вложенное отображение свойством раздела
+	ASSERT_TRUE(section.insert(string("deep"), nested)) << "заведение вложенного отображения отвечено отказом";
+	// Заводим простое свойство раздела
+	ASSERT_TRUE(section.insert(string("host"), abc::value_t(string("localhost")))) << "заведение простого свойства раздела отвечено отказом";
+	// Заводим раздел свойством дерева
+	ASSERT_TRUE(tree.insert(string("net"), section)) << "заведение раздела отвечено отказом";
+	// Получаем настройки перевода
+	auto settings = bridge.settings();
+	// Устанавливаем правило отказа на вид, записи кодека неведомый
+	settings.narrow = bridge_t::narrow_t::STRICT;
+	// Устанавливаем настройки перевода
+	bridge.settings(settings);
+	// Собираемая запись настроек
+	string text = "";
+	// Проверяем отказ перевода вложенного отображения при строгом сужении
+	ASSERT_FALSE(bridge.encode(tree, text, bridge_t::format_t::INI)) << "вложенное отображение раздела отвечено успехом";
+	// Проверяем честность кода отказа перевода
+	ASSERT_EQ(bridge.error(), bridge_t::error_t::STRUCTURE) << "отказ назван не структурой дерева";
+	// Устанавливаем правило пропуска вида, записи кодека неведомого
+	settings.narrow = bridge_t::narrow_t::SKIP;
+	// Устанавливаем настройки перевода
+	bridge.settings(settings);
+	// Переводим дерево при пропуске вложенного отображения
+	ASSERT_TRUE(bridge.encode(tree, text, bridge_t::format_t::INI)) << "пропуск вложенного отображения отвечен отказом";
+	// Проверяем то, что простое свойство раздела уцелело
+	ASSERT_NE(text.find("localhost"), string::npos) << "простое свойство раздела потеряно; собрано: " << text;
+}

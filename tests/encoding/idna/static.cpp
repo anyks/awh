@@ -274,3 +274,34 @@ TEST_F(IdnaFixture, Status){
 	// Выполняем проверку состояния символа, допустимого вне правил записи имён узлов
 	ASSERT_EQ(status(0x005F, mapped), status_t::DISALLOWED_STD3_VALID);
 }
+
+/**
+ * @brief Проверка сообщений ошибок приведения доменных имён
+ *
+ */
+TEST_F(IdnaFixture, ErrorMessages){
+	// Сообщение отсутствия ошибки
+	ASSERT_EQ(message(error_t::NONE), "no error");
+	// Сообщение неправильной записи имени
+	ASSERT_EQ(message(error_t::ENCODING), "domain name is not a valid UTF-8 sequence");
+	// Сообщение недопустимого символа
+	ASSERT_EQ(message(error_t::DISALLOWED), "domain name contains a disallowed character");
+	// Сообщение неразобранной метки Punycode
+	ASSERT_EQ(message(error_t::PUNYCODE), "unable to decode a punycode label");
+	// Сообщение недопустимого знака переноса
+	ASSERT_EQ(message(error_t::HYPHEN), "hyphen is placed in a disallowed position");
+	// Сообщение метки с начальным знаком
+	ASSERT_EQ(message(error_t::LEADING_MARK), "label begins with a combining mark");
+	// Сообщение ненормализованной метки
+	ASSERT_EQ(message(error_t::NOT_NORMAL), "label is not in the normalization form NFC");
+	// Сообщение нарушения двунаправленного правила
+	ASSERT_EQ(message(error_t::BIDI), "label violates the bidirectional rule");
+	// Сообщение нарушения правила соединителей
+	ASSERT_EQ(message(error_t::CONTEXT), "label violates a joiner context rule");
+	// Сообщение недопустимой длины метки
+	ASSERT_EQ(message(error_t::LABEL_LENGTH), "label length is out of bounds");
+	// Сообщение недопустимой длины имени
+	ASSERT_EQ(message(error_t::DOMAIN_LENGTH), "domain name length is out of bounds");
+	// Сообщение неизвестного кода ошибки вне перечня
+	ASSERT_EQ(message(static_cast <error_t> (0xFF)), "unknown error");
+}

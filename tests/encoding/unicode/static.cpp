@@ -111,3 +111,22 @@ TEST_F(UnicodeFixture, ScriptsAndExtensionsHold){
 	// Десятичная цифра письменностью не задана и принадлежит неназначенной
 	ASSERT_TRUE(holds(0x110000, static_cast <uint16_t> (property_id_t::SCRIPT) + SCRIPTS_UNKNOWN));
 }
+
+/**
+ * @brief Проверка классов двунаправленности и двоичных свойств
+ *
+ */
+TEST_F(UnicodeFixture, BidiAndBinaryHolds){
+	// Класс двунаправленности латинской буквы обязан совпасть с её классом
+	ASSERT_EQ(bidirectional(0x61), bidirectional(0x41));
+	// Цифра арабская обязана отличаться классом от латинской буквы
+	ASSERT_NE(bidirectional(0x661), bidirectional(0x61));
+	// Символ обязан принадлежать собственному классу двунаправленности
+	ASSERT_TRUE(holds(0x61, bidirectional(0x61)));
+	// Двоичное свойство вне таблицы обязано отказывать любому символу
+	ASSERT_FALSE(holds(0x61, static_cast <uint16_t> (BINARY_BASE) + 0xFFF));
+	// Расширение письменности вне набора обязано отказывать
+	ASSERT_FALSE(holds(0x61, static_cast <uint16_t> (EXTENDED_BASE) + 0xFFF));
+	// Общая категория латинской буквы обязана читаться строчной
+	ASSERT_EQ(general(0x61), static_cast <uint16_t> (property_id_t::Ll));
+}
