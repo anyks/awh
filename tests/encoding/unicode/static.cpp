@@ -130,3 +130,38 @@ TEST_F(UnicodeFixture, BidiAndBinaryHolds){
 	// Общая категория латинской буквы обязана читаться строчной
 	ASSERT_EQ(general(0x61), static_cast <uint16_t> (property_id_t::Ll));
 }
+
+/**
+ * @brief Проверка простого приведения регистра, вариантов и графемных классов
+ *
+ */
+TEST_F(UnicodeFixture, CasefoldVariantsClusters){
+	// Прописная латинская буква обязана приводиться к строчной
+	ASSERT_EQ(casefold(0x41), 0x61U);
+	// Строчная латинская буква обязана оставаться прежней
+	ASSERT_EQ(casefold(0x61), 0x61U);
+	// Прописная кириллическая буква обязана приводиться к строчной
+	ASSERT_EQ(casefold(0x410), 0x430U);
+	// Цифра приведения регистра не имеет
+	ASSERT_EQ(casefold(0x37), 0x37U);
+	// Набор вариантов латинской прописной обязан содержать строчную
+	std::vector <uint32_t> folded;
+	// Набор вариантов обязан находиться
+	ASSERT_TRUE(variants(0x41, folded));
+	// Набор вариантов не обязан быть пустым
+	ASSERT_FALSE(folded.empty());
+	// Набор вариантов цифры обязан отсутствовать
+	ASSERT_FALSE(variants(0x37, folded));
+	// Набор вариантов после отказа обязан очиститься
+	ASSERT_TRUE(folded.empty());
+	// Буква обязана принадлежать прочим графемным классам
+	ASSERT_EQ(cluster(0x61), cluster_t::OTHER);
+	// Перевод строки обязан принадлежать собственному графемному классу
+	ASSERT_EQ(cluster(0x0A), cluster_t::LINEFEED);
+	// Символ йоги обязан принадлежать классу продолжающих
+	ASSERT_EQ(cluster(0x0301), cluster_t::EXTEND);
+	// Латинская буква индийского положения не имеет
+	ASSERT_EQ(indic(0x61), indic_t::NONE);
+	// Деванагари согласный обязан иметь индийское положение
+	ASSERT_NE(indic(0x915), indic_t::NONE);
+}

@@ -307,3 +307,35 @@ TEST_F(OSFixture, ExecCapturesOutputTest){
 		ASSERT_EQ(awh::os::exec("cmd /c echo exec-probe-line"), "exec-probe-line\r\n");
 	#endif
 }
+
+TEST_F(OSFixture, ChownAndGroupsOwnIdentityTest){
+	/**
+	 * Для операционной системы не являющейся MS Windows
+	 */
+	#if !defined(_WIN32) && !defined(_WIN64)
+		// Смена владельца на себя обязана пройти
+		ASSERT_TRUE(awh::os::chown(static_cast <uid_t> (::geteuid())));
+		// Смена владельца и группы на себя обязана пройти
+		ASSERT_TRUE(awh::os::chown(static_cast <uid_t> (::geteuid()), static_cast <gid_t> (::getegid())));
+		// Смена владельца по несуществующему имени обязана отказать
+		ASSERT_FALSE(awh::os::chown("no-such-user-zz", "wheel"));
+		// Смена владельца по пустому имени обязана отказать
+		ASSERT_FALSE(awh::os::chown("", ""));
+		// Список групп собственного пользователя обязан повторить системный список
+		const std::vector <gid_t> own = awh::os::groups();
+		// Системное число групп текущего пользователя
+		int32_t systemCount = 0;
+		// Первый вызов системы: определяем количество групп по системе
+		::getgrouplist(::getpwuid(::geteuid())->pw_name, ::getpwuid(::geteuid())->pw_gid, nullptr, &systemCount);
+		// Проверяем совпадение количества групп библиотеки с системным
+		ASSERT_EQ(own.size(), static_cast <size_t> (systemCount > 0 ? systemCount : 0));
+		// Список групп несуществующего пользователя обязан быть пуст
+		ASSERT_TRUE(awh::os::groups("no-such-user-zz").empty());
+	/**
+	 * Для операционной системы MS Windows
+	 */
+	#else
+		// Windows ветка на этой платформе не исполняется
+		GTEST_SKIP() << "POSIX identity calls are unavailable on Windows";
+	#endif
+}
