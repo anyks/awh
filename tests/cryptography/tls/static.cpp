@@ -391,3 +391,77 @@ TEST_F(TlsFixture, CoderSettingsAndRefusalsTest){
 	// Проверяем режим недопустимого объекта
 	ASSERT_EQ(tls::coder::mode::get(invalid), tls::coder::mode_t::NONE);
 }
+
+/**
+ * @brief Тест глобального режима потоковой безопасности кодера
+ *
+ * @details Функция threadSafety обязана принимать оба режима на живом
+ *          контексте без аварии и возвращать прежний режим по завершении:
+ *          реестр TLS продолжает создавать и снимать участников
+ *
+ */
+TEST_F(TlsFixture, CoderThreadSafetyModesTest){
+	// Создаём шаблон контекста безопасности клиента
+	const tls::coder::id_t context = tls::coder::io::context(event::node_t::CLIENT, event::protocol_t::TCP);
+	// Проверяем что шаблон контекста создан
+	ASSERT_NE(context, 0u);
+	// Отключаем потоковую безопасность глобального реестра TLS
+	tls::coder::threadSafety(false);
+	// Проверяем что транспортный уровень создаётся без потоковой безопасности
+	const tls::coder::id_t transport = tls::coder::io::transport(context);
+	// Проверяем что транспортный уровень создан
+	ASSERT_NE(transport, 0u);
+	// Снимаем транспортный уровень без потоковой безопасности
+	ASSERT_TRUE(tls::coder::io::destroy(transport));
+	// Включаем потоковую безопасность глобального реестра TLS обратно
+	tls::coder::threadSafety(true);
+	// Проверяем что транспортный уровень создаётся с потоковой безопасностью
+	const tls::coder::id_t guarded = tls::coder::io::transport(context);
+	// Проверяем что транспортный уровень создан
+	ASSERT_NE(guarded, 0u);
+	// Снимаем защищённый транспортный уровень
+	ASSERT_TRUE(tls::coder::io::destroy(guarded));
+	// Снимаем шаблон контекста
+	ASSERT_TRUE(tls::coder::io::destroy(context));
+}
+
+/**
+ * @brief Тест отклика состояния на шаблоне контекста и отказа shutdown
+ *
+ * @details Отклик изменения состояния обязан ставиться и на шаблон
+ *          контекста (уровень CTS), а shutdown по шаблону обязан отвечать
+ *          отказом INVALID_LAYER и сообщать FAILED; отклик обязан приходить
+ *          ровно один раз
+ *
+ */
+TEST_F(TlsFixture, ContextStateCallbackAndShutdownRefusalTest){
+	// Создаём шаблон контекста безопасности клиента
+	const tls::coder::id_t context = tls::coder::io::context(event::node_t::CLIENT, event::protocol_t::TCP);
+	// Проверяем что шаблон контекста создан
+	ASSERT_NE(context, 0u);
+	// Число полученных извещений состояния FAILED
+	uint32_t failed = 0;
+	// Тип ошибки, сообщённой откликом ошибки шаблона
+	tls::coder::error_t reported = tls::coder::error_t::NONE;
+	// Устанавливаем отклик состояния на шаблоне контекста
+	ASSERT_TRUE(tls::coder::io::on(context, tls::coder::state_callback_t([&](const tls::coder::id_t id, const tls::coder::state_t state) noexcept {
+		// Если пришло извещение о неудаче
+		if((id == context) && (state == tls::coder::state_t::FAILED))
+			// Подсчитываем извещение о неудаче
+			failed++;
+	})));
+	// Устанавливаем отклик ошибки на шаблоне контекста
+	ASSERT_TRUE(tls::coder::io::on(context, tls::coder::error_callback_t([&](const tls::coder::id_t, const tls::coder::error_t error, const std::string &) noexcept {
+		// Запоминаем тип сообщённой ошибки
+		reported = error;
+	})));
+	// Проверяем отказ завершения по шаблону контекста вместо транспортного уровня
+	ASSERT_FALSE(tls::coder::io::shutdown(context));
+	// Проверяем что извещение FAILED пришло ровно один раз
+	ASSERT_EQ(failed, 1u);
+	// Проверяем что сообщена ошибка недопустимого слоя
+	ASSERT_EQ(reported, tls::coder::error_t::INVALID_LAYER);
+	// Снимаем шаблон контекста
+	ASSERT_TRUE(tls::coder::io::destroy(context));
+}
+

@@ -2256,3 +2256,72 @@ TEST_F(AllocFixture, StartupOnlySettingsAreNotOverwritten){
 	EXPECT_EQ(after.confined, before.confined);
 	EXPECT_EQ(after.classLimit, before.classLimit);
 }
+
+/**
+ * @brief Тест отдачи по сроку потоком обслуживания
+ *
+ * @details Настройки TIMED обязаны заводить поток обслуживания и отдавать
+ *          системе свободное по отсрочке без явной просьбы приложения:
+ *          после churn и ожидания отсрочки счётчик отданного обязан вырасти,
+ *          а возврат к MANUAL обязан оставить поток работающим, но без
+ *          новых обходов отдачи
+ *
+ */
+TEST_F(AllocFixture, TimedPurgeReturnsWithoutRequest){
+	// Получаем действующие настройки
+	awh::alloc::options_t options = awh::alloc::allocator::options();
+	// Задаём отдачу по сроку потоком обслуживания
+	options.purgeMode = awh::alloc::purge_t::TIMED;
+	// Задаём малую отсрочку отдачи, чтобы обход наступил быстро
+	options.purgeDelay = 0;
+	// Снимаем порог куска отдачи
+	options.purgeBlock = 0;
+	// Применяем настройки: поток обслуживания обязан завестись
+	awh::alloc::allocator::options(options);
+	// Набираем и освобождаем память
+	::churn(4096, 8192);
+	// Запоминаем отданное системе до ожидания обхода
+	const size_t before = awh::alloc::allocator::property(awh::alloc::property_t::UNMAPPED);
+	// Ожидаем проход такта потока обслуживания (шаг 50 мс) с запасом
+	std::this_thread::sleep_for(std::chrono::milliseconds(400));
+	// Отданное системе обязано вырасти без явной просьбы purge()
+	EXPECT_GT(awh::alloc::allocator::property(awh::alloc::property_t::UNMAPPED), before);
+	// Возвращаем отдачу лишь по просьбе
+	options.purgeMode = awh::alloc::purge_t::MANUAL;
+	// Применяем возвращённую настройку: поток остаётся, обходы прекращаются
+	awh::alloc::allocator::options(options);
+}
+
+/**
+ * @brief Тест отдачи при освобождении (ONFREE)
+ *
+ * @details Настройки ONFREE с нулевыми отсрочкой и порогом обязаны отдавать
+ *          свободное системе прямо на освобождении: после churn отданное
+ *          системе обязано вырасти без отдельной просьбы purge()
+ *
+ */
+TEST_F(AllocFixture, OnFreePurgeReturnsOnFree){
+	// Получаем действующие настройки
+	awh::alloc::options_t options = awh::alloc::allocator::options();
+	// Задаём отдачу при освобождении
+	options.purgeMode = awh::alloc::purge_t::ONFREE;
+	// Задаём нулевую отсрочку: удерживать освобождённое незачем
+	options.purgeDelay = 0;
+	// Снимаем порог свободного: отдача при каждом шаге счётчика
+	options.purgeFree = 0;
+	// Снимаем порог куска
+	options.purgeBlock = 0;
+	// Применяем настройки
+	awh::alloc::allocator::options(options);
+	// Запоминаем отданное системе до набора
+	const size_t before = awh::alloc::allocator::property(awh::alloc::property_t::UNMAPPED);
+	// Набираем и освобождаем память: отдача обязана идти на освобождении
+	::churn(4096, 8192);
+	// Отданное системе обязано вырасти без явной просьбы purge()
+	EXPECT_GT(awh::alloc::allocator::property(awh::alloc::property_t::UNMAPPED), before);
+	// Возвращаем отдачу лишь по просьбе
+	options.purgeMode = awh::alloc::purge_t::MANUAL;
+	// Применяем возвращённую настройку
+	awh::alloc::allocator::options(options);
+}
+

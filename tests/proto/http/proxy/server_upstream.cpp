@@ -414,7 +414,7 @@ namespace {
 			 * @param cid идентификатор принятого клиента
 			 *
 			 */
-			void middleAcceptRaw(const event::id_t, const event::id_t cid) noexcept {
+			void middleAcceptRaw(const event::id_t, const event::id_t cid, const tls::coder::id_t) noexcept {
 				// Устанавливаем опции принятого клиента
 				this->_middle->setOptions(cid, (event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY));
 				// Запоминаем идентификатор принятого соединения для перекачки
@@ -822,7 +822,7 @@ namespace {
 					// Регистрируем коллбэк изменения статуса сырого звена
 					middle->on <void (const event::status_t)> ("status", &UpstreamHarness::middleStatus, this, _1);
 					// Регистрируем коллбэк приёма подключения клиента сырым звеном
-					middle->on <void (const event::id_t, const event::id_t)> ("accept", &UpstreamHarness::middleAcceptRaw, this, _1, _2);
+					middle->on <void (const event::id_t, const event::id_t, const tls::coder::id_t)> ("accept", &UpstreamHarness::middleAcceptRaw, this, _1, _2, _3);
 					// Регистрируем коллбэк принятых сырым звеном данных
 					middle->on <void (const event::id_t, const uint8_t *, const size_t, void *)> ("read", (this->_hostName ? &UpstreamHarness::middleSocksRead : &UpstreamHarness::middleReadRaw), this, _1, _2, _3, _4);
 					// Передаём фасад сырого вышестоящего звена в базовый указатель

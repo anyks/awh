@@ -4634,3 +4634,60 @@ TEST_F(CryptoFixture, GostFuzzKeyCryptoTest){
 		}
 	}
 }
+
+/**
+ * @brief Тест логов отказа хэширования и подписи
+ *
+ * @details Отказ неизвестным типом хэш-суммы обязан не только вернуть
+ *          пустоту, но и пройти ветку записи предупреждения в лог во
+ *          всех трёх формах: хэш по текстовому виду, подпись ключом
+ *          string_view и подпись ключом std::string
+ *
+ */
+TEST_F(CryptoFixture, HashFailureLogCryptoTest){
+	// Текст для хэширования
+	const std::string text = "Anyks Framework";
+	// Ключ подписи строкой
+	const std::string key = "secret";
+	// Проверяем отказ хэширования неизвестным типом с записью предупреждения
+	EXPECT_TRUE(this->_crypto->hash <std::string> (text, static_cast <awh::crypto_t::hash_t> (0xFE)).empty());
+	// Проверяем отказ хэширования неизвестным типом по текстовому виду с записью предупреждения
+	EXPECT_TRUE(this->_crypto->hash <std::string> (std::string_view(text), static_cast <awh::crypto_t::hash_t> (0xFE)).empty());
+	// Проверяем отказ подписи ключом string_view неизвестным типом с записью предупреждения
+	EXPECT_TRUE(this->_crypto->hmac <std::string> (std::string_view(key), std::string_view(text), static_cast <awh::crypto_t::hash_t> (0xFE)).empty());
+	// Проверяем отказ подписи ключом std::string неизвестным типом с записью предупреждения
+	EXPECT_TRUE(this->_crypto->hmac <std::string> (key, text, static_cast <awh::crypto_t::hash_t> (0xFE)).empty());
+	// Проверяем отказ подписи ключом string_view по вектору входа с записью предупреждения
+	EXPECT_TRUE(this->_crypto->hmac <std::string> (std::string_view(key), std::vector <uint8_t> (text.begin(), text.end()), static_cast <awh::crypto_t::hash_t> (0xFE)).empty());
+}
+
+/**
+ * @brief Тест разрядностей защиты приватного ключа RSA в файл
+ *
+ * @details Выписка ключа в файл шифрами AES128 и AES192 обязана ставить
+ *          соответствующие разрядности ключа защиты и оставлять файл,
+ *          открываемый тем же паролем
+ *
+ */
+TEST_F(CryptoFixture, KeyProtectionBitsCryptoTest){
+	// Генерируем приватный ключ RSA для проверки разрядностей
+	ASSERT_TRUE(this->_crypto->generatePrivateKeyRSA(2048));
+	// Устанавливаем пароль защиты приватного ключа RSA
+	this->_crypto->passwordRSA("key-password");
+	/**
+	 * Перебираем обе младшие разрядности защиты
+	 */
+	for(const awh::crypto_t::cipher_t cipher : {awh::crypto_t::cipher_t::AES128, awh::crypto_t::cipher_t::AES192}){
+		// Путь к файлу приватного ключа текущей разрядности
+		const std::string path = "./bits_private_key_" + std::to_string(static_cast <uint16_t> (cipher)) + ".pem";
+		// Выписываем приватный ключ RSA текущей разрядностью в файл
+		ASSERT_TRUE(this->_crypto->savePrivateKeyRSA(path, cipher));
+		// Вычитываем приватный ключ RSA той же разрядности обратно
+		EXPECT_TRUE(this->_crypto->loadPrivateKeyRSA(path));
+		// Проверяем получение записи ключа после вычитывания
+		EXPECT_FALSE(this->_crypto->getPrivateKeyRSA(cipher).empty());
+		// Удаляем файл приватного ключа текущей разрядности
+		::remove(path.c_str());
+	}
+}
+
