@@ -61,6 +61,27 @@ if [ $OS = "Windows" ] && [ -z "$AWH_SHELL_SWITCHED" ] && [[ ! $MSYSTEM =~ "MING
 fi
 
 ##
+ # Компилятор MSYS2 обязан быть именно тем, что отвечает оболочке
+ #
+ # Перезаход выше меняет MSYSTEM, но не гарантирует, что профиль новой оболочки
+ # действительно переставил PATH: при входе по ssh профиль может оказаться
+ # усечённым, и на пути по-прежнему останется cygwin-компилятор из /usr/bin.
+ # Тогда CMake берёт /usr/bin/cc, генерирует описание в каталоге исходников,
+ # а сборщик ищет его в подкаталоге build и отвечает
+ # "loading 'build.ninja': No such file or directory". Поэтому для Windows
+ # компилятор задаётся здесь явно, по полному пути, а не поиском по PATH.
+ ##
+if [ $OS = "Windows" ]; then
+	if [[ $MSYSTEM =~ "CLANG" ]]; then
+		export CC="/clangarm64/bin/clang.exe"
+		export CXX="/clangarm64/bin/clang++.exe"
+	else
+		export CC="/mingw64/bin/gcc.exe"
+		export CXX="/mingw64/bin/g++.exe"
+	fi
+fi
+
+##
  # Команда установки собранных файлов по месту
  #
  # Задаётся она здесь, а не в скриптах отдельных модулей, потому что пользуются ею
