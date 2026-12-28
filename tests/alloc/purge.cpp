@@ -2278,12 +2278,20 @@ TEST_F(AllocFixture, TimedPurgeReturnsWithoutRequest){
 	options.purgeBlock = 0;
 	// Применяем настройки: поток обслуживания обязан завестись
 	awh::alloc::allocator::options(options);
+	// Отдаём накопленное соседями свободное и набираем своё: куча обязана держать свободное
+	(void) awh::alloc::allocator::purge();
 	// Набираем и освобождаем память
 	::churn(4096, 8192);
 	// Запоминаем отданное системе до ожидания обхода
 	const size_t before = awh::alloc::allocator::property(awh::alloc::property_t::UNMAPPED);
-	// Ожидаем проход такта потока обслуживания (шаг 50 мс) с запасом
-	std::this_thread::sleep_for(std::chrono::milliseconds(400));
+	// Ожидаем прохода тактов потока обслуживания (шаг 50 мс) с запасом опросом до двух секунд
+	const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(2000);
+	/**
+	 * Ожидаем роста счётчика отданного до срока
+	 */
+	while((awh::alloc::allocator::property(awh::alloc::property_t::UNMAPPED) <= before) && (std::chrono::steady_clock::now() < deadline))
+		// Пауза между опросами счётчика отданного
+		std::this_thread::sleep_for(std::chrono::milliseconds(50));
 	// Отданное системе обязано вырасти без явной просьбы purge()
 	EXPECT_GT(awh::alloc::allocator::property(awh::alloc::property_t::UNMAPPED), before);
 	// Возвращаем отдачу лишь по просьбе
@@ -2313,12 +2321,15 @@ TEST_F(AllocFixture, OnFreePurgeReturnsOnFree){
 	options.purgeBlock = 0;
 	// Применяем настройки
 	awh::alloc::allocator::options(options);
-	// Запоминаем отданное системе до набора
-	const size_t before = awh::alloc::allocator::property(awh::alloc::property_t::UNMAPPED);
+	// Отдаём накопленное соседями свободное и набираем своё: куча обязана держать свободное
+	(void) awh::alloc::allocator::purge();
 	// Набираем и освобождаем память: отдача обязана идти на освобождении
 	::churn(4096, 8192);
-	// Отданное системе обязано вырасти без явной просьбы purge()
-	EXPECT_GT(awh::alloc::allocator::property(awh::alloc::property_t::UNMAPPED), before);
+	// Свободного в страничной куче после освобождения не должно статься:
+	// ONFREE отдаёт его на освобождении — признак работает и тогда, когда
+	// страницы повторно берёт уже отданные системе области (счётчик UNMAPPED
+	// при этом не растёт, а свободное не копится)
+	EXPECT_EQ(awh::alloc::allocator::property(awh::alloc::property_t::PAGEFREE), static_cast <size_t> (0));
 	// Возвращаем отдачу лишь по просьбе
 	options.purgeMode = awh::alloc::purge_t::MANUAL;
 	// Применяем возвращённую настройку

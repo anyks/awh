@@ -194,7 +194,7 @@ if [ -n "$1" ]; then
 			# Если операционной системой является Windows
 			if [ $OS = "Windows" ]; then
 				# Выполняем формирование последовательности списка модулей
-				for i in $(ar -t libbrotlienc.a | grep ".*\.obj$");
+				for i in $(ar -t libbrotlienc.a | grep -E ".*\.(o|obj)$");
 				do
 					echo "Module: $i in libbrotlienc.a"
 					if [ ! -n "$MODULES" ]; then
@@ -205,7 +205,7 @@ if [ -n "$1" ]; then
 				done
 
 				# Выполняем формирование последовательности списка модулей
-				for i in $(ar -t libbrotlidec.a | grep ".*\.obj$");
+				for i in $(ar -t libbrotlidec.a | grep -E ".*\.(o|obj)$");
 				do
 					echo "Module: $i in libbrotlidec.a"
 					if [ ! -n "$MODULES" ]; then
@@ -216,7 +216,7 @@ if [ -n "$1" ]; then
 				done
 
 				# Выполняем формирование последовательности списка модулей
-				for i in $(ar -t libbrotlicommon.a | grep ".*\.obj$");
+				for i in $(ar -t libbrotlicommon.a | grep -E ".*\.(o|obj)$");
 				do
 					echo "Module: $i in libbrotlicommon.a"
 					if [ ! -n "$MODULES" ]; then
@@ -281,13 +281,10 @@ if [ -n "$1" ]; then
 			rm libbrotlidec.a || exit 1
 			rm libbrotlicommon.a || exit 1
 
-			# Расширение объектов извлечённых библиотек
-			suffix="o"
-			# Если операционной системой является Windows
-			if [ $OS = "Windows" ]; then
-				# Устанавливаем расширение объектов Windows
-				suffix="obj"
-			fi
+			# Расширение объектов определяем по фактическому составу архива: его
+			# задаёт набор средств, а не операционная система, - у MinGW объекты
+			# суть .o и под Windows, а ветка по ОС здесь врёт
+			suffix=$(echo "$MODULES" | awk '{print $1}' | sed 's/.*\.//')
 
 			# Выполняем сборку новой статической библиотеки
 			ar -crv libbrotli.a brotlienc/*.$suffix brotlidec/*.$suffix brotlicommon/*.$suffix

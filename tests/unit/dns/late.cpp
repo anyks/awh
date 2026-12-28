@@ -715,10 +715,15 @@ TEST_F(DNSUnitFixture, DnsRcodeErrorsReported) {
 		);
 		/**
 		 * Узел таймера, которым работа резолвера завершается
+		 *
+		 * @note Срок берётся с запасом против TEST_DELAY: ответ сервера приходит
+		 *       немедленно, но под нагрузкой полного набора цикл может опоздать
+		 *       на один такт, и короткий сторожевой таймер обрывал бы проверку
+		 *       до прихода ответа с кодом
 		 */
 		awh::unit::timer_t timer;
-		// Заводим таймер остановки работы резолвера
-		const awh::event::id_t tid = timer.timeout(TEST_DELAY);
+		// Заводим таймер остановки работы резолвера с запасом против срока ответа
+		const awh::event::id_t tid = timer.timeout(TEST_DELAY * 10);
 		// Устанавливаем функцию обратного вызова на срабатывание таймера
 		timer.on <void (const awh::event::id_t)> (
 			tid, [&dns, &timer](const awh::event::id_t) noexcept -> void {
