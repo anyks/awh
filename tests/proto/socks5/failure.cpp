@@ -690,6 +690,22 @@ TEST_F(Socks5FailureTest, ClientRefusalsBeforeStart){
 	client.setUser("user", "pass");
 	// Устанавливаем пустую пару имя/пароль: сброса быть не должно, вызов безопасен
 	client.setUser("", "");
+	// Проверяем отказ сплайса прямого направления клиентом без события
+	ASSERT_FALSE(client.splice(424242, awh::event::direct_t::FORWARD));
+	// Проверяем отказ сплайса обратного направления клиентом без события
+	ASSERT_FALSE(client.splice(424242, awh::event::direct_t::REVERSE));
+	// Проверяем нулевой предел датаграмм потокового клиента без события
+	ASSERT_EQ(client.datagrams(), 0U);
+	// Проверяем режим трансляции NONE клиента без события
+	ASSERT_EQ(client.getDelivery(), awh::event::delivery_mode_t::NONE);
+	// Проверяем отказ установки режима трансляции клиенту без события
+	ASSERT_FALSE(client.setDelivery(awh::event::delivery_mode_t::UNICAST));
+	// Проверяем режим максимальных хопов LOOPBACK клиента без события
+	ASSERT_EQ(client.getHops(), awh::event::hops_t::LOOPBACK);
+	// Проверяем отказ установки максимальных хопов клиенту без события
+	ASSERT_FALSE(client.setHops(awh::event::hops_t::NETWORK));
+	// Устанавливаем протокол транспорта исходящих соединений клиента без события: обязан быть безопасным приём
+	client.targetTransport(awh::event::type_t::STREAM, awh::event::protocol_t::TCP);
 	// Проверяем отказ повторного подключения без события и конечной точки прокси
 	ASSERT_FALSE(client.connect());
 }
@@ -1129,6 +1145,24 @@ TEST_F(Socks5FailureTest, ServerDelegatesOnLiveListener){
 	ASSERT_FALSE(proxy.bandwidth(424242, awh::event::limiting_t::EGRESS, "1mbps"));
 	// Проверяем отказ keep-alive неизвестного пира на живом прокси
 	ASSERT_FALSE(proxy.keepAlive(424242, 1, 1, 1));
+	// Проверяем отказ сплайса неизвестных событий на живом прокси
+	ASSERT_FALSE(proxy.splice(424242, 424243));
+	// Проверяем нулевой предел датаграмм потокового прокси на собственном событии
+	ASSERT_EQ(proxy.datagrams(eid), 0U);
+	// Проверяем установку максимальных хопов собственному событию прокси
+	ASSERT_TRUE(proxy.setHops(eid, awh::event::hops_t::NETWORK));
+	// Проверяем установленные хопы прокси чтением обратно
+	ASSERT_EQ(proxy.getHops(eid), awh::event::hops_t::NETWORK);
+	// Проверяем режим трансляции NONE неизвестному пиру на живом прокси
+	ASSERT_EQ(proxy.getDelivery(424242), awh::event::delivery_mode_t::NONE);
+	// Проверяем отказ установки режима трансляции неизвестному пиру на живом прокси
+	ASSERT_FALSE(proxy.setDelivery(424242, awh::event::delivery_mode_t::UNICAST));
+	// Устанавливаем время жизни DNS-запроса прокси
+	proxy.setAliveDNS(350);
+	// Проверяем установленное время жизни DNS чтением обратно
+	ASSERT_EQ(proxy.getAliveDNS(), 350U);
+	// Устанавливаем протокол транспорта исходящих соединений прокси
+	proxy.targetTransport(awh::event::type_t::STREAM, awh::event::protocol_t::TCP);
 	// Уничтожаем событие прокси: обязана быть безопасной операция
 	proxy.destroy(eid);
 }

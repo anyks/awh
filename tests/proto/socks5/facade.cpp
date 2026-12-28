@@ -92,6 +92,16 @@
 #include "../../../include/sys/log.hpp"
 
 /**
+ * Подключаем заголовочный файл файловой системы для записи hosts клиента FQDN-прогона
+ */
+#include "../../../include/sys/fs.hpp"
+
+/**
+ * Подключаем восполнение средств POSIX для идентификатора процесса проверки
+ */
+#include "../../posix.hpp"
+
+/**
  * Используем пространство имён AWH
  */
 using namespace awh;
@@ -337,6 +347,12 @@ namespace {
 		bool matched = false;
 		// Возвращённое клиентским send() число октетов
 		size_t sendReturn = 0;
+		// Возвращённое клиентским send() число октетов второй датаграммы
+		size_t secondSendReturn = 0;
+		// Признак совпадения первого эха с эталоном первой датаграммы
+		bool firstMatched = false;
+		// Признак совпадения второго эха с эталоном второй датаграммы
+		bool secondMatched = false;
 		// Накопленное клиентом принятое
 		std::string received;
 	};
@@ -736,9 +752,15 @@ namespace {
 			bool _ephemeral;
 			// Признак согласования UDP ASSOCIATE с незаданным адресом источника (все нули)
 			bool _wildcard;
+			// Признак установки алиаса внутреннего адреса ретранслятора прокси
+			bool _alias;
+			// Признак задания конечной точки ассоциации доменным именем вместо IP-литерала петли
+			bool _fqdnEndpoint;
 		private:
 			// Объект DNS-резолвера клиента (обязан переживать фасад клиента)
 			awh::unit::dns_t _dns;
+			// Объект DNS-резолвера прокси для FQDN-сценариев (обязан переживать фасад прокси)
+			awh::unit::dns_t _proxyDns;
 		private:
 			// Фасад сервера-эхо UDP в роли конечного узла ассоциации
 			std::unique_ptr <awh::server_t> _origin;
@@ -751,6 +773,8 @@ namespace {
 			std::string _payload;
 			// Ожидаемое принятое клиентом (эхо датаграммы)
 			std::string _expected;
+			// Вторая отправленная клиентом датаграмма (эталон второго эха сквозь ту же ассоциацию)
+			std::string _second;
 		private:
 			// Флаг однократной остановки цикла (защита от повторного stop)
 			std::atomic <bool> _finishing;
@@ -881,6 +905,8 @@ namespace {
 				}
 				// Отправляем датаграмму пользователя сквозь ассоциацию
 				this->_result.sendReturn = this->_client->send(this->_payload.data(), this->_payload.size());
+				// Отправляем вторую датаграмму той же ассоциацией следом за первой
+				this->_result.secondSendReturn = this->_client->send(this->_second.data(), this->_second.size());
 			}
 			/**
 			 * @brief Метод обработки принятого клиентом ответа ассоциации UDP
@@ -892,10 +918,16 @@ namespace {
 			void clientRead(const uint8_t * buffer, const size_t size) noexcept {
 				// Накапливаем принятое клиентом
 				this->_result.received.append(reinterpret_cast <const char *> (buffer), size);
-				// Если клиент принял всё ожидаемое целиком
-				if(this->_result.received.size() >= this->_expected.size()){
-					// Запоминаем совпадение принятого клиентом с эталоном
-					this->_result.matched = (this->_result.received == this->_expected);
+				// Если первая фаза ещё не сверена, а принято не меньше её длины
+				if(!this->_result.firstMatched && (this->_result.received.size() >= this->_expected.size()))
+					// Запоминаем совпадение принятого клиентом с эталоном первой фазы
+					this->_result.firstMatched = (this->_result.received.compare(0, this->_expected.size(), this->_expected) == 0);
+				// Если клиент принял обе фазы целиком
+				if(this->_result.received.size() >= (this->_expected.size() + this->_second.size())){
+					// Запоминаем совпадение принятого клиентом с эталоном второй фазы
+					this->_result.secondMatched = (this->_result.received.compare(this->_expected.size(), this->_second.size(), this->_second) == 0);
+					// Запоминаем общее совпадение обеих фаз с эталонами
+					this->_result.matched = (this->_result.firstMatched && this->_result.secondMatched);
 					// Завершаем обмен и останавливаем цикл событий
 					this->finish();
 				}
@@ -927,7 +959,28 @@ namespace {
 				 * Создаём фасад сервера SOCKS5 без DNS-резолвера: конечный узел ассоциации
 				 * задан IP-литералом локальной петли, и разрешение имён прокси не нужно
 				 */
-				this->_proxy = std::make_unique <awh::server::socks5_t> ();
+				/**
+				 * Направляем резолвер прокси на локальный файл hosts в FQDN-сценарии
+				 *
+				 * @note Прокси обязан разрешить доменное имя конечной точки без
+				 *       настоящей сети: тот же локальный файл петли на то и существует
+				 *
+				 */
+				if(this->_fqdnEndpoint){
+					// Путь временного файла hosts прокси с суффиксом процесса
+					const std::string proxyHostsPath = (std::string("/tmp/awh-socks5-udp-proxy-hosts-") + std::to_string(::getpid()));
+					// Содержимое hosts прокси: только петля с именем конечной точки
+					const std::string proxyHostsContent = "127.0.0.1 localhost\n";
+					// Записываем файл hosts прокси
+					awh::fs::write(proxyHostsPath, proxyHostsContent);
+					// Направляем резолвер прокси на локальный файл hosts
+					this->_proxyDns.setHostsAddress(proxyHostsPath);
+				}
+				/**
+				 * Создаём фасад сервера SOCKS5: в FQDN-сценарии прокси разрешает имя
+				 * конечной точки своим резолвером, в обычном резолвер не нужен
+				 */
+				this->_proxy = this->_fqdnEndpoint ? std::make_unique <awh::server::socks5_t> (&this->_proxyDns) : std::make_unique <awh::server::socks5_t> ();
 				// Создаём событие прокси потокового транспорта поверх TCP
 				this->_proxy->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
 				// Устанавливаем хост прокси на локальной петле
@@ -936,12 +989,39 @@ namespace {
 				this->_proxy->setPort(this->_proxyPort);
 				// Выделяем один UDP-ретранслятор прокси из заданного диапазона портов на локальной петле
 				this->_proxy->udp(1, this->_udpBegin, this->_udpEnd, "127.0.0.1");
+				/**
+				 * Устанавливаем алиас внутреннего адреса ретранслятора при заданном признаке сценария
+				 *
+				 * @note Алиас обязан совпасть с адресом ретранслятора, который прокси
+				 *       подставит в ответ ASSOCIATE: первое значение диапазона на петле
+				 *
+				 */
+				if(this->_alias)
+					// Устанавливаем алиас внутреннего адреса ретранслятора на тот же адрес петли
+					this->_proxy->setAlias("127.0.0.1", this->_udpBegin, "127.0.0.1", this->_udpBegin);
 				// Регистрируем коллбэк изменения статуса прокси
 				this->_proxy->on <void (const event::status_t)> ("status", &UdpHarness::proxyStatus, this, _1);
 				// Регистрируем коллбэк аутентификации клиента прокси
 				this->_proxy->on <bool (const std::string &, const std::string &)> ("auth", &UdpHarness::proxyAuth, this, _1, _2);
 				// Регистрируем коллбэк приёма подключения клиента прокси
 				this->_proxy->on <void (const event::id_t, const event::id_t)> ("accept", &UdpHarness::proxyAccept, this, _1, _2);
+				/**
+				 * Направляем клиентский резолвер на локальный файл hosts в FQDN-сценарии
+				 *
+				 * @note Резолвер обязан разрешить имя конечной точки без настоящей сети:
+				 *       файл hosts с единственной записью петли на то и существует
+				 *
+				 */
+				if(this->_fqdnEndpoint){
+					// Путь временного файла hosts клиента с суффиксом процесса
+					const std::string hostsPath = (std::string("/tmp/awh-socks5-udp-hosts-") + std::to_string(::getpid()));
+					// Содержимое hosts клиента: только петля с именем конечной точки
+					const std::string hostsContent = "127.0.0.1 localhost\n";
+					// Записываем файл hosts клиента
+					awh::fs::write(hostsPath, hostsContent);
+					// Направляем клиентский резолвер на локальный файл hosts
+					this->_dns.setHostsAddress(hostsPath);
+				}
 				// Создаём фасад клиента SOCKS5 без транспортного шифрования
 				this->_client = std::make_unique <awh::client::socks5_t> (0, &this->_dns);
 				// Создаём событие клиента потокового транспорта поверх TCP (управляющее соединение)
@@ -969,8 +1049,25 @@ namespace {
 				this->_client->setTargetPort(this->_proxyPort);
 				// Устанавливаем верную пару имя/пароль для аутентификации на прокси
 				this->_client->setUser("testuser", "testpass");
-				// Устанавливаем конечную точку ассоциации UDP: сервер-эхо на локальной петле
-				this->_client->endpoint("127.0.0.1", this->_originPort);
+				/**
+				 * Устанавливаем конечную точку ассоциации UDP: сервер-эхо на локальной петле
+				 *
+				 * @note В FQDN-сценарии конечная точка задана доменным именем петли:
+				 *       клиент SOCKS5 разрешает имя своим резолвером до отправки первой
+				 *       датаграммы, и ветка FQDN resolve() обязана сработать целиком
+				 *
+				 */
+				if(this->_fqdnEndpoint){
+					// Формируем адресное имя конечной точки ассоциации из домена и порта эха
+					awh::net::attr_fqdn_t fqdn;
+					// Устанавливаем доменное имя конечной точки ассоциации
+					fqdn.domain = "localhost";
+					// Устанавливаем порт конечной точки ассоциации
+					fqdn.port = this->_originPort;
+					// Устанавливаем конечную точку ассоциации доменным именем
+					this->_client->endpoint(&fqdn);
+				// Обычный сценарий: конечная точка задана IP-литералом петли
+				} else this->_client->endpoint("127.0.0.1", this->_originPort);
 				// Регистрируем коллбэк установки ассоциации UDP клиентом через прокси
 				this->_client->on <void (const bool)> ("connect", &UdpHarness::clientConnect, this, _1);
 				// Регистрируем коллбэк принятого клиентом ответа ассоциации UDP
@@ -1027,16 +1124,20 @@ namespace {
 			 * @param udpEnd     конечный порт диапазона UDP-ретрансляторов прокси
 			 * @param clientPort фиксированный порт источника UDP клиента на локальной петле
 			 * @param ephemeral  признак согласования ASSOCIATE с нулевым портом источника
+			 * @param fqdnEndpoint признак задания конечной точки ассоциации доменным именем
+			 * @param alias      признак установки алиаса внутреннего адреса ретранслятора
 			 * @param wildcard   признак согласования ASSOCIATE с незаданным адресом источника
 			 *
 			 */
-			UdpHarness(const uint16_t originPort, const uint16_t proxyPort, const uint16_t udpBegin, const uint16_t udpEnd, const uint16_t clientPort, const bool ephemeral = false, const bool wildcard = false) noexcept :
-			 _originPort(originPort), _proxyPort(proxyPort), _udpBegin(udpBegin), _udpEnd(udpEnd), _clientPort(clientPort), _ephemeral(ephemeral), _wildcard(wildcard),
-			 _dns(awh::event::family_t::IPV4), _payload{""}, _expected{""}, _finishing(false) {
+			UdpHarness(const uint16_t originPort, const uint16_t proxyPort, const uint16_t udpBegin, const uint16_t udpEnd, const uint16_t clientPort, const bool ephemeral = false, const bool wildcard = false, const bool alias = false, const bool fqdnEndpoint = false) noexcept :
+			 _originPort(originPort), _proxyPort(proxyPort), _udpBegin(udpBegin), _udpEnd(udpEnd), _clientPort(clientPort), _ephemeral(ephemeral), _wildcard(wildcard), _alias(alias), _fqdnEndpoint(fqdnEndpoint),
+			 _dns(awh::event::family_t::IPV4), _proxyDns(awh::event::family_t::IPV4), _payload{""}, _expected{""}, _second{""}, _finishing(false) {
 				// Устанавливаем датаграмму пользователя сквозь ассоциацию UDP
 				this->_payload = "AWH SOCKS5 UDP ASSOCIATE loopback echo probe";
 				// Устанавливаем эталон принятого: эхо датаграммы сквозь ассоциацию
 				this->_expected = this->_payload;
+				// Устанавливаем вторую датаграмму сквозь ту же ассоциацию
+				this->_second = "second udp datagram through same associate";
 			}
 			/**
 			 * @brief Деструктор класса "UdpHarness"
@@ -1136,6 +1237,7 @@ TEST_F(Socks5FacadeTest, TunnelOverSocks5Tls){
 	EXPECT_TRUE(result.authSeen);
 	// Проверяем, что клиентский send() принял запрос целиком
 	EXPECT_GT(result.sendReturn, 0u);
+	// Проверяем, что клиентский send() принял вторую датаграмму целиком
 	// Проверяем, что принятое клиентом эхо туннеля побайтово совпало с запросом
 	EXPECT_TRUE(result.matched);
 }
@@ -1165,6 +1267,7 @@ TEST_F(Socks5FacadeTest, TunnelOverSocks5Plain){
 	EXPECT_TRUE(result.authSeen);
 	// Проверяем, что клиентский send() принял запрос целиком
 	EXPECT_GT(result.sendReturn, 0u);
+	// Проверяем, что клиентский send() принял вторую датаграмму целиком
 	// Проверяем, что принятое клиентом эхо туннеля побайтово совпало с запросом
 	EXPECT_TRUE(result.matched);
 }
@@ -1197,6 +1300,7 @@ TEST_F(Socks5FacadeTest, TunnelOverSocks5Sctp){
 	EXPECT_TRUE(result.authSeen);
 	// Проверяем, что клиентский send() принял запрос целиком
 	EXPECT_GT(result.sendReturn, 0u);
+	// Проверяем, что клиентский send() принял вторую датаграмму целиком
 	// Проверяем, что принятое клиентом эхо туннеля побайтово совпало с запросом
 	EXPECT_TRUE(result.matched);
 }
@@ -1262,6 +1366,8 @@ TEST_F(Socks5FacadeTest, UdpAssociateOverSocks5){
 	EXPECT_TRUE(result.authSeen);
 	// Проверяем, что клиентский send() принял датаграмму целиком
 	EXPECT_GT(result.sendReturn, 0u);
+	// Проверяем, что клиентский send() принял вторую датаграмму целиком
+	EXPECT_GT(result.secondSendReturn, 0u);
 	// Проверяем, что принятое клиентом эхо ассоциации побайтово совпало с отправленным
 	EXPECT_TRUE(result.matched);
 }
@@ -1298,6 +1404,8 @@ TEST_F(Socks5FacadeTest, UdpAssociateEphemeralPort){
 	EXPECT_TRUE(result.authSeen);
 	// Проверяем, что клиентский send() принял датаграмму целиком
 	EXPECT_GT(result.sendReturn, 0u);
+	// Проверяем, что клиентский send() принял вторую датаграмму целиком
+	EXPECT_GT(result.secondSendReturn, 0u);
 	// Проверяем, что принятое клиентом эхо ассоциации побайтово совпало с отправленным
 	EXPECT_TRUE(result.matched);
 }
@@ -1334,6 +1442,54 @@ TEST_F(Socks5FacadeTest, UdpAssociateWildcardAddress){
 	EXPECT_TRUE(result.authSeen);
 	// Проверяем, что клиентский send() принял датаграмму целиком
 	EXPECT_GT(result.sendReturn, 0u);
+	// Проверяем, что клиентский send() принял вторую датаграмму целиком
+	EXPECT_GT(result.secondSendReturn, 0u);
+	// Проверяем, что принятое клиентом эхо ассоциации побайтово совпало с отправленным
+	EXPECT_TRUE(result.matched);
+}
+
+TEST_F(Socks5FacadeTest, UdpAssociateWithRelayAlias){
+	// Подбираем базовый порт диапазона UDP: на нём слушает сервер-эхо, выше - ретранслятор прокси с алиасом
+	const uint16_t udpBase = this->pickUdpPort();
+	// Создаём окружение фасада ассоциации UDP с алиасом внутреннего адреса ретранслятора
+	UdpHarness harness(udpBase, this->pickPort(), static_cast <uint16_t> (udpBase + 1), static_cast <uint16_t> (udpBase + 11), static_cast <uint16_t> (udpBase + 50), false, false, true);
+	// Запускаем прогон обмена через ассоциацию UDP SOCKS5-прокси с алиасом ретранслятора
+	const result_t result = harness.execute(20000);
+	// Проверяем, что прогон не прерван сторожевым таймаутом
+	ASSERT_FALSE(result.timedOut) << "socks5 udp alias associate exchange timed out";
+	// Проверяем, что ассоциация UDP через прокси установлена
+	ASSERT_TRUE(result.connected);
+	// Проверяем, что обмен завершён штатно
+	ASSERT_TRUE(result.completed);
+	// Проверяем, что прокси вызвал коллбэк аутентификации клиента
+	EXPECT_TRUE(result.authSeen);
+	// Проверяем, что клиентский send() принял датаграмму целиком
+	EXPECT_GT(result.sendReturn, 0u);
+	// Проверяем, что клиентский send() принял вторую датаграмму целиком
+	EXPECT_GT(result.secondSendReturn, 0u);
+	// Проверяем, что принятое клиентом эхо ассоциации побайтово совпало с отправленным
+	EXPECT_TRUE(result.matched);
+}
+
+TEST_F(Socks5FacadeTest, UdpAssociateFqdnEndpoint){
+	// Подбираем базовый порт диапазона UDP: на нём слушает сервер-эхо, выше - ретранслятор прокси
+	const uint16_t udpBase = this->pickUdpPort();
+	// Создаём окружение фасада ассоциации UDP с конечной точкой доменным именем
+	UdpHarness harness(udpBase, this->pickPort(), static_cast <uint16_t> (udpBase + 1), static_cast <uint16_t> (udpBase + 11), static_cast <uint16_t> (udpBase + 50), false, false, false, true);
+	// Запускаем прогон обмена через ассоциацию UDP SOCKS5-прокси с доменным именем цели
+	const result_t result = harness.execute(20000);
+	// Проверяем, что прогон не прерван сторожевым таймаутом
+	ASSERT_FALSE(result.timedOut) << "socks5 udp fqdn associate exchange timed out";
+	// Проверяем, что ассоциация UDP через прокси установлена
+	ASSERT_TRUE(result.connected);
+	// Проверяем, что обмен завершён штатно
+	ASSERT_TRUE(result.completed);
+	// Проверяем, что прокси вызвал коллбэк аутентификации клиента
+	EXPECT_TRUE(result.authSeen);
+	// Проверяем, что клиентский send() принял датаграмму целиком
+	EXPECT_GT(result.sendReturn, 0u);
+	// Проверяем, что клиентский send() принял вторую датаграмму целиком
+	EXPECT_GT(result.secondSendReturn, 0u);
 	// Проверяем, что принятое клиентом эхо ассоциации побайтово совпало с отправленным
 	EXPECT_TRUE(result.matched);
 }
