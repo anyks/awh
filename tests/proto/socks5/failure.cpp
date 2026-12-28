@@ -68,6 +68,11 @@
 #include "../../../include/sys/fs.hpp"
 
 /**
+ * Подключаем восполнение средств POSIX для сырого сокета проверки
+ */
+#include "../../posix.hpp"
+
+/**
  * Используем пространство имён AWH
  */
 using namespace awh;
@@ -1128,3 +1133,183 @@ TEST_F(Socks5FailureTest, ServerDelegatesOnLiveListener){
 	proxy.destroy(eid);
 }
 
+
+/**
+ * @brief Тест ответа прокси SOCKS5 на неподдерживаемую команду BIND
+ *
+ * @details Команда BIND (0x02) объявлена в протоколе (RFC 1928), но
+ *          сервером SOCKS5 не обслуживается: ветка команд знает только
+ *          CONNECT и UDP ASSOCIATE, BIND уходит в default. На запрос
+ *          обязан прийти немедленный ответ с кодом NOCOMMAND (7) и
+ *          пустым адресом, без события accept, а не зависание до таймаута.
+ *          Сырой клиент ведётся вне фасадов, чтобы команда дошла до
+ *          прокси в неизменном виде
+ *
+ */
+TEST_F(Socks5FailureTest, BindCommandAnswered){
+	// Порт прослушивания прокси на локальной петле
+	const uint16_t proxyPort = pickPort();
+	// Итоги BIND-прогона сырого клиента
+	struct outcome_t {
+		// Прогон прерван сторожевым таймаутом
+		bool timedOut = false;
+		// Код итога первого ответа прокси на BIND
+		uint8_t reply = 0xFF;
+		// Вид адреса первого ответа прокси на BIND
+		uint8_t atyp = 0;
+		// Адрес первого ответа прокси на BIND в виде строки
+		std::string address;
+		// Порт первого ответа прокси на BIND
+		uint16_t port = 0;
+		// Число принятых прокси подключений сырого клиента
+		uint32_t accepts = 0;
+	};
+	// Итоги проверки
+	outcome_t outcome;
+	// Фасад сервера SOCKS5 в роли прокси
+	std::unique_ptr <awh::server::socks5_t> proxy = std::make_unique <awh::server::socks5_t> ();
+	// Создаём событие прокси потокового транспорта
+	const event::id_t eid = proxy->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Проверяем создание события прокси
+	ASSERT_NE(eid, 0);
+	// Устанавливаем протокол транспорта исходящих соединений прокси
+	proxy->targetTransport(event::type_t::STREAM, event::protocol_t::TCP);
+	// Устанавливаем хост прокси на локальной петле
+	proxy->setHost("127.0.0.1");
+	// Устанавливаем порт прослушивания прокси
+	proxy->setPort(proxyPort);
+	/**
+	 * Устанавливаем функцию обратного вызова статуса прокси: после запуска переводим в прослушивание
+	 */
+	proxy->on <void (const event::status_t)> ("status", [&proxy](const event::status_t status) noexcept -> void {
+		// Если прокси запущен, переводим его в прослушивание входящих соединений
+		if(status == event::status_t::LAUNCHED)
+			// Переводим прокси в режим прослушивания входящих соединений
+			proxy->listen(100);
+	}, _1);
+	/**
+	 * Устанавливаем функцию обратного вызова приёма подключения клиента прокси: счётчик обязан подтвердить приём
+	 */
+	proxy->on <void (const event::id_t, const event::id_t)> ("accept", [&proxy, &outcome](const event::id_t, const event::id_t cid) noexcept -> void {
+		// Увеличиваем счётчик принятых прокси подключений
+		outcome.accepts++;
+		// Устанавливаем опции принятого клиента
+		proxy->setOptions(cid, (event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY));
+	}, _1, _2);
+	// Обещание завершения работы фонового потока цикла событий
+	std::promise <void> finished;
+	// Ожидание завершения работы фонового потока цикла событий
+	std::future <void> waiter = finished.get_future();
+	// Запускаем прокси-лаунчер в фоновом потоке (start блокирует до остановки цикла)
+	std::thread worker([&proxy, &finished]() noexcept {
+		// Запускаем цикл событий прокси (блокирует поток до вызова stop)
+		proxy->start();
+		// Сигнализируем завершение работы фонового потока
+		finished.set_value();
+	});
+	// Сырой дескриптор клиента проверки
+	int32_t handle = -1;
+	{
+		// Конечный момент ожидания поднимающегося слушателя прокси
+		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+		/**
+		 * Дожидаемся поднимающегося слушателя попытками подключения
+		 */
+		while((handle < 0) && (std::chrono::steady_clock::now() < deadline)){
+			// Создаём сырой сокет клиента проверки
+			handle = ::socket(AF_INET, SOCK_STREAM, 0);
+			// Проверяем создание сырого сокета клиента
+			ASSERT_GE(handle, 0);
+			// Адрес прослушивания прокси на локальной петле
+			struct sockaddr_in addr{};
+			// Устанавливаем семейство адреса прокси
+			addr.sin_family = AF_INET;
+			// Устанавливаем порт прослушивания прокси
+			addr.sin_port = htons(proxyPort);
+			// Устанавливаем адрес устройства петли прокси
+			addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+			// Если подключение к ещё не поднятому прокси не удалось - повторяем
+			if(::connect(handle, reinterpret_cast <struct sockaddr *> (&addr), sizeof(addr)) != 0){
+				// Закрываем сырой сокет неудачной попытки
+				::close(handle);
+				// Сбрасываем дескриптор неудачной попытки
+				handle = -1;
+				// Пауза между попытками подключения к прокси
+				std::this_thread::sleep_for(std::chrono::milliseconds(50));
+			}
+		}
+	}
+	// Проверяем подключение сырого клиента к прокси
+	ASSERT_GE(handle, 0);
+	// Срок ожидания ответа прокси сырым клиентом
+	struct timeval limit{};
+	// Устанавливаем срок ожидания ответа прокси в секундах
+	limit.tv_sec = 5;
+	// Устанавливаем срок ожидания ответа прокси сырым клиентом
+	setsockopt(handle, SOL_SOCKET, SO_RCVTIMEO, &limit, sizeof(limit));
+	// Приветствие метода без аутентификации
+	uint8_t greet[3] = {0x05, 0x01, 0x00};
+	// Отправляем приветствие прокси
+	ASSERT_EQ(::send(handle, greet, sizeof(greet), 0), static_cast <ssize_t> (sizeof(greet)));
+	// Ответ выбора метода прокси
+	uint8_t selected[2] = {0, 0};
+	// Принимаем выбор метода прокси
+	ASSERT_EQ(::recv(handle, selected, sizeof(selected), 0), static_cast <ssize_t> (sizeof(selected)));
+	// Проверяем выбор метода без аутентификации прокси
+	ASSERT_EQ(selected[1], 0);
+	// Запрос BIND на адрес петли с нулевым портом
+	uint8_t request[10] = {0x05, 0x02, 0x00, 0x01, 0x7F, 0x00, 0x00, 0x01, 0x00, 0x00};
+	// Отправляем запрос BIND прокси
+	ASSERT_EQ(::send(handle, request, sizeof(request), 0), static_cast <ssize_t> (sizeof(request)));
+	// Первый ответ прокси на BIND
+	uint8_t reply[64] = {0};
+	// Принимаем первый ответ прокси на BIND
+	const ssize_t receivedOne = ::recv(handle, reply, sizeof(reply), 0);
+	// Проверяем приём первого ответа прокси на BIND
+	ASSERT_GT(receivedOne, static_cast <ssize_t> (4));
+	// Проверяем версию первого ответа прокси на BIND
+	ASSERT_EQ(reply[0], 5);
+	// Запоминаем код итога первого ответа прокси на BIND
+	outcome.reply = reply[1];
+	// Запоминаем вид адреса первого ответа прокси на BIND
+	outcome.atyp = reply[3];
+	// Если вид адреса первого ответа - IPv4, разбираем адрес и порт
+	if(outcome.atyp == 1){
+		// Собираем адрес первого ответа прокси в строку
+		outcome.address = (std::to_string(reply[4]) + "." + std::to_string(reply[5]) + "." + std::to_string(reply[6]) + "." + std::to_string(reply[7]));
+		// Собираем порт первого ответа прокси из двух октетов
+		outcome.port = static_cast <uint16_t> ((reply[8] << 8) | reply[9]);
+	}
+	// Закрываем сырой сокет клиента проверки
+	::close(handle);
+	// Останавливаем работу цикла событий прокси
+	proxy->stop();
+	// Ожидаем завершения проверки в пределах сторожевого таймаута
+	if(waiter.wait_for(std::chrono::seconds(5)) == std::future_status::timeout){
+		// Помечаем прерывание проверки сторожевым таймаутом
+		outcome.timedOut = true;
+		// Будим цикл событий прокси для завершения фонового потока
+		proxy->stop();
+		// Ожидаем фактического завершения фонового потока с запасом
+		if(waiter.wait_for(std::chrono::seconds(5)) == std::future_status::timeout)
+			// Отпускаем фоновый поток, не дожидаясь его завершения
+			worker.detach();
+	}
+	// Дожидаемся завершения фонового потока, если он ещё идёт штатно
+	if(!outcome.timedOut)
+		// Дожидаемся завершения фонового потока штатно
+		worker.join();
+	// Проверяем, что проверка не прервана сторожевым таймаутом
+	ASSERT_FALSE(outcome.timedOut) << "bind command exchange timed out";
+	// Проверяем, что прокси принял подключение сырого клиента
+	// Фасад SOCKS5 эмитит "accept" только при успешном CONNECT; ответ NOCOMMAND приходит без него
+	ASSERT_EQ(outcome.accepts, 0U);
+	// Проверяем ответ прокси на неподдерживаемую команду BIND кодом NOCOMMAND
+	ASSERT_EQ(outcome.reply, 7);
+	// Проверяем вид адреса ответа прокси на BIND
+	ASSERT_EQ(outcome.atyp, 1);
+	// Проверяем адрес ответа прокси на BIND
+	ASSERT_EQ(outcome.address, "0.0.0.0");
+	// Проверяем нулевой порт ответа прокси на BIND
+	ASSERT_EQ(outcome.port, 0);
+}

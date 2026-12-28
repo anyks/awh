@@ -2041,6 +2041,51 @@ TEST_F(FacadeFixture, ServerDataSourcePull) {
 }
 
 
+TEST_F(FacadeFixture, ServerAddressObjectAndMtuDelegates) {
+	// Фасад проверяемого сервера
+	server_t serverObject;
+	// Создаём событие сервера потокового транспорта
+	const event::id_t sid = serverObject.init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Проверяем создание события сервера
+	ASSERT_NE(sid, 0);
+	// Формируем адрес петли объектом IPv4
+	std::unique_ptr <awh::net::addr_net_ipv4_t> loop = std::make_unique <awh::net::addr_net_ipv4_t> ();
+	// Устанавливаем адрес петли объектом
+	loop->address = htonl(0x7F000001);
+	// Устанавливаем адрес события сервера объектом: для сервера событие одно
+	ASSERT_TRUE(serverObject.setAddress(event::address_t::IPV4, loop.get()));
+	// Проверяем адрес события сервера чтением обратно
+	ASSERT_EQ(serverObject.getAddress(sid, event::address_t::IPV4), "127.0.0.1");
+	// Проверяем отказ установки адреса объектом nullptr собственному событию сервера
+	ASSERT_FALSE(serverObject.setAddress(event::address_t::IPV4, static_cast <const awh::net::addr_t *> (nullptr)));
+	// Проверяем нулевой MTU неизвестного события сервера
+	ASSERT_EQ(serverObject.getMaximumTransmissionUnit(424242), 0);
+	// Проверяем отказ установки MTU неизвестному событию сервера
+	ASSERT_FALSE(serverObject.setMaximumTransmissionUnit(424242, 1200));
+	// Снимаем MTU собственного события сервера
+	const uint16_t mtu = serverObject.getMaximumTransmissionUnit(sid);
+	// Проверяем ненулевой MTU собственного события сервера
+	ASSERT_GT(mtu, 0);
+	// Уничтожаем событие сервера явным разрушением
+	serverObject.destroy(sid);
+	// Фасад клиента потокового транспорта
+	client_t clientObject;
+	// Создаём событие клиента потокового транспорта
+	const event::id_t cid = clientObject.init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Проверяем создание события клиента
+	ASSERT_NE(cid, 0);
+	// Устанавливаем адрес события клиента объектом по идентификатору события
+	ASSERT_TRUE(clientObject.setAddress(event::address_t::IPV4, loop.get()));
+	// Проверяем адрес события клиента чтением обратно
+	ASSERT_EQ(clientObject.getAddress(event::address_t::IPV4), "127.0.0.1");
+	// Проверяем отказ установки адреса объектом nullptr собственному событию клиента
+	ASSERT_FALSE(clientObject.setAddress(event::address_t::IPV4, static_cast <const awh::net::addr_t *> (nullptr)));
+	// Уничтожаем событие клиента явным разрушением
+	clientObject.destroy();
+	// Проверяем, что после уничтожения события клиент не жив
+	ASSERT_FALSE(clientObject.isAlive());
+}
+
 TEST_F(FacadeFixture, DatagramTrafficDelegates) {
 	// Фасад проверяемого сервера
 	server_t serverObject;
