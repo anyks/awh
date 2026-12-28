@@ -487,3 +487,26 @@ TEST_F(FmkFixture, DefaultEscapingListsTest){
 		// Записи пары обязаны совпадать при widen-переводе
 		ASSERT_EQ(awh::fmk::convert(narrow[i]), wide[i]);
 }
+
+TEST_F(FmkFixture, BytesScaleAndBpsEdgesTest){
+	// Проверяем запись положительных значений всех ступеней шкалы байт
+	ASSERT_EQ(awh::fmk::bytes(0.), "0 bytes");
+	ASSERT_EQ(awh::fmk::bytes(512.), "512 bytes");
+	ASSERT_EQ(awh::fmk::bytes(1024.), "1 Kb");
+	ASSERT_EQ(awh::fmk::bytes(1048576.), "1 Mb");
+	ASSERT_EQ(awh::fmk::bytes(1073741824.), "1 Gb");
+	ASSERT_EQ(awh::fmk::bytes(1099511627776.), "1 Tb");
+	// Проверяем запись с признаком только чисел: размерность всё равно добавляется по факту реализации
+	ASSERT_EQ(awh::fmk::bytes(1048576., true), "1 Mb");
+	ASSERT_EQ(awh::fmk::bytes(0., true), "0 bytes");
+	// Проверяем разбор пропускной способности с пробелом перед размерностью
+	ASSERT_EQ(awh::fmk::bpsSize("1.5 Mbps"), static_cast <size_t> (187500));
+	ASSERT_EQ(awh::fmk::bpsSize("8 bps"), static_cast <size_t> (1));
+	// Проверяем отказ разбора пропускной способности без ведущей цифры
+	ASSERT_EQ(awh::fmk::bpsSize("Mbps"), static_cast <size_t> (0));
+	ASSERT_EQ(awh::fmk::bpsSize(""), static_cast <size_t> (0));
+	// Проверяем разбор размера буфера с пробелом перед размерностью
+	ASSERT_EQ(awh::fmk::bpsBuffer("1024 bps"), static_cast <size_t> (5));
+	// Проверяем отказ разбора размера буфера без ведущей цифры
+	ASSERT_EQ(awh::fmk::bpsBuffer("kbps"), static_cast <size_t> (0));
+}

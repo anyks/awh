@@ -2485,7 +2485,14 @@ if (${CMAKE_BUILD_SAMPLES})
     # Устанавливаем имя приложения работы с межпроцессорным взаимодействием (последовательная упаковка)
     SET(IPC_SEQPACKET_APP_IO_NAME ipc-seqpacket)
     # Указываем что нужно собрать приложение работы с межпроцессорным взаимодействием
-    option(CMAKE_BUILD_IPC_IO_APP_SAMPLE "Build IPC IO app sample" ON)
+    # Под Windows IPC-семплы опираются на fork()/getpid() из unistd.h, которых у
+    # Windows-окружения нет в global namespace: собирать их там нельзя, поэтому
+    # по умолчанию они включены везде, кроме Windows
+    if (WIN32)
+        option(CMAKE_BUILD_IPC_IO_APP_SAMPLE "Build IPC IO app sample" OFF)
+    else()
+        option(CMAKE_BUILD_IPC_IO_APP_SAMPLE "Build IPC IO app sample" ON)
+    endif (WIN32)
 
     # Устанавливаем имя клиентского приложения работы с TCP
     SET(CLIENT_APP_NET_TCP_NAME net-tcp-client)

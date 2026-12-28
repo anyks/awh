@@ -1645,3 +1645,90 @@ TEST_F(QuicFacadeTest, UnitLiveDelegatesAfterIssue){
 	// Уничтожаем слушатель сервера
 	server.destroy(sid);
 }
+
+TEST_F(QuicFacadeTest, UnitClientTargetAddressAndBulkCallback){
+	// Создаём юнит клиента QUIC
+	awh::unit::quic_client_t client;
+	// Устанавливаем клиентский шаблон контекста безопасности
+	client.context(awh::tls::coder::io::transport(this->_security->context(awh::proto::quic::endpoint_t::CLIENT)));
+	// Создаём событие клиента QUIC
+	const awh::event::id_t eid = client.issue(awh::event::family_t::IPV4);
+	// Проверяем, что событие клиента создано
+	ASSERT_NE(eid, 0);
+	// Формируем адрес петли объектом IPv4
+	std::unique_ptr <awh::net::addr_net_ipv4_t> loop = std::make_unique <awh::net::addr_net_ipv4_t> ();
+	// Устанавливаем адрес петли объектом
+	loop->address = htonl(0x7F000001);
+	// Устанавливаем цель события клиента объектом адреса
+	ASSERT_TRUE(client.setTarget(eid, loop.get()));
+	// Проверяем цель события клиента чтением обратно
+	ASSERT_EQ(client.getTarget(eid), "127.0.0.1");
+	// Создаём приёмник объектной формы цели клиента
+	std::unique_ptr <awh::net::addr_t> target;
+	// Проверяем успешность объектной формы цели живого события клиента
+	ASSERT_TRUE(client.getTarget(eid, target));
+	// Проверяем ненулевой объект извлечённой цели клиента
+	ASSERT_NE(target.get(), nullptr);
+	// Проверяем отказ установки цели объектом nullptr собственному событию клиента
+	ASSERT_FALSE(client.setTarget(eid, static_cast <const awh::net::addr_t *> (nullptr)));
+	// Проверяем отказ установки цели объектом неизвестному событию клиента
+	ASSERT_FALSE(client.setTarget(424242, loop.get()));
+	// Устанавливаем внутренний адрес события клиента объектом адреса
+	ASSERT_TRUE(client.setAddress(eid, awh::event::address_t::IPV4, loop.get()));
+	// Проверяем внутренний адрес события клиента чтением обратно
+	ASSERT_EQ(client.getAddress(eid, awh::event::address_t::IPV4), "127.0.0.1");
+	// Создаём приёмник объектной формы адреса клиента
+	std::unique_ptr <awh::net::addr_t> address;
+	// Проверяем успешность объектной формы адреса живого события клиента
+	ASSERT_TRUE(client.getAddress(eid, awh::event::address_t::IPV4, address));
+	// Проверяем ненулевой объект извлечённого адреса клиента
+	ASSERT_NE(address.get(), nullptr);
+	// Проверяем отказ установки адреса объектом nullptr собственному событию клиента
+	ASSERT_FALSE(client.setAddress(eid, awh::event::address_t::IPV4, static_cast <const awh::net::addr_t *> (nullptr)));
+	// Проверяем отказ установки адреса объектом неизвестному событию клиента
+	ASSERT_FALSE(client.setAddress(424242, awh::event::address_t::IPV4, loop.get()));
+	// Снимаем метаданные последнего пакета собственного события клиента
+	const awh::net::dgram_info_t info = client.getTrafficInfo(eid);
+	// Проверяем семейство метаданных собственного события клиента до принятого пакета
+	ASSERT_EQ(info.family, awh::event::family_t::NONE);
+	// Проверяем пустые метаданные неизвестного события клиента
+	ASSERT_EQ(client.getTrafficInfo(424242).family, awh::event::family_t::NONE);
+	// Единый объект bulk-подписки клиента
+	awh::callback_t bulk;
+	/**
+	 * Подписываем открытие bulk-объектом: вызов обязан быть безопасен без соединения
+	 */
+	bulk.on <void (const event::id_t)> ("open", [](const event::id_t) noexcept -> void {
+	}, _1);
+	/**
+	 * Подписываем чтение bulk-объектом: вызов обязан быть безопасен без соединения
+	 */
+	bulk.on <void (const event::id_t, const uint64_t, const std::string &, const bool)> ("read", [](const event::id_t, const uint64_t, const std::string &, const bool) noexcept -> void {
+	}, _1, _2, _3, _4);
+	/**
+	 * Подписываем закрытие bulk-объектом: вызов обязан быть безопасен без соединения
+	 */
+	bulk.on <void (const event::id_t, const awh::proto::quic::error_t)> ("close", [](const event::id_t, const awh::proto::quic::error_t) noexcept -> void {
+	}, _1, _2);
+	/**
+	 * Подписываем ранние данные bulk-объектом: вызов обязан быть безопасен без соединения
+	 */
+	bulk.on <void (const event::id_t)> ("early", [](const event::id_t) noexcept -> void {
+	}, _1);
+	/**
+	 * Подписываем готовность потока bulk-объектом: вызов обязан быть безопасен без соединения
+	 */
+	bulk.on <void (const event::id_t, const uint64_t)> ("writable", [](const event::id_t, const uint64_t) noexcept -> void {
+	}, _1, _2);
+	/**
+	 * Подписываем датаграмму приложения bulk-объектом: вызов обязан быть безопасен без соединения
+	 */
+	bulk.on <void (const event::id_t, const std::string &)> ("datagram", [](const event::id_t, const std::string &) noexcept -> void {
+	}, _1, _2);
+	// Передаём единый объект bulk-подписки клиенту целиком
+	client.callback(bulk);
+	// Уничтожаем событие клиента
+	client.destroy(eid);
+	// Проверяем отказ цели уничтоженного события клиента
+	ASSERT_FALSE(client.setTarget(eid, loop.get()));
+}

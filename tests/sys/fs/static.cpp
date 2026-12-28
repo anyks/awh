@@ -2004,3 +2004,46 @@ TEST_F(FSFixture, ProtectAndReplaceAddressTest){
 	// Каталог проверки обязан исчезнуть
 	ASSERT_EQ(awh::fs::type(dir), awh::fs::type_t::NONE);
 }
+
+TEST_F(FSFixture, WideAndCharVectorWriteAppendTest){
+	// Проверяемый файл широких и символьных записей
+	const std::string file = "test_wide_char_unit.bin";
+	// Удаляем остатки предыдущего запуска
+	if(awh::fs::type(file) != awh::fs::type_t::NONE)
+		// Удаляем файл проверки
+		ASSERT_TRUE(awh::fs::unlink(file));
+	// Широкий буфер записи
+	const std::wstring wide = L"wide-head";
+	// Записываем широкий буфер в новый файл
+	ASSERT_TRUE(awh::fs::write(file, wide.c_str()));
+	// Вектор символов дозаписи
+	const std::vector <char> tail = {'-', 't', 'a', 'i', 'l'};
+	// Дописываем вектор символов в конец файла
+	ASSERT_TRUE(awh::fs::append(file, tail));
+	// Широкий буфер дозаписи
+	const std::wstring wideTail = L"-end";
+	// Дописываем широкий буфер в конец файла
+	ASSERT_TRUE(awh::fs::append(file, wideTail.c_str()));
+	// Прочитанное содержимое файла проверки
+	std::string readed = "";
+	// Читаем содержимое файла целиком
+	awh::fs::read(file, readed);
+	// Проверяем состав файла после широких и символьной записей
+	ASSERT_EQ(readed, "wide-head-tail-end");
+	// Вектор символов записи поверх
+	const std::vector <char> head = {'o', 'v', 'e', 'r'};
+	// Записываем вектор символов с начала файла
+	ASSERT_TRUE(awh::fs::write(file, head));
+	// Читаем содержимое файла проверки повторно
+	awh::fs::read(file, readed);
+	// Проверяем состав файла после символьной записи поверх
+	ASSERT_EQ(readed, "over-head-tail-end");
+	// Ожидаем отказ записи широкого пустого буфера
+	ASSERT_FALSE(awh::fs::write(file, L""));
+	// Ожидаем отказ дозаписи широкого пустого буфера
+	ASSERT_FALSE(awh::fs::append(file, L""));
+	// Удаляем файл проверки
+	ASSERT_TRUE(awh::fs::unlink(file));
+	// Проверяем отсутствие файла проверки после удаления
+	ASSERT_EQ(awh::fs::type(file), awh::fs::type_t::NONE);
+}
