@@ -1079,8 +1079,13 @@ void awh::server::Socks5::parse(const event::id_t eid, const uint8_t * buffer, c
 																#endif
 															// Выполняем функцию обратного вызова
 															} else this->_callback.call <void (const event::id_t, const event::error_t, const string &, void *)> ("error", eid, event::error_t::NOT_FOUND, error, nullptr);
-														// Если резолвинг хоста не выполнен, выходим
-														} else return;
+														// Если резолвинг хоста запущен — клиент принят к обслуживанию
+														} else {
+															// Уведомляем потребителя о принятии клиента прокси
+															this->_callback.call <void (const event::id_t, const event::id_t)> ("accept", static_cast <event::id_t> (this->_id.eid), eid);
+															// Выходим из функции до получения адреса цели
+															return;
+														}
 													}
 												} break;
 												// Если тип адреса соответствует IPv4
@@ -3566,8 +3571,6 @@ void awh::server::Socks5::resolve(const unit::dns_t::id_t id, const event::famil
 								if(this->_client.setTarget(j->second.eid, addr) && this->_client.setTargetPort(j->second.eid, awh_cast <net::attr_fqdn_t *> (j->second.ctx.host.get())->port)){
 									// Выполняем функцию обратного вызова
 									this->_callback.call <void (const event::id_t, const event::family_t, const string &, const string &)> ("ready", i->second, family, domain, this->_client.getTarget(j->second.eid));
-									// Выполняем функцию обратного вызова
-									this->_callback.call <void (const event::id_t, const event::id_t)> ("accept", static_cast <event::id_t> (this->_id.eid), i->second);
 									// Выполняем фиксацию настроек события сервера
 									if(this->_client.commit(j->second.eid)){
 										// Заказываем бюджет потоков ассоциации целевого узла

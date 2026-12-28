@@ -2418,6 +2418,13 @@ void awh::server::HttpProxy::accept(const event::id_t eid, const event::id_t cid
 	if((this->_unit != nullptr) && (this->_id.cts > 0)){
 		// Создаём идентификатор транспортного уровня TLS
 		tls::coder::id_t ctl = tls::coder::io::transport(this->_id.cts);
+		// Если транспортный уровень TLS не создан — рукопожатие выполнить нечем
+		if(ctl == 0){
+			// Уничтожаем подключившегося клиента
+			this->_unit->server.destroy(cid);
+			// Выходим из функции
+			return;
+		}
 		/**
 		 * Если сопоставление клиента с транспортом TLS зарегистрировано
 		 */

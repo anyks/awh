@@ -530,7 +530,7 @@ size_t awh::unit::ICMP::sendEcho(const event::id_t eid, const id_t id, const uin
 	// Запоминаем номер последовательности последнего отправленного запроса
 	this->_transfer.sequence = sequence;
 	// Запоминаем время отправки запроса
-	this->_transfer.timestamp = awh::fmk::timestamp <uint64_t> (awh::fmk::chrono_t::MILLISECONDS);
+	this->_transfer.timestamp = fmk::milliseconds();
 	// Отправляем сообщение серверу
 	return engine::io::send(eid, &icmp, sizeof(icmp));
 }
@@ -850,7 +850,7 @@ void awh::unit::ICMP::response(const event::id_t eid, const mode_t mode, const u
 				// Устанавливаем TTL/Hop Limit из метаданных пакета
 				timeToLive = static_cast <uint32_t> (info.hops);
 			// Получаем текущую метку времени
-			const uint64_t now = awh::fmk::timestamp <uint64_t> (awh::fmk::chrono_t::MILLISECONDS);
+			const uint64_t now = fmk::milliseconds();
 			// Если адрес удалённого сервера получен
 			if(address != nullptr){
 				/**

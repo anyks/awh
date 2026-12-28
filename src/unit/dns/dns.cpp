@@ -2277,7 +2277,7 @@ void awh::unit::DNS::dumping([[maybe_unused]] const event::id_t, const event::st
 				// Если кэш DNS-резолвера не пустой
 				if(!::__awh_cache__.domains.empty()){
 					// Получаем текущую метку времени
-					const uint64_t now = fmk::timestamp <uint64_t> (fmk::chrono_t::MILLISECONDS);
+					const uint64_t now = fmk::milliseconds();
 					// Сохраняем имя файла дампа кэша
 					filename = ::__awh_cache__.filename;
 					// Очищаем бинарный контейнер для хранения кэша доменных имён
@@ -2383,7 +2383,7 @@ void awh::unit::DNS::collector([[maybe_unused]] const event::id_t, const event::
 			// Блокируем доступ к глобальному кэшу DNS
 			const locker_t <std::shared_mutex> lock(::__awh_dns_cache_mutex__, locker_t <std::shared_mutex>::mode_t::EXCLUSIVE);
 			// Получаем текущую метку времени
-			const uint64_t now = fmk::timestamp <uint64_t> (fmk::chrono_t::MILLISECONDS);
+			const uint64_t now = fmk::milliseconds();
 			// Если в кэше есть IPv4-адреса
 			if(!::__awh_cache__.ipv4.empty()){
 				/**
@@ -2916,6 +2916,8 @@ void awh::unit::DNS::response(const event::id_t eid, const uint8_t * data, const
 		vector <uint8_t> packet;
 		// Доменное имя для логирования
 		string domain = "unknown";
+		// Тип DNS-записи запроса
+		record_t record = record_t::NONE;
 		// Если данные события чтения из DNS-резолвера не пустые
 		if((data != nullptr) && (size > 0)){
 			// Блокируем доступ к состоянию передачи DNS-запросов
@@ -2961,6 +2963,12 @@ void awh::unit::DNS::response(const event::id_t eid, const uint8_t * data, const
 			size_t offset = sizeof(::dns::head_t);
 			// Выполняем декодирование доменного имени из бинарных данных запроса
 			domain = ::dns::decodeDomainName(waitingIt->second.payload.buffer.get(), waitingIt->second.payload.size, offset);
+			// Читаемые флаги вопроса пакета запроса
+			::dns::q_flags_t qflags;
+			// Читаем флаги вопроса из DNS-пакета
+			::memcpy(&qflags, &waitingIt->second.payload.buffer.get()[offset], sizeof(qflags));
+			// Извлекаем тип записи из флагов вопроса
+			record = static_cast <record_t> (ntohs(qflags.type));
 			// Удаляем пакет из контейнера активных пакетов
 			this->_transfer.waiting.erase(waitingIt);
 			// Копируем полученный пакет для обработки вне блокировки передачи
@@ -3522,6 +3530,10 @@ void awh::unit::DNS::response(const event::id_t eid, const uint8_t * data, const
 				}
 			} break;
 		}
+		// Если сервер вернул код ошибки
+		if(header->rcode != 0)
+			// Сообщаем о неудачном резолвинге доменного имени
+			this->_callback.call <void (const id_t, const record_t, const string &)> ("failure", id, record, domain);
 		// Блокируем доступ к состоянию передачи DNS-запросов
 		const locker_t <> lock(this->_mtx);
 		// Ищем идентификатор запроса, привязанный к событию DNS-резолвера
@@ -3531,11 +3543,11 @@ void awh::unit::DNS::response(const event::id_t eid, const uint8_t * data, const
 			// Если в очереди на отправку есть пакеты
 			if(!this->_transfer.packets.empty()){
 				// Если время жизни пакета ещё не истекло
-				if(this->_transfer.packets.front().alive > fmk::timestamp <uint64_t> (fmk::chrono_t::MILLISECONDS)){
+				if(this->_transfer.packets.front().alive > fmk::milliseconds()){
 					// Получаем указатель на заголовок DNS
 					::dns::head_t * queuedHeader = reinterpret_cast <::dns::head_t *> (this->_transfer.packets.front().payload.buffer.get());
 					/**
-					 * Если номер очередного вопроса на учёте ещё не занят
+					 * @brief Если номер очередного вопроса на учёте ещё не занят
 					 *
 					 * @warning Сличать следует **до** переноса пакета: номера вопросов
 					 *          выдаются случайными, и совпасть двум ожидающим ничто не
@@ -3543,6 +3555,7 @@ void awh::unit::DNS::response(const event::id_t eid, const uint8_t * data, const
 					 *          состоялась бы, пакет остался бы выпотрошенным, а
 					 *          отправился бы вместо него вопрос чужой, уже ожидающий
 					 *          ответа. Прежде здесь так и было
+					 *
 					 */
 					if(this->_transfer.waiting.find(ntohs(queuedHeader->id)) == this->_transfer.waiting.end()){
 						// Добавляем пакет в контейнер активных пакетов
@@ -3620,8 +3633,10 @@ bool awh::unit::DNS::timeout(const event::id_t eid, const event::action_t action
 					auto j = this->_transfer.waiting.find(i->second);
 					// Если пакет найден в контейнере активных пакетов
 					if(j != this->_transfer.waiting.end()){
-						// Если число повторных попыток не превышает допустимый предел
-						if(j->second.attempt < this->_transfer.attempts){
+						// Получаем текущую метку времени
+						const uint64_t now = fmk::milliseconds();
+						// Если число повторных попыток не превышает допустимый предел и срок жизни DNS-запроса не истёк
+						if((j->second.attempt < this->_transfer.attempts) && (j->second.alive > now)){
 							// Увеличиваем число повторных попыток DNS-запроса
 							j->second.attempt++;
 							// Семейство IP-адресов DNS-резолвера
@@ -3684,7 +3699,7 @@ bool awh::unit::DNS::timeout(const event::id_t eid, const event::action_t action
 						// Если в очереди на отправку есть пакеты
 						if(!this->_transfer.packets.empty()){
 							// Если время жизни пакета ещё не истекло
-							if(this->_transfer.packets.front().alive > fmk::timestamp <uint64_t> (fmk::chrono_t::MILLISECONDS)){
+							if(this->_transfer.packets.front().alive > fmk::milliseconds()){
 								// Получаем указатель на заголовок DNS
 								::dns::head_t * header = reinterpret_cast <::dns::head_t *> (this->_transfer.packets.front().payload.buffer.get());
 								/**
@@ -5231,7 +5246,7 @@ string awh::unit::DNS::extractAddressFromCache(const event::family_t family, str
 			// Если в кэше доменное имя найдено
 			if(i != ::__awh_cache__.domains.end()){
 				// Получаем текущую метку времени
-				const uint64_t now = fmk::timestamp <uint64_t> (fmk::chrono_t::MILLISECONDS);
+				const uint64_t now = fmk::milliseconds();
 				/**
 				 * Выполняем перебор всех записей доменного имени
 				 */
@@ -5314,7 +5329,7 @@ bool awh::unit::DNS::extractAddressFromCache(const event::family_t family, strin
 			// Если в кэше доменное имя найдено
 			if(i != ::__awh_cache__.domains.end()){
 				// Получаем текущую метку времени
-				const uint64_t now = fmk::timestamp <uint64_t> (fmk::chrono_t::MILLISECONDS);
+				const uint64_t now = fmk::milliseconds();
 				/**
 				 * Выполняем перебор всех записей доменного имени
 				 */
@@ -5424,7 +5439,7 @@ void awh::unit::DNS::pushAddressToCache(string_view domain, const net::addr_t * 
 			// Если в кэше доменное имя найдено
 			if(i != ::__awh_cache__.domains.end()){
 				// Получаем текущую метку времени
-				const uint64_t now = fmk::timestamp <uint64_t> (fmk::chrono_t::MILLISECONDS);
+				const uint64_t now = fmk::milliseconds();
 				// Создаём объект записи
 				entry_ip_t record;
 				// Если время жизни кэша установлено
@@ -5505,7 +5520,7 @@ void awh::unit::DNS::pushAddressToCache(string_view domain, const net::addr_t * 
 				// Создаём список записей IP-адресов
 				vector <entry_ip_t> entry(1);
 				// Получаем текущую метку времени
-				const uint64_t now = fmk::timestamp <uint64_t> (fmk::chrono_t::MILLISECONDS);
+				const uint64_t now = fmk::milliseconds();
 				// Устанавливаем время жизни
 				entry.back().life = ::__awh_cache_life_from_ttl__(now, ttl);
 				/**
@@ -5859,7 +5874,7 @@ void awh::unit::DNS::setDumpAddress(string_view filename, const uint32_t interva
 				// Бинарный буфер для загрузки кэша доменных имён
 				uint8_t * buffer = nullptr;
 				// Получаем текущую метку времени
-				const uint64_t now = fmk::timestamp <uint64_t> (fmk::chrono_t::MILLISECONDS);
+				const uint64_t now = fmk::milliseconds();
 				/**
 				 * Выполняем обработку всех записей из контейнера для загрузки кэша доменных имён
 				 */
@@ -7594,7 +7609,7 @@ bool awh::unit::DNS::search(const id_t id, const net::addr_t * ip, const uint32_
 						// Если в кэше IP-адрес найден
 						if(i != ::__awh_cache__.ipv4.end()){
 							// Получаем текущую метку времени
-							const uint64_t now = fmk::timestamp <uint64_t> (fmk::chrono_t::MILLISECONDS);
+							const uint64_t now = fmk::milliseconds();
 							/**
 							 * Выполняем перебор всех записей IP-адреса в кэше
 							 */
@@ -7625,7 +7640,7 @@ bool awh::unit::DNS::search(const id_t id, const net::addr_t * ip, const uint32_
 						// Если в кэше IP-адрес найден
 						if(i != ::__awh_cache__.ipv6.end()){
 							// Получаем текущую метку времени
-							const uint64_t now = fmk::timestamp <uint64_t> (fmk::chrono_t::MILLISECONDS);
+							const uint64_t now = fmk::milliseconds();
 							/**
 							 * Выполняем перебор всех записей IP-адреса в кэше
 							 */
@@ -7723,7 +7738,7 @@ bool awh::unit::DNS::search(const id_t id, const net::addr_t * ip, const uint32_
 						// Копируем данные полезной нагрузки из объекта параметров пакета в новый буфер
 						::memcpy(this->_transfer.packets.back().payload.buffer.get(), ::dns::buffer, size);
 						// Устанавливаем время жизни пакета для отслеживания его выполнения
-						this->_transfer.packets.back().alive = (fmk::timestamp <uint64_t> (fmk::chrono_t::MILLISECONDS) + (alive > 0 ? alive : 15000));
+						this->_transfer.packets.back().alive = (fmk::milliseconds() + (alive > 0 ? alive : 15000));
 						// Выходим из функции, так как пакет успешно добавлен в очередь на отправку
 						return true;
 					}
@@ -7739,7 +7754,7 @@ bool awh::unit::DNS::search(const id_t id, const net::addr_t * ip, const uint32_
 					// Копируем данные полезной нагрузки из объекта параметров пакета в новый буфер
 					::memcpy(ret.first->second.payload.buffer.get(), ::dns::buffer, size);
 					// Устанавливаем время жизни пакета для отслеживания его выполнения
-					ret.first->second.alive = (fmk::timestamp <uint64_t> (fmk::chrono_t::MILLISECONDS) + (alive > 0 ? alive : 15000));
+					ret.first->second.alive = (fmk::milliseconds() + (alive > 0 ? alive : 15000));
 				// Если пакет не добавлен в контейнер активных пакетов
 				} else {
 					// Добавляем новый пакет в контейнер очереди ожидания выполнения запроса к DNS-серверу
@@ -7751,7 +7766,7 @@ bool awh::unit::DNS::search(const id_t id, const net::addr_t * ip, const uint32_
 					// Копируем данные полезной нагрузки из объекта параметров пакета в новый буфер
 					::memcpy(this->_transfer.packets.back().payload.buffer.get(), ::dns::buffer, size);
 					// Устанавливаем время жизни пакета для отслеживания его выполнения
-					this->_transfer.packets.back().alive = (fmk::timestamp <uint64_t> (fmk::chrono_t::MILLISECONDS) + (alive > 0 ? alive : 15000));
+					this->_transfer.packets.back().alive = (fmk::milliseconds() + (alive > 0 ? alive : 15000));
 					// Выходим из функции, так как пакет успешно добавлен в очередь на отправку
 					return true;
 				}
@@ -7941,7 +7956,7 @@ bool awh::unit::DNS::request(const id_t id, const record_t record, string_view d
 					// Копируем данные полезной нагрузки из объекта параметров пакета в новый буфер
 					::memcpy(this->_transfer.packets.back().payload.buffer.get(), ::dns::buffer, size);
 					// Устанавливаем время жизни пакета для отслеживания его выполнения
-					this->_transfer.packets.back().alive = (fmk::timestamp <uint64_t> (fmk::chrono_t::MILLISECONDS) + (alive > 0 ? alive : 15000));
+					this->_transfer.packets.back().alive = (fmk::milliseconds() + (alive > 0 ? alive : 15000));
 					// Выходим из функции, так как пакет успешно добавлен в очередь на отправку
 					return true;
 				}
@@ -7957,7 +7972,7 @@ bool awh::unit::DNS::request(const id_t id, const record_t record, string_view d
 				// Копируем данные полезной нагрузки из объекта параметров пакета в новый буфер
 				::memcpy(ret.first->second.payload.buffer.get(), ::dns::buffer, size);
 				// Устанавливаем время жизни пакета для отслеживания его выполнения
-				ret.first->second.alive = (fmk::timestamp <uint64_t> (fmk::chrono_t::MILLISECONDS) + (alive > 0 ? alive : 15000));
+				ret.first->second.alive = (fmk::milliseconds() + (alive > 0 ? alive : 15000));
 			// Если пакет не добавлен в контейнер активных пакетов
 			} else {
 				// Добавляем новый пакет в контейнер очереди ожидания выполнения запроса к DNS-серверу
@@ -7969,7 +7984,7 @@ bool awh::unit::DNS::request(const id_t id, const record_t record, string_view d
 				// Копируем данные полезной нагрузки из объекта параметров пакета в новый буфер
 				::memcpy(this->_transfer.packets.back().payload.buffer.get(), ::dns::buffer, size);
 				// Устанавливаем время жизни пакета для отслеживания его выполнения
-				this->_transfer.packets.back().alive = (fmk::timestamp <uint64_t> (fmk::chrono_t::MILLISECONDS) + (alive > 0 ? alive : 15000));
+				this->_transfer.packets.back().alive = (fmk::milliseconds() + (alive > 0 ? alive : 15000));
 				// Выходим из функции, так как пакет успешно добавлен в очередь на отправку
 				return true;
 			}
@@ -8059,7 +8074,7 @@ bool awh::unit::DNS::resolve(const id_t id, const event::family_t family, string
 				// Если в кэше доменное имя найдено
 				if(i != ::__awh_cache__.domains.end()){
 					// Получаем текущую метку времени
-					const uint64_t now = fmk::timestamp <uint64_t> (fmk::chrono_t::MILLISECONDS);
+					const uint64_t now = fmk::milliseconds();
 					/**
 					 * Выполняем перебор всех записей доменного имени
 					 */
@@ -8247,7 +8262,7 @@ bool awh::unit::DNS::resolve(const id_t id, const event::family_t family, string
 						// Копируем данные полезной нагрузки из объекта параметров пакета в новый буфер
 						::memcpy(this->_transfer.packets.back().payload.buffer.get(), ::dns::buffer, size);
 						// Устанавливаем время жизни пакета для отслеживания его выполнения
-						this->_transfer.packets.back().alive = (fmk::timestamp <uint64_t> (fmk::chrono_t::MILLISECONDS) + (alive > 0 ? alive : 15000));
+						this->_transfer.packets.back().alive = (fmk::milliseconds() + (alive > 0 ? alive : 15000));
 						// Выходим из функции, так как пакет успешно добавлен в очередь на отправку
 						return true;
 					}
@@ -8263,7 +8278,7 @@ bool awh::unit::DNS::resolve(const id_t id, const event::family_t family, string
 					// Копируем данные полезной нагрузки из объекта параметров пакета в новый буфер
 					::memcpy(ret.first->second.payload.buffer.get(), ::dns::buffer, size);
 					// Устанавливаем время жизни пакета для отслеживания его выполнения
-					ret.first->second.alive = (fmk::timestamp <uint64_t> (fmk::chrono_t::MILLISECONDS) + (alive > 0 ? alive : 15000));
+					ret.first->second.alive = (fmk::milliseconds() + (alive > 0 ? alive : 15000));
 				// Если пакет не добавлен в контейнер активных пакетов
 				} else {
 					// Добавляем новый пакет в контейнер очереди ожидания выполнения запроса к DNS-серверу
@@ -8275,7 +8290,7 @@ bool awh::unit::DNS::resolve(const id_t id, const event::family_t family, string
 					// Копируем данные полезной нагрузки из объекта параметров пакета в новый буфер
 					::memcpy(this->_transfer.packets.back().payload.buffer.get(), ::dns::buffer, size);
 					// Устанавливаем время жизни пакета для отслеживания его выполнения
-					this->_transfer.packets.back().alive = (fmk::timestamp <uint64_t> (fmk::chrono_t::MILLISECONDS) + (alive > 0 ? alive : 15000));
+					this->_transfer.packets.back().alive = (fmk::milliseconds() + (alive > 0 ? alive : 15000));
 					// Выходим из функции, так как пакет успешно добавлен в очередь на отправку
 					return true;
 				}

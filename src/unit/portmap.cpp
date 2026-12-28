@@ -3069,7 +3069,7 @@ bool awh::unit::Portmap::lost(const type_t type, const uint32_t epoch) noexcept 
 	// Отсчёт времени работы маршрутизатора по нужному договору
 	epoch_t & record = ((type == type_t::PCP) ? this->_epochPCP : this->_epochNATPMP);
 	// Получаем время получения ответа по часам этой машины
-	const uint64_t stamp = fmk::timestamp <uint64_t> (fmk::chrono_t::MILLISECONDS);
+	const uint64_t now = fmk::milliseconds();
 	/**
 	 * @brief Если отсчёт получен впервые
 	 *
@@ -3081,10 +3081,10 @@ bool awh::unit::Portmap::lost(const type_t type, const uint32_t epoch) noexcept 
 	if(!record.filled){
 		// Запоминаем полученный отсчёт
 		record.filled = true;
+		// Запоминаем время получения отсчёта
+		record.stamp = now;
 		// Запоминаем значение отсчёта
 		record.value = epoch;
-		// Запоминаем время получения отсчёта
-		record.stamp = stamp;
 		// Состояние маршрутизатором не утрачено
 		return false;
 	}
@@ -3095,7 +3095,7 @@ bool awh::unit::Portmap::lost(const type_t type, const uint32_t epoch) noexcept 
 	 *       машины назад дал бы отрицательную разницу, а она здесь беззнаковая
 	 *
 	 */
-	const uint64_t elapsed = ((stamp > record.stamp) ? ((stamp - record.stamp) / 1000) : 0);
+	const uint64_t elapsed = ((now > record.stamp) ? ((now - record.stamp) / 1000) : 0);
 	// Определяем прирост отсчёта маршрутизатора
 	const uint64_t growth = ((epoch >= record.value) ? static_cast <uint64_t> (epoch - record.value) : 0);
 	/**
@@ -3111,7 +3111,7 @@ bool awh::unit::Portmap::lost(const type_t type, const uint32_t epoch) noexcept 
 	// Запоминаем значение отсчёта
 	record.value = epoch;
 	// Запоминаем время получения отсчёта
-	record.stamp = stamp;
+	record.stamp = now;
 	/**
 	 * Если маршрутизатор своё состояние утратил
 	 */

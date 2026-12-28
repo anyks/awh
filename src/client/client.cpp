@@ -1072,32 +1072,37 @@ bool awh::Client::resume() noexcept {
  *
  */
 void awh::Client::destroy() noexcept {
-	// Если DNS-резолвер или клиент находятся в рабочем состоянии
-	if(this->active()){
-		// Если идентификатор клиента установлен
-		if(this->_id.eid > 0){
-			// Если протокол активирован как QUIC
-			if(this->_params.protocol == event::protocol_t::QUIC)
-				// Уничтожаем событие клиента на активном юните транспорта
-				this->_unit->quic.destroy(this->_id.eid);
+	// Если идентификатор клиента установлен
+	if(this->_id.eid > 0){
+		// Запоминаем идентификатор уничтожаемого клиента
+		const event::id_t eid = this->_id.eid;
+		// Обнуляем идентификатор клиента
+		this->_id.eid = 0;
+		// Сбрасываем позицию чтения шифротекста
+		this->_offset = 0;
+		// Освобождаем буфер ожидающего отправки шифротекста
+		this->_residue.clear();
+		// Если протокол активирован как QUIC
+		if(this->_params.protocol == event::protocol_t::QUIC)
 			// Уничтожаем событие клиента на активном юните транспорта
-			else this->_unit->client.destroy(this->_id.eid);
-		// Если идентификатор клиента не установлен
-		} else {
-			/**
-			 * Если включён режим отладки
-			 */
-			#if defined(DEBUG_MODE)
-				// Записываем ошибку в лог
-				log::debug("Client is not initialized", __PRETTY_FUNCTION__, {}, log::flag_t::WARNING);
-			/**
-			 * Если режим отладки не включён
-			 */
-			#else
-				// Записываем ошибку в лог
-				log::print("Client is not initialized", log::flag_t::WARNING);
-			#endif
-		}
+			this->_unit->quic.destroy(eid);
+		// Уничтожаем событие клиента на активном юните транспорта
+		else this->_unit->client.destroy(eid);
+	// Если идентификатор клиента не установлен
+	} else if(this->active()) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("Client is not initialized", __PRETTY_FUNCTION__, {}, log::flag_t::WARNING);
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("Client is not initialized", log::flag_t::WARNING);
+		#endif
 	}
 }
 /**

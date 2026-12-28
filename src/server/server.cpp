@@ -438,6 +438,13 @@ void awh::Server::accept(const event::id_t eid, const event::id_t cid) noexcept 
 	if((this->_unit != nullptr) && (this->_id.cts > 0)){
 		// Создаём идентификатор транспортного уровня TLS/DTLS
 		tls::coder::id_t ctl = tls::coder::io::transport(this->_id.cts);
+		// Если транспортный уровень TLS не создан — рукопожатие выполнить нечем
+		if(ctl == 0){
+			// Уничтожаем подключившегося клиента
+			this->_unit->server.destroy(cid);
+			// Выходим из функции
+			return;
+		}
 		// Добавляем сопоставление идентификатора клиента с идентификатором TLS
 		if(this->_tls.safety.emplace(cid, ctl).second){
 			/**

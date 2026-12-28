@@ -261,7 +261,7 @@ namespace {
 	 */
 	static bool resolveIfaceIPv4(uint32_t & out, string_view name) noexcept {
 		// Текущая метка времени в миллисекундах
-		const uint64_t now = fmk::timestamp <uint64_t> (fmk::chrono_t::MILLISECONDS);
+		const uint64_t now = fmk::milliseconds();
 		/**
 		 * Выполняем до двух попыток: чтение из кеша и повтор после принудительного обновления
 		 */
@@ -310,7 +310,7 @@ namespace {
 	 */
 	static uint32_t resolveIfaceIndexIPv6(const uint8_t * address) noexcept {
 		// Текущая метка времени в миллисекундах
-		const uint64_t now = fmk::timestamp <uint64_t> (fmk::chrono_t::MILLISECONDS);
+		const uint64_t now = fmk::milliseconds();
 		/**
 		 * Выполняем до двух попыток: чтение из кеша и повтор после принудительного обновления
 		 */
