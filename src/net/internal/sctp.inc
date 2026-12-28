@@ -392,7 +392,7 @@
 								 */
 								#if defined(DEBUG_MODE)
 									// Записываем ошибку в лог
-									log::debug("%s", __PRETTY_FUNCTION__, log::flag_t::CRITICAL, error.what());
+									log::debug("%s", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL, error.what());
 								/**
 								 * Если режим отладки не включён
 								 */

@@ -629,6 +629,34 @@ void awh::server::Socks5::parse(const event::id_t eid, const uint8_t * buffer, c
 										switch(static_cast <uint8_t> (i->second.udp.host->type)){
 											// Если тип данных соответствует FQDN
 											case static_cast <uint8_t> (net::type_t::FQDN): {
+												// Если DNS-резолвер не установлен или не находится в рабочем состоянии
+												if((this->_dns.client == nullptr) || !this->_dns.client->working()){
+													// Удаляем исходящего клиента
+													this->_client.destroy(i->second.eid);
+													// Обнуляем идентификатор исходящего клиента
+													i->second.eid = 0;
+													// Создаём текст ошибки резолвинга хоста текущего сервера
+													const string error = fmk::format("It was not possible to obtain an IP address for the remote host \"%s\"", awh_cast <net::attr_fqdn_t *> (i->second.udp.host.get())->domain.c_str());
+													// Если функция обратного вызова не установлена
+													if(!this->_callback.is("error")){
+														/**
+														 * Если включён режим отладки
+														 */
+														#if defined(DEBUG_MODE)
+															// Записываем ошибку в лог
+															log::debug("%s", __PRETTY_FUNCTION__, {eid, buffer, size}, log::flag_t::WARNING, error.c_str());
+														/**
+														 * Если режим отладки не включён
+														 */
+														#else
+															// Записываем ошибку в лог
+															log::print("%s", log::flag_t::WARNING, error.c_str());
+														#endif
+													// Иначе уведомляем потребителя об отказе резолвинга
+													} else this->_callback.call <void (const event::id_t, const event::error_t, const string &, void *)> ("error", eid, event::error_t::NOT_FOUND, error, nullptr);
+													// Выходим из переключателя без запуска резолва
+													break;
+												}
 												// Вычисляем длину полезной нагрузки UDP с защитой от переполнения приёмника кэша фиксированного размера
 												const size_t payload = ::min((size > i->second.udp.size) ? (size - i->second.udp.size) : static_cast <size_t> (0), sizeof(cache_t::buffer));
 												// Если фактическая длина полезной нагрузки превышает размер приёмника кэша - фиксируем в логах (данные усекаются)

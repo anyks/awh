@@ -899,8 +899,8 @@ void awh::client::HttpProxy::resolve(const unit::dns_t::id_t, const event::famil
 	 * Выполняем перехват ошибок
 	 */
 	try {
-		// Если DNS-резолвер находится в рабочем состоянии
-		if(this->_dns.client->working()){
+		// Если DNS-резолвер установлен и находится в рабочем состоянии
+		if((this->_dns.client != nullptr) && this->_dns.client->working()){
 			// Если событие клиента не запущено, запускаем его
 			if(awh_cast <unit::unit_t *> (&this->_unit->client)->status(this->_id.eid) == event::status_t::NONE){
 				// Устанавливаем адрес прокси-сервера для клиента

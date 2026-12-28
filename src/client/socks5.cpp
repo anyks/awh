@@ -1073,8 +1073,8 @@ void awh::client::Socks5::resolve(const unit::dns_t::id_t, const event::family_t
 	 * Выполняем отлов ошибок
 	 */
 	try {
-		// Если DNS-резолвер находится в рабочем состоянии
-		if(this->_dns.client->working()){
+		// Если DNS-резолвер установлен и находится в рабочем состоянии
+		if((this->_dns.client != nullptr) && this->_dns.client->working()){
 			/**
 			 * В зависимости от статуса события клиента выполняем запуск
 			 */
