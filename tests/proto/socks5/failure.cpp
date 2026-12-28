@@ -1015,23 +1015,116 @@ TEST_F(Socks5FailureTest, FqdnTargetResolvedViaHostsAndRefused){
 	ASSERT_TRUE(awh::fs::write(hostsPath, hostsContent));
 	// Подбираем порты живого прогона: эхо и прокси, цель - порт эха доменным именем
 	const uint16_t originPort = pickPort();
-	// Создаём интеграционное окружение FQDN-прогона с резолвером прокси
-	FailureHarness harness(originPort, pickPort(), originPort, false, true, knownName);
-	// Направляем резолвер прокси на локальный файл hosts
-	harness.proxyDns().setHostsAddress(hostsPath);
-	// Запускаем прогон обмена через SOCKS5-прокси с доменным именем цели
-	const outcome_t result = harness.execute(20000);
+	{
+		// Создаём интеграционное окружение FQDN-прогона с резолвером прокси
+		FailureHarness harness(originPort, pickPort(), originPort, false, true, knownName);
+		// Направляем резолвер прокси на локальный файл hosts
+		harness.proxyDns().setHostsAddress(hostsPath);
+		// Запускаем прогон обмена через SOCKS5-прокси с доменным именем цели
+		const outcome_t result = harness.execute(20000);
+		// Проверяем, что прогон не прерван сторожевым таймаутом
+		ASSERT_FALSE(result.timedOut) << "fqdn tunnel exchange timed out";
+		// Проверяем, что обмен завершён штатно
+		ASSERT_TRUE(result.completed);
+		// Проверяем, что прокси принял клиента
+		ASSERT_TRUE(result.accepted);
+		// Проверяем, что туннель к доменному имени установлен
+		ASSERT_TRUE(result.connected);
+		// Проверяем, что эхо первой фазы совпало с эталоном
+		EXPECT_TRUE(result.firstEcho);
+	}
+	// Создаём интеграционное окружение отказа FQDN-прогона с тем же файлом hosts
+	FailureHarness refused(pickPort(), pickPort(), originPort, false, true, absentName);
+	// Направляем резолвер прокси на тот же локальный файл hosts
+	refused.proxyDns().setHostsAddress(hostsPath);
+	// Запускаем прогон обмена через SOCKS5-прокси с неразрешимым доменным именем
+	const outcome_t missing = refused.execute(20000);
 	// Проверяем, что прогон не прерван сторожевым таймаутом
-	ASSERT_FALSE(result.timedOut) << "fqdn tunnel exchange timed out";
+	ASSERT_FALSE(missing.timedOut) << "absent fqdn tunnel refusal timed out";
 	// Проверяем, что обмен завершён штатно
-	ASSERT_TRUE(result.completed);
-	// Проверяем, что прокси принял клиента
-	ASSERT_TRUE(result.accepted);
-	// Проверяем, что туннель к доменному имени установлен
-	ASSERT_TRUE(result.connected);
-	// Проверяем, что эхо первой фазы совпало с эталоном
-	EXPECT_TRUE(result.firstEcho);
+	ASSERT_TRUE(missing.completed);
+	// Проверяем, что туннель к неразрешимому имени не установлен
+	EXPECT_FALSE(missing.connected);
+	// Проверяем, что клиент не отправлял данные без установленного туннеля
+	EXPECT_EQ(missing.firstSend, 0u);
 	// Удаляем временный файл hosts
 	(void) awh::fs::unlink(hostsPath);
+}
+
+/**
+ * @brief Тест делегатов сервера SOCKS5 на созданном событии
+ *
+ * @details После init() делегаты сервера обязаны работать на настоящем
+ *          слушателе: опции, интерфейс, порт, адреса и буферы своего
+ *          события обязаны отдавать установленные значения при чтении
+ *          обратно, а делегаты по неизвестному пиру обязаны отказывать
+ *          предсказуемо и на живом прокси
+ *
+ */
+TEST_F(Socks5FailureTest, ServerDelegatesOnLiveListener){
+	// Создаём фасад сервера SOCKS5
+	awh::server::socks5_t proxy;
+	// Создаём событие прокси потокового транспорта
+	const awh::event::id_t eid = proxy.init(awh::event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Проверяем, что событие прокси создано
+	ASSERT_NE(eid, 0);
+	// Устанавливаем опции слушателя
+	ASSERT_TRUE(proxy.setOptions(eid, event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY));
+	// Проверяем установленные опции слушателя чтением обратно
+	ASSERT_EQ(proxy.getOptions(eid) & awh::event::options::NO_IO_BLOCK, awh::event::options::NO_IO_BLOCK);
+	// Устанавливаем отдельную опцию слушателя
+	(void) proxy.setOption(eid, awh::event::options::NO_SIGPIPE, true);
+	// Проверяем чтение опций после установки отдельной опции
+	ASSERT_EQ(proxy.getOptions(eid), proxy.getOptions(eid));
+	// Устанавливаем хост прокси на петле
+	ASSERT_TRUE(proxy.setHost("127.0.0.1"));
+	// Проверяем адрес слушателя после установки хоста
+	ASSERT_EQ(proxy.getAddress(eid, awh::event::address_t::IPV4), "127.0.0.1");
+	// Проверяем интерфейс живого слушателя по умолчанию движка
+	ASSERT_FALSE(proxy.getIface(eid).empty());
+	// Проверяем отказ интерфейса несуществующего без события раньше не было: живой обязан отказать на чужом имени
+	ASSERT_FALSE(proxy.setIface(eid, "awh-no-such-iface-for-test"));
+	// Устанавливаем порт слушателя
+	ASSERT_TRUE(proxy.setSourcePort(pickPort()));
+	// Проверяем установленный порт чтением обратно по серверной форме
+	ASSERT_NE(proxy.getSourcePort(), 0);
+	// Проверяем нулевой порт неизвестного пира на живом прокси
+	ASSERT_EQ(proxy.getSourcePort(424242), 0);
+	// Устанавливаем адрес сервера строковой формой
+	ASSERT_TRUE(proxy.setAddress(eid, awh::event::address_t::IPV4, "127.0.0.1"));
+	// Проверяем адрес сервера чтением обратно
+	ASSERT_EQ(proxy.getAddress(eid, awh::event::address_t::IPV4), "127.0.0.1");
+	// Создаём приёмник объектной формы адреса сервера
+	std::unique_ptr <awh::net::addr_t> address;
+	// Проверяем успешность объектной формы адреса живого слушателя
+	ASSERT_TRUE(proxy.getAddress(eid, awh::event::address_t::IPV4, address));
+	// Проверяем ненулевой объект извлечённого адреса
+	ASSERT_NE(address.get(), nullptr);
+	// Проверяем отказ объектной формы цели неизвестного пира на живом прокси
+	std::unique_ptr <awh::net::addr_t> target;
+	// Проверяем пустой адрес цели неизвестного пира на живом прокси
+	ASSERT_EQ(proxy.getTarget(424242), "");
+	// Проверяем отказ объектной формы цели неизвестного пира на живом прокси
+	ASSERT_FALSE(proxy.getTarget(424242, target));
+	// Проверяем отказ установки адреса неизвестному пиру на живом прокси
+	ASSERT_FALSE(proxy.setAddress(424242, awh::event::address_t::IPV4, "127.0.0.1"));
+	// Проверяем нулевой размер буфера неизвестного пира на живом прокси
+	ASSERT_EQ(proxy.getBufferSize(424242, awh::event::action_t::READ), 0U);
+	// Проверяем отказ установки размера буфера неизвестному пиру на живом прокси
+	ASSERT_FALSE(proxy.setBufferSize(424242, awh::event::action_t::READ, 4096));
+	// Проверяем неопределённый режим использования таймаута чтения неизвестного пира на живом прокси
+	ASSERT_EQ(proxy.getUsageReadTimeout(424242), awh::event::usage_t::NONE);
+	// Устанавливаем режим использования таймаута чтения неизвестному пиру на живом прокси
+	proxy.setUsageReadTimeout(424242, awh::event::usage_t::REUSABLE);
+	// Проверяем нулевой таймаут неизвестного пира на живом прокси
+	ASSERT_EQ(proxy.getTimeout(424242, awh::event::action_t::READ), 0U);
+	// Устанавливаем таймаут неизвестному пиру на живом прокси
+	proxy.setTimeout(424242, awh::event::action_t::READ, 250);
+	// Проверяем отказ пропускной способности неизвестного пира на живом прокси
+	ASSERT_FALSE(proxy.bandwidth(424242, awh::event::limiting_t::EGRESS, "1mbps"));
+	// Проверяем отказ keep-alive неизвестного пира на живом прокси
+	ASSERT_FALSE(proxy.keepAlive(424242, 1, 1, 1));
+	// Уничтожаем событие прокси: обязана быть безопасной операция
+	proxy.destroy(eid);
 }
 

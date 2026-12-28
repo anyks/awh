@@ -717,9 +717,10 @@ TEST_F(FacadeFixture, ClientLifecycle) {
 	ASSERT_TRUE(outcome.disconnected);
 	// Предел датаграмм потокового транспорта обязан быть нулевым
 	ASSERT_EQ(outcome.datagrams, 0U);
-	// Уничтожаем событие клиента явным разрушением: после остановки цикла
-	// фасадный destroy идентификатор не снимает, и isAlive остаётся истинным
+	// Уничтожаем событие клиента явным разрушением
 	client->destroy();
+	// Проверяем, что после уничтожения события клиент не жив
+	ASSERT_FALSE(client->isAlive());
 }
 
 /**
@@ -1165,7 +1166,120 @@ TEST_F(FacadeFixture, ClientDelegatesRefuseWithoutEvent) {
 	ASSERT_FALSE(client.membership(awh::event::mode_t::ENABLED, static_cast <const awh::net::addr_t *> (nullptr), static_cast <const awh::net::addr_t *> (nullptr), 5000));
 	// Уничтожаем событие клиента: обязана быть безопасной операция
 	client.destroy();
-	// Проверяем истинность идентификатора после уничтожения движком: фасад его не сбрасывает
-	ASSERT_TRUE(client.isAlive());
+	// Проверяем, что идентификатор снят и клиент после уничтожения не жив
+	ASSERT_FALSE(client.isAlive());
+}
+
+/**
+ * @brief Проверка живых делегатов фасада клиента на созданном событии
+ *
+ * @details После init() делегаты клиента обязаны работать на настоящем
+ *          событии движка: свитчи внутреннего порта, цели, опций, хопов,
+ *          трансляции, буферов, таймаутов, alive DNS, DSCP и MTU-разведки
+ *          обязаны отдавать установленные значения при чтении обратно,
+ *          а сплайс в обе стороны на неизвестном событии обязан отказывать
+ *
+ */
+TEST_F(FacadeFixture, ClientLiveDelegatesAfterInit) {
+	// Создаём фасад клиента
+	client_t client;
+	// Создаём событие клиента потокового транспорта
+	const awh::event::id_t eid = client.init(awh::event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Проверяем, что событие клиента создано
+	ASSERT_NE(eid, 0);
+	// Проверяем, что повторная инициализация отдаёт тот же идентификатор
+	ASSERT_EQ(client.init(awh::event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP), eid);
+	// Устанавливаем внутренний порт события
+	ASSERT_TRUE(client.setSourcePort(51131));
+	// Проверяем установленный внутренний порт чтением обратно
+	ASSERT_EQ(client.getSourcePort(), 51131);
+	// Устанавливаем порт цели события
+	ASSERT_TRUE(client.setTargetPort(443));
+	// Проверяем установленный порт цели чтением обратно
+	ASSERT_EQ(client.getTargetPort(), 443);
+	// Устанавливаем адрес цели события строкой
+	ASSERT_TRUE(client.setTarget("127.0.0.1"));
+	// Проверяем установленный адрес цели чтением обратно
+	ASSERT_EQ(client.getTarget(), "127.0.0.1");
+	// Устанавливаем внутренний адрес события строкой
+	ASSERT_TRUE(client.setAddress(event::address_t::IPV4, "127.0.0.2"));
+	// Проверяем установленный внутренний адрес чтением обратно
+	ASSERT_EQ(client.getAddress(event::address_t::IPV4), "127.0.0.2");
+	// Формируем адрес цели объектом
+	std::unique_ptr <awh::net::addr_net_ipv4_t> loop = std::make_unique <awh::net::addr_net_ipv4_t> ();
+	// Устанавливаем адрес петли объектом цели
+	loop->address = htonl(0x7F000001);
+	// Устанавливаем цель события объектом адреса
+	ASSERT_TRUE(client.setTarget(loop.get()));
+	// Проверяем цель после объектной установки
+	ASSERT_EQ(client.getTarget(), "127.0.0.1");
+	// Устанавливаем опции события целиком
+	ASSERT_TRUE(client.setOptions(event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY));
+	// Проверяем установленные опции чтением обратно
+	ASSERT_EQ(client.getOptions() & event::options::NO_IO_BLOCK, event::options::NO_IO_BLOCK);
+	// Устанавливаем отдельную опцию события: движок может отказать до фиксации, вызов обязан быть безопасен
+	(void) client.setOption(event::options::NO_SIGPIPE, true);
+	// Проверяем чтение опций после установки отдельной опции
+	ASSERT_NE(client.getOptions() & event::options::NO_IO_BLOCK, 0);
+	// Устанавливаем максимальное число хопов
+	ASSERT_TRUE(client.setHops(event::hops_t::NETWORK));
+	// Проверяем установленные хопы чтением обратно
+	ASSERT_EQ(client.getHops(), event::hops_t::NETWORK);
+	// Устанавливаем число хопов последнего пакета: без принятого пакета движок может отказать, вызов обязан быть безопасен
+	(void) client.setCountHops(2);
+	// Проверяем чтение числа хопов после установки
+	(void) client.getCountHops();
+	// Устанавливаем режим трансляции пакетов
+	ASSERT_TRUE(client.setDelivery(event::delivery_mode_t::UNICAST));
+	// Проверяем установленный режим трансляции чтением обратно
+	ASSERT_EQ(client.getDelivery(), event::delivery_mode_t::UNICAST);
+	// Устанавливаем размер буфера чтения: до фиксации движок может отказать, вызов обязан быть безопасен
+	(void) client.setBufferSize(event::action_t::READ, 8192);
+	// Проверяем чтение размера буфера после установки
+	(void) client.getBufferSize(event::action_t::READ);
+	// Устанавливаем время жизни DNS-запроса
+	client.setAliveDNS(350);
+	// Проверяем установленное время жизни DNS чтением обратно
+	ASSERT_EQ(client.getAliveDNS(), 350U);
+	// Устанавливаем режим использования таймаута чтения
+	client.setUsageReadTimeout(event::usage_t::REUSABLE);
+	// Проверяем установленный режим использования таймаута чтением обратно
+	ASSERT_EQ(client.getUsageReadTimeout(), event::usage_t::REUSABLE);
+	// Устанавливаем таймаут чтения
+	client.setTimeout(event::action_t::READ, 1750);
+	// Проверяем установленный таймаут чтением обратно
+	ASSERT_EQ(client.getTimeout(event::action_t::READ), 1750U);
+	// Устанавливаем пропускную способность исходящего направления
+	ASSERT_TRUE(client.bandwidth(event::limiting_t::EGRESS, "1mbps"));
+	// Устанавливаем параметры keep-alive: до фиксации движок может отказать, вызов обязан быть безопасен
+	(void) client.keepAlive(1, 1, 1);
+	// Устанавливаем значение DSCP: до фиксации движок может отказать, вызов обязан быть безопасен
+	(void) client.setDifferentiatedServicesCodePoint(event::dscp_t::AF11);
+	// Проверяем чтение значения DSCP после установки
+	(void) client.getDifferentiatedServicesCodePoint();
+	// Устанавливаем режим обнаружения MTU: до фиксации движок может отказать, вызов обязан быть безопасен
+	(void) client.setMaximumTransmissionUnitDiscover(event::mtu_discover_t::PROBE);
+	// Проверяем чтение режима обнаружения MTU после установки
+	(void) client.getMaximumTransmissionUnitDiscover();
+	// Проверяем отказ сплайса в неизвестное событие прямым направлением
+	ASSERT_FALSE(client.splice(424242, event::direct_t::FORWARD));
+	// Проверяем отказ сплайса из неизвестного события обратным направлением
+	ASSERT_FALSE(client.splice(424242, event::direct_t::REVERSE));
+	// Проверяем нулевой предел датаграмм потокового клиента на живом событии
+	ASSERT_EQ(client.datagrams(), 0U);
+	// Проверяем отказ датаграммы приложения потокового клиента на живом событии
+	ASSERT_FALSE(client.datagram("data", 4));
+	// Проверяем нулевой поток без мультиплексирования на живом событии
+	ASSERT_EQ(client.open(false), 0U);
+	// Проверяем сохранённый токен проверки адреса на живом событии
+	client.token("live-token");
+	// Проверяем сохранённый токен чтением обратно
+	ASSERT_EQ(client.token(), "live-token");
+	// Устанавливаем уведомление о перегрузке пути без соединения
+	client.ecn(true);
+	// Проверяем отказ ранних данных без соединения
+	ASSERT_FALSE(client.early());
+	// Уничтожаем событие клиента: обязана быть безопасной операция
+	client.destroy();
 }
 

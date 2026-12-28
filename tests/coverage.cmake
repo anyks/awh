@@ -18,10 +18,12 @@ foreach(TEST_BIN IN LISTS TEST_BINS)
 	if(EXISTS "${TEST_BIN}")
 		# Выводим сообщение о запуске теста
 		message(STATUS "Running tests: ${TEST_BIN}")
-		# Запускаем тест (падение теста не прерывает формирование отчёта)
+		# Запускаем тест из каталога сборки: фикстуры тестов разрешают
+		# сертификаты и образцы путей от корня дерева сборки (../sh/...),
+		# а из каталога отчёта те же тесты падали по отсутствующим файлам
 		execute_process(
 			COMMAND "${TEST_BIN}"
-			WORKING_DIRECTORY "${REPORT_DIR}"
+			WORKING_DIRECTORY "${BIN_DIR}"
 			RESULT_VARIABLE TEST_RESULT
 		)
 		# Если тест завершился с ошибкой
