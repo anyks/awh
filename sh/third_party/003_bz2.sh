@@ -128,8 +128,9 @@ if [ -n "$1" ]; then
 			# Удаляем старый файл кэша
 			rm -rf "$src/build/CMakeCache.txt"
 
-			# Выполняем конфигурацию проекта
+			# Если операционная система принадлежит к MS Windows
 			if [[ $OS = "Windows" ]]; then
+				# Выполняем конфигурацию проекта
 				cmake \
 				 -DENABLE_LIB_ONLY="ON" \
 				 -DENABLE_DOCS="OFF" \
@@ -141,7 +142,9 @@ if [ -n "$1" ]; then
 				 -DCMAKE_INSTALL_PREFIX="$PREFIX" \
 				 -G "$GENERATOR" \
 				 .. || exit 1
+			# Если это другая Unix-подобная операционная система
 			else
+				# Выполняем конфигурацию проекта
 				cmake \
 				 -DENABLE_LIB_ONLY="ON" \
 				 -DENABLE_DOCS="OFF" \

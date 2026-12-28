@@ -134,8 +134,9 @@ if [ -n "$1" ]; then
 			# Удаляем старый файл кэша
 			rm -rf "$src/build/cmake/build/CMakeCache.txt"
 
-			# Выполняем конфигурацию проекта
+			# Если операционная система принадлежит к MS Windows
 			if [[ $OS = "Windows" ]]; then
+				# Выполняем конфигурацию проекта
 				cmake \
 				 -DZSTD_BUILD_TESTS="OFF" \
 				 -DZSTD_BUILD_STATIC="ON" \
@@ -144,7 +145,9 @@ if [ -n "$1" ]; then
 				 -DCMAKE_INSTALL_PREFIX="$PREFIX" \
 				 -G "$GENERATOR" \
 				 .. || exit 1
+			# Если это другая Unix-подобная операционная система
 			else
+				# Выполняем конфигурацию проекта
 				cmake \
 				 -DZSTD_BUILD_TESTS="OFF" \
 				 -DZSTD_BUILD_STATIC="ON" \

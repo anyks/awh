@@ -33,7 +33,12 @@ readonly BUILD_DIR="$THIRD_PARTY/../.merge"
 # Получаем версию OS
 OS=$(uname -a | awk '{print $1}')
 
-if [[ $OS =~ "MINGW64" ]]; then
+##
+ # Имя системы у MSYS2 зависит от оболочки: у MINGW64 выходит MINGW64_NT,
+ # а у MSYS - MSYS_NT. Ту же сверку ведёт build_third_party.sh: без MSYS
+ # оболочка оставалась не-Windows, и объединение шло не по ветке Windows
+ ##
+if [[ $OS =~ "MINGW" ]] || [[ $OS =~ "MSYS" ]] || [[ $OS =~ "CLANG" ]]; then
 	OS="Windows"
 fi
 

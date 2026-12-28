@@ -128,8 +128,9 @@ if [ -n "$1" ]; then
 			# Удаляем старый файл кэша
 			rm -rf ./CMakeCache.txt
 
-			# Выполняем конфигурацию проекта
+			# Если операционная система принадлежит к MS Windows
 			if [[ $OS = "Windows" ]]; then
+				# Выполняем конфигурацию проекта
 				cmake \
 				 -DCMAKE_BUILD_TYPE="Release" \
 				 -DCMAKE_INSTALL_PREFIX="$PREFIX" \
@@ -140,7 +141,9 @@ if [ -n "$1" ]; then
 				 -DSNAPPY_BUILD_BENCHMARKS="NO" \
 				 -G "$GENERATOR" \
 				 .. || exit 1
+			# Если это другая Unix-подобная операционная система
 			else
+				# Выполняем конфигурацию проекта
 				cmake \
 				 -DCMAKE_BUILD_TYPE="Release" \
 				 -DCMAKE_INSTALL_PREFIX="$PREFIX" \

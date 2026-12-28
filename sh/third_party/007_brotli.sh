@@ -134,8 +134,9 @@ if [ -n "$1" ]; then
 			# Создаём каталон назначения заголовочных файлов
 			mkdir -p "$PREFIX/include/brotli"
 
-			# Выполняем конфигурацию проекта
+			# Если операционная система принадлежит к MS Windows
 			if [[ $OS = "Windows" ]]; then
+				# Выполняем конфигурацию проекта
 				cmake \
 				 -DCMAKE_BUILD_TYPE="Release" \
 				 -DBROTLI_EMSCRIPTEN="ON" \
@@ -146,7 +147,9 @@ if [ -n "$1" ]; then
 				 -DBUILD_SHARED_LIBS="OFF" \
 				 -G "$GENERATOR" \
 				 .. || exit 1
+			# Если это другая Unix-подобная операционная система
 			else
+				# Выполняем конфигурацию проекта
 				cmake \
 				 -DCMAKE_BUILD_TYPE="Release" \
 				 -DBROTLI_EMSCRIPTEN="ON" \
