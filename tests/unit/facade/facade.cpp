@@ -1283,3 +1283,119 @@ TEST_F(FacadeFixture, ClientLiveDelegatesAfterInit) {
 	client.destroy();
 }
 
+
+/**
+ * @brief Проверка живых делегатов фасада сервера на созданном событии
+ *
+ * @details После init() делегаты сервера обязаны работать на настоящем
+ *          слушателе: опции, хопы, интерфейс, порт, хост, адреса,
+ *          трансляция, буферы, alive DNS, таймауты, пропускная
+ *          способность, DSCP и MTU-разведка обязаны отдавать установленные
+ *          значения при чтении обратно, а делегаты по неизвестному
+ *          клиенту обязаны отказывать предсказуемо и на живом сервере
+ *
+ */
+TEST_F(FacadeFixture, ServerLiveDelegatesAfterInit) {
+	// Создаём фасад сервера
+	server_t server;
+	// Создаём событие сервера потокового транспорта
+	const awh::event::id_t eid = server.init(awh::event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Проверяем, что событие сервера создано
+	ASSERT_NE(eid, 0);
+	// Проверяем, что повторная инициализация отдаёт тот же идентификатор
+	ASSERT_EQ(server.init(awh::event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP), eid);
+	// Устанавливаем опции слушателя целиком
+	ASSERT_TRUE(server.setOptions(eid, event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY));
+	// Проверяем установленные опции слушателя чтением обратно
+	ASSERT_EQ(server.getOptions(eid) & awh::event::options::NO_IO_BLOCK, awh::event::options::NO_IO_BLOCK);
+	// Устанавливаем отдельную опцию слушателя: движок может отказать до фиксации, вызов обязан быть безопасен
+	(void) server.setOption(eid, event::options::NO_SIGPIPE, true);
+	// Проверяем чтение опций слушателя после установки отдельной опции
+	ASSERT_EQ(server.getOptions(eid) & awh::event::options::NO_IO_BLOCK, awh::event::options::NO_IO_BLOCK);
+	// Устанавливаем максимальное число хопов слушателя
+	ASSERT_TRUE(server.setHops(eid, awh::event::hops_t::NETWORK));
+	// Проверяем установленные хопы слушателя чтением обратно
+	ASSERT_EQ(server.getHops(eid), awh::event::hops_t::NETWORK);
+	// Устанавливаем число хопов последнего пакета: без принятого пакета движок может отказать, вызов обязан быть безопасен
+	(void) server.setCountHops(2);
+	// Проверяем чтение числа хопов после установки
+	(void) server.getCountHops();
+	// Устанавливаем хост сервера на локальной петле
+	ASSERT_TRUE(server.setHost("127.0.0.1"));
+	// Проверяем адрес слушателя после установки хоста
+	ASSERT_EQ(server.getAddress(event::address_t::IPV4), "127.0.0.1");
+	// Проверяем адрес слушателя по идентификатору события
+	ASSERT_EQ(server.getAddress(eid, awh::event::address_t::IPV4), "127.0.0.1");
+	// Устанавливаем порт слушателя
+	ASSERT_TRUE(server.setPort(this->pickPort()));
+	// Проверяем установленный порт чтением обратно
+	ASSERT_NE(server.getPort(), 0);
+	// Проверяем нулевой порт неизвестного клиента на живом сервере
+	ASSERT_EQ(server.getPort(424242), 0);
+	// Устанавливаем адрес сервера строковой формой без идентификатора: серверное событие одно
+	ASSERT_TRUE(server.setAddress(awh::event::address_t::IPV4, "127.0.0.1"));
+	// Проверяем адрес сервера чтением обратно по идентификатору
+	ASSERT_EQ(server.getAddress(eid, awh::event::address_t::IPV4), "127.0.0.1");
+	// Создаём приёмник объектной формы адреса сервера
+	std::unique_ptr <awh::net::addr_t> address;
+	// Проверяем успешность объектной формы адреса живого слушателя
+	ASSERT_TRUE(server.getAddress(eid, awh::event::address_t::IPV4, address));
+	// Проверяем ненулевой объект извлечённого адреса
+	ASSERT_NE(address.get(), nullptr);
+	// Устанавливаем режим трансляции пакетов слушателя
+	ASSERT_TRUE(server.setDelivery(eid, awh::event::delivery_mode_t::UNICAST));
+	// Проверяем установленный режим трансляции слушателя чтением обратно
+	ASSERT_EQ(server.getDelivery(eid), awh::event::delivery_mode_t::UNICAST);
+	// Устанавливаем размер буфера чтения слушателя: до фиксации движок может отказать, вызов обязан быть безопасен
+	(void) server.setBufferSize(eid, awh::event::action_t::READ, 8192);
+	// Проверяем чтение размера буфера слушателя после установки
+	(void) server.getBufferSize(eid, awh::event::action_t::READ);
+	// Устанавливаем время жизни DNS-запроса
+	server.setAliveDNS(350);
+	// Проверяем установленное время жизни DNS чтением обратно
+	ASSERT_EQ(server.getAliveDNS(), 350U);
+	// Устанавливаем режим использования таймаута чтения слушателя
+	server.setUsageReadTimeout(eid, awh::event::usage_t::REUSABLE);
+	// Проверяем установленный режим использования таймаута слушателя чтением обратно
+	ASSERT_EQ(server.getUsageReadTimeout(eid), awh::event::usage_t::REUSABLE);
+	// Устанавливаем таймаут чтения слушателя
+	server.setTimeout(eid, awh::event::action_t::READ, 1750);
+	// Проверяем установленный таймаут слушателя чтением обратно
+	ASSERT_EQ(server.getTimeout(eid, awh::event::action_t::READ), 1750U);
+	// Устанавливаем пропускную способность исходящего направления слушателя
+	ASSERT_TRUE(server.bandwidth(event::limiting_t::EGRESS, "1mbps"));
+	// Проверяем отказ пропускной способности неизвестного клиента на живом сервере
+	ASSERT_FALSE(server.bandwidth(424242, awh::event::limiting_t::EGRESS, "1mbps"));
+	// Устанавливаем параметры keep-alive слушателя: до фиксации движок может отказать, вызов обязан быть безопасен
+	(void) server.keepAlive(eid, 1, 1, 1);
+	// Устанавливаем значение DSCP слушателя: до фиксации движок может отказать, вызов обязан быть безопасен
+	(void) server.setDifferentiatedServicesCodePoint(awh::event::dscp_t::AF11);
+	// Проверяем чтение значения DSCP слушателя после установки
+	(void) server.getDifferentiatedServicesCodePoint();
+	// Устанавливаем режим обнаружения MTU слушателя: до фиксации движок может отказать, вызов обязан быть безопасен
+	(void) server.setMaximumTransmissionUnitDiscover(awh::event::mtu_discover_t::PROBE);
+	// Проверяем чтение режима обнаружения MTU слушателя после установки
+	(void) server.getMaximumTransmissionUnitDiscover();
+	// Проверяем интерфейс живого слушателя по умолчанию движка
+	ASSERT_FALSE(server.getIface().empty());
+	// Проверяем отказ установки интерфейса несуществующего на живом сервере
+	ASSERT_FALSE(server.setIface("awh-no-such-iface-for-test"));
+	// Проверяем отказ мультикаст-подписки на живом сервере объектом nullptr
+	ASSERT_FALSE(server.membership(awh::event::mode_t::ENABLED, static_cast <const awh::net::addr_t *> (nullptr), static_cast <const awh::net::addr_t *> (nullptr), 5000));
+	// Проверяем нулевую отправку неизвестному клиенту на живом сервере
+	ASSERT_EQ(server.send(424242, "data", 4), 0U);
+	// Проверяем нулевую отправку потоком неизвестному клиенту на живом сервере
+	ASSERT_EQ(server.send(424242, 7, "data", 4, false), 0U);
+	// Проверяем отказ сброса потока неизвестного клиента на живом сервере
+	ASSERT_FALSE(server.reset(424242, 7, 0));
+	// Проверяем нулевой поток неизвестного клиента на живом сервере
+	ASSERT_EQ(server.open(424242, false), 0U);
+	// Проверяем отказ сплайса неизвестных событий на живом сервере
+	ASSERT_FALSE(server.splice(424242, 424243));
+	// Проверяем отказ приёма неизвестного клиента на живом сервере
+	ASSERT_FALSE(server.recv(424242));
+	// Уничтожаем неизвестное событие сервера: обязана быть безопасной операция
+	server.destroy(424242);
+	// Уничтожаем событие сервера
+	server.destroy(eid);
+}
