@@ -704,12 +704,41 @@ $ pacman -S mingw-w64-x86_64-dlfcn
 
 #### Project build
 
+First build the dependencies (once, from the tree root):
+
+```bash
+$ git submodule update --init --recursive --jobs 1
+$ ./sh/build_third_party.sh
+```
+
+Then pin the MinGW toolchain first on `PATH`. This step is **not optional**:
+a fresh MSYS2 terminal puts `/usr/bin` first, so `c++` resolves to the MSYS
+(Cygwin) compiler, whose binaries cannot compile a Windows target at all —
+CMake then dies in its compiler check (code=127, mangled `C:msys64...` path
+in the Ninja rule), or, if it gets past that, in the Windows headers
+(`WSACMSGHDR` and friends stay undeclared because that compiler defines no
+`_WIN32`). The dependency script above does this pinning itself, but a plain
+interactive shell does not:
+
+```bash
+$ export PATH=/mingw64/bin:$PATH
+$ hash -r
+$ which cmake c++ ninja        # all three must resolve under /mingw64/bin
+```
+
+Build with an explicit generator. Without `-G`, CMake picks Ninja here, so
+`make` finds no Makefile — build with `cmake --build .`, not `make`.
+Clean the build directory itself (`rm -rf build`), never `rm -rf *` inside
+it: the glob skips dotfiles, so `.ninja_deps`/`.ninja_log` survive from the
+previous configure and Ninja fails the generate step with
+`failed recompaction: Permission denied`.
+
 ```bash
 $ mkdir ./build
 $ cd ./build
 
 $ cmake \
- -G "MSYS Makefiles" \
+ -G "Ninja" \
  -DCMAKE_BUILD_TYPE=Release \
  -DCMAKE_SYSTEM_NAME=Windows \
  -DCMAKE_SHARED_BUILD_LIB=YES \
@@ -737,12 +766,41 @@ $ pacman -S autoconf
 
 #### Project build
 
+First build the dependencies (once, from the tree root):
+
+```bash
+$ git submodule update --init --recursive --jobs 1
+$ ./sh/build_third_party.sh
+```
+
+Then pin the MinGW toolchain first on `PATH`. This step is **not optional**:
+a fresh MSYS2 terminal puts `/usr/bin` first, so `c++` resolves to the MSYS
+(Cygwin) compiler, whose binaries cannot compile a Windows target at all —
+CMake then dies in its compiler check (code=127, mangled `C:msys64...` path
+in the Ninja rule), or, if it gets past that, in the Windows headers
+(`WSACMSGHDR` and friends stay undeclared because that compiler defines no
+`_WIN32`). The dependency script above does this pinning itself, but a plain
+interactive shell does not:
+
+```bash
+$ export PATH=/clangarm64/bin:$PATH
+$ hash -r
+$ which cmake c++ ninja        # all three must resolve under /clangarm64/bin
+```
+
+Build with an explicit generator. Without `-G`, CMake picks Ninja here, so
+`make` finds no Makefile — build with `cmake --build .`, not `make`.
+Clean the build directory itself (`rm -rf build`), never `rm -rf *` inside
+it: the glob skips dotfiles, so `.ninja_deps`/`.ninja_log` survive from the
+previous configure and Ninja fails the generate step with
+`failed recompaction: Permission denied`.
+
 ```bash
 $ mkdir ./build
 $ cd ./build
 
 $ cmake \
- -G "MSYS Makefiles" \
+ -G "Ninja" \
  -DCMAKE_BUILD_TYPE=Release \
  -DCMAKE_SYSTEM_NAME=Windows \
  -DCMAKE_SHARED_BUILD_LIB=YES \
@@ -797,10 +855,28 @@ build**; there is no need to edit the scripts to change a version.
 
 #### Project build
 
+Two things in that prompt are load-bearing, and a plain PowerShell window has
+neither:
+
+* without the developer environment, `cmake` finds whatever compiler happens
+  to be first on `PATH` (on this machine that was Strawberry GCC), and the
+  configure then goes looking for MinGW dependencies in `third_party` instead
+  of the MSVC ones in `third_party-msvc` — it fails at `DEPEND_LIBRARY`
+  having never seen MSVC at all;
+* the Ninja on `PATH` must be the one shipped with Visual Studio. The MSYS2
+  `ninja.exe` breaks CMake's compiler check with mangled paths
+  (`C:msys64...: command not found`, code=127) — prepend the Visual Studio
+  Ninja directory as shown below.
+
+Start from an empty build directory (a cache written by another compiler in
+the same folder is poison).
+
 Run from the developer command prompt of the matching instruction set ("ARM64 Native Tools
-Command Prompt for VS 2022", or the x64 one) so that `cl.exe` is on the path:
+Command Prompt for VS 2022", or the x64 one) so that `cl.exe` is on the path, with the
+Visual Studio Ninja first on `PATH`:
 
 ```bat
+> set "PATH=C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja;%PATH%"
 > mkdir build
 > cd build
 
@@ -971,7 +1047,7 @@ $ mkdir ./build
 $ cd ./build
 
 $ cmake \
- -G "MSYS Makefiles" \
+ -G "Ninja" \
  -DCMAKE_BUILD_TYPE=Release \
  -DCMAKE_SYSTEM_NAME=Windows \
  -DCMAKE_SHARED_LIB_AWH=YES \

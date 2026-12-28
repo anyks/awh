@@ -59,10 +59,10 @@
 
 	/**
 	 * \~russian
-	 * Задание версии, только если её не задала сама сборка
+	 * @brief Задание версии, только если её не задала сама сборка
 	 *
 	 * \~english
-	 * Setting of the version, only if the build has not set its own
+	 * @brief Setting of the version, only if the build has not set its own
 	 *
 	 * \~
 	 */
@@ -91,10 +91,10 @@
 
 	/**
 	 * \~russian
-	 * Урезание состава, только если его не урезала сама сборка
+	 * @brief Урезание состава, только если его не урезала сама сборка
 	 *
 	 * \~english
-	 * Trimming of the composition, only if the build has not trimmed it on its own
+	 * @brief Trimming of the composition, only if the build has not trimmed it on its own
 	 *
 	 * \~
 	 */
@@ -121,10 +121,10 @@
 
 	/**
 	 * \~russian
-	 * Запрет минимума и максимума макросами, только если его не запретила сама сборка
+	 * @brief Запрет минимума и максимума макросами, только если его не запретила сама сборка
 	 *
 	 * \~english
-	 * Prohibition of the minimum and the maximum as macros, only if the build has not forbidden it
+	 * @brief Prohibition of the minimum and the maximum as macros, only if the build has not forbidden it
 	 *
 	 * \~
 	 */
@@ -191,7 +191,7 @@
 
 	/**
 	 * \~russian
-	 * Системные заголовочные файлы
+	 * @brief Системные заголовочные файлы
 	 *
 	 * @note Порядок обязателен: winsock2.h подключается строго до windows.h, иначе
 	 *       windows.h втянет устаревший winsock.h и объявления сокетов столкнутся.
@@ -199,7 +199,7 @@
 	 *       типы (ULONG и прочие) были объявлены прежде него
 	 *
 	 * \~english
-	 * System header files
+	 * @brief System header files
 	 *
 	 * @note The order is mandatory: winsock2.h is included strictly before windows.h, otherwise
 	 *       windows.h will drag in the outdated winsock.h and the socket declarations will collide.
@@ -208,10 +208,21 @@
 	 *
 	 * \~
 	 */
-	#include <winsock2.h>
-	#include <ws2tcpip.h>
-	#include <ws2def.h>
-	#include <mswsock.h>
-	#include <windows.h>
+	#if !defined(_WINSOCK2API_) && !defined(_WINSOCKAPI_) && !defined(_WINSOCK2_H_) && !defined(_WINSOCK_H_)
+		#include <winsock2.h>
+		#include <ws2tcpip.h>
+		#include <ws2def.h>
+		#include <mswsock.h>
+	#endif
 
+	/**
+	 * \~russian
+	 * @brief Системный заголовочный файл
+	 *
+	 * \~english
+	 * @brief System header file
+	 *
+	 * \~
+	 */
+	#include <windows.h>
 #endif

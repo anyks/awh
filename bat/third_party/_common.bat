@@ -185,9 +185,11 @@ rem ----------------------------------------------------------------------------
 	if defined NINJA ( set "MAKEPROGRAM=-DCMAKE_MAKE_PROGRAM=%NINJA%" ) else ( set "MAKEPROGRAM=-DCMAKE_VERBOSE_MAKEFILE=OFF" )
 
 	"%CMAKE%" -G "%GENERATOR%" ^
+	 "-DCMAKE_POLICY_DEFAULT_CMP0194=NEW" ^
+	 -DCMAKE_WARN_DEPRECATED=OFF ^
+	 --no-warn-unused-cli ^
 	 "!MAKEPROGRAM!" ^
 	 -DCMAKE_C_COMPILER=cl.exe ^
-	 -DCMAKE_CXX_COMPILER=cl.exe ^
 	 -DCMAKE_BUILD_TYPE=Release ^
 	 -DCMAKE_INSTALL_PREFIX="%PREFIX%" ^
 	 -DBUILD_SHARED_LIBS=NO ^

@@ -41,7 +41,7 @@ if /i "%~1"=="--rebuild" (
 )
 
 rem Выполняем сборку
-call "%~dp0_common.bat" :build "%NAME%" "%VERSION%" "-DBUILD_TESTING=OFF"
+call "%~dp0_common.bat" :build "%NAME%" "%VERSION%" ""
 if errorlevel 1 exit /b 1
 
 rem ----------------------------------------------------------------------------

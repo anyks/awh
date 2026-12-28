@@ -70,5 +70,22 @@ move /y "%MERGED%" "%TARGET%" > nul || (
 	exit /b 1
 )
 
+rem ----------------------------------------------------------------------------
+rem  Снос разобранных архивов
+rem
+rem  Удаление отложено до успешной сборки, как у подлинника POSIX: на месте
+rem  остаётся только итог слияния. Прежний итог слияния в перечень не входил
+rem  и потому телец его не трогает; порознь собранные зависимости вон из
+rem  каталога библиотек убираются все, кроме спутников разделяемых библиотек
+rem ----------------------------------------------------------------------------
+for %%L in ("%PREFIX%\lib\*.lib") do (
+	set "SKIP=0"
+	if /i "%%~nxL"=="libdependence.lib" set "SKIP=1"
+	if exist "%PREFIX%\lib\%%~nL.dll" set "SKIP=1"
+	if exist "%PREFIX%\bin\%%~nL.dll" set "SKIP=1"
+
+	if "!SKIP!"=="0" del /f /q "%%~fL" > nul 2>&1
+)
+
 echo [AWH] static: merged %COUNT% libraries into libdependence.lib
 exit /b 0

@@ -41,7 +41,7 @@ if /i "%~1"=="--rebuild" (
 )
 
 rem Выполняем сборку
-call "%~dp0_common.bat" :build "%NAME%" "%VERSION%" "-DBROTLI_DISABLE_TESTS=ON -DBROTLI_BUILD_TOOLS=OFF"
+call "%~dp0_common.bat" :build "%NAME%" "%VERSION%" "-DBROTLI_DISABLE_TESTS=ON"
 if errorlevel 1 exit /b 1
 
 rem ----------------------------------------------------------------------------
