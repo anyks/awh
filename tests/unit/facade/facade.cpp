@@ -1399,3 +1399,398 @@ TEST_F(FacadeFixture, ServerLiveDelegatesAfterInit) {
 	// Уничтожаем событие сервера
 	server.destroy(eid);
 }
+
+/**
+ * @brief Проверка локальных сеттеров фасада сервера на созданном событии
+ *
+ * @details Настройки, не требующие запущенного цикла — имя и число
+ *          кластера, тип сообщения, флаг и пределы возрождения, ECN,
+ *          Retry и транспортные параметры QUIC, — обязаны приниматься
+ *          на живом слушателе без цикла: значения режимов и числа
+ *          обязаны читаться обратно, а кластерная отправка без процесса
+ *          обязана давать нуль
+ *
+ */
+TEST_F(FacadeFixture, ServerLocalSettersAfterInit) {
+	// Создаём фасад сервера
+	server_t server;
+	// Создаём событие сервера потокового транспорта
+	const awh::event::id_t eid = server.init(awh::event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Проверяем, что событие сервера создано
+	ASSERT_NE(eid, 0);
+	// Устанавливаем имя кластера на живом слушателе
+	server.clusterName("unit-live-cluster");
+	// Проверяем семейство кластера сконструированного сервера
+	ASSERT_EQ(server.clusterFamily(), awh::unit::cluster_t::family_t::NONE);
+	// Устанавливаем максимальное число процессов кластера: до инициализации кластера счётчик не читается
+	server.clusterCount(3);
+	// Проверяем нулевое число процессов до инициализации кластера
+	ASSERT_EQ(server.clusterCount(), 0);
+	// Устанавливаем режим активации кластера включённым: обязан читаться обратно
+	server.clusterMode(awh::event::mode_t::ENABLED);
+	// Проверяем включённый режим активации чтением обратно
+	ASSERT_EQ(server.clusterMode(), awh::event::mode_t::ENABLED);
+	// Возвращаем режим активации кластера выключенным
+	server.clusterMode(awh::event::mode_t::DISABLED);
+	// Проверяем выключенный режим активации чтением обратно
+	ASSERT_EQ(server.clusterMode(), awh::event::mode_t::DISABLED);
+	// Устанавливаем тип протокола сообщений между воркерами: без инициализированного кластера не читается
+	server.clusterSetTypeEventMessage(event::type_t::STREAM);
+	// Проверяем тип по умолчанию до инициализации кластера
+	ASSERT_EQ(server.clusterGetTypeEventMessage(), event::type_t::NONE);
+	// Устанавливаем флаг автоматического возрождения процессов
+	server.clusterRebirth(true);
+	// Устанавливаем пределы защиты от цикла перезапусков
+	server.clusterRebirthLimit(2, 1000);
+	// Проверяем нулевое вещание кластера без запущенного кластера
+	ASSERT_EQ(server.clusterBroadcast("data", 4), 0U);
+	// Проверяем нулевую отправку кластера без запущенного кластера
+	ASSERT_EQ(server.clusterSend("data", 4), 0U);
+	// Проверяем нулевую отправку кластеру неизвестного процесса на живом сервере
+	ASSERT_EQ(server.clusterSend(static_cast <pid_t> (424242), "data", 4), 0U);
+	// Проверяем нулевой размер буфера кластера неизвестного процесса на живом сервере
+	ASSERT_EQ(server.clusterGetBufferSize(static_cast <pid_t> (424242), awh::event::action_t::READ), 0U);
+	// Проверяем отказ установки размера буфера кластера неизвестному процессу на живом сервере
+	ASSERT_FALSE(server.clusterSetBufferSize(static_cast <pid_t> (424242), awh::event::action_t::READ, 4096));
+	// Проверяем пустоту списка воркеров без запущенного кластера
+	ASSERT_TRUE(server.clusterWorkers().empty());
+	// Устанавливаем уведомление о перегрузке пути QUIC на живом сервере
+	server.ecn(true);
+	// Устанавливаем проверку адреса клиента через пакет Retry на живом сервере
+	server.retry(true);
+	// Формируем локальные транспортные параметры соединений QUIC
+	awh::proto::quic::params::params_t params;
+	// Устанавливаем таймаут простоя соединения в миллисекундах
+	params.maxIdleTimeout = 30000;
+	// Устанавливаем лимит данных соединения
+	params.initialMaxData = 1048576;
+	// Передаём параметры юниту QUIC живого сервера: обязаны быть безопасны
+	server.params(params);
+	// Устанавливаем водяные метки неизвестному клиенту на живом сервере: обязаны быть безопасны
+	server.sendWaterMarks(424242, 4096, 2048);
+	// Назначаем источник данных потока неизвестному клиенту на живом сервере: обязан быть безопасен
+	server.dataSource(424242, 7, awh::proto::quic::connection_t::data_source_callback_t());
+	// Уничтожаем событие сервера
+	server.destroy(eid);
+}
+
+/**
+ * @brief Проверка bulk-подписки колбэков сервера на живом обмене
+ *
+ * @details Bulk-объект callback_t обязан доставлять те же события, что
+ *          и поштучные on(): статус запуска, принятие клиента и прочитанные
+ *          данные слушателя обязаны приходить через единый объект подписки
+ *
+ */
+TEST_F(FacadeFixture, ServerBulkCallbackDeliversLifecycle) {
+	// Итоги проверки bulk-обмена
+	struct outcome_t {
+		// Проверка завершена штатно
+		bool completed = false;
+		// Проверка прервана сторожевым таймаутом
+		bool timedOut = false;
+		// Принято соединение bulk-подпиской
+		bool accepted = false;
+		// Прочитаны данные bulk-подпиской
+		bool read = false;
+		// Прочитанное тело bulk-подпиской
+		std::string body;
+	};
+	// Итоги проверки
+	outcome_t outcome;
+	// Фасад проверяемого сервера
+	std::unique_ptr <server_t> server = std::make_unique <server_t> ();
+	// Создаём событие сервера потокового транспорта
+	const event::id_t eid = server->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Проверяем создание события сервера
+	ASSERT_NE(eid, 0);
+	// Порт прослушивания сервера на локальной петле
+	const uint16_t port = this->pickPort();
+	// Устанавливаем хост сервера на локальной петле
+	server->setHost("127.0.0.1");
+	// Устанавливаем порт прослушивания сервера
+	server->setPort(port);
+	// Фасад клиента подключения к серверу
+	std::unique_ptr <client_t> client = std::make_unique <client_t> ();
+	// Создаём событие клиента потокового транспорта
+	client->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Устанавливаем опции клиента: все стороны на одном потоке цикла
+	client->setOptions(event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY);
+	// Устанавливаем адрес сервера на локальной петле
+	client->setTarget("127.0.0.1");
+	// Устанавливаем порт сервера
+	client->setTargetPort(port);
+	// Флаг однократной остановки цикла (защита от повторного stop)
+	std::atomic <bool> finishing{false};
+	// Единый объект bulk-подписки сервера
+	awh::callback_t bulk;
+	/**
+	 * Подписываем статус bulk-объектом: запуск обязан слушаться и клиент подниматься
+	 */
+	bulk.on <void (const event::status_t)> ("status", [&server, &client](const event::status_t status) noexcept -> void {
+		// Если сервер запущен, переводим его в прослушивание и поднимаем клиента
+		if(status == event::status_t::LAUNCHED){
+			// Переводим сервер в режим прослушивания входящих соединений
+			server->listen(100);
+			// Поднимаем клиента неблокирующе в работающем цикле сервера
+			client->start();
+		}
+	}, _1);
+	/**
+	 * Подписываем приём bulk-объектом: принятому клиенту ставим опции
+	 */
+	bulk.on <void (const event::id_t, const event::id_t, const tls::coder::id_t)> ("accept", [&server, &outcome](const event::id_t, const event::id_t cid, const tls::coder::id_t) noexcept -> void {
+		// Устанавливаем опции принятого клиента
+		server->setOptions(cid, (event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY));
+		// Отмечаем приём соединения bulk-подпиской
+		outcome.accepted = true;
+	}, _1, _2, _3);
+	/**
+	 * Подписываем чтение bulk-объектом: тело обязано собираться и обмен завершаться
+	 */
+	bulk.on <void (const event::id_t, const uint8_t *, const size_t, void *)> ("read", [&server, &outcome, &finishing](const event::id_t cid, const uint8_t * buffer, const size_t size, void *) noexcept -> void {
+		// Накапливаем прочитанное тело bulk-подпиской
+		outcome.body.append(reinterpret_cast <const char *> (buffer), size);
+		// Отвечаем эхом принятому клиенту
+		server->send(cid, buffer, size);
+		// Отмечаем чтение bulk-подпиской
+		outcome.read = true;
+		// Ожидаемое состояние флага завершения (проверка ещё не завершена)
+		bool expected = false;
+		// Атомарно захватываем однократное завершение проверки
+		if(finishing.compare_exchange_strong(expected, true)){
+			// Помечаем проверку завершённой штатно
+			outcome.completed = true;
+			// Останавливаем работу цикла событий сервера
+			server->stop();
+		}
+	}, _1, _2, _3, _4);
+	// Передаём единый объект bulk-подписки серверу целиком
+	server->callback(bulk);
+	/**
+	 * Устанавливаем функцию обратного вызова изменения статуса клиента
+	 */
+	client->on <void (const event::status_t)> ("status", [&client](const event::status_t status) noexcept -> void {
+		// Если клиент запущен, подключаемся к слушающему серверу
+		if(status == event::status_t::LAUNCHED)
+			// Подключаем клиента к серверу на локальной петле
+			(void)client->connect();
+	}, _1);
+	/**
+	 * Устанавливаем функцию обратного вызова установки соединения клиента
+	 */
+	client->on <void (const bool)> ("connect", [&client](const bool ok) noexcept -> void {
+		// Если соединение установлено, отправляем эталонное тело серверу
+		if(ok)
+			// Отправляем тело bulk-обмена серверу
+			(void)client->send("bulk-echo-body", 14);
+	}, _1);
+	// Обещание завершения работы фонового потока цикла событий
+	std::promise <void> finished;
+	// Ожидание завершения работы фонового потока цикла событий
+	std::future <void> waiter = finished.get_future();
+	// Запускаем сервер-лаунчер в фоновом потоке (start блокирует до остановки цикла)
+	std::thread worker([&server, &finished]() noexcept {
+		// Запускаем цикл событий сервера (блокирует поток до вызова stop)
+		server->start();
+		// Сигнализируем завершение работы фонового потока
+		finished.set_value();
+	});
+	// Ожидаем завершения проверки в пределах сторожевого таймаута
+	if(waiter.wait_for(std::chrono::milliseconds(20000)) == std::future_status::timeout){
+		// Помечаем прерывание проверки сторожевым таймаутом
+		outcome.timedOut = true;
+		// Будим цикл событий сервера для завершения фонового потока
+		server->stop();
+		// Ожидаем фактического завершения фонового потока с запасом
+		if(waiter.wait_for(std::chrono::seconds(5)) == std::future_status::timeout)
+			// Отпускаем фоновый поток, не дожидаясь его завершения
+			worker.detach();
+	}
+	// Дожидаемся завершения фонового потока, если он ещё идёт штатно
+	if(!outcome.timedOut)
+		// Дожидаемся завершения фонового потока штатно
+		worker.join();
+	// Проверяем, что проверка не прервана сторожевым таймаутом
+	ASSERT_FALSE(outcome.timedOut) << "bulk callback exchange timed out";
+	// Проверяем штатное завершение проверки
+	ASSERT_TRUE(outcome.completed);
+	// Проверяем приём соединения bulk-подпиской
+	ASSERT_TRUE(outcome.accepted);
+	// Проверяем чтение тела bulk-подпиской
+	ASSERT_TRUE(outcome.read);
+	// Проверяем собранное тело bulk-подпиской
+	ASSERT_EQ(outcome.body, "bulk-echo-body");
+}
+
+/**
+ * @brief Проверка bulk-подписки колбэков клиента на живом обмене
+ *
+ * @details Bulk-объект callback_t обязан доставлять те же события, что
+ *          и поштучные on(): статус запуска, установку соединения и
+ *          прочитанное эхо клиента обязаны приходить через единый объект
+ *          подписки
+ *
+ */
+TEST_F(FacadeFixture, ClientBulkCallbackDeliversLifecycle) {
+	// Итоги проверки bulk-обмена клиента
+	struct outcome_t {
+		// Проверка завершена штатно
+		bool completed = false;
+		// Проверка прервана сторожевым таймаутом
+		bool timedOut = false;
+		// Соединение установлено bulk-подпиской
+		bool connected = false;
+		// Прочитано эхо bulk-подпиской
+		bool read = false;
+		// Прочитанное эхо bulk-подпиской
+		std::string body;
+		// Идентификатор принятого клиента слушателем
+		event::id_t peer = 0;
+	};
+	// Итоги проверки
+	outcome_t outcome;
+	// Фасад локального слушателя назначения
+	std::unique_ptr <server_t> listener = std::make_unique <server_t> ();
+	// Создаём событие слушателя потокового транспорта
+	const event::id_t listenerId = listener->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Проверяем создание события слушателя
+	ASSERT_NE(listenerId, 0);
+	// Порт прослушивания слушателя на локальной петле
+	const uint16_t port = this->pickPort();
+	// Устанавливаем хост слушателя на локальной петле
+	listener->setHost("127.0.0.1");
+	// Устанавливаем порт прослушивания слушателя
+	listener->setPort(port);
+	// Фасад проверяемого клиента
+	std::unique_ptr <client_t> client = std::make_unique <client_t> ();
+	// Создаём событие клиента потокового транспорта
+	const event::id_t eid = client->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Проверяем создание события клиента
+	ASSERT_NE(eid, 0);
+	// Устанавливаем адрес назначения на локальной петле
+	client->setTarget("127.0.0.1");
+	// Устанавливаем порт назначения слушателя
+	client->setTargetPort(port);
+	// Устанавливаем опции клиента: все стороны на одном потоке цикла
+	client->setOptions(event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY);
+	// Флаг однократной остановки цикла (защита от повторного stop)
+	std::atomic <bool> finishing{false};
+	/**
+	 * Устанавливаем функцию обратного вызова статуса слушателя
+	 */
+	listener->on <void (const event::status_t)> ("status", [&listener, &client](const event::status_t status) noexcept -> void {
+		// Если слушатель запущен, переводим его в прослушивание и поднимаем клиента
+		if(status == event::status_t::LAUNCHED){
+			// Переводим слушатель в режим прослушивания входящих соединений
+			listener->listen(100);
+			// Поднимаем клиента неблокирующе в работающем цикле слушателя
+			client->start();
+		}
+	}, _1);
+	/**
+	 * Устанавливаем функцию обратного вызова приёма подключения слушателем
+	 */
+	listener->on <void (const event::id_t, const event::id_t, const tls::coder::id_t)> ("accept", [&listener, &outcome](const event::id_t, const event::id_t cid, const tls::coder::id_t) noexcept -> void {
+		// Устанавливаем опции принятого клиента
+		listener->setOptions(cid, (event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY));
+		// Запоминаем идентификатор принятого клиента
+		outcome.peer = cid;
+	}, _1, _2, _3);
+	/**
+	 * Устанавливаем функцию обратного вызова чтения слушателем: тело обязаны эхом вернуться
+	 */
+	listener->on <void (const event::id_t, const uint8_t *, const size_t, void *)> ("read", [&listener](const event::id_t cid, const uint8_t * buffer, const size_t size, void *) noexcept -> void {
+		// Возвращаем эхо принятому клиенту
+		listener->send(cid, buffer, size);
+	}, _1, _2, _3, _4);
+	// Единый объект bulk-подписки клиента
+	awh::callback_t bulk;
+	/**
+	 * Подписываем статус bulk-объектом: запуск обязан подключаться к слушателю
+	 */
+	bulk.on <void (const event::status_t)> ("status", [&client](const event::status_t status) noexcept -> void {
+		// Если клиент запущен, подключаемся к слушающему собеседнику
+		if(status == event::status_t::LAUNCHED)
+			// Подключаем клиента к слушателю на локальной петле
+			(void)client->connect();
+	}, _1);
+	/**
+	 * Подписываем установку соединения bulk-объектом: тело обязано уйти серверу
+	 */
+	bulk.on <void (const bool)> ("connect", [&client, &outcome](const bool ok) noexcept -> void {
+		// Запоминаем установку соединения bulk-подпиской
+		outcome.connected = ok;
+		// Если соединение установлено, отправляем эталонное тело серверу
+		if(ok)
+			// Отправляем тело bulk-обмена серверу
+			(void)client->send("client-bulk-body", 16);
+	}, _1);
+	/**
+	 * Подписываем чтение bulk-объектом: эхо обязано собираться и обмен завершаться
+	 */
+	bulk.on <void (const uint8_t *, const size_t)> ("read", [&client, &listener, &outcome, &finishing](const uint8_t * buffer, const size_t size) noexcept -> void {
+		// Накапливаем прочитанное эхо bulk-подпиской
+		outcome.body.append(reinterpret_cast <const char *> (buffer), size);
+		// Отмечаем чтение bulk-подпиской
+		outcome.read = true;
+		// Если эхо принято целиком, завершаем проверку остановкой обеих сторон
+		if(outcome.body.size() >= 16){
+			// Ожидаемое состояние флага завершения (проверка ещё не завершена)
+			bool expected = false;
+			// Атомарно захватываем однократное завершение проверки
+			if(finishing.compare_exchange_strong(expected, true)){
+				// Помечаем проверку завершённой штатно
+				outcome.completed = true;
+				// Останавливаем слушателя
+				listener->stop();
+				// Останавливаем работу цикла событий клиента
+				client->stop();
+			}
+		}
+	}, _1, _2);
+	// Передаём единый объект bulk-подписки клиенту целиком
+	client->callback(bulk);
+	// Обещание завершения работы фонового потока цикла событий
+	std::promise <void> finished;
+	// Ожидание завершения работы фонового потока цикла событий
+	std::future <void> waiter = finished.get_future();
+	// Запускаем слушателя-лаунчера в фоновом потоке (start блокирует до остановки цикла)
+	std::thread worker([&listener, &finished]() noexcept {
+		// Запускаем цикл событий слушателя (блокирует поток до вызова stop)
+		listener->start();
+		// Сигнализируем завершение работы фонового потока
+		finished.set_value();
+	});
+	// Ожидаем завершения проверки в пределах сторожевого таймаута
+	if(waiter.wait_for(std::chrono::milliseconds(20000)) == std::future_status::timeout){
+		// Помечаем прерывание проверки сторожевым таймаутом
+		outcome.timedOut = true;
+		// Будим цикл событий слушателя для завершения фонового потока
+		listener->stop();
+		// Ожидаем фактического завершения фонового потока с запасом
+		if(waiter.wait_for(std::chrono::seconds(5)) == std::future_status::timeout)
+			// Отпускаем фоновый поток, не дожидаясь его завершения
+			worker.detach();
+	}
+	// Дожидаемся завершения фонового потока, если он ещё идёт штатно
+	if(!outcome.timedOut)
+		// Дожидаемся завершения фонового потока штатно
+		worker.join();
+	// Проверяем, что проверка не прервана сторожевым таймаутом
+	ASSERT_FALSE(outcome.timedOut) << "client bulk callback exchange timed out";
+	// Проверяем штатное завершение проверки
+	ASSERT_TRUE(outcome.completed);
+	// Проверяем установку соединения bulk-подпиской
+	ASSERT_TRUE(outcome.connected);
+	// Проверяем чтение эха bulk-подпиской
+	ASSERT_TRUE(outcome.read);
+	// Проверяем принятое клиентом идентификатор пира слушателем
+	ASSERT_NE(outcome.peer, 0);
+	// Проверяем собранное эхо bulk-подпиской
+	ASSERT_EQ(outcome.body, "client-bulk-body");
+	// Уничтожаем событие клиента явным разрушением
+	client->destroy();
+	// Проверяем, что после уничтожения события клиент не жив
+	ASSERT_FALSE(client->isAlive());
+}
