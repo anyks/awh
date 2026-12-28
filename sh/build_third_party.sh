@@ -198,8 +198,9 @@ esac
 export CXXFLAGS="$CXXFLAGS -fPIC"
 export CFLAGS="$CFLAGS -I$PREFIX/include -fPIC"
 
-export LDFLAGS="$LDFLAGS -L$PREFIX/lib"
+# Инициализируем каталог хранения собранных библиотек
 export LD_LIBRARY_PATH="$PREFIX/lib"
+export LDFLAGS="$LDFLAGS -L$PREFIX/lib"
 
 # Инициализируем каталоги установки
 export PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig"
@@ -319,10 +320,11 @@ fi
 BUILDER="$MAKE"
 
 ##
+ # Устанавливаем CMake для сборки по умолчанию
+ #
  # Описание сборки по умолчанию: у оболочки MSYS2 оно своё, но есть не у всякого CMake
  # под Windows — проверяется наличием в списке генераторов, иначе берётся Unix Makefiles
  ##
-# Устанавливаем CMake для сборки по умолчанию
 CMAKE_BIN="${CMAKE_BIN:-cmake}"
 # Если родной CMake из набора средств Windows присутствует, берём его
 if [ $OS = "Windows" ] && [ -x "$WINBIN/cmake.exe" ]; then
@@ -581,6 +583,8 @@ else
 	# Выполняем синхронизацию сабмодулей
 	git submodule sync
 
+	# Число попыток инициализации: канал рвёт пакеты повторно, одной попытки мало
+	attempt=1
 	##
 	 # Инициализируем подпроекты
 	 #
@@ -589,15 +593,19 @@ else
 	 # от причины. Прежде код возврата не проверялся вовсе. Теперь отказ одной
 	 # попытки повторяется единожды, второй отказ - честный выход из скрипта
 	 ##
-	if ! git submodule update --init --recursive; then
-		# Повторяем инициализацию подпроектов единоразово
-		if ! git submodule update --init --recursive; then
+	while ! git submodule update --init --recursive --jobs 1; do
+		# Исчерпаны попытки инициализации
+		if [ $attempt -ge 5 ]; then
 			# Сообщаем, что инициализация подпроектов не удалась
 			echo "Submodule update failed"
 			# Выходим из скрипта с ошибкой
 			exit 1
 		fi
-	fi
+		# Увеличиваем счётчик попыток инициализации
+		attempt=$((attempt + 1))
+		# Сообщаем о повторной попытке инициализации
+		echo "Submodule update retry $attempt"
+	done
 
 	# Если файл зависимостей не найден
 	if [ ! -f "$ROOT/../Requirements.txt" ]; then
