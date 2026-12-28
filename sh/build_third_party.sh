@@ -273,9 +273,16 @@ fi
  ##
 BUILDER="$MAKE"
 
-# Описание сборки по умолчанию: у оболочки MSYS2 оно своё
+##
+ # Описание сборки по умолчанию: у оболочки MSYS2 оно своё, но есть не у всякого CMake
+ # под Windows — проверяется наличием в списке генераторов, иначе берётся Unix Makefiles
+ ##
 if [ $OS = "Windows" ]; then
-	GENERATOR="MSYS Makefiles"
+	if cmake --help 2>/dev/null | grep -q "MSYS Makefiles"; then
+		GENERATOR="MSYS Makefiles"
+	else
+		GENERATOR="Unix Makefiles"
+	fi
 else
 	GENERATOR="Unix Makefiles"
 fi

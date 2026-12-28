@@ -138,10 +138,18 @@ if [ -n "$1" ]; then
 			rm -rf "$src/build/cmake/build/CMakeCache.txt"
 
 			##
-			 # Выполняем конфигурацию проекта
-			 # Консольная утилита a-nts ставится в bin префикса: она нужна generate.sh и тестам меток времени
+			 # Генератор MSYS есть не у всякого CMake под Windows: пробуем его по списку
+			 # генераторов, иначе берётся Unix Makefiles
 			 ##
+			GENERATOR="MSYS Makefiles"
+			# Если операционная система принадлежит к MS Windows
 			if [[ $OS = "Windows" ]]; then
+				# Корректируем генератор сборки проекта
+				cmake --help 2>/dev/null | grep -q "MSYS Makefiles" || GENERATOR="Unix Makefiles"
+				##
+				 # Выполняем конфигурацию проекта
+				 # Консольная утилита a-nts ставится в bin префикса: она нужна generate.sh и тестам меток времени
+				 ##
 				cmake \
 				 -DCMAKE_BUILD_APP="ON" \
 				 -DCMAKE_BUILD_TESTS="OFF" \
@@ -152,9 +160,14 @@ if [ -n "$1" ]; then
 				 -DCMAKE_BUILD_TYPE="Release" \
 				 -DCMAKE_SYSTEM_NAME=Windows \
 				 -DCMAKE_INSTALL_PREFIX="$PREFIX" \
-				 -G "MSYS Makefiles" \
+				 -G "$GENERATOR" \
 				 .. || exit 1
+			# Если это другая Unix-подобная операционная система
 			else
+				##
+				 # Выполняем конфигурацию проекта
+				 # Консольная утилита a-nts ставится в bin префикса: она нужна generate.sh и тестам меток времени
+				 ##
 				cmake \
 				 -DCMAKE_BUILD_APP="ON" \
 				 -DCMAKE_BUILD_TESTS="OFF" \

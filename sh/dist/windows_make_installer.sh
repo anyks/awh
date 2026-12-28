@@ -36,9 +36,12 @@ readonly BUILD_DIR="$ROOT/../build"
  #
  # Ninja собирает то же дерево заметно быстрее, но ставится он отдельным пакетом, и у
  # того, кто его не ставил, сборка обязана идти по-прежнему. Оттого проверка наличием,
- # а не требование
-##
+ # а не требование. Генератор MSYS Makefiles тоже проверяется наличием в списке
+ # CMake: есть не у всякого CMake под Windows, без него берётся Unix Makefiles
+ ##
 GENERATOR="MSYS Makefiles"
+# Корректируем генератор сборки проекта
+cmake --help 2>/dev/null | grep -q "MSYS Makefiles" || GENERATOR="Unix Makefiles"
 
 if command -v ninja > /dev/null 2>&1; then
 	GENERATOR="Ninja"
