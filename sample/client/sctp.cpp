@@ -223,7 +223,7 @@ class Executor {
 			// Возвращаем статус SCTP-сокета
 			cout << " SCTP Status: " << endl;
 			cout << "  - ID: " << status.id << endl;
-			cout << "  - State: " << (u_short) status.state << endl;
+			cout << "  - State: " << static_cast <uint16_t> (status.state) << endl;
 			cout << "  - Outbound Streams: " << status.ostreams << endl;
 			cout << "  - Inbound Streams: " << status.istreams << endl;
 			cout << "  - Fragmentation Point: " << status.fragpoint << endl;

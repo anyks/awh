@@ -241,7 +241,7 @@ int32_t main(int32_t argc, char * argv[]){
 				// Записываем в лог информацию о сообщении SCTP-сокета
 				cout << " SCTP Message Info1: " << endl;
 				cout << "  - Stream Number: " << minfo.num << endl;
-				cout << "  - Payload Protocol ID: " << (u_short) minfo.ppid << endl;
+				cout << "  - Payload Protocol ID: " << static_cast <uint16_t> (minfo.ppid) << endl;
 				cout << "  - Context: " << minfo.ctx << endl;
 				cout << "  - Time to Live: " << minfo.ttl << endl;
 				cout << "  - Flags: " << minfo.flags.size() << endl;
@@ -250,7 +250,7 @@ int32_t main(int32_t argc, char * argv[]){
 				// Возвращаем статус SCTP-сокета
 				cout << " SCTP Status: " << endl;
 				cout << "  - ID: " << status.id << endl;
-				cout << "  - State: " << (u_short) status.state << endl;
+				cout << "  - State: " << static_cast <uint16_t> (status.state) << endl;
 				cout << "  - Outbound Streams: " << status.ostreams << endl;
 				cout << "  - Inbound Streams: " << status.istreams << endl;
 				cout << "  - Fragmentation Point: " << status.fragpoint << endl;

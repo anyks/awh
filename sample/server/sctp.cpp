@@ -127,7 +127,7 @@ class Executor {
 				// Записываем в лог информацию о сообщении SCTP-сокета
 				cout << " SCTP Message Info1: " << endl;
 				cout << "  - Stream Number: " << minfo.num << endl;
-				cout << "  - Payload Protocol ID: " << (u_short) minfo.ppid << endl;
+				cout << "  - Payload Protocol ID: " << static_cast <uint16_t> (minfo.ppid) << endl;
 				cout << "  - Context: " << minfo.ctx << endl;
 				cout << "  - Time to Live: " << minfo.ttl << endl;
 				cout << "  - Flags: " << minfo.flags.size() << endl;
@@ -136,7 +136,7 @@ class Executor {
 				// Возвращаем статус SCTP-сокета
 				cout << " SCTP Status: " << endl;
 				cout << "  - ID: " << status.id << endl;
-				cout << "  - State: " << (u_short) status.state << endl;
+				cout << "  - State: " << static_cast <uint16_t> (status.state) << endl;
 				cout << "  - Outbound Streams: " << status.ostreams << endl;
 				cout << "  - Inbound Streams: " << status.istreams << endl;
 				cout << "  - Fragmentation Point: " << status.fragpoint << endl;
@@ -145,7 +145,7 @@ class Executor {
 				cout << "  - Pending Data: " << status.penddata << endl;
 				// Записываем в лог сообщение об успешном завершении рукопожатия TLS и выводим выбранный ALPN протокол
 				cout << " !!!!!!!!!!!!!!!! HANDSHAKE COMPLETE !!!!!!!!!!!!!!!!!\n\n" << tls::coder::io::info(tid) << endl;
-				cout << " !!!!!!!!!!!!!!!! SELECTED ALPN PROTOCOL !!!!!!!!!!!!!!!!!\n\n" << (u_short) tls::coder::alpn::get(tid) << endl;
+				cout << " !!!!!!!!!!!!!!!! SELECTED ALPN PROTOCOL !!!!!!!!!!!!!!!!!\n\n" << static_cast <uint16_t> (tls::coder::alpn::get(tid)) << endl;
 				cout << " !!!!!!!!!!!!!!!! HOSTNAME !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n\n" << tls::coder::sni::get(tid) << endl << endl;
 				cout << " !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n\n";
 				cout << "Версия A-NTS: " << tls::coder::version() << endl << endl;
@@ -243,7 +243,7 @@ class Executor {
 			// Возвращаем статус SCTP-сокета
 			cout << " SCTP Status: " << endl;
 			cout << "  - ID: " << status.id << endl;
-			cout << "  - State: " << (u_short) status.state << endl;
+			cout << "  - State: " << static_cast <uint16_t> (status.state) << endl;
 			cout << "  - Outbound Streams: " << status.ostreams << endl;
 			cout << "  - Inbound Streams: " << status.istreams << endl;
 			cout << "  - Fragmentation Point: " << status.fragpoint << endl;

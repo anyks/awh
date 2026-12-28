@@ -2464,7 +2464,14 @@ if (${CMAKE_BUILD_SAMPLES})
     # Устанавливаем имя приложения работы с пингами (ICMP)
     SET(PING_APP_IO_NAME io-ping)
     # Указываем что нужно собрать приложение работы с пингами (ICMP)
-    option(CMAKE_BUILD_PING_IO_APP_SAMPLE "Build Ping IO app sample" ON)
+    # Под Windows пример опирается на POSIX-заголовки arpa/inet.h и netinet/ip.h,
+    # которых у Windows-окружения нет: собирать его там нельзя, поэтому по
+    # умолчанию он включён везде, кроме Windows
+    if (WIN32)
+        option(CMAKE_BUILD_PING_IO_APP_SAMPLE "Build Ping IO app sample" OFF)
+    else()
+        option(CMAKE_BUILD_PING_IO_APP_SAMPLE "Build Ping IO app sample" ON)
+    endif (WIN32)
 
     # Устанавливаем имя приложения работы с таймером
     SET(TIMER_APP_IO_NAME io-timer)
