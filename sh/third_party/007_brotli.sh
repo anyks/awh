@@ -137,7 +137,7 @@ if [ -n "$1" ]; then
 			# Если операционная система принадлежит к MS Windows
 			if [[ $OS = "Windows" ]]; then
 				# Выполняем конфигурацию проекта
-				cmake \
+				"$CMAKE_BIN" \
 				 -DCMAKE_BUILD_TYPE="Release" \
 				 -DBROTLI_EMSCRIPTEN="ON" \
 				 -DBROTLI_DISABLE_TESTS="ON" \
@@ -150,7 +150,7 @@ if [ -n "$1" ]; then
 			# Если это другая Unix-подобная операционная система
 			else
 				# Выполняем конфигурацию проекта
-				cmake \
+				"$CMAKE_BIN" \
 				 -DCMAKE_BUILD_TYPE="Release" \
 				 -DBROTLI_EMSCRIPTEN="ON" \
 				 -DBROTLI_DISABLE_TESTS="ON" \

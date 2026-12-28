@@ -137,7 +137,7 @@ if [ -n "$1" ]; then
 				 # win32/zlib1.rc. С объявленной Windows ветка MINGW берёт своё
 				 # правило с ресурсом (проверено на стенде Windows 28.12.2026)
 				 ##
-				cmake \
+				"$CMAKE_BIN" \
 				 -DCMAKE_BUILD_TYPE="Release" \
 				 -DCMAKE_SYSTEM_NAME="Windows" \
 				 -DCMAKE_INSTALL_PREFIX="$PREFIX" \

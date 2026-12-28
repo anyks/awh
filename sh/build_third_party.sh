@@ -96,12 +96,13 @@ if [ $OS = "Windows" ]; then
 	fi
 	##
 	 # Каталог набора средств ставим на путь первым: без него cc1plus не находит
-	 # свои DLL и завершается молча, а сборка выглядит как отказ компилятора
+	 # свои DLL и завершается молча, а сборка выглядит как отказ компилятора.
+	 # Ставится безусловно: одного присутствия в PATH мало - нужен именно
+	 # первый, иначе на пути по-прежнему окажется MSYS-набор, и родной CMake
+	 # запишет в response-файлы MSYS-пути /home/..., которых MinGW-компилятор
+	 # внутри response-файла не поймёт (fatal error: sys/machine.hpp).
 	 ##
-	case ":$PATH:" in
-		*":$WINBIN:"*) ;;
-		*) export PATH="$WINBIN:$PATH" ;;
-	esac
+	export PATH="$WINBIN:$PATH"
 fi
 
 ##
@@ -322,13 +323,27 @@ BUILDER="$MAKE"
  # под Windows — проверяется наличием в списке генераторов, иначе берётся Unix Makefiles
  ##
 if [ $OS = "Windows" ]; then
-	if cmake --help 2>/dev/null | grep -q "MSYS Makefiles"; then
+	# Если генаратор соответствует MSYS Makefile
+	if "$CMAKE_BIN" --help 2>/dev/null | grep -q "MSYS Makefiles"; then
+		# Если CMake умеет описание MSYS, берём его
 		GENERATOR="MSYS Makefiles"
+	# Если генаратор не соответствует MSYS Makefile, значит это Unix
 	else
+		# Иначе остаётся описание Unix Makefiles
 		GENERATOR="Unix Makefiles"
 	fi
+# Если операционная система принадлежит к Unix-подобной
 else
+	# Иначе остаётся описание Unix Makefiles
 	GENERATOR="Unix Makefiles"
+fi
+
+# Устанавливаем CMake для сборки по умолчанию
+CMAKE_BIN="cmake"
+# Если родной CMake из набора средств Windows присутствует, берём его
+if [ $OS = "Windows" ] && [ -x "$WINBIN/cmake.exe" ]; then
+	# Родной CMake набора средств должен отвечать за конфигурацию
+	CMAKE_BIN="$WINBIN/cmake.exe"
 fi
 
 # Если Ninja установлен в системе
@@ -359,9 +374,11 @@ fi
 if [ $OS = "Windows" ] && [ "$BUILDER" = "ninja" -o "$BUILDER" = "ninja-build" ]; then
 	# Оставляем сборку на make с прежним описанием
 	BUILDER="$MAKE"
-	if cmake --help 2>/dev/null | grep -q "MSYS Makefiles"; then
+	# Если генаратор соответствует MSYS Makefile
+	if "$CMAKE_BIN" --help 2>/dev/null | grep -q "MSYS Makefiles"; then
 		# Если CMake умеет описание MSYS, берём его
 		GENERATOR="MSYS Makefiles"
+	# Если генаратор не соответствует MSYS Makefile, значит это Unix
 	else
 		# Иначе остаётся описание Unix Makefiles
 		GENERATOR="Unix Makefiles"

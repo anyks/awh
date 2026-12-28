@@ -145,12 +145,12 @@ if [ -n "$1" ]; then
 			# Если операционная система принадлежит к MS Windows
 			if [[ $OS = "Windows" ]]; then
 				# Корректируем генератор сборки проекта
-				cmake --help 2>/dev/null | grep -q "MSYS Makefiles" || GENERATOR="Unix Makefiles"
+				"$CMAKE_BIN" --help 2>/dev/null | grep -q "MSYS Makefiles" || GENERATOR="Unix Makefiles"
 				##
 				 # Выполняем конфигурацию проекта
 				 # Консольная утилита a-nts ставится в bin префикса: она нужна generate.sh и тестам меток времени
 				 ##
-				cmake \
+				"$CMAKE_BIN" \
 				 -DCMAKE_BUILD_APP="ON" \
 				 -DCMAKE_BUILD_TESTS="OFF" \
 				 -DCMAKE_BUILD_SANITIZE="OFF" \
@@ -168,7 +168,7 @@ if [ -n "$1" ]; then
 				 # Выполняем конфигурацию проекта
 				 # Консольная утилита a-nts ставится в bin префикса: она нужна generate.sh и тестам меток времени
 				 ##
-				cmake \
+				"$CMAKE_BIN" \
 				 -DCMAKE_BUILD_APP="ON" \
 				 -DCMAKE_BUILD_TESTS="OFF" \
 				 -DCMAKE_BUILD_SANITIZE="OFF" \

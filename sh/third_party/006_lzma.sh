@@ -143,7 +143,7 @@ if [ -n "$1" ]; then
 			# Если операционная система принадлежит к MS Windows
 			if [[ $OS = "Windows" ]]; then
 				# Выполняем конфигурацию проекта
-				cmake \
+				"$CMAKE_BIN" \
 				 -DLZMA_BUILD_TESTS="OFF" \
 				 -DBUILD_SHARED_LIBS="OFF" \
 				 -DCMAKE_BUILD_TYPE=Release \
@@ -153,7 +153,7 @@ if [ -n "$1" ]; then
 			# Если это другая Unix-подобная операционная система
 			else
 				# Выполняем конфигурацию проекта
-				cmake \
+				"$CMAKE_BIN" \
 				 -DLZMA_BUILD_TESTS="OFF" \
 				 -DBUILD_SHARED_LIBS="OFF" \
 				 -DCMAKE_BUILD_TYPE=Release \

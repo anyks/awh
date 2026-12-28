@@ -137,7 +137,7 @@ if [ -n "$1" ]; then
 			# Если операционная система принадлежит к MS Windows
 			if [[ $OS = "Windows" ]]; then
 				# Выполняем конфигурацию проекта
-				cmake \
+				"$CMAKE_BIN" \
 				 -DZSTD_BUILD_TESTS="OFF" \
 				 -DZSTD_BUILD_STATIC="ON" \
 				 -DZSTD_BUILD_SHARED="OFF" \
@@ -148,7 +148,7 @@ if [ -n "$1" ]; then
 			# Если это другая Unix-подобная операционная система
 			else
 				# Выполняем конфигурацию проекта
-				cmake \
+				"$CMAKE_BIN" \
 				 -DZSTD_BUILD_TESTS="OFF" \
 				 -DZSTD_BUILD_STATIC="ON" \
 				 -DZSTD_BUILD_SHARED="OFF" \
