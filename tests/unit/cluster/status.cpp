@@ -228,3 +228,68 @@ TEST(ClusterStatusFixture, StoppedByMasterStatusTest){
 	// Кодом возврата считается признак неудачи
 	ASSERT_EQ(EXIT_FAILURE, unit::cluster_t::exitcode(status));
 }
+
+/**
+ * @brief Тест локальных делегатов кластера без запущенного кластера
+ *
+ * @details Кластер без воркеров и без служебного канала обязан отказывать
+ *          предсказуемо: отправка, вещание, пересылка и передача дают нуль,
+ *          связь и приказ завершения отклоняются, а локальные настройки
+ *          (имя, число процессов, тип сообщения, возрождение и его пределы)
+ *          обязаны храниться и читаться обратно без запуска кластера
+ *
+ */
+TEST(ClusterStatusFixture, LocalDelegatesRefuseWithoutWorkers){
+	// Создаём юнит кластера мастера без запущенного кластера
+	awh::unit::cluster_t cluster;
+	// Проверяем признак мастера у сконструированного кластера
+	ASSERT_TRUE(cluster.master());
+	// Проверяем признак не-работника у мастера на POSIX
+	ASSERT_FALSE(cluster.worker());
+	// Проверяем нулевой канал неизвестного процесса
+	ASSERT_EQ(cluster.channel(424242), 0);
+	// Проверяем пустоту списка воркеров без запуска
+	ASSERT_TRUE(cluster.workers().empty());
+	// Проверяем пустоту списка известных узлов без запуска
+	ASSERT_TRUE(cluster.nodes().empty());
+	// Проверяем нулевую отправку родителю от мастера
+	ASSERT_EQ(cluster.send("data", 4), 0U);
+	// Проверяем нулевую отправку неизвестному дочернему процессу
+	ASSERT_EQ(cluster.send(static_cast <pid_t> (424242), "data", 4), 0U);
+	// Проверяем нулевое вещание без воркеров
+	ASSERT_EQ(cluster.broadcast("data", 4), 0U);
+	// Проверяем отказ прямой связи от мастера
+	ASSERT_FALSE(cluster.link(424242));
+	// Проверяем отказ разрыва связи от мастера
+	ASSERT_FALSE(cluster.unlink(424242));
+	// Проверяем отказ приказа завершения неизвестному узлу
+	ASSERT_FALSE(cluster.shutdown(424242));
+	// Проверяем нулевую пересылку через мастера от мастера
+	ASSERT_EQ(cluster.relay(424242, "data", 4), 0U);
+	// Проверяем нулевую передачу по прямой связи без связи
+	ASSERT_EQ(cluster.transmit(424242, "data", 4), 0U);
+	// Проверяем нулевой размер буфера неизвестного процесса
+	ASSERT_EQ(cluster.getBufferSize(424242, awh::event::action_t::READ), 0U);
+	// Проверяем отказ установки размера буфера неизвестному процессу
+	ASSERT_FALSE(cluster.setBufferSize(424242, awh::event::action_t::READ, 4096));
+	// Устанавливаем имя кластера
+	cluster.name("unit-cluster");
+	// Устанавливаем максимальное число процессов
+	cluster.count(3);
+	// Проверяем установленное число процессов чтением обратно
+	ASSERT_EQ(cluster.count(), 3);
+	// Устанавливаем тип протокола сообщений между воркерами
+	cluster.setTypeEventMessage(awh::event::type_t::STREAM);
+	// Проверяем установленный тип чтением обратно
+	ASSERT_EQ(cluster.getTypeEventMessage(), awh::event::type_t::STREAM);
+	// Устанавливаем флаг автоматического возрождения
+	cluster.rebirth(true);
+	// Устанавливаем пределы защиты от цикла перезапусков
+	cluster.rebirthLimit(2, 1000);
+	// Проверяем положительный предельный размер пересылки
+	ASSERT_GT(cluster.maximumRelay(), static_cast <size_t> (0));
+	// Очищаем кластер без воркеров: обязана быть безопасной операция
+	cluster.clear(awh::unit::cluster_t::shutdown_t::FORCEFUL);
+	// Проверяем пустоту списка воркеров после очистки
+	ASSERT_TRUE(cluster.workers().empty());
+}

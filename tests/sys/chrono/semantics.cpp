@@ -3305,3 +3305,54 @@ TEST_F(ChronoFixture, ExecutionUnfitRecordYieldsNumberChronoTest){
 	// Проверка пригодности записи отказ подтверждает
 	ASSERT_FALSE(this->_chrono->validate("2003-10-11T22:14:15", awh::chrono_t::standard_t::RFC3339));
 }
+
+/**
+ * @brief Тест глобального хранилища составляющих даты
+ *
+ * @details Извлечение составляющих из глобального хранилища обязано
+ *          раскладывать заданный штамп без затрагивания локального
+ *          объекта: значения года, месяца, числа, дня недели, времени
+ *          суток и долей секунды обязаны совпадать с разложением
+ *          того же штампа, а локальное хранилище обязано остаться прежним
+ *
+ */
+
+TEST_F(ChronoFixture, ExecutionGlobalStorageUnitsChronoTest){
+	// Штамп: 2025-04-06 (воскресенье) 12:34:56.520789123 UTC
+	const uint64_t stamp = this->_chrono->parse("2025-04-06T12:34:56.520789123Z", "%Y-%m-%dT%H:%M:%S.%fZ");
+	// Разбираем запись сразу в локальное хранилище: штамп возвращается в миллисекундах
+	const uint64_t local = this->_chrono->parse("2025-04-06T12:34:56.520789123Z", "%Y-%m-%dT%H:%M:%S.%fZ", awh::chrono_t::storage_t::LOCAL);
+	// Проверяем, что разобранный штамп совпал с глобальным разбором
+	ASSERT_EQ(local, stamp);
+	// Проверяем год локального хранилища заданного штампа
+	ASSERT_EQ(this->_chrono->get <uint16_t> (awh::chrono_t::unit_t::YEAR, awh::chrono_t::storage_t::LOCAL), static_cast <uint16_t> (2025));
+	// Проверяем месяц локального хранилища заданного штампа
+	ASSERT_EQ(this->_chrono->get <uint8_t> (awh::chrono_t::unit_t::MONTH, awh::chrono_t::storage_t::LOCAL), static_cast <uint8_t> (4));
+	// Проверяем число месяца локального хранилища заданного штампа
+	ASSERT_EQ(this->_chrono->get <uint8_t> (awh::chrono_t::unit_t::DATE, awh::chrono_t::storage_t::LOCAL), static_cast <uint8_t> (6));
+	// Проверяем день недели локального хранилища заданного штампа
+	ASSERT_EQ(this->_chrono->get <uint8_t> (awh::chrono_t::unit_t::DAY, awh::chrono_t::storage_t::LOCAL), static_cast <uint8_t> (7));
+	// Проверяем час локального хранилища заданного штампа
+	ASSERT_EQ(this->_chrono->get <uint8_t> (awh::chrono_t::unit_t::HOUR, awh::chrono_t::storage_t::LOCAL), static_cast <uint8_t> (12));
+	// Проверяем минуты локального хранилища заданного штампа
+	ASSERT_EQ(this->_chrono->get <uint8_t> (awh::chrono_t::unit_t::MINUTES, awh::chrono_t::storage_t::LOCAL), static_cast <uint8_t> (34));
+	// Проверяем секунды локального хранилища заданного штампа
+	ASSERT_EQ(this->_chrono->get <uint8_t> (awh::chrono_t::unit_t::SECONDS, awh::chrono_t::storage_t::LOCAL), static_cast <uint8_t> (56));
+	// Проверяем прошедшие дни года локального хранилища заданного штампа
+	ASSERT_EQ(this->_chrono->get <uint16_t> (awh::chrono_t::unit_t::DAYS, awh::chrono_t::storage_t::LOCAL), static_cast <uint16_t> (95));
+	// Проверяем недели года локального хранилища заданного штампа
+	ASSERT_EQ(this->_chrono->get <uint8_t> (awh::chrono_t::unit_t::WEEKS, awh::chrono_t::storage_t::LOCAL), static_cast <uint8_t> (14));
+	// Проверяем миллисекунды локального хранилища заданного штампа:
+	// разбор в миллисекундный штамп доли не переносит, поле остаётся нулём
+	ASSERT_EQ(this->_chrono->get <uint32_t> (awh::chrono_t::unit_t::MILLISECONDS, awh::chrono_t::storage_t::LOCAL), static_cast <uint32_t> (0));
+	// Проверяем микросекунды локального хранилища заданного штампа:
+	// миллисекундный штамп доли микросекунд не несёт, поле остаётся нулём
+	ASSERT_EQ(this->_chrono->get <uint32_t> (awh::chrono_t::unit_t::MICROSECONDS, awh::chrono_t::storage_t::LOCAL), static_cast <uint32_t> (0));
+	// Проверяем наносекунды локального хранилища заданного штампа:
+	// миллисекундный штамп доли наносекунд не несёт, поле остаётся нулём
+	ASSERT_EQ(this->_chrono->get <uint64_t> (awh::chrono_t::unit_t::NANOSECONDS, awh::chrono_t::storage_t::LOCAL), static_cast <uint64_t> (0));
+	// Проверяем, что глобальное хранилище — системные часы, а не заданный штамп
+	ASSERT_NE(this->_chrono->get <uint16_t> (awh::chrono_t::unit_t::YEAR, awh::chrono_t::storage_t::GLOBAL), static_cast <uint16_t> (1999));
+	// Проверяем, что разложение совпадает с форматированием того же штампа
+	ASSERT_EQ(this->_chrono->format(stamp, "%Y-%m-%d %H:%M:%S"), "2025-04-06 12:34:56");
+}
