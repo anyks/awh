@@ -727,3 +727,44 @@ TEST(ArgsLexer, WithoutTheQuestionAnyNameDrawsAValue) {
 	// Значением стало поданное слово
 	ASSERT_EQ(shots.at(0).value, "value") << "значение без спроса взято иное";
 }
+
+TEST(ArgsLexer, LimitsAndNegativeOperand) {
+	// Создаём разборщик параметров запуска
+	lexer_t lexer;
+	// Контейнер снимков разобранных лексем
+	vector <shot_t> shots;
+	// Контейнер кодов отказов разбора
+	vector <args::error_t> errors;
+	// Извлекаем настройки разбора
+	lexer_t::settings_t settings = lexer.settings();
+	// Устанавливаем пределы имени, значения и числа лексем разбора
+	settings.maxKey = 4;
+	// Устанавливаем предельную длину значения параметра
+	settings.maxValue = 3;
+	// Устанавливаем предельное число лексем разбора
+	settings.maxTokens = 2;
+	// Устанавливаем настройки разбора
+	lexer.settings(settings);
+	// Разбираем набор с длинными именем и значением при продолжении после отказа
+	ASSERT_TRUE(collect(lexer, {"--longname=abcdef", "--ok=xy", "-42"}, shots, errors));
+	// Проверяем число отказов разбора
+	ASSERT_EQ(errors.size(), 1);
+	// Проверяем код отказа длинного имени
+	ASSERT_EQ(errors.at(0), args::error_t::LONG_KEY);
+	// Проверяем число разобранных лексем после отказов
+	ASSERT_EQ(shots.size(), 2);
+	// Проверяем то, что отрицательное число взято позиционным доводом
+	ASSERT_EQ(shots.at(1).type, token_t::OPERAND);
+	// Проверяем содержимое позиционного довода
+	ASSERT_EQ(shots.at(1).value, "-42");
+	// Разбираем короткий параметр с длинным значением при продолжении после отказа
+	ASSERT_TRUE(collect(lexer, {"--ok=abcdef", "-7"}, shots, errors));
+	// Проверяем число отказов разбора длинного значения
+	ASSERT_EQ(errors.size(), 1);
+	// Проверяем код отказа длинного значения
+	ASSERT_EQ(errors.at(0), args::error_t::LONG_VALUE);
+	// Проверяем число разобранных лексем после отказа значения
+	ASSERT_EQ(shots.size(), 1);
+	// Проверяем взятие отрицательного числа позиционным доводом после отказа значения
+	ASSERT_EQ(shots.at(0).value, "-7");
+}
