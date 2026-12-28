@@ -1347,3 +1347,137 @@ TEST_F(Socks5FailureTest, BindCommandAnswered){
 	// Проверяем нулевой порт ответа прокси на BIND
 	ASSERT_EQ(outcome.port, 0);
 }
+
+TEST_F(Socks5FailureTest, ClientFqdnProxyTargetResolvedViaHosts){
+	// Путь временного файла hosts клиента с суффиксом процесса
+	const std::string hostsPath = (std::string("/tmp/awh-socks5-client-hosts-") + std::to_string(::getpid()));
+	// Содержимое hosts клиента: только петля с именем прокси
+	const std::string hostsContent = "127.0.0.1 proxyhost.test\n";
+	// Записываем файл hosts клиента
+	ASSERT_TRUE(awh::fs::write(hostsPath, hostsContent));
+	// Создаём DNS-резолвер клиента FQDN-прогона: обязан переживать фасад
+	awh::unit::dns_t dns(awh::event::family_t::IPV4);
+	// Направляем клиентский резолвер на локальный файл hosts
+	dns.setHostsAddress(hostsPath);
+	// Создаём фасад клиента SOCKS5 с резолвером
+	awh::client::socks5_t client(&dns);
+	// Создаём событие клиента потокового транспорта
+	const awh::event::id_t eid = client.init(awh::event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Проверяем создание события клиента
+	ASSERT_NE(eid, 0);
+	// Устанавливаем конечную точку туннеля на петлю строкой: имя прокси резолверу не нужно
+	ASSERT_TRUE(client.endpoint("127.0.0.1", pickPort()));
+	// Устанавливаем имя прокси доменным именем вместо адреса петли
+	ASSERT_TRUE(client.setTarget("proxyhost.test"));
+	// Проверяем адрес цели доменным именем чтением обратно
+	ASSERT_EQ(client.getTarget(), "proxyhost.test");
+	// Подписываем готовность клиента: резолв обязан завершить запуск
+	std::atomic <bool> ready{false};
+	/**
+	 * Устанавливаем функцию обратного вызова готовности клиента
+	 */
+	client.on <void (const event::family_t, const std::string &, const std::string &)> ("ready", [&ready](const event::family_t, const std::string &, const std::string &) noexcept -> void {
+		// Запоминаем готовность клиента после разрешения имени прокси
+		ready.store(true);
+	}, _1, _2, _3);
+	// Обещание завершения работы фонового потока цикла событий
+	std::promise <void> finished;
+	// Ожидание завершения работы фонового потока цикла событий
+	std::future <void> waiter = finished.get_future();
+	// Запускаем клиента-лаунчера в фоновом потоке (start блокирует до остановки цикла)
+	std::thread worker([&client, &finished]() noexcept {
+		// Запускаем цикл событий клиента (блокирует поток до вызова stop)
+		client.start();
+		// Сигнализируем завершение работы фонового потока
+		finished.set_value();
+	});
+	// Ожидаем готовность клиента до срока
+	{
+		// Конечный момент ожидания готовности клиента
+		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+		/**
+		 * Ожидаем готовность клиента в пределах срока
+		 */
+		while(!ready.load() && (std::chrono::steady_clock::now() < deadline))
+			// Пауза между проверками готовности клиента
+			std::this_thread::sleep_for(std::chrono::milliseconds(10));
+	}
+	// Проверяем готовность клиента после разрешения имени прокси
+	ASSERT_TRUE(ready.load());
+	// Останавливаем работу цикла событий клиента после проверки
+	client.stop();
+	// Дожидаемся завершения фонового потока цикла штатно
+	if(waiter.wait_for(std::chrono::seconds(5)) == std::future_status::timeout)
+		// Отпускаем фоновый поток, не дожидаясь его завершения
+		worker.detach();
+	else
+		// Дожидаемся завершения фонового потока штатно
+		worker.join();
+	// Удаляем временный файл hosts клиента
+	(void) awh::fs::unlink(hostsPath);
+	// Уничтожаем событие клиента явным разрушением
+	client.destroy();
+	// Проверяем, что после уничтожения события клиент не жив
+	ASSERT_FALSE(client.isAlive());
+}
+
+TEST_F(Socks5FailureTest, ClientObjectFormDelegatesRefuseWithoutEvent){
+	// Создаём DNS-резолвер клиента (обязан переживать фасад клиента)
+	awh::unit::dns_t dns(awh::event::family_t::IPV4);
+	// Создаём фасад клиента SOCKS5 без транспортного шифрования
+	awh::client::socks5_t client(&dns);
+	// Проверяем отказ установки конечной точки объектом nullptr без события
+	ASSERT_FALSE(client.endpoint(static_cast <const awh::net::attr_t *> (nullptr)));
+	// Формируем конечную точку IPv4 объектом параметров подключения
+	std::unique_ptr <awh::net::attr_net_t> target4 = std::make_unique <awh::net::attr_net_t> ();
+	// Устанавливаем тип конечной точки IPv4
+	target4->type = awh::net::type_t::IPV4;
+	// Устанавливаем порт конечной точки IPv4
+	target4->port = 1080;
+	// Создаём адрес конечной точки IPv4
+	target4->ip = std::make_unique <awh::net::addr_net_ipv4_t> ();
+	// Устанавливаем адрес петли конечной точке IPv4
+	awh_cast <awh::net::addr_net_ipv4_t *> (target4->ip.get())->address = htonl(0x7F000001);
+	// Проверяем установку конечной точки объектом IPv4 без события
+	ASSERT_TRUE(client.endpoint(target4.get()));
+	// Формируем конечную точку IPv6 объектом параметров подключения
+	std::unique_ptr <awh::net::attr_net_t> target6 = std::make_unique <awh::net::attr_net_t> ();
+	// Устанавливаем тип конечной точки IPv6
+	target6->type = awh::net::type_t::IPV6;
+	// Устанавливаем порт конечной точки IPv6
+	target6->port = 1080;
+	// Создаём адрес конечной точки IPv6
+	target6->ip = std::make_unique <awh::net::addr_net_ipv6_t> ();
+	// Устанавливаем адрес петли конечной точке IPv6
+	awh_cast <awh::net::addr_net_ipv6_t *> (target6->ip.get())->address.back() = 1;
+	// Проверяем установку конечной точки объектом IPv6 без события
+	ASSERT_TRUE(client.endpoint(target6.get()));
+	// Формируем конечную точку IPv4 без адреса объектом параметров подключения
+	std::unique_ptr <awh::net::attr_net_t> targetEmpty = std::make_unique <awh::net::attr_net_t> ();
+	// Устанавливаем тип конечной точки IPv4 без адреса
+	targetEmpty->type = awh::net::type_t::IPV4;
+	// Устанавливаем порт конечной точки IPv4 без адреса
+	targetEmpty->port = 1081;
+	// Проверяем отказ конечной точки IPv4 без адреса по устройству реализации
+	ASSERT_FALSE(client.endpoint(targetEmpty.get()));
+	// Формируем исходящий адрес UDP объектом параметров подключения IPv4
+	std::unique_ptr <awh::net::attr_net_t> source4 = std::make_unique <awh::net::attr_net_t> ();
+	// Устанавливаем тип исходящего адреса UDP IPv4
+	source4->type = awh::net::type_t::IPV4;
+	// Создаём адрес петли исходящего адреса UDP
+	source4->ip = std::make_unique <awh::net::addr_net_ipv4_t> ();
+	// Устанавливаем адрес петли исходящему адресу UDP объектом
+	awh_cast <awh::net::addr_net_ipv4_t *> (source4->ip.get())->address = htonl(0x7F000001);
+	// Проверяем установку источника UDP объектом параметров без события
+	ASSERT_TRUE(client.udp(source4.get()));
+	// Проверяем отказ установки источника UDP объектом nullptr без события
+	ASSERT_FALSE(client.udp(static_cast <const awh::net::attr_net_t *> (nullptr)));
+	// Проверяем отказ подписки объектом nullptr без события
+	ASSERT_FALSE(client.membership(awh::event::mode_t::ENABLED, static_cast <const awh::net::addr_t *> (nullptr), static_cast <const awh::net::addr_t *> (nullptr), 5000));
+	// Проверяем отказ подписки строкой без события
+	ASSERT_FALSE(client.membership(awh::event::mode_t::ENABLED, "239.0.0.1", "127.0.0.1", 5000));
+	// Проверяем отказ пропускной способности без события
+	ASSERT_FALSE(client.bandwidth(awh::event::limiting_t::EGRESS, "1mbps"));
+	// Устанавливаем протокол транспорта исходящих соединений без события: обязан быть безопасным приём
+	client.targetTransport(awh::event::type_t::STREAM, awh::event::protocol_t::TCP);
+}

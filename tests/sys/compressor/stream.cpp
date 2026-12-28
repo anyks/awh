@@ -755,3 +755,34 @@ INSTANTIATE_TEST_SUITE_P(TestParameters, CompressorStreamParameterizedFixture,
 		CompressorStreamParameter({"LIZARD", awh::compressor::method_t::LIZARD})
 	)
 );
+
+TEST_F(CompressorFixture, StreamCharVectorFailureInvalidatesTest){
+	// Формируем тестовые данные компрессии
+	const std::string data = makeStreamPayload();
+	// Буфер выхода очередной порции в виде вектора символов
+	std::vector <char> part;
+	// Результат компрессии данных
+	std::vector <char> compressed;
+	// Создаём потоковую сессию компрессии
+	awh::compressor::stream_t encoder = this->_compressor->stream(awh::compressor::method_t::GZIP, awh::compressor::event_t::ENCODE);
+	// Проверяем что поток компрессии валиден
+	ASSERT_TRUE(encoder.valid());
+	// Подаём первую порцию данных в контейнер вектора символов
+	encoder.push(data.data(), 32, part);
+	// Дописываем полученный выход в результат компрессии
+	compressed.insert(compressed.end(), part.begin(), part.end());
+	// Проверяем что поток компрессии подачу пережил
+	ASSERT_TRUE(encoder.valid());
+	// Создаём потоковую сессию декомпрессии
+	awh::compressor::stream_t decoder = this->_compressor->stream(awh::compressor::method_t::GZIP, awh::compressor::event_t::DECODE);
+	// Проверяем что поток декомпрессии валиден
+	ASSERT_TRUE(decoder.valid());
+	// Подаём мусор вместо сжатых данных в контейнер вектора символов: кодер обязан отказать
+	decoder.push("not-a-gzip-stream-at-all-bytes", 30, part);
+	// Проверяем что поток декомпрессии после отказа кодера стал невалиден
+	ASSERT_FALSE(decoder.valid());
+	// Проверяем что результат отказа очищен контейнером вызывающей стороны
+	ASSERT_TRUE(part.empty());
+	// Проверяем что поток компрессии остался валиден
+	ASSERT_TRUE(encoder.valid());
+}

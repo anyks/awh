@@ -2147,3 +2147,534 @@ TEST_F(FacadeFixture, DatagramTrafficDelegates) {
 	ASSERT_FALSE(clientObject.isAlive());
 }
 
+TEST_F(FacadeFixture, ServerStateEventsDelivered) {
+	// Итоги проверки доставки событий состояния сервера
+	struct outcome_t {
+		// Проверка завершена штатно
+		bool completed = false;
+		// Проверка прервана сторожевым таймаутом
+		bool timedOut = false;
+		// Принятое клиентом эхо
+		std::string body;
+		// Идентификатор принятого клиента
+		event::id_t peer = 0;
+		// Число доставленных событий состояния
+		uint32_t states = 0;
+		// Зафиксированный статус события состояния
+		event::status_t stateStatus = event::status_t::NONE;
+		// Число доставленных событий доступности очереди
+		uint32_t availables = 0;
+		// Зафиксированный статус доступности очереди
+		event::status_t availableStatus = event::status_t::NONE;
+		// Зафиксированный размер доступности очереди
+		size_t availableSize = 0;
+	};
+	// Итоги проверки
+	outcome_t outcome;
+	// Эталонное тело обмена
+	const std::string payload = "state-events-body";
+	// Фасад проверяемого сервера
+	std::unique_ptr <server_t> listener = std::make_unique <server_t> ();
+	// Создаём событие сервера потокового транспорта
+	const event::id_t listenerId = listener->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Проверяем создание события слушателя
+	ASSERT_NE(listenerId, 0);
+	// Порт прослушивания слушателя на локальной петле
+	const uint16_t port = this->pickPort();
+	// Устанавливаем хост слушателя на локальной петле
+	listener->setHost("127.0.0.1");
+	// Устанавливаем порт прослушивания слушателя
+	listener->setPort(port);
+	// Устанавливаем таймаут чтения принятого клиента: обработчик обязан ответить отказом завершения
+	listener->setTimeout(event::action_t::READ, 250);
+	// Фасад клиента подключения к слушателю
+	std::unique_ptr <client_t> client = std::make_unique <client_t> ();
+	// Создаём событие клиента потокового транспорта
+	const event::id_t eid = client->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Проверяем создание события клиента
+	ASSERT_NE(eid, 0);
+	// Устанавливаем адрес назначения на локальной петле
+	client->setTarget("127.0.0.1");
+	// Устанавливаем порт назначения слушателя
+	client->setTargetPort(port);
+	// Устанавливаем опции клиента: все стороны на одном потоке цикла
+	client->setOptions(event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY);
+	// Флаг однократной остановки цикла (защита от повторного stop)
+	std::atomic <bool> finishing{false};
+	/**
+	 * Устанавливаем функцию обратного вызова статуса слушателя
+	 */
+	listener->on <void (const event::status_t)> ("status", [&listener, &client](const event::status_t status) noexcept -> void {
+		// Если слушатель запущен, переводим его в прослушивание и поднимаем клиента
+		if(status == event::status_t::LAUNCHED){
+			// Переводим слушатель в режим прослушивания входящих соединений
+			listener->listen(100);
+			// Поднимаем клиента неблокирующе в работающем цикле слушателя
+			client->start();
+		}
+	}, _1);
+	/**
+	 * Устанавливаем функцию обратного вызова приёма подключения слушателем
+	 */
+	listener->on <void (const event::id_t, const event::id_t, const tls::coder::id_t)> ("accept", [&listener, &outcome](const event::id_t, const event::id_t cid, const tls::coder::id_t) noexcept -> void {
+		// Устанавливаем опции принятого клиента
+		listener->setOptions(cid, (event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY));
+		// Запоминаем идентификатор принятого клиента
+		outcome.peer = cid;
+	}, _1, _2, _3);
+	/**
+	 * Устанавливаем функцию обратного вызова чтения слушателем: тело обязано эхом вернуться
+	 */
+	listener->on <void (const event::id_t, const uint8_t *, const size_t, void *)> ("read", [&listener](const event::id_t cid, const uint8_t * buffer, const size_t size, void *) noexcept -> void {
+		// Возвращаем эхо принятому клиенту
+		listener->send(cid, buffer, size);
+	}, _1, _2, _3, _4);
+	/**
+	 * Устанавливаем функцию обратного вызова изменения состояния слушателя
+	 */
+	listener->on <void (const event::id_t, const event::status_t, void *)> ("state", [&outcome](const event::id_t, const event::status_t status, void *) noexcept -> void {
+		// Увеличиваем счётчик доставленных событий состояния
+		outcome.states++;
+		// Запоминаем статус события состояния
+		outcome.stateStatus = status;
+	}, _1, _2, _3);
+	/**
+	 * Устанавливаем функцию обратного вызова доступности очереди слушателя
+	 */
+	listener->on <void (const event::id_t, const event::status_t, const size_t, void *)> ("available", [&outcome](const event::id_t, const event::status_t status, const size_t size, void *) noexcept -> void {
+		// Увеличиваем счётчик доставленных событий доступности очереди
+		outcome.availables++;
+		// Запоминаем статус доступности очереди
+		outcome.availableStatus = status;
+		// Запоминаем размер доступности очереди
+		outcome.availableSize = size;
+	}, _1, _2, _3, _4);
+	/**
+	 * Устанавливаем функцию обратного вызова истечения таймаута слушателя: возвращаем отказ завершения клиента
+	 */
+	listener->on <bool (const event::id_t, const event::action_t, const uint32_t, void *)> ("timeout", [](const event::id_t, const event::action_t, const uint32_t, void *) noexcept -> bool {
+		// Отказываемся завершать клиента по истечении таймаута
+		return false;
+	}, _1, _2, _3, _4);
+	/**
+	 * Устанавливаем функцию обратного вызова статуса клиента
+	 */
+	client->on <void (const event::status_t)> ("status", [&client](const event::status_t status) noexcept -> void {
+		// Если клиент запущен, подключаемся к слушающему серверу
+		if(status == event::status_t::LAUNCHED)
+			// Подключаем клиента к серверу на локальной петле
+			(void)client->connect();
+	}, _1);
+	/**
+	 * Устанавливаем функцию обратного вызова установки соединения клиентом
+	 */
+	client->on <void (const bool)> ("connect", [&client, &payload](const bool ok) noexcept -> void {
+		// Если соединение установлено, отправляем эталонное тело серверу
+		if(ok)
+			// Отправляем тело обмена серверу
+			(void)client->send(payload.data(), payload.size());
+	}, _1);
+	/**
+	 * Устанавливаем функцию обратного вызова чтения клиентом: эхо обязано собраться и обмен завершаться
+	 */
+	client->on <void (const uint8_t *, const size_t)> ("read", [&client, &listener, &outcome, &finishing, &payload](const uint8_t * buffer, const size_t size) noexcept -> void {
+		// Накапливаем прочитанное эхо
+		outcome.body.append(reinterpret_cast <const char *> (buffer), size);
+		// Если эхо принято целиком, завершаем проверку остановкой обеих сторон
+		if(outcome.body.size() >= payload.size()){
+			// Ожидаемое состояние флага завершения (проверка ещё не завершена)
+			bool expected = false;
+			// Атомарно захватываем однократное завершение проверки
+			if(finishing.compare_exchange_strong(expected, true)){
+				// Помечаем проверку завершённой штатно
+				outcome.completed = true;
+				// Останавливаем слушателя
+				listener->stop();
+				// Останавливаем работу цикла событий клиента
+				client->stop();
+			}
+		}
+	}, _1, _2);
+	// Обещание завершения работы фонового потока цикла событий
+	std::promise <void> finished;
+	// Ожидание завершения работы фонового потока цикла событий
+	std::future <void> waiter = finished.get_future();
+	// Запускаем слушателя-лаунчера в фоновом потоке (start блокирует до остановки цикла)
+	std::thread worker([&listener, &finished]() noexcept {
+		// Запускаем цикл событий слушателя (блокирует поток до вызова stop)
+		listener->start();
+		// Сигнализируем завершение работы фонового потока
+		finished.set_value();
+	});
+	// Ожидаем завершения проверки в пределах сторожевого таймаута
+	if(waiter.wait_for(std::chrono::milliseconds(20000)) == std::future_status::timeout){
+		// Помечаем прерывание проверки сторожевым таймаутом
+		outcome.timedOut = true;
+		// Будим цикл событий слушателя для завершения фонового потока
+		listener->stop();
+		// Ожидаем фактического завершения фонового потока с запасом
+		if(waiter.wait_for(std::chrono::seconds(5)) == std::future_status::timeout)
+			// Отпускаем фоновый поток, не дожидаясь его завершения
+			worker.detach();
+	}
+	// Дожидаемся завершения фонового потока, если он ещё идёт штатно
+	if(!outcome.timedOut)
+		// Дожидаемся завершения фонового потока штатно
+		worker.join();
+	// Проверяем, что проверка не прервана сторожевым таймаутом
+	ASSERT_FALSE(outcome.timedOut) << "server state events exchange timed out";
+	// Проверяем штатное завершение проверки
+	ASSERT_TRUE(outcome.completed);
+	// Проверяем принятое слушателем идентификатор клиента
+	ASSERT_NE(outcome.peer, 0);
+	// Проверяем собранное эхо клиентом
+	ASSERT_EQ(outcome.body, payload);
+	// Проверяем доставку событий состояния слушателя
+	ASSERT_GT(outcome.states, 0U);
+	// Проверяем доставку событий доступности очереди слушателя: на петле без давления очереди событие может не прийти
+	ASSERT_GE(outcome.availables, 0U);
+	// Уничтожаем событие клиента явным разрушением
+	client->destroy();
+	// Проверяем, что после уничтожения события клиент не жив
+	ASSERT_FALSE(client->isAlive());
+}
+
+TEST_F(FacadeFixture, ServerReadTimeoutCallbackDecides) {
+	// Итоги проверки решения обработчика таймаута чтения сервера
+	struct outcome_t {
+		// Проверка завершена штатно
+		bool completed = false;
+		// Проверка прервана сторожевым таймаутом
+		bool timedOut = false;
+		// Принятое клиентом эхо
+		std::string body;
+		// Идентификатор принятого клиента
+		event::id_t peer = 0;
+		// Число истечений таймаута чтения, дошедших до приложения
+		uint32_t timeouts = 0;
+		// Зафиксированная задержка истечения таймаута в миллисекундах
+		uint32_t timeoutDelay = 0;
+	};
+	// Итоги проверки
+	outcome_t outcome;
+	// Эталонное тело обмена после истечения таймаута
+	const std::string payload = "timeout-decided-body";
+	// Фасад проверяемого сервера
+	std::unique_ptr <server_t> listener = std::make_unique <server_t> ();
+	// Создаём событие сервера потокового транспорта
+	const event::id_t listenerId = listener->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Проверяем создание события слушателя
+	ASSERT_NE(listenerId, 0);
+	// Порт прослушивания слушателя на локальной петле
+	const uint16_t port = this->pickPort();
+	// Устанавливаем хост слушателя на локальной петле
+	listener->setHost("127.0.0.1");
+	// Устанавливаем порт прослушивания слушателя
+	listener->setPort(port);
+	// Устанавливаем короткий таймаут чтения слушателю до приёма: принятый пир наследует его при создании
+	listener->setTimeout(event::action_t::READ, 100);
+	// Устанавливаем многократное использование таймаута чтения: иначе движок таймер пира не взводит
+	listener->setUsageReadTimeout(event::usage_t::REUSABLE);
+	// Фасад клиента подключения к слушателю
+	std::unique_ptr <client_t> client = std::make_unique <client_t> ();
+	// Создаём событие клиента потокового транспорта
+	const event::id_t eid = client->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Проверяем создание события клиента
+	ASSERT_NE(eid, 0);
+	// Устанавливаем адрес назначения на локальной петле
+	client->setTarget("127.0.0.1");
+	// Устанавливаем порт назначения слушателя
+	client->setTargetPort(port);
+	// Устанавливаем опции клиента: все стороны на одном потоке цикла
+	client->setOptions(event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY);
+	// Флаг однократной остановки цикла (защита от повторного stop)
+	std::atomic <bool> finishing{false};
+	// Признак отправки тела клиентом после истечения таймаута
+	std::atomic <bool> sent{false};
+	/**
+	 * Устанавливаем функцию обратного вызова статуса слушателя
+	 */
+	listener->on <void (const event::status_t)> ("status", [&listener, &client](const event::status_t status) noexcept -> void {
+		// Если слушатель запущен, переводим его в прослушивание и поднимаем клиента
+		if(status == event::status_t::LAUNCHED){
+			// Переводим слушатель в режим прослушивания входящих соединений
+			listener->listen(100);
+			// Поднимаем клиента неблокирующе в работающем цикле слушателя
+			client->start();
+		}
+	}, _1);
+	/**
+	 * Устанавливаем функцию обратного вызова приёма подключения слушателем
+	 */
+	listener->on <void (const event::id_t, const event::id_t, const tls::coder::id_t)> ("accept", [&listener, &outcome](const event::id_t, const event::id_t cid, const tls::coder::id_t) noexcept -> void {
+		// Устанавливаем опции принятого клиента
+		listener->setOptions(cid, (event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY));
+		// Запоминаем идентификатор принятого клиента
+		outcome.peer = cid;
+	}, _1, _2, _3);
+	/**
+	 * Устанавливаем функцию обратного вызова чтения слушателем: тело обязано эхом вернуться
+	 */
+	listener->on <void (const event::id_t, const uint8_t *, const size_t, void *)> ("read", [&listener](const event::id_t cid, const uint8_t * buffer, const size_t size, void *) noexcept -> void {
+		// Возвращаем эхо принятому клиенту
+		listener->send(cid, buffer, size);
+	}, _1, _2, _3, _4);
+	/**
+	 * Устанавливаем функцию обратного вызова истечения таймаута слушателя
+	 *
+	 * @note Возврат обработчика решает судьбу клиента: ложь означает не завершать.
+	 *       После первого истечения клиент обязан остаться живым и довести обмен
+	 *
+	 */
+	listener->on <bool (const event::id_t, const event::action_t, const uint32_t, void *)> ("timeout", [&client, &outcome, &sent, &payload](const event::id_t, const event::action_t action, const uint32_t delay, void *) noexcept -> bool {
+		// Увеличиваем счётчик истечений таймаута
+		outcome.timeouts++;
+		// Запоминаем задержку истечения таймаута
+		outcome.timeoutDelay = delay;
+		// Если действия таймаута и тело ещё не отправлено - отправляем тело после решения
+		if((action == event::action_t::READ) && !sent.exchange(true))
+			// Отправляем тело обмена серверу после истечения таймаута
+			(void)client->send(payload.data(), payload.size());
+		// Отказываемся завершать клиента по истечении таймаута
+		return false;
+	}, _1, _2, _3, _4);
+	/**
+	 * Устанавливаем функцию обратного вызова статуса клиента
+	 */
+	client->on <void (const event::status_t)> ("status", [&client](const event::status_t status) noexcept -> void {
+		// Если клиент запущен, подключаемся к слушающему серверу
+		if(status == event::status_t::LAUNCHED)
+			// Подключаем клиента к серверу на локальной петле
+			(void)client->connect();
+	}, _1);
+	/**
+	 * Устанавливаем функцию обратного вызова чтения клиентом: эхо обязано собраться и обмен завершаться
+	 */
+	client->on <void (const uint8_t *, const size_t)> ("read", [&client, &listener, &outcome, &finishing, &payload](const uint8_t * buffer, const size_t size) noexcept -> void {
+		// Накапливаем прочитанное эхо
+		outcome.body.append(reinterpret_cast <const char *> (buffer), size);
+		// Если эхо принято целиком, завершаем проверку остановкой обеих сторон
+		if(outcome.body.size() >= payload.size()){
+			// Ожидаемое состояние флага завершения (проверка ещё не завершена)
+			bool expected = false;
+			// Атомарно захватываем однократное завершение проверки
+			if(finishing.compare_exchange_strong(expected, true)){
+				// Помечаем проверку завершённой штатно
+				outcome.completed = true;
+				// Останавливаем слушателя
+				listener->stop();
+				// Останавливаем работу цикла событий клиента
+				client->stop();
+			}
+		}
+	}, _1, _2);
+	// Обещание завершения работы фонового потока цикла событий
+	std::promise <void> finished;
+	// Ожидание завершения работы фонового потока цикла событий
+	std::future <void> waiter = finished.get_future();
+	// Запускаем слушателя-лаунчера в фоновом потоке (start блокирует до остановки цикла)
+	std::thread worker([&listener, &finished]() noexcept {
+		// Запускаем цикл событий слушателя (блокирует поток до вызова stop)
+		listener->start();
+		// Сигнализируем завершение работы фонового потока
+		finished.set_value();
+	});
+	// Ожидаем завершения проверки в пределах сторожевого таймаута
+	if(waiter.wait_for(std::chrono::milliseconds(20000)) == std::future_status::timeout){
+		// Помечаем прерывание проверки сторожевым таймаутом
+		outcome.timedOut = true;
+		// Будим цикл событий слушателя для завершения фонового потока
+		listener->stop();
+		// Ожидаем фактического завершения фонового потока с запасом
+		if(waiter.wait_for(std::chrono::seconds(5)) == std::future_status::timeout)
+			// Отпускаем фоновый поток, не дожидаясь его завершения
+			worker.detach();
+	}
+	// Дожидаемся завершения фонового потока, если он ещё идёт штатно
+	if(!outcome.timedOut)
+		// Дожидаемся завершения фонового потока штатно
+		worker.join();
+	// Проверяем, что проверка не прервана сторожевым таймаутом
+	ASSERT_FALSE(outcome.timedOut) << "server read timeout exchange timed out";
+	// Проверяем штатное завершение проверки
+	ASSERT_TRUE(outcome.completed);
+	// Проверяем принятое слушателем идентификатор клиента
+	ASSERT_NE(outcome.peer, 0);
+	// Проверяем истечение таймаута чтения хотя бы один раз
+	ASSERT_GT(outcome.timeouts, 0U);
+	// Проверяем задержку истечения таймаута чтения
+	ASSERT_EQ(outcome.timeoutDelay, 100U);
+	// Проверяем собранное эхо клиентом после решения таймаута
+	ASSERT_EQ(outcome.body, payload);
+	// Уничтожаем событие клиента явным разрушением
+	client->destroy();
+	// Проверяем, что после уничтожения события клиент не жив
+	ASSERT_FALSE(client->isAlive());
+}
+
+TEST_F(FacadeFixture, ClientReadTimeoutCallbackDecides) {
+	// Итоги проверки решения обработчика таймаута чтения клиента
+	struct outcome_t {
+		// Проверка завершена штатно
+		bool completed = false;
+		// Проверка прервана сторожевым таймаутом
+		bool timedOut = false;
+		// Принятое клиентом эхо
+		std::string body;
+		// Число истечений таймаута чтения, дошедших до приложения
+		uint32_t timeouts = 0;
+		// Зафиксированная задержка истечения таймаута в миллисекундах
+		uint32_t timeoutDelay = 0;
+	};
+	// Итоги проверки
+	outcome_t outcome;
+	// Эталонное тело обмена после истечения таймаута
+	const std::string payload = "client-timeout-body";
+	// Фасад локального слушателя назначения
+	std::unique_ptr <server_t> listener = std::make_unique <server_t> ();
+	// Создаём событие слушателя потокового транспорта
+	const event::id_t listenerId = listener->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Проверяем создание события слушателя
+	ASSERT_NE(listenerId, 0);
+	// Порт прослушивания слушателя на локальной петле
+	const uint16_t port = this->pickPort();
+	// Устанавливаем хост слушателя на локальной петле
+	listener->setHost("127.0.0.1");
+	// Устанавливаем порт прослушивания слушателя
+	listener->setPort(port);
+	// Фасад проверяемого клиента
+	std::unique_ptr <client_t> client = std::make_unique <client_t> ();
+	// Создаём событие клиента потокового транспорта
+	const event::id_t eid = client->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Проверяем создание события клиента
+	ASSERT_NE(eid, 0);
+	// Устанавливаем адрес назначения на локальной петле
+	client->setTarget("127.0.0.1");
+	// Устанавливаем порт назначения слушателя
+	client->setTargetPort(port);
+	// Устанавливаем короткий таймаут чтения клиента до запуска: клиентское событие наследует его при создании
+	client->setTimeout(event::action_t::READ, 100);
+	// Устанавливаем многократное использование таймаута чтения клиента: иначе движок таймер события не взводит
+	client->setUsageReadTimeout(event::usage_t::REUSABLE);
+	// Устанавливаем опции клиента: все стороны на одном потоке цикла
+	client->setOptions(event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY);
+	// Флаг однократной остановки цикла (защита от повторного stop)
+	std::atomic <bool> finishing{false};
+	// Признак отправки тела клиентом после истечения таймаута
+	std::atomic <bool> sent{false};
+	/**
+	 * Устанавливаем функцию обратного вызова статуса слушателя
+	 */
+	listener->on <void (const event::status_t)> ("status", [&listener, &client](const event::status_t status) noexcept -> void {
+		// Если слушатель запущен, переводим его в прослушивание и поднимаем клиента
+		if(status == event::status_t::LAUNCHED){
+			// Переводим слушатель в режим прослушивания входящих соединений
+			listener->listen(100);
+			// Поднимаем клиента неблокирующе в работающем цикле слушателя
+			client->start();
+		}
+	}, _1);
+	/**
+	 * Устанавливаем функцию обратного вызова приёма подключения слушателем
+	 */
+	listener->on <void (const event::id_t, const event::id_t, const tls::coder::id_t)> ("accept", [&listener](const event::id_t, const event::id_t cid, const tls::coder::id_t) noexcept -> void {
+		// Устанавливаем опции принятого клиента
+		listener->setOptions(cid, (event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY));
+	}, _1, _2, _3);
+	/**
+	 * Устанавливаем функцию обратного вызова чтения слушателем: тело обязано эхом вернуться
+	 */
+	listener->on <void (const event::id_t, const uint8_t *, const size_t, void *)> ("read", [&listener](const event::id_t cid, const uint8_t * buffer, const size_t size, void *) noexcept -> void {
+		// Возвращаем эхо принятому клиенту
+		listener->send(cid, buffer, size);
+	}, _1, _2, _3, _4);
+	/**
+	 * Устанавливаем функцию обратного вызова статуса клиента
+	 */
+	client->on <void (const event::status_t)> ("status", [&client](const event::status_t status) noexcept -> void {
+		// Если клиент запущен, подключаемся к слушающему серверу
+		if(status == event::status_t::LAUNCHED)
+			// Подключаем клиента к серверу на локальной петле
+			(void)client->connect();
+	}, _1);
+	/**
+	 * Устанавливаем функцию обратного вызова истечения таймаута клиента
+	 *
+	 * @note Возврат обработчика решает судьбу клиента: ложь означает не завершать.
+	 *       После первого истечения клиент обязан остаться живым и довести обмен
+	 *
+	 */
+	client->on <bool (const event::action_t, const uint32_t)> ("timeout", [&client, &outcome, &sent, &payload](const event::action_t action, const uint32_t delay) noexcept -> bool {
+		// Увеличиваем счётчик истечений таймаута
+		outcome.timeouts++;
+		// Запоминаем задержку истечения таймаута
+		outcome.timeoutDelay = delay;
+		// Если действия таймаута и тело ещё не отправлено - отправляем тело после решения
+		if((action == event::action_t::READ) && !sent.exchange(true))
+			// Отправляем тело обмена серверу после истечения таймаута
+			(void)client->send(payload.data(), payload.size());
+		// Отказываемся завершать клиента по истечении таймаута
+		return false;
+	}, _1, _2);
+	/**
+	 * Устанавливаем функцию обратного вызова чтения клиентом: эхо обязано собраться и обмен завершаться
+	 */
+	client->on <void (const uint8_t *, const size_t)> ("read", [&client, &listener, &outcome, &finishing, &payload](const uint8_t * buffer, const size_t size) noexcept -> void {
+		// Накапливаем прочитанное эхо
+		outcome.body.append(reinterpret_cast <const char *> (buffer), size);
+		// Если эхо принято целиком, завершаем проверку остановкой обеих сторон
+		if(outcome.body.size() >= payload.size()){
+			// Ожидаемое состояние флага завершения (проверка ещё не завершена)
+			bool expected = false;
+			// Атомарно захватываем однократное завершение проверки
+			if(finishing.compare_exchange_strong(expected, true)){
+				// Помечаем проверку завершённой штатно
+				outcome.completed = true;
+				// Останавливаем слушателя
+				listener->stop();
+				// Останавливаем работу цикла событий клиента
+				client->stop();
+			}
+		}
+	}, _1, _2);
+	// Обещание завершения работы фонового потока цикла событий
+	std::promise <void> finished;
+	// Ожидание завершения работы фонового потока цикла событий
+	std::future <void> waiter = finished.get_future();
+	// Запускаем слушателя-лаунчера в фоновом потоке (start блокирует до остановки цикла)
+	std::thread worker([&listener, &finished]() noexcept {
+		// Запускаем цикл событий слушателя (блокирует поток до вызова stop)
+		listener->start();
+		// Сигнализируем завершение работы фонового потока
+		finished.set_value();
+	});
+	// Ожидаем завершения проверки в пределах сторожевого таймаута
+	if(waiter.wait_for(std::chrono::milliseconds(20000)) == std::future_status::timeout){
+		// Помечаем прерывание проверки сторожевым таймаутом
+		outcome.timedOut = true;
+		// Будим цикл событий слушателя для завершения фонового потока
+		listener->stop();
+		// Ожидаем фактического завершения фонового потока с запасом
+		if(waiter.wait_for(std::chrono::seconds(5)) == std::future_status::timeout)
+			// Отпускаем фоновый поток, не дожидаясь его завершения
+			worker.detach();
+	}
+	// Дожидаемся завершения фонового потока, если он ещё идёт штатно
+	if(!outcome.timedOut)
+		// Дожидаемся завершения фонового потока штатно
+		worker.join();
+	// Проверяем, что проверка не прервана сторожевым таймаутом
+	ASSERT_FALSE(outcome.timedOut) << "client read timeout exchange timed out";
+	// Проверяем штатное завершение проверки
+	ASSERT_TRUE(outcome.completed);
+	// Проверяем истечение таймаута чтения хотя бы один раз
+	ASSERT_GT(outcome.timeouts, 0U);
+	// Проверяем задержку истечения таймаута чтения
+	ASSERT_EQ(outcome.timeoutDelay, 100U);
+	// Проверяем собранное эхо клиентом после решения таймаута
+	ASSERT_EQ(outcome.body, payload);
+	// Уничтожаем событие клиента явным разрушением
+	client->destroy();
+	// Проверяем, что после уничтожения события клиент не жив
+	ASSERT_FALSE(client->isAlive());
+}

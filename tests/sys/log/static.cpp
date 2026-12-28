@@ -389,3 +389,60 @@ TEST_F(LogFixture, FileRotationCreatesArchiveLogTest){
 	// Восстанавливаем большой предел размера файла лога после проверки
 	awh::log::maxSize(1048576.0f);
 }
+
+TEST_F(LogFixture, FileRetentionKeepsNewestArchivesLogTest){
+	// Путь временного файла лога проверки с суффиксом процесса
+	const std::string path = (std::string("/tmp/awh-sys-log-retain-") + std::to_string(::getpid()) + ".log");
+	// Удаляем остатки лога прежними прогонами
+	(void) awh::fs::unlink(path);
+	// Пишем лог синхронно, чтобы ротации случались внутри вызовов записи
+	awh::log::async(false);
+	// Разрешаем только файловый вывод логов
+	awh::log::mode({awh::log::mode_t::FILE});
+	// Устанавливаем путь временного файла лога
+	awh::log::filename(path);
+	// Устанавливаем малый предел размера файла лога: каждая запись обязана ротировать журнал
+	awh::log::maxSize(64.0f);
+	// Устанавливаем предел хранимых архивов: удержание обязано оставлять только новейшие
+	awh::log::maxFiles(1);
+	// Устанавливаем уровень логирования без ограничений
+	awh::log::level(awh::log::level_t::ALL);
+	// Первая запись: файл обязан уйти в архив ротации
+	awh::log::print("retention-probe-record-number-one-with-enough-text-to-rotate", awh::log::flag_t::WARNING);
+	// Вторая запись: журнал обязан снова уйти в архив, а предыдущий - под удержание пределом
+	awh::log::print("retention-probe-record-number-two-with-enough-text-to-rotate", awh::log::flag_t::WARNING);
+	// Третья запись: удержание обязано снова оставить только новейший архив
+	awh::log::print("retention-probe-record-number-three-with-enough-text-to-rotate", awh::log::flag_t::WARNING);
+	// Собираем имена оставшихся архивов и удаляем их заодно
+	std::vector <std::string> archives;
+	{
+		// Базовое имя временного файла лога без каталога
+		const std::string base = path.substr(path.rfind('/') + 1);
+		// Базовое имя без расширения файла лога
+		const std::string stem = base.substr(0, base.size() - 4);
+		/**
+		 * Перебираем записи каталога в поисках оставшихся архивов
+		 */
+		for(const auto & entry : std::filesystem::directory_iterator("/tmp/")){
+			// Имя записи каталога
+			const std::string name = entry.path().filename().string();
+			// Если имя совпадает с основанием архива и кончается сжатием - архив остался
+			if((name.rfind(stem, 0) == 0) && (name.size() > 3) && (name.compare(name.size() - 3, 3, ".gz") == 0)){
+				// Запоминаем оставшийся архив
+				archives.push_back(name);
+				// Удаляем оставшийся архив лога проверки
+				std::filesystem::remove(entry.path());
+			}
+		}
+	}
+	// Проверяем удержание ровно одного новейшего архива пределом maxFiles
+	ASSERT_EQ(archives.size(), static_cast <size_t> (1));
+	// Проверяем пересоздание файла лога после ротаций
+	ASSERT_EQ(awh::fs::type(path), awh::fs::type_t::FILE);
+	// Удаляем временный файл лога проверки
+	(void) awh::fs::unlink(path);
+	// Восстанавливаем безлимитные архивы и большой предел размера файла лога после проверки
+	awh::log::maxFiles(0);
+	// Восстанавливаем большой предел размера файла лога после проверки
+	awh::log::maxSize(1048576.0f);
+}

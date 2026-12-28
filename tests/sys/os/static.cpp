@@ -198,8 +198,19 @@ TEST_F(OSFixture, ArchitectureOSTest){
 			if(count > 0){
 				// Выделяем список под системное количество
 				systemGroups.resize(static_cast <size_t> (count));
-				// Второй вызов: заполняем список по системе
-				::getgrouplist(::getpwuid(::geteuid())->pw_name, ::getpwuid(::geteuid())->pw_gid, reinterpret_cast <int *> (systemGroups.data()), &count);
+				/**
+				 * Если операционная система macOS (прототип getgrouplist принимает int32_t)
+				 */
+				#if defined(__APPLE__) || defined(__MACH__)
+					// Второй вызов: заполняем список по системе
+					::getgrouplist(::getpwuid(::geteuid())->pw_name, ::getpwuid(::geteuid())->pw_gid, reinterpret_cast <int32_t *> (systemGroups.data()), &count);
+				/**
+				 * Если операционная система не macOS (прототип getgrouplist принимает gid_t)
+				 */
+				#else
+					// Второй вызов: заполняем список по системе
+					::getgrouplist(::getpwuid(::geteuid())->pw_name, ::getpwuid(::geteuid())->pw_gid, systemGroups.data(), &count);
+				#endif
 			}
 		}
 		// Список групп библиотеки обязан совпасть с системным списком
