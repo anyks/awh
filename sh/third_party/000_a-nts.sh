@@ -138,14 +138,12 @@ if [ -n "$1" ]; then
 			rm -rf "$src/build/cmake/build/CMakeCache.txt"
 
 			##
-			 # Генератор MSYS есть не у всякого CMake под Windows: пробуем его по списку
-			 # генераторов, иначе берётся Unix Makefiles
+			 # Генератор уже выбран главным скриптом: там же проверяются и CMake,
+			 # и средство сборки. Переопределять его здесь нельзя: на macOS/Linux
+			 # главный скрипт ставит Ninja, а жёсткий MSYS Makefiles там не существует.
 			 ##
-			GENERATOR="MSYS Makefiles"
 			# Если операционная система принадлежит к MS Windows
 			if [[ $OS = "Windows" ]]; then
-				# Корректируем генератор сборки проекта
-				"$CMAKE_BIN" --help 2>/dev/null | grep -q "MSYS Makefiles" || GENERATOR="Unix Makefiles"
 				##
 				 # Выполняем конфигурацию проекта
 				 # Консольная утилита a-nts ставится в bin префикса: она нужна generate.sh и тестам меток времени

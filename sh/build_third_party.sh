@@ -322,6 +322,14 @@ BUILDER="$MAKE"
  # Описание сборки по умолчанию: у оболочки MSYS2 оно своё, но есть не у всякого CMake
  # под Windows — проверяется наличием в списке генераторов, иначе берётся Unix Makefiles
  ##
+# Устанавливаем CMake для сборки по умолчанию
+CMAKE_BIN="${CMAKE_BIN:-cmake}"
+# Если родной CMake из набора средств Windows присутствует, берём его
+if [ $OS = "Windows" ] && [ -x "$WINBIN/cmake.exe" ]; then
+	# Родной CMake набора средств должен отвечать за конфигурацию
+	CMAKE_BIN="$WINBIN/cmake.exe"
+fi
+
 if [ $OS = "Windows" ]; then
 	# Если генаратор соответствует MSYS Makefile
 	if "$CMAKE_BIN" --help 2>/dev/null | grep -q "MSYS Makefiles"; then
@@ -336,14 +344,6 @@ if [ $OS = "Windows" ]; then
 else
 	# Иначе остаётся описание Unix Makefiles
 	GENERATOR="Unix Makefiles"
-fi
-
-# Устанавливаем CMake для сборки по умолчанию
-CMAKE_BIN="cmake"
-# Если родной CMake из набора средств Windows присутствует, берём его
-if [ $OS = "Windows" ] && [ -x "$WINBIN/cmake.exe" ]; then
-	# Родной CMake набора средств должен отвечать за конфигурацию
-	CMAKE_BIN="$WINBIN/cmake.exe"
 fi
 
 # Если Ninja установлен в системе
@@ -367,21 +367,45 @@ fi
  # Существование файла ещё не означает работоспособности: родной ninja
  # запускается лишь когда его DLL лежат на пути поиска; при усечённом пути
  # он завершается кодом 0xc0000142 (STATUS_DLL_INIT_FAILED), и CMake честно
- # падает на первой же пробе внутри configure. Поэтому под Windows Ninja
- # не выбирается вовсе: сборка идёт через make с описанием MSYS Makefiles
- # либо Unix Makefiles, как умеет установленный CMake.
+ # падает на первой же пробе внутри configure. Поэтому Ninja принимается,
+ # лишь когда сам отвечает версией и CMake найден в том же наборе средств,
+ # что и сам ninja: либо оба из MSYS (`/usr/bin`), либо оба из одного
+ # MinGW-каталога. Иначе сборка идёт через make с описанием, которое умеет
+ # установленный CMake.
  ##
 if [ $OS = "Windows" ] && [ "$BUILDER" = "ninja" -o "$BUILDER" = "ninja-build" ]; then
-	# Оставляем сборку на make с прежним описанием
-	BUILDER="$MAKE"
-	# Если генаратор соответствует MSYS Makefile
-	if "$CMAKE_BIN" --help 2>/dev/null | grep -q "MSYS Makefiles"; then
-		# Если CMake умеет описание MSYS, берём его
-		GENERATOR="MSYS Makefiles"
-	# Если генаратор не соответствует MSYS Makefile, значит это Unix
-	else
-		# Иначе остаётся описание Unix Makefiles
-		GENERATOR="Unix Makefiles"
+	# Каталог с исполняемым файлом выбранного ninja
+	NINJA_PATH=$(command -v "$BUILDER")
+	case "$NINJA_PATH" in
+		*/clangarm64/bin/*)
+			# На ARM64 набор средств лежит в каталоге clangarm64
+			WINBIN="/clangarm64/bin"
+			;;
+		*/mingw64/bin/*)
+			# На x86-64 набор средств лежит в каталоге mingw64
+			WINBIN="/mingw64/bin"
+			;;
+		/usr/bin/*)
+			# Набор средств MSYS
+			WINBIN="/usr/bin"
+			;;
+		*)
+			# Прочий путь не относим ни к одному известному набору средств
+			WINBIN=""
+			;;
+	esac
+
+	# Если ninja не отвечает версией либо его CMake не из того же набора средств
+	if ! "$BUILDER" --version > /dev/null 2>&1 || [ -z "$WINBIN" ] || [ ! -x "$WINBIN/cmake.exe" ]; then
+		# Оставляем сборку на make с прежним описанием
+		BUILDER="$MAKE"
+		if "$CMAKE_BIN" --help 2>/dev/null | grep -q "MSYS Makefiles"; then
+			# Если CMake умеет описание MSYS, берём его
+			GENERATOR="MSYS Makefiles"
+		else
+			# Иначе остаётся описание Unix Makefiles
+			GENERATOR="Unix Makefiles"
+		fi
 	fi
 fi
 
