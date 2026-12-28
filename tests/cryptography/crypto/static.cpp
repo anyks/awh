@@ -4691,3 +4691,29 @@ TEST_F(CryptoFixture, KeyProtectionBitsCryptoTest){
 	}
 }
 
+TEST_F(CryptoFixture, PublicKeyExportRoundTripCryptoTest){
+	// Генерируем приватный ключ RSA
+	ASSERT_TRUE(this->_crypto->generatePrivateKeyRSA(2048));
+	// Получаем публичный ключ RSA из сгенерированного приватного
+	const std::string exported = this->_crypto->getPublicKeyRSA();
+	// Экспортированный публичный ключ обязан быть непустым
+	ASSERT_FALSE(exported.empty());
+	// Экспортированный ключ обязан нести заголовок открытого ключа
+	ASSERT_NE(exported.find("PUBLIC KEY"), std::string::npos);
+	// Сообщение подписи
+	const std::vector <uint8_t> text = {0x41, 0x4E, 0x59, 0x4B, 0x53};
+	// Буфер подписи
+	std::vector <uint8_t> signature;
+	// Подписываем сообщение приватным ключом
+	ASSERT_TRUE(this->_crypto->signWithPrivateKey(text, awh::crypto_t::hash_t::SHA256, signature));
+	// Создаём второй объект криптосистемы для проверки экспортом
+	awh::crypto_t verifier;
+	// Принимаем экспортированный открытый ключ
+	ASSERT_TRUE(verifier.setPublicKeyRSA(exported));
+	// Проверяем подпись экспортированным открытым ключом
+	ASSERT_TRUE(verifier.verifyWithPublicKey(text, signature, awh::crypto_t::hash_t::SHA256));
+	// Создаём третий объект криптосистемы без ключа
+	awh::crypto_t bare;
+	// Экспорт публичного ключа без готовности обязан дать пустую строку
+	ASSERT_TRUE(bare.getPublicKeyRSA().empty());
+}
