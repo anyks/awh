@@ -2047,3 +2047,166 @@ TEST_F(FSFixture, WideAndCharVectorWriteAppendTest){
 	// Проверяем отсутствие файла проверки после удаления
 	ASSERT_EQ(awh::fs::type(file), awh::fs::type_t::NONE);
 }
+
+TEST_F(FSFixture, ComponentsAndOwnedMkdirTest){
+	// Создаём файл проверки компонентов
+	const std::string file = "components_probe.tar.gz";
+	// Записываем содержимое файла проверки
+	ASSERT_TRUE(awh::fs::write(file, "components-probe"));
+	// Извлекаем компоненты адреса файла
+	const awh::fs::components_t parts = awh::fs::components(file);
+	// Проверяем stem файла с двумя точками: берётся последняя
+	ASSERT_EQ(parts.first, "components_probe.tar");
+	// Проверяем расширение файла с двумя точками
+	ASSERT_EQ(parts.second, "gz");
+	// Извлекаем компоненты адреса файла с первой точкой
+	const awh::fs::components_t earliest = awh::fs::components(file, false, true);
+	// Проверяем stem файла по первой точке
+	ASSERT_EQ(earliest.first, "components_probe");
+	// Проверяем расширение файла по первой точке
+	ASSERT_EQ(earliest.second, "tar.gz");
+	// Извлекаем компоненты каталога проверки
+	const awh::fs::components_t current = awh::fs::components(".");
+	// Каталог обязан разбираться последним компонентом пути
+	ASSERT_FALSE(current.first.empty());
+	// Данные пользователя процесса для владельца каталога
+	const struct passwd * me = ::getpwuid(::getuid());
+	// Данные группы процесса для владельца каталога
+	const struct group * mine = ::getgrgid(::getgid());
+	// Имена процесса обязаны быть
+	ASSERT_TRUE((me != nullptr) && (mine != nullptr));
+	// Создаём каталог проверки с владельцем текущего пользователя
+	const std::string directory = "owned_mkdir_probe_dir";
+	// Удаляем остатки каталога проверки прежними прогонами
+	(void) awh::fs::unlink(directory);
+	// Создаём каталог с владельцем по имени текущего пользователя
+	ASSERT_TRUE(awh::fs::mkdir(directory, me->pw_name, mine->gr_name));
+	// Проверяем тип созданного каталога
+	ASSERT_EQ(awh::fs::type(directory), awh::fs::type_t::DIR);
+	// Проверяем отказ повторного создания существующего каталога
+	ASSERT_FALSE(awh::fs::mkdir(directory, me->pw_name, mine->gr_name));
+	// Удаляем файл проверки
+	ASSERT_TRUE(awh::fs::unlink(file));
+	// Удаляем каталог проверки
+	ASSERT_TRUE(awh::fs::unlink(directory));
+}
+
+TEST_F(FSFixture, ReaddirLineAndBlockContentsTest){
+	// Каталог проверки чтения содержимым
+	const std::string directory = "readdir_contents_probe";
+	// Удаляем остатки каталога проверки прежними прогонами
+	(void) awh::fs::unlink(directory);
+	// Создаём каталог проверки
+	ASSERT_TRUE(awh::fs::mkdir(directory));
+	// Адрес первого файла проверки
+	const std::string first = (directory + "/first.txt");
+	// Адрес второго файла проверки
+	const std::string second = (directory + "/second.log");
+	// Записываем первый файл проверки построчно
+	ASSERT_TRUE(awh::fs::write(first, "alpha\nbeta\n"));
+	// Записываем второй файл проверки построчно
+	ASSERT_TRUE(awh::fs::write(second, "gamma\n"));
+	// Собранное построчно содержимое всех файлов каталога
+	std::string lines = "";
+	/**
+	 * Читаем каталог построчно: содержимое обязано собраться по файлам
+	 */
+	awh::fs::readdir(directory, "txt", false, [&lines](const awh::fs::type_t type, awh::string_view, awh::string_view text) noexcept -> void {
+		// Собранное построчно содержимое обязано прийти файлом
+		if(type == awh::fs::type_t::FILE)
+			// Накапливаем содержимое файла
+			lines.append(text);
+	});
+	// Проверяем то, что построчное содержимое первого файла собрано без переводов строк по факту построчного чтения
+	ASSERT_EQ(lines, "alphabeta");
+	// Собранные блоками данные всех файлов каталога
+	std::string blocks = "";
+	/**
+	 * Читаем каталог блоками: данные обязаны собраться по файлам
+	 */
+	awh::fs::readdir(directory, "log", static_cast <size_t> (4), false, [&blocks](const awh::fs::type_t type, awh::string_view, const void * buffer, const size_t size) noexcept -> void {
+		// Собранные блоками данные обязаны прийти файлом
+		if((type == awh::fs::type_t::FILE) && (buffer != nullptr))
+			// Накапливаем данные файла
+			blocks.append(static_cast <const char *> (buffer), size);
+	});
+	// Проверяем то, что блочное содержимое второго файла собрано целиком
+	ASSERT_EQ(blocks, "gamma\n");
+	// Удаляем файлы проверки
+	ASSERT_TRUE(awh::fs::unlink(first));
+	// Удаляем второй файл проверки
+	ASSERT_TRUE(awh::fs::unlink(second));
+	// Удаляем каталог проверки
+	ASSERT_TRUE(awh::fs::unlink(directory));
+}
+
+TEST_F(FSFixture, WalkdirExtFilterAndNonRecurseTest){
+	// Корневой каталог теста
+	const std::string root = "test_walk_filter_unit";
+	// Удаляем остатки предыдущего запуска
+	if(awh::fs::type(root) != awh::fs::type_t::NONE)
+		// Удаляем каталог рекурсивно
+		ASSERT_TRUE(awh::fs::unlink(root));
+	// Заводим вложенный каталог
+	ASSERT_TRUE(awh::fs::mkdir(root + "/nested"));
+	// Заводим файлы разных расширений в корне
+	ASSERT_TRUE(awh::fs::write(root + "/keep.txt", "k"));
+	// Заводим файл иного расширения в корне
+	ASSERT_TRUE(awh::fs::write(root + "/skip.log", "s"));
+	// Заводим файл в вложенном каталоге
+	ASSERT_TRUE(awh::fs::write(root + "/nested/deep.txt", "d"));
+	// Собранные имена обхода с фильтром расширения без рекурсии
+	std::vector <std::string> shallow;
+	// Обходим без рекурсии с фильтром txt
+	ASSERT_TRUE(awh::fs::walkdir(root, "txt", false, [&shallow]([[maybe_unused]] const awh::fs::type_t type, std::string_view address) noexcept -> bool {
+		// Запоминаем адрес записи обхода
+		shallow.emplace_back(address);
+		// Велим продолжать обход
+		return true;
+	}));
+	// Проверяем то, что без рекурсии видны файл фильтра и сам каталог
+	ASSERT_EQ(shallow.size(), static_cast <size_t> (2));
+	// Проверяем то, что текстовый файл корня виден без рекурсии
+	ASSERT_NE(std::find_if(shallow.begin(), shallow.end(), [](const std::string & item) noexcept -> bool {
+		// Признак имени текстового файла корня в адресе
+		return (item.find("keep.txt") != std::string::npos);
+	}), shallow.end());
+	// Проверяем то, что вложенный файл без рекурсии не виден
+	ASSERT_EQ(std::count_if(shallow.begin(), shallow.end(), [](const std::string & item) noexcept -> bool {
+		// Признак имени вложенного файла в адресе
+		return (item.find("deep.txt") != std::string::npos);
+	}), 0);
+	// Собранные имена обхода с рекурсией и тем же фильтром
+	std::vector <std::string> deep;
+	// Обходим с рекурсией и фильтром txt
+	ASSERT_TRUE(awh::fs::walkdir(root, "txt", true, [&deep]([[maybe_unused]] const awh::fs::type_t type, std::string_view address) noexcept -> bool {
+		// Запоминаем адрес записи обхода
+		deep.emplace_back(address);
+		// Велим продолжать обход
+		return true;
+	}));
+	// Проверяем то, что с рекурсией видны оба текстовых файла
+	ASSERT_GE(deep.size(), static_cast <size_t> (2));
+	// Проверяем то, что вложенный текстовый файл виден с рекурсией
+	bool nestedSeen = false;
+	// Имя вложенной записи для сличения
+	const std::string nestedName = "deep.txt";
+	/**
+	 * Перебираем собранные адреса в поисках вложенного файла
+	 */
+	for(const auto & item : deep){
+		// Если адрес несёт имя вложенного файла - отмечаем находку
+		if(item.find(nestedName) != std::string::npos)
+			// Отмечаем находку вложенного файла
+			nestedSeen = true;
+	}
+	// Проверяем то, что вложенный файл найден именно рекурсией
+	ASSERT_TRUE(nestedSeen);
+	// Проверяем то, что файл иного расширения фильтром отсеян и в рекурсии
+	ASSERT_EQ(std::count_if(deep.begin(), deep.end(), [](const std::string & item) noexcept -> bool {
+		// Признак имени файла иного расширения в адресе
+		return (item.find("skip.log") != std::string::npos);
+	}), 0);
+	// Удаляем корневой каталог рекурсивно
+	ASSERT_TRUE(awh::fs::unlink(root));
+}

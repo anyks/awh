@@ -4827,3 +4827,94 @@ TEST(CodecBridge, InvalidUtf8NameEscapedAsBytes) {
 	// Проверяем то, что значение соседнего поля уцелело по неизменному имени
 	ASSERT_EQ(root[string("a_x20_b")].text(), "цел");
 }
+
+TEST(CodecBridge, ScalarKindsRoundTripBetweenCodecs) {
+	// Создаём мост между контейнером ABC и текстовыми кодеками
+	bridge_t bridge;
+	// Разбираемая запись YAML со всеми скалярными видами
+	const string yamlText =
+		"name: значение\n"
+		"flag: true\n"
+		"off: false\n"
+		"count: 17\n"
+		"neg: -42\n"
+		"real: 1.5\n"
+		"when: 2026-12-28\n";
+	// Собираемое дерево значений из записи YAML
+	abc::value_t first;
+	// Переводим запись YAML в дерево значений
+	ASSERT_TRUE(bridge.decode(yamlText, first, bridge_t::format_t::YAML)) << "разбор записи YAML отвечен отказом";
+	// Собранная запись TOML первого прохода
+	string tomlText = "";
+	// Переводим дерево в запись TOML
+	ASSERT_TRUE(bridge.encode(first, tomlText, bridge_t::format_t::TOML)) << "перевод в запись TOML отвечен отказом: " << tomlText;
+	// Собираемое дерево значений из записи TOML
+	abc::value_t second;
+	// Переводим запись TOML обратно в дерево значений
+	ASSERT_TRUE(bridge.decode(tomlText, second, bridge_t::format_t::TOML)) << "разбор собранной записи TOML отвечен отказом: " << tomlText;
+	// Проверяем то, что логический вид уцелел межкодековым кругом
+	ASSERT_TRUE(second["flag"].is(abc::type_t::BOOL)) << "логический вид потерян";
+	// Проверяем то, что дробный вид уцелел межкодековым кругом
+	ASSERT_TRUE(second["real"].is(abc::type_t::NUMBER)) << "дробный вид потерян";
+	// Проверяем то, что строковый вид уцелел межкодековым кругом
+	ASSERT_TRUE(second["name"].is(abc::type_t::STRING)) << "строковый вид потерян";
+	// Собранная запись YAML второго прохода
+	string yamlAgain = "";
+	// Переводим дерево обратно в запись YAML
+	ASSERT_TRUE(bridge.encode(second, yamlAgain, bridge_t::format_t::YAML)) << "обратный перевод в запись YAML отвечен отказом";
+	// Собираемое дерево значений третьего прохода
+	abc::value_t third;
+	// Переводим запись YAML обратно в дерево значений
+	ASSERT_TRUE(bridge.decode(yamlAgain, third, bridge_t::format_t::YAML)) << "разбор собранной записи YAML отвечен отказом: " << yamlAgain;
+	// Проверяем то, что круги YAML и TOML взаимно неподвижны со второго прохода
+	ASSERT_EQ(second, third);
+	// Проверяем то, что отметка времени кругом не теряется
+	ASSERT_TRUE(third.contains("when")) << "отметка времени потеряна кругом";
+}
+
+TEST(CodecBridge, NestedContainerInINIListFollowsNarrow) {
+	// Создаём мост между контейнером ABC и текстовыми кодеками
+	bridge_t bridge;
+	// Собираемое дерево значений контейнера ABC
+	abc::value_t tree(abc::kind_t::MAP);
+	// Собираемый перечень с вложенным отображением посредине
+	abc::value_t list(abc::kind_t::ARRAY);
+	// Заводим первое скалярное значение перечня
+	ASSERT_TRUE(list.push(abc::value_t(static_cast <uint64_t> (1)))) << "заведение первого значения перечня отвечено отказом";
+	// Собираемое вложенное отображение перечня
+	abc::value_t nested(abc::kind_t::MAP);
+	// Заводим свойство вложенного отображения
+	ASSERT_TRUE(nested.insert(string("k"), abc::value_t(static_cast <uint64_t> (2)))) << "заведение свойства вложенного отображения отвечено отказом";
+	// Заводим вложенное отображение в перечень
+	ASSERT_TRUE(list.push(nested)) << "заведение вложенного отображения отвечено отказом";
+	// Заводим третье скалярное значение перечня
+	ASSERT_TRUE(list.push(abc::value_t(static_cast <uint64_t> (3)))) << "заведение третьего значения перечня отвечено отказом";
+	// Заводим перечень свойством дерева
+	ASSERT_TRUE(tree.insert(string("nums"), list)) << "заведение перечня отвечено отказом";
+	// Заводим соседнее скалярное поле дерева
+	ASSERT_TRUE(tree.insert(string("port"), abc::value_t(static_cast <uint64_t> (8080)))) << "заведение соседнего поля отвечено отказом";
+	// Получаем настройки перевода
+	auto settings = bridge.settings();
+	// Устанавливаем правило отказа на вид, записи кодека неведомый
+	settings.narrow = bridge_t::narrow_t::STRICT;
+	// Устанавливаем настройки перевода
+	bridge.settings(settings);
+	// Собираемая запись настроек
+	string text = "";
+	// Проверяем отказ перевода вложенного вместилища при строгом сужении
+	ASSERT_FALSE(bridge.encode(tree, text, bridge_t::format_t::INI)) << "вложенное вместилище перечня отвечено успехом";
+	// Проверяем честность кода отказа перевода
+	ASSERT_EQ(bridge.error(), bridge_t::error_t::STRUCTURE) << "отказ назван не структурой дерева";
+	// Устанавливаем правило пропуска вида, записи кодека неведомого
+	settings.narrow = bridge_t::narrow_t::SKIP;
+	// Устанавливаем настройки перевода
+	bridge.settings(settings);
+	// Переводим дерево при пропуске вложенного вместилища
+	ASSERT_TRUE(bridge.encode(tree, text, bridge_t::format_t::INI)) << "пропуск вложенного вместилища отвечен отказом";
+	// Проверяем то, что скалярные значения перечня вокруг пропущенного уцелели
+	ASSERT_NE(text.find("1"), string::npos) << "первое скалярное значение перечня потеряно; собрано: " << text;
+	// Проверяем то, что третье скалярное значение перечня уцелело
+	ASSERT_NE(text.find("3"), string::npos) << "третье скалярное значение перечня потеряно; собрано: " << text;
+	// Проверяем то, что соседнее поле уцелело
+	ASSERT_NE(text.find("8080"), string::npos) << "соседнее поле потеряно; собрано: " << text;
+}

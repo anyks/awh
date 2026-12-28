@@ -283,3 +283,27 @@ TEST_F(OSFixture, AdminFlagTest){
 		ASSERT_FALSE(awh::os::isAdmin());
 	#endif
 }
+
+TEST_F(OSFixture, ExecCapturesOutputTest){
+	/**
+	 * Для операционной системы не являющейся MS Windows
+	 */
+	#if !defined(_WIN32) && !defined(_WIN64)
+		// Одна строка вывода обязана вернуться как есть
+		ASSERT_EQ(awh::os::exec("printf 'exec-probe-line'"), "exec-probe-line");
+		// Многострочный вывод обязан вернуться целиком
+		ASSERT_EQ(awh::os::exec("printf 'one\\ntwo\\n'"), "one\ntwo\n");
+		// Одна строка при отключённом многострочном режиме обязана вернуться первой
+		ASSERT_EQ(awh::os::exec("printf 'one\\ntwo\\n'", false), "one\n");
+		// Пустая команда обязана вернуть пустой результат без аварии
+		ASSERT_TRUE(awh::os::exec("").empty());
+		// Неуспешная команда без вывода обязана вернуть пустой результат
+		ASSERT_TRUE(awh::os::exec("exit 3").empty());
+	/**
+	 * Для операционной системы MS Windows
+	 */
+	#else
+		// Команда Windows обязана выполняться тем же контрактом
+		ASSERT_EQ(awh::os::exec("cmd /c echo exec-probe-line"), "exec-probe-line\r\n");
+	#endif
+}
