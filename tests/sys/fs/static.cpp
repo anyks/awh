@@ -2298,3 +2298,35 @@ TEST_F(FSFixture, ReaddirThroughSymlinkContentsTest){
 		GTEST_SKIP() << "POSIX symbolic links are unavailable on Windows";
 	#endif
 }
+
+TEST_F(FSFixture, FullpathTildeWithoutHomeEnvTest){
+	/**
+	 * Для операционной системы не являющейся MS Windows
+	 */
+	#if !defined(_WIN32) && !defined(_WIN64)
+		// Сохраняем прежнее значение переменной HOME окружения проверки
+		const char * savedHome = ::getenv("HOME");
+		// Сохраняемая копия прежнего домашнего каталога
+		const std::string saved = (savedHome != nullptr ? savedHome : "");
+		// Снимаем переменную HOME окружения проверки
+		::unsetenv("HOME");
+		// Домашний каталог из passwd текущего пользователя обязан раскрыться вместо окружения
+		struct passwd * pw = ::getpwuid(::getuid());
+		// Запись пользователя текущего процесса обязана существовать
+		ASSERT_TRUE(pw != nullptr);
+		// Раскрытие голой тильды обязано дать домашний каталог из записи пользователя
+		ASSERT_EQ(awh::fs::fullpath("~"), std::string(pw->pw_dir));
+		// Раскрытие тильды с хвостом обязано дать домашний каталог из записи с хвостом
+		ASSERT_EQ(awh::fs::fullpath("~/probe.txt"), (std::string(pw->pw_dir) + "/probe.txt"));
+		// Восстанавливаем прежнюю переменную HOME окружения проверки
+		if(savedHome != nullptr)
+			// Возвращаем прежнее значение переменной HOME
+			::setenv("HOME", saved.c_str(), 1);
+	/**
+	 * Для операционной системы MS Windows
+	 */
+	#else
+		// Windows ветка на этой платформе не исполняется
+		GTEST_SKIP() << "POSIX tilde expansion is unavailable on Windows";
+	#endif
+}

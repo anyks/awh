@@ -211,3 +211,20 @@ TEST_F(UnicodeFixture, ScriptsTruncationAndExtendedFallback){
 	// Кириллическая буква обязана принадлежать письменности из своего набора
 	ASSERT_TRUE(holds(0x430, static_cast <uint16_t> (property_id_t::SCRIPT) + cyrillic[0]));
 }
+
+TEST_F(UnicodeFixture, ExtendedSetTruncationAndMembership){
+	// Буфер на две письменности для символа с широким расширением
+	uint16_t small[2] = {0};
+	// Число письменностей при буфере на две обязано остановиться на двух
+	ASSERT_EQ(scripts(0xB7, small, 2), static_cast <size_t> (2));
+	// Первая письменность расширения средней точки обязана быть пятой
+	ASSERT_EQ(small[0], 5);
+	// Полный набор расширения средней точки обязано превышать малый буфер
+	uint16_t full[32] = {0};
+	// Полное число письменностей расширения обязано превышать два
+	ASSERT_GT(scripts(0xB7, full, 32), static_cast <size_t> (2));
+	// Символ обязан принадлежать расширению по последней письменности набора
+	ASSERT_TRUE(holds(0xB7, static_cast <uint16_t> (EXTENDED_BASE) + full[static_cast <size_t> (scripts(0xB7, full, 32)) - 1]));
+	// Символ обязан отклонять письменность вне своего расширения
+	ASSERT_FALSE(holds(0xB7, static_cast <uint16_t> (EXTENDED_BASE) + 0xFFF));
+}

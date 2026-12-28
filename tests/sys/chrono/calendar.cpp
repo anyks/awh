@@ -399,3 +399,26 @@ TEST_F(ChronoFixture, DigitsCountChronoTest){
 	// Наибольшее значение обязано иметь двадцать разрядов
 	ASSERT_EQ(this->_chrono->digits(18446744073709551615ULL), 20);
 }
+
+TEST_F(ChronoFixture, AbbreviationUnitsChronoTest){
+	// Нуль обязан дать миллисекунды нулевые
+	ASSERT_EQ(this->_chrono->abbreviation(0), std::make_pair(awh::chrono_t::type_t::MILLISECONDS, 0.));
+	// Тысяча миллисекунд обязана дать одну секунду
+	ASSERT_EQ(this->_chrono->abbreviation(1000).first, awh::chrono_t::type_t::SECONDS);
+	// Секундная ступень обязана дать точное значение
+	ASSERT_EQ(this->_chrono->abbreviation(1500).second, 1.5);
+	// Минуты обязаны распознаваться по ступени
+	ASSERT_EQ(this->_chrono->abbreviation(60000).first, awh::chrono_t::type_t::MINUTES);
+	// Часы обязаны распознаваться по ступени
+	ASSERT_EQ(this->_chrono->abbreviation(3600000).first, awh::chrono_t::type_t::HOUR);
+	// Сутки обязаны распознаваться по ступени
+	ASSERT_EQ(this->_chrono->abbreviation(86400000).first, awh::chrono_t::type_t::DAY);
+	// Недели обязаны распознаваться по ступени
+	ASSERT_EQ(this->_chrono->abbreviation(604800000).first, awh::chrono_t::type_t::WEEK);
+	// Месяцы обязаны распознаваться по ступени
+	ASSERT_EQ(this->_chrono->abbreviation(2419200000ULL).first, awh::chrono_t::type_t::MONTH);
+	// Годы обязаны распознаваться по верхней ступени
+	ASSERT_EQ(this->_chrono->abbreviation(29030400000ULL).first, awh::chrono_t::type_t::YEAR);
+	// Двойной год обязан дать значение два
+	ASSERT_EQ(this->_chrono->abbreviation(58060800000ULL).second, 2.);
+}

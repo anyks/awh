@@ -719,3 +719,57 @@ TEST_F(TlsFixture, HandshakeCompressedCertificateTest){
 	}
 }
 
+TEST_F(TlsFixture, CertificateInfoRendersSubjectIssuerTest){
+	// Эндпоинт клиента
+	::endpoint_t client;
+	// Эндпоинт сервера
+	::endpoint_t server;
+	// Создаём шаблон контекста безопасности клиента
+	client.context = tls::coder::io::context(event::node_t::CLIENT, event::protocol_t::TCP);
+	// Создаём шаблон контекста безопасности сервера
+	server.context = tls::coder::io::context(event::node_t::SERVER, event::protocol_t::TCP);
+	// Проверяем что шаблоны контекста созданы
+	ASSERT_NE(client.context, 0u);
+	ASSERT_NE(server.context, 0u);
+	// Устанавливаем сертификат сервера
+	tls::coder::certificate::set(server.context, this->_certificate);
+	// Устанавливаем приватный ключ сервера
+	tls::coder::certificate::privateKey(server.context, this->_privateKey);
+	// Устанавливаем доверенный центр сертификации клиента
+	tls::coder::certificate::ca(client.context, this->_certificate);
+	// Устанавливаем доменное имя удалённого узла на клиенте
+	tls::coder::sni::set(client.context, "localhost");
+	// Снимаем проверку сертификата на сервере: взаимная аутентификация тестом не нужна
+	tls::coder::sni::validate(server.context, false);
+	// Создаём транспортный уровень клиента
+	client.transport = tls::coder::io::transport(client.context);
+	// Создаём транспортный уровень сервера
+	server.transport = tls::coder::io::transport(server.context);
+	// Проверяем что транспортные уровни созданы
+	ASSERT_NE(client.transport, 0u);
+	ASSERT_NE(server.transport, 0u);
+	// Подключаем функции обратного вызова клиента
+	::subscribe(client);
+	// Подключаем функции обратного вызова сервера
+	::subscribe(server);
+	// Проводим рукопожатие между эндпоинтами
+	ASSERT_TRUE(::establish(client, server));
+	// Проверяем что рукопожатие выполнено на обоих эндпоинтах
+	ASSERT_TRUE(client.handshaked);
+	ASSERT_TRUE(server.handshaked);
+	// Информация о сертификате собеседника клиента
+	const std::string peerInfo = tls::coder::certificate::info(client.transport);
+	// Информация обязана нести владельца сертификата
+	ASSERT_NE(peerInfo.find("Subject: "), std::string::npos) << peerInfo;
+	// Информация обязана нести издателя сертификата
+	ASSERT_NE(peerInfo.find("Issuer: "), std::string::npos) << peerInfo;
+	// Информация о сертификате шаблона обязана быть пустой
+	ASSERT_TRUE(tls::coder::certificate::info(client.context).empty());
+	// Информация о неизвестном идентификаторе обязана быть пустой
+	ASSERT_TRUE(tls::coder::certificate::info(424242).empty());
+	// Удаляем созданные объекты
+	ASSERT_TRUE(tls::coder::io::destroy(client.transport));
+	ASSERT_TRUE(tls::coder::io::destroy(server.transport));
+	ASSERT_TRUE(tls::coder::io::destroy(client.context));
+	ASSERT_TRUE(tls::coder::io::destroy(server.context));
+}

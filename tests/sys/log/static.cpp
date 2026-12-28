@@ -477,3 +477,37 @@ TEST_F(LogFixture, AnsiSequencesStrippedFromFileLogTest){
 	// Удаляем временный файл лога проверки
 	(void) awh::fs::unlink(path);
 }
+
+TEST_F(LogFixture, WidePrintAndDebugFormsTest){
+	// Последняя дошедшая до подписчика запись
+	std::string text;
+	// Счётчик записей, дошедших до подписчика
+	uint16_t received = 0;
+	// Выводим записи синхронно, чтобы запись дошла до выхода из вызова
+	awh::log::async(false);
+	// Разрешаем вывод записей в функцию обратного вызова
+	awh::log::mode({awh::log::mode_t::DEFERRED});
+	// Подписываемся на получение записей
+	awh::log::subscribe([&](const awh::log::flag_t, std::string_view record) noexcept -> void {
+		// Запоминаем, что запись до подписчика дошла
+		received++;
+		// Запоминаем текст записи
+		text.assign(record);
+	});
+	// Широкая запись с доводами списком
+	awh::log::print(L"wide-$1-$2", awh::log::flag_t::WARNING, std::vector <std::wstring> {L"probe", L"42"});
+	// Запись обязана дойти
+	ASSERT_EQ(received, static_cast <uint16_t> (1));
+	// Сообщение обязано сформироваться по своему формату
+	ASSERT_NE(text.find("wide-probe-42"), std::string::npos) << text;
+	// Широкая отладочная запись с доводами списком
+	awh::log::debug(L"Path: $1", "method()", {"/tmp/wide"}, awh::log::flag_t::WARNING, std::vector <std::wstring> {L"wide"});
+	// Запись обязана дойти
+	ASSERT_EQ(received, static_cast <uint16_t> (2));
+	// Сообщение обязано сформироваться по своему формату
+	ASSERT_NE(text.find("Path: wide"), std::string::npos) << text;
+	// Широкая запись с пустым списком доводов обязана молчать
+	awh::log::print(L"silent-%s", awh::log::flag_t::WARNING, std::vector <std::wstring> {});
+	// Запись обязана не дойти
+	ASSERT_EQ(received, static_cast <uint16_t> (2));
+}
