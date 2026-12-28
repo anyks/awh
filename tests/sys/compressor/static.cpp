@@ -2724,3 +2724,47 @@ TEST_F(CompressorFixture, StreamSessionLimitTest){
 		}
 	}
 }
+
+TEST_F(CompressorFixture, CorruptedHeadersAllMethodsTest){
+	/**
+	 * Перебираем все методы компрессии
+	 */
+	for(auto & method : {awh::compressor::method_t::LZMA, awh::compressor::method_t::BZIP2, awh::compressor::method_t::BROTLI, awh::compressor::method_t::ZSTD, awh::compressor::method_t::LZ4, awh::compressor::method_t::SNAPPY}){
+		// Заведомо испорченный заголовок длиной в подвал формата
+		const std::vector <uint8_t> garbage(64, static_cast <uint8_t> (0x5A));
+		// Декомпрессия испорченных данных обязана отказать пустым результатом
+		ASSERT_TRUE(this->_compressor->decompress <std::string> (garbage, method).empty()) << "method = " << static_cast <uint16_t> (method);
+		// Короткий вход в двенадцать октетов обязан отказать пустым результатом
+		const std::vector <uint8_t> twelve(12, static_cast <uint8_t> (0x5A));
+		// Декомпрессия короткого испорченного входа обязана отказать
+		ASSERT_TRUE(this->_compressor->decompress <std::string> (twelve, method).empty()) << "method = " << static_cast <uint16_t> (method);
+		// Вход из одного подвала формата обязан отказать пустым результатом
+		const std::vector <uint8_t> footer(12, static_cast <uint8_t> (0x00));
+		// Декомпрессия пустого подвала обязана отказать
+		ASSERT_TRUE(this->_compressor->decompress <std::string> (footer, method).empty()) << "method = " << static_cast <uint16_t> (method);
+	}
+	// Формируем исходный текст для урезания
+	const std::string text = "Anyks Framework truncated frame payload payload payload";
+	// Сжимаем текст методом LZMA для урезания подвала
+	const std::vector <uint8_t> compressed = this->_compressor->compress <std::vector <uint8_t>> (text, awh::compressor::method_t::LZMA);
+	// Проверяем что сжатие состоялось
+	ASSERT_FALSE(compressed.empty());
+	// Урезанный кадр без последних октетов подвала обязан отказать
+	ASSERT_TRUE(this->_compressor->decompress <std::string> (std::vector <uint8_t> (compressed.begin(), compressed.end() - 6), awh::compressor::method_t::LZMA).empty());
+	// Кадр с испорченным подвалом обязан отказать
+	std::vector <uint8_t> damaged = compressed;
+	// Портим октеты подвала кадра
+	damaged[damaged.size() - 5] = static_cast <uint8_t> (damaged[damaged.size() - 5] ^ 0xFF);
+	// Декомпрессия кадра с испорченным подвалом обязана отказать
+	ASSERT_TRUE(this->_compressor->decompress <std::string> (damaged, awh::compressor::method_t::LZMA).empty());
+	// Сжимаем текст методом BZIP2 для порчи кадра
+	const std::vector <uint8_t> bzip = this->_compressor->compress <std::vector <uint8_t>> (text, awh::compressor::method_t::BZIP2);
+	// Проверяем что сжатие BZIP2 состоялось
+	ASSERT_FALSE(bzip.empty());
+	// Кадр BZIP2 с испорченной серединой обязан отказать
+	std::vector <uint8_t> bdamaged = bzip;
+	// Портим середину кадра BZIP2
+	bdamaged[bdamaged.size() / 2] = static_cast <uint8_t> (bdamaged[bdamaged.size() / 2] ^ 0xFF);
+	// Декомпрессия испорченного кадра BZIP2 обязана отказать пустым результатом
+	ASSERT_TRUE(this->_compressor->decompress <std::string> (bdamaged, awh::compressor::method_t::BZIP2).empty());
+}

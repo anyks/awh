@@ -2330,3 +2330,45 @@ TEST_F(FSFixture, FullpathTildeWithoutHomeEnvTest){
 		GTEST_SKIP() << "POSIX tilde expansion is unavailable on Windows";
 	#endif
 }
+
+TEST_F(FSFixture, SpecialFileTypesAndUnlinkShapesTest){
+	/**
+	 * Для операционной системы не являющейся MS Windows
+	 */
+	#if !defined(_WIN32) && !defined(_WIN64)
+		// Символьное устройство обязано определяться типом CHR
+		ASSERT_EQ(awh::fs::type("/dev/null"), awh::fs::type_t::CHR);
+		// Имя именованного канала проверки
+		const std::string fifoPath = (std::string("/tmp/awh-fs-fifo-") + std::to_string(::getpid()));
+		// Удаляем канал проверки, если остался от прошлого прогона
+		(void) awh::fs::unlink(fifoPath);
+		// Создаём именованный канал проверки
+		ASSERT_EQ(::mkfifo(fifoPath.c_str(), 0600), 0);
+		// Созданный канал обязан определяться типом FIFO
+		ASSERT_EQ(awh::fs::type(fifoPath), awh::fs::type_t::FIFO);
+		// Удаление канала библиотекой обязано отказать: unlink знает только каталоги, файлы и ссылки
+		ASSERT_FALSE(awh::fs::unlink(fifoPath));
+		// Канал после отказа обязан остаться на месте
+		ASSERT_EQ(awh::fs::type(fifoPath), awh::fs::type_t::FIFO);
+		// Удаление канала системой обязано пройти для уборки проверки
+		ASSERT_EQ(::unlink(fifoPath.c_str()), 0);
+		// Канал после удаления обязан отсутствовать
+		ASSERT_EQ(awh::fs::type(fifoPath), awh::fs::type_t::NONE);
+		// Пустой адрес удаления обязан отказать
+		ASSERT_FALSE(awh::fs::unlink(""));
+		// Несуществующий адрес удаления обязан отказать
+		ASSERT_FALSE(awh::fs::unlink("/tmp/awh-fs-absent-zz"));
+		// Нормализация пути с двойными точками обязана сворачиваться в родительский каталог
+		ASSERT_EQ(awh::fs::fullpath("/tmp/a/b/../c.txt"), "/tmp/a/c.txt");
+		// Нормализация пути с двойными точками в начале обязана оставаться в корне
+		ASSERT_EQ(awh::fs::fullpath("/../x.txt"), "/x.txt");
+		// Нормализация пути с текущим каталогом обязана убираться
+		ASSERT_EQ(awh::fs::fullpath("/tmp/./a.txt"), "/tmp/a.txt");
+	/**
+	 * Для операционной системы MS Windows
+	 */
+	#else
+		// Windows ветка на этой платформе не исполняется
+		GTEST_SKIP() << "POSIX special file types are unavailable on Windows";
+	#endif
+}

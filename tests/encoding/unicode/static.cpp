@@ -212,6 +212,71 @@ TEST_F(UnicodeFixture, ScriptsTruncationAndExtendedFallback){
 	ASSERT_TRUE(holds(0x430, static_cast <uint16_t> (property_id_t::SCRIPT) + cyrillic[0]));
 }
 
+TEST_F(UnicodeFixture, GroupCategoriesAndRemainingHolds){
+	// Управляющий символ обязан принадлежать группе прочих символов по границе диапазона сверху
+	ASSERT_TRUE(holds(0x0378, static_cast <uint16_t> (property_id_t::C)));
+	// Частичная буква обязана принадлежать образующей регистр группе букв
+	ASSERT_TRUE(holds(0x01C5, static_cast <uint16_t> (property_id_t::L_AMP)));
+	// Отступающий знак обязан принадлежать группе знаков по границе диапазона снизу
+	ASSERT_TRUE(holds(0x0903, static_cast <uint16_t> (property_id_t::M)));
+	// Символ валюты обязан принадлежать группе символов по границе диапазона снизу
+	ASSERT_TRUE(holds(0x24, static_cast <uint16_t> (property_id_t::S)));
+	// Разделитель строк обязан принадлежать группе разделителей по границе диапазона снизу
+	ASSERT_TRUE(holds(0x2028, static_cast <uint16_t> (property_id_t::Z)));
+	// Символ вне таблицы категорий обязан принадлежать группе прочих символов через категорию Cn
+	ASSERT_TRUE(holds(0x110000, static_cast <uint16_t> (property_id_t::C)));
+	// Символ вне таблицы категорий обязан оставаться неназначенным
+	ASSERT_EQ(general(0x110000), static_cast <uint16_t> (property_id_t::Cn));
+	// Неизвестный код символа обязан не иметь класса двунаправленности
+	ASSERT_EQ(bidirectional(0x110000), static_cast <uint16_t> (property_id_t::UNKNOWN));
+	// Набор письменностей неназначенного символа обязан содержать неизвестную письменность
+	uint16_t unknown[4] = {0};
+	// Число письменностей неназначенного символа обязано быть единственной неизвестной
+	ASSERT_EQ(scripts(0x110000, unknown, 4), static_cast <size_t> (1));
+	// Единственная письменность неназначенного символа обязана быть неизвестной
+	ASSERT_EQ(unknown[0], static_cast <uint16_t> (SCRIPTS_UNKNOWN));
+	// Разделитель абзацев обязан отклоняться классом печатаемых символов
+	ASSERT_FALSE(holds(0x2029, static_cast <uint16_t> (property_id_t::PX_PRINT)));
+	// Символ форматирования арабской пометки обязан отклоняться классом печатаемых символов
+	ASSERT_FALSE(holds(0x061C, static_cast <uint16_t> (property_id_t::PX_PRINT)));
+	// Символ форматирования вне невидимого интервала обязан приниматься классом печатаемых символов
+	ASSERT_TRUE(holds(0x200B, static_cast <uint16_t> (property_id_t::PX_PRINT)));
+	// Символ форматирования внутри невидимого интервала обязан отклоняться классом печатаемых символов
+	ASSERT_FALSE(holds(0x2066, static_cast <uint16_t> (property_id_t::PX_PRINT)));
+	// Управляющий символ обязан отклоняться классом печатаемых символов как неформатирование
+	ASSERT_FALSE(holds(0x01, static_cast <uint16_t> (property_id_t::PX_PRINT)));
+	// Латинская буква обязана принадлежать набору ASCII
+	ASSERT_TRUE(holds(0x61, static_cast <uint16_t> (property_id_t::ASCII)));
+	// Символ вне ASCII обязан отклоняться набором ASCII
+	ASSERT_FALSE(holds(0x430, static_cast <uint16_t> (property_id_t::ASCII)));
+	// Знак доллара обязан принадлежать символам имён универсальных символов
+	ASSERT_TRUE(holds(0x24, static_cast <uint16_t> (property_id_t::XUC)));
+	// Знак собаки обязан принадлежать символам имён универсальных символов
+	ASSERT_TRUE(holds(0x40, static_cast <uint16_t> (property_id_t::XUC)));
+	// Обратная кавычка обязана принадлежать символам имён универсальных символов
+	ASSERT_TRUE(holds(0x60, static_cast <uint16_t> (property_id_t::XUC)));
+	// Буква обязана отклоняться символами имён универсальных символов
+	ASSERT_FALSE(holds(0x61, static_cast <uint16_t> (property_id_t::XUC)));
+	// Прописная буква обязана принадлежать образующей регистр группе букв по верхней границе
+	ASSERT_TRUE(holds(0x41, static_cast <uint16_t> (property_id_t::L_AMP)));
+	// Подстрочная буква обязана принадлежать образующей регистр группе букв по нижней границе
+	ASSERT_TRUE(holds(0x61, static_cast <uint16_t> (property_id_t::L_AMP)));
+	// Частичная буква обязана отклонять группу знаков
+	ASSERT_FALSE(holds(0x01C5, static_cast <uint16_t> (property_id_t::M)));
+	// Класс двунаправленности вне таблицы символа обязан отказывать проверке обладания
+	ASSERT_FALSE(holds(0x110000, static_cast <uint16_t> (BIDI_BASE) + 1));
+	// Расширение письменности средней точки обязано принимать письменность латинскую из своего набора
+	ASSERT_TRUE(holds(0xB7, static_cast <uint16_t> (EXTENDED_BASE) + 74));
+	// Любой символ обязан обладать свойством любого символа
+	ASSERT_TRUE(holds(0x61, static_cast <uint16_t> (property_id_t::ANY)));
+	// Цифра обязана отклоняться классом слова после неотступающих знаков и соединительной пунктуации
+	ASSERT_TRUE(holds(0x37, static_cast <uint16_t> (property_id_t::UCP_WORD)));
+	// Письменность вне набора расширения средней точки обязана отказывать расширению символа
+	ASSERT_FALSE(holds(0xB7, static_cast <uint16_t> (EXTENDED_BASE) + 73));
+	// Проверка категории вне групп обязана сводиться к точному совпадению категории
+	ASSERT_TRUE(holds(0x61, static_cast <uint16_t> (property_id_t::Ll)));
+}
+
 TEST_F(UnicodeFixture, ExtendedSetTruncationAndMembership){
 	// Буфер на две письменности для символа с широким расширением
 	uint16_t small[2] = {0};

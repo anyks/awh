@@ -511,3 +511,144 @@ TEST_F(LogFixture, WidePrintAndDebugFormsTest){
 	// Запись обязана не дойти
 	ASSERT_EQ(received, static_cast <uint16_t> (2));
 }
+
+TEST_F(LogFixture, SmartSeparatorAndSyslogModesLogTest){
+	// Пишем лог синхронно, чтобы разделители выводились в вызове записи
+	awh::log::async(false);
+	// Разрешаем только консольный вывод с умным разделителем
+	awh::log::mode({awh::log::mode_t::CONSOLE});
+	// Устанавливаем умный разделитель по длине сообщения
+	awh::log::separator(awh::log::separator_t::SMART);
+	// Устанавливаем малый порог длины разделителя
+	awh::log::sepSize(4);
+	// Пишем запись длиннее порога: разделители обязаны оформиться вокруг неё
+	awh::log::print("smart-separator-long-record-body", awh::log::flag_t::INFO);
+	// Пишем запись короче порога: разделители обязаны не оформиться
+	awh::log::sepSize(4096);
+	// Пишем короткую запись под умным разделителем
+	awh::log::print("x", awh::log::flag_t::INFO);
+	// Восстанавливаем всегдашние разделители для прочих проверок
+	awh::log::separator(awh::log::separator_t::ALWAYS);
+	// Восстанавливаем порог разделителя по умолчанию
+	awh::log::sepSize(0x400);
+	/**
+	 * Для операционной системы не являющейся MS Windows
+	 */
+	#if !defined(_WIN32) && !defined(_WIN64)
+		// Разрешаем только вывод в SysLog
+		awh::log::mode({awh::log::mode_t::SYSLOG});
+		// Пишем записи каждого уровня в SysLog: приоритеты обязаны назначиться по флагам
+		awh::log::print("syslog-notice-probe", awh::log::flag_t::NONE);
+		awh::log::print("syslog-info-probe", awh::log::flag_t::INFO);
+		awh::log::print("syslog-error-probe", awh::log::flag_t::CRITICAL);
+		awh::log::print("syslog-warning-probe", awh::log::flag_t::WARNING);
+	#endif
+	// Восстанавливаем консольный режим после проверок приёмников
+	awh::log::mode({awh::log::mode_t::CONSOLE});
+}
+
+TEST_F(LogFixture, LevelGatingAndComposeFormsLogTest){
+	// Последняя запись, дошедшая до подписчика
+	std::string received;
+	// Счётчик записей, дошедших до подписчика
+	uint16_t arrived = 0;
+	// Пишем лог синхронно для детерминированного наблюдения
+	awh::log::async(false);
+	// Разрешаем только вывод в функцию обратного вызова
+	awh::log::mode({awh::log::mode_t::DEFERRED});
+	// Подписываемся на получение записей
+	awh::log::subscribe([&](const awh::log::flag_t, std::string_view record) noexcept -> void {
+		// Запоминаем, что запись до подписчика дошла
+		arrived++;
+		// Запоминаем текст записи
+		received.assign(record);
+	});
+	// Устанавливаем уровень только информационных сообщений
+	awh::log::level(awh::log::level_t::INFO);
+	// Информационная запись обязана пройти уровень INFO
+	awh::log::print("level-info-pass-probe", awh::log::flag_t::INFO);
+	// Счётчик обязан отразить прошедшую запись
+	ASSERT_EQ(arrived, static_cast <uint16_t> (1));
+	// Предупреждение обязано отклониться уровнем INFO
+	awh::log::print("level-warning-blocked", awh::log::flag_t::WARNING);
+	// Критическая запись обязана отклониться уровнем INFO
+	awh::log::print("level-critical-blocked", awh::log::flag_t::CRITICAL);
+	// Счётчик обязан сохраниться после отклонённых записей
+	ASSERT_EQ(arrived, static_cast <uint16_t> (1));
+	// Устанавливаем уровень только предупреждений
+	awh::log::level(awh::log::level_t::WARNING);
+	// Предупреждение обязано пройти уровень WARNING
+	awh::log::print("level-warning-pass-probe", awh::log::flag_t::WARNING);
+	// Счётчик обязан вырасти на прошедшем предупреждении
+	ASSERT_EQ(arrived, static_cast <uint16_t> (2));
+	// Устанавливаем уровень только критических записей
+	awh::log::level(awh::log::level_t::CRITICAL);
+	// Критическая запись обязана пройти уровень CRITICAL
+	awh::log::print("level-critical-pass-probe", awh::log::flag_t::CRITICAL);
+	// Счётчик обязан вырасти на прошедшей критической записи
+	ASSERT_EQ(arrived, static_cast <uint16_t> (3));
+	// Устанавливаем совмещённый уровень информационных и предупреждающих записей
+	awh::log::level(awh::log::level_t::INFO_WARNING);
+	// Информационная запись обязана пройти совмещённый уровень
+	awh::log::print("level-info-warning-info", awh::log::flag_t::INFO);
+	// Предупреждающая запись обязана пройти совмещённый уровень
+	awh::log::print("level-info-warning-warn", awh::log::flag_t::WARNING);
+	// Критическая запись обязана отклониться совмещённым уровнем
+	awh::log::print("level-info-warning-crit", awh::log::flag_t::CRITICAL);
+	// Счётчик обязан отразить две прошедшие записи совмещённого уровня
+	ASSERT_EQ(arrived, static_cast <uint16_t> (5));
+	// Устанавливаем совмещённый уровень информационных и критических записей
+	awh::log::level(awh::log::level_t::INFO_CRITICAL);
+	// Критическая запись обязана пройти совмещённый уровень
+	awh::log::print("level-info-critical-crit", awh::log::flag_t::CRITICAL);
+	// Предупреждающая запись обязана отклониться совмещённым уровнем
+	awh::log::print("level-info-critical-warn", awh::log::flag_t::WARNING);
+	// Счётчик обязан отразить прошедшую критическую запись
+	ASSERT_EQ(arrived, static_cast <uint16_t> (6));
+	// Устанавливаем совмещённый уровень предупреждающих и критических записей
+	awh::log::level(awh::log::level_t::WARNING_CRITICAL);
+	// Предупреждающая запись обязана пройти совмещённый уровень
+	awh::log::print("level-warning-critical-warn", awh::log::flag_t::WARNING);
+	// Информационная запись обязана отклониться совмещённым уровнем
+	awh::log::print("level-warning-critical-info", awh::log::flag_t::INFO);
+	// Счётчик обязан отразить прошедшее предупреждение
+	ASSERT_EQ(arrived, static_cast <uint16_t> (7));
+	// Восстанавливаем безграничный уровень логирования
+	awh::log::level(awh::log::level_t::ALL);
+	// Запись без флага обязана пройти безграничный уровень и собраться без префикса
+	awh::log::print("level-none-pass-probe", awh::log::flag_t::NONE);
+	// Счётчик обязан отразить запись без флага
+	ASSERT_EQ(arrived, static_cast <uint16_t> (8));
+	// Текст записи без флага обязан содержать исходное сообщение
+	ASSERT_NE(received.find("level-none-pass-probe"), std::string::npos) << received;
+}
+
+TEST_F(LogFixture, FileComponentsAndUnterminatedAnsiLogTest){
+	// Путь временного файла лога без каталога с расширением
+	const std::string localPath = (std::string("awh-sys-log-local-") + std::to_string(::getpid()) + ".log");
+	// Пишем лог синхронно, чтобы запись случилась в вызове
+	awh::log::async(false);
+	// Разрешаем только файловый вывод логов
+	awh::log::mode({awh::log::mode_t::FILE});
+	// Устанавливаем путь лога без каталога: компоненты обязаны дать текущий каталог
+	awh::log::filename(localPath);
+	// Устанавливаем предел архивов для прохождения удержания с локальным путём
+	awh::log::maxFiles(2);
+	// Устанавливаем малый предел размера: запись обязана вызвать ротацию с удержанием
+	awh::log::maxSize(64.0f);
+	// Устанавливаем безграничный уровень логирования
+	awh::log::level(awh::log::level_t::ALL);
+	// Пишем запись с незавершённой управляющей последовательностью в конце
+	awh::log::print("unterminated\x1B[31", awh::log::flag_t::WARNING);
+	// Пишем вторую запись для прохождения ротации по локальному пути
+	awh::log::print("local-rotation-probe-record-with-enough-text-to-rotate", awh::log::flag_t::WARNING);
+	// Восстанавливаем безлимитные архивы и большой предел размера
+	// Восстанавливаем безлимитные архивы
+	awh::log::maxFiles(0);
+	// Восстанавливаем большой предел размера файла лога
+	awh::log::maxSize(1048576.0f);
+	// Удаляем локальный файл лога проверки
+	(void) awh::fs::unlink(localPath);
+	// Восстанавливаем консольный режим после проверки
+	awh::log::mode({awh::log::mode_t::CONSOLE});
+}

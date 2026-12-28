@@ -33,7 +33,14 @@ SET(CMAKE_FIND_USE_SYSTEM_ENVIRONMENT_PATH FALSE)
 # Если операцинная система относится к MS Windows
 if (${CMAKE_SYSTEM_NAME} STREQUAL "Windows")
     SET(CMAKE_FIND_LIBRARY_PREFIXES "lib")
-    SET(CMAKE_FIND_LIBRARY_SUFFIXES ".lib")
+    # MSVC ищет ".lib", а MinGW собирает зависимости в ".a" (merge_static_libs.sh
+    # под Windows пишет ".lib", но сборка из-под MSYS2 с чужим CMAKE_SYSTEM_NAME
+    # оставляет ".a"): оба расширения допустимы, оснастку различает сам компилятор
+    if (MSVC)
+        SET(CMAKE_FIND_LIBRARY_SUFFIXES ".lib;.a")
+    else()
+        SET(CMAKE_FIND_LIBRARY_SUFFIXES ".a;.lib")
+    endif()
 endif()
 
 # Поиск пути к заголовочным файлам

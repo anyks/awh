@@ -23,6 +23,8 @@
  * Подключаем заголовочный файлы проекта
  */
 #include <clocale>
+#include <limits>
+#include <unordered_map>
 #include "fmk.hpp"
 #include "../../../include/sys/fmk.hpp"
 
@@ -509,4 +511,70 @@ TEST_F(FmkFixture, BytesScaleAndBpsEdgesTest){
 	ASSERT_EQ(awh::fmk::bpsBuffer("1024 bps"), static_cast <size_t> (5));
 	// Проверяем отказ разбора размера буфера без ведущей цифры
 	ASSERT_EQ(awh::fmk::bpsBuffer("kbps"), static_cast <size_t> (0));
+}
+
+TEST_F(FmkFixture, ConvertAndNoexpEdgesTest){
+	// Пустая узкая строка обязана конвертироваться в пустую широкую
+	ASSERT_TRUE(awh::fmk::convert(std::string_view{}).empty());
+	// Пустая широкая строка обязана конвертироваться в пустую узкую
+	ASSERT_TRUE(awh::fmk::convert(std::wstring_view{}).empty());
+	// Трёхбайтовая последовательность обязана конвертироваться в широкий символ
+	ASSERT_EQ(awh::fmk::convert(std::string_view("\xE2\x82\xAC")), std::wstring(L"\x20AC"));
+	// Широкий символ трёхбайтовой записи обязан конвертироваться обратно в те же байты
+	ASSERT_EQ(awh::fmk::convert(std::wstring_view(L"\x20AC")), std::string("\xE2\x82\xAC"));
+	// Четырёхбайтовая последовательность обязана конвертироваться в широкий символ вне BMP
+	ASSERT_EQ(awh::fmk::convert(std::string_view("\xF0\x9F\x98\x80")), std::wstring(L"\x1F600"));
+	// Широкий символ вне BMP обязан конвертироваться обратно в четырёхбайтовую запись
+	ASSERT_EQ(awh::fmk::convert(std::wstring_view(L"\x1F600")), std::string("\xF0\x9F\x98\x80"));
+	// Некорректный ведущий байт обязан прекращать разбор на достигнутом префиксе
+	ASSERT_EQ(awh::fmk::convert(std::string_view("a\xFF" "b")), std::wstring(L"a"));
+	// Обрыв последовательности продолжения обязан прекращать разбор на достигнутом префиксе
+	ASSERT_EQ(awh::fmk::convert(std::string_view("a\xE2\x82")), std::wstring(L"a"));
+	// Бесконечность обязана записываться нулём безэкспоненциальной записи
+	ASSERT_EQ(awh::fmk::noexp(std::numeric_limits <double>::infinity()), "0");
+	// Наибольшее конечное число обязано записываться без экспоненты и читаться обратно
+	const std::string largest = awh::fmk::noexp(std::numeric_limits <double>::max());
+	// Запись наибольшего конечного числа обязана не содержать показателя степени
+	ASSERT_EQ(largest.find('e'), std::string::npos) << largest;
+	// Денормализация обязана записываться краткой цепочкой подбора разрядов
+	const double subnormal = std::numeric_limits <double>::denorm_min();
+	// Запись денормализованного минимума обязана читаться обратно тем же числом
+	ASSERT_DOUBLE_EQ(awh::fmk::atoi <double> (awh::fmk::noexp(subnormal)), subnormal);
+	// Отрицательный ноль обязан записываться нулём
+	ASSERT_EQ(awh::fmk::noexp(-0.0), "0");
+}
+
+TEST_F(FmkFixture, SplitTrimAndParseEdgesTest){
+	// Контейнер результата разделения строки
+	std::vector <std::string> items;
+	// Разделение с пробелами вокруг разделителя обязано обрезать каждую часть
+	ASSERT_EQ(awh::fmk::split("  alpha , beta ,  gamma  ", ",", items), (std::vector <std::string> {"alpha", "beta", "gamma"}));
+	// Разделение без разделителя обязано дать один обрезанный элемент
+	ASSERT_EQ(awh::fmk::split("  solo  ", ",", items), (std::vector <std::string> {"solo"}));
+	// Разделение пустой строки обязано дать пустой контейнер
+	ASSERT_TRUE(awh::fmk::split("", ",", items).empty());
+	// Разделение с пустым разделителем обязано разбить строку по символам с обрезанными краями
+	ASSERT_EQ(awh::fmk::split("  whole  ", "", items).size(), static_cast <size_t> (11));
+	// Контейнер пар разбора записей
+	std::unordered_multimap <std::string, std::string> pairs;
+	// Разбор пар с экранированным значением без закрывающего символа обязан дотянуть значение до конца текста
+	ASSERT_EQ(awh::fmk::kv("key=\"value", ";", "=", awh::fmk::detail::escapingText()).size(), static_cast <size_t> (1));
+	// Разобранная пара обязана содержать ключ и обрезанное значение до конца текста
+	pairs = awh::fmk::kv("key=\"value", ";", "=", awh::fmk::detail::escapingText());
+	// Разобранная пара обязана содержать ключ и обрезанное значение до конца текста
+	ASSERT_EQ(pairs.find("key")->second, "value");
+	// Разбор с разделителем записей обязан дать обе пары
+	pairs = awh::fmk::kv("a=1;b=2", ";", "=", awh::fmk::detail::escapingText());
+	// Разбор с разделителем записей обязан дать обе пары
+	ASSERT_EQ(pairs.size(), static_cast <size_t> (2));
+	// Первая пара обязана содержать первое значение
+	ASSERT_EQ(pairs.find("a")->second, "1");
+	// Вторая пара обязана содержать второе значение
+	ASSERT_EQ(pairs.find("b")->second, "2");
+	// Разбор без разделителя ключа обязан дать пустой результат
+	ASSERT_TRUE(awh::fmk::kv("no-separator-here", ";", "=", awh::fmk::detail::escapingText()).empty());
+	// Число длиннее исходного буфера записи обязано записаться целиком выделенным буфером
+	const std::string wide = awh::fmk::noexp(1e300);
+	// Запись огромного числа обязана не содержать показателя степени
+	ASSERT_EQ(wide.find('e'), std::string::npos) << wide;
 }

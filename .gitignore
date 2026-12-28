@@ -46,6 +46,8 @@ build-release/
 build-off/
 tools/benchmark/*/comparison
 third_party/
+!bat/third_party/
+!bat/third_party/*.bat
 submodules/libev/
 submodules/libiconv/
 submodules/libidn2/

@@ -339,3 +339,91 @@ TEST_F(OSFixture, ChownAndGroupsOwnIdentityTest){
 		GTEST_SKIP() << "POSIX identity calls are unavailable on Windows";
 	#endif
 }
+
+TEST_F(OSFixture, SysctlAndIdentityFormsOSTest){
+	/**
+	 * Для операционной системы не являющейся MS Windows
+	 */
+	#if !defined(_WIN32) && !defined(_WIN64)
+		// Строковая настройка ядра хоста обязана читаться непустой на macOS
+		const std::string hostName = awh::os::sysctl <std::string> ("kern.hostname");
+		// Прочитанное имя хоста обязано быть непустым
+		ASSERT_FALSE(hostName.empty());
+		// Целочисленная настройка числа физических ядер обязана читаться ненулевой
+		const int32_t cores = awh::os::sysctl <int32_t> ("hw.ncpu");
+		// Прочитанное число ядер обязано быть положительным
+		ASSERT_GT(cores, 0);
+		// Вектор байт той же настройки обязан читаться непустым
+		ASSERT_FALSE(awh::os::sysctl <std::vector <uint8_t>> ("hw.ncpu").empty());
+		// Пустое имя настройки обязано дать нулевой результат без аварии
+		ASSERT_EQ(awh::os::sysctl <int32_t> (""), 0);
+		// Несуществующее имя настройки обязано дать нулевой результат без аварии
+		ASSERT_EQ(awh::os::sysctl <int32_t> ("no.such.kernel.setting.zz"), 0);
+		// Установка настройки с пустым именем обязана отказать
+		ASSERT_FALSE(awh::os::sysctl("", 1));
+		// Установка несуществующей настройки обязана отказать
+		ASSERT_FALSE(awh::os::sysctl("no.such.kernel.setting.zz", 1));
+		// Текущий идентификатор пользователя обязан совпасть с системным эффективным
+		ASSERT_EQ(awh::os::user(), ::geteuid());
+		// Текущая группа обязана совпасть с системной эффективной
+		ASSERT_EQ(awh::os::group(), ::getegid());
+		// Имя текущего пользователя по идентификатору обязано совпасть с системным
+		ASSERT_EQ(awh::os::user(::geteuid()), ::getpwuid(::geteuid())->pw_name);
+		// Идентификатор текущего пользователя по имени обязан совпасть с системным
+		ASSERT_EQ(awh::os::uid(::getpwuid(::geteuid())->pw_name), ::geteuid());
+		// Группа текущего пользователя по идентификатору обязана совпасть с системной
+		ASSERT_EQ(awh::os::group(::getegid()), ::getgrgid(::getegid())->gr_name);
+		// Идентификатор группы по имени группы обязан совпасть с системным идентификатором группы
+		ASSERT_EQ(awh::os::group(::getgrgid(::getegid())->gr_name), ::getegid());
+		// Группа по имени несуществующей группы обязана отказать идентификатором минус единица
+		ASSERT_EQ(awh::os::group("no-such-group-zz"), static_cast <gid_t> (-1));
+		// Идентификатор пользователя по пустому имени обязан отказать идентификатором минус единица
+		ASSERT_EQ(awh::os::uid(""), static_cast <uid_t> (-1));
+		// Идентификатор группы пользователя по несуществующему имени обязан отказать минус единицей
+		ASSERT_EQ(awh::os::gid("no-such-user-zz"), static_cast <gid_t> (-1));
+		// Идентификатор группы пользователя по собственному имени обязан совпасть с основной группой
+		ASSERT_EQ(awh::os::gid(::getpwuid(::geteuid())->pw_name), ::getpwuid(::geteuid())->pw_gid);
+		// Резервирование нулевого объёма обязано отказать
+		ASSERT_FALSE(awh::os::warmup(0));
+		// Установка строковой настройки с пустым именем обязана отказать
+		ASSERT_FALSE(awh::os::sysctl("", std::string_view("x")));
+		// Значение настройки C-строкой
+		const char * textValue = "x";
+		// Установка настройки C-строкой с пустым именем обязана отказать
+		ASSERT_FALSE(awh::os::sysctl("", textValue));
+		// Установка несуществующей настройки списком обязана отказать
+		ASSERT_FALSE(awh::os::sysctl("no.such.kernel.setting.zz", std::vector <int32_t> {1}));
+		// Установка списка с пустым именем обязана отказать
+		ASSERT_FALSE(awh::os::sysctl("", std::vector <int32_t> {1}));
+		// Список групп текущего пользователя по имени обязано совпасть с системным списком
+		ASSERT_EQ(awh::os::groups(::getpwuid(::geteuid())->pw_name).size(), awh::os::groups().size());
+		// Смена идентификатора на несуществующего обязана отказать без смены
+		ASSERT_FALSE(awh::os::chown(static_cast <uid_t> (0x7FFFFFFF)));
+		// Смена владельца и группы на несуществующие обязана отказать без смены
+		ASSERT_FALSE(awh::os::chown(static_cast <uid_t> (geteuid()), static_cast <gid_t> (0x7FFFFFFF)));
+		// Установка списком строк с пустым именем обязана отказать
+		ASSERT_FALSE(awh::os::sysctl("", std::vector <std::string> {"x"}));
+		// Установка несуществующей настройки списком строк обязана отказать
+		ASSERT_FALSE(awh::os::sysctl("no.such.kernel.setting.zz", std::vector <std::string> {"x", "y"}));
+		// Первое значение настройки C-строкой
+		const char * firstItem = "x";
+		// Второе значение настройки C-строкой
+		const char * secondItem = "y";
+		// Установка списком C-строк с пустым именем обязана отказать
+		ASSERT_FALSE(awh::os::sysctl("", std::vector <const char *> {firstItem, secondItem}));
+		// Установка несуществующей настройки списком C-строк обязана отказать
+		ASSERT_FALSE(awh::os::sysctl("no.such.kernel.setting.zz", std::vector <const char *> {firstItem, secondItem}));
+		// Смена владельца по собственному имени и собственной группе обязана пройти
+		ASSERT_TRUE(awh::os::chown(::getpwuid(::geteuid())->pw_name, ::getgrgid(::getegid())->gr_name));
+		// Смена владельца по собственному имени и несуществующей группе обязана отказать
+		ASSERT_FALSE(awh::os::chown(::getpwuid(::geteuid())->pw_name, "no-such-group-zz"));
+		// Группы несуществующего пользователя по имени обязаны быть пустыми
+		ASSERT_TRUE(awh::os::groups("no-such-user-zz").empty());
+	/**
+	 * Для операционной системы MS Windows
+	 */
+	#else
+		// Windows ветка на этой платформе не исполняется
+		GTEST_SKIP() << "POSIX sysctl and identity calls are unavailable on Windows";
+	#endif
+}

@@ -4717,3 +4717,42 @@ TEST_F(CryptoFixture, PublicKeyExportRoundTripCryptoTest){
 	// Экспорт публичного ключа без готовности обязан дать пустую строку
 	ASSERT_TRUE(bare.getPublicKeyRSA().empty());
 }
+
+TEST_F(CryptoFixture, KuznyechikAndHmacRefusalsCryptoTest){
+	// Текст для шифрования
+	const std::string text = "Anyks Framework, Hello World!!!";
+	// Устанавливаем пароль шифрования
+	this->_crypto->password("password");
+	// Устанавливаем соль шифрования
+	this->_crypto->salt("salt");
+	// Устанавливаем количество итераций вывода ключа
+	this->_crypto->roundAES(1000);
+	// Устанавливаем режим блочного шифрования с проверкой подлинности
+	this->_crypto->mode(awh::crypto_t::mode_t::GCM);
+	// Шифруем текст шифром «Кузнечик» разовой работой
+	const std::string encoded = this->_crypto->encrypt <std::string> (text, awh::crypto_t::hash_t::SHA256, awh::crypto_t::cipher_t::KUZNECHIK);
+	// Шифротекст «Кузнечика» обязан быть непустым
+	ASSERT_FALSE(encoded.empty());
+	// Расшифровка шифротекста «Кузнечика» обязана вернуть исходный текст
+	ASSERT_EQ(this->_crypto->decrypt <std::string> (encoded.data(), encoded.size(), awh::crypto_t::hash_t::SHA256, awh::crypto_t::cipher_t::KUZNECHIK), text);
+	// Ключ подписи как именованная строка
+	const std::string emptyKey;
+	// Подпись с пустым ключом при непустом тексте обязана отказать пустым результатом
+	EXPECT_TRUE(this->_crypto->hmac <std::string> (emptyKey, text, awh::crypto_t::hash_t::SHA256).empty());
+	// Ключ подписи как именованная строка
+	const std::string secretKey = "secret";
+	// Подпись с неподдерживаемым видом записи обязана отказать пустым результатом
+	EXPECT_TRUE(this->_crypto->hmac <std::string> (secretKey, text, awh::crypto_t::hash_t::SHA256, static_cast <awh::crypto_t::format_t> (0xFE)).empty());
+	// Хэш с неподдерживаемым видом записи обязан отказать пустым результатом
+	EXPECT_TRUE(this->_crypto->hash <std::string> (text, awh::crypto_t::hash_t::SHA256, static_cast <awh::crypto_t::format_t> (0xFE)).empty());
+	// Шифрование при незаданном пароле обязано отказать пустым результатом
+	awh::crypto_t bare;
+	// Шифрование без пароля обязано отказать
+	EXPECT_TRUE(bare.encrypt <std::string> (text, awh::crypto_t::hash_t::SHA256, awh::crypto_t::cipher_t::AES256).empty());
+	// Шифрование неизвестным шифром обязано отказать пустым результатом
+	EXPECT_TRUE(this->_crypto->encrypt <std::string> (text, awh::crypto_t::hash_t::SHA256, static_cast <awh::crypto_t::cipher_t> (0xFE)).empty());
+	// Расшифровка после отказа неизвестным шифром обязана восстановить работу known-шифром
+	const std::string again = this->_crypto->encrypt <std::string> (text, awh::crypto_t::hash_t::SHA256, awh::crypto_t::cipher_t::AES256);
+	// Повторное шифрование известным шифром обязано быть непустым
+	ASSERT_FALSE(again.empty());
+}

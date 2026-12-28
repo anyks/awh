@@ -2924,3 +2924,30 @@ TEST_F(NetFixture, NetZoneSurvivesConversionTest){
 	value = this->_addr->source(awh::net_addr_t::endian_t::LITTLE);
 	ASSERT_EQ(0u, awh_cast <awh::net::addr_net_ipv6_t *> (value.get())->zone);
 }
+
+TEST_F(NetFixture, NetZoneSetterAndStringRangeTest){
+	// Адрес IPv6 с зоной обязан разбираться
+	ASSERT_TRUE(this->_addr->parse("fe80::1%eth0"));
+	// Устанавливаем зону явным вызовом сеттера
+	this->_addr->zone("wlan0");
+	// Установленная зона сеттером обязана читаться обратно
+	ASSERT_EQ(this->_addr->zone(), "wlan0");
+	// Устанавливаем пустую зону сеттером
+	this->_addr->zone("");
+	// Сброшенная зона обязана отсутствовать
+	ASSERT_TRUE(this->_addr->zone().empty());
+	// Адрес IPv4 обязан разбираться для строкового диапазона без явного типа
+	ASSERT_TRUE(this->_addr->parse("192.168.31.7"));
+	// Строковый диапазон без явного типа обязан использовать собственный тип адреса
+	ASSERT_TRUE(this->_addr->range("192.168.31.1", "192.168.31.100", "255.255.255.0"));
+	// Адрес вне строкового диапазона без явного типа обязан отклоняться
+	ASSERT_FALSE(this->_addr->range("192.168.31.10", "192.168.31.100", "255.255.255.0"));
+	// Разбор адреса с недопустимой восьмеричной цифрой обязан отказать
+	ASSERT_FALSE(this->_addr->parse("08.1.1.1"));
+	// Разбор адреса с недопустимым символом в шестнадцатеричной записи обязан отказать
+	ASSERT_FALSE(this->_addr->parse("0xGG"));
+	// Разбор доменного имени с пустой меткой обязан отказать
+	ASSERT_FALSE(this->_addr->parse("a..b"));
+	// Разбор доменного имени с меткой из дефиса обязан отказать
+	ASSERT_FALSE(this->_addr->parse("-bad-.example.com"));
+}

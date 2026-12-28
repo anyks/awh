@@ -585,3 +585,55 @@ TEST_F(QueueFixture, ThreadSafeAssignmentQueueTest){
 	// Проверяем неравенство перемещённой и опустевшей очередей
 	ASSERT_FALSE(other == *this->_queue);
 }
+
+TEST_F(QueueFixture, IteratorsAndVectorPushRefusalsQueueTest){
+	// Очищаем очередь фикстуры и освобождаем память
+	this->_queue->reset();
+	// Устанавливаем просторные лимиты проверки
+	this->_queue->setMaxMemory(65536);
+	// Устанавливаем просторный лимит записей проверки
+	this->_queue->setMaxRecords(65536);
+	// Добавляем запись в очередь
+	const size_t value = 424242;
+	// Добавляем запись в очередь
+	this->_queue->push(&value, sizeof(value));
+	// Итератор начала обязан указывать на начало активных данных
+	ASSERT_TRUE(this->_queue->begin <uint8_t> () != this->_queue->end <uint8_t> ());
+	// Итератор начала обязан разыменовываться в первый байт заголовка размера записи
+	ASSERT_EQ(*this->_queue->begin <uint8_t> (), static_cast <uint8_t> (sizeof(value) & 0xFF));
+	// Константные итераторы обязаны совпадать с обычными границами
+	const awh::queue_t & view = *this->_queue;
+	// Константный итератор начала обязан совпадать по границе с обычным началом
+	ASSERT_TRUE(view.cbegin <uint8_t> () == view.begin <uint8_t> ());
+	// Константный итератор конца обязан совпадать по границе с обычным концом
+	ASSERT_TRUE(view.cend <uint8_t> () == view.end <uint8_t> ());
+	// Константные begin/end обязаны совпадать с cbegin/cend
+	ASSERT_TRUE(view.begin <uint8_t> () == view.cbegin <uint8_t> ());
+	ASSERT_TRUE(view.end <uint8_t> () == view.cend <uint8_t> ());
+	// Приведение к const uint8_t* обязано отдавать данные головной записи
+	const uint8_t * raw = static_cast <const uint8_t *> (*this->_queue);
+	// Приведение обязано совпадать с data()
+	ASSERT_EQ(raw, static_cast <const uint8_t *> (this->_queue->data()));
+	// Список записей для векторного добавления
+	const std::vector <awh::queue_t::record_t> records = {{&value, sizeof(value)}};
+	// Векторное добавление с неверным суммарным размером обязано отказывать без добавления
+	ASSERT_EQ(this->_queue->push(records, sizeof(value) + 1), 1U);
+	// Количество записей после отказа векторного добавления обязано сохраниться
+	ASSERT_EQ(this->_queue->count(), 1U);
+	// Устанавливаем лимит записей на текущее количество
+	this->_queue->setMaxRecords(1);
+	// Векторное добавление сверх лимита записей обязано отказывать без добавления
+	ASSERT_EQ(this->_queue->push(records, sizeof(value)), 1U);
+	// Количество записей после отказа по лимиту обязано сохраниться
+	ASSERT_EQ(this->_queue->count(), 1U);
+	// Пустой список векторного добавления обязан отказывать
+	const std::vector <awh::queue_t::record_t> empty;
+	// Векторное добавление пустого списка с нулевым размером обязано вернуть нуль результата
+	ASSERT_EQ(this->_queue->push(empty, 0), 0U);
+	// Восстанавливаем просторный лимит записей проверки
+	this->_queue->setMaxRecords(65536);
+	// Векторное добавление с верным размером обязано добавить ещё одну запись
+	ASSERT_EQ(this->_queue->push(records, sizeof(value)), 2U);
+	// Количество записей после успешного векторного добавления обязано вырасти
+	ASSERT_EQ(this->_queue->count(), 2U);
+}

@@ -31,8 +31,8 @@
  */
 #include <fcntl.h>
 #include <unistd.h>
-#include <sys/socket.h>
 #include <sys/uio.h>
+#include <sys/socket.h>
 #include <netinet/in.h>
 #include <netinet/sctp.h>
 
@@ -1938,8 +1938,10 @@ ssize_t awh::eth::sctp::receive(const net::socket_t sock, void * buffer, const s
  *
  */
 ssize_t awh::eth::sctp::send(const net::socket_t sock, const void * buffer, const size_t size, const struct sockaddr * addr, const socklen_t length, const struct sctp_sndrcvinfo & info, [[maybe_unused]] const bool complete, const event::type_t type, const event::family_t family) noexcept {
+	// Количество отправленных октетов сообщения
+	size_t sent = 0;
 	// Размер блока полезной нагрузки сообщения
-	size_t payload = size;
+	size_t block = size;
 	/**
 	 * @brief Если потоковое событие и ядро больное: блок по MTU семейства, чтобы ядро не дробило сообщение на DATA-чанки
 	 *
@@ -1960,12 +1962,12 @@ ssize_t awh::eth::sctp::send(const net::socket_t sock, const void * buffer, cons
 			// Если IPv4 семейство адресов
 			case static_cast <uint8_t> (event::family_t::IPV4):
 				// Ограничиваем блок полезной нагрузкой MTU семейства SCTP для IPv4 семейства адресов
-				payload = ::min(payload, static_cast <size_t> (AWH_MTU_SCTP_IPV4_PAYLOAD_SIZE));
+				block = ::min(block, static_cast <size_t> (AWH_MTU_SCTP_IPV4_PAYLOAD_SIZE));
 			break;
 			// Если IPv6 семейство адресов
 			case static_cast <uint8_t> (event::family_t::IPV6):
 				// Ограничиваем блок полезной нагрузкой MTU семейства SCTP для IPv6 семейства адресов
-				payload = ::min(payload, static_cast <size_t> (AWH_MTU_SCTP_IPV6_PAYLOAD_SIZE));
+				block = ::min(block, static_cast <size_t> (AWH_MTU_SCTP_IPV6_PAYLOAD_SIZE));
 			break;
 		}
 	}
@@ -1975,98 +1977,134 @@ ssize_t awh::eth::sctp::send(const net::socket_t sock, const void * buffer, cons
 	#if defined(SCTP_SENDV_SNDINFO) && defined(SCTP_SENDV_SPA)
 		// Буфер отправляемых данных
 		struct iovec iov{};
-		// Устанавливаем размер буфера отправляемых данных
-		iov.iov_len = payload;
-		// Устанавливаем буфер отправляемых данных
-		iov.iov_base = const_cast <void *> (buffer);
-		// Набор параметров отправки сообщения
-		struct sctp_sendv_spa spa{};
-		// Устанавливаем признак заполненности параметров отправки
-		spa.sendv_flags = SCTP_SEND_SNDINFO_VALID;
 		/**
-		 * @brief Устанавливаем опознаватель связи
+		 * @brief Гоним сообщение блоками по MTU, пока остаток не уйдёт целиком
 		 *
-		 * @warning Без него посылка, идущая без адреса получателя, опознаётся системой
-		 *          как заявка на НОВУЮ связь. Sun Solaris и illumos отвечают на это
-		 *          отказом EADDRINUSE - связь по этому адресу уже заведена, - и до
-		 *          получателя доходит ровно первый кусок. Опознаватель приходит
-		 *          известием о смене состояния связи и хранится в метаданных узла
+		 * @details Блок по MTU ограничивает ОДНО обращение, а не сообщение: прежний
+		 *          одиночный вызов уносил ядру лишь первый блок и возвращал его как
+		 *          отправленное целиком, отчего хвост записи молча терялся из вызова
+		 *          (TLS ServerHello 1500 октетов на ALT: первый блок 1380 умирал в
+		 *          decrypt собеседника, обмен вставал). Признак завершения ставится
+		 *          лишь на последнем блоке, иначе граница записи встанет посредине.
 		 *
 		 */
-		spa.sendv_sndinfo.snd_assoc_id = info.sinfo_assoc_id;
-		// Устанавливаем номер потока отправки
-		spa.sendv_sndinfo.snd_sid = info.sinfo_stream;
-		// Устанавливаем идентификатор полезной нагрузки
-		spa.sendv_sndinfo.snd_ppid = info.sinfo_ppid;
-		// Устанавливаем контекст для уведомлений об ошибках
-		spa.sendv_sndinfo.snd_context = info.sinfo_context;
-		// Устанавливаем флаги отправки сообщения
-		spa.sendv_sndinfo.snd_flags = static_cast <uint16_t> (info.sinfo_flags);
-		/**
-		 * Если система несёт политики частичной надёжности
-		 */
-		#if defined(SCTP_SEND_PRINFO_VALID) && defined(SCTP_PR_SCTP_MASK)
+		while(sent < size){
+			// Размер очередного блока не больше остатка и не больше блока по MTU
+			const size_t chunk = ::min(block, (size - sent));
+			// Устанавливаем размер буфера отправляемых данных
+			iov.iov_len = chunk;
+			// Устанавливаем буфер отправляемых данных
+			iov.iov_base = reinterpret_cast <void *> (const_cast <uint8_t *> (reinterpret_cast <const uint8_t *> (buffer)) + sent);
+			// Набор параметров отправки сообщения
+			struct sctp_sendv_spa spa{};
+			// Устанавливаем признак заполненности параметров отправки
+			spa.sendv_flags = SCTP_SEND_SNDINFO_VALID;
 			/**
-			 * @brief Политика частичной надёжности сообщения
+			 * @brief Устанавливаем опознаватель связи
 			 *
-			 * @note У прежнего набора вызовов политика едет не отдельным полем, а
-			 *       младшими разрядами тех же флагов отправки. Современный набор
-			 *       разнёс их порознь, и разряды эти из флагов надлежит убрать -
-			 *       иначе политика уедет дважды, вторым разом как чужой флаг
+			 * @warning Без него посылка, идущая без адреса получателя, опознаётся системой
+			 *          как заявка на НОВУЮ связь. Sun Solaris и illumos отвечают на это
+			 *          отказом EADDRINUSE - связь по этому адресу уже заведена, - и до
+			 *          получателя доходит ровно первый кусок. Опознаватель приходит
+			 *          известием о смене состояния связи и хранится в метаданных узла
 			 *
 			 */
-			const uint16_t policy = static_cast <uint16_t> (info.sinfo_flags & SCTP_PR_SCTP_MASK);
-			// Если политика частичной надёжности установлена
-			if(policy != 0){
-				// Убираем разряды политики из флагов отправки сообщения
-				spa.sendv_sndinfo.snd_flags = static_cast <uint16_t> (info.sinfo_flags & ~SCTP_PR_SCTP_MASK);
-				// Устанавливаем признак заполненности политики частичной надёжности
-				spa.sendv_flags |= SCTP_SEND_PRINFO_VALID;
-				// Устанавливаем политику частичной надёжности
-				spa.sendv_prinfo.pr_policy = policy;
-				// Устанавливаем значение политики частичной надёжности
-				spa.sendv_prinfo.pr_value = info.sinfo_timetolive;
-			}
-		#endif
-		// Флаги отправки сообщения
-		int32_t flags = 0;
-		/**
-		 * @brief Если система умеет подавлять сигнал разорванного канала при отправке
-		 *
-		 * @warning Флаг этот ОБЯЗАТЕЛЕН: отправка в оборванное соединение без него
-		 *          валит процесс потребителя сигналом `SIGPIPE`, а библиотека ронять
-		 *          чужой процесс не смеет. Замер на Debian 12 (движок epoll, ворошитель,
-		 *          зерно 5016): код выхода 141, то есть 128 + `SIGPIPE`, воспроизводится
-		 *          дважды из трёх. Прочие пути отправки движка защищены `MSG_NOSIGNAL`
-		 *          давно; этот оставался открытым, потому что флаги здесь уходят
-		 *          библиотеке, а не ядру напрямую
-		 *
-		 */
-		#if defined(MSG_NOSIGNAL)
-			// Подавляем сигнал разорванного канала
-			flags |= MSG_NOSIGNAL;
-		#endif
-		/**
-		 * @brief Если сообщение завершается на этом куске
-		 *
-		 * @note Граница записи ставится в явном виде лишь тогда, когда включён режим
-		 *       явной границы: без него система закрывает запись на каждой отправке
-		 *       сама, и флаг этот ей ничего не меняет
-		 *
-		 */
-		if(complete)
-			// Устанавливаем флаг границы записи
-			flags |= MSG_EOR;
-		// Выполняем отправку сообщения вместе с метаданными
-		return ::sctp_sendv(sock, &iov, 1, const_cast <struct sockaddr *> (addr), ((addr != nullptr) ? 1 : 0), &spa, sizeof(spa), SCTP_SENDV_SPA, flags);
+			spa.sendv_sndinfo.snd_assoc_id = info.sinfo_assoc_id;
+			// Устанавливаем номер потока отправки
+			spa.sendv_sndinfo.snd_sid = info.sinfo_stream;
+			// Устанавливаем идентификатор полезной нагрузки
+			spa.sendv_sndinfo.snd_ppid = info.sinfo_ppid;
+			// Устанавливаем контекст для уведомлений об ошибках
+			spa.sendv_sndinfo.snd_context = info.sinfo_context;
+			// Устанавливаем флаги отправки сообщения
+			spa.sendv_sndinfo.snd_flags = static_cast <uint16_t> (info.sinfo_flags);
+			/**
+			 * Если система несёт политики частичной надёжности
+			 */
+			#if defined(SCTP_SEND_PRINFO_VALID) && defined(SCTP_PR_SCTP_MASK)
+				/**
+				 * @brief Политика частичной надёжности сообщения
+				 *
+				 * @note У прежнего набора вызовов политика едет не отдельным полем, а
+				 *       младшими разрядами тех же флагов отправки. Современный набор
+				 *       разнёс их порознь, и разряды эти из флагов надлежит убрать -
+				 *       иначе политика уедет дважды, вторым разом как чужой флаг
+				 *
+				 */
+				const uint16_t policy = static_cast <uint16_t> (info.sinfo_flags & SCTP_PR_SCTP_MASK);
+				// Если политика частичной надёжности установлена
+				if(policy != 0){
+					// Убираем разряды политики из флагов отправки сообщения
+					spa.sendv_sndinfo.snd_flags = static_cast <uint16_t> (info.sinfo_flags & ~SCTP_PR_SCTP_MASK);
+					// Устанавливаем признак заполненности политики частичной надёжности
+					spa.sendv_flags |= SCTP_SEND_PRINFO_VALID;
+					// Устанавливаем политику частичной надёжности
+					spa.sendv_prinfo.pr_policy = policy;
+					// Устанавливаем значение политики частичной надёжности
+					spa.sendv_prinfo.pr_value = info.sinfo_timetolive;
+				}
+			#endif
+			// Флаги отправки сообщения
+			int32_t flags = 0;
+			/**
+			 * @brief Если система умеет подавлять сигнал разорванного канала при отправке
+			 *
+			 * @warning Флаг этот ОБЯЗАТЕЛЕН: отправка в оборванное соединение без него
+			 *          валит процесс потребителя сигналом `SIGPIPE`, а библиотека ронять
+			 *          чужой процесс не смеет. Замер на Debian 12 (движок epoll, ворошитель,
+			 *          зерно 5016): код выхода 141, то есть 128 + `SIGPIPE`, воспроизводится
+			 *          дважды из трёх. Прочие пути отправки движка защищены `MSG_NOSIGNAL`
+			 *          давно; этот оставался открытым, потому что флаги здесь уходят
+			 *          библиотеке, а не ядру напрямую
+			 *
+			 */
+			#if defined(MSG_NOSIGNAL)
+				// Подавляем сигнал разорванного канала
+				flags |= MSG_NOSIGNAL;
+			#endif
+			/**
+			 * @brief Если сообщение завершается на этом куске
+			 *
+			 * @note Граница записи ставится в явном виде лишь тогда, когда включён режим
+			 *       явной границы: без него система закрывает запись на каждой отправке
+			 *       сама, и флаг этот ей ничего не меняет
+			 *
+			 */
+			if(complete && ((sent + chunk) >= size))
+				// Устанавливаем флаг границы записи
+				flags |= MSG_EOR;
+			// Результат отправки очередного блока
+			const ssize_t octets = ::sctp_sendv(sock, &iov, 1, const_cast <struct sockaddr *> (addr), ((addr != nullptr) ? 1 : 0), &spa, sizeof(spa), SCTP_SENDV_SPA, flags);
+			// Если блок не ушёл — возвращаем сделанное либо отказ первого блока
+			if(octets <= 0)
+				// Возвращаем сделанное либо отказ первого блока
+				return ((sent > 0) ? static_cast <ssize_t> (sent) : octets);
+			// Учитываем отправленные октеты блока
+			sent += static_cast <size_t> (octets);
+			// Если ядро взяло меньше заказанного блока — остаток вернут вызывающие
+			if(static_cast <size_t> (octets) < chunk)
+				// Выходим из цикла
+				break;
+		}
+		// Выводим количество отправленных октетов сообщения
+		return static_cast <ssize_t> (sent);
 	/**
 	 * Если современного набора вызовов система не несёт
 	 */
 	#else
+		// Буфер отправляемых данных
+		struct iovec iov{};
 		/**
-		 * @brief Буфер отправляемых данных
+		 * @brief Гоним сообщение блоками по MTU, пока остаток не уйдёт целиком
 		 *
 		 * @note Отправка ведётся напрямую, а не вызовом `sctp_sendmsg`
+		 *
+		 * @details Блок по MTU ограничивает ОДНО обращение, а не сообщение: прежний
+		 *          одиночный вызов уносил ядру лишь первый блок и возвращал его как
+		 *          отправленное целиком, отчего хвост записи молча терялся из вызова
+		 *          (TLS ServerHello 1500 октетов на ALT: первый блок 1380 умирал в
+		 *          decrypt собеседника, обмен вставал). Признак завершения ставится
+		 *          лишь на последнем блоке, иначе граница записи встанет посредине.
 		 *
 		 * @warning `sctp_sendmsg` флагов не принимает ВОВСЕ и обращается к ядру с нулём,
 		 *          отчего отправка в оборванное соединение валит процесс потребителя
@@ -2078,72 +2116,87 @@ ssize_t awh::eth::sctp::send(const net::socket_t sock, const void * buffer, cons
 		 *          `SCTP_SNDRCV`, а флаг - ядру
 		 *
 		 */
-		struct iovec iov{};
-		// Устанавливаем размер буфера отправляемых данных
-		iov.iov_len = payload;
-		// Устанавливаем буфер отправляемых данных
-		iov.iov_base = const_cast <void *> (buffer);
-		// Служебные данные сообщения
-		union {
-			// Выравнивание по границе служебной записи
-			struct cmsghdr align;
-			// Место под запись метаданных отправки
-			char space[CMSG_SPACE(sizeof(struct sctp_sndrcvinfo))];
-		} control{};
-		// Объект сообщения для отправки
-		struct msghdr message{};
-		// Устанавливаем адрес удалённой стороны
-		message.msg_name = const_cast <struct sockaddr *> (addr);
-		// Устанавливаем размер адреса удалённой стороны
-		message.msg_namelen = length;
-		// Устанавливаем список буферов данных
-		message.msg_iov = &iov;
-		// Устанавливаем длину списка буферов данных
-		message.msg_iovlen = 1;
-		// Устанавливаем буфер служебных данных
-		message.msg_control = control.space;
-		// Устанавливаем размер служебных данных
-		message.msg_controllen = CMSG_SPACE(sizeof(struct sctp_sndrcvinfo));
-		// Получаем первую служебную запись сообщения
-		struct cmsghdr * cmsg = CMSG_FIRSTHDR(&message);
-		// Устанавливаем уровень служебной записи
-		cmsg->cmsg_level = IPPROTO_SCTP;
-		// Устанавливаем тип служебной записи
-		cmsg->cmsg_type = SCTP_SNDRCV;
-		// Устанавливаем длину служебной записи
-		cmsg->cmsg_len = CMSG_LEN(sizeof(struct sctp_sndrcvinfo));
-		// Переносим метаданные отправки в служебную запись
-		::memcpy(CMSG_DATA(cmsg), &info, sizeof(struct sctp_sndrcvinfo));
-		/**
-		 * @brief Длину служебных данных выставляем ровно по записи
-		 *
-		 * @note Расхождение здесь у систем Sun теряет опознаватель связи, см. запись
-		 *       о длине служебных данных SCTP
-		 *
-		 */
-		message.msg_controllen = cmsg->cmsg_len;
-		// Флаги отправки сообщения
-		int32_t flags = 0;
-		/**
-		 * Если система умеет подавлять сигнал разорванного канала при отправке
-		 */
-		#if defined(MSG_NOSIGNAL)
-			// Подавляем сигнал разорванного канала
-			flags |= MSG_NOSIGNAL;
-		#endif
-		/**
-		 * @brief Отправка по частям здесь невозможна, но отказом это не считается
-		 *
-		 * @details Прежний способ отправки границу записи в явном виде задать не даёт:
-		 *          флагов у него нет вовсе, и сообщение придёт несколькими записями
-		 *          вместо одной. Обмен это не рвёт, и отменять отправку незачем.
-		 *
-		 * @warning Предупреждать отсюда НЕЛЬЗЯ: функция зовётся на всякий кусок, и на
-		 *          четырёх мегабайтах вышло бы больше тысячи одинаковых строк в
-		 *          журнале. О понижении сообщает движок - один раз на узел, при
-		 *          заведении режима явной границы записи
-		 *
-		 */
-		return ::sendmsg(sock, &message, flags);
+		while(sent < size){
+			// Размер очередного блока не больше остатка и не больше блока по MTU
+			const size_t chunk = ::min(block, (size - sent));
+			// Устанавливаем размер буфера отправляемых данных
+			iov.iov_len = chunk;
+			// Устанавливаем буфер отправляемых данных
+			iov.iov_base = reinterpret_cast <void *> (const_cast <uint8_t *> (reinterpret_cast <const uint8_t *> (buffer)) + sent);
+			// Служебные данные сообщения
+			union {
+				// Выравнивание по границе служебной записи
+				struct cmsghdr align;
+				// Место под запись метаданных отправки
+				char space[CMSG_SPACE(sizeof(struct sctp_sndrcvinfo))];
+			} control{};
+			// Объект сообщения для отправки
+			struct msghdr message{};
+			// Устанавливаем адрес удалённой стороны
+			message.msg_name = const_cast <struct sockaddr *> (addr);
+			// Устанавливаем длину списка буферов данных
+			message.msg_iovlen = 1;
+			// Устанавливаем список буферов данных
+			message.msg_iov = &iov;
+			// Устанавливаем размер адреса удалённой стороны
+			message.msg_namelen = length;
+			// Устанавливаем буфер служебных данных
+			message.msg_control = control.space;
+			// Устанавливаем размер служебных данных
+			message.msg_controllen = CMSG_SPACE(sizeof(struct sctp_sndrcvinfo));
+			// Получаем первую служебную запись сообщения
+			struct cmsghdr * cmsg = CMSG_FIRSTHDR(&message);
+			// Устанавливаем тип служебной записи
+			cmsg->cmsg_type = SCTP_SNDRCV;
+			// Устанавливаем уровень служебной записи
+			cmsg->cmsg_level = IPPROTO_SCTP;
+			// Устанавливаем длину служебной записи
+			cmsg->cmsg_len = CMSG_LEN(sizeof(struct sctp_sndrcvinfo));
+			// Переносим метаданные отправки в служебную запись
+			::memcpy(CMSG_DATA(cmsg), &info, sizeof(struct sctp_sndrcvinfo));
+			/**
+			 * @brief Длину служебных данных выставляем ровно по записи
+			 *
+			 * @note Расхождение здесь у систем Sun теряет опознаватель связи, см. запись
+			 *       о длине служебных данных SCTP
+			 *
+			 */
+			message.msg_controllen = cmsg->cmsg_len;
+			// Флаги отправки сообщения
+			int32_t flags = 0;
+			/**
+			 * Если система умеет подавлять сигнал разорванного канала при отправке
+			 */
+			#if defined(MSG_NOSIGNAL)
+				// Подавляем сигнал разорванного канала
+				flags |= MSG_NOSIGNAL;
+			#endif
+			/**
+			 * @brief Отправка по частям здесь невозможна, но отказом это не считается
+			 *
+			 * @details Прежний способ отправки границу записи в явном виде задать не даёт:
+			 *          флагов у него нет вовсе, и сообщение придёт несколькими записями
+			 *          вместо одной. Обмен это не рвёт, и отменять отправку незачем.
+			 *
+			 * @warning Предупреждать отсюда НЕЛЬЗЯ: функция зовётся на всякий кусок, и на
+			 *          четырёх мегабайтах вышло бы больше тысячи одинаковых строк в
+			 *          журнале. О понижении сообщает движок - один раз на узел, при
+			 *          заведении режима явной границы записи
+			 *
+			 */
+			const ssize_t octets = ::sendmsg(sock, &message, flags);
+			// Если блок не ушёл — возвращаем сделанное либо отказ первого блока
+			if(octets <= 0)
+				// Возвращаем сделанное либо отказ первого блока
+				return ((sent > 0) ? static_cast <ssize_t> (sent) : octets);
+			// Учитываем отправленные октеты блока
+			sent += static_cast <size_t> (octets);
+			// Если ядро взяло меньше заказанного блока — остаток вернут вызывающие
+			if(static_cast <size_t> (octets) < chunk)
+				// Выходим из цикла
+				break;
+		}
+		// Выводим количество отправленных октетов сообщения
+		return static_cast <ssize_t> (sent);
 	#endif
 }

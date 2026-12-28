@@ -901,3 +901,46 @@ TEST_F(BufferFixture, PushBufferFormsAndRefusalsBufferTest){
 	// Проверяем неизменность содержимого после отказов
 	ASSERT_EQ(std::string(static_cast <const char *> (buffer.data()), buffer.size()), "moved-buffer-data-tail");
 }
+
+TEST_F(BufferFixture, PushFormsPrepareZeroAndIndexedBufferTest){
+	// Создаём буфер данных
+	awh::buffer_t buffer;
+	// Добавляем текст представлением string_view в буфер
+	ASSERT_TRUE(buffer.push(std::string_view("view-data")));
+	// Добавляем непустой байтовый вектор в буфер
+	ASSERT_TRUE(buffer.push(std::vector <uint8_t> {'-', 'v', 'e', 'c'}));
+	// Добавляем непустой буфер копированием в буфер
+	awh::buffer_t extra;
+	// Заполняем буфер копирования данными
+	ASSERT_TRUE(extra.push(std::string("-buf")));
+	// Добавляем буфер копированием в основной буфер
+	ASSERT_TRUE(buffer.push(extra));
+	// Проверяем содержимое после добавлений всеми формами
+	ASSERT_EQ(std::string(static_cast <const char *> (buffer.data()), buffer.size()), "view-data-vec-buf");
+	// Заготовка нулевого размера обязана отказать пустым указателем
+	ASSERT_EQ(buffer.prepare(0), nullptr);
+	// Число элементов буфера обязано считаться по размеру элемента
+	ASSERT_EQ(buffer.count <uint8_t> (), buffer.size() / sizeof(uint8_t));
+	// Устанавливаем значение по индексу внутри данных
+	buffer.set <uint8_t> (static_cast <uint8_t> ('V'), 0);
+	// Установленное значение обязано читаться обратно по тому же индексу
+	ASSERT_EQ(buffer.at <uint8_t> (0), static_cast <uint8_t> ('V'));
+	// Чтение за пределами числа элементов обязано дать нуль
+	ASSERT_EQ(buffer.at <uint8_t> (buffer.size() + 100), static_cast <uint8_t> (0));
+	// Установка значения за пределами числа элементов обязана молчать без смены содержимого
+	buffer.set <uint8_t> (static_cast <uint8_t> ('Z'), buffer.size() + 100);
+	// Содержимое после отказа записи по индексу обязано сохраниться
+	ASSERT_EQ(std::string(static_cast <const char *> (buffer.data()), buffer.size()).at(0), 'V');
+	// Пустой буфер обязан считать элементы нулём
+	awh::buffer_t empty;
+	// Число элементов пустого буфера обязано быть нулевым
+	ASSERT_EQ(empty.count <uint8_t> (), 0U);
+	// Данные пустого буфера обязаны отсутствовать
+	ASSERT_EQ(empty.data(), nullptr);
+	// Полный сброс буфера обязан освободить память и опустошить содержимое
+	buffer.reset();
+	// Содержимое после полного сброса обязано отсутствовать
+	ASSERT_TRUE(buffer.empty());
+	// Размер после полного сброса обязан быть нулевым
+	ASSERT_EQ(buffer.size(), 0U);
+}

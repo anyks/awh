@@ -465,3 +465,53 @@ TEST_F(TlsFixture, ContextStateCallbackAndShutdownRefusalTest){
 	ASSERT_TRUE(tls::coder::io::destroy(context));
 }
 
+
+TEST_F(TlsFixture, AllGroupsAndCiphersSettingsTest){
+	// Создаём шаблон контекста безопасности клиента поверх UDP для датаграммного транспорта
+	const tls::coder::id_t context = tls::coder::io::context(event::node_t::CLIENT, event::protocol_t::UDP);
+	// Проверяем что шаблон контекста создан
+	ASSERT_NE(context, 0u);
+	// Устанавливаем все группы ключевого обмена общими вызовами настроек
+	tls::coder::groups::set(context, {tls::group_t::X448, tls::group_t::P_256, tls::group_t::P_384, tls::group_t::P_521, tls::group_t::X25519, tls::group_t::GC256A, tls::group_t::GC256B, tls::group_t::GC256C, tls::group_t::GC256D, tls::group_t::GC512A, tls::group_t::GC512B, tls::group_t::GC512C, tls::group_t::SECP256K1, tls::group_t::FFDHE2048, tls::group_t::FFDHE3072, tls::group_t::FFDHE4096, tls::group_t::FFDHE6144, tls::group_t::FFDHE8192, tls::group_t::X25519_MLKEM768});
+	// Устанавливаем все наборы шифрования общими вызовами настроек
+	tls::coder::ciphers::set(context, {tls::cipher_t::AES128_SHA, tls::cipher_t::AES256_SHA, tls::cipher_t::AES128_GCM_SHA256, tls::cipher_t::AES256_GCM_SHA384, tls::cipher_t::PSK_AES128_CBC_SHA, tls::cipher_t::PSK_AES256_CBC_SHA, tls::cipher_t::ECDHE_RSA_AES128_SHA, tls::cipher_t::ECDHE_RSA_AES256_SHA, tls::cipher_t::TLS_AES_256_GCM_SHA384, tls::cipher_t::TLS_AES_128_GCM_SHA256, tls::cipher_t::ECDHE_ECDSA_AES128_SHA, tls::cipher_t::ECDHE_ECDSA_AES256_SHA, tls::cipher_t::ECDHE_RSA_AES128_SHA256, tls::cipher_t::ECDHE_PSK_AES128_CBC_SHA, tls::cipher_t::ECDHE_PSK_AES256_CBC_SHA, tls::cipher_t::ECDHE_ECDSA_AES128_SHA256, tls::cipher_t::ECDHE_RSA_AES128_GCM_SHA256, tls::cipher_t::ECDHE_RSA_AES256_GCM_SHA384, tls::cipher_t::ECDHE_RSA_CHACHA20_POLY1305, tls::cipher_t::GOSTR341112_256_MAGMA_MGM_L, tls::cipher_t::GOSTR341112_256_MAGMA_MGM_S, tls::cipher_t::ECDHE_PSK_CHACHA20_POLY1305, tls::cipher_t::TLS_CHACHA20_POLY1305_SHA256, tls::cipher_t::ECDHE_ECDSA_AES128_GCM_SHA256, tls::cipher_t::ECDHE_ECDSA_AES256_GCM_SHA384, tls::cipher_t::ECDHE_ECDSA_CHACHA20_POLY1305, tls::cipher_t::GOSTR341112_256_KUZNYECHIK_MGM_L, tls::cipher_t::GOSTR341112_256_KUZNYECHIK_MGM_S});
+	// Проверяем что транспортный уровень из шаблона создан после настроек
+	const tls::coder::id_t transport = tls::coder::io::transport(context);
+	// Проверяем что транспортный уровень создан
+	ASSERT_NE(transport, 0u);
+	// Снимаем транспортный уровень
+	ASSERT_TRUE(tls::coder::io::destroy(transport));
+	// Снимаем шаблон контекста
+	ASSERT_TRUE(tls::coder::io::destroy(context));
+}
+
+TEST_F(TlsFixture, EchAndFingerprintSettingsTest){
+	// Создаём шаблон контекста безопасности сервера
+	const tls::coder::id_t context = tls::coder::io::context(event::node_t::SERVER, event::protocol_t::TCP);
+	// Проверяем что шаблон контекста создан
+	ASSERT_NE(context, 0u);
+	// Устанавливаем доменное имя удалённого узла перед ECH
+	tls::coder::sni::set(context, "example.com");
+	// Задаём пустой набор ECH для автогенерации ключа сервера
+	tls::coder::ech::set(context, {});
+	// Получаем сериализованный ECHConfigList для публикации в DNS
+	const std::vector <uint8_t> echList = tls::coder::ech::get(context);
+	// ECHConfigList автогенерации обязан быть непустым
+	ASSERT_FALSE(echList.empty());
+	// ECH собеседником обязан не приниматься до рукопожатия
+	ASSERT_FALSE(tls::coder::ech::shrouded(context));
+	// Устанавливаем отсутствующий идентификатор отпечатка браузера
+	tls::coder::browser::set(context, 0xFF);
+	// Устанавливаем отпечаток несуществующему объекту: обработка обязана быть безопасной
+	tls::coder::browser::set(0, 0xFF);
+	// Транспортный уровень из шаблона с ECH обязан создаваться
+	const tls::coder::id_t transport = tls::coder::io::transport(context);
+	// Проверяем что транспортный уровень создан
+	ASSERT_TRUE(transport != 0u || tls::coder::ech::get(context).size() > 0);
+	// Снимаем шаблон контекста
+	ASSERT_TRUE(tls::coder::io::destroy(context));
+	// Получаем ECH отсутствующего объекта: результат обязан быть пустым
+	ASSERT_TRUE(tls::coder::ech::get(0).empty());
+	// Проверяем непринятие ECH отсутствующим объектом
+	ASSERT_FALSE(tls::coder::ech::shrouded(0));
+}

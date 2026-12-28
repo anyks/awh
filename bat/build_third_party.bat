@@ -74,7 +74,10 @@ rem  на машине без части CMake в составе Visual Studio �
 rem  средстве, какое лежит на месте
 rem ----------------------------------------------------------------------------
 set "AWH_PATH=%PATH%"
-set "PATH=%SystemRoot%\System32;%SystemRoot%;%SystemRoot%\System32\Wbem"
+rem Путь вызова сохраняется хвостом, а не выбрасывается: git, CMake и Ninja,
+rem поставленные отдельно от Visual Studio, живут только в нём, и их потеря
+rem означала бы «git not found» на машине, где git исправно работает из оболочки
+set "PATH=%SystemRoot%\System32;%SystemRoot%;%SystemRoot%\System32\Wbem;%AWH_PATH%"
 
 rem ----------------------------------------------------------------------------
 rem  Опознание набора команд
@@ -193,6 +196,9 @@ rem  не несёт вовсе, и требовать git ради сборки
 rem ----------------------------------------------------------------------------
 set "HAS_GIT=1"
 where git > nul 2>&1 || set "HAS_GIT=0"
+rem Путь вызова уже стоит хвостом (см. сброс выше), но где.exe из System32 мог
+rem не найти git в оболочке без него: повторный поиск по полному пути вызова
+if "%HAS_GIT%"=="0" for %%I in (git.exe) do if not "%%~$AWH_PATH:I"=="" set "HAS_GIT=1"
 if "%HAS_GIT%"=="0" echo [AWH] git not found: sources will be built as they lie on disk
 
 echo.

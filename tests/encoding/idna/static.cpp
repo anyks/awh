@@ -325,6 +325,120 @@ TEST_F(IdnaFixture, BidirectionalMixedDigits){
 	ASSERT_FALSE(bidirectional({0x0301}));
 }
 
+TEST_F(IdnaFixture, RemainingValidateBranches){
+	// Получившаяся запись доменного имени
+	string result = "";
+	// Код ошибки приведения доменного имени
+	awh::idna::error_t error = awh::idna::error_t::NONE;
+	// Метка с опускаемым мягким переносом обязана приводиться без него
+	ASSERT_TRUE(toAscii("cafe\u00AD.com", result, error));
+	// Метка с третьим и четвёртым знаками переноса обязана отклоняться
+	ASSERT_FALSE(toAscii("ab--cd.com", result, error));
+	// Код ошибки размещения переноса обязан быть HYPHEN
+	ASSERT_EQ(error, awh::idna::error_t::HYPHEN);
+	// Метка, начинающаяся сочетающимся знаком, обязана отклоняться
+	ASSERT_FALSE(toAscii("\u0301abc.com", result, error));
+	// Код ошибки ведущего сочетающегося знака обязан быть LEADING_MARK
+	ASSERT_EQ(error, awh::idna::error_t::LEADING_MARK);
+	// Метка с недопустимым символом внутри обязана отклоняться недопустимым символом
+	ASSERT_FALSE(toAscii("a\uFFFEb.com", result, error));
+	// Код ошибки недопустимого символа обязан быть DISALLOWED
+	ASSERT_EQ(error, awh::idna::error_t::DISALLOWED);
+	// Метка с соединителем без сочетания обязана отклоняться контекстом
+	ASSERT_FALSE(toAscii("a\u200Db.com", result, error));
+	// Код ошибки соединителя обязан быть CONTEXT
+	ASSERT_EQ(error, awh::idna::error_t::CONTEXT);
+	// Метка справа налево со смешанными цифрами обязана отклоняться двунаправленным правилом
+	ASSERT_FALSE(toAscii("\xD7\x90" "1\xD9\xA1\xD7\x91.com", result, error));
+	// Код ошибки двунаправленного правила обязан быть BIDI
+	ASSERT_EQ(error, awh::idna::error_t::BIDI);
+	// Метка с опускаемым символом обязана приводиться без него
+	ASSERT_TRUE(toAscii("a\xC2\xAD" "b.com", result, error));
+	// Набор кодовых значений преобразования символа вне таблицы
+	vector <uint32_t> extra;
+	// Символ вне таблицы преобразований обязан отклоняться недопустимым
+	ASSERT_EQ(status(0x10FFFF, extra), status_t::DISALLOWED);
+	// Имя с завершающей точкой обязано приводиться со снятой проверкой длины пустой метки
+	ASSERT_TRUE(toAscii("example.com.", result, error, static_cast <uint16_t> (DEFAULT_MODE & ~static_cast <uint16_t> (option_t::LENGTH))));
+	// Обратное приведение имени с завершающей точкой обязано сохранять пустую последнюю метку
+	ASSERT_TRUE(toUnicode("example.com.", result, error, static_cast <uint16_t> (DEFAULT_MODE & ~static_cast <uint16_t> (option_t::LENGTH))));
+	// Обратное приведение имени с пустой меткой обязано запоминать ошибку длины
+	ASSERT_FALSE(toUnicode("example..com", result, error));
+	// Код ошибки пустой метки при обратном приведении обязан быть LABEL_LENGTH
+	ASSERT_EQ(error, awh::idna::error_t::LABEL_LENGTH);
+	// Обратное приведение неразобранной метки обязано оставлять её без изменений с ошибкой
+	ASSERT_FALSE(toUnicode("xn--a-ecp.ru", result, error));
+	// Обратное приведение метки с нарушением двунаправленного правила обязано запоминать ошибку
+	ASSERT_FALSE(toUnicode("\xD7\x90\xD7\x91" "-.com", result, error));
+	// Код ошибки двунаправленного правила при обратном приведении обязан быть BIDI
+	ASSERT_EQ(error, awh::idna::error_t::BIDI);
+}
+
+TEST_F(IdnaFixture, SeparateStd3MappedAndRestoreBranches){
+	// Получившаяся запись доменного имени
+	string result = "";
+	// Код ошибки приведения доменного имени
+	awh::idna::error_t error = awh::idna::error_t::NONE;
+	// Набор кодовых значений преобразования символа
+	vector <uint32_t> mapped;
+	// Полноширинное подчёркивание обязано иметь состояние STD3_MAPPED
+	ASSERT_EQ(status(0xFF3F, mapped), status_t::DISALLOWED_STD3_MAPPED);
+	// Режим без STD3 обязан пропускать преобразуемый вне STD3 символ
+	ASSERT_TRUE(toAscii("a\xEF\xBC\xBF" "b.com", result, error, static_cast <uint16_t> (DEFAULT_MODE & ~static_cast <uint16_t> (option_t::STD3))));
+	// Режим со STD3 обязан отклонять преобразуемый вне STD3 символ
+	ASSERT_FALSE(toAscii("a\xEF\xBC\xBF" "b.com", result, error, static_cast <uint16_t> (DEFAULT_MODE | static_cast <uint16_t> (option_t::STD3))));
+	// Код ошибки STD3-преобразования обязан быть DISALLOWED
+	ASSERT_EQ(error, awh::idna::error_t::DISALLOWED);
+	// Имя с разделителем U+3002 обязано разбиваться на метки по точке после преобразования
+	ASSERT_TRUE(toAscii("example\xE3\x80\x82" "com", result, error));
+	// Запись метки префикса с не-ASCII хвостом обязана отклоняться кодировкой при обратном приведении
+	ASSERT_FALSE(toUnicode("xn--\xD0\xBF.com", result, error));
+	// Код ошибки префиксной метки при обратном приведении обязан быть PUNYCODE
+	ASSERT_EQ(error, awh::idna::error_t::PUNYCODE);
+	// Имя с завершающей точкой обязано приводиться с проверкой длины без ошибки пустой конечной метки
+	ASSERT_TRUE(toAscii("example.com.", result, error));
+	// Обратное приведение имени с завершающей точкой с проверкой длины обязано сохранять пустую метку
+	ASSERT_TRUE(toUnicode("example.com.", result, error));
+	// Метка из префиксной записи с пустым телом обязана запоминать ошибку кодировки
+	ASSERT_FALSE(toUnicode("xn--.com", result, error));
+	// Код ошибки пустой префиксной метки обязан быть PUNYCODE
+	ASSERT_EQ(error, awh::idna::error_t::PUNYCODE);
+	// Имя с недопустимым символом обязано отклоняться в разборе
+	ASSERT_FALSE(toAscii("a\xEF\xBF\xBE" "b.com", result, error));
+	// Код ошибки недопустимого символа в разборе обязан быть DISALLOWED
+	ASSERT_EQ(error, awh::idna::error_t::DISALLOWED);
+	// Префиксная запись эсцет обязана приводиться при переходном режиме
+	ASSERT_TRUE(toAscii("xn--fa-hia.de", result, error, static_cast <uint16_t> (DEFAULT_MODE | static_cast <uint16_t> (option_t::TRANSITIONAL))));
+	// Имя с пустой меткой при прямом приведении с длиной обязано отклоняться длиной метки
+	ASSERT_FALSE(toAscii("example..com", result, error));
+	// Код ошибки пустой метки при прямом приведении обязан быть LABEL_LENGTH
+	ASSERT_EQ(error, awh::idna::error_t::LABEL_LENGTH);
+}
+
+
+TEST_F(IdnaFixture, ValidateIsolatedBranches){
+	// Получившаяся запись доменного имени
+	string result = "";
+	// Код ошибки приведения доменного имени
+	awh::idna::error_t error = awh::idna::error_t::NONE;
+	// Префиксная метка с разложенным содержимым обязана отклоняться ненормализованной при обратном приведении
+	ASSERT_FALSE(toUnicode("xn--cafe-yvc.com", result, error));
+	// Код ошибки ненормализованного содержимого обязан быть NOT_NORMAL
+	ASSERT_EQ(error, awh::idna::error_t::NOT_NORMAL);
+	// Имя с недопустимой записью UTF-8 обязано отклоняться при обратном приведении в разборе
+	ASSERT_FALSE(toUnicode("\xD0.com", result, error));
+	// Код ошибки недопустимой записи при обратном приведении обязан быть ENCODING
+	ASSERT_EQ(error, awh::idna::error_t::ENCODING);
+	// Имя с недопустимым символом обязано отклоняться при обратном приведении в разборе
+	ASSERT_FALSE(toUnicode("a\xEF\xBF\xBE" "b.com", result, error));
+	// Код ошибки недопустимого символа при обратном приведении обязан быть DISALLOWED
+	ASSERT_EQ(error, awh::idna::error_t::DISALLOWED);
+	// Символ вне таблицы обязан отклоняться недопустимым по коду выше таблицы
+	vector <uint32_t> spare;
+	// Код 0x11FFFF обязан не находиться в таблице преобразований
+	ASSERT_EQ(status(0x11FFFF, spare), status_t::DISALLOWED);
+}
+
 TEST_F(IdnaFixture, WithoutStd3UnderscorePasses){
 	// Режим без STD3 обязан пропускать подчёркивание в метке
 	ASSERT_FALSE(toAscii("a_b.com", static_cast <uint16_t> (DEFAULT_MODE & ~static_cast <uint16_t> (option_t::STD3))).empty());

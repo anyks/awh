@@ -103,7 +103,7 @@ TEST_F(Socks5Fixture, HandshakeNoAuthTest){
 	ASSERT_EQ(data[1], 0x00);
 	// Проверяем что сервер перешёл в состояние ожидания запроса подключения
 	ASSERT_EQ(sctx.state, state_t::CONNECT);
-	// Выполняем разбор выбранного метода на клиенте
+	// Выбранный метод обязан разбираться на клиенте
 	ASSERT_TRUE(client->parse(data, size, cctx));
 	// Проверяем что клиент перешёл в состояние отправки запроса подключения
 	ASSERT_EQ(cctx.state, state_t::CONNECT);
@@ -123,7 +123,7 @@ TEST_F(Socks5Fixture, HandshakeNoAuthTest){
 	ASSERT_EQ(data[3], 0x03);
 	// Проверяем размер доменного имени в запросе
 	ASSERT_EQ(data[4], 0x09);
-	// Выполняем разбор запроса CONNECT на сервере
+	// Запрос CONNECT обязан разбираться на сервере
 	ASSERT_TRUE(server->parse(data, size, sctx));
 	// Проверяем что сервер перешёл в состояние рукопожатия
 	ASSERT_EQ(sctx.state, state_t::HANDSHAKE);
@@ -184,7 +184,7 @@ TEST_F(Socks5Fixture, AuthSuccessTest){
 	ASSERT_TRUE(server->buffer(&data, size, sctx));
 	// Проверяем что сервер выбрал метод аутентификации по паролю
 	ASSERT_EQ(data[1], 0x02);
-	// Выполняем разбор выбранного метода на клиенте
+	// Выбранный метод обязан разбираться на клиенте
 	ASSERT_TRUE(client->parse(data, size, cctx));
 	// Проверяем что клиент перешёл в состояние отправки пакета авторизации
 	ASSERT_EQ(cctx.state, state_t::AUTH);
@@ -239,7 +239,7 @@ TEST_F(Socks5Fixture, AuthWrongPasswordTest){
 	ASSERT_TRUE(server->parse(data, size, sctx));
 	// Формируем ответ сервера с требованием аутентификации
 	ASSERT_TRUE(server->buffer(&data, size, sctx));
-	// Выполняем разбор выбранного метода на клиенте
+	// Выбранный метод обязан разбираться на клиенте
 	ASSERT_TRUE(client->parse(data, size, cctx));
 	// Формируем пакет авторизации клиента
 	ASSERT_TRUE(client->buffer(&data, size, cctx));
@@ -347,7 +347,7 @@ TEST_F(Socks5Fixture, ResponseWrongVersionTest){
 	cctx.state = state_t::REQUEST;
 	// Формируем ответ с версией протокола SOCKS4
 	const uint8_t frame[] = {0x04, 0x00};
-	// Выполняем разбор ответа на клиенте
+	// Ответ на запрос CONNECT обязан разбираться на клиенте
 	ASSERT_TRUE(client->parse(frame, sizeof(frame), cctx));
 	// Проверяем что клиент перешёл в состояние ошибки
 	ASSERT_EQ(cctx.state, state_t::BROKEN);
@@ -412,7 +412,7 @@ TEST_F(Socks5Fixture, BindNotSupportedTest){
 	ASSERT_EQ(sctx.status, status_t::NOCOMMAND);
 	// Формируем ответ сервера с отказом
 	ASSERT_TRUE(server->buffer(&data, size, sctx));
-	// Выполняем разбор ответа на клиенте
+	// Ответ на запрос CONNECT обязан разбираться на клиенте
 	ASSERT_TRUE(client->parse(data, size, cctx));
 	// Проверяем что клиент перешёл в состояние ошибки
 	ASSERT_EQ(cctx.state, state_t::BROKEN);
@@ -566,4 +566,158 @@ TEST_F(Socks5Fixture, ConnectWithoutHostTest){
 	size_t size    = 0;
 	// Проверяем что формирование запроса без хоста неуспешно
 	ASSERT_FALSE(client->buffer(&data, size, cctx));
+}
+
+/**
+ * @brief Метод проверки IPv6-адресов в запросе CONNECT и UDP-заголовке
+ *
+ */
+TEST_F(Socks5Fixture, IPv6ConnectAndUdpTest){
+	// Создаём объект клиента SOCKS5
+	std::unique_ptr <socks5::client_t> client = this->makeClient();
+	// Создаём объект сервера SOCKS5
+	std::unique_ptr <socks5::server_t> server = this->makeServer();
+	// Создаём контексты обмена данными клиента и сервера
+	socks5_t::ctx_t cctx, sctx;
+	// Устанавливаем состояние отправки запроса подключения на клиенте
+	cctx.state = state_t::CONNECT;
+	// Устанавливаем команду подключения
+	cctx.command = command_t::CONNECT;
+	// Создаём объект IPv6-адреса хоста
+	std::unique_ptr <awh::net::attr_net_t> netHost = std::make_unique <awh::net::attr_net_t> ();
+	// Устанавливаем тип адреса IPv6
+	netHost->type = awh::net::type_t::IPV6;
+	// Устанавливаем порт IPv6-адреса
+	netHost->port = 8443;
+	// Создаём объект IPv6-адреса
+	netHost->ip = std::make_unique <awh::net::addr_net_ipv6_t> ();
+	// Устанавливаем адрес ::1
+	awh_cast <awh::net::addr_net_ipv6_t *> (netHost->ip.get())->address = {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1};
+	// Устанавливаем хост контекста клиента
+	cctx.host = std::move(netHost);
+	// Устанавливаем состояние ожидания запроса подключения на сервере
+	sctx.state = state_t::CONNECT;
+	// Буфер и размер сформированного кадра
+	uint8_t * data = nullptr;
+	// Размер сформированного кадра
+	size_t size    = 0;
+	// Формируем запрос CONNECT с IPv6-адресом
+	ASSERT_TRUE(client->buffer(&data, size, cctx));
+	// Проверяем код команды подключения в запросе
+	ASSERT_EQ(data[1], 0x01);
+	// Проверяем тип адреса IPv6 в запросе
+	ASSERT_EQ(data[3], 0x04);
+	// Проверяем размер запроса CONNECT с IPv6-адресом (4 + 16 + 2)
+	ASSERT_EQ(size, 22u);
+	// Запрос CONNECT обязан разбираться на сервере
+	ASSERT_TRUE(server->parse(data, size, sctx));
+	// Проверяем что сервер разрешил подключение
+	ASSERT_EQ(sctx.status, status_t::SUCCESS);
+	// Проверяем тип полученного адреса
+	ASSERT_EQ(sctx.host->type, awh::net::type_t::IPV6);
+	// Проверяем порт полученного адреса
+	ASSERT_EQ(static_cast <awh::net::attr_net_t *> (sctx.host.get())->port, 8443);
+	// Формируем ответ сервера на запрос CONNECT
+	ASSERT_TRUE(server->buffer(&data, size, sctx));
+	// Ответ на запрос CONNECT обязан разбираться на клиенте
+	ASSERT_TRUE(client->parse(data, size, cctx));
+	// Проверяем что клиент в состоянии рукопожатия
+	ASSERT_EQ(cctx.state, state_t::HANDSHAKE);
+	// Создаём объект UDP заголовка исходящей датаграммы
+	socks5_t::udp_head_t udpOut;
+	// Создаём объект IPv6-адреса получателя
+	std::unique_ptr <awh::net::attr_net_t> udpHost = std::make_unique <awh::net::attr_net_t> ();
+	// Устанавливаем тип адреса IPv6
+	udpHost->type = awh::net::type_t::IPV6;
+	// Устанавливаем порт IPv6-адреса
+	udpHost->port = 53;
+	// Создаём объект IPv6-адреса
+	udpHost->ip = std::make_unique <awh::net::addr_net_ipv6_t> ();
+	// Устанавливаем адрес ::1
+	awh_cast <awh::net::addr_net_ipv6_t *> (udpHost->ip.get())->address = {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1};
+	// Устанавливаем хост UDP заголовка
+	udpOut.host = std::move(udpHost);
+	// Буфер и размер сформированного UDP заголовка
+	uint8_t * header = nullptr;
+	// Размер сформированного кадра
+	size_t hsize     = 0;
+	// Формируем UDP заголовок с IPv6-адресом
+	ASSERT_TRUE(client->buffer(&header, hsize, udpOut));
+	// Проверяем тип адреса IPv6 в UDP заголовке
+	ASSERT_EQ(header[3], 0x04);
+	// Проверяем размер UDP заголовка с IPv6-адресом (4 + 16 + 2)
+	ASSERT_EQ(hsize, 22u);
+	// Создаём объект UDP заголовка входящей датаграммы
+	socks5_t::udp_head_t udpIn;
+	// UDP заголовок обязан разбираться на сервере
+	ASSERT_TRUE(server->parse(header, hsize, udpIn));
+	// Проверяем тип полученного адреса
+	ASSERT_EQ(udpIn.host->type, awh::net::type_t::IPV6);
+	// Проверяем порт полученного адреса
+	ASSERT_EQ(static_cast <awh::net::attr_net_t *> (udpIn.host.get())->port, 53);
+	// Формируем ответный UDP заголовок на сервере
+	ASSERT_TRUE(server->buffer(&header, hsize, udpIn));
+	// Проверяем тип адреса IPv6 в ответном заголовке
+	ASSERT_EQ(header[3], 0x04);
+}
+
+/**
+ * @brief Метод проверки FQDN и IPv6 в UDP-заголовке на стороне клиента
+ *
+ */
+TEST_F(Socks5Fixture, UdpFqdnAndIpv6OnClientTest){
+	// Создаём объект клиента SOCKS5
+	std::unique_ptr <socks5::client_t> client = this->makeClient();
+	// Создаём объект сервера SOCKS5
+	std::unique_ptr <socks5::server_t> server = this->makeServer();
+	// Создаём объект UDP заголовка исходящей датаграммы с FQDN
+	socks5_t::udp_head_t udpOut;
+	// Устанавливаем хост конечного получателя датаграммы
+	udpOut.host = ::makeFQDN("anyks.com", 53);
+	// Буфер и размер сформированного UDP заголовка
+	uint8_t * header = nullptr;
+	// Размер сформированного кадра
+	size_t size      = 0;
+	// Формируем UDP заголовок датаграммы
+	ASSERT_TRUE(client->buffer(&header, size, udpOut));
+	// Создаём объект UDP заголовка входящей датаграммы на клиенте
+	socks5_t::udp_head_t udpIn;
+	// UDP заголовок обязан разбираться на клиенте
+	ASSERT_TRUE(client->parse(header, size, udpIn));
+	// Проверяем что адрес конечного получателя получен
+	ASSERT_TRUE(udpIn.host != nullptr);
+	// Проверяем тип полученного адреса
+	ASSERT_EQ(udpIn.host->type, awh::net::type_t::FQDN);
+	// Проверяем доменное имя полученного адреса
+	ASSERT_EQ(static_cast <awh::net::attr_fqdn_t *> (udpIn.host.get())->domain, "anyks.com");
+	// Проверяем порт полученного адреса
+	ASSERT_EQ(static_cast <awh::net::attr_fqdn_t *> (udpIn.host.get())->port, 53);
+	// Создаём объект UDP заголовка исходящей датаграммы с IPv6
+	socks5_t::udp_head_t udp6Out;
+	// Создаём объект IPv6-адреса получателя
+	std::unique_ptr <awh::net::attr_net_t> udpHost = std::make_unique <awh::net::attr_net_t> ();
+	// Устанавливаем тип адреса IPv6
+	udpHost->type = awh::net::type_t::IPV6;
+	// Устанавливаем порт IPv6-адреса
+	udpHost->port = 53;
+	// Создаём объект IPv6-адреса
+	udpHost->ip = std::make_unique <awh::net::addr_net_ipv6_t> ();
+	// Устанавливаем адрес ::1
+	awh_cast <awh::net::addr_net_ipv6_t *> (udpHost->ip.get())->address = {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1};
+	// Устанавливаем хост UDP заголовка
+	udp6Out.host = std::move(udpHost);
+	// Формируем UDP заголовок с IPv6-адресом
+	ASSERT_TRUE(client->buffer(&header, size, udp6Out));
+	// Создаём объект UDP заголовка входящей датаграммы на клиенте
+	socks5_t::udp_head_t udp6In;
+	// UDP заголовок с IPv6-адресом обязан разбираться на клиенте
+	ASSERT_TRUE(client->parse(header, size, udp6In));
+	// Проверяем тип полученного адреса
+	ASSERT_EQ(udp6In.host->type, awh::net::type_t::IPV6);
+	// Проверяем порт полученного адреса
+	ASSERT_EQ(static_cast <awh::net::attr_net_t *> (udp6In.host.get())->port, 53);
+	// Формируем ответный UDP заголовок с FQDN на сервере
+	ASSERT_TRUE(server->buffer(&header, size, udpIn));
+	// Проверяем тип адреса FQDN в ответном заголовке
+	ASSERT_EQ(header[3], 0x03);
 }

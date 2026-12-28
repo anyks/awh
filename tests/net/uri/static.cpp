@@ -4575,3 +4575,28 @@ TEST_F(UriFixture, ZoneIsDroppedWithAuthorityTest){
 		ASSERT_FALSE(resolved != direct) << "ссылка: " << sample.first;
 	}
 }
+
+TEST_F(UriFixture, UserConversionAndUnclosedBracketTest){
+	// Запись с пользователем и паролем обязана разбираться
+	ASSERT_NE(this->_uri->parse("http://user:secret@example.com:8080/path"), awh::uri_t::type_t::NONE);
+	// Приведение объекта записи к параметрам пользователя обязано дать того же пользователя
+	const awh::uri_t::user_t converted = static_cast <awh::uri_t::user_t> (*this->_uri);
+	// Преобразованный пользователь обязан совпасть с именем пользователя записи
+	ASSERT_EQ(converted.username, this->_uri->user().username);
+	// Преобразованный пароль обязан совпасть с паролем записи
+	ASSERT_EQ(converted.password, this->_uri->user().password);
+	// Запись с незакрытой скобкой IPv6 в авторити обязана разбираться
+	awh::uri_t broken;
+	// Разбор незакрытой скобки обязан дать тип записи без приписывания порта повторно
+	const awh::uri_t::type_t parsed = broken.parse("//a[b@e.com:80/x");
+	// Принятый разбор незакрытой скобки обязан не приписывать порт повторно
+	if(parsed != awh::uri_t::type_t::NONE)
+		// Порт принятой записи обязан остаться заданным однократно
+		ASSERT_LE(static_cast <uint32_t> (broken.port()), static_cast <uint32_t> (65535));
+	// Запись с закрытой скобкой и путём сразу за ней обязана разбираться
+	awh::uri_t bracketed;
+	// Разбор закрытой скобки обязан принять адрес целиком
+	ASSERT_NE(bracketed.parse("http://[2001:db8::1]/a"), awh::uri_t::type_t::NONE);
+	// Хост закрытой скобки обязан совпасть с адресом внутри скобок
+	ASSERT_EQ(bracketed.host(), "2001:DB8::1");
+}

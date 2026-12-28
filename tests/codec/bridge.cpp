@@ -610,7 +610,7 @@ TEST(CodecBridge, DecodeYAML){
 		"nested:\n"
 		"  port: 8080\n"
 		"\"a/b\": косая\n";
-	// Выполняем перевод записи YAML в дерево
+	// Запись YAML обязана переводиться в дерево
 	ASSERT_TRUE(bridge.decode(text, value, bridge_t::format_t::YAML));
 	// Выполняем проверку вида собранного дерева
 	ASSERT_TRUE(value.is(abc::type_t::MAP));
@@ -927,7 +927,7 @@ TEST(CodecBridge, RoundTripYAML){
 		"nested:\n"
 		"  port: 8080\n"
 		"\"a/b\": косая\n";
-	// Выполняем перевод записи YAML в дерево значений
+	// Запись YAML обязана переводиться в дерево значений
 	ASSERT_TRUE(bridge.decode(text, first, bridge_t::format_t::YAML));
 	// Собираемая запись первого прохода
 	string once = "";
@@ -4956,4 +4956,57 @@ TEST(CodecBridge, NestedMapInINISectionFollowsNarrow) {
 	ASSERT_TRUE(bridge.encode(tree, text, bridge_t::format_t::INI)) << "пропуск вложенного отображения отвечен отказом";
 	// Проверяем то, что простое свойство раздела уцелело
 	ASSERT_NE(text.find("localhost"), string::npos) << "простое свойство раздела потеряно; собрано: " << text;
+}
+
+
+TEST(CodecBridge, TildeAndSlashEscapedInNames) {
+	// Создаём мост кодеков
+	bridge_t bridge;
+	// Разбираемая запись YAML с именем, несущим тильду и косую черту
+	const string text =
+		"\"a~/b\": tilde-slash\n"
+		"plain: value\n";
+	// Собираемое дерево значений контейнера ABC
+	abc::value_t value;
+	// Запись YAML обязана переводиться в дерево
+	ASSERT_TRUE(bridge.decode(text, value, bridge_t::format_t::YAML));
+	// Дерево обязано содержать исходное имя с тильдой и косой чертой
+	ASSERT_TRUE(value.contains("a~/b")) << "имя с тильдой и косой чертой потеряно: отменяющая запись RFC 6901 не снята";
+	// Значение особого имени обязано совпасть с исходным
+	ASSERT_EQ(value["a~/b"].text(), "tilde-slash");
+	// Собираемая запись YAML
+	string record = "";
+	// Перевод дерева обратно в YAML обязан пройти
+	ASSERT_TRUE(bridge.encode(value, record, bridge_t::format_t::YAML)) << "собрано: " << record;
+	// Запись обязана содержать исходное имя поля
+	ASSERT_NE(record.find("a~/b"), string::npos) << "собрано: " << record;
+}
+
+TEST(CodecBridge, TextNarrowBinaryAndStampBranches) {
+	// Создаём мост кодеков
+	bridge_t bridge;
+	// Извлекаем настройки моста кодеков
+	bridge_t::settings_t settings = bridge.settings();
+	// Устанавливаем правило обращения в знаки
+	settings.narrow = bridge_t::narrow_t::TEXT;
+	// Устанавливаем настройки моста кодеков
+	bridge.settings(settings);
+	// Собираемое дерево с двоичными данными и отметкой времени
+	abc::value_t tree(abc::kind_t::MAP);
+	// Укладываем двоичные данные полем дерева
+	tree["blob"] = abc::value_t(abc::kind_t::BLOB);
+	// Укладываем отметку времени полем дерева
+	tree["stamp"] = abc::value_t(abc::kind_t::TIME);
+	// Укладываем конечное дробное полем дерева
+	tree["ratio"] = abc::value_t(2.5);
+	// Собираемая запись JSON
+	string text = "";
+	// Перевод дерева правилом обращения в знаки обязан пройти
+	ASSERT_TRUE(bridge.encode(tree, text, bridge_t::format_t::JSON)) << "собрано: " << text;
+	// Запись обязана содержать двоичные данные обращёнными в знаки
+	ASSERT_NE(text.find("blob"), string::npos) << "собрано: " << text;
+	// Запись обязана содержать отметку времени обращённой в знаки
+	ASSERT_NE(text.find("stamp"), string::npos) << "собрано: " << text;
+	// Запись обязана содержать дробное значение как есть
+	ASSERT_NE(text.find("2.5"), string::npos) << "собрано: " << text;
 }
