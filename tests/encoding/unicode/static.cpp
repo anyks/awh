@@ -1,0 +1,113 @@
+/**
+ * @file static.cpp
+ * @date 2026-12-28
+ *
+ * @license{LicenseRef-AWH-1.0}
+ *
+ * @author Yuriy Lobarev
+ *
+ * @telegram{forman}
+ * @phone{+7 (910) 983-95-90}
+ *
+ * @email forman@anyks.com
+ * @site https://anyks.com
+ *
+ * @brief Статические тесты модуля Юникода — проверка обладания символом свойствами
+ *        общих категорий, расширенных классов и классов POSIX, а также письменностей
+ *
+ * @copyright Copyright © 2026
+ *
+ */
+
+/**
+ * Подключаем заголовочный файл
+ */
+#include "unicode.hpp"
+
+/**
+ * Используем пространство имён AWH
+ */
+using namespace awh;
+/**
+ * Используем пространство имён свойств Юникода
+ */
+using namespace awh::unicode;
+
+/**
+ * @brief Проверка расширенных классов букв, слов и пробелов
+ *
+ */
+TEST_F(UnicodeFixture, ExtendedClassesHold){
+	// Латинская буква строчная обязана входить в классы букв и слова
+	ASSERT_TRUE(holds(0x61, static_cast <uint16_t> (property_id_t::XAN)));
+	// Цифра обязана входить в классы букв и цифр и слова
+	ASSERT_TRUE(holds(0x37, static_cast <uint16_t> (property_id_t::XAN)));
+	// Неотступающий знак обязан входить в класс слова
+	ASSERT_TRUE(holds(0x0301, static_cast <uint16_t> (property_id_t::UCP_WORD)));
+	// Соединительная пунктуация обязана входить в класс слова
+	ASSERT_TRUE(holds(0x203F, static_cast <uint16_t> (property_id_t::UCP_WORD)));
+	// Буква обязана входить в класс слова расширенного вида
+	ASSERT_TRUE(holds(0x61, static_cast <uint16_t> (property_id_t::XWD)));
+	// Табуляция обязана входить в классы пробелов
+	ASSERT_TRUE(holds(0x09, static_cast <uint16_t> (property_id_t::UCP_SPACE)));
+	// Разделитель гласной обязана входить в классы пробелов расширенного вида
+	ASSERT_TRUE(holds(0x180E, static_cast <uint16_t> (property_id_t::XSP)));
+	// Обычный пробел обязан входить в класс пробелов
+	ASSERT_TRUE(holds(0x20, static_cast <uint16_t> (property_id_t::XPS)));
+	// Буква не обязана входить в класс пробелов
+	ASSERT_FALSE(holds(0x61, static_cast <uint16_t> (property_id_t::UCP_SPACE)));
+}
+
+/**
+ * @brief Проверка классов пунктуации, видимых и печатаемых символов POSIX
+ *
+ */
+TEST_F(UnicodeFixture, PosixClassesHold){
+	// Дефис обязан входить в пунктуацию POSIX
+	ASSERT_TRUE(holds(0x2D, static_cast <uint16_t> (property_id_t::PX_PUNCT)));
+	// Знак доллара обязан входить в пунктуацию POSIX как символ набора ASCII
+	ASSERT_TRUE(holds(0x24, static_cast <uint16_t> (property_id_t::PX_PUNCT)));
+	// Буква кириллицы не обязана входить в пунктуацию POSIX
+	ASSERT_FALSE(holds(0x430, static_cast <uint16_t> (property_id_t::PX_PUNCT)));
+	// Буква обязана входить в видимые и печатаемые символы
+	ASSERT_TRUE(holds(0x61, static_cast <uint16_t> (property_id_t::PX_GRAPH)));
+	// Буква обязана входить в печатаемые символы
+	ASSERT_TRUE(holds(0x61, static_cast <uint16_t> (property_id_t::PX_PRINT)));
+	// Пробел обязан входить в печатаемые, но не в видимые символы
+	ASSERT_TRUE(holds(0x20, static_cast <uint16_t> (property_id_t::PX_PRINT)));
+	// Пробел не обязан входить в видимые символы
+	ASSERT_FALSE(holds(0x20, static_cast <uint16_t> (property_id_t::PX_GRAPH)));
+	// Управляющий символ не обязан входить в видимые символы
+	ASSERT_FALSE(holds(0x01, static_cast <uint16_t> (property_id_t::PX_GRAPH)));
+	// Разделитель гласной обязан входить в печатаемые, но не в видимые символы
+	ASSERT_TRUE(holds(0x180E, static_cast <uint16_t> (property_id_t::PX_PRINT)));
+	// Разделитель гласной не обязан входить в видимые символы
+	ASSERT_FALSE(holds(0x180E, static_cast <uint16_t> (property_id_t::PX_GRAPH)));
+	// Шестнадцатеричная цифра обязана входить в класс xdigit
+	ASSERT_TRUE(holds(0x39, static_cast <uint16_t> (property_id_t::PX_XDIGIT)));
+	// Полноширинная шестнадцатеричная цифра обязана входить в класс xdigit
+	ASSERT_TRUE(holds(0xFF46, static_cast <uint16_t> (property_id_t::PX_XDIGIT)));
+	// Буква вне шестнадцатеричных не обязана входить в класс xdigit
+	ASSERT_FALSE(holds(0x47, static_cast <uint16_t> (property_id_t::PX_XDIGIT)));
+}
+
+/**
+ * @brief Проверка письменностей символа и их расширений
+ *
+ */
+TEST_F(UnicodeFixture, ScriptsAndExtensionsHold){
+	// Буфер письменностей символа
+	uint16_t output[8] = {0};
+	// Число письменностей латинской буквы обязано быть ненулевым
+	ASSERT_GT(scripts(0x61, output, 8), static_cast <size_t> (0));
+	// Первая письменность латинской буквы обязана быть латинской: скрипты отдаются номерами без базы
+	ASSERT_EQ(output[0], 74);
+	// Число письменностей при нулевом буфере обязано быть нулевым
+	ASSERT_EQ(scripts(0x61, nullptr, 0), static_cast <size_t> (0));
+	// Символ обязан принадлежать собственной письменности, заданной номером из скриптов
+	ASSERT_TRUE(holds(0x61, static_cast <uint16_t> (property_id_t::SCRIPT) + output[0]));
+	// Буфер письменностей кириллической буквы обязан начинаться с кириллической письменности
+	ASSERT_GT(scripts(0x430, output, 8), static_cast <size_t> (0));
+	// Десятичная цифра письменностью не задана и принадлежит неназначенной
+	ASSERT_TRUE(holds(0x110000, static_cast <uint16_t> (property_id_t::SCRIPT) + SCRIPTS_UNKNOWN));
+}

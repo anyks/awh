@@ -68,6 +68,8 @@ if(${GTest_FOUND})
         option(CMAKE_BUILD_${UNIT_TEST_NAME}_CHARSET_TEST "Build unit CHARSET test for ${UNIT_TEST_NAME}" ON)
         # Указываем что нужно собрать тесты для модуля приведения доменных имён
         option(CMAKE_BUILD_${UNIT_TEST_NAME}_IDNA_TEST "Build unit IDNA test for ${UNIT_TEST_NAME}" ON)
+        # Указываем что нужно собрать тесты для модуля Юникода
+        option(CMAKE_BUILD_${UNIT_TEST_NAME}_UNICODE_TEST "Build unit UNICODE test for ${UNIT_TEST_NAME}" ON)
 
         # Если нужно собрать тесты для модуля перекодировки текста
         if (${CMAKE_BUILD_${UNIT_TEST_NAME}_CHARSET_TEST})
@@ -98,6 +100,21 @@ if(${GTest_FOUND})
             # Выводим сообщение о сборке тестов для модуля приведения доменных имён
             message(STATUS "Build tests IDNA module: No\n")
         endif (${CMAKE_BUILD_${UNIT_TEST_NAME}_IDNA_TEST})
+
+        # Если нужно собрать тесты для модуля Юникода
+        if (${CMAKE_BUILD_${UNIT_TEST_NAME}_UNICODE_TEST})
+            # Выводим сообщение о сборке тестов для модуля Юникода
+            message(STATUS "Build tests UNICODE module: Yes\n")
+            # Дополняем список источников тестами для модуля Юникода
+            list(APPEND ${PROJECT_NAME}_UNITTEST_SOURCES
+                unicode/unicode.cpp
+                unicode/static.cpp
+            )
+        # Если не нужно собрать тесты для модуля Юникода
+        else()
+            # Выводим сообщение о сборке тестов для модуля Юникода
+            message(STATUS "Build tests UNICODE module: No\n")
+        endif (${CMAKE_BUILD_${UNIT_TEST_NAME}_UNICODE_TEST})
 
         ##
          # Библиотеки GTest для линковки
