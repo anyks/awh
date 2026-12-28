@@ -324,3 +324,13 @@ TEST_F(IdnaFixture, BidirectionalMixedDigits){
 	// Метка из одного знака сочетания обязана отклоняться
 	ASSERT_FALSE(bidirectional({0x0301}));
 }
+
+TEST_F(IdnaFixture, WithoutStd3UnderscorePasses){
+	// Режим без STD3 обязан пропускать подчёркивание в метке
+	ASSERT_FALSE(toAscii("a_b.com", static_cast <uint16_t> (DEFAULT_MODE & ~static_cast <uint16_t> (option_t::STD3))).empty());
+	// Режим со STD3 обязан отклонять подчёркивание в метке
+	ASSERT_TRUE(toAscii("a_b.com", static_cast <uint16_t> (DEFAULT_MODE | static_cast <uint16_t> (option_t::STD3))).empty());
+	// Обычное имя обязано проходить в обоих режимах
+	ASSERT_FALSE(toAscii("ab.com", static_cast <uint16_t> (DEFAULT_MODE & ~static_cast <uint16_t> (option_t::STD3))).empty());
+	ASSERT_FALSE(toAscii("ab.com", static_cast <uint16_t> (DEFAULT_MODE | static_cast <uint16_t> (option_t::STD3))).empty());
+}

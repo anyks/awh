@@ -2210,3 +2210,91 @@ TEST_F(FSFixture, WalkdirExtFilterAndNonRecurseTest){
 	// Удаляем корневой каталог рекурсивно
 	ASSERT_TRUE(awh::fs::unlink(root));
 }
+
+TEST_F(FSFixture, FullpathTildeHomeTest){
+	/**
+	 * Для операционной системы не являющейся MS Windows
+	 */
+	#if !defined(_WIN32) && !defined(_WIN64)
+		// Домашний каталог текущего пользователя обязан быть
+		const char * home = ::getenv("HOME");
+		// Переменная HOME обязана быть установлена в окружении проверки
+		ASSERT_TRUE(home != nullptr);
+		// Раскрытие голой тильды обязано дать домашний каталог
+		ASSERT_EQ(awh::fs::fullpath("~"), std::string(home));
+		// Раскрытие тильды с хвостом обязано дать домашний каталог с хвостом
+		ASSERT_EQ(awh::fs::fullpath("~/probe.txt"), (std::string(home) + "/probe.txt"));
+		// Тильда в середине относительного пути тильдой не является
+		ASSERT_NE(awh::fs::fullpath("a~/probe.txt").find("~/probe.txt"), std::string::npos);
+		// Тильда чужого пользователя обязана раскрыться от домашнего каталога по поиску слэша
+		ASSERT_EQ(awh::fs::fullpath("~root/probe.txt"), (std::string(home) + "/probe.txt"));
+	/**
+	 * Для операционной системы MS Windows
+	 */
+	#else
+		// Windows ветка на этой платформе не исполняется
+		GTEST_SKIP() << "POSIX tilde expansion is unavailable on Windows";
+	#endif
+}
+
+TEST_F(FSFixture, ReaddirThroughSymlinkContentsTest){
+	/**
+	 * Для операционной системы не являющейся MS Windows
+	 */
+	#if !defined(_WIN32) && !defined(_WIN64)
+		// Каталог проверки чтения сквозь ссылку
+		const std::string directory = "readdir_link_probe";
+		// Удаляем остатки каталога проверки прежними прогонами
+		(void) awh::fs::unlink(directory);
+		// Создаём каталог проверки
+		ASSERT_TRUE(awh::fs::mkdir(directory));
+		// Адрес настоящего файла проверки
+		const std::string real = (directory + "/real.txt");
+		// Записываем настоящий файл проверки
+		ASSERT_TRUE(awh::fs::write(real, "linked-body\n"));
+		// Адрес ссылки на настоящий файл проверки
+		const std::string link = (directory + "/alias.txt");
+		// Ссылка на настоящий файл обязана завестись
+		ASSERT_EQ(::symlink("real.txt", link.c_str()), 0);
+		// Собранное построчно содержимое сквозь ссылку
+		std::string lines = "";
+		// Число доставок ссылкой
+		uint32_t linked = 0;
+		/**
+		 * Читаем каталог построчно: содержимое ссылки обязано прочитаться сквозь неё
+		 */
+		awh::fs::readdir(directory, "txt", false, [&lines, &linked](const awh::fs::type_t type, awh::string_view, awh::string_view text) noexcept -> void {
+			// Учитываем доставку ссылкой
+			if(type == awh::fs::type_t::LINK)
+				// Увеличиваем счётчик доставок ссылкой
+				linked++;
+			// Накапливаем содержимое файла
+			lines.append(text);
+		});
+		// Проверяем то, что содержимое ссылки дошло хотя бы один раз
+		ASSERT_GT(linked, 0U);
+		// Проверяем то, что построчное содержимое собрано без переводов
+		ASSERT_NE(lines.find("linked-body"), std::string::npos) << lines;
+		// Собранные блоками данные сквозь ссылку
+		std::string blocks = "";
+		/**
+		 * Читаем каталог блоками: данные ссылки обязаны прочитаться сквозь неё
+		 */
+		awh::fs::readdir(directory, "txt", static_cast <size_t> (4), false, [&blocks](const awh::fs::type_t type, awh::string_view, const void * buffer, const size_t size) noexcept -> void {
+			// Накапливаем данные файла
+			if((type == awh::fs::type_t::LINK) && (buffer != nullptr))
+				// Накапливаем данные ссылки
+				blocks.append(static_cast <const char *> (buffer), size);
+		});
+		// Проверяем то, что блочное содержимое ссылки собрано целиком
+		ASSERT_EQ(blocks, "linked-body\n");
+		// Удаляем каталог проверки рекурсивно
+		ASSERT_TRUE(awh::fs::unlink(directory));
+	/**
+	 * Для операционной системы MS Windows
+	 */
+	#else
+		// Windows ветка на этой платформе не исполняется
+		GTEST_SKIP() << "POSIX symbolic links are unavailable on Windows";
+	#endif
+}

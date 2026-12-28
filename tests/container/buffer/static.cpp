@@ -870,3 +870,34 @@ TEST_F(BufferFixture, PushTextAndNullRefusalsBufferTest){
 	// Проверяем неизменность содержимого после отказов
 	ASSERT_EQ(std::string(static_cast <const char *> (buffer.data()), buffer.size()), "text-datatail");
 }
+
+TEST_F(BufferFixture, PushBufferFormsAndRefusalsBufferTest){
+	// Создаём буфер данных
+	awh::buffer_t buffer;
+	// Создаём второй буфер с данными для перемещения
+	awh::buffer_t moved;
+	// Заполняем второй буфер данными
+	ASSERT_TRUE(moved.push(std::string("moved-buffer-data")));
+	// Добавляем второй буфер перемещением в пустой буфер
+	ASSERT_TRUE(buffer.push(std::move(moved)));
+	// Проверяем содержимое после перемещения в пустой буфер
+	ASSERT_EQ(std::string(static_cast <const char *> (buffer.data()), buffer.size()), "moved-buffer-data");
+	// Источник перемещения обязан опустеть
+	ASSERT_TRUE(moved.empty());
+	// Создаём третий буфер с данными для дописывания
+	awh::buffer_t tail;
+	// Заполняем третий буфер данными
+	ASSERT_TRUE(tail.push(std::string("-tail")));
+	// Добавляем третий буфер перемещением в непустой буфер
+	ASSERT_TRUE(buffer.push(std::move(tail)));
+	// Проверяем содержимое после дописывания перемещением
+	ASSERT_EQ(std::string(static_cast <const char *> (buffer.data()), buffer.size()), "moved-buffer-data-tail");
+	// Источник дописывания обязан опустеть после успеха
+	ASSERT_TRUE(tail.empty());
+	// Проверяем отказ добавления пустого буфера перемещением
+	ASSERT_FALSE(buffer.push(awh::buffer_t()));
+	// Проверяем отказ добавления пустого вектора байт
+	ASSERT_FALSE(buffer.push(std::vector <uint8_t>()));
+	// Проверяем неизменность содержимого после отказов
+	ASSERT_EQ(std::string(static_cast <const char *> (buffer.data()), buffer.size()), "moved-buffer-data-tail");
+}

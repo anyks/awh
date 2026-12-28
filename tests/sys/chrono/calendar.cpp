@@ -386,3 +386,16 @@ TEST_F(ChronoFixture, BeginOfYearEpochChronoTest){
 	// Конец 1972 года обязан стать началом 1973 года по полупромуточной границе
 	ASSERT_EQ(this->_chrono->end(94694399999ULL, awh::chrono_t::type_t::YEAR), 94694400000ULL);
 }
+
+TEST_F(ChronoFixture, DigitsCountChronoTest){
+	// Нуль обязан иметь один разряд
+	ASSERT_EQ(this->_chrono->digits(0), 1);
+	// Однозначное число обязано иметь один разряд
+	ASSERT_EQ(this->_chrono->digits(7), 1);
+	// Девятизначное число обязано иметь девять разрядов
+	ASSERT_EQ(this->_chrono->digits(123456789), 9);
+	// Десятизначная граница обязана иметь десять разрядов
+	ASSERT_EQ(this->_chrono->digits(1000000000ULL), 10);
+	// Наибольшее значение обязано иметь двадцать разрядов
+	ASSERT_EQ(this->_chrono->digits(18446744073709551615ULL), 20);
+}

@@ -165,3 +165,49 @@ TEST_F(UnicodeFixture, CasefoldVariantsClusters){
 	// Деванагари согласный обязан иметь индийское положение
 	ASSERT_NE(indic(0x915), indic_t::NONE);
 }
+
+TEST_F(UnicodeFixture, BinaryAndUnitedHolds){
+	// Идентификатор свойства Alphabetic обязан находиться разбором имени
+	const uint16_t alphabetic = property("Alphabetic");
+	// Идентификатор свойства Alphabetic обязан принадлежать диапазону двоичных свойств
+	ASSERT_GE(alphabetic, static_cast <uint16_t> (BINARY_BASE));
+	// Латинская буква обязана обладать свойством Alphabetic
+	ASSERT_TRUE(holds(0x61, alphabetic));
+	// Цифра свойством Alphabetic обладать не обязана
+	ASSERT_FALSE(holds(0x37, alphabetic));
+	// Идентификатор свойства White_Space обязан находиться разбором имени
+	const uint16_t whitespace = property("White_Space");
+	// Пробел обязан обладать свойством White_Space
+	ASSERT_TRUE(holds(0x20, whitespace));
+	// Буква свойством White_Space обладать не обязана
+	ASSERT_FALSE(holds(0x61, whitespace));
+	// Идентификатор свойства Bidi_Mirrored обязан находиться разбором имени
+	const uint16_t mirrored = property("Bidi_Mirrored");
+	// Скобка открывающая обязана обладать свойством Bidi_Mirrored
+	ASSERT_TRUE(holds(0x28, mirrored));
+	// Буква свойством Bidi_Mirrored обладать не обязана
+	ASSERT_FALSE(holds(0x61, mirrored));
+	// Объединённая письменность обязана принимать собственную письменность символа
+	ASSERT_TRUE(holds(0x61, static_cast <uint16_t> (UNITED_BASE) + 74));
+	// Объединённая письменность обязана отклонять чужую письменность
+	ASSERT_FALSE(holds(0x61, static_cast <uint16_t> (UNITED_BASE) + 73));
+	// Неизвестное имя свойства обязано дать идентификатор UNKNOWN
+	ASSERT_EQ(property("No_Such_Property_ZZ"), static_cast <uint16_t> (property_id_t::UNKNOWN));
+}
+
+TEST_F(UnicodeFixture, ScriptsTruncationAndExtendedFallback){
+	// Буфер на одну письменность: усечение набора обязано остановить выдачу
+	uint16_t single[1] = {0};
+	// Число письменностей при буфере на единицу обязано быть не больше единицы
+	ASSERT_LE(scripts(0x61, single, 1), static_cast <size_t> (1));
+	// Расширение без явного диапазона обязано сверяться с собственной письменностью
+	ASSERT_TRUE(holds(0x61, static_cast <uint16_t> (EXTENDED_BASE) + 74));
+	// Расширение чужой письменности обязано отказывать латинской букве
+	ASSERT_FALSE(holds(0x61, static_cast <uint16_t> (EXTENDED_BASE) + 73));
+	// Кириллическая буква обязана принадлежать собственной письменности из своего набора
+	uint16_t cyrillic[1] = {0};
+	// Набор кириллической буквы обязан быть непустым
+	ASSERT_GT(scripts(0x430, cyrillic, 1), static_cast <size_t> (0));
+	// Кириллическая буква обязана принадлежать письменности из своего набора
+	ASSERT_TRUE(holds(0x430, static_cast <uint16_t> (property_id_t::SCRIPT) + cyrillic[0]));
+}
