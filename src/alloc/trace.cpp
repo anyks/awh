@@ -77,6 +77,11 @@
 #include "internal/trace.hpp"
 
 /**
+ * Используем стандартное пространство имён
+ */
+using namespace std;
+
+/**
  * @brief Пространство имён вспомогательных средств
  *
  */
@@ -131,6 +136,18 @@ namespace {
 		 *
 		 */
 		static ::pthread_key_t __awh_trace_key__;
+		/**
+		 * @brief Признак заведённого ключа признака
+		 *
+		 * @details До заведения номер ключа равен нулю, а нулевой номер принадлежит чужой просьбе:
+		 *          система отдаёт его первому, кто попросил, и `pthread_getspecific` на нём отдаёт
+		 *          ЧУЖОЕ место. Без признака поток до заведения ключа считался бы находящимся
+		 *          внутри съёма с самого запуска - и учёт места выдачи молча пропускал бы всякую
+		 *          выдачу. Проверено опытом: `LargeAllocationIsReported` падала в одиночку на macOS,
+		 *          где `pthread_getspecific(0)` отдаёт непустое чужое место.
+		 *
+		 */
+		static atomic_bool __awh_trace_armed__(false);
 	#endif
 
 	/**
@@ -160,6 +177,10 @@ namespace {
 		 * Для macOS и OpenBSD
 		 */
 		#else
+			// Если ключ не заведён
+			if(!__awh_trace_armed__.load(std::memory_order_acquire))
+				// Внутри съёма мы не находимся
+				return false;
 			// Выводим признак нахождения потока внутри съёма
 			return (::pthread_getspecific(__awh_trace_key__) != nullptr);
 		#endif
@@ -191,6 +212,10 @@ namespace {
 		 * Для macOS и OpenBSD
 		 */
 		#else
+			// Если ключ не заведён
+			if(!__awh_trace_armed__.load(std::memory_order_acquire))
+				// Отмечать нечего
+				return;
 			// Отмечаем нахождение потока внутри съёма
 			::pthread_setspecific(__awh_trace_key__, (value ? reinterpret_cast <void *> (static_cast <uintptr_t> (1)) : nullptr));
 		#endif
@@ -313,6 +338,9 @@ bool awh::alloc::Trace::init() noexcept {
 		/**
 		 * Заводить нечего: место под признак отведено в блоке TLS при запуске программы
 		 */
+	/**
+	 * Для всех остальных систем
+	 */
 	#else
 		// Заводим ключ признака нахождения потока внутри съёма
 		if(::pthread_key_create(&::__awh_trace_key__, nullptr) != 0){
@@ -321,13 +349,16 @@ bool awh::alloc::Trace::init() noexcept {
 			// Отвечаем отказом
 			return false;
 		}
+		// Отмечаем ключ признака заведённым
+		::__awh_trace_armed__.store(true, std::memory_order_release);
 	#endif
 	/**
-	 * Массив под адреса прогревочного съёма
+	 * @brief Массив под адреса прогревочного съёма
 	 *
-	 * Первое обращение к раскрутке строит указатели разделов раскрутки, а у части
-	 * систем ещё и выделяет память. Делаем это здесь, вне всякой выдачи: дальше съём
-	 * памяти не просит вовсе
+	 * @details Первое обращение к раскрутке строит указатели разделов раскрутки, а у части
+	 *          систем ещё и выделяет память. Делаем это здесь, вне всякой выдачи: дальше съём
+	 *          памяти не просит вовсе.
+	 *
 	 */
 	const void * frames[8];
 	// Отмечаем съём прогретым прежде прогрева: иначе прогрев ушёл бы в отказ готовности
@@ -359,11 +390,13 @@ void awh::alloc::Trace::reset() noexcept {
 			// Снимаем признак нахождения потока внутри съёма
 			::__awh_trace_busy__ = false;
 		/**
-		 * Для macOS и OpenBSD
+		 * Для всех остальных систем
 		 */
 		#else
 			// Снимаем ключ признака нахождения потока внутри съёма
 			::pthread_key_delete(::__awh_trace_key__);
+			// Отмечаем ключ признака снятым
+			::__awh_trace_armed__.store(false, std::memory_order_release);
 		#endif
 		// Отмечаем ключ снятым
 		this->_keyed.store(false, std::memory_order_release);
