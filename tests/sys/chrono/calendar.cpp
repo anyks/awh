@@ -373,3 +373,16 @@ TEST_F(ChronoFixture, CalendarWeekNumberChronoTest){
 			<< this->_chrono->format(item.date, "%Y-%m-%d");
 	}
 }
+
+TEST_F(ChronoFixture, BeginOfYearEpochChronoTest){
+	// Начало 1970 года обязано совпасть с началом эпохи
+	ASSERT_EQ(this->_chrono->begin(0, awh::chrono_t::type_t::YEAR), 0);
+	// Начало дня эпохи обязано совпасть с началом эпохи вычитанием суточного остатка
+	ASSERT_EQ(this->_chrono->begin(86399999, awh::chrono_t::type_t::DAY), 0);
+	// Начало 1971 года обязано отстоять ровно на обычный год
+	ASSERT_EQ(this->_chrono->begin(31536000000ULL, awh::chrono_t::type_t::YEAR), 31536000000ULL);
+	// Начало 1973 года обязано учесть високосный 1972 год
+	ASSERT_EQ(this->_chrono->begin(94694400000ULL, awh::chrono_t::type_t::YEAR), 94694400000ULL);
+	// Конец 1972 года обязан стать началом 1973 года по полупромуточной границе
+	ASSERT_EQ(this->_chrono->end(94694399999ULL, awh::chrono_t::type_t::YEAR), 94694400000ULL);
+}

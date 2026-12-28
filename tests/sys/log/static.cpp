@@ -446,3 +446,34 @@ TEST_F(LogFixture, FileRetentionKeepsNewestArchivesLogTest){
 	// Восстанавливаем большой предел размера файла лога после проверки
 	awh::log::maxSize(1048576.0f);
 }
+
+TEST_F(LogFixture, AnsiSequencesStrippedFromFileLogTest){
+	// Путь временного файла лога проверки с суффиксом процесса
+	const std::string path = (std::string("/tmp/awh-sys-log-ansi-") + std::to_string(::getpid()) + ".log");
+	// Удаляем остатки лога прежними прогонами
+	(void) awh::fs::unlink(path);
+	// Пишем лог синхронно, чтобы запись легла в файл до проверки
+	awh::log::async(false);
+	// Разрешаем только файловый вывод логов
+	awh::log::mode({awh::log::mode_t::FILE});
+	// Устанавливаем путь временного файла лога
+	awh::log::filename(path);
+	// Устанавливаем уровень логирования без ограничений
+	awh::log::level(awh::log::level_t::ALL);
+	// Пишем запись с ANSI-последовательностями форматирования в середине и в конце
+	awh::log::print("plain\x1B[31mred\x1B[0m tail\x1B[1;32mgreen\x1B[m", awh::log::flag_t::WARNING);
+	// Пишем запись с незавершённой ANSI-последовательностью в конце
+	awh::log::print("cut\x1B[31", awh::log::flag_t::WARNING);
+	// Прочитанное содержимое файла лога проверки
+	std::string readed = "";
+	// Читаем содержимое файла лога целиком
+	awh::fs::read(path, readed);
+	// Проверяем то, что видимый текст первой записи уцелел без форматирования
+	ASSERT_NE(readed.find("plainred tailgreen"), std::string::npos) << readed;
+	// Проверяем то, что незавершённая последовательность второй записи сохранена по факту реализации
+	ASSERT_NE(readed.find("\x1B[31"), std::string::npos) << readed;
+	// Проверяем то, что видимый текст второй записи уцелел без форматирования
+	ASSERT_NE(readed.find("cut"), std::string::npos) << readed;
+	// Удаляем временный файл лога проверки
+	(void) awh::fs::unlink(path);
+}

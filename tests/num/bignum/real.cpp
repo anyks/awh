@@ -765,3 +765,20 @@ TEST_F(BigNumFixture, RealShiftBigNumTest){
 	// Проверяем что сдвиг за пределы разрядности обнуляет число
 	ASSERT_EQ((number >> 4096).print(), "0");
 }
+
+TEST_F(BigNumFixture, RealSpecialCombinationsBigNumTest){
+	// Проверяем что бесконечность, умноженная на нуль, не является числом
+	ASSERT_EQ((awh::real64_t::unlimited() * awh::real64_t(0.0)).print(), "nan");
+	// Проверяем что нуль, умноженный на бесконечность, не является числом
+	ASSERT_EQ((awh::real64_t(0.0) * awh::real64_t::unlimited()).print(), "nan");
+	// Проверяем что бесконечность, умноженная на положительное число, даёт бесконечность
+	ASSERT_EQ((awh::real64_t::unlimited() * awh::real64_t(2.0)).print(), "inf");
+	// Проверяем что нуль, делённый на бесконечность, даёт нуль
+	ASSERT_EQ((awh::real64_t(0.0) / awh::real64_t::unlimited()).print(), "0");
+	// Проверяем что число, делённое на бесконечность, даёт нуль
+	ASSERT_EQ((awh::real64_t(5.0) / awh::real64_t::unlimited()).print(), "0");
+	// Проверяем что отрицательный нуль, делённый на бесконечность, сохраняет знак
+	ASSERT_EQ((awh::real64_t(-0.0) / awh::real64_t::unlimited()).print(), "-0");
+	// Проверяем что бесконечность, делённая на конечное число, даёт бесконечность
+	ASSERT_EQ((awh::real64_t::unlimited() / awh::real64_t(2.0)).print(), "inf");
+}

@@ -25,6 +25,12 @@
 #include "queue.hpp"
 
 /**
+ * Стандартные заголовочные файлы нитей и времени для ожидания пустой очереди
+ */
+#include <chrono>
+#include <thread>
+
+/**
  * @brief Метод инициализации тестовой среды
  *
  */
@@ -450,4 +456,89 @@ TEST_F(QueueFixture, ThreadSafeSwapMoveQueueTest){
 	ASSERT_EQ(copied.count(), 1U);
 	// Источник копирования обязан сохраниться
 	ASSERT_EQ(moved.count(), 1U);
+}
+
+TEST_F(QueueFixture, AssignmentAndEqualityQueueTest){
+	// Очищаем очередь фикстуры и освобождаем память
+	this->_queue->reset();
+	// Устанавливаем просторные лимиты проверки
+	this->_queue->setMaxMemory(65536);
+	// Устанавливаем просторный лимит записей проверки
+	this->_queue->setMaxRecords(65536);
+	// Добавляем запись в фикстурную очередь
+	const size_t value = 4242;
+	// Добавляем запись в фикстурную очередь
+	this->_queue->push(&value, sizeof(value));
+	// Создаём вторую очередь для копирования
+	awh::queue_t copied;
+	// Присваиваем копию фикстурной очереди
+	copied = *this->_queue;
+	// Проверяем количество записей копии после присваивания
+	ASSERT_EQ(copied.count(), 1U);
+	// Проверяем сохранение источника копирования после присваивания
+	ASSERT_EQ(this->_queue->count(), 1U);
+	// Проверяем равенство скопированной очереди исходной
+	ASSERT_TRUE(copied == *this->_queue);
+	// Извлекаемое число копии после присваивания
+	size_t copiedValue = 0;
+	// Копируем данные головной записи копии в число
+	::memcpy(&copiedValue, copied.data(), copied.size());
+	// Проверяем значение копии после присваивания
+	ASSERT_EQ(copiedValue, value);
+	// Создаём третью очередь для перемещения
+	awh::queue_t moved;
+	// Присваиваем перемещённую фикстурную очередь
+	moved = std::move(copied);
+	// Проверяем количество записей перемещённой очереди
+	ASSERT_EQ(moved.count(), 1U);
+	// Проверяем опустошение источника перемещения
+	ASSERT_EQ(copied.count(), 0U);
+	// Проверяем неравенство перемещённой очереди опустевшей копии
+	ASSERT_FALSE(moved == copied);
+	// Присваиваем очередь самой себе копированием: обязано быть безопасно
+	copied = copied;
+	// Присваиваем очередь самой себе перемещением: обязано быть безопасно
+	copied = std::move(copied);
+	// Проверяем пустую очередь после самоприсваиваний
+	ASSERT_EQ(copied.count(), 0U);
+	// Создаём четвёртую пустую очередь для сличения
+	awh::queue_t empty;
+	// Проверяем равенство двух пустых очередей
+	ASSERT_TRUE(copied == empty);
+}
+
+TEST_F(QueueFixture, EmptyWaitsForProducerQueueTest){
+	// Очищаем очередь фикстуры и освобождаем память
+	this->_queue->reset();
+	// Устанавливаем просторный лимит памяти проверки
+	this->_queue->setMaxMemory(65536);
+	// Устанавливаем просторный лимит записей проверки
+	this->_queue->setMaxRecords(65536);
+	// Включаем безопасность потоков фикстурной очереди: ожидание обязано блокироваться
+	this->_queue->threadSafety(true);
+	// Значение записи производителя
+	size_t produced = 9002;
+	// Производитель добавляет запись с задержкой
+	std::thread producer([this, &produced]() noexcept {
+		// Пауза производителя перед записью
+		std::this_thread::sleep_for(std::chrono::milliseconds(150));
+		// Производитель добавляет запись в очередь
+		this->_queue->push(&produced, sizeof(produced));
+	});
+	// Ожидаем появления записи с таймаутом: ожидание обязано завершиться появлением
+	ASSERT_FALSE(this->_queue->empty(5000));
+	// Дожидаемся завершения нити производителя штатно
+	producer.join();
+	// Проверяем количество записей после ожидания
+	ASSERT_EQ(this->_queue->count(), 1U);
+	// Извлекаемое число после ожидания
+	size_t waited = 0;
+	// Копируем данные головной записи в число
+	::memcpy(&waited, this->_queue->data(), this->_queue->size());
+	// Проверяем значение записи после ожидания
+	ASSERT_EQ(waited, produced);
+	// Извлекаем запись после ожидания
+	this->_queue->pop();
+	// Проверяем то, что ожидание без производителя истекает пустым результатом
+	ASSERT_TRUE(this->_queue->empty(50));
 }

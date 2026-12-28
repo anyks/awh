@@ -685,3 +685,30 @@ TEST_F(BinBoxFixture, TruncatedDumpStagesRejectedTest){
 	// Проверяем запись целого дампа
 	ASSERT_EQ(whole.get <std::string> ("Blob"), "payload");
 }
+
+TEST_F(BinBoxFixture, RawBufferAccessByIdTest){
+	// Добавляем запись по ключу
+	ASSERT_TRUE(this->_binbox->add("RawSlot", std::string{"raw-payload"}));
+	// Получаем сырой указатель и размер записи по ключу
+	unsigned char * raw = nullptr;
+	// Извлекаемое количество октетов записи
+	size_t copied = 0;
+	// Проверяем успешность сырой формы по ключу
+	ASSERT_TRUE(this->_binbox->get("RawSlot", &raw, &copied));
+	// Проверяем ненулевой указатель сырой формы
+	ASSERT_NE(raw, nullptr);
+	// Проверяем размер сырой формы
+	ASSERT_EQ(copied, static_cast <size_t> (11));
+	// Проверяем содержимое сырой формы
+	ASSERT_EQ(std::string(reinterpret_cast <char *> (raw), copied), "raw-payload");
+	// Проверяем отказ сырой формы по пустому ключу
+	ASSERT_FALSE(this->_binbox->get("", &raw, &copied));
+	// Проверяем отказ сырой формы по нулевому идентификатору
+	ASSERT_FALSE(this->_binbox->get(static_cast <uint64_t> (0), &raw, &copied));
+	// Проверяем отказ сырой формы по отсутствующему ключу
+	ASSERT_FALSE(this->_binbox->get("AbsentRaw", &raw, &copied));
+	// Проверяем отказ сырой формы при пустом указателе результата
+	ASSERT_FALSE(this->_binbox->get("RawSlot", nullptr, &copied));
+	// Проверяем отказ сырой формы при пустом указателе размера
+	ASSERT_FALSE(this->_binbox->get("RawSlot", &raw, nullptr));
+}
