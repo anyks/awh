@@ -165,6 +165,11 @@ if [ -n "$1" ]; then
 				##
 				 # Выполняем конфигурацию проекта
 				 # Консольная утилита a-nts ставится в bin префикса: она нужна generate.sh и тестам меток времени
+				 # Генератор задаётся явно и здесь: без -G окружение стенда может
+				 # молча выбрать Ninja, а сборщик ниже обязан отвечать описанию -
+				 # прежде POSIX-ветка -G не несла вовсе, и при выбранном главным
+				 # скриптом Ninja конфигурация писала Makefile, сборщик же искал
+				 # build.ninja и вставал намертво
 				 ##
 				"$CMAKE_BIN" \
 				 -DCMAKE_BUILD_APP="ON" \
@@ -175,6 +180,7 @@ if [ -n "$1" ]; then
 				 -DCMAKE_BUILD_LIBFUZZER="OFF" \
 				 -DCMAKE_BUILD_TYPE="Release" \
 				 -DCMAKE_INSTALL_PREFIX="$PREFIX" \
+				 -G "$GENERATOR" \
 				 .. || exit 1
 			fi
 
