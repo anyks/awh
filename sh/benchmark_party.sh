@@ -81,7 +81,7 @@ if [ -n "$1" ]; then
 		if [ "$1" = "--install" ]; then
 			# Выполняем пересборку сабмодуля PCRE2
 			$ROOT/submodule.sh add pcre2 https://github.com/PCRE2Project/pcre2.git
-		if
+		fi
 
 		# Удаляем сабмодуль rapidxml
 		$ROOT/submodule.sh remove rapidxml
