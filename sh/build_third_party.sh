@@ -341,7 +341,7 @@ elif command -v ninja-build > /dev/null 2>&1; then
 fi
 
 ##
- # Ninja проверяется исполнением, а не наличием имени
+ # Средство сборки обязано отвечать выбранному описанию и запускаться
  #
  # При входе по ssh на пути может оказаться ninja из MSYS, тогда как CMake
  # при этом родной MinGW: он списка генераторов MSYS у себя не несёт, описание
@@ -349,37 +349,22 @@ fi
  # Обратно, если найденный ninja родной, а CMake MSYS, описание получается
  # MSYS Makefiles, и родной ninja его тоже не читает.
  #
- # Существование файла ещё не означает работоспособности: на этом стенде
- # родной ninja при пустом или усечённом пути завершается кодом
- # 0xc0000142 (STATUS_DLL_INIT_FAILED), и CMake честно падает на первой же
- # пробе внутри configure. Поэтому Ninja принимается, лишь когда сам отвечает
- # версией и CMake найден в том же наборе средств, что и сам ninja:
- # либо оба из MSYS (`/usr/bin`), либо оба из одного MinGW-каталога.
- #
- # Выбранное средство называется вслух: молчаливая смена средства
- # сборки потом разыскивается как чужая беда.
+ # Существование файла ещё не означает работоспособности: родной ninja
+ # запускается лишь когда его DLL лежат на пути поиска; при усечённом пути
+ # он завершается кодом 0xc0000142 (STATUS_DLL_INIT_FAILED), и CMake честно
+ # падает на первой же пробе внутри configure. Поэтому под Windows Ninja
+ # не выбирается вовсе: сборка идёт через make с описанием MSYS Makefiles
+ # либо Unix Makefiles, как умеет установленный CMake.
  ##
 if [ $OS = "Windows" ] && [ "$BUILDER" = "ninja" -o "$BUILDER" = "ninja-build" ]; then
-	# Каталог набора средств, совпадающего с оболочкой и машиной
-	if [[ $(uname -s) =~ "ARM64" ]]; then
-		# На ARM64 набор средств лежит в каталоге clangarm64
-		WINBIN="/clangarm64/bin"
+	# Оставляем сборку на make с прежним описанием
+	BUILDER="$MAKE"
+	if cmake --help 2>/dev/null | grep -q "MSYS Makefiles"; then
+		# Если CMake умеет описание MSYS, берём его
+		GENERATOR="MSYS Makefiles"
 	else
-		# На x86-64 набор средств лежит в каталоге mingw64
-		WINBIN="/mingw64/bin"
-	fi
-
-	# Если выбранный ninja не отвечает версией либо родного CMake в его наборе средств нет
-	if ! "$BUILDER" --version > /dev/null 2>&1 || [ ! -x "$WINBIN/cmake.exe" ]; then
-		# Оставляем сборку на make с прежним описанием
-		BUILDER="$MAKE"
-		if cmake --help 2>/dev/null | grep -q "MSYS Makefiles"; then
-			# Если CMake умеет описание MSYS, берём его
-			GENERATOR="MSYS Makefiles"
-		else
-			# Иначе остаётся описание Unix Makefiles
-			GENERATOR="Unix Makefiles"
-		fi
+		# Иначе остаётся описание Unix Makefiles
+		GENERATOR="Unix Makefiles"
 	fi
 fi
 
