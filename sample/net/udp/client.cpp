@@ -22,15 +22,15 @@
 /**
  * Стандартные модули
  */
+#include <thread>
 #include <iostream>
-#include <unistd.h>
 
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include "../../../include/net/engine.hpp"
 #include "../../../include/sys/log.hpp"
 #include "../../../include/sys/fmk.hpp"
+#include "../../../include/net/engine.hpp"
 
 /**
  * Используем пространство имён AWH
@@ -161,7 +161,7 @@ int32_t main(){
 					// Записываем в лог сообщение о чтении данных
 					log::print("Прочитано: ID=%u, %zu байт, сообщение: %s", log::flag_t::INFO, eid, size, message.c_str());
 					// Задержка перед ответом 1 секунду
-					::sleep(1);
+					this_thread::sleep_for(chrono::seconds(1));
 					// Ограничиваем количество эхо-ответов
 					if(count++ < 5){
 						// Отправляем данные обратно клиенту

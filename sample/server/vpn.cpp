@@ -89,7 +89,7 @@ class Executor {
 			 *
 			 */
 			Record() noexcept : action(action_t::NONE), size(0) {}
-		} __attribute__((packed)) record_t;
+		} __AWH_PACKED__ record_t;
 	private:
 		// Объект работы с сетевыми адресами
 		net_addr_t _addr;
@@ -423,12 +423,12 @@ int32_t main(){
 	 *       ДО всякой выдачи и ДО порождения потоков
 	 */
 	fmk::initialize();
+	// Создаём объект сервера
+	server_t server;
 	// Создаём объект тоннеля
 	unit::tunnel_t tunnel;
 	// Создаём объект посредника между сервером и туннелем
 	unit::mediator_t mediator;
-	// Создаём объект сервера
-	server_t server;
 	// Создаём объект исполнителя для обработки событий сервера
 	Executor executor(&tunnel, &mediator);
 	// Создаём событие сервера и сохраняем его идентификатор

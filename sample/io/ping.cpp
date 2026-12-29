@@ -154,7 +154,7 @@ int32_t main(){
 				uint32_t gatewayAddress[4] = {0,0,0,0};
 			} redirect6;
 		} meta;
-	} __attribute__((packed));
+	} __AWH_PACKED__;
 
 	// Создаём объект работы с датами
 	chrono_t chrono;
@@ -404,7 +404,7 @@ int32_t main(){
 						uint16_t identifier;
 						uint16_t sequence;
 						uint64_t payload;
-					} __attribute__((packed)); // ← отключает padding
+					} __AWH_PACKED__; // Макрос отключает padding под GCC и пуст под MSVC
 					// Создаём объект заголовков
 					IcmpEchoPacket icmp{};
 					// Создаём объект заголовков

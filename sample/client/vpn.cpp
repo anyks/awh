@@ -66,7 +66,7 @@ class Executor {
 			 *
 			 */
 			Record() noexcept : action(action_t::NONE), size(0) {}
-		} __attribute__((packed)) record_t;
+		} __AWH_PACKED__ record_t;
 	private:
 		// Идентификатор события туннеля
 		event::id_t _tun;
