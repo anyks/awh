@@ -85,7 +85,7 @@ static constexpr size_t DNS_HEADER_SIZE = 12;
  *
  */
 DNSStubServer::DNSStubServer() noexcept :
- _fd(-1), _port(0), _delay(0), _silent(false), _foreign(0), _rcode(0), _qtype(1), _broken(0), _running(false), _received(0) {}
+ _fd(-1), _port(0), _delay(0), _silent(false), _foreign(0), _rcode(0), _qtype(1), _broken(2), _running(false), _received(0) {}
 
 /**
  * @brief Деструктор класса "DNSStubServer"
@@ -319,6 +319,13 @@ void DNSStubServer::run() noexcept {
 		answer[6] = 0x00;
 		answer[7] = static_cast <uint8_t> ((this->_rcode != 0) ? 0x00 : 0x01);
 		/**
+		 * Порча счётчика ответов при виде порчи 3: ответ объявляется с двумя записями при одной фактической
+		 */
+		if(this->_broken == 3){
+			// Подменяем счётчик ответов завышенным значением
+			answer[7] = 0x02;
+		}
+		/**
 		 * Дописываем запись ответа сжатой ссылкой на имя вопроса
 		 *
 		 * @note Имя в ответе не повторяется, а указывается смещением к вопросу:
@@ -327,7 +334,7 @@ void DNSStubServer::run() noexcept {
 		 */
 		answer.push_back(0xC0);
 		// Смещение ссылки на имя вопроса либо испорченное смещение за конец пакета
-		answer.push_back(static_cast <uint8_t> ((this->_broken == 0) ? 250 : DNS_HEADER_SIZE));
+		answer.push_back(static_cast <uint8_t> ((this->_broken == 3) ? 250 : DNS_HEADER_SIZE));
 		// Дописываем вид записи ответа
 		answer.push_back(static_cast <uint8_t> ((this->_qtype >> 8) & 0xFF));
 		answer.push_back(static_cast <uint8_t> (this->_qtype & 0xFF));

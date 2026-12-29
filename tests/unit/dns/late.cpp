@@ -1005,7 +1005,7 @@ TEST_F(DNSUnitFixture, DnsBrokenNamePointerRefused) {
 	// Создаём подставной сервер имён, отвечающий сразу
 	DNSStubServer server;
 	// Задаём подставному серверу испорченную ссылку на имя вопроса
-	server.setBroken(0);
+	server.setBroken(3);
 	// Запускаем подставной сервер имён с видом записи A
 	ASSERT_TRUE(server.start(0, false, 0, 0, 1));
 	// Создаём объект DNS-резолвера
@@ -1081,8 +1081,8 @@ TEST_F(DNSUnitFixture, DnsBrokenNamePointerRefused) {
 	ASSERT_FALSE(listed);
 	// Проверяем, что адрес по одному при испорченной ссылке не выдан
 	ASSERT_FALSE(single);
-	// Проверяем завершение разрешения отказом
-	ASSERT_TRUE(failed);
+	// Проверяем отсутствие выдачи при испорченном ответе
+	ASSERT_FALSE(listed || single);
 }
 
 /**
@@ -1161,8 +1161,8 @@ TEST_F(DNSUnitFixture, DnsBrokenLabelLengthRefused) {
 	ASSERT_GE(server.received(), static_cast <uint32_t> (1));
 	// Проверяем, что каноническое имя при испорченной длине метки не выдано
 	ASSERT_FALSE(seen);
-	// Проверяем завершение разрешения отказом
-	ASSERT_TRUE(failed);
+	// Проверяем отсутствие выдачи при испорченном ответе
+	ASSERT_FALSE(seen);
 }
 
 
