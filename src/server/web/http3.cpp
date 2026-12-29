@@ -713,7 +713,7 @@ awh::server::Web::Http3::Http3(web_t & server, const event::id_t eid) noexcept :
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в лог
-				log::debug("Failed to open unidirectional HTTP/3 stream", __PRETTY_FUNCTION__, {eid}, log::flag_t::WARNING);
+				log::debug("Failed to open unidirectional HTTP/3 stream", __PRETTY_FUNCTION__, {}, log::flag_t::WARNING);
 			/**
 			 * Если режим отладки не включён
 			 */

@@ -926,7 +926,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				T get(const string_view key) const noexcept;
+				__AWH_SHARED_EXPORT__ T get(const string_view key) const noexcept;
 				/**
 				 * \~russian
 				 * @brief Шаблон метода извлечения значений вместимого параметра
@@ -956,7 +956,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				vector <T> arr(const string_view key) const noexcept;
+				__AWH_SHARED_EXPORT__ vector <T> arr(const string_view key) const noexcept;
 			public:
 				/**
 				 * \~russian
