@@ -27,7 +27,10 @@
  * Для операционной системы MS Windows
  */
 #if defined(_WIN32) || defined(_WIN64)
-	#include <windows.h>
+	/**
+	 * Стандартные заголовочные файлы
+	 */
+	#include "../../include/sys/macro/win32.hpp"
 /**
  * Для операционной системы не являющейся MS Windows
  */

@@ -25,7 +25,7 @@
 	/**
 	 * Стандартные заголовочные файлы
 	 */
-	#include <windows.h>
+	#include "../../include/sys/macro/win32.hpp"
 /**
  * Если операционной системой является Unix
  */

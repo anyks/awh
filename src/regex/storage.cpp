@@ -43,7 +43,7 @@
 	/**
 	 * Подключаем заголовочные файлы Windows
 	 */
-	#include <windows.h>
+	#include "../../include/sys/macro/win32.hpp"
 /**
  * Если сборка выполняется для операционных систем семейства POSIX
  */

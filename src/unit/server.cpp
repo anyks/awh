@@ -3009,12 +3009,17 @@ bool awh::unit::Server::clusterSetBufferSize(const pid_t pid, const event::actio
  * @brief Конструктор класса "Server"
  *
  */
-awh::unit::Server::Server() noexcept : _cluster(nullptr)
+awh::unit::Server::Server() noexcept
 /**
  * Для операционной системы MS Windows
  */
 #if defined(_WIN32) || defined(_WIN64)
-	, _handoverNext(0)
+	: _handoverNext(0), _cluster(nullptr)
+/**
+ * Для Unix-подобных операционных систем
+ */
+#else
+	: _cluster(nullptr)
 #endif
 {}
 /**

@@ -227,9 +227,8 @@ namespace awh {
 					 */
 					~Payload() noexcept = default;
 			} payload_t;
-
 			/**
-			 * @brief Базовый абстрактный приёмник вывода логов
+			 * @brief Базовый абстрактный класс приёмник вывода логов
 			 *
 			 * @details Приёмник вывода логов может быть реализован в виде консольного вывода,
 			 *          записи в файл, отправки в SysLog или передачи в функцию обратного вызова.
@@ -238,7 +237,7 @@ namespace awh {
 			 *       состояние модуля единственно на процесс и берётся напрямую.
 			 *
 			 */
-			class Sink {
+			typedef class Sink {
 				public:
 					/**
 					 * @brief Метод записи полезной нагрузки в приёмник
@@ -258,13 +257,12 @@ namespace awh {
 					 *
 					 */
 					virtual ~Sink() noexcept = default;
-			};
-
+			} sink_t;
 			/**
-			 * @brief Приёмник вывода логов в консоль
+			 * @brief Класс приёмник вывода логов в консоль
 			 *
 			 */
-			class ConsoleSink : public Sink {
+			typedef class ConsoleSink : public sink_t {
 				public:
 					/**
 					 * @brief Метод записи полезной нагрузки в консоль
@@ -284,13 +282,12 @@ namespace awh {
 					 *
 					 */
 					virtual ~ConsoleSink() noexcept = default;
-			};
-
+			} console_sink_t;
 			/**
-			 * @brief Приёмник вывода логов в файл
+			 * @brief Класс приёмник вывода логов в файл
 			 *
 			 */
-			class FileSink : public Sink {
+			typedef class FileSink : public sink_t {
 				private:
 					// Идентификатор процесса, владеющего дескриптором
 					mutable pid_t _pid;
@@ -345,13 +342,12 @@ namespace awh {
 					 *
 					 */
 					~FileSink() noexcept;
-			};
-
+			} file_sink_t;
 			/**
-			 * @brief Приёмник отправки логов в SysLog
+			 * @brief Класс приёмник отправки логов в SysLog
 			 *
 			 */
-			class SyslogSink : public Sink {
+			typedef class SyslogSink : public sink_t {
 				public:
 					/**
 					 * @brief Метод отправки полезной нагрузки в SysLog
@@ -371,13 +367,12 @@ namespace awh {
 					 *
 					 */
 					virtual ~SyslogSink() noexcept = default;
-			};
-
+			} syslog_sink_t;
 			/**
-			 * @brief Приёмник передачи логов в функцию обратного вызова
+			 * @brief Класс приёмник передачи логов в функцию обратного вызова
 			 *
 			 */
-			class CallbackSink : public Sink {
+			typedef class CallbackSink : public sink_t {
 				public:
 					/**
 					 * @brief Метод передачи полезной нагрузки в функцию обратного вызова
@@ -397,7 +392,7 @@ namespace awh {
 					 *
 					 */
 					virtual ~CallbackSink() noexcept = default;
-			};
+			} callback_sink_t;
 		};
 		/**
 		 * @brief Пространство имён состояния модуля логирования
@@ -411,7 +406,7 @@ namespace awh {
 			 *          приложения одна, отчего передавать её объектом больше не требуется.
 			 *
 			 */
-			class State {
+			typedef class State {
 				public:
 					// Флаг асинхронного режима работы
 					bool _async;
@@ -460,7 +455,7 @@ namespace awh {
 					mutable lock_state_t <std::mutex> _mtx;
 				public:
 					// Набор приёмников вывода логов, построенный по текущему списку режимов
-					mutable vector <unique_ptr <Sink>> _sinks;
+					mutable vector <unique_ptr <sink_t>> _sinks;
 				public:
 					// Функция обратного вызова которая срабатывает при появлении лога
 					function <void (const flag_t, string_view)> _callback;
@@ -475,7 +470,7 @@ namespace awh {
 					 *
 					 */
 					~State() noexcept;
-			};
+			} state_t;
 			/**
 			 * @brief Функция получения состояния модуля логирования
 			 *
@@ -485,9 +480,9 @@ namespace awh {
 			 * @return состояние модуля логирования
 			 *
 			 */
-			State & state() noexcept {
+			static __AWH_INLINE__ state_t & __awh_state__() noexcept {
 				// Выполняем создание состояния модуля логирования
-				static State instance;
+				static state_t instance;
 				// Возвращаем созданное состояние
 				return instance;
 			}
@@ -504,13 +499,13 @@ namespace awh {
 			 * @brief Функция построения набора приёмников вывода логов
 			 *
 			 * @details Состояние принимается доводом затем, что построение выполняется в том числе
-			 *          из конструктора состояния, когда обращаться к нему через state() ещё нельзя:
+			 *          из конструктора состояния, когда обращаться к нему через __awh_state__() ещё нельзя:
 			 *          объект на тот миг только строится.
 			 *
 			 * @param self состояние модуля логирования
 			 *
 			 */
-			void rebuild(State & self) noexcept;
+			static __AWH_INLINE__ void __awh_rebuild__(state_t & self) noexcept;
 			/**
 			 * @brief Функция проверки разрешения на вывод лога
 			 *
@@ -518,7 +513,7 @@ namespace awh {
 			 * @return     результат проверки
 			 *
 			 */
-			bool allowed(const flag_t flag) noexcept;
+			static __AWH_INLINE__ bool __awh_allowed__(const flag_t flag) noexcept;
 			/**
 			 * @brief Функция очистки текста от символов форматирования
 			 *
@@ -526,21 +521,21 @@ namespace awh {
 			 * @return     очищенный текст
 			 *
 			 */
-			string & cleaner(string & text) noexcept;
+			static __AWH_INLINE__ string & __awh_cleaner__(string & text) noexcept;
 			/**
 			 * @brief Функция передачи полезной нагрузки в приёмники вывода
 			 *
 			 * @param payload объект полезной нагрузки
 			 *
 			 */
-			void dispatch(payload_t && payload) noexcept;
+			static __AWH_INLINE__ void __awh_dispatch__(payload_t && payload) noexcept;
 			/**
 			 * @brief Функция получения полезной нагрузки из очереди асинхронного вывода
 			 *
 			 * @param payload объект полезной нагрузки
 			 *
 			 */
-			void receiving(const payload_t & payload) noexcept;
+			static __AWH_INLINE__ void __awh_receiving__(const payload_t & payload) noexcept;
 			/**
 			 * @brief Функция разбора адреса файла лога на составляющие
 			 *
@@ -548,7 +543,7 @@ namespace awh {
 			 * @return         каталог и название файла
 			 *
 			 */
-			pair <string, string> components(string_view filename) noexcept;
+			static __AWH_INLINE__ pair <string, string> __awh_components__(string_view filename) noexcept;
 			/**
 			 * @brief Функция построения текста лога
 			 *
@@ -557,7 +552,7 @@ namespace awh {
 			 * @return        построенный текст лога
 			 *
 			 */
-			string compose(const payload_t & payload, const bool colored) noexcept;
+			static __AWH_INLINE__ string __awh_compose__(const payload_t & payload, const bool colored) noexcept;
 		};
 		/**
 		 * @brief Устройство полезной нагрузки, приёмников и служебных средств
@@ -571,7 +566,7 @@ namespace awh {
 			 * @return        текущий объект полезной нагрузки
 			 *
 			 */
-			Payload & Payload::operator = (payload_t && payload) noexcept {
+			payload_t & Payload::operator = (payload_t && payload) noexcept {
 				// Выполняем установку флага
 				this->flag = payload.flag;
 				// Выполняем перемещение текста
@@ -588,7 +583,7 @@ namespace awh {
 			 * @return        текущий объект полезной нагрузки
 			 *
 			 */
-			[[maybe_unused]] Payload & Payload::operator = (const payload_t & payload) noexcept {
+			[[maybe_unused]] payload_t & Payload::operator = (const payload_t & payload) noexcept {
 				// Выполняем установку флага
 				this->flag = payload.flag;
 				// Выполняем копирование текста
@@ -663,11 +658,11 @@ namespace awh {
 					/**
 					 * Определяем флаг формирования разделителя
 					 */
-					switch(static_cast <uint8_t> (state()._sep)){
+					switch(static_cast <uint8_t> (__awh_state__()._sep)){
 						// Если разделитель нужно отобразить с учётом размера текста
 						case static_cast <uint8_t> (separator_t::SMART): {
 							// Если размер текста соответствует размеру лога
-							if(payload.text.length() >= state()._sepSize)
+							if(payload.text.length() >= __awh_state__()._sepSize)
 								// Возвращаем обозначение начала вывода лога
 								cout << "*************** START ***************" << endl << endl;
 						} break;
@@ -679,17 +674,17 @@ namespace awh {
 					}
 				}
 				// Выводим сформированное сообщение лога с символами цветового форматирования
-				cout << compose(payload, true);
+				cout << __awh_compose__(payload, true);
 				// Если тип сообщения не является пустым
 				if(payload.flag != flag_t::NONE){
 					/**
 					 * Определяем флаг формирования разделителя
 					 */
-					switch(static_cast <uint8_t> (state()._sep)){
+					switch(static_cast <uint8_t> (__awh_state__()._sep)){
 						// Если разделитель нужно отобразить с учётом размера текста
 						case static_cast <uint8_t> (separator_t::SMART): {
 							// Если размер текста соответствует размеру лога
-							if(payload.text.length() >= state()._sepSize)
+							if(payload.text.length() >= __awh_state__()._sepSize)
 								// Возвращаем обозначение конца вывода лога
 								cout << "---------------- END ----------------" << endl << endl;
 						} break;
@@ -701,9 +696,9 @@ namespace awh {
 					}
 				}
 				// Увеличиваем счётчик для принудительного сброса накопленных логов
-				state()._counter.fetch_add(1, std::memory_order_relaxed);
+				__awh_state__()._counter.fetch_add(1, std::memory_order_relaxed);
 				// Если мы прошли полный круг счётчика
-				if(state()._counter.load(std::memory_order_acquire) == 0)
+				if(__awh_state__()._counter.load(std::memory_order_acquire) == 0)
 					// Выполняем сброс накопленных логов
 					cout << flush;
 			}
@@ -736,7 +731,7 @@ namespace awh {
 				 */
 				#if defined(_WIN32) || defined(_WIN64)
 					// Открываем файл лога на дозапись (FILE_APPEND_DATA обеспечивает атомарную дозапись)
-					HANDLE handle = ::CreateFileW(fmk::convert(state()._filename).c_str(), FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+					HANDLE handle = ::CreateFileW(fmk::convert(__awh_state__()._filename).c_str(), FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
 					// Если файл открыт нормально
 					if(handle != INVALID_HANDLE_VALUE){
 						// Запоминаем дескриптор файла
@@ -757,7 +752,7 @@ namespace awh {
 				 */
 				#else
 					// Открываем файл лога на дозапись (O_APPEND гарантирует атомарную дозапись между процессами)
-					this->_fd = ::open(state()._filename.c_str(), O_WRONLY | O_CREAT | O_APPEND, 0644);
+					this->_fd = ::open(__awh_state__()._filename.c_str(), O_WRONLY | O_CREAT | O_APPEND, 0644);
 					// Структура для получения статистики файла
 					struct stat info{};
 					// Получаем текущий размер файла лога единоразово при открытии
@@ -766,7 +761,7 @@ namespace awh {
 				// Запоминаем идентификатор текущего процесса
 				this->_pid = ::getpid();
 				// Запоминаем путь открытого файла
-				this->_opened = state()._filename;
+				this->_opened = __awh_state__()._filename;
 			}
 			/**
 			 * @brief Метод выполнения ротации файла лога
@@ -780,7 +775,7 @@ namespace awh {
 				 */
 				#if defined(_WIN32) || defined(_WIN64)
 					// Получаем путь к исходному файлу лога
-					const wstring & filename = fmk::convert(state()._filename);
+					const wstring & filename = fmk::convert(__awh_state__()._filename);
 					// Открываем исходный файл лога на чтение
 					HANDLE file = ::CreateFileW(filename.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
 					// Если файл открыт нормально
@@ -823,7 +818,7 @@ namespace awh {
 					// Если файл архива открыт удачно
 					if(gz != nullptr){
 						// Открываем исходный файл лога на чтение
-						ifstream file(state()._filename, ios::in | ios::binary);
+						ifstream file(__awh_state__()._filename, ios::in | ios::binary);
 						// Если файл открыт
 						if(file.is_open()){
 							// Буфер потокового чтения данных (64 Кб)
@@ -847,7 +842,7 @@ namespace awh {
 						// Закрываем сжатый файл
 						::gzclose(gz);
 						// Удаляем исходный файл логов только после успешного сжатия
-						::unlink(state()._filename.c_str());
+						::unlink(__awh_state__()._filename.c_str());
 					// Если произошла ошибка сжатия, исходный файл не удаляем (во избежание потери данных)
 					} else ::fprintf(stderr, "ERROR! Logging rotate: %s\n\n", ::strerror(errno));
 				#endif
@@ -860,11 +855,11 @@ namespace awh {
 			 */
 			void FileSink::retention() const noexcept {
 				// Если ограничение на количество архивов не установлено, выходим
-				if(state()._maxFiles == 0)
+				if(__awh_state__()._maxFiles == 0)
 					// Выходим из метода
 					return;
 				// Получаем компоненты адреса файла лога
-				const auto & cmp = components(state()._filename);
+				const auto & cmp = __awh_components__(__awh_state__()._filename);
 				// Определяем каталог хранения архивов
 				const string dir = (cmp.first.empty() ? string{"./"} : cmp.first);
 				// Базовое имя файла лога без расширения
@@ -933,7 +928,7 @@ namespace awh {
 							const string name = entry->d_name;
 							// Проверяем что имя начинается с базового имени лога и оканчивается на .gz
 							if((name.length() > (base.length() + 3)) && (name.compare(0, base.length(), base) == 0) &&
-							(name[base.length()] == '_') && (name.compare(name.length() - 3, 3, ".gz") == 0)){
+							   (name[base.length()] == '_') && (name.compare(name.length() - 3, 3, ".gz") == 0)){
 								// Структура для получения статистики файла
 								struct stat info{};
 								// Формируем полный путь к архиву
@@ -949,14 +944,14 @@ namespace awh {
 					}
 				#endif
 				// Если количество архивов превышает установленный лимит
-				if(archives.size() > state()._maxFiles){
+				if(archives.size() > __awh_state__()._maxFiles){
 					// Выполняем сортировку архивов по времени модификации (от старых к новым)
-					std::sort(archives.begin(), archives.end(), [](const auto & a, const auto & b) noexcept -> bool {
+					::sort(archives.begin(), archives.end(), [](const auto & a, const auto & b) noexcept -> bool {
 						// Сравниваем время модификации
 						return (a.second < b.second);
 					});
 					// Вычисляем количество архивов для удаления
-					const size_t count = (archives.size() - state()._maxFiles);
+					const size_t count = (archives.size() - __awh_state__()._maxFiles);
 					/**
 					 * Удаляем самые старые архивы сверх установленного лимита
 					 */
@@ -985,9 +980,9 @@ namespace awh {
 			 */
 			string FileSink::nextArchive() const noexcept {
 				// Получаем компоненты адреса файла лога
-				const auto & cmp = components(state()._filename);
+				const auto & cmp = __awh_components__(__awh_state__()._filename);
 				// Выполняем извлечение даты для имени архива
-				const string & date = state()._chrono.format("_%m-%d-%Y_%H-%M-%S");
+				const string & date = __awh_state__()._chrono.format("_%m-%d-%Y_%H-%M-%S");
 				// Лямбда проверки существования файла
 				auto exists = [](const string & path) noexcept -> bool {
 					/**
@@ -1000,7 +995,6 @@ namespace awh {
 					 * Для операционной системы не являющейся MS Windows
 					 */
 					#else
-						// Подавляем предупреждение о неиспользуемом параметре захвата
 						// Структура для получения статистики файла
 						struct stat info{};
 						// Проверяем существование файла
@@ -1037,22 +1031,22 @@ namespace awh {
 			 */
 			void FileSink::write(const payload_t & payload) const noexcept {
 				// Если файл для вывода лога не указан, выходим
-				if(state()._filename.empty())
+				if(__awh_state__()._filename.empty())
 					// Выходим из метода
 					return;
 				// Формируем запись с очищенным от управляющих символов текстом
 				payload_t record(payload);
 				// Выполняем очистку текста от символов форматирования
-				cleaner(record.text);
+				__awh_cleaner__(record.text);
 				// Формируем строку лога без символов цветового форматирования
-				const string line = compose(record, false);
+				const string line = __awh_compose__(record, false);
 				// Получаем идентификатор текущего процесса
 				const pid_t pid = ::getpid();
 				/**
 				 * (Пере)открываем дескриптор если: он ещё не открыт, изменился путь файла,
 				 * или мы оказались в дочернем процессе после fork (унаследованный дескриптор).
 				 */
-				if((this->_fd == -1) || (this->_opened != state()._filename) || (this->_pid != pid))
+				if((this->_fd == -1) || (this->_opened != __awh_state__()._filename) || (this->_pid != pid))
 					// Выполняем (пере)открытие постоянного дескриптора записи
 					this->reopen();
 				// Если дескриптор открыть не удалось, выходим
@@ -1123,7 +1117,7 @@ namespace awh {
 				// Увеличиваем накопленный размер файла лога
 				this->_size += line.size();
 				// Если накопленный размер файла превышает максимально-установленный
-				if(this->_size >= state()._maxSize){
+				if(this->_size >= __awh_state__()._maxSize){
 					/**
 					 * Для операционной системы MS Windows
 					 */
@@ -1149,7 +1143,7 @@ namespace awh {
 			 * @brief Конструктор класса "FileSink"
 			 *
 			 */
-			FileSink::FileSink() noexcept : Sink(), _pid(0), _fd(-1), _opened{""}, _size(0) {}
+			FileSink::FileSink() noexcept : _pid(0), _fd(-1), _opened{""}, _size(0) {}
 			/**
 			 * @brief Деструктор класса "FileSink"
 			 *
@@ -1176,57 +1170,56 @@ namespace awh {
 			}
 
 			/**
-			 * @brief Метод отправки полезной нагрузки в SysLog
-			 *
-			 * @param payload объект полезной нагрузки
-			 *
+			 * Если операционная система не является MS Windows
 			 */
-			void SyslogSink::write(const payload_t & payload) const noexcept {
+			#if !defined(_WIN32) && !defined(_WIN64)
 				/**
-				 * Для операционной системы не являющейся MS Windows
+				 * @brief Метод отправки полезной нагрузки в SysLog
+				 *
+				 * @param payload объект полезной нагрузки
+				 *
 				 */
-				#if !defined(_WIN32) && !defined(_WIN64)
-					// Открываем SysLog для нашего приложения
-					::openlog(!state()._name.empty() ? state()._name.c_str() : AWH_SHORT_NAME, LOG_PID, LOG_USER);
-					// Уровень сообщения SysLog
-					int32_t priority = LOG_NOTICE;
+				void SyslogSink::write([[maybe_unused]] const payload_t & payload) const noexcept {
 					/**
-					 * Определяем тип сообщения
+					 * Для операционной системы не являющейся MS Windows
 					 */
-					switch(static_cast <uint8_t> (payload.flag)){
-						// Записываем в лог сообщение так-как оно есть
-						case static_cast <uint8_t> (flag_t::NONE):
-							// Устанавливаем уровень уведомления
-							priority = LOG_NOTICE;
-						break;
-						// Печатаем информационное сообщение
-						case static_cast <uint8_t> (flag_t::INFO):
-							// Устанавливаем информационный уровень
-							priority = LOG_INFO;
-						break;
-						// Записываем ошибку в лог
-						case static_cast <uint8_t> (flag_t::CRITICAL):
-							// Устанавливаем уровень ошибки
-							priority = LOG_ERR;
-						break;
-						// Записываем в лог сообщение предупреждения
-						case static_cast <uint8_t> (flag_t::WARNING):
-							// Устанавливаем уровень предупреждения
-							priority = LOG_WARNING;
-						break;
-					}
-					// Выполняем отправку сообщения
-					::syslog(priority, "%s", payload.text.c_str());
-					// Закрываем SysLog
-					::closelog();
-				/**
-				 * Для операционной системы MS Windows
-				 */
-				#else
-					// Подавляем предупреждение о неиспользуемом параметре
-					(void) payload;
-				#endif
-			}
+					#if !defined(_WIN32) && !defined(_WIN64)
+						// Открываем SysLog для нашего приложения
+						::openlog(!__awh_state__()._name.empty() ? __awh_state__()._name.c_str() : AWH_SHORT_NAME, LOG_PID, LOG_USER);
+						// Уровень сообщения SysLog
+						int32_t priority = LOG_NOTICE;
+						/**
+						 * Определяем тип сообщения
+						 */
+						switch(static_cast <uint8_t> (payload.flag)){
+							// Записываем в лог сообщение так-как оно есть
+							case static_cast <uint8_t> (flag_t::NONE):
+								// Устанавливаем уровень уведомления
+								priority = LOG_NOTICE;
+							break;
+							// Печатаем информационное сообщение
+							case static_cast <uint8_t> (flag_t::INFO):
+								// Устанавливаем информационный уровень
+								priority = LOG_INFO;
+							break;
+							// Записываем ошибку в лог
+							case static_cast <uint8_t> (flag_t::CRITICAL):
+								// Устанавливаем уровень ошибки
+								priority = LOG_ERR;
+							break;
+							// Записываем в лог сообщение предупреждения
+							case static_cast <uint8_t> (flag_t::WARNING):
+								// Устанавливаем уровень предупреждения
+								priority = LOG_WARNING;
+							break;
+						}
+						// Выполняем отправку сообщения
+						::syslog(priority, "%s", payload.text.c_str());
+						// Закрываем SysLog
+						::closelog();
+					#endif
+				}
+			#endif
 
 			/**
 			 * @brief Метод передачи полезной нагрузки в функцию обратного вызова
@@ -1236,22 +1229,22 @@ namespace awh {
 			 */
 			void CallbackSink::write(const payload_t & payload) const noexcept {
 				// Если функция подписки на логи установлена, рассылаем сообщение подписчику
-				if(state()._callback != nullptr)
+				if(__awh_state__()._callback != nullptr)
 					// Рассылаем сообщение лога подписчику
-					state()._callback(payload.flag, payload.text);
+					__awh_state__()._callback(payload.flag, payload.text);
 			}
 
 			/**
 			 * @brief Функция перестроения набора приёмников по текущему списку режимов
 			 *
 			 */
-			void rebuild(State & self) noexcept {
+			static __AWH_INLINE__ void __awh_rebuild__(state_t & self) noexcept {
 				// Очищаем текущий набор приёмников
 				self._sinks.clear();
 				// Если разрешён вывод логов в функцию обратного вызова
 				if(self._mode.find(mode_t::DEFERRED) != self._mode.end())
 					// Добавляем приёмник функции обратного вызова
-					self._sinks.push_back(std::make_unique <CallbackSink> ());
+					self._sinks.push_back(make_unique <callback_sink_t> ());
 				/**
 				 * Для операционной системы не являющейся MS Windows
 				 */
@@ -1259,16 +1252,16 @@ namespace awh {
 					// Если разрешена отправка логов в SysLog
 					if(self._mode.find(mode_t::SYSLOG) != self._mode.end())
 						// Добавляем приёмник SysLog
-						self._sinks.push_back(std::make_unique <SyslogSink> ());
+						self._sinks.push_back(make_unique <syslog_sink_t> ());
 				#endif
 				// Если разрешён вывод логов в консоль
 				if(self._mode.find(mode_t::CONSOLE) != self._mode.end())
 					// Добавляем приёмник консоли
-					self._sinks.push_back(std::make_unique <ConsoleSink> ());
+					self._sinks.push_back(make_unique <console_sink_t> ());
 				// Если разрешён вывод логов в файл
 				if(self._mode.find(mode_t::FILE) != self._mode.end())
 					// Добавляем приёмник файла
-					self._sinks.push_back(std::make_unique <FileSink> ());
+					self._sinks.push_back(make_unique <file_sink_t> ());
 			}
 			/**
 			 * @brief Функция проверки разрешён ли вывод лога для указанного флага
@@ -1277,16 +1270,16 @@ namespace awh {
 			 * @return     результат проверки соответствия уровню логирования
 			 *
 			 */
-			bool allowed(const flag_t flag) noexcept {
+			static __AWH_INLINE__ bool __awh_allowed__(const flag_t flag) noexcept {
 				// Выполняем проверку соответствия флага установленному уровню логирования
 				return (
-					(state()._level == level_t::ALL) ||
-					((state()._level == level_t::INFO) && (flag == flag_t::INFO)) ||
-					((state()._level == level_t::WARNING) && (flag == flag_t::WARNING)) ||
-					((state()._level == level_t::CRITICAL) && (flag == flag_t::CRITICAL)) ||
-					((state()._level == level_t::INFO_WARNING) && ((flag == flag_t::INFO) || (flag == flag_t::WARNING))) ||
-					((state()._level == level_t::INFO_CRITICAL) && ((flag == flag_t::INFO) || (flag == flag_t::CRITICAL))) ||
-					((state()._level == level_t::WARNING_CRITICAL) && ((flag == flag_t::WARNING) || (flag == flag_t::CRITICAL)))
+					(__awh_state__()._level == level_t::ALL) ||
+					((__awh_state__()._level == level_t::INFO) && (flag == flag_t::INFO)) ||
+					((__awh_state__()._level == level_t::WARNING) && (flag == flag_t::WARNING)) ||
+					((__awh_state__()._level == level_t::CRITICAL) && (flag == flag_t::CRITICAL)) ||
+					((__awh_state__()._level == level_t::INFO_WARNING) && ((flag == flag_t::INFO) || (flag == flag_t::WARNING))) ||
+					((__awh_state__()._level == level_t::INFO_CRITICAL) && ((flag == flag_t::INFO) || (flag == flag_t::CRITICAL))) ||
+					((__awh_state__()._level == level_t::WARNING_CRITICAL) && ((flag == flag_t::WARNING) || (flag == flag_t::CRITICAL)))
 				);
 			}
 			/**
@@ -1296,7 +1289,7 @@ namespace awh {
 			 * @return     очищенный текст
 			 *
 			 */
-			string & cleaner(string & text) noexcept {
+			static __AWH_INLINE__ string & __awh_cleaner__(string & text) noexcept {
 				// Позиция найденного элемента
 				size_t pos = 0;
 				/**
@@ -1343,11 +1336,11 @@ namespace awh {
 			 * @param payload объект полезной нагрузки
 			 *
 			 */
-			void dispatch(payload_t && payload) noexcept {
+			static __AWH_INLINE__ void __awh_dispatch__(payload_t && payload) noexcept {
 				// Если асинхронный режим работы не активирован, выводим сообщение синхронно
-				if(!state()._async){
+				if(!__awh_state__()._async){
 					// Выполняем синхронный вывод полученного лога
-					receiving(payload);
+					__awh_receiving__(payload);
 					// Выходим из метода
 					return;
 				}
@@ -1357,33 +1350,33 @@ namespace awh {
 				 * Быстрая проверка без блокировки: в типовом случае (тот же процесс и живой поток)
 				 * управление жизненным циклом скрина не требуется.
 				 */
-				if((pid != state()._pid.load(std::memory_order_acquire)) || !static_cast <bool> (state()._screen)){
+				if((pid != __awh_state__()._pid.load(std::memory_order_acquire)) || !static_cast <bool> (__awh_state__()._screen)){
 					// Выполняем блокировку потока на время управления жизненным циклом скрина
-					const locker_t <> lock(state()._mtx);
+					const locker_t <> lock(__awh_state__()._mtx);
 					// Если идентификатор процесса сменился (например, после fork)
-					if(pid != state()._pid.load(std::memory_order_acquire)){
+					if(pid != __awh_state__()._pid.load(std::memory_order_acquire)){
 						// Запоминаем идентификатор текущего процесса
-						state()._pid.store(pid, std::memory_order_release);
+						__awh_state__()._pid.store(pid, std::memory_order_release);
 						/**
 						 * Останавливаем унаследованный скрин. Так-как Screen самостоятельно
 						 * обнаруживает смену процесса, join() унаследованного потока не выполняется.
 						 */
-						state()._screen.stop();
+						__awh_state__()._screen.stop();
 					}
 					// Если дочерний поток не создан
-					if(!static_cast <bool> (state()._screen)){
+					if(!static_cast <bool> (__awh_state__()._screen)){
 						// Выполняем установку функции обратного вызова
-						state()._screen = static_cast <function <void (const payload_t &)>> (std::bind(&receiving, _1));
+						__awh_state__()._screen = static_cast <function <void (const payload_t &)>> (::bind(&__awh_receiving__, _1));
 						// Применяем ограничение размера очереди асинхронного вывода
-						state()._screen.capacity(state()._maxQueue);
+						__awh_state__()._screen.capacity(__awh_state__()._maxQueue);
 						// Применяем политику поведения при переполнении очереди
-						state()._screen.overflow(static_cast <screen_t <payload_t>::overflow_t> (state()._overflow));
+						__awh_state__()._screen.overflow(static_cast <screen_t <payload_t>::overflow_t> (__awh_state__()._overflow));
 						// Запускаем работу скрина
-						state()._screen.start();
+						__awh_state__()._screen.start();
 					}
 				}
 				// Выполняем отправку сообщения дочернему потоку
-				state()._screen = ::move(payload);
+				__awh_state__()._screen = ::move(payload);
 			}
 			/**
 			 * @brief Функция получения данных
@@ -1391,13 +1384,13 @@ namespace awh {
 			 * @param payload объект полезной нагрузки
 			 *
 			 */
-			void receiving(const payload_t & payload) noexcept {
+			static __AWH_INLINE__ void __awh_receiving__(const payload_t & payload) noexcept {
 				// Выполняем блокировку потока
-				const locker_t <> lock(state()._mtx);
+				const locker_t <> lock(__awh_state__()._mtx);
 				/**
 				 * Выполняем перебор всех установленных приёмников вывода логов
 				 */
-				for(const auto & sink : state()._sinks){
+				for(const auto & sink : __awh_state__()._sinks){
 					// Если приёмник создан, выполняем запись полезной нагрузки
 					if(sink != nullptr)
 						// Записываем полезную нагрузку в приёмник
@@ -1411,7 +1404,7 @@ namespace awh {
 			 * @return         параметры компонента (адрес, название файла без расширения)
 			 *
 			 */
-			pair <string, string> components(string_view filename) noexcept {
+			static __AWH_INLINE__ pair <string, string> __awh_components__(string_view filename) noexcept {
 				// Переменная результата
 				pair <string, string> result;
 				// Если адрес передан
@@ -1451,7 +1444,7 @@ namespace awh {
 					 */
 					if(result.second.empty())
 						// Добавляем имя-заглушку для формирования имени архива (в случае если имя файла не указано, например, при указании каталога)
-						result.second.append(state()._name.empty() ? AWH_SHORT_NAME : state()._name);
+						result.second.append(__awh_state__()._name.empty() ? AWH_SHORT_NAME : __awh_state__()._name);
 				}
 				// Возвращаем результат
 				return result;
@@ -1464,7 +1457,7 @@ namespace awh {
 			 * @return        сформированная строка лога
 			 *
 			 */
-			string compose(const payload_t & payload, const bool colored) noexcept {
+			static __AWH_INLINE__ string __awh_compose__(const payload_t & payload, const bool colored) noexcept {
 				// Флаг конца строки
 				bool isEnd = false;
 				// Если размер буфера меньше 3-х байт
@@ -1486,24 +1479,24 @@ namespace awh {
 						// Формируем текстовый вид лога
 						return (
 							colored ?
-							fmk::format("\x1B[32m\x1B[1mInfo\x1B[0m \x1B[32m%s %s :\x1B[0m %s%s", payload.date.c_str(), state()._name.c_str(), payload.text.c_str(), tail) :
-							fmk::format("Info %s %s : %s%s", payload.date.c_str(), state()._name.c_str(), payload.text.c_str(), tail)
+							fmk::format("\x1B[32m\x1B[1mInfo\x1B[0m \x1B[32m%s %s :\x1B[0m %s%s", payload.date.c_str(), __awh_state__()._name.c_str(), payload.text.c_str(), tail) :
+							fmk::format("Info %s %s : %s%s", payload.date.c_str(), __awh_state__()._name.c_str(), payload.text.c_str(), tail)
 						);
 					// Записываем ошибку в лог
 					case static_cast <uint8_t> (flag_t::CRITICAL):
 						// Формируем текстовый вид лога
 						return (
 							colored ?
-							fmk::format("\x1B[31m\x1B[1mError\x1B[0m \x1B[31m%s %s :\x1B[0m %s%s", payload.date.c_str(), state()._name.c_str(), payload.text.c_str(), tail) :
-							fmk::format("Error %s %s : %s%s", payload.date.c_str(), state()._name.c_str(), payload.text.c_str(), tail)
+							fmk::format("\x1B[31m\x1B[1mError\x1B[0m \x1B[31m%s %s :\x1B[0m %s%s", payload.date.c_str(), __awh_state__()._name.c_str(), payload.text.c_str(), tail) :
+							fmk::format("Error %s %s : %s%s", payload.date.c_str(), __awh_state__()._name.c_str(), payload.text.c_str(), tail)
 						);
 					// Записываем в лог сообщение предупреждения
 					case static_cast <uint8_t> (flag_t::WARNING):
 						// Формируем текстовый вид лога
 						return (
 							colored ?
-							fmk::format("\x1B[33m\x1B[1mWarning\x1B[0m \x1B[33m%s %s :\x1B[0m %s%s", payload.date.c_str(), state()._name.c_str(), payload.text.c_str(), tail) :
-							fmk::format("Warning %s %s : %s%s", payload.date.c_str(), state()._name.c_str(), payload.text.c_str(), tail)
+							fmk::format("\x1B[33m\x1B[1mWarning\x1B[0m \x1B[33m%s %s :\x1B[0m %s%s", payload.date.c_str(), __awh_state__()._name.c_str(), payload.text.c_str(), tail) :
+							fmk::format("Warning %s %s : %s%s", payload.date.c_str(), __awh_state__()._name.c_str(), payload.text.c_str(), tail)
 						);
 				}
 				// Возвращаем пустой результат
@@ -1535,7 +1528,7 @@ namespace awh {
 				// Выполняем разрешение на вывод всех видов логов
 				this->_mode = {mode_t::FILE, mode_t::CONSOLE, mode_t::DEFERRED};
 				// Выполняем построение набора приёмников вывода логов
-				rebuild(* this);
+				__awh_rebuild__(* this);
 			}
 			/**
 			 * @brief Деструктор класса "State"
@@ -1568,17 +1561,17 @@ namespace awh {
 			 * @param prefix готовый текст, предваряющий сформированную запись
 			 *
 			 */
-			void emit(string_view format, log::flag_t flag, va_list args, string_view prefix = string_view()) noexcept {
+			static __AWH_INLINE__ void __awh_emit__(string_view format, log::flag_t flag, va_list args, string_view prefix = "") noexcept {
 				// Если формат передан и уровень логирования соответствует
-				if(!format.empty() && allowed(flag)){
+				if(!format.empty() && __awh_allowed__(flag)){
+					// Результирующая строка логирования
+					string result = "";
+					// Признак сформированной записи
+					bool formatted = false;
 					// Создаём текст для логирования
 					const string text{format};
 					// Буфер данных для логирования
 					vector <char> buffer(1024);
-					// Результирующая строка логирования
-					string result;
-					// Признак сформированной записи
-					bool formatted = false;
 					/**
 					 * Выполняем формирование строки лога с учётом списка аргументов
 					 */
@@ -1618,9 +1611,9 @@ namespace awh {
 						// Устанавливаем данные сообщения
 						payload.text.append(result);
 						// Фиксируем дату формирования сообщения в момент вызова
-						payload.date = state()._chrono.format(state()._format);
+						payload.date = __awh_state__()._chrono.format(__awh_state__()._format);
 						// Выполняем маршрутизацию полезной нагрузки в приёмники
-						dispatch(::move(payload));
+						__awh_dispatch__(::move(payload));
 					}
 				}
 			}
@@ -1633,9 +1626,9 @@ namespace awh {
 			 * @param prefix готовый текст, предваряющий сформированную запись
 			 *
 			 */
-			void emit(wstring_view format, log::flag_t flag, va_list args, string_view prefix = string_view()) noexcept {
+			static __AWH_INLINE__ void __awh_emit__(wstring_view format, log::flag_t flag, va_list args, string_view prefix = "") noexcept {
 				// Если формат передан и уровень логирования соответствует
-				if(!format.empty() && allowed(flag)){
+				if(!format.empty() && __awh_allowed__(flag)){
 					// Создаём текст для логирования
 					const wstring text{format};
 					// Буфер данных для логирования
@@ -1687,9 +1680,9 @@ namespace awh {
 						// Устанавливаем данные сообщения
 						payload.text.append(fmk::convert(result));
 						// Фиксируем дату формирования сообщения в момент вызова
-						payload.date = state()._chrono.format(state()._format);
+						payload.date = __awh_state__()._chrono.format(__awh_state__()._format);
 						// Выполняем маршрутизацию полезной нагрузки в приёмники
-						dispatch(::move(payload));
+						__awh_dispatch__(::move(payload));
 					}
 				}
 			}
@@ -1700,9 +1693,9 @@ namespace awh {
 			 * @return       сведённая строка доводов, пустая при отсутствии доводов
 			 *
 			 */
-			string serialization(std::initializer_list <log::arg_t> params) noexcept {
+			static __AWH_INLINE__ string __awh_serialization__(initializer_list <log::arg_t> params) noexcept {
 				// Строка сведённых доводов
-				string result;
+				string result = "";
 				// Если доводы не поданы вовсе, сводить нечего
 				if(params.size() == 0)
 					// Выводим строку пустую: сборщик по ней узнаёт об их отсутствии
@@ -1747,9 +1740,9 @@ namespace awh {
 			 * @return       обвязка отладочной записи
 			 *
 			 */
-			string assemble(string_view method, std::initializer_list <log::arg_t> params) noexcept {
+			static __AWH_INLINE__ string __awh_assemble__(string_view method, initializer_list <log::arg_t> params) noexcept {
 				// Сведённые доводы метода
-				const string & arguments = serialization(params);
+				const string & arguments = __awh_serialization__(params);
 				// Собираемая отладочная запись
 				string result = AWH_STRING_BREAKS"\x1B[1mCalled function:\x1B[0m" AWH_STRING_BREAK;
 				// Добавляем название вызываемого метода
@@ -1856,7 +1849,7 @@ awh::log::Argument::Argument(wstring_view value) noexcept : _kind(kind_t::WTEXT)
  *
  */
 awh::log::Argument::Argument(const void * value) noexcept : _kind(kind_t::POINTER), _pointer(value) {}
-awh::log::Argument::Argument(std::nullptr_t) noexcept : _kind(kind_t::POINTER), _pointer(nullptr) {}
+awh::log::Argument::Argument(nullptr_t) noexcept : _kind(kind_t::POINTER), _pointer(nullptr) {}
 /**
  * @brief Метод укладки довода в строку доводов
  *
@@ -1899,12 +1892,12 @@ void awh::log::Argument::lay(string & result) const noexcept {
 		// Если довод числовой со знаком
 		case static_cast <uint8_t> (kind_t::SIGNED):
 			// Выполняем укладку знакового довода
-			result.append(std::to_string(this->_signed));
+			result.append(::to_string(this->_signed));
 		break;
 		// Если довод числовой без знака
 		case static_cast <uint8_t> (kind_t::UNSIGNED):
 			// Выполняем укладку беззнакового довода
-			result.append(std::to_string(this->_unsigned));
+			result.append(::to_string(this->_unsigned));
 		break;
 		// Если довод числовой дробный
 		case static_cast <uint8_t> (kind_t::REAL): {
@@ -1923,7 +1916,7 @@ void awh::log::Argument::lay(string & result) const noexcept {
 		// Если довод строковый широкий
 		case static_cast <uint8_t> (kind_t::WTEXT):
 			// Выполняем укладку широкой строки, обратив её узкою рамкою
-			result.append(awh::fmk::convert(wstring(this->_wtext)));
+			result.append(fmk::convert(wstring(this->_wtext)));
 		break;
 		// Если довод указателем
 		case static_cast <uint8_t> (kind_t::POINTER): {
@@ -1945,7 +1938,6 @@ void awh::log::Argument::lay(string & result) const noexcept {
 		} break;
 	}
 }
-
 /**
  * @brief Функция вывода отладочной информации в консоль или файл
  *
@@ -1955,7 +1947,7 @@ void awh::log::Argument::lay(string & result) const noexcept {
  * @param flag   флаг типа логирования
  *
  */
-void awh::log::debug(string_view format, string_view method, std::initializer_list <arg_t> params, flag_t flag, ...) noexcept {
+void awh::log::debug(string_view format, string_view method, initializer_list <arg_t> params, flag_t flag, ...) noexcept {
 	// Если формат строки вывода не передан, выводить нечего
 	if(format.empty())
 		// Выходим из функции
@@ -1969,11 +1961,11 @@ void awh::log::debug(string_view format, string_view method, std::initializer_li
 	 */
 	if(method.empty())
 		// Пишем запись без отладочной обвязки
-		emit(format, flag, args);
+		__awh_emit__(format, flag, args);
 	/**
 	 * Если название вызываемого метода передано
 	 */
-	else emit(format, flag, args, assemble(method, params));
+	else __awh_emit__(format, flag, args, __awh_assemble__(method, params));
 	// Завершаем список аргументов
 	va_end(args);
 }
@@ -1986,7 +1978,7 @@ void awh::log::debug(string_view format, string_view method, std::initializer_li
  * @param flag   флаг типа логирования
  *
  */
-void awh::log::debug(wstring_view format, string_view method, std::initializer_list <arg_t> params, flag_t flag, ...) noexcept {
+void awh::log::debug(wstring_view format, string_view method, initializer_list <arg_t> params, flag_t flag, ...) noexcept {
 	// Если формат строки вывода не передан, выводить нечего
 	if(format.empty())
 		// Выходим из функции
@@ -2000,11 +1992,11 @@ void awh::log::debug(wstring_view format, string_view method, std::initializer_l
 	 */
 	if(method.empty())
 		// Пишем запись без отладочной обвязки
-		emit(format, flag, args);
+		__awh_emit__(format, flag, args);
 	/**
 	 * Если название вызываемого метода передано
 	 */
-	else emit(format, flag, args, assemble(method, params));
+	else __awh_emit__(format, flag, args, __awh_assemble__(method, params));
 	// Завершаем список аргументов
 	va_end(args);
 }
@@ -2018,7 +2010,7 @@ void awh::log::debug(wstring_view format, string_view method, std::initializer_l
  * @param args   список аргументов для подстановки
  *
  */
-void awh::log::debug(string_view format, string_view method, std::initializer_list <arg_t> params, flag_t flag, const vector <string> & args) noexcept {
+void awh::log::debug(string_view format, string_view method, initializer_list <arg_t> params, flag_t flag, const vector <string> & args) noexcept {
 	// Если формат строки вывода не передан, выводить нечего
 	if(format.empty())
 		// Выходим из функции
@@ -2033,19 +2025,19 @@ void awh::log::debug(string_view format, string_view method, std::initializer_li
 		return;
 	}
 	// Если доводы подстановки переданы и уровень логирования соответствует
-	if(!args.empty() && allowed(flag)){
+	if(!args.empty() && __awh_allowed__(flag)){
 		// Создаём объект полезной нагрузки
 		payload_t payload;
 		// Устанавливаем флаг логирования
 		payload.flag = flag;
 		// Устанавливаем обвязку сообщения
-		payload.text = assemble(method, params);
+		payload.text = __awh_assemble__(method, params);
 		// Устанавливаем данные сообщения, сформированные без обвязки
-		payload.text.append(awh::fmk::format(format, args));
+		payload.text.append(fmk::format(format, args));
 		// Фиксируем дату формирования сообщения в момент вызова
-		payload.date = state()._chrono.format(state()._format);
+		payload.date = __awh_state__()._chrono.format(__awh_state__()._format);
 		// Выполняем маршрутизацию полезной нагрузки в приёмники
-		dispatch(::move(payload));
+		__awh_dispatch__(::move(payload));
 	}
 }
 /**
@@ -2058,7 +2050,7 @@ void awh::log::debug(string_view format, string_view method, std::initializer_li
  * @param args   список аргументов для подстановки
  *
  */
-void awh::log::debug(wstring_view format, string_view method, std::initializer_list <arg_t> params, flag_t flag, const vector <wstring> & args) noexcept {
+void awh::log::debug(wstring_view format, string_view method, initializer_list <arg_t> params, flag_t flag, const vector <wstring> & args) noexcept {
 	// Если формат строки вывода не передан, выводить нечего
 	if(format.empty())
 		// Выходим из функции
@@ -2073,19 +2065,19 @@ void awh::log::debug(wstring_view format, string_view method, std::initializer_l
 		return;
 	}
 	// Если доводы подстановки переданы и уровень логирования соответствует
-	if(!args.empty() && allowed(flag)){
+	if(!args.empty() && __awh_allowed__(flag)){
 		// Создаём объект полезной нагрузки
 		payload_t payload;
 		// Устанавливаем флаг логирования
 		payload.flag = flag;
 		// Устанавливаем обвязку сообщения
-		payload.text = assemble(method, params);
+		payload.text = __awh_assemble__(method, params);
 		// Устанавливаем данные сообщения, сформированные без обвязки
-		payload.text.append(awh::fmk::convert(awh::fmk::format(format, args)));
+		payload.text.append(fmk::convert(fmk::format(format, args)));
 		// Фиксируем дату формирования сообщения в момент вызова
-		payload.date = state()._chrono.format(state()._format);
+		payload.date = __awh_state__()._chrono.format(__awh_state__()._format);
 		// Выполняем маршрутизацию полезной нагрузки в приёмники
-		dispatch(::move(payload));
+		__awh_dispatch__(::move(payload));
 	}
 }
 /**
@@ -2101,7 +2093,7 @@ void awh::log::print(string_view format, flag_t flag, ...) noexcept {
 	// Запускаем инициализацию списка аргументов
 	va_start(args, flag);
 	// Выполняем вывод записи общим телом
-	emit(format, flag, args);
+	__awh_emit__(format, flag, args);
 	// Завершаем список аргументов
 	va_end(args);
 }
@@ -2118,7 +2110,7 @@ void awh::log::print(wstring_view format, flag_t flag, ...) noexcept {
 	// Запускаем инициализацию списка аргументов
 	va_start(args, flag);
 	// Выполняем вывод записи общим телом
-	emit(format, flag, args);
+	__awh_emit__(format, flag, args);
 	// Завершаем список аргументов
 	va_end(args);
 }
@@ -2132,17 +2124,17 @@ void awh::log::print(wstring_view format, flag_t flag, ...) noexcept {
  */
 void awh::log::print(string_view format, flag_t flag, const vector <string> & args) noexcept {
 	// Если формат передан, список аргументов не пустой и уровень логирования соответствует
-	if(!format.empty() && !args.empty() && allowed(flag)){
+	if(!format.empty() && !args.empty() && __awh_allowed__(flag)){
 		// Создаём объект полезной нагрузки
 		payload_t payload;
 		// Устанавливаем флаг логирования
 		payload.flag = flag;
 		// Устанавливаем данные сообщения
-		payload.text = awh::fmk::format(format, args);
+		payload.text = fmk::format(format, args);
 		// Фиксируем дату формирования сообщения в момент вызова
-		payload.date = state()._chrono.format(state()._format);
+		payload.date = __awh_state__()._chrono.format(__awh_state__()._format);
 		// Выполняем маршрутизацию полезной нагрузки в приёмники
-		dispatch(::move(payload));
+		__awh_dispatch__(::move(payload));
 	}
 }
 /**
@@ -2155,17 +2147,17 @@ void awh::log::print(string_view format, flag_t flag, const vector <string> & ar
  */
 void awh::log::print(wstring_view format, flag_t flag, const vector <wstring> & args) noexcept {
 	// Если формат передан, список аргументов не пустой и уровень логирования соответствует
-	if(!format.empty() && !args.empty() && allowed(flag)){
+	if(!format.empty() && !args.empty() && __awh_allowed__(flag)){
 		// Создаём объект полезной нагрузки
 		payload_t payload;
 		// Устанавливаем флаг логирования
 		payload.flag = flag;
 		// Устанавливаем данные сообщения
-		payload.text = awh::fmk::convert(awh::fmk::format(format, args));
+		payload.text = fmk::convert(fmk::format(format, args));
 		// Фиксируем дату формирования сообщения в момент вызова
-		payload.date = state()._chrono.format(state()._format);
+		payload.date = __awh_state__()._chrono.format(__awh_state__()._format);
 		// Выполняем маршрутизацию полезной нагрузки в приёмники
-		dispatch(::move(payload));
+		__awh_dispatch__(::move(payload));
 	}
 }
 /**
@@ -2176,7 +2168,7 @@ void awh::log::print(wstring_view format, flag_t flag, const vector <wstring> & 
  */
 void awh::log::threadSafety(const bool mode) noexcept {
 	// Устанавливаем режим безопасности потоков
-	state()._mtx.enabled = mode;
+	__awh_state__()._mtx.enabled = mode;
 }
 /**
  * @brief Функция извлечения установленного формата лога
@@ -2186,7 +2178,7 @@ void awh::log::threadSafety(const bool mode) noexcept {
  */
 const string & awh::log::format() noexcept {
 	// Возвращаем установленный формат
-	return state()._format;
+	return __awh_state__()._format;
 }
 /**
  * @brief Функция установки формата даты и времени для вывода лога
@@ -2196,7 +2188,7 @@ const string & awh::log::format() noexcept {
  */
 void awh::log::format(string_view format) noexcept {
 	// Устанавливаем формат даты и времени для вывода лога
-	state()._format = format;
+	__awh_state__()._format = format;
 }
 /**
  * @brief Функция получения установленных режимов вывода логов
@@ -2206,7 +2198,7 @@ void awh::log::format(string_view format) noexcept {
  */
 const unordered_set <awh::log::mode_t> & awh::log::mode() noexcept {
 	// Возвращаем список режимов вывода логов
-	return state()._mode;
+	return __awh_state__()._mode;
 }
 /**
  * @brief Функция добавления режимов вывода логов
@@ -2216,11 +2208,11 @@ const unordered_set <awh::log::mode_t> & awh::log::mode() noexcept {
  */
 void awh::log::mode(const unordered_set <mode_t> & mode) noexcept {
 	// Выполняем блокировку потока
-	const locker_t <> lock(state()._mtx);
+	const locker_t <> lock(__awh_state__()._mtx);
 	// Выполняем установку списка режимов вывода логов
-	state()._mode = mode;
+	__awh_state__()._mode = mode;
 	// Выполняем перестроение набора приёмников
-	rebuild(state());
+	__awh_rebuild__(__awh_state__());
 }
 /**
  * @brief Функция установки название сервиса для вывода лога
@@ -2230,7 +2222,7 @@ void awh::log::mode(const unordered_set <mode_t> & mode) noexcept {
  */
 void awh::log::name(string_view name) noexcept {
 	// Устанавливаем название сервиса для вывода лога
-	state()._name = name;
+	__awh_state__()._name = name;
 }
 /**
  * @brief Функция установки флага асинхронного режима работы
@@ -2240,7 +2232,7 @@ void awh::log::name(string_view name) noexcept {
  */
 void awh::log::async(const bool mode) noexcept {
 	// Устанавливаем флаг асинхронного режима работы
-	state()._async = mode;
+	__awh_state__()._async = mode;
 }
 /**
  * @brief Функция установки максимального размера файла логов
@@ -2250,7 +2242,7 @@ void awh::log::async(const bool mode) noexcept {
  */
 void awh::log::maxSize(const float size) noexcept {
 	// Устанавливаем максимальный размер файла логов
-	state()._maxSize = static_cast <size_t> (size);
+	__awh_state__()._maxSize = static_cast <size_t> (size);
 }
 /**
  * @brief Функция установки размера текста для формирования разделителя
@@ -2260,7 +2252,7 @@ void awh::log::maxSize(const float size) noexcept {
  */
 void awh::log::sepSize(const size_t size) noexcept {
 	// Устанавливаем размер текста для формирования разделителя
-	state()._sepSize = size;
+	__awh_state__()._sepSize = size;
 }
 /**
  * @brief Функция установки уровня логирования
@@ -2270,7 +2262,7 @@ void awh::log::sepSize(const size_t size) noexcept {
  */
 void awh::log::level(const level_t level) noexcept {
 	// Выполняем установку уровень логирования
-	state()._level = level;
+	__awh_state__()._level = level;
 }
 /**
  * @brief Функция установки максимального размера очереди асинхронного вывода
@@ -2280,11 +2272,11 @@ void awh::log::level(const level_t level) noexcept {
  */
 void awh::log::maxQueue(const size_t size) noexcept {
 	// Устанавливаем максимальный размер очереди асинхронного вывода
-	state()._maxQueue = size;
+	__awh_state__()._maxQueue = size;
 	// Если дочерний поток уже запущен, применяем ограничение немедленно
-	if(static_cast <bool> (state()._screen))
+	if(static_cast <bool> (__awh_state__()._screen))
 		// Применяем ограничение размера очереди
-		state()._screen.capacity(size);
+		__awh_state__()._screen.capacity(size);
 }
 /**
  * @brief Функция установки максимального количества хранимых архивов логов
@@ -2294,7 +2286,7 @@ void awh::log::maxQueue(const size_t size) noexcept {
  */
 void awh::log::maxFiles(const size_t count) noexcept {
 	// Устанавливаем максимальное количество хранимых архивов логов
-	state()._maxFiles = count;
+	__awh_state__()._maxFiles = count;
 }
 /**
  * @brief Функция установки файла для сохранения логов
@@ -2304,9 +2296,9 @@ void awh::log::maxFiles(const size_t count) noexcept {
  */
 void awh::log::filename(string_view filename) noexcept {
 	// Выполняем блокировку потока
-	const locker_t <> lock(state()._mtx);
+	const locker_t <> lock(__awh_state__()._mtx);
 	// Устанавливаем путь к файлу для сохранения логов
-	state()._filename = filename;
+	__awh_state__()._filename = filename;
 }
 /**
  * @brief Функция установки разделителя сообщений логирования
@@ -2316,7 +2308,7 @@ void awh::log::filename(string_view filename) noexcept {
  */
 void awh::log::separator(const separator_t sep) noexcept {
 	// Устанавливаем разделитель сообщений логирования
-	state()._sep = sep;
+	__awh_state__()._sep = sep;
 }
 /**
  * @brief Функция установки политики поведения при переполнении очереди асинхронного вывода
@@ -2326,11 +2318,11 @@ void awh::log::separator(const separator_t sep) noexcept {
  */
 void awh::log::overflow(const overflow_t overflow) noexcept {
 	// Устанавливаем политику поведения при переполнении очереди
-	state()._overflow = overflow;
+	__awh_state__()._overflow = overflow;
 	// Если дочерний поток уже запущен, применяем политику немедленно
-	if(static_cast <bool> (state()._screen))
+	if(static_cast <bool> (__awh_state__()._screen))
 		// Применяем политику переполнения очереди
-		state()._screen.overflow(static_cast <screen_t <payload_t>::overflow_t> (overflow));
+		__awh_state__()._screen.overflow(static_cast <screen_t <payload_t>::overflow_t> (overflow));
 }
 /**
  * @brief Функция подписки на события логов
@@ -2340,5 +2332,5 @@ void awh::log::overflow(const overflow_t overflow) noexcept {
  */
 void awh::log::subscribe(function <void (const flag_t, string_view)> callback) noexcept {
 	// Устанавливаем функцию подписки на получение лога
-	state()._callback = ::move(callback);
+	__awh_state__()._callback = ::move(callback);
 }

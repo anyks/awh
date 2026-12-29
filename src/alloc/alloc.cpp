@@ -137,7 +137,7 @@
 	/**
 	 * Системный заголовочный файл
 	 */
-	#include <windows.h>
+	#include "../../include/sys/macro/win32.hpp"
 #endif
 
 /**

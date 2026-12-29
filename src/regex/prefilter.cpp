@@ -249,17 +249,32 @@ namespace {
 	 * @return      номер младшего установленного разряда
 	 *
 	 */
-	static constexpr size_t trailing(const uint64_t value) noexcept {
+	static constexpr size_t __awh_trailing__(const uint64_t value) noexcept {
 		/**
-		 * Если компилятор является Visual Studio
+		 * @brief Если компилятор является Visual Studio
+		 *
+		 * @note `_BitScanForward64` вызовом MSVC не является константным выражением,
+		 *       и `constexpr`-функция с ним отклоняется ошибкой C3615 ещё до разбора
+		 *       тела. Разряд ищется явным сдвигом ветки: значение обязано быть
+		 *       ненулевым по договору вызывающих, цикл ограничен разрядностью слова
+		 *
 		 */
 		#if defined(_MSC_VER)
 			// Номер младшего установленного разряда
-			unsigned long result = 0;
-			// Ищем младшего установленного разряда
-			::_BitScanForward64(&result, value);
+			size_t result = 0;
+			// Текущее значение, сдвигаемое до найденного разряда
+			uint64_t rest = value;
+			/**
+			 * Пока младший разряд не установлен — сдвигаем значение вправо
+			 */
+			while((rest & 1) == 0){
+				// Сдвигаем значение на один разряд вправо
+				rest >>= 1;
+				// Увеличиваем номер искомого разряда
+				result++;
+			}
 			// Выводим номер младшего установленного разряда
-			return static_cast <size_t> (result);
+			return result;
 		/**
 		 * Если компилятор принадлежит к семейству GCC или Clang
 		 */
@@ -286,7 +301,7 @@ namespace {
 	 * @return       результат выбора байта, в пробе не встреченного
 	 *
 	 */
-	bool solitary(const string_view text, const string_view what, const size_t pos, size_t & anchor) noexcept {
+	static __AWH_INLINE__ bool __awh_solitary__(const string_view text, const string_view what, const size_t pos, size_t & anchor) noexcept {
 		// Создаём набор счёта байтов пробы текста
 		uint8_t counts[256];
 		// Сбрасываем набор счёта байтов пробы текста
@@ -334,7 +349,7 @@ namespace {
 	 * @param second смещение второго байта выбранной пары
 	 *
 	 */
-	void couple(const string_view text, const string_view what, const size_t pos, size_t & first, size_t & second) noexcept {
+	static __AWH_INLINE__ void __awh_couple__(const string_view text, const string_view what, const size_t pos, size_t & first, size_t & second) noexcept {
 		// Устанавливаем пару байтов по умолчанию
 		first = 0;
 		// Устанавливаем второго байта пары по умолчанию
@@ -560,7 +575,7 @@ namespace awh {
 						 */
 						while(hits != 0){
 							// Получаем номер байта участка, паре отвечающего
-							const size_t lane = (::trailing(hits) >> 2);
+							const size_t lane = (::__awh_trailing__(hits) >> 2);
 							// Получаем положение возможного начала совпадения
 							const size_t start = ((offset + lane) - first);
 							/**
@@ -637,7 +652,7 @@ namespace awh {
 					 */
 					while(hits != 0){
 						// Получаем номер байта участка, паре отвечающего
-						const size_t lane = ::trailing(static_cast <uint64_t> (hits));
+						const size_t lane = ::__awh_trailing__(static_cast <uint64_t> (hits));
 						// Получаем положение возможного начала совпадения
 						const size_t start = ((at + lane) - first);
 						/**
@@ -717,7 +732,7 @@ namespace awh {
 							/**
 							 * Получаем номер байта участка при порядке от старшего к младшему
 							 */
-							const size_t lane = (7 - (::trailing(hits) >> 3));
+							const size_t lane = (7 - (::__awh_trailing__(hits) >> 3));
 						/**
 						 * Иначе получаем номер при порядке от младшего к старшему
 						 */
@@ -725,7 +740,7 @@ namespace awh {
 							/**
 							 * Получаем номер байта участка при порядке от младшего к старшему
 							 */
-							const size_t lane = (::trailing(hits) >> 3);
+							const size_t lane = (::__awh_trailing__(hits) >> 3);
 						#endif
 						// Получаем положение возможного начала совпадения
 						const size_t start = ((at + lane) - first);
@@ -843,7 +858,7 @@ namespace awh {
 				// Если окно содержит полное совпадение
 				if(hits != 0)
 					// Выводим первую совпавшую позицию
-					return (at + ::trailing(hits));
+					return (at + ::__awh_trailing__(hits));
 				// Переходим к следующему окну
 				at += 32;
 			}
@@ -874,7 +889,7 @@ namespace awh {
 				// Сдвиг учитывает также пару на стыке двух половин
 				const uint32_t hits = (leading & (following >> 1));
 				// Выводим первое совпадение либо его отсутствие
-				return ((hits != 0) ? (at + ::trailing(hits)) : string_view::npos);
+				return ((hits != 0) ? (at + ::__awh_trailing__(hits)) : string_view::npos);
 			}
 			/**
 			 * Ищем пятнадцатю позиций в одном векторе
@@ -890,7 +905,7 @@ namespace awh {
 				// Если вектор содержит полное совпадение
 				if(hits != 0)
 					// Выводим первую совпавшую позицию
-					return (at + ::trailing(hits));
+					return (at + ::__awh_trailing__(hits));
 				// Сохраняем последний байт для пары следующего окна
 				at += 15;
 			}
@@ -914,7 +929,7 @@ namespace awh {
 					// Если остаток содержит полное совпадение
 					if(hits != 0)
 						// Выводим первую допустимую позицию
-						return (begin + ::trailing(hits));
+						return (begin + ::__awh_trailing__(hits));
 				}
 				// Выводим отсутствие пары в проверенном тексте
 				return string_view::npos;
@@ -937,7 +952,7 @@ namespace awh {
 					// Если половина вектора содержит полную пару
 					if(hits != 0)
 						// Выводим первую совпавшую позицию
-						return (at + ::trailing(hits));
+						return (at + ::__awh_trailing__(hits));
 					// Сохраняем последний байт для следующей пары
 					at += 7;
 				}
@@ -960,7 +975,7 @@ namespace awh {
 					// Если остаток содержит полную пару
 					if(hits != 0)
 						// Выводим первую допустимую позицию
-						return (begin + ::trailing(hits));
+						return (begin + ::__awh_trailing__(hits));
 				}
 				// Выводим отсутствие пары в коротком тексте
 				return string_view::npos;
@@ -1104,7 +1119,7 @@ namespace awh {
 				 */
 				while(hits != 0){
 					// Получаем позицию кандидата
-					const size_t start = (at + ::trailing(static_cast <uint64_t> (hits)));
+					const size_t start = (at + ::__awh_trailing__(static_cast <uint64_t> (hits)));
 					// Если кандидат выходит за предел начала совпадения
 					if(start >= limit)
 						// Выводим отсутствие совпадения
@@ -1269,7 +1284,7 @@ namespace awh {
 				 */
 				if(hits != 0)
 					// Выводим адрес первого совпадения
-					return (source + pos + (::trailing(hits) >> 2));
+					return (source + pos + (::__awh_trailing__(hits) >> 2));
 				// Переходим к следующему вектору
 				pos += 16;
 			}
@@ -1292,7 +1307,7 @@ namespace awh {
 				 */
 				if(hits != 0)
 					// Выводим адрес первого совпадения
-					return (source + pos + ::trailing(hits));
+					return (source + pos + ::__awh_trailing__(hits));
 				// Переходим к следующему вектору
 				pos += 16;
 			}
@@ -2079,7 +2094,7 @@ size_t awh::regex::anchored(const string_view text, const string_view what, cons
 	 *          без построения маски совпадения пары байтов.
 	 *
 	 */
-	if(::solitary(text, what, pos, solo)){
+	if(::__awh_solitary__(text, what, pos, solo)){
 		// Получаем адрес позиции поиска выбранного байта
 		const char * current = (text.data() + pos + solo);
 		// Получаем адрес предела поиска выбранного байта
@@ -2115,7 +2130,7 @@ size_t awh::regex::anchored(const string_view text, const string_view what, cons
 	// Смещение второго байта пары в искомой последовательности
 	size_t second = 1;
 	// Выбираем пару байтов искомой последовательности
-	::couple(text, what, pos, first, second);
+	::__awh_couple__(text, what, pos, first, second);
 	// Поиск последовательности по выбранной паре байтов
 	return regex::paired(text, what, pos, first, second);
 }
@@ -2183,7 +2198,7 @@ size_t awh::regex::alternating(const char * text, const size_t size, const size_
 			 */
 			if(hits != 0){
 				// Получаем позицию первого совпадения
-				const size_t hit = (at + (::trailing(hits) >> 2));
+				const size_t hit = (at + (::__awh_trailing__(hits) >> 2));
 				// Находим индекс альтернативы по первому байту
 				const uint8_t byte = static_cast <uint8_t> (text[hit]);
 				/**
@@ -2246,7 +2261,7 @@ size_t awh::regex::alternating(const char * text, const size_t size, const size_
 			 */
 			if(hits != 0){
 				// Получаем позицию первого совпадения
-				const size_t hit = (at + ::trailing(static_cast <uint64_t> (hits)));
+				const size_t hit = (at + ::__awh_trailing__(static_cast <uint64_t> (hits)));
 				// Получаем байт позиции совпадения
 				const uint8_t byte = static_cast <uint8_t> (text[hit]);
 				/**
@@ -2395,7 +2410,7 @@ size_t awh::regex::scattered(const string_view text, const uint8_t * bytes, cons
 			 */
 			if(hits != 0)
 				// Выводим позицию найденного байта
-				return (at + (::trailing(hits) >> 2));
+				return (at + (::__awh_trailing__(hits) >> 2));
 			// Переходим к следующему участку текста сопоставления
 			at += 16;
 		}
@@ -2434,7 +2449,7 @@ size_t awh::regex::scattered(const string_view text, const uint8_t * bytes, cons
 			 */
 			if(hits != 0)
 				// Выводим позицию найденного байта
-				return (at + ::trailing(static_cast <uint64_t> (hits)));
+				return (at + ::__awh_trailing__(static_cast <uint64_t> (hits)));
 			// Переходим к следующему участку текста сопоставления
 			at += 16;
 		}
