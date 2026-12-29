@@ -2828,17 +2828,17 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 	/**
 	 * Объявляем прототипы для извлечения значений настроек ядра операционной системы
 	 */
-	template int8_t awh::os::sysctl <int8_t> (string_view) noexcept;
-	template uint8_t awh::os::sysctl <uint8_t> (string_view) noexcept;
-	template int16_t awh::os::sysctl <int16_t> (string_view) noexcept;
-	template uint16_t awh::os::sysctl <uint16_t> (string_view) noexcept;
-	template int32_t awh::os::sysctl <int32_t> (string_view) noexcept;
-	template uint32_t awh::os::sysctl <uint32_t> (string_view) noexcept;
-	template int64_t awh::os::sysctl <int64_t> (string_view) noexcept;
-	template uint64_t awh::os::sysctl <uint64_t> (string_view) noexcept;
-	template float awh::os::sysctl <float> (string_view) noexcept;
-	template double awh::os::sysctl <double> (string_view) noexcept;
-	template string awh::os::sysctl <string> (string_view) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ int8_t awh::os::sysctl <int8_t> (string_view) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ uint8_t awh::os::sysctl <uint8_t> (string_view) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ int16_t awh::os::sysctl <int16_t> (string_view) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ uint16_t awh::os::sysctl <uint16_t> (string_view) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ int32_t awh::os::sysctl <int32_t> (string_view) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ uint32_t awh::os::sysctl <uint32_t> (string_view) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ int64_t awh::os::sysctl <int64_t> (string_view) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ uint64_t awh::os::sysctl <uint64_t> (string_view) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ float awh::os::sysctl <float> (string_view) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ double awh::os::sysctl <double> (string_view) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::os::sysctl <string> (string_view) noexcept;
 	/**
 	 * Если размер и знаковый размер являются самостоятельными видами
 	 *
@@ -2849,24 +2849,24 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 	 */
 	#if defined(__APPLE__) || defined(__MACH__)
 		// Явное порождение функции для size_t
-		template size_t awh::os::sysctl <size_t> (string_view) noexcept;
+		template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::os::sysctl <size_t> (string_view) noexcept;
 		// Явное порождение функции для ssize_t
-		template ssize_t awh::os::sysctl <ssize_t> (string_view) noexcept;
+		template __AWH_SHARED_TEMPLATE_EXPORT__ ssize_t awh::os::sysctl <ssize_t> (string_view) noexcept;
 	#endif
 	/**
 	 * Объявляем прототипы для извлечения списка значений настроек ядра операционной системы
 	 */
-	template vector <int8_t> awh::os::sysctl <vector <int8_t>> (string_view) noexcept;
-	template vector <uint8_t> awh::os::sysctl <vector <uint8_t>> (string_view) noexcept;
-	template vector <int16_t> awh::os::sysctl <vector <int16_t>> (string_view) noexcept;
-	template vector <uint16_t> awh::os::sysctl <vector <uint16_t>> (string_view) noexcept;
-	template vector <int32_t> awh::os::sysctl <vector <int32_t>> (string_view) noexcept;
-	template vector <uint32_t> awh::os::sysctl <vector <uint32_t>> (string_view) noexcept;
-	template vector <int64_t> awh::os::sysctl <vector <int64_t>> (string_view) noexcept;
-	template vector <uint64_t> awh::os::sysctl <vector <uint64_t>> (string_view) noexcept;
-	template vector <float> awh::os::sysctl <vector <float>> (string_view) noexcept;
-	template vector <double> awh::os::sysctl <vector <double>> (string_view) noexcept;
-	template vector <string> awh::os::sysctl <vector <string>> (string_view) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ vector <int8_t> awh::os::sysctl <vector <int8_t>> (string_view) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint8_t> awh::os::sysctl <vector <uint8_t>> (string_view) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ vector <int16_t> awh::os::sysctl <vector <int16_t>> (string_view) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint16_t> awh::os::sysctl <vector <uint16_t>> (string_view) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ vector <int32_t> awh::os::sysctl <vector <int32_t>> (string_view) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint32_t> awh::os::sysctl <vector <uint32_t>> (string_view) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ vector <int64_t> awh::os::sysctl <vector <int64_t>> (string_view) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint64_t> awh::os::sysctl <vector <uint64_t>> (string_view) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ vector <float> awh::os::sysctl <vector <float>> (string_view) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ vector <double> awh::os::sysctl <vector <double>> (string_view) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ vector <string> awh::os::sysctl <vector <string>> (string_view) noexcept;
 	/**
 	 * Если размер и знаковый размер являются самостоятельными видами
 	 *
@@ -2877,9 +2877,9 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 	 */
 	#if defined(__APPLE__) || defined(__MACH__)
 		// Явное порождение функции для вектора значений size_t
-		template vector <size_t> awh::os::sysctl <vector <size_t>> (string_view) noexcept;
+		template __AWH_SHARED_TEMPLATE_EXPORT__ vector <size_t> awh::os::sysctl <vector <size_t>> (string_view) noexcept;
 		// Явное порождение функции для вектора значений ssize_t
-		template vector <ssize_t> awh::os::sysctl <vector <ssize_t>> (string_view) noexcept;
+		template __AWH_SHARED_TEMPLATE_EXPORT__ vector <ssize_t> awh::os::sysctl <vector <ssize_t>> (string_view) noexcept;
 	#endif
 	/**
 	 * @brief Шаблон функции установки настроек ядра операционной системы
@@ -2925,16 +2925,16 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 	/**
 	 * Объявляем прототипы для установки значений настроек ядра операционной системы
 	 */
-	template bool awh::os::sysctl <int8_t> (string_view, const int8_t) noexcept;
-	template bool awh::os::sysctl <uint8_t> (string_view, const uint8_t) noexcept;
-	template bool awh::os::sysctl <int16_t> (string_view, const int16_t) noexcept;
-	template bool awh::os::sysctl <uint16_t> (string_view, const uint16_t) noexcept;
-	template bool awh::os::sysctl <int32_t> (string_view, const int32_t) noexcept;
-	template bool awh::os::sysctl <uint32_t> (string_view, const uint32_t) noexcept;
-	template bool awh::os::sysctl <int64_t> (string_view, const int64_t) noexcept;
-	template bool awh::os::sysctl <uint64_t> (string_view, const uint64_t) noexcept;
-	template bool awh::os::sysctl <float> (string_view, const float) noexcept;
-	template bool awh::os::sysctl <double> (string_view, const double) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::os::sysctl <int8_t> (string_view, const int8_t) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::os::sysctl <uint8_t> (string_view, const uint8_t) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::os::sysctl <int16_t> (string_view, const int16_t) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::os::sysctl <uint16_t> (string_view, const uint16_t) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::os::sysctl <int32_t> (string_view, const int32_t) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::os::sysctl <uint32_t> (string_view, const uint32_t) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::os::sysctl <int64_t> (string_view, const int64_t) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::os::sysctl <uint64_t> (string_view, const uint64_t) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::os::sysctl <float> (string_view, const float) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::os::sysctl <double> (string_view, const double) noexcept;
 	/**
 	 * Если размер и знаковый размер являются самостоятельными видами
 	 *
@@ -2945,9 +2945,9 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 	 */
 	#if defined(__APPLE__) || defined(__MACH__)
 		// Явное порождение функции установки для size_t
-		template bool awh::os::sysctl <size_t> (string_view, const size_t) noexcept;
+		template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::os::sysctl <size_t> (string_view, const size_t) noexcept;
 		// Явное порождение функции установки для ssize_t
-		template bool awh::os::sysctl <ssize_t> (string_view, const ssize_t) noexcept;
+		template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::os::sysctl <ssize_t> (string_view, const ssize_t) noexcept;
 	#endif
 	/**
 	 * @brief Функция установки настроек ядра операционной системы
@@ -3045,16 +3045,16 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 	/**
 	 * Объявляем прототипы для установки списка значений настроек ядра операционной системы
 	 */
-	template bool awh::os::sysctl <int8_t> (string_view, const vector <int8_t> &) noexcept;
-	template bool awh::os::sysctl <uint8_t> (string_view, const vector <uint8_t> &) noexcept;
-	template bool awh::os::sysctl <int16_t> (string_view, const vector <int16_t> &) noexcept;
-	template bool awh::os::sysctl <uint16_t> (string_view, const vector <uint16_t> &) noexcept;
-	template bool awh::os::sysctl <int32_t> (string_view, const vector <int32_t> &) noexcept;
-	template bool awh::os::sysctl <uint32_t> (string_view, const vector <uint32_t> &) noexcept;
-	template bool awh::os::sysctl <int64_t> (string_view, const vector <int64_t> &) noexcept;
-	template bool awh::os::sysctl <uint64_t> (string_view, const vector <uint64_t> &) noexcept;
-	template bool awh::os::sysctl <float> (string_view, const vector <float> &) noexcept;
-	template bool awh::os::sysctl <double> (string_view, const vector <double> &) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::os::sysctl <int8_t> (string_view, const vector <int8_t> &) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::os::sysctl <uint8_t> (string_view, const vector <uint8_t> &) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::os::sysctl <int16_t> (string_view, const vector <int16_t> &) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::os::sysctl <uint16_t> (string_view, const vector <uint16_t> &) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::os::sysctl <int32_t> (string_view, const vector <int32_t> &) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::os::sysctl <uint32_t> (string_view, const vector <uint32_t> &) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::os::sysctl <int64_t> (string_view, const vector <int64_t> &) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::os::sysctl <uint64_t> (string_view, const vector <uint64_t> &) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::os::sysctl <float> (string_view, const vector <float> &) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::os::sysctl <double> (string_view, const vector <double> &) noexcept;
 	/**
 	 * Если размер и знаковый размер являются самостоятельными видами
 	 *
@@ -3065,9 +3065,9 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 	 */
 	#if defined(__APPLE__) || defined(__MACH__)
 		// Явное порождение функции установки вектора size_t
-		template bool awh::os::sysctl <size_t> (string_view, const vector <size_t> &) noexcept;
+		template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::os::sysctl <size_t> (string_view, const vector <size_t> &) noexcept;
 		// Явное порождение функции установки вектора ssize_t
-		template bool awh::os::sysctl <ssize_t> (string_view, const vector <ssize_t> &) noexcept;
+		template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::os::sysctl <ssize_t> (string_view, const vector <ssize_t> &) noexcept;
 	#endif
 	/**
 	 * @brief Функция установки настроек ядра операционной системы

@@ -5275,22 +5275,22 @@ bool awh::fs::append(string_view filename, const T & buffer, const handle_file_t
  * @brief Явный специализированный шаблон метода добавления строки в текстовый файл
  *
  */
-template bool awh::fs::append(string_view, const string &, const handle_file_t &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::fs::append(string_view, const string &, const handle_file_t &) noexcept;
 /**
  * @brief Явный специализированный шаблон метода добавления строки wide символов в текстовый файл
  *
  */
-template bool awh::fs::append(string_view, const wstring &, const handle_file_t &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::fs::append(string_view, const wstring &, const handle_file_t &) noexcept;
 /**
  * @brief Явный специализированный шаблон метода добавления буфера символов в текстовый файл
  *
  */
-template bool awh::fs::append(string_view, const vector <char> &, const handle_file_t &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::fs::append(string_view, const vector <char> &, const handle_file_t &) noexcept;
 /**
  * @brief Явный специализированный шаблон метода добавления буфера байтов в файл бинарных данных
  *
  */
-template bool awh::fs::append(string_view, const vector <uint8_t> &, const handle_file_t &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::fs::append(string_view, const vector <uint8_t> &, const handle_file_t &) noexcept;
 /**
  * @brief Функция добавления в файл бинарных данных
  *
@@ -5598,17 +5598,17 @@ auto awh::fs::read(string_view filename, const seek_t seek, const size_t offset,
  * @brief Явный специализированный шаблон метода чтения данных из файла в строку
  *
  */
-template string awh::fs::read(string_view, const seek_t, const size_t, const handle_file_t &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::fs::read(string_view, const seek_t, const size_t, const handle_file_t &) noexcept;
 /**
  * @brief Явный специализированный шаблон метода чтения данных из файла в буфер символов
  *
  */
-template vector <char> awh::fs::read(string_view, const seek_t, const size_t, const handle_file_t &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <char> awh::fs::read(string_view, const seek_t, const size_t, const handle_file_t &) noexcept;
 /**
  * @brief Явный специализированный шаблон метода чтения данных из файла в буфер бинарных данных
  *
  */
-template vector <uint8_t> awh::fs::read(string_view, const seek_t, const size_t, const handle_file_t &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint8_t> awh::fs::read(string_view, const seek_t, const size_t, const handle_file_t &) noexcept;
 /**
  * @brief Шаблон функции чтения данных из файла
  *
@@ -5938,17 +5938,17 @@ void awh::fs::read(string_view filename, T & result, const seek_t seek, const si
  * @brief Явный специализированный шаблон метода чтения данных из файла в строку
  *
  */
-template void awh::fs::read(string_view, string &, const seek_t, const size_t, const handle_file_t &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::fs::read(string_view, string &, const seek_t, const size_t, const handle_file_t &) noexcept;
 /**
  * @brief Явный специализированный шаблон метода чтения данных из файла в буфер символов
  *
  */
-template void awh::fs::read(string_view, vector <char> &, const seek_t, const size_t, const handle_file_t &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::fs::read(string_view, vector <char> &, const seek_t, const size_t, const handle_file_t &) noexcept;
 /**
  * @brief Явный специализированный шаблон метода чтения данных из файла в буфер бинарных данных
  *
  */
-template void awh::fs::read(string_view, vector <uint8_t> &, const seek_t, const size_t, const handle_file_t &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::fs::read(string_view, vector <uint8_t> &, const seek_t, const size_t, const handle_file_t &) noexcept;
 /**
  * @brief Функция рекурсивного чтения больших файлов блоками с обратным вызовом
  *
@@ -6316,22 +6316,22 @@ bool awh::fs::write(string_view filename, const T & buffer, const seek_t seek, c
  * @brief Явный специализированный шаблон метода записи в файл бинарных данных из строки
  *
  */
-template bool awh::fs::write(string_view, const string &, const seek_t, const size_t, const handle_file_t &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::fs::write(string_view, const string &, const seek_t, const size_t, const handle_file_t &) noexcept;
 /**
  * @brief Явный специализированный шаблон метода записи в файл бинарных данных из строки wide символов
  *
  */
-template bool awh::fs::write(string_view, const wstring &, const seek_t, const size_t, const handle_file_t &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::fs::write(string_view, const wstring &, const seek_t, const size_t, const handle_file_t &) noexcept;
 /**
  * @brief Явный специализированный шаблон метода записи в файл бинарных данных из буфера символов
  *
  */
-template bool awh::fs::write(string_view, const vector <char> &, const seek_t, const size_t, const handle_file_t &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::fs::write(string_view, const vector <char> &, const seek_t, const size_t, const handle_file_t &) noexcept;
 /**
  * @brief Явный специализированный шаблон метода записи в файл бинарных данных из буфера бинарных данных
  *
  */
-template bool awh::fs::write(string_view, const vector <uint8_t> &, const seek_t, const size_t, const handle_file_t &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::fs::write(string_view, const vector <uint8_t> &, const seek_t, const size_t, const handle_file_t &) noexcept;
 /**
  * @brief Функция записи в файл бинарных данных
  *

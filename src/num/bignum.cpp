@@ -7335,8 +7335,8 @@ ostream & awh::operator << (ostream & os, const awh::BigNum <BYTES, TYPE> & num)
  */
 #define AWH_BIGNUM_INSTANTIATE(SIZE, KIND) \
 	template class awh::BigNum <SIZE, KIND>; \
-	template istream & awh::operator >> (istream &, awh::BigNum <SIZE, KIND> &) noexcept; \
-	template ostream & awh::operator << (ostream &, const awh::BigNum <SIZE, KIND> &) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ istream & awh::operator >> (istream &, awh::BigNum <SIZE, KIND> &) noexcept; \
+	template __AWH_SHARED_TEMPLATE_EXPORT__ ostream & awh::operator << (ostream &, const awh::BigNum <SIZE, KIND> &) noexcept;
 /**
  * @brief Макрос явного инстанцирования целых длинных чисел указанной разрядности
  *

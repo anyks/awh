@@ -2203,9 +2203,9 @@ void awh::compressor::Stream::flush(T & result) noexcept {
  * @brief Явные специализации шаблона метода выдавливания
  *
  */
-template void awh::compressor::Stream::flush <string> (string &) noexcept;
-template void awh::compressor::Stream::flush <vector <char>> (vector <char> &) noexcept;
-template void awh::compressor::Stream::flush <vector <uint8_t>> (vector <uint8_t> &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::compressor::Stream::flush <string> (string &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::compressor::Stream::flush <vector <char>> (vector <char> &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::compressor::Stream::flush <vector <uint8_t>> (vector <uint8_t> &) noexcept;
 /**
  * @brief Шаблон метода финализации потока
  *
@@ -2227,9 +2227,9 @@ void awh::compressor::Stream::finish(T & result) noexcept {
  * @brief Явные специализации шаблона метода финализации
  *
  */
-template void awh::compressor::Stream::finish <string> (string &) noexcept;
-template void awh::compressor::Stream::finish <vector <char>> (vector <char> &) noexcept;
-template void awh::compressor::Stream::finish <vector <uint8_t>> (vector <uint8_t> &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::compressor::Stream::finish <string> (string &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::compressor::Stream::finish <vector <char>> (vector <char> &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::compressor::Stream::finish <vector <uint8_t>> (vector <uint8_t> &) noexcept;
 /**
  * @brief Шаблон метода подачи порции данных в поток
  *
@@ -2253,9 +2253,9 @@ void awh::compressor::Stream::push(string_view buffer, T & result, const flush_t
  * @brief Явные специализации шаблона метода подачи порции данных
  *
  */
-template void awh::compressor::Stream::push <string> (string_view, string &, const flush_t) noexcept;
-template void awh::compressor::Stream::push <vector <char>> (string_view, vector <char> &, const flush_t) noexcept;
-template void awh::compressor::Stream::push <vector <uint8_t>> (string_view, vector <uint8_t> &, const flush_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::compressor::Stream::push <string> (string_view, string &, const flush_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::compressor::Stream::push <vector <char>> (string_view, vector <char> &, const flush_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::compressor::Stream::push <vector <uint8_t>> (string_view, vector <uint8_t> &, const flush_t) noexcept;
 /**
  * @brief Шаблон метода подачи порции данных в поток
  *
@@ -2385,9 +2385,9 @@ void awh::compressor::Stream::push(const void * buffer, const size_t size, T & r
  * @brief Явные специализации шаблона метода подачи порции данных
  *
  */
-template void awh::compressor::Stream::push <string> (const void *, const size_t, string &, const flush_t) noexcept;
-template void awh::compressor::Stream::push <vector <char>> (const void *, const size_t, vector <char> &, const flush_t) noexcept;
-template void awh::compressor::Stream::push <vector <uint8_t>> (const void *, const size_t, vector <uint8_t> &, const flush_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::compressor::Stream::push <string> (const void *, const size_t, string &, const flush_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::compressor::Stream::push <vector <char>> (const void *, const size_t, vector <char> &, const flush_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::compressor::Stream::push <vector <uint8_t>> (const void *, const size_t, vector <uint8_t> &, const flush_t) noexcept;
 /**
  * @brief Оператор перемещения
  *
@@ -2480,4 +2480,4 @@ awh::compressor::Stream::Stream(const method_t method, const event_t event, cons
  * @brief Деструктор класса "Stream"
  *
  */
-awh::compressor::Stream::~Stream() noexcept {}
+awh::compressor::Stream::~Stream() noexcept = default;

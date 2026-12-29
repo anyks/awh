@@ -3852,7 +3852,7 @@ bool awh::codec::ini::Document::value(T & result, const string_view key, const s
  * @note Вид char голым намеренно не порождён: число им не разбирают
  *
  */
-template bool awh::codec::ini::Document::value <bool> (bool &, const string_view, const string_view, const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::Document::value <bool> (bool &, const string_view, const string_view, const string_view) const noexcept;
 /**
  * @note Вид `char` порождается наравне с `signed char` и `unsigned char`, и лишним он НЕ
  *       является: у систем Sun вид `int8_t` объявлен КАК `char`, а не как `signed char`
@@ -3872,19 +3872,19 @@ template bool awh::codec::ini::Document::value <bool> (bool &, const string_view
  *          починка, приложенная к одному списку из нескольких
  *
  */
-template bool awh::codec::ini::Document::value <char> (char &, const string_view, const string_view, const string_view) const noexcept;
-template bool awh::codec::ini::Document::value <signed char> (signed char &, const string_view, const string_view, const string_view) const noexcept;
-template bool awh::codec::ini::Document::value <unsigned char> (unsigned char &, const string_view, const string_view, const string_view) const noexcept;
-template bool awh::codec::ini::Document::value <short> (short &, const string_view, const string_view, const string_view) const noexcept;
-template bool awh::codec::ini::Document::value <unsigned short> (unsigned short &, const string_view, const string_view, const string_view) const noexcept;
-template bool awh::codec::ini::Document::value <int> (int &, const string_view, const string_view, const string_view) const noexcept;
-template bool awh::codec::ini::Document::value <unsigned int> (unsigned int &, const string_view, const string_view, const string_view) const noexcept;
-template bool awh::codec::ini::Document::value <long> (long &, const string_view, const string_view, const string_view) const noexcept;
-template bool awh::codec::ini::Document::value <unsigned long> (unsigned long &, const string_view, const string_view, const string_view) const noexcept;
-template bool awh::codec::ini::Document::value <long long> (long long &, const string_view, const string_view, const string_view) const noexcept;
-template bool awh::codec::ini::Document::value <unsigned long long> (unsigned long long &, const string_view, const string_view, const string_view) const noexcept;
-template bool awh::codec::ini::Document::value <float> (float &, const string_view, const string_view, const string_view) const noexcept;
-template bool awh::codec::ini::Document::value <double> (double &, const string_view, const string_view, const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::Document::value <char> (char &, const string_view, const string_view, const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::Document::value <signed char> (signed char &, const string_view, const string_view, const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::Document::value <unsigned char> (unsigned char &, const string_view, const string_view, const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::Document::value <short> (short &, const string_view, const string_view, const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::Document::value <unsigned short> (unsigned short &, const string_view, const string_view, const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::Document::value <int> (int &, const string_view, const string_view, const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::Document::value <unsigned int> (unsigned int &, const string_view, const string_view, const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::Document::value <long> (long &, const string_view, const string_view, const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::Document::value <unsigned long> (unsigned long &, const string_view, const string_view, const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::Document::value <long long> (long long &, const string_view, const string_view, const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::Document::value <unsigned long long> (unsigned long long &, const string_view, const string_view, const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::Document::value <float> (float &, const string_view, const string_view, const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::Document::value <double> (double &, const string_view, const string_view, const string_view) const noexcept;
 /**
  * @brief Метод перечисления звеньев пути к детям значения
  *

@@ -1860,6 +1860,18 @@ if (CMAKE_SHARED_BUILD_LIB)
      # в имени отключает пометку экспорта у всего открытого договора молча
      ##
     target_compile_definitions(${AWH_LIB_NAME} PRIVATE __AWH_SHARED_LIBRARY_EXPORT__)
+    ##
+     # Присоединяемые приложения берут символы через __declspec(dllimport):
+     # без этого указания MSVC не обращается к данным DLL через таблицу импорта
+     ##
+    if (MSVC)
+        ##
+         # Классы открытого договора содержат поля стандартной библиотеки: C4251
+         # для них штатное предупреждение, перечень отдаваемого задан макросами
+         ##
+        target_compile_options(${AWH_LIB_NAME} PUBLIC /wd4251)
+        target_compile_definitions(${AWH_LIB_NAME} INTERFACE __AWH_SHARED_LIBRARY_IMPORT__)
+    endif (MSVC)
 # Если нужно собрать и статическую библиотеку
 else (CMAKE_SHARED_BUILD_LIB)
     ##

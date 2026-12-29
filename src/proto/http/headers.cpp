@@ -1607,10 +1607,10 @@ size_t awh::proto::http::Headers::_emplace(Name && name, Content && content) noe
 /**
  * Объявляем прототипы для метода добавления нового заголовка
  */
-template size_t awh::proto::http::Headers::_emplace <string &&, string &&> (string &&, string &&) noexcept;
-template size_t awh::proto::http::Headers::_emplace <string &&, const string &> (string &&, const string &) noexcept;
-template size_t awh::proto::http::Headers::_emplace <const string &, string &&> (const string &, string &&) noexcept;
-template size_t awh::proto::http::Headers::_emplace <const string &, const string &> (const string &, const string &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::proto::http::Headers::_emplace <string &&, string &&> (string &&, string &&) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::proto::http::Headers::_emplace <string &&, const string &> (string &&, const string &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::proto::http::Headers::_emplace <const string &, string &&> (const string &, string &&) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::proto::http::Headers::_emplace <const string &, const string &> (const string &, const string &) noexcept;
 /**
  * @brief Метод проверки, поместится ли заголовок при замене одноимённых
  *

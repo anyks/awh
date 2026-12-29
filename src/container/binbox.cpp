@@ -818,32 +818,32 @@ T awh::BinBox::get(string_view key) noexcept {
 /**
  * Объявляем прототипы для чтения бинарных данных из бинарного контейнера
  */
-template char awh::BinBox::get <char> (string_view) noexcept;
-template bool awh::BinBox::get <bool> (string_view) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ char awh::BinBox::get <char> (string_view) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::get <bool> (string_view) noexcept;
 /**
  * Реализация под операционные системы кроме Sun Solaris
  */
 #if !defined(__sun__)
-	template int8_t awh::BinBox::get <int8_t> (string_view) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ int8_t awh::BinBox::get <int8_t> (string_view) noexcept;
 #endif
-template uint8_t awh::BinBox::get <uint8_t> (string_view) noexcept;
-template int16_t awh::BinBox::get <int16_t> (string_view) noexcept;
-template uint16_t awh::BinBox::get <uint16_t> (string_view) noexcept;
-template int32_t awh::BinBox::get <int32_t> (string_view) noexcept;
-template uint32_t awh::BinBox::get <uint32_t> (string_view) noexcept;
-template int64_t awh::BinBox::get <int64_t> (string_view) noexcept;
-template uint64_t awh::BinBox::get <uint64_t> (string_view) noexcept;
-template float awh::BinBox::get <float> (string_view) noexcept;
-template double awh::BinBox::get <double> (string_view) noexcept;
-template string awh::BinBox::get <string> (string_view) noexcept;
-template vector <char> awh::BinBox::get <vector <char>> (string_view) noexcept;
-template vector <uint8_t> awh::BinBox::get <vector <uint8_t>> (string_view) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint8_t awh::BinBox::get <uint8_t> (string_view) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int16_t awh::BinBox::get <int16_t> (string_view) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint16_t awh::BinBox::get <uint16_t> (string_view) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int32_t awh::BinBox::get <int32_t> (string_view) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint32_t awh::BinBox::get <uint32_t> (string_view) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int64_t awh::BinBox::get <int64_t> (string_view) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint64_t awh::BinBox::get <uint64_t> (string_view) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ float awh::BinBox::get <float> (string_view) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ double awh::BinBox::get <double> (string_view) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::BinBox::get <string> (string_view) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <char> awh::BinBox::get <vector <char>> (string_view) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint8_t> awh::BinBox::get <vector <uint8_t>> (string_view) noexcept;
 /**
  * Если size_t и ssize_t являются самостоятельными типами
  */
 #if defined(__AWH_DISTINCT_SIZE_TYPES__)
-	template size_t awh::BinBox::get <size_t> (string_view) noexcept;
-	template ssize_t awh::BinBox::get <ssize_t> (string_view) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::BinBox::get <size_t> (string_view) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ ssize_t awh::BinBox::get <ssize_t> (string_view) noexcept;
 #endif
 /**
  * @brief Шаблон метода чтения данных из бинарного контейнера
@@ -892,32 +892,32 @@ T awh::BinBox::get(const uint64_t idw) noexcept {
 /**
  * Объявляем прототипы для чтения данных из бинарного контейнера
  */
-template char awh::BinBox::get <char> (const uint64_t) noexcept;
-template bool awh::BinBox::get <bool> (const uint64_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ char awh::BinBox::get <char> (const uint64_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::get <bool> (const uint64_t) noexcept;
 /**
  * Реализация под операционные системы кроме Sun Solaris
  */
 #if !defined(__sun__)
-	template int8_t awh::BinBox::get <int8_t> (const uint64_t) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ int8_t awh::BinBox::get <int8_t> (const uint64_t) noexcept;
 #endif
-template uint8_t awh::BinBox::get <uint8_t> (const uint64_t) noexcept;
-template int16_t awh::BinBox::get <int16_t> (const uint64_t) noexcept;
-template uint16_t awh::BinBox::get <uint16_t> (const uint64_t) noexcept;
-template int32_t awh::BinBox::get <int32_t> (const uint64_t) noexcept;
-template uint32_t awh::BinBox::get <uint32_t> (const uint64_t) noexcept;
-template int64_t awh::BinBox::get <int64_t> (const uint64_t) noexcept;
-template uint64_t awh::BinBox::get <uint64_t> (const uint64_t) noexcept;
-template float awh::BinBox::get <float> (const uint64_t) noexcept;
-template double awh::BinBox::get <double> (const uint64_t) noexcept;
-template string awh::BinBox::get <string> (const uint64_t) noexcept;
-template vector <char> awh::BinBox::get <vector <char>> (const uint64_t) noexcept;
-template vector <uint8_t> awh::BinBox::get <vector <uint8_t>> (const uint64_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint8_t awh::BinBox::get <uint8_t> (const uint64_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int16_t awh::BinBox::get <int16_t> (const uint64_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint16_t awh::BinBox::get <uint16_t> (const uint64_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int32_t awh::BinBox::get <int32_t> (const uint64_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint32_t awh::BinBox::get <uint32_t> (const uint64_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int64_t awh::BinBox::get <int64_t> (const uint64_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint64_t awh::BinBox::get <uint64_t> (const uint64_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ float awh::BinBox::get <float> (const uint64_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ double awh::BinBox::get <double> (const uint64_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::BinBox::get <string> (const uint64_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <char> awh::BinBox::get <vector <char>> (const uint64_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint8_t> awh::BinBox::get <vector <uint8_t>> (const uint64_t) noexcept;
 /**
  * Если size_t и ssize_t являются самостоятельными типами
  */
 #if defined(__AWH_DISTINCT_SIZE_TYPES__)
-	template size_t awh::BinBox::get <size_t> (const uint64_t) noexcept;
-	template ssize_t awh::BinBox::get <ssize_t> (const uint64_t) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::BinBox::get <size_t> (const uint64_t) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ ssize_t awh::BinBox::get <ssize_t> (const uint64_t) noexcept;
 #endif
 /**
  * @brief Метод чтения данных из бинарного контейнера в бинарный буфер
@@ -1089,29 +1089,29 @@ bool awh::BinBox::add(const uint64_t idw, const T value) noexcept {
 /**
  * Объявляем прототипы для добавления простого типа данных в бинарный контейнер
  */
-template bool awh::BinBox::add <char> (const uint64_t, const char) noexcept;
-template bool awh::BinBox::add <bool> (const uint64_t, const bool) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <char> (const uint64_t, const char) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <bool> (const uint64_t, const bool) noexcept;
 /**
  * Реализация под операционные системы кроме Sun Solaris
  */
 #if !defined(__sun__)
-	template bool awh::BinBox::add <int8_t> (const uint64_t, const int8_t) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <int8_t> (const uint64_t, const int8_t) noexcept;
 #endif
-template bool awh::BinBox::add <uint8_t> (const uint64_t, const uint8_t) noexcept;
-template bool awh::BinBox::add <int16_t> (const uint64_t, const int16_t) noexcept;
-template bool awh::BinBox::add <uint16_t> (const uint64_t, const uint16_t) noexcept;
-template bool awh::BinBox::add <int32_t> (const uint64_t, const int32_t) noexcept;
-template bool awh::BinBox::add <uint32_t> (const uint64_t, const uint32_t) noexcept;
-template bool awh::BinBox::add <int64_t> (const uint64_t, const int64_t) noexcept;
-template bool awh::BinBox::add <uint64_t> (const uint64_t, const uint64_t) noexcept;
-template bool awh::BinBox::add <float> (const uint64_t, const float) noexcept;
-template bool awh::BinBox::add <double> (const uint64_t, const double) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <uint8_t> (const uint64_t, const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <int16_t> (const uint64_t, const int16_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <uint16_t> (const uint64_t, const uint16_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <int32_t> (const uint64_t, const int32_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <uint32_t> (const uint64_t, const uint32_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <int64_t> (const uint64_t, const int64_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <uint64_t> (const uint64_t, const uint64_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <float> (const uint64_t, const float) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <double> (const uint64_t, const double) noexcept;
 /**
  * Если size_t и ssize_t являются самостоятельными типами
  */
 #if defined(__AWH_DISTINCT_SIZE_TYPES__)
-	template bool awh::BinBox::add <size_t> (const uint64_t, const size_t) noexcept;
-	template bool awh::BinBox::add <ssize_t> (const uint64_t, const ssize_t) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <size_t> (const uint64_t, const size_t) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <ssize_t> (const uint64_t, const ssize_t) noexcept;
 #endif
 /**
  * @brief Шаблон метода добавления бинарного буфера данных
@@ -1139,28 +1139,28 @@ bool awh::BinBox::add(const uint64_t idw, const vector <T> & value) noexcept {
 /**
  * Объявляем прототипы для добавления бинарного буфера данных в бинарный контейнер
  */
-template bool awh::BinBox::add <char> (const uint64_t, const vector <char> &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <char> (const uint64_t, const vector <char> &) noexcept;
 /**
  * Реализация под операционные системы кроме Sun Solaris
  */
 #if !defined(__sun__)
-	template bool awh::BinBox::add <int8_t> (const uint64_t, const vector <int8_t> &) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <int8_t> (const uint64_t, const vector <int8_t> &) noexcept;
 #endif
-template bool awh::BinBox::add <uint8_t> (const uint64_t, const vector <uint8_t> &) noexcept;
-template bool awh::BinBox::add <int16_t> (const uint64_t, const vector <int16_t> &) noexcept;
-template bool awh::BinBox::add <uint16_t> (const uint64_t, const vector <uint16_t> &) noexcept;
-template bool awh::BinBox::add <int32_t> (const uint64_t, const vector <int32_t> &) noexcept;
-template bool awh::BinBox::add <uint32_t> (const uint64_t, const vector <uint32_t> &) noexcept;
-template bool awh::BinBox::add <int64_t> (const uint64_t, const vector <int64_t> &) noexcept;
-template bool awh::BinBox::add <uint64_t> (const uint64_t, const vector <uint64_t> &) noexcept;
-template bool awh::BinBox::add <float> (const uint64_t, const vector <float> &) noexcept;
-template bool awh::BinBox::add <double> (const uint64_t, const vector <double> &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <uint8_t> (const uint64_t, const vector <uint8_t> &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <int16_t> (const uint64_t, const vector <int16_t> &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <uint16_t> (const uint64_t, const vector <uint16_t> &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <int32_t> (const uint64_t, const vector <int32_t> &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <uint32_t> (const uint64_t, const vector <uint32_t> &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <int64_t> (const uint64_t, const vector <int64_t> &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <uint64_t> (const uint64_t, const vector <uint64_t> &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <float> (const uint64_t, const vector <float> &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <double> (const uint64_t, const vector <double> &) noexcept;
 /**
  * Если size_t и ssize_t являются самостоятельными типами
  */
 #if defined(__AWH_DISTINCT_SIZE_TYPES__)
-	template bool awh::BinBox::add <size_t> (const uint64_t, const vector <size_t> &) noexcept;
-	template bool awh::BinBox::add <ssize_t> (const uint64_t, const vector <ssize_t> &) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <size_t> (const uint64_t, const vector <size_t> &) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <ssize_t> (const uint64_t, const vector <ssize_t> &) noexcept;
 #endif
 /**
  * @brief Метод добавления строкового типа данных
@@ -1269,29 +1269,29 @@ bool awh::BinBox::add(string_view key, const T value) noexcept {
 /**
  * Объявляем прототипы для добавления простого типа данных в бинарный контейнер
  */
-template bool awh::BinBox::add <char> (string_view, const char) noexcept;
-template bool awh::BinBox::add <bool> (string_view, const bool) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <char> (string_view, const char) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <bool> (string_view, const bool) noexcept;
 /**
  * Реализация под операционные системы кроме Sun Solaris
  */
 #if !defined(__sun__)
-	template bool awh::BinBox::add <int8_t> (string_view, const int8_t) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <int8_t> (string_view, const int8_t) noexcept;
 #endif
-template bool awh::BinBox::add <uint8_t> (string_view, const uint8_t) noexcept;
-template bool awh::BinBox::add <int16_t> (string_view, const int16_t) noexcept;
-template bool awh::BinBox::add <uint16_t> (string_view, const uint16_t) noexcept;
-template bool awh::BinBox::add <int32_t> (string_view, const int32_t) noexcept;
-template bool awh::BinBox::add <uint32_t> (string_view, const uint32_t) noexcept;
-template bool awh::BinBox::add <int64_t> (string_view, const int64_t) noexcept;
-template bool awh::BinBox::add <uint64_t> (string_view, const uint64_t) noexcept;
-template bool awh::BinBox::add <float> (string_view, const float) noexcept;
-template bool awh::BinBox::add <double> (string_view, const double) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <uint8_t> (string_view, const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <int16_t> (string_view, const int16_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <uint16_t> (string_view, const uint16_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <int32_t> (string_view, const int32_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <uint32_t> (string_view, const uint32_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <int64_t> (string_view, const int64_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <uint64_t> (string_view, const uint64_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <float> (string_view, const float) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <double> (string_view, const double) noexcept;
 /**
  * Если size_t и ssize_t являются самостоятельными типами
  */
 #if defined(__AWH_DISTINCT_SIZE_TYPES__)
-	template bool awh::BinBox::add <size_t> (string_view, const size_t) noexcept;
-	template bool awh::BinBox::add <ssize_t> (string_view, const ssize_t) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <size_t> (string_view, const size_t) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <ssize_t> (string_view, const ssize_t) noexcept;
 #endif
 /**
  * @brief Шаблон метода добавления данных в бинарный контейнер
@@ -1319,28 +1319,28 @@ bool awh::BinBox::add(string_view key, const vector <T> & value) noexcept {
 /**
  * Объявляем прототипы для добавления бинарного буфера данных в бинарный контейнер
  */
-template bool awh::BinBox::add <char> (string_view, const vector <char> &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <char> (string_view, const vector <char> &) noexcept;
 /**
  * Реализация под операционные системы кроме Sun Solaris
  */
 #if !defined(__sun__)
-	template bool awh::BinBox::add <int8_t> (string_view, const vector <int8_t> &) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <int8_t> (string_view, const vector <int8_t> &) noexcept;
 #endif
-template bool awh::BinBox::add <uint8_t> (string_view, const vector <uint8_t> &) noexcept;
-template bool awh::BinBox::add <int16_t> (string_view, const vector <int16_t> &) noexcept;
-template bool awh::BinBox::add <uint16_t> (string_view, const vector <uint16_t> &) noexcept;
-template bool awh::BinBox::add <int32_t> (string_view, const vector <int32_t> &) noexcept;
-template bool awh::BinBox::add <uint32_t> (string_view, const vector <uint32_t> &) noexcept;
-template bool awh::BinBox::add <int64_t> (string_view, const vector <int64_t> &) noexcept;
-template bool awh::BinBox::add <uint64_t> (string_view, const vector <uint64_t> &) noexcept;
-template bool awh::BinBox::add <float> (string_view, const vector <float> &) noexcept;
-template bool awh::BinBox::add <double> (string_view, const vector <double> &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <uint8_t> (string_view, const vector <uint8_t> &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <int16_t> (string_view, const vector <int16_t> &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <uint16_t> (string_view, const vector <uint16_t> &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <int32_t> (string_view, const vector <int32_t> &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <uint32_t> (string_view, const vector <uint32_t> &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <int64_t> (string_view, const vector <int64_t> &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <uint64_t> (string_view, const vector <uint64_t> &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <float> (string_view, const vector <float> &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <double> (string_view, const vector <double> &) noexcept;
 /**
  * Если size_t и ssize_t являются самостоятельными типами
  */
 #if defined(__AWH_DISTINCT_SIZE_TYPES__)
-	template bool awh::BinBox::add <size_t> (string_view, const vector <size_t> &) noexcept;
-	template bool awh::BinBox::add <ssize_t> (string_view, const vector <ssize_t> &) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <size_t> (string_view, const vector <size_t> &) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <ssize_t> (string_view, const vector <ssize_t> &) noexcept;
 #endif
 /**
  * @brief Метод добавления строкового типа данных

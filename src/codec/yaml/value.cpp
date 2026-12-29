@@ -832,8 +832,8 @@ typename enable_if <is_same <T, char>::value, awh::codec::yaml::value_t &>::type
 /**
  * Выполняем создание конкретных шаблонов оператора обращения по имени из одного знака
  */
-template awh::codec::yaml::value_t & awh::codec::yaml::Value::operator [] <char> (const char) noexcept;
-template const awh::codec::yaml::value_t & awh::codec::yaml::Value::operator [] <char> (const char) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::codec::yaml::value_t & awh::codec::yaml::Value::operator [] <char> (const char) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ const awh::codec::yaml::value_t & awh::codec::yaml::Value::operator [] <char> (const char) const noexcept;
 /**
  * @brief Метод извлечения значения мусорного
  *
@@ -3273,12 +3273,12 @@ typedef conditional <is_same <uint64_t, unsigned long>::value, unsigned long lon
 /**
  * Выполняем создание конкретных шаблонов заводителя целого числа записи любой
  */
-template awh::codec::yaml::Value::Value(const short) noexcept;
-template awh::codec::yaml::Value::Value(const unsigned short) noexcept;
-template awh::codec::yaml::Value::Value(const int) noexcept;
-template awh::codec::yaml::Value::Value(const unsigned int) noexcept;
-template awh::codec::yaml::Value::Value(const wide_t) noexcept;
-template awh::codec::yaml::Value::Value(const uwide_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::codec::yaml::Value::Value(const short) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::codec::yaml::Value::Value(const unsigned short) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::codec::yaml::Value::Value(const int) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::codec::yaml::Value::Value(const unsigned int) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::codec::yaml::Value::Value(const wide_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::codec::yaml::Value::Value(const uwide_t) noexcept;
 /**
  * @brief Конструктор знака
  *

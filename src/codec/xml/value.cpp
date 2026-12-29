@@ -5225,12 +5225,12 @@ typename std::enable_if <std::is_same <T, char>::value, awh::codec::xml::value_t
 /**
  * Явное заведение обращения к дочернему узлу по имени из одного знака
  */
-template typename std::enable_if <std::is_same <char, char>::value, awh::codec::xml::value_t &>::type
+template __AWH_SHARED_TEMPLATE_EXPORT__ typename std::enable_if <std::is_same <char, char>::value, awh::codec::xml::value_t &>::type
 awh::codec::xml::Value::operator [] <char> (const char) noexcept;
 /**
  * Выполняем создание шаблонов обращения по написанию знака
  */
-template typename std::enable_if <std::is_same <char, char>::value, const awh::codec::xml::value_t &>::type
+template __AWH_SHARED_TEMPLATE_EXPORT__ typename std::enable_if <std::is_same <char, char>::value, const awh::codec::xml::value_t &>::type
 awh::codec::xml::Value::operator [] <char> (const char) const noexcept;
 
 /**

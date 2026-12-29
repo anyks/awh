@@ -500,6 +500,28 @@ namespace awh {
 					public:
 						/**
 						 * \~russian
+						 * @brief Удалённое присваивание списка DNS-серверов
+						 *
+						 * \~english
+						 * @brief Deleted assignment of the DNS server list
+						 *
+						 * \~
+						 */
+						Servers & operator = (const Servers &) noexcept = delete;
+					public:
+						/**
+						 * \~russian
+						 * @brief Удалённое копирование списка DNS-серверов
+						 *
+						 * \~english
+						 * @brief Deleted copying of the DNS server list
+						 *
+						 * \~
+						 */
+						Servers(const Servers &) noexcept = delete;
+					public:
+						/**
+						 * \~russian
 						 * @brief Конструктор класса "Servers"
 						 *
 						 * \~english

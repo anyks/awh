@@ -2352,7 +2352,7 @@ bool awh::codec::ini::Writer::number(const string_view key, const T value) noexc
  *       числами осознанно
  *
  */
-template bool awh::codec::ini::Writer::number <bool> (const string_view, const bool) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::Writer::number <bool> (const string_view, const bool) noexcept;
 /**
  * @note Вид `char` порождается наравне с `signed char` и `unsigned char`, и лишним он НЕ
  *       является: у систем Sun вид `int8_t` объявлен КАК `char`, а не как `signed char`
@@ -2372,19 +2372,19 @@ template bool awh::codec::ini::Writer::number <bool> (const string_view, const b
  *          починка, приложенная к одному списку из нескольких
  *
  */
-template bool awh::codec::ini::Writer::number <char> (const string_view, const char) noexcept;
-template bool awh::codec::ini::Writer::number <signed char> (const string_view, const signed char) noexcept;
-template bool awh::codec::ini::Writer::number <unsigned char> (const string_view, const unsigned char) noexcept;
-template bool awh::codec::ini::Writer::number <short> (const string_view, const short) noexcept;
-template bool awh::codec::ini::Writer::number <unsigned short> (const string_view, const unsigned short) noexcept;
-template bool awh::codec::ini::Writer::number <int> (const string_view, const int) noexcept;
-template bool awh::codec::ini::Writer::number <unsigned int> (const string_view, const unsigned int) noexcept;
-template bool awh::codec::ini::Writer::number <long> (const string_view, const long) noexcept;
-template bool awh::codec::ini::Writer::number <unsigned long> (const string_view, const unsigned long) noexcept;
-template bool awh::codec::ini::Writer::number <long long> (const string_view, const long long) noexcept;
-template bool awh::codec::ini::Writer::number <unsigned long long> (const string_view, const unsigned long long) noexcept;
-template bool awh::codec::ini::Writer::number <float> (const string_view, const float) noexcept;
-template bool awh::codec::ini::Writer::number <double> (const string_view, const double) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::Writer::number <char> (const string_view, const char) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::Writer::number <signed char> (const string_view, const signed char) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::Writer::number <unsigned char> (const string_view, const unsigned char) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::Writer::number <short> (const string_view, const short) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::Writer::number <unsigned short> (const string_view, const unsigned short) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::Writer::number <int> (const string_view, const int) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::Writer::number <unsigned int> (const string_view, const unsigned int) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::Writer::number <long> (const string_view, const long) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::Writer::number <unsigned long> (const string_view, const unsigned long) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::Writer::number <long long> (const string_view, const long long) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::Writer::number <unsigned long long> (const string_view, const unsigned long long) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::Writer::number <float> (const string_view, const float) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::Writer::number <double> (const string_view, const double) noexcept;
 /**
  * @brief Конструктор класса "Writer"
  *

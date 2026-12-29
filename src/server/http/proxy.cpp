@@ -158,6 +158,21 @@ awh::server::HttpProxy::Peer::Stream::Stream() noexcept :
 awh::server::HttpProxy::Peer::Peer() noexcept :
  paused(false), closing(false), pulling(false),
  pending{""}, front(nullptr) {}
+/**
+ * @brief Конструктор перемещения класса "Peer"
+ *
+ */
+awh::server::HttpProxy::Peer::Peer(Peer && other) noexcept = default;
+/**
+ * @brief Оператор перемещения класса "Peer"
+ *
+ */
+awh::server::HttpProxy::Peer & awh::server::HttpProxy::Peer::operator = (Peer && other) noexcept = default;
+/**
+ * @brief Деструктор класса "Peer"
+ *
+ */
+awh::server::HttpProxy::Peer::~Peer() noexcept = default;
 
 /**
  * @brief Метод проверки транспорта цели, несущего потоки

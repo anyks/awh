@@ -1670,7 +1670,7 @@ typename enable_if <is_same <T, char>::value, const awh::codec::toml::value_t &>
 /**
  * Выполняем создание конкретных шаблона оператора обращения по имени из одного знака
  */
-template const awh::codec::toml::value_t & awh::codec::toml::Value::operator [] <char> (const char) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ const awh::codec::toml::value_t & awh::codec::toml::Value::operator [] <char> (const char) const noexcept;
 /**
  * @brief Шаблон оператора извлечения искомой пары
  *
@@ -1691,7 +1691,7 @@ typename enable_if <is_same <T, char>::value, awh::codec::toml::value_t &>::type
 /**
  * Выполняем создание конкретных шаблонов оператора обращения по имени из одного знака
  */
-template awh::codec::toml::value_t & awh::codec::toml::Value::operator [] <char> (const char) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::codec::toml::value_t & awh::codec::toml::Value::operator [] <char> (const char) noexcept;
 /**
  * @brief Конструктор класса "Value"
  *
@@ -1749,7 +1749,7 @@ awh::codec::toml::Value::Value(const uint64_t value, const radix_t radix) noexce
  _integer(static_cast <int64_t> (value)),
  _error(error_t::NONE), _text{""} {
 	/**
-	 * Если величина разрядность целого со знаком превышает
+	 * @brief Если величина разрядность целого со знаком превышает
 	 *
 	 * @details Описание TOML знает целое ЛИШЬ СО ЗНАКОМ шириною в восемь октетов, и
 	 *          величина сверх того наречию невыразима вовсе. Прежде она приводилась
@@ -1806,12 +1806,12 @@ awh::codec::toml::Value::Value(const T value, const radix_t radix) noexcept :
 /**
  * Выполняем создание конкретных шаблонов заводителя целого числа записи любой
  */
-template awh::codec::toml::Value::Value(const short, const radix_t) noexcept;
-template awh::codec::toml::Value::Value(const unsigned short, const radix_t) noexcept;
-template awh::codec::toml::Value::Value(const int, const radix_t) noexcept;
-template awh::codec::toml::Value::Value(const unsigned int, const radix_t) noexcept;
-template awh::codec::toml::Value::Value(const wide_t, const radix_t) noexcept;
-template awh::codec::toml::Value::Value(const uwide_t, const radix_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::codec::toml::Value::Value(const short, const radix_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::codec::toml::Value::Value(const unsigned short, const radix_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::codec::toml::Value::Value(const int, const radix_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::codec::toml::Value::Value(const unsigned int, const radix_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::codec::toml::Value::Value(const wide_t, const radix_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::codec::toml::Value::Value(const uwide_t, const radix_t) noexcept;
 /**
  * @brief Конструктор знака
  *
@@ -1901,7 +1901,7 @@ bool awh::codec::toml::Value::absorb(const document_t & document, const vector <
 	// Выполняем очистку значения от прежнего содержимого
 	this->clear();
 	/**
-	 * Если по составному имени заведён набор таблиц
+	 * @brief Если по составному имени заведён набор таблиц
 	 *
 	 * @note Набор таблиц снимается перечнем, а не таблицею: таблицы его адресуются
 	 *       порядковым номером звеном имени, и описание видит их перечнем
@@ -1921,7 +1921,7 @@ bool awh::codec::toml::Value::absorb(const document_t & document, const vector <
 		 */
 		for(size_t i = 0; i < length; i++){
 			/**
-			 * Собираем запись порядкового номера таблицы набора
+			 * @brief Собираем запись порядкового номера таблицы набора
 			 *
 			 * @note Запись хранится своею памятью намеренно: составное имя собрано
 			 *       взглядами, и взгляд на временную запись висел бы к обращению
@@ -1935,7 +1935,7 @@ bool awh::codec::toml::Value::absorb(const document_t & document, const vector <
 			// Заводим очередную таблицу набора
 			value_t item;
 			/**
-			 * Если снять очередную таблицу набора не удалось
+			 * @brief Если снять очередную таблицу набора не удалось
 			 *
 			 * @warning Заход этот НЕДОСТИЖИМ, покуда держится условие: таблицы набора
 			 *          перебираются по числу, дереву известному, и снятие всякой из них
@@ -1967,7 +1967,7 @@ bool awh::codec::toml::Value::absorb(const document_t & document, const vector <
 		return true;
 	}
 	/**
-	 * Если по составному имени объявлена таблица либо заведена таблица неявная
+	 * @brief Если по составному имени объявлена таблица либо заведена таблица неявная
 	 *
 	 * @note Проверка таблицы ведётся прежде получения значения: таблица, объявленная
 	 *       заголовком, значением не выдаётся вовсе, и без этой проверки снятие корня
@@ -1995,7 +1995,7 @@ bool awh::codec::toml::Value::absorb(const document_t & document, const vector <
 			// Заводим значение очередной пары таблицы
 			value_t item;
 			/**
-			 * Если снять значение очередной пары не удалось
+			 * @brief Если снять значение очередной пары не удалось
 			 *
 			 * @note Пара, снятия не давшая, пропускается, а не валит снятие целиком:
 			 *       перечень имён взят у самого дерева, и отказ на нём означал бы
@@ -2046,7 +2046,7 @@ bool awh::codec::toml::Value::absorb(const document_t & document, const vector <
 			// Назначаем значению тип перечня
 			this->_type = type_t::ARRAY;
 			/**
-			 * Снимаем признак записи перечня несколькими строками
+			 * @brief Снимаем признак записи перечня несколькими строками
 			 *
 			 * @note Признак снимается наравне с содержимым: перечень, человеком растянутый
 			 *       на несколько строк, владеющее значение прежде сводило в одну, тогда как
@@ -2061,7 +2061,7 @@ bool awh::codec::toml::Value::absorb(const document_t & document, const vector <
 			 */
 			for(size_t i = 0; i < length; i++){
 				/**
-				 * Собираем запись порядкового номера значения перечня
+				 * @brief Собираем запись порядкового номера значения перечня
 				 *
 				 * @note Запись хранится своею памятью намеренно: составное имя собрано
 				 *       взглядами, и взгляд на временную запись висел бы к обращению
@@ -2212,7 +2212,7 @@ bool awh::codec::toml::Value::parse(const string & text) noexcept {
 		// Выполняем очистку прежнего содержимого значения
 		this->clear();
 		/**
-		 * Запоминаем код отказа разбора
+		 * @brief Запоминаем код отказа разбора
 		 *
 		 * @note Код и место снимаются ДО очистки, а ставятся после неё: очистка
 		 *       сбрасывает оба, и обратный порядок терял бы и код, и место
@@ -2259,7 +2259,7 @@ bool awh::codec::toml::Value::parse(const string & text, const document_t::setti
 		// Выполняем очистку прежнего содержимого значения
 		this->clear();
 		/**
-		 * Запоминаем код отказа разбора
+		 * @brief Запоминаем код отказа разбора
 		 *
 		 * @note Код и место снимаются ДО очистки, а ставятся после неё: очистка
 		 *       сбрасывает оба, и обратный порядок терял бы и код, и место
@@ -2291,7 +2291,7 @@ bool awh::codec::toml::Value::load(const string & filename) noexcept {
 	// Выполняем сброс положения отказа прежней работы
 	this->_errorLocation = location_t();
 	/**
-	 * Если читаемого файла настроек нет вовсе либо это не файл
+	 * @brief Если читаемого файла настроек нет вовсе либо это не файл
 	 *
 	 * @note Спрос этот покрывает и каталог: каталог открывается успешно, а читается
 	 *       признаками конца и отказа - теми же, какими отзывается файл пустой. Без него
@@ -2336,7 +2336,7 @@ bool awh::codec::toml::Value::load(const string & filename, const document_t::se
 	// Выполняем сброс положения отказа прежней работы
 	this->_errorLocation = location_t();
 	/**
-	 * Если читаемого файла настроек нет вовсе либо это не файл
+	 * @brief Если читаемого файла настроек нет вовсе либо это не файл
 	 *
 	 * @note Спрос этот покрывает и каталог: каталог открывается успешно, а читается
 	 *       признаками конца и отказа - теми же, какими отзывается файл пустой. Без него
@@ -2379,7 +2379,7 @@ bool awh::codec::toml::Value::load(const string & filename, const document_t::se
  */
 bool awh::codec::toml::Value::compose(writer_t & writer, const string_view name, const bool keyed) const noexcept {
 	/**
-	 * Если значение парою является
+	 * @brief Если значение парою является
 	 *
 	 * @note Признак этот берётся отдельно от самого имени: имя пустое отличать от
 	 *       отсутствия имени иначе нечем, а запись `"" = 5` описанием дозволена -
@@ -2449,7 +2449,7 @@ bool awh::codec::toml::Value::compose(writer_t & writer, const string_view name,
 			 */
 			for(size_t i = 0; i < this->_items.size(); i++){
 				/**
-				 * Если очередная пара таблицы дырою является
+				 * @brief Если очередная пара таблицы дырою является
 				 *
 				 * @details Дыра заводится ростом таблицы по номеру: имени у неё нет, а
 				 *          значение недействительно. Записана она быть не может - имя есть у
@@ -2484,7 +2484,7 @@ bool awh::codec::toml::Value::compose(writer_t & writer, const string_view name,
 		// Выводим признак успешности записи отметки времени
 		return writer.stamp(this->_stamp, this->_type);
 	/**
-	 * Выводим признак неудачной записи
+	 * @brief Выводим признак неудачной записи
 	 *
 	 * @note Заход этот берёт значение неопределённое: записать его нечем, а пустого
 	 *       значения у наречия TOML нет вовсе
@@ -2507,7 +2507,7 @@ string awh::codec::toml::Value::dump(const writer_t::settings_t & settings) cons
 	// Объект записи текста настроек
 	writer_t writer(settings);
 	/**
-	 * Если значение таблицей не является
+	 * @brief Если значение таблицей не является
 	 *
 	 * @note Корнем текста настроек может быть одна лишь таблица: описание наречия
 	 *       велит тексту быть перечнем пар, и число либо строка корнем его не бывают
@@ -2515,7 +2515,7 @@ string awh::codec::toml::Value::dump(const writer_t::settings_t & settings) cons
 	 */
 	if(this->_type != type_t::TABLE){
 		/**
-		 * Запоминаем код отказа записи
+		 * @brief Запоминаем код отказа записи
 		 *
 		 * @warning Код именно `UNREPRESENTABLE_VALUE`, а НЕ `INVALID_VALUE`: значение
 		 *          исправно, корнем текста его не сделать по устройству наречия. Прежде
@@ -2528,7 +2528,7 @@ string awh::codec::toml::Value::dump(const writer_t::settings_t & settings) cons
 		return "";
 	}
 	/**
-	 * Выполняем перебор всех пар корневой таблицы
+	 * @brief Выполняем перебор всех пар корневой таблицы
 	 *
 	 * @note Пары простые пишутся прежде вложенных таблиц намеренно: пара, за
 	 *       объявлением таблицы записанная, принадлежала бы уже ей, а не корню
@@ -2589,7 +2589,7 @@ string awh::codec::toml::Value::dump(const writer_t::settings_t & settings) cons
 		// Получаем значение объявленной таблицы
 		const value_t & table = this->_items.at(i);
 		/**
-		 * Выполняем перебор всех пар объявленной таблицы
+		 * @brief Выполняем перебор всех пар объявленной таблицы
 		 *
 		 * @note Вложенные таблицы записываются встроенными, а не объявлениями своими:
 		 *       объявление вложенное требует составного имени, а составные имена
@@ -2598,7 +2598,7 @@ string awh::codec::toml::Value::dump(const writer_t::settings_t & settings) cons
 		 */
 		for(size_t j = 0; j < table._items.size(); j++){
 			/**
-			 * Если имя очередной пары таблицы пусто вовсе, а значение её не определено
+			 * @brief Если имя очередной пары таблицы пусто вовсе, а значение её не определено
 			 *
 			 * @note Условие это стоит ДВУМЯ половинами, как и у пяти остальных обходов:
 			 *       пропускается пара, наросшая по номеру, а не всякая безымянная. Имя
@@ -2625,7 +2625,7 @@ string awh::codec::toml::Value::dump(const writer_t::settings_t & settings) cons
 		}
 	}
 	/**
-	 * Выводим записанный текст настроек
+	 * @brief Выводим записанный текст настроек
 	 *
 	 * @note Отдельного завершения запись не требует: поток дописывает окончание строки
 	 *       сам, и дерево настроек забирает у него текст ровно так же
@@ -2637,7 +2637,7 @@ string awh::codec::toml::Value::dump(const writer_t::settings_t & settings) cons
  * @brief Метод получения кода отказа последней работы
  *
  * @details Ход этот отвечает на вопрос «отчего запись пуста»: пустой текст означает разом
- * и значение пустое, и отказ записи, и различить их иначе потребителю нечем
+ *          и значение пустое, и отказ записи, и различить их иначе потребителю нечем.
  *
  * @note Прежде отказ записи молчал целиком - ни кода, ни сообщения в журнал, - и
  *       потребитель сохранял бы пустой файл вместо своих настроек. Найдено разбором
@@ -2678,7 +2678,7 @@ string awh::codec::toml::Value::dump() const noexcept {
  */
 bool awh::codec::toml::Value::save(const string & filename) const noexcept {
 	/**
-	 * Если адрес записываемого файла не задан вовсе либо каталог для записи негоден
+	 * @brief Если адрес записываемого файла не задан вовсе либо каталог для записи негоден
 	 *
 	 * @note Проверка стоит прежде сборки текста: запись по пустому адресу отказом тем
 	 *       же отвечает, но лишь по собранный впустую текст, а отказ пути опознаётся
@@ -2717,7 +2717,7 @@ bool awh::codec::toml::Value::save(const string & filename) const noexcept {
 	// Получаем записанный текст настроек
 	const string text = this->dump();
 	/**
-	 * Если записанный текст настроек пуст вовсе
+	 * @brief Если записанный текст настроек пуст вовсе
 	 *
 	 * @warning Заход этот - СЕТЬ БЕЗОПАСНОСТИ, и он ДОСТИЖИМ: выдача возвращает пустой
 	 *          текст при непустом содержимом, когда содержимое состоит из значений
@@ -2769,7 +2769,7 @@ bool awh::codec::toml::Value::save(const string & filename) const noexcept {
 		return false;
 	}
 	/**
-	 * Путь ко временному файлу, рядом с целевым лежащему
+	 * @brief Путь ко временному файлу, рядом с целевым лежащему
 	 *
 	 * @details Запись ведётся во временный файл, а цель подменяется переименованием -
 	 *          действием неделимым. Прямая запись усекала цель ПЕРВЫМ ЖЕ действием, ещё до подачи
@@ -2798,7 +2798,7 @@ bool awh::codec::toml::Value::save(const string & filename) const noexcept {
 	 */
 	if(!awh::fs::write(temporary, text.data(), text.size())){
 		/**
-		 * Запоминаем код отказа записи файла настроек
+		 * @brief Запоминаем код отказа записи файла настроек
 		 *
 		 * @warning Причина различается по НАЛИЧИЮ временного файла: не заведись он вовсе -
 		 *          отказало ОТКРЫТИЕ, а заведись и не наполнись - отказала запись
@@ -2807,7 +2807,6 @@ bool awh::codec::toml::Value::save(const string & filename) const noexcept {
 		this->_error = ((awh::fs::type(temporary, false) == awh::fs::type_t::FILE) ? error_t::FILE_NOT_WRITTEN : error_t::FILE_NOT_OPENED);
 		// Выполняем снятие временного файла, записи не принявшего
 		static_cast <void> (awh::fs::unlink(temporary));
-		// Выполняем вывод сообщения об отказе записи
 		/**
 		 * Если включён режим отладки
 		 */
@@ -2834,7 +2833,7 @@ bool awh::codec::toml::Value::save(const string & filename) const noexcept {
 		return false;
 	}
 	/**
-	 * Выполняем сброс записанного из вместилища ядра на носитель
+	 * @brief Выполняем сброс записанного из вместилища ядра на носитель
 	 *
 	 * @warning Сброс ставится ДО подмены цели: запись, успехом отвеченная, лежит ещё во
 	 *          вместилище ядра, и подмена прежде сброса оставила бы цель указывающей на

@@ -279,27 +279,27 @@ T awh::codec::convert(const double value) noexcept {
 	return ::convert <T> (value);
 }
 /**
- * Выполняем явное создание тел приведения числа по всем поддерживаемым видам
+ * @brief Выполняем явное создание тел приведения числа по всем поддерживаемым видам
  *
  * @note Перечень этот обязан совпадать с перечнем разбора выше буква в букву: извлечение
  *       числа кодеком идёт через оба тела, и вид, у одного из них отсутствующий, откажет
  *       связыванием ровно так же
  *
  */
-template bool awh::codec::convert <bool> (const double) noexcept;
-template char awh::codec::convert <char> (const double) noexcept;
-template signed char awh::codec::convert <signed char> (const double) noexcept;
-template unsigned char awh::codec::convert <unsigned char> (const double) noexcept;
-template short awh::codec::convert <short> (const double) noexcept;
-template unsigned short awh::codec::convert <unsigned short> (const double) noexcept;
-template int awh::codec::convert <int> (const double) noexcept;
-template unsigned int awh::codec::convert <unsigned int> (const double) noexcept;
-template long awh::codec::convert <long> (const double) noexcept;
-template unsigned long awh::codec::convert <unsigned long> (const double) noexcept;
-template long long awh::codec::convert <long long> (const double) noexcept;
-template unsigned long long awh::codec::convert <unsigned long long> (const double) noexcept;
-template float awh::codec::convert <float> (const double) noexcept;
-template double awh::codec::convert <double> (const double) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::convert <bool> (const double) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ char awh::codec::convert <char> (const double) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ signed char awh::codec::convert <signed char> (const double) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ unsigned char awh::codec::convert <unsigned char> (const double) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ short awh::codec::convert <short> (const double) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ unsigned short awh::codec::convert <unsigned short> (const double) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int awh::codec::convert <int> (const double) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ unsigned int awh::codec::convert <unsigned int> (const double) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ long awh::codec::convert <long> (const double) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ unsigned long awh::codec::convert <unsigned long> (const double) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ long long awh::codec::convert <long long> (const double) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ unsigned long long awh::codec::convert <unsigned long long> (const double) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ float awh::codec::convert <float> (const double) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ double awh::codec::convert <double> (const double) noexcept;
 /**
  * @brief Шаблон вида числа, извлекаемого из записи
  *
@@ -523,7 +523,7 @@ bool awh::codec::numeric(const string_view text, T & result) noexcept {
 	}
 }
 /**
- * Выполняем явное создание тел разбора числа по всем поддерживаемым видам
+ * @brief Выполняем явное создание тел разбора числа по всем поддерживаемым видам
  *
  * @note Тело разбора держится в исходном файле, а не в заголовочном, по укладу
  *       фреймворка: заголовочные файлы реализации не несут
@@ -541,17 +541,17 @@ bool awh::codec::numeric(const string_view text, T & result) noexcept {
  *       и CSV дословно; согласие это и есть договор о поддерживаемых видах числа
  *
  */
-template bool awh::codec::numeric <bool> (const string_view, bool &) noexcept;
-template bool awh::codec::numeric <char> (const string_view, char &) noexcept;
-template bool awh::codec::numeric <signed char> (const string_view, signed char &) noexcept;
-template bool awh::codec::numeric <unsigned char> (const string_view, unsigned char &) noexcept;
-template bool awh::codec::numeric <short> (const string_view, short &) noexcept;
-template bool awh::codec::numeric <unsigned short> (const string_view, unsigned short &) noexcept;
-template bool awh::codec::numeric <int> (const string_view, int &) noexcept;
-template bool awh::codec::numeric <unsigned int> (const string_view, unsigned int &) noexcept;
-template bool awh::codec::numeric <long> (const string_view, long &) noexcept;
-template bool awh::codec::numeric <unsigned long> (const string_view, unsigned long &) noexcept;
-template bool awh::codec::numeric <long long> (const string_view, long long &) noexcept;
-template bool awh::codec::numeric <unsigned long long> (const string_view, unsigned long long &) noexcept;
-template bool awh::codec::numeric <float> (const string_view, float &) noexcept;
-template bool awh::codec::numeric <double> (const string_view, double &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::numeric <bool> (const string_view, bool &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::numeric <char> (const string_view, char &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::numeric <signed char> (const string_view, signed char &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::numeric <unsigned char> (const string_view, unsigned char &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::numeric <short> (const string_view, short &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::numeric <unsigned short> (const string_view, unsigned short &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::numeric <int> (const string_view, int &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::numeric <unsigned int> (const string_view, unsigned int &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::numeric <long> (const string_view, long &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::numeric <unsigned long> (const string_view, unsigned long &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::numeric <long long> (const string_view, long long &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::numeric <unsigned long long> (const string_view, unsigned long long &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::numeric <float> (const string_view, float &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::numeric <double> (const string_view, double &) noexcept;

@@ -1005,17 +1005,17 @@ bool codec::json::Writer::value(const T number) noexcept {
  *       система, и решает по-разному
  *
  */
-template bool codec::json::Writer::value <char, void> (const char) noexcept;
-template bool codec::json::Writer::value <signed char, void> (const signed char) noexcept;
-template bool codec::json::Writer::value <unsigned char, void> (const unsigned char) noexcept;
-template bool codec::json::Writer::value <short, void> (const short) noexcept;
-template bool codec::json::Writer::value <unsigned short, void> (const unsigned short) noexcept;
-template bool codec::json::Writer::value <int, void> (const int) noexcept;
-template bool codec::json::Writer::value <unsigned int, void> (const unsigned int) noexcept;
-template bool codec::json::Writer::value <long, void> (const long) noexcept;
-template bool codec::json::Writer::value <unsigned long, void> (const unsigned long) noexcept;
-template bool codec::json::Writer::value <long long, void> (const long long) noexcept;
-template bool codec::json::Writer::value <unsigned long long, void> (const unsigned long long) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool codec::json::Writer::value <char, void> (const char) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool codec::json::Writer::value <signed char, void> (const signed char) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool codec::json::Writer::value <unsigned char, void> (const unsigned char) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool codec::json::Writer::value <short, void> (const short) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool codec::json::Writer::value <unsigned short, void> (const unsigned short) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool codec::json::Writer::value <int, void> (const int) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool codec::json::Writer::value <unsigned int, void> (const unsigned int) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool codec::json::Writer::value <long, void> (const long) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool codec::json::Writer::value <unsigned long, void> (const unsigned long) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool codec::json::Writer::value <long long, void> (const long long) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool codec::json::Writer::value <unsigned long long, void> (const unsigned long long) noexcept;
 /**
  * @brief Метод записи целого числа
  *

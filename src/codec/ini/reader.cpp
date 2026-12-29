@@ -3348,7 +3348,7 @@ bool awh::codec::ini::Reader::value(T & result, const boolean_t forms) const noe
  * @note Вид char голым намеренно не порождён: число им не разбирают
  *
  */
-template bool awh::codec::ini::Reader::value <bool> (bool &, const boolean_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::Reader::value <bool> (bool &, const boolean_t) const noexcept;
 /**
  * @note Вид `char` порождается наравне с `signed char` и `unsigned char`, и лишним он НЕ
  *       является: у систем Sun вид `int8_t` объявлен КАК `char`, а не как `signed char`
@@ -3368,19 +3368,19 @@ template bool awh::codec::ini::Reader::value <bool> (bool &, const boolean_t) co
  *          починка, приложенная к одному списку из нескольких
  *
  */
-template bool awh::codec::ini::Reader::value <char> (char &, const boolean_t) const noexcept;
-template bool awh::codec::ini::Reader::value <signed char> (signed char &, const boolean_t) const noexcept;
-template bool awh::codec::ini::Reader::value <unsigned char> (unsigned char &, const boolean_t) const noexcept;
-template bool awh::codec::ini::Reader::value <short> (short &, const boolean_t) const noexcept;
-template bool awh::codec::ini::Reader::value <unsigned short> (unsigned short &, const boolean_t) const noexcept;
-template bool awh::codec::ini::Reader::value <int> (int &, const boolean_t) const noexcept;
-template bool awh::codec::ini::Reader::value <unsigned int> (unsigned int &, const boolean_t) const noexcept;
-template bool awh::codec::ini::Reader::value <long> (long &, const boolean_t) const noexcept;
-template bool awh::codec::ini::Reader::value <unsigned long> (unsigned long &, const boolean_t) const noexcept;
-template bool awh::codec::ini::Reader::value <long long> (long long &, const boolean_t) const noexcept;
-template bool awh::codec::ini::Reader::value <unsigned long long> (unsigned long long &, const boolean_t) const noexcept;
-template bool awh::codec::ini::Reader::value <float> (float &, const boolean_t) const noexcept;
-template bool awh::codec::ini::Reader::value <double> (double &, const boolean_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::Reader::value <char> (char &, const boolean_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::Reader::value <signed char> (signed char &, const boolean_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::Reader::value <unsigned char> (unsigned char &, const boolean_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::Reader::value <short> (short &, const boolean_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::Reader::value <unsigned short> (unsigned short &, const boolean_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::Reader::value <int> (int &, const boolean_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::Reader::value <unsigned int> (unsigned int &, const boolean_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::Reader::value <long> (long &, const boolean_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::Reader::value <unsigned long> (unsigned long &, const boolean_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::Reader::value <long long> (long long &, const boolean_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::Reader::value <unsigned long long> (unsigned long long &, const boolean_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::Reader::value <float> (float &, const boolean_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::Reader::value <double> (double &, const boolean_t) const noexcept;
 /**
  * @brief Конструктор класса "Reader"
  *

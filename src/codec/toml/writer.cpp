@@ -3629,7 +3629,7 @@ bool awh::codec::toml::Writer::number(const string_view key, const T value) noex
 	else return this->integer(static_cast <int64_t> (value));
 }
 /**
- * Выполняем порождение приёма записи пары с числовым значением
+ * @brief Выполняем порождение приёма записи пары с числовым значением
  *
  * @warning Порождение целых видов ведётся видами ЯЗЫКА, а не видами заданной разрядности:
  *          `size_t` у macOS arm64 есть `unsigned long`, а `uint64_t` есть `unsigned long
@@ -3644,7 +3644,7 @@ bool awh::codec::toml::Writer::number(const string_view key, const T value) noex
  *       числами осознанно
  *
  */
-template bool awh::codec::toml::Writer::number <bool> (const string_view, const bool) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::toml::Writer::number <bool> (const string_view, const bool) noexcept;
 /**
  * @note Вид `char` порождается наравне с `signed char` и `unsigned char`, и лишним он НЕ
  *       является: у систем Sun вид `int8_t` объявлен КАК `char`, а не как `signed char`
@@ -3664,19 +3664,19 @@ template bool awh::codec::toml::Writer::number <bool> (const string_view, const 
  *          починка, приложенная к одному списку из нескольких
  *
  */
-template bool awh::codec::toml::Writer::number <char> (const string_view, const char) noexcept;
-template bool awh::codec::toml::Writer::number <signed char> (const string_view, const signed char) noexcept;
-template bool awh::codec::toml::Writer::number <unsigned char> (const string_view, const unsigned char) noexcept;
-template bool awh::codec::toml::Writer::number <short> (const string_view, const short) noexcept;
-template bool awh::codec::toml::Writer::number <unsigned short> (const string_view, const unsigned short) noexcept;
-template bool awh::codec::toml::Writer::number <int> (const string_view, const int) noexcept;
-template bool awh::codec::toml::Writer::number <unsigned int> (const string_view, const unsigned int) noexcept;
-template bool awh::codec::toml::Writer::number <long> (const string_view, const long) noexcept;
-template bool awh::codec::toml::Writer::number <unsigned long> (const string_view, const unsigned long) noexcept;
-template bool awh::codec::toml::Writer::number <long long> (const string_view, const long long) noexcept;
-template bool awh::codec::toml::Writer::number <unsigned long long> (const string_view, const unsigned long long) noexcept;
-template bool awh::codec::toml::Writer::number <float> (const string_view, const float) noexcept;
-template bool awh::codec::toml::Writer::number <double> (const string_view, const double) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::toml::Writer::number <char> (const string_view, const char) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::toml::Writer::number <signed char> (const string_view, const signed char) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::toml::Writer::number <unsigned char> (const string_view, const unsigned char) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::toml::Writer::number <short> (const string_view, const short) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::toml::Writer::number <unsigned short> (const string_view, const unsigned short) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::toml::Writer::number <int> (const string_view, const int) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::toml::Writer::number <unsigned int> (const string_view, const unsigned int) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::toml::Writer::number <long> (const string_view, const long) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::toml::Writer::number <unsigned long> (const string_view, const unsigned long) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::toml::Writer::number <long long> (const string_view, const long long) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::toml::Writer::number <unsigned long long> (const string_view, const unsigned long long) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::toml::Writer::number <float> (const string_view, const float) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::toml::Writer::number <double> (const string_view, const double) noexcept;
 /**
  * @brief Конструктор класса "Writer"
  *

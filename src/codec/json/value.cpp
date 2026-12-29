@@ -3766,5 +3766,5 @@ typename std::enable_if <std::is_same <T, char>::value, awh::codec::json::value_
  * @note Создание идёт ровно по разряду `char`: ограда прочих не пропускает
  *
  */
-template typename std::enable_if <std::is_same <char, char>::value, const awh::codec::json::value_t &>::type awh::codec::json::Value::operator [] <char> (const char) const noexcept;
-template typename std::enable_if <std::is_same <char, char>::value, awh::codec::json::value_t &>::type awh::codec::json::Value::operator [] <char> (const char) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ typename std::enable_if <std::is_same <char, char>::value, const awh::codec::json::value_t &>::type awh::codec::json::Value::operator [] <char> (const char) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ typename std::enable_if <std::is_same <char, char>::value, awh::codec::json::value_t &>::type awh::codec::json::Value::operator [] <char> (const char) noexcept;

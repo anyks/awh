@@ -2675,17 +2675,17 @@ auto awh::Crypto::hash(string_view buffer, const hash_t hash, const format_t for
  * @brief Явный специализированный шаблон метода хэширования текста с выводом результата в строку
  *
  */
-template string awh::Crypto::hash <string> (string_view, const hash_t, const format_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::Crypto::hash <string> (string_view, const hash_t, const format_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода хэширования текста с выводом результата в буфер
  *
  */
-template vector <char> awh::Crypto::hash <vector <char>> (string_view, const hash_t, const format_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <char> awh::Crypto::hash <vector <char>> (string_view, const hash_t, const format_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода хэширования текста с выводом результата в бинарный буфер
  *
  */
-template vector <uint8_t> awh::Crypto::hash <vector <uint8_t>> (string_view, const hash_t, const format_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint8_t> awh::Crypto::hash <vector <uint8_t>> (string_view, const hash_t, const format_t) const noexcept;
 /**
  * @brief Шаблон метода хэширования текста
  *
@@ -2746,47 +2746,47 @@ auto awh::Crypto::hash(const B & buffer, const hash_t hash, const format_t forma
  * @brief Явный специализированный шаблон метода хэширования текста с выводом результата в строку
  *
  */
-template string awh::Crypto::hash <string> (const string &, const hash_t, const format_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::Crypto::hash <string> (const string &, const hash_t, const format_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода хэширования буфера данных с выводом результата в строку
  *
  */
-template string awh::Crypto::hash <string> (const vector <char> &, const hash_t, const format_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::Crypto::hash <string> (const vector <char> &, const hash_t, const format_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода хэширования бинарного буфера данных с выводом результата в строку
  *
  */
-template string awh::Crypto::hash <string> (const vector <uint8_t> &, const hash_t, const format_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::Crypto::hash <string> (const vector <uint8_t> &, const hash_t, const format_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода хэширования текста с выводом результата в буфер
  *
  */
-template vector <char> awh::Crypto::hash <vector <char>> (const string &, const hash_t, const format_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <char> awh::Crypto::hash <vector <char>> (const string &, const hash_t, const format_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода хэширования буфера данных с выводом результата в буфер
  *
  */
-template vector <char> awh::Crypto::hash <vector <char>> (const vector <char> &, const hash_t, const format_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <char> awh::Crypto::hash <vector <char>> (const vector <char> &, const hash_t, const format_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода хэширования бинарного буфера данных с выводом результата в буфер
  *
  */
-template vector <char> awh::Crypto::hash <vector <char>> (const vector <uint8_t> &, const hash_t, const format_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <char> awh::Crypto::hash <vector <char>> (const vector <uint8_t> &, const hash_t, const format_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода хэширования текста с выводом результата в бинарный буфер
  *
  */
-template vector <uint8_t> awh::Crypto::hash <vector <uint8_t>> (const string &, const hash_t, const format_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint8_t> awh::Crypto::hash <vector <uint8_t>> (const string &, const hash_t, const format_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода хэширования буфера данных с выводом результата в бинарный буфер
  *
  */
-template vector <uint8_t> awh::Crypto::hash <vector <uint8_t>> (const vector <char> &, const hash_t, const format_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint8_t> awh::Crypto::hash <vector <uint8_t>> (const vector <char> &, const hash_t, const format_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода хэширования бинарного буфера данных с выводом результата в бинарный буфер
  *
  */
-template vector <uint8_t> awh::Crypto::hash <vector <uint8_t>> (const vector <uint8_t> &, const hash_t, const format_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint8_t> awh::Crypto::hash <vector <uint8_t>> (const vector <uint8_t> &, const hash_t, const format_t) const noexcept;
 /**
  * @brief Шаблон метода хэширования текста с ключом
  *
@@ -2849,17 +2849,17 @@ auto awh::Crypto::hmac(string_view key, string_view buffer, const hash_t hash, c
  * @brief Явный специализированный шаблон метода хэширования текста с ключом и выводом результата в строку
  *
  */
-template string awh::Crypto::hmac(string_view, string_view, const hash_t, const format_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::Crypto::hmac(string_view, string_view, const hash_t, const format_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода хэширования текста с ключом и выводом результата в буфер
  *
  */
-template vector <char> awh::Crypto::hmac(string_view, string_view, const hash_t, const format_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <char> awh::Crypto::hmac(string_view, string_view, const hash_t, const format_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода хэширования текста с ключом и выводом результата в бинарный буфер
  *
  */
-template vector <uint8_t> awh::Crypto::hmac(string_view, string_view, const hash_t, const format_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint8_t> awh::Crypto::hmac(string_view, string_view, const hash_t, const format_t) const noexcept;
 /**
  * @brief Шаблон метода хэширования текста с ключом
  *
@@ -2922,17 +2922,17 @@ auto awh::Crypto::hmac(const string & key, string_view buffer, const hash_t hash
  * @brief Явный специализированный шаблон метода хэширования текста с ключом и выводом результата в строку
  *
  */
-template string awh::Crypto::hmac(const string &, string_view, const hash_t, const format_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::Crypto::hmac(const string &, string_view, const hash_t, const format_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода хэширования текста с ключом и выводом результата в буфер
  *
  */
-template vector <char> awh::Crypto::hmac(const string &, string_view, const hash_t, const format_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <char> awh::Crypto::hmac(const string &, string_view, const hash_t, const format_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода хэширования текста с ключом и выводом результата в бинарный буфер
  *
  */
-template vector <uint8_t> awh::Crypto::hmac(const string &, string_view, const hash_t, const format_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint8_t> awh::Crypto::hmac(const string &, string_view, const hash_t, const format_t) const noexcept;
 /**
  * @brief Шаблон метода хэширования текста с ключом
  *
@@ -2996,47 +2996,47 @@ auto awh::Crypto::hmac(string_view key, const B & buffer, const hash_t hash, con
  * @brief Явный специализированный шаблон метода хэширования текста с ключом и выводом результата в строку
  *
  */
-template string awh::Crypto::hmac(string_view, const string &, const hash_t, const format_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::Crypto::hmac(string_view, const string &, const hash_t, const format_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода хэширования буфера данных с ключом и выводом результата в строку
  *
  */
-template string awh::Crypto::hmac(string_view, const vector <char> &, const hash_t, const format_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::Crypto::hmac(string_view, const vector <char> &, const hash_t, const format_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода хэширования бинарного буфера данных с ключом и выводом результата в строку
  *
  */
-template string awh::Crypto::hmac(string_view, const vector <uint8_t> &, const hash_t, const format_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::Crypto::hmac(string_view, const vector <uint8_t> &, const hash_t, const format_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода хэширования текста с ключом и выводом результата в буфер
  *
  */
-template vector <char> awh::Crypto::hmac(string_view, const string &, const hash_t, const format_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <char> awh::Crypto::hmac(string_view, const string &, const hash_t, const format_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода хэширования буфера данных с ключом и выводом результата в буфер
  *
  */
-template vector <char> awh::Crypto::hmac(string_view, const vector <char> &, const hash_t, const format_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <char> awh::Crypto::hmac(string_view, const vector <char> &, const hash_t, const format_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода хэширования бинарного буфера данных с ключом и выводом результата в буфер
  *
  */
-template vector <char> awh::Crypto::hmac(string_view, const vector <uint8_t> &, const hash_t, const format_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <char> awh::Crypto::hmac(string_view, const vector <uint8_t> &, const hash_t, const format_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода хэширования текста с ключом и выводом результата в бинарный буфер
  *
  */
-template vector <uint8_t> awh::Crypto::hmac(string_view, const string &, const hash_t, const format_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint8_t> awh::Crypto::hmac(string_view, const string &, const hash_t, const format_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода хэширования буфера данных с ключом и выводом результата в бинарный буфер
  *
  */
-template vector <uint8_t> awh::Crypto::hmac(string_view, const vector <char> &, const hash_t, const format_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint8_t> awh::Crypto::hmac(string_view, const vector <char> &, const hash_t, const format_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода хэширования бинарного буфера данных с ключом и выводом результата в бинарный буфер
  *
  */
-template vector <uint8_t> awh::Crypto::hmac(string_view, const vector <uint8_t> &, const hash_t, const format_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint8_t> awh::Crypto::hmac(string_view, const vector <uint8_t> &, const hash_t, const format_t) const noexcept;
 /**
  * @brief Шаблон метода хэширования текста с ключом
  *
@@ -3100,47 +3100,47 @@ auto awh::Crypto::hmac(const string & key, const B & buffer, const hash_t hash, 
  * @brief Явный специализированный шаблон метода хэширования текста с ключом и выводом результата в строку
  *
  */
-template string awh::Crypto::hmac(const string &, const string &, const hash_t, const format_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::Crypto::hmac(const string &, const string &, const hash_t, const format_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода хэширования буфера данных с ключом и выводом результата в строку
  *
  */
-template string awh::Crypto::hmac(const string &, const vector <char> &, const hash_t, const format_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::Crypto::hmac(const string &, const vector <char> &, const hash_t, const format_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода хэширования бинарного буфера данных с ключом и выводом результата в строку
  *
  */
-template string awh::Crypto::hmac(const string &, const vector <uint8_t> &, const hash_t, const format_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::Crypto::hmac(const string &, const vector <uint8_t> &, const hash_t, const format_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода хэширования текста с ключом и выводом результата в буфер
  *
  */
-template vector <char> awh::Crypto::hmac(const string &, const string &, const hash_t, const format_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <char> awh::Crypto::hmac(const string &, const string &, const hash_t, const format_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода хэширования буфера данных с ключом и выводом результата в буфер
  *
  */
-template vector <char> awh::Crypto::hmac(const string &, const vector <char> &, const hash_t, const format_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <char> awh::Crypto::hmac(const string &, const vector <char> &, const hash_t, const format_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода хэширования бинарного буфера данных с ключом и выводом результата в буфер
  *
  */
-template vector <char> awh::Crypto::hmac(const string &, const vector <uint8_t> &, const hash_t, const format_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <char> awh::Crypto::hmac(const string &, const vector <uint8_t> &, const hash_t, const format_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода хэширования текста с ключом и выводом результата в бинарный буфер
  *
  */
-template vector <uint8_t> awh::Crypto::hmac(const string &, const string &, const hash_t, const format_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint8_t> awh::Crypto::hmac(const string &, const string &, const hash_t, const format_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода хэширования буфера данных с ключом и выводом результата в бинарный буфер
  *
  */
-template vector <uint8_t> awh::Crypto::hmac(const string &, const vector <char> &, const hash_t, const format_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint8_t> awh::Crypto::hmac(const string &, const vector <char> &, const hash_t, const format_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода хэширования бинарного буфера данных с ключом и выводом результата в бинарный буфер
  *
  */
-template vector <uint8_t> awh::Crypto::hmac(const string &, const vector <uint8_t> &, const hash_t, const format_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint8_t> awh::Crypto::hmac(const string &, const vector <uint8_t> &, const hash_t, const format_t) const noexcept;
 /**
  * @brief Шаблон метода кодирования
  *
@@ -3301,17 +3301,17 @@ bool awh::Crypto::finalize(T & buffer) noexcept {
  * @brief Явный специализированный шаблон метода финализации контекста шифрования
  *
  */
-template bool awh::Crypto::finalize(string &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::Crypto::finalize(string &) noexcept;
 /**
  * @brief Явный специализированный шаблон метода финализации контекста шифрования
  *
  */
-template bool awh::Crypto::finalize(vector <char> &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::Crypto::finalize(vector <char> &) noexcept;
 /**
  * @brief Явный специализированный шаблон метода финализации контекста шифрования
  *
  */
-template bool awh::Crypto::finalize(vector <uint8_t> &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::Crypto::finalize(vector <uint8_t> &) noexcept;
 /**
  * @brief Метод инициализации контекста шифрования
  *
@@ -3590,17 +3590,17 @@ auto awh::Crypto::encrypt(string_view buffer, const hash_t hash, const cipher_t 
  * @brief Явный специализированный шаблон метода кодирования данных из строки с выводом результата в строку
  *
  */
-template string awh::Crypto::encrypt(string_view, const hash_t, const cipher_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::Crypto::encrypt(string_view, const hash_t, const cipher_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода кодирования данных из строки с выводом результата в буфер
  *
  */
-template vector <char> awh::Crypto::encrypt(string_view, const hash_t, const cipher_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <char> awh::Crypto::encrypt(string_view, const hash_t, const cipher_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода кодирования данных из строки с выводом результата в бинарный буфер
  *
  */
-template vector <uint8_t> awh::Crypto::encrypt(string_view, const hash_t, const cipher_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint8_t> awh::Crypto::encrypt(string_view, const hash_t, const cipher_t) const noexcept;
 /**
  * @brief Шаблон метода кодирования
  *
@@ -3626,47 +3626,47 @@ auto awh::Crypto::encrypt(const B & buffer, const hash_t hash, const cipher_t ci
  * @brief Явный специализированный шаблон метода кодирования данных из строки с выводом результата в строку
  *
  */
-template string awh::Crypto::encrypt(const string &, const hash_t, const cipher_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::Crypto::encrypt(const string &, const hash_t, const cipher_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода кодирования данных из буфера с выводом результата в строку
  *
  */
-template string awh::Crypto::encrypt(const vector <char> &, const hash_t, const cipher_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::Crypto::encrypt(const vector <char> &, const hash_t, const cipher_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода кодирования данных из бинарного буфера с выводом результата в строку
  *
  */
-template string awh::Crypto::encrypt(const vector <uint8_t> &, const hash_t, const cipher_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::Crypto::encrypt(const vector <uint8_t> &, const hash_t, const cipher_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода кодирования данных из строки с выводом результата в буфер
  *
  */
-template vector <char> awh::Crypto::encrypt(const string &, const hash_t, const cipher_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <char> awh::Crypto::encrypt(const string &, const hash_t, const cipher_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода кодирования данных из буфера с выводом результата в буфер
  *
  */
-template vector <char> awh::Crypto::encrypt(const vector <char> &, const hash_t, const cipher_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <char> awh::Crypto::encrypt(const vector <char> &, const hash_t, const cipher_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода кодирования данных из бинарного буфера с выводом результата в буфер
  *
  */
-template vector <char> awh::Crypto::encrypt(const vector <uint8_t> &, const hash_t, const cipher_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <char> awh::Crypto::encrypt(const vector <uint8_t> &, const hash_t, const cipher_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода кодирования данных из строки с выводом результата в бинарный буфер
  *
  */
-template vector <uint8_t> awh::Crypto::encrypt(const string &, const hash_t, const cipher_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint8_t> awh::Crypto::encrypt(const string &, const hash_t, const cipher_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода кодирования данных из буфера с выводом результата в бинарный буфер
  *
  */
-template vector <uint8_t> awh::Crypto::encrypt(const vector <char> &, const hash_t, const cipher_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint8_t> awh::Crypto::encrypt(const vector <char> &, const hash_t, const cipher_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода кодирования данных из бинарного буфера с выводом результата в бинарный буфер
  *
  */
-template vector <uint8_t> awh::Crypto::encrypt(const vector <uint8_t> &, const hash_t, const cipher_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint8_t> awh::Crypto::encrypt(const vector <uint8_t> &, const hash_t, const cipher_t) const noexcept;
 /**
  * @brief Шаблон метода кодирования
  *
@@ -3958,24 +3958,24 @@ bool awh::Crypto::encrypt(const void * buffer, const size_t size, T & result, co
  * @brief Явный специализированный шаблон метода кодирования с выводом результата в строку
  *
  */
-template bool awh::Crypto::encrypt(const void *, const size_t, string &, const hash_t, const cipher_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::Crypto::encrypt(const void *, const size_t, string &, const hash_t, const cipher_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода кодирования с выводом результата в буфер
  *
  */
-template bool awh::Crypto::encrypt(const void *, const size_t, vector <char> &, const hash_t, const cipher_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::Crypto::encrypt(const void *, const size_t, vector <char> &, const hash_t, const cipher_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода кодирования с выводом результата в бинарный буфер
  *
  */
-template bool awh::Crypto::encrypt(const void *, const size_t, vector <uint8_t> &, const hash_t, const cipher_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::Crypto::encrypt(const void *, const size_t, vector <uint8_t> &, const hash_t, const cipher_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода кодирования с выводом результата в укрытый буфер
  *
  * @note Нужен складу тайн: открытый текст там не вправе лечь в общую кучу
  *
  */
-template bool awh::Crypto::encrypt(const void *, const size_t, awh::bytes_t &, const hash_t, const cipher_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::Crypto::encrypt(const void *, const size_t, awh::bytes_t &, const hash_t, const cipher_t) const noexcept;
 /**
  * @brief Шаблон метода кодирования
  *
@@ -4009,17 +4009,17 @@ auto awh::Crypto::encrypt(const void * buffer, const size_t size, const hash_t h
  * @brief Явный специализированный шаблон метода кодирования с выводом результата в строку
  *
  */
-template string awh::Crypto::encrypt(const void *, const size_t, const hash_t, const cipher_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::Crypto::encrypt(const void *, const size_t, const hash_t, const cipher_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода кодирования с выводом результата в буфер
  *
  */
-template vector <char> awh::Crypto::encrypt(const void *, const size_t, const hash_t, const cipher_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <char> awh::Crypto::encrypt(const void *, const size_t, const hash_t, const cipher_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода кодирования с выводом результата в бинарный буфер
  *
  */
-template vector <uint8_t> awh::Crypto::encrypt(const void *, const size_t, const hash_t, const cipher_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint8_t> awh::Crypto::encrypt(const void *, const size_t, const hash_t, const cipher_t) const noexcept;
 /**
  * @brief Шаблон метода декодирования
  *
@@ -4044,17 +4044,17 @@ auto awh::Crypto::decrypt(string_view buffer, const hash_t hash, const cipher_t 
  * @brief Явный специализированный шаблон метода декодирования данных из строки с выводом результата в строку
  *
  */
-template string awh::Crypto::decrypt(string_view, const hash_t, const cipher_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::Crypto::decrypt(string_view, const hash_t, const cipher_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода декодирования данных из строки с выводом результата в буфер
  *
  */
-template vector <char> awh::Crypto::decrypt(string_view, const hash_t, const cipher_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <char> awh::Crypto::decrypt(string_view, const hash_t, const cipher_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода декодирования данных из строки с выводом результата в бинарный буфер
  *
  */
-template vector <uint8_t> awh::Crypto::decrypt(string_view, const hash_t, const cipher_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint8_t> awh::Crypto::decrypt(string_view, const hash_t, const cipher_t) const noexcept;
 /**
  * @brief Шаблон метода декодирования
  *
@@ -4080,47 +4080,47 @@ auto awh::Crypto::decrypt(const B & buffer, const hash_t hash, const cipher_t ci
  * @brief Явный специализированный шаблон метода декодирования данных из строки с выводом результата в строку
  *
  */
-template string awh::Crypto::decrypt(const string &, const hash_t, const cipher_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::Crypto::decrypt(const string &, const hash_t, const cipher_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода декодирования данных из буфера с выводом результата в строку
  *
  */
-template string awh::Crypto::decrypt(const vector <char> &, const hash_t, const cipher_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::Crypto::decrypt(const vector <char> &, const hash_t, const cipher_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода декодирования данных из бинарного буфера с выводом результата в строку
  *
  */
-template string awh::Crypto::decrypt(const vector <uint8_t> &, const hash_t, const cipher_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::Crypto::decrypt(const vector <uint8_t> &, const hash_t, const cipher_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода декодирования данных из строки с выводом результата в буфер
  *
  */
-template vector <char> awh::Crypto::decrypt(const string &, const hash_t, const cipher_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <char> awh::Crypto::decrypt(const string &, const hash_t, const cipher_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода декодирования данных из буфера с выводом результата в буфер
  *
  */
-template vector <char> awh::Crypto::decrypt(const vector <char> &, const hash_t, const cipher_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <char> awh::Crypto::decrypt(const vector <char> &, const hash_t, const cipher_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода декодирования данных из бинарного буфера с выводом результата в буфер
  *
  */
-template vector <char> awh::Crypto::decrypt(const vector <uint8_t> &, const hash_t, const cipher_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <char> awh::Crypto::decrypt(const vector <uint8_t> &, const hash_t, const cipher_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода декодирования данных из строки с выводом результата в бинарный буфер
  *
  */
-template vector <uint8_t> awh::Crypto::decrypt(const string &, const hash_t, const cipher_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint8_t> awh::Crypto::decrypt(const string &, const hash_t, const cipher_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода декодирования данных из буфера с выводом результата в бинарный буфер
  *
  */
-template vector <uint8_t> awh::Crypto::decrypt(const vector <char> &, const hash_t, const cipher_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint8_t> awh::Crypto::decrypt(const vector <char> &, const hash_t, const cipher_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода декодирования данных из бинарного буфера с выводом результата в бинарный буфер
  *
  */
-template vector <uint8_t> awh::Crypto::decrypt(const vector <uint8_t> &, const hash_t, const cipher_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint8_t> awh::Crypto::decrypt(const vector <uint8_t> &, const hash_t, const cipher_t) const noexcept;
 /**
  * @brief Шаблон метода декодирования
  *
@@ -4405,24 +4405,24 @@ bool awh::Crypto::decrypt(const void * buffer, const size_t size, T & result, co
  * @brief Явный специализированный шаблон метода декодирования с выводом результата в строку
  *
  */
-template bool awh::Crypto::decrypt(const void *, const size_t, string &, const hash_t, const cipher_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::Crypto::decrypt(const void *, const size_t, string &, const hash_t, const cipher_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода декодирования с выводом результата в буфер
  *
  */
-template bool awh::Crypto::decrypt(const void *, const size_t, vector <char> &, const hash_t, const cipher_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::Crypto::decrypt(const void *, const size_t, vector <char> &, const hash_t, const cipher_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода декодирования с выводом результата в бинарный буфер
  *
  */
-template bool awh::Crypto::decrypt(const void *, const size_t, vector <uint8_t> &, const hash_t, const cipher_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::Crypto::decrypt(const void *, const size_t, vector <uint8_t> &, const hash_t, const cipher_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода декодирования с выводом результата в укрытый буфер
  *
  * @note Нужен складу тайн: открытый текст там не вправе лечь в общую кучу
  *
  */
-template bool awh::Crypto::decrypt(const void *, const size_t, awh::bytes_t &, const hash_t, const cipher_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::Crypto::decrypt(const void *, const size_t, awh::bytes_t &, const hash_t, const cipher_t) const noexcept;
 /**
  * @brief Шаблон метода декодирования
  *
@@ -4456,17 +4456,17 @@ auto awh::Crypto::decrypt(const void * buffer, const size_t size, const hash_t h
  * @brief Явный специализированный шаблон метода декодирования с выводом результата в строку
  *
  */
-template string awh::Crypto::decrypt(const void *, const size_t, const hash_t, const cipher_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::Crypto::decrypt(const void *, const size_t, const hash_t, const cipher_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода декодирования с выводом результата в буфер
  *
  */
-template vector <char> awh::Crypto::decrypt(const void *, const size_t, const hash_t, const cipher_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <char> awh::Crypto::decrypt(const void *, const size_t, const hash_t, const cipher_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода декодирования с выводом результата в бинарный буфер
  *
  */
-template vector <uint8_t> awh::Crypto::decrypt(const void *, const size_t, const hash_t, const cipher_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint8_t> awh::Crypto::decrypt(const void *, const size_t, const hash_t, const cipher_t) const noexcept;
 /**
  * @brief Метод генерации приватного ключа RSA
  *
@@ -8266,17 +8266,17 @@ T awh::Crypto::fingerprint(const string & name, const format_t format) const noe
  * @brief Метод получения отпечатка открытого ключа
  *
  */
-template string awh::Crypto::fingerprint(const string &, const format_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::Crypto::fingerprint(const string &, const format_t) const noexcept;
 /**
  * @brief Метод получения отпечатка открытого ключа
  *
  */
-template vector <char> awh::Crypto::fingerprint(const string &, const format_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <char> awh::Crypto::fingerprint(const string &, const format_t) const noexcept;
 /**
  * @brief Метод получения отпечатка открытого ключа
  *
  */
-template vector <uint8_t> awh::Crypto::fingerprint(const string &, const format_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint8_t> awh::Crypto::fingerprint(const string &, const format_t) const noexcept;
 /**
  * @brief Метод подписания данных ключом из связки
  *

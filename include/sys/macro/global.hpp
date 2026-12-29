@@ -233,82 +233,26 @@
 #if defined(_MSC_VER) || defined(WIN64) || defined(_WIN64) || defined(__WIN64__) || defined(WIN32) || defined(_WIN32) || defined(__WIN32__) || defined(__NT__)
 	/**
 	 * \~russian
-	 * @brief Указание отдачи символов у оснастки MSVC пустое
+	 * @brief Отдача символов через __declspec(dllexport)
 	 *
-	 * @details Перечень отдаваемого собирается описанием сборки по готовым объектным
-	 *          файлам. Указание это, поставленное КЛАССУ, заставляет оснастку MSVC завести
-	 *          все его неявные члены разом — в том числе присваивание копированием. У
-	 *          класса, хранящего невоспроизводимое поле (скажем, вектор единоличных
-	 *          указателей), такой член существовать не может, и сборка отвечает отказом
-	 *          об обращении к удалённой функции — при том, что ни сам класс, ни
-	 *          присваивание ему в коде не встречаются ни разу.
-	 *
-	 *          Отказ этот приходит из заголовков оснастки, а указывает на чужие классы:
-	 *          виновным выглядит хранящий класс, тогда как виновато указание отдачи.
-	 *          Правка же хранящих классов ради сборки — это подпорка под чужой слой, и
-	 *          таких классов в библиотеке столько, сколько в ней невоспроизводимых полей.
-	 *
-	 *          Оттого символы отдаются иначе: перечень их собирается по объектным файлам
-	 *          (CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS в описании сборки), и указание в коде
-	 *          становится ненужным. Взятие символов при этом остаётся указанием: берущая
-	 *          сторона о перечне не знает.
+	 * @details Автоматический экспорт всех символов (CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS)
+	 *          на этом дереве даёт 66869 экспортов и переполняет таблицу PE (предел 65535),
+	 *          поэтому символы отдаются указанием при объявлении. Явные инстанцирования
+	 *          шаблонов MSVC не наследуют указание с объявления и помечаются отдельно
+	 *          макросом __AWH_SHARED_TEMPLATE_EXPORT__ в файлах реализации.
 	 *
 	 * \~english
-	 * @brief The export directive is empty for the MSVC toolchain
+	 * @brief Export of symbols through __declspec(dllexport)
 	 *
-	 * @details The list of what is exported is collected by the build description from the ready
-	 *          object files. The directive, when placed on a CLASS, makes the MSVC toolchain create
-	 *          all of its implicit members at once — including the copy assignment. For a class
-	 *          holding a non-reproducible field (say, a vector of unique pointers), such a member
-	 *          cannot exist, and the build answers with a failure on a reference to a deleted
-	 *          function — while neither the class itself nor an assignment to it is met in the
-	 *          code a single time.
-	 *
-	 *          That failure comes from the toolchain headers, yet it points at foreign classes:
-	 *          the holding class looks guilty, whereas the export directive is to blame. Editing
-	 *          the holding classes for the sake of the build would be a prop under a foreign layer,
-	 *          and there are as many such classes in the library as there are non-reproducible
-	 *          fields.
-	 *
-	 *          Hence the symbols are exported otherwise: their list is collected from the object
-	 *          files (CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS in the build description), and the directive
-	 *          in the code becomes unnecessary. Taking the symbols still remains a directive: the
-	 *          taking side knows nothing of the list.
+	 * @details Automatic export of all symbols (CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS)
+	 *          yields 66869 exports on this tree and overflows the PE export table (limit 65535),
+	 *          so the symbols are exported by a declaration directive. MSVC does not carry
+	 *          the directive from a template declaration to its explicit instantiation, hence
+	 *          they are marked separately by __AWH_SHARED_TEMPLATE_EXPORT__ in the implementation files.
 	 *
 	 * \~
 	 */
-	#if defined(_MSC_VER)
-		/**
-		 * \~russian
-		 * @brief Указание отдачи пусто: перечень отдаваемого собирает описание сборки
-		 *
-		 * \~english
-		 * @brief The export directive is empty: the build description collects the list of what is exported
-		 *
-		 * \~
-		 */
-		#define __AWH_DECL_EXPORT__
-	/**
-	 * \~russian
-	 * @brief Оснастки, где отдача символов задаётся при самом объявлении
-	 *
-	 * \~english
-	 * @brief The toolchains where the export of the symbols is set by the very declaration
-	 *
-	 * \~
-	 */
-	#else
-		/**
-		 * \~russian
-		 * @brief Отдача символов через __declspec(dllexport) — так её ведёт MinGW
-		 *
-		 * \~english
-		 * @brief The export of the symbols through __declspec(dllexport) — that is how MinGW drives it
-		 *
-		 * \~
-		 */
-		#define __AWH_DECL_EXPORT__ __declspec(dllexport)
-	#endif
+	#define __AWH_DECL_EXPORT__ __declspec(dllexport)
 	/**
 	 * \~russian
 	 * @brief Взятие символов через __declspec(dllimport): берущая сторона о перечне не знает
@@ -435,6 +379,54 @@
 	 * \~
 	 */
 	#define __AWH_SHARED_EXPORT__
+#endif
+
+/**
+ * \~russian
+ * @brief Отдача явных инстанцирований шаблонов при сборке динамической библиотеки MSVC
+ *
+ * @details MSVC не переносит указание отдачи с объявления шаблона на его явное
+ *          инстанцирование, поэтому шаблонные методы отдаются отдельной пометкой.
+ *
+ * \~english
+ * @brief Export of explicit template instantiations when building an MSVC dynamic library
+ *
+ * @details MSVC does not carry the export directive from a template declaration to its
+ *          explicit instantiation, so template methods are exported by a separate mark.
+ *
+ * \~
+ */
+#if defined(_MSC_VER) && defined(__AWH_SHARED_LIBRARY_EXPORT__)
+	/**
+	 * \~russian
+	 * @brief Пометка отдачи явного инстанцирования шаблона у MSVC
+	 *
+	 * \~english
+	 * @brief Export mark of an explicit template instantiation for MSVC
+	 *
+	 * \~
+	 */
+	#define __AWH_SHARED_TEMPLATE_EXPORT__ __declspec(dllexport)
+/**
+ * \~russian
+ * @brief Прочие оснастки и статическая сборка
+ *
+ * \~english
+ * @brief Other toolchains and static builds
+ *
+ * \~
+ */
+#else
+	/**
+	 * \~russian
+	 * @brief Пометка отдачи явного инстанцирования не требуется
+	 *
+	 * \~english
+	 * @brief Export mark of an explicit instantiation is not required
+	 *
+	 * \~
+	 */
+	#define __AWH_SHARED_TEMPLATE_EXPORT__
 #endif
 
 /**

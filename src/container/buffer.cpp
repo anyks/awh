@@ -391,28 +391,28 @@ awh::Buffer::Iterator <T> awh::Buffer::end() noexcept {
 /**
  * Объявляем прототипы для метода получения конечного итератора
  */
-template awh::Buffer::Iterator <int8_t> awh::Buffer::end <int8_t> () noexcept;
-template awh::Buffer::Iterator <uint8_t> awh::Buffer::end <uint8_t> () noexcept;
-template awh::Buffer::Iterator <int16_t> awh::Buffer::end <int16_t> () noexcept;
-template awh::Buffer::Iterator <uint16_t> awh::Buffer::end <uint16_t> () noexcept;
-template awh::Buffer::Iterator <int32_t> awh::Buffer::end <int32_t> () noexcept;
-template awh::Buffer::Iterator <uint32_t> awh::Buffer::end <uint32_t> () noexcept;
-template awh::Buffer::Iterator <int64_t> awh::Buffer::end <int64_t> () noexcept;
-template awh::Buffer::Iterator <uint64_t> awh::Buffer::end <uint64_t> () noexcept;
-template awh::Buffer::Iterator <float> awh::Buffer::end <float> () noexcept;
-template awh::Buffer::Iterator <double> awh::Buffer::end <double> () noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Iterator <int8_t> awh::Buffer::end <int8_t> () noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Iterator <uint8_t> awh::Buffer::end <uint8_t> () noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Iterator <int16_t> awh::Buffer::end <int16_t> () noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Iterator <uint16_t> awh::Buffer::end <uint16_t> () noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Iterator <int32_t> awh::Buffer::end <int32_t> () noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Iterator <uint32_t> awh::Buffer::end <uint32_t> () noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Iterator <int64_t> awh::Buffer::end <int64_t> () noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Iterator <uint64_t> awh::Buffer::end <uint64_t> () noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Iterator <float> awh::Buffer::end <float> () noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Iterator <double> awh::Buffer::end <double> () noexcept;
 /**
  * Реализация под операционные системы кроме Sun Solaris
  */
 #if !defined(__sun__)
-	template awh::Buffer::Iterator <char> awh::Buffer::end <char> () noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Iterator <char> awh::Buffer::end <char> () noexcept;
 #endif
 /**
  * Если size_t и ssize_t являются самостоятельными типами
  */
 #if defined(__AWH_DISTINCT_SIZE_TYPES__)
-	template awh::Buffer::Iterator <size_t> awh::Buffer::end <size_t> () noexcept;
-	template awh::Buffer::Iterator <ssize_t> awh::Buffer::end <ssize_t> () noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Iterator <size_t> awh::Buffer::end <size_t> () noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Iterator <ssize_t> awh::Buffer::end <ssize_t> () noexcept;
 #endif
 /**
  * @brief Шаблон для метода получение начального итератора
@@ -434,28 +434,28 @@ awh::Buffer::Iterator <T> awh::Buffer::begin() noexcept {
 /**
  * Объявляем прототипы для метода получение начального итератора
  */
-template awh::Buffer::Iterator <int8_t> awh::Buffer::begin <int8_t> () noexcept;
-template awh::Buffer::Iterator <uint8_t> awh::Buffer::begin <uint8_t> () noexcept;
-template awh::Buffer::Iterator <int16_t> awh::Buffer::begin <int16_t> () noexcept;
-template awh::Buffer::Iterator <uint16_t> awh::Buffer::begin <uint16_t> () noexcept;
-template awh::Buffer::Iterator <int32_t> awh::Buffer::begin <int32_t> () noexcept;
-template awh::Buffer::Iterator <uint32_t> awh::Buffer::begin <uint32_t> () noexcept;
-template awh::Buffer::Iterator <int64_t> awh::Buffer::begin <int64_t> () noexcept;
-template awh::Buffer::Iterator <uint64_t> awh::Buffer::begin <uint64_t> () noexcept;
-template awh::Buffer::Iterator <float> awh::Buffer::begin <float> () noexcept;
-template awh::Buffer::Iterator <double> awh::Buffer::begin <double> () noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Iterator <int8_t> awh::Buffer::begin <int8_t> () noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Iterator <uint8_t> awh::Buffer::begin <uint8_t> () noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Iterator <int16_t> awh::Buffer::begin <int16_t> () noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Iterator <uint16_t> awh::Buffer::begin <uint16_t> () noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Iterator <int32_t> awh::Buffer::begin <int32_t> () noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Iterator <uint32_t> awh::Buffer::begin <uint32_t> () noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Iterator <int64_t> awh::Buffer::begin <int64_t> () noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Iterator <uint64_t> awh::Buffer::begin <uint64_t> () noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Iterator <float> awh::Buffer::begin <float> () noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Iterator <double> awh::Buffer::begin <double> () noexcept;
 /**
  * Реализация под операционные системы кроме Sun Solaris
  */
 #if !defined(__sun__)
-	template awh::Buffer::Iterator <char> awh::Buffer::begin <char> () noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Iterator <char> awh::Buffer::begin <char> () noexcept;
 #endif
 /**
  * Если size_t и ssize_t являются самостоятельными типами
  */
 #if defined(__AWH_DISTINCT_SIZE_TYPES__)
-	template awh::Buffer::Iterator <size_t> awh::Buffer::begin <size_t> () noexcept;
-	template awh::Buffer::Iterator <ssize_t> awh::Buffer::begin <ssize_t> () noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Iterator <size_t> awh::Buffer::begin <size_t> () noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Iterator <ssize_t> awh::Buffer::begin <ssize_t> () noexcept;
 #endif
 /**
  * @brief Шаблон для метода получения конечного константного итератора
@@ -494,44 +494,44 @@ awh::Buffer::Const_Iterator <T> awh::Buffer::cend() const noexcept {
 /**
  * Объявляем прототипы для метода получения конечного константного итератора
  */
-template awh::Buffer::Const_Iterator <int8_t> awh::Buffer::end <int8_t> () const noexcept;
-template awh::Buffer::Const_Iterator <uint8_t> awh::Buffer::end <uint8_t> () const noexcept;
-template awh::Buffer::Const_Iterator <int16_t> awh::Buffer::end <int16_t> () const noexcept;
-template awh::Buffer::Const_Iterator <uint16_t> awh::Buffer::end <uint16_t> () const noexcept;
-template awh::Buffer::Const_Iterator <int32_t> awh::Buffer::end <int32_t> () const noexcept;
-template awh::Buffer::Const_Iterator <uint32_t> awh::Buffer::end <uint32_t> () const noexcept;
-template awh::Buffer::Const_Iterator <int64_t> awh::Buffer::end <int64_t> () const noexcept;
-template awh::Buffer::Const_Iterator <uint64_t> awh::Buffer::end <uint64_t> () const noexcept;
-template awh::Buffer::Const_Iterator <float> awh::Buffer::end <float> () const noexcept;
-template awh::Buffer::Const_Iterator <double> awh::Buffer::end <double> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <int8_t> awh::Buffer::end <int8_t> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <uint8_t> awh::Buffer::end <uint8_t> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <int16_t> awh::Buffer::end <int16_t> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <uint16_t> awh::Buffer::end <uint16_t> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <int32_t> awh::Buffer::end <int32_t> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <uint32_t> awh::Buffer::end <uint32_t> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <int64_t> awh::Buffer::end <int64_t> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <uint64_t> awh::Buffer::end <uint64_t> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <float> awh::Buffer::end <float> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <double> awh::Buffer::end <double> () const noexcept;
 /**
  * Объявляем прототипы для метода получения конечного константного итератора
  */
-template awh::Buffer::Const_Iterator <int8_t> awh::Buffer::cend <int8_t> () const noexcept;
-template awh::Buffer::Const_Iterator <uint8_t> awh::Buffer::cend <uint8_t> () const noexcept;
-template awh::Buffer::Const_Iterator <int16_t> awh::Buffer::cend <int16_t> () const noexcept;
-template awh::Buffer::Const_Iterator <uint16_t> awh::Buffer::cend <uint16_t> () const noexcept;
-template awh::Buffer::Const_Iterator <int32_t> awh::Buffer::cend <int32_t> () const noexcept;
-template awh::Buffer::Const_Iterator <uint32_t> awh::Buffer::cend <uint32_t> () const noexcept;
-template awh::Buffer::Const_Iterator <int64_t> awh::Buffer::cend <int64_t> () const noexcept;
-template awh::Buffer::Const_Iterator <uint64_t> awh::Buffer::cend <uint64_t> () const noexcept;
-template awh::Buffer::Const_Iterator <float> awh::Buffer::cend <float> () const noexcept;
-template awh::Buffer::Const_Iterator <double> awh::Buffer::cend <double> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <int8_t> awh::Buffer::cend <int8_t> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <uint8_t> awh::Buffer::cend <uint8_t> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <int16_t> awh::Buffer::cend <int16_t> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <uint16_t> awh::Buffer::cend <uint16_t> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <int32_t> awh::Buffer::cend <int32_t> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <uint32_t> awh::Buffer::cend <uint32_t> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <int64_t> awh::Buffer::cend <int64_t> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <uint64_t> awh::Buffer::cend <uint64_t> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <float> awh::Buffer::cend <float> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <double> awh::Buffer::cend <double> () const noexcept;
 /**
  * Реализация под операционные системы кроме Sun Solaris
  */
 #if !defined(__sun__)
-	template awh::Buffer::Const_Iterator <char> awh::Buffer::end <char> () const noexcept;
-	template awh::Buffer::Const_Iterator <char> awh::Buffer::cend <char> () const noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <char> awh::Buffer::end <char> () const noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <char> awh::Buffer::cend <char> () const noexcept;
 #endif
 /**
  * Если size_t и ssize_t являются самостоятельными типами
  */
 #if defined(__AWH_DISTINCT_SIZE_TYPES__)
-	template awh::Buffer::Const_Iterator <size_t> awh::Buffer::end <size_t> () const noexcept;
-	template awh::Buffer::Const_Iterator <size_t> awh::Buffer::cend <size_t> () const noexcept;
-	template awh::Buffer::Const_Iterator <ssize_t> awh::Buffer::end <ssize_t> () const noexcept;
-	template awh::Buffer::Const_Iterator <ssize_t> awh::Buffer::cend <ssize_t> () const noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <size_t> awh::Buffer::end <size_t> () const noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <size_t> awh::Buffer::cend <size_t> () const noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <ssize_t> awh::Buffer::end <ssize_t> () const noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <ssize_t> awh::Buffer::cend <ssize_t> () const noexcept;
 #endif
 /**
  * @brief Шаблон для метода получения начального константного итератора
@@ -570,44 +570,44 @@ awh::Buffer::Const_Iterator <T> awh::Buffer::cbegin() const noexcept {
 /**
  * Объявляем прототипы для метода получения начального константного итератора
  */
-template awh::Buffer::Const_Iterator <int8_t> awh::Buffer::begin <int8_t> () const noexcept;
-template awh::Buffer::Const_Iterator <uint8_t> awh::Buffer::begin <uint8_t> () const noexcept;
-template awh::Buffer::Const_Iterator <int16_t> awh::Buffer::begin <int16_t> () const noexcept;
-template awh::Buffer::Const_Iterator <uint16_t> awh::Buffer::begin <uint16_t> () const noexcept;
-template awh::Buffer::Const_Iterator <int32_t> awh::Buffer::begin <int32_t> () const noexcept;
-template awh::Buffer::Const_Iterator <uint32_t> awh::Buffer::begin <uint32_t> () const noexcept;
-template awh::Buffer::Const_Iterator <int64_t> awh::Buffer::begin <int64_t> () const noexcept;
-template awh::Buffer::Const_Iterator <uint64_t> awh::Buffer::begin <uint64_t> () const noexcept;
-template awh::Buffer::Const_Iterator <float> awh::Buffer::begin <float> () const noexcept;
-template awh::Buffer::Const_Iterator <double> awh::Buffer::begin <double> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <int8_t> awh::Buffer::begin <int8_t> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <uint8_t> awh::Buffer::begin <uint8_t> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <int16_t> awh::Buffer::begin <int16_t> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <uint16_t> awh::Buffer::begin <uint16_t> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <int32_t> awh::Buffer::begin <int32_t> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <uint32_t> awh::Buffer::begin <uint32_t> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <int64_t> awh::Buffer::begin <int64_t> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <uint64_t> awh::Buffer::begin <uint64_t> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <float> awh::Buffer::begin <float> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <double> awh::Buffer::begin <double> () const noexcept;
 /**
  * Объявляем прототипы для метода получения начального константного итератора
  */
-template awh::Buffer::Const_Iterator <int8_t> awh::Buffer::cbegin <int8_t> () const noexcept;
-template awh::Buffer::Const_Iterator <uint8_t> awh::Buffer::cbegin <uint8_t> () const noexcept;
-template awh::Buffer::Const_Iterator <int16_t> awh::Buffer::cbegin <int16_t> () const noexcept;
-template awh::Buffer::Const_Iterator <uint16_t> awh::Buffer::cbegin <uint16_t> () const noexcept;
-template awh::Buffer::Const_Iterator <int32_t> awh::Buffer::cbegin <int32_t> () const noexcept;
-template awh::Buffer::Const_Iterator <uint32_t> awh::Buffer::cbegin <uint32_t> () const noexcept;
-template awh::Buffer::Const_Iterator <int64_t> awh::Buffer::cbegin <int64_t> () const noexcept;
-template awh::Buffer::Const_Iterator <uint64_t> awh::Buffer::cbegin <uint64_t> () const noexcept;
-template awh::Buffer::Const_Iterator <float> awh::Buffer::cbegin <float> () const noexcept;
-template awh::Buffer::Const_Iterator <double> awh::Buffer::cbegin <double> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <int8_t> awh::Buffer::cbegin <int8_t> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <uint8_t> awh::Buffer::cbegin <uint8_t> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <int16_t> awh::Buffer::cbegin <int16_t> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <uint16_t> awh::Buffer::cbegin <uint16_t> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <int32_t> awh::Buffer::cbegin <int32_t> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <uint32_t> awh::Buffer::cbegin <uint32_t> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <int64_t> awh::Buffer::cbegin <int64_t> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <uint64_t> awh::Buffer::cbegin <uint64_t> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <float> awh::Buffer::cbegin <float> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <double> awh::Buffer::cbegin <double> () const noexcept;
 /**
  * Реализация под операционные системы кроме Sun Solaris
  */
 #if !defined(__sun__)
-	template awh::Buffer::Const_Iterator <char> awh::Buffer::begin <char> () const noexcept;
-	template awh::Buffer::Const_Iterator <char> awh::Buffer::cbegin <char> () const noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <char> awh::Buffer::begin <char> () const noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <char> awh::Buffer::cbegin <char> () const noexcept;
 #endif
 /**
  * Если size_t и ssize_t являются самостоятельными типами
  */
 #if defined(__AWH_DISTINCT_SIZE_TYPES__)
-	template awh::Buffer::Const_Iterator <size_t> awh::Buffer::begin <size_t> () const noexcept;
-	template awh::Buffer::Const_Iterator <size_t> awh::Buffer::cbegin <size_t> () const noexcept;
-	template awh::Buffer::Const_Iterator <ssize_t> awh::Buffer::begin <ssize_t> () const noexcept;
-	template awh::Buffer::Const_Iterator <ssize_t> awh::Buffer::cbegin <ssize_t> () const noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <size_t> awh::Buffer::begin <size_t> () const noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <size_t> awh::Buffer::cbegin <size_t> () const noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <ssize_t> awh::Buffer::begin <ssize_t> () const noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <ssize_t> awh::Buffer::cbegin <ssize_t> () const noexcept;
 #endif
 /**
  * @brief Шаблон для метода удаления верхних записей
@@ -629,28 +629,28 @@ void awh::Buffer::pop() noexcept {
 /**
  * Объявляем прототипы для метода удаления верхних записей
  */
-template void awh::Buffer::pop <int8_t> () noexcept;
-template void awh::Buffer::pop <uint8_t> () noexcept;
-template void awh::Buffer::pop <int16_t> () noexcept;
-template void awh::Buffer::pop <uint16_t> () noexcept;
-template void awh::Buffer::pop <int32_t> () noexcept;
-template void awh::Buffer::pop <uint32_t> () noexcept;
-template void awh::Buffer::pop <int64_t> () noexcept;
-template void awh::Buffer::pop <uint64_t> () noexcept;
-template void awh::Buffer::pop <float> () noexcept;
-template void awh::Buffer::pop <double> () noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Buffer::pop <int8_t> () noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Buffer::pop <uint8_t> () noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Buffer::pop <int16_t> () noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Buffer::pop <uint16_t> () noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Buffer::pop <int32_t> () noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Buffer::pop <uint32_t> () noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Buffer::pop <int64_t> () noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Buffer::pop <uint64_t> () noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Buffer::pop <float> () noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Buffer::pop <double> () noexcept;
 /**
  * Реализация под операционные системы кроме Sun Solaris
  */
 #if !defined(__sun__)
-	template void awh::Buffer::pop <char> () noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Buffer::pop <char> () noexcept;
 #endif
 /**
  * Если size_t и ssize_t являются самостоятельными типами
  */
 #if defined(__AWH_DISTINCT_SIZE_TYPES__)
-	template void awh::Buffer::pop <size_t> () noexcept;
-	template void awh::Buffer::pop <ssize_t> () noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Buffer::pop <size_t> () noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Buffer::pop <ssize_t> () noexcept;
 #endif
 /**
  * @brief Шаблон для метода получения количества элементов в бинарном буфере
@@ -676,28 +676,28 @@ size_t awh::Buffer::count() const noexcept {
 /**
  * Объявляем прототипы для метода получения количества элементов в бинарном буфере
  */
-template size_t awh::Buffer::count <int8_t> () const noexcept;
-template size_t awh::Buffer::count <uint8_t> () const noexcept;
-template size_t awh::Buffer::count <int16_t> () const noexcept;
-template size_t awh::Buffer::count <uint16_t> () const noexcept;
-template size_t awh::Buffer::count <int32_t> () const noexcept;
-template size_t awh::Buffer::count <uint32_t> () const noexcept;
-template size_t awh::Buffer::count <int64_t> () const noexcept;
-template size_t awh::Buffer::count <uint64_t> () const noexcept;
-template size_t awh::Buffer::count <float> () const noexcept;
-template size_t awh::Buffer::count <double> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::Buffer::count <int8_t> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::Buffer::count <uint8_t> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::Buffer::count <int16_t> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::Buffer::count <uint16_t> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::Buffer::count <int32_t> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::Buffer::count <uint32_t> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::Buffer::count <int64_t> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::Buffer::count <uint64_t> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::Buffer::count <float> () const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::Buffer::count <double> () const noexcept;
 /**
  * Реализация под операционные системы кроме Sun Solaris
  */
 #if !defined(__sun__)
-	template size_t awh::Buffer::count <char> () const noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::Buffer::count <char> () const noexcept;
 #endif
 /**
  * Если size_t и ssize_t являются самостоятельными типами
  */
 #if defined(__AWH_DISTINCT_SIZE_TYPES__)
-	template size_t awh::Buffer::count <size_t> () const noexcept;
-	template size_t awh::Buffer::count <ssize_t> () const noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::Buffer::count <size_t> () const noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::Buffer::count <ssize_t> () const noexcept;
 #endif
 /**
  * @brief Шаблон для метода извлечения нижнего значения в буфере
@@ -730,28 +730,28 @@ T awh::Buffer::back() const noexcept {
 /**
  * Объявляем прототипы для метода извлечения нижнего значения в буфере
  */
-template int8_t awh::Buffer::back() const noexcept;
-template uint8_t awh::Buffer::back() const noexcept;
-template int16_t awh::Buffer::back() const noexcept;
-template uint16_t awh::Buffer::back() const noexcept;
-template int32_t awh::Buffer::back() const noexcept;
-template uint32_t awh::Buffer::back() const noexcept;
-template int64_t awh::Buffer::back() const noexcept;
-template uint64_t awh::Buffer::back() const noexcept;
-template float awh::Buffer::back() const noexcept;
-template double awh::Buffer::back() const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int8_t awh::Buffer::back() const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint8_t awh::Buffer::back() const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int16_t awh::Buffer::back() const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint16_t awh::Buffer::back() const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int32_t awh::Buffer::back() const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint32_t awh::Buffer::back() const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int64_t awh::Buffer::back() const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint64_t awh::Buffer::back() const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ float awh::Buffer::back() const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ double awh::Buffer::back() const noexcept;
 /**
  * Реализация под операционные системы кроме Sun Solaris
  */
 #if !defined(__sun__)
-	template char awh::Buffer::back() const noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ char awh::Buffer::back() const noexcept;
 #endif
 /**
  * Если size_t и ssize_t являются самостоятельными типами
  */
 #if defined(__AWH_DISTINCT_SIZE_TYPES__)
-	template size_t awh::Buffer::back() const noexcept;
-	template ssize_t awh::Buffer::back() const noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::Buffer::back() const noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ ssize_t awh::Buffer::back() const noexcept;
 #endif
 /**
  * @brief Шаблон для метода извлечения верхнего значения в буфере
@@ -784,28 +784,28 @@ T awh::Buffer::front() const noexcept {
 /**
  * Объявляем прототипы для метода извлечения верхнего значения в буфере
  */
-template int8_t awh::Buffer::front() const noexcept;
-template uint8_t awh::Buffer::front() const noexcept;
-template int16_t awh::Buffer::front() const noexcept;
-template uint16_t awh::Buffer::front() const noexcept;
-template int32_t awh::Buffer::front() const noexcept;
-template uint32_t awh::Buffer::front() const noexcept;
-template int64_t awh::Buffer::front() const noexcept;
-template uint64_t awh::Buffer::front() const noexcept;
-template float awh::Buffer::front() const noexcept;
-template double awh::Buffer::front() const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int8_t awh::Buffer::front() const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint8_t awh::Buffer::front() const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int16_t awh::Buffer::front() const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint16_t awh::Buffer::front() const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int32_t awh::Buffer::front() const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint32_t awh::Buffer::front() const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int64_t awh::Buffer::front() const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint64_t awh::Buffer::front() const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ float awh::Buffer::front() const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ double awh::Buffer::front() const noexcept;
 /**
  * Реализация под операционные системы кроме Sun Solaris
  */
 #if !defined(__sun__)
-	template char awh::Buffer::front() const noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ char awh::Buffer::front() const noexcept;
 #endif
 /**
  * Если size_t и ssize_t являются самостоятельными типами
  */
 #if defined(__AWH_DISTINCT_SIZE_TYPES__)
-	template size_t awh::Buffer::front() const noexcept;
-	template ssize_t awh::Buffer::front() const noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::Buffer::front() const noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ ssize_t awh::Buffer::front() const noexcept;
 #endif
 /**
  * @brief Шаблон для метода извлечения содержимого контейнера по его индексу
@@ -843,28 +843,28 @@ T awh::Buffer::at(const size_t index) const noexcept {
 /**
  * Объявляем прототипы для метода извлечения содержимого контейнера по его индексу
  */
-template int8_t awh::Buffer::at(const size_t) const noexcept;
-template uint8_t awh::Buffer::at(const size_t) const noexcept;
-template int16_t awh::Buffer::at(const size_t) const noexcept;
-template uint16_t awh::Buffer::at(const size_t) const noexcept;
-template int32_t awh::Buffer::at(const size_t) const noexcept;
-template uint32_t awh::Buffer::at(const size_t) const noexcept;
-template int64_t awh::Buffer::at(const size_t) const noexcept;
-template uint64_t awh::Buffer::at(const size_t) const noexcept;
-template float awh::Buffer::at(const size_t) const noexcept;
-template double awh::Buffer::at(const size_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int8_t awh::Buffer::at(const size_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint8_t awh::Buffer::at(const size_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int16_t awh::Buffer::at(const size_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint16_t awh::Buffer::at(const size_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int32_t awh::Buffer::at(const size_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint32_t awh::Buffer::at(const size_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int64_t awh::Buffer::at(const size_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint64_t awh::Buffer::at(const size_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ float awh::Buffer::at(const size_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ double awh::Buffer::at(const size_t) const noexcept;
 /**
  * Реализация под операционные системы кроме Sun Solaris
  */
 #if !defined(__sun__)
-	template char awh::Buffer::at(const size_t) const noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ char awh::Buffer::at(const size_t) const noexcept;
 #endif
 /**
  * Если size_t и ssize_t являются самостоятельными типами
  */
 #if defined(__AWH_DISTINCT_SIZE_TYPES__)
-	template size_t awh::Buffer::at(const size_t) const noexcept;
-	template ssize_t awh::Buffer::at(const size_t) const noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::Buffer::at(const size_t) const noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ ssize_t awh::Buffer::at(const size_t) const noexcept;
 #endif
 /**
  * @brief Шаблон для метода установки значений в уже существующем буфере
@@ -898,28 +898,28 @@ void awh::Buffer::set(const T value, const size_t index) noexcept {
 /**
  * Объявляем прототипы для метода установки значений в уже существующем буфере
  */
-template void awh::Buffer::set(const int8_t, const size_t) noexcept;
-template void awh::Buffer::set(const uint8_t, const size_t) noexcept;
-template void awh::Buffer::set(const int16_t, const size_t) noexcept;
-template void awh::Buffer::set(const uint16_t, const size_t) noexcept;
-template void awh::Buffer::set(const int32_t, const size_t) noexcept;
-template void awh::Buffer::set(const uint32_t, const size_t) noexcept;
-template void awh::Buffer::set(const int64_t, const size_t) noexcept;
-template void awh::Buffer::set(const uint64_t, const size_t) noexcept;
-template void awh::Buffer::set(const float, const size_t) noexcept;
-template void awh::Buffer::set(const double, const size_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Buffer::set(const int8_t, const size_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Buffer::set(const uint8_t, const size_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Buffer::set(const int16_t, const size_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Buffer::set(const uint16_t, const size_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Buffer::set(const int32_t, const size_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Buffer::set(const uint32_t, const size_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Buffer::set(const int64_t, const size_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Buffer::set(const uint64_t, const size_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Buffer::set(const float, const size_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Buffer::set(const double, const size_t) noexcept;
 /**
  * Реализация под операционные системы кроме Sun Solaris
  */
 #if !defined(__sun__)
-	template void awh::Buffer::set(const char, const size_t) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Buffer::set(const char, const size_t) noexcept;
 #endif
 /**
  * Если size_t и ssize_t являются самостоятельными типами
  */
 #if defined(__AWH_DISTINCT_SIZE_TYPES__)
-	template void awh::Buffer::set(const size_t, const size_t) noexcept;
-	template void awh::Buffer::set(const ssize_t, const size_t) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Buffer::set(const size_t, const size_t) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Buffer::set(const ssize_t, const size_t) noexcept;
 #endif
 /**
  * @brief Получения данных указанного элемента в буфера
@@ -1077,28 +1077,28 @@ bool awh::Buffer::push(const T value) noexcept {
 /**
  * Объявляем прототипы для метода добавления числа в буфер
  */
-template bool awh::Buffer::push(const int8_t) noexcept;
-template bool awh::Buffer::push(const uint8_t) noexcept;
-template bool awh::Buffer::push(const int16_t) noexcept;
-template bool awh::Buffer::push(const uint16_t) noexcept;
-template bool awh::Buffer::push(const int32_t) noexcept;
-template bool awh::Buffer::push(const uint32_t) noexcept;
-template bool awh::Buffer::push(const int64_t) noexcept;
-template bool awh::Buffer::push(const uint64_t) noexcept;
-template bool awh::Buffer::push(const float) noexcept;
-template bool awh::Buffer::push(const double) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::Buffer::push(const int8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::Buffer::push(const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::Buffer::push(const int16_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::Buffer::push(const uint16_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::Buffer::push(const int32_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::Buffer::push(const uint32_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::Buffer::push(const int64_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::Buffer::push(const uint64_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::Buffer::push(const float) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::Buffer::push(const double) noexcept;
 /**
  * Реализация под операционные системы кроме Sun Solaris
  */
 #if !defined(__sun__)
-	template bool awh::Buffer::push(const char) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::Buffer::push(const char) noexcept;
 #endif
 /**
  * Если size_t и ssize_t являются самостоятельными типами
  */
 #if defined(__AWH_DISTINCT_SIZE_TYPES__)
-	template bool awh::Buffer::push(const size_t) noexcept;
-	template bool awh::Buffer::push(const ssize_t) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::Buffer::push(const size_t) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::Buffer::push(const ssize_t) noexcept;
 #endif
 /**
  * @brief Метод добавления текста в буфер

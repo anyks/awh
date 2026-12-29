@@ -9115,17 +9115,17 @@ bool awh::codec::yaml::Document::Value::value(T & result) const noexcept {
  *          починка, приложенная к одному списку из нескольких
  *
  */
-template bool awh::codec::yaml::Document::Value::value <char, void> (char &) const noexcept;
-template bool awh::codec::yaml::Document::Value::value <signed char, void> (signed char &) const noexcept;
-template bool awh::codec::yaml::Document::Value::value <unsigned char, void> (unsigned char &) const noexcept;
-template bool awh::codec::yaml::Document::Value::value <short, void> (short &) const noexcept;
-template bool awh::codec::yaml::Document::Value::value <unsigned short, void> (unsigned short &) const noexcept;
-template bool awh::codec::yaml::Document::Value::value <int, void> (int &) const noexcept;
-template bool awh::codec::yaml::Document::Value::value <unsigned int, void> (unsigned int &) const noexcept;
-template bool awh::codec::yaml::Document::Value::value <long, void> (long &) const noexcept;
-template bool awh::codec::yaml::Document::Value::value <unsigned long, void> (unsigned long &) const noexcept;
-template bool awh::codec::yaml::Document::Value::value <long long, void> (long long &) const noexcept;
-template bool awh::codec::yaml::Document::Value::value <unsigned long long, void> (unsigned long long &) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::yaml::Document::Value::value <char, void> (char &) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::yaml::Document::Value::value <signed char, void> (signed char &) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::yaml::Document::Value::value <unsigned char, void> (unsigned char &) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::yaml::Document::Value::value <short, void> (short &) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::yaml::Document::Value::value <unsigned short, void> (unsigned short &) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::yaml::Document::Value::value <int, void> (int &) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::yaml::Document::Value::value <unsigned int, void> (unsigned int &) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::yaml::Document::Value::value <long, void> (long &) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::yaml::Document::Value::value <unsigned long, void> (unsigned long &) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::yaml::Document::Value::value <long long, void> (long long &) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::yaml::Document::Value::value <unsigned long long, void> (unsigned long long &) const noexcept;
 /**
  * @brief Метод извлечения строкового значения
  *

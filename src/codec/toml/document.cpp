@@ -5432,7 +5432,7 @@ bool awh::codec::toml::Document::value(T & result, const vector <string_view> & 
 	}
 }
 /**
- * Выполняем порождение метода получения значения пары числом для всех поддерживаемых типов
+ * @brief Выполняем порождение метода получения значения пары числом для всех поддерживаемых типов
  *
  * @warning Порождаются виды ЯЗЫКА, а не разрядные. У macOS int64_t есть long long, а
  *          size_t - unsigned long; у Linux int64_t есть long, а size_t - тоже unsigned
@@ -5445,7 +5445,7 @@ bool awh::codec::toml::Document::value(T & result, const vector <string_view> & 
  *       извлечение строковое
  *
  */
-template bool awh::codec::toml::Document::value <bool> (bool &, const vector <string_view> &) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::toml::Document::value <bool> (bool &, const vector <string_view> &) const noexcept;
 /**
  * @note Вид `char` порождается наравне с `signed char` и `unsigned char`, и лишним он НЕ
  *       является: у систем Sun вид `int8_t` объявлен КАК `char`, а не как `signed char`
@@ -5465,19 +5465,19 @@ template bool awh::codec::toml::Document::value <bool> (bool &, const vector <st
  *          починка, приложенная к одному списку из нескольких
  *
  */
-template bool awh::codec::toml::Document::value <char> (char &, const vector <string_view> &) const noexcept;
-template bool awh::codec::toml::Document::value <signed char> (signed char &, const vector <string_view> &) const noexcept;
-template bool awh::codec::toml::Document::value <unsigned char> (unsigned char &, const vector <string_view> &) const noexcept;
-template bool awh::codec::toml::Document::value <short> (short &, const vector <string_view> &) const noexcept;
-template bool awh::codec::toml::Document::value <unsigned short> (unsigned short &, const vector <string_view> &) const noexcept;
-template bool awh::codec::toml::Document::value <int> (int &, const vector <string_view> &) const noexcept;
-template bool awh::codec::toml::Document::value <unsigned int> (unsigned int &, const vector <string_view> &) const noexcept;
-template bool awh::codec::toml::Document::value <long> (long &, const vector <string_view> &) const noexcept;
-template bool awh::codec::toml::Document::value <unsigned long> (unsigned long &, const vector <string_view> &) const noexcept;
-template bool awh::codec::toml::Document::value <long long> (long long &, const vector <string_view> &) const noexcept;
-template bool awh::codec::toml::Document::value <unsigned long long> (unsigned long long &, const vector <string_view> &) const noexcept;
-template bool awh::codec::toml::Document::value <float> (float &, const vector <string_view> &) const noexcept;
-template bool awh::codec::toml::Document::value <double> (double &, const vector <string_view> &) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::toml::Document::value <char> (char &, const vector <string_view> &) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::toml::Document::value <signed char> (signed char &, const vector <string_view> &) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::toml::Document::value <unsigned char> (unsigned char &, const vector <string_view> &) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::toml::Document::value <short> (short &, const vector <string_view> &) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::toml::Document::value <unsigned short> (unsigned short &, const vector <string_view> &) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::toml::Document::value <int> (int &, const vector <string_view> &) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::toml::Document::value <unsigned int> (unsigned int &, const vector <string_view> &) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::toml::Document::value <long> (long &, const vector <string_view> &) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::toml::Document::value <unsigned long> (unsigned long &, const vector <string_view> &) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::toml::Document::value <long long> (long long &, const vector <string_view> &) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::toml::Document::value <unsigned long long> (unsigned long long &, const vector <string_view> &) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::toml::Document::value <float> (float &, const vector <string_view> &) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::toml::Document::value <double> (double &, const vector <string_view> &) const noexcept;
 /**
  * @brief Метод извлечения вида узла значения
  *

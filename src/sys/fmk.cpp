@@ -3546,24 +3546,24 @@ T awh::fmk::timestamp(const chrono_t type) noexcept {
 /**
  * Объявляем прототипы для извлечения значений времени
  */
-template int8_t awh::fmk::timestamp <int8_t> (const chrono_t) noexcept;
-template uint8_t awh::fmk::timestamp <uint8_t> (const chrono_t) noexcept;
-template int16_t awh::fmk::timestamp <int16_t> (const chrono_t) noexcept;
-template uint16_t awh::fmk::timestamp <uint16_t> (const chrono_t) noexcept;
-template int32_t awh::fmk::timestamp <int32_t> (const chrono_t) noexcept;
-template uint32_t awh::fmk::timestamp <uint32_t> (const chrono_t) noexcept;
-template int64_t awh::fmk::timestamp <int64_t> (const chrono_t) noexcept;
-template uint64_t awh::fmk::timestamp <uint64_t> (const chrono_t) noexcept;
-template float awh::fmk::timestamp <float> (const chrono_t) noexcept;
-template double awh::fmk::timestamp <double> (const chrono_t) noexcept;
-template string awh::fmk::timestamp <string> (const chrono_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int8_t awh::fmk::timestamp <int8_t> (const chrono_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint8_t awh::fmk::timestamp <uint8_t> (const chrono_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int16_t awh::fmk::timestamp <int16_t> (const chrono_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint16_t awh::fmk::timestamp <uint16_t> (const chrono_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int32_t awh::fmk::timestamp <int32_t> (const chrono_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint32_t awh::fmk::timestamp <uint32_t> (const chrono_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int64_t awh::fmk::timestamp <int64_t> (const chrono_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint64_t awh::fmk::timestamp <uint64_t> (const chrono_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ float awh::fmk::timestamp <float> (const chrono_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ double awh::fmk::timestamp <double> (const chrono_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::fmk::timestamp <string> (const chrono_t) noexcept;
 /**
  * Если size_t и ssize_t являются самостоятельными типами
  */
 #if defined(__AWH_DISTINCT_SIZE_TYPES__)
 	// Явная инстанциация шаблона для size_t
-	template size_t awh::fmk::timestamp <size_t> (const chrono_t) noexcept;
-	template ssize_t awh::fmk::timestamp <ssize_t> (const chrono_t) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::fmk::timestamp <size_t> (const chrono_t) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ ssize_t awh::fmk::timestamp <ssize_t> (const chrono_t) noexcept;
 #endif
 /**
  * @brief Функция конвертирования строки из одной кодировки в другую
@@ -4466,23 +4466,23 @@ size_t awh::fmk::size(const T num) noexcept {
 /**
  * Объявляем прототипы для извлечения точного размера числа байт
  */
-template size_t awh::fmk::size <int8_t> (const int8_t) noexcept;
-template size_t awh::fmk::size <uint8_t> (const uint8_t) noexcept;
-template size_t awh::fmk::size <int16_t> (const int16_t) noexcept;
-template size_t awh::fmk::size <uint16_t> (const uint16_t) noexcept;
-template size_t awh::fmk::size <int32_t> (const int32_t) noexcept;
-template size_t awh::fmk::size <uint32_t> (const uint32_t) noexcept;
-template size_t awh::fmk::size <int64_t> (const int64_t) noexcept;
-template size_t awh::fmk::size <uint64_t> (const uint64_t) noexcept;
-template size_t awh::fmk::size <float> (const float) noexcept;
-template size_t awh::fmk::size <double> (const double) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::fmk::size <int8_t> (const int8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::fmk::size <uint8_t> (const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::fmk::size <int16_t> (const int16_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::fmk::size <uint16_t> (const uint16_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::fmk::size <int32_t> (const int32_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::fmk::size <uint32_t> (const uint32_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::fmk::size <int64_t> (const int64_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::fmk::size <uint64_t> (const uint64_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::fmk::size <float> (const float) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::fmk::size <double> (const double) noexcept;
 /**
  * Если size_t и ssize_t являются самостоятельными типами
  */
 #if defined(__AWH_DISTINCT_SIZE_TYPES__)
 	// Явная инстанциация шаблона для size_t
-	template size_t awh::fmk::size <size_t> (const size_t) noexcept;
-	template size_t awh::fmk::size <ssize_t> (const ssize_t) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::fmk::size <size_t> (const size_t) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::fmk::size <ssize_t> (const ssize_t) noexcept;
 #endif
 /**
  * @brief Функция определения точного размера, сколько занимают данные (в байтах) в буфере
@@ -4568,23 +4568,23 @@ bool awh::fmk::isGreater(const T num1, const T num2) noexcept {
 /**
  * Объявляем прототипы для сравнения больших чисел без ограничения
  */
-template bool awh::fmk::isGreater <int8_t> (const int8_t, const int8_t) noexcept;
-template bool awh::fmk::isGreater <uint8_t> (const uint8_t, const uint8_t) noexcept;
-template bool awh::fmk::isGreater <int16_t> (const int16_t, const int16_t) noexcept;
-template bool awh::fmk::isGreater <uint16_t> (const uint16_t, const uint16_t) noexcept;
-template bool awh::fmk::isGreater <int32_t> (const int32_t, const int32_t) noexcept;
-template bool awh::fmk::isGreater <uint32_t> (const uint32_t, const uint32_t) noexcept;
-template bool awh::fmk::isGreater <int64_t> (const int64_t, const int64_t) noexcept;
-template bool awh::fmk::isGreater <uint64_t> (const uint64_t, const uint64_t) noexcept;
-template bool awh::fmk::isGreater <float> (const float, const float) noexcept;
-template bool awh::fmk::isGreater <double> (const double, const double) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::fmk::isGreater <int8_t> (const int8_t, const int8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::fmk::isGreater <uint8_t> (const uint8_t, const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::fmk::isGreater <int16_t> (const int16_t, const int16_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::fmk::isGreater <uint16_t> (const uint16_t, const uint16_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::fmk::isGreater <int32_t> (const int32_t, const int32_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::fmk::isGreater <uint32_t> (const uint32_t, const uint32_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::fmk::isGreater <int64_t> (const int64_t, const int64_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::fmk::isGreater <uint64_t> (const uint64_t, const uint64_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::fmk::isGreater <float> (const float, const float) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::fmk::isGreater <double> (const double, const double) noexcept;
 /**
  * Если size_t и ssize_t являются самостоятельными типами
  */
 #if defined(__AWH_DISTINCT_SIZE_TYPES__)
 	// Явная инстанциация шаблона для size_t
-	template bool awh::fmk::isGreater <size_t> (const size_t, const size_t) noexcept;
-	template bool awh::fmk::isGreater <ssize_t> (const ssize_t, const ssize_t) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::fmk::isGreater <size_t> (const size_t, const size_t) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::fmk::isGreater <ssize_t> (const ssize_t, const ssize_t) noexcept;
 #endif
 /**
  * @brief Функция проверки больше первое число второго или нет (бинарным методом)
@@ -4676,23 +4676,23 @@ string awh::fmk::itoa(const T value, const uint8_t radix) noexcept {
 /**
  * Объявляем прототипы для метода конвертации чисел в указанную систему счисления
  */
-template string awh::fmk::itoa <int8_t> (const int8_t, const uint8_t) noexcept;
-template string awh::fmk::itoa <uint8_t> (const uint8_t, const uint8_t) noexcept;
-template string awh::fmk::itoa <int16_t> (const int16_t, const uint8_t) noexcept;
-template string awh::fmk::itoa <uint16_t> (const uint16_t, const uint8_t) noexcept;
-template string awh::fmk::itoa <int32_t> (const int32_t, const uint8_t) noexcept;
-template string awh::fmk::itoa <uint32_t> (const uint32_t, const uint8_t) noexcept;
-template string awh::fmk::itoa <int64_t> (const int64_t, const uint8_t) noexcept;
-template string awh::fmk::itoa <uint64_t> (const uint64_t, const uint8_t) noexcept;
-template string awh::fmk::itoa <float> (const float, const uint8_t) noexcept;
-template string awh::fmk::itoa <double> (const double, const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::fmk::itoa <int8_t> (const int8_t, const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::fmk::itoa <uint8_t> (const uint8_t, const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::fmk::itoa <int16_t> (const int16_t, const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::fmk::itoa <uint16_t> (const uint16_t, const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::fmk::itoa <int32_t> (const int32_t, const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::fmk::itoa <uint32_t> (const uint32_t, const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::fmk::itoa <int64_t> (const int64_t, const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::fmk::itoa <uint64_t> (const uint64_t, const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::fmk::itoa <float> (const float, const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::fmk::itoa <double> (const double, const uint8_t) noexcept;
 /**
  * Если size_t и ssize_t являются самостоятельными типами
  */
 #if defined(__AWH_DISTINCT_SIZE_TYPES__)
 	// Явная инстанциация шаблона для size_t
-	template string awh::fmk::itoa <size_t> (const size_t, const uint8_t) noexcept;
-	template string awh::fmk::itoa <ssize_t> (const ssize_t, const uint8_t) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::fmk::itoa <size_t> (const size_t, const uint8_t) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::fmk::itoa <ssize_t> (const ssize_t, const uint8_t) noexcept;
 #endif
 /**
  * @brief Функция конвертации чисел в указанную систему счисления
@@ -4918,23 +4918,23 @@ T awh::fmk::atoi(string_view value) noexcept {
 /**
  * Объявляем прототипы для метода конвертации строковых чисел в десятичную систему счисления
  */
-template int8_t awh::fmk::atoi <int8_t> (string_view) noexcept;
-template uint8_t awh::fmk::atoi <uint8_t> (string_view) noexcept;
-template int16_t awh::fmk::atoi <int16_t> (string_view) noexcept;
-template uint16_t awh::fmk::atoi <uint16_t> (string_view) noexcept;
-template int32_t awh::fmk::atoi <int32_t> (string_view) noexcept;
-template uint32_t awh::fmk::atoi <uint32_t> (string_view) noexcept;
-template int64_t awh::fmk::atoi <int64_t> (string_view) noexcept;
-template uint64_t awh::fmk::atoi <uint64_t> (string_view) noexcept;
-template float awh::fmk::atoi <float> (string_view) noexcept;
-template double awh::fmk::atoi <double> (string_view) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int8_t awh::fmk::atoi <int8_t> (string_view) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint8_t awh::fmk::atoi <uint8_t> (string_view) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int16_t awh::fmk::atoi <int16_t> (string_view) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint16_t awh::fmk::atoi <uint16_t> (string_view) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int32_t awh::fmk::atoi <int32_t> (string_view) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint32_t awh::fmk::atoi <uint32_t> (string_view) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int64_t awh::fmk::atoi <int64_t> (string_view) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint64_t awh::fmk::atoi <uint64_t> (string_view) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ float awh::fmk::atoi <float> (string_view) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ double awh::fmk::atoi <double> (string_view) noexcept;
 /**
  * Если size_t и ssize_t являются самостоятельными типами
  */
 #if defined(__AWH_DISTINCT_SIZE_TYPES__)
 	// Явная инстанциация шаблона для size_t
-	template size_t awh::fmk::atoi <size_t> (string_view) noexcept;
-	template ssize_t awh::fmk::atoi <ssize_t> (string_view) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::fmk::atoi <size_t> (string_view) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ ssize_t awh::fmk::atoi <ssize_t> (string_view) noexcept;
 #endif
 /**
  * @brief Шаблон функции конвертации строковых чисел в десятичную систему счисления
@@ -4971,23 +4971,23 @@ T awh::fmk::atoi(string_view value, const uint8_t radix) noexcept {
 /**
  * Объявляем прототипы для метода конвертации строковых чисел в десятичную систему счисления
  */
-template int8_t awh::fmk::atoi <int8_t> (string_view, const uint8_t) noexcept;
-template uint8_t awh::fmk::atoi <uint8_t> (string_view, const uint8_t) noexcept;
-template int16_t awh::fmk::atoi <int16_t> (string_view, const uint8_t) noexcept;
-template uint16_t awh::fmk::atoi <uint16_t> (string_view, const uint8_t) noexcept;
-template int32_t awh::fmk::atoi <int32_t> (string_view, const uint8_t) noexcept;
-template uint32_t awh::fmk::atoi <uint32_t> (string_view, const uint8_t) noexcept;
-template int64_t awh::fmk::atoi <int64_t> (string_view, const uint8_t) noexcept;
-template uint64_t awh::fmk::atoi <uint64_t> (string_view, const uint8_t) noexcept;
-template float awh::fmk::atoi <float> (string_view, const uint8_t) noexcept;
-template double awh::fmk::atoi <double> (string_view, const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int8_t awh::fmk::atoi <int8_t> (string_view, const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint8_t awh::fmk::atoi <uint8_t> (string_view, const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int16_t awh::fmk::atoi <int16_t> (string_view, const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint16_t awh::fmk::atoi <uint16_t> (string_view, const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int32_t awh::fmk::atoi <int32_t> (string_view, const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint32_t awh::fmk::atoi <uint32_t> (string_view, const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int64_t awh::fmk::atoi <int64_t> (string_view, const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint64_t awh::fmk::atoi <uint64_t> (string_view, const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ float awh::fmk::atoi <float> (string_view, const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ double awh::fmk::atoi <double> (string_view, const uint8_t) noexcept;
 /**
  * Если size_t и ssize_t являются самостоятельными типами
  */
 #if defined(__AWH_DISTINCT_SIZE_TYPES__)
 	// Явная инстанциация шаблона для size_t
-	template size_t awh::fmk::atoi <size_t> (string_view, const uint8_t) noexcept;
-	template ssize_t awh::fmk::atoi <ssize_t> (string_view, const uint8_t) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::fmk::atoi <size_t> (string_view, const uint8_t) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ ssize_t awh::fmk::atoi <ssize_t> (string_view, const uint8_t) noexcept;
 #endif
 /**
  * @brief Функция конвертации строковых чисел в десятичную систему счисления
@@ -5226,23 +5226,23 @@ T awh::fmk::atoi(wstring_view value) noexcept {
 /**
  * Объявляем прототипы для метода конвертации строковых чисел в десятичную систему счисления
  */
-template int8_t awh::fmk::atoi <int8_t> (wstring_view) noexcept;
-template uint8_t awh::fmk::atoi <uint8_t> (wstring_view) noexcept;
-template int16_t awh::fmk::atoi <int16_t> (wstring_view) noexcept;
-template uint16_t awh::fmk::atoi <uint16_t> (wstring_view) noexcept;
-template int32_t awh::fmk::atoi <int32_t> (wstring_view) noexcept;
-template uint32_t awh::fmk::atoi <uint32_t> (wstring_view) noexcept;
-template int64_t awh::fmk::atoi <int64_t> (wstring_view) noexcept;
-template uint64_t awh::fmk::atoi <uint64_t> (wstring_view) noexcept;
-template float awh::fmk::atoi <float> (wstring_view) noexcept;
-template double awh::fmk::atoi <double> (wstring_view) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int8_t awh::fmk::atoi <int8_t> (wstring_view) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint8_t awh::fmk::atoi <uint8_t> (wstring_view) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int16_t awh::fmk::atoi <int16_t> (wstring_view) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint16_t awh::fmk::atoi <uint16_t> (wstring_view) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int32_t awh::fmk::atoi <int32_t> (wstring_view) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint32_t awh::fmk::atoi <uint32_t> (wstring_view) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int64_t awh::fmk::atoi <int64_t> (wstring_view) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint64_t awh::fmk::atoi <uint64_t> (wstring_view) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ float awh::fmk::atoi <float> (wstring_view) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ double awh::fmk::atoi <double> (wstring_view) noexcept;
 /**
  * Если size_t и ssize_t являются самостоятельными типами
  */
 #if defined(__AWH_DISTINCT_SIZE_TYPES__)
 	// Явная инстанциация шаблона для size_t
-	template size_t awh::fmk::atoi <size_t> (wstring_view) noexcept;
-	template ssize_t awh::fmk::atoi <ssize_t> (wstring_view) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::fmk::atoi <size_t> (wstring_view) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ ssize_t awh::fmk::atoi <ssize_t> (wstring_view) noexcept;
 #endif
 /**
  * @brief Шаблон функции конвертации строковых чисел в десятичную систему счисления
@@ -5279,23 +5279,23 @@ T awh::fmk::atoi(wstring_view value, const uint8_t radix) noexcept {
 /**
  * Объявляем прототипы для метода конвертации строковых чисел в десятичную систему счисления
  */
-template int8_t awh::fmk::atoi <int8_t> (wstring_view, const uint8_t) noexcept;
-template uint8_t awh::fmk::atoi <uint8_t> (wstring_view, const uint8_t) noexcept;
-template int16_t awh::fmk::atoi <int16_t> (wstring_view, const uint8_t) noexcept;
-template uint16_t awh::fmk::atoi <uint16_t> (wstring_view, const uint8_t) noexcept;
-template int32_t awh::fmk::atoi <int32_t> (wstring_view, const uint8_t) noexcept;
-template uint32_t awh::fmk::atoi <uint32_t> (wstring_view, const uint8_t) noexcept;
-template int64_t awh::fmk::atoi <int64_t> (wstring_view, const uint8_t) noexcept;
-template uint64_t awh::fmk::atoi <uint64_t> (wstring_view, const uint8_t) noexcept;
-template float awh::fmk::atoi <float> (wstring_view, const uint8_t) noexcept;
-template double awh::fmk::atoi <double> (wstring_view, const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int8_t awh::fmk::atoi <int8_t> (wstring_view, const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint8_t awh::fmk::atoi <uint8_t> (wstring_view, const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int16_t awh::fmk::atoi <int16_t> (wstring_view, const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint16_t awh::fmk::atoi <uint16_t> (wstring_view, const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int32_t awh::fmk::atoi <int32_t> (wstring_view, const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint32_t awh::fmk::atoi <uint32_t> (wstring_view, const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int64_t awh::fmk::atoi <int64_t> (wstring_view, const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint64_t awh::fmk::atoi <uint64_t> (wstring_view, const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ float awh::fmk::atoi <float> (wstring_view, const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ double awh::fmk::atoi <double> (wstring_view, const uint8_t) noexcept;
 /**
  * Если size_t и ssize_t являются самостоятельными типами
  */
 #if defined(__AWH_DISTINCT_SIZE_TYPES__)
 	// Явная инстанциация шаблона для size_t
-	template size_t awh::fmk::atoi <size_t> (wstring_view, const uint8_t) noexcept;
-	template ssize_t awh::fmk::atoi <ssize_t> (wstring_view, const uint8_t) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::fmk::atoi <size_t> (wstring_view, const uint8_t) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ ssize_t awh::fmk::atoi <ssize_t> (wstring_view, const uint8_t) noexcept;
 #endif
 /**
  * @brief Функция конвертации строковых чисел в десятичную систему счисления
@@ -5699,21 +5699,21 @@ string awh::fmk::grouped(const T number, const char separator, const uint8_t siz
 /**
  * Объявляем прототипы записи целых чисел с разделением разрядов
  */
-template string awh::fmk::grouped <int8_t> (const int8_t, const char, const uint8_t) noexcept;
-template string awh::fmk::grouped <uint8_t> (const uint8_t, const char, const uint8_t) noexcept;
-template string awh::fmk::grouped <int16_t> (const int16_t, const char, const uint8_t) noexcept;
-template string awh::fmk::grouped <uint16_t> (const uint16_t, const char, const uint8_t) noexcept;
-template string awh::fmk::grouped <int32_t> (const int32_t, const char, const uint8_t) noexcept;
-template string awh::fmk::grouped <uint32_t> (const uint32_t, const char, const uint8_t) noexcept;
-template string awh::fmk::grouped <int64_t> (const int64_t, const char, const uint8_t) noexcept;
-template string awh::fmk::grouped <uint64_t> (const uint64_t, const char, const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::fmk::grouped <int8_t> (const int8_t, const char, const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::fmk::grouped <uint8_t> (const uint8_t, const char, const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::fmk::grouped <int16_t> (const int16_t, const char, const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::fmk::grouped <uint16_t> (const uint16_t, const char, const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::fmk::grouped <int32_t> (const int32_t, const char, const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::fmk::grouped <uint32_t> (const uint32_t, const char, const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::fmk::grouped <int64_t> (const int64_t, const char, const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::fmk::grouped <uint64_t> (const uint64_t, const char, const uint8_t) noexcept;
 /**
  * Если size_t и ssize_t являются самостоятельными типами
  */
 #if defined(__AWH_DISTINCT_SIZE_TYPES__)
 	// Явная инстанциация шаблона для size_t
-	template string awh::fmk::grouped <size_t> (const size_t, const char, const uint8_t) noexcept;
-	template string awh::fmk::grouped <ssize_t> (const ssize_t, const char, const uint8_t) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::fmk::grouped <size_t> (const size_t, const char, const uint8_t) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::fmk::grouped <ssize_t> (const ssize_t, const char, const uint8_t) noexcept;
 #endif
 /**
  * @brief Функция порверки на сколько процентов (A > B) или (A < B)
@@ -6625,10 +6625,10 @@ bool awh::fmk::isBit(const T pos, const T num) noexcept {
 /**
  * Объявляем прототипы для метода проверки установлен ли бит в указанной позиции
  */
-template bool awh::fmk::isBit <uint8_t> (const uint8_t, const uint8_t) noexcept;
-template bool awh::fmk::isBit <uint16_t> (const uint16_t, const uint16_t) noexcept;
-template bool awh::fmk::isBit <uint32_t> (const uint32_t, const uint32_t) noexcept;
-template bool awh::fmk::isBit <uint64_t> (const uint64_t, const uint64_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::fmk::isBit <uint8_t> (const uint8_t, const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::fmk::isBit <uint16_t> (const uint16_t, const uint16_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::fmk::isBit <uint32_t> (const uint32_t, const uint32_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::fmk::isBit <uint64_t> (const uint64_t, const uint64_t) noexcept;
 /**
  * @brief Шаблон функции инверсии бита в указанной позиции
  *
@@ -6708,10 +6708,10 @@ T awh::fmk::flipBit(const T pos, const T num) noexcept {
 /**
  * Объявляем прототипы для метода инверсии бита в указанной позиции
  */
-template uint8_t awh::fmk::flipBit <uint8_t> (const uint8_t, const uint8_t) noexcept;
-template uint16_t awh::fmk::flipBit <uint16_t> (const uint16_t, const uint16_t) noexcept;
-template uint32_t awh::fmk::flipBit <uint32_t> (const uint32_t, const uint32_t) noexcept;
-template uint64_t awh::fmk::flipBit <uint64_t> (const uint64_t, const uint64_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint8_t awh::fmk::flipBit <uint8_t> (const uint8_t, const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint16_t awh::fmk::flipBit <uint16_t> (const uint16_t, const uint16_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint32_t awh::fmk::flipBit <uint32_t> (const uint32_t, const uint32_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint64_t awh::fmk::flipBit <uint64_t> (const uint64_t, const uint64_t) noexcept;
 /**
  * @brief Шаблон функции сброса бита в указанной позиции
  *
@@ -6791,10 +6791,10 @@ T awh::fmk::resetBit(const T pos, const T num) noexcept {
 /**
  * Объявляем прототипы для метода сброса бита в указанной позиции
  */
-template uint8_t awh::fmk::resetBit <uint8_t> (const uint8_t, const uint8_t) noexcept;
-template uint16_t awh::fmk::resetBit <uint16_t> (const uint16_t, const uint16_t) noexcept;
-template uint32_t awh::fmk::resetBit <uint32_t> (const uint32_t, const uint32_t) noexcept;
-template uint64_t awh::fmk::resetBit <uint64_t> (const uint64_t, const uint64_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint8_t awh::fmk::resetBit <uint8_t> (const uint8_t, const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint16_t awh::fmk::resetBit <uint16_t> (const uint16_t, const uint16_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint32_t awh::fmk::resetBit <uint32_t> (const uint32_t, const uint32_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint64_t awh::fmk::resetBit <uint64_t> (const uint64_t, const uint64_t) noexcept;
 /**
  * @brief Шаблон функции устанвки бита в указанную позицию
  *
@@ -6874,10 +6874,10 @@ T awh::fmk::setBit(const T pos, const T num) noexcept {
 /**
  * Объявляем прототипы для метода установки бита в указанную позицию
  */
-template uint8_t awh::fmk::setBit <uint8_t> (const uint8_t, const uint8_t) noexcept;
-template uint16_t awh::fmk::setBit <uint16_t> (const uint16_t, const uint16_t) noexcept;
-template uint32_t awh::fmk::setBit <uint32_t> (const uint32_t, const uint32_t) noexcept;
-template uint64_t awh::fmk::setBit <uint64_t> (const uint64_t, const uint64_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint8_t awh::fmk::setBit <uint8_t> (const uint8_t, const uint8_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint16_t awh::fmk::setBit <uint16_t> (const uint16_t, const uint16_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint32_t awh::fmk::setBit <uint32_t> (const uint32_t, const uint32_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint64_t awh::fmk::setBit <uint64_t> (const uint64_t, const uint64_t) noexcept;
 /**
  * @brief Функция реализации функции формирования форматированной строки
  *

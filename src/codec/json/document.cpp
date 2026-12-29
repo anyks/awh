@@ -2971,12 +2971,12 @@ typename std::enable_if <std::is_same <T, char>::value, awh::codec::json::Docume
 /**
  * Выполняем создание шаблона обращения значения по написанию знака
  */
-template typename std::enable_if <std::is_same <char, char>::value, awh::codec::json::Document::Value>::type
+template __AWH_SHARED_TEMPLATE_EXPORT__ typename std::enable_if <std::is_same <char, char>::value, awh::codec::json::Document::Value>::type
 awh::codec::json::Document::Value::operator [] <char> (const char) const noexcept;
 /**
  * Выполняем создание шаблона обращения документа по написанию знака
  */
-template typename std::enable_if <std::is_same <char, char>::value, awh::codec::json::Document::value_t>::type
+template __AWH_SHARED_TEMPLATE_EXPORT__ typename std::enable_if <std::is_same <char, char>::value, awh::codec::json::Document::value_t>::type
 awh::codec::json::Document::operator [] <char> (const char) const noexcept;
 /**
  * @brief Конструктор класса "Document"
@@ -2989,7 +2989,7 @@ awh::codec::json::Document::Document() noexcept :
  _duplicates(duplicate_t::ERROR), _error(error_t::NONE),
  _storage{""}, _callback(nullptr) {
 	/**
-	 * Выполняем заведение запаса памяти под сборку дерева документа
+	 * @brief Выполняем заведение запаса памяти под сборку дерева документа
 	 *
 	 * @details Запас берётся единожды на объект, а не по мере надобности: без него всякое
 	 *          вместилище растёт с нуля, а рост этот на малом документе стоит нескольких обращений
@@ -3021,7 +3021,7 @@ awh::codec::json::Document::Document(const settings_t & settings) noexcept :
  _duplicates(duplicate_t::ERROR), _error(error_t::NONE),
  _storage{""}, _callback(nullptr) {
 	/**
-	 * Выполняем заведение запаса памяти под сборку дерева документа
+	 * @brief Выполняем заведение запаса памяти под сборку дерева документа
 	 *
 	 * @details Запас берётся единожды на объект, а не по мере надобности: без него всякое
 	 *          вместилище растёт с нуля, а рост этот на малом документе стоит нескольких обращений

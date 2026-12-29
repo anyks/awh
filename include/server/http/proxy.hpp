@@ -570,7 +570,7 @@ namespace awh {
 						 *
 						 * \~
 						 */
-						Peer & operator = (Peer && other) noexcept = default;
+						Peer & operator = (Peer && other) noexcept;
 					public:
 						/**
 						 * \~russian
@@ -585,7 +585,7 @@ namespace awh {
 						 *
 						 * \~
 						 */
-						explicit Peer(Peer && other) noexcept = default;
+						explicit Peer(Peer && other) noexcept;
 					public:
 						/**
 						 * \~russian
@@ -597,6 +597,16 @@ namespace awh {
 						 * \~
 						 */
 						explicit Peer() noexcept;
+						/**
+						 * \~russian
+						 * @brief Деструктор класса "Peer"
+						 *
+						 * \~english
+						 * @brief Destructor of the class "Peer"
+						 *
+						 * \~
+						 */
+						~Peer() noexcept;
 				} peer_t;
 			private:
 				// Порт вышестоящего прокси

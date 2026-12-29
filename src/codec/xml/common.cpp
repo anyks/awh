@@ -928,7 +928,7 @@ bool awh::codec::xml::numeric(const string_view text, T & result) noexcept {
 	}
 }
 /**
- * Выполняем явное создание тел разбора числа по всем поддерживаемым видам ЯЗЫКА
+ * @brief Выполняем явное создание тел разбора числа по всем поддерживаемым видам ЯЗЫКА
  *
  * @warning Перечень ведётся видами языка, а не разрядными обозначениями: последние суть
  *          псевдонимы, и на разных системах ложатся на разные виды - подробности при
@@ -939,9 +939,9 @@ bool awh::codec::xml::numeric(const string_view text, T & result) noexcept {
  *       `signed char` и `unsigned char` порождаются - они берутся числами осознанно
  *
  */
-template bool awh::codec::xml::numeric <bool> (const string_view, bool &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::xml::numeric <bool> (const string_view, bool &) noexcept;
 /**
- * Порождение видом `char` заведено 08.09.2026 по находке на стендах Sun
+ * @brief Порождение видом `char` заведено 08.09.2026 по находке на стендах Sun
  *
  * @warning Вид `char` НЕ СОВПАДАЕТ ни с `signed char`, ни с `unsigned char` - это третий,
  *          самостоятельный вид языка. Обыкновенно `int8_t` есть псевдоним `signed char`, и
@@ -956,19 +956,19 @@ template bool awh::codec::xml::numeric <bool> (const string_view, bool &) noexce
  *       система, и решает по-разному
  *
  */
-template bool awh::codec::xml::numeric <char> (const string_view, char &) noexcept;
-template bool awh::codec::xml::numeric <signed char> (const string_view, signed char &) noexcept;
-template bool awh::codec::xml::numeric <unsigned char> (const string_view, unsigned char &) noexcept;
-template bool awh::codec::xml::numeric <short> (const string_view, short &) noexcept;
-template bool awh::codec::xml::numeric <unsigned short> (const string_view, unsigned short &) noexcept;
-template bool awh::codec::xml::numeric <int> (const string_view, int &) noexcept;
-template bool awh::codec::xml::numeric <unsigned int> (const string_view, unsigned int &) noexcept;
-template bool awh::codec::xml::numeric <long> (const string_view, long &) noexcept;
-template bool awh::codec::xml::numeric <unsigned long> (const string_view, unsigned long &) noexcept;
-template bool awh::codec::xml::numeric <long long> (const string_view, long long &) noexcept;
-template bool awh::codec::xml::numeric <unsigned long long> (const string_view, unsigned long long &) noexcept;
-template bool awh::codec::xml::numeric <float> (const string_view, float &) noexcept;
-template bool awh::codec::xml::numeric <double> (const string_view, double &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::xml::numeric <char> (const string_view, char &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::xml::numeric <signed char> (const string_view, signed char &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::xml::numeric <unsigned char> (const string_view, unsigned char &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::xml::numeric <short> (const string_view, short &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::xml::numeric <unsigned short> (const string_view, unsigned short &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::xml::numeric <int> (const string_view, int &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::xml::numeric <unsigned int> (const string_view, unsigned int &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::xml::numeric <long> (const string_view, long &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::xml::numeric <unsigned long> (const string_view, unsigned long &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::xml::numeric <long long> (const string_view, long long &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::xml::numeric <unsigned long long> (const string_view, unsigned long long &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::xml::numeric <float> (const string_view, float &) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::xml::numeric <double> (const string_view, double &) noexcept;
 
 /**
  * @brief Конструктор структуры "Attribute"

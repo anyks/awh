@@ -596,6 +596,46 @@ namespace awh {
 						vector <std::pair <frame_t, uint64_t>> control;
 						/**
 						 * \~russian
+						 * @brief Удалённое присваивание записи отправленного пакета
+						 *
+						 * \~english
+						 * @brief Deleted assignment of the sent packet record
+						 *
+						 * \~
+						 */
+						Sent & operator = (const Sent &) noexcept = delete;
+						/**
+						 * \~russian
+						 * @brief Перемещающее присваивание записи отправленного пакета
+						 *
+						 * \~english
+						 * @brief Move assignment of the sent packet record
+						 *
+						 * \~
+						 */
+						Sent & operator = (Sent && other) noexcept = default;
+						/**
+						 * \~russian
+						 * @brief Удалённое копирование записи отправленного пакета
+						 *
+						 * \~english
+						 * @brief Deleted copying of the sent packet record
+						 *
+						 * \~
+						 */
+						Sent(const Sent &) noexcept = delete;
+						/**
+						 * \~russian
+						 * @brief Перемещение записи отправленного пакета
+						 *
+						 * \~english
+						 * @brief Moving of the sent packet record
+						 *
+						 * \~
+						 */
+						Sent(Sent && other) noexcept = default;
+						/**
+						 * \~russian
 						 * @brief Конструктор структуры "Sent"
 						 *
 						 * \~english
@@ -912,6 +952,46 @@ namespace awh {
 						bool hasElicited;
 						// Флаг необходимости отправки зондирующего фрейма PING (RFC 9002 §6.2.4)
 						bool pingQueued;
+						/**
+						 * \~russian
+						 * @brief Удалённое присваивание состояния пространства пакетов
+						 *
+						 * \~english
+						 * @brief Deleted assignment of the packet space state
+						 *
+						 * \~
+						 */
+						Space & operator = (const Space &) noexcept = delete;
+						/**
+						 * \~russian
+						 * @brief Перемещающее присваивание состояния пространства пакетов
+						 *
+						 * \~english
+						 * @brief Move assignment of the packet space state
+						 *
+						 * \~
+						 */
+						Space & operator = (Space && other) noexcept = default;
+						/**
+						 * \~russian
+						 * @brief Удалённое копирование состояния пространства пакетов
+						 *
+						 * \~english
+						 * @brief Deleted copying of the packet space state
+						 *
+						 * \~
+						 */
+						Space(const Space &) noexcept = delete;
+						/**
+						 * \~russian
+						 * @brief Перемещение состояния пространства пакетов
+						 *
+						 * \~english
+						 * @brief Moving of the packet space state
+						 *
+						 * \~
+						 */
+						Space(Space && other) noexcept = default;
 						/**
 						 * \~russian
 						 * @brief Конструктор структуры "Space"

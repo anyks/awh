@@ -1251,6 +1251,48 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
+							 * @brief Удалённое присваивание потока HTTP/2
+							 *
+							 * \~english
+							 * @brief Deleted assignment of the HTTP/2 stream
+							 *
+							 * \~
+							 */
+							Stream & operator = (const Stream &) noexcept = delete;
+							/**
+							 * \~russian
+							 * @brief Перемещающее присваивание потока HTTP/2
+							 *
+							 * \~english
+							 * @brief Move assignment of the HTTP/2 stream
+							 *
+							 * \~
+							 */
+							Stream & operator = (Stream && other) noexcept = default;
+						public:
+							/**
+							 * \~russian
+							 * @brief Удалённое копирование потока HTTP/2
+							 *
+							 * \~english
+							 * @brief Deleted copying of the HTTP/2 stream
+							 *
+							 * \~
+							 */
+							Stream(const Stream &) noexcept = delete;
+							/**
+							 * \~russian
+							 * @brief Перемещение потока HTTP/2
+							 *
+							 * \~english
+							 * @brief Moving of the HTTP/2 stream
+							 *
+							 * \~
+							 */
+							Stream(Stream && other) noexcept = default;
+						public:
+							/**
+							 * \~russian
 							 * @brief Конструктор класса "Stream"
 							 *
 							 * \~english
@@ -1703,6 +1745,46 @@ namespace awh {
 						vector <uint32_t> closeIds;
 						// Карта активных потоков
 						unordered_map <uint32_t, stream_t> streams;
+						/**
+						 * \~russian
+						 * @brief Удалённое присваивание параметров передачи HTTP/2
+						 *
+						 * \~english
+						 * @brief Deleted assignment of the HTTP/2 transfer parameters
+						 *
+						 * \~
+						 */
+						Transfer & operator = (const Transfer &) noexcept = delete;
+						/**
+						 * \~russian
+						 * @brief Перемещающее присваивание параметров передачи HTTP/2
+						 *
+						 * \~english
+						 * @brief Move assignment of the HTTP/2 transfer parameters
+						 *
+						 * \~
+						 */
+						Transfer & operator = (Transfer && other) noexcept = default;
+						/**
+						 * \~russian
+						 * @brief Удалённое копирование параметров передачи HTTP/2
+						 *
+						 * \~english
+						 * @brief Deleted copying of the HTTP/2 transfer parameters
+						 *
+						 * \~
+						 */
+						Transfer(const Transfer &) noexcept = delete;
+						/**
+						 * \~russian
+						 * @brief Перемещение параметров передачи HTTP/2
+						 *
+						 * \~english
+						 * @brief Moving of the HTTP/2 transfer parameters
+						 *
+						 * \~
+						 */
+						Transfer(Transfer && other) noexcept = default;
 						/**
 						 * \~russian
 						 * @brief Конструктор структуры "Transfer"

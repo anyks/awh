@@ -2029,8 +2029,8 @@ bool awh::codec::csv::Document::value(T & result, const size_t row, const string
  *       вид знака, а не числа. Виды `signed char` и `unsigned char` порождаются
  *
  */
-template bool awh::codec::csv::Document::value <bool> (bool &, const size_t, const size_t) const noexcept;
-template bool awh::codec::csv::Document::value <bool> (bool &, const size_t, const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::csv::Document::value <bool> (bool &, const size_t, const size_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::csv::Document::value <bool> (bool &, const size_t, const string_view) const noexcept;
 /**
  * Порождение видом `char` заведено 08.09.2026 по находке на стендах Sun
  *
@@ -2047,32 +2047,32 @@ template bool awh::codec::csv::Document::value <bool> (bool &, const size_t, con
  *       система, и решает по-разному
  *
  */
-template bool awh::codec::csv::Document::value <char> (char &, const size_t, const size_t) const noexcept;
-template bool awh::codec::csv::Document::value <char> (char &, const size_t, const string_view) const noexcept;
-template bool awh::codec::csv::Document::value <signed char> (signed char &, const size_t, const size_t) const noexcept;
-template bool awh::codec::csv::Document::value <signed char> (signed char &, const size_t, const string_view) const noexcept;
-template bool awh::codec::csv::Document::value <unsigned char> (unsigned char &, const size_t, const size_t) const noexcept;
-template bool awh::codec::csv::Document::value <unsigned char> (unsigned char &, const size_t, const string_view) const noexcept;
-template bool awh::codec::csv::Document::value <short> (short &, const size_t, const size_t) const noexcept;
-template bool awh::codec::csv::Document::value <short> (short &, const size_t, const string_view) const noexcept;
-template bool awh::codec::csv::Document::value <unsigned short> (unsigned short &, const size_t, const size_t) const noexcept;
-template bool awh::codec::csv::Document::value <unsigned short> (unsigned short &, const size_t, const string_view) const noexcept;
-template bool awh::codec::csv::Document::value <int> (int &, const size_t, const size_t) const noexcept;
-template bool awh::codec::csv::Document::value <int> (int &, const size_t, const string_view) const noexcept;
-template bool awh::codec::csv::Document::value <unsigned int> (unsigned int &, const size_t, const size_t) const noexcept;
-template bool awh::codec::csv::Document::value <unsigned int> (unsigned int &, const size_t, const string_view) const noexcept;
-template bool awh::codec::csv::Document::value <long> (long &, const size_t, const size_t) const noexcept;
-template bool awh::codec::csv::Document::value <long> (long &, const size_t, const string_view) const noexcept;
-template bool awh::codec::csv::Document::value <unsigned long> (unsigned long &, const size_t, const size_t) const noexcept;
-template bool awh::codec::csv::Document::value <unsigned long> (unsigned long &, const size_t, const string_view) const noexcept;
-template bool awh::codec::csv::Document::value <long long> (long long &, const size_t, const size_t) const noexcept;
-template bool awh::codec::csv::Document::value <long long> (long long &, const size_t, const string_view) const noexcept;
-template bool awh::codec::csv::Document::value <unsigned long long> (unsigned long long &, const size_t, const size_t) const noexcept;
-template bool awh::codec::csv::Document::value <unsigned long long> (unsigned long long &, const size_t, const string_view) const noexcept;
-template bool awh::codec::csv::Document::value <float> (float &, const size_t, const size_t) const noexcept;
-template bool awh::codec::csv::Document::value <float> (float &, const size_t, const string_view) const noexcept;
-template bool awh::codec::csv::Document::value <double> (double &, const size_t, const size_t) const noexcept;
-template bool awh::codec::csv::Document::value <double> (double &, const size_t, const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::csv::Document::value <char> (char &, const size_t, const size_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::csv::Document::value <char> (char &, const size_t, const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::csv::Document::value <signed char> (signed char &, const size_t, const size_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::csv::Document::value <signed char> (signed char &, const size_t, const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::csv::Document::value <unsigned char> (unsigned char &, const size_t, const size_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::csv::Document::value <unsigned char> (unsigned char &, const size_t, const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::csv::Document::value <short> (short &, const size_t, const size_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::csv::Document::value <short> (short &, const size_t, const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::csv::Document::value <unsigned short> (unsigned short &, const size_t, const size_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::csv::Document::value <unsigned short> (unsigned short &, const size_t, const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::csv::Document::value <int> (int &, const size_t, const size_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::csv::Document::value <int> (int &, const size_t, const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::csv::Document::value <unsigned int> (unsigned int &, const size_t, const size_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::csv::Document::value <unsigned int> (unsigned int &, const size_t, const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::csv::Document::value <long> (long &, const size_t, const size_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::csv::Document::value <long> (long &, const size_t, const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::csv::Document::value <unsigned long> (unsigned long &, const size_t, const size_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::csv::Document::value <unsigned long> (unsigned long &, const size_t, const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::csv::Document::value <long long> (long long &, const size_t, const size_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::csv::Document::value <long long> (long long &, const size_t, const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::csv::Document::value <unsigned long long> (unsigned long long &, const size_t, const size_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::csv::Document::value <unsigned long long> (unsigned long long &, const size_t, const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::csv::Document::value <float> (float &, const size_t, const size_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::csv::Document::value <float> (float &, const size_t, const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::csv::Document::value <double> (double &, const size_t, const size_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::csv::Document::value <double> (double &, const size_t, const string_view) const noexcept;
 /**
  * @brief Метод установки заголовка таблицы
  *

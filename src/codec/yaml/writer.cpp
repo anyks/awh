@@ -2559,7 +2559,7 @@ bool awh::codec::yaml::Writer::value(const T value) noexcept {
 	else return this->value(static_cast <int64_t> (value));
 }
 /**
- * Выполняем порождение приёма записи целого числа для всех целых видов языка
+ * @brief Выполняем порождение приёма записи целого числа для всех целых видов языка
  *
  * @warning Порождение ведётся видами ЯЗЫКА, а не видами заданной разрядности: `size_t`
  *          у macOS arm64 есть `unsigned long`, а `uint64_t` есть `unsigned long long` -
@@ -2577,17 +2577,17 @@ bool awh::codec::yaml::Writer::value(const T value) noexcept {
  *       не молча: замерено стендом наречия сразу по снятии приёма
  *
  */
-template bool awh::codec::yaml::Writer::value <char, void> (const char) noexcept;
-template bool awh::codec::yaml::Writer::value <signed char, void> (const signed char) noexcept;
-template bool awh::codec::yaml::Writer::value <unsigned char, void> (const unsigned char) noexcept;
-template bool awh::codec::yaml::Writer::value <short, void> (const short) noexcept;
-template bool awh::codec::yaml::Writer::value <unsigned short, void> (const unsigned short) noexcept;
-template bool awh::codec::yaml::Writer::value <int, void> (const int) noexcept;
-template bool awh::codec::yaml::Writer::value <unsigned int, void> (const unsigned int) noexcept;
-template bool awh::codec::yaml::Writer::value <long, void> (const long) noexcept;
-template bool awh::codec::yaml::Writer::value <unsigned long, void> (const unsigned long) noexcept;
-template bool awh::codec::yaml::Writer::value <long long, void> (const long long) noexcept;
-template bool awh::codec::yaml::Writer::value <unsigned long long, void> (const unsigned long long) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::yaml::Writer::value <char, void> (const char) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::yaml::Writer::value <signed char, void> (const signed char) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::yaml::Writer::value <unsigned char, void> (const unsigned char) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::yaml::Writer::value <short, void> (const short) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::yaml::Writer::value <unsigned short, void> (const unsigned short) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::yaml::Writer::value <int, void> (const int) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::yaml::Writer::value <unsigned int, void> (const unsigned int) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::yaml::Writer::value <long, void> (const long) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::yaml::Writer::value <unsigned long, void> (const unsigned long) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::yaml::Writer::value <long long, void> (const long long) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::yaml::Writer::value <unsigned long long, void> (const unsigned long long) noexcept;
 /**
  * @brief Метод записи строкового значения заданной оградою
  *
@@ -2598,7 +2598,7 @@ template bool awh::codec::yaml::Writer::value <unsigned long long, void> (const 
  */
 bool awh::codec::yaml::Writer::value(const string & value, const style_t style) noexcept {
 	/**
-	 * Если входная строка является собственным выходным буфером
+	 * @brief Если входная строка является собственным выходным буфером
 	 *
 	 * @note Снимок нужен до записи разделителя: иначе вход меняется во время чтения.
 	 *
@@ -2607,7 +2607,7 @@ bool awh::codec::yaml::Writer::value(const string & value, const style_t style) 
 		// Повторяем операцию с независимой копией входной строки
 		return this->value(string(value), style);
 	/**
-	 * Если предыдущая операция записи завершилась ошибкой
+	 * @brief Если предыдущая операция записи завершилась ошибкой
 	 *
 	 * @note Отказ записи липкий: писатель, отказом задетый, дальнейших записей не
 	 *       принимает вовсе. Иначе потребитель, кода отказа не сверивший, получил бы
@@ -2628,7 +2628,7 @@ bool awh::codec::yaml::Writer::value(const string & value, const style_t style) 
 		// Выводим признак неудачной записи значения
 		return false;
 	/**
-	 * Признак содержимого, перевод строки несущего
+	 * @brief Признак содержимого, перевод строки несущего
 	 *
 	 * @details Ограда, вызывающим назначенная, содержимое передать НЕ ВСЯКОЕ может:
 	 *          перевод строки внутри ограды одинарной прочтётся обратно пробелом -
@@ -2645,7 +2645,7 @@ bool awh::codec::yaml::Writer::value(const string & value, const style_t style) 
 	 */
 	const bool demanded = (record.find_first_of("\n\r") != string_view::npos);
 	/**
-	 * Если назначенная ограда содержимого не несёт
+	 * @brief Если назначенная ограда содержимого не несёт
 	 *
 	 * @note Построения блочные сюда не попадают вовсе: пишутся они своим заходом, и
 	 *       переводы строк им родные
@@ -2671,7 +2671,7 @@ bool awh::codec::yaml::Writer::value(const string & value, const style_t style) 
  */
 bool awh::codec::yaml::Writer::written(const string_view record, const style_t style) noexcept {
 	/**
-	 * Если поставить запись на своё место не удалось
+	 * @brief Если поставить запись на своё место не удалось
 	 *
 	 * @warning Заход этот НЕДОСТИЖИМ, покуда держится условие: постановка записи на
 	 *          место своё отказа не даёт ни при каком написании - довод целиком выписан
@@ -2713,7 +2713,7 @@ bool awh::codec::yaml::Writer::written(const string_view record, const style_t s
 	// Выполняем запись свойств узла, накопленных прежде него
 	this->properties();
 	/**
-	 * Если записываемое значение не пусто либо обнесено оградою
+	 * @brief Если записываемое значение не пусто либо обнесено оградою
 	 *
 	 * @note Пустое значение без ограды пишется пустотою же, и разделитель перед нею
 	 *       оставил бы в конце строки пробел, ничего не значащий
@@ -2746,7 +2746,7 @@ bool awh::codec::yaml::Writer::written(const string_view record, const style_t s
  */
 bool awh::codec::yaml::Writer::value(const string & value) noexcept {
 	/**
-	 * Если входная строка является собственным выходным буфером
+	 * @brief Если входная строка является собственным выходным буфером
 	 *
 	 * @note Снимок нужен до записи разделителя: иначе вход меняется во время чтения.
 	 *
@@ -2755,7 +2755,7 @@ bool awh::codec::yaml::Writer::value(const string & value) noexcept {
 		// Повторяем операцию с независимой копией входной строки
 		return this->value(string(value));
 	/**
-	 * Если предыдущая операция записи завершилась ошибкой
+	 * @brief Если предыдущая операция записи завершилась ошибкой
 	 *
 	 * @note Отказ записи липкий: писатель, отказом задетый, дальнейших записей не
 	 *       принимает вовсе. Иначе потребитель, кода отказа не сверивший, получил бы
@@ -2776,7 +2776,7 @@ bool awh::codec::yaml::Writer::value(const string & value) noexcept {
 		// Выводим признак неудачной записи значения
 		return false;
 	/**
-	 * Получаем ограду, какою обносится записываемое значение
+	 * @brief Получаем ограду, какою обносится записываемое значение
 	 *
 	 * @note Ограда ставится там, где без неё запись прочлась бы иначе: `12` без ограды
 	 *       есть число, а `no` схемою наречия 1.1 есть ложь. Решает это одно тело на весь
@@ -2797,7 +2797,7 @@ bool awh::codec::yaml::Writer::value(const string & value) noexcept {
 		style_t::DOUBLE : this->_settings.quoting)
 	);
 	/**
-	 * Выполняем запись строкового значения выбранной оградою
+	 * @brief Выполняем запись строкового значения выбранной оградою
 	 *
 	 * @note Зовётся запись приведённого, а не общая: приведение уже выполнено выше, и
 	 *       повторное завело бы строку вторично - выделение на каждое значение сверх
@@ -2815,7 +2815,7 @@ bool awh::codec::yaml::Writer::value(const string & value) noexcept {
  */
 bool awh::codec::yaml::Writer::value(const char * value) noexcept {
 	/**
-	 * Если предыдущая операция записи завершилась ошибкой
+	 * @brief Если предыдущая операция записи завершилась ошибкой
 	 *
 	 * @note Отказ записи липкий: писатель, отказом задетый, дальнейших записей не
 	 *       принимает вовсе. Иначе потребитель, кода отказа не сверивший, получил бы
@@ -2837,7 +2837,7 @@ bool awh::codec::yaml::Writer::value(const char * value) noexcept {
  */
 bool awh::codec::yaml::Writer::value(const int64_t value) noexcept {
 	/**
-	 * Если предыдущая операция записи завершилась ошибкой
+	 * @brief Если предыдущая операция записи завершилась ошибкой
 	 *
 	 * @note Отказ записи липкий: писатель, отказом задетый, дальнейших записей не
 	 *       принимает вовсе. Иначе потребитель, кода отказа не сверивший, получил бы
@@ -2859,7 +2859,7 @@ bool awh::codec::yaml::Writer::value(const int64_t value) noexcept {
  */
 bool awh::codec::yaml::Writer::value(const uint64_t value) noexcept {
 	/**
-	 * Если предыдущая операция записи завершилась ошибкой
+	 * @brief Если предыдущая операция записи завершилась ошибкой
 	 *
 	 * @note Отказ записи липкий: писатель, отказом задетый, дальнейших записей не
 	 *       принимает вовсе. Иначе потребитель, кода отказа не сверивший, получил бы
@@ -2881,7 +2881,7 @@ bool awh::codec::yaml::Writer::value(const uint64_t value) noexcept {
  */
 bool awh::codec::yaml::Writer::value(const double value) noexcept {
 	/**
-	 * Если предыдущая операция записи завершилась ошибкой
+	 * @brief Если предыдущая операция записи завершилась ошибкой
 	 *
 	 * @note Отказ записи липкий: писатель, отказом задетый, дальнейших записей не
 	 *       принимает вовсе. Иначе потребитель, кода отказа не сверивший, получил бы
@@ -2906,7 +2906,7 @@ bool awh::codec::yaml::Writer::value(const double value) noexcept {
 	// Собираемая запись дробного числа
 	char buffer[64];
 	/**
-	 * Собираем запись дробного числа кратчайшим обратимым представлением
+	 * @brief Собираем запись дробного числа кратчайшим обратимым представлением
 	 *
 	 * @details Прежде запись велась через `snprintf` видом `"%.17g"` - семнадцатью
 	 *          значащими разрядами, - и число `0.1` выходило как `0.10000000000000001`.
@@ -2927,7 +2927,7 @@ bool awh::codec::yaml::Writer::value(const double value) noexcept {
 	// Определяем длину собранной записи дробного числа
 	const int32_t length = (static_cast <bool> (output) ? static_cast <int32_t> (output.ptr - buffer) : 0);
 	/**
-	 * Если собрать запись дробного числа не удалось
+	 * @brief Если собрать запись дробного числа не удалось
 	 *
 	 * @warning Заход этот НЕДОСТИЖИМ, покуда держится условие: запись дробного числа
 	 *          отведённого поля не превышает - `toChars` кладёт в него не более
@@ -2972,7 +2972,7 @@ bool awh::codec::yaml::Writer::value(const double value) noexcept {
 	// Получаем собранную запись дробного числа
 	string result(buffer, static_cast <size_t> (length));
 	/**
-	 * Если запись числа дробной части не несёт
+	 * @brief Если запись числа дробной части не несёт
 	 *
 	 * @note Запись `1` схемою прочлась бы целым числом, а записывалось дробное: точка с
 	 *       нулём сохраняет вид числа при обратном чтении
@@ -2995,7 +2995,7 @@ bool awh::codec::yaml::Writer::value(const double value) noexcept {
  */
 bool awh::codec::yaml::Writer::block(const string & text, const style_t style, const chomp_t chomp) noexcept {
 	/**
-	 * Если предыдущая операция записи завершилась ошибкой
+	 * @brief Если предыдущая операция записи завершилась ошибкой
 	 *
 	 * @note Отказ записи липкий: писатель, отказом задетый, дальнейших записей не
 	 *       принимает вовсе. Иначе потребитель, кода отказа не сверивший, получил бы
@@ -3014,7 +3014,7 @@ bool awh::codec::yaml::Writer::block(const string & text, const style_t style, c
 		// Выводим признак неудачной записи значения
 		return false;
 	/**
-	 * Если блочное значение записывается поточным построением
+	 * @brief Если блочное значение записывается поточным построением
 	 *
 	 * @note Блочное значение внутри скобок описанием запрещено: оканчивается оно отступом,
 	 *       а внутри скобок отступ не значит ничего
@@ -3044,7 +3044,7 @@ bool awh::codec::yaml::Writer::block(const string & text, const style_t style, c
 		return this->refuse(error_t::INVALID_BLOCK_HEADER);
 	}
 	/**
-	 * Если содержимое несёт знак возврата каретки
+	 * @brief Если содержимое несёт знак возврата каретки
 	 *
 	 * @details Блочным построением знак этот не передаётся: описание велит приводить пару
 	 *          `CR LF` да одинокий `CR` к переводу строки при чтении, и знак, содержимым
@@ -3061,7 +3061,7 @@ bool awh::codec::yaml::Writer::block(const string & text, const style_t style, c
 	// Содержимое значения, к виду записи приведённое
 	string content = record;
 	/**
-	 * Если блочное значение записывается свёрткою строк
+	 * @brief Если блочное значение записывается свёрткою строк
 	 *
 	 * @details Свёртка складывает строки пробелом, а пробег переводов уменьшает на
 	 *          один: чтобы содержимое прочлось обратно тем же самым, всякий пробег переводов
@@ -3077,7 +3077,7 @@ bool awh::codec::yaml::Writer::block(const string & text, const style_t style, c
 		// Количество концевых переводов строк содержимого
 		size_t tail = 0;
 		/**
-		 * Выполняем подсчёт концевых переводов строк содержимого
+		 * @brief Выполняем подсчёт концевых переводов строк содержимого
 		 *
 		 * @note Переводы эти свёрткою не затрагиваются вовсе: правило усечения
 		 *       применяется после свёртки, и записываются они тем же порядком, каким
@@ -3098,7 +3098,7 @@ bool awh::codec::yaml::Writer::block(const string & text, const style_t style, c
 		// Смещение начала очередной строки содержимого
 		size_t offset = 0;
 		/**
-		 * Выполняем перенос пробега переводов, содержимому предпосланного
+		 * @brief Выполняем перенос пробега переводов, содержимому предпосланного
 		 *
 		 * @note Пустые строки, содержимому предпосланные, свёртке не подлежат вовсе:
 		 *       складывать их пробелом не с чем, и чтение сохраняет их переводами как
@@ -3120,7 +3120,7 @@ bool awh::codec::yaml::Writer::block(const string & text, const style_t style, c
 			// Получаем длину очередной строки содержимого
 			const size_t length = ((position == string_view::npos) ? body.size() : position) - offset;
 			/**
-			 * Если строка содержимого открывается пробельным знаком
+			 * @brief Если строка содержимого открывается пробельным знаком
 			 *
 			 * @details Строка, пробелом открытая, чтением принимается стоящею глубже
 			 *          отступа содержимого, а такая строка свёртке не подлежит ни собою, ни
@@ -3177,7 +3177,7 @@ bool awh::codec::yaml::Writer::block(const string & text, const style_t style, c
 		} else chosen = style_t::LITERAL;
 	}
 	/**
-	 * Если поставить запись на своё место не удалось
+	 * @brief Если поставить запись на своё место не удалось
 	 *
 	 * @warning Заход этот НЕДОСТИЖИМ, покуда держится условие: постановка записи на
 	 *          место своё отказа не даёт ни при каком написании - довод целиком выписан
@@ -3211,7 +3211,7 @@ bool awh::codec::yaml::Writer::block(const string & text, const style_t style, c
 	// Выполняем добавление знака вида блочного значения
 	this->_result.push_back((chosen == style_t::LITERAL) ? '|' : '>');
 	/**
-	 * Выполняем розыск первой непустой строки записываемого содержимого
+	 * @brief Выполняем розыск первой непустой строки записываемого содержимого
 	 *
 	 * @note Отступ содержимого читается по первой непустой строке его, а не по первой
 	 *       вовсе: строки пустые отступа не несут. Нашёл это ворошитель сличением
@@ -3222,7 +3222,7 @@ bool awh::codec::yaml::Writer::block(const string & text, const style_t style, c
 		// Выполняем переход к следующей строке содержимого
 		leading++;
 	/**
-	 * Если первая непустая строка содержимого открывается пробельным знаком
+	 * @brief Если первая непустая строка содержимого открывается пробельным знаком
 	 *
 	 * @details Отступ содержимого читается по первой непустой строке его, и пробел в её
 	 *          начале был бы принят за отступ. Указатель отступа снимает разночтение,
@@ -3250,7 +3250,7 @@ bool awh::codec::yaml::Writer::block(const string & text, const style_t style, c
 	// Смещение начала очередной строки содержимого
 	size_t offset = 0;
 	/**
-	 * Запоминаем признак открытой строки
+	 * @brief Запоминаем признак открытой строки
 	 *
 	 * @note Заголовок строку открывает всегда, и содержимое обязано лечь строкою ниже.
 	 *       Значение, корнем документа стоящее, вместилища над собою не имеет, и признак
@@ -3275,7 +3275,7 @@ bool awh::codec::yaml::Writer::block(const string & text, const style_t style, c
 			(((position == string::npos) ? content.size() : position) - offset)
 		);
 		/**
-		 * Если строка содержимого исчерпала его
+		 * @brief Если строка содержимого исчерпала его
 		 *
 		 * @note Содержимое, переводом строки оканчивающееся, даёт строку пустую последнею,
 		 *       и записывать её незачем: перевод её уже записан строкою прежней
@@ -3287,7 +3287,7 @@ bool awh::codec::yaml::Writer::block(const string & text, const style_t style, c
 		// Выполняем закрытие открытой строки
 		this->line();
 		/**
-		 * Если строка содержимого не пуста
+		 * @brief Если строка содержимого не пуста
 		 *
 		 * @note Отступ пустой строке не пишется: пробелы в ней стали бы содержимым её, и
 		 *       обратное чтение выдало бы строку из пробелов вместо пустой
@@ -3326,7 +3326,7 @@ bool awh::codec::yaml::Writer::block(const string & text, const style_t style, c
  */
 bool awh::codec::yaml::Writer::comment(const string & text) noexcept {
 	/**
-	 * Если предыдущая операция записи завершилась ошибкой
+	 * @brief Если предыдущая операция записи завершилась ошибкой
 	 *
 	 * @note Отказ записи липкий: писатель, отказом задетый, дальнейших записей не
 	 *       принимает вовсе. Иначе потребитель, кода отказа не сверивший, получил бы
@@ -3345,7 +3345,7 @@ bool awh::codec::yaml::Writer::comment(const string & text) noexcept {
 		// Выводим признак неудачной записи замечания
 		return false;
 	/**
-	 * Если примечание записывается поточным построением
+	 * @brief Если примечание записывается поточным построением
 	 *
 	 * @note Примечание внутри скобок описанием дозволено, однако оканчивает оно строку, а
 	 *       строку поточного построения оканчивать нечем: запись пошла бы вкривь
@@ -3401,7 +3401,7 @@ bool awh::codec::yaml::Writer::comment(const string & text) noexcept {
  */
 bool awh::codec::yaml::Writer::trailing(const string & text) noexcept {
 	/**
-	 * Если предыдущая операция записи завершилась ошибкой
+	 * @brief Если предыдущая операция записи завершилась ошибкой
 	 *
 	 * @note Отказ записи липкий: писатель, отказом задетый, дальнейших записей не
 	 *       принимает вовсе. Иначе потребитель, кода отказа не сверивший, получил бы
@@ -3420,7 +3420,7 @@ bool awh::codec::yaml::Writer::trailing(const string & text) noexcept {
 		// Выводим признак неудачной записи замечания
 		return false;
 	/**
-	 * Если записывать примечание не за чем
+	 * @brief Если записывать примечание не за чем
 	 *
 	 * @note Примечание это дописывается к строке уже записанной, и без неё дописывать его
 	 *       некуда: собственной строкой пишется примечание иным способом
@@ -3471,7 +3471,7 @@ bool awh::codec::yaml::Writer::trailing(const string & text) noexcept {
  */
 bool awh::codec::yaml::Writer::document() noexcept {
 	/**
-	 * Если предыдущая операция записи завершилась ошибкой
+	 * @brief Если предыдущая операция записи завершилась ошибкой
 	 *
 	 * @note Отказ записи липкий: писатель, отказом задетый, дальнейших записей не
 	 *       принимает вовсе. Иначе потребитель, кода отказа не сверивший, получил бы
@@ -3504,7 +3504,7 @@ bool awh::codec::yaml::Writer::document() noexcept {
 	// Выполняем закрытие открытой строки
 	this->line();
 	/**
-	 * Если документ предыдущий закрывается чертою
+	 * @brief Если документ предыдущий закрывается чертою
 	 *
 	 * @note Черта конца обязательна и тогда, когда документ открываемый несёт директиву:
 	 *       директива, за содержимым документа прежнего стоящая, читается отказом -
@@ -3517,9 +3517,7 @@ bool awh::codec::yaml::Writer::document() noexcept {
 		// Выполняем добавление черты конца документа
 		this->_result.append("...\n");
 	/**
-	 * Если директива наречия текста затребована
-	 *
-	 * Если директива наречия записывается
+	 * @brief Если директива наречия текста затребована
 	 *
 	 * @note Наречие берётся схемою: схема 1.1 обязана объявляться директивой `%YAML 1.1`,
 	 *       иначе чтение вернётся к схеме ядровой и записи вроде `on` вернутся строками.
@@ -3545,7 +3543,7 @@ bool awh::codec::yaml::Writer::document() noexcept {
  */
 bool awh::codec::yaml::Writer::finish() noexcept {
 	/**
-	 * Если предыдущая операция записи завершилась ошибкой
+	 * @brief Если предыдущая операция записи завершилась ошибкой
 	 *
 	 * @note Отказ записи липкий: писатель, отказом задетый, дальнейших записей не
 	 *       принимает вовсе. Иначе потребитель, кода отказа не сверивший, получил бы
@@ -3560,7 +3558,7 @@ bool awh::codec::yaml::Writer::finish() noexcept {
 	 */
 	while(!this->_levels.empty()){
 		/**
-		 * Если закрыть очередное вместилище не удалось
+		 * @brief Если закрыть очередное вместилище не удалось
 		 *
 		 * @warning Заход этот НЕДОСТИЖИМ, покуда держится условие: закрытие вместилища
 		 *          отказывает лишь при коде отказа, а его отсекает застава
@@ -3594,7 +3592,7 @@ bool awh::codec::yaml::Writer::finish() noexcept {
 			return false;
 	}
 	/**
-	 * Если открытая строка дословным переносом не занята
+	 * @brief Если открытая строка дословным переносом не занята
 	 *
 	 * @details Строка, дословно перенесённая, закрытия не требует: перевод строки за нею
 	 *          был бы знаком, исходным текстом не данным, и перезапись разошлась бы с ним

@@ -4050,17 +4050,17 @@ auto awh::compressor::Block::compress(string_view buffer, const method_t method)
  * @brief Явный специализированный шаблон метода компрессии данных из строки с выводом результата в строку
  *
  */
-template string awh::compressor::Block::compress(string_view, const method_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::compressor::Block::compress(string_view, const method_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода компрессии данных из строки с выводом результата в буфер
  *
  */
-template vector <char> awh::compressor::Block::compress(string_view, const method_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <char> awh::compressor::Block::compress(string_view, const method_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода компрессии данных из строки с выводом результата в бинарный буфер
  *
  */
-template vector <uint8_t> awh::compressor::Block::compress(string_view, const method_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint8_t> awh::compressor::Block::compress(string_view, const method_t) const noexcept;
 /**
  * @brief Шаблон метода компрессии данных
  *
@@ -4091,47 +4091,47 @@ auto awh::compressor::Block::compress(const B & buffer, const method_t method) c
  * @brief Явный специализированный шаблон метода компрессии данных из строки с выводом результата в строку
  *
  */
-template string awh::compressor::Block::compress(const string &, const method_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::compressor::Block::compress(const string &, const method_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода компрессии данных из буфера с выводом результата в строку
  *
  */
-template string awh::compressor::Block::compress(const vector <char> &, const method_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::compressor::Block::compress(const vector <char> &, const method_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода компрессии данных из бинарного буфера с выводом результата в строку
  *
  */
-template string awh::compressor::Block::compress(const vector <uint8_t> &, const method_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::compressor::Block::compress(const vector <uint8_t> &, const method_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода компрессии данных из строки с выводом результата в буфер
  *
  */
-template vector <char> awh::compressor::Block::compress(const string &, const method_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <char> awh::compressor::Block::compress(const string &, const method_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода компрессии данных из буфера с выводом результата в буфер
  *
  */
-template vector <char> awh::compressor::Block::compress(const vector <char> &, const method_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <char> awh::compressor::Block::compress(const vector <char> &, const method_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода компрессии данных из бинарного буфера с выводом результата в буфер
  *
  */
-template vector <char> awh::compressor::Block::compress(const vector <uint8_t> &, const method_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <char> awh::compressor::Block::compress(const vector <uint8_t> &, const method_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода компрессии данных из строки с выводом результата в бинарный буфер
  *
  */
-template vector <uint8_t> awh::compressor::Block::compress(const string &, const method_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint8_t> awh::compressor::Block::compress(const string &, const method_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода компрессии данных из буфера с выводом результата в бинарный буфер
  *
  */
-template vector <uint8_t> awh::compressor::Block::compress(const vector <char> &, const method_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint8_t> awh::compressor::Block::compress(const vector <char> &, const method_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода компрессии данных из бинарного буфера с выводом результата в бинарный буфер
  *
  */
-template vector <uint8_t> awh::compressor::Block::compress(const vector <uint8_t> &, const method_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint8_t> awh::compressor::Block::compress(const vector <uint8_t> &, const method_t) const noexcept;
 /**
  * @brief Шаблон метода компрессии данных
  *
@@ -4162,17 +4162,17 @@ auto awh::compressor::Block::compress(const void * buffer, const size_t size, co
  * @brief Явный специализированный шаблон метода компрессии данных с выводом результата в строку
  *
  */
-template string awh::compressor::Block::compress(const void *, const size_t, const method_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::compressor::Block::compress(const void *, const size_t, const method_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода компрессии данных с выводом результата в буфер
  *
  */
-template vector <char> awh::compressor::Block::compress(const void *, const size_t, const method_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <char> awh::compressor::Block::compress(const void *, const size_t, const method_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода компрессии данных с выводом результата в бинарный буфер
  *
  */
-template vector <uint8_t> awh::compressor::Block::compress(const void *, const size_t, const method_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint8_t> awh::compressor::Block::compress(const void *, const size_t, const method_t) const noexcept;
 /**
  * @brief Шаблон метода компрессии данных
  *
@@ -4503,17 +4503,17 @@ void awh::compressor::Block::compress(const void * buffer, const size_t size, co
  * @brief Явный специализированный шаблон метода компрессии данных с выводом результата в строку
  *
  */
-template void awh::compressor::Block::compress(const void *, const size_t, const method_t, string &) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::compressor::Block::compress(const void *, const size_t, const method_t, string &) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода компрессии данных с выводом результата в буфер
  *
  */
-template void awh::compressor::Block::compress(const void *, const size_t, const method_t, vector <char> &) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::compressor::Block::compress(const void *, const size_t, const method_t, vector <char> &) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода компрессии данных с выводом результата в бинарный буфер
  *
  */
-template void awh::compressor::Block::compress(const void *, const size_t, const method_t, vector <uint8_t> &) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::compressor::Block::compress(const void *, const size_t, const method_t, vector <uint8_t> &) const noexcept;
 /**
  * @brief Шаблон метода декомпрессии данных
  *
@@ -4544,17 +4544,17 @@ auto awh::compressor::Block::decompress(string_view buffer, const method_t metho
  * @brief Явный специализированный шаблон метода декомпрессии данных из строки с выводом результата в строку
  *
  */
-template string awh::compressor::Block::decompress(string_view, const method_t, const size_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::compressor::Block::decompress(string_view, const method_t, const size_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода декомпрессии данных из строки с выводом результата в буфер
  *
  */
-template vector <char> awh::compressor::Block::decompress(string_view, const method_t, const size_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <char> awh::compressor::Block::decompress(string_view, const method_t, const size_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода декомпрессии данных из строки с выводом результата в бинарный буфер
  *
  */
-template vector <uint8_t> awh::compressor::Block::decompress(string_view, const method_t, const size_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint8_t> awh::compressor::Block::decompress(string_view, const method_t, const size_t) const noexcept;
 /**
  * @brief Шаблон метода декомпрессии данных
  *
@@ -4586,47 +4586,47 @@ auto awh::compressor::Block::decompress(const B & buffer, const method_t method,
  * @brief Явный специализированный шаблон метода декомпрессии данных из строки с выводом результата в строку
  *
  */
-template string awh::compressor::Block::decompress(const string &, const method_t, const size_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::compressor::Block::decompress(const string &, const method_t, const size_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода декомпрессии данных из буфера с выводом результата в строку
  *
  */
-template string awh::compressor::Block::decompress(const vector <char> &, const method_t, const size_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::compressor::Block::decompress(const vector <char> &, const method_t, const size_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода декомпрессии данных из бинарного буфера с выводом результата в строку
  *
  */
-template string awh::compressor::Block::decompress(const vector <uint8_t> &, const method_t, const size_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::compressor::Block::decompress(const vector <uint8_t> &, const method_t, const size_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода декомпрессии данных из строки с выводом результата в буфер
  *
  */
-template vector <char> awh::compressor::Block::decompress(const string &, const method_t, const size_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <char> awh::compressor::Block::decompress(const string &, const method_t, const size_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода декомпрессии данных из буфера с выводом результата в буфер
  *
  */
-template vector <char> awh::compressor::Block::decompress(const vector <char> &, const method_t, const size_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <char> awh::compressor::Block::decompress(const vector <char> &, const method_t, const size_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода декомпрессии данных из бинарного буфера с выводом результата в буфер
  *
  */
-template vector <char> awh::compressor::Block::decompress(const vector <uint8_t> &, const method_t, const size_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <char> awh::compressor::Block::decompress(const vector <uint8_t> &, const method_t, const size_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода декомпрессии данных из строки с выводом результата в бинарный буфер
  *
  */
-template vector <uint8_t> awh::compressor::Block::decompress(const string &, const method_t, const size_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint8_t> awh::compressor::Block::decompress(const string &, const method_t, const size_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода декомпрессии данных из буфера с выводом результата в бинарный буфер
  *
  */
-template vector <uint8_t> awh::compressor::Block::decompress(const vector <char> &, const method_t, const size_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint8_t> awh::compressor::Block::decompress(const vector <char> &, const method_t, const size_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода декомпрессии данных из бинарного буфера с выводом результата в бинарный буфер
  *
  */
-template vector <uint8_t> awh::compressor::Block::decompress(const vector <uint8_t> &, const method_t, const size_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint8_t> awh::compressor::Block::decompress(const vector <uint8_t> &, const method_t, const size_t) const noexcept;
 /**
  * @brief Шаблон метода декомпрессии данных
  *
@@ -4658,17 +4658,17 @@ auto awh::compressor::Block::decompress(const void * buffer, const size_t size, 
  * @brief Явный специализированный шаблон метода декомпрессии данных с выводом результата в строку
  *
  */
-template string awh::compressor::Block::decompress(const void *, const size_t, const method_t, const size_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::compressor::Block::decompress(const void *, const size_t, const method_t, const size_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода декомпрессии данных с выводом результата в буфер
  *
  */
-template vector <char> awh::compressor::Block::decompress(const void *, const size_t, const method_t, const size_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <char> awh::compressor::Block::decompress(const void *, const size_t, const method_t, const size_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода декомпрессии данных с выводом результата в бинарный буфер
  *
  */
-template vector <uint8_t> awh::compressor::Block::decompress(const void *, const size_t, const method_t, const size_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint8_t> awh::compressor::Block::decompress(const void *, const size_t, const method_t, const size_t) const noexcept;
 /**
  * @brief Шаблон метода декомпрессии данных
  *
@@ -5017,17 +5017,17 @@ void awh::compressor::Block::decompress(const void * buffer, const size_t size, 
  * @brief Явный специализированный шаблон метода декомпрессии данных с выводом результата в строку
  *
  */
-template void awh::compressor::Block::decompress(const void *, const size_t, const method_t, string &, const size_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::compressor::Block::decompress(const void *, const size_t, const method_t, string &, const size_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода декомпрессии данных с выводом результата в буфер
  *
  */
-template void awh::compressor::Block::decompress(const void *, const size_t, const method_t, vector <char> &, const size_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::compressor::Block::decompress(const void *, const size_t, const method_t, vector <char> &, const size_t) const noexcept;
 /**
  * @brief Явный специализированный шаблон метода декомпрессии данных с выводом результата в бинарный буфер
  *
  */
-template void awh::compressor::Block::decompress(const void *, const size_t, const method_t, vector <uint8_t> &, const size_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::compressor::Block::decompress(const void *, const size_t, const method_t, vector <uint8_t> &, const size_t) const noexcept;
 /**
  * @brief Конструктор класса "Block"
  *

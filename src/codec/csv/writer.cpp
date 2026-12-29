@@ -703,7 +703,7 @@ bool awh::codec::csv::Writer::number(const T value) noexcept {
  *       по обоим обозначениям сразу оказалось бы двойным
  *
  */
-template bool awh::codec::csv::Writer::number <bool> (const bool) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::csv::Writer::number <bool> (const bool) noexcept;
 /**
  * Вид `char` не порождается НАМЕРЕННО
  *
@@ -731,19 +731,19 @@ template bool awh::codec::csv::Writer::number <bool> (const bool) noexcept;
  *       система, и решает по-разному
  *
  */
-template bool awh::codec::csv::Writer::number <char> (const char) noexcept;
-template bool awh::codec::csv::Writer::number <signed char> (const signed char) noexcept;
-template bool awh::codec::csv::Writer::number <unsigned char> (const unsigned char) noexcept;
-template bool awh::codec::csv::Writer::number <short> (const short) noexcept;
-template bool awh::codec::csv::Writer::number <unsigned short> (const unsigned short) noexcept;
-template bool awh::codec::csv::Writer::number <int> (const int) noexcept;
-template bool awh::codec::csv::Writer::number <unsigned int> (const unsigned int) noexcept;
-template bool awh::codec::csv::Writer::number <long> (const long) noexcept;
-template bool awh::codec::csv::Writer::number <unsigned long> (const unsigned long) noexcept;
-template bool awh::codec::csv::Writer::number <long long> (const long long) noexcept;
-template bool awh::codec::csv::Writer::number <unsigned long long> (const unsigned long long) noexcept;
-template bool awh::codec::csv::Writer::number <float> (const float) noexcept;
-template bool awh::codec::csv::Writer::number <double> (const double) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::csv::Writer::number <char> (const char) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::csv::Writer::number <signed char> (const signed char) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::csv::Writer::number <unsigned char> (const unsigned char) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::csv::Writer::number <short> (const short) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::csv::Writer::number <unsigned short> (const unsigned short) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::csv::Writer::number <int> (const int) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::csv::Writer::number <unsigned int> (const unsigned int) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::csv::Writer::number <long> (const long) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::csv::Writer::number <unsigned long> (const unsigned long) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::csv::Writer::number <long long> (const long long) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::csv::Writer::number <unsigned long long> (const unsigned long long) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::csv::Writer::number <float> (const float) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::csv::Writer::number <double> (const double) noexcept;
 /**
  * @brief Метод завершения текущей записи
  *

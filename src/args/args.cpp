@@ -2156,18 +2156,18 @@ T awh::args::Args::get(const string_view key) const noexcept {
 /**
  * Выполняем объявление извлечений всех поддержанных видов
  */
-template bool awh::args::Args::get <bool> (const string_view) const noexcept;
-template int8_t awh::args::Args::get <int8_t> (const string_view) const noexcept;
-template uint8_t awh::args::Args::get <uint8_t> (const string_view) const noexcept;
-template int16_t awh::args::Args::get <int16_t> (const string_view) const noexcept;
-template uint16_t awh::args::Args::get <uint16_t> (const string_view) const noexcept;
-template int32_t awh::args::Args::get <int32_t> (const string_view) const noexcept;
-template uint32_t awh::args::Args::get <uint32_t> (const string_view) const noexcept;
-template int64_t awh::args::Args::get <int64_t> (const string_view) const noexcept;
-template uint64_t awh::args::Args::get <uint64_t> (const string_view) const noexcept;
-template float awh::args::Args::get <float> (const string_view) const noexcept;
-template double awh::args::Args::get <double> (const string_view) const noexcept;
-template string awh::args::Args::get <string> (const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::args::Args::get <bool> (const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int8_t awh::args::Args::get <int8_t> (const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint8_t awh::args::Args::get <uint8_t> (const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int16_t awh::args::Args::get <int16_t> (const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint16_t awh::args::Args::get <uint16_t> (const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int32_t awh::args::Args::get <int32_t> (const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint32_t awh::args::Args::get <uint32_t> (const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int64_t awh::args::Args::get <int64_t> (const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint64_t awh::args::Args::get <uint64_t> (const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ float awh::args::Args::get <float> (const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ double awh::args::Args::get <double> (const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::args::Args::get <string> (const string_view) const noexcept;
 /**
  * @brief Шаблон метода извлечения значений вместимого параметра
  *
@@ -2216,18 +2216,18 @@ vector <T> awh::args::Args::arr(const string_view key) const noexcept {
 /**
  * Выполняем объявление извлечений вместимого всех поддержанных видов
  */
-template vector <bool> awh::args::Args::arr <bool> (const string_view) const noexcept;
-template vector <int8_t> awh::args::Args::arr <int8_t> (const string_view) const noexcept;
-template vector <uint8_t> awh::args::Args::arr <uint8_t> (const string_view) const noexcept;
-template vector <int16_t> awh::args::Args::arr <int16_t> (const string_view) const noexcept;
-template vector <uint16_t> awh::args::Args::arr <uint16_t> (const string_view) const noexcept;
-template vector <int32_t> awh::args::Args::arr <int32_t> (const string_view) const noexcept;
-template vector <uint32_t> awh::args::Args::arr <uint32_t> (const string_view) const noexcept;
-template vector <int64_t> awh::args::Args::arr <int64_t> (const string_view) const noexcept;
-template vector <uint64_t> awh::args::Args::arr <uint64_t> (const string_view) const noexcept;
-template vector <float> awh::args::Args::arr <float> (const string_view) const noexcept;
-template vector <double> awh::args::Args::arr <double> (const string_view) const noexcept;
-template vector <string> awh::args::Args::arr <string> (const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <bool> awh::args::Args::arr <bool> (const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <int8_t> awh::args::Args::arr <int8_t> (const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint8_t> awh::args::Args::arr <uint8_t> (const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <int16_t> awh::args::Args::arr <int16_t> (const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint16_t> awh::args::Args::arr <uint16_t> (const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <int32_t> awh::args::Args::arr <int32_t> (const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint32_t> awh::args::Args::arr <uint32_t> (const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <int64_t> awh::args::Args::arr <int64_t> (const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint64_t> awh::args::Args::arr <uint64_t> (const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <float> awh::args::Args::arr <float> (const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <double> awh::args::Args::arr <double> (const string_view) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <string> awh::args::Args::arr <string> (const string_view) const noexcept;
 /**
  * @brief Метод извлечения позиционных доводов набора запуска
  *

@@ -925,7 +925,7 @@ bool awh::codec::ini::numeric(const string_view text, T & result, const boolean_
  *       в перечень не входящего, отвечает отказом сборки на этапе связывания
  *
  */
-template bool awh::codec::ini::numeric <bool> (const string_view, bool &, const boolean_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::numeric <bool> (const string_view, bool &, const boolean_t) noexcept;
 /**
  * @warning Объявление вида `char` обязательно наравне с `signed char` и `unsigned char`:
  *          `char` есть ТРЕТИЙ, самостоятельный вид языка, и у систем Sun `int8_t`
@@ -935,16 +935,16 @@ template bool awh::codec::ini::numeric <bool> (const string_view, bool &, const 
  *          Solaris; у кодеков XML, CSV и общего приведения объявление это уже стоит
  *
  */
-template bool awh::codec::ini::numeric <char> (const string_view, char &, const boolean_t) noexcept;
-template bool awh::codec::ini::numeric <signed char> (const string_view, signed char &, const boolean_t) noexcept;
-template bool awh::codec::ini::numeric <unsigned char> (const string_view, unsigned char &, const boolean_t) noexcept;
-template bool awh::codec::ini::numeric <short> (const string_view, short &, const boolean_t) noexcept;
-template bool awh::codec::ini::numeric <unsigned short> (const string_view, unsigned short &, const boolean_t) noexcept;
-template bool awh::codec::ini::numeric <int> (const string_view, int &, const boolean_t) noexcept;
-template bool awh::codec::ini::numeric <unsigned int> (const string_view, unsigned int &, const boolean_t) noexcept;
-template bool awh::codec::ini::numeric <long> (const string_view, long &, const boolean_t) noexcept;
-template bool awh::codec::ini::numeric <unsigned long> (const string_view, unsigned long &, const boolean_t) noexcept;
-template bool awh::codec::ini::numeric <long long> (const string_view, long long &, const boolean_t) noexcept;
-template bool awh::codec::ini::numeric <unsigned long long> (const string_view, unsigned long long &, const boolean_t) noexcept;
-template bool awh::codec::ini::numeric <float> (const string_view, float &, const boolean_t) noexcept;
-template bool awh::codec::ini::numeric <double> (const string_view, double &, const boolean_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::numeric <char> (const string_view, char &, const boolean_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::numeric <signed char> (const string_view, signed char &, const boolean_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::numeric <unsigned char> (const string_view, unsigned char &, const boolean_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::numeric <short> (const string_view, short &, const boolean_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::numeric <unsigned short> (const string_view, unsigned short &, const boolean_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::numeric <int> (const string_view, int &, const boolean_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::numeric <unsigned int> (const string_view, unsigned int &, const boolean_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::numeric <long> (const string_view, long &, const boolean_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::numeric <unsigned long> (const string_view, unsigned long &, const boolean_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::numeric <long long> (const string_view, long long &, const boolean_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::numeric <unsigned long long> (const string_view, unsigned long long &, const boolean_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::numeric <float> (const string_view, float &, const boolean_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::numeric <double> (const string_view, double &, const boolean_t) noexcept;

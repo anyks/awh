@@ -7142,23 +7142,23 @@ void awh::Chrono::set(const T date, const unit_t unit) noexcept {
 /**
  * Объявляем прототипы для метода установки данных даты и времени
  */
-template void awh::Chrono::set(const int8_t, const unit_t) noexcept;
-template void awh::Chrono::set(const uint8_t, const unit_t) noexcept;
-template void awh::Chrono::set(const int16_t, const unit_t) noexcept;
-template void awh::Chrono::set(const uint16_t, const unit_t) noexcept;
-template void awh::Chrono::set(const int32_t, const unit_t) noexcept;
-template void awh::Chrono::set(const uint32_t, const unit_t) noexcept;
-template void awh::Chrono::set(const int64_t, const unit_t) noexcept;
-template void awh::Chrono::set(const uint64_t, const unit_t) noexcept;
-template void awh::Chrono::set(const float, const unit_t) noexcept;
-template void awh::Chrono::set(const double, const unit_t) noexcept;
-template void awh::Chrono::set(const string, const unit_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Chrono::set(const int8_t, const unit_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Chrono::set(const uint8_t, const unit_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Chrono::set(const int16_t, const unit_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Chrono::set(const uint16_t, const unit_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Chrono::set(const int32_t, const unit_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Chrono::set(const uint32_t, const unit_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Chrono::set(const int64_t, const unit_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Chrono::set(const uint64_t, const unit_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Chrono::set(const float, const unit_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Chrono::set(const double, const unit_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Chrono::set(const string, const unit_t) noexcept;
 /**
  * Если size_t и ssize_t являются самостоятельными типами
  */
 #if defined(__AWH_DISTINCT_SIZE_TYPES__)
-	template void awh::Chrono::set(const size_t, const unit_t) noexcept;
-	template void awh::Chrono::set(const ssize_t, const unit_t) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Chrono::set(const size_t, const unit_t) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Chrono::set(const ssize_t, const unit_t) noexcept;
 #endif
 /**
  * @brief Метод установки данных даты и времени
@@ -8172,23 +8172,23 @@ T awh::Chrono::get(const uint64_t date, const unit_t unit) const noexcept {
 /**
  * Объявляем прототипы для метода извлечения данных даты и времени
  */
-template int8_t awh::Chrono::get(const uint64_t, const unit_t) const noexcept;
-template uint8_t awh::Chrono::get(const uint64_t, const unit_t) const noexcept;
-template int16_t awh::Chrono::get(const uint64_t, const unit_t) const noexcept;
-template uint16_t awh::Chrono::get(const uint64_t, const unit_t) const noexcept;
-template int32_t awh::Chrono::get(const uint64_t, const unit_t) const noexcept;
-template uint32_t awh::Chrono::get(const uint64_t, const unit_t) const noexcept;
-template int64_t awh::Chrono::get(const uint64_t, const unit_t) const noexcept;
-template uint64_t awh::Chrono::get(const uint64_t, const unit_t) const noexcept;
-template float awh::Chrono::get(const uint64_t, const unit_t) const noexcept;
-template double awh::Chrono::get(const uint64_t, const unit_t) const noexcept;
-template string awh::Chrono::get(const uint64_t, const unit_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int8_t awh::Chrono::get(const uint64_t, const unit_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint8_t awh::Chrono::get(const uint64_t, const unit_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int16_t awh::Chrono::get(const uint64_t, const unit_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint16_t awh::Chrono::get(const uint64_t, const unit_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int32_t awh::Chrono::get(const uint64_t, const unit_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint32_t awh::Chrono::get(const uint64_t, const unit_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int64_t awh::Chrono::get(const uint64_t, const unit_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint64_t awh::Chrono::get(const uint64_t, const unit_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ float awh::Chrono::get(const uint64_t, const unit_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ double awh::Chrono::get(const uint64_t, const unit_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::Chrono::get(const uint64_t, const unit_t) const noexcept;
 /**
  * Если size_t и ssize_t являются самостоятельными типами
  */
 #if defined(__AWH_DISTINCT_SIZE_TYPES__)
-	template size_t awh::Chrono::get(const uint64_t, const unit_t) const noexcept;
-	template ssize_t awh::Chrono::get(const uint64_t, const unit_t) const noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::Chrono::get(const uint64_t, const unit_t) const noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ ssize_t awh::Chrono::get(const uint64_t, const unit_t) const noexcept;
 #endif
 /**
  * @brief Шаблон метода извлечения данных даты и времени
@@ -8244,23 +8244,23 @@ T awh::Chrono::get(const unit_t unit) const noexcept {
 /**
  * Объявляем прототипы для метода извлечения данных даты и времени
  */
-template int8_t awh::Chrono::get(const unit_t) const noexcept;
-template uint8_t awh::Chrono::get(const unit_t) const noexcept;
-template int16_t awh::Chrono::get(const unit_t) const noexcept;
-template uint16_t awh::Chrono::get(const unit_t) const noexcept;
-template int32_t awh::Chrono::get(const unit_t) const noexcept;
-template uint32_t awh::Chrono::get(const unit_t) const noexcept;
-template int64_t awh::Chrono::get(const unit_t) const noexcept;
-template uint64_t awh::Chrono::get(const unit_t) const noexcept;
-template float awh::Chrono::get(const unit_t) const noexcept;
-template double awh::Chrono::get(const unit_t) const noexcept;
-template string awh::Chrono::get(const unit_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int8_t awh::Chrono::get(const unit_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint8_t awh::Chrono::get(const unit_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int16_t awh::Chrono::get(const unit_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint16_t awh::Chrono::get(const unit_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int32_t awh::Chrono::get(const unit_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint32_t awh::Chrono::get(const unit_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int64_t awh::Chrono::get(const unit_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint64_t awh::Chrono::get(const unit_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ float awh::Chrono::get(const unit_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ double awh::Chrono::get(const unit_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::Chrono::get(const unit_t) const noexcept;
 /**
  * Если size_t и ssize_t являются самостоятельными типами
  */
 #if defined(__AWH_DISTINCT_SIZE_TYPES__)
-	template size_t awh::Chrono::get(const unit_t) const noexcept;
-	template ssize_t awh::Chrono::get(const unit_t) const noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::Chrono::get(const unit_t) const noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ ssize_t awh::Chrono::get(const unit_t) const noexcept;
 #endif
 /**
  * @brief Шаблон метода извлечения данных даты и времени
@@ -8317,23 +8317,23 @@ T awh::Chrono::get(const unit_t unit, const storage_t storage) const noexcept {
 /**
  * Объявляем прототипы для метода извлечения данных даты и времени
  */
-template int8_t awh::Chrono::get(const unit_t, const storage_t) const noexcept;
-template uint8_t awh::Chrono::get(const unit_t, const storage_t) const noexcept;
-template int16_t awh::Chrono::get(const unit_t, const storage_t) const noexcept;
-template uint16_t awh::Chrono::get(const unit_t, const storage_t) const noexcept;
-template int32_t awh::Chrono::get(const unit_t, const storage_t) const noexcept;
-template uint32_t awh::Chrono::get(const unit_t, const storage_t) const noexcept;
-template int64_t awh::Chrono::get(const unit_t, const storage_t) const noexcept;
-template uint64_t awh::Chrono::get(const unit_t, const storage_t) const noexcept;
-template float awh::Chrono::get(const unit_t, const storage_t) const noexcept;
-template double awh::Chrono::get(const unit_t, const storage_t) const noexcept;
-template string awh::Chrono::get(const unit_t, const storage_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int8_t awh::Chrono::get(const unit_t, const storage_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint8_t awh::Chrono::get(const unit_t, const storage_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int16_t awh::Chrono::get(const unit_t, const storage_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint16_t awh::Chrono::get(const unit_t, const storage_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int32_t awh::Chrono::get(const unit_t, const storage_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint32_t awh::Chrono::get(const unit_t, const storage_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ int64_t awh::Chrono::get(const unit_t, const storage_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ uint64_t awh::Chrono::get(const unit_t, const storage_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ float awh::Chrono::get(const unit_t, const storage_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ double awh::Chrono::get(const unit_t, const storage_t) const noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::Chrono::get(const unit_t, const storage_t) const noexcept;
 /**
  * Если size_t и ssize_t являются самостоятельными типами
  */
 #if defined(__AWH_DISTINCT_SIZE_TYPES__)
-	template size_t awh::Chrono::get(const unit_t, const storage_t) const noexcept;
-	template ssize_t awh::Chrono::get(const unit_t, const storage_t) const noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::Chrono::get(const unit_t, const storage_t) const noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ ssize_t awh::Chrono::get(const unit_t, const storage_t) const noexcept;
 #endif
 /**
  * @brief Метод извлечения данных даты и времени
