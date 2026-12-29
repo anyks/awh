@@ -949,11 +949,23 @@ namespace awh {
 			 * \~russian
 			 * @brief Метод преобразования 128-битного хэша в 64-битный
 			 *
+			 * @details Половины хэша сводятся функцией слияния модуля хэширования: свёртка
+			 *          перемешиванием мультипликативна, и нулевая половина обнуляет её целиком.
+			 *          Слияние перемешивает каждую половину по отдельности и складывает
+			 *          результаты по модулю два, поэтому обе половины значимы при любом
+			 *          своём значении.
+			 *
 			 * @param hash 128-битный хэш
 			 * @return     64-битный хэш
 			 *
 			 * \~english
 			 * @brief Method converting a 128-bit hash into a 64-bit one
+			 *
+			 * @details The halves of the hash are merged by the merging function of the
+			 *          hashing module: the stirring fold is multiplicative, and a zero half
+			 *          nullifies it entirely. The merging stirs each half on its own and
+			 *          adds the results modulo two, therefore both halves are significant
+			 *          at any of their values.
 			 *
 			 * @param hash 128-bit hash
 			 * @return     64-bit hash
