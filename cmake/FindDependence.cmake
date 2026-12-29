@@ -65,7 +65,7 @@ find_path(DENSITY_INCLUDE_DIR NAMES density_api.h PATHS ${AWH_THIRD_PARTY}/inclu
 find_path(BROTLI_INCLUDE_ENCODE_DIR NAMES encode.h PATHS ${AWH_THIRD_PARTY}/include/brotli NO_DEFAULT_PATH)
 find_path(BROTLI_INCLUDE_DECODE_DIR NAMES decode.h PATHS ${AWH_THIRD_PARTY}/include/brotli NO_DEFAULT_PATH)
 find_path(LIZARD_INCLUDE_DIR NAMES lizard_compress.h PATHS ${AWH_THIRD_PARTY}/include/lizard NO_DEFAULT_PATH)
-find_path(A_NTS_INCLUDE_DIR NAMES version.hpp PATHS ${AWH_THIRD_PARTY}/include/anyks/nts/sys NO_DEFAULT_PATH)
+find_path(A_NTS_INCLUDE_DIR NAMES nts/sys/version.hpp PATHS ${AWH_THIRD_PARTY}/include/anyks NO_DEFAULT_PATH)
 # Корневой каталог заголовков зависимостей: разрешения с приставкой («anyks/nts/sys/version.hpp») идут через него.
 find_path(DEPEND_INCLUDE_ROOT NAMES anyks/nts/sys/version.hpp PATHS ${AWH_THIRD_PARTY}/include NO_DEFAULT_PATH)
 
