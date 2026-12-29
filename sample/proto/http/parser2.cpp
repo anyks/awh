@@ -346,7 +346,7 @@ static void sampleDataSource() noexcept {
 	 * запрашивает данные ровно тогда, когда открыто окно flow control и есть
 	 * место в выходном буфере - тело не копится в памяти целиком
 	 */
-	server.dataSource(sid, [offset, calls, TOTAL]([[maybe_unused]] const uint32_t id, uint8_t * buffer, const size_t cap, bool & eof) noexcept -> int64_t {
+	server.dataSource(sid, [offset, calls]([[maybe_unused]] const uint32_t id, uint8_t * buffer, const size_t cap, bool & eof) noexcept -> int64_t {
 		// Считаем вызовы источника
 		(* calls)++;
 		// Вычисляем размер очередной порции
