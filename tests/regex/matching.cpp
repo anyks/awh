@@ -1007,28 +1007,24 @@ TEST(Regex, AlternateFolding) {
  *
  */
 TEST(Regex, EmptySubjectMatching) {
-	// Объект работы с регулярными выражениями
-	awh::regexp_t regexp;
-	// Собираем обязательный шаблон цифр
-	const auto required = regexp.build("\\d+");
-	// Обязательный шаблон обязан собраться
-	ASSERT_TRUE(!!required) << "код " << static_cast <uint32_t> (regexp.error());
-	// Пустая строка обязательному шаблону обязана отказать проверкой
-	EXPECT_FALSE(regexp.test("", required));
-	// Границы совпадения обязательной цифры в пустой строке обязаны быть пусты
-	vector <pair <size_t, size_t>> bounds;
+	// Создаём объект движка регулярных выражений
+	regex::engine_t engine;
+	// Собираемое обязательное выражение цифр
+	regex::expression_t required;
+	// Сборка обязательного шаблона обязана пройти
+	ASSERT_TRUE(engine.build("\\d+", 0, required));
+	// Границы совпадения обязательной цифры в пустой строке
+	result_t bounds;
 	// Сопоставление обязательной цифры в пустой строке обязано отказать
-	EXPECT_FALSE(regexp.match("", required, bounds));
+	EXPECT_FALSE(engine.exec(required, "", 0, bounds));
 	// Границы после отказа обязаны остаться пустыми
 	EXPECT_TRUE(bounds.empty());
-	// Собираем необязательный шаблон цифр
-	const auto optional = regexp.build("\\d*");
-	// Необязательный шаблон обязан собраться
-	ASSERT_TRUE(!!optional) << "код " << static_cast <uint32_t> (regexp.error());
-	// Пустая строка необязательному шаблону обязана совпасть
-	EXPECT_TRUE(regexp.test("", optional));
-	// Границы совпадения необязательной цифры в пустой строке обязаны быть нулевыми
-	ASSERT_TRUE(regexp.match("", optional, bounds));
+	// Собираемое необязательное выражение цифр
+	regex::expression_t optional;
+	// Сборка необязательного шаблона обязана пройти
+	ASSERT_TRUE(engine.build("\\d*", 0, optional));
+	// Сопоставление необязательной цифры в пустой строке обязано совпасть
+	ASSERT_TRUE(engine.exec(optional, "", 0, bounds));
 	// Границы необязательного совпадения обязаны содержать один отрезок
 	ASSERT_EQ(bounds.size(), static_cast <size_t> (1));
 	// Границы необязательного совпадения обязаны быть нулевыми в обеих точках
