@@ -3290,3 +3290,21 @@ TEST(CodecYamlWriter, OwnBufferStrings) {
 		ASSERT_EQ(writer.text(), reference.text());
 	}
 }
+
+/**
+ * @brief Проверка пустого писателя YAML
+ *
+ * @details Свежий писатель обязан давать пустой текст, а завершение
+ *          без записанного значения обязано пройти пустым результатом
+ *
+ */
+TEST(CodecYamlWriter, EmptyWriterFinishSucceedsEmpty) {
+	// Писатель разметки YAML без записанного значения
+	yaml::writer_t writer;
+	// Свежий писатель обязан давать пустой текст
+	ASSERT_TRUE(writer.text().empty());
+	// Завершение без значения обязано пройти с пустым текстом
+	ASSERT_TRUE(writer.finish());
+	// Текст после пустого завершения обязан остаться пустым
+	ASSERT_TRUE(writer.text().empty());
+}

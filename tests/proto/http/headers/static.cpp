@@ -5567,3 +5567,73 @@ TEST_F(HeadersFixture, DirectionByStatusValueTest){
 	// Проверяем что заголовок адресата в ответе сохранён
 	ASSERT_NE(response.find("host: example.com\r\n"), std::string::npos);
 }
+
+/**
+ * @brief Проверка пустого набора заголовков
+ *
+ * @details Свежий набор обязан не иметь полей, поиск любого имени обязан
+ *          отказать, а печать пустого набора обязана дать пустую строку
+ *
+ */
+TEST_F(HeadersFixture, EmptyHeadersRefuseLookupTest){
+	// Свежий набор заголовков фикстуры обязан быть пуст
+	ASSERT_TRUE(this->_headers->empty());
+	// Поиск любого имени в пустом наборе обязан отказать
+	ASSERT_FALSE(this->_headers->has("host"));
+	// Поиск пустого имени в пустом наборе обязан отказать
+	ASSERT_FALSE(this->_headers->has(""));
+	// Итератор поиска в пустом наборе обязан указать конец набора
+	ASSERT_EQ(this->_headers->find("host"), this->_headers->end());
+	// Печать пустого набора обязана дать только завершающие пустые строки
+	ASSERT_LE(this->_headers->print(proto_t::HTTP1).size(), static_cast <size_t> (4));
+}
+
+/**
+ * @brief Проверка слияния пустого набора заголовков
+ *
+ * @details Слияние пустого набора в пустой и в заполненный наборы обязано
+ *          оставлять наборы неизменными, а слияние заполненного в пустой
+ *          обязано перенести поля
+ *
+ */
+TEST_F(HeadersFixture, MergeEmptyHeadersTest){
+	// Пустой набор источника слияния
+	headers_t empty;
+	// Слияние пустого набора в пустой набор фикстуры обязано не менять пустоту
+	this->_headers->merge(empty);
+	// Набор фикстуры после слияния пустого обязан остаться пустым
+	ASSERT_TRUE(this->_headers->empty());
+	// Заполненный набор источника слияния
+	headers_t source;
+	// Добавляем заголовок в источник слияния
+	ASSERT_TRUE(source.emplace("x-source", "value"));
+	// Слияние заполненного набора в пустой обязано перенести поле
+	this->_headers->merge(source);
+	// Набор фикстуры после слияния обязан нести поле источника
+	ASSERT_TRUE(this->_headers->has("x-source"));
+	// Слияние пустого набора в заполненный обязано не менять набор
+	this->_headers->merge(empty);
+	// Поле источника обязано сохраниться после пустого слияния
+	ASSERT_TRUE(this->_headers->has("x-source"));
+}
+
+/**
+ * @brief Проверка поиска заголовка по имени с пробелами по краям
+ *
+ * @details Имя с ведущими и завершающими пробелами обязано отказывать
+ *          поиску, как и имя из одних пробелов и пустое имя
+ *
+ */
+TEST_F(HeadersFixture, LookupBySpacedNameTest){
+	// Присваиваем набор с единственным заголовком адресата
+	(* this->_headers) = headers_t::fields_t {
+		// Собираем единственный заголовок адресата
+		headers_t::header_t{}.from("Host", "example.com")
+	};
+	// Поиск по имени с пробелами по краям обязан отказать: тримминга имени нет
+	ASSERT_FALSE(this->_headers->has("  Host  "));
+	// Поиск по имени из одних пробелов обязан отказать
+	ASSERT_FALSE(this->_headers->has("   "));
+	// Поиск по пустому имени обязан отказать
+	ASSERT_FALSE(this->_headers->has(""));
+}

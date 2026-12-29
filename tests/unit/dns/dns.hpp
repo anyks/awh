@@ -79,6 +79,11 @@ class DNSStubServer {
 		 *
 		 */
 		uint16_t _qtype;
+		/**
+		 * Вид порчи ответа: 0 — испорченный указатель имени,
+		 * 1 — испорченная длина метки в данных записи CNAME
+		 */
+		uint8_t _broken;
 	private:
 		// Признак работы нити сервера
 		std::atomic <bool> _running;
@@ -101,6 +106,14 @@ class DNSStubServer {
 		 *
 		 */
 		uint16_t port() const noexcept;
+		/**
+		 * @brief Метод установки вида порчи ответа
+		 *
+		 * @param broken вид порчи: 0 — испорченный указатель имени в ответе,
+		 *               1 — испорченная длина метки в данных записи CNAME
+		 *
+		 */
+		void setBroken(const uint8_t broken) noexcept;
 		/**
 		 * @brief Метод получения числа принятых сервером вопросов
 		 *

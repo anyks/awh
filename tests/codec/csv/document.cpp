@@ -4310,3 +4310,19 @@ TEST(CodecCsvDocument, EmptyDocumentHasNoRecords) {
 	// Заголовок документа без записей обязан остаться пустым
 	ASSERT_TRUE(document.header().empty());
 }
+
+/**
+ * @brief Проверка поиска поля в пустом документе CSV
+ *
+ * @details Свежий документ без записей обязан отказывать извлечению
+ *          поля по отсутствующей строке и отсутствующему столбцу
+ *
+ */
+TEST(CodecCsvDocument, EmptyDocumentRefusesLookup) {
+	// Документ таблицы CSV без записей
+	const csv::document_t document;
+	// Извлечение отсутствующей строки обязано дать пустую строку
+	ASSERT_TRUE(document.get(424242, 0).empty());
+	// Извлечение отсутствующего столбца обязано дать пустую строку
+	ASSERT_TRUE(document.get(0, 424242).empty());
+}

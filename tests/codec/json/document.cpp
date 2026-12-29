@@ -4544,3 +4544,19 @@ TEST(CodecJsonDocument, EmptyTreeWritesAndRefusesLookup) {
 	// Ошибка разбора пустой строки обязана быть установлена
 	ASSERT_NE(document.error(), json::error_t::NONE);
 }
+
+/**
+ * @brief Проверка поиска поля в пустом документе JSON
+ *
+ * @details Свежий документ без записей обязан отказывать поиску
+ *          отсутствующего поля, а пустой путь обязан отказать так же
+ *
+ */
+TEST(CodecJsonDocument, EmptyDocumentRefusesLookup) {
+	// Документ JSON без записей
+	const json::document_t document;
+	// Поиск отсутствующего поля обязан отказать недействительным значением
+	ASSERT_FALSE(document.at("/missing").valid());
+	// Поиск по пустому пути обязан отказать недействительным значением
+	ASSERT_FALSE(document.at("").valid());
+}

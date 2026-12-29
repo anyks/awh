@@ -2943,3 +2943,19 @@ TEST(CodecCefDocument, EmptyDocumentHasNoRecords) {
 	// Запись пустого документа обязана дать пустую строку
 	ASSERT_TRUE(document.dump().empty());
 }
+
+/**
+ * @brief Проверка поиска поля в пустом документе CEF
+ *
+ * @details Свежий документ без записей обязан отказывать поиску
+ *          отсутствующего поля и поиску по пустому пути
+ *
+ */
+TEST(CodecCefDocument, EmptyDocumentRefusesLookup) {
+	// Документ события CEF без записей
+	const cef::document_t document;
+	// Поиск отсутствующего поля обязан отказать недействительным значением
+	ASSERT_FALSE(document.at("/missing").valid());
+	// Поиск по пустому пути обязан отказать недействительным значением
+	ASSERT_FALSE(document.at("").valid());
+}

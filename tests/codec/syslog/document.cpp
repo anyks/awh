@@ -2727,3 +2727,19 @@ TEST(CodecSysLogDocument, EmptyDocumentHasNoRecords) {
 	// Запись пустого документа обязана дать пустую строку
 	ASSERT_TRUE(document.dump().empty());
 }
+
+/**
+ * @brief Проверка поиска поля в пустом документе SysLog
+ *
+ * @details Свежий документ без записей обязан отказывать поиску
+ *          отсутствующего поля, а пустой путь обязан дать корень
+ *
+ */
+TEST(CodecSysLogDocument, EmptyDocumentRefusesLookup) {
+	// Документ системного журнала без записей
+	const syslog::document_t document;
+	// Поиск отсутствующего поля обязан отказать недействительным значением
+	ASSERT_FALSE(document.at("/missing").valid());
+	// Поиск по пустому пути обязан дать корень документа
+	ASSERT_TRUE(document.at("").valid());
+}

@@ -424,3 +424,45 @@ TEST_F(NTPUnitFixture, NtpSpoiledOwnAnswersExhaust) {
 		ASSERT_TRUE(errored || exhausted) << "режим порчи " << static_cast <uint32_t> (spoil);
 	}
 }
+
+/**
+ * @brief Проверка инициализации NTP-клиента без серверов
+ *
+ * @details Клиент без серверов обязан инициализироваться четвёртой
+ *          версией штатно, а шестая версия без серверов обязана отказать
+ *
+ */
+TEST_F(NTPUnitFixture, NtpInitWithoutServers) {
+	// Создаём объект NTP-клиента без серверов
+	awh::unit::ntp_t ntp;
+	// Устанавливаем короткий срок ожидания
+	ntp.setTimeout(100);
+	// Устанавливаем одно число попыток
+	ntp.setAttempts(1);
+	// Инициализируем клиента без серверов: обязано пройти
+	ASSERT_TRUE(ntp.init(awh::event::family_t::IPV4));
+	// Повторная инициализация без серверов обязана пройти
+	ASSERT_TRUE(ntp.init(awh::event::family_t::IPV4));
+	// Инициализация клиента шестой версии без серверов обязана отказать
+	ASSERT_FALSE(ntp.init(awh::event::family_t::IPV6));
+}
+
+/**
+ * @brief Проверка пустого префикса окружения NTP-клиента
+ *
+ * @details Пустой префикс окружения обязан приниматься настройкой,
+ *          а инициализация после него обязана пройти штатно
+ *
+ */
+TEST_F(NTPUnitFixture, NtpEmptyPrefixAccepted) {
+	// Создаём объект NTP-клиента
+	awh::unit::ntp_t ntp;
+	// Устанавливаем пустой префикс окружения: обязано быть безопасным
+	ntp.setPrefixEnvironment("");
+	// Устанавливаем настоящий префикс следом
+	ntp.setPrefixEnvironment("AWHNTP");
+	// Снова устанавливаем пустой префикс: обязано быть безопасным
+	ntp.setPrefixEnvironment("");
+	// Инициализируем клиента с пустым префиксом
+	ASSERT_TRUE(ntp.init(awh::event::family_t::IPV4));
+}

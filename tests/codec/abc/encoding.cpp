@@ -1060,3 +1060,23 @@ TEST(CodecAbcEncoding, RepairCatchesTheOverlongFormAndTheTruncatedTail) {
 		ASSERT_EQ(result, buffer) << "годная запись подменена знаком замены";
 	}
 }
+
+/**
+ * @brief Проверка исправления пустого буфера ABC
+ *
+ * @details Исправление пустого буфера обязано дать пустой результат,
+ *          а проверка валидности пустого текста обязана пройти
+ *
+ */
+TEST(CodecAbcEncoding, RepairEmptyBufferStaysEmpty) {
+	// Буфер исправленной пустой строки
+	vector <uint8_t> result = {0x41};
+	// Исправление пустого буфера обязано очистить результат
+	abc::repair(nullptr, 0, result);
+	// Результат после исправления пустого буфера обязан быть пуст
+	ASSERT_TRUE(result.empty());
+	// Пустой текст обязан проходить проверку валидности UTF-8
+	size_t position = 0;
+	// Проверка пустого текста обязана пройти
+	ASSERT_TRUE(abc::utf8(reinterpret_cast <const uint8_t *> (""), 0, position));
+}

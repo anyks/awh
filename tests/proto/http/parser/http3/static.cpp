@@ -4908,7 +4908,7 @@ TEST_F(ParserHttp3Fixture, FrameParserHelpersAndRefusals){
 	// Разбор заголовка без данных обязан отказать нехваткой данных
 	ASSERT_EQ(frame::parser::header(nullptr, 0, parsed), 0u);
 	// Код ошибки разбора нагрузки кадра
-	error_t error = error_t::H3_NO_ERROR;
+	awh::proto::http::h3::error_t error = awh::proto::http::h3::error_t::H3_NO_ERROR;
 	// Разобранное единственное целое нагрузки
 	uint64_t identifier = 0;
 	// Собираемая нагрузка единственного целого
@@ -4922,7 +4922,7 @@ TEST_F(ParserHttp3Fixture, FrameParserHelpersAndRefusals){
 	// Разбор пустой нагрузки обязан отказать ошибкой кадра
 	ASSERT_EQ(frame::parser::identifier(nullptr, 0, identifier, error), status_t::ERROR);
 	// Код ошибки обязан стать ошибкой кадра
-	ASSERT_EQ(error, error_t::H3_FRAME_ERROR);
+	ASSERT_EQ(error, awh::proto::http::h3::error_t::H3_FRAME_ERROR);
 	// Набор параметров соединения разбора
 	std::vector <frame::setting_entry_t> settings;
 	// Собираемая нагрузка параметров соединения
@@ -4976,21 +4976,21 @@ TEST_F(ParserHttp3Fixture, FrameParserHelpersAndRefusals){
 	// Разбор SETTINGS с нулевым указателем при ненулевой длине обязан отказать
 	ASSERT_EQ(frame::parser::settings(nullptr, 1, settings, error), status_t::ERROR);
 	// Код ошибки нулевого SETTINGS обязан стать ошибкой кадра
-	ASSERT_EQ(error, error_t::H3_FRAME_ERROR);
+	ASSERT_EQ(error, awh::proto::http::h3::error_t::H3_FRAME_ERROR);
 	// Оборванный varint идентификатора SETTINGS обязан отказать ошибкой кадра
 	const uint8_t brokenVarint[1] = {0xFF};
 	// Разбор оборванного идентификатора SETTINGS обязан отказать
 	ASSERT_EQ(frame::parser::settings(brokenVarint, sizeof(brokenVarint), settings, error), status_t::ERROR);
 	// Код ошибки оборванного идентификатора обязан стать ошибкой кадра
-	ASSERT_EQ(error, error_t::H3_FRAME_ERROR);
+	ASSERT_EQ(error, awh::proto::http::h3::error_t::H3_FRAME_ERROR);
 	// Оборванный varint идентификатора обещания обязан отказать ошибкой кадра
 	ASSERT_EQ(frame::parser::pushPromise(brokenVarint, sizeof(brokenVarint), promise, error), status_t::ERROR);
 	// Код ошибки оборванного обещания обязан стать ошибкой кадра
-	ASSERT_EQ(error, error_t::H3_FRAME_ERROR);
+	ASSERT_EQ(error, awh::proto::http::h3::error_t::H3_FRAME_ERROR);
 	// Оборванный varint идентификатора приоритета обязан отказать ошибкой кадра
 	ASSERT_EQ(frame::parser::priorityUpdate(static_cast <uint64_t> (frame_t::PRIORITY_UPDATE_PUSH), brokenVarint, sizeof(brokenVarint), priority, error), status_t::ERROR);
 	// Код ошибки оборванного приоритета обязан стать ошибкой кадра
-	ASSERT_EQ(error, error_t::H3_FRAME_ERROR);
+	ASSERT_EQ(error, awh::proto::http::h3::error_t::H3_FRAME_ERROR);
 }
 
 /**
@@ -5398,4 +5398,28 @@ TEST_F(ParserHttp3Fixture, ControlFrameInMessageStreamRefused){
 	ASSERT_FALSE(server.events.errors.empty());
 	// Код ошибки обязан указывать на неожиданный кадр
 	ASSERT_EQ(server.events.errors.front().first, awh::proto::http::h3::error_t::H3_FRAME_UNEXPECTED);
+}
+
+/**
+ * @brief Проверка пустого кадра неизвестного типа в управляющем потоке
+ *
+ * @details Кадр неизвестного типа с пустой нагрузкой в управляющем потоке
+ *          после SETTINGS обязан пропускаться без ошибки соединения
+ *
+ */
+TEST_F(ParserHttp3Fixture, UnknownEmptyFrameInControlStream){
+	// Сторона сервера
+	endpoint_t server;
+	// Подготавливаем сторону сервера
+	this->setup(server, direct_t::REQUEST);
+	// Собираем управляющий поток с кадром параметров
+	std::string stream = ::unistream(static_cast <uint64_t> (unistream_t::CONTROL));
+	// Дописываем кадр параметров соединения
+	stream.append(::settings());
+	// Дописываем заголовок кадра неизвестного типа с пустой нагрузкой
+	frame::serialize::header(stream, 0x1F, 0);
+	// Подаём управляющий поток с параметрами и неизвестным кадром
+	ASSERT_EQ(this->feed(server, 2, stream), status_t::OK);
+	// Ошибок уровня соединения быть не должно
+	ASSERT_TRUE(server.events.errors.empty());
 }

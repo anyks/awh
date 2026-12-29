@@ -7228,3 +7228,74 @@ TEST(Regex, EngineStackPage) {
 	// Выполняем проверку отсутствия входов в тело без запаса
 	EXPECT_EQ(crowded, static_cast <uint64_t> (0));
 }
+
+/**
+ * @brief Проверка счётчика захватывающих групп движка после сборки
+ *
+ * @details Выражение без групп обязано дать ноль, выражение с двумя
+ *          группами обязано дать два, а вложенные группы обязаны
+ *          считаться по каждой открывающей скобке
+ *
+ */
+TEST(Regex, EngineCapturesCountAfterBuild) {
+	// Объект движка регулярных выражений
+	regex::engine_t engine;
+	// Сборка выражения без групп во внутренний образ движка обязана пройти
+	ASSERT_TRUE(engine.build("abc"));
+	// Число групп выражения без групп обязано быть нулевым
+	EXPECT_EQ(engine.captures(), 0u);
+	// Сборка выражения с двумя группами во внутренний образ обязана пройти
+	ASSERT_TRUE(engine.build("(a)(b)"));
+	// Число групп выражения с двумя группами обязано быть двумя
+	EXPECT_EQ(engine.captures(), 2u);
+	// Сборка выражения с вложенными группами во внутренний образ обязана пройти
+	ASSERT_TRUE(engine.build("((a)(b))"));
+	// Число групп вложенного выражения обязано быть тремя
+	EXPECT_EQ(engine.captures(), 3u);
+	// Сборка выражения только с незахватывающей группой обязана пройти
+	ASSERT_TRUE(engine.build("(?:a)"));
+	// Число групп незахватывающего выражения обязано быть нулевым
+	EXPECT_EQ(engine.captures(), 0u);
+}
+
+/**
+ * @brief Проверка счётчиков учёта путей и мер работы вне диапазона
+ *
+ * @details Путь и мера за пределом наборов обязаны давать нуль чтения
+ *          и молчать в учёте, а после сброса все счётчики обязаны быть нулевыми
+ *
+ */
+TEST(Regex, EngineProbeOutOfRangeCounters) {
+	/**
+	 * Если учёт при сборке не заведён
+	 */
+	ASSERT_TRUE(regex::enabled());
+	// Сбрасываем счётчики учёта путей и мер работы
+	regex::reset();
+	// Путь за пределом набора обязан читаться нулём
+	EXPECT_EQ(regex::count(static_cast <regex::path_t> (999)), static_cast <uint64_t> (0));
+	// Мера за пределом набора обязана читаться нулём
+	EXPECT_EQ(regex::amount(static_cast <regex::work_t> (999)), static_cast <uint64_t> (0));
+	// Учёт пути за пределом набора обязан молчать без аварии
+	regex::tick(static_cast <regex::path_t> (999));
+	// Учёт меры за пределом набора обязан молчать без аварии
+	regex::spend(static_cast <regex::work_t> (999), 5);
+	// Счётчик первого пути после сброса обязан остаться нулевым
+	EXPECT_EQ(regex::count(regex::path_t::PROBING), static_cast <uint64_t> (0));
+	// Счётчик первой меры после сброса обязан остаться нулевым
+	EXPECT_EQ(regex::amount(regex::work_t::STEPS), static_cast <uint64_t> (0));
+	// Учёт допустимого пути обязан нарастить его счётчик
+	regex::tick(regex::path_t::PROBING);
+	// Счётчик допустимого пути обязан стать unit
+	EXPECT_EQ(regex::count(regex::path_t::PROBING), static_cast <uint64_t> (1));
+	// Учёт допустимой меры обязан нарастить её счётчик
+	regex::spend(regex::work_t::STEPS, 7);
+	// Счётчик допустимой меры обязан стать семью
+	EXPECT_EQ(regex::amount(regex::work_t::STEPS), static_cast <uint64_t> (7));
+	// Сбрасываем счётчики повторно
+	regex::reset();
+	// Счётчик пути после сброса обязан вернуться в ноль
+	EXPECT_EQ(regex::count(regex::path_t::PROBING), static_cast <uint64_t> (0));
+	// Счётчик меры после сброса обязан вернуться в ноль
+	EXPECT_EQ(regex::amount(regex::work_t::STEPS), static_cast <uint64_t> (0));
+}

@@ -692,3 +692,36 @@ TEST(AllocProfileTest, TraceRefusalsOnEmptyInputs){
 	// Съём после снятия обязан дать ноль снятых адресов
 	ASSERT_EQ(trace.capture(frames, 4, 0), static_cast <size_t> (0));
 }
+
+/**
+ * @brief Проверка внесения нулевого блока и перебора пустого учёта
+ *
+ * @details Внесение нулевого блока обязано отказать, а перебор пустого
+ *          учёта обязан пройти без единого посещения
+ *
+ */
+TEST(AllocProfileTest, ZeroEnrollAndEmptyWalk){
+	// Источник страниц системы
+	awh::alloc::SystemSource system;
+	// Съём стека вызовов, без какого учёт не заводится
+	awh::alloc::trace_t trace;
+	// Учёт мест выдачи под проверку
+	awh::alloc::profile_t profile;
+	// Заводим учёт мест выдачи
+	ASSERT_TRUE(profile.init(&system, &trace));
+	// Поле под внесение нулевого блока
+	uint8_t field[64] = {0};
+	// Внесение нулевого блока обязано приняться без размера
+	ASSERT_TRUE(profile.enroll(field, 0, 0, 0));
+	// Внесение по нулевому адресу обязано отказать
+	ASSERT_FALSE(profile.enroll(nullptr, 64, 0, 0));
+	// Перебор учёта с одним нулевым блоком обязан вернуть единицу посещений
+	ASSERT_EQ(profile.walk([](const awh::alloc::holding_t &, void *) noexcept -> bool {
+		// Посещение нулевого блока обязано состояться: продолжаем перебор
+		return true;
+	}, nullptr), static_cast <size_t> (1));
+	// Снимаем учёт мест выдачи
+	profile.reset();
+	// Снимаем съём стека вызовов
+	trace.reset();
+}

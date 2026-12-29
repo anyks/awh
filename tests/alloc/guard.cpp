@@ -645,4 +645,22 @@ TEST(GuardFixture, DisabledGuardStaysDisabled){
 	guard.reset();
 }
 
+/**
+ * @brief Проверка выключенного заслона при нулевом размере выдачи
+ *
+ * @details Заслон без источника обязан оставаться выключенным для любого
+ *          размера, а выдача нулевого размера обязана отказать пустым указателем
+ *
+ */
+TEST(GuardFixture, DisabledGuardZeroSizeStaysDisabled){
+	// Заслоны без источника
+	awh::alloc::guard_t guard;
+	// Заслон нулевой выдачи обязан отказать
+	EXPECT_EQ(guard.wanted(0), false);
+	// Выдача нулевого размера обязана отказать пустым указателем
+	EXPECT_EQ(guard.alloc(0), nullptr);
+	// Повторная проверка надобности обязана остаться выключенной
+	EXPECT_FALSE(guard.wanted(64));
+}
+
 #endif // !AWH_ALLOC_SANITIZED

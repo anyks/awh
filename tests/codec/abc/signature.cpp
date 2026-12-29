@@ -1542,3 +1542,45 @@ TEST_F(SignatureFixture, TheRefusedSignatureRecordIsLeftIntact) {
 			<< "отвергнутое снятие положило вид хэш-суммы: " << probe.name;
 	}
 }
+
+/**
+ * @brief Проверка снятия записи подписи из пустого буфера
+ *
+ * @details Снятие из пустого буфера обязано отказать с установленной
+ *          ошибкой, а поля записи подписи обязаны остаться нетронутыми
+ *
+ */
+TEST_F(SignatureFixture, UnpackEmptySignatureBufferRefused) {
+	// Разбираемая запись подписи владельца контейнера
+	abc::sign_t sign;
+	// Устанавливаем заведомые поля: они обязаны пережить отказ неприкосновенными
+	sign.kind = crypto_t::signature_t::RSA;
+	// Устанавливаем заведомый вид хэш-суммы
+	sign.hash = crypto_t::hash_t::SHA512;
+	// Код отказа снятия записи подписи
+	abc::error_t error = abc::error_t::NONE;
+	// Снятие из пустого буфера обязано отказать
+	ASSERT_FALSE(abc::unpack(nullptr, 0, sign, error));
+	// Причина отказа обязана быть объявлена
+	ASSERT_NE(error, abc::error_t::NONE);
+	// Вид подписи отказом не тронут обязан остаться
+	ASSERT_EQ(sign.kind, crypto_t::signature_t::RSA);
+	// Вид хэш-суммы отказом не тронут обязан остаться
+	ASSERT_EQ(sign.hash, crypto_t::hash_t::SHA512);
+}
+
+/**
+ * @brief Проверка отпечатка ключа с пустым именем
+ *
+ * @details Отпечаток ключа по пустому имени обязан отказать и оставить
+ *          буфер пустым, как и по отсутствующему имени
+ *
+ */
+TEST_F(SignatureFixture, FingerprintOfEmptyKeyNameRefused) {
+	// Буфер вырабатываемого отпечатка открытого ключа
+	vector <uint8_t> print = {0xAA};
+	// Отпечаток ключа по пустому имени обязан отказать
+	ASSERT_FALSE(abc::fingerprint(* this->_crypto, "", print));
+	// Буфер отпечатка после отказа обязан остаться пустым
+	ASSERT_TRUE(print.empty());
+}

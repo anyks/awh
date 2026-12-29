@@ -35,6 +35,7 @@
  */
 #include "../../src/alloc/internal/classes.inc"
 #include "../../src/alloc/internal/cache.inc"
+#include "../../src/alloc/internal/spin.inc"
 
 /**
  * Подключаем заголовочный файл набора
@@ -374,6 +375,39 @@ TEST(ClassLimitFixture, ClassBoundaryIsConfigurable){
 }
 
 /**
+ * @brief Тест построения разрядов с нулевой границей
+ *
+ * @details Нулевой довод обязан сойтись с границей умолчания: разряды
+ *          строятся, а размер по границе обслуживается
+ *
+ */
+TEST(ClassLimitFixture, ClassZeroBoundaryUsesDefault){
+	/**
+	 * Под санитайзером захвата нет, а без захвата проверять нечего
+	 */
+	/**
+	 * Под санитайзером тело проверки недостижимо
+	 */
+	#if AWH_ALLOC_SANITIZED
+		// Сообщаем пропуск проверки под санитайзером
+		GTEST_SKIP() << "захват под санитайзером не состоится";
+	/**
+	 * Без санитайзера захват обязан состояться
+	 */
+	#else
+		// Разряды размеров с нулевой границей
+		awh::alloc::classes_t classes;
+		// Строим разряды с нулевым доводом
+		ASSERT_GT(classes.init(0), static_cast <size_t> (0));
+		// Граница обязана сойтись с заявленной умолчанием
+		EXPECT_EQ(classes.maximum(), awh::alloc::Classes::DEFAULT);
+		// Размер по границе обязан получить разряд
+		EXPECT_LT(classes.index(awh::alloc::Classes::DEFAULT), classes.count())
+		 << "размер по границе разряда не получил";
+	#endif
+}
+
+/**
  * @brief Тест согласия прямого чтения места потока с чтением ключа
  *
  * @details Быстрый путь у macOS читает место потока НАПРЯМУЮ, минуя вызов: чтение ключа
@@ -583,4 +617,116 @@ TEST_F(AllocFixture, ZeroFillCoversEveryAllocationPath){
 		// Освобождаем выросший блок
 		::free(grown);
 	}
+}
+
+/**
+ * @brief Проверка отказа запрета у базового источника
+ *
+ * @details Базовый источник обязан отвечать отказом wire при любом
+ *          входе, а скрытие области базовым путём обязано дать обычную выдачу
+ *
+ */
+TEST(SourceLimit, BaseSourceWireAlwaysRefused){
+	/**
+	 * @brief Минимальный источник поверх системного без запрета страниц
+	 *
+	 */
+	class PlainSource : public awh::alloc::Source {
+		public:
+			// Выдача области минимальным источником не ведётся
+			void * alloc(const size_t, const size_t, size_t & actual) noexcept override {
+				// Выданный размер обязан обнулиться
+				actual = 0;
+				// Выдача обязана отказать пустым указателем
+				return nullptr;
+			}
+			// Отдача содержимого области минимальным источником не ведётся
+			bool purge(void *, const size_t) noexcept override {
+				// Отдача обязана отказать
+				return false;
+			}
+			// Возврат области минимальным источником не ведётся
+			bool release(void *, const size_t) noexcept override {
+				// Возврат обязан отказать
+				return false;
+			}
+			// Зерно выдачи минимального источника обязано быть страничным
+			size_t granularity() const noexcept override {
+				// Выводим страничное зерно
+				return 4096;
+			}
+	};
+	// Создаём минимальный источник на системной базе
+	PlainSource base;
+	// Живая область для wire-вызовов
+	char block[64] = {0};
+	// Запрет с желаемым флагом обязан отказать
+	ASSERT_FALSE(base.wire(block, sizeof(block), true));
+	// Запрет без желаемого флага обязан отказать
+	ASSERT_FALSE(base.wire(block, sizeof(block), false));
+	// Wire нулевого адреса обязан отказать
+	ASSERT_FALSE(base.wire(nullptr, 0, true));
+	// Скрытие области базовым путём обязано отказать пустым результатом при нулевом размере
+	size_t actual = 99;
+	// Признак состоявшегося укрытия
+	bool hidden = true;
+	// Скрытие нулевого размера обязано отказать пустым указателем
+	ASSERT_EQ(base.conceal(0, actual, hidden), nullptr);
+	// Признак укрытия после отказа обязан сброситься
+	ASSERT_FALSE(hidden);
+}
+
+/**
+ * @brief Проверка принудительного освобождения замка распределителя
+ *
+ * @details Захваченный замок обязан освобождаться reset() без освобождения
+ *          владельцем, а повторный захват после сброса обязан пройти
+ *
+ */
+TEST(AllocContractTest, SpinResetReleasesHeldLock){
+	// Замок распределителя памяти
+	awh::alloc::spin_t spin;
+	// Захватываем замок напрямую
+	spin.acquire();
+	// Принудительно освобождаем захваченный замок
+	spin.reset();
+	// Повторный захват после сброса обязан пройти без ожидания
+	spin.acquire();
+	// Освобождаем замок обычным путём
+	spin.release();
+	// Повторный сброс свободного замка обязан остаться безопасным
+	spin.reset();
+}
+
+/**
+ * @brief Проверка calloc нулевого размера при включённом обнулении
+ *
+ * @details Билет calloc с нулевым одним из множителей обязан вернуть
+ *          освобождаемый указатель либо ноль по договору C, и освобождение
+ *          его обязано пройти без аварии
+ *
+ */
+TEST_F(AllocFixture, CallocZeroArgumentsFreeable){
+	// Если распределитель захвата не производил
+	if(!awh::alloc::allocator::captured())
+		// Пропускаем проверку: захват под санитайзером не состоится
+		GTEST_SKIP() << "захват под санитайзером не состоится";
+	// Получаем действующие настройки
+	awh::alloc::options_t options = awh::alloc::allocator::options();
+	// Просим обнулять выдаваемое
+	options.fill = awh::alloc::fill_t::ZERO;
+	// Применяем настройки
+	awh::alloc::allocator::options(options);
+	// Выдаём calloc с нулевым числом элементов
+	void * zeroCount = ::calloc(0, 32);
+	// Выдача с нулевым числом элементов обязана пройти освобождаемо
+	::free(zeroCount);
+	// Выдаём calloc с нулевым размером элемента
+	void * zeroSize = ::calloc(32, 0);
+	// Выдача с нулевым размером элемента обязана пройти освобождаемо
+	::free(zeroSize);
+	// Выдаём calloc с обоими нулевыми множителями
+	void * zeroBoth = ::calloc(0, 0);
+	// Выдача с обоими нулевыми множителями обязана пройти освобождаемо
+	::free(zeroBoth);
 }

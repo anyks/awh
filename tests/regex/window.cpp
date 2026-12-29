@@ -267,3 +267,23 @@ TEST(Regex, PrefilterWindowedGuardPages) {
 		GTEST_SKIP() << "проверка требует защищённых страниц POSIX";
 	#endif
 }
+
+/**
+ * @brief Проверка оконного поиска с пустыми литералом и текстом
+ *
+ * @details Пустой текст с непустым литералом обязан дать отсутствие,
+ *          пустой литерал обязан дать отсутствие наравне
+ *
+ */
+TEST(Regex, WindowedEmptyTextAndNeedle) {
+	// Счёт отклонённых участков при поиске
+	size_t rejected = 12345;
+	// Пустой текст с литералом обязан дать отсутствие
+	ASSERT_EQ(regex::windowed("", "needle", 0, rejected), string_view::npos);
+	// Текст с литералом при пустом литерале обязан дать отсутствие
+	ASSERT_EQ(regex::windowed("needle", "", 3, rejected), string_view::npos);
+	// Пустой текст с пустым литералом обязан дать отсутствие
+	ASSERT_EQ(regex::windowed("", "", 0, rejected), string_view::npos);
+	// Начало поиска за пределами текста обязано дать отсутствие при непустом литерале
+	ASSERT_EQ(regex::windowed("needle", "needle", 100, rejected), string_view::npos);
+}

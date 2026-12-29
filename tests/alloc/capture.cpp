@@ -160,3 +160,19 @@ TEST(AllocCaptureTest, ForeignBlockSizeDoesNotRecurse){
 }
 
 #endif // (__APPLE__ || __MACH__) && !AWH_ALLOC_SANITIZED
+
+/**
+ * @brief Проверка разбора нулевого и чужого адресов
+ *
+ * @details Разбор нулевого адреса и адреса на стеке обязан дать нулевой
+ *          размер без принадлежности нашему распределителю
+ *
+ */
+TEST(AllocCaptureTest, ResolveNullAndForeignAddresses){
+	// Разбор нулевого адреса обязан дать нулевой размер
+	EXPECT_EQ(awh::alloc::allocator::resolve(nullptr).size, static_cast <size_t> (0));
+	// Адрес на стеке заведомо чужой распределителю
+	volatile int local = 0;
+	// Разбор чужого адреса обязан дать нулевой размер
+	EXPECT_EQ(awh::alloc::allocator::resolve(const_cast <const int *> (&local)).size, static_cast <size_t> (0));
+}

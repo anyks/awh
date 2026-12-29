@@ -2624,3 +2624,27 @@ TEST(Regex, StorageForgedLiteral) {
 		refuse(twisted);
 	}
 }
+
+/**
+ * @brief Проверка записи и чтения хранилища без единого выражения
+ *
+ * @details Пустой набор обязан записываться записью с нулевым числом
+ *          выражений, а чтение такой записи обязано дать пустой набор
+ *
+ */
+TEST(Regex, StorageEmptySetRoundtrip) {
+	// Создаём объект хранилища собранных выражений
+	const regex::storage_t storage;
+	// Запись хранилища собранных выражений
+	string record;
+	// Запись пустого набора обязана пройти
+	ASSERT_TRUE(storage.save({}, record)) << "код " << static_cast <uint32_t> (storage.error());
+	// Запись пустого набора обязана быть непустой как набор октетов
+	ASSERT_FALSE(record.empty());
+	// Набор восстановленных выражений
+	vector <regex::storage_t::exp_t> restored;
+	// Чтение записи пустого набора обязано пройти
+	ASSERT_TRUE(storage.load(record, restored)) << "код " << static_cast <uint32_t> (storage.error());
+	// Восстановленный набор обязан быть пустым
+	ASSERT_TRUE(restored.empty());
+}

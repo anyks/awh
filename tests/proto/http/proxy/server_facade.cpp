@@ -819,7 +819,7 @@ TEST_F(HttpProxyServerFacadeTest, TunnelDeadTargetRefused){
 	// Устанавливаем срок ожидания ответа прокси в секундах
 	limit.tv_sec = 10;
 	// Устанавливаем срок ожидания ответа прокси сырым клиентом
-	::setsockopt(handle, SOL_SOCKET, SO_RCVTIMEO, &limit, sizeof(limit));
+	::setsockopt(handle, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast <const char *> (&limit), sizeof(limit));
 	// Формируем запрос CONNECT на мёртвый порт назначения
 	const std::string request = "CONNECT 127.0.0.1:" + std::to_string(deadPort) + " HTTP/1.1\r\nHost: 127.0.0.1:" + std::to_string(deadPort) + "\r\n\r\n";
 	// Отправляем запрос CONNECT прокси
@@ -859,4 +859,28 @@ TEST_F(HttpProxyServerFacadeTest, TunnelDeadTargetRefused){
 	ASSERT_FALSE(outcome.timedOut) << "dead target tunnel check timed out";
 	// Проводной ответ прокси обязан быть ошибкой, а не успешным туннелем
 	ASSERT_EQ(outcome.wire.find("HTTP/1.1 200"), std::string::npos);
+}
+
+/**
+ * @brief Проверка повторного разрушения события сервера HTTP-прокси
+ *
+ * @details Повторное разрушение снятого события и неизвестного события
+ *          обязано оставаться безопасным многократно
+ *
+ */
+TEST_F(HttpProxyServerFacadeTest, ServerRepeatedDestroySafe){
+	// Создаём фасад сервера HTTP-прокси без запуска
+	awh::server::http_proxy_t server;
+	// Инициализируем событие сервера четвёртой версии адресации
+	const awh::event::id_t eid = server.init(awh::event::family_t::IPV4, awh::event::type_t::STREAM, awh::event::protocol_t::TCP);
+	// Событие сервера обязано быть создано с положительным идентификатором
+	ASSERT_GT(eid, 0);
+	// Первое разрушение созданного события обязано быть безопасным
+	server.destroy(eid);
+	// Повторное разрушение снятого события обязано быть безопасным
+	server.destroy(eid);
+	// Третье разрушение снятого события обязано быть безопасным
+	server.destroy(eid);
+	// Повторное разрушение неизвестного события обязано быть безопасным
+	server.destroy(424242);
 }

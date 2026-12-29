@@ -4270,3 +4270,115 @@ TEST_F(FacadeFixture, ServerPeerContextAndPauseAfterConnect) {
 	// Проверяем возобновление принятого клиента после соединения
 	ASSERT_TRUE(outcome.resumed);
 }
+
+/**
+ * @brief Проверка повторных вызовов жизненного цикла пустого сервера
+ *
+ * @details Повторные listen и stop без инициализированного события обязаны
+ *          отказывать многократно без аварии
+ *
+ */
+TEST_F(FacadeFixture, ServerEmptyLifecycleRepeatedRefusals) {
+	// Создаём фасад сервера без события
+	server_t server;
+	// Первый listen без события обязан отказать
+	ASSERT_FALSE(server.listen(100));
+	// Повторный listen без события обязан отказать
+	ASSERT_FALSE(server.listen(100));
+	// Остановка пустого сервера обязана быть безопасной
+	server.stop();
+	// Повторная остановка пустого сервера обязана быть безопасной
+	server.stop();
+	// Третий listen без события обязан отказать
+	ASSERT_FALSE(server.listen(100));
+}
+
+/**
+ * @brief Проверка повторных вызовов жизненного цикла пустого клиента
+ *
+ * @details Повторные start/stop без инициализированного события обязаны
+ *          оставаться безопасными многократно
+ *
+ */
+TEST_F(FacadeFixture, ClientEmptyLifecycleRepeatedSafe) {
+	// Создаём фасад клиента без события
+	client_t client;
+	// Остановка пустого клиента обязана быть безопасной
+	client.stop();
+	// Повторная остановка пустого клиента обязана быть безопасной
+	client.stop();
+	// Отключение пустого клиента обязано отказать
+	ASSERT_FALSE(client.disconnect());
+	// Повторное отключение пустого клиента обязано отказать
+	ASSERT_FALSE(client.disconnect());
+	// Третья остановка пустого клиента обязана быть безопасной
+	client.stop();
+}
+
+/**
+ * @brief Проверка повторной регистрации callback пустого клиента
+ *
+ * @details Регистрация пустого callback-объекта на клиенте без события
+ *          обязана быть безопасной многократно
+ *
+ */
+TEST_F(FacadeFixture, ClientEmptyCallbackRepeatedSafe) {
+	// Создаём фасад клиента без события
+	client_t client;
+	// Единый объект подписки клиента без обработчиков
+	awh::callback_t subscription;
+	// Первая регистрация подписки обязана быть безопасной
+	client.callback(subscription);
+	// Повторная регистрация подписки обязана быть безопасной
+	client.callback(subscription);
+	// Третья регистрация подписки обязана быть безопасной
+	client.callback(subscription);
+}
+
+/**
+ * @brief Проверка повторной регистрации callback пустого сервера
+ *
+ * @details Регистрация пустого callback-объекта на сервере без события
+ *          обязана быть безопасной многократно
+ *
+ */
+TEST_F(FacadeFixture, ServerEmptyCallbackRepeatedSafe) {
+	// Создаём фасад сервера без события
+	server_t server;
+	// Единый объект подписки сервера без обработчиков
+	awh::callback_t subscription;
+	// Первая регистрация подписки обязана быть безопасной
+	server.callback(subscription);
+	// Повторная регистрация подписки обязана быть безопасной
+	server.callback(subscription);
+	// Третья регистрация подписки обязана быть безопасной
+	server.callback(subscription);
+}
+
+/**
+ * @brief Проверка локальных настроек кластера unit-сервера без запуска
+ *
+ * @details Режим кластера обязан храниться параметрами сервера, а счётчик
+ *          процессов без заведённого кластера обязан читаться нулём
+ *
+ */
+TEST_F(FacadeFixture, ServerClusterLocalSettingsWithoutStart) {
+	// Создаём фасад сервера без события
+	server_t server;
+	// Устанавливаем имя кластера сервера: обязано быть безопасным
+	server.clusterName("unit-server-cluster");
+	// Устанавливаем максимальное число процессов кластера
+	server.clusterCount(2);
+	// Без заведённого кластера счётчик процессов обязан читаться нулём
+	ASSERT_EQ(server.clusterCount(), 0);
+	// Устанавливаем режим кластера включённым
+	server.clusterMode(awh::event::mode_t::ENABLED);
+	// Режим кластера обязан читаться из параметров сервера
+	ASSERT_EQ(static_cast <uint8_t> (server.clusterMode()), static_cast <uint8_t> (awh::event::mode_t::ENABLED));
+	// Отключаем режим кластера обратно
+	server.clusterMode(awh::event::mode_t::DISABLED);
+	// Отключённый режим кластера обязан читаться обратно
+	ASSERT_EQ(static_cast <uint8_t> (server.clusterMode()), static_cast <uint8_t> (awh::event::mode_t::DISABLED));
+	// Устанавливаем пустое имя кластера: обязано быть безопасным
+	server.clusterName("");
+}

@@ -10132,3 +10132,31 @@ TEST_F(ParserHttp2Fixture, ConnectProtocolRevokeRefusedTest){
 	// Проверяем что код ошибки соответствует протоколу
 	ASSERT_EQ(events.errorCode, parser_http2_t::error_t::PROTOCOL_ERROR);
 }
+
+/**
+ * @brief Метод проверки разбора пустого ввода парсером HTTP/2
+ *
+ * @details Нулевая длина до preface обязана приниматься без разобранного
+ *          сообщения, а короткий заголовок кадра обязан отклоняться
+ *
+ */
+TEST_F(ParserHttp2Fixture, EmptyAndShortInputTest){
+	// Создаём объект парсера сервера
+	auto server = this->make(direct_t::REQUEST);
+	// Создаём объект сборщика событий парсера
+	events_t events;
+	// Подписываем сборщик событий на все функции обратного вызова парсера
+	this->attach(* server, events);
+	// Пустой ввод обязан принять ноль байт
+	ASSERT_EQ(server->parse("", 0), 0u);
+	// Ошибок после пустого ввода быть не обязано
+	ASSERT_FALSE(events.errorFired);
+	// Короткий заголовок кадра обязан разбираться в отказ заголовка
+	h2::frame::header_t header;
+	// Разобранная нагрузка короткого заголовка обязана отказать
+	const uint8_t shortBytes[4] = {0, 0, 0, 0};
+	// Разбор короткого заголовка обязан отказать
+	ASSERT_FALSE(h2::frame::parser::header(shortBytes, sizeof(shortBytes), header));
+	// Пустой ввод разбора заголовка обязан отказать
+	ASSERT_FALSE(h2::frame::parser::header(nullptr, 0, header));
+}

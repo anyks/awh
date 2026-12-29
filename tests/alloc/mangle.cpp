@@ -259,3 +259,34 @@ TEST(AllocMangleTest, ListsSurviveChurn){
 }
 
 #endif // !AWH_ALLOC_SANITIZED
+
+/**
+ * @brief Проверка повторных выдач после посева зерна перемешивания
+ *
+ * @details Повторные выдачи и освобождения обязаны работать штатно:
+ *          зерно посеяно однажды, и дальнейшая работа его не меняет
+ *
+ */
+TEST(AllocMangleTest, RepeatedAllocationsKeepWorkingAfterSeed){
+	// Выдаём три блока подряд
+	void * first = ::malloc(48);
+	// Первый блок обязан быть выдан
+	ASSERT_NE(first, nullptr);
+	// Выдаём второй блок подряд
+	void * second = ::malloc(48);
+	// Второй блок обязан быть выдан и отличаться от первого
+	ASSERT_NE(second, nullptr);
+	ASSERT_NE(first, second);
+	// Освобождаем первый блок
+	::free(first);
+	// Освобождаем второй блок
+	::free(second);
+	// Выдаём блок того же размера снова
+	void * again = ::malloc(48);
+	// Повторная выдача обязана состояться
+	ASSERT_NE(again, nullptr);
+	// Повторная выдача обязана вернуть последний освобождённый блок
+	EXPECT_EQ(again, second);
+	// Освобождаем повторно выданный блок
+	::free(again);
+}

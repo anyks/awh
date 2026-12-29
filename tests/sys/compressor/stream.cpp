@@ -786,3 +786,45 @@ TEST_F(CompressorFixture, StreamCharVectorFailureInvalidatesTest){
 	// Проверяем что поток компрессии остался валиден
 	ASSERT_TRUE(encoder.valid());
 }
+
+/**
+ * @brief Тест пустой порции потоковой компрессии
+ *
+ * @details Пустая порция с FINISH обязана дать валидный кадр, разбираемый
+ *          в пустую строку, а пустой вход декомпрессии обязан остаться валидным
+ *
+ */
+TEST_F(CompressorFixture, StreamEmptyPushTest){
+	// Создаём потоковую сессию компрессии
+	awh::compressor::stream_t encoder = this->_compressor->stream(awh::compressor::method_t::GZIP, awh::compressor::event_t::ENCODE);
+	// Проверяем что поток компрессии валиден
+	ASSERT_TRUE(encoder.valid());
+	// Буфер выхода пустой порции
+	std::string part;
+	// Подаём пустую порцию с завершением потока
+	encoder.push("", part, awh::compressor::flush_t::FINISH);
+	// Пустой кадр обязан быть непустым как набор октетов
+	ASSERT_FALSE(part.empty());
+	// Создаём потоковую сессию декомпрессии
+	awh::compressor::stream_t decoder = this->_compressor->stream(awh::compressor::method_t::GZIP, awh::compressor::event_t::DECODE);
+	// Проверяем что поток декомпрессии валиден
+	ASSERT_TRUE(decoder.valid());
+	// Буфер разобранного пустого кадра
+	std::string restored;
+	// Подаём пустой кадр в декомпрессию с завершением
+	decoder.push(part.data(), part.size(), restored, awh::compressor::flush_t::FINISH);
+	// Разобранный пустой кадр обязан дать пустую строку
+	ASSERT_TRUE(restored.empty());
+	// Создаём вторую сессию декомпрессии для пустого входа
+	awh::compressor::stream_t emptyDecoder = this->_compressor->stream(awh::compressor::method_t::GZIP, awh::compressor::event_t::DECODE);
+	// Проверяем что вторая сессия декомпрессии валидна
+	ASSERT_TRUE(emptyDecoder.valid());
+	// Буфер выхода пустого входа
+	std::string nothing;
+	// Подаём пустой вход с завершением: поток обязан остаться валидным
+	emptyDecoder.push("", nothing, awh::compressor::flush_t::FINISH);
+	// Поток после пустого входа обязан остаться валидным без выхода
+	ASSERT_TRUE(emptyDecoder.valid());
+	// Выход пустого входа обязан остаться пустым
+	ASSERT_TRUE(nothing.empty());
+}

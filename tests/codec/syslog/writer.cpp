@@ -1951,3 +1951,19 @@ TEST(CodecSysLogWriter, LegacyStandardKnowsNoLengthLimits) {
 	// Выполняем проверку того, что запись собрана, пределом не стеснённая
 	EXPECT_FALSE(document.dump().empty()) << "предел RFC 5424 наложен на запись RFC 3164";
 }
+
+/**
+ * @brief Проверка пустого документа SysLog на запись
+ *
+ * @details Свежий документ SysLog обязан давать пустой текст записи
+ *          с установленной ошибкой пустого документа
+ *
+ */
+TEST(CodecSysLogWriter, EmptyDocumentWritesEmpty) {
+	// Документ системного журнала без записей
+	syslog::document_t document;
+	// Запись пустого документа обязана дать пустой текст
+	ASSERT_TRUE(document.dump().empty());
+	// Запись пустого документа обязана отказать с установленной ошибкой
+	ASSERT_NE(document.error(), syslog::error_t::NONE);
+}

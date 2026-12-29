@@ -810,3 +810,24 @@ TEST(CodecAbcHeader, TheRefusedHeaderIsLeftIntact) {
 	ASSERT_EQ(target.flags, static_cast <uint16_t> (abc::flag_t::NONE))
 		<< "отвергнутое снятие положило разряды свойств контейнера";
 }
+
+/**
+ * @brief Проверка снятия заголовка из пустого буфера
+ *
+ * @details Снятие из пустого буфера обязано отказать с установленной
+ *          ошибкой, а поля заголовка обязаны остаться нетронутыми
+ *
+ */
+TEST(CodecAbcHeader, UnpackEmptyBufferRefused) {
+	// Заголовок, куда идёт снятие
+	abc::header_t target;
+	// Код отказа снятия заголовка
+	abc::error_t error = abc::error_t::NONE;
+	// Снятие из пустого буфера обязано отказать
+	ASSERT_FALSE(target.unpack(nullptr, 0, error));
+	// Код отказа обязан быть установлен
+	ASSERT_NE(error, abc::error_t::NONE);
+	// Поля заголовка после отказа обязаны остаться нулевыми
+	ASSERT_EQ(target.records, 0ull);
+	ASSERT_EQ(target.length, 0ull);
+}

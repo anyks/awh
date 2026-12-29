@@ -5314,3 +5314,45 @@ TEST_F(WebsocketFacadeTest, ClientRefusalsWithoutConnection){
 	// Отправка по неизвестному потоку обязана вернуть нуль
 	ASSERT_EQ(client.send(424242, "data", 4), 0U);
 }
+
+/**
+ * @brief Проверка повторного закрытия websocket-клиента без соединения
+ *
+ * @details Повторное закрытие без соединения обязано оставаться безопасным,
+ *          а ping и отправка после закрытия обязаны отказывать
+ *
+ */
+TEST_F(WebsocketFacadeTest, ClientRepeatedCloseWithoutConnection){
+	// Создаём фасад websocket-клиента без соединения
+	awh::client::websocket_t client;
+	// Первое закрытие без соединения обязано быть безопасным
+	client.close(1000, "bye");
+	// Повторное закрытие без соединения обязано быть безопасным
+	client.close(1000, "bye");
+	// PING после повторного закрытия обязан отказать
+	ASSERT_FALSE(client.ping("data", 4));
+	// Отправка после повторного закрытия обязана вернуть нуль
+	ASSERT_EQ(client.send("data", 4), 0U);
+	// Третье закрытие без соединения обязано быть безопасным
+	client.close();
+}
+
+/**
+ * @brief Проверка повторного PING websocket-клиента без соединения
+ *
+ * @details Повторные ручные PING без соединения обязаны отказывать,
+ *          а отправка после них обязана остаться нулевой
+ *
+ */
+TEST_F(WebsocketFacadeTest, ClientRepeatedPingWithoutConnection){
+	// Создаём фасад websocket-клиента без соединения
+	awh::client::websocket_t client;
+	// Первый ручной PING без соединения обязан отказать
+	ASSERT_FALSE(client.ping("data", 4));
+	// Повторный ручной PING без соединения обязан отказать
+	ASSERT_FALSE(client.ping("data", 4));
+	// Пустой PING без соединения обязан отказать
+	ASSERT_FALSE(client.ping());
+	// Отправка после повторных PING обязана вернуть нуль
+	ASSERT_EQ(client.send("data", 4), 0U);
+}

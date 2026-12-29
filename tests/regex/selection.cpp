@@ -308,3 +308,35 @@ TEST(Regex, CodegenSelectionRestore) {
 		}
 	}
 }
+
+/**
+ * @brief Проверка отказа восстановления сопоставителя из пустой записи
+ *
+ * @details Пустая запись обязана отказывать восстановлению без смещения
+ *          чтения, а нулевая запись с нулевым смещением обязана отказать тем же путём
+ *
+ */
+TEST(Regex, CodegenRestoreEmptyRecord) {
+	/**
+	 * Если порождение машинного кода недоступно
+	 */
+	if(!regex::emitter_t::available() || !regex::assembly_t::available())
+		// Пропускаем проверку JIT
+		GTEST_SKIP() << "порождение машинного кода недоступно";
+	// Создаём движок регулярных выражений
+	regex::engine_t engine;
+	// Создаваемое выражение с ведущим литералом
+	regex::expression_t expression;
+	// Собираем выражение с ведущим литералом в JIT
+	ASSERT_TRUE(engine.build("abcd([0-9]+)", static_cast <uint32_t> (regex::flag_t::JIT), expression));
+	// Проверяем наличие JIT у собранного выражения
+	ASSERT_NE(expression.machine, nullptr);
+	// Восстанавливаемый сопоставитель
+	regex::codegen_t restored;
+	// Смещение чтения пустой записи
+	size_t offset = 0;
+	// Восстановление из пустой записи обязано отказать
+	ASSERT_FALSE(restored.restore("", offset, expression.forward));
+	// Смещение чтения после отказа обязано остаться прежним
+	ASSERT_EQ(offset, static_cast <size_t> (0));
+}

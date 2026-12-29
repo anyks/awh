@@ -807,3 +807,27 @@ TEST(CodecAbcCommon, TheSegmentWithATruncatedEscapeIsRefused) {
 		ASSERT_EQ(result, string_view{"поле/звено"});
 	}
 }
+
+/**
+ * @brief Проверка пустого звена пути ABC
+ *
+ * @details Разбор пустого пути обязан отказать с очисткой результата
+ *          и без недействительности
+ *
+ */
+TEST(CodecAbcCommon, EmptySegmentParsesEmpty) {
+	// Смещение разбора пути
+	size_t offset = 0;
+	// Выдаваемое звено пути
+	string_view result = "keep";
+	// Вместилище отменённого звена пути
+	string buffer;
+	// Признак недействительности пути
+	bool invalid = true;
+	// Разбор пустого пути обязан отказать
+	ASSERT_FALSE(abc::segment(string_view{}, offset, result, buffer, invalid));
+	// Результат после отказа обязан очиститься
+	ASSERT_TRUE(result.empty());
+	// Пустой путь обязан не объявляться недействительным
+	ASSERT_FALSE(invalid);
+}

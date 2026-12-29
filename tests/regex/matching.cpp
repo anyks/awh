@@ -43,6 +43,8 @@
 #include "../../include/regex/engine.hpp"
 #include "../../include/regex/parser.hpp"
 #include "../../include/regex/compiler.hpp"
+#include "../../include/regex/prefilter.hpp"
+#include "../../src/regex/internal/helpers.inc"
 
 /**
  * @brief Пространство имён проверок этого файла
@@ -1030,4 +1032,24 @@ TEST(Regex, EmptySubjectMatching) {
 	// Границы необязательного совпадения обязаны быть нулевыми в обеих точках
 	EXPECT_EQ(bounds.front().first, static_cast <size_t> (0));
 	EXPECT_EQ(bounds.front().second, static_cast <size_t> (0));
+}
+
+/**
+ * @brief Проверка поиска байта при нулевой длине и пустом указателе
+ *
+ * @details Нулевая длина обязана дать отсутствие, а нулевой указатель
+ *          при нулевой длине обязан дать отсутствие без обращения
+ *
+ */
+TEST(Regex, ByteSearchZeroLength) {
+	// Байт для поиска в пустом участке
+	const uint8_t byte = 0x41;
+	// Поиск при нулевой длине обязан дать отсутствие
+	ASSERT_EQ(regex::findByte(&byte, 0x41, 0), nullptr);
+	// Поиск по нулевому указателю при нулевой длине обязан дать отсутствие
+	ASSERT_EQ(regex::findByte(nullptr, 0x41, 0), nullptr);
+	// Поиск отсутствующего байта в однобайтном участке обязан дать отсутствие
+	ASSERT_EQ(regex::findByte(&byte, 0x42, 1), nullptr);
+	// Поиск присутствующего байта в однобайтном участке обязан найти его адрес
+	ASSERT_EQ(regex::findByte(&byte, 0x41, 1), static_cast <const void *> (&byte));
 }

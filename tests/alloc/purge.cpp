@@ -2336,3 +2336,33 @@ TEST_F(AllocFixture, OnFreePurgeReturnsOnFree){
 	awh::alloc::allocator::options(options);
 }
 
+
+/**
+ * @brief Проверка повторной отдачи свободного без накопления
+ *
+ * @details Второй подряд запрос отдачи обязан дать ноль отданного:
+ *          свободного в куче после первой отдачи не остаётся
+ *
+ */
+TEST_F(AllocFixture, RepeatedPurgeWithoutFreeGivesZero) {
+	// Получаем действующие настройки
+	awh::alloc::options_t options = awh::alloc::allocator::options();
+	// Задаём ручную отдачу лишь по просьбе
+	options.purgeMode = awh::alloc::purge_t::MANUAL;
+	// Снимаем пороги отдачи для полной отдачи сразу
+	options.purgeDelay = 0;
+	// Снимаем порог куска отдачи
+	options.purgeBlock = 0;
+	// Снимаем порог свободного для отдачи
+	options.purgeFree = 0;
+	// Применяем настройки ручной отдачи
+	awh::alloc::allocator::options(options);
+	// Набираем и освобождаем память для накопления свободного
+	::churn(4096, 8192);
+	// Первая отдача обязана отдать накопленное свободное
+	(void) awh::alloc::allocator::purge();
+	// Вторая отдача подряд обязана дать ноль отданного
+	EXPECT_EQ(awh::alloc::allocator::purge(), static_cast <size_t> (0));
+	// Свободного в страничной куче после отдач обязано не статься
+	EXPECT_EQ(awh::alloc::allocator::property(awh::alloc::property_t::PAGEFREE), static_cast <size_t> (0));
+}

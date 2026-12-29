@@ -4414,3 +4414,35 @@ TEST(CodecTomlDocument, EmptyDocumentHasNoRecords) {
 	// Документ после разбора пустой строки обязан остаться пустым
 	ASSERT_TRUE(document.empty());
 }
+
+/**
+ * @brief Проверка поиска поля в пустом документе TOML
+ *
+ * @details Свежий документ без записей обязан отказывать поиску
+ *          отсутствующего поля, а пустой путь обязан дать корень
+ *
+ */
+TEST(CodecTomlDocument, EmptyDocumentRefusesLookup) {
+	// Документ настроек TOML без записей
+	const toml::document_t document;
+	// Поиск отсутствующего поля обязан отказать недействительным значением
+	ASSERT_FALSE(document.at("/missing").valid());
+	// Поиск по пустому пути обязан дать корень документа
+	ASSERT_TRUE(document.at("").valid());
+}
+
+/**
+ * @brief Проверка поиска отсутствующей секции в пустом документе TOML
+ *
+ * @details Свежий документ без записей обязан отказывать поиску
+ *          отсутствующей секции недействительным значением
+ *
+ */
+TEST(CodecTomlDocument, EmptyDocumentRefusesSectionLookup) {
+	// Документ настроек TOML без записей
+	const toml::document_t document;
+	// Поиск отсутствующей секции обязан отказать недействительным значением
+	ASSERT_FALSE(document.at("/missing-section").valid());
+	// Поиск отсутствующего ключа обязан отказать недействительным значением
+	ASSERT_FALSE(document.at("missing-key").valid());
+}

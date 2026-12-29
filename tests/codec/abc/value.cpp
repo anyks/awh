@@ -2677,3 +2677,43 @@ TEST(CodecAbcValue, DeepTreeResetToEmptyDropsChildren){
 	// Размер перечня обязан обнулиться после сброса карты
 	ASSERT_EQ(tree.size(), static_cast <size_t> (0));
 }
+
+/**
+ * @brief Проверка значения ABC по умолчанию
+ *
+ * @details Свежее значение обязано нести недействительный вид, пустой
+ *          текст и непустой дамп записи NIL, а само значение недействительно
+ *
+ */
+TEST(CodecAbcValue, DefaultValueIsEmptyNil) {
+	// Свежее значение контейнера ABC без содержимого
+	abc::value_t value;
+	// Вид свежего значения обязан быть недействительным нулём перечисления
+	ASSERT_EQ(static_cast <uint8_t> (value.kind()), static_cast <uint8_t> (0));
+	// Текст свежего значения обязан быть пуст
+	ASSERT_TRUE(value.text().empty());
+	// Дамп свежего значения обязан быть непустой записью NIL
+	ASSERT_FALSE(value.dump().empty());
+	// Пустое значение обязано числиться недействительным
+	ASSERT_FALSE(value.valid());
+	// Размер свежего значения обязан быть нулевым
+	ASSERT_EQ(value.size(), static_cast <size_t> (0));
+}
+
+/**
+ * @brief Проверка поиска поля в пустом значении ABC
+ *
+ * @details Свежее значение обязано отказывать поиску любого поля
+ *          и любого индекса без выдачи значения
+ *
+ */
+TEST(CodecAbcValue, EmptyValueRefusesEveryLookup) {
+	// Свежее значение контейнера ABC без содержимого
+	const abc::value_t value;
+	// Поиск поля по имени обязан отказать недействительным значением
+	ASSERT_FALSE(value["missing"].valid());
+	// Поиск по индексу обязан отказать недействительным значением
+	ASSERT_FALSE(value[424242].valid());
+	// Размер свежего значения после поисков обязан остаться нулевым
+	ASSERT_EQ(value.size(), static_cast <size_t> (0));
+}

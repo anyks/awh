@@ -1425,3 +1425,19 @@ TEST(CodecCefWriter, RecordLimitsCloseTheRoundTrip) {
 		);
 	}
 }
+
+/**
+ * @brief Проверка пустого писателя CEF через документ
+ *
+ * @details Свежий документ CEF обязан давать пустой текст записи
+ *          с установленной ошибкой пустого документа
+ *
+ */
+TEST(CodecCefWriter, EmptyDocumentWritesEmpty) {
+	// Документ события CEF без записей
+	cef::document_t document;
+	// Свежий документ обязан числиться пустым на запись
+	ASSERT_TRUE(document.dump().empty());
+	// Запись пустого документа обязана отказать с установленной ошибкой
+	ASSERT_NE(document.error(), cef::error_t::NONE);
+}

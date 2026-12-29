@@ -5425,3 +5425,35 @@ TEST(CodecIniDocument, EmptyDocumentHasNoRecords) {
 	// Запись пустого документа обязана дать пустую строку
 	ASSERT_TRUE(document.dump().empty());
 }
+
+/**
+ * @brief Проверка поиска поля в пустом документе INI
+ *
+ * @details Свежий документ без записей обязан отказывать поиску
+ *          отсутствующего поля, а пустой путь обязан дать корень
+ *
+ */
+TEST(CodecIniDocument, EmptyDocumentRefusesLookup) {
+	// Документ настроек INI без записей
+	const ini::document_t document;
+	// Поиск отсутствующего поля обязан отказать недействительным значением
+	ASSERT_FALSE(document.at("/missing").valid());
+	// Поиск по пустому пути обязан дать корень документа
+	ASSERT_TRUE(document.at("").valid());
+}
+
+/**
+ * @brief Проверка поиска отсутствующей секции в пустом документе INI
+ *
+ * @details Свежий документ без записей обязан отказывать поиску
+ *          отсутствующей секции недействительным значением
+ *
+ */
+TEST(CodecIniDocument, EmptyDocumentRefusesSectionLookup) {
+	// Документ настроек INI без записей
+	const ini::document_t document;
+	// Поиск отсутствующей секции обязан отказать недействительным значением
+	ASSERT_FALSE(document.at("/missing-section").valid());
+	// Поиск отсутствующего ключа корневой секции обязан отказать
+	ASSERT_FALSE(document.at("missing-key").valid());
+}

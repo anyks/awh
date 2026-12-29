@@ -85,7 +85,7 @@ static constexpr size_t DNS_HEADER_SIZE = 12;
  *
  */
 DNSStubServer::DNSStubServer() noexcept :
- _fd(-1), _port(0), _delay(0), _silent(false), _foreign(0), _rcode(0), _qtype(1), _running(false), _received(0) {}
+ _fd(-1), _port(0), _delay(0), _silent(false), _foreign(0), _rcode(0), _qtype(1), _broken(0), _running(false), _received(0) {}
 
 /**
  * @brief Деструктор класса "DNSStubServer"
@@ -102,6 +102,11 @@ DNSStubServer::~DNSStubServer() noexcept {
  * @return порт сервера
  *
  */
+void DNSStubServer::setBroken(const uint8_t broken) noexcept {
+	// Запоминаем вид порчи ответа
+	this->_broken = broken;
+}
+
 uint16_t DNSStubServer::port() const noexcept {
 	// Выводим порт сервера
 	return this->_port;
@@ -321,7 +326,8 @@ void DNSStubServer::run() noexcept {
 		 *       четырнадцать - смещение, а вопрос лежит сразу за заголовком
 		 */
 		answer.push_back(0xC0);
-		answer.push_back(static_cast <uint8_t> (DNS_HEADER_SIZE));
+		// Смещение ссылки на имя вопроса либо испорченное смещение за конец пакета
+		answer.push_back(static_cast <uint8_t> ((this->_broken == 0) ? 250 : DNS_HEADER_SIZE));
 		// Дописываем вид записи ответа
 		answer.push_back(static_cast <uint8_t> ((this->_qtype >> 8) & 0xFF));
 		answer.push_back(static_cast <uint8_t> (this->_qtype & 0xFF));
@@ -398,10 +404,16 @@ void DNSStubServer::run() noexcept {
 				appendName("ns1.stub.test");
 			break;
 			// CNAME-запись: развёрнутое каноническое имя
-			case 5:
+			case 5: {
 				// Дописываем имя канонического адресата в данные записи
 				appendName("alias.stub.test");
-			break;
+				/**
+				 * Если требуется испорченная длина метки данных записи
+				 */
+				if(this->_broken == 1)
+					// Подменяем длину первой метки недопустимым значением
+					rdata[0] = 100;
+			} break;
 			// MX-запись: приоритет и развёрнутое имя почтового сервера
 			case 15: {
 				// Дописываем приоритет почтового сервера

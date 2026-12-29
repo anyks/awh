@@ -9937,3 +9937,29 @@ TEST(CodecContract, ANumberNotFittingTheRequestedTypeIsJudgedAlikeByEveryCodec) 
 		ASSERT_EQ(narrow, static_cast <int8_t> (44));
 	}
 }
+
+/**
+ * @brief Проверка числового извлечения из пустой строки кодека
+ *
+ * @details Пустая строка обязана отказывать числовому извлечению целым
+ *          и дробным видами, не трогая приёмники
+ *
+ */
+TEST(CodecContract, NumericEmptyTextRefused) {
+	// Приёмник целого извлечения из пустого текста
+	int32_t integer = 777;
+	// Извлечение целого из пустой строки обязано отказать
+	ASSERT_FALSE(codec::numeric("", integer));
+	// Приёмник после отказа обязан остаться прежним
+	ASSERT_EQ(integer, 777);
+	// Приёмник дробного извлечения из пустого текста
+	double real = 7.5;
+	// Извлечение дробного из пустой строки обязано отказать
+	ASSERT_FALSE(codec::numeric("", real));
+	// Приёмник дробного после отказа обязан остаться прежним
+	ASSERT_EQ(real, 7.5);
+	// Извлечение из строки пробелов обязано отказать так же
+	ASSERT_FALSE(codec::numeric("   ", integer));
+	// Приёмник после пробельного отказа обязан остаться прежним
+	ASSERT_EQ(integer, 777);
+}

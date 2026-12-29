@@ -1806,3 +1806,91 @@ TEST_F(QuicFacadeTest, UnitDatagramsRefuseWithoutConnection){
 	// Повторный предел датаграмм без соединения обязан остаться нулём
 	ASSERT_EQ(client.datagrams(), 0U);
 }
+
+/**
+ * @brief Проверка повторного закрытия QUIC-клиента без соединения
+ *
+ * @details Повторное закрытие без соединения обязано оставаться безопасным,
+ *          а датаграмма после закрытия обязана отказать
+ *
+ */
+TEST_F(QuicFacadeTest, UnitRepeatedCloseWithoutConnection){
+	// Создаём юнит клиента QUIC без контекста безопасности
+	awh::unit::quic_client_t client;
+	// Первое закрытие без соединения обязано быть безопасным
+	client.close(0, "bye");
+	// Повторное закрытие без соединения обязано быть безопасным
+	client.close(0, "bye");
+	// Датаграмма после повторного закрытия обязана отказать
+	ASSERT_FALSE(client.datagram("data"));
+	// Третье закрытие без соединения обязано быть безопасным
+	client.close();
+}
+
+/**
+ * @brief Проверка кластерных отправителей QUIC-сервера без кластера
+ *
+ * @details Рассылка, отправка родителю и ребёнку, размер буфера события
+ *          и тип событий между процессами без заведённого кластера
+ *          обязаны отказывать нулём и ложью, а настройки ECN, Retry
+ *          и ключа токенов сброса обязаны приниматься безопасно
+ *
+ */
+TEST_F(QuicFacadeTest, UnitQuicServerClusterSendersRefuseWithoutCluster){
+	// Создаём юнит сервера QUIC без контекста безопасности
+	awh::unit::quic_server_t server;
+	// Полезная нагрузка кластерной отправки
+	const char * payload = "cluster-frame";
+	// Рассылка всем процессам без кластера обязана дать ноль байт
+	ASSERT_EQ(server.clusterBroadcast(payload, 13), 0U);
+	// Отправка родителю без кластера обязана дать ноль байт
+	ASSERT_EQ(server.clusterSend(payload, 13), 0U);
+	// Отправка ребёнку без кластера обязана дать ноль байт
+	ASSERT_EQ(server.clusterSend(424242, payload, 13), 0U);
+	// Пустая отправка родителю без кластера обязана дать ноль байт
+	ASSERT_EQ(server.clusterSend(payload, 0), 0U);
+	// Размер буфера несуществующего процесса без кластера обязан быть нулём
+	ASSERT_EQ(server.clusterGetBufferSize(424242, awh::event::action_t::READ), 0U);
+	// Установка размера буфера без кластера обязана отказать
+	ASSERT_FALSE(server.clusterSetBufferSize(424242, awh::event::action_t::READ, 4096));
+	// Тип событий между процессами без кластера обязан отсутствовать
+	ASSERT_EQ(static_cast <uint8_t> (server.clusterGetTypeEventMessage()), static_cast <uint8_t> (awh::event::type_t::NONE));
+	// Включаем уведомление о перегрузке пути: обязано быть безопасным
+	server.ecn(true);
+	// Выключаем уведомление о перегрузке пути обратно
+	server.ecn(false);
+	// Включаем проверку адреса клиента через Retry
+	server.retry(true);
+	// Выключаем проверку адреса клиента обратно
+	server.retry(false);
+	// Устанавливаем общий ключ вывода токенов сброса
+	server.resetKey("reset-key-material");
+	// Сбрасываем ключ токенов пустой строкой
+	server.resetKey("");
+	// Повторная рассылка после настроек обязана остаться нулём
+	ASSERT_EQ(server.clusterBroadcast(payload, 13), 0U);
+}
+
+/**
+ * @brief Проверка повторных отказов паузы QUIC-клиента без события
+ *
+ * @details Повторные pause/resume и открытие потока без соединения
+ *          обязаны отказывать предсказуемо многократно
+ *
+ */
+TEST_F(QuicFacadeTest, UnitRepeatedPauseRefusalsWithoutConnection){
+	// Создаём юнит клиента QUIC без контекста безопасности
+	awh::unit::quic_client_t client;
+	// Первая пауза без соединения обязана отказать
+	ASSERT_FALSE(client.pause(424242));
+	// Повторная пауза без соединения обязана отказать
+	ASSERT_FALSE(client.pause(424242));
+	// Возобновление без соединения обязано отказать
+	ASSERT_FALSE(client.resume(424242));
+	// Повторное возобновление без соединения обязано отказать
+	ASSERT_FALSE(client.resume(424242));
+	// Открытие потока без соединения обязано дать недействительный поток
+	ASSERT_EQ(client.open(false), awh::proto::quic::connection_t::INVALID_STREAM);
+	// Повторное открытие потока без соединения обязано дать недействительный поток
+	ASSERT_EQ(client.open(true), awh::proto::quic::connection_t::INVALID_STREAM);
+}

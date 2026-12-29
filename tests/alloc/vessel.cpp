@@ -586,3 +586,60 @@ TEST(AllocVesselTest, MoveAssignedVesselTransfersContent){
 	// Отказ заведения обязан оставить приёмник пустым: прежнее затирается до проверки
 	EXPECT_FALSE(target.exists());
 }
+
+/**
+ * @brief Проверка нулевого заведения и обращения к пустому сосуду
+ *
+ * @details Заведение нулевой ёмкости обязано отказать без сосуда, а обращение
+ *          обработчиком к пустому сосуду обязано отказать без вызова
+ *
+ */
+TEST(AllocVesselTest, ZeroReserveAndEmptyApplyRefused){
+	// Сосуд без заведения
+	awh::alloc::vessel_t vessel;
+	// Сосуд по умолчанию обязан отсутствовать
+	ASSERT_FALSE(vessel.exists());
+	// Заведение нулевой ёмкости обязано отказать
+	ASSERT_FALSE(vessel.reserve(0));
+	// Сосуд после отказа обязан остаться отсутствующим
+	ASSERT_FALSE(vessel.exists());
+	// Ёмкость сосуда после отказа обязана остаться нулевой
+	ASSERT_EQ(vessel.capacity(), static_cast <size_t> (0));
+	// Число вызовов обработчика пустого сосуда
+	size_t calls = 0;
+	// Обращение к пустому сосуду обязано отказать
+	ASSERT_FALSE(vessel.apply([&calls](const uint8_t *, const size_t) noexcept -> void {
+		// Учитываем вызов обработчика
+		calls++;
+	}));
+	// Обработчик пустого сосуда обязан не вызываться
+	ASSERT_EQ(calls, static_cast <size_t> (0));
+}
+
+/**
+ * @brief Проверка отказа приёма пароля в пустой сосуд без терминала
+ *
+ * @details Без терминала приём обязан отвечать отсутствием терминала,
+ *          а сосуд без заведения обязан остаться отсутствующим
+ *
+ */
+TEST(AllocVesselTest, PromptOnEmptyVesselWithoutTerminal){
+	// Сосуд без заведения под приём пароля
+	awh::alloc::vessel_t vessel;
+	// Проверяем наличие терминала у прогона
+	const bool terminal = awh::alloc::prompt::available();
+	// Если терминала у прогона нет
+	if(!terminal){
+		// Приём пароля в незаведённый сосуд обязан отказать окружением либо отсутствием терминала
+		const awh::alloc::prompt::result_t result = awh::alloc::prompt::read(vessel, nullptr);
+		// Отказ обязан быть одним из двух ожидаемых кодов окружения
+		ASSERT_TRUE((result == awh::alloc::prompt::result_t::NOTERM) || (result == awh::alloc::prompt::result_t::FAILED));
+		// Сосуд после отказа обязан остаться отсутствующим
+		ASSERT_FALSE(vessel.exists());
+	/**
+	 * Если терминал у прогона всё же есть
+	 *
+	 * Читать из него нельзя: прогон встал бы, ожидая набора, и набор ждал бы вечно
+	 */
+	} else GTEST_SKIP() << "У прогона есть терминал: приём пароля ждал бы набора вечно";
+}

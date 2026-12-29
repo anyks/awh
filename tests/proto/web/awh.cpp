@@ -4414,3 +4414,23 @@ TEST(AwhUnifiedTest, ClientOpenRefusalsAndSetters){
 	// Обычная HTTP-схема с явным транспортом обязана готовиться после сеттеров
 	EXPECT_TRUE(client.open(__awh_test_uri__("http://127.0.0.1/")));
 }
+
+/**
+ * @brief Проверка повторной привязки единого сервера тем же адресом
+ *
+ * @details Повторная привязка тем же адресом обязана вернуть то же событие,
+ *          а разрушение после повторной привязки обязано быть безопасным
+ *
+ */
+TEST(AwhUnifiedTest, ServerRepeatedBindSameAddress){
+	// Создаём единый сервер без запуска
+	awh::server::awh_t server;
+	// Адрес привязки слушателя на локальной петле с портом проверки
+	const awh::uri_t address = __awh_test_uri__("http://127.0.0.1:29990/");
+	// Первая привязка адреса обязана пройти
+	ASSERT_TRUE(server.bind(address));
+	// Повторная привязка того же адреса обязана пройти
+	ASSERT_TRUE(server.bind(address));
+	// Разрушение неизвестного события после привязок обязано быть безопасным
+	server.destroy(424242);
+}

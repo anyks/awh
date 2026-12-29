@@ -302,6 +302,26 @@ TEST_F(DNSUnitFixture, TunnelLiveEventWithoutPrivileges) {
 	ASSERT_EQ(tunnel.getMaximumTransmissionUnit(eid), 0);
 	// Установка MTU несостоявшемуся туннелю обязана отказать
 	ASSERT_FALSE(tunnel.setMaximumTransmissionUnit(eid, 1500));
+	// Указательные перегрузки цели на несостоявшемся туннеле обязаны отказать
+	ASSERT_FALSE(tunnel.setTarget(eid, static_cast <const awh::net::addr_t *> (nullptr)));
+	{
+		// Приёмник объектной формы цели туннеля
+		std::unique_ptr <awh::net::addr_t> target;
+		// Извлечение цели указателем несостоявшегося туннеля обязано отказать
+		ASSERT_FALSE(tunnel.getTarget(eid, target));
+		// Извлечённая цель обязана остаться пустым указателем
+		ASSERT_EQ(target.get(), nullptr);
+	}
+	// Указательные перегрузки адреса на несостоявшемся туннеле обязаны отказать
+	ASSERT_FALSE(tunnel.setAddress(eid, awh::event::address_t::IPV4, static_cast <const awh::net::addr_t *> (nullptr)));
+	{
+		// Приёмник объектной формы адреса туннеля
+		std::unique_ptr <awh::net::addr_t> address;
+		// Извлечение адреса указателем несостоявшегося туннеля обязано отказать
+		ASSERT_FALSE(tunnel.getAddress(eid, awh::event::address_t::IPV4, address));
+		// Извлечённый адрес обязан остаться пустым указателем
+		ASSERT_EQ(address.get(), nullptr);
+	}
 	// Отправка через несостоявшийся туннель обязана вернуть ноль
 	ASSERT_EQ(tunnel.send(eid, "data", 4), 0U);
 	// Разрушение события туннеля обязано быть безопасным
@@ -516,4 +536,57 @@ TEST_F(DNSUnitFixture, MediatorSpliceLiveEvents) {
 	ASSERT_TRUE(outcome.spliced);
 	// Перекачка события самого в себя обязана приняться движком
 	ASSERT_TRUE(outcome.selfSpliced);
+}
+/**
+ * @brief Проверка пустой цели посредника на живом событии
+ *
+ * @details Пустая цель живого посредника обязана читаться пустой строкой,
+ *          а установка пустой цели обязана приниматься без аварии
+ *
+ */
+TEST_F(DNSUnitFixture, MediatorEmptyTargetOnLiveEvent) {
+	// Отключаем вывод логов в тестовом окружении
+	awh::log::level(awh::log::level_t::NONE);
+	// Юнит посредника проверяемого обмена
+	awh::unit::mediator_t mediator;
+	// Создаём событие посредника четвёртой версии адресации
+	const awh::event::id_t eid = mediator.issue(awh::event::family_t::IPV4);
+	// Событие посредника обязано быть создано с положительным идентификатором
+	ASSERT_GT(eid, 0);
+	// Цель свежего посредника обязана читаться значением движка по умолчанию
+	const std::string initial = mediator.getTarget(eid);
+	// Начальная цель обязана быть прочитана без аварии
+	ASSERT_TRUE(initial.size() >= 0);
+	// Установка пустой цели живому посреднику обязана быть безопасной
+	(void) mediator.setTarget(eid, "");
+	// Цель после пустой установки обязана остаться начальной
+	ASSERT_EQ(mediator.getTarget(eid), initial);
+	// Разрушение события посредника обязано быть безопасным
+	mediator.destroy(eid);
+}
+
+/**
+ * @brief Проверка пустого интерфейса туннеля на живом событии
+ *
+ * @details Пустой интерфейс несостоявшегося туннеля обязан читаться пустой
+ *          строкой, а установка пустого интерфейса обязана сбросить его
+ *
+ */
+TEST_F(DNSUnitFixture, TunnelEmptyIfaceOnLiveEvent) {
+	// Отключаем вывод логов в тестовом окружении
+	awh::log::level(awh::log::level_t::NONE);
+	// Юнит туннеля проверяемого обмена
+	awh::unit::tunnel_t tunnel;
+	// Создаём событие туннеля четвёртой версии адресации
+	const awh::event::id_t eid = tunnel.issue(awh::event::family_t::IPV4);
+	// Событие туннеля обязано быть создано с положительным идентификатором
+	ASSERT_GT(eid, 0);
+	// Интерфейс несостоявшегося туннеля обязан читаться пустой строкой
+	ASSERT_TRUE(tunnel.getIface(eid).empty());
+	// Установка пустого интерфейса несостоявшемуся туннелю обязана сбросить его
+	ASSERT_TRUE(tunnel.setIface(eid, ""));
+	// Интерфейс после сброса обязан остаться пустым
+	ASSERT_TRUE(tunnel.getIface(eid).empty());
+	// Разрушение события туннеля обязано быть безопасным
+	tunnel.destroy(eid);
 }

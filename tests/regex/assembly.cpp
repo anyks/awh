@@ -485,3 +485,27 @@ TEST(Regex, AssemblyCacheFlush) {
 	 static_cast <uint64_t> (7)) << ((assembly.entry() == first) ?
 	 "участок тот же" : "участок иной");
 }
+
+/**
+ * @brief Проверка отказов размещения памяти нулевого и сверхпредельного размеров
+ *
+ * @details Запрос нулевого размера и размера сверх предельного обязаны
+ *          отвечать отказом без размещения участка
+ *
+ */
+TEST(Regex, AssemblyAllocateRefusals) {
+	// Создаём объект исполняемой памяти кодогенерации
+	regex::assembly_t assembly;
+	// Размещение нулевого размера обязано отказать
+	ASSERT_FALSE(assembly.allocate(0));
+	// Точка входа после отказа обязана отсутствовать
+	ASSERT_EQ(assembly.entry(), nullptr);
+	// Размещение размера сверх предельного обязано отказать
+	ASSERT_FALSE(assembly.allocate(0x4000000ULL + 1));
+	// Точка входа после отказа обязана отсутствовать
+	ASSERT_EQ(assembly.entry(), nullptr);
+	// Размещение допустимого размера после отказов обязано пройти
+	ASSERT_TRUE(assembly.allocate(4096));
+	// Освобождаем участок исполняемой памяти
+	assembly.release();
+}

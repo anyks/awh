@@ -510,3 +510,114 @@ TEST_F(DNSUnitFixture, FsOptionsAndBufferDelegates) {
 	// Удаляем файл проверки
 	(void) awh::fs::unlink(path);
 }
+
+/**
+ * @brief Проверка пустого файла через живую файловую ноду
+ *
+ * @details Запись нуля байт в пустой файл обязана дать ноль записанного,
+ *          а файл после обязан остаться пустым по размеру
+ *
+ */
+TEST_F(DNSUnitFixture, FsEmptyFileSendZeroTest) {
+	// Отключаем вывод логов в тестовом окружении
+	awh::log::level(awh::log::level_t::NONE);
+	// Юнит файловой системы проверяемого обмена
+	awh::unit::fs_t filesystem;
+	// Сервер-лаунчер цикла событий
+	server_t server;
+	// Создаём событие сервера потокового транспорта
+	server.init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Устанавливаем хост сервера-лаунчера на локальной петле
+	server.setHost("127.0.0.1");
+	// Устанавливаем порт сервера-лаунчера
+	server.setPort(pickTestPort(59340));
+	// Временный файл проверки с суффиксом процесса
+	const std::string path = (std::string("/tmp/awh-unit-fs-empty-") + std::to_string(::getpid()) + ".dat");
+	// Удаляем остатки файла проверки прежними прогонами
+	(void) awh::fs::unlink(path);
+	// Итог проверки пустого файла
+	struct outcome_t {
+		// Проверка завершена штатно
+		bool completed = false;
+		// Проверка прервана сторожевым таймаутом
+		bool timedOut = false;
+		// Количество записанных send байт нулевой записи
+		size_t sent = 999;
+	};
+	// Итог проверки
+	outcome_t outcome;
+	// Событие файловой ноды обмена
+	event::id_t eid = 0;
+	// Флаг однократной остановки цикла (защита от повторного stop)
+	std::atomic <bool> finishing{false};
+	/**
+	 * Устанавливаем функцию обратного вызова запуска сервера
+	 */
+	server.on <void (const event::status_t)> ("status", [&server, &filesystem, &path, &outcome, &eid, &finishing](const event::status_t status) noexcept -> void {
+		// Только при первом запуске ведём сценарий целиком
+		if(status != event::status_t::LAUNCHED)
+			// Выходим из функции: сценарий уже отработан
+			return;
+		// Переводим сервер в режим прослушивания входящих соединений
+		server.listen(100);
+		// Создаём событие файловой ноды внутри работающего цикла
+		eid = filesystem.create(awh::unit::fs_t::type_t::FILE);
+		// Если событие не создано, завершаем проверку с фиксацией исхода ниже
+		if(eid == 0)
+			// Выходим из функции: сценарий невозможен
+			return;
+		// Устанавливаем адрес файла событию
+		(void) filesystem.setAddress(eid, path);
+		// Записываем ноль байт в пустой файл
+		outcome.sent = filesystem.send(eid, "", 0);
+		// Ожидаемое состояние флага завершения (проверка ещё не завершена)
+		bool expected = false;
+		// Атомарно захватываем однократное завершение проверки
+		if(finishing.compare_exchange_strong(expected, true)){
+			// Помечаем проверку завершённой штатно
+			outcome.completed = true;
+			// Останавливаем работу цикла событий сервера
+			server.stop();
+		}
+	}, _1);
+	// Обещание завершения работы фонового потока цикла событий
+	std::promise <void> finished;
+	// Ожидание завершения работы фонового потока цикла событий
+	std::future <void> waiter = finished.get_future();
+	// Запускаем сервер-лаунчер в фоновом потоке (start блокирует до остановки цикла)
+	std::thread worker([&server, &finished]() noexcept {
+		// Запускаем цикл событий сервера (блокирует поток до вызова stop)
+		server.start();
+		// Сигнализируем завершение работы фонового потока
+		finished.set_value();
+	});
+	// Ожидаем завершения проверки в пределах сторожевого таймаута
+	if(waiter.wait_for(std::chrono::milliseconds(20000)) == std::future_status::timeout){
+		// Помечаем прерывание проверки сторожевым таймаутом
+		outcome.timedOut = true;
+		// Будим цикл событий сервера для завершения фонового потока
+		server.stop();
+		// Ожидаем фактического завершения фонового потока с запасом
+		if(waiter.wait_for(std::chrono::seconds(5)) == std::future_status::timeout)
+			// Отпускаем фоновый поток, не дожидаясь его завершения
+			worker.detach();
+	}
+	// Дожидаемся завершения фонового потока, если он ещё идёт штатно
+	if(!outcome.timedOut)
+		// Дожидаемся завершения фонового потока штатно
+		worker.join();
+	// Проверяем, что проверка не прервана сторожевым таймаутом
+	ASSERT_FALSE(outcome.timedOut) << "fs empty file check timed out";
+	// Проверяем штатное завершение проверки
+	ASSERT_TRUE(outcome.completed);
+	// Проверяем создание события файловой ноды
+	ASSERT_NE(eid, 0);
+	// Запись нуля байт обязана дать ноль записанного
+	ASSERT_EQ(outcome.sent, 0U);
+	// Размер файла после нулевой записи обязан остаться нулевым
+	ASSERT_EQ(awh::fs::size(path), static_cast <size_t> (0));
+	// Разрушение созданного события обязано быть безопасным
+	filesystem.destroy(eid);
+	// Удаляем файл проверки
+	(void) awh::fs::unlink(path);
+}

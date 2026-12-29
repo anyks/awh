@@ -2308,3 +2308,21 @@ TEST(CodecJsonWriter, OwnBufferRawAfterTake) {
 	// Сличаем изъятое с дозаписанным против ожидаемого текста «[7,7]»
 	ASSERT_EQ(first + writer.text(), "[7,7]");
 }
+
+/**
+ * @brief Проверка пустого писателя JSON
+ *
+ * @details Свежий писатель обязан давать пустой текст, а завершение
+ *          без открытого значения обязано отказать
+ *
+ */
+TEST(CodecJsonWriter, EmptyWriterFinishRefused) {
+	// Писатель текста документа без открытого значения
+	json::writer_t writer;
+	// Свежий писатель обязан давать пустой текст
+	ASSERT_TRUE(writer.text().empty());
+	// Завершение без открытого значения обязано отказать
+	ASSERT_FALSE(writer.finish());
+	// Текст после отказа обязан остаться пустым
+	ASSERT_TRUE(writer.text().empty());
+}

@@ -3837,3 +3837,19 @@ TEST(CodecXmlDocument, EmptyDocumentRefusesEmptyParse) {
 	// Ошибка разбора одного знака обязана быть установлена
 	ASSERT_NE(document.error(), xml::error_t::NONE);
 }
+
+/**
+ * @brief Проверка поиска поля в пустом документе XML
+ *
+ * @details Свежий документ без записей обязан отказывать поиску
+ *          отсутствующего поля, а пустой путь обязан отказать так же
+ *
+ */
+TEST(CodecXmlDocument, EmptyDocumentRefusesLookup) {
+	// Документ разметки без записей
+	const xml::document_t document;
+	// Поиск отсутствующего поля обязан отказать недействительным значением
+	ASSERT_FALSE(document.at("/missing").valid());
+	// Поиск по пустому пути обязан отказать недействительным значением
+	ASSERT_FALSE(document.at("").valid());
+}

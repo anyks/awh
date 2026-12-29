@@ -2686,3 +2686,22 @@ TEST(CodecIniWriter, OwnBufferStrings) {
 		}
 	}
 }
+
+/**
+ * @brief Проверка пустого писателя INI
+ *
+ * @details Свежий писатель обязан давать пустой текст, а запись свойства
+ *          обязана дать ровно одну строку свойства
+ *
+ */
+TEST(CodecIniWriter, EmptyWriterFirstProperty) {
+	// Писатель разметки INI без записанных свойств
+	ini::writer_t writer;
+	// Свежий писатель обязан давать пустой текст
+	ASSERT_TRUE(writer.text().empty());
+	// Запись первого свойства обязана пройти
+	ASSERT_TRUE(writer.property("key", "value"));
+	// Текст после первого свойства обязан нести строку свойства
+	ASSERT_NE(writer.text().find("key"), std::string::npos);
+	ASSERT_NE(writer.text().find("value"), std::string::npos);
+}

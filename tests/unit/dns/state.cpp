@@ -895,3 +895,25 @@ TEST_F(DNSUnitFixture, DnsEncodeDecodeEdgeLabels) {
 	// Обратное декодирование двойной точки обязано отказать пустой меткой
 	ASSERT_EQ(dns.decode("one..two.test"), "");
 }
+
+/**
+ * @brief Проверка кэша с пустым доменом и пустым адресом
+ *
+ * @details Внесение по пустому домену и пустым адресом обязано приниматься
+ *          без аварии, а извлечение по пустому домену обязано дать пустоту
+ *
+ */
+TEST_F(DNSUnitFixture, DnsCacheEmptyDomainAndAddress) {
+	// Создаём объект DNS-резолвера
+	awh::unit::dns_t dns;
+	// Внесение адреса по пустому домену обязано быть безопасным
+	dns.pushAddressToCache("", "203.0.113.201", TEST_TTL);
+	// Внесение пустого адреса по пустому домену обязано быть безопасным
+	dns.pushAddressToCache("", "", TEST_TTL);
+	// Извлечение по пустому домену обязано дать пустую строку
+	ASSERT_EQ(dns.extractAddressFromCache(awh::event::family_t::IPV4, ""), "");
+	// Извлечение по пустому домену IPv6 обязано дать пустую строку
+	ASSERT_EQ(dns.extractAddressFromCache(awh::event::family_t::IPV6, ""), "");
+	// Очистка пустого домена обязана быть безопасной
+	dns.clearCache("");
+}

@@ -1309,3 +1309,51 @@ TEST_F(ParserFixture, DataCallbackAbortTest){
 	// Проверяем что ошибка соответствует прерыванию обработчиком
 	ASSERT_EQ(parser->error(), parser_http_t::error_t::ABORTED);
 }
+
+/**
+ * @brief Метод проверки пустого ввода парсера HTTP/1
+ *
+ * @details Нулевая длина и нулевой указатель обязаны приниматься без
+ *          разобранного сообщения и без ошибки
+ *
+ */
+TEST_F(ParserFixture, EmptyInputIsAcceptedTest){
+	// Создаём объект парсера запросов клиента
+	auto parser = this->make(direct_t::REQUEST);
+	// Создаём объект сборщика событий парсера
+	events_t events;
+	// Подписываем сборщик событий на все функции обратного вызова парсера
+	this->attach(* parser, events);
+	// Пустой ввод обязан принять ноль байт
+	ASSERT_EQ(parser->parse("", 0), 0u);
+	// Статус после пустого ввода обязан остаться незавершённым
+	ASSERT_NE(parser->status(), parser_t::status_t::COMPLETE);
+	// Ошибок после пустого ввода быть не обязано
+	ASSERT_EQ(parser->error(), parser_http_t::error_t::NONE);
+	// Нулевой указатель с нулевой длиной обязан принять ноль байт
+	ASSERT_EQ(parser->parse(nullptr, 0), 0u);
+	// Ошибок после нулевого ввода быть не обязано
+	ASSERT_EQ(parser->error(), parser_http_t::error_t::NONE);
+}
+
+/**
+ * @brief Метод проверки запроса с пустой стартовой строкой
+ *
+ * @details Пустая стартовая строка обязана завершаться ошибкой разбора
+ *          без разобранного сообщения
+ *
+ */
+TEST_F(ParserFixture, EmptyStartLineRefusedTest){
+	// Создаём объект парсера запросов клиента
+	auto parser = this->make(direct_t::REQUEST);
+	// Создаём объект сборщика событий парсера
+	events_t events;
+	// Подписываем сборщик событий на все функции обратного вызова парсера
+	this->attach(* parser, events);
+	// Формируем запрос с пустой стартовой строкой
+	const std::string message = "\r\nHost: anyks.com\r\n\r\n";
+	// Разбираем запрос с пустой стартовой строкой
+	parser->parse(message.data(), message.size());
+	// Проверяем что разбор не завершён успешно
+	ASSERT_NE(parser->status(), parser_t::status_t::COMPLETE);
+}

@@ -448,3 +448,49 @@ TEST_F(WebsocketFixture, SubprotocolServerFirstOrderTest){
 	// Проверяем что клиентский порядок выбрал первый предложенный клиентом
 	ASSERT_EQ(answer.protocol, "superchat");
 }
+
+/**
+ * @brief Метод проверки кадра закрытия без кода тела
+ *
+ * @details Кадр закрытия с пустой нагрузкой обязан разбираться как
+ *          обычное завершение без кода
+ *
+ */
+TEST_F(WebsocketFixture, CloseWithoutCodeTest){
+	// Создаём объект клиента WebSocket
+	std::unique_ptr <websocket::client_t> client = this->makeClient();
+	// Создаём контекст разбора клиента
+	websocket_t::ctx_t ctx;
+	// Немаскированный кадр закрытия без тела
+	const std::vector <uint8_t> close = {0x88, 0x00};
+	// Разбираем кадр закрытия без кода на клиенте
+	ASSERT_TRUE(client->parse(close.data(), close.size(), ctx));
+	// Проверяем признак полученного закрытия
+	ASSERT_TRUE(ctx.closed);
+	// Проверяем код отсутствия статуса без кода тела
+	ASSERT_EQ(ctx.closeCode, close_t::NO_STATUS);
+}
+
+/**
+ * @brief Метод проверки разбора пустого ввода кодеком WebSocket
+ *
+ * @details Пустой ввод обязан разбираться без сообщения и без ошибки,
+ *          а однобайтный обрезанный заголовок обязан ждать продолжения
+ *
+ */
+TEST_F(WebsocketFixture, EmptyInputParseTest){
+	// Создаём объект клиента WebSocket
+	std::unique_ptr <websocket::client_t> client = this->makeClient();
+	// Создаём контекст разбора клиента
+	websocket_t::ctx_t ctx;
+	// Пустой ввод обязан разбираться без сообщения
+	ASSERT_TRUE(client->parse("", 0, ctx));
+	// Состояние после пустого ввода обязано остаться незавершённым разбором
+	ASSERT_NE(ctx.state, state_t::BAD);
+	// Однобайтный заголовок обязан приниматься как ожидание продолжения
+	const std::vector <uint8_t> shortFrame = {0x81};
+	// Разбор обрезанного заголовка обязан пройти без сообщения
+	ASSERT_TRUE(client->parse(shortFrame.data(), shortFrame.size(), ctx));
+	// Состояние после обрезанного заголовка обязано остаться незавершённым
+	ASSERT_NE(ctx.state, state_t::BAD);
+}

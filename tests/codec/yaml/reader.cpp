@@ -7148,3 +7148,21 @@ TEST(CodecYamlReader, CostOfTheLineIgnoresTheLinesBeforeIt) {
 	EXPECT_LT(biggerTime / littleTime, 8.0) << "вчетверо больший текст разобран в "
 		<< (biggerTime / littleTime) << " раза дороже малого";
 }
+
+/**
+ * @brief Проверка пустого входа yaml-читателя
+ *
+ * @details Пустая подача с завершением обязана приниматься, а снятие
+ *          события после неё обязано дать готовое событие
+ *
+ */
+TEST(CodecYamlReader, EmptyFeedFinishYieldsEvent) {
+	// Читатель текста документа YAML
+	yaml::reader_t reader;
+	// Подача пустого входа с завершением обязана пройти
+	ASSERT_TRUE(reader.feed(nullptr, 0, true));
+	// Снятие события после пустого завершения обязано дать готовое событие
+	ASSERT_TRUE(reader.next());
+	// Ошибка после пустого завершения обязана остаться неустановленной
+	ASSERT_EQ(reader.error(), yaml::error_t::NONE);
+}

@@ -2445,3 +2445,21 @@ TEST(CodecIniReader, FeedAfterTheFailedConversionNamesTheCause) {
 	// Выполняем проверку того, что отказ назван поимённо, а не отдан молча
 	ASSERT_EQ(reader.error(), ini::error_t::INVALID_ENCODING) << ini::message(reader.error());
 }
+
+/**
+ * @brief Проверка пустого входа ini-читателя
+ *
+ * @details Пустая подача с завершением обязана приниматься без событий,
+ *          а снятие события после неё обязано отказать отсутствием
+ *
+ */
+TEST(CodecIniReader, EmptyFeedFinishHasNoEvent) {
+	// Читатель текста настроек INI
+	ini::reader_t reader;
+	// Подача пустого входа с завершением обязана пройти
+	ASSERT_TRUE(reader.feed(nullptr, 0, true));
+	// Снятие события после пустого завершения обязано отказать отсутствием
+	ASSERT_FALSE(reader.next());
+	// Ошибка после пустого завершения обязана остаться неустановленной
+	ASSERT_EQ(reader.error(), ini::error_t::NONE);
+}

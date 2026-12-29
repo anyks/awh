@@ -179,6 +179,7 @@ class FakeIGD {
 		uint32_t unique = 4242;         // Опознаватель, выдаваемый проделанному пробою
 		bool answerSearch = true;       // Отвечать ли на рассылку обнаружения
 		bool foreignLocation = false;   // Объявлять ли описание адресом вне местной сети
+		bool foreignControl = false;    // Объявлять ли адрес управления службой адресом вне местной сети
 		/**
 		 * Устройство, каким поддельный шлюз принимает рассылку обнаружения
 		 *
@@ -455,10 +456,18 @@ class FakeIGD {
 		// Описание устройства
 		std::string description() const noexcept {
 			if(this->mode == Mode::BAD_XML) return "<root><device><serviceList>";
+			/**
+			 * Адрес управления службой перенаправления портов
+			 *
+			 * @note По умолчанию относительный путь, дополняемый адресом описания;
+			 *       ручка foreignControl подставляет абсолютный адрес внешней сети,
+			 *       и модуль обязан такой адрес управления отклонить
+			 */
+			const std::string control = (this->foreignControl ? "http://203.0.113.7:9999/ctl/IPConn" : "/ctl/IPConn");
 			std::string services =
 				"<service><serviceType>urn:schemas-upnp-org:service:WANIPConnection:1</serviceType>"
 				"<serviceId>urn:upnp-org:serviceId:WANIPConn1</serviceId>"
-				"<controlURL>/ctl/IPConn</controlURL><eventSubURL>/evt/IPConn</eventSubURL>"
+				"<controlURL>" + control + "</controlURL><eventSubURL>/evt/IPConn</eventSubURL>"
 				"<SCPDURL>/IPConn.xml</SCPDURL></service>";
 			/**
 			 * Дописываем службу заслона IPv6

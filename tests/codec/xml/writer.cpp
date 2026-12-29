@@ -2285,3 +2285,21 @@ TEST(CodecXmlWriter, OwnBufferNamesAndBindings) {
 		ASSERT_TRUE(document.parse(writer.text()));
 	}
 }
+
+/**
+ * @brief Проверка пустого писателя XML
+ *
+ * @details Свежий писатель обязан давать пустой текст, а закрытие узла
+ *          без открытия обязано отказать
+ *
+ */
+TEST(CodecXmlWriter, EmptyWriterCloseRefused) {
+	// Писатель разметки без открытого узла
+	xml::writer_t writer;
+	// Свежий писатель обязан давать пустой текст
+	ASSERT_TRUE(writer.text().empty());
+	// Закрытие узла без открытия обязано отказать
+	ASSERT_FALSE(writer.close());
+	// Текст после отказа обязан остаться пустым
+	ASSERT_TRUE(writer.text().empty());
+}

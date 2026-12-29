@@ -2489,3 +2489,21 @@ TEST(CodecAbcStorage, PartialCommitKeepsOldGenerationAndCanRetry){
 		}
 	#endif
 }
+
+/**
+ * @brief Проверка открытия хранилища по пустому имени файла
+ *
+ * @details Пустое имя файла обязано отказывать открытию, а хранилище
+ *          обязано остаться закрытым
+ *
+ */
+TEST(CodecAbcStorage, EmptyFilenameIsRefused) {
+	// Хранилище контейнера без открытия
+	abc::storage_t storage;
+	// Открытие по пустому имени файла обязано отказать
+	ASSERT_FALSE(storage.open(""));
+	// Хранилище после отказа обязано остаться закрытым
+	ASSERT_FALSE(storage.opened());
+	// Повторное открытие по пустому имени обязано отказать так же
+	ASSERT_FALSE(storage.open(""));
+}

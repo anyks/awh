@@ -4724,3 +4724,21 @@ TEST(CodecCsvReader, EveryRefusalIsReportedOnce) {
 		ASSERT_EQ(journal.messages().size(), static_cast <size_t> (1)) << text;
 	}
 }
+
+/**
+ * @brief Проверка пустого входа csv-читателя
+ *
+ * @details Пустая подача с завершением обязана приниматься без записей
+ *          и без ошибки, а снятие записи обязано отказать отсутствием
+ *
+ */
+TEST(CodecCsvReader, EmptyFeedFinishHasNoRecord) {
+	// Читатель текста таблицы
+	csv::reader_t reader;
+	// Подача пустого входа с завершением обязана пройти
+	ASSERT_TRUE(reader.feed(nullptr, 0, true));
+	// Снятие записи после пустого завершения обязано отказать отсутствием
+	ASSERT_FALSE(reader.next());
+	// Ошибка после пустого завершения обязана остаться неустановленной
+	ASSERT_EQ(reader.error(), csv::error_t::NONE);
+}

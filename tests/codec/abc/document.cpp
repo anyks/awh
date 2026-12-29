@@ -2958,3 +2958,23 @@ TEST(CodecAbcDocument, TheDemandBeyondTheContainerDoesNotYieldTheNeighbour){
 		ASSERT_FALSE(root.get("a").valid()) << "перечень отдал значение по имени поля";
 	}
 }
+
+/**
+ * @brief Проверка пустого разбора документа ABC
+ *
+ * @details Свежий документ обязан числиться пустым, а разбор нуля байт
+ *          обязан отказать с установленной ошибкой
+ *
+ */
+TEST(CodecAbcDocument, EmptyParseIsRefused) {
+	// Дерево документа без разбора
+	abc::document_t document;
+	// Свежий документ обязан числиться пустым
+	ASSERT_TRUE(document.empty());
+	// Разбор пустого входа обязан отказать
+	ASSERT_FALSE(document.parse(nullptr, 0));
+	// Причина отказа обязана быть объявлена
+	ASSERT_NE(document.error(), abc::error_t::NONE);
+	// Документ после отказа обязан остаться пустым
+	ASSERT_TRUE(document.empty());
+}

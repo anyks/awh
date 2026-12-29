@@ -70,6 +70,32 @@
 #include "../../../posix.hpp"
 
 /**
+ * Тип пробного сокета: у MS Windows это SOCKET, у прочих систем дескриптор
+ */
+#if defined(_WIN32) || defined(_WIN64)
+	/**
+	 * Тип пробного сокета у MS Windows
+	 */
+	using test_socket_t = SOCKET;
+	/**
+	 * Признак незаведённого пробного сокета
+	 */
+	static constexpr test_socket_t TEST_SOCKET_INVALID = INVALID_SOCKET;
+/**
+ * Для всех остальных операционных систем
+ */
+#else
+	/**
+	 * Тип пробного сокета у прочих операционных систем
+	 */
+	using test_socket_t = int32_t;
+	/**
+	 * Признак незаведённого пробного сокета
+	 */
+	static constexpr test_socket_t TEST_SOCKET_INVALID = -1;
+#endif
+
+/**
  * @brief Функция получения идентификатора текущего процесса
  *
  * @return идентификатор текущего процесса
@@ -119,9 +145,9 @@ inline uint16_t pickTestPort(const uint16_t base) noexcept {
 		// Выводим очередной порт-кандидат в разряде из 800 портов от нижней границы
 		const uint16_t result = static_cast <uint16_t> (base + ((static_cast <uint32_t> (::testProcessId()) + (offset++)) % 800));
 		// Заводим пробный потоковый сокет для проверки занятости порта
-		const int32_t probe = ::socket(AF_INET, SOCK_STREAM, 0);
+		const test_socket_t probe = static_cast <test_socket_t> (::socket(AF_INET, SOCK_STREAM, 0));
 		// Если пробный сокет не заведён — судить о занятости нечем
-		if(probe < 0)
+		if(probe == TEST_SOCKET_INVALID)
 			// Выдаём порт-кандидат без проверки
 			return result;
 		// Параметры привязки пробного сокета
@@ -171,7 +197,7 @@ inline uint16_t pickTestUdpRange(const uint16_t base, const uint16_t count) noex
 		// Выводим очередной базовый порт-кандидат
 		const uint16_t candidate = static_cast <uint16_t> (base + ((static_cast <uint32_t> (::testProcessId()) + (offset++)) % span));
 		// Пробные сокеты диапазона
-		int32_t probes[64];
+		test_socket_t probes[64];
 		// Число заведённых пробных сокетов
 		uint16_t opened = 0;
 		// Признак свободного диапазона
@@ -181,9 +207,9 @@ inline uint16_t pickTestUdpRange(const uint16_t base, const uint16_t count) noex
 		 */
 		for(uint16_t index = 0; (index < count) && (index < 64); index++){
 			// Заводим пробный датаграммный сокет
-			const int32_t probe = ::socket(AF_INET, SOCK_DGRAM, 0);
+			const test_socket_t probe = static_cast <test_socket_t> (::socket(AF_INET, SOCK_DGRAM, 0));
 			// Если сокет не заведён — судить о занятости нечем
-			if(probe < 0){
+			if(probe == TEST_SOCKET_INVALID){
 				// Считаем диапазон непроверенным
 				vacant = false;
 				// Прекращаем привязку

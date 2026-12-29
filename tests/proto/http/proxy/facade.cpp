@@ -818,3 +818,30 @@ TEST_F(HttpProxyFacadeTest, ForwardOverTls){
 	// Проверяем, что принятое клиентом тело ответа побайтово совпало с эталоном
 	EXPECT_TRUE(result.matched);
 }
+/**
+ * @brief Проверка отказов фасада клиента HTTP-прокси без соединения
+ *
+ * @details Подключение, пауза, возобновление, отключение и приём без события
+ *          обязаны отказывать предсказуемо, а отправка обязана вернуть нуль
+ *
+ */
+TEST_F(HttpProxyFacadeTest, ClientRefusalsWithoutEvent){
+	// Создаём DNS-резолвер клиента (обязан переживать фасад клиента)
+	awh::unit::dns_t dns(awh::event::family_t::IPV4);
+	// Создаём фасад клиента HTTP-прокси без события
+	awh::client::http_proxy_t client(&dns);
+	// Проверяем отказ подключения без события
+	ASSERT_FALSE(client.connect());
+	// Проверяем отказ паузы без события
+	ASSERT_FALSE(client.pause());
+	// Проверяем отказ возобновления без события
+	ASSERT_FALSE(client.resume());
+	// Проверяем отказ отключения без события
+	ASSERT_FALSE(client.disconnect());
+	// Проверяем отказ приёма без события
+	ASSERT_FALSE(client.recv());
+	// Проверяем нулевую отправку без события
+	ASSERT_EQ(client.send("data", 4), 0U);
+	// Проверяем повторный отказ подключения без события
+	ASSERT_FALSE(client.connect());
+}

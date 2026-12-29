@@ -2954,3 +2954,23 @@ TEST(CodecCsvWriter, OwnBufferSlicesAfterRecord) {
 	// Проверяем, что запись срезами сошлась с записью копиями
 	ASSERT_EQ(writer.text(), reference.text());
 }
+
+/**
+ * @brief Проверка пустого писателя CSV
+ *
+ * @details Свежий писатель обязан давать пустой текст, а запись пустой
+ *          записи обязана завершаться только переводом строки
+ *
+ */
+TEST(CodecCsvWriter, EmptyWriterAndRecord) {
+	// Создаём писателя CSV без настроек
+	csv::writer_t writer;
+	// Свежий писатель обязан давать пустой текст
+	ASSERT_TRUE(writer.text().empty());
+	// Запись пустой записи обязана дать только перевод строки
+	ASSERT_TRUE(writer.record(vector <string> {}));
+	// Текст после пустой записи обязан быть одним переводом строки
+	ASSERT_EQ(writer.take(), "\r\n");
+	// Повторный текст после снятия обязан остаться пустым
+	ASSERT_TRUE(writer.text().empty());
+}

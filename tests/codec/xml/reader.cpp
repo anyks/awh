@@ -9639,3 +9639,21 @@ TEST(CodecXmlReader, NamespacesDisabledKeepTheQualifiedNamesWhole) {
 		ASSERT_EQ(names, (vector <string> {"p:y"}));
 	}
 }
+
+/**
+ * @brief Проверка пустого входа xml-читателя
+ *
+ * @details Пустая подача с завершением обязана приниматься без событий,
+ *          а снятие события после неё обязано отказать отсутствием
+ *
+ */
+TEST(CodecXmlReader, EmptyFeedFinishHasNoEvent) {
+	// Читатель разметки документа
+	xml::reader_t reader;
+	// Подача пустого входа с завершением обязана пройти
+	ASSERT_TRUE(reader.feed(nullptr, 0, true));
+	// Снятие события после пустого завершения обязано отказать отсутствием
+	ASSERT_FALSE(reader.next());
+	// Ошибка после пустого завершения обязана быть установлена
+	ASSERT_NE(reader.error(), xml::error_t::NONE);
+}

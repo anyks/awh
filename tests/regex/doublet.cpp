@@ -211,3 +211,25 @@ TEST(Regex, PrefilterLocateDoubletGuardPages) {
 		GTEST_SKIP() << "проверка требует защищённых страниц POSIX";
 	#endif
 }
+
+/**
+ * @brief Проверка поиска пары в пустом тексте
+ *
+ * @details Пустой текст обязан дать отсутствие для любого литерала,
+ *          а пустой литерал обязан дать начало поиска в непустом тексте
+ *
+ */
+TEST(Regex, PrefilterLocateDoubletEmptyText) {
+	// Создаём предварительный отбор позиций
+	regex::prefilter_t filter;
+	// Задаём обязательный двухбайтовый литерал
+	filter.literal = "ab";
+	// Пустой текст обязан дать отсутствие пары
+	ASSERT_EQ(filter.locate("", 0), string_view::npos);
+	// Текст из одного байта обязан дать отсутствие пары
+	ASSERT_EQ(filter.locate("a", 0), string_view::npos);
+	// Пустой литерал в непустом тексте обязан дать начало поиска
+	filter.literal = "";
+	// Начало поиска пустого литерала обязано совпасть с позицией поиска
+	ASSERT_EQ(filter.locate("ab", 1), static_cast <size_t> (1));
+}

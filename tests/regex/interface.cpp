@@ -1286,6 +1286,8 @@ TEST(Regex, InterfaceNewlineConventions) {
 		{"(*CR)(?m)^b", "a\rb", true}, {"(*CR)(?m)^b", "a\nb", false},
 		{"(*CRLF)(?m)^b", "a\r\nb", true}, {"(*CRLF)(?m)^b", "a\nb", false},
 		{"(*ANYCRLF)(?m)^b", "a\rb", true}, {"(*ANYCRLF)(?m)^b", "a\vb", false},
+		{"(*ANY)(?m)^b", "a\u0085b", true}, {"(*ANY)(?m)^b", "a\u2029b", true},
+		{"(*CRLF)(?m)^b", "a\r\nb", true}, {"(*ANYCRLF)(?m)^b", "a\r\nb", true},
 		{"(*ANY)(?m)^b", "a\vb", true}, {"(*ANY)(?m)^b", "a\u2028b", true},
 		{"(*NUL)(?m)^b", "a\nb", false},
 		// Привязка конца текста следует соглашению наравне с началом строки

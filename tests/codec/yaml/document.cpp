@@ -8561,3 +8561,35 @@ TEST(CodecYamlDocument, EmptyInputIsOneEmptyDocument) {
 	// Количество документов одного перевода строки обязано быть нулевым
 	ASSERT_EQ(lines.documents(), 0u);
 }
+
+/**
+ * @brief Проверка поиска поля в пустом документе YAML
+ *
+ * @details Свежий документ без записей обязан отказывать поиску
+ *          отсутствующего поля и поиску по пустому пути
+ *
+ */
+TEST(CodecYamlDocument, EmptyDocumentRefusesLookup) {
+	// Документ YAML без записей
+	const yaml::document_t document;
+	// Поиск отсутствующего поля обязан отказать недействительным значением
+	ASSERT_FALSE(document.at("/missing").valid());
+	// Поиск по пустому пути обязан отказать недействительным значением
+	ASSERT_FALSE(document.at("").valid());
+}
+
+/**
+ * @brief Проверка поиска отсутствующего поля в пустом документе YAML
+ *
+ * @details Свежий документ без записей обязан отказывать поиску
+ *          отсутствующего поля недействительным значением
+ *
+ */
+TEST(CodecYamlDocument, EmptyDocumentRefusesFieldLookup) {
+	// Документ YAML без записей
+	const yaml::document_t document;
+	// Поиск отсутствующего поля обязан отказать недействительным значением
+	ASSERT_FALSE(document.at("/missing-field").valid());
+	// Поиск отсутствующего корневого ключа обязан отказать недействительным значением
+	ASSERT_FALSE(document.at("missing-key").valid());
+}

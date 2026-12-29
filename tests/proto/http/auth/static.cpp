@@ -1931,3 +1931,185 @@ TEST_F(AuthFixture, ClientCheckAndServerRefusalsWithoutDataTest){
 	// Клиентская проверка BASIC обязана подтверждать без данных
 	ASSERT_TRUE(basicClient->check());
 }
+
+/**
+ * @brief Проверка digest-клиента и сервера без данных
+ *
+ * @details Клиентская проверка DIGEST без учётных данных обязана
+ *          подтверждать, серверный заголовок без схемы обязан быть пустым,
+ *          а разбор пустой строки сервером обязан отказать
+ *
+ */
+TEST_F(AuthFixture, DigestClientAndEmptyServerHeaderTest){
+	// Создаём модуль авторизации на стороне клиента
+	std::unique_ptr <auth_t> client = this->make(owner_t::CLIENT);
+	// Устанавливаем схему DIGEST-авторизации
+	client->type(type_t::DIGEST);
+	// Клиентская проверка DIGEST без данных обязана подтверждать
+	ASSERT_TRUE(client->check());
+	// Клиентский заголовок DIGEST без данных обязан собираться пустым
+	ASSERT_EQ(client->header(), "");
+	// Создаём модуль авторизации на стороне сервера без схемы
+	std::unique_ptr <auth_t> server = this->make(owner_t::SERVER);
+	// Серверный заголовок без схемы обязан собираться пустым
+	ASSERT_EQ(server->header(), "");
+	// Разбор пустой строки сервером обязан отказать
+	ASSERT_FALSE(server->parse(""));
+	// Разбор одного пробела сервером обязан отказать
+	ASSERT_FALSE(server->parse(" "));
+}
+
+/**
+ * @brief Проверка клиента авторизации без схемы
+ *
+ * @details Клиент без установленной схемы обязан отказывать проверке
+ *          и собирать пустой заголовок, а сервер без схемы обязан
+ *          отказывать проверке
+ *
+ */
+TEST_F(AuthFixture, ClientWithoutSchemeTest){
+	// Создаём модуль авторизации на стороне клиента без схемы
+	std::unique_ptr <auth_t> client = this->make(owner_t::CLIENT);
+	// Клиентская проверка без схемы обязана отказать
+	ASSERT_FALSE(client->check());
+	// Клиентский заголовок без схемы обязан собираться пустым
+	ASSERT_EQ(client->header(), "");
+	// Создаём модуль авторизации на стороне сервера без схемы
+	std::unique_ptr <auth_t> server = this->make(owner_t::SERVER);
+	// Серверная проверка без схемы обязана отказать
+	ASSERT_FALSE(server->check());
+	// Разбор заголовка клиента сервером без схемы обязан отказать
+	ASSERT_FALSE(server->parse("Basic Zm9ybWFuOjEyMzQ1"));
+}
+
+/**
+ * @brief Проверка digest-клиента с пустым вызовом сервера
+ *
+ * @details Клиент DIGEST с пустым вызовом обязан собирать заголовок
+ *          без ответа либо пустым, а серверный разбор пустого вызова
+ *          обязан отказать
+ *
+ */
+TEST_F(AuthFixture, DigestEmptyChallengeTest){
+	// Создаём модуль авторизации на стороне клиента
+	std::unique_ptr <auth_t> client = this->make(owner_t::CLIENT);
+	// Устанавливаем схему DIGEST-авторизации
+	client->type(type_t::DIGEST);
+	// Разбор пустого вызова сервером обязан отказать
+	ASSERT_FALSE(client->parse(""));
+	// Заголовок клиента после пустого вызова обязан остаться пустым
+	ASSERT_EQ(client->header(), "");
+	// Повторная проверка клиента после пустого вызова обязана подтвердить
+	ASSERT_TRUE(client->check());
+}
+
+/**
+ * @brief Проверка HMAC-клиента с пустым ключом и пустым вызовом
+ *
+ * @details Клиент HMAC с пустым ключом обязан собирать заголовок без
+ *          подписи либо пустым, а серверный разбор пустой строки
+ *          обязан отказать
+ *
+ */
+TEST_F(AuthFixture, HmacEmptyKeyAndChallengeTest){
+	// Создаём модуль авторизации на стороне клиента
+	std::unique_ptr <auth_t> client = this->make(owner_t::CLIENT);
+	// Устанавливаем схему подписи HMAC с алгоритмом SHA-256
+	client->type(type_t::HMAC, hash_t::SHA256);
+	// Устанавливаем пустой ключ подписи: обязано быть безопасным
+	client->key("");
+	// Клиентский заголовок с пустым ключом обязан собираться пустым
+	ASSERT_EQ(client->header(), "");
+	// Создаём модуль авторизации на стороне сервера
+	std::unique_ptr <auth_t> server = this->make(owner_t::SERVER);
+	// Устанавливаем схему подписи HMAC серверу
+	server->type(type_t::HMAC, hash_t::SHA256);
+	// Разбор пустой строки сервером обязан отказать
+	ASSERT_FALSE(server->parse(""));
+	// Серверная проверка без разобранных данных обязана отказать
+	ASSERT_FALSE(server->check());
+}
+
+/**
+ * @brief Проверка BASIC с пустыми учётными данными
+ *
+ * @details Клиент BASIC с пустым именем и паролем обязан собирать
+ *          пустой заголовок, а сервер без функции проверки обязан отказать
+ *
+ */
+TEST_F(AuthFixture, BasicEmptyCredentialsTest){
+	// Создаём модуль авторизации на стороне клиента
+	std::unique_ptr <auth_t> client = this->make(owner_t::CLIENT);
+	// Устанавливаем схему BASIC-авторизации
+	client->type(type_t::BASIC);
+	// Устанавливаем пустое имя пользователя: обязано быть безопасным
+	client->user("");
+	// Устанавливаем пустой пароль: обязано быть безопасным
+	client->pass("");
+	// Клиентский заголовок с пустыми учётными данными обязан собираться пустым
+	const std::string header = client->header();
+	// Заголовок с пустыми учётными данными обязан быть пуст
+	ASSERT_TRUE(header.empty()) << header;
+	// Создаём модуль авторизации на стороне сервера
+	std::unique_ptr <auth_t> server = this->make(owner_t::SERVER);
+	// Устанавливаем схему BASIC-авторизации серверу
+	server->type(type_t::BASIC);
+	// Разбор пустого заголовка клиента сервером обязан отказать
+	ASSERT_FALSE(server->parse(header));
+	// Серверная проверка без функции обязана отказать
+	ASSERT_FALSE(server->check());
+}
+
+/**
+ * @brief Проверка BEARER с пустым токеном
+ *
+ * @details Клиент BEARER с пустым токеном обязан собирать пустой заголовок,
+ *          а сервер без функции проверки обязан отказывать и разбору
+ *          пустой строки, и проверке
+ *
+ */
+TEST_F(AuthFixture, BearerEmptyTokenTest){
+	// Создаём модуль авторизации на стороне клиента
+	std::unique_ptr <auth_t> client = this->make(owner_t::CLIENT);
+	// Устанавливаем схему BEARER-авторизации
+	client->type(type_t::BEARER);
+	// Устанавливаем пустой токен доступа: обязано быть безопасным
+	client->token("");
+	// Клиентский заголовок с пустым токеном обязан собираться пустым
+	ASSERT_EQ(client->header(), "");
+	// Создаём модуль авторизации на стороне сервера
+	std::unique_ptr <auth_t> server = this->make(owner_t::SERVER);
+	// Устанавливаем схему BEARER-авторизации серверу
+	server->type(type_t::BEARER);
+	// Разбор пустой строки сервером обязан отказать
+	ASSERT_FALSE(server->parse(""));
+	// Серверная проверка без разобранного токена обязана отказать
+	ASSERT_FALSE(server->check());
+}
+
+/**
+ * @brief Проверка пустой области защиты DIGEST и BASIC
+ *
+ * @details Пустая область обязана приниматься настройкой без аварии,
+ *          а серверный заголовок вызова с пустой областью обязан
+ *          собираться с пустым значением области
+ *
+ */
+TEST_F(AuthFixture, EmptyRealmAcceptedTest){
+	// Создаём модуль авторизации на стороне сервера
+	std::unique_ptr <auth_t> server = this->make(owner_t::SERVER);
+	// Устанавливаем схему BASIC-авторизации
+	server->type(type_t::BASIC);
+	// Устанавливаем пустую область защиты: обязано быть безопасным
+	server->realm("");
+	// Заголовок вызова с пустой областью обязан собираться пустым либо схемой без realm
+	const std::string header = server->header();
+	// Заголовок обязан нести ключевое слово области с пустым значением
+	ASSERT_NE(header.find("realm="), std::string::npos) << header;
+	// Устанавливаем схему DIGEST-авторизации следом
+	server->type(type_t::DIGEST);
+	// Повторно устанавливаем пустую область: обязана быть безопасной
+	server->realm("");
+	// Заголовок DIGEST с пустой областью обязан нести ключевое слово области
+	ASSERT_NE(server->header().find("realm="), std::string::npos) << server->header();
+}

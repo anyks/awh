@@ -478,3 +478,36 @@ TEST(AllocScatterTest, CarrierMatchesGoldenVector){
 	// Якорь обязан давать одно значение на всякой системе
 	EXPECT_EQ(awh::alloc::scatter::anchor(seed, 0xABCDULL, 1), static_cast <uint64_t> (0x1C52017B87888DF7ULL));
 }
+
+/**
+ * @brief Проверка отказов рассеяния на пустых входах
+ *
+ * @details Раскладка пустого секрета и носителя меньше секрета обязаны
+ *          дать пустой носитель, а вплетение и сборка с пустыми входами
+ *          обязаны отказать без порчи приёмника
+ *
+ */
+TEST(AllocScatterTest, EmptyInputsRefusedEverywhere){
+	// Известный секрет проверки
+	const char secret[] = "ANYKS-KEY";
+	// Раскладка нулевого секрета обязана дать пустой носитель
+	ASSERT_TRUE(awh::alloc::scatter::lay(reinterpret_cast <const uint8_t *> (secret), 0, 7, 48).empty());
+	// Раскладка с носителем меньше секрета обязана дать пустой носитель
+	ASSERT_TRUE(awh::alloc::scatter::lay(reinterpret_cast <const uint8_t *> (secret), 9, 7, 4).empty());
+	// Раскладка с пустым секретом обязана дать пустой носитель
+	ASSERT_TRUE(awh::alloc::scatter::lay(nullptr, 9, 7, 48).empty());
+	// Рабочая таблица вплетения
+	uint8_t table[16] = {0};
+	// Вплетение нулевого секрета обязано отказать
+	ASSERT_FALSE(awh::alloc::scatter::weave(table, sizeof(table), reinterpret_cast <const uint8_t *> (secret), 0, 7));
+	// Вплетение в таблицу меньше секрета обязано отказать
+	ASSERT_FALSE(awh::alloc::scatter::weave(table, 4, reinterpret_cast <const uint8_t *> (secret), 9, 7));
+	// Приёмник сборки из пустого носителя
+	awh::alloc::vessel_t vessel;
+	// Сборка нулевого секрета обязана отказать
+	ASSERT_FALSE(awh::alloc::scatter::gather(table, sizeof(table), 7, 0, vessel));
+	// Сборка из носителя меньше секрета обязана отказать
+	ASSERT_FALSE(awh::alloc::scatter::gather(table, 4, 7, 9, vessel));
+	// Приёмник после отказов обязан остаться отсутствующим
+	ASSERT_FALSE(vessel.exists());
+}

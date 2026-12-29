@@ -706,3 +706,27 @@ TEST_F(AllocFixture, SpanReserveWorksOnlyWhenAsked){
 	EXPECT_GE(awh::alloc::allocator::property(awh::alloc::property_t::PAGEFREE), SPAN);
 	#endif
 }
+
+/**
+ * @brief Проверка отказа выдачи защищённого блока нулевого размера
+ *
+ * @details Запрос защищённого блока нулевого размера обязан выдать
+ *          страничный блок с состоявшейся защитой
+ *
+ */
+TEST_F(AllocFixture, SecureZeroSizeGivesPageBlock) {
+	// Сведения о состоявшейся защите
+	awh::alloc::shelter_t shelter;
+	// Выдача защищённого блока нулевого размера обязана состояться страничным блоком
+	void * block = awh::alloc::allocator::secure(0, &shelter);
+	// Блок нулевого размера обязан быть выдан
+	ASSERT_NE(block, nullptr);
+	// Защита нулевого размера обязана числиться состоявшейся
+	EXPECT_TRUE(shelter.wired);
+	// Размер блока обязан покрывать хотя бы страницу
+	const awh::alloc::region_t region = awh::alloc::allocator::resolve(block);
+	// Размер выданного блока обязан быть положительным
+	EXPECT_GT(region.size, static_cast <size_t> (0));
+	// Возвращаем укрытую память через `release`
+	awh::alloc::allocator::release(block);
+}

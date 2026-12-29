@@ -2830,3 +2830,21 @@ TEST(CodecJsonReader, EveryRefusalIsReportedOnce) {
 		ASSERT_EQ(journal.messages().size(), static_cast <size_t> (1)) << text;
 	}
 }
+
+/**
+ * @brief Проверка пустого входа json-читателя
+ *
+ * @details Пустая подача с завершением обязана отказать в feed,
+ *          а снятие события после неё обязано отказать отсутствием
+ *
+ */
+TEST(CodecJsonReader, EmptyFeedFinishRefused) {
+	// Читатель текста документа
+	json::reader_t reader;
+	// Подача пустого входа с завершением обязана отказать
+	ASSERT_FALSE(reader.feed(nullptr, 0, true));
+	// Снятие события после отказа обязано отказать отсутствием
+	ASSERT_FALSE(reader.next());
+	// Ошибка после отказа обязана быть установлена
+	ASSERT_NE(reader.error(), json::error_t::NONE);
+}

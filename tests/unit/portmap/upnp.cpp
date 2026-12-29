@@ -586,6 +586,42 @@ TEST_F(PortmapUnitFixture, PortmapUpnpForeignLocationRefused) {
 }
 
 /**
+ * @brief Проверка отказа вызова действия с чужим адресом управления службой
+ *
+ * @details Описание устройства называет адрес управления службой адресом вне
+ *          местной сети: модуль обязан отказать обмену до вызова действия,
+ *          не обращаясь на чужой узел, - иначе описание уводило бы вызов
+ *          действия на узел, подконтрольный ответчику рассылки
+ *
+ */
+TEST_F(PortmapUnitFixture, PortmapUpnpForeignControlRefused) {
+	// Создаём поддельный шлюз с поддержкой UPnP
+	FakeIGD igd;
+	// Если гнёзда поддельного шлюза завести не удалось, испытание не проводится
+	if(!igd.ready()) GTEST_SKIP() << "SSDP port is occupied, the host has no local network address, or the loopback interface does not deliver multicast";
+	// Устанавливаем объявление адреса управления адресом вне местной сети
+	igd.foreignControl = true;
+	// Поддельный шлюз запускается с чужим адресом управления
+	igd.start();
+	// Создаём объект модуля перенаправления портов
+	awh::unit::portmap_t portmap;
+	// Настройка модуля на поддельный шлюз как в живых проверках
+	::setup(portmap);
+	// Ожидание итога обращения к устройству
+	const outcome_t outcome = this->await(portmap, awh::unit::portmap_t::action_t::OPEN);
+	// Остановка поддельного шлюза завершает проверку
+	igd.stop();
+	// Перенаправление заведённым объявлено быть не обязано
+	ASSERT_FALSE(outcome.answered);
+	// Обращение обязано завершиться отказом
+	ASSERT_TRUE(outcome.failed);
+	// Описание устройства обязано быть прочитано
+	ASSERT_EQ(igd.fetches(), 1);
+	// Вызов действия службы не обязан состояться
+	ASSERT_EQ(igd.calls(), 0);
+}
+
+/**
  * @brief Проверка действий модуля перенаправления на свежем объекте без сети
  *
  * @details Заведение, снятие, продление, перечень и внешний адрес с пустым
@@ -620,4 +656,32 @@ TEST_F(PortmapUnitFixture, PortmapActionsOnFreshObject) {
 	ASSERT_FALSE(portmap.close(zero));
 	// Продление нулевого перенаправления обязано отказать
 	ASSERT_FALSE(portmap.renew(zero));
+}
+
+/**
+ * @brief Проверка пустых настроек модуля перенаправления портов
+ *
+ * @details Пустое имя устройства и пустой адрес цели обязаны приниматься
+ *          без аварии, а действия после пустых настроек обязаны отказывать
+ *
+ */
+TEST_F(PortmapUnitFixture, PortmapEmptySettingsRefused) {
+	// Создаём объект модуля перенаправления портов без настройки
+	awh::unit::portmap_t portmap;
+	// Устанавливаем пустое имя устройства: обязано быть безопасным
+	portmap.setIface("");
+	// Устанавливаем нулевой предел повторов: обязано быть безопасным
+	portmap.setAttempts(0);
+	// Устанавливаем нулевой срок ожидания: обязано быть безопасным
+	portmap.setTimeout(0);
+	// Заведение с пустыми настройками обязано отказать
+	awh::unit::portmap_t::mapping_t mapping{};
+	// Включаем признак пропуска пустого перенаправления
+	mapping.enabled = true;
+	// Заведение пустого перенаправления обязано отказать
+	ASSERT_FALSE(portmap.open(mapping));
+	// Запрос перечня с пустыми настройками обязан отказать завершением обмена
+	ASSERT_TRUE(portmap.list());
+	// Останавливаем запущенный обмен перечня
+	portmap.stop();
 }

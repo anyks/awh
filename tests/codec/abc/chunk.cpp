@@ -1580,3 +1580,27 @@ TEST_F(ChunkFixture, TheDigestOfAShortChunkIsEmpty) {
 		ASSERT_NE(abc::digest(buffer.data(), buffer.size()), 0ull) << "сумма целого кадра не выработана";
 	}
 }
+
+/**
+ * @brief Проверка снятия кадра из пустого буфера
+ *
+ * @details Снятие кадра из пустого буфера обязано отказать с установленной
+ *          причиной, а содержимое после отказа обязано очиститься
+ *
+ */
+TEST_F(ChunkFixture, UnpackEmptyBufferRefused) {
+	// Укладчик кадров контейнера
+	abc::packer_t packer;
+	// Смещение снятия кадра
+	size_t offset = 7;
+	// Содержимое снятого кадра прежнее
+	vector <uint8_t> payload = {0x41};
+	// Сведения о снятом кадре
+	abc::chunk_t chunk;
+	// Снятие кадра из пустого буфера обязано отказать
+	ASSERT_FALSE(packer.unpack(nullptr, 0, offset, payload, chunk));
+	// Причина отказа обязана быть объявлена
+	ASSERT_NE(packer.error(), abc::error_t::NONE);
+	// Содержимое после отказа обязано очиститься
+	ASSERT_TRUE(payload.empty());
+}

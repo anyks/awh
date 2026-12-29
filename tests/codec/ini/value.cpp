@@ -3922,3 +3922,29 @@ TEST(CodecIniValue, RefusedSaveLeavesNoTemporaryFile){
 	// Выполняем уборку каталога, целью записи служившего
 	removeDirectory(folder);
 }
+
+/**
+ * @brief Проверка пустого значения INI
+ *
+ * @details Свежее значение обязано отказывать числовым извлечениям
+ *          и поиску полей, не трогая приёмники
+ *
+ */
+TEST(CodecIniValue, EmptyValueRefusesExtraction) {
+	// Свежее значение настроек без содержимого
+	const ini::value_t value;
+	// Приёмник целого извлечения из пустого значения
+	int64_t integer = 777;
+	// Извлечение целого из пустого значения обязано отказать
+	ASSERT_FALSE(value.value(integer));
+	// Приёмник после отказа обязан остаться прежним
+	ASSERT_EQ(integer, static_cast <int64_t> (777));
+	// Приёмник логического извлечения из пустого значения
+	bool boolean = true;
+	// Извлечение логического из пустого значения обязано отказать
+	ASSERT_FALSE(value.value(boolean));
+	// Приёмник логического после отказа обязан остаться прежним
+	ASSERT_TRUE(boolean);
+	// Поиск поля пустого значения обязан отказать недействительным значением
+	ASSERT_FALSE(value["missing"].valid());
+}

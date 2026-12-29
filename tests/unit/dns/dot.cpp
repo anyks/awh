@@ -2113,3 +2113,53 @@ TEST_F(DOTUnitFixture, DotSystemCaBundleFallback) {
 	// Проверяем завершение обмена без зависания: либо адрес, либо отказ
 	ASSERT_TRUE(result.outcome.resolved || result.outcome.failed || result.errored) << "no outcome from system CA fallback";
 }
+
+/**
+ * @brief Проверка DoT с пустым доменным именем
+ *
+ * @details Разрешение пустого доменного имени через DoT обязано
+ *          завершаться без полученного адреса и без зависания
+ *
+ */
+TEST_F(DOTUnitFixture, DotEmptyDomainRefused) {
+	// Создаём подставной DoT-сервер
+	DOTStubServer server(this->_certificate, this->_privateKey);
+	// Запускаем сервер, отвечающий сразу
+	ASSERT_TRUE(server.start(0, false));
+	// Создаём резолвер
+	awh::unit::dns_t dns(awh::event::family_t::IPV4);
+	// Настраиваем резолвер на подставной сервер
+	this->setupDot(dns, server, TEST_DELAY, 1);
+	// Разрешаем пустое доменное имя
+	const masked_outcome_t result = this->resolveDot(dns, "");
+	// Останавливаем подставной сервер
+	server.stop();
+	// Проверяем отсутствие полученного адреса по пустому имени
+	ASSERT_FALSE(result.outcome.resolved);
+}
+
+/**
+ * @brief Проверка DoT с пустым путём CA
+ *
+ * @details Пустой путь CA обязан завершаться исходом обмена без
+ *          зависания: либо полученным адресом, либо отказом
+ *
+ */
+TEST_F(DOTUnitFixture, DotEmptyCaPathResolve) {
+	// Создаём подставной DoT-сервер
+	DOTStubServer server(this->_certificate, this->_privateKey);
+	// Запускаем сервер, отвечающий сразу
+	ASSERT_TRUE(server.start(0, false));
+	// Создаём резолвер
+	awh::unit::dns_t dns(awh::event::family_t::IPV4);
+	// Настраиваем резолвер на подставной сервер
+	this->setupDot(dns, server, TEST_DELAY, 1);
+	// Снимаем путь CA пустой строкой: обязано быть безопасным
+	dns.setCAFile("");
+	// Разрешаем доменное имя с пустым путём CA
+	const masked_outcome_t result = this->resolveDot(dns, PROMPT_DOMAIN);
+	// Останавливаем подставной сервер
+	server.stop();
+	// Проверяем завершение обмена без зависания: адрес либо отказ
+	ASSERT_TRUE(result.outcome.resolved || result.outcome.failed || result.errored) << "no outcome with empty CA path";
+}

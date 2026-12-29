@@ -3867,3 +3867,39 @@ TEST_F(WebFacadeTest, ClientRefusalsWithoutConnection){
 	// Закрытие без соединения обязано быть безопасным
 	client.close();
 }
+
+/**
+ * @brief Проверка повторного закрытия web-клиента без соединения
+ *
+ * @details Повторное закрытие без соединения обязано оставаться безопасным,
+ *          а отправка после закрытия обязана вернуть нуль
+ *
+ */
+TEST_F(WebFacadeTest, ClientRepeatedCloseWithoutConnection){
+	// Создаём фасад web-клиента без соединения
+	awh::client::web_t client;
+	// Первое закрытие без соединения обязано быть безопасным
+	client.close();
+	// Повторное закрытие без соединения обязано быть безопасным
+	client.close();
+	// Отправка после повторного закрытия обязана вернуть нуль
+	ASSERT_EQ(client.send("data", 4), 0U);
+	// Третье закрытие без соединения обязано быть безопасным
+	client.close();
+}
+
+/**
+ * @brief Проверка отказа PING HTTP/3 без QUIC-транспорта
+ *
+ * @details Клиент HTTP/3 поверх TCP обязан отказывать PING, так как
+ *          HTTP/3 PING существует только поверх QUIC
+ *
+ */
+TEST_F(WebFacadeTest, Http3PingOverTcpRefused){
+	// Создаём фасад web-клиента без соединения
+	awh::client::web_t client;
+	// PING HTTP/3 без QUIC-транспорта обязан отказать
+	ASSERT_FALSE(client.ping(424242));
+	// Повторный PING без QUIC-транспорта обязан отказать так же
+	ASSERT_FALSE(client.ping(424242));
+}

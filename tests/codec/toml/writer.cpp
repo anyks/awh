@@ -2862,3 +2862,21 @@ TEST(CodecTomlWriter, OwnBufferParts) {
 		ASSERT_EQ(writer.text(), reference.text());
 	}
 }
+
+/**
+ * @brief Проверка пустого писателя TOML
+ *
+ * @details Свежий писатель обязан давать пустой текст, а запись значения
+ *          без ключа обязана отказать
+ *
+ */
+TEST(CodecTomlWriter, EmptyWriterValueRefused) {
+	// Писатель разметки TOML без открытого ключа
+	toml::writer_t writer;
+	// Свежий писатель обязан давать пустой текст
+	ASSERT_TRUE(writer.text().empty());
+	// Запись значения без ключа обязана отказать
+	ASSERT_FALSE(writer.value(static_cast <int64_t> (7)));
+	// Текст после отказа обязан остаться пустым
+	ASSERT_TRUE(writer.text().empty());
+}

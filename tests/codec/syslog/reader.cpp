@@ -2484,3 +2484,21 @@ TEST(CodecSysLogReader, ResetRestoresPositionsAfterCompaction) {
 	EXPECT_EQ(reader.position().column, 1u);
 	EXPECT_EQ(reader.error(), syslog::error_t::NONE);
 }
+
+/**
+ * @brief Проверка пустого входа syslog-читателя
+ *
+ * @details Пустая подача обязана приниматься, а снятие записи
+ *          после неё обязано дать пустую готовую запись
+ *
+ */
+TEST(CodecSysLogReader, EmptyFeedYieldsRecord) {
+	// Читатель записей системного журнала
+	syslog::reader_t reader;
+	// Подача пустой строки обязана пройти без отказа
+	ASSERT_TRUE(reader.feed(""));
+	// Снятие записи после пустой подачи обязано дать готовую запись
+	ASSERT_TRUE(reader.next());
+	// Ошибка после пустой подачи обязана остаться неустановленной
+	ASSERT_EQ(reader.error(), syslog::error_t::NONE);
+}

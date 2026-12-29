@@ -1481,3 +1481,77 @@ TEST_F(Socks5FailureTest, ClientObjectFormDelegatesRefuseWithoutEvent){
 	// Устанавливаем протокол транспорта исходящих соединений без события: обязан быть безопасным приём
 	client.targetTransport(awh::event::type_t::STREAM, awh::event::protocol_t::TCP);
 }
+
+/**
+ * @brief Проверка повторного разрушения события сервера SOCKS5
+ *
+ * @details Повторное разрушение снятого события и неизвестного события
+ *          обязано оставаться безопасным многократно
+ *
+ */
+TEST_F(Socks5FailureTest, ServerRepeatedDestroySafe){
+	// Создаём фасад сервера SOCKS5 без запуска
+	awh::server::socks5_t proxy;
+	// Инициализируем событие прокси потокового транспорта
+	const awh::event::id_t eid = proxy.init(awh::event::family_t::IPV4, awh::event::type_t::STREAM, awh::event::protocol_t::TCP);
+	// Проверяем, что событие прокси создано
+	ASSERT_NE(eid, 0);
+	// Первое разрушение созданного события обязано быть безопасным
+	proxy.destroy(eid);
+	// Повторное разрушение снятого события обязано быть безопасным
+	proxy.destroy(eid);
+	// Повторное разрушение неизвестного события обязано быть безопасным
+	proxy.destroy(424242);
+	// Разрушение нулевого события обязано быть безопасным
+	proxy.destroy(0);
+}
+
+/**
+ * @brief Проверка повторных отказов клиента SOCKS5 без события
+ *
+ * @details Повторные connect/pause/resume/disconnect/recv и нулевая
+ *          отправка без события обязаны отказывать многократно
+ *
+ */
+TEST_F(Socks5FailureTest, ClientRepeatedRefusalsWithoutEvent){
+	// Создаём DNS-резолвер клиента (обязан переживать фасад клиента)
+	awh::unit::dns_t dns(awh::event::family_t::IPV4);
+	// Создаём фасад клиента SOCKS5 без события
+	awh::client::socks5_t client(&dns);
+	// Проверяем первый отказ подключения без события
+	ASSERT_FALSE(client.connect());
+	// Проверяем второй отказ подключения без события
+	ASSERT_FALSE(client.connect());
+	// Проверяем повторный отказ паузы без события
+	ASSERT_FALSE(client.pause());
+	// Проверяем повторный отказ возобновления без события
+	ASSERT_FALSE(client.resume());
+	// Проверяем повторный отказ отключения без события
+	ASSERT_FALSE(client.disconnect());
+	// Проверяем повторный отказ приёма без события
+	ASSERT_FALSE(client.recv());
+	// Проверяем повторную нулевую отправку без события
+	ASSERT_EQ(client.send("data", 4), 0U);
+	// Проверяем третью нулевую отправку без события
+	ASSERT_EQ(client.send("data", 4), 0U);
+}
+
+/**
+ * @brief Проверка клиента SOCKS5 с пустыми учётными данными без события
+ *
+ * @details Пустые имя и пароль обязаны приниматься настройкой без события,
+ *          а подключение после них обязано отказать так же, как без них
+ *
+ */
+TEST_F(Socks5FailureTest, ClientEmptyCredentialsWithoutEvent){
+	// Создаём DNS-резолвер клиента (обязан переживать фасад клиента)
+	awh::unit::dns_t dns(awh::event::family_t::IPV4);
+	// Создаём фасад клиента SOCKS5 без события
+	awh::client::socks5_t client(&dns);
+	// Устанавливаем пустые учётные данные: обязано быть безопасным
+	client.setUser("", "");
+	// Подключение с пустыми учётными данными обязано отказать без события
+	ASSERT_FALSE(client.connect());
+	// Повторное подключение с пустыми учётными данными обязано отказать
+	ASSERT_FALSE(client.connect());
+}

@@ -223,3 +223,53 @@ INSTANTIATE_TEST_SUITE_P(TestParameters, CompressorTakeoverTestParameterizedFixt
 		})
 	)
 );
+
+/**
+ * @brief Параметры теста пустого текста компрессии
+ *
+ */
+struct CompressorEmptyTestParameter {
+	// Метод компрессии
+	awh::compressor::method_t method = awh::compressor::method_t::NONE;
+};
+
+/**
+ * @brief Класс параметризованной тестовой фикстуры пустого текста
+ *
+ */
+class CompressorEmptyParameterizedFixture : public CompressorFixture, public ::testing::WithParamInterface <CompressorEmptyTestParameter> {
+	public:
+		// Параметры теста
+		CompressorEmptyTestParameter _parameter = GetParam();
+};
+
+/**
+ * @brief Тест пустого текста по всем методам блочной компрессии
+ *
+ */
+TEST_P(CompressorEmptyParameterizedFixture, EmptyTextRoundTripTest){
+	// Исходный пустой текст компрессии
+	const std::string empty;
+	// Сжимаем пустой текст очередным методом компрессии
+	const std::vector <uint8_t> compressed = this->_compressor->compress <std::vector <uint8_t>> (empty, this->_parameter.method);
+	// Проверяем что результат компрессии пустого текста пуст у блочных методов
+	ASSERT_TRUE(compressed.empty()) << "method = " << static_cast <uint16_t> (this->_parameter.method);
+	// Проверяем что декомпрессия пустого кадра даёт пустую строку
+	ASSERT_TRUE(this->_compressor->decompress <std::string> (compressed, this->_parameter.method).empty())
+	 << "method = " << static_cast <uint16_t> (this->_parameter.method);
+}
+
+/**
+ * @brief Инициализация параметров теста пустого текста
+ *
+ */
+INSTANTIATE_TEST_SUITE_P(TestParameters, CompressorEmptyParameterizedFixture,
+	::testing::Values(
+		CompressorEmptyTestParameter({awh::compressor::method_t::LZMA}),
+		CompressorEmptyTestParameter({awh::compressor::method_t::ZSTD}),
+		CompressorEmptyTestParameter({awh::compressor::method_t::GZIP}),
+		CompressorEmptyTestParameter({awh::compressor::method_t::ZLIB}),
+		CompressorEmptyTestParameter({awh::compressor::method_t::BZIP2}),
+		CompressorEmptyTestParameter({awh::compressor::method_t::BROTLI})
+	)
+);

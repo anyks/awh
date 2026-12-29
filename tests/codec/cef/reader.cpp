@@ -1195,3 +1195,21 @@ TEST(CodecCefReader, ResetRestoresPositionsAfterCompaction) {
 	EXPECT_EQ(reader.position().column, 1u);
 	EXPECT_EQ(reader.error(), cef::error_t::NONE);
 }
+
+/**
+ * @brief Проверка пустого входа cef-читателя
+ *
+ * @details Пустая подача обязана приниматься, а снятие записи после неё
+ *          обязано дать готовую пустую запись без ошибки
+ *
+ */
+TEST(CodecCefReader, EmptyFeedYieldsRecord) {
+	// Читатель записей CEF
+	cef::reader_t reader;
+	// Подача пустой строки обязана пройти без отказа
+	ASSERT_TRUE(reader.feed(""));
+	// Снятие записи после пустой подачи обязано дать готовую запись
+	ASSERT_TRUE(reader.next());
+	// Ошибка после пустой подачи обязана остаться неустановленной
+	ASSERT_EQ(reader.error(), cef::error_t::NONE);
+}

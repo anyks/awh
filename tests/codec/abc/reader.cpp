@@ -4515,3 +4515,27 @@ TEST(CodecAbcReader, StateFollowsTheQueueAndThePhase) {
 	// Выполняем проверку состояния прекращённого разбора
 	ASSERT_EQ(reader.state(), abc::state_t::FAILED);
 }
+
+/**
+ * @brief Проверка пустого читателя ABC
+ *
+ * @details Свежий читатель обязан числиться голодным, а подача пустого
+ *          входа с завершением обязана отказать
+ *
+ */
+TEST(CodecAbcReader, EmptyReaderIsHungryAndRefusesEmptyFeed) {
+	// Читатель бинарной записи без подачи
+	abc::reader_t reader;
+	// Состояние свежего читателя обязано быть голодным
+	ASSERT_EQ(reader.state(), abc::state_t::HUNGRY);
+	// Подача пустого входа с завершением обязана отказать
+	ASSERT_FALSE(reader.feed(nullptr, 0, true));
+	// Состояние после отказа обязано не стать готовым
+	ASSERT_NE(reader.state(), abc::state_t::READY);
+	// Подача пустого входа без завершения обязана пройти ожиданием
+	abc::reader_t waiting;
+	// Подача нуля байт без завершения обязана пройти
+	ASSERT_TRUE(waiting.feed(nullptr, 0, false));
+	// Состояние ожидающего читателя обязано остаться голодным
+	ASSERT_EQ(waiting.state(), abc::state_t::HUNGRY);
+}

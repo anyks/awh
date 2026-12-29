@@ -3527,3 +3527,21 @@ TEST(CodecTomlReader, FeedsWithoutDrainingKeepEvents) {
 		}
 	}
 }
+
+/**
+ * @brief Проверка пустого входа toml-читателя
+ *
+ * @details Пустая подача с завершением обязана приниматься без событий,
+ *          а снятие события после неё обязано отказать отсутствием
+ *
+ */
+TEST(CodecTomlReader, EmptyFeedFinishHasNoEvent) {
+	// Читатель текста документа TOML
+	toml::reader_t reader;
+	// Подача пустого входа с завершением обязана пройти
+	ASSERT_TRUE(reader.feed(nullptr, 0, true));
+	// Снятие события после пустого завершения обязано отказать отсутствием
+	ASSERT_FALSE(reader.next());
+	// Ошибка после пустого завершения обязана остаться неустановленной
+	ASSERT_EQ(reader.error(), toml::error_t::NONE);
+}

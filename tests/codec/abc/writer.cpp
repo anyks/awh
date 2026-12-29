@@ -2901,3 +2901,21 @@ TEST(CodecAbcWriter, TheSpanPlaceholderSurvivesTheSpliceOfTheReferencedContent) 
 	// Выполняем проверку отсутствия отказа разбора
 	ASSERT_EQ(reader.error(), abc::error_t::NONE) << abc::message(reader.error());
 }
+
+/**
+ * @brief Проверка пустого писателя ABC
+ *
+ * @details Свежий писатель обязан давать пустую запись, а запись текста
+ *          без открытого контейнера обязана дать корневое значение
+ *
+ */
+TEST(CodecAbcWriter, EmptyWriterRecordIsEmpty) {
+	// Сборщик бинарной записи без открытого контейнера
+	abc::writer_t writer;
+	// Свежая запись писателя обязана быть пустой
+	ASSERT_TRUE(writer.record().empty());
+	// Запись текста без открытого контейнера обязана дать корневое значение
+	ASSERT_TRUE(writer.text("orphan"));
+	// Запись после текста обязана быть непустой
+	ASSERT_FALSE(writer.record().empty());
+}

@@ -1701,3 +1701,19 @@ TEST_F(ContainerFixture, EmptyAssemblerCompletesEmpty) {
 	// Повторный результат обязан совпасть с первым
 	ASSERT_EQ(again, data);
 }
+
+/**
+ * @brief Проверка упаковщика закрытого загрузчика ABC
+ *
+ * @details Загрузчик без открытия контейнера обязан отдавать упаковщик
+ *          кадров без аварии многократно
+ *
+ */
+TEST_F(ContainerFixture, ClosedLoaderPackerAccess) {
+	// Загрузчик контейнера без открытия
+	abc::loader_t loader;
+	// Упаковщик закрытого загрузчика обязан читаться без аварии
+	abc::packer_t & packer = loader.packer();
+	// Повторный доступ к упаковщику обязан дать тот же объект
+	ASSERT_EQ(&loader.packer(), &packer);
+}

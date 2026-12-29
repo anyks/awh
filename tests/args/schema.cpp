@@ -962,3 +962,23 @@ TEST(ArgsSchema, UsageZeroWidthAndEmptyInputsRefused) {
 		ASSERT_LE(utf8::length(line), size_t(30)) << "ширина нарушена строкой: " << line;
 	}
 }
+
+/**
+ * @brief Проверка справки схемы без единого параметра
+ *
+ * @details Пустая схема обязана давать справку без описаний параметров,
+ *          а справка нулевой ширины обязана совпасть с обычной справкой
+ *
+ */
+TEST(ArgsSchema, UsageOfEmptySchema) {
+	// Объект разбора с пустой схемой
+	args_t args;
+	// Справка пустой схемы обычной ширины обязана собраться
+	const string normal = args.usage(80);
+	// Справка пустой схемы нулевой ширины обязана собраться
+	const string unlimited = args.usage(0);
+	// Справки пустой схемы обязаны совпасть между собой
+	ASSERT_EQ(normal, unlimited);
+	// Справка пустой схемы обязана не нести описаний параметров
+	ASSERT_EQ(normal.find("--"), string::npos) << normal;
+}

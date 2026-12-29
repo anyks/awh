@@ -1616,4 +1616,31 @@ TEST_F(SctpFacadeTest, BaseFacadeSeqpacketStreamReset){
 	// Проверяем, что принятый объём второго потока совпадает с отправленным
 	EXPECT_EQ(probe.rx, "ping") << "Принятый объём второго потока не совпадает с отправленным";
 }
+
+/**
+ * @brief Проверка отказов базовых фасадов SCTP без инициализации
+ *
+ * @details Разрушение неизвестного события, прослушивание без события и
+ *          повторная инициализация обязаны отказывать предсказуемо
+ *
+ */
+TEST_F(SctpFacadeTest, ServerRefusalsOnUnknownEvents){
+	// Создаём фасад сервера без запуска
+	awh::server_t server;
+	// Разрушение неизвестного события обязано быть безопасным
+	server.destroy(424242);
+	// Разрушение нулевого события обязано быть безопасным
+	server.destroy(0);
+	// Прослушивание без инициализированного события обязано отказать
+	ASSERT_FALSE(server.listen(100));
+	// Инициализируем событие сервера потокового SCTP
+	const awh::event::id_t eid = server.init(awh::event::family_t::IPV4, awh::event::type_t::STREAM, awh::event::protocol_t::SCTP);
+	// Событие сервера обязано быть создано с положительным идентификатором
+	ASSERT_GT(eid, 0);
+	// Повторная инициализация того же сервера обязана вернуть то же событие
+	ASSERT_EQ(server.init(awh::event::family_t::IPV4, awh::event::type_t::STREAM, awh::event::protocol_t::SCTP), eid);
+	// Разрушение созданного события обязано быть безопасным
+	server.destroy(eid);
+}
+
 #endif

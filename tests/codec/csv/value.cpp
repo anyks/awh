@@ -2118,3 +2118,29 @@ TEST(CodecCsvValue, PartiallyNumericSpellingIsRefusedByPathAndExtraction){
 		ASSERT_FALSE(table.at("/0/абв").valid());
 	}
 }
+
+/**
+ * @brief Проверка пустого значения CSV
+ *
+ * @details Свежее значение обязано отказывать числовым извлечениям
+ *          и поиску полей, не трогая приёмники
+ *
+ */
+TEST(CodecCsvValue, EmptyValueRefusesExtraction) {
+	// Свежее значение таблицы без содержимого
+	const csv::value_t value;
+	// Приёмник целого извлечения из пустого значения
+	int64_t integer = 777;
+	// Извлечение целого из пустого значения обязано отказать
+	ASSERT_FALSE(value.value(integer));
+	// Приёмник после отказа обязан остаться прежним
+	ASSERT_EQ(integer, static_cast <int64_t> (777));
+	// Приёмник логического извлечения из пустого значения
+	bool boolean = true;
+	// Извлечение логического из пустого значения обязано отказать
+	ASSERT_FALSE(value.value(boolean));
+	// Приёмник логического после отказа обязан остаться прежним
+	ASSERT_TRUE(boolean);
+	// Поиск поля пустого значения обязан отказать недействительным значением
+	ASSERT_FALSE(value["missing"].valid());
+}

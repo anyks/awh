@@ -2013,3 +2013,43 @@ TEST_F(IndexFixture, TheIndexRefusalLeavesTheFetcherClosed) {
 	ASSERT_EQ(fetcher.error(), abc::error_t::INTERNAL)
 		<< "выборщик остался открытым с пустым оглавлением, причина: " << abc::message(fetcher.error());
 }
+
+/**
+ * @brief Проверка пустого оглавления и закрытого выборщика
+ *
+ * @details Свежее оглавление обязано быть пустым, а выборщик без открытия
+ *          обязан давать ноль записей и отказывать выборке
+ *
+ */
+TEST_F(IndexFixture, EmptyIndexAndClosedFetcher) {
+	// Свежее оглавление контейнера
+	abc::index_t index;
+	// Размер свежего оглавления обязан быть нулевым
+	ASSERT_EQ(index.size(), static_cast <size_t> (0));
+	// Строки свежего оглавления обязаны отсутствовать
+	ASSERT_TRUE(index.entries().empty());
+	// Выборщик записей без открытия контейнера
+	abc::fetcher_t fetcher;
+	// Число записей закрытого выборщика обязано быть нулевым
+	ASSERT_EQ(fetcher.records(), 0ull);
+	// Буфер выбираемой записи контейнера
+	vector <uint8_t> item;
+	// Выборка записи закрытым выборщиком обязана отказать
+	ASSERT_FALSE(fetcher.record(0, item));
+}
+
+/**
+ * @brief Проверка упаковщика закрытого выборщика
+ *
+ * @details Выборщик без открытия обязан отдавать упаковщик кадров
+ *          без аварии многократно
+ *
+ */
+TEST_F(IndexFixture, ClosedFetcherPackerAccess) {
+	// Выборщик записей без открытия контейнера
+	abc::fetcher_t fetcher;
+	// Упаковщик закрытого выборщика обязан читаться без аварии
+	abc::packer_t & packer = fetcher.packer();
+	// Повторный доступ к упаковщику обязан дать тот же объект
+	ASSERT_EQ(&fetcher.packer(), &packer);
+}

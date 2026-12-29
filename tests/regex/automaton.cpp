@@ -590,3 +590,23 @@ TEST(Regex, AutomatonScanAligned) {
 		EXPECT_EQ(regex::dfa_t::entry() % 32, static_cast <uintptr_t> (0));
 	#endif
 }
+
+/**
+ * @brief Проверка разбора пустого шаблона парсером автомата
+ *
+ * @details Пустой шаблон обязан разбираться без отказа в пустой узел,
+ *          а извлечение узла за ареной пустого разбора обязано дать пустой узел
+ *
+ */
+TEST(Regex, AutomatonEmptyPattern) {
+	// Создаём объект разбора регулярного выражения
+	regex::parser_t parser;
+	// Разбор пустого шаблона обязан пройти без отказа
+	ASSERT_TRUE(parser.parse("", 0));
+	// Узел корня пустого шаблона обязан отсутствовать либо быть пустым
+	EXPECT_EQ(parser.node(0).type, regex::node_t::EMPTY);
+	// Извлечение узла за ареной пустого шаблона обязано дать пустой узел
+	EXPECT_EQ(parser.node(42).type, regex::node_t::EMPTY);
+	// Счётчик захватов пустого шаблона обязан быть нулевым
+	EXPECT_EQ(parser.captures(), 0u);
+}

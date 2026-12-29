@@ -1516,3 +1516,53 @@ TEST_F(DOHUnitFixture, DohWithoutServerNameRefused) {
 	// Проверяем завершение отказом либо ошибкой без зависания
 	ASSERT_TRUE(result.outcome.failed || result.errored) << "no refusal without server name";
 }
+
+/**
+ * @brief Проверка DoH с пустым доменным именем
+ *
+ * @details Разрешение пустого доменного имени обязано завершаться без
+ *          полученного адреса и без зависания
+ *
+ */
+TEST_F(DOHUnitFixture, DohEmptyDomainRefused) {
+	// Создаём подставной DoH-сервер
+	DOHStubServer server(this->_certificate, this->_privateKey);
+	// Запускаем сервер, отвечающий сразу
+	ASSERT_TRUE(server.start(0, false));
+	// Создаём резолвер
+	awh::unit::dns_t dns(awh::event::family_t::IPV4);
+	// Настраиваем резолвер на подставной сервер
+	this->setupDoh(dns, server, TEST_DELAY, 1);
+	// Разрешаем пустое доменное имя
+	const doh_outcome_t result = this->resolveDoh(dns, {""});
+	// Останавливаем подставной сервер
+	server.stop();
+	// Проверяем отсутствие полученного адреса по пустому имени
+	ASSERT_FALSE(result.outcome.resolved);
+}
+
+/**
+ * @brief Проверка DoH с пустым путём запроса
+ *
+ * @details Пустой путь DoH обязан завершаться без полученного адреса
+ *          либо с адресом по умолчанию пути, без зависания обмена
+ *
+ */
+TEST_F(DOHUnitFixture, DohEmptyPathResolve) {
+	// Создаём подставной DoH-сервер
+	DOHStubServer server(this->_certificate, this->_privateKey);
+	// Запускаем сервер, отвечающий сразу
+	ASSERT_TRUE(server.start(0, false));
+	// Создаём резолвер
+	awh::unit::dns_t dns(awh::event::family_t::IPV4);
+	// Настраиваем резолвер на подставной сервер
+	this->setupDoh(dns, server, TEST_DELAY, 1);
+	// Снимаем путь DoH пустой строкой: обязано быть безопасным
+	dns.setPath("");
+	// Разрешаем доменное имя с пустым путём
+	const doh_outcome_t result = this->resolveDoh(dns, {POST_DOMAIN});
+	// Останавливаем подставной сервер
+	server.stop();
+	// Проверяем завершение обмена без зависания: адрес либо отказ
+	ASSERT_TRUE(result.outcome.resolved || result.outcome.failed || result.errored) << "no outcome with empty DoH path";
+}

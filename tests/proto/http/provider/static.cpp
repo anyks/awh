@@ -318,3 +318,47 @@ TEST_F(ProviderFixture, RareMethodNamesTest){
 	// Название неизвестного метода обязано читаться из поля указания метода
 	ASSERT_EQ(methodName(&unknown), "PURGE");
 }
+
+/**
+ * @brief Проверка пустого провайдера запроса и ответа
+ *
+ * @details Свежие провайдеры обязаны нести пустые поля: неустановленный
+ *          метод, пустой URI и пустой адресат
+ *
+ */
+TEST_F(ProviderFixture, EmptyProvidersHaveEmptyFieldsTest){
+	// Свежий запрос без установки метода
+	const request_t request;
+	// Метод свежего запроса обязан быть неустановленным
+	ASSERT_EQ(request.method, method_t::NONE);
+	// Исходное написание метода свежего запроса обязано быть пустым
+	ASSERT_TRUE(request.methodName.empty());
+	// URI свежего запроса обязан быть пустым
+	ASSERT_TRUE(request.uri.empty());
+	// Свежий ответ без установки кода
+	const response_t response;
+	// Код свежего ответа обязан быть нулевым
+	ASSERT_EQ(response.code, 0u);
+	// Сообщение свежего ответа обязано быть пустым
+	ASSERT_TRUE(response.message.empty());
+}
+
+/**
+ * @brief Проверка провайдера с пустым URI и пустым именем метода
+ *
+ * @details Запрос с пустым URI обязан нести пустые поля, а название
+ *          неустановленного метода обязано читаться пустым
+ *
+ */
+TEST_F(ProviderFixture, EmptyUriAndMethodNameTest){
+	// Запрос с пустым URI и неустановленным методом
+	const request_t request(version_t::HTTP1_1, method_t::NONE, "");
+	// URI запроса с пустым адресом обязан быть пуст
+	ASSERT_TRUE(request.uri.empty());
+	// Название неустановленного метода обязано быть пустым
+	ASSERT_EQ(methodName(&request), "");
+	// Запрос с UNKNOWN-методом и пустым исходным написанием
+	const request_t unknown(version_t::HTTP1_1, method_t::UNKNOWN, "");
+	// Название UNKNOWN-метода без исходного написания обязано быть пустым
+	ASSERT_EQ(methodName(&unknown), "");
+}
