@@ -5325,3 +5325,77 @@ TEST_F(ParserHttp3Fixture, QpackSectionBrokenForms){
 	// Декодирование секции с обрезанным префиксом обязано отказать
 	ASSERT_EQ(decoder.decode(0, cutPrefix, output, 0, error), status_t::ERROR);
 }
+
+/**
+ * @brief Проверка отбраковки изъятого кадра в потоке сообщения
+ *
+ * @details Кадр типа PING, занятого в HTTP/2 и изъятого в HTTP/3, обязан
+ *          обрывать соединение ошибкой неожиданного кадра (RFC 9114 §11.2.1)
+ *
+ */
+TEST_F(ParserHttp3Fixture, RetiredFrameInMessageStream){
+	// Сторона сервера
+	endpoint_t server;
+	// Подготавливаем сторону сервера
+	this->setup(server, direct_t::REQUEST);
+	// Собираем поток запроса с изъятым кадром PING
+	std::string stream;
+	// Дописываем заголовок кадра изъятого типа с пустой нагрузкой
+	frame::serialize::header(stream, 0x06, 0);
+	// Подаём поток запроса на разбор
+	ASSERT_EQ(this->feed(server, 0, stream), status_t::ERROR);
+	// Ошибка уровня соединения обязана быть зафиксирована
+	ASSERT_FALSE(server.events.errors.empty());
+	// Код ошибки обязан указывать на неожиданный кадр
+	ASSERT_EQ(server.events.errors.front().first, awh::proto::http::h3::error_t::H3_FRAME_UNEXPECTED);
+}
+
+/**
+ * @brief Проверка игнорирования неизвестного кадра в потоке сообщения
+ *
+ * @details Кадр неизвестного типа с произвольной нагрузкой обязан
+ *          пропускаться целиком без ошибки соединения (RFC 9114 §9)
+ *
+ */
+TEST_F(ParserHttp3Fixture, UnknownFrameInMessageStreamIgnored){
+	// Сторона сервера
+	endpoint_t server;
+	// Подготавливаем сторону сервера
+	this->setup(server, direct_t::REQUEST);
+	// Собираем поток запроса с неизвестным кадром
+	std::string stream;
+	// Дописываем заголовок кадра неизвестного типа с нагрузкой
+	frame::serialize::header(stream, 0x1F, 4);
+	// Дописываем произвольную нагрузку неизвестного кадра
+	stream.append("junk");
+	// Подаём поток запроса на разбор
+	ASSERT_EQ(this->feed(server, 0, stream), status_t::OK);
+	// Ошибок уровня соединения быть не должно
+	ASSERT_TRUE(server.events.errors.empty());
+	// Статус разбора обязан остаться неошибочным
+	ASSERT_NE(server.parser->status(), parser_t::status_t::ERROR);
+}
+
+/**
+ * @brief Проверка отбраковки управляющего кадра в потоке сообщения
+ *
+ * @details Кадр SETTINGS в потоке сообщения обязан обрывать соединение
+ *          ошибкой неожиданного кадра (RFC 9114 §6.2.1)
+ *
+ */
+TEST_F(ParserHttp3Fixture, ControlFrameInMessageStreamRefused){
+	// Сторона сервера
+	endpoint_t server;
+	// Подготавливаем сторону сервера
+	this->setup(server, direct_t::REQUEST);
+	// Собираем поток запроса с кадром SETTINGS внутри
+	std::string stream;
+	// Дописываем заголовок управляющего кадра с пустой нагрузкой
+	frame::serialize::header(stream, static_cast <uint64_t> (frame_t::SETTINGS), 0);
+	// Подаём поток запроса на разбор
+	ASSERT_EQ(this->feed(server, 0, stream), status_t::ERROR);
+	// Ошибка уровня соединения обязана быть зафиксирована
+	ASSERT_FALSE(server.events.errors.empty());
+	// Код ошибки обязан указывать на неожиданный кадр
+	ASSERT_EQ(server.events.errors.front().first, awh::proto::http::h3::error_t::H3_FRAME_UNEXPECTED);
+}

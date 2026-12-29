@@ -935,3 +935,27 @@ TEST_F(BigNumFixture, HeapSwapBeyondStackBufferBigNumTest){
 	// Очищенное число обязано печататься нулём
 	ASSERT_EQ(cleared.print(), "0");
 }
+
+/**
+ * @brief Проверка фабрик бесконечности и неопределённости чисел
+ *
+ * @details Целые фабрики обязаны давать максимум и ноль, вещественные —
+ *          бесконечность и NaN с различимыми признаками и печатью
+ *
+ */
+TEST_F(BigNumFixture, SpecialValuesBigNumTest){
+	// Беззнаковая бесконечность обязана дать максимальное значение ширины
+	ASSERT_EQ(awh::biguint_t<8>::unlimited().print(), "18446744073709551615");
+	// Знаковая бесконечность по контракту обязана дать максимум ширины
+	ASSERT_EQ(awh::bigint_t<8>::unlimited().print(), "9223372036854775807");
+	// Беззнаковая неопределённость обязана дать ноль
+	ASSERT_EQ(awh::biguint_t<8>::undefined().print(), "0");
+	// Знаковая неопределённость обязана дать ноль
+	ASSERT_EQ(awh::bigint_t<8>::undefined().print(), "0");
+	// Вещественная бесконечность обязана печататься префиксом inf
+	ASSERT_EQ(awh::real64_t::unlimited().print(), "inf");
+	// Вещественная неопределённость обязана печататься префиксом nan
+	ASSERT_EQ(awh::real64_t::undefined().print(), "nan");
+	// Вещественная бесконечность обязана отличаться от неопределённости
+	ASSERT_NE(awh::real64_t::unlimited().print(), awh::real64_t::undefined().print());
+}

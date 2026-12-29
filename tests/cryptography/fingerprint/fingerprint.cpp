@@ -505,3 +505,25 @@ TEST(FingerprintTest, CopyDoesNotDependOnSource){
 	// Печать копии обязана совпасть с печатью исходного профиля
 	EXPECT_EQ(text, origin);
 }
+
+/**
+ * @brief Тест отказа восстановления профиля из пустого снимка
+ *
+ * @details Пустой буфер снимка обязан отказывать восстановлению,
+ *          а профиль после отказа обязан остаться пустым
+ *
+ */
+TEST(FingerprintTest, RestoreFromEmptySnapshotRefused){
+	// Пустой буфер снимка профиля
+	const vector <uint8_t> empty;
+	// Восстановленный профиль отпечатка
+	awh::fingerprint::profile_t restored;
+	// Восстановление из пустого снимка обязано отказать
+	EXPECT_FALSE(awh::fingerprint::load(empty.data(), empty.size(), restored));
+	// Печать восстановленного профиля обязана отказать пустым профилем
+	string text = "printed";
+	// Печать после отказа обязана отказать и текст не тронуть
+	EXPECT_FALSE(awh::fingerprint::print(restored, text));
+	// Текст печати после отказа обязан остаться прежним
+	EXPECT_EQ(text, "printed");
+}

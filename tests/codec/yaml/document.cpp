@@ -8539,3 +8539,25 @@ TEST(CodecYamlDocument, TagDirectiveSurvivesEditingFirstDocument) {
 	// Значение второго документа обязано сохранить метку типа
 	ASSERT_EQ(back.root(1).at("/b").text(), "bar") << out;
 }
+
+/**
+ * @brief Проверка пустого входа YAML
+ *
+ * @details Пустая строка обязана разбираться без документов,
+ *          а строка из одного перевода строки обязана дать тот же итог
+ *
+ */
+TEST(CodecYamlDocument, EmptyInputIsOneEmptyDocument) {
+	// Объект дерева документа пустого входа
+	yaml::document_t document;
+	// Разбор пустой строки обязан пройти без ошибки
+	ASSERT_TRUE(document.parse("")) << yaml::message(document.error());
+	// Количество документов пустого входа обязано быть нулевым
+	ASSERT_EQ(document.documents(), 0u);
+	// Объект дерева документа одного перевода строки
+	yaml::document_t lines;
+	// Разбор одного перевода строки обязан пройти без ошибки
+	ASSERT_TRUE(lines.parse("\n")) << yaml::message(lines.error());
+	// Количество документов одного перевода строки обязано быть нулевым
+	ASSERT_EQ(lines.documents(), 0u);
+}

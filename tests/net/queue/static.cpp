@@ -23,6 +23,7 @@
  * Подключаем заголовочный файлы проекта
  */
 #include "queue.hpp"
+#include "../../../include/net/net.hpp"
 
 /**
  * Стандартные заголовочные файлы для бенчмарка памяти
@@ -1327,4 +1328,39 @@ TEST_F(NetworkQueueFixture, TcpTwoPartRecordFitsContinuousTest){
 	ASSERT_EQ(this->_queue->available(), space - head.size() - body.size());
 	// Размер очереди обязан быть суммой заполнителя, головы и данных
 	ASSERT_EQ(this->_queue->size(), filler.size() + head.size() + body.size());
+}
+
+/**
+ * @brief Проверка значений по умолчанию информации туннеля и интерфейса
+ *
+ * @details Свежие структуры туннеля и интерфейса обязаны нести пустые поля:
+ *          WORLD хопы, NONE семейство и протокол, пустые указатели адреса
+ *          и пустое имя с нулевым MTU интерфейса
+ *
+ */
+TEST_F(NetworkQueueFixture, NetInfoStructDefaults){
+	// Свежая информация туннеля без заполнения
+	const awh::net::tun_info_t info;
+	// Хопы туннеля по умолчанию обязаны быть мировыми
+	ASSERT_EQ(static_cast <uint8_t> (info.hops), static_cast <uint8_t> (awh::event::hops_t::WORLD));
+	// Семейство туннеля по умолчанию обязано отсутствовать
+	ASSERT_EQ(static_cast <uint8_t> (info.family), static_cast <uint8_t> (awh::event::family_t::NONE));
+	// Протокол туннеля по умолчанию обязан отсутствовать
+	ASSERT_EQ(static_cast <uint8_t> (info.protocol), static_cast <uint8_t> (awh::event::protocol_t::NONE));
+	// Адрес назначения туннеля по умолчанию обязан быть пустым указателем
+	ASSERT_EQ(info.target.get(), nullptr);
+	// Адрес источника туннеля по умолчанию обязан быть пустым указателем
+	ASSERT_EQ(info.source.get(), nullptr);
+	// Свежий интерфейс без заполнения
+	const awh::net::Interface iface;
+	// Имя интерфейса по умолчанию обязано быть пустым
+	ASSERT_TRUE(iface.name.empty());
+	// MTU интерфейса по умолчанию обязан быть нулевым
+	ASSERT_EQ(iface.mtu, 0);
+	// Устанавливаем тип очереди для потоковых данных
+	this->_queue->type(awh::net_queue_t::type_t::TCP);
+	// Добавляем запись в TCP очередь после сброса
+	const uint8_t byte = 0x42;
+	// Запись обязана лечь в TCP очередь штатно
+	ASSERT_EQ(this->_queue->push(&byte, sizeof(byte)), sizeof(byte));
 }

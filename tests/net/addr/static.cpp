@@ -2951,3 +2951,23 @@ TEST_F(NetFixture, NetZoneSetterAndStringRangeTest){
 	// Разбор доменного имени с меткой из дефиса обязан отказать
 	ASSERT_FALSE(this->_addr->parse("-bad-.example.com"));
 }
+
+/**
+ * @brief Проверка разбора пустого адреса и адреса из одной точки
+ *
+ * @details Пустая строка и одиночная точка обязаны отказывать разбору,
+ *          а адрес петли обязан разбираться и печататься обратно
+ *
+ */
+TEST_F(NetFixture, NetEmptyAndDotAddressRefusedTest){
+	// Разбор пустой строки обязан отказать
+	ASSERT_FALSE(this->_addr->parse(""));
+	// Разбор одиночной точки обязан отказать
+	ASSERT_FALSE(this->_addr->parse("."));
+	// Разбор адреса петли обязан пройти
+	ASSERT_TRUE(this->_addr->parse("127.0.0.1"));
+	// Адрес петли обязан печататься обратно
+	ASSERT_EQ(this->_addr->print(), "127.0.0.1");
+	// Разбор адреса из одной цифры обязан отказать либо дать петлю сокращённо: фиксируем отказ полной формы
+	ASSERT_FALSE(this->_addr->parse("127.0.0.999"));
+}

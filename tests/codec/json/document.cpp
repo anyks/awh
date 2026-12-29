@@ -4520,3 +4520,27 @@ TEST(CodecJsonDocument, ErrorAnswersForLastOperation) {
 	// Выполняем проверку того, что удавшаяся выдача код не поставила
 	ASSERT_EQ(document.error(), json::error_t::NONE);
 }
+
+/**
+ * @brief Проверка пустого дерева документа JSON: запись и поиск
+ *
+ * @details Пустое дерево обязано писаться пустым объектом, а поиск по имени
+ *          в пустом дереве обязан отказывать без значения
+ *
+ */
+TEST(CodecJsonDocument, EmptyTreeWritesAndRefusesLookup) {
+	// Дерево документа, ничем не заполненное
+	json::document_t document;
+	// Пустое дерево обязано числиться пустым
+	ASSERT_TRUE(document.empty());
+	// Поиск отсутствующего имени в пустом дереве обязан отказать
+	ASSERT_FALSE(document.has("/missing"));
+	// Запись пустого дерева обязана дать пустую строку
+	const string written = document.dump();
+	// Записанный текст пустого дерева обязан быть пуст
+	ASSERT_TRUE(written.empty()) << written;
+	// Разбор пустой строки обязан отказать
+	ASSERT_FALSE(document.parse(""));
+	// Ошибка разбора пустой строки обязана быть установлена
+	ASSERT_NE(document.error(), json::error_t::NONE);
+}

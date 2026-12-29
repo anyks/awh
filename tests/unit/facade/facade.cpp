@@ -558,6 +558,8 @@ TEST_F(FacadeFixture, ManagementBeforeInitRefused) {
 	ASSERT_FALSE(client.recv());
 	// Проверяем нулевую отправку клиентом без события
 	ASSERT_EQ(client.send("data", 4), 0U);
+	// Устанавливаем литеральный адрес цели без события: обязан отказать
+	ASSERT_FALSE(client.setTarget("127.0.0.1"));
 	// Проверяем, что клиент без события не жив
 	ASSERT_FALSE(client.isAlive());
 	// Проверяем нулевой предел датаграмм потокового клиента без события

@@ -632,6 +632,14 @@ TEST_F(QueueFixture, IteratorsAndVectorPushRefusalsQueueTest){
 	ASSERT_EQ(this->_queue->push(empty, 0), 0U);
 	// Восстанавливаем просторный лимит записей проверки
 	this->_queue->setMaxRecords(65536);
+	// Устанавливаем малый лимит памяти проверки
+	this->_queue->setMaxMemory(8);
+	// Векторное добавление сверх малого лимита памяти обязано отказывать без добавления
+	ASSERT_EQ(this->_queue->push(records, sizeof(value)), 1U);
+	// Количество записей после отказа по памяти обязано сохраниться
+	ASSERT_EQ(this->_queue->count(), 1U);
+	// Восстанавливаем просторный лимит памяти проверки
+	this->_queue->setMaxMemory(65536);
 	// Векторное добавление с верным размером обязано добавить ещё одну запись
 	ASSERT_EQ(this->_queue->push(records, sizeof(value)), 2U);
 	// Количество записей после успешного векторного добавления обязано вырасти

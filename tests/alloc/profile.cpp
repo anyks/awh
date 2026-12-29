@@ -662,3 +662,33 @@ TEST(AllocProfileTest, WalkCallbackMayEnterProfileAgain){
 }
 
 #endif // !AWH_ALLOC_SANITIZED
+
+/**
+ * @brief Проверка отказов съёма стека на пустых входах
+ *
+ * @details Съём без заведения, с нулевым буфером и с нулевой глубиной обязан
+ *          отвечать нулём, а разбор нулевого адреса обязан отказывать
+ *
+ */
+TEST(AllocProfileTest, TraceRefusalsOnEmptyInputs){
+	// Съём стека вызовов без заведения
+	awh::alloc::trace_t trace;
+	// Массив под адреса стека вызовов
+	const void * frames[4];
+	// Съём без заведения обязан дать ноль снятых адресов
+	ASSERT_EQ(trace.capture(frames, 4, 0), static_cast <size_t> (0));
+	// Заводим съём стека вызовов
+	ASSERT_TRUE(trace.init()) << "съём не завёлся";
+	// Съём с нулевым буфером обязан дать ноль снятых адресов
+	ASSERT_EQ(trace.capture(nullptr, 4, 0), static_cast <size_t> (0));
+	// Съём с нулевой глубиной обязан дать ноль снятых адресов
+	ASSERT_EQ(trace.capture(frames, 0, 0), static_cast <size_t> (0));
+	// Разбор нулевого адреса обязан отказать
+	awh::alloc::symbol_t symbol;
+	// Разбор нулевого адреса обязан вернуть отказ
+	ASSERT_FALSE(trace.resolve(nullptr, symbol));
+	// Снимаем съём стека вызовов
+	trace.reset();
+	// Съём после снятия обязан дать ноль снятых адресов
+	ASSERT_EQ(trace.capture(frames, 4, 0), static_cast <size_t> (0));
+}

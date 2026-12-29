@@ -425,7 +425,7 @@ TEST_F(CompressorFixture, TruncatedStreamTest){
 	 * Выполняем перебор всех методов компрессии
 	 */
 	for(auto & method : methods){
-		// Выполняем компрессию данных
+		// Сжимаем текст очередным методом компрессии
 		const std::vector <uint8_t> compressed = this->_compressor->compress <std::vector <uint8_t>> (text, method);
 		// Проверяем что результат компрессии не пустой
 		ASSERT_GT(compressed.size(), 4u) << "method = " << static_cast <uint16_t> (method);
@@ -2104,7 +2104,7 @@ TEST_F(CompressorFixture, MaxRatioFramesDecodeTest){
 	// Список проверяемых размеров
 	const size_t sizes[] = {1, 13, 0x10000, (8 * 1024 * 1024)};
 	/**
-	 * Выполняем перебор методов компрессии
+	 * Перебираем методы компрессии с проверкой целостности кадра
 	 */
 	for(auto & method : methods){
 		/**
@@ -2767,4 +2767,46 @@ TEST_F(CompressorFixture, CorruptedHeadersAllMethodsTest){
 	bdamaged[bdamaged.size() / 2] = static_cast <uint8_t> (bdamaged[bdamaged.size() / 2] ^ 0xFF);
 	// Декомпрессия испорченного кадра BZIP2 обязана отказать пустым результатом
 	ASSERT_TRUE(this->_compressor->decompress <std::string> (bdamaged, awh::compressor::method_t::BZIP2).empty());
+}
+
+/**
+ * @brief Тест отказа разбора обрезанного блока по проверяемым методам
+ *
+ * @details Половина сжатого кадра каждого метода с контрольной целостностью
+ *          обязана отвечать пустым результатом декомпрессии
+ *
+ */
+TEST_F(CompressorFixture, TruncatedBlockRefusedTest){
+	// Формируем текст для компрессии
+	const std::string text = "Anyks Framework truncated block payload, Anyks Framework truncated block payload!!!!!!!!?";
+	/**
+	 * Список методов, обрезанный кадр которых обязан отказать
+	 */
+	const awh::compressor::method_t methods[] = {
+		awh::compressor::method_t::LZMA,
+		awh::compressor::method_t::ZSTD,
+		awh::compressor::method_t::GZIP,
+		awh::compressor::method_t::ZLIB,
+		awh::compressor::method_t::BZIP2,
+		awh::compressor::method_t::BROTLI
+	};
+	/**
+	 * Перебираем методы компрессии с проверкой целостности кадра
+	 */
+	for(auto & method : methods){
+		// Сжимаем текст очередным методом компрессии
+		const std::vector <uint8_t> compressed = this->_compressor->compress <std::vector <uint8_t>> (text, method);
+		// Проверяем что результат компрессии не пустой
+		ASSERT_FALSE(compressed.empty()) << "method = " << static_cast <uint16_t> (method);
+		// Обрезаем кадр до половины длины
+		std::vector <uint8_t> truncated = compressed;
+		// Укорачиваем обрезанный кадр до половины
+		truncated.resize(compressed.size() / 2);
+		// Проверяем что декомпрессия обрезанного кадра отказывает пустым результатом
+		ASSERT_TRUE(this->_compressor->decompress <std::string> (truncated, method).empty()) << "method = " << static_cast <uint16_t> (method);
+		// Обрезаем кадр до одного байта
+		truncated.resize(1);
+		// Проверяем что декомпрессия однобайтного кадра отказывает пустым результатом
+		ASSERT_TRUE(this->_compressor->decompress <std::string> (truncated, method).empty()) << "method = " << static_cast <uint16_t> (method);
+	}
 }

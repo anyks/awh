@@ -99,3 +99,26 @@ TEST_F(FdsFixture, LimitAboveHardRefusedAndRestored){
 	// Восстанавливаем исходный мягкий лимит
 	ASSERT_TRUE(awh::fds::limit(before.first));
 }
+
+/**
+ * @brief Тест нулевого запроса лимита дескрипторов
+ *
+ * @details Запрос нулевого предела обязан проходить тривиально:
+ *          мягкий и жёсткий пределы обязаны совпасть с полученными ранее
+ *          значениями после запроса
+ *
+ */
+TEST_F(FdsFixture, ZeroLimitRequestKeepsCurrentTest){
+	// Получаем исходные лимиты файловых дескрипторов
+	const auto before = awh::fds::limit();
+	// Проверяем положительность исходного мягкого лимита
+	ASSERT_GT(before.first, 0u);
+	// Запрашиваем нулевой предел: мягкий лимит уже не ниже нуля, установка обязана пройти тривиально
+	ASSERT_TRUE(awh::fds::limit(0));
+	// Получаем лимиты после нулевого запроса
+	const auto after = awh::fds::limit();
+	// Проверяем неизменность мягкого лимита после нулевого запроса
+	ASSERT_EQ(after.first, before.first);
+	// Проверяем неизменность жёсткого лимита после нулевого запроса
+	ASSERT_EQ(after.second, before.second);
+}

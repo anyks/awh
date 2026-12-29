@@ -2954,6 +2954,22 @@ TEST(CodecBridge, EmptyContainerSurvivesOrRefusesHonestly){
 	ASSERT_FALSE(bridge.encode(tree, record, bridge_t::format_t::INI)) << "запись INI приняла пустой перечень успехом при строгом сужении";
 	// Выполняем проверку того, что отказ записи INI несёт причину
 	ASSERT_NE(bridge.error(), bridge_t::error_t::NONE) << "отказ записи INI пришёл без причины";
+	// Снимаем строгое сужение правилом пропуска
+	settings.narrow = bridge_t::narrow_t::SKIP;
+	// Устанавливаем правило пропуска пустого перечня
+	bridge.settings(settings);
+	// Перевод правилом пропуска для пустого перечня обязан отказать с причиной
+	ASSERT_FALSE(bridge.encode(tree, record, bridge_t::format_t::XML)) << "пропуск пустого перечня в разметку принят успехом";
+	// Отказ пропуска обязан нести причину
+	ASSERT_NE(bridge.error(), bridge_t::error_t::NONE) << "отказ пропуска пришёл без причины";
+	// Снимаем пропуск правилом обращения в знаки
+	settings.narrow = bridge_t::narrow_t::TEXT;
+	// Устанавливаем правило обращения пустого перечня
+	bridge.settings(settings);
+	// Перевод правилом обращения для пустого перечня обязан отказать с причиной
+	ASSERT_FALSE(bridge.encode(tree, record, bridge_t::format_t::XML)) << "обращение пустого перечня в разметку принято успехом";
+	// Отказ обращения обязан нести причину
+	ASSERT_NE(bridge.error(), bridge_t::error_t::NONE) << "отказ обращения пришёл без причины";
 }
 
 /**

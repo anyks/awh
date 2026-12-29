@@ -2001,3 +2001,31 @@ TEST(Grok, StorageFilesystem) {
 	// Выполняем удаление файла записи собранных шаблонов
 	EXPECT_TRUE(awh::fs::unlink(filename));
 }
+
+/**
+ * @brief Проверка сопоставления пустого текста собранным шаблоном grok
+ *
+ * @details Пустой текст против шаблона цифр обязан отказывать и проверке,
+ *          и извлечению, а границы сопоставления обязаны остаться пустыми
+ *
+ */
+TEST(Grok, EmptyTextAgainstDigitsTemplate) {
+	// Создаём объект надстройки шаблонов
+	grok_t grok;
+	// Добавляем шаблон цифр надстройки
+	ASSERT_TRUE(grok.pattern("NUM", "\\d+"));
+	// Собираем выражение из шаблона цифр
+	const grok_t::exp_t expression = grok.build("%{NUM}");
+	// Проверяем собранность выражения
+	ASSERT_TRUE(!!expression);
+	// Проверка соответствия пустого текста обязана отказать
+	EXPECT_FALSE(grok.test("", expression));
+	// Набор извлечённых значений полей
+	unordered_map <string, string> values;
+	// Извлечение полей из пустого текста обязано отказать
+	EXPECT_FALSE(grok.exec("", expression, values));
+	// Границы сопоставления пустого текста обязаны остаться пустыми
+	EXPECT_TRUE(grok.match("", expression).empty());
+	// Извлечённых полей после отказа обязано не быть
+	EXPECT_TRUE(values.empty());
+}

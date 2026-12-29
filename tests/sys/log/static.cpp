@@ -744,3 +744,59 @@ TEST_F(LogFixture, ScreenOverflowPoliciesAndStatesTest){
 	// Остановленный экран обязан сообщать о себе как о неработающем
 	ASSERT_FALSE(evicted.launched());
 }
+
+/**
+ * @brief Проверка ротации файла лога без расширения
+ *
+ * @details Имя файла без точки обязано дать архив с полным именем без
+ *          расширения, а сам файл обязан пересоздаться после ротации
+ *
+ */
+TEST_F(LogFixture, FileRotationWithoutExtensionLogTest){
+	// Путь временного файла лога проверки без расширения с суффиксом процесса
+	const std::string path = (std::string("/tmp/awh-sys-log-noext-") + std::to_string(::getpid()));
+	// Удаляем остатки лога прежними прогонами
+	(void) awh::fs::unlink(path);
+	// Пишем лог синхронно, чтобы ротация случилась в вызове записи
+	awh::log::async(false);
+	// Разрешаем только файловый вывод логов
+	awh::log::mode({awh::log::mode_t::FILE});
+	// Устанавливаем путь временного файла лога без расширения
+	awh::log::filename(path);
+	// Устанавливаем малый предел размера файла лога: ротация обязана случиться уже на первой записи
+	awh::log::maxSize(64.0f);
+	// Устанавливаем уровень логирования без ограничений
+	awh::log::level(awh::log::level_t::ALL);
+	// Пишем запись, превышающую предел размера файла
+	awh::log::print("rotation-noext-probe-record-with-plenty-of-text-to-exceed-the-small-limit-set-above", awh::log::flag_t::WARNING);
+	// Проверяем появление архива лога после ротации без расширения
+	bool archiveSeen = false;
+	{
+		// Каталог временного файла лога
+		const std::string dir = "/tmp/";
+		// Базовое имя временного файла лога без каталога
+		const std::string base = path.substr(path.rfind('/') + 1);
+		/**
+		 * Перебираем записи каталога в поисках архива ротации
+		 */
+		for(const auto & entry : std::filesystem::directory_iterator(dir)){
+			// Имя записи каталога
+			const std::string name = entry.path().filename().string();
+			// Если имя совпадает с основанием архива и кончается сжатием - архив найден
+			if((name.rfind(base, 0) == 0) && (name.size() > base.size()) && (name.compare(name.size() - 3, 3, ".gz") == 0)){
+				// Отмечаем появление архива лога после ротации
+				archiveSeen = true;
+				// Удаляем найденный архив лога проверки
+				std::filesystem::remove(entry.path());
+			}
+		}
+	}
+	// Проверяем появление архива лога после ротации
+	ASSERT_TRUE(archiveSeen);
+	// Проверяем пересоздание файла лога после ротации
+	ASSERT_EQ(awh::fs::type(path), awh::fs::type_t::FILE);
+	// Удаляем временный файл лога проверки
+	(void) awh::fs::unlink(path);
+	// Восстанавливаем большой предел размера файла лога после проверки
+	awh::log::maxSize(1048576.0f);
+}

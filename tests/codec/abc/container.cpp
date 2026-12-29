@@ -1677,3 +1677,27 @@ TEST_F(ContainerFixture, ZeroBlockThresholdIsRaisedToTheSmallest) {
 	// Выполняем проверку того, что контейнер собран
 	ASSERT_FALSE(data.empty()) << "контейнер при приведённом пороге не собрался";
 }
+
+/**
+ * @brief Проверка завершения сборки пустого контейнера
+ *
+ * @details Сборщик без единой записи обязан завершаться успешно
+ *          пустым контейнером как набором октетов сборки
+ *
+ */
+TEST_F(ContainerFixture, EmptyAssemblerCompletesEmpty) {
+	// Сборщик контейнера без единой записи
+	abc::assembler_t assembler;
+	// Октеты завершённого пустого контейнера
+	vector <uint8_t> data;
+	// Завершение сборки без записей обязано пройти успешно
+	ASSERT_TRUE(assembler.complete(data)) << "код отказа: " << abc::message(assembler.error());
+	// Собранный пустой контейнер обязан быть непустым как набор октетов
+	ASSERT_FALSE(data.empty()) << "пустой контейнер не собран вовсе";
+	// Повторное завершение той же пустой сборки обязано остаться успешным
+	vector <uint8_t> again;
+	// Повторная сборка пустого контейнера обязана пройти без отказа
+	ASSERT_TRUE(assembler.complete(again)) << "код отказа: " << abc::message(assembler.error());
+	// Повторный результат обязан совпасть с первым
+	ASSERT_EQ(again, data);
+}

@@ -557,3 +557,38 @@ TEST_F(TlsFixture, AvailableCiphersListNamesTest){
 	// Снимаем шаблон контекста
 	ASSERT_TRUE(tls::coder::io::destroy(context));
 }
+
+/**
+ * @brief Тест повторного создания транспортов из одного контекста и снятия неизвестных
+ *
+ * @details Два транспорта из одного шаблона обязаны получать различные
+ *          идентификаторы, снятие неизвестного идентификатора обязано
+ *          отвечать отказом, а повторное снятие снятого — также отказом
+ *
+ */
+TEST_F(TlsFixture, RepeatedTransportsAndUnknownDestroyTest){
+	// Создаём шаблон контекста безопасности клиента
+	const tls::coder::id_t context = tls::coder::io::context(event::node_t::CLIENT, event::protocol_t::TCP);
+	// Проверяем что шаблон контекста создан
+	ASSERT_NE(context, 0u);
+	// Создаём первый транспортный уровень из шаблона
+	const tls::coder::id_t first = tls::coder::io::transport(context);
+	// Проверяем что первый транспортный уровень создан
+	ASSERT_NE(first, 0u);
+	// Создаём второй транспортный уровень из того же шаблона
+	const tls::coder::id_t second = tls::coder::io::transport(context);
+	// Проверяем что второй транспортный уровень создан
+	ASSERT_NE(second, 0u);
+	// Транспортные уровни одного шаблона обязаны различаться идентификаторами
+	ASSERT_NE(first, second);
+	// Снятие неизвестного идентификатора обязано отказать
+	ASSERT_FALSE(tls::coder::io::destroy(static_cast <tls::coder::id_t> (424242)));
+	// Снятие первого транспортного уровня обязано пройти
+	ASSERT_TRUE(tls::coder::io::destroy(first));
+	// Повторное снятие снятого транспортного уровня обязано отказать
+	ASSERT_FALSE(tls::coder::io::destroy(first));
+	// Снятие второго транспортного уровня обязано пройти
+	ASSERT_TRUE(tls::coder::io::destroy(second));
+	// Снятие шаблона контекста обязано пройти
+	ASSERT_TRUE(tls::coder::io::destroy(context));
+}

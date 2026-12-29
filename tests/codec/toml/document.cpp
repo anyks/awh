@@ -4394,3 +4394,23 @@ TEST(CodecTomlDocument, TheCyrillicFileNameLandsOnTheDiskAsIntended) {
 	// Выполняем снятие записанного файла
 	dropFile(filename);
 }
+
+/**
+ * @brief Проверка пустого документа TOML
+ *
+ * @details Свежий документ обязан числиться пустым, а разбор пустой
+ *          строки обязан проходить без записей с нулевым размером
+ *
+ */
+TEST(CodecTomlDocument, EmptyDocumentHasNoRecords) {
+	// Документ TOML, ничем не заполненный
+	toml::document_t document;
+	// Свежий документ обязан числиться пустым
+	ASSERT_TRUE(document.empty());
+	// Размер свежего документа обязан быть нулевым
+	ASSERT_EQ(document.size(), 0u);
+	// Разбор пустой строки обязан пройти без записей
+	ASSERT_TRUE(document.parse("")) << toml::message(document.error());
+	// Документ после разбора пустой строки обязан остаться пустым
+	ASSERT_TRUE(document.empty());
+}

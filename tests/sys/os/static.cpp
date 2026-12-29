@@ -431,3 +431,31 @@ TEST_F(OSFixture, SysctlAndIdentityFormsOSTest){
 		GTEST_SKIP() << "POSIX sysctl and identity calls are unavailable on Windows";
 	#endif
 }
+
+/**
+ * @brief Проверка пустых идентификаторов пользователя и группы
+ *
+ * @details Пустое имя пользователя и пустое имя группы обязаны давать
+ *          отрицательный идентификатор, а пустой список групп по пустому
+ *          имени обязан отказать пустым списком без аварии
+ *
+ */
+TEST_F(OSFixture, EmptyIdentityNamesRefusedTest){
+	/**
+	 * Для операционной системы не являющейся MS Windows
+	 */
+	#if !defined(_WIN32) && !defined(_WIN64)
+		// Идентификатор группы по пустому имени пользователя обязан отказать
+		ASSERT_EQ(awh::os::gid(""), static_cast <gid_t> (-1));
+		// Идентификатор группы по пустому имени группы обязан отказать
+		ASSERT_EQ(awh::os::group(""), static_cast <gid_t> (-1));
+		// Список групп по пустому имени пользователя обязан быть пуст
+		ASSERT_TRUE(awh::os::groups("").empty());
+	/**
+	 * Для операционной системы MS Windows
+	 */
+	#else
+		// Windows ветка на этой платформе не исполняется
+		GTEST_SKIP() << "POSIX identity calls are unavailable on Windows";
+	#endif
+}

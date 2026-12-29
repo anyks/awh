@@ -337,3 +337,31 @@ TEST(ClusterStatusFixture, LocalDelegatesBoundariesWithoutWorkers){
 	// Проверяем пустоту списка известных узлов после мягкой очистки
 	ASSERT_TRUE(cluster.nodes().empty());
 }
+
+/**
+ * @brief Тест размещения и снятия процессов кластера без запущенного кластера
+ *
+ * @details Мастер без работы цикла событий обязан принимать emplace и erase
+ *          как безопасные no-op: список воркеров обязан остаться пустым
+ *
+ */
+TEST(ClusterStatusFixture, EmplaceEraseWithoutWorkers){
+	// Создаём юнит кластера мастера без запущенного кластера
+	awh::unit::cluster_t cluster;
+	// Размещение дочернего процесса без работы цикла обязано быть безопасным
+	cluster.emplace();
+	// Проверяем пустоту списка воркеров после размещения без цикла
+	ASSERT_TRUE(cluster.workers().empty());
+	// Снятие неизвестного процесса мягким режимом обязано быть безопасным
+	cluster.erase(424242, awh::unit::cluster_t::shutdown_t::GRACEFUL);
+	// Проверяем пустоту списка воркеров после снятия неизвестного
+	ASSERT_TRUE(cluster.workers().empty());
+	// Снятие неизвестного процесса жёстким режимом обязано быть безопасным
+	cluster.erase(424242, awh::unit::cluster_t::shutdown_t::FORCEFUL);
+	// Проверяем пустоту списка известных узлов после снятий
+	ASSERT_TRUE(cluster.nodes().empty());
+	// Повторное размещение без цикла обязано остаться безопасным
+	cluster.emplace();
+	// Проверяем пустоту списка воркеров после повторного размещения
+	ASSERT_TRUE(cluster.workers().empty());
+}

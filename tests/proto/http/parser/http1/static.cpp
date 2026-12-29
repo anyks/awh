@@ -1238,3 +1238,74 @@ TEST_F(ParserFixture, MessageCopyMoveEqualityTest){
 	// Сообщение после самоприсваивания обязано совпасть с оригиналом
 	ASSERT_EQ(assigned, parser->message());
 }
+
+/**
+ * @brief Метод проверки лимитов длины значения заголовка и трейлера
+ *
+ * @details Значение заголовка и значение трейлера длиннее установленного
+ *          лимита обязаны отвечать ошибкой превышения размера заголовков
+ *
+ */
+TEST_F(ParserFixture, HeaderValueAndTrailerLimitsTest){
+	// Создаём объект парсера запросов клиента
+	auto parser = this->make(direct_t::REQUEST);
+	// Получаем текущие лимиты безопасности
+	parser_http_t::limits_t limits = parser->limits();
+	// Устанавливаем короткий лимит значения заголовка
+	limits.maxHeaderValue = 8;
+	// Применяем изменённые лимиты безопасности
+	parser->limits(limits);
+	// Формируем запрос с чрезмерно длинным значением заголовка
+	const std::string message = "GET / HTTP/1.1\r\nHost: anyks.com\r\nX-Long: 0123456789abcdef\r\n\r\n";
+	// Выполняем разбор данных HTTP-запроса
+	parser->parse(message.data(), message.size());
+	// Проверяем что зафиксирована ошибка разбора
+	ASSERT_EQ(parser->status(), parser_t::status_t::ERROR);
+	// Проверяем что ошибка соответствует превышению размера заголовков
+	ASSERT_EQ(parser->error(), parser_http_t::error_t::HEADER_OVERFLOW);
+	// Создаём объект парсера ответов клиента для проверки трейлера
+	auto trailers = this->make(direct_t::RESPONSE);
+	// Получаем текущие лимиты безопасности трейлерного парсера
+	parser_http_t::limits_t trailerLimits = trailers->limits();
+	// Устанавливаем короткий лимит значения трейлера
+	trailerLimits.maxHeaderValue = 8;
+	// Применяем изменённые лимиты безопасности трейлерного парсера
+	trailers->limits(trailerLimits);
+	// Формируем ответ с чрезмерно длинным значением трейлера
+	const std::string reply = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n1\r\nx\r\n0\r\nX-Trailer: 0123456789abcdef\r\n\r\n";
+	// Выполняем разбор данных HTTP-ответа
+	trailers->parse(reply.data(), reply.size());
+	// Проверяем что зафиксирована ошибка разбора трейлера
+	ASSERT_EQ(trailers->status(), parser_t::status_t::ERROR);
+	// Проверяем что ошибка соответствует превышению размера заголовков
+	ASSERT_EQ(trailers->error(), parser_http_t::error_t::HEADER_OVERFLOW);
+}
+
+/**
+ * @brief Метод проверки прерывания разбора тела отказом обработчика данных
+ *
+ * @details Обработчик данных тела, вернувший отказ, обязан останавливать
+ *          разбор ошибкой ABORTED без доставки провайдера
+ *
+ */
+TEST_F(ParserFixture, DataCallbackAbortTest){
+	// Создаём объект парсера запросов клиента
+	auto parser = this->make(direct_t::REQUEST);
+	// Создаём объект сборщика событий парсера
+	events_t events;
+	// Подписываем сборщик событий на все функции обратного вызова парсера
+	this->attach(* parser, events);
+	// Переподписываем обработчик данных отказом продолжения разбора
+	parser->on(parser_http_t::data_callback_t([](const uint32_t, const void *, const size_t, const bool) noexcept -> bool {
+		// Отказываем продолжать разбор тела
+		return false;
+	}));
+	// Формируем данные HTTP-запроса с телом по Content-Length
+	const std::string message = "POST / HTTP/1.1\r\nHost: anyks.com\r\nContent-Length: 5\r\n\r\nhello";
+	// Выполняем разбор данных HTTP-запроса
+	parser->parse(message.data(), message.size());
+	// Проверяем что зафиксирована ошибка разбора
+	ASSERT_EQ(parser->status(), parser_t::status_t::ERROR);
+	// Проверяем что ошибка соответствует прерыванию обработчиком
+	ASSERT_EQ(parser->error(), parser_http_t::error_t::ABORTED);
+}

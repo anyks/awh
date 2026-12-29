@@ -298,3 +298,25 @@ TEST_F(HashCryptoFixture, ZeroSeedsCryptoHashTest){
 	// Проверяем отсутствие совпадений результата хэширования по разным парам ключей
 	EXPECT_EQ(results.size(), static_cast <size_t> (150 * 150));
 }
+
+/**
+ * @brief Тест хэширования пустого входа
+ *
+ * @details Пустой текст и пустой буфер обязаны давать одинаковое
+ *          детерминированное значение, отличное от однобайтного входа
+ *
+ */
+TEST_F(HashCryptoFixture, EmptyInputCryptoHashTest){
+	// Хэш пустого текста
+	const uint64_t fromText = this->_crypto->hash <uint64_t> ("");
+	// Хэш пустого буфера
+	const uint64_t fromBuffer = this->_crypto->hash <uint64_t> (nullptr, 0);
+	// Пустые текст и буфер обязаны сойтись
+	EXPECT_EQ(fromText, fromBuffer);
+	// Хэш однобайтного входа обязан отличаться от пустого
+	EXPECT_NE(fromBuffer, this->_crypto->hash <uint64_t> ("x"));
+	// Повторный хэш пустого входа обязан повториться
+	EXPECT_EQ(this->_crypto->hash <uint64_t> (""), fromText);
+	// Хэш пустого входа с ключом обязан отличаться от хэша без ключа
+	EXPECT_NE(this->_crypto->hashWithSeed <uint64_t> ("", 7), fromText);
+}

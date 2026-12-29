@@ -1243,3 +1243,43 @@ TEST(HoneyArchive, BackslashNameSurvives){
 	// Имя записи обязано остаться прежним
 	EXPECT_EQ(parsed[0].name, entries[0].name);
 }
+
+/**
+ * @brief Проверка сборки архива без единой записи
+ *
+ * @details Пустой перечень записей обязан собираться в архив с нулевым
+ *          числом записей, читаемый обратно без записей
+ *
+ */
+TEST(HoneyArchive, EmptyArchivePacksAndUnpacks){
+	// Модель имён
+	const awh::honey::model_t names = ::namesModelOf();
+	// Модель содержимого
+	const awh::honey::model_t content = ::contentModelOf();
+	// Параметры вывода ключа
+	const awh::honey::params_t params(8, 1, 1);
+	// Пароль архива
+	const std::string password = "пароль архива";
+	// Вид пароля архива
+	const nts::view_t view(reinterpret_cast <const uint8_t *> (password.data()), password.size());
+	// Пустые записи индекса архива
+	const std::vector <awh::honey::entry_t> entries;
+	// Пустое содержимое файлов архива
+	const std::vector <std::vector <uint8_t>> contents;
+	// Буфер собранного пустого архива
+	std::vector <uint8_t> archive;
+	// Сборка пустого архива обязана пройти
+	ASSERT_TRUE(awh::honey::pack(names, content, entries, contents, params, view, archive, awh::honey::CONTAINER_LIMIT, 0));
+	// Собранный пустой архив обязан быть непустым как набор октетов
+	ASSERT_FALSE(archive.empty());
+	// Разобранные записи индекса архива
+	std::vector <awh::honey::entry_t> parsed;
+	// Разобранное содержимое файлов архива
+	std::vector <std::vector <uint8_t>> back;
+	// Разбор пустого архива обязан пройти
+	ASSERT_TRUE(awh::honey::unpack(archive.data(), archive.size(), view, parsed, back));
+	// Число записей пустого архива обязано быть нулевым
+	ASSERT_EQ(parsed.size(), static_cast <size_t> (0));
+	// Содержимое пустого архива обязано быть пустым
+	ASSERT_TRUE(back.empty());
+}

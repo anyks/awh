@@ -2921,3 +2921,25 @@ TEST(CodecCefDocument, OversizedTailIsRefusedAndKeptWhole) {
 	EXPECT_EQ(document.error(), cef::error_t::NONE);
 	EXPECT_EQ(document.dump(), before);
 }
+
+/**
+ * @brief Проверка пустого документа CEF
+ *
+ * @details Свежий документ обязан числиться пустым, а разбор пустой
+ *          строки обязан проходить без записей с нулевым размером
+ *
+ */
+TEST(CodecCefDocument, EmptyDocumentHasNoRecords) {
+	// Документ CEF, ничем не заполненный
+	cef::document_t document;
+	// Свежий документ обязан числиться пустым
+	ASSERT_TRUE(document.empty());
+	// Размер свежего документа обязан быть нулевым
+	ASSERT_EQ(document.size(), 0u);
+	// Разбор пустой строки обязан пройти без записей
+	ASSERT_TRUE(document.parse("")) << cef::message(document.error());
+	// Документ после разбора пустой строки обязан остаться пустым
+	ASSERT_TRUE(document.empty());
+	// Запись пустого документа обязана дать пустую строку
+	ASSERT_TRUE(document.dump().empty());
+}

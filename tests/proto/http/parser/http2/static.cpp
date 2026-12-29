@@ -9866,3 +9866,269 @@ TEST(Http2Hpack, DynamicTableFindAndEvictionTest){
 	// Поиск в очищенной таблице обязан не находить совпадений
 	ASSERT_EQ(table.find("x-b", "333", nameIndex), 0u);
 }
+
+/**
+ * @brief Метод проверки защиты от флуда CONTINUATION
+ *
+ * @details Блок заголовков, нарезанный большим числом CONTINUATION при
+ *          коротком лимите, обязан завершаться ошибкой соединения
+ *          ENHANCE_YOUR_CALM, а не неограниченной сборкой
+ *
+ */
+TEST_F(ParserHttp2Fixture, ContinuationFloodRefusedTest){
+	// Создаём объект парсера сервера
+	auto server = this->make(direct_t::REQUEST);
+	// Создаём объект сборщика событий парсера
+	events_t events;
+	// Подписываем сборщик событий на все функции обратного вызова парсера
+	this->attach(* server, events);
+	// Получаем текущие лимиты безопасности
+	parser_http2_t::limits_t limits = server->limits();
+	// Устанавливаем короткий лимит числа кадров CONTINUATION в блоке
+	limits.maxContinuationFrames = 2;
+	// Применяем изменённые лимиты безопасности
+	server->limits(limits);
+	// Формируем сырые байты соединения: connection preface клиента
+	std::string raw(h2::proto::PREFACE);
+	// Дописываем пустой SETTINGS клиента
+	h2::frame::serialize::settings(raw, nullptr, 0, false);
+	// Создаём кодер HPACK для формирования блока заголовков
+	h2::hpack::encoder_t encoder;
+	// Формируем заголовки запроса
+	std::vector <h2::hpack::field_t> fields;
+	// Дописываем псевдо-заголовок метода запроса
+	fields.emplace_back(":method", "GET");
+	// Дописываем псевдо-заголовок схемы запроса
+	fields.emplace_back(":scheme", "https");
+	// Дописываем псевдо-заголовок адресата запроса
+	fields.emplace_back(":authority", "example.com");
+	// Дописываем псевдо-заголовок пути запроса
+	fields.emplace_back(":path", "/");
+	// Буфер закодированного блока заголовков
+	std::string block;
+	// Кодируем блок заголовков
+	encoder.encode(fields, block, true);
+	// Дописываем первую половину блока HEADERS без END_HEADERS
+	h2::frame::serialize::headers(raw, 1, std::string_view(block).substr(0, block.size() / 2), false, false);
+	/**
+	 * Дописываем три CONTINUATION с пустым фрагментом без завершения
+	 */
+	for(uint32_t step = 0; step < 3; ++step)
+		// Дописываем очередной фрагмент CONTINUATION без END_HEADERS
+		h2::frame::serialize::continuation(raw, 1, std::string_view(), false);
+	// Разбираем сырые байты соединения парсером сервера
+	server->parse(raw.data(), raw.size());
+	// Проверяем что зафиксирована ошибка соединения
+	ASSERT_TRUE(events.errorFired);
+	// Проверяем что код ошибки соответствует превышению спокойствия
+	ASSERT_EQ(events.errorCode, parser_http2_t::error_t::ENHANCE_YOUR_CALM);
+}
+
+/**
+ * @brief Метод проверки отказа соединения на коротком GOAWAY
+ *
+ * @details GOAWAY с полезной нагрузкой короче обязательных восьми байт
+ *          обязан завершаться ошибкой соединения, а не разбором
+ *
+ */
+TEST_F(ParserHttp2Fixture, ShortGoawayRefusedTest){
+	// Создаём объект парсера сервера
+	auto server = this->make(direct_t::REQUEST);
+	// Создаём объект сборщика событий парсера
+	events_t events;
+	// Подписываем сборщик событий на все функции обратного вызова парсера
+	this->attach(* server, events);
+	// Формируем сырые байты соединения: connection preface клиента
+	std::string raw(h2::proto::PREFACE);
+	// Дописываем пустой SETTINGS клиента
+	h2::frame::serialize::settings(raw, nullptr, 0, false);
+	// Дописываем заголовок укороченного GOAWAY длиной четыре байта
+	raw.append("\x00\x00\x04\x07\x00\x00\x00\x00\x00", 9);
+	// Дописываем укороченную полезную нагрузку GOAWAY
+	raw.append("\x00\x00\x00\x00", 4);
+	// Разбираем сырые байты соединения парсером сервера
+	server->parse(raw.data(), raw.size());
+	// Проверяем что зафиксирована ошибка соединения
+	ASSERT_TRUE(events.errorFired);
+	// Проверяем что код ошибки соответствует размеру кадра
+	ASSERT_EQ(events.errorCode, parser_http2_t::error_t::FRAME_SIZE_ERROR);
+}
+
+/**
+ * @brief Метод проверки отказа соединения на флуде кадров PRIORITY
+ *
+ * @details Исчерпание запаса частоты кадров приоритета обязано завершаться
+ *          ошибкой соединения ENHANCE_YOUR_CALM, а не молчаливым приёмом
+ *
+ */
+TEST_F(ParserHttp2Fixture, PriorityFloodRefusedTest){
+	// Создаём объект парсера сервера
+	auto server = this->make(direct_t::REQUEST);
+	// Создаём объект сборщика событий парсера
+	events_t events;
+	// Подписываем сборщик событий на все функции обратного вызова парсера
+	this->attach(* server, events);
+	// Формируем лимиты безопасности с малым запасом кадров приоритета
+	parser_http2_t::limits_t limits = server->limits();
+	// Устанавливаем стартовый запас лимита частоты кадров приоритета
+	limits.prioLimitBurst = 2;
+	// Устанавливаем пополнение лимита частоты кадров приоритета
+	limits.prioLimitRate = 1;
+	// Применяем лимиты безопасности
+	server->limits(limits);
+	// Отправляем preface сервера
+	server->sendPreface();
+	// Формируем клиентский preface
+	std::string input(h2::proto::PREFACE);
+	// Дописываем пустой кадр SETTINGS клиента
+	input += ::frame(0x04, 0x00, 0, "");
+	// Выполняем разбор клиентского preface
+	server->parse(input.data(), input.size());
+	// Формируем полезную нагрузку кадра PRIORITY
+	std::string priority;
+	// Дописываем зависимость и вес кадра приоритета
+	priority.append("\x00\x00\x00\x00\x10", 5);
+	// Формируем кадр PRIORITY на потоке три
+	const std::string frameWire = ::frame(0x02, 0x00, 3, priority);
+	/**
+	 * Выполняем разбор трёх кадров PRIORITY подряд при запасе в два токена
+	 */
+	for(uint32_t step = 0; step < 3; ++step)
+		// Выполняем разбор очередного кадра PRIORITY на сервере
+		server->parse(frameWire.data(), frameWire.size());
+	// Проверяем что зафиксирована ошибка соединения
+	ASSERT_TRUE(events.errorFired);
+	// Проверяем что код ошибки соответствует превышению спокойствия
+	ASSERT_EQ(events.errorCode, parser_http2_t::error_t::ENHANCE_YOUR_CALM);
+}
+
+/**
+ * @brief Метод проверки отказа соединения на недопустимых SETTINGS пира
+ *
+ * @details ENABLE_PUSH значением больше единицы и INITIAL_WINDOW_SIZE
+ *          сверх протокольного предела обязаны рвать соединение
+ *          соответствующими кодами ошибок
+ *
+ */
+TEST_F(ParserHttp2Fixture, InvalidSettingsValuesRefusedTest){
+	// Создаём объект парсера сервера для проверки ENABLE_PUSH
+	auto pushServer = this->make(direct_t::REQUEST);
+	// Создаём объект сборщика событий парсера сервера
+	events_t pushEvents;
+	// Подписываем сборщик событий на все функции обратного вызова парсера
+	this->attach(* pushServer, pushEvents);
+	// Отправляем preface сервера
+	pushServer->sendPreface();
+	// Формируем клиентский preface
+	std::string pushInput(h2::proto::PREFACE);
+	// Дописываем кадр настроек клиента с запрещённым ENABLE_PUSH
+	h2::frame::setting_entry_t pushItem;
+	// Устанавливаем идентификатор параметра ENABLE_PUSH
+	pushItem.id = h2::setting_t::ENABLE_PUSH;
+	// Устанавливаем недопустимое значение параметра ENABLE_PUSH
+	pushItem.value = 2;
+	// Дописываем кадр настроек с одним запрещённым параметром
+	h2::frame::serialize::settings(pushInput, &pushItem, 1, false);
+	// Выполняем разбор клиентского preface с запрещённым параметром
+	pushServer->parse(pushInput.data(), pushInput.size());
+	// Проверяем что зафиксирована ошибка соединения
+	ASSERT_TRUE(pushEvents.errorFired);
+	// Проверяем что код ошибки соответствует протоколу
+	ASSERT_EQ(pushEvents.errorCode, parser_http2_t::error_t::PROTOCOL_ERROR);
+	// Создаём объект парсера сервера для проверки начального окна
+	auto windowServer = this->make(direct_t::REQUEST);
+	// Создаём объект сборщика событий парсера окна
+	events_t windowEvents;
+	// Подписываем сборщик событий на все функции обратного вызова парсера
+	this->attach(* windowServer, windowEvents);
+	// Отправляем preface сервера
+	windowServer->sendPreface();
+	// Формируем клиентский preface окна
+	std::string windowInput(h2::proto::PREFACE);
+	// Дописываем кадр настроек клиента с чрезмерным начальным окном
+	h2::frame::setting_entry_t windowItem;
+	// Устанавливаем идентификатор параметра начального окна
+	windowItem.id = h2::setting_t::INITIAL_WINDOW_SIZE;
+	// Устанавливаем значение окна сверх протокольного предела
+	windowItem.value = static_cast <uint32_t> (h2::proto::MAX_WINDOW_SIZE) + 1;
+	// Дописываем кадр настроек окна с одним чрезмерным параметром
+	h2::frame::serialize::settings(windowInput, &windowItem, 1, false);
+	// Разбираем клиентский preface с чрезмерным окном парсером окна
+	windowServer->parse(windowInput.data(), windowInput.size());
+	// Проверяем что зафиксирована ошибка соединения
+	ASSERT_TRUE(windowEvents.errorFired);
+	// Проверяем что код ошибки соответствует контролю потока
+	ASSERT_EQ(windowEvents.errorCode, parser_http2_t::error_t::FLOW_CONTROL_ERROR);
+}
+
+/**
+ * @brief Метод проверки отказа на неожиданном подтверждении SETTINGS
+ *
+ * @details Пустой SETTINGS ACK без предшествующей отправки наших настроек
+ *          обязан завершаться ошибкой соединения PROTOCOL_ERROR
+ *
+ */
+TEST_F(ParserHttp2Fixture, UnexpectedSettingsAckRefusedTest){
+	// Создаём объект парсера сервера
+	auto server = this->make(direct_t::REQUEST);
+	// Создаём объект сборщика событий парсера
+	events_t events;
+	// Подписываем сборщик событий на все функции обратного вызова парсера
+	this->attach(* server, events);
+	// Формируем клиентский preface
+	std::string input(h2::proto::PREFACE);
+	// Дописываем пустой кадр настроек клиента
+	h2::frame::serialize::settings(input, nullptr, 0, false);
+	// Дописываем пустое подтверждение SETTINGS клиента без нашей отправки
+	h2::frame::serialize::settings(input, nullptr, 0, true);
+	// Выполняем разбор клиентского ввода парсером сервера
+	server->parse(input.data(), input.size());
+	// Проверяем что зафиксирована ошибка соединения
+	ASSERT_TRUE(events.errorFired);
+	// Проверяем что код ошибки соответствует протоколу
+	ASSERT_EQ(events.errorCode, parser_http2_t::error_t::PROTOCOL_ERROR);
+}
+
+/**
+ * @brief Метод проверки запрета отзыва ENABLE_CONNECT_PROTOCOL
+ *
+ * @details Второе объявление SETTINGS с отзывом уже данного разрешения
+ *          расширенного CONNECT обязано рвать соединение ошибкой протокола
+ *
+ */
+TEST_F(ParserHttp2Fixture, ConnectProtocolRevokeRefusedTest){
+	// Создаём объект парсера сервера
+	auto server = this->make(direct_t::REQUEST);
+	// Создаём объект сборщика событий парсера
+	events_t events;
+	// Подписываем сборщик событий на все функции обратного вызова парсера
+	this->attach(* server, events);
+	// Отправляем preface сервера
+	server->sendPreface();
+	// Формируем клиентский preface
+	std::string input(h2::proto::PREFACE);
+	// Дописываем кадр настроек клиента с разрешением расширенного CONNECT
+	h2::frame::setting_entry_t grantItem;
+	// Устанавливаем идентификатор параметра разрешения CONNECT
+	grantItem.id = h2::setting_t::ENABLE_CONNECT_PROTOCOL;
+	// Разрешаем расширенный CONNECT параметром настроек
+	grantItem.value = 1;
+	// Дописываем кадр настроек с разрешением CONNECT
+	h2::frame::serialize::settings(input, &grantItem, 1, false);
+	// Разбираем клиентский preface с разрешением CONNECT парсером сервера
+	server->parse(input.data(), input.size());
+	// Проверяем что ошибок соединения после разрешения нет
+	ASSERT_FALSE(events.errorFired);
+	// Формируем кадр настроек с отзывом разрешения
+	std::string revoke;
+	// Отзываем разрешение расширенного CONNECT параметром настроек
+	grantItem.value = 0;
+	// Дописываем кадр настроек с отзывом CONNECT
+	h2::frame::serialize::settings(revoke, &grantItem, 1, false);
+	// Разбираем кадр отзыва разрешения парсером сервера
+	server->parse(revoke.data(), revoke.size());
+	// Проверяем что зафиксирована ошибка соединения
+	ASSERT_TRUE(events.errorFired);
+	// Проверяем что код ошибки соответствует протоколу
+	ASSERT_EQ(events.errorCode, parser_http2_t::error_t::PROTOCOL_ERROR);
+}

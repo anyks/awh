@@ -4284,3 +4284,29 @@ TEST(CodecCsvDocument, TheFieldIsConvertedByTheNameOfItsColumn) {
 	// Выполняем проверку того, что приёмник не тронут и здесь
 	ASSERT_EQ(keeper, 777);
 }
+
+/**
+ * @brief Проверка пустого документа CSV
+ *
+ * @details Свежий документ обязан числиться пустым, а разбор пустой
+ *          строки обязан пройти без записей
+ *
+ */
+TEST(CodecCsvDocument, EmptyDocumentHasNoRecords) {
+	// Документ CSV, ничем не заполненный
+	csv::document_t document;
+	// Свежий документ обязан числиться пустым
+	ASSERT_TRUE(document.empty());
+	// Размер свежего документа обязан быть нулевым
+	ASSERT_EQ(document.size(), 0u);
+	// Разбор пустой строки обязан пройти без записей
+	ASSERT_TRUE(document.parse("")) << csv::message(document.error());
+	// Документ после разбора пустой строки обязан остаться пустым
+	ASSERT_TRUE(document.empty());
+	// Строка комментария без включённого признака комментария обязана дать одну запись
+	ASSERT_TRUE(document.parse("# только комментарий\n")) << csv::message(document.error());
+	// Документ после разбора строки комментария обязан нести одну запись
+	ASSERT_EQ(document.size(), 1u);
+	// Заголовок документа без записей обязан остаться пустым
+	ASSERT_TRUE(document.header().empty());
+}

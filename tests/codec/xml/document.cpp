@@ -3815,3 +3815,25 @@ TEST(CodecXmlDocument, EveryCombinationOfTheIndentationWritesAParsableText) {
 		}
 	}
 }
+
+/**
+ * @brief Проверка пустого документа XML
+ *
+ * @details Свежий документ без корня обязан числиться пустым, а разбор
+ *          пустой строки обязан отказывать с установленной ошибкой
+ *
+ */
+TEST(CodecXmlDocument, EmptyDocumentRefusesEmptyParse) {
+	// Документ разметки, ничем не заполненный
+	xml::document_t document;
+	// Пустой документ обязан числиться пустым
+	ASSERT_TRUE(document.empty());
+	// Разбор пустой строки обязан отказать
+	ASSERT_FALSE(document.parse("")) << xml::message(document.error());
+	// Ошибка разбора пустой строки обязана быть установлена
+	ASSERT_NE(document.error(), xml::error_t::NONE);
+	// Разбор одного знака открывающего угла обязан отказать
+	ASSERT_FALSE(document.parse("<")) << xml::message(document.error());
+	// Ошибка разбора одного знака обязана быть установлена
+	ASSERT_NE(document.error(), xml::error_t::NONE);
+}

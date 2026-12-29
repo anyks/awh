@@ -293,3 +293,22 @@ TEST_F(UnicodeFixture, ExtendedSetTruncationAndMembership){
 	// Символ обязан отклонять письменность вне своего расширения
 	ASSERT_FALSE(holds(0xB7, static_cast <uint16_t> (EXTENDED_BASE) + 0xFFF));
 }
+
+/**
+ * @brief Проверка нулевого буфера письменностей и неизвестного свойства
+ *
+ * @details Запрос письменностей с нулевым буфером обязан возвращать ноль,
+ *          а символ с неизвестным идентификатором свойства обязан
+ *          отклоняться проверкой обладания
+ *
+ */
+TEST_F(UnicodeFixture, ZeroBufferAndUnknownPropertyHold){
+	// Нулевой буфер письменностей обязан дать нулевое число письменностей
+	ASSERT_EQ(scripts(0x61, nullptr, 0), static_cast <size_t> (0));
+	// Кириллическая буква при нулевом буфере также обязана дать ноль
+	ASSERT_EQ(scripts(0x430, nullptr, 0), static_cast <size_t> (0));
+	// Символ с неизвестным свойством обязан отклоняться проверкой обладания
+	ASSERT_FALSE(holds(0x61, static_cast <uint16_t> (property_id_t::UNKNOWN)));
+	// Неназначенный символ с неизвестным свойством обязан отклоняться
+	ASSERT_FALSE(holds(0x110000, static_cast <uint16_t> (property_id_t::UNKNOWN)));
+}

@@ -2930,3 +2930,27 @@ TEST(CodecCsvWriter, EmptyRecordCannotBecomeComment) {
 		ASSERT_EQ(writer.take(), "before\r\nafter\r\n");
 	}
 }
+
+/**
+ * @brief Проверка записи срезов собственного буфера после завершения записи
+ *
+ * @details Срезы завершённой записи, поданные следующей записью, обязаны
+ *          записываться как копии до первого изменения буфера
+ *
+ */
+TEST(CodecCsvWriter, OwnBufferSlicesAfterRecord) {
+	// Пара писателей: проверяемый на срезах и эталонный на строках
+	csv::writer_t writer, reference;
+	// Записываем первую запись проверяемого писателя
+	ASSERT_TRUE(writer.record(vector <string> {"alpha", "beta"}));
+	// Записываем первую запись эталона
+	ASSERT_TRUE(reference.record(vector <string> {"alpha", "beta"}));
+	// Текст завершённой записи эталона до подачи срезов
+	const string before = reference.text();
+	// Подаём писателю срезы его собственного буфера следующей записью
+	ASSERT_TRUE(writer.record(vector <string_view> {string_view(writer.text()), string_view(writer.text()).substr(6, 4)}));
+	// Подаём эталону те же строки копиями
+	ASSERT_TRUE(reference.record(vector <string> {before, before.substr(6, 4)}));
+	// Проверяем, что запись срезами сошлась с записью копиями
+	ASSERT_EQ(writer.text(), reference.text());
+}

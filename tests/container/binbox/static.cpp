@@ -712,3 +712,33 @@ TEST_F(BinBoxFixture, RawBufferAccessByIdTest){
 	// Проверяем отказ сырой формы при пустом указателе размера
 	ASSERT_FALSE(this->_binbox->get("RawSlot", &raw, nullptr));
 }
+
+/**
+ * @brief Проверка дампа пустого контейнера и обратного чтения
+ *
+ * @details Пустой контейнер обязан давать пустой дамп, а восстановленный
+ *          из пустого дампа контейнер обязан остаться пустым
+ *
+ */
+TEST_F(BinBoxFixture, EmptyContainerDumpRoundtripTest){
+	// Устанавливаем название пустого контейнера перед дампом
+	this->_binbox->setName("emptybox");
+	// Устанавливаем версию пустого контейнера перед дампом
+	this->_binbox->setVersion("1.0");
+	// Преобразуем пустой контейнер в бинарный буфер
+	const std::vector <uint8_t> buffer = static_cast <std::vector <uint8_t>> (*this->_binbox);
+	// Проверяем пустоту дампа пустого контейнера
+	ASSERT_TRUE(buffer.empty());
+	// Создаём контейнер из полученного буфера
+	awh::binbox_t restored;
+	// Устанавливаем восстанавливающему контейнеру то же название
+	restored.setName("emptybox");
+	// Устанавливаем восстанавливающему контейнеру ту же версию
+	restored.setVersion("1.0");
+	// Присваиваем буфер восстановленному контейнеру
+	restored = buffer;
+	// Проверяем пустоту восстановленного контейнера
+	ASSERT_TRUE(restored.empty());
+	// Проверяем нулевое количество восстановленных записей
+	ASSERT_EQ(restored.count(), 0U);
+}

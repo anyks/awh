@@ -5403,3 +5403,25 @@ TEST(CodecIniDocument, TheExpressibilityOfAValueIsSetByTheDialect) {
 		}
 	}
 }
+
+/**
+ * @brief Проверка пустого документа INI
+ *
+ * @details Свежий документ обязан числиться пустым, а разбор пустой
+ *          строки обязан проходить без записей с нулевым размером
+ *
+ */
+TEST(CodecIniDocument, EmptyDocumentHasNoRecords) {
+	// Документ INI, ничем не заполненный
+	ini::document_t document;
+	// Свежий документ обязан числиться пустым
+	ASSERT_TRUE(document.empty());
+	// Размер свежего документа обязан быть нулевым
+	ASSERT_EQ(document.size(), 0u);
+	// Разбор пустой строки обязан пройти без записей
+	ASSERT_TRUE(document.parse("")) << ini::message(document.error());
+	// Документ после разбора пустой строки обязан остаться пустым
+	ASSERT_TRUE(document.empty());
+	// Запись пустого документа обязана дать пустую строку
+	ASSERT_TRUE(document.dump().empty());
+}

@@ -439,3 +439,25 @@ TEST_F(HoneyFixture, LowestCodeOctetIsUniform){
 	// Распределение битов младших октетов кода обязано быть равномерным
 	EXPECT_GE(monobit, 0.01);
 }
+
+/**
+ * @brief Тест отказов обманки на нулевом пределе и пустом семени
+ *
+ * @details Кодирование с нулевым пределом обязано отказать, а декодирование
+ *          пустого семени обязано остаться тотальным и дать груз
+ *
+ */
+TEST_F(HoneyFixture, ZeroLimitAndEmptySeedRefused){
+	// Буфер семени
+	std::vector <uint8_t> seed;
+	// Кодирование с нулевым пределом обязано отказать
+	ASSERT_FALSE(this->_honey->encode(this->_corpus.data(), 16, seed, 0));
+	// Буфер декодированного груза
+	std::vector <uint8_t> back;
+	// Декодирование пустого семени обязано остаться тотальным и дать запрошенный груз
+	ASSERT_TRUE(this->_honey->decode(nullptr, 0, 16, back));
+	// Декодированный из пустого семени груз обязан иметь запрошенный размер
+	ASSERT_EQ(back.size(), static_cast <size_t> (16));
+	// Кодирование с ненулевым пределом тот же груз обязано принять
+	ASSERT_TRUE(this->_honey->encode(this->_corpus.data(), 16, seed, 1048576));
+}

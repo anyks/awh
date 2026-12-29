@@ -2477,3 +2477,52 @@ TEST_F(FSFixture, ReaddirNamesOnlyAndAbsentDirectoryTest){
 	// Удаляем каталог проверки
 	ASSERT_TRUE(awh::fs::unlink(directory));
 }
+
+/**
+ * @brief Проверка обхода пустого каталога
+ *
+ * @details Пустой каталог обязан обходиться без записей и без ошибки,
+ *          а callback остановки обязан прерывать обход после первой записи
+ *
+ */
+TEST_F(FSFixture, WalkdirEmptyDirectoryAndStopTest){
+	// Каталог проверки пустого обхода
+	const std::string directory = "walkdir_empty_probe";
+	// Удаляем остатки каталога проверки прежними прогонами
+	(void) awh::fs::unlink(directory);
+	// Создаём пустой каталог проверки
+	ASSERT_TRUE(awh::fs::mkdir(directory));
+	// Число записей пустого каталога при обходе
+	size_t visited = 0;
+	// Обход пустого каталога обязан пройти без записей
+	ASSERT_TRUE(awh::fs::walkdir(directory, "", false, [&visited](const awh::fs::type_t, std::string_view) noexcept -> bool {
+		// Учитываем очередную запись обхода
+		visited++;
+		// Продолжаем обход
+		return true;
+	}));
+	// Число записей пустого каталога обязано быть нулевым
+	ASSERT_EQ(visited, static_cast <size_t> (0));
+	// Записываем два файла проверки для остановки обхода
+	ASSERT_TRUE(awh::fs::write(directory + "/one.txt", "1"));
+	// Записываем второй файл проверки для остановки обхода
+	ASSERT_TRUE(awh::fs::write(directory + "/two.txt", "2"));
+	// Число записей до остановки обхода
+	size_t stopped = 0;
+	// Обход с остановкой после первой записи обязан вернуть отказ продолжения
+	ASSERT_FALSE(awh::fs::walkdir(directory, "", false, [&stopped](const awh::fs::type_t, std::string_view) noexcept -> bool {
+		// Учитываем очередную запись обхода
+		stopped++;
+		// Останавливаем обход после первой записи
+		return false;
+	}));
+	// Число записей до остановки обязано быть ненулевым и меньше полного обхода
+	ASSERT_GT(stopped, static_cast <size_t> (0));
+	ASSERT_LE(stopped, static_cast <size_t> (3));
+	// Удаляем файлы проверки
+	ASSERT_TRUE(awh::fs::unlink(directory + "/one.txt"));
+	// Удаляем второй файл проверки
+	ASSERT_TRUE(awh::fs::unlink(directory + "/two.txt"));
+	// Удаляем каталог проверки
+	ASSERT_TRUE(awh::fs::unlink(directory));
+}

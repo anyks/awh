@@ -944,3 +944,27 @@ TEST_F(BufferFixture, PushFormsPrepareZeroAndIndexedBufferTest){
 	// Размер после полного сброса обязан быть нулевым
 	ASSERT_EQ(buffer.size(), 0U);
 }
+
+/**
+ * @brief Проверка индексированного доступа к пустому буферу
+ *
+ * @details Чтение по индексу пустого буфера обязано дать нуль, а установка
+ *          по индексу обязана молчать без создания данных
+ *
+ */
+TEST_F(BufferFixture, IndexedAccessOnEmptyBufferTest){
+	// Пустой буфер без данных
+	awh::buffer_t empty;
+	// Чтение по нулевому индексу пустого буфера обязано дать нуль
+	ASSERT_EQ(empty.at <uint8_t> (0), static_cast <uint8_t> (0));
+	// Чтение по большому индексу пустого буфера обязано дать нуль
+	ASSERT_EQ(empty.at <uint32_t> (424242), static_cast <uint32_t> (0));
+	// Установка по нулевому индексу пустого буфера обязана молчать
+	empty.set <uint8_t> (static_cast <uint8_t> ('Z'), 0);
+	// Буфер после установки по индексу обязан остаться пустым
+	ASSERT_TRUE(empty.empty());
+	// Размер буфера после установки по индексу обязан остаться нулевым
+	ASSERT_EQ(empty.size(), 0U);
+	// Данные буфера после установки по индексу обязаны отсутствовать
+	ASSERT_EQ(empty.data(), nullptr);
+}

@@ -1785,3 +1785,24 @@ TEST_F(QuicFacadeTest, UnitQuicServerClusterLocalSettings){
 	// Отключённый режим кластера обязан читаться обратно
 	ASSERT_EQ(static_cast <uint8_t> (server.clusterMode()), static_cast <uint8_t> (awh::event::mode_t::DISABLED));
 }
+
+/**
+ * @brief Проверка отказов датаграмм QUIC без соединения
+ *
+ * @details Предел датаграмм отключённого соединения обязан читаться нулём,
+ *          отправка датаграммы без соединения обязана отказывать, а пустая
+ *          датаграмма обязана отказывать тем же путём
+ *
+ */
+TEST_F(QuicFacadeTest, UnitDatagramsRefuseWithoutConnection){
+	// Создаём юнит клиента QUIC без контекста безопасности
+	awh::unit::quic_client_t client;
+	// Предел датаграмм без соединения обязан читаться нулём
+	ASSERT_EQ(client.datagrams(), 0U);
+	// Отправка датаграммы без соединения обязана отказать
+	ASSERT_FALSE(client.datagram("data"));
+	// Отправка пустой датаграммы без соединения обязана отказать
+	ASSERT_FALSE(client.datagram(""));
+	// Повторный предел датаграмм без соединения обязан остаться нулём
+	ASSERT_EQ(client.datagrams(), 0U);
+}

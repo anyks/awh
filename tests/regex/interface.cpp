@@ -2956,6 +2956,8 @@ TEST(Regex, InterfaceMalformedCorpus) {
 		{"(?P", regex::error_t::BAD_GROUP_SYNTAX},
 		{"(?+zzz)", regex::error_t::BAD_GROUP_SYNTAX},
 		{"(?~a)", regex::error_t::BAD_GROUP_SYNTAX},
+		{"(?<>", regex::error_t::BAD_GROUP_NAME},
+		{"(?R<>x)", regex::error_t::BAD_RECURSION},
 		{"(?{code})", regex::error_t::BAD_GROUP_SYNTAX},
 		{"(?C1)", regex::error_t::UNSUPPORTED},
 		{"(?R99)", regex::error_t::BAD_RECURSION},

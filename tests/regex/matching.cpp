@@ -998,3 +998,40 @@ TEST(Regex, AlternateFolding) {
 		}
 	}
 }
+
+/**
+ * @brief Проверка сопоставления пустой строки обязательным и необязательным шаблонами
+ *
+ * @details Шаблон обязательных цифр обязан отказать пустой строке, а шаблон
+ *          необязательных цифр обязан совпасть с нулевой длиной
+ *
+ */
+TEST(Regex, EmptySubjectMatching) {
+	// Объект работы с регулярными выражениями
+	awh::regexp_t regexp;
+	// Собираем обязательный шаблон цифр
+	const auto required = regexp.build("\\d+");
+	// Обязательный шаблон обязан собраться
+	ASSERT_TRUE(!!required) << "код " << static_cast <uint32_t> (regexp.error());
+	// Пустая строка обязательному шаблону обязана отказать проверкой
+	EXPECT_FALSE(regexp.test("", required));
+	// Границы совпадения обязательной цифры в пустой строке обязаны быть пусты
+	vector <pair <size_t, size_t>> bounds;
+	// Сопоставление обязательной цифры в пустой строке обязано отказать
+	EXPECT_FALSE(regexp.match("", required, bounds));
+	// Границы после отказа обязаны остаться пустыми
+	EXPECT_TRUE(bounds.empty());
+	// Собираем необязательный шаблон цифр
+	const auto optional = regexp.build("\\d*");
+	// Необязательный шаблон обязан собраться
+	ASSERT_TRUE(!!optional) << "код " << static_cast <uint32_t> (regexp.error());
+	// Пустая строка необязательному шаблону обязана совпасть
+	EXPECT_TRUE(regexp.test("", optional));
+	// Границы совпадения необязательной цифры в пустой строке обязаны быть нулевыми
+	ASSERT_TRUE(regexp.match("", optional, bounds));
+	// Границы необязательного совпадения обязаны содержать один отрезок
+	ASSERT_EQ(bounds.size(), static_cast <size_t> (1));
+	// Границы необязательного совпадения обязаны быть нулевыми в обеих точках
+	EXPECT_EQ(bounds.front().first, static_cast <size_t> (0));
+	EXPECT_EQ(bounds.front().second, static_cast <size_t> (0));
+}

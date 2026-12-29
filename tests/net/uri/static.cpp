@@ -4600,3 +4600,27 @@ TEST_F(UriFixture, UserConversionAndUnclosedBracketTest){
 	// Хост закрытой скобки обязан совпасть с адресом внутри скобок
 	ASSERT_EQ(bracketed.host(), "2001:DB8::1");
 }
+
+/**
+ * @brief Проверка разбора пустой записи и записи из одной схемы
+ *
+ * @details Пустая строка обязана разбираться в пустой относительный
+ *          референс, а схема без двоеточия обязана читаться путём
+ *
+ */
+TEST_F(UriFixture, EmptyAndSchemeOnlyRecordsTest){
+	// Очищаем объект работы с URI
+	this->_uri->clear();
+	// Разбор пустой строки обязан дать относительный референс
+	ASSERT_EQ(this->_uri->parse(""), awh::uri_t::type_t::NONE);
+	// Пустая запись обязана печататься пустой строкой
+	ASSERT_EQ(this->_uri->print(awh::uri_t::item_t::URI), "");
+	// Разбор одного слова без схемы обязан дать неопределённый тип
+	ASSERT_EQ(this->_uri->parse("just-a-path"), awh::uri_t::type_t::NONE);
+	// Путь одного слова обязан сохраниться первым сегментом пути
+	ASSERT_EQ(this->_uri->path().at(0), "just-a-path");
+	// Разбор строки из одного двоеточия обязан не падать
+	awh::uri_t colon;
+	// Одноколоночная запись обязана разбираться в пустой референс
+	ASSERT_EQ(colon.parse(":"), awh::uri_t::type_t::NONE);
+}

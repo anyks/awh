@@ -2389,3 +2389,25 @@ TEST(Args, RequiredAndOptionalStillDrawTheirValue) {
 	// Значение OPTIONAL тоже взято следующим словом
 	ASSERT_EQ(args.get <string> ("log"), string("run.log")) << "значение OPTIONAL не взято следующим словом";
 }
+
+/**
+ * @brief Проверка отказа файла настроек без расширения
+ *
+ * @details Имя файла без точки расширения обязано отказать чтению с кодом
+ *          FILESYSTEM, а имя с завершающей точкой обязано отказать тем же кодом
+ *
+ */
+TEST(Args, SettingsFileWithoutExtensionRefused) {
+	// Объект разбора подачи без файла настроек
+	args_t args;
+	// Файл настроек без расширения обязан отказать чтению
+	ASSERT_FALSE(args.filename("/tmp/awh-args-settings-noext")) << "файл без расширения принят";
+	// Последняя ошибка обязана стать файловой
+	ASSERT_EQ(args.errors().back().first, args::error_t::FILESYSTEM) << "отказ без расширения назван чужим кодом";
+	// Объект разбора подачи для завершающей точки
+	args_t dotted;
+	// Файл настроек с завершающей точкой обязан отказать чтению
+	ASSERT_FALSE(dotted.filename("/tmp/awh-args-settings-dot.")) << "файл с завершающей точкой принят";
+	// Последняя ошибка обязана стать файловой
+	ASSERT_EQ(dotted.errors().back().first, args::error_t::FILESYSTEM) << "отказ завершающей точки назван чужим кодом";
+}

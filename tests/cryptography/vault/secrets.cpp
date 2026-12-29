@@ -714,3 +714,23 @@ TEST_F(VaultFixture, SharedVaultKeepsCompositionUnderThreads){
 		}
 	}
 }
+
+/**
+ * @brief Тест пустого имени тайны на живом складе
+ *
+ * @details Укладка, проверка наличия и взятие по пустому имени обязаны
+ *          отказывать предсказуемо, не создавая записи с пустым именем
+ *
+ */
+TEST_F(VaultFixture, EmptySecretNameRefused){
+	// Укладка по пустому имени обязана отказать
+	ASSERT_FALSE(this->_vault->store("", "тайна", 5));
+	// Пустая тайна по пустому имени также обязана отказать
+	ASSERT_FALSE(this->_vault->store("", "", 0));
+	// Наличие тайны по пустому имени обязано отказать
+	ASSERT_FALSE(this->_vault->has(""));
+	// Взятие по пустому имени обязано дать недействительную рукоять
+	ASSERT_FALSE(this->_vault->borrow("").valid());
+	// Повторная проверка наличия по пустому имени обязана отказать
+	ASSERT_FALSE(this->_vault->has(""));
+}
