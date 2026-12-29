@@ -20,11 +20,14 @@
  */
 #include "log.hpp"
 #include "../../../include/sys/log.hpp"
+#include "../../../include/sys/screen.hpp"
 
 /**
  * Подключаем стандартные заголовочные файлы каталогов и идентификатора процесса
  */
+#include <chrono>
 #include <filesystem>
+#include <thread>
 #include <unistd.h>
 
 /**
@@ -663,10 +666,6 @@ TEST_F(LogFixture, FileComponentsAndUnterminatedAnsiLogTest){
  *
  */
 TEST_F(LogFixture, ScreenOverflowPoliciesAndStatesTest){
-	/**
-	 * Подключаем заголовочный файл экрана
-	 */
-	#include "../../../include/sys/screen.hpp"
 	// Экран доставки целых значений первой политики
 	awh::screen_t <int> dropped;
 	// Ёмкость очереди экрана первой политики

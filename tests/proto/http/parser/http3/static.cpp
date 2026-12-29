@@ -4856,3 +4856,227 @@ TEST_F(ParserHttp3Fixture, ResetStartsNewQpackConnection){
 	// Псевдо-поля запроса обязаны дойти целиком
 	ASSERT_EQ(this->field(fresh.events, 0, ":method"), "GET");
 }
+
+/**
+ * @brief Проверка прямого разбора заголовков и нагрузок кадров HTTP/3
+ *
+ * @details Конструкторы структур по умолчанию обязаны давать нули, заголовок
+ *          кадра обязан разбираться из собранной записи и кругово возвращаться,
+ *          а нагрузки identifier, SETTINGS, PUSH_PROMISE и PRIORITY_UPDATE
+ *          обязаны разбираться и отказывать на пустых и оборванных входах
+ *
+ */
+TEST_F(ParserHttp3Fixture, FrameParserHelpersAndRefusals){
+	// Пустая запись параметра соединения по умолчанию
+	const frame::setting_entry_t emptySetting;
+	// Пустой параметр обязан иметь нулевой идентификатор
+	ASSERT_EQ(emptySetting.id, 0u);
+	// Пустой параметр обязан иметь нулевое значение
+	ASSERT_EQ(emptySetting.value, 0u);
+	// Пустой заголовок кадра по умолчанию
+	const frame::header_t emptyHeader;
+	// Пустой заголовок обязан иметь нулевой тип
+	ASSERT_EQ(emptyHeader.type, 0u);
+	// Пустой заголовок обязан иметь нулевую длину
+	ASSERT_EQ(emptyHeader.length, 0u);
+	// Пустое обещание push по умолчанию
+	const frame::push_promise_t emptyPromise;
+	// Пустое обещание обязано иметь нулевой идентификатор push
+	ASSERT_EQ(emptyPromise.pushId, 0u);
+	// Пустое обещание обязано иметь пустой блок полей
+	ASSERT_TRUE(emptyPromise.block.empty());
+	// Пустое обновление приоритета по умолчанию
+	const frame::priority_update_t emptyPriority;
+	// Пустое обновление приоритета не обязано быть push-назначением
+	ASSERT_FALSE(emptyPriority.push);
+	// Пустое обновление приоритета обязано иметь нулевой идентификатор
+	ASSERT_EQ(emptyPriority.id, 0u);
+	// Пустое обновление приоритета обязано иметь пустое значение поля
+	ASSERT_TRUE(emptyPriority.value.empty());
+	// Собранная запись заголовка кадра DATA длины три
+	std::string wire;
+	// Записываем заголовок кадра в собранную запись
+	frame::serialize::header(wire, static_cast <uint64_t> (frame_t::DATA), 3);
+	// Разобранный заголовок кадра
+	frame::header_t parsed;
+	// Заголовок обязан разбираться целиком собранной записи
+	ASSERT_EQ(frame::parser::header(reinterpret_cast <const uint8_t *> (wire.data()), wire.size(), parsed), wire.size());
+	// Разобранный тип обязан совпасть с записанным типом DATA
+	ASSERT_EQ(parsed.type, static_cast <uint64_t> (frame_t::DATA));
+	// Разобранная длина обязана совпасть с записанной длиной
+	ASSERT_EQ(parsed.length, 3u);
+	// Разбор заголовка без данных обязан отказать нехваткой данных
+	ASSERT_EQ(frame::parser::header(nullptr, 0, parsed), 0u);
+	// Код ошибки разбора нагрузки кадра
+	error_t error = error_t::H3_NO_ERROR;
+	// Разобранное единственное целое нагрузки
+	uint64_t identifier = 0;
+	// Собираемая нагрузка единственного целого
+	std::string payload;
+	// Записываем идентификатор push в собранную нагрузку
+	awh::proto::quic::varint::write(payload, 7);
+	// Единственное целое обязано разбираться из собранной нагрузки
+	ASSERT_EQ(frame::parser::identifier(reinterpret_cast <const uint8_t *> (payload.data()), payload.size(), identifier, error), status_t::OK);
+	// Разобранное целое обязано совпасть с записанным
+	ASSERT_EQ(identifier, 7u);
+	// Разбор пустой нагрузки обязан отказать ошибкой кадра
+	ASSERT_EQ(frame::parser::identifier(nullptr, 0, identifier, error), status_t::ERROR);
+	// Код ошибки обязан стать ошибкой кадра
+	ASSERT_EQ(error, error_t::H3_FRAME_ERROR);
+	// Набор параметров соединения разбора
+	std::vector <frame::setting_entry_t> settings;
+	// Собираемая нагрузка параметров соединения
+	std::string settingsPayload;
+	// Записываем идентификатор параметра размера таблицы QPACK
+	awh::proto::quic::varint::write(settingsPayload, static_cast <uint64_t> (setting_t::QPACK_MAX_TABLE_CAPACITY));
+	// Записываем значение параметра размера таблицы QPACK
+	awh::proto::quic::varint::write(settingsPayload, 4096);
+	// Параметры соединения обязаны разбираться из собранной нагрузки
+	ASSERT_EQ(frame::parser::settings(reinterpret_cast <const uint8_t *> (settingsPayload.data()), settingsPayload.size(), settings, error), status_t::OK);
+	// Набор обязан содержать ровно один параметр
+	ASSERT_EQ(settings.size(), static_cast <size_t> (1));
+	// Параметр обязан нести записанный идентификатор
+	ASSERT_EQ(settings[0].id, static_cast <uint64_t> (setting_t::QPACK_MAX_TABLE_CAPACITY));
+	// Параметр обязан нести записанное значение
+	ASSERT_EQ(settings[0].value, 4096u);
+	// Разобранная нагрузка обещания push
+	frame::push_promise_t promise;
+	// Собираемая нагрузка обещания push с идентификатором и блоком
+	std::string promisePayload;
+	// Записываем идентификатор обещанного push
+	awh::proto::quic::varint::write(promisePayload, 9);
+	// Дописываем блок полей обещания как есть
+	promisePayload += "block";
+	// Нагрузка обещания обязана разбираться из собранной записи
+	ASSERT_EQ(frame::parser::pushPromise(reinterpret_cast <const uint8_t *> (promisePayload.data()), promisePayload.size(), promise, error), status_t::OK);
+	// Разобранный идентификатор обещания обязан совпасть с записанным
+	ASSERT_EQ(promise.pushId, 9u);
+	// Разобранный блок обещания обязан совпасть с дописанным
+	ASSERT_EQ(promise.block, "block");
+	// Разобранное обновление приоритета потока запроса
+	frame::priority_update_t priority;
+	// Собираемая нагрузка обновления приоритета с идентификатором и значением
+	std::string priorityPayload;
+	// Записываем идентификатор приоритезируемого потока
+	awh::proto::quic::varint::write(priorityPayload, 4);
+	// Дописываем значение поля приоритета как есть
+	priorityPayload += "u=5";
+	// Нагрузка обновления приоритета обязана разбираться из собранной записи
+	ASSERT_EQ(frame::parser::priorityUpdate(static_cast <uint64_t> (frame_t::PRIORITY_UPDATE_REQUEST), reinterpret_cast <const uint8_t *> (priorityPayload.data()), priorityPayload.size(), priority, error), status_t::OK);
+	// Разобранный идентификатор приоритета обязан совпасть с записанным
+	ASSERT_EQ(priority.id, 4u);
+	// Назначение приоритета потоку запроса не обязано быть push
+	ASSERT_FALSE(priority.push);
+	// Разобранное значение приоритета обязано совпасть с дописанным
+	ASSERT_EQ(priority.value, "u=5");
+	// Разбор пустой нагрузки обещания обязан отказать ошибкой кадра
+	ASSERT_EQ(frame::parser::pushPromise(nullptr, 0, promise, error), status_t::ERROR);
+	// Разбор пустой нагрузки приоритета обязан отказать ошибкой кадра
+	ASSERT_EQ(frame::parser::priorityUpdate(static_cast <uint64_t> (frame_t::PRIORITY_UPDATE_PUSH), nullptr, 0, priority, error), status_t::ERROR);
+	// Разбор SETTINGS с нулевым указателем при ненулевой длине обязан отказать
+	ASSERT_EQ(frame::parser::settings(nullptr, 1, settings, error), status_t::ERROR);
+	// Код ошибки нулевого SETTINGS обязан стать ошибкой кадра
+	ASSERT_EQ(error, error_t::H3_FRAME_ERROR);
+	// Оборванный varint идентификатора SETTINGS обязан отказать ошибкой кадра
+	const uint8_t brokenVarint[1] = {0xFF};
+	// Разбор оборванного идентификатора SETTINGS обязан отказать
+	ASSERT_EQ(frame::parser::settings(brokenVarint, sizeof(brokenVarint), settings, error), status_t::ERROR);
+	// Код ошибки оборванного идентификатора обязан стать ошибкой кадра
+	ASSERT_EQ(error, error_t::H3_FRAME_ERROR);
+	// Оборванный varint идентификатора обещания обязан отказать ошибкой кадра
+	ASSERT_EQ(frame::parser::pushPromise(brokenVarint, sizeof(brokenVarint), promise, error), status_t::ERROR);
+	// Код ошибки оборванного обещания обязан стать ошибкой кадра
+	ASSERT_EQ(error, error_t::H3_FRAME_ERROR);
+	// Оборванный varint идентификатора приоритета обязан отказать ошибкой кадра
+	ASSERT_EQ(frame::parser::priorityUpdate(static_cast <uint64_t> (frame_t::PRIORITY_UPDATE_PUSH), brokenVarint, sizeof(brokenVarint), priority, error), status_t::ERROR);
+	// Код ошибки оборванного приоритета обязан стать ошибкой кадра
+	ASSERT_EQ(error, error_t::H3_FRAME_ERROR);
+}
+
+/**
+ * @brief Проверка прямой динамической таблицы QPACK
+ *
+ * @details Пустая таблица обязана давать нулевые счётчики, вставка обязана
+ *          увеличить размер и счётчик вставок, поиск обязан находить запись
+ *          по паре и по имени, уменьшение ёмкости обязано вытеснить запись,
+ *          а очистка обязана обнулить счётчики при сохранении ёмкости
+ *
+ */
+TEST_F(ParserHttp3Fixture, QpackDynamicTableDirectAccessors){
+	// Динамическая таблица с ёмкостью под две записи
+	qpack::dynamic_table_t table(128);
+	// Пустая таблица обязана не иметь живых записей
+	ASSERT_EQ(table.count(), 0u);
+	// Пустая таблица обязана не иметь удерживаемых записей
+	ASSERT_EQ(table.retained(), 0u);
+	// Пустая таблица обязана иметь нулевой суммарный размер
+	ASSERT_EQ(table.size(), 0u);
+	// Таблица обязана нести заданную ёмкость
+	ASSERT_EQ(table.capacity(), 128u);
+	// Пустая таблица обязана не иметь вставок
+	ASSERT_EQ(table.inserts(), 0u);
+	// Пустая таблица обязана не иметь вытесненных записей
+	ASSERT_EQ(table.dropped(), 0u);
+	// Размер записи обязан быть суммой длин с накладными расходами
+	ASSERT_EQ(qpack::dynamic_table_t::entrySize("x-test", "value"), 11u + 32u);
+	// Включаем сопровождение индекса для поиска по паре и названию
+	table.indexing(true);
+	// Вставка записи обязана приняться
+	ASSERT_TRUE(table.add("x-test", "value"));
+	// Таблица обязана содержать одну живую запись
+	ASSERT_EQ(table.count(), 1u);
+	// Суммарный размер обязан стать размером вставленной записи
+	ASSERT_EQ(table.size(), qpack::dynamic_table_t::entrySize("x-test", "value"));
+	// Счётчик вставок обязан стать единицей
+	ASSERT_EQ(table.inserts(), 1u);
+	// Запись по абсолютному номеру обязана отдавать внесённое поле
+	const qpack::field_t * entry = table.at(0);
+	// Указатель найденной записи обязан быть задан
+	ASSERT_NE(entry, nullptr);
+	// Найденная запись обязана нести внесённое имя
+	ASSERT_EQ(entry->name, "x-test");
+	// Найденная запись обязана нести внесённое значение
+	ASSERT_EQ(entry->value, "value");
+	// Абсолютный номер полного совпадения поиска
+	uint64_t absolute = 0;
+	// Абсолютный номер совпадения только по названию
+	uint64_t nameOnly = 0;
+	// Поиск по паре обязан найти запись
+	ASSERT_TRUE(table.find("x-test", "value", absolute, nameOnly));
+	// Полное совпадение обязано дать нулевой абсолютный номер
+	ASSERT_EQ(absolute, 0u);
+	// Поиск только по названию обязан найти запись
+	ASSERT_TRUE(table.findName("x-test", absolute));
+	// Совпадение по названию обязано дать нулевой абсолютный номер
+	ASSERT_EQ(absolute, 0u);
+	// Поиск отсутствующей записи обязан отказать
+	ASSERT_FALSE(table.find("x-absent", "value", absolute, nameOnly));
+	// Доступ к отсутствующей записи обязан дать нуль
+	ASSERT_EQ(table.at(999), nullptr);
+	// Вторая вставка обязана приняться
+	ASSERT_TRUE(table.add("x-second", "other"));
+	// Таблица обязана содержать две живые записи
+	ASSERT_EQ(table.count(), 2u);
+	// Уменьшаем ёмкость до размера одной записи
+	table.setCapacity(qpack::dynamic_table_t::entrySize("x-second", "other"));
+	// Одна самая старая запись обязана вытесниться
+	ASSERT_EQ(table.dropped(), 1u);
+	// Живой обязана остаться одна самая свежая запись
+	ASSERT_EQ(table.count(), 1u);
+	// Вытесненная запись по старому номеру обязана отсутствовать
+	ASSERT_EQ(table.at(0), nullptr);
+	// Свежая запись по своему номеру обязана быть доступна
+	ASSERT_NE(table.at(1), nullptr);
+	// Очистка таблицы обязана убрать живые записи
+	table.clear();
+	// После очистки живых записей быть не должно
+	ASSERT_EQ(table.count(), 0u);
+	// После очистки суммарный размер обязан стать нулём
+	ASSERT_EQ(table.size(), 0u);
+	// После очистки счётчик вставок обязан стать нулём
+	ASSERT_EQ(table.inserts(), 0u);
+	// После очистки счётчик вытеснений обязан стать нулём
+	ASSERT_EQ(table.dropped(), 0u);
+	// Ёмкость таблицы очистка обязана сохранить
+	ASSERT_EQ(table.capacity(), qpack::dynamic_table_t::entrySize("x-second", "other"));
+}

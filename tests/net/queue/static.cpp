@@ -1240,11 +1240,13 @@ TEST_F(NetworkQueueFixture, UdpTwoPartRecordKeepsBoundaryTest){
 	// Размер полезных данных обязан быть суммой головы и данных
 	ASSERT_EQ(this->_queue->size(), head.size() + body.size());
 	// Указатель на данные верхнего сообщения
-	const uint8_t * data = nullptr;
+	const void * ptr = nullptr;
 	// Размер верхнего сообщения
 	size_t size = 0;
 	// Верхнее сообщение обязано отдаваться чтению
-	ASSERT_TRUE(this->_queue->front(reinterpret_cast <const void *> (&data), size));
+	ASSERT_TRUE(this->_queue->front(&ptr, size));
+	// Данные верхнего сообщения как байты для сличения головы и тела
+	const uint8_t * data = static_cast <const uint8_t *> (ptr);
 	// Размер сообщения обязан включать голову
 	ASSERT_EQ(size, head.size() + body.size());
 	// Голова сообщения обязана идти первой

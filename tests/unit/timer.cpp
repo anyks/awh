@@ -29,7 +29,10 @@
  * Стандартные заголовочные файлы
  */
 #include <atomic>
+#include <chrono>
+#include <future>
 #include <string>
+#include <thread>
 
 /**
  * Подключаем заголовочный файл юнита таймера и сервера-лаунчера цикла
@@ -74,6 +77,8 @@ TEST_F(DNSUnitFixture, TimerIntervalFiresRepeatedly) {
 	std::atomic <uint32_t> fired{0};
 	// Признак однократной остановки цикла
 	std::atomic <bool> finishing{false};
+	// Признак прерывания проверки сторожевым таймаутом
+	bool timedOut = false;
 	/**
 	 * Устанавливаем функцию обратного вызова запуска сервера
 	 */
@@ -87,7 +92,7 @@ TEST_F(DNSUnitFixture, TimerIntervalFiresRepeatedly) {
 		// Создаём периодический интервал с малым сроком
 		const event::id_t iid = timer.interval(40);
 		// Подписываемся на срабатывание интервала счётчиком
-		timer.on <void (const event::id_t)> (iid, [&timer, &server, &fired, &iid, &finishing](const event::id_t id) noexcept -> void {
+		timer.on <void (const event::id_t)> (iid, [&timer, &server, &fired, iid, &finishing](const event::id_t id) noexcept -> void {
 			// Учитываем очередное срабатывание интервала
 			fired.fetch_add(1);
 			// Проверяем идентификатор срабатывания
@@ -99,8 +104,34 @@ TEST_F(DNSUnitFixture, TimerIntervalFiresRepeatedly) {
 			}
 		}, std::placeholders::_1);
 	}, std::placeholders::_1);
-	// Запускаем сервер цикла событий
-	server.start();
+	// Обещание завершения работы фонового потока цикла событий
+	std::promise <void> finished;
+	// Ожидание завершения работы фонового потока цикла событий
+	std::future <void> waiter = finished.get_future();
+	// Запускаем сервер-лаунчер в фоновом потоке (start блокирует до остановки цикла)
+	std::thread worker([&server, &finished]() noexcept {
+		// Запускаем цикл событий сервера (блокирует поток до вызова stop)
+		server.start();
+		// Сигнализируем завершение работы фонового потока
+		finished.set_value();
+	});
+	// Ожидаем завершения проверки в пределах сторожевого таймаута
+	if(waiter.wait_for(std::chrono::milliseconds(20000)) == std::future_status::timeout){
+		// Помечаем прерывание проверки сторожевым таймаутом
+		timedOut = true;
+		// Будим цикл событий сервера для завершения фонового потока
+		server.stop();
+		// Ожидаем фактического завершения фонового потока с запасом
+		if(waiter.wait_for(std::chrono::seconds(5)) == std::future_status::timeout)
+			// Отпускаем фоновый поток, не дожидаясь его завершения
+			worker.detach();
+	}
+	// Дожидаемся завершения фонового потока, если он ещё идёт штатно
+	if(!timedOut)
+		// Дожидаемся завершения фонового потока штатно
+		worker.join();
+	// Проверяем, что проверка не прервана сторожевым таймаутом
+	ASSERT_FALSE(timedOut) << "timer interval check timed out";
 	// Интервал обязан сработать не менее трёх раз
 	ASSERT_GE(fired.load(), 3u);
 	// Повторная очистка того же идентификатора обязана быть безопасной
@@ -132,6 +163,8 @@ TEST_F(DNSUnitFixture, TimerClearBeforeFireAndAll) {
 	std::atomic <bool> fired{false};
 	// Признак завершённости сценария
 	std::atomic <bool> done{false};
+	// Признак прерывания проверки сторожевым таймаутом
+	bool timedOut = false;
 	/**
 	 * Устанавливаем функцию обратного вызова запуска сервера
 	 */
@@ -167,8 +200,34 @@ TEST_F(DNSUnitFixture, TimerClearBeforeFireAndAll) {
 		// Останавливаем сервер-лаунчер цикла
 		server.stop();
 	}, std::placeholders::_1);
-	// Запускаем сервер цикла событий
-	server.start();
+	// Обещание завершения работы фонового потока цикла событий
+	std::promise <void> finished;
+	// Ожидание завершения работы фонового потока цикла событий
+	std::future <void> waiter = finished.get_future();
+	// Запускаем сервер-лаунчер в фоновом потоке (start блокирует до остановки цикла)
+	std::thread worker([&server, &finished]() noexcept {
+		// Запускаем цикл событий сервера (блокирует поток до вызова stop)
+		server.start();
+		// Сигнализируем завершение работы фонового потока
+		finished.set_value();
+	});
+	// Ожидаем завершения проверки в пределах сторожевого таймаута
+	if(waiter.wait_for(std::chrono::milliseconds(20000)) == std::future_status::timeout){
+		// Помечаем прерывание проверки сторожевым таймаутом
+		timedOut = true;
+		// Будим цикл событий сервера для завершения фонового потока
+		server.stop();
+		// Ожидаем фактического завершения фонового потока с запасом
+		if(waiter.wait_for(std::chrono::seconds(5)) == std::future_status::timeout)
+			// Отпускаем фоновый поток, не дожидаясь его завершения
+			worker.detach();
+	}
+	// Дожидаемся завершения фонового потока, если он ещё идёт штатно
+	if(!timedOut)
+		// Дожидаемся завершения фонового потока штатно
+		worker.join();
+	// Проверяем, что проверка не прервана сторожевым таймаутом
+	ASSERT_FALSE(timedOut) << "timer clear check timed out";
 	// Сценарий обязан отработать целиком
 	ASSERT_TRUE(done.load());
 	// Очищенные таймауты обязаны молчать

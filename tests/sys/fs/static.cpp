@@ -2387,9 +2387,7 @@ TEST_F(FSFixture, SpecialFileTypesAndUnlinkShapesTest){
 		// Дозапись сквозь жёсткую ссылку обязана пройти
 		ASSERT_TRUE(awh::fs::append(linked, "more\n"));
 		// Содержимое исходного файла обязано увидеть дозапись ссылки: узел один
-		std::string body = "";
-		// Читаем содержимое исходного файла целиком
-		ASSERT_TRUE(awh::fs::read(source, body));
+		const std::string body = awh::fs::read <std::string> (source);
 		// Тело обязано содержать обе части записи
 		ASSERT_EQ(body, "inode-body\nmore\n");
 		// Удаляем ссылку и исходный файл проверки

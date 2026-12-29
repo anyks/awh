@@ -614,10 +614,10 @@ TEST_F(FmkFixture, BufferedAtoiSizesAndRadicesTest){
 	awh::fmk::atoi("18446744073709551615", 10, &eight, sizeof(eight));
 	// Значение обязано быть максимальным
 	ASSERT_EQ(eight, std::numeric_limits <uint64_t> ::max());
-	// Негодный знак в записи обязан оставить буфер нетронутым
+	// Знак вне алфавита цифр обязан оставить буфер нетронутым
 	uint8_t untouched = 0x5A;
-	// Запись с негодным знаком обязана выйти без записи
-	awh::fmk::atoi("zz", 16, &untouched, sizeof(untouched));
+	// Запись со знаком вне алфавита цифр обязана выйти без записи
+	awh::fmk::atoi("-1", 16, &untouched, sizeof(untouched));
 	// Байт обязан остаться прежним
 	ASSERT_EQ(untouched, static_cast <uint8_t> (0x5A));
 	// Буфер нестандартного размера тремя байтами

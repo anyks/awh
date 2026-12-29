@@ -8867,3 +8867,508 @@ TEST_F(ParserHttp2Fixture, HelperNamesForFramesAndErrors){
 	// Неизвестный код ошибки обязан называться UNKNOWN_ERROR
 	ASSERT_EQ(h2::errorName(static_cast <h2::error_t> (0xFFFFFFFFu)), "UNKNOWN_ERROR");
 }
+
+/**
+ * @brief Проверка конструкторов полей HPACK и граничных случаев префиксного декодера
+ *
+ * @details Пустые поле и представление обязаны давать пустые имя и значение
+ *          без чувствительности, двухаргументный конструктор обязан нести
+ *          имя и значение, трёхаргументный — ещё и чувствительность, а
+ *          декодирование без данных обязано отвечать INCOMPLETE
+ *
+ */
+TEST(Http2Hpack, FieldConstructorsAndPrefixedEdgesTest){
+	// Пустое владеющее поле заголовка
+	const h2::hpack::field_t empty;
+	// Пустое поле обязано дать пустое имя
+	ASSERT_TRUE(empty.name.empty());
+	// Пустое поле обязано дать пустое значение
+	ASSERT_TRUE(empty.value.empty());
+	// Пустое поле не обязано быть чувствительным
+	ASSERT_FALSE(empty.sensitive);
+	// Пустое представление поля заголовка
+	const h2::hpack::field_view_t emptyView;
+	// Пустое представление обязано дать пустое имя
+	ASSERT_TRUE(emptyView.name.empty());
+	// Пустое представление обязано дать пустое значение
+	ASSERT_TRUE(emptyView.value.empty());
+	// Пустое представление не обязано быть чувствительным
+	ASSERT_FALSE(emptyView.sensitive);
+	// Владеющее поле из двух доводов
+	const h2::hpack::field_t pair("x-test", "value");
+	// Поле обязано нести имя заголовка
+	ASSERT_EQ(pair.name, "x-test");
+	// Поле обязано нести значение заголовка
+	ASSERT_EQ(pair.value, "value");
+	// Двухдоводное поле не обязано быть чувствительным
+	ASSERT_FALSE(pair.sensitive);
+	// Владеющее поле из трёх доводов
+	const h2::hpack::field_t secret("authorization", "Bearer token", true);
+	// Чувствительное поле обязано нести имя заголовка
+	ASSERT_EQ(secret.name, "authorization");
+	// Чувствительное поле обязано нести значение заголовка
+	ASSERT_EQ(secret.value, "Bearer token");
+	// Чувствительное поле обязано быть отмеченным чувствительным
+	ASSERT_TRUE(secret.sensitive);
+	// Декодируемое значение префиксного целого
+	uint64_t value = 0;
+	// Количество прочитанных байт префиксного целого
+	size_t consumed = 0;
+	// Декодирование без данных обязано отвечать нехваткой данных
+	ASSERT_EQ(h2::hpack::prefixed::decode(nullptr, 0, 5, value, consumed), h2::status_t::INCOMPLETE);
+}
+
+/**
+ * @brief Проверка отказов прямого разбора нагрузок кадров HTTP/2
+ *
+ * @details DATA и RST_STREAM на нулевом потоке, PING на потоке и с неверной
+ *          длиной, WINDOW_UPDATE с неверной длиной и нулевым инкрементом,
+ *          SETTINGS на потоке и с непустым ACK, а также PRIORITY с неверной
+ *          длиной обязаны отвечать ошибкой с соответствующим кодом
+ *
+ */
+TEST(Http2Frame, PayloadRefusalsTest){
+	// Код ошибки протокола разбора
+	h2::error_t err = h2::error_t::NO_ERROR;
+	// Произвольная полезная нагрузка для отказов
+	const uint8_t payload[8] = {0, 0, 0, 1, 2, 3, 4, 5};
+	// Заголовок кадра нулевого потока
+	h2::frame::header_t zeroStream;
+	// Тип заголовка обязан быть DATA по умолчанию
+	zeroStream.type = h2::frame_t::DATA;
+	// Длина полезной нагрузки заголовка
+	zeroStream.length = 1;
+	// Данные на нулевом потоке обязаны отказать протоколом
+	h2::frame::data_t data;
+	// Разбор DATA нулевого потока обязан отказать
+	ASSERT_EQ(h2::frame::parser::data(zeroStream, payload, data, err), h2::status_t::ERROR);
+	// Код ошибки обязан стать PROTOCOL_ERROR
+	ASSERT_EQ(err, h2::error_t::PROTOCOL_ERROR);
+	// Разбор RST_STREAM нулевого потока обязан отказать
+	h2::error_t code = h2::error_t::NO_ERROR;
+	// Устанавливаем длину RST_STREAM корректной
+	zeroStream.length = 4;
+	// Разбор RST_STREAM нулевого потока обязан отказать
+	ASSERT_EQ(h2::frame::parser::rstStream(zeroStream, payload, code, err), h2::status_t::ERROR);
+	// Код ошибки обязан остаться PROTOCOL_ERROR
+	ASSERT_EQ(err, h2::error_t::PROTOCOL_ERROR);
+	// Заголовок кадра живого потока
+	h2::frame::header_t streamed;
+	// Тип заголовка обязан быть PING
+	streamed.type = h2::frame_t::PING;
+	// Длина полезной нагрузки PING обязана быть восемью байтами
+	streamed.length = 8;
+	// Идентификатор живого потока
+	streamed.streamId = 1;
+	// Извлекаемые opaque-данные PING
+	uint8_t opaque[8] = {0};
+	// Разбор PING на потоке обязан отказать протоколом
+	ASSERT_EQ(h2::frame::parser::ping(streamed, payload, opaque, err), h2::status_t::ERROR);
+	// Код ошибки PING на потоке обязан стать PROTOCOL_ERROR
+	ASSERT_EQ(err, h2::error_t::PROTOCOL_ERROR);
+	// Нулевой поток для PING
+	streamed.streamId = 0;
+	// Неверная длина PING обязана отказать размером кадра
+	streamed.length = 7;
+	// Разбор PING неверной длины обязан отказать
+	ASSERT_EQ(h2::frame::parser::ping(streamed, payload, opaque, err), h2::status_t::ERROR);
+	// Код ошибки неверной длины обязан стать FRAME_SIZE_ERROR
+	ASSERT_EQ(err, h2::error_t::FRAME_SIZE_ERROR);
+	// Длина WINDOW_UPDATE обязана быть четырьмя байтами
+	streamed.length = 3;
+	// Инкремент окна разбора
+	uint32_t increment = 0;
+	// Разбор WINDOW_UPDATE неверной длины обязан отказать
+	ASSERT_EQ(h2::frame::parser::windowUpdate(streamed, payload, increment, err), h2::status_t::ERROR);
+	// Код ошибки неверной длины окна обязан стать FRAME_SIZE_ERROR
+	ASSERT_EQ(err, h2::error_t::FRAME_SIZE_ERROR);
+	// Верная длина WINDOW_UPDATE кадра
+	streamed.length = 4;
+	// Полезная нагрузка нулевого инкремента окна
+	const uint8_t zeroIncrement[4] = {0, 0, 0, 0};
+	// Разбор нулевого инкремента обязан отказать протоколом
+	ASSERT_EQ(h2::frame::parser::windowUpdate(streamed, zeroIncrement, increment, err), h2::status_t::ERROR);
+	// Код ошибки нулевого инкремента обязан стать PROTOCOL_ERROR
+	ASSERT_EQ(err, h2::error_t::PROTOCOL_ERROR);
+	// SETTINGS на живом потоке обязан отказать протоколом
+	streamed.type = h2::frame_t::SETTINGS;
+	// Идентификатор живого потока для SETTINGS
+	streamed.streamId = 3;
+	// Длина SETTINGS обязана быть кратной шести
+	streamed.length = 6;
+	// Набор параметров SETTINGS разбора
+	std::vector <h2::frame::setting_entry_t> settings;
+	// Разбор SETTINGS на потоке обязан отказать
+	ASSERT_EQ(h2::frame::parser::settings(streamed, payload, settings, err), h2::status_t::ERROR);
+	// Код ошибки SETTINGS на потоке обязан стать PROTOCOL_ERROR
+	ASSERT_EQ(err, h2::error_t::PROTOCOL_ERROR);
+	// Подтверждение SETTINGS с непустой нагрузкой обязано отказать размером
+	streamed.streamId = 0;
+	// Флаг подтверждения SETTINGS
+	streamed.flags = h2::flag::ACK;
+	// Разбор непустого ACK SETTINGS обязан отказать
+	ASSERT_EQ(h2::frame::parser::settings(streamed, payload, settings, err), h2::status_t::ERROR);
+	// Код ошибки непустого ACK обязан стать FRAME_SIZE_ERROR
+	ASSERT_EQ(err, h2::error_t::FRAME_SIZE_ERROR);
+	// PRIORITY неверной длины обязан отказать размером кадра
+	streamed.type = h2::frame_t::PRIORITY;
+	// Идентификатор живого потока для PRIORITY
+	streamed.streamId = 1;
+	// Неверная длина PRIORITY
+	streamed.length = 4;
+	// Флаги PRIORITY без подтверждения
+	streamed.flags = h2::flag::NONE;
+	// Разобранная нагрузка PRIORITY
+	h2::frame::priority_t priority;
+	// Разбор PRIORITY неверной длины обязан отказать
+	ASSERT_EQ(h2::frame::parser::priority(streamed, payload, priority, err), h2::status_t::ERROR);
+	// Код ошибки неверной длины PRIORITY обязан стать FRAME_SIZE_ERROR
+	ASSERT_EQ(err, h2::error_t::FRAME_SIZE_ERROR);
+}
+
+/**
+ * @brief Проверка отказов GOAWAY, HEADERS, PUSH_PROMISE и CONTINUATION
+ *
+ * @details GOAWAY на потоке и короче восьми байт, HEADERS на нулевом потоке
+ *          и с приоритетом короче пяти байт, PUSH_PROMISE на нулевом потоке
+ *          и короче четырёх байт идентификатора, а также CONTINUATION на
+ *          нулевом потоке обязаны отвечать ошибкой с соответствующим кодом
+ *
+ */
+TEST(Http2Frame, StreamFrameRefusalsTest){
+	// Код ошибки протокола разбора
+	h2::error_t err = h2::error_t::NO_ERROR;
+	// Произвольная полезная нагрузка для отказов
+	const uint8_t payload[8] = {0, 0, 0, 1, 2, 3, 4, 5};
+	// Заголовок GOAWAY живого потока
+	h2::frame::header_t header;
+	// Тип заголовка обязан быть GOAWAY
+	header.type = h2::frame_t::GOAWAY;
+	// Длина полезной нагрузки GOAWAY обязана быть не меньше восьми байт
+	header.length = 8;
+	// Идентификатор живого потока для GOAWAY соединения
+	header.streamId = 1;
+	// Разобранная нагрузка GOAWAY
+	h2::frame::goaway_t goaway;
+	// Разбор GOAWAY на потоке обязан отказать протоколом
+	ASSERT_EQ(h2::frame::parser::goaway(header, payload, goaway, err), h2::status_t::ERROR);
+	// Код ошибки GOAWAY на потоке обязан стать PROTOCOL_ERROR
+	ASSERT_EQ(err, h2::error_t::PROTOCOL_ERROR);
+	// Нулевой поток для GOAWAY соединения
+	header.streamId = 0;
+	// Укороченная длина GOAWAY ниже обязательных восьми байт
+	header.length = 7;
+	// Разбор укороченного GOAWAY обязан отказать размером кадра
+	ASSERT_EQ(h2::frame::parser::goaway(header, payload, goaway, err), h2::status_t::ERROR);
+	// Код ошибки укороченного GOAWAY обязан стать FRAME_SIZE_ERROR
+	ASSERT_EQ(err, h2::error_t::FRAME_SIZE_ERROR);
+	// HEADERS на нулевом потоке обязан отказать протоколом
+	header.type = h2::frame_t::HEADERS;
+	// Длина HEADERS для отказа по потоку
+	header.length = 1;
+	// Разобранная нагрузка HEADERS
+	h2::frame::headers_t headers;
+	// Разбор HEADERS нулевого потока обязан отказать
+	ASSERT_EQ(h2::frame::parser::headers(header, payload, headers, err), h2::status_t::ERROR);
+	// Код ошибки HEADERS нулевого потока обязан стать PROTOCOL_ERROR
+	ASSERT_EQ(err, h2::error_t::PROTOCOL_ERROR);
+	// Живой поток для HEADERS с приоритетом
+	header.streamId = 1;
+	// Флаг наличия полей приоритета HEADERS
+	header.flags = h2::flag::PRIORITY;
+	// Длина HEADERS короче полей приоритета
+	header.length = 4;
+	// Разбор HEADERS с коротким приоритетом обязан отказать размером кадра
+	ASSERT_EQ(h2::frame::parser::headers(header, payload, headers, err), h2::status_t::ERROR);
+	// Код ошибки короткого приоритета обязан стать FRAME_SIZE_ERROR
+	ASSERT_EQ(err, h2::error_t::FRAME_SIZE_ERROR);
+	// PUSH_PROMISE на нулевом потоке обязан отказать протоколом
+	header.type = h2::frame_t::PUSH_PROMISE;
+	// Нулевой поток для PUSH_PROMISE соединения
+	header.streamId = 0;
+	// Флаги PUSH_PROMISE без приоритета
+	header.flags = h2::flag::NONE;
+	// Длина PUSH_PROMISE для отказа по потоку
+	header.length = 4;
+	// Разобранная нагрузка PUSH_PROMISE
+	h2::frame::push_promise_t promise;
+	// Разбор PUSH_PROMISE нулевого потока обязан отказать
+	ASSERT_EQ(h2::frame::parser::pushPromise(header, payload, promise, err), h2::status_t::ERROR);
+	// Код ошибки PUSH_PROMISE нулевого потока обязан стать PROTOCOL_ERROR
+	ASSERT_EQ(err, h2::error_t::PROTOCOL_ERROR);
+	// Живой поток для PUSH_PROMISE короткой нагрузки
+	header.streamId = 1;
+	// Длина PUSH_PROMISE короче идентификатора обещанного потока
+	header.length = 3;
+	// Разбор короткого PUSH_PROMISE обязан отказать размером кадра
+	ASSERT_EQ(h2::frame::parser::pushPromise(header, payload, promise, err), h2::status_t::ERROR);
+	// Код ошибки короткого PUSH_PROMISE обязан стать FRAME_SIZE_ERROR
+	ASSERT_EQ(err, h2::error_t::FRAME_SIZE_ERROR);
+	// CONTINUATION на нулевом потоке обязан отказать протоколом
+	header.type = h2::frame_t::CONTINUATION;
+	// Нулевой поток для CONTINUATION
+	header.streamId = 0;
+	// Длина CONTINUATION для отказа по потоку
+	header.length = 1;
+	// Фрагмент блока заголовков CONTINUATION
+	std::string_view fragment;
+	// Флаг завершения блока CONTINUATION
+	bool endHeaders = false;
+	// Разбор CONTINUATION нулевого потока обязан отказать
+	ASSERT_EQ(h2::frame::parser::continuation(header, payload, fragment, endHeaders, err), h2::status_t::ERROR);
+	// Код ошибки CONTINUATION нулевого потока обязан стать PROTOCOL_ERROR
+	ASSERT_EQ(err, h2::error_t::PROTOCOL_ERROR);
+}
+
+/**
+ * @brief Проверка короткого заголовка и отказов ALTSVC/ORIGIN HTTP/2
+ *
+ * @details Заголовок короче девяти байт обязан отказать разбором, ALTSVC с
+ *          origin разной применимости потоку и с длиной за нагрузкой обязан
+ *          игнорироваться, а ORIGIN вне соединения и с оборванной записью
+ *          обязан игнорироваться целиком с очисткой набора
+ *
+ */
+TEST(Http2Frame, HeaderAndAltSvcOriginRefusalsTest){
+	// Произвольная короткая запись заголовка кадра
+	const uint8_t shortHeader[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+	// Разобранный заголовок кадра
+	h2::frame::header_t header;
+	// Короткий заголовок обязан отказать разбором
+	ASSERT_FALSE(h2::frame::parser::header(shortHeader, sizeof(shortHeader), header));
+	// Заголовок соединения для ALTSVC и ORIGIN
+	header.streamId = 0;
+	// Длина нагрузки ALTSVC с одним байтом
+	header.length = 1;
+	// Извлекаемый origin ALTSVC
+	std::string_view origin;
+	// Извлекаемое значение ALTSVC
+	std::string_view value;
+	// Произвольная полезная нагрузка ALTSVC
+	uint8_t payload[8] = {0, 3, 'h', 't', 't', 'p', 's', ':'};
+	// Слишком короткая нагрузка ALTSVC обязана игнорироваться
+	ASSERT_FALSE(h2::frame::parser::altsvc(header, payload, origin, value));
+	// Длина origin ALTSVC за пределами нагрузки обязана игнорироваться
+	header.length = 4;
+	// Длина origin в нагрузке превышает оставшуюся часть кадра
+	payload[1] = 9;
+	// ALTSVC с origin за нагрузкой обязан игнорироваться
+	ASSERT_FALSE(h2::frame::parser::altsvc(header, payload, origin, value));
+	// Origin кадра соединения не обязан игнорироваться по потоку
+	header.length = 8;
+	// Длина origin в нагрузке возвращается допустимой
+	payload[1] = 3;
+	// ALTSVC соединения с допустимым origin обязан разбираться
+	ASSERT_TRUE(h2::frame::parser::altsvc(header, payload, origin, value));
+	// Origin ALTSVC обязан совпасть с записанным
+	ASSERT_EQ(origin, "htt");
+	// Значение ALTSVC обязано быть остатком нагрузки после origin
+	ASSERT_EQ(value, "ps:");
+	// Кадр потока с непустым origin по ALTSVC обязан игнорироваться
+	header.streamId = 1;
+	// ALTSVC потока с origin обязан игнорироваться
+	ASSERT_FALSE(h2::frame::parser::altsvc(header, payload, origin, value));
+	// Набор origin кадра ORIGIN
+	std::vector <std::string_view> origins;
+	// ORIGIN вне соединения обязан игнорироваться
+	ASSERT_FALSE(h2::frame::parser::origin(header, payload, origins));
+	// Набор ORIGIN вне соединения обязан остаться пуст
+	ASSERT_TRUE(origins.empty());
+	// Кадр соединения для ORIGIN
+	header.streamId = 0;
+	// Длина ORIGIN с оборванной второй записью
+	header.length = 5;
+	// Полезная нагрузка ORIGIN с первой записью и оборванным хвостом
+	uint8_t originPayload[5] = {0, 2, 'a', 'b', 0};
+	// ORIGIN с оборванной записью обязан игнорироваться целиком
+	ASSERT_FALSE(h2::frame::parser::origin(header, originPayload, origins));
+	// Набор ORIGIN после отказа обязан очиститься
+	ASSERT_TRUE(origins.empty());
+	// Длина ORIGIN с записью за пределами нагрузки
+	header.length = 4;
+	// Первая запись ORIGIN превышает оставшуюся нагрузку
+	originPayload[1] = 9;
+	// ORIGIN с записью за нагрузкой обязан игнорироваться целиком
+	ASSERT_FALSE(h2::frame::parser::origin(header, originPayload, origins));
+	// Набор ORIGIN после отказа по длине обязан остаться пуст
+	ASSERT_TRUE(origins.empty());
+}
+
+/**
+ * @brief Проверка сборки и разбора HEADERS с приоритетом, PRIORITY и PUSH_PROMISE
+ *
+ * @details HEADERS с флагом PRIORITY обязан разбираться с зависимостью, весом
+ *          и остатком блока, PRIORITY обязан кругово ходить через сборку и
+ *          разбор, а PUSH_PROMISE обязан кругово нести обещанный поток и блок
+ *
+ */
+TEST(Http2Frame, PriorityHeadersAndPushPromiseRoundtripTest){
+	// Код ошибки протокола разбора
+	h2::error_t err = h2::error_t::NO_ERROR;
+	// Заголовок разобранного HEADERS с приоритетом
+	h2::frame::header_t header;
+	// Тип заголовка обязан быть HEADERS
+	header.type = h2::frame_t::HEADERS;
+	// Флаги HEADERS с приоритетом и завершением блока и потока
+	header.flags = static_cast <uint8_t> (h2::flag::PRIORITY | h2::flag::END_HEADERS | h2::flag::END_STREAM);
+	// Длина HEADERS: поля приоритета и блок
+	header.length = 5 + 5;
+	// Идентификатор живого потока HEADERS
+	header.streamId = 3;
+	// Полезная нагрузка HEADERS с зависимостью, весом и блоком
+	const uint8_t headersPayload[10] = {0x80, 0, 0, 5, 15, 'h', 'e', 'a', 'd', 's'};
+	// Разобранная нагрузка HEADERS
+	h2::frame::headers_t headers;
+	// HEADERS с приоритетом обязан разбираться
+	ASSERT_EQ(h2::frame::parser::headers(header, headersPayload, headers, err), h2::status_t::OK);
+	// Приоритет HEADERS обязан быть эксклюзивной зависимостью
+	ASSERT_TRUE(headers.exclusive);
+	// Зависимость HEADERS обязана совпасть с записанной
+	ASSERT_EQ(headers.streamDep, 5u);
+	// Вес HEADERS обязан совпасть с записанным
+	ASSERT_EQ(headers.weight, 15u);
+	// Блок HEADERS обязан быть остатком после приоритета
+	ASSERT_EQ(headers.block, "heads");
+	// Флаг завершения потока обязан быть поднят
+	ASSERT_TRUE(headers.endStream);
+	// Флаг завершения блока обязан быть поднят
+	ASSERT_TRUE(headers.endHeaders);
+	// Буфер собранного PRIORITY
+	std::string priorityWire;
+	// Собираем PRIORITY эксклюзивной зависимости
+	h2::frame::serialize::priority(priorityWire, 9, true, 4, 240);
+	// Разобранный заголовок PRIORITY
+	ASSERT_TRUE(h2::frame::parser::header(reinterpret_cast <const uint8_t *> (priorityWire.data()), priorityWire.size(), header));
+	// Разобранная нагрузка PRIORITY
+	h2::frame::priority_t priority;
+	// PRIORITY обязан разбираться из собранной записи
+	ASSERT_EQ(h2::frame::parser::priority(header, reinterpret_cast <const uint8_t *> (priorityWire.data()) + h2::proto::FRAME_HEADER_SIZE, priority, err), h2::status_t::OK);
+	// Эксклюзивная зависимость PRIORITY обязана совпасть с собранной
+	ASSERT_TRUE(priority.exclusive);
+	// Зависимость PRIORITY обязана совпасть с собранной
+	ASSERT_EQ(priority.streamDep, 4u);
+	// Вес PRIORITY обязан совпасть с собранным
+	ASSERT_EQ(priority.weight, 240u);
+	// Буфер собранного PUSH_PROMISE
+	std::string promiseWire;
+	// Собираем PUSH_PROMISE с завершением блока
+	h2::frame::serialize::pushPromise(promiseWire, 3, 8, "block", true);
+	// Разобранный заголовок PUSH_PROMISE
+	ASSERT_TRUE(h2::frame::parser::header(reinterpret_cast <const uint8_t *> (promiseWire.data()), promiseWire.size(), header));
+	// Разобранная нагрузка PUSH_PROMISE
+	h2::frame::push_promise_t promise;
+	// PUSH_PROMISE обязан разбираться из собранной записи
+	ASSERT_EQ(h2::frame::parser::pushPromise(header, reinterpret_cast <const uint8_t *> (promiseWire.data()) + h2::proto::FRAME_HEADER_SIZE, promise, err), h2::status_t::OK);
+	// Обещанный поток PUSH_PROMISE обязан совпасть с собранным
+	ASSERT_EQ(promise.promisedStreamId, 8u);
+	// Блок PUSH_PROMISE обязан совпасть с собранным
+	ASSERT_EQ(promise.block, "block");
+	// Завершение блока PUSH_PROMISE обязано быть поднято
+	ASSERT_TRUE(promise.endHeaders);
+}
+
+/**
+ * @brief Проверка пустых padding-входов и нарезки PUSH_PROMISE блока
+ *
+ * @details DATA, HEADERS и PUSH_PROMISE с флагом PADDED при пустой нагрузке
+ *          обязаны отказать протоколом, а pushPromiseBlock с нулевым и
+ *          малым лимитом кадра обязан нарезать блок на PUSH_PROMISE и
+ *          CONTINUATION с полной сборкой обратно
+ *
+ */
+TEST(Http2Frame, EmptyPaddingAndPushPromiseBlockTest){
+	// Код ошибки протокола разбора
+	h2::error_t err = h2::error_t::NO_ERROR;
+	// Заголовок кадра с флагом PADDED и пустой нагрузкой
+	h2::frame::header_t header;
+	// Тип заголовка обязан быть DATA
+	header.type = h2::frame_t::DATA;
+	// Флаг PADDED обязан быть поднят для пустого отказа
+	header.flags = h2::flag::PADDED;
+	// Длина пустой нагрузки PADDED кадра
+	header.length = 0;
+	// Идентификатор живого потока PADDED кадра
+	header.streamId = 1;
+	// Произвольный байт нагрузки для пустого отказа
+	const uint8_t payload[1] = {0};
+	// Разобранная нагрузка DATA
+	h2::frame::data_t data;
+	// DATA с пустым PADDED обязан отказать протоколом
+	ASSERT_EQ(h2::frame::parser::data(header, payload, data, err), h2::status_t::ERROR);
+	// Код ошибки пустого DATA обязан стать PROTOCOL_ERROR
+	ASSERT_EQ(err, h2::error_t::PROTOCOL_ERROR);
+	// HEADERS с пустым PADDED обязан отказать протоколом
+	header.type = h2::frame_t::HEADERS;
+	// Разобранная нагрузка HEADERS
+	h2::frame::headers_t headers;
+	// Разбор HEADERS с пустым PADDED обязан отказать
+	ASSERT_EQ(h2::frame::parser::headers(header, payload, headers, err), h2::status_t::ERROR);
+	// Код ошибки пустого HEADERS обязан стать PROTOCOL_ERROR
+	ASSERT_EQ(err, h2::error_t::PROTOCOL_ERROR);
+	// PUSH_PROMISE с пустым PADDED обязан отказать протоколом
+	header.type = h2::frame_t::PUSH_PROMISE;
+	// Разобранная нагрузка PUSH_PROMISE
+	h2::frame::push_promise_t promise;
+	// Разбор PUSH_PROMISE с пустым PADDED обязан отказать
+	ASSERT_EQ(h2::frame::parser::pushPromise(header, payload, promise, err), h2::status_t::ERROR);
+	// Код ошибки пустого PUSH_PROMISE обязан стать PROTOCOL_ERROR
+	ASSERT_EQ(err, h2::error_t::PROTOCOL_ERROR);
+	// Блок обещания длиннее первого фрагмента при лимите четыре байта
+	const std::string block = "abcdefghij";
+	// Буфер собранной нарезки PUSH_PROMISE блока
+	std::string wire;
+	// Собираем блок обещания с минимальным лимитом кадра
+	h2::frame::serialize::pushPromiseBlock(wire, 3, 8, block, 4);
+	// Позиция разбора в собранной записи
+	size_t pos = 0;
+	// Собранный обратно блок обещания
+	std::string reassembled;
+	// Число разобранных кадров нарезки
+	uint32_t frames = 0;
+	// Заголовок разобранного кадра нарезки
+	h2::frame::header_t parsed;
+	/**
+	 * Разбираем собранную нарезку до конца
+	 */
+	while(pos < wire.size()){
+		// Заголовок очередного кадра нарезки обязан разбираться
+		ASSERT_TRUE(h2::frame::parser::header(reinterpret_cast <const uint8_t *> (wire.data()) + pos, wire.size() - pos, parsed));
+		// Смещаемся на полезную нагрузку очередного кадра
+		pos += h2::proto::FRAME_HEADER_SIZE;
+		// Первый кадр нарезки обязан быть PUSH_PROMISE
+		if(frames == 0){
+			// Тип первого кадра обязан быть PUSH_PROMISE
+			ASSERT_EQ(parsed.type, h2::frame_t::PUSH_PROMISE);
+			// Разобранная нагрузка первого PUSH_PROMISE
+			h2::frame::push_promise_t first;
+			// Первый PUSH_PROMISE обязан разбираться
+			ASSERT_EQ(h2::frame::parser::pushPromise(parsed, reinterpret_cast <const uint8_t *> (wire.data()) + pos, first, err), h2::status_t::OK);
+			// Обещанный поток первого кадра обязан совпасть с собранным
+			ASSERT_EQ(first.promisedStreamId, 8u);
+			// Первый фрагмент блока обещания обязан быть пустым при лимите четыре
+			ASSERT_TRUE(first.block.empty());
+			// Блок первого кадра не обязан быть завершён
+			ASSERT_FALSE(first.endHeaders);
+		// Последующие кадры нарезки обязаны быть CONTINUATION
+		} else {
+			// Тип последующего кадра обязан быть CONTINUATION
+			ASSERT_EQ(parsed.type, h2::frame_t::CONTINUATION);
+			// Фрагмент блока CONTINUATION
+			std::string_view fragment;
+			// Флаг завершения блока CONTINUATION
+			bool endHeaders = false;
+			// CONTINUATION обязан разбираться
+			ASSERT_EQ(h2::frame::parser::continuation(parsed, reinterpret_cast <const uint8_t *> (wire.data()) + pos, fragment, endHeaders, err), h2::status_t::OK);
+			// Дописываем фрагмент в собранный обратно блок
+			reassembled.append(fragment);
+		}
+		// Смещаемся на следующий кадр нарезки
+		pos += parsed.length;
+		// Учитываем разобранный кадр нарезки
+		frames++;
+	}
+	// Нарезка при лимите четыре обязана состоять из PUSH_PROMISE и трёх CONTINUATION
+	ASSERT_EQ(frames, 4u);
+	// Собранный обратно блок обязан совпасть с исходным
+	ASSERT_EQ(reassembled, block);
+}

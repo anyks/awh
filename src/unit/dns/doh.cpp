@@ -913,7 +913,7 @@ bool awh::unit::DNS::Secure::providerHTTP2(const event::id_t eid, const uint32_t
  * @param debug отладочные данные кадра GOAWAY
  *
  */
-void awh::unit::DNS::Secure::goawayHTTP2(const event::id_t eid, const uint32_t sid, const proto::http::parser_http2_t::error_t code, const string_view debug) noexcept {
+void awh::unit::DNS::Secure::goawayHTTP2(const event::id_t eid, [[maybe_unused]] const uint32_t sid, [[maybe_unused]] const proto::http::parser_http2_t::error_t code, [[maybe_unused]] const string_view debug) noexcept {
 	/**
 	 * Выполняем перехват ошибок
 	 */

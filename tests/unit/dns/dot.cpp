@@ -1490,7 +1490,7 @@ TEST_F(DOTUnitFixture, DotEmptyFrameFails) {
 	);
 	// Регистрируем отклик отказа разрешения
 	dns.on <void (const awh::unit::dns_t::id_t, const awh::unit::dns_t::record_t, const std::string &)> (
-		"failure", [&result](const awh::unit::dns_t::id_t, const awh::event::family_t, const std::string &) noexcept -> void {
+		"failure", [&result](const awh::unit::dns_t::id_t, const awh::unit::dns_t::record_t, const std::string &) noexcept -> void {
 			// Запоминаем отказ
 			result.failed = true;
 		}, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3

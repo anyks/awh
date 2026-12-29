@@ -704,26 +704,32 @@ $ pacman -S mingw-w64-x86_64-dlfcn
 
 #### Project build
 
-First build the dependencies (once, from the tree root):
-
-```bash
-$ git submodule update --init --recursive --jobs 1
-$ ./sh/build_third_party.sh
-```
-
-Then pin the MinGW toolchain first on `PATH`. This step is **not optional**:
-a fresh MSYS2 terminal puts `/usr/bin` first, so `c++` resolves to the MSYS
-(Cygwin) compiler, whose binaries cannot compile a Windows target at all —
-CMake then dies in its compiler check (code=127, mangled `C:msys64...` path
-in the Ninja rule), or, if it gets past that, in the Windows headers
+**Pin the toolchain on `PATH` first — before the dependencies and before CMake.**
+This step is **not optional** on any Windows stand (x86_64 and ARM64 alike):
+a fresh MSYS2 terminal, and especially a non-interactive ssh shell, puts
+`/usr/bin` first or leaves the flavour directory off `PATH` entirely, so
+`c++` resolves to the MSYS (Cygwin) compiler — or `grep`/`awk` are missing
+altogether. That compiler's binaries cannot compile a Windows target at all:
+CMake dies in its compiler check (code=127, mangled `C:msys64...` path in
+the Ninja rule), or, if it gets past that, in the Windows headers
 (`WSACMSGHDR` and friends stay undeclared because that compiler defines no
-`_WIN32`). The dependency script above does this pinning itself, but a plain
-interactive shell does not:
+`_WIN32`). Without the pin nothing on Windows builds — this is the single
+most common cause of a failed first build. `sh/build_third_party.sh` pins
+the toolchain itself for its own run, but a plain interactive shell does
+not, and the pin must already be in effect for the `cmake` configure below:
 
 ```bash
 $ export PATH=/mingw64/bin:$PATH
 $ hash -r
 $ which cmake c++ ninja        # all three must resolve under /mingw64/bin
+$ c++ -dumpmachine             # must print x86_64-w64-mingw32, not *-pc-cygwin
+```
+
+Then build the dependencies (once, from the tree root):
+
+```bash
+$ git submodule update --init --recursive --jobs 1
+$ ./sh/build_third_party.sh
 ```
 
 Build with an explicit generator. Without `-G`, CMake picks Ninja here, so
@@ -766,26 +772,39 @@ $ pacman -S autoconf
 
 #### Project build
 
-First build the dependencies (once, from the tree root):
-
-```bash
-$ git submodule update --init --recursive --jobs 1
-$ ./sh/build_third_party.sh
-```
-
-Then pin the MinGW toolchain first on `PATH`. This step is **not optional**:
-a fresh MSYS2 terminal puts `/usr/bin` first, so `c++` resolves to the MSYS
-(Cygwin) compiler, whose binaries cannot compile a Windows target at all —
-CMake then dies in its compiler check (code=127, mangled `C:msys64...` path
-in the Ninja rule), or, if it gets past that, in the Windows headers
+**Pin the toolchain on `PATH` first — before the dependencies and before CMake.**
+This step is **not optional** on any Windows stand (x86_64 and ARM64 alike):
+a fresh MSYS2 terminal, and especially a non-interactive ssh shell, puts
+`/usr/bin` first or leaves the flavour directory off `PATH` entirely, so
+`c++` resolves to the MSYS (Cygwin) compiler — or `grep`/`awk` are missing
+altogether. That compiler's binaries cannot compile a Windows target at all:
+CMake dies in its compiler check (code=127, mangled `C:msys64...` path in
+the Ninja rule), or, if it gets past that, in the Windows headers
 (`WSACMSGHDR` and friends stay undeclared because that compiler defines no
-`_WIN32`). The dependency script above does this pinning itself, but a plain
-interactive shell does not:
+`_WIN32`). Without the pin nothing on Windows builds — this is the single
+most common cause of a failed first build. `sh/build_third_party.sh` pins
+the toolchain itself for its own run, but a plain interactive shell does
+not, and the pin must already be in effect for the `cmake` configure below.
+On the Windows 11 ARM64 stand CLANGARM64 is the only working flavour —
+`/mingw64` does not exist there at all:
 
 ```bash
 $ export PATH=/clangarm64/bin:$PATH
 $ hash -r
 $ which cmake c++ ninja        # all three must resolve under /clangarm64/bin
+$ c++ -dumpmachine             # must print aarch64-w64-windows-gnu, not *-pc-cygwin
+```
+
+On that stand the build tree lives on **drive E:** (`E:\` = `/e` in MSYS2):
+drive C: has no room for a build and must not be used for one. Work from a
+checkout on E: (or point the build directory there) — e.g. clone under
+`/e/`, then `mkdir ./build` there as below.
+
+Then build the dependencies (once, from the tree root):
+
+```bash
+$ git submodule update --init --recursive --jobs 1
+$ ./sh/build_third_party.sh
 ```
 
 Build with an explicit generator. Without `-G`, CMake picks Ninja here, so

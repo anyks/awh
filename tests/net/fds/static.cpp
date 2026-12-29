@@ -80,10 +80,12 @@ TEST_F(FdsFixture, SocketsEstimateRespectsProbingCap){
 TEST_F(FdsFixture, LimitAboveHardRefusedAndRestored){
 	// Получаем исходные лимиты файловых дескрипторов
 	const auto before = awh::fds::limit();
-	// Проверяем, что жёсткий лимит задан конечным значением
+	// Проверяем, что жёсткий лимит задан положительным значением
 	ASSERT_GT(before.second, 0u);
-	// Проверяем, что жёсткий лимит не является бесконечным
-	ASSERT_LT(before.second, UINT32_MAX);
+	// На бесконечном жёстком пределе сценарий отказа неприменим
+	if(before.second == UINT32_MAX)
+		// Пропускаем проверку с объяснением среды
+		GTEST_SKIP() << "hard FD limit is unbounded on this host";
 	// Запрашиваем предел выше жёсткого: без прав ужесточение недоступно
 	const bool raised = awh::fds::limit(before.second + 1024);
 	// Проверяем отказ повышения выше жёсткого предела

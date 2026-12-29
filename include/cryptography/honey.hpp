@@ -231,7 +231,7 @@ namespace awh {
 		 *
 		 * \~
 		 */
-		typedef __AWH_SHARED_EXPORT__ struct Params {
+		typedef struct __AWH_SHARED_EXPORT__ Params {
 			// Число дорожек
 			uint32_t lanes;
 			// Память в кибибайтах

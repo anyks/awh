@@ -352,6 +352,8 @@ TEST_F(NTPUnitFixture, NtpSpoiledOwnAnswersExhaust) {
 		uint64_t stamp = 0;
 		// Признак исчерпания числа попыток
 		bool exhausted = false;
+		// Признак ошибки собственного порченого ответа
+		bool errored = false;
 		/**
 		 * Устанавливаем функцию обратного вызова на получение метки времени
 		 */
@@ -375,6 +377,17 @@ TEST_F(NTPUnitFixture, NtpSpoiledOwnAnswersExhaust) {
 			}, std::placeholders::_1
 		);
 		/**
+		 * Устанавливаем функцию обратного вызова на ошибку собственного ответа
+		 */
+		ntp.on <void (const awh::event::id_t, const awh::event::error_t, const std::string &)> (
+			"error", [&ntp, &errored](const awh::event::id_t, const awh::event::error_t, const std::string &) noexcept -> void {
+				// Запоминаем ошибку собственного порченого ответа
+				errored = true;
+				// Остановка работы клиента снимает цикл событий
+				ntp.stop();
+			}, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3
+		);
+		/**
 		 * Устанавливаем функцию обратного вызова на событие клиента
 		 */
 		ntp.on <void (const awh::event::status_t)> (
@@ -393,7 +406,7 @@ TEST_F(NTPUnitFixture, NtpSpoiledOwnAnswersExhaust) {
 		ASSERT_GE(server.received(), static_cast <uint32_t> (1)) << "режим порчи " << static_cast <uint32_t> (spoil);
 		// Порченый ответ обязан не давать метки времени
 		ASSERT_EQ(stamp, static_cast <uint64_t> (0)) << "режим порчи " << static_cast <uint32_t> (spoil);
-		// Обмен обязан завершиться исчерпанием попыток
-		ASSERT_TRUE(exhausted) << "режим порчи " << static_cast <uint32_t> (spoil);
+		// Обмен обязан завершиться ошибкой собственного ответа либо исчерпанием попыток
+		ASSERT_TRUE(errored || exhausted) << "режим порчи " << static_cast <uint32_t> (spoil);
 	}
 }

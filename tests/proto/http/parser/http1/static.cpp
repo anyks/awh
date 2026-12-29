@@ -1180,3 +1180,61 @@ TEST_F(ParserFixture, TruncatedBodyIsNotCompleteTest){
 	// Проверяем что тело сообщения собрано целиком
 	ASSERT_EQ(events.body, std::string(64, 'x'));
 }
+
+/**
+ * @brief Проверка копирования, перемещения и сравнения сообщения HTTP/1
+ *
+ * @details Копия разобранного сообщения обязана совпадать с оригиналом и
+ *          отделяться от него в провайдере, перемещение обязано переносить
+ *          провайдер и сбрасывать источник, а пустое сообщение обязано
+ *          сравниваться равным только такому же пустому
+ *
+ */
+TEST_F(ParserFixture, MessageCopyMoveEqualityTest){
+	// Создаём парсер запроса и собиратель его событий
+	events_t events;
+	// Создаём объект парсера запроса
+	std::unique_ptr <parser_http_t> parser = this->make(direct_t::REQUEST);
+	// Подписываемся на события парсера
+	this->attach(* parser, events);
+	// Разбираем заголовок запроса с объявленной длиной тела
+	const std::string wire = "POST /copy HTTP/1.1\r\nHost: x\r\nContent-Length: 3\r\n\r\nabc";
+	// Разбор запроса целиком обязан потребить все октеты
+	ASSERT_EQ(parser->parse(wire.data(), wire.size()), wire.size());
+	// Копия сообщения обязана совпасть с оригиналом
+	const parser_http_t::message_t copied = parser->message();
+	// Копия обязана сравниваться равной оригиналу
+	ASSERT_EQ(copied, parser->message());
+	// Копия обязана жить отдельным провайдером от оригинала
+	ASSERT_NE(copied.provider.get(), parser->message().provider.get());
+	// Присвоение копированием из оригинала обязано совпасть с оригиналом
+	parser_http_t::message_t assigned;
+	// Присваиваем копию объекта сообщения копированием
+	assigned = parser->message();
+	// Присвоенная копия обязана сравниваться равной оригиналу
+	ASSERT_EQ(assigned, parser->message());
+	// Перемещение сообщения обязано перенести провайдер и сбросить источник
+	parser_http_t::message_t source = parser->message();
+	// Исходник перемещения обязан иметь провайдер до переноса
+	ASSERT_NE(source.provider.get(), nullptr);
+	// Перемещаемое сообщение назначения
+	parser_http_t::message_t moved;
+	// Переносим сообщение присваиванием перемещения
+	moved = std::move(source);
+	// Перемещённое сообщение обязано нести провайдера запроса
+	ASSERT_NE(moved.provider.get(), nullptr);
+	// Источник перемещения обязан остаться без провайдера
+	ASSERT_EQ(source.provider.get(), nullptr);
+	// Перемещённое сообщение обязано совпасть с оригиналом парсера
+	ASSERT_EQ(moved, parser->message());
+	// Пустое сообщение по умолчанию обязано сравниваться равным такому же пустому
+	const parser_http_t::message_t empty;
+	// Пустое сообщение обязано отличаться от разобранного
+	ASSERT_NE(empty, parser->message());
+	// Два пустых сообщения обязаны сравниваться равными
+	ASSERT_EQ(empty, parser_http_t::message_t());
+	// Самоприсваивание копированием обязано сохранить сообщение
+	assigned = assigned;
+	// Сообщение после самоприсваивания обязано совпасть с оригиналом
+	ASSERT_EQ(assigned, parser->message());
+}

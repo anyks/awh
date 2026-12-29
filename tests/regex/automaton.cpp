@@ -560,7 +560,7 @@ TEST(Regex, ParserOutOfRangeAccessors) {
 	// Разбор короткого выражения с именованной группой ведёт парсер
 	ASSERT_TRUE(parser.parse("(?P<word>[a-z]+)", 0));
 	// Извлечение узла по индексу внутри арены обязано отдавать живой узел
-	ASSERT_LT(parser.node(0).type, regex::node_t::EMPTY + 1);
+	ASSERT_NE(parser.node(0).type, regex::node_t::EMPTY);
 	// Извлечение узла за ареной обязано отдать пустой узел
 	ASSERT_EQ(parser.node(0x7FFFFFFF).type, regex::node_t::EMPTY);
 	// Извлечение имени по индексу внутри хранилища обязано отдать имя группы
@@ -572,7 +572,7 @@ TEST(Regex, ParserOutOfRangeAccessors) {
 	// Извлечение последовательности с длиной за хранилищем обязано отдать нуль
 	ASSERT_EQ(parser.sequence(0, 0x7FFFFFFF), nullptr);
 	// Извлечение класса символов за хранилищем обязано отдать пустой класс
-	ASSERT_EQ(parser.charClass(0x7FFFFFFF).ranges, 0u);
+	ASSERT_TRUE(parser.charClass(0x7FFFFFFF).ranges.empty());
 }
 
 TEST(Regex, AutomatonScanAligned) {

@@ -8517,7 +8517,7 @@ TEST(CodecYamlDocument, TagDirectiveSurvivesEditingFirstDocument) {
 	// Объект дерева документа потока о двух документах, второй с объявлением метки
 	yaml::document_t document(settings);
 	// Разбор потока ведётся с объявлением метки типа сокращением
-	ASSERT_TRUE(document.parse("a: 1\n---\n%TAG !e! tag:example.com,2000:app/\n---\nb: !e!foo bar\n")) << yaml::message(document.error());
+	ASSERT_TRUE(document.parse("a: 1\n...\n%TAG !e! tag:example.com,2000:app/\n---\nb: !e!foo bar\n")) << yaml::message(document.error());
 	// Количество документов потока обязано быть двумя
 	ASSERT_EQ(document.documents(), 2) << yaml::message(document.error());
 	// Правка первого документа потока ставится владельцем значения

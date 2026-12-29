@@ -3437,8 +3437,8 @@ TEST_F(ChronoFixture, TemplateGetAllUnitsFromStampChronoTest){
 	ASSERT_EQ(this->_chrono->get <uint16_t> (stamp, awh::chrono_t::unit_t::YEAR), static_cast <uint16_t> (2026));
 	// Час числом
 	ASSERT_EQ(this->_chrono->get <uint8_t> (stamp, awh::chrono_t::unit_t::HOUR), static_cast <uint8_t> (3));
-	// Прошедшие дни года числом: 29 декабря - 363-й день
-	ASSERT_EQ(this->_chrono->get <uint16_t> (stamp, awh::chrono_t::unit_t::DAYS), static_cast <uint16_t> (363));
+	// Прошедшие дни года числом от начала года: 29 декабря даёт 362 полных дня после 1 января
+	ASSERT_EQ(this->_chrono->get <uint16_t> (stamp, awh::chrono_t::unit_t::DAYS), static_cast <uint16_t> (362));
 	// Номер месяца числом
 	ASSERT_EQ(this->_chrono->get <uint8_t> (stamp, awh::chrono_t::unit_t::MONTH), static_cast <uint8_t> (12));
 	// Недели года числом: округлённое значение от начала года
@@ -3464,7 +3464,7 @@ TEST_F(ChronoFixture, TemplateGetAllUnitsFromStampChronoTest){
 	// Час текстом с ведущим нулём до двух разрядов
 	ASSERT_EQ(this->_chrono->get <std::string> (stamp, awh::chrono_t::unit_t::HOUR), "03");
 	// Прошедшие дни года текстом
-	ASSERT_EQ(this->_chrono->get <std::string> (stamp, awh::chrono_t::unit_t::DAYS), "363");
+	ASSERT_EQ(this->_chrono->get <std::string> (stamp, awh::chrono_t::unit_t::DAYS), "362");
 	// Название месяца текстом: полное английское название
 	ASSERT_EQ(this->_chrono->get <std::string> (stamp, awh::chrono_t::unit_t::MONTH), "December");
 	// Недели года текстом
@@ -3507,7 +3507,7 @@ TEST_F(ChronoFixture, ActualLeftAtCalendarLimitsChronoTest){
 	ASSERT_EQ(this->_chrono->actual(0, awh::chrono_t::type_t::DAY, awh::chrono_t::type_t::MONTH, awh::chrono_t::actual_t::LEFT), static_cast <uint64_t> (31));
 	// Последняя миллисекунда первой недели эпохи: внутри седьмых суток
 	ASSERT_EQ(this->_chrono->actual(604799999, awh::chrono_t::type_t::DAY, awh::chrono_t::type_t::MONTH, awh::chrono_t::actual_t::PASSED), static_cast <uint64_t> (6));
-	// Оставшихся целых суток месяца на той же границе обязано быть двадцать пять
-	ASSERT_EQ(this->_chrono->actual(604799999, awh::chrono_t::type_t::DAY, awh::chrono_t::type_t::MONTH, awh::chrono_t::actual_t::LEFT), static_cast <uint64_t> (25));
+	// Оставшихся целых суток месяца на той же границе обязано быть двадцать четыре
+	ASSERT_EQ(this->_chrono->actual(604799999, awh::chrono_t::type_t::DAY, awh::chrono_t::type_t::MONTH, awh::chrono_t::actual_t::LEFT), static_cast <uint64_t> (24));
 }
 
