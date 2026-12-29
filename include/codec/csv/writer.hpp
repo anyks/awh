@@ -458,7 +458,7 @@ namespace awh {
 					 *
 					 * \~
 					 */
-					bool number(const T value) noexcept;
+					__AWH_SHARED_EXPORT__ bool number(const T value) noexcept;
 				public:
 					/**
 					 * \~russian

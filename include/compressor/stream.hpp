@@ -248,7 +248,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void flush(T & result) noexcept;
+				__AWH_SHARED_EXPORT__ void flush(T & result) noexcept;
 				/**
 				 * \~russian
 				 * @brief Шаблон метода финализации потока
@@ -287,7 +287,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void finish(T & result) noexcept;
+				__AWH_SHARED_EXPORT__ void finish(T & result) noexcept;
 			public:
 				/**
 				 * \~russian
@@ -320,7 +320,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void push(string_view buffer, T & result, const flush_t flush = flush_t::NONE) noexcept;
+				__AWH_SHARED_EXPORT__ void push(string_view buffer, T & result, const flush_t flush = flush_t::NONE) noexcept;
 				/**
 				 * \~russian
 				 * @brief Шаблон метода подачи порции данных в поток
@@ -382,7 +382,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void push(const void * buffer, const size_t size, T & result, const flush_t flush = flush_t::NONE) noexcept;
+				__AWH_SHARED_EXPORT__ void push(const void * buffer, const size_t size, T & result, const flush_t flush = flush_t::NONE) noexcept;
 			public:
 				/**
 				 * \~russian

@@ -342,7 +342,7 @@ namespace awh {
 					 *
 					 * \~
 					 */
-					bool extract(T & result) const noexcept;
+					__AWH_SHARED_EXPORT__ bool extract(T & result) const noexcept;
 				private:
 					/**
 					 * \~russian

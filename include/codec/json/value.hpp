@@ -429,7 +429,7 @@ namespace awh {
 					 *
 					 * \~
 					 */
-					bool extract(T & result) const noexcept;
+					__AWH_SHARED_EXPORT__ bool extract(T & result) const noexcept;
 					/**
 					 * \~russian
 					 * @brief Метод записи значения в поток записи
@@ -1073,7 +1073,7 @@ namespace awh {
 					 *
 					 * \~
 					 */
-					typename std::enable_if <std::is_same <T, char>::value, const Value &>::type operator [] (const T name) const noexcept;
+					__AWH_SHARED_EXPORT__ typename enable_if <is_same <T, char>::value, const Value &>::type operator [] (const T name) const noexcept;
 					/**
 					 * \~russian
 					 * @brief Шаблон метода обращения по написанию знака с заведением недостающего
@@ -1107,7 +1107,7 @@ namespace awh {
 					 *
 					 * \~
 					 */
-					typename std::enable_if <std::is_same <T, char>::value, Value &>::type operator [] (const T name) noexcept;
+					__AWH_SHARED_EXPORT__ typename enable_if <is_same <T, char>::value, Value &>::type operator [] (const T name) noexcept;
 					/**
 					 * \~russian
 					 * @brief Метод добавления значения в конец массива

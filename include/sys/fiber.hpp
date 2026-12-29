@@ -71,6 +71,11 @@
 #include <functional>
 
 /**
+ * Подключаем макросы экспорта и импорта символов
+ */
+#include "macro/global.hpp"
+
+/**
  * Снимаем на время объявлений макросы, чьи имена заняты
  * членами перечислений ниже (возврат в конце файла в конце файла)
  */
@@ -186,7 +191,7 @@ namespace awh {
 		 *
 		 * \~
 		 */
-		void yield() noexcept;
+		__AWH_SHARED_EXPORT__ void yield() noexcept;
 		/**
 		 * \~russian
 		 * @brief Функция пробуждения волокна
@@ -208,7 +213,7 @@ namespace awh {
 		 *
 		 * \~
 		 */
-		bool resume(ctx_t * fiber) noexcept;
+		__AWH_SHARED_EXPORT__ bool resume(ctx_t * fiber) noexcept;
 		/**
 		 * \~russian
 		 * @brief Функция получения признака роспуска текущего волокна
@@ -226,7 +231,7 @@ namespace awh {
 		 *
 		 * \~
 		 */
-		bool dismissed() noexcept;
+		__AWH_SHARED_EXPORT__ bool dismissed() noexcept;
 		/**
 		 * \~russian
 		 * @brief Функция роспуска волокна
@@ -270,7 +275,7 @@ namespace awh {
 		 *
 		 * \~
 		 */
-		bool dismiss(ctx_t * fiber) noexcept;
+		__AWH_SHARED_EXPORT__ bool dismiss(ctx_t * fiber) noexcept;
 		/**
 		 * \~russian
 		 * @brief Функция уничтожения волокна
@@ -318,7 +323,7 @@ namespace awh {
 		 *
 		 * \~
 		 */
-		bool destroy(ctx_t * fiber) noexcept;
+		__AWH_SHARED_EXPORT__ bool destroy(ctx_t * fiber) noexcept;
 		/**
 		 * \~russian
 		 * @brief Функция получения состояния волокна
@@ -334,7 +339,7 @@ namespace awh {
 		 *
 		 * \~
 		 */
-		state_t state(const ctx_t * fiber) noexcept;
+		__AWH_SHARED_EXPORT__ state_t state(const ctx_t * fiber) noexcept;
 		/**
 		 * \~russian
 		 * @brief Функция получения волокна, в котором идёт выполнение
@@ -348,7 +353,7 @@ namespace awh {
 		 *
 		 * \~
 		 */
-		ctx_t * current() noexcept;
+		__AWH_SHARED_EXPORT__ ctx_t * current() noexcept;
 		/**
 		 * \~russian
 		 * @brief Функция заведения волокна
@@ -368,7 +373,7 @@ namespace awh {
 		 *
 		 * \~
 		 */
-		ctx_t * spawn(task_t task) noexcept;
+		__AWH_SHARED_EXPORT__ ctx_t * spawn(task_t task) noexcept;
 		/**
 		 * \~russian
 		 * @brief Функция заведения волокна
@@ -390,7 +395,7 @@ namespace awh {
 		 *
 		 * \~
 		 */
-		ctx_t * spawn(task_t task, const size_t size) noexcept;
+		__AWH_SHARED_EXPORT__ ctx_t * spawn(task_t task, const size_t size) noexcept;
 	};
 };
 

@@ -642,7 +642,7 @@ namespace awh {
 					 *
 					 * \~
 					 */
-					template <typename T, typename = typename std::enable_if <std::is_integral <T>::value>::type>
+					template <typename T, typename = typename enable_if <is_integral <T>::value>::type>
 					/**
 					 * \~russian
 					 * @brief Метод записи целого числа любой записи
@@ -694,7 +694,7 @@ namespace awh {
 					 *
 					 * \~
 					 */
-					bool value(const T number) noexcept;
+					__AWH_SHARED_EXPORT__ bool value(const T number) noexcept;
 					/**
 					 * \~russian
 					 * @brief Метод записи числа с плавающей запятой

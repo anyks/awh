@@ -855,7 +855,7 @@ namespace awh {
 					 *
 					 * \~
 					 */
-					typedef class Names {
+					typedef class __AWH_SHARED_EXPORT__ Names {
 						public:
 							// Количество слотов указателя имён
 							size_t capacity;

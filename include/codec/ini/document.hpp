@@ -38,8 +38,8 @@
  */
 #include <string>
 #include <vector>
-#include <type_traits>
 #include <cstdint>
+#include <type_traits>
 #include <string_view>
 #include <unordered_map>
 
@@ -1279,7 +1279,7 @@ namespace awh {
 					 *
 					 * \~
 					 */
-					typename std::enable_if <std::is_same <T, string>::value, vector <string>>::type keys(const T & path) const noexcept {
+					typename enable_if <is_same <T, string>::value, vector <string>>::type keys(const T & path) const noexcept {
 						// Выводим перечень звеньев пути к детям значения
 						return this->children(string_view(path));
 					}
@@ -1415,7 +1415,7 @@ namespace awh {
 					 *
 					 * \~
 					 */
-					typename std::enable_if <std::is_same <T, string>::value, bool>::type has(const T & path) const noexcept {
+					typename enable_if <is_same <T, string>::value, bool>::type has(const T & path) const noexcept {
 						// Выводим признак наличия значения по пути
 						return this->holds(string_view(path));
 					}
@@ -1618,7 +1618,7 @@ namespace awh {
 					 *
 					 * \~
 					 */
-					bool value(T & result, const string_view key, const string_view section = "", const string_view subsection = "") const noexcept;
+					__AWH_SHARED_EXPORT__ bool value(T & result, const string_view key, const string_view section = "", const string_view subsection = "") const noexcept;
 				public:
 					/**
 					 * \~russian
@@ -1736,7 +1736,7 @@ namespace awh {
 					 *
 					 * \~
 					 */
-					typename std::enable_if <std::is_same <typename std::decay <V>::type, codec::ini::Value>::value, bool>::type set(const string & path, const V & value) noexcept {
+					typename enable_if <is_same <typename std::decay <V>::type, codec::ini::Value>::value, bool>::type set(const string & path, const V & value) noexcept {
 						// Выводим результат переноса владеющего значения в дерево настроек
 						return this->graft(path, value);
 					}
@@ -1945,7 +1945,7 @@ namespace awh {
 					 *
 					 * \~
 					 */
-					typename std::enable_if <std::is_same <T, string>::value, bool>::type erase(const T & path) noexcept {
+					typename enable_if <is_same <T, string>::value, bool>::type erase(const T & path) noexcept {
 						// Выводим результат снятия значения по пути
 						return this->prune(path);
 					}

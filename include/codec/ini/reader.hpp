@@ -1750,7 +1750,7 @@ namespace awh {
 					 *
 					 * \~
 					 */
-					bool value(T & result, const boolean_t forms = boolean_t::EXTENDED) const noexcept;
+					__AWH_SHARED_EXPORT__ bool value(T & result, const boolean_t forms = boolean_t::EXTENDED) const noexcept;
 				public:
 					/**
 					 * \~russian

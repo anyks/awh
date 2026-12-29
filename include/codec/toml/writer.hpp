@@ -1516,7 +1516,7 @@ namespace awh {
 					 *
 					 * \~
 					 */
-					bool number(const string_view key, const T value) noexcept;
+					__AWH_SHARED_EXPORT__ bool number(const string_view key, const T value) noexcept;
 				public:
 					/**
 					 * \~russian

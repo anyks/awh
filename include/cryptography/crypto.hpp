@@ -1345,7 +1345,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			auto hash(string_view buffer, const hash_t hash, const format_t format = format_t::HEX) const noexcept -> T;
+			__AWH_SHARED_EXPORT__ auto hash(string_view buffer, const hash_t hash, const format_t format = format_t::HEX) const noexcept -> T;
 			/**
 			 * \~russian
 			 * @brief Шаблон метода хэширования текста
@@ -1381,7 +1381,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			auto hash(const B & buffer, const hash_t hash, const format_t format = format_t::HEX) const noexcept -> A;
+			__AWH_SHARED_EXPORT__ auto hash(const B & buffer, const hash_t hash, const format_t format = format_t::HEX) const noexcept -> A;
 		public:
 			/**
 			 * \~russian
@@ -1418,7 +1418,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			auto hmac(string_view key, string_view buffer, const hash_t hash, const format_t format = format_t::HEX) const noexcept -> T;
+			__AWH_SHARED_EXPORT__ auto hmac(string_view key, string_view buffer, const hash_t hash, const format_t format = format_t::HEX) const noexcept -> T;
 			/**
 			 * \~russian
 			 * @brief Шаблон метода хэширования текста с ключом
@@ -1454,7 +1454,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			auto hmac(const string & key, string_view buffer, const hash_t hash, const format_t format = format_t::HEX) const noexcept -> T;
+			__AWH_SHARED_EXPORT__ auto hmac(const string & key, string_view buffer, const hash_t hash, const format_t format = format_t::HEX) const noexcept -> T;
 			/**
 			 * \~russian
 			 * @brief Шаблон метода хэширования текста с ключом
@@ -1492,7 +1492,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			auto hmac(string_view key, const B & buffer, const hash_t hash, const format_t format = format_t::HEX) const noexcept -> A;
+			__AWH_SHARED_EXPORT__ auto hmac(string_view key, const B & buffer, const hash_t hash, const format_t format = format_t::HEX) const noexcept -> A;
 			/**
 			 * \~russian
 			 * @brief Шаблон метода хэширования текста с ключом
@@ -1530,7 +1530,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			auto hmac(const string & key, const B & buffer, const hash_t hash, const format_t format = format_t::HEX) const noexcept -> A;
+			__AWH_SHARED_EXPORT__ auto hmac(const string & key, const B & buffer, const hash_t hash, const format_t format = format_t::HEX) const noexcept -> A;
 		public:
 			/**
 			 * \~russian
@@ -1615,7 +1615,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			bool finalize(T & buffer) noexcept;
+			__AWH_SHARED_EXPORT__ bool finalize(T & buffer) noexcept;
 			/**
 			 * \~russian
 			 * @brief Метод инициализации контекста шифрования
@@ -1702,7 +1702,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			auto encrypt(string_view buffer, const hash_t hash = hash_t::NONE, const cipher_t cipher = cipher_t::NONE) const noexcept -> T;
+			__AWH_SHARED_EXPORT__ auto encrypt(string_view buffer, const hash_t hash = hash_t::NONE, const cipher_t cipher = cipher_t::NONE) const noexcept -> T;
 			/**
 			 * \~russian
 			 * @brief Шаблон метода кодирования
@@ -1738,7 +1738,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			auto encrypt(const B & buffer, const hash_t hash = hash_t::NONE, const cipher_t cipher = cipher_t::NONE) const noexcept -> A;
+			__AWH_SHARED_EXPORT__ auto encrypt(const B & buffer, const hash_t hash = hash_t::NONE, const cipher_t cipher = cipher_t::NONE) const noexcept -> A;
 			/**
 			 * \~russian
 			 * @brief Шаблон метода кодирования
@@ -1774,7 +1774,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			auto encrypt(const void * buffer, const size_t size, const hash_t hash = hash_t::NONE, const cipher_t cipher = cipher_t::NONE) const noexcept -> T;
+			__AWH_SHARED_EXPORT__ auto encrypt(const void * buffer, const size_t size, const hash_t hash = hash_t::NONE, const cipher_t cipher = cipher_t::NONE) const noexcept -> T;
 		public:
 			/**
 			 * \~russian
@@ -1853,7 +1853,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			bool encrypt(const void * buffer, const size_t size, T & result, const hash_t hash = hash_t::NONE, const cipher_t cipher = cipher_t::NONE) const noexcept;
+			__AWH_SHARED_EXPORT__ bool encrypt(const void * buffer, const size_t size, T & result, const hash_t hash = hash_t::NONE, const cipher_t cipher = cipher_t::NONE) const noexcept;
 		public:
 			/**
 			 * \~russian
@@ -1888,7 +1888,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			auto decrypt(string_view buffer, const hash_t hash = hash_t::NONE, const cipher_t cipher = cipher_t::NONE) const noexcept -> T;
+			__AWH_SHARED_EXPORT__ auto decrypt(string_view buffer, const hash_t hash = hash_t::NONE, const cipher_t cipher = cipher_t::NONE) const noexcept -> T;
 			/**
 			 * \~russian
 			 * @brief Шаблон метода декодирования
@@ -1924,7 +1924,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			auto decrypt(const B & buffer, const hash_t hash = hash_t::NONE, const cipher_t cipher = cipher_t::NONE) const noexcept -> A;
+			__AWH_SHARED_EXPORT__ auto decrypt(const B & buffer, const hash_t hash = hash_t::NONE, const cipher_t cipher = cipher_t::NONE) const noexcept -> A;
 			/**
 			 * \~russian
 			 * @brief Шаблон метода декодирования
@@ -1960,7 +1960,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			auto decrypt(const void * buffer, const size_t size, const hash_t hash = hash_t::NONE, const cipher_t cipher = cipher_t::NONE) const noexcept -> T;
+			__AWH_SHARED_EXPORT__ auto decrypt(const void * buffer, const size_t size, const hash_t hash = hash_t::NONE, const cipher_t cipher = cipher_t::NONE) const noexcept -> T;
 		public:
 			/**
 			 * \~russian
@@ -2041,7 +2041,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			bool decrypt(const void * buffer, const size_t size, T & result, const hash_t hash = hash_t::NONE, const cipher_t cipher = cipher_t::NONE) const noexcept;
+			__AWH_SHARED_EXPORT__ bool decrypt(const void * buffer, const size_t size, T & result, const hash_t hash = hash_t::NONE, const cipher_t cipher = cipher_t::NONE) const noexcept;
 		public:
 			/**
 			 * \~russian
@@ -2688,7 +2688,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			T fingerprint(const string & name, const format_t format = format_t::RAW) const noexcept;
+			__AWH_SHARED_EXPORT__ T fingerprint(const string & name, const format_t format = format_t::RAW) const noexcept;
 		public:
 			/**
 			 * \~russian

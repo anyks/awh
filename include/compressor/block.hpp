@@ -577,7 +577,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				auto compress(string_view buffer, const method_t method) const noexcept -> T;
+				__AWH_SHARED_EXPORT__ auto compress(string_view buffer, const method_t method) const noexcept -> T;
 				/**
 				 * \~russian
 				 * @brief Шаблон метода компрессии данных
@@ -611,7 +611,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				auto compress(const B & buffer, const method_t method) const noexcept -> A;
+				__AWH_SHARED_EXPORT__ auto compress(const B & buffer, const method_t method) const noexcept -> A;
 				/**
 				 * \~russian
 				 * @brief Шаблон метода компрессии данных
@@ -645,7 +645,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				auto compress(const void * buffer, const size_t size, const method_t method) const noexcept -> T;
+				__AWH_SHARED_EXPORT__ auto compress(const void * buffer, const size_t size, const method_t method) const noexcept -> T;
 			public:
 				/**
 				 * \~russian
@@ -680,7 +680,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void compress(const void * buffer, const size_t size, const method_t method, T & result) const noexcept;
+				__AWH_SHARED_EXPORT__ void compress(const void * buffer, const size_t size, const method_t method, T & result) const noexcept;
 			public:
 				/**
 				 * \~russian
@@ -715,7 +715,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				auto decompress(string_view buffer, const method_t method, const size_t limit = 0) const noexcept -> T;
+				__AWH_SHARED_EXPORT__ auto decompress(string_view buffer, const method_t method, const size_t limit = 0) const noexcept -> T;
 				/**
 				 * \~russian
 				 * @brief Шаблон метода декомпрессии данных
@@ -751,7 +751,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				auto decompress(const B & buffer, const method_t method, const size_t limit = 0) const noexcept -> A;
+				__AWH_SHARED_EXPORT__ auto decompress(const B & buffer, const method_t method, const size_t limit = 0) const noexcept -> A;
 				/**
 				 * \~russian
 				 * @brief Шаблон метода декомпрессии данных
@@ -787,7 +787,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				auto decompress(const void * buffer, const size_t size, const method_t method, const size_t limit = 0) const noexcept -> T;
+				__AWH_SHARED_EXPORT__ auto decompress(const void * buffer, const size_t size, const method_t method, const size_t limit = 0) const noexcept -> T;
 			public:
 				/**
 				 * \~russian
@@ -824,7 +824,7 @@ namespace awh {
 				 *
 				 * \~
 				 */
-				void decompress(const void * buffer, const size_t size, const method_t method, T & result, const size_t limit = 0) const noexcept;
+				__AWH_SHARED_EXPORT__ void decompress(const void * buffer, const size_t size, const method_t method, T & result, const size_t limit = 0) const noexcept;
 			public:
 				/**
 				 * \~russian

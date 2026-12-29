@@ -590,7 +590,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			T get(string_view key) noexcept;
+			__AWH_SHARED_EXPORT__ T get(string_view key) noexcept;
 			/**
 			 * \~russian
 			 * @brief Шаблон метода чтения данных из бинарного контейнера
@@ -620,7 +620,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			T get(const uint64_t idw) noexcept;
+			__AWH_SHARED_EXPORT__ T get(const uint64_t idw) noexcept;
 		public:
 			/**
 			 * \~russian
@@ -731,7 +731,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			bool add(const uint64_t idw, const T value) noexcept;
+			__AWH_SHARED_EXPORT__ bool add(const uint64_t idw, const T value) noexcept;
 			/**
 			 * \~russian
 			 * @brief Шаблон метода добавления бинарного буфера данных
@@ -763,7 +763,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			bool add(const uint64_t idw, const vector <T> & value) noexcept;
+			__AWH_SHARED_EXPORT__ bool add(const uint64_t idw, const vector <T> & value) noexcept;
 		public:
 			/**
 			 * \~russian
@@ -835,7 +835,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			bool add(string_view key, const T value) noexcept;
+			__AWH_SHARED_EXPORT__ bool add(string_view key, const T value) noexcept;
 			/**
 			 * \~russian
 			 * @brief Шаблон метода добавления данных в бинарный контейнер
@@ -867,7 +867,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			bool add(string_view key, const vector <T> & value) noexcept;
+			__AWH_SHARED_EXPORT__ bool add(string_view key, const vector <T> & value) noexcept;
 		public:
 			/**
 			 * \~russian

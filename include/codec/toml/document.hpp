@@ -928,7 +928,7 @@ namespace awh {
 					 *
 					 * \~
 					 */
-					typedef class Index {
+					typedef class __AWH_SHARED_EXPORT__ Index {
 						public:
 							// Количество слотов указателя записей
 							size_t capacity;
@@ -1913,7 +1913,7 @@ namespace awh {
 					 *
 					 * \~
 					 */
-					typename std::enable_if <std::is_convertible <const T &, string_view>::value, vector <string>>::type keys(const T & path) const noexcept {
+					typename enable_if <is_convertible <const T &, string_view>::value, vector <string>>::type keys(const T & path) const noexcept {
 						// Выводим перечень звеньев пути к детям значения
 						return this->children(string_view(path));
 					}
@@ -2011,7 +2011,7 @@ namespace awh {
 					 *
 					 * \~
 					 */
-					typename std::enable_if <std::is_convertible <const T &, string_view>::value, bool>::type has(const T & path) const noexcept {
+					typename enable_if <is_convertible <const T &, string_view>::value, bool>::type has(const T & path) const noexcept {
 						// Выводим признак наличия значения по указанному пути
 						return this->present(string(string_view(path)));
 					}
@@ -2262,7 +2262,7 @@ namespace awh {
 					 *
 					 * \~
 					 */
-					bool value(T & result, const vector <string_view> & path) const noexcept;
+					__AWH_SHARED_EXPORT__ bool value(T & result, const vector <string_view> & path) const noexcept;
 				public:
 					/**
 					 * \~russian
@@ -2356,7 +2356,7 @@ namespace awh {
 					 *
 					 * \~
 					 */
-					typename std::enable_if <std::is_convertible <const T &, string_view>::value, bool>::type set(const T & path, const codec::toml::Value & value) noexcept {
+					typename enable_if <is_convertible <const T &, string_view>::value, bool>::type set(const T & path, const codec::toml::Value & value) noexcept {
 						// Выводим результат переноса владеющего значения в дерево настроек
 						return this->graft(string_view(path), value);
 					}
@@ -2657,7 +2657,7 @@ namespace awh {
 					 *
 					 * \~
 					 */
-					typename std::enable_if <std::is_convertible <const T &, string_view>::value, bool>::type erase(const T & path) noexcept {
+					typename enable_if <is_convertible <const T &, string_view>::value, bool>::type erase(const T & path) noexcept {
 						// Выводим результат снятия значения по пути
 						return this->prune(string(string_view(path)));
 					}

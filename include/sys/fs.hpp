@@ -1152,7 +1152,7 @@ namespace awh {
 		 *
 		 * \~
 		 */
-		bool append(string_view filename, const T & buffer, const handle_file_t & handle = {}) noexcept;
+		__AWH_SHARED_EXPORT__ bool append(string_view filename, const T & buffer, const handle_file_t & handle = {}) noexcept;
 		/**
 		 * \~russian
 		 * @brief Функция добавления в файл бинарных данных
@@ -1250,7 +1250,7 @@ namespace awh {
 		 *
 		 * \~
 		 */
-		auto read(string_view filename, const seek_t seek = seek_t::BEGIN, const size_t offset = 0, const handle_file_t & handle = {}) noexcept -> T;
+		__AWH_SHARED_EXPORT__ auto read(string_view filename, const seek_t seek = seek_t::BEGIN, const size_t offset = 0, const handle_file_t & handle = {}) noexcept -> T;
 		/**
 		 * \~russian
 		 * @brief Шаблон функции чтения данных из файла
@@ -1286,7 +1286,7 @@ namespace awh {
 		 *
 		 * \~
 		 */
-		void read(string_view filename, T & result, const seek_t seek = seek_t::BEGIN, const size_t offset = 0, const handle_file_t & handle = {}) noexcept;
+		__AWH_SHARED_EXPORT__ void read(string_view filename, T & result, const seek_t seek = seek_t::BEGIN, const size_t offset = 0, const handle_file_t & handle = {}) noexcept;
 		/**
 		 * \~russian
 		 * @brief Функция рекурсивного чтения больших файлов блоками с обратным вызовом
@@ -1346,7 +1346,7 @@ namespace awh {
 		 *
 		 * \~
 		 */
-		bool write(string_view filename, const T & buffer, const seek_t seek = seek_t::BEGIN, const size_t offset = 0, const handle_file_t & handle = {}) noexcept;
+		__AWH_SHARED_EXPORT__ bool write(string_view filename, const T & buffer, const seek_t seek = seek_t::BEGIN, const size_t offset = 0, const handle_file_t & handle = {}) noexcept;
 		/**
 		 * \~russian
 		 * @brief Функция записи в файл бинарных данных

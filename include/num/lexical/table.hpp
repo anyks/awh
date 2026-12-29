@@ -128,7 +128,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			extern const uint64_t POWER_OF_FIVE[ENTRIES];
+			extern __AWH_SHARED_EXPORT__ const uint64_t POWER_OF_FIVE[ENTRIES];
 
 			/**
 			 * \~russian
@@ -232,7 +232,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			extern const uint64_t POWER_OF_FIVE_INVERSE[INVERSE_ENTRIES];
+			extern __AWH_SHARED_EXPORT__ const uint64_t POWER_OF_FIVE_INVERSE[INVERSE_ENTRIES];
 			/**
 			 * \~russian
 			 * @brief Таблица прямых степеней пятёрки в виде пар 64-битных слов
@@ -250,7 +250,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			extern const uint64_t POWER_OF_FIVE_DIRECT[DIRECT_ENTRIES];
+			extern __AWH_SHARED_EXPORT__ const uint64_t POWER_OF_FIVE_DIRECT[DIRECT_ENTRIES];
 		};
 	};
 };

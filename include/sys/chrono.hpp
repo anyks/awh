@@ -3606,7 +3606,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			void set(const T date, const unit_t unit) noexcept;
+			__AWH_SHARED_EXPORT__ void set(const T date, const unit_t unit) noexcept;
 		private:
 			/**
 			 * \~russian
@@ -3716,7 +3716,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			T get(const uint64_t date, const unit_t unit) const noexcept;
+			__AWH_SHARED_EXPORT__ T get(const uint64_t date, const unit_t unit) const noexcept;
 			/**
 			 * \~russian
 			 * @brief Шаблон метода извлечения данных даты и времени
@@ -3746,7 +3746,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			T get(const unit_t unit) const noexcept;
+			__AWH_SHARED_EXPORT__ T get(const unit_t unit) const noexcept;
 			/**
 			 * \~russian
 			 * @brief Шаблон метода извлечения данных даты и времени
@@ -3778,7 +3778,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			T get(const unit_t unit, const storage_t storage) const noexcept;
+			__AWH_SHARED_EXPORT__ T get(const unit_t unit, const storage_t storage) const noexcept;
 		private:
 			/**
 			 * \~russian

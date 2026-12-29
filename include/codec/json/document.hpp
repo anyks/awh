@@ -917,7 +917,7 @@ namespace awh {
 							 *
 							 * \~
 							 */
-							typename std::enable_if <std::is_same <T, char>::value, Value>::type operator [] (const T name) const noexcept;
+							__AWH_SHARED_EXPORT__ typename enable_if <is_same <T, char>::value, Value>::type operator [] (const T name) const noexcept;
 						public:
 							/**
 							 * \~russian
@@ -983,7 +983,7 @@ namespace awh {
 							 *
 							 * \~
 							 */
-							bool extract(T & result) const noexcept;
+							__AWH_SHARED_EXPORT__ bool extract(T & result) const noexcept;
 						public:
 							/**
 							 * \~russian
@@ -2341,7 +2341,7 @@ namespace awh {
 					 *
 					 * \~
 					 */
-					typename std::enable_if <std::is_same <T, char>::value, value_t>::type operator [] (const T name) const noexcept;
+					__AWH_SHARED_EXPORT__ typename enable_if <is_same <T, char>::value, value_t>::type operator [] (const T name) const noexcept;
 					/**
 					 * \~russian
 					 * @brief Метод обращения к значению по указателю JSON Pointer

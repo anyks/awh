@@ -375,7 +375,7 @@ namespace awh {
 					 *
 					 * \~
 					 */
-					bool extract(T & result) const noexcept;
+					__AWH_SHARED_EXPORT__ bool extract(T & result) const noexcept;
 				private:
 					/**
 					 * \~russian
@@ -1078,7 +1078,7 @@ namespace awh {
 					 *
 					 * \~
 					 */
-					typename enable_if <is_same <T, char>::value, const Value &>::type operator [] (const T name) const noexcept;
+					__AWH_SHARED_EXPORT__ typename enable_if <is_same <T, char>::value, const Value &>::type operator [] (const T name) const noexcept;
 					/**
 					 * \~russian
 					 * @brief Шаблон вида имени, знаком записанного
@@ -1117,7 +1117,7 @@ namespace awh {
 					 *
 					 * \~
 					 */
-					typename enable_if <is_same <T, char>::value, Value &>::type operator [] (const T name) noexcept;
+					__AWH_SHARED_EXPORT__ typename enable_if <is_same <T, char>::value, Value &>::type operator [] (const T name) noexcept;
 				public:
 					/**
 					 * \~russian
@@ -1856,7 +1856,7 @@ namespace awh {
 					 *
 					 * \~
 					 */
-					Value(const T value, const radix_t radix = radix_t::DECIMAL) noexcept;
+					__AWH_SHARED_EXPORT__ Value(const T value, const radix_t radix = radix_t::DECIMAL) noexcept;
 					/**
 					 * \~russian
 					 * @brief Конструктор знака

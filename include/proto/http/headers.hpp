@@ -525,7 +525,7 @@ namespace awh {
 							 *
 							 * \~
 							 */
-							void _error(const char * func, const char * message, const awh::log::flag_t flag = awh::log::flag_t::CRITICAL) const noexcept;
+							void _error(const char * func, const char * message, const log::flag_t flag = log::flag_t::CRITICAL) const noexcept;
 						public:
 							/**
 							 * \~russian
@@ -765,7 +765,7 @@ namespace awh {
 							 *
 							 * \~
 							 */
-							void _error(const char * func, const char * message, const awh::log::flag_t flag = awh::log::flag_t::CRITICAL) const noexcept;
+							void _error(const char * func, const char * message, const log::flag_t flag = log::flag_t::CRITICAL) const noexcept;
 						public:
 							/**
 							 * \~russian
@@ -1117,7 +1117,7 @@ namespace awh {
 					 *
 					 * \~
 					 */
-					size_t _emplace(Name && name, Content && content) noexcept;
+					__AWH_SHARED_EXPORT__ size_t _emplace(Name && name, Content && content) noexcept;
 				private:
 					/**
 					 * \~russian
@@ -1136,7 +1136,7 @@ namespace awh {
 					 *
 					 * \~
 					 */
-					void _error(const char * func, const char * message, const awh::log::flag_t flag = awh::log::flag_t::CRITICAL) const noexcept;
+					void _error(const char * func, const char * message, const log::flag_t flag = log::flag_t::CRITICAL) const noexcept;
 				public:
 					/**
 					 * \~russian

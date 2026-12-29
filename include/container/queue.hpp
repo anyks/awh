@@ -781,7 +781,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			iterator_t <T> end() noexcept;
+			__AWH_SHARED_EXPORT__ iterator_t <T> end() noexcept;
 			/**
 			 * \~russian
 			 * @brief Шаблон для метода получение начального итератора
@@ -809,7 +809,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			iterator_t <T> begin() noexcept;
+			__AWH_SHARED_EXPORT__ iterator_t <T> begin() noexcept;
 			/**
 			 * \~russian
 			 * @brief Шаблон для метода получения конечного константного итератора
@@ -837,7 +837,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			const_iterator_t <T> end() const noexcept;
+			__AWH_SHARED_EXPORT__ const_iterator_t <T> end() const noexcept;
 			/**
 			 * \~russian
 			 * @brief Шаблон для метода получения конечного константного итератора
@@ -865,7 +865,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			const_iterator_t <T> cend() const noexcept;
+			__AWH_SHARED_EXPORT__ const_iterator_t <T> cend() const noexcept;
 			/**
 			 * \~russian
 			 * @brief Шаблон для метода получения начального константного итератора
@@ -893,7 +893,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			const_iterator_t <T> begin() const noexcept;
+			__AWH_SHARED_EXPORT__ const_iterator_t <T> begin() const noexcept;
 			/**
 			 * \~russian
 			 * @brief Шаблон для метода получения начального константного итератора
@@ -921,7 +921,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			const_iterator_t <T> cbegin() const noexcept;
+			__AWH_SHARED_EXPORT__ const_iterator_t <T> cbegin() const noexcept;
 		public:
 			/**
 			 * \~russian

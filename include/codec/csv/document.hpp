@@ -1080,7 +1080,7 @@ namespace awh {
 					 *
 					 * \~
 					 */
-					bool value(T & result, const size_t row, const size_t col) const noexcept;
+					__AWH_SHARED_EXPORT__ bool value(T & result, const size_t row, const size_t col) const noexcept;
 					/**
 					 * \~russian
 					 * @brief Шаблон метода приведения содержимого поля к числу либо логическому значению по имени столбца
@@ -1143,7 +1143,7 @@ namespace awh {
 					 *
 					 * \~
 					 */
-					bool value(T & result, const size_t row, const string_view name) const noexcept;
+					__AWH_SHARED_EXPORT__ bool value(T & result, const size_t row, const string_view name) const noexcept;
 					/**
 					 * \~russian
 					 * @brief Метод установки заголовка таблицы

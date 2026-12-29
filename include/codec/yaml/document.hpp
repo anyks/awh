@@ -743,7 +743,7 @@ namespace awh {
 							 *
 							 * \~
 							 */
-							bool extract(T & result) const noexcept;
+							__AWH_SHARED_EXPORT__ bool extract(T & result) const noexcept;
 						public:
 							/**
 							 * \~russian
@@ -1276,7 +1276,7 @@ namespace awh {
 							 *
 							 * \~
 							 */
-							template <typename T, typename = typename std::enable_if <std::is_integral <T>::value>::type>
+							template <typename T, typename = typename enable_if <is_integral <T>::value>::type>
 							/**
 							 * \~russian
 							 * @brief Метод извлечения целого числа вида языка
@@ -1305,7 +1305,7 @@ namespace awh {
 							 *
 							 * \~
 							 */
-							bool value(T & result) const noexcept;
+							__AWH_SHARED_EXPORT__ bool value(T & result) const noexcept;
 							/**
 							 * \~russian
 							 * @brief Метод извлечения строкового значения

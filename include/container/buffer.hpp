@@ -915,7 +915,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			iterator_t <T> end() noexcept;
+			__AWH_SHARED_EXPORT__ iterator_t <T> end() noexcept;
 			/**
 			 * \~russian
 			 * @brief Шаблон для метода получение начального итератора
@@ -943,7 +943,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			iterator_t <T> begin() noexcept;
+			__AWH_SHARED_EXPORT__ iterator_t <T> begin() noexcept;
 			/**
 			 * \~russian
 			 * @brief Шаблон для метода получения конечного константного итератора
@@ -971,7 +971,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			const_iterator_t <T> end() const noexcept;
+			__AWH_SHARED_EXPORT__ const_iterator_t <T> end() const noexcept;
 			/**
 			 * \~russian
 			 * @brief Шаблон для метода получения конечного константного итератора
@@ -999,7 +999,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			const_iterator_t <T> cend() const noexcept;
+			__AWH_SHARED_EXPORT__ const_iterator_t <T> cend() const noexcept;
 			/**
 			 * \~russian
 			 * @brief Шаблон для метода получения начального константного итератора
@@ -1027,7 +1027,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			const_iterator_t <T> begin() const noexcept;
+			__AWH_SHARED_EXPORT__ const_iterator_t <T> begin() const noexcept;
 			/**
 			 * \~russian
 			 * @brief Шаблон для метода получения начального константного итератора
@@ -1055,7 +1055,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			const_iterator_t <T> cbegin() const noexcept;
+			__AWH_SHARED_EXPORT__ const_iterator_t <T> cbegin() const noexcept;
 		public:
 			/**
 			 * \~russian
@@ -1080,7 +1080,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			void pop() noexcept;
+			__AWH_SHARED_EXPORT__ void pop() noexcept;
 		public:
 			/**
 			 * \~russian
@@ -1109,7 +1109,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			size_t count() const noexcept;
+			__AWH_SHARED_EXPORT__ size_t count() const noexcept;
 		public:
 			/**
 			 * \~russian
@@ -1138,7 +1138,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			T back() const noexcept;
+			__AWH_SHARED_EXPORT__ T back() const noexcept;
 			/**
 			 * \~russian
 			 * @brief Шаблон для метода извлечения верхнего значения в буфере
@@ -1166,7 +1166,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			T front() const noexcept;
+			__AWH_SHARED_EXPORT__ T front() const noexcept;
 		public:
 			/**
 			 * \~russian
@@ -1197,7 +1197,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			T at(const size_t index) const noexcept;
+			__AWH_SHARED_EXPORT__ T at(const size_t index) const noexcept;
 		public:
 			/**
 			 * \~russian
@@ -1228,7 +1228,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			void set(const T value, const size_t index) noexcept;
+			__AWH_SHARED_EXPORT__ void set(const T value, const size_t index) noexcept;
 		public:
 			/**
 			 * \~russian
@@ -1375,7 +1375,7 @@ namespace awh {
 			 *
 			 * \~
 			 */
-			bool push(const T value) noexcept;
+			__AWH_SHARED_EXPORT__ bool push(const T value) noexcept;
 			/**
 			 * \~russian
 			 * @brief Метод добавления текста в буфер

@@ -1054,7 +1054,7 @@ namespace awh {
 					 *
 					 * \~
 					 */
-					bool value(const T value) noexcept;
+					__AWH_SHARED_EXPORT__ bool value(const T value) noexcept;
 					/**
 					 * \~russian
 					 * @brief Метод записи строкового значения

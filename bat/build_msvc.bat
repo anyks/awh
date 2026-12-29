@@ -40,8 +40,6 @@ set "SHARED_ARG=-DCMAKE_SHARED_BUILD_LIB=NO"
 set "CLEAN="
 set "TESTS="
 set "SAMPLES="
-set "TESTS_ARG="
-set "SAMPLES_ARG="
 
 rem Разбор доводов в любом порядке
 for %%A in (%*) do (
@@ -56,8 +54,9 @@ for %%A in (%*) do (
 	if /i "%%~A"=="--samples" set "SAMPLES=YES"
 )
 if defined SHARED set "SHARED_ARG=-DCMAKE_SHARED_BUILD_LIB=YES"
-if defined TESTS set "TESTS_ARG=-DCMAKE_BUILD_TESTS=YES"
-if defined SAMPLES set "SAMPLES_ARG=-DCMAKE_BUILD_SAMPLES=YES"
+set "EXTRA_ARGS=%SHARED_ARG%"
+if defined TESTS set "EXTRA_ARGS=%EXTRA_ARGS% -DCMAKE_BUILD_TESTS=YES"
+if defined SAMPLES set "EXTRA_ARGS=%EXTRA_ARGS% -DCMAKE_BUILD_SAMPLES=YES"
 
 rem Каталог, где лежит это средство, и дерево проекта
 set "ROOT=%~dp0"
@@ -178,9 +177,7 @@ rem оставалась бы неиспользованной - CMake пред�
  -DCMAKE_BUILD_TYPE=%BUILD_TYPE% ^
  -DCMAKE_CXX_COMPILER=cl.exe ^
  "-DAWH_THIRD_PARTY=%THIRD_PARTY%" ^
- "!SHARED_ARG!" ^
- "!TESTS_ARG!" ^
- "!SAMPLES_ARG!" ^
+ %EXTRA_ARGS% ^
  .. || (
 	echo [AWH] configure failed
 	popd > nul
