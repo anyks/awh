@@ -530,6 +530,13 @@ namespace awh {
 			 */
 			static __AWH_INLINE__ void __awh_dispatch__(payload_t && payload) noexcept;
 			/**
+			 * @brief Функция получения полезной нагрузки из очереди асинхронного вывода
+			 *
+			 * @param payload объект полезной нагрузки
+			 *
+			 */
+			static __AWH_INLINE__ void __awh_receiving__(const payload_t & payload) noexcept;
+			/**
 			 * @brief Функция разбора адреса файла лога на составляющие
 			 *
 			 * @param filename адрес файла лога
@@ -1324,25 +1331,6 @@ namespace awh {
 				return text;
 			}
 			/**
-			 * @brief Функция получения данных
-			 *
-			 * @param payload объект полезной нагрузки
-			 *
-			 */
-			void __awh_receiving__(const payload_t & payload) noexcept {
-				// Выполняем блокировку потока
-				const locker_t <> lock(__awh_state__()._mtx);
-				/**
-				 * Выполняем перебор всех установленных приёмников вывода логов
-				 */
-				for(const auto & sink : __awh_state__()._sinks){
-					// Если приёмник создан, выполняем запись полезной нагрузки
-					if(sink != nullptr)
-						// Записываем полезную нагрузку в приёмник
-						sink->write(payload);
-				}
-			}
-			/**
 			 * @brief Функция маршрутизации полезной нагрузки в приёмники (синхронно или асинхронно)
 			 *
 			 * @param payload объект полезной нагрузки
@@ -1378,7 +1366,7 @@ namespace awh {
 					// Если дочерний поток не создан
 					if(!static_cast <bool> (__awh_state__()._screen)){
 						// Выполняем установку функции обратного вызова
-						__awh_state__()._screen = static_cast <function <void (const payload_t &)>> (::bind(__awh_receiving__, _1));
+						__awh_state__()._screen = static_cast <function <void (const payload_t &)>> (std::bind(&__awh_receiving__, _1));
 						// Применяем ограничение размера очереди асинхронного вывода
 						__awh_state__()._screen.capacity(__awh_state__()._maxQueue);
 						// Применяем политику поведения при переполнении очереди
@@ -1389,6 +1377,25 @@ namespace awh {
 				}
 				// Выполняем отправку сообщения дочернему потоку
 				__awh_state__()._screen = ::move(payload);
+			}
+			/**
+			 * @brief Функция получения данных
+			 *
+			 * @param payload объект полезной нагрузки
+			 *
+			 */
+			static __AWH_INLINE__ void __awh_receiving__(const payload_t & payload) noexcept {
+				// Выполняем блокировку потока
+				const locker_t <> lock(__awh_state__()._mtx);
+				/**
+				 * Выполняем перебор всех установленных приёмников вывода логов
+				 */
+				for(const auto & sink : __awh_state__()._sinks){
+					// Если приёмник создан, выполняем запись полезной нагрузки
+					if(sink != nullptr)
+						// Записываем полезную нагрузку в приёмник
+						sink->write(payload);
+				}
 			}
 			/**
 			 * @brief Функция извлечения компонента адреса файла
