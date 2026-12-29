@@ -3933,3 +3933,175 @@ TEST_F(FacadeFixture, ClientDeadPortRefusalReported) {
 	// Проверяем отказ подключения к мёртвому порту
 	ASSERT_FALSE(outcome.connected);
 }
+
+/**
+ * @brief Проверка подписки traffic на датаграммном эхе
+ *
+ * @details Событие "traffic" на датаграммном сервере и клиенте обязано
+ *          приходить с метаданными принятой датаграммы: сервер обязан
+ *          увидеть трафик принятого пакета, клиент обязан увидеть трафик
+ *          ответного пакета с семейством локальной петли
+ *
+ */
+TEST_F(FacadeFixture, DatagramTrafficCallbackDelivered) {
+	// Итоги проверки трафика датаграмм
+	struct outcome_t {
+		// Проверка завершена штатно
+		bool completed = false;
+		// Проверка прервана сторожевым таймаутом
+		bool timedOut = false;
+		// Число событий трафика сервера
+		uint32_t serverTraffic = 0;
+		// Семейство трафика сервера
+		event::family_t serverFamily = event::family_t::NONE;
+		// Число событий трафика клиента
+		uint32_t clientTraffic = 0;
+		// Семейство трафика клиента
+		event::family_t clientFamily = event::family_t::NONE;
+		// Принятое клиентом эхо
+		std::string body;
+	};
+	// Итоги проверки
+	outcome_t outcome;
+	// Фасад проверяемого сервера
+	std::unique_ptr <server_t> server = std::make_unique <server_t> ();
+	// Создаём событие сервера датаграммного транспорта
+	const event::id_t eid = server->init(event::family_t::IPV4, event::type_t::DATAGRAM, event::protocol_t::UDP);
+	// Проверяем создание события сервера
+	ASSERT_NE(eid, 0);
+	// Порт прослушивания сервера на локальной петле
+	const uint16_t port = this->pickPort();
+	// Устанавливаем хост сервера на локальной петле
+	server->setHost("127.0.0.1");
+	// Устанавливаем порт прослушивания сервера
+	server->setPort(port);
+	// Включаем информацию о трафике на собственном событии сервера
+	server->setOptions(eid, event::options::DGRAM_INFO);
+	// Фасад клиента подключения к серверу
+	std::unique_ptr <client_t> client = std::make_unique <client_t> ();
+	// Создаём событие клиента датаграммного транспорта
+	client->init(event::family_t::IPV4, event::type_t::DATAGRAM, event::protocol_t::UDP);
+	// Устанавливаем опции клиента с информацией о трафике датаграмм
+	client->setOptions(event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY | event::options::DGRAM_INFO);
+	// Устанавливаем адрес сервера на локальной петле
+	client->setTarget("127.0.0.1");
+	// Устанавливаем порт сервера
+	client->setTargetPort(port);
+	// Флаг однократной остановки цикла (защита от повторного stop)
+	std::atomic <bool> finishing{false};
+	/**
+	 * Подписываем принятие датаграммы сервером: принятому собеседнику обязаны поставить опции
+	 */
+	server->on <void (const event::id_t, const event::id_t, const tls::coder::id_t)> ("accept", [&server](const event::id_t, const event::id_t cid, const tls::coder::id_t) noexcept -> void {
+		// Устанавливаем опции принятого собеседника
+		server->setOptions(cid, (event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY | event::options::DGRAM_INFO));
+	}, _1, _2, _3);
+	/**
+	 * Подписываем приём датаграммы сервером: тело обязано отвечать эхом принятому
+	 */
+	server->on <void (const event::id_t, const uint8_t *, const size_t, void *)> ("read", [&server](const event::id_t cid, const uint8_t * buffer, const size_t size, void *) noexcept -> void {
+		// Отвечаем эхом принятому клиенту
+		server->send(cid, buffer, size);
+	}, _1, _2, _3, _4);
+	/**
+	 * Подписываем трафик сервера: метаданные принятой датаграммы обязаны считаться
+	 */
+	server->on <void (const event::id_t, const net::dgram_info_t &)> ("traffic", [&outcome](const event::id_t, const net::dgram_info_t & info) noexcept -> void {
+		// Считаем событие трафика сервера
+		outcome.serverTraffic++;
+		// Запоминаем семейство трафика сервера
+		outcome.serverFamily = info.family;
+	}, _1, _2);
+	/**
+	 * Устанавливаем функцию обратного вызова изменения статуса сервера
+	 */
+	server->on <void (const event::status_t)> ("status", [&server, &client](const event::status_t status) noexcept -> void {
+		// Если сервер запущен, поднимаем клиента без объявления прослушивания
+		if(status == event::status_t::LAUNCHED)
+			// Поднимаем клиента неблокирующе в работающем цикле сервера
+			client->start();
+	}, _1);
+	/**
+	 * Устанавливаем функцию обратного вызова статуса клиента
+	 */
+	client->on <void (const event::status_t)> ("status", [&client](const event::status_t status) noexcept -> void {
+		// Если клиент запущен, подключаемся к датаграммному серверу
+		if(status == event::status_t::LAUNCHED)
+			// Подключаем клиента к серверу на локальной петле
+			(void)client->connect();
+	}, _1);
+	/**
+	 * Устанавливаем функцию обратного вызова установки соединения клиента
+	 */
+	client->on <void (const bool)> ("connect", [&client](const bool ok) noexcept -> void {
+		// Если соединение установлено, отправляем эталонное тело серверу
+		if(ok)
+			// Отправляем тело проверки трафика серверу
+			(void)client->send("traffic-probe-body", 18);
+	}, _1);
+	/**
+	 * Подписываем трафик клиента: метаданные ответной датаграммы обязаны считаться
+	 */
+	client->on <void (const net::dgram_info_t &)> ("traffic", [&outcome](const net::dgram_info_t & info) noexcept -> void {
+		// Считаем событие трафика клиента
+		outcome.clientTraffic++;
+		// Запоминаем семейство трафика клиента
+		outcome.clientFamily = info.family;
+	}, _1);
+	/**
+	 * Устанавливаем функцию обратного вызова чтения эха клиентом
+	 */
+	client->on <void (const uint8_t *, const size_t)> ("read", [&server, &outcome, &finishing](const uint8_t * buffer, const size_t size) noexcept -> void {
+		// Накапливаем эхо клиентом
+		outcome.body.append(reinterpret_cast <const char *> (buffer), size);
+		// Ожидаемое состояние флага завершения (проверка ещё не завершена)
+		bool expected = false;
+		// Атомарно захватываем однократное завершение проверки
+		if(finishing.compare_exchange_strong(expected, true)){
+			// Помечаем проверку завершённой штатно
+			outcome.completed = true;
+			// Останавливаем работу цикла событий сервера
+			server->stop();
+		}
+	}, _1, _2);
+	// Обещание завершения работы фонового потока цикла событий
+	std::promise <void> finished;
+	// Ожидание завершения работы фонового потока цикла событий
+	std::future <void> waiter = finished.get_future();
+	// Запускаем сервер-лаунчер в фоновом потоке (start блокирует до остановки цикла)
+	std::thread worker([&server, &finished]() noexcept {
+		// Запускаем цикл событий сервера (блокирует поток до вызова stop)
+		server->start();
+		// Сигнализируем завершение работы фонового потока
+		finished.set_value();
+	});
+	// Ожидаем завершения проверки в пределах сторожевого таймаута
+	if(waiter.wait_for(std::chrono::milliseconds(20000)) == std::future_status::timeout){
+		// Помечаем прерывание проверки сторожевым таймаутом
+		outcome.timedOut = true;
+		// Будим цикл событий сервера для завершения фонового потока
+		server->stop();
+		// Ожидаем фактического завершения фонового потока с запасом
+		if(waiter.wait_for(std::chrono::seconds(5)) == std::future_status::timeout)
+			// Отпускаем фоновый поток, не дожидаясь его завершения
+			worker.detach();
+	}
+	// Дожидаемся завершения фонового потока, если он ещё идёт штатно
+	if(!outcome.timedOut)
+		// Дожидаемся завершения фонового потока штатно
+		worker.join();
+	// Проверяем, что проверка не прервана сторожевым таймаутом
+	ASSERT_FALSE(outcome.timedOut) << "datagram traffic check timed out server=" << outcome.serverTraffic << " client=" << outcome.clientTraffic;
+	// Проверяем штатное завершение проверки
+	ASSERT_TRUE(outcome.completed);
+	// Проверяем собранное эхо клиентом целиком
+	ASSERT_EQ(outcome.body, "traffic-probe-body");
+	// Проверяем приход трафика на сервер принятой датаграммы
+	ASSERT_GT(outcome.serverTraffic, 0U);
+	// Проверяем семейство трафика сервера на локальной петле
+	ASSERT_EQ(outcome.serverFamily, event::family_t::IPV4);
+	// Проверяем приход трафика на клиент ответной датаграммы
+	ASSERT_GT(outcome.clientTraffic, 0U);
+	// Проверяем семейство трафика клиента на локальной петле
+	ASSERT_EQ(outcome.clientFamily, event::family_t::IPV4);
+}
