@@ -54,32 +54,32 @@ static const char * naming(const json::event_t event) noexcept {
 	 */
 	switch(static_cast <uint8_t> (event)){
 		// Если событие является открытием объекта
-		case static_cast <uint8_t> (json::event_t::OBJECT_BEGIN): return "объект открыт";
+		case static_cast <uint8_t> (json::event_t::OBJECT_BEGIN): return "object opened";
 		// Если событие является закрытием объекта
-		case static_cast <uint8_t> (json::event_t::OBJECT_END): return "объект закрыт";
+		case static_cast <uint8_t> (json::event_t::OBJECT_END): return "object closed";
 		// Если событие является открытием массива
-		case static_cast <uint8_t> (json::event_t::ARRAY_BEGIN): return "массив открыт";
+		case static_cast <uint8_t> (json::event_t::ARRAY_BEGIN): return "array opened";
 		// Если событие является закрытием массива
-		case static_cast <uint8_t> (json::event_t::ARRAY_END): return "массив закрыт";
+		case static_cast <uint8_t> (json::event_t::ARRAY_END): return "array closed";
 		// Если событие является именем поля объекта
-		case static_cast <uint8_t> (json::event_t::KEY): return "имя поля";
+		case static_cast <uint8_t> (json::event_t::KEY): return "field name";
 		// Если событие является строковым значением
-		case static_cast <uint8_t> (json::event_t::STRING): return "строка";
+		case static_cast <uint8_t> (json::event_t::STRING): return "line";
 		// Если событие является числом
-		case static_cast <uint8_t> (json::event_t::NUMBER): return "число";
+		case static_cast <uint8_t> (json::event_t::NUMBER): return "number";
 		// Если событие является логическим значением
-		case static_cast <uint8_t> (json::event_t::BOOL): return "логическое";
+		case static_cast <uint8_t> (json::event_t::BOOL): return "boolean";
 		// Если событие является пустым значением
-		case static_cast <uint8_t> (json::event_t::NIL): return "пусто";
+		case static_cast <uint8_t> (json::event_t::NIL): return "empty";
 		// Если событие является примечанием
-		case static_cast <uint8_t> (json::event_t::COMMENT): return "примечание";
+		case static_cast <uint8_t> (json::event_t::COMMENT): return "note";
 		// Если событие является окончанием документа
-		case static_cast <uint8_t> (json::event_t::DOCUMENT): return "документ окончен";
+		case static_cast <uint8_t> (json::event_t::DOCUMENT): return "document finished";
 		// Если событие является исчерпанием поданного текста
-		case static_cast <uint8_t> (json::event_t::FINISH): return "текст исчерпан";
+		case static_cast <uint8_t> (json::event_t::FINISH): return "text exhausted";
 	}
 	// Выводим название неопознанного события
-	return "неизвестно";
+	return "unknown";
 }
 
 /**
@@ -104,7 +104,7 @@ int main(int argc, char * argv[]) noexcept {
 	// Не используем сам массив параметров приложения
 	(void) argv;
 	// Разбираемый текст документа
-	const string text = R"({"имя": "заказ", "число": 42, "метки": ["новый", "срочный"], "оплачен": false})";
+	const string text = R"({"name": "order", "number": 42, "marks": ["new", "urgent"], "paid": false})";
 	// Объект потокового чтения текста документа
 	json::reader_t reader;
 	/**
@@ -138,9 +138,9 @@ int main(int argc, char * argv[]) noexcept {
 		 */
 		if(!ok){
 			// Выводим причину отказа разбора вместе с местом её
-			cerr << "Разбор отвергнут: " << json::message(reader.error())
-			     << " (строка " << reader.location().line
-			     << ", знак " << reader.location().column << ")" << endl;
+			cerr << "Parse rejected: " << json::message(reader.error())
+			     << " (line " << reader.location().line
+			     << ", character " << reader.location().column << ")" << endl;
 			// Выходим из приложения с кодом ошибки
 			return EXIT_FAILURE;
 		}
@@ -151,8 +151,8 @@ int main(int argc, char * argv[]) noexcept {
 			// Получаем значение очередного события разбора
 			const json::reader_t::value_t value = reader.value();
 			// Выводим вид события разбора вместе с местом его
-			cout << "строка " << reader.location().line
-			     << ", знак " << reader.location().column
+			cout << "line " << reader.location().line
+			     << ", character " << reader.location().column
 			     << ": " << ::naming(reader.event());
 			/**
 			 * Если событие несёт содержимое
@@ -171,9 +171,9 @@ int main(int argc, char * argv[]) noexcept {
 			break;
 	}
 	// Выводим заголовок разбора потока документов
-	cout << endl << "Поток документов NDJSON:" << endl;
+	cout << endl << "NDJSON document stream:" << endl;
 	// Разбираемый поток документов
-	const string stream = "{\"номер\": 1}\n{\"номер\": 2}\n{\"номер\": 3}";
+	const string stream = "{\"number\": 1}\n{\"number\": 2}\n{\"number\": 3}";
 	// Объект дерева документа
 	json::document_t document;
 	// Настройки разбора документа
@@ -193,9 +193,9 @@ int main(int argc, char * argv[]) noexcept {
 		// Извлекаемый номер документа
 		int64_t number = 0;
 		// Выполняем извлечение номера документа
-		value["номер"].value(number);
+		value["number"].value(number);
 		// Выводим номер очередного документа потока
-		cout << "принят документ с номером " << number << endl;
+		cout << "accepted document with number " << number << endl;
 		/**
 		 * Выводим признак продолжения разбора
 		 *
@@ -210,7 +210,7 @@ int main(int argc, char * argv[]) noexcept {
 	 */
 	if(!ok){
 		// Выводим причину отказа разбора
-		cerr << "Разбор потока отвергнут: " << json::message(document.error()) << endl;
+		cerr << "Stream parsing rejected: " << json::message(document.error()) << endl;
 		// Выходим из приложения с кодом ошибки
 		return EXIT_FAILURE;
 	}

@@ -51,7 +51,7 @@ static void build(const string & title, const codec::ini::writer_t::settings_t &
 	// Создаём объект записи текста настроек
 	codec::ini::writer_t writer(settings);
 	// Выполняем запись примечания
-	writer.comment("собрано приложением");
+	writer.comment("built by the application");
 	// Выполняем запись объявления раздела
 	writer.section("server");
 	// Выполняем запись свойства с обозначением узла
@@ -77,7 +77,7 @@ static void build(const string & title, const codec::ini::writer_t::settings_t &
 	 */
 	if(writer.error() != codec::ini::error_t::NONE)
 		// Выводим сведения об обнаруженной ошибке записи
-		cout << "ошибка: " << codec::ini::message(writer.error()) << endl;
+		cout << "error: " << codec::ini::message(writer.error()) << endl;
 	// Выводим собранный текст настроек
 	else cout << writer.text();
 	// Выводим знак конца строки
@@ -105,9 +105,9 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 	// Блокируем неиспользуемую переменную
 	(void) argv;
 	// Выполняем сборку текста настроек наречием по умолчанию
-	::build("наречие по умолчанию", codec::ini::writer_t::settings_t());
+	::build("default dialect", codec::ini::writer_t::settings_t());
 	// Выполняем сборку текста настроек наречием настроек Git
-	::build("наречие настроек Git", codec::ini::writer_t::settings_t::git());
+	::build("Git settings dialect", codec::ini::writer_t::settings_t::git());
 	/**
 	 * Выполняем сборку текста настроек наречием MS Windows
 	 *
@@ -116,23 +116,23 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 	 *       читаемый обратно неверно
 	 *
 	 */
-	::build("наречие MS Windows", codec::ini::writer_t::settings_t::windows());
+	::build("MS Windows dialect", codec::ini::writer_t::settings_t::windows());
 	// Создаём объект записи текста настроек
 	codec::ini::writer_t writer;
 	/**
 	 * Если запись свойства с недопустимым именем отвергнута
 	 */
-	if(!writer.property("имя = со знаком равенства", "значение"))
+	if(!writer.property("name = with equals sign", "value"))
 		// Выводим сведения об обнаруженной ошибке записи
-		cout << "имя свойства отвергнуто: " << codec::ini::message(writer.error()) << endl;
+		cout << "property name rejected: " << codec::ini::message(writer.error()) << endl;
 	// Выполняем сброс записи в исходное состояние
 	writer.reset();
 	/**
 	 * Если запись значения со знаком конца строки отвергнута
 	 */
-	if(!writer.property("key", "первая строка\nвторая строка"))
+	if(!writer.property("key", "first line\nsecond line"))
 		// Выводим сведения об обнаруженной ошибке записи
-		cout << "значение отвергнуто: " << codec::ini::message(writer.error()) << endl;
+		cout << "value rejected: " << codec::ini::message(writer.error()) << endl;
 	// Выводим код успешного выхода из приложения
 	return EXIT_SUCCESS;
 }

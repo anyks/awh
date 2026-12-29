@@ -69,19 +69,19 @@ int32_t main(){
 		 */
 		for(const auto & [fqdn, ip] : cname)
 			// Записываем в лог информацию об успешно резолвленном каноническом имени
-			log::print("Успешно резолвлено каноническое имя %s в IP-адрес: %s (ID: %u)", log::flag_t::INFO, fqdn.c_str(), ip.c_str(), did);
+			log::print("Canonical name %s resolved successfully to IP address: %s (ID: %u)", log::flag_t::INFO, fqdn.c_str(), ip.c_str(), did);
 	}, placeholders::_1, placeholders::_2);
 	// Устанавливаем функцию обратного вызова на событие получения IP-адреса при резолвинге доменного имени
 	dns.on <void (const unit::dns_t::id_t, const event::family_t, const string &, const net::addr_t *)> ("address", [&addr](const unit::dns_t::id_t did, const event::family_t family, const string & domain, const net::addr_t * ip) noexcept -> void {
 		// Устанавливаем IP-адрес события
 		addr.source(ip);
 		// Записываем в лог информацию об успешно резолвленном доменном имени
-		log::print("Успешно резолвлено доменное имя %s в IP-адрес: %s (%s) (ID: %u)", log::flag_t::INFO, domain.c_str(), static_cast <string> (addr).c_str(), (family == event::family_t::IPV4 ? "IPv4" : "IPv6"), did);
+		log::print("Domain name %s resolved successfully to IP address: %s (%s) (ID: %u)", log::flag_t::INFO, domain.c_str(), static_cast <string> (addr).c_str(), (family == event::family_t::IPV4 ? "IPv4" : "IPv6"), did);
 	}, placeholders::_1, placeholders::_2, placeholders::_3, placeholders::_4);
 	// Устанавливаем функцию обратного вызова на событие количества попыток резолвинга доменного имени
 	dns.on <void (const unit::dns_t::id_t, const string &, const uint8_t)> ("attempts", [](const unit::dns_t::id_t did, const string & domain, const uint8_t attempts) noexcept -> void {
 		// Возвращаем количество попыток резолвинга доменного имени
-		log::print("Количество попыток резолвинга доменного имени '%s': attempts=%d (ID: %u)", log::flag_t::WARNING, domain.c_str(), attempts, did);
+		log::print("Domain name resolution attempts for '%s': attempts=%d (ID: %u)", log::flag_t::WARNING, domain.c_str(), attempts, did);
 	}, placeholders::_1, placeholders::_2, placeholders::_3);
 	// Устанавливаем функцию обратного вызова на событие DNS-резолвера
 	dns.on <void (const event::status_t)> ("status", [&dns](const event::status_t status) noexcept -> void {
@@ -92,42 +92,42 @@ int32_t main(){
 			// Если событие DNS-резолвера запущено
 			case static_cast <uint8_t> (event::status_t::LAUNCHED): {
 				// Записываем в лог сообщение о запуске события DNS-резолвера
-				log::print("Событие DNS-резолвера было запущено", log::flag_t::INFO);
+				log::print("DNS resolver event started", log::flag_t::INFO);
 				// Кодируем доменное имя в Punycode
-				log::print("Доменное имя закодированно: %s", log::flag_t::INFO, dns.encode("ремпрофи.рф").c_str());
+				log::print("Domain name encoded: %s", log::flag_t::INFO, dns.encode("ремпрофи.рф").c_str());
 				// Декодируем доменное имя из Punycode
-				log::print("Доменное имя декодированно: %s", log::flag_t::INFO, dns.decode("xn--e1agliedd7a.xn--p1ai").c_str());
+				log::print("Domain name decoded: %s", log::flag_t::INFO, dns.decode("xn--e1agliedd7a.xn--p1ai").c_str());
 				// Выполняем пересортировку адресов в кэше для доменного имени
 				dns.shuffle(event::family_t::IPV4, "www.google.com");
 				// Выполняем поиск доменного имени соответствующему IP-адресу
 				if(!dns.search(dns.issue(), event::family_t::IPV4, "77.88.44.242", 3000))
 					// Записываем ошибку в лог
-					log::print("Не удалось выполнить поиск доменного имени", log::flag_t::CRITICAL);
+					log::print("Failed to look up the domain name", log::flag_t::CRITICAL);
 				// Выполняем резолвинг доменного имени
 				if(!dns.resolve(dns.issue(), event::family_t::IPV4, "www.google.com", 3000))
 					// Записываем ошибку в лог
-					log::print("Не удалось выполнить резолвинг доменного имени", log::flag_t::CRITICAL);
+					log::print("Failed to resolve the domain name", log::flag_t::CRITICAL);
 				// Выполняем резолвинг доменного имени
 				if(!dns.resolve(dns.issue(), event::family_t::IPV4, "gitlab.pgr.local", 3000))
 					// Записываем ошибку в лог
-					log::print("Не удалось выполнить резолвинг доменного имени", log::flag_t::CRITICAL);
+					log::print("Failed to resolve the domain name", log::flag_t::CRITICAL);
 				// Выполняем запрос на получение записей CNAME
 				if(!dns.request(dns.issue(), unit::dns_t::record_t::CNAME, "dns.rambler-co.ru", 3000))
 					// Записываем ошибку в лог
-					log::print("Не удалось выполнить запрос на получение CNAME доменного имени", log::flag_t::CRITICAL);
+					log::print("Failed to query CNAME of the domain name", log::flag_t::CRITICAL);
 				// Выполняем запрос на получение всех записей доменного имени
 				if(!dns.request(dns.issue(), unit::dns_t::record_t::ANY, "ya.ru", 3000))
 					// Записываем ошибку в лог
-					log::print("Не удалось выполнить запрос на получение всех записей доменного имени", log::flag_t::CRITICAL);
+					log::print("Failed to query all records of the domain name", log::flag_t::CRITICAL);
 				// Выполняем запрос на получение записей CNAME
 				if(!dns.request(dns.issue(), unit::dns_t::record_t::CNAME, "www.google.com", 3000))
 					// Записываем ошибку в лог
-					log::print("Не удалось выполнить запрос на получение CNAME доменного имени", log::flag_t::CRITICAL);
+					log::print("Failed to query CNAME of the domain name", log::flag_t::CRITICAL);
 			} break;
 			// Если событие DNS-резолвера остановлено
 			case static_cast <uint8_t> (event::status_t::DESTROYED):
 				// Записываем в лог сообщение об остановке события DNS-резолвера
-				log::print("Событие DNS-резолвера было остановлено", log::flag_t::INFO);
+				log::print("DNS resolver event stopped", log::flag_t::INFO);
 			break;
 		}
 	}, placeholders::_1);

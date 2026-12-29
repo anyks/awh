@@ -56,7 +56,7 @@ static void event(const codec::xml::reader_t & reader) noexcept {
 		 */
 		case static_cast <uint8_t> (codec::xml::event_t::DECLARATION):
 			// Выводим объявленное издание разметки
-			cout << "Объявление разметки: издание " << reader.text() << endl << flush;
+			cout << "Markup declaration: edition " << reader.text() << endl << flush;
 		break;
 		/**
 		 * Если получено начало узла разметки
@@ -98,7 +98,7 @@ static void event(const codec::xml::reader_t & reader) noexcept {
 		 */
 		case static_cast <uint8_t> (codec::xml::event_t::CDATA):
 			// Выводим содержимое раздела дословного текста
-			cout << string((reader.depth() + 1) * 2, ' ') << "[дословно] " << reader.text() << endl << flush;
+			cout << string((reader.depth() + 1) * 2, ' ') << "[verbatim] " << reader.text() << endl << flush;
 		break;
 		/**
 		 * Если получено примечание
@@ -135,7 +135,7 @@ int32_t main(){
 		"</s:Body>"
 		"</s:Envelope>";
 	// Печатаем заголовок разбора текста, поданного целиком
-	cout << " ======== Разбор текста целиком ======== " << endl << flush;
+	cout << " ======== Parsing the whole text ======== " << endl << flush;
 	/**
 	 * Выполняем разбор текста разметки, поданного целиком
 	 */
@@ -147,7 +147,7 @@ int32_t main(){
 		 */
 		if(!reader.feed(data))
 			// Выводим сообщение об ошибке приведения исходного текста
-			cout << "Ошибка: " << codec::xml::message(reader.error()) << endl << flush;
+			cout << "Error: " << codec::xml::message(reader.error()) << endl << flush;
 		/**
 		 * Выполняем перебор всех событий разбора
 		 */
@@ -159,14 +159,14 @@ int32_t main(){
 		 */
 		if(reader.state() == codec::xml::state_t::FAILED)
 			// Выводим сообщение об ошибке разбора с местом её обнаружения
-			cout << "Ошибка: " << codec::xml::message(reader.error())
-				 << " (строка " << reader.errorLocation().line
-				 << ", столбец " << reader.errorLocation().column << ")" << endl << flush;
+			cout << "Error: " << codec::xml::message(reader.error())
+				 << " (line " << reader.errorLocation().line
+				 << ", column " << reader.errorLocation().column << ")" << endl << flush;
 	}
 	// Выводим пустую строку
 	cout << endl << flush;
 	// Печатаем заголовок разбора текста, поданного кусками
-	cout << " ======== Разбор текста кусками по 16 октетов ======== " << endl << flush;
+	cout << " ======== Parsing text in 16-octet chunks ======== " << endl << flush;
 	/**
 	 * Выполняем разбор текста разметки, поданного кусками
 	 *
@@ -200,7 +200,7 @@ int32_t main(){
 			 */
 			if(!reader.feed(data.data() + offset, size, ((offset + size) >= data.size()))){
 				// Выводим сообщение об ошибке приведения исходного текста
-				cout << "Ошибка: " << codec::xml::message(reader.error()) << endl << flush;
+				cout << "Error: " << codec::xml::message(reader.error()) << endl << flush;
 				// Выходим из подачи текста разметки
 				break;
 			}
@@ -215,7 +215,7 @@ int32_t main(){
 			 */
 			if(reader.state() == codec::xml::state_t::FAILED){
 				// Выводим сообщение об ошибке разбора
-				cout << "Ошибка: " << codec::xml::message(reader.error()) << endl << flush;
+				cout << "Error: " << codec::xml::message(reader.error()) << endl << flush;
 				// Выходим из подачи текста разметки
 				break;
 			}
@@ -224,7 +224,7 @@ int32_t main(){
 	// Выводим пустую строку
 	cout << endl << flush;
 	// Печатаем заголовок разбора неправильно построенного текста
-	cout << " ======== Разбор неправильно построенного текста ======== " << endl << flush;
+	cout << " ======== Parsing malformed text ======== " << endl << flush;
 	/**
 	 * Выполняем разбор неправильно построенного текста разметки
 	 *
@@ -234,7 +234,7 @@ int32_t main(){
 	 */
 	{
 		// Неправильно построенный текст разметки
-		const string broken = "<a>\n  <b>содержимое</c>\n</a>";
+		const string broken = "<a>\n  <b>content</c>\n</a>";
 		// Создаём объект потокового чтения текста разметки
 		codec::xml::reader_t reader;
 		// Выполняем передачу неправильно построенного текста разметки
@@ -244,10 +244,10 @@ int32_t main(){
 		 */
 		while(reader.next());
 		// Выводим сообщение об ошибке разбора с местом её обнаружения
-		cout << "Ошибка: " << codec::xml::message(reader.error())
-			 << " (строка " << reader.errorLocation().line
-			 << ", столбец " << reader.errorLocation().column
-			 << ", смещение " << reader.errorLocation().offset << ")" << endl << flush;
+		cout << "Error: " << codec::xml::message(reader.error())
+			 << " (line " << reader.errorLocation().line
+			 << ", column " << reader.errorLocation().column
+			 << ", offset " << reader.errorLocation().offset << ")" << endl << flush;
 	}
 	// Выводим результат работы приложения
 	return EXIT_SUCCESS;

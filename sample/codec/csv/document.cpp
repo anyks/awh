@@ -46,10 +46,10 @@ using namespace std;
  *
  */
 static const char * TEXT =
-	"имя,цена,описание\n"
-	"гвоздь,10,обычный\n"
-	"молоток,250,\"с ручкой, деревянной\"\n"
-	"отвёртка,120,крестовая\n";
+	"name,price,description\n"
+	"nail,10,regular\n"
+	"hammer,250,\"with a wooden handle\"\n"
+	"screwdriver,120,Phillips\n";
 
 /**
  * @brief Функция запуска приложения
@@ -83,12 +83,12 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 	 */
 	if(!document.parse(TEXT)){
 		// Выводим сведения об обнаруженной ошибке разбора
-		cout << "ошибка: " << codec::csv::message(document.error()) << endl;
+		cout << "error: " << codec::csv::message(document.error()) << endl;
 		// Выводим код выхода из приложения с ошибкой
 		return EXIT_FAILURE;
 	}
 	// Выводим размеры разобранной таблицы
-	cout << "записей: " << document.rows() << ", полей: " << document.cols() << endl;
+	cout << "records: " << document.rows() << ", fields: " << document.cols() << endl;
 	/**
 	 * Выполняем перебор всех записей таблицы
 	 */
@@ -102,7 +102,7 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 		 *       из неё, а без заголовка полям остаются одни номера
 		 *
 		 */
-		cout << " — " << document.get(row, "описание");
+		cout << " — " << document.get(row, "description");
 		// Целое число значения поля
 		int64_t price = 0;
 		/**
@@ -115,15 +115,15 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 		cout << endl;
 	}
 	// Выполняем заведение записи в конце таблицы
-	document.append(vector <string> {"пила", "480", "ножовка"});
+	document.append(vector <string> {"saw", "480", "hacksaw"});
 	// Выводим обозначение перезаписи таблицы
-	cout << endl << "== перезапись ==" << endl;
+	cout << endl << "== overwrite ==" << endl;
 	// Выводим перезапись таблицы
 	cout << document.dump();
 	// Объект дерева таблицы для потокового разбора
 	codec::csv::document_t stream(settings);
 	// Выводим обозначение потокового разбора отбором записей
-	cout << endl << "== отбор записей потоковым разбором ==" << endl;
+	cout << endl << "== stream filtering of records ==" << endl;
 	/**
 	 * Выполняем потоковый разбор текста таблицы отбором записей
 	 *

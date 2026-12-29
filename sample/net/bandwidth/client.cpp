@@ -66,9 +66,9 @@ int32_t main(){
 		// Устананавливаем опции события
 		if(engine::options::set(eid, event::options::NO_SIGILL | event::options::NO_SIGPIPE | event::options::REUSE_ADDR | event::options::NO_IO_BLOCK | event::options::CLOSE_ON_EXEC | event::options::TCP_NO_DELAY | event::options::AUTO_RECONNECT))
 			// Записываем в лог сообщение об успешной установке опций события
-			cout << " Успешно установлены опции события!" << endl;
+			cout << " Event options set successfully!" << endl;
 		// Записываем ошибку в лог установки опций события
-		else cout << " Ошибка установки опций события!" << endl;
+		else cout << " Failed to set event options!" << endl;
 		// Устанавливаем IP-адрес события
 		if(engine::address::set(eid, event::address_t::IPV4, "0.0.0.0") && engine::io::bandwidth(eid, event::limiting_t::INGRESS, "100 Mbps") && engine::io::bandwidth(eid, event::limiting_t::EGRESS, "100 Mbps")){
 		// if(engine::address::set(eid, event::address_t::IPV4, "0.0.0.0")){
@@ -370,11 +370,11 @@ int32_t main(){
 						// Отправляем данные клиенту
 						if(engine::io::send(id, reinterpret_cast <const uint8_t *> (message.c_str()), message.size()))
 							// Если данные успешно отправлены
-							log::print("Отправлено: ID=%u, %zu байт, сообщение: %s", log::flag_t::INFO, id, message.size(), message.c_str());
+							log::print("Sent: ID=%u, %zu bytes, message: %s", log::flag_t::INFO, id, message.size(), message.c_str());
 						// Если данные не отправлены
 						else {
 							// Записываем ошибку в лог отправки данных
-							log::print("Ошибка отправки: ID=%u", log::flag_t::CRITICAL, id);
+							log::print("Send error: ID=%u", log::flag_t::CRITICAL, id);
 							// Выходим из цикла отправки данных
 							break;
 						}
@@ -389,12 +389,12 @@ int32_t main(){
 						// Если статус переполнения очереди события
 						case static_cast <uint8_t> (event::status_t::QUEUE_OVERFLOW):
 							// Записываем в лог сообщение о переполнении очереди события
-							cout << " Событие переполнения очереди: ID=" << eid << ", размер доступности: " << size << " байт!" << endl;
+							cout << " Queue overflow event: ID=" << eid << ", available size: " << size << " bytes!" << endl;
 						break;
 						// Если статус доступности очереди события
 						case static_cast <uint8_t> (event::status_t::QUEUE_AVAILABLE): {
 							// Записываем в лог сообщение о доступности очереди события
-							cout << " Событие доступности очереди: ID=" << eid << ", размер доступности: " << size << " байт!" << endl;
+							cout << " Queue availability event: ID=" << eid << ", available size: " << size << " bytes!" << endl;
 							// Запускаем новый цикл отправки данных
 							sendMessage(eid);
 						} break;
@@ -409,12 +409,12 @@ int32_t main(){
 						// Если статус ошибки отправки данных события
 						case static_cast <uint8_t> (event::send_error_t::IO_EVENT):
 							// Записываем в лог сообщение о ошибке отправки данных события
-							log::print("Событие ошибки отправки данных: ID=%u", log::flag_t::CRITICAL, eid);
+							log::print("Event data send error: ID=%u", log::flag_t::CRITICAL, eid);
 						break;
 						// Если статус ошибки отправки данных события из очереди
 						case static_cast <uint8_t> (event::send_error_t::IO_QUEUE):
 							// Записываем в лог сообщение о ошибке отправки данных события из очереди
-							log::print("Событие ошибки отправки данных из очереди: ID=%u", log::flag_t::CRITICAL, eid);
+							log::print("Event queue data send error: ID=%u", log::flag_t::CRITICAL, eid);
 						break;
 					}
 				});
@@ -427,67 +427,67 @@ int32_t main(){
 						// Если статус принятия
 						case static_cast <uint8_t> (event::status_t::ACCEPTED):
 							// Записываем в лог сообщение о принятии события
-							log::print("Событие принято: ID=%u", log::flag_t::INFO, eid);
+							log::print("Event accepted: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если статус уничтожения
 						case static_cast <uint8_t> (event::status_t::DESTROYED):
 							// Записываем в лог сообщение об уничтожении события
-							log::print("Событие подлежит уничтожению: ID=%u", log::flag_t::INFO, eid);
+							log::print("Event is being destroyed: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если статус инициализации
 						case static_cast <uint8_t> (event::status_t::INITIAL):
 							// Записываем в лог сообщение об инициализации события
-							log::print("Событие инициализировано: ID=%u", log::flag_t::INFO, eid);
+							log::print("Event initialized: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если статус запуска события
 						case static_cast <uint8_t> (event::status_t::LAUNCHED):
 							// Записываем в лог сообщение о запуске события
-							log::print("Событие запущено: ID=%u", log::flag_t::INFO, eid);
+							log::print("Event started: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если статус паузы события
 						case static_cast <uint8_t> (event::status_t::PAUSED):
 							// Записываем в лог сообщение о паузе события
-							log::print("Событие на паузе: ID=%u", log::flag_t::INFO, eid);
+							log::print("Event paused: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если статус возобновления события
 						case static_cast <uint8_t> (event::status_t::RESUMED):
 							// Записываем в лог сообщение о возобновлении события
-							log::print("Событие возобновлено: ID=%u", log::flag_t::INFO, eid);
+							log::print("Event resumed: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если статус успешного выполнения события
 						case static_cast <uint8_t> (event::status_t::SUCCESS):
 							// Записываем в лог сообщение о успешном выполнении события
-							log::print("Событие успешно выполнено: ID=%u", log::flag_t::INFO, eid);
+							log::print("Event completed successfully: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если статус неудачного выполнения события
 						case static_cast <uint8_t> (event::status_t::FAILURE):
 							// Записываем в лог сообщение о неудачном выполнении события
-							log::print("Событие выполнено с ошибкой: ID=%u", log::flag_t::CRITICAL, eid);
+							log::print("Event failed: ID=%u", log::flag_t::CRITICAL, eid);
 						break;
 						// Если статус выполнения события в ожидании
 						case static_cast <uint8_t> (event::status_t::PENDING):
 							// Записываем в лог сообщение о выполнении события в ожидании
-							log::print("Событие в ожидании: ID=%u", log::flag_t::INFO, eid);
+							log::print("Event pending: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если статус подключения события
 						case static_cast <uint8_t> (event::status_t::CONNECTED):
 							// Записываем в лог сообщение о подключении события
-							log::print("Событие подключено: ID=%u", log::flag_t::INFO, eid);
+							log::print("Event connected: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если статус отмены события
 						case static_cast <uint8_t> (event::status_t::CANCELLED):
 							// Записываем в лог сообщение об отмене события
-							log::print("Событие отменено: ID=%u", log::flag_t::INFO, eid);
+							log::print("Event canceled: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если статус переподключения события
 						case static_cast <uint8_t> (event::status_t::RECONNECTED):
 							// Записываем в лог сообщение о переподключении события
-							log::print("Событие переподключено: ID=%u", log::flag_t::INFO, eid);
+							log::print("Event reconnected: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если статус прослушивания события
 						case static_cast <uint8_t> (event::status_t::LISTENING):
 							// Записываем в лог сообщение о прослушивании события
-							log::print("Событие прослушивается: ID=%u", log::flag_t::INFO, eid);
+							log::print("Event listening: ID=%u", log::flag_t::INFO, eid);
 						break;
 					}
 				});
@@ -500,7 +500,7 @@ int32_t main(){
 						// Биты в секунду = (байты * 8 бит/байт * 1000 мс/сек) / миллисекунды
 						const double speed = ((bytesSent * 8.0 * 1000.0) / (currentTime - dateSent));
 						// Вычисляем скорость передачи данных в битах в секунду и выводим её на консоль
-						cout << " Скорость передачи данных: ID=" << eid << ", " << (speed / 1000000.) << " Мбит/сек" << endl;
+						cout << " Data transmission rate: ID=" << eid << ", " << (speed / 1000000.) << " Mbit/s" << endl;
 						// Сбрасываем счётчик отправленных байт
 						bytesSent = 0;
 						// Обновляем дату и время последнего отправленного сообщения
@@ -509,7 +509,7 @@ int32_t main(){
 					// Увеличиваем счётчик отправленных байт
 					bytesSent += size;
 					// Записываем в лог сообщение о отправке данных события
-					cout << " Отправлено: ID=" << eid << ", " << size << " байт" << endl;
+					cout << " Sent: ID=" << eid << ", " << size << " bytes" << endl;
 					// Записываем в лог сообщение о переподключении события
 					// log::print("Записано: ID=%u, %zu байт", log::flag_t::INFO, eid, size);
 				}));
@@ -522,7 +522,7 @@ int32_t main(){
 						// Вычисляем скорость передачи данных в битах в секунду и выводим её на консоль
 						const double speed = ((bytesReceived * 8.0 * 1000.0) / (currentTime - dateReceived));
 						// Печатаем скорость передачи (бит/с)
-						cout << " Скорость приёма данных: ID=" << eid << ", " << (speed / 1000000.) << " Мбит/сек" << endl;
+						cout << " Data reception rate: ID=" << eid << ", " << (speed / 1000000.) << " Mbit/s" << endl;
 						// Сбрасываем счётчик полученных байт
 						bytesReceived = 0;
 						// Обновляем дату и время последнего отправленного сообщения
@@ -533,7 +533,7 @@ int32_t main(){
 					// Текст входящего сообщения
 					const string message(reinterpret_cast <const char *> (data), size);
 					// Записываем в лог сообщение о чтении данных
-					cout << " Прочитано: ID=" << eid << ", " << size << " байт, сообщение: " << message << endl;
+					cout << " Read: ID=" << eid << ", " << size << " bytes, message: " << message << endl;
 					// Записываем в лог сообщение о переподключении события
 					// log::print("Прочитано: ID=%u, %zu байт, сообщение: %s", log::flag_t::INFO, eid, size, message.c_str());
 				});
@@ -546,52 +546,52 @@ int32_t main(){
 						// Если ошибка неизвестного события
 						case static_cast <uint8_t> (event::error_t::UNKNOWN):
 							// Записываем ошибку в лог неизвестного события
-							log::print("Неизвестная ошибка события: ID=%u, Описание=%s", log::flag_t::CRITICAL, eid, description.c_str());
+							log::print("Unknown event error: ID=%u, Description=%s", log::flag_t::CRITICAL, eid, description.c_str());
 						break;
 						// Если ошибка недопустимой операции
 						case static_cast <uint8_t> (event::error_t::INVALID):
 							// Записываем ошибку в лог недопустимой операции
-							log::print("Недопустимая операция события: ID=%u, Описание=%s", log::flag_t::CRITICAL, eid, description.c_str());
+							log::print("Invalid event operation: ID=%u, Description=%s", log::flag_t::CRITICAL, eid, description.c_str());
 						break;
 						// Если ошибка доступа запрещёния
 						case static_cast <uint8_t> (event::error_t::ACCESS_DENIED):
 							// Записываем ошибку в лог доступа запрещёния
-							log::print("Доступ к событию запрещён: ID=%u, Описание=%s", log::flag_t::CRITICAL, eid, description.c_str());
+							log::print("Event access denied: ID=%u, Description=%s", log::flag_t::CRITICAL, eid, description.c_str());
 						break;
 						// Если ошибка уже существующего объекта
 						case static_cast <uint8_t> (event::error_t::ALREADY_EXISTS):
 							// Записываем ошибку в лог уже существующего объекта
-							log::print("Объект события уже существует: ID=%u, Описание=%s", log::flag_t::CRITICAL, eid, description.c_str());
+							log::print("Event object already exists: ID=%u, Description=%s", log::flag_t::CRITICAL, eid, description.c_str());
 						break;
 						// Если ошибка доступа к сокету
 						case static_cast <uint8_t> (event::error_t::INVALID_SOCKET):
 							// Записываем ошибку в лог доступа к сокету
-							log::print("Ошибка доступа к сокету события: ID=%u, Описание=%s", log::flag_t::CRITICAL, eid, description.c_str());
+							log::print("Event socket access error: ID=%u, Description=%s", log::flag_t::CRITICAL, eid, description.c_str());
 						break;
 						// Если ошибка некорректного адреса
 						case static_cast <uint8_t> (event::error_t::INVALID_ADDRESS):
 							// Записываем ошибку в лог некорректного адреса
-							log::print("Некорректный адрес события: ID=%u, Описание=%s", log::flag_t::CRITICAL, eid, description.c_str());
+							log::print("Invalid event address: ID=%u, Description=%s", log::flag_t::CRITICAL, eid, description.c_str());
 						break;
 						// Если ошибка ошибки подключения
 						case static_cast <uint8_t> (event::error_t::CONNECTION_FAIL):
 							// Записываем ошибку в лог подключения
-							log::print("Ошибка подключения события: ID=%u, Описание=%s", log::flag_t::CRITICAL, eid, description.c_str());
+							log::print("Event connection error: ID=%u, Description=%s", log::flag_t::CRITICAL, eid, description.c_str());
 						break;
 						// Если ошибка недостаточно ресурсов
 						case static_cast <uint8_t> (event::error_t::INSUFFICIENT_RES):
 							// Записываем ошибку в лог недостаточно ресурсов
-							log::print("Недостаточно ресурсов для события: ID=%u, Описание=%s", log::flag_t::CRITICAL, eid, description.c_str());
+							log::print("Insufficient resources for event: ID=%u, Description=%s", log::flag_t::CRITICAL, eid, description.c_str());
 						break;
 						// Если ошибка события
 						case static_cast <uint8_t> (event::error_t::EVENT_FAIL):
 							// Записываем ошибку в лог события
-							log::print("Ошибка события: ID=%u, Описание=%s", log::flag_t::CRITICAL, eid, description.c_str());
+							log::print("Event error: ID=%u, Description=%s", log::flag_t::CRITICAL, eid, description.c_str());
 						break;
 						// Если объект не найден
 						case static_cast <uint8_t> (event::error_t::NOT_FOUND):
 							// Записываем ошибку в лог события
-							log::print("Объект события не найден: ID=%u, Описание=%s", log::flag_t::CRITICAL, eid, description.c_str());
+							log::print("Event object not found: ID=%u, Description=%s", log::flag_t::CRITICAL, eid, description.c_str());
 						break;
 					}
 				});
@@ -599,7 +599,7 @@ int32_t main(){
 				engine::io::on(eid, static_cast <engine::callback::connect_t> ([&sendMessage](const event::id_t eid, const bool ok) noexcept -> void {
 					// Записываем в лог сообщение о принятии события
 					// log::print("Событие подключения: ID=%u, результат: %s", log::flag_t::INFO, eid, ok ? "YES" : "NO");
-					cout << " Событие подключения: ID=" << eid << ", результат: " << (ok ? "YES" : "NO") << endl;
+					cout << " Connection event: ID=" << eid << ", result: " << (ok ? "YES" : "NO") << endl;
 					// Если подключение успешно
 					if(ok)
 						// Выполняем отправку данных клиенту
@@ -614,62 +614,62 @@ int32_t main(){
 						// Если действие является чтением
 						case static_cast <uint8_t> (event::action_t::READ):
 							// Записываем в лог сообщение о чтении события
-							log::print("Событие на чтение: ID=%u", log::flag_t::INFO, eid);
+							log::print("Event on read: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если действие является записью
 						case static_cast <uint8_t> (event::action_t::WRITE):
 							// Записываем в лог сообщение о записи события
-							log::print("Событие на запись: ID=%u", log::flag_t::INFO, eid);
+							log::print("Event on write: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если действие является подключением
 						case static_cast <uint8_t> (event::action_t::CONNECT):
 							// Записываем в лог сообщение о подключении события
-							log::print("Событие на подключение: ID=%u", log::flag_t::INFO, eid);
+							log::print("Event on connect: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если действие является отключением
 						case static_cast <uint8_t> (event::action_t::DISCONNECT):
 							// Записываем в лог сообщение об отключении события
-							log::print("Событие на отключение: ID=%u", log::flag_t::INFO, eid);
+							log::print("Event on disconnect: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если действие является переподключением
 						case static_cast <uint8_t> (event::action_t::RECONNECT):
 							// Записываем в лог сообщение о переподключении события
-							log::print("Событие на переподключение: ID=%u", log::flag_t::INFO, eid);
+							log::print("Event on reconnect: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если действие является закрытием
 						case static_cast <uint8_t> (event::action_t::CLOSE):
 							// Записываем в лог сообщение о закрытии события
-							log::print("Событие на закрытие подключения: ID=%u", log::flag_t::INFO, eid);
+							log::print("Event on connection close: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если действие является изменением
 						case static_cast <uint8_t> (event::action_t::CHANGE):
 							// Записываем в лог сообщение об изменении события
-							log::print("Событие на изменение: ID=%u", log::flag_t::INFO, eid);
+							log::print("Event on modify: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если действие является удалением
 						case static_cast <uint8_t> (event::action_t::DELETE):
 							// Записываем в лог сообщение об удалении события
-							log::print("Событие на удаление: ID=%u", log::flag_t::INFO, eid);
+							log::print("Event on delete: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если действие является переименованием
 						case static_cast <uint8_t> (event::action_t::RENAME):
 							// Записываем в лог сообщение о переименовании события
-							log::print("Событие на переименование: ID=%u", log::flag_t::INFO, eid);
+							log::print("Event on rename: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если действие является изменением атрибутов
 						case static_cast <uint8_t> (event::action_t::ATTRIB):
 							// Записываем в лог сообщение об изменении атрибутов события
-							log::print("Событие на изменение атрибутов: ID=%u", log::flag_t::INFO, eid);
+							log::print("Event on attribute change: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если действие является отзывом доступа
 						case static_cast <uint8_t> (event::action_t::REVOKE):
 							// Записываем в лог сообщение об отзыве доступа события
-							log::print("Событие на отзыв доступа: ID=%u", log::flag_t::INFO, eid);
+							log::print("Event on access revoke: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если действие является изменением счётчика жёстких ссылок
 						case static_cast <uint8_t> (event::action_t::HDLINK):
 							// Записываем в лог сообщение о изменении счётчика жёстких ссылок события
-							log::print("Событие на изменение счётчика жёстких ссылок: ID=%u", log::flag_t::INFO, eid);
+							log::print("Event on hard link count change: ID=%u", log::flag_t::INFO, eid);
 						break;
 					}
 				});
@@ -686,19 +686,19 @@ int32_t main(){
 						// Выполняем запуск события
 						if(engine::io::launch(eid)){
 							// Записываем в лог сообщение об успешном запуске события
-							cout << " Событие успешно запущено!" << endl;
+							cout << " Event started successfully!" << endl;
 							/**
 							 * Запускаем опрос событий
 							 */
 							while(engine::io::poll());
 						// Записываем ошибку в лог запуска события
-						} else cout << " Ошибка запуска события!" << endl;
+						} else cout << " Failed to start event!" << endl;
 					}
 				}
 			// Если адрес назначения не установлен
-			} else cout << " Ошибка установки адреса сервера!" << endl;
+			} else cout << " Failed to set server address!" << endl;
 		// Если адрес не установлен
-		} else cout << " Ошибка установки адреса клиента!" << endl;
+		} else cout << " Failed to set client address!" << endl;
 	}
 	// Возвращаем результат
 	return 0;

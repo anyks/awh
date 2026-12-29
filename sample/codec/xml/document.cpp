@@ -139,7 +139,7 @@ int32_t main(){
 		"<specVersion><major>1</major><minor>0</minor></specVersion>"
 		"<device>"
 		"<deviceType>urn:schemas-upnp-org:device:InternetGatewayDevice:1</deviceType>"
-		"<friendlyName>Маршрутизатор ANYKS</friendlyName>"
+		"<friendlyName>ANYKS Router</friendlyName>"
 		"<manufacturer>ANYKS</manufacturer>"
 		"<UDN>uuid:12345678-1234-1234-1234-123456789012</UDN>"
 		"<serviceList>"
@@ -165,20 +165,20 @@ int32_t main(){
 	 */
 	if(!document.parse(data)){
 		// Выводим сообщение об ошибке разбора с местом её обнаружения
-		cout << "Ошибка: " << codec::xml::message(document.error())
-			 << " (строка " << document.errorLocation().line
-			 << ", столбец " << document.errorLocation().column << ")" << endl << flush;
+		cout << "Error: " << codec::xml::message(document.error())
+			 << " (line " << document.errorLocation().line
+			 << ", column " << document.errorLocation().column << ")" << endl << flush;
 		// Выводим результат работы приложения
 		return EXIT_FAILURE;
 	}
 	// Печатаем заголовок обхода дерева разметки
-	cout << " ======== Обход дерева разметки ======== " << endl << flush;
+	cout << " ======== Traversing the markup tree ======== " << endl << flush;
 	// Выполняем обход дерева разметки от корневого узла
 	::walk(document.element(), 0);
 	// Выводим количество узлов собранного дерева
-	cout << "Узлов в дереве: " << document.size() << endl << endl << flush;
+	cout << "Nodes in tree: " << document.size() << endl << endl << flush;
 	// Печатаем заголовок выборки по имени
-	cout << " ======== Выборка узлов по имени ======== " << endl << flush;
+	cout << " ======== Node selection by name ======== " << endl << flush;
 	/**
 	 * Выполняем поиск узла вглубь дерева
 	 *
@@ -186,10 +186,10 @@ int32_t main(){
 	 *       узла знать не требуется
 	 *
 	 */
-	cout << "Название устройства: "
+	cout << "Device name: "
 		 << document.element().find("friendlyName", DEVICE_NAMESPACE).text() << endl << flush;
 	// Выполняем поиск узла вглубь дерева
-	cout << "Обозначение устройства: "
+	cout << "Device designation: "
 		 << document.element().find("UDN", DEVICE_NAMESPACE).text() << endl << flush;
 	/**
 	 * Выполняем спуск по уровням дерева
@@ -202,22 +202,22 @@ int32_t main(){
 		.child("device", DEVICE_NAMESPACE)
 		.child("serviceList", DEVICE_NAMESPACE);
 	// Выводим количество служб устройства
-	cout << "Служб устройства: " << list.children("service", DEVICE_NAMESPACE).size() << endl << flush;
+	cout << "Device services: " << list.children("service", DEVICE_NAMESPACE).size() << endl << flush;
 	/**
 	 * Выполняем перебор всех служб устройства
 	 */
 	for(const codec::xml::node_t & service : list.children("service", DEVICE_NAMESPACE)){
 		// Выводим обозначение вида очередной службы
-		cout << "  Служба: " << service.child("serviceType", DEVICE_NAMESPACE).text() << endl << flush;
+		cout << "  Service: " << service.child("serviceType", DEVICE_NAMESPACE).text() << endl << flush;
 		// Выводим адрес управления очередной службой
-		cout << "    Управление: " << service.child("controlURL", DEVICE_NAMESPACE).text() << endl << flush;
+		cout << "    Control: " << service.child("controlURL", DEVICE_NAMESPACE).text() << endl << flush;
 		// Выводим адрес подписки на события очередной службы
-		cout << "    Подписка:   " << service.child("eventSubURL", DEVICE_NAMESPACE).text() << endl << flush;
+		cout << "    Subscription:   " << service.child("eventSubURL", DEVICE_NAMESPACE).text() << endl << flush;
 	}
 	// Выводим пустую строку
 	cout << endl << flush;
 	// Печатаем заголовок обращения к непригодному узлу
-	cout << " ======== Обращение к отсутствующему узлу ======== " << endl << flush;
+	cout << " ======== Accessing a missing node ======== " << endl << flush;
 	/**
 	 * Выполняем поиск узла, которого в дереве нет
 	 *
@@ -231,9 +231,9 @@ int32_t main(){
 		.child("nothing")
 		.next();
 	// Выводим признак пригодности отсутствующего узла
-	cout << "Узел обнаружен: " << (missing.valid() ? "да" : "нет") << endl << flush;
+	cout << "Node detected: " << (missing.valid() ? "yes" : "no") << endl << flush;
 	// Выводим содержимое отсутствующего узла
-	cout << "Содержимое пусто: " << (missing.text().empty() ? "да" : "нет") << endl << flush;
+	cout << "Content is empty: " << (missing.text().empty() ? "yes" : "no") << endl << flush;
 	/**
 	 * Выполняем поиск узла без учёта пространства имён
 	 *
@@ -241,8 +241,8 @@ int32_t main(){
 	 *       пространства имён не находится
 	 *
 	 */
-	cout << "Поиск без пространства имён: "
-		 << (document.element().find("friendlyName").valid() ? "найден" : "не найден") << endl << flush;
+	cout << "Lookup without namespace: "
+		 << (document.element().find("friendlyName").valid() ? "found" : "not found") << endl << flush;
 	// Выводим результат работы приложения
 	return EXIT_SUCCESS;
 }

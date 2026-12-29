@@ -70,7 +70,7 @@ int32_t main(){
 		// Замеряем время начала работы для интервала времени
 		auto shift = chrono::system_clock::now();
 		// Записываем в лог сообщение о срабатывании таймера
-		log::print("Таймер сработал: ID=%u, %u seconds", log::flag_t::INFO, eid, chrono::duration_cast <chrono::seconds> (shift - ts).count());
+		log::print("Timer fired: ID=%u, %u seconds", log::flag_t::INFO, eid, chrono::duration_cast <chrono::seconds> (shift - ts).count());
 	}, placeholders::_1);
 	// Количество срабатываний интервала
 	uint8_t count = 0;
@@ -79,7 +79,7 @@ int32_t main(){
 		// Замеряем время начала работы для интервала времени
 		auto shift = chrono::system_clock::now();
 		// Записываем в лог сообщение о срабатывании интервала
-		log::print("Интервал сработал: ID=%u, %u seconds", log::flag_t::INFO, eid, chrono::duration_cast <chrono::seconds> (shift - is).count());
+		log::print("Interval fired: ID=%u, %u seconds", log::flag_t::INFO, eid, chrono::duration_cast <chrono::seconds> (shift - is).count());
 		// Замеряем время начала работы для интервала времени
 		is = ::move(shift);
 		// Если таймер отработал 10 раз, выходим

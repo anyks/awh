@@ -193,7 +193,7 @@ int32_t main(){
 			// Считаем доли обхода
 			rounds++;
 			// Печатаем границу доли обхода
-			cout << " !!!! ---- часть обхода " << rounds << (done ? " (обход довершён)" : "") << endl;
+			cout << " !!!! ---- traversal part " << rounds << (done ? " (traversal completed)" : "") << endl;
 		}
 	}
 	/**

@@ -48,7 +48,7 @@ namespace {
 	 */
 	void dump(const char * title, const std::vector <uint8_t> & record) noexcept {
 		// Выводим заголовок вывода
-		std::cout << title << " (" << record.size() << " окт.):" << std::endl;
+		std::cout << title << " (" << record.size() << " oct.):" << std::endl;
 		/**
 		 * Перебираем октеты записи
 		 */
@@ -97,15 +97,15 @@ static bool assemble(abc::writer_t & writer) noexcept {
 		// Выходим из метода: сборка отказала
 		return false;
 	// Укладываем имя поля службы
-	if(!writer.text("служба"))
+	if(!writer.text("service"))
 		// Выходим из метода: сборка отказала
 		return false;
 	// Укладываем название службы
-	if(!writer.text("заказы"))
+	if(!writer.text("orders"))
 		// Выходим из метода: сборка отказала
 		return false;
 	// Укладываем имя поля версии
-	if(!writer.text("версия"))
+	if(!writer.text("version"))
 		// Выходим из метода: сборка отказала
 		return false;
 	/**
@@ -119,7 +119,7 @@ static bool assemble(abc::writer_t & writer) noexcept {
 		// Выходим из метода: сборка отказала
 		return false;
 	// Укладываем имя поля отметки времени
-	if(!writer.text("отметка"))
+	if(!writer.text("timestamp"))
 		// Выходим из метода: сборка отказала
 		return false;
 	/**
@@ -133,7 +133,7 @@ static bool assemble(abc::writer_t & writer) noexcept {
 		// Выходим из метода: сборка отказала
 		return false;
 	// Укладываем имя поля опознавателя
-	if(!writer.text("опознаватель"))
+	if(!writer.text("id"))
 		// Выходим из метода: сборка отказала
 		return false;
 	// Опознаватель записи шириною в шестнадцать октетов
@@ -152,7 +152,7 @@ static bool assemble(abc::writer_t & writer) noexcept {
 		// Выходим из метода: сборка отказала
 		return false;
 	// Укладываем имя поля цены
-	if(!writer.text("цена"))
+	if(!writer.text("price"))
 		// Выходим из метода: сборка отказала
 		return false;
 	// Величина цены: 12345 при разряде -2 даёт 123.45
@@ -169,7 +169,7 @@ static bool assemble(abc::writer_t & writer) noexcept {
 		// Выходим из метода: сборка отказала
 		return false;
 	// Укладываем имя поля груза
-	if(!writer.text("груз"))
+	if(!writer.text("payload"))
 		// Выходим из метода: сборка отказала
 		return false;
 	// Содержимое груза
@@ -185,7 +185,7 @@ static bool assemble(abc::writer_t & writer) noexcept {
 		// Выходим из метода: сборка отказала
 		return false;
 	// Укладываем имя поля узлов
-	if(!writer.text("узлы"))
+	if(!writer.text("nodes"))
 		// Выходим из метода: сборка отказала
 		return false;
 	/**
@@ -242,7 +242,7 @@ int main(int argc, char * argv[]) noexcept {
 	// Выполняем сборку записи ответа службы
 	if(!::assemble(writer)){
 		// Выводим сообщение об отказе сборки
-		cout << "Сборка записи отказала: " << abc::message(writer.error()) << endl;
+		cout << "Failed to build record: " << abc::message(writer.error()) << endl;
 		// Выходим из приложения
 		return EXIT_FAILURE;
 	}
@@ -256,12 +256,12 @@ int main(int argc, char * argv[]) noexcept {
 	 */
 	if(!writer.complete()){
 		// Выводим сообщение о незавершённости записи
-		cout << "Запись не завершена: остались незакрытые вместимые" << endl;
+		cout << "Record is incomplete: unclosed containers remain" << endl;
 		// Выходим из приложения
 		return EXIT_FAILURE;
 	}
 	// Выводим собранную запись
-	::dump("Запись ответа службы", writer.record());
+	::dump("Service response record", writer.record());
 	// Выполняем сброс сборки бинарной записи
 	writer.reset();
 	// Содержимое, живущее дольше выдачи записи
@@ -284,7 +284,7 @@ int main(int argc, char * argv[]) noexcept {
 	 */
 	if(writer.blob(attachment, sizeof(attachment)))
 		// Выводим собранную запись
-		::dump("Запись с укладкой ссылкой", writer.record());
+		::dump("Record packed with reference", writer.record());
 	/**
 	 * Выполняем сборку многих записей ОДНОЙ сборкой
 	 *
@@ -297,7 +297,7 @@ int main(int argc, char * argv[]) noexcept {
 	 *       стоит он одной строки
 	 *
 	 */
-	cout << endl << "Сборка потока записей одной сборкой:" << endl;
+	cout << endl << "Assembling record stream in one pass:" << endl;
 	// Общий размер собранных записей
 	size_t total = 0;
 	/**
@@ -308,12 +308,12 @@ int main(int argc, char * argv[]) noexcept {
 		writer.reset();
 		// Выполняем сборку очередной записи потока
 		if(writer.mapBegin(static_cast <uint64_t> (1)) &&
-		   writer.text("номер") && writer.number(i) && writer.mapEnd())
+		   writer.text("number") && writer.number(i) && writer.mapEnd())
 			// Выполняем учёт размера собранной записи
 			total += writer.record().size();
 	}
 	// Выводим итог сборки потока записей
-	cout << "  собрано 5 записей, всего " << total << " окт." << endl;
+	cout << "  5 records collected, total " << total << " octets" << endl;
 	// Выходим из приложения
 	return EXIT_SUCCESS;
 }

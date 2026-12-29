@@ -124,7 +124,7 @@ static void report(const event::id_t eid) noexcept {
 		// Выходим из функции
 		return;
 	// Выводим итог приёма
-	log::print("ИТОГ: подключение=%u октетов=%zu записей=%zu сумма=%016llX", log::flag_t::INFO,
+	log::print("SUMMARY: connection=%u octets=%zu records=%zu sum=%016llX", log::flag_t::INFO,
 		eid, i->second.bytes, i->second.records, static_cast <unsigned long long> (i->second.hash));
 	// Снимаем учёт по завершённому подключению
 	__counters__.erase(i);
@@ -149,7 +149,7 @@ int32_t main(int32_t argc, char * argv[]){
 	// Если вид сокета не назван
 	if(argc < 2){
 		// Выводим порядок запуска
-		cout << " Запуск: " << argv[0] << " <STREAM|SEQPACKET> [порт] [адрес]" << endl;
+		cout << " Usage: " << argv[0] << " <STREAM|SEQPACKET> [port] [addr]" << endl;
 		// Выходим с ошибкой
 		return EXIT_FAILURE;
 	}
@@ -170,7 +170,7 @@ int32_t main(int32_t argc, char * argv[]){
 	// Если завести движок не удалось
 	if(!engine::io::initialize()){
 		// Выводим сообщение об ошибке
-		log::print("Движок завести не удалось", log::flag_t::CRITICAL);
+		log::print("Failed to initialize the engine", log::flag_t::CRITICAL);
 		// Выходим с ошибкой
 		return EXIT_FAILURE;
 	}
@@ -194,14 +194,14 @@ int32_t main(int32_t argc, char * argv[]){
 	// Если установить адрес прослушивания не удалось
 	if(!engine::address::set(eid, event::address_t::IPV4, address)){
 		// Выводим сообщение об ошибке
-		log::print("Адрес прослушивания установить не удалось: %s", log::flag_t::CRITICAL, address.c_str());
+		log::print("Failed to set listening address: %s", log::flag_t::CRITICAL, address.c_str());
 		// Выходим с ошибкой
 		return EXIT_FAILURE;
 	}
 	// Устанавливаем отклик принятия подключения
 	engine::io::on(eid, static_cast <engine::callback::accept_t> ([](const event::id_t sid, const event::id_t cid) noexcept -> void {
 		// Выводим сообщение о принятом подключении
-		log::print("Принято подключение: %u", log::flag_t::INFO, cid);
+		log::print("Connection accepted: %u", log::flag_t::INFO, cid);
 		// Заводим учёт по принятому подключению
 		__counters__.emplace(cid, counter_t());
 		// Устанавливаем опции принятого подключения
@@ -267,26 +267,26 @@ int32_t main(int32_t argc, char * argv[]){
 	// Если зафиксировать настройки события не удалось
 	if(!engine::io::commit(eid)){
 		// Выводим сообщение об ошибке
-		log::print("Настройки события зафиксировать не удалось", log::flag_t::CRITICAL);
+		log::print("Failed to commit event settings", log::flag_t::CRITICAL);
 		// Выходим с ошибкой
 		return EXIT_FAILURE;
 	}
 	// Если включить прослушивание не удалось
 	if(!engine::io::listen(eid, 64)){
 		// Выводим сообщение об ошибке
-		log::print("Прослушивание включить не удалось", log::flag_t::CRITICAL);
+		log::print("Failed to enable listening", log::flag_t::CRITICAL);
 		// Выходим с ошибкой
 		return EXIT_FAILURE;
 	}
 	// Если запустить событие не удалось
 	if(!engine::io::launch(eid)){
 		// Выводим сообщение об ошибке
-		log::print("Событие запустить не удалось", log::flag_t::CRITICAL);
+		log::print("Failed to start event", log::flag_t::CRITICAL);
 		// Выходим с ошибкой
 		return EXIT_FAILURE;
 	}
 	// Выводим сообщение о запуске
-	log::print("Сервер запущен: %s:%u вид сокета %s", log::flag_t::INFO,
+	log::print("Server started: %s:%u socket type %s", log::flag_t::INFO,
 		address.c_str(), port, (stream ? "STREAM" : "SEQPACKET"));
 	// Крутим цикл событий
 	while(engine::io::poll());
@@ -309,7 +309,7 @@ int32_t main(int32_t argc, char * argv[]){
  */
 int32_t main([[maybe_unused]] int32_t argc, [[maybe_unused]] char * argv[]){
 	// Выводим сообщение о невозможности работы
-	std::cout << " Протокол SCTP этой операционной системой не поддерживается" << std::endl;
+	std::cout << " The SCTP protocol is not supported by this operating system" << std::endl;
 	// Выходим с ошибкой
 	return EXIT_FAILURE;
 }

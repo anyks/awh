@@ -58,8 +58,8 @@ static void protection(const char * title, const alloc::shelter_t & shelter) noe
 	 * хуже честного отказа: годится ли она, решает звавший, а не распределитель
 	 */
 	::printf("%s\n", title);
-	::printf("  укрыт от снимка памяти: %s\n", (shelter.hidden ? "да" : "НЕТ"));
-	::printf("  запрещена подкачка: %s\n", (shelter.wired ? "да" : "НЕТ"));
+	::printf("  protected from memory snapshot: %s\n", (shelter.hidden ? "yes" : "NO"));
+	::printf("  swapping disabled: %s\n", (shelter.wired ? "yes" : "NO"));
 }
 /**
  * @brief Метод, показывающий прямую выдачу укрытой памяти
@@ -79,14 +79,14 @@ static void direct() noexcept {
 	// Если выдать укрытую память не вышло
 	if(secret == nullptr){
 		// Сообщаем о неудаче
-		::printf("Укрытую память выдать не удалось\n");
+		::printf("Failed to allocate concealed memory\n");
 		// Выходим из метода
 		return;
 	}
 	// Заполняем выданное содержимым
 	::memcpy(secret, "0123456789abcdef0123456789abcdef0123456789abcde", 48);
 	// Печатаем состоявшуюся защиту
-	::protection("\nПрямая выдача укрытой памяти под опознаватель сеанса", shelter);
+	::protection("\nDirect allocation of concealed memory for a session id", shelter);
 	/**
 	 * Спрашиваем распределитель, чем он считает выданный адрес
 	 *
@@ -94,8 +94,8 @@ static void direct() noexcept {
 	 */
 	const alloc::region_t region = alloc::allocator::resolve(secret);
 	// Печатаем то, чем распределитель считает выданный адрес
-	::printf("  разбор адреса: %s, размер %zu байт\n",
-	 ((region.origin == alloc::origin_t::LIVE) ? "живой выданный блок" : "НЕ живой блок"), region.size);
+	::printf("  address parse: %s, size %zu bytes\n",
+	 ((region.origin == alloc::origin_t::LIVE) ? "live allocated block" : "NOT a live block"), region.size);
 	/**
 	 * Возвращаем укрытую память через `release`, а НЕ через `free`
 	 *
@@ -108,7 +108,7 @@ static void direct() noexcept {
 	 */
 	alloc::allocator::release(secret);
 	// Сообщаем о возврате
-	::printf("  память возвращена через release, содержимое затёрто распределителем\n");
+	::printf("  memory returned via release, contents wiped by allocator\n");
 }
 /**
  * @brief Метод, показывающий хранилища языка на укрытой памяти
@@ -134,7 +134,7 @@ static void containers() noexcept {
 	 * месте и к распределителю не обращается вовсе. Пароль на десяток знаков, положенный
 	 * в такую строку, укрытым НЕ станет, и это свойство языка, а не наш пробел
 	 */
-	secret_t password("пароль, что длиннее внутреннего запаса строки и оттого лежит в укрытой памяти");
+	secret_t password("password longer than the internal string reserve and therefore stored in concealed memory");
 	// Заводим ключ на укрытой памяти
 	key_t key(64, 0xA5);
 	// Заводим хранилище ключей на укрытой памяти
@@ -142,10 +142,10 @@ static void containers() noexcept {
 	// Кладём ключ в хранилище
 	store.emplace(password, key);
 	// Печатаем свод по хранилищам
-	::printf("\nХранилища языка на укрытой памяти\n");
-	::printf("  длина пароля: %zu знаков\n", password.size());
-	::printf("  длина ключа: %zu байт\n", key.size());
-	::printf("  записей в хранилище: %zu\n", store.size());
+	::printf("\nLanguage storages in concealed memory\n");
+	::printf("  password length: %zu characters\n", password.size());
+	::printf("  key length: %zu bytes\n", key.size());
+	::printf("  records in storage: %zu\n", store.size());
 	/**
 	 * Спрашиваем распределитель, чем он считает содержимое строки
 	 *
@@ -155,8 +155,8 @@ static void containers() noexcept {
 	 */
 	const alloc::region_t region = alloc::allocator::resolve(password.data());
 	// Печатаем то, чем распределитель считает содержимое строки
-	::printf("  содержимое строки: %s\n",
-	 ((region.origin == alloc::origin_t::LIVE) ? "лежит в укрытой памяти" : "лежит ВНУТРИ объекта (запас строки)"));
+	::printf("  line content: %s\n",
+	 ((region.origin == alloc::origin_t::LIVE) ? "lies in concealed memory" : "lies INSIDE the object (string reserve)"));
 	/**
 	 * Хранилища освобождать вручную не нужно
 	 *
@@ -187,9 +187,9 @@ static void expense() noexcept {
 	 * Просили 256 байт, а взято у системы кратно странице на КАЖДУЮ выдачу: мельче
 	 * страницы система укрытие не выдаёт
 	 */
-	::printf("\nЦена страничной выдачи\n");
-	::printf("  запрошено: %zu байт (%zu выдач по 16)\n", (count * 16), count);
-	::printf("  взято у системы: %zu байт\n", ((after > before) ? (after - before) : 0));
+	::printf("\nPage allocation cost\n");
+	::printf("  requested: %zu bytes (%zu allocations of 16)\n", (count * 16), count);
+	::printf("  taken from system: %zu bytes\n", ((after > before) ? (after - before) : 0));
 	// Выполняем перебор выданных блоков
 	for(size_t i = 0; i < count; i++){
 		// Если блок выдан

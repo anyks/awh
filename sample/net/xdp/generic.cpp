@@ -81,21 +81,21 @@
 	 */
 	static void usage(const char * name) noexcept {
 		// Печатаем заголовок примера
-		cout << "Узел AF_XDP обобщённого режима AWH" << endl << endl;
+		cout << "AWH generic-mode AF_XDP socket" << endl << endl;
 		// Печатаем строку запуска
-		cout << "Запуск: " << name << " --iface <имя> [доводы]" << endl << endl;
+		cout << "Usage: " << name << " --iface <name> [options]" << endl << endl;
 		// Печатаем довод названия устройства
-		cout << "  --iface <имя>     сетевое устройство (обязательно), например eth0" << endl;
+		cout << "  --iface <name>    network device (required), e.g. eth0" << endl;
 		// Печатаем довод номера очереди
-		cout << "  --queue <номер>   очередь устройства (по умолчанию 0)" << endl;
+		cout << "  --queue <index>   device queue index (default 0)" << endl;
 		// Печатаем довод числа кадров
-		cout << "  --count <число>   число кадров отправки (по умолчанию 3)" << endl;
+		cout << "  --count <n>       number of frames to send (default 3)" << endl;
 		// Печатаем довод справки
-		cout << "  --help            напечатать этот текст" << endl << endl;
+		cout << "  --help            print this text" << endl << endl;
 		// Печатаем пояснение о правах
-		cout << "Права суперпользователя обязательны: заведение узла AF_XDP требует CAP_NET_ADMIN." << endl;
+		cout << "Root privileges are required: creating an AF_XDP socket requires CAP_NET_ADMIN." << endl;
 		// Печатаем пояснение о безопасности режима
-		cout << "Программа BPF не крепится: трафик не перенаправляется, кольцо приёма тихо, связь машины не нарушается." << endl;
+		cout << "BPF program not attached: traffic is not redirected, the receive ring is quiet, host connectivity is unaffected." << endl;
 	}
 	/**
 	 * @brief Функция разбора доводов запуска
@@ -124,7 +124,7 @@
 				// Если значение довода не передано
 				if((i + 1) >= argc){
 					// Сообщаем о доводе без значения
-					cout << "Довод \"" << arg << "\" требует значения" << endl;
+					cout << "Argument \"" << arg << "\" requires a value" << endl;
 					// Возвращаем отказ разбора
 					return false;
 				}
@@ -145,7 +145,7 @@
 				// Иначе довод неизвестен
 				else {
 					// Сообщаем о неизвестном доводе
-					cout << "Неизвестный довод \"" << arg << "\"" << endl;
+					cout << "Unknown argument \"" << arg << "\"" << endl;
 					// Возвращаем отказ разбора
 					return false;
 				}
@@ -154,7 +154,7 @@
 		// Если устройство не названо, работать не на чем
 		if(params.iface.empty()){
 			// Сообщаем об обязательном доводе
-			cout << "Довод --iface обязателен" << endl;
+			cout << "Argument --iface is required" << endl;
 			// Возвращаем отказ разбора
 			return false;
 		}
@@ -205,16 +205,16 @@
 		// Если ядро не несёт AF_XDP, показывать нечего
 		if(!engine::xdp::supported()){
 			// Сообщаем об отсутствии поддержки ядром
-			log::print("Ядро не поддерживает AF_XDP", log::flag_t::CRITICAL);
+			log::print("Kernel does not support AF_XDP", log::flag_t::CRITICAL);
 			// Возвращаем отказ
 			return EXIT_FAILURE;
 		}
 		// Сообщаем о поддержке AF_XDP ядром
-		log::print("Ядро поддерживает AF_XDP", log::flag_t::INFO);
+		log::print("Kernel supports AF_XDP", log::flag_t::INFO);
 		// Инициализируем асинхронный движок ввода-вывода
 		if(!engine::io::initialize()){
 			// Сообщаем об отказе инициализации движка
-			log::print("Ошибка инициализации движка ввода-вывода", log::flag_t::CRITICAL);
+			log::print("I/O engine initialization error", log::flag_t::CRITICAL);
 			// Возвращаем отказ
 			return EXIT_FAILURE;
 		}
@@ -223,18 +223,18 @@
 		// Если узел не заведён, датапуть недоступен
 		if(id == 0){
 			// Сообщаем об отказе заведения узла
-			log::print("Узел AF_XDP не заведён: устройство=%s, очередь=%u (нужны права CAP_NET_ADMIN)", log::flag_t::CRITICAL, params.iface.c_str(), params.queue);
+			log::print("AF_XDP socket not created: device=%s, queue=%u (CAP_NET_ADMIN required)", log::flag_t::CRITICAL, params.iface.c_str(), params.queue);
 			// Возвращаем отказ
 			return EXIT_FAILURE;
 		}
 		// Сообщаем о заведении узла и его режиме
-		log::print("Узел заведён: ID=%u, устройство=%s, очередь=%u, режим=%s", log::flag_t::INFO, id, params.iface.c_str(), params.queue, ((engine::xdp::mode(id) == net::xdp::mode_t::NATIVE) ? "native" : "generic"));
+		log::print("Socket created: ID=%u, device=%s, queue=%u, mode=%s", log::flag_t::INFO, id, params.iface.c_str(), params.queue, ((engine::xdp::mode(id) == net::xdp::mode_t::NATIVE) ? "native" : "generic"));
 		// Канальный адрес устройства-получателя кадра
 		uint8_t mac[ETH_ALEN];
 		// Если канальный адрес не получен, кадр не адресовать
 		if(!deviceMac(params.iface, mac)){
 			// Сообщаем об отказе извлечения адреса
-			log::print("Канальный адрес устройства %s не получен", log::flag_t::CRITICAL, params.iface.c_str());
+			log::print("Link-layer address of device %s not obtained", log::flag_t::CRITICAL, params.iface.c_str());
 			// Сносим заведённый узел
 			engine::xdp::destroy(id);
 			// Возвращаем отказ
@@ -263,9 +263,9 @@
 			// Отправляем кадр через узел
 			if(engine::xdp::send(id, frame, static_cast <uint32_t> (sizeof(frame))))
 				// Сообщаем об отправке кадра
-				log::print("Кадр отправлен: ID=%u, номер=%u, %zu байт", log::flag_t::INFO, id, (i + 1), sizeof(frame));
+				log::print("Frame sent: ID=%u, number=%u, %zu bytes", log::flag_t::INFO, id, (i + 1), sizeof(frame));
 			// Иначе сообщаем об отказе отправки
-			else log::print("Ошибка отправки кадра: ID=%u, номер=%u", log::flag_t::CRITICAL, id, (i + 1));
+			else log::print("Failed to send frame: ID=%u, number=%u", log::flag_t::CRITICAL, id, (i + 1));
 		}
 		// Буфер ручного приёма из кольца RX
 		uint8_t buffer[2048];
@@ -290,16 +290,16 @@
 			// Учитываем принятый кадр
 			received++;
 			// Сообщаем о принятном кадре
-			log::print("Кадр принят вручную: ID=%u, %d байт", log::flag_t::INFO, id, size);
+			log::print("Frame received manually: ID=%u, %d bytes", log::flag_t::INFO, id, size);
 		}
 		// Сообщаем итог ручного приёма
-		log::print("Ручной приём завершён: ID=%u, кадров=%u", log::flag_t::INFO, id, received);
+		log::print("Manual receive complete: ID=%u, frames=%u", log::flag_t::INFO, id, received);
 		// Сносим узел датапути AF_XDP
 		if(engine::xdp::destroy(id))
 			// Сообщаем об уничтожении узла
-			log::print("Узел уничтожен: ID=%u", log::flag_t::INFO, id);
+			log::print("Node destroyed: ID=%u", log::flag_t::INFO, id);
 		// Иначе сообщаем об отказе уничтожения
-		else log::print("Ошибка уничтожения узла: ID=%u", log::flag_t::CRITICAL, id);
+		else log::print("Node destruction error: ID=%u", log::flag_t::CRITICAL, id);
 		// Возвращаем успех
 		return EXIT_SUCCESS;
 	}
@@ -367,9 +367,9 @@
 		 */
 		fmk::initialize();
 		// Сообщаем о причине отсутствия примера
-		cout << "Спутник AF_XDP не собран: он есть только под Linux и включается" << endl;
+		cout << "AF_XDP helper not built: it is available only on Linux and is enabled" << endl;
 		// Сообщаем о выборе сборки, каком спутник включается
-		cout << "выбором -DCMAKE_BUILD_XDP=ON при наличии libbpf и libxdp." << endl;
+		cout << "by passing -DCMAKE_BUILD_XDP=ON when libbpf and libxdp are available." << endl;
 		// Возвращаем успех: отказ здесь означает лишь отсутствие спутника
 		return EXIT_SUCCESS;
 	}

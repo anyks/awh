@@ -96,7 +96,7 @@ class Executor {
 				// Если событие клиента остановлено
 				case static_cast <uint8_t> (event::status_t::DESTROYED):
 					// Записываем в лог сообщение об остановке события клиента
-					log::print("Событие клиента было остановлено", log::flag_t::INFO);
+					log::print("Client event stopped", log::flag_t::INFO);
 				break;
 			}
 		}
@@ -242,9 +242,9 @@ int32_t main(){
 	// Устананавливаем опции события
 	if(client.setOptions(event::options::NO_SIGILL | event::options::NO_SIGPIPE | event::options::REUSE_ADDR | event::options::NO_IO_BLOCK | event::options::CLOSE_ON_EXEC | event::options::TCP_NO_DELAY))
 		// Записываем в лог сообщение об успешной установке опций события
-		cout << " Успешно установлены опции события!" << endl;
+		cout << " Event options set successfully!" << endl;
 	// Записываем ошибку в лог установки опций события
-	else cout << " Ошибка установки опций события!" << endl;
+	else cout << " Failed to set event options!" << endl;
 	// Устанавливаем порт и целевой хост сервера
 	if(client.setTarget("localhost") && client.setTargetPort(2222)){
 		// Устанавливаем таймаут клиента на чтение данных 6 секунд

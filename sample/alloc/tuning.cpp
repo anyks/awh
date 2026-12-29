@@ -285,7 +285,7 @@ namespace {
 		// Если выдача отказывала
 		if(outcome.refused > 0)
 			// Печатаем предупреждение об отказах выдачи
-			::printf("   ОТКАЗОВ ВЫДАЧИ: %zu - замер шёл на неполной нагрузке", outcome.refused);
+			::printf("   ALLOCATION FAILURES: %zu - measurement ran under incomplete load", outcome.refused);
 		// Переводим строку
 		::printf("\n");
 	}
@@ -340,14 +340,14 @@ int32_t main() noexcept {
 	 */
 	if(!alloc::allocator::capture(alloc::allocator::options())){
 		// Сообщаем об отказе захвата
-		::printf("Захватить выдачу памяти не удалось\n");
+		::printf("Failed to capture memory allocation\n");
 		// Выводим неуспешный код выхода
 		return EXIT_FAILURE;
 	}
 	// Печатаем заголовок свода
-	::printf("Нагрузка: %zu блоков разом, %zu оборотов, размеры от 16 байт до 4 КБ\n\n", HELD, ROUNDS);
+	::printf("Load: %zu blocks at once, %zu iterations, sizes from 16 bytes to 4 KB\n\n", HELD, ROUNDS);
 	// Печатаем шапку свода
-	::printf("  настройка                            %8s  %9s\n", "нс/оп", "куча,КБ");
+	::printf("  setting                              %8s  %9s\n", "ns/op", "heap,KB");
 	// Печатаем черту свода
 	::printf("  %s\n", "-------------------------------------------------------");
 	/**
@@ -357,7 +357,7 @@ int32_t main() noexcept {
 		// Приводим распределитель к исходному состоянию
 		::settle();
 		// Печатаем исход прогона на умолчаниях
-		::report("по умолчанию", ::measure(1));
+		::report("default", ::measure(1));
 	}
 	/**
 	 * Опускаем предел кэшей потоков
@@ -376,7 +376,7 @@ int32_t main() noexcept {
 		// Применяем настройки
 		alloc::allocator::options(options);
 		// Печатаем исход прогона с опущенным пределом кэшей
-		::report("предел кэшей 256 КБ", ::measure(1));
+		::report("cache limit 256 KB", ::measure(1));
 	}
 	/**
 	 * Поднимаем границу разрядов
@@ -396,7 +396,7 @@ int32_t main() noexcept {
 		// Применяем настройки
 		alloc::allocator::options(options);
 		// Печатаем исход прогона с поднятой границей разрядов
-		::report("граница разрядов 128 КБ", ::measure(1));
+		::report("size class boundary 128 KB", ::measure(1));
 	}
 	/**
 	 * Прогоняем нагрузку несколькими потоками
@@ -405,7 +405,7 @@ int32_t main() noexcept {
 		// Приводим распределитель к исходному состоянию
 		::settle();
 		// Печатаем исход многопоточного прогона на умолчаниях
-		::report("четыре потока, по умолчанию", ::measure(THREADS));
+		::report("four threads, default", ::measure(THREADS));
 	}
 	/**
 	 * Прогоняем нагрузку несколькими потоками с опущенным пределом кэшей
@@ -423,7 +423,7 @@ int32_t main() noexcept {
 		// Применяем настройки
 		alloc::allocator::options(options);
 		// Печатаем исход многопоточного прогона с опущенным пределом кэшей
-		::report("четыре потока, предел кэшей 256 КБ", ::measure(THREADS));
+		::report("four threads, cache limit 256 KB", ::measure(THREADS));
 	}
 	// Приводим распределитель к исходному состоянию
 	::settle();
@@ -443,7 +443,7 @@ int32_t main() noexcept {
 		// Приёмник выданного, закрывающий собирателю выброс пары выдачи и возврата
 		static void * volatile sink = nullptr;
 		// Печатаем заголовок раздела
-		::printf("\n  Отдача по освобождению, нагрузка блоками по %zu КБ:\n", (BULKY / 1024u));
+		::printf("\n  Release on request, load in %zu KB blocks:\n", (BULKY / 1024u));
 		/**
 		 * Перебираем способы отдачи
 		 */
@@ -509,8 +509,8 @@ int32_t main() noexcept {
 			// Убираем неиспользуемое: счётчик отданного здесь ничего не показывает
 			(void) before; (void) after;
 			// Печатаем исход прогона
-			::printf("    %-22s %9.0f нс на оборот, свободно в куче %zu КБ\n",
-			 ((pass == 0) ? "по просьбе (MANUAL)" : "на каждом (ONFREE)"),
+			::printf("    %-22s %9.0f ns per iteration, free in heap %zu KB\n",
+			 ((pass == 0) ? "on request (MANUAL)" : "on each (ONFREE)"),
 			 (spent / static_cast <double> (BULK)),
 			 (alloc::allocator::property(alloc::property_t::PAGEFREE) / 1024u));
 		}
@@ -568,9 +568,9 @@ int32_t main() noexcept {
 			probes.push_back(block);
 		}
 		// Печатаем заголовок раздела
-		::printf("\n  Потолок кучи, запас %zu МБ сверх взятого (%zu КБ):\n", (ROOM / (1024u * 1024u)), (taken / 1024u));
+		::printf("\n  Heap ceiling, %zu MB headroom above allocated (%zu KB):\n", (ROOM / (1024u * 1024u)), (taken / 1024u));
 		// Печатаем исход прощупывания
-		::printf("    выдано %zu блоков по %zu КБ, отказов %zu, куча %zu КБ\n",
+		::printf("    allocated %zu blocks of %zu KB, failures %zu, heap %zu KB\n",
 		 probes.size(), (PROBE / 1024u), refused,
 		 (alloc::allocator::property(alloc::property_t::HEAP) / 1024u));
 		/**
@@ -589,8 +589,8 @@ int32_t main() noexcept {
 	 * одной нагрузкой. Всякая другая нагрузка расставит их иначе, и выбирать настройки
 	 * следует замером СВОЕЙ работы, а не переписыванием чужой таблицы
 	 */
-	::printf("\n  Числа сняты на одной машине под одной нагрузкой и переносу НЕ подлежат.\n");
-	::printf("  Настройки выбираются замером своей работы, а не переписыванием этой таблицы.\n");
+	::printf("\n  Numbers were measured on one machine under one load and are NOT portable.\n");
+	::printf("  Settings are chosen by measuring their performance, not by copying this table.\n");
 	// Выводим успешный код выхода
 	return EXIT_SUCCESS;
 }

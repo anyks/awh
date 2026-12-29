@@ -86,7 +86,7 @@ int32_t main(){
 			// Если статус события успешен
 			if(status == event::status_t::SUCCESS)
 				// Записываем в лог сообщение о срабатывании таймера
-				log::print("Таймер сработал: ID=%u, %u seconds", log::flag_t::INFO, eid, chrono::duration_cast <chrono::seconds> (shift - ts).count());
+				log::print("Timer fired: ID=%u, %u seconds", log::flag_t::INFO, eid, chrono::duration_cast <chrono::seconds> (shift - ts).count());
 		});
 		// Количество срабатываний интервала
 		uint8_t count = 0;
@@ -97,7 +97,7 @@ int32_t main(){
 			// Если статус события успешен
 			if(status == event::status_t::SUCCESS){
 				// Записываем в лог сообщение о срабатывании интервала
-				log::print("Интервал сработал: ID=%u, %u seconds", log::flag_t::INFO, eid, chrono::duration_cast <chrono::seconds> (shift - is).count());
+				log::print("Interval fired: ID=%u, %u seconds", log::flag_t::INFO, eid, chrono::duration_cast <chrono::seconds> (shift - is).count());
 				// Замеряем время начала работы для интервала времени
 				is = ::move(shift);
 				// Если таймер отработал 10 раз, выходим
@@ -109,13 +109,13 @@ int32_t main(){
 		// Выполняем запуск события
 		if(engine::io::launch(eid1) && engine::io::launch(eid2)){
 			// Записываем в лог сообщение об успешном запуске события
-			cout << " Событие успешно запущено!" << endl;
+			cout << " Event started successfully!" << endl;
 			/**
 			 * Запускаем опрос событий
 			 */
 			while(engine::io::poll());
 		// Записываем ошибку в лог запуска события
-		} else cout << " Ошибка запуска события!" << endl;
+		} else cout << " Failed to start event!" << endl;
 	}
 	// Возвращаем результат
 	return EXIT_SUCCESS;

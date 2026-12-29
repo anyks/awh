@@ -54,15 +54,15 @@ static bool assemble(abc::writer_t & writer) noexcept {
 		// Выходим из метода: сборка отказала
 		return false;
 	// Укладываем имя поля службы
-	if(!writer.text("служба"))
+	if(!writer.text("service"))
 		// Выходим из метода: сборка отказала
 		return false;
 	// Укладываем название службы
-	if(!writer.text("заказы"))
+	if(!writer.text("orders"))
 		// Выходим из метода: сборка отказала
 		return false;
 	// Укладываем имя поля версии
-	if(!writer.text("версия"))
+	if(!writer.text("version"))
 		// Выходим из метода: сборка отказала
 		return false;
 	// Укладываем версию службы
@@ -70,7 +70,7 @@ static bool assemble(abc::writer_t & writer) noexcept {
 		// Выходим из метода: сборка отказала
 		return false;
 	// Укладываем имя поля узлов
-	if(!writer.text("узлы"))
+	if(!writer.text("nodes"))
 		// Выходим из метода: сборка отказала
 		return false;
 	// Выполняем открытие массива узлов
@@ -78,11 +78,11 @@ static bool assemble(abc::writer_t & writer) noexcept {
 		// Выходим из метода: сборка отказала
 		return false;
 	// Укладываем название первого узла
-	if(!writer.text("север"))
+	if(!writer.text("north"))
 		// Выходим из метода: сборка отказала
 		return false;
 	// Укладываем название второго узла
-	if(!writer.text("юг"))
+	if(!writer.text("south"))
 		// Выходим из метода: сборка отказала
 		return false;
 	// Выполняем закрытие массива узлов
@@ -119,7 +119,7 @@ int main(int argc, char * argv[]) noexcept {
 	// Выполняем сборку разбираемой записи
 	if(!::assemble(writer)){
 		// Выводим сообщение об отказе сборки
-		cout << "Сборка записи отказала: " << abc::message(writer.error()) << endl;
+		cout << "Failed to build record: " << abc::message(writer.error()) << endl;
 		// Выходим из приложения
 		return EXIT_FAILURE;
 	}
@@ -128,7 +128,7 @@ int main(int argc, char * argv[]) noexcept {
 	// Выполняем разбор записи в дерево документа
 	if(!document.parse(writer.record().data(), writer.record().size())){
 		// Выводим сообщение об отказе разбора
-		cout << "Разбор записи отказал: " << abc::message(document.error()) << endl;
+		cout << "Failed to parse record: " << abc::message(document.error()) << endl;
 		// Выходим из приложения
 		return EXIT_FAILURE;
 	}
@@ -142,27 +142,27 @@ int main(int argc, char * argv[]) noexcept {
 	 */
 	const abc::document_t::value_t root = document.root();
 	// Выводим заголовок обхода дерева документа
-	cout << "Дерево документа:" << endl;
+	cout << "Document tree:" << endl;
 	// Выводим количество полей корня дерева
-	cout << "  полей: " << root.size() << endl;
+	cout << "  fields: " << root.size() << endl;
 	// Выводим название службы, взятое по имени поля
-	cout << "  служба: " << string(root.get("служба").data()) << endl;
+	cout << "  service: " << string(root.get("service").data()) << endl;
 	// Извлекаемая версия службы
 	uint64_t version = 0;
 	// Выполняем извлечение версии службы
-	if(root.get("версия").value(version))
+	if(root.get("version").value(version))
 		// Выводим версию службы
-		cout << "  версия: " << version << endl;
+		cout << "  version: " << version << endl;
 	// Получаем массив узлов службы
-	const abc::document_t::value_t nodes = root.get("узлы");
+	const abc::document_t::value_t nodes = root.get("nodes");
 	// Выводим количество узлов службы
-	cout << "  узлов: " << nodes.size() << endl;
+	cout << "  nodes: " << nodes.size() << endl;
 	/**
 	 * Перебираем узлы службы по номеру
 	 */
 	for(size_t i = 0; i < nodes.size(); i++)
 		// Выводим название очередного узла
-		cout << "    узел " << i << ": " << string(nodes.at(i).data()) << endl;
+		cout << "    node " << i << ": " << string(nodes.at(i).data()) << endl;
 	/**
 	 * Выполняем перенос дерева во владеющее значение
 	 *
@@ -173,11 +173,11 @@ int main(int argc, char * argv[]) noexcept {
 	 */
 	const abc::value_t owned(root);
 	// Выводим заголовок владеющего значения
-	cout << endl << "Владеющее значение:" << endl;
+	cout << endl << "Owning value:" << endl;
 	// Выводим количество полей владеющего значения
-	cout << "  полей: " << owned.size() << endl;
+	cout << "  fields: " << owned.size() << endl;
 	// Выводим название службы владеющего значения
-	cout << "  служба: " << owned["служба"].text() << endl;
+	cout << "  service: " << owned["service"].text() << endl;
 	/**
 	 * Выполняем обратную сборку записи из владеющего значения
 	 *
@@ -187,12 +187,12 @@ int main(int argc, char * argv[]) noexcept {
 	 */
 	const vector <uint8_t> rebuilt = owned.dump();
 	// Выводим итог сличения собранной записи с исходной
-	cout << "  пересборка совпала с исходной записью: "
-	     << ((rebuilt == writer.record()) ? "да" : "нет") << endl;
+	cout << "  reassembly matched the original record: "
+	     << ((rebuilt == writer.record()) ? "yes" : "no") << endl;
 	// Объект потоковой сборки владеющего значения
 	abc::builder_t builder;
 	// Выводим заголовок потоковой сборки значения
-	cout << endl << "Потоковая сборка значения:" << endl;
+	cout << endl << "Streaming value assembly:" << endl;
 	/**
 	 * Выполняем потоковую сборку владеющего значения
 	 *
@@ -201,23 +201,23 @@ int main(int argc, char * argv[]) noexcept {
 	 *
 	 */
 	if(builder.map() &&
-	   builder.key("имя") && builder.value(string("Юрий")) &&
-	   builder.key("лет") && builder.value(static_cast <uint64_t> (42)) &&
-	   builder.key("метки") && builder.array() &&
-	   builder.value(string("один")) && builder.value(string("два")) &&
+	   builder.key("name") && builder.value(string("Yuri")) &&
+	   builder.key("years") && builder.value(static_cast <uint64_t> (42)) &&
+	   builder.key("marks") && builder.array() &&
+	   builder.value(string("one")) && builder.value(string("two")) &&
 	   builder.close() && builder.close()){
 		// Выполняем изъятие собранного значения
 		const abc::value_t assembled = builder.finish();
 		// Выводим количество полей собранного значения
-		cout << "  полей: " << assembled.size() << endl;
+		cout << "  fields: " << assembled.size() << endl;
 		// Выводим содержимое строкового поля
-		cout << "  имя: " << assembled["имя"].text() << endl;
+		cout << "  name: " << assembled["name"].text() << endl;
 		// Выводим количество значений вложенного перечня
-		cout << "  меток: " << assembled["метки"].size() << endl;
+		cout << "  marks: " << assembled["marks"].size() << endl;
 		// Выводим размер записи, собранной из значения
-		cout << "  запись: " << assembled.dump().size() << " окт." << endl;
+		cout << "  record: " << assembled.dump().size() << " octets" << endl;
 	// Если потоковая сборка значения отказала
-	} else cout << "  сборка значения отказала" << endl;
+	} else cout << "  value assembly failed" << endl;
 	// Выходим из приложения
 	return EXIT_SUCCESS;
 }

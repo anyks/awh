@@ -130,16 +130,16 @@ int32_t main(){
 					// Если событие ICMP-клиента запущено
 					case static_cast <uint8_t> (event::status_t::LAUNCHED): {
 						// Записываем в лог сообщение о запуске события ICMP-клиента
-						log::print("Событие ICMP-клиента было запущено", log::flag_t::INFO);
+						log::print("ICMP client event started", log::flag_t::INFO);
 						// Выполняем проверку существования удалённого сервера
 						if(!icmp.ping(icmp.issue(), 10, unit::icmp_t::mode_t::ASYNC))
 							// Записываем ошибку в лог
-							log::print("Не удалось проверить существование удалённого сервера", log::flag_t::CRITICAL);
+							log::print("Failed to check whether the remote server exists", log::flag_t::CRITICAL);
 					} break;
 					// Если событие ICMP-клиента остановлено
 					case static_cast <uint8_t> (event::status_t::DESTROYED):
 						// Записываем в лог сообщение об остановке события ICMP-клиента
-						log::print("Событие ICMP-клиента было остановлено", log::flag_t::INFO);
+						log::print("ICMP client event stopped", log::flag_t::INFO);
 					break;
 				}
 			}, placeholders::_1);
@@ -151,7 +151,7 @@ int32_t main(){
 			// Запускаем ICMP-клиент
 			icmp.start();
 		// Записываем ошибку в лог
-		} else log::print("Не удалось запустить событие ICMP-клиента", log::flag_t::CRITICAL);
+		} else log::print("Failed to start ICMP client event", log::flag_t::CRITICAL);
 	}
 	// Возвращаем результат
 	return EXIT_SUCCESS;

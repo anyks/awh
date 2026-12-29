@@ -54,15 +54,15 @@ static void assemble(json::writer_t & writer) noexcept {
 	// Выполняем открытие объекта документа
 	writer.object();
 	// Записываем имя поля службы
-	writer.key("служба");
+	writer.key("service");
 	// Записываем название службы
-	writer.value("заказы");
+	writer.value("orders");
 	// Записываем имя поля версии
-	writer.key("версия");
+	writer.key("version");
 	// Записываем версию службы
 	writer.value(static_cast <int64_t> (3));
 	// Записываем имя поля предела
-	writer.key("предел");
+	writer.key("limit");
 	/**
 	 * Записываем предел службы
 	 *
@@ -72,7 +72,7 @@ static void assemble(json::writer_t & writer) noexcept {
 	 */
 	writer.value(12.5);
 	// Записываем имя поля опознавателя
-	writer.key("опознаватель");
+	writer.key("id");
 	/**
 	 * Записываем опознаватель записи
 	 *
@@ -83,7 +83,7 @@ static void assemble(json::writer_t & writer) noexcept {
 	 */
 	writer.value(static_cast <int64_t> (9007199254740993LL));
 	// Записываем имя поля примечания
-	writer.key("примечание");
+	writer.key("note");
 	/**
 	 * Записываем содержимое примечания
 	 *
@@ -91,9 +91,9 @@ static void assemble(json::writer_t & writer) noexcept {
 	 *       косую черту, перевод строки и управляющие знаки
 	 *
 	 */
-	writer.value("строка с \"кавычками\",\nпереводом строки и знаком \\");
+	writer.value("string with \"quotes\",\nnewline, and backslash \\");
 	// Записываем имя поля узлов
-	writer.key("узлы");
+	writer.key("nodes");
 	// Выполняем открытие массива узлов
 	writer.array();
 	/**
@@ -103,15 +103,15 @@ static void assemble(json::writer_t & writer) noexcept {
 		// Выполняем открытие объекта узла
 		writer.object();
 		// Записываем имя поля имени узла
-		writer.key("имя");
+		writer.key("name");
 		// Записываем имя узла
-		writer.value(string("узел-").append(to_string(i + 1)));
+		writer.value(string("node-").append(to_string(i + 1)));
 		// Записываем имя поля порта узла
-		writer.key("порт");
+		writer.key("port");
 		// Записываем порт узла
 		writer.value(static_cast <int64_t> (8080 + i));
 		// Записываем имя поля признака включения узла
-		writer.key("включён");
+		writer.key("enabled");
 		// Записываем признак включения узла
 		writer.value(i != 2);
 		// Выполняем закрытие объекта узла
@@ -120,7 +120,7 @@ static void assemble(json::writer_t & writer) noexcept {
 	// Выполняем закрытие массива узлов
 	writer.close();
 	// Записываем имя поля пустого значения
-	writer.key("владелец");
+	writer.key("owner");
 	// Записываем пустое значение
 	writer.null();
 	// Выполняем закрытие объекта документа
@@ -153,7 +153,7 @@ int main(int argc, char * argv[]) noexcept {
 	// Выполняем сборку текста документа
 	::assemble(writer);
 	// Выводим заголовок сжатой записи
-	cout << "Сжатая запись:" << endl;
+	cout << "Compressed record:" << endl;
 	// Выводим собранный текст документа
 	cout << writer.text() << endl;
 	// Выполняем сброс записи текста документа
@@ -175,7 +175,7 @@ int main(int argc, char * argv[]) noexcept {
 	// Выполняем сборку текста документа заново
 	::assemble(writer);
 	// Выводим заголовок человекочитаемой записи
-	cout << endl << "Человекочитаемая запись:" << endl;
+	cout << endl << "Human-readable record:" << endl;
 	// Выводим собранный текст документа
 	cout << writer.text() << endl;
 	// Выполняем сброс записи текста документа
@@ -202,7 +202,7 @@ int main(int argc, char * argv[]) noexcept {
 		// Выполняем открытие объекта документа
 		writer.object();
 		// Записываем имя поля номера документа
-		writer.key("номер");
+		writer.key("number");
 		// Записываем номер документа
 		writer.value(i);
 		// Выполняем закрытие объекта документа
@@ -218,7 +218,7 @@ int main(int argc, char * argv[]) noexcept {
 		writer.finish();
 	}
 	// Выводим заголовок записи потока документов
-	cout << endl << "Поток документов NDJSON:" << endl;
+	cout << endl << "NDJSON document stream:" << endl;
 	/**
 	 * Выводим собранный поток документов
 	 *

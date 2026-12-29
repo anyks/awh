@@ -63,14 +63,14 @@ static void build(const char * title, const codec::abc::value_t & value) noexcep
 	// Если сборка записи отказом завершилась
 	if(!writer.write(value, result)){
 		// Выводим сообщение об ошибке сборки записи
-		cout << "  ОТКАЗ: " << codec::syslog::message(writer.error()) << endl << endl;
+		cout << "  FAIL: " << codec::syslog::message(writer.error()) << endl << endl;
 		// Выходим из функции
 		return;
 	}
 	// Выводим собранную запись системного журнала
 	cout << "  " << result << endl;
 	// Выводим описание, каким запись собрана
-	cout << "  (описание " << ((writer.standard() == codec::syslog::standard_t::RFC5424) ? "RFC 5424" : "RFC 3164")
+	cout << "  (description " << ((writer.standard() == codec::syslog::standard_t::RFC5424) ? "RFC 5424" : "RFC 3164")
 	     << ")" << endl << endl;
 }
 
@@ -119,7 +119,7 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 		// Ставим текст сообщения в дерево события
 		tree.place("/message") = codec::abc::value_t(string("This is a sample syslog message."));
 		// Выполняем сборку и вывод записи устаревшего описания
-		::build("Запись RFC 3164", tree);
+		::build("RFC 3164 record", tree);
 	}
 	/**
 	 * Собираем запись нынешнего описания со структурированными данными
@@ -156,7 +156,7 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 		// Ставим текст сообщения в дерево события
 		tree.place("/message") = codec::abc::value_t(string("An application event log entry"));
 		// Выполняем сборку и вывод записи нынешнего описания
-		::build("Запись RFC 5424", tree);
+		::build("RFC 5424 record", tree);
 	}
 	/**
 	 * Собираем запись с полями, деревом не объявленными
@@ -180,7 +180,7 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 		// Ставим текст сообщения в дерево события
 		tree.place("/message") = codec::abc::value_t(string("Message"));
 		// Выполняем сборку и вывод записи с отсутствующими полями
-		::build("Запись RFC 5424 с отсутствующими полями", tree);
+		::build("RFC 5424 record with missing fields", tree);
 	}
 	/**
 	 * Собираем запись с отменой знаков в значениях структурированных данных
@@ -213,9 +213,9 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 		 *       ставится - наращивала бы три октета на всякую запись без нужды
 		 *
 		 */
-		tree.place("/message") = codec::abc::value_t(string("Текст события"));
+		tree.place("/message") = codec::abc::value_t(string("Event text"));
 		// Выполняем сборку и вывод записи с отменой знаков
-		::build("Запись RFC 5424 с отменой знаков", tree);
+		::build("RFC 5424 record with character escaping", tree);
 	}
 	// Выводим результат работы приложения
 	return EXIT_SUCCESS;

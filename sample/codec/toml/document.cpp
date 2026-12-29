@@ -46,20 +46,20 @@ using namespace std;
  *
  */
 static const char * TEXT =
-	"# настройки службы\n"
-	"title = \"пример\"\n"
+	"# service settings\n"
+	"title = \"example\"\n"
 	"\n"
 	"[server]\n"
-	"host = 'локальный' # хозяин\n"
+	"host = 'local' # host\n"
 	"port = 8080\n"
 	"mask = 0xFF\n"
-	"hosts = [\"первый\", \"второй\"]\n"
+	"hosts = [\"first\", \"second\"]\n"
 	"\n"
 	"[[products]]\n"
-	"name = \"гвоздь\"\n"
+	"name = \"nail\"\n"
 	"\n"
 	"[[products]]\n"
-	"name = \"молоток\"\n";
+	"name = \"hammer\"\n";
 
 /**
  * @brief Функция запуска приложения
@@ -89,8 +89,8 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 	 */
 	if(!document.parse(TEXT)){
 		// Выводим сведения об обнаруженной ошибке разбора
-		cout << "ошибка: " << codec::toml::message(document.error())
-		     << " в " << document.errorLocation().line << ":" << document.errorLocation().column << endl;
+		cout << "error: " << codec::toml::message(document.error())
+		     << " at " << document.errorLocation().line << ":" << document.errorLocation().column << endl;
 		// Выводим код выхода из приложения с ошибкой
 		return EXIT_FAILURE;
 	}
@@ -111,7 +111,7 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 	 */
 	for(auto & key : document.keys({"server"}))
 		// Выводим очередное дочернее имя таблицы
-		cout << "  ключ server." << key << endl;
+		cout << "  server key." << key << endl;
 	/**
 	 * Выполняем перебор всех значений перечня
 	 */
@@ -152,7 +152,7 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 	// Выполняем удаление объявленной пары
 	document.erase({"server", "mask"});
 	// Выводим обозначение перезаписи дерева настроек
-	cout << endl << "== перезапись ==" << endl;
+	cout << endl << "== overwrite ==" << endl;
 	// Выводим перезапись дерева настроек
 	cout << document.dump();
 	// Выводим код успешного выхода из приложения

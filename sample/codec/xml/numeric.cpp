@@ -60,7 +60,7 @@ static void print(const string & title, const bool success, const T value) noexc
 		// Выводим разобранное число
 		cout << value << endl << flush;
 	// Выводим сообщение об отказе разбора
-	else cout << "отказ" << endl << flush;
+	else cout << "failure" << endl << flush;
 }
 /**
  * @brief Главная функция приложения
@@ -88,7 +88,7 @@ int32_t main(){
 		"<Load>54.33</Load>"
 		"<Uptime>1.5e3</Uptime>"
 		"<Bytes>-42</Bytes>"
-		"<Description>Сервер ANYKS</Description>"
+		"<Description>ANYKS Server</Description>"
 		"<Overflow>70000</Overflow>"
 		"<Tail>8080/tcp</Tail>"
 		"</mapping>";
@@ -99,16 +99,16 @@ int32_t main(){
 	 */
 	if(!document.parse(data)){
 		// Выводим сообщение об ошибке разбора с местом её обнаружения
-		cout << "Ошибка: " << codec::xml::message(document.error())
-			 << " (строка " << document.errorLocation().line
-			 << ", столбец " << document.errorLocation().column << ")" << endl << flush;
+		cout << "Error: " << codec::xml::message(document.error())
+			 << " (line " << document.errorLocation().line
+			 << ", column " << document.errorLocation().column << ")" << endl << flush;
 		// Выводим результат работы приложения
 		return EXIT_FAILURE;
 	}
 	// Получаем корневой узел дерева разметки
 	const codec::xml::node_t root = document.element();
 	// Печатаем заголовок разбора содержимого узлов числами
-	cout << " ======== Содержимое узлов числами ======== " << endl << flush;
+	cout << " ======== Numeric node values ======== " << endl << flush;
 	/**
 	 * Выполняем разбор содержимого узлов числами
 	 *
@@ -121,7 +121,7 @@ int32_t main(){
 		// Значение внешнего порта перенаправления
 		uint16_t port = 0;
 		// Выполняем разбор внешнего порта перенаправления
-		::print("Внешний порт", root.child("NewExternalPort").value(port), port);
+		::print("External port", root.child("NewExternalPort").value(port), port);
 		/**
 		 * Выполняем разбор внутреннего порта перенаправления
 		 *
@@ -129,17 +129,17 @@ int32_t main(){
 		 *       содержимом появляется сама собой
 		 *
 		 */
-		::print("Внутренний порт (с обвязкой)", root.child("NewInternalPort").value(port), port);
+		::print("Internal port (wrapped)", root.child("NewInternalPort").value(port), port);
 		// Значение занятости устройства
 		double load = 0.;
 		// Выполняем разбор занятости устройства
-		::print("Занятость", root.child("Load").value(load), load);
+		::print("Occupancy", root.child("Load").value(load), load);
 		// Выполняем разбор срока работы устройства в показательной записи
-		::print("Срок работы", root.child("Uptime").value(load), load);
+		::print("Uptime", root.child("Uptime").value(load), load);
 		// Значение счётчика с отрицательным числом
 		int32_t bytes = 0;
 		// Выполняем разбор счётчика с отрицательным числом
-		::print("Счётчик", root.child("Bytes").value(bytes), bytes);
+		::print("Counter", root.child("Bytes").value(bytes), bytes);
 		// Значение признака включения перенаправления
 		bool enabled = false;
 		/**
@@ -148,12 +148,12 @@ int32_t main(){
 		 * @note Признаётся запись по договору XSD: «true», «false», «1» и «0»
 		 *
 		 */
-		::print("Включено", root.child("NewEnabled").value(enabled), enabled);
+		::print("Enabled", root.child("NewEnabled").value(enabled), enabled);
 	}
 	// Выводим пустую строку
 	cout << endl << flush;
 	// Печатаем заголовок разбора значений атрибутов числами
-	cout << " ======== Значения атрибутов числами ======== " << endl << flush;
+	cout << " ======== Numeric attribute values ======== " << endl << flush;
 	/**
 	 * Выполняем разбор значений атрибутов числами
 	 */
@@ -161,16 +161,16 @@ int32_t main(){
 		// Значение порядкового номера перенаправления
 		uint32_t index = 0;
 		// Выполняем разбор порядкового номера перенаправления
-		::print("Номер", root.value(index, "index"), index);
+		::print("Number", root.value(index, "index"), index);
 		// Значение признака включения перенаправления
 		bool enabled = false;
 		// Выполняем разбор признака включения перенаправления
-		::print("Признак включения", root.value(enabled, "enabled"), enabled);
+		::print("Enable flag", root.value(enabled, "enabled"), enabled);
 	}
 	// Выводим пустую строку
 	cout << endl << flush;
 	// Печатаем заголовок отклонения неправильно построенного содержимого
-	cout << " ======== Отклонение неправильно построенного содержимого ======== " << endl << flush;
+	cout << " ======== Rejecting malformed content ======== " << endl << flush;
 	/**
 	 * Выполняем проверку отклонения неправильно построенного содержимого
 	 *
@@ -183,13 +183,13 @@ int32_t main(){
 		// Значение разбираемого целого числа
 		int32_t value = 0;
 		// Выполняем разбор содержимого, числом не являющегося
-		::print("Описание числом", root.child("Description").value(value), value);
+		::print("Numeric description", root.child("Description").value(value), value);
 		// Выполняем разбор содержимого с остатком за числом
-		::print("Остаток за числом", root.child("Tail").value(value), value);
+		::print("Remainder after number", root.child("Tail").value(value), value);
 		// Выполняем разбор содержимого отсутствующего узла
-		::print("Отсутствующий узел", root.child("Missing").value(value), value);
+		::print("Missing node", root.child("Missing").value(value), value);
 		// Выполняем разбор значения отсутствующего атрибута
-		::print("Отсутствующий атрибут", root.value(value, "missing"), value);
+		::print("Missing attribute", root.value(value, "missing"), value);
 		// Значение разбираемого целого числа малой разрядности
 		uint16_t port = 0;
 		/**
@@ -199,16 +199,16 @@ int32_t main(){
 		 *       и приведение такого числа к 4464 скрыло бы ошибку в исходном тексте
 		 *
 		 */
-		::print("Выход за пределы типа", root.child("Overflow").value(port), port);
+		::print("Type overflow", root.child("Overflow").value(port), port);
 		// Значение разбираемого целого числа большей разрядности
 		uint32_t wide = 0;
 		// Выполняем разбор того же числа в тип большей разрядности
-		::print("То же число в тип пошире", root.child("Overflow").value(wide), wide);
+		::print("The same number in a wider type", root.child("Overflow").value(wide), wide);
 	}
 	// Выводим пустую строку
 	cout << endl << flush;
 	// Печатаем заголовок разбора со значением по умолчанию
-	cout << " ======== Разбор со значением по умолчанию ======== " << endl << flush;
+	cout << " ======== Parsing with a default value ======== " << endl << flush;
 	/**
 	 * Выполняем разбор со значением по умолчанию
 	 *
@@ -218,13 +218,13 @@ int32_t main(){
 	 */
 	{
 		// Выводим разобранный срок действия перенаправления
-		cout << "Срок действия: " << root.child("NewLeaseDuration").number <uint32_t> (3600) << endl << flush;
+		cout << "Expiration: " << root.child("NewLeaseDuration").number <uint32_t> (3600) << endl << flush;
 		// Выводим значение по умолчанию для отсутствующего узла
-		cout << "Отсутствующий узел: " << root.child("Missing").number <uint32_t> (3600) << endl << flush;
+		cout << "Missing node: " << root.child("Missing").number <uint32_t> (3600) << endl << flush;
 		// Выводим разобранное значение атрибута
-		cout << "Номер из атрибута: " << root.number <uint32_t> ("index", 0) << endl << flush;
+		cout << "Number from attribute: " << root.number <uint32_t> ("index", 0) << endl << flush;
 		// Выводим значение по умолчанию для отсутствующего атрибута
-		cout << "Отсутствующий атрибут: " << root.number <uint32_t> ("missing", 1) << endl << flush;
+		cout << "Missing attribute: " << root.number <uint32_t> ("missing", 1) << endl << flush;
 	}
 	// Выводим результат работы приложения
 	return EXIT_SUCCESS;

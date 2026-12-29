@@ -46,23 +46,23 @@ using namespace std;
  *
  */
 static const char * TEXT =
-	"# настройки службы\n"
-	"title: пример\n"
+	"# service settings\n"
+	"title: example\n"
 	"\n"
 	"server:\n"
-	"  host: локальный # хозяин\n"
+	"  host: local # host\n"
 	"  port: 8080\n"
 	"  mask: 0xFF\n"
 	"  hosts:\n"
-	"    - первый\n"
-	"    - второй\n"
+	"    - first\n"
+	"    - second\n"
 	"  greeting: |\n"
-	"    первая строка\n"
-	"    вторая строка\n"
+	"    first line\n"
+	"    second line\n"
 	"\n"
 	"products:\n"
-	"  - name: гвоздь\n"
-	"  - name: молоток\n";
+	"  - name: nail\n"
+	"  - name: hammer\n";
 
 /**
  * @brief Функция запуска приложения
@@ -103,8 +103,8 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 	 */
 	if(!document.parse(TEXT)){
 		// Выводим сведения об обнаруженной ошибке разбора
-		cout << "ошибка: " << codec::yaml::message(document.error())
-		     << " в " << document.location().line << ":" << document.location().column << endl;
+		cout << "error: " << codec::yaml::message(document.error())
+		     << " at " << document.location().line << ":" << document.location().column << endl;
 		// Выводим код выхода из приложения с ошибкой
 		return EXIT_FAILURE;
 	}
@@ -135,7 +135,7 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 	 */
 	for(codec::yaml::document_t::value_t item = root["server"].begin(); item.valid(); item = item.next())
 		// Выводим имя очередной дочерней записи
-		cout << "  ключ server." << item.name() << endl;
+		cout << "  server key." << item.name() << endl;
 	// Получаем ссылку на перечень значений
 	const codec::yaml::document_t::value_t hosts = root.at("/server/hosts");
 	/**
@@ -169,7 +169,7 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 	// Выполняем удаление объявленной пары
 	document.erase("/server/mask");
 	// Выводим обозначение перезаписи дерева документа
-	cout << endl << "== перезапись ==" << endl;
+	cout << endl << "== overwrite ==" << endl;
 	// Выводим перезапись дерева документа
 	cout << document.dump();
 	// Выводим код успешного выхода из приложения

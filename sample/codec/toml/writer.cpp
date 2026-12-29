@@ -52,11 +52,11 @@ static void build(const string & title, const codec::toml::writer_t::settings_t 
 	// Создаём объект записи текста настроек
 	codec::toml::writer_t writer(settings);
 	// Выполняем запись примечания
-	writer.comment("собрано приложением");
+	writer.comment("built by the application");
 	// Выполняем запись имени ключа пары верхнего уровня
 	writer.key("title");
 	// Выполняем запись строкового значения пары
-	writer.text("пример");
+	writer.text("example");
 	// Выполняем запись объявления таблицы
 	writer.table("server");
 	// Выполняем запись имени ключа пары с обозначением узла
@@ -68,7 +68,7 @@ static void build(const string & title, const codec::toml::writer_t::settings_t 
 	// Выполняем запись целого числа
 	writer.integer(8080);
 	// Выполняем дописывание примечания к записанной строке
-	writer.trailing("порт службы");
+	writer.trailing("service port");
 	// Выполняем запись имени ключа пары
 	writer.key("mask");
 	/**
@@ -87,15 +87,15 @@ static void build(const string & title, const codec::toml::writer_t::settings_t 
 	 *       косая черта записывается собою
 	 *
 	 */
-	writer.text("C:\\путь\\без\\ограды", codec::toml::string_t::LITERAL);
+	writer.text("C:\\path\\without\\fence", codec::toml::string_t::LITERAL);
 	// Выполняем запись имени ключа пары
 	writer.key("hosts");
 	// Выполняем запись начала перечня значений несколькими строками
 	writer.arrayOpen(true);
 	// Выполняем запись первого значения перечня
-	writer.text("первый");
+	writer.text("first");
 	// Выполняем запись второго значения перечня
-	writer.text("второй");
+	writer.text("second");
 	// Выполняем запись конца перечня значений
 	writer.arrayClose();
 	// Выполняем запись имени ключа пары
@@ -117,7 +117,7 @@ static void build(const string & title, const codec::toml::writer_t::settings_t 
 	// Выполняем запись имени ключа пары
 	writer.key("name");
 	// Выполняем запись значения пары
-	writer.text("гвоздь");
+	writer.text("nail");
 	// Выводим название набора настроек записи
 	cout << "== " << title << " ==" << endl;
 	/**
@@ -125,7 +125,7 @@ static void build(const string & title, const codec::toml::writer_t::settings_t 
 	 */
 	if(writer.error() != codec::toml::error_t::NONE)
 		// Выводим сведения об обнаруженной ошибке записи
-		cout << "ошибка: " << codec::toml::message(writer.error()) << endl;
+		cout << "error: " << codec::toml::message(writer.error()) << endl;
 	// Выводим собранный текст настроек
 	else cout << writer.text();
 	// Выводим знак конца строки
@@ -153,7 +153,7 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 	// Блокируем неиспользуемую переменную
 	(void) argv;
 	// Выполняем сборку текста настроек настройками по умолчанию
-	::build("настройки по умолчанию", codec::toml::writer_t::settings_t());
+	::build("default settings", codec::toml::writer_t::settings_t());
 	// Собираемые настройки записи текста настроек
 	codec::toml::writer_t::settings_t settings;
 	// Задаём запись отступа перед парами таблицы
@@ -161,7 +161,7 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 	// Отменяем запись пустой строки перед объявлением таблицы
 	settings.separated = false;
 	// Выполняем сборку текста настроек с отступами
-	::build("отступы без пустых строк", settings);
+	::build("indentation without blank lines", settings);
 	// Создаём объект записи текста настроек
 	codec::toml::writer_t writer;
 	// Выполняем запись имени ключа пары
@@ -175,7 +175,7 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 	 */
 	if(!writer.integer(-1, codec::toml::radix_t::HEX))
 		// Выводим сведения об обнаруженной ошибке записи
-		cout << "число отвергнуто: " << codec::toml::message(writer.error()) << endl;
+		cout << "number rejected: " << codec::toml::message(writer.error()) << endl;
 	// Выполняем сброс записи в исходное состояние
 	writer.reset();
 	// Задаём запрет смены ограды имени и значения
@@ -195,7 +195,7 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 	 */
 	if(!writer.text("it's", codec::toml::string_t::LITERAL))
 		// Выводим сведения об обнаруженной ошибке записи
-		cout << "значение отвергнуто: " << codec::toml::message(writer.error()) << endl;
+		cout << "value rejected: " << codec::toml::message(writer.error()) << endl;
 	// Выводим код успешного выхода из приложения
 	return EXIT_SUCCESS;
 }

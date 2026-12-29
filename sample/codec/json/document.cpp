@@ -59,7 +59,7 @@ static void walk(const json::document_t::value_t & value, const size_t depth = 0
 	 */
 	if(!value.name().empty())
 		// Выводим имя поля объекта
-		cout << indent << "поле «" << value.name() << "»: ";
+		cout << indent << "field «" << value.name() << "»: ";
 	// Выводим отступ значения, имени не имеющего
 	else cout << indent;
 	/**
@@ -69,7 +69,7 @@ static void walk(const json::document_t::value_t & value, const size_t depth = 0
 		// Если значение является пустым
 		case static_cast <uint8_t> (json::kind_t::NIL):
 			// Выводим пустое значение
-			cout << "пусто" << endl;
+			cout << "empty" << endl;
 		break;
 		/**
 		 * Если значение является логическим
@@ -80,7 +80,7 @@ static void walk(const json::document_t::value_t & value, const size_t depth = 0
 			// Выполняем извлечение логического значения
 			value.value(state);
 			// Выводим логическое значение
-			cout << (state ? "истина" : "ложь") << endl;
+			cout << (state ? "true" : "false") << endl;
 		} break;
 		/**
 		 * Если значение является числом
@@ -103,7 +103,7 @@ static void walk(const json::document_t::value_t & value, const size_t depth = 0
 				// Выполняем извлечение целого числа
 				value.value(number);
 				// Выводим целое число вместе с точным видом его
-				cout << "целое " << number << " (вид " << json::name(value.type()) << ")" << endl;
+				cout << "integer " << number << " (kind " << json::name(value.type()) << ")" << endl;
 			/**
 			 * Если число является дробным любой точности
 			 */
@@ -113,11 +113,11 @@ static void walk(const json::document_t::value_t & value, const size_t depth = 0
 				// Выполняем извлечение числа с плавающей запятой
 				value.value(real);
 				// Выводим число с плавающей запятой вместе с точным видом его
-				cout << "дробное " << real << " (вид " << json::name(value.type()) << ")" << endl;
+				cout << "float " << real << " (kind " << json::name(value.type()) << ")" << endl;
 			/**
 			 * Если число не вместилось ни в один родной вид
 			 */
-			} else cout << "число вне родных видов (запись «" << value.raw() << "»)" << endl;
+			} else cout << "number outside native kinds (value «" << value.raw() << "»)" << endl;
 		} break;
 		/**
 		 * Если значение является строкой
@@ -128,7 +128,7 @@ static void walk(const json::document_t::value_t & value, const size_t depth = 0
 		 */
 		case static_cast <uint8_t> (json::kind_t::STRING):
 			// Выводим содержимое строки
-			cout << "строка «" << value.text() << "»" << endl;
+			cout << "line «" << value.text() << "»" << endl;
 		break;
 		/**
 		 * Если значение является вместилищем
@@ -136,8 +136,8 @@ static void walk(const json::document_t::value_t & value, const size_t depth = 0
 		case static_cast <uint8_t> (json::kind_t::ARRAY):
 		case static_cast <uint8_t> (json::kind_t::OBJECT): {
 			// Выводим вид вместилища вместе с количеством детей
-			cout << ((value.kind() == json::kind_t::ARRAY) ? "массив" : "объект")
-			     << " из " << value.size() << " значений" << endl;
+			cout << ((value.kind() == json::kind_t::ARRAY) ? "array" : "object")
+			     << " of " << value.size() << " values" << endl;
 			/**
 			 * Выполняем перебор всех значений вместилища
 			 */
@@ -171,15 +171,15 @@ int main(int argc, char * argv[]) noexcept {
 	(void) argv;
 	// Разбираемый текст документа
 	const string text = R"({
-		"служба": "заказы",
-		"версия": 3,
-		"включена": true,
-		"предел": 12.5,
-		"опознаватель": 9007199254740993,
-		"узлы": [
-			{"имя": "первый",  "порт": 8080, "вес": 1.5},
-			{"имя": "второй",  "порт": 8081, "вес": 2.0},
-			{"имя": "третий",  "порт": 8082, "вес": null}
+		"service": "orders",
+		"version": 3,
+		"enabled": true,
+		"limit": 12.5,
+		"id": 9007199254740993,
+		"nodes": [
+			{"name": "first",  "port": 8080, "weight": 1.5},
+			{"name": "second",  "port": 8081, "weight": 2.0},
+			{"name": "third",  "port": 8082, "weight": null}
 		]
 	})";
 	// Объект дерева документа
@@ -193,9 +193,9 @@ int main(int argc, char * argv[]) noexcept {
 	 */
 	if(!document.parse(text)){
 		// Выводим причину отказа разбора вместе с местом её
-		cerr << "Разбор отвергнут: " << json::message(document.error())
-		     << " (строка " << document.errorLocation().line
-		     << ", знак " << document.errorLocation().column << ")" << endl;
+		cerr << "Parse rejected: " << json::message(document.error())
+		     << " (line " << document.errorLocation().line
+		     << ", character " << document.errorLocation().column << ")" << endl;
 		// Выходим из приложения с кодом ошибки
 		return EXIT_FAILURE;
 	}
@@ -204,11 +204,11 @@ int main(int argc, char * argv[]) noexcept {
 	// Извлекаемая версия службы
 	int64_t version = 0;
 	// Выполняем извлечение имени службы
-	document["служба"].value(name);
+	document["service"].value(name);
 	// Выполняем извлечение версии службы
-	document["версия"].value(version);
+	document["version"].value(version);
 	// Выводим извлечённые значения
-	cout << "Служба «" << name << "» версии " << version << endl;
+	cout << "Service «" << name << "» version " << version << endl;
 	/**
 	 * Выполняем обращение к значению по номеру
 	 *
@@ -216,14 +216,14 @@ int main(int argc, char * argv[]) noexcept {
 	 *       сразу за родителем, и указаний на них узел не хранит вовсе
 	 *
 	 */
-	cout << "Второй узел: " << document["узлы"][static_cast <size_t> (1)]["имя"].text() << endl;
+	cout << "Second node: " << document["nodes"][static_cast <size_t> (1)]["name"].text() << endl;
 	/**
 	 * Выполняем обращение указателем JSON Pointer
 	 *
 	 * @note Указатель отвечает договору RFC 6901 вместе с отменой знаков «~» и «/»
 	 *
 	 */
-	cout << "Порт третьего узла: " << document.at("/узлы/2/порт").raw() << endl;
+	cout << "Third node port: " << document.at("/nodes/2/port").raw() << endl;
 	/**
 	 * Выводим точный вид опознавателя записи
 	 *
@@ -231,7 +231,7 @@ int main(int argc, char * argv[]) noexcept {
 	 *       извлечении не бывает вовсе, а потребитель вправе выбрать по нему хранилище
 	 *
 	 */
-	cout << "Вид опознавателя: " << json::name(document["опознаватель"].type()) << endl;
+	cout << "Identifier kind: " << json::name(document["id"].type()) << endl;
 	/**
 	 * Если поле в документе отсутствует
 	 *
@@ -239,15 +239,15 @@ int main(int argc, char * argv[]) noexcept {
 	 *       недействительную ссылку, и проверять её надлежит вызовом `valid()`
 	 *
 	 */
-	if(!document["отсутствует"].valid())
+	if(!document["missing"].valid())
 		// Выводим сообщение об отсутствии поля
-		cout << "Поля «отсутствует» в документе нет" << endl;
+		cout << "The field \"missing\" is not in the document" << endl;
 	// Выводим заголовок обхода дерева документа
-	cout << endl << "Обход дерева целиком:" << endl;
+	cout << endl << "Full tree traversal:" << endl;
 	// Выполняем обход дерева документа
 	::walk(document.root());
 	// Выводим заголовок записи дерева документа
-	cout << endl << "Запись дерева в человекочитаемом виде:" << endl;
+	cout << endl << "Tree in human-readable form:" << endl;
 	/**
 	 * Выводим запись дерева документа
 	 *

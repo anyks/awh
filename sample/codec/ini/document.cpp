@@ -63,8 +63,8 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 	(void) argv;
 	// Разбираемый текст настроек
 	const string text =
-		"; настройки службы\n"
-		"; правились вручную\n"
+		"; service settings\n"
+		"; edited manually\n"
 		"\n"
 		"[paths]\n"
 		"root = /opt/awh\n"
@@ -95,13 +95,13 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 	 */
 	if(!document.parse(text)){
 		// Выводим сведения об обнаруженной ошибке разбора
-		cout << "ошибка: " << codec::ini::message(document.error())
-		     << " в строке " << document.errorLocation().line << endl;
+		cout << "error: " << codec::ini::message(document.error())
+		     << " at line " << document.errorLocation().line << endl;
 		// Выводим код ошибочного выхода из приложения
 		return EXIT_FAILURE;
 	}
 	// Выводим количество объявленных разделов
-	cout << "разделов: " << document.size() << endl;
+	cout << "sections: " << document.size() << endl;
 	/**
 	 * Выполняем перебор всех объявленных разделов
 	 */
@@ -116,7 +116,7 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 			cout << "  " << key << " = " << document.get(key, section.section) << endl;
 	}
 	// Выводим значение с разрешённым обращением к другому значению
-	cout << endl << "путь к записям: " << document.get("logs", "paths") << endl;
+	cout << endl << "path to records: " << document.get("logs", "paths") << endl;
 	/**
 	 * Выводим перечень значений повторного свойства
 	 *
@@ -124,7 +124,7 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 	 *       обращение наречий Git и systemd, и терять его при разборе нельзя
 	 *
 	 */
-	cout << "перечень обозначений для прослушивания:" << endl;
+	cout << "list of identifiers to listen for:" << endl;
 	/**
 	 * Выполняем перебор всех значений повторного свойства
 	 */
@@ -138,7 +138,7 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 	 */
 	if(document.value(port, "port", "server"))
 		// Выводим разобранный номер порта
-		cout << "номер порта числом: " << port << endl;
+		cout << "port number as a number: " << port << endl;
 	// Выполняем правку значения объявленного свойства
 	document.set("port", "9090", "server");
 	// Выполняем добавление свойства в объявленный раздел
@@ -154,7 +154,7 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 	 *       лишь то, что ей велено, а прочее остаётся, как было записано человеком
 	 *
 	 */
-	cout << endl << "правленый текст настроек:" << endl << endl << document.dump();
+	cout << endl << "edited settings text:" << endl << endl << document.dump();
 	// Выводим код успешного выхода из приложения
 	return EXIT_SUCCESS;
 }

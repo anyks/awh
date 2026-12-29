@@ -110,22 +110,22 @@ int main(int argc, char * argv[]) noexcept {
 	// Если раскладка не удалась
 	if(carrier.empty()){
 		// Печатаем отказ раскладки
-		::printf("Раскладка секрета не удалась\n");
+		::printf("Failed to lay out secret\n");
 		// Выходим с ошибкой
 		return EXIT_FAILURE;
 	}
 	// Печатаем свод раскладки
-	::printf("=== Закрытый контур (сборка) ===\n");
-	::printf("Длина секрета:   %zu байт\n", length);
-	::printf("Ёмкость носителя: %zu байт\n", carrier.size());
+	::printf("=== Closed loop (build) ===\n");
+	::printf("Secret length:   %zu bytes\n", length);
+	::printf("Carrier capacity: %zu bytes\n", carrier.size());
 	/**
 	 * Проверяем, что открытого секрета в носителе нет
 	 *
 	 * Ляг секрет открытым, пусть и рассеянным, его подстрока нашлась бы поиском.
 	 * Наложение гаммой и рассеяние вместе такого не оставляют
 	 */
-	::printf("Открытый секрет в носителе: %s\n",
-	 ::exposed(carrier, reinterpret_cast <const uint8_t *> (secret), length) ? "НАЙДЕН (беда)" : "не найден");
+	::printf("Open secret in carrier: %s\n",
+	 ::exposed(carrier, reinterpret_cast <const uint8_t *> (secret), length) ? "FOUND (bad)" : "not found");
 	/**
 	 * Порождаем исходный текст с носителем
 	 *
@@ -134,7 +134,7 @@ int main(int argc, char * argv[]) noexcept {
 	 */
 	const std::string source = alloc::scatter::emit(carrier, length, "embedded_key");
 	// Печатаем начало порождённого текста
-	::printf("\n=== Порождённый заголовок (первые строки) ===\n");
+	::printf("\n=== Generated header (first lines) ===\n");
 	// Печатаем не более первых трёхсот знаков текста
 	::printf("%.300s%s\n", source.c_str(), (source.size() > 300) ? "\n..." : "");
 	/**
@@ -144,18 +144,18 @@ int main(int argc, char * argv[]) noexcept {
 	 * в закрытом контуре, откуда попало в сборку). Приложение собирает секрет прямо в
 	 * приёмник тайн, минуя кучу, и работает с ним лишь на время обращения
 	 */
-	::printf("\n=== Приложение (запуск) ===\n");
+	::printf("\n=== Application (launch) ===\n");
 	// Заводим приёмник тайн послабленным: пример должен идти и там, где запереть страницы нечем
 	alloc::vessel_t vessel(alloc::secrecy_t::RELAXED);
 	// Собираем секрет из носителя тем же зерном
 	if(!alloc::scatter::gather(carrier.data(), carrier.size(), seed, length, vessel)){
 		// Печатаем отказ сборки
-		::printf("Сборка секрета не удалась\n");
+		::printf("Failed to assemble secret\n");
 		// Выходим с ошибкой
 		return EXIT_FAILURE;
 	}
 	// Печатаем занятое в приёмнике
-	::printf("Собрано в приёмник: %zu байт\n", vessel.size());
+	::printf("Collected into receiver: %zu bytes\n", vessel.size());
 	/**
 	 * Работаем с собранным секретом на время обращения
 	 *
@@ -169,7 +169,7 @@ int main(int argc, char * argv[]) noexcept {
 		matched = ((size == length) && (::memcmp(data, secret, length) == 0));
 	});
 	// Печатаем итог сверки
-	::printf("Собранный секрет совпал с исходным: %s\n", matched ? "да" : "нет");
+	::printf("Assembled secret matched the original: %s\n", matched ? "yes" : "no");
 	/**
 	 * Проверяем стойкость к чужому зерну
 	 *
@@ -187,7 +187,7 @@ int main(int argc, char * argv[]) noexcept {
 			wrong = ((size == length) && (::memcmp(data, secret, length) == 0));
 		});
 		// Печатаем итог сборки чужим зерном
-		::printf("Сборка чужим зерном дала секрет: %s\n", wrong ? "да (беда)" : "нет");
+		::printf("Assembly with a foreign seed produced secret: %s\n", wrong ? "yes (bad)" : "no");
 	}
 	/**
 	 * ПРИВЯЗКА К ЯКОРЮ: контрольная сумма кода и версия ключа
@@ -197,7 +197,7 @@ int main(int argc, char * argv[]) noexcept {
 	 * секрет собирается неверным, и контейнер просто не открывается. Саму сумму и участок
 	 * образа подаёт закрытый контур; здесь для примера сумма задана числом
 	 */
-	::printf("\n=== Привязка к якорю (контрольная сумма + версия) ===\n");
+	::printf("\n=== Binding to the anchor (checksum + version) ===\n");
 	// Мнимая контрольная сумма собственного кода
 	const uint64_t checksum = 0x1122334455667788ULL;
 	// Версия ключа: боевая
@@ -215,7 +215,7 @@ int main(int argc, char * argv[]) noexcept {
 			// Сверяем собранное с исходным секретом
 			byRight = ((size == length) && (::memcmp(data, secret, length) == 0));
 		});
-	::printf("Верной суммой и версией секрет собран: %s\n", byRight ? "да" : "нет");
+	::printf("Secret reconstructed with valid checksum and version: %s\n", byRight ? "yes" : "no");
 	// Собираем изменённой суммой — имитируем патч кода
 	alloc::vessel_t patched(alloc::secrecy_t::RELAXED);
 	// Признак сборки секрета изменённой суммой
@@ -227,7 +227,7 @@ int main(int argc, char * argv[]) noexcept {
 			// Сверяем собранное с исходным секретом
 			byPatched = ((size == length) && (::memcmp(data, secret, length) == 0));
 		});
-	::printf("Патч кода (иная сумма) дал секрет: %s\n", byPatched ? "да (беда)" : "нет");
+	::printf("Code patch (different checksum) produced secret: %s\n", byPatched ? "yes (bad)" : "no");
 
 	/**
 	 * ВПЛЕТЕНИЕ В РАБОЧУЮ ТАБЛИЦУ: маскировка под данные, которые используются
@@ -237,7 +237,7 @@ int main(int argc, char * argv[]) noexcept {
 	 * правя лишь места секрета, а прочие её данные оставляя нетронутыми. Так секрет
 	 * сливается с осмысленными данными
 	 */
-	::printf("\n=== Вплетение в рабочую таблицу ===\n");
+	::printf("\n=== Weaving into the live table ===\n");
 	// Заводим рабочую таблицу с осмысленными данными
 	std::vector <uint8_t> table(512);
 	// Заполняем таблицу рабочими данными
@@ -250,7 +250,7 @@ int main(int argc, char * argv[]) noexcept {
 		size_t changed = 0;
 		// Считаем изменённые места таблицы
 		for(size_t i = 0; i < table.size(); i++) if(table[i] != before[i]) changed++;
-		::printf("Размер таблицы: %zu, изменено мест: %zu (длина секрета %zu)\n", table.size(), changed, length);
+		::printf("Table size: %zu, slots changed: %zu (secret length %zu)\n", table.size(), changed, length);
 		// Собираем секрет из вплетённой таблицы
 		alloc::vessel_t woven(alloc::secrecy_t::RELAXED);
 		// Признак сборки секрета из таблицы
@@ -262,7 +262,7 @@ int main(int argc, char * argv[]) noexcept {
 				// Сверяем собранное с исходным секретом
 				fromTable = ((size == length) && (::memcmp(data, secret, length) == 0));
 			});
-		::printf("Секрет собран из рабочей таблицы: %s\n", fromTable ? "да" : "нет");
+		::printf("Secret assembled from the live table: %s\n", fromTable ? "yes" : "no");
 	}
 
 	// Выходим успешно

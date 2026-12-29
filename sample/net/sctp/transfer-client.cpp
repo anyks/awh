@@ -251,7 +251,7 @@ static void feed(const event::id_t eid) noexcept {
 	// Запоминаем, что весь файл принят к отправке
 	__sending__.queued = true;
 	// Выводим сообщение о том, что файл принят к отправке целиком
-	log::print("Файл принят к отправке целиком: %zu октетов", log::flag_t::INFO, total);
+	log::print("File accepted for sending in full: %zu octets", log::flag_t::INFO, total);
 }
 
 /**
@@ -273,7 +273,7 @@ int32_t main(int32_t argc, char * argv[]){
 	// Если вид сокета либо адрес файла не названы
 	if(argc < 3){
 		// Выводим порядок запуска
-		cout << " Запуск: " << argv[0] << " <STREAM|SEQPACKET> <файл> <границы: on|off> [адрес] [порт] [размер куска] [выдержка мс]" << endl;
+		cout << " Usage: " << argv[0] << " <STREAM|SEQPACKET> <file> <bounds: on|off> [addr] [port] [chunk size] [delay ms]" << endl;
 		// Выходим с ошибкой
 		return EXIT_FAILURE;
 	}
@@ -297,11 +297,11 @@ int32_t main(int32_t argc, char * argv[]){
 	 */
 	if(!__sending__.stream && __sending__.bounds)
 		// Выводим предупреждение
-		cout << " Признак границ записи у сокета упорядоченных сообщений не значит ничего: границы там заложены видом сокета" << endl;
+		cout << " The record boundary flag on a sequenced-message socket means nothing: boundaries are defined by the socket type there" << endl;
 	// Если прочитать отправляемый файл не удалось
 	if(!load(argv[2], __sending__.payload) || __sending__.payload.empty()){
 		// Выводим сообщение об ошибке
-		log::print("Файл прочитать не удалось либо он пуст: %s", log::flag_t::CRITICAL, argv[2]);
+		log::print("Failed to read the file or it is empty: %s", log::flag_t::CRITICAL, argv[2]);
 		// Выходим с ошибкой
 		return EXIT_FAILURE;
 	}
@@ -318,7 +318,7 @@ int32_t main(int32_t argc, char * argv[]){
 		? (__sending__.bounds ? 1 : 0)
 		: ((total + __sending__.chunk - 1) / __sending__.chunk));
 	// Выводим сведения об отправляемом файле
-	log::print("ФАЙЛ: октетов=%zu записей=%zu сумма=%016llX", log::flag_t::INFO,
+	log::print("FILE: octets=%zu records=%zu sum=%016llX", log::flag_t::INFO,
 		total, records, static_cast <unsigned long long> (digest(__sending__.payload.data(), total)));
 	// Создаём событие клиента
 	event::id_t eid = engine::io::event(
@@ -331,7 +331,7 @@ int32_t main(int32_t argc, char * argv[]){
 	// Если завести движок не удалось
 	if(!engine::io::initialize()){
 		// Выводим сообщение об ошибке
-		log::print("Движок завести не удалось", log::flag_t::CRITICAL);
+		log::print("Failed to initialize the engine", log::flag_t::CRITICAL);
 		// Выходим с ошибкой
 		return EXIT_FAILURE;
 	}
@@ -343,14 +343,14 @@ int32_t main(int32_t argc, char * argv[]){
 	// Если установить локальный адрес не удалось
 	if(!engine::address::set(eid, event::address_t::IPV4, "0.0.0.0")){
 		// Выводим сообщение об ошибке
-		log::print("Локальный адрес установить не удалось", log::flag_t::CRITICAL);
+		log::print("Failed to set local address", log::flag_t::CRITICAL);
 		// Выходим с ошибкой
 		return EXIT_FAILURE;
 	}
 	// Если установить адрес удалённого сервера не удалось
 	if(!engine::target::set(eid, target)){
 		// Выводим сообщение об ошибке
-		log::print("Адрес удалённого сервера установить не удалось: %s", log::flag_t::CRITICAL, target.c_str());
+		log::print("Failed to set remote server address: %s", log::flag_t::CRITICAL, target.c_str());
 		// Выходим с ошибкой
 		return EXIT_FAILURE;
 	}
@@ -359,12 +359,12 @@ int32_t main(int32_t argc, char * argv[]){
 		// Если подключиться не удалось
 		if(!ok){
 			// Выводим сообщение об ошибке
-			log::print("Подключиться к серверу не удалось", log::flag_t::CRITICAL);
+			log::print("Failed to connect to the server", log::flag_t::CRITICAL);
 			// Выходим из функции
 			return;
 		}
 		// Выводим сообщение об установленном подключении
-		log::print("Подключение установлено", log::flag_t::INFO);
+		log::print("Connection established", log::flag_t::INFO);
 		/**
 		 * Если границы записи затребованы, а система их не несёт - об этом надо сказать
 		 *
@@ -374,7 +374,7 @@ int32_t main(int32_t argc, char * argv[]){
 		 */
 		if(__sending__.stream && __sending__.bounds && !engine::sctp::partialSupported(eid))
 			// Выводим предупреждение
-			log::print("Границы записи система не поддерживает: файл уйдёт несколькими записями", log::flag_t::WARNING);
+			log::print("The system does not support record boundaries: the file will be written in multiple records", log::flag_t::WARNING);
 		// Запоминаем свободное место очереди при пустой очереди
 		__sending__.capacity = engine::buffer::available(eid);
 		// Запоминаем идентификатор события отправки
@@ -391,7 +391,7 @@ int32_t main(int32_t argc, char * argv[]){
 			// Если очередь отправки переполнилась
 			case static_cast <uint8_t> (event::status_t::QUEUE_OVERFLOW):
 				// Выводим сообщение о переполнении очереди
-				log::print("Очередь отправки переполнена: отправлено %zu из %zu", log::flag_t::INFO,
+				log::print("Send queue overflow: sent %zu of %zu", log::flag_t::INFO,
 					__sending__.offset, __sending__.payload.size());
 			break;
 			// Если в очереди отправки освободилось место
@@ -404,21 +404,21 @@ int32_t main(int32_t argc, char * argv[]){
 	// Если зафиксировать настройки события не удалось
 	if(!engine::io::commit(eid)){
 		// Выводим сообщение об ошибке
-		log::print("Настройки события зафиксировать не удалось", log::flag_t::CRITICAL);
+		log::print("Failed to commit event settings", log::flag_t::CRITICAL);
 		// Выходим с ошибкой
 		return EXIT_FAILURE;
 	}
 	// Если подключиться к серверу не удалось
 	if(!engine::io::connect(eid)){
 		// Выводим сообщение об ошибке
-		log::print("Подключение к серверу выполнить не удалось", log::flag_t::CRITICAL);
+		log::print("Failed to connect to server", log::flag_t::CRITICAL);
 		// Выходим с ошибкой
 		return EXIT_FAILURE;
 	}
 	// Если запустить событие не удалось
 	if(!engine::io::launch(eid)){
 		// Выводим сообщение об ошибке
-		log::print("Событие запустить не удалось", log::flag_t::CRITICAL);
+		log::print("Failed to start event", log::flag_t::CRITICAL);
 		// Выходим с ошибкой
 		return EXIT_FAILURE;
 	}
@@ -434,7 +434,7 @@ int32_t main(int32_t argc, char * argv[]){
 			// Продолжаем оборот цикла
 			continue;
 		// Выводим сообщение о завершении отправки
-		log::print("Отправка завершена, выдерживаем %u мс перед закрытием", log::flag_t::INFO, __linger__);
+		log::print("Send completed, waiting %u ms before closing", log::flag_t::INFO, __linger__);
 		/**
 		 * Выдерживаем время перед закрытием подключения
 		 *
@@ -466,7 +466,7 @@ int32_t main(int32_t argc, char * argv[]){
  */
 int32_t main([[maybe_unused]] int32_t argc, [[maybe_unused]] char * argv[]){
 	// Выводим сообщение о невозможности работы
-	std::cout << " Протокол SCTP этой операционной системой не поддерживается" << std::endl;
+	std::cout << " The SCTP protocol is not supported by this operating system" << std::endl;
 	// Выходим с ошибкой
 	return EXIT_FAILURE;
 }

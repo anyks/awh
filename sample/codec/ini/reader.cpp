@@ -79,7 +79,7 @@ static void parse(const string & title, const string & text, const codec::ini::r
 				// Если событием является объявление раздела
 				case static_cast <uint8_t> (codec::ini::event_t::SECTION): {
 					// Выводим имя объявленного раздела
-					cout << "раздел: " << reader.section().section;
+					cout << "section: " << reader.section().section;
 					/**
 					 * Если раздел несёт имя подраздела
 					 */
@@ -98,14 +98,14 @@ static void parse(const string & title, const string & text, const codec::ini::r
 					 */
 					if(reader.property().valueless)
 						// Выводим признак свойства без значения
-						cout << " (без значения)";
+						cout << " (no value)";
 					// Выводим знак конца строки
 					cout << endl;
 				} break;
 				// Если событием является примечание
 				case static_cast <uint8_t> (codec::ini::event_t::COMMENT):
 					// Выводим содержимое прочитанного примечания
-					cout << "  примечание: " << reader.text() << endl;
+					cout << "  note: " << reader.text() << endl;
 				break;
 			}
 		}
@@ -123,9 +123,9 @@ static void parse(const string & title, const string & text, const codec::ini::r
 	 */
 	if(reader.state() == codec::ini::state_t::FAILED)
 		// Выводим сведения об обнаруженной ошибке разбора
-		cout << "ошибка: " << codec::ini::message(reader.error())
-		     << " в строке " << reader.errorLocation().line
-		     << ", знак " << reader.errorLocation().column << endl;
+		cout << "error: " << codec::ini::message(reader.error())
+		     << " at line " << reader.errorLocation().line
+		     << ", character " << reader.errorLocation().column << endl;
 	// Выводим знак конца строки
 	cout << endl;
 }
@@ -159,15 +159,15 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 	 *
 	 */
 	const string text =
-		"; настройки приложения\n"
+		"; application settings\n"
 		"[paths]\n"
-		"search = /opt/bin;/usr/local/bin ; перечень путей\n"
+		"search = /opt/bin;/usr/local/bin ; path list\n"
 		"\n"
 		"[server]\n"
 		"host = 127.0.0.1\n"
 		"port = 8080\n";
 	// Выполняем разбор текста настроек наречием по умолчанию
-	::parse("наречие по умолчанию", text, codec::ini::reader_t::settings_t());
+	::parse("default dialect", text, codec::ini::reader_t::settings_t());
 	/**
 	 * Выполняем разбор текста настроек наречием настроек Git
 	 *
@@ -175,7 +175,7 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 	 *       обрывается на точке с запятой
 	 *
 	 */
-	::parse("наречие настроек Git", text, codec::ini::reader_t::settings_t::git());
+	::parse("Git settings dialect", text, codec::ini::reader_t::settings_t::git());
 	/**
 	 * Выполняем разбор текста настроек наречием MS Windows
 	 *
@@ -183,7 +183,7 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 	 *       остаётся разделителем путей внутри значения
 	 *
 	 */
-	::parse("наречие MS Windows", text, codec::ini::reader_t::settings_t::windows());
+	::parse("MS Windows dialect", text, codec::ini::reader_t::settings_t::windows());
 	/**
 	 * Выполняем разбор текста настроек с подачей его кусками по три байта
 	 *
@@ -191,7 +191,7 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 	 *       допустим в любом месте, в том числе посреди имени либо значения
 	 *
 	 */
-	::parse("подача кусками по три байта", text, codec::ini::reader_t::settings_t(), 3);
+	::parse("chunked input in three bytes", text, codec::ini::reader_t::settings_t(), 3);
 	// Создаём объект потокового чтения текста настроек
 	codec::ini::reader_t reader;
 	/**
@@ -215,13 +215,13 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 				 */
 				if(reader.value(port))
 					// Выводим разобранный номер порта
-					cout << "номер порта числом: " << port << endl;
+					cout << "port number as a number: " << port << endl;
 				/**
 				 * Если значение свойства разобрано логическим значением
 				 */
 				else if(reader.value(secure))
 					// Выводим разобранный признак защищённого соединения
-					cout << "защищённое соединение: " << (secure ? "да" : "нет") << endl;
+					cout << "secure connection: " << (secure ? "yes" : "no") << endl;
 			}
 		}
 	}

@@ -53,8 +53,8 @@ namespace {
 		awh::codec::abc::writer_t writer;
 		// Выполняем сборку записи из двух полей
 		if(writer.mapBegin(static_cast <uint64_t> (2)) &&
-		   writer.text("номер") && writer.number(number) &&
-		   writer.text("текст") && writer.text(text) &&
+		   writer.text("number") && writer.number(number) &&
+		   writer.text("text") && writer.text(text) &&
 		   writer.mapEnd())
 			// Выводим собранную запись
 			return writer.record();
@@ -103,7 +103,7 @@ int main(int argc, char * argv[]) noexcept {
 	 */
 	for(uint64_t i = 0; i < count; i++){
 		// Выполняем сборку очередной записи
-		const vector <uint8_t> item = ::record(i, "запись номер " + to_string(i));
+		const vector <uint8_t> item = ::record(i, "record number " + to_string(i));
 		/**
 		 * Выполняем внесение очередной записи в собираемый контейнер
 		 *
@@ -113,7 +113,7 @@ int main(int argc, char * argv[]) noexcept {
 		 */
 		if(!assembler.append(item.data(), item.size(), abc::payload_t::TEXT)){
 			// Выводим сообщение об отказе внесения записи
-			cout << "Внесение записи отказало: " << abc::message(assembler.error()) << endl;
+			cout << "Failed to add record: " << abc::message(assembler.error()) << endl;
 			// Выходим из приложения
 			return EXIT_FAILURE;
 		}
@@ -129,12 +129,12 @@ int main(int argc, char * argv[]) noexcept {
 	 */
 	if(!assembler.complete(buffer)){
 		// Выводим сообщение об отказе завершения сборки
-		cout << "Завершение сборки отказало: " << abc::message(assembler.error()) << endl;
+		cout << "Failed to finish building: " << abc::message(assembler.error()) << endl;
 		// Выходим из приложения
 		return EXIT_FAILURE;
 	}
 	// Выводим размер собранного контейнера
-	cout << "Контейнер собран: " << buffer.size() << " окт., записей " << count << endl;
+	cout << "Container assembled: " << buffer.size() << " oct., records " << count << endl;
 	/**
 	 * Выполняем опознание собранного контейнера
 	 *
@@ -142,19 +142,19 @@ int main(int argc, char * argv[]) noexcept {
 	 *       контейнер от чужого файла прежде, чем браться за содержимое
 	 *
 	 */
-	cout << "Опознан как контейнер ABC: "
-	     << (abc::probe(buffer.data(), buffer.size()) ? "да" : "нет") << endl;
+	cout << "Recognized as ABC container: "
+	     << (abc::probe(buffer.data(), buffer.size()) ? "yes" : "no") << endl;
 	// Сниматель контейнера
 	abc::loader_t loader;
 	// Выполняем подачу собранного контейнера снимателю
 	if(!loader.feed(buffer.data(), buffer.size())){
 		// Выводим сообщение об отказе подачи контейнера
-		cout << "Подача контейнера отказала: " << abc::message(loader.error()) << endl;
+		cout << "Failed to supply container: " << abc::message(loader.error()) << endl;
 		// Выходим из приложения
 		return EXIT_FAILURE;
 	}
 	// Выводим заголовок потокового снятия кадров
-	cout << endl << "Потоковое снятие кадров:" << endl;
+	cout << endl << "Streaming frame extraction:" << endl;
 	// Количество снятых кадров контейнера
 	size_t frames = 0;
 	// Общий размер снятого содержимого
@@ -180,11 +180,11 @@ int main(int argc, char * argv[]) noexcept {
 		taken += payload.size();
 	}
 	// Выводим количество снятых кадров и размер содержимого
-	cout << "  кадров снято: " << frames << ", содержимого: " << taken << " окт." << endl;
+	cout << "  frames extracted: " << frames << ", content: " << taken << " octets" << endl;
 	// Выводим количество записей, объявленное заголовком контейнера
-	cout << "  записей по заголовку: " << loader.header().records << endl;
+	cout << "  records by header: " << loader.header().records << endl;
 	// Выводим длину тела контейнера, объявленную заголовком
-	cout << "  длина тела: " << loader.header().length << " окт." << endl;
+	cout << "  body length: " << loader.header().length << " octets" << endl;
 	/**
 	 * Выполняем выборку записи по номеру
 	 *
@@ -194,7 +194,7 @@ int main(int argc, char * argv[]) noexcept {
 	 *          память не помещается вовсе
 	 *
 	 */
-	cout << endl << "Выборка записей по номеру:" << endl;
+	cout << endl << "Selecting records by number:" << endl;
 	// Выборщик записей контейнера
 	abc::fetcher_t fetcher;
 	/**
@@ -217,12 +217,12 @@ int main(int argc, char * argv[]) noexcept {
 		return false;
 	})){
 		// Выводим сообщение об отказе открытия контейнера
-		cout << "Открытие контейнера отказало: " << abc::message(fetcher.error()) << endl;
+		cout << "Failed to open container: " << abc::message(fetcher.error()) << endl;
 		// Выходим из приложения
 		return EXIT_FAILURE;
 	}
 	// Выводим количество записей открытого контейнера
-	cout << "  записей в оглавлении: " << fetcher.records() << endl;
+	cout << "  records in directory: " << fetcher.records() << endl;
 	/**
 	 * Выполняем выборку записей вразнобой, от конца к началу
 	 *
@@ -237,7 +237,7 @@ int main(int argc, char * argv[]) noexcept {
 		// Выполняем выборку очередной записи контейнера по номеру
 		if(!fetcher.record(i - 1, item)){
 			// Выводим сообщение об отказе выборки записи
-			cout << "  выборка записи " << (i - 1) << " отказала: "
+			cout << "  record selection " << (i - 1) << " failed: "
 			     << abc::message(fetcher.error()) << endl;
 			// Выходим из приложения
 			return EXIT_FAILURE;
@@ -247,8 +247,8 @@ int main(int argc, char * argv[]) noexcept {
 		// Выполняем разбор выбранной записи в дерево документа
 		if(document.parse(item.data(), item.size()))
 			// Выводим содержимое выбранной записи
-			cout << "  запись " << (i - 1) << ": "
-			     << string(document.root().get("текст").data()) << endl;
+			cout << "  record " << (i - 1) << ": "
+			     << string(document.root().get("text").data()) << endl;
 	}
 	// Выходим из приложения
 	return EXIT_SUCCESS;

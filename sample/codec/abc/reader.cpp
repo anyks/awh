@@ -54,15 +54,15 @@ static bool assemble(abc::writer_t & writer) noexcept {
 		// Выходим из метода: сборка отказала
 		return false;
 	// Укладываем имя поля службы
-	if(!writer.text("служба"))
+	if(!writer.text("service"))
 		// Выходим из метода: сборка отказала
 		return false;
 	// Укладываем название службы
-	if(!writer.text("заказы"))
+	if(!writer.text("orders"))
 		// Выходим из метода: сборка отказала
 		return false;
 	// Укладываем имя поля груза
-	if(!writer.text("груз"))
+	if(!writer.text("payload"))
 		// Выходим из метода: сборка отказала
 		return false;
 	// Выполняем открытие массива груза
@@ -83,7 +83,7 @@ static bool assemble(abc::writer_t & writer) noexcept {
 		// Выходим из метода: сборка отказала
 		return false;
 	// Укладываем имя поля отметки времени
-	if(!writer.text("отметка"))
+	if(!writer.text("timestamp"))
 		// Выходим из метода: сборка отказала
 		return false;
 	// Укладываем отметку времени
@@ -116,17 +116,17 @@ static void report(const abc::reader_t & reader, const size_t depth) noexcept {
 		// Если событием является имя поля отображения
 		case static_cast <uint8_t> (abc::event_t::KEY):
 			// Выводим имя поля отображения
-			cout << "поле " << string(value.data) << ":" << endl;
+			cout << "field " << string(value.data) << ":" << endl;
 		break;
 		// Если событием является строка
 		case static_cast <uint8_t> (abc::event_t::STRING):
 			// Выводим содержимое строки
-			cout << "строка \"" << string(value.data) << "\"" << endl;
+			cout << "line \"" << string(value.data) << "\"" << endl;
 		break;
 		// Если событием является число
 		case static_cast <uint8_t> (abc::event_t::NUMBER):
 			// Выводим величину числа
-			cout << "число " << value.number << endl;
+			cout << "number " << value.number << endl;
 		break;
 		/**
 		 * Если событием является отметка времени
@@ -137,17 +137,17 @@ static void report(const abc::reader_t & reader, const size_t depth) noexcept {
 		 */
 		case static_cast <uint8_t> (abc::event_t::TIME):
 			// Выводим отметку времени
-			cout << "время " << value.integer << endl;
+			cout << "time " << value.integer << endl;
 		break;
 		// Если событием является начало массива
 		case static_cast <uint8_t> (abc::event_t::ARRAY_BEGIN):
 			// Выводим начало массива с объявленным количеством значений
-			cout << "массив из " << value.count << " знач." << endl;
+			cout << "array of " << value.count << " items" << endl;
 		break;
 		// Если событием является начало отображения
 		case static_cast <uint8_t> (abc::event_t::MAP_BEGIN):
 			// Выводим начало отображения с объявленным количеством пар
-			cout << "отображение из " << value.count << " пар" << endl;
+			cout << "mapping of " << value.count << " pairs" << endl;
 		break;
 	}
 }
@@ -195,7 +195,7 @@ int main(int argc, char * argv[]) noexcept {
 	// Выполняем сборку разбираемой записи
 	if(!::assemble(writer)){
 		// Выводим сообщение об отказе сборки
-		cout << "Сборка записи отказала: " << abc::message(writer.error()) << endl;
+		cout << "Failed to build record: " << abc::message(writer.error()) << endl;
 		// Выходим из приложения
 		return EXIT_FAILURE;
 	}
@@ -204,11 +204,11 @@ int main(int argc, char * argv[]) noexcept {
 	// Объект чтения бинарной записи
 	abc::reader_t reader;
 	// Выводим заголовок разбора записи целиком
-	cout << "Разбор записи целиком:" << endl;
+	cout << "Full record parsing:" << endl;
 	// Выполняем подачу записи разбирателю целиком
 	if(!reader.feed(record.data(), record.size(), true)){
 		// Выводим сообщение об отказе разбора
-		cout << "Разбор записи отказал: " << abc::message(reader.error()) << endl;
+		cout << "Failed to parse record: " << abc::message(reader.error()) << endl;
 		// Выходим из приложения
 		return EXIT_FAILURE;
 	}
@@ -246,7 +246,7 @@ int main(int argc, char * argv[]) noexcept {
 	 *       посреди объявления ширины числа
 	 *
 	 */
-	cout << endl << "Разбор той же записи кусками по три октета:" << endl;
+	cout << endl << "Parsing the same record in three-octet chunks:" << endl;
 	// Количество событий, вышедших при подаче кусками
 	size_t taken = 0;
 	/**
@@ -260,7 +260,7 @@ int main(int argc, char * argv[]) noexcept {
 		// Выполняем подачу очередного куска разбирателю
 		if(!reader.feed(record.data() + offset, size, last)){
 			// Выводим сообщение об отказе разбора
-			cout << "Разбор куска отказал: " << abc::message(reader.error()) << endl;
+			cout << "Chunk parsing failed: " << abc::message(reader.error()) << endl;
 			// Выходим из приложения
 			return EXIT_FAILURE;
 		}
@@ -272,7 +272,7 @@ int main(int argc, char * argv[]) noexcept {
 			taken++;
 	}
 	// Выводим количество вышедших событий разбора
-	cout << "Событий вышло: " << taken << endl;
+	cout << "Events emitted: " << taken << endl;
 	// Выполняем сброс чтения бинарной записи
 	reader.reset();
 	/**
@@ -292,7 +292,7 @@ int main(int argc, char * argv[]) noexcept {
 		size_t numbers = 0;
 	} sink;
 	// Выводим заголовок разбора с пропуском поддерева
-	cout << endl << "Разбор с пропуском массива груза:" << endl;
+	cout << endl << "Parsing skipping payload array:" << endl;
 	// Выполняем установку обработчика прямой выдачи событий разбора
 	reader.handler([](void * context, abc::reader_t & reader, const abc::event_t event) noexcept -> void {
 		// Выполняем получение опоры прямой выдачи событий
@@ -321,14 +321,14 @@ int main(int argc, char * argv[]) noexcept {
 	// Выполняем подачу записи разбирателю целиком
 	if(!reader.feed(record.data(), record.size(), true)){
 		// Выводим сообщение об отказе разбора
-		cout << "Разбор записи отказал: " << abc::message(reader.error()) << endl;
+		cout << "Failed to parse record: " << abc::message(reader.error()) << endl;
 		// Выходим из приложения
 		return EXIT_FAILURE;
 	}
 	// Выводим количество снятых событий разбора
-	cout << "  событий снято: " << sink.counted << endl;
+	cout << "  events extracted: " << sink.counted << endl;
 	// Выводим количество состоявшихся пропусков
-	cout << "  пропусков состоялось: " << sink.skipped << endl;
+	cout << "  skips performed: " << sink.skipped << endl;
 	/**
 	 * Выводим количество снятых чисел записи
 	 *
@@ -337,7 +337,7 @@ int main(int argc, char * argv[]) noexcept {
 	 *       ответил успехом
 	 *
 	 */
-	cout << "  чисел снято: " << sink.numbers << " (все они лежали внутри массива)" << endl;
+	cout << "  numbers extracted: " << sink.numbers << " (all of them were inside the array)" << endl;
 	// Выходим из приложения
 	return EXIT_SUCCESS;
 }

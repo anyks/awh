@@ -155,7 +155,7 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 	 */
 	if(!built){
 		// Выводим сведения об отказе построения дерева события
-		cout << "ошибка: дерево события построить не удалось" << endl;
+		cout << "error: failed to build event tree" << endl;
 		// Выводим код выхода из приложения с ошибкой
 		return EXIT_FAILURE;
 	}
@@ -166,7 +166,7 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 	 */
 	if(!writer.write(root, record)){
 		// Выводим сведения об обнаруженной ошибке сборки
-		cout << "ошибка: " << codec::cef::message(writer.error()) << endl;
+		cout << "error: " << codec::cef::message(writer.error()) << endl;
 		// Выводим код выхода из приложения с ошибкой
 		return EXIT_FAILURE;
 	}
@@ -180,7 +180,7 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 	 *       заведомо испорченное
 	 *
 	 */
-	built = (::place(extension, "bad key", codec::abc::value_t(string("значение"))) && built);
+	built = (::place(extension, "bad key", codec::abc::value_t(string("value"))) && built);
 	// Устанавливаем расширение записи деревом события
 	built = (::place(root, "extension", extension) && built);
 	/**
@@ -188,18 +188,18 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 	 */
 	if(!built){
 		// Выводим сведения об отказе построения дерева события
-		cout << "ошибка: дерево события построить не удалось" << endl;
+		cout << "error: failed to build event tree" << endl;
 		// Выводим код выхода из приложения с ошибкой
 		return EXIT_FAILURE;
 	}
 	// Выводим обозначение сборки дерева, записи не поддающегося
-	cout << endl << "== дерево, записи не поддающееся ==" << endl;
+	cout << endl << "== tree that failed to parse ==" << endl;
 	/**
 	 * Если сборка записи отказом завершилась
 	 */
 	if(!writer.write(root, record))
 		// Выводим сведения об обнаруженной ошибке сборки
-		cout << "отказ: " << codec::cef::message(writer.error()) << endl;
+		cout << "failure: " << codec::cef::message(writer.error()) << endl;
 	// Выводим собранную запись события
 	else cout << record << endl;
 	// Выводим код успешного выхода из приложения

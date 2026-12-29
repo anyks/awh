@@ -64,14 +64,14 @@ int32_t main(){
 		// Устанавливаем функцию обратного вызова на событие получения времени от NTP-сервера
 		ntp.on <void (const uint64_t)> ("timestamp", [&chrono](const uint64_t timestamp) noexcept -> void {
 			// Записываем в лог информацию о полученном времени
-			log::print("Получено дата от NTP-сервера: %s", log::flag_t::INFO, chrono.format(timestamp, "%H:%M:%S %d.%m.%Y").c_str());
+			log::print("Date received from NTP server: %s", log::flag_t::INFO, chrono.format(timestamp, "%H:%M:%S %d.%m.%Y").c_str());
 		}, placeholders::_1);
 		// Устанавливаем функцию обратного вызова на событие количества попыток запроса времени к NTP-серверу
 		ntp.on <void (const uint8_t)> ("attempts", [&ntp](const uint8_t attempts) noexcept -> void {
 			// Переинициализируем клиента
 			ntp.init(event::family_t::IPV4);
 			// Возвращаем количество попыток запроса времени к NTP-серверу
-			log::print("Количество попыток запроса времени к NTP-серверу attempts=%d", log::flag_t::WARNING, attempts);
+			log::print("NTP server time request attempts=%d", log::flag_t::WARNING, attempts);
 		}, placeholders::_1);
 		// Устанавливаем функцию обратного вызова на событие NTP-клиента
 		ntp.on <void (const event::status_t)> ("status", [&ntp](const event::status_t status) noexcept -> void {
@@ -82,16 +82,16 @@ int32_t main(){
 				// Если событие NTP-клиента запущено
 				case static_cast <uint8_t> (event::status_t::LAUNCHED): {
 					// Записываем в лог сообщение о запуске события NTP-клиента
-					log::print("Событие NTP-клиента было запущено", log::flag_t::INFO);
+					log::print("NTP client event started", log::flag_t::INFO);
 					// Выполняем синхронизацию времени с NTP-сервером
 					if(!ntp.sync(unit::ntp_t::version_t::V4))
 						// Записываем ошибку в лог
-						log::print("Не удалось выполнить синхронизацию времени с NTP-сервером", log::flag_t::CRITICAL);
+						log::print("Failed to synchronize time with the NTP server", log::flag_t::CRITICAL);
 				} break;
 				// Если событие NTP-клиента остановлено
 				case static_cast <uint8_t> (event::status_t::DESTROYED):
 					// Записываем в лог сообщение об остановке события NTP-клиента
-					log::print("Событие NTP-клиента было остановлено", log::flag_t::INFO);
+					log::print("NTP client event stopped", log::flag_t::INFO);
 				break;
 			}
 		}, placeholders::_1);
@@ -103,7 +103,7 @@ int32_t main(){
 		// Запускаем NTP-клиент
 		ntp.start();
 	// Записываем ошибку в лог
-	} else log::print("Не удалось запустить событие NTP-клиента", log::flag_t::CRITICAL);
+	} else log::print("Failed to start NTP client event", log::flag_t::CRITICAL);
 	// Возвращаем результат
 	return EXIT_SUCCESS;
 }

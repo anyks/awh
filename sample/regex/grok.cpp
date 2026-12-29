@@ -50,7 +50,7 @@ using namespace awh;
  */
 static void builtin(const grok_t & grok) noexcept {
 	// Выводим заголовок примера
-	cout << "== Встроенные шаблоны" << endl;
+	cout << "== Built-in patterns" << endl;
 	// Запись журнала веб-сервера, подлежащая разбору
 	const string text = "127.0.0.1 - frank [10/Oct/2000:13:55:36 -0700] \"GET /apache_pb.gif HTTP/1.0\" 200 2326";
 	/**
@@ -66,7 +66,7 @@ static void builtin(const grok_t & grok) noexcept {
 	 */
 	if(!exp){
 		// Выводим код ошибки сборки шаблона
-		cout << "шаблон не собран, код " << static_cast <uint32_t> (grok.error()) << endl;
+		cout << "pattern not built, code " << static_cast <uint32_t> (grok.error()) << endl;
 		// Выходим из примера
 		return;
 	}
@@ -99,7 +99,7 @@ static void builtin(const grok_t & grok) noexcept {
  */
 static void custom(grok_t & grok) noexcept {
 	// Выводим заголовок примера
-	cout << "== Свои шаблоны" << endl;
+	cout << "== Custom patterns" << endl;
 	/**
 	 * Выполняем наполнение реестра набором шаблонов из текста
 	 *
@@ -108,23 +108,23 @@ static void custom(grok_t & grok) noexcept {
 	 *
 	 */
 	const size_t accepted = grok.read(
-		"UNIT (?:байт|КБ|МБ|ГБ)\n"
-		"VOLUME %{NUMBER:размер:float} ?%{UNIT:единица}\n"
+		"UNIT (?:bytes|KB|MB|GB)\n"
+		"VOLUME %{NUMBER:size:float} ?%{UNIT:unit}\n"
 	);
 	// Выводим количество шаблонов, принятых реестром
-	cout << "принято шаблонов: " << accepted << endl;
+	cout << "patterns accepted: " << accepted << endl;
 	// Выводим результат проверки наличия шаблона в реестре
-	cout << "шаблон VOLUME известен: " << (grok.has("VOLUME") ? "да" : "нет") << endl;
+	cout << "VOLUME pattern known: " << (grok.has("VOLUME") ? "yes" : "no") << endl;
 	// Выводим текст шаблона реестра
-	cout << "текст VOLUME: " << grok.pattern("VOLUME") << endl;
+	cout << "VOLUME text: " << grok.pattern("VOLUME") << endl;
 	// Выполняем сборку шаблона Grok со ссылкой на объявленный шаблон
-	const auto exp = grok.build("передано %{VOLUME} за %{NUMBER:секунды:float} с");
+	const auto exp = grok.build("transferred %{VOLUME} in %{NUMBER:seconds:float} s");
 	/**
 	 * Если сборка шаблона Grok не выполнена
 	 */
 	if(!exp){
 		// Выводим код ошибки сборки шаблона
-		cout << "шаблон не собран, код " << static_cast <uint32_t> (grok.error()) << endl;
+		cout << "pattern not built, code " << static_cast <uint32_t> (grok.error()) << endl;
 		// Выходим из примера
 		return;
 	}
@@ -139,14 +139,14 @@ static void custom(grok_t & grok) noexcept {
 	 *          нужен потребителю для выбора представления
 	 *
 	 */
-	if(grok.exec("передано 12.5 МБ за 3.2 с", exp, values)){
+	if(grok.exec("transferred 12.5 MB in 3.2 s", exp, values)){
 		/**
 		 * Выполняем перебор набора извлечённых значений
 		 */
 		for(const auto & value : values){
 			// Выводим название поля, вид его и извлечённое значение
-			cout << value.name << " (" << (value.kind == grok::kind_t::FLOATING ? "дробное" :
-			 (value.kind == grok::kind_t::INTEGER ? "целое" : "текст")) << "): " << value.value << endl;
+			cout << value.name << " (" << (value.kind == grok::kind_t::FLOATING ? "float" :
+			 (value.kind == grok::kind_t::INTEGER ? "integer" : "text")) << "): " << value.value << endl;
 		}
 	}
 	// Выводим разделитель примеров
@@ -160,7 +160,7 @@ static void custom(grok_t & grok) noexcept {
  */
 static void encoding(const grok_t & grok) noexcept {
 	// Выводим заголовок примера
-	cout << "== Вывод кодеком JSON" << endl;
+	cout << "== JSON codec output" << endl;
 	// Выполняем сборку шаблона Grok
 	const auto exp = grok.build("%{IP:client} %{WORD:method} %{URIPATHPARAM:request} %{INT:code:int}");
 	/**
@@ -194,7 +194,7 @@ static void encoding(const grok_t & grok) noexcept {
  */
 static void storing(const grok_t & grok) noexcept {
 	// Выводим заголовок примера
-	cout << "== Запись собранных шаблонов" << endl;
+	cout << "== Saving collected patterns" << endl;
 	// Запись собранных шаблонов
 	string record;
 	/**
@@ -205,9 +205,9 @@ static void storing(const grok_t & grok) noexcept {
 	 *          и от разворачивания ссылок
 	 *
 	 */
-	if(grok.save({"%{IP:client} %{WORD:method}", "%{TIMESTAMP_ISO8601:время}"}, record)){
+	if(grok.save({"%{IP:client} %{WORD:method}", "%{TIMESTAMP_ISO8601:time}"}, record)){
 		// Выводим размер полученной записи
-		cout << "размер записи " << record.size() << " байт" << endl;
+		cout << "record size " << record.size() << " bytes" << endl;
 		// Набор восстановленных шаблонов
 		vector <grok_t::exp_t> restored;
 		/**
@@ -215,7 +215,7 @@ static void storing(const grok_t & grok) noexcept {
 		 */
 		if(grok.load(record, restored)){
 			// Выводим количество восстановленных шаблонов
-			cout << "восстановлено шаблонов " << restored.size() << endl;
+			cout << "patterns restored " << restored.size() << endl;
 			// Набор извлечённых значений полей
 			unordered_map <string, string> values;
 			/**
@@ -227,7 +227,7 @@ static void storing(const grok_t & grok) noexcept {
 		// Если восстановление собранных шаблонов не выполнено
 		} else
 			// Выводим код ошибки восстановления записи
-			cout << "запись не восстановлена, код " << static_cast <uint32_t> (grok.error()) << endl;
+			cout << "record not restored, code " << static_cast <uint32_t> (grok.error()) << endl;
 	}
 	// Выводим разделитель примеров
 	cout << endl;
@@ -245,7 +245,7 @@ static void storing(const grok_t & grok) noexcept {
  */
 static void keeping(grok_t & grok) noexcept {
 	// Выводим заголовок примера
-	cout << "== Запись шаблонов в файловой системе" << endl;
+	cout << "== Saving patterns to the filesystem" << endl;
 	// Создаём объект работы с файловой системой
 	// Путь к файлу записи собранных шаблонов
 	const string filename = "patterns.grok";
@@ -254,16 +254,16 @@ static void keeping(grok_t & grok) noexcept {
 	/**
 	 * Если запись собранных шаблонов не выполнена
 	 */
-	if(!grok.save({"%{IP:client} %{WORD:method}", "%{TIMESTAMP_ISO8601:время}"}, record)){
+	if(!grok.save({"%{IP:client} %{WORD:method}", "%{TIMESTAMP_ISO8601:time}"}, record)){
 		// Выводим код ошибки записи собранных шаблонов
-		cout << "запись не получена, код " << static_cast <uint32_t> (grok.error()) << endl;
+		cout << "record not received, code " << static_cast <uint32_t> (grok.error()) << endl;
 		// Выходим из примера
 		return;
 	}
 	// Выполняем запись набора собранных шаблонов в файл
 	awh::fs::write(filename, record.data(), record.size());
 	// Выводим размер записанного файла
-	cout << "записано в файл " << filename << ", размер " << awh::fs::size(filename) << " байт" << endl;
+	cout << "written to file " << filename << ", size " << awh::fs::size(filename) << " bytes" << endl;
 	// Прочитанная из файла запись собранных шаблонов
 	string readed;
 	/**
@@ -293,7 +293,7 @@ static void keeping(grok_t & grok) noexcept {
 	 */
 	if(grok.load(readed, restored)){
 		// Выводим количество восстановленных шаблонов
-		cout << "восстановлено шаблонов " << restored.size() << endl;
+		cout << "patterns restored " << restored.size() << endl;
 		// Набор извлечённых значений полей
 		unordered_map <string, string> values;
 		/**
@@ -303,7 +303,7 @@ static void keeping(grok_t & grok) noexcept {
 			// Выводим значения полей, извлечённые восстановленным шаблоном
 			cout << "client: " << values["client"] << ", method: " << values["method"] << endl;
 	// Если восстановление собранных шаблонов не выполнено
-	} else cout << "запись не восстановлена, код " << static_cast <uint32_t> (grok.error()) << endl;
+	} else cout << "record not restored, code " << static_cast <uint32_t> (grok.error()) << endl;
 	// Выполняем удаление файла записи собранных шаблонов
 	awh::fs::unlink(filename);
 	// Выводим разделитель примеров
@@ -326,7 +326,7 @@ int32_t main(){
 	// Создаём объект разбора текста по шаблонам Grok
 	grok_t grok;
 	// Выводим количество шаблонов реестра
-	cout << "шаблонов в реестре: " << grok.patterns().size() << endl << endl;
+	cout << "patterns in registry: " << grok.patterns().size() << endl << endl;
 	// Выполняем пример извлечения полей встроенными шаблонами
 	builtin(grok);
 	// Выполняем пример объявления шаблонов своих
@@ -346,7 +346,7 @@ int32_t main(){
 	 */
 	grok.reset();
 	// Выводим количество шаблонов реестра по возвращении его к набору встроенных
-	cout << "шаблонов после сброса: " << grok.patterns().size() << endl;
+	cout << "patterns after reset: " << grok.patterns().size() << endl;
 	// Выводим результат работы приложения
 	return EXIT_SUCCESS;
 }

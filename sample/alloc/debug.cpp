@@ -70,7 +70,7 @@ using namespace awh;
  */
 static void origin(const alloc::holding_t & holding) noexcept {
 	// Печатаем сам блок
-	::printf("  блок %p, %zu байт\n", holding.block, holding.size);
+	::printf("  block %p, %zu bytes\n", holding.block, holding.size);
 	/**
 	 * Перебираем уровни стека вызовов места выдачи
 	 *
@@ -95,7 +95,7 @@ static void origin(const alloc::holding_t & holding) noexcept {
 			continue;
 		}
 		// Название функции, годное к печати
-		const char * name = ((symbol.name != nullptr) ? symbol.name : "<без имени>");
+		const char * name = ((symbol.name != nullptr) ? symbol.name : "<unnamed>");
 		/**
 		 * Разбираем искажённое имя, если оно есть
 		 */
@@ -112,7 +112,7 @@ static void origin(const alloc::holding_t & holding) noexcept {
 		// Печатаем разобранный уровень стека вызовов
 		::printf("    #%zu %p %s+0x%zx (%s)\n", i, holding.frames[i], name,
 		 static_cast <size_t> (symbol.offset),
-		 ((symbol.image != nullptr) ? symbol.image : "<без образа>"));
+		 ((symbol.image != nullptr) ? symbol.image : "<no image>"));
 		/**
 		 * Отдаём память разобранного имени
 		 *
@@ -185,7 +185,7 @@ int32_t main() noexcept {
 	 */
 	if(!alloc::allocator::captured()){
 		// Записываем отказ захвата в журнал
-		log::print("Выдача памяти процесса не захвачена: средства разбора недоступны", log::flag_t::WARNING);
+		log::print("Process memory allocation not captured: inspection tools unavailable", log::flag_t::WARNING);
 		// Выводим успешный код выхода: это не дефект приложения
 		return EXIT_SUCCESS;
 	}
@@ -276,13 +276,13 @@ int32_t main() noexcept {
 		// Опрашиваем число испорченных блоков
 		const size_t spoiled = alloc::allocator::spoiled(&culprit, &offset);
 		// Печатаем заголовок свода
-		::printf("\nЗаписи по освобождённым блокам\n");
+		::printf("\nRecords for freed blocks\n");
 		// Если испорченные блоки нашлись
 		if(spoiled > 0)
 			// Печатаем сведения о порче
-			::printf("  найдено блоков: %zu, первый по адресу %p со смещением %zu\n", spoiled, culprit, offset);
+			::printf("  blocks found: %zu, first at address %p with offset %zu\n", spoiled, culprit, offset);
 		// Иначе записей по освобождённому не нашлось
-		else ::printf("  не найдено ни одной\n");
+		else ::printf("  none found\n");
 	}
 	/**
 	 * Теряем память намеренно и разыскиваем течь
@@ -290,7 +290,7 @@ int32_t main() noexcept {
 	::leaking(3, (64 * 1024));
 	{
 		// Печатаем заголовок свода
-		::printf("\nМеста выдачи удерживаемой памяти\n");
+		::printf("\nAllocation sites of retained memory\n");
 		// Число напечатанных мест выдачи
 		size_t printed = 0;
 		/**
@@ -317,7 +317,7 @@ int32_t main() noexcept {
 			return (printed < 5);
 		});
 		// Печатаем число блоков под учётом
-		::printf("  всего под учётом блоков: %zu, напечатано мест: %zu\n", held, printed);
+		::printf("  total tracked blocks: %zu, printed sites: %zu\n", held, printed);
 	}
 	/**
 	 * Снимаем захват выдачи памяти процесса
@@ -329,11 +329,11 @@ int32_t main() noexcept {
 	 *          самому; обычный же порядок - не снимать его вовсе до конца процесса
 	 */
 	// Печатаем захваченность до снятия
-	::printf("\nЗахват выдачи памяти: %s\n", (alloc::allocator::captured() ? "состоялся" : "снят"));
+	::printf("\nMemory allocation capture: %s\n", (alloc::allocator::captured() ? "succeeded" : "released"));
 	// Снимаем захват выдачи памяти процесса
 	alloc::allocator::surrender();
 	// Печатаем захваченность после снятия
-	::printf("Захват выдачи памяти: %s\n", (alloc::allocator::captured() ? "состоялся" : "снят"));
+	::printf("Memory allocation capture: %s\n", (alloc::allocator::captured() ? "succeeded" : "released"));
 	// Выводим успешный код выхода
 	return EXIT_SUCCESS;
 }

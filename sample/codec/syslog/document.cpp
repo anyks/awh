@@ -75,23 +75,23 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 	// Если разбор записи отказом завершился
 	if(!document.parse(RECORD)){
 		// Выводим сообщение об ошибке разбора записи
-		cout << "ОТКАЗ разбора: " << codec::syslog::message(document.error()) << endl;
+		cout << "FAIL to parse: " << codec::syslog::message(document.error()) << endl;
 		// Выводим результат работы приложения
 		return EXIT_FAILURE;
 	}
 	// Выводим описание, каким запись прочтена
-	cout << "Описание: "
+	cout << "Description: "
 	     << ((document.standard() == codec::syslog::standard_t::RFC5424) ? "RFC 5424" : "RFC 3164") << endl;
 	/**
 	 * Если приоритет записью объявлен
 	 */
 	if(document.prioritized()){
 		// Выводим приоритет записи с источником и важностью
-		cout << "Приоритет: " << document.priority()
+		cout << "Priority: " << document.priority()
 		     << " (" << codec::syslog::name(document.facility())
 		     << "." << codec::syslog::name(document.severity()) << ")" << endl;
 		// Выводим человеческое название источника сообщения
-		cout << "Источник: " << document.label() << endl;
+		cout << "Source: " << document.label() << endl;
 	}
 	/**
 	 * Выводим дату сообщения заданным видом
@@ -100,16 +100,16 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 	 *       нужен свой: ход `timestamp` разбирает её и выдаёт заданным видом
 	 *
 	 */
-	cout << "Дата: " << document.timestamp("%d.%m.%Y %H:%M:%S") << endl;
+	cout << "Date: " << document.timestamp("%d.%m.%Y %H:%M:%S") << endl;
 	// Выводим текст сообщения
-	cout << "Текст: " << document.at("/message").text() << endl;
+	cout << "Text: " << document.at("/message").text() << endl;
 	/**
 	 * Выполняем перебор всех полей заголовка записи
 	 *
 	 * @note Обход по пути замкнут: имя, ходом `keys` выданное, находится ходом `at`
 	 *
 	 */
-	cout << endl << "Поля заголовка:" << endl;
+	cout << endl << "Header fields:" << endl;
 	/**
 	 * Перебираем имена полей заголовка записи
 	 */
@@ -138,7 +138,7 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 	/**
 	 * Выполняем перебор всех блоков структурированных данных
 	 */
-	cout << endl << "Структурированные данные (" << document.size() << " блока):" << endl;
+	cout << endl << "Structured data (" << document.size() << " block):" << endl;
 	/**
 	 * Перебираем опознаватели блоков структурированных данных
 	 */
@@ -160,7 +160,7 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 	 *       различие это видно - снесённое поле пишется знаком «-»
 	 *
 	 */
-	cout << endl << "Правка события:" << endl;
+	cout << endl << "Event editing:" << endl;
 	// Заменяем имя узла записи
 	document.set("/header/hostname", codec::abc::value_t(string("relay.example.com")));
 	// Добавляем поле в блок структурированных данных
@@ -172,7 +172,7 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 	// Если сборка записи отказом завершилась
 	if(built.empty()){
 		// Выводим сообщение об ошибке сборки записи
-		cout << "  ОТКАЗ сборки: " << codec::syslog::message(document.error()) << endl;
+		cout << "  FAIL to build: " << codec::syslog::message(document.error()) << endl;
 		// Выводим результат работы приложения
 		return EXIT_FAILURE;
 	}
@@ -190,15 +190,15 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 	// Если повторный разбор собранной записи отказом завершился
 	if(!again.parse(built)){
 		// Выводим сообщение об ошибке повторного разбора
-		cout << "  ОТКАЗ повторного разбора: " << codec::syslog::message(again.error()) << endl;
+		cout << "  FAIL on re-parse: " << codec::syslog::message(again.error()) << endl;
 		// Выводим результат работы приложения
 		return EXIT_FAILURE;
 	}
 	// Выводим итог поверки оборота записи
-	cout << endl << "Оборот: имя узла [" << again.at("/header/hostname").text()
-	     << "], опознаватель работы "
-	     << (again.has("/header/process") ? "объявлен" : "снесён")
-	     << ", поле relayed [" << again.at("/structures/exampleSDID@32473/relayed").text() << "]" << endl;
+	cout << endl << "Iteration: node name [" << again.at("/header/hostname").text()
+	     << "], job id "
+	     << (again.has("/header/process") ? "declared" : "destroyed")
+	     << ", relayed field [" << again.at("/structures/exampleSDID@32473/relayed").text() << "]" << endl;
 	// Выводим результат работы приложения
 	return EXIT_SUCCESS;
 }

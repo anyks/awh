@@ -276,22 +276,22 @@ namespace {
 		// Печатаем заголовок свода
 		::printf("\n%s\n", title);
 		// Печатаем занятое прикладным кодом
-		::printf("  занято прикладным кодом: %zu байт\n", alloc::allocator::property(alloc::property_t::ALLOCATED));
+		::printf("  used by application: %zu bytes\n", alloc::allocator::property(alloc::property_t::ALLOCATED));
 		// Печатаем взятое у источника
-		::printf("  взято у источника: %zu байт\n", alloc::allocator::property(alloc::property_t::HEAP));
+		::printf("  taken from source: %zu bytes\n", alloc::allocator::property(alloc::property_t::HEAP));
 		// Печатаем свободное в кэшах потоков
-		::printf("  свободно в кэшах потоков: %zu байт\n", alloc::allocator::property(alloc::property_t::CACHED));
+		::printf("  free in thread caches: %zu bytes\n", alloc::allocator::property(alloc::property_t::CACHED));
 		// Печатаем свободное в страничной куче
-		::printf("  свободно в страничной куче: %zu байт\n", alloc::allocator::property(alloc::property_t::PAGEFREE));
+		::printf("  free in page heap: %zu bytes\n", alloc::allocator::property(alloc::property_t::PAGEFREE));
 		/**
 		 * Печатаем отданное источнику
 		 *
 		 * У этого источника оно останется нулём при любой нагрузке: отдачи он не умеет и
 		 * отвечает отказом, а учёт считает лишь СОСТОЯВШУЮСЯ отдачу
 		 */
-		::printf("  отдано источнику: %zu байт\n", alloc::allocator::property(alloc::property_t::UNMAPPED));
+		::printf("  returned to source: %zu bytes\n", alloc::allocator::property(alloc::property_t::UNMAPPED));
 		// Печатаем занятое в самой неподвижной области
-		::printf("  занято в неподвижной области: %zu из %zu байт\n", ::__awh_source__.taken(), ARENA);
+		::printf("  occupied in fixed region: %zu of %zu bytes\n", ::__awh_source__.taken(), ARENA);
 	}
 };
 
@@ -319,7 +319,7 @@ int32_t main() noexcept {
 	 */
 	if(!alloc::allocator::source(&::__awh_source__)){
 		// Сообщаем об отказе подмены
-		::printf("Подменить источник страниц не удалось: память уже бралась через нас\n");
+		::printf("Failed to replace page source: memory was already allocated through us\n");
 		/**
 		 * Уходим с успехом, а не с отказом
 		 *
@@ -330,7 +330,7 @@ int32_t main() noexcept {
 		return EXIT_SUCCESS;
 	}
 	// Сообщаем о состоявшейся подмене
-	::printf("Источник страниц подменён: память берётся из неподвижной области\n");
+	::printf("Page source replaced: memory is allocated from a fixed region\n");
 	/**
 	 * Задаём порядок работы распределителя
 	 */
@@ -362,12 +362,12 @@ int32_t main() noexcept {
 	 */
 	if(!alloc::allocator::capture(alloc::allocator::options())){
 		// Сообщаем об отказе захвата
-		::printf("Захватить выдачу памяти не удалось\n");
+		::printf("Failed to capture memory allocation\n");
 		// Выводим неуспешный код выхода
 		return EXIT_FAILURE;
 	}
 	// Печатаем расход сразу за захватом
-	::consumption("Расход памяти сразу за захватом");
+	::consumption("Memory usage right after capture");
 	/**
 	 * Занимаем память и смотрим, как убывает неподвижная область
 	 */
@@ -388,9 +388,9 @@ int32_t main() noexcept {
 		blocks.push_back(block);
 	}
 	// Печатаем число занятых блоков
-	::printf("\nЗанято блоков: %zu\n", blocks.size());
+	::printf("\nAllocated blocks: %zu\n", blocks.size());
 	// Печатаем расход под нагрузкой
-	::consumption("Расход памяти под нагрузкой");
+	::consumption("Memory usage under load");
 	/**
 	 * Упираемся в предел области намеренно
 	 *
@@ -402,11 +402,11 @@ int32_t main() noexcept {
 		// Просим область заведомо больше всей неподвижной
 		void * excessive = ::malloc(ARENA * 2u);
 		// Печатаем исход заведомо неисполнимого запроса
-		::printf("\nЗапрос сверх всей области: %s\n", ((excessive == nullptr) ? "ОТКАЗ - как и должно" : "выдан, чего быть не может"));
+		::printf("\nRequest beyond the whole area: %s\n", ((excessive == nullptr) ? "FAIL - as expected" : "allocated, which cannot happen"));
 		// Если запрос всё же был выдан
 		if(excessive != nullptr)
 			// Печатаем, лежит ли выданное в неподвижной области
-			::printf("  выдано по адресу %p, область %p..%p\n", excessive,
+			::printf("  allocated at address %p, region %p..%p\n", excessive,
 			 static_cast <const void *> (::base()), static_cast <const void *> (::base() + ARENA));
 		// Если запрос всё же был выдан
 		if(excessive != nullptr)
@@ -429,14 +429,14 @@ int32_t main() noexcept {
 	 * Взятое у источника при этом НЕ убудет: замкнутый распределитель держит область за
 	 * собою и раздаёт её заново. Это и есть его свойство - память берётся однажды
 	 */
-	::consumption("Расход памяти после освобождения");
+	::consumption("Memory usage after freeing");
 	/**
 	 * Просим отдать память источнику
 	 *
 	 * Просьба эта пройдёт весь путь отдачи и не отдаст ничего: источник отвечает отказом,
 	 * а учёт считает лишь состоявшееся. Ноль здесь - честный ответ, а не пропуск
 	 */
-	::printf("\nОтдано источнику по просьбе: %zu байт\n", alloc::allocator::purge());
+	::printf("\nReturned to the source on request: %zu bytes\n", alloc::allocator::purge());
 	// Выводим успешный код выхода
 	return EXIT_SUCCESS;
 }

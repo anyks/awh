@@ -49,11 +49,11 @@ using namespace std;
  *
  */
 static const char * TEXT =
-	"# перечень товаров\n"
-	"имя;цена;описание\n"
-	"гвоздь;10;обычный\n"
-	"молоток;250;\"с ручкой,\nдеревянной\"\n"
-	"отвёртка;120;\"кавычка \"\" внутри\"\n";
+	"# goods list\n"
+	"name;price;description\n"
+	"nail;10;regular\n"
+	"hammer;250;\"with a wooden,\nhandle\"\n"
+	"screwdriver;120;\"quote \"\" inside\"\n";
 
 /**
  * @brief Функция запуска приложения
@@ -127,36 +127,36 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 				// Если выдано поле записи заголовка
 				case static_cast <uint8_t> (codec::csv::event_t::HEADER):
 					// Выводим содержимое поля заголовка
-					cout << "заголовок «" << reader.field().value << "»" << endl;
+					cout << "title «" << reader.field().value << "»" << endl;
 				break;
 				// Если выдано поле записи
 				case static_cast <uint8_t> (codec::csv::event_t::FIELD): {
 					// Выводим содержимое поля записи
-					cout << "  поле «" << reader.field().value << "»";
+					cout << "  field «" << reader.field().value << "»";
 					/**
 					 * Если поле записано в кавычках
 					 */
 					if(reader.field().quoted)
 						// Выводим признак поля, записанного в кавычках
-						cout << " (в кавычках)";
+						cout << " (quoted)";
 					/**
 					 * Если имя поля взято из записи заголовка
 					 */
 					if(!reader.field().name.empty())
 						// Выводим имя поля из записи заголовка
-						cout << " имя=" << reader.field().name;
+						cout << " name=" << reader.field().name;
 					// Выводим перевод строки
 					cout << endl;
 				} break;
 				// Если запись окончена
 				case static_cast <uint8_t> (codec::csv::event_t::RECORD):
 					// Выводим обозначение конца записи
-					cout << "запись окончена" << endl;
+					cout << "record finished" << endl;
 				break;
 				// Если выдана строка примечания
 				case static_cast <uint8_t> (codec::csv::event_t::COMMENT):
 					// Выводим содержимое строки примечания
-					cout << "примечание «" << reader.field().value << "»" << endl;
+					cout << "note «" << reader.field().value << "»" << endl;
 				break;
 			}
 		}
@@ -166,9 +166,9 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 	 */
 	if(reader.error() != codec::csv::error_t::NONE)
 		// Выводим сведения об обнаруженной ошибке разбора
-		cout << "ошибка: " << codec::csv::message(reader.error()) << endl;
+		cout << "error: " << codec::csv::message(reader.error()) << endl;
 	// Выводим опознанный знак-разделитель полей
-	else cout << endl << "знак-разделитель: «" << reader.separator() << "»" << endl;
+	else cout << endl << "separator character: «" << reader.separator() << "»" << endl;
 	// Выводим код успешного выхода из приложения
 	return EXIT_SUCCESS;
 }

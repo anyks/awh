@@ -55,12 +55,12 @@ static void consumption(const char * title) noexcept {
 	 * Занятое прикладным кодом и взятое у системы - величины РАЗНЫЕ: первое считает то,
 	 * что запросило приложение, второе - то, что распределитель взял у системы под кучу
 	 */
-	::printf("  занято прикладным кодом: %zu байт\n", alloc::allocator::property(alloc::property_t::ALLOCATED));
-	::printf("  наибольшее за время работы: %zu байт\n", alloc::allocator::property(alloc::property_t::PEAK));
-	::printf("  взято у системы под кучу: %zu байт\n", alloc::allocator::property(alloc::property_t::HEAP));
-	::printf("  свободно в кэшах потоков: %zu байт\n", alloc::allocator::property(alloc::property_t::CACHED));
-	::printf("  свободно в куче: %zu байт\n", alloc::allocator::property(alloc::property_t::PAGEFREE));
-	::printf("  отдано системе обратно: %zu байт\n", alloc::allocator::property(alloc::property_t::UNMAPPED));
+	::printf("  used by application: %zu bytes\n", alloc::allocator::property(alloc::property_t::ALLOCATED));
+	::printf("  peak during runtime: %zu bytes\n", alloc::allocator::property(alloc::property_t::PEAK));
+	::printf("  taken from system for heap: %zu bytes\n", alloc::allocator::property(alloc::property_t::HEAP));
+	::printf("  free in thread caches: %zu bytes\n", alloc::allocator::property(alloc::property_t::CACHED));
+	::printf("  free in heap: %zu bytes\n", alloc::allocator::property(alloc::property_t::PAGEFREE));
+	::printf("  returned to system: %zu bytes\n", alloc::allocator::property(alloc::property_t::UNMAPPED));
 }
 /**
  * @brief Метод печати разбора адреса обращения
@@ -73,30 +73,30 @@ static void diagnose(const char * title, const void * addr) noexcept {
 	// Разбираем адрес обращения
 	const alloc::region_t region = alloc::allocator::resolve(addr);
 	// Название происхождения адреса
-	const char * origin = "разобрать не удалось";
+	const char * origin = "failed to parse";
 	/**
 	 * Переводим происхождение адреса в понятное человеку
 	 */
 	switch(static_cast <uint8_t> (region.origin)){
 		// Память нам не принадлежит вовсе
-		case static_cast <uint8_t> (alloc::origin_t::FOREIGN): origin = "чужая память"; break;
+		case static_cast <uint8_t> (alloc::origin_t::FOREIGN): origin = "foreign memory"; break;
 		// Разыменование нулевого указателя
-		case static_cast <uint8_t> (alloc::origin_t::NULLPAGE): origin = "нулевая страница"; break;
+		case static_cast <uint8_t> (alloc::origin_t::NULLPAGE): origin = "zero page"; break;
 		// Живой выданный блок
-		case static_cast <uint8_t> (alloc::origin_t::LIVE): origin = "живой выданный блок"; break;
+		case static_cast <uint8_t> (alloc::origin_t::LIVE): origin = "live allocated block"; break;
 		// Блок освобождён, но ещё под карантином
-		case static_cast <uint8_t> (alloc::origin_t::FREED): origin = "освобождённый блок под карантином"; break;
+		case static_cast <uint8_t> (alloc::origin_t::FREED): origin = "freed block in quarantine"; break;
 		// Адрес за концом блока
-		case static_cast <uint8_t> (alloc::origin_t::OVERRUN): origin = "обращение ЗА КОНЕЦ блока"; break;
+		case static_cast <uint8_t> (alloc::origin_t::OVERRUN): origin = "access PAST THE END of block"; break;
 		// Адрес перед началом блока
-		case static_cast <uint8_t> (alloc::origin_t::UNDERRUN): origin = "обращение ПЕРЕД началом блока"; break;
+		case static_cast <uint8_t> (alloc::origin_t::UNDERRUN): origin = "access BEFORE block start"; break;
 	}
 	// Печатаем разбор адреса
 	::printf("  %-34s -> %s", title, origin);
 	// Если блок опознан
 	if(region.begin != nullptr)
 		// Печатаем границы и смещение внутри блока
-		::printf(" (начало %p, размер %zu, смещение %ld)",
+		::printf(" (start %p, size %zu, offset %ld)",
 		 region.begin, region.size, static_cast <long> (region.offset));
 	// Переводим строку
 	::printf("\n");
@@ -122,7 +122,7 @@ int32_t main() noexcept {
 	 * процесс. Отдельно звать `capture` приложению незачем
 	 */
 	// Печатаем расход сразу за заведением
-	::consumption("Расход памяти сразу за заведением фреймворка");
+	::consumption("Memory usage right after framework initialization");
 	/**
 	 * Задаём порядок работы распределителя
 	 *
@@ -165,7 +165,7 @@ int32_t main() noexcept {
 	 */
 	alloc::allocator::onLarge([](const void * addr, const size_t size) noexcept -> void {
 		// Записываем доклад о крупной выдаче в журнал
-		log::print("Крупная выдача: %zu байт по адресу %p", log::flag_t::INFO, size, addr);
+		log::print("Large allocation: %zu bytes at %p", log::flag_t::INFO, size, addr);
 	});
 	/**
 	 * Ставим отклик упора в потолок кучи
@@ -174,7 +174,7 @@ int32_t main() noexcept {
 	 */
 	alloc::allocator::onLimit([](const size_t taken) noexcept -> void {
 		// Записываем доклад об упоре в потолок в журнал
-		log::print("Куча упёрлась в потолок: взято %zu байт", log::flag_t::WARNING, taken);
+		log::print("Heap hit the ceiling: %zu bytes allocated", log::flag_t::WARNING, taken);
 	});
 	/**
 	 * Занимаем память и смотрим, как меняется расход
@@ -199,20 +199,20 @@ int32_t main() noexcept {
 	// Занимаем крупный блок: он вызовет и доклад о крупной выдаче
 	void * huge = ::malloc(enormous);
 	// Печатаем расход под нагрузкой
-	::consumption("Расход памяти под нагрузкой");
+	::consumption("Memory usage under load");
 	/**
 	 * Разбираем адреса обращения
 	 *
 	 * Это и есть разбор сбоя: получив адрес из обработчика сбоя, приложение узнаёт,
 	 * что именно случилось, - а не гадает по снимку памяти
 	 */
-	::printf("\nРазбор адресов обращения\n");
+	::printf("\nParsing access addresses\n");
 	// Разбираем нулевой указатель со смещением
-	::diagnose("разыменование нуля со смещением", reinterpret_cast <const void *> (0x20));
+	::diagnose("null dereference with offset", reinterpret_cast <const void *> (0x20));
 	// Разбираем адрес на стеке
-	::diagnose("адрес на стеке", &blocks);
+	::diagnose("stack address", &blocks);
 	// Разбираем живой блок
-	::diagnose("живой выданный блок", blocks[100]);
+	::diagnose("live allocated block", blocks[100]);
 	/**
 	 * Разбираем адрес за концом крупной выдачи
 	 *
@@ -221,7 +221,7 @@ int32_t main() noexcept {
 	 * переполнением. У крупной же выдачи область приведена к границе страницы, и хвост
 	 * за концом затребованного - наш, оттого переполнение там видно
 	 */
-	::diagnose("адрес за концом крупной выдачи",
+	::diagnose("address past the end of the large allocation",
 	 reinterpret_cast <const uint8_t *> (huge) + enormous + 8);
 	/**
 	 * Разбираем освобождённый блок, удерживаемый карантином
@@ -237,7 +237,7 @@ int32_t main() noexcept {
 		// Снимаем блок с учёта: он уже возвращён
 		blocks[200] = nullptr;
 		// Разбираем адрес освобождённого блока
-		::diagnose("висячий указатель", dangling);
+		::diagnose("dangling pointer", dangling);
 	}
 	/**
 	 * Обходим удерживаемое, взятое под учёт мест выдачи
@@ -245,7 +245,7 @@ int32_t main() noexcept {
 	 * Учёт выборочный: под него попадает каждая пятая выдача, как задано выше. Обход
 	 * прекращается ответом `false`
 	 */
-	::printf("\nУдерживаемое под учётом мест выдачи\n");
+	::printf("\nRetained allocation sites\n");
 	// Число напечатанных записей
 	size_t printed = 0;
 	/**
@@ -261,14 +261,14 @@ int32_t main() noexcept {
 			// Считаем напечатанную запись
 			printed++;
 			// Печатаем запись об удерживаемом блоке
-			::printf("  блок %p, затребовано %zu байт, глубина стека %zu\n",
+			::printf("  block %p, requested %zu bytes, stack depth %zu\n",
 			 holding.block, holding.size, holding.depth);
 		}
 		// Продолжаем обход
 		return true;
 	});
 	// Печатаем число удерживаемых блоков
-	::printf("  всего под учётом: %zu блоков из 4096 выданных\n", held);
+	::printf("  total tracked: %zu blocks out of 4096 allocated\n", held);
 	/**
 	 * Освобождаем занятое и отдаём память системе
 	 */
@@ -283,7 +283,7 @@ int32_t main() noexcept {
 	// Освобождаем крупный блок
 	::free(huge);
 	// Печатаем расход до отдачи системе
-	::consumption("Расход памяти после освобождения, но ДО отдачи системе");
+	::consumption("Memory usage after freeing but BEFORE returning to system");
 	/**
 	 * Просим отдать память системе
 	 *
@@ -292,9 +292,9 @@ int32_t main() noexcept {
 	 */
 	const size_t given = alloc::allocator::purge();
 	// Печатаем объём отданного системе
-	::printf("\nОтдано системе по просьбе: %zu байт\n", given);
+	::printf("\nReturned to the system on request: %zu bytes\n", given);
 	// Печатаем расход после отдачи
-	::consumption("Расход памяти ПОСЛЕ отдачи системе");
+	::consumption("Memory usage AFTER returning to system");
 	// Выводим успешный код выхода
 	return EXIT_SUCCESS;
 }

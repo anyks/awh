@@ -45,11 +45,11 @@ using namespace std;
  *
  */
 static const char * TEXT =
-	"# настройки службы\n"
-	"title = \"пример\"\n"
+	"# service settings\n"
+	"title = \"example\"\n"
 	"\n"
 	"[server]\n"
-	"host = 'локальный' # хозяин\n"
+	"host = 'local' # host\n"
 	"port = 8080\n"
 	"ratio = 0.25\n"
 	"started = 1979-05-27T07:32:00Z\n"
@@ -57,7 +57,7 @@ static const char * TEXT =
 	"point = { x = 1, y = 2 }\n"
 	"\n"
 	"[[products]]\n"
-	"name = \"гвоздь\"\n";
+	"name = \"nail\"\n";
 
 /**
  * @brief Функция вывода составного имени ключа события
@@ -184,48 +184,48 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 				// Если событием является объявление таблицы
 				case static_cast <uint8_t> (codec::toml::event_t::TABLE): {
 					// Выводим обозначение объявления таблицы
-					cout << "таблица ";
+					cout << "table ";
 					// Выводим имя объявленной таблицы
 					::named(reader.path());
 				} break;
 				// Если событием является объявление очередной таблицы набора таблиц
 				case static_cast <uint8_t> (codec::toml::event_t::ARRAY_TABLE): {
 					// Выводим обозначение объявления таблицы набора таблиц
-					cout << "таблица набора ";
+					cout << "inline table ";
 					// Выводим имя объявленного набора таблиц
 					::named(reader.path());
 				} break;
 				// Если событием является имя ключа пары
 				case static_cast <uint8_t> (codec::toml::event_t::KEY): {
 					// Выводим обозначение имени ключа пары
-					cout << "ключ ";
+					cout << "key ";
 					// Выводим имя ключа пары
 					::named(reader.path());
 				} break;
 				// Если событием является значение
 				case static_cast <uint8_t> (codec::toml::event_t::VALUE): {
 					// Выводим обозначение значения
-					cout << "значение ";
+					cout << "value ";
 					// Выводим содержимое значения
 					::valued(reader.value());
 				} break;
 				// Если событием является начало перечня значений
-				case static_cast <uint8_t> (codec::toml::event_t::ARRAY_OPEN): cout << "начало перечня"; break;
+				case static_cast <uint8_t> (codec::toml::event_t::ARRAY_OPEN): cout << "list start"; break;
 				// Если событием является конец перечня значений
-				case static_cast <uint8_t> (codec::toml::event_t::ARRAY_CLOSE): cout << "конец перечня"; break;
+				case static_cast <uint8_t> (codec::toml::event_t::ARRAY_CLOSE): cout << "list end"; break;
 				// Если событием является начало встроенной таблицы
-				case static_cast <uint8_t> (codec::toml::event_t::INLINE_OPEN): cout << "начало встроенной таблицы"; break;
+				case static_cast <uint8_t> (codec::toml::event_t::INLINE_OPEN): cout << "inline table start"; break;
 				// Если событием является конец встроенной таблицы
-				case static_cast <uint8_t> (codec::toml::event_t::INLINE_CLOSE): cout << "конец встроенной таблицы"; break;
+				case static_cast <uint8_t> (codec::toml::event_t::INLINE_CLOSE): cout << "inline table end"; break;
 				// Если событием является примечание
 				case static_cast <uint8_t> (codec::toml::event_t::COMMENT): {
 					// Выводим обозначение примечания
-					cout << (reader.comment().trailing ? "примечание в конце строки " : "примечание ");
+					cout << (reader.comment().trailing ? "note at end of line " : "note ");
 					// Выводим содержимое примечания
 					cout << reader.comment().text;
 				} break;
 				// Если событием является пустая строка
-				case static_cast <uint8_t> (codec::toml::event_t::BLANK): cout << "пустая строка"; break;
+				case static_cast <uint8_t> (codec::toml::event_t::BLANK): cout << "empty line"; break;
 			}
 			// Выводим знак конца строки
 			cout << endl;
@@ -237,10 +237,10 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 	 */
 	if(reader.error() != codec::toml::error_t::NONE)
 		// Выводим сведения об обнаруженной ошибке разбора
-		cout << "ошибка: " << codec::toml::message(reader.error())
-		     << " в " << reader.errorLocation().line << ":" << reader.errorLocation().column << endl;
+		cout << "error: " << codec::toml::message(reader.error())
+		     << " at " << reader.errorLocation().line << ":" << reader.errorLocation().column << endl;
 	// Выводим название определённой кодировки исходного текста
-	else cout << "кодировка: " << codec::toml::name(reader.encoding()) << endl;
+	else cout << "encoding: " << codec::toml::name(reader.encoding()) << endl;
 	// Выводим код успешного выхода из приложения
 	return EXIT_SUCCESS;
 }

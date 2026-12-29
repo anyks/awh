@@ -57,14 +57,14 @@ int32_t main(){
 	// Устанавливаем функцию обратного вызова на запись в событие
 	notifier.on <void (const event::id_t, const size_t)> ("trigger", [](const event::id_t eid, const size_t size) noexcept -> void {
 		// Записываем в лог сообщение о записи данных в событие
-		log::print("Записано: ID=%u, %zu байт", log::flag_t::INFO, eid, size);
+		log::print("Written: ID=%u, %zu bytes", log::flag_t::INFO, eid, size);
 	}, placeholders::_1, placeholders::_2);
 	// Устанавливаем функцию обратного вызова на чтение из события
 	notifier.on <void (const event::id_t, const uint8_t *, const size_t)> ("notify", [](const event::id_t eid, const uint8_t * data, const size_t size) noexcept -> void {
 		// Текст входящего сообщения
 		const string message(reinterpret_cast <const char *> (data), size);
 		// Записываем в лог сообщение о чтении из события
-		log::print("Прочитано: ID=%u, %zu байт, сообщение: %s", log::flag_t::INFO, eid, size, message.c_str());
+		log::print("Read: ID=%u, %zu bytes, message: %s", log::flag_t::INFO, eid, size, message.c_str());
 	}, placeholders::_1, placeholders::_2, placeholders::_3);
 	// Запускаем дочерний поток для уведомления события
 	std::thread([&notifier](const event::id_t eid) noexcept -> void {

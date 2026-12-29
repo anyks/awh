@@ -106,7 +106,7 @@ int32_t main(int32_t argc, char * argv[]){
 	// Если адреса и порт не переданы
 	if(argc < 5){
 		// Выводим напоминание о порядке вызова
-		cout << "Вызов: " << argv[0] << " server|client <адрес1> <адрес2> <порт>" << endl;
+		cout << "Usage: " << argv[0] << " server|client <addr1> <addr2> <port>" << endl;
 		// Выходим с ошибкой
 		return 1;
 	}
@@ -153,7 +153,7 @@ int32_t main(int32_t argc, char * argv[]){
 	// Выполняем инициализацию движка
 	if(!engine::io::initialize()){
 		// Выводим сообщение об ошибке
-		cout << "ОТКАЗ: движок не инициализирован" << endl;
+		cout << "FAIL: engine not initialized" << endl;
 		// Выходим с ошибкой
 		return 1;
 	}
@@ -175,7 +175,7 @@ int32_t main(int32_t argc, char * argv[]){
 	// Устанавливаем адрес события сервера
 	if(!engine::address::set(server, kind, any)){
 		// Выводим сообщение об ошибке
-		cout << "ОТКАЗ: адрес сервера не установлен" << endl;
+		cout << "FAIL: server address not set" << endl;
 		// Выходим с ошибкой
 		return 1;
 	}
@@ -192,7 +192,7 @@ int32_t main(int32_t argc, char * argv[]){
 		// Получаем принятое слово
 		const string word(reinterpret_cast <const char *> (buffer), size);
 		// Выводим принятое слово
-		cout << "СЕРВЕР: принято слово \"" << word << "\"" << endl;
+		cout << "SERVER: word received \"" << word << "\"" << endl;
 		// Запоминаем совпадение принятого слова с отправленным
 		__received__.store(word == __word__);
 	};
@@ -205,25 +205,25 @@ int32_t main(int32_t argc, char * argv[]){
 	 */
 	engine::io::on(server, static_cast <engine::callback::accept_t> ([&receive](const event::id_t, const event::id_t bid) noexcept -> void {
 		// Выводим сведения о принятом подключении
-		cout << "СЕРВЕР: принято подключение " << bid << endl;
+		cout << "SERVER: connection accepted " << bid << endl;
 		// Выполняем подписку на приём данных принятого подключения
 		engine::io::on(bid, static_cast <engine::callback::read_t> (receive));
 	}));
 	// Выполняем фиксацию настроек события сервера
 	if(!engine::io::commit(server) || (!dgram && !engine::io::listen(server, 16)) || !engine::io::launch(server)){
 		// Выводим сообщение об ошибке
-		cout << "ОТКАЗ: сервер не поднялся" << endl;
+		cout << "FAIL: server did not start" << endl;
 		// Выходим с ошибкой
 		return 1;
 	}
 	// Выводим сообщение о готовности сервера
-	cout << "СЕРВЕР: готов" << endl;
+	cout << "SERVER: ready" << endl;
 	/**
 	 * Крутим цикл до получения слова, но не дольше тридцати секунд
 	 */
 	for(uint32_t i = 0; (i < 30000) && engine::io::poll(100); i += 100);
 	// Выводим итог работы сервера
-	cout << "ИТОГ СЕРВЕРА: слово=" << (__received__.load() ? "СОШЛОСЬ" : "НЕТ") << endl;
+	cout << "SERVER SUMMARY: word=" << (__received__.load() ? "MATCHED" : "NO") << endl;
 	// Выполняем очистку движка
 	engine::io::clear();
 	// Выводим результат работы сервера
@@ -269,7 +269,7 @@ int32_t main(int32_t argc, char * argv[]){
 		 */
 		if(!engine::target::set(client, addr) && !(next && !mix.empty())){
 			// Выводим сообщение об ошибке
-			cout << "ОТКАЗ: адрес узла \"" << addr << "\" не установлен" << endl;
+			cout << "FAIL: node address \"" << addr << "\" not set" << endl;
 			// Выходим с ошибкой
 			return 1;
 		}
@@ -278,7 +278,7 @@ int32_t main(int32_t argc, char * argv[]){
 			// Считаем каждый пришедший отчёт о подключении
 			__connects__.fetch_add(1);
 			// Выводим сведения об отчёте о подключении
-			cout << "КЛИЕНТ: отчёт о подключении события " << id << " = " << (ok ? "УСПЕХ" : "ОТКАЗ") << endl;
+			cout << "CLIENT: event connection report " << id << " = " << (ok ? "SUCCESS" : "FAIL") << endl;
 			// Если подключение выполнено
 			if(ok){
 				// Запоминаем состоявшуюся связь
@@ -298,7 +298,7 @@ int32_t main(int32_t argc, char * argv[]){
 		// Выполняем фиксацию настроек события клиента
 		if(!engine::io::commit(id) && mix.empty()){
 			// Выводим сообщение об ошибке
-			cout << "ОТКАЗ: настройки клиента не зафиксированы" << endl;
+			cout << "FAIL: client settings not committed" << endl;
 			// Выходим с ошибкой
 			return 1;
 		}
@@ -306,7 +306,7 @@ int32_t main(int32_t argc, char * argv[]){
 	// Выполняем подключение к узлу СРАЗУ ПО ДВУМ ЕГО АДРЕСАМ
 	if(!engine::io::connect(ids)){
 		// Выводим сообщение об ошибке
-		cout << "ОТКАЗ: подключение не начато" << endl;
+		cout << "FAIL: connection not started" << endl;
 		// Выходим с ошибкой
 		return 1;
 	}
@@ -322,7 +322,7 @@ int32_t main(int32_t argc, char * argv[]){
 	// Выполняем запуск первого события клиента
 	if(!engine::io::launch(ids.front())){
 		// Выводим сообщение об ошибке
-		cout << "ОТКАЗ: клиент не запущен" << endl;
+		cout << "FAIL: client not started" << endl;
 		// Выходим с ошибкой
 		return 1;
 	}
@@ -338,8 +338,8 @@ int32_t main(int32_t argc, char * argv[]){
 	// Держим связь открытой, чтобы её состав можно было осмотреть снаружи
 	for(uint32_t i = 0; (i < 20000) && engine::io::poll(100); i += 100);
 	// Выводим итог проверки
-	cout << "ИТОГ: отчётов=" << __connects__.load()
-	     << " связь=" << (__connected__.load() ? "ЕСТЬ" : "НЕТ")
+	cout << "SUMMARY: reports=" << __connects__.load()
+	     << " connection=" << (__connected__.load() ? "PRESENT" : "NO")
 	     << endl;
 	// Выполняем очистку движка
 	engine::io::clear();

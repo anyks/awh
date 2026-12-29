@@ -395,31 +395,31 @@ int32_t main(int32_t argc, char * argv[]){
 	// Объект сбора параметров запуска приложения
 	args_t args;
 	// Задаём название и назначение приложения для справки
-	args.schema().application("cryptography-anchor", "пример якоря срока жизни honey-контейнера");
+	args.schema().application("cryptography-anchor", "example of a honey container lifetime anchor");
 	// Заводим описание параметра пароля
-	static_cast <void> (args.schema().add("password", 'p', Schema::value_t::REQUIRED, "пароль вывода ключа"));
+	static_cast <void> (args.schema().add("password", 'p', Schema::value_t::REQUIRED, "key derivation password"));
 	// Заводим описание параметра якоря подписи
-	static_cast <void> (args.schema().add("anchor", 'a', Schema::value_t::REQUIRED, "якорь подписи: token, tpm, tsa"));
+	static_cast <void> (args.schema().add("anchor", 'a', Schema::value_t::REQUIRED, "signature anchor: token, tpm, tsa"));
 	// Заводим описание параметра якоря времени
-	static_cast <void> (args.schema().add("clock", 'k', Schema::value_t::OPTIONAL, "якорь времени для токена: tsa либо tpm"));
+	static_cast <void> (args.schema().add("clock", 'k', Schema::value_t::OPTIONAL, "time anchor for the token: tsa or tpm"));
 	// Заводим описание параметра срока жизни
-	static_cast <void> (args.schema().add("expires", 'e', Schema::value_t::OPTIONAL, "срок жизни в секундах, по умолчанию час от текущего времени"));
+	static_cast <void> (args.schema().add("expires", 'e', Schema::value_t::OPTIONAL, "lifetime in seconds, defaults to one hour from now"));
 	// Заводим описание параметра узла сервиса меток
-	static_cast <void> (args.schema().add("tsa", 't', Schema::value_t::OPTIONAL, "узел сервиса меток времени в виде host:port"));
+	static_cast <void> (args.schema().add("tsa", 't', Schema::value_t::OPTIONAL, "time stamp service host as host:port"));
 	// Заводим описание параметра пути сервиса меток
-	static_cast <void> (args.schema().add("tsa-path", 0x00, Schema::value_t::OPTIONAL, "путь запроса сервиса меток времени"));
+	static_cast <void> (args.schema().add("tsa-path", 0x00, Schema::value_t::OPTIONAL, "time stamp service request path"));
 	// Заводим описание параметра сертификата доверия
-	static_cast <void> (args.schema().add("trust", 0x00, Schema::value_t::OPTIONAL, "сертификат цепочки сервиса в кодировке DER"));
+	static_cast <void> (args.schema().add("trust", 0x00, Schema::value_t::OPTIONAL, "certificate chain of the service in DER encoding"));
 	// Заводим описание параметра сокета модуля TPM
-	static_cast <void> (args.schema().add("tpm", 0x00, Schema::value_t::OPTIONAL, "путь локального сокета модуля TPM"));
+	static_cast <void> (args.schema().add("tpm", 0x00, Schema::value_t::OPTIONAL, "path to TPM module local socket"));
 	// Заводим описание параметра модуля токена
-	static_cast <void> (args.schema().add("token-module", 0x00, Schema::value_t::OPTIONAL, "путь к динамическому модулю PKCS#11"));
+	static_cast <void> (args.schema().add("token-module", 0x00, Schema::value_t::OPTIONAL, "path to PKCS#11 dynamic module"));
 	// Заводим описание параметра адреса токена
-	static_cast <void> (args.schema().add("token-uri", 0x00, Schema::value_t::OPTIONAL, "адрес токена и ключа в записи RFC 7512"));
+	static_cast <void> (args.schema().add("token-uri", 0x00, Schema::value_t::OPTIONAL, "token and key URI in RFC 7512 format"));
 	// Заводим описание параметра схемы подписи токена
-	static_cast <void> (args.schema().add("token-scheme", 0x00, Schema::value_t::OPTIONAL, "схема подписи токена: pkcs1, pss, ecdsa"));
+	static_cast <void> (args.schema().add("token-scheme", 0x00, Schema::value_t::OPTIONAL, "token signature scheme: pkcs1, pss, ecdsa"));
 	// Заводим описание параметра справки
-	static_cast <void> (args.schema().add("help", 'h', Schema::value_t::NONE, "вывести справку"));
+	static_cast <void> (args.schema().add("help", 'h', Schema::value_t::NONE, "show help"));
 	// Разбираем доводы запуска приложения
 	if(!args.parse(argc, const_cast <const char **> (argv))){
 		/**

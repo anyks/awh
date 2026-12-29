@@ -65,7 +65,7 @@ int32_t main() noexcept {
 	bridge_t bridge;
 	// Разбираемая запись настроек
 	const string text =
-		"{\"name\":\"служба\",\"net\":{\"host\":\"localhost\",\"port\":8080},\"list\":[1,2,3]}";
+		"{\"name\":\"service\",\"net\":{\"host\":\"localhost\",\"port\":8080},\"list\":[1,2,3]}";
 	// Собираемое дерево значений контейнера ABC
 	abc::value_t value;
 	/**
@@ -79,7 +79,7 @@ int32_t main() noexcept {
 	 */
 	if(!bridge.decode(text, value, Bridge::format_t::JSON)){
 		// Выводим сообщение об отказе перевода
-		log::print("Разбор записи JSON отвечен отказом", log::flag_t::CRITICAL);
+		log::print("JSON record parsing denied", log::flag_t::CRITICAL);
 		// Выходим из приложения с кодом отказа
 		return EXIT_FAILURE;
 	}
@@ -96,7 +96,7 @@ int32_t main() noexcept {
 	// Выполняем извлечение значения порта из собранного дерева
 	if(value["net"]["port"].value(port))
 		// Выводим значение, снятое по пути из собранного дерева
-		cout << "Порт: " << port << endl << endl;
+		cout << "Port: " << port << endl << endl;
 	// Перечень видов записи, в которые переводится дерево
 	const vector <pair <string, Bridge::format_t>> formats = {
 		{"JSON", Bridge::format_t::JSON},
@@ -114,7 +114,7 @@ int32_t main() noexcept {
 		// Выполняем перевод дерева значений в запись кодека
 		if(!bridge.encode(value, result, format.second)){
 			// Выводим сообщение об отказе перевода
-			log::print("Перевод в запись %s отвечен отказом", log::flag_t::WARNING, format.first.c_str());
+			log::print("Conversion to record %s denied", log::flag_t::WARNING, format.first.c_str());
 			// Продолжаем перебор видов записи дальше
 			continue;
 		}
@@ -152,7 +152,7 @@ int32_t main() noexcept {
 	 */
 	{
 		// Разбираемая запись перечня безымянного
-		const string text = "[[\"год\",\"название\"],[1965,\"Пиксель\"]]";
+		const string text = "[[\"year\",\"title\"],[1965,\"Pixel\"]]";
 		// Собираемое дерево значений перечня
 		abc::value_t items;
 		// Если запись перечня разобрана
@@ -162,7 +162,7 @@ int32_t main() noexcept {
 			// Если дерево перечня переведено в запись разметки
 			if(bridge.encode(items, markup, Bridge::format_t::XML)){
 				// Выводим собранную запись разметки
-				cout << "=== перечень безымянный ===" << endl << text << endl << markup << endl;
+				cout << "=== unnamed list ===" << endl << text << endl << markup << endl;
 				// Собираемое дерево значений обратного хода
 				abc::value_t back;
 				// Собираемая запись обратного хода

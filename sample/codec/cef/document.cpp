@@ -95,8 +95,8 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 	 */
 	if(!document.parse(TEXT)){
 		// Выводим сведения об обнаруженной ошибке разбора
-		cout << "ошибка: " << codec::cef::message(document.error())
-		     << " в " << document.errorLocation().line << ":" << document.errorLocation().column << endl;
+		cout << "error: " << codec::cef::message(document.error())
+		     << " at " << document.errorLocation().line << ":" << document.errorLocation().column << endl;
 		// Выводим код выхода из приложения с ошибкой
 		return EXIT_FAILURE;
 	}
@@ -107,11 +107,11 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 	 *       version, vendor, product, release, signature, name, severity
 	 *
 	 */
-	cout << "поставщик: " << document.at("/header/vendor").text() << endl;
+	cout << "vendor: " << document.at("/header/vendor").text() << endl;
 	// Выводим изделие события
-	cout << "изделие:   " << document.at("/header/product").text() << endl;
+	cout << "item:   " << document.at("/header/product").text() << endl;
 	// Выводим название события
-	cout << "событие:   " << document.at("/header/name").text() << endl;
+	cout << "event:   " << document.at("/header/name").text() << endl;
 	/**
 	 * Выводим важность события числом
 	 *
@@ -124,7 +124,7 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 	// Если извлечение важности события удалось
 	if(document.at("/header/severity").value(severity))
 		// Выводим важность события числом
-		cout << "важность:  " << severity << endl;
+		cout << "importance:  " << severity << endl;
 	// Выводим приставку syslog, записи предшествовавшую
 	cout << "syslog:    " << document.at("/syslog").text() << endl;
 	/**
@@ -135,9 +135,9 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 	 *       ключи сокращениями, а разбирающему их запоминать незачем
 	 *
 	 */
-	cout << "источник:  " << document.field("sourceAddress").text() << endl;
+	cout << "source:  " << document.field("sourceAddress").text() << endl;
 	// Выводим обозначение перебора пар расширения
-	cout << endl << "== расширение (" << document.size() << " пар) ==" << endl;
+	cout << endl << "== extension (" << document.size() << " pairs) ==" << endl;
 	/**
 	 * Выполняем перебор всех имён пар расширения
 	 *
@@ -173,7 +173,7 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 				// Выводим значение пары расширения числом
 				cout << number;
 			// Выводим обозначение вида значения, знаками не выражаемого
-			else cout << "<вид " << static_cast <uint16_t> (value.type()) << ">";
+			else cout << "<kind " << static_cast <uint16_t> (value.type()) << ">";
 		}
 		// Если сведённое имя ключа от сырого отличается
 		if(!label.empty() && (label != key))
@@ -183,7 +183,7 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 		cout << endl;
 	}
 	// Выводим обозначение видов значений
-	cout << endl << "== виды значений ==" << endl;
+	cout << endl << "== value kinds ==" << endl;
 	/**
 	 * Выводим вид значения, словарём назначенный
 	 *
@@ -191,13 +191,13 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 	 *       строка описанием, хотя на вид и число
 	 *
 	 */
-	cout << "  src:  вид " << static_cast <uint16_t> (document.type("src")) << endl;
+	cout << "  src:  kind " << static_cast <uint16_t> (document.type("src")) << endl;
 	// Выводим вид поля источника
-	cout << "  spt:  вид " << static_cast <uint16_t> (document.type("spt")) << endl;
+	cout << "  spt:  kind " << static_cast <uint16_t> (document.type("spt")) << endl;
 	// Выводим вид поля порта источника
-	cout << "  dmac: вид " << static_cast <uint16_t> (document.type("dmac")) << endl;
+	cout << "  dmac: kind " << static_cast <uint16_t> (document.type("dmac")) << endl;
 	// Выводим вид поля времени события
-	cout << "  rt:   вид " << static_cast <uint16_t> (document.type("rt")) << endl;
+	cout << "  rt:   kind " << static_cast <uint16_t> (document.type("rt")) << endl;
 	/**
 	 * Выводим метку времени, записью переданную
 	 *
@@ -211,7 +211,7 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 	// Выполняем удаление объявленной пары расширения
 	document.erase("/extension/cat");
 	// Выводим обозначение обратной сборки записи
-	cout << endl << "== обратная сборка ==" << endl;
+	cout << endl << "== reverse build ==" << endl;
 	// Собранная заново запись события
 	const string & record = document.dump();
 	/**
@@ -223,7 +223,7 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 	 */
 	if(record.empty()){
 		// Выводим сведения об обнаруженной ошибке сборки
-		cout << "ошибка: " << codec::cef::message(document.error()) << endl;
+		cout << "error: " << codec::cef::message(document.error()) << endl;
 		// Выводим код выхода из приложения с ошибкой
 		return EXIT_FAILURE;
 	}

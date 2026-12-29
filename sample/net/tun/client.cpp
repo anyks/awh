@@ -48,14 +48,6 @@ using namespace awh;
 using namespace placeholders;
 
 /**
- * @brief Главная функция приложения
- *
- * @param argc длина массива параметров
- * @param argv массив параметров
- * @return     код выхода из приложения
- *
- */
-/**
  * Признак остановки работы
  *
  * @note Снимается сигналом. Без штатного выхода разбор объектов не выполняется
@@ -64,8 +56,7 @@ using namespace placeholders;
  *       у следующего запуска
  *
  */
-static std::atomic_bool __awh_stop__{false};
-
+static atomic_bool __awh_stop__{false};
 /**
  * @brief Признак заказанного пересоздания устройства туннеля
  *
@@ -73,38 +64,7 @@ static std::atomic_bool __awh_stop__{false};
  *          из обработчика сигнала звать движок нельзя, а проверить признак - можно
  *
  */
-static std::atomic_bool __awh_rebuild__{false};
-
-/**
- * @brief Функция обработки сигнала остановки
- *
- * @param signal номер полученного сигнала
- *
- */
-static void onSignal(int32_t signal) noexcept {
-	/**
-	 * Определяем полученный сигнал
-	 */
-	switch(signal){
-		/**
-		 * Если заказано пересоздание устройства туннеля
-		 *
-		 * @note Сигнала этого у MS Windows нет вовсе - там пересоздание заказать
-		 *       нечем, и путь остаётся непроверенным. Пропуск намеренный: своего
-		 *       подобия у сигнала там не существует
-		 */
-		#if !(defined(_WIN32) || defined(_WIN64))
-			case SIGHUP:
-				// Отмечаем устройство подлежащим пересозданию
-				__awh_rebuild__.store(true);
-			break;
-		#endif
-		// Если заказана остановка работы
-		default:
-			// Отмечаем работу подлежащей остановке
-			__awh_stop__.store(true);
-	}
-}
+static atomic_bool __awh_rebuild__{false};
 
 /**
  * @brief Параметры запуска клиента туннеля
@@ -114,44 +74,82 @@ static void onSignal(int32_t signal) noexcept {
  *
  */
 typedef struct Params {
+	// Признак поднятия устройства туннеля
+	bool up;
+	// Признак установки маршрута через туннель
+	bool route;
+	// Порт переноса
+	uint16_t port;
+	// Префикс сети маршрута
+	uint8_t prefix;
 	// Адрес своей стороны туннеля
 	string tun;
+	// Сеть маршрута через туннель
+	string net;
 	// Адрес другой стороны туннеля
 	string peer;
 	// Локальный адрес переноса
 	string bind;
 	// Адрес сервера переноса
 	string host;
-	// Сеть маршрута через туннель
-	string net;
-	// Порт переноса
-	uint16_t port;
-	// Префикс сети маршрута
-	uint8_t prefix;
 	// Название готового устройства туннеля
 	string iface;
 	/**
-	 * Название драйвера, каким заводится устройство туннеля
+	 * @brief Название драйвера, каким заводится устройство туннеля
 	 *
 	 * @note Драйверов у MS Windows два, и переносят они разное: Wintun несёт пакеты
 	 *       сетевого уровня, tap-windows6 - кадры канального уровня. У прочих систем
 	 *       выбора нет, и довод там не значит ничего
+	 *
 	 */
 	string driver;
-	// Признак поднятия устройства туннеля
-	bool up;
-	// Признак установки маршрута через туннель
-	bool route;
 	/**
 	 * @brief Конструктор структуры "Params"
 	 *
 	 */
 	explicit Params() noexcept :
-	 tun{"10.0.0.2"}, peer{"10.0.0.1"}, bind{"0.0.0.0"},
-	 host{"127.0.0.1"}, net{"10.0.0.0"}, port(2222),
-	 prefix(24), iface{""}, driver{"auto"}, up(true), route(false) {}
+	 up(true), route(false),
+	 port(2222), prefix(24),
+	 tun{"10.0.0.2"}, net{"10.0.0.0"},
+	 peer{"10.0.0.1"}, bind{"0.0.0.0"},
+	 host{"127.0.0.1"}, iface{""}, driver{"auto"} {}
 } params_t;
 
+/**
+ * @brief Функция обработки сигнала остановки
+ *
+ * @param signal номер полученного сигнала
+ *
+ */
+static void onSignal([[maybe_unused]] int32_t signal) noexcept {
+	/**
+	 * Для операционной системы MS Windows
+	 */
+	#if defined(_WIN32) || defined(_WIN64)
+		// Отмечаем работу подлежащей остановке
+		__awh_stop__.store(true);
+	/**
+	 * Для всех остальных операционных систем
+	 */
+	#else
+		/**
+		 * Определяем полученный сигнал
+		 */
+		switch(signal){
+			/**
+			 * Если заказано пересоздание устройства туннеля
+			 */
+			case SIGHUP:
+				// Отмечаем устройство подлежащим пересозданию
+				__awh_rebuild__.store(true);
+			break;
+			// Если заказана остановка работы
+			default:
+				// Отмечаем работу подлежащей остановке
+				__awh_stop__.store(true);
+		}
+	#endif
+}
 /**
  * @brief Функция печати способа запуска
  *
@@ -159,26 +157,25 @@ typedef struct Params {
  *
  */
 static void usage(const char * name) noexcept {
-	cout << "Клиент туннеля AWH" << endl << endl;
-	cout << "Запуск: " << name << " [доводы]" << endl << endl;
-	cout << "  --host <адрес>    адрес сервера переноса (по умолчанию 127.0.0.1)" << endl;
-	cout << "  --port <номер>    порт переноса (по умолчанию 2222)" << endl;
-	cout << "  --bind <адрес>    локальный адрес переноса (по умолчанию 0.0.0.0)" << endl;
-	cout << "  --tun <адрес>     адрес своей стороны туннеля (по умолчанию 10.0.0.2)" << endl;
-	cout << "  --peer <адрес>    адрес другой стороны туннеля (по умолчанию 10.0.0.1)" << endl;
-	cout << "  --net <адрес>     сеть маршрута через туннель (по умолчанию 10.0.0.0)" << endl;
-	cout << "  --prefix <длина>  префикс сети маршрута (по умолчанию 24)" << endl;
-	cout << "  Семейство адресов выводится из вида адресов: с двоеточием - IPv6" << endl;
-	cout << "  --route           поставить маршрут через туннель" << endl;
-	cout << "  --no-up           не поднимать устройство туннеля" << endl;
-	cout << "  --iface <имя>     готовое устройство туннеля (обязательно у Solaris и illumos:" << endl;
-	cout << "                    связи там заводятся административно, например dladm)" << endl;
-	cout << "  --driver <вид>    драйвер устройства туннеля у MS Windows:" << endl;
-	cout << "                    auto (по умолчанию), wintun либо tap" << endl;
-	cout << "  --help            напечатать этот текст" << endl << endl;
-	cout << "Права суперпользователя обязательны: заведение устройства туннеля их требует." << endl;
+	cout << "AWH tunnel client" << endl << endl;
+	cout << "Usage: " << name << " [options]" << endl << endl;
+	cout << "  --host <addr>     transport server address (default 127.0.0.1)" << endl;
+	cout << "  --port <port>     transport port (default 2222)" << endl;
+	cout << "  --bind <addr>     local transport address (default 0.0.0.0)" << endl;
+	cout << "  --tun <addr>      local tunnel address (default 10.0.0.2)" << endl;
+	cout << "  --peer <addr>     tunnel peer address (default 10.0.0.1)" << endl;
+	cout << "  --net <addr>      route network through the tunnel (default 10.0.0.0)" << endl;
+	cout << "  --prefix <len>    route network prefix length (default 24)" << endl;
+	cout << "  Address family is derived from the address form: with a colon - IPv6" << endl;
+	cout << "  --route           add a route through the tunnel" << endl;
+	cout << "  --no-up           do not bring the tunnel device up" << endl;
+	cout << "  --iface <name>    existing tunnel device (required on Solaris and illumos:" << endl;
+	cout << "                    connections are created administratively there, for example dladm)" << endl;
+	cout << "  --driver <type>   tunnel device driver on MS Windows:" << endl;
+	cout << "                    auto (default), wintun or tap" << endl;
+	cout << "  --help            print this text" << endl << endl;
+	cout << "Root privileges are required: creating a tunnel device requires them." << endl;
 }
-
 /**
  * @brief Функция разбора доводов запуска
  *
@@ -214,26 +211,52 @@ static bool parse(int32_t argc, char * argv[], params_t & params) noexcept {
 			// Если значение довода не передано
 			if((i + 1) >= argc){
 				// Сообщаем о доводе без значения
-				cout << "Довод \"" << arg << "\" требует значения" << endl;
+				cout << "Argument \"" << arg << "\" requires a value" << endl;
 				// Выводим отказ
 				return false;
 			}
 			// Получаем значение довода
 			const string value(argv[++i]);
-			// Разбираем довод по названию
-			if(arg.compare("--host") == 0) params.host = value;
-			else if(arg.compare("--port") == 0) params.port = static_cast <uint16_t> (::stoi(value));
-			else if(arg.compare("--bind") == 0) params.bind = value;
-			else if(arg.compare("--tun") == 0) params.tun = value;
-			else if(arg.compare("--peer") == 0) params.peer = value;
-			else if(arg.compare("--net") == 0) params.net = value;
-			else if(arg.compare("--iface") == 0) params.iface = value;
-			else if(arg.compare("--driver") == 0) params.driver = value;
-			else if(arg.compare("--prefix") == 0) params.prefix = static_cast <uint8_t> (::stoi(value));
+			// Если передан параметр установки хоста
+			if(arg.compare("--host") == 0)
+				// Устанавливаем хост
+				params.host = value;
+			// Если передан параметр установки порта
+			else if(arg.compare("--port") == 0)
+				// Устанавливаем порт
+				params.port = static_cast <uint16_t> (::stoi(value));
+			// Если передан параметр установки семейства адресов несущей связи
+			else if(arg.compare("--bind") == 0)
+				// Устанавливаем семейство адресов несущей связи
+				params.bind = value;
+			// Если передан параметр установки тоннеля
+			else if(arg.compare("--tun") == 0)
+				// Устанавливаем параметр установки тоннеля
+				params.tun = value;
+			// Если передан параметр адреса сервера назначения
+			else if(arg.compare("--peer") == 0)
+				// Устанавливаем параметр адреса сервера назначения
+				params.peer = value;
+			// Если передан параметр адреса сети маршрута
+			else if(arg.compare("--net") == 0)
+				// Устанавливаем параметр адреса сети маршрута
+				params.net = value;
+			// Если передан параметр названия устройства туннеля
+			else if(arg.compare("--iface") == 0)
+				// Устанавливаем параметр названия устройства туннеля
+				params.iface = value;
+			// Если передан параметр драйвера тоннеля
+			else if(arg.compare("--driver") == 0)
+				// Устанавливаем параметр драйвера тоннеля
+				params.driver = value;
+			// Если передан параметр префикса сети
+			else if(arg.compare("--prefix") == 0)
+				// Устанавливаем параметр префикса сети
+				params.prefix = static_cast <uint8_t> (::stoi(value));
 			// Если довод неизвестен
 			else {
 				// Сообщаем о неизвестном доводе
-				cout << "Довод \"" << arg << "\" неизвестен" << endl;
+				cout << "Argument \"" << arg << "\" unknown" << endl;
 				// Печатаем способ запуска
 				usage(argv[0]);
 				// Выводим отказ
@@ -245,12 +268,21 @@ static bool parse(int32_t argc, char * argv[], params_t & params) noexcept {
 	return true;
 }
 
+/**
+ * @brief Главная функция приложения
+ *
+ * @param argc длина массива параметров
+ * @param argv массив параметров
+ * @return     код выхода из приложения
+ *
+ */
 int32_t main(int32_t argc, char * argv[]){
 	/**
-	 * Выполняем заведение модуля ядра первым делом
+	 * @brief Выполняем заведение модуля ядра первым делом
 	 *
 	 * @note Заведение захватывает выдачу памяти процесса и обязано идти
 	 *       ДО всякой выдачи и ДО порождения потоков
+	 *
 	 */
 	fmk::initialize();
 	// Параметры запуска
@@ -263,10 +295,11 @@ int32_t main(int32_t argc, char * argv[]){
 	::signal(SIGINT, onSignal);
 	::signal(SIGTERM, onSignal);
 	/**
-	 * Устанавливаем обработчик заказа пересоздания устройства
+	 * @brief Устанавливаем обработчик заказа пересоздания устройства
 	 *
 	 * @note Пересоздание отдано сигналу нарочно: иначе этот путь движка проверить
 	 *       нечем - при обычном запуске устройство заводится ровно один раз
+	 *
 	 */
 	#if !(defined(_WIN32) || defined(_WIN64))
 		::signal(SIGHUP, onSignal);
@@ -276,12 +309,12 @@ int32_t main(int32_t argc, char * argv[]){
 	// Объект работы с сетевыми адресами
 	net_addr_t addr;
 	/**
-	 * Семейство адресов узлов выводим из вида заданных адресов
+	 * @brief Семейство адресов узлов выводим из вида заданных адресов
 	 *
 	 * @note Отдельного довода запуска тут не нужно: адрес IPv6 отличим от адреса
 	 *       IPv4 двоеточием, и семейство узла следует из него однозначно
+	 *
 	 */
-	// Семейство адресов туннеля
 	const bool tun6 = (params.tun.find(':') != string::npos);
 	// Семейство адресов несущей связи
 	const bool net6 = (params.bind.find(':') != string::npos);
@@ -302,44 +335,47 @@ int32_t main(int32_t argc, char * argv[]){
 	// Устанавливаем порт события
 	engine::target::port::set(eid, params.port);
 	/**
-	 * Задаём драйвер, каким заводится устройство туннеля
+	 * @brief Задаём драйвер, каким заводится устройство туннеля
 	 *
 	 * @details Драйверов у MS Windows два, и переносят они разное: Wintun несёт пакеты
 	 *          сетевого уровня кольцом в общей с драйвером памяти, а tap-windows6 -
 	 *          кадры канального уровня через дескриптор файла. По умолчанию выбор
 	 *          отдан модулю: `AUTO` берёт Wintun, если тот доступен, иначе
-	 *          tap-windows6
+	 *          tap-windows6.
 	 *
 	 * @note Задавать драйвер надлежит ДО заведения устройства: выбор делается один
 	 *       раз, при создании. У прочих систем драйвер один, и довод там не значит
 	 *       ничего - оттого весь этот кусок собирается только у MS Windows
+	 *
 	 */
 	#if defined(_WIN32) || defined(_WIN64)
+		// Если драйвер тоннеля установлен
 		if(!params.driver.empty() && (params.driver.compare("auto") != 0)){
 			// Если заказан драйвер Wintun
 			if(params.driver.compare("wintun") == 0){
 				// Задаём драйвер устройств туннеля
 				engine::driver::set(eth::iface::driver_t::WINTUN);
 				// Записываем в лог сообщение о выбранном драйвере
-				cout << " Драйвер устройства туннеля: Wintun" << endl;
+				cout << " Tunnel device driver: Wintun" << endl;
 			// Если заказан драйвер tap-windows6
 			} else if(params.driver.compare("tap") == 0) {
 				// Задаём драйвер устройств туннеля
 				engine::driver::set(eth::iface::driver_t::TAP);
 				// Записываем в лог сообщение о выбранном драйвере
-				cout << " Драйвер устройства туннеля: tap-windows6" << endl;
+				cout << " Tunnel device driver: tap-windows6" << endl;
 			// Если заказан драйвер, какого не существует
-			} else cout << " Драйвер устройства туннеля \"" << params.driver << "\" не опознан, выбор оставлен модулю!" << endl;
+			} else cout << " Tunnel device driver \"" << params.driver << "\" not recognized, leaving the choice to the driver!" << endl;
 		// Записываем в лог сообщение о том, что выбор оставлен модулю
-		} else cout << " Драйвер устройства туннеля выбирает модуль" << endl;
+		} else cout << " The tunnel device driver selects the module" << endl;
 	#endif
 	/**
-	 * Задаём готовое устройство туннеля, если оно названо
+	 * @brief Задаём готовое устройство туннеля, если оно названо
 	 *
 	 * @note Linux и BSD заводят устройство сами и имя выдают. У Solaris и illumos
 	 *       связи канального уровня заводятся административно, движку остаётся
 	 *       открыть готовую по имени - и без имени он отказывает прямо. Имя
 	 *       задаётся узлу, а к делу его приводит пересоздание устройства
+	 *
 	 */
 	if(!params.iface.empty()){
 		// Задаём название устройства туннеля
@@ -347,26 +383,26 @@ int32_t main(int32_t argc, char * argv[]){
 			// Пересоздаём устройство туннеля по названному имени
 			if(engine::io::rebuild(tid))
 				// Записываем в лог сообщение об успешном заведении устройства
-				cout << " Устройство туннеля \"" << params.iface << "\" заведено!" << endl;
+				cout << " Tunnel device \"" << params.iface << "\" created!" << endl;
 			// Записываем ошибку в лог заведения устройства
-			else cout << " Ошибка заведения устройства туннеля \"" << params.iface << "\"!" << endl;
+			else cout << " Failed to create tunnel device \"" << params.iface << "\"!" << endl;
 		// Записываем ошибку в лог установки названия устройства
-		} else cout << " Ошибка установки названия устройства туннеля!" << endl;
+		} else cout << " Failed to set tunnel device name!" << endl;
 	}
 	// Инициализируем асинхронный движок ввода-вывода
 	if(engine::io::initialize()){
 		// Устананавливаем опции события туннеля
 		if(engine::options::set(tid, event::options::NO_IO_BLOCK | event::options::CLOSE_ON_EXEC))
 			// Записываем в лог сообщение об успешной установке опций события
-			cout << " Успешно установлены опции события туннеля!" << endl;
+			cout << " Tunnel event options set successfully!" << endl;
 		// Записываем ошибку в лог установки опций события
-		else cout << " Ошибка установки опций события туннеля!" << endl;
+		else cout << " Failed to set tunnel event options!" << endl;
 		// Устананавливаем опции события клиента
 		if(engine::options::set(eid, event::options::NO_SIGILL | event::options::NO_SIGPIPE | event::options::REUSE_ADDR | event::options::NO_IO_BLOCK | event::options::CLOSE_ON_EXEC | event::options::TCP_NO_DELAY | event::options::AUTO_RECONNECT))
 			// Записываем в лог сообщение об успешной установке опций события
-			cout << " Успешно установлены опции события клиента!" << endl;
+			cout << " Client event options set successfully!" << endl;
 		// Записываем ошибку в лог установки опций события
-		else cout << " Ошибка установки опций события клиента!" << endl;
+		else cout << " Failed to set client event options!" << endl;
 		// Устанавливаем IP-адрес события
 		if(engine::address::set(eid, netAddress, params.bind) && engine::address::set(tid, tunAddress, params.tun)){
 			// Устанавливаем адрес сервера назначения
@@ -380,67 +416,67 @@ int32_t main(int32_t argc, char * argv[]){
 						// Если статус принятия
 						case static_cast <uint8_t> (event::status_t::ACCEPTED):
 							// Записываем в лог сообщение о принятии события
-							log::print("Событие клиента принято: ID=%u", log::flag_t::INFO, eid);
+							log::print("Client event accepted: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если статус уничтожения
 						case static_cast <uint8_t> (event::status_t::DESTROYED):
 							// Записываем в лог сообщение об уничтожении события
-							log::print("Событие клиента подлежит уничтожению: ID=%u", log::flag_t::INFO, eid);
+							log::print("Client event is being destroyed: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если статус инициализации
 						case static_cast <uint8_t> (event::status_t::INITIAL):
 							// Записываем в лог сообщение об инициализации события
-							log::print("Событие клиента инициализировано: ID=%u", log::flag_t::INFO, eid);
+							log::print("Client event initialized: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если статус запуска события
 						case static_cast <uint8_t> (event::status_t::LAUNCHED):
 							// Записываем в лог сообщение о запуске события
-							log::print("Событие клиента запущено: ID=%u", log::flag_t::INFO, eid);
+							log::print("Client event started: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если статус паузы события
 						case static_cast <uint8_t> (event::status_t::PAUSED):
 							// Записываем в лог сообщение о паузе события
-							log::print("Событие клиента на паузе: ID=%u", log::flag_t::INFO, eid);
+							log::print("Client event paused: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если статус возобновления события
 						case static_cast <uint8_t> (event::status_t::RESUMED):
 							// Записываем в лог сообщение о возобновлении события
-							log::print("Событие клиента возобновлено: ID=%u", log::flag_t::INFO, eid);
+							log::print("Client event resumed: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если статус успешного выполнения события
 						case static_cast <uint8_t> (event::status_t::SUCCESS):
 							// Записываем в лог сообщение о успешном выполнении события
-							log::print("Событие клиента успешно выполнено: ID=%u", log::flag_t::INFO, eid);
+							log::print("Client event completed successfully: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если статус неудачного выполнения события
 						case static_cast <uint8_t> (event::status_t::FAILURE):
 							// Записываем в лог сообщение о неудачном выполнении события
-							log::print("Событие клиента выполнено с ошибкой: ID=%u", log::flag_t::CRITICAL, eid);
+							log::print("Client event failed: ID=%u", log::flag_t::CRITICAL, eid);
 						break;
 						// Если статус выполнения события в ожидании
 						case static_cast <uint8_t> (event::status_t::PENDING):
 							// Записываем в лог сообщение о выполнении события в ожидании
-							log::print("Событие клиента в ожидании: ID=%u", log::flag_t::INFO, eid);
+							log::print("Client event pending: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если статус подключения события
 						case static_cast <uint8_t> (event::status_t::CONNECTED):
 							// Записываем в лог сообщение о подключении события
-							log::print("Событие клиента подключено: ID=%u", log::flag_t::INFO, eid);
+							log::print("Client event connected: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если статус отмены события
 						case static_cast <uint8_t> (event::status_t::CANCELLED):
 							// Записываем в лог сообщение об отмене события
-							log::print("Событие клиента отменено: ID=%u", log::flag_t::INFO, eid);
+							log::print("Client event canceled: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если статус переподключения события
 						case static_cast <uint8_t> (event::status_t::RECONNECTED):
 							// Записываем в лог сообщение о переподключении события
-							log::print("Событие клиента переподключено: ID=%u", log::flag_t::INFO, eid);
+							log::print("Client event reconnected: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если статус прослушивания события
 						case static_cast <uint8_t> (event::status_t::LISTENING):
 							// Записываем в лог сообщение о прослушивании события
-							log::print("Событие клиента прослушивается: ID=%u", log::flag_t::INFO, eid);
+							log::print("Client event listening: ID=%u", log::flag_t::INFO, eid);
 						break;
 					}
 				});
@@ -453,67 +489,67 @@ int32_t main(int32_t argc, char * argv[]){
 						// Если статус принятия
 						case static_cast <uint8_t> (event::status_t::ACCEPTED):
 							// Записываем в лог сообщение о принятии события
-							log::print("Событие туннеля принято: ID=%u", log::flag_t::INFO, eid);
+							log::print("Tunnel event accepted: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если статус уничтожения
 						case static_cast <uint8_t> (event::status_t::DESTROYED):
 							// Записываем в лог сообщение об уничтожении события
-							log::print("Событие туннеля подлежит уничтожению: ID=%u", log::flag_t::INFO, eid);
+							log::print("Tunnel event is being destroyed: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если статус инициализации
 						case static_cast <uint8_t> (event::status_t::INITIAL):
 							// Записываем в лог сообщение об инициализации события
-							log::print("Событие туннеля инициализировано: ID=%u", log::flag_t::INFO, eid);
+							log::print("Tunnel event initialized: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если статус запуска события
 						case static_cast <uint8_t> (event::status_t::LAUNCHED):
 							// Записываем в лог сообщение о запуске события
-							log::print("Событие туннеля запущено: ID=%u", log::flag_t::INFO, eid);
+							log::print("Tunnel event started: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если статус паузы события
 						case static_cast <uint8_t> (event::status_t::PAUSED):
 							// Записываем в лог сообщение о паузе события
-							log::print("Событие туннеля на паузе: ID=%u", log::flag_t::INFO, eid);
+							log::print("Tunnel event paused: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если статус возобновления события
 						case static_cast <uint8_t> (event::status_t::RESUMED):
 							// Записываем в лог сообщение о возобновлении события
-							log::print("Событие туннеля возобновлено: ID=%u", log::flag_t::INFO, eid);
+							log::print("Tunnel event resumed: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если статус успешного выполнения события
 						case static_cast <uint8_t> (event::status_t::SUCCESS):
 							// Записываем в лог сообщение о успешном выполнении события
-							log::print("Событие туннеля успешно выполнено: ID=%u", log::flag_t::INFO, eid);
+							log::print("Tunnel event completed successfully: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если статус неудачного выполнения события
 						case static_cast <uint8_t> (event::status_t::FAILURE):
 							// Записываем в лог сообщение о неудачном выполнении события
-							log::print("Событие туннеля выполнено с ошибкой: ID=%u", log::flag_t::CRITICAL, eid);
+							log::print("Tunnel event failed: ID=%u", log::flag_t::CRITICAL, eid);
 						break;
 						// Если статус выполнения события в ожидании
 						case static_cast <uint8_t> (event::status_t::PENDING):
 							// Записываем в лог сообщение о выполнении события в ожидании
-							log::print("Событие туннеля в ожидании: ID=%u", log::flag_t::INFO, eid);
+							log::print("Tunnel event pending: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если статус подключения события
 						case static_cast <uint8_t> (event::status_t::CONNECTED):
 							// Записываем в лог сообщение о подключении события
-							log::print("Событие туннеля подключено: ID=%u", log::flag_t::INFO, eid);
+							log::print("Tunnel event connected: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если статус отмены события
 						case static_cast <uint8_t> (event::status_t::CANCELLED):
 							// Записываем в лог сообщение об отмене события
-							log::print("Событие туннеля отменено: ID=%u", log::flag_t::INFO, eid);
+							log::print("Tunnel event canceled: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если статус переподключения события
 						case static_cast <uint8_t> (event::status_t::RECONNECTED):
 							// Записываем в лог сообщение о переподключении события
-							log::print("Событие туннеля переподключено: ID=%u", log::flag_t::INFO, eid);
+							log::print("Tunnel event reconnected: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если статус прослушивания события
 						case static_cast <uint8_t> (event::status_t::LISTENING):
 							// Записываем в лог сообщение о прослушивании события
-							log::print("Событие туннеля прослушивается: ID=%u", log::flag_t::INFO, eid);
+							log::print("Tunnel event listening: ID=%u", log::flag_t::INFO, eid);
 						break;
 					}
 				});
@@ -526,100 +562,100 @@ int32_t main(int32_t argc, char * argv[]){
 						// Если статус принятия
 						case static_cast <uint8_t> (event::status_t::ACCEPTED):
 							// Записываем в лог сообщение о принятии события
-							log::print("Событие посредника принято: ID=%u", log::flag_t::INFO, eid);
+							log::print("Mediator event accepted: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если статус уничтожения
 						case static_cast <uint8_t> (event::status_t::DESTROYED):
 							// Записываем в лог сообщение об уничтожении события
-							log::print("Событие посредника подлежит уничтожению: ID=%u", log::flag_t::INFO, eid);
+							log::print("Mediator event is being destroyed: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если статус инициализации
 						case static_cast <uint8_t> (event::status_t::INITIAL):
 							// Записываем в лог сообщение об инициализации события
-							log::print("Событие посредника инициализировано: ID=%u", log::flag_t::INFO, eid);
+							log::print("Mediator event initialized: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если статус запуска события
 						case static_cast <uint8_t> (event::status_t::LAUNCHED):
 							// Записываем в лог сообщение о запуске события
-							log::print("Событие посредника запущено: ID=%u", log::flag_t::INFO, eid);
+							log::print("Mediator event started: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если статус паузы события
 						case static_cast <uint8_t> (event::status_t::PAUSED):
 							// Записываем в лог сообщение о паузе события
-							log::print("Событие посредника на паузе: ID=%u", log::flag_t::INFO, eid);
+							log::print("Mediator event paused: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если статус возобновления события
 						case static_cast <uint8_t> (event::status_t::RESUMED):
 							// Записываем в лог сообщение о возобновлении события
-							log::print("Событие посредника возобновлено: ID=%u", log::flag_t::INFO, eid);
+							log::print("Mediator event resumed: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если статус успешного выполнения события
 						case static_cast <uint8_t> (event::status_t::SUCCESS):
 							// Записываем в лог сообщение о успешном выполнении события
-							log::print("Событие посредника успешно выполнено: ID=%u", log::flag_t::INFO, eid);
+							log::print("Mediator event completed successfully: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если статус неудачного выполнения события
 						case static_cast <uint8_t> (event::status_t::FAILURE):
 							// Записываем в лог сообщение о неудачном выполнении события
-							log::print("Событие посредника выполнено с ошибкой: ID=%u", log::flag_t::CRITICAL, eid);
+							log::print("Mediator event failed: ID=%u", log::flag_t::CRITICAL, eid);
 						break;
 						// Если статус выполнения события в ожидании
 						case static_cast <uint8_t> (event::status_t::PENDING):
 							// Записываем в лог сообщение о выполнении события в ожидании
-							log::print("Событие посредника в ожидании: ID=%u", log::flag_t::INFO, eid);
+							log::print("Mediator event pending: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если статус подключения события
 						case static_cast <uint8_t> (event::status_t::CONNECTED):
 							// Записываем в лог сообщение о подключении события
-							log::print("Событие посредника подключено: ID=%u", log::flag_t::INFO, eid);
+							log::print("Mediator event connected: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если статус отмены события
 						case static_cast <uint8_t> (event::status_t::CANCELLED):
 							// Записываем в лог сообщение об отмене события
-							log::print("Событие посредника отменено: ID=%u", log::flag_t::INFO, eid);
+							log::print("Mediator event canceled: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если статус переподключения события
 						case static_cast <uint8_t> (event::status_t::RECONNECTED):
 							// Записываем в лог сообщение о переподключении события
-							log::print("Событие посредника переподключено: ID=%u", log::flag_t::INFO, eid);
+							log::print("Mediator event reconnected: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если статус прослушивания события
 						case static_cast <uint8_t> (event::status_t::LISTENING):
 							// Записываем в лог сообщение о прослушивании события
-							log::print("Событие посредника прослушивается: ID=%u", log::flag_t::INFO, eid);
+							log::print("Mediator event listening: ID=%u", log::flag_t::INFO, eid);
 						break;
 					}
 				});
 				// Устанавливаем функцию обратного вызова на запись в событие
 				engine::io::on(eid, static_cast <engine::callback::write_t> ([](const event::id_t eid, const size_t size) noexcept -> void {
 					// Записываем в лог сообщение о записи данных
-					log::print("Записано: ID=%u, %zu байт", log::flag_t::INFO, eid, size);
+					log::print("Written: ID=%u, %zu bytes", log::flag_t::INFO, eid, size);
 				}));
 				// Устанавливаем функцию обратного вызова на чтение из события из клиента
 				engine::io::on(eid, [tid](const event::id_t eid, const uint8_t * data, const size_t size) noexcept -> void {
 					// Текст входящего сообщения
 					const string message(reinterpret_cast <const char *> (data), size);
 					// Записываем в лог сообщение о чтении данных
-					log::print("Прочитано из клиента: ID=%u, %zu байт", log::flag_t::INFO, eid, size);
+					log::print("Read from client: ID=%u, %zu bytes", log::flag_t::INFO, eid, size);
 					// Отправляем данные обратно клиенту
 					if(engine::io::send(tid, reinterpret_cast <const char *> (data), size))
 						// Если данные успешно отправлены
-						log::print("Отправлено в туннель: ID=%u, %zu байт", log::flag_t::INFO, tid, size);
+						log::print("Sent to tunnel: ID=%u, %zu bytes", log::flag_t::INFO, tid, size);
 					// Если данные не отправлены
-					else log::print("Ошибка отправки в туннель: ID=%u", log::flag_t::CRITICAL, tid);
+					else log::print("Failed to send to tunnel: ID=%u", log::flag_t::CRITICAL, tid);
 				});
 				// Устанавливаем функцию обратного вызова на чтение из события посредника
 				engine::io::on(mid, [](const event::id_t eid, const uint8_t * data, const size_t size) noexcept -> void {
 					// Текст входящего сообщения
 					const string message(reinterpret_cast <const char *> (data), size);
 					// Записываем в лог сообщение о чтении данных
-					log::print("Прочитано из посредника: ID=%u, %zu байт", log::flag_t::INFO, eid, size);
+					log::print("Read from mediator: ID=%u, %zu bytes", log::flag_t::INFO, eid, size);
 					// Отправляем данные обратно клиенту
 					if(engine::io::send(eid, reinterpret_cast <const char *> (data), size))
 						// Если данные успешно отправлены
-						log::print("Отправлено в клиента: ID=%u, %zu байт", log::flag_t::INFO, eid, size);
+						log::print("Sent to client: ID=%u, %zu bytes", log::flag_t::INFO, eid, size);
 					// Если данные не отправлены
-					else log::print("Ошибка отправки в клиента: ID=%u", log::flag_t::CRITICAL, eid);
+					else log::print("Failed to send to client: ID=%u", log::flag_t::CRITICAL, eid);
 				});
 				// Устанавливаем функцию обратного вызова на ошибку события клиента
 				engine::io::on(eid, [](const event::id_t eid, const event::error_t error, const string & description) noexcept -> void {
@@ -630,52 +666,52 @@ int32_t main(int32_t argc, char * argv[]){
 						// Если ошибка неизвестного события
 						case static_cast <uint8_t> (event::error_t::UNKNOWN):
 							// Записываем ошибку в лог неизвестного события
-							log::print("Неизвестная ошибка события клиента: ID=%u, Описание=%s", log::flag_t::CRITICAL, eid, description.c_str());
+							log::print("Unknown client event error: ID=%u, Description=%s", log::flag_t::CRITICAL, eid, description.c_str());
 						break;
 						// Если ошибка недопустимой операции
 						case static_cast <uint8_t> (event::error_t::INVALID):
 							// Записываем ошибку в лог недопустимой операции
-							log::print("Недопустимая операция события клиента: ID=%u, Описание=%s", log::flag_t::CRITICAL, eid, description.c_str());
+							log::print("Invalid client event operation: ID=%u, Description=%s", log::flag_t::CRITICAL, eid, description.c_str());
 						break;
 						// Если ошибка доступа запрещёния
 						case static_cast <uint8_t> (event::error_t::ACCESS_DENIED):
 							// Записываем ошибку в лог доступа запрещёния
-							log::print("Доступ к событию клиента запрещён: ID=%u, Описание=%s", log::flag_t::CRITICAL, eid, description.c_str());
+							log::print("Client event access denied: ID=%u, Description=%s", log::flag_t::CRITICAL, eid, description.c_str());
 						break;
 						// Если ошибка уже существующего объекта
 						case static_cast <uint8_t> (event::error_t::ALREADY_EXISTS):
 							// Записываем ошибку в лог уже существующего объекта
-							log::print("Объект события клиента уже существует: ID=%u, Описание=%s", log::flag_t::CRITICAL, eid, description.c_str());
+							log::print("Client event object already exists: ID=%u, Description=%s", log::flag_t::CRITICAL, eid, description.c_str());
 						break;
 						// Если ошибка доступа к сокету
 						case static_cast <uint8_t> (event::error_t::INVALID_SOCKET):
 							// Записываем ошибку в лог доступа к сокету
-							log::print("Ошибка доступа к сокету события клиента: ID=%u, Описание=%s", log::flag_t::CRITICAL, eid, description.c_str());
+							log::print("Client event socket access error: ID=%u, Description=%s", log::flag_t::CRITICAL, eid, description.c_str());
 						break;
 						// Если ошибка некорректного адреса
 						case static_cast <uint8_t> (event::error_t::INVALID_ADDRESS):
 							// Записываем ошибку в лог некорректного адреса
-							log::print("Некорректный адрес события клиента: ID=%u, Описание=%s", log::flag_t::CRITICAL, eid, description.c_str());
+							log::print("Invalid client event address: ID=%u, Description=%s", log::flag_t::CRITICAL, eid, description.c_str());
 						break;
 						// Если ошибка ошибки подключения
 						case static_cast <uint8_t> (event::error_t::CONNECTION_FAIL):
 							// Записываем ошибку в лог подключения
-							log::print("Ошибка подключения события клиента: ID=%u, Описание=%s", log::flag_t::CRITICAL, eid, description.c_str());
+							log::print("Client event connection error: ID=%u, Description=%s", log::flag_t::CRITICAL, eid, description.c_str());
 						break;
 						// Если ошибка недостаточно ресурсов
 						case static_cast <uint8_t> (event::error_t::INSUFFICIENT_RES):
 							// Записываем ошибку в лог недостаточно ресурсов
-							log::print("Недостаточно ресурсов для события клиента: ID=%u, Описание=%s", log::flag_t::CRITICAL, eid, description.c_str());
+							log::print("Insufficient resources for client event: ID=%u, Description=%s", log::flag_t::CRITICAL, eid, description.c_str());
 						break;
 						// Если ошибка события
 						case static_cast <uint8_t> (event::error_t::EVENT_FAIL):
 							// Записываем ошибку в лог события
-							log::print("Ошибка события клиента: ID=%u, Описание=%s", log::flag_t::CRITICAL, eid, description.c_str());
+							log::print("Client event error: ID=%u, Description=%s", log::flag_t::CRITICAL, eid, description.c_str());
 						break;
 						// Если объект не найден
 						case static_cast <uint8_t> (event::error_t::NOT_FOUND):
 							// Записываем ошибку в лог события
-							log::print("Объект события клиента не найден: ID=%u, Описание=%s", log::flag_t::CRITICAL, eid, description.c_str());
+							log::print("Client event object not found: ID=%u, Description=%s", log::flag_t::CRITICAL, eid, description.c_str());
 						break;
 					}
 				});
@@ -688,52 +724,52 @@ int32_t main(int32_t argc, char * argv[]){
 						// Если ошибка неизвестного события
 						case static_cast <uint8_t> (event::error_t::UNKNOWN):
 							// Записываем ошибку в лог неизвестного события
-							log::print("Неизвестная ошибка события туннеля: ID=%u, Описание=%s", log::flag_t::CRITICAL, eid, description.c_str());
+							log::print("Unknown tunnel event error: ID=%u, Description=%s", log::flag_t::CRITICAL, eid, description.c_str());
 						break;
 						// Если ошибка недопустимой операции
 						case static_cast <uint8_t> (event::error_t::INVALID):
 							// Записываем ошибку в лог недопустимой операции
-							log::print("Недопустимая операция события туннеля: ID=%u, Описание=%s", log::flag_t::CRITICAL, eid, description.c_str());
+							log::print("Invalid tunnel event operation: ID=%u, Description=%s", log::flag_t::CRITICAL, eid, description.c_str());
 						break;
 						// Если ошибка доступа запрещёния
 						case static_cast <uint8_t> (event::error_t::ACCESS_DENIED):
 							// Записываем ошибку в лог доступа запрещёния
-							log::print("Доступ к событию туннеля запрещён: ID=%u, Описание=%s", log::flag_t::CRITICAL, eid, description.c_str());
+							log::print("Tunnel event access denied: ID=%u, Description=%s", log::flag_t::CRITICAL, eid, description.c_str());
 						break;
 						// Если ошибка уже существующего объекта
 						case static_cast <uint8_t> (event::error_t::ALREADY_EXISTS):
 							// Записываем ошибку в лог уже существующего объекта
-							log::print("Объект события туннеля уже существует: ID=%u, Описание=%s", log::flag_t::CRITICAL, eid, description.c_str());
+							log::print("Tunnel event object already exists: ID=%u, Description=%s", log::flag_t::CRITICAL, eid, description.c_str());
 						break;
 						// Если ошибка доступа к сокету
 						case static_cast <uint8_t> (event::error_t::INVALID_SOCKET):
 							// Записываем ошибку в лог доступа к сокету
-							log::print("Ошибка доступа к сокету события туннеля: ID=%u, Описание=%s", log::flag_t::CRITICAL, eid, description.c_str());
+							log::print("Tunnel event socket access error: ID=%u, Description=%s", log::flag_t::CRITICAL, eid, description.c_str());
 						break;
 						// Если ошибка некорректного адреса
 						case static_cast <uint8_t> (event::error_t::INVALID_ADDRESS):
 							// Записываем ошибку в лог некорректного адреса
-							log::print("Некорректный адрес события туннеля: ID=%u, Описание=%s", log::flag_t::CRITICAL, eid, description.c_str());
+							log::print("Invalid tunnel event address: ID=%u, Description=%s", log::flag_t::CRITICAL, eid, description.c_str());
 						break;
 						// Если ошибка ошибки подключения
 						case static_cast <uint8_t> (event::error_t::CONNECTION_FAIL):
 							// Записываем ошибку в лог подключения
-							log::print("Ошибка подключения события туннеля: ID=%u, Описание=%s", log::flag_t::CRITICAL, eid, description.c_str());
+							log::print("Tunnel event connection error: ID=%u, Description=%s", log::flag_t::CRITICAL, eid, description.c_str());
 						break;
 						// Если ошибка недостаточно ресурсов
 						case static_cast <uint8_t> (event::error_t::INSUFFICIENT_RES):
 							// Записываем ошибку в лог недостаточно ресурсов
-							log::print("Недостаточно ресурсов для события туннеля: ID=%u, Описание=%s", log::flag_t::CRITICAL, eid, description.c_str());
+							log::print("Insufficient resources for tunnel event: ID=%u, Description=%s", log::flag_t::CRITICAL, eid, description.c_str());
 						break;
 						// Если ошибка события
 						case static_cast <uint8_t> (event::error_t::EVENT_FAIL):
 							// Записываем ошибку в лог события
-							log::print("Ошибка события туннеля: ID=%u, Описание=%s", log::flag_t::CRITICAL, eid, description.c_str());
+							log::print("Tunnel event error: ID=%u, Description=%s", log::flag_t::CRITICAL, eid, description.c_str());
 						break;
 						// Если объект не найден
 						case static_cast <uint8_t> (event::error_t::NOT_FOUND):
 							// Записываем ошибку в лог события
-							log::print("Объект события туннеля не найден: ID=%u, Описание=%s", log::flag_t::CRITICAL, eid, description.c_str());
+							log::print("Tunnel event object not found: ID=%u, Description=%s", log::flag_t::CRITICAL, eid, description.c_str());
 						break;
 					}
 				});
@@ -743,10 +779,10 @@ int32_t main(int32_t argc, char * argv[]){
 					string hops = "";
 					// Семейство адресов процесса
 					string family = "";
-					// Протокол процесса
-					string protocol = "";
 					// Адрес источника процесса
 					string source = "";
+					// Протокол процесса
+					string protocol = "";
 					// Адрес назначения процесса
 					string destination = "";
 					/**
@@ -903,52 +939,52 @@ int32_t main(int32_t argc, char * argv[]){
 						// Если ошибка неизвестного события
 						case static_cast <uint8_t> (event::error_t::UNKNOWN):
 							// Записываем ошибку в лог неизвестного события
-							log::print("Неизвестная ошибка события посредника: ID=%u, Описание=%s", log::flag_t::CRITICAL, eid, description.c_str());
+							log::print("Unknown mediator event error: ID=%u, Description=%s", log::flag_t::CRITICAL, eid, description.c_str());
 						break;
 						// Если ошибка недопустимой операции
 						case static_cast <uint8_t> (event::error_t::INVALID):
 							// Записываем ошибку в лог недопустимой операции
-							log::print("Недопустимая операция события посредника: ID=%u, Описание=%s", log::flag_t::CRITICAL, eid, description.c_str());
+							log::print("Invalid mediator event operation: ID=%u, Description=%s", log::flag_t::CRITICAL, eid, description.c_str());
 						break;
 						// Если ошибка доступа запрещёния
 						case static_cast <uint8_t> (event::error_t::ACCESS_DENIED):
 							// Записываем ошибку в лог доступа запрещёния
-							log::print("Доступ к событию посредника запрещён: ID=%u, Описание=%s", log::flag_t::CRITICAL, eid, description.c_str());
+							log::print("Mediator event access denied: ID=%u, Description=%s", log::flag_t::CRITICAL, eid, description.c_str());
 						break;
 						// Если ошибка уже существующего объекта
 						case static_cast <uint8_t> (event::error_t::ALREADY_EXISTS):
 							// Записываем ошибку в лог уже существующего объекта
-							log::print("Объект события посредника уже существует: ID=%u, Описание=%s", log::flag_t::CRITICAL, eid, description.c_str());
+							log::print("Mediator event object already exists: ID=%u, Description=%s", log::flag_t::CRITICAL, eid, description.c_str());
 						break;
 						// Если ошибка доступа к сокету
 						case static_cast <uint8_t> (event::error_t::INVALID_SOCKET):
 							// Записываем ошибку в лог доступа к сокету
-							log::print("Ошибка доступа к сокету события посредника: ID=%u, Описание=%s", log::flag_t::CRITICAL, eid, description.c_str());
+							log::print("Mediator event socket access error: ID=%u, Description=%s", log::flag_t::CRITICAL, eid, description.c_str());
 						break;
 						// Если ошибка некорректного адреса
 						case static_cast <uint8_t> (event::error_t::INVALID_ADDRESS):
 							// Записываем ошибку в лог некорректного адреса
-							log::print("Некорректный адрес события посредника: ID=%u, Описание=%s", log::flag_t::CRITICAL, eid, description.c_str());
+							log::print("Invalid mediator event address: ID=%u, Description=%s", log::flag_t::CRITICAL, eid, description.c_str());
 						break;
 						// Если ошибка ошибки подключения
 						case static_cast <uint8_t> (event::error_t::CONNECTION_FAIL):
 							// Записываем ошибку в лог подключения
-							log::print("Ошибка подключения события посредника: ID=%u, Описание=%s", log::flag_t::CRITICAL, eid, description.c_str());
+							log::print("Mediator event connection error: ID=%u, Description=%s", log::flag_t::CRITICAL, eid, description.c_str());
 						break;
 						// Если ошибка недостаточно ресурсов
 						case static_cast <uint8_t> (event::error_t::INSUFFICIENT_RES):
 							// Записываем ошибку в лог недостаточно ресурсов
-							log::print("Недостаточно ресурсов для события посредника: ID=%u, Описание=%s", log::flag_t::CRITICAL, eid, description.c_str());
+							log::print("Insufficient resources for mediator event: ID=%u, Description=%s", log::flag_t::CRITICAL, eid, description.c_str());
 						break;
 						// Если ошибка события
 						case static_cast <uint8_t> (event::error_t::EVENT_FAIL):
 							// Записываем ошибку в лог события
-							log::print("Ошибка события посредника: ID=%u, Описание=%s", log::flag_t::CRITICAL, eid, description.c_str());
+							log::print("Mediator event error: ID=%u, Description=%s", log::flag_t::CRITICAL, eid, description.c_str());
 						break;
 						// Если объект не найден
 						case static_cast <uint8_t> (event::error_t::NOT_FOUND):
 							// Записываем ошибку в лог события
-							log::print("Объект события посредника не найден: ID=%u, Описание=%s", log::flag_t::CRITICAL, eid, description.c_str());
+							log::print("Mediator event object not found: ID=%u, Description=%s", log::flag_t::CRITICAL, eid, description.c_str());
 						break;
 					}
 				});
@@ -961,62 +997,62 @@ int32_t main(int32_t argc, char * argv[]){
 						// Если действие является чтением
 						case static_cast <uint8_t> (event::action_t::READ):
 							// Записываем в лог сообщение о чтении события
-							log::print("Событие клиента на чтение: ID=%u", log::flag_t::INFO, eid);
+							log::print("Client event on read: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если действие является записью
 						case static_cast <uint8_t> (event::action_t::WRITE):
 							// Записываем в лог сообщение о записи события
-							log::print("Событие клиента на запись: ID=%u", log::flag_t::INFO, eid);
+							log::print("Client event on write: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если действие является подключением
 						case static_cast <uint8_t> (event::action_t::CONNECT):
 							// Записываем в лог сообщение о подключении события
-							log::print("Событие клиента на подключение: ID=%u", log::flag_t::INFO, eid);
+							log::print("Client event on connect: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если действие является отключением
 						case static_cast <uint8_t> (event::action_t::DISCONNECT):
 							// Записываем в лог сообщение об отключении события
-							log::print("Событие клиента на отключение: ID=%u", log::flag_t::INFO, eid);
+							log::print("Client event on disconnect: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если действие является переподключением
 						case static_cast <uint8_t> (event::action_t::RECONNECT):
 							// Записываем в лог сообщение о переподключении события
-							log::print("Событие клиента на переподключение: ID=%u", log::flag_t::INFO, eid);
+							log::print("Client event on reconnect: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если действие является закрытием
 						case static_cast <uint8_t> (event::action_t::CLOSE):
 							// Записываем в лог сообщение о закрытии события
-							log::print("Событие клиента на закрытие подключения: ID=%u", log::flag_t::INFO, eid);
+							log::print("Client event on connection close: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если действие является изменением
 						case static_cast <uint8_t> (event::action_t::CHANGE):
 							// Записываем в лог сообщение об изменении события
-							log::print("Событие клиента на изменение: ID=%u", log::flag_t::INFO, eid);
+							log::print("Client event on modify: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если действие является удалением
 						case static_cast <uint8_t> (event::action_t::DELETE):
 							// Записываем в лог сообщение об удалении события
-							log::print("Событие клиента на удаление: ID=%u", log::flag_t::INFO, eid);
+							log::print("Client event on delete: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если действие является переименованием
 						case static_cast <uint8_t> (event::action_t::RENAME):
 							// Записываем в лог сообщение о переименовании события
-							log::print("Событие клиента на переименование: ID=%u", log::flag_t::INFO, eid);
+							log::print("Client event on rename: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если действие является изменением атрибутов
 						case static_cast <uint8_t> (event::action_t::ATTRIB):
 							// Записываем в лог сообщение об изменении атрибутов события
-							log::print("Событие клиента на изменение атрибутов: ID=%u", log::flag_t::INFO, eid);
+							log::print("Client event on attribute change: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если действие является отзывом доступа
 						case static_cast <uint8_t> (event::action_t::REVOKE):
 							// Записываем в лог сообщение об отзыве доступа события
-							log::print("Событие клиента на отзыв доступа: ID=%u", log::flag_t::INFO, eid);
+							log::print("Client event on access revoke: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если действие является изменением счётчика жёстких ссылок
 						case static_cast <uint8_t> (event::action_t::HDLINK):
 							// Записываем в лог сообщение о изменении счётчика жёстких ссылок события
-							log::print("Событие клиента на изменение счётчика жёстких ссылок: ID=%u", log::flag_t::INFO, eid);
+							log::print("Client event on hard link count change: ID=%u", log::flag_t::INFO, eid);
 						break;
 					}
 				});
@@ -1029,98 +1065,99 @@ int32_t main(int32_t argc, char * argv[]){
 						// Если действие является чтением
 						case static_cast <uint8_t> (event::action_t::READ):
 							// Записываем в лог сообщение о чтении события
-							log::print("Событие посредника на чтение: ID=%u", log::flag_t::INFO, eid);
+							log::print("Mediator event on read: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если действие является записью
 						case static_cast <uint8_t> (event::action_t::WRITE):
 							// Записываем в лог сообщение о записи события
-							log::print("Событие посредника на запись: ID=%u", log::flag_t::INFO, eid);
+							log::print("Mediator event on write: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если действие является подключением
 						case static_cast <uint8_t> (event::action_t::CONNECT):
 							// Записываем в лог сообщение о подключении события
-							log::print("Событие посредника на подключение: ID=%u", log::flag_t::INFO, eid);
+							log::print("Mediator event on connect: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если действие является отключением
 						case static_cast <uint8_t> (event::action_t::DISCONNECT):
 							// Записываем в лог сообщение об отключении события
-							log::print("Событие посредника на отключение: ID=%u", log::flag_t::INFO, eid);
+							log::print("Mediator event on disconnect: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если действие является переподключением
 						case static_cast <uint8_t> (event::action_t::RECONNECT):
 							// Записываем в лог сообщение о переподключении события
-							log::print("Событие посредника на переподключение: ID=%u", log::flag_t::INFO, eid);
+							log::print("Mediator event on reconnect: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если действие является закрытием
 						case static_cast <uint8_t> (event::action_t::CLOSE):
 							// Записываем в лог сообщение о закрытии события
-							log::print("Событие посредника на закрытие подключения: ID=%u", log::flag_t::INFO, eid);
+							log::print("Mediator event on connection close: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если действие является изменением
 						case static_cast <uint8_t> (event::action_t::CHANGE):
 							// Записываем в лог сообщение об изменении события
-							log::print("Событие посредника на изменение: ID=%u", log::flag_t::INFO, eid);
+							log::print("Mediator event on modify: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если действие является удалением
 						case static_cast <uint8_t> (event::action_t::DELETE):
 							// Записываем в лог сообщение об удалении события
-							log::print("Событие посредника на удаление: ID=%u", log::flag_t::INFO, eid);
+							log::print("Mediator event on delete: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если действие является переименованием
 						case static_cast <uint8_t> (event::action_t::RENAME):
 							// Записываем в лог сообщение о переименовании события
-							log::print("Событие посредника на переименование: ID=%u", log::flag_t::INFO, eid);
+							log::print("Mediator event on rename: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если действие является изменением атрибутов
 						case static_cast <uint8_t> (event::action_t::ATTRIB):
 							// Записываем в лог сообщение об изменении атрибутов события
-							log::print("Событие посредника на изменение атрибутов: ID=%u", log::flag_t::INFO, eid);
+							log::print("Mediator event on attribute change: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если действие является отзывом доступа
 						case static_cast <uint8_t> (event::action_t::REVOKE):
 							// Записываем в лог сообщение об отзыве доступа события
-							log::print("Событие посредника на отзыв доступа: ID=%u", log::flag_t::INFO, eid);
+							log::print("Mediator event on access revoke: ID=%u", log::flag_t::INFO, eid);
 						break;
 						// Если действие является изменением счётчика жёстких ссылок
 						case static_cast <uint8_t> (event::action_t::HDLINK):
 							// Записываем в лог сообщение о изменении счётчика жёстких ссылок события
-							log::print("Событие посредника на изменение счётчика жёстких ссылок: ID=%u", log::flag_t::INFO, eid);
+							log::print("Mediator event on hard link count change: ID=%u", log::flag_t::INFO, eid);
 						break;
 					}
 				});
 				// Выполняем фиксацию настроек события сервера
 				if(engine::io::commit(eid) && engine::io::commit(tid) && engine::io::commit(mid)){
 					/**
-					 * Выполняем подключение переноса к серверу
+					 * @brief Выполняем подключение переноса к серверу
 					 *
 					 * @note Без этого дейтаграммный сокет переноса остаётся без встречной
 					 *       стороны: очередь принимает данные и отчитывается об отправке,
 					 *       а наружу не уходит ничего
+					 *
 					 */
 					if(!engine::io::connect(eid))
 						// Записываем ошибку в лог подключения переноса
-						cout << " Ошибка подключения переноса к серверу!" << endl;
+						cout << " Failed to connect transport to server!" << endl;
 					// Выполняем запуск события
 					if(engine::io::launch(eid) && engine::io::launch(tid)){
 						// Получаем название устройства туннеля
 						const string iface = engine::iface::get(tid);
 						// Записываем в лог название заведённого устройства
-						cout << " Устройство туннеля: " << iface << endl;
+						cout << " Tunnel device: " << iface << endl;
 						/**
-						 * Поднимаем устройство туннеля
+						 * @brief Поднимаем устройство туннеля
 						 *
 						 * @note Движок устройство заводит и адреса ему назначает, но признака
 						 *       UP не ставит: без него устройство остаётся опущенным, маршрута
 						 *       через него нет и пакету идти некуда
+						 *
 						 */
 						if(params.up && !iface.empty()){
-							// Создаём объект работы с сетью
 							// Поднимаем устройство туннеля
 							if(eth::iface::flag(iface, event::eth_flag_t::UP, event::mode_t::ENABLED))
 								// Записываем в лог сообщение об успешном поднятии устройства
-								cout << " Устройство туннеля поднято!" << endl;
+								cout << " Tunnel device is up!" << endl;
 							// Записываем ошибку в лог поднятия устройства
-							else cout << " Ошибка поднятия устройства туннеля!" << endl;
+							else cout << " Failed to bring tunnel device up!" << endl;
 						}
 						// Если запрошена установка маршрута через туннель
 						if(params.route && !iface.empty()){
@@ -1128,21 +1165,22 @@ int32_t main(int32_t argc, char * argv[]){
 							eth::gateway::route_t route;
 							// Устанавливаем устройство маршрута
 							route.ifname = iface;
-							// Устанавливаем префикс сети маршрута
 							/**
-							 * Приставку сети берём заказанную, а для IPv6 при умолчании - шестьдесят четыре
+							 * @brief Приставку сети берём заказанную, а для IPv6 при умолчании - шестьдесят четыре
 							 *
 							 * @note Умолчание довода писано под IPv4: сеть IPv6 приставкой в двадцать четыре
 							 *       не описывают вовсе, и маршрут вышел бы заведомо не тот
+							 *
 							 */
 							route.prefix = (((params.prefix == 24) && (params.net.find(':') != string::npos)) ? 64 : params.prefix);
 							// Выполняем разбор адреса сети маршрута
 							addr = params.net;
 							/**
-							 * Вид маршрута следует виду заданной сети
+							 * @brief Вид маршрута следует виду заданной сети
 							 *
 							 * @note Сеть IPv6 отличима двоеточием, и гадать о виде маршрута
 							 *       по иным доводам запуска тут незачем
+							 *
 							 */
 							if(params.net.find(':') != string::npos){
 								// Создаём шлюз маршрута
@@ -1163,20 +1201,18 @@ int32_t main(int32_t argc, char * argv[]){
 							// Устанавливаем маршрут через туннель
 							if(eth::gateway::add(route))
 								// Записываем в лог сообщение об успешной установке маршрута
-								cout << " Маршрут через туннель установлен!" << endl;
+								cout << " Route through the tunnel set!" << endl;
 							// Записываем ошибку в лог установки маршрута
-							else cout << " Ошибка установки маршрута через туннель!" << endl;
+							else cout << " Failed to set route through the tunnel!" << endl;
 						}
 						// Записываем в лог сообщение об успешном запуске события
-						cout << " Событие клиента и туннеля успешно запущено!" << endl;
+						cout << " Client and tunnel events started successfully!" << endl;
 						/**
-						 * Запускаем опрос событий
-						 */
-						/**
-						 * Крутим опрос до сигнала остановки
+						 * @brief Крутим опрос до сигнала остановки
 						 *
 						 * @note Выход обязан быть штатным: только он доводит дело до разбора
 						 *       объектов, а с ним - и до сноса устройства туннеля
+						 *
 						 */
 						while(!__awh_stop__.load() && engine::io::poll(250)){
 							// Если пересоздание устройства не заказано
@@ -1184,48 +1220,48 @@ int32_t main(int32_t argc, char * argv[]){
 								// Переходим к следующему обороту опроса
 								continue;
 							// Записываем в лог сообщение о заказанном пересоздании
-							cout << " Заказано пересоздание устройства туннеля..." << endl;
+							cout << " Tunnel device recreation requested..." << endl;
 							/**
-							 * Пересоздаём устройство туннеля
+							 * @brief Пересоздаём устройство туннеля
 							 *
 							 * @note Ни фиксации настроек, ни запуска тут звать НЕ нужно:
 							 *       пересоздание переигрывает обе стадии само, а повторный
 							 *       запуск поверх уже запущенного отвечает отказом
+							 *
 							 */
 							if(!engine::io::rebuild(tid))
 								// Записываем ошибку в лог пересоздания устройства
-								cout << " Ошибка пересоздания устройства туннеля!" << endl;
+								cout << " Failed to recreate tunnel device!" << endl;
 							// Если устройство пересоздано
 							else {
 								// Получаем название заведённого устройства
 								const string iface = engine::iface::get(tid);
 								// Записываем в лог название заведённого устройства
-								cout << " Устройство туннеля пересоздано: " << iface << endl;
+								cout << " Tunnel device recreated: " << iface << endl;
 								// Если устройство требуется поднять
 								if(params.up && !iface.empty()){
-									// Создаём объект работы с сетью
 									// Поднимаем устройство туннеля
 									if(eth::iface::flag(iface, event::eth_flag_t::UP, event::mode_t::ENABLED))
 										// Записываем в лог сообщение об успешном поднятии устройства
-										cout << " Устройство туннеля поднято!" << endl;
+										cout << " Tunnel device is up!" << endl;
 									// Записываем ошибку в лог поднятия устройства
-									else cout << " Ошибка поднятия устройства туннеля!" << endl;
+									else cout << " Failed to bring tunnel device up!" << endl;
 								}
 							}
 						}
 						// Записываем в лог сообщение об остановке
-						cout << " Остановка по сигналу, разбираем события..." << endl;
+						cout << " Shutdown signal received, processing events..." << endl;
 						// Выполняем разбор всех событий
 						engine::io::deinitialize();
 						// Записываем в лог сообщение о завершении работы
-						cout << " Работа завершена!" << endl;
+						cout << " Completed!" << endl;
 					// Записываем ошибку в лог запуска события
-					} else cout << " Ошибка запуска события!" << endl;
+					} else cout << " Failed to start event!" << endl;
 				}
 			// Если адрес назначения не установлен
-			} else cout << " Ошибка установки адреса сервера!" << endl;
+			} else cout << " Failed to set server address!" << endl;
 		// Если адрес не установлен
-		} else cout << " Ошибка установки адреса клиента!" << endl;
+		} else cout << " Failed to set client address!" << endl;
 	}
 	// Возвращаем результат
 	return 0;

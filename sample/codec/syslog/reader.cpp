@@ -71,20 +71,20 @@ static const char * name(const codec::syslog::field_t field) noexcept {
 	 */
 	switch(static_cast <uint8_t> (field)){
 		// Если полем является номер описания записи
-		case static_cast <uint8_t> (codec::syslog::field_t::VERSION): return "версия";
+		case static_cast <uint8_t> (codec::syslog::field_t::VERSION): return "version";
 		// Если полем является дата сообщения
-		case static_cast <uint8_t> (codec::syslog::field_t::TIMESTAMP): return "дата";
+		case static_cast <uint8_t> (codec::syslog::field_t::TIMESTAMP): return "date";
 		// Если полем является имя узла
-		case static_cast <uint8_t> (codec::syslog::field_t::HOSTNAME): return "узел";
+		case static_cast <uint8_t> (codec::syslog::field_t::HOSTNAME): return "node";
 		// Если полем является название приложения
-		case static_cast <uint8_t> (codec::syslog::field_t::APPLICATION): return "приложение";
+		case static_cast <uint8_t> (codec::syslog::field_t::APPLICATION): return "application";
 		// Если полем является опознаватель работы
-		case static_cast <uint8_t> (codec::syslog::field_t::PROCESS): return "работа";
+		case static_cast <uint8_t> (codec::syslog::field_t::PROCESS): return "work";
 		// Если полем является опознаватель сообщения
-		case static_cast <uint8_t> (codec::syslog::field_t::MESSAGE_ID): return "опознаватель";
+		case static_cast <uint8_t> (codec::syslog::field_t::MESSAGE_ID): return "id";
 	}
 	// Выводим имя неопределённого поля заголовка
-	return "поле";
+	return "field";
 }
 
 /**
@@ -158,7 +158,7 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 				// Если событием является опознаватель блока структурированных данных
 				case static_cast <uint8_t> (codec::syslog::event_t::STRUCTURE):
 					// Выводим опознаватель блока структурированных данных
-					cout << "  блок [" << reader.key() << "]" << endl;
+					cout << "  block [" << reader.key() << "]" << endl;
 				break;
 				// Если событием является поле структурированных данных
 				case static_cast <uint8_t> (codec::syslog::event_t::PARAM):
@@ -168,12 +168,12 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 				// Если событием является текст сообщения
 				case static_cast <uint8_t> (codec::syslog::event_t::MESSAGE):
 					// Выводим текст сообщения
-					cout << "  текст: " << reader.value() << endl;
+					cout << "  text: " << reader.value() << endl;
 				break;
 				// Если событием является окончание записи
 				case static_cast <uint8_t> (codec::syslog::event_t::RECORD): {
 					// Выводим описание, каким запись прочтена
-					cout << "  == описание: "
+					cout << "  == description: "
 					     << ((reader.standard() == codec::syslog::standard_t::RFC5424) ? "RFC 5424" : "RFC 3164");
 					/**
 					 * Если приоритет записью объявлен
@@ -185,11 +185,11 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 					 */
 					if(reader.prioritized())
 						// Выводим приоритет записи с источником и важностью
-						cout << ", приоритет " << reader.priority()
+						cout << ", priority " << reader.priority()
 						     << " (" << codec::syslog::name(reader.facility())
 						     << "." << codec::syslog::name(reader.severity()) << ")";
 					// Если приоритет записью не объявлен
-					else cout << ", приоритет не объявлен";
+					else cout << ", priority not declared";
 					// Завершаем вывод сведений о записи
 					cout << endl << endl;
 				} break;
@@ -201,9 +201,9 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 	 */
 	if(reader.state() == codec::syslog::state_t::FAILED)
 		// Выводим сообщение об ошибке разбора с местом её обнаружения
-		cout << "ОТКАЗ: " << codec::syslog::message(reader.error())
-		     << " в строке " << reader.errorLocation().line
-		     << ", столбце " << reader.errorLocation().column << endl;
+		cout << "FAIL: " << codec::syslog::message(reader.error())
+		     << " at line " << reader.errorLocation().line
+		     << ", column " << reader.errorLocation().column << endl;
 	// Выводим результат работы приложения
 	return EXIT_SUCCESS;
 }

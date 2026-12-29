@@ -96,7 +96,7 @@ static string request(const codec::xml::format_t format) noexcept {
 	// Выполняем запись признака включения перенаправления
 	writer.element("NewEnabled", "1");
 	// Выполняем запись описания перенаправления
-	writer.element("NewPortMappingDescription", "Сервер «AWH» <рабочий> & запасной");
+	writer.element("NewPortMappingDescription", "Server \"AWH\" <worker> & backup");
 	// Выполняем запись срока действия перенаправления
 	writer.element("NewLeaseDuration", "0");
 	// Выполняем закрытие вызываемого действия службы
@@ -110,7 +110,7 @@ static string request(const codec::xml::format_t format) noexcept {
 	 */
 	if(!writer.complete()){
 		// Выводим сообщение об ошибке записи
-		cout << "Ошибка записи: " << codec::xml::message(writer.error()) << endl << flush;
+		cout << "Write error: " << codec::xml::message(writer.error()) << endl << flush;
 		// Выводим пустой текст разметки
 		return string();
 	}
@@ -133,15 +133,15 @@ int32_t main(){
 	 */
 	fmk::initialize();
 	// Печатаем заголовок плотной записи текста разметки
-	cout << " ======== Плотная запись ======== " << endl << flush;
+	cout << " ======== Compact output ======== " << endl << flush;
 	// Выводим собранный запрос в плотной записи
 	cout << ::request(codec::xml::format_t::COMPACT) << endl << endl << flush;
 	// Печатаем заголовок записи с отступами
-	cout << " ======== Запись с отступами ======== " << endl << flush;
+	cout << " ======== Indented output ======== " << endl << flush;
 	// Выводим собранный запрос в записи с отступами
 	cout << ::request(codec::xml::format_t::PRETTY) << endl << endl << flush;
 	// Печатаем заголовок отклонения неправильных построений
-	cout << " ======== Отклонение неправильных построений ======== " << endl << flush;
+	cout << " ======== Rejecting malformed constructs ======== " << endl << flush;
 	/**
 	 * Выполняем проверку отклонения повторного имени атрибута
 	 *
@@ -161,7 +161,7 @@ int32_t main(){
 		 */
 		if(!writer.attribute("port", "8081"))
 			// Выводим сообщение об отклонённом указании
-			cout << "Повторное имя атрибута: " << codec::xml::message(writer.error()) << endl << flush;
+			cout << "Duplicate attribute name: " << codec::xml::message(writer.error()) << endl << flush;
 	}
 	/**
 	 * Выполняем проверку отклонения закрытия неоткрытого узла
@@ -178,7 +178,7 @@ int32_t main(){
 		 */
 		if(!writer.close())
 			// Выводим сообщение об отклонённом указании
-			cout << "Закрытие неоткрытого узла: " << codec::xml::message(writer.error()) << endl << flush;
+			cout << "Closing an unopened node: " << codec::xml::message(writer.error()) << endl << flush;
 	}
 	/**
 	 * Выполняем проверку отклонения ошибочно построенного имени узла
@@ -191,7 +191,7 @@ int32_t main(){
 		 */
 		if(!writer.open("1mapping"))
 			// Выводим сообщение об отклонённом указании
-			cout << "Имя узла с цифры: " << codec::xml::message(writer.error()) << endl << flush;
+			cout << "Node name starts with a digit: " << codec::xml::message(writer.error()) << endl << flush;
 	}
 	/**
 	 * Выполняем проверку отклонения недопустимого знака в примечании
@@ -204,9 +204,9 @@ int32_t main(){
 		/**
 		 * Если недопустимый знак в примечании отвергнут
 		 */
-		if(!writer.comment(string("до\x01после")))
+		if(!writer.comment(string("before\001after")))
 			// Выводим сообщение об отклонённом указании
-			cout << "Управляющий знак в примечании: " << codec::xml::message(writer.error()) << endl << flush;
+			cout << "Control character in note: " << codec::xml::message(writer.error()) << endl << flush;
 	}
 	// Выводим результат работы приложения
 	return EXIT_SUCCESS;

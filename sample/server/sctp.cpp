@@ -148,7 +148,7 @@ class Executor {
 				cout << " !!!!!!!!!!!!!!!! SELECTED ALPN PROTOCOL !!!!!!!!!!!!!!!!!\n\n" << static_cast <uint16_t> (tls::coder::alpn::get(tid)) << endl;
 				cout << " !!!!!!!!!!!!!!!! HOSTNAME !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n\n" << tls::coder::sni::get(tid) << endl << endl;
 				cout << " !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n\n";
-				cout << "Версия A-NTS: " << tls::coder::version() << endl << endl;
+				cout << "A-NTS version: " << tls::coder::version() << endl << endl;
 				cout << "Cipher: " << tls::coder::ciphers::info(tid) << endl << endl;
 				cout << "Certificate: " << tls::coder::certificate::info(tid) << endl << endl;
 				cout << "CRL Info: " << tls::coder::certificate::revocationListInfo(tid) << endl << endl;

@@ -77,7 +77,7 @@ class Executor {
 			// Отправляем запрос серверу
 			if(engine::io::send(this->_client, message.data(), message.size()) == 0){
 				// Записываем ошибку в лог
-				log::print("Запрос отправить не удалось", log::flag_t::CRITICAL);
+				log::print("Failed to send request", log::flag_t::CRITICAL);
 				// Выводим пустой ответ
 				return "";
 			}
@@ -120,7 +120,7 @@ class Executor {
 			// Если подключение не выполнено
 			if(!ok){
 				// Записываем ошибку в лог
-				log::print("Подключиться к серверу не удалось", log::flag_t::CRITICAL);
+				log::print("Failed to connect to the server", log::flag_t::CRITICAL);
 				// Выходим из функции обработки
 				return;
 			}
@@ -134,13 +134,13 @@ class Executor {
 				// Выполняем первый обмен
 				const std::string first = this->request("SELECT 1");
 				// Записываем ответ в лог
-				log::print("Первый ответ: %s", log::flag_t::INFO, first.c_str());
+				log::print("First response: %s", log::flag_t::INFO, first.c_str());
 				// Выполняем второй обмен, опираясь на итог первого
 				const std::string second = this->request("SELECT " + std::to_string(first.size()));
 				// Записываем ответ в лог
-				log::print("Второй ответ: %s", log::flag_t::INFO, second.c_str());
+				log::print("Second response: %s", log::flag_t::INFO, second.c_str());
 				// Записываем в лог сообщение о завершении обменов
-				log::print("Оба обмена выполнены последовательно, цикл при этом не стоял", log::flag_t::INFO);
+				log::print("Both exchanges completed sequentially while the loop kept running", log::flag_t::INFO);
 				// Отмечаем работу выполненной
 				this->_done = true;
 			});
@@ -198,7 +198,7 @@ int32_t main(){
 	// Инициализируем движок
 	if(!engine::io::initialize()){
 		// Записываем ошибку в лог
-		log::print("Движок инициализировать не удалось", log::flag_t::CRITICAL);
+		log::print("Failed to initialize the engine", log::flag_t::CRITICAL);
 		// Выходим из приложения
 		return EXIT_FAILURE;
 	}
@@ -216,7 +216,7 @@ int32_t main(){
 	 */
 	engine::io::on(server, static_cast <engine::callback::accept_t> ([]([[maybe_unused]] const event::id_t sid, const event::id_t cid) noexcept -> void {
 		// Записываем в лог сообщение о принятом подключении
-		log::print("Сервер принял подключение", log::flag_t::INFO);
+		log::print("Server accepted connection", log::flag_t::INFO);
 		// Устанавливаем функцию обратного вызова на чтение данных сервером
 		engine::io::on(cid, [](const event::id_t eid, const uint8_t * data, const size_t size) noexcept -> void {
 			// Возвращаем принятое обратно отправителю

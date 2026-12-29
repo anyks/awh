@@ -48,18 +48,18 @@ using namespace std;
 static const char * TEXT =
 	"%YAML 1.2\n"
 	"---\n"
-	"# настройки службы\n"
-	"title: пример\n"
+	"# service settings\n"
+	"title: example\n"
 	"\n"
-	"server: &основной\n"
-	"  host: локальный # хозяин\n"
+	"server: &primary\n"
+	"  host: local # host\n"
 	"  port: !!int 8080\n"
-	"  hosts: [первый, второй]\n"
+	"  hosts: [first, second]\n"
 	"  greeting: >-\n"
-	"    строка, свёрнутая\n"
-	"    в одну\n"
+	"    folded line\n"
+	"    into one\n"
 	"\n"
-	"запасной: *основной\n"
+	"backup: *primary\n"
 	"...\n";
 
 /**
@@ -154,8 +154,8 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 	 */
 	if(reader.error() != codec::yaml::error_t::NONE)
 		// Выводим сведения об обнаруженной ошибке разбора
-		cout << "ошибка: " << codec::yaml::message(reader.error())
-		     << " в " << reader.location().line << ":" << reader.location().column << endl;
+		cout << "error: " << codec::yaml::message(reader.error())
+		     << " at " << reader.location().line << ":" << reader.location().column << endl;
 	/**
 	 * Выводим опознанную кодировку исходного текста
 	 *
@@ -163,7 +163,7 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 	 *       расположению нулевых байтов в первых четырёх октетах
 	 *
 	 */
-	else cout << endl << "кодировка: " << static_cast <uint16_t> (reader.encoding()) << endl;
+	else cout << endl << "encoding: " << static_cast <uint16_t> (reader.encoding()) << endl;
 	// Выводим код успешного выхода из приложения
 	return EXIT_SUCCESS;
 }

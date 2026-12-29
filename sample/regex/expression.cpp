@@ -52,7 +52,7 @@ using namespace awh;
  */
 static void matching(const regexp_t & regexp) noexcept {
 	// Выводим заголовок примера
-	cout << "== Проверка соответствия" << endl;
+	cout << "== Match check" << endl;
 	// Выполняем сборку регулярного выражения
 	const auto exp = regexp.build("^\\d{1,3}(\\.\\d{1,3}){3}$");
 	/**
@@ -60,16 +60,16 @@ static void matching(const regexp_t & regexp) noexcept {
 	 */
 	if(!exp){
 		// Выводим сообщение об ошибке сборки
-		cout << "Выражение не собрано: " << regexp.message() << endl;
+		cout << "Expression not built: " << regexp.message() << endl;
 		// Выходим из примера
 		return;
 	}
 	/**
 	 * Выполняем перебор проверяемых текстов
 	 */
-	for(const auto & text : {"192.168.0.1", "1200.1.1.1", "не адрес"})
+	for(const auto & text : {"192.168.0.1", "1200.1.1.1", "not an address"})
 		// Выводим результат проверки соответствия текста выражению
-		cout << text << " -> " << (regexp.test(text, exp) ? "соответствует" : "не соответствует") << endl;
+		cout << text << " -> " << (regexp.test(text, exp) ? "matches" : "does not match") << endl;
 	// Выводим разделитель примеров
 	cout << endl;
 }
@@ -81,9 +81,9 @@ static void matching(const regexp_t & regexp) noexcept {
  */
 static void capturing(const regexp_t & regexp) noexcept {
 	// Выводим заголовок примера
-	cout << "== Границы и захваченные группы" << endl;
+	cout << "== Match boundaries and captured groups" << endl;
 	// Текст, по какому ведётся сопоставление
-	const string text = "заказ 4815 от 16.08.2026 на сумму 2342 рубля";
+	const string text = "order 4815 dated 16.08.2026 for 2342 rubles";
 	// Выполняем сборку регулярного выражения
 	const auto exp = regexp.build("(\\d{2})\\.(\\d{2})\\.(\\d{4})");
 	/**
@@ -106,14 +106,14 @@ static void capturing(const regexp_t & regexp) noexcept {
 		 */
 		for(size_t i = 0; i < bounds.size(); i++){
 			// Выводим номер границы и извлечённый по ней отрезок текста
-			cout << (i == 0 ? "совпадение" : "группа " + to_string(i)) << ": "
+			cout << (i == 0 ? "match" : "group " + to_string(i)) << ": "
 			     << text.substr(bounds.at(i).first, bounds.at(i).second - bounds.at(i).first) << endl;
 		}
 	}
 	// Выполняем извлечение захваченных групп текстом
 	const auto captures = regexp.exec(text, exp);
 	// Выводим количество извлечённых значений
-	cout << "извлечено значений: " << captures.size() << endl;
+	cout << "values extracted: " << captures.size() << endl;
 	// Выводим разделитель примеров
 	cout << endl;
 }
@@ -125,9 +125,9 @@ static void capturing(const regexp_t & regexp) noexcept {
  */
 static void naming(const regexp_t & regexp) noexcept {
 	// Выводим заголовок примера
-	cout << "== Именованные группы" << endl;
+	cout << "== Named groups" << endl;
 	// Текст, по какому ведётся сопоставление
-	const string text = "пишите на forman@anyks.com сегодня";
+	const string text = "write to forman@anyks.com today";
 	// Выполняем сборку регулярного выражения
 	const auto exp = regexp.build("(?<user>[a-z]+)@(?<host>[a-z.]+)");
 	/**
@@ -159,9 +159,9 @@ static void naming(const regexp_t & regexp) noexcept {
 		// Выводим отрезок текста, захваченный группой по её названию
 		cout << "capture(host): " << regexp.capture(text, bounds, exp, "host") << endl;
 	// Выводим номер группы захвата по её названию
-	cout << "номер группы user: " << regexp.group(exp, "user") << endl;
+	cout << "user group number: " << regexp.group(exp, "user") << endl;
 	// Выводим количество захватывающих групп выражения
-	cout << "групп захвата: " << regexp.captures(exp) << endl;
+	cout << "capture groups: " << regexp.captures(exp) << endl;
 	// Выводим разделитель примеров
 	cout << endl;
 }
@@ -173,23 +173,23 @@ static void naming(const regexp_t & regexp) noexcept {
  */
 static void modes(const regexp_t & regexp) noexcept {
 	// Выводим заголовок примера
-	cout << "== Режимы компиляции" << endl;
+	cout << "== Compilation modes" << endl;
 	// Выполняем сборку выражения без учёта регистра символов
-	const auto careless = regexp.build("привет", {regexp_t::flag_t::CASELESS, regexp_t::flag_t::UTF, regexp_t::flag_t::UCP});
+	const auto careless = regexp.build("hello", {regexp_t::flag_t::CASELESS, regexp_t::flag_t::UTF, regexp_t::flag_t::UCP});
 	/**
 	 * Если сборка выражения выполнена
 	 */
 	if(careless)
 		// Выводим результат сопоставления текста в ином регистре
-		cout << "CASELESS: " << (regexp.test("ПРИВЕТ", careless) ? "совпало" : "не совпало") << endl;
+		cout << "CASELESS: " << (regexp.test("HELLO", careless) ? "matched" : "did not match") << endl;
 	// Выполняем сборку выражения с привязками к границам строк
-	const auto lines = regexp.build("^вторая$", {regexp_t::flag_t::MULTILINE});
+	const auto lines = regexp.build("^second$", {regexp_t::flag_t::MULTILINE});
 	/**
 	 * Если сборка выражения выполнена
 	 */
 	if(lines)
 		// Выводим результат сопоставления многострочного текста
-		cout << "MULTILINE: " << (regexp.test("первая\nвторая\nтретья", lines) ? "совпало" : "не совпало") << endl;
+		cout << "MULTILINE: " << (regexp.test("first\nsecond\nthird", lines) ? "matched" : "did not match") << endl;
 	/**
 	 * Выполняем сборку выражения с порождением машинного кода
 	 *
@@ -205,7 +205,7 @@ static void modes(const regexp_t & regexp) noexcept {
 	 */
 	if(machine)
 		// Выводим результат сопоставления выражением с порождённым кодом
-		cout << "JIT: извлечено значений " << regexp.exec("count=42", machine).size() << endl;
+		cout << "JIT: extracted values " << regexp.exec("count=42", machine).size() << endl;
 	// Выводим разделитель примеров
 	cout << endl;
 }
@@ -217,7 +217,7 @@ static void modes(const regexp_t & regexp) noexcept {
  */
 static void failure(const regexp_t & regexp) noexcept {
 	// Выводим заголовок примера
-	cout << "== Ошибка сборки" << endl;
+	cout << "== Build error" << endl;
 	// Выполняем сборку заведомо неверного регулярного выражения
 	const auto exp = regexp.build("(?<name>[a-z]+");
 	/**
@@ -225,11 +225,11 @@ static void failure(const regexp_t & regexp) noexcept {
 	 */
 	if(!exp){
 		// Выводим описание ошибки сборки выражения
-		cout << "сообщение: " << regexp.message() << endl;
+		cout << "message: " << regexp.message() << endl;
 		// Выводим положение ошибки в тексте выражения
-		cout << "положение: " << regexp.offset() << endl;
+		cout << "position: " << regexp.offset() << endl;
 		// Выводим код ошибки сборки выражения
-		cout << "код: " << static_cast <uint32_t> (regexp.error()) << endl;
+		cout << "code: " << static_cast <uint32_t> (regexp.error()) << endl;
 	}
 	// Выводим разделитель примеров
 	cout << endl;
@@ -242,7 +242,7 @@ static void failure(const regexp_t & regexp) noexcept {
  */
 static void storing(const regexp_t & regexp) noexcept {
 	// Выводим заголовок примера
-	cout << "== Хранилище собранных выражений" << endl;
+	cout << "== Compiled expression storage" << endl;
 	// Создаём объект хранилища собранных выражений
 	const regex::storage_t storage;
 	// Набор собираемых выражений
@@ -272,7 +272,7 @@ static void storing(const regexp_t & regexp) noexcept {
 	 */
 	if(storage.save(expressions, record)){
 		// Выводим размер полученной записи
-		cout << "записано выражений " << expressions.size() << ", размер записи " << record.size() << " байт" << endl;
+		cout << "expressions written " << expressions.size() << ", record size " << record.size() << " bytes" << endl;
 		// Набор восстановленных выражений
 		vector <regex::storage_t::exp_t> restored;
 		/**
@@ -280,14 +280,14 @@ static void storing(const regexp_t & regexp) noexcept {
 		 */
 		if(storage.load(record, restored)){
 			// Выводим количество восстановленных выражений
-			cout << "восстановлено выражений " << restored.size() << endl;
+			cout << "expressions restored " << restored.size() << endl;
 			// Выводим результат сопоставления восстановленным выражением
-			cout << "сопоставление восстановленным: "
-			     << (regexp.test("forman@anyks.com", restored.front()) ? "совпало" : "не совпало") << endl;
+			cout << "match against restored: "
+			     << (regexp.test("forman@anyks.com", restored.front()) ? "matched" : "did not match") << endl;
 		// Если восстановление собранных выражений не выполнено
 		} else
 			// Выводим код ошибки восстановления записи
-			cout << "запись не восстановлена, код " << static_cast <uint32_t> (storage.error()) << endl;
+			cout << "record not restored, code " << static_cast <uint32_t> (storage.error()) << endl;
 	}
 	// Выводим разделитель примеров
 	cout << endl;
@@ -305,7 +305,7 @@ static void storing(const regexp_t & regexp) noexcept {
  */
 static void keeping(const regexp_t & regexp) noexcept {
 	// Выводим заголовок примера
-	cout << "== Запись хранилища в файловой системе" << endl;
+	cout << "== Saving the storage to the filesystem" << endl;
 	// Создаём объект хранилища собранных выражений
 	const regex::storage_t storage;
 	// Создаём объект работы с файловой системой
@@ -333,14 +333,14 @@ static void keeping(const regexp_t & regexp) noexcept {
 	 */
 	if(!storage.save(expressions, record)){
 		// Выводим код ошибки записи собранных выражений
-		cout << "запись не получена, код " << static_cast <uint32_t> (storage.error()) << endl;
+		cout << "record not received, code " << static_cast <uint32_t> (storage.error()) << endl;
 		// Выходим из примера
 		return;
 	}
 	// Выполняем запись набора собранных выражений в файл
 	awh::fs::write(filename, record.data(), record.size());
 	// Выводим размер записанного файла
-	cout << "записано в файл " << filename << ", размер " << awh::fs::size(filename) << " байт" << endl;
+	cout << "written to file " << filename << ", size " << awh::fs::size(filename) << " bytes" << endl;
 	// Прочитанная из файла запись собранных выражений
 	string readed;
 	/**
@@ -367,12 +367,12 @@ static void keeping(const regexp_t & regexp) noexcept {
 	 */
 	if(storage.adopt(::move(readed), restored)){
 		// Выводим количество восстановленных выражений
-		cout << "восстановлено выражений " << restored.size() << endl;
+		cout << "expressions restored " << restored.size() << endl;
 		// Выводим результат сопоставления восстановленным выражением
-		cout << "сопоставление восстановленным: "
-		     << (regexp.test("forman@anyks.com", restored.front()) ? "совпало" : "не совпало") << endl;
+		cout << "match against restored: "
+		     << (regexp.test("forman@anyks.com", restored.front()) ? "matched" : "did not match") << endl;
 	// Если восстановление собранных выражений не выполнено
-	} else cout << "запись не восстановлена, код " << static_cast <uint32_t> (storage.error()) << endl;
+	} else cout << "record not restored, code " << static_cast <uint32_t> (storage.error()) << endl;
 	/**
 	 * Признак доверия порождённому машинному коду записи
 	 *

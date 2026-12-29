@@ -54,13 +54,13 @@ static void build(const string & title, const codec::yaml::writer_t::settings_t 
 	// Выполняем открытие записываемого документа
 	writer.document();
 	// Выполняем примечание, документу предпосланное
-	writer.comment("настройки службы");
+	writer.comment("service settings");
 	// Выполняем открытие отображения верхнего уровня
 	writer.mapping();
 	// Выполняем запись имени пары
 	writer.key("title");
 	// Выполняем запись содержимого пары
-	writer.value("пример");
+	writer.value("example");
 	// Выполняем запись имени пары вложенного отображения
 	writer.key("server");
 	/**
@@ -70,15 +70,15 @@ static void build(const string & title, const codec::yaml::writer_t::settings_t 
 	 *       целиком, а не первой записи его
 	 *
 	 */
-	writer.anchor("основной");
+	writer.anchor("primary");
 	// Выполняем открытие вложенного отображения
 	writer.mapping();
 	// Выполняем запись имени пары
 	writer.key("host");
 	// Выполняем запись содержимого пары
-	writer.value("локальный");
+	writer.value("local");
 	// Выполняем примечание в конце строки
-	writer.trailing("хозяин");
+	writer.trailing("host");
 	// Выполняем запись имени пары
 	writer.key("port");
 	// Выполняем объявление метки типа значению
@@ -96,9 +96,9 @@ static void build(const string & title, const codec::yaml::writer_t::settings_t 
 	 */
 	writer.sequence(codec::yaml::layout_t::FLOW);
 	// Выполняем запись первого значения перечня
-	writer.value("первый");
+	writer.value("first");
 	// Выполняем запись второго значения перечня
-	writer.value("второй");
+	writer.value("second");
 	// Выполняем закрытие перечня значений
 	writer.close();
 	// Выполняем запись имени пары блочного значения
@@ -110,13 +110,13 @@ static void build(const string & title, const codec::yaml::writer_t::settings_t 
 	 *       правила `CLIP` и `STRIP` их теряют
 	 *
 	 */
-	writer.block("первая строка\nвторая строка\n", codec::yaml::style_t::LITERAL, codec::yaml::chomp_t::CLIP);
+	writer.block("first line\nsecond line\n", codec::yaml::style_t::LITERAL, codec::yaml::chomp_t::CLIP);
 	// Выполняем закрытие вложенного отображения
 	writer.close();
 	// Выполняем запись имени пары
-	writer.key("запасной");
+	writer.key("backup");
 	// Выполняем запись ссылки на объявленную метку
-	writer.alias("основной");
+	writer.alias("primary");
 	// Выполняем закрытие отображения верхнего уровня
 	writer.close();
 	/**
@@ -135,7 +135,7 @@ static void build(const string & title, const codec::yaml::writer_t::settings_t 
 	 */
 	if(!done)
 		// Выводим сообщение об отказе записи
-		cout << "запись отвергнута" << endl;
+		cout << "record rejected" << endl;
 	// Выводим записанный текст документа
 	else cout << writer.take();
 	// Выводим отделитель разобранных случаев
@@ -164,13 +164,13 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 	// Блокируем неиспользуемую переменную
 	(void) argv;
 	// Выполняем построение текста документа настройками по умолчанию
-	::build("настройки по умолчанию", codec::yaml::writer_t::settings_t());
+	::build("default settings", codec::yaml::writer_t::settings_t());
 	// Настройки записи текста документа
 	codec::yaml::writer_t::settings_t settings;
 	// Задаём отступ вложенности в четыре пробела
 	settings.indent = 4;
 	// Выполняем построение текста документа отступом в четыре пробела
-	::build("отступ в четыре пробела", settings);
+	::build("indent of four spaces", settings);
 	// Выводим код успешного выхода из приложения
 	return EXIT_SUCCESS;
 }

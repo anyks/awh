@@ -118,7 +118,7 @@ int32_t main(){
 	 * Отрицательный ответ здесь ожидаем и верен, тогда как для ::ffff:192.0.2.1 выше
 	 * та же проверка отвечает согласием
 	 */
-	cout << "46.39.230.51 BROADCAST IPv4 => IPv6 (обычный IPv4 зеркалом не является): " << addr.broadcastIPv6ToIPv4() << endl << endl;
+	cout << "46.39.230.51 BROADCAST IPv4 => IPv6 (a plain IPv4 is not a mirror): " << addr.broadcastIPv6ToIPv4() << endl << endl;
 
 	// Выполняем тесты IP-адресов
 	addr = "192.16.0.1";
@@ -132,215 +132,215 @@ int32_t main(){
 	// Выполняем тесты IP-адресов
 	addr = "2001:0db8:11a3:09d7:1f34:8a2e:07a0:765d";
 	// Возвращаем составную часть IP-адреса
-	cout << "Составная часть адреса: 2001:0db8:11a3:09d7:1f34:8a2e:07a0:765d SIZE=" << addr.v6().size() << endl << endl;
+	cout << "Address component: 2001:0db8:11a3:09d7:1f34:8a2e:07a0:765d SIZE=" << addr.v6().size() << endl << endl;
 
 	// Выполняем тесты IP-адресов
 	addr = "46.39.230.51";
 	// Возвращаем составную часть IP-адреса
-	cout << "Составная часть адреса: 46.39.230.51 BINARY: " << addr.v4() << endl << endl;
+	cout << "Address component: 46.39.230.51 BINARY: " << addr.v4() << endl << endl;
 
 	// Выполняем тесты IP-адресов
 	addr = "2001:1234:abcd:5678:9877:3322:5541:aabb";
 	// Накладываем префикс 53
 	addr.impose(53, net_addr_t::addr_t::NETWORK);
 	// Возвращаем составную часть IP-адреса
-	cout << "Наложение префикса: 2001:1234:abcd:5678:9877:3322:5541:aabb/53 == " << addr << endl << endl;
+	cout << "Prefix overlay: 2001:1234:abcd:5678:9877:3322:5541:aabb/53 == " << addr << endl << endl;
 
 	// Выполняем тесты IP-адресов
 	addr = "2001:1234:abcd:5678:9877:3322:5541:aabb";
 	// Накладываем префикс 53
 	addr.impose("FFFF:FFFF:FFFF:F8::", net_addr_t::addr_t::NETWORK);
 	// Возвращаем составную часть IP-адреса
-	cout << "Наложение префикса: 2001:1234:abcd:5678:9877:3322:5541:aabb/FFFF:FFFF:FFFF:F8:: == " << addr << endl << endl;
+	cout << "Prefix overlay: 2001:1234:abcd:5678:9877:3322:5541:aabb/FFFF:FFFF:FFFF:F8:: == " << addr << endl << endl;
 
 	// Выполняем тесты IP-адресов
 	addr = "192.168.3.192";
 	// Возвращаем составную часть IP-адреса
-	cout << "Вывод IP-адреса в 16-м формате: 192.168.3.192 == " << addr.print(net_addr_t::format_size_t::SHORT, net_addr_t::format_flag_t::HEX) << endl << endl;
+	cout << "IPv4 output in 16th format: 192.168.3.192 == " << addr.print(net_addr_t::format_size_t::SHORT, net_addr_t::format_flag_t::HEX) << endl << endl;
 	// Возвращаем составную часть IP-адреса
-	cout << "Вывод IP-адреса в 8-м формате: 192.168.3.192 == " << addr.print(net_addr_t::format_size_t::SHORT, net_addr_t::format_flag_t::OCTAL) << endl << endl;
+	cout << "IPv4 output in 8th format: 192.168.3.192 == " << addr.print(net_addr_t::format_size_t::SHORT, net_addr_t::format_flag_t::OCTAL) << endl << endl;
 
 	// Выполняем тесты IP-адресов
 	addr = "192.168.3.192";
 	// Накладываем префикс 9
 	addr.impose(9, net_addr_t::addr_t::NETWORK);
 	// Возвращаем составную часть IP-адреса
-	cout << "Наложение префикса: 192.168.3.192/9 == " << addr << endl << endl;
+	cout << "Prefix overlay: 192.168.3.192/9 == " << addr << endl << endl;
 
 	// Выполняем тесты IP-адресов
 	addr = "192.168.3.192";
 	// Накладываем префикс 9
 	addr.impose("255.128.0.0", net_addr_t::addr_t::NETWORK);
 	// Возвращаем составную часть IP-адреса
-	cout << "Наложение префикса: 192.168.3.192/255.128.0.0 == " << addr << endl << endl;
+	cout << "Prefix overlay: 192.168.3.192/255.128.0.0 == " << addr << endl << endl;
 
 	// Выполняем тесты IP-адресов
 	addr = "192.168.3.192";
 	// Накладываем префикс 9
 	addr.impose("255.255.255.0", net_addr_t::addr_t::NETWORK);
 	// Возвращаем составную часть IP-адреса
-	cout << "Наложение префикса: 192.168.3.192/255.255.255.0 == " << addr << endl << endl;
+	cout << "Prefix overlay: 192.168.3.192/255.255.255.0 == " << addr << endl << endl;
 
 	// Выполняем тесты IP-адресов
 	addr = "2001:1234:abcd:5678:9877:3322:5541:aabb";
 	// Накладываем префикс 53
 	addr.impose(53, net_addr_t::addr_t::HOST);
 	// Возвращаем составную часть IP-адреса
-	cout << "Получаем хост адреса: 2001:1234:abcd:5678:9877:3322:5541:aabb/53 == " << addr << endl << endl;
+	cout << "Get host of address: 2001:1234:abcd:5678:9877:3322:5541:aabb/53 == " << addr << endl << endl;
 
 	// Выполняем тесты IP-адресов
 	addr = "2001:1234:abcd:5678:9877:3322:5541:aabb";
 	// Накладываем маску FFFF:FFFF:FFFF:F800::
 	addr.impose("FFFF:FFFF:FFFF:F800::", net_addr_t::addr_t::HOST);
 	// Возвращаем составную часть IP-адреса
-	cout << "Получаем хост адреса: 2001:1234:abcd:5678:9877:3322:5541:aabb/FFFF:FFFF:FFFF:F800:: == " << addr << endl << endl;
+	cout << "Get host of address: 2001:1234:abcd:5678:9877:3322:5541:aabb/FFFF:FFFF:FFFF:F800:: == " << addr << endl << endl;
 
 	// Выполняем тесты IP-адресов
 	addr = "192.168.3.192";
 	// Накладываем префикс 9
 	addr.impose(9, net_addr_t::addr_t::HOST);
 	// Возвращаем составную часть IP-адреса
-	cout << "Получаем хост адреса: 192.168.3.192/9 == " << addr << endl << endl;
+	cout << "Get host of address: 192.168.3.192/9 == " << addr << endl << endl;
 
 	// Выполняем тесты IP-адресов
 	addr = "192.168.3.192";
 	// Накладываем маску 255.128.0.0
 	addr.impose("255.128.0.0", net_addr_t::addr_t::HOST);
 	// Возвращаем составную часть IP-адреса
-	cout << "Получаем хост адреса: 192.168.3.192/255.128.0.0 == " << addr << endl << endl;
+	cout << "Get host of address: 192.168.3.192/255.128.0.0 == " << addr << endl << endl;
 
 	// Выполняем тесты IP-адресов
 	addr = "192.168.3.192";
 	// Накладываем префикс 24
 	addr.impose(24, net_addr_t::addr_t::HOST);
 	// Возвращаем составную часть IP-адреса
-	cout << "Получаем хост адреса: 192.168.3.192/24 == " << addr << endl << endl;
+	cout << "Get host of address: 192.168.3.192/24 == " << addr << endl << endl;
 
 	// Выполняем тесты IP-адресов
 	addr = "192.168.3.192";
 	// Накладываем маску 255.255.255.0
 	addr.impose("255.255.255.0", net_addr_t::addr_t::HOST);
 	// Возвращаем составную часть IP-адреса
-	cout << "Получаем хост адреса: 192.168.3.192/255.255.255.0 == " << addr << endl << endl;
+	cout << "Get host of address: 192.168.3.192/255.255.255.0 == " << addr << endl << endl;
 
 	// Выполняем тесты IP-адресов
 	addr = "192.168.3.192";
 	// Возвращаем составную часть IP-адреса
-	cout << "Получаем маску адреса из префикса сети 9 == " << addr.prefix2Mask(9) << endl << endl;
+	cout << "Get address mask from network prefix 9 == " << addr.prefix2Mask(9) << endl << endl;
 	// Возвращаем составную часть IP-адреса
-	cout << "Получаем префикс сети из маски адреса 255.128.0.0 == " << static_cast <uint16_t> (addr.mask2Prefix("255.128.0.0")) << endl << endl;
+	cout << "Get network prefix from address mask 255.128.0.0 == " << static_cast <uint16_t> (addr.mask2Prefix("255.128.0.0")) << endl << endl;
 
 	// Выполняем тесты IP-адресов
 	addr = "2001:1234:abcd:5678:9877:3322:5541:aabb";
 	// Возвращаем составную часть IP-адреса
-	cout << "Получаем маску адреса из префикса сети 53 == " << addr.prefix2Mask(53) << endl << endl;
+	cout << "Get address mask from network prefix 53 == " << addr.prefix2Mask(53) << endl << endl;
 	// Возвращаем составную часть IP-адреса
-	cout << "Получаем префикс сети из маски адреса FFFF:FFFF:FFFF:F800:: == " << static_cast <uint16_t> (addr.mask2Prefix("FFFF:FFFF:FFFF:F800::")) << endl << endl;
+	cout << "Get network prefix from address mask FFFF:FFFF:FFFF:F800:: == " << static_cast <uint16_t> (addr.mask2Prefix("FFFF:FFFF:FFFF:F800::")) << endl << endl;
 
 	// Выполняем тесты IP-адресов
 	addr = "192.168.3.192";
 	// Разрешаем вывод булевых переменных
 	cout << boolalpha;
 	// Выполняем проверку маппинга адреса
-	cout << "Выполняем проверку соответствия адреса 192.168.3.192 сети 192.168.0.0 == " << addr.mapping("192.168.0.0") << endl << endl;
+	cout << "Checking address 192.168.3.192 against network 192.168.0.0 == " << addr.mapping("192.168.0.0") << endl << endl;
 
 	// Выполняем тесты IP-адресов
 	addr = "2001:1234:abcd:5678:9877:3322:5541:aabb";
 	// Разрешаем вывод булевых переменных
 	cout << boolalpha;
 	// Выполняем проверку маппинга адреса
-	cout << "Выполняем проверку соответствия адреса 2001:1234:abcd:5678:9877:3322:5541:aabb сети 2001:1234:abcd:5678:: == " << addr.mapping("2001:1234:abcd:5678::") << endl << endl;
+	cout << "Checking address 2001:1234:abcd:5678:9877:3322:5541:aabb against network 2001:1234:abcd:5678:: == " << addr.mapping("2001:1234:abcd:5678::") << endl << endl;
 
 	// Выполняем тесты IP-адресов
 	addr = "192.168.3.192";
 	// Разрешаем вывод булевых переменных
 	cout << boolalpha;
 	// Выполняем проверку маппинга адреса
-	cout << "Выполняем проверку соответствия адреса 192.168.3.192 сети 192.128.0.0/9 == " << addr.mapping("192.128.0.0", 9, net_addr_t::addr_t::NETWORK) << endl << endl;
+	cout << "Checking address 192.168.3.192 against network 192.128.0.0/9 == " << addr.mapping("192.128.0.0", 9, net_addr_t::addr_t::NETWORK) << endl << endl;
 
 	// Выполняем тесты IP-адресов
 	addr = "2001:1234:abcd:5678:9877:3322:5541:aabb";
 	// Разрешаем вывод булевых переменных
 	cout << boolalpha;
 	// Выполняем проверку маппинга адреса
-	cout << "Выполняем проверку соответствия адреса 2001:1234:abcd:5678:9877:3322:5541:aabb сети 2001:1234:abcd:5678::/53 == " << addr.mapping("2001:1234:abcd:5678::", 53, net_addr_t::addr_t::NETWORK) << endl << endl;
+	cout << "Checking address 2001:1234:abcd:5678:9877:3322:5541:aabb against network 2001:1234:abcd:5678::/53 == " << addr.mapping("2001:1234:abcd:5678::", 53, net_addr_t::addr_t::NETWORK) << endl << endl;
 
 	// Выполняем тесты IP-адресов
 	addr = "192.168.3.192";
 	// Разрешаем вывод булевых переменных
 	cout << boolalpha;
 	// Выполняем проверку маппинга адреса
-	cout << "Выполняем проверку соответствия адреса 192.168.3.192 сети 192.128.0.0/255.128.0.0 == " << addr.mapping("192.128.0.0", "255.128.0.0", net_addr_t::addr_t::NETWORK) << endl << endl;
+	cout << "Checking address 192.168.3.192 against network 192.128.0.0/255.128.0.0 == " << addr.mapping("192.128.0.0", "255.128.0.0", net_addr_t::addr_t::NETWORK) << endl << endl;
 
 	// Выполняем тесты IP-адресов
 	addr = "2001:1234:abcd:5678:9877:3322:5541:aabb";
 	// Разрешаем вывод булевых переменных
 	cout << boolalpha;
 	// Выполняем проверку маппинга адреса
-	cout << "Выполняем проверку соответствия адреса 2001:1234:abcd:5678:9877:3322:5541:aabb сети 2001:1234:abcd:5678::/FFFF:FFFF:FFFF:F800:: == " << addr.mapping("2001:1234:abcd:5678::", "FFFF:FFFF:FFFF:F800::", net_addr_t::addr_t::NETWORK) << endl << endl;
+	cout << "Checking address 2001:1234:abcd:5678:9877:3322:5541:aabb against network 2001:1234:abcd:5678::/FFFF:FFFF:FFFF:F800:: == " << addr.mapping("2001:1234:abcd:5678::", "FFFF:FFFF:FFFF:F800::", net_addr_t::addr_t::NETWORK) << endl << endl;
 
 	// Выполняем тесты IP-адресов
 	addr = "192.168.3.192";
 	// Разрешаем вывод булевых переменных
 	cout << boolalpha;
 	// Выполняем проверку маппинга адреса
-	cout << "Выполняем проверку соответствия адреса 192.168.3.192 хосту 9/0.40.3.192 == " << addr.mapping("0.40.3.192", 9, net_addr_t::addr_t::HOST) << endl << endl;
+	cout << "Checking address 192.168.3.192 against host 9/0.40.3.192 == " << addr.mapping("0.40.3.192", 9, net_addr_t::addr_t::HOST) << endl << endl;
 
 	// Выполняем тесты IP-адресов
 	addr = "2001:1234:abcd:5678:9877:3322:5541:aabb";
 	// Разрешаем вывод булевых переменных
 	cout << boolalpha;
 	// Выполняем проверку маппинга адреса
-	cout << "Выполняем проверку соответствия адреса 2001:1234:abcd:5678:9877:3322:5541:aabb хосту 53/::678:9877:3322:5541:AABB == " << addr.mapping("::678:9877:3322:5541:AABB", 53, net_addr_t::addr_t::HOST) << endl << endl;
+	cout << "Checking address 2001:1234:abcd:5678:9877:3322:5541:aabb against host 53/::678:9877:3322:5541:AABB == " << addr.mapping("::678:9877:3322:5541:AABB", 53, net_addr_t::addr_t::HOST) << endl << endl;
 
 	// Выполняем тесты IP-адресов
 	addr = "192.168.3.192";
 	// Разрешаем вывод булевых переменных
 	cout << boolalpha;
 	// Выполняем проверку маппинга адреса
-	cout << "Выполняем проверку соответствия адреса 192.168.3.192 хосту 255.128.0.0/0.40.3.192 == " << addr.mapping("0.40.3.192", "255.128.0.0", net_addr_t::addr_t::HOST) << endl << endl;
+	cout << "Checking address 192.168.3.192 against host 255.128.0.0/0.40.3.192 == " << addr.mapping("0.40.3.192", "255.128.0.0", net_addr_t::addr_t::HOST) << endl << endl;
 
 	// Выполняем тесты IP-адресов
 	addr = "2001:1234:abcd:5678:9877:3322:5541:aabb";
 	// Разрешаем вывод булевых переменных
 	cout << boolalpha;
 	// Выполняем проверку маппинга адреса
-	cout << "Выполняем проверку соответствия адреса 2001:1234:abcd:5678:9877:3322:5541:aabb хосту FFFF:FFFF:FFFF:F800::/::678:9877:3322:5541:AABB == " << addr.mapping("::678:9877:3322:5541:AABB", "FFFF:FFFF:FFFF:F800::", net_addr_t::addr_t::HOST) << endl << endl;
+	cout << "Checking address 2001:1234:abcd:5678:9877:3322:5541:aabb against host FFFF:FFFF:FFFF:F800::/::678:9877:3322:5541:AABB == " << addr.mapping("::678:9877:3322:5541:AABB", "FFFF:FFFF:FFFF:F800::", net_addr_t::addr_t::HOST) << endl << endl;
 
 	// Выполняем тесты IP-адресов
 	addr = "192.168.3.192";
 	// Разрешаем вывод булевых переменных
 	cout << boolalpha;
 	// Выполняем проверку на вхождение адреса в диапазон
-	cout << "Выполняем проверку на вхождение адреса в диапазон 192.168.3.192 в диапазон [192.168.3.100 - 192.168.3.200] == " << addr.range("192.168.3.100", "192.168.3.200", 24) << endl << endl;
+	cout << "Checking whether address 192.168.3.192 falls in range [192.168.3.100 - 192.168.3.200] == " << addr.range("192.168.3.100", "192.168.3.200", 24) << endl << endl;
 
 	// Выполняем тесты IP-адресов
 	addr = "46.39.230.51";
 	// Разрешаем вывод булевых переменных
 	cout << boolalpha;
 	// Выполняем проверку является ли IP-адрес глобальным
-	cout << "Выполняем проверку является ли IP-адрес глобальным 46.39.230.51 == " << (addr.own() == net_addr_t::own_t::WAN) << endl << endl;
+	cout << "Checking whether IP address 46.39.230.51 is global == " << (addr.own() == net_addr_t::own_t::WAN) << endl << endl;
 
 	// Выполняем тесты IP-адресов
 	addr = "192.168.31.12";
 	// Разрешаем вывод булевых переменных
 	cout << boolalpha;
 	// Выполняем проверку является ли IP-адрес локальным
-	cout << "Выполняем проверку является ли IP-адрес локальным 192.168.31.12 == " << (addr.own() == net_addr_t::own_t::LAN) << endl << endl;
+	cout << "Checking whether IP address 192.168.31.12 is local == " << (addr.own() == net_addr_t::own_t::LAN) << endl << endl;
 
 	// Выполняем тесты IP-адресов
 	addr = "0.0.0.0";
 	// Разрешаем вывод булевых переменных
 	cout << boolalpha;
 	// Выполняем проверку является ли IP-адрес зарезервированным
-	cout << "Выполняем проверку является ли IP-адрес зарезервированным 0.0.0.0 == " << (addr.own() == net_addr_t::own_t::SYS) << endl << endl;
+	cout << "Checking whether IP address 0.0.0.0 is reserved == " << (addr.own() == net_addr_t::own_t::SYS) << endl << endl;
 
 	// Выполняем тесты IP-адресов
 	addr = "[2a00:1450:4010:c0a::8b]";
 	// Разрешаем вывод булевых переменных
 	cout << boolalpha;
 	// Выполняем проверку является ли IP-адрес глобальным
-	cout << "Выполняем проверку является ли IP-адрес глобальным [2a00:1450:4010:c0a::8b] == " << (addr.own() == net_addr_t::own_t::WAN) << endl << endl;
+	cout << "Checking whether IP address [2a00:1450:4010:c0a::8b] is global == " << (addr.own() == net_addr_t::own_t::WAN) << endl << endl;
 
 	/**
 	 * Выполняем тесты IP-адресов
@@ -353,21 +353,21 @@ int32_t main(){
 	// Разрешаем вывод булевых переменных
 	cout << boolalpha;
 	// Выполняем проверку является ли IP-адрес локальным
-	cout << "Выполняем проверку является ли IP-адрес локальным [fd00::1] == " << (addr.own() == net_addr_t::own_t::LAN) << endl << endl;
+	cout << "Checking whether IP address [fd00::1] is local == " << (addr.own() == net_addr_t::own_t::LAN) << endl << endl;
 
 	// Выполняем тесты IP-адресов
 	addr = "::1";
 	// Разрешаем вывод булевых переменных
 	cout << boolalpha;
 	// Выполняем проверку является ли IP-адрес зарезервированным
-	cout << "Выполняем проверку является ли IP-адрес зарезервированным [::1] == " << (addr.own() == net_addr_t::own_t::SYS) << endl << endl;
+	cout << "Checking whether IP address [::1] is reserved == " << (addr.own() == net_addr_t::own_t::SYS) << endl << endl;
 
 	// Выполняем тесты IP-адресов
 	addr = "::";
 	// Разрешаем вывод булевых переменных
 	cout << boolalpha;
 	// Выполняем проверку является ли IP-адрес зарезервированным
-	cout << "Выполняем проверку является ли IP-адрес зарезервированным [::] == " << (addr.own() == net_addr_t::own_t::SYS) << endl << endl;
+	cout << "Checking whether IP address [::] is reserved == " << (addr.own() == net_addr_t::own_t::SYS) << endl << endl;
 
 	// Выполняем тесты IP-адресов
 	addr = "192.168.3.25";
@@ -381,26 +381,26 @@ int32_t main(){
 	// Создаём IP-адрес
 	string ip = "2001:0db8:0000:0000:0000:0000:ae21:ad12";
 	// Возвращаем результат IP-адреса
-	cout << "Длинная запись адреса " << ip << endl;
+	cout << "Long address record " << ip << endl;
 	// Присваиваем IP-адрес объекту сети
 	ip = addr = ip;
 	// Возвращаем результат IP-адреса
-	cout << "Короткая запись адреса " << ip << endl << endl;
+	cout << "Short address record " << ip << endl << endl;
 
 	// Создаём IP-адрес сети
 	addr = "2001:1234:abcd:5678::";
 	// Возвращаем результат IP-адреса
-	cout << "Форма записи сети1 " << addr << endl << endl;
+	cout << "Network record form 1 " << addr << endl << endl;
 
 	// Создаём IP-адрес сети
 	addr = "fe80:0000:0000:0000:1cff:84b4:8614:0000";
 	// Возвращаем результат IP-адреса
-	cout << "Форма записи сети2 " << addr << endl << endl;
+	cout << "Network record form 2 " << addr << endl << endl;
 
 	// Создаём IP-адрес сети
 	addr = "2001:0db8:11a3:09d7:1f34:8a2e:07a0:765d";
 	// Возвращаем результат IP-адреса
-	cout << "Форма записи адреса " << addr << endl << endl;
+	cout << "Address record form " << addr << endl << endl;
 
 	// Создаём MAC адрес
 	addr = "73:0b:04:0d:db:79";
@@ -422,17 +422,17 @@ int32_t main(){
 	cout << "ARPA IPv6: " << addr.arpa() << endl << endl;
 
 	// Проверяем тип IP-адреса
-	cout << "192.168.7.231 это IPv4 адрес: " << (addr.host("192.168.7.231") == net_addr_t::type_t::IPV4 ? "Да" : "Нет")  << endl;
-	cout << "2001:0db8:11a3:09d7:1f34:8a2e:07a0:765d это IPv6 адрес: " << (addr.host("2001:0db8:11a3:09d7:1f34:8a2e:07a0:765d") == net_addr_t::type_t::IPV6 ? "Да" : "Нет")  << endl;
-	cout << "192.168.7.231/24 это IPv4 сеть: " << (addr.host("192.168.7.231/24") == net_addr_t::type_t::NETV4 ? "Да" : "Нет")  << endl;
-	cout << "192.168.7.231/255.255.255.0 это IPv4 сеть: " << (addr.host("192.168.7.231/255.255.255.0") == net_addr_t::type_t::NETV4 ? "Да" : "Нет")  << endl;
-	cout << "fe80::1cff:84b4:8614:0/112 это IPv6 сеть: " << (addr.host("fe80::1cff:84b4:8614:0/112") == net_addr_t::type_t::NETV6 ? "Да" : "Нет")  << endl;
-	cout << "73:0b:04:0d:db:79 это MAC адрес: " << (addr.host("73:0b:04:0d:db:79") == net_addr_t::type_t::MAC ? "Да" : "Нет")  << endl;
-	cout << "https://anyks.com это URL-адрес: " << (addr.host("https://anyks.com") == net_addr_t::type_t::URL ? "Да" : "Нет")  << endl;
-	cout << "anyks.com это FQDN: " << (addr.host("anyks.com") == net_addr_t::type_t::FQDN ? "Да" : "Нет")  << endl;
-	cout << "ns1.anyks.com это FQDN: " << (addr.host("ns1.anyks.com") == net_addr_t::type_t::FQDN ? "Да" : "Нет")  << endl;
-	cout << "c:\\Program\\ Files это адрес файловой системы: " << (addr.host("c:\\Program\\ Files") == net_addr_t::type_t::FS ? "Да" : "Нет")  << endl;
-	cout << "/opt/mc/bin/mc это адрес файловой системы: " << (addr.host("/opt/mc/bin/mc") == net_addr_t::type_t::FS ? "Да" : "Нет")  << endl << endl;
+	cout << "192.168.7.231 is an IPv4 address: " << (addr.host("192.168.7.231") == net_addr_t::type_t::IPV4 ? "Yes" : "No")  << endl;
+	cout << "2001:0db8:11a3:09d7:1f34:8a2e:07a0:765d is an IPv6 address: " << (addr.host("2001:0db8:11a3:09d7:1f34:8a2e:07a0:765d") == net_addr_t::type_t::IPV6 ? "Yes" : "No")  << endl;
+	cout << "192.168.7.231/24 is an IPv4 network: " << (addr.host("192.168.7.231/24") == net_addr_t::type_t::NETV4 ? "Yes" : "No")  << endl;
+	cout << "192.168.7.231/255.255.255.0 is an IPv4 network: " << (addr.host("192.168.7.231/255.255.255.0") == net_addr_t::type_t::NETV4 ? "Yes" : "No")  << endl;
+	cout << "fe80::1cff:84b4:8614:0/112 is an IPv6 network: " << (addr.host("fe80::1cff:84b4:8614:0/112") == net_addr_t::type_t::NETV6 ? "Yes" : "No")  << endl;
+	cout << "73:0b:04:0d:db:79 is a MAC address: " << (addr.host("73:0b:04:0d:db:79") == net_addr_t::type_t::MAC ? "Yes" : "No")  << endl;
+	cout << "https://anyks.com is a URL: " << (addr.host("https://anyks.com") == net_addr_t::type_t::URL ? "Yes" : "No")  << endl;
+	cout << "anyks.com is an FQDN: " << (addr.host("anyks.com") == net_addr_t::type_t::FQDN ? "Yes" : "No")  << endl;
+	cout << "ns1.anyks.com is an FQDN: " << (addr.host("ns1.anyks.com") == net_addr_t::type_t::FQDN ? "Yes" : "No")  << endl;
+	cout << "c:\\Program\\ Files is a filesystem address: " << (addr.host("c:\\Program\\ Files") == net_addr_t::type_t::FS ? "Yes" : "No")  << endl;
+	cout << "/opt/mc/bin/mc is a filesystem address: " << (addr.host("/opt/mc/bin/mc") == net_addr_t::type_t::FS ? "Yes" : "No")  << endl << endl;
 
 	addr = "192.168.0.1";
 	cout << "IP1: " << addr << endl;

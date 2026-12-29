@@ -113,8 +113,8 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 		 */
 		if(!reader.feed(TEXT + offset, size, (offset + size) >= length)){
 			// Выводим сведения об обнаруженной ошибке разбора
-			cout << "ошибка: " << codec::cef::message(reader.error())
-			     << " в " << reader.errorLocation().line << ":" << reader.errorLocation().column << endl;
+			cout << "error: " << codec::cef::message(reader.error())
+			     << " at " << reader.errorLocation().line << ":" << reader.errorLocation().column << endl;
 			// Выводим код выхода из приложения с ошибкой
 			return EXIT_FAILURE;
 		}
@@ -146,18 +146,18 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 						// Если выдана степень важности события
 						case static_cast <uint8_t> (codec::cef::field_t::SEVERITY):
 							// Выводим степень важности события числом
-							cout << "  важность: " << reader.severity()
+							cout << "  importance: " << reader.severity()
 							     << " (" << reader.value() << ")" << endl;
 						break;
 						// Если выдана редакция описания записи
 						case static_cast <uint8_t> (codec::cef::field_t::VERSION):
 							// Выводим редакцию описания записи числом
-							cout << "  редакция: " << reader.version() << endl;
+							cout << "  revision: " << reader.version() << endl;
 						break;
 						// Если выдано прочее поле заголовка записи
 						default:
 							// Выводим значение очередного поля заголовка
-							cout << "  заголовок: " << reader.value() << endl;
+							cout << "  title: " << reader.value() << endl;
 					}
 				} break;
 				// Если выдана очередная пара расширения записи
@@ -168,12 +168,12 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 				// Если выдан конец записи
 				case static_cast <uint8_t> (codec::cef::event_t::RECORD):
 					// Выводим обозначение конца очередной записи
-					cout << "-- запись прочитана, строка " << reader.position().line << endl;
+					cout << "-- record read, line " << reader.position().line << endl;
 				break;
 				// Если выдан конец потока записей
 				case static_cast <uint8_t> (codec::cef::event_t::FINISH):
 					// Выводим обозначение конца потока записей
-					cout << "== поток исчерпан ==" << endl;
+					cout << "== stream exhausted ==" << endl;
 				break;
 			}
 		}
@@ -187,7 +187,7 @@ int32_t main(int32_t argc, char * argv[]) noexcept {
 	 */
 	if(reader.state() == codec::cef::state_t::FAILED){
 		// Выводим сведения об обнаруженной ошибке разбора
-		cout << "ошибка: " << codec::cef::message(reader.error()) << endl;
+		cout << "error: " << codec::cef::message(reader.error()) << endl;
 		// Выводим код выхода из приложения с ошибкой
 		return EXIT_FAILURE;
 	}
