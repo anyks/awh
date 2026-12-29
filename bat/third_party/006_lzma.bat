@@ -37,7 +37,7 @@ if /i "%~1"=="--clean" (
 
 rem Пересборка снимает отметку о сделанном, исходники не трогая
 if /i "%~1"=="--rebuild" (
-	if exist "%SUBMODULES%\%NAME%\.stamp_done_msvc" del /f /q "%SUBMODULES%\%NAME%\.stamp_done_msvc" > nul 2>&1
+	if exist "%SUBMODULES%\%NAME%\.stamp_done_msvc%AWH_KIND_SUFFIX%" del /f /q "%SUBMODULES%\%NAME%\.stamp_done_msvc%AWH_KIND_SUFFIX%" > nul 2>&1
 )
 
 rem Выполняем сборку

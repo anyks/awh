@@ -912,8 +912,20 @@ endif()
 
 # Если нужно собрать и динамическую библиотеку
 if (CMAKE_SHARED_BUILD_LIB)
+    ##
+     # Экспорт всех символов выключен намеренно
+     #
+     # Включение CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS заставляло CMake собирать
+     # exports.def из всех внешних символов объектных файлов - на этом дереве
+     # 66869 строк, и линкер MSVC на таком .def падал LNK1189 «недостаточно
+     # памяти» при 19 ГиБ свободной физической памяти: отказ приходил без единого
+     # слова о причине. Отдача символов размечена макросами проекта
+     # (__AWH_DECL_EXPORT__ в include/sys/macro/global.hpp - __declspec(dllexport)
+     # под MSVC), и линк без .def идёт по ним: тот же результат, без 66869 строк
+     # промежуточного файла
+     ##
     if (MSVC)
-        SET(CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS ON)
+        SET(CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS OFF)
     endif (MSVC)
 endif (CMAKE_SHARED_BUILD_LIB)
 

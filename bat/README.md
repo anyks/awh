@@ -11,7 +11,23 @@ git submodule update --init --recursive
 bat\build_third_party.bat
 ```
 
-Затем обычная сборка CMake, указав `cl` компилятором:
+Затем сборка AWH — одной командой из любого окна, включая обычный PowerShell:
+
+```bat
+bat\build_msvc.bat                    Release + статическая (по умолчанию)
+bat\build_msvc.bat --debug            Debug + статическая
+bat\build_msvc.bat --release --shared Release + DLL
+bat\build_msvc.bat --debug --shared   Debug + DLL
+```
+
+Флаги вида (`--debug`/`--release`) и линковки (`--static`/`--shared`) независимы и
+берутся в любом порядке. Зависимости нужного вида средство достраивает само, если их
+ещё нет: Release лежит в `third_party-msvc`, Debug — в `third_party-msvc-debug`
+(у них разная библиотека времени выполнения — `/MD` против `/MDd` — и линкер архив
+одного вида в проект другого не примет, LNK2038).
+
+Ручная настройка CMake, если нужна, выглядит так (окружение оснастки должно быть в
+том же процессе — `build_msvc.bat` его заводит):
 
 ```bat
 cmake -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl ..
@@ -36,6 +52,15 @@ cmake --build .
 опрятности: часть зависимостей собирает под оснастку и ЗАГОЛОВКИ (`zlib` решает судьбу
 `unistd.h` именно при сборке), и общий каталог означал бы, что последняя собранная
 зависимость молча ломает сборку соседней оснасткой.
+
+**Release и Debug у зависимостей разведены по каталогам.** Библиотека времени
+выполнения у них разная (`/MD` и `_ITERATOR_DEBUG_LEVEL=0` против `/MDd` и `2`), и
+линкер архив Release в Debug-проект не примет (LNK2038): раньше Debug-сборка AWH
+па́дала именно на этом. Потому Release кладётся в `third_party-msvc`, Debug — в
+`third_party-msvc-debug` (`bat\build_third_party.bat --debug`); метка о сделанном
+и каталог сборки в подмодуле у видов свои (`.stamp_done_msvc-debug`,
+`build-msvc-debug`), и один вид другой не перезаписывает. `build_msvc.bat`
+достраивает недостающее сам и передаёт каталог CMake явно.
 
 **Ускоренные части BoringSSL без `clang-cl` отключаются.** Они написаны в записи GNU:
 переводчик MSVC такой не понимает, а `armasm64` из его же состава принимает лишь свою.
@@ -91,8 +116,12 @@ ARM64. Задать вручную: `set AWH_ARCH=x64`.
 ## Употребление
 
 ```bat
-bat\build_third_party.bat            собрать всё, что ещё не собрано
+bat\build_third_party.bat            собрать всё, что ещё не собрано (Release)
+bat\build_third_party.bat --debug    собрать всё в виде Debug (third_party-msvc-debug)
 bat\build_third_party.bat --rebuild  собрать заново, невзирая на отметки
-bat\build_third_party.bat --clean    снести собранное
+bat\build_third_party.bat --clean    снести собранное выбранного вида
 bat\build_third_party.bat zlib       собрать одну зависимость
 ```
+
+Вид (`--debug`/`--release`) пишется в любом порядке с заданием и именем, например
+`bat\build_third_party.bat --debug --clean` сносит только Debug-сборку.

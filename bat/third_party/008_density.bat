@@ -12,8 +12,8 @@ setlocal enabledelayedexpansion
 
 set "NAME=density"
 set "SRC=%SUBMODULES%\%NAME%"
-set "STAMP=%SRC%\.stamp_done_msvc"
-set "WORK=%SRC%\build-msvc"
+set "STAMP=%SRC%\.stamp_done_msvc%AWH_KIND_SUFFIX%"
+set "WORK=%SRC%\build-msvc%AWH_KIND_SUFFIX%"
 
 rem ----------------------------------------------------------------------------
 rem  Версия зависимости
@@ -86,7 +86,7 @@ rem  Правила выдачи предупреждений у чужой би
 rem  вправе: сборка зависимости не должна валиться от того, что НАШИ мерки строже
 rem  её собственных
 rem
-rem  Библиотека CRT задаётся явно (/MD): cl.exe без ключа берёт статическую
+rem  Библиотека CRT задаётся явно (%AWH_MD%): cl.exe без ключа берёт статическую
 rem  (/MT), а прочие зависимости и сама библиотека собираются CMake с
 rem  динамической. Смешение даёт при связывании LNK4098 и два набора CRT в
 rem  одном процессе - память, выделенная одним, освобождается другим
@@ -95,7 +95,7 @@ set "OBJECTS="
 set "COUNT=0"
 
 for /r "%SRC%\src" %%C in (*.c) do (
-	cl.exe /nologo /c /O2 /MD /DNDEBUG /W0 /I "%SRC%\src" /Fo:"%WORK%\!COUNT!_%%~nC.obj" "%%~fC" > nul || (
+	cl.exe /nologo /c /O2 %AWH_MD% /DNDEBUG /W0 /I "%SRC%\src" /Fo:"%WORK%\!COUNT!_%%~nC.obj" "%%~fC" > nul || (
 		echo [AWH] %NAME%: failed to compile %%~nxC
 		popd > nul
 		exit /b 1

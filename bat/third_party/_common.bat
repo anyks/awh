@@ -15,7 +15,35 @@ rem    call "%~dp0_common.bat" :build "<имя>" "<версия>" "<настро
 rem    call "%~dp0_common.bat" :clean "<имя>"
 rem
 rem  Ожидает заведённого окружения: PREFIX, SUBMODULES, CMAKE, GENERATOR, NINJA, JOBS.
+rem  Вид сборки задаётся AWH_KIND (Release по умолчанию): от него зависят и тип
+rem  сборки CMake, и метка с каталогом внутри подмодулей (суффикс AWH_KIND_SUFFIX),
+rem  и библиотека времени выполнения у собираемых вручную cl.exe (/MD или /MDd).
 rem ============================================================================
+
+rem ----------------------------------------------------------------------------
+rem  Вид сборки зависимостей
+rem
+rem  Release собирается в каталог third_party-msvc, Debug - в third_party-msvc-debug:
+rem  библиотека времени выполнения у них разная (/MD и _ITERATOR_DEBUG_LEVEL=0 против
+rem  /MDd и 2), и линкер смешение этих архивов отвергает LNK2038. Умолчание - Release,
+rem  сборка, какая была у средства всегда.
+rem ----------------------------------------------------------------------------
+if not defined AWH_KIND set "AWH_KIND=Release"
+if /i "%AWH_KIND%"=="Debug" (
+	set "AWH_KIND=Debug"
+	set "AWH_KIND_SUFFIX=-debug"
+	set "AWH_MD=/MDd"
+	rem Флаги отладочной сборки те же, что ставит сам AWH (/Od /DDEBUG_MODE /Zi,
+	rem CMakeLists.txt:766): умолчание CMake добавляет /RTC1, а у части зависимостей
+	rem на служебные цели оптимизации заданы жёстко (/O2 у a-nts) - cl.exe такие
+	rem пары отвергает ошибкой D8016
+	set "AWH_KIND_FLAGS=-DCMAKE_C_FLAGS_DEBUG=/Od /DDEBUG_MODE /Zi -DCMAKE_CXX_FLAGS_DEBUG=/Od /DDEBUG_MODE /Zi"
+) else (
+	set "AWH_KIND=Release"
+	set "AWH_KIND_SUFFIX="
+	set "AWH_MD=/MD"
+	set "AWH_KIND_FLAGS="
+)
 
 if "%~1"=="" exit /b 1
 call %1 %2 %3 %4 %5 %6
@@ -111,8 +139,8 @@ rem ----------------------------------------------------------------------------
 :clean
 	set "NAME=%~1"
 	set "SRC=%SUBMODULES%\%NAME%"
-	if exist "%SRC%\.stamp_done_msvc" del /f /q "%SRC%\.stamp_done_msvc" > nul 2>&1
-	if exist "%SRC%\build-msvc" rmdir /s /q "%SRC%\build-msvc" > nul 2>&1
+	if exist "%SRC%\.stamp_done_msvc%AWH_KIND_SUFFIX%" del /f /q "%SRC%\.stamp_done_msvc%AWH_KIND_SUFFIX%" > nul 2>&1
+	if exist "%SRC%\build-msvc%AWH_KIND_SUFFIX%" rmdir /s /q "%SRC%\build-msvc%AWH_KIND_SUFFIX%" > nul 2>&1
 	if exist "%PREFIX%\include\%NAME%" rmdir /s /q "%PREFIX%\include\%NAME%" > nul 2>&1
 exit /b 0
 
@@ -129,7 +157,7 @@ rem ----------------------------------------------------------------------------
 	set "SUBDIR=%~4"
 
 	set "SRC=%SUBMODULES%\%NAME%"
-	set "STAMP=%SRC%\.stamp_done_msvc"
+	set "STAMP=%SRC%\.stamp_done_msvc%AWH_KIND_SUFFIX%"
 
 	rem Каталог, где лежит описание сборки
 	if "%SUBDIR%"=="" ( set "CMAKEDIR=%SRC%" ) else ( set "CMAKEDIR=%SRC%\%SUBDIR%" )
@@ -151,7 +179,7 @@ rem ----------------------------------------------------------------------------
 			exit /b 0
 		)
 		echo [AWH] %NAME%: rebuilding, version changed "!STAMPED!" -^> "%VERSION%"
-		if exist "%SRC%\build-msvc" rmdir /s /q "%SRC%\build-msvc" > nul 2>&1
+		if exist "%SRC%\build-msvc%AWH_KIND_SUFFIX%" rmdir /s /q "%SRC%\build-msvc%AWH_KIND_SUFFIX%" > nul 2>&1
 	)
 
 	rem ------------------------------------------------------------------------
@@ -177,8 +205,8 @@ rem ----------------------------------------------------------------------------
 	rem  Каталог сборки свой, отдельный от MinGW: кэш CMake хранит путь к оснастке,
 	rem  и общий каталог означал бы, что каждая смена оснастки требует его сноса
 	rem ------------------------------------------------------------------------
-	if not exist "%SRC%\build-msvc" mkdir "%SRC%\build-msvc" > nul 2>&1
-	pushd "%SRC%\build-msvc" > nul
+	if not exist "%SRC%\build-msvc%AWH_KIND_SUFFIX%" mkdir "%SRC%\build-msvc%AWH_KIND_SUFFIX%" > nul 2>&1
+	pushd "%SRC%\build-msvc%AWH_KIND_SUFFIX%" > nul
 
 	rem Средство сборки указывается лишь у Ninja: NMake оснастка находит сама, и на
 	rem его месте стоит безвредная настройка - пустой довод CMake принял бы за путь
@@ -190,7 +218,8 @@ rem ----------------------------------------------------------------------------
 	 --no-warn-unused-cli ^
 	 "!MAKEPROGRAM!" ^
 	 -DCMAKE_C_COMPILER=cl.exe ^
-	 -DCMAKE_BUILD_TYPE=Release ^
+	 -DCMAKE_BUILD_TYPE=%AWH_KIND% ^
+	 %AWH_KIND_FLAGS% ^
 	 -DCMAKE_INSTALL_PREFIX="%PREFIX%" ^
 	 -DBUILD_SHARED_LIBS=NO ^
 	 %OPTIONS% ^

@@ -37,7 +37,7 @@ if /i "%~1"=="--clean" (
 
 rem Пересборка снимает отметку о сделанном, исходники не трогая
 if /i "%~1"=="--rebuild" (
-	if exist "%SUBMODULES%\%NAME%\.stamp_done_msvc" del /f /q "%SUBMODULES%\%NAME%\.stamp_done_msvc" > nul 2>&1
+	if exist "%SUBMODULES%\%NAME%\.stamp_done_msvc%AWH_KIND_SUFFIX%" del /f /q "%SUBMODULES%\%NAME%\.stamp_done_msvc%AWH_KIND_SUFFIX%" > nul 2>&1
 )
 
 rem Выполняем сборку
@@ -59,5 +59,15 @@ rem ----------------------------------------------------------------------------
 if exist "%PREFIX%\lib\zlib.lib" del /f /q "%PREFIX%\lib\zlib.lib" > nul 2>&1
 if exist "%PREFIX%\lib\zlib.dll" del /f /q "%PREFIX%\lib\zlib.dll" > nul 2>&1
 if exist "%PREFIX%\bin\zlib.dll" del /f /q "%PREFIX%\bin\zlib.dll" > nul 2>&1
+
+rem ----------------------------------------------------------------------------
+rem  Отладочный вариант зависимости
+rem
+rem  В виде Debug зависимость ставит архив под именем zlibd.lib рядом с настоящим:
+rem  слитый в общий архив, он даёт те же имена дважды (LNK2005), а нужен из них один
+rem ----------------------------------------------------------------------------
+if exist "%PREFIX%\lib\zlibd.lib" del /f /q "%PREFIX%\lib\zlibd.lib" > nul 2>&1
+if exist "%PREFIX%\lib\zlibd.dll" del /f /q "%PREFIX%\lib\zlibd.dll" > nul 2>&1
+if exist "%PREFIX%\bin\zlibd.dll" del /f /q "%PREFIX%\bin\zlibd.dll" > nul 2>&1
 
 exit /b 0

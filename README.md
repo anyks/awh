@@ -855,53 +855,44 @@ build**; there is no need to edit the scripts to change a version.
 
 #### Project build
 
-Two things in that prompt are load-bearing, and a plain PowerShell window has
-neither:
-
-* without the developer environment, `cmake` finds whatever compiler happens
-  to be first on `PATH` (on this machine that was Strawberry GCC), and the
-  configure then goes looking for MinGW dependencies in `third_party` instead
-  of the MSVC ones in `third_party-msvc` — it fails at `DEPEND_LIBRARY`
-  having never seen MSVC at all;
-* the Ninja on `PATH` must be the one shipped with Visual Studio. The MSYS2
-  `ninja.exe` breaks CMake's compiler check with mangled paths
-  (`C:msys64...: command not found`, code=127) — prepend the Visual Studio
-  Ninja directory as shown below.
-
-Start from an empty build directory (a cache written by another compiler in
-the same folder is poison).
-
-Run from the developer command prompt of the matching instruction set ("ARM64 Native Tools
-Command Prompt for VS 2022", or the x64 one) so that `cl.exe` is on the path, with the
-Visual Studio Ninja first on `PATH`:
+One command, from any shell — plain PowerShell included. The script locates
+Visual Studio through `vswhere`, brings its environment up inside its own
+process and puts the Visual Studio Ninja first on `PATH`, so the compiler
+CMake picks is `cl.exe` and the dependencies it looks for are the MSVC ones
+in `third_party-msvc`:
 
 ```bat
-> set "PATH=C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja;%PATH%"
-> mkdir build
-> cd build
-
-> cmake -G Ninja ^
-   -DCMAKE_BUILD_TYPE=Release ^
-   -DCMAKE_C_COMPILER=cl.exe ^
-   -DCMAKE_CXX_COMPILER=cl.exe ^
-   ..
-
-> cmake --build .
+> bat\build_msvc.bat                    Release + static (default)
+> bat\build_msvc.bat --debug            Debug + static
+> bat\build_msvc.bat --release --shared Release + DLL
+> bat\build_msvc.bat --debug --shared   Debug + DLL
+> bat\build_msvc.bat --clean            remove the build directory
 ```
 
-The dependencies are attached to the freshly built `awh.lib` and `FindAWH.cmake` is written
-for the place of installation at the end of the build — the same two steps the shell scripts
-perform under MinGW, called here as their `.bat` counterparts.
+The build-type flag (`--debug`/`--release`) and the linkage flag
+(`--static`/`--shared`) are independent and may appear in any order. It
+recreates `build\` from scratch every run, so a cache written by another
+compiler can never poison the configure.
+
+Dependencies of the matching kind are built for you if they are missing:
+Release goes to `third_party-msvc`, Debug to `third_party-msvc-debug` — the two
+kinds carry different runtime libraries (`/MD` against `/MDd`), and the linker
+refuses an archive of one kind inside a project of the other (LNK2038). To build
+them by hand: `bat\build_third_party.bat` for Release,
+`bat\build_third_party.bat --debug` for Debug.
+
+Why the script exists: without the developer environment in the same
+process, `cmake` finds whatever compiler happens to be first on `PATH`
+(on this machine that was Strawberry GCC), and the configure then goes
+looking for MinGW dependencies in `third_party` instead of the MSVC ones
+in `third_party-msvc` — it fails at `DEPEND_LIBRARY` having never seen
+MSVC at all. And the MSYS2 `ninja.exe` on `PATH` breaks CMake's compiler
+check with mangled paths (`C:msys64...: command not found`, code=127).
 
 #### Build as a shared library (DLL)
 
 ```bat
-> cmake -G Ninja ^
-   -DCMAKE_BUILD_TYPE=Release ^
-   -DCMAKE_SHARED_BUILD_LIB=YES ^
-   -DCMAKE_C_COMPILER=cl.exe ^
-   -DCMAKE_CXX_COMPILER=cl.exe ^
-   ..
+> bat\build_msvc.bat --shared
 ```
 
 This yields `awh.dll` together with the import library beside it, which is what a consuming

@@ -11,10 +11,17 @@ rem  пользуется и сборка под MinGW, но библиотек�
 rem  их с собранными MinGW нельзя: у оснасток разное устройство двоичного кода.
 rem
 rem  Употребление:
-rem    build_third_party.bat                 собрать всё, что ещё не собрано
+rem    build_third_party.bat                 собрать всё, что ещё не собрано (Release)
+rem    build_third_party.bat --debug         собрать всё в виде Debug
+rem    build_third_party.bat --release       собрать всё в виде Release (явно)
 rem    build_third_party.bat --clean         снести собранное и очистить подмодули
 rem    build_third_party.bat --rebuild       собрать заново, невзирая на отметки
 rem    build_third_party.bat <имя>           собрать одну зависимость (zlib, lz4, ...)
+rem
+rem  Вид сборки (--debug/--release) пишется в любом порядке с прочим заданием:
+rem  Release кладётся в third_party-msvc, Debug - в third_party-msvc-debug: у них
+rem  разная библиотека времени выполнения (/MD против /MDd), и линкер архив одного
+rem  вида в проект другого не примет (LNK2038)
 rem
 rem  Состав сборки, её порядок и версия каждой зависимости берутся из Requirements.txt
 rem  в корне дерева - того же файла, каким правится сборка под MinGW.
@@ -35,14 +42,32 @@ rem Каталог дерева проекта
 for %%I in ("%ROOT%\..") do set "TREE=%%~fI"
 
 rem ----------------------------------------------------------------------------
+rem  Вид сборки зависимостей
+rem
+rem  Release - умолчание, сборка в каталог third_party-msvc. Debug (--debug) идёт в
+rem  third_party-msvc-debug: библиотека времени выполнения разная (/MD против /MDd,
+rem  _ITERATOR_DEBUG_LEVEL 0 против 2), и линкер архив одного вида в проект другого
+rem  не примет - LNK2038. Разбор доводов идёт ниже, но вид нужен уже здесь: префикс
+rem  от него зависит, - потому читается задание целиком, а не первый довод
+rem ----------------------------------------------------------------------------
+set "AWH_KIND=Release"
+set "AWH_KIND_SUFFIX="
+for %%A in (%*) do (
+	if /i "%%~A"=="--debug" set "AWH_KIND=Debug"
+	if /i "%%~A"=="--release" set "AWH_KIND=Release"
+)
+if /i "%AWH_KIND%"=="Debug" set "AWH_KIND_SUFFIX=-debug"
+
+rem ----------------------------------------------------------------------------
 rem  Каталог, куда кладётся собранное
 rem
 rem  У каждой оснастки он свой: двоичный код MinGW и MSVC несовместим, а часть
 rem  зависимостей собирает и ЗАГОЛОВКИ под оснастку - zlib решает судьбу
 rem  `unistd.h` именно при сборке. Общий каталог означал бы, что последняя
-rem  собранная зависимость молча ломает сборку соседней оснасткой
+rem  собранная зависимость молча ломает сборку соседней оснасткой. По той же причине
+rem  у Release и Debug каталоги свои: библиотека времени выполнения разная
 rem ----------------------------------------------------------------------------
-set "PREFIX=%TREE%\third_party-msvc"
+set "PREFIX=%TREE%\third_party-msvc%AWH_KIND_SUFFIX%"
 
 rem Каталог подмодулей
 set "SUBMODULES=%TREE%\submodules"
@@ -204,6 +229,7 @@ if "%HAS_GIT%"=="0" echo [AWH] git not found: sources will be built as they lie 
 echo.
 echo [AWH] Visual Studio: %VSPATH%
 echo [AWH] Architecture:  %AWH_ARCH%
+echo [AWH] Kind:          %AWH_KIND%
 echo [AWH] Prefix:        %PREFIX%
 echo [AWH] Jobs:          %JOBS%
 echo [AWH] CMake:         %CMAKE%
@@ -216,15 +242,19 @@ if not exist "%PREFIX%\include" mkdir "%PREFIX%\include" > nul 2>&1
 
 rem ----------------------------------------------------------------------------
 rem  Разбор задания
+rem
+rem  Доводы перебираются все: вид сборки (--debug/--release) пишется в любом порядке
+rem  с заданием и именем зависимости, а не только первым
 rem ----------------------------------------------------------------------------
 set "COMMAND=--build"
 set "ONLY="
 
-if not "%~1"=="" (
-	if /i "%~1"=="--clean"   ( set "COMMAND=--clean" ) else (
-	if /i "%~1"=="--rebuild" ( set "COMMAND=--rebuild" ) else (
-		set "ONLY=%~1"
-	))
+for %%A in (%*) do (
+	if /i "%%~A"=="--clean" set "COMMAND=--clean"
+	if /i "%%~A"=="--rebuild" set "COMMAND=--rebuild"
+	if /i "%%~A"=="--debug" rem вид уже разобран выше
+	if /i "%%~A"=="--release" rem вид уже разобран выше
+	if /i not "%%~A"=="--clean" if /i not "%%~A"=="--rebuild" if /i not "%%~A"=="--debug" if /i not "%%~A"=="--release" set "ONLY=%%~A"
 )
 
 rem ----------------------------------------------------------------------------

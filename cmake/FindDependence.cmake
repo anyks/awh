@@ -6,7 +6,16 @@
 # молча ломает сборку соседней оснасткой - и чинится это не тем, что правится.
 if (NOT DEFINED AWH_THIRD_PARTY)
     if (MSVC)
-        SET(AWH_THIRD_PARTY "${CMAKE_SOURCE_DIR}/third_party-msvc")
+        # Вид сборки у зависимостей обязан совпадать с видом сборки проекта:
+        # библиотека времени выполнения разная (/MD против /MDd, _ITERATOR_DEBUG_LEVEL
+        # 0 против 2), и линкер архив одного вида в проект другого не примет - LNK2038.
+        # Release идёт в third_party-msvc, Debug - в third_party-msvc-debug; bat/build_msvc.bat
+        # достраивает недостающее сам и передаёт каталог явно, это умолчание - для ручной настройки
+        if (CMAKE_BUILD_TYPE MATCHES Debug)
+            SET(AWH_THIRD_PARTY "${CMAKE_SOURCE_DIR}/third_party-msvc-debug")
+        else()
+            SET(AWH_THIRD_PARTY "${CMAKE_SOURCE_DIR}/third_party-msvc")
+        endif()
     else()
         SET(AWH_THIRD_PARTY "${CMAKE_SOURCE_DIR}/third_party")
     endif()

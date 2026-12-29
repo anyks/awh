@@ -12,8 +12,8 @@ setlocal enabledelayedexpansion
 
 set "NAME=lizard"
 set "SRC=%SUBMODULES%\%NAME%"
-set "STAMP=%SRC%\.stamp_done_msvc"
-set "WORK=%SRC%\build-msvc"
+set "STAMP=%SRC%\.stamp_done_msvc%AWH_KIND_SUFFIX%"
+set "WORK=%SRC%\build-msvc%AWH_KIND_SUFFIX%"
 
 rem ----------------------------------------------------------------------------
 rem  Версия зависимости
@@ -86,7 +86,7 @@ rem  Правила выдачи предупреждений у чужой би
 rem  вправе: сборка зависимости не должна валиться от того, что НАШИ мерки строже
 rem  её собственных
 rem
-rem  Библиотека CRT задаётся явно (/MD): cl.exe без ключа берёт статическую
+rem  Библиотека CRT задаётся явно (%AWH_MD%): cl.exe без ключа берёт статическую
 rem  (/MT), а прочие зависимости и сама библиотека собираются CMake с
 rem  динамической. Смешение даёт при связывании LNK4098 и два набора CRT в
 rem  одном процессе - память, выделенная одним, освобождается другим
@@ -103,10 +103,25 @@ rem ----------------------------------------------------------------------------
 set "OBJECTS="
 set "COUNT=0"
 
+rem ----------------------------------------------------------------------------
+rem  Символы entropy переименовываются префиксом LZ_
+rem
+rem  Каталог entropy - обрезанная копия huf_*.c и fse_*.c от zstd: нужны ОБЕ копии
+rem  (у этой свой HUF_compress с особенностями вызова), а имена у них одни и те же.
+rem  При сборке под POSIX GNU-архиватор при слиянии берёт первый одноимённый модуль,
+rem  и конфликт не виден вовсе; lib.exe кладёт оба - линкер MSVC отвечает LNK2005 на
+rem  каждую метку HUF_*/FSE_*. Потому публичные символы этой копии переименовываются
+rem  макросом при переводе: определения в entropy_* и вызовы в lizard_*.c
+rem  переименовываются в такт, а с копией zstd коллизии не остаётся. Пропуск файлов
+rem  entropy не годится: HUF_compress и HUF_decompress из zstd под этими именами
+rem  не экспортируются вовсе - вызовы отсюда остались бы неразрешёнными
+rem ----------------------------------------------------------------------------
+set "LZREN=-DHUF_compress=LZ_HUF_compress -DHUF_decompress=LZ_HUF_decompress -DHUF_compressBound=LZ_HUF_compressBound -DHUF_compressBound2=LZ_HUF_compressBound2 -DHUF_compressWeights=LZ_HUF_compressWeights -DHUF_readCTable=LZ_HUF_readCTable -DHUF_readCTable2=LZ_HUF_readCTable2 -DHUF_writeCTable=LZ_HUF_writeCTable -DHUF_readDTableX1=LZ_HUF_readDTableX1 -DHUF_readDTableX2=LZ_HUF_readDTableX2 -DHUF_readDTableX4=LZ_HUF_readDTableX4 -DHUF_buildCTable=LZ_HUF_buildCTable -DHUF_buildCTable_wksp=LZ_HUF_buildCTable_wksp -DHUF_optimalTableLog=LZ_HUF_optimalTableLog -DHUF_optimalTableLog2=LZ_HUF_optimalTableLog2 -DHUF_isError=LZ_HUF_isError -DHUF_isError2=LZ_HUF_isError2 -DHUF_getErrorName=LZ_HUF_getErrorName -DHUF_getErrorCode=LZ_HUF_getErrorCode -DHUF_readStats=LZ_HUF_readStats -DHUF_readStats2=LZ_HUF_readStats2 -DHUF_selectDecoder=LZ_HUF_selectDecoder -DHUF_selectDecoder2=LZ_HUF_selectDecoder2 -DHUF_compress1X=LZ_HUF_compress1X -DHUF_compress4X=LZ_HUF_compress4X -DHUF_compress2=LZ_HUF_compress2 -DHUF_compress1X_usingCTable=LZ_HUF_compress1X_usingCTable -DHUF_compress4X_usingCTable=LZ_HUF_compress4X_usingCTable -DHUF_compress1X_usingCTable2=LZ_HUF_compress1X_usingCTable2 -DHUF_compress4X_usingCTable2=LZ_HUF_compress4X_usingCTable2 -DHUF_compress1X_wksp=LZ_HUF_compress1X_wksp -DHUF_compress4X_wksp=LZ_HUF_compress4X_wksp -DHUF_decompress1X=LZ_HUF_decompress1X -DHUF_decompress4X=LZ_HUF_decompress4X -DHUF_decompress1X_usingDTable=LZ_HUF_decompress1X_usingDTable -DHUF_decompress4X_usingDTable=LZ_HUF_decompress4X_usingDTable -DHUF_decompress1X_usingDTable2=LZ_HUF_decompress1X_usingDTable2 -DHUF_decompress4X_usingDTable2=LZ_HUF_decompress4X_usingDTable2 -DHUF_decompress1X2=LZ_HUF_decompress1X2 -DHUF_decompress4X2=LZ_HUF_decompress4X2 -DHUF_decompress1X4=LZ_HUF_decompress1X4 -DHUF_decompress4X4=LZ_HUF_decompress4X4 -DHUF_decompress1X_DCtx=LZ_HUF_decompress1X_DCtx -DHUF_decompress4X_DCtx=LZ_HUF_decompress4X_DCtx -DHUF_decompress1X2_usingDTable=LZ_HUF_decompress1X2_usingDTable -DHUF_decompress4X2_usingDTable=LZ_HUF_decompress4X2_usingDTable -DHUF_decompress1X4_usingDTable=LZ_HUF_decompress1X4_usingDTable -DHUF_decompress4X4_usingDTable=LZ_HUF_decompress4X4_usingDTable -DFSE_compress=LZ_FSE_compress -DFSE_decompress=LZ_FSE_decompress -DFSE_buildCTable=LZ_FSE_buildCTable -DFSE_readDTable=LZ_FSE_readDTable -DFSE_isError=LZ_FSE_isError -DFSE_isError2=LZ_FSE_isError2 -DFSE_NCountWriteBound=LZ_FSE_NCountWriteBound -DFSE_NCountWriteBound2=LZ_FSE_NCountWriteBound2 -DFSE_buildCTable_raw=LZ_FSE_buildCTable_raw -DFSE_buildCTable_rle=LZ_FSE_buildCTable_rle -DFSE_buildCTable_wksp=LZ_FSE_buildCTable_wksp -DFSE_buildCTable_wksp2=LZ_FSE_buildCTable_wksp2 -DFSE_buildDTable=LZ_FSE_buildDTable -DFSE_buildDTable_raw=LZ_FSE_buildDTable_raw -DFSE_buildDTable_rle=LZ_FSE_buildDTable_rle -DFSE_compress2=LZ_FSE_compress2 -DFSE_compressBound=LZ_FSE_compressBound -DFSE_compressBound2=LZ_FSE_compressBound2 -DFSE_compress_usingCTable=LZ_FSE_compress_usingCTable -DFSE_compress_usingCTable2=LZ_FSE_compress_usingCTable2 -DFSE_compress_wksp=LZ_FSE_compress_wksp -DFSE_count=LZ_FSE_count -DFSE_countFast=LZ_FSE_countFast -DFSE_countFast_wksp=LZ_FSE_countFast_wksp -DFSE_count_simple=LZ_FSE_count_simple -DFSE_count_wksp=LZ_FSE_count_wksp -DFSE_createCTable=LZ_FSE_createCTable -DFSE_createDTable=LZ_FSE_createDTable -DFSE_decompress_usingDTable=LZ_FSE_decompress_usingDTable -DFSE_decompress_wksp=LZ_FSE_decompress_wksp -DFSE_freeCTable=LZ_FSE_freeCTable -DFSE_freeDTable=LZ_FSE_freeDTable -DFSE_normalizeCount=LZ_FSE_normalizeCount -DFSE_normalizeCount2=LZ_FSE_normalizeCount2 -DFSE_optimalTableLog=LZ_FSE_optimalTableLog -DFSE_optimalTableLog_internal=LZ_FSE_optimalTableLog_internal -DFSE_readNCount=LZ_FSE_readNCount -DFSE_readNCount2=LZ_FSE_readNCount2 -DFSE_sizeof_CTable=LZ_FSE_sizeof_CTable -DFSE_writeNCount=LZ_FSE_writeNCount -DFSE_writeNCount2=LZ_FSE_writeNCount2 -DFSE_versionNumber=LZ_FSE_versionNumber -DFSE_versionNumber2=LZ_FSE_versionNumber2 -DFSE_getErrorName=LZ_FSE_getErrorName"
+
 for /r "%SRC%\lib" %%C in (*.c) do (
 	set "OPT=/O2"
 	if /i "%%~nC"=="lizard_frame" set "OPT=/Od"
-	cl.exe /nologo /c !OPT! /MD /DNDEBUG /W0 /I "%SRC%\lib" /I "%SRC%\lib\entropy" /I "%SRC%\lib\xxhash" /Fo:"%WORK%\!COUNT!_%%~nC.obj" "%%~fC" > nul || (
+	cl.exe /nologo /c !OPT! %AWH_MD% /DNDEBUG /W0 %LZREN% /I "%SRC%\lib" /I "%SRC%\lib\entropy" /I "%SRC%\lib\xxhash" /Fo:"%WORK%\!COUNT!_%%~nC.obj" "%%~fC" > nul || (
 		echo [AWH] %NAME%: failed to compile %%~nxC
 		popd > nul
 		exit /b 1

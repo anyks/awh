@@ -46,6 +46,8 @@ build-release/
 build-off/
 tools/benchmark/*/comparison
 third_party/
+third_party-msvc/
+third_party-msvc-debug/
 !bat/third_party/
 !bat/third_party/*.bat
 submodules/libev/

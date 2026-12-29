@@ -44,8 +44,22 @@ for %%L in ("%PREFIX%\lib\*.lib") do (
 	)
 )
 
+rem ----------------------------------------------------------------------------
+rem  Слишком малый состав - отказ, а не неполный архив
+rem
+rem  Порознь собранные зависимости шаг static сносит сразу после успешного слияния,
+rem  а метки о сделанном остаются на месте: повторный запуск с одной пересобранной
+rem  зависимостью находил бы её ОДНУ и молча писал неполный libdependence.lib -
+rem  линковка после этого валилась LNK1189 без единого слова о причине. Честный
+rem  отказ с именем беды лучше молчаливой порчи: пересоберите зависимости заново
+rem  (--rebuild), и состав будет полным
+rem ----------------------------------------------------------------------------
 if "%COUNT%"=="0" (
 	echo [AWH] static: no dependencies to merge were found
+	exit /b 1
+)
+if %COUNT% LSS 10 (
+	echo [AWH] static: only %COUNT% libraries to merge - dependencies are incomplete, rebuild them first: bat\build_third_party.bat --rebuild
 	exit /b 1
 )
 
