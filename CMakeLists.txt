@@ -1860,6 +1860,18 @@ if (CMAKE_SHARED_BUILD_LIB)
      # в имени отключает пометку экспорта у всего открытого договора молча
      ##
     target_compile_definitions(${AWH_LIB_NAME} PRIVATE __AWH_SHARED_LIBRARY_EXPORT__)
+    ##
+     # Отдача символов оснастками MinGW/Clang под Windows идёт флагом компоновщика
+     #
+     # Указание __declspec(dllexport) в коде не отдаёт явные инстанцирования шаблонов
+     # и часть данных: под CLANGARM64 сэмплы и тесты падали на линковке с undefined symbol
+     # Args::get<std::string>, fs::read, Block::compress, POWER_OF_FIVE и другими.
+     # Флаг --export-all-symbols отдаёт все глобальные символы объектных файлов разом;
+     # у MSVC его нет, и там перечень отдаваемого собирается отдельно
+     ##
+    if (WIN32 AND NOT MSVC)
+        target_link_options(${AWH_LIB_NAME} PRIVATE "-Wl,--export-all-symbols")
+    endif ()
 # Если нужно собрать и статическую библиотеку
 else (CMAKE_SHARED_BUILD_LIB)
     ##
