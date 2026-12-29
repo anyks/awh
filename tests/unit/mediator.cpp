@@ -419,3 +419,101 @@ TEST_F(DNSUnitFixture, MediatorLiveCommitAndAddressOverloads) {
 	// Разрушение события посредника обязано быть безопасным
 	mediator.destroy(eid);
 }
+/**
+ * @brief Проверка перекачки splice между живыми событиями посредника
+ *
+ * @details Два события посредника внутри работающего цикла обязаны
+ *          связываться splice, а перекачка события самого в себя и по
+ *          неизвестному идентификатору обязана отказывать
+ *
+ */
+TEST_F(DNSUnitFixture, MediatorSpliceLiveEvents) {
+	// Отключаем вывод логов в тестовом окружении
+	awh::log::level(awh::log::level_t::NONE);
+	// Итог проверки перекачки посредника
+	struct outcome_t {
+		// Проверка завершена штатно
+		bool completed = false;
+		// Проверка прервана сторожевым таймаутом
+		bool timedOut = false;
+		// Перекачка двух живых событий принята движком
+		bool spliced = false;
+		// Перекачка события самого в себя принята движком
+		bool selfSpliced = false;
+	};
+	// Итог проверки
+	outcome_t outcome;
+	// Юнит посредника проверяемого обмена
+	awh::unit::mediator_t mediator;
+	// Сервер-лаунчер цикла событий
+	server_t server;
+	// Создаём событие сервера потокового транспорта
+	server.init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Устанавливаем хост сервера-лаунчера на локальной петле
+	server.setHost("127.0.0.1");
+	// Устанавливаем порт сервера-лаунчера
+	server.setPort(pickTestPort(59330));
+	/**
+	 * Устанавливаем функцию обратного вызова запуска сервера
+	 */
+	server.on <void (const event::status_t)> ("status", [&server, &mediator, &outcome](const event::status_t status) noexcept -> void {
+		// Только при первом запуске ведём сценарий целиком
+		if(status != event::status_t::LAUNCHED)
+			// Выходим из функции: сценарий уже отработан
+			return;
+		// Переводим сервер в режим прослушивания входящих соединений
+		server.listen(100);
+		// Создаём первое событие посредника внутри работающего цикла
+		const awh::event::id_t first = mediator.issue(awh::event::family_t::IPV4);
+		// Создаём второе событие посредника внутри работающего цикла
+		const awh::event::id_t second = mediator.issue(awh::event::family_t::IPV4);
+		// Оба события обязаны быть созданы с положительными идентификаторами
+		if((first > 0) && (second > 0)){
+			// Перекачка двух живых событий обязана приняться движком
+			outcome.spliced = mediator.splice(first, second);
+			// Перекачка события самого в себя обязана приняться движком
+			outcome.selfSpliced = mediator.splice(first, first);
+			// Уничтожаем события явным разрушением
+			mediator.destroy(first);
+			mediator.destroy(second);
+		}
+		// Помечаем проверку завершённой штатно
+		outcome.completed = true;
+		// Останавливаем работу цикла событий сервера
+		server.stop();
+	}, _1);
+	// Обещание завершения работы фонового потока цикла событий
+	std::promise <void> finished;
+	// Ожидание завершения работы фонового потока цикла событий
+	std::future <void> waiter = finished.get_future();
+	// Запускаем сервер-лаунчер в фоновом потоке (start блокирует до остановки цикла)
+	std::thread worker([&server, &finished]() noexcept {
+		// Запускаем цикл событий сервера (блокирует поток до вызова stop)
+		server.start();
+		// Сигнализируем завершение работы фонового потока
+		finished.set_value();
+	});
+	// Ожидаем завершения проверки в пределах сторожевого таймаута
+	if(waiter.wait_for(std::chrono::milliseconds(20000)) == std::future_status::timeout){
+		// Помечаем прерывание проверки сторожевым таймаутом
+		outcome.timedOut = true;
+		// Будим цикл событий сервера для завершения фонового потока
+		server.stop();
+		// Ожидаем фактического завершения фонового потока с запасом
+		if(waiter.wait_for(std::chrono::seconds(5)) == std::future_status::timeout)
+			// Отпускаем фоновый поток, не дожидаясь его завершения
+			worker.detach();
+	}
+	// Дожидаемся завершения фонового потока, если он ещё идёт штатно
+	if(!outcome.timedOut)
+		// Дожидаемся завершения фонового потока штатно
+		worker.join();
+	// Проверяем, что проверка не прервана сторожевым таймаутом
+	ASSERT_FALSE(outcome.timedOut) << "mediator splice check timed out";
+	// Проверяем штатное завершение проверки
+	ASSERT_TRUE(outcome.completed);
+	// Перекачка двух живых событий обязана приняться движком
+	ASSERT_TRUE(outcome.spliced);
+	// Перекачка события самого в себя обязана приняться движком
+	ASSERT_TRUE(outcome.selfSpliced);
+}

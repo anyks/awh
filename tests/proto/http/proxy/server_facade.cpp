@@ -689,3 +689,174 @@ TEST_F(HttpProxyServerFacadeTest, AuthFailure){
 	// Проверяем, что клиент не отправлял прикладные данные без установленного туннеля
 	EXPECT_EQ(result.sendReturn, 0u);
 }
+/**
+ * @brief Проверка отказов фасада сервера HTTP-прокси на недействительных вызовах
+ *
+ * @details Разрушение неизвестного события, прослушивание без события и
+ *          повторная инициализация обязаны отказывать предсказуемо
+ *
+ */
+TEST_F(HttpProxyServerFacadeTest, ServerRefusalsOnUnknownEvents){
+	// Создаём фасад сервера HTTP-прокси без запуска
+	awh::server::http_proxy_t server;
+	// Разрушение неизвестного события обязано быть безопасным
+	server.destroy(424242);
+	// Разрушение нулевого события обязано быть безопасным
+	server.destroy(0);
+	// Прослушивание без инициализированного события обязано отказать
+	ASSERT_FALSE(server.listen(100));
+	// Инициализируем событие сервера четвёртой версии адресации
+	const awh::event::id_t eid = server.init(awh::event::family_t::IPV4, awh::event::type_t::STREAM, awh::event::protocol_t::TCP);
+	// Событие сервера обязано быть создано с положительным идентификатором
+	ASSERT_GT(eid, 0);
+	// Повторная инициализация того же сервера обязана вернуть то же событие
+	ASSERT_EQ(server.init(awh::event::family_t::IPV4, awh::event::type_t::STREAM, awh::event::protocol_t::TCP), eid);
+	// Разрушение созданного события обязано быть безопасным
+	server.destroy(eid);
+	// Повторное разрушение снятого события обязано быть безопасным
+	server.destroy(eid);
+}
+
+/**
+ * @brief Проверка отказа туннеля HTTP-прокси на мёртвый целевой порт
+ *
+ * @details Прокси слушает без конечного узла: CONNECT на порт локальной
+ *          петли, где никто не слушает, обязан завершиться отказом
+ *          установки туннеля штатно, а не зависанием до сторожевого таймаута
+ *
+ */
+TEST_F(HttpProxyServerFacadeTest, TunnelDeadTargetRefused){
+	// Порт прослушивания прокси на локальной петле
+	const uint16_t proxyPort = this->pickPort();
+	// Мёртвый порт назначения: никто на нём не слушает
+	const uint16_t deadPort = this->pickPort();
+	// Фасад сервера HTTP-прокси в роли прокси
+	awh::server::http_proxy_t proxy;
+	// Создаём событие прокси потокового транспорта
+	const awh::event::id_t eid = proxy.init(awh::event::family_t::IPV4, awh::event::type_t::STREAM, awh::event::protocol_t::TCP);
+	// Проверяем создание события прокси
+	ASSERT_NE(eid, 0);
+	// Устанавливаем протокол транспорта исходящих соединений прокси
+	proxy.targetTransport(awh::event::type_t::STREAM, awh::event::protocol_t::TCP);
+	// Устанавливаем хост прокси на локальной петле
+	proxy.setHost("127.0.0.1");
+	// Устанавливаем порт прослушивания прокси
+	proxy.setPort(proxyPort);
+	// Итог отказа туннеля на мёртвую цель
+	struct outcome_t {
+		// Прогон прерван сторожевым таймаутом
+		bool timedOut = false;
+		// Сырой ответ прокси на CONNECT
+		std::string wire;
+	};
+	// Итог проверки
+	outcome_t outcome;
+	// Флаг однократной остановки цикла
+	std::atomic <bool> finishing{false};
+	/**
+	 * Устанавливаем функцию обратного вызова статуса прокси
+	 */
+	proxy.on <void (const awh::event::status_t)> ("status", [&proxy](const awh::event::status_t status) noexcept -> void {
+		// Если прокси запущен, переводим его в прослушивание входящих соединений
+		if(status == awh::event::status_t::LAUNCHED)
+			// Переводим прокси в режим прослушивания входящих соединений
+			proxy.listen(100);
+	}, _1);
+	/**
+	 * Устанавливаем функцию обратного вызова приёма подключения клиента прокси
+	 */
+	proxy.on <void (const awh::event::id_t, const awh::event::id_t)> ("accept", [&proxy](const awh::event::id_t, const awh::event::id_t cid) noexcept -> void {
+		// Устанавливаем опции принятого клиента
+		proxy.setOptions(cid, (awh::event::options::NO_SIGPIPE | awh::event::options::NO_IO_BLOCK | awh::event::options::TCP_NO_DELAY));
+	}, _1, _2);
+	// Обещание завершения работы фонового потока цикла событий
+	std::promise <void> finished;
+	// Ожидание завершения работы фонового потока цикла событий
+	std::future <void> waiter = finished.get_future();
+	// Запускаем прокси-лаунчер в фоновом потоке (start блокирует до остановки цикла)
+	std::thread worker([&proxy, &finished]() noexcept {
+		// Запускаем цикл событий прокси (блокирует поток до вызова stop)
+		proxy.start();
+		// Сигнализируем завершение работы фонового потока
+		finished.set_value();
+	});
+	// Сырой дескриптор клиента проверки
+	int32_t handle = -1;
+	{
+		// Конечный момент ожидания поднимающегося слушателя прокси
+		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+		/**
+		 * Дожидаемся поднимающегося слушателя попытками подключения
+		 */
+		while((handle < 0) && (std::chrono::steady_clock::now() < deadline)){
+			// Создаём сырой сокет клиента проверки
+			handle = ::socket(AF_INET, SOCK_STREAM, 0);
+			// Проверяем создание сырого сокета клиента
+			ASSERT_GE(handle, 0);
+			// Адрес прослушивания прокси на локальной петле
+			struct sockaddr_in addr{};
+			// Устанавливаем семейство адреса прокси
+			addr.sin_family = AF_INET;
+			// Устанавливаем порт прослушивания прокси
+			addr.sin_port = htons(proxyPort);
+			// Устанавливаем адрес устройства петли прокси
+			addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+			// Если подключение к ещё не поднятому прокси не удалось - повторяем
+			if(::connect(handle, reinterpret_cast <struct sockaddr *> (&addr), sizeof(addr)) != 0){
+				// Закрываем сырой сокет неудачной попытки
+				::close(handle);
+				// Сбрасываем дескриптор неудачной попытки
+				handle = -1;
+				// Пауза между попытками подключения к прокси
+				std::this_thread::sleep_for(std::chrono::milliseconds(50));
+			}
+		}
+	}
+	// Проверяем подключение сырого клиента к прокси
+	ASSERT_GE(handle, 0);
+	// Срок ожидания ответа прокси сырым клиентом
+	struct timeval limit{};
+	// Устанавливаем срок ожидания ответа прокси в секундах
+	limit.tv_sec = 10;
+	// Устанавливаем срок ожидания ответа прокси сырым клиентом
+	::setsockopt(handle, SOL_SOCKET, SO_RCVTIMEO, &limit, sizeof(limit));
+	// Формируем запрос CONNECT на мёртвый порт назначения
+	const std::string request = "CONNECT 127.0.0.1:" + std::to_string(deadPort) + " HTTP/1.1\r\nHost: 127.0.0.1:" + std::to_string(deadPort) + "\r\n\r\n";
+	// Отправляем запрос CONNECT прокси
+	ASSERT_EQ(::send(handle, request.data(), request.size(), 0), static_cast <ssize_t> (request.size()));
+	// Буфер чтения ответа прокси
+	char buffer[512];
+	// Читаем ответ прокси на CONNECT
+	const ssize_t received = ::recv(handle, buffer, sizeof(buffer), 0);
+	// Если ответ прочитан, запоминаем его проводную форму
+	if(received > 0)
+		// Запоминаем проводной ответ прокси
+		outcome.wire.assign(buffer, static_cast <size_t> (received));
+	// Закрываем сырой дескриптор клиента проверки
+	::close(handle);
+	// Ожидаемое состояние флага завершения
+	bool expected = false;
+	// Атомарно захватываем однократное завершение проверки
+	if(finishing.compare_exchange_strong(expected, true))
+		// Останавливаем работу цикла событий прокси
+		proxy.stop();
+	// Ожидаем завершения проверки в пределах сторожевого таймаута
+	if(waiter.wait_for(std::chrono::milliseconds(20000)) == std::future_status::timeout){
+		// Помечаем прерывание проверки сторожевым таймаутом
+		outcome.timedOut = true;
+		// Будим цикл событий прокси для завершения фонового потока
+		proxy.stop();
+		// Ожидаем фактического завершения фонового потока с запасом
+		if(waiter.wait_for(std::chrono::seconds(5)) == std::future_status::timeout)
+			// Отпускаем фоновый поток, не дожидаясь его завершения
+			worker.detach();
+	}
+	// Дожидаемся завершения фонового потока, если он ещё идёт штатно
+	if(!outcome.timedOut)
+		// Дожидаемся завершения фонового потока штатно
+		worker.join();
+	// Проверяем, что проверка не прервана сторожевым таймаутом
+	ASSERT_FALSE(outcome.timedOut) << "dead target tunnel check timed out";
+	// Проводной ответ прокси обязан быть ошибкой, а не успешным туннелем
+	ASSERT_EQ(outcome.wire.find("HTTP/1.1 200"), std::string::npos);
+}

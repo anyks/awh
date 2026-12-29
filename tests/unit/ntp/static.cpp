@@ -251,6 +251,12 @@ TEST_F(NTPUnitFixture, NtpServerForms) {
 	ntp.setAttempts(7);
 	// Инициализируем клиента после всех установок
 	ASSERT_TRUE(ntp.init(awh::event::family_t::IPV4));
+	// Повторная инициализация живого клиента обязана пройти без отказа
+	ASSERT_TRUE(ntp.init(awh::event::family_t::IPV4));
+	// Очистка базы событий обязана быть безопасной
+	ntp.clear();
+	// Повторная очистка обязана быть безопасной
+	ntp.clear();
 }
 
 /**

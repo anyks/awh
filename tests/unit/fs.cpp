@@ -326,6 +326,10 @@ TEST_F(DNSUnitFixture, FsRefusalsAndUnknownType) {
 	awh::log::level(awh::log::level_t::NONE);
 	// Юнит файловой системы проверяемого обмена
 	awh::unit::fs_t filesystem;
+	// Единый объект подписки файловой системы без обработчиков
+	awh::callback_t subscription;
+	// Регистрируем подписку файловой системы на события всех видов
+	filesystem.callback(subscription);
 	// Проверяем отказ создания события с неопределённым типом
 	ASSERT_EQ(filesystem.create(awh::unit::fs_t::type_t::NONE), 0);
 	// Проверяем тип неизвестного события
@@ -345,6 +349,14 @@ TEST_F(DNSUnitFixture, FsRefusalsAndUnknownType) {
 	ASSERT_EQ(filesystem.type(eid), awh::unit::fs_t::type_t::FILE);
 	// Разрушение созданного события обязано быть безопасным
 	filesystem.destroy(eid);
+	// Создаём событие каталога и проверяем его тип
+	const event::id_t did = filesystem.create(awh::unit::fs_t::type_t::DIR);
+	// Проверяем создание события каталога
+	ASSERT_NE(did, 0);
+	// Тип созданного события обязан быть каталогом
+	ASSERT_EQ(filesystem.type(did), awh::unit::fs_t::type_t::DIR);
+	// Разрушение созданного события каталога обязано быть безопасным
+	filesystem.destroy(did);
 }
 
 /**

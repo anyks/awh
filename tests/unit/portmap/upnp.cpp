@@ -584,3 +584,40 @@ TEST_F(PortmapUnitFixture, PortmapUpnpForeignLocationRefused) {
 	// Описание устройства читаться не обязано
 	ASSERT_EQ(igd.fetches(), 0);
 }
+
+/**
+ * @brief Проверка действий модуля перенаправления на свежем объекте без сети
+ *
+ * @details Заведение, снятие, продление, перечень и внешний адрес с пустым
+ *          и нулевым перенаправлением обязаны отказывать предсказуемо и не
+ *          висеть в ожидании устройства
+ *
+ */
+TEST_F(PortmapUnitFixture, PortmapActionsOnFreshObject) {
+	// Создаём объект модуля перенаправления портов без настройки
+	awh::unit::portmap_t portmap;
+	// Пустое перенаправление с включённым признаком пропуска
+	awh::unit::portmap_t::mapping_t mapping{};
+	// Включаем признак пропуска пустого перенаправления
+	mapping.enabled = true;
+	// Заведение пустого перенаправления обязано отказать
+	ASSERT_FALSE(portmap.open(mapping));
+	// Снятие пустого перенаправления обязано отказать
+	ASSERT_FALSE(portmap.close(mapping));
+	// Продление пустого перенаправления обязано отказать
+	ASSERT_FALSE(portmap.renew(mapping));
+	// Запрос перечня без устройства обязан запускаться и завершаться отказом обмена
+	ASSERT_TRUE(portmap.list());
+	portmap.stop();
+	// Запрос внешнего адреса без устройства обязан запускаться и завершаться отказом обмена
+	ASSERT_TRUE(portmap.external());
+	portmap.stop();
+	// Полностью нулевое перенаправление также обязано отказывать во всех действиях
+	awh::unit::portmap_t::mapping_t zero{};
+	// Заведение нулевого перенаправления обязано отказать
+	ASSERT_FALSE(portmap.open(zero));
+	// Снятие нулевого перенаправления обязано отказать
+	ASSERT_FALSE(portmap.close(zero));
+	// Продление нулевого перенаправления обязано отказать
+	ASSERT_FALSE(portmap.renew(zero));
+}

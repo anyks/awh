@@ -270,6 +270,14 @@ TEST_F(DNSUnitFixture, DnsEncodeDecodeNames) {
 	ASSERT_EQ(dns.encode("-leading.test"), "");
 	// Проверяем отказ имени с замыкающим дефисом
 	ASSERT_EQ(dns.encode("trailing-.test"), "");
+	// Двойная точка обязана отказывать кодированию целиком
+	ASSERT_EQ(dns.encode("double..dot.test"), "");
+	// Ведущая точка обязана отказывать кодированию целиком
+	ASSERT_EQ(dns.encode(".leading.test"), "");
+	// Завершающая точка обязана кодироваться сохранением точки
+	ASSERT_EQ(dns.encode("trailing.test."), "trailing.test.");
+	// Точка внутри декодирования обязана сохраняться
+	ASSERT_EQ(dns.decode("double.dot.test"), "double.dot.test");
 }
 
 /**

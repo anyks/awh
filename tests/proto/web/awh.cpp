@@ -1424,6 +1424,60 @@ TEST(AwhUnifiedTest, ClientModeMismatch){
 	EXPECT_TRUE(client.open(websocket));
 }
 /**
+ * @brief Проверка отказов единого сервера на недействительных вызовах
+ *
+ * @details Привязка слушателя к битой схеме, разрушение неизвестного события
+ *          и прослушивание без привязки обязаны отказывать предсказуемо
+ *
+ */
+TEST(AwhUnifiedTest, ServerRefusalsOnUnknownEvents){
+	// Создаём единый сервер без запуска
+	awh::server::awh_t server;
+	// Битая схема адреса слушателя обязана отказать в привязке
+	ASSERT_FALSE(server.bind(__awh_test_uri__("tcp://127.0.0.1/")));
+	// Адрес без явного порта обязан привязаться портом по умолчанию
+	ASSERT_TRUE(server.bind(__awh_test_uri__("http://127.0.0.1/")));
+	// Разрушение привязанного события обязано быть безопасным
+	server.destroy(424242);
+	// Разрушение неизвестного события обязано быть безопасным
+	server.destroy(424242);
+	// Разрушение нулевого события обязано быть безопасным
+	server.destroy(0);
+	// Прослушивание без привязки обязано отказать
+	ASSERT_FALSE(server.listen(100));
+	// Установка предельного размера сообщения обязана отработать без аварии
+	server.maxMessage(1024);
+	// Нулевой предел сообщения обязан отработать без аварии
+	server.maxMessage(0);
+}
+
+/**
+ * @brief Проверка отказов единого клиента в websocket-режиме на HTTP-запросах
+ *
+ * @details Синхронные HTTP-запросы в websocket-режиме обязаны отказывать
+ *          ошибкой без отправки, а открытие битой схемы обязано отказать
+ *
+ */
+TEST(AwhUnifiedTest, ClientWebsocketModeRefusesSyncHttp){
+	// Создаём единый клиент
+	awh::client::awh_t client;
+	// Выбираем websocket-режим
+	client.mode(awh::client::Awh::mode_t::WEBSOCKET);
+	// Адрес HTTP-назначения на локальной петле
+	const awh::uri_t http = __awh_test_uri__("http://127.0.0.1/");
+	// Синхронный GET в websocket-режиме обязан отказать ошибкой
+	const awh::client::Awh::response_t refused = client.get(http);
+	// Код ошибки отказа обязан быть ненулевым
+	ASSERT_NE(refused.error, 0);
+	// Открытие битой схемы обязано отказать
+	ASSERT_FALSE(client.open(__awh_test_uri__("tcp://127.0.0.1/")));
+	// Выбираем автоматический режим обратно
+	client.mode(awh::client::Awh::mode_t::AUTO);
+	// Открытие битой схемы в автоматическом режиме также обязано отказать
+	ASSERT_FALSE(client.open(__awh_test_uri__("tcp://127.0.0.1/")));
+}
+
+/**
  * @brief Проверка синхронного HTTP-запроса через HTTP-прокси с авторизацией из URL
  *
  */

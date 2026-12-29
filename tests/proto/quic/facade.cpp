@@ -1744,3 +1744,44 @@ TEST_F(QuicFacadeTest, UnitClientTargetAddressAndBulkCallback){
 	// Проверяем отказ цели уничтоженного события клиента
 	ASSERT_FALSE(client.setTarget(eid, loop.get()));
 }
+
+/**
+ * @brief Проверка локальных настроек кластера QUIC-сервера без запуска
+ *
+ * @details Имя, счётчик процессов, режим, возрождение и его пределы,
+ *          а также тип событий между процессами обязаны храниться
+ *          структурами параметров сервера без запуска кластера
+ *
+ */
+TEST_F(QuicFacadeTest, UnitQuicServerClusterLocalSettings){
+	// Создаём юнит сервера QUIC без контекста безопасности
+	awh::unit::quic_server_t server;
+	// Устанавливаем имя кластера сервера
+	server.clusterName("quic-cluster");
+	// Устанавливаем максимальное число процессов кластера
+	server.clusterCount(3);
+	// Без заведённого кластера счётчик процессов обязан читаться нулём
+	ASSERT_EQ(server.clusterCount(), 0);
+	// Семейство кластера без заведения обязано отсутствовать
+	ASSERT_EQ(static_cast <uint8_t> (server.clusterFamily()), static_cast <uint8_t> (awh::unit::cluster_t::family_t::NONE));
+	// Список воркеров кластера без заведения обязан быть пуст
+	ASSERT_TRUE(server.clusterWorkers().empty());
+	// Устанавливаем режим кластера включённым
+	server.clusterMode(awh::event::mode_t::ENABLED);
+	// Устанавливаем флаг автоматического возрождения процессов
+	server.clusterRebirth(true);
+	// Устанавливаем пределы защиты от цикла перезапусков
+	server.clusterRebirthLimit(2, 1000);
+	// Устанавливаем тип событий между процессами кластера
+	server.clusterSetTypeEventMessage(awh::event::type_t::STREAM);
+	// Сбрасываем число процессов кластера нулём
+	server.clusterCount(0);
+	// Проверяем сброшенное число процессов чтением обратно
+	ASSERT_EQ(server.clusterCount(), 0);
+	// Режим кластера обязан читаться из параметров сервера
+	ASSERT_EQ(static_cast <uint8_t> (server.clusterMode()), static_cast <uint8_t> (awh::event::mode_t::ENABLED));
+	// Отключаем режим кластера обратно
+	server.clusterMode(awh::event::mode_t::DISABLED);
+	// Отключённый режим кластера обязан читаться обратно
+	ASSERT_EQ(static_cast <uint8_t> (server.clusterMode()), static_cast <uint8_t> (awh::event::mode_t::DISABLED));
+}

@@ -194,7 +194,15 @@ TEST_F(DNSUnitFixture, TimerClearBeforeFireAndAll) {
 		// Снимаем все таймеры юнита разом
 		timer.clear();
 		// Заводим таймер, который унесёт разрушение юнита живым
-		(void)timer.timeout(60000);
+		const event::id_t carrier = timer.timeout(60000);
+		// Единый объект подписки таймера без обработчиков
+		awh::callback_t subscription;
+		// Регистрируем подписку на все активные таймеры юнита
+		timer.callback(subscription);
+		// Очистка неизвестного таймера обязана быть безопасной
+		timer.clear(424242);
+		// Живой таймер-носитель обязан оставаться активным после регистраций
+		ASSERT_GT(carrier, 0);
 		// Отмечаем завершённость сценария
 		done.store(true);
 		// Останавливаем сервер-лаунчер цикла

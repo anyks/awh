@@ -3819,3 +3819,51 @@ TEST_F(WebFacadeTest, EchoOverSctpH3Seqpacket){
 	ASSERT_EQ(result.code, 200);
 }
 #endif
+
+/**
+ * @brief Проверка отказов фасада web-сервера на недействительных вызовах
+ *
+ * @details Разрушение неизвестного события, прослушивание без события и
+ *          повторная инициализация обязаны отказывать предсказуемо
+ *
+ */
+TEST_F(WebFacadeTest, ServerRefusalsOnUnknownEvents){
+	// Создаём фасад web-сервера без запуска
+	awh::server::web_t server;
+	// Разрушение неизвестного события обязано быть безопасным
+	server.destroy(424242);
+	// Разрушение нулевого события обязано быть безопасным
+	server.destroy(0);
+	// Прослушивание без инициализированного события обязано отказать
+	ASSERT_FALSE(server.listen(100));
+	// Инициализируем событие сервера четвёртой версии адресации
+	const awh::event::id_t eid = server.init(awh::event::family_t::IPV4, awh::event::type_t::STREAM, awh::event::protocol_t::TCP);
+	// Событие сервера обязано быть создано с положительным идентификатором
+	ASSERT_GT(eid, 0);
+	// Повторная инициализация того же сервера обязана вернуть то же событие
+	ASSERT_EQ(server.init(awh::event::family_t::IPV4, awh::event::type_t::STREAM, awh::event::protocol_t::TCP), eid);
+	// Разрушение созданного события обязано быть безопасным
+	server.destroy(eid);
+	// Повторное разрушение снятого события обязано быть безопасным
+	server.destroy(eid);
+}
+
+/**
+ * @brief Проверка отказов фасада web-клиента без соединения
+ *
+ * @details Синхронные запросы, отправка и закрытие на клиенте без открытого
+ *          соединения обязаны отказывать предсказуемо и не висеть
+ *
+ */
+TEST_F(WebFacadeTest, ClientRefusalsWithoutConnection){
+	// Создаём фасад web-клиента без соединения
+	awh::client::web_t client;
+	// Отправка запроса без соединения обязана вернуть нулевой поток
+	ASSERT_EQ(client.send(proto::http::method_t::GET, "http://127.0.0.1/", proto::http::headers_t()), 0u);
+	// Отправка данных без соединения обязана вернуть нуль
+	ASSERT_EQ(client.send("data", 4), 0U);
+	// Отправка по неизвестному потоку обязана вернуть нуль
+	ASSERT_EQ(client.send(424242, "data", 4), 0U);
+	// Закрытие без соединения обязано быть безопасным
+	client.close();
+}
