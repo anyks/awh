@@ -1096,3 +1096,119 @@ TEST_F(DNSUnitFixture, DnsCacheDumpReloadRoundTrip) {
 	// Удаляем временный файл дампа проверки
 	(void) awh::fs::unlink(dumpPath);
 }
+
+/**
+ * @brief Проверка PTR-записи обратной зоны через резолвер
+ *
+ * @details Стаб отвечает PTR-записью вида 12 с именем host77.stub.test на
+ *          обратный вопрос: резолвер обязан разобрать её, положить адрес
+ *          в кэш по доменному имени записи и сообщить адрес списком и по одному
+ *
+ */
+TEST_F(DNSUnitFixture, DnsPtrRecordReported) {
+	// Создаём подставной сервер имён, отвечающий PTR-записью
+	DNSStubServer server;
+	// Запускаем подставной сервер имён с видом записи PTR
+	ASSERT_TRUE(server.start(0, false, 0, 0, 12));
+	// Проверяем, что порт сервером получен
+	ASSERT_GT(server.port(), static_cast <uint16_t> (0));
+	// Создаём объект DNS-резолвера
+	awh::unit::dns_t dns(awh::event::family_t::IPV4);
+	// Настраиваем резолвер на подставной сервер имён
+	this->setup(dns, server, TEST_DELAY, 1);
+	// Собираемый итог ответа сервера имён
+	struct seen_t {
+		// Признак получения списка адресов
+		bool list = false;
+		// Признак получения адреса по одному
+		bool single = false;
+		// Полученные адреса списком в виде строк
+		std::vector <std::string> addresses;
+		// Полученный адрес по одному в виде строки
+		std::string address;
+		// Полученное доменное имя адреса по одному
+		std::string domain;
+	};
+	// Собираемый итог ответа
+	seen_t seen;
+	// Объект работы с сетевыми адресами, которым адреса приводятся к строкам
+	awh::net_addr_t addr;
+	/**
+	 * Устанавливаем функцию обратного вызова на получение списка адресов
+	 */
+	dns.on <void (const awh::unit::dns_t::id_t, const awh::event::family_t, const std::string &, const std::vector <std::unique_ptr <awh::net::addr_t>> &)> (
+		"addresses", [&addr, &seen](const awh::unit::dns_t::id_t, const awh::event::family_t, const std::string &, const std::vector <std::unique_ptr <awh::net::addr_t>> & list) noexcept -> void {
+			// Запоминаем получение списка адресов
+			seen.list = true;
+			/**
+			 * Перебираем адреса списка в строки
+			 */
+			for(const auto & ip : list){
+				// Устанавливаем адрес объекту работы с адресами
+				addr.source(ip.get());
+				// Запоминаем адрес списка в виде строки
+				seen.addresses.push_back(static_cast <std::string> (addr));
+			}
+		}, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3, std::placeholders::_4
+	);
+	/**
+	 * Устанавливаем функцию обратного вызова на получение адреса по одному
+	 */
+	dns.on <void (const awh::unit::dns_t::id_t, const awh::event::family_t, const std::string &, const awh::net::addr_t *)> (
+		"address", [&addr, &seen](const awh::unit::dns_t::id_t, const awh::event::family_t, const std::string & domain, const awh::net::addr_t * ip) noexcept -> void {
+			// Запоминаем получение адреса по одному
+			seen.single = true;
+			// Запоминаем доменное имя адреса
+			seen.domain = domain;
+			// Если адрес передан
+			if(ip != nullptr){
+				// Устанавливаем адрес объекту работы с адресами
+				addr.source(ip);
+				// Запоминаем адрес по одному в виде строки
+				seen.address = static_cast <std::string> (addr);
+			}
+		}, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3, std::placeholders::_4
+	);
+	/**
+	 * Устанавливаем функцию обратного вызова на событие резолвера
+	 */
+	dns.on <void (const awh::event::status_t)> (
+		"status", [&dns](const awh::event::status_t status) noexcept -> void {
+			// Если резолвер запущен
+			if(status == awh::event::status_t::LAUNCHED)
+				// Запрашиваем PTR-запись обратного имени 192.0.2.77.in-addr.arpa
+				dns.request(dns.issue(), awh::unit::dns_t::record_t::PTR, "77.2.0.192.in-addr.arpa");
+		}, std::placeholders::_1
+	);
+	/**
+	 * Узел таймера, которым работа резолвера завершается
+	 */
+	awh::unit::timer_t timer;
+	// Заводим таймер остановки работы резолвера с запасом против срока ответа
+	const awh::event::id_t tid = timer.timeout(TEST_DELAY * 10);
+	// Устанавливаем функцию обратного вызова на срабатывание таймера
+	timer.on <void (const awh::event::id_t)> (
+		tid, [&dns, &timer](const awh::event::id_t) noexcept -> void {
+			// Останавливаем работу таймера остановки
+			timer.stop();
+			// Останавливаем работу резолвера
+			dns.stop();
+		}, std::placeholders::_1
+	);
+	// Запускаем работу резолвера
+	dns.start();
+	// Останавливаем подставной сервер имён
+	server.stop();
+	// Проверяем, что сервер вопрос принял
+	ASSERT_GE(server.received(), static_cast <uint32_t> (1));
+	// Проверяем получение списка адресов по PTR-записи
+	ASSERT_TRUE(seen.list);
+	// Проверяем получение адреса по одному по PTR-записи
+	ASSERT_TRUE(seen.single);
+	// Проверяем адрес PTR-записи списком
+	ASSERT_EQ(seen.addresses, std::vector <std::string>{"192.0.2.77"});
+	// Проверяем адрес PTR-записи по одному
+	ASSERT_EQ(seen.address, "192.0.2.77");
+	// Проверяем доменное имя PTR-записи по одному
+	ASSERT_EQ(seen.domain, "host77.stub.test");
+}

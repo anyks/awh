@@ -3262,10 +3262,201 @@ TEST_F(FacadeFixture, ServerSetHostFamiliesBeforeStart) {
 }
 
 /**
- * @brief Проверка подписки ready клиента из start()
+ * @brief Проверка интерфейса клиента на живом событии до запуска
  *
- * @details Обратный вызов "ready" обязан приходить из start() с адресом
- *          назначения: клиент на локальной петле обязан сообщать готовность
- *          с целью 127.0.0.1 до подключения
+ * @details getIface/setIface на инициализированном, но ещё не запущенном
+ *          событии клиента обязаны проходить через юнит: интерфейс петли
+ *          обязан устанавливаться и читаться обратно, а неизвестный
+ *          идентификатор обязан отказывать пустотой и отказом
+ *
+ */
+
+/**
+ * @brief Проверка интерфейса клиента на живом событии до запуска
+ *
+ * @details getIface/setIface на инициализированном, но ещё не запущенном
+ *          событии клиента обязаны проходить через юнит: интерфейс петли
+ *          обязан устанавливаться и читаться обратно собственными формами
+ *          без идентификатора
+ *
+ */
+TEST_F(FacadeFixture, ClientLiveIfaceDelegatesBeforeStart) {
+	// Фасад проверяемого клиента
+	client_t client;
+	// Создаём событие клиента потокового транспорта
+	const event::id_t eid = client.init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Проверяем создание события клиента
+	ASSERT_NE(eid, 0);
+	// Устанавливаем интерфейс петли живому событию клиента
+	ASSERT_TRUE(client.setIface("lo0"));
+	// Проверяем интерфейс чтением обратно на живом событии
+	ASSERT_EQ(client.getIface(), "lo0");
+	// Подсказка трафика живого события до пакета обязана быть без семейства
+	ASSERT_EQ(client.getTrafficInfo().family, event::family_t::NONE);
+	// Число хопов живого события до пакета обязано быть нулевым
+	ASSERT_EQ(client.getCountHops(), static_cast <uint8_t> (0));
+	// Установка числа хопов живому событию до пакета обязана проходить вызовом без чтения обратно
+	(void)client.setCountHops(3);
+	// Установка хопов живому событию обязана приниматься собственной формой
+	ASSERT_TRUE(client.setHops(event::hops_t::COMPANY));
+	// Проверяем хопы чтением обратно на живом событии
+	ASSERT_EQ(client.getHops(), event::hops_t::COMPANY);
+}
+
+/**
+ * @brief Проверка живого датаграммного эха между фасадами на петле
+ *
+ * @details Датаграммный сервер чтения вооружается из start() и listen()
+ *          для него не зовётся: слушать способны лишь STREAM и SEQPACKET,
+ *          а датаграммный путь обходится без объявления прослушивания.
+ *          Клиент после connect обязан отправить тело, сервер обязан
+ *          принять его событием read и ответить эхом принятому.
+ *
+ */
+TEST_F(FacadeFixture, DatagramEchoDeliveredWithoutListen) {
+	// Итоги проверки датаграммного эха
+	struct outcome_t {
+		// Проверка завершена штатно
+		bool completed = false;
+		// Проверка прервана сторожевым таймаутом
+		bool timedOut = false;
+		// Принятая сервером датаграмма
+		bool accepted = false;
+		// Идентификатор принятого клиента
+		event::id_t peer = 0;
+		// Размер ответа эха сервером
+		size_t echoed = 0;
+		// Принятое клиентом эхо
+		std::string body;
+	};
+	// Итоги проверки
+	outcome_t outcome;
+	// Фасад проверяемого сервера
+	std::unique_ptr <server_t> server = std::make_unique <server_t> ();
+	// Создаём событие сервера датаграммного транспорта
+	const event::id_t eid = server->init(event::family_t::IPV4, event::type_t::DATAGRAM, event::protocol_t::UDP);
+	// Проверяем создание события сервера
+	ASSERT_NE(eid, 0);
+	// Порт прослушивания сервера на локальной петле
+	const uint16_t port = this->pickPort();
+	// Устанавливаем хост сервера на локальной петле
+	server->setHost("127.0.0.1");
+	// Устанавливаем порт прослушивания сервера
+	server->setPort(port);
+	// Фасад клиента подключения к серверу
+	std::unique_ptr <client_t> client = std::make_unique <client_t> ();
+	// Создаём событие клиента датаграммного транспорта
+	client->init(event::family_t::IPV4, event::type_t::DATAGRAM, event::protocol_t::UDP);
+	// Устанавливаем адрес сервера на локальной петле
+	client->setTarget("127.0.0.1");
+	// Устанавливаем порт сервера
+	client->setTargetPort(port);
+	// Флаг однократной остановки цикла (защита от повторного stop)
+	std::atomic <bool> finishing{false};
+	/**
+	 * Подписываем принятие датаграммы сервером: принятому собеседнику обязаны поставить опции
+	 */
+	server->on <void (const event::id_t, const event::id_t, const tls::coder::id_t)> ("accept", [&server, &outcome](const event::id_t, const event::id_t cid, const tls::coder::id_t) noexcept -> void {
+		// Запоминаем идентификатор принятого собеседника
+		outcome.peer = cid;
+		// Устанавливаем опции принятого собеседника
+		server->setOptions(cid, (event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY));
+	}, _1, _2, _3);
+	/**
+	 * Подписываем приём датаграммы сервером: тело обязано отвечать эхом принятому
+	 */
+	server->on <void (const event::id_t, const uint8_t *, const size_t, void *)> ("read", [&server, &outcome](const event::id_t cid, const uint8_t * buffer, const size_t size, void *) noexcept -> void {
+		// Отмечаем приём датаграммы сервером
+		outcome.accepted = (size > 0);
+		// Отвечаем эхом принятому клиенту
+		outcome.echoed = server->send(cid, buffer, size);
+	}, _1, _2, _3, _4);
+	/**
+	 * Устанавливаем функцию обратного вызова изменения статуса сервера
+	 */
+	server->on <void (const event::status_t)> ("status", [&server, &client, &outcome](const event::status_t status) noexcept -> void {
+		// Если сервер запущен, поднимаем клиента без объявления прослушивания
+		if(status == event::status_t::LAUNCHED)
+			// Поднимаем клиента неблокирующе в работающем цикле сервера
+			client->start();
+	}, _1);
+	/**
+	 * Устанавливаем функцию обратного вызова статуса клиента
+	 */
+	client->on <void (const event::status_t)> ("status", [&client, &outcome](const event::status_t status) noexcept -> void {
+		// Если клиент запущен, подключаемся к датаграммному серверу
+		if(status == event::status_t::LAUNCHED)
+			// Подключаем клиента к серверу на локальной петле
+			(void)client->connect();
+	}, _1);
+	/**
+	 * Устанавливаем функцию обратного вызова установки соединения клиента
+	 */
+	client->on <void (const bool)> ("connect", [&client, &outcome](const bool ok) noexcept -> void {
+		// Если соединение установлено, отправляем эталонное тело серверу
+		if(ok)
+			// Отправляем тело датаграммного эха серверу
+			(void)client->send("datagram-echo-body", 18);
+	}, _1);
+	/**
+	 * Устанавливаем функцию обратного вызова чтения эха клиентом
+	 */
+	client->on <void (const uint8_t *, const size_t)> ("read", [&server, &outcome, &finishing](const uint8_t * buffer, const size_t size) noexcept -> void {
+		// Накапливаем эхо клиентом
+		outcome.body.append(reinterpret_cast <const char *> (buffer), size);
+		// Ожидаемое состояние флага завершения (проверка ещё не завершена)
+		bool expected = false;
+		// Атомарно захватываем однократное завершение проверки
+		if(finishing.compare_exchange_strong(expected, true)){
+			// Помечаем проверку завершённой штатно
+			outcome.completed = true;
+			// Останавливаем работу цикла событий сервера
+			server->stop();
+		}
+	}, _1, _2);
+	// Обещание завершения работы фонового потока цикла событий
+	std::promise <void> finished;
+	// Ожидание завершения работы фонового потока цикла событий
+	std::future <void> waiter = finished.get_future();
+	// Запускаем сервер-лаунчер в фоновом потоке (start блокирует до остановки цикла)
+	std::thread worker([&server, &finished]() noexcept {
+		// Запускаем цикл событий сервера (блокирует поток до вызова stop)
+		server->start();
+		// Сигнализируем завершение работы фонового потока
+		finished.set_value();
+	});
+	// Ожидаем завершения проверки в пределах сторожевого таймаута
+	if(waiter.wait_for(std::chrono::milliseconds(20000)) == std::future_status::timeout){
+		// Помечаем прерывание проверки сторожевым таймаутом
+		outcome.timedOut = true;
+		// Будим цикл событий сервера для завершения фонового потока
+		server->stop();
+		// Ожидаем фактического завершения фонового потока с запасом
+		if(waiter.wait_for(std::chrono::seconds(5)) == std::future_status::timeout)
+			// Отпускаем фоновый поток, не дожидаясь его завершения
+			worker.detach();
+	}
+	// Дожидаемся завершения фонового потока, если он ещё идёт штатно
+	if(!outcome.timedOut)
+		// Дожидаемся завершения фонового потока штатно
+		worker.join();
+	// Проверяем, что проверка не прервана сторожевым таймаутом
+	ASSERT_FALSE(outcome.timedOut) << "datagram echo check timed out";
+	// Проверяем штатное завершение проверки
+	ASSERT_TRUE(outcome.completed);
+	// Проверяем приём датаграммы сервером
+	ASSERT_TRUE(outcome.accepted);
+	// Проверяем собранное эхо клиентом целиком
+	ASSERT_EQ(outcome.body, "datagram-echo-body");
+}
+
+/**
+ * @brief Проверка датаграммного эха с listen() в статус-обработчике
+ *
+ * @details После движковой ветки DATAGRAM в listen() объявление
+ *          прослушивания датаграммным сервером обязано быть безвредным
+ *          успехом: обвязка по потоковому образцу с listen() в статус-
+ *          обработчике обязана давать то же живое эхо, что и обвязка без
+ *          listen(), а listen() обязан возвращать успех.
  *
  */

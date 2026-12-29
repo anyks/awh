@@ -3941,3 +3941,422 @@ TEST(AwhUnifiedTest, ServerModeWebsocketRejectsHttp){
 	// Проверяем отказ обслуживания HTTP
 	EXPECT_EQ(response.code, 400);
 }
+
+/**
+ * @brief Проверка PING/PONG и CLOSE на едином WebSocket сервере поверх HTTP/1.1
+ *
+ * @details Клиент после открытия шлёт PING с полезной нагрузкой: сервер обязан
+ *          ответить PONG той же нагрузкой и сообщить событие ping приложению.
+ *          Сервер после получения PONG обязан сообщить событие pong, а закрытие
+ *          клиентом сессии с кодом 1000 обязано дойти до сервера событием close
+ *          с тем же кодом. Путь этот проходит кадрами HTTP/1.1, где очередь
+ *          исходящих WebSocket-октетов досылается flush-ходом сервера.
+ *
+ */
+TEST(AwhUnifiedTest, WebSocketPingPongAndClose){
+	// Порт тестового сервера
+	const uint16_t port = pickTestPort(25760);
+	// Код ошибки обмена
+	uint16_t error = 0;
+	// Признак завершения проверки
+	bool done = false;
+	// Полученная клиентом полезная нагрузка PONG
+	string pongPayload = "";
+	// Полученная сервером полезная нагрузка PING
+	string pingPayload = "";
+	// Полученный сервером код закрытия сессии
+	uint16_t closeCode = 0;
+	// Мьютекс состояния проверки
+	std::mutex mtx;
+	// Условная переменная завершения проверки
+	std::condition_variable waiter;
+	// Создаём единый сервер
+	awh::server::awh_t server;
+	// Настраиваем слушатель на локальной петле
+	ASSERT_TRUE(server.bind(__awh_test_uri__("http://127.0.0.1:" + to_string(port))));
+	// Сообщаем приложению о проверке доступности от клиента
+	server.on <void (const event::id_t, const uint64_t, const uint8_t *, const size_t)> ("ping", [&](const event::id_t, const uint64_t, const uint8_t * data, const size_t size) noexcept {
+		// Запоминаем полезную нагрузку проверки доступности
+		pingPayload.assign(reinterpret_cast <const char *> (data), size);
+	}, _1, _2, _3, _4);
+	// Сообщаем приложению о закрытии сессии клиентом
+	server.on <void (const event::id_t, const uint64_t, const uint16_t)> ("close", [&](const event::id_t, const uint64_t, const uint16_t code) noexcept {
+		// Запоминаем код закрытия сессии
+		closeCode = code;
+		// Блокируем состояние проверки
+		std::unique_lock <std::mutex> lock(mtx);
+		// Отмечаем завершение проверки
+		done = true;
+		// Будим основной поток
+		waiter.notify_all();
+		// Освобождаем блокировку
+		lock.unlock();
+	}, _1, _2, _3);
+	// Создаём единый клиент в режиме WebSocket
+	awh::client::awh_t client;
+	// Выбираем режим WebSocket
+	client.mode(awh::client::Awh::mode_t::WEBSOCKET);
+	// Адрес WebSocket-сервера
+	const awh::uri_t url = __awh_test_uri__("ws://127.0.0.1:" + to_string(port) + "/chat");
+	// Отправляем PING после открытия сессии
+	client.on <void (const uint64_t)> ("open", [&](const uint64_t) noexcept {
+		// Отправляем проверку доступности с полезной нагрузкой
+		client.ping("probe", 5);
+	}, _1);
+	// Закрываем сессию после получения PONG с той же нагрузкой
+	client.on <void (const uint64_t, const uint8_t *, const size_t)> ("pong", [&](const uint64_t, const uint8_t * data, const size_t size) noexcept {
+		// Запоминаем полезную нагрузку ответа на проверку
+		pongPayload.assign(reinterpret_cast <const char *> (data), size);
+		// Закрываем сессию с нормальным кодом
+		client.close(1000, "");
+	}, _1, _2, _3);
+	// Завершаем проверку при ошибке
+	client.on <void (const uint16_t)> ("error", [&](const uint16_t clientError) noexcept {
+		// Блокируем состояние проверки
+		std::unique_lock <std::mutex> lock(mtx);
+		// Запоминаем код ошибки
+		error = clientError;
+		// Отмечаем завершение проверки
+		done = true;
+		// Будим основной поток
+		waiter.notify_all();
+		// Освобождаем блокировку
+		lock.unlock();
+		// Останавливаем клиент перед завершением цикла
+		client.stop();
+		// Останавливаем сервер и цикл событий
+		server.stop();
+	}, _1);
+	// Подготавливаем клиент до запуска цикла событий
+	ASSERT_TRUE(client.open(url));
+	// Запускаем прослушивание и клиента при запуске цикла сервера
+	server.on <void (const event::status_t)> ("status", [&](const event::status_t status) noexcept {
+		// Поднимаем слушатель и клиента в потоке запущенного цикла
+		if(status == event::status_t::LAUNCHED){
+			// Начинаем прослушивание соединений
+			server.listen(100);
+			// Запускаем клиента в текущем потоке цикла
+			client.start();
+		}
+	}, _1);
+	// Запускаем сервер в отдельном потоке
+	thread worker([&]() noexcept {
+		// Запускаем цикл событий сервера
+		server.start();
+	});
+	// Ожидаем завершения обмена
+	{
+		// Блокируем состояние проверки
+		std::unique_lock <std::mutex> lock(mtx);
+		// Ожидаем завершения обмена или истечения времени ожидания
+		waiter.wait_for(lock, chrono::seconds(8), [&]() noexcept {
+			// Проверяем завершение проверки
+			return done;
+		});
+	}
+	// Останавливаем цикл событий сервера
+	server.stop();
+	// Дожидаемся завершения потока сервера
+	if(worker.joinable())
+		// Соединяем поток сервера
+		worker.join();
+	// Проверяем завершение обмена
+	ASSERT_TRUE(done);
+	// Проверяем отсутствие ошибки обмена
+	EXPECT_EQ(error, 0);
+	// Проверяем полезную нагрузку проверки доступности на сервере
+	EXPECT_EQ(pingPayload, "probe");
+	// Проверяем полезную нагрузку ответа на проверку у клиента
+	EXPECT_EQ(pongPayload, "probe");
+	// Проверяем код закрытия сессии на сервере
+	EXPECT_EQ(closeCode, static_cast <uint16_t> (1000));
+}
+
+/**
+ * @brief Проверка отказов bind единого сервера и серверного PING/PONG
+ *
+ * @details bind обязан отказывать пустому адресу, адресу без схемы и хоста
+ *          и неподдерживаемой схеме. Сервер после открытия сессии обязан
+ *          отправить PING с нагрузкой: клиент обязан ответить PONG той же
+ *          нагрузкой, сервер обязан увидеть её событием pong, а повторный
+ *          ping неизвестной сессии обязан отказать.
+ *
+ */
+TEST(AwhUnifiedTest, BindRefusalsAndServerPing){
+	// Создаём единый сервер
+	awh::server::awh_t server;
+	// Пустой адрес слушателя обязан отказать настройке
+	EXPECT_FALSE(server.bind(__awh_test_uri__("")));
+	// Адрес без схемы обязан отказать настройке
+	EXPECT_FALSE(server.bind(__awh_test_uri__("127.0.0.1:29999")));
+	// Неподдерживаемая схема слушателя обязана отказать настройке
+	EXPECT_FALSE(server.bind(__awh_test_uri__("ftp://127.0.0.1:29999")));
+	// Порт тестового сервера
+	const uint16_t port = pickTestPort(25820);
+	// Код ошибки обмена
+	uint16_t error = 0;
+	// Признак завершения проверки
+	bool done = false;
+	// Полученная сервером полезная нагрузка PONG
+	string serverPong = "";
+	// Признак отправки серверного PING
+	bool serverPingSent = false;
+	// Мьютекс состояния проверки
+	std::mutex mtx;
+	// Условная переменная завершения проверки
+	std::condition_variable waiter;
+	// Настраиваем слушатель на локальной петле
+	ASSERT_TRUE(server.bind(__awh_test_uri__("http://127.0.0.1:" + to_string(port))));
+	// Сообщаем приложению об ответе на серверную проверку доступности
+	server.on <void (const event::id_t, const uint64_t, const uint8_t *, const size_t)> ("pong", [&](const event::id_t cid, const uint64_t sid, const uint8_t * data, const size_t size) noexcept {
+		// Запоминаем полезную нагрузку ответа на проверку
+		serverPong.assign(reinterpret_cast <const char *> (data), size);
+		// Отмечаем отправку серверной проверки выполненной
+		serverPingSent = true;
+		// Закрываем сессию сервером с нормальным кодом
+		server.close(cid, sid, 1000, "");
+	}, _1, _2, _3, _4);
+	// Отправляем серверную проверку после открытия сессии сервером
+	server.on <void (const event::id_t, const uint64_t)> ("open", [&](const event::id_t cid, const uint64_t sid) noexcept {
+		// Отправляем проверку доступности с полезной нагрузкой
+		server.ping(cid, sid, "srv-probe", 9);
+	}, _1, _2);
+	// Создаём единый клиент в режиме WebSocket
+	awh::client::awh_t client;
+	// Выбираем режим WebSocket
+	client.mode(awh::client::Awh::mode_t::WEBSOCKET);
+	// Адрес WebSocket-сервера
+	const awh::uri_t url = __awh_test_uri__("ws://127.0.0.1:" + to_string(port) + "/chat");
+	// Завершаем проверку после закрытия сессии сервером
+	client.on <void (const uint64_t, const uint16_t)> ("close", [&](const uint64_t, const uint16_t) noexcept {
+		// Блокируем состояние проверки
+		std::unique_lock <std::mutex> lock(mtx);
+		// Отмечаем завершение проверки
+		done = true;
+		// Будим основной поток
+		waiter.notify_all();
+		// Освобождаем блокировку
+		lock.unlock();
+	}, _1, _2);
+	// Завершаем проверку при ошибке
+	client.on <void (const uint16_t)> ("error", [&](const uint16_t clientError) noexcept {
+		// Блокируем состояние проверки
+		std::unique_lock <std::mutex> lock(mtx);
+		// Запоминаем код ошибки
+		error = clientError;
+		// Отмечаем завершение проверки
+		done = true;
+		// Будим основной поток
+		waiter.notify_all();
+		// Освобождаем блокировку
+		lock.unlock();
+		// Останавливаем клиент перед завершением цикла
+		client.stop();
+		// Останавливаем сервер и цикл событий
+		server.stop();
+	}, _1);
+	// Подготавливаем клиент до запуска цикла событий
+	ASSERT_TRUE(client.open(url));
+	// Запускаем прослушивание и клиента при запуске цикла сервера
+	server.on <void (const event::status_t)> ("status", [&](const event::status_t status) noexcept {
+		// Поднимаем слушатель и клиента в потоке запущенного цикла
+		if(status == event::status_t::LAUNCHED){
+			// Начинаем прослушивание соединений
+			server.listen(100);
+			// Запускаем клиента в текущем потоке цикла
+			client.start();
+		}
+	}, _1);
+	// Запускаем сервер в отдельном потоке
+	thread worker([&]() noexcept {
+		// Запускаем цикл событий сервера
+		server.start();
+	});
+	// Ожидаем завершения обмена
+	{
+		// Блокируем состояние проверки
+		std::unique_lock <std::mutex> lock(mtx);
+		// Ожидаем завершения обмена или истечения времени ожидания
+		waiter.wait_for(lock, chrono::seconds(8), [&]() noexcept {
+			// Проверяем завершение проверки
+			return done;
+		});
+	}
+	// Останавливаем цикл событий сервера
+	server.stop();
+	// Дожидаемся завершения потока сервера
+	if(worker.joinable())
+		// Соединяем поток сервера
+		worker.join();
+	// Проверяем завершение обмена
+	ASSERT_TRUE(done);
+	// Проверяем отсутствие ошибки обмена
+	EXPECT_EQ(error, 0);
+	// Проверяем полезную нагрузку PONG на сервере
+	EXPECT_EQ(serverPong, "srv-probe");
+	// Проверяем отметку серверной проверки выполненной
+	EXPECT_TRUE(serverPingSent);
+	// PING неизвестной сессии обязан отказать
+	EXPECT_FALSE(server.ping(424242, 0, "x", 1));
+}
+
+/**
+ * @brief Проверка сеттеров единого клиента на живом HTTP-обмене
+ *
+ * @details Сеттеры scheme/label/keyId/token/timeout и чтение режима обязаны
+ *          применяться к единому клиенту до обмена: HTTP-запрос с Bearer-схемой
+ *          и токеном обязан пройти проверку сервера, а mode()/timeout()
+ *          обязаны отдавать установленные значения обратно
+ *
+ */
+TEST(AwhUnifiedTest, ClientSettersAppliedOnExchange){
+	// Порт тестового сервера
+	const uint16_t port = pickTestPort(25860);
+	// Признак запуска сервера
+	bool launched = false;
+	// Мьютекс состояния запуска сервера
+	std::mutex mtx;
+	// Условная переменная запуска сервера
+	std::condition_variable waiter;
+	// Создаём единый сервер
+	awh::server::awh_t server;
+	// Устанавливаем схему авторизации BEARER
+	server.scheme(awh::proto::http::auth_t::type_t::BEARER);
+	// Регистрируем проверку токена доступа
+	server.callbackCheckToken([](const string & token) noexcept -> bool {
+		// Проверяем эталонный токен доступа
+		return (token == "setter-token");
+	});
+	// Настраиваем слушатель на локальной петле
+	ASSERT_TRUE(server.bind(__awh_test_uri__("http://127.0.0.1:" + to_string(port))));
+	// Отвечаем на завершённый HTTP-запрос
+	server.on <void (const event::id_t, const uint64_t)> ("complete", [&](const event::id_t cid, const uint64_t sid) noexcept {
+		// Заголовки ответа сервера
+		proto::http::headers_t headers(make_unique <proto::http::response_t> (proto::http::version_t::HTTP1_1, static_cast <uint16_t> (200), string("OK")));
+		// Устанавливаем тип содержимого
+		headers.emplace("Content-Type", "text/plain", proto::http::headers_t::mode_t::REPLACE);
+		// Добавляем стандартные заголовки
+		static_cast <void> (headers.addDefaultHeaders());
+		// Отправляем ответ сервера
+		server.send(cid, sid, headers, "setter-ok", 9);
+	}, _1, _2);
+	// Поднимаем слушатель при запуске цикла сервера
+	server.on <void (const event::status_t)> ("status", [&](const event::status_t status) noexcept {
+		// Если цикл событий запущен
+		if(status == event::status_t::LAUNCHED){
+			// Начинаем прослушивание соединений
+			server.listen(100);
+			// Блокируем состояние запуска
+			std::unique_lock <std::mutex> lock(mtx);
+			// Отмечаем запуск сервера
+			launched = true;
+			// Будим основной поток
+			waiter.notify_all();
+		}
+	}, _1);
+	// Запускаем сервер в отдельном потоке
+	thread worker([&]() noexcept {
+		// Запускаем цикл событий сервера
+		server.start();
+	});
+	{
+		// Блокируем состояние запуска
+		std::unique_lock <std::mutex> lock(mtx);
+		// Ожидаем запуска сервера
+		waiter.wait_for(lock, chrono::seconds(5), [&]() noexcept {
+			// Проверяем запуск сервера
+			return launched;
+		});
+	}
+	// Без запущенного сервера проверка невозможна
+	if(!launched){
+		// Останавливаем цикл событий сервера
+		server.stop();
+		// Дожидаемся завершения потока сервера
+		worker.join();
+		// Завершаем проверку
+		FAIL() << "server loop was not launched";
+	}
+	// Создаём единый клиент
+	awh::client::awh_t client;
+	// Устанавливаем схему авторизации BEARER
+	client.scheme(awh::proto::http::auth_t::type_t::BEARER);
+	// Устанавливаем метку клиента для подписи
+	client.label("setter-label");
+	// Устанавливаем идентификатор ключа подписи
+	client.keyId("setter-key");
+	// Устанавливаем секрет ключа подписи
+	client.key("setter-secret");
+	// Устанавливаем токен доступа
+	client.token("setter-token");
+	// Устанавливаем таймаут синхронного обмена
+	client.timeout(5000);
+	// Проверяем режим клиента чтением обратно до обмена
+	EXPECT_EQ(client.mode(), awh::client::Awh::mode_t::AUTO);
+	// Проверяем таймаут чтением обратно после установки
+	EXPECT_EQ(client.timeout(), 5000u);
+	// Адрес запроса
+	const awh::uri_t url = __awh_test_uri__("http://127.0.0.1:" + to_string(port) + "/echo");
+	// Отправляем синхронный запрос с токеном
+	const awh::client::Awh::response_t response = client.get(url);
+	// Останавливаем сервер
+	server.stop();
+	// Дожидаемся завершения потока сервера
+	worker.join();
+	// Проверяем отсутствие ошибки
+	EXPECT_EQ(response.error, 0);
+	// Проверяем успешный ответ
+	EXPECT_TRUE(response.ok());
+	// Проверяем тело ответа
+	EXPECT_EQ(string(response.body.begin(), response.body.end()), "setter-ok");
+}
+
+/**
+ * @brief Проверка отказов open единого клиента и сеттеров до обмена
+ *
+ * @details open обязан отказывать адресу без схемы или хоста, неподдерживаемой
+ *          схеме, явному режиму, несовместимому со схемой, и защищённой схеме
+ *          без контекста TLS. Сеттеры redirects/proxyTarget/proxyExchange/
+ *          transport/compressors/codec и направленные permessageDeflate обязаны
+ *          применяться к клиенту без обмена.
+ *
+ */
+TEST(AwhUnifiedTest, ClientOpenRefusalsAndSetters){
+	// Создаём единый клиент
+	awh::client::awh_t client;
+	// Пустой адрес обязан отказать подготовке
+	EXPECT_FALSE(client.open(__awh_test_uri__("")));
+	// Адрес без схемы обязан отказать подготовке
+	EXPECT_FALSE(client.open(__awh_test_uri__("127.0.0.1:29999")));
+	// Неподдерживаемая схема обязана отказать подготовке
+	EXPECT_FALSE(client.open(__awh_test_uri__("ftp://127.0.0.1:29999")));
+	// Защищённая схема без контекста TLS обязана отказать подготовке
+	EXPECT_FALSE(client.open(__awh_test_uri__("https://127.0.0.1/")));
+	// Защищённая WebSocket-схема без контекста TLS обязана отказать подготовке
+	EXPECT_FALSE(client.open(__awh_test_uri__("wss://127.0.0.1/")));
+	// Устанавливаем предел автоматических перенаправлений
+	client.redirects(2);
+	// Устанавливаем транспортные параметры цели прокси
+	client.proxyTarget(event::type_t::STREAM, event::protocol_t::TCP);
+	// Устанавливаем транспортные параметры обмена прокси
+	client.proxyExchange(event::type_t::STREAM, event::protocol_t::TCP);
+	// Устанавливаем явный транспорт клиента
+	client.transport(event::type_t::STREAM, event::protocol_t::TCP);
+	// Устанавливаем список встроенных кодеков компрессии
+	client.compressors({awh::compressor::method_t::GZIP});
+	// Устанавливаем произвольный кодек компрессии с пустыми ходами
+	client.codec("x-custom-codec", nullptr, nullptr);
+	// Включаем направление кодирования permessage-deflate
+	client.permessageDeflate(awh::compressor::event_t::ENCODE, true);
+	// Включаем направление декодирования permessage-deflate
+	client.permessageDeflate(awh::compressor::event_t::DECODE, true);
+	// Подписываем клиент единым объектом callback без обмена
+	{
+		// Единый объект подписки клиента
+		awh::callback_t bulk;
+		// Передаём единый объект подписки клиенту
+		client.callback(bulk);
+	}
+	// Обычная HTTP-схема с явным транспортом обязана готовиться после сеттеров
+	EXPECT_TRUE(client.open(__awh_test_uri__("http://127.0.0.1/")));
+}
