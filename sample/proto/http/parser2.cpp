@@ -336,11 +336,11 @@ static void sampleDataSource() noexcept {
 	// Отправляем заголовки ответа (тело выдаст pull-источник)
 	server.sendHeaders(sid, response, false);
 	// Общий размер отдаваемого файла (больше окна flow control 65535)
-	constexpr size_t TOTAL = 500000;
-	// Счётчик выданных источником байт
-	auto offset = make_shared <size_t> (0);
+	static constexpr size_t TOTAL = 500000;
 	// Счётчик вызовов источника
 	auto calls = make_shared <size_t> (0);
+	// Счётчик выданных источником байт
+	auto offset = make_shared <size_t> (0);
 	/**
 	 * Pull-источник - альтернатива sendData для больших тел: парсер сам
 	 * запрашивает данные ровно тогда, когда открыто окно flow control и есть
