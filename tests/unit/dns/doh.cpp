@@ -1486,3 +1486,32 @@ TEST_F(DOHUnitFixture, DohMaskingHandshakeTest) {
 	// Проверяем, что ECH принят сервером
 	ASSERT_TRUE(server.shrouded());
 }
+
+/**
+ * @brief Проверка отказа DoH без имени сервера
+ *
+ * @details Резолвер DoH без заданного имени сервера обязан завершаться
+ *          отказом разрешения с ошибкой, а не зависанием: отправка без
+ *          конфигурации обязана планировать отказ соединения
+ *
+ */
+TEST_F(DOHUnitFixture, DohWithoutServerNameRefused) {
+	// Создаём подставной DoH-сервер
+	DOHStubServer server(this->_certificate, this->_privateKey);
+	// Запускаем сервер, отвечающий сразу
+	ASSERT_TRUE(server.start(0, false));
+	// Создаём резолвер
+	awh::unit::dns_t dns(awh::event::family_t::IPV4);
+	// Настраиваем резолвер на подставной сервер
+	this->setupDoh(dns, server, TEST_DELAY, 1);
+	// Снимаем имя сервера: конфигурация DoH неполна без него
+	dns.setServerName("");
+	// Разрешаем доменное имя
+	const doh_outcome_t result = this->resolveDoh(dns, {POST_DOMAIN});
+	// Останавливаем подставной сервер
+	server.stop();
+	// Проверяем отсутствие полученного адреса без имени сервера
+	ASSERT_FALSE(result.outcome.resolved);
+	// Проверяем завершение отказом либо ошибкой без зависания
+	ASSERT_TRUE(result.outcome.failed || result.errored) << "no refusal without server name";
+}

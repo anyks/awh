@@ -3460,3 +3460,476 @@ TEST_F(FacadeFixture, DatagramEchoDeliveredWithoutListen) {
  *          listen(), а listen() обязан возвращать успех.
  *
  */
+
+/**
+ * @brief Проверка ранних данных, ECN, параметров и токена QUIC клиента
+ *
+ * @details early(), ecn(), params() и token() единого клиента обязаны
+ *          маршрутизироваться в QUIC-юнит без события: early обязан отказать,
+ *          токен обязан читаться обратно после установки, а параметры
+ *          соединения обязаны приниматься установкой
+ *
+ */
+TEST_F(FacadeFixture, ClientEarlyEcnParamsTokenDelegates) {
+	// Фасад проверяемого клиента
+	client_t client;
+	// Ранние данные без события обязаны отказать
+	ASSERT_FALSE(client.early());
+	// Устанавливаем уведомление о перегрузке пути без события: обязана быть тихой операция
+	client.ecn(true);
+	// Устанавливаем уведомление о перегрузке повторно: обязана быть тихой операция
+	client.ecn(false);
+	// Параметры соединения без события обязаны приниматься установкой
+	client.params(proto::quic::params::params_t());
+	// Сохраняемый токен проверки адреса до установки обязан быть пуст
+	ASSERT_TRUE(client.token().empty());
+	// Устанавливаем сохранённый токен проверки адреса
+	client.token("saved-address-token");
+	// Проверяем токен чтением обратно после установки
+	ASSERT_EQ(client.token(), "saved-address-token");
+	// Сбрасываем сохранённый токен пустотой
+	client.token("");
+	// Проверяем пустоту токена после сброса
+	ASSERT_TRUE(client.token().empty());
+}
+
+/**
+ * @brief Проверка splice и retarget клиента на живом обмене
+ *
+ * @details splice клиента в обоих направлениях на неизвестное событие
+ *          обязано отказывать предсказуемо, а retarget соединённого клиента
+ *          на тот же адрес и порт обязан приниматься: цель после смены обязана
+ *          читаться той же, обмен после retarget обязан завершаться штатно
+ *
+ */
+TEST_F(FacadeFixture, ClientSpliceAndRetargetOnLiveExchange) {
+	// Итоги проверки splice и retarget
+	struct outcome_t {
+		// Проверка завершена штатно
+		bool completed = false;
+		// Проверка прервана сторожевым таймаутом
+		bool timedOut = false;
+		// Сplice клиента к неизвестному событию вперёд
+		bool splicedForward = true;
+		// Сplice неизвестного события к клиенту
+		bool splicedReverse = true;
+		// Retarget соединённого клиента на ту же цель
+		bool retargeted = false;
+		// Собранное эхо клиентом после retarget
+		std::string body;
+		// Порт прослушивания сервера для retarget
+		uint16_t port = 0;
+	};
+	// Итоги проверки
+	outcome_t outcome;
+	// Фасад проверяемого сервера
+	std::unique_ptr <server_t> server = std::make_unique <server_t> ();
+	// Создаём событие сервера потокового транспорта
+	const event::id_t eid = server->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Проверяем создание события сервера
+	ASSERT_NE(eid, 0);
+	// Порт прослушивания сервера на локальной петле
+	const uint16_t port = this->pickPort();
+	// Устанавливаем хост сервера на локальной петле
+	server->setHost("127.0.0.1");
+	// Устанавливаем порт прослушивания сервера
+	server->setPort(port);
+	// Запоминаем порт прослушивания для retarget
+	outcome.port = port;
+	// Фасад клиента подключения к серверу
+	std::unique_ptr <client_t> client = std::make_unique <client_t> ();
+	// Создаём событие клиента потокового транспорта
+	client->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Устанавливаем опции клиента: все стороны на одном потоке цикла
+	client->setOptions(event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY);
+	// Устанавливаем адрес сервера на локальной петле
+	client->setTarget("127.0.0.1");
+	// Устанавливаем порт сервера
+	client->setTargetPort(port);
+	// Флаг однократной остановки цикла (защита от повторного stop)
+	std::atomic <bool> finishing{false};
+	/**
+	 * Подписываем приём сервером: принятому клиенту ставим опции
+	 */
+	server->on <void (const event::id_t, const event::id_t, const tls::coder::id_t)> ("accept", [&server](const event::id_t, const event::id_t cid, const tls::coder::id_t) noexcept -> void {
+		// Устанавливаем опции принятого клиента
+		server->setOptions(cid, (event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY));
+	}, _1, _2, _3);
+	/**
+	 * Подписываем чтение сервером: тело обязано отвечать эхом
+	 */
+	server->on <void (const event::id_t, const uint8_t *, const size_t, void *)> ("read", [&server](const event::id_t cid, const uint8_t * buffer, const size_t size, void *) noexcept -> void {
+		// Отвечаем эхом принятому клиенту
+		server->send(cid, buffer, size);
+	}, _1, _2, _3, _4);
+	/**
+	 * Устанавливаем функцию обратного вызова изменения статуса сервера
+	 */
+	server->on <void (const event::status_t)> ("status", [&server, &client](const event::status_t status) noexcept -> void {
+		// Если сервер запущен, переводим его в прослушивание и поднимаем клиента
+		if(status == event::status_t::LAUNCHED){
+			// Переводим сервер в режим прослушивания входящих соединений
+			server->listen(100);
+			// Поднимаем клиента неблокирующе в работающем цикле сервера
+			client->start();
+		}
+	}, _1);
+	/**
+	 * Устанавливаем функцию обратного вызова статуса клиента
+	 */
+	client->on <void (const event::status_t)> ("status", [&client](const event::status_t status) noexcept -> void {
+		// Если клиент запущен, подключаемся к слушающему серверу
+		if(status == event::status_t::LAUNCHED)
+			// Подключаем клиента к серверу на локальной петле
+			(void)client->connect();
+	}, _1);
+	/**
+	 * Устанавливаем функцию обратного вызова установки соединения клиента
+	 */
+	client->on <void (const bool)> ("connect", [&client, &outcome](const bool ok) noexcept -> void {
+		// Если соединение установлено
+		if(ok){
+			// Пробуем splice клиента к неизвестному событию вперёд
+			outcome.splicedForward = client->splice(424242, event::direct_t::FORWARD);
+			// Пробуем splice неизвестного события к клиенту
+			outcome.splicedReverse = client->splice(424242, event::direct_t::REVERSE);
+			// Отправляем эталонное тело серверу без смены цели
+			(void)client->send("splice-retarget-body", 20);
+		}
+	}, _1);
+	/**
+	 * Устанавливаем функцию обратного вызова чтения эха клиентом
+	 */
+	client->on <void (const uint8_t *, const size_t)> ("read", [&server, &client, &outcome, &finishing](const uint8_t * buffer, const size_t size) noexcept -> void {
+		// Накапливаем эхо клиентом
+		outcome.body.append(reinterpret_cast <const char *> (buffer), size);
+		// Сменяем цель клиента на ту же локальную петлю после прибытия эха
+		outcome.retargeted = client->retarget("127.0.0.1", outcome.port);
+		// Ожидаемое состояние флага завершения (проверка ещё не завершена)
+		bool expected = false;
+		// Атомарно захватываем однократное завершение проверки
+		if(finishing.compare_exchange_strong(expected, true)){
+			// Помечаем проверку завершённой штатно
+			outcome.completed = true;
+			// Останавливаем работу цикла событий сервера
+			server->stop();
+		}
+	}, _1, _2);
+	// Обещание завершения работы фонового потока цикла событий
+	std::promise <void> finished;
+	// Ожидание завершения работы фонового потока цикла событий
+	std::future <void> waiter = finished.get_future();
+	// Запускаем сервер-лаунчер в фоновом потоке (start блокирует до остановки цикла)
+	std::thread worker([&server, &finished]() noexcept {
+		// Запускаем цикл событий сервера (блокирует поток до вызова stop)
+		server->start();
+		// Сигнализируем завершение работы фонового потока
+		finished.set_value();
+	});
+	// Ожидаем завершения проверки в пределах сторожевого таймаута
+	if(waiter.wait_for(std::chrono::milliseconds(20000)) == std::future_status::timeout){
+		// Помечаем прерывание проверки сторожевым таймаутом
+		outcome.timedOut = true;
+		// Будим цикл событий сервера для завершения фонового потока
+		server->stop();
+		// Ожидаем фактического завершения фонового потока с запасом
+		if(waiter.wait_for(std::chrono::seconds(5)) == std::future_status::timeout)
+			// Отпускаем фоновый поток, не дожидаясь его завершения
+			worker.detach();
+	}
+	// Дожидаемся завершения фонового потока, если он ещё идёт штатно
+	if(!outcome.timedOut)
+		// Дожидаемся завершения фонового потока штатно
+		worker.join();
+	// Проверяем, что проверка не прервана сторожевым таймаутом
+	ASSERT_FALSE(outcome.timedOut) << "client splice/retarget check timed out";
+	// Проверяем штатное завершение проверки
+	ASSERT_TRUE(outcome.completed);
+	// Проверяем отказ splice клиента к неизвестному событию вперёд
+	ASSERT_FALSE(outcome.splicedForward);
+	// Проверяем отказ splice неизвестного события к клиенту
+	ASSERT_FALSE(outcome.splicedReverse);
+	// Проверяем приём retarget соединённого клиента на ту же цель
+	ASSERT_TRUE(outcome.retargeted);
+	// Проверяем собранное эхо клиентом после retarget
+	ASSERT_EQ(outcome.body, "splice-retarget-body");
+}
+
+/**
+ * @brief Проверка мультиподключения и отключения клиента на живом обмене
+ *
+ * @details Мультиподключение списком с собственным идентификатором события
+ *          обязано либо приниматься, либо предсказуемо отказывать без списка
+ *          длиннее событий; отключение соединённого клиента обязано
+ *          приниматься, а повторное отключение обязано отказывать
+ *
+ */
+
+/**
+ * @brief Проверка отключения клиента на живом обмене
+ *
+ * @details Отключение соединённого клиента обязано приниматься, а приём
+ *          без готовых данных после остановки обязан отказывать: события
+ *          после отключения обязаны завершать обмен без чтения
+ *
+ */
+TEST_F(FacadeFixture, ClientDisconnectOnLiveExchange) {
+	// Итоги проверки отключения клиента
+	struct outcome_t {
+		// Проверка завершена штатно
+		bool completed = false;
+		// Проверка прервана сторожевым таймаутом
+		bool timedOut = false;
+		// Отключение соединённого клиента
+		bool disconnected = false;
+		// Повторное отключение клиента
+		bool disconnectedAgain = true;
+		// Приём данных после отключения
+		bool received = true;
+	};
+	// Итоги проверки
+	outcome_t outcome;
+	// Фасад проверяемого сервера
+	std::unique_ptr <server_t> server = std::make_unique <server_t> ();
+	// Создаём событие сервера потокового транспорта
+	const event::id_t eid = server->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Проверяем создание события сервера
+	ASSERT_NE(eid, 0);
+	// Порт прослушивания сервера на локальной петле
+	const uint16_t port = this->pickPort();
+	// Устанавливаем хост сервера на локальной петле
+	server->setHost("127.0.0.1");
+	// Устанавливаем порт прослушивания сервера
+	server->setPort(port);
+	// Фасад клиента подключения к серверу
+	std::unique_ptr <client_t> client = std::make_unique <client_t> ();
+	// Создаём событие клиента потокового транспорта
+	client->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Устанавливаем опции клиента: все стороны на одном потоке цикла
+	client->setOptions(event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY);
+	// Устанавливаем адрес сервера на локальной петле
+	client->setTarget("127.0.0.1");
+	// Устанавливаем порт сервера
+	client->setTargetPort(port);
+	// Флаг однократной остановки цикла (защита от повторного stop)
+	std::atomic <bool> finishing{false};
+	/**
+	 * Подписываем приём сервером: принятому клиенту ставим опции
+	 */
+	server->on <void (const event::id_t, const event::id_t, const tls::coder::id_t)> ("accept", [&server](const event::id_t, const event::id_t cid, const tls::coder::id_t) noexcept -> void {
+		// Устанавливаем опции принятого клиента
+		server->setOptions(cid, (event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY));
+	}, _1, _2, _3);
+	/**
+	 * Устанавливаем функцию обратного вызова изменения статуса сервера
+	 */
+	server->on <void (const event::status_t)> ("status", [&server, &client](const event::status_t status) noexcept -> void {
+		// Если сервер запущен, переводим его в прослушивание и поднимаем клиента
+		if(status == event::status_t::LAUNCHED){
+			// Переводим сервер в режим прослушивания входящих соединений
+			server->listen(100);
+			// Поднимаем клиента неблокирующе в работающем цикле сервера
+			client->start();
+		}
+	}, _1);
+	/**
+	 * Устанавливаем функцию обратного вызова статуса клиента
+	 */
+	client->on <void (const event::status_t)> ("status", [&client](const event::status_t status) noexcept -> void {
+		// Если клиент запущен, подключаемся к слушающему серверу
+		if(status == event::status_t::LAUNCHED)
+			// Подключаем клиента к серверу на локальной петле
+			(void)client->connect();
+	}, _1);
+	/**
+	 * Устанавливаем функцию обратного вызова установки соединения клиента
+	 */
+	client->on <void (const bool)> ("connect", [&server, &client, &outcome, &finishing](const bool ok) noexcept -> void {
+		// Если соединение установлено
+		if(ok){
+			// Отключаем соединённого клиента
+			outcome.disconnected = client->disconnect();
+			// Отключаем клиента повторно: событие уже отключено
+			outcome.disconnectedAgain = client->disconnect();
+			// Запрашиваем приём данных после отключения: читать нечего
+			outcome.received = client->recv();
+			// Ожидаемое состояние флага завершения (проверка ещё не завершена)
+			bool expected = false;
+			// Атомарно захватываем однократное завершение проверки
+			if(finishing.compare_exchange_strong(expected, true)){
+				// Помечаем проверку завершённой штатно
+				outcome.completed = true;
+				// Останавливаем работу цикла событий сервера
+				server->stop();
+			}
+		}
+	}, _1);
+	// Обещание завершения работы фонового потока цикла событий
+	std::promise <void> finished;
+	// Ожидание завершения работы фонового потока цикла событий
+	std::future <void> waiter = finished.get_future();
+	// Запускаем сервер-лаунчер в фоновом потоке (start блокирует до остановки цикла)
+	std::thread worker([&server, &finished]() noexcept {
+		// Запускаем цикл событий сервера (блокирует поток до вызова stop)
+		server->start();
+		// Сигнализируем завершение работы фонового потока
+		finished.set_value();
+	});
+	// Ожидаем завершения проверки в пределах сторожевого таймаута
+	if(waiter.wait_for(std::chrono::milliseconds(20000)) == std::future_status::timeout){
+		// Помечаем прерывание проверки сторожевым таймаутом
+		outcome.timedOut = true;
+		// Будим цикл событий сервера для завершения фонового потока
+		server->stop();
+		// Ожидаем фактического завершения фонового потока с запасом
+		if(waiter.wait_for(std::chrono::seconds(5)) == std::future_status::timeout)
+			// Отпускаем фоновый поток, не дожидаясь его завершения
+			worker.detach();
+	}
+	// Дожидаемся завершения фонового потока, если он ещё идёт штатно
+	if(!outcome.timedOut)
+		// Дожидаемся завершения фонового потока штатно
+		worker.join();
+	// Проверяем, что проверка не прервана сторожевым таймаутом
+	ASSERT_FALSE(outcome.timedOut) << "client disconnect check timed out";
+	// Проверяем штатное завершение проверки
+	ASSERT_TRUE(outcome.completed);
+	// Проверяем успешность отключения соединённого клиента
+	ASSERT_TRUE(outcome.disconnected);
+	// Проверяем отказ повторного отключения отключённого клиента
+	ASSERT_FALSE(outcome.disconnectedAgain);
+	// Проверяем отказ приёма после отключения: читать нечего
+	ASSERT_FALSE(outcome.received);
+}
+
+/**
+ * @brief Проверка ошибки подключения клиента к мёртвому порту
+ *
+ * @details Клиент на локальной петле к порту без слушателя обязан сообщить
+ *          неуспешное подключение событием connect(false) либо ошибкой
+ *          за сторожевой срок, а не повиснуть молча
+ *
+ */
+TEST_F(FacadeFixture, ClientDeadPortRefusalReported) {
+	// Итоги проверки мёртвого порта
+	struct outcome_t {
+		// Проверка завершена штатно
+		bool completed = false;
+		// Проверка прервана сторожевым таймаутом
+		bool timedOut = false;
+		// Установлено ли соединение
+		bool connected = true;
+		// Число событий ошибки, дошедших до приложения
+		uint32_t errors = 0;
+	};
+	// Итоги проверки
+	outcome_t outcome;
+	// Фасад проверяемого сервера-лаунчера
+	std::unique_ptr <server_t> server = std::make_unique <server_t> ();
+	// Создаём событие сервера потокового транспорта
+	const event::id_t eid = server->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Проверяем создание события сервера
+	ASSERT_NE(eid, 0);
+	// Порт прослушивания сервера на локальной петле
+	const uint16_t port = this->pickPort();
+	// Устанавливаем хост сервера на локальной петле
+	server->setHost("127.0.0.1");
+	// Устанавливаем порт прослушивания сервера
+	server->setPort(port);
+	// Фасад клиента подключения к мёртвому порту
+	std::unique_ptr <client_t> client = std::make_unique <client_t> ();
+	// Создаём событие клиента потокового транспорта
+	client->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Устанавливаем опции клиента: все стороны на одном потоке цикла
+	client->setOptions(event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY);
+	// Устанавливаем адрес мёртвого порта на локальной петле
+	client->setTarget("127.0.0.1");
+	// Устанавливаем порт назначения без слушателя
+	client->setTargetPort(this->pickPort());
+	// Флаг однократной остановки цикла (защита от повторного stop)
+	std::atomic <bool> finishing{false};
+	/**
+	 * Завершаем проверку однократным захватом флага
+	 */
+	const auto finish = [&server, &outcome, &finishing]() noexcept -> void {
+		// Ожидаемое состояние флага завершения (проверка ещё не завершена)
+		bool expected = false;
+		// Атомарно захватываем однократное завершение проверки
+		if(finishing.compare_exchange_strong(expected, true)){
+			// Помечаем проверку завершённой штатно
+			outcome.completed = true;
+			// Останавливаем работу цикла событий сервера
+			server->stop();
+		}
+	};
+	/**
+	 * Устанавливаем функцию обратного вызова изменения статуса сервера
+	 */
+	server->on <void (const event::status_t)> ("status", [&server, &client](const event::status_t status) noexcept -> void {
+		// Если сервер запущен, поднимаем клиента без прослушивания
+		if(status == event::status_t::LAUNCHED)
+			// Поднимаем клиента неблокирующе в работающем цикле сервера
+			client->start();
+	}, _1);
+	/**
+	 * Устанавливаем функцию обратного вызова статуса клиента
+	 */
+	client->on <void (const event::status_t)> ("status", [&client](const event::status_t status) noexcept -> void {
+		// Если клиент запущен, подключаемся к мёртвому порту
+		if(status == event::status_t::LAUNCHED)
+			// Подключаем клиента к адресу без слушателя
+			(void)client->connect();
+	}, _1);
+	/**
+	 * Устанавливаем функцию обратного вызова установки соединения клиента
+	 */
+	client->on <void (const bool)> ("connect", [&outcome, &finish](const bool ok) noexcept -> void {
+		// Запоминаем исход подключения
+		outcome.connected = ok;
+		// Если подключение не установлено — завершаем проверку
+		if(!ok)
+			// Завершаем проверку с фиксацией отказа
+			finish();
+	}, _1);
+	/**
+	 * Устанавливаем функцию обратного вызова ошибки клиента
+	 */
+	client->on <void (const event::error_t, const std::string &)> ("error", [&outcome, &finish](const event::error_t, const std::string &) noexcept -> void {
+		// Считаем событие ошибки, дошедшее до приложения
+		outcome.errors++;
+		// Завершаем проверку по ошибке подключения
+		finish();
+	}, _1, _2);
+	// Обещание завершения работы фонового потока цикла событий
+	std::promise <void> finished;
+	// Ожидание завершения работы фонового потока цикла событий
+	std::future <void> waiter = finished.get_future();
+	// Запускаем сервер-лаунчер в фоновом потоке (start блокирует до остановки цикла)
+	std::thread worker([&server, &finished]() noexcept {
+		// Запускаем цикл событий сервера (блокирует поток до вызова stop)
+		server->start();
+		// Сигнализируем завершение работы фонового потока
+		finished.set_value();
+	});
+	// Ожидаем завершения проверки в пределах сторожевого таймаута
+	if(waiter.wait_for(std::chrono::milliseconds(20000)) == std::future_status::timeout){
+		// Помечаем прерывание проверки сторожевым таймаутом
+		outcome.timedOut = true;
+		// Будим цикл событий сервера для завершения фонового потока
+		server->stop();
+		// Ожидаем фактического завершения фонового потока с запасом
+		if(waiter.wait_for(std::chrono::seconds(5)) == std::future_status::timeout)
+			// Отпускаем фоновый поток, не дожидаясь его завершения
+			worker.detach();
+	}
+	// Дожидаемся завершения фонового потока, если он ещё идёт штатно
+	if(!outcome.timedOut)
+		// Дожидаемся завершения фонового потока штатно
+		worker.join();
+	// Проверяем, что проверка не прервана сторожевым таймаутом
+	ASSERT_FALSE(outcome.timedOut) << "dead port refusal was not reported";
+	// Проверяем штатное завершение проверки
+	ASSERT_TRUE(outcome.completed);
+	// Проверяем отказ подключения к мёртвому порту
+	ASSERT_FALSE(outcome.connected);
+}

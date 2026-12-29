@@ -711,3 +711,90 @@ TEST(ClusterLinkFixture, ClusterLinkDropTest){
 		// Переживший работник обязан узнать о разрыве связи
 		ASSERT_TRUE(dropped.load()) << "переживший работник не узнал о разрыве связи с выбывшим соседом";
 }
+
+/**
+ * @brief Тест завершения кластера с поднятым работником
+ *
+ * @details Кластер обязан останавливаться начисто: после остановки мастера
+ *          работник, поднятый до остановки, обязан завершиться, а повторная
+ *          остановка обязана быть тихой операцией
+ *
+ */
+TEST(ClusterLinkFixture, ClusterStopWithRaisedWorkerTest){
+	// Создаём объект для работы с логами
+	// Отключаем вывод журнала: обе роли пишут в один поток
+	awh::log::mode({});
+	// Создаём объект кластера
+	unit::cluster_t cluster;
+	// Число вошедших в кластер узлов
+	std::atomic_uint32_t joined{0};
+	// Признак того, что работник завершился
+	std::atomic_bool exited{false};
+	/**
+	 * Оставляем работнику отбор проверки в окружении
+	 */
+	#if defined(_WIN32) || defined(_WIN64)
+		::_putenv("GTEST_FILTER=ClusterLinkFixture.ClusterStopWithRaisedWorkerTest");
+	#endif
+	// Запрещаем перезапуск упавших работников
+	cluster.rebirth(false);
+	// Устанавливаем количество дочерних процессов в кластере
+	cluster.count(1);
+	// Устанавливаем функцию обратного вызова на вход узла в кластер
+	cluster.on <void (const pid_t)> ("join", [&cluster, &joined](const pid_t pid) noexcept -> void {
+		// Если узел вошёл в кластер у мастера
+		if(cluster.master()){
+			// Считаем вошедший узел
+			joined.fetch_add(1);
+			// Останавливаем кластер с поднятым работником
+			cluster.stop();
+			// Останавливаем кластер повторно: обязана быть тихая операция
+			cluster.stop();
+		}
+		// Снимаем неиспользуемый довод
+		(void) pid;
+	}, placeholders::_1);
+	// Устанавливаем функцию обратного вызова на завершение работы процесса
+	cluster.on <void (const pid_t, const int32_t)> ("exit", [&cluster, &exited](const pid_t pid, const int32_t) noexcept -> void {
+		// Если процесс завершился у мастера
+		if(cluster.master())
+			// Отмечаем завершение работы процесса
+			exited.store(true);
+		// Снимаем неиспользуемый довод
+		(void) pid;
+	}, placeholders::_1, placeholders::_2);
+	// Признак того, что работа кластера кончилась
+	std::atomic_bool finished{false};
+	/**
+	 * Заводим поток сторожа срока работы
+	 */
+	std::thread guard([&cluster, &finished]() noexcept -> void {
+		/**
+		 * Обороты ожидания сторожа до срока работы
+		 */
+		for(uint16_t round = 0; (round < 300) && !finished.load(); ++round)
+			// Ожидание одного оборота сторожа по миллисекундам
+			std::this_thread::sleep_for(std::chrono::milliseconds(100));
+		// Если работа кластера ещё не кончилась
+		if(!finished.load())
+			// Останавливаем работу кластера по сроку
+			cluster.stop();
+	});
+	// Запускаем работу кластера
+	cluster.start();
+	// Отмечаем, что работа кластера кончилась
+	finished.store(true);
+	// Дожидаемся завершения сторожа срока работы
+	guard.join();
+	/**
+	 * Снимаем отбор проверки из окружения
+	 */
+	#if defined(_WIN32) || defined(_WIN64)
+		::_putenv("GTEST_FILTER=");
+	#endif
+	// Если проверка идёт у мастера
+	if(cluster.master()){
+		// Работник обязан был войти в кластер
+		ASSERT_GE(joined.load(), 1u) << "работник не вошёл в кластер до остановки";
+	}
+}

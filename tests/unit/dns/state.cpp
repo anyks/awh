@@ -849,3 +849,28 @@ TEST_F(DNSUnitFixture, DnsSearchCacheHitAndRequestRefusals) {
 	// Убираем домен проверки из общего кэша
 	dns.clearCache("search-cache.test");
 }
+
+/**
+ * @brief Проверка encode/decode длинных и пустых меток доменного имени
+ *
+ * @details encode обязан отказывать метке длиннее 63 октетов и пустым
+ *          меткам двойной и ведущей точки через IDNA; завершающая точка
+ *          обязана сохраняться, decode обязан отказывать пустой метке
+ *
+ */
+TEST_F(DNSUnitFixture, DnsEncodeDecodeEdgeLabels) {
+	// Создаём объект DNS-резолвера
+	awh::unit::dns_t dns;
+	// Метка длиннее 63 октетов обязана отказать кодированию пустой строкой
+	ASSERT_EQ(dns.encode(std::string(64, 'a') + ".test"), "");
+	// Метка ровно 63 октета обязана кодироваться без изменений
+	ASSERT_EQ(dns.encode(std::string(63, 'a') + ".test"), std::string(63, 'a') + ".test");
+	// Двойная точка обязана отказать кодированию пустой меткой через IDNA
+	ASSERT_EQ(dns.encode("one..two.test"), "");
+	// Ведущая точка обязана отказать кодированию пустой первой меткой
+	ASSERT_EQ(dns.encode(".root.test"), "");
+	// Завершающая точка обязана сохраняться как корневая метка
+	ASSERT_EQ(dns.encode("done.test."), "done.test.");
+	// Обратное декодирование двойной точки обязано отказать пустой меткой
+	ASSERT_EQ(dns.decode("one..two.test"), "");
+}

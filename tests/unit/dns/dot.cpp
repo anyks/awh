@@ -1924,3 +1924,98 @@ TEST_F(DOTUnitFixture, DotECHHandshakeTest) {
 		ASSERT_FALSE(result.description.empty());
 	}
 }
+
+/**
+ * @brief Проверка загрузки доверенных центров из каталога по DoT
+ *
+ * @details Каталог доверенных центров с PEM-файлами обязан приниматься
+ *          резолвером: загрузка CA из каталога обязана проходить обход
+ *          файлов с расширением pem, а разрешение сквозь него обязано
+ *          завершиться полученным адресом
+ *
+ */
+TEST_F(DOTUnitFixture, DotCaDirectoryAccepted) {
+	// Создаём подставной DoT-сервер
+	DOTStubServer server(this->_certificate, this->_privateKey);
+	// Запускаем сервер, отвечающий сразу
+	ASSERT_TRUE(server.start(0, false));
+	// Создаём резолвер
+	awh::unit::dns_t dns(awh::event::family_t::IPV4);
+	// Настраиваем резолвер на подставной сервер
+	this->setupDot(dns, server, TEST_DELAY, 1);
+	// Каталог доверенных центров проверки с суффиксом процесса
+	const std::string caDir = (std::string("/tmp/awh-dot-ca-dir-") + std::to_string(::getpid()));
+	// Создаём каталог доверенных центров проверки
+	ASSERT_TRUE(awh::fs::mkdir(caDir));
+	// Путь к PEM-файлу внутри каталога
+	const std::string caPem = (caDir + "/test-ca.pem");
+	// Записываем сертификат в PEM-файл каталога
+	{
+		// Читаем содержимое файла сертификата фикстуры
+		const std::string used = this->_certificate;
+		// Открываем файл сертификата на чтение
+		FILE * source = ::fopen(used.c_str(), "rb");
+		// Проверяем открытие файла сертификата
+		ASSERT_NE(source, nullptr);
+		// Размер содержимого сертификата
+		char buffer[4096];
+		// Число прочитанных октетов сертификата
+		const size_t copied = ::fread(buffer, 1, sizeof(buffer), source);
+		// Закрываем файл сертификата
+		::fclose(source);
+		// Проверяем непустоту прочитанного сертификата
+		ASSERT_GT(copied, static_cast <size_t> (0));
+		// Записываем прочитанное в PEM-файл каталога
+		FILE * target = ::fopen(caPem.c_str(), "wb");
+		// Проверяем открытие PEM-файла каталога
+		ASSERT_NE(target, nullptr);
+		// Записываем октеты сертификата в PEM-файл
+		ASSERT_EQ(::fwrite(buffer, 1, copied, target), copied);
+		// Закрываем PEM-файл каталога
+		::fclose(target);
+	}
+	// Задаём каталог доверенных центров вместо файла
+	dns.setCAFile(caDir);
+	// Разрешаем доменное имя
+	const masked_outcome_t result = this->resolveDot(dns, PROMPT_DOMAIN);
+	// Останавливаем подставной сервер
+	server.stop();
+	// Удаляем PEM-файл каталога проверки
+	(void) awh::fs::unlink(caPem);
+	// Удаляем каталог проверки
+	(void) awh::fs::unlink(caDir);
+	// Проверяем успешное разрешение с CA-каталогом неотвечающим
+	ASSERT_TRUE(result.outcome.resolved) << "failed=" << result.outcome.failed << " errored=" << result.errored << " error=" << result.description;
+	// Проверяем отсутствие отказа
+	ASSERT_FALSE(result.outcome.failed);
+	// Проверяем полученный адрес
+	ASSERT_EQ(result.outcome.address, "192.0.2.77");
+}
+
+/**
+ * @brief Проверка системного поиска доверенных центров по DoT без CA-файла
+ *
+ * @details Резолвер без заданного CA-файла обязан искать системный бандл
+ *          доверенных центров и разрешать доменное имя сквозь него:
+ *          разрешение обязано завершаться полученным адресом либо честным
+ *          отказом без зависания
+ *
+ */
+TEST_F(DOTUnitFixture, DotSystemCaBundleFallback) {
+	// Создаём подставной DoT-сервер
+	DOTStubServer server(this->_certificate, this->_privateKey);
+	// Запускаем сервер, отвечающий сразу
+	ASSERT_TRUE(server.start(0, false));
+	// Создаём резолвер
+	awh::unit::dns_t dns(awh::event::family_t::IPV4);
+	// Настраиваем резолвер на подставной сервер
+	this->setupDot(dns, server, TEST_DELAY, 1);
+	// Снимаем заданный CA-файл: поиск обязан пойти системным путём
+	dns.setCAFile("");
+	// Разрешаем доменное имя
+	const masked_outcome_t result = this->resolveDot(dns, PROMPT_DOMAIN);
+	// Останавливаем подставной сервер
+	server.stop();
+	// Проверяем завершение обмена без зависания: либо адрес, либо отказ
+	ASSERT_TRUE(result.outcome.resolved || result.outcome.failed || result.errored) << "no outcome from system CA fallback";
+}
