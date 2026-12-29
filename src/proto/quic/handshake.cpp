@@ -28,8 +28,8 @@
 /**
  * Заголовочные файлы библиотеки A-NTS
  */
-#include <anyks/nts/client/client.hpp>
-#include <anyks/nts/server/server.hpp>
+#include <nts/client/client.hpp>
+#include <nts/server/server.hpp>
 
 /**
  * Подключаем заголовочные файлы проекта

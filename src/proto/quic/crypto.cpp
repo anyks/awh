@@ -30,15 +30,15 @@
 /**
  * Заголовочные файлы библиотеки A-NTS
  */
-#include <cipher/aes.hpp>
-#include <cipher/gcm.hpp>
-#include <cipher/mode.hpp>
-#include <cipher/chacha.hpp>
-#include <cipher/chachapoly.hpp>
-#include <digest/hash.hpp>
-#include <digest/hkdf.hpp>
-#include <sys/wipe.hpp>
-#include <message/message.hpp>
+#include <nts/sys/wipe.hpp>
+#include <nts/digest/hash.hpp>
+#include <nts/digest/hkdf.hpp>
+#include <nts/cipher/aes.hpp>
+#include <nts/cipher/gcm.hpp>
+#include <nts/cipher/mode.hpp>
+#include <nts/cipher/chacha.hpp>
+#include <nts/cipher/chachapoly.hpp>
+#include <nts/message/message.hpp>
 
 /**
  * Подключаем заголовочные файлы проекта

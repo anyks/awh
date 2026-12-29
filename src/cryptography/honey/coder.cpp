@@ -27,10 +27,14 @@
 #include <exception>
 
 /**
+ * Подключаем заголовочный файл A-NTS
+ */
+#include <nts/entropy/entropy.hpp>
+
+/**
  * Подключаем заголовочные файлы проекта
  */
 #include "../../../include/sys/log.hpp"
-#include <entropy/entropy.hpp>
 
 /**
  * Подключаем внутренние заголовочные файлы модуля

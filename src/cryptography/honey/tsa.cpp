@@ -31,10 +31,10 @@
 #include <functional>
 
 /**
- * Подключаем заголовочные файлы проекта
+ * Подключаем заголовочные файлы A-NTS
  */
-#include <tsp/tsp.hpp>
-#include <trust/trust.hpp>
+#include <nts/tsp/tsp.hpp>
+#include <nts/trust/trust.hpp>
 
 /**
  * Подключаем заголовочный файл модуля

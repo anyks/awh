@@ -32,14 +32,18 @@
 #include <exception>
 
 /**
+ * Подключаем заголовочные файлы A-NTS
+ */
+#include <nts/sys/wipe.hpp>
+#include <nts/digest/hkdf.hpp>
+#include <nts/digest/argon2.hpp>
+#include <nts/cipher/chacha.hpp>
+#include <nts/entropy/entropy.hpp>
+
+/**
  * Подключаем заголовочные файлы проекта
  */
 #include "../../../include/sys/log.hpp"
-#include <sys/wipe.hpp>
-#include <cipher/chacha.hpp>
-#include <digest/argon2.hpp>
-#include <digest/hkdf.hpp>
-#include <entropy/entropy.hpp>
 #include "../../../include/cryptography/vault.hpp"
 
 /**

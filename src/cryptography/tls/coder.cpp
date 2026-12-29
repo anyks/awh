@@ -38,16 +38,16 @@
 /**
  * Заголовочные файлы библиотеки A-NTS
  */
-#include <pem/pem.hpp>
-#include <ech/ech.hpp>
-#include <x509/crl.hpp>
-#include <x509/x509.hpp>
-#include <hpke/hpke.hpp>
-#include <protect/protect.hpp>
-#include <entropy/entropy.hpp>
-#include <extension/extension.hpp>
-#include <anyks/nts/client/client.hpp>
-#include <anyks/nts/server/server.hpp>
+#include <nts/pem/pem.hpp>
+#include <nts/ech/ech.hpp>
+#include <nts/x509/crl.hpp>
+#include <nts/x509/x509.hpp>
+#include <nts/hpke/hpke.hpp>
+#include <nts/client/client.hpp>
+#include <nts/server/server.hpp>
+#include <nts/protect/protect.hpp>
+#include <nts/entropy/entropy.hpp>
+#include <nts/extension/extension.hpp>
 
 /**
  * @brief Для операционной системы MS Windows

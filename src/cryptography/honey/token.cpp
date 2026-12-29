@@ -32,14 +32,14 @@
 #include <cstddef>
 
 /**
- * Подключаем заголовочные файлы проекта
+ * Подключаем заголовочные файлы A-NTS
  */
-#include <sign/rsa.hpp>
-#include <sign/ecdsa.hpp>
-#include <keys/keys.hpp>
-#include <x509/x509.hpp>
-#include <digest/hash.hpp>
-#include <pkcs11/pkcs11.hpp>
+#include <nts/sign/rsa.hpp>
+#include <nts/sign/ecdsa.hpp>
+#include <nts/keys/keys.hpp>
+#include <nts/x509/x509.hpp>
+#include <nts/digest/hash.hpp>
+#include <nts/pkcs11/pkcs11.hpp>
 
 /**
  * Подключаем заголовочный файл модуля

@@ -34,9 +34,13 @@
 #include <string_view>
 
 /**
+ * Подключаем заголовочный файл A-NTS
+ */
+#include <nts/sys/global.hpp>
+
+/**
  * Подключаем заголовочный файл проекта
  */
-#include <sys/global.hpp>
 #include "../../../../include/cryptography/honey.hpp"
 
 /**

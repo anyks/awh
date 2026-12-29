@@ -32,7 +32,7 @@
 /**
  * Подключаем заголовочный файл A-NTS
  */
-#include <digest/hash.hpp>
+#include <nts/digest/hash.hpp>
 
 /**
  * Подключаем заголовочные файлы проекта

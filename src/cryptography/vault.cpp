@@ -22,12 +22,16 @@
 #include <cstring>
 
 /**
+ * Заголовочные файлы библиотеки A-NTS
+ */
+#include <nts/sys/wipe.hpp>
+#include <nts/sys/vault.hpp>
+#include <nts/entropy/entropy.hpp>
+
+/**
  * Подключаем заголовочные файлы проекта
  */
 #include "../../include/sys/log.hpp"
-#include <sys/wipe.hpp>
-#include <sys/vault.hpp>
-#include <entropy/entropy.hpp>
 #include "../../include/cryptography/vault.hpp"
 
 /**
@@ -35,16 +39,17 @@
  */
 #if defined(__DragonFly__) && defined(AWH_BOOSTING_VAULT)
 	/**
-	 * Подключаем заголовочный файл средств операционной системы
-	 */
-	#include "../../include/sys/os.hpp"
-	/**
 	 * Системные заголовочные файлы доступа к памяти ядра и счётчика страниц
 	 */
 	#include <fcntl.h>
 	#include <kvm.h>
 	#include <nlist.h>
 	#include <sys/sysctl.h>
+
+	/**
+	 * Подключаем заголовочный файл средств операционной системы
+	 */
+	#include "../../include/sys/os.hpp"
 #endif
 
 /**

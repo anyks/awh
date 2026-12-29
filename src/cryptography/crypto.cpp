@@ -22,31 +22,31 @@
 /**
  * Заголовочные файлы криптографической библиотеки A-NTS
  */
-#include <sys/wipe.hpp>
-#include <sys/vault.hpp>
-#include <pem/pem.hpp>
-#include <keys/keys.hpp>
-#include <codec/base64.hpp>
-#include <digest/hash.hpp>
-#include <digest/hmac.hpp>
-#include <digest/pbkdf2.hpp>
-#include <digest/argon2.hpp>
-#include <cipher/mgm.hpp>
-#include <cipher/aes.hpp>
-#include <cipher/gcm.hpp>
-#include <cipher/ccm.hpp>
-#include <cipher/mode.hpp>
-#include <cipher/magma.hpp>
-#include <cipher/stream.hpp>
-#include <cipher/kuznyechik.hpp>
-#include <sign/rsa.hpp>
-#include <sign/gost.hpp>
-#include <sign/ecdsa.hpp>
-#include <sign/ed25519.hpp>
-#include <curve/parameters.hpp>
-#include <agreement/vko.hpp>
-#include <agreement/ecdhe.hpp>
-#include <agreement/x25519.hpp>
+#include <nts/sys/wipe.hpp>
+#include <nts/sys/vault.hpp>
+#include <nts/pem/pem.hpp>
+#include <nts/keys/keys.hpp>
+#include <nts/codec/base64.hpp>
+#include <nts/digest/hash.hpp>
+#include <nts/digest/hmac.hpp>
+#include <nts/digest/pbkdf2.hpp>
+#include <nts/digest/argon2.hpp>
+#include <nts/sign/rsa.hpp>
+#include <nts/sign/gost.hpp>
+#include <nts/sign/ecdsa.hpp>
+#include <nts/sign/ed25519.hpp>
+#include <nts/cipher/mgm.hpp>
+#include <nts/cipher/aes.hpp>
+#include <nts/cipher/gcm.hpp>
+#include <nts/cipher/ccm.hpp>
+#include <nts/cipher/mode.hpp>
+#include <nts/cipher/magma.hpp>
+#include <nts/cipher/stream.hpp>
+#include <nts/cipher/kuznyechik.hpp>
+#include <nts/curve/parameters.hpp>
+#include <nts/agreement/vko.hpp>
+#include <nts/agreement/ecdhe.hpp>
+#include <nts/agreement/x25519.hpp>
 
 /**
  * Для операционной системы отличной от MS Windows

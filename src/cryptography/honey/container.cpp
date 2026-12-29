@@ -31,11 +31,15 @@
 #include <exception>
 
 /**
+ * Подключаем заголовочные файлы A-NTS
+ */
+#include <nts/sys/wipe.hpp>
+#include <nts/sign/ed25519.hpp>
+
+/**
  * Подключаем заголовочные файлы проекта
  */
 #include "../../../include/sys/log.hpp"
-#include <sys/wipe.hpp>
-#include <sign/ed25519.hpp>
 
 /**
  * Подключаем внутренний заголовочный файл модуля
@@ -43,14 +47,14 @@
 #include "internal/honey.hpp"
 
 /**
- * Используем стандартное пространство имён
- */
-using namespace std;
-
-/**
  * Подключаем внутренних помощников полей и чисел
  */
 #include "internal/field.inc"
+
+/**
+ * Используем стандартное пространство имён
+ */
+using namespace std;
 
 /**
  * @brief Основное пространство имён

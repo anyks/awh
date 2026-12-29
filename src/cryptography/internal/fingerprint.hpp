@@ -23,7 +23,7 @@
 /**
  * Подключаем заголовочный файл библиотеки A-NTS
  */
-#include <fingerprint/fingerprint.hpp>
+#include <nts/fingerprint/fingerprint.hpp>
 
 /**
  * Подключаем заголовочный файл модуля

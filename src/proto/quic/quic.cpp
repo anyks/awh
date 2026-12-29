@@ -28,8 +28,8 @@
 /**
  * Заголовочные файлы библиотеки A-NTS
  */
-#include <digest/hmac.hpp>
-#include <entropy/entropy.hpp>
+#include <nts/digest/hmac.hpp>
+#include <nts/entropy/entropy.hpp>
 
 /**
  * Подключаем заголовочный файл проекта
