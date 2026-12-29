@@ -298,6 +298,15 @@ void NTPStubServer::run() noexcept {
 		if(this->_spoil == 3)
 			// Секунды метки ставятся малыми против порога эпохи Unix
 			answer[NTP_TRANSMIT_OFFSET + 0] = 0x00;
+		/**
+		 * Если требуется обрезанный ответ
+		 */
+		if(this->_spoil == 4){
+			// Отправляем только первые десять октетов собранного ответа
+			::sendto(this->_fd, reinterpret_cast <const char *> (answer), 10, 0, reinterpret_cast <struct sockaddr *> (&from), length);
+			// Переходим к следующему вопросу
+			continue;
+		}
 		// Выполняем отправку ответа
 		::sendto(this->_fd, reinterpret_cast <const char *> (answer), sizeof(answer), 0, reinterpret_cast <struct sockaddr *> (&from), length);
 	}

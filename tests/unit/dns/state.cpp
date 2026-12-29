@@ -281,6 +281,60 @@ TEST_F(DNSUnitFixture, DnsEncodeDecodeNames) {
 }
 
 /**
+ * @brief Проверка обновления записи кэша тем же адресом и вторым семейством
+ *
+ * @details Повторное внесение того же адреса обязано обновить запись без
+ *          дублирования, внесение адреса другого семейства - добавить
+ *          вторую запись того же домена, а внесение того же IPv6-адреса
+ *          объектом обязано обновить его запись без дублирования
+ *
+ */
+TEST_F(DNSUnitFixture, DnsCacheUpsertSameAddress) {
+	// Создаём объект DNS-резолвера
+	awh::unit::dns_t dns;
+	// Доменное имя проверки
+	const std::string domain = "cache-upsert.test";
+	// Убираем остатки домена проверки из общего кэша прежними прогонами
+	dns.clearCache(domain);
+	// Добавляем запись IPv4 в кэш по доменному имени
+	dns.pushAddressToCache(domain, "203.0.113.31", TEST_TTL);
+	// Повторно добавляем тот же адрес IPv4 тем же доменом
+	dns.pushAddressToCache(domain, "203.0.113.31", TEST_TTL);
+	// Извлекаем адрес IPv4 кэша строкой после повторного внесения
+	ASSERT_EQ(dns.extractAddressFromCache(awh::event::family_t::IPV4, domain), "203.0.113.31");
+	// Добавляем тот же адрес IPv4 объектом тем же доменом
+	std::unique_ptr <awh::net::addr_net_ipv4_t> addr4 = std::make_unique <awh::net::addr_net_ipv4_t> ();
+	// Устанавливаем адрес объектом записи кэша
+	addr4->address = htonl(0xcb00711f);
+	// Добавляем объект IPv4 в кэш тем же доменом
+	dns.pushAddressToCache(domain, addr4.get(), TEST_TTL);
+	// Извлекаем адрес IPv4 кэша строкой после объектного обновления
+	ASSERT_EQ(dns.extractAddressFromCache(awh::event::family_t::IPV4, domain), "203.0.113.31");
+	// Добавляем запись IPv6 в кэш тем же доменом второй формой
+	dns.pushAddressToCache(awh::event::family_t::IPV6, domain, "2001:db8::31", TEST_TTL);
+	// Извлекаем адрес IPv6 кэша строкой
+	ASSERT_EQ(dns.extractAddressFromCache(awh::event::family_t::IPV6, domain), "2001:DB8::31");
+	// Проверяем, что запись IPv4 пережила добавление IPv6
+	ASSERT_EQ(dns.extractAddressFromCache(awh::event::family_t::IPV4, domain), "203.0.113.31");
+	// Формируем адрес IPv6 объектом записи кэша
+	std::unique_ptr <awh::net::addr_net_ipv6_t> addr6 = std::make_unique <awh::net::addr_net_ipv6_t> ();
+	// Устанавливаем последние октеты адреса IPv6 объектом
+	addr6->address[14] = 0x00;
+	// Устанавливаем предпоследний октет адреса IPv6 объектом
+	addr6->address[15] = 0x1f;
+	// Добавляем тот же адрес IPv6 объектом тем же доменом
+	dns.pushAddressToCache(domain, addr6.get(), TEST_TTL);
+	// Извлекаем адрес IPv6 кэша строкой после объектного обновления
+	ASSERT_EQ(dns.extractAddressFromCache(awh::event::family_t::IPV6, domain), "2001:DB8::31");
+	// Убираем домен проверки из общего кэша
+	dns.clearCache(domain);
+	// Проверяем очистку кэша домена после обновлений
+	ASSERT_EQ(dns.extractAddressFromCache(awh::event::family_t::IPV4, domain), "");
+	// Проверяем очистку записи IPv6 домена после обновлений
+	ASSERT_EQ(dns.extractAddressFromCache(awh::event::family_t::IPV6, domain), "");
+}
+
+/**
  * @brief Проверка пересортировки адресов кэша
  *
  * @details Shuffle обязан сохранять множество адресов домена и всех

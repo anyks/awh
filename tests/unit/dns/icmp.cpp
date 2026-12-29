@@ -29,6 +29,11 @@
 #include "../../../include/unit/icmp.hpp"
 
 /**
+ * Подключаем заголовочный файл узла таймера
+ */
+#include "../../../include/unit/timer.hpp"
+
+/**
  * Стандартные заголовочные файлы
  */
 #include <chrono>
@@ -533,6 +538,79 @@ TEST_F(DNSUnitFixture, IcmpAsyncPingTimeout) {
 	// Проверяем, что обмен не затянулся сверх срока с запасом
 	ASSERT_LT(spent, static_cast <int64_t> (3000));
 	// Запускаем повторный асинхронный пинг после снятого ожидания
+	ASSERT_TRUE(icmp.ping(issued, 1, awh::unit::icmp_t::mode_t::ASYNC));
+	// Запрашиваем второй асинхронный пинг в новом ожидании
+	ASSERT_FALSE(icmp.ping(issued, 1, awh::unit::icmp_t::mode_t::ASYNC));
+}
+
+/**
+ * @brief Проверка истечения срока ожидания ICMP без колбэка таймаута
+ *
+ * @details Обработчик таймаута без установленной функции обратного
+ *          вызова обязан снять ожидание и записать предупреждение,
+ *          не завершая клиента: ожидание после этого обязано
+ *          сниматься повторным асинхронным пингом
+ *
+ */
+TEST_F(DNSUnitFixture, IcmpAsyncPingTimeoutWithoutCallback) {
+	// Создаём объект ICMP-клиента
+	awh::unit::icmp_t icmp;
+	// Устанавливаем адрес назначения зарезервированного диапазона
+	ASSERT_TRUE(icmp.setTarget("198.51.100.2"));
+	// Устанавливаем короткий срок ожидания ответа
+	icmp.setTimeout(300);
+	// Инициализируем клиента
+	ASSERT_TRUE(icmp.init(awh::event::family_t::IPV4));
+	// Признак получения ответа, который придти не должен
+	bool answered = false;
+	/**
+	 * Устанавливаем функцию обратного вызова на получение ответа
+	 */
+	icmp.on <void (const awh::unit::icmp_t::id_t, const awh::unit::icmp_t::response_t &)> (
+		"ping", [&answered](const awh::unit::icmp_t::id_t, const awh::unit::icmp_t::response_t &) noexcept -> void {
+			// Отмечаем получение невозможного ответа
+			answered = true;
+		}, std::placeholders::_1, std::placeholders::_2
+	);
+	// Идентификатор запускаемого запроса
+	const awh::unit::icmp_t::id_t issued = icmp.issue();
+	/**
+	 * Устанавливаем функцию обратного вызова на запуск клиента и истечение срока: без колбэка таймаута обмен останавливает сторожевой таймер ниже
+	 */
+	icmp.on <void (const awh::event::status_t)> (
+		"status", [&icmp, issued](const awh::event::status_t status) noexcept -> void {
+			// Если клиент запущен
+			if(status == awh::event::status_t::LAUNCHED)
+				// Запускаем асинхронный пинг молчащего адреса
+				(void)icmp.ping(issued, 1, awh::unit::icmp_t::mode_t::ASYNC);
+		}, std::placeholders::_1
+	);
+	// Узел таймера, которым работа молчащего обмена завершается
+	awh::unit::timer_t timer;
+	// Заводим таймер остановки работы клиента с запасом против срока ответа
+	const awh::event::id_t tid = timer.timeout(4000);
+	// Устанавливаем функцию обратного вызова на срабатывание таймера
+	timer.on <void (const awh::event::id_t)> (
+		tid, [&icmp, &timer](const awh::event::id_t) noexcept -> void {
+			// Останавливаем работу таймера остановки
+			timer.stop();
+			// Останавливаем работу клиента
+			icmp.stop();
+		}, std::placeholders::_1
+	);
+	// Замеряем время начала запуска клиента
+	const auto start = std::chrono::steady_clock::now();
+	// Запускаем работу клиента
+	icmp.start();
+	// Запоминаем время, потраченное до остановки сторожа
+	const int64_t spent = std::chrono::duration_cast <std::chrono::milliseconds> (std::chrono::steady_clock::now() - start).count();
+	// Проверяем отсутствие ответа молчащего адреса
+	ASSERT_FALSE(answered);
+	// Проверяем, что обмен продлился отпущенный срок без колбэка
+	ASSERT_GE(spent, static_cast <int64_t> (280));
+	// Проверяем, что обмен не затянулся сверх срока с запасом
+	ASSERT_LT(spent, static_cast <int64_t> (5000));
+	// Запускаем повторный асинхронный пинг после снятого ожидание таймаутом без колбэка
 	ASSERT_TRUE(icmp.ping(issued, 1, awh::unit::icmp_t::mode_t::ASYNC));
 	// Запрашиваем второй асинхронный пинг в новом ожидании
 	ASSERT_FALSE(icmp.ping(issued, 1, awh::unit::icmp_t::mode_t::ASYNC));

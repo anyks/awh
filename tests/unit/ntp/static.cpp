@@ -426,6 +426,96 @@ TEST_F(NTPUnitFixture, NtpSpoiledOwnAnswersExhaust) {
 }
 
 /**
+ * @brief Проверка обрезанного ответа сервера времени
+ *
+ * @details Подставной сервер отвечает пакетом из десяти октетов вместо
+ *          полного: такой ответ заданному вопросу не принадлежит по
+ *          размеру, ожидания он прекращать не должен, и обмен обязан
+ *          завершиться исчерпанием попыток без метки времени
+ *
+ */
+TEST_F(NTPUnitFixture, NtpTruncatedAnswerExhausts) {
+	// Создаём подставной сервер времени с обрезанным ответом
+	NTPStubServer server;
+	// Подставной сервер запускается с обрезанным ответом
+	ASSERT_TRUE(server.startSpoiled(4));
+	// Создаём объект NTP-клиента
+	awh::unit::ntp_t ntp;
+	// Устанавливаем порт подставного сервера времени
+	ntp.setTargetPort(server.port());
+	// Устанавливаем срок ожидания ответа сервера времени
+	ntp.setTimeout(NTP_DELAY);
+	// Устанавливаем число попыток обращения к серверу времени
+	ntp.setAttempts(1);
+	// Устанавливаем адрес подставного сервера времени
+	ntp.setServers(awh::event::family_t::IPV4, {"127.0.0.1"});
+	// Инициализация NTP-клиента после настроек обязана пройти
+	ASSERT_TRUE(ntp.init(awh::event::family_t::IPV4));
+	// Полученная от сервера метка времени
+	uint64_t stamp = 0;
+	// Признак исчерпания числа попыток
+	bool exhausted = false;
+	/**
+	 * Устанавливаем функцию обратного вызова на получение метки времени
+	 */
+	ntp.on <void (const uint64_t)> (
+		"timestamp", [&ntp, &stamp](const uint64_t timestamp) noexcept -> void {
+			// Запоминаем полученную метку времени
+			stamp = timestamp;
+			// Остановка работы клиента снимает цикл событий
+			ntp.stop();
+		}, std::placeholders::_1
+	);
+	/**
+	 * Устанавливаем функцию обратного вызова на исчерпание числа попыток
+	 */
+	ntp.on <void (const uint8_t)> (
+		"attempts", [&ntp, &exhausted](const uint8_t) noexcept -> void {
+			// Запоминаем исчерпание числа попыток
+			exhausted = true;
+			// Остановка работы клиента снимает цикл событий
+			ntp.stop();
+		}, std::placeholders::_1
+	);
+	/**
+	 * Устанавливаем функцию обратного вызова на ошибку клиента
+	 */
+	ntp.on <void (const awh::event::id_t, const awh::event::error_t, const std::string &)> (
+		"error", [&ntp](const awh::event::id_t, const awh::event::error_t, const std::string &) noexcept -> void {
+			// Останавливаем работу клиента на ошибке обрезанного ответа
+			ntp.stop();
+		}, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3
+	);
+	/**
+	 * Устанавливаем функцию обратного вызова на событие клиента
+	 */
+	ntp.on <void (const awh::event::status_t)> (
+		"status", [&ntp](const awh::event::status_t status) noexcept -> void {
+			// Если клиент запущен
+			if(status == awh::event::status_t::LAUNCHED)
+				// Синхронизация времени с сервером начинается по запуску
+				ntp.sync();
+		}, std::placeholders::_1
+	);
+	// Замеряем время начала запуска клиента
+	const auto start = std::chrono::steady_clock::now();
+	// Запускаем работу клиента
+	ntp.start();
+	// Запоминаем время, потраченное на обрезанный ответ
+	const int64_t spent = std::chrono::duration_cast <std::chrono::milliseconds> (std::chrono::steady_clock::now() - start).count();
+	// Останавливаем подставной сервер времени завершает проверку
+	server.stop();
+	// Сервер обязан принять вопрос клиента
+	ASSERT_GE(server.received(), static_cast <uint32_t> (1));
+	// Обрезанный ответ обязан не давать метки времени
+	ASSERT_EQ(stamp, static_cast <uint64_t> (0));
+	// Обмен обязан завершиться исчерпанием числа попыток
+	ASSERT_TRUE(exhausted);
+	// Проверяем, что обмен продлился отпущенный срок, а не оборвался обрезанным пакетом
+	ASSERT_GE(spent, static_cast <int64_t> (NTP_DELAY));
+}
+
+/**
  * @brief Проверка инициализации NTP-клиента без серверов
  *
  * @details Клиент без серверов обязан инициализироваться четвёртой

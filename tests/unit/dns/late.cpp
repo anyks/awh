@@ -1085,6 +1085,229 @@ TEST_F(DNSUnitFixture, DnsBrokenNamePointerRefused) {
 	ASSERT_FALSE(listed || single);
 }
 
+	/**
+ * @brief Проверка отброса ответа с недопустимой длиной метки имени ответа
+ *
+ * @details Подставной сервер отвечает записью с недопустимой длиной
+ *          метки имени вместо ссылки на вопрос: резолвер обязан такую
+ *          запись отбросить и не выдать адреса вызывающему
+ *
+ */
+TEST_F(DNSUnitFixture, DnsBrokenAnswerLabelRefused) {
+	// Создаём подставной сервер имён, отвечающий сразу
+	DNSStubServer server;
+	// Задаём подставному серверу недопустимую длину метки имени ответа
+	server.setBroken(4);
+	// Запускаем подставной сервер имён с видом записи A
+	ASSERT_TRUE(server.start(0, false, 0, 0, 1));
+	// Создаём объект DNS-резолвера
+	awh::unit::dns_t dns(awh::event::family_t::IPV4);
+	// Настраиваем резолвер на подставной сервер имён
+	this->setup(dns, server, TEST_DELAY, 1);
+	// Признак получения списка адресов
+	bool listed = false;
+	// Признак получения адреса по одному
+	bool single = false;
+	/**
+	 * Устанавливаем функцию обратного вызова на получение списка адресов
+	 */
+	dns.on <void (const awh::unit::dns_t::id_t, const awh::event::family_t, const std::string &, const std::vector <std::unique_ptr <awh::net::addr_t>> &)> (
+		"addresses", [&listed](const awh::unit::dns_t::id_t, const awh::event::family_t, const std::string &, const std::vector <std::unique_ptr <awh::net::addr_t>> &) noexcept -> void {
+			// Отмечаем получение списка адресов
+			listed = true;
+		}, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3, std::placeholders::_4
+	);
+	/**
+	 * Устанавливаем функцию обратного вызова на получение адреса по одному
+	 */
+	dns.on <void (const awh::unit::dns_t::id_t, const std::string &, const awh::net::addr_t *)> (
+		"address", [&single](const awh::unit::dns_t::id_t, const std::string &, const awh::net::addr_t *) noexcept -> void {
+			// Отмечаем получение адреса по одному
+			single = true;
+		}, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3
+	);
+	/**
+	 * Устанавливаем функцию обратного вызова на событие резолвера
+	 */
+	dns.on <void (const awh::event::status_t)> (
+		"status", [&dns](const awh::event::status_t status) noexcept -> void {
+			// Если резолвер запущен
+			if(status == awh::event::status_t::LAUNCHED)
+				// Запрашиваем адрес доменного имени проверки
+				dns.request(dns.issue(), awh::unit::dns_t::record_t::A, PROMPT_DOMAIN);
+		}, std::placeholders::_1
+	);
+	/**
+	 * Узел таймера, которым работа резолвера завершается
+	 */
+	awh::unit::timer_t timer;
+	// Заводим таймер остановки работы резолвера с запасом против срока ответа
+	const awh::event::id_t tid = timer.timeout(TEST_DELAY * 10);
+	// Устанавливаем функцию обратного вызова на срабатывание таймера
+	timer.on <void (const awh::event::id_t)> (
+		tid, [&dns, &timer](const awh::event::id_t) noexcept -> void {
+			// Останавливаем работу таймера остановки
+			timer.stop();
+			// Останавливаем работу резолвера
+			dns.stop();
+		}, std::placeholders::_1
+	);
+	// Запускаем работу резолвера
+	dns.start();
+	// Останавливаем подставной сервер имён
+	server.stop();
+	// Проверяем, что сервер вопрос принял
+	ASSERT_GE(server.received(), static_cast <uint32_t> (1));
+	// Проверяем, что список адресов при недопустимой метке не выдан
+	ASSERT_FALSE(listed);
+	// Проверяем, что адрес по одному при недопустимой метке не выдан
+	ASSERT_FALSE(single);
+}
+
+/**
+ * @brief Проверка отброса ответа с обрезанной ссылкой имени ответа
+ *
+ * @details Подставной сервер завершает пакет первым октетом ссылки
+ *          имени без второго: резолвер обязан такую запись отбросить
+ *          и не выдать адреса вызывающему
+ *
+ */
+TEST_F(DNSUnitFixture, DnsBrokenTruncatedPointerRefused) {
+	// Создаём подставной сервер имён, отвечающий сразу
+	DNSStubServer server;
+	// Задаём подставному серверу обрезанную ссылку имени ответа
+	server.setBroken(5);
+	// Запускаем подставной сервер имён с видом записи A
+	ASSERT_TRUE(server.start(0, false, 0, 0, 1));
+	// Создаём объект DNS-резолвера
+	awh::unit::dns_t dns(awh::event::family_t::IPV4);
+	// Настраиваем резолвер на подставной сервер имён
+	this->setup(dns, server, TEST_DELAY, 1);
+	// Признак получения списка адресов
+	bool listed = false;
+	// Признак получения адреса по одному
+	bool single = false;
+	/**
+	 * Устанавливаем функцию обратного вызова на получение списка адресов
+	 */
+	dns.on <void (const awh::unit::dns_t::id_t, const awh::event::family_t, const std::string &, const std::vector <std::unique_ptr <awh::net::addr_t>> &)> (
+		"addresses", [&listed](const awh::unit::dns_t::id_t, const awh::event::family_t, const std::string &, const std::vector <std::unique_ptr <awh::net::addr_t>> &) noexcept -> void {
+			// Отмечаем получение списка адресов
+			listed = true;
+		}, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3, std::placeholders::_4
+	);
+	/**
+	 * Устанавливаем функцию обратного вызова на получение адреса по одному
+	 */
+	dns.on <void (const awh::unit::dns_t::id_t, const std::string &, const awh::net::addr_t *)> (
+		"address", [&single](const awh::unit::dns_t::id_t, const std::string &, const awh::net::addr_t *) noexcept -> void {
+			// Отмечаем получение адреса по одному
+			single = true;
+		}, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3
+	);
+	/**
+	 * Устанавливаем функцию обратного вызова на событие резолвера
+	 */
+	dns.on <void (const awh::event::status_t)> (
+		"status", [&dns](const awh::event::status_t status) noexcept -> void {
+			// Если резолвер запущен
+			if(status == awh::event::status_t::LAUNCHED)
+				// Запрашиваем адрес доменного имени проверки
+				dns.request(dns.issue(), awh::unit::dns_t::record_t::A, PROMPT_DOMAIN);
+		}, std::placeholders::_1
+	);
+	/**
+	 * Узел таймера, которым работа резолвера завершается
+	 */
+	awh::unit::timer_t timer;
+	// Заводим таймер остановки работы резолвера с запасом против срока ответа
+	const awh::event::id_t tid = timer.timeout(TEST_DELAY * 10);
+	// Устанавливаем функцию обратного вызова на срабатывание таймера
+	timer.on <void (const awh::event::id_t)> (
+		tid, [&dns, &timer](const awh::event::id_t) noexcept -> void {
+			// Останавливаем работу таймера остановки
+			timer.stop();
+			// Останавливаем работу резолвера
+			dns.stop();
+		}, std::placeholders::_1
+	);
+	// Запускаем работу резолвера
+	dns.start();
+	// Останавливаем подставной сервер имён
+	server.stop();
+	// Проверяем, что сервер вопрос принял
+	ASSERT_GE(server.received(), static_cast <uint32_t> (1));
+	// Проверяем, что список адресов при обрезанной ссылке не выдан
+	ASSERT_FALSE(listed);
+	// Проверяем, что адрес по одному при обрезанной ссылке не выдан
+	ASSERT_FALSE(single);
+}
+
+/**
+ * @brief Проверка отброса ответа с меткой данных за оставшимися данными
+ *
+ * @details Подставной сервер отвечает записью CNAME с длиной первой
+ *          метки больше оставшихся данных пакета: резолвер обязан
+ *          такую запись отбросить и не выдать канонического имени
+ *
+ */
+TEST_F(DNSUnitFixture, DnsBrokenShortLabelRefused) {
+	// Создаём подставной сервер имён, отвечающий сразу
+	DNSStubServer server;
+	// Задаём подставному серверу длину метки данных за остатком пакета
+	server.setBroken(6);
+	// Запускаем подставной сервер имён с видом записи CNAME
+	ASSERT_TRUE(server.start(0, false, 0, 0, 5));
+	// Создаём объект DNS-резолвера
+	awh::unit::dns_t dns(awh::event::family_t::IPV4);
+	// Настраиваем резолвер на подставной сервер имён
+	this->setup(dns, server, TEST_DELAY, 1);
+	// Признак получения канонических имён
+	bool seen = false;
+	/**
+	 * Устанавливаем функцию обратного вызова на получение канонических имён
+	 */
+	dns.on <void (const awh::unit::dns_t::id_t, const std::unordered_multimap <std::string, std::string> &)> (
+		"cname", [&seen](const awh::unit::dns_t::id_t, const std::unordered_multimap <std::string, std::string> &) noexcept -> void {
+			// Отмечаем получение канонических имён
+			seen = true;
+		}, std::placeholders::_1, std::placeholders::_2
+	);
+	/**
+	 * Устанавливаем функцию обратного вызова на событие резолвера
+	 */
+	dns.on <void (const awh::event::status_t)> (
+		"status", [&dns](const awh::event::status_t status) noexcept -> void {
+			// Если резолвер запущен
+			if(status == awh::event::status_t::LAUNCHED)
+				// Запрашиваем каноническое имя доменного имени проверки
+				dns.request(dns.issue(), awh::unit::dns_t::record_t::CNAME, PROMPT_DOMAIN);
+		}, std::placeholders::_1
+	);
+	/**
+	 * Узел таймера, которым работа резолвера завершается
+	 */
+	awh::unit::timer_t timer;
+	// Заводим таймер остановки работы резолвера с запасом против срока ответа
+	const awh::event::id_t tid = timer.timeout(TEST_DELAY * 10);
+	// Устанавливаем функцию обратного вызова на срабатывание таймера
+	timer.on <void (const awh::event::id_t)> (
+		tid, [&dns, &timer](const awh::event::id_t) noexcept -> void {
+			// Останавливаем работу таймера остановки
+			timer.stop();
+			// Останавливаем работу резолвера
+			dns.stop();
+		}, std::placeholders::_1
+	);
+	// Запускаем работу резолвера
+	dns.start();
+	// Останавливаем подставной сервер имён
+	server.stop();
+	// Проверяем, что сервер вопрос принял
+	ASSERT_GE(server.received(), static_cast <uint32_t> (1));
+	// Проверяем, что каноническое имя при коротком остатке не выдано
+	ASSERT_FALSE(seen);
+}
 /**
  * @brief Проверка отброса ответа с испорченной длиной метки в данных записи
  *
