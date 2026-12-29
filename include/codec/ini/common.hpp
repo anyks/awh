@@ -1123,15 +1123,24 @@ namespace awh {
 			 */
 			typedef class __AWH_SHARED_EXPORT__ Index {
 				public:
+					/**
+					 * \~russian
+					 * @brief Слот указателя разделов
+					 *
+					 * \~english
+					 * @brief Partition table slot
+					 *
+					 * \~
+					 */
+					class Slot;
+				public:
 					// Количество слотов указателя разделов
 					size_t capacity;
 					// Количество занятых слотов указателя разделов
 					size_t occupied;
 				public:
-					// Слот указателя разделов
-					struct Slot;
 					// Слоты указателя разделов
-					struct Slot * slots;
+					class Slot * slots;
 				public:
 					/**
 					 * \~russian
@@ -1412,6 +1421,17 @@ namespace awh {
 						const uint32_t * end() const noexcept;
 					} group_t;
 				public:
+					/**
+					 * \~russian
+					 * @brief Слот указателя свойств
+					 *
+					 * \~english
+					 * @brief Property pointer slot
+					 *
+					 * \~
+					 */
+					class Slot;
+				public:
 					// Количество слотов указателя свойств
 					size_t capacity;
 					// Количество занятых слотов указателя свойств
@@ -1419,10 +1439,8 @@ namespace awh {
 					// Количество слотов снятых свойств указателя
 					size_t buried;
 				public:
-					// Слот указателя свойств
-					struct Slot;
 					// Слоты указателя свойств
-					struct Slot * slots;
+					class Slot * slots;
 				public:
 					/**
 					 * \~russian

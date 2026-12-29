@@ -154,9 +154,11 @@ if exist "%BUILD_DIR%" rmdir /s /q "%BUILD_DIR%"
 mkdir "%BUILD_DIR%" > nul
 pushd "%BUILD_DIR%" > nul
 
+rem Компилятор C здесь не задаётся: проект заявляет только CXX
+rem (project(awh LANGUAGES CXX) в CMakeLists.txt), и переменная CMAKE_C_COMPILER
+rem оставалась бы неиспользованной - CMake предупреждал бы об этом при каждой настройке
 "%CMAKE%" -G Ninja ^
  -DCMAKE_BUILD_TYPE=%BUILD_TYPE% ^
- -DCMAKE_C_COMPILER=cl.exe ^
  -DCMAKE_CXX_COMPILER=cl.exe ^
  "-DAWH_THIRD_PARTY=%THIRD_PARTY%" ^
  "!SHARED_ARG!" ^
