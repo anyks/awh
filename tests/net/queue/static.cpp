@@ -1215,3 +1215,114 @@ TEST_F(NetworkQueueFixture, UdpMessageBoundariesStressTest){
 	// Проверяем что обмен действительно состоялся
 	ASSERT_GT(checked, 1000u) << "через очередь прошло слишком мало сообщений, нагрузка не состоялась";
 }
+
+/**
+ * @brief Тест двухчастной записи UDP-очереди: голова с данными одной записью
+ *
+ * @details Запись из головы и данных обязана читаться одним сообщением:
+ *          граница сообщения включает голову, а размер обязан быть суммой
+ *          длин головы и данных
+ *
+ */
+TEST_F(NetworkQueueFixture, UdpTwoPartRecordKeepsBoundaryTest){
+	// Очищаем очередь
+	this->_queue->clear();
+	// Устанавливаем тип очереди для границ сообщений (например, UDP)
+	this->_queue->type(awh::net_queue_t::type_t::UDP);
+	// Голова записи с настройками сообщения
+	const std::vector <uint8_t> head = {0x01, 0x02, 0x03, 0x04, 0x05};
+	// Данные записи
+	const std::vector <uint8_t> body = {0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6, 0xA7, 0xA8, 0xA9};
+	// Двухчастная запись обязана принять данные целиком
+	ASSERT_EQ(this->_queue->push(head.data(), head.size(), body.data(), body.size()), body.size());
+	// Счётчик записей обязан показать одну запись
+	ASSERT_EQ(this->_queue->count(), 1u);
+	// Размер полезных данных обязан быть суммой головы и данных
+	ASSERT_EQ(this->_queue->size(), head.size() + body.size());
+	// Указатель на данные верхнего сообщения
+	const uint8_t * data = nullptr;
+	// Размер верхнего сообщения
+	size_t size = 0;
+	// Верхнее сообщение обязано отдаваться чтению
+	ASSERT_TRUE(this->_queue->front(reinterpret_cast <const void *> (&data), size));
+	// Размер сообщения обязан включать голову
+	ASSERT_EQ(size, head.size() + body.size());
+	// Голова сообщения обязана идти первой
+	ASSERT_EQ(::memcmp(data, head.data(), head.size()), 0);
+	// Данные сообщения обязаны идти следом за головой
+	ASSERT_EQ(::memcmp(data + head.size(), body.data(), body.size()), 0);
+	// Удаляем вычитанное сообщение из очереди
+	ASSERT_TRUE(this->_queue->pop());
+	// Очередь после удаления обязана быть пуста
+	ASSERT_TRUE(this->_queue->empty());
+}
+
+/**
+ * @brief Тест отказов двухчастной записи по аргументам и месту
+ *
+ * @details Пустая голова уходит в обычную укладку данных, плохой размер
+ *          данных либо отсутствующие данные отказывают без записи, а
+ *          запись крупнее свободного места целиком не помещается
+ *
+ */
+TEST_F(NetworkQueueFixture, TwoPartPushRefusalsTest){
+	// Очищаем очередь
+	this->_queue->clear();
+	// Устанавливаем тип очереди для границ сообщений (например, UDP)
+	this->_queue->type(awh::net_queue_t::type_t::UDP);
+	// Голова записи
+	const std::vector <uint8_t> head = {0x11, 0x12};
+	// Данные записи
+	const std::vector <uint8_t> body = {0x21, 0x22, 0x23};
+	// Обычная запись без головы
+	ASSERT_EQ(this->_queue->push(body.data(), body.size()), body.size());
+	// Счётчик записей обязан показать одну запись
+	ASSERT_EQ(this->_queue->count(), 1u);
+	// Запись с пустым размером данных обязана отказать
+	ASSERT_EQ(this->_queue->push(head.data(), head.size(), body.data(), 0), 0u);
+	// Запись с отсутствующими данными обязана отказать
+	ASSERT_EQ(this->_queue->push(head.data(), head.size(), nullptr, body.size()), 0u);
+	// Счётчик записей обязан остаться прежним после отказов
+	ASSERT_EQ(this->_queue->count(), 1u);
+	// Очередь потока данных для двухчастной записи
+	this->_queue->clear();
+	// Устанавливаем тип очереди для потоков данных (например, TCP)
+	this->_queue->type(awh::net_queue_t::type_t::TCP);
+	// Голова крупнее доступного непрерывного места обязана отказать целиком
+	const std::vector <uint8_t> huge(AWH_NETWORK_QUEUE_BUFFER_SIZE + 16, 0x5A);
+	// Запись с головой крупнее буфера обязана отказать целиком
+	ASSERT_EQ(this->_queue->push(huge.data(), huge.size(), body.data(), body.size()), 0u);
+	// Очередь обязана остаться пустой после отказа целиком
+	ASSERT_TRUE(this->_queue->empty());
+}
+
+/**
+ * @brief Тест двухчастной записи поверх Tcp-заполнения краёв буфера
+ *
+ * @details Голова и данные обязаны лечь в непрерывный свободный участок
+ *          потоковой очереди: при нехватке непрерывного места запись
+ *          отказывает целиком, а при достаточном — читается голова с данными
+ *
+ */
+TEST_F(NetworkQueueFixture, TcpTwoPartRecordFitsContinuousTest){
+	// Очищаем очередь
+	this->_queue->clear();
+	// Устанавливаем тип очереди для потоков данных (например, TCP)
+	this->_queue->type(awh::net_queue_t::type_t::TCP);
+	// Блок данных для заполнения буфера
+	const std::vector <uint8_t> filler(AWH_NETWORK_QUEUE_BUFFER_SIZE / 2, 0x33);
+	// Блок данных обязан лечь целиком
+	ASSERT_EQ(this->_queue->push(filler.data(), filler.size()), filler.size());
+	// Доступное непрерывное место после заполнения половины буфера
+	const size_t space = this->_queue->available();
+	// Голова двухчастной записи
+	const std::vector <uint8_t> head = {0x01, 0x02, 0x03};
+	// Данные двухчастной записи
+	const std::vector <uint8_t> body = {0x0A, 0x0B, 0x0C, 0x0D};
+	// Двухчастная запись меньше непрерывного места обязана пройти
+	ASSERT_EQ(this->_queue->push(head.data(), head.size(), body.data(), body.size()), body.size());
+	// Доступное место обязано уменьшиться на голову и данные
+	ASSERT_EQ(this->_queue->available(), space - head.size() - body.size());
+	// Размер очереди обязан быть суммой заполнителя, головы и данных
+	ASSERT_EQ(this->_queue->size(), filler.size() + head.size() + body.size());
+}

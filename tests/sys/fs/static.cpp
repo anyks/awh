@@ -2364,6 +2364,37 @@ TEST_F(FSFixture, SpecialFileTypesAndUnlinkShapesTest){
 		ASSERT_EQ(awh::fs::fullpath("/../x.txt"), "/x.txt");
 		// Нормализация пути с текущим каталогом обязана убираться
 		ASSERT_EQ(awh::fs::fullpath("/tmp/./a.txt"), "/tmp/a.txt");
+		// Имя файла жёсткой ссылки проверки
+		const std::string source = (std::string("/tmp/awh-fs-hard-") + std::to_string(::getpid()) + ".txt");
+		// Имя жёсткой ссылки проверки
+		const std::string linked = (source + ".link");
+		// Удаляем остатки проверки прежними прогонами
+		(void) awh::fs::unlink(source);
+		// Удаляем остаток жёсткой ссылки проверки
+		(void) awh::fs::unlink(linked);
+		// Записываем исходный файл проверки
+		ASSERT_TRUE(awh::fs::write(source, "inode-body\n"));
+		// Жёсткая ссылка обязана завестись
+		ASSERT_TRUE(awh::fs::hardlink(source, linked));
+		// Пустой первый адрес обязана отклонить без создания
+		ASSERT_FALSE(awh::fs::hardlink("", linked + ".x"));
+		// Пустой второй адрес обязан отклонить без создания
+		ASSERT_FALSE(awh::fs::hardlink(source, ""));
+		// Занятое место назначения обязано отказать
+		ASSERT_FALSE(awh::fs::hardlink(source, linked));
+		// Ссылка на каталог обязана отказать
+		ASSERT_FALSE(awh::fs::hardlink("/tmp", linked + ".d"));
+		// Дозапись сквозь жёсткую ссылку обязана пройти
+		ASSERT_TRUE(awh::fs::append(linked, "more\n"));
+		// Содержимое исходного файла обязано увидеть дозапись ссылки: узел один
+		std::string body = "";
+		// Читаем содержимое исходного файла целиком
+		ASSERT_TRUE(awh::fs::read(source, body));
+		// Тело обязано содержать обе части записи
+		ASSERT_EQ(body, "inode-body\nmore\n");
+		// Удаляем ссылку и исходный файл проверки
+		ASSERT_TRUE(awh::fs::unlink(linked));
+		ASSERT_TRUE(awh::fs::unlink(source));
 	/**
 	 * Для операционной системы MS Windows
 	 */

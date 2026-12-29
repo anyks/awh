@@ -530,3 +530,59 @@ TEST(AllocVesselTest, ProtectedBlockChangesItsAccessibility){
 	// Освобождаем защищённый блок
 	awh::alloc::allocator::release(block);
 }
+/**
+ * @brief Проверка перемещающего присваивания приёмника
+ *
+ * @details Присваивание переносит содержимое и опустошает источник; прежнее
+ *          содержимое приёмника затирается; самовосприсвоение приёмника обязано
+ *          оставить содержимое целым; заведение нулевой ёмкости обязано отказать
+ *          и оставить приёмник пустым
+ *
+ */
+TEST(AllocVesselTest, MoveAssignedVesselTransfersContent){
+	// Заводим приёмник-источник
+	awh::alloc::vessel_t source = ::relaxed();
+	// Заводим приёмник-источник под приём содержимого
+	ASSERT_TRUE(source.reserve(4));
+	// Принимаем содержимое в приёмник-источник
+	ASSERT_TRUE(source.pour(0x11));
+	// Принимаем содержимое в приёмник-источник
+	ASSERT_TRUE(source.pour(0x22));
+	// Заводим приёмник-приёмник
+	awh::alloc::vessel_t target = ::relaxed();
+	// Заводим приёмник-приёмник под приём прежнего содержимого
+	ASSERT_TRUE(target.reserve(2));
+	// Принимаем прежнее содержимое в приёмник-приёмник
+	ASSERT_TRUE(target.pour(0x99));
+	// Переносим содержимое перемещающим присваиванием
+	target = std::move(source);
+	// Источник обязан остаться пустым после переноса
+	EXPECT_FALSE(source.exists());
+	// Ёмкость источника обязана обнулиться после переноса
+	EXPECT_EQ(source.capacity(), static_cast <size_t> (0));
+	// Приёмник обязан считаться заведённым после переноса
+	ASSERT_TRUE(target.exists());
+	// Ёмкость приёмника обязана перейти от источника
+	EXPECT_EQ(target.capacity(), static_cast <size_t> (4));
+	// Занятое приёмника обязано перейти от источника
+	EXPECT_EQ(target.size(), static_cast <size_t> (2));
+	// Признак совпадения содержимого после переноса
+	bool matched = false;
+	// Обращаемся к содержимому приёмника после переноса
+	ASSERT_TRUE(target.apply([&](const uint8_t * data, const size_t size) noexcept {
+		// Запоминаем признак совпадения перенесённого содержимого
+		matched = ((size == 2) && (data[0] == 0x11) && (data[1] == 0x22));
+	}));
+	// Содержимое обязано пережить перемещающее присваивание
+	EXPECT_TRUE(matched);
+	// Перемещаем приёмник сам в себя
+	target = std::move(target);
+	// Самоприёмник обязан остаться заведённым
+	ASSERT_TRUE(target.exists());
+	// Занятое самоприёмника обязано остаться прежним
+	EXPECT_EQ(target.size(), static_cast <size_t> (2));
+	// Заведение нулевой ёмкости обязано отказать
+	EXPECT_FALSE(target.reserve(0));
+	// Отказ заведения обязан оставить приёмник пустым: прежнее затирается до проверки
+	EXPECT_FALSE(target.exists());
+}

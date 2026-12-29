@@ -34,8 +34,8 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <entropy/entropy.hpp>
-#include <digest/argon2.hpp>
+#include <nts/entropy/entropy.hpp>
+#include <nts/digest/argon2.hpp>
 #include "honey.hpp"
 
 /**

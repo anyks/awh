@@ -31,7 +31,7 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <entropy/entropy.hpp>
+#include <nts/entropy/entropy.hpp>
 #include "honey.hpp"
 
 /**

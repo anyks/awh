@@ -419,6 +419,10 @@ TEST_F(OSFixture, SysctlAndIdentityFormsOSTest){
 		ASSERT_FALSE(awh::os::chown(::getpwuid(::geteuid())->pw_name, "no-such-group-zz"));
 		// Группы несуществующего пользователя по имени обязаны быть пустыми
 		ASSERT_TRUE(awh::os::groups("no-such-user-zz").empty());
+		// Установка несуществующей настройки строковым видом обязана отказать
+		ASSERT_FALSE(awh::os::sysctl("no.such.kernel.setting.zz", std::string_view("x")));
+		// Установка несуществующей настройки C-строкой обязана отказать
+		ASSERT_FALSE(awh::os::sysctl("no.such.kernel.setting.zz", textValue));
 	/**
 	 * Для операционной системы MS Windows
 	 */

@@ -32,7 +32,7 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sign/ed25519.hpp>
+#include <nts/sign/ed25519.hpp>
 #include "../../../include/cryptography/vault.hpp"
 #include "honey.hpp"
 

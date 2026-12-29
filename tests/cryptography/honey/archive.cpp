@@ -31,7 +31,7 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include <sign/ed25519.hpp>
+#include <nts/sign/ed25519.hpp>
 #include "honey.hpp"
 
 /**

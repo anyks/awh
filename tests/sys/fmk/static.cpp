@@ -578,3 +578,66 @@ TEST_F(FmkFixture, SplitTrimAndParseEdgesTest){
 	// Запись огромного числа обязана не содержать показателя степени
 	ASSERT_EQ(wide.find('e'), std::string::npos) << wide;
 }
+
+/**
+ * @brief Проверка буферной конвертации строковых чисел в двоичную запись
+ *
+ * @details Размеры буфера один, два, четыре и восемь байт обязаны принять
+ *          значение в заданном основании, шеснадцатеричная запись с префиксом
+ *          обязана читаться, бинарная запись в буфер нестандартного размера
+ *          обязана лечь байтами от младшего, а небинарная запись в такой
+ *          буфер обязана обнулить его
+ *
+ */
+TEST_F(FmkFixture, BufferedAtoiSizesAndRadicesTest){
+	// Буфер одного байта
+	uint8_t one = 0;
+	// Шеснадцатеричная запись с префиксом обязана лечь одним байтом
+	awh::fmk::atoi("0xff", 16, &one, sizeof(one));
+	// Байт обязан содержать значение 255
+	ASSERT_EQ(one, static_cast <uint8_t> (255));
+	// Буфер двух байт
+	uint16_t two = 0;
+	// Бинарная запись обязана лечь двумя байтами
+	awh::fmk::atoi("1111111111111111", 2, &two, sizeof(two));
+	// Значение обязано быть 65535
+	ASSERT_EQ(two, static_cast <uint16_t> (65535));
+	// Буфер четырёх байт
+	uint32_t four = 0;
+	// Восьмеричная запись обязана лечь четырьмя байтами
+	awh::fmk::atoi("777777", 8, &four, sizeof(four));
+	// Значение обязано быть 262143
+	ASSERT_EQ(four, static_cast <uint32_t> (262143));
+	// Буфер восьми байт
+	uint64_t eight = 0;
+	// Десятичная запись обязана лечь восемью байтами
+	awh::fmk::atoi("18446744073709551615", 10, &eight, sizeof(eight));
+	// Значение обязано быть максимальным
+	ASSERT_EQ(eight, std::numeric_limits <uint64_t> ::max());
+	// Негодный знак в записи обязан оставить буфер нетронутым
+	uint8_t untouched = 0x5A;
+	// Запись с негодным знаком обязана выйти без записи
+	awh::fmk::atoi("zz", 16, &untouched, sizeof(untouched));
+	// Байт обязан остаться прежним
+	ASSERT_EQ(untouched, static_cast <uint8_t> (0x5A));
+	// Буфер нестандартного размера тремя байтами
+	uint8_t triple[3] = {0xAA, 0xAA, 0xAA};
+	// Бинарная запись обязана лечь байтами от младшего
+	awh::fmk::atoi("111111111111111111111111", 2, triple, sizeof(triple));
+	// Все три байта обязаны быть единицами
+	ASSERT_EQ(triple[0], static_cast <uint8_t> (255));
+	ASSERT_EQ(triple[1], static_cast <uint8_t> (255));
+	ASSERT_EQ(triple[2], static_cast <uint8_t> (255));
+	// Буфер нестандартного размера с небинарной записью
+	uint8_t wiped[3] = {0xBB, 0xBB, 0xBB};
+	// Запись в десятичном основании обязана обнулить буфер
+	awh::fmk::atoi("123", 10, wiped, sizeof(wiped));
+	// Все байты буфера обязаны стать нулями
+	ASSERT_EQ(wiped[0], static_cast <uint8_t> (0));
+	ASSERT_EQ(wiped[1], static_cast <uint8_t> (0));
+	ASSERT_EQ(wiped[2], static_cast <uint8_t> (0));
+	// Пустое значение и нулевой буфер обязаны выйти молча
+	awh::fmk::atoi("", 10, &one, sizeof(one));
+	awh::fmk::atoi("123", 10, nullptr, 0);
+	awh::fmk::atoi("123", 1, &one, sizeof(one));
+}

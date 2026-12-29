@@ -22,7 +22,7 @@
  * Подключаем заголовочный файлы проекта
  */
 #include "vault.hpp"
-#include <sys/vault.hpp>
+#include <nts/sys/vault.hpp>
 
 /**
  * Стандартные заголовочные файлы

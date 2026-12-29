@@ -5010,3 +5010,52 @@ TEST(CodecBridge, TextNarrowBinaryAndStampBranches) {
 	// Запись обязана содержать дробное значение как есть
 	ASSERT_NE(text.find("2.5"), string::npos) << "собрано: " << text;
 }
+
+/**
+ * @brief Проверка моста при нестроковом имени поля отображения
+ *
+ * @details Имя поля числом исходно знаками не выражается: мост при правиле
+ *          TEXT обращает его в запись числа знаками, при SKIP пропускает
+ *          поле вовсе, а при STRICT отвечает отказом с кодом UNSUPPORTED
+ *
+ */
+TEST(CodecBridge, NumericKeyFollowsNarrowRule) {
+	// Дерево с именем поля целым числом
+	abc::value_t tree(abc::kind_t::MAP);
+	// Заводим поле с числовым именем
+	ASSERT_TRUE(tree.insert(abc::value_t(static_cast <uint64_t> (42)), abc::value_t(static_cast <uint64_t> (7))));
+	// Заводим обычное строковое поле
+	ASSERT_TRUE(tree.insert(abc::value_t(string("after")), abc::value_t(static_cast <uint64_t> (1))));
+	// Мост кодеков
+	bridge_t bridge;
+	// Настройки моста кодеков
+	bridge_t::settings_t settings = bridge.settings();
+	// Устанавливаем компактный вид записи JSON
+	settings.format = json::format_t::COMPACT;
+	// Устанавливаем правило обращения нестрокового имени в знаки
+	settings.narrow = bridge_t::narrow_t::TEXT;
+	// Назначаем настройки моста кодеков
+	bridge.settings(settings);
+	// Собираемая запись JSON
+	string text = "";
+	// Перевод дерева правилом TEXT обязан пройти
+	ASSERT_TRUE(bridge.encode(tree, text, bridge_t::format_t::JSON)) << "собрано: " << text;
+	// Числовое имя обязано лечь знаками числа
+	ASSERT_EQ(text, "{\"42\":7,\"after\":1}") << "собрано: " << text;
+	// Устанавливаем правило пропуска поля с нестроковым именем
+	settings.narrow = bridge_t::narrow_t::SKIP;
+	// Назначаем настройки моста кодеков
+	bridge.settings(settings);
+	// Перевод дерева правилом SKIP обязан пройти
+	ASSERT_TRUE(bridge.encode(tree, text, bridge_t::format_t::JSON)) << "собрано: " << text;
+	// Поле с числовым именем обязано быть пропущено вовсе
+	ASSERT_EQ(text, "{\"after\":1}") << "собрано: " << text;
+	// Устанавливаем правило отказа на нестроковое имя
+	settings.narrow = bridge_t::narrow_t::STRICT;
+	// Назначаем настройки моста кодеков
+	bridge.settings(settings);
+	// Перевод дерева правилом STRICT обязан отказать
+	ASSERT_FALSE(bridge.encode(tree, text, bridge_t::format_t::JSON));
+	// Код отказа перевода обязан назвать неподдерживаемое имя
+	ASSERT_EQ(bridge.error(), bridge_t::error_t::UNSUPPORTED);
+}

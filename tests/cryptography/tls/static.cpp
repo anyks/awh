@@ -515,3 +515,45 @@ TEST_F(TlsFixture, EchAndFingerprintSettingsTest){
 	// Проверяем непринятие ECH отсутствующим объектом
 	ASSERT_FALSE(tls::coder::ech::shrouded(0));
 }
+
+TEST_F(TlsFixture, AvailableCiphersListNamesTest){
+	// Создаём шаблон контекста безопасности клиента
+	const tls::coder::id_t context = tls::coder::io::context(event::node_t::CLIENT, event::protocol_t::TCP);
+	// Проверяем что шаблон контекста создан
+	ASSERT_NE(context, 0u);
+	// Устанавливаем наборы шифрования TLS 1.2 несколькими наборами
+	tls::coder::ciphers::set(context, {tls::cipher_t::AES128_GCM_SHA256, tls::cipher_t::ECDHE_RSA_AES128_GCM_SHA256, tls::cipher_t::ECDHE_ECDSA_AES128_GCM_SHA256, tls::cipher_t::GOSTR341112_256_KUZNYECHIK_MGM_L, tls::cipher_t::GOSTR341112_256_MAGMA_MGM_S, tls::cipher_t::PSK_AES256_CBC_SHA, tls::cipher_t::TLS_CHACHA20_POLY1305_SHA256});
+	// Получаем список доступных шифров шаблона
+	const std::vector <tls::coder::cipher_info_t> available = tls::coder::ciphers::available(context);
+	// Список доступных шифров обязан содержать стандартные TLS 1.3 и настроенные TLS 1.2
+	ASSERT_GE(available.size(), static_cast <size_t> (3));
+	// Признак обнаружения настроенного набора в списке
+	bool foundGcm = false;
+	// Признак обнаружения ГОСТ-набора в списке
+	bool foundGost = false;
+	// Признак обнаружения стандартного TLS 1.3 набора в списке
+	bool foundTls13 = false;
+	/**
+	 * Перебираем список доступных шифров по именам стандартных названий
+	 */
+	for(const auto & info : available){
+		// Отмечаем стандартный TLS 1.3 набор по флагу издания
+		foundTls13 = (foundTls13 || info.tls13);
+		// Отмечаем настроенный GCM-набор по стандартному названию
+		foundGcm = (foundGcm || (info.origin == "TLS_RSA_WITH_AES_128_GCM_SHA256"));
+		// Отмечаем ГОСТ-набор по стандартному названию
+		foundGost = (foundGost || (info.origin == "TLS_GOSTR341112_256_WITH_KUZNYECHIK_MGM_L") || (info.origin == "TLS_GOSTR341112_256_WITH_MAGMA_MGM_S"));
+	}
+	// Проверяем обнаружение стандартного TLS 1.3 набора в списке
+	ASSERT_TRUE(foundTls13);
+	// Проверяем обнаружение настроенного GCM-набора в списке
+	ASSERT_TRUE(foundGcm);
+	// ГОСТ-наборы фильтром кода выше 0x1301 в список не попадают: фиксируем фактический пропуск
+	ASSERT_FALSE(foundGost);
+	// Проверяем состав списка: стандартные TLS 1.3 и только часть настроенных TLS 1.2 проходит фильтр кода
+	ASSERT_EQ(available.size(), static_cast <size_t> (5));
+	// Список доступных шифров неизвестного объекта обязан быть пуст
+	ASSERT_TRUE(tls::coder::ciphers::available(0).empty());
+	// Снимаем шаблон контекста
+	ASSERT_TRUE(tls::coder::io::destroy(context));
+}

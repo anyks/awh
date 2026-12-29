@@ -1506,8 +1506,9 @@ TEST_F(DOHUnitFixture, DohWithoutServerNameRefused) {
 	this->setupDoh(dns, server, TEST_DELAY, 1);
 	// Снимаем имя сервера: конфигурация DoH неполна без него
 	dns.setServerName("");
-	// Разрешаем доменное имя
-	const doh_outcome_t result = this->resolveDoh(dns, {POST_DOMAIN});
+	// Разрешаем доменное имя, отсутствующее в кэше резолвера: иначе адрес
+	// придёт из кэша предшествующих проверок раньше отправки без имени сервера
+	const doh_outcome_t result = this->resolveDoh(dns, {"doh-noname.test"});
 	// Останавливаем подставной сервер
 	server.stop();
 	// Проверяем отсутствие полученного адреса без имени сервера

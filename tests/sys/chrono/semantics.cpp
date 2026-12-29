@@ -3417,3 +3417,97 @@ TEST_F(ChronoFixture, ExecutionTextUnitsSetChronoTest){
 	ASSERT_EQ(this->_chrono->get <uint32_t> (awh::chrono_t::unit_t::MILLISECONDS, awh::chrono_t::storage_t::LOCAL), static_cast <uint32_t> (864));
 }
 
+/**
+ * @brief Тест извлечения единиц даты шаблонным get из глобального штампа
+ *
+ * @details Числовые и текстовые извлечения всех единиц на фиксированном
+ *          штампе 29.12.2026 03:04:05.006 UTC в зоне UTC фикстуры: каждая
+ *          единица обязана отдавать своё значение числом и, где применимо,
+ *          текстовой записью с ведущими нулями; доли миллисекунды у штампа нет
+ *
+ */
+TEST_F(ChronoFixture, TemplateGetAllUnitsFromStampChronoTest){
+	// Штамп времени вторника 29.12.2026 03:04:05.006 UTC в миллисекундах
+	const uint64_t stamp = 1798513445006ULL;
+	// День недели числом: вторник - второй
+	ASSERT_EQ(this->_chrono->get <uint8_t> (stamp, awh::chrono_t::unit_t::DAY), static_cast <uint8_t> (2));
+	// Число месяца числом
+	ASSERT_EQ(this->_chrono->get <uint8_t> (stamp, awh::chrono_t::unit_t::DATE), static_cast <uint8_t> (29));
+	// Полное обозначение года числом
+	ASSERT_EQ(this->_chrono->get <uint16_t> (stamp, awh::chrono_t::unit_t::YEAR), static_cast <uint16_t> (2026));
+	// Час числом
+	ASSERT_EQ(this->_chrono->get <uint8_t> (stamp, awh::chrono_t::unit_t::HOUR), static_cast <uint8_t> (3));
+	// Прошедшие дни года числом: 29 декабря - 363-й день
+	ASSERT_EQ(this->_chrono->get <uint16_t> (stamp, awh::chrono_t::unit_t::DAYS), static_cast <uint16_t> (363));
+	// Номер месяца числом
+	ASSERT_EQ(this->_chrono->get <uint8_t> (stamp, awh::chrono_t::unit_t::MONTH), static_cast <uint8_t> (12));
+	// Недели года числом: округлённое значение от начала года
+	ASSERT_EQ(this->_chrono->get <uint8_t> (stamp, awh::chrono_t::unit_t::WEEKS), static_cast <uint8_t> (52));
+	// Смещение зоны в секундах по штампу: нуль
+	ASSERT_EQ(this->_chrono->get <int32_t> (stamp, awh::chrono_t::unit_t::OFFSET), 0);
+	// Минуты числом
+	ASSERT_EQ(this->_chrono->get <uint8_t> (stamp, awh::chrono_t::unit_t::MINUTES), static_cast <uint8_t> (4));
+	// Секунды числом
+	ASSERT_EQ(this->_chrono->get <uint8_t> (stamp, awh::chrono_t::unit_t::SECONDS), static_cast <uint8_t> (5));
+	// Миллисекунды числом
+	ASSERT_EQ(this->_chrono->get <uint16_t> (stamp, awh::chrono_t::unit_t::MILLISECONDS), static_cast <uint16_t> (6));
+	// Микросекунды числом: доли миллисекунды у штампа нет
+	ASSERT_EQ(this->_chrono->get <uint32_t> (stamp, awh::chrono_t::unit_t::MICROSECONDS), static_cast <uint32_t> (0));
+	// Наносекунды числом: доли миллисекунды у штампа нет
+	ASSERT_EQ(this->_chrono->get <uint64_t> (stamp, awh::chrono_t::unit_t::NANOSECONDS), static_cast <uint64_t> (0));
+	// Название дня недели текстом: полное английское название
+	ASSERT_EQ(this->_chrono->get <std::string> (stamp, awh::chrono_t::unit_t::DAY), "Tuesday");
+	// Число месяца текстом без ведущего нуля при двух разрядах
+	ASSERT_EQ(this->_chrono->get <std::string> (stamp, awh::chrono_t::unit_t::DATE), "29");
+	// Полное обозначение года текстом
+	ASSERT_EQ(this->_chrono->get <std::string> (stamp, awh::chrono_t::unit_t::YEAR), "2026");
+	// Час текстом с ведущим нулём до двух разрядов
+	ASSERT_EQ(this->_chrono->get <std::string> (stamp, awh::chrono_t::unit_t::HOUR), "03");
+	// Прошедшие дни года текстом
+	ASSERT_EQ(this->_chrono->get <std::string> (stamp, awh::chrono_t::unit_t::DAYS), "363");
+	// Название месяца текстом: полное английское название
+	ASSERT_EQ(this->_chrono->get <std::string> (stamp, awh::chrono_t::unit_t::MONTH), "December");
+	// Недели года текстом
+	ASSERT_EQ(this->_chrono->get <std::string> (stamp, awh::chrono_t::unit_t::WEEKS), "52");
+	// Смещение зоны текстом
+	ASSERT_EQ(this->_chrono->get <std::string> (stamp, awh::chrono_t::unit_t::OFFSET), "0");
+	// Минуты текстом с ведущим нулём до двух разрядов
+	ASSERT_EQ(this->_chrono->get <std::string> (stamp, awh::chrono_t::unit_t::MINUTES), "04");
+	// Секунды текстом с ведущим нулём до двух разрядов
+	ASSERT_EQ(this->_chrono->get <std::string> (stamp, awh::chrono_t::unit_t::SECONDS), "05");
+	// Миллисекунды текстом с ведущими нулями до трёх разрядов
+	ASSERT_EQ(this->_chrono->get <std::string> (stamp, awh::chrono_t::unit_t::MILLISECONDS), "006");
+	// Микросекунды текстом: доли миллисекунды у штампа нет
+	ASSERT_EQ(this->_chrono->get <std::string> (stamp, awh::chrono_t::unit_t::MICROSECONDS), "000");
+	// Наносекунды текстом: доли миллисекунды у штампа нет
+	ASSERT_EQ(this->_chrono->get <std::string> (stamp, awh::chrono_t::unit_t::NANOSECONDS), "000000");
+}
+
+/**
+ * @brief Тест остатка периода у пределов календаря в актуализации
+ *
+ * @details В первой неделе эпохи и на последней миллисекунде 9999 года
+ *          остаток обязан приводиться к концу периода, а не считаться по
+ *          длине периода: конец последнего периода насыщен пределом
+ *          представимости и короче полной длины
+ *
+ */
+TEST_F(ChronoFixture, ActualLeftAtCalendarLimitsChronoTest){
+	// Последняя миллисекунда 9999 года в миллисекундах
+	const uint64_t last = 253402300799999ULL;
+	// Остаток суток месяца на последней миллисекунде обязан быть нулём
+	ASSERT_EQ(this->_chrono->actual(last, awh::chrono_t::type_t::DAY, awh::chrono_t::type_t::MONTH, awh::chrono_t::actual_t::LEFT), static_cast <uint64_t> (0));
+	// Остаток часов суток на последней миллисекунде обязан быть нулём
+	ASSERT_EQ(this->_chrono->actual(last, awh::chrono_t::type_t::HOUR, awh::chrono_t::type_t::DAY, awh::chrono_t::actual_t::LEFT), static_cast <uint64_t> (0));
+	// Остаток миллисекунд секунды на последней миллисекунде обязан быть нулём
+	ASSERT_EQ(this->_chrono->actual(last, awh::chrono_t::type_t::MILLISECONDS, awh::chrono_t::type_t::SECONDS, awh::chrono_t::actual_t::LEFT), static_cast <uint64_t> (0));
+	// Остаток секунд минуты на последней миллисекунде обязан быть нулём
+	ASSERT_EQ(this->_chrono->actual(last, awh::chrono_t::type_t::SECONDS, awh::chrono_t::type_t::MINUTES, awh::chrono_t::actual_t::LEFT), static_cast <uint64_t> (0));
+	// Граница эпохи обязана дать полный месяц целых суток остатка
+	ASSERT_EQ(this->_chrono->actual(0, awh::chrono_t::type_t::DAY, awh::chrono_t::type_t::MONTH, awh::chrono_t::actual_t::LEFT), static_cast <uint64_t> (31));
+	// Последняя миллисекунда первой недели эпохи: внутри седьмых суток
+	ASSERT_EQ(this->_chrono->actual(604799999, awh::chrono_t::type_t::DAY, awh::chrono_t::type_t::MONTH, awh::chrono_t::actual_t::PASSED), static_cast <uint64_t> (6));
+	// Оставшихся целых суток месяца на той же границе обязано быть двадцать пять
+	ASSERT_EQ(this->_chrono->actual(604799999, awh::chrono_t::type_t::DAY, awh::chrono_t::type_t::MONTH, awh::chrono_t::actual_t::LEFT), static_cast <uint64_t> (25));
+}
+

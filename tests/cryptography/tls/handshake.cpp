@@ -773,3 +773,68 @@ TEST_F(TlsFixture, CertificateInfoRendersSubjectIssuerTest){
 	ASSERT_TRUE(tls::coder::io::destroy(client.context));
 	ASSERT_TRUE(tls::coder::io::destroy(server.context));
 }
+
+/**
+ * @brief Тест рукопожатия с включёнными OCSP и SCT на клиенте
+ *
+ * @details SCT и OCSP на клиентском шаблоне обязаны применяться при создании
+ *          транспортного уровня и не ломать одностороннее рукопожатие:
+ *          обе стороны обязаны завершить согласование, а шифр после него
+ *          обязан читаться непустым
+ *
+ */
+TEST_F(TlsFixture, HandshakeWithSctAndOcspEnabledTest){
+	// Проверяем что сертификат тестового узла сгенерирован
+	ASSERT_FALSE(this->_certificate.empty());
+	// Эндпоинт клиента
+	::endpoint_t client;
+	// Эндпоинт сервера
+	::endpoint_t server;
+	// Создаём шаблон контекста безопасности клиента
+	client.context = tls::coder::io::context(event::node_t::CLIENT, event::protocol_t::TCP);
+	// Создаём шаблон контекста безопасности сервера
+	server.context = tls::coder::io::context(event::node_t::SERVER, event::protocol_t::TCP);
+	// Проверяем что шаблоны контекста созданы
+	ASSERT_NE(client.context, 0u);
+	ASSERT_NE(server.context, 0u);
+	// Устанавливаем сертификат сервера
+	tls::coder::certificate::set(server.context, this->_certificate);
+	// Устанавливаем приватный ключ сервера
+	tls::coder::certificate::privateKey(server.context, this->_privateKey);
+	// Устанавливаем доверенный центр сертификации клиента
+	tls::coder::certificate::ca(client.context, this->_certificate);
+	// Устанавливаем доменное имя удалённого узла на клиенте
+	tls::coder::sni::set(client.context, "localhost");
+	// Включаем запрос меток времени сертификата на клиенте
+	tls::coder::sct::enable(client.context);
+	// Включаем проверку состояния сертификата на клиенте
+	tls::coder::ocsp::enable(client.context);
+	/**
+	 * Снимаем проверку сертификата на сервере: шаблон создаётся с включённой
+	 * проверкой, а односторонний TLS клиентского сертификата не требует
+	 */
+	tls::coder::sni::validate(server.context, false);
+	// Создаём транспортный уровень клиента
+	client.transport = tls::coder::io::transport(client.context);
+	// Создаём транспортный уровень сервера
+	server.transport = tls::coder::io::transport(server.context);
+	// Проверяем что транспортные уровни созданы
+	ASSERT_NE(client.transport, 0u);
+	ASSERT_NE(server.transport, 0u);
+	// Подключаем функции обратного вызова клиента
+	::subscribe(client);
+	// Подключаем функции обратного вызова сервера
+	::subscribe(server);
+	// Рукопожатие между эндпоинтами обязано завершиться обменом шифртекста
+	ASSERT_TRUE(::establish(client, server));
+	// Проверяем что рукопожатие выполнено на обоих эндпоинтах
+	ASSERT_TRUE(client.handshaked);
+	ASSERT_TRUE(server.handshaked);
+	// Проверяем что согласованный шифр доступен после SCT/OCSP-настроек
+	ASSERT_FALSE(tls::coder::ciphers::info(client.transport).empty());
+	// Удаление созданных объектов завершает проверку
+	ASSERT_TRUE(tls::coder::io::destroy(client.transport));
+	ASSERT_TRUE(tls::coder::io::destroy(server.transport));
+	ASSERT_TRUE(tls::coder::io::destroy(client.context));
+	ASSERT_TRUE(tls::coder::io::destroy(server.context));
+}
