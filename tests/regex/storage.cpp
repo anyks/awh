@@ -2637,8 +2637,10 @@ TEST(Regex, StorageEmptySetRoundtrip) {
 	const regex::storage_t storage;
 	// Запись хранилища собранных выражений
 	string record;
+	// Пустой набор выражений для записи
+	const vector <regex::storage_t::exp_t> empty;
 	// Запись пустого набора обязана пройти
-	ASSERT_TRUE(storage.save({}, record)) << "код " << static_cast <uint32_t> (storage.error());
+	ASSERT_TRUE(storage.save(empty, record)) << "код " << static_cast <uint32_t> (storage.error());
 	// Запись пустого набора обязана быть непустой как набор октетов
 	ASSERT_FALSE(record.empty());
 	// Набор восстановленных выражений

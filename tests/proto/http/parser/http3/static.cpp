@@ -431,33 +431,33 @@ TEST_F(ParserHttp3Fixture, HelperNamesForFramesStreamsAndErrors){
 	/**
 	 * Перебираем пары кодов ошибок и их названий
 	 */
-	for(const auto & pair : std::vector <std::pair <error_t, const char *>> {
-		{error_t::H3_NO_ERROR, "H3_NO_ERROR"},
-		{error_t::H3_GENERAL_PROTOCOL_ERROR, "H3_GENERAL_PROTOCOL_ERROR"},
-		{error_t::H3_INTERNAL_ERROR, "H3_INTERNAL_ERROR"},
-		{error_t::H3_STREAM_CREATION_ERROR, "H3_STREAM_CREATION_ERROR"},
-		{error_t::H3_CLOSED_CRITICAL_STREAM, "H3_CLOSED_CRITICAL_STREAM"},
-		{error_t::H3_FRAME_UNEXPECTED, "H3_FRAME_UNEXPECTED"},
-		{error_t::H3_FRAME_ERROR, "H3_FRAME_ERROR"},
-		{error_t::H3_EXCESSIVE_LOAD, "H3_EXCESSIVE_LOAD"},
-		{error_t::H3_ID_ERROR, "H3_ID_ERROR"},
-		{error_t::H3_SETTINGS_ERROR, "H3_SETTINGS_ERROR"},
-		{error_t::H3_MISSING_SETTINGS, "H3_MISSING_SETTINGS"},
-		{error_t::H3_REQUEST_REJECTED, "H3_REQUEST_REJECTED"},
-		{error_t::H3_REQUEST_CANCELLED, "H3_REQUEST_CANCELLED"},
-		{error_t::H3_REQUEST_INCOMPLETE, "H3_REQUEST_INCOMPLETE"},
-		{error_t::H3_MESSAGE_ERROR, "H3_MESSAGE_ERROR"},
-		{error_t::H3_CONNECT_ERROR, "H3_CONNECT_ERROR"},
-		{error_t::H3_VERSION_FALLBACK, "H3_VERSION_FALLBACK"},
-		{error_t::QPACK_DECOMPRESSION_FAILED, "QPACK_DECOMPRESSION_FAILED"},
-		{error_t::QPACK_ENCODER_STREAM_ERROR, "QPACK_ENCODER_STREAM_ERROR"},
-		{error_t::QPACK_DECODER_STREAM_ERROR, "QPACK_DECODER_STREAM_ERROR"}
+	for(const auto & pair : std::vector <std::pair <awh::proto::http::h3::error_t, const char *>> {
+		{awh::proto::http::h3::error_t::H3_NO_ERROR, "H3_NO_ERROR"},
+		{awh::proto::http::h3::error_t::H3_GENERAL_PROTOCOL_ERROR, "H3_GENERAL_PROTOCOL_ERROR"},
+		{awh::proto::http::h3::error_t::H3_INTERNAL_ERROR, "H3_INTERNAL_ERROR"},
+		{awh::proto::http::h3::error_t::H3_STREAM_CREATION_ERROR, "H3_STREAM_CREATION_ERROR"},
+		{awh::proto::http::h3::error_t::H3_CLOSED_CRITICAL_STREAM, "H3_CLOSED_CRITICAL_STREAM"},
+		{awh::proto::http::h3::error_t::H3_FRAME_UNEXPECTED, "H3_FRAME_UNEXPECTED"},
+		{awh::proto::http::h3::error_t::H3_FRAME_ERROR, "H3_FRAME_ERROR"},
+		{awh::proto::http::h3::error_t::H3_EXCESSIVE_LOAD, "H3_EXCESSIVE_LOAD"},
+		{awh::proto::http::h3::error_t::H3_ID_ERROR, "H3_ID_ERROR"},
+		{awh::proto::http::h3::error_t::H3_SETTINGS_ERROR, "H3_SETTINGS_ERROR"},
+		{awh::proto::http::h3::error_t::H3_MISSING_SETTINGS, "H3_MISSING_SETTINGS"},
+		{awh::proto::http::h3::error_t::H3_REQUEST_REJECTED, "H3_REQUEST_REJECTED"},
+		{awh::proto::http::h3::error_t::H3_REQUEST_CANCELLED, "H3_REQUEST_CANCELLED"},
+		{awh::proto::http::h3::error_t::H3_REQUEST_INCOMPLETE, "H3_REQUEST_INCOMPLETE"},
+		{awh::proto::http::h3::error_t::H3_MESSAGE_ERROR, "H3_MESSAGE_ERROR"},
+		{awh::proto::http::h3::error_t::H3_CONNECT_ERROR, "H3_CONNECT_ERROR"},
+		{awh::proto::http::h3::error_t::H3_VERSION_FALLBACK, "H3_VERSION_FALLBACK"},
+		{awh::proto::http::h3::error_t::QPACK_DECOMPRESSION_FAILED, "QPACK_DECOMPRESSION_FAILED"},
+		{awh::proto::http::h3::error_t::QPACK_ENCODER_STREAM_ERROR, "QPACK_ENCODER_STREAM_ERROR"},
+		{awh::proto::http::h3::error_t::QPACK_DECODER_STREAM_ERROR, "QPACK_DECODER_STREAM_ERROR"}
 	}){
 		// Название кода ошибки обязано совпасть с именем своим
 		ASSERT_EQ(h3::errorName(pair.first), pair.second) << "код ошибки " << static_cast <uint64_t> (pair.first);
 	}
 	// Неизвестный код ошибки обязан называться UNKNOWN_ERROR
-	ASSERT_EQ(h3::errorName(static_cast <error_t> (0xFFFF)), "UNKNOWN_ERROR");
+	ASSERT_EQ(h3::errorName(static_cast <awh::proto::http::h3::error_t> (0xFFFF)), "UNKNOWN_ERROR");
 }
 /**
  * @brief Проверка разбора и сборки кадров HTTP/3
