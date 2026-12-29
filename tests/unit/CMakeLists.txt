@@ -122,6 +122,7 @@ if (${GTest_FOUND})
                 notifier.cpp
                 fs.cpp
                 mediator.cpp
+                timer.cpp
             )
         # Если не нужно собрать тесты для модуля DNS-резолвера
         else()

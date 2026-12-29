@@ -413,3 +413,38 @@ TEST_F(WebsocketFixture, SubprotocolMismatchTest){
 	// Проверяем что подпротокол не выбран
 	ASSERT_TRUE(answer.protocol.empty());
 }
+
+/**
+ * @brief Метод проверки выбора подпротокола по порядку сервера
+ *
+ */
+TEST_F(WebsocketFixture, SubprotocolServerFirstOrderTest){
+	// Создаём объект сервера WebSocket
+	std::unique_ptr <websocket::server_t> server = this->makeServer();
+	// Создаём объект криптографии для выработки ключа
+	awh::crypto_t crypto;
+	// Устанавливаем объект криптографии серверу
+	server->crypto(&crypto);
+	// Устанавливаем порядок выбора подпротокола по серверному перечню
+	server->subprotocolClientFirst(false);
+	// Устанавливаем поддерживаемые сервером подпротоколы
+	server->subprotocols({"chat", "superchat"});
+	// Формируем параметры запроса с ключом и версией протокола
+	websocket_t::handshake_t request;
+	// Задаём ключ запроса
+	request.key = "dGhlIHNhbXBsZSBub25jZQ==";
+	// Задаём версию протокола
+	request.version = websocket_t::WS_VERSION;
+	// Предлагаем подпротоколы в клиентском порядке, обратном серверному
+	request.subprotocols = {"superchat", "chat"};
+	// Формируем параметры ответа сервера
+	websocket_t::handshake_t answer = server->response(request);
+	// Проверяем что сервер выбрал подпротокол по своему порядку
+	ASSERT_EQ(answer.protocol, "chat");
+	// Устанавливаем порядок выбора подпротокола по предложению клиента
+	server->subprotocolClientFirst(true);
+	// Формируем параметры ответа сервера заново
+	answer = server->response(request);
+	// Проверяем что клиентский порядок выбрал первый предложенный клиентом
+	ASSERT_EQ(answer.protocol, "superchat");
+}

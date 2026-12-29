@@ -272,3 +272,49 @@ TEST_F(ProviderFixture, ProviderCloneTest){
 	// Проверяем что сообщение сервера склонировано корректно
 	ASSERT_EQ(clonedResponsePtr->message, "Forbidden");
 }
+
+/**
+ * @brief Проверка названий редких методов запроса провайдера
+ *
+ * @details WebDAV-граничные методы обязаны называться каноническими
+ *          именами своими, а неустановленный метод обязан давать пустое
+ *          имя, а не имя соседа по перечислению
+ *
+ */
+TEST_F(ProviderFixture, RareMethodNamesTest){
+	/**
+	 * Перебираем пары редких методов и их канонических имён
+	 */
+	for(const auto & pair : std::vector <std::pair <method_t, const char *>> {
+		{method_t::ACL, "ACL"},
+		{method_t::COPY, "COPY"},
+		{method_t::LOCK, "LOCK"},
+		{method_t::MOVE, "MOVE"},
+		{method_t::BIND, "BIND"},
+		{method_t::MKCOL, "MKCOL"},
+		{method_t::MERGE, "MERGE"},
+		{method_t::REPORT, "REPORT"},
+		{method_t::SEARCH, "SEARCH"},
+		{method_t::UNLOCK, "UNLOCK"},
+		{method_t::REBIND, "REBIND"},
+		{method_t::UNBIND, "UNBIND"},
+		{method_t::CHECKOUT, "CHECKOUT"},
+		{method_t::PROPFIND, "PROPFIND"},
+		{method_t::PROPPATCH, "PROPPATCH"}
+	}){
+		// Запрос с редким методом проверяемого вида
+		const request_t request(version_t::HTTP2, pair.first, "/resource");
+		// Название метода обязано совпасть с каноническим именем вида
+		ASSERT_EQ(methodName(&request), pair.second) << "метод " << static_cast <uint16_t> (pair.first);
+	}
+	// Запрос без установленного метода
+	const request_t unset(version_t::HTTP2, method_t::NONE, "/resource");
+	// Название неустановленного метода обязано быть пустым
+	ASSERT_EQ(methodName(&unset), "");
+	// Запрос с UNKNOWN-методом обязан дать исходное написание метода
+	request_t unknown(version_t::HTTP2, method_t::UNKNOWN, "/resource");
+	// Задаём исходное написание нераспознанного метода полю указания
+	unknown.methodName = "PURGE";
+	// Название неизвестного метода обязано читаться из поля указания метода
+	ASSERT_EQ(methodName(&unknown), "PURGE");
+}

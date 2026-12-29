@@ -190,6 +190,7 @@ if(${GTest_FOUND})
             list(APPEND ${PROJECT_NAME}_UNITTEST_SOURCES
                 holder/holder.cpp
                 holder/parameterized.cpp
+                holder/static.cpp
             )
         # Если не нужно собрать тесты для работы с холдером (блокировкой) доступа к методам и функциям
         else()

@@ -127,8 +127,8 @@ install(DIRECTORY "${SNAPPY_INCLUDE_DIR}" DESTINATION "${CMAKE_INSTALL_PREFIX}/i
 install(DIRECTORY "${LIZARD_INCLUDE_DIR}" DESTINATION "${CMAKE_INSTALL_PREFIX}/include" FILES_MATCHING PATTERN "*.h")
 install(DIRECTORY "${DENSITY_INCLUDE_DIR}" DESTINATION "${CMAKE_INSTALL_PREFIX}/include" FILES_MATCHING PATTERN "*.h")
 install(DIRECTORY "${BROTLI_INCLUDE_ENCODE_DIR}" DESTINATION "${CMAKE_INSTALL_PREFIX}/include" FILES_MATCHING PATTERN "*.h")
-# Заголовки A-NTS ставятся экосистемным поддеревом anyks/nts
-install(DIRECTORY "${DEPEND_INCLUDE_ROOT}/anyks" DESTINATION "${CMAKE_INSTALL_PREFIX}/include" FILES_MATCHING PATTERN "*.hpp")
+# Заголовки A-NTS ставятся префиксным деревом include/nts
+install(DIRECTORY "${A_NTS_INCLUDE_DIR}/nts" DESTINATION "${CMAKE_INSTALL_PREFIX}/include" FILES_MATCHING PATTERN "*.hpp")
 
 ##
  # Возвращаем правила поиска, действовавшие до нас

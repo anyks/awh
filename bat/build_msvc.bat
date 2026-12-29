@@ -14,10 +14,17 @@ rem    bat\build_msvc.bat --release --shared Release + DLL
 rem    bat\build_msvc.bat --debug --shared   Debug + DLL
 rem    bat\build_msvc.bat --static           статическая (явно)
 rem    bat\build_msvc.bat --clean            снести каталог сборки и выйти
+rem    bat\build_msvc.bat --tests            + юнит-тесты (нужен googletest)
+rem    bat\build_msvc.bat --samples          + сэмплы
 rem
-rem  Флаги вида и линковки независимы и берутся в любом порядке: тип сборки
-rem  --debug/--release (или первым доводом Debug/Release), линковка
-rem  --static/--shared. По умолчанию Release + статическая
+rem  Флаги вида, линковки, тестов и сэмплов независимы и берутся в любом порядке:
+rem  тип сборки --debug/--release (или первым доводом Debug/Release), линковка
+rem  --static/--shared, тесты/сэмплы --tests/--samples. По умолчанию Release +
+rem  статическая, без тестов и сэмплов
+rem
+rem  Тесты требуют googletest: без него настройка CMake отказывает с подсказкой,
+rem  где его взять (MSYS2: pacman -S mingw-w64-x86_64-gtest; либо собрать в
+rem  third_party-msvc тем же средством зависимостей). Сэмплы внешнего ничего не требуют
 rem
 rem  Зависимости нужного вида сборки средство достраивает само, если их ещё нет:
 rem  Release лежит в third_party-msvc, Debug - в third_party-msvc-debug, и
@@ -26,11 +33,15 @@ rem ============================================================================
 
 setlocal enabledelayedexpansion
 
-rem Вид сборки и линковка по умолчанию: Release + статическая
+rem Вид сборки и линковка по умолчанию: Release + статическая, без тестов/сэмплов
 set "BUILD_TYPE=Release"
 set "SHARED="
 set "SHARED_ARG=-DCMAKE_SHARED_BUILD_LIB=NO"
 set "CLEAN="
+set "TESTS="
+set "SAMPLES="
+set "TESTS_ARG="
+set "SAMPLES_ARG="
 
 rem Разбор доводов в любом порядке
 for %%A in (%*) do (
@@ -41,8 +52,12 @@ for %%A in (%*) do (
 	if /i "%%~A"=="Release" set "BUILD_TYPE=Release"
 	if /i "%%~A"=="--shared" set "SHARED=YES"
 	if /i "%%~A"=="--static" set "SHARED="
+	if /i "%%~A"=="--tests" set "TESTS=YES"
+	if /i "%%~A"=="--samples" set "SAMPLES=YES"
 )
 if defined SHARED set "SHARED_ARG=-DCMAKE_SHARED_BUILD_LIB=YES"
+if defined TESTS set "TESTS_ARG=-DCMAKE_BUILD_TESTS=YES"
+if defined SAMPLES set "SAMPLES_ARG=-DCMAKE_BUILD_SAMPLES=YES"
 
 rem Каталог, где лежит это средство, и дерево проекта
 set "ROOT=%~dp0"
@@ -109,6 +124,8 @@ if defined SHARED (
 ) else (
 	echo [AWH] Linkage:       static
 )
+if defined TESTS echo [AWH] Tests:         YES
+if defined SAMPLES echo [AWH] Samples:     YES
 
 rem ----------------------------------------------------------------------------
 rem  Зависимости нужного вида сборки
@@ -162,6 +179,8 @@ rem оставалась бы неиспользованной - CMake пред�
  -DCMAKE_CXX_COMPILER=cl.exe ^
  "-DAWH_THIRD_PARTY=%THIRD_PARTY%" ^
  "!SHARED_ARG!" ^
+ "!TESTS_ARG!" ^
+ "!SAMPLES_ARG!" ^
  .. || (
 	echo [AWH] configure failed
 	popd > nul

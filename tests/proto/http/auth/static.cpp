@@ -1885,3 +1885,49 @@ TEST_F(AuthFixture, HmacStrictDefaultMaxAgeTest){
 	ASSERT_TRUE(unlimited->parse("Signature", headers.at(1).second));
 	ASSERT_TRUE(unlimited->check());
 }
+
+/**
+ * @brief Метод проверки клиентской проверки и серверных отказов без данных
+ *
+ * @details Клиентская проверка обязана подтверждать всегда, серверная без
+ *          разобранных учётных данных либо без зарегистрированной функции
+ *          обязана отказывать, а клиентский заголовок без токена обязан
+ *          собираться пустым в обеих схемах
+ *
+ */
+TEST_F(AuthFixture, ClientCheckAndServerRefusalsWithoutDataTest){
+	// Создаём модуль авторизации на стороне клиента
+	std::unique_ptr <auth_t> client = this->make(owner_t::CLIENT);
+	// Устанавливаем схему BEARER-авторизации
+	client->type(type_t::BEARER);
+	// Клиентская проверка обязана подтверждать без каких-либо данных
+	ASSERT_TRUE(client->check());
+	// Клиентский заголовок без токена обязан собираться пустым
+	ASSERT_EQ(client->header(), "");
+	// Клиентский заголовок с именем без токена обязан собираться пустым
+	ASSERT_EQ(client->header(true), "");
+	// Создаём модуль авторизации на стороне сервера
+	std::unique_ptr <auth_t> server = this->make(owner_t::SERVER);
+	// Устанавливаем схему BASIC-авторизации
+	server->type(type_t::BASIC);
+	// Серверная проверка без разобранных данных обязана отказать
+	ASSERT_FALSE(server->check());
+	// Разбираем учётные данные без регистрации функции проверки
+	ASSERT_TRUE(server->parse("Basic Zm9ybWFuOjEyMzQ1"));
+	// Серверная проверка без функции обязана отказать
+	ASSERT_FALSE(server->check());
+	// Схема BEARER на том же сервере
+	server->type(type_t::BEARER);
+	// Серверная проверка BEARER без разобранного токена обязана отказать
+	ASSERT_FALSE(server->check());
+	// Разбираем токен без регистрации функции проверки
+	ASSERT_TRUE(server->parse("Bearer some-token"));
+	// Серверная проверка BEARER без функции обязана отказать
+	ASSERT_FALSE(server->check());
+	// BASIC-клиент без учётных данных: проверка обязана подтвердить
+	std::unique_ptr <auth_t> basicClient = this->make(owner_t::CLIENT);
+	// Устанавливаем схему BASIC-авторизации клиенту
+	basicClient->type(type_t::BASIC);
+	// Клиентская проверка BASIC обязана подтверждать без данных
+	ASSERT_TRUE(basicClient->check());
+}

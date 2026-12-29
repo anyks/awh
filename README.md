@@ -867,10 +867,15 @@ in `third_party-msvc`:
 > bat\build_msvc.bat --release --shared Release + DLL
 > bat\build_msvc.bat --debug --shared   Debug + DLL
 > bat\build_msvc.bat --clean            remove the build directory
+> bat\build_msvc.bat --tests            + unit tests (googletest required)
+> bat\build_msvc.bat --samples          + samples
 ```
 
-The build-type flag (`--debug`/`--release`) and the linkage flag
-(`--static`/`--shared`) are independent and may appear in any order. It
+The build-type flag (`--debug`/`--release`), the linkage flag
+(`--static`/`--shared`) and the `--tests`/`--samples` flags are independent
+and may appear in any order. Unit tests need googletest: without it the
+configure stops with a hint where to get it (MSYS2:
+`pacman -S mingw-w64-x86_64-gtest`); samples need nothing external. It
 recreates `build\` from scratch every run, so a cache written by another
 compiler can never poison the configure.
 

@@ -34,6 +34,7 @@ rem Снос собранного
 if /i "%~1"=="--clean" (
 	call "%~dp0_common.bat" :clean "%NAME%"
 	if exist "%PREFIX%\include\anyks\nts" rmdir /s /q "%PREFIX%\include\anyks\nts" > nul 2>&1
+	if exist "%PREFIX%\include\nts" rmdir /s /q "%PREFIX%\include\nts" > nul 2>&1
 	if exist "%PREFIX%\lib\anyks" rmdir /s /q "%PREFIX%\lib\anyks" > nul 2>&1
 	if exist "%PREFIX%\lib\nts.lib" del /f /q "%PREFIX%\lib\nts.lib" > nul 2>&1
 	exit /b 0
@@ -49,12 +50,21 @@ call "%~dp0_common.bat" :build "%NAME%" "%VERSION%" "-DCMAKE_BUILD_APP=ON -DCMAK
 if errorlevel 1 exit /b 1
 
 rem ----------------------------------------------------------------------------
-rem  Архив поднимается в корень библиотек
+rem  Архив поднимается в корень библиотек, заголовки зеркалятся в include\nts
 rem
 rem  A-NTS ставит архив экосистемным подкаталогом (lib\anyks), а слияние
 rem  зависимостей видит только корень каталога библиотек. Утилита при этом
-rem  остаётся в bin префикса - она нужна и сборочным сценариям, и тестам
+rem  остаётся в bin префикса - она нужна и сборочным сценариям, и тестам.
+rem  Заголовки остаются по адресации include\nts: потребители подключают их
+rem  с префиксом nts/, голые каталоги заголовков наружу не выставляются,
+rem  иначе их префиксы (sys\, codec\, client\) коллидируют с собственными
+rem  каталогами AWH
 rem ----------------------------------------------------------------------------
+if not exist "%PREFIX%\include\nts" mkdir "%PREFIX%\include\nts"
+xcopy /E /Y /Q "%PREFIX%\include\anyks\nts\*" "%PREFIX%\include\nts\" > nul || (
+	echo [AWH] %NAME%: could not mirror headers to include\nts
+	exit /b 1
+)
 for %%A in ("%PREFIX%\lib\anyks\libnts.lib" "%PREFIX%\lib\anyks\nts.lib" "%PREFIX%\lib\anyks\libnts.a" "%PREFIX%\lib\anyks\nts.a") do (
 	if exist "%%~A" move /y "%%~A" "%PREFIX%\lib\" > nul || (
 		echo [AWH] %NAME%: could not raise %%~A to the library root

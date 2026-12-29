@@ -1039,3 +1039,38 @@ TEST_F(EthFixture, AddressIPv6PrefixOversizedTest){
 	// Расхождение в старших октетах обязано ловиться и при чрезмерном префиксе
 	ASSERT_FALSE(awh::eth::addr::ipv6PrefixEqual(first, second, 255));
 }
+
+/**
+ * @brief Тест отказа заполнения источника несличимой парой видов
+ *
+ * @details Сеть IPv4 при источнике IPv6 и наоборот обязана оставлять
+ *          источник нетронутым: чтение по шестнадцати октетам там, где
+ *          выделено четыре, было бы перебегом кучи, а не заполнением
+ *
+ */
+TEST_F(EthFixture, AddressFillSourceMismatchedPairLeavesSourceTest){
+	// Источник IPv6 проверяемого заполнения
+	awh::net::src_t source6(std::make_unique <awh::net::addr_net_ipv6_t> ());
+	// Сеть IPv4, виду источника не соответствующая
+	std::unique_ptr <awh::net::addr_t> net4 = std::make_unique <awh::net::addr_net_ipv4_t> ();
+	// Запоминаем адрес сети IPv4
+	static_cast <awh::net::addr_net_ipv4_t *> (net4.get())->address = htonl(INADDR_LOOPBACK);
+	// Заполнение несличимой парой обязано оставить интерфейс пустым
+	awh::eth::addr::fillSource(net4.get(), source6);
+	// Интерфейс источника обязан остаться пустым после отказа
+	ASSERT_TRUE(source6.iface.empty());
+	// Источник IPv4 проверяемого заполнения
+	awh::net::src_t source4(std::make_unique <awh::net::addr_net_ipv4_t> ());
+	// Сеть IPv6, виду источника не соответствующая
+	std::unique_ptr <awh::net::addr_t> net6 = std::make_unique <awh::net::addr_net_ipv6_t> ();
+	// Запоминаем адрес сети IPv6 как петлю
+	static_cast <awh::net::addr_net_ipv6_t *> (net6.get())->address[15] = 1;
+	// Заполнение несличимой парой обязано оставить интерфейс пустым
+	awh::eth::addr::fillSource(net6.get(), source4);
+	// Интерфейс источника обязан остаться пустым после отказа
+	ASSERT_TRUE(source4.iface.empty());
+	// Нулевая сеть при живом источнике обязана оставить его нетронутым
+	awh::eth::addr::fillSource(nullptr, source4);
+	// Интерфейс источника обязан остаться пустым после нулевой сети
+	ASSERT_TRUE(source4.iface.empty());
+}

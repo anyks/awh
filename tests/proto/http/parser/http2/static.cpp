@@ -8812,3 +8812,58 @@ TEST_F(ParserHttp2Fixture, TrailersValueCaseAndForbiddenFieldsTest){
 		ASSERT_FALSE(serverEvents.errorFired);
 	}
 }
+
+/**
+ * @brief Проверка человекочитаемых названий кадров и ошибок HTTP/2
+ *
+ * @details Названия действующих типов обязаны совпадать с именами своими,
+ *          а неизвестные тип и код обязаны называться UNKNOWN
+ *
+ */
+TEST_F(ParserHttp2Fixture, HelperNamesForFramesAndErrors){
+	/**
+	 * Перебираем пары типов кадров и их названий
+	 */
+	for(const auto & pair : std::vector <std::pair <h2::frame_t, const char *>> {
+		{h2::frame_t::DATA, "DATA"},
+		{h2::frame_t::HEADERS, "HEADERS"},
+		{h2::frame_t::PRIORITY, "PRIORITY"},
+		{h2::frame_t::RST_STREAM, "RST_STREAM"},
+		{h2::frame_t::SETTINGS, "SETTINGS"},
+		{h2::frame_t::PUSH_PROMISE, "PUSH_PROMISE"},
+		{h2::frame_t::PING, "PING"},
+		{h2::frame_t::GOAWAY, "GOAWAY"},
+		{h2::frame_t::WINDOW_UPDATE, "WINDOW_UPDATE"},
+		{h2::frame_t::CONTINUATION, "CONTINUATION"},
+		{h2::frame_t::PRIORITY_UPDATE, "PRIORITY_UPDATE"}
+	}){
+		// Название типа кадра обязано совпасть с именем своим
+		ASSERT_EQ(h2::frameName(pair.first), pair.second) << "тип кадра " << static_cast <uint32_t> (pair.first);
+	}
+	// Неизвестный тип кадра обязан называться UNKNOWN
+	ASSERT_EQ(h2::frameName(static_cast <h2::frame_t> (0xFF)), "UNKNOWN");
+	/**
+	 * Перебираем пары кодов ошибок и их названий
+	 */
+	for(const auto & pair : std::vector <std::pair <h2::error_t, const char *>> {
+		{h2::error_t::NO_ERROR, "NO_ERROR"},
+		{h2::error_t::PROTOCOL_ERROR, "PROTOCOL_ERROR"},
+		{h2::error_t::INTERNAL_ERROR, "INTERNAL_ERROR"},
+		{h2::error_t::FLOW_CONTROL_ERROR, "FLOW_CONTROL_ERROR"},
+		{h2::error_t::SETTINGS_TIMEOUT, "SETTINGS_TIMEOUT"},
+		{h2::error_t::STREAM_CLOSED, "STREAM_CLOSED"},
+		{h2::error_t::FRAME_SIZE_ERROR, "FRAME_SIZE_ERROR"},
+		{h2::error_t::REFUSED_STREAM, "REFUSED_STREAM"},
+		{h2::error_t::CANCEL, "CANCEL"},
+		{h2::error_t::COMPRESSION_ERROR, "COMPRESSION_ERROR"},
+		{h2::error_t::CONNECT_ERROR, "CONNECT_ERROR"},
+		{h2::error_t::ENHANCE_YOUR_CALM, "ENHANCE_YOUR_CALM"},
+		{h2::error_t::INADEQUATE_SECURITY, "INADEQUATE_SECURITY"},
+		{h2::error_t::HTTP_1_1_REQUIRED, "HTTP_1_1_REQUIRED"}
+	}){
+		// Название кода ошибки обязано совпасть с именем своим
+		ASSERT_EQ(h2::errorName(pair.first), pair.second) << "код ошибки " << static_cast <uint32_t> (pair.first);
+	}
+	// Неизвестный код ошибки обязан называться UNKNOWN_ERROR
+	ASSERT_EQ(h2::errorName(static_cast <h2::error_t> (0xFFFFFFFFu)), "UNKNOWN_ERROR");
+}

@@ -39,6 +39,14 @@
 #include <unistd.h>
 
 /**
+ * Заголовок сетевых порядков байтов: на Windows свой аналог, POSIX-оболочка
+ * заголовок arpa/inet.h не несёт вовсе
+ */
+#if !defined(_WIN32) && !defined(_WIN64)
+	#include <arpa/inet.h>
+#endif
+
+/**
  * @brief Срок жизни адресной записи кэша в проверках в секундах
  *
  */

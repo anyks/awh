@@ -347,3 +347,101 @@ TEST_F(ProcreFixture, InitProcessNameTest){
 		ASSERT_TRUE(found);
 	}
 }
+
+/**
+ * @brief Тест обхода процессов с собственными сокетами разных протоколов
+ *
+ * @details Собственные сокеты TCP, UDP и IPv6, открытые тестом, обязаны
+ *          находиться обходом с протоколом TCP и UDP и семействами IPv4 и
+ *          IPv6: классификация сокета по протоколу заводится ветвями
+ *          разбора системной информации о процессе
+ *
+ */
+TEST_F(ProcreFixture, ScanningClassifiesOwnSocketsTest){
+	/**
+	 * Для операционной системы MS Windows
+	 */
+	#if defined(_WIN32) || defined(_WIN64)
+		// Обход на этой платформе классификацию не ведёт
+		GTEST_SKIP() << "process socket classification is unavailable on Windows";
+	/**
+	 * Для всех остальных операционных систем
+	 */
+	#else
+		// Список собственных сокетов проверки: дескриптор и ожидаемый протокол
+		struct probe_t {
+			// Дескриптор собственного сокета
+			int32_t descriptor;
+			// Ожидаемый протокол сокета по обходу
+			awh::event::protocol_t protocol;
+			// Ожидаемое семейство сокета по обходу
+			awh::event::family_t family;
+		};
+		// Собственные сокеты проверки по протоколам
+		std::vector <probe_t> probes;
+		// Создаём собственный UDP-сокет IPv4
+		const int32_t udp4 = static_cast <int32_t> (::socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP));
+		// Если UDP-сокет создан, заводим проверку
+		if(udp4 >= 0)
+			// Добавляем UDP-сокет IPv4 в список проверок
+			probes.push_back(probe_t{udp4, awh::event::protocol_t::UDP, awh::event::family_t::IPV4});
+		// Создаём собственный TCP-сокет IPv4
+		const int32_t tcp4 = static_cast <int32_t> (::socket(AF_INET, SOCK_STREAM, IPPROTO_TCP));
+		// Если TCP-сокет создан, заводим проверку
+		if(tcp4 >= 0)
+			// Добавляем TCP-сокет IPv4 в список проверок
+			probes.push_back(probe_t{tcp4, awh::event::protocol_t::TCP, awh::event::family_t::IPV4});
+		// Создаём собственный UDP-сокет IPv6
+		const int32_t udp6 = static_cast <int32_t> (::socket(AF_INET6, SOCK_DGRAM, IPPROTO_UDP));
+		// Если UDP-сокет IPv6 создан, заводим проверку
+		if(udp6 >= 0)
+			// Добавляем UDP-сокет IPv6 в список проверок
+			probes.push_back(probe_t{udp6, awh::event::protocol_t::UDP, awh::event::family_t::IPV6});
+		// Если собственные сокеты не заведены, проверять нечего
+		if(probes.empty())
+			// Пропускаем проверку с объяснением
+			GTEST_SKIP() << "own probe sockets could not be created";
+		// Идентификатор самого проверяемого процесса
+		const pid_t self = ::getpid();
+		// Признаки нахождения собственных сокетов по протоколам
+		bool seenUdp = false;
+		// Признак нахождения TCP-сокета собственного процесса
+		bool seenTcp = false;
+		// Признак нахождения IPv6-сокета собственного процесса
+		bool seenV6 = false;
+		// Устанавливаем функцию обратного вызова обхода
+		this->_procre->on([&seenUdp, &seenTcp, &seenV6, self](const pid_t pid, const awh::procre_t::info_t & info) noexcept {
+			// Чужие процессы обхода не касаются
+			if(pid != self)
+				// Выходим из функции: процесс чужой
+				return;
+			// Если сокет классифицирован UDP-протоколом
+			if(info.protocol == awh::event::protocol_t::UDP)
+				// Отмечаем нахождение UDP-сокета
+				seenUdp = true;
+			// Если сокет классифицирован TCP-протоколом
+			if(info.protocol == awh::event::protocol_t::TCP)
+				// Отмечаем нахождение TCP-сокета
+				seenTcp = true;
+			// Если сокет классифицирован семейством IPv6
+			if(info.family == awh::event::family_t::IPV6)
+				// Отмечаем нахождение IPv6-сокета
+				seenV6 = true;
+		});
+		// Запускаем процесс сканирования активных процессов
+		this->_procre->scanning();
+		// Закрываем собственные сокеты проверки
+		/**
+		 * Перебираем собственные сокеты проверки для закрытия
+		 */
+		for(const probe_t & probe : probes)
+			// Закрываем очередной собственный сокет
+			::closesocket(probe.descriptor);
+		// Проверяем, что обход нашёл собственный UDP-сокет
+		ASSERT_TRUE(seenUdp);
+		// Проверяем, что обход нашёл собственный TCP-сокет
+		ASSERT_TRUE(seenTcp);
+		// Проверяем, что обход нашёл собственный IPv6-сокет
+		ASSERT_TRUE(seenV6);
+	#endif
+}

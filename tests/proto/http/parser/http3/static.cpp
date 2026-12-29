@@ -381,6 +381,84 @@ TEST_F(ParserHttp3Fixture, ReservedAndRetiredIdentifiers){
 	// Параметр размера секции полей изъятым не является
 	ASSERT_FALSE(h3::retiredSetting(static_cast <uint64_t> (setting_t::MAX_FIELD_SECTION_SIZE)));
 }
+
+/**
+ * @brief Проверка человекочитаемых названий кадров, потоков и ошибок HTTP/3
+ *
+ * @details Названия действующих типов обязаны совпадать с именами своими,
+ *          зарезервированные идентификаторы обязаны называться RESERVED,
+ *          а неизвестные типы и коды обязаны называться UNKNOWN
+ *
+ */
+TEST_F(ParserHttp3Fixture, HelperNamesForFramesStreamsAndErrors){
+	/**
+	 * Перебираем пары типов кадров и их названий
+	 */
+	for(const auto & pair : std::vector <std::pair <frame_t, const char *>> {
+		{frame_t::DATA, "DATA"},
+		{frame_t::HEADERS, "HEADERS"},
+		{frame_t::CANCEL_PUSH, "CANCEL_PUSH"},
+		{frame_t::SETTINGS, "SETTINGS"},
+		{frame_t::PUSH_PROMISE, "PUSH_PROMISE"},
+		{frame_t::GOAWAY, "GOAWAY"},
+		{frame_t::MAX_PUSH_ID, "MAX_PUSH_ID"},
+		{frame_t::PRIORITY_UPDATE_REQUEST, "PRIORITY_UPDATE_REQUEST"},
+		{frame_t::PRIORITY_UPDATE_PUSH, "PRIORITY_UPDATE_PUSH"}
+	}){
+		// Название типа кадра обязано совпасть с именем своим
+		ASSERT_EQ(h3::frameName(pair.first), pair.second) << "тип кадра " << static_cast <uint64_t> (pair.first);
+	}
+	// Зарезервированный тип кадра обязан называться RESERVED
+	ASSERT_EQ(h3::frameName(static_cast <frame_t> (0x21)), "RESERVED");
+	// Неизвестный тип кадра обязан называться UNKNOWN
+	ASSERT_EQ(h3::frameName(static_cast <frame_t> (0x1FF)), "UNKNOWN");
+	/**
+	 * Перебираем пары типов однонаправленных потоков и их названий
+	 */
+	for(const auto & pair : std::vector <std::pair <unistream_t, const char *>> {
+		{unistream_t::CONTROL, "CONTROL"},
+		{unistream_t::PUSH, "PUSH"},
+		{unistream_t::QPACK_ENCODER, "QPACK_ENCODER"},
+		{unistream_t::QPACK_DECODER, "QPACK_DECODER"}
+	}){
+		// Название типа потока обязано совпасть с именем своим
+		ASSERT_EQ(h3::unistreamName(pair.first), pair.second) << "тип потока " << static_cast <uint64_t> (pair.first);
+	}
+	// Зарезервированный тип потока обязан называться RESERVED
+	ASSERT_EQ(h3::unistreamName(static_cast <unistream_t> (0x21)), "RESERVED");
+	// Неизвестный тип потока обязан называться UNKNOWN
+	ASSERT_EQ(h3::unistreamName(static_cast <unistream_t> (0x1FF)), "UNKNOWN");
+	/**
+	 * Перебираем пары кодов ошибок и их названий
+	 */
+	for(const auto & pair : std::vector <std::pair <error_t, const char *>> {
+		{error_t::H3_NO_ERROR, "H3_NO_ERROR"},
+		{error_t::H3_GENERAL_PROTOCOL_ERROR, "H3_GENERAL_PROTOCOL_ERROR"},
+		{error_t::H3_INTERNAL_ERROR, "H3_INTERNAL_ERROR"},
+		{error_t::H3_STREAM_CREATION_ERROR, "H3_STREAM_CREATION_ERROR"},
+		{error_t::H3_CLOSED_CRITICAL_STREAM, "H3_CLOSED_CRITICAL_STREAM"},
+		{error_t::H3_FRAME_UNEXPECTED, "H3_FRAME_UNEXPECTED"},
+		{error_t::H3_FRAME_ERROR, "H3_FRAME_ERROR"},
+		{error_t::H3_EXCESSIVE_LOAD, "H3_EXCESSIVE_LOAD"},
+		{error_t::H3_ID_ERROR, "H3_ID_ERROR"},
+		{error_t::H3_SETTINGS_ERROR, "H3_SETTINGS_ERROR"},
+		{error_t::H3_MISSING_SETTINGS, "H3_MISSING_SETTINGS"},
+		{error_t::H3_REQUEST_REJECTED, "H3_REQUEST_REJECTED"},
+		{error_t::H3_REQUEST_CANCELLED, "H3_REQUEST_CANCELLED"},
+		{error_t::H3_REQUEST_INCOMPLETE, "H3_REQUEST_INCOMPLETE"},
+		{error_t::H3_MESSAGE_ERROR, "H3_MESSAGE_ERROR"},
+		{error_t::H3_CONNECT_ERROR, "H3_CONNECT_ERROR"},
+		{error_t::H3_VERSION_FALLBACK, "H3_VERSION_FALLBACK"},
+		{error_t::QPACK_DECOMPRESSION_FAILED, "QPACK_DECOMPRESSION_FAILED"},
+		{error_t::QPACK_ENCODER_STREAM_ERROR, "QPACK_ENCODER_STREAM_ERROR"},
+		{error_t::QPACK_DECODER_STREAM_ERROR, "QPACK_DECODER_STREAM_ERROR"}
+	}){
+		// Название кода ошибки обязано совпасть с именем своим
+		ASSERT_EQ(h3::errorName(pair.first), pair.second) << "код ошибки " << static_cast <uint64_t> (pair.first);
+	}
+	// Неизвестный код ошибки обязан называться UNKNOWN_ERROR
+	ASSERT_EQ(h3::errorName(static_cast <error_t> (0xFFFF)), "UNKNOWN_ERROR");
+}
 /**
  * @brief Проверка разбора и сборки кадров HTTP/3
  *

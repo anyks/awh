@@ -346,3 +346,46 @@ TEST_F(DNSUnitFixture, FsRefusalsAndUnknownType) {
 	// Разрушение созданного события обязано быть безопасным
 	filesystem.destroy(eid);
 }
+
+/**
+ * @brief Проверка делегатов опций и буфера юнита файловой системы
+ *
+ * @details Опции и размер буфера живого события обязаны устанавливаться и
+ *          читаться обратно своими формами, а те же вызовы по неизвестному
+ *          идентификатору обязаны отказывать предсказуемо
+ *
+ */
+TEST_F(DNSUnitFixture, FsOptionsAndBufferDelegates) {
+	// Отключаем вывод логов в тестовом окружении
+	awh::log::level(awh::log::level_t::NONE);
+	// Юнит файловой системы проверяемого обмена
+	awh::unit::fs_t filesystem;
+	// Проверяем отказ установки опций неизвестному событию
+	ASSERT_FALSE(filesystem.setOptions(424242, event::options::NO_IO_BLOCK));
+	// Проверяем отказ установки одной опции неизвестному событию
+	ASSERT_FALSE(filesystem.setOption(424242, event::options::NO_IO_BLOCK, true));
+	// Проверяем отказ установки размера буфера неизвестному событию
+	ASSERT_FALSE(filesystem.setBufferSize(424242, event::action_t::READ, 4096));
+	// Проверяем нулевой размер буфера неизвестного события
+	ASSERT_EQ(filesystem.getBufferSize(424242, event::action_t::READ), 0U);
+	// Создаём событие файла для живых проверок
+	const event::id_t eid = filesystem.create(awh::unit::fs_t::type_t::FILE);
+	// Проверяем создание события файла
+	ASSERT_NE(eid, 0);
+	// Установка опций живому событию обязана приниматься
+	ASSERT_TRUE(filesystem.setOptions(eid, event::options::NO_IO_BLOCK));
+	// Опции обязаны читаться обратно установленными
+	ASSERT_EQ((filesystem.getOptions(eid) & event::options::NO_IO_BLOCK), event::options::NO_IO_BLOCK);
+	// Установка одной опции обязана приниматься на живом событии
+	ASSERT_TRUE(filesystem.setOption(eid, event::options::NO_IO_BLOCK, false));
+	// Опция обязана прочитаться снятой
+	ASSERT_EQ((filesystem.getOptions(eid) & event::options::NO_IO_BLOCK), 0);
+	// Установка размера буфера чтения обязана приниматься
+	ASSERT_TRUE(filesystem.setBufferSize(eid, event::action_t::READ, 4096));
+	// Размер буфера чтения обязан читаться обратно
+	ASSERT_EQ(filesystem.getBufferSize(eid, event::action_t::READ), 4096U);
+	// Разрушение созданного события обязано быть безопасным
+	filesystem.destroy(eid);
+	// Опции разрушенного события обязаны читаться нулями
+	ASSERT_EQ(filesystem.getOptions(eid), 0);
+}

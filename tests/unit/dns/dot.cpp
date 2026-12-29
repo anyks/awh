@@ -379,6 +379,8 @@ class DOTStubServer {
 		uint32_t _foreign;
 		// Признак разбиения ответа на две записи TLS
 		bool _split;
+		// Признак отправки пустого кадра вместо ответа
+		bool _emptyFrame;
 		// Признак включения ECH на сервере
 		bool _withEch;
 	private:
@@ -632,6 +634,17 @@ class DOTStubServer {
 						// Отмечаем подмену номера вопроса
 						foreign = true;
 					}
+					// Если требуется пустой кадр вместо ответа
+					if(this->_emptyFrame){
+						// Кадр нулевой длины двумя октетами
+						const std::string framed = std::string(2, '\0');
+						// Шифруем пустой кадр
+						if(!tls::coder::io::encrypt(ctl, framed.data(), framed.size()))
+							// Прерываем обслуживание
+							break;
+						// Переходим к следующему кадру
+						continue;
+					}
 					// Строим подставной DNS-ответ
 					const std::string answer = __awh_dot_build_answer__(query, foreign);
 					// Если ответ не построен — пропускаем
@@ -856,7 +869,7 @@ class DOTStubServer {
 		 * @return        результат запуска сервера
 		 *
 		 */
-		bool start(const uint32_t delay, const bool silent, const uint32_t foreign = 0, const bool split = false) noexcept {
+		bool start(const uint32_t delay, const bool silent, const uint32_t foreign = 0, const bool split = false, const bool emptyFrame = false) noexcept {
 			// Запоминаем задержку ответа
 			this->_delay = delay;
 			// Запоминаем признак молчания
@@ -865,6 +878,8 @@ class DOTStubServer {
 			this->_foreign = foreign;
 			// Запоминаем признак разбиения ответа
 			this->_split = split;
+			// Запоминаем признак пустого кадра вместо ответа
+			this->_emptyFrame = emptyFrame;
 			// Создаём потоковый сокет сервера
 			this->_fd = ::socket(AF_INET, SOCK_STREAM, 0);
 			// Если сокет не создан
@@ -998,7 +1013,7 @@ class DOTStubServer {
 		 */
 		explicit DOTStubServer(const std::string & certificate, const std::string & privateKey) noexcept :
 		 _fd(-1), _port(0), _cts(0), _certificate(certificate), _privateKey(privateKey),
-		 _delay(0), _silent(false), _foreign(0), _split(false), _withEch(false),
+		 _delay(0), _silent(false), _foreign(0), _split(false), _emptyFrame(false), _withEch(false),
 		 _running(false), _received(0), _connections(0),
 		 _shrouded(false), _grease(false), _statusRequest(false),
 		 _compressCertificate(false), _handshakeBytes(0) {}
@@ -1438,6 +1453,85 @@ TEST_F(DOTUnitFixture, DotForeignAnswerKeepsWaiting) {
 	ASSERT_FALSE(result.failed);
 	// Проверяем, что сервер получил повторный вопрос
 	ASSERT_GE(server.received(), static_cast <uint32_t> (2));
+}
+
+/**
+ * @brief Проверка отказа DoT-клиента на пустом кадре ответа
+ *
+ * @details Кадр нулевой длины обязан завершать привязанный запрос отказом
+ *          соединения, а не приниматься пустым ответом: адрес обязан не
+ *          вернуться, а обмен обязан завершиться отказом либо исчерпанием
+ *
+ */
+TEST_F(DOTUnitFixture, DotEmptyFrameFails) {
+	// Создаём подставной DoT-сервер
+	DOTStubServer server(this->_certificate, this->_privateKey);
+	// Запускаем сервер, отвечающий пустым кадром
+	ASSERT_TRUE(server.start(0, false, 0, false, true));
+	// Создаём резолвер
+	awh::unit::dns_t dns(awh::event::family_t::IPV4);
+	// Настраиваем резолвер на подставной сервер
+	this->setupDot(dns, server, TEST_DELAY, 1);
+	// Итог разрешения доменного имени
+	outcome_t result;
+	// Регистрируем отклик получения адреса
+	dns.on <void (const awh::unit::dns_t::id_t, const awh::event::family_t, const std::string &, const awh::net::addr_t *)> (
+		"address", [&result](const awh::unit::dns_t::id_t, const awh::event::family_t, const std::string &, const awh::net::addr_t *) noexcept -> void {
+			// Запоминаем успешный результат
+			result.resolved = true;
+		}, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3, std::placeholders::_4
+	);
+	// Регистрируем отклик исчерпания числа попыток
+	dns.on <void (const awh::unit::dns_t::id_t, const std::string &, const uint8_t)> (
+		"attempts", [&result](const awh::unit::dns_t::id_t, const std::string &, const uint8_t attempts) noexcept -> void {
+			// Запоминаем число выполненных попыток
+			result.attempts = attempts;
+		}, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3
+	);
+	// Регистрируем отклик отказа разрешения
+	dns.on <void (const awh::unit::dns_t::id_t, const awh::unit::dns_t::record_t, const std::string &)> (
+		"failure", [&result](const awh::unit::dns_t::id_t, const awh::event::family_t, const std::string &) noexcept -> void {
+			// Запоминаем отказ
+			result.failed = true;
+		}, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3
+	);
+	// Регистрируем отклик ошибки резолвера
+	dns.on <void (const awh::event::id_t, const awh::event::error_t, const std::string &)> (
+		"error", [&result](const awh::event::id_t, const awh::event::error_t, const std::string &) noexcept -> void {
+			// Запоминаем ошибку
+			result.failed = true;
+		}, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3
+	);
+	// Запускаем разрешение при запуске резолвера
+	dns.on <void (const awh::event::status_t)> (
+		"status", [&dns](const awh::event::status_t status) noexcept -> void {
+			// Если резолвер запущен
+			if(status == awh::event::status_t::LAUNCHED)
+				// Разрешаем доменное имя
+				dns.resolve(dns.issue(), awh::event::family_t::IPV4, "dot-empty-frame.test");
+		}, std::placeholders::_1
+	);
+	// Таймер завершения проверки
+	awh::unit::timer_t timer;
+	// Заводим таймер остановки
+	const awh::event::id_t tid = timer.timeout(TEST_DELAY * 8);
+	// Останавливаем резолвер по таймеру
+	timer.on <void (const awh::event::id_t)> (tid, [&dns, &timer](const awh::event::id_t) noexcept -> void {
+		// Останавливаем таймер
+		timer.stop();
+		// Останавливаем резолвер
+		dns.stop();
+	}, std::placeholders::_1);
+	// Запускаем резолвер
+	dns.start();
+	// Останавливаем подставной сервер
+	server.stop();
+	// Проверяем, что вопрос дошёл до сервера
+	ASSERT_GE(server.received(), static_cast <uint32_t> (1));
+	// Пустой кадр обязан не давать адреса
+	ASSERT_FALSE(result.resolved);
+	// Обмен обязан завершиться отказом либо исчерпанием попыток
+	ASSERT_TRUE(result.failed || (result.attempts > 0));
 }
 
 /**

@@ -361,3 +361,18 @@ TEST_F(CharsetFixture, TranscodeToAsciiAndReturningOverload){
 	// Возвращающая перегрузка пустого текста обязана вернуть пустую строку
 	ASSERT_EQ(transcode("", encoding_t::UTF8, encoding_t::CP1251), "");
 }
+
+TEST_F(CharsetFixture, AsciiSourceHighByteOrders){
+	// Текст из ASCII с байтом за пределами набора в середине
+	const string source = "a\x80" "b";
+	// Со строгим порядком перекодировка обязана отказать и очиститься
+	string strict = "занято";
+	// Строгая перекодировка обязана отказать
+	ASSERT_FALSE(transcode(source, encoding_t::ASCII, encoding_t::UTF8, strict, replace_t::STRICT));
+	// Результат строгой перекодировки обязан очиститься
+	ASSERT_TRUE(strict.empty());
+	// С пропуском байт за пределами набора обязан потеряться
+	ASSERT_EQ(transcode(source, encoding_t::ASCII, encoding_t::UTF8, replace_t::SKIP), "ab");
+	// С заменой байт за пределами набора обязан стать символом замены
+	ASSERT_EQ(transcode(source, encoding_t::ASCII, encoding_t::UTF8, replace_t::REPLACE), "a\xEF\xBF\xBD" "b");
+}

@@ -652,3 +652,96 @@ TEST_F(LogFixture, FileComponentsAndUnterminatedAnsiLogTest){
 	// Восстанавливаем консольный режим после проверки
 	awh::log::mode({awh::log::mode_t::CONSOLE});
 }
+
+/**
+ * @brief Проверка экрана: политики переполнения очереди и состояния
+ *
+ * @details Очередь экрана с ёмкостью два: при политике DROP_NEW лишнее
+ *          сообщение отбрасывается, при DROP_OLD вытесняется старейшее,
+ *          а колбэк состояния обязан видеть приращения и убывания очереди
+ *          по мере отправки и доставки
+ *
+ */
+TEST_F(LogFixture, ScreenOverflowPoliciesAndStatesTest){
+	/**
+	 * Подключаем заголовочный файл экрана
+	 */
+	#include "../../../include/sys/screen.hpp"
+	// Экран доставки целых значений первой политики
+	awh::screen_t <int> dropped;
+	// Ёмкость очереди экрана первой политики
+	dropped.capacity(2);
+	// Политика отбрасывания нового сообщения при переполнении
+	dropped.overflow(awh::screen_t <int>::overflow_t::DROP_NEW);
+	// Доставленные значения экрана первой политики
+	std::vector <int> seenNew;
+	// Счётчик убываний очереди экрана первой политики
+	uint32_t decrementsNew = 0;
+	// Подписываемся на доставку значений экрана первой политики
+	dropped.on([&seenNew](const int & value) noexcept {
+		// Запоминаем доставленное значение
+		seenNew.push_back(value);
+	});
+	// Подписываемся на состояния очереди экрана первой политики
+	dropped.on([&decrementsNew](const awh::screen_t <int>::state_t state, const size_t) noexcept {
+		// Учитываем убывание очереди
+		if(state == awh::screen_t <int>::state_t::DECREMENT)
+			// Увеличиваем счётчик убываний
+			decrementsNew++;
+	});
+	// Запускаем экран первой политики
+	dropped.start();
+	// Отправляем первое значение в экран
+	dropped.send(1);
+	// Отправляем второе значение в экран
+	dropped.send(2);
+	// Отправляем третье значение: очередь полна, новое обязано отброситься
+	dropped.send(3);
+	// Ожидаем доставки значений экрана первой политики
+	/**
+	 * Выжидаем доставки значений экрана первой политики
+	 */
+	for(uint32_t attempt = 0; (attempt < 100) && (seenNew.size() < 2); attempt++)
+		// Выжидаем очередную долю рабочего цикла экрана
+		std::this_thread::sleep_for(std::chrono::milliseconds(10));
+	// Останавливаем экран первой политики
+	dropped.stop();
+	// Экран первой политики обязан доставить ровно первые два значения
+	ASSERT_EQ(seenNew, (std::vector <int> {1, 2}));
+	// Убывания очереди обязаны сосчитаться по доставленным значениям
+	ASSERT_EQ(decrementsNew, 2u);
+	// Экран доставки целых значений второй политики
+	awh::screen_t <int> evicted;
+	// Ёмкость очереди экрана второй политики
+	evicted.capacity(2);
+	// Политика вытеснения старейшего сообщения при переполнении
+	evicted.overflow(awh::screen_t <int>::overflow_t::DROP_OLD);
+	// Доставленные значения экрана второй политики
+	std::vector <int> seenOld;
+	// Подписываемся на доставку значений экрана второй политики
+	evicted.on([&seenOld](const int & value) noexcept {
+		// Запоминаем доставленное значение
+		seenOld.push_back(value);
+	});
+	// Запускаем экран второй политики
+	evicted.start();
+	// Отправляем первое значение в экран
+	evicted.send(1);
+	// Отправляем второе значение в экран
+	evicted.send(2);
+	// Отправляем третье значение: старейшее обязано вытесниться
+	evicted.send(3);
+	// Ожидаем доставки значений экрана второй политики
+	/**
+	 * Выжидаем доставки значений экрана второй политики
+	 */
+	for(uint32_t attempt = 0; (attempt < 100) && (seenOld.size() < 2); attempt++)
+		// Выжидаем очередную долю рабочего цикла экрана
+		std::this_thread::sleep_for(std::chrono::milliseconds(10));
+	// Останавливаем экран второй политики
+	evicted.stop();
+	// Экран второй политики обязан доставить второе и третье значения
+	ASSERT_EQ(seenOld, (std::vector <int> {2, 3}));
+	// Остановленный экран обязан сообщать о себе как о неработающем
+	ASSERT_FALSE(evicted.launched());
+}

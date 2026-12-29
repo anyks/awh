@@ -425,13 +425,13 @@ TEST_F(ChronoFixture, AbbreviationUnitsChronoTest){
 
 TEST_F(ChronoFixture, IsoWeek53YearsChronoTest){
 	// Последний день 2020 года (високосный, начинается со среды) обязан дать пятьдесят третью неделю ISO
-	ASSERT_EQ(this->_chrono->format(1609372800000ULL, "%V"), "53");
+	ASSERT_EQ(this->_chrono->format(static_cast <uint64_t> (1609372800000ULL), "%V"), "53");
 	// Последний день 2015 года (начинается с четверга) обязан дать пятьдесят третью неделю ISO
-	ASSERT_EQ(this->_chrono->format(1451520000000ULL, "%V"), "53");
+	ASSERT_EQ(this->_chrono->format(static_cast <uint64_t> (1451520000000ULL), "%V"), "53");
 	// Недельный год 2020 для этой даты обязан остаться тем же календарным годом
-	ASSERT_EQ(this->_chrono->format(1609372800000ULL, "%G"), "2020");
+	ASSERT_EQ(this->_chrono->format(static_cast <uint64_t> (1609372800000ULL), "%G"), "2020");
 	// Год перед пятьюдесятью третьей неделей 2015 обязан остаться календарным
-	ASSERT_EQ(this->_chrono->format(1451520000000ULL, "%G"), "2015");
+	ASSERT_EQ(this->_chrono->format(static_cast <uint64_t> (1451520000000ULL), "%G"), "2015");
 	// Разбор записи с зоной из трёх цифр после часов обязан дать смещение в три с половиной часа через слитную форму
 	ASSERT_EQ(this->_chrono->parse("2025-04-06 12:37:01 +530", "%Y-%m-%d %H:%M:%S %o"), 1743923221000);
 	// Разбор записи со знаком зоны без значения обязан вернуться к нулю смещения

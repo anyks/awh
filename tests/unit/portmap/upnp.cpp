@@ -551,3 +551,36 @@ TEST_F(PortmapUnitFixture, PortmapUpnpFirewall) {
 		ASSERT_EQ(igd.calls(), 1) << "заслон " << pair.firewall << " пробои " << pair.pinholes;
 	}
 }
+
+/**
+ * @brief Проверка отказа чтения описания устройства вне местной сети
+ *
+ * @details Подставной ответ рассылки называет описание адресом вне местной
+ *          сети: модуль обязан отказать обмену, не обращаясь за описание
+ *          наружу, - иначе ответ рассылки уводил бы обращение на чужой узел
+ *
+ */
+TEST_F(PortmapUnitFixture, PortmapUpnpForeignLocationRefused) {
+	// Создаём поддельный шлюз с поддержкой UPnP
+	FakeIGD igd;
+	// Если гнёзда поддельного шлюза завести не удалось, испытание не проводится
+	if(!igd.ready()) GTEST_SKIP() << "SSDP port is occupied, the host has no local network address, or the loopback interface does not deliver multicast";
+	// Устанавливаем объявление описания адресом вне местной сети
+	igd.foreignLocation = true;
+	// Поддельный шлюз запускается с объявлением чужого адреса
+	igd.start();
+	// Создаём объект модуля перенаправления портов
+	awh::unit::portmap_t portmap;
+	// Настройка модуля на поддельный шлюз как в живых проверках
+	::setup(portmap);
+	// Ожидание итога обращения к устройству
+	const outcome_t outcome = this->await(portmap, awh::unit::portmap_t::action_t::OPEN);
+	// Остановка поддельного шлюза завершает проверку
+	igd.stop();
+	// Перенаправление заведённым объявлено быть не обязано
+	ASSERT_FALSE(outcome.answered);
+	// Обращение обязано завершиться отказом
+	ASSERT_TRUE(outcome.failed);
+	// Описание устройства читаться не обязано
+	ASSERT_EQ(igd.fetches(), 0);
+}

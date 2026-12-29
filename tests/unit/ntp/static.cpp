@@ -317,3 +317,83 @@ TEST_F(NTPUnitFixture, NtpSilentServerExhausts) {
 	// Обмен обязан продлиться не меньше двух сроков ожидания
 	ASSERT_GE(spent, static_cast <int64_t> (NTP_DELAY * 2 - 50));
 }
+
+/**
+ * @brief Проверка отказа NTP-клиента на годных по метке, но негодных ответах
+ *
+ * @details Ответ свой по метке, но объявленный Kiss-o'-Death, с версией
+ *          ниже запрошенной либо с меткой раньше эпохи Unix обязан
+ *          завершаться исчерпанием попыток без метки времени: годность
+ *          ответа после принадлежности проверяется отдельно
+ *
+ */
+TEST_F(NTPUnitFixture, NtpSpoiledOwnAnswersExhaust) {
+	/**
+	 * Перебираем режимы порчи ответа подставного сервера
+	 */
+	for(const uint8_t spoil : {static_cast <uint8_t> (1), static_cast <uint8_t> (2), static_cast <uint8_t> (3)}){
+		// Создаём подставной сервер времени с порчей ответа
+		NTPStubServer server;
+		// Подставной сервер запускается с заданным режимом порчи
+		ASSERT_TRUE(server.startSpoiled(spoil));
+		// Создаём объект NTP-клиента
+		awh::unit::ntp_t ntp;
+		// Устанавливаем порт подставного сервера времени
+		ntp.setTargetPort(server.port());
+		// Устанавливаем срок ожидания ответа сервера времени
+		ntp.setTimeout(NTP_DELAY);
+		// Устанавливаем число попыток обращения к серверу времени
+		ntp.setAttempts(1);
+		// Устанавливаем адрес подставного сервера времени
+		ntp.setServers(awh::event::family_t::IPV4, {"127.0.0.1"});
+		// Инициализация NTP-клиента после настроек обязана пройти
+		ASSERT_TRUE(ntp.init(awh::event::family_t::IPV4));
+		// Полученная от сервера метка времени
+		uint64_t stamp = 0;
+		// Признак исчерпания числа попыток
+		bool exhausted = false;
+		/**
+		 * Устанавливаем функцию обратного вызова на получение метки времени
+		 */
+		ntp.on <void (const uint64_t)> (
+			"timestamp", [&ntp, &stamp](const uint64_t timestamp) noexcept -> void {
+				// Запоминаем полученную метку времени
+				stamp = timestamp;
+				// Остановка работы клиента снимает цикл событий
+				ntp.stop();
+			}, std::placeholders::_1
+		);
+		/**
+		 * Устанавливаем функцию обратного вызова на исчерпание числа попыток
+		 */
+		ntp.on <void (const uint8_t)> (
+			"attempts", [&ntp, &exhausted](const uint8_t) noexcept -> void {
+				// Запоминаем исчерпание числа попыток
+				exhausted = true;
+				// Остановка работы клиента снимает цикл событий
+				ntp.stop();
+			}, std::placeholders::_1
+		);
+		/**
+		 * Устанавливаем функцию обратного вызова на событие клиента
+		 */
+		ntp.on <void (const awh::event::status_t)> (
+			"status", [&ntp](const awh::event::status_t status) noexcept -> void {
+				// Если клиент запущен
+				if(status == awh::event::status_t::LAUNCHED)
+					// Синхронизация времени с сервером начинается по запуску
+					ntp.sync();
+			}, std::placeholders::_1
+		);
+		// Запуск работы клиента открывает обмен
+		ntp.start();
+		// Остановка подставного сервера времени завершает проверку
+		server.stop();
+		// Сервер обязан принять вопрос клиента
+		ASSERT_GE(server.received(), static_cast <uint32_t> (1)) << "режим порчи " << static_cast <uint32_t> (spoil);
+		// Порченый ответ обязан не давать метки времени
+		ASSERT_EQ(stamp, static_cast <uint64_t> (0)) << "режим порчи " << static_cast <uint32_t> (spoil);
+		// Обмен обязан завершиться исчерпанием попыток
+		ASSERT_TRUE(exhausted) << "режим порчи " << static_cast <uint32_t> (spoil);
+	}
+}

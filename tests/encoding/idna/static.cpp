@@ -254,6 +254,12 @@ TEST_F(IdnaFixture, Punycode){
 	ASSERT_EQ(decoded, (vector <uint32_t> {0x0061, 0x0062, 0x0063}));
 	// Выполняем проверку отклонения записи с недопустимым символом
 	ASSERT_FALSE(punycode::decode("a\xFF", decoded));
+	// Кодовое значение за пределом Юникода обязано отказать представлению
+	ASSERT_FALSE(punycode::encode({0x0061, 0x110000}, encoded));
+	// Результат отказа обязан очиститься
+	ASSERT_TRUE(encoded.empty());
+	// Наибольшее кодовое значение Юникода обязано представляться
+	ASSERT_TRUE(punycode::encode({0x10FFFF}, encoded));
 }
 /**
  * @brief Тест извлечения состояния символа в таблице преобразований
@@ -281,29 +287,29 @@ TEST_F(IdnaFixture, Status){
  */
 TEST_F(IdnaFixture, ErrorMessages){
 	// Сообщение отсутствия ошибки
-	ASSERT_EQ(message(error_t::NONE), "no error");
+	ASSERT_EQ(message(idna::error_t::NONE), "no error");
 	// Сообщение неправильной записи имени
-	ASSERT_EQ(message(error_t::ENCODING), "domain name is not a valid UTF-8 sequence");
+	ASSERT_EQ(message(idna::error_t::ENCODING), "domain name is not a valid UTF-8 sequence");
 	// Сообщение недопустимого символа
-	ASSERT_EQ(message(error_t::DISALLOWED), "domain name contains a disallowed character");
+	ASSERT_EQ(message(idna::error_t::DISALLOWED), "domain name contains a disallowed character");
 	// Сообщение неразобранной метки Punycode
-	ASSERT_EQ(message(error_t::PUNYCODE), "unable to decode a punycode label");
+	ASSERT_EQ(message(idna::error_t::PUNYCODE), "unable to decode a punycode label");
 	// Сообщение недопустимого знака переноса
-	ASSERT_EQ(message(error_t::HYPHEN), "hyphen is placed in a disallowed position");
+	ASSERT_EQ(message(idna::error_t::HYPHEN), "hyphen is placed in a disallowed position");
 	// Сообщение метки с начальным знаком
-	ASSERT_EQ(message(error_t::LEADING_MARK), "label begins with a combining mark");
+	ASSERT_EQ(message(idna::error_t::LEADING_MARK), "label begins with a combining mark");
 	// Сообщение ненормализованной метки
-	ASSERT_EQ(message(error_t::NOT_NORMAL), "label is not in the normalization form NFC");
+	ASSERT_EQ(message(idna::error_t::NOT_NORMAL), "label is not in the normalization form NFC");
 	// Сообщение нарушения двунаправленного правила
-	ASSERT_EQ(message(error_t::BIDI), "label violates the bidirectional rule");
+	ASSERT_EQ(message(idna::error_t::BIDI), "label violates the bidirectional rule");
 	// Сообщение нарушения правила соединителей
-	ASSERT_EQ(message(error_t::CONTEXT), "label violates a joiner context rule");
+	ASSERT_EQ(message(idna::error_t::CONTEXT), "label violates a joiner context rule");
 	// Сообщение недопустимой длины метки
-	ASSERT_EQ(message(error_t::LABEL_LENGTH), "label length is out of bounds");
+	ASSERT_EQ(message(idna::error_t::LABEL_LENGTH), "label length is out of bounds");
 	// Сообщение недопустимой длины имени
-	ASSERT_EQ(message(error_t::DOMAIN_LENGTH), "domain name length is out of bounds");
+	ASSERT_EQ(message(idna::error_t::DOMAIN_LENGTH), "domain name length is out of bounds");
 	// Сообщение неизвестного кода ошибки вне перечня
-	ASSERT_EQ(message(static_cast <error_t> (0xFF)), "unknown error");
+	ASSERT_EQ(message(static_cast <idna::error_t> (0xFF)), "unknown error");
 }
 
 TEST_F(IdnaFixture, BidirectionalMixedDigits){

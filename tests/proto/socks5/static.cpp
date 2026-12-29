@@ -721,3 +721,57 @@ TEST_F(Socks5Fixture, UdpFqdnAndIpv6OnClientTest){
 	// Проверяем тип адреса FQDN в ответном заголовке
 	ASSERT_EQ(header[3], 0x03);
 }
+
+/**
+ * @brief Метод проверки отказа авторизации статусом сервера и неверной версией ответа
+ *
+ */
+TEST_F(Socks5Fixture, AuthResponseFailureAndWrongVersionTest){
+	// Создаём объект клиента SOCKS5
+	std::unique_ptr <socks5::client_t> client = this->makeClient();
+	// Создаём контекст обмена данными клиента
+	socks5_t::ctx_t cctx;
+	// Устанавливаем состояние ожидания ответа авторизации
+	cctx.state = state_t::RESPONSE;
+	// Формируем ответ авторизации с отказом сервера
+	const uint8_t refused[] = {0x01, 0x01};
+	// Ответ с отказом авторизации обязан разбираться на клиенте
+	ASSERT_TRUE(client->parse(refused, sizeof(refused), cctx));
+	// Проверяем что клиент перешёл в состояние ошибки
+	ASSERT_EQ(cctx.state, state_t::BROKEN);
+	// Проверяем код отказа из ответа сервера
+	ASSERT_EQ(cctx.status, status_t::SOCKSERR);
+	// Создаём свежий контекст обмена данными клиента
+	socks5_t::ctx_t wrongVersion;
+	// Устанавливаем состояние ожидания ответа авторизации
+	wrongVersion.state = state_t::RESPONSE;
+	// Формируем ответ авторизации с неверной версией протокола
+	const uint8_t badVersion[] = {0x04, 0x00};
+	// Ответ с неверной версией обязан разбираться на клиенте
+	ASSERT_TRUE(client->parse(badVersion, sizeof(badVersion), wrongVersion));
+	// Проверяем что клиент перешёл в состояние ошибки
+	ASSERT_EQ(wrongVersion.state, state_t::BROKEN);
+	// Проверяем код ошибки несовпадения версии
+	ASSERT_EQ(wrongVersion.status, status_t::FORBIDDEN);
+}
+
+/**
+ * @brief Метод проверки неверной версии ответа на запрос подключения
+ *
+ */
+TEST_F(Socks5Fixture, ConnectResponseWrongVersionTest){
+	// Создаём объект клиента SOCKS5
+	std::unique_ptr <socks5::client_t> client = this->makeClient();
+	// Создаём контекст обмена данными клиента
+	socks5_t::ctx_t cctx;
+	// Устанавливаем состояние ожидания разрешения подключения
+	cctx.state = state_t::SUCCESS;
+	// Формируем ответ на запрос подключения с версией протокола SOCKS4
+	const uint8_t frame[] = {0x04, 0x00, 0x00, 0x01, 0, 0, 0, 0, 0, 0};
+	// Ответ с неверной версией обязан разбираться на клиенте
+	ASSERT_TRUE(client->parse(frame, sizeof(frame), cctx));
+	// Проверяем что клиент перешёл в состояние ошибки
+	ASSERT_EQ(cctx.state, state_t::BROKEN);
+	// Проверяем код ошибки несовпадения версии
+	ASSERT_EQ(cctx.status, status_t::FORBIDDEN);
+}

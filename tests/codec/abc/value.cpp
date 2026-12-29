@@ -2619,3 +2619,61 @@ TEST(CodecAbcValue, TheRefusalOfTheParsingIsReported){
 	// Значение без роду обязано доносить наравне с прочими
 	ASSERT_EQ(refuses(bare), 1u) << "значение вне дерева об отказе смолчало";
 }
+/**
+ * @brief Проверка сброса значения глубокого дерева сменой вида
+ *
+ * @details Сброс дерева в пустой вид обязан снести всех детей обходом без
+ *          возвратности, вернуть вид и тип пустоты, очистить содержимое, а
+ *          повторная укладка карты на том же объекте обязана сработать
+ *
+ */
+TEST(CodecAbcValue, DeepTreeResetToEmptyDropsChildren){
+	// Собираемое дерево значений
+	abc::value_t tree(abc::kind_t::MAP);
+	// Собираемое вложенное дерево значений
+	abc::value_t nested(abc::kind_t::MAP);
+	// Вложенное дерево обязано завести поле
+	ASSERT_TRUE(nested.insert(string("leaf"), abc::value_t(string("deep"))));
+	// Дерево обязано завести вложенное поле
+	ASSERT_TRUE(tree.insert(string("child"), nested));
+	// Собираемое содержимое перечня
+	abc::value_t list(abc::kind_t::ARRAY);
+	// Перечень обязан принять значение
+	ASSERT_TRUE(list.push(abc::value_t(static_cast <uint64_t> (1))));
+	// Дерево обязано завести поле перечня
+	ASSERT_TRUE(tree.insert(string("items"), list));
+	// Размер дерева обязан быть до сбития
+	ASSERT_GT(tree.size(), static_cast <size_t> (0));
+	// Сбрасываем глубокое дерево в пустой вид
+	tree.reset(abc::kind_t::NIL);
+	// Вид сброшенного значения обязан стать пустым
+	ASSERT_EQ(tree.kind(), abc::kind_t::NIL);
+	// Тип сброшенного значения обязан стать неопределённым
+	ASSERT_EQ(tree.type(), abc::type_t::UNDEFINED);
+	// Размер сброшенного значения обязан обнулиться
+	ASSERT_EQ(tree.size(), static_cast <size_t> (0));
+	// Содержимое сброшенного значения обязано очиститься
+	ASSERT_EQ(tree.text(), "");
+	// Повторный сброс пустого значения обязан пройти молча
+	tree.reset(abc::kind_t::NIL);
+	// Вид повторно сброшенного значения обязан остаться пустым
+	ASSERT_EQ(tree.kind(), abc::kind_t::NIL);
+	// Сбрасываем значение в карту
+	tree.reset(abc::kind_t::MAP);
+	// Тип карты обязан установиться картой
+	ASSERT_EQ(tree.type(), abc::type_t::MAP);
+	// Карта обязана принять поле после сброса
+	ASSERT_TRUE(tree.insert(string("again"), abc::value_t(static_cast <uint64_t> (7))));
+	// Извлекаемое из поля после сброса число
+	uint64_t number = 0;
+	// Поле обязано извлекаться числом после сброса
+	ASSERT_TRUE(tree["again"].value(number));
+	// Извлечённое число обязано совпасть с уложенным
+	ASSERT_EQ(number, static_cast <uint64_t> (7));
+	// Сбрасываем значение в перечень
+	tree.reset(abc::kind_t::ARRAY);
+	// Тип перечня обязан установиться перечнем
+	ASSERT_EQ(tree.type(), abc::type_t::ARRAY);
+	// Размер перечня обязан обнулиться после сброса карты
+	ASSERT_EQ(tree.size(), static_cast <size_t> (0));
+}

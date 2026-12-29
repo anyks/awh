@@ -18,10 +18,14 @@ bat\build_msvc.bat                    Release + статическая (по у�
 bat\build_msvc.bat --debug            Debug + статическая
 bat\build_msvc.bat --release --shared Release + DLL
 bat\build_msvc.bat --debug --shared   Debug + DLL
+bat\build_msvc.bat --tests            + юнит-тесты (нужен googletest)
+bat\build_msvc.bat --samples          + сэмплы
 ```
 
-Флаги вида (`--debug`/`--release`) и линковки (`--static`/`--shared`) независимы и
-берутся в любом порядке. Зависимости нужного вида средство достраивает само, если их
+Флаги вида (`--debug`/`--release`), линковки (`--static`/`--shared`), тестов и
+сэмплов (`--tests`/`--samples`) независимы и берутся в любом порядке. Тестам нужен
+googletest: MSYS2 — `pacman -S mingw-w64-x86_64-gtest`, без него настройка CMake
+останавливается с подсказкой. Сэмплы внешнего ничего не требуют. Зависимости нужного вида средство достраивает само, если их
 ещё нет: Release лежит в `third_party-msvc`, Debug — в `third_party-msvc-debug`
 (у них разная библиотека времени выполнения — `/MD` против `/MDd` — и линкер архив
 одного вида в проект другого не примет, LNK2038).

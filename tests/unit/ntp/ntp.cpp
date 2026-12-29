@@ -74,7 +74,7 @@ static constexpr size_t NTP_TRANSMIT_OFFSET = 40;
  *
  */
 NTPStubServer::NTPStubServer() noexcept :
- _fd(-1), _port(0), _foreign(false), _running(false), _received(0) {}
+ _fd(-1), _port(0), _foreign(false), _spoil(0), _running(false), _received(0) {}
 
 /**
  * @brief Деструктор класса "NTPStubServer"
@@ -185,6 +185,20 @@ bool NTPStubServer::start(const bool foreign) noexcept {
 }
 
 /**
+ * @brief Метод запуска сервера с порчей ответа
+ *
+ * @param spoil режим порчи ответа
+ * @return        результат запуска сервера
+ *
+ */
+bool NTPStubServer::startSpoiled(const uint8_t spoil) noexcept {
+	// Запоминаем режим порчи ответа
+	this->_spoil = spoil;
+	// Запускаем сервер с переписыванием метки вопроса как положено
+	return this->start(false);
+}
+
+/**
  * @brief Метод остановки сервера
  *
  */
@@ -247,6 +261,14 @@ void NTPStubServer::run() noexcept {
 		answer[0] = 0x24;
 		// Выставляем уровень страты часов сервера
 		answer[1] = 0x02;
+		// Портим ответ заданным режимом порчи
+		if(this->_spoil == 1)
+			// Страта нуль объявляет Kiss-o'-Death
+			answer[1] = 0x00;
+		// Если режим порчи задаёт версию ниже запрошенной, понижаем её в ответе
+		else if(this->_spoil == 2)
+			// Версия ответа ставится первой против четвёртой в вопросе
+			answer[0] = 0x14;
 		/**
 		 * Переписываем в ответ метку отправки из вопроса
 		 *
@@ -272,6 +294,10 @@ void NTPStubServer::run() noexcept {
 		answer[NTP_TRANSMIT_OFFSET + 1] = 0x00;
 		answer[NTP_TRANSMIT_OFFSET + 2] = 0x00;
 		answer[NTP_TRANSMIT_OFFSET + 3] = 0x00;
+		// Если режим порчи задаёт метку раньше эпохи Unix, сносим её к началу века
+		if(this->_spoil == 3)
+			// Секунды метки ставятся малыми против порога эпохи Unix
+			answer[NTP_TRANSMIT_OFFSET + 0] = 0x00;
 		// Выполняем отправку ответа
 		::sendto(this->_fd, reinterpret_cast <const char *> (answer), sizeof(answer), 0, reinterpret_cast <struct sockaddr *> (&from), length);
 	}

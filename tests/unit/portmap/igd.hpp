@@ -178,6 +178,7 @@ class FakeIGD {
 		bool pinholes = true;           // Признак того, что пробои заслона IPv6 дозволены
 		uint32_t unique = 4242;         // Опознаватель, выдаваемый проделанному пробою
 		bool answerSearch = true;       // Отвечать ли на рассылку обнаружения
+		bool foreignLocation = false;   // Объявлять ли описание адресом вне местной сети
 		/**
 		 * Устройство, каким поддельный шлюз принимает рассылку обнаружения
 		 *
@@ -596,7 +597,7 @@ class FakeIGD {
 						"SERVER: Test/1.0 UPnP/1.0 FakeIGD/1.0\r\n"
 						"ST: urn:schemas-upnp-org:device:InternetGatewayDevice:1\r\n"
 						"USN: uuid:fake-igd-0001::urn:schemas-upnp-org:device:InternetGatewayDevice:1\r\n\r\n",
-						this->_address.c_str(), static_cast <unsigned> (this->_port));
+						(this->foreignLocation ? "203.0.113.7" : this->_address.c_str()), static_cast <unsigned> (this->_port));
 					::sendto(this->_udp, reinterpret_cast <const char *> (answer), static_cast <size_t> (count), 0, reinterpret_cast <struct sockaddr *> (&peer), length);
 				}
 			});

@@ -8466,3 +8466,76 @@ TEST(CodecYamlDocument, TheClearingDropsTheDialectOfTheParsingAsWell){
 	// Выполняем проверку того, что очищенное дерево не помнит и признака директивы
 	ASSERT_EQ(document.writing().version, fresh.writing().version);
 }
+
+/**
+ * @brief Проверка переноса объявления %TAG при перезаписи правленого потока
+ *
+ * @details Директива %TAG второго документа при правке первого обязана
+ *          переноситься дословно в перезапись, перед нею обязана стоять
+ *          черта конца прежнего документа, а перезапись обязана читаться
+ *          обратно с тем же значением второго документа
+ *
+ */
+/**
+ * @brief Проверка переноса меток при сносе поддерева между ними
+ *
+ * @details Метка внутри сносимого поддерева уходит вместе с ним, метка за
+ *          поддеревом остаётся живой и ссылка на неё обязана вести в узел
+ *          после правки номеров, а перезапись обязана читаться обратно
+ *
+ */
+TEST(CodecYamlDocument, AnchorsShiftWhenSubtreeBetweenThemIsErased) {
+	// Настройки документа с удержанием исходного текста
+	yaml::document_t::settings_t settings;
+	// Удержание исходного текста включается
+	settings.retain = true;
+	// Объект дерева документа
+	yaml::document_t document(settings);
+	// Разбор текста с метками внутри сносимой пары и за нею
+	ASSERT_TRUE(document.parse("first: &gone\n  inner: 1\nmiddle: 2\nlast: &kept 3\nuse: *kept\n")) << yaml::message(document.error());
+	// Снос пары с меткой внутри поддерева
+	ASSERT_TRUE(document.erase("/first")) << yaml::message(document.error());
+	// Перезапись правленого дерева собирается дампом
+	const string out = document.dump();
+	// Объект дерева перезаписанного текста
+	yaml::document_t back;
+	// Перезапись обязана читаться обратно своим же разбором
+	ASSERT_TRUE(back.parse(out)) << out;
+	// Снесённая пара обязана отсутствовать в перезаписи
+	ASSERT_FALSE(back.root().at("/first").valid()) << out;
+	// Метка за поддеревом обязана остаться живой ссылкой
+	ASSERT_EQ(back.root().at("/use").text(), "3") << out;
+	// Значение метки за поддеревом обязано сохраниться
+	ASSERT_EQ(back.root().at("/last").text(), "3") << out;
+}
+
+TEST(CodecYamlDocument, TagDirectiveSurvivesEditingFirstDocument) {
+	// Настройки разбора дерева с удержанием исходного текста
+	yaml::document_t::settings_t settings;
+	// Устанавливаем удержание исходного текста
+	settings.retain = true;
+	// Объект дерева документа потока о двух документах, второй с объявлением метки
+	yaml::document_t document(settings);
+	// Разбор потока ведётся с объявлением метки типа сокращением
+	ASSERT_TRUE(document.parse("a: 1\n---\n%TAG !e! tag:example.com,2000:app/\n---\nb: !e!foo bar\n")) << yaml::message(document.error());
+	// Количество документов потока обязано быть двумя
+	ASSERT_EQ(document.documents(), 2) << yaml::message(document.error());
+	// Правка первого документа потока ставится владельцем значения
+	ASSERT_TRUE(document.set("/added", yaml::value_t(string("fresh")))) << yaml::message(document.error());
+	// Перезапись правленого потока собирается дампом документа
+	const string out = document.dump();
+	// Объявление метки обязано переехать в перезапись дословно
+	ASSERT_NE(out.find("%TAG !e!"), string::npos) << out;
+	// Перед объявлением обязана стоять черта конца прежнего документа
+	ASSERT_LT(out.find("...\n"), out.find("%TAG !e!")) << out;
+	// Объект дерева перезаписанного потока
+	yaml::document_t back;
+	// Перезапись обязана читаться обратно своим же разбором
+	ASSERT_TRUE(back.parse(out)) << out;
+	// Количество документов перезаписи обязано сохраниться
+	ASSERT_EQ(back.documents(), 2) << out;
+	// Правка первого документа обязана читаться из перезаписи
+	ASSERT_EQ(back.root(0).at("/added").text(), "fresh") << out;
+	// Значение второго документа обязано сохранить метку типа
+	ASSERT_EQ(back.root(1).at("/b").text(), "bar") << out;
+}

@@ -61,6 +61,9 @@ class NTPStubServer {
 		// Признак того, что метку вопроса в ответ переписывать не следует
 		bool _foreign;
 	private:
+		// Режим порчи ответа: Kiss-o'-Death, версия ниже запрошенной, прежняя эпоха
+		uint8_t _spoil;
+	private:
 		// Признак работы нити сервера
 		std::atomic <bool> _running;
 		// Число принятых сервером вопросов
@@ -98,6 +101,16 @@ class NTPStubServer {
 		 *
 		 */
 		bool start(const bool foreign) noexcept;
+		/**
+		 * @brief Метод запуска сервера с порчей ответа
+		 *
+		 * @param spoil режим порчи ответа: 1 - Kiss-o'-Death (страта нуль),
+		 *              2 - версия ответа ниже запрошенной,
+		 *              3 - метка передачи раньше эпохи Unix
+		 * @return        результат запуска сервера
+		 *
+		 */
+		bool startSpoiled(const uint8_t spoil) noexcept;
 		/**
 		 * @brief Метод остановки сервера
 		 *

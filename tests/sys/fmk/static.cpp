@@ -641,3 +641,47 @@ TEST_F(FmkFixture, BufferedAtoiSizesAndRadicesTest){
 	awh::fmk::atoi("123", 10, nullptr, 0);
 	awh::fmk::atoi("123", 1, &one, sizeof(one));
 }
+
+/**
+ * @brief Проверка проверок текста с разделителем запятой и поиском внутри
+ *
+ * @details Десятичная проверка обязана принимать запятую разделителем и
+ *          ведущий плюс на узкой и широкой формах, наличие латиницы и
+ *          псевдо-числа обязано находитися внутри строки, а сравнение без
+ *          регистра обязано проходить все формы с пустыми и нулевыми входами
+ *
+ */
+TEST_F(FmkFixture, IsDecimalCommaPresenceAndCompareFormsTest){
+	// Десятичная запись с запятой разделителем обязана приниматься
+	ASSERT_TRUE(awh::fmk::is("12,5", awh::fmk::check_t::DECIMAL));
+	// Десятичная запись с ведущим плюсом обязана приниматься
+	ASSERT_TRUE(awh::fmk::is("+12.5", awh::fmk::check_t::DECIMAL));
+	// Широкая десятичная запись с запятой обязана приниматься
+	ASSERT_TRUE(awh::fmk::is(L"12,5", awh::fmk::check_t::DECIMAL));
+	// Широкая десятичная запись с ведущим плюсом обязана приниматься
+	ASSERT_TRUE(awh::fmk::is(L"+12.5", awh::fmk::check_t::DECIMAL));
+	// Запись с двумя запятыми обязана отвергаться
+	ASSERT_FALSE(awh::fmk::is("1,2,3", awh::fmk::check_t::DECIMAL));
+	// Латиница только в середине строки обязана обнаруживаться
+	ASSERT_TRUE(awh::fmk::is("ПРaВЕТ", awh::fmk::check_t::PRESENCE_LATIAN));
+	// Строка без латиницы обязана отвергаться наличием латиницы
+	ASSERT_FALSE(awh::fmk::is("ПРИВЕТ", awh::fmk::check_t::PRESENCE_LATIAN));
+	// Цифра только внутри строки обязана давать псевдо-число
+	ASSERT_TRUE(awh::fmk::is("АБ1ВГ", awh::fmk::check_t::PSEUDO_NUMBER));
+	// Строка без цифр обязана отвергаться псевдо-числом
+	ASSERT_FALSE(awh::fmk::is("АБВГД", awh::fmk::check_t::PSEUDO_NUMBER));
+	// Сравнение строк без регистра обязано сходиться на разном регистре
+	ASSERT_TRUE(awh::fmk::compare("AbC", "aBc"));
+	// Сравнение строк разной длины обязано расходиться
+	ASSERT_FALSE(awh::fmk::compare("AbC", "aBcD"));
+	// Сравнение пустых строк обязано сходиться
+	ASSERT_TRUE(awh::fmk::compare("", ""));
+	// Сравнение C-строк с нулевым указателем обязано расходиться с непустой
+	ASSERT_FALSE(awh::fmk::compare(nullptr, "abc"));
+	// Сравнение двух нулевых указателей обязано сходиться
+	ASSERT_TRUE(awh::fmk::compare(static_cast <const char *> (nullptr), static_cast <const char *> (nullptr)));
+	// Сравнение широких строк без регистра обязано сходиться
+	ASSERT_TRUE(awh::fmk::compare(L"AbC", L"aBc"));
+	// Сравнение широких C-строк с нулевым указателем обязано расходиться
+	ASSERT_FALSE(awh::fmk::compare(L"abc", nullptr));
+}

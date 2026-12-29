@@ -988,7 +988,7 @@ add_library(anyks::nts INTERFACE IMPORTED)
 set_target_properties(anyks::nts PROPERTIES
     INTERFACE_COMPILE_DEFINITIONS "NTS_STATICLIB;NTS_VERSION=\"${NTS_VERSION}\";NTS_VERSION_MAJOR=${NTS_VERSION_MAJOR};NTS_VERSION_MINOR=${NTS_VERSION_MINOR};NTS_VERSION_PATCH=${NTS_VERSION_PATCH};NTS_VERSION_NUMBER=${NTS_VERSION_NUMBER}"
     INTERFACE_COMPILE_FEATURES "cxx_std_17"
-    INTERFACE_INCLUDE_DIRECTORIES "${AWH_THIRD_PARTY}/include/anyks/nts"
+    INTERFACE_INCLUDE_DIRECTORIES "${AWH_THIRD_PARTY}/include/anyks;${AWH_THIRD_PARTY}/include/anyks/nts"
     INTERFACE_LINK_LIBRARIES "${DEPEND_LIBRARY};Threads::Threads"
 )
 # Источник случайности Windows живёт в отдельной системной библиотеке
@@ -2674,7 +2674,22 @@ if (${CMAKE_SYSTEM_NAME} STREQUAL "Windows")
         SET(CMAKE_RC_COMPILER_INIT windres)
     endif ()
     ENABLE_LANGUAGE(RC)
-    SET(CMAKE_RC_COMPILE_OBJECT "<CMAKE_RC_COMPILER> <FLAGS> -O coff <DEFINES> -i <SOURCE> -o <OBJECT>")
+    ##
+     # Правило перевода ресурсов свое у каждой оснастки
+     #
+     # Запись «-O coff -i источник -o объект» - синтаксис windres оснастки MinGW.
+     # У MSVC свой rc.exe с ключами через косую черту (/fo объект, /i каталог):
+     # подставленная windres-запись он разбирал как ключи cl.exe, слово coff
+     # оставалось входным файлом и перевод падал C1083 «coff: No such file or
+     # directory» на первом же семпле с иконкой. Ключи <FLAGS> у rc.exe те же
+     # флаги, что у компилятора, - ему они не нужны, но безвредны там, где форма
+     # обратна наклонной, потому ветвь MSVC флаги не несёт вовсе
+     ##
+    if (MSVC)
+        SET(CMAKE_RC_COMPILE_OBJECT "<CMAKE_RC_COMPILER> <DEFINES> /fo <OBJECT> <SOURCE>")
+    else()
+        SET(CMAKE_RC_COMPILE_OBJECT "<CMAKE_RC_COMPILER> <FLAGS> -O coff <DEFINES> -i <SOURCE> -o <OBJECT>")
+    endif()
 
     # Если необходимо собрать семплы
     if (${CMAKE_BUILD_SAMPLES})
