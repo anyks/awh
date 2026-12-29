@@ -1329,7 +1329,7 @@ namespace awh {
 			 * @param payload объект полезной нагрузки
 			 *
 			 */
-			static void __awh_receiving__(const payload_t & payload) noexcept {
+			void __awh_receiving__(const payload_t & payload) noexcept {
 				// Выполняем блокировку потока
 				const locker_t <> lock(__awh_state__()._mtx);
 				/**
