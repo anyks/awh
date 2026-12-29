@@ -663,7 +663,6 @@ TEST(ForkFixture, SurvivesThreadStarvation){
 	#endif
 }
 
-#endif // !_WIN32 && !AWH_ALLOC_SANITIZED
 
 /**
  * @brief Проверка отдачи свободного потомком после ветвления
@@ -708,3 +707,5 @@ TEST_F(AllocFixture, DescendantPurgesAfterFork){
 	// Потомок обязан ответить успехом
 	EXPECT_EQ(WEXITSTATUS(status), 0);
 }
+
+#endif // !_WIN32 && !AWH_ALLOC_SANITIZED

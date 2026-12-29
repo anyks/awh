@@ -107,6 +107,14 @@ namespace {
 		bool serverPonged;
 		// Признак полученного клиентом пинга сервера
 		bool clientPinged;
+		// Признак полученного сервером допустимого заголовка запроса клиента
+		bool requestCustom;
+		// Признак фильтрации недопустимых и служебных заголовков запроса
+		bool requestFiltered;
+		// Признак полученного допустимого заголовка ответа сервера
+		bool responseCustom;
+		// Признак фильтрации недопустимых и служебных заголовков ответа
+		bool responseFiltered;
 		// Код закрытия сессии по событию фасада
 		uint16_t closeCode;
 		/**
@@ -115,7 +123,8 @@ namespace {
 		 */
 		explicit Result() noexcept :
 		 echoed(false), timedOut(false), upgraded(false),
-		 ponged(false), pinged(false), serverPonged(false), clientPinged(false), closeCode(0) {}
+		 ponged(false), pinged(false), serverPonged(false), clientPinged(false),
+		 requestCustom(false), requestFiltered(false), responseCustom(false), responseFiltered(false), closeCode(0) {}
 	} result_t;
 	/**
 	 * @brief Класс тестового клиента, инициирующего подключение на запуске
@@ -1452,6 +1461,10 @@ namespace {
 			std::vector <uint8_t> _clientPayload;
 			// Полезная нагрузка ручного пинга сервера
 			std::vector <uint8_t> _serverPayload;
+			// Дополнительные заголовки запроса клиентского фасада прогона
+			proto::http::headers_t _clientHeaders;
+			// Дополнительные заголовки ответа серверного фасада прогона
+			proto::http::headers_t _serverHeaders;
 		private:
 			/**
 			 * @brief Метод формирования транспортных параметров QUIC
@@ -1519,6 +1532,23 @@ namespace {
 				else
 					// Отправляем сообщение обратно соединению как эхо
 					this->_server->sendMessage(cid, data, size, text);
+			}
+			/**
+			 * @brief Метод обработки заголовков рукопожатия серверным фасадом
+			 *
+			 * @param request  заголовки полученного запроса переключения протокола
+			 * @param response заголовки ответа переключения протокола
+			 *
+			 */
+			void serverHeaders([[maybe_unused]] const event::id_t cid, [[maybe_unused]] const uint64_t sid, [[maybe_unused]] const uint16_t code, const proto::http::headers_t & request, const proto::http::headers_t & response) noexcept {
+				// Запоминаем получение сервером допустимого заголовка запроса клиента
+				this->_result.requestCustom = (request.has("X-Client-Custom") && (request.at("X-Client-Custom") == "client-value"));
+				// Запоминаем фильтрацию недопустимых и служебных заголовков запроса
+				this->_result.requestFiltered = (!request.has("X-Bad Name") && !request.has("X-Bad-Value") && !request.has("Sec-WebSocket-Protocol"));
+				// Запоминаем получение допустимого заголовка ответа сервера
+				this->_result.responseCustom = (response.has("X-Server-Custom") && (response.at("X-Server-Custom") == "server-value"));
+				// Запоминаем фильтрацию недопустимых и служебных заголовков ответа
+				this->_result.responseFiltered = (!response.has("X-Bad Name") && !response.has("X-Bad-Value") && !response.has("Sec-WebSocket-Protocol"));
 			}
 			/**
 			 * @brief Метод обработки отказа рукопожатия клиентским фасадом
@@ -1761,6 +1791,10 @@ namespace {
 				this->_client->version(this->_version);
 				// Включаем permessage-deflate клиентского фасада при необходимости
 				this->_client->permessageDeflate(this->_permessage);
+				// Устанавливаем дополнительные заголовки запроса клиентского фасада
+				this->_client->headers(this->_clientHeaders);
+				// Устанавливаем дополнительные заголовки ответа серверного фасада
+				this->_server->headers(this->_serverHeaders);
 				// Настраиваем интервал автоматических пингов клиентского фасада при необходимости
 				if(this->_pingInterval > 0){
 					// Устанавливаем интервал отправки пингов клиентского фасада
@@ -1782,6 +1816,8 @@ namespace {
 				this->_server->on <void (const event::id_t, const uint64_t, const uint8_t *, const size_t)> ("ping", &ClientFacadeHarness::serverPing, this, _1, _2, _3, _4);
 				// Регистрируем коллбэк полученного сервером ответа на пинг
 				this->_server->on <void (const event::id_t, const uint64_t, const uint8_t *, const size_t)> ("pong", &ClientFacadeHarness::serverPong, this, _1, _2, _3, _4);
+				// Регистрируем коллбэк заголовков рукопожатия серверным фасадом
+				this->_server->on <void (const event::id_t, const uint64_t, const uint16_t, const proto::http::headers_t &, proto::http::headers_t &)> ("headers", &ClientFacadeHarness::serverHeaders, this, _1, _2, _3, _4, _5);
 				// Создаём событие клиента потокового транспорта TCP
 				this->_client->init(event::family_t::IPV4, this->_type, this->_protocol);
 				// Устанавливаем опции клиента для неблокирующего обмена в одном потоке цикла
@@ -1901,10 +1937,30 @@ namespace {
 				this->_waitPong = waitPong;
 			}
 			/**
+			 * @brief Метод установки дополнительных заголовков запроса клиентского фасада
+			 *
+			 * @param headers дополнительные заголовки запроса
+			 *
+			 */
+			void requestHeaders(const proto::http::headers_t & headers) noexcept {
+				// Запоминаем дополнительные заголовки запроса клиентского фасада
+				this->_clientHeaders = headers;
+			}
+			/**
+			 * @brief Метод установки дополнительных заголовков ответа серверного фасада
+			 *
+			 * @param headers дополнительные заголовки ответа
+			 *
+			 */
+			void responseHeaders(const proto::http::headers_t & headers) noexcept {
+				// Запоминаем дополнительные заголовки ответа серверного фасада
+				this->_serverHeaders = headers;
+			}
+			/**
 			 * @brief Конструктор класса "ClientFacadeHarness"
 			 *
 			 */
-			explicit ClientFacadeHarness(const event::type_t type = event::type_t::STREAM, const event::protocol_t protocol = event::protocol_t::TCP, const proto::http::version_t version = proto::http::version_t::HTTP1_1, QuicSecurity * security = nullptr, const proto::http::auth_t::type_t scheme = proto::http::auth_t::type_t::NONE, const proto::http::auth_t::hash_t hash = proto::http::auth_t::hash_t::SHA256, const bool multi = false, const bool permessage = false) noexcept : _notifier(), _watchdog(0), _server(), _client(), _security(security), _port(0), _result(), _type(type), _protocol(protocol), _version(version), _scheme(scheme), _hash(hash), _multi(multi), _permessage(permessage), _origin(), _origins(), _attempts(1), _clientPing(false), _serverPing(false), _pingInterval(0), _waitPong(0), _clientPayload(), _serverPayload() {}
+			explicit ClientFacadeHarness(const event::type_t type = event::type_t::STREAM, const event::protocol_t protocol = event::protocol_t::TCP, const proto::http::version_t version = proto::http::version_t::HTTP1_1, QuicSecurity * security = nullptr, const proto::http::auth_t::type_t scheme = proto::http::auth_t::type_t::NONE, const proto::http::auth_t::hash_t hash = proto::http::auth_t::hash_t::SHA256, const bool multi = false, const bool permessage = false) noexcept : _notifier(), _watchdog(0), _server(), _client(), _security(security), _port(0), _result(), _type(type), _protocol(protocol), _version(version), _scheme(scheme), _hash(hash), _multi(multi), _permessage(permessage), _origin(), _origins(), _attempts(1), _clientPing(false), _serverPing(false), _pingInterval(0), _waitPong(0), _clientPayload(), _serverPayload(), _clientHeaders(), _serverHeaders() {}
 
 	};
 };
@@ -1922,6 +1978,55 @@ TEST_F(WebsocketFacadeTest, ClientFacadeOverUpgrade){
 	ASSERT_FALSE(result.timedOut);
 	// Проверяем что клиентский фасад выполнил переключение протокола
 	ASSERT_TRUE(result.upgraded);
+	// Проверяем что клиентский фасад принял эхо сообщения
+	ASSERT_TRUE(result.echoed);
+}
+
+/**
+ * @brief Метод проверки фильтрации пользовательских заголовков рукопожатия WebSocket
+ *
+ */
+TEST_F(WebsocketFacadeTest, ClientFacadeUserHeadersFiltered){
+	// Создаём интеграционное окружение двух фасадов WebSocket
+	ClientFacadeHarness harness;
+	// Дополнительные заголовки запроса клиентского фасада
+	proto::http::headers_t clientHeaders;
+	// Добавляем допустимый заголовок запроса клиента
+	clientHeaders.emplace("X-Client-Custom", "client-value");
+	// Добавляем заголовок запроса с недопустимым именем
+	clientHeaders.emplace("X-Bad Name", "bad");
+	// Добавляем заголовок запроса с недопустимым значением
+	clientHeaders.emplace("X-Bad-Value", "bad\nvalue");
+	// Добавляем служебный заголовок запроса под видом пользователя
+	clientHeaders.emplace("Sec-WebSocket-Protocol", "forged");
+	// Передаём дополнительные заголовки запроса клиентскому фасаду
+	harness.requestHeaders(clientHeaders);
+	// Дополнительные заголовки ответа серверного фасада
+	proto::http::headers_t serverHeaders;
+	// Добавляем допустимый заголовок ответа сервера
+	serverHeaders.emplace("X-Server-Custom", "server-value");
+	// Добавляем заголовок ответа с недопустимым именем
+	serverHeaders.emplace("X-Bad Name", "bad");
+	// Добавляем заголовок ответа с недопустимым значением
+	serverHeaders.emplace("X-Bad-Value", "bad\nvalue");
+	// Добавляем служебный заголовок ответа под видом пользователя
+	serverHeaders.emplace("Sec-WebSocket-Protocol", "forged");
+	// Передаём дополнительные заголовки ответа серверному фасаду
+	harness.responseHeaders(serverHeaders);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что клиентский фасад выполнил переключение протокола
+	ASSERT_TRUE(result.upgraded);
+	// Проверяем что сервер получил допустимый заголовок запроса клиента
+	ASSERT_TRUE(result.requestCustom);
+	// Проверяем фильтрацию недопустимых и служебных заголовков запроса
+	ASSERT_TRUE(result.requestFiltered);
+	// Проверяем получение допустимого заголовка ответа сервера
+	ASSERT_TRUE(result.responseCustom);
+	// Проверяем фильтрацию недопустимых и служебных заголовков ответа
+	ASSERT_TRUE(result.responseFiltered);
 	// Проверяем что клиентский фасад принял эхо сообщения
 	ASSERT_TRUE(result.echoed);
 }
@@ -5335,6 +5440,37 @@ TEST_F(WebsocketFacadeTest, ClientRepeatedCloseWithoutConnection){
 	ASSERT_EQ(client.send("data", 4), 0U);
 	// Третье закрытие без соединения обязано быть безопасным
 	client.close();
+}
+
+/**
+ * @brief Проверка отказов отправки websocket-сервера без соединения
+ *
+ * @details PING, сообщение соединению и сообщение потоку на сервере
+ *          без открытого соединения обязаны отказывать предсказуемо,
+ *          а закрытие неизвестного соединения обязано быть безопасным
+ *
+ */
+TEST_F(WebsocketFacadeTest, ServerSendRefusalsWithoutConnection){
+	// Создаём фасад websocket-сервера без запуска
+	awh::server::websocket_t server;
+	// PING неизвестного соединения обязан отказать
+	ASSERT_FALSE(server.ping(424242, "data", 4));
+	// Повторный PING неизвестного соединения обязан отказать так же
+	ASSERT_FALSE(server.ping(424242, "data", 4));
+	// Пустой PING неизвестного соединения обязан отказать
+	ASSERT_FALSE(server.ping(424242));
+	// Сообщение неизвестному соединению обязано отказать
+	ASSERT_FALSE(server.sendMessage(424242, "data", 4));
+	// Сообщение неизвестному потоку обязано отказать
+	ASSERT_FALSE(server.sendMessage(424242, 7, "data", 4));
+	// Пустое сообщение неизвестному соединению обязано отказать
+	ASSERT_FALSE(server.sendMessage(424242, "data", 0));
+	// Закрытие неизвестного соединения обязано быть безопасным
+	server.close(424242, 1000, "bye");
+	// Закрытие неизвестного потока обязано быть безопасным
+	server.close(424242, 7, 1000, "bye");
+	// Повторный PING после закрытий обязан отказать
+	ASSERT_FALSE(server.ping(424242, "data", 4));
 }
 
 /**

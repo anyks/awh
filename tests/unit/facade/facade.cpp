@@ -64,6 +64,7 @@
 #include "../../../include/server/server.hpp"
 #include "../../../include/client/client.hpp"
 #include "../../../include/sys/log.hpp"
+#include "../../../include/unit/server.hpp"
 
 /**
  * Используем пространство имён AWH
@@ -4356,12 +4357,36 @@ TEST_F(FacadeFixture, ServerEmptyCallbackRepeatedSafe) {
 }
 
 /**
- * @brief Проверка локальных настроек кластера unit-сервера без запуска
+ * @brief Проверка очистки созданного события и чтения MTU unit-сервера
  *
- * @details Режим кластера обязан храниться параметрами сервера, а счётчик
- *          процессов без заведённого кластера обязан читаться нулём
+ * @details Чтение MTU созданного события с адресом петли обязано дать
+ *          ненулевое значение интерфейса, а после очистки события
+ *          тот же делегат обязан читать ноль и отказывать установке
  *
  */
+TEST_F(FacadeFixture, ServerClearAndMtuOnLiveEvent) {
+	// Создаём юнит сервера
+	awh::unit::server_t server;
+	// Создаём серверное событие потокового транспорта
+	const awh::event::id_t eid = server.issue(awh::event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Проверяем, что серверное событие создано
+	ASSERT_NE(eid, 0);
+	// Устанавливаем адрес серверного события на локальной петле для MTU: результат движка до фиксации не обещан
+	(void) server.setAddress(eid, awh::event::address_t::IPV4, "127.0.0.1");
+	// Снимаем MTU собственного события сервера
+	const uint16_t before = server.getMaximumTransmissionUnit(eid);
+	// Проверяем ненулевой MTU собственного события сервера
+	ASSERT_GT(before, 0);
+	// Очищаем созданные события юнита без запущенного цикла
+	server.clear();
+	// Проверяем нулевой MTU очищенного события повторным чтением
+	ASSERT_EQ(server.getMaximumTransmissionUnit(eid), 0);
+	// Проверяем отказ установки MTU очищенному событию
+	ASSERT_FALSE(server.setMaximumTransmissionUnit(eid, 1200));
+	// Повторная очистка очищенного юнита обязана быть безопасной
+	server.clear();
+}
+
 TEST_F(FacadeFixture, ServerClusterLocalSettingsWithoutStart) {
 	// Создаём фасад сервера без события
 	server_t server;

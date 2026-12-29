@@ -141,6 +141,8 @@ namespace {
 		size_t clientTrailerFields;
 		// Количество полевых коллбэков trailer сервера
 		size_t serverTrailerFields;
+		// Признак отказа декодирования тела сервером
+		bool decodeFailed;
 		/**
 		 * @brief Конструктор структуры "Result"
 		 *
@@ -151,7 +153,7 @@ namespace {
 		 headersSeen(false), encoding(), trailer(), chunks(0), getters(false), serverGetters(false),
 		 ponged(false), pinged(false), serverPonged(false), fingerprint(false), ja3(), snapshot(),
 		 uri(), clientURI(), port(0), errorSeen(false), errorCode(0), pingResult(false),
-		 clientHeaderFields(0), serverHeaderFields(0), clientTrailerFields(0), serverTrailerFields(0) {}
+		 clientHeaderFields(0), serverHeaderFields(0), clientTrailerFields(0), serverTrailerFields(0), decodeFailed(false) {}
 	} result_t;
 	/**
 	 * @brief Класс интеграционного окружения клиентского и серверного фасадов WEB
@@ -229,6 +231,8 @@ namespace {
 			vector <compressor::method_t> _compressors;
 			// Список произвольных кодирований прогона
 			vector <std::string> _codecs;
+			// Признак отказа произвольного декодера клиента прогона
+			bool _codecRefuse;
 			// Схема HTTP-авторизации прогона
 			proto::http::auth_t::type_t _scheme;
 			// Алгоритм хэширования HTTP-авторизации прогона
@@ -873,6 +877,8 @@ namespace {
 			void clientError([[maybe_unused]] const uint16_t code) noexcept {
 				// Отмечаем получение клиентским фасадом события ошибки
 				this->_result.errorSeen = true;
+				// Отмечаем отказ клиентского фасада событием ошибки
+				this->_result.decodeFailed = true;
 				// Запоминаем код ошибки клиентского фасада
 				this->_result.errorCode = code;
 				// Останавливаем клиента
@@ -1140,7 +1146,13 @@ namespace {
 						std::reverse(result.begin(), result.end());
 						// Выводим успешный результат
 						return true;
-					}, [encoding](const std::string_view, const void * buffer, const size_t size, vector <uint8_t> & result) noexcept -> bool {
+					}, [this, encoding](const std::string_view, const void * buffer, const size_t size, vector <uint8_t> & result) noexcept -> bool {
+						/**
+						 * При заданном отказе декодера сообщаем отказ разбора тела
+						 */
+						if(this->_codecRefuse)
+							// Выводим отказ декодирования тела
+							return false;
 						// Копируем октеты в обратном порядке
 						result.assign(static_cast <const uint8_t *> (buffer), static_cast <const uint8_t *> (buffer) + size);
 						// Разворачиваем порядок октетов тела
@@ -1369,6 +1381,14 @@ namespace {
 				this->_absolute = true;
 			}
 			/**
+			 * @brief Метод включения отказа произвольного декодера клиента
+			 *
+			 */
+			void codecRefuse() noexcept {
+				// Включаем признак отказа декодирования тела клиентом
+				this->_codecRefuse = true;
+			}
+			/**
 			 * @brief Метод установки принудительного заголовка кодирования ответа
 			 *
 			 * @param encoding имя кодирования
@@ -1444,7 +1464,7 @@ namespace {
 			 * @brief Конструктор класса "WebFacadeHarness"
 			 *
 			 */
-			explicit WebFacadeHarness(const proto::http::version_t version = proto::http::version_t::HTTP1_1, QuicSecurity * security = nullptr, const proto::http::auth_t::type_t scheme = proto::http::auth_t::type_t::NONE, const proto::http::auth_t::hash_t hash = proto::http::auth_t::hash_t::SHA256, const tls::coder::id_t cts = 0, const tls::coder::id_t ctl = 0) noexcept : _notifier(), _watchdog(0), _server(), _client(), _port(0), _result(), _version(version), _type(event::type_t::NONE), _protocol(event::protocol_t::NONE), _method(proto::http::method_t::POST), _security(security), _requestMode(0), _responseMode(0), _rid(0), _clientPing(false), _serverPing(false), _serverPingSent(false), _pingUnsupported(false), _token(42), _redirectCode(0), _redirectLoop(false), _redirectLocation(), _portB(0), _crossOrigin(false), _listeningB(false), _sameListenerB(false), _payload("Hello"), _multi(false), _absolute(false), _requestGzip(false), _forceEncoding(), _redirectLimit(15), _compressors(), _codecs(), _scheme(scheme), _hash(hash), _cts(cts), _ctl(ctl), _browserFid(0) {}
+			explicit WebFacadeHarness(const proto::http::version_t version = proto::http::version_t::HTTP1_1, QuicSecurity * security = nullptr, const proto::http::auth_t::type_t scheme = proto::http::auth_t::type_t::NONE, const proto::http::auth_t::hash_t hash = proto::http::auth_t::hash_t::SHA256, const tls::coder::id_t cts = 0, const tls::coder::id_t ctl = 0) noexcept : _notifier(), _watchdog(0), _server(), _client(), _port(0), _result(), _version(version), _type(event::type_t::NONE), _protocol(event::protocol_t::NONE), _method(proto::http::method_t::POST), _security(security), _requestMode(0), _responseMode(0), _rid(0), _clientPing(false), _serverPing(false), _serverPingSent(false), _pingUnsupported(false), _token(42), _redirectCode(0), _redirectLoop(false), _redirectLocation(), _portB(0), _crossOrigin(false), _listeningB(false), _sameListenerB(false), _payload("Hello"), _multi(false), _absolute(false), _requestGzip(false), _forceEncoding(), _redirectLimit(15), _compressors(), _codecs(), _codecRefuse(false), _scheme(scheme), _hash(hash), _cts(cts), _ctl(ctl), _browserFid(0) {}
 	};
 }
 
@@ -2333,6 +2353,46 @@ TEST_F(WebFacadeTest, UnknownContentEncodingRejected){
 	// Проверяем код ошибки клиентского фасада
 	ASSERT_EQ(result.errorCode, static_cast <uint16_t> (0));
 	// Проверяем что тело неизвестного кодирования не отдано
+	ASSERT_TRUE(result.body.empty());
+}
+
+/**
+ * @brief Метод проверки отказа произвольного декодера тела клиентом
+ *
+ */
+TEST_F(WebFacadeTest, CustomCodecDecodeRefused){
+	// Создаём интеграционное окружение с произвольным кодеком
+	WebFacadeHarness harness(proto::http::version_t::HTTP1_1);
+	// Включаем произвольный кодек с именем x-rev на обеих сторонах
+	harness.codec("x-rev");
+	// Заставляем декодер клиента отказывать телу ответа
+	harness.codecRefuse();
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что клиент сообщил об ошибке декодирования
+	ASSERT_TRUE(result.errorSeen);
+	// Проверяем что тело отказавшего декодера не отдано
+	ASSERT_TRUE(result.body.empty());
+}
+
+/**
+ * @brief Метод проверки отказа встроенного декодера при снятом кодеке
+ *
+ */
+TEST_F(WebFacadeTest, BuiltinGzipWithoutCodecRefused){
+	// Создаём интеграционное окружение с потоковым сжатым GZip ответом
+	WebFacadeHarness harness(proto::http::version_t::HTTP1_1);
+	// Отправляем ответ потоково сжатым GZip вручную без встроенных кодеков
+	harness.modes(0, 3);
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что клиент сообщил об ошибке декодирования
+	ASSERT_TRUE(result.errorSeen);
+	// Проверяем что тело несжатого разбора не отдано
 	ASSERT_TRUE(result.body.empty());
 }
 

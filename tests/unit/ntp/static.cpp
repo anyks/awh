@@ -100,7 +100,7 @@ TEST_F(NTPUnitFixture, NtpOwnAnswerAccepted) {
 	server.stop();
 	// Выполняем проверку того, что сервер вопрос принял
 	ASSERT_GE(server.received(), static_cast <uint32_t> (1));
-	// Выполняем проверку того, что метка времени получена
+	// Проверяем получение метки времени
 	ASSERT_GT(stamp, static_cast <uint64_t> (0));
 }
 
@@ -445,6 +445,84 @@ TEST_F(NTPUnitFixture, NtpInitWithoutServers) {
 	ASSERT_TRUE(ntp.init(awh::event::family_t::IPV4));
 	// Инициализация клиента шестой версии без серверов обязана отказать
 	ASSERT_FALSE(ntp.init(awh::event::family_t::IPV6));
+}
+
+/**
+ * @brief Проверка синхронизации времени всеми версиями протокола NTP
+ *
+ * @details Каждая версия вопроса обязана приниматься подставным сервером
+ *          и давать метку времени; повторный sync во время ожидания
+ *          обязан отказывать false, не начиная второй обмен
+ *
+ */
+TEST_F(NTPUnitFixture, NtpAllVersionsSync) {
+	/**
+	 * Перебираем версии протокола NTP
+	 */
+	for(const awh::unit::ntp_t::version_t version : {
+		awh::unit::ntp_t::version_t::V1,
+		awh::unit::ntp_t::version_t::V2,
+		awh::unit::ntp_t::version_t::V3,
+		awh::unit::ntp_t::version_t::V4
+	}){
+		// Создаём подставной сервер времени
+		NTPStubServer server;
+		// Запускаем подставной сервер времени с исправным ответом
+		ASSERT_TRUE(server.start(false));
+		// Создаём объект NTP-клиента
+		awh::unit::ntp_t ntp;
+		// Устанавливаем порт подставного сервера времени
+		ntp.setTargetPort(server.port());
+		// Устанавливаем срок ожидания ответа сервера времени
+		ntp.setTimeout(NTP_DELAY);
+		// Устанавливаем число попыток обращения к серверу времени
+		ntp.setAttempts(1);
+		// Устанавливаем адрес подставного сервера времени
+		ntp.setServers(awh::event::family_t::IPV4, {"127.0.0.1"});
+		// Инициализируем NTP-клиента
+		ASSERT_TRUE(ntp.init(awh::event::family_t::IPV4));
+		// Полученная от сервера метка времени
+		uint64_t stamp = 0;
+		// Признак отказа повторного запуска синхронизации в ожидании
+		bool secondRejected = false;
+		/**
+		 * Устанавливаем функцию обратного вызова на получение метки времени
+		 */
+		ntp.on <void (const uint64_t)> (
+			"timestamp", [&ntp, &stamp](const uint64_t timestamp) noexcept -> void {
+				// Запоминаем полученную метку времени
+				stamp = timestamp;
+				// Останавливаем работу клиента
+				ntp.stop();
+			}, std::placeholders::_1
+		);
+		/**
+		 * Устанавливаем функцию обратного вызова на событие клиента
+		 */
+		ntp.on <void (const awh::event::status_t)> (
+			"status", [&ntp, version, &secondRejected](const awh::event::status_t status) noexcept -> void {
+				// Если клиент запущен
+				if(status == awh::event::status_t::LAUNCHED){
+					// Синхронизируем время заданной версией протокола
+					(void)ntp.sync(version);
+					// Запрашиваем синхронизацию повторно в ожидании ответа
+					secondRejected = !ntp.sync(version);
+				}
+			}, std::placeholders::_1
+		);
+		// Запускаем работу клиента
+		ntp.start();
+		// Останавливаем подставной сервер времени
+		server.stop();
+		// Проверяем приём вопроса сервером
+		ASSERT_GE(server.received(), static_cast <uint32_t> (1)) << "версия " << static_cast <uint32_t> (version);
+		// Проверяем одиночность принятого вопроса
+		ASSERT_EQ(server.received(), static_cast <uint32_t> (1)) << "версия " << static_cast <uint32_t> (version);
+		// Проверяем получение метки времени
+		ASSERT_GT(stamp, static_cast <uint64_t> (0)) << "версия " << static_cast <uint32_t> (version);
+		// Проверяем отказ повторного запуска синхронизации в ожидании
+		ASSERT_TRUE(secondRejected) << "версия " << static_cast <uint32_t> (version);
+	}
 }
 
 /**
