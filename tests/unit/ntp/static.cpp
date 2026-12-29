@@ -245,6 +245,14 @@ TEST_F(NTPUnitFixture, NtpServerForms) {
 	ntp.setPrefixEnvironment("AWHNTP");
 	// Очищаем префикс переменной окружения пустой строкой
 	ntp.setPrefixEnvironment("");
+	// Устанавливаем источник строкой без семейства
+	ntp.setSource("127.0.0.1");
+	// Устанавливаем источник IPv6 строкой с явным семейством
+	ntp.setSource(awh::event::family_t::IPV6, "::1");
+	// Устанавливаем источник объектом адреса
+	ntp.setSource(serverAddr.get());
+	// Сбрасываем источник nullptr-объектом: обязана быть безопасной обработка
+	ntp.setSource(static_cast <const awh::net::addr_t *> (nullptr));
 	// Устанавливаем срок ожидания до инициализации
 	ntp.setTimeout(1234);
 	// Устанавливаем число попыток до инициализации

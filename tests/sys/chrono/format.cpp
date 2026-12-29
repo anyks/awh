@@ -358,4 +358,24 @@ TEST_F(ChronoFixture, FormatPercentChronoTest){
 	ASSERT_EQ(this->_chrono->format(date, "%%%Y"), "%2025");
 	// Выполняем проверку записи знака процента внутри полного формата даты
 	ASSERT_EQ(this->_chrono->format(date, "%Y-%m-%d 100%% %H:%M:%S"), "2025-04-06 100% 12:37:01");
+	// Полночь эталонного набора дат
+	const uint64_t midnight = 1704067200000ULL;
+	// Полдень эталонного набора дат
+	const uint64_t midday = 1704110400000ULL;
+	// Последняя миллисекунда суток эталонного набора дат
+	const uint64_t lastMillisecond = 1704153599999ULL;
+	// Полночь с семью миллисекундами эталонного набора дат
+	const uint64_t midnightPlus = 1704067200007ULL;
+	// Первая минута суток эталонного набора дат
+	const uint64_t firstMinute = 1704067260000ULL;
+	// Полночь обязана форматироваться двенадцатым часом ночи
+	ASSERT_EQ(this->_chrono->format(midnight, "%r"), "12:00:00 AM");
+	// Полдень обязан форматироваться двенадцатым часом дня
+	ASSERT_EQ(this->_chrono->format(midday, "%r"), "12:00:00 PM");
+	// Последняя миллисекунда суток обязана завершать день
+	ASSERT_EQ(this->_chrono->format(lastMillisecond, "%T"), "23:59:59");
+	// Миллисекунды на границе секунды обязаны дополняться нулями
+	ASSERT_EQ(this->_chrono->format(midnightPlus, "%S"), "00");
+	// Минуты на границе часа обязаны дополняться нулями
+	ASSERT_EQ(this->_chrono->format(firstMinute, "%M"), "01");
 }

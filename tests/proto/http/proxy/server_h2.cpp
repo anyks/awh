@@ -1764,3 +1764,31 @@ TEST_F(HttpProxyH2TlsTest, H2cParallelForwardOverInboundTls){
 	// Проверяем тело второго потока
 	EXPECT_NE(result.bodies.at(result.secondStream).find("forward-ok"), std::string::npos);
 }
+
+/**
+ * @brief Проверка отказов фасада сервера HTTP-прокси в H2-наборе на недействительных вызовах
+ *
+ * @details Разрушение неизвестного события, прослушивание без события и
+ *          повторная инициализация обязаны отказывать предсказуемо
+ *
+ */
+TEST_F(HttpProxyH2Test, ServerRefusalsOnUnknownEvents){
+	// Создаём фасад сервера HTTP-прокси без запуска
+	awh::server::http_proxy_t server;
+	// Разрушение неизвестного события обязано быть безопасным
+	server.destroy(424242);
+	// Разрушение нулевого события обязано быть безопасным
+	server.destroy(0);
+	// Прослушивание без инициализированного события обязано отказать
+	ASSERT_FALSE(server.listen(100));
+	// Инициализируем событие сервера четвёртой версии адресации
+	const awh::event::id_t eid = server.init(awh::event::family_t::IPV4, awh::event::type_t::STREAM, awh::event::protocol_t::TCP);
+	// Событие сервера обязано быть создано с положительным идентификатором
+	ASSERT_GT(eid, 0);
+	// Повторная инициализация того же сервера обязана вернуть то же событие
+	ASSERT_EQ(server.init(awh::event::family_t::IPV4, awh::event::type_t::STREAM, awh::event::protocol_t::TCP), eid);
+	// Разрушение созданного события обязано быть безопасным
+	server.destroy(eid);
+	// Повторное разрушение снятого события обязано быть безопасным
+	server.destroy(eid);
+}

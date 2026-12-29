@@ -2424,3 +2424,56 @@ TEST_F(FSFixture, SpecialFileTypesAndUnlinkShapesTest){
 		GTEST_SKIP() << "POSIX special file types are unavailable on Windows";
 	#endif
 }
+
+/**
+ * @brief Проверка чтения каталога именами записей без содержимого
+ *
+ * @details Форма readdir только с именами обязана отдавать адреса записей
+ *          отфильтрованных по расширению, а несуществующий каталог обязан
+ *          приниматься без содержимого и без аварии
+ *
+ */
+TEST_F(FSFixture, ReaddirNamesOnlyAndAbsentDirectoryTest){
+	// Каталог проверки чтения именами
+	const std::string directory = "readdir_names_probe";
+	// Удаляем остатки каталога проверки прежними прогонами
+	(void) awh::fs::unlink(directory);
+	// Создаём каталог проверки
+	ASSERT_TRUE(awh::fs::mkdir(directory));
+	// Записываем файл проверки с расширением txt
+	ASSERT_TRUE(awh::fs::write(directory + "/named.txt", "n"));
+	// Записываем файл проверки с иным расширением
+	ASSERT_TRUE(awh::fs::write(directory + "/other.log", "o"));
+	// Собранные имена записей каталога по фильтру txt
+	std::vector <std::string> names;
+	/**
+	 * Читаем каталог только именами с фильтром расширения
+	 */
+	awh::fs::readdir(directory, "txt", false, [&names](const awh::fs::type_t type, awh::string_view address) noexcept -> void {
+		// Имена файлов каталога запоминаем
+		if(type == awh::fs::type_t::FILE)
+			// Запоминаем адрес файла каталога
+			names.emplace_back(address);
+	});
+	// Проверяем то, что файл фильтра виден чтением именами
+	ASSERT_EQ(names.size(), static_cast <size_t> (1));
+	// Проверяем то, что имя файла фильтра несёт имя файла
+	ASSERT_NE(names[0].find("named.txt"), std::string::npos);
+	// Собранное содержимое несуществующего каталога
+	std::string absent = "untouched";
+	/**
+	 * Читаем несуществующий каталог построчно: обращений к содержимому быть не обязано
+	 */
+	awh::fs::readdir("readdir_absent_probe_xyz", "", false, [&absent](const awh::fs::type_t, awh::string_view, awh::string_view text) noexcept -> void {
+		// Накапливаем содержимое из несуществующего каталога
+		absent.append(text);
+	});
+	// Проверяем то, что несуществующий каталог содержимое не отдаёт
+	ASSERT_EQ(absent, "untouched");
+	// Удаляем файлы проверки
+	ASSERT_TRUE(awh::fs::unlink(directory + "/named.txt"));
+	// Удаляем второй файл проверки
+	ASSERT_TRUE(awh::fs::unlink(directory + "/other.log"));
+	// Удаляем каталог проверки
+	ASSERT_TRUE(awh::fs::unlink(directory));
+}
