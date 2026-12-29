@@ -47,7 +47,7 @@
  */
 #if defined(_WIN32) || defined(_WIN64)
 	#define NOCRYPT
-	#include <windows.h>
+	#include "../../../include/sys/macro/win32.hpp"
 #endif
 
 /**

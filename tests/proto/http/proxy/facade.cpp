@@ -51,7 +51,7 @@
 	 * и PKCS7_SIGNER_INFO ломают разбор заголовков OpenSSL
 	 */
 	#define NOCRYPT
-	#include <windows.h>
+	#include "../../../../include/sys/macro/win32.hpp"
 #endif
 
 /**

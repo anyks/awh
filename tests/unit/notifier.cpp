@@ -222,6 +222,10 @@ TEST_F(DNSUnitFixture, NotifierRefusalsAndDistinctEvents) {
 	awh::log::level(awh::log::level_t::NONE);
 	// Юнит уведомителя проверяемого обмена
 	awh::unit::notifier_t notifier;
+	// Единый объект подписки уведомителя без обработчиков
+	awh::callback_t subscription;
+	// Регистрируем подписку уведомителя на события всех видов
+	notifier.callback(subscription);
 	// Проверяем нулевое событие trigger по нулевому идентификатору
 	ASSERT_EQ(notifier.trigger(0, "data", 4), 0U);
 	// Проверяем нулевое событие trigger по неизвестному идентификатору

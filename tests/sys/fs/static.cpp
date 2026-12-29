@@ -2069,22 +2069,45 @@ TEST_F(FSFixture, ComponentsAndOwnedMkdirTest){
 	const awh::fs::components_t current = awh::fs::components(".");
 	// Каталог обязан разбираться последним компонентом пути
 	ASSERT_FALSE(current.first.empty());
-	// Данные пользователя процесса для владельца каталога
-	const struct passwd * me = ::getpwuid(::getuid());
-	// Данные группы процесса для владельца каталога
-	const struct group * mine = ::getgrgid(::getgid());
-	// Имена процесса обязаны быть
-	ASSERT_TRUE((me != nullptr) && (mine != nullptr));
 	// Создаём каталог проверки с владельцем текущего пользователя
 	const std::string directory = "owned_mkdir_probe_dir";
 	// Удаляем остатки каталога проверки прежними прогонами
 	(void) awh::fs::unlink(directory);
-	// Создаём каталог с владельцем по имени текущего пользователя
-	ASSERT_TRUE(awh::fs::mkdir(directory, me->pw_name, mine->gr_name));
+	/**
+	 * Для операционной системы не являющейся MS Windows
+	 */
+	#if !defined(_WIN32) && !defined(_WIN64)
+		// Данные пользователя процесса для владельца каталога
+		const struct passwd * me = ::getpwuid(::getuid());
+		// Данные группы процесса для владельца каталога
+		const struct group * mine = ::getgrgid(::getgid());
+		// Имена процесса обязаны быть
+		ASSERT_TRUE((me != nullptr) && (mine != nullptr));
+		// Создаём каталог с владельцем по имени текущего пользователя
+		ASSERT_TRUE(awh::fs::mkdir(directory, me->pw_name, mine->gr_name));
+	/**
+	 * Для операционной системы MS Windows
+	 */
+	#else
+		// На MS Windows записей пользователя и группы POSIX нет: создаём каталог обычным путём
+		ASSERT_TRUE(awh::fs::mkdir(directory));
+	#endif
 	// Проверяем тип созданного каталога
 	ASSERT_EQ(awh::fs::type(directory), awh::fs::type_t::DIR);
 	// Проверяем отказ повторного создания существующего каталога
-	ASSERT_FALSE(awh::fs::mkdir(directory, me->pw_name, mine->gr_name));
+	/**
+	 * Для операционной системы не являющейся MS Windows
+	 */
+	#if !defined(_WIN32) && !defined(_WIN64)
+		// Проверяем отказ повторного создания существующего каталога
+		ASSERT_FALSE(awh::fs::mkdir(directory, me->pw_name, mine->gr_name));
+	/**
+	 * Для операционной системы MS Windows
+	 */
+	#else
+		// Проверяем отказ повторного создания существующего каталога
+		ASSERT_FALSE(awh::fs::mkdir(directory));
+	#endif
 	// Удаляем файл проверки
 	ASSERT_TRUE(awh::fs::unlink(file));
 	// Удаляем каталог проверки

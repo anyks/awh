@@ -9372,3 +9372,497 @@ TEST(Http2Frame, EmptyPaddingAndPushPromiseBlockTest){
 	// Собранный обратно блок обязан совпасть с исходным
 	ASSERT_EQ(reassembled, block);
 }
+
+/**
+ * @brief Проверка оставшихся прямых отказов нагрузок кадров HTTP/2
+ *
+ * @details PADDED с длиной padding за нагрузкой у DATA, HEADERS и
+ *          PUSH_PROMISE, RST_STREAM и PRIORITY на нулевом потоке и с
+ *          неверной длиной, SETTINGS с длиной не кратной шести, а также
+ *          PRIORITY_UPDATE на потоке и с короткой нагрузкой обязаны
+ *          отвечать ошибкой с соответствующим кодом
+ *
+ */
+TEST(Http2Frame, RemainingPayloadRefusalsTest){
+	// Код ошибки протокола разбора
+	h2::error_t err = h2::error_t::NO_ERROR;
+	// Произвольная полезная нагрузка для отказов
+	const uint8_t payload[8] = {9, 0, 0, 1, 2, 3, 4, 5};
+	// Заголовок PADDED кадра с padding за пределами нагрузки
+	h2::frame::header_t header;
+	// Тип заголовка обязан быть DATA
+	header.type = h2::frame_t::DATA;
+	// Флаг PADDED обязан быть поднят для отказа по padding
+	header.flags = h2::flag::PADDED;
+	// Длина PADDED нагрузки меньше заявленного padding
+	header.length = 2;
+	// Идентификатор живого потока PADDED кадра
+	header.streamId = 1;
+	// Разобранная нагрузка DATA
+	h2::frame::data_t data;
+	// DATA с padding за нагрузкой обязан отказать протоколом
+	ASSERT_EQ(h2::frame::parser::data(header, payload, data, err), h2::status_t::ERROR);
+	// Код ошибки DATA с padding обязан стать PROTOCOL_ERROR
+	ASSERT_EQ(err, h2::error_t::PROTOCOL_ERROR);
+	// HEADERS с padding за нагрузкой обязан отказать протоколом
+	header.type = h2::frame_t::HEADERS;
+	// Разобранная нагрузка HEADERS
+	h2::frame::headers_t headers;
+	// Разбор HEADERS с padding за нагрузкой обязан отказать
+	ASSERT_EQ(h2::frame::parser::headers(header, payload, headers, err), h2::status_t::ERROR);
+	// Код ошибки HEADERS с padding обязан стать PROTOCOL_ERROR
+	ASSERT_EQ(err, h2::error_t::PROTOCOL_ERROR);
+	// PUSH_PROMISE с padding за нагрузкой обязан отказать протоколом
+	header.type = h2::frame_t::PUSH_PROMISE;
+	// Разобранная нагрузка PUSH_PROMISE
+	h2::frame::push_promise_t promise;
+	// Разбор PUSH_PROMISE с padding за нагрузкой обязан отказать
+	ASSERT_EQ(h2::frame::parser::pushPromise(header, payload, promise, err), h2::status_t::ERROR);
+	// Код ошибки PUSH_PROMISE с padding обязан стать PROTOCOL_ERROR
+	ASSERT_EQ(err, h2::error_t::PROTOCOL_ERROR);
+	// RST_STREAM на нулевом потоке обязан отказать протоколом
+	header.type = h2::frame_t::RST_STREAM;
+	// Флаги RST_STREAM без padding
+	header.flags = h2::flag::NONE;
+	// Нулевой поток для RST_STREAM
+	header.streamId = 0;
+	// Длина RST_STREAM для отказа по потоку
+	header.length = 4;
+	// Код ошибки сброса потока разбора
+	h2::error_t code = h2::error_t::NO_ERROR;
+	// Разбор RST_STREAM нулевого потока обязан отказать
+	ASSERT_EQ(h2::frame::parser::rstStream(header, payload, code, err), h2::status_t::ERROR);
+	// Код ошибки RST_STREAM нулевого потока обязан стать PROTOCOL_ERROR
+	ASSERT_EQ(err, h2::error_t::PROTOCOL_ERROR);
+	// Живой поток для RST_STREAM неверной длины
+	header.streamId = 1;
+	// Неверная длина RST_STREAM
+	header.length = 3;
+	// Разбор RST_STREAM неверной длины обязан отказать размером кадра
+	ASSERT_EQ(h2::frame::parser::rstStream(header, payload, code, err), h2::status_t::ERROR);
+	// Код ошибки неверной длины RST_STREAM обязан стать FRAME_SIZE_ERROR
+	ASSERT_EQ(err, h2::error_t::FRAME_SIZE_ERROR);
+	// PRIORITY на нулевом потоке обязан отказать протоколом
+	header.type = h2::frame_t::PRIORITY;
+	// Нулевой поток для PRIORITY
+	header.streamId = 0;
+	// Верная длина PRIORITY для отказа по потоку
+	header.length = 5;
+	// Разобранная нагрузка PRIORITY
+	h2::frame::priority_t priority;
+	// Разбор PRIORITY нулевого потока обязан отказать
+	ASSERT_EQ(h2::frame::parser::priority(header, payload, priority, err), h2::status_t::ERROR);
+	// Код ошибки PRIORITY нулевого потока обязан стать PROTOCOL_ERROR
+	ASSERT_EQ(err, h2::error_t::PROTOCOL_ERROR);
+	// SETTINGS с длиной не кратной шести обязан отказать размером кадра
+	header.type = h2::frame_t::SETTINGS;
+	// Нулевой поток для SETTINGS соединения
+	header.streamId = 0;
+	// Неверная длина SETTINGS
+	header.length = 7;
+	// Набор параметров SETTINGS разбора
+	std::vector <h2::frame::setting_entry_t> settings;
+	// Разбор SETTINGS неверной длины обязан отказать
+	ASSERT_EQ(h2::frame::parser::settings(header, payload, settings, err), h2::status_t::ERROR);
+	// Код ошибки неверной длины SETTINGS обязан стать FRAME_SIZE_ERROR
+	ASSERT_EQ(err, h2::error_t::FRAME_SIZE_ERROR);
+	// PRIORITY_UPDATE на живом потоке обязан отказать протоколом
+	header.type = h2::frame_t::PRIORITY_UPDATE;
+	// Живой поток для PRIORITY_UPDATE соединения
+	header.streamId = 1;
+	// Верная длина PRIORITY_UPDATE для отказа по потоку
+	header.length = 4;
+	// Идентификатор приоритезируемого потока разбора
+	uint32_t streamId = 0;
+	// Значение поля приоритета разбора
+	std::string_view value;
+	// Разбор PRIORITY_UPDATE на потоке обязан отказать
+	ASSERT_EQ(h2::frame::parser::priorityUpdate(header, payload, streamId, value, err), h2::status_t::ERROR);
+	// Код ошибки PRIORITY_UPDATE на потоке обязан стать PROTOCOL_ERROR
+	ASSERT_EQ(err, h2::error_t::PROTOCOL_ERROR);
+	// Короткая нагрузка PRIORITY_UPDATE соединения обязана отказать размером
+	header.streamId = 0;
+	// Длина PRIORITY_UPDATE короче идентификатора потока
+	header.length = 3;
+	// Разбор короткого PRIORITY_UPDATE обязан отказать
+	ASSERT_EQ(h2::frame::parser::priorityUpdate(header, payload, streamId, value, err), h2::status_t::ERROR);
+	// Код ошибки короткого PRIORITY_UPDATE обязан стать FRAME_SIZE_ERROR
+	ASSERT_EQ(err, h2::error_t::FRAME_SIZE_ERROR);
+}
+
+/**
+ * @brief Проверка fallback лимита кадра в serialize блоках HTTP/2
+ *
+ * @details Нулевой максимальный размер нагрузки в headerBlock и
+ *          pushPromiseBlock обязан подменяться значением по умолчанию
+ *          протокола, и малый блок обязан собираться одним кадром
+ *
+ */
+TEST(Http2Frame, SerializeDefaultFrameLimitTest){
+	// Буфер собранного HEADERS блока с нулевым лимитом
+	std::string headersWire;
+	// Собираем малый блок заголовков с нулевым лимитом кадра
+	h2::frame::serialize::headerBlock(headersWire, 1, "block", true, 0);
+	// Разобранный заголовок собранного HEADERS
+	h2::frame::header_t header;
+	// Заголовок собранного HEADERS обязан разбираться
+	ASSERT_TRUE(h2::frame::parser::header(reinterpret_cast <const uint8_t *> (headersWire.data()), headersWire.size(), header));
+	// Тип собранного кадра обязан быть HEADERS
+	ASSERT_EQ(header.type, h2::frame_t::HEADERS);
+	// Длина собранного HEADERS обязана быть длиной малого блока
+	ASSERT_EQ(header.length, 5u);
+	// Буфер собранного PUSH_PROMISE блока с нулевым лимитом
+	std::string promiseWire;
+	// Собираем малый блок обещания с нулевым лимитом кадра
+	h2::frame::serialize::pushPromiseBlock(promiseWire, 3, 8, "block", 0);
+	// Разобранный заголовок собранного PUSH_PROMISE
+	ASSERT_TRUE(h2::frame::parser::header(reinterpret_cast <const uint8_t *> (promiseWire.data()), promiseWire.size(), header));
+	// Тип собранного кадра обязан быть PUSH_PROMISE
+	ASSERT_EQ(header.type, h2::frame_t::PUSH_PROMISE);
+	// Длина собранного PUSH_PROMISE обязана включать идентификатор обещанного потока
+	ASSERT_EQ(header.length, 9u);
+	// Буфер собранного PUSH_PROMISE блока с лимитом ниже идентификатора
+	std::string tinyWire;
+	// Собираем малый блок обещания с лимитом ниже размера идентификатора
+	h2::frame::serialize::pushPromiseBlock(tinyWire, 3, 8, "block", 2);
+	// Разобранный заголовок собранного PUSH_PROMISE малого лимита
+	ASSERT_TRUE(h2::frame::parser::header(reinterpret_cast <const uint8_t *> (tinyWire.data()), tinyWire.size(), header));
+	// Тип собранного кадра малого лимита обязан быть PUSH_PROMISE
+	ASSERT_EQ(header.type, h2::frame_t::PUSH_PROMISE);
+	// Длина первого PUSH_PROMISE малого лимита обязана быть только идентификатором: блок уходит в CONTINUATION
+	ASSERT_EQ(header.length, 4u);
+}
+
+/**
+ * @brief Проверка размера списка кодера и неизменённой таблицы HPACK
+ *
+ * @details Размер списка обязан сбрасываться началом каждого блока и
+ *          считаться по полям с накладными расходами, а повторная установка
+ *          того же размера таблицы не обязана порождать обновление
+ *
+ */
+TEST(Http2Hpack, EncoderListSizeAndUnchangedTableTest){
+	// Создаём объект кодера заголовков
+	h2::hpack::encoder_t encoder;
+	// Отключаем эвристику чувствительности для детерминированного списка
+	encoder.sensitiveHeuristic(false);
+	// Отключаем адаптивную индексацию для детерминированного списка
+	encoder.adaptiveIndexing(false);
+	// Буфер первого закодированного блока
+	std::string block;
+	// Кодируем первый блок из двух полей
+	encoder.encode(std::vector <h2::hpack::field_t> {h2::hpack::field_t("x-a", "1"), h2::hpack::field_t("x-bb", "22")}, block, false);
+	// Размер списка первого блока обязан быть суммой записей с накладными расходами
+	ASSERT_EQ(encoder.listSize(), static_cast <uint64_t> ((3 + 1 + 32) + (4 + 2 + 32)));
+	// Неизменённый размер таблицы не обязан порождать обновление в следующем блоке
+	encoder.setMaxTableSize(encoder.table().maxSize());
+	// Буфер второго закодированного блока
+	std::string second;
+	// Кодируем второй блок из одного поля
+	encoder.encode(std::vector <h2::hpack::field_t> {h2::hpack::field_t("x-c", "333")}, second, false);
+	// Размер списка второго блока обязан считаться заново только по его полям
+	ASSERT_EQ(encoder.listSize(), static_cast <uint64_t> (3 + 3 + 32));
+	// Первый байт второго блока обязан быть литералом, а не Dynamic Table Size Update
+	ASSERT_NE(static_cast <uint8_t> (second[0]) & 0xE0, 0x20);
+	// Пустой список перекодирования обязан сбросить размер списка в ноль
+	encoder.encode(std::vector <h2::hpack::field_view_t> {}, second, false);
+	// Размер списка после пустого блока обязан быть нулевым
+	ASSERT_EQ(encoder.listSize(), 0u);
+}
+
+/**
+ * @brief Проверка отказов декодера HPACK на битых блоках заголовков
+ *
+ * @details Индексированное поле с отсутствующим индексом, обрезанный
+ *          префикс индекса, оборванные строки литерала с индексацией и без
+ *          неё, а также Dynamic Table Size Update вне начала блока и сверх
+ *          протокольного предела обязаны отвечать COMPRESSION_ERROR
+ *
+ */
+TEST(Http2Hpack, DecoderBrokenBlocksTest){
+	// Создаём объект декодера HPACK
+	h2::hpack::decoder_t decoder;
+	// Список декодированных заголовков
+	std::vector <h2::hpack::field_view_t> decoded;
+	// Код ошибки протокола
+	h2::error_t err = h2::error_t::NO_ERROR;
+	// Индексированное поле с индексом за пределами обеих таблиц
+	const std::string absentIndex = "\xFF\x7F";
+	// Декодирование отсутствующего индекса обязано отказать сжатием
+	ASSERT_EQ(decoder.decode(absentIndex, decoded, 0, err), h2::status_t::ERROR);
+	// Код ошибки отсутствующего индекса обязан стать COMPRESSION_ERROR
+	ASSERT_EQ(err, h2::error_t::COMPRESSION_ERROR);
+	// Обрезанный префикс индекса индексированного поля
+	const std::string cutIndex = "\xFF";
+	// Декодирование обрезанного индекса обязано отказать сжатием
+	ASSERT_EQ(decoder.decode(cutIndex, decoded, 0, err), h2::status_t::ERROR);
+	// Код ошибки обрезанного индекса обязан стать COMPRESSION_ERROR
+	ASSERT_EQ(err, h2::error_t::COMPRESSION_ERROR);
+	// Литерал с инкрементальной индексацией и обрезанным значением
+	std::string cutLiteral;
+	// Дописываем префикс литерала с новым названием
+	cutLiteral.push_back('\x40');
+	// Дописываем длину названия, превышающую остаток блока
+	cutLiteral.push_back('\x7F');
+	// Декодирование оборванного названия литерала обязано отказать сжатием
+	ASSERT_EQ(decoder.decode(cutLiteral, decoded, 0, err), h2::status_t::ERROR);
+	// Код ошибки оборванного литерала обязан стать COMPRESSION_ERROR
+	ASSERT_EQ(err, h2::error_t::COMPRESSION_ERROR);
+	// Литерал без индексации с отсутствующим индексом названия
+	const std::string absentName = "\x0F\x7F\x01x";
+	// Декодирование отсутствующего названия литерала обязано отказать сжатием
+	ASSERT_EQ(decoder.decode(absentName, decoded, 0, err), h2::status_t::ERROR);
+	// Код ошибки отсутствующего названия обязан стать COMPRESSION_ERROR
+	ASSERT_EQ(err, h2::error_t::COMPRESSION_ERROR);
+	// Блок с полем и последующим запрещённым обновлением размера таблицы
+	std::string lateUpdate;
+	// Дописываем индексированное поле :path из статической таблицы
+	lateUpdate.push_back(static_cast <char> (0x80 | 4));
+	// Дописываем Dynamic Table Size Update после поля (паттерн 001xxxxx)
+	lateUpdate.push_back('\x20');
+	// Декодирование позднего обновления обязано отказать сжатием
+	ASSERT_EQ(decoder.decode(lateUpdate, decoded, 0, err), h2::status_t::ERROR);
+	// Код ошибки позднего обновления обязан стать COMPRESSION_ERROR
+	ASSERT_EQ(err, h2::error_t::COMPRESSION_ERROR);
+	// Обновление размера таблицы сверх протокольного предела декодера
+	std::string oversizedUpdate;
+	// Записываем обновление размера таблицы значением больше предела по умолчанию
+	h2::hpack::prefixed::encode(oversizedUpdate, 4097, 5, 0x20);
+	// Декодирование обновления сверх предела обязано отказать сжатием
+	ASSERT_EQ(decoder.decode(oversizedUpdate, decoded, 0, err), h2::status_t::ERROR);
+	// Код ошибки обновления сверх предела обязан стать COMPRESSION_ERROR
+	ASSERT_EQ(err, h2::error_t::COMPRESSION_ERROR);
+	// Литерал с инкрементальной индексацией и обрезанным префиксом индекса названия
+	const std::string cutNameIndex = "\x7F";
+	// Декодирование обрезанного префикса индекса обязано отказать сжатием
+	ASSERT_EQ(decoder.decode(cutNameIndex, decoded, 0, err), h2::status_t::ERROR);
+	// Литерал с инкрементальной индексацией и отсутствующим индексом названия
+	const std::string absentIncrName = "\x7F\x7F\x01x";
+	// Декодирование отсутствующего индекса названия обязано отказать сжатием
+	ASSERT_EQ(decoder.decode(absentIncrName, decoded, 0, err), h2::status_t::ERROR);
+	// Литерал с инкрементальной индексацией и оборванным значением
+	std::string cutValue;
+	// Дописываем префикс литерала с новым названием
+	cutValue.push_back('\x40');
+	// Дописываем длину названия заголовка без Huffman-кодирования
+	cutValue.push_back('\x03');
+	// Дописываем название заголовка
+	cutValue.append("x-a");
+	// Дописываем длину значения, превышающую остаток блока
+	cutValue.push_back('\x7F');
+	// Декодирование оборванного значения обязано отказать сжатием
+	ASSERT_EQ(decoder.decode(cutValue, decoded, 0, err), h2::status_t::ERROR);
+	// Литерал без индексации с обрезанным префиксом индекса названия
+	const std::string cutPlainIndex = "\x0F";
+	// Декодирование обрезанного префикса обязано отказать сжатием
+	ASSERT_EQ(decoder.decode(cutPlainIndex, decoded, 0, err), h2::status_t::ERROR);
+	// Литерал без индексации с полным названием и оборванным значением
+	std::string cutPlainValue;
+	// Дописываем префикс литерала без индексации с новым названием
+	cutPlainValue.push_back('\x00');
+	// Дописываем длину названия заголовка без Huffman-кодирования
+	cutPlainValue.push_back('\x03');
+	// Дописываем название заголовка
+	cutPlainValue.append("x-a");
+	// Дописываем длину значения, превышающую остаток блока
+	cutPlainValue.push_back('\x7F');
+	// Декодирование оборванного значения обязано отказать сжатием
+	ASSERT_EQ(decoder.decode(cutPlainValue, decoded, 0, err), h2::status_t::ERROR);
+	// Строка с Huffman-кодированием и недопустимым кодом EOS
+	const std::string badHuffman = "\x41\x81\xFF";
+	// Декодирование битого Huffman обязано отказать сжатием
+	ASSERT_EQ(decoder.decode(badHuffman, decoded, 0, err), h2::status_t::ERROR);
+	// Код ошибки битого Huffman обязан стать COMPRESSION_ERROR
+	ASSERT_EQ(err, h2::error_t::COMPRESSION_ERROR);
+	// Обновление размера таблицы с обрезанным префиксом значения
+	const std::string cutUpdate = "\x3F";
+	// Декодирование обрезанного обновления обязано отказать сжатием
+	ASSERT_EQ(decoder.decode(cutUpdate, decoded, 0, err), h2::status_t::ERROR);
+}
+
+/**
+ * @brief Проверка литералов HPACK со ссылками на названия из таблиц
+ *
+ * @details Литерал с инкрементальной индексацией и литерал без индексации
+ *          берут название по индексу: сначала статической записи, затем
+ *          динамической, добавленной предшествующим литералом того же блока
+ *
+ */
+TEST(Http2Hpack, DecoderLiteralNameReferencesTest){
+	// Создаём объект декодера HPACK
+	h2::hpack::decoder_t decoder;
+	// Буфер собираемого блока заголовков
+	std::string block;
+	// Дописываем литерал с инкрементальной индексацией и названием по индексу статической записи
+	block.push_back(static_cast <char> (0x40 | 2));
+	// Дописываем длину значения заголовка без Huffman-кодирования
+	block.push_back('\x03');
+	// Дописываем значение представления
+	block.append("inc");
+	// Дописываем литерал без индексации с названием по индексу статической записи
+	block.push_back('\x06');
+	// Дописываем длину значения заголовка без Huffman-кодирования
+	block.push_back('\x03');
+	// Дописываем значение представления
+	block.append("nil");
+	// Дописываем литерал с инкрементальной индексацией и новым названием
+	block.push_back('\x40');
+	// Дописываем длину названия заголовка без Huffman-кодирования
+	block.push_back('\x03');
+	// Дописываем название заголовка
+	block.append("x-a");
+	// Дописываем длину значения заголовка без Huffman-кодирования
+	block.push_back('\x01');
+	// Дописываем значение заголовка
+	block.append("1");
+	// Дописываем литерал с инкрементальной индексацией и названием по индексу динамической записи
+	block.push_back(static_cast <char> (0x40 | 62));
+	// Дописываем длину значения заголовка без Huffman-кодирования
+	block.push_back('\x01');
+	// Дописываем значение представления
+	block.append("2");
+	// Дописываем литерал без индексации и новым названием
+	block.push_back('\x00');
+	// Дописываем длину названия заголовка без Huffman-кодирования
+	block.push_back('\x03');
+	// Дописываем название заголовка
+	block.append("x-b");
+	// Дописываем длину значения заголовка без Huffman-кодирования
+	block.push_back('\x01');
+	// Дописываем значение представления
+	block.append("3");
+	// Дописываем литерал без индексации и названием по индексу динамической записи
+	block.push_back('\x0F');
+	// Дописываем остаток индекса динамической записи
+	block.push_back('\x2F');
+	// Дописываем длину значения заголовка без Huffman-кодирования
+	block.push_back('\x01');
+	// Дописываем значение представления
+	block.append("4");
+	// Список декодированных заголовков
+	std::vector <h2::hpack::field_view_t> decoded;
+	// Код ошибки протокола
+	h2::error_t err = h2::error_t::NO_ERROR;
+	// Декодирование блока обязано завершиться успешно
+	ASSERT_EQ(decoder.decode(block, decoded, 0, err), h2::status_t::OK);
+	// Проверяем количество разобранных заголовков
+	ASSERT_EQ(decoded.size(), 6u);
+	// Название первого литерала обязано взяться из статической таблицы
+	ASSERT_EQ(decoded[0].name, ":method");
+	// Значение первого литерала обязано разобрать
+	ASSERT_EQ(decoded[0].value, "inc");
+	// Название второго литерала обязано взяться из статической таблицы
+	ASSERT_EQ(decoded[1].name, ":scheme");
+	// Значение второго литерала обязано разобрать
+	ASSERT_EQ(decoded[1].value, "nil");
+	// Третий заголовок обязан разобрать
+	ASSERT_EQ(decoded[2].name, "x-a");
+	// Название четвёртого литерала обязано взяться из динамической таблицы
+	ASSERT_EQ(decoded[3].name, "x-a");
+	// Значение четвёртого литерала обязано разобрать
+	ASSERT_EQ(decoded[3].value, "2");
+	// Пятый заголовок обязан разобрать
+	ASSERT_EQ(decoded[4].name, "x-b");
+	// Название шестого литерала обязано взяться из динамической таблицы
+	ASSERT_EQ(decoded[5].name, "x-a");
+	// Значение шестого литерала обязано разобрать
+	ASSERT_EQ(decoded[5].value, "4");
+}
+
+/**
+ * @brief Проверка отказов префиксного декодера HPACK на переполнениях
+ *
+ * @details Длинное продолжение, сдвигающее старшие биты за разрядность,
+ *          и продолжение, переполняющее уже накопленное значение, обязаны
+ *          отвечать ERROR вместо молчаливого усечения (RFC 7541 §5.1)
+ *
+ */
+TEST(Http2Hpack, PrefixedDecodeOverflowsTest){
+	// Значение, заполняемое декодером
+	uint64_t value = 0;
+	// Количество прочитанных байт
+	size_t consumed = 0;
+	// Буфер с длинным продолжением из максимальных семибитников
+	std::string longContinuation;
+	// Записываем префикс максимального значения
+	longContinuation.push_back('\xFF');
+	/**
+	 * Дописываем десять продолжающих байтов: сдвиг дойдёт до 63 и дальше,
+	 * а очередной семибитник уже не поместится в разрядность
+	 */
+	for(int step = 0; step < 10; ++step)
+		// Дописываем продолжающий байт с максимальными семью битами
+		longContinuation.push_back(static_cast <char> (0xFF));
+	// Дописываем завершающий байт
+	longContinuation.push_back('\x7F');
+	// Декодирование переполненного продолжения обязано отказать
+	ASSERT_EQ(h2::hpack::prefixed::decode(reinterpret_cast <const uint8_t *> (longContinuation.data()), longContinuation.size(), 7, value, consumed), h2::status_t::ERROR);
+	// Буфер с продолжением, переполняющим накопленное значение
+	std::string overflowContinuation;
+	// Записываем префикс максимального значения
+	overflowContinuation.push_back('\xFF');
+	/**
+	 * Дописываем девять продолжающих максимальных байтов
+	 */
+	for(int step = 0; step < 9; ++step)
+		// Дописываем продолжающий байт с максимальными семью битами
+		overflowContinuation.push_back(static_cast <char> (0xFF));
+	// Дописываем завершающий байт с большими битами
+	overflowContinuation.push_back('\x7F');
+	// Декодирование переполняющего продолжения обязано отказать
+	ASSERT_EQ(h2::hpack::prefixed::decode(reinterpret_cast <const uint8_t *> (overflowContinuation.data()), overflowContinuation.size(), 7, value, consumed), h2::status_t::ERROR);
+}
+
+/**
+ * @brief Проверка поиска и вытеснения записей динамической таблицы HPACK
+ *
+ * @details Полное совпадение пары название-значение, совпадение только по
+ *          названию и вытеснение записей с очисткой обоих индексов обязаны
+ *          отрабатывать по RFC 7541 §4.2 и §4.4
+ *
+ */
+TEST(Http2Hpack, DynamicTableFindAndEvictionTest){
+	/**
+	 * Размер таблицы выбран так, чтобы вместить ровно две записи: размер записи
+	 * равен сумме длин названия и значения плюс 32 (RFC 7541 §4.1)
+	 */
+	h2::hpack::DynamicTable table(80, true);
+	// Индекс совпадения только по названию заголовка
+	uint64_t nameIndex = 0;
+	// Поиск в пустой таблице обязан не находить совпадений
+	ASSERT_EQ(table.find("x-a", "1", nameIndex), 0u);
+	// Индекс названия пустой таблицы обязан остаться нулевым
+	ASSERT_EQ(nameIndex, 0u);
+	// Добавляем первую запись таблицы
+	table.add("x-a", "1");
+	// Добавляем вторую запись с тем же названием и другим значением
+	table.add("x-a", "22");
+	// Полное совпадение второй записи обязано найти её индекс
+	ASSERT_EQ(table.find("x-a", "22", nameIndex), 1u);
+	// Совпадение только по названию обязано указать самую свежую запись с ним
+	ASSERT_EQ(nameIndex, 1u);
+	// Полное совпадение первой записи обязано найти её индекс
+	ASSERT_EQ(table.find("x-a", "1", nameIndex), 2u);
+	// Поиск по названию без значения обязан найти самую свежую запись с названием
+	ASSERT_EQ(table.findName(std::hash <std::string_view> {}("x-a"), "x-a"), 1u);
+	// Поиск отсутствующего названия обязан вернуть ноль
+	ASSERT_EQ(table.findName(std::hash <std::string_view> {}("x-z"), "x-z"), 0u);
+	// Добавляем третью запись, вытесняющую самую старую
+	table.add("x-b", "333");
+	// Полное совпадение вытесненной записи обязано исчезнуть
+	ASSERT_EQ(table.find("x-a", "1", nameIndex), 0u);
+	// Индекс названий вытесненного названия обязан остаться у свежей записи
+	ASSERT_EQ(table.findName(std::hash <std::string_view> {}("x-a"), "x-a"), 2u);
+	// Уменьшаем предел таблицы, вытесняя оставшуюся запись с названием x-a
+	table.setMaxSize(74);
+	// Индекс названий обязан сняться после вытеснения последней записи с ним
+	ASSERT_EQ(table.findName(std::hash <std::string_view> {}("x-a"), "x-a"), 0u);
+	// Полное совпадение оставшейся записи обязано сохраниться
+	ASSERT_EQ(table.find("x-b", "333", nameIndex), 1u);
+	// Добавляем запись больше всей таблицы, обязанной её очистить (RFC 7541 §4.4)
+	table.add("x-huge-name", std::string(100, 'v'));
+	// Таблица обязана опустеть после очистки
+	ASSERT_EQ(table.count(), 0u);
+	// Поиск в очищенной таблице обязан не находить совпадений
+	ASSERT_EQ(table.find("x-b", "333", nameIndex), 0u);
+}

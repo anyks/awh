@@ -256,3 +256,166 @@ TEST_F(DNSUnitFixture, MediatorTunnelRefusals) {
 	tunnel.destroy(424242);
 	tunnel.destroy(0);
 }
+
+/**
+ * @brief Проверка живого события туннеля без привилегий суперпользователя
+ *
+ * @details Событие создаётся движком, но commit без прав на виртуальный
+ *          интерфейс обязан отказать, а делегаты получать пустые значения
+ *          и отказывать в установке до успешного запуска
+ *
+ */
+TEST_F(DNSUnitFixture, TunnelLiveEventWithoutPrivileges) {
+	// Отключаем вывод логов в тестовом окружении
+	awh::log::level(awh::log::level_t::NONE);
+	// Юнит туннеля проверяемого обмена
+	awh::unit::tunnel_t tunnel;
+	// Единый объект подписки туннеля без обработчиков
+	awh::callback_t subscription;
+	// Регистрируем подписку туннеля на события всех видов
+	tunnel.callback(subscription);
+	// Создаём событие туннеля четвёртой версии адресации
+	const awh::event::id_t eid = tunnel.issue(awh::event::family_t::IPV4);
+	// Событие туннеля обязано быть создано с положительным идентификатором
+	ASSERT_GT(eid, 0);
+	// Фиксация и запуск туннеля без привилегий обязаны отказать
+	ASSERT_FALSE(tunnel.commit(eid));
+	// Интерфейс несостоявшегося туннеля обязан остаться пустым
+	ASSERT_TRUE(tunnel.getIface(eid).empty());
+	// Установка интерфейса несостоявшемуся туннелю обязана отказать
+	ASSERT_FALSE(tunnel.setIface(eid, "lo"));
+	// Цель несостоявшегося туннеля обязана остаться пустой
+	ASSERT_TRUE(tunnel.getTarget(eid).empty());
+	// Установка цели несостоявшемуся туннелю обязана отказать
+	ASSERT_FALSE(tunnel.setTarget(eid, "127.0.0.1"));
+	// Адрес несостоявшегося туннеля обязан остаться пустым
+	ASSERT_TRUE(tunnel.getAddress(eid, awh::event::address_t::IPV4).empty());
+	// Установка адреса несостоявшемуся туннелю обязана отказать
+	ASSERT_FALSE(tunnel.setAddress(eid, awh::event::address_t::IPV4, "10.0.0.1"));
+	// Опции несостоявшегося туннеля обязаны остаться нулевыми
+	ASSERT_EQ(tunnel.getOptions(eid), 0);
+	// Установка опций несостоявшемуся туннелю обязана отказать
+	ASSERT_FALSE(tunnel.setOptions(eid, awh::event::options::NO_IO_BLOCK));
+	// Установка одиночной опции несостоявшемуся туннелю обязана отказать
+	ASSERT_FALSE(tunnel.setOption(eid, awh::event::options::NO_IO_BLOCK, true));
+	// MTU несостоявшегося туннеля обязан остаться нулевым
+	ASSERT_EQ(tunnel.getMaximumTransmissionUnit(eid), 0);
+	// Установка MTU несостоявшемуся туннелю обязана отказать
+	ASSERT_FALSE(tunnel.setMaximumTransmissionUnit(eid, 1500));
+	// Отправка через несостоявшийся туннель обязана вернуть ноль
+	ASSERT_EQ(tunnel.send(eid, "data", 4), 0U);
+	// Разрушение события туннеля обязано быть безопасным
+	tunnel.destroy(eid);
+	// Событие шестой версии адресации создаётся тем же путём
+	const awh::event::id_t eid6 = tunnel.issue(awh::event::family_t::IPV6);
+	// Событие туннеля шестой версии обязано быть создано с положительным идентификатором
+	ASSERT_GT(eid6, 0);
+	// Разрушение события туннеля шестой версии обязано быть безопасным
+	tunnel.destroy(eid6);
+}
+/**
+ * @brief Проверка базовых делегатов юнита на живом посреднике
+ *
+ * @details Мастер-процесс, признак работы, пинок базы, очистка, метаданные
+ *          события, перестройка дескриптора и постановка задачи без цикла
+ *          обязаны отрабатывать предсказуемо на живом юните
+ *
+ */
+TEST_F(DNSUnitFixture, UnitBaseDelegatesOnLiveMediator) {
+	// Отключаем вывод логов в тестовом окружении
+	awh::log::level(awh::log::level_t::NONE);
+	// Юнит посредника проверяемого обмена
+	awh::unit::mediator_t mediator;
+	// Создаём событие посредника четвёртой версии адресации
+	const awh::event::id_t eid = mediator.issue(awh::event::family_t::IPV4);
+	// Событие посредника обязано быть создано с положительным идентификатором
+	ASSERT_GT(eid, 0);
+	// Текущий процесс обязан оставаться мастером
+	ASSERT_TRUE(mediator.master());
+	// Работа цикла событий без запуска обязана отсутствовать
+	ASSERT_FALSE(mediator.working());
+	// Пинок инициализированной базе событий обязан пройти
+	ASSERT_TRUE(mediator.kick());
+	// Очистка базы событий обязана отработать без аварии
+	mediator.clear();
+	// Реинициализация базы событий обязана отработать без аварии
+	mediator.reinit();
+	// Количество событий после очистки обязано быть нулевым
+	ASSERT_EQ(mediator.events(), 0u);
+	// Тип несуществующего события обязан читаться как нулевой
+	ASSERT_EQ(static_cast <uint8_t> (mediator.type(eid)), 0);
+	// Узел несуществующего события обязан читаться как нулевой
+	ASSERT_EQ(static_cast <uint8_t> (mediator.node(eid)), 0);
+	// Семейство несуществующего события обязан читаться как нулевое
+	ASSERT_EQ(static_cast <uint8_t> (mediator.family(eid)), 0);
+	// Протокол несуществующего события обязан читаться как нулевой
+	ASSERT_EQ(static_cast <uint8_t> (mediator.protocol(eid)), 0);
+	// Перестройка дескриптора несуществующего события обязана отказать
+	ASSERT_FALSE(mediator.rebuild(eid));
+	// Установка таймаута опроса обязана отработать без аварии
+	mediator.rate(0);
+	// Установка пропускной способности обязана отработать без аварии
+	mediator.bandwidth(awh::event::limiting_t::EGRESS, "auto");
+	// Тип внутренних таймеров обязан читаться из движка
+	(void) mediator.getInternalTimer();
+	// Установка типа внутренних таймеров обязана отработать без аварии
+	mediator.setInternalTimer(mediator.getInternalTimer());
+	// Постановка задачи без активного цикла обязана отказать
+	ASSERT_FALSE(awh::unit::post([]() noexcept -> void {}));
+	// Постановка пустой задачи обязана отказать
+	ASSERT_FALSE(awh::unit::post(nullptr));
+	// Активный цикл событий без запуска обязан отсутствовать
+	ASSERT_FALSE(awh::unit::active());
+	// Выполнение цикла в текущем потоке без запуска обязано отсутствовать
+	ASSERT_FALSE(awh::unit::looping());
+	// Единый объект подписки посредника без обработчиков
+	awh::callback_t subscription;
+	// Регистрируем подписку посредника на события всех видов
+	mediator.callback(subscription);
+	// Разрушение события посредника обязано быть безопасным
+	mediator.destroy(eid);
+}
+/**
+ * @brief Проверка делегатов посредника на живом событии и перегрузок адресов
+ *
+ * @details Фиксация живого события, указательные перегрузки адреса и цели,
+ *          извлечение в уникальный указатель и регистрация обратных вызовов
+ *          посредника обязаны отрабатывать предсказуемо
+ *
+ */
+TEST_F(DNSUnitFixture, MediatorLiveCommitAndAddressOverloads) {
+	// Отключаем вывод логов в тестовом окружении
+	awh::log::level(awh::log::level_t::NONE);
+	// Юнит посредника проверяемого обмена
+	awh::unit::mediator_t mediator;
+	// Единый объект подписки посредника без обработчиков
+	awh::callback_t subscription;
+	// Регистрируем подписку посредника на события всех видов
+	mediator.callback(subscription);
+	// Создаём событие посредника четвёртой версии адресации
+	const awh::event::id_t eid = mediator.issue(awh::event::family_t::IPV4);
+	// Событие посредника обязано быть создано с положительным идентификатором
+	ASSERT_GT(eid, 0);
+	// Фиксация живого события посредника обязана пройти без запуска цикла
+	ASSERT_TRUE(mediator.commit(eid));
+	// Объект адреса для указательной перегрузки установки цели
+	std::unique_ptr <awh::net::addr_t> target;
+	// Указательная установка цели несуществующему событию обязана отказать
+	ASSERT_FALSE(mediator.setTarget(424242, target.get()));
+	// Извлечение цели несуществующего события в указатель обязано отказать
+	ASSERT_FALSE(mediator.getTarget(424242, target));
+	// Извлечённая цель несуществующего события обязана остаться пустым указателем
+	ASSERT_EQ(target.get(), nullptr);
+	// Объект адреса для указательной перегрузки установки адреса
+	std::unique_ptr <awh::net::addr_t> address;
+	// Указательная установка адреса несуществующему событию обязана отказать
+	ASSERT_FALSE(mediator.setAddress(424242, awh::event::address_t::IPV4, address.get()));
+	// Извлечение адреса несуществующего события в указатель обязано отказать
+	ASSERT_FALSE(mediator.getAddress(424242, awh::event::address_t::IPV4, address));
+	// Извлечённый адрес несуществующего события обязан остаться пустым указателем
+	ASSERT_EQ(address.get(), nullptr);
+	// Фиксация несуществующего события обязана отказать
+	ASSERT_FALSE(mediator.commit(424242));
+	// Разрушение события посредника обязано быть безопасным
+	mediator.destroy(eid);
+}

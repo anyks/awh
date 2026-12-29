@@ -293,3 +293,47 @@ TEST(ClusterStatusFixture, LocalDelegatesRefuseWithoutWorkers){
 	// Проверяем пустоту списка воркеров после очистки
 	ASSERT_TRUE(cluster.workers().empty());
 }
+
+/**
+ * @brief Тест пустых и граничных делегатов кластера без запущенного кластера
+ *
+ * @details Отправки с нулевыми и пустыми буферами, вещание в пустой буфер и
+ *          пересылка себе обязаны отказывать нулём, очистка обоими режимами
+ *          обязана оставаться безопасной, а настройки имени и числа процессов
+ *          обязаны читаться обратно после установки
+ *
+ */
+TEST(ClusterStatusFixture, LocalDelegatesBoundariesWithoutWorkers){
+	// Создаём юнит кластера мастера без запущенного кластера
+	awh::unit::cluster_t cluster;
+	// Проверяем нулевую отправку родителю с пустым буфером
+	ASSERT_EQ(cluster.send("", 0), 0U);
+	// Проверяем нулевую отправку с нулевым буфером и ненулевым размером
+	ASSERT_EQ(cluster.send(nullptr, 4), 0U);
+	// Проверяем нулевое вещание с пустым буфером
+	ASSERT_EQ(cluster.broadcast("", 0), 0U);
+	// Проверяем нулевую пересылку самому себе от мастера
+	ASSERT_EQ(cluster.relay(static_cast <pid_t> (0), "data", 4), 0U);
+	// Проверяем нулевую передачу по прямой связи с пустым буфером
+	ASSERT_EQ(cluster.transmit(424242, "", 0), 0U);
+	// Проверяем отказ связи с нулевым процессом
+	ASSERT_FALSE(cluster.link(0));
+	// Проверяем отказ разрыва связи с нулевым процессом
+	ASSERT_FALSE(cluster.unlink(0));
+	// Проверяем нулевой канал нулевого процесса
+	ASSERT_EQ(cluster.channel(0), 0);
+	// Проверяем нулевой размер буфера нулевого процесса
+	ASSERT_EQ(cluster.getBufferSize(0, awh::event::action_t::WRITE), 0U);
+	// Проверяем отказ установки размера буфера нулевому процессу
+	ASSERT_FALSE(cluster.setBufferSize(0, awh::event::action_t::WRITE, 4096));
+	// Устанавливаем имя кластера граничной проверки
+	cluster.name("boundary-cluster");
+	// Устанавливаем нулевое максимальное число процессов
+	cluster.count(0);
+	// Проверяем установленное нулевое число процессов чтением обратно
+	ASSERT_EQ(cluster.count(), 0);
+	// Очищаем кластер мягким режимом без воркеров
+	cluster.clear(awh::unit::cluster_t::shutdown_t::GRACEFUL);
+	// Проверяем пустоту списка известных узлов после мягкой очистки
+	ASSERT_TRUE(cluster.nodes().empty());
+}

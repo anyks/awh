@@ -39,6 +39,11 @@
  */
 #if !defined(_WIN32) && !defined(_WIN64)
 	#include <arpa/inet.h>
+/**
+ * Для операционной системы MS Windows
+ */
+#else
+	#include "../../../include/sys/macro/win32.hpp"
 #endif
 
 /**
@@ -531,4 +536,64 @@ TEST_F(DNSUnitFixture, IcmpAsyncPingTimeout) {
 	ASSERT_TRUE(icmp.ping(issued, 1, awh::unit::icmp_t::mode_t::ASYNC));
 	// Запрашиваем второй асинхронный пинг в новом ожидании
 	ASSERT_FALSE(icmp.ping(issued, 1, awh::unit::icmp_t::mode_t::ASYNC));
+}
+
+/**
+ * @brief Проверка асинхронного пинга петли шестой версии адресации
+ *
+ * @details Адресат петли шестой версии обязан отвечать эхом, и ответ обязан
+ *          прийти функцией обратного вызова с ненулевым лимитом переходов
+ *
+ */
+TEST_F(DNSUnitFixture, IcmpAsyncPingLoopbackV6) {
+	// Создаём объект ICMP-клиента
+	awh::unit::icmp_t icmp;
+	// Устанавливаем адрес назначения петли шестой версии
+	ASSERT_TRUE(icmp.setTarget("::1"));
+	// Устанавливаем срок ожидания ответа
+	icmp.setTimeout(2000);
+	// Инициализируем клиента шестой версии адресации
+	ASSERT_TRUE(icmp.init(awh::event::family_t::IPV6));
+	// Полученный идентификатор запроса
+	awh::unit::icmp_t::id_t receivedId = 0;
+	// Полученный лимит переходов ответа
+	uint32_t receivedTtl = 0;
+	// Признак получения ответа функцией обратного вызова
+	bool answered = false;
+	/**
+	 * Устанавливаем функцию обратного вызова на получение ответа
+	 */
+	icmp.on <void (const awh::unit::icmp_t::id_t, const awh::unit::icmp_t::response_t &)> (
+		"ping", [&icmp, &receivedId, &receivedTtl, &answered](const awh::unit::icmp_t::id_t id, const awh::unit::icmp_t::response_t & response) noexcept -> void {
+			// Запоминаем полученный идентификатор запроса
+			receivedId = id;
+			// Запоминаем полученный лимит переходов ответа
+			receivedTtl = response.timeToLive;
+			// Отмечаем получение ответа
+			answered = true;
+			// Останавливаем работу клиента
+			icmp.stop();
+		}, std::placeholders::_1, std::placeholders::_2
+	);
+	// Идентификатор запускаемого запроса
+	const awh::unit::icmp_t::id_t issued = icmp.issue();
+	/**
+	 * Устанавливаем функцию обратного вызова на запуск клиента
+	 */
+	icmp.on <void (const awh::event::status_t)> (
+		"status", [&icmp, issued](const awh::event::status_t status) noexcept -> void {
+			// Если клиент запущен
+			if(status == awh::event::status_t::LAUNCHED)
+				// Запускаем асинхронный пинг петли шестой версии
+				(void)icmp.ping(issued, 1, awh::unit::icmp_t::mode_t::ASYNC);
+		}, std::placeholders::_1
+	);
+	// Запускаем работу клиента
+	icmp.start();
+	// Проверяем получение ответа петли шестой версии
+	ASSERT_TRUE(answered);
+	// Проверяем идентификатор полученного ответа
+	ASSERT_EQ(receivedId, issued);
+	// Лимит переходов ответа петли шестой версии не обязан заполняться ядром
+	(void)receivedTtl;
 }

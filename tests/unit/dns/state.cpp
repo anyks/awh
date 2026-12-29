@@ -44,6 +44,11 @@
  */
 #if !defined(_WIN32) && !defined(_WIN64)
 	#include <arpa/inet.h>
+/**
+ * Для операционной системы MS Windows
+ */
+#else
+	#include "../../../include/sys/macro/win32.hpp"
 #endif
 
 /**

@@ -5080,3 +5080,248 @@ TEST_F(ParserHttp3Fixture, QpackDynamicTableDirectAccessors){
 	// Ёмкость таблицы очистка обязана сохранить
 	ASSERT_EQ(table.capacity(), qpack::dynamic_table_t::entrySize("x-second", "other"));
 }
+
+/**
+ * @brief Проверка отмены потока декодером и частичной отметки отправленного
+ *
+ * @details Отмена обязана записать инструкцию отмены в pending буфер декодера,
+ *          частичная отметка обязана сократить pending ровно на отмеченное,
+ *          а полная отметка сверх остатка обязана очистить буфер
+ *
+ */
+TEST_F(ParserHttp3Fixture, QpackDecoderCancelPendingConsume){
+	// Объект декодера полей
+	qpack::decoder_t decoder(4096, 16);
+	// Пустой декодер не обязан иметь накопленных инструкций
+	ASSERT_TRUE(decoder.pending().empty());
+	// Отменяем поток 8: инструкция отмены обязана накопиться в pending
+	decoder.cancel(8);
+	// Pending буфер декодера после отмены обязан быть непуст
+	ASSERT_FALSE(decoder.pending().empty());
+	// Запоминаем накопленные инструкции отмены
+	const std::string instructions(decoder.pending());
+	// Частично отмечаем половину инструкций отправленными
+	decoder.consumePending(1);
+	// Pending буфер обязан сократиться ровно на один октет
+	ASSERT_EQ(decoder.pending().size(), instructions.size() - 1);
+	// Остаток pending обязан совпасть с хвостом инструкций отмены
+	ASSERT_EQ(decoder.pending(), std::string_view(instructions).substr(1));
+	// Полная отметка сверх остатка обязана очистить pending буфер
+	decoder.consumePending(instructions.size());
+	// Pending буфер после полной отметки обязан быть пуст
+	ASSERT_TRUE(decoder.pending().empty());
+}
+
+/**
+ * @brief Проверка прямых настроек кодера QPACK и частичной отметки отправленного
+ *
+ * @details Нулевая ёмкость обязана не анонсировать инструкций, повторная
+ *          ёмкость обязана анонсироваться один раз, эвристика чувствительности
+ *          обязана переключаться молча, размер списка последней секции обязан
+ *          считаться до сжатия, а частичная отметка обязана сокращать pending
+ *
+ */
+TEST_F(ParserHttp3Fixture, QpackEncoderDirectSettings){
+	// Объект кодера полей
+	qpack::encoder_t encoder;
+	// Пустой кодер не обязан иметь инструкций потока кодера
+	ASSERT_TRUE(encoder.pending().empty());
+	// Нулевая ёмкость не обязана анонсироваться инструкцией
+	encoder.maxCapacity(0);
+	// Pending буфер кодера после нулевой ёмкости обязан остаться пуст
+	ASSERT_TRUE(encoder.pending().empty());
+	// Ёмкость таблицы нулевого кодера обязана остаться нулевой
+	ASSERT_EQ(encoder.table().capacity(), 0u);
+	// Устанавливаем ёмкость таблицы ненулевой инструкцией
+	encoder.maxCapacity(4096);
+	// Pending буфер кодера после ёмкости обязан стать непуст
+	ASSERT_FALSE(encoder.pending().empty());
+	// Запоминаем инструкции установки ёмкости
+	const std::string capacityInstructions(encoder.pending());
+	// Частично отмечаем первую инструкцию отправленной на один октет
+	encoder.consumePending(1);
+	// Pending буфер кодера обязан сократиться ровно на один октет
+	ASSERT_EQ(encoder.pending().size(), capacityInstructions.size() - 1);
+	// Остаток pending кодера обязан совпасть с хвостом инструкций ёмкости
+	ASSERT_EQ(encoder.pending(), std::string_view(capacityInstructions).substr(1));
+	// Полностью отмечаем инструкции ёмкости отправленными
+	encoder.consumePending(capacityInstructions.size());
+	// Pending буфер кодера после полной отметки обязан быть пуст
+	ASSERT_TRUE(encoder.pending().empty());
+	// Отключаем адаптивную индексацию перед кодированием секции
+	encoder.adaptiveIndexing(false);
+	// Отключаем эвристику чувствительности полей кодером
+	encoder.sensitiveHeuristic(false);
+	// Кодируем секцию с одним полем при отключённой эвристике
+	std::string section;
+	// Кодируем поле с известными именем и значением
+	encoder.encode(0, {qpack::field_t{"authorization", "Bearer token"}}, section);
+	// Размер списка последней секции обязан считаться суммарно с накладными расходами
+	ASSERT_EQ(encoder.listSize(), qpack::dynamic_table_t::entrySize("authorization", "Bearer token"));
+	// Включаем эвристику чувствительности полей кодером обратно
+	encoder.sensitiveHeuristic(true);
+}
+
+/**
+ * @brief Проверка инструкций потока кодера QPACK всех видов
+ *
+ * @details Вставка по имени записи динамической таблицы, вставка с литеральным
+ *          названием, изменение ёмкости и дублирование записи обязаны разбираться
+ *          декодером и приводить таблицу к ожидаемому состоянию (RFC 9204 §4.3)
+ *
+ */
+TEST_F(ParserHttp3Fixture, QpackEncoderStreamInstructionForms){
+	// Объект декодера полей с ёмкостью таблицы 4096
+	qpack::decoder_t decoder(4096, 16);
+	// Буфер инструкций потока кодера
+	std::string stream;
+	// Дописываем инструкцию изменения ёмкости динамической таблицы (RFC 9204 §4.3.1)
+	awh::proto::http::h2::hpack::prefixed::encode(stream, 4096, 5, 0x20);
+	// Дописываем инструкцию вставки с литеральным названием (RFC 9204 §4.3.3)
+	stream.push_back('\x43');
+	// Дописываем название поля
+	stream.append("x-a");
+	// Дописываем длину значения поля кодером prefixed без Huffman
+	awh::proto::http::h2::hpack::prefixed::encode(stream, 1, 7, 0x00);
+	// Дописываем значение поля
+	stream.append("1");
+	// Дописываем инструкцию вставки со ссылкой на название динамической записи (RFC 9204 §4.3.2)
+	stream.push_back(static_cast <char> (0x80));
+	// Дописываем длину значения поля кодером prefixed без Huffman
+	stream.push_back('\x01');
+	// Дописываем значение поля
+	stream.append("2");
+	// Дописываем инструкцию дублирования самой свежей записи (RFC 9204 §4.3.4)
+	stream.push_back('\x00');
+	// Количество разобранных октетов инструкций
+	size_t consumed = 0;
+	// Код ошибки протокола
+	awh::proto::http::h3::error_t error = awh::proto::http::h3::error_t::H3_NO_ERROR;
+	// Инструкции потока кодера обязаны разбираться декодером
+	ASSERT_EQ(decoder.decodeEncoderStream(stream, consumed, error), status_t::OK);
+	// Количество разобранных октетов обязано совпасть с размером буфера
+	ASSERT_EQ(consumed, stream.size());
+	// Динамическая таблица декодера обязана содержать три вставки
+	ASSERT_EQ(decoder.table().inserts(), 3u);
+	// Живых записей таблицы обязано быть три
+	ASSERT_EQ(decoder.table().count(), 3u);
+	// Самая свежая запись обязана быть дублем второй записи
+	ASSERT_EQ(decoder.table().at(1)->name, "x-a");
+	// Значение самой свежей записи обязано совпасть со значением второй записи
+	ASSERT_EQ(decoder.table().at(1)->value, "2");
+	// Вторая запись таблицы обязана хранить вставку по ссылке на название
+	ASSERT_EQ(decoder.table().at(2)->name, "x-a");
+	// Значение второй записи обязано совпасть со значением вставки по ссылке
+	ASSERT_EQ(decoder.table().at(2)->value, "2");
+	// Ёмкость таблицы декодера после инструкции изменения обязана стать 4096
+	ASSERT_EQ(decoder.table().capacity(), 4096u);
+	// Извещение о вставках обязано накопиться в pending буфере декодера
+	ASSERT_FALSE(decoder.pending().empty());
+}
+
+/**
+ * @brief Проверка отказов потока кодера QPACK на битых инструкциях
+ *
+ * @details Вставка со ссылкой на отсутствующую запись, битое название литерала,
+ *          вставка записи больше ёмкости, ёмкость сверх анонсированной и
+ *          дублирование отсутствующей записи обязаны отказать ошибкой потока
+ *          кодера (RFC 9204 §4.3)
+ *
+ */
+TEST_F(ParserHttp3Fixture, QpackEncoderStreamBrokenForms){
+	// Объект декодера полей с ёмкостью таблицы 4096
+	qpack::decoder_t decoder(4096, 16);
+	// Количество разобранных октетов инструкций
+	size_t consumed = 0;
+	// Код ошибки протокола
+	awh::proto::http::h3::error_t error = awh::proto::http::h3::error_t::H3_NO_ERROR;
+	// Вставка со ссылкой на отсутствующую динамическую запись
+	const std::string absentDynamic = "\x81\x01x";
+	// Декодирование инструкции с отсутствующей записью обязано отказать
+	ASSERT_EQ(decoder.decodeEncoderStream(absentDynamic, consumed, error), status_t::ERROR);
+	// Код ошибки обязан стать ошибкой потока кодера
+	ASSERT_EQ(error, awh::proto::http::h3::error_t::QPACK_ENCODER_STREAM_ERROR);
+	// Вставка со ссылкой на отсутствующую статическую запись
+	const std::string absentStatic = "\xFF\x7F\x01x";
+	// Декодирование инструкции с отсутствующей статической записью обязано отказать
+	ASSERT_EQ(decoder.decodeEncoderStream(absentStatic, consumed, error), status_t::ERROR);
+	// Инструкция вставки с битым Huffman названием
+	const std::string badName = "\x61\xFF\x01x";
+	// Декодирование инструкции с битым названием обязано отказать
+	ASSERT_EQ(decoder.decodeEncoderStream(badName, consumed, error), status_t::ERROR);
+	// Инструкция вставки записи, не помещающейся в ёмкость таблицы
+	std::string hugeInsert;
+	// Дописываем инструкцию вставки с литеральным названием
+	hugeInsert.push_back('\x43');
+	// Дописываем название поля
+	hugeInsert.append("x-a");
+	// Дописываем длину значения поля кодером prefixed без Huffman
+	awh::proto::http::h2::hpack::prefixed::encode(hugeInsert, 5000, 7, 0x00);
+	// Дописываем значение поля
+	hugeInsert.append(std::string(5000, 'v'));
+	// Декодирование инструкции вставки огромной записи обязано отказать
+	ASSERT_EQ(decoder.decodeEncoderStream(hugeInsert, consumed, error), status_t::ERROR);
+	// Буфер инструкции изменения ёмкости сверх анонсированной декодером
+	std::string oversizedCapacity;
+	// Записываем ёмкость больше анонсированной префиксным кодером
+	awh::proto::http::h2::hpack::prefixed::encode(oversizedCapacity, 4097, 5, 0x20);
+	// Декодирование инструкции ёмкости сверх предела обязано отказать
+	ASSERT_EQ(decoder.decodeEncoderStream(oversizedCapacity, consumed, error), status_t::ERROR);
+	// Инструкция дублирования отсутствующей записи
+	const std::string absentDuplicate = "\x05";
+	// Декодирование инструкции дублирования отсутствующего обязано отказать
+	ASSERT_EQ(decoder.decodeEncoderStream(absentDuplicate, consumed, error), status_t::ERROR);
+	// Обрезанная инструкция вставки со ссылкой на название обязана отказать
+	const std::string cutInsert = "\x80";
+	// Декодирование обрезанной инструкции обязано отказать ошибкой потока кодера
+	ASSERT_EQ(decoder.decodeEncoderStream(cutInsert, consumed, error), status_t::ERROR);
+	// Обрезанная инструкция вставки с литеральным названием обязана остановиться без ошибки
+	const std::string cutLiteral = "\x40";
+	// Декодирование обрезанной литеральной инструкции обязано завершиться успешно
+	ASSERT_EQ(decoder.decodeEncoderStream(cutLiteral, consumed, error), status_t::OK);
+	// Разобранных октетов обрезанной литеральной инструкции обязано быть ноль
+	ASSERT_EQ(consumed, 0u);
+}
+
+/**
+ * @brief Проверка отказов декодера секции QPACK на битых представлениях
+ *
+ * @details Ссылки на отсутствующие записи статической и динамической таблиц,
+ *          представление с названием за базой и оборванное значение литерала
+ *          обязаны отказать ошибкой распаковки (RFC 9204 §4.5)
+ *
+ */
+TEST_F(ParserHttp3Fixture, QpackSectionBrokenForms){
+	// Объект декодера полей с ёмкостью таблицы 4096
+	qpack::decoder_t decoder(4096, 16);
+	// Декодированные поля секции
+	std::vector <qpack::field_view_t> output;
+	// Код ошибки протокола
+	awh::proto::http::h3::error_t error = awh::proto::http::h3::error_t::H3_NO_ERROR;
+	// Секция с полным представлением отсутствующей статической записи
+	const std::string absentFull = "\x00\x00\xFF\x7F";
+	// Декодирование секции с отсутствующей статической записью обязано отказать
+	ASSERT_EQ(decoder.decode(0, absentFull, output, 0, error), status_t::ERROR);
+	// Код ошибки обязан стать ошибкой распаковки
+	ASSERT_EQ(error, awh::proto::http::h3::error_t::QPACK_DECOMPRESSION_FAILED);
+	// Секция с названием отсутствующей статической записи
+	const std::string absentName = "\x00\x00\x5F\x7F\x01x";
+	// Декодирование секции с отсутствующим названием обязано отказать
+	ASSERT_EQ(decoder.decode(0, absentName, output, 0, error), status_t::ERROR);
+	// Секция с полным представлением отсутствующей динамической записи
+	const std::string absentDynamic = "\x01\x00\x80";
+	// Декодирование секции с отсутствующей динамической записью обязано отказать
+	ASSERT_EQ(decoder.decode(0, absentDynamic, output, 0, error), status_t::ERROR);
+	// Секция с представлением записи за базой без вставок
+	const std::string beyondBase = "\x00\x00\x10";
+	// Декодирование представления за базой обязано отказать
+	ASSERT_EQ(decoder.decode(0, beyondBase, output, 0, error), status_t::ERROR);
+	// Секция с литеральным названием и оборванным значением
+	const std::string cutValue = "\x00\x00\x23";
+	// Декодирование секции с оборванным значением обязано отказать
+	ASSERT_EQ(decoder.decode(0, cutValue, output, 0, error), status_t::ERROR);
+	// Секция без второго октета префикса
+	const std::string cutPrefix = "\x00";
+	// Декодирование секции с обрезанным префиксом обязано отказать
+	ASSERT_EQ(decoder.decode(0, cutPrefix, output, 0, error), status_t::ERROR);
+}

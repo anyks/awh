@@ -523,9 +523,22 @@ TEST_F(FmkFixture, ConvertAndNoexpEdgesTest){
 	// Широкий символ трёхбайтовой записи обязан конвертироваться обратно в те же байты
 	ASSERT_EQ(awh::fmk::convert(std::wstring_view(L"\x20AC")), std::string("\xE2\x82\xAC"));
 	// Четырёхбайтовая последовательность обязана конвертироваться в широкий символ вне BMP
-	ASSERT_EQ(awh::fmk::convert(std::string_view("\xF0\x9F\x98\x80")), std::wstring(L"\x1F600"));
-	// Широкий символ вне BMP обязан конвертироваться обратно в четырёхбайтовую запись
-	ASSERT_EQ(awh::fmk::convert(std::wstring_view(L"\x1F600")), std::string("\xF0\x9F\x98\x80"));
+	/**
+	 * Для операционной системы MS Windows
+	 */
+	#if defined(_WIN32) || defined(_WIN64)
+		// wchar_t здесь 16-разрядный, и символ вне BMP представим только суррогатной парой
+		ASSERT_EQ(awh::fmk::convert(std::string_view("\xF0\x9F\x98\x80")), std::wstring(L"\xD83D\xDE00"));
+		// Широкий символ вне BMP обязан конвертироваться обратно в четырёхбайтовую запись
+		ASSERT_EQ(awh::fmk::convert(std::wstring_view(L"\xD83D\xDE00")), std::string("\xF0\x9F\x98\x80"));
+	/**
+	 * Для операционной системы не являющейся MS Windows
+	 */
+	#else
+		ASSERT_EQ(awh::fmk::convert(std::string_view("\xF0\x9F\x98\x80")), std::wstring(L"\x1F600"));
+		// Широкий символ вне BMP обязан конвертироваться обратно в четырёхбайтовую запись
+		ASSERT_EQ(awh::fmk::convert(std::wstring_view(L"\x1F600")), std::string("\xF0\x9F\x98\x80"));
+	#endif
 	// Некорректный ведущий байт обязан прекращать разбор на достигнутом префиксе
 	ASSERT_EQ(awh::fmk::convert(std::string_view("a\xFF" "b")), std::wstring(L"a"));
 	// Обрыв последовательности продолжения обязан прекращать разбор на достигнутом префиксе

@@ -1280,25 +1280,25 @@ TEST_F(Socks5FailureTest, BindCommandAnswered){
 	// Устанавливаем срок ожидания ответа прокси в секундах
 	limit.tv_sec = 5;
 	// Устанавливаем срок ожидания ответа прокси сырым клиентом
-	setsockopt(handle, SOL_SOCKET, SO_RCVTIMEO, &limit, sizeof(limit));
+	setsockopt(handle, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast <const char *> (&limit), sizeof(limit));
 	// Приветствие метода без аутентификации
 	uint8_t greet[3] = {0x05, 0x01, 0x00};
 	// Отправляем приветствие прокси
-	ASSERT_EQ(::send(handle, greet, sizeof(greet), 0), static_cast <ssize_t> (sizeof(greet)));
+	ASSERT_EQ(::send(handle, reinterpret_cast <const char *> (greet), sizeof(greet), 0), static_cast <ssize_t> (sizeof(greet)));
 	// Ответ выбора метода прокси
 	uint8_t selected[2] = {0, 0};
 	// Принимаем выбор метода прокси
-	ASSERT_EQ(::recv(handle, selected, sizeof(selected), 0), static_cast <ssize_t> (sizeof(selected)));
+	ASSERT_EQ(::recv(handle, reinterpret_cast <char *> (selected), sizeof(selected), 0), static_cast <ssize_t> (sizeof(selected)));
 	// Проверяем выбор метода без аутентификации прокси
 	ASSERT_EQ(selected[1], 0);
 	// Запрос BIND на адрес петли с нулевым портом
 	uint8_t request[10] = {0x05, 0x02, 0x00, 0x01, 0x7F, 0x00, 0x00, 0x01, 0x00, 0x00};
 	// Отправляем запрос BIND прокси
-	ASSERT_EQ(::send(handle, request, sizeof(request), 0), static_cast <ssize_t> (sizeof(request)));
+	ASSERT_EQ(::send(handle, reinterpret_cast <const char *> (request), sizeof(request), 0), static_cast <ssize_t> (sizeof(request)));
 	// Первый ответ прокси на BIND
 	uint8_t reply[64] = {0};
 	// Принимаем первый ответ прокси на BIND
-	const ssize_t receivedOne = ::recv(handle, reply, sizeof(reply), 0);
+	const ssize_t receivedOne = ::recv(handle, reinterpret_cast <char *> (reply), sizeof(reply), 0);
 	// Проверяем приём первого ответа прокси на BIND
 	ASSERT_GT(receivedOne, static_cast <ssize_t> (4));
 	// Проверяем версию первого ответа прокси на BIND
