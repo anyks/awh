@@ -1,18 +1,18 @@
 {
- "src/alloc": 82.1,
- "src/args": 92.7,
+ "src/alloc": 82.3,
+ "src/args": 93.2,
  "src/client": 72.1,
  "src/codec": 95.3,
  "src/compressor": 87.2,
  "src/container": 91.0,
  "src/cryptography": 82.0,
  "src/encoding": 95.6,
- "src/net": 94.4,
- "src/net/backend/bsd": 40.1,
+ "src/net": 94.6,
+ "src/net/backend/bsd": 40.2,
  "src/num": 90.8,
- "src/proto": 88.3,
- "src/regex": 93.9,
- "src/server": 64.5,
+ "src/proto": 88.5,
+ "src/regex": 94.0,
+ "src/server": 64.8,
  "src/sys": 85.8,
- "src/unit": 69.4
+ "src/unit": 70.1
 }
