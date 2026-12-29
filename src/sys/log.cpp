@@ -1561,7 +1561,7 @@ namespace awh {
 			 * @param prefix готовый текст, предваряющий сформированную запись
 			 *
 			 */
-			static __AWH_INLINE__ void __awh_emit__(string_view format, log::flag_t flag, va_list args, string_view prefix = "") noexcept {
+			static void __awh_emit__(string_view format, log::flag_t flag, va_list args, string_view prefix = "") noexcept {
 				// Если формат передан и уровень логирования соответствует
 				if(!format.empty() && __awh_allowed__(flag)){
 					// Результирующая строка логирования
@@ -1626,7 +1626,7 @@ namespace awh {
 			 * @param prefix готовый текст, предваряющий сформированную запись
 			 *
 			 */
-			static __AWH_INLINE__ void __awh_emit__(wstring_view format, log::flag_t flag, va_list args, string_view prefix = "") noexcept {
+			static void __awh_emit__(wstring_view format, log::flag_t flag, va_list args, string_view prefix = "") noexcept {
 				// Если формат передан и уровень логирования соответствует
 				if(!format.empty() && __awh_allowed__(flag)){
 					// Создаём текст для логирования
