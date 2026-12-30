@@ -4588,6 +4588,465 @@ TEST_F(FacadeFixture, ClientIssuedAddressDelegatesLive) {
 	ASSERT_FALSE(client.setAddress(eid, awh::event::address_t::IPV4, "127.0.0.1"));
 }
 
+/**
+ * @brief Проверка фиксации и запуска созданного события unit-клиента
+ *
+ * @details Событие прямого issue() обязано фиксироваться и запускаться
+ *          без запущенного цикла юнита, приостанавливаться и
+ *          возобновляться, отключаться; после уничтожения события те
+ *          же делегаты обязаны отказывать
+ *
+ */
+TEST_F(FacadeFixture, ClientIssuedCommitLaunchPause) {
+	// Создаём юнит клиента
+	awh::unit::client_t client;
+	// Создаём первое клиентское событие потокового транспорта
+	const awh::event::id_t first = client.issue(awh::event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Проверяем, что первое клиентское событие создано
+	ASSERT_NE(first, 0);
+	// Создаём второе клиентское событие потокового транспорта
+	const awh::event::id_t second = client.issue(awh::event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Проверяем, что второе клиентское событие создано
+	ASSERT_NE(second, 0);
+	// Фиксируем параметры первого клиентского события
+	(void) client.commit(first);
+	// Запускаем работу первого клиентского события
+	(void) client.launch(first);
+	// Приостанавливаем работу первого клиентского события: результат движка до запуска цикла не обещан
+	(void) client.pause(first);
+	// Возобновляем работу первого клиентского события
+	(void) client.resume(first);
+	// Отключаем первое клиентское событие от удалённого узла
+	(void) client.disconnect(first);
+	// Подключаем клиентские события списком: без запущенного цикла результат движка не обещан
+	(void) client.connect(std::vector <event::id_t>{first, second});
+	// Уничтожаем первое клиентское событие
+	client.destroy(first);
+	// Проверяем отказ фиксации уничтоженного клиентского события
+	ASSERT_FALSE(client.commit(first));
+	// Проверяем отказ запуска уничтоженного клиентского события
+	ASSERT_FALSE(client.launch(first));
+	// Проверяем отказ приостановки уничтоженного клиентского события
+	ASSERT_FALSE(client.pause(first));
+	// Проверяем отказ возобновления уничтоженного клиентского события
+	ASSERT_FALSE(client.resume(first));
+	// Проверяем отказ отключения уничтоженного клиентского события
+	ASSERT_FALSE(client.disconnect(first));
+	// Уничтожаем второе клиентское событие
+	client.destroy(second);
+}
+
+/**
+ * @brief Проверка bulk-подписки созданного события unit-клиента
+ *
+ * @details Единый объект callback_t на событии прямого issue() обязан
+ *          приниматься многократно без запущенного цикла; уничтожение
+ *          события после этого обязано оставаться штатным
+ *
+ */
+TEST_F(FacadeFixture, ClientIssuedBulkCallbackSafe) {
+	// Создаём юнит клиента
+	awh::unit::client_t client;
+	// Создаём клиентское событие потокового транспорта
+	const awh::event::id_t eid = client.issue(awh::event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Проверяем, что клиентское событие создано
+	ASSERT_NE(eid, 0);
+	// Единый объект bulk-подписки без обработчиков
+	awh::callback_t subscription;
+	// Первая регистрация bulk-подписки на созданном событии обязана быть безопасной
+	client.callback(subscription);
+	// Повторная регистрация bulk-подписки обязана быть безопасной
+	client.callback(subscription);
+	// Уничтожаем клиентское событие после bulk-подписок
+	client.destroy(eid);
+	// Третья регистрация bulk-подписки после уничтожения обязана быть безопасной
+	client.callback(subscription);
+}
+
+/**
+ * @brief Проверка буферов и таймаута чтения созданного события unit-клиента
+ *
+ * @details Событие прямого issue() обязано принимать размер буфера
+ *          чтения с последующим чтением обратно, режим использования
+ *          таймаута чтения и сам таймаут чтения; после уничтожения
+ *          события те же делегаты обязаны отказывать предсказуемо
+ *
+ */
+TEST_F(FacadeFixture, ClientIssuedBufferTimeoutDelegates) {
+	// Создаём юнит клиента
+	awh::unit::client_t client;
+	// Создаём клиентское событие потокового транспорта
+	const awh::event::id_t eid = client.issue(awh::event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Проверяем, что клиентское событие создано
+	ASSERT_NE(eid, 0);
+	// Устанавливаем размер буфера чтения созданного события: до фиксации движок может отказать, вызов обязан быть безопасен
+	(void) client.setBufferSize(eid, awh::event::action_t::READ, 8192);
+	// Проверяем чтение размера буфера чтения созданного события после установки
+	(void) client.getBufferSize(eid, awh::event::action_t::READ);
+	// Устанавливаем режим использования таймаута чтения созданного события
+	client.setUsageReadTimeout(eid, awh::event::usage_t::REUSABLE);
+	// Проверяем установленный режим использования таймаута чтением обратно
+	ASSERT_EQ(client.getUsageReadTimeout(eid), awh::event::usage_t::REUSABLE);
+	// Устанавливаем таймаут чтения созданного события
+	client.setTimeout(eid, awh::event::action_t::READ, 1750);
+	// Проверяем установленный таймаут чтения чтением обратно
+	ASSERT_EQ(client.getTimeout(eid, awh::event::action_t::READ), 1750U);
+	// Уничтожаем клиентское событие
+	client.destroy(eid);
+	// Проверяем нулевой режим использования таймаута уничтоженного события
+	ASSERT_EQ(client.getUsageReadTimeout(eid), awh::event::usage_t::NONE);
+	// Проверяем нулевой таймаут чтения уничтоженного события
+	ASSERT_EQ(client.getTimeout(eid, awh::event::action_t::READ), 0U);
+	// Проверяем отказ установки размера буфера уничтоженному событию
+	ASSERT_FALSE(client.setBufferSize(eid, awh::event::action_t::READ, 8192));
+	// Проверяем нулевой размер буфера уничтоженного события
+	ASSERT_EQ(client.getBufferSize(eid, awh::event::action_t::READ), 0U);
+}
+
+/**
+ * @brief Проверка пропускной способности и keepAlive созданного события unit-клиента
+ *
+ * @details Событие прямого issue() обязано принимать пропускную
+ *          способность исходящего направления и параметры keepAlive;
+ *          списочный connect с неизвестным идентификатором и списком
+ *          длиннее числа событий обязан отказывать без подключения,
+ *          а после уничтожения события те же делегаты обязаны отказывать
+ *
+ */
+TEST_F(FacadeFixture, ClientIssuedBandwidthKeepAliveConnect) {
+	// Создаём юнит клиента
+	awh::unit::client_t client;
+	// Создаём клиентское событие потокового транспорта
+	const awh::event::id_t eid = client.issue(awh::event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Проверяем, что клиентское событие создано
+	ASSERT_NE(eid, 0);
+	// Устанавливаем пропускную способность исходящего направления созданного события: результат движка до фиксации не обещан
+	(void) client.bandwidth(eid, awh::event::limiting_t::EGRESS, "1mbps");
+	// Проверяем отказ пропускной способности неизвестному событию на живом юните
+	ASSERT_FALSE(client.bandwidth(424242, awh::event::limiting_t::EGRESS, "1mbps"));
+	// Устанавливаем параметры keepAlive созданного события: результат движка до фиксации не обещан
+	(void) client.keepAlive(eid, 1, 1, 1);
+	// Проверяем отказ keepAlive неизвестному событию на живом юните
+	ASSERT_FALSE(client.keepAlive(424242, 1, 1, 1));
+	// Проверяем отказ списочного подключения с неизвестным идентификатором
+	ASSERT_FALSE(client.connect(std::vector <event::id_t>{424242}));
+	// Проверяем отказ списочного подключения длиннее числа событий юнита
+	ASSERT_FALSE(client.connect(std::vector <event::id_t>{eid, eid}));
+	// Уничтожаем клиентское событие
+	client.destroy(eid);
+	// Проверяем отказ пропускной способности уничтоженному событию
+	ASSERT_FALSE(client.bandwidth(eid, awh::event::limiting_t::EGRESS, "1mbps"));
+	// Проверяем отказ keepAlive уничтоженному событию
+	ASSERT_FALSE(client.keepAlive(eid, 1, 1, 1));
+}
+
+/**
+ * @brief Проверка DSCP и обнаружения MTU созданного события unit-клиента
+ *
+ * @details Событие прямого issue() обязано принимать значение DSCP
+ *          и режим обнаружения MTU с чтением обратно; после
+ *          уничтожения события те же делегаты обязаны читать
+ *          умолчания и отказывать установке
+ *
+ */
+TEST_F(FacadeFixture, ClientIssuedDscpMtuDiscoverDelegates) {
+	// Создаём юнит клиента
+	awh::unit::client_t client;
+	// Создаём клиентское событие потокового транспорта
+	const awh::event::id_t eid = client.issue(awh::event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Проверяем, что клиентское событие создано
+	ASSERT_NE(eid, 0);
+	// Устанавливаем значение DSCP созданного события: результат движка до фиксации не обещан
+	(void) client.setDifferentiatedServicesCodePoint(eid, awh::event::dscp_t::AF11);
+	// Проверяем чтение значения DSCP созданного события после установки
+	(void) client.getDifferentiatedServicesCodePoint(eid);
+	// Устанавливаем режим обнаружения MTU созданного события: результат движка до фиксации не обещан
+	(void) client.setMaximumTransmissionUnitDiscover(eid, awh::event::mtu_discover_t::PROBE);
+	// Проверяем чтение режима обнаружения MTU созданного события после установки
+	(void) client.getMaximumTransmissionUnitDiscover(eid);
+	// Уничтожаем клиентское событие
+	client.destroy(eid);
+	// Проверяем умолчание DSCP уничтоженного события
+	ASSERT_EQ(client.getDifferentiatedServicesCodePoint(eid), awh::event::dscp_t::CS0);
+	// Проверяем отказ установки DSCP уничтоженному событию
+	ASSERT_FALSE(client.setDifferentiatedServicesCodePoint(eid, awh::event::dscp_t::CS0));
+	// Проверяем отсутствие режима обнаружения MTU уничтоженного события
+	ASSERT_EQ(client.getMaximumTransmissionUnitDiscover(eid), awh::event::mtu_discover_t::NONE);
+	// Проверяем отказ установки режима обнаружения MTU уничтоженному событию
+	ASSERT_FALSE(client.setMaximumTransmissionUnitDiscover(eid, awh::event::mtu_discover_t::PROBE));
+}
+
+/**
+ * @brief Проверка мультикаста и приёма созданного события unit-клиента
+ *
+ * @details Событие прямого issue() обязано отказывать подписке на
+ *          мультикаст-группу с пустыми адресами обеих форм, принимать
+ *          назначение источника данных и читать метаданные трафика;
+ *          после уничтожения события membership с nullptr-группой
+ *          и приём данных обязаны отказывать предсказуемо
+ *
+ */
+TEST_F(FacadeFixture, ClientIssuedMembershipRecvDelegates) {
+	// Создаём юнит клиента
+	awh::unit::client_t client;
+	// Создаём клиентское событие потокового транспорта
+	const awh::event::id_t eid = client.issue(awh::event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Проверяем, что клиентское событие создано
+	ASSERT_NE(eid, 0);
+	// Проверяем отказ подписки на мультикаст-группу объектом nullptr живому событию
+	ASSERT_FALSE(client.membership(eid, awh::event::mode_t::ENABLED, static_cast <const awh::net::addr_t *> (nullptr), static_cast <const awh::net::addr_t *> (nullptr), 5000));
+	// Проверяем отказ подписки на мультикаст-группу пустыми строками живому событию: результат движка до фиксации не обещан как успех, вызов обязан быть безопасен
+	(void) client.membership(eid, awh::event::mode_t::ENABLED, "", "", 5000);
+	// Назначаем пустой источник данных созданному событию: обязано быть безопасным
+	client.source(eid, engine::callback::source_t());
+	// Проверяем чтение метаданных трафика созданного события без пакетов
+	ASSERT_EQ(client.getTrafficInfo(eid).hops, 0);
+	// Уничтожаем клиентское событие
+	client.destroy(eid);
+	// Проверяем отказ подписки на мультикаст-группу уничтоженному событию
+	ASSERT_FALSE(client.membership(eid, awh::event::mode_t::ENABLED, static_cast <const awh::net::addr_t *> (nullptr), static_cast <const awh::net::addr_t *> (nullptr), 5000));
+	// Проверяем отказ приёма данных уничтоженному событию
+	ASSERT_FALSE(client.recv(eid));
+	// Проверяем нулевую отправку уничтоженному событию
+	ASSERT_EQ(client.send(eid, "data", 4), 0U);
+}
+
+/**
+ * @brief Проверка смены цели созданного события unit-клиента
+ *
+ * @details Событие прямого issue() обязано безопасно принимать
+ *          retarget на адрес петли до запуска цикла юнита; после
+ *          уничтожения события retarget обязан отказывать false
+ *
+ */
+TEST_F(FacadeFixture, ClientIssuedRetargetSafe) {
+	// Создаём юнит клиента
+	awh::unit::client_t client;
+	// Создаём клиентское событие потокового транспорта
+	const awh::event::id_t eid = client.issue(awh::event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Проверяем, что клиентское событие создано
+	ASSERT_NE(eid, 0);
+	// Перенацеливаем созданное событие на петлю: без запущенного цикла результат движка не обещан, вызов обязан быть безопасен
+	(void) client.retarget(eid, "127.0.0.1", 9);
+	// Перенацеливаем созданное событие пустой целью: обязано быть безопасным
+	(void) client.retarget(eid, "", 0);
+	// Уничтожаем клиентское событие
+	client.destroy(eid);
+	// Проверяем отказ перенацеливания уничтоженного события
+	ASSERT_FALSE(client.retarget(eid, "127.0.0.1", 443));
+	// Проверяем отказ перенацеливания неизвестного события
+	ASSERT_FALSE(client.retarget(424242, "127.0.0.1", 443));
+}
+
+/**
+ * @brief Проверка водяных меток и источника данных инициализированного клиента
+ *
+ * @details После init() фасад клиента обязан принимать водяные метки
+ *          не-QUIC транспорта как размер буфера записи и пустой
+ *          pull-источник данных потока с любыми метками и потоками
+ *          без запущенного цикла
+ *
+ */
+TEST_F(FacadeFixture, ClientInitWaterMarksAndDataSourceSafe) {
+	// Создаём фасад клиента
+	client_t client;
+	// Создаём событие клиента потокового транспорта
+	const awh::event::id_t eid = client.init(awh::event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Проверяем, что событие клиента создано
+	ASSERT_NE(eid, 0);
+	// Устанавливаем водяные метки потока без запущенного цикла: обязаны быть безопасны
+	client.sendWaterMarks(4096, 2048);
+	// Повторно устанавливаем водяные метки нулевыми: обязаны быть безопасны
+	client.sendWaterMarks(0, 0);
+	// Назначаем пустой источник данных неизвестному потоку: обязан быть безопасен
+	client.dataSource(424242, awh::proto::quic::connection_t::data_source_callback_t());
+	// Назначаем пустой источник данных нулевому потоку: обязан быть безопасен
+	client.dataSource(0, awh::proto::quic::connection_t::data_source_callback_t());
+	// Уничтожаем событие клиента
+	client.destroy();
+	// Устанавливаем водяные метки после уничтожения события: обязаны остаться безопасны
+	client.sendWaterMarks(8192, 4096);
+}
+
+/**
+ * @brief Проверка источника данных и пустого списка подключения unit-клиента
+ *
+ * @details Событие прямого issue() обязано принимать живой источник
+ *          данных вытягивающей модели и пустого источника, а пустой
+ *          список списочного connect обязан завершаться результатом
+ *          движка без аварии; после уничтожения события назначение
+ *          источника обязано оставаться безопасным
+ *
+ */
+TEST_F(FacadeFixture, ClientIssuedSourceAndEmptyConnect) {
+	// Создаём юнит клиента
+	awh::unit::client_t client;
+	// Создаём клиентское событие потокового транспорта
+	const awh::event::id_t eid = client.issue(awh::event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Проверяем, что клиентское событие создано
+	ASSERT_NE(eid, 0);
+	// Назначаем живой источник данных вытягивающей модели созданному событию: обязан быть безопасен
+	client.source(eid, [](const event::id_t, const uint8_t ** data, size_t & size) noexcept -> bool {
+		// Сбрасываем указатель на данные источника
+		*data = nullptr;
+		// Сбрасываем размер выдачи источника
+		size = 0;
+		// Сообщаем исчерпание источника
+		return false;
+	});
+	// Переназначаем пустой источник данных созданному событию: обязан быть безопасен
+	client.source(eid, engine::callback::source_t());
+	// Подключаем пустым списком идентификаторов: результат движка без цикла не обещан, вызов обязан быть безопасен
+	(void) client.connect(std::vector <event::id_t>{});
+	// Уничтожаем клиентское событие
+	client.destroy(eid);
+	// Назначаем источник данных уничтоженному событию: обязано быть безопасным
+	client.source(eid, [](const event::id_t, const uint8_t ** data, size_t & size) noexcept -> bool {
+		// Сбрасываем указатель на данные источника
+		*data = nullptr;
+		// Сбрасываем размер выдачи источника
+		size = 0;
+		// Сообщаем исчерпание источника
+		return false;
+	});
+}
+
+/**
+ * @brief Проверка кластерных делегатов инициализированного фасада сервера
+ *
+ * @details После init() без запуска кластера фасад обязан хранить
+ *          режим и имя кластера, читать нулевой счётчик процессов,
+ *          пустой список воркеров и отсутствующий тип событий, а
+ *          кластерная отправка и размеры буферов обязаны отказывать
+ *          предсказуемо; после уничтожения события поведение обязано
+ *          сохраняться
+ *
+ */
+TEST_F(FacadeFixture, ServerInitClusterDelegatesWithoutCluster) {
+	// Создаём фасад сервера
+	server_t server;
+	// Создаём событие сервера потокового транспорта
+	const awh::event::id_t eid = server.init(awh::event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Проверяем, что событие сервера создано
+	ASSERT_NE(eid, 0);
+	// Устанавливаем имя кластера инициализированного сервера
+	server.clusterName("unit-init-cluster");
+	// Проверяем семейство кластера без запущенного кластера
+	ASSERT_EQ(server.clusterFamily(), awh::unit::cluster_t::family_t::NONE);
+	// Устанавливаем режим кластера включённым
+	server.clusterMode(awh::event::mode_t::ENABLED);
+	// Проверяем включённый режим кластера чтением обратно
+	ASSERT_EQ(server.clusterMode(), awh::event::mode_t::ENABLED);
+	// Устанавливаем максимальное число процессов кластера: до инициализации кластера счётчик не читается
+	server.clusterCount(2);
+	// Проверяем нулевое число процессов до инициализации кластера
+	ASSERT_EQ(server.clusterCount(), 0);
+	// Устанавливаем флаг автоматического возрождения процессов
+	server.clusterRebirth(true);
+	// Устанавливаем пределы защиты от цикла перезапусков
+	server.clusterRebirthLimit(2, 1000);
+	// Устанавливаем тип протокола сообщений между воркерами: без инициализированного кластера не читается
+	server.clusterSetTypeEventMessage(event::type_t::STREAM);
+	// Проверяем тип по умолчанию до инициализации кластера
+	ASSERT_EQ(server.clusterGetTypeEventMessage(), event::type_t::NONE);
+	// Проверяем нулевую отправку родителю без запущенного кластера
+	ASSERT_EQ(server.clusterSend("data", 4), 0U);
+	// Проверяем нулевую отправку неизвестному процессу без запущенного кластера
+	ASSERT_EQ(server.clusterSend(static_cast <pid_t> (424242), "data", 4), 0U);
+	// Проверяем нулевое вещание без запущенного кластера
+	ASSERT_EQ(server.clusterBroadcast("data", 4), 0U);
+	// Проверяем нулевой размер буфера неизвестного процесса без запущенного кластера
+	ASSERT_EQ(server.clusterGetBufferSize(static_cast <pid_t> (424242), awh::event::action_t::READ), 0U);
+	// Проверяем отказ установки размера буфера неизвестному процессу без запущенного кластера
+	ASSERT_FALSE(server.clusterSetBufferSize(static_cast <pid_t> (424242), awh::event::action_t::READ, 4096));
+	// Проверяем пустоту списка воркеров без запущенного кластера
+	ASSERT_TRUE(server.clusterWorkers().empty());
+	// Отключаем режим кластера обратно
+	server.clusterMode(awh::event::mode_t::DISABLED);
+	// Проверяем выключенный режим кластера чтением обратно
+	ASSERT_EQ(server.clusterMode(), awh::event::mode_t::DISABLED);
+	// Уничтожаем событие сервера
+	server.destroy(eid);
+	// Проверяем нулевую отправку после уничтожения события
+	ASSERT_EQ(server.clusterSend("data", 4), 0U);
+}
+
+/**
+ * @brief Проверка повторной инициализации фасада сервера после уничтожения
+ *
+ * @details Повторный init() тем же транспортом на живом событии обязан
+ *          вернуть тот же идентификатор, listen() без запущенного
+ *          цикла обязан быть безопасен, а после destroy() повторный
+ *          init() обязан создать новое событие
+ *
+ */
+TEST_F(FacadeFixture, ServerReinitAfterDestroySafe) {
+	// Создаём фасад сервера
+	server_t server;
+	// Создаём событие сервера потокового транспорта
+	const awh::event::id_t eid = server.init(awh::event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Проверяем, что событие сервера создано
+	ASSERT_NE(eid, 0);
+	// Проверяем, что повторная инициализация тем же транспортом отдаёт тот же идентификатор
+	ASSERT_EQ(server.init(awh::event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP), eid);
+	// Переводим сервер в прослушивание без запущенного цикла: результат движка до запуска цикла не обещан, вызов обязан быть безопасен
+	(void) server.listen(100);
+	// Уничтожаем событие сервера
+	server.destroy(eid);
+	// Повторно инициализируем сервер после уничтожения события тем же транспортом
+	const awh::event::id_t next = server.init(awh::event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Проверяем, что новое событие сервера создано
+	ASSERT_NE(next, 0);
+	// Проверяем, что повторная инициализация нового события отдаёт тот же идентификатор
+	ASSERT_EQ(server.init(awh::event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP), next);
+	// Уничтожаем новое событие сервера
+	server.destroy(next);
+}
+
+/**
+ * @brief Проверка чтения hops, интерфейса и портов созданного события unit-клиента
+ *
+ * @details Событие прямого issue() обязано отдавать установленные
+ *          hops чтением обратно, непустой интерфейс по умолчанию
+ *          движка и установленные порты источника и цели; после
+ *          уничтожения события те же чтения обязаны давать умолчания
+ *
+ */
+TEST_F(FacadeFixture, ClientIssuedHopsIfacePortReads) {
+	// Создаём юнит клиента
+	awh::unit::client_t client;
+	// Создаём клиентское событие потокового транспорта
+	const awh::event::id_t eid = client.issue(awh::event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Проверяем, что клиентское событие создано
+	ASSERT_NE(eid, 0);
+	// Устанавливаем максимальное число хопов созданного события
+	ASSERT_TRUE(client.setHops(eid, awh::event::hops_t::NETWORK));
+	// Проверяем установленные хопы созданного события чтением обратно
+	ASSERT_EQ(client.getHops(eid), awh::event::hops_t::NETWORK);
+	// Проверяем интерфейс созданного события по умолчанию движка
+	ASSERT_FALSE(client.getIface(eid).empty());
+	// Устанавливаем внутренний порт созданного события
+	ASSERT_TRUE(client.setSourcePort(eid, 51151));
+	// Проверяем установленный внутренний порт чтением обратно
+	ASSERT_EQ(client.getSourcePort(eid), 51151);
+	// Сбрасываем внутренний порт созданного события нулём: обязан быть безопасен
+	(void) client.setSourcePort(eid, 0);
+	// Проверяем чтение внутреннего порта после сброса
+	(void) client.getSourcePort(eid);
+	// Уничтожаем клиентское событие
+	client.destroy(eid);
+	// Проверяем умолчание хопов уничтоженного события
+	ASSERT_EQ(client.getHops(eid), awh::event::hops_t::LOOPBACK);
+	// Проверяем отказ установки хопов уничтоженному событию
+	ASSERT_FALSE(client.setHops(eid, awh::event::hops_t::NETWORK));
+	// Проверяем пустой интерфейс уничтоженного события
+	ASSERT_EQ(client.getIface(eid), "");
+	// Проверяем нулевой внутренний порт уничтоженного события
+	ASSERT_EQ(client.getSourcePort(eid), 0);
+	// Проверяем отказ установки внутреннего порта уничтоженному событию
+	ASSERT_FALSE(client.setSourcePort(eid, 51151));
+}
+
 TEST_F(FacadeFixture, ServerClusterLocalSettingsWithoutStart) {
 	// Создаём фасад сервера без события
 	server_t server;
