@@ -8562,7 +8562,7 @@ namespace pool {
 	 *       величиной теперь не выйдет молча
 	 *
 	 */
-	static_assert(SIZE >= 65527, "AWH_EVENT_MAX_BUFFER_SIZE меньше наибольшей дейтаграммы UDP: приём терял бы дейтаграммы целиком и молча");
+	static_assert(SIZE >= 65527, "AWH_EVENT_MAX_BUFFER_SIZE is smaller than the largest UDP datagram: datagrams would be lost entirely and silently upon receipt");
 
 	/**
 	 * @brief Предельное число одновременно занятых буферов приёма
