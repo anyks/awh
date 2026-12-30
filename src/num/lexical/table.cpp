@@ -47,7 +47,7 @@ namespace awh {
 			 *          и младшим. Значения округлены к единице младшего разряда.
 			 *
 			 */
-			__AWH_SHARED_EXPORT__ const uint64_t POWER_OF_FIVE[ENTRIES] = {
+			extern __AWH_SHARED_EXPORT__ const uint64_t POWER_OF_FIVE[ENTRIES] = {
 				0xeef453d6923bd65a, 0x113faa2906a13b3f,
 				0x9558b4661b6565f8, 0x4ac7ca59a424c507,
 				0xbaaee17fa23ebf76, 0x5d79bcf00d2df649,
@@ -709,7 +709,7 @@ namespace awh {
 			 *          позволяет вести деление на степень десяти умножением.
 			 *
 			 */
-			__AWH_SHARED_EXPORT__ const uint64_t POWER_OF_FIVE_INVERSE[INVERSE_ENTRIES] = {
+			extern __AWH_SHARED_EXPORT__ const uint64_t POWER_OF_FIVE_INVERSE[INVERSE_ENTRIES] = {
 				0x2000000000000000ull, 0x0000000000000001ull, 0x1999999999999999ull, 0x999999999999999aull,
 				0x147ae147ae147ae1ull, 0x47ae147ae147ae15ull, 0x10624dd2f1a9fbe7ull, 0x6c8b4395810624deull,
 				0x1a36e2eb1c432ca5ull, 0x7a786c226809d496ull, 0x14f8b588e368f084ull, 0x61f9f01b866e43abull,
@@ -865,7 +865,7 @@ namespace awh {
 			 *          то есть округлена вверх до целого числа разрядов таблицы.
 			 *
 			 */
-			__AWH_SHARED_EXPORT__ const uint64_t POWER_OF_FIVE_DIRECT[DIRECT_ENTRIES] = {
+			extern __AWH_SHARED_EXPORT__ const uint64_t POWER_OF_FIVE_DIRECT[DIRECT_ENTRIES] = {
 				0x1000000000000000ull, 0x0000000000000000ull, 0x1400000000000000ull, 0x0000000000000000ull,
 				0x1900000000000000ull, 0x0000000000000000ull, 0x1f40000000000000ull, 0x0000000000000000ull,
 				0x1388000000000000ull, 0x0000000000000000ull, 0x186a000000000000ull, 0x0000000000000000ull,
