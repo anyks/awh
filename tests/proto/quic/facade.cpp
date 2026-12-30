@@ -804,7 +804,7 @@ class QuicFacadeTest : public testing::Test {
 		 */
 		void SetUp() override {
 			// Отключаем вывод логов в тестовом окружении
-			awh::log::level(awh::log::level_t::WARNING);
+			awh::log::level(awh::log::level_t::ALL);
 			// Инициализируем тестовое окружение транспортной безопасности
 			this->_security = std::make_unique <QuicSecurity> ();
 		}

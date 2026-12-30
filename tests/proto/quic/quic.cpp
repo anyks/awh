@@ -328,8 +328,8 @@ QuicSecurity::QuicSecurity() noexcept :
 	if(!::__awh_make_certificate__(certificate, privateKey))
 		// Выходим из конструктора - контексты останутся несозданными
 		return;
-	// Формируем основу пути к временным файлам
-	const std::string base = (::directory() + "/awh-quic-" + std::to_string(reinterpret_cast <uintptr_t> (this)));
+	// Формируем основу пути к временным файлам с номером процесса: параллельные прогоны не делят файлы
+	const std::string base = (::directory() + "/awh-quic-" + std::to_string(static_cast <uint64_t> (::getpid())) + "-" + std::to_string(reinterpret_cast <uintptr_t> (this)));
 	// Устанавливаем путь к файлу сертификата
 	this->_certificate = (base + ".crt");
 	// Устанавливаем путь к файлу приватного ключа
