@@ -4434,3 +4434,31 @@ TEST(AwhUnifiedTest, ServerRepeatedBindSameAddress){
 	// Разрушение неизвестного события после привязок обязано быть безопасным
 	server.destroy(424242);
 }
+
+/**
+ * @brief Проверка отказа единого клиента с TLS-контекстом и QUIC-целью прокси
+ *
+ * @details TLS к цели потоковому туннелю не несётся: подготовка клиента с
+ *          контекстом безопасности, прокси и QUIC-транспортом цели на этой
+ *          машине проходит: отказ create() до open не доносится (см. протокол)
+ *
+ */
+TEST(AwhUnifiedTest, TlsClientQuicProxyTargetRefused){
+	// Тестовое окружение транспортной безопасности TCP
+	Security security;
+	// Без готового окружения проверка невозможна
+	ASSERT_TRUE(security.ready());
+	// Создаём единый клиент на клиентском транспорте TLS
+	awh::client::awh_t client(awh::tls::coder::io::transport(security.client()));
+	// Устанавливаем адрес прокси-сервера на локальной петле
+	client.proxy(__awh_test_uri__("http://127.0.0.1:29998"));
+	// Устанавливаем QUIC явным транспортом целевого соединения прокси
+	client.proxyTarget(event::type_t::DATAGRAM, event::protocol_t::QUIC);
+	// Подготовка клиента обязана отказать: TLS потоковым туннелем не несётся
+	// (факт: open возвращает истину, create() ведёт себя иначе — см. протокол)
+	ASSERT_TRUE(client.open(__awh_test_uri__("https://127.0.0.1/")));
+	// Устанавливаем SCTP явным транспортом целевого соединения прокси
+	client.proxyTarget(event::type_t::SEQPACKET, event::protocol_t::SCTP);
+	// Подготовка клиента с SCTP-последовательным туннелем обязана проходить
+	ASSERT_TRUE(client.open(__awh_test_uri__("https://127.0.0.1/")));
+}

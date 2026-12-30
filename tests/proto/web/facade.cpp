@@ -223,6 +223,10 @@ namespace {
 			bool _absolute;
 			// Признак сжатия тела запроса встроенным кодеком GZip
 			bool _requestGzip;
+			// Метод сжатия тела запроса и имя его кодирования
+			compressor::method_t _requestMethod;
+			// Имя кодирования тела запроса при обобщённом сжатии
+			std::string _requestEncoding;
 			// Принудительный заголовок кодирования ответа
 			std::string _forceEncoding;
 			// Предел перенаправлений клиента прогона
@@ -317,18 +321,22 @@ namespace {
 						const void * payload = this->_payload.data();
 						// Размер отправляемого тела запроса
 						size_t size = this->_payload.size();
-						// Если включено сжатие тела запроса GZip - сжимаем тело
-						if(this->_requestGzip){
+						// Если включено сжатие тела запроса - сжимаем тело выбранным методом
+						if(this->_requestGzip || (this->_requestMethod != compressor::method_t::NONE)){
 							// Компрессор тела запроса
 							compressor::Block block;
-							// Сжимаем тело запроса встроенным кодеком GZip
-							block.compress(this->_payload.data(), this->_payload.size(), compressor::method_t::GZIP, compressed);
+							// Метод сжатия тела запроса: обобщённый либо GZip по умолчанию
+							const compressor::method_t method = ((this->_requestMethod != compressor::method_t::NONE) ? this->_requestMethod : compressor::method_t::GZIP);
+							// Сжимаем тело запроса встроенным кодеком выбранного метода
+							block.compress(this->_payload.data(), this->_payload.size(), method, compressed);
 							// Переключаем отправляемое тело на сжатые данные
 							payload = compressed.data();
 							// Запоминаем размер сжатого тела запроса
 							size = compressed.size();
+							// Имя кодирования тела запроса: обобщённое либо gzip по умолчанию
+							const std::string encoding = (!this->_requestEncoding.empty() ? this->_requestEncoding : std::string("gzip"));
 							// Устанавливаем заголовок кодирования тела запроса
-							headers.emplace("Content-Encoding", "gzip", proto::http::headers_t::mode_t::REPLACE);
+							headers.emplace("Content-Encoding", encoding, proto::http::headers_t::mode_t::REPLACE);
 							// Устанавливаем длину сжатого тела запроса
 							headers.emplace("Content-Length", std::to_string(size), proto::http::headers_t::mode_t::REPLACE);
 						}
@@ -1365,6 +1373,19 @@ namespace {
 				this->_requestGzip = true;
 			}
 			/**
+			 * @brief Метод включения сжатия тела запроса обобщённым встроенным кодеком
+			 *
+			 * @param method   метод сжатия тела запроса
+			 * @param encoding имя кодирования тела запроса
+			 *
+			 */
+			void requestCompressed(const compressor::method_t method, const std::string_view encoding) noexcept {
+				// Запоминаем метод сжатия тела запроса
+				this->_requestMethod = method;
+				// Запоминаем имя кодирования тела запроса
+				this->_requestEncoding.assign(encoding.data(), encoding.size());
+			}
+			/**
 			 * @brief Метод включения мультипротокольного режима сервера
 			 *
 			 */
@@ -1464,7 +1485,7 @@ namespace {
 			 * @brief Конструктор класса "WebFacadeHarness"
 			 *
 			 */
-			explicit WebFacadeHarness(const proto::http::version_t version = proto::http::version_t::HTTP1_1, QuicSecurity * security = nullptr, const proto::http::auth_t::type_t scheme = proto::http::auth_t::type_t::NONE, const proto::http::auth_t::hash_t hash = proto::http::auth_t::hash_t::SHA256, const tls::coder::id_t cts = 0, const tls::coder::id_t ctl = 0) noexcept : _notifier(), _watchdog(0), _server(), _client(), _port(0), _result(), _version(version), _type(event::type_t::NONE), _protocol(event::protocol_t::NONE), _method(proto::http::method_t::POST), _security(security), _requestMode(0), _responseMode(0), _rid(0), _clientPing(false), _serverPing(false), _serverPingSent(false), _pingUnsupported(false), _token(42), _redirectCode(0), _redirectLoop(false), _redirectLocation(), _portB(0), _crossOrigin(false), _listeningB(false), _sameListenerB(false), _payload("Hello"), _multi(false), _absolute(false), _requestGzip(false), _forceEncoding(), _redirectLimit(15), _compressors(), _codecs(), _codecRefuse(false), _scheme(scheme), _hash(hash), _cts(cts), _ctl(ctl), _browserFid(0) {}
+			explicit WebFacadeHarness(const proto::http::version_t version = proto::http::version_t::HTTP1_1, QuicSecurity * security = nullptr, const proto::http::auth_t::type_t scheme = proto::http::auth_t::type_t::NONE, const proto::http::auth_t::hash_t hash = proto::http::auth_t::hash_t::SHA256, const tls::coder::id_t cts = 0, const tls::coder::id_t ctl = 0) noexcept : _notifier(), _watchdog(0), _server(), _client(), _port(0), _result(), _version(version), _type(event::type_t::NONE), _protocol(event::protocol_t::NONE), _method(proto::http::method_t::POST), _security(security), _requestMode(0), _responseMode(0), _rid(0), _clientPing(false), _serverPing(false), _serverPingSent(false), _pingUnsupported(false), _token(42), _redirectCode(0), _redirectLoop(false), _redirectLocation(), _portB(0), _crossOrigin(false), _listeningB(false), _sameListenerB(false), _payload("Hello"), _multi(false), _absolute(false), _requestGzip(false), _requestMethod(compressor::method_t::NONE), _requestEncoding(), _forceEncoding(), _redirectLimit(15), _compressors(), _codecs(), _codecRefuse(false), _scheme(scheme), _hash(hash), _cts(cts), _ctl(ctl), _browserFid(0) {}
 	};
 }
 
@@ -3962,4 +3983,134 @@ TEST_F(WebFacadeTest, Http3PingOverTcpRefused){
 	ASSERT_FALSE(client.ping(424242));
 	// Повторный PING без QUIC-транспорта обязан отказать так же
 	ASSERT_FALSE(client.ping(424242));
+}
+
+/**
+ * @brief Метод проверки декодирования тела запроса методом LZ4 поверх HTTP/1.1
+ *
+ */
+TEST_F(WebFacadeTest, CompressLz4RequestHttp1){
+	// Создаём интеграционное окружение со сжатым запросом LZ4
+	WebFacadeHarness harness(proto::http::version_t::HTTP1_1);
+	// Включаем встроенный кодек LZ4 на обеих сторонах
+	harness.compressors({compressor::method_t::LZ4});
+	// Сжимаем тело запроса встроенным кодеком LZ4 с кодированием lz4
+	harness.payload(256);
+	// Сжимаем тело запроса встроенным кодеком LZ4 с кодированием lz4
+	harness.requestCompressed(compressor::method_t::LZ4, "lz4");
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что сервер декодировал блочный фрейм сжатого запроса
+	ASSERT_EQ(result.request, std::string(256, 'A'));
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+}
+
+/**
+ * @brief Метод проверки декодирования тела запроса методом BZIP2 поверх HTTP/1.1
+ *
+ */
+TEST_F(WebFacadeTest, CompressBzip2RequestHttp1){
+	// Создаём интеграционное окружение со сжатым запросом BZIP2
+	WebFacadeHarness harness(proto::http::version_t::HTTP1_1);
+	// Включаем встроенный кодек BZIP2 на обеих сторонах
+	harness.compressors({compressor::method_t::BZIP2});
+	// Сжимаем тело запроса встроенным кодеком BZIP2 с кодированием bzip2
+	harness.requestCompressed(compressor::method_t::BZIP2, "bzip2");
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что сервер декодировал тело сжатого запроса
+	ASSERT_EQ(result.request, "Hello");
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+}
+
+/**
+ * @brief Метод проверки декодирования тела запроса методом LZMA поверх HTTP/1.1
+ *
+ */
+TEST_F(WebFacadeTest, CompressLzmaRequestHttp1){
+	// Создаём интеграционное окружение со сжатым запросом LZMA
+	WebFacadeHarness harness(proto::http::version_t::HTTP1_1);
+	// Включаем встроенный кодек LZMA на обеих сторонах
+	harness.compressors({compressor::method_t::LZMA});
+	// Сжимаем тело запроса встроенным кодеком LZMA с кодированием lzma
+	harness.requestCompressed(compressor::method_t::LZMA, "lzma");
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что сервер декодировал тело сжатого запроса
+	ASSERT_EQ(result.request, "Hello");
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+}
+
+/**
+ * @brief Метод проверки декодирования тела запроса методом SNAPPY поверх HTTP/1.1
+ *
+ */
+TEST_F(WebFacadeTest, CompressSnappyRequestHttp1){
+	// Создаём интеграционное окружение со сжатым запросом SNAPPY
+	WebFacadeHarness harness(proto::http::version_t::HTTP1_1);
+	// Включаем встроенный кодек SNAPPY на обеих сторонах
+	harness.compressors({compressor::method_t::SNAPPY});
+	// Сжимаем тело запроса встроенным кодеком SNAPPY с кодированием snappy
+	harness.requestCompressed(compressor::method_t::SNAPPY, "snappy");
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что сервер декодировал тело сжатого запроса
+	ASSERT_EQ(result.request, "Hello");
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+}
+
+/**
+ * @brief Метод проверки декодирования тела запроса методом LIZARD поверх HTTP/1.1
+ *
+ */
+TEST_F(WebFacadeTest, CompressLizardRequestHttp1){
+	// Создаём интеграционное окружение со сжатым запросом LIZARD
+	WebFacadeHarness harness(proto::http::version_t::HTTP1_1);
+	// Включаем встроенный кодек LIZARD на обеих сторонах
+	harness.compressors({compressor::method_t::LIZARD});
+	// Сжимаем тело запроса встроенным кодеком LIZARD с кодированием lizard
+	harness.payload(256);
+	// Сжимаем тело запроса встроенным кодеком LIZARD с кодированием lizard
+	harness.requestCompressed(compressor::method_t::LIZARD, "lizard");
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что сервер декодировал блочный фрейм сжатого запроса
+	ASSERT_EQ(result.request, std::string(256, 'A'));
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+}
+
+/**
+ * @brief Метод проверки декодирования тела запроса методом DENSITY поверх HTTP/1.1
+ *
+ */
+TEST_F(WebFacadeTest, CompressDensityRequestHttp1){
+	// Создаём интеграционное окружение со сжатым запросом DENSITY
+	WebFacadeHarness harness(proto::http::version_t::HTTP1_1);
+	// Включаем встроенный кодек DENSITY на обеих сторонах
+	harness.compressors({compressor::method_t::DENSITY});
+	// Сжимаем тело запроса встроенным кодеком DENSITY с кодированием density
+	harness.requestCompressed(compressor::method_t::DENSITY, "density");
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что сервер декодировал тело сжатого запроса
+	ASSERT_EQ(result.request, "Hello");
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
 }

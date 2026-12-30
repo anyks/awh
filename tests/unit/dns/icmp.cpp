@@ -743,3 +743,152 @@ TEST_F(DNSUnitFixture, IcmpEmptySourceAndTarget) {
 	// Инициализируем клиента после пустых настроек
 	ASSERT_TRUE(icmp.init(awh::event::family_t::IPV4));
 }
+
+/**
+ * @brief Проверка установки назначения ICMP-клиента доменным именем и объектами адресации
+ *
+ * @details Доменное имя петли обязано разрешаться в адрес назначения, а
+ *          готовые объекты адресации шестой версии обязаны приниматься и
+ *          назначением, и источником с последующей инициализацией
+ *
+ */
+TEST_F(DNSUnitFixture, IcmpSetTargetByDomainNameAndIpv6Objects) {
+	// Создаём объект ICMP-клиента
+	awh::unit::icmp_t icmp;
+	// Устанавливаем адрес назначения доменным именем петли
+	ASSERT_TRUE(icmp.setTarget("localhost"));
+	// Формируем адрес назначения шестой версии объектом
+	std::unique_ptr <awh::net::addr_net_ipv6_t> target = std::make_unique <awh::net::addr_net_ipv6_t> ();
+	// Задаём последнему байту адреса назначения единицу петли
+	target->address[15] = 1;
+	// Устанавливаем адрес назначения готовым объектом шестой версии
+	ASSERT_TRUE(icmp.setTarget(target.get()));
+	// Формируем адрес источника шестой версии объектом
+	std::unique_ptr <awh::net::addr_net_ipv6_t> source = std::make_unique <awh::net::addr_net_ipv6_t> ();
+	// Задаём последнему байту адреса источника единицу петли
+	source->address[15] = 1;
+	// Устанавливаем адрес источника готовым объектом шестой версии
+	ASSERT_TRUE(icmp.setSource(source.get()));
+	// Инициализируем клиента шестой версии с объектными адресами
+	ASSERT_TRUE(icmp.init(awh::event::family_t::IPV6));
+	// Проверяем семейство события после инициализации
+	ASSERT_EQ(icmp.family(), awh::event::family_t::IPV6);
+	// Проверяем статус события после инициализации
+	ASSERT_EQ(icmp.status(), awh::event::status_t::LAUNCHED);
+}
+
+/**
+ * @brief Проверка асинхронного пинга петли по доменному имени
+ *
+ * @details Назначение, установленное доменным именем, обязано дойти до
+ *          настоящего обмена: ответ петли обязан прийти функцией
+ *          обратного вызова с идентификатором запроса
+ *
+ */
+TEST_F(DNSUnitFixture, IcmpAsyncPingByDomainName) {
+	// Создаём объект ICMP-клиента
+	awh::unit::icmp_t icmp;
+	// Устанавливаем адрес назначения доменным именем петли
+	ASSERT_TRUE(icmp.setTarget("localhost"));
+	// Устанавливаем срок ожидания ответа
+	icmp.setTimeout(2000);
+	// Инициализируем клиента
+	ASSERT_TRUE(icmp.init(awh::event::family_t::IPV4));
+	// Полученный идентификатор запроса
+	awh::unit::icmp_t::id_t receivedId = 0;
+	// Признак получения ответа функцией обратного вызова
+	bool answered = false;
+	/**
+	 * Устанавливаем функцию обратного вызова на получение ответа
+	 */
+	icmp.on <void (const awh::unit::icmp_t::id_t, const awh::unit::icmp_t::response_t &)> (
+		"ping", [&icmp, &receivedId, &answered](const awh::unit::icmp_t::id_t id, const awh::unit::icmp_t::response_t &) noexcept -> void {
+			// Запоминаем полученный идентификатор запроса
+			receivedId = id;
+			// Отмечаем получение ответа
+			answered = true;
+			// Останавливаем работу клиента
+			icmp.stop();
+		}, std::placeholders::_1, std::placeholders::_2
+	);
+	// Идентификатор запускаемого запроса
+	const awh::unit::icmp_t::id_t issued = icmp.issue();
+	/**
+	 * Устанавливаем функцию обратного вызова на запуск клиента
+	 */
+	icmp.on <void (const awh::event::status_t)> (
+		"status", [&icmp, issued](const awh::event::status_t status) noexcept -> void {
+			// Если клиент запущен
+			if(status == awh::event::status_t::LAUNCHED)
+				// Запускаем асинхронный пинг петли по доменному имени
+				(void)icmp.ping(issued, 1, awh::unit::icmp_t::mode_t::ASYNC);
+		}, std::placeholders::_1
+	);
+	// Запускаем работу клиента
+	icmp.start();
+	// Проверяем получение ответа петли по доменному имени
+	ASSERT_TRUE(answered);
+	// Проверяем идентификатор полученного ответа
+	ASSERT_EQ(receivedId, issued);
+}
+
+/**
+ * @brief Проверка асинхронного пинга шестой версии с установленным источником
+ *
+ * @details Асинхронный обмен шестой версии с адресом источника обязан
+ *          запускаться и принимать ответ петли функцией обратного вызова
+ *
+ */
+TEST_F(DNSUnitFixture, IcmpAsyncPingV6WithSource) {
+	// Создаём объект ICMP-клиента
+	awh::unit::icmp_t icmp;
+	// Устанавливаем адрес назначения петли шестой версии
+	ASSERT_TRUE(icmp.setTarget("::1"));
+	// Устанавливаем адрес источника петли шестой версии
+	ASSERT_TRUE(icmp.setSource("::1"));
+	// Устанавливаем срок ожидания ответа
+	icmp.setTimeout(2000);
+	// Полученный идентификатор запроса
+	awh::unit::icmp_t::id_t receivedId = 0;
+	// Признак получения ответа функцией обратного вызова
+	bool answered = false;
+	// Признак успешного запуска асинхронного пинга
+	bool launched = false;
+	/**
+	 * Устанавливаем функцию обратного вызова на получение ответа
+	 */
+	icmp.on <void (const awh::unit::icmp_t::id_t, const awh::unit::icmp_t::response_t &)> (
+		"ping", [&icmp, &receivedId, &answered](const awh::unit::icmp_t::id_t id, const awh::unit::icmp_t::response_t &) noexcept -> void {
+			// Запоминаем полученный идентификатор запроса
+			receivedId = id;
+			// Отмечаем получение ответа
+			answered = true;
+			// Останавливаем работу клиента
+			icmp.stop();
+		}, std::placeholders::_1, std::placeholders::_2
+	);
+	// Идентификатор запускаемого запроса
+	const awh::unit::icmp_t::id_t issued = icmp.issue();
+	/**
+	 * Устанавливаем функцию обратного вызова на запуск клиента
+	 */
+	icmp.on <void (const awh::event::status_t)> (
+		"status", [&icmp, issued, &launched](const awh::event::status_t status) noexcept -> void {
+			// Если клиент запущен
+			if(status == awh::event::status_t::LAUNCHED){
+				// Запускаем асинхронный пинг петли шестой версии
+				launched = icmp.ping(issued, 1, awh::unit::icmp_t::mode_t::ASYNC);
+			}
+		}, std::placeholders::_1
+	);
+	// Инициализируем клиента шестой версии адресации
+	ASSERT_TRUE(icmp.init(awh::event::family_t::IPV6));
+	// Запускаем работу клиента
+	icmp.start();
+	// Проверяем успешный запуск асинхронного пинга
+	ASSERT_TRUE(launched);
+	// Проверяем получение ответа петли шестой версии
+	ASSERT_TRUE(answered);
+	// Проверяем идентификатор полученного ответа
+	ASSERT_EQ(receivedId, issued);
+}

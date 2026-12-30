@@ -142,6 +142,16 @@ namespace {
 	 */
 	static constexpr const char * CONTENT_DOMAIN = "doh-content.test";
 	/**
+	 * @brief Доменное имя проверки отказа соединением по кадру GOAWAY
+	 *
+	 */
+	static constexpr const char * GOAWAY_DOMAIN = "doh-goaway.test";
+	/**
+	 * @brief Доменное имя проверки сброса потока кадром RST_STREAM
+	 *
+	 */
+	static constexpr const char * RST_DOMAIN = "doh-rst.test";
+	/**
 	 * @brief Доменное имя проверки повтора после таймаута
 	 *
 	 */
@@ -315,6 +325,10 @@ class DOHStubServer {
 		uint32_t _ignore;
 		// Признак молчания сервера
 		bool _silent;
+		// Признак отказа сервером соединением кадром GOAWAY вместо ответа
+		bool _goaway;
+		// Признак сброса сервером потока кадром RST_STREAM вместо ответа
+		bool _rst;
 		// Признак включения ECH на сервере
 		bool _withEch;
 	private:
@@ -550,6 +564,20 @@ class DOHStubServer {
 					if(this->_ignore > 0){
 						// Уменьшаем число пропускаемых запросов
 						this->_ignore--;
+						// Завершаем обработку запроса
+						return true;
+					}
+					// Если включён отказ кадров GOAWAY — отказываем соединению вместо ответа
+					if(this->_goaway){
+						// Отправляем серверный кадр GOAWAY с завершением соединения
+						parser->sendGoaway(proto::http::parser_http2_t::error_t::NO_ERROR, "stub goaway");
+						// Завершаем обработку запроса
+						return true;
+					}
+					// Если включён сброс потока — сбрасываем поток вместо ответа
+					if(this->_rst){
+						// Отправляем серверный сброс потока
+						parser->sendRstStream(sid, proto::http::parser_http2_t::error_t::INTERNAL_ERROR);
 						// Завершаем обработку запроса
 						return true;
 					}
@@ -908,6 +936,26 @@ class DOHStubServer {
 			// Запоминаем число первых запросов без ответа
 			this->_ignore = count;
 		}
+		/**
+		 * @brief Метод включения отказа соединением кадром GOAWAY
+		 *
+		 * @param enabled признак отказа кадром GOAWAY вместо ответа
+		 *
+		 */
+		void goaway(const bool enabled) noexcept {
+			// Запоминаем признак отказа кадром GOAWAY
+			this->_goaway = enabled;
+		}
+		/**
+		 * @brief Метод включения сброса потока кадром RST_STREAM
+		 *
+		 * @param enabled признак сброса потока кадром RST_STREAM вместо ответа
+		 *
+		 */
+		void rstStream(const bool enabled) noexcept {
+			// Запоминаем признак сброса потока кадром RST_STREAM
+			this->_rst = enabled;
+		}
 	public:
 		/**
 		 * @brief Метод запуска сервера
@@ -1057,7 +1105,7 @@ class DOHStubServer {
 		 */
 		explicit DOHStubServer(const std::string & certificate, const std::string & privateKey) noexcept :
 		 _fd(-1), _port(0), _cts(0), _certificate(certificate), _privateKey(privateKey),
-		 _delay(0), _ignore(0), _silent(false), _withEch(false),
+		 _delay(0), _ignore(0), _silent(false), _goaway(false), _rst(false), _withEch(false),
 		 _status(200), _contentType("application/dns-message"),
 		 _method(proto::http::method_t::NONE),
 		 _running(false), _received(0), _connections(0),
@@ -1565,4 +1613,62 @@ TEST_F(DOHUnitFixture, DohEmptyPathResolve) {
 	server.stop();
 	// Проверяем завершение обмена без зависания: адрес либо отказ
 	ASSERT_TRUE(result.outcome.resolved || result.outcome.failed || result.errored) << "no outcome with empty DoH path";
+}
+
+/**
+ * @brief Проверка отказа активного запроса DoH кадром GOAWAY сервера
+ *
+ * @details Кадр GOAWAY при активном потоке запроса обязан завершать
+ *          разрешение отказом с ошибкой, а не зависанием обмена
+ *
+ */
+TEST_F(DOHUnitFixture, DohGoawayRefusesActiveRequest) {
+	// Создаём подставной DoH-сервер
+	DOHStubServer server(this->_certificate, this->_privateKey);
+	// Включаем отказ соединением кадром GOAWAY вместо ответа
+	server.goaway(true);
+	// Запускаем сервер, отвечающий сразу
+	ASSERT_TRUE(server.start(0, false));
+	// Создаём резолвер
+	awh::unit::dns_t dns(awh::event::family_t::IPV4);
+	// Настраиваем резолвер на подставной сервер
+	this->setupDoh(dns, server, TEST_DELAY, 1);
+	// Разрешаем доменное имя
+	const doh_outcome_t result = this->resolveDoh(dns, {GOAWAY_DOMAIN});
+	// Останавливаем подставной сервер
+	server.stop();
+	// Проверяем отсутствие полученного адреса при GOAWAY
+	ASSERT_FALSE(result.outcome.resolved);
+	// Проверяем отказ разрешения при GOAWAY
+	ASSERT_TRUE(result.outcome.failed);
+	// Проверяем упоминание GOAWAY в описании ошибки
+	ASSERT_NE(result.description.find("GOAWAY"), std::string::npos) << result.description;
+}
+
+/**
+ * @brief Проверка отказа активного запроса DoH сбросом потока RST_STREAM
+ *
+ * @details Кадр RST_STREAM активного потока обязан завершать разрешение
+ *          отказом либо ошибкой, а не зависанием обмена
+ *
+ */
+TEST_F(DOHUnitFixture, DohRstStreamRefusesActiveRequest) {
+	// Создаём подставной DoH-сервер
+	DOHStubServer server(this->_certificate, this->_privateKey);
+	// Включаем сброс потока кадром RST_STREAM вместо ответа
+	server.rstStream(true);
+	// Запускаем сервер, отвечающий сразу
+	ASSERT_TRUE(server.start(0, false));
+	// Создаём резолвер
+	awh::unit::dns_t dns(awh::event::family_t::IPV4);
+	// Настраиваем резолвер на подставной сервер
+	this->setupDoh(dns, server, TEST_DELAY, 1);
+	// Разрешаем доменное имя
+	const doh_outcome_t result = this->resolveDoh(dns, {RST_DOMAIN});
+	// Останавливаем подставной сервер
+	server.stop();
+	// Проверяем отсутствие полученного адреса при сбросе потока
+	ASSERT_FALSE(result.outcome.resolved);
+	// Проверяем завершение отказом либо ошибкой при сбросе потока
+	ASSERT_TRUE(result.outcome.failed || result.errored) << "no refusal on RST_STREAM";
 }

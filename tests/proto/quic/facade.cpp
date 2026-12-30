@@ -128,6 +128,8 @@ namespace {
 		bool ecn = false;
 		// Признак второго слушателя QUIC на том же фасаде сервера (порт _port + targetPortOffset)
 		bool secondListener = false;
+		// Признак включения кластера мастера QUIC-сервера с одним рабочим процессом
+		bool clusterMaster = false;
 	};
 	/**
 	 * @brief Итоги прогона сквозного обмена
@@ -667,6 +669,13 @@ namespace {
 				this->_server->params(params);
 				// Устанавливаем режим уведомления о перегрузке пути сервера
 				this->_server->ecn(this->_config.ecn);
+				// Устанавливаем режим кластера мастера при заказе прогона
+				if(this->_config.clusterMaster){
+					// Включаем кластер сервера для заведения объекта кластера при запуске
+					this->_server->clusterMode(event::mode_t::ENABLED);
+					// Задаём один рабочий процесс: ноль включил бы автоматическое число (половина ядер)
+					this->_server->clusterCount(1);
+				}
 				// Устанавливаем хост сервера на локальной петле
 				this->_server->setHost("127.0.0.1");
 				// Устанавливаем порт прослушивания сервера
@@ -795,7 +804,7 @@ class QuicFacadeTest : public testing::Test {
 		 */
 		void SetUp() override {
 			// Отключаем вывод логов в тестовом окружении
-			awh::log::level(awh::log::level_t::NONE);
+			awh::log::level(awh::log::level_t::WARNING);
 			// Инициализируем тестовое окружение транспортной безопасности
 			this->_security = std::make_unique <QuicSecurity> ();
 		}
@@ -1893,4 +1902,40 @@ TEST_F(QuicFacadeTest, UnitRepeatedPauseRefusalsWithoutConnection){
 	ASSERT_EQ(client.open(false), awh::proto::quic::connection_t::INVALID_STREAM);
 	// Повторное открытие потока без соединения обязано дать недействительный поток
 	ASSERT_EQ(client.open(true), awh::proto::quic::connection_t::INVALID_STREAM);
+}
+
+/**
+ * @brief Проверка живого эхо-обмена QUIC-сервера с включённым кластером мастера
+ *
+ * @details Включённый кластер с одним рабочим процессом обязан поднимать
+ *          воркер и не ломать обмен: соединение обслуживает воркер, эхо
+ *          совпадает с отправленной нагрузкой, а счётчик принятых сервером
+ *          октетов у мастера остаётся нулевым, поскольку обновляется в памяти
+ *          дочернего процесса, невидимой родительскому
+ *
+ */
+TEST_F(QuicFacadeTest, ClusterMasterEchoCompletes){
+	// Конфигурация прогона: простое эхо с кластером мастера
+	config_t config;
+	// Устанавливаем сценарий простого эхо
+	config.scenario = scenario_t::ECHO;
+	// Устанавливаем размер нагрузки потока
+	config.payload = 256;
+	// Заказываем включённый кластер мастера с одним рабочим процессом
+	config.clusterMaster = true;
+	// Создаём интеграционное окружение фасадов
+	Harness harness(config, this->pickPort(), this->_security.get());
+	// Прогоняем сквозной обмен с включённым кластером
+	const result_t result = harness.execute(15000);
+	std::fprintf(stderr, "RESULT connected=%d completed=%d timedOut=%d echo=%d bytes=%zu first=%zu\n", (int)result.connected, (int)result.completed, (int)result.timedOut, (int)result.streamEchoMatched, result.serverBytes, result.firstSendReturn);
+	// Проверяем, что прогон не прерван сторожевым таймаутом
+	ASSERT_FALSE(result.timedOut) << "cluster master echo timed out";
+	// Проверяем, что соединение установлено
+	ASSERT_TRUE(result.connected);
+	// Проверяем, что обмен завершён штатно
+	ASSERT_TRUE(result.completed);
+	// Проверяем, что эхо-ответ совпал с отправленной нагрузкой: обмен обслужил воркер
+	ASSERT_TRUE(result.streamEchoMatched);
+	// Счётчик мастера нулевой при обмене через воркер; полный счёт допустим лишь при обслуживании мастером
+	EXPECT_TRUE((result.serverBytes == 0) || (result.serverBytes == config.payload)) << "serverBytes=" << result.serverBytes;
 }
