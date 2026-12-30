@@ -925,8 +925,14 @@ bool awh::unit::NTP::init(const event::family_t family) noexcept {
 							break;
 						}
 					}
-					// Устанавливаем адрес сервера назначения
-					result = engine::target::set(this->_client.eid, this->_client.servers.get(family));
+					// Получаем адрес сервера назначения
+					const net::addr_t * target = this->_client.servers.get(family);
+					// Если адрес сервера назначения получен
+					if(target != nullptr)
+						// Устанавливаем адрес сервера назначения
+						result = engine::target::set(this->_client.eid, target);
+					// Если адрес сервера назначения не получен
+					else result = false;
 				} break;
 				// Для семейства IPv6
 				case static_cast <uint8_t> (event::family_t::IPV6): {
@@ -942,14 +948,52 @@ bool awh::unit::NTP::init(const event::family_t family) noexcept {
 							break;
 						}
 					}
-					// Устанавливаем адрес сервера назначения
-					result = engine::target::set(this->_client.eid, this->_client.servers.get(family));
+					// Получаем адрес сервера назначения
+					const net::addr_t * target = this->_client.servers.get(family);
+					// Если адрес сервера назначения получен
+					if(target != nullptr)
+						// Устанавливаем адрес сервера назначения
+						result = engine::target::set(this->_client.eid, target);
+					// Если адрес сервера назначения не получен
+					else result = false;
 				} break;
+			}
+			// Если адрес сервера назначения не установлен
+			if(!result){
+				// Удаляем событие NTP-клиента
+				engine::io::destroy(this->_client.eid);
+				// Сбрасываем идентификатор события NTP-клиента
+				this->_client.eid = 0;
+				// Получаем идентификатор функции обратного вызова
+				const callback_t::id_t fid = this->_callback.id("error");
+				// Если функция обратного вызова установлена
+				if(this->_callback.is(fid))
+					// Передаём код ошибки в функцию обратного вызова
+					this->_callback.call <void (const event::id_t, const event::error_t, const string &)> (fid, 0, event::error_t::INVALID_ADDRESS, "Target address is not set");
+				// Возвращаем результат
+				return false;
 			}
 			// Если адрес сервера назначения установлен
 			if(result){
 				// Если адрес сети для выполнения запроса установлен
 				if(this->_client.source != nullptr){
+					// Ожидаемый размер адреса источника
+					const uint8_t expectedSize = (static_cast <uint8_t> (family) == static_cast <uint8_t> (event::family_t::IPV6) ? 16 : 4);
+					// Если семейство адреса источника не совпадает с семейством события
+					if(this->_client.source->size != expectedSize){
+						// Удаляем событие NTP-клиента
+						engine::io::destroy(this->_client.eid);
+						// Сбрасываем идентификатор события NTP-клиента
+						this->_client.eid = 0;
+						// Получаем идентификатор функции обратного вызова
+						const callback_t::id_t fid = this->_callback.id("error");
+						// Если функция обратного вызова установлена
+						if(this->_callback.is(fid))
+							// Передаём код ошибки в функцию обратного вызова
+							this->_callback.call <void (const event::id_t, const event::error_t, const string &)> (fid, 0, event::error_t::INVALID_ADDRESS, "Source address family mismatch");
+						// Возвращаем результат
+						return false;
+					}
 					/**
 					 * Определяем семейство события
 					 */
