@@ -132,6 +132,10 @@ namespace {
 			bool _parallelMode;
 			// Признак проверки CONNECT-туннеля
 			bool _connectMode;
+			// Признак проверки запроса HEAD с ответом без тела
+			bool _headMode;
+			// Признак проверки ответа 204 без тела
+			bool _noContentMode;
 			// Окружение транспортной безопасности
 			QuicSecurity * _security;
 			// Фасад сервера-источника HTTP/1
@@ -288,6 +292,19 @@ namespace {
 					// Выходим из метода
 					return;
 				}
+				// Если проверяется ответ без тела — отдаём только заголовки
+				if((this->_headMode || this->_noContentMode) && (this->_originRx.find("\r\n\r\n") != std::string::npos)){
+					// Помечаем приём запроса источником
+					this->_result.originRequested = true;
+					// Отвечаем заголовками с кодом по режиму без тела
+					const std::string reply = (this->_noContentMode ? "HTTP/1.1 204 No Content\r\nContent-Length: 0\r\nConnection: close\r\n\r\n" : "HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: close\r\n\r\nh3-ok");
+					// Отправляем ответ источнику запроса
+					this->_origin->send(eid, reply.data(), reply.size());
+					// Очищаем накопление запроса
+					this->_originRx.clear();
+					// Выходим из метода
+					return;
+				}
 				// Если заголовки запроса приняты — отдаём большое тело
 				if(this->_originRx.find("\r\n\r\n") != std::string::npos){
 					// Помечаем приём запроса источником
@@ -388,7 +405,7 @@ namespace {
 					return;
 				}
 				// Дописываем псевдо-заголовок метода
-				fields.emplace_back(":method", (this->_requestMode ? "POST" : "GET"));
+				fields.emplace_back(":method", (this->_headMode ? "HEAD" : (this->_requestMode ? "POST" : "GET")));
 				// Дописываем псевдо-заголовок схемы
 				fields.emplace_back(":scheme", "http");
 				// Дописываем псевдо-заголовок пути
@@ -524,6 +541,12 @@ namespace {
 						// Запоминаем код состояния
 						this->_result.code = static_cast <const awh::proto::http::response_t *> (provider)->code;
 						/**
+						 * Если проверяются ответы без тела — завершаем обмен по заголовкам
+						 */
+						if(this->_headMode || this->_noContentMode)
+							// Завершаем обмен по полученным заголовкам ответа без тела
+							this->finish();
+						/**
 						 * Если проверяется CONNECT-туннель — отправляем данные после ответа 200
 						 */
 						if(this->_connectMode && (this->_result.code == 200) && !this->_tunnelSent){
@@ -626,8 +649,8 @@ namespace {
 			 * @param security   окружение транспортной безопасности
 			 *
 			 */
-			H3Harness(const uint16_t originPort, const uint16_t proxyPort, QuicSecurity * security, const bool requestMode = false, const bool parallelMode = false, const bool connectMode = false) noexcept :
-			 _originPort(originPort), _proxyPort(proxyPort), _requestMode(requestMode), _parallelMode(parallelMode), _connectMode(connectMode), _security(security),
+			H3Harness(const uint16_t originPort, const uint16_t proxyPort, QuicSecurity * security, const bool requestMode = false, const bool parallelMode = false, const bool connectMode = false, const bool headMode = false, const bool noContentMode = false) noexcept :
+			 _originPort(originPort), _proxyPort(proxyPort), _requestMode(requestMode), _parallelMode(parallelMode), _connectMode(connectMode), _headMode(headMode), _noContentMode(noContentMode), _security(security),
 			 _originRx{""}, _stream(awh::proto::quic::connection_t::INVALID_STREAM), _streamSecond(awh::proto::quic::connection_t::INVALID_STREAM), _tunnelSent(false), _finishing(false) {}
 			/**
 			 * @brief Деструктор класса "H3Harness"
@@ -790,4 +813,42 @@ TEST_F(HttpProxyH3Test, ServerRefusalsOnUnknownEvents){
 	server.destroy(eid);
 	// Повторное разрушение снятого события обязано быть безопасным
 	server.destroy(eid);
+}
+
+/**
+ * @brief Тест ответа на HEAD-запрос без тела через HTTP/3
+ *
+ */
+TEST_F(HttpProxyH3Test, ForwardHeadNoBody){
+	// Создаём интеграционное окружение HTTP/3 с HEAD-запросом
+	H3Harness harness(this->pickPort(), this->pickPort(), this->_security.get(), false, false, false, true);
+	// Запускаем прогон обмена
+	const h3_result_t result = harness.execute(30000);
+	// Проверяем отсутствие сторожевого таймаута
+	ASSERT_FALSE(result.timedOut) << "h3 head timed out";
+	// Проверяем, что клиент подключился к прокси
+	ASSERT_TRUE(result.connected);
+	// Проверяем, что обмен завершён штатно
+	ASSERT_TRUE(result.completed);
+	// Проверяем код состояния ответа
+	ASSERT_EQ(result.code, 200u);
+}
+
+/**
+ * @brief Тест ответа 204 без тела через HTTP/3
+ *
+ */
+TEST_F(HttpProxyH3Test, ForwardNoContent204){
+	// Создаём интеграционное окружение HTTP/3 с ответом 204
+	H3Harness harness(this->pickPort(), this->pickPort(), this->_security.get(), false, false, false, false, true);
+	// Запускаем прогон обмена
+	const h3_result_t result = harness.execute(30000);
+	// Проверяем отсутствие сторожевого таймаута
+	ASSERT_FALSE(result.timedOut) << "h3 no-content timed out";
+	// Проверяем, что клиент подключился к прокси
+	ASSERT_TRUE(result.connected);
+	// Проверяем, что обмен завершён штатно
+	ASSERT_TRUE(result.completed);
+	// Проверяем код состояния ответа без тела
+	ASSERT_EQ(result.code, 204u);
 }

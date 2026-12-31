@@ -5067,3 +5067,127 @@ TEST_F(FacadeFixture, ServerClusterLocalSettingsWithoutStart) {
 	// Устанавливаем пустое имя кластера: обязано быть безопасным
 	server.clusterName("");
 }
+
+/**
+ * @brief Проверка готовности клиента по доменному имени назначения
+ *
+ * @details Клиент потокового транспорта с именем назначения, разрешаемым
+ *          локальным hosts-файлом резолвера, обязан приходить в готовность
+ *          с семейством, именем и разрешённым адресом петли
+ *
+ */
+TEST_F(FacadeFixture, ClientReadyByDomainName) {
+	// Отключаем вывод логов в тестовом окружении
+	awh::log::level(awh::log::level_t::NONE);
+	// Путь временного файла hosts клиента с суффиксом процесса
+	const std::string hostsPath = (std::string("/tmp/awh-client-ready-hosts-") + std::to_string(::getpid()));
+	// Содержимое hosts клиента: только петля с именем назначения
+	const std::string hostsContent = "127.0.0.1 clientready.test\n";
+	// Записываем файл hosts клиента
+	ASSERT_TRUE(awh::fs::write(hostsPath, hostsContent));
+	// Создаём DNS-резолвер клиента проверки: обязан переживать фасад
+	awh::unit::dns_t dns(awh::event::family_t::IPV4);
+	// Направляем клиентский резолвер на локальный файл hosts
+	dns.setHostsAddress(hostsPath);
+	// Фасад проверяемого клиента с резолвером
+	std::unique_ptr <client_t> client = std::make_unique <client_t> (&dns);
+	// Создаём событие клиента потокового транспорта
+	const awh::event::id_t eid = client->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Проверяем создание события клиента
+	ASSERT_NE(eid, 0);
+	// Устанавливаем имя назначения доменным именем
+	ASSERT_TRUE(client->setTarget("clientready.test"));
+	// Устанавливаем порт назначения на петле
+	client->setTargetPort(this->pickPort());
+	// Итоги готовности клиента по имени
+	struct outcome_t {
+		// Проверка завершена штатно
+		bool completed = false;
+		// Проверка прервана сторожевым таймаутом
+		bool timedOut = false;
+		// Семейство готовности клиента
+		event::family_t family = event::family_t::NONE;
+		// Имя готовности клиента
+		std::string host;
+		// Адрес готовности клиента
+		std::string target;
+	};
+	// Итоги проверки
+	outcome_t outcome;
+	// Флаг однократной остановки цикла (защита от повторного stop)
+	std::atomic <bool> finishing{false};
+	/**
+	 * Подписываем готовность клиента: семейство, имя и адрес обязаны запомниться
+	 */
+	client->on <void (const event::family_t, const std::string &, const std::string &)> ("ready", [&client, &outcome, &finishing](const event::family_t family, const std::string & host, const std::string & target) noexcept -> void {
+		// Запоминаем семейство готовности клиента
+		outcome.family = family;
+		// Запоминаем имя готовности клиента
+		outcome.host = host;
+		// Запоминаем адрес готовности клиента
+		outcome.target = target;
+		// Ожидаемое состояние флага завершения (проверка ещё не завершена)
+		bool expected = false;
+		// Атомарно захватываем однократное завершение проверки
+		if(finishing.compare_exchange_strong(expected, true)){
+			// Помечаем проверку завершённой штатно
+			outcome.completed = true;
+			// Останавливаем работу цикла событий клиента
+			client->stop();
+		}
+	}, _1, _2, _3);
+	// Обещание завершения работы фонового потока цикла событий
+	std::promise <void> finished;
+	// Ожидание завершения работы фонового потока цикла событий
+	std::future <void> waiter = finished.get_future();
+	// Запускаем клиента-лаунчера в фоновом потоке (start блокирует до остановки цикла)
+	std::thread worker([&client, &finished]() noexcept {
+		// Запускаем цикл событий клиента (блокирует поток до вызова stop)
+		client->start();
+		// Сигнализируем завершение работы фонового потока
+		finished.set_value();
+	});
+	// Ожидаем завершения проверки в пределах сторожевого таймаута
+	if(waiter.wait_for(std::chrono::milliseconds(8000)) == std::future_status::timeout){
+		// Помечаем прерывание проверки сторожевым таймаутом
+		outcome.timedOut = true;
+		// Будим цикл событий клиента для завершения фонового потока
+		client->stop();
+		// Ожидаем фактического завершения фонового потока с запасом
+		if(waiter.wait_for(std::chrono::seconds(5)) == std::future_status::timeout)
+			// Отпускаем фоновый поток, не дожидаясь его завершения
+			worker.detach();
+	}
+	// Дожидаемся завершения фонового потока, если он ещё идёт штатно
+	if(!outcome.timedOut)
+		// Дожидаемся завершения фонового потока штатно
+		worker.join();
+	// При таймауте поток цикла отпущен: фасад и резолвер живут до конца процесса
+	/**
+	 * Храним отпущенные фасад и резолвер до конца работы процесса
+	 */
+	static std::unique_ptr <client_t> abandonedClient;
+	// Хранилище отпущенного резолвера клиента
+	static std::unique_ptr <awh::unit::dns_t> abandonedDns;
+	// Если проверка прервана таймаутом - сохраняем фасад и резолвер
+	if(outcome.timedOut){
+		// Сохраняем клиент в хранилище отпущенных фасадов
+		abandonedClient = std::move(client);
+		// Сохраняем резолвер в хранилище отпущенных объектов
+		abandonedDns = std::make_unique <awh::unit::dns_t> (awh::event::family_t::IPV4);
+		// Отмечаем сохранённый резолвер оставляемым в хранилище
+		(void) abandonedDns;
+	}
+	// Проверка не должна прерываться сторожевым таймаутом
+	ASSERT_FALSE(outcome.timedOut);
+	// Готовность обязана наступить
+	ASSERT_TRUE(outcome.completed);
+	// Семейство готовности обязано быть IPv4
+	EXPECT_EQ(static_cast <uint8_t> (outcome.family), static_cast <uint8_t> (event::family_t::IPV4));
+	// Имя готовности обязано совпасть с именем назначения
+	EXPECT_EQ(outcome.host, "clientready.test");
+	// Адрес готовности обязан быть адресом петли из hosts
+	EXPECT_EQ(outcome.target, "127.0.0.1");
+	// Удаляем временный файл hosts клиента
+	(void) awh::fs::unlink(hostsPath);
+}

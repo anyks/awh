@@ -298,6 +298,39 @@ TEST_F(PortmapUnitFixture, PortmapUpnpList) {
 	}
 }
 
+
+/**
+ * @brief Проверка усечения перечня перенаправлений UPnP предельной длиной
+ *
+ * @details Устройство, отвечающее успехом без конца перечня, обязано
+ *          завершать обход на предельной длине с выдачей собранного
+ *
+ */
+TEST_F(PortmapUnitFixture, PortmapUpnpListTruncatedAtLimit) {
+	// Создаём поддельный шлюз с поддержкой UPnP
+	FakeIGD igd;
+	// Если гнёзда поддельного шлюза завести не удалось, испытание не проводится
+	if(!igd.ready()) GTEST_SKIP() << "SSDP port is occupied, the host has no local network address, or the loopback interface does not deliver multicast";
+	// Устанавливаем запредельное число перенаправлений в выдаваемом перечне
+	igd.entries = 2048;
+	// Запускаем поддельный шлюз
+	igd.start();
+	// Создаём объект модуля перенаправления портов
+	awh::unit::portmap_t portmap;
+	// Настраиваем модуль на поддельный шлюз
+	::setup(portmap);
+	// Ожидаем итог обращения к устройству
+	const outcome_t outcome = this->await(portmap, awh::unit::portmap_t::action_t::LIST);
+	// Останавливаем поддельный шлюз
+	igd.stop();
+	// Проверяем выдачу перечня без отказа
+	ASSERT_TRUE(outcome.answered) << "код отказа " << static_cast <int32_t> (outcome.error);
+	// Проверяем завершение обращения без отказа
+	ASSERT_FALSE(outcome.failed);
+	// Проверяем усечение перечня предельной длиной
+	ASSERT_EQ(outcome.mappings.size(), static_cast <size_t> (awh::unit::portmap_t::MAX_MAPPINGS));
+}
+
 /**
  * @brief Проверка приведения кодов отказа службы UPnP
  *

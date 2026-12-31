@@ -971,3 +971,54 @@ TEST_F(DNSUnitFixture, DnsCacheEmptyDomainAndAddress) {
 	// Очистка пустого домена обязана быть безопасной
 	dns.clearCache("");
 }
+
+/**
+ * @brief Проверка нулевого срока жизни записи кэша адресов
+ *
+ * @details Запись с нулевым сроком обязана сразу пропускаться извлечением,
+ *          а свежая запись тем же доменом обязана читаться следом
+ *
+ */
+TEST_F(DNSUnitFixture, DnsCacheZeroTtlSkipped) {
+	// Создаём объект DNS-резолвера
+	awh::unit::dns_t dns;
+	// Доменное имя проверки
+	const std::string domain = "cache-zerottl.test";
+	// Убираем остатки домена проверки из общего кэша прежними прогонами
+	dns.clearCache(domain);
+	// Добавляем запись с нулевым сроком жизни
+	dns.pushAddressToCache(domain, "203.0.113.61", 0);
+	// Извлечение записи с нулевым сроком обязано дать пустоту
+	ASSERT_EQ(dns.extractAddressFromCache(awh::event::family_t::IPV4, domain), "");
+	// Извлечение записи с нулевым сроком IPv6 обязано дать пустоту
+	ASSERT_EQ(dns.extractAddressFromCache(awh::event::family_t::IPV6, domain), "");
+	// Добавляем свежую запись тем же доменом
+	dns.pushAddressToCache(domain, "203.0.113.62", TEST_TTL);
+	// Свежая запись обязана читаться
+	ASSERT_EQ(dns.extractAddressFromCache(awh::event::family_t::IPV4, domain), "203.0.113.62");
+	// Убираем домен проверки из общего кэша
+	dns.clearCache(domain);
+}
+
+/**
+ * @brief Проверка кодирования пустого имени и имени из одной метки
+ *
+ * @details Пустое имя обязано отказывать кодированию пустой строкой,
+ *          одиночная метка обязана кодироваться без изменений,
+ *          а одиночная метка с корневой точкой обязана сохраняться
+ *
+ */
+TEST_F(DNSUnitFixture, DnsEncodeEmptyAndSingleLabel) {
+	// Создаём объект DNS-резолвера
+	awh::unit::dns_t dns;
+	// Кодирование пустого имени обязано отказать пустой строкой
+	ASSERT_EQ(dns.encode(""), "");
+	// Декодирование пустого имени обязано отказать пустой строкой
+	ASSERT_EQ(dns.decode(""), "");
+	// Кодирование одиночной метки обязано сохраняться без изменений
+	ASSERT_EQ(dns.encode("single"), "single");
+	// Кодирование одиночной метки с точкой обязано сохраняться с точкой
+	ASSERT_EQ(dns.encode("single."), "single.");
+	// Декодирование одиночной метки обязано сохраняться без изменений
+	ASSERT_EQ(dns.decode("single"), "single");
+}

@@ -5492,3 +5492,40 @@ TEST_F(WebsocketFacadeTest, ClientRepeatedPingWithoutConnection){
 	// Отправка после повторных PING обязана вернуть нуль
 	ASSERT_EQ(client.send("data", 4), 0U);
 }
+
+/**
+ * @brief Метод проверки отказа рукопожатия WebSocket с неразрешённым источником поверх HTTP/2
+ *
+ */
+TEST_F(WebsocketFacadeTest, ClientFacadeOriginDeniedH2){
+	// Создаём окружение двух фасадов поверх HTTP/2
+	ClientFacadeHarness harness(event::type_t::STREAM, event::protocol_t::TCP, proto::http::version_t::HTTP2);
+	// Разрешаем серверу единственный источник запроса
+	harness.origins({"http://allowed.local"});
+	// Устанавливаем клиенту неразрешённый источник запроса
+	harness.origin("http://denied.local");
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что клиентский фасад не получил переключения протокола
+	ASSERT_FALSE(result.upgraded);
+}
+
+/**
+ * @brief Метод проверки отказа рукопожатия WebSocket без заголовка источника при заданном списке
+ *
+ */
+TEST_F(WebsocketFacadeTest, ClientFacadeOriginMissingDenied){
+	// Создаём окружение двух фасадов поверх HTTP/1.1
+	ClientFacadeHarness harness;
+	// Разрешаем серверу единственный источник запроса
+	harness.origins({"http://allowed.local"});
+	// Источник запроса клиенту не устанавливаем: заголовок отсутствует
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что клиентский фасад не получил переключения протокола
+	ASSERT_FALSE(result.upgraded);
+}

@@ -804,7 +804,7 @@ class QuicFacadeTest : public testing::Test {
 		 */
 		void SetUp() override {
 			// Отключаем вывод логов в тестовом окружении
-			awh::log::level(awh::log::level_t::ALL);
+			awh::log::level(awh::log::level_t::NONE);
 			// Инициализируем тестовое окружение транспортной безопасности
 			this->_security = std::make_unique <QuicSecurity> ();
 		}
@@ -1927,7 +1927,6 @@ TEST_F(QuicFacadeTest, ClusterMasterEchoCompletes){
 	Harness harness(config, this->pickPort(), this->_security.get());
 	// Прогоняем сквозной обмен с включённым кластером
 	const result_t result = harness.execute(15000);
-	std::fprintf(stderr, "RESULT connected=%d completed=%d timedOut=%d echo=%d bytes=%zu first=%zu\n", (int)result.connected, (int)result.completed, (int)result.timedOut, (int)result.streamEchoMatched, result.serverBytes, result.firstSendReturn);
 	// Проверяем, что прогон не прерван сторожевым таймаутом
 	ASSERT_FALSE(result.timedOut) << "cluster master echo timed out";
 	// Проверяем, что соединение установлено

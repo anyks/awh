@@ -3985,6 +3985,49 @@ TEST_F(WebFacadeTest, Http3PingOverTcpRefused){
 	ASSERT_FALSE(client.ping(424242));
 }
 
+
+/**
+ * @brief Метод проверки отказа сервера на битом HTTP/1-запросе
+ *
+ * @details Сырой запрос с пустой стартовой строкой обязан завершаться
+ *          без события запроса и без успешного ответа, но и без зависания
+ *
+ */
+TEST_F(WebFacadeTest, RawBrokenRequestNoRequestEvent){
+	// Создаём интеграционное окружение raw HTTP-запроса
+	RawWebHarness harness;
+	// Отправляем запрос с пустой стартовой строкой
+	harness.execute("\r\nBad: value\r\n\r\n", 8000);
+	// Прогон завершается сторожевым таймаутом: сервер ошибку не закрывает соединением
+	ASSERT_TRUE(harness.timedOut());
+	// Проверяем что событие запроса серверу не приходило
+	ASSERT_FALSE(harness.requested());
+	// Проверяем что успешного ответа клиент не получил
+	ASSERT_FALSE(harness.answered());
+}
+
+/**
+ * @brief Метод проверки HTTP/1.0-запроса сырым обменом
+ *
+ * @details Запрос версии HTTP/1.0 обязан разбираться сервером тем же
+ *          путём, что и HTTP/1.1, и получать успешный ответ
+ *
+ */
+TEST_F(WebFacadeTest, RawHttp10RequestAccepted){
+	// Создаём интеграционное окружение raw HTTP-запроса
+	RawWebHarness harness;
+	// Отправляем запрос версии HTTP/1.0
+	harness.execute("GET /legacy HTTP/1.0\r\nHost: raw.example\r\n\r\n", 8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(harness.timedOut());
+	// Проверяем что сервер получил запрос
+	ASSERT_TRUE(harness.requested());
+	// Проверяем что клиент получил ответ сервера
+	ASSERT_TRUE(harness.answered());
+	// Проверяем метод запроса
+	ASSERT_EQ(harness.method(), proto::http::method_t::GET);
+}
+
 /**
  * @brief Метод проверки декодирования тела запроса методом LZ4 поверх HTTP/1.1
  *

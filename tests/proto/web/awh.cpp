@@ -4462,3 +4462,341 @@ TEST(AwhUnifiedTest, TlsClientQuicProxyTargetRefused){
 	// Подготовка клиента с SCTP-последовательным туннелем обязана проходить
 	ASSERT_TRUE(client.open(__awh_test_uri__("https://127.0.0.1/")));
 }
+
+/**
+ * @brief Проверка сквозного прохождения трейлеров ответа через единый клиент
+ *
+ * @details Сервер завершает ответ трейлерами потоковой отправкой, а клиент
+ *          обязан получить их колбэком единого фасада с именем и значением
+ *
+ */
+TEST(AwhUnifiedTest, StreamingResponseTrailers){
+	// Порт тестового сервера
+	const uint16_t port = pickTestPort(25520);
+	// Имя трейлера ответа
+	string trailerName = "";
+	// Значение трейлера ответа
+	string trailerValue = "";
+	// Код ошибки обмена
+	uint16_t error = 0;
+	// Признак завершения проверки
+	bool done = false;
+	// Мьютекс состояния проверки
+	std::mutex mtx;
+	// Условная переменная завершения проверки
+	std::condition_variable waiter;
+	// Создаём единый сервер
+	awh::server::awh_t server;
+	// Выбираем версию HTTP/2
+	server.version(awh::proto::http::version_t::HTTP2);
+	// Настраиваем слушатель на локальной петле
+	ASSERT_TRUE(server.bind(__awh_test_uri__("http://127.0.0.1:" + to_string(port))));
+	// Отвечаем на завершённый HTTP-запрос потоком с трейлерами
+	server.on <void (const event::id_t, const uint64_t)> ("complete", [&](const event::id_t cid, const uint64_t sid) noexcept {
+		// Заголовки ответа сервера без завершения потока
+		proto::http::headers_t headers(make_unique <proto::http::response_t> (proto::http::version_t::HTTP2, static_cast <uint16_t> (200), string("OK")));
+		// Устанавливаем тип содержимого
+		headers.emplace("Content-Type", "text/plain", proto::http::headers_t::mode_t::REPLACE);
+		// Добавляем стандартные заголовки
+		static_cast <void> (headers.addDefaultHeaders());
+		// Отправляем заголовки ответа без тела
+		server.sendHeaders(cid, sid, headers, false);
+		// Отправляем тело ответа одной частью без завершения
+		server.sendData(cid, sid, "trailer-body", 12, false);
+		// Трейлеры ответа сервера
+		proto::http::headers_t trailers;
+		// Устанавливаем трейлер ответа
+		trailers.emplace("X-Checksum", "abc123", proto::http::headers_t::mode_t::REPLACE);
+		// Отправляем трейлеры с завершением потока
+		server.sendTrailers(cid, sid, trailers);
+	}, _1, _2);
+	// Создаём единый клиент
+	awh::client::awh_t client;
+	// Адрес запроса
+	const awh::uri_t url = __awh_test_uri__("http://127.0.0.1:" + to_string(port) + "/trailers");
+	// Отправляем запрос после открытия соединения
+	client.on <void (const uint64_t)> ("open", [&](const uint64_t) noexcept {
+		// Заголовки запроса
+		proto::http::headers_t headers;
+		// Отправляем GET-запрос
+		static_cast <void> (client.send(proto::http::method_t::GET, url, headers));
+	}, _1);
+	// Запоминаем трейлеры ответа клиента
+	client.on <void (const uint64_t, const proto::http::headers_t &)> ("trailers", [&](const uint64_t, const proto::http::headers_t & trailers) noexcept {
+		// Если трейлер ответа присутствует
+		if(trailers.has("X-Checksum")){
+			// Запоминаем имя трейлера
+			trailerName = "X-Checksum";
+			// Запоминаем значение трейлера
+			trailerValue = trailers.at("X-Checksum");
+		}
+	}, _1, _2);
+	// Завершаем проверку после получения ответа
+	client.on <void (const uint64_t)> ("complete", [&](const uint64_t) noexcept {
+		// Блокируем состояние проверки
+		std::unique_lock <std::mutex> lock(mtx);
+		// Отмечаем завершение проверки
+		done = true;
+		// Будим основной поток
+		waiter.notify_all();
+		// Освобождаем блокировку
+		lock.unlock();
+		// Останавливаем клиент перед завершением цикла
+		client.stop();
+		// Останавливаем сервер и цикл событий
+		server.stop();
+	}, _1);
+	// Завершаем проверку при ошибке
+	client.on <void (const uint16_t)> ("error", [&](const uint16_t clientError) noexcept {
+		// Блокируем состояние проверки
+		std::unique_lock <std::mutex> lock(mtx);
+		// Запоминаем код ошибки
+		error = clientError;
+		// Отмечаем завершение проверки
+		done = true;
+		// Будим основной поток
+		waiter.notify_all();
+		// Освобождаем блокировку
+		lock.unlock();
+		// Останавливаем клиент перед завершением цикла
+		client.stop();
+		// Останавливаем сервер и цикл событий
+		server.stop();
+	}, _1);
+	// Выбираем версию HTTP/2
+	client.version(awh::proto::http::version_t::HTTP2);
+	// Подготавливаем клиент до запуска цикла событий
+	ASSERT_TRUE(client.open(url));
+	// Запускаем прослушивание и клиента при запуске цикла сервера
+	server.on <void (const event::status_t)> ("status", [&](const event::status_t status) noexcept {
+		// Поднимаем слушатель и клиента в потоке запущенного цикла
+		if(status == event::status_t::LAUNCHED){
+			// Начинаем прослушивание соединений
+			server.listen(100);
+			// Запускаем клиента в текущем потоке цикла
+			client.start();
+		}
+	}, _1);
+	// Запускаем сервер в отдельном потоке
+	thread worker([&]() noexcept {
+		// Запускаем цикл событий сервера
+		server.start();
+	});
+	// Ожидаем завершения обмена
+	{
+		// Блокируем состояние проверки
+		std::unique_lock <std::mutex> lock(mtx);
+		// Ожидаем завершения обмена или истечения времени ожидания
+		waiter.wait_for(lock, chrono::seconds(8), [&]() noexcept {
+			// Проверяем завершение проверки
+			return done;
+		});
+	}
+	// Останавливаем сервер при таймауте
+	if(!done)
+		// Останавливаем цикл событий сервера
+		server.stop();
+	// Дожидаемся завершения потока сервера
+	if(worker.joinable())
+		// Соединяем поток сервера
+		worker.join();
+	// Обмен обязан завершиться за отведённый срок
+	ASSERT_TRUE(done);
+	// Проверяем отсутствие ошибки
+	EXPECT_EQ(error, 0);
+	// Проверяем получение трейлера ответа
+	EXPECT_EQ(trailerName, "X-Checksum");
+	// Проверяем значение трейлера ответа
+	EXPECT_EQ(trailerValue, "abc123");
+}
+
+/**
+ * @brief Проверка WebSocket-эха единого клиента через SOCKS5-прокси
+ *
+ * @details Клиент режима WebSocket с SOCKS5-прокси обязан открывать
+ *          сессию через туннель прокси и получать эхо сообщения
+ *
+ */
+TEST(AwhUnifiedTest, WebSocketEchoViaSocks5Proxy){
+	// Порт сервера-назначения WebSocket
+	const uint16_t originPort = pickTestPort(25820);
+	// Порт SOCKS5-прокси
+	const uint16_t proxyPort = pickTestPort(25880);
+	// Код ошибки обмена
+	uint16_t error = 0;
+	// Полученное сообщение WebSocket
+	string echoed = "";
+	// Признак завершения проверки
+	bool done = false;
+	// Признак запуска прокси
+	bool ready = false;
+	// Мьютекс состояния проверки
+	std::mutex mtx;
+	// Условная переменная завершения проверки
+	std::condition_variable waiter;
+	// Создаём единый клиент в режиме WebSocket заранее: старт идёт из статус-колбэка назначения
+	awh::client::awh_t client;
+	// Создаём единый сервер-назначение
+	awh::server::awh_t origin;
+	// Настраиваем слушатель назначения на локальной петле
+	ASSERT_TRUE(origin.bind(__awh_test_uri__("http://127.0.0.1:" + to_string(originPort))));
+	// Возвращаем полученное сообщение клиенту
+	origin.on <void (const event::id_t, const uint64_t, const uint8_t *, const size_t, const bool)> ("message", [&](const event::id_t cid, const uint64_t sid, const uint8_t * data, const size_t size, const bool text) noexcept {
+		// Отправляем эхо сообщения
+		origin.sendMessage(cid, sid, data, size, text);
+	}, _1, _2, _3, _4, _5);
+	// Создаём сервер SOCKS5-прокси
+	awh::server::socks5_t proxy;
+	// Инициализируем событие прокси потоковым транспортом
+	proxy.init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Устанавливаем транспорт исходящих соединений прокси
+	proxy.targetTransport(event::type_t::STREAM, event::protocol_t::TCP);
+	// Устанавливаем хост прокси на локальной петле
+	proxy.setHost("127.0.0.1");
+	// Устанавливаем порт прослушивания прокси
+	proxy.setPort(proxyPort);
+	// Устанавливаем проверку пары логин/пароль прокси
+	proxy.on <bool (const string &, const string &)> ("auth", [](const string & user, const string & pass) noexcept -> bool {
+		// Проверяем эталонную пару логин/пароль
+		return ((user == "testuser") && (pass == "testpass"));
+	}, _1, _2);
+	// Устанавливаем опции принятого клиента прокси
+	proxy.on <void (const event::id_t, const event::id_t)> ("accept", [&](const event::id_t, const event::id_t cid) noexcept {
+		// Переводим принятый сокет в неблокирующий режим
+		proxy.setOptions(cid, (event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY));
+	}, _1, _2);
+	// Поднимаем прокси при запуске его цикла
+	proxy.on <void (const event::status_t)> ("status", [&](const event::status_t status) noexcept {
+		// Если цикл событий прокси запущен
+		if(status == event::status_t::LAUNCHED){
+			// Начинаем прослушивание соединений прокси
+			proxy.listen(100);
+			// Блокируем состояние запуска
+			std::unique_lock <std::mutex> lock(mtx);
+			// Отмечаем готовность прокси
+			ready = true;
+			// Будим основной поток
+			waiter.notify_all();
+		}
+	}, _1);
+	// Поднимаем прокси при запуске цикла сервера-назначения
+	origin.on <void (const event::status_t)> ("status", [&](const event::status_t status) noexcept {
+		// Если цикл событий назначения запущен
+		if(status == event::status_t::LAUNCHED){
+			// Начинаем прослушивание назначения
+			origin.listen(100);
+			// Запускаем прокси в текущем цикле событий
+			proxy.start();
+		}
+	}, _1);
+	// Запускаем сервер назначения в отдельном потоке
+	thread worker([&]() noexcept {
+		// Запускаем цикл событий назначения
+		origin.start();
+	});
+	{
+		// Блокируем состояние запуска
+		std::unique_lock <std::mutex> lock(mtx);
+		// Ожидаем готовности прокси
+		waiter.wait_for(lock, chrono::seconds(5), [&]() noexcept {
+			// Проверяем готовность прокси
+			return ready;
+		});
+	}
+	// Без готового прокси проверка невозможна
+	if(!ready){
+		// Останавливаем прокси
+		proxy.stop();
+		// Останавливаем сервер назначения
+		origin.stop();
+		// Дожидаемся завершения потока сервера
+		worker.join();
+		// Завершаем проверку
+		FAIL() << "SOCKS5 proxy was not launched";
+	}
+	// Выбираем режим WebSocket
+	client.mode(awh::client::Awh::mode_t::WEBSOCKET);
+	// Устанавливаем SOCKS5-прокси с данными авторизации из URL
+	client.proxy(__awh_test_uri__("socks5://testuser:testpass@127.0.0.1:" + to_string(proxyPort)));
+	// Адрес WebSocket-сервера назначения
+	const awh::uri_t url = __awh_test_uri__("ws://127.0.0.1:" + to_string(originPort) + "/chat");
+	// Отправляем сообщение после открытия сессии
+	client.on <void (const uint64_t)> ("open", [&](const uint64_t) noexcept {
+		// Отправляем текстовое сообщение
+		client.sendMessage("hello", 5, true);
+	}, _1);
+	// Завершаем проверку после получения эха
+	client.on <void (const uint64_t, const uint8_t *, const size_t, const bool)> ("message", [&](const uint64_t, const uint8_t * data, const size_t size, const bool) noexcept {
+		// Запоминаем полученное сообщение
+		echoed.assign(reinterpret_cast <const char *> (data), size);
+		// Закрываем сессию
+		client.close(1000, "");
+		// Блокируем состояние проверки
+		std::unique_lock <std::mutex> lock(mtx);
+		// Отмечаем завершение проверки
+		done = true;
+		// Будим основной поток
+		waiter.notify_all();
+		// Освобождаем блокировку
+		lock.unlock();
+		// Останавливаем клиент перед завершением цикла
+		client.stop();
+		// Останавливаем прокси и цикл событий
+		proxy.stop();
+		// Останавливаем сервер назначения и цикл событий
+		origin.stop();
+	}, _1, _2, _3, _4);
+	// Завершаем проверку при ошибке
+	client.on <void (const uint16_t)> ("error", [&](const uint16_t clientError) noexcept {
+		// Блокируем состояние проверки
+		std::unique_lock <std::mutex> lock(mtx);
+		// Запоминаем код ошибки
+		error = clientError;
+		// Отмечаем завершение проверки
+		done = true;
+		// Будим основной поток
+		waiter.notify_all();
+		// Освобождаем блокировку
+		lock.unlock();
+		// Останавливаем клиент перед завершением цикла
+		client.stop();
+		// Останавливаем прокси и цикл событий
+		proxy.stop();
+		// Останавливаем сервер назначения и цикл событий
+		origin.stop();
+	}, _1);
+	// Подготавливаем клиент до запуска цикла событий
+	ASSERT_TRUE(client.open(url));
+	// Ставим старт клиента задачей в текущий цикл событий
+	awh::unit::post([&client]() noexcept {
+		// Запускаем клиента в потоке цикла
+		client.start();
+	});
+	// Запускаем клиента в текущем цикле событий назначения
+	{
+		// Блокируем состояние проверки
+		std::unique_lock <std::mutex> lock(mtx);
+		// Ожидаем завершения обмена или истечения времени ожидания
+		waiter.wait_for(lock, chrono::seconds(8), [&]() noexcept {
+			// Проверяем завершение проверки
+			return done;
+		});
+	}
+	// Останавливаем прокси при таймауте
+	if(!done){
+		// Останавливаем прокси
+		proxy.stop();
+		// Останавливаем сервер назначения
+		origin.stop();
+	}
+	// Дожидаемся завершения потока сервера
+	if(worker.joinable())
+		// Соединяем поток сервера
+		worker.join();
+	// Проверяем завершение обмена
+	ASSERT_TRUE(done);
+	// Проверяем отсутствие ошибки
+	EXPECT_EQ(error, 0);
+	// Проверяем принятое эхо
+	EXPECT_EQ(echoed, "hello");
+}

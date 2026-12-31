@@ -381,6 +381,8 @@ class DOTStubServer {
 		bool _split;
 		// Признак отправки пустого кадра вместо ответа
 		bool _emptyFrame;
+		// Признак разрыва соединения после вопроса вместо ответа
+		bool _dropAfterQuery;
 		// Признак включения ECH на сервере
 		bool _withEch;
 	private:
@@ -613,6 +615,13 @@ class DOTStubServer {
 					if(this->_handshakeBytes.load() == 0)
 						// Запоминаем объём потока рукопожатия сервера
 						this->_handshakeBytes.store(sentTotal);
+					// Если включён разрыв после вопроса — закрываем соединение без ответа
+					if(this->_dropAfterQuery){
+						// Закрываем клиентский сокет с разрывом соединения
+						::closesocket(client);
+						// Прерываем обслуживание соединения
+						break;
+					}
 					// Если сервер молчит — пропускаем ответ
 					if(this->_silent)
 						// Переходим к следующему кадру
@@ -829,6 +838,16 @@ class DOTStubServer {
 		}
 	public:
 		/**
+		 * @brief Метод включения разрыва соединения после вопроса
+		 *
+		 * @param enabled признак разрыва соединения вместо ответа
+		 *
+		 */
+		void dropAfterQuery(const bool enabled) noexcept {
+			// Запоминаем признак разрыва соединения после вопроса
+			this->_dropAfterQuery = enabled;
+		}
+		/**
 		 * @brief Метод включения поддержки ECH на сервере
 		 *
 		 * @param enabled признак включения поддержки ECH
@@ -1013,7 +1032,7 @@ class DOTStubServer {
 		 */
 		explicit DOTStubServer(const std::string & certificate, const std::string & privateKey) noexcept :
 		 _fd(-1), _port(0), _cts(0), _certificate(certificate), _privateKey(privateKey),
-		 _delay(0), _silent(false), _foreign(0), _split(false), _emptyFrame(false), _withEch(false),
+		 _delay(0), _silent(false), _foreign(0), _split(false), _emptyFrame(false), _dropAfterQuery(false), _withEch(false),
 		 _running(false), _received(0), _connections(0),
 		 _shrouded(false), _grease(false), _statusRequest(false),
 		 _compressCertificate(false), _handshakeBytes(0) {}
@@ -2162,4 +2181,85 @@ TEST_F(DOTUnitFixture, DotEmptyCaPathResolve) {
 	server.stop();
 	// Проверяем завершение обмена без зависания: адрес либо отказ
 	ASSERT_TRUE(result.outcome.resolved || result.outcome.failed || result.errored) << "no outcome with empty CA path";
+}
+
+/**
+ * @brief Проверка отказа DoT при разрыве соединения сервером после вопроса
+ *
+ * @details Сервер, принявший вопрос и порвавший соединение без ответа,
+ *          обязан завершить разрешение отказом либо исчерпанием попыток
+ *          за отпущенный срок: адреса при этом нет
+ *
+ */
+TEST_F(DOTUnitFixture, DotDropAfterQueryFails){
+	// Создаём подставной DoT-сервер
+	DOTStubServer server(this->_certificate, this->_privateKey);
+	// Включаем разрыв соединения после вопроса вместо ответа
+	server.dropAfterQuery(true);
+	// Запускаем сервер, рвущий соединение после вопроса
+	ASSERT_TRUE(server.start(0, false));
+	// Создаём резолвер
+	awh::unit::dns_t dns(awh::event::family_t::IPV4);
+	// Настраиваем резолвер на подставной сервер с двумя попытками
+	this->setupDot(dns, server, TEST_DELAY, 2);
+	// Итог разрешения доменного имени
+	outcome_t result;
+	// Регистрируем отклик получения адреса
+	dns.on <void (const awh::unit::dns_t::id_t, const awh::event::family_t, const std::string &, const awh::net::addr_t *)> (
+		"address", [&result](const awh::unit::dns_t::id_t, const awh::event::family_t, const std::string &, const awh::net::addr_t *) noexcept -> void {
+			// Запоминаем успешный результат
+			result.resolved = true;
+		}, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3, std::placeholders::_4
+	);
+	// Регистрируем отклик исчерпания числа попыток
+	dns.on <void (const awh::unit::dns_t::id_t, const std::string &, const uint8_t)> (
+		"attempts", [&result](const awh::unit::dns_t::id_t, const std::string &, const uint8_t attempts) noexcept -> void {
+			// Запоминаем число выполненных попыток
+			result.attempts = attempts;
+		}, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3
+	);
+	// Регистрируем отклик отказа разрешения настоящим именем
+	dns.on <void (const awh::unit::dns_t::id_t, const awh::unit::dns_t::record_t, const std::string &)> (
+		"failure", [&result](const awh::unit::dns_t::id_t, const awh::unit::dns_t::record_t, const std::string &) noexcept -> void {
+			// Запоминаем отказ
+			result.failed = true;
+		}, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3
+	);
+	// Регистрируем отклик ошибки резолвера
+	dns.on <void (const awh::event::id_t, const awh::event::error_t, const std::string &)> (
+		"error", [&result](const awh::event::id_t, const awh::event::error_t, const std::string &) noexcept -> void {
+			// Запоминаем ошибку
+			result.failed = true;
+		}, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3
+	);
+	// Запускаем разрешение при запуске резолвера
+	dns.on <void (const awh::event::status_t)> (
+		"status", [&dns](const awh::event::status_t status) noexcept -> void {
+			// Если резолвер запущен
+			if(status == awh::event::status_t::LAUNCHED)
+				// Разрешаем доменное имя
+				dns.resolve(dns.issue(), awh::event::family_t::IPV4, "dot-drop.test");
+		}, std::placeholders::_1
+	);
+	// Таймер завершения проверки
+	awh::unit::timer_t timer;
+	// Заводим таймер остановки
+	const awh::event::id_t tid = timer.timeout(TEST_DELAY * 8);
+	// Останавливаем резолвер по таймеру
+	timer.on <void (const awh::event::id_t)> (tid, [&dns, &timer](const awh::event::id_t) noexcept -> void {
+		// Останавливаем таймер
+		timer.stop();
+		// Останавливаем резолвер
+		dns.stop();
+	}, std::placeholders::_1);
+	// Запускаем резолвер
+	dns.start();
+	// Останавливаем подставной сервер
+	server.stop();
+	// Проверяем, что вопрос дошёл до сервера
+	ASSERT_GE(server.received(), static_cast <uint32_t> (1));
+	// Разрыв соединения обязан не давать адреса
+	ASSERT_FALSE(result.resolved);
+	// Разрыв обязан завершать обмен отказом либо исчерпанием попыток
+	ASSERT_TRUE(result.failed || (result.attempts > 0));
 }
