@@ -280,6 +280,7 @@ void awh::unit::Server::launch(const event::status_t status) noexcept {
 						 *       связался с мастером: своих слушающих событий он не заводит
 						 *       вовсе, а заводит их отсрочкой - подключения приходят ему
 						 *       готовыми
+						 *
 						 */
 						if(!this->_cluster->worker())
 							// Выполняем функцию обратного вызова
@@ -453,6 +454,7 @@ void awh::unit::Server::accept(const event::id_t eid, const event::id_t cid) noe
 	 * @note Мастер кластера подключений не обслуживает: приняв подключение, он отдаёт
 	 *       его работнику снимком, а сам о нём забывает. Не досталось работника -
 	 *       обслуживает сам, обычным путём ниже
+	 *
 	 */
 	#if defined(_WIN32) || defined(_WIN64)
 		// Если процесс является мастером кластера и подключение отдано работнику
@@ -576,6 +578,7 @@ void awh::unit::Server::cluster(const pid_t pid, const unit::cluster_t::event_t 
 				 * @note Событие запуска приходит мастеру ОДНО на весь кластер и несёт его
 				 *       собственный номер процесса, а не номер работника: работники к
 				 *       этому мигу порождены все, и передача идёт каждому из них
+				 *
 				 */
 				if(this->_cluster->master()){
 					/**
@@ -585,6 +588,7 @@ void awh::unit::Server::cluster(const pid_t pid, const unit::cluster_t::event_t 
 					 *       ещё не значит, что канал с ним связан, а отдать снимок в
 					 *       несвязанный канал нельзя. Отдаётся он по просьбе самого
 					 *       работника - она и служит признаком связанности
+					 *
 					 */
 				// Если процесс является дочерним
 				} else {
@@ -600,6 +604,7 @@ void awh::unit::Server::cluster(const pid_t pid, const unit::cluster_t::event_t 
 					 *          приходит ПЕРВЫМ сообщением мастера, и оба конца этот
 					 *          порядок знают. Потребитель к своим сообщениям приступает
 					 *          лишь из отклика ниже - опередить их он не может
+					 *
 					 */
 					const uint8_t request = server_t::HANDOVER_REQUEST;
 					// Объявляем мастеру о своей готовности обслуживать подключения
@@ -628,10 +633,16 @@ void awh::unit::Server::cluster(const pid_t pid, const unit::cluster_t::event_t 
 			 * Для операционной системы OpenBSD, NetBSD, DragonFly, Sun Solaris или macOS
 			 */
 			#elif defined(__OpenBSD__) || defined(__NetBSD__) || defined(__sun__) || defined(__APPLE__) || defined(__MACH__) || defined(__DragonFly__)
-				// Если процесс является дочерним
-				if(!this->_cluster->master())
-					// Выполняем функцию обратного вызова
-					this->_callback.call <void (const event::status_t)> ("server_status", event::status_t::LAUNCHED);
+				/**
+				 * @brief Оповещаем потребителя о запуске одновременно с запуском кластера
+				 *
+				 * @details Событие START приходит мастеру после порождения работников,
+				 *          а работнику - после fork; в обоих процессах это единственный
+				 *          отклик, поэтому статус запуска звучит один раз уже тогда,
+				 *          когда кластер запущен.
+				 *
+				 */
+				this->_callback.call <void (const event::status_t)> ("server_status", event::status_t::LAUNCHED);
 			#endif
 		} break;
 		// Если событие представляет из себя остановку процесса
