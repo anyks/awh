@@ -2048,21 +2048,105 @@ bool awh::client::HttpProxy::endpoint(string_view addr, const uint16_t port) noe
  * @brief Конструктор класса "HttpProxy"
  *
  */
-awh::client::HttpProxy::HttpProxy() noexcept : HttpProxy(0, nullptr) {}
+awh::client::HttpProxy::HttpProxy() noexcept :
+ _plain(false), _frames{""}, _ctl(0),
+ _targetType(event::type_t::STREAM),
+ _targetProtocol(event::protocol_t::TCP),
+ _version(proto::http::version_t::HTTP1_1),
+ _front(make_unique <Http2> (* this)), _endpoint(nullptr) {
+	// Подписываем кодек на выдачу признака завершения ответа прикладному обмену
+	this->_proxy.on(proto::http::proxy::client_t::completed_callback_t([this]() noexcept {
+		// Вызываем функцию обратного вызова завершения ответа
+		this->_callback.call <void ()> ("completed");
+	}));
+	// Подписываем кодек на выдачу трейлеров ответа прокси прикладному обмену
+	this->_proxy.on(proto::http::proxy::client_t::trailer_callback_t([this](const vector <pair <string, string>> & trailers) noexcept {
+		// Вызываем функцию обратного вызова готовности трейлеров ответа
+		this->_callback.call <void (const vector <pair <string, string>> &)> ("trailer", trailers);
+	}));
+	// Подписываем кодек на выдачу тела ответа прокси прикладному обмену
+	this->_proxy.on(proto::http::parser_http_t::data_callback_t([this](const uint32_t, const void * buffer, const size_t size, const bool) noexcept -> bool {
+		// Вызываем функцию обратного вызова чтения данных
+		this->_callback.call <void (const uint8_t *, const size_t)> ("read", static_cast <const uint8_t *> (buffer), size);
+		// Продолжаем разбор
+		return true;
+	}));
+	// Подписываем кодек на выдачу головы ответа прокси прикладному обмену
+	this->_proxy.on(proto::http::proxy::client_t::response_callback_t([this](const uint16_t code, const vector <pair <string, string>> & headers) noexcept {
+		// Вызываем функцию обратного вызова готовности головы ответа
+		this->_callback.call <void (const uint16_t, const vector <pair <string, string>> &)> ("response", code, headers);
+	}));
+}
 /**
  * @brief Конструктор класса "HttpProxy"
  *
  * @param dns объект DNS-резолвера
  *
  */
-awh::client::HttpProxy::HttpProxy(unit::dns_t * dns) noexcept : HttpProxy(0, dns) {}
+awh::client::HttpProxy::HttpProxy(unit::dns_t * dns) noexcept :
+ client_t(dns), _plain(false), _frames{""}, _ctl(0),
+ _targetType(event::type_t::STREAM),
+ _targetProtocol(event::protocol_t::TCP),
+ _version(proto::http::version_t::HTTP1_1),
+ _front(make_unique <Http2> (* this)), _endpoint(nullptr) {
+	// Подписываем кодек на выдачу признака завершения ответа прикладному обмену
+	this->_proxy.on(proto::http::proxy::client_t::completed_callback_t([this]() noexcept {
+		// Вызываем функцию обратного вызова завершения ответа
+		this->_callback.call <void ()> ("completed");
+	}));
+	// Подписываем кодек на выдачу трейлеров ответа прокси прикладному обмену
+	this->_proxy.on(proto::http::proxy::client_t::trailer_callback_t([this](const vector <pair <string, string>> & trailers) noexcept {
+		// Вызываем функцию обратного вызова готовности трейлеров ответа
+		this->_callback.call <void (const vector <pair <string, string>> &)> ("trailer", trailers);
+	}));
+	// Подписываем кодек на выдачу тела ответа прокси прикладному обмену
+	this->_proxy.on(proto::http::parser_http_t::data_callback_t([this](const uint32_t, const void * buffer, const size_t size, const bool) noexcept -> bool {
+		// Вызываем функцию обратного вызова чтения данных
+		this->_callback.call <void (const uint8_t *, const size_t)> ("read", static_cast <const uint8_t *> (buffer), size);
+		// Продолжаем разбор
+		return true;
+	}));
+	// Подписываем кодек на выдачу головы ответа прокси прикладному обмену
+	this->_proxy.on(proto::http::proxy::client_t::response_callback_t([this](const uint16_t code, const vector <pair <string, string>> & headers) noexcept {
+		// Вызываем функцию обратного вызова готовности головы ответа
+		this->_callback.call <void (const uint16_t, const vector <pair <string, string>> &)> ("response", code, headers);
+	}));
+}
 /**
  * @brief Конструктор класса "HttpProxy"
  *
  * @param ctl идентификатор контекста безопасности TLS к прокси-серверу
  *
  */
-awh::client::HttpProxy::HttpProxy(const tls::coder::id_t ctl) noexcept : HttpProxy(ctl, nullptr) {}
+awh::client::HttpProxy::HttpProxy(const tls::coder::id_t ctl) noexcept :
+ client_t(ctl), _plain(false), _frames{""}, _ctl(0),
+ _targetType(event::type_t::STREAM),
+ _targetProtocol(event::protocol_t::TCP),
+ _version(proto::http::version_t::HTTP1_1),
+ _front(make_unique <Http2> (* this)), _endpoint(nullptr) {
+	// Подписываем кодек на выдачу признака завершения ответа прикладному обмену
+	this->_proxy.on(proto::http::proxy::client_t::completed_callback_t([this]() noexcept {
+		// Вызываем функцию обратного вызова завершения ответа
+		this->_callback.call <void ()> ("completed");
+	}));
+	// Подписываем кодек на выдачу трейлеров ответа прокси прикладному обмену
+	this->_proxy.on(proto::http::proxy::client_t::trailer_callback_t([this](const vector <pair <string, string>> & trailers) noexcept {
+		// Вызываем функцию обратного вызова готовности трейлеров ответа
+		this->_callback.call <void (const vector <pair <string, string>> &)> ("trailer", trailers);
+	}));
+	// Подписываем кодек на выдачу тела ответа прокси прикладному обмену
+	this->_proxy.on(proto::http::parser_http_t::data_callback_t([this](const uint32_t, const void * buffer, const size_t size, const bool) noexcept -> bool {
+		// Вызываем функцию обратного вызова чтения данных
+		this->_callback.call <void (const uint8_t *, const size_t)> ("read", static_cast <const uint8_t *> (buffer), size);
+		// Продолжаем разбор
+		return true;
+	}));
+	// Подписываем кодек на выдачу головы ответа прокси прикладному обмену
+	this->_proxy.on(proto::http::proxy::client_t::response_callback_t([this](const uint16_t code, const vector <pair <string, string>> & headers) noexcept {
+		// Вызываем функцию обратного вызова готовности головы ответа
+		this->_callback.call <void (const uint16_t, const vector <pair <string, string>> &)> ("response", code, headers);
+	}));
+}
 /**
  * @brief Конструктор класса "HttpProxy"
  *
@@ -2071,8 +2155,7 @@ awh::client::HttpProxy::HttpProxy(const tls::coder::id_t ctl) noexcept : HttpPro
  *
  */
 awh::client::HttpProxy::HttpProxy(const tls::coder::id_t ctl, unit::dns_t * dns) noexcept :
- client_t(ctl, dns),
- _plain(false), _frames{""}, _ctl(0),
+ client_t(ctl, dns), _plain(false), _frames{""}, _ctl(0),
  _targetType(event::type_t::STREAM),
  _targetProtocol(event::protocol_t::TCP),
  _version(proto::http::version_t::HTTP1_1),

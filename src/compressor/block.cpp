@@ -376,7 +376,7 @@ namespace driver {
 			// Выводим отрицательный результат
 			return false;
 		// Записываем ошибку в лог
-		awh::log::print("%s: %s", awh::log::flag_t::WARNING, tag, "Decompressed data exceeds the allowed limit");
+		log::print("%s: %s", log::flag_t::WARNING, tag, "Decompressed data exceeds the allowed limit");
 		// Выводим положительный результат
 		return true;
 	}
@@ -399,7 +399,7 @@ namespace driver {
 			// Выводим отрицательный результат
 			return false;
 		// Записываем ошибку в лог
-		awh::log::print("%s: %s", awh::log::flag_t::WARNING, tag, "Decompressed data exceeds the allowed limit");
+		log::print("%s: %s", log::flag_t::WARNING, tag, "Decompressed data exceeds the allowed limit");
 		// Выводим положительный результат
 		return true;
 	}
@@ -447,13 +447,13 @@ namespace driver {
 							 */
 							#if defined(DEBUG_MODE)
 								// Записываем ошибку в лог
-								awh::log::debug("LZMA: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Error during data compression");
+								log::debug("LZMA: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, log::flag_t::WARNING, "Error during data compression");
 							/**
 							 * Если режим отладки не включён
 							 */
 							#else
 								// Записываем ошибку в лог в лог
-								awh::log::print("LZMA: %s", awh::log::flag_t::WARNING, "Error during data compression");
+								log::print("LZMA: %s", log::flag_t::WARNING, "Error during data compression");
 							#endif
 							// Выходим из функции
 							return;
@@ -480,13 +480,13 @@ namespace driver {
 							 */
 							#if defined(DEBUG_MODE)
 								// Записываем ошибку в лог
-								awh::log::debug("LZMA: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Error during data compression");
+								log::debug("LZMA: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, log::flag_t::WARNING, "Error during data compression");
 							/**
 							 * Если режим отладки не включён
 							 */
 							#else
 								// Записываем ошибку в лог в лог
-								awh::log::print("LZMA: %s", awh::log::flag_t::WARNING, "Error during data compression");
+								log::print("LZMA: %s", log::flag_t::WARNING, "Error during data compression");
 							#endif
 							// Выходим из функции
 							return;
@@ -580,7 +580,7 @@ namespace driver {
 								// Если сумма размеров превысит допустимый предел
 								if(unpacked > (static_cast <uint64_t> (limit) - ::min <uint64_t> (expected, static_cast <uint64_t> (limit)))){
 									// Записываем ошибку в лог
-									awh::log::print("%s: %s", awh::log::flag_t::WARNING, "LZMA", "Decompressed data exceeds the allowed limit");
+									log::print("%s: %s", log::flag_t::WARNING, "LZMA", "Decompressed data exceeds the allowed limit");
 									// Переходим к выводу ошибки
 									goto Error;
 								}
@@ -711,13 +711,13 @@ namespace driver {
 						 */
 						#if defined(DEBUG_MODE)
 							// Записываем ошибку в лог
-							awh::log::debug("LZMA: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Error during data decompression");
+							log::debug("LZMA: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, log::flag_t::WARNING, "Error during data decompression");
 						/**
 						 * Если режим отладки не включён
 						 */
 						#else
 							// Записываем ошибку в лог в лог
-							awh::log::print("LZMA: %s", awh::log::flag_t::WARNING, "Error during data decompression");
+							log::print("LZMA: %s", log::flag_t::WARNING, "Error during data decompression");
 						#endif
 						// Выходим из функции
 						return;
@@ -734,13 +734,13 @@ namespace driver {
 				 */
 				#if defined(DEBUG_MODE)
 					// Записываем ошибку в лог
-					awh::log::debug("LZMA: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, awh::log::flag_t::CRITICAL, error.what());
+					log::debug("LZMA: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, log::flag_t::CRITICAL, error.what());
 				/**
 				 * Если режим отладки не включён
 				 */
 				#else
 					// Записываем ошибку в лог в лог
-					awh::log::print("LZMA: %s", awh::log::flag_t::CRITICAL, error.what());
+					log::print("LZMA: %s", log::flag_t::CRITICAL, error.what());
 				#endif
 			}
 		}
@@ -807,13 +807,13 @@ namespace driver {
 							 */
 							#if defined(DEBUG_MODE)
 								// Записываем ошибку в лог
-								awh::log::debug("Bzip2: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Error during data compression");
+								log::debug("Bzip2: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, log::flag_t::WARNING, "Error during data compression");
 							/**
 							 * Если режим отладки не включён
 							 */
 							#else
 								// Записываем ошибку в лог в лог
-								awh::log::print("Bzip2: %s", awh::log::flag_t::WARNING, "Error during data compression");
+								log::print("Bzip2: %s", log::flag_t::WARNING, "Error during data compression");
 							#endif
 							// Выходим из функции
 							return;
@@ -840,7 +840,7 @@ namespace driver {
 						// Если оценка выходит за разрядность памяти сборки
 						if(capacity > static_cast <uint64_t> (SIZE_MAX)){
 							// Записываем ошибку в лог
-							awh::log::print("Bzip2: %s", awh::log::flag_t::WARNING, "Invalid compression size");
+							log::print("Bzip2: %s", log::flag_t::WARNING, "Invalid compression size");
 							// Выходим из функции
 							return;
 						}
@@ -878,7 +878,7 @@ namespace driver {
 								// Выполняем очистку буфера данных
 								result.clear();
 								// Записываем ошибку в лог
-								awh::log::print("Bzip2: %s", awh::log::flag_t::WARNING, "Error during data compression");
+								log::print("Bzip2: %s", log::flag_t::WARNING, "Error during data compression");
 								// Выходим из функции
 								return;
 							}
@@ -899,7 +899,7 @@ namespace driver {
 									// Выполняем очистку результата
 									result.clear();
 									// Записываем ошибку в лог
-									awh::log::print("Bzip2: %s", awh::log::flag_t::WARNING, "Error during data compression");
+									log::print("Bzip2: %s", log::flag_t::WARNING, "Error during data compression");
 									// Выходим из функции
 									return;
 								}
@@ -918,13 +918,13 @@ namespace driver {
 								 */
 								#if defined(DEBUG_MODE)
 									// Записываем ошибку в лог
-									awh::log::debug("Bzip2: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Error during data compression");
+									log::debug("Bzip2: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, log::flag_t::WARNING, "Error during data compression");
 								/**
 								 * Если режим отладки не включён
 								 */
 								#else
 									// Записываем ошибку в лог в лог
-									awh::log::print("Bzip2: %s", awh::log::flag_t::WARNING, "Error during data compression");
+									log::print("Bzip2: %s", log::flag_t::WARNING, "Error during data compression");
 								#endif
 								// Выходим из функции
 								return;
@@ -945,13 +945,13 @@ namespace driver {
 							 */
 							#if defined(DEBUG_MODE)
 								// Записываем ошибку в лог
-								awh::log::debug("Bzip2: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Error during data decompression");
+								log::debug("Bzip2: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, log::flag_t::WARNING, "Error during data decompression");
 							/**
 							 * Если режим отладки не включён
 							 */
 							#else
 								// Записываем ошибку в лог в лог
-								awh::log::print("Bzip2: %s", awh::log::flag_t::WARNING, "Error during data decompression");
+								log::print("Bzip2: %s", log::flag_t::WARNING, "Error during data decompression");
 							#endif
 							// Выходим из функции
 							return;
@@ -1015,7 +1015,7 @@ namespace driver {
 								// Если места под запись не прибавилось, предел исчерпан
 								if(collected >= result.size()){
 									// Записываем ошибку в лог
-									awh::log::print("%s: %s", awh::log::flag_t::WARNING, "Bzip2", "Decompressed data exceeds the allowed limit");
+									log::print("%s: %s", log::flag_t::WARNING, "Bzip2", "Decompressed data exceeds the allowed limit");
 									// Выполняем очистку результата
 									result.clear();
 									// Выходим из функции
@@ -1037,13 +1037,13 @@ namespace driver {
 								 */
 								#if defined(DEBUG_MODE)
 									// Записываем ошибку в лог
-									awh::log::debug("Bzip2: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Error during data decompression");
+									log::debug("Bzip2: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, log::flag_t::WARNING, "Error during data decompression");
 								/**
 								 * Если режим отладки не включён
 								 */
 								#else
 									// Записываем ошибку в лог в лог
-									awh::log::print("Bzip2: %s", awh::log::flag_t::WARNING, "Error during data decompression");
+									log::print("Bzip2: %s", log::flag_t::WARNING, "Error during data decompression");
 								#endif
 								// Выходим из функции
 								return;
@@ -1057,13 +1057,13 @@ namespace driver {
 								 */
 								#if defined(DEBUG_MODE)
 									// Записываем ошибку в лог
-									awh::log::debug("Bzip2: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Truncated or corrupted data");
+									log::debug("Bzip2: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, log::flag_t::WARNING, "Truncated or corrupted data");
 								/**
 								 * Если режим отладки не включён
 								 */
 								#else
 									// Записываем ошибку в лог в лог
-									awh::log::print("Bzip2: %s", awh::log::flag_t::WARNING, "Truncated or corrupted data");
+									log::print("Bzip2: %s", log::flag_t::WARNING, "Truncated or corrupted data");
 								#endif
 								// Выходим из функции
 								return;
@@ -1081,13 +1081,13 @@ namespace driver {
 								 */
 								#if defined(DEBUG_MODE)
 									// Записываем ошибку в лог
-									awh::log::debug("Bzip2: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Error during data decompression");
+									log::debug("Bzip2: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, log::flag_t::WARNING, "Error during data decompression");
 								/**
 								 * Если режим отладки не включён
 								 */
 								#else
 									// Записываем ошибку в лог
-									awh::log::print("Bzip2: %s", awh::log::flag_t::WARNING, "Error during data decompression");
+									log::print("Bzip2: %s", log::flag_t::WARNING, "Error during data decompression");
 								#endif
 								// Выходим из функции
 								return;
@@ -1115,7 +1115,7 @@ namespace driver {
 									// Выполняем очистку буфера данных
 									result.clear();
 									// Записываем ошибку в лог
-									awh::log::print("Bzip2: %s", awh::log::flag_t::WARNING, "Error during data decompression");
+									log::print("Bzip2: %s", log::flag_t::WARNING, "Error during data decompression");
 									// Выходим из функции
 									return;
 								}
@@ -1145,13 +1145,13 @@ namespace driver {
 				 */
 				#if defined(DEBUG_MODE)
 					// Записываем ошибку в лог
-					awh::log::debug("Bzip2: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, awh::log::flag_t::CRITICAL, error.what());
+					log::debug("Bzip2: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, log::flag_t::CRITICAL, error.what());
 				/**
 				 * Если режим отладки не включён
 				 */
 				#else
 					// Записываем ошибку в лог в лог
-					awh::log::print("Bzip2: %s", awh::log::flag_t::CRITICAL, error.what());
+					log::print("Bzip2: %s", log::flag_t::CRITICAL, error.what());
 				#endif
 			}
 		}
@@ -1204,13 +1204,13 @@ namespace driver {
 							 */
 							#if defined(DEBUG_MODE)
 								// Записываем ошибку в лог
-								awh::log::debug("Brotli: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Error during data compression");
+								log::debug("Brotli: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, log::flag_t::WARNING, "Error during data compression");
 							/**
 							 * Если режим отладки не включён
 							 */
 							#else
 								// Записываем ошибку в лог в лог
-								awh::log::print("Brotli: %s", awh::log::flag_t::WARNING, "Error during data compression");
+								log::print("Brotli: %s", log::flag_t::WARNING, "Error during data compression");
 							#endif
 							// Выходим из функции
 							return;
@@ -1245,13 +1245,13 @@ namespace driver {
 								 */
 								#if defined(DEBUG_MODE)
 									// Записываем ошибку в лог
-									awh::log::debug("Brotli: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Error during data compression");
+									log::debug("Brotli: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, log::flag_t::WARNING, "Error during data compression");
 								/**
 								 * Если режим отладки не включён
 								 */
 								#else
 									// Записываем ошибку в лог в лог
-									awh::log::print("Brotli: %s", awh::log::flag_t::WARNING, "Error during data compression");
+									log::print("Brotli: %s", log::flag_t::WARNING, "Error during data compression");
 								#endif
 								// Выходим из функции
 								return;
@@ -1274,7 +1274,7 @@ namespace driver {
 								// Выполняем очистку результата
 								result.clear();
 								// Записываем ошибку в лог
-								awh::log::print("Brotli: %s", awh::log::flag_t::WARNING, "Error during data compression");
+								log::print("Brotli: %s", log::flag_t::WARNING, "Error during data compression");
 								// Выходим из функции
 								return;
 							}
@@ -1295,13 +1295,13 @@ namespace driver {
 							 */
 							#if defined(DEBUG_MODE)
 								// Записываем ошибку в лог
-								awh::log::debug("Brotli: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Error during data decompression");
+								log::debug("Brotli: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, log::flag_t::WARNING, "Error during data decompression");
 							/**
 							 * Если режим отладки не включён
 							 */
 							#else
 								// Записываем ошибку в лог в лог
-								awh::log::print("Brotli: %s", awh::log::flag_t::WARNING, "Error during data decompression");
+								log::print("Brotli: %s", log::flag_t::WARNING, "Error during data decompression");
 							#endif
 							// Выходим из функции
 							return;
@@ -1332,13 +1332,13 @@ namespace driver {
 								 */
 								#if defined(DEBUG_MODE)
 									// Записываем ошибку в лог
-									awh::log::debug("Brotli: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Error during data decompression");
+									log::debug("Brotli: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, log::flag_t::WARNING, "Error during data decompression");
 								/**
 								 * Если режим отладки не включён
 								 */
 								#else
 									// Записываем ошибку в лог в лог
-									awh::log::print("Brotli: %s", awh::log::flag_t::WARNING, "Error during data decompression");
+									log::print("Brotli: %s", log::flag_t::WARNING, "Error during data decompression");
 								#endif
 								// Выходим из цикла
 								break;
@@ -1371,13 +1371,13 @@ namespace driver {
 								 */
 								#if defined(DEBUG_MODE)
 									// Записываем ошибку в лог
-									awh::log::debug("Brotli: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Error during data decompression");
+									log::debug("Brotli: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, log::flag_t::WARNING, "Error during data decompression");
 								/**
 								 * Если режим отладки не включён
 								 */
 								#else
 									// Записываем ошибку в лог
-									awh::log::print("Brotli: %s", awh::log::flag_t::WARNING, "Error during data decompression");
+									log::print("Brotli: %s", log::flag_t::WARNING, "Error during data decompression");
 								#endif
 								// Выходим из функции
 								return;
@@ -1390,13 +1390,13 @@ namespace driver {
 							 */
 							#if defined(DEBUG_MODE)
 								// Записываем ошибку в лог
-								awh::log::debug("Brotli: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Error during data decompression");
+								log::debug("Brotli: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, log::flag_t::WARNING, "Error during data decompression");
 							/**
 							 * Если режим отладки не включён
 							 */
 							#else
 								// Записываем ошибку в лог в лог
-								awh::log::print("Brotli: %s", awh::log::flag_t::WARNING, "Error during data decompression");
+								log::print("Brotli: %s", log::flag_t::WARNING, "Error during data decompression");
 							#endif
 							// Выполняем очистку результата
 							result.clear();
@@ -1414,13 +1414,13 @@ namespace driver {
 				 */
 				#if defined(DEBUG_MODE)
 					// Записываем ошибку в лог
-					awh::log::debug("Brotli: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, awh::log::flag_t::CRITICAL, error.what());
+					log::debug("Brotli: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, log::flag_t::CRITICAL, error.what());
 				/**
 				 * Если режим отладки не включён
 				 */
 				#else
 					// Записываем ошибку в лог в лог
-					awh::log::print("Brotli: %s", awh::log::flag_t::CRITICAL, error.what());
+					log::print("Brotli: %s", log::flag_t::CRITICAL, error.what());
 				#endif
 			}
 		}
@@ -1464,7 +1464,7 @@ namespace driver {
 					// Если распакованный размер из кадра не извлекается, кадр повреждён
 					if(!snappy::GetUncompressedLength(reinterpret_cast <const char *> (buffer), size, &expected)){
 						// Записываем ошибку в лог
-						awh::log::print("%s: %s", awh::log::flag_t::WARNING, "Snappy", "Error during data decompression");
+						log::print("%s: %s", log::flag_t::WARNING, "Snappy", "Error during data decompression");
 						// Выходим из функции
 						return;
 					}
@@ -1483,7 +1483,7 @@ namespace driver {
 					 */
 					if(static_cast <uint64_t> (expected) > (static_cast <uint64_t> (size) * 22)){
 						// Записываем ошибку в лог
-						awh::log::print("%s: %s", awh::log::flag_t::WARNING, "Snappy", "Declared length exceeds the format compression ratio");
+						log::print("%s: %s", log::flag_t::WARNING, "Snappy", "Declared length exceeds the format compression ratio");
 						// Выходим из функции
 						return;
 					}
@@ -1544,13 +1544,13 @@ namespace driver {
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						awh::log::debug("Snappy: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Error during data processing");
+						log::debug("Snappy: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (event)}, log::flag_t::WARNING, "Error during data processing");
 					/**
 					 * Если режим отладки не включён
 					 */
 					#else
 						// Записываем ошибку в лог в лог
-						awh::log::print("Snappy: %s", awh::log::flag_t::WARNING, "Error during data processing");
+						log::print("Snappy: %s", log::flag_t::WARNING, "Error during data processing");
 					#endif
 				}
 			/**
@@ -1564,13 +1564,13 @@ namespace driver {
 				 */
 				#if defined(DEBUG_MODE)
 					// Записываем ошибку в лог
-					awh::log::debug("Snappy: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (event)}, awh::log::flag_t::CRITICAL, error.what());
+					log::debug("Snappy: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (event)}, log::flag_t::CRITICAL, error.what());
 				/**
 				 * Если режим отладки не включён
 				 */
 				#else
 					// Записываем ошибку в лог в лог
-					awh::log::print("Snappy: %s", awh::log::flag_t::CRITICAL, error.what());
+					log::print("Snappy: %s", log::flag_t::CRITICAL, error.what());
 				#endif
 			}
 		}
@@ -1611,30 +1611,31 @@ namespace driver {
 						// Выполняем получение размер результирующего буфера
 						const uint_fast64_t actual = ::density_compress_safe_size(size);
 						/**
-						 * Предел выхода здесь не сторожит: он заведён от усиления недоверенного
-						 * входа, а на сжатии выход ограничен входом, который подала сама
-						 * вызывающая сторона - отказ был бы ложным
+						 * @brief Если размер выделить не удалось либо он выходит за разрядность памяти
+						 *
+						 * @note Предел выхода здесь не сторожит: он заведён от усиления недоверенного
+						 *       входа, а на сжатии выход ограничен входом, который подала сама
+						 *       вызывающая сторона - отказ был бы ложным
+						 *
+						 * @details Оценка сличается и с размером памяти сборки: движок считает её в своей
+						 *          разрядности, а буфер отводится в разрядности памяти - на 32-разрядной
+						 *          сборке приведение обрезало бы величину, и движок, получив под запись
+						 *          необрезанную, ушёл бы за конец буфера.
+						 *
 						 */
-						/**
-						 * Оценка сличается и с размером памяти сборки: движок считает её в своей
-						 * разрядности, а буфер отводится в разрядности памяти - на 32-разрядной
-						 * сборке приведение обрезало бы величину, и движок, получив под запись
-						 * необрезанную, ушёл бы за конец буфера
-						 */
-						// Если размер выделить не удалось либо он выходит за разрядность памяти
 						if((actual == 0) || (actual > static_cast <uint_fast64_t> (SIZE_MAX))){
 							/**
 							 * Если включён режим отладки
 							 */
 							#if defined(DEBUG_MODE)
 								// Записываем ошибку в лог
-								awh::log::debug("Density: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Invalid compression size");
+								log::debug("Density: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event), limit}, log::flag_t::WARNING, "Invalid compression size");
 							/**
 							 * Если режим отладки не включён
 							 */
 							#else
 								// Записываем ошибку в лог в лог
-								awh::log::print("Density: %s", awh::log::flag_t::WARNING, "Invalid compression size");
+								log::print("Density: %s", log::flag_t::WARNING, "Invalid compression size");
 							#endif
 							// Выходим из функции
 							return;
@@ -1652,13 +1653,13 @@ namespace driver {
 							 */
 							#if defined(DEBUG_MODE)
 								// Записываем ошибку в лог
-								awh::log::debug("Density: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Error during data compression");
+								log::debug("Density: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event), limit}, log::flag_t::WARNING, "Error during data compression");
 							/**
 							 * Если режим отладки не включён
 							 */
 							#else
 								// Записываем ошибку в лог в лог
-								awh::log::print("Density: %s", awh::log::flag_t::WARNING, "Error during data compression");
+								log::print("Density: %s", log::flag_t::WARNING, "Error during data compression");
 							#endif
 							// Выходим из функции
 							return;
@@ -1669,102 +1670,66 @@ namespace driver {
 					// Если необходимо выполнить декомпрессию данных
 					case static_cast <uint8_t> (compressor::event_t::DECODE): {
 						/**
-						 * Движок принимает ожидаемый размер РАСПАКОВАННЫХ данных, а формат его
-						 * не несёт: степень сжатия заранее неизвестна, поэтому предположение
-						 * наращивается, пока движку хватает места
+						 * Движок на коротком буфере не сигналит нехватку места: он дописывает хвост
+						 * за границей и возвращает успех с завышенным числом записанных байт, потому
+						 * наращивание буфера попытками здесь небезопасно. Буфер отводится сразу по
+						 * доказуемому верхнему пределу распакованного размера: сигнатура Lion (8 байт)
+						 * несёт до 256 байт данных, расширение не превышает 32, прочие алгоритмы слабее
 						 */
-						uint_fast64_t expected = (static_cast <uint_fast64_t> (size) * 4);
-						/**
-						 * Движку нужен выходной буфер с запасом сверх самих данных: без запаса он
-						 * встаёт на нехватке места, даже когда данные в буфер уже укладываются.
-						 * Потому буфер ограничивается пределом вместе с запасом, а сам предел
-						 * сверяется с выписанным движком - иначе кадр ровно по пределу, переданному
-						 * вызывающей стороной, отвергался бы
-						 */
-						const uint64_t ceiling = static_cast <uint64_t> (::density_decompress_safe_size(static_cast <uint_fast64_t> (limit)));
-						// Признак попытки на всём допустимом пределе
-						bool clamped = false;
-						/**
-						 * Выполняем извлечение данных пока не извлечём
-						 */
-						for(;;){
-							// Выполняем получение размера результирующего буфера
-							uint_fast64_t actual = ::density_decompress_safe_size(expected);
+						const uint64_t bound = (static_cast <uint64_t> (size) * 32);
+						// Отводим буфер по верхнему пределу вместе с запасом движка
+						const uint_fast64_t actual = ::density_decompress_safe_size(static_cast <uint_fast64_t> (bound));
+						// Если размер выделить не удалось либо он выходит за разрядность памяти
+						if((actual == 0) || (actual > static_cast <uint_fast64_t> (SIZE_MAX))){
 							/**
-							 * Удвоение предположения предел перешагивает, не достигнув его: прежде
-							 * чем счесть данные повреждёнными, отводим буфер ровно по пределу и
-							 * пробуем ещё раз - тот же порядок у LZ4 и Lizard
+							 * Если включён режим отладки
 							 */
-							// Если предположение предел перешагнуло, а попытки на нём ещё не было
-							if((actual > ceiling) && !clamped){
-								// Отводим буфер ровно по допустимому пределу
-								actual = ceiling;
-								// Отмечаем попытку на всём допустимом пределе
-								clamped = true;
-							}
-							// Если размер выделить не удалось либо он превышает допустимый предел
-							if((actual == 0) || (actual > ceiling)){
-								// Выполняем очистку блока с результатом
-								result.clear();
-								/**
-								 * Если включён режим отладки
-								 */
-								#if defined(DEBUG_MODE)
-									// Записываем ошибку в лог
-									awh::log::debug("Density: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Invalid decompression size");
-								/**
-								 * Если режим отладки не включён
-								 */
-								#else
-									// Записываем ошибку в лог в лог
-									awh::log::print("Density: %s", awh::log::flag_t::WARNING, "Invalid decompression size");
-								#endif
-								// Выходим из функции
-								return;
-							}
-							// Выделяем буфер памяти нужного нам размера
-							result.resize(static_cast <size_t> (actual), 0);
-							// Выполняем декомпрессию буфера данных
-							const auto & status = ::density_decompress(reinterpret_cast <const uint8_t *> (buffer), size, reinterpret_cast <uint8_t *> (&result[0]), actual);
-							// Если движку не хватило места, наращиваем предположение и повторяем
-							if(status.state == DENSITY_STATE_ERROR_OUTPUT_BUFFER_TOO_SMALL){
-								// Выполняем удвоение ожидаемого размера распакованных данных
-								expected <<= 1;
-								// Переходим к следующей попытке
-								continue;
-							}
-							// Если мы получили ошибку
-							if((status.state != DENSITY_STATE_OK) || (status.bytesWritten == 0)){
-								// Выполняем очистку блока с результатом
-								result.clear();
-								/**
-								 * Если включён режим отладки
-								 */
-								#if defined(DEBUG_MODE)
-									// Записываем ошибку в лог
-									awh::log::debug("Density: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Error during data decompression");
-								/**
-								 * Если режим отладки не включён
-								 */
-								#else
-									// Записываем ошибку в лог в лог
-									awh::log::print("Density: %s", awh::log::flag_t::WARNING, "Error during data decompression");
-								#endif
-								// Выходим из функции
-								return;
-							}
-							// Если распакованные данные превысили допустимый предел
-							if(driver::overflowed(static_cast <uint64_t> (status.bytesWritten), "Density", limit)){
-								// Выполняем очистку блока с результатом
-								result.clear();
-								// Выходим из функции
-								return;
-							}
-							// Корректируем размер результирующего буфера
-							result.resize(static_cast <size_t> (status.bytesWritten));
-							// Выходим из цикла
-							break;
+							#if defined(DEBUG_MODE)
+								// Записываем ошибку в лог
+								log::debug("Density: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event), limit}, log::flag_t::WARNING, "Invalid decompression size");
+							/**
+							 * Если режим отладки не включён
+							 */
+							#else
+								// Записываем ошибку в лог
+								log::print("Density: %s", log::flag_t::WARNING, "Invalid decompression size");
+							#endif
+							// Выходим из функции
+							return;
 						}
+						// Выделяем буфер памяти нужного нам размера
+						result.resize(static_cast <size_t> (actual), 0);
+						// Распаковываем буфер данных
+						const auto & status = ::density_decompress(reinterpret_cast <const uint8_t *> (buffer), size, reinterpret_cast <uint8_t *> (&result[0]), actual);
+						// Если мы получили ошибку
+						if((status.state != DENSITY_STATE_OK) || (status.bytesWritten == 0)){
+							// Очищаем блок с результатом
+							result.clear();
+							/**
+							 * Если включён режим отладки
+							 */
+							#if defined(DEBUG_MODE)
+								// Записываем ошибку в лог
+								log::debug("Density: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event), limit}, log::flag_t::WARNING, "Error during data decompression");
+							/**
+							 * Если режим отладки не включён
+							 */
+							#else
+								// Записываем ошибку в лог
+								log::print("Density: %s", log::flag_t::WARNING, "Error during data decompression");
+							#endif
+							// Выходим из функции
+							return;
+						}
+						// Если распакованные данные превысили допустимый предел
+						if(driver::overflowed(static_cast <uint64_t> (status.bytesWritten), "Density", limit)){
+							// Очищаем блок с результатом
+							result.clear();
+							// Выходим из функции
+							return;
+						}
+						// Корректируем размер результирующего буфера
+						result.resize(static_cast <size_t> (status.bytesWritten));
 					} break;
 				}
 			/**
@@ -1778,13 +1743,13 @@ namespace driver {
 				 */
 				#if defined(DEBUG_MODE)
 					// Записываем ошибку в лог
-					awh::log::debug("Density: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, awh::log::flag_t::CRITICAL, error.what());
+					log::debug("Density: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event), limit}, log::flag_t::CRITICAL, error.what());
 				/**
 				 * Если режим отладки не включён
 				 */
 				#else
 					// Записываем ошибку в лог в лог
-					awh::log::print("Density: %s", awh::log::flag_t::CRITICAL, error.what());
+					log::print("Density: %s", log::flag_t::CRITICAL, error.what());
 				#endif
 			}
 		}
@@ -1836,13 +1801,13 @@ namespace driver {
 							 */
 							#if defined(DEBUG_MODE)
 								// Записываем ошибку в лог
-								awh::log::debug("Lizard: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Invalid input size");
+								log::debug("Lizard: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, log::flag_t::WARNING, "Invalid input size");
 							/**
 							 * Если режим отладки не включён
 							 */
 							#else
 								// Записываем ошибку в лог в лог
-								awh::log::print("Lizard: %s", awh::log::flag_t::WARNING, "Invalid input size");
+								log::print("Lizard: %s", log::flag_t::WARNING, "Invalid input size");
 							#endif
 							// Выходим из функции
 							return;
@@ -1860,13 +1825,13 @@ namespace driver {
 							 */
 							#if defined(DEBUG_MODE)
 								// Записываем ошибку в лог
-								awh::log::debug("Lizard: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Error during data compression");
+								log::debug("Lizard: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, log::flag_t::WARNING, "Error during data compression");
 							/**
 							 * Если режим отладки не включён
 							 */
 							#else
 								// Записываем ошибку в лог в лог
-								awh::log::print("Lizard: %s", awh::log::flag_t::WARNING, "Error during data compression");
+								log::print("Lizard: %s", log::flag_t::WARNING, "Error during data compression");
 							#endif
 							// Выходим из функции
 							return;
@@ -1922,13 +1887,13 @@ namespace driver {
 									 */
 									#if defined(DEBUG_MODE)
 										// Записываем ошибку в лог
-										awh::log::debug("Lizard: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Error during data decompression");
+										log::debug("Lizard: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, log::flag_t::WARNING, "Error during data decompression");
 									/**
 									 * Если режим отладки не включён
 									 */
 									#else
 										// Записываем ошибку в лог в лог
-										awh::log::print("Lizard: %s", awh::log::flag_t::WARNING, "Error during data decompression");
+										log::print("Lizard: %s", log::flag_t::WARNING, "Error during data decompression");
 									#endif
 									// Выходим из функции
 									return;
@@ -1948,13 +1913,13 @@ namespace driver {
 								 */
 								#if defined(DEBUG_MODE)
 									// Записываем ошибку в лог
-									awh::log::debug("Lizard: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Error during data decompression");
+									log::debug("Lizard: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, log::flag_t::WARNING, "Error during data decompression");
 								/**
 								 * Если режим отладки не включён
 								 */
 								#else
 									// Записываем ошибку в лог в лог
-									awh::log::print("Lizard: %s", awh::log::flag_t::WARNING, "Error during data decompression");
+									log::print("Lizard: %s", log::flag_t::WARNING, "Error during data decompression");
 								#endif
 								// Выходим из функции
 								return;
@@ -1979,13 +1944,13 @@ namespace driver {
 				 */
 				#if defined(DEBUG_MODE)
 					// Записываем ошибку в лог
-					awh::log::debug("Lizard: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, awh::log::flag_t::CRITICAL, error.what());
+					log::debug("Lizard: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, log::flag_t::CRITICAL, error.what());
 				/**
 				 * Если режим отладки не включён
 				 */
 				#else
 					// Записываем ошибку в лог в лог
-					awh::log::print("Lizard: %s", awh::log::flag_t::CRITICAL, error.what());
+					log::print("Lizard: %s", log::flag_t::CRITICAL, error.what());
 				#endif
 			}
 		}
@@ -2034,13 +1999,13 @@ namespace driver {
 							 */
 							#if defined(DEBUG_MODE)
 								// Записываем ошибку в лог
-								awh::log::debug("LZ4: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Error during data compression");
+								log::debug("LZ4: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, log::flag_t::WARNING, "Error during data compression");
 							/**
 							 * Если режим отладки не включён
 							 */
 							#else
 								// Записываем ошибку в лог в лог
-								awh::log::print("LZ4: %s", awh::log::flag_t::WARNING, "Error during data compression");
+								log::print("LZ4: %s", log::flag_t::WARNING, "Error during data compression");
 							#endif
 							// Выходим из функции
 							return;
@@ -2067,13 +2032,13 @@ namespace driver {
 							 */
 							#if defined(DEBUG_MODE)
 								// Записываем ошибку в лог
-								awh::log::debug("LZ4: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Error during data compression");
+								log::debug("LZ4: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, log::flag_t::WARNING, "Error during data compression");
 							/**
 							 * Если режим отладки не включён
 							 */
 							#else
 								// Записываем ошибку в лог в лог
-								awh::log::print("LZ4: %s", awh::log::flag_t::WARNING, "Error during data compression");
+								log::print("LZ4: %s", log::flag_t::WARNING, "Error during data compression");
 							#endif
 							// Выходим из функции
 							return;
@@ -2130,13 +2095,13 @@ namespace driver {
 									 */
 									#if defined(DEBUG_MODE)
 										// Записываем ошибку в лог
-										awh::log::debug("LZ4: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Error during data decompression");
+										log::debug("LZ4: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, log::flag_t::WARNING, "Error during data decompression");
 									/**
 									 * Если режим отладки не включён
 									 */
 									#else
 										// Записываем ошибку в лог в лог
-										awh::log::print("LZ4: %s", awh::log::flag_t::WARNING, "Error during data decompression");
+										log::print("LZ4: %s", log::flag_t::WARNING, "Error during data decompression");
 									#endif
 									// Выходим из функции
 									return;
@@ -2156,13 +2121,13 @@ namespace driver {
 								 */
 								#if defined(DEBUG_MODE)
 									// Записываем ошибку в лог
-									awh::log::debug("LZ4: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Error during data decompression");
+									log::debug("LZ4: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, log::flag_t::WARNING, "Error during data decompression");
 								/**
 								 * Если режим отладки не включён
 								 */
 								#else
 									// Записываем ошибку в лог в лог
-									awh::log::print("LZ4: %s", awh::log::flag_t::WARNING, "Error during data decompression");
+									log::print("LZ4: %s", log::flag_t::WARNING, "Error during data decompression");
 								#endif
 								// Выходим из функции
 								return;
@@ -2187,13 +2152,13 @@ namespace driver {
 				 */
 				#if defined(DEBUG_MODE)
 					// Записываем ошибку в лог
-					awh::log::debug("LZ4: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, awh::log::flag_t::CRITICAL, error.what());
+					log::debug("LZ4: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, log::flag_t::CRITICAL, error.what());
 				/**
 				 * Если режим отладки не включён
 				 */
 				#else
 					// Записываем ошибку в лог в лог
-					awh::log::print("LZ4: %s", awh::log::flag_t::CRITICAL, error.what());
+					log::print("LZ4: %s", log::flag_t::CRITICAL, error.what());
 				#endif
 			}
 		}
@@ -2247,13 +2212,13 @@ namespace driver {
 							 */
 							#if defined(DEBUG_MODE)
 								// Записываем ошибку в лог
-								awh::log::debug("Zstandard: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Error during data compression");
+								log::debug("Zstandard: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, log::flag_t::WARNING, "Error during data compression");
 							/**
 							 * Если режим отладки не включён
 							 */
 							#else
 								// Записываем ошибку в лог в лог
-								awh::log::print("Zstandard: %s", awh::log::flag_t::WARNING, "Error during data compression");
+								log::print("Zstandard: %s", log::flag_t::WARNING, "Error during data compression");
 							#endif
 							// Выходим из функции
 							return;
@@ -2278,13 +2243,13 @@ namespace driver {
 							 */
 							#if defined(DEBUG_MODE)
 								// Записываем ошибку в лог
-								awh::log::debug("Zstandard: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, ::ZSTD_getErrorName(status));
+								log::debug("Zstandard: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, log::flag_t::WARNING, ::ZSTD_getErrorName(status));
 							/**
 							 * Если режим отладки не включён
 							 */
 							#else
 								// Записываем ошибку в лог в лог
-								awh::log::print("Zstandard: %s", awh::log::flag_t::WARNING, ::ZSTD_getErrorName(status));
+								log::print("Zstandard: %s", log::flag_t::WARNING, ::ZSTD_getErrorName(status));
 							#endif
 							// Выходим из функции
 							return;
@@ -2304,13 +2269,13 @@ namespace driver {
 							 */
 							#if defined(DEBUG_MODE)
 								// Записываем ошибку в лог
-								awh::log::debug("Zstandard: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, ::ZSTD_getErrorName(status));
+								log::debug("Zstandard: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, log::flag_t::WARNING, ::ZSTD_getErrorName(status));
 							/**
 							 * Если режим отладки не включён
 							 */
 							#else
 								// Записываем ошибку в лог в лог
-								awh::log::print("Zstandard: %s", awh::log::flag_t::WARNING, ::ZSTD_getErrorName(status));
+								log::print("Zstandard: %s", log::flag_t::WARNING, ::ZSTD_getErrorName(status));
 							#endif
 							// Выходим из функции
 							return;
@@ -2335,13 +2300,13 @@ namespace driver {
 							 */
 							#if defined(DEBUG_MODE)
 								// Записываем ошибку в лог
-								awh::log::debug("Zstandard: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Error during data decompression");
+								log::debug("Zstandard: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, log::flag_t::WARNING, "Error during data decompression");
 							/**
 							 * Если режим отладки не включён
 							 */
 							#else
 								// Записываем ошибку в лог в лог
-								awh::log::print("Zstandard: %s", awh::log::flag_t::WARNING, "Error during data decompression");
+								log::print("Zstandard: %s", log::flag_t::WARNING, "Error during data decompression");
 							#endif
 							// Выходим из функции
 							return;
@@ -2368,13 +2333,13 @@ namespace driver {
 							 */
 							#if defined(DEBUG_MODE)
 								// Записываем ошибку в лог
-								awh::log::debug("Zstandard: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, ::ZSTD_getErrorName(status));
+								log::debug("Zstandard: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, log::flag_t::WARNING, ::ZSTD_getErrorName(status));
 							/**
 							 * Если режим отладки не включён
 							 */
 							#else
 								// Записываем ошибку в лог в лог
-								awh::log::print("Zstandard: %s", awh::log::flag_t::WARNING, ::ZSTD_getErrorName(status));
+								log::print("Zstandard: %s", log::flag_t::WARNING, ::ZSTD_getErrorName(status));
 							#endif
 							// Выходим из функции
 							return;
@@ -2414,13 +2379,13 @@ namespace driver {
 									 */
 									#if defined(DEBUG_MODE)
 										// Записываем ошибку в лог
-										awh::log::debug("Zstandard: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, ::ZSTD_getErrorName(status));
+										log::debug("Zstandard: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, log::flag_t::WARNING, ::ZSTD_getErrorName(status));
 									/**
 									 * Если режим отладки не включён
 									 */
 									#else
 										// Записываем ошибку в лог в лог
-										awh::log::print("Zstandard: %s", awh::log::flag_t::WARNING, ::ZSTD_getErrorName(status));
+										log::print("Zstandard: %s", log::flag_t::WARNING, ::ZSTD_getErrorName(status));
 									#endif
 									// Выходим из функции
 									return;
@@ -2447,13 +2412,13 @@ namespace driver {
 									 */
 									#if defined(DEBUG_MODE)
 										// Записываем ошибку в лог
-										awh::log::debug("Zstandard: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Error during data decompression");
+										log::debug("Zstandard: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, log::flag_t::WARNING, "Error during data decompression");
 									/**
 									 * Если режим отладки не включён
 									 */
 									#else
 										// Записываем ошибку в лог в лог
-										awh::log::print("Zstandard: %s", awh::log::flag_t::WARNING, "Error during data decompression");
+										log::print("Zstandard: %s", log::flag_t::WARNING, "Error during data decompression");
 									#endif
 									// Выходим из функции
 									return;
@@ -2487,13 +2452,13 @@ namespace driver {
 									 */
 									#if defined(DEBUG_MODE)
 										// Записываем ошибку в лог
-										awh::log::debug("Zstandard: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, ::ZSTD_getErrorName(status));
+										log::debug("Zstandard: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, log::flag_t::WARNING, ::ZSTD_getErrorName(status));
 									/**
 									 * Если режим отладки не включён
 									 */
 									#else
 										// Записываем ошибку в лог в лог
-										awh::log::print("Zstandard: %s", awh::log::flag_t::WARNING, ::ZSTD_getErrorName(status));
+										log::print("Zstandard: %s", log::flag_t::WARNING, ::ZSTD_getErrorName(status));
 									#endif
 									// Выходим из функции
 									return;
@@ -2524,13 +2489,13 @@ namespace driver {
 							 */
 							#if defined(DEBUG_MODE)
 								// Записываем ошибку в лог
-								awh::log::debug("Zstandard: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Truncated or corrupted data");
+								log::debug("Zstandard: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, log::flag_t::WARNING, "Truncated or corrupted data");
 							/**
 							 * Если режим отладки не включён
 							 */
 							#else
 								// Записываем ошибку в лог в лог
-								awh::log::print("Zstandard: %s", awh::log::flag_t::WARNING, "Truncated or corrupted data");
+								log::print("Zstandard: %s", log::flag_t::WARNING, "Truncated or corrupted data");
 							#endif
 						// Если кадр разобран целиком
 						} else
@@ -2551,13 +2516,13 @@ namespace driver {
 				 */
 				#if defined(DEBUG_MODE)
 					// Записываем ошибку в лог
-					awh::log::debug("Zstandard: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, awh::log::flag_t::CRITICAL, error.what());
+					log::debug("Zstandard: %s", __PRETTY_FUNCTION__, {buffer, size, level, static_cast <uint16_t> (event)}, log::flag_t::CRITICAL, error.what());
 				/**
 				 * Если режим отладки не включён
 				 */
 				#else
 					// Записываем ошибку в лог в лог
-					awh::log::print("Zstandard: %s", awh::log::flag_t::CRITICAL, error.what());
+					log::print("Zstandard: %s", log::flag_t::CRITICAL, error.what());
 				#endif
 			}
 		}
@@ -2655,13 +2620,13 @@ namespace driver {
 								 */
 								#if defined(DEBUG_MODE)
 									// Записываем ошибку в лог
-									awh::log::debug("GZip: %s", __PRETTY_FUNCTION__, {buffer, size, level, wbits, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Error during data compression");
+									log::debug("GZip: %s", __PRETTY_FUNCTION__, {buffer, size, level, wbits, static_cast <uint16_t> (event)}, log::flag_t::WARNING, "Error during data compression");
 								/**
 								 * Если режим отладки не включён
 								 */
 								#else
 									// Записываем ошибку в лог в лог
-									awh::log::print("GZip: %s", awh::log::flag_t::WARNING, "Error during data compression");
+									log::print("GZip: %s", log::flag_t::WARNING, "Error during data compression");
 								#endif
 							}
 						// Если поток инициализировать не удалось
@@ -2671,13 +2636,13 @@ namespace driver {
 							 */
 							#if defined(DEBUG_MODE)
 								// Записываем ошибку в лог
-								awh::log::debug("GZip: %s", __PRETTY_FUNCTION__, {buffer, size, level, wbits, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Error initializing compression stream");
+								log::debug("GZip: %s", __PRETTY_FUNCTION__, {buffer, size, level, wbits, static_cast <uint16_t> (event)}, log::flag_t::WARNING, "Error initializing compression stream");
 							/**
 							 * Если режим отладки не включён
 							 */
 							#else
 								// Записываем ошибку в лог в лог
-								awh::log::print("GZip: %s", awh::log::flag_t::WARNING, "Error initializing compression stream");
+								log::print("GZip: %s", log::flag_t::WARNING, "Error initializing compression stream");
 							#endif
 						}
 					} break;
@@ -2730,13 +2695,13 @@ namespace driver {
 									 */
 									#if defined(DEBUG_MODE)
 										// Записываем ошибку в лог
-										awh::log::debug("GZip: %s", __PRETTY_FUNCTION__, {buffer, size, level, wbits, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Error during data decompression");
+										log::debug("GZip: %s", __PRETTY_FUNCTION__, {buffer, size, level, wbits, static_cast <uint16_t> (event)}, log::flag_t::WARNING, "Error during data decompression");
 									/**
 									 * Если режим отладки не включён
 									 */
 									#else
 										// Записываем ошибку в лог в лог
-										awh::log::print("GZip: %s", awh::log::flag_t::WARNING, "Error during data decompression");
+										log::print("GZip: %s", log::flag_t::WARNING, "Error during data decompression");
 									#endif
 									// Выходим из функции
 									return;
@@ -2768,7 +2733,7 @@ namespace driver {
 										// Выполняем очистку результата
 										result.clear();
 										// Записываем ошибку в лог
-										awh::log::print("GZip: %s", awh::log::flag_t::WARNING, "Error initializing decompression stream");
+										log::print("GZip: %s", log::flag_t::WARNING, "Error initializing decompression stream");
 										// Выходим из функции
 										return;
 									}
@@ -2791,13 +2756,13 @@ namespace driver {
 								 */
 								#if defined(DEBUG_MODE)
 									// Записываем ошибку в лог
-									awh::log::debug("GZip: %s", __PRETTY_FUNCTION__, {buffer, size, level, wbits, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Truncated or corrupted data");
+									log::debug("GZip: %s", __PRETTY_FUNCTION__, {buffer, size, level, wbits, static_cast <uint16_t> (event)}, log::flag_t::WARNING, "Truncated or corrupted data");
 								/**
 								 * Если режим отладки не включён
 								 */
 								#else
 									// Записываем ошибку в лог в лог
-									awh::log::print("GZip: %s", awh::log::flag_t::WARNING, "Truncated or corrupted data");
+									log::print("GZip: %s", log::flag_t::WARNING, "Truncated or corrupted data");
 								#endif
 							}
 						// Если поток инициализировать не удалось
@@ -2807,13 +2772,13 @@ namespace driver {
 							 */
 							#if defined(DEBUG_MODE)
 								// Записываем ошибку в лог
-								awh::log::debug("GZip: %s", __PRETTY_FUNCTION__, {buffer, size, level, wbits, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Error initializing decompression stream");
+								log::debug("GZip: %s", __PRETTY_FUNCTION__, {buffer, size, level, wbits, static_cast <uint16_t> (event)}, log::flag_t::WARNING, "Error initializing decompression stream");
 							/**
 							 * Если режим отладки не включён
 							 */
 							#else
 								// Записываем ошибку в лог в лог
-								awh::log::print("GZip: %s", awh::log::flag_t::WARNING, "Error initializing decompression stream");
+								log::print("GZip: %s", log::flag_t::WARNING, "Error initializing decompression stream");
 							#endif
 						}
 					} break;
@@ -2829,13 +2794,13 @@ namespace driver {
 				 */
 				#if defined(DEBUG_MODE)
 					// Записываем ошибку в лог
-					awh::log::debug("GZip: %s", __PRETTY_FUNCTION__, {buffer, size, level, wbits, static_cast <uint16_t> (event)}, awh::log::flag_t::CRITICAL, error.what());
+					log::debug("GZip: %s", __PRETTY_FUNCTION__, {buffer, size, level, wbits, static_cast <uint16_t> (event)}, log::flag_t::CRITICAL, error.what());
 				/**
 				 * Если режим отладки не включён
 				 */
 				#else
 					// Записываем ошибку в лог в лог
-					awh::log::print("GZip: %s", awh::log::flag_t::CRITICAL, error.what());
+					log::print("GZip: %s", log::flag_t::CRITICAL, error.what());
 				#endif
 			}
 		}
@@ -2936,13 +2901,13 @@ namespace driver {
 								 */
 								#if defined(DEBUG_MODE)
 									// Записываем ошибку в лог
-									awh::log::debug("Zlib: %s", __PRETTY_FUNCTION__, {buffer, size, level, wbits, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Error during data compression");
+									log::debug("Zlib: %s", __PRETTY_FUNCTION__, {buffer, size, level, wbits, static_cast <uint16_t> (event)}, log::flag_t::WARNING, "Error during data compression");
 								/**
 								 * Если режим отладки не включён
 								 */
 								#else
 									// Записываем ошибку в лог в лог
-									awh::log::print("Zlib: %s", awh::log::flag_t::WARNING, "Error during data compression");
+									log::print("Zlib: %s", log::flag_t::WARNING, "Error during data compression");
 								#endif
 							}
 						/**
@@ -2954,13 +2919,13 @@ namespace driver {
 							 */
 							#if defined(DEBUG_MODE)
 								// Записываем ошибку в лог
-								awh::log::debug("Zlib: %s", __PRETTY_FUNCTION__, {buffer, size, level, wbits, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Error initializing compression stream");
+								log::debug("Zlib: %s", __PRETTY_FUNCTION__, {buffer, size, level, wbits, static_cast <uint16_t> (event)}, log::flag_t::WARNING, "Error initializing compression stream");
 							/**
 							 * Если режим отладки не включён
 							 */
 							#else
 								// Записываем ошибку в лог в лог
-								awh::log::print("Zlib: %s", awh::log::flag_t::WARNING, "Error initializing compression stream");
+								log::print("Zlib: %s", log::flag_t::WARNING, "Error initializing compression stream");
 							#endif
 						}
 					} break;
@@ -3011,13 +2976,13 @@ namespace driver {
 									 */
 									#if defined(DEBUG_MODE)
 										// Записываем ошибку в лог
-										awh::log::debug("Zlib: %s", __PRETTY_FUNCTION__, {buffer, size, level, wbits, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Error during data decompression");
+										log::debug("Zlib: %s", __PRETTY_FUNCTION__, {buffer, size, level, wbits, static_cast <uint16_t> (event)}, log::flag_t::WARNING, "Error during data decompression");
 									/**
 									 * Если режим отладки не включён
 									 */
 									#else
 										// Записываем ошибку в лог в лог
-										awh::log::print("Zlib: %s", awh::log::flag_t::WARNING, "Error during data decompression");
+										log::print("Zlib: %s", log::flag_t::WARNING, "Error during data decompression");
 									#endif
 									// Выходим из функции
 									return;
@@ -3054,13 +3019,13 @@ namespace driver {
 								 */
 								#if defined(DEBUG_MODE)
 									// Записываем ошибку в лог
-									awh::log::debug("Zlib: %s", __PRETTY_FUNCTION__, {buffer, size, level, wbits, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Truncated or corrupted data");
+									log::debug("Zlib: %s", __PRETTY_FUNCTION__, {buffer, size, level, wbits, static_cast <uint16_t> (event)}, log::flag_t::WARNING, "Truncated or corrupted data");
 								/**
 								 * Если режим отладки не включён
 								 */
 								#else
 									// Записываем ошибку в лог в лог
-									awh::log::print("Zlib: %s", awh::log::flag_t::WARNING, "Truncated or corrupted data");
+									log::print("Zlib: %s", log::flag_t::WARNING, "Truncated or corrupted data");
 								#endif
 							}
 						/**
@@ -3072,13 +3037,13 @@ namespace driver {
 							 */
 							#if defined(DEBUG_MODE)
 								// Записываем ошибку в лог
-								awh::log::debug("Zlib: %s", __PRETTY_FUNCTION__, {buffer, size, level, wbits, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Error initializing decompression stream");
+								log::debug("Zlib: %s", __PRETTY_FUNCTION__, {buffer, size, level, wbits, static_cast <uint16_t> (event)}, log::flag_t::WARNING, "Error initializing decompression stream");
 							/**
 							 * Если режим отладки не включён
 							 */
 							#else
 								// Записываем ошибку в лог в лог
-								awh::log::print("Zlib: %s", awh::log::flag_t::WARNING, "Error initializing decompression stream");
+								log::print("Zlib: %s", log::flag_t::WARNING, "Error initializing decompression stream");
 							#endif
 						}
 					} break;
@@ -3094,13 +3059,13 @@ namespace driver {
 				 */
 				#if defined(DEBUG_MODE)
 					// Записываем ошибку в лог
-					awh::log::debug("Zlib: %s", __PRETTY_FUNCTION__, {buffer, size, level, wbits, static_cast <uint16_t> (event)}, awh::log::flag_t::CRITICAL, error.what());
+					log::debug("Zlib: %s", __PRETTY_FUNCTION__, {buffer, size, level, wbits, static_cast <uint16_t> (event)}, log::flag_t::CRITICAL, error.what());
 				/**
 				 * Если режим отладки не включён
 				 */
 				#else
 					// Записываем ошибку в лог в лог
-					awh::log::print("Zlib: %s", awh::log::flag_t::CRITICAL, error.what());
+					log::print("Zlib: %s", log::flag_t::CRITICAL, error.what());
 				#endif
 			}
 		}
@@ -3180,13 +3145,13 @@ namespace driver {
 								 */
 								#if defined(DEBUG_MODE)
 									// Записываем ошибку в лог
-									awh::log::debug("Deflate: %s", __PRETTY_FUNCTION__, {buffer, size, level, wbits, streaming, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Error initializing compression stream");
+									log::debug("Deflate: %s", __PRETTY_FUNCTION__, {buffer, size, level, wbits, streaming, static_cast <uint16_t> (event)}, log::flag_t::WARNING, "Error initializing compression stream");
 								/**
 								 * Если режим отладки не включён
 								 */
 								#else
 									// Записываем ошибку в лог в лог
-									awh::log::print("Deflate: %s", awh::log::flag_t::WARNING, "Error initializing compression stream");
+									log::print("Deflate: %s", log::flag_t::WARNING, "Error initializing compression stream");
 								#endif
 								// Выходим из функции
 								return;
@@ -3234,13 +3199,13 @@ namespace driver {
 								 */
 								#if defined(DEBUG_MODE)
 									// Записываем ошибку в лог
-									awh::log::debug("Deflate: %s", __PRETTY_FUNCTION__, {buffer, size, level, wbits, streaming, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Error during data compression");
+									log::debug("Deflate: %s", __PRETTY_FUNCTION__, {buffer, size, level, wbits, streaming, static_cast <uint16_t> (event)}, log::flag_t::WARNING, "Error during data compression");
 								/**
 								 * Если режим отладки не включён
 								 */
 								#else
 									// Записываем ошибку в лог в лог
-									awh::log::print("Deflate: %s", awh::log::flag_t::WARNING, "Error during data compression");
+									log::print("Deflate: %s", log::flag_t::WARNING, "Error during data compression");
 								#endif
 								// Выходим из функции
 								return;
@@ -3280,13 +3245,13 @@ namespace driver {
 								 */
 								#if defined(DEBUG_MODE)
 									// Записываем ошибку в лог
-									awh::log::debug("Deflate: %s", __PRETTY_FUNCTION__, {buffer, size, level, wbits, streaming, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Error during data compression");
+									log::debug("Deflate: %s", __PRETTY_FUNCTION__, {buffer, size, level, wbits, streaming, static_cast <uint16_t> (event)}, log::flag_t::WARNING, "Error during data compression");
 								/**
 								 * Если режим отладки не включён
 								 */
 								#else
 									// Записываем ошибку в лог в лог
-									awh::log::print("Deflate: %s", awh::log::flag_t::WARNING, "Error during data compression");
+									log::print("Deflate: %s", log::flag_t::WARNING, "Error during data compression");
 								#endif
 								// Выходим из функции
 								return;
@@ -3330,13 +3295,13 @@ namespace driver {
 								 */
 								#if defined(DEBUG_MODE)
 									// Записываем ошибку в лог
-									awh::log::debug("Deflate: %s", __PRETTY_FUNCTION__, {buffer, size, level, wbits, streaming, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Error initializing decompression stream");
+									log::debug("Deflate: %s", __PRETTY_FUNCTION__, {buffer, size, level, wbits, streaming, static_cast <uint16_t> (event)}, log::flag_t::WARNING, "Error initializing decompression stream");
 								/**
 								 * Если режим отладки не включён
 								 */
 								#else
 									// Записываем ошибку в лог в лог
-									awh::log::print("Deflate: %s", awh::log::flag_t::WARNING, "Error initializing decompression stream");
+									log::print("Deflate: %s", log::flag_t::WARNING, "Error initializing decompression stream");
 								#endif
 								// Выходим из функции
 								return;
@@ -3403,13 +3368,13 @@ namespace driver {
 								 */
 								#if defined(DEBUG_MODE)
 									// Записываем ошибку в лог
-									awh::log::debug("Deflate: %s", __PRETTY_FUNCTION__, {buffer, size, level, wbits, streaming, static_cast <uint16_t> (event)}, awh::log::flag_t::WARNING, "Error during data decompression");
+									log::debug("Deflate: %s", __PRETTY_FUNCTION__, {buffer, size, level, wbits, streaming, static_cast <uint16_t> (event)}, log::flag_t::WARNING, "Error during data decompression");
 								/**
 								 * Если режим отладки не включён
 								 */
 								#else
 									// Записываем ошибку в лог в лог
-									awh::log::print("Deflate: %s", awh::log::flag_t::WARNING, "Error during data decompression");
+									log::print("Deflate: %s", log::flag_t::WARNING, "Error during data decompression");
 								#endif
 								// Выходим из функции
 								return;
@@ -3471,7 +3436,7 @@ namespace driver {
 									// Выполняем очистку блока с результатом
 									result.clear();
 									// Записываем ошибку в лог
-									awh::log::print("Deflate: %s", awh::log::flag_t::WARNING, "Sliding window cannot be carried over the final block");
+									log::print("Deflate: %s", log::flag_t::WARNING, "Sliding window cannot be carried over the final block");
 									// Выходим из функции
 									return;
 								}
@@ -3501,7 +3466,7 @@ namespace driver {
 							// Выполняем очистку блока с результатом
 							result.clear();
 							// Записываем ошибку в лог
-							awh::log::print("Deflate: %s", awh::log::flag_t::WARNING, "Incomplete message: neither a final block nor a 00 00 FF FF tail at a block boundary");
+							log::print("Deflate: %s", log::flag_t::WARNING, "Incomplete message: neither a final block nor a 00 00 FF FF tail at a block boundary");
 							// Выходим из функции
 							return;
 						}
@@ -3520,13 +3485,13 @@ namespace driver {
 				 */
 				#if defined(DEBUG_MODE)
 					// Записываем ошибку в лог
-					awh::log::debug("Deflate: %s", __PRETTY_FUNCTION__, {buffer, size, level, wbits, streaming, static_cast <uint16_t> (event)}, awh::log::flag_t::CRITICAL, error.what());
+					log::debug("Deflate: %s", __PRETTY_FUNCTION__, {buffer, size, level, wbits, streaming, static_cast <uint16_t> (event)}, log::flag_t::CRITICAL, error.what());
 				/**
 				 * Если режим отладки не включён
 				 */
 				#else
 					// Записываем ошибку в лог в лог
-					awh::log::print("Deflate: %s", awh::log::flag_t::CRITICAL, error.what());
+					log::print("Deflate: %s", log::flag_t::CRITICAL, error.what());
 				#endif
 			}
 		}
@@ -3644,13 +3609,13 @@ void awh::compressor::Block::level(const level_t level) noexcept {
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в лог
-				awh::log::debug("Deflate stream parameters are not changed", __PRETTY_FUNCTION__, {static_cast <uint16_t> (level)}, awh::log::flag_t::WARNING);
+				log::debug("Deflate stream parameters are not changed", __PRETTY_FUNCTION__, {static_cast <uint16_t> (level)}, log::flag_t::WARNING);
 			/**
 			 * Если режим отладки не включён
 			 */
 			#else
 				// Записываем ошибку в лог
-				awh::log::print("Deflate stream parameters are not changed", awh::log::flag_t::WARNING);
+				log::print("Deflate stream parameters are not changed", log::flag_t::WARNING);
 			#endif
 		}
 	}
@@ -3674,13 +3639,13 @@ void awh::compressor::Block::wbitsZlib(const int16_t wbits) noexcept {
 		 */
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
-			awh::log::debug("Zlib window bits are out of range", __PRETTY_FUNCTION__, {wbits}, awh::log::flag_t::WARNING);
+			log::debug("Zlib window bits are out of range", __PRETTY_FUNCTION__, {wbits}, log::flag_t::WARNING);
 		/**
 		 * Если режим отладки не включён
 		 */
 		#else
 			// Записываем ошибку в лог
-			awh::log::print("Zlib window bits are out of range", awh::log::flag_t::WARNING);
+			log::print("Zlib window bits are out of range", log::flag_t::WARNING);
 		#endif
 		// Выходим из функции, оставляя прежнее значение
 		return;
@@ -3708,13 +3673,13 @@ void awh::compressor::Block::wbitsGZip(const int16_t wbits) noexcept {
 		 */
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
-			awh::log::debug("GZip window bits are out of range", __PRETTY_FUNCTION__, {wbits}, awh::log::flag_t::WARNING);
+			log::debug("GZip window bits are out of range", __PRETTY_FUNCTION__, {wbits}, log::flag_t::WARNING);
 		/**
 		 * Если режим отладки не включён
 		 */
 		#else
 			// Записываем ошибку в лог
-			awh::log::print("GZip window bits are out of range", awh::log::flag_t::WARNING);
+			log::print("GZip window bits are out of range", log::flag_t::WARNING);
 		#endif
 		// Выходим из функции, оставляя прежнее значение
 		return;
@@ -3748,13 +3713,13 @@ bool awh::compressor::Block::wbitsDeflate(const int16_t wbits) noexcept {
 		 */
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
-			awh::log::debug("Deflate window bits are out of range", __PRETTY_FUNCTION__, {wbits}, awh::log::flag_t::WARNING);
+			log::debug("Deflate window bits are out of range", __PRETTY_FUNCTION__, {wbits}, log::flag_t::WARNING);
 		/**
 		 * Если режим отладки не включён
 		 */
 		#else
 			// Записываем ошибку в лог
-			awh::log::print("Deflate window bits are out of range", awh::log::flag_t::WARNING);
+			log::print("Deflate window bits are out of range", log::flag_t::WARNING);
 		#endif
 		// Выходим из функции, оставляя прежнее значение
 		return result;
@@ -3830,13 +3795,13 @@ bool awh::compressor::Block::takeoverDeflate(const event_t event, const bool fla
 						 */
 						#if defined(DEBUG_MODE)
 							// Записываем ошибку в лог
-							awh::log::debug("Deflate stream is not create", __PRETTY_FUNCTION__, {static_cast <uint16_t> (event), flag}, awh::log::flag_t::CRITICAL);
+							log::debug("Deflate stream is not create", __PRETTY_FUNCTION__, {static_cast <uint16_t> (event), flag}, log::flag_t::CRITICAL);
 						/**
 						 * Если режим отладки не включён
 						 */
 						#else
 							// Записываем ошибку в лог
-							awh::log::print("Deflate stream is not create", awh::log::flag_t::CRITICAL);
+							log::print("Deflate stream is not create", log::flag_t::CRITICAL);
 						#endif
 						// Сбрасываем флаг переиспользования контекста, так как рабочего потока больше нет
 						this->_deflate.takeover.compress.store(false, std::memory_order_release);
@@ -3873,13 +3838,13 @@ bool awh::compressor::Block::takeoverDeflate(const event_t event, const bool fla
 						 */
 						#if defined(DEBUG_MODE)
 							// Записываем ошибку в лог
-							awh::log::debug("Inflate stream is not create", __PRETTY_FUNCTION__, {static_cast <uint16_t> (event), flag}, awh::log::flag_t::CRITICAL);
+							log::debug("Inflate stream is not create", __PRETTY_FUNCTION__, {static_cast <uint16_t> (event), flag}, log::flag_t::CRITICAL);
 						/**
 						 * Если режим отладки не включён
 						 */
 						#else
 							// Записываем ошибку в лог
-							awh::log::print("Inflate stream is not create", awh::log::flag_t::CRITICAL);
+							log::print("Inflate stream is not create", log::flag_t::CRITICAL);
 						#endif
 						// Сбрасываем флаг переиспользования контекста, так как рабочего потока больше нет
 						this->_deflate.takeover.decompress.store(false, std::memory_order_release);
@@ -3900,13 +3865,13 @@ bool awh::compressor::Block::takeoverDeflate(const event_t event, const bool fla
 		 */
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
-			awh::log::debug("%s", __PRETTY_FUNCTION__, {static_cast <uint16_t> (event), flag}, awh::log::flag_t::CRITICAL, error.what());
+			log::debug("%s", __PRETTY_FUNCTION__, {static_cast <uint16_t> (event), flag}, log::flag_t::CRITICAL, error.what());
 		/**
 		 * Если режим отладки не включён
 		 */
 		#else
 			// Записываем ошибку в лог
-			awh::log::print("%s", awh::log::flag_t::CRITICAL, error.what());
+			log::print("%s", log::flag_t::CRITICAL, error.what());
 		#endif
 	}
 	// Возвращаем результат
@@ -4206,13 +4171,13 @@ void awh::compressor::Block::compress(const void * buffer, const size_t size, co
 		 */
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
-			awh::log::debug("Compressor: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, awh::log::flag_t::WARNING, "Buffer is not passed");
+			log::debug("Compressor: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, log::flag_t::WARNING, "Buffer is not passed");
 		/**
 		 * Если режим отладки не включён
 		 */
 		#else
 			// Записываем ошибку в лог
-			awh::log::print("Compressor: %s", awh::log::flag_t::WARNING, "Buffer is not passed");
+			log::print("Compressor: %s", log::flag_t::WARNING, "Buffer is not passed");
 		#endif
 		// Выходим из функции
 		return;
@@ -4226,13 +4191,13 @@ void awh::compressor::Block::compress(const void * buffer, const size_t size, co
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в лог
-				awh::log::debug("Compressor: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, awh::log::flag_t::WARNING, "Input buffer is too large for the selected method");
+				log::debug("Compressor: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, log::flag_t::WARNING, "Input buffer is too large for the selected method");
 			/**
 			 * Если режим отладки не включён
 			 */
 			#else
 				// Записываем ошибку в лог
-				awh::log::print("Compressor: %s", awh::log::flag_t::WARNING, "Input buffer is too large for the selected method");
+				log::print("Compressor: %s", log::flag_t::WARNING, "Input buffer is too large for the selected method");
 			#endif
 			// Выходим из функции
 			return;
@@ -4252,13 +4217,13 @@ void awh::compressor::Block::compress(const void * buffer, const size_t size, co
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						awh::log::debug("LZ4: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, awh::log::flag_t::WARNING, "Compress failed");
+						log::debug("LZ4: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, log::flag_t::WARNING, "Compress failed");
 					/**
 					 * Если режим отладки не включён
 					 */
 					#else
 						// Записываем ошибку в лог
-						awh::log::print("LZ4: %s", awh::log::flag_t::WARNING, "Compress failed");
+						log::print("LZ4: %s", log::flag_t::WARNING, "Compress failed");
 					#endif
 				}
 			} break;
@@ -4273,13 +4238,13 @@ void awh::compressor::Block::compress(const void * buffer, const size_t size, co
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						awh::log::debug("LZMA: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, awh::log::flag_t::WARNING, "Compress failed");
+						log::debug("LZMA: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, log::flag_t::WARNING, "Compress failed");
 					/**
 					 * Если режим отладки не включён
 					 */
 					#else
 						// Записываем ошибку в лог
-						awh::log::print("LZMA: %s", awh::log::flag_t::WARNING, "Compress failed");
+						log::print("LZMA: %s", log::flag_t::WARNING, "Compress failed");
 					#endif
 				}
 			} break;
@@ -4294,13 +4259,13 @@ void awh::compressor::Block::compress(const void * buffer, const size_t size, co
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						awh::log::debug("Zstandard: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, awh::log::flag_t::WARNING, "Compress failed");
+						log::debug("Zstandard: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, log::flag_t::WARNING, "Compress failed");
 					/**
 					 * Если режим отладки не включён
 					 */
 					#else
 						// Записываем ошибку в лог
-						awh::log::print("Zstandard: %s", awh::log::flag_t::WARNING, "Compress failed");
+						log::print("Zstandard: %s", log::flag_t::WARNING, "Compress failed");
 					#endif
 				}
 			} break;
@@ -4315,13 +4280,13 @@ void awh::compressor::Block::compress(const void * buffer, const size_t size, co
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						awh::log::debug("GZip: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, awh::log::flag_t::WARNING, "Compress failed");
+						log::debug("GZip: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, log::flag_t::WARNING, "Compress failed");
 					/**
 					 * Если режим отладки не включён
 					 */
 					#else
 						// Записываем ошибку в лог
-						awh::log::print("GZip: %s", awh::log::flag_t::WARNING, "Compress failed");
+						log::print("GZip: %s", log::flag_t::WARNING, "Compress failed");
 					#endif
 				}
 			} break;
@@ -4336,13 +4301,13 @@ void awh::compressor::Block::compress(const void * buffer, const size_t size, co
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						awh::log::debug("Bzip2: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, awh::log::flag_t::WARNING, "Compress failed");
+						log::debug("Bzip2: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, log::flag_t::WARNING, "Compress failed");
 					/**
 					 * Если режим отладки не включён
 					 */
 					#else
 						// Записываем ошибку в лог
-						awh::log::print("Bzip2: %s", awh::log::flag_t::WARNING, "Compress failed");
+						log::print("Bzip2: %s", log::flag_t::WARNING, "Compress failed");
 					#endif
 				}
 			} break;
@@ -4357,13 +4322,13 @@ void awh::compressor::Block::compress(const void * buffer, const size_t size, co
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						awh::log::debug("Lizard: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, awh::log::flag_t::WARNING, "Compress failed");
+						log::debug("Lizard: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, log::flag_t::WARNING, "Compress failed");
 					/**
 					 * Если режим отладки не включён
 					 */
 					#else
 						// Записываем ошибку в лог
-						awh::log::print("Lizard: %s", awh::log::flag_t::WARNING, "Compress failed");
+						log::print("Lizard: %s", log::flag_t::WARNING, "Compress failed");
 					#endif
 				}
 			} break;
@@ -4378,13 +4343,13 @@ void awh::compressor::Block::compress(const void * buffer, const size_t size, co
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						awh::log::debug("Snappy: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, awh::log::flag_t::WARNING, "Compress failed");
+						log::debug("Snappy: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, log::flag_t::WARNING, "Compress failed");
 					/**
 					 * Если режим отладки не включён
 					 */
 					#else
 						// Записываем ошибку в лог
-						awh::log::print("Snappy: %s", awh::log::flag_t::WARNING, "Compress failed");
+						log::print("Snappy: %s", log::flag_t::WARNING, "Compress failed");
 					#endif
 				}
 			} break;
@@ -4399,13 +4364,13 @@ void awh::compressor::Block::compress(const void * buffer, const size_t size, co
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						awh::log::debug("Density: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, awh::log::flag_t::WARNING, "Compress failed");
+						log::debug("Density: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, log::flag_t::WARNING, "Compress failed");
 					/**
 					 * Если режим отладки не включён
 					 */
 					#else
 						// Записываем ошибку в лог
-						awh::log::print("Density: %s", awh::log::flag_t::WARNING, "Compress failed");
+						log::print("Density: %s", log::flag_t::WARNING, "Compress failed");
 					#endif
 				}
 			} break;
@@ -4420,13 +4385,13 @@ void awh::compressor::Block::compress(const void * buffer, const size_t size, co
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						awh::log::debug("Brotli: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, awh::log::flag_t::WARNING, "Compress failed");
+						log::debug("Brotli: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, log::flag_t::WARNING, "Compress failed");
 					/**
 					 * Если режим отладки не включён
 					 */
 					#else
 						// Записываем ошибку в лог
-						awh::log::print("Brotli: %s", awh::log::flag_t::WARNING, "Compress failed");
+						log::print("Brotli: %s", log::flag_t::WARNING, "Compress failed");
 					#endif
 				}
 			} break;
@@ -4441,13 +4406,13 @@ void awh::compressor::Block::compress(const void * buffer, const size_t size, co
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						awh::log::debug("Deflate: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, awh::log::flag_t::WARNING, "Compress failed");
+						log::debug("Deflate: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, log::flag_t::WARNING, "Compress failed");
 					/**
 					 * Если режим отладки не включён
 					 */
 					#else
 						// Записываем ошибку в лог
-						awh::log::print("Deflate: %s", awh::log::flag_t::WARNING, "Compress failed");
+						log::print("Deflate: %s", log::flag_t::WARNING, "Compress failed");
 					#endif
 				}
 			} break;
@@ -4462,13 +4427,13 @@ void awh::compressor::Block::compress(const void * buffer, const size_t size, co
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						awh::log::debug("Zlib: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, awh::log::flag_t::WARNING, "Compress failed");
+						log::debug("Zlib: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, log::flag_t::WARNING, "Compress failed");
 					/**
 					 * Если режим отладки не включён
 					 */
 					#else
 						// Записываем ошибку в лог
-						awh::log::print("Zlib: %s", awh::log::flag_t::WARNING, "Compress failed");
+						log::print("Zlib: %s", log::flag_t::WARNING, "Compress failed");
 					#endif
 				}
 			} break;
@@ -4487,13 +4452,13 @@ void awh::compressor::Block::compress(const void * buffer, const size_t size, co
 				 */
 				#if defined(DEBUG_MODE)
 					// Записываем ошибку в лог
-					awh::log::debug("Compressor: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, awh::log::flag_t::WARNING, "Unknown compression method");
+					log::debug("Compressor: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, log::flag_t::WARNING, "Unknown compression method");
 				/**
 				 * Если режим отладки не включён
 				 */
 				#else
 					// Записываем ошибку в лог
-					awh::log::print("Compressor: %s", awh::log::flag_t::WARNING, "Unknown compression method");
+					log::print("Compressor: %s", log::flag_t::WARNING, "Unknown compression method");
 				#endif
 			}
 		}
@@ -4703,13 +4668,13 @@ void awh::compressor::Block::decompress(const void * buffer, const size_t size, 
 		 */
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
-			awh::log::debug("Compressor: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, awh::log::flag_t::WARNING, "Buffer is not passed");
+			log::debug("Compressor: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, log::flag_t::WARNING, "Buffer is not passed");
 		/**
 		 * Если режим отладки не включён
 		 */
 		#else
 			// Записываем ошибку в лог
-			awh::log::print("Compressor: %s", awh::log::flag_t::WARNING, "Buffer is not passed");
+			log::print("Compressor: %s", log::flag_t::WARNING, "Buffer is not passed");
 		#endif
 		// Выходим из функции
 		return;
@@ -4723,13 +4688,13 @@ void awh::compressor::Block::decompress(const void * buffer, const size_t size, 
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в лог
-				awh::log::debug("Compressor: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, awh::log::flag_t::WARNING, "Input buffer is too large for the selected method");
+				log::debug("Compressor: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, log::flag_t::WARNING, "Input buffer is too large for the selected method");
 			/**
 			 * Если режим отладки не включён
 			 */
 			#else
 				// Записываем ошибку в лог
-				awh::log::print("Compressor: %s", awh::log::flag_t::WARNING, "Input buffer is too large for the selected method");
+				log::print("Compressor: %s", log::flag_t::WARNING, "Input buffer is too large for the selected method");
 			#endif
 			// Выходим из функции
 			return;
@@ -4756,13 +4721,13 @@ void awh::compressor::Block::decompress(const void * buffer, const size_t size, 
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						awh::log::debug("LZ4: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, awh::log::flag_t::WARNING, "Decompress failed");
+						log::debug("LZ4: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, log::flag_t::WARNING, "Decompress failed");
 					/**
 					 * Если режим отладки не включён
 					 */
 					#else
 						// Записываем ошибку в лог
-						awh::log::print("LZ4: %s", awh::log::flag_t::WARNING, "Decompress failed");
+						log::print("LZ4: %s", log::flag_t::WARNING, "Decompress failed");
 					#endif
 				}
 			} break;
@@ -4777,13 +4742,13 @@ void awh::compressor::Block::decompress(const void * buffer, const size_t size, 
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						awh::log::debug("LZMA: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, awh::log::flag_t::WARNING, "Decompress failed");
+						log::debug("LZMA: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, log::flag_t::WARNING, "Decompress failed");
 					/**
 					 * Если режим отладки не включён
 					 */
 					#else
 						// Записываем ошибку в лог
-						awh::log::print("LZMA: %s", awh::log::flag_t::WARNING, "Decompress failed");
+						log::print("LZMA: %s", log::flag_t::WARNING, "Decompress failed");
 					#endif
 				}
 			} break;
@@ -4798,13 +4763,13 @@ void awh::compressor::Block::decompress(const void * buffer, const size_t size, 
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						awh::log::debug("Zstandard: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, awh::log::flag_t::WARNING, "Decompress failed");
+						log::debug("Zstandard: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, log::flag_t::WARNING, "Decompress failed");
 					/**
 					 * Если режим отладки не включён
 					 */
 					#else
 						// Записываем ошибку в лог
-						awh::log::print("Zstandard: %s", awh::log::flag_t::WARNING, "Decompress failed");
+						log::print("Zstandard: %s", log::flag_t::WARNING, "Decompress failed");
 					#endif
 				}
 			} break;
@@ -4819,13 +4784,13 @@ void awh::compressor::Block::decompress(const void * buffer, const size_t size, 
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						awh::log::debug("GZip: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, awh::log::flag_t::WARNING, "Decompress failed");
+						log::debug("GZip: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, log::flag_t::WARNING, "Decompress failed");
 					/**
 					 * Если режим отладки не включён
 					 */
 					#else
 						// Записываем ошибку в лог
-						awh::log::print("GZip: %s", awh::log::flag_t::WARNING, "Decompress failed");
+						log::print("GZip: %s", log::flag_t::WARNING, "Decompress failed");
 					#endif
 				}
 			} break;
@@ -4840,13 +4805,13 @@ void awh::compressor::Block::decompress(const void * buffer, const size_t size, 
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						awh::log::debug("Bzip2: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, awh::log::flag_t::WARNING, "Decompress failed");
+						log::debug("Bzip2: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, log::flag_t::WARNING, "Decompress failed");
 					/**
 					 * Если режим отладки не включён
 					 */
 					#else
 						// Записываем ошибку в лог
-						awh::log::print("Bzip2: %s", awh::log::flag_t::WARNING, "Decompress failed");
+						log::print("Bzip2: %s", log::flag_t::WARNING, "Decompress failed");
 					#endif
 				}
 			} break;
@@ -4861,13 +4826,13 @@ void awh::compressor::Block::decompress(const void * buffer, const size_t size, 
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						awh::log::debug("Lizard: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, awh::log::flag_t::WARNING, "Decompress failed");
+						log::debug("Lizard: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, log::flag_t::WARNING, "Decompress failed");
 					/**
 					 * Если режим отладки не включён
 					 */
 					#else
 						// Записываем ошибку в лог
-						awh::log::print("Lizard: %s", awh::log::flag_t::WARNING, "Decompress failed");
+						log::print("Lizard: %s", log::flag_t::WARNING, "Decompress failed");
 					#endif
 				}
 			} break;
@@ -4882,13 +4847,13 @@ void awh::compressor::Block::decompress(const void * buffer, const size_t size, 
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						awh::log::debug("Snappy: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, awh::log::flag_t::WARNING, "Decompress failed");
+						log::debug("Snappy: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, log::flag_t::WARNING, "Decompress failed");
 					/**
 					 * Если режим отладки не включён
 					 */
 					#else
 						// Записываем ошибку в лог
-						awh::log::print("Snappy: %s", awh::log::flag_t::WARNING, "Decompress failed");
+						log::print("Snappy: %s", log::flag_t::WARNING, "Decompress failed");
 					#endif
 				}
 			} break;
@@ -4903,13 +4868,13 @@ void awh::compressor::Block::decompress(const void * buffer, const size_t size, 
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						awh::log::debug("Density: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, awh::log::flag_t::WARNING, "Decompress failed");
+						log::debug("Density: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, log::flag_t::WARNING, "Decompress failed");
 					/**
 					 * Если режим отладки не включён
 					 */
 					#else
 						// Записываем ошибку в лог
-						awh::log::print("Density: %s", awh::log::flag_t::WARNING, "Decompress failed");
+						log::print("Density: %s", log::flag_t::WARNING, "Decompress failed");
 					#endif
 				}
 			} break;
@@ -4924,13 +4889,13 @@ void awh::compressor::Block::decompress(const void * buffer, const size_t size, 
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						awh::log::debug("Brotli: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, awh::log::flag_t::WARNING, "Decompress failed");
+						log::debug("Brotli: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, log::flag_t::WARNING, "Decompress failed");
 					/**
 					 * Если режим отладки не включён
 					 */
 					#else
 						// Записываем ошибку в лог
-						awh::log::print("Brotli: %s", awh::log::flag_t::WARNING, "Decompress failed");
+						log::print("Brotli: %s", log::flag_t::WARNING, "Decompress failed");
 					#endif
 				}
 			} break;
@@ -4945,13 +4910,13 @@ void awh::compressor::Block::decompress(const void * buffer, const size_t size, 
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						awh::log::debug("Deflate: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, awh::log::flag_t::WARNING, "Decompress failed");
+						log::debug("Deflate: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, log::flag_t::WARNING, "Decompress failed");
 					/**
 					 * Если режим отладки не включён
 					 */
 					#else
 						// Записываем ошибку в лог
-						awh::log::print("Deflate: %s", awh::log::flag_t::WARNING, "Decompress failed");
+						log::print("Deflate: %s", log::flag_t::WARNING, "Decompress failed");
 					#endif
 				}
 			} break;
@@ -4966,13 +4931,13 @@ void awh::compressor::Block::decompress(const void * buffer, const size_t size, 
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						awh::log::debug("Zlib: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, awh::log::flag_t::WARNING, "Decompress failed");
+						log::debug("Zlib: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, log::flag_t::WARNING, "Decompress failed");
 					/**
 					 * Если режим отладки не включён
 					 */
 					#else
 						// Записываем ошибку в лог
-						awh::log::print("Zlib: %s", awh::log::flag_t::WARNING, "Decompress failed");
+						log::print("Zlib: %s", log::flag_t::WARNING, "Decompress failed");
 					#endif
 				}
 			} break;
@@ -4984,7 +4949,7 @@ void awh::compressor::Block::decompress(const void * buffer, const size_t size, 
 				 */
 				if(static_cast <uint64_t> (size) > static_cast <uint64_t> (ceiling)){
 					// Записываем ошибку в лог
-					awh::log::print("%s: %s", awh::log::flag_t::WARNING, "Compressor", "Decompressed data exceeds the allowed limit");
+					log::print("%s: %s", log::flag_t::WARNING, "Compressor", "Decompressed data exceeds the allowed limit");
 					// Выходим из функции
 					return;
 				}
@@ -5001,13 +4966,13 @@ void awh::compressor::Block::decompress(const void * buffer, const size_t size, 
 				 */
 				#if defined(DEBUG_MODE)
 					// Записываем ошибку в лог
-					awh::log::debug("Compressor: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, awh::log::flag_t::WARNING, "Unknown compression method");
+					log::debug("Compressor: %s", __PRETTY_FUNCTION__, {buffer, size, static_cast <uint16_t> (method)}, log::flag_t::WARNING, "Unknown compression method");
 				/**
 				 * Если режим отладки не включён
 				 */
 				#else
 					// Записываем ошибку в лог
-					awh::log::print("Compressor: %s", awh::log::flag_t::WARNING, "Unknown compression method");
+					log::print("Compressor: %s", log::flag_t::WARNING, "Unknown compression method");
 				#endif
 			}
 		}
