@@ -155,6 +155,8 @@ namespace {
 		engine::io::on(eid, static_cast <engine::callback::read_t> (nullptr));
 		// Снимаем отклик ошибки события
 		engine::io::on(eid, static_cast <engine::callback::error_t> (nullptr));
+		// Снимаем отклик события закрытия соединения
+		engine::io::on(eid, static_cast <engine::callback::event_t> (nullptr));
 		// Снимаем отклик выдачи шифротекста
 		engine::io::on(eid, static_cast <engine::callback::source_t> (nullptr));
 		// Снимаем отклик таймаута события
@@ -500,6 +502,46 @@ void awh::unit::DNS::Secure::schedule(const event::id_t eid) noexcept {
 		// Отправляем отложенный кадр после завершения оборота
 		this->deferred(eid);
 	});
+}
+/**
+ * @brief Метод обработки закрытия соединения события
+ *
+ * @param eid идентификатор события резолвера
+ *
+ */
+void awh::unit::DNS::Secure::closed(const event::id_t eid) noexcept {
+	/**
+	 * Выполняем перехват ошибок
+	 */
+	try {
+		// Ищем состояние соединения события
+		auto slotIt = this->_slots.find(eid);
+		// Если состояние соединения не найдено — выходим
+		if(slotIt == this->_slots.end())
+			// Завершаем обработку
+			return;
+		// Пересоздаём соединение пула для последующих запросов
+		this->restart(eid, true);
+		// Завершаем привязанный DNS-запрос отказом
+		this->fail(eid, event::error_t::CONNECTION_FAIL, "DNS TLS connection closed");
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {eid}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
 }
 /**
  * @brief Метод обработки подключения TCP
@@ -868,10 +910,6 @@ void awh::unit::DNS::Secure::readTLS(const event::id_t eid, const tls::coder::ev
 	}
 }
 /**
- * Если включён режим отладки
- */
-#if defined(DEBUG_MODE)
-/**
  * @brief Метод вывода DNS-сообщения DoT в стандартный поток вывода
  *
  * @param banner заголовок направления сообщения
@@ -880,92 +918,13 @@ void awh::unit::DNS::Secure::readTLS(const event::id_t eid, const tls::coder::ev
  * @param size   размер DNS-сообщения
  *
  */
-void awh::unit::DNS::Secure::debugDot(const string & banner, const event::id_t eid, const uint8_t * data, const size_t size) noexcept {
+void awh::unit::DNS::Secure::debug(const string & banner, const event::id_t eid, const uint8_t * data, const size_t size) noexcept {
 	// Формируем текст отладочного вывода DoT
 	string text = fmk::format("DoT %s:%u (%llu bytes)\r\n", engine::target::get(eid).c_str(), static_cast <uint32_t> (this->_dns->_resolver.port), static_cast <uint64_t> (size));
 	// Дописываем разобранное DNS-сообщение
 	text.append(secure_t::debugMessage(data, size));
 	// Выводим сообщение в стандартный поток вывода
 	secure_t::debug(banner, text);
-}
-#endif
-/**
- * @brief Метод пересоздания защищённого соединения события
- *
- * @param eid идентификатор события резолвера
- * @return    результат пересоздания
- *
- */
-bool awh::unit::DNS::Secure::restart(const event::id_t eid) noexcept {
-	/**
-	 * Выполняем перехват ошибок
-	 */
-	try {
-		// Ищем состояние соединения события
-		auto slotIt = this->_slots.find(eid);
-		// Если состояние соединения не найдено
-		if(slotIt == this->_slots.end())
-			// Возвращаем отказ
-			return false;
-		// Ссылка на состояние соединения
-		slot_t & slot = slotIt->second;
-		// Устанавливаем фазу подключения
-		slot.phase = phase_t::CONNECTING;
-		// Сбрасываем позицию выданного шифротекста
-		slot.offset = 0;
-		// Очищаем очередь шифротекста
-		slot.tx.clear();
-		// Очищаем накопитель расшифрованных октетов
-		slot.rx.clear();
-		// Очищаем отложенный DNS-пакет
-		slot.pending.clear();
-		// Освобождаем прежние контексты TLS
-		this->destroyTLS(slot);
-		// Создаём новые контексты TLS
-		if(!this->createTLS(slot)){
-			// Устанавливаем фазу простоя
-			slot.phase = phase_t::IDLE;
-			// Возвращаем отказ
-			return false;
-		}
-		// Перестраиваем событие под новое соединение
-		if(!engine::io::rebuild(eid)){
-			// Устанавливаем фазу простоя
-			slot.phase = phase_t::IDLE;
-			// Возвращаем отказ
-			return false;
-		}
-		// Устанавливаем таймаут подключения
-		engine::timer::timeout(eid, event::action_t::CONNECT, this->_dns->_resolver.delay);
-		// Подключаемся к цели и запускаем событие
-		if(!(engine::io::connect(eid) && engine::io::launch(eid))){
-			// Устанавливаем фазу простоя
-			slot.phase = phase_t::IDLE;
-			// Возвращаем отказ
-			return false;
-		}
-		// Возвращаем успешный результат
-		return true;
-	/**
-	 * Если возникает ошибка
-	 */
-	} catch(const exception & error) {
-		/**
-		 * Если включён режим отладки
-		 */
-		#if defined(DEBUG_MODE)
-			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {eid}, log::flag_t::CRITICAL, error.what());
-		/**
-		 * Если режим отладки не включён
-		 */
-		#else
-			// Записываем ошибку в лог
-			log::print("%s", log::flag_t::CRITICAL, error.what());
-		#endif
-	}
-	// Возвращаем отказ
-	return false;
 }
 /**
  * @brief Метод освобождения событий семейства и TLS-контекстов
@@ -1161,6 +1120,13 @@ bool awh::unit::DNS::Secure::open(const event::family_t family, const uint16_t c
 				// Обрабатываем подключение TCP
 				this->connected(eid, ok);
 			}));
+			// Регистрируем отклик события закрытия соединения
+			engine::io::on(eid, static_cast <engine::callback::event_t> ([this, eid](const event::id_t, const event::action_t action) noexcept {
+				// Если соединение закрыто — обрабатываем разрыв
+				if(action == event::action_t::CLOSE)
+					// Завершаем запрос и пересоздаём соединение пула
+					this->closed(eid);
+			}));
 			// Регистрируем отклик чтения шифротекста
 			engine::io::on(eid, static_cast <engine::callback::read_t> ([this, eid](const event::id_t, const uint8_t * data, const size_t size) noexcept {
 				// Обрабатываем прочитанный шифротекст TLS
@@ -1243,6 +1209,92 @@ bool awh::unit::DNS::Secure::open(const event::family_t family, const uint16_t c
 	}
 	// Возвращаем результат создания пула
 	return result;
+}
+/**
+ * @brief Метод пересоздания защищённого соединения события
+ *
+ * @param eid    идентификатор события резолвера
+ * @param revive признак пересоздания из закрытого события
+ * @return       результат пересоздания
+ *
+ */
+bool awh::unit::DNS::Secure::restart(const event::id_t eid, const bool revive) noexcept {
+	/**
+	 * Выполняем перехват ошибок
+	 */
+	try {
+		// Ищем состояние соединения события
+		auto slotIt = this->_slots.find(eid);
+		// Если состояние соединения не найдено
+		if(slotIt == this->_slots.end())
+			// Возвращаем отказ
+			return false;
+		// Ссылка на состояние соединения
+		slot_t & slot = slotIt->second;
+		// Устанавливаем фазу подключения
+		slot.phase = phase_t::CONNECTING;
+		// Сбрасываем позицию выданного шифротекста
+		slot.offset = 0;
+		// Очищаем очередь шифротекста
+		slot.tx.clear();
+		// Очищаем накопитель расшифрованных октетов
+		slot.rx.clear();
+		// Очищаем отложенный DNS-пакет
+		slot.pending.clear();
+		// Освобождаем прежние контексты TLS
+		this->destroyTLS(slot);
+		// Создаём новые контексты TLS
+		if(!this->createTLS(slot)){
+			// Устанавливаем фазу простоя
+			slot.phase = phase_t::IDLE;
+			// Возвращаем отказ
+			return false;
+		}
+		// Перестраиваем событие под новое соединение
+		if(!engine::io::rebuild(eid)){
+			// Устанавливаем фазу простоя
+			slot.phase = phase_t::IDLE;
+			// Возвращаем отказ
+			return false;
+		}
+		// Закрепляем настройки события, снятого с закрытия: перестройка закрытого узла фиксацию не выполняет
+		if(revive && !engine::io::commit(eid)){
+			// Устанавливаем фазу простоя
+			slot.phase = phase_t::IDLE;
+			// Возвращаем отказ
+			return false;
+		}
+		// Устанавливаем таймаут подключения
+		engine::timer::timeout(eid, event::action_t::CONNECT, this->_dns->_resolver.delay);
+		// Подключаемся к цели и запускаем событие
+		if(!(engine::io::connect(eid) && engine::io::launch(eid))){
+			// Устанавливаем фазу простоя
+			slot.phase = phase_t::IDLE;
+			// Возвращаем отказ
+			return false;
+		}
+		// Возвращаем успешный результат
+		return true;
+	/**
+	 * Если возникает ошибка
+	 */
+	} catch(const exception & error) {
+		/**
+		 * Если включён режим отладки
+		 */
+		#if defined(DEBUG_MODE)
+			// Записываем ошибку в лог
+			log::debug("%s", __PRETTY_FUNCTION__, {eid, revive}, log::flag_t::CRITICAL, error.what());
+		/**
+		 * Если режим отладки не включён
+		 */
+		#else
+			// Записываем ошибку в лог
+			log::print("%s", log::flag_t::CRITICAL, error.what());
+		#endif
+	}
+	// Возвращаем отказ
+	return false;
 }
 /**
  * @brief Метод отправки DNS-пакета в защищённое соединение

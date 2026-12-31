@@ -650,6 +650,10 @@ void awh::Client::resolve(const unit::dns_t::id_t, const event::family_t family,
 					);
 					// Выполняем функцию обратного вызова
 					this->_callback.call <void (const event::family_t, const string &, const string &)> ("ready", family, domain, target);
+					// Если резолвер или цикл событий остановлены из обработчика готовности, транспорт уже не запускаем
+					if(!this->_dns.client->working() || !unit::active())
+						// Выходим из функции
+						return;
 					// Если протокол активирован как QUIC
 					if(this->_params.protocol == event::protocol_t::QUIC)
 						// Запускаем активный юнит транспорта

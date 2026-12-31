@@ -172,8 +172,6 @@ awh::event::id_t awh::unit::QuicServer::listener(const event::id_t eid) const no
  *
  */
 void awh::unit::QuicServer::launch(const event::status_t status) noexcept {
-	if(::getenv("AWH_QUIC_TRACE")) ::fprintf(stderr, "Q launch_status pid=%d status=%u mode=%u\n", (int)::getpid(), (unsigned)status, (unsigned)this->_clusterParams.mode);
-
 	/**
 	 * Определяем статус работы сервера
 	 */
@@ -223,7 +221,6 @@ void awh::unit::QuicServer::launch(const event::status_t status) noexcept {
 						this->_callback.call <void (const event::status_t)> ("server_status", status);
 					// Запускаем работу кластера
 					this->_cluster->start();
-					if(::getenv("AWH_QUIC_TRACE")) ::fprintf(stderr, "Q after_cluster_start pid=%d worker=%d\n", (int)::getpid(), this->_cluster->worker() ? 1 : 0);
 				} break;
 				// Если активировать кластер не требуется
 				case static_cast <uint8_t> (event::mode_t::DISABLED):
@@ -891,7 +888,6 @@ bool awh::unit::QuicServer::handover(const uint8_t * data, const size_t size) no
 		// Выводим признак того, что сообщение было передачей соединения
 		return true;
 	}
-	if(::getenv("AWH_QUIC_TRACE")) ::fprintf(stderr, "Q handover_worker pid=%d key=%zu\n", (int)::getpid(), key.size());
 	// Ищем свою сессию переданного соединения
 	auto route = this->_keys.find(key);
 	/**
@@ -942,8 +938,6 @@ bool awh::unit::QuicServer::handover(const uint8_t * data, const size_t size) no
  *
  */
 bool awh::unit::QuicServer::handover(const pid_t pid, const event::id_t oid, const uint8_t * data, const size_t size) noexcept {
-	if(::getenv("AWH_QUIC_TRACE")) ::fprintf(stderr, "Q handover_master_try pid=%d worker=%lld oid=%u size=%zu\n", (int)::getpid(), (long long)pid, (unsigned)oid, size);
-
 	// Если данных первой датаграммы нет - передавать нечего
 	if((data == nullptr) || (size == 0))
 		// Выводим результат отказа
@@ -1172,7 +1166,6 @@ bool awh::unit::QuicServer::handover(const pid_t pid, const event::id_t oid, con
 	 *       поэтому миграция клиента проходит разбор у мастера и без пересоздания
 	 *
 	 */
-	if(::getenv("AWH_QUIC_TRACE")) ::fprintf(stderr, "Q handover_master pid=%d worker=%lld key=%zu\n", (int)::getpid(), (long long)pid, this->_handoverKey.size());
 	this->_route[this->_handoverKey] = pid;
 	// Запоминаем путь клиента, на котором соединение передано работнику
 	this->_routePath[this->_handoverKey] = this->peer(oid);
@@ -1204,7 +1197,6 @@ bool awh::unit::QuicServer::relay(const uint8_t * data, const size_t size) noexc
 	const string key(reinterpret_cast <const char *> (data + head), length);
 	// Ищем свою сессию переданного соединения
 	auto route = this->_keys.find(key);
-	if(::getenv("AWH_QUIC_TRACE")) ::fprintf(stderr, "Q relay_worker pid=%d key=%zu hit=%d size=%zu\n", (int)::getpid(), key.size(), (route != this->_keys.end()) ? 1 : 0, size);
 	/**
 	 * @brief Если сессии соединения у работника нет - датаграмму обрабатывать некому
 	 *
@@ -1240,8 +1232,6 @@ bool awh::unit::QuicServer::relay(const uint8_t * data, const size_t size) noexc
  *
  */
 bool awh::unit::QuicServer::relay(const pid_t pid, const event::id_t oid, const uint8_t * data, const size_t size) noexcept {
-	if(::getenv("AWH_QUIC_TRACE")) ::fprintf(stderr, "Q relay_master_try pid=%d worker=%lld oid=%u size=%zu\n", (int)::getpid(), (long long)pid, (unsigned)oid, size);
-
 	// Если данных датаграммы нет - пересылать нечего
 	if((data == nullptr) || (size == 0))
 		// Выводим результат отказа
@@ -1339,8 +1329,6 @@ bool awh::unit::QuicServer::relay(const pid_t pid, const event::id_t oid, const 
  *
  */
 void awh::unit::QuicServer::connected(const event::id_t oid, const bool ok) noexcept {
-	if(::getenv("AWH_QUIC_TRACE")) ::fprintf(stderr, "Q connected pid=%d oid=%u ok=%d\n", (int)::getpid(), (unsigned)oid, ok ? 1 : 0);
-
 	// Ищем сессию соединения
 	auto session = this->_sessions.find(oid);
 	// Если сессия соединения не найдена
@@ -1379,8 +1367,6 @@ void awh::unit::QuicServer::connected(const event::id_t oid, const bool ok) noex
  *
  */
 void awh::unit::QuicServer::accept(const event::id_t eid, const event::id_t oid) noexcept {
-	if(::getenv("AWH_QUIC_TRACE")) ::fprintf(stderr, "Q accept pid=%d eid=%u oid=%u master=%d handover=%lld\n", (int)::getpid(), (unsigned)eid, (unsigned)oid, (this->_cluster != nullptr && this->_cluster->master()) ? 1 : 0, (long long)this->_handoverPid);
-
 	/**
 	 * @brief Если соединение адресовано работнику кластера
 	 *
@@ -1520,8 +1506,6 @@ void awh::unit::QuicServer::tick([[maybe_unused]] const event::id_t eid, const e
  *
  */
 void awh::unit::QuicServer::read(const event::id_t oid, const uint8_t * data, const size_t size) noexcept {
-	if(::getenv("AWH_QUIC_TRACE")) ::fprintf(stderr, "Q read pid=%d oid=%u found=%d master=%d handover=%lld size=%zu\n", (int)::getpid(), (unsigned)oid, (this->_sessions.find(oid) != this->_sessions.end()) ? 1 : 0, (this->_cluster != nullptr && this->_cluster->master()) ? 1 : 0, (long long)this->_handoverPid, size);
-
 	// Выполняем поиск сессии соединения
 	auto i = this->_sessions.find(oid);
 	// Если сессия соединения не найдена
@@ -1860,7 +1844,6 @@ void awh::unit::QuicServer::cluster(const pid_t pid, const unit::cluster_t::even
 					engine::source::port::set(this->_eid, this->_listenPort);
 					// Если привязка и запуск события интервала таймеров соединений выполнены
 					if(engine::io::commit(this->_tid) && engine::io::launch(this->_tid)){
-						if(::getenv("AWH_QUIC_TRACE")) ::fprintf(stderr, "Q worker_ready pid=%d eid=%u tid=%u\n", (int)::getpid(), (unsigned)this->_eid, (unsigned)this->_tid);
 						// Опознаватель просьбы работника о передаче соединений
 						const uint8_t request = quic_server_t::HANDOVER_REQUEST;
 						/**
@@ -1898,8 +1881,6 @@ void awh::unit::QuicServer::cluster(const pid_t pid, const unit::cluster_t::even
  *
  */
 void awh::unit::QuicServer::message(const pid_t pid, const uint8_t * data, const size_t size) noexcept {
-	if(::getenv("AWH_QUIC_TRACE")) ::fprintf(stderr, "Q message pid=%d from=%lld size=%zu op=%02x master=%d\n", (int)::getpid(), (long long)pid, size, (size>0?data[0]:0), (this->_cluster != nullptr && this->_cluster->master()) ? 1 : 0);
-
 	// Если кластер в работе
 	if(this->_cluster != nullptr){
 		/**
@@ -2224,7 +2205,6 @@ bool awh::unit::QuicServer::origin([[maybe_unused]] const event::id_t eid, const
 			this->_handoverPid = pid;
 		}
 	}
-	if(::getenv("AWH_QUIC_TRACE")) ::fprintf(stderr, "Q origin_end pid=%d key=%zu workers=%zu handover=%lld\n", (int)::getpid(), key.size, this->_handoverWorkers.size(), (long long)this->_handoverPid);
 	// Выводим положительный результат: сессия заводится своим ходом
 	return true;
 }

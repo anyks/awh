@@ -137,7 +137,8 @@ namespace awh {
 					 phase(phase_t::IDLE), eid(0),
 					 family(event::family_t::NONE),
 					 cts(0), ctl(0), error{""},
-					 contentType{""}, debugHeaders{""},
+					 contentType{""},
+					 debugHeaders{""},
 					 http2(nullptr) {}
 				} slot_t;
 			private:
@@ -342,6 +343,13 @@ namespace awh {
 				void schedule(const event::id_t eid) noexcept;
 			private:
 				/**
+				 * @brief Метод обработки закрытия соединения события
+				 *
+				 * @param eid идентификатор события резолвера
+				 *
+				 */
+				void closed(const event::id_t eid) noexcept;
+				/**
 				 * @brief Метод обработки подключения TCP
 				 *
 				 * @param eid идентификатор события резолвера
@@ -444,16 +452,7 @@ namespace awh {
 				 * @param size   размер DNS-сообщения
 				 *
 				 */
-				void debugDot(const string & banner, const event::id_t eid, const uint8_t * data, const size_t size) noexcept;
-			public:
-				/**
-				 * @brief Метод пересоздания защищённого соединения события
-				 *
-				 * @param eid идентификатор события резолвера
-				 * @return    результат пересоздания
-				 *
-				 */
-				bool restart(const event::id_t eid) noexcept;
+				void debug(const string & banner, const event::id_t eid, const uint8_t * data, const size_t size) noexcept;
 			public:
 				/**
 				 * @brief Метод освобождения событий семейства и TLS-контекстов
@@ -471,6 +470,16 @@ namespace awh {
 				 *
 				 */
 				bool open(const event::family_t family, const uint16_t count) noexcept;
+			public:
+				/**
+				 * @brief Метод пересоздания защищённого соединения события
+				 *
+				 * @param eid    идентификатор события резолвера
+				 * @param revive признак пересоздания из закрытого события
+				 * @return       результат пересоздания
+				 *
+				 */
+				bool restart(const event::id_t eid, const bool revive = false) noexcept;
 			public:
 				/**
 				 * @brief Метод отправки DNS-пакета в защищённое соединение

@@ -67620,8 +67620,19 @@ bool awh::engine::io::snapshot(const event::id_t id, const event::id_t dest, vec
 		auto nodeItem = ::__awh_nodes__.find(dest);
 		// Если хотя бы одно из событий не найдено
 		if((nodeEntry == ::__awh_nodes__.end()) || (nodeItem == ::__awh_nodes__.end())){
-			// Записываем ошибку в лог
-			log::print("%s: snapshot is not possible, event is not found", log::flag_t::CRITICAL, ::__AWH_IO_BACKEND__);
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("%s: snapshot is not possible, event is not found", __PRETTY_FUNCTION__, {id, dest, snapshot.size()}, log::flag_t::CRITICAL, ::__AWH_IO_BACKEND__);
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем ошибку в лог
+				log::print("%s: snapshot is not possible, event is not found", log::flag_t::CRITICAL, ::__AWH_IO_BACKEND__);
+			#endif
 			// Выводим результат
 			return result;
 		}
@@ -67629,13 +67640,24 @@ bool awh::engine::io::snapshot(const event::id_t id, const event::id_t dest, vec
 		const net::socket_t sock = ::io::descriptor(nodeEntry->second.get());
 		// Если у передаваемого события дескриптора нет вовсе
 		if(sock == net::invalid_socket_t){
-			// Записываем ошибку в лог
-			log::print("%s: snapshot is not possible, event %llu has no descriptor", log::flag_t::CRITICAL, ::__AWH_IO_BACKEND__, static_cast <uint64_t> (id));
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("%s: snapshot is not possible, event %llu has no descriptor", __PRETTY_FUNCTION__, {id, dest, snapshot.size()}, log::flag_t::CRITICAL, ::__AWH_IO_BACKEND__, static_cast <uint64_t> (id));
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем ошибку в лог
+				log::print("%s: snapshot is not possible, event %llu has no descriptor", log::flag_t::CRITICAL, ::__AWH_IO_BACKEND__, static_cast <uint64_t> (id));
+			#endif
 			// Выводим результат
 			return result;
 		}
 		/**
-		 * Признак годности события-переносчика
+		 * @brief Признак годности события-переносчика
 		 *
 		 * @details Годность решают разновидность узла и семейство адресов, а не наличие
 		 *          описателя: описатель у переносчика добывается тем же обращением, что
@@ -67651,20 +67673,31 @@ bool awh::engine::io::snapshot(const event::id_t id, const event::id_t dest, vec
 		// Получаем дескриптор события, ведущего к процессу-получателю
 		const net::socket_t carrier = (suitable ? ::io::descriptor(nodeItem->second.get()) : net::invalid_socket_t);
 		/**
-		 * Если событие-переносчик для переноса описателя негодно
+		 * @brief Если событие-переносчик для переноса описателя негодно
 		 *
 		 * @note Отказ здесь честный и с причиной: годность переносчика решает система,
 		 *       и молчаливая пустышка увела бы разбор в сторону
 		 *
 		 */
 		if(carrier == net::invalid_socket_t){
-			// Записываем ошибку в лог
-			log::print("%s: snapshot is not possible, event %llu cannot carry a descriptor on this system", log::flag_t::CRITICAL, ::__AWH_IO_BACKEND__, static_cast <uint64_t> (dest));
+			/**
+			 * Если включён режим отладки
+			 */
+			#if defined(DEBUG_MODE)
+				// Записываем ошибку в лог
+				log::debug("%s: snapshot is not possible, event %llu cannot carry a descriptor on this system", __PRETTY_FUNCTION__, {id, dest, snapshot.size()}, log::flag_t::CRITICAL, ::__AWH_IO_BACKEND__, static_cast <uint64_t> (dest));
+			/**
+			 * Если режим отладки не включён
+			 */
+			#else
+				// Записываем ошибку в лог
+				log::print("%s: snapshot is not possible, event %llu cannot carry a descriptor on this system", log::flag_t::CRITICAL, ::__AWH_IO_BACKEND__, static_cast <uint64_t> (dest));
+			#endif
 			// Выводим результат
 			return result;
 		}
 		/**
-		 * Снимаем подписки описателя с очереди оповещений
+		 * @brief Снимаем подписки описателя с очереди оповещений
 		 *
 		 * @details Снимок обязан отдавать объект ЧИСТЫМ: получатель заводит по нему свой
 		 *          описатель и привязывает его к своей очереди, и памяти о прежнем
@@ -67691,7 +67724,7 @@ bool awh::engine::io::snapshot(const event::id_t id, const event::id_t dest, vec
 			// Снимаем подписку на готовность к записи
 			EV_SET(&events[1], sock, EVFILT_WRITE, EV_DELETE, 0, 0, nullptr);
 			/**
-			 * Отдаём снятие ядру, не разбирая отказ
+			 * @brief Отдаём снятие ядру, не разбирая отказ
 			 *
 			 * @note Отсутствие подписки отказом не является: часть их могла быть не
 			 *       заведена вовсе - слушающий сокет записи не ждёт, - и требовать
@@ -67699,8 +67732,10 @@ bool awh::engine::io::snapshot(const event::id_t id, const event::id_t dest, vec
 			 *
 			 */
 			::kevent(::__awh_kq__, events, 2, nullptr, 0, nullptr);
+			// Снимаем с очереди изменений записи, поставленные узлу до передачи: после снимка они ушли бы в ядро уже за чужой счёт
+			::events::forget(sock);
 			/**
-			 * Возвращаем узел в исходное состояние
+			 * @brief Возвращаем узел в исходное состояние
 			 *
 			 * @details Отвязанный узел работать больше не может: подписок у него нет, а
 			 *          описатель ушёл получателю. Захоти вызывающая сторона употребить его
@@ -67716,7 +67751,7 @@ bool awh::engine::io::snapshot(const event::id_t id, const event::id_t dest, vec
 			// Возвращаем состояние узла к исходному
 			nodeEntry->second->state.status = event::status_t::NONE;
 			/**
-			 * Отмечаем описатель узла отданным передачи
+			 * @brief Запрещаем узлу отправку до повторного заведения
 			 *
 			 * @details Узел обязан замолчать: описатель у получателя, и всякая исходящая
 			 *          запись узла шла бы в тот же сокет ядра параллельно записям нового
@@ -67724,7 +67759,6 @@ bool awh::engine::io::snapshot(const event::id_t id, const event::id_t dest, vec
 			 *          до повторного заведения - свежего описателя
 			 *
 			 */
-			// Запрещаем узлу отправку до повторного заведения
 			nodeEntry->second->state.handed = true;
 		}
 		// Выдаём метку передачи
@@ -67744,7 +67778,7 @@ bool awh::engine::io::snapshot(const event::id_t id, const event::id_t dest, vec
 		 */
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
-			log::debug("%s", __PRETTY_FUNCTION__, {id, dest}, log::flag_t::CRITICAL, error.what());
+			log::debug("%s", __PRETTY_FUNCTION__, {id, dest, snapshot.size()}, log::flag_t::CRITICAL, error.what());
 		/**
 		 * Если режим отладки не включён
 		 */
