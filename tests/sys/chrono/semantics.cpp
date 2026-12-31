@@ -3511,3 +3511,24 @@ TEST_F(ChronoFixture, ActualLeftAtCalendarLimitsChronoTest){
 	ASSERT_EQ(this->_chrono->actual(604799999, awh::chrono_t::type_t::DAY, awh::chrono_t::type_t::MONTH, awh::chrono_t::actual_t::LEFT), static_cast <uint64_t> (24));
 }
 
+
+/**
+ * @brief Тест границ високосного года в разборе и записи
+ *
+ * @details Високосный день 29 февраля в високосном году обязан разбираться,
+ *          в невисокосном — отклоняться проверкой, а запись границы года
+ *          обязана сходиться с началом следующего года
+ *
+ */
+TEST_F(ChronoFixture, LeapDayBoundariesChronoTest){
+	// Високосный день високосного года обязан разбираться в ту же дату записью
+	ASSERT_EQ(this->_chrono->format(this->_chrono->parse("2024-02-29", "%Y-%m-%d"), "%Y-%m-%d"), "2024-02-29");
+	// Високосный день невисокосного года обязан отклоняться проверкой
+	ASSERT_FALSE(this->_chrono->validate("2025-02-29", "%Y-%m-%d"));
+	// Високосный день века без високосного года обязан отклоняться проверкой
+	ASSERT_FALSE(this->_chrono->validate("2100-02-29", "%Y-%m-%d"));
+	// Последний день невисокосного года обязан записываться его концом
+	ASSERT_EQ(this->_chrono->format(this->_chrono->parse("2025-12-31", "%Y-%m-%d"), "%Y-%m-%d"), "2025-12-31");
+	// Первый день следующего года обязан следовать за последним днём записью
+	ASSERT_EQ(this->_chrono->format(static_cast <uint64_t> (this->_chrono->parse("2025-12-31", "%Y-%m-%d") + 86400000ULL), "%Y-%m-%d"), "2026-01-01");
+}

@@ -5242,3 +5242,441 @@ TEST_F(FacadeFixture, ServerLiveMembershipByObjects) {
 	// Подписка после уничтожения события обязана приниматься фасадом
 	ASSERT_TRUE(server.membership(awh::event::mode_t::ENABLED, group.get(), source.get(), 5000));
 }
+
+/**
+ * @brief Проверка уничтожения слушателя сервера с живым принятым клиентом
+ *
+ * @details Уничтожение события слушателя при живом принятом соединении
+ *          обязано убирать клиентов сервера из индексов без аварии, а
+ *          повторное уничтожение того же слушателя обязано быть безопасным
+ *
+ */
+TEST_F(FacadeFixture, ServerDestroyListenerWithLivePeer) {
+	// Итоги проверки уничтожения слушателя с принятым клиентом
+	struct outcome_t {
+		// Проверка завершена штатно
+		bool completed = false;
+		// Проверка прервана сторожевым таймаутом
+		bool timedOut = false;
+		// Идентификатор принятого клиента
+		event::id_t peer = 0;
+		// Принятое клиентом эхо
+		std::string body;
+	};
+	// Итоги проверки
+	outcome_t outcome;
+	// Фасад проверяемого сервера
+	std::unique_ptr <server_t> server = std::make_unique <server_t> ();
+	// Создаём событие сервера потокового транспорта
+	const event::id_t eid = server->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Проверяем создание события сервера
+	ASSERT_NE(eid, 0);
+	// Порт прослушивания сервера на локальной петле
+	const uint16_t port = this->pickPort();
+	// Устанавливаем хост сервера на локальной петле
+	server->setHost("127.0.0.1");
+	// Устанавливаем порт прослушивания сервера
+	server->setPort(port);
+	// Фасад клиента подключения к серверу
+	std::unique_ptr <client_t> client = std::make_unique <client_t> ();
+	// Создаём событие клиента потокового транспорта
+	client->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Устанавливаем опции клиента: все стороны на одном потоке цикла
+	client->setOptions(event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY);
+	// Устанавливаем адрес сервера на локальной петле
+	client->setTarget("127.0.0.1");
+	// Устанавливаем порт сервера
+	client->setTargetPort(port);
+	// Флаг однократной остановки цикла (защита от повторного stop)
+	std::atomic <bool> finishing{false};
+	/**
+	 * Подписываем приём сервером: принятому клиенту ставим опции и запоминаем его
+	 */
+	server->on <void (const event::id_t, const event::id_t, const tls::coder::id_t)> ("accept", [&server, &outcome](const event::id_t, const event::id_t cid, const tls::coder::id_t) noexcept -> void {
+		// Устанавливаем опции принятого клиента
+		server->setOptions(cid, (event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY));
+		// Запоминаем идентификатор принятого клиента
+		outcome.peer = cid;
+	}, _1, _2, _3);
+	/**
+	 * Подписываем чтение сервером: отвечаем эхом принятому клиенту
+	 */
+	server->on <void (const event::id_t, const uint8_t *, const size_t, void *)> ("read", [&server](const event::id_t cid, const uint8_t * buffer, const size_t size, void *) noexcept -> void {
+		// Отвечаем эхом принятому клиенту
+		server->send(cid, buffer, size);
+	}, _1, _2, _3, _4);
+	/**
+	 * Устанавливаем функцию обратного вызова изменения статуса сервера
+	 */
+	server->on <void (const event::status_t)> ("status", [&server, &client](const event::status_t status) noexcept -> void {
+		// Если сервер запущен, переводим его в прослушивание и поднимаем клиента
+		if(status == event::status_t::LAUNCHED){
+			// Переводим сервер в режим прослушивания входящих соединений
+			server->listen(100);
+			// Поднимаем клиента неблокирующе в работающем цикле сервера
+			client->start();
+		}
+	}, _1);
+	/**
+	 * Устанавливаем функцию обратного вызова статуса клиента
+	 */
+	client->on <void (const event::status_t)> ("status", [&client](const event::status_t status) noexcept -> void {
+		// Если клиент запущен, подключаемся к слушающему серверу
+		if(status == event::status_t::LAUNCHED)
+			// Подключаем клиента к серверу на локальной петле
+			(void)client->connect();
+	}, _1);
+	/**
+	 * Устанавливаем функцию обратного вызова установки соединения клиента
+	 */
+	client->on <void (const bool)> ("connect", [&client](const bool ok) noexcept -> void {
+		// Если соединение установлено, отправляем тело проверки серверу
+		if(ok)
+			// Отправляем тело проверки серверу
+			(void)client->send("destroy-listener-body", 21);
+	}, _1);
+	/**
+	 * Устанавливаем функцию обратного вызова чтения эха клиентом
+	 */
+	client->on <void (const uint8_t *, const size_t)> ("read", [&server, &client, &outcome, &finishing, eid](const uint8_t * buffer, const size_t size) noexcept -> void {
+		// Накапливаем эхо клиентом
+		outcome.body.append(reinterpret_cast <const char *> (buffer), size);
+		// Ожидаемое состояние флага завершения (проверка ещё не завершена)
+		bool expected = false;
+		// Атомарно захватываем однократное завершение проверки
+		if(finishing.compare_exchange_strong(expected, true)){
+			// Уничтожаем слушатель сервера при живом принятом клиенте
+			server->destroy(eid);
+			// Повторное уничтожение слушателя обязано быть безопасным
+			server->destroy(eid);
+			// Помечаем проверку завершённой штатно
+			outcome.completed = true;
+			// Останавливаем работу цикла событий сервера
+			server->stop();
+		}
+	}, _1, _2);
+	// Обещание завершения работы фонового потока цикла событий
+	std::promise <void> finished;
+	// Ожидание завершения работы фонового потока цикла событий
+	std::future <void> waiter = finished.get_future();
+	// Запускаем сервер-лаунчер в фоновом потоке (start блокирует до остановки цикла)
+	std::thread worker([&server, &finished]() noexcept {
+		// Запускаем цикл событий сервера (блокирует поток до вызова stop)
+		server->start();
+		// Сигнализируем завершение работы фонового потока
+		finished.set_value();
+	});
+	// Ожидаем завершения проверки в пределах сторожевого таймаута
+	if(waiter.wait_for(std::chrono::milliseconds(20000)) == std::future_status::timeout){
+		// Помечаем прерывание проверки сторожевым таймаутом
+		outcome.timedOut = true;
+		// Будим цикл событий сервера для завершения фонового потока
+		server->stop();
+		// Ожидаем фактического завершения фонового потока с запасом
+		if(waiter.wait_for(std::chrono::seconds(5)) == std::future_status::timeout)
+			// Отпускаем фоновый поток, не дожидаясь его завершения
+			worker.detach();
+	}
+	// Дожидаемся завершения фонового потока, если он ещё идёт штатно
+	if(!outcome.timedOut)
+		// Дожидаемся завершения фонового потока штатно
+		worker.join();
+	// Проверяем, что проверка не прервана сторожевым таймаутом
+	ASSERT_FALSE(outcome.timedOut) << "destroy listener check timed out body=" << outcome.body;
+	// Проверяем штатное завершение проверки
+	ASSERT_TRUE(outcome.completed);
+	// Проверяем идентификатор принятого клиента
+	ASSERT_NE(outcome.peer, 0);
+	// Проверяем собранное эхо клиентом целиком
+	ASSERT_EQ(outcome.body, "destroy-listener-body");
+}
+
+/**
+ * @brief Проверка живого обмена сервера и клиента поверх IPv6-петли
+ *
+ * @details Слушатель семейства IPv6 на адресе петли обязан принимать
+ *          соединение клиента того же семейства, а эхо тела обязано
+ *          доходить в обе стороны тем же порядком, что у IPv4
+ *
+ */
+TEST_F(FacadeFixture, ServerClientEchoOverIpv6) {
+	// Итоги проверки живого IPv6-обмена
+	struct outcome_t {
+		// Проверка завершена штатно
+		bool completed = false;
+		// Проверка прервана сторожевым таймаутом
+		bool timedOut = false;
+		// Принятое клиентом эхо
+		std::string body;
+		// Идентификатор принятого клиента
+		event::id_t peer = 0;
+	};
+	// Итоги проверки
+	outcome_t outcome;
+	// Фасад проверяемого сервера
+	std::unique_ptr <server_t> server = std::make_unique <server_t> ();
+	// Создаём событие сервера семейства IPv6 потокового транспорта
+	const event::id_t eid = server->init(event::family_t::IPV6, event::type_t::STREAM, event::protocol_t::TCP);
+	// Проверяем создание события сервера
+	ASSERT_NE(eid, 0);
+	// Порт прослушивания сервера на петле
+	const uint16_t port = this->pickPort();
+	// Устанавливаем хост сервера на петле шестой версии
+	ASSERT_TRUE(server->setHost("::1"));
+	// Устанавливаем порт прослушивания сервера
+	server->setPort(port);
+	// Фасад клиента подключения к серверу
+	std::unique_ptr <client_t> client = std::make_unique <client_t> ();
+	// Создаём событие клиента семейства IPv6 потокового транспорта
+	client->init(event::family_t::IPV6, event::type_t::STREAM, event::protocol_t::TCP);
+	// Устанавливаем опции клиента: все стороны на одном потоке цикла
+	client->setOptions(event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY);
+	// Устанавливаем адрес сервера на петле шестой версии
+	ASSERT_TRUE(client->setTarget("::1"));
+	// Устанавливаем порт сервера
+	client->setTargetPort(port);
+	// Флаг однократной остановки цикла (защита от повторного stop)
+	std::atomic <bool> finishing{false};
+	/**
+	 * Подписываем приём сервером: принятому клиенту ставим опции и запоминаем его
+	 */
+	server->on <void (const event::id_t, const event::id_t, const tls::coder::id_t)> ("accept", [&server, &outcome](const event::id_t, const event::id_t cid, const tls::coder::id_t) noexcept -> void {
+		// Устанавливаем опции принятого клиента
+		server->setOptions(cid, (event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY));
+		// Запоминаем идентификатор принятого клиента
+		outcome.peer = cid;
+	}, _1, _2, _3);
+	/**
+	 * Подписываем чтение сервером: отвечаем эхом принятому клиенту
+	 */
+	server->on <void (const event::id_t, const uint8_t *, const size_t, void *)> ("read", [&server](const event::id_t cid, const uint8_t * buffer, const size_t size, void *) noexcept -> void {
+		// Отвечаем эхом принятому клиенту
+		server->send(cid, buffer, size);
+	}, _1, _2, _3, _4);
+	/**
+	 * Устанавливаем функцию обратного вызова изменения статуса сервера
+	 */
+	server->on <void (const event::status_t)> ("status", [&server, &client](const event::status_t status) noexcept -> void {
+		// Если сервер запущен, переводим его в прослушивание и поднимаем клиента
+		if(status == event::status_t::LAUNCHED){
+			// Переводим сервер в режим прослушивания входящих соединений
+			server->listen(100);
+			// Поднимаем клиента неблокирующе в работающем цикле сервера
+			client->start();
+		}
+	}, _1);
+	/**
+	 * Устанавливаем функцию обратного вызова статуса клиента
+	 */
+	client->on <void (const event::status_t)> ("status", [&client](const event::status_t status) noexcept -> void {
+		// Если клиент запущен, подключаемся к слушающему серверу
+		if(status == event::status_t::LAUNCHED)
+			// Подключаем клиента к серверу на петле шестой версии
+			(void)client->connect();
+	}, _1);
+	/**
+	 * Устанавливаем функцию обратного вызова установки соединения клиента
+	 */
+	client->on <void (const bool)> ("connect", [&client](const bool ok) noexcept -> void {
+		// Если соединение установлено, отправляем тело проверки серверу
+		if(ok)
+			// Отправляем тело проверки серверу
+			(void)client->send("ipv6-echo-body", 14);
+	}, _1);
+	/**
+	 * Устанавливаем функцию обратного вызова чтения эха клиентом
+	 */
+	client->on <void (const uint8_t *, const size_t)> ("read", [&server, &outcome, &finishing](const uint8_t * buffer, const size_t size) noexcept -> void {
+		// Накапливаем эхо клиентом
+		outcome.body.append(reinterpret_cast <const char *> (buffer), size);
+		// Ожидаемое состояние флага завершения (проверка ещё не завершена)
+		bool expected = false;
+		// Атомарно захватываем однократное завершение проверки
+		if(finishing.compare_exchange_strong(expected, true)){
+			// Помечаем проверку завершённой штатно
+			outcome.completed = true;
+			// Останавливаем работу цикла событий сервера
+			server->stop();
+		}
+	}, _1, _2);
+	// Обещание завершения работы фонового потока цикла событий
+	std::promise <void> finished;
+	// Ожидание завершения работы фонового потока цикла событий
+	std::future <void> waiter = finished.get_future();
+	// Запускаем сервер-лаунчер в фоновом потоке (start блокирует до остановки цикла)
+	std::thread worker([&server, &finished]() noexcept {
+		// Запускаем цикл событий сервера (блокирует поток до вызова stop)
+		server->start();
+		// Сигнализируем завершение работы фонового потока
+		finished.set_value();
+	});
+	// Ожидаем завершения проверки в пределах сторожевого таймаута
+	if(waiter.wait_for(std::chrono::milliseconds(20000)) == std::future_status::timeout){
+		// Помечаем прерывание проверки сторожевым таймаутом
+		outcome.timedOut = true;
+		// Будим цикл событий сервера для завершения фонового потока
+		server->stop();
+		// Ожидаем фактического завершения фонового потока с запасом
+		if(waiter.wait_for(std::chrono::seconds(5)) == std::future_status::timeout)
+			// Отпускаем фоновый поток, не дожидаясь его завершения
+			worker.detach();
+	}
+	// Дожидаемся завершения фонового потока, если он ещё идёт штатно
+	if(!outcome.timedOut)
+		// Дожидаемся завершения фонового потока штатно
+		worker.join();
+	// Проверяем, что проверка не прервана сторожевым таймаутом
+	ASSERT_FALSE(outcome.timedOut) << "ipv6 echo check timed out body=" << outcome.body;
+	// Проверяем штатное завершение проверки
+	ASSERT_TRUE(outcome.completed);
+	// Проверяем идентификатор принятого клиента
+	ASSERT_NE(outcome.peer, 0);
+	// Проверяем собранное эхо клиентом целиком
+	ASSERT_EQ(outcome.body, "ipv6-echo-body");
+}
+
+/**
+ * @brief Проверка живого запуска unit-сервера с включённым кластером
+ *
+ * @details Заказ включённого кластера с одним рабочим процессом обязан
+ *          заводить объект кластера при запуске и обслуживать соединение
+ *          тем же порядком, что и без кластера
+ *
+ */
+TEST_F(FacadeFixture, ServerClusterEnabledEchoCompletes) {
+	// Итоги проверки кластерного IPv4-обмена
+	struct outcome_t {
+		// Проверка завершена штатно
+		bool completed = false;
+		// Проверка прервана сторожевым таймаутом
+		bool timedOut = false;
+		// Принятое клиентом эхо
+		std::string body;
+		// Идентификатор принятого клиента
+		event::id_t peer = 0;
+	};
+	// Итоги проверки
+	outcome_t outcome;
+	// Фасад проверяемого сервера
+	std::unique_ptr <server_t> server = std::make_unique <server_t> ();
+	// Создаём событие сервера потокового транспорта
+	const event::id_t eid = server->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Проверяем создание события сервера
+	ASSERT_NE(eid, 0);
+	// Порт прослушивания сервера на локальной петле
+	const uint16_t port = this->pickPort();
+	// Устанавливаем хост сервера на локальной петле
+	server->setHost("127.0.0.1");
+	// Устанавливаем порт прослушивания сервера
+	server->setPort(port);
+	// Включаем кластер сервера для заведения объекта кластера при запуске
+	server->clusterMode(awh::event::mode_t::ENABLED);
+	// Задаём один рабочий процесс кластера: ноль включил бы автоматическое число ядер
+	server->clusterCount(1);
+	// Фасад клиента подключения к серверу
+	std::unique_ptr <client_t> client = std::make_unique <client_t> ();
+	// Создаём событие клиента потокового транспорта
+	client->init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Устанавливаем опции клиента: все стороны на одном потоке цикла
+	client->setOptions(event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY);
+	// Устанавливаем адрес сервера на локальной петле
+	client->setTarget("127.0.0.1");
+	// Устанавливаем порт сервера
+	client->setTargetPort(port);
+	// Флаг однократной остановки цикла (защита от повторного stop)
+	std::atomic <bool> finishing{false};
+	/**
+	 * Подписываем приём сервером: принятому клиенту ставим опции и запоминаем его
+	 */
+	server->on <void (const event::id_t, const event::id_t, const tls::coder::id_t)> ("accept", [&server, &outcome](const event::id_t, const event::id_t cid, const tls::coder::id_t) noexcept -> void {
+		// Устанавливаем опции принятого клиента
+		server->setOptions(cid, (event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY));
+		// Запоминаем идентификатор принятого клиента
+		outcome.peer = cid;
+	}, _1, _2, _3);
+	/**
+	 * Подписываем чтение сервером: отвечаем эхом принятому клиенту
+	 */
+	server->on <void (const event::id_t, const uint8_t *, const size_t, void *)> ("read", [&server](const event::id_t cid, const uint8_t * buffer, const size_t size, void *) noexcept -> void {
+		// Отвечаем эхом принятому клиенту
+		server->send(cid, buffer, size);
+	}, _1, _2, _3, _4);
+	/**
+	 * Устанавливаем функцию обратного вызова изменения статуса сервера
+	 */
+	server->on <void (const event::status_t)> ("status", [&server, &client](const event::status_t status) noexcept -> void {
+		// Если сервер запущен, переводим его в прослушивание и поднимаем клиента
+		if(status == event::status_t::LAUNCHED){
+			// Переводим сервер в режим прослушивания входящих соединений
+			server->listen(100);
+			// Поднимаем клиента неблокирующе в работающем цикле сервера
+			client->start();
+		}
+	}, _1);
+	/**
+	 * Устанавливаем функцию обратного вызова статуса клиента
+	 */
+	client->on <void (const event::status_t)> ("status", [&client](const event::status_t status) noexcept -> void {
+		// Если клиент запущен, подключаемся к слушающему серверу
+		if(status == event::status_t::LAUNCHED)
+			// Подключаем клиента к серверу на локальной петле
+			(void)client->connect();
+	}, _1);
+	/**
+	 * Устанавливаем функцию обратного вызова установки соединения клиента
+	 */
+	client->on <void (const bool)> ("connect", [&client](const bool ok) noexcept -> void {
+		// Если соединение установлено, отправляем тело проверки серверу
+		if(ok)
+			// Отправляем тело проверки серверу
+			(void)client->send("cluster-echo-body", 17);
+	}, _1);
+	/**
+	 * Устанавливаем функцию обратного вызова чтения эха клиентом
+	 */
+	client->on <void (const uint8_t *, const size_t)> ("read", [&server, &outcome, &finishing](const uint8_t * buffer, const size_t size) noexcept -> void {
+		// Накапливаем эхо клиентом
+		outcome.body.append(reinterpret_cast <const char *> (buffer), size);
+		// Ожидаемое состояние флага завершения (проверка ещё не завершена)
+		bool expected = false;
+		// Атомарно захватываем однократное завершение проверки
+		if(finishing.compare_exchange_strong(expected, true)){
+			// Помечаем проверку завершённой штатно
+			outcome.completed = true;
+			// Останавливаем работу цикла событий сервера
+			server->stop();
+		}
+	}, _1, _2);
+	// Обещание завершения работы фонового потока цикла событий
+	std::promise <void> finished;
+	// Ожидание завершения работы фонового потока цикла событий
+	std::future <void> waiter = finished.get_future();
+	// Запускаем сервер-лаунчер в фоновом потоке (start блокирует до остановки цикла)
+	std::thread worker([&server, &finished]() noexcept {
+		// Запускаем цикл событий сервера (блокирует поток до вызова stop)
+		server->start();
+		// Сигнализируем завершение работы фонового потока
+		finished.set_value();
+	});
+	// Ожидаем завершения проверки в пределах сторожевого таймаута
+	if(waiter.wait_for(std::chrono::milliseconds(20000)) == std::future_status::timeout){
+		// Помечаем прерывание проверки сторожевым таймаутом
+		outcome.timedOut = true;
+		// Будим цикл событий сервера для завершения фонового потока
+		server->stop();
+		// Ожидаем фактического завершения фонового потока с запасом
+		if(waiter.wait_for(std::chrono::seconds(5)) == std::future_status::timeout)
+			// Отпускаем фоновый поток, не дожидаясь его завершения
+			worker.detach();
+	}
+	// Дожидаемся завершения фонового потока, если он ещё идёт штатно
+	if(!outcome.timedOut)
+		// Дожидаемся завершения фонового потока штатно
+		worker.join();
+	// Проверяем, что проверка не прервана сторожевым таймаутом
+	ASSERT_FALSE(outcome.timedOut) << "cluster echo check timed out body=" << outcome.body;
+	// Проверяем штатное завершение проверки
+	ASSERT_TRUE(outcome.completed);
+	// Проверяем собранное эхо клиентом целиком
+	ASSERT_EQ(outcome.body, "cluster-echo-body");
+}

@@ -266,3 +266,92 @@ TEST_F(DNSUnitFixture, TimerClearOnEmptyUnit) {
 	// Повторная очистка неизвестного идентификатора обязана быть безопасной
 	timer.clear(424242);
 }
+
+/**
+ * @brief Проверка снятия таймера уничтожением его события движком
+ *
+ * @details Уничтожение события таймера напрямую движком до срабатывания
+ *          обязано снимать таймер с учёта юнита: обратный вызов не
+ *          достигается, а последующая очистка обязана быть безопасной
+ *
+ */
+TEST_F(DNSUnitFixture, TimerDestroyByEngineRemoves) {
+	// Отключаем вывод логов в тестовом окружении
+	awh::log::level(awh::log::level_t::NONE);
+	// Юнит таймера проверяемого обмена
+	awh::unit::timer_t timer;
+	// Сервер-лаунчер цикла событий
+	server_t server;
+	// Создаём событие сервера потокового транспорта
+	server.init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Устанавливаем хост сервера-лаунчера на локальной петле
+	server.setHost("127.0.0.1");
+	// Устанавливаем порт сервера-лаунчера
+	server.setPort(pickTestPort(59350));
+	// Признак срабатывания уничтоженного таймаута
+	std::atomic <bool> fired{false};
+	// Признак завершённости сценария
+	std::atomic <bool> done{false};
+	// Признак прерывания проверки сторожевым таймаутом
+	bool timedOut = false;
+	/**
+	 * Устанавливаем функцию обратного вызова запуска сервера
+	 */
+	server.on <void (const event::status_t)> ("status", [&server, &timer, &fired, &done](const event::status_t status) noexcept -> void {
+		// Только при первом запуске ведём сценарий целиком
+		if(status != event::status_t::LAUNCHED)
+			// Выходим из функции: сценарий уже отработан
+			return;
+		// Переводим сервер в режим прослушивания входящих соединений
+		server.listen(100);
+		// Создаём таймаут с заведомо большим сроком
+		const event::id_t tid = timer.timeout(60000);
+		// Подписываемся на срабатывание с пометкой нарушения
+		timer.on <void (const event::id_t)> (tid, [&fired](const event::id_t) noexcept -> void {
+			// Уничтоженный таймаут сработал: сценарий нарушен
+			fired.store(true);
+		}, std::placeholders::_1);
+		// Уничтожаем событие таймера напрямую движком
+		(void) awh::engine::io::destroy(tid);
+		// Очистка уничтоженного движком таймера обязана быть безопасной
+		timer.clear(tid);
+		// Очистка всех таймеров после уничтожения обязана быть безопасной
+		timer.clear();
+		// Отмечаем завершённость сценария
+		done.store(true);
+		// Останавливаем сервер-лаунчер цикла
+		server.stop();
+	}, std::placeholders::_1);
+	// Обещание завершения работы фонового потока цикла событий
+	std::promise <void> finished;
+	// Ожидание завершения работы фонового потока цикла событий
+	std::future <void> waiter = finished.get_future();
+	// Запускаем сервер-лаунчер в фоновом потоке (start блокирует до остановки цикла)
+	std::thread worker([&server, &finished]() noexcept {
+		// Запускаем цикл событий сервера (блокирует поток до вызова stop)
+		server.start();
+		// Сигнализируем завершение работы фонового потока
+		finished.set_value();
+	});
+	// Ожидаем завершения проверки в пределах сторожевого таймаута
+	if(waiter.wait_for(std::chrono::milliseconds(20000)) == std::future_status::timeout){
+		// Помечаем прерывание проверки сторожевым таймаутом
+		timedOut = true;
+		// Будим цикл событий сервера для завершения фонового потока
+		server.stop();
+		// Ожидаем фактического завершения фонового потока с запасом
+		if(waiter.wait_for(std::chrono::seconds(5)) == std::future_status::timeout)
+			// Отпускаем фоновый поток, не дожидаясь его завершения
+			worker.detach();
+	}
+	// Дожидаемся завершения фонового потока, если он ещё идёт штатно
+	if(!timedOut)
+		// Дожидаемся завершения фонового потока штатно
+		worker.join();
+	// Проверяем, что проверка не прервана сторожевым таймаутом
+	ASSERT_FALSE(timedOut) << "timer engine destroy check timed out";
+	// Сценарий обязан отработать целиком
+	ASSERT_TRUE(done.load());
+	// Уничтоженный таймаут обязан молчать
+	ASSERT_FALSE(fired.load());
+}
