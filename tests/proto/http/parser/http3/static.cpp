@@ -894,10 +894,23 @@ TEST_F(ParserHttp3Fixture, ForbiddenTrailerCategories){
 	 * в секции трейлеров
 	 */
 	const std::vector <std::pair <const char *, bool>> probes = {
+		{"age", true},                // управляющие данные ответа
+		{"authorization", true},      // поле аутентификации запроса
+		{"cookie", true},             // состояние сессии
+		{"content-type", true},       // описание содержимого
+		{"cache-control", true},      // управление кэшированием
+		{"expect", true},             // ожидание промежуточного ответа
+		{"if-match", true},           // условные поля запроса
+		{"location", true},           // поле перенаправления ответа
+		{"max-forwards", true},       // ограничение промежуточных узлов
+		{"pragma", true},             // совместимость с HTTP/1.0
+		{"proxy-authenticate", true}, // аутентификация на прокси
+		{"range", true},              // запрос диапазона
+		{"trailer", true},            // объявление трейлеров
 		{"if-modified-since", true},  // условные поля запроса
 		{"date", true},               // управляющие данные ответа
 		{"set-cookie", true},         // состояние сессии
-		{"www-authenticate", true},   // аутентификация
+		{"www-authenticate", true},   // запрос аутентификации ответа
 		{"vary", true},               // управляющие данные ответа
 		{"x-checksum", false}         // поле без определённой семантики - разрешено
 	};
@@ -5422,4 +5435,69 @@ TEST_F(ParserHttp3Fixture, UnknownEmptyFrameInControlStream){
 	ASSERT_EQ(this->feed(server, 2, stream), status_t::OK);
 	// Ошибок уровня соединения быть не должно
 	ASSERT_TRUE(server.events.errors.empty());
+}
+
+/**
+ * @brief Проверка дублей и пустых значений обязательных псевдо-заголовков HTTP/3
+ *
+ * @details Повтор каждого псевдо-заголовка запроса и пустые значения метода,
+ *          схемы и пути обязаны обрывать поток ошибкой сообщения, а
+ *          валидный эталонный блок обязан доходить штатно
+ *
+ */
+TEST_F(ParserHttp3Fixture, DuplicateAndEmptyPseudoHeaders){
+	/**
+	 * Перебираемые случаи: набор полей блока и признак допустимости
+	 */
+	struct probe_t {
+		// Название проверяемого случая
+		const char * label;
+		// Признак допустимости блока
+		bool valid;
+		// Полный набор полей блока
+		std::vector <qpack::field_t> fields;
+	};
+	// Перечень проверяемых случаев
+	const std::vector <probe_t> probes = {
+		{"дубль :method", false, {qpack::field_t{":method", "GET"}, qpack::field_t{":method", "POST"}, qpack::field_t{":scheme", "https"}, qpack::field_t{":authority", "example.com"}, qpack::field_t{":path", "/"}}},
+		{"дубль :scheme", false, {qpack::field_t{":method", "GET"}, qpack::field_t{":scheme", "https"}, qpack::field_t{":scheme", "https"}, qpack::field_t{":authority", "example.com"}, qpack::field_t{":path", "/"}}},
+		{"дубль :path", false, {qpack::field_t{":method", "GET"}, qpack::field_t{":scheme", "https"}, qpack::field_t{":authority", "example.com"}, qpack::field_t{":path", "/"}, qpack::field_t{":path", "/other"}}},
+		{"дубль :authority", false, {qpack::field_t{":method", "GET"}, qpack::field_t{":scheme", "https"}, qpack::field_t{":authority", "example.com"}, qpack::field_t{":authority", "example.com"}, qpack::field_t{":path", "/"}}},
+		{"пустой :method", false, {qpack::field_t{":method", ""}, qpack::field_t{":scheme", "https"}, qpack::field_t{":authority", "example.com"}, qpack::field_t{":path", "/"}}},
+		{"пустая :scheme", false, {qpack::field_t{":method", "GET"}, qpack::field_t{":scheme", ""}, qpack::field_t{":authority", "example.com"}, qpack::field_t{":path", "/"}}},
+		{"пустой :path", false, {qpack::field_t{":method", "GET"}, qpack::field_t{":scheme", "https"}, qpack::field_t{":authority", "example.com"}, qpack::field_t{":path", ""}}},
+		{"эталонный блок", true, {qpack::field_t{":method", "GET"}, qpack::field_t{":scheme", "https"}, qpack::field_t{":authority", "example.com"}, qpack::field_t{":path", "/"}}}
+	};
+	/**
+	 * Перебираем все случаи блоков
+	 */
+	for(const auto & probe : probes){
+		// Стороны соединения
+		endpoint_t client, server;
+		// Подготавливаем сторону клиента
+		this->setup(client, direct_t::RESPONSE);
+		// Подготавливаем сторону сервера
+		this->setup(server, direct_t::REQUEST);
+		// Рукапожатие пары парсеров каналом записи
+		this->handshake(client, server);
+		// Отправляем секцию полей запроса с завершением потока
+		client.parser->sendHeaders(0, probe.fields, true);
+		// Прокачиваем очереди исходящих данных между сторонами
+		this->pump(client, server);
+		// Соединение обязано остаться живым в любом случае
+		ASSERT_TRUE(server.events.errors.empty()) << probe.label;
+		// Если блок допустим - он обязан быть доставлен
+		if(probe.valid){
+			// Обрыва потока быть не должно
+			ASSERT_TRUE(server.events.aborts.empty()) << probe.label;
+			// Метод запроса обязан быть доставлен приложению
+			ASSERT_EQ(this->field(server.events, 0, ":method"), "GET") << probe.label;
+		// Иначе поток обязан оборваться ошибкой сообщения
+		} else {
+			// Обрыв потока обязан случиться
+			ASSERT_FALSE(server.events.aborts.empty()) << probe.label;
+			// Код обрыва обязан указывать на ошибку сообщения
+			ASSERT_EQ(std::get <1> (server.events.aborts.front()), awh::proto::http::h3::error_t::H3_MESSAGE_ERROR) << probe.label;
+		}
+	}
 }

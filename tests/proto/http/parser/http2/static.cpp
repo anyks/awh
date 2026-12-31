@@ -2776,6 +2776,70 @@ TEST_F(ParserHttp2Fixture, RequestTargetFormTest){
 }
 
 /**
+ * @brief Метод проверки дублей и пустых значений обязательных псевдо-заголовков
+ *
+ * @details Повтор каждого псевдо-заголовка запроса и пустые значения метода,
+ *          схемы и пути обязаны сбрасывать поток малформированным, а
+ *          валидный эталонный блок обязан доходить штатно
+ *
+ */
+TEST_F(ParserHttp2Fixture, DuplicateAndEmptyPseudoHeadersTest){
+	/**
+	 * Перебираемые случаи: набор полей блока и признак допустимости
+	 */
+	struct probe_t {
+		// Название проверяемого случая
+		const char * label;
+		// Признак допустимости блока
+		bool valid;
+		// Полный набор полей блока
+		std::vector <h2::hpack::field_t> fields;
+	};
+	// Перечень проверяемых случаев
+	const std::vector <probe_t> probes = {
+		{"дубль :method", false, {h2::hpack::field_t{":method", "GET"}, h2::hpack::field_t{":method", "POST"}, h2::hpack::field_t{":scheme", "https"}, h2::hpack::field_t{":authority", "example.com"}, h2::hpack::field_t{":path", "/"}}},
+		{"дубль :scheme", false, {h2::hpack::field_t{":method", "GET"}, h2::hpack::field_t{":scheme", "https"}, h2::hpack::field_t{":scheme", "https"}, h2::hpack::field_t{":authority", "example.com"}, h2::hpack::field_t{":path", "/"}}},
+		{"дубль :path", false, {h2::hpack::field_t{":method", "GET"}, h2::hpack::field_t{":scheme", "https"}, h2::hpack::field_t{":authority", "example.com"}, h2::hpack::field_t{":path", "/"}, h2::hpack::field_t{":path", "/other"}}},
+		{"дубль :authority", false, {h2::hpack::field_t{":method", "GET"}, h2::hpack::field_t{":scheme", "https"}, h2::hpack::field_t{":authority", "example.com"}, h2::hpack::field_t{":authority", "example.com"}, h2::hpack::field_t{":path", "/"}}},
+		{"пустой :method", false, {h2::hpack::field_t{":method", ""}, h2::hpack::field_t{":scheme", "https"}, h2::hpack::field_t{":authority", "example.com"}, h2::hpack::field_t{":path", "/"}}},
+		{"пустая :scheme", false, {h2::hpack::field_t{":method", "GET"}, h2::hpack::field_t{":scheme", ""}, h2::hpack::field_t{":authority", "example.com"}, h2::hpack::field_t{":path", "/"}}},
+		{"пустой :path", false, {h2::hpack::field_t{":method", "GET"}, h2::hpack::field_t{":scheme", "https"}, h2::hpack::field_t{":authority", "example.com"}, h2::hpack::field_t{":path", ""}}},
+		{"эталонный блок", true, {h2::hpack::field_t{":method", "GET"}, h2::hpack::field_t{":scheme", "https"}, h2::hpack::field_t{":authority", "example.com"}, h2::hpack::field_t{":path", "/"}}}
+	};
+	/**
+	 * Перебираем все случаи блоков
+	 */
+	for(const auto & probe : probes){
+		// Создаём объект парсера сервера
+		auto server = this->make(direct_t::REQUEST);
+		// Создаём объект парсера клиента
+		auto client = this->make(direct_t::RESPONSE);
+		// Создаём объекты сборщиков событий парсеров
+		events_t serverEvents, clientEvents;
+		// Подписываем сборщик событий сервера
+		this->attach(* server, serverEvents);
+		// Подписываем сборщик событий клиента
+		this->attach(* client, clientEvents);
+		// Соединяем парсеры каналами записи
+		this->connect(* client, * server);
+		// Рукопожатие пары парсеров каналом записи
+		this->handshake(* client, * server);
+		// Выделяем идентификатор нового потока клиента
+		const uint32_t sid = client->nextStreamId();
+		// Отправляем заголовки запроса с завершением потока
+		client->sendHeaders(sid, probe.fields, true);
+		// Соединение обязано остаться живым в любом случае
+		ASSERT_EQ(server->status(), parser_t::status_t::PARTIAL) << probe.label;
+		// Если блок допустим - он обязан быть доставлен
+		if(probe.valid)
+			// Провайдер запроса обязан быть отдан потребителю
+			ASSERT_FALSE(serverEvents.providers.empty()) << probe.label;
+		// Иначе запрос отдан быть не должен
+		else ASSERT_TRUE(serverEvents.providers.empty()) << probe.label;
+	}
+}
+
+/**
  * @brief Метод проверки сверки заголовка [host] с псевдо-заголовком [:authority] (RFC 9113 §8.3.1)
  *
  */
@@ -5096,10 +5160,23 @@ TEST_F(ParserHttp2Fixture, ForbiddenTrailerCategoriesTest){
 	 * в секции трейлеров
 	 */
 	const std::vector <std::pair <const char *, bool>> probes = {
+		{"age", true},                // управляющие данные ответа
+		{"authorization", true},      // поле аутентификации запроса
+		{"cookie", true},             // состояние сессии
+		{"content-type", true},       // описание содержимого
+		{"cache-control", true},      // управление кэшированием
+		{"expect", true},             // ожидание промежуточного ответа
+		{"if-match", true},           // условные поля запроса
+		{"location", true},           // поле перенаправления ответа
+		{"max-forwards", true},       // ограничение промежуточных узлов
+		{"pragma", true},             // совместимость с HTTP/1.0
+		{"proxy-authenticate", true}, // аутентификация на прокси
+		{"range", true},              // запрос диапазона
+		{"trailer", true},            // объявление трейлеров
 		{"if-modified-since", true},  // условные поля запроса
 		{"date", true},               // управляющие данные ответа
 		{"set-cookie", true},         // состояние сессии
-		{"www-authenticate", true},   // аутентификация
+		{"www-authenticate", true},   // запрос аутентификации ответа
 		{"vary", true},               // управляющие данные ответа
 		{"x-checksum", false}         // поле без определённой семантики - разрешено
 	};
