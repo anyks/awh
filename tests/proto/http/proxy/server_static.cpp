@@ -740,3 +740,59 @@ TEST_F(HttpProxyServerFixture, ClearResetsTest){
 	// Проверяем что код состояния сброшен
 	ASSERT_EQ(ctx.code, 0);
 }
+/**
+ * @brief Метод проверки сборки ответов без тела с кодами 204 и 304
+ *
+ */
+TEST_F(HttpProxyServerFixture, ResponseNoContentCodes){
+	// Создаём объект сервера HTTP-прокси
+	std::unique_ptr <srv_t> server = this->make();
+	// Таблица кодов без тела и их стандартных пояснений
+	const std::vector <std::pair <uint16_t, std::string>> codes = {
+		{204, "No Content"}, {304, "Not Modified"}
+	};
+	/**
+	 * Проверяем сборку ответа для каждого кода без тела
+	 */
+	for(const auto & item : codes){
+		// Создаём контекст обмена
+		ctx_t ctx;
+		// Разбираем запрос GET клиента
+		this->feed(* server, ctx, "GET http://example.com/ HTTP/1.1\r\nHost: example.com\r\n\r\n");
+		// Собираем пересылаемый ответ без тела
+		ASSERT_TRUE(server->response(ctx, item.first, {}, "", {}));
+		// Извлекаем собранный ответ клиенту
+		const std::string wire = this->answer(* server, ctx);
+		// Проверяем наличие пояснения к коду в ответе
+		ASSERT_NE(wire.find(item.second), std::string::npos) << wire;
+		// Проверяем отсутствие тела после заголовков
+		ASSERT_EQ(wire.compare(wire.size() - 4, 4, "\r\n\r\n"), 0) << wire;
+		// Проверяем что код состояния ответа сохранён
+		ASSERT_EQ(ctx.code, item.first);
+		// Подготавливаем сервер к следующему обмену
+		server->reset(ctx);
+	}
+}
+
+/**
+ * @brief Метод проверки сборки пустого тела успешного ответа
+ *
+ */
+TEST_F(HttpProxyServerFixture, ResponseEmptyBodyTest){
+	// Создаём объект сервера HTTP-прокси
+	std::unique_ptr <srv_t> server = this->make();
+	// Создаём контекст обмена
+	ctx_t ctx;
+	// Разбираем запрос GET клиента
+	this->feed(* server, ctx, "GET http://example.com/ HTTP/1.1\r\nHost: example.com\r\n\r\n");
+	// Собираем успешный ответ с пустым телом
+	ASSERT_TRUE(server->response(ctx, 200, {}, "", {}));
+	// Извлекаем собранный ответ клиенту
+	const std::string wire = this->answer(* server, ctx);
+	// Проверяем стартовую строку успешного ответа
+	ASSERT_EQ(wire.compare(0, 15, "HTTP/1.1 200 OK"), 0);
+	// Пустое тело длины не объявляет: заголовок длины отсутствует
+	ASSERT_EQ(wire.find("Content-Length:"), std::string::npos) << wire;
+	// Проверяем отсутствие тела после заголовков
+	ASSERT_EQ(wire.compare(wire.size() - 4, 4, "\r\n\r\n"), 0);
+}

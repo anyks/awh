@@ -5191,3 +5191,54 @@ TEST_F(FacadeFixture, ClientReadyByDomainName) {
 	// Удаляем временный файл hosts клиента
 	(void) awh::fs::unlink(hostsPath);
 }
+
+/**
+ * @brief Проверка живой мультикаст-подписки сервера объектами адреса
+ *
+ * @details Подписка сервера на группу петли объектами группы и источника
+ *          обязана приниматься до фиксации, отписка — приниматься следом,
+ *          а повторная отписка обязана оставаться безопасной
+ *
+ */
+TEST_F(FacadeFixture, ServerLiveMembershipByObjects) {
+	// Создаём фасад сервера
+	server_t server;
+	// Создаём событие сервера потокового транспорта
+	const awh::event::id_t eid = server.init(event::family_t::IPV4, event::type_t::STREAM, event::protocol_t::TCP);
+	// Проверяем, что событие сервера создано
+	ASSERT_NE(eid, 0);
+	// Формируем адрес мультикаст-группы объектом
+	std::unique_ptr <awh::net::addr_t> group;
+	// Разбираем адрес мультикаст-группы текстовым парсером
+	{
+		// Парсер сетевого адреса группы
+		awh::net_addr_t parser;
+		// Разбираем адрес группы
+		ASSERT_TRUE(parser.parse("239.0.0.1"));
+		// Получаем адрес группы в исходном виде
+		group = parser.source(awh::net_addr_t::endian_t::LITTLE);
+	}
+	// Формируем адрес источника петли объектом
+	std::unique_ptr <awh::net::addr_t> source;
+	// Разбираем адрес источника текстовым парсером
+	{
+		// Парсер сетевого адреса источника
+		awh::net_addr_t parser;
+		// Разбираем адрес источника петли
+		ASSERT_TRUE(parser.parse("127.0.0.1"));
+		// Получаем адрес источника в исходном виде
+		source = parser.source(awh::net_addr_t::endian_t::LITTLE);
+	}
+	// Проверяем подписку сервера объектами адреса до фиксации
+	ASSERT_TRUE(server.membership(awh::event::mode_t::ENABLED, group.get(), source.get(), 5000));
+	// Проверяем отписку сервера объектами адреса
+	ASSERT_TRUE(server.membership(awh::event::mode_t::DISABLED, group.get(), source.get(), 5000));
+	// Повторная отписка обязана оставаться безопасной
+	(void) server.membership(awh::event::mode_t::DISABLED, group.get(), source.get(), 5000);
+	// Подписка одной группой объектом без источника обязана быть безопасной
+	(void) server.membership(awh::event::mode_t::ENABLED, group.get(), nullptr, 5000);
+	// Уничтожаем событие сервера
+	server.destroy(eid);
+	// Подписка после уничтожения события обязана приниматься фасадом
+	ASSERT_TRUE(server.membership(awh::event::mode_t::ENABLED, group.get(), source.get(), 5000));
+}

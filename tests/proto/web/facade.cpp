@@ -229,6 +229,10 @@ namespace {
 			std::string _requestEncoding;
 			// Принудительный заголовок кодирования ответа
 			std::string _forceEncoding;
+			// Метод ручного сжатия тела ответа при обобщённом режиме
+			compressor::method_t _responseMethod;
+			// Имя кодирования тела ответа при обобщённом режиме
+			std::string _responseEncoding;
 			// Предел перенаправлений клиента прогона
 			uint8_t _redirectLimit;
 			// Список встроенных кодеков компрессии прогона
@@ -612,6 +616,34 @@ namespace {
 					this->_server->sendData(cid, sid, this->_result.request.data(), half, false);
 					// Отправляем вторую часть тела ответа с завершением
 					this->_server->sendData(cid, sid, this->_result.request.data() + half, (this->_result.request.size() - half), true);
+				// Если ответ отправляется потоково сжатым обобщённым методом вручную
+				} else if(this->_responseMode == 6) {
+					// Версия HTTP провайдера ответа
+					const proto::http::version_t version = (
+						(this->_version == proto::http::version_t::HTTP2) ?
+						proto::http::version_t::HTTP2 :
+						((this->_version == proto::http::version_t::HTTP3) ? proto::http::version_t::HTTP3 : proto::http::version_t::HTTP1_1)
+					);
+					// Сжатое тело ответа
+					std::vector <uint8_t> compressed;
+					// Компрессор тела ответа
+					compressor::Block block;
+					// Сжимаем тело ответа встроенным кодеком обобщённого метода
+					block.compress(this->_result.request.data(), this->_result.request.size(), this->_responseMethod, compressed);
+					// Заголовки ответа с провайдером
+					proto::http::headers_t response(std::make_unique <proto::http::response_t> (version, static_cast <uint16_t> (200), std::string("OK")));
+					// Устанавливаем заголовок типа содержимого
+					response.emplace("Content-Type", "text/plain", proto::http::headers_t::mode_t::REPLACE);
+					// Устанавливаем заголовок кодирования тела обобщённым именем
+					response.emplace("Content-Encoding", this->_responseEncoding, proto::http::headers_t::mode_t::REPLACE);
+					// Отправляем заголовки ответа без завершения
+					this->_server->sendHeaders(cid, sid, response, false);
+					// Середина сжатого тела ответа
+					const size_t half = (compressed.size() / 2);
+					// Отправляем первую часть сжатого тела
+					this->_server->sendData(cid, sid, compressed.data(), half, false);
+					// Отправляем вторую часть сжатого тела с завершением
+					this->_server->sendData(cid, sid, compressed.data() + half, (compressed.size() - half), true);
 				// Иначе ответ отправляется потоково с двойным сжатием deflate + gzip
 				} else {
 					// Версия HTTP провайдера ответа
@@ -1420,6 +1452,21 @@ namespace {
 				this->_forceEncoding = std::string(encoding);
 			}
 			/**
+			 * @brief Метод включения ручного сжатия тела ответа обобщённым встроенным кодеком
+			 *
+			 * @param method   метод сжатия тела ответа
+			 * @param encoding имя кодирования тела ответа
+			 *
+			 */
+			void responseCompressed(const compressor::method_t method, const std::string_view encoding) noexcept {
+				// Запоминаем метод сжатия тела ответа
+				this->_responseMethod = method;
+				// Запоминаем имя кодирования тела ответа
+				this->_responseEncoding.assign(encoding.data(), encoding.size());
+				// Переключаем ответ в обобщённый ручной режим
+				this->_responseMode = 6;
+			}
+			/**
 			 * @brief Метод установки транспорта прогона
 			 *
 			 * @param type     тип сокета транспорта
@@ -1485,7 +1532,7 @@ namespace {
 			 * @brief Конструктор класса "WebFacadeHarness"
 			 *
 			 */
-			explicit WebFacadeHarness(const proto::http::version_t version = proto::http::version_t::HTTP1_1, QuicSecurity * security = nullptr, const proto::http::auth_t::type_t scheme = proto::http::auth_t::type_t::NONE, const proto::http::auth_t::hash_t hash = proto::http::auth_t::hash_t::SHA256, const tls::coder::id_t cts = 0, const tls::coder::id_t ctl = 0) noexcept : _notifier(), _watchdog(0), _server(), _client(), _port(0), _result(), _version(version), _type(event::type_t::NONE), _protocol(event::protocol_t::NONE), _method(proto::http::method_t::POST), _security(security), _requestMode(0), _responseMode(0), _rid(0), _clientPing(false), _serverPing(false), _serverPingSent(false), _pingUnsupported(false), _token(42), _redirectCode(0), _redirectLoop(false), _redirectLocation(), _portB(0), _crossOrigin(false), _listeningB(false), _sameListenerB(false), _payload("Hello"), _multi(false), _absolute(false), _requestGzip(false), _requestMethod(compressor::method_t::NONE), _requestEncoding(), _forceEncoding(), _redirectLimit(15), _compressors(), _codecs(), _codecRefuse(false), _scheme(scheme), _hash(hash), _cts(cts), _ctl(ctl), _browserFid(0) {}
+			explicit WebFacadeHarness(const proto::http::version_t version = proto::http::version_t::HTTP1_1, QuicSecurity * security = nullptr, const proto::http::auth_t::type_t scheme = proto::http::auth_t::type_t::NONE, const proto::http::auth_t::hash_t hash = proto::http::auth_t::hash_t::SHA256, const tls::coder::id_t cts = 0, const tls::coder::id_t ctl = 0) noexcept : _notifier(), _watchdog(0), _server(), _client(), _port(0), _result(), _version(version), _type(event::type_t::NONE), _protocol(event::protocol_t::NONE), _method(proto::http::method_t::POST), _security(security), _requestMode(0), _responseMode(0), _rid(0), _clientPing(false), _serverPing(false), _serverPingSent(false), _pingUnsupported(false), _token(42), _redirectCode(0), _redirectLoop(false), _redirectLocation(), _portB(0), _crossOrigin(false), _listeningB(false), _sameListenerB(false), _payload("Hello"), _multi(false), _absolute(false), _requestGzip(false), _requestMethod(compressor::method_t::NONE), _requestEncoding(), _forceEncoding(), _responseMethod(compressor::method_t::NONE), _responseEncoding(), _redirectLimit(15), _compressors(), _codecs(), _codecRefuse(false), _scheme(scheme), _hash(hash), _cts(cts), _ctl(ctl), _browserFid(0) {}
 	};
 }
 
@@ -4155,5 +4202,199 @@ TEST_F(WebFacadeTest, CompressDensityRequestHttp1){
 	// Проверяем что сервер декодировал тело сжатого запроса
 	ASSERT_EQ(result.request, "Hello");
 	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+}
+
+/**
+ * @brief Метод проверки потоковой декомпрессии LZ4 ответа поверх HTTP/1.1
+ *
+ */
+TEST_F(WebFacadeTest, CompressLz4StreamingResponse){
+	// Создаём интеграционное окружение со сжатым LZ4 ответом
+	WebFacadeHarness harness(proto::http::version_t::HTTP1_1);
+	// Включаем встроенный кодек LZ4 на обеих сторонах
+	harness.compressors({compressor::method_t::LZ4});
+	// Увеличиваем тело обмена для фрейма LZ4
+	harness.payload(256);
+	// Сжимаем тело ответа вручную кодеком LZ4 с кодированием lz4
+	harness.responseCompressed(compressor::method_t::LZ4, "lz4");
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем кодирование тела ответа
+	ASSERT_EQ(result.encoding, "lz4");
+	// Проверяем декодированное тело ответа
+	ASSERT_EQ(result.body, std::string(256, 'A'));
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+}
+
+/**
+ * @brief Метод проверки потоковой декомпрессии LZ4 ответа поверх HTTP/2
+ *
+ */
+TEST_F(WebFacadeTest, CompressLz4StreamingResponseHttp2){
+	// Создаём интеграционное окружение HTTP/2 со сжатым LZ4 ответом
+	WebFacadeHarness harness(proto::http::version_t::HTTP2);
+	// Включаем встроенный кодек LZ4 на обеих сторонах
+	harness.compressors({compressor::method_t::LZ4});
+	// Увеличиваем тело обмена для фрейма LZ4
+	harness.payload(256);
+	// Сжимаем тело ответа вручную кодеком LZ4 с кодированием lz4
+	harness.responseCompressed(compressor::method_t::LZ4, "lz4");
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем кодирование тела ответа
+	ASSERT_EQ(result.encoding, "lz4");
+	// Проверяем декодированное тело ответа
+	ASSERT_EQ(result.body, std::string(256, 'A'));
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+}
+
+/**
+ * @brief Метод проверки потоковой декомпрессии BZIP2 ответа поверх HTTP/1.1
+ *
+ */
+TEST_F(WebFacadeTest, CompressBzip2StreamingResponse){
+	// Создаём интеграционное окружение со сжатым BZIP2 ответом
+	WebFacadeHarness harness(proto::http::version_t::HTTP1_1);
+	// Включаем встроенный кодек BZIP2 на обеих сторонах
+	harness.compressors({compressor::method_t::BZIP2});
+	// Сжимаем тело ответа вручную кодеком BZIP2 с кодированием bzip2
+	harness.responseCompressed(compressor::method_t::BZIP2, "bzip2");
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем кодирование тела ответа
+	ASSERT_EQ(result.encoding, "bzip2");
+	// Проверяем декодированное тело ответа
+	ASSERT_EQ(result.body, "Hello");
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+}
+
+/**
+ * @brief Метод проверки потоковой декомпрессии SNAPPY ответа поверх HTTP/1.1
+ *
+ */
+TEST_F(WebFacadeTest, CompressSnappyStreamingResponse){
+	// Создаём интеграционное окружение со сжатым SNAPPY ответом
+	WebFacadeHarness harness(proto::http::version_t::HTTP1_1);
+	// Включаем встроенный кодек SNAPPY на обеих сторонах
+	harness.compressors({compressor::method_t::SNAPPY});
+	// Сжимаем тело ответа вручную кодеком SNAPPY с кодированием snappy
+	harness.responseCompressed(compressor::method_t::SNAPPY, "snappy");
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем кодирование тела ответа
+	ASSERT_EQ(result.encoding, "snappy");
+	// Проверяем декодированное тело ответа
+	ASSERT_EQ(result.body, "Hello");
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+}
+
+/**
+ * @brief Метод проверки потоковой декомпрессии LZMA ответа поверх HTTP/1.1
+ *
+ */
+TEST_F(WebFacadeTest, CompressLzmaStreamingResponse){
+	// Создаём интеграционное окружение со сжатым LZMA ответом
+	WebFacadeHarness harness(proto::http::version_t::HTTP1_1);
+	// Включаем встроенный кодек LZMA на обеих сторонах
+	harness.compressors({compressor::method_t::LZMA});
+	// Сжимаем тело ответа вручную кодеком LZMA с кодированием lzma
+	harness.responseCompressed(compressor::method_t::LZMA, "lzma");
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем кодирование тела ответа
+	ASSERT_EQ(result.encoding, "lzma");
+	// Проверяем декодированное тело ответа
+	ASSERT_EQ(result.body, "Hello");
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+}
+
+/**
+ * @brief Метод проверки потоковой декомпрессии LIZARD ответа поверх HTTP/1.1
+ *
+ */
+TEST_F(WebFacadeTest, CompressLizardStreamingResponse){
+	// Создаём интеграционное окружение со сжатым LIZARD ответом
+	WebFacadeHarness harness(proto::http::version_t::HTTP1_1);
+	// Включаем встроенный кодек LIZARD на обеих сторонах
+	harness.compressors({compressor::method_t::LIZARD});
+	// Увеличиваем тело обмена для фрейма LIZARD
+	harness.payload(256);
+	// Сжимаем тело ответа вручную кодеком LIZARD с кодированием lizard
+	harness.responseCompressed(compressor::method_t::LIZARD, "lizard");
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем кодирование тела ответа
+	ASSERT_EQ(result.encoding, "lizard");
+	// Проверяем декодированное тело ответа целиком
+	ASSERT_EQ(result.body, std::string(256, 'A'));
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+}
+
+/**
+ * @brief Метод проверки потоковой декомпрессии DENSITY ответа поверх HTTP/1.1
+ *
+ */
+TEST_F(WebFacadeTest, CompressDensityStreamingResponse){
+	// Создаём интеграционное окружение со сжатым DENSITY ответом
+	WebFacadeHarness harness(proto::http::version_t::HTTP1_1);
+	// Включаем встроенный кодек DENSITY на обеих сторонах
+	harness.compressors({compressor::method_t::DENSITY});
+	// Сжимаем тело ответа вручную кодеком DENSITY с кодированием density
+	harness.responseCompressed(compressor::method_t::DENSITY, "density");
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем кодирование тела ответа
+	ASSERT_EQ(result.encoding, "density");
+	// Проверяем декодированное тело ответа
+	ASSERT_EQ(result.body, "Hello");
+	// Проверяем код успешного ответа
+	ASSERT_EQ(result.code, 200);
+}
+
+/**
+ * @brief Метод проверки перенаправления между слушателями одного сервера поверх HTTP/1.1
+ *
+ */
+TEST_F(WebFacadeTest, RedirectCrossOriginHttp1SameServer){
+	// Создаём интеграционное окружение HTTP/1.1 с перенаправлением на другой origin
+	WebFacadeHarness harness(proto::http::version_t::HTTP1_1);
+	// Включаем перенаправление 307 на второй слушатель сервера
+	harness.crossOrigin(307);
+	// Размещаем второй слушатель на том же серверном фасаде
+	harness.sameServerListener();
+	// Запускаем обмен со сторожевым таймаутом
+	const result_t result = harness.execute(8000);
+	// Проверяем что прогон не прерван таймаутом
+	ASSERT_FALSE(result.timedOut);
+	// Проверяем что перенаправление было выполнено
+	ASSERT_TRUE(result.redirected);
+	// Проверяем что сервер получил оба запроса через разные origin
+	ASSERT_EQ(result.requests, 2);
+	// Проверяем путь итогового запроса на втором origin
+	ASSERT_EQ(result.finalPath, "/final");
+	// Проверяем эхо тела итогового ответа
+	ASSERT_EQ(result.body, "Hello");
+	// Проверяем код успешного ответа второго origin
 	ASSERT_EQ(result.code, 200);
 }
