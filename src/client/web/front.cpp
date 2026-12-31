@@ -922,10 +922,23 @@ void awh::client::Web::Front::complete(const uint64_t rid) noexcept {
 	if(current->decoding || current->decodeFailed){
 		// Признак успешного завершения потокового декодирования
 		bool decoded = !current->decodeFailed;
+		// Получаем признак отсутствия выданных потребителю фрагментов тела
+		const bool untouched = current->body.empty();
 		// Если отказ ещё не зафиксирован - финализируем потоковые декодеры
 		if(decoded)
 			// Завершаем потоковые декодеры и отдаём хвост тела
 			decoded = this->finishDecoders(*current);
+		// Признак выполнения блочного декодирования после отказа потокового
+		bool fallback = false;
+		// Если потоковое декодирование отказало до выдачи тела и сырое тело накоплено
+		if(!decoded && untouched && !current->rawBody.empty()){
+			// Декодируем накопленное сырое тело блочным путём
+			fallback = this->decode(*current);
+			// Если блочное декодирование выполнено - считаем тело декодированным
+			if(fallback)
+				// Отмечаем успешное завершение декодирования
+				decoded = true;
+		}
 		// Если декодирование не удалось - сообщаем об ошибке
 		if(!decoded && this->_client._callback.is("error"))
 			// Уведомляем потребителя об ошибке декодирования тела
@@ -934,6 +947,10 @@ void awh::client::Web::Front::complete(const uint64_t rid) noexcept {
 		if(!decoded)
 			// Уведомляем потребителя о завершении тела
 			this->emitBody(*current, nullptr, 0, true);
+		// Иначе если сработал блочный путь - отдаём декодированное тело целиком
+		else if(fallback)
+			// Уведомляем потребителя о декодированном теле с завершением
+			this->emitBody(*current, current->body.empty() ? nullptr : current->body.data(), current->body.size(), true);
 		// Сбрасываем признак активного потокового декодирования
 		current->decoding = false;
 		// Сбрасываем признак отказа потокового декодирования
@@ -1779,15 +1796,24 @@ bool awh::client::Web::Front::data(const uint64_t rid, const void * buffer, cons
 		const uint8_t * bytes = static_cast <const uint8_t *> (buffer);
 		// Если включено потоковое декодирование тела - передаём октеты потоковым декодерам
 		if(current->decoding){
+			// Если потребителю ещё не отдано тело - накапливаем сырое тело для отката
+			if((bytes != nullptr) && (size > 0) && current->body.empty())
+				// Дописываем принятые октеты в сырое тело
+				current->rawBody.insert(current->rawBody.end(), bytes, bytes + size);
 			// Передаём принятые октеты потоковым декодерам тела ответа
 			this->feedDecoders(*current, bytes, size);
 			// Выводим успешный результат обработки
 			return true;
 		}
 		// Если потоковое декодирование завершилось отказом - данные не обрабатываем
-		if(current->decodeFailed)
+		if(current->decodeFailed){
+			// Если потребителю ещё не отдано тело - накапливаем сырое тело для отката
+			if((bytes != nullptr) && (size > 0) && current->body.empty())
+				// Дописываем принятые октеты в сырое тело
+				current->rawBody.insert(current->rawBody.end(), bytes, bytes + size);
 			// Выводим успешный результат обработки
 			return true;
+		}
 		// Если данные переданы - накапливаем сырое тело
 		if((bytes != nullptr) && (size > 0))
 			// Дописываем принятые октеты в сырое тело
