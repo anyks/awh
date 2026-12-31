@@ -201,7 +201,7 @@ void awh::unit::DNS::Secure::parse(slot_t & slot) noexcept {
 		 */
 		#if defined(DEBUG_MODE)
 			// Выводим входящий DNS-ответ DoT в стандартный поток вывода
-			this->debugDot("RESPONSE", slot.eid, message.data(), message.size());
+			this->debug("RESPONSE", slot.eid, message.data(), message.size());
 		#endif
 		// Передаём DNS-сообщение общему обработчику резолвера
 		this->_dns->response(slot.eid, message.data(), message.size());
@@ -451,7 +451,7 @@ void awh::unit::DNS::Secure::deferred(const event::id_t eid) noexcept {
 					// Если кадр DoT содержит DNS-сообщение
 					if(frame.size() > 2)
 						// Выводим исходящий DNS-запрос DoT в стандартный поток вывода
-						this->debugDot("REQUEST", eid, (frame.data() + 2), (frame.size() - 2));
+						this->debug("REQUEST", eid, (frame.data() + 2), (frame.size() - 2));
 				#endif
 				// Шифруем и отправляем отложенный кадр
 				if(!tls::coder::io::encrypt(slot.ctl, frame.data(), frame.size()))
@@ -1415,7 +1415,7 @@ bool awh::unit::DNS::Secure::send(const event::id_t eid, const uint8_t * data, c
 		 */
 		#if defined(DEBUG_MODE)
 			// Выводим исходящий DNS-запрос DoT в стандартный поток вывода
-			this->debugDot("REQUEST", eid, data, size);
+			this->debug("REQUEST", eid, data, size);
 		#endif
 		// Шифруем и отправляем кадр по установленному соединению
 		return tls::coder::io::encrypt(slot.ctl, frame.data(), frame.size());
