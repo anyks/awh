@@ -454,3 +454,32 @@ TEST_F(IdnaFixture, WithoutStd3UnderscorePasses){
 	ASSERT_FALSE(toAscii("ab.com", static_cast <uint16_t> (DEFAULT_MODE & ~static_cast <uint16_t> (option_t::STD3))).empty());
 	ASSERT_FALSE(toAscii("ab.com", static_cast <uint16_t> (DEFAULT_MODE | static_cast <uint16_t> (option_t::STD3))).empty());
 }
+
+/**
+ * @brief Проверка обратного приведения имён с недопустимыми записями
+ *
+ * @details Обратное приведение префиксной метки с недопустимой записью
+ *          символов обязано отклоняться, а обычное имя обязано проходить
+ *          круг туда и обратно без изменений
+ *
+ */
+TEST_F(IdnaFixture, ToUnicodeInvalidLabelsRefused){
+	// Результат обратного приведения имени
+	string result = "";
+	// Код ошибки обратного приведения имени
+	awh::idna::error_t error = awh::idna::error_t::NONE;
+	// Метка с недопустимой записью символов обязана отклоняться обратным приведением
+	ASSERT_FALSE(toUnicode("xn--a.com", result, error)) << "ошибка: " << static_cast <uint16_t> (error);
+	// Обычное двухметочное имя обязано проходить обратное приведение
+	ASSERT_TRUE(toUnicode("xn--e1afmkfd.xn--p1ai", result, error));
+	// Обратное приведение обязано вернуть исходное имя
+	ASSERT_EQ(result, "пример.рф");
+	// Повторное прямое приведение обязано вернуть ту же запись
+	ASSERT_EQ(toAscii(result), "xn--e1afmkfd.xn--p1ai");
+	// Голый префикс без содержимого обязан отклоняться обратным приведением
+	ASSERT_FALSE(toUnicode("xn--.com", result, error));
+	// Метка с коротким содержимым префикса обязана декодироваться обратным приведением
+	ASSERT_TRUE(toUnicode("xn--zzz.com", result, error));
+	// Декодированное имя обязано собираться обратно прямым приведением без отказа записи
+	ASSERT_FALSE(toAscii(result).empty());
+}

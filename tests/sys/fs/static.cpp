@@ -2526,3 +2526,179 @@ TEST_F(FSFixture, WalkdirEmptyDirectoryAndStopTest){
 	// Удаляем каталог проверки
 	ASSERT_TRUE(awh::fs::unlink(directory));
 }
+
+/**
+ * @brief Проверка строковых и векторных специализаций чтения и добавления файла
+ *
+ * @details Добавление строкой, широкой строкой и векторами обязано дополнять
+ *          файл, чтение векторами обязано возвращать те же октеты, а чтение
+ *          в контейнер обязано наполнять переданный буфер
+ *
+ */
+TEST_F(FSFixture, StringAndVectorAppendReadShapesTest){
+	// Файл проверки строковых и векторных форм
+	const std::string file = "fs_append_read_shapes_probe";
+	// Удаляем остатки файла проверки прежними прогонами
+	(void) awh::fs::unlink(file);
+	// Записываем начало файла строковой формой
+	ASSERT_TRUE(awh::fs::write(file, std::string("AB")));
+	// Дополняем файл строковой формой
+	ASSERT_TRUE(awh::fs::append(file, std::string("CD")));
+	// Дополняем файл широкой строковой формой
+	ASSERT_TRUE(awh::fs::append(file, std::wstring(L"EF")));
+	// Дополняем файл вектором символов
+	ASSERT_TRUE(awh::fs::append(file, std::vector <char> {'G', 'H'}));
+	// Дополняем файл вектором байтов
+	ASSERT_TRUE(awh::fs::append(file, std::vector <unsigned char> {'I', 'J'}));
+	// Добавляем в пустой адрес обязано отказать строковой формой
+	ASSERT_FALSE(awh::fs::append("", std::string("XX")));
+	// Добавляем в пустой адрес обязано отказать векторной формой
+	ASSERT_FALSE(awh::fs::append("", std::vector <unsigned char> {'X'}));
+	// Читаем файл целиком вектором байтов
+	const std::vector <unsigned char> bytes = awh::fs::read <std::vector <unsigned char>> (file);
+	// Проверяем побайтовое содержимое вектора байтов
+	ASSERT_EQ(std::string(bytes.begin(), bytes.end()), "ABCDEFGHIJ");
+	// Читаем файл целиком вектором символов
+	const std::vector <char> chars = awh::fs::read <std::vector <char>> (file);
+	// Проверяем содержимое вектора символов
+	ASSERT_EQ(std::string(chars.begin(), chars.end()), "ABCDEFGHIJ");
+	// Читаем файл целиком строковой формой
+	ASSERT_EQ(awh::fs::read <std::string> (file), "ABCDEFGHIJ");
+	// Заводим контейнер результата чтения в буфер
+	std::string buffer = "";
+	// Читаем файл в переданный строковый буфер
+	awh::fs::read(file, buffer, awh::fs::seek_t::BEGIN, 0);
+	// Проверяем содержимое переданного буфера
+	ASSERT_EQ(buffer, "ABCDEFGHIJ");
+	// Заводим векторный контейнер результата чтения в буфер
+	std::vector <unsigned char> raw;
+	// Читаем файл в переданный векторный буфер
+	awh::fs::read(file, raw, awh::fs::seek_t::BEGIN, 0);
+	// Проверяем размер векторного буфера после чтения
+	ASSERT_EQ(raw.size(), static_cast <size_t> (10));
+	// Чтение отсутствующего файла вектором обязано вернуть пустой результат
+	ASSERT_TRUE((awh::fs::read <std::vector <unsigned char>> ("fs_append_read_shapes_missing", awh::fs::seek_t::BEGIN, 0)).empty());
+	// Удаляем файл проверки
+	ASSERT_TRUE(awh::fs::unlink(file));
+}
+
+/**
+ * @brief Проверка обхода каталога построчно и блоками сквозь ссылку с фильтром расширения
+ *
+ * @details Обход с разрешением ссылок обязан читать содержимое настоящего
+ *          файла через ссылку, фильтр расширения обязан пропускать только
+ *          подходящие имена, а пустой адрес обязан отказывать без записей
+ *
+ */
+TEST_F(FSFixture, WalkdirAndReaddirThroughLinkWithExtTest){
+	/**
+	 * Для операционной системы не являющейся MS Windows
+	 */
+	#if !defined(_WIN32) && !defined(_WIN64)
+		// Каталог проверки обхода сквозь ссылку
+		const std::string directory = "walkdir_link_probe";
+		// Удаляем остатки каталога проверки прежними прогонами
+		(void) awh::fs::unlink(directory);
+		// Создаём каталог проверки
+		ASSERT_TRUE(awh::fs::mkdir(directory));
+		// Записываем настоящий файл проверки
+		ASSERT_TRUE(awh::fs::write(directory + "/real.txt", "probe-line\nsecond\n"));
+		// Записываем файл с иным расширением для фильтра
+		ASSERT_TRUE(awh::fs::write(directory + "/other.bin", "skip-me"));
+		// Адрес ссылки на настоящий файл проверки
+		const std::string link = (directory + "/alias.txt");
+		// Ссылка на настоящий файл обязана завестись
+		ASSERT_EQ(::symlink("real.txt", link.c_str()), 0);
+		// Собранное содержимое построчного обхода с фильтром
+		std::string walked = "";
+		// Обход каталога построчно с фильтром расширения обязан собрать содержимое через ссылку
+		ASSERT_TRUE(awh::fs::walkdir(directory, "txt", false, [&walked](const awh::fs::type_t, std::string_view, std::string_view text) noexcept -> bool {
+			// Накапливаем содержимое файла построчно
+			walked.append(text);
+			// Продолжаем обход
+			return true;
+		}));
+		// Проверяем что содержимое прошло фильтр расширения и ссылку
+		ASSERT_NE(walked.find("probe-line"), std::string::npos) << walked;
+		// Проверяем что чужое расширение в обход не попало
+		ASSERT_EQ(walked.find("skip-me"), std::string::npos) << walked;
+		// Собранное содержимое блочного обхода с фильтром
+		std::string blocked = "";
+		// Обход каталога блоками с фильтром расширения обязан собрать содержимое через ссылку
+		ASSERT_TRUE(awh::fs::walkdir(directory, "txt", static_cast <size_t> (4), false, [&blocked](const awh::fs::type_t, std::string_view, const void * buffer, const size_t size) noexcept -> bool {
+			// Накапливаем содержимое файла блочно
+			if(buffer != nullptr)
+				// Добавляем очередной блок в сборку
+				blocked.append(static_cast <const char *> (buffer), size);
+			// Продолжаем обход
+			return true;
+		}));
+		// Проверяем что блочное содержимое собралось целиком
+		ASSERT_NE(blocked.find("probe-line"), std::string::npos) << blocked;
+		// Собранное содержимое чтения каталога построчно с фильтром
+		std::string listed = "";
+		// Чтение каталога построчно с фильтром расширения обязано собрать содержимое через ссылку
+		awh::fs::readdir(directory, "txt", false, [&listed](const awh::fs::type_t, std::string_view, std::string_view text) noexcept -> void {
+			// Накапливаем содержимое файла построчно
+			listed.append(text);
+		});
+		// Проверяем что построчное чтение собрало содержимое фильтра
+		ASSERT_NE(listed.find("probe-line"), std::string::npos) << listed;
+		// Собранное содержимое чтения каталога блоками с фильтром
+		std::string rawListed = "";
+		// Чтение каталога блоками с фильтром расширения обязано собрать содержимое через ссылку
+		awh::fs::readdir(directory, "txt", static_cast <size_t> (4), false, [&rawListed](const awh::fs::type_t, std::string_view, const void * buffer, const size_t size) noexcept -> void {
+			// Накапливаем содержимое файла блочно
+			if(buffer != nullptr)
+				// Добавляем очередной блок в сборку
+				rawListed.append(static_cast <const char *> (buffer), size);
+		});
+		// Проверяем что блочное чтение собрало содержимое фильтра
+		ASSERT_NE(rawListed.find("probe-line"), std::string::npos) << rawListed;
+		// Обход пустого адреса обязан отказать без записей
+		ASSERT_FALSE(awh::fs::walkdir("", "", false, [](const awh::fs::type_t, std::string_view) noexcept -> bool {
+			// Останавливаем обход на первой же записи
+			return false;
+		}));
+		// Обход отсутствующего каталога построчно обязан отказать
+		ASSERT_FALSE(awh::fs::walkdir("walkdir_link_probe_missing", "", false, [](const awh::fs::type_t, std::string_view, std::string_view) noexcept -> bool {
+			// Продолжаем обход отсутствующего каталога
+			return true;
+		}));
+		// Удаляем каталог проверки рекурсивно
+		ASSERT_TRUE(awh::fs::unlink(directory));
+	/**
+	 * Для операционной системы MS Windows
+	 */
+	#else
+		// Windows ветка на этой платформе не исполняется
+		GTEST_SKIP() << "POSIX symbolic links are unavailable on Windows";
+	#endif
+}
+
+/**
+ * @brief Проверка широкой строковой специализации записи файла
+ *
+ * @details Запись широкой строкой обязана конвертировать текст в файл,
+ *          чтение обязано возвращать записанное, а запись в пустой адрес
+ *          обязана отказать
+ *
+ */
+TEST_F(FSFixture, WideStringWriteShapeTest){
+	// Файл проверки широкой записи
+	const std::string file = "fs_wide_write_probe";
+	// Удаляем остатки файла проверки прежними прогонами
+	(void) awh::fs::unlink(file);
+	// Записываем широкую строку в файл
+	ASSERT_TRUE(awh::fs::write(file, std::wstring(L"wide-body")));
+	// Читаем файл обратно узкой строкой
+	ASSERT_EQ(awh::fs::read <std::string> (file), "wide-body");
+	// Записываем широкую строку в пустой адрес: обязано отказать
+	ASSERT_FALSE(awh::fs::write("", std::wstring(L"wide-body")));
+	// Перезаписываем файл широкой строкой со смещением
+	ASSERT_TRUE(awh::fs::write(file, std::wstring(L"WIDE"), awh::fs::seek_t::BEGIN, 0));
+	// Проверяем перезаписанное содержимое файла
+	ASSERT_EQ(awh::fs::read <std::string> (file), "WIDE-body");
+	// Удаляем файл проверки
+	ASSERT_TRUE(awh::fs::unlink(file));
+}

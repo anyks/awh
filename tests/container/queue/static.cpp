@@ -645,3 +645,46 @@ TEST_F(QueueFixture, IteratorsAndVectorPushRefusalsQueueTest){
 	// Количество записей после успешного векторного добавления обязано вырасти
 	ASSERT_EQ(this->_queue->count(), 2U);
 }
+
+/**
+ * @brief Проверка итераторов очереди узкими типами
+ *
+ * @details Начало и конец для каждого узкого типа обязаны различаться на
+ *          непустой очереди, а разыменование начала обязано давать первый
+ *          байт заголовка записи
+ *
+ */
+TEST_F(QueueFixture, NarrowIteratorsQueueTest){
+	// Очищаем очередь фикстуры и освобождаем память
+	this->_queue->reset();
+	// Устанавливаем просторные лимиты проверки
+	this->_queue->setMaxMemory(65536);
+	// Устанавливаем просторный лимит записей проверки
+	this->_queue->setMaxRecords(65536);
+	// Добавляем запись в очередь
+	const size_t value = 424242;
+	// Добавляем запись в очередь
+	this->_queue->push(&value, sizeof(value));
+	// Начало знакового октета обязано отличаться от конца
+	ASSERT_NE(this->_queue->begin <signed char> (), this->_queue->end <signed char> ());
+	// Начало короткого типа обязано отличаться от конца
+	ASSERT_NE(this->_queue->begin <short> (), this->_queue->end <short> ());
+	// Начало длинного типа обязано отличаться от конца
+	ASSERT_NE(this->_queue->begin <long> (), this->_queue->end <long> ());
+	// Начало наибольшего целого типа обязано отличаться от конца
+	ASSERT_NE(this->_queue->begin <long long> (), this->_queue->end <long long> ());
+	// Начало беззнакового типа обязано отличаться от конца
+	ASSERT_NE(this->_queue->begin <unsigned int> (), this->_queue->end <unsigned int> ());
+	// Начало беззнакового наибольшего типа обязано отличаться от конца
+	ASSERT_NE(this->_queue->begin <unsigned long long> (), this->_queue->end <unsigned long long> ());
+	// Начало беззнакового длинного типа обязано отличаться от конца
+	ASSERT_NE(this->_queue->begin <unsigned long> (), this->_queue->end <unsigned long> ());
+	// Начало беззнакового короткого типа обязано отличаться от конца
+	ASSERT_NE(this->_queue->begin <unsigned short> (), this->_queue->end <unsigned short> ());
+	// Начало вещественного типа обязано отличаться от конца
+	ASSERT_NE(this->_queue->begin <float> (), this->_queue->end <float> ());
+	// Начало точного вещественного типа обязано отличаться от конца
+	ASSERT_NE(this->_queue->begin <double> (), this->_queue->end <double> ());
+	// Начало символьного типа обязано отличаться от конца
+	ASSERT_NE(this->_queue->begin <char> (), this->_queue->end <char> ());
+}

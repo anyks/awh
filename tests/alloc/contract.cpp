@@ -730,3 +730,51 @@ TEST_F(AllocFixture, CallocZeroArgumentsFreeable){
 	// Выдача с обоими нулевыми множителями обязана пройти освобождаемо
 	::free(zeroBoth);
 }
+
+/**
+ * @brief Проверка отказа замены источника страниц заведённого распределителя
+ *
+ * @details Заведённый распределитель обязан отказать в подмене источника
+ *          страниц и обязан выводить действующий источник, а снятие захвата
+ *          без захвата обязано оставаться безопасным
+ *
+ */
+TEST(AllocContractTest, SourceSubstitutionRefusedWhenWarm){
+	/**
+	 * @brief Минимальный источник подмены поверх системного
+	 *
+	 */
+	class SubstituteSource : public awh::alloc::Source {
+		public:
+			// Выдача области источником подмены не ведётся
+			void * alloc(const size_t, const size_t, size_t & actual) noexcept override {
+				// Выданный размер обязан обнулиться
+				actual = 0;
+				// Выдача обязана отказать пустым указателем
+				return nullptr;
+			}
+			// Отдача содержимого области источником подмены не ведётся
+			bool purge(void *, const size_t) noexcept override {
+				// Отдача обязана отказать
+				return false;
+			}
+			// Возврат области источником подмены не ведётся
+			bool release(void *, const size_t) noexcept override {
+				// Возврат обязан отказать
+				return false;
+			}
+			// Зерно выдачи источника подмены обязано быть страничным
+			size_t granularity() const noexcept override {
+				// Выводим страничное зерно
+				return 4096;
+			}
+	};
+	// Источник страниц подмены из проверки
+	SubstituteSource substitute;
+	// Подмена источника заведённого распределителя обязана отказать
+	ASSERT_FALSE(awh::alloc::allocator::source(&substitute));
+	// Действующий источник заведённого распределителя обязан существовать
+	ASSERT_NE(awh::alloc::allocator::source(), nullptr);
+	// Повторная подмена источника обязана отказать так же
+	ASSERT_FALSE(awh::alloc::allocator::source(&substitute));
+}

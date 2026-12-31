@@ -459,3 +459,51 @@ TEST_F(OSFixture, EmptyIdentityNamesRefusedTest){
 		GTEST_SKIP() << "POSIX identity calls are unavailable on Windows";
 	#endif
 }
+
+/**
+ * @brief Проверка чтения настроек ядра узкими числовыми типами
+ *
+ * @details Чтение целочисленной настройки узкими типами обязано совпадать
+ *          с широким типом по младшим разрядам, а чтение несуществующей
+ *          настройки узкими типами обязано давать ноль без аварии
+ *
+ */
+TEST_F(OSFixture, SysctlNarrowTypesOSTest){
+	/**
+	 * Для операционной системы не являющейся MS Windows
+	 */
+	#if !defined(_WIN32) && !defined(_WIN64)
+		// Широкое значение настройки числа ядер эталоном
+		const long long coresWide = awh::os::sysctl <long long> ("hw.ncpu");
+		// Узкое значение настройки типом в два октета обязано совпасть по младшим разрядам
+		ASSERT_EQ(static_cast <long long> (awh::os::sysctl <short> ("hw.ncpu")), coresWide);
+		// Значение настройки типом в четыре октета обязано совпасть с широким
+		ASSERT_EQ(static_cast <long long> (awh::os::sysctl <int> ("hw.ncpu")), coresWide);
+		// Значение настройки типом в восемь октетов обязано совпасть с широким
+		ASSERT_EQ(awh::os::sysctl <long> ("hw.ncpu"), coresWide);
+		// Значение настройки беззнаковым типом обязано совпасть с широким
+		ASSERT_EQ(static_cast <long long> (awh::os::sysctl <unsigned int> ("hw.ncpu")), coresWide);
+		// Значение настройки наибольшим беззнаковым типом обязано совпасть с широким
+		ASSERT_EQ(awh::os::sysctl <unsigned long long> ("hw.ncpu"), static_cast <unsigned long long> (coresWide));
+		// Значение настройки типом в один октет обязано усекаться без аварии
+		(void)awh::os::sysctl <signed char> ("hw.ncpu");
+		// Значение настройки вещественным типом обязано читаться без аварии
+		(void)awh::os::sysctl <double> ("hw.ncpu");
+		// Значение настройки вещественным типом одинарной точности обязано читаться без аварии
+		(void)awh::os::sysctl <float> ("hw.ncpu");
+		// Вектор узкого типа той же настройки обязан читаться непустым
+		ASSERT_FALSE(awh::os::sysctl <std::vector <short>> ("hw.ncpu").empty());
+		// Вектор строк той же настройки обязан читаться без аварии
+		(void)awh::os::sysctl <std::vector <std::string>> ("hw.ncpu");
+		// Несуществующая настройка узким типом обязана дать ноль
+		ASSERT_EQ(awh::os::sysctl <short> ("no.such.kernel.setting.zz"), 0);
+		// Несуществующая настройка вещественным типом обязана дать ноль
+		ASSERT_EQ(awh::os::sysctl <double> ("no.such.kernel.setting.zz"), 0.0);
+	/**
+	 * Для операционной системы MS Windows
+	 */
+	#else
+		// Windows ветка на этой платформе не исполняется
+		GTEST_SKIP() << "POSIX sysctl calls are unavailable on Windows";
+	#endif
+}

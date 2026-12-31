@@ -845,3 +845,85 @@ TEST_F(HttpProxyFacadeTest, ClientRefusalsWithoutEvent){
 	// Проверяем повторный отказ подключения без события
 	ASSERT_FALSE(client.connect());
 }
+
+/**
+ * @brief Проверка настройки клиента HTTP-прокси без события
+ *
+ * @details Версия обмена с прокси, превентивная авторизация, конечная точка,
+ *          пропускная способность и мультикаст обязаны приниматься на свежем
+ *          объекте предсказуемо, а заглушки обязаны отказывать
+ *
+ */
+TEST_F(HttpProxyFacadeTest, ClientSettingsWithoutEvent){
+	// Создаём DNS-резолвер клиента (обязан переживать фасад клиента)
+	awh::unit::dns_t dns(awh::event::family_t::IPV4);
+	// Создаём фасад клиента HTTP-прокси без события
+	awh::client::http_proxy_t client(&dns);
+	// Проверяем исходную версию обмена с прокси по HTTP/1.1
+	ASSERT_EQ(client.version(), awh::proto::http::version_t::HTTP1_1);
+	// Устанавливаем версию обмена с прокси HTTP/2
+	client.version(awh::proto::http::version_t::HTTP2);
+	// Проверяем установленную версию обмена с прокси
+	ASSERT_EQ(client.version(), awh::proto::http::version_t::HTTP2);
+	// Устанавливаем версию обмена с прокси HTTP/3
+	client.version(awh::proto::http::version_t::HTTP3);
+	// Проверяем установленную версию обмена с прокси обратной
+	ASSERT_EQ(client.version(), awh::proto::http::version_t::HTTP3);
+	// Возвращаем версию обмена с прокси HTTP/1.1
+	client.version(awh::proto::http::version_t::HTTP1_1);
+	// Включаем превентивную отправку учётных данных прокси
+	client.preemptive(true);
+	// Отключаем превентивную отправку учётных данных прокси
+	client.preemptive(false);
+	// Проверяем отказ установки пропускной способности без события
+	ASSERT_FALSE(client.bandwidth(awh::event::limiting_t::EGRESS, "65536bps"));
+	// Проверяем повторный отказ установки пропускной способности без события
+	ASSERT_FALSE(client.bandwidth(awh::event::limiting_t::INGRESS, "auto"));
+	// Проверяем отказ включения мультикаст группы заглушкой по строкам
+	ASSERT_FALSE(client.membership(awh::event::mode_t::ENABLED, "239.0.0.1", "127.0.0.1", 5000));
+	// Проверяем отказ включения мультикаст группы заглушкой по адресам
+	ASSERT_FALSE(client.membership(awh::event::mode_t::DISABLED, nullptr, nullptr, 0));
+	// Проверяем отказ перемешивания заглушкой на свежем клиенте
+	ASSERT_FALSE(client.splice(424242, awh::event::direct_t::FORWARD));
+	// Проверяем отказ установки конечной точки без адреса
+	ASSERT_FALSE(client.endpoint(nullptr));
+	// Проверяем отказ подключения после настройки без события
+	ASSERT_FALSE(client.connect());
+}
+
+/**
+ * @brief Проверка конструкторов клиента HTTP-прокси без события
+ *
+ * @details Клиент, заведённый без доводов, только с резолвером, только с
+ *          шаблоном контекста и с обоими доводами, обязан создаваться и
+ *          разрушаться без запущенного цикла событий
+ *
+ */
+TEST_F(HttpProxyFacadeTest, ClientProxyCtorFormsSafe){
+	// Создаём DNS-резолвер клиента (обязан переживать фасад клиента)
+	awh::unit::dns_t dns(awh::event::family_t::IPV4);
+	// Создаём клиента HTTP-прокси без доводов
+	awh::client::http_proxy_t plain;
+	// Создаём клиента HTTP-прокси только с резолвером
+	awh::client::http_proxy_t withDns(&dns);
+	// Создаём клиента HTTP-прокси только с шаблоном контекста
+	awh::client::http_proxy_t withTls(4242);
+	// Создаём клиента HTTP-прокси с обоими доводами
+	awh::client::http_proxy_t withBoth(4242, &dns);
+	// Версия обмена клиента без доводов обязана быть исходной HTTP/1.1
+	ASSERT_EQ(plain.version(), awh::proto::http::version_t::HTTP1_1);
+	// Отказ приёма клиента без доводов обязан быть предсказуемым
+	ASSERT_FALSE(plain.recv());
+	// Версия обмена клиента с резолвером обязана быть исходной HTTP/1.1
+	ASSERT_EQ(withDns.version(), awh::proto::http::version_t::HTTP1_1);
+	// Отказ приёма клиента с резолвером обязан быть предсказуемым
+	ASSERT_FALSE(withDns.recv());
+	// Версия обмена клиента с шаблоном обязана быть исходной HTTP/1.1
+	ASSERT_EQ(withTls.version(), awh::proto::http::version_t::HTTP1_1);
+	// Отказ приёма клиента с шаблоном обязан быть предсказуемым
+	ASSERT_FALSE(withTls.recv());
+	// Версия обмена клиента с обоими доводами обязана быть исходной HTTP/1.1
+	ASSERT_EQ(withBoth.version(), awh::proto::http::version_t::HTTP1_1);
+	// Отказ приёма клиента с обоими доводами обязан быть предсказуемым
+	ASSERT_FALSE(withBoth.recv());
+}

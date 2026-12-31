@@ -5529,3 +5529,163 @@ TEST_F(WebsocketFacadeTest, ClientFacadeOriginMissingDenied){
 	// Проверяем что клиентский фасад не получил переключения протокола
 	ASSERT_FALSE(result.upgraded);
 }
+
+/**
+ * @brief Метод проверки настройки websocket-сервера без запущенного соединения
+ *
+ * @details Режим авторизации, расширение permessage-deflate по направлениям,
+ *          окно и подпротоколы обязаны приниматься на свежем объекте и не
+ *          требовать открытого соединения
+ *
+ */
+TEST_F(WebsocketFacadeTest, ServerSettingsWithoutConnection){
+	// Создаём фасад websocket-сервера без запуска
+	awh::server::websocket_t server;
+	// Устанавливаем строгий режим проверки учётных данных
+	server.mode(proto::http::auth_t::mode_t::STRICT);
+	// Повторно устанавливаем совместимый режим проверки учётных данных
+	server.mode(proto::http::auth_t::mode_t::SIMPLE);
+	// Включаем расширение permessage-deflate целиком
+	server.permessageDeflate(true);
+	// Отключаем направление кодирования расширения
+	server.permessageDeflate(compressor::event_t::ENCODE, false);
+	// Отключаем направление декодирования расширения
+	server.permessageDeflate(compressor::event_t::DECODE, false);
+	// Включаем направление кодирования расширения обратно
+	server.permessageDeflate(compressor::event_t::ENCODE, true);
+	// Устанавливаем переиспользование контекста кодирования
+	server.takeover(compressor::event_t::ENCODE, true);
+	// Устанавливаем переиспользование контекста декодирования
+	server.takeover(compressor::event_t::DECODE, false);
+	// Предлагаем окно направления кодирования в соглашении расширения
+	server.offerWindow(compressor::event_t::ENCODE, true);
+	// Предлагаем окно направления декодирования в соглашении расширения
+	server.offerWindow(compressor::event_t::DECODE, false);
+	// Задаём размер окна направления кодирования
+	server.windowBits(compressor::event_t::ENCODE, 12);
+	// Задаём размер окна направления декодирования
+	server.windowBits(compressor::event_t::DECODE, 0);
+	// Задаём предельный размер принимаемого сообщения
+	server.maxMessage(1048576);
+	// Снимаем предельный размер сообщения
+	server.maxMessage(0);
+	// Устанавливаем порядок выбора подпротокола по предложению клиента
+	server.subprotocolClientFirst(true);
+	// Возвращаем порядок выбора подпротокола по списку сервера
+	server.subprotocolClientFirst(false);
+	// Устанавливаем поддерживаемые подпротоколы одним списком
+	server.subprotocols({"chat", "superchat"});
+	// Устанавливаем дополнительный заголовок ответа переключения протокола
+	server.header("X-Server-Probe", "one");
+	// Заменяем значение дополнительного заголовка ответа
+	server.header("X-Server-Probe", "two");
+	// Задаём разрешённые источники запроса
+	server.origins({"http://allowed.local"});
+	// Устанавливаем схему авторизации переключения протокола
+	server.scheme(proto::http::auth_t::type_t::BASIC, proto::http::auth_t::hash_t::NONE);
+	// Снимаем схему авторизации переключения протокола
+	server.scheme(proto::http::auth_t::type_t::NONE, proto::http::auth_t::hash_t::NONE);
+	// Устанавливаем пустой набор функций обратного вызова
+	server.callback(callback_t());
+	// Повторно устанавливаем пустой набор функций обратного вызова
+	server.callback(callback_t());
+	// PING после настройки без соединения обязан отказать
+	ASSERT_FALSE(server.ping(424242, "data", 4));
+	// Отправка после настройки без соединения обязана отказать
+	ASSERT_FALSE(server.sendMessage(424242, "data", 4));
+}
+
+/**
+ * @brief Метод проверки настройки websocket-клиента без открытого соединения
+ *
+ * @details Направления расширения permessage-deflate, окно, подпротоколы и
+ *          заголовки запроса обязаны приниматься на свежем объекте, а PING
+ *          и отправка без соединения обязаны продолжать отказывать
+ *
+ */
+TEST_F(WebsocketFacadeTest, ClientSettingsWithoutConnection){
+	// Создаём фасад websocket-клиента без соединения
+	awh::client::websocket_t client;
+	// Включаем расширение permessage-deflate целиком
+	client.permessageDeflate(true);
+	// Отключаем направление кодирования расширения
+	client.permessageDeflate(compressor::event_t::ENCODE, false);
+	// Отключаем направление декодирования расширения
+	client.permessageDeflate(compressor::event_t::DECODE, false);
+	// Включаем направление декодирования расширения обратно
+	client.permessageDeflate(compressor::event_t::DECODE, true);
+	// Устанавливаем переиспользование контекста кодирования
+	client.takeover(compressor::event_t::ENCODE, false);
+	// Устанавливаем переиспользование контекста декодирования
+	client.takeover(compressor::event_t::DECODE, true);
+	// Предлагаем окно направления кодирования в предложении расширения
+	client.offerWindow(compressor::event_t::ENCODE, false);
+	// Предлагаем окно направления декодирования в предложении расширения
+	client.offerWindow(compressor::event_t::DECODE, true);
+	// Задаём размер окна направления кодирования
+	client.windowBits(compressor::event_t::ENCODE, 0);
+	// Задаём размер окна направления декодирования
+	client.windowBits(compressor::event_t::DECODE, 14);
+	// Задаём предельный размер принимаемого сообщения
+	client.maxMessage(65536);
+	// Снимаем предельный размер сообщения
+	client.maxMessage(0);
+	// Устанавливаем порядок выбора подпротокола по предложению клиента
+	client.subprotocolClientFirst(false);
+	// Возвращаем порядок выбора подпротокола по списку сервера
+	client.subprotocolClientFirst(true);
+	// Устанавливаем предлагаемые подпротоколы одним списком
+	client.subprotocols({"chat"});
+	// Устанавливаем дополнительный заголовок запроса переключения протокола
+	client.header("X-Client-Probe", "one");
+	// Заменяем значение дополнительного заголовка запроса
+	client.header("X-Client-Probe", "two");
+	// Устанавливаем схему авторизации переключения протокола
+	client.scheme(proto::http::auth_t::type_t::BEARER, proto::http::auth_t::hash_t::NONE);
+	// Снимаем схему авторизации переключения протокола
+	client.scheme(proto::http::auth_t::type_t::NONE, proto::http::auth_t::hash_t::NONE);
+	// Устанавливаем пустой набор функций обратного вызова
+	client.callback(callback_t());
+	// Повторно устанавливаем пустой набор функций обратного вызова
+	client.callback(callback_t());
+	// PING после настройки без соединения обязан отказать
+	ASSERT_FALSE(client.ping("data", 4));
+	// Отправка после настройки без соединения обязана вернуть нуль
+	ASSERT_EQ(client.send("data", 4), 0U);
+}
+
+/**
+ * @brief Метод проверки добавления дополнительного слушателя websocket-сервера
+ *
+ * @details Дополнительный слушатель на локальной петле обязан заводиться с
+ *          положительным идентификатором, повторный слушатель обязан дать
+ *          ещё один идентификатор, а разрушение слушателей обязано быть
+ *          безопасным многократно
+ *
+ */
+TEST_F(WebsocketFacadeTest, ServerAddListenerCreatesEvents){
+	// Создаём фасад websocket-сервера без запуска цикла
+	awh::server::websocket_t server;
+	// Порт дополнительного слушателя первого
+	const uint16_t firstPort = pickTestPort(24500);
+	// Порт дополнительного слушателя второго
+	const uint16_t secondPort = pickTestPort(24510);
+	// Добавляем первый дополнительный слушатель на локальной петле
+	const awh::event::id_t first = server.addListener(awh::event::family_t::IPV4, awh::event::type_t::STREAM, awh::event::protocol_t::TCP, "127.0.0.1", firstPort, 10);
+	// Первый слушатель обязан быть заведён с положительным идентификатором
+	ASSERT_GT(first, 0);
+	// Добавляем второй дополнительный слушатель на ином порту
+	const awh::event::id_t second = server.addListener(awh::event::family_t::IPV4, awh::event::type_t::STREAM, awh::event::protocol_t::TCP, "127.0.0.1", secondPort, 10);
+	// Второй слушатель обязан быть заведён с положительным идентификатором
+	ASSERT_GT(second, 0);
+	// Слушатели обязаны различаться идентификаторами
+	ASSERT_NE(first, second);
+	// Разрушение первого слушателя обязано быть безопасным
+	server.destroy(first);
+	// Повторное разрушение первого слушателя обязано быть безопасным
+	server.destroy(first);
+	// Разрушение второго слушателя обязано быть безопасным
+	server.destroy(second);
+	// Повторное разрушение второго слушателя обязано быть безопасным
+	server.destroy(second);
+}

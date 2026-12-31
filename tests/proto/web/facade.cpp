@@ -4398,3 +4398,81 @@ TEST_F(WebFacadeTest, RedirectCrossOriginHttp1SameServer){
 	// Проверяем код успешного ответа второго origin
 	ASSERT_EQ(result.code, 200);
 }
+
+/**
+ * @brief Метод проверки настройки web-сервера без запущенного соединения
+ *
+ * @details Режим и схема авторизации, версия транспорта, встроенные кодеки
+ *          и трейлеры неизвестного соединения обязаны приниматься и отдавать
+ *          пустой результат без открытого соединения
+ *
+ */
+TEST_F(WebFacadeTest, ServerWebSettingsWithoutConnection){
+	// Создаём фасад web-сервера без запуска
+	awh::server::web_t server;
+	// Устанавливаем строгий режим проверки учётных данных
+	server.mode(proto::http::auth_t::mode_t::STRICT);
+	// Повторно устанавливаем совместимый режим проверки учётных данных
+	server.mode(proto::http::auth_t::mode_t::SIMPLE);
+	// Устанавливаем версию транспорта HTTP/2
+	server.version(proto::http::version_t::HTTP2);
+	// Возвращаем версию транспорта HTTP/1.1
+	server.version(proto::http::version_t::HTTP1_1);
+	// Устанавливаем схему авторизации с алгоритмом хэширования
+	server.scheme(proto::http::auth_t::type_t::DIGEST, proto::http::auth_t::hash_t::SHA256);
+	// Снимаем схему авторизации переключения протокола
+	server.scheme(proto::http::auth_t::type_t::NONE, proto::http::auth_t::hash_t::NONE);
+	// Устанавливаем встроенные кодеки компрессии тел
+	server.compressors({compressor::method_t::GZIP, compressor::method_t::LZ4});
+	// Снимаем встроенные кодеки компрессии пустым списком
+	server.compressors({});
+	// Устанавливаем пустой набор функций обратного вызова
+	server.callback(callback_t());
+	// Повторно устанавливаем пустой набор функций обратного вызова
+	server.callback(callback_t());
+	// Трейлеры неизвестного соединения обязаны отсутствовать
+	ASSERT_EQ(server.trailers(424242, 7), nullptr);
+	// Завершение отправки неизвестного потока обязано отказать
+	ASSERT_FALSE(server.sendEnd(424242, 7));
+	// Закрытие неизвестного соединения потоком обязано быть безопасным
+	server.close(424242, 7, 1000, "bye");
+	// Закрытие неизвестного соединения целиком обязано быть безопасным
+	server.close(424242, 1000, "bye");
+	// Повторное закрытие неизвестного соединения обязано быть безопасным
+	server.close(424242, 1000, "bye");
+}
+
+/**
+ * @brief Метод проверки настройки web-клиента без открытого соединения
+ *
+ * @details Схема авторизации, версия транспорта, предел перенаправлений и
+ *          трейлеры без активного фронта обязаны приниматься и отдавать
+ *          пустой результат без открытого соединения
+ *
+ */
+TEST_F(WebFacadeTest, ClientWebSettingsWithoutConnection){
+	// Создаём фасад web-клиента без соединения
+	awh::client::web_t client;
+	// Устанавливаем схему авторизации с алгоритмом хэширования
+	client.scheme(proto::http::auth_t::type_t::BEARER, proto::http::auth_t::hash_t::NONE);
+	// Снимаем схему авторизации переключения протокола
+	client.scheme(proto::http::auth_t::type_t::NONE, proto::http::auth_t::hash_t::NONE);
+	// Устанавливаем версию транспорта HTTP/3
+	client.version(proto::http::version_t::HTTP3);
+	// Возвращаем версию транспорта HTTP/1.1
+	client.version(proto::http::version_t::HTTP1_1);
+	// Устанавливаем предел автоматических перенаправлений
+	client.redirects(5);
+	// Снимаем предел автоматических перенаправлений нулём
+	client.redirects(0);
+	// Устанавливаем исходный предел автоматических перенаправлений
+	client.redirects(15);
+	// Устанавливаем пустой набор функций обратного вызова
+	client.callback(callback_t());
+	// Повторно устанавливаем пустой набор функций обратного вызова
+	client.callback(callback_t());
+	// Трейлеры неизвестного запроса без фронта обязаны отсутствовать
+	ASSERT_EQ(client.trailers(424242), nullptr);
+	// Повторный запрос трейлеров без фронта обязан так же отсутствовать
+	ASSERT_EQ(client.trailers(424242), nullptr);
+}

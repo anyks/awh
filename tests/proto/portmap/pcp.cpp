@@ -542,3 +542,43 @@ TEST_F(PortmapFixture, PcpTimeout) {
 	 */
 	ASSERT_EQ(pcp::timeout(200), pcp::MAX_TIMEOUT);
 }
+
+/**
+ * @brief Проверка описаний кодов итога договора PCP
+ *
+ * @details Каждый код итога обязан давать своё английское описание,
+ *          а неизвестный код обязан давать описание неизвестного итога
+ *
+ */
+TEST_F(PortmapFixture, PcpResultMessages) {
+	// Успех обязан описываться словом успеха
+	ASSERT_EQ(std::string(awh::proto::portmap::message(pcp::result_t::SUCCESS)), "success");
+	// Неподдерживаемое издание обязано описываться неподдержанием издания
+	ASSERT_EQ(std::string(awh::proto::portmap::message(pcp::result_t::UNSUPP_VERSION)), "unsupported protocol version");
+	// Отказ по настройке обязан описываться отказом шлюза
+	ASSERT_EQ(std::string(awh::proto::portmap::message(pcp::result_t::NOT_AUTHORIZED)), "not authorized or refused by the gateway");
+	// Ошибочный запрос обязан описываться ошибочностью запроса
+	ASSERT_EQ(std::string(awh::proto::portmap::message(pcp::result_t::MALFORMED_REQUEST)), "malformed request");
+	// Неподдерживаемое действие обязано описываться неподдержанием действия
+	ASSERT_EQ(std::string(awh::proto::portmap::message(pcp::result_t::UNSUPP_OPCODE)), "unsupported opcode");
+	// Неподдерживаемое дополнение обязано описываться неподдержанием дополнения
+	ASSERT_EQ(std::string(awh::proto::portmap::message(pcp::result_t::UNSUPP_OPTION)), "unsupported option");
+	// Ошибочное дополнение обязано описываться ошибочностью дополнения
+	ASSERT_EQ(std::string(awh::proto::portmap::message(pcp::result_t::MALFORMED_OPTION)), "malformed option");
+	// Отказ сети обязан описываться сетевым отказом шлюза
+	ASSERT_EQ(std::string(awh::proto::portmap::message(pcp::result_t::NETWORK_FAILURE)), "gateway network failure");
+	// Исчерпание ресурсов обязано описываться исчерпанием шлюза
+	ASSERT_EQ(std::string(awh::proto::portmap::message(pcp::result_t::NO_RESOURCES)), "gateway out of resources");
+	// Неподдерживаемый договор обязано описываться неподдержанием договора
+	ASSERT_EQ(std::string(awh::proto::portmap::message(pcp::result_t::UNSUPP_PROTOCOL)), "unsupported transport protocol");
+	// Исчерпание квоты обязано описываться превышением квоты машины
+	ASSERT_EQ(std::string(awh::proto::portmap::message(pcp::result_t::USER_EX_QUOTA)), "user exceeded its mapping quota");
+	// Невозможность внешнего адреса обязана описываться невозможностью выдачи
+	ASSERT_EQ(std::string(awh::proto::portmap::message(pcp::result_t::CANNOT_PROVIDE_EXTERNAL)), "cannot provide the requested external address");
+	// Несовпадение адреса обязано описываться несовпадением адреса клиента
+	ASSERT_EQ(std::string(awh::proto::portmap::message(pcp::result_t::ADDRESS_MISMATCH)), "client address mismatch");
+	// Излишек узлов обязан описываться излишним числом узлов
+	ASSERT_EQ(std::string(awh::proto::portmap::message(pcp::result_t::EXCESSIVE_REMOTE_PEERS)), "excessive number of remote peers");
+	// Неизвестный код обязан описываться неизвестным итогом
+	ASSERT_EQ(std::string(awh::proto::portmap::message(static_cast <pcp::result_t> (99))), "unknown result code");
+}

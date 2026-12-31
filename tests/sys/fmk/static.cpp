@@ -723,3 +723,95 @@ TEST_F(FmkFixture, ItoaRadicesAndAtoiSaturationTest){
 	// Широкая запись числа также обязана собираться itoa
 	ASSERT_EQ(awh::fmk::itoa <uint32_t> (255, 16), "FF");
 }
+
+/**
+ * @brief Проверка узких специализаций штампа времени, размера и трансформации текстом
+ *
+ * @details Штамп времени узкими целочисленными типами обязан попадать в тот же
+ *          порядковый диапазон, что и широкими типами, размер чисел обязан
+ *          считаться по значимым байтам каждого типа, а трансформация
+ *          представлением обязана сохранять обрезку и регистр
+ *
+ */
+TEST_F(FmkFixture, NarrowTimestampSizeAndTransformShapesTest){
+	// Штамп времени типом в два октета обязан быть положительным
+	ASSERT_GT(awh::fmk::timestamp <short> (awh::fmk::chrono_t::MILLISECONDS), 0);
+	// Штамп времени типом в один октет обязан усекаться без аварии
+	(void)awh::fmk::timestamp <signed char> (awh::fmk::chrono_t::SECONDS);
+	// Штамп времени типом в восемь октетов обязан быть положительным
+	ASSERT_GT(awh::fmk::timestamp <long> (awh::fmk::chrono_t::MILLISECONDS), 0L);
+	// Штамп времени наибольшим типом обязан быть положительным
+	ASSERT_GT(awh::fmk::timestamp <long long> (awh::fmk::chrono_t::MILLISECONDS), 0LL);
+	// Штамп времени типом в четыре октета обязан быть положительным
+	ASSERT_GT(awh::fmk::timestamp <int> (awh::fmk::chrono_t::SECONDS), 0);
+	// Штамп времени беззнаковым типом наибольшей разрядности обязан быть положительным
+	ASSERT_GT(awh::fmk::timestamp <unsigned long> (awh::fmk::chrono_t::MILLISECONDS), 0UL);
+	// Размер нуля типом в четыре октета обязан не иметь значимых байтов
+	ASSERT_EQ(awh::fmk::size <int> (0), static_cast <size_t> (0));
+	// Размер единицы типом в четыре октета обязан занимать один байт
+	ASSERT_EQ(awh::fmk::size <int> (1), static_cast <size_t> (1));
+	// Размер наибольшего значения типа в два октета обязан занимать два байта
+	ASSERT_EQ(awh::fmk::size <short> (static_cast <short> (0x7FFF)), static_cast <size_t> (2));
+	// Размер значения одним октетом обязан занимать один байт
+	ASSERT_EQ(awh::fmk::size <signed char> (static_cast <signed char> (7)), static_cast <size_t> (1));
+	// Размер беззнакового значения наибольшей разрядности обязан считаться без аварии
+	ASSERT_GE(awh::fmk::size <unsigned long> (123UL), static_cast <size_t> (1));
+	// Размер вещественного числа одинарной точности обязан считаться без аварии
+	ASSERT_GE(awh::fmk::size <float> (1.5F), static_cast <size_t> (1));
+	// Размер вещественного числа двойной точности обязан считаться без аварии
+	ASSERT_GE(awh::fmk::size <double> (1.5), static_cast <size_t> (1));
+	// Размер длинного целого типа обязан считаться без аварии
+	ASSERT_GE(awh::fmk::size <long> (123L), static_cast <size_t> (1));
+	// Размер длинного целого типа наибольшей разрядности обязан считаться без аварии
+	ASSERT_GE(awh::fmk::size <long long> (123LL), static_cast <size_t> (1));
+	// Трансформация узкого текста представлением обязана обрезать пробелы по краям
+	ASSERT_EQ(awh::fmk::transform(std::string("  padded  "), awh::fmk::transform_t::TRIM), "padded");
+	// Трансформация широкого текста представлением обязана обрезать пробелы по краям
+	ASSERT_EQ(awh::fmk::transform(std::wstring(L"  padded  "), awh::fmk::transform_t::TRIM), L"padded");
+	// Трансформация постоянного узкого текста представлением обязана обрезать пробелы
+	ASSERT_EQ(awh::fmk::transform(static_cast <const std::string &> ("  fixed  "), awh::fmk::transform_t::TRIM), "fixed");
+	// Трансформация постоянного широкого текста представлением обязана обрезать пробелы
+	ASSERT_EQ(awh::fmk::transform(static_cast <const std::wstring &> (L"  fixed  "), awh::fmk::transform_t::TRIM), L"fixed");
+}
+
+/**
+ * @brief Проверка сравнения чисел узких типов и размеров беззнаковых типов
+ *
+ * @details Сравнение чисел узкими типами обязано совпадать с широким
+ *          сравнением по порядку, размеры беззнаковых типов обязаны
+ *          считаться по значимым байтам, а трансформация широкого
+ *          представления обязана сохранять обрезку и регистр
+ *
+ */
+TEST_F(FmkFixture, NarrowCompareSizeAndWideTransformTest){
+	// Большее значение узкого типа обязано сравниваться большим
+	ASSERT_TRUE(awh::fmk::isGreater <short> (static_cast <short> (7), static_cast <short> (3)));
+	// Меньшее значение узкого типа обязано не сравниваться большим
+	ASSERT_FALSE(awh::fmk::isGreater <short> (static_cast <short> (3), static_cast <short> (7)));
+	// Равные значения знакового типа в один октет обязаны не сравниваться большим
+	ASSERT_FALSE(awh::fmk::isGreater <signed char> (static_cast <signed char> (5), static_cast <signed char> (5)));
+	// Большее значение длинного целого типа обязано сравниваться большим
+	ASSERT_TRUE(awh::fmk::isGreater <long> (100L, 1L));
+	// Большее значение наибольшего целого типа обязано сравниваться большим
+	ASSERT_TRUE(awh::fmk::isGreater <long long> (100LL, 1LL));
+	// Большее значение беззнакового типа в один октет обязано сравниваться большим
+	ASSERT_TRUE(awh::fmk::isGreater <unsigned char> (static_cast <unsigned char> (200), static_cast <unsigned char> (3)));
+	// Большее значение беззнакового типа в четыре октета обязано сравниваться большим
+	ASSERT_TRUE(awh::fmk::isGreater <unsigned int> (4000000000U, 3U));
+	// Большее значение вещественного типа одинарной точности обязано сравниваться большим
+	ASSERT_TRUE(awh::fmk::isGreater <float> (2.5F, 1.25F));
+	// Большее значение вещественного типа двойной точности обязано сравниваться большим
+	ASSERT_TRUE(awh::fmk::isGreater <double> (2.5, 1.25));
+	// Меньшее значение вещественного типа обязано не сравниваться большим
+	ASSERT_FALSE(awh::fmk::isGreater <double> (1.25, 2.5));
+	// Равные значения целого типа обязаны не сравниваться большим
+	ASSERT_FALSE(awh::fmk::isGreater <int> (42, 42));
+	// Размер нуля беззнаковым типом в один октет обязан быть нулевым
+	ASSERT_EQ(awh::fmk::size <unsigned char> (static_cast <unsigned char> (0)), static_cast <size_t> (0));
+	// Размер наибольшего значения беззнакового типа в два октета обязан занимать два байта
+	ASSERT_EQ(awh::fmk::size <unsigned short> (static_cast <unsigned short> (0xFFFF)), static_cast <size_t> (2));
+	// Размер значения беззнаковым типом в четыре октета обязан занимать значимые байты
+	ASSERT_GE(awh::fmk::size <unsigned int> (70000U), static_cast <size_t> (3));
+	// Трансформация широкого представления обязана обрезать пробелы по краям
+	ASSERT_EQ(awh::fmk::transform(std::wstring_view(L"  wide-view  "), awh::fmk::transform_t::TRIM), L"wide-view");
+}

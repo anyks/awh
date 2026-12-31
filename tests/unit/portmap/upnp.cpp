@@ -718,3 +718,44 @@ TEST_F(PortmapUnitFixture, PortmapEmptySettingsRefused) {
 	// Останавливаем запущенный обмен перечня
 	portmap.stop();
 }
+
+/**
+ * @brief Проверка вида опроса и разновидности сети модуля перенаправления портов
+ *
+ * @details Исходный вид обязан быть автоматическим опросом по сети IPv4,
+ *          установленный вид и разновидность обязаны читаться обратно, а
+ *          установка пустого набора обратных вызовов обязана быть безопасной
+ *
+ */
+TEST_F(PortmapUnitFixture, PortmapTypeAndFamilyAccessors) {
+	// Создаём объект модуля перенаправления портов без настройки
+	awh::unit::portmap_t portmap;
+	// Исходный вид опроса обязан быть автоматическим
+	ASSERT_EQ(portmap.getType(), awh::unit::portmap_t::type_t::AUTO);
+	// Исходная разновидность сети обязана быть сетью IPv4
+	ASSERT_EQ(portmap.getFamily(), awh::unit::portmap_t::family_t::IPV4);
+	// Устанавливаем опрос договором UPnP
+	portmap.setType(awh::unit::portmap_t::type_t::UPNP);
+	// Проверяем установленный вид опроса
+	ASSERT_EQ(portmap.getType(), awh::unit::portmap_t::type_t::UPNP);
+	// Устанавливаем опрос договором PCP
+	portmap.setType(awh::unit::portmap_t::type_t::PCP);
+	// Проверяем установленный вид опроса повторно
+	ASSERT_EQ(portmap.getType(), awh::unit::portmap_t::type_t::PCP);
+	// Устанавливаем опрос договором NAT-PMP
+	portmap.setType(awh::unit::portmap_t::type_t::NAT_PMP);
+	// Проверяем установленный вид опроса третьим порядком
+	ASSERT_EQ(portmap.getType(), awh::unit::portmap_t::type_t::NAT_PMP);
+	// Устанавливаем разновидность сети IPv6
+	portmap.setFamily(awh::unit::portmap_t::family_t::IPV6);
+	// Проверяем установленную разновидность сети
+	ASSERT_EQ(portmap.getFamily(), awh::unit::portmap_t::family_t::IPV6);
+	// Возвращаем разновидность сети IPv4
+	portmap.setFamily(awh::unit::portmap_t::family_t::IPV4);
+	// Проверяем возвращённую разновидность сети
+	ASSERT_EQ(portmap.getFamily(), awh::unit::portmap_t::family_t::IPV4);
+	// Устанавливаем пустой набор функций обратного вызова
+	portmap.callback(awh::Callback());
+	// Повторно устанавливаем пустой набор функций обратного вызова
+	portmap.callback(awh::Callback());
+}

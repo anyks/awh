@@ -64,6 +64,7 @@
  */
 #include "../../../../include/client/http/proxy.hpp"
 #include "../../../../include/server/http/proxy.hpp"
+#include "../../../../include/server/socks5.hpp"
 #include "../../../../include/server/server.hpp"
 #include "../../../../include/unit/dns/dns.hpp"
 #include "../../../../include/sys/log.hpp"
@@ -883,4 +884,105 @@ TEST_F(HttpProxyServerFacadeTest, ServerRepeatedDestroySafe){
 	server.destroy(eid);
 	// Повторное разрушение неизвестного события обязано быть безопасным
 	server.destroy(424242);
+}
+
+/**
+ * @brief Проверка заглушек прямого обмена сервера HTTP-прокси
+ *
+ * @details Приём, отправка и перемешивание байтов на фасаде прокси ведутся
+ *          протокольными фронтами, поэтому прямые методы обязаны честно
+ *          отказывать, а пауза и возобновление неизвестного пира — пустовать
+ *
+ */
+TEST_F(HttpProxyServerFacadeTest, ServerDirectStubRefusals){
+	// Создаём фасад сервера HTTP-прокси без запуска
+	awh::server::http_proxy_t server;
+	// Прямой приём байтов обязан отказать предсказуемо
+	ASSERT_FALSE(server.recv(424242));
+	// Повторный прямой приём обязан отказать так же
+	ASSERT_FALSE(server.recv(424242));
+	// Прямая отправка байтов обязана вернуть нуль
+	ASSERT_EQ(server.send(424242, "data", 4), 0U);
+	// Повторная прямая отправка обязана вернуть нуль
+	ASSERT_EQ(server.send(424242, "data", 4), 0U);
+	// Перемешивание неизвестных событий обязано отказать
+	ASSERT_FALSE(server.splice(424242, 424243));
+	// Пауза неизвестного пира обязана отказать
+	ASSERT_FALSE(server.pause(424242));
+	// Возобновление неизвестного пира обязано отказать
+	ASSERT_FALSE(server.resume(424242));
+	// Устанавливаем строгий режим проверки учётных данных
+	server.mode(awh::proto::http::auth_t::mode_t::STRICT);
+	// Повторно устанавливаем совместимый режим проверки учётных данных
+	server.mode(awh::proto::http::auth_t::mode_t::SIMPLE);
+	// Устанавливаем пустой набор функций обратного вызова
+	server.callback(awh::Callback());
+	// Повторно устанавливаем пустой набор функций обратного вызова
+	server.callback(awh::Callback());
+	// Устанавливаем извлечение ключа авторизации из строки учётных данных
+	server.callbackExtractKey([](const std::string & credentials) noexcept -> std::string {
+		// Выводим извлечённый из учётных данных ключ
+		return credentials;
+	});
+	// Снимаем извлечение ключа авторизации пустой функцией
+	server.callbackExtractKey({});
+	// Прямой приём после настройки обязан продолжать отказывать
+	ASSERT_FALSE(server.recv(424242));
+}
+
+/**
+ * @brief Проверка заглушек прямого обмена сервера SOCKS5
+ *
+ * @details Приём, отправка и перемешивание байтов на фасаде SOCKS5 ведутся
+ *          протоколами пиров, поэтому прямые методы обязаны честно отказывать
+ *
+ */
+TEST_F(HttpProxyServerFacadeTest, Socks5DirectStubRefusals){
+	// Создаём фасад сервера SOCKS5 без запуска
+	awh::server::socks5_t server;
+	// Прямой приём байтов обязан отказать предсказуемо
+	ASSERT_FALSE(server.recv(424242));
+	// Повторный прямой приём обязан отказать так же
+	ASSERT_FALSE(server.recv(424242));
+	// Прямая отправка байтов обязана вернуть нуль
+	ASSERT_EQ(server.send(424242, "data", 4), 0U);
+	// Перемешивание неизвестных событий обязано отказать
+	ASSERT_FALSE(server.splice(424242, 424243));
+	// Установка адреса незаведённого события обязана отказать
+	ASSERT_FALSE(server.setAddress(awh::event::address_t::IPV4, nullptr));
+	// Установка адреса неизвестного события обязана отказать
+	ASSERT_FALSE(server.setAddress(424242, awh::event::address_t::IPV4, nullptr));
+	// Повторная установка адреса неизвестного события обязана отказать
+	ASSERT_FALSE(server.setAddress(424242, awh::event::address_t::IPV4, "127.0.0.1"));
+	// Устанавливаем пустой набор функций обратного вызова
+	server.callback(awh::Callback());
+	// Повторно устанавливаем пустой набор функций обратного вызова
+	server.callback(awh::Callback());
+	// Прямой приём после настройки обязан продолжать отказывать
+	ASSERT_FALSE(server.recv(424242));
+}
+
+/**
+ * @brief Проверка конструкторов сервера HTTP-прокси без запуска
+ *
+ * @details Сервер, заведённый только с шаблоном контекста и с обоими
+ *          доводами, обязан создаваться и разрушать неизвестные события
+ *          без запущенного цикла событий
+ *
+ */
+TEST_F(HttpProxyServerFacadeTest, ServerProxyCtorFormsSafe){
+	// Создаём DNS-резолвер сервера (обязан переживать фасад сервера)
+	awh::unit::dns_t dns(awh::event::family_t::IPV4);
+	// Создаём сервер HTTP-прокси только с шаблоном контекста
+	awh::server::http_proxy_t withTls(4242);
+	// Создаём сервер HTTP-прокси с обоими доводами
+	awh::server::http_proxy_t withBoth(4242, &dns);
+	// Разрушение неизвестного события сервера с шаблоном обязано быть безопасным
+	withTls.destroy(424242);
+	// Разрушение неизвестного события сервера с обоими доводами обязано быть безопасным
+	withBoth.destroy(424242);
+	// Прослушивание сервера с шаблоном без события обязано отказать
+	ASSERT_FALSE(withTls.listen(100));
+	// Прослушивание сервера с обоими доводами без события обязано отказать
+	ASSERT_FALSE(withBoth.listen(100));
 }

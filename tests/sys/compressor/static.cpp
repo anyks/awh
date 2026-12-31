@@ -2810,3 +2810,62 @@ TEST_F(CompressorFixture, TruncatedBlockRefusedTest){
 		ASSERT_TRUE(this->_compressor->decompress <std::string> (truncated, method).empty()) << "method = " << static_cast <uint16_t> (method);
 	}
 }
+
+/**
+ * @brief Тест контейнерных перегрузок блочной компрессии всеми методами
+ *
+ * @details Сжатие контейнером в строку, сжатие сырого буфера в векторы и
+ *          распаковка вектором обязаны давать тот же текст всеми методами
+ *
+ */
+TEST_F(CompressorFixture, BlockContainerOverloadsAllMethodsTest){
+	// Формируем повторяющийся текст для компрессии
+	const std::string text(4096, 'Q');
+	// Контейнер входных символов
+	const std::vector <char> chars(text.begin(), text.end());
+	// Контейнер входных байтов
+	const std::vector <uint8_t> bytes(text.begin(), text.end());
+	// Список проверяемых методов компрессии
+	const awh::compressor::method_t methods[] = {
+		awh::compressor::method_t::LZ4,
+		awh::compressor::method_t::LZMA,
+		awh::compressor::method_t::ZSTD,
+		awh::compressor::method_t::GZIP,
+		awh::compressor::method_t::ZLIB,
+		awh::compressor::method_t::BZIP2,
+		awh::compressor::method_t::BROTLI,
+		awh::compressor::method_t::LIZARD,
+		awh::compressor::method_t::SNAPPY,
+		awh::compressor::method_t::DEFLATE,
+		awh::compressor::method_t::DENSITY
+	};
+	/**
+	 * Перебираем методы компрессии
+	 */
+	for(const awh::compressor::method_t method : methods){
+		// Сжимаем строку контейнером в строку
+		const std::string packedText = this->_compressor->compress <std::string> (text, method);
+		// Проверяем что сжатие выполнено
+		ASSERT_FALSE(packedText.empty()) << "method = " << static_cast <uint16_t> (method);
+		// Распаковываем строку обратно в строку
+		ASSERT_EQ(this->_compressor->decompress <std::string> (packedText, method), text) << "method = " << static_cast <uint16_t> (method);
+		// Сжимаем вектор символов в вектор байтов
+		const std::vector <uint8_t> packedBytes = this->_compressor->compress <std::vector <uint8_t>> (chars, method);
+		// Проверяем что сжатие вектора выполнено
+		ASSERT_FALSE(packedBytes.empty()) << "method = " << static_cast <uint16_t> (method);
+		// Распаковываем вектор байтов в строку
+		ASSERT_EQ(this->_compressor->decompress <std::string> (packedBytes, method), text) << "method = " << static_cast <uint16_t> (method);
+		// Сжимаем вектор байтов в вектор символов
+		const std::vector <char> packedChars = this->_compressor->compress <std::vector <char>> (bytes, method);
+		// Проверяем что сжатие вектора байтов выполнено
+		ASSERT_FALSE(packedChars.empty()) << "method = " << static_cast <uint16_t> (method);
+		// Распаковываем вектор символов в вектор байтов
+		const std::vector <uint8_t> restored = this->_compressor->decompress <std::vector <uint8_t>> (packedChars, method);
+		// Проверяем восстановленный текст побайтово
+		ASSERT_EQ(std::string(restored.begin(), restored.end()), text) << "method = " << static_cast <uint16_t> (method);
+		// Сжимаем сырой буфер в строку
+		const std::string packedRaw = this->_compressor->compress <std::string> (text.data(), text.size(), method);
+		// Проверяем что сжатие сырого буфера выполнено
+		ASSERT_FALSE(packedRaw.empty()) << "method = " << static_cast <uint16_t> (method);
+	}
+}

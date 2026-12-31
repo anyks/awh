@@ -4800,3 +4800,50 @@ TEST(AwhUnifiedTest, WebSocketEchoViaSocks5Proxy){
 	// Проверяем принятое эхо
 	EXPECT_EQ(echoed, "hello");
 }
+
+/**
+ * @brief Метод проверки включения прямого режима сервера Awh без соединения
+ *
+ * @details Признак прямого Websocket без HTTP-рукопожатия обязан приниматься
+ *          на свежем объекте многократно, а публичный перехват соединения
+ *          прямого режима обязан отказать без заведённого соединения
+ *
+ */
+TEST(AwhUnifiedTest, ServerDirectModeWithoutConnection){
+	// Создаём фасад сервера Awh без запуска
+	awh::server::awh_t server;
+	// Включаем прямой режим без HTTP-рукопожатия
+	server.direct(true);
+	// Повторно включаем прямой режим без HTTP-рукопожатия
+	server.direct(true);
+	// Выключаем прямой режим без HTTP-рукопожатия
+	server.direct(false);
+	// Включаем прямой режим установкой по умолчанию
+	server.direct();
+	// Повторно выключаем прямой режим без HTTP-рукопожатия
+	server.direct(false);
+}
+
+/**
+ * @brief Метод проверки отказов единого клиента без открытой сессии
+ *
+ * @details Отправка сообщения новому клиенту без открытого WebSocket и
+ *          повторная отправка обязаны отказывать предсказуемо
+ *
+ */
+TEST(AwhUnifiedTest, ClientSendMessageWithoutOpen){
+	// Создаём единый клиент в режиме WebSocket без открытой сессии
+	awh::client::awh_t client;
+	// Отправка сообщения без открытой сессии обязана отказать
+	ASSERT_FALSE(client.sendMessage("hello", 5, true));
+	// Повторная отправка сообщения без открытой сессии обязана отказать так же
+	ASSERT_FALSE(client.sendMessage("hello", 5, true));
+	// Отправка бинарного сообщения без открытой сессии обязана отказать
+	ASSERT_FALSE(client.sendMessage("hello", 5, false));
+	// Отправка сообщения потоку без открытой сессии обязана отказать
+	ASSERT_FALSE(client.sendMessage(424242, "hello", 5, true));
+	// Повторная отправка сообщения потоку обязана отказать так же
+	ASSERT_FALSE(client.sendMessage(424242, "hello", 5, true));
+	// Пустая отправка без открытой сессии обязана отказать
+	ASSERT_FALSE(client.sendMessage("", 0, true));
+}

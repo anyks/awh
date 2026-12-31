@@ -800,3 +800,57 @@ TEST_F(LogFixture, FileRotationWithoutExtensionLogTest){
 	// Восстанавливаем большой предел размера файла лога после проверки
 	awh::log::maxSize(1048576.0f);
 }
+
+/**
+ * @brief Проверка печати с доводами узких типов и переключения безопасности потоков
+ *
+ * @details Печать со списком доводов узких типов обязана формировать запись
+ *          с подстановками, а переключение безопасности потоков обязано
+ *          приниматься и сниматься без аварии
+ *
+ */
+TEST_F(LogFixture, NarrowArgumentPrintAndThreadSafetyLogTest){
+	// Последняя дошедшая до подписчика запись
+	std::string text;
+	// Счётчик записей, дошедших до подписчика
+	uint16_t received = 0;
+	// Выводим записи синхронно, чтобы запись дошла до выхода из вызова
+	awh::log::async(false);
+	// Разрешаем вывод записей в функцию обратного вызова
+	awh::log::mode({awh::log::mode_t::DEFERRED});
+	// Подписываемся на получение записей
+	awh::log::subscribe([&](const awh::log::flag_t, std::string_view record) noexcept -> void {
+		// Запоминаем, что запись до подписчика дошла
+		received++;
+		// Запоминаем текст записи
+		text.assign(record);
+	});
+	// Включаем безопасность работы потоков записи
+	awh::log::threadSafety(true);
+	// Выключаем безопасность работы потоков записи
+	awh::log::threadSafety(false);
+	// Включаем безопасность работы потоков записи повторно
+	awh::log::threadSafety(true);
+	// Возвращаем безопасность работы потоков записи в исходное состояние
+	awh::log::threadSafety(false);
+	// Печать с доводами списком строк: узкой и широкой формами подряд
+	awh::log::print("narrow-$1-$2", awh::log::flag_t::WARNING, std::vector <std::string> {"alpha", "42"});
+	// Запись обязана дойти
+	ASSERT_EQ(received, static_cast <uint16_t> (1));
+	// Сообщение обязано содержать строковые доводы списка
+	ASSERT_NE(text.find("narrow-alpha-42"), std::string::npos) << text;
+	// Широкая печать с доводами списком повторно
+	awh::log::print(L"wide-$1-$2", awh::log::flag_t::WARNING, std::vector <std::wstring> {L"beta", L"7"});
+	// Широкая запись обязана дойти
+	ASSERT_EQ(received, static_cast <uint16_t> (2));
+	// Сообщение обязано содержать широкие строковые доводы списка
+	ASSERT_NE(text.find("wide-beta-7"), std::string::npos) << text;
+	// Пустой список доводов узкой печати обязан молчать
+	awh::log::print("silent-$1", awh::log::flag_t::WARNING, std::vector <std::string> {});
+	// Запись с пустым списком обязана не дойти
+	ASSERT_EQ(received, static_cast <uint16_t> (2));
+	// Пустой список доводов широкой печати обязан молчать так же
+	awh::log::print(L"silent-$1", awh::log::flag_t::WARNING, std::vector <std::wstring> {});
+	// Запись с пустым широким списком обязана не дойти
+	ASSERT_EQ(received, static_cast <uint16_t> (2));
+}

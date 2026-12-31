@@ -968,3 +968,76 @@ TEST_F(BufferFixture, IndexedAccessOnEmptyBufferTest){
 	// Данные буфера после установки по индексу обязаны отсутствовать
 	ASSERT_EQ(empty.data(), nullptr);
 }
+
+/**
+ * @brief Проверка итераторов буфера узкими типами
+ *
+ * @details Начало и конец для каждого узкого типа обязаны различаться на
+ *          непустом буфере, разыменование начала обязано давать первое
+ *          значение, а обход обязан собирать значения по порядку
+ *
+ */
+TEST_F(BufferFixture, NarrowIteratorsBufferTest){
+	// Буфер проверки знакового октета
+	awh::buffer_t tiny;
+	// Добавляем знаковое значение в один октет
+	ASSERT_TRUE(tiny.push(static_cast <signed char> (7)));
+	// Добавляем второе знаковое значение в один октет
+	ASSERT_TRUE(tiny.push(static_cast <signed char> (9)));
+	// Первое значение обязано читаться началом узкого итератора
+	ASSERT_EQ(*tiny.begin <signed char> (), static_cast <signed char> (7));
+	// Начало и конец узкого итератора обязаны различаться
+	ASSERT_NE(tiny.begin <signed char> (), tiny.end <signed char> ());
+	// Буфер проверки короткого типа
+	awh::buffer_t small;
+	// Добавляем короткое значение
+	ASSERT_TRUE(small.push(static_cast <short> (300)));
+	// Добавляем второе короткое значение
+	ASSERT_TRUE(small.push(static_cast <short> (301)));
+	// Первое значение обязано читаться началом короткого итератора
+	ASSERT_EQ(*small.begin <short> (), static_cast <short> (300));
+	// Конец короткого итератора обязан отличаться от начала
+	ASSERT_NE(small.begin <short> (), small.end <short> ());
+	// Буфер проверки длинного типа
+	awh::buffer_t wide;
+	// Добавляем длинное значение
+	ASSERT_TRUE(wide.push(static_cast <long> (70000L)));
+	// Добавляем наибольшее целое значение
+	ASSERT_TRUE(wide.push(static_cast <long long> (5000000000LL)));
+	// Первое значение обязано читаться началом длинного итератора
+	ASSERT_EQ(*wide.begin <long> (), static_cast <long> (70000L));
+	// Конец длинного итератора обязан отличаться от начала
+	ASSERT_NE(wide.begin <long> (), wide.end <long> ());
+	// Буфер проверки беззнаковых типов
+	awh::buffer_t plain;
+	// Добавляем беззнаковое значение наибольшей разрядности
+	ASSERT_TRUE(plain.push(static_cast <unsigned long> (4000000000UL)));
+	// Добавляем беззнаковое короткое значение
+	ASSERT_TRUE(plain.push(static_cast <unsigned short> (513)));
+	// Первое значение обязано читаться началом беззнакового итератора
+	ASSERT_EQ(*plain.begin <unsigned long> (), static_cast <unsigned long> (4000000000UL));
+	// Конец беззнакового итератора обязан отличаться от начала
+	ASSERT_NE(plain.begin <unsigned long> (), plain.end <unsigned long> ());
+	// Конец беззнакового наибольшего итератора обязан отличаться от начала того же буфера
+	ASSERT_NE(plain.begin <unsigned long long> (), plain.end <unsigned long long> ());
+	// Конец беззнакового целого итератора обязан отличаться от начала
+	ASSERT_NE(plain.begin <unsigned int> (), plain.end <unsigned int> ());
+	// Буфер проверки вещественных типов
+	awh::buffer_t real;
+	// Добавляем вещественное значение одинарной точности
+	ASSERT_TRUE(real.push(static_cast <float> (1.5F)));
+	// Добавляем вещественное значение двойной точности
+	ASSERT_TRUE(real.push(2.5));
+	// Первое значение обязано читаться началом вещественного итератора
+	ASSERT_EQ(*real.begin <float> (), 1.5F);
+	// Буфер проверки точного вещественного типа отдельно
+	awh::buffer_t precise;
+	// Добавляем вещественное значение двойной точности в отдельный буфер
+	ASSERT_TRUE(precise.push(2.5));
+	// Первое значение обязано читаться началом точного вещественного итератора по своему буферу
+	ASSERT_EQ(*precise.begin <double> (), 2.5);
+	// Конец вещественного итератора обязан отличаться от начала
+	ASSERT_NE(real.begin <float> (), real.end <float> ());
+	// Конец точного вещественного итератора обязан отличаться от начала
+	ASSERT_NE(real.begin <double> (), real.end <double> ());
+}

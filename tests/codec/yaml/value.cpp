@@ -5141,3 +5141,78 @@ TEST(CodecYamlValue, EmptyValueRefusesExtraction) {
 	// Поиск поля пустого значения обязан отказать недействительным значением
 	ASSERT_FALSE(value["missing"].valid());
 }
+
+/**
+ * @brief Проверка извлечения чисел узких видов из значения YAML
+ *
+ * @details Числа, уложенные широкими видами, обязаны извлекаться узкими
+ *          видами с тем же значением со знаком и без знака, а текстовое
+ *          значение обязано отказывать числовому извлечению
+ *
+ */
+TEST(CodecYamlValue, NarrowNumericExtraction) {
+	// Собираемое значение документа
+	yaml::value_t value;
+	// Укладываем целое поле
+	value["count"] = yaml::value_t(static_cast <int64_t> (300));
+	// Укладываем отрицательное поле
+	value["neg"] = yaml::value_t(static_cast <int64_t> (-42));
+	// Укладываем большое беззнаковое поле
+	value["huge"] = yaml::value_t(static_cast <uint64_t> (5000000000ULL));
+	// Укладываем текстовое поле
+	value["word"] = yaml::value_t(string("text"));
+	// Приёмник короткого целого
+	short small = 0;
+	// Извлечение коротким типом обязано пройти
+	ASSERT_TRUE(value["count"].value(small));
+	// Извлечённое короткое значение обязано совпасть
+	ASSERT_EQ(small, static_cast <short> (300));
+	// Приёмник целого в четыре октета
+	int plain = 0;
+	// Извлечение целым типом обязано пройти
+	ASSERT_TRUE(value["count"].value(plain));
+	// Извлечённое целое значение обязано совпасть
+	ASSERT_EQ(plain, 300);
+	// Приёмник знакового октета
+	signed char tiny = 0;
+	// Извлечение знаковым октетом отрицательного значения обязано пройти
+	ASSERT_TRUE(value["neg"].value(tiny));
+	// Извлечённое значение обязано совпасть со знаком
+	ASSERT_EQ(tiny, static_cast <signed char> (-42));
+	// Приёмник наибольшего целого
+	long long biggest = 0;
+	// Извлечение наибольшим типом обязано пройти
+	ASSERT_TRUE(value["huge"].value(biggest));
+	// Извлечённое большое значение обязано совпасть
+	ASSERT_EQ(biggest, static_cast <long long> (5000000000ULL));
+	// Приёмник беззнакового октета
+	unsigned char byte_ = 0;
+	// Извлечение беззнаковым октетом обязано пройти
+	ASSERT_TRUE(value["count"].value(byte_));
+	// Извлечённое беззнаковое значение обязано совпасть
+	ASSERT_EQ(byte_, static_cast <unsigned char> (300));
+	// Приёмник беззнакового короткого типа
+	unsigned short word16 = 0;
+	// Извлечение беззнаковым коротким типом обязано пройти
+	ASSERT_TRUE(value["count"].value(word16));
+	// Извлечённое беззнаковое короткое значение обязано совпасть
+	ASSERT_EQ(word16, static_cast <unsigned short> (300));
+	// Приёмник беззнакового целого типа
+	unsigned int wide32 = 0;
+	// Извлечение беззнаковым целым типом обязано пройти
+	ASSERT_TRUE(value["huge"].value(wide32));
+	// Извлечённое беззнаковое целое значение обязано усечься младшими разрядами
+	ASSERT_EQ(wide32, static_cast <unsigned int> (5000000000ULL));
+	// Приёмник беззнакового наибольшего типа
+	unsigned long long huge64 = 0;
+	// Извлечение беззнаковым наибольшим типом обязано пройти
+	ASSERT_TRUE(value["huge"].value(huge64));
+	// Извлечённое беззнаковое наибольшее значение обязано совпасть
+	ASSERT_EQ(huge64, 5000000000ULL);
+	// Приёмник числового извлечения из текстового поля
+	int refused = 777;
+	// Числовое извлечение из текста обязано отказать
+	ASSERT_FALSE(value["word"].value(refused));
+	// Приёмник после отказа обязан остаться прежним
+	ASSERT_EQ(refused, 777);
+}

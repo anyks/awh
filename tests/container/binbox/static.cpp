@@ -742,3 +742,38 @@ TEST_F(BinBoxFixture, EmptyContainerDumpRoundtripTest){
 	// Проверяем нулевое количество восстановленных записей
 	ASSERT_EQ(restored.count(), 0U);
 }
+
+/**
+ * @brief Проверка извлечения чисел узких типов из контейнера
+ *
+ * @details Числа, записанные узкими типами, обязаны извлекаться теми же
+ *          типами и широкими типами с тем же значением, а отсутствующий
+ *          ключ обязан давать нулевое извлечение без аварии
+ *
+ */
+TEST_F(BinBoxFixture, NarrowNumericExtractTest){
+	// Записываем короткое целое значение
+	ASSERT_TRUE(this->_binbox->add("Short", static_cast <short> (1234)));
+	// Записываем длинное целое значение
+	ASSERT_TRUE(this->_binbox->add("Long", static_cast <long> (987654321L)));
+	// Записываем знаковое целое в один октет
+	ASSERT_TRUE(this->_binbox->add("Tiny", static_cast <signed char> (42)));
+	// Записываем беззнаковое целое наибольшей разрядности
+	ASSERT_TRUE(this->_binbox->add("Huge", static_cast <unsigned long long> (18446744073709551615ULL)));
+	// Записываем беззнаковое целое в восемь октетов
+	ASSERT_TRUE(this->_binbox->add("Wide", static_cast <unsigned long> (123456789UL)));
+	// Извлекаем короткое целое тем же типом
+	ASSERT_EQ(this->_binbox->get <short> ("Short"), static_cast <short> (1234));
+	// Извлекаем длинное целое тем же типом
+	ASSERT_EQ(this->_binbox->get <long> ("Long"), static_cast <long> (987654321L));
+	// Извлекаем знаковое целое в один октет тем же типом
+	ASSERT_EQ(this->_binbox->get <signed char> ("Tiny"), static_cast <signed char> (42));
+	// Извлекаем беззнаковое целое наибольшей разрядности тем же типом
+	ASSERT_EQ(this->_binbox->get <unsigned long long> ("Huge"), 18446744073709551615ULL);
+	// Извлекаем беззнаковое целое в восемь октетов тем же типом
+	ASSERT_EQ(this->_binbox->get <unsigned long> ("Wide"), static_cast <unsigned long> (123456789UL));
+	// Извлекаем отсутствующий ключ коротким типом: обязан быть ноль
+	ASSERT_EQ(this->_binbox->get <short> ("Absent"), static_cast <short> (0));
+	// Извлекаем отсутствующий ключ длинным типом: обязан быть ноль
+	ASSERT_EQ(this->_binbox->get <long> ("Absent"), 0L);
+}

@@ -2433,3 +2433,42 @@ TEST(Args, EmptyInputStaysClean) {
 	// Операндов после повторного разбора обязано не быть
 	ASSERT_TRUE(args.operands().empty());
 }
+
+/**
+ * @brief Проверка извлечения чисел узких типов и списков из разобранных параметров
+ *
+ * @details Числа, поданные параметрами, обязаны извлекаться узкими типами
+ *          с тем же значением, а списки чисел и вещественных обязаны
+ *          собираться целиком
+ *
+ */
+TEST(Args, NarrowNumericGetsAndArrays) {
+	// Создаём объект сбора параметров запуска
+	args_t args;
+	// Выполняем разбор набора доводов запуска с числами разных типов
+	ASSERT_TRUE(args.parse({"--tiny=7", "--small=300", "--count=17", "--big=5000000000", "--ratio=1.5", "--level=2.5"}));
+	// Извлекаем малое значение знаковым типом в один октет
+	ASSERT_EQ(args.get <signed char> ("tiny"), static_cast <signed char> (7));
+	// Извлекаем значение коротким типом
+	ASSERT_EQ(args.get <short> ("small"), static_cast <short> (300));
+	// Извлекаем значение целым типом в четыре октета
+	ASSERT_EQ(args.get <int> ("count"), 17);
+	// Извлекаем значение наибольшим целым типом
+	ASSERT_EQ(args.get <long long> ("big"), 5000000000LL);
+	// Извлекаем значение беззнаковым типом в один октет
+	ASSERT_EQ(args.get <unsigned char> ("tiny"), static_cast <unsigned char> (7));
+	// Извлекаем дробное значение типом одинарной точности
+	ASSERT_FLOAT_EQ(args.get <float> ("ratio"), 1.5F);
+	// Извлекаем дробное значение точным типом
+	ASSERT_DOUBLE_EQ(args.get <double> ("level"), 2.5);
+	// Извлекаем список целых чисел из повторённого параметра
+	ASSERT_TRUE(args.parse({"--item=1", "--item=2", "--item=3"}));
+	// Список целых значений обязан собраться целиком
+	ASSERT_EQ(args.arr <int> ("item"), std::vector <int> ({1, 2, 3}));
+	// Список наибольших целых значений обязан собраться целиком
+	ASSERT_EQ(args.arr <long long> ("item"), std::vector <long long> ({1LL, 2LL, 3LL}));
+	// Список вещественных значений обязан собраться целиком
+	ASSERT_EQ(args.arr <double> ("item"), std::vector <double> ({1.0, 2.0, 3.0}));
+	// Список вещественных значений одинарной точности обязан собраться целиком
+	ASSERT_EQ(args.arr <float> ("item"), std::vector <float> ({1.0F, 2.0F, 3.0F}));
+}

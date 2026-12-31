@@ -304,3 +304,89 @@ TEST_F(OverloadFixture, ExecutionOverloadSignedOffsetChronoTest){
 			std::to_string(offset)) << offset;
 	}
 }
+
+/**
+ * @brief Тест актуализации по текущему моменту и чтения года хранилища
+ *
+ * @details Актуализация без штампа времени обязана совпадать с актуализацией
+ *          явного штампа текущего момента в обеих направлених, год хранилища
+ *          обязан совпадать с годом текущего момента, а установка флага
+ *          безопасности потоков обязана приниматься и сниматься без аварии
+ *
+ */
+TEST_F(OverloadFixture, ExecutionActualAndYearByStorageChronoTest){
+	// Регистрируем текущую дату эталоном обоих хранилищ
+	const uint64_t nowStamp = this->_chrono->timestamp(awh::chrono_t::type_t::MILLISECONDS, awh::chrono_t::storage_t::GLOBAL);
+	// Остаток дней года актуализацией от текущего момента обязан совпадать с явным штампом
+	ASSERT_EQ(this->_chrono->actual(awh::chrono_t::type_t::DAY, awh::chrono_t::type_t::YEAR, awh::chrono_t::actual_t::LEFT),
+		this->_chrono->actual(nowStamp, awh::chrono_t::type_t::DAY, awh::chrono_t::type_t::YEAR, awh::chrono_t::actual_t::LEFT));
+	// Прошедшая часть года актуализацией от текущего момента обязана совпадать с явным штампом
+	ASSERT_EQ(this->_chrono->actual(awh::chrono_t::type_t::DAY, awh::chrono_t::type_t::YEAR, awh::chrono_t::actual_t::PASSED),
+		this->_chrono->actual(nowStamp, awh::chrono_t::type_t::DAY, awh::chrono_t::type_t::YEAR, awh::chrono_t::actual_t::PASSED));
+	// Год глобального хранилища обязан совпадать с годом текущего момента по календарю
+	ASSERT_EQ(this->_chrono->year(awh::chrono_t::storage_t::GLOBAL), this->_chrono->year(nowStamp));
+	// Год локального хранилища обязан читаться без аварии при нулевой зоне объекта
+	(void)this->_chrono->year(awh::chrono_t::storage_t::LOCAL);
+	// Включаем безопасность работы потоков
+	this->_chrono->threadSafety(true);
+	// Выключаем безопасность работы потоков
+	this->_chrono->threadSafety(false);
+	// Включаем безопасность работы потоков повторно
+	this->_chrono->threadSafety(true);
+	// Возвращаем безопасность работы потоков в выключенное состояние
+	this->_chrono->threadSafety(false);
+}
+
+/**
+ * @brief Тест узких типов установки и извлечения единиц времени
+ *
+ * @details Установка и извлечение единиц узкими целочисленными и
+ *          вещественными типами обязана давать те же значения, что и
+ *          широкими типами, а сужение извлечённого значения обязано
+ *          усекать результат по старшим разрядам
+ *
+ */
+TEST_F(OverloadFixture, ExecutionNarrowSetGetTypesChronoTest){
+	// Устанавливаем эталонный штамп времени в объект
+	this->_chrono->timestamp(OVERLOAD_DATE, awh::chrono_t::type_t::MILLISECONDS);
+	// Проверяем год эталонного штампа типом в восемь октетов
+	ASSERT_EQ(this->_chrono->get<long long>(OVERLOAD_DATE, awh::chrono_t::unit_t::YEAR), 2025LL);
+	// Проверяем год эталонного штампа типом в два октета
+	ASSERT_EQ(this->_chrono->get<short>(OVERLOAD_DATE, awh::chrono_t::unit_t::YEAR), 2025);
+	// Проверяем год эталонного штампа типом в четыре октета по текущему объекту
+	ASSERT_EQ(this->_chrono->get<int>(awh::chrono_t::unit_t::YEAR, awh::chrono_t::storage_t::LOCAL), 2025);
+	// Проверяем год эталонного штампа вещественным типом двойной точности
+	ASSERT_EQ(this->_chrono->get<double>(awh::chrono_t::unit_t::YEAR, awh::chrono_t::storage_t::LOCAL), 2025.0);
+	// Проверяем год эталонного штампа вещественным типом одинарной точности
+	ASSERT_EQ(this->_chrono->get<float>(OVERLOAD_DATE, awh::chrono_t::unit_t::YEAR), 2025.0F);
+	// Проверяем год эталонного штампа знаковым типом в один октет усечением
+	ASSERT_EQ(this->_chrono->get<signed char>(OVERLOAD_DATE, awh::chrono_t::unit_t::YEAR), static_cast <signed char> (2025));
+	// Проверяем год эталонного штампа беззнаковым типом наибольшей разрядности
+	ASSERT_EQ(this->_chrono->get<unsigned long>(OVERLOAD_DATE, awh::chrono_t::unit_t::YEAR), 2025UL);
+	// Проверяем год эталонного штампа типом в восемь октетов по текущему объекту
+	ASSERT_EQ(this->_chrono->get<long>(awh::chrono_t::unit_t::YEAR, awh::chrono_t::storage_t::LOCAL), 2025L);
+	// Устанавливаем год узким знаковым типом в два октета в локальное хранилище
+	this->_chrono->set<short>(2031, awh::chrono_t::unit_t::YEAR);
+	// Проверяем установленный год широким типом в четыре октета
+	ASSERT_EQ(this->_chrono->get<int>(awh::chrono_t::unit_t::YEAR, awh::chrono_t::storage_t::LOCAL), 2031);
+	// Устанавливаем год знаковым типом наибольшей разрядности
+	this->_chrono->set<long>(2032L, awh::chrono_t::unit_t::YEAR);
+	// Проверяем установленный год типом в два октета
+	ASSERT_EQ(this->_chrono->get<short>(awh::chrono_t::unit_t::YEAR, awh::chrono_t::storage_t::LOCAL), 2032);
+	// Устанавливаем год вещественным типом одинарной точности
+	this->_chrono->set<float>(2033.0F, awh::chrono_t::unit_t::YEAR);
+	// Проверяем установленный год широким типом в восемь октетов
+	ASSERT_EQ(this->_chrono->get<long long>(awh::chrono_t::unit_t::YEAR, awh::chrono_t::storage_t::LOCAL), 2033LL);
+	// Устанавливаем год вещественным типом двойной точности
+	this->_chrono->set<double>(2034.0, awh::chrono_t::unit_t::YEAR);
+	// Проверяем установленный год типом в восемь октетов после вещественной установки
+	ASSERT_EQ(this->_chrono->get<long>(awh::chrono_t::unit_t::YEAR, awh::chrono_t::storage_t::LOCAL), 2034L);
+	// Устанавливаем год знаковым типом в один октет усечением старших разрядов
+	this->_chrono->set<signed char>(static_cast <signed char> (2035), awh::chrono_t::unit_t::YEAR);
+	// Проверяем усечённый год после установки одним октетом по текущему году
+	ASSERT_EQ(this->_chrono->get<unsigned long>(awh::chrono_t::unit_t::YEAR, awh::chrono_t::storage_t::LOCAL) != 2035UL, true);
+	// Устанавливаем год беззнаковым типом наибольшей разрядности
+	this->_chrono->set<unsigned long>(2036UL, awh::chrono_t::unit_t::YEAR);
+	// Проверяем установленный год знаковым типом в один октет усечением
+	ASSERT_EQ(this->_chrono->get<signed char>(awh::chrono_t::unit_t::YEAR, awh::chrono_t::storage_t::LOCAL), static_cast <signed char> (2036));
+}

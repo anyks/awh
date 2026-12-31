@@ -494,3 +494,37 @@ TEST_F(WebsocketFixture, EmptyInputParseTest){
 	// Состояние после обрезанного заголовка обязано остаться незавершённым
 	ASSERT_NE(ctx.state, state_t::BAD);
 }
+
+/**
+ * @brief Проверка текстовых описаний кодов закрытия WebSocket
+ *
+ * @details Каждый именованный код закрытия обязан давать своё описание,
+ *          а неизвестный код обязан давать описание неизвестного статуса
+ *
+ */
+TEST_F(WebsocketFixture, CloseMessagesTest){
+	// Обычное завершение обязано описываться нормальным закрытием
+	ASSERT_EQ(websocket_t::closeMessage(websocket_t::close_t::NORMAL), "Normal closure");
+	// Уход узла обязан описываться уходом соединения
+	ASSERT_EQ(websocket_t::closeMessage(websocket_t::close_t::GOING_AWAY), "Going away");
+	// Ошибка протокола обязана описываться ошибкой протокола
+	ASSERT_EQ(websocket_t::closeMessage(websocket_t::close_t::PROTOCOL_ERROR), "Protocol error");
+	// Неподдерживаемые данные обязаны описываться неподдерживаемостью данных
+	ASSERT_EQ(websocket_t::closeMessage(websocket_t::close_t::UNSUPPORTED_DATA), "Unsupported data");
+	// Отсутствие кода обязано описываться отсутствием кода
+	ASSERT_EQ(websocket_t::closeMessage(websocket_t::close_t::NO_STATUS), "No status received");
+	// Аварийное закрытие обязано описываться аварийным закрытием
+	ASSERT_EQ(websocket_t::closeMessage(websocket_t::close_t::ABNORMAL), "Abnormal closure");
+	// Некорректная нагрузка обязана описываться некорректностью нагрузки
+	ASSERT_EQ(websocket_t::closeMessage(websocket_t::close_t::INVALID_PAYLOAD), "Invalid payload data");
+	// Нарушение политики обязано описываться нарушением политики
+	ASSERT_EQ(websocket_t::closeMessage(websocket_t::close_t::POLICY_VIOLATION), "Policy violation");
+	// Слишком большое сообщение обязано описываться превышением размера
+	ASSERT_EQ(websocket_t::closeMessage(websocket_t::close_t::MESSAGE_TOO_BIG), "Message too big");
+	// Требуемое расширение обязано описываться требованием расширения
+	ASSERT_EQ(websocket_t::closeMessage(websocket_t::close_t::EXTENSION_REQUIRED), "Extension required");
+	// Внутренняя ошибка обязана описываться внутренней ошибкой
+	ASSERT_EQ(websocket_t::closeMessage(websocket_t::close_t::INTERNAL_ERROR), "Internal error");
+	// Неизвестный код обязан описываться неизвестным статусом
+	ASSERT_EQ(websocket_t::closeMessage(static_cast <websocket_t::close_t> (4999)), "Unknown status");
+}

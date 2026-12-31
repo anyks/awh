@@ -409,6 +409,15 @@ TEST_F(ChronoFixture, ExecutionRollbackReferenceChronoTest){
 	// Получаем смещение временной зоны, выставляемой объекту
 	const int32_t zone = this->_chrono->getTimeZone("MSK");
 	/**
+	 * @brief Фиксируем часы на середине года
+	 *
+	 * @details Отсчёт от системного времени сделал бы проверку зависимой от
+	 *          календаря: в конце декабря порог отката заходит в следующий год,
+	 *          и запись без года получала бы предыдущий год вопреки договору
+	 *
+	 */
+	const uint64_t now = 1752570000000ULL;
+	/**
 	 * Выполняем перебор сдвигов вокруг порога отката года: записи до порога относятся
 	 * к текущему году, записи за порогом - к предыдущему
 	 */
@@ -417,8 +426,8 @@ TEST_F(ChronoFixture, ExecutionRollbackReferenceChronoTest){
 		awh::chrono_t local;
 		// Выполняем установку временной зоны, отличной от нулевой
 		local.setTimeZone("MSK");
-		// Получаем текущий момент времени
-		const uint64_t now = this->_chrono->timestamp(awh::chrono_t::type_t::MILLISECONDS);
+		// Закрепляем часы местного хранилища на выбранном моменте
+		local.timestamp(now, awh::chrono_t::type_t::MILLISECONDS);
 		// Получаем момент времени, отстоящий от порога отката на проверяемый сдвиг
 		const uint64_t date = static_cast <uint64_t> (static_cast <int64_t> (now + rollback) + shift);
 		/**
