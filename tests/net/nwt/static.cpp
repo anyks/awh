@@ -60,3 +60,48 @@ TEST_F(NwtFixture, StaticStorageNwtTest){
 	// Проверяем, что доменная зона выделена, то есть списки зон заполнены
 	ASSERT_STREQ(__awh_static_url__.domain.c_str(), "com");
 }
+
+/**
+ * @brief Тест копирования, перемещения и сравнения разобранного адреса
+ *
+ * @details Копия разобранного адреса обязана совпасть с оригиналом по всем
+ *          полям, перемещение обязано передать поля приёмнику, а присваивание
+ *          обязано заменить прежнее содержимое цели целиком
+ *
+ */
+TEST_F(NwtFixture, UrlCopyMoveAssignCompareTest){
+	// Разбираем эталонную запись адреса
+	const awh::nwt::url_t parsed = awh::nwt::parse("https://user:pass@anyks.com:8443/path?query=1#anchor");
+	// Проверяем, что запись опознана адресом URL
+	ASSERT_EQ(parsed.type, awh::nwt::types_t::URL);
+	// Создаём копию разобранного адреса
+	const awh::nwt::url_t copied(parsed);
+	// Копия обязана совпасть с оригиналом
+	ASSERT_TRUE(copied == parsed);
+	// Хост копии обязан совпасть с оригиналом
+	ASSERT_EQ(copied.host, parsed.host);
+	// Порт копии обязан совпасть с оригиналом
+	ASSERT_EQ(copied.port, parsed.port);
+	// Схема копии обязана совпасть с оригиналом
+	ASSERT_EQ(copied.schema, parsed.schema);
+	// Создаём перемещённого приёмника из копии
+	awh::nwt::url_t moved = awh::nwt::url_t(parsed);
+	// Перемещённый приёмник обязан совпасть с оригиналом
+	ASSERT_TRUE(moved == parsed);
+	// Создаём пустой адрес для присваивания
+	awh::nwt::url_t assigned;
+	// Присваиваем копию адреса пустому
+	assigned = copied;
+	// Присвоенный адрес обязан совпасть с оригиналом
+	ASSERT_TRUE(assigned == parsed);
+	// Присваиваем перемещением адрес пустому
+	assigned = awh::nwt::url_t(parsed);
+	// Присвоенный перемещением адрес обязан совпасть с оригиналом
+	ASSERT_TRUE(assigned == parsed);
+	// Разбираем иную запись адреса
+	const awh::nwt::url_t other = awh::nwt::parse("https://anyks.com/other");
+	// Иной адрес обязан отличаться от оригинала
+	ASSERT_FALSE(other == parsed);
+	// Пустой адрес обязан отличаться от разобранного
+	ASSERT_FALSE(awh::nwt::url_t() == parsed);
+}

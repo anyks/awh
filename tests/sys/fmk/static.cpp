@@ -243,6 +243,47 @@ TEST_F(FmkFixture, AtoiOverloadsFmkTest){
 }
 
 /**
+ * @brief Тест разбора строковых чисел узкими типами
+ *
+ * @details Значение записи обязано извлекаться тем же числом любым скалярным
+ *          типом, включая узкие знаковые и беззнаковые, длинные и вещественные:
+ *          перегрузки atoi обязаны давать согласованный результат по типам
+ *
+ */
+TEST_F(FmkFixture, AtoiNarrowTypesFmkTest){
+	// Разбор записи знаковым типом в один октет обязан дать её значение
+	ASSERT_EQ(awh::fmk::atoi <signed char> ("7"), static_cast <signed char> (7));
+	// Разбор записи беззнаковым типом в один октет обязан дать её значение
+	ASSERT_EQ(awh::fmk::atoi <unsigned char> ("7"), static_cast <unsigned char> (7));
+	// Разбор записи коротким типом обязан дать её значение
+	ASSERT_EQ(awh::fmk::atoi <short> ("300"), static_cast <short> (300));
+	// Разбор записи беззнаковым коротким типом обязан дать её значение
+	ASSERT_EQ(awh::fmk::atoi <unsigned short> ("300"), static_cast <unsigned short> (300));
+	// Разбор записи типом машинного слова обязан дать её значение
+	ASSERT_EQ(awh::fmk::atoi <long> ("123456"), static_cast <long> (123456));
+	// Разбор записи беззнаковым типом машинного слова обязан дать её значение
+	ASSERT_EQ(awh::fmk::atoi <unsigned long> ("123456"), static_cast <unsigned long> (123456));
+	// Разбор записи длинным типом с основанием обязан дать её значение
+	ASSERT_EQ(awh::fmk::atoi <long long> ("42", 10), static_cast <long long> (42));
+	// Отрицательная запись с основанием обязана дать ноль: буферная форма знака не разбирает
+	ASSERT_EQ(awh::fmk::atoi <long long> ("-42", 10), static_cast <long long> (0));
+	// Разбор записи беззнаковым длинным типом обязан дать её значение
+	ASSERT_EQ(awh::fmk::atoi <unsigned long long> ("42"), static_cast <unsigned long long> (42));
+	// Разбор записи вещественным типом одинарной точности обязан дать её значение
+	ASSERT_FLOAT_EQ(awh::fmk::atoi <float> ("1.5"), 1.5F);
+	// Проверка бита узким беззнаковым типом в один октет по позиции
+	ASSERT_TRUE(awh::fmk::isBit <unsigned char> (static_cast <unsigned char> (0), static_cast <unsigned char> (0b00000101)));
+	// Проверка бита узким беззнаковым типом в два октета по отсутствующей позиции
+	ASSERT_FALSE(awh::fmk::isBit <unsigned short> (static_cast <unsigned short> (1), static_cast <unsigned short> (0b00000101)));
+	// Проверка бита беззнаковым типом в четыре октета по установленной позиции
+	ASSERT_TRUE(awh::fmk::isBit <unsigned int> (static_cast <unsigned int> (3), static_cast <unsigned int> (8)));
+	// Сравнение длинным типом обязано дать большее значение
+	ASSERT_TRUE(awh::fmk::isGreater <unsigned long> (static_cast <unsigned long> (9), static_cast <unsigned long> (3)));
+	// Сравнение беззнаковым коротким типом обязано дать большее значение
+	ASSERT_FALSE(awh::fmk::isGreater <unsigned short> (static_cast <unsigned short> (3), static_cast <unsigned short> (9)));
+}
+
+/**
  * @brief Метод проверки записи чисел при чужой местности
  *
  */
