@@ -794,6 +794,49 @@ TEST(CodecAbcValue, BuilderAssembly) {
 	ASSERT_EQ(builder.depth(), 0u);
 }
 /**
+ * @brief Проверка сборки скалярных полей логического, дробного и наибольшего видов
+ *
+ * @details Поля отображения, записанные перегрузками value(bool), value(double)
+ *          и value(long long), обязаны читаться обратно соответствующими
+ *          видами извлечения владеющего значения
+ *
+ */
+TEST(CodecAbcValue, BuilderScalarKinds) {
+	// Потоковая сборка владеющего значения
+	abc::builder_t builder;
+	// Открытие корневого отображения сборки
+	ASSERT_TRUE(builder.map());
+	// Запись логического поля отображения
+	ASSERT_TRUE(builder.key("признак") && builder.value(true));
+	// Запись дробного поля отображения
+	ASSERT_TRUE(builder.key("доля") && builder.value(2.5));
+	// Запись наибольшего целого поля отображения
+	ASSERT_TRUE(builder.key("велико") && builder.value(static_cast <int64_t> (-5000000000LL)));
+	// Закрытие корневого отображения сборки
+	ASSERT_TRUE(builder.close());
+	// Изъятие собранного значения
+	const abc::value_t value = builder.finish();
+	// Логическое поле обязано читаться обратно
+	bool flag = false;
+	// Извлечение логического поля
+	ASSERT_TRUE(value["признак"].value(flag));
+	// Логическое поле обязано совпасть с записанным
+	ASSERT_TRUE(flag);
+	// Извлекаемое дробное значение
+	double real = 0.0;
+	// Дробное поле обязано читаться обратно
+	ASSERT_TRUE(value["доля"].value(real));
+	// Дробное поле обязано совпасть с записанным
+	ASSERT_DOUBLE_EQ(real, 2.5);
+	// Извлекаемое наибольшее целое значение
+	int64_t wide = 0;
+	// Наибольшее целое поле обязано читаться обратно
+	ASSERT_TRUE(value["велико"].value(wide));
+	// Наибольшее целое поле обязано совпасть с записанным
+	ASSERT_EQ(wide, static_cast <int64_t> (-5000000000LL));
+}
+
+/**
  * @brief Проверка отказов потоковой сборки
  *
  * @details Отказы здесь намеренные, и всякий стережёт свою беду: имя без значения

@@ -566,6 +566,69 @@ TEST(CodecTomlDocument, Typed) {
 	ASSERT_TRUE(document.value(real, {"server", "port"}));
 	// Выполняем проверку прочитанного числа
 	ASSERT_EQ(real, 8080.0);
+	/**
+	 * Проверка чтения числа узкими скалярными видами
+	 *
+	 * @details Договор сужения у TOML тот же, что и у прочих кодеков рамки:
+	 *          значение, видом не вмещённое, переносится приведением языка
+	 *
+	 */
+	{
+		// Извлекаемое значение знакового октета
+		int8_t tinySigned = 0;
+		// Значение обязано читаться знаковым октетом
+		ASSERT_TRUE(document.value(tinySigned, {"server", "port"}));
+		// Значение знакового октета обязано совпасть с записанным приведением
+		ASSERT_EQ(tinySigned, static_cast <int8_t> (-112));
+		// Извлекаемое значение беззнакового октета
+		uint8_t tinyUnsigned = 0;
+		// Значение обязано читаться беззнаковым октетом
+		ASSERT_TRUE(document.value(tinyUnsigned, {"server", "port"}));
+		// Значение беззнакового октета обязано совпасть с записанным приведением
+		ASSERT_EQ(tinyUnsigned, static_cast <uint8_t> (144));
+		// Извлекаемое значение короткого типа
+		short smallValue = 0;
+		// Значение обязано читаться коротким типом
+		ASSERT_TRUE(document.value(smallValue, {"server", "port"}));
+		// Значение короткого типа обязано совпасть с записанным
+		ASSERT_EQ(smallValue, static_cast <short> (8080));
+		// Извлекаемое значение беззнакового короткого типа
+		unsigned short smallUnsigned = 0;
+		// Значение обязано читаться беззнаковым коротким типом
+		ASSERT_TRUE(document.value(smallUnsigned, {"server", "port"}));
+		// Значение беззнакового короткого типа обязано совпасть с записанным
+		ASSERT_EQ(smallUnsigned, static_cast <unsigned short> (8080));
+		// Извлекаемое значение беззнакового целого типа
+		unsigned int middleUnsigned = 0;
+		// Значение обязано читаться беззнаковым целым типом
+		ASSERT_TRUE(document.value(middleUnsigned, {"server", "port"}));
+		// Значение беззнакового целого типа обязано совпасть с записанным
+		ASSERT_EQ(middleUnsigned, static_cast <unsigned int> (8080));
+		// Извлекаемое значение длинного типа
+		long wideValue = 0;
+		// Значение обязано читаться длинным типом
+		ASSERT_TRUE(document.value(wideValue, {"server", "port"}));
+		// Значение длинного типа обязано совпасть с записанным
+		ASSERT_EQ(wideValue, static_cast <long> (8080));
+		// Извлекаемое значение наибольшего целого типа
+		long long widestValue = 0;
+		// Значение обязано читаться наибольшим целым типом
+		ASSERT_TRUE(document.value(widestValue, {"server", "port"}));
+		// Значение наибольшего целого типа обязано совпасть с записанным
+		ASSERT_EQ(widestValue, static_cast <long long> (8080));
+		// Извлекаемое значение беззнакового наибольшего типа
+		unsigned long long widestUnsigned = 0;
+		// Значение обязано читаться беззнаковым наибольшим типом
+		ASSERT_TRUE(document.value(widestUnsigned, {"server", "port"}));
+		// Значение беззнакового наибольшего типа обязано совпасть с записанным
+		ASSERT_EQ(widestUnsigned, static_cast <unsigned long long> (8080));
+		// Извлекаемое значение вещественного типа одинарной точности
+		float singleValue = 0.0F;
+		// Дробное значение обязано читаться вещественным типом
+		ASSERT_TRUE(document.value(singleValue, {"server", "ratio"}));
+		// Значение вещественного типа обязано совпасть с записанным
+		ASSERT_FLOAT_EQ(singleValue, 0.25F);
+	}
 }
 /**
  * @brief Проверка чтения перечня значений и встроенной таблицы
