@@ -308,6 +308,52 @@ TEST(CodecAbcReader, Containers) {
 		<< "код отказа: " << abc::message(reader.error());
 }
 /**
+ * @brief Проверка глубины вложенности разбора по событиям
+ *
+ * @details Глубина обязана расти при входе в каждое вместилище, возвращаться
+ *          при его закрытии и сходить в ноль по завершении записи: читатель
+ *          отдаёт её методом depth() на каждом событии потока
+ *
+ */
+TEST(CodecAbcReader, DepthTracksNesting) {
+	// Буфер собираемой записи
+	vector <uint8_t> data;
+	// Укладка массива из трёх значений
+	abc::put(data, abc::group_t::ARRAY, 3);
+	// Укладка первого значения массива
+	abc::put(data, abc::group_t::UNSIGNED, 1);
+	// Укладка вложенного массива из двух значений
+	abc::put(data, abc::group_t::ARRAY, 2);
+	// Укладка первого значения вложенного массива
+	abc::put(data, abc::group_t::UNSIGNED, 2);
+	// Укладка второго значения вложенного массива
+	abc::put(data, abc::group_t::UNSIGNED, 3);
+	// Укладка отображения из одной пары
+	abc::put(data, abc::group_t::MAP, 1);
+	// Укладка имени поля отображения
+	text(data, "имя");
+	// Укладка значения поля отображения
+	abc::mark(data, abc::group_t::SINGLE, static_cast <uint8_t> (abc::single_t::NIL));
+	// Читатель бинарной записи
+	abc::reader_t reader;
+	// Глубина свежего читателя обязана быть нулевой
+	ASSERT_EQ(reader.depth(), 0u);
+	// Подача записи целиком
+	ASSERT_TRUE(reader.feed(data.data(), data.size(), true)) << "код отказа: " << abc::message(reader.error());
+	// Собираемые глубины по событиям потока
+	vector <uint32_t> depths;
+	/**
+	 * Собираем глубину каждого события разбора на всём проходе
+	 */
+	while(reader.next())
+		// Дописываем глубину текущего события в сборник глубин
+		depths.push_back(reader.depth());
+	// Глубины событий обязаны идти подъёмом и возвратом по вложенности
+	ASSERT_EQ(depths, (vector <uint32_t> {1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 1, 0, 0})) << "код отказа: " << abc::message(reader.error());
+	// Глубина по завершении разбора обязана сойти в ноль
+	ASSERT_EQ(reader.depth(), 0u);
+}
+/**
  * @brief Проверка разбора пустых вместимых
  *
  * @details Вместимое без значений закрывается тем же ведущим октетом, каким открыто

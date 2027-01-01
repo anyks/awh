@@ -3069,6 +3069,16 @@ TEST(CodecYamlWriter, EveryIntegerRecordIsWritten) {
 	ASSERT_TRUE(writer.value(7));
 	ASSERT_TRUE(writer.key("размер"));
 	ASSERT_TRUE(writer.value(static_cast <size_t> (9)));
+	ASSERT_TRUE(writer.key("длинное"));
+	ASSERT_TRUE(writer.value(static_cast <long> (11)));
+	ASSERT_TRUE(writer.key("длиннейшее"));
+	ASSERT_TRUE(writer.value(static_cast <long long> (-13)));
+	ASSERT_TRUE(writer.key("длиннейшее-беззнак"));
+	ASSERT_TRUE(writer.value(static_cast <unsigned long long> (15)));
+	ASSERT_TRUE(writer.key("целое"));
+	ASSERT_TRUE(writer.value(static_cast <int> (17)));
+	ASSERT_TRUE(writer.key("целое-беззнак"));
+	ASSERT_TRUE(writer.value(static_cast <unsigned int> (19)));
 	/**
 	 * Выполняем запись беззнакового числа сверх предела знакового
 	 *
@@ -3087,7 +3097,7 @@ TEST(CodecYamlWriter, EveryIntegerRecordIsWritten) {
 	ASSERT_TRUE(writer.value(1.5f));
 	// Выполняем проверку собранной записи текста
 	ASSERT_EQ(writer.take(), "знак: 122\nзнаковый: -128\ni8: -128\nu8: 255\ni16: -32768\nu16: 65535\n"
-	 "i32: -2147483648\nu32: 4294967295\nпростое: 7\nразмер: 9\n"
+	 "i32: -2147483648\nu32: 4294967295\nпростое: 7\nразмер: 9\nдлинное: 11\nдлиннейшее: -13\nдлиннейшее-беззнак: 15\nцелое: 17\nцелое-беззнак: 19\n"
 	 "предел: 18446744073709551615\nлогика: true\nдробное: 1.5\n");
 }
 
