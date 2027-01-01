@@ -828,3 +828,70 @@ TEST_F(CompressorFixture, StreamEmptyPushTest){
 	// Выход пустого входа обязан остаться пустым
 	ASSERT_TRUE(nothing.empty());
 }
+
+/**
+ * @brief Тест векторных форм результата потоковой компрессии
+ *
+ * @details Контейнеры vector<char> и vector<unsigned char> в качестве буфера
+ *          результата обязаны работать в push и flush так же, как строки:
+ *          поток, сжатый в векторы, обязан распаковываться в исходник
+ *
+ */
+TEST_F(CompressorFixture, StreamVectorResultFormsTest){
+	// Формируем потоковую нагрузку
+	const std::string data = makeStreamPayload();
+	// Половина входной нагрузки
+	const size_t half = data.size() / 2;
+	// Создаём потоковую сессию компрессии
+	awh::compressor::stream_t encoder = this->_compressor->stream(awh::compressor::method_t::GZIP, awh::compressor::event_t::ENCODE);
+	// Проверяем что поток компрессии валиден
+	ASSERT_TRUE(encoder.valid());
+	// Аккумулятор сжатого кадра: каждый вызов push очищает буфер результата
+	std::vector <uint8_t> compressed;
+	// Буфер порции знакового вектора
+	std::vector <char> partChars;
+	// Подаём первую половину нагрузки в знаковый вектор
+	encoder.push(data.data(), half, partChars);
+	// Дописываем порцию знакового вектора в аккумулятор кадра
+	compressed.insert(compressed.end(), partChars.begin(), partChars.end());
+	// Сбрасываем буфер потока в знаковый вектор
+	encoder.flush(partChars);
+	// Дописываем сброс знакового вектора в аккумулятор кадра
+	compressed.insert(compressed.end(), partChars.begin(), partChars.end());
+	// Буфер второй половины беззнакового вектора
+	std::vector <uint8_t> partBytes;
+	// Подаём вторую половину нагрузки в беззнаковый вектор
+	encoder.push(data.data() + half, data.size() - half, partBytes);
+	// Дописываем порцию беззнакового вектора в аккумулятор кадра
+	compressed.insert(compressed.end(), partBytes.begin(), partBytes.end());
+	// Финализируем поток в беззнаковый вектор
+	encoder.finish(partBytes);
+	// Дописываем хвост беззнакового вектора в аккумулятор кадра
+	compressed.insert(compressed.end(), partBytes.begin(), partBytes.end());
+	// Проверяем что аккумулятор кадра непуст
+	ASSERT_FALSE(compressed.empty());
+	// Создаём потоковую сессию декомпрессии
+	awh::compressor::stream_t decoder = this->_compressor->stream(awh::compressor::method_t::GZIP, awh::compressor::event_t::DECODE);
+	// Проверяем что поток декомпрессии валиден
+	ASSERT_TRUE(decoder.valid());
+	// Восстановленная нагрузка
+	std::string restored;
+	// Буфер выхода декомпрессии порции
+	std::string part;
+	// Половина сжатого кадра для подачи порциями
+	const size_t frameHalf = compressed.size() / 2;
+	// Подаём первую половину кадра в декомпрессию
+	decoder.push(compressed.data(), frameHalf, part);
+	// Дописываем восстановленную порцию в итог
+	restored.append(part);
+	// Подаём вторую половину кадра в декомпрессию
+	decoder.push(compressed.data() + frameHalf, compressed.size() - frameHalf, part);
+	// Дописываем восстановленную порцию в итог
+	restored.append(part);
+	// Финализируем поток декомпрессии
+	decoder.finish(part);
+	// Дописываем остаток декомпрессии в итог
+	restored.append(part);
+	// Восстановленная нагрузка обязана совпасть с исходной
+	ASSERT_EQ(data, restored);
+}

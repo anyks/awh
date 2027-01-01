@@ -22,6 +22,7 @@
 /**
  * Стандартные заголовочные файлы
  */
+#include <cstring>
 #include <random>
 
 /**
@@ -715,6 +716,55 @@ TEST_F(CompressorFixture, OutParameterIsClearedTest){
 	this->_compressor->decompress(stale.data(), stale.size(), static_cast <awh::compressor::method_t> (0xFE), result);
 	// Проверяем что прежнее содержимое не ушло наружу
 	ASSERT_TRUE(result.empty());
+}
+
+/**
+ * @brief Тест векторных форм результата блочной компрессии
+ *
+ * @details Контейнеры vector<char> и vector<unsigned char> в качестве типа
+ *          результата обязаны давать тот же кадр, что и строковые формы:
+ *          сжатие в вектор и обратно в текст обязано восстановить исходник
+ *
+ */
+TEST_F(CompressorFixture, VectorResultFormsTest){
+	// Формируем текст для компрессии
+	const std::string text = "Anyks Framework vector result forms payload, repeated repeated repeated";
+	// Список проверяемых методов компрессии
+	const awh::compressor::method_t methods[] = {
+		awh::compressor::method_t::GZIP,
+		awh::compressor::method_t::DEFLATE,
+		awh::compressor::method_t::ZSTD,
+		awh::compressor::method_t::LZ4
+	};
+	/**
+	 * Перебираем все методы компрессии
+	 */
+	for(const awh::compressor::method_t method : methods){
+		// Сжимаем текст в вектор знаковых октетов
+		const std::vector <char> compressedChars = this->_compressor->compress <std::vector <char>> (text, method);
+		// Проверяем что векторный кадр непуст
+		ASSERT_FALSE(compressedChars.empty()) << "method = " << static_cast <uint16_t> (method);
+		// Распаковываем векторный кадр обратно в текст
+		ASSERT_EQ(text, this->_compressor->decompress <std::string> (compressedChars, method)) << "method = " << static_cast <uint16_t> (method);
+		// Сжимаем текст в вектор беззнаковых октетов
+		const std::vector <uint8_t> compressedBytes = this->_compressor->compress <std::vector <uint8_t>> (text, method);
+		// Проверяем что векторный кадр непуст
+		ASSERT_FALSE(compressedBytes.empty()) << "method = " << static_cast <uint16_t> (method);
+		// Распаковываем беззнаковый кадр в вектор знаковых октетов
+		const std::vector <char> restoredChars = this->_compressor->decompress <std::vector <char>> (compressedBytes, method);
+		// Проверяем что распаковка в вектор восстановила исходник
+		ASSERT_EQ(text.size(), restoredChars.size()) << "method = " << static_cast <uint16_t> (method);
+		ASSERT_EQ(0, std::memcmp(text.data(), restoredChars.data(), text.size())) << "method = " << static_cast <uint16_t> (method);
+		// Распаковываем беззнаковый кадр в вектор беззнаковых октетов
+		const std::vector <uint8_t> restoredBytes = this->_compressor->decompress <std::vector <uint8_t>> (compressedBytes, method);
+		// Проверяем что распаковка в вектор восстановила исходник
+		ASSERT_EQ(text.size(), restoredBytes.size()) << "method = " << static_cast <uint16_t> (method);
+		ASSERT_EQ(0, std::memcmp(text.data(), restoredBytes.data(), text.size())) << "method = " << static_cast <uint16_t> (method);
+		// Сжимаем текст в строку из векторного входа
+		const std::string compressedText = this->_compressor->compress <std::string> (compressedBytes, awh::compressor::method_t::NONE);
+		// Проверяем что сквозной проход оставляет октеты неизменными
+		ASSERT_EQ(compressedBytes.size(), compressedText.size()) << "method = " << static_cast <uint16_t> (method);
+	}
 }
 
 /**

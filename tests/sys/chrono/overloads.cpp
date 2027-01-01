@@ -239,6 +239,55 @@ TEST_F(OverloadFixture, ExecutionOverloadTypeChronoTest){
 }
 
 /**
+ * @brief Тест извлечения данных узкими скалярными типами
+ *
+ * @details Значение единицы данных обязано читаться тем же числом любым
+ *          скалярным типом, включая узкие знаковые и беззнаковые, символьные
+ *          и длинные. Проверяются обе формы извлечения: по штампу времени
+ *          и из местного хранилища объекта
+ *
+ */
+TEST_F(OverloadFixture, ExecutionOverloadNarrowTypesChronoTest){
+	// Закрепляем эталонный момент времени в местном хранилище объекта
+	this->_chrono->timestamp(OVERLOAD_DATE, awh::chrono_t::type_t::MILLISECONDS);
+	/**
+	 * Перебираем все единицы данных даты и времени
+	 */
+	for(const awh::chrono_t::unit_t unit : OVERLOAD_UNITS){
+		// Получаем эталонное значение единицы данных по штампу
+		const int64_t expected = this->_chrono->get <int64_t> (OVERLOAD_DATE, unit);
+		// Получаем то же значение из местного хранилища
+		const int64_t stored = this->_chrono->get <int64_t> (unit, awh::chrono_t::storage_t::LOCAL);
+		// Хранилище обязано совпасть со штампом
+		ASSERT_EQ(stored, expected);
+		// Значение обязано читаться знаковым типом в один октет
+		ASSERT_EQ(this->_chrono->get <signed char> (OVERLOAD_DATE, unit), static_cast <signed char> (expected));
+		// Значение обязано читаться беззнаковым типом в один октет
+		ASSERT_EQ(this->_chrono->get <unsigned char> (OVERLOAD_DATE, unit), static_cast <unsigned char> (expected));
+		// Значение обязано читаться знаковым типом в два октета
+		ASSERT_EQ(this->_chrono->get <short> (OVERLOAD_DATE, unit), static_cast <short> (expected));
+		// Значение обязано читаться беззнаковым типом в два октета
+		ASSERT_EQ(this->_chrono->get <unsigned short> (OVERLOAD_DATE, unit), static_cast <unsigned short> (expected));
+		// Значение обязано читаться беззнаковым типом в четыре октета
+		ASSERT_EQ(this->_chrono->get <unsigned int> (OVERLOAD_DATE, unit), static_cast <unsigned int> (expected));
+		// Значение обязано читаться знаковым типом машинного слова
+		ASSERT_EQ(this->_chrono->get <long> (OVERLOAD_DATE, unit), static_cast <long> (expected));
+		// Значение обязано читаться беззнаковым типом машинного слова
+		ASSERT_EQ(this->_chrono->get <unsigned long> (OVERLOAD_DATE, unit), static_cast <unsigned long> (expected));
+		// Значение обязано читаться знаковым длинным типом
+		ASSERT_EQ(this->_chrono->get <long long> (OVERLOAD_DATE, unit), static_cast <long long> (expected));
+		// Значение обязано читаться беззнаковым длинным типом
+		ASSERT_EQ(this->_chrono->get <unsigned long long> (OVERLOAD_DATE, unit), static_cast <unsigned long long> (expected));
+		// Значение обязано читаться из хранилища знаковым типом в один октет
+		ASSERT_EQ(this->_chrono->get <signed char> (unit, awh::chrono_t::storage_t::LOCAL), static_cast <signed char> (expected));
+		// Значение обязано читаться из хранилища беззнаковым типом в два октета
+		ASSERT_EQ(this->_chrono->get <unsigned short> (unit, awh::chrono_t::storage_t::LOCAL), static_cast <unsigned short> (expected));
+		// Значение обязано читаться из хранилища вещественным типом одинарной точности
+		ASSERT_EQ(this->_chrono->get <float> (unit, awh::chrono_t::storage_t::LOCAL), static_cast <float> (expected));
+	}
+}
+
+/**
  * @brief Тест обратимости установки данных всеми типами
  *
  * @details Значение, установленное любым из поддерживаемых типов, обязано читаться
