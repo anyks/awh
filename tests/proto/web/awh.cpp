@@ -1129,6 +1129,135 @@ TEST(AwhUnifiedTest, SyncHttpMethods){
 	EXPECT_EQ(methods[6], proto::http::method_t::OPTIONS);
 }
 /**
+ * @brief Проверка прямого синхронного запроса методом request единого клиента
+ *
+ * @details Прямой вызов request(method, url, headers, buffer, size) обязан дойти
+ *          до сервера с заданным методом, заголовками и телом, а ответ обязан
+ *          вернуться с кодом и телом эха, как и у именованных обёрток методов
+ *
+ */
+TEST(AwhUnifiedTest, SyncHttpDirectRequest){
+	// Порт тестового сервера
+	const uint16_t port = pickTestPort(25330);
+	// Список принятых сервером методов
+	vector <proto::http::method_t> methods;
+	// Метка заголовка, принятая сервером
+	string seenMark = "";
+	// Создаём единый сервер
+	awh::server::awh_t server;
+	// Настраиваем слушатель на локальной петле
+	ASSERT_TRUE(server.bind(__awh_test_uri__("http://127.0.0.1:" + to_string(port))));
+	// Отвечаем на завершённый HTTP-запрос
+	server.on <void (const event::id_t, const uint64_t)> ("complete", [&](const event::id_t cid, const uint64_t sid) noexcept {
+		// Провайдер собранного запроса сервера
+		const proto::http::provider_t * provider = server.request(cid, sid);
+		// Если провайдер является запросом клиента
+		if((provider != nullptr) && (provider->direct == proto::http::direct_t::REQUEST)){
+			// Приводим провайдер к запросу HTTP
+			const proto::http::request_t * request = static_cast <const proto::http::request_t *> (provider);
+			// Запоминаем метод запроса
+			methods.push_back(request->method);
+			// Заголовки принятого запроса сервера
+			const proto::http::headers_t * requestHeaders = server.headers(cid, sid);
+			// Если меточный заголовок запроса присутствует, запоминаем его значение
+			if((requestHeaders != nullptr) && requestHeaders->has("X-Direct-Probe"))
+				// Запоминаем значение меточного заголовка
+				seenMark = requestHeaders->at("X-Direct-Probe");
+			// Заголовки ответа сервера
+			proto::http::headers_t headers(make_unique <proto::http::response_t> (proto::http::version_t::HTTP1_1, static_cast <uint16_t> (200), string("OK")));
+			// Устанавливаем тип содержимого
+			headers.emplace("Content-Type", "text/plain", proto::http::headers_t::mode_t::REPLACE);
+			// Добавляем стандартные заголовки
+			static_cast <void> (headers.addDefaultHeaders());
+			// Тело запроса сервера
+			const vector <uint8_t> * body = server.body(cid, sid);
+			// Формируем тело ответа из тела запроса либо имени метода
+			string payload = (((body != nullptr) && !body->empty()) ? string(body->begin(), body->end()) : string(proto::http::methodName(request)));
+			// Отправляем ответ сервера
+			server.send(cid, sid, headers, payload.data(), payload.size());
+		}
+	}, _1, _2);
+	// Мьютекс состояния запуска сервера
+	std::mutex mtx;
+	// Условная переменная запуска сервера
+	std::condition_variable waiter;
+	// Признак запуска сервера
+	bool launched = false;
+	// Поднимаем слушатель при запуске цикла сервера
+	server.on <void (const event::status_t)> ("status", [&](const event::status_t status) noexcept {
+		// Если цикл событий запущен
+		if(status == event::status_t::LAUNCHED){
+			// Начинаем прослушивание соединений
+			server.listen(100);
+			// Блокируем состояние запуска
+			std::unique_lock <std::mutex> lock(mtx);
+			// Отмечаем запуск сервера
+			launched = true;
+			// Будим основной поток
+			waiter.notify_all();
+		}
+	}, _1);
+	// Запускаем сервер в отдельном потоке
+	thread worker([&]() noexcept {
+		// Запускаем цикл событий сервера
+		server.start();
+	});
+	{
+		// Блокируем состояние запуска
+		std::unique_lock <std::mutex> lock(mtx);
+		// Ожидаем запуска сервера
+		waiter.wait_for(lock, chrono::seconds(5), [&]() noexcept {
+			// Проверяем запуск сервера
+			return launched;
+		});
+	}
+	// Без запущенного сервера проверка невозможна
+	if(!launched){
+		// Останавливаем цикл событий сервера
+		server.stop();
+		// Дожидаемся завершения потока сервера
+		worker.join();
+		// Завершаем проверку
+		FAIL() << "server loop was not launched";
+	}
+	// Создаём единый клиент
+	awh::client::awh_t client;
+	// Устанавливаем таймаут синхронного обмена
+	client.timeout(5000);
+	// Адрес запроса
+	const awh::uri_t url = __awh_test_uri__("http://127.0.0.1:" + to_string(port) + "/direct");
+	// Заголовки прямого запроса
+	proto::http::headers_t headers;
+	// Устанавливаем меточный заголовок прямого запроса
+	headers.emplace("X-Direct-Probe", "present", proto::http::headers_t::mode_t::REPLACE);
+	// Тело прямого запроса
+	const string body = "direct-body";
+	// Отправляем прямой запрос методом POST с заголовками и телом
+	const awh::client::Awh::response_t posted = client.request(proto::http::method_t::POST, url, headers, body.data(), body.size());
+	// Отправляем прямой запрос методом GET без тела
+	const awh::client::Awh::response_t fetched = client.request(proto::http::method_t::GET, url);
+	// Останавливаем сервер
+	server.stop();
+	// Дожидаемся завершения потока сервера
+	worker.join();
+	// Проверяем отсутствие ошибки прямого POST
+	EXPECT_EQ(posted.error, 0);
+	// Проверяем тело ответа прямого POST
+	EXPECT_EQ(string(posted.body.begin(), posted.body.end()), body);
+	// Проверяем отсутствие ошибки прямого GET
+	EXPECT_EQ(fetched.error, 0);
+	// Проверяем тело ответа прямого GET
+	EXPECT_EQ(string(fetched.body.begin(), fetched.body.end()), "GET");
+	// Проверяем меточный заголовок, принятый сервером
+	EXPECT_EQ(seenMark, "present");
+	// Проверяем последовательность методов запросов
+	ASSERT_EQ(methods.size(), static_cast <size_t> (2));
+	// Проверяем метод прямого POST
+	EXPECT_EQ(methods[0], proto::http::method_t::POST);
+	// Проверяем метод прямого GET
+	EXPECT_EQ(methods[1], proto::http::method_t::GET);
+}
+/**
  * @brief Проверка итогового URL синхронного запроса после перенаправления
  *
  */
