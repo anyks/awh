@@ -117,13 +117,30 @@ namespace awh {
 			 */
 			typedef class __AWH_SHARED_EXPORT__ Chunked_FIFO {
 				public:
-					// Размер блока данных в октетах
+					/**
+					 * \~russian
+					 * @brief Размер блока данных в октетах
+					 *
+					 * \~english
+					 * @brief Data block size in octets
+					 *
+					 * \~
+					 */
 					static constexpr size_t BLOCK = 16384;
-					// Предельное число блоков, удерживаемых пулом (сверх предела блоки освобождаются)
+					/**
+					 * \~russian
+					 * @brief Предельное число блоков, удерживаемых пулом (сверх предела блоки освобождаются)
+					 *
+					 * \~english
+					 * @brief The limit on the number of blocks held by the pool (blocks above the limit are freed)
+					 *
+					 * \~
+					 */
 					static constexpr size_t POOL_LIMIT = 1024;
 				private:
 					// Суммарный логический размер накопленных данных в октетах
 					size_t _bytes;
+				private:
 					// Цепочка блоков данных (последний - текущий хвостовой, возможно неполный)
 					vector <string> _blocks;
 				private:
@@ -288,6 +305,101 @@ namespace awh {
 			 * \~
 			 */
 			typedef class __AWH_SHARED_EXPORT__ Connection {
+				private:
+					/**
+					 * \~russian
+					 * @brief Количество пространств номеров пакетов (RFC 9000 §12.3)
+					 *
+					 * \~english
+					 * @brief Number of the spaces of the numbers of the packets (RFC 9000 §12.3)
+					 *
+					 * \~
+					 */
+					static constexpr size_t SPACES = 3;
+				public:
+					/**
+					 * \~russian
+					 * @brief Длина генерируемых идентификаторов соединения (RFC 9000 §7.2 требует не менее 8 для DCID клиента)
+					 *
+					 * @note Длина одинакова у всех выдаваемых идентификаторов: пакеты
+					 *       с коротким заголовком поля длины не несут, и разобрать
+					 *       идентификатор получателя можно только зная её заранее
+					 *
+					 * \~english
+					 * @brief Length of the generated identifiers of the connection (RFC 9000 §7.2 requires not less than 8 for the DCID of a client)
+					 *
+					 * @note The length is the same at all the issued identifiers: the packets
+					 *       with a short header do not carry a field of the length, and to parse
+					 *       the identifier of the receiver is possible only knowing it beforehand
+					 *
+					 * \~
+					 */
+					static constexpr size_t LOCAL_CID_SIZE = 8;
+					/**
+					 * \~russian
+					 * @brief Предельный размер исходящей датаграммы при поиске размера пути (RFC 8899)
+					 *
+					 * @note Выбран по типовому размеру кадра Ethernet за вычетом заголовков
+					 *       IPv6 и UDP: на пути с IPv4-заголовком запас лишь увеличивается.
+					 *       Датаграмма сверх этого размера не отправляется никогда,
+					 *       включая зонды размера пути
+					 *
+					 * \~english
+					 * @brief Limiting size of an outgoing datagram at the search of the size of the path (RFC 8899)
+					 *
+					 * @note It is chosen by the typical size of an Ethernet frame minus the headers
+					 *       of IPv6 and UDP: on a path with an IPv4 header the reserve only increases.
+					 *       A datagram above this size is never sent,
+					 *       including the probes of the size of the path
+					 *
+					 * \~
+					 */
+					static constexpr size_t MAX_PROBE_SIZE = 1452;
+					/**
+					 * \~russian
+					 * @brief Максимальный размер исходящей UDP-датаграммы (RFC 9000 §14.1)
+					 *
+					 * \~english
+					 * @brief Largest size of an outgoing UDP datagram (RFC 9000 §14.1)
+					 *
+					 * \~
+					 */
+					static constexpr size_t MAX_DATAGRAM_SIZE = 1200;
+					/**
+					 * \~russian
+					 * @brief Лимит буфера сборки CRYPTO-потока одного уровня (RFC 9000 §7.5)
+					 *
+					 * \~english
+					 * @brief Limit of the buffer of the assembly of the CRYPTO stream of a single level (RFC 9000 §7.5)
+					 *
+					 * \~
+					 */
+					static constexpr size_t MAX_CRYPTO_BUFFER = 65536;
+					/**
+					 * \~russian
+					 * @brief Значение недопустимого идентификатора потока
+					 *
+					 * \~english
+					 * @brief Value of an inadmissible identifier of a stream
+					 *
+					 * \~
+					 */
+					static constexpr uint64_t INVALID_STREAM = 0xFFFFFFFFFFFFFFFF;
+				private:
+					/**
+					 * \~russian
+					 * @brief Пространство номеров пакетов (RFC 9000 §12.3)
+					 *
+					 * \~english
+					 * @brief Space of the numbers of the packets (RFC 9000 §12.3)
+					 *
+					 * \~
+					 */
+					enum class space_t : uint8_t {
+						INITIAL     = 0x00, // Пространство пакетов Initial
+						HANDSHAKE   = 0x01, // Пространство пакетов Handshake
+						APPLICATION = 0x02  // Пространство пакетов приложения (0-RTT и 1-RTT)
+					};
 				public:
 					/**
 					 * \~russian
@@ -340,7 +452,7 @@ namespace awh {
 					 *          буфер (не более cap байт), выставляет eof = true по достижении конца
 					 *          тела и возвращает число записанных байт, либо -1 при ошибке (поток
 					 *          будет аварийно завершён RESET_STREAM). Приложение не держит копию всего
-					 *          тела - генерирует данные по мере ухода в сеть
+					 *          тела - генерирует данные по мере ухода в сеть.
 					 *
 					 * @param sid    идентификатор потока
 					 * @param buffer буфер для заполнения (хвост буфера отправки потока)
@@ -357,7 +469,7 @@ namespace awh {
 					 *          buffer (not more than cap octets), sets eof = true at the reaching of the end
 					 *          of the body and returns the number of the written octets, or -1 at an error (the stream
 					 *          will be emergently completed by a RESET_STREAM). The application does not hold a copy of the whole
-					 *          body - it generates the data as it goes away into the network
+					 *          body - it generates the data as it goes away into the network.
 					 *
 					 * @param sid    identifier of the stream
 					 * @param buffer buffer for the filling (the tail of the buffer of the sending of the stream)
@@ -368,90 +480,6 @@ namespace awh {
 					 * \~
 					 */
 					using data_source_callback_t = function <int64_t (const uint64_t, uint8_t *, const size_t, bool &)>;
-				public:
-					/**
-					 * \~russian
-					 * @brief Максимальный размер исходящей UDP-датаграммы (RFC 9000 §14.1)
-					 *
-					 * \~english
-					 * @brief Largest size of an outgoing UDP datagram (RFC 9000 §14.1)
-					 *
-					 * \~
-					 */
-					static constexpr size_t MAX_DATAGRAM_SIZE = 1200;
-					/**
-					 * \~russian
-					 * @brief Лимит буфера сборки CRYPTO-потока одного уровня (RFC 9000 §7.5)
-					 *
-					 * \~english
-					 * @brief Limit of the buffer of the assembly of the CRYPTO stream of a single level (RFC 9000 §7.5)
-					 *
-					 * \~
-					 */
-					static constexpr size_t MAX_CRYPTO_BUFFER = 65536;
-					/**
-					 * \~russian
-					 * @brief Длина генерируемых идентификаторов соединения (RFC 9000 §7.2 требует не менее 8 для DCID клиента)
-					 *
-					 * @note Длина одинакова у всех выдаваемых идентификаторов: пакеты
-					 *       с коротким заголовком поля длины не несут, и разобрать
-					 *       идентификатор получателя можно только зная её заранее
-					 *
-					 * \~english
-					 * @brief Length of the generated identifiers of the connection (RFC 9000 §7.2 requires not less than 8 for the DCID of a client)
-					 *
-					 * @note The length is the same at all the issued identifiers: the packets
-					 *       with a short header do not carry a field of the length, and to parse
-					 *       the identifier of the receiver is possible only knowing it beforehand
-					 *
-					 * \~
-					 */
-					static constexpr size_t LOCAL_CID_SIZE = 8;
-					/**
-					 * \~russian
-					 * @brief Предельный размер исходящей датаграммы при поиске размера пути (RFC 8899)
-					 *
-					 * @note Выбран по типовому размеру кадра Ethernet за вычетом заголовков
-					 *       IPv6 и UDP: на пути с IPv4-заголовком запас лишь увеличивается.
-					 *       Датаграмма сверх этого размера не отправляется никогда,
-					 *       включая зонды размера пути
-					 *
-					 * \~english
-					 * @brief Limiting size of an outgoing datagram at the search of the size of the path (RFC 8899)
-					 *
-					 * @note It is chosen by the typical size of an Ethernet frame minus the headers
-					 *       of IPv6 and UDP: on a path with an IPv4 header the reserve only increases.
-					 *       A datagram above this size is never sent,
-					 *       including the probes of the size of the path
-					 *
-					 * \~
-					 */
-					static constexpr size_t MAX_PROBE_SIZE = 1452;
-				private:
-					/**
-					 * \~russian
-					 * @brief Количество пространств номеров пакетов (RFC 9000 §12.3)
-					 *
-					 * \~english
-					 * @brief Number of the spaces of the numbers of the packets (RFC 9000 §12.3)
-					 *
-					 * \~
-					 */
-					static constexpr size_t SPACES = 3;
-					/**
-					 * \~russian
-					 * @brief Пространство номеров пакетов (RFC 9000 §12.3)
-					 *
-					 * \~english
-					 * @brief Space of the numbers of the packets (RFC 9000 §12.3)
-					 *
-					 * \~
-					 */
-					enum class space_t : uint8_t {
-						INITIAL     = 0x00, // Пространство пакетов Initial
-						HANDSHAKE   = 0x01, // Пространство пакетов Handshake
-						APPLICATION = 0x02  // Пространство пакетов приложения (0-RTT и 1-RTT)
-					};
 				private:
 					/**
 					 * \~russian
@@ -463,14 +491,14 @@ namespace awh {
 					 * \~
 					 */
 					typedef struct __AWH_SHARED_EXPORT__ Chunk {
-						// Идентификатор потока
-						uint64_t sid;
-						// Смещение данных в потоке
-						uint64_t offset;
-						// Длина отправленных данных в октетах
-						uint64_t size;
 						// Флаг завершения потока (FIN)
 						bool fin;
+						// Идентификатор потока
+						uint64_t sid;
+						// Длина отправленных данных в октетах
+						uint64_t size;
+						// Смещение данных в потоке
+						uint64_t offset;
 						/**
 						 * \~russian
 						 * @brief Данные потока приложения. На горячем пути свежей отправки не
@@ -502,506 +530,619 @@ namespace awh {
 					} chunk_t;
 					/**
 					 * \~russian
-					 * @brief Структура учёта отправленного ack-eliciting пакета (RFC 9002 §A.1)
+					 * @brief Класс учёта отправленного ack-eliciting пакета (RFC 9002 §A.1)
 					 *
 					 * \~english
-					 * @brief Structure of the account of a sent ack-eliciting packet (RFC 9002 §A.1)
+					 * @brief Class of the account of a sent ack-eliciting packet (RFC 9002 §A.1)
 					 *
 					 * \~
 					 */
-					typedef struct __AWH_SHARED_EXPORT__ Sent {
-						// Номер отправленного пакета
-						uint64_t pn;
-						// Время отправки пакета в миллисекундах
-						uint64_t time;
-						// Размер пакета в октетах (для congestion control)
-						size_t size;
-						// Флаг наличия фрейма HANDSHAKE_DONE в пакете
-						bool handshakeDone;
-						/**
-						 * \~russian
-						 * @brief Флаг отправки пакета на уровне ранних данных. Уровни ранних данных
-						 *        и приложения делят одно пространство номеров пакетов, а различать
-						 *        их необходимо: при отказе удалённого узла в ранних данных
-						 *        содержимое ранних пакетов подлежит повторной отправке
-						 *        защитой уровня приложения (RFC 9001 §4.6.2)
-						 *
-						 * \~english
-						 * @brief Flag of sending of a packet at the level of the early data. The levels of the early
-						 *        data and of the application share one space of the numbers of the packets, and to
-						 *        distinguish them is necessary: at a refusal of the remote node in the early data
-						 *        the contents of the early packets is subject to the repeated sending by
-						 *        the protection of the level of the application (RFC 9001 §4.6.2)
-						 *
-						 * \~
-						 */
-						bool early;
-						/**
-						 * \~russian
-						 * @brief Флаг отправки пакета с маркировкой поддержки ECN. Проверка пути
-						 *        сверяет счётчики маркировок удалённого узла с числом подтверждённых
-						 *        помеченных пакетов, поэтому маркировка запоминается пакетно
-						 *        (RFC 9000 §13.4.2.1)
-						 *
-						 * \~english
-						 * @brief Flag of sending of a packet with a marking of the ECN support. The path validation
-						 *        compares the counters of the markings of the remote node with the number of the acknowledged
-						 *        marked packets, therefore a marking is remembered per packet
-						 *        (RFC 9000 §13.4.2.1)
-						 *
-						 * \~
-						 */
-						bool ecn;
-						/**
-						 * \~russian
-						 * @brief Флаг отправки пакета зондом размера пути. Потеря зонда признаком
-						 *        перегрузки не является: пакет отброшен как не помещающийся
-						 *        в путь, а не из-за затора (RFC 9000 §14.4)
-						 *
-						 * \~english
-						 * @brief Flag of sending of a packet by a probe of a path size. A loss of a probe is not
-						 *        a sign of an overload: the packet is dropped as not fitting
-						 *        into the path, and not because of a jam (RFC 9000 §14.4)
-						 *
-						 * \~
-						 */
-						bool pmtu;
-						/**
-						 * \~russian
-						 * @brief Флаг отправки пакета по прежнему пути соединения. Окно перегрузки и
-						 *        оценка задержки характеризуют конкретный путь, поэтому подтверждения
-						 *        и потери пакетов прежнего пути на состояние нового не влияют: их
-						 *        содержимое переотправляется, но контроль перегрузки они не трогают
-						 *        (RFC 9000 §9.4)
-						 *
-						 * \~english
-						 * @brief Flag of sending of a packet by the previous path of the connection. The congestion window and
-						 *        the estimation of the delay characterise a concrete path, therefore the acknowledgments
-						 *        and the losses of the packets of the previous path do not affect the state of the new one: their
-						 *        contents is retransmitted, but the congestion control they do not touch
-						 *        (RFC 9000 §9.4)
-						 *
-						 * \~
-						 */
-						bool stale;
-						// Флаг отправки пакета с фреймом PING приложения
-						bool ping;
-						// Токен PING приложения для уведомления о подтверждении или потере
-						uint64_t pingToken;
-						// Отправленные блоки данных потоков приложения (для ретрансмиссии): инлайн-хранилище на типовой пакет
-						small_vector_t <chunk_t, 2> stream;
-						// Отправленные CRYPTO-данные пакета со смещениями (для ретрансмиссии)
-						vector <std::pair <uint64_t, string>> crypto;
-						// Отправленные управляющие фреймы: тип и идентификатор потока (для повтора при потере)
-						vector <std::pair <frame_t, uint64_t>> control;
-						/**
-						 * \~russian
-						 * @brief Удалённое присваивание записи отправленного пакета
-						 *
-						 * \~english
-						 * @brief Deleted assignment of the sent packet record
-						 *
-						 * \~
-						 */
-						Sent & operator = (const Sent &) noexcept = delete;
-						/**
-						 * \~russian
-						 * @brief Перемещающее присваивание записи отправленного пакета
-						 *
-						 * \~english
-						 * @brief Move assignment of the sent packet record
-						 *
-						 * \~
-						 */
-						Sent & operator = (Sent && other) noexcept = default;
-						/**
-						 * \~russian
-						 * @brief Удалённое копирование записи отправленного пакета
-						 *
-						 * \~english
-						 * @brief Deleted copying of the sent packet record
-						 *
-						 * \~
-						 */
-						Sent(const Sent &) noexcept = delete;
-						/**
-						 * \~russian
-						 * @brief Перемещение записи отправленного пакета
-						 *
-						 * \~english
-						 * @brief Moving of the sent packet record
-						 *
-						 * \~
-						 */
-						Sent(Sent && other) noexcept = default;
-						/**
-						 * \~russian
-						 * @brief Конструктор структуры "Sent"
-						 *
-						 * \~english
-						 * @brief Constructor of the structure "Sent"
-						 *
-						 * \~
-						 */
-						explicit Sent() noexcept;
+					typedef class __AWH_SHARED_EXPORT__ Sent {
+						public:
+							/**
+							 * \~russian
+							 * @brief Флаг отправки пакета с маркировкой поддержки ECN. Проверка пути
+							 *        сверяет счётчики маркировок удалённого узла с числом подтверждённых
+							 *        помеченных пакетов, поэтому маркировка запоминается пакетно
+							 *        (RFC 9000 §13.4.2.1)
+							 *
+							 * \~english
+							 * @brief Flag of sending of a packet with a marking of the ECN support. The path validation
+							 *        compares the counters of the markings of the remote node with the number of the acknowledged
+							 *        marked packets, therefore a marking is remembered per packet
+							 *        (RFC 9000 §13.4.2.1)
+							 *
+							 * \~
+							 */
+							bool ecn;
+							/**
+							 * \~russian
+							 * @brief Флаг отправки пакета зондом размера пути. Потеря зонда признаком
+							 *        перегрузки не является: пакет отброшен как не помещающийся
+							 *        в путь, а не из-за затора (RFC 9000 §14.4)
+							 *
+							 * \~english
+							 * @brief Flag of sending of a packet by a probe of a path size. A loss of a probe is not
+							 *        a sign of an overload: the packet is dropped as not fitting
+							 *        into the path, and not because of a jam (RFC 9000 §14.4)
+							 *
+							 * \~
+							 */
+							bool pmtu;
+							// Флаг отправки пакета с фреймом PING приложения
+							bool ping;
+							/**
+							 * \~russian
+							 * @brief Флаг отправки пакета на уровне ранних данных. Уровни ранних данных
+							 *        и приложения делят одно пространство номеров пакетов, а различать
+							 *        их необходимо: при отказе удалённого узла в ранних данных
+							 *        содержимое ранних пакетов подлежит повторной отправке
+							 *        защитой уровня приложения (RFC 9001 §4.6.2)
+							 *
+							 * \~english
+							 * @brief Flag of sending of a packet at the level of the early data. The levels of the early
+							 *        data and of the application share one space of the numbers of the packets, and to
+							 *        distinguish them is necessary: at a refusal of the remote node in the early data
+							 *        the contents of the early packets is subject to the repeated sending by
+							 *        the protection of the level of the application (RFC 9001 §4.6.2)
+							 *
+							 * \~
+							 */
+							bool early;
+							/**
+							 * \~russian
+							 * @brief Флаг отправки пакета по прежнему пути соединения. Окно перегрузки и
+							 *        оценка задержки характеризуют конкретный путь, поэтому подтверждения
+							 *        и потери пакетов прежнего пути на состояние нового не влияют: их
+							 *        содержимое переотправляется, но контроль перегрузки они не трогают
+							 *        (RFC 9000 §9.4)
+							 *
+							 * \~english
+							 * @brief Flag of sending of a packet by the previous path of the connection. The congestion window and
+							 *        the estimation of the delay characterise a concrete path, therefore the acknowledgments
+							 *        and the losses of the packets of the previous path do not affect the state of the new one: their
+							 *        contents is retransmitted, but the congestion control they do not touch
+							 *        (RFC 9000 §9.4)
+							 *
+							 * \~
+							 */
+							bool stale;
+							// Флаг наличия фрейма HANDSHAKE_DONE в пакете
+							bool handshakeDone;
+						public:
+							// Размер пакета в октетах (для congestion control)
+							size_t size;
+							// Номер отправленного пакета
+							uint64_t pn;
+							// Время отправки пакета в миллисекундах
+							uint64_t time;
+							// Токен PING приложения для уведомления о подтверждении или потере
+							uint64_t pingToken;
+						public:
+							// Отправленные блоки данных потоков приложения (для ретрансмиссии): инлайн-хранилище на типовой пакет
+							small_vector_t <chunk_t, 2> stream;
+						public:
+							// Отправленные CRYPTO-данные пакета со смещениями (для ретрансмиссии)
+							vector <std::pair <uint64_t, string>> crypto;
+							// Отправленные управляющие фреймы: тип и идентификатор потока (для повтора при потере)
+							vector <std::pair <frame_t, uint64_t>> control;
+						public:
+							/**
+							 * \~russian
+							 * @brief Удалённое присваивание записи отправленного пакета
+							 *
+							 * \~english
+							 * @brief Deleted assignment of the sent packet record
+							 *
+							 * \~
+							 */
+							Sent & operator = (const Sent &) noexcept = delete;
+							/**
+							 * \~russian
+							 * @brief Перемещающее присваивание записи отправленного пакета
+							 *
+							 * \~english
+							 * @brief Move assignment of the sent packet record
+							 *
+							 * \~
+							 */
+							Sent & operator = (Sent && other) noexcept = default;
+						public:
+							/**
+							 * \~russian
+							 * @brief Удалённое копирование записи отправленного пакета
+							 *
+							 * \~english
+							 * @brief Deleted copying of the sent packet record
+							 *
+							 * \~
+							 */
+							Sent(const Sent &) noexcept = delete;
+							/**
+							 * \~russian
+							 * @brief Перемещение записи отправленного пакета
+							 *
+							 * \~english
+							 * @brief Moving of the sent packet record
+							 *
+							 * \~
+							 */
+							Sent(Sent && other) noexcept = default;
+						public:
+							/**
+							 * \~russian
+							 * @brief Конструктор класса учёта отправленного ack-eliciting пакета
+							 *
+							 * \~english
+							 * @brief Constructor for the class that tracks sent ack-eliciting packets
+							 *
+							 * \~
+							 */
+							explicit Sent() noexcept;
 					} sent_t;
 					/**
 					 * \~russian
-					 * @brief Структура состояния одного потока приложения (RFC 9000 §3)
+					 * @brief Класс состояния одного потока приложения (RFC 9000 §3)
 					 *
 					 * \~english
-					 * @brief Structure of the state of a single stream of the application (RFC 9000 §3)
+					 * @brief Class of the state of a single stream of the application (RFC 9000 §3)
 					 *
 					 * \~
 					 */
-					typedef struct __AWH_SHARED_EXPORT__ Stream {
-						// Смещение начала буфера исходящих данных в потоке
-						uint64_t txOffset;
-						// Буфер исходящих данных потока (ожидают упаковки в пакеты)
-						string txBuffer;
-						/**
-						 * \~russian
-						 * @brief Pull-источник данных тела потока (пусто - не задан). Если задан, движок сам
-						 *        дозаполняет txBuffer из источника при упаковке, пока не открыт eof; ставится
-						 *        методом dataSource(). Альтернатива постановке данных через send()
-						 *
-						 * \~english
-						 * @brief Pull-source of the data of the stream body (empty - not set). If set, the engine itself
-						 *        refills the txBuffer from the source on packing, while the eof is not opened; set by
-						 *        the dataSource() method. An alternative to putting the data through send()
-						 *
-						 * \~
-						 */
-						data_source_callback_t txSource;
-						/**
-						 * \~russian
-						 * @brief Количество уже упакованных октетов в начале буфера. Упакованные
-						 *        данные не вырезаются сразу: вырезание сдвигает весь остаток буфера,
-						 *        что даёт квадратичную стоимость на длинных передачах. Освобождение
-						 *        выполняется уплотнением, когда потреблённая часть занимает
-						 *        существенную долю буфера
-						 *
-						 * \~english
-						 * @brief Number of the already packed octets at the beginning of the buffer. The packed
-						 *        data are not cut out at once: a cutting shifts the whole remainder of the buffer,
-						 *        which gives a quadratic cost on long transfers. The release
-						 *        is performed by a compaction when the consumed part occupies
-						 *        a significant share of the buffer
-						 *
-						 * \~
-						 */
-						size_t txCursor;
-						/**
-						 * \~russian
-						 * @brief Смещение непрерывно подтверждённого префикса отправленных данных.
-						 *        Буфер отправки удерживает отправленные, но ещё не подтверждённые
-						 *        данные для их ретрансмиссии по ссылке из учётной записи пакета,
-						 *        а уплотнением освобождается лишь подтверждённая часть (RFC 9000 §13.3)
-						 *
-						 * \~english
-						 * @brief Offset of the continuously acknowledged prefix of the sent data.
-						 *        The send buffer holds the sent but not yet acknowledged
-						 *        data for their retransmission by a reference from an account record of a packet,
-						 *        and a compaction releases only the acknowledged part (RFC 9000 §13.3)
-						 *
-						 * \~
-						 */
-						uint64_t txAcked;
-						/**
-						 * \~russian
-						 * @brief Подтверждённые блоки отправленных данных, идущие не по порядку.
-						 *        Отправленные блоки примыкают вплотную и не пересекаются, поэтому
-						 *        ключ - смещение начала блока, значение - смещение его конца:
-						 *        подтверждённый префикс продвигается по цепочке примыкающих блоков
-						 *
-						 * \~english
-						 * @brief The acknowledged blocks of the sent data going not in order.
-						 *        The sent blocks adjoin tightly and do not intersect, therefore the
-						 *        key is the offset of the beginning of a block, the value is the offset of its end:
-						 *        the acknowledged prefix moves along the chain of the adjoining blocks
-						 *
-						 * \~
-						 */
-						map <uint64_t, uint64_t> txPending;
-						// Лимит отправки потока от удалённого эндпоинта (MAX_STREAM_DATA)
-						uint64_t txMax;
-						// Флаг постановки завершения потока приложением (FIN)
-						bool txFin;
-						// Флаг выполненной отправки завершения потока (FIN)
-						bool txFinSent;
-						// Флаг необходимости отправки фрейма RESET_STREAM
-						bool txReset;
-						// Флаг выполненной отправки фрейма RESET_STREAM
-						bool txResetSent;
-						// Код ошибки приложения фрейма RESET_STREAM
-						uint64_t txResetCode;
-						// Флаг необходимости отправки фрейма STREAM_DATA_BLOCKED
-						bool txBlocked;
-						// Лимит, о блокировке которым уже уведомлён удалённый эндпоинт
-						uint64_t txBlockedAt;
-						/**
-						 * \~russian
-						 * @brief Флаг поданного сигнала writable для текущего заполнения буфера отправки.
-						 *        Взводится (false) при частичном приёме в send() - буфер достиг верхней
-						 *        водяной метки; сбрасывается подачей сигнала при падении буфера ниже нижней
-						 *        метки, чтобы на одно заполнение приходился ровно один сигнал возобновления
-						 *
-						 * \~english
-						 * @brief Flag of the already given signal writable for the current filling of the send buffer.
-						 *        Raised (false) at a partial acceptance in send() - the buffer reached the upper
-						 *        high-water mark; dropped by giving the signal when the buffer falls below the lower
-						 *        mark, so that one signal of the resumption falls on one filling
-						 *
-						 * \~
-						 */
-						bool writableNotified;
-						// Смещение непрерывно собранных входящих данных потока
-						uint64_t rxOffset;
-						// Наибольшее принятое смещение данных потока (для flow control)
-						uint64_t rxHigh;
-						// Буфер сборки входящих данных потока по смещениям
-						map <uint64_t, string> rxBuffer;
-						// Собранные непрерывные данные потока на переиспользуемых блоках (ожидают выдачи приложению)
-						chunked_fifo_t rxReady;
-						// Анонсированный лимит приёма потока (MAX_STREAM_DATA)
-						uint64_t rxMax;
-						// Флаг необходимости отправки обновлённого лимита MAX_STREAM_DATA
-						bool rxMaxQueued;
-						// Флаг наличия финального размера потока (принят FIN или RESET_STREAM)
-						bool rxFin;
-						// Финальный размер потока в октетах
-						uint64_t rxFinal;
-						// Флаг выданного приложению завершения потока (FIN)
-						bool rxFinDelivered;
-						// Количество данных потока, учтённых потреблёнными в flow control соединения
-						uint64_t rxCounted;
-						// Флаг аварийного завершения потока удалённым эндпоинтом (RESET_STREAM)
-						bool rxReset;
-						// Код ошибки приложения принятого фрейма RESET_STREAM
-						uint64_t rxResetCode;
-						// Флаг необходимости отправки фрейма STOP_SENDING
-						bool stopQueued;
-						// Флаг выполненной отправки фрейма STOP_SENDING
-						bool stopSent;
-						// Код ошибки приложения фрейма STOP_SENDING
-						uint64_t stopCode;
-						// Флаг учтённого завершения потока в лимите MAX_STREAMS
-						bool credited;
-						/**
-						 * \~russian
-						 * @brief Флаг присутствия потока в списке готовых к выдаче. Означает
-						 *        именно членство в списке, а не готовность: готовность
-						 *        перевычисляется при чтении списка, поэтому поток попадает
-						 *        в него не более одного раза
-						 *
-						 * \~english
-						 * @brief Flag of the presence of a stream in the list of those ready for issuing. Means
-						 *        exactly a membership in the list, and not a readiness: the readiness
-						 *        is recomputed on reading the list, therefore a stream gets into
-						 *        it not more than once
-						 *
-						 * \~
-						 */
-						bool queued;
-						/**
-						 * \~russian
-						 * @brief Флаг присутствия потока в списке ожидающих управляющих фреймов.
-						 *        По аналогии с `queued` означает членство в списке, а не наличие
-						 *        фрейма: наличие перевычисляется при обходе списка, поэтому поток
-						 *        попадает в него не более одного раза, а обход управляющих фреймов
-						 *        идёт по нему вместо всего списка потоков
-						 *
-						 * \~english
-						 * @brief Flag of the presence of a stream in the list of those waiting for the control frames.
-						 *        By analogy with `queued` means a membership in the list, and not the presence
-						 *        of a frame: the presence is recomputed on walking the list, therefore a stream
-						 *        gets into it not more than once, and the walk over the control frames
-						 *        goes by it instead of the whole list of the streams
-						 *
-						 * \~
-						 */
-						bool controlPending;
-						/**
-						 * \~russian
-						 * @brief Конструктор структуры "Stream"
-						 *
-						 * \~english
-						 * @brief Constructor of the structure "Stream"
-						 *
-						 * \~
-						 */
-						explicit Stream() noexcept;
+					typedef class __AWH_SHARED_EXPORT__ Stream {
+						public:
+							/**
+							 * \~russian
+							 * @brief Структура параметров исходящих данных
+							 *
+							 * \~english
+							 * @brief Structure of output data parameters
+							 *
+							 * \~
+							 */
+							typedef struct TX {
+								// Флаг постановки завершения потока приложением (FIN)
+								bool fin;
+								// Флаг необходимости отправки фрейма RESET_STREAM
+								bool reset;
+								// Флаг необходимости отправки фрейма STREAM_DATA_BLOCKED
+								bool blocked;
+								// Флаг выполненной отправки завершения потока (FIN)
+								bool finSent;
+								// Флаг выполненной отправки фрейма RESET_STREAM
+								bool resetSent;
+								// Лимит отправки потока от удалённого эндпоинта (MAX_STREAM_DATA)
+								uint64_t max;
+								/**
+								 * \~russian
+								 * @brief Количество уже упакованных октетов в начале буфера. Упакованные
+								 *        данные не вырезаются сразу: вырезание сдвигает весь остаток буфера,
+								 *        что даёт квадратичную стоимость на длинных передачах. Освобождение
+								 *        выполняется уплотнением, когда потреблённая часть занимает
+								 *        существенную долю буфера
+								 *
+								 * \~english
+								 * @brief Number of the already packed octets at the beginning of the buffer. The packed
+								 *        data are not cut out at once: a cutting shifts the whole remainder of the buffer,
+								 *        which gives a quadratic cost on long transfers. The release
+								 *        is performed by a compaction when the consumed part occupies
+								 *        a significant share of the buffer
+								 *
+								 * \~
+								 */
+								size_t cursor;
+								/**
+								 * \~russian
+								 * @brief Смещение непрерывно подтверждённого префикса отправленных данных.
+								 *        Буфер отправки удерживает отправленные, но ещё не подтверждённые
+								 *        данные для их ретрансмиссии по ссылке из учётной записи пакета,
+								 *        а уплотнением освобождается лишь подтверждённая часть (RFC 9000 §13.3)
+								 *
+								 * \~english
+								 * @brief Offset of the continuously acknowledged prefix of the sent data.
+								 *        The send buffer holds the sent but not yet acknowledged
+								 *        data for their retransmission by a reference from an account record of a packet,
+								 *        and a compaction releases only the acknowledged part (RFC 9000 §13.3)
+								 *
+								 * \~
+								 */
+								uint64_t acked;
+								// Смещение начала буфера исходящих данных в потоке
+								uint64_t offset;
+								// Код ошибки приложения фрейма RESET_STREAM
+								uint64_t resetCode;
+								// Лимит, о блокировке которым уже уведомлён удалённый эндпоинт
+								uint64_t blockedAt;
+								// Буфер исходящих данных потока (ожидают упаковки в пакеты)
+								string buffer;
+								/**
+								 * \~russian
+								 * @brief Pull-источник данных тела потока (пусто - не задан). Если задан, движок сам
+								 *        дозаполняет tx.buffer из источника при упаковке, пока не открыт eof; ставится
+								 *        методом dataSource(). Альтернатива постановке данных через send()
+								 *
+								 * \~english
+								 * @brief Pull-source of the data of the stream body (empty - not set). If set, the engine itself
+								 *        refills the tx.buffer from the source on packing, while the eof is not opened; set by
+								 *        the dataSource() method. An alternative to putting the data through send()
+								 *
+								 * \~
+								 */
+								data_source_callback_t source;
+								/**
+								 * \~russian
+								 * @brief Подтверждённые блоки отправленных данных, идущие не по порядку.
+								 *        Отправленные блоки примыкают вплотную и не пересекаются, поэтому
+								 *        ключ - смещение начала блока, значение - смещение его конца:
+								 *        подтверждённый префикс продвигается по цепочке примыкающих блоков
+								 *
+								 * \~english
+								 * @brief The acknowledged blocks of the sent data going not in order.
+								 *        The sent blocks adjoin tightly and do not intersect, therefore the
+								 *        key is the offset of the beginning of a block, the value is the offset of its end:
+								 *        the acknowledged prefix moves along the chain of the adjoining blocks
+								 *
+								 * \~
+								 */
+								map <uint64_t, uint64_t> pending;
+								/**
+								 * \~russian
+								 * @brief Конструктор структуры параметров исходящих данных
+								 *
+								 * \~english
+								 * @brief Outgoing data parameter structure builder
+								 *
+								 * \~
+								 */
+								explicit TX() noexcept;
+							} tx_t;
+							/**
+							 * \~russian
+							 * @brief Структура параметров входящих данных
+							 *
+							 * \~english
+							 * @brief Structure of input data parameters
+							 *
+							 * \~
+							 */
+							typedef struct RX {
+								// Флаг наличия финального размера потока (принят FIN или RESET_STREAM)
+								bool fin;
+								// Флаг аварийного завершения потока удалённым эндпоинтом (RESET_STREAM)
+								bool reset;
+								// Флаг необходимости отправки обновлённого лимита MAX_STREAM_DATA
+								bool maxQueued;
+								// Флаг выданного приложению завершения потока (FIN)
+								bool finDelivered;
+								// Анонсированный лимит приёма потока (MAX_STREAM_DATA)
+								uint64_t max;
+								// Наибольшее принятое смещение данных потока (для flow control)
+								uint64_t high;
+								// Финальный размер потока в октетах
+								uint64_t final;
+								// Смещение непрерывно собранных входящих данных потока
+								uint64_t offset;
+								// Количество данных потока, учтённых потреблёнными в flow control соединения
+								uint64_t counted;
+								// Код ошибки приложения принятого фрейма RESET_STREAM
+								uint64_t resetCode;
+								// Собранные непрерывные данные потока на переиспользуемых блоках (ожидают выдачи приложению)
+								chunked_fifo_t ready;
+								// Буфер сборки входящих данных потока по смещениям
+								map <uint64_t, string> buffer;
+								/**
+								 * \~russian
+								 * @brief Конструктор структуры параметров входящих данных
+								 *
+								 * \~english
+								 * @brief Input data parameter structure builder
+								 *
+								 * \~
+								 */
+								explicit RX() noexcept;
+							} rx_t;
+						public:
+							/**
+							 * \~russian
+							 * @brief Флаг присутствия потока в списке готовых к выдаче. Означает
+							 *        именно членство в списке, а не готовность: готовность
+							 *        перевычисляется при чтении списка, поэтому поток попадает
+							 *        в него не более одного раза
+							 *
+							 * \~english
+							 * @brief Flag of the presence of a stream in the list of those ready for issuing. Means
+							 *        exactly a membership in the list, and not a readiness: the readiness
+							 *        is recomputed on reading the list, therefore a stream gets into
+							 *        it not more than once
+							 *
+							 * \~
+							 */
+							bool queued;
+							// Флаг учтённого завершения потока в лимите MAX_STREAMS
+							bool credited;
+							// Флаг выполненной отправки фрейма STOP_SENDING
+							bool stopSent;
+							// Флаг необходимости отправки фрейма STOP_SENDING
+							bool stopQueued;
+							/**
+							 * \~russian
+							 * @brief Флаг присутствия потока в списке ожидающих управляющих фреймов.
+							 *        По аналогии с `queued` означает членство в списке, а не наличие
+							 *        фрейма: наличие перевычисляется при обходе списка, поэтому поток
+							 *        попадает в него не более одного раза, а обход управляющих фреймов
+							 *        идёт по нему вместо всего списка потоков
+							 *
+							 * \~english
+							 * @brief Flag of the presence of a stream in the list of those waiting for the control frames.
+							 *        By analogy with `queued` means a membership in the list, and not the presence
+							 *        of a frame: the presence is recomputed on walking the list, therefore a stream
+							 *        gets into it not more than once, and the walk over the control frames
+							 *        goes by it instead of the whole list of the streams
+							 *
+							 * \~
+							 */
+							bool controlPending;
+							/**
+							 * \~russian
+							 * @brief Флаг поданного сигнала writable для текущего заполнения буфера отправки.
+							 *        Взводится (false) при частичном приёме в send() - буфер достиг верхней
+							 *        водяной метки; сбрасывается подачей сигнала при падении буфера ниже нижней
+							 *        метки, чтобы на одно заполнение приходился ровно один сигнал возобновления
+							 *
+							 * \~english
+							 * @brief Flag of the already given signal writable for the current filling of the send buffer.
+							 *        Raised (false) at a partial acceptance in send() - the buffer reached the upper
+							 *        high-water mark; dropped by giving the signal when the buffer falls below the lower
+							 *        mark, so that one signal of the resumption falls on one filling
+							 *
+							 * \~
+							 */
+							bool writableNotified;
+						public:
+							// Код ошибки приложения фрейма STOP_SENDING
+							uint64_t stopCode;
+						public:
+							// Параметры исходящих данных
+							tx_t tx;
+							// Параметры входящих данных
+							rx_t rx;
+						public:
+							/**
+							 * \~russian
+							 * @brief Конструктор класса состояния одного потока приложения
+							 *
+							 * \~english
+							 * @brief Constructor for the state class of a single application thread
+							 *
+							 * \~
+							 */
+							explicit Stream() noexcept;
 					} stream_data_t;
 					/**
 					 * \~russian
-					 * @brief Структура состояния одного пространства номеров пакетов
+					 * @brief Класс состояния одного пространства номеров пакетов
 					 *
 					 * \~english
-					 * @brief Structure of the state of a single space of the numbers of the packets
+					 * @brief Class of the state of a single space of the numbers of the packets
 					 *
 					 * \~
 					 */
-					typedef struct __AWH_SHARED_EXPORT__ Space {
-						// Номер следующего отправляемого пакета
-						uint64_t txPn;
-						// Наибольший номер пакета, подтверждённый пиром
-						uint64_t largestAcked;
-						// Флаг наличия подтверждений от пира
-						bool hasAcked;
-						// Наибольший принятый номер пакета
-						uint64_t largestRx;
-						// Флаг приёма хотя бы одного пакета
-						bool hasRx;
-						/**
-						 * \~russian
-						 * @brief Битовая маска приёма 64 номеров пакетов ниже наибольшего принятого:
-						 *        бит i соответствует номеру largestRx - (i + 1). Служит защитой от
-						 *        повторной обработки пакета и не зависит от прореживания списка
-						 *        диапазонов ranges, который хранится только для сборки фреймов ACK
-						 *
-						 * \~english
-						 * @brief Bit mask of the acceptance of 64 numbers of the packets below the largest received:
-						 *        bit i corresponds to the number largestRx - (i + 1). Serves as a protection
-						 *        against a repeated processing of a packet and does not depend on the thinning of the list
-						 *        of the ranges, which is stored only for the assembling of the ACK frames
-						 *
-						 * \~
-						 */
-						uint64_t dedup;
-						// Флаг необходимости отправки подтверждения (принят ack-eliciting пакет)
-						bool ackElicited;
-						// Флаг необходимости немедленного подтверждения без задержки (принят пакет вне очереди, RFC 9000 §13.2.1)
-						bool ackImmediate;
-						/**
-						 * \~russian
-						 * @brief Время приёма ack-eliciting пакета, породившего необходимость
-						 *        подтверждения. Разница с временем отправки подтверждения
-						 *        кодируется полем Ack Delay фрейма ACK (RFC 9000 §19.3)
-						 *
-						 * \~english
-						 * @brief Time of the acceptance of an ack-eliciting packet that gave rise to the necessity
-						 *        of the acknowledgment. The difference with the time of sending the acknowledgment
-						 *        is encoded by the Ack Delay field of the ACK frame (RFC 9000 §19.3)
-						 *
-						 * \~
-						 */
-						uint64_t ackTime;
-						// Диапазоны принятых номеров пакетов в порядке убывания
-						vector <frame::range_t> ranges;
-						/**
-						 * \~russian
-						 * @brief Счётчики принятых пакетов по маркировке ECN заголовка IP-пакета.
-						 *        Эхом возвращаются пиру во фрейме ACK_ECN, по их приросту он судит
-						 *        о перегрузке пути, не дожидаясь потерь (RFC 9000 §13.4)
-						 *
-						 * \~english
-						 * @brief Counters of the accepted packets by the ECN marking of the header of an IP packet.
-						 *        Returned by an echo to the peer in the ACK_ECN frame, by their growth he judges
-						 *        about the overload of the path without waiting for the losses (RFC 9000 §13.4)
-						 *
-						 * \~
-						 */
-						uint64_t ect0;
-						// Счётчик принятых пакетов с маркировкой ECT(1)
-						uint64_t ect1;
-						// Счётчик принятых пакетов с маркировкой CE
-						uint64_t ce;
-						// Наибольший принятый от пира счётчик пакетов с маркировкой CE
-						uint64_t peerCe;
-						// Наибольший принятый от пира счётчик пакетов с маркировкой ECT(0)
-						uint64_t peerEct0;
-						// Наибольший принятый от пира счётчик пакетов с маркировкой ECT(1)
-						uint64_t peerEct1;
-						// Флаг приёма счётчиков ECN от пира
-						bool hasPeerEcn;
-						/**
-						 * \~russian
-						 * @brief Количество пакетов пространства, отправленных с маркировкой поддержки
-						 *        ECN. Счётчики маркировок удалённого узла не вправе его превышать -
-						 *        иначе счётчики недостоверны (RFC 9000 §13.4.2.1)
-						 *
-						 * \~english
-						 * @brief Number of the packets of the space sent with a marking of the support
-						 *        of the ECN. The counters of the markings of the remote node have no right to exceed it -
-						 *        otherwise the counters are unreliable (RFC 9000 §13.4.2.1)
-						 *
-						 * \~
-						 */
-						uint64_t ecnSent;
-						// Смещение начала буфера исходящих CRYPTO-данных в потоке уровня
-						uint64_t txOffset;
-						// Буфер исходящих CRYPTO-данных уровня (ожидают упаковки в пакеты)
-						string txBuffer;
-						// Смещение непрерывно собранных входящих CRYPTO-данных уровня
-						uint64_t rxOffset;
-						// Буфер сборки входящих CRYPTO-данных по смещениям
-						map <uint64_t, string> rxBuffer;
-						// Суммарный размер буферизированных CRYPTO-данных (учитывается инкрементально)
-						size_t rxBuffered;
-						// Список отправленных и ещё не подтверждённых ack-eliciting пакетов
-						vector <sent_t> sent;
-						// Очередь ретрансмиссии CRYPTO-данных со смещениями (RFC 9002 §6.3)
-						deque <std::pair <uint64_t, string>> rtxQueue;
-						// Время детекта потерь пакетов пространства (RFC 9002 §6.1.2)
-						uint64_t lossTime;
-						// Флаг взведённого таймера детекта потерь
-						bool hasLossTime;
-						// Время отправки последнего ack-eliciting пакета (RFC 9002 §6.2.1)
-						uint64_t lastElicited;
-						// Флаг наличия отправленных ack-eliciting пакетов
-						bool hasElicited;
-						// Флаг необходимости отправки зондирующего фрейма PING (RFC 9002 §6.2.4)
-						bool pingQueued;
-						/**
-						 * \~russian
-						 * @brief Удалённое присваивание состояния пространства пакетов
-						 *
-						 * \~english
-						 * @brief Deleted assignment of the packet space state
-						 *
-						 * \~
-						 */
-						Space & operator = (const Space &) noexcept = delete;
-						/**
-						 * \~russian
-						 * @brief Перемещающее присваивание состояния пространства пакетов
-						 *
-						 * \~english
-						 * @brief Move assignment of the packet space state
-						 *
-						 * \~
-						 */
-						Space & operator = (Space && other) noexcept = default;
-						/**
-						 * \~russian
-						 * @brief Удалённое копирование состояния пространства пакетов
-						 *
-						 * \~english
-						 * @brief Deleted copying of the packet space state
-						 *
-						 * \~
-						 */
-						Space(const Space &) noexcept = delete;
-						/**
-						 * \~russian
-						 * @brief Перемещение состояния пространства пакетов
-						 *
-						 * \~english
-						 * @brief Moving of the packet space state
-						 *
-						 * \~
-						 */
-						Space(Space && other) noexcept = default;
-						/**
-						 * \~russian
-						 * @brief Конструктор структуры "Space"
-						 *
-						 * \~english
-						 * @brief Constructor of the structure "Space"
-						 *
-						 * \~
-						 */
-						explicit Space() noexcept;
+					typedef class __AWH_SHARED_EXPORT__ Space {
+						public:
+							/**
+							 * \~russian
+							 * @brief Структура параметров исходящих данных
+							 *
+							 * \~english
+							 * @brief Structure of output data parameters
+							 *
+							 * \~
+							 */
+							typedef struct TX {
+								// Номер следующего отправляемого пакета
+								uint64_t pn;
+								// Смещение начала буфера исходящих CRYPTO-данных в потоке уровня
+								uint64_t offset;
+								// Буфер исходящих CRYPTO-данных уровня (ожидают упаковки в пакеты)
+								string buffer;
+								/**
+								 * \~russian
+								 * @brief Конструктор структуры параметров исходящих данных
+								 *
+								 * \~english
+								 * @brief Outgoing data parameter structure builder
+								 *
+								 * \~
+								 */
+								explicit TX() noexcept;
+							} tx_t;
+							/**
+							 * \~russian
+							 * @brief Структура параметров входящих данных
+							 *
+							 * \~english
+							 * @brief Structure of input data parameters
+							 *
+							 * \~
+							 */
+							typedef struct RX {
+								// Флаг приёма хотя бы одного пакета
+								bool has;
+								// Суммарный размер буферизированных CRYPTO-данных (учитывается инкрементально)
+								size_t buffered;
+								// Смещение непрерывно собранных входящих CRYPTO-данных уровня
+								uint64_t offset;
+								// Наибольший принятый номер пакета
+								uint64_t largest;
+								// Буфер сборки входящих CRYPTO-данных по смещениям
+								map <uint64_t, string> buffer;
+								/**
+								 * \~russian
+								 * @brief Конструктор структуры параметров входящих данных
+								 *
+								 * \~english
+								 * @brief Input data parameter structure builder
+								 *
+								 * \~
+								 */
+								explicit RX() noexcept;
+							} rx_t;
+						public:
+							// Флаг наличия подтверждений от пира
+							bool hasAcked;
+							// Флаг приёма счётчиков ECN от пира
+							bool hasPeerEcn;
+							// Флаг необходимости отправки зондирующего фрейма PING (RFC 9002 §6.2.4)
+							bool pingQueued;
+							// Флаг взведённого таймера детекта потерь
+							bool hasLossTime;
+							// Флаг наличия отправленных ack-eliciting пакетов
+							bool hasElicited;
+							// Флаг необходимости отправки подтверждения (принят ack-eliciting пакет)
+							bool ackElicited;
+							// Флаг необходимости немедленного подтверждения без задержки (принят пакет вне очереди, RFC 9000 §13.2.1)
+							bool ackImmediate;
+						public:
+							// Счётчик принятых пакетов с маркировкой CE
+							uint64_t ce;
+							/**
+							 * \~russian
+							 * @brief Счётчики принятых пакетов по маркировке ECN заголовка IP-пакета.
+							 *        Эхом возвращаются пиру во фрейме ACK_ECN, по их приросту он судит
+							 *        о перегрузке пути, не дожидаясь потерь (RFC 9000 §13.4)
+							 *
+							 * \~english
+							 * @brief Counters of the accepted packets by the ECN marking of the header of an IP packet.
+							 *        Returned by an echo to the peer in the ACK_ECN frame, by their growth he judges
+							 *        about the overload of the path without waiting for the losses (RFC 9000 §13.4)
+							 *
+							 * \~
+							 */
+							uint64_t ect0;
+							// Счётчик принятых пакетов с маркировкой ECT(1)
+							uint64_t ect1;
+							/**
+							 * \~russian
+							 * @brief Битовая маска приёма 64 номеров пакетов ниже наибольшего принятого:
+							 *        бит i соответствует номеру largestRx - (i + 1). Служит защитой от
+							 *        повторной обработки пакета и не зависит от прореживания списка
+							 *        диапазонов ranges, который хранится только для сборки фреймов ACK
+							 *
+							 * \~english
+							 * @brief Bit mask of the acceptance of 64 numbers of the packets below the largest received:
+							 *        bit i corresponds to the number largestRx - (i + 1). Serves as a protection
+							 *        against a repeated processing of a packet and does not depend on the thinning of the list
+							 *        of the ranges, which is stored only for the assembling of the ACK frames
+							 *
+							 * \~
+							 */
+							uint64_t dedup;
+							// Наибольший принятый от пира счётчик пакетов с маркировкой CE
+							uint64_t peerCe;
+							// Наибольший принятый от пира счётчик пакетов с маркировкой ECT(0)
+							uint64_t peerEct0;
+							// Наибольший принятый от пира счётчик пакетов с маркировкой ECT(1)
+							uint64_t peerEct1;
+							/**
+							 * \~russian
+							 * @brief Количество пакетов пространства, отправленных с маркировкой поддержки
+							 *        ECN. Счётчики маркировок удалённого узла не вправе его превышать -
+							 *        иначе счётчики недостоверны (RFC 9000 §13.4.2.1)
+							 *
+							 * \~english
+							 * @brief Number of the packets of the space sent with a marking of the support
+							 *        of the ECN. The counters of the markings of the remote node have no right to exceed it -
+							 *        otherwise the counters are unreliable (RFC 9000 §13.4.2.1)
+							 *
+							 * \~
+							 */
+							uint64_t ecnSent;
+							/**
+							 * \~russian
+							 * @brief Время приёма ack-eliciting пакета, породившего необходимость
+							 *        подтверждения. Разница с временем отправки подтверждения
+							 *        кодируется полем Ack Delay фрейма ACK (RFC 9000 §19.3)
+							 *
+							 * \~english
+							 * @brief Time of the acceptance of an ack-eliciting packet that gave rise to the necessity
+							 *        of the acknowledgment. The difference with the time of sending the acknowledgment
+							 *        is encoded by the Ack Delay field of the ACK frame (RFC 9000 §19.3)
+							 *
+							 * \~
+							 */
+							uint64_t ackTime;
+							// Время детекта потерь пакетов пространства (RFC 9002 §6.1.2)
+							uint64_t lossTime;
+							// Наибольший номер пакета, подтверждённый пиром
+							uint64_t largestAcked;
+							// Время отправки последнего ack-eliciting пакета (RFC 9002 §6.2.1)
+							uint64_t lastElicited;
+						public:
+							// Параметры исходящих данных
+							tx_t tx;
+							// Параметры входящих данных
+							rx_t rx;
+						public:
+							// Список отправленных и ещё не подтверждённых ack-eliciting пакетов
+							vector <sent_t> sent;
+							// Диапазоны принятых номеров пакетов в порядке убывания
+							vector <frame::range_t> ranges;
+						public:
+							// Очередь ретрансмиссии CRYPTO-данных со смещениями (RFC 9002 §6.3)
+							deque <std::pair <uint64_t, string>> rtxQueue;
+						public:
+							/**
+							 * \~russian
+							 * @brief Удалённое присваивание состояния пространства пакетов
+							 *
+							 * \~english
+							 * @brief Deleted assignment of the packet space state
+							 *
+							 * \~
+							 */
+							Space & operator = (const Space &) noexcept = delete;
+							/**
+							 * \~russian
+							 * @brief Перемещающее присваивание состояния пространства пакетов
+							 *
+							 * \~english
+							 * @brief Move assignment of the packet space state
+							 *
+							 * \~
+							 */
+							Space & operator = (Space && other) noexcept = default;
+						public:
+							/**
+							 * \~russian
+							 * @brief Удалённое копирование состояния пространства пакетов
+							 *
+							 * \~english
+							 * @brief Deleted copying of the packet space state
+							 *
+							 * \~
+							 */
+							Space(const Space &) noexcept = delete;
+							/**
+							 * \~russian
+							 * @brief Перемещение состояния пространства пакетов
+							 *
+							 * \~english
+							 * @brief Moving of the packet space state
+							 *
+							 * \~
+							 */
+							Space(Space && other) noexcept = default;
+						public:
+							/**
+							 * \~russian
+							 * @brief Конструктор класса состояния одного пространства номеров пакетов
+							 *
+							 * \~english
+							 * @brief Constructor for the state class of a single packet-sequence-number space
+							 *
+							 * \~
+							 */
+							explicit Space() noexcept;
 					} space_data_t;
 					/**
 					 * \~russian
@@ -1013,30 +1154,26 @@ namespace awh {
 					 * \~
 					 */
 					typedef struct __AWH_SHARED_EXPORT__ Path {
-						// Флаг ожидания ответа на отправленную проверку пути (RFC 9000 §8.2)
-						bool pending;
 						// Флаг необходимости отправки фрейма PATH_CHALLENGE
 						bool queued;
-						// Флаг подтверждённой достижимости пути
-						bool validated;
+						// Флаг ожидания ответа на отправленную проверку пути (RFC 9000 §8.2)
+						bool pending;
 						/**
 						 * \~russian
-						 * @brief Очередь данных принятых проверок пути: на каждый принятый фрейм
-						 *        PATH_CHALLENGE отправляется свой фрейм PATH_RESPONSE с его данными,
-						 *        поэтому одного слота недостаточно - вторая проверка, принятая до
-						 *        сборки ответа, затёрла бы первую (RFC 9000 §8.2.2)
+						 * @brief Флаг адресации собранной датаграммы предпочтительному адресу. Пока
+						 *        проверка не пройдена, соединение отправляет по двум адресам сразу,
+						 *        поэтому вызывающему коду сообщается адресат каждой датаграммы
 						 *
 						 * \~english
-						 * @brief Queue of the data of the accepted path validations: for every accepted
-						 *        PATH_CHALLENGE frame its own PATH_RESPONSE frame is sent with its data,
-						 *        therefore one slot is not enough - a second validation, accepted before
-						 *        the assembling of the answer, would overwrite the first (RFC 9000 §8.2.2)
+						 * @brief Flag of the addressing of the assembled datagram to the preferred address. While
+						 *        the validation is not passed, the connection sends to two addresses at once,
+						 *        therefore the calling code is informed of the addressee of each datagram
 						 *
 						 * \~
 						 */
-						deque <string> responses;
-						// Отправленные данные проверки достижимости пути
-						uint8_t probe[PATH_DATA_SIZE];
+						bool alternate;
+						// Флаг подтверждённой достижимости пути
+						bool validated;
 						/**
 						 * \~russian
 						 * @brief Флаг выполняемой проверки предпочтительного адреса сервера. Переезд
@@ -1057,22 +1194,6 @@ namespace awh {
 						bool relocating;
 						/**
 						 * \~russian
-						 * @brief Флаг адресации собранной датаграммы предпочтительному адресу. Пока
-						 *        проверка не пройдена, соединение отправляет по двум адресам сразу,
-						 *        поэтому вызывающему коду сообщается адресат каждой датаграммы
-						 *
-						 * \~english
-						 * @brief Flag of the addressing of the assembled datagram to the preferred address. While
-						 *        the validation is not passed, the connection sends to two addresses at once,
-						 *        therefore the calling code is informed of the addressee of each datagram
-						 *
-						 * \~
-						 */
-						bool alternate;
-						// Идентификатор соединения предпочтительного адреса сервера (RFC 9000 §5.1.1)
-						cid_t relocation;
-						/**
-						 * \~russian
 						 * @brief Дедлайн отказа от проверки достижимости пути в миллисекундах. Ответа
 						 *        на проверку можно не дождаться вовсе, и переотправлять её бесконечно
 						 *        незачем: по истечении дедлайна путь признаётся непригодным
@@ -1087,6 +1208,10 @@ namespace awh {
 						 * \~
 						 */
 						uint64_t deadline;
+						// Количество выполненных смен пути соединения
+						uint64_t migrations;
+						// Идентификатор соединения предпочтительного адреса сервера (RFC 9000 §5.1.1)
+						cid_t relocation;
 						/**
 						 * \~russian
 						 * @brief Адрес удалённого эндпоинта подтверждённого пути. Смена адреса при
@@ -1119,8 +1244,24 @@ namespace awh {
 						 * \~
 						 */
 						string previous;
-						// Количество выполненных смен пути соединения
-						uint64_t migrations;
+						/**
+						 * \~russian
+						 * @brief Очередь данных принятых проверок пути: на каждый принятый фрейм
+						 *        PATH_CHALLENGE отправляется свой фрейм PATH_RESPONSE с его данными,
+						 *        поэтому одного слота недостаточно - вторая проверка, принятая до
+						 *        сборки ответа, затёрла бы первую (RFC 9000 §8.2.2)
+						 *
+						 * \~english
+						 * @brief Queue of the data of the accepted path validations: for every accepted
+						 *        PATH_CHALLENGE frame its own PATH_RESPONSE frame is sent with its data,
+						 *        therefore one slot is not enough - a second validation, accepted before
+						 *        the assembling of the answer, would overwrite the first (RFC 9000 §8.2.2)
+						 *
+						 * \~
+						 */
+						deque <string> responses;
+						// Отправленные данные проверки достижимости пути
+						uint8_t probe[PATH_DATA_SIZE];
 						/**
 						 * \~russian
 						 * @brief Конструктор структуры "Path"
@@ -1142,18 +1283,14 @@ namespace awh {
 					 * \~
 					 */
 					typedef struct __AWH_SHARED_EXPORT__ Close {
-						// Код ошибки завершения соединения
-						uint64_t code;
 						// Флаг ошибки приложения при завершении соединения
 						bool app;
-						// Флаг постановки завершения соединения в очередь отправки
-						bool queued;
 						// Флаг выполненной отправки фрейма CONNECTION_CLOSE
 						bool sent;
-						// Количество принятых пакетов после отправки фрейма CONNECTION_CLOSE
-						uint64_t received;
-						// Порог принятых пакетов для повторной отправки CONNECTION_CLOSE (RFC 9000 §10.2.1)
-						uint64_t threshold;
+						// Флаг постановки завершения соединения в очередь отправки
+						bool queued;
+						// Код ошибки завершения соединения
+						uint64_t code;
 						/**
 						 * \~russian
 						 * @brief Дедлайн периода завершения соединения в миллисекундах: по его истечении
@@ -1170,6 +1307,10 @@ namespace awh {
 						 * \~
 						 */
 						uint64_t deadline;
+						// Количество принятых пакетов после отправки фрейма CONNECTION_CLOSE
+						uint64_t received;
+						// Порог принятых пакетов для повторной отправки CONNECTION_CLOSE (RFC 9000 §10.2.1)
+						uint64_t threshold;
 						// Причина завершения соединения
 						string reason;
 						/**
@@ -1185,22 +1326,51 @@ namespace awh {
 					} close_t;
 					/**
 					 * \~russian
-					 * @brief Структура состояния контроля перегрузки (RFC 9002 §7)
+					 * @brief Структура состояния контроллера перегрузки CUBIC (RFC 9438)
 					 *
 					 * \~english
-					 * @brief Structure of the state of the congestion control (RFC 9002 §7)
+					 * @brief State structure of the CUBIC congestion controller (RFC 9438)
+					 *
+					 * \~
+					 */
+					typedef struct __AWH_SHARED_EXPORT__ Cubic {
+						// Флаг заведённой эпохи сжатия
+						bool active;
+						// Период K в секундах
+						double period;
+						// Накопленная дробная часть прироста окна в октетах
+						double credit;
+						// Окно Reno-дружественной области W_est в октетах
+						double estimate;
+						// Время начала текущей эпохи сжатия в миллисекундах
+						uint64_t epoch;
+						// Окно перед сокращением cwnd_prior в октетах
+						uint64_t prior;
+						// Максимальное окно перед последним сокращением W_max в октетах
+						uint64_t maximum;
+						/**
+						 * \~russian
+						 * @brief Конструктор структуры "Cubic"
+						 *
+						 * \~english
+						 * @brief Constructor of the structure "Cubic"
+						 *
+						 * \~
+						 */
+						explicit Cubic() noexcept;
+					} cubic_t;
+					/**
+					 * \~russian
+					 * @brief Структура состояния контроля перегрузки (RFC 9002 §7, CUBIC RFC 9438)
+					 *
+					 * \~english
+					 * @brief Structure of the state of the congestion control (RFC 9002 §7, CUBIC RFC 9438)
 					 *
 					 * \~
 					 */
 					typedef struct __AWH_SHARED_EXPORT__ Congestion {
-						// Окно перегрузки в октетах
-						uint64_t window;
-						// Порог замедленного старта (RFC 9002 §7.3.1)
-						uint64_t threshold;
-						// Количество неподтверждённых октетов в полёте (RFC 9002 §B.2)
-						uint64_t inflight;
-						// Время начала периода восстановления (RFC 9002 §7.3.2)
-						uint64_t recovery;
+						// Флаг наличия хотя бы одного подтверждённого пакета
+						bool hasAcked;
 						// Флаг активного периода восстановления
 						bool inRecovery;
 						// Количество зондирующих пакетов, разрешённых сверх окна перегрузки (RFC 9002 §7.5)
@@ -1219,8 +1389,16 @@ namespace awh {
 						 * \~
 						 */
 						uint64_t acked;
-						// Флаг наличия хотя бы одного подтверждённого пакета
-						bool hasAcked;
+						// Окно перегрузки в октетах
+						uint64_t window;
+						// Время начала периода восстановления (RFC 9002 §7.3.2)
+						uint64_t recovery;
+						// Количество неподтверждённых октетов в полёте (RFC 9002 §B.2)
+						uint64_t inflight;
+						// Порог замедленного старта (RFC 9002 §7.3.1)
+						uint64_t threshold;
+						// Состояние контроллера CUBIC (RFC 9438)
+						cubic_t cubic;
 						/**
 						 * \~russian
 						 * @brief Конструктор структуры "Congestion"
@@ -1242,6 +1420,10 @@ namespace awh {
 					 * \~
 					 */
 					typedef struct __AWH_SHARED_EXPORT__ Rtt {
+						// Флаг наличия первого измерения задержки приёма-передачи
+						bool sampled;
+						// Счётчик срабатываний таймера PTO без подтверждений (RFC 9002 §6.2.1)
+						uint8_t ptoCount;
 						// Последняя измеренная задержка приёма-передачи
 						uint64_t latest;
 						// Минимальная измеренная задержка приёма-передачи
@@ -1250,10 +1432,6 @@ namespace awh {
 						uint64_t smoothed;
 						// Вариативность задержки приёма-передачи
 						uint64_t variation;
-						// Флаг наличия первого измерения задержки приёма-передачи
-						bool sampled;
-						// Счётчик срабатываний таймера PTO без подтверждений (RFC 9002 §6.2.1)
-						uint8_t ptoCount;
 						/**
 						 * \~russian
 						 * @brief Конструктор структуры "Rtt"
@@ -1277,18 +1455,20 @@ namespace awh {
 					typedef struct __AWH_SHARED_EXPORT__ Marking {
 						/**
 						 * \~russian
-						 * @brief Маркировка ECN обрабатываемой датаграммы. Действует на время разбора
-						 *        одной датаграммы: сетевого уровня соединение не имеет, и маркировку
-						 *        ему сообщает вызывающий код
+						 * @brief Флаг непройденной проверки пути на поддержку ECN. Путь может стирать
+						 *        маркировку либо удалённый узел может её не возвращать: маркировать
+						 *        далее бессмысленно, а счётчикам перегрузки доверять нельзя
+						 *        (RFC 9000 §13.4.2)
 						 *
 						 * \~english
-						 * @brief ECN marking of the datagram being processed. Acts for the time of the parsing of
-						 *        one datagram: the connection has no network level, and the marking
-						 *        is reported to it by the calling code
+						 * @brief Flag of the not passed path validation for the ECN support. A path can erase
+						 *        the marking or the remote node can not return it: to mark
+						 *        further is senseless, and the counters of the overload can not be trusted
+						 *        (RFC 9000 §13.4.2)
 						 *
 						 * \~
 						 */
-						event::ecn_t received;
+						bool failed;
 						/**
 						 * \~russian
 						 * @brief Флаг маркировки исходящих датаграмм поддержкой ECN. Устанавливается
@@ -1305,20 +1485,18 @@ namespace awh {
 						bool enabled;
 						/**
 						 * \~russian
-						 * @brief Флаг непройденной проверки пути на поддержку ECN. Путь может стирать
-						 *        маркировку либо удалённый узел может её не возвращать: маркировать
-						 *        далее бессмысленно, а счётчикам перегрузки доверять нельзя
-						 *        (RFC 9000 §13.4.2)
+						 * @brief Маркировка ECN обрабатываемой датаграммы. Действует на время разбора
+						 *        одной датаграммы: сетевого уровня соединение не имеет, и маркировку
+						 *        ему сообщает вызывающий код
 						 *
 						 * \~english
-						 * @brief Flag of the not passed path validation for the ECN support. A path can erase
-						 *        the marking or the remote node can not return it: to mark
-						 *        further is senseless, and the counters of the overload can not be trusted
-						 *        (RFC 9000 §13.4.2)
+						 * @brief ECN marking of the datagram being processed. Acts for the time of the parsing of
+						 *        one datagram: the connection has no network level, and the marking
+						 *        is reported to it by the calling code
 						 *
 						 * \~
 						 */
-						bool failed;
+						event::ecn_t received;
 						/**
 						 * \~russian
 						 * @brief Конструктор структуры "Marking"
@@ -1340,36 +1518,36 @@ namespace awh {
 					 * \~
 					 */
 					typedef struct __AWH_SHARED_EXPORT__ Limits {
-						// Количество открытых локально двунаправленных потоков
-						uint64_t openedBidi;
-						// Количество открытых локально однонаправленных потоков
-						uint64_t openedUni;
-						// Лимит удалённого эндпоинта на локально открываемые двунаправленные потоки
-						uint64_t maxBidiRemote;
-						// Лимит удалённого эндпоинта на локально открываемые однонаправленные потоки
-						uint64_t maxUniRemote;
-						// Количество потоков, открытых удалённым эндпоинтом (двунаправленных)
-						uint64_t acceptedBidi;
-						// Количество потоков, открытых удалённым эндпоинтом (однонаправленных)
-						uint64_t acceptedUni;
-						// Анонсированный лимит на двунаправленные потоки удалённого эндпоинта
-						uint64_t maxBidiLocal;
-						// Анонсированный лимит на однонаправленные потоки удалённого эндпоинта
-						uint64_t maxUniLocal;
-						// Флаг необходимости отправки обновлённого лимита MAX_STREAMS (двунаправленные)
-						bool bidiQueued;
 						// Флаг необходимости отправки обновлённого лимита MAX_STREAMS (однонаправленные)
 						bool uniQueued;
-						// Флаг необходимости отправки STREAMS_BLOCKED при упоре в лимит (двунаправленные)
-						bool bidiBlocked;
+						// Флаг необходимости отправки обновлённого лимита MAX_STREAMS (двунаправленные)
+						bool bidiQueued;
 						// Флаг необходимости отправки STREAMS_BLOCKED при упоре в лимит (однонаправленные)
 						bool uniBlocked;
-						// Лимит, при котором STREAMS_BLOCKED уже отправлен (двунаправленные)
-						uint64_t bidiBlockedAt;
-						// Лимит, при котором STREAMS_BLOCKED уже отправлен (однонаправленные)
-						uint64_t uniBlockedAt;
+						// Флаг необходимости отправки STREAMS_BLOCKED при упоре в лимит (двунаправленные)
+						bool bidiBlocked;
 						// Санитарная верхняя граница анонсируемого начального лимита потоков одного направления
 						uint64_t cap;
+						// Количество открытых локально однонаправленных потоков
+						uint64_t openedUni;
+						// Количество открытых локально двунаправленных потоков
+						uint64_t openedBidi;
+						// Анонсированный лимит на однонаправленные потоки удалённого эндпоинта
+						uint64_t maxUniLocal;
+						// Лимит удалённого эндпоинта на локально открываемые однонаправленные потоки
+						uint64_t maxUniRemote;
+						// Количество потоков, открытых удалённым эндпоинтом (однонаправленных)
+						uint64_t acceptedUni;
+						// Количество потоков, открытых удалённым эндпоинтом (двунаправленных)
+						uint64_t acceptedBidi;
+						// Анонсированный лимит на двунаправленные потоки удалённого эндпоинта
+						uint64_t maxBidiLocal;
+						// Лимит удалённого эндпоинта на локально открываемые двунаправленные потоки
+						uint64_t maxBidiRemote;
+						// Лимит, при котором STREAMS_BLOCKED уже отправлен (однонаправленные)
+						uint64_t uniBlockedAt;
+						// Лимит, при котором STREAMS_BLOCKED уже отправлен (двунаправленные)
+						uint64_t bidiBlockedAt;
 						/**
 						 * \~russian
 						 * @brief Конструктор структуры "Limits"
@@ -1383,40 +1561,78 @@ namespace awh {
 					} limits_t;
 					/**
 					 * \~russian
-					 * @brief Структура контроля потока данных соединения (RFC 9000 §4.1)
+					 * @brief Класс контроля потока данных соединения (RFC 9000 §4.1)
 					 *
 					 * \~english
-					 * @brief Structure of the flow control of the data of the connection (RFC 9000 §4.1)
+					 * @brief Class of the flow control of the data of the connection (RFC 9000 §4.1)
 					 *
 					 * \~
 					 */
-					typedef struct __AWH_SHARED_EXPORT__ Flow {
-						// Количество отправленных данных потоков приложения
-						uint64_t txData;
-						// Лимит отправки данных соединения от удалённого эндпоинта (MAX_DATA)
-						uint64_t txMax;
-						// Флаг необходимости отправки фрейма DATA_BLOCKED
-						bool txBlocked;
-						// Лимит, о блокировке которым уже уведомлён удалённый эндпоинт
-						uint64_t txBlockedAt;
-						// Сумма наибольших принятых смещений потоков
-						uint64_t rxData;
-						// Количество выданных приложению данных потоков
-						uint64_t rxConsumed;
-						// Анонсированный лимит приёма данных соединения (MAX_DATA)
-						uint64_t rxMax;
-						// Флаг необходимости отправки обновлённого лимита MAX_DATA
-						bool rxQueued;
-						/**
-						 * \~russian
-						 * @brief Конструктор структуры "Flow"
-						 *
-						 * \~english
-						 * @brief Constructor of the structure "Flow"
-						 *
-						 * \~
-						 */
-						explicit Flow() noexcept;
+					typedef class Flow {
+						public:
+							/**
+							 * \~russian
+							 * @brief Структура параметров исходящих данных
+							 *
+							 * \~english
+							 * @brief Structure of output data parameters
+							 *
+							 * \~
+							 */
+							typedef struct TX {
+								// Флаг необходимости отправки фрейма DATA_BLOCKED
+								bool blocked;
+								// Лимит отправки данных соединения от удалённого эндпоинта (MAX_DATA)
+								uint64_t max;
+								// Количество отправленных данных потоков приложения
+								uint64_t data;
+								// Лимит, о блокировке которым уже уведомлён удалённый эндпоинт
+								uint64_t blockedAt;
+								/**
+								 * \~russian
+								 * @brief Конструктор структуры параметров исходящих данных
+								 *
+								 * \~english
+								 * @brief Outgoing data parameter structure builder
+								 *
+								 * \~
+								 */
+								explicit TX() noexcept;
+							} tx_t;
+							/**
+							 * \~russian
+							 * @brief Структура параметров входящих данных
+							 *
+							 * \~english
+							 * @brief Structure of input data parameters
+							 *
+							 * \~
+							 */
+							typedef struct RX {
+								// Флаг необходимости отправки обновлённого лимита MAX_DATA
+								bool queued;
+								// Анонсированный лимит приёма данных соединения (MAX_DATA)
+								uint64_t max;
+								// Сумма наибольших принятых смещений потоков
+								uint64_t data;
+								// Количество выданных приложению данных потоков
+								uint64_t consumed;
+								/**
+								 * \~russian
+								 * @brief Конструктор структуры параметров входящих данных
+								 *
+								 * \~english
+								 * @brief Input data parameter structure builder
+								 *
+								 * \~
+								 */
+								explicit RX() noexcept;
+							} rx_t;
+						public:
+							// Параметры исходящих данных
+							tx_t tx;
+							// Параметры входящих данных
+							rx_t rx;
 					} flow_t;
 					/**
 					 * \~russian
@@ -1434,12 +1650,12 @@ namespace awh {
 					 * \~
 					 */
 					typedef struct __AWH_SHARED_EXPORT__ Buffers {
-						// Буфер копии принимаемой датаграммы для снятия защиты заголовков
-						string datagram;
 						// Буфер расшифрованной нагрузки принятого пакета
 						string plain;
 						// Буфер собираемого заголовка исходящего пакета
 						string header;
+						// Буфер копии принимаемой датаграммы для снятия защиты заголовков
+						string datagram;
 						/**
 						 * \~russian
 						 * @brief Буферы собираемой нагрузки по уровням шифрования. В одной датаграмме
@@ -1474,7 +1690,9 @@ namespace awh {
 					 *
 					 * \~
 					 */
-					typedef struct __AWH_SHARED_EXPORT__ Dgram {
+					typedef struct __AWH_SHARED_EXPORT__ Datagram {
+						// Готовая датаграмма без состояния (Version Negotiation либо Retry)
+						string stateless;
 						/**
 						 * \~russian
 						 * @brief Очередь исходящих датаграмм приложения. Доставка датаграмм ненадёжна:
@@ -1491,19 +1709,17 @@ namespace awh {
 						deque <string> tx;
 						// Очередь принятых датаграмм приложения (ожидают выдачи приложению)
 						deque <string> rx;
-						// Готовая датаграмма без состояния (Version Negotiation либо Retry)
-						string stateless;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Dgram"
+						 * @brief Конструктор структуры "Datagram"
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Dgram"
+						 * @brief Constructor of the structure "Datagram"
 						 *
 						 * \~
 						 */
-						explicit Dgram() noexcept;
-					} dgram_t;
+						explicit Datagram() noexcept;
+					} datagram_t;
 					/**
 					 * \~russian
 					 * @brief Структура идентификаторов соединения локального и удалённого эндпоинтов (RFC 9000 §5.1)
@@ -1514,20 +1730,20 @@ namespace awh {
 					 * \~
 					 */
 					typedef struct __AWH_SHARED_EXPORT__ Identity {
-						// Идентификатор соединения локального эндпоинта
-						cid_t source;
-						// Идентификатор соединения удалённого эндпоинта
-						cid_t destination;
-						// Исходный DCID первого пакета Initial клиента (RFC 9000 §7.3)
-						cid_t original;
-						// SCID пакета Retry (RFC 9000 §17.2.5)
-						cid_t retry;
 						// Флаг обновления DCID по первому ответу сервера (RFC 9000 §7.2)
 						bool updated;
 						// Флаг прохождения соединения через пакет Retry
 						bool retried;
 						// Флаг выполненного переезда на предпочтительный адрес сервера (RFC 9000 §9.6)
 						bool relocated;
+						// SCID пакета Retry (RFC 9000 §17.2.5)
+						cid_t retry;
+						// Идентификатор соединения локального эндпоинта
+						cid_t source;
+						// Исходный DCID первого пакета Initial клиента (RFC 9000 §7.3)
+						cid_t original;
+						// Идентификатор соединения удалённого эндпоинта
+						cid_t destination;
 						/**
 						 * \~russian
 						 * @brief Конструктор структуры "Identity"
@@ -1549,10 +1765,6 @@ namespace awh {
 					 * \~
 					 */
 					typedef struct __AWH_SHARED_EXPORT__ Amplify {
-						// Количество октетов, принятых от удалённого эндпоинта
-						uint64_t received;
-						// Количество октетов, отправленных удалённому эндпоинту
-						uint64_t sent;
 						/**
 						 * \~russian
 						 * @brief Флаг подтверждённого адреса удалённого эндпоинта. До подтверждения
@@ -1565,6 +1777,10 @@ namespace awh {
 						 * \~
 						 */
 						bool validated;
+						// Количество октетов, отправленных удалённому эндпоинту
+						uint64_t sent;
+						// Количество октетов, принятых от удалённого эндпоинта
+						uint64_t received;
 						/**
 						 * \~russian
 						 * @brief Конструктор структуры "Amplify"
@@ -1592,10 +1808,10 @@ namespace awh {
 					typedef struct __AWH_SHARED_EXPORT__ AEAD {
 						// Количество неудачных снятий защиты пакетов (счётчик лимита целостности)
 						uint64_t failures;
-						// Предельное число пакетов на одном ключе (лимит конфиденциальности)
-						uint64_t confidentiality;
 						// Предельное число неудачных снятий защиты (лимит целостности)
 						uint64_t integrity;
+						// Предельное число пакетов на одном ключе (лимит конфиденциальности)
+						uint64_t confidentiality;
 						/**
 						 * \~russian
 						 * @brief Конструктор структуры "AEAD"
@@ -1617,16 +1833,16 @@ namespace awh {
 					 * \~
 					 */
 					typedef struct __AWH_SHARED_EXPORT__ Core {
-						// Роль локального эндпоинта на соединении
-						endpoint_t endpoint;
-						// Состояние соединения
-						state_t state;
-						// Код ошибки транспорта соединения (локальной или полученной от пира)
-						error_t error;
 						// Битовые флаги состояния соединения (пространство имён flags в connection.cpp)
 						uint8_t flags;
 						// Битовые флаги настраиваемых опций соединения (пространство имён options в connection.cpp)
 						uint8_t options;
+						// Состояние соединения
+						state_t state;
+						// Код ошибки транспорта соединения (локальной или полученной от пира)
+						error_t error;
+						// Роль локального эндпоинта на соединении
+						endpoint_t endpoint;
 						/**
 						 * \~russian
 						 * @brief Опаковое представление адреса удалённого эндпоинта. Слой соединения
@@ -1691,14 +1907,14 @@ namespace awh {
 					 * \~
 					 */
 					typedef struct __AWH_SHARED_EXPORT__ Transport {
+						// Флаг установки возобновляемой сессии с запомненными параметрами (RFC 9001 §4.6.1)
+						bool resumed;
 						// Локальные транспортные параметры (дополняются идентификаторами при старте)
 						proto::quic::params::params_t local;
 						// Транспортные параметры удалённого эндпоинта (после завершения хендшейка)
 						proto::quic::params::params_t remote;
 						// Запомненные параметры удалённого эндпоинта прошлого соединения (для проверки 0-RTT)
 						proto::quic::params::params_t remembered;
-						// Флаг установки возобновляемой сессии с запомненными параметрами (RFC 9001 §4.6.1)
-						bool resumed;
 						/**
 						 * \~russian
 						 * @brief Конструктор структуры "Transport"
@@ -1720,28 +1936,38 @@ namespace awh {
 					 * \~
 					 */
 					typedef struct __AWH_SHARED_EXPORT__ Streams {
-						// Список потоков приложения по идентификаторам
-						map <uint64_t, stream_data_t> list;
-						// Очередь ретрансмиссии блоков данных потоков приложения
-						deque <chunk_t> retransmit;
 						/**
 						 * \~russian
-						 * @brief Идентификаторы потоков, готовых к выдаче данных приложению. Список
-						 *        пополняется по месту изменения состояния приёма, а устаревшие записи
-						 *        отсеиваются при чтении: обход всего списка потоков на каждый запрос
-						 *        не окупается, а хранение набором стоило бы выделения памяти
-						 *        на каждое изменение готовности.
+						 * @brief Идентификатор потока, с которого начинается обход при упаковке данных.
+						 *        Обеспечивает круговое обслуживание потоков: без него потоки с меньшими
+						 *        идентификаторами занимали бы датаграмму целиком, а остальные простаивали
 						 *
 						 * \~english
-						 * @brief Identifiers of the streams ready for issuing the data to the application. The list
-						 *        is refilled by the place of a change of the receiving state, and the outdated records
-						 *        are screened off on reading: a walk over the whole list of the streams for every
-						 *        request does not pay off, and a storage by a set would cost a memory allocation
-						 *        for every change of the readiness
+						 * @brief Identifier of the stream from which a walk begins on packing the data.
+						 *        It provides a circular servicing of the streams: without it the streams with smaller
+						 *        identifiers would occupy a datagram entirely, and the rest would stand idle
 						 *
 						 * \~
 						 */
-						vector <uint64_t> readable;
+						uint64_t cursor;
+						/**
+						 * \~russian
+						 * @brief Идентификаторы потоков, аварийно завершённых удалённым эндпоинтом
+						 *        (принят RESET_STREAM). Список пополняется по месту приёма фрейма
+						 *        и вычитывается методом `aborted()`: поток с rxReset исключается из
+						 *        `readable()`, и без этого списка приложение не узнало бы о сбросе.
+						 *        Сигнал одноразовый - на один принятый сброс приходится одно извещение
+						 *
+						 * \~english
+						 * @brief Identifiers of the streams aborted by the remote endpoint (a RESET_STREAM
+						 *        is accepted). The list is refilled by the place of the frame acceptance and
+						 *        read out by the `aborted()` method: a stream with rxReset is excluded from
+						 *        `readable()`, and without this list an application would not learn of the
+						 *        reset. The signal is one-shot - one accepted reset gives one notification
+						 *
+						 * \~
+						 */
+						vector <uint64_t> reset;
 						/**
 						 * \~russian
 						 * @brief Идентификаторы потоков с ожидающими управляющими фреймами
@@ -1762,6 +1988,44 @@ namespace awh {
 						 * \~
 						 */
 						vector <uint64_t> control;
+						/**
+						 * \~russian
+						 * @brief Идентификаторы потоков, буфер отправки которых опустился ниже нижней
+						 *        водяной метки после заполнения до верхней (сигнал writable). Список
+						 *        пополняется по месту дренирования буфера и вычитывается методом
+						 *        `drained()`: приложение, получившее частичный приём в send(), по этому
+						 *        сигналу возобновляет выдачу данных потока. Пуст, пока backpressure
+						 *        не срабатывал
+						 *
+						 * \~english
+						 * @brief Identifiers of the streams, the send buffer of which fell below the lower
+						 *        high-water mark after a filling up to the upper (the writable signal). The list
+						 *        is refilled by the place of the draining of a buffer and read out by the
+						 *        `drained()` method: an application, having received a partial acceptance in send(), by this
+						 *        signal resumes the issuing of the stream data. Empty while the backpressure
+						 *        has not tripped
+						 *
+						 * \~
+						 */
+						vector <uint64_t> drained;
+						/**
+						 * \~russian
+						 * @brief Идентификаторы потоков, готовых к выдаче данных приложению. Список
+						 *        пополняется по месту изменения состояния приёма, а устаревшие записи
+						 *        отсеиваются при чтении: обход всего списка потоков на каждый запрос
+						 *        не окупается, а хранение набором стоило бы выделения памяти
+						 *        на каждое изменение готовности.
+						 *
+						 * \~english
+						 * @brief Identifiers of the streams ready for issuing the data to the application. The list
+						 *        is refilled by the place of a change of the receiving state, and the outdated records
+						 *        are screened off on reading: a walk over the whole list of the streams for every
+						 *        request does not pay off, and a storage by a set would cost a memory allocation
+						 *        for every change of the readiness
+						 *
+						 * \~
+						 */
+						vector <uint64_t> readable;
 						/**
 						 * \~russian
 						 * @brief Идентификаторы потоков с данными к отправке, хранятся отсортированными.
@@ -1786,58 +2050,10 @@ namespace awh {
 						 * \~
 						 */
 						vector <uint64_t> writable;
-						/**
-						 * \~russian
-						 * @brief Идентификаторы потоков, буфер отправки которых опустился ниже нижней
-						 *        водяной метки после заполнения до верхней (сигнал writable). Список
-						 *        пополняется по месту дренирования буфера и вычитывается методом
-						 *        `drained()`: приложение, получившее частичный приём в send(), по этому
-						 *        сигналу возобновляет выдачу данных потока. Пуст, пока backpressure
-						 *        не срабатывал
-						 *
-						 * \~english
-						 * @brief Identifiers of the streams, the send buffer of which fell below the lower
-						 *        high-water mark after a filling up to the upper (the writable signal). The list
-						 *        is refilled by the place of the draining of a buffer and read out by the
-						 *        `drained()` method: an application, having received a partial acceptance in send(), by this
-						 *        signal resumes the issuing of the stream data. Empty while the backpressure
-						 *        has not tripped
-						 *
-						 * \~
-						 */
-						vector <uint64_t> drained;
-						/**
-						 * \~russian
-						 * @brief Идентификаторы потоков, аварийно завершённых удалённым эндпоинтом
-						 *        (принят RESET_STREAM). Список пополняется по месту приёма фрейма
-						 *        и вычитывается методом `aborted()`: поток с rxReset исключается из
-						 *        `readable()`, и без этого списка приложение не узнало бы о сбросе.
-						 *        Сигнал одноразовый - на один принятый сброс приходится одно извещение
-						 *
-						 * \~english
-						 * @brief Identifiers of the streams aborted by the remote endpoint (a RESET_STREAM
-						 *        is accepted). The list is refilled by the place of the frame acceptance and
-						 *        read out by the `aborted()` method: a stream with rxReset is excluded from
-						 *        `readable()`, and without this list an application would not learn of the
-						 *        reset. The signal is one-shot - one accepted reset gives one notification
-						 *
-						 * \~
-						 */
-						vector <uint64_t> reset;
-						/**
-						 * \~russian
-						 * @brief Идентификатор потока, с которого начинается обход при упаковке данных.
-						 *        Обеспечивает круговое обслуживание потоков: без него потоки с меньшими
-						 *        идентификаторами занимали бы датаграмму целиком, а остальные простаивали
-						 *
-						 * \~english
-						 * @brief Identifier of the stream from which a walk begins on packing the data.
-						 *        It provides a circular servicing of the streams: without it the streams with smaller
-						 *        identifiers would occupy a datagram entirely, and the rest would stand idle
-						 *
-						 * \~
-						 */
-						uint64_t cursor;
+						// Очередь ретрансмиссии блоков данных потоков приложения
+						deque <chunk_t> retransmit;
+						// Список потоков приложения по идентификаторам
+						map <uint64_t, stream_data_t> list;
 						/**
 						 * \~russian
 						 * @brief Конструктор структуры "Streams"
@@ -1863,24 +2079,6 @@ namespace awh {
 						bool retry;
 						// Флаг необходимости отправки фрейма NEW_TOKEN (только сервер)
 						bool queued;
-						// Токен пакетов Initial (полученный клиентом из пакета Retry)
-						string initial;
-						// Токен проверки адреса, выданный сервером в пакете Retry
-						string retried;
-						/**
-						 * \~russian
-						 * @brief Токен проверки адреса фрейма NEW_TOKEN: у сервера - выданный на этом
-						 *        соединении, у клиента - принятый от сервера и пригодный к предъявлению
-						 *        в первом пакете следующего соединения (RFC 9000 §8.1.3)
-						 *
-						 * \~english
-						 * @brief Token of the address validation of a NEW_TOKEN frame: at a server - the issued one on this
-						 *        connection, at a client - the accepted one from the server and fit for presenting
-						 *        in the first packet of the next connection (RFC 9000 §8.1.3)
-						 *
-						 * \~
-						 */
-						string address;
 						/**
 						 * \~russian
 						 * @brief Общий ключ вывода токенов сброса без сохранения состояния. Пока ключ
@@ -1897,6 +2095,24 @@ namespace awh {
 						 * \~
 						 */
 						string reset;
+						/**
+						 * \~russian
+						 * @brief Токен проверки адреса фрейма NEW_TOKEN: у сервера - выданный на этом
+						 *        соединении, у клиента - принятый от сервера и пригодный к предъявлению
+						 *        в первом пакете следующего соединения (RFC 9000 §8.1.3)
+						 *
+						 * \~english
+						 * @brief Token of the address validation of a NEW_TOKEN frame: at a server - the issued one on this
+						 *        connection, at a client - the accepted one from the server and fit for presenting
+						 *        in the first packet of the next connection (RFC 9000 §8.1.3)
+						 *
+						 * \~
+						 */
+						string address;
+						// Токен пакетов Initial (полученный клиентом из пакета Retry)
+						string initial;
+						// Токен проверки адреса, выданный сервером в пакете Retry
+						string retried;
 						/**
 						 * \~russian
 						 * @brief Конструктор структуры "Token"
@@ -1918,24 +2134,24 @@ namespace awh {
 					 * \~
 					 */
 					typedef struct __AWH_SHARED_EXPORT__ Phase {
-						// Текущая фаза ключей уровня приложения
-						bool current;
 						// Флаг готовности ключей следующей фазы
 						bool ready;
+						// Текущая фаза ключей уровня приложения
+						bool current;
 						// Флаг наличия ключей предыдущей фазы для приёма запоздавших пакетов
 						bool hasPrevious;
-						// Ключи снятия защиты следующей фазы
-						crypto::keys_t nextRead;
-						// Ключи защиты следующей фазы
-						crypto::keys_t nextWrite;
-						// Ключи снятия защиты предыдущей фазы
-						crypto::keys_t prevRead;
 						// Номер первого пакета, отправленного в текущей фазе ключей
 						uint64_t sent;
 						// Количество пакетов, защищённых ключами текущей фазы (RFC 9001 §6.6)
 						uint64_t packets;
 						// Дедлайн сброса ключей предыдущей фазы (0 - сброс не запланирован, RFC 9001 §6.3)
 						uint64_t discard;
+						// Ключи снятия защиты предыдущей фазы
+						crypto::keys_t prevRead;
+						// Ключи снятия защиты следующей фазы
+						crypto::keys_t nextRead;
+						// Ключи защиты следующей фазы
+						crypto::keys_t nextWrite;
 						/**
 						 * \~russian
 						 * @brief Конструктор структуры "Phase"
@@ -1956,7 +2172,9 @@ namespace awh {
 					 *
 					 * \~
 					 */
-					typedef struct __AWH_SHARED_EXPORT__ Pmtu {
+					typedef struct __AWH_SHARED_EXPORT__ PMTU {
+						// Флаг необходимости отправки зонда размера пути
+						bool queued;
 						/**
 						 * \~russian
 						 * @brief Подтверждённый размер исходящей датаграммы. Начинается с размера,
@@ -1993,18 +2211,16 @@ namespace awh {
 						uint8_t count;
 						// Количество подряд потерянных датаграмм сверх базового размера (детекция чёрной дыры пути, RFC 8899 §5.4)
 						uint8_t blackhole;
-						// Флаг необходимости отправки зонда размера пути
-						bool queued;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Pmtu"
+						 * @brief Конструктор структуры "PMTU"
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Pmtu"
+						 * @brief Constructor of the structure "PMTU"
 						 *
 						 * \~
 						 */
-						explicit Pmtu() noexcept;
+						explicit PMTU() noexcept;
 					} pmtu_t;
 					/**
 					 * \~russian
@@ -2015,9 +2231,7 @@ namespace awh {
 					 *
 					 * \~
 					 */
-					typedef struct __AWH_SHARED_EXPORT__ RemoteCid {
-						// Порядковый номер идентификатора соединения
-						uint64_t seq;
+					typedef struct __AWH_SHARED_EXPORT__ Remote_CID {
 						// Флаг использования идентификатора в качестве DCID
 						bool used;
 						/**
@@ -2034,20 +2248,22 @@ namespace awh {
 						 * \~
 						 */
 						bool hasToken;
+						// Порядковый номер идентификатора соединения
+						uint64_t seq;
 						// Идентификатор соединения
 						cid_t cid;
 						// Токен сброса без сохранения состояния (RFC 9000 §10.3)
 						uint8_t resetToken[RESET_TOKEN_SIZE];
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "RemoteCid"
+						 * @brief Конструктор структуры "Remote_CID"
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "RemoteCid"
+						 * @brief Constructor of the structure "Remote_CID"
 						 *
 						 * \~
 						 */
-						explicit RemoteCid() noexcept;
+						explicit Remote_CID() noexcept;
 					} remote_cid_t;
 					/**
 					 * \~russian
@@ -2059,26 +2275,26 @@ namespace awh {
 					 * \~
 					 */
 					typedef struct __AWH_SHARED_EXPORT__ Routing {
-						// Порядковый номер текущего идентификатора соединения удалённого эндпоинта
-						uint64_t sequence;
-						// Порядковый номер, до которого идентификаторы удалённого эндпоинта выведены из обращения
-						uint64_t retirePrior;
-						// Порядковый номер следующего выдаваемого идентификатора соединения
-						uint64_t issuedSeq;
 						// Флаг вывода идентификатора хендшейка локального эндпоинта из обращения
 						bool retired;
+						// Порядковый номер текущего идентификатора соединения удалённого эндпоинта
+						uint64_t sequence;
+						// Порядковый номер следующего выдаваемого идентификатора соединения
+						uint64_t issuedSeq;
+						// Порядковый номер, до которого идентификаторы удалённого эндпоинта выведены из обращения
+						uint64_t retirePrior;
+						// Идентификаторы, введённые в обращение и ещё не выданные вызывающему коду
+						vector <cid_t> added;
+						// Идентификаторы, выведенные из обращения и ещё не выданные вызывающему коду
+						vector <cid_t> removed;
+						// Очередь порядковых номеров для отправки фреймов NEW_CONNECTION_ID
+						vector <uint64_t> issueQueue;
 						// Список идентификаторов соединения удалённого эндпоинта
 						vector <remote_cid_t> remote;
 						// Очередь порядковых номеров для отправки фреймов RETIRE_CONNECTION_ID
 						deque <uint64_t> retireQueue;
 						// Выданные локальные идентификаторы соединения по порядковым номерам
 						map <uint64_t, frame::new_connection_id_t> issued;
-						// Очередь порядковых номеров для отправки фреймов NEW_CONNECTION_ID
-						vector <uint64_t> issueQueue;
-						// Идентификаторы, введённые в обращение и ещё не выданные вызывающему коду
-						vector <cid_t> added;
-						// Идентификаторы, выведенные из обращения и ещё не выданные вызывающему коду
-						vector <cid_t> removed;
 						/**
 						 * \~russian
 						 * @brief Конструктор структуры "Routing"
@@ -2099,21 +2315,11 @@ namespace awh {
 					 *
 					 * \~
 					 */
-					typedef struct __AWH_SHARED_EXPORT__ Cids {
-						// Активная пара идентификаторов соединения эндпоинтов (§5.1)
-						identity_t identity;
+					typedef struct CIDs {
 						// Набор выданных и выводимых из обращения идентификаторов (§5.1.1)
 						routing_t routing;
-						/**
-						 * \~russian
-						 * @brief Конструктор структуры "Cids"
-						 *
-						 * \~english
-						 * @brief Constructor of the structure "Cids"
-						 *
-						 * \~
-						 */
-						explicit Cids() noexcept;
+						// Активная пара идентификаторов соединения эндпоинтов (§5.1)
+						identity_t identity;
 					} cids_t;
 					/**
 					 * \~russian
@@ -2125,12 +2331,12 @@ namespace awh {
 					 * \~
 					 */
 					typedef struct __AWH_SHARED_EXPORT__ Crypto {
-						// Машина криптографического хендшейка
-						handshake_t handshake;
-						// Бит фазы ключей уровня приложения (§6)
-						phase_t phase;
 						// Состояние и лимиты защиты AEAD (§6.6)
 						aead_t aead;
+						// Бит фазы ключей уровня приложения (§6)
+						phase_t phase;
+						// Машина криптографического хендшейка
+						handshake_t handshake;
 						/**
 						 * \~russian
 						 * @brief Конструктор структуры "Crypto"
@@ -2149,122 +2355,29 @@ namespace awh {
 						explicit Crypto(const endpoint_t endpoint, const tls::coder::id_t ctx) noexcept;
 					} crypto_t;
 				private:
-					// Основные скаляры состояния соединения
-					core_t _core;
-				private:
-					// Идентификаторы соединения эндпоинтов (RFC 9000 §5.1)
-					cids_t _cids;
-				private:
-					// Состояние поиска размера пути (RFC 8899)
-					pmtu_t _pmtu;
-					// Токены проверки адреса соединения (RFC 9000 §8.1)
-					token_t _token;
-				private:
-					// Состояние контроля перегрузки (RFC 9002 §7)
-					congestion_t _congestion;
-					/**
-					 * \~russian
-					 * @brief Переиспользуемый буфер времён отправки пакетов, подтверждённых текущим
-					 *        фреймом ACK: передаётся в детект потерь для разрыва периода устойчивой
-					 *        перегрузки. Хранится членом, а не локальной переменной, чтобы обработка
-					 *        каждого фрейма ACK в горячем пути не выделяла память заново (RFC 9002 §7.6)
-					 *
-					 * \~english
-					 * @brief Reusable buffer of the sending times of the packets acknowledged by the current
-					 *        ACK frame: passed into the loss detection for the breaking of the period of the persistent
-					 *        congestion. Stored as a member, and not a local variable, so that the processing
-					 *        of every ACK frame in a hot path did not allocate memory anew (RFC 9002 §7.6)
-					 *
-					 * \~
-					 */
-					vector <uint64_t> _ackedTimes;
-				private:
-					// Состояние пути соединения (RFC 9000 §9)
-					path_t _path;
-				private:
-					// Состояние завершения соединения (RFC 9000 §10.2)
-					close_t _close;
-				private:
-					// Контроль анти-амплификации (RFC 9000 §8.1)
-					amplify_t _amplify;
-				private:
-					// Временные метки соединения в миллисекундах
-					times_t _times;
-				private:
-					// Маркировка перегрузки пути (RFC 9000 §13.4)
-					marking_t _marking;
-				private:
-					// Оценка задержки приёма-передачи (RFC 9002 §5)
-					rtt_t _rtt;
-				private:
-					// Идентификатор шаблона контекста безопасности (для кэша билетов возобновления)
-					tls::coder::id_t _ctx;
 					// Флаг сохранения полученного билета возобновления в кэш кодера (сохраняется однократно)
 					bool _persisted;
-					// Функция обратного вызова о подтверждении или потере PING приложения
-					ping_callback_t _pingCallback;
-					// Очередь токенов исходящих PING приложения, ожидающих отправки
-					deque <uint64_t> _pingTokens;
-				private:
-					// Криптографическое состояние соединения (RFC 9001)
-					crypto_t _crypto;
-					// Локальные и удалённые транспортные параметры (RFC 9000 §18)
-					transport_t _transport;
-				private:
-					// Переиспользуемые буферы сборки и разбора пакетов
-					buffers_t _buffer;
-				private:
-					// Состояния пространств номеров пакетов
-					space_data_t _spaces[SPACES];
-				private:
-					// Список потоков приложения по идентификаторам
-					streams_t _stream;
-				private:
-					// Очереди датаграмм приложения (RFC 9221)
-					dgram_t _dgram;
-				private:
-					// Лимиты потоков приложения (RFC 9000 §4)
-					limits_t _limits;
-				private:
-					// Контроль потока данных соединения (RFC 9000 §4.1)
-					flow_t _flow;
 				private:
 					/**
 					 * \~russian
-					 * @brief Пул переиспользуемых учётных записей отправленных пакетов. На каждую
-					 *        датаграмму запись создаётся и на подтверждении уничтожается; хранение
-					 *        освобождённых записей с сохранённой ёмкостью их векторов снимает
-					 *        выделение буфера блоков на каждый пакет (по образцу objpool ngtcp2)
+					 * @brief Нижняя водяная метка буфера отправки одного потока в октетах. Когда после
+					 *        заполнения до верхней метки буфер дренируется ниже нижней, поток попадает в
+					 *        список `drained` (сигнал writable приложению - можно досылать). По умолчанию
+					 *        ноль (как и верхняя метка - backpressure выключен); при включении разумно брать
+					 *        около половины верхней метки, чтобы приложение возобновляло выдачу, не дожидаясь
+					 *        полного опустошения буфера. Ставится sendWaterMarks()
 					 *
 					 * \~english
-					 * @brief Pool of the reusable account records of the sent packets. For every
-					 *        datagram a record is created and on the acknowledgment destroyed; a storage of
-					 *        the released records with the kept capacity of their vectors removes
-					 *        an allocation of the blocks buffer for every packet (by the objpool ngtcp2 pattern)
+					 * @brief Low-water mark of the send buffer of one stream in octets. When after
+					 *        a filling up to the upper mark the buffer is drained below the lower one, the stream gets into
+					 *        the `drained` list (the writable signal to the application - one can send more). By default
+					 *        zero (as well as the upper mark - the backpressure is off); on turning on it is reasonable to take
+					 *        about a half of the upper mark, so that the application resumed the issuing
+					 *        without waiting for a complete emptying of the buffer. Set by sendWaterMarks()
 					 *
 					 * \~
 					 */
-					vector <sent_t> _sentPool;
-				private:
-					/**
-					 * \~russian
-					 * @brief Пул переиспользуемых блоков сегментированных приёмных буферов потоков.
-					 *        Собранные данные каждого потока копятся до выдачи приложению цепочкой
-					 *        блоков фиксированного размера; при сливе блоки возвращаются сюда и
-					 *        переиспользуются другими потоками, поэтому рост приёмных буферов не
-					 *        порождает перевыделений с копированием (churn роста непрерывной строки)
-					 *
-					 * \~english
-					 * @brief Pool of the reusable blocks of the segmented receiving buffers of the streams.
-					 *        The assembled data of every stream accumulates before issuing to the application by a chain
-					 *        of blocks of a fixed size; on a merge the blocks return here and
-					 *        are reused by other streams, therefore a growth of the receiving buffers does not
-					 *        produce reallocations with copying (a churn of the growth of a continuous string)
-					 *
-					 * \~
-					 */
-					vector <string> _blockPool;
-				private:
+					size_t _sendLow;
 					/**
 					 * \~russian
 					 * @brief Верхняя водяная метка буфера отправки одного потока в октетах (backpressure).
@@ -2286,27 +2399,108 @@ namespace awh {
 					 *
 					 * \~
 					 */
-					size_t _sendHigh = 0;
+					size_t _sendHigh;
+				private:
+					// Идентификатор шаблона контекста безопасности (для кэша билетов возобновления)
+					tls::coder::id_t _ctx;
+				private:
+					// Оценка задержки приёма-передачи (RFC 9002 §5)
+					rtt_t _rtt;
+					// Контроль потока данных соединения (RFC 9000 §4.1)
+					flow_t _flow;
+					// Состояние пути соединения (RFC 9000 §9)
+					path_t _path;
+					// Основные скаляры состояния соединения
+					core_t _core;
+					// Идентификаторы соединения эндпоинтов (RFC 9000 §5.1)
+					cids_t _cids;
+					// Состояние поиска размера пути (RFC 8899)
+					pmtu_t _pmtu;
+					// Состояние завершения соединения (RFC 9000 §10.2)
+					close_t _close;
+					// Временные метки соединения в миллисекундах
+					times_t _times;
+					// Токены проверки адреса соединения (RFC 9000 §8.1)
+					token_t _token;
+					// Лимиты потоков приложения (RFC 9000 §4)
+					limits_t _limits;
+					// Список потоков приложения по идентификаторам
+					streams_t _stream;
+					// Переиспользуемые буферы сборки и разбора пакетов
+					buffers_t _buffer;
+					// Очереди датаграмм приложения (RFC 9221)
+					datagram_t _dgram;
+					// Контроль анти-амплификации (RFC 9000 §8.1)
+					amplify_t _amplify;
+					// Маркировка перегрузки пути (RFC 9000 §13.4)
+					marking_t _marking;
+					// Состояние контроля перегрузки (RFC 9002 §7)
+					congestion_t _congestion;
+				private:
+					// Криптографическое состояние соединения (RFC 9001)
+					crypto_t _crypto;
+					// Локальные и удалённые транспортные параметры (RFC 9000 §18)
+					transport_t _transport;
+				private:
+					// Функция обратного вызова о подтверждении или потере PING приложения
+					ping_callback_t _pingCallback;
+				private:
+					// Очередь токенов исходящих PING приложения, ожидающих отправки
+					deque <uint64_t> _pingTokens;
+				private:
 					/**
 					 * \~russian
-					 * @brief Нижняя водяная метка буфера отправки одного потока в октетах. Когда после
-					 *        заполнения до верхней метки буфер дренируется ниже нижней, поток попадает в
-					 *        список `drained` (сигнал writable приложению - можно досылать). По умолчанию
-					 *        ноль (как и верхняя метка - backpressure выключен); при включении разумно брать
-					 *        около половины верхней метки, чтобы приложение возобновляло выдачу, не дожидаясь
-					 *        полного опустошения буфера. Ставится sendWaterMarks()
+					 * @brief Пул переиспользуемых учётных записей отправленных пакетов. На каждую
+					 *        датаграмму запись создаётся и на подтверждении уничтожается; хранение
+					 *        освобождённых записей с сохранённой ёмкостью их векторов снимает
+					 *        выделение буфера блоков на каждый пакет (по образцу objpool ngtcp2)
 					 *
 					 * \~english
-					 * @brief Low-water mark of the send buffer of one stream in octets. When after
-					 *        a filling up to the upper mark the buffer is drained below the lower one, the stream gets into
-					 *        the `drained` list (the writable signal to the application - one can send more). By default
-					 *        zero (as well as the upper mark - the backpressure is off); on turning on it is reasonable to take
-					 *        about a half of the upper mark, so that the application resumed the issuing
-					 *        without waiting for a complete emptying of the buffer. Set by sendWaterMarks()
+					 * @brief Pool of the reusable account records of the sent packets. For every
+					 *        datagram a record is created and on the acknowledgment destroyed; a storage of
+					 *        the released records with the kept capacity of their vectors removes
+					 *        an allocation of the blocks buffer for every packet (by the objpool ngtcp2 pattern)
 					 *
 					 * \~
 					 */
-					size_t _sendLow = 0;
+					vector <sent_t> _sentPool;
+					/**
+					 * \~russian
+					 * @brief Пул переиспользуемых блоков сегментированных приёмных буферов потоков.
+					 *        Собранные данные каждого потока копятся до выдачи приложению цепочкой
+					 *        блоков фиксированного размера; при сливе блоки возвращаются сюда и
+					 *        переиспользуются другими потоками, поэтому рост приёмных буферов не
+					 *        порождает перевыделений с копированием (churn роста непрерывной строки)
+					 *
+					 * \~english
+					 * @brief Pool of the reusable blocks of the segmented receiving buffers of the streams.
+					 *        The assembled data of every stream accumulates before issuing to the application by a chain
+					 *        of blocks of a fixed size; on a merge the blocks return here and
+					 *        are reused by other streams, therefore a growth of the receiving buffers does not
+					 *        produce reallocations with copying (a churn of the growth of a continuous string)
+					 *
+					 * \~
+					 */
+					vector <string> _blockPool;
+					/**
+					 * \~russian
+					 * @brief Переиспользуемый буфер времён отправки пакетов, подтверждённых текущим
+					 *        фреймом ACK: передаётся в детект потерь для разрыва периода устойчивой
+					 *        перегрузки. Хранится членом, а не локальной переменной, чтобы обработка
+					 *        каждого фрейма ACK в горячем пути не выделяла память заново (RFC 9002 §7.6)
+					 *
+					 * \~english
+					 * @brief Reusable buffer of the sending times of the packets acknowledged by the current
+					 *        ACK frame: passed into the loss detection for the breaking of the period of the persistent
+					 *        congestion. Stored as a member, and not a local variable, so that the processing
+					 *        of every ACK frame in a hot path did not allocate memory anew (RFC 9002 §7.6)
+					 *
+					 * \~
+					 */
+					vector <uint64_t> _ackedTimes;
+				private:
+					// Состояния пространств номеров пакетов
+					space_data_t _spaces[SPACES];
 				private:
 					/**
 					 * \~russian
@@ -3901,16 +4095,6 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Значение недопустимого идентификатора потока
-					 *
-					 * \~english
-					 * @brief Value of an inadmissible identifier of a stream
-					 *
-					 * \~
-					 */
-					static constexpr uint64_t INVALID_STREAM = 0xFFFFFFFFFFFFFFFF;
-					/**
-					 * \~russian
 					 * @brief Метод открытия нового потока приложения (RFC 9000 §2.1)
 					 *
 					 * @note Доступен после установления соединения; лимит удалённого
@@ -4834,19 +5018,53 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Запрещаем копирование и перемещение (хендшейк-машина владеет
+					 * @brief Запрещаем оператор перемещения (хендшейк-машина владеет
 					 *        TLS-соединением с обратным указателем)
 					 *
 					 * \~english
-					 * @brief Forbid the copying and the moving (the handshake machine owns
-					 *        a TLS connection with a back pointer)
+					 * @brief We disallow the move operator (the handshake machine owns
+					 *        the TLS connection, which includes a back-pointer).
+					 *
+					 * \~
+					 */
+					Connection & operator = (Connection &&) = delete;
+					/**
+					 * \~russian
+					 * @brief Запрещаем оператор копирования (хендшейк-машина владеет
+					 *        TLS-соединением с обратным указателем)
+					 *
+					 * \~english
+					 * @brief We disallow the copy operator (the handshake machine owns
+					*         the TLS connection, with a back-pointer).
+					 *
+					 * \~
+					 */
+					Connection & operator = (const Connection &) = delete;
+				public:
+					/**
+					 * \~russian
+					 * @brief Запрещаем конструктор перемещения (хендшейк-машина владеет
+					 *        TLS-соединением с обратным указателем)
+					 *
+					 * \~english
+					 * @brief We disable the move constructor (the handshake machine owns
+					 *        the TLS connection, which holds a back-pointer)
+					 *
+					 * \~
+					 */
+					Connection(Connection &&) = delete;
+					/**
+					 * \~russian
+					 * @brief Запрещаем конструктор копирования (хендшейк-машина владеет
+					 *        TLS-соединением с обратным указателем)
+					 *
+					 * \~english
+					 * @brief We disallow the copy constructor (the handshake machine owns
+					 *        the TLS connection and holds a back-pointer to it)
 					 *
 					 * \~
 					 */
 					Connection(const Connection &) = delete;
-					Connection(Connection &&) = delete;
-					Connection & operator = (const Connection &) = delete;
-					Connection & operator = (Connection &&) = delete;
 				public:
 					/**
 					 * \~russian

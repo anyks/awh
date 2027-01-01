@@ -23,6 +23,7 @@
 /**
  * Стандартные заголовочные файлы
  */
+#include <cmath>
 #include <limits>
 #include <cstring>
 #include <algorithm>
@@ -62,208 +63,59 @@ namespace {
 	using namespace awh;
 
 	/**
-	 * @brief Длина генерируемых идентификаторов соединения (RFC 9000 §7.2 требует не менее 8 для DCID клиента)
+	 * @brief Количество зондирующих пакетов сверх окна перегрузки по таймеру PTO (RFC 9002 §7.5)
 	 *
 	 */
-	static constexpr size_t CID_SIZE = proto::quic::Connection::LOCAL_CID_SIZE;
+	static constexpr uint8_t PTO_PROBES = 2;
+	/**
+	 * @brief Количество попыток отправки зонда одного размера (RFC 8899 §5.1.2)
+	 *
+	 */
+	static constexpr uint8_t PMTU_PROBES = 3;
+	/**
+	 * @brief Запас октетов на заголовок фрейма STREAM (тип, поток, смещение и длина)
+	 *
+	 */
+	static constexpr size_t STREAM_OVERHEAD = 25;
+	/**
+	 * @brief Запас октетов на заголовок фрейма CRYPTO (тип, смещение и длина)
+	 *
+	 */
+	static constexpr size_t CRYPTO_OVERHEAD = 17;
+	/**
+	 * @brief Точность поиска размера пути в октетах (RFC 8899 §5.1)
+	 *
+	 * @note Поиск прекращается, когда интервал сузился до этой величины:
+	 *       дальнейшее уточнение зондами себя не окупает
+	 *
+	 */
+	static constexpr size_t PMTU_GRANULARITY = 16;
+	/**
+	 * @brief Предельные накладные расходы фрейма DATAGRAM: тип и поле длины
+	 *
+	 */
+	static constexpr size_t DATAGRAM_OVERHEAD = 9;
+	/**
+	 * @brief Запас октетов на управляющий фрейм с двумя целочисленными полями
+	 *
+	 */
+	static constexpr size_t CONTROL_OVERHEAD = 25;
 
-	/**
-	 * @brief Битовые флаги состояния соединения, упакованные в поле _core.flags
-	 *
-	 */
-	namespace flags {
-		// Флаги состояния не установлены
-		static constexpr uint8_t NONE = 0x00;
-		// Хендшейк подтверждён (RFC 9001 §4.1.2)
-		static constexpr uint8_t CONFIRMED = 0x01;
-		// Требуется отправка фрейма HANDSHAKE_DONE (только сервер)
-		static constexpr uint8_t HANDSHAKE_DONE = 0x02;
-		// Возврат отправленных ранних данных при отказе выполнен однократно (RFC 9001 §4.6.2)
-		static constexpr uint8_t RESTORED = 0x04;
-		// Отправлен ack-eliciting пакет после последнего принятого (RFC 9000 §10.1)
-		static constexpr uint8_t IDLE_ELICITED = 0x08;
-	}
-	/**
-	 * @brief Битовые флаги настраиваемых опций соединения, упакованные в поле _core.options
-	 *
-	 */
-	namespace options {
-		// Опции не установлены (именованное нулевое состояние поля опций; парно к ROAMING)
-		[[maybe_unused]] static constexpr uint8_t NONE = 0x00;
-		// Следование за миграцией удалённого эндпоинта (RFC 9000 §9)
-		static constexpr uint8_t ROAMING = 0x01;
-	}
-	/**
-	 * @brief Минимальный размер нагрузки пакета для выборки защиты заголовка (RFC 9001 §5.4.2)
-	 *
-	 */
-	static constexpr size_t MIN_PAYLOAD_SIZE = 4;
-	/**
-	 * @brief Максимальное количество хранимых диапазонов принятых номеров пакетов
-	 *
-	 */
-	static constexpr size_t MAX_ACK_RANGES = 32;
-	/**
-	 * @brief Предельный лимит числа потоков фреймов MAX_STREAMS и STREAMS_BLOCKED
-	 *
-	 * @note Идентификаторы потоков кодируются varint, поэтому лимит сверх 2^60
-	 *       разрешал бы открытие потока с некодируемым идентификатором
-	 *       (RFC 9000 §19.11/§19.14)
-	 *
-	 */
-	static constexpr uint64_t MAX_STREAMS_LIMIT = (static_cast <uint64_t> (1) << 60);
-	/**
-	 * @brief Санитарная верхняя граница анонсируемого начального лимита потоков (RFC 9000 §4.6)
-	 *
-	 * @note Начальный лимит задаёт окно конкурентности потоков удалённого эндпоинта,
-	 *       а неявно открытые потоки материализуются эгерно, поэтому чрезмерный
-	 *       начальный лимит позволил бы одним пакетом вынудить пропорциональную
-	 *       аллокацию. Граница ограничивает лишь окно конкурентности (стартовый
-	 *       кредит): суммарное число потоков за жизнь соединения не ограничивается -
-	 *       лимит восполняется фреймами MAX_STREAMS по мере завершения потоков
-	 *
-	 */
-	static constexpr uint64_t MAX_STREAMS_ADVERTISED = (static_cast <uint64_t> (1) << 16);
-	/**
-	 * @brief Объём анонсированного лимита приёма потока на один фрагмент сборки
-	 *
-	 * @note Количество фрагментов, буферизируемых до заполнения разрывов, ограничено
-	 *       долей от анонсированного лимита приёма потока. Сами данные лимитом
-	 *       уже ограничены, а вот их дробление - нет: тысячи однооктетных фрагментов
-	 *       занимают на порядки больше памяти, чем несут данных (RFC 9000 §4.1)
-	 *
-	 */
-	static constexpr uint64_t STREAM_CHUNK_SHARE = 512;
-	/**
-	 * @brief Минимальное количество фрагментов сборки потока
-	 *
-	 * @note Предел не опускается ниже: перестановка пакетов в сети образует разрывы
-	 *       и на потоках с малым лимитом приёма
-	 *
-	 */
-	static constexpr size_t MIN_STREAM_CHUNKS = 64;
-	/**
-	 * @brief Минимальная длина DCID первого пакета Initial клиента (RFC 9000 §7.2)
-	 *
-	 */
-	static constexpr size_t MIN_INITIAL_DCID = 8;
-	/**
-	 * @brief Порог детекта потери по номеру пакета (RFC 9002 §6.1.1)
-	 *
-	 */
-	static constexpr uint64_t PACKET_THRESHOLD = 3;
-	/**
-	 * @brief Гранулярность таймеров в миллисекундах (RFC 9002 §6.1.2)
-	 *
-	 */
-	static constexpr uint64_t GRANULARITY = 1;
-	/**
-	 * @brief Начальная оценка задержки приёма-передачи в миллисекундах (RFC 9002 §6.2.2)
-	 *
-	 */
-	static constexpr uint64_t INITIAL_RTT = 333;
 	/**
 	 * @brief Предельный показатель экспоненциальной выдержки таймера PTO
 	 *
 	 */
 	static constexpr uint8_t MAX_PTO_COUNT = 10;
 	/**
-	 * @brief Срок годности токена проверки адреса в миллисекундах (RFC 9000 §8.1.3)
+	 * @brief Максимальное количество хранимых диапазонов принятых номеров пакетов
 	 *
 	 */
-	static constexpr uint64_t RETRY_TOKEN_LIFETIME = 10000;
-	/**
-	 * @brief Метка формата токена проверки адреса, выданного пакетом Retry
-	 *
-	 */
-	static constexpr uint8_t RETRY_TOKEN_MARK = 0x01;
-	/**
-	 * @brief Метка формата токена проверки адреса, выданного фреймом NEW_TOKEN
-	 *
-	 * @note Формат общий с токеном пакета Retry, различается меткой: обработка
-	 *       у них разная, а отличить один от другого сервер обязан (RFC 9000 §8.1.4)
-	 *
-	 */
-	static constexpr uint8_t ADDRESS_TOKEN_MARK = 0x02;
-	/**
-	 * @brief Срок годности токена проверки адреса фрейма NEW_TOKEN в миллисекундах
-	 *
-	 * @note Токен предъявляется в первом пакете следующего соединения, между
-	 *       которыми проходит сколько угодно времени, поэтому срок годности
-	 *       несопоставим со сроком годности токена пакета Retry (RFC 9000 §8.1.3)
-	 *
-	 */
-	static constexpr uint64_t ADDRESS_TOKEN_LIFETIME = 86400000;
-	/**
-	 * @brief Размер фиксированной части токена: метка, отметка времени и длина ODCID
-	 *
-	 */
-	static constexpr size_t RETRY_TOKEN_PREFIX = (1 + 8 + 1);
-	/**
-	 * @brief Длительность периода завершения соединения в интервалах таймера PTO
-	 *
-	 * @note Период выдерживается локальным эндпоинтом после отправки фрейма
-	 *       CONNECTION_CLOSE: за него отставшие пакеты удалённого узла получают
-	 *       повторный фрейм завершения, после чего состояние соединения
-	 *       подлежит освобождению (RFC 9000 §10.2)
-	 *
-	 */
-	static constexpr uint64_t CLOSING_PERIOD = 3;
-	/**
-	 * @brief Функция получения общего ключа подписи токенов проверки адреса
-	 *
-	 * @note Ключ создаётся один раз на процесс: токен обязан проверяться без
-	 *       сохранения состояния, в том числе объектом соединения, отличным
-	 *       от выдавшего его (RFC 9000 §8.1.4)
-	 *
-	 * @param output ключ подписи токенов проверки адреса
-	 * @return       результат получения (false - ошибка генератора случайных чисел)
-	 *
-	 */
-	static bool tokenKey(std::string & output) noexcept {
-		/**
-		 * @brief Структура владения общим ключом подписи токенов
-		 *
-		 */
-		typedef struct Key {
-			// Флаг успешной генерации ключа
-			bool ready;
-			// Данные ключа подписи токенов
-			std::string data;
-			/**
-			 * @brief Конструктор структуры "Key"
-			 *
-			 */
-			explicit Key() noexcept : ready(false), data(32, '\0') {
-				// Выполняем генерацию ключа подписи токенов
-				this->ready = nts::entropy::bytes(reinterpret_cast <uint8_t *> (&this->data[0]), this->data.size());
-			}
-		} key_t;
-		// Общий ключ подписи токенов проверки адреса
-		static const key_t key;
-		// Если ключ не сгенерирован
-		if(!key.ready)
-			// Выводим отрицательный результат
-			return false;
-		// Устанавливаем ключ подписи токенов
-		output = key.data;
-		// Выводим положительный результат
-		return true;
-	}
+	static constexpr size_t MAX_ACK_RANGES = 32;
 	/**
 	 * @brief Предельное количество выдаваемых идентификаторов соединения
 	 *
 	 */
 	static constexpr uint64_t MAX_ISSUED_CIDS = 4;
-	/**
-	 * @brief Предельная длина очередей датаграмм приложения (RFC 9221 §5.3)
-	 *
-	 * @note Датаграммы flow control не подчиняются, поэтому очереди ограничены
-	 *       сверху: без предела не читающее их приложение исчерпало бы память,
-	 *       а ненадёжность доставки позволяет отбрасывать лишние
-	 *
-	 */
-	static constexpr size_t MAX_QUEUED_DATAGRAMS = 64;
 	/**
 	 * @brief Предельное количество данных принятых проверок пути в очереди ответов
 	 *
@@ -285,48 +137,59 @@ namespace {
 	 */
 	static constexpr size_t MAX_QUEUED_RETIRES = 128;
 	/**
-	 * @brief Начальное окно перегрузки в октетах (RFC 9002 §7.2)
+	 * @brief Предельная длина очередей датаграмм приложения (RFC 9221 §5.3)
+	 *
+	 * @note Датаграммы flow control не подчиняются, поэтому очереди ограничены
+	 *       сверху: без предела не читающее их приложение исчерпало бы память,
+	 *       а ненадёжность доставки позволяет отбрасывать лишние
 	 *
 	 */
-	static constexpr uint64_t INITIAL_WINDOW = 12000;
+	static constexpr size_t MAX_QUEUED_DATAGRAMS = 64;
+
 	/**
-	 * @brief Минимальное окно перегрузки в октетах (RFC 9002 §7.2)
+	 * @brief Минимальная длина DCID первого пакета Initial клиента (RFC 9000 §7.2)
 	 *
 	 */
-	static constexpr uint64_t MINIMUM_WINDOW = 2400;
+	static constexpr size_t MIN_INITIAL_DCID = 8;
 	/**
-	 * @brief Количество зондирующих пакетов сверх окна перегрузки по таймеру PTO (RFC 9002 §7.5)
+	 * @brief Минимальный размер нагрузки пакета для выборки защиты заголовка (RFC 9001 §5.4.2)
 	 *
 	 */
-	static constexpr uint8_t PTO_PROBES = 2;
+	static constexpr size_t MIN_PAYLOAD_SIZE = 4;
 	/**
-	 * @brief Множитель длительности периода устойчивой перегрузки (RFC 9002 §7.6.1)
+	 * @brief Минимальное количество фрагментов сборки потока
+	 *
+	 * @note Предел не опускается ниже: перестановка пакетов в сети образует разрывы
+	 *       и на потоках с малым лимитом приёма
 	 *
 	 */
-	static constexpr uint64_t PERSISTENT_THRESHOLD = 3;
+	static constexpr size_t MIN_STREAM_CHUNKS = 64;
+
 	/**
-	 * @brief Минимальное количество потерянных пакетов для устойчивой перегрузки (RFC 9002 §7.6)
+	 * @brief Гранулярность таймеров в миллисекундах (RFC 9002 §6.1.2)
 	 *
 	 */
-	static constexpr size_t PERSISTENT_PACKETS = 2;
+	static constexpr uint64_t GRANULARITY = 1;
 	/**
-	 * @brief Лимит целостности AEAD - предельное число неудачных снятий защиты (RFC 9001 §6.6)
-	 *
-	 * @details Взят наименьший лимит среди применяемых наборов (ChaCha20-Poly1305, 2^36):
-	 *          завершение соединения не позже требуемого спецификацией допустимо
-	 *          для любого набора
+	 * @brief Начальная оценка задержки приёма-передачи в миллисекундах (RFC 9002 §6.2.2)
 	 *
 	 */
-	static constexpr uint64_t AEAD_INTEGRITY_LIMIT = (static_cast <uint64_t> (1) << 36);
+	static constexpr uint64_t INITIAL_RTT = 333;
 	/**
-	 * @brief Лимит конфиденциальности AEAD - предельное число пакетов на одном ключе (RFC 9001 §6.6)
+	 * @brief Длительность периода завершения соединения в интервалах таймера PTO
 	 *
-	 * @details Взят наименьший лимит среди применяемых наборов (AES-GCM, 2^23):
-	 *          обновление ключей не позже требуемого спецификацией допустимо
-	 *          для любого набора
+	 * @note Период выдерживается локальным эндпоинтом после отправки фрейма
+	 *       CONNECTION_CLOSE: за него отставшие пакеты удалённого узла получают
+	 *       повторный фрейм завершения, после чего состояние соединения
+	 *       подлежит освобождению (RFC 9000 §10.2)
 	 *
 	 */
-	static constexpr uint64_t AEAD_CONFIDENTIALITY_LIMIT = (static_cast <uint64_t> (1) << 23);
+	static constexpr uint64_t CLOSING_PERIOD = 3;
+	/**
+	 * @brief Порог детекта потери по номеру пакета (RFC 9002 §6.1.1)
+	 *
+	 */
+	static constexpr uint64_t PACKET_THRESHOLD = 3;
 	/**
 	 * @brief Порог количества потоков для запуска сборки завершённых
 	 *
@@ -336,10 +199,10 @@ namespace {
 	 */
 	static constexpr size_t COLLECT_THRESHOLD = 64;
 	/**
-	 * @brief Порог уплотнения буфера исходящих данных потока в октетах
+	 * @brief Минимальное количество потерянных пакетов для устойчивой перегрузки (RFC 9002 §7.6)
 	 *
 	 */
-	static constexpr size_t COMPACT_THRESHOLD = 16384;
+	static constexpr size_t PERSISTENT_PACKETS = 2;
 	/**
 	 * @brief Предел числа учётных записей пакетов в пуле переиспользования
 	 *
@@ -350,10 +213,69 @@ namespace {
 	 *          одновременно отправленных пакетов, и пул вырождается в поштучное
 	 *          выделение. Записи малы (вектор блоков), поэтому удержание предела
 	 *          записей стоит порядка сотен килобайт и окупается снятием выделения
-	 *          на каждую датаграмму (по образцу objpool ngtcp2)
+	 *          на каждую датаграмму (по образцу objpool ngtcp2).
 	 *
 	 */
 	static constexpr size_t SENT_POOL_LIMIT = 4096;
+	/**
+	 * @brief Минимальное окно перегрузки в октетах (RFC 9002 §7.2)
+	 *
+	 */
+	static constexpr uint64_t MINIMUM_WINDOW = 2400;
+	/**
+	 * @brief Начальное окно перегрузки в октетах (RFC 9002 §7.2)
+	 *
+	 */
+	static constexpr uint64_t INITIAL_WINDOW = 12000;
+	/**
+	 * @brief Порог уплотнения буфера исходящих данных потока в октетах
+	 *
+	 */
+	static constexpr size_t COMPACT_THRESHOLD = 16384;
+	/**
+	 * @brief Объём анонсированного лимита приёма потока на один фрагмент сборки
+	 *
+	 * @note Количество фрагментов, буферизируемых до заполнения разрывов, ограничено
+	 *       долей от анонсированного лимита приёма потока. Сами данные лимитом
+	 *       уже ограничены, а вот их дробление - нет: тысячи однооктетных фрагментов
+	 *       занимают на порядки больше памяти, чем несут данных (RFC 9000 §4.1)
+	 *
+	 */
+	static constexpr uint64_t STREAM_CHUNK_SHARE = 512;
+	/**
+	 * @brief Множитель длительности периода устойчивой перегрузки (RFC 9002 §7.6.1)
+	 *
+	 */
+	static constexpr uint64_t PERSISTENT_THRESHOLD = 3;
+	/**
+	 * @brief Срок годности токена проверки адреса в миллисекундах (RFC 9000 §8.1.3)
+	 *
+	 */
+	static constexpr uint64_t RETRY_TOKEN_LIFETIME = 10000;
+	/**
+	 * @brief Срок годности токена проверки адреса фрейма NEW_TOKEN в миллисекундах
+	 *
+	 * @note Токен предъявляется в первом пакете следующего соединения, между
+	 *       которыми проходит сколько угодно времени, поэтому срок годности
+	 *       несопоставим со сроком годности токена пакета Retry (RFC 9000 §8.1.3)
+	 *
+	 */
+	static constexpr uint64_t ADDRESS_TOKEN_LIFETIME = 86400000;
+
+	/**
+	 * @brief Метка формата токена проверки адреса, выданного пакетом Retry
+	 *
+	 */
+	static constexpr uint8_t RETRY_TOKEN_MARK = 0x01;
+	/**
+	 * @brief Метка формата токена проверки адреса, выданного фреймом NEW_TOKEN
+	 *
+	 * @note Формат общий с токеном пакета Retry, различается меткой: обработка
+	 *       у них разная, а отличить один от другого сервер обязан (RFC 9000 §8.1.4)
+	 *
+	 */
+	static constexpr uint8_t ADDRESS_TOKEN_MARK = 0x02;
+
 	/**
 	 * @brief Размер порции запроса к pull-источнику при снятой верхней водяной метке
 	 *
@@ -364,38 +286,73 @@ namespace {
 	 */
 	static constexpr size_t PULL_CHUNK = (64 * 1024);
 	/**
-	 * @brief Запас октетов на заголовок фрейма CRYPTO (тип, смещение и длина)
+	 * @brief Размер фиксированной части токена: метка, отметка времени и длина ODCID
 	 *
 	 */
-	static constexpr size_t CRYPTO_OVERHEAD = 17;
+	static constexpr size_t RETRY_TOKEN_PREFIX = (1 + 8 + 1);
+
 	/**
-	 * @brief Запас октетов на заголовок фрейма STREAM (тип, поток, смещение и длина)
+	 * @brief Длина генерируемых идентификаторов соединения (RFC 9000 §7.2 требует не менее 8 для DCID клиента)
 	 *
 	 */
-	static constexpr size_t STREAM_OVERHEAD = 25;
+	static constexpr size_t CID_SIZE = proto::quic::Connection::LOCAL_CID_SIZE;
+
 	/**
-	 * @brief Запас октетов на управляющий фрейм с двумя целочисленными полями
+	 * @brief Коэффициент агрессивности CUBIC C (RFC 9438 §4.1.1)
 	 *
 	 */
-	static constexpr size_t CONTROL_OVERHEAD = 25;
+	static constexpr double CUBIC_C = 0.4;
 	/**
-	 * @brief Предельные накладные расходы фрейма DATAGRAM: тип и поле длины
+	 * @brief Множитель сокращения окна beta_cubic (RFC 9438 §4.6)
 	 *
 	 */
-	static constexpr size_t DATAGRAM_OVERHEAD = 9;
+	static constexpr double CUBIC_BETA = 0.7;
 	/**
-	 * @brief Точность поиска размера пути в октетах (RFC 8899 §5.1)
-	 *
-	 * @note Поиск прекращается, когда интервал сузился до этой величины:
-	 *       дальнейшее уточнение зондами себя не окупает
+	 * @brief Добавочный коэффициент Reno-дружественной области alpha_cubic (RFC 9438 §4.3)
 	 *
 	 */
-	static constexpr size_t PMTU_GRANULARITY = 16;
+	static constexpr double CUBIC_ALPHA = (3.0 * ((1.0 - CUBIC_BETA) / (1.0 + CUBIC_BETA)));
+
 	/**
-	 * @brief Количество попыток отправки зонда одного размера (RFC 8899 §5.1.2)
+	 * @brief Предельный лимит числа потоков фреймов MAX_STREAMS и STREAMS_BLOCKED
+	 *
+	 * @note Идентификаторы потоков кодируются varint, поэтому лимит сверх 2^60
+	 *       разрешал бы открытие потока с некодируемым идентификатором
+	 *       (RFC 9000 §19.11/§19.14)
 	 *
 	 */
-	static constexpr uint8_t PMTU_PROBES = 3;
+	static constexpr uint64_t MAX_STREAMS_LIMIT = (static_cast <uint64_t> (1) << 60);
+	/**
+	 * @brief Лимит целостности AEAD - предельное число неудачных снятий защиты (RFC 9001 §6.6)
+	 *
+	 * @details Взят наименьший лимит среди применяемых наборов (ChaCha20-Poly1305, 2^36):
+	 *          завершение соединения не позже требуемого спецификацией допустимо
+	 *          для любого набора
+	 *
+	 */
+	static constexpr uint64_t AEAD_INTEGRITY_LIMIT = (static_cast <uint64_t> (1) << 36);
+	/**
+	 * @brief Санитарная верхняя граница анонсируемого начального лимита потоков (RFC 9000 §4.6)
+	 *
+	 * @note Начальный лимит задаёт окно конкурентности потоков удалённого эндпоинта,
+	 *       а неявно открытые потоки материализуются эгерно, поэтому чрезмерный
+	 *       начальный лимит позволил бы одним пакетом вынудить пропорциональную
+	 *       аллокацию. Граница ограничивает лишь окно конкурентности (стартовый
+	 *       кредит): суммарное число потоков за жизнь соединения не ограничивается -
+	 *       лимит восполняется фреймами MAX_STREAMS по мере завершения потоков
+	 *
+	 */
+	static constexpr uint64_t MAX_STREAMS_ADVERTISED = (static_cast <uint64_t> (1) << 16);
+	/**
+	 * @brief Лимит конфиденциальности AEAD - предельное число пакетов на одном ключе (RFC 9001 §6.6)
+	 *
+	 * @details Взят наименьший лимит среди применяемых наборов (AES-GCM, 2^23):
+	 *          обновление ключей не позже требуемого спецификацией допустимо
+	 *          для любого набора
+	 *
+	 */
+	static constexpr uint64_t AEAD_CONFIDENTIALITY_LIMIT = (static_cast <uint64_t> (1) << 23);
+
 	/**
 	 * @brief Запас октетов на фрейм NEW_CONNECTION_ID (RFC 9000 §19.15)
 	 *
@@ -404,6 +361,75 @@ namespace {
 	 *
 	 */
 	static constexpr size_t NEW_CID_OVERHEAD = (1 + 8 + 8 + 1 + proto::quic::MAX_CID_SIZE + proto::quic::RESET_TOKEN_SIZE);
+
+	/**
+	 * @brief Битовые флаги состояния соединения, упакованные в поле _core.flags
+	 *
+	 */
+	namespace flags {
+		// Флаги состояния не установлены
+		static constexpr uint8_t NONE = 0x00;
+		// Хендшейк подтверждён (RFC 9001 §4.1.2)
+		static constexpr uint8_t CONFIRMED = 0x01;
+		// Требуется отправка фрейма HANDSHAKE_DONE (только сервер)
+		static constexpr uint8_t HANDSHAKE_DONE = 0x02;
+		// Возврат отправленных ранних данных при отказе выполнен однократно (RFC 9001 §4.6.2)
+		static constexpr uint8_t RESTORED = 0x04;
+		// Отправлен ack-eliciting пакет после последнего принятого (RFC 9000 §10.1)
+		static constexpr uint8_t IDLE_ELICITED = 0x08;
+	};
+	/**
+	 * @brief Битовые флаги настраиваемых опций соединения, упакованные в поле _core.options
+	 *
+	 */
+	namespace options {
+		// Опции не установлены (именованное нулевое состояние поля опций; парно к ROAMING)
+		[[maybe_unused]] static constexpr uint8_t NONE = 0x00;
+		// Следование за миграцией удалённого эндпоинта (RFC 9000 §9)
+		[[maybe_unused]] static constexpr uint8_t ROAMING = 0x01;
+	};
+
+	/**
+	 * @brief Функция получения общего ключа подписи токенов проверки адреса
+	 *
+	 * @note Ключ создаётся один раз на процесс: токен обязан проверяться без
+	 *       сохранения состояния, в том числе объектом соединения, отличным
+	 *       от выдавшего его (RFC 9000 §8.1.4)
+	 *
+	 * @param output ключ подписи токенов проверки адреса
+	 * @return       результат получения (false - ошибка генератора случайных чисел)
+	 *
+	 */
+	static __AWH_INLINE__ bool __awh_token_key__(string & output) noexcept {
+		/**
+		 * @brief Структура владения общим ключом подписи токенов
+		 *
+		 */
+		typedef struct Key {
+			// Флаг успешной генерации ключа
+			bool ready;
+			// Данные ключа подписи токенов
+			string data;
+			/**
+			 * @brief Конструктор структуры "Key"
+			 *
+			 */
+			explicit Key() noexcept : ready(false), data(32, '\0') {
+				// Выполняем генерацию ключа подписи токенов
+				this->ready = nts::entropy::bytes(reinterpret_cast <uint8_t *> (&this->data[0]), this->data.size());
+			}
+		} key_t;
+		// Общий ключ подписи токенов проверки адреса
+		static const key_t key;
+		// Если ключ не сгенерирован
+		if(!key.ready)
+			// Выводим отрицательный результат
+			return false;
+		// Устанавливаем ключ подписи токенов
+		output = key.data;
+		// Выводим положительный результат
+		return true;
+	}
 	/**
 	 * @brief Функция генерации случайного идентификатора соединения
 	 *
@@ -411,7 +437,7 @@ namespace {
 	 * @return    результат генерации (false - ошибка генератора случайных чисел)
 	 *
 	 */
-	static bool makeCid(proto::quic::cid_t & cid) noexcept {
+	static __AWH_INLINE__ bool __awh_make_cid__(proto::quic::cid_t & cid) noexcept {
 		// Устанавливаем длину идентификатора соединения
 		cid.size = CID_SIZE;
 		// Выполняем генерацию случайных данных идентификатора
@@ -439,7 +465,7 @@ string awh::proto::quic::Chunked_FIFO::acquire(vector <string> & pool) noexcept 
 		return block;
 	}
 	// Создаём новый блок
-	string block;
+	string block = "";
 	// Резервируем ёмкость блока под его полный размер
 	block.reserve(BLOCK);
 	// Выводим созданный блок
@@ -561,111 +587,158 @@ awh::proto::quic::Chunked_FIFO::Chunked_FIFO() noexcept : _bytes(0) {}
  * @brief Конструктор отправленного блока данных потока приложения
  *
  */
-awh::proto::quic::Connection::Chunk::Chunk() noexcept : sid(0), offset(0), size(0), fin(false), data{""} {}
+awh::proto::quic::Connection::Chunk::Chunk() noexcept :
+ fin(false), sid(0), size(0), offset(0), data{""} {}
 
 /**
  * @brief Конструктор учётной записи отправленного пакета
  *
  */
 awh::proto::quic::Connection::Sent::Sent() noexcept :
- pn(0), time(0), size(0), handshakeDone(false), early(false),
- ecn(false), pmtu(false), stale(false),
- ping(false), pingToken(0) {}
+ ecn(false), pmtu(false), ping(false),
+ early(false), stale(false), handshakeDone(false),
+ size(0), pn(0), time(0), pingToken(0) {}
 
 /**
- * @brief Конструктор идентификатора соединения удалённого эндпоинта
+ * @brief Конструктор структуры параметров исходящих данных
  *
  */
-/**
- * @brief Конструктор структуры "Congestion"
- *
- */
-awh::proto::quic::Connection::Congestion::Congestion() noexcept :
- window(INITIAL_WINDOW), threshold(VARINT_MAX), inflight(0), recovery(0),
- inRecovery(false), probes(0), acked(0), hasAcked(false) {}
+awh::proto::quic::Connection::Stream::TX::TX() noexcept :
+ fin(false), reset(false), blocked(false),
+ finSent(false), resetSent(false), max(0),
+ cursor(0), acked(0), offset(0), resetCode(0),
+ blockedAt(numeric_limits <uint64_t>::max()), buffer{""},
+ source(nullptr) {}
 
 /**
- * @brief Конструктор структуры "Rtt"
+ * @brief Конструктор структуры параметров входящих данных
  *
  */
-awh::proto::quic::Connection::Rtt::Rtt() noexcept :
- latest(0), minimum(0), smoothed(0), variation(0), sampled(false), ptoCount(0) {}
+awh::proto::quic::Connection::Stream::RX::RX() noexcept :
+ fin(false), reset(false), maxQueued(false),
+ finDelivered(false), max(0), high(0), final(0),
+ offset(0), counted(0), resetCode(0) {}
+
+/**
+ * @brief Конструктор класса состояния одного потока приложения
+ *
+ */
+awh::proto::quic::Connection::Stream::Stream() noexcept :
+ queued(false), credited(false), stopSent(false),
+ stopQueued(false), controlPending(false),
+ writableNotified(true), stopCode(0) {}
+
+/**
+ * @brief Конструктор структуры параметров исходящих данных
+ *
+ */
+awh::proto::quic::Connection::Space::TX::TX() noexcept :
+ pn(0), offset(0), buffer{""} {}
+
+/**
+ * @brief Конструктор структуры параметров входящих данных
+ *
+ */
+awh::proto::quic::Connection::Space::RX::RX() noexcept :
+ has(false), buffered(0), offset(0), largest(0) {}
+
+/**
+ * @brief Конструктор класса состояния одного пространства номеров пакетов
+ *
+ */
+awh::proto::quic::Connection::Space::Space() noexcept :
+ hasAcked(false), hasPeerEcn(false), pingQueued(false),
+ hasLossTime(false), hasElicited(false), ackElicited(false),
+ ackImmediate(false), ce(0), ect0(0), ect1(0), dedup(0),
+ peerCe(0), peerEct0(0), peerEct1(0), ecnSent(0), ackTime(0),
+ lossTime(0), largestAcked(0), lastElicited(0) {}
 
 /**
  * @brief Конструктор структуры "Path"
  *
  */
 awh::proto::quic::Connection::Path::Path() noexcept :
- pending(false), queued(false), validated(false), probe{0},
- relocating(false), alternate(false), deadline(0), address{""},
- previous{""}, migrations(0) {}
+ queued(false), pending(false), alternate(false),
+ validated(false), relocating(false), deadline(0),
+ migrations(0), address{""}, previous{""}, probe{0} {}
 
 /**
  * @brief Конструктор структуры "Close"
  *
  */
 awh::proto::quic::Connection::Close::Close() noexcept :
- code(0), app(false), queued(false), sent(false), received(0),
- threshold(1), deadline(0), reason{""} {}
+ app(false), sent(false), queued(false),
+ code(0), deadline(0), received(0),
+ threshold(1), reason{""} {}
 
 /**
- * @brief Конструктор структуры "Token"
+ * @brief Конструктор структуры "Cubic"
  *
  */
-awh::proto::quic::Connection::Token::Token() noexcept :
- retry(false), queued(false), initial{""}, retried{""}, address{""}, reset{""} {}
+awh::proto::quic::Connection::Cubic::Cubic() noexcept :
+ active(false), period(.0), credit(.0), estimate(.0),
+ epoch(0), prior(0), maximum(0) {}
 
 /**
- * @brief Конструктор структуры "Phase"
+ * @brief Конструктор структуры "Congestion"
  *
  */
-awh::proto::quic::Connection::Phase::Phase() noexcept :
- current(false), ready(false), hasPrevious(false), sent(0), packets(0), discard(0) {}
+awh::proto::quic::Connection::Congestion::Congestion() noexcept :
+ hasAcked(false), inRecovery(false), probes(0), acked(0),
+ window(INITIAL_WINDOW), recovery(0), inflight(0), threshold(VARINT_MAX) {}
 
 /**
- * @brief Конструктор структуры "Routing"
+ * @brief Конструктор структуры "Rtt"
  *
  */
-awh::proto::quic::Connection::Routing::Routing() noexcept :
- sequence(0), retirePrior(0), issuedSeq(1), retired(false) {}
+awh::proto::quic::Connection::Rtt::Rtt() noexcept :
+ sampled(false), ptoCount(0), latest(0),
+ minimum(0), smoothed(0), variation(0) {}
 
 /**
  * @brief Конструктор структуры "Marking"
  *
  */
 awh::proto::quic::Connection::Marking::Marking() noexcept :
- received(event::ecn_t::NOT_ECT), enabled(false), failed(false) {}
+ failed(false), enabled(false), received(event::ecn_t::NOT_ECT) {}
 
 /**
  * @brief Конструктор структуры "Limits"
  *
  */
 awh::proto::quic::Connection::Limits::Limits() noexcept :
- openedBidi(0), openedUni(0), maxBidiRemote(0), maxUniRemote(0), acceptedBidi(0),
- acceptedUni(0), maxBidiLocal(0), maxUniLocal(0), bidiQueued(false), uniQueued(false),
- bidiBlocked(false), uniBlocked(false), bidiBlockedAt(numeric_limits <uint64_t>::max()),
- uniBlockedAt(numeric_limits <uint64_t>::max()), cap(MAX_STREAMS_ADVERTISED) {}
+ uniQueued(false), bidiQueued(false), uniBlocked(false), bidiBlocked(false),
+ cap(MAX_STREAMS_ADVERTISED), openedUni(0), openedBidi(0), maxUniLocal(0),
+ maxUniRemote(0), acceptedUni(0), acceptedBidi(0), maxBidiLocal(0), maxBidiRemote(0),
+ uniBlockedAt(numeric_limits <uint64_t>::max()), bidiBlockedAt(numeric_limits <uint64_t>::max()) {}
 
 /**
- * @brief Конструктор структуры "Flow"
+ * @brief Конструктор структуры параметров исходящих данных
  *
  */
-awh::proto::quic::Connection::Flow::Flow() noexcept :
- txData(0), txMax(0), txBlocked(false), txBlockedAt(numeric_limits <uint64_t>::max()),
- rxData(0), rxConsumed(0), rxMax(0), rxQueued(false) {}
+awh::proto::quic::Connection::Flow::TX::TX() noexcept :
+ blocked(false), max(0), data(0),
+ blockedAt(numeric_limits <uint64_t>::max()) {}
+
+/**
+ * @brief Конструктор структуры параметров входящих данных
+ *
+ */
+awh::proto::quic::Connection::Flow::RX::RX() noexcept :
+ queued(false), max(0), data(0), consumed(0) {}
 
 /**
  * @brief Конструктор структуры "Buffers"
  *
  */
 awh::proto::quic::Connection::Buffers::Buffers() noexcept :
- datagram{""}, plain{""}, header{""} {}
+ plain{""}, header{""}, datagram{""} {}
 
 /**
- * @brief Конструктор структуры "Dgram"
+ * @brief Конструктор структуры "Datagram"
  *
  */
-awh::proto::quic::Connection::Dgram::Dgram() noexcept {}
+awh::proto::quic::Connection::Datagram::Datagram() noexcept : stateless{""} {}
 
 /**
  * @brief Конструктор структуры "Identity"
@@ -681,13 +754,16 @@ awh::proto::quic::Connection::Identity::Identity() noexcept :
  *
  */
 awh::proto::quic::Connection::Amplify::Amplify(const endpoint_t endpoint) noexcept :
- received(0), sent(0), validated(endpoint == endpoint_t::CLIENT) {}
+ validated(endpoint == endpoint_t::CLIENT), sent(0), received(0) {}
+
 /**
  * @brief Конструктор структуры "AEAD"
  *
  */
 awh::proto::quic::Connection::AEAD::AEAD() noexcept :
- failures(0), confidentiality(AEAD_CONFIDENTIALITY_LIMIT), integrity(AEAD_INTEGRITY_LIMIT) {}
+ failures(0), integrity(AEAD_INTEGRITY_LIMIT),
+ confidentiality(AEAD_CONFIDENTIALITY_LIMIT) {}
+
 /**
  * @brief Конструктор структуры "Core"
  *
@@ -695,24 +771,64 @@ awh::proto::quic::Connection::AEAD::AEAD() noexcept :
  *
  */
 awh::proto::quic::Connection::Core::Core(const endpoint_t endpoint) noexcept :
- endpoint(endpoint), state(state_t::NONE), error(error_t::NO_ERROR),
- flags(flags::NONE), options(options::ROAMING), address{""} {}
+ flags(flags::NONE), options(options::ROAMING), state(state_t::NONE),
+ error(error_t::NO_ERROR), endpoint(endpoint), address{""} {}
+
 /**
  * @brief Конструктор структуры "Times"
  *
  */
-awh::proto::quic::Connection::Times::Times() noexcept :
- now(0), idle(0) {}
+awh::proto::quic::Connection::Times::Times() noexcept : now(0), idle(0) {}
+
 /**
  * @brief Конструктор структуры "Transport"
  *
  */
 awh::proto::quic::Connection::Transport::Transport() noexcept : resumed(false) {}
+
 /**
- * @brief Конструктор структуры "Cids"
+ * @brief Конструктор структуры "Streams"
  *
  */
-awh::proto::quic::Connection::Cids::Cids() noexcept {}
+awh::proto::quic::Connection::Streams::Streams() noexcept : cursor(0) {}
+
+/**
+ * @brief Конструктор структуры "Token"
+ *
+ */
+awh::proto::quic::Connection::Token::Token() noexcept :
+ retry(false), queued(false), reset{""}, address{""}, initial{""}, retried{""} {}
+
+/**
+ * @brief Конструктор структуры "Phase"
+ *
+ */
+awh::proto::quic::Connection::Phase::Phase() noexcept :
+ ready(false), current(false), hasPrevious(false), sent(0), packets(0), discard(0) {}
+
+/**
+ * @brief Конструктор структуры "PMTU"
+ *
+ */
+awh::proto::quic::Connection::PMTU::PMTU() noexcept :
+ queued(false), size(MAX_DATAGRAM_SIZE),
+ high(MAX_PROBE_SIZE), limit(MAX_PROBE_SIZE),
+ probe(0), count(0), blackhole(0) {}
+
+/**
+ * @brief Конструктор структуры "Remote_CID"
+ *
+ */
+awh::proto::quic::Connection::Remote_CID::Remote_CID() noexcept :
+ used(false), hasToken(false), seq(0), resetToken{0} {}
+
+/**
+ * @brief Конструктор структуры "Routing"
+ *
+ */
+awh::proto::quic::Connection::Routing::Routing() noexcept :
+ retired(false), sequence(0), issuedSeq(1), retirePrior(0) {}
+
 /**
  * @brief Конструктор структуры "Crypto"
  *
@@ -722,49 +838,6 @@ awh::proto::quic::Connection::Cids::Cids() noexcept {}
  */
 awh::proto::quic::Connection::Crypto::Crypto(const endpoint_t endpoint, const tls::coder::id_t ctx) noexcept :
  handshake(endpoint, ctx) {}
-
-/**
- * @brief Конструктор структуры "Streams"
- *
- */
-awh::proto::quic::Connection::Streams::Streams() noexcept : cursor(0) {}
-
-/**
- * @brief Конструктор структуры "Pmtu"
- *
- */
-awh::proto::quic::Connection::Pmtu::Pmtu() noexcept :
- size(MAX_DATAGRAM_SIZE), high(MAX_PROBE_SIZE), limit(MAX_PROBE_SIZE),
- probe(0), count(0), blackhole(0), queued(false) {}
-
-/**
- * @brief Конструктор структуры "RemoteCid"
- *
- */
-awh::proto::quic::Connection::RemoteCid::RemoteCid() noexcept : seq(0), used(false), hasToken(false), resetToken{0} {}
-
-/**
- * @brief Конструктор состояния потока приложения
- *
- */
-awh::proto::quic::Connection::Stream::Stream() noexcept :
- txOffset(0), txBuffer{""}, txCursor(0), txAcked(0), txMax(0), txFin(false), txFinSent(false),
- txReset(false), txResetSent(false), txResetCode(0), txBlocked(false),
- txBlockedAt(numeric_limits <uint64_t>::max()), writableNotified(true),
- rxOffset(0), rxHigh(0), rxMax(0), rxMaxQueued(false),
- rxFin(false), rxFinal(0), rxFinDelivered(false), rxCounted(0),
- rxReset(false), rxResetCode(0), stopQueued(false), stopSent(false),
- stopCode(0), credited(false), queued(false), controlPending(false) {}
-
-/**
- * @brief Конструктор состояния пространства номеров пакетов
- *
- */
-awh::proto::quic::Connection::Space::Space() noexcept :
- txPn(0), largestAcked(0), hasAcked(false), largestRx(0), hasRx(false), dedup(0),
- ackElicited(false), ackImmediate(false), ackTime(0), ect0(0), ect1(0), ce(0), peerCe(0), peerEct0(0), peerEct1(0), hasPeerEcn(false), ecnSent(0),
- txOffset(0), txBuffer{""}, rxOffset(0), rxBuffered(0), lossTime(0),
- hasLossTime(false), lastElicited(0), hasElicited(false), pingQueued(false) {}
 
 /**
  * @brief Метод определения пространства номеров пакетов по уровню шифрования
@@ -812,12 +885,21 @@ void awh::proto::quic::Connection::record(const space_t space, const uint64_t pn
 	 * несут одну маркировку и учитываются каждый (RFC 9000 §13.4)
 	 */
 	switch(static_cast <uint8_t> (this->_marking.received)){
-		// Если пакет несёт маркировку поддержки ECN
-		case static_cast <uint8_t> (event::ecn_t::ECT0): item.ect0++; break;
-		// Если пакет несёт альтернативную маркировку поддержки ECN
-		case static_cast <uint8_t> (event::ecn_t::ECT1): item.ect1++; break;
 		// Если пакет отмечен маршрутизатором как испытавший перегрузку
-		case static_cast <uint8_t> (event::ecn_t::CE): item.ce++; break;
+		case static_cast <uint8_t> (event::ecn_t::CE):
+			// Увеличиваем счётчик принятых пакетов с маркировкой CE
+			item.ce++;
+		break;
+		// Если пакет несёт маркировку поддержки ECN
+		case static_cast <uint8_t> (event::ecn_t::ECT0):
+			// Увеличиваем счётчик принятых пакетов по маркировке ECN заголовка IP-пакета
+			item.ect0++;
+		break;
+		// Если пакет несёт альтернативную маркировку поддержки ECN
+		case static_cast <uint8_t> (event::ecn_t::ECT1):
+			// Увеличиваем счётчик принятых пакетов с маркировкой ECT(1)
+			item.ect1++;
+		break;
 	}
 	/**
 	 * Если пакет принят не как непосредственный преемник наибольшего принятого -
@@ -828,15 +910,15 @@ void awh::proto::quic::Connection::record(const space_t space, const uint64_t pn
 	 * принятых номеров - иначе одна невосполнимая потеря взводила бы немедленное
 	 * подтверждение до конца соединения (RFC 9000 §13.2.1/§13.2.2)
 	 */
-	if(item.hasRx && (pn != (item.largestRx + 1)))
+	if(item.rx.has && (pn != (item.rx.largest + 1)))
 		// Устанавливаем флаг необходимости немедленного подтверждения
 		item.ackImmediate = true;
 	// Если пакет в пространстве принимается впервые
-	if(!item.hasRx){
+	if(!item.rx.has){
 		// Устанавливаем наибольший принятый номер пакета
-		item.largestRx = pn;
+		item.rx.largest = pn;
 		// Устанавливаем флаг приёма хотя бы одного пакета
-		item.hasRx = true;
+		item.rx.has = true;
 		/**
 		 * Запоминаем время приёма наибольшего принятого пакета: задержка подтверждения
 		 * отсчитывается от приёма именно наибольшего подтверждаемого пакета, а не первого
@@ -845,30 +927,32 @@ void awh::proto::quic::Connection::record(const space_t space, const uint64_t pn
 		 */
 		item.ackTime = this->_times.now;
 	// Если принят номер пакета выше наибольшего принятого
-	} else if(pn > item.largestRx) {
+	} else if(pn > item.rx.largest) {
 		// Вычисляем сдвиг окна защиты от повторов
-		const uint64_t shift = (pn - item.largestRx);
+		const uint64_t shift = (pn - item.rx.largest);
 		/**
 		 * Сдвигаем окно и отмечаем в нём прежний наибольший номер пакета. При сдвиге
 		 * ровно на 64 позиции сдвиг содержимого окна недопустим (неопределённое
 		 * поведение), но прежний наибольший номер приходится на крайнюю позицию окна
 		 * и отмечается старшим битом; при сдвиге свыше 64 окно вытесняется целиком
 		 */
-		item.dedup = ((shift < 64) ? ((item.dedup << shift) | (static_cast <uint64_t> (1) << (shift - 1))) :
-		              ((shift == 64) ? (static_cast <uint64_t> (1) << 63) : 0));
+		item.dedup = (
+			((shift < 64) ? ((item.dedup << shift) | (static_cast <uint64_t> (1) << (shift - 1))) :
+			((shift == 64) ? (static_cast <uint64_t> (1) << 63) : 0))
+		);
 		// Обновляем наибольший принятый номер пакета
-		item.largestRx = pn;
+		item.rx.largest = pn;
 		// Запоминаем время приёма нового наибольшего подтверждаемого пакета (RFC 9000 §13.2.5)
 		item.ackTime = this->_times.now;
 	/**
 	 * Если принят номер пакета строго ниже наибольшего в пределах окна защиты от
-	 * повторов. Условие pn < largestRx делает сдвиг самозащищённым: при pn == largestRx
-	 * показатель (largestRx - pn) - 1 обернулся бы в неопределённое поведение, а
+	 * повторов. Условие pn < rx.largest делает сдвиг самозащищённым: при pn == rx.largest
+	 * показатель (rx.largest - pn) - 1 обернулся бы в неопределённое поведение, а
 	 * повторный приём наибольшего номера отсекается вызывающим ещё до record()
 	 */
-	} else if((pn < item.largestRx) && ((item.largestRx - pn) <= 64))
+	} else if((pn < item.rx.largest) && ((item.rx.largest - pn) <= 64))
 		// Отмечаем номер пакета принятым в окне
-		item.dedup |= (static_cast <uint64_t> (1) << ((item.largestRx - pn) - 1));
+		item.dedup |= (static_cast <uint64_t> (1) << ((item.rx.largest - pn) - 1));
 	/**
 	 * Перебираем диапазоны принятых номеров пакетов (в порядке убывания)
 	 */
@@ -949,19 +1033,19 @@ bool awh::proto::quic::Connection::duplicate(const space_t space, const uint64_t
 	// Получаем состояние пространства номеров пакетов
 	const auto & item = this->_spaces[static_cast <size_t> (space)];
 	// Если пакетов в пространстве ещё не принималось
-	if(!item.hasRx)
+	if(!item.rx.has)
 		// Выводим отрицательный результат
 		return false;
 	// Если номер пакета выше наибольшего принятого
-	if(pn > item.largestRx)
+	if(pn > item.rx.largest)
 		// Выводим отрицательный результат - пакет принимается впервые
 		return false;
 	// Если номер пакета совпадает с наибольшим принятым
-	if(pn == item.largestRx)
+	if(pn == item.rx.largest)
 		// Выводим положительный результат - дубликат
 		return true;
 	// Вычисляем удаление номера пакета от наибольшего принятого
-	const uint64_t delta = (item.largestRx - pn);
+	const uint64_t delta = (item.rx.largest - pn);
 	/**
 	 * Если номер пакета вышел за пределы окна защиты от повторов - принять его
 	 * безопасно нельзя, состояние приёма для него уже не хранится (RFC 9000 §12.3)
@@ -986,7 +1070,7 @@ void awh::proto::quic::Connection::pull() noexcept {
 		// Если у хендшейк-машины есть исходящие CRYPTO-данные уровня
 		if(this->_crypto.handshake.pending(level))
 			// Перекладываем данные в буфер пространства номеров пакетов
-			this->_spaces[static_cast <size_t> (this->space(level))].txBuffer.append(this->_crypto.handshake.data(level));
+			this->_spaces[static_cast <size_t> (this->space(level))].tx.buffer.append(this->_crypto.handshake.data(level));
 	}
 }
 /**
@@ -1052,17 +1136,17 @@ void awh::proto::quic::Connection::discard(const level_t level) noexcept {
 	// Очищаем очередь ретрансмиссии CRYPTO-данных
 	item.rtxQueue.clear();
 	// Очищаем буфер исходящих CRYPTO-данных
-	item.txBuffer.clear();
+	item.tx.buffer.clear();
 	// Очищаем буфер сборки входящих CRYPTO-данных отброшенного уровня (RFC 9001 §4.9)
-	item.rxBuffer.clear();
+	item.rx.buffer.clear();
 	// Обнуляем учёт размера буфера сборки входящих CRYPTO-данных
-	item.rxBuffered = 0;
+	item.rx.buffered = 0;
+	// Сбрасываем флаг необходимости отправки зондирующего фрейма PING
+	item.pingQueued = false;
 	// Сбрасываем флаг взведённого таймера детекта потерь
 	item.hasLossTime = false;
 	// Сбрасываем флаг наличия отправленных ack-eliciting пакетов
 	item.hasElicited = false;
-	// Сбрасываем флаг необходимости отправки зондирующего фрейма PING
-	item.pingQueued = false;
 	// Сбрасываем флаг необходимости отправки подтверждения
 	item.ackElicited = false;
 	// Сбрасываем флаг необходимости немедленного подтверждения
@@ -1189,27 +1273,27 @@ void awh::proto::quic::Connection::requeue(const space_t space, const sent_t & p
 		// Получаем состояние потока
 		auto & stream = i->second;
 		// Смещение начала буфера отправки в потоке
-		const uint64_t base = (stream.txOffset - stream.txCursor);
+		const uint64_t base = (stream.tx.offset - stream.tx.cursor);
 		/**
 		 * Если данные блока уже подтверждены и освобождены уплотнением - ретрансмиссия
 		 * не нужна: подтверждённый пакет, ошибочно признанный потерянным, повторной
 		 * отправки не требует (RFC 9002 §6.3)
 		 */
-		if((chunk.offset < base) || ((chunk.offset + chunk.size) > (base + stream.txBuffer.size())))
+		if((chunk.offset < base) || ((chunk.offset + chunk.size) > (base + stream.tx.buffer.size())))
 			// Переходим к следующему блоку
 			continue;
 		// Формируем блок данных для очереди ретрансмиссии
 		chunk_t rtx;
-		// Устанавливаем идентификатор потока
-		rtx.sid = chunk.sid;
-		// Устанавливаем смещение данных в потоке
-		rtx.offset = chunk.offset;
-		// Устанавливаем длину блока данных
-		rtx.size = chunk.size;
 		// Устанавливаем флаг завершения потока
 		rtx.fin = chunk.fin;
+		// Устанавливаем идентификатор потока
+		rtx.sid = chunk.sid;
+		// Устанавливаем длину блока данных
+		rtx.size = chunk.size;
+		// Устанавливаем смещение данных в потоке
+		rtx.offset = chunk.offset;
 		// Перечитываем данные блока из удержанного буфера отправки потока
-		rtx.data.assign(stream.txBuffer, static_cast <size_t> (chunk.offset - base), static_cast <size_t> (chunk.size));
+		rtx.data.assign(stream.tx.buffer, static_cast <size_t> (chunk.offset - base), static_cast <size_t> (chunk.size));
 		// Ставим блок данных потока в очередь ретрансмиссии
 		this->_stream.retransmit.push_back(::move(rtx));
 	}
@@ -1224,7 +1308,7 @@ void awh::proto::quic::Connection::requeue(const space_t space, const sent_t & p
 			// Фрейм лимита данных соединения MAX_DATA
 			case frame_t::MAX_DATA:
 				// Восстанавливаем флаг необходимости отправки обновлённого лимита
-				this->_flow.rxQueued = true;
+				this->_flow.rx.queued = true;
 			break;
 			// Фрейм токена проверки адреса для будущих соединений NEW_TOKEN
 			case frame_t::NEW_TOKEN:
@@ -1277,7 +1361,7 @@ void awh::proto::quic::Connection::requeue(const space_t space, const sent_t & p
 			// Фрейм блокировки лимитом данных соединения DATA_BLOCKED
 			case frame_t::DATA_BLOCKED:
 				// Восстанавливаем флаг заблокированной отправки данных соединения
-				this->_flow.txBlocked = true;
+				this->_flow.tx.blocked = true;
 			break;
 			// Фрейм блокировки лимитом двунаправленных потоков STREAMS_BLOCKED
 			case frame_t::STREAMS_BLOCKED_BIDI:
@@ -1290,9 +1374,9 @@ void awh::proto::quic::Connection::requeue(const space_t space, const sent_t & p
 				this->_limits.uniBlocked = true;
 			break;
 			// Фреймы состояния потока
-			case frame_t::MAX_STREAM_DATA:
 			case frame_t::RESET_STREAM:
 			case frame_t::STOP_SENDING:
+			case frame_t::MAX_STREAM_DATA:
 			case frame_t::STREAM_DATA_BLOCKED: {
 				// Ищем поток по идентификатору
 				auto i = this->_stream.list.find(control.second);
@@ -1301,15 +1385,15 @@ void awh::proto::quic::Connection::requeue(const space_t space, const sent_t & p
 					// Если потерян фрейм лимита данных потока MAX_STREAM_DATA
 					if(control.first == frame_t::MAX_STREAM_DATA)
 						// Восстанавливаем флаг необходимости отправки обновлённого лимита
-						i->second.rxMaxQueued = true;
+						i->second.rx.maxQueued = true;
 					// Если потерян фрейм аварийного завершения потока RESET_STREAM
 					else if(control.first == frame_t::RESET_STREAM)
 						// Восстанавливаем флаг необходимости отправки фрейма RESET_STREAM
-						i->second.txReset = true;
+						i->second.tx.reset = true;
 					// Если потерян фрейм блокировки лимитом данных потока STREAM_DATA_BLOCKED
 					else if(control.first == frame_t::STREAM_DATA_BLOCKED)
 						// Восстанавливаем флаг заблокированной отправки данных потока
-						i->second.txBlocked = true;
+						i->second.tx.blocked = true;
 					// Если потерян фрейм запроса прекращения передачи STOP_SENDING
 					else i->second.stopQueued = true;
 					// Ставим поток в список ожидающих управляющих фреймов
@@ -1343,17 +1427,17 @@ void awh::proto::quic::Connection::settle(const chunk_t & chunk) noexcept {
 	// Вычисляем смещение конца подтверждённого блока
 	const uint64_t end = (chunk.offset + chunk.size);
 	// Если блок целиком лежит в уже подтверждённом префиксе - повторное подтверждение
-	if(end <= stream.txAcked)
+	if(end <= stream.tx.acked)
 		// Выходим из метода
 		return;
 	// Если блок примыкает к подтверждённому префиксу либо перекрывает его - продвигаем префикс
-	if(chunk.offset <= stream.txAcked)
+	if(chunk.offset <= stream.tx.acked)
 		// Продвигаем непрерывно подтверждённый префикс до конца блока
-		stream.txAcked = end;
+		stream.tx.acked = end;
 	// Если блок подтверждён не по порядку - запоминаем его как примыкающий диапазон
 	else {
 		// Добавляем диапазон в очередь, ключ - смещение начала блока
-		auto res = stream.txPending.emplace(chunk.offset, end);
+		auto res = stream.tx.pending.emplace(chunk.offset, end);
 		// Если диапазон с таким смещением уже есть (пере-сегментация ретрансмиссии при PTO) - расширяем его концом
 		if(!res.second && (end > res.first->second))
 			// Запоминаем наибольший конец перекрывающихся диапазонов
@@ -1365,17 +1449,17 @@ void awh::proto::quic::Connection::settle(const chunk_t & chunk) noexcept {
 	 * цепочке. Диапазоны, целиком ушедшие под префикс (перекрытие при PTO и пере-
 	 * сегментации ретрансмиссии), отбрасываются, не оставляя осиротевших записей
 	 */
-	auto next = stream.txPending.begin();
+	auto next = stream.tx.pending.begin();
 	/**
 	 * Пока в очереди есть диапазон, начинающийся на границе префикса либо под ней
 	 */
-	while((next != stream.txPending.end()) && (next->first <= stream.txAcked)){
+	while((next != stream.tx.pending.end()) && (next->first <= stream.tx.acked)){
 		// Если конец диапазона выходит за префикс - продвигаем префикс до него
-		if(next->second > stream.txAcked)
+		if(next->second > stream.tx.acked)
 			// Продвигаем префикс до конца поглощённого диапазона
-			stream.txAcked = next->second;
+			stream.tx.acked = next->second;
 		// Удаляем поглощённый либо ушедший под префикс диапазон и переходим к следующему
-		next = stream.txPending.erase(next);
+		next = stream.tx.pending.erase(next);
 	}
 }
 /**
@@ -1408,8 +1492,9 @@ void awh::proto::quic::Connection::schedule(const uint64_t sid) noexcept {
 void awh::proto::quic::Connection::pending(const uint64_t sid) noexcept {
 	// Позиция вставки в отсортированном наборе потоков с данными
 	auto pos = lower_bound(this->_stream.writable.begin(), this->_stream.writable.end(), sid);
-	// Если поток ещё не в наборе - вставляем с сохранением порядка (ёмкость вектора переиспользуется, узлы не выделяются)
+	// Если поток ещё не в наборе
 	if((pos == this->_stream.writable.end()) || (* pos != sid))
+		// Вставляем с сохранением порядка (ёмкость вектора переиспользуется, узлы не выделяются)
 		this->_stream.writable.insert(pos, sid);
 }
 /**
@@ -1423,50 +1508,8 @@ void awh::proto::quic::Connection::dequeue(const uint64_t sid) noexcept {
 	auto pos = lower_bound(this->_stream.writable.begin(), this->_stream.writable.end(), sid);
 	// Если поток присутствует в наборе - удаляем его
 	if((pos != this->_stream.writable.end()) && (* pos == sid))
+		// Удаляем поток из набора
 		this->_stream.writable.erase(pos);
-}
-/**
- * @brief Метод возврата содержимого отправленных ранних данных в очереди отправки (RFC 9001 §4.6.2)
- *
- */
-void awh::proto::quic::Connection::restore() noexcept {
-	/**
-	 * Сбрасываем ключи уровня ранних данных: отправка ранних пакетов после отказа
-	 * запрещена, а их содержимое уходит защитой уровня приложения. Общий метод
-	 * сброса ключей здесь неприменим - уровни ранних данных и приложения делят
-	 * пространство номеров пакетов, и он снял бы с учёта пакеты обоих
-	 */
-	this->_crypto.handshake.discard(level_t::EARLY_DATA);
-	// Получаем состояние пространства номеров пакетов приложения
-	auto & item = this->_spaces[static_cast <size_t> (space_t::APPLICATION)];
-	// Количество возвращённых в очереди отправки ранних пакетов
-	size_t count = 0;
-	/**
-	 * Перебираем список отправленных и ещё не подтверждённых пакетов пространства
-	 */
-	for(auto i = item.sent.begin(); i != item.sent.end();){
-		// Если пакет отправлен не на уровне ранних данных
-		if(!i->early){
-			// Переходим к следующему пакету
-			++i;
-			// Продолжаем перебор
-			continue;
-		}
-		// Ставим содержимое раннего пакета в очереди отправки
-		this->requeue(space_t::APPLICATION, * i);
-		// Списываем ранний пакет из октетов в полёте (RFC 9002 §B.8)
-		this->_congestion.inflight -= ::min(this->_congestion.inflight, static_cast <uint64_t> (i->size));
-		// Считаем возвращённый в очереди отправки ранний пакет
-		count++;
-		// Удаляем ранний пакет из списка отправленных
-		i = item.sent.erase(i);
-	}
-	// Если неподтверждённых пакетов пространства не осталось
-	if(item.sent.empty())
-		// Сбрасываем флаг взведённого таймера детекта потерь
-		item.hasLossTime = false;
-	// Записываем в лог сообщение об отказе удалённого узла в ранних данных
-	log::print("QUIC early data rejected by peer, %zu packet(s) requeued", log::flag_t::INFO, count);
 }
 /**
  * @brief Метод проверки пути на поддержку ECN по счётчикам подтверждения (RFC 9000 §13.4.2.1)
@@ -1530,14 +1573,14 @@ bool awh::proto::quic::Connection::validate(const space_t space, const frame::ac
 			 * упускала бы самую первую маркировку перегрузки на пути (RFC 9002 §7.1)
 			 */
 			congested = (frame.ce > (item.hasPeerEcn ? item.peerCe : 0));
+			// Устанавливаем флаг приёма счётчиков маркировок от пира
+			item.hasPeerEcn = true;
+			// Запоминаем счётчик пакетов с маркировкой перегрузки
+			item.peerCe = frame.ce;
 			// Запоминаем счётчик пакетов с маркировкой поддержки ECN
 			item.peerEct0 = frame.ect0;
 			// Запоминаем счётчик пакетов с альтернативной маркировкой поддержки ECN
 			item.peerEct1 = frame.ect1;
-			// Запоминаем счётчик пакетов с маркировкой перегрузки
-			item.peerCe = frame.ce;
-			// Устанавливаем флаг приёма счётчиков маркировок от пира
-			item.hasPeerEcn = true;
 		}
 	/**
 	 * Если счётчиков маркировок нет, а помеченные пакеты подтверждены: маркировку
@@ -1545,9 +1588,7 @@ bool awh::proto::quic::Connection::validate(const space_t space, const frame::ac
 	 */
 	} else failed = (marked > 0);
 	// Если проверка пути не пройдена
-	if(failed){
-		// Устанавливаем флаг непройденной проверки пути
-		this->_marking.failed = true;
+	if((this->_marking.failed = failed)){
 		// Записываем в лог сообщение о непройденной проверке пути
 		log::print("QUIC path does not support ECN, outgoing marking disabled", log::flag_t::WARNING);
 		// Выводим отрицательный результат - счётчикам перегрузки доверять нельзя
@@ -1557,28 +1598,47 @@ bool awh::proto::quic::Connection::validate(const space_t space, const frame::ac
 	return congested;
 }
 /**
- * @brief Метод учёта потери полноразмерной датаграммы для детекции чёрной дыры пути (RFC 8899 §5.4)
+ * @brief Метод возврата содержимого отправленных ранних данных в очереди отправки (RFC 9001 §4.6.2)
  *
  */
-void awh::proto::quic::Connection::deflate() noexcept {
-	// Если серия подряд потерянных полноразмерных датаграмм не исчерпала предел проб
-	if((++this->_pmtu.blackhole) < PMTU_PROBES)
-		// Продолжаем накапливать серию - одиночная потеря чёрной дырой ещё не является
-		return;
-	// Опускаем подтверждённый размер исходящей датаграммы к обязательному минимуму
-	this->_pmtu.size = MAX_DATAGRAM_SIZE;
-	// Восстанавливаем верхнюю границу поиска до заданной вызывающим кодом
-	this->_pmtu.high = this->_pmtu.limit;
-	// Сбрасываем размер собираемого зонда
-	this->_pmtu.probe = 0;
-	// Обнуляем количество отправленных попыток зонда
-	this->_pmtu.count = 0;
-	// Обнуляем счётчик детекции чёрной дыры
-	this->_pmtu.blackhole = 0;
-	// Записываем в лог сообщение о понижении размера пути
-	log::print("QUIC path black hole detected, maximum transmission unit lowered to %zu bytes", log::flag_t::WARNING, this->_pmtu.size);
-	// Начинаем поиск размера пути заново зондированием (RFC 8899 §5.4)
-	this->discover();
+void awh::proto::quic::Connection::restore() noexcept {
+	// Количество возвращённых в очереди отправки ранних пакетов
+	size_t count = 0;
+	/**
+	 * Сбрасываем ключи уровня ранних данных: отправка ранних пакетов после отказа
+	 * запрещена, а их содержимое уходит защитой уровня приложения. Общий метод
+	 * сброса ключей здесь неприменим - уровни ранних данных и приложения делят
+	 * пространство номеров пакетов, и он снял бы с учёта пакеты обоих
+	 */
+	this->_crypto.handshake.discard(level_t::EARLY_DATA);
+	// Получаем состояние пространства номеров пакетов приложения
+	auto & item = this->_spaces[static_cast <size_t> (space_t::APPLICATION)];
+	/**
+	 * Перебираем список отправленных и ещё не подтверждённых пакетов пространства
+	 */
+	for(auto i = item.sent.begin(); i != item.sent.end();){
+		// Если пакет отправлен не на уровне ранних данных
+		if(!i->early){
+			// Переходим к следующему пакету
+			++i;
+			// Продолжаем перебор
+			continue;
+		}
+		// Ставим содержимое раннего пакета в очереди отправки
+		this->requeue(space_t::APPLICATION, * i);
+		// Списываем ранний пакет из октетов в полёте (RFC 9002 §B.8)
+		this->_congestion.inflight -= ::min(this->_congestion.inflight, static_cast <uint64_t> (i->size));
+		// Считаем возвращённый в очереди отправки ранний пакет
+		count++;
+		// Удаляем ранний пакет из списка отправленных
+		i = item.sent.erase(i);
+	}
+	// Если неподтверждённых пакетов пространства не осталось
+	if(item.sent.empty())
+		// Сбрасываем флаг взведённого таймера детекта потерь
+		item.hasLossTime = false;
+	// Записываем в лог сообщение об отказе удалённого узла в ранних данных
+	log::print("QUIC early data rejected by peer, %zu packet(s) requeued", log::flag_t::INFO, count);
 }
 /**
  * @brief Метод продвижения поиска размера пути (RFC 8899 §5.3)
@@ -1592,8 +1652,7 @@ void awh::proto::quic::Connection::discover() noexcept {
 	 * До подтверждения адреса зонды тратили бы лимит анти-амплификации, отнимая
 	 * его у проверки достижимости пути (RFC 9000 §8.1)
 	 */
-	if(!(this->_core.flags & flags::CONFIRMED) || (this->_core.state != state_t::CONNECTED) ||
-	   !this->_amplify.validated){
+	if(!(this->_core.flags & flags::CONFIRMED) || (this->_core.state != state_t::CONNECTED) || !this->_amplify.validated){
 		// Сбрасываем размер собираемого зонда
 		this->_pmtu.probe = 0;
 		// Сбрасываем флаг необходимости отправки зонда
@@ -1628,6 +1687,30 @@ void awh::proto::quic::Connection::discover() noexcept {
 	this->_pmtu.queued = true;
 }
 /**
+ * @brief Метод учёта потери полноразмерной датаграммы для детекции чёрной дыры пути (RFC 8899 §5.4)
+ *
+ */
+void awh::proto::quic::Connection::deflate() noexcept {
+	// Если серия подряд потерянных полноразмерных датаграмм не исчерпала предел проб
+	if((++this->_pmtu.blackhole) < PMTU_PROBES)
+		// Продолжаем накапливать серию - одиночная потеря чёрной дырой ещё не является
+		return;
+	// Опускаем подтверждённый размер исходящей датаграммы к обязательному минимуму
+	this->_pmtu.size = MAX_DATAGRAM_SIZE;
+	// Восстанавливаем верхнюю границу поиска до заданной вызывающим кодом
+	this->_pmtu.high = this->_pmtu.limit;
+	// Сбрасываем размер собираемого зонда
+	this->_pmtu.probe = 0;
+	// Обнуляем количество отправленных попыток зонда
+	this->_pmtu.count = 0;
+	// Обнуляем счётчик детекции чёрной дыры
+	this->_pmtu.blackhole = 0;
+	// Записываем в лог сообщение о понижении размера пути
+	log::print("QUIC path black hole detected, maximum transmission unit lowered to %zu bytes", log::flag_t::WARNING, this->_pmtu.size);
+	// Начинаем поиск размера пути заново зондированием (RFC 8899 §5.4)
+	this->discover();
+}
+/**
  * @brief Метод детекта потерянных пакетов пространства (RFC 9002 §6.1)
  *
  * @param space пространство номеров пакетов
@@ -1646,14 +1729,18 @@ void awh::proto::quic::Connection::detect(const space_t space, const vector <uin
 	const uint64_t base = (this->_rtt.sampled ? ::max(this->_rtt.latest, this->_rtt.smoothed) : INITIAL_RTT);
 	// Вычисляем задержку детекта потерь с коэффициентом 9/8
 	const uint64_t lossDelay = ::max((9 * base) / 8, GRANULARITY);
-	// Время отправки наиболее позднего потерянного пакета
-	uint64_t lostTime = 0;
 	// Флаг наличия потерянных пакетов
 	bool lost = false;
-	// Токены PING приложения, потерянные в этом проходе
-	vector <uint64_t> lostPings;
 	// Флаг учтённой в этом проходе потери полноразмерной датаграммы (детекция чёрной дыры)
 	bool deflated = false;
+	// Флаг обнаруженного периода устойчивой перегрузки
+	bool persistent = false;
+	// Время отправки наиболее позднего потерянного пакета
+	uint64_t lostTime = 0;
+	// Время отправки последнего потерянного пакета периода
+	uint64_t periodEnd = 0;
+	// Количество потерянных пакетов периода
+	size_t periodCount = 0;
 	/**
 	 * Границы периода потерь, пригодного для оценки устойчивой перегрузки: учитываются
 	 * только пакеты, отправленные после наиболее позднего подтверждённого прежними
@@ -1662,12 +1749,8 @@ void awh::proto::quic::Connection::detect(const space_t space, const vector <uin
 	 * устойчивой перегрузки требует отсутствия подтверждений внутри него (RFC 9002 §7.6)
 	 */
 	uint64_t periodStart = 0;
-	// Время отправки последнего потерянного пакета периода
-	uint64_t periodEnd = 0;
-	// Количество потерянных пакетов периода
-	size_t periodCount = 0;
-	// Флаг обнаруженного периода устойчивой перегрузки
-	bool persistent = false;
+	// Токены PING приложения, потерянные в этом проходе
+	vector <uint64_t> lostPings;
 	/**
 	 * Перебираем список отправленных пакетов
 	 */
@@ -1827,8 +1910,22 @@ void awh::proto::quic::Connection::detect(const space_t space, const vector <uin
 		this->_congestion.window = MINIMUM_WINDOW;
 		// Завершаем период восстановления - соединение возвращается в замедленный старт
 		this->_congestion.inRecovery = false;
+		// Сбрасываем эпоху CUBIC: после обрыва кривая начнётся заново
+		this->_congestion.cubic.active = false;
 		// Сбрасываем время начала периода восстановления
 		this->_congestion.recovery = 0;
+		// Сбрасываем окно перед сокращением прежней эпохи
+		this->_congestion.cubic.prior = 0;
+		// Сбрасываем время начала прежней эпохи
+		this->_congestion.cubic.epoch = 0;
+		// Сбрасываем период K прежней эпохи
+		this->_congestion.cubic.period = 0;
+		// Сбрасываем накопленную дробную часть прироста прежней эпохи
+		this->_congestion.cubic.credit = 0;
+		// Сбрасываем максимальное окно прежней эпохи
+		this->_congestion.cubic.maximum = 0;
+		// Сбрасываем Reno-дружественную оценку прежней эпохи
+		this->_congestion.cubic.estimate = 0;
 	}
 	// Уведомляем о потере отправленных PING приложения
 	if(this->_pingCallback != nullptr){
@@ -1860,7 +1957,7 @@ void awh::proto::quic::Connection::probe(const space_t space) noexcept {
 			// Устанавливаем флаг необходимости отправки зондирующего фрейма PING
 			item.pingQueued = true;
 	// Если неподтверждённых пакетов нет, а данных для отправки не осталось
-	} else if(item.txBuffer.empty() && item.rtxQueue.empty())
+	} else if(item.tx.buffer.empty() && item.rtxQueue.empty())
 		// Устанавливаем флаг необходимости отправки зондирующего фрейма PING
 		item.pingQueued = true;
 }
@@ -1966,22 +2063,22 @@ uint64_t awh::proto::quic::Connection::idle() const noexcept {
  */
 void awh::proto::quic::Connection::consume(stream_data_t & stream, const uint64_t target) noexcept {
 	// Если смещение ещё не учтено потреблённым (защита от повторных фреймов)
-	if(target > stream.rxCounted){
+	if(target > stream.rx.counted){
 		// Учитываем неучтённую часть данных потока в flow control соединения
-		this->_flow.rxConsumed += (target - stream.rxCounted);
+		this->_flow.rx.consumed += (target - stream.rx.counted);
 		// Продвигаем учтённое смещение данных потока
-		stream.rxCounted = target;
+		stream.rx.counted = target;
 		/**
 		 * Данные сброшенного либо прекращённого потока приложению не выдаются и через
 		 * receive() лимит соединения не продвигается, поэтому MAX_DATA переанонсируется
 		 * здесь: иначе учтённые потреблёнными байты навсегда сокращают окно приёма
 		 * соединения и приём в итоге встаёт (RFC 9000 §4.1, §4.5)
 		 */
-		if((this->_flow.rxMax - this->_flow.rxConsumed) < (this->_transport.local.initialMaxData / 2)){
+		if((this->_flow.rx.max - this->_flow.rx.consumed) < (this->_transport.local.initialMaxData / 2)){
 			// Продвигаем анонсированный лимит приёма данных соединения
-			this->_flow.rxMax = (this->_flow.rxConsumed + this->_transport.local.initialMaxData);
+			this->_flow.rx.max = (this->_flow.rx.consumed + this->_transport.local.initialMaxData);
 			// Устанавливаем флаг необходимости отправки обновлённого лимита MAX_DATA
-			this->_flow.rxQueued = true;
+			this->_flow.rx.queued = true;
 		}
 	}
 }
@@ -2027,6 +2124,42 @@ bool awh::proto::quic::Connection::stateless(const uint8_t * data, const size_t 
 	return false;
 }
 /**
+ * @brief Метод формирования ключа сервера для кэша билетов возобновления (RFC 9001 §4.6)
+ *
+ * @return ключ сервера для кэша билетов возобновления
+ *
+ */
+string awh::proto::quic::Connection::sessionKey() const noexcept {
+	// Извлекаем доменное имя сервера (SNI) шаблона контекста безопасности
+	const string sni = tls::coder::sni::get(this->_ctx);
+	// Если доменное имя сервера установлено - используем его как ключ сервера
+	if(!sni.empty())
+		// Выводим доменное имя сервера в качестве ключа
+		return sni;
+	// Иначе используем опаковое представление адреса удалённого эндпоинта
+	return this->_core.address;
+}
+/**
+ * @brief Метод сохранения полученного билета возобновления в кэш кодера (RFC 9001 §4.6)
+ *
+ */
+void awh::proto::quic::Connection::persist() noexcept {
+	// Если билет возобновления уже сохранён либо эндпоинт не является клиентом
+	if(this->_persisted || (this->_core.endpoint != endpoint_t::CLIENT))
+		// Выходим из метода
+		return;
+	// Извлекаем сериализованный билет возобновления сессии
+	const string session = this->session();
+	// Если билет возобновления сервером ещё не прислан
+	if(session.empty())
+		// Выходим из метода
+		return;
+	// Сохраняем билет возобновления в кэш кодера по ключу сервера
+	tls::coder::session::set(this->_ctx, this->sessionKey(), session);
+	// Отмечаем билет возобновления сохранённым (сохранение выполняется однократно)
+	this->_persisted = true;
+}
+/**
  * @brief Метод формирования токена проверки адреса клиента (RFC 9000 §8.1.4)
  *
  * @param odcid  исходный DCID первого пакета Initial клиента
@@ -2047,7 +2180,7 @@ bool awh::proto::quic::Connection::token(const uint8_t mark, const cid_t & odcid
 	// Ключ подписи токенов проверки адреса
 	string key = "";
 	// Получаем общий ключ подписи токенов
-	if(!::tokenKey(key))
+	if(!::__awh_token_key__(key))
 		// Формирование невозможно
 		return false;
 	// Очищаем выходной буфер токена
@@ -2070,7 +2203,7 @@ bool awh::proto::quic::Connection::token(const uint8_t mark, const cid_t & odcid
 	 * Заверяем содержимое токена вместе с адресом клиента: адрес в токен не пишется,
 	 * но входит в код аутентичности, поэтому токен непригоден с чужого адреса
 	 */
-	string signed_ = output;
+	string sign = output;
 	/**
 	 * Адрес клиента для заверения: Retry-токен привязываем к полному пути (IP+порт),
 	 * так как клиент повторяет попытку с того же адреса; токен NEW_TOKEN - только к
@@ -2083,14 +2216,14 @@ bool awh::proto::quic::Connection::token(const uint8_t mark, const cid_t & odcid
 		// Усекаем опаковое представление адреса до IP-адреса без порта
 		address.resize(address.size() - sizeof(uint16_t));
 	// Дописываем адрес клиента в заверяемые данные
-	signed_.append(address);
+	sign.append(address);
 	// Буфер усечённого кода аутентичности
 	uint8_t mac[RESET_TOKEN_SIZE];
 	// Вычисляем код аутентичности содержимого токена
 	if(!nts::digest::hmac(
 		nts::digest::hash_t::SHA256,
 		nts::view_t(reinterpret_cast <const uint8_t *> (key.data()), key.size()),
-		nts::view_t(reinterpret_cast <const uint8_t *> (signed_.data()), signed_.size()),
+		nts::view_t(reinterpret_cast <const uint8_t *> (sign.data()), sign.size()),
 		mac, sizeof(mac)
 	))
 		// Формирование невозможно
@@ -2150,11 +2283,11 @@ bool awh::proto::quic::Connection::validate(string_view token, cid_t & odcid, bo
 	// Ключ подписи токенов проверки адреса
 	string key = "";
 	// Получаем общий ключ подписи токенов
-	if(!::tokenKey(key))
+	if(!::__awh_token_key__(key))
 		// Проверка не пройдена
 		return false;
 	// Формируем заверяемые данные из содержимого токена без кода аутентичности
-	string signed_(token.substr(0, RETRY_TOKEN_PREFIX + length));
+	string sign(token.substr(0, RETRY_TOKEN_PREFIX + length));
 	/**
 	 * Адрес клиента для заверения выбираем симметрично генерации: Retry-токен - к
 	 * полному пути (IP+порт), токен NEW_TOKEN - только к IP-адресу, поскольку
@@ -2166,14 +2299,14 @@ bool awh::proto::quic::Connection::validate(string_view token, cid_t & odcid, bo
 		// Усекаем опаковое представление адреса до IP-адреса без порта
 		address.resize(address.size() - sizeof(uint16_t));
 	// Дописываем адрес клиента в заверяемые данные
-	signed_.append(address);
+	sign.append(address);
 	// Буфер ожидаемого кода аутентичности
 	uint8_t mac[RESET_TOKEN_SIZE];
 	// Вычисляем ожидаемый код аутентичности содержимого токена
 	if(!nts::digest::hmac(
 		nts::digest::hash_t::SHA256,
 		nts::view_t(reinterpret_cast <const uint8_t *> (key.data()), key.size()),
-		nts::view_t(reinterpret_cast <const uint8_t *> (signed_.data()), signed_.size()),
+		nts::view_t(reinterpret_cast <const uint8_t *> (sign.data()), sign.size()),
 		mac, sizeof(mac)
 	))
 		// Проверка не пройдена
@@ -2273,13 +2406,13 @@ void awh::proto::quic::Connection::collect() noexcept {
 		 * отправляет только его инициатор, и ждать от прочих завершения отправки
 		 * значило бы не освободить такой поток никогда (RFC 9000 §2.1)
 		 */
-		const bool sent = (!this->sendable(i->first) || ((stream.txFinSent || stream.txResetSent) && (stream.txBuffer.size() == stream.txCursor)));
+		const bool sent = (!this->sendable(i->first) || ((stream.tx.finSent || stream.tx.resetSent) && (stream.tx.buffer.size() == stream.tx.cursor)));
 		/**
 		 * Определяем завершённость приёма: поток сброшен, прекращён либо выдан
 		 * приложению. Сторона, которой у потока нет, завершена всегда - из
 		 * однонаправленного потока принимает кто угодно, кроме его инициатора
 		 */
-		const bool received = (!this->receivable(i->first) || stream.rxReset || stream.stopSent || (stream.rxFin && stream.rxFinDelivered));
+		const bool received = (!this->receivable(i->first) || stream.rx.reset || stream.stopSent || (stream.rx.fin && stream.rx.finDelivered));
 		// Если хотя бы одна сторона потока не завершена
 		if(!sent || !received){
 			// Переходим к следующему потоку
@@ -2290,12 +2423,12 @@ void awh::proto::quic::Connection::collect() noexcept {
 		/**
 		 * Флаг наличия ссылок на поток в очередях отправки. Поток удерживается от сборки,
 		 * пока за ним закреплены неотправленные управляющие фреймы: после потери пакета
-		 * requeue() восстанавливает флаги их повторной отправки (txReset/stopQueued/
-		 * rxMaxQueued/txBlocked), не снимая отметок Sent, поэтому удаление потока по одним
+		 * requeue() восстанавливает флаги их повторной отправки (tx.reset/stopQueued/
+		 * rx.maxQueued/tx.blocked), не снимая отметок Sent, поэтому удаление потока по одним
 		 * лишь Sent-отметкам потеряло бы ещё не ретранслированный RESET_STREAM либо
 		 * STOP_SENDING, и удалённый эндпоинт остался бы ждать его до таймаута (RFC 9000 §13.3)
 		 */
-		bool referenced = (stream.txReset || stream.stopQueued || stream.rxMaxQueued || stream.txBlocked);
+		bool referenced = (stream.tx.reset || stream.stopQueued || stream.rx.maxQueued || stream.tx.blocked);
 		/**
 		 * Перебираем очередь ретрансмиссии блоков данных потоков
 		 */
@@ -2381,7 +2514,7 @@ void awh::proto::quic::Connection::promote() noexcept {
 	// Переключаем бит фазы ключей
 	this->_crypto.phase.current = !this->_crypto.phase.current;
 	// Запоминаем номер первого пакета текущей фазы
-	this->_crypto.phase.sent = this->_spaces[static_cast <size_t> (space_t::APPLICATION)].txPn;
+	this->_crypto.phase.sent = this->_spaces[static_cast <size_t> (space_t::APPLICATION)].tx.pn;
 	// Сбрасываем счётчик пакетов, защищённых ключами фазы (RFC 9001 §6.6)
 	this->_crypto.phase.packets = 0;
 	// Сбрасываем флаг наличия выведенных ключей следующей фазы
@@ -2434,13 +2567,80 @@ void awh::proto::quic::Connection::acked(const sent_t & packet) noexcept {
 	}
 	// Если окно перегрузки меньше порога замедленного старта
 	if(this->_congestion.window < this->_congestion.threshold)
-		// Замедленный старт: окно растёт на размер подтверждённого пакета (RFC 9002 §7.3.1)
+		// Замедленный старт: окно растёт на размер подтверждённого пакета (RFC 9438 §4.10)
 		this->_congestion.window += packet.size;
-	// Предотвращение перегрузки: окно растёт на долю датаграммы (RFC 9002 §7.3.3)
-	else this->_congestion.window += ::max(static_cast <uint64_t> (1), (MAX_DATAGRAM_SIZE * static_cast <uint64_t> (packet.size)) / this->_congestion.window);
+	// Иначе выполняется предотвращение перегрузки по CUBIC (RFC 9438 §4.2)
+	else {
+		// Состояние контроллера CUBIC
+		auto & cubic = this->_congestion.cubic;
+		// Размер сегмента SMSS в октетах
+		const double mss = static_cast <double> (MAX_DATAGRAM_SIZE);
+		// Если эпоха сжатия ещё не заведена - заводим её от текущего окна
+		if(!cubic.active){
+			// Период K при начале от текущего окна равен нулю
+			cubic.period = 0;
+			// Сбрасываем накопленную дробную часть прироста
+			cubic.credit = 0;
+			// Отмечаем эпоху сжатия заведённой
+			cubic.active = true;
+			// Устанавливаем время начала эпохи
+			cubic.epoch = this->_times.now;
+			// Запоминаем окно перед сокращением
+			cubic.prior = this->_congestion.window;
+			// Запоминаем максимальное окно эпохи
+			cubic.maximum = this->_congestion.window;
+			// Устанавливаем оценку Reno-дружественной области
+			cubic.estimate = static_cast <double> (this->_congestion.window);
+		}
+		// Текущее окно в октетах как число с плавающей точкой
+		const double window = static_cast <double> (this->_congestion.window);
+		// Время с начала эпохи сжатия в секундах
+		const double elapsed = (((this->_times.now > cubic.epoch) ? static_cast <double> (this->_times.now - cubic.epoch) : .0) / 1000.);
+		// Добавочный коэффициент Reno-дружественной области: после достижения cwnd_prior равен единице
+		const double alpha = ((cubic.estimate >= cubic.prior) ? 1. : CUBIC_ALPHA);
+		// Обновляем оценку окна Reno-дружественной области (RFC 9438 §4.3)
+		cubic.estimate += ((alpha * mss * static_cast <double> (packet.size)) / window);
+		// Сдвиг времени от начала эпохи до периода K
+		const double current = (elapsed - cubic.period);
+		// Окно по кубической функции в текущий момент (RFC 9438 §4.2)
+		const double cubicNow = (((static_cast <double> (cubic.maximum) / mss) + (CUBIC_C * current * current * current)) * mss);
+		// В Reno-дружественной области окно следует за оценкой W_est
+		if(cubicNow < cubic.estimate){
+			// Если оценка W_est превышает текущее окно - поднимаем окно до неё
+			if(cubic.estimate > window)
+				// Устанавливаем окно по Reno-дружественной оценке
+				this->_congestion.window = static_cast <uint64_t> (cubic.estimate);
+		// В области CUBIC окно растёт к цели следующего RTT (RFC 9438 §4.4/§4.5)
+		} else {
+			// Сглаженная оценка задержки приёма-передачи в секундах
+			const double rtt = (((this->_rtt.sampled && (this->_rtt.smoothed > 0)) ? static_cast <double> (this->_rtt.smoothed) : static_cast <double> (INITIAL_RTT)) / 1000.);
+			// Сдвиг времени к следующему RTT
+			const double future = ((elapsed + rtt) - cubic.period);
+			// Целевое окно на следующий RTT в октетах
+			double target = (((static_cast <double> (cubic.maximum) / mss) + (CUBIC_C * future * future * future)) * mss);
+			// Нижняя граница цели - текущее окно, верхняя - полтора окна (RFC 9438 §4.2)
+			if(target < window)
+				// Не позволяем цели опуститься ниже текущего окна
+				target = window;
+			else if(target > (window * 1.5))
+				// Ограничиваем цель полутора текущими окнами
+				target = (window * 1.5);
+			// Накапливаем дробную долю прироста окна по подтверждённым октетам
+			cubic.credit += (((target - window) * static_cast <double> (packet.size)) / window);
+			// Если накоплено не менее октета - переносим целую часть в окно
+			if(cubic.credit >= 1.0){
+				// Вычисляем целую прибавку окна
+				const uint64_t delta = static_cast <uint64_t> (cubic.credit);
+				// Увеличиваем окно перегрузки
+				this->_congestion.window += delta;
+				// Оставляем дробную часть накопления
+				cubic.credit -= static_cast <double> (delta);
+			}
+		}
+	}
 }
 /**
- * @brief Метод обработки события перегрузки при детекте потерь (RFC 9002 §7.3.2)
+ * @brief Метод обработки события перегрузки при детекте потерь (RFC 9002 §7.3.2, RFC 9438 §4.6)
  *
  * @param time время отправки наиболее позднего потерянного пакета
  *
@@ -2450,14 +2650,42 @@ void awh::proto::quic::Connection::congestion(const uint64_t time) noexcept {
 	if(this->_congestion.inRecovery && (time <= this->_congestion.recovery))
 		// Выходим из метода - окно уже уменьшено (RFC 9002 §7.3.2)
 		return;
+	// Окно перед сокращением
+	const uint64_t window = this->_congestion.window;
+	// Максимальное окно перед сокращением с учётом быстрого схождения (RFC 9438 §4.7)
+	uint64_t maximum = window;
+	// Если эпоха уже была и окно ниже ранее достигнутого максимума
+	if(this->_congestion.cubic.active && (window < this->_congestion.cubic.maximum))
+		// Уменьшаем W_max по коэффициенту быстрого схождения (17/20 окна)
+		maximum = (((window / 20) * 17) + (((window % 20) * 17) / 20));
+	// Порог замедленного старта после сокращения по beta_cubic (RFC 9438 §4.6)
+	const uint64_t reduced = ::max((((window / 10) * 7) + (((window % 10) * 7) / 10)), MINIMUM_WINDOW);
 	// Начинаем период восстановления
 	this->_congestion.inRecovery = true;
+	// Уменьшаем окно перегрузки не ниже минимального
+	this->_congestion.window = reduced;
+	// Уменьшаем порог замедленного старта
+	this->_congestion.threshold = reduced;
 	// Устанавливаем время начала периода восстановления
 	this->_congestion.recovery = this->_times.now;
-	// Уменьшаем порог замедленного старта вдвое
-	this->_congestion.threshold = (this->_congestion.window / 2);
-	// Уменьшаем окно перегрузки не ниже минимального (RFC 9002 §7.2)
-	this->_congestion.window = ::max(this->_congestion.threshold, MINIMUM_WINDOW);
+	// Сбрасываем накопленную дробную часть прироста
+	this->_congestion.cubic.credit = 0;
+	// Заводим новую эпоху сжатия CUBIC
+	this->_congestion.cubic.active = true;
+	// Запоминаем окно перед сокращением
+	this->_congestion.cubic.prior = window;
+	// Запоминаем максимальное окно перед сокращением
+	this->_congestion.cubic.maximum = maximum;
+	// Устанавливаем время начала эпохи
+	this->_congestion.cubic.epoch = this->_times.now;
+	// Начинаем Reno-дружественную оценку с сокращённого окна
+	this->_congestion.cubic.estimate = static_cast <double> (reduced);
+	// Число сегментов SMSS в максимальном окне эпохи
+	const double maxSegments = (static_cast <double> (maximum) / static_cast <double> (MAX_DATAGRAM_SIZE));
+	// Число сегментов SMSS в начальном окне эпохи
+	const double epochSegments = (static_cast <double> (reduced) / static_cast <double> (MAX_DATAGRAM_SIZE));
+	// Период K до достижения максимума по кубической функции (RFC 9438 §4.2)
+	this->_congestion.cubic.period = ((maxSegments > epochSegments) ? ::cbrt((maxSegments - epochSegments) / CUBIC_C) : .0);
 }
 /**
  * @brief Метод выдачи дополнительных идентификаторов соединения (RFC 9000 §5.1.1)
@@ -2477,7 +2705,7 @@ void awh::proto::quic::Connection::issue() noexcept {
 		// Идентификаторы из обращения не выводятся
 		frame.retirePriorTo = 0;
 		// Выполняем генерацию нового идентификатора соединения
-		if(!::makeCid(frame.cid))
+		if(!::__awh_make_cid__(frame.cid))
 			// Выходим из метода - ошибка генератора случайных чисел
 			return;
 		/**
@@ -2614,10 +2842,10 @@ awh::proto::quic::Connection::stream_data_t * awh::proto::quic::Connection::acce
 		// Выводим пустой результат
 		return nullptr;
 	}
-	// Получаем счётчик принятых потоков удалённого эндпоинта
-	uint64_t & accepted = (unidirectional ? this->_limits.acceptedUni : this->_limits.acceptedBidi);
 	// Создаваемое либо запрашиваемое состояние потока
 	stream_data_t * stream = nullptr;
+	// Получаем счётчик принятых потоков удалённого эндпоинта
+	uint64_t & accepted = (unidirectional ? this->_limits.acceptedUni : this->_limits.acceptedBidi);
 	/**
 	 * Материализуем неявно открытые потоки с меньшими порядковыми номерами эгерно
 	 * (RFC 9000 §3.2): открытие потока с номером N открывает все потоки того же типа
@@ -2634,9 +2862,9 @@ awh::proto::quic::Connection::stream_data_t * awh::proto::quic::Connection::acce
 		// Получаем состояние созданного потока
 		stream = &ret.first->second;
 		// Устанавливаем начальный лимит приёма потока
-		stream->rxMax = this->rxWindow(identifier);
+		stream->rx.max = this->rxWindow(identifier);
 		// Устанавливаем начальный лимит отправки потока
-		stream->txMax = this->txWindow(identifier);
+		stream->tx.max = this->txWindow(identifier);
 	}
 	// Если открыт поток с наибольшим порядковым номером
 	if((index + 1) > accepted)
@@ -2659,19 +2887,21 @@ bool awh::proto::quic::Connection::closed(const uint64_t sid) const noexcept {
 		return false;
 	// Вычисляем порядковый номер потока
 	const uint64_t index = (sid >> 2);
-	// Определяем инициатора потока
-	const bool local = ((sid & 0x01) == ((this->_core.endpoint == endpoint_t::SERVER) ? 0x01 : 0x00));
 	// Определяем направленность потока
 	const bool unidirectional = ((sid & 0x02) != 0);
+	// Определяем инициатора потока
+	const bool local = ((sid & 0x01) == ((this->_core.endpoint == endpoint_t::SERVER) ? 0x01 : 0x00));
 	/**
 	 * Отсутствующий поток закрыт, если он был открыт: локально открытые потоки
 	 * считаются счётчиками opened, открытые удалённым эндпоинтом (включая неявно
 	 * открытые эгерной материализацией) - счётчиками accepted. Порядковый номер
 	 * ниже соответствующего счётчика означает, что поток существовал и уже собран
 	 */
-	const uint64_t opened = (local ?
-	 (unidirectional ? this->_limits.openedUni : this->_limits.openedBidi) :
-	 (unidirectional ? this->_limits.acceptedUni : this->_limits.acceptedBidi));
+	const uint64_t opened = (
+		(local ?
+		(unidirectional ? this->_limits.openedUni : this->_limits.openedBidi) :
+		(unidirectional ? this->_limits.acceptedUni : this->_limits.acceptedBidi))
+	);
 	// Выводим результат проверки закрытости потока
 	return (index < opened);
 }
@@ -2708,21 +2938,21 @@ awh::proto::quic::status_t awh::proto::quic::Connection::inputStream(const frame
 	// Вычисляем конечное смещение данных фрейма
 	const uint64_t end = (frame.offset + frame.data.size());
 	// Если поток уже завершён и данные выходят за финальный размер (RFC 9000 §4.5)
-	if(stream->rxFin && ((end > stream->rxFinal) || (frame.fin && (end != stream->rxFinal)))){
+	if(stream->rx.fin && ((end > stream->rx.final) || (frame.fin && (end != stream->rx.final)))){
 		// Ставим завершение соединения с ошибкой финального размера в очередь
 		this->fail(error_t::FINAL_SIZE_ERROR);
 		// Выводим отрицательный результат
 		return status_t::ERROR;
 	}
 	// Если завершение потока указывает финальный размер меньше принятых данных
-	if(frame.fin && (end < stream->rxHigh)){
+	if(frame.fin && (end < stream->rx.high)){
 		// Ставим завершение соединения с ошибкой финального размера в очередь
 		this->fail(error_t::FINAL_SIZE_ERROR);
 		// Выводим отрицательный результат
 		return status_t::ERROR;
 	}
 	// Если данные превышают анонсированный лимит приёма потока (RFC 9000 §4.1)
-	if(end > stream->rxMax){
+	if(end > stream->rx.max){
 		// Ставим завершение соединения с ошибкой flow control в очередь
 		this->fail(error_t::FLOW_CONTROL_ERROR);
 		// Выводим отрицательный результат
@@ -2736,15 +2966,15 @@ awh::proto::quic::status_t awh::proto::quic::Connection::inputStream(const frame
 	 * финального размера, и продвижение по нему открыло бы фантомный разрыв, зачтя в
 	 * flow control не отправленные байты (RFC 9000 §19.8)
 	 */
-	if((end > stream->rxHigh) && (!frame.data.empty() || frame.fin)){
+	if((end > stream->rx.high) && (!frame.data.empty() || frame.fin)){
 		// Вычисляем прирост данных потока
-		delta = (end - stream->rxHigh);
+		delta = (end - stream->rx.high);
 		// Учитываем прирост данных в flow control соединения
-		this->_flow.rxData += delta;
+		this->_flow.rx.data += delta;
 		// Обновляем наибольшее принятое смещение данных потока
-		stream->rxHigh = end;
+		stream->rx.high = end;
 		// Если данные превышают анонсированный лимит приёма соединения (RFC 9000 §4.1)
-		if(this->_flow.rxData > this->_flow.rxMax){
+		if(this->_flow.rx.data > this->_flow.rx.max){
 			// Ставим завершение соединения с ошибкой flow control в очередь
 			this->fail(error_t::FLOW_CONTROL_ERROR);
 			// Выводим отрицательный результат
@@ -2754,20 +2984,20 @@ awh::proto::quic::status_t awh::proto::quic::Connection::inputStream(const frame
 	// Если принято завершение потока (FIN)
 	if(frame.fin){
 		// Устанавливаем флаг наличия финального размера потока
-		stream->rxFin = true;
+		stream->rx.fin = true;
 		// Устанавливаем финальный размер потока
-		stream->rxFinal = end;
+		stream->rx.final = end;
 	}
 	// Если поток сброшен удалённым эндпоинтом либо прекращён локально - данные отбрасываются
-	if(stream->rxReset || stream->stopQueued || stream->stopSent){
+	if(stream->rx.reset || stream->stopQueued || stream->stopSent){
 		// Учитываем отброшенные данные как потреблённые в flow control соединения
-		this->consume(* stream, stream->rxHigh);
+		this->consume(* stream, stream->rx.high);
 		/**
 		 * Если принят финальный размер потока - приём завершён окончательно. Данные
 		 * приложению не выдаются, поэтому лимит потоков нужно вернуть здесь: иначе
 		 * кредит MAX_STREAMS не возвращается никогда (RFC 9000 §4.6)
 		 */
-		if(stream->rxFin)
+		if(stream->rx.fin)
 			// Учитываем завершение потока удалённого эндпоинта в лимите MAX_STREAMS
 			this->credit(frame.streamId, * stream);
 		// Обновляем готовность потока к выдаче данных приложению
@@ -2776,11 +3006,11 @@ awh::proto::quic::status_t awh::proto::quic::Connection::inputStream(const frame
 		return status_t::OK;
 	}
 	// Если данные фрейма уже полностью собраны
-	if(!frame.data.empty() && (end > stream->rxOffset)){
+	if(!frame.data.empty() && (end > stream->rx.offset)){
 		// Если данные фрейма опережают непрерывно собранное смещение
-		if(frame.offset > stream->rxOffset){
+		if(frame.offset > stream->rx.offset){
 			// Ищем буферизированный фрагмент с тем же смещением
-			auto i = stream->rxBuffer.find(frame.offset);
+			auto i = stream->rx.buffer.find(frame.offset);
 			/**
 			 * Если фрагмент с тем же смещением уже буферизирован - сверяем перекрытие:
 			 * октет потока по своему смещению один и тот же сколько бы раз он ни был
@@ -2788,7 +3018,7 @@ awh::proto::quic::status_t awh::proto::quic::Connection::inputStream(const frame
 			 * эндпоинт. Без сверки собранные данные зависели бы от порядка приёма
 			 * фрагментов, что для потока недопустимо (RFC 9000 §2.2)
 			 */
-			if((i != stream->rxBuffer.end()) &&
+			if((i != stream->rx.buffer.end()) &&
 			   (::memcmp(i->second.data(), frame.data.data(), ::min(i->second.size(), frame.data.size())) != 0)){
 				// Ставим завершение соединения с нарушением протокола в очередь
 				this->fail(error_t::PROTOCOL_VIOLATION);
@@ -2796,57 +3026,57 @@ awh::proto::quic::status_t awh::proto::quic::Connection::inputStream(const frame
 				return status_t::ERROR;
 			}
 			// Если фрагмент с тем же смещением не буферизирован либо новый фрагмент длиннее
-			if((i == stream->rxBuffer.end()) || (i->second.size() < frame.data.size())){
+			if((i == stream->rx.buffer.end()) || (i->second.size() < frame.data.size())){
 				/**
 				 * Если новый фрагмент образует разрыв сверх предела: удалённый эндпоинт
 				 * дробит поток мельче, чем локальный готов собирать. Данные лимитом приёма
 				 * ограничены, но накладные расходы на хранение каждого фрагмента их
 				 * многократно превышают, поэтому предел нужен и на дробление
 				 */
-				if((i == stream->rxBuffer.end()) && (stream->rxBuffer.size() >= ::max(MIN_STREAM_CHUNKS, static_cast <size_t> (this->rxWindow(frame.streamId) / STREAM_CHUNK_SHARE)))){
+				if((i == stream->rx.buffer.end()) && (stream->rx.buffer.size() >= ::max(MIN_STREAM_CHUNKS, static_cast <size_t> (this->rxWindow(frame.streamId) / STREAM_CHUNK_SHARE)))){
 					// Ставим завершение соединения с ошибкой flow control в очередь
 					this->fail(error_t::FLOW_CONTROL_ERROR);
 					// Выводим отрицательный результат
 					return status_t::ERROR;
 				}
 				// Буферизируем фрагмент до заполнения разрыва
-				stream->rxBuffer[frame.offset] = string(frame.data);
+				stream->rx.buffer[frame.offset] = string(frame.data);
 			}
 		// Если данные продолжают непрерывно собранное смещение
 		} else {
 			// Определяем несобранную часть данных фрейма
 			string_view data = frame.data;
 			// Отбрасываем уже собранную часть данных фрейма
-			data.remove_prefix(static_cast <size_t> (stream->rxOffset - frame.offset));
+			data.remove_prefix(static_cast <size_t> (stream->rx.offset - frame.offset));
 			// Дописываем данные в буфер выдачи приложению
-			stream->rxReady.append(this->_blockPool, data);
+			stream->rx.ready.append(this->_blockPool, data);
 			// Продвигаем непрерывно собранное смещение
-			stream->rxOffset = end;
+			stream->rx.offset = end;
 			/**
 			 *  Выполняем сборку буферизированных фрагментов
 			 */
-			while(!stream->rxBuffer.empty()){
+			while(!stream->rx.buffer.empty()){
 				// Получаем фрагмент с наименьшим смещением
-				auto i = stream->rxBuffer.begin();
+				auto i = stream->rx.buffer.begin();
 				// Если фрагмент опережает собранное смещение - разрыв не заполнен
-				if(i->first > stream->rxOffset)
+				if(i->first > stream->rx.offset)
 					// Выходим из цикла сборки
 					break;
 				// Вычисляем конечное смещение фрагмента
 				const uint64_t chunkEnd = (i->first + i->second.size());
 				// Если фрагмент содержит ещё не собранные данные
-				if(chunkEnd > stream->rxOffset){
+				if(chunkEnd > stream->rx.offset){
 					// Определяем несобранную часть фрагмента
 					string_view chunk(i->second);
 					// Отбрасываем уже собранную часть фрагмента
-					chunk.remove_prefix(static_cast <size_t> (stream->rxOffset - i->first));
+					chunk.remove_prefix(static_cast <size_t> (stream->rx.offset - i->first));
 					// Дописываем данные в буфер выдачи приложению
-					stream->rxReady.append(this->_blockPool, chunk);
+					stream->rx.ready.append(this->_blockPool, chunk);
 					// Продвигаем непрерывно собранное смещение
-					stream->rxOffset = chunkEnd;
+					stream->rx.offset = chunkEnd;
 				}
 				// Удаляем собранный фрагмент из буфера
-				stream->rxBuffer.erase(i);
+				stream->rx.buffer.erase(i);
 			}
 		}
 	}
@@ -2990,7 +3220,7 @@ bool awh::proto::quic::Connection::established() noexcept {
 	// Выдаём дополнительные идентификаторы соединения (RFC 9000 §5.1.1)
 	this->issue();
 	// Устанавливаем лимит отправки данных соединения от удалённого эндпоинта
-	this->_flow.txMax = this->_transport.remote.initialMaxData;
+	this->_flow.tx.max = this->_transport.remote.initialMaxData;
 	// Устанавливаем лимит на локально открываемые двунаправленные потоки
 	this->_limits.maxBidiRemote = this->_transport.remote.initialMaxStreamsBidi;
 	// Устанавливаем лимит на локально открываемые однонаправленные потоки
@@ -3042,8 +3272,10 @@ bool awh::proto::quic::Connection::ready(const stream_data_t & stream) const noe
 	 * Поток готов к выдаче, когда он не сброшен удалённым эндпоинтом и содержит
 	 * собранные данные либо ещё не выданное приложению завершение
 	 */
-	return (!stream.rxReset && (!stream.rxReady.empty() ||
-	 (stream.rxFin && !stream.rxFinDelivered && (stream.rxOffset == stream.rxFinal))));
+	return (
+		(!stream.rx.reset && (!stream.rx.ready.empty() ||
+		(stream.rx.fin && !stream.rx.finDelivered && (stream.rx.offset == stream.rx.final))))
+	);
 }
 /**
  * @brief Метод постановки потока в список готовых к выдаче
@@ -3076,26 +3308,26 @@ awh::proto::quic::status_t awh::proto::quic::Connection::input(const level_t lev
 	// Вычисляем конечное смещение данных фрейма
 	const uint64_t end = (offset + data.size());
 	// Если данные фрейма уже полностью собраны
-	if(end <= item.rxOffset)
+	if(end <= item.rx.offset)
 		// Выводим положительный результат - полный дубликат
 		return status_t::OK;
 	// Если данные фрейма опережают непрерывно собранное смещение
-	if(offset > item.rxOffset){
+	if(offset > item.rx.offset){
 		// Если лимит буфера сборки превышен - счёт ведётся инкрементально, без обхода буфера (RFC 9000 §7.5)
-		if((item.rxBuffered + data.size()) > MAX_CRYPTO_BUFFER){
+		if((item.rx.buffered + data.size()) > MAX_CRYPTO_BUFFER){
 			// Ставим завершение соединения с ошибкой переполнения буфера в очередь
 			this->fail(error_t::CRYPTO_BUFFER_EXCEEDED);
 			// Выводим отрицательный результат
 			return status_t::ERROR;
 		}
 		// Ищем буферизированный фрагмент с тем же смещением
-		auto i = item.rxBuffer.find(offset);
+		auto i = item.rx.buffer.find(offset);
 		/**
 		 * Если фрагмент с тем же смещением уже буферизирован - сверяем перекрытие:
 		 * поток криптографического хендшейка переписыванию не подлежит, и расхождение
 		 * данных по одному смещению является нарушением протокола (RFC 9000 §2.2)
 		 */
-		if((i != item.rxBuffer.end()) &&
+		if((i != item.rx.buffer.end()) &&
 		   (::memcmp(i->second.data(), data.data(), ::min(i->second.size(), data.size())) != 0)){
 			// Ставим завершение соединения с нарушением протокола в очередь
 			this->fail(error_t::PROTOCOL_VIOLATION);
@@ -3103,21 +3335,21 @@ awh::proto::quic::status_t awh::proto::quic::Connection::input(const level_t lev
 			return status_t::ERROR;
 		}
 		// Если фрагмент с тем же смещением не буферизирован либо новый фрагмент длиннее
-		if((i == item.rxBuffer.end()) || (i->second.size() < data.size())){
+		if((i == item.rx.buffer.end()) || (i->second.size() < data.size())){
 			// Если фрагмент замещается более длинным - списываем прежний размер из учёта
-			if(i != item.rxBuffer.end())
+			if(i != item.rx.buffer.end())
 				// Списываем размер замещаемого фрагмента
-				item.rxBuffered -= i->second.size();
+				item.rx.buffered -= i->second.size();
 			// Буферизируем фрагмент до заполнения разрыва
-			item.rxBuffer[offset] = string(data);
+			item.rx.buffer[offset] = string(data);
 			// Учитываем размер буферизированного фрагмента
-			item.rxBuffered += data.size();
+			item.rx.buffered += data.size();
 		}
 		// Выводим положительный результат - данные буферизированы
 		return status_t::OK;
 	}
 	// Отбрасываем уже собранную часть данных фрейма
-	data.remove_prefix(static_cast <size_t> (item.rxOffset - offset));
+	data.remove_prefix(static_cast <size_t> (item.rx.offset - offset));
 	// Передаём данные хендшейк-машине
 	if(this->_crypto.handshake.crypto(level, reinterpret_cast <const uint8_t *> (data.data()), data.size()) != status_t::OK){
 		// Ставим завершение соединения с ошибкой хендшейка в очередь
@@ -3126,25 +3358,25 @@ awh::proto::quic::status_t awh::proto::quic::Connection::input(const level_t lev
 		return status_t::ERROR;
 	}
 	// Продвигаем непрерывно собранное смещение
-	item.rxOffset = end;
+	item.rx.offset = end;
 	/**
 	 *  Выполняем сборку буферизированных фрагментов
 	 */
-	while(!item.rxBuffer.empty()){
+	while(!item.rx.buffer.empty()){
 		// Получаем фрагмент с наименьшим смещением
-		auto i = item.rxBuffer.begin();
+		auto i = item.rx.buffer.begin();
 		// Если фрагмент опережает собранное смещение - разрыв не заполнен
-		if(i->first > item.rxOffset)
+		if(i->first > item.rx.offset)
 			// Выходим из цикла сборки
 			break;
 		// Вычисляем конечное смещение фрагмента
 		const uint64_t chunkEnd = (i->first + i->second.size());
 		// Если фрагмент содержит ещё не собранные данные
-		if(chunkEnd > item.rxOffset){
+		if(chunkEnd > item.rx.offset){
 			// Определяем несобранную часть фрагмента
 			string_view chunk(i->second);
 			// Отбрасываем уже собранную часть фрагмента
-			chunk.remove_prefix(static_cast <size_t> (item.rxOffset - i->first));
+			chunk.remove_prefix(static_cast <size_t> (item.rx.offset - i->first));
 			// Передаём данные хендшейк-машине
 			if(this->_crypto.handshake.crypto(level, reinterpret_cast <const uint8_t *> (chunk.data()), chunk.size()) != status_t::OK){
 				// Ставим завершение соединения с ошибкой хендшейка в очередь
@@ -3153,12 +3385,12 @@ awh::proto::quic::status_t awh::proto::quic::Connection::input(const level_t lev
 				return status_t::ERROR;
 			}
 			// Продвигаем непрерывно собранное смещение
-			item.rxOffset = chunkEnd;
+			item.rx.offset = chunkEnd;
 		}
 		// Списываем размер собранного фрагмента из учёта буфера
-		item.rxBuffered -= i->second.size();
+		item.rx.buffered -= i->second.size();
 		// Удаляем собранный фрагмент из буфера
-		item.rxBuffer.erase(i);
+		item.rx.buffer.erase(i);
 	}
 	// Выводим положительный результат
 	return status_t::OK;
@@ -3201,8 +3433,7 @@ awh::proto::quic::status_t awh::proto::quic::Connection::frames(const level_t le
 			case frame_t::PADDING:
 			case frame_t::PATH_CHALLENGE:
 			case frame_t::PATH_RESPONSE:
-			case frame_t::NEW_CONNECTION_ID:
-			break;
+			case frame_t::NEW_CONNECTION_ID: break;
 			// Любой прочий фрейм делает пакет непробирующим
 			default: nonProbing = true;
 		}
@@ -3263,10 +3494,10 @@ awh::proto::quic::status_t awh::proto::quic::Connection::frames(const level_t le
 		}
 		// Количество потреблённых октетов фрейма
 		size_t consumed = 0;
-		// Код ошибки транспорта разбора фрейма
-		error_t error = error_t::NO_ERROR;
 		// Результат разбора фрейма
 		status_t status = status_t::OK;
+		// Код ошибки транспорта разбора фрейма
+		error_t error = error_t::NO_ERROR;
 		/**
 		 * Определяем тип фрейма
 		 */
@@ -3297,7 +3528,7 @@ awh::proto::quic::status_t awh::proto::quic::Connection::frames(const level_t le
 					// Получаем состояние пространства номеров пакетов
 					auto & item = this->_spaces[static_cast <size_t> (space)];
 					// Если подтверждён номер пакета, который не отправлялся (RFC 9000 §13.1)
-					if(!frame.ranges.empty() && (frame.ranges.front().high >= item.txPn)){
+					if(!frame.ranges.empty() && (frame.ranges.front().high >= item.tx.pn)){
 						// Ставим завершение соединения с нарушением протокола в очередь
 						this->fail(error_t::PROTOCOL_VIOLATION);
 						// Выводим отрицательный результат
@@ -3601,27 +3832,27 @@ awh::proto::quic::status_t awh::proto::quic::Connection::frames(const level_t le
 						return status_t::ERROR;
 					}
 					// Если финальный размер противоречит принятым данным (RFC 9000 §4.5)
-					if((frame.finalSize < stream->rxHigh) || (stream->rxFin && (frame.finalSize != stream->rxFinal))){
+					if((frame.finalSize < stream->rx.high) || (stream->rx.fin && (frame.finalSize != stream->rx.final))){
 						// Ставим завершение соединения с ошибкой финального размера в очередь
 						this->fail(error_t::FINAL_SIZE_ERROR);
 						// Выводим отрицательный результат
 						return status_t::ERROR;
 					}
 					// Если финальный размер превышает анонсированный лимит приёма потока
-					if(frame.finalSize > stream->rxMax){
+					if(frame.finalSize > stream->rx.max){
 						// Ставим завершение соединения с ошибкой flow control в очередь
 						this->fail(error_t::FLOW_CONTROL_ERROR);
 						// Выводим отрицательный результат
 						return status_t::ERROR;
 					}
 					// Если финальный размер превышает наибольшее принятое смещение
-					if(frame.finalSize > stream->rxHigh){
+					if(frame.finalSize > stream->rx.high){
 						// Учитываем прирост данных в flow control соединения
-						this->_flow.rxData += (frame.finalSize - stream->rxHigh);
+						this->_flow.rx.data += (frame.finalSize - stream->rx.high);
 						// Обновляем наибольшее принятое смещение данных потока
-						stream->rxHigh = frame.finalSize;
+						stream->rx.high = frame.finalSize;
 						// Если данные превышают анонсированный лимит приёма соединения
-						if(this->_flow.rxData > this->_flow.rxMax){
+						if(this->_flow.rx.data > this->_flow.rx.max){
 							// Ставим завершение соединения с ошибкой flow control в очередь
 							this->fail(error_t::FLOW_CONTROL_ERROR);
 							// Выводим отрицательный результат
@@ -3629,23 +3860,23 @@ awh::proto::quic::status_t awh::proto::quic::Connection::frames(const level_t le
 						}
 					}
 					// Если поток ещё не был сброшен удалённым эндпоинтом — отмечаем его для извещения приложения
-					if(!stream->rxReset)
+					if(!stream->rx.reset)
 						// Добавляем идентификатор потока в список сброшенных для извещения приложения
 						this->_stream.reset.push_back(frame.streamId);
 					// Устанавливаем флаг наличия финального размера потока
-					stream->rxFin = true;
-						// Устанавливаем флаг аварийного завершения потока удалённым эндпоинтом
-					stream->rxReset = true;
+					stream->rx.fin = true;
+					// Устанавливаем флаг аварийного завершения потока удалённым эндпоинтом
+					stream->rx.reset = true;
 					// Устанавливаем код ошибки приложения принятого фрейма RESET_STREAM
-					stream->rxResetCode = frame.code;
+					stream->rx.resetCode = frame.code;
 					// Устанавливаем финальный размер потока
-					stream->rxFinal = frame.finalSize;
+					stream->rx.final = frame.finalSize;
 					// Учитываем отброшенные данные как потреблённые в flow control соединения
 					this->consume(* stream, frame.finalSize);
 					// Отбрасываем несобранные фрагменты данных потока
-					stream->rxBuffer.clear();
+					stream->rx.buffer.clear();
 					// Отбрасываем собранные данные потока (RFC 9000 §3.2)
-					stream->rxReady.clear(this->_blockPool);
+					stream->rx.ready.clear(this->_blockPool);
 					// Учитываем завершение потока удалённого эндпоинта в лимите MAX_STREAMS
 					this->credit(frame.streamId, * stream);
 					// Обновляем готовность потока к выдаче данных приложению
@@ -3686,24 +3917,24 @@ awh::proto::quic::status_t awh::proto::quic::Connection::frames(const level_t le
 						return status_t::ERROR;
 					}
 					// Если аварийное завершение отправки ещё не выполнялось
-					if(!stream->txReset && !stream->txResetSent){
+					if(!stream->tx.reset && !stream->tx.resetSent){
 						// Ставим отправку фрейма RESET_STREAM в очередь (RFC 9000 §3.5)
-						stream->txReset = true;
+						stream->tx.reset = true;
 						// Ставим поток в список ожидающих управляющих фреймов
 						this->schedule(frame.streamId);
 						// Устанавливаем код ошибки приложения фрейма RESET_STREAM
-						stream->txResetCode = frame.code;
+						stream->tx.resetCode = frame.code;
 						// Отбрасываем неотправленные данные потока
-						stream->txBuffer.clear();
+						stream->tx.buffer.clear();
 						/**
 						 * Сбрасываем курсор упакованных данных буфера: завершённость отправки
 						 * определяется совпадением курсора с размером буфера, и оставленный
 						 * ненулевым курсор при опустошённом буфере не совпал бы с ним никогда -
 						 * поток остался бы в списке потоков до конца соединения
 						 */
-						stream->txCursor = 0;
+						stream->tx.cursor = 0;
 						// Сбрасываем флаг постановки завершения потока
-						stream->txFin = false;
+						stream->tx.fin = false;
 					}
 				}
 				// Устанавливаем флаг приёма ack-eliciting фрейма
@@ -3760,7 +3991,7 @@ awh::proto::quic::status_t awh::proto::quic::Connection::frames(const level_t le
 						// Фрейм лимита данных соединения MAX_DATA (RFC 9000 §19.9)
 						case frame_t::MAX_DATA:
 							// Обновляем лимит отправки данных соединения (лимиты только растут)
-							this->_flow.txMax = ::max(this->_flow.txMax, value);
+							this->_flow.tx.max = ::max(this->_flow.tx.max, value);
 						break;
 						// Фрейм лимита двунаправленных потоков MAX_STREAMS (RFC 9000 §19.11)
 						case frame_t::MAX_STREAMS_BIDI:
@@ -3822,10 +4053,10 @@ awh::proto::quic::status_t awh::proto::quic::Connection::frames(const level_t le
 			// Фреймы с полями идентификатора потока и лимита
 			case frame_t::MAX_STREAM_DATA:
 			case frame_t::STREAM_DATA_BLOCKED: {
-				// Идентификатор потока
-				uint64_t streamId = 0;
 				// Значение лимита
 				uint64_t value = 0;
+				// Идентификатор потока
+				uint64_t streamId = 0;
 				// Выполняем разбор фрейма
 				status = frame::parser::pair(data + offset, size - offset, type, streamId, value, consumed, error);
 				// Если фрейм разобран успешно
@@ -3869,9 +4100,9 @@ awh::proto::quic::status_t awh::proto::quic::Connection::frames(const level_t le
 					// Если разобран фрейм лимита данных потока MAX_STREAM_DATA
 					if(type == frame_t::MAX_STREAM_DATA){
 						// Обновляем лимит отправки потока (лимиты только растут)
-						stream->txMax = ::max(stream->txMax, value);
+						stream->tx.max = ::max(stream->tx.max, value);
 						// Если поднятый лимит разблокировал поток с данными - возвращаем его в набор к отправке
-						if((stream->txBuffer.size() > stream->txCursor) || (stream->txFin && !stream->txFinSent))
+						if((stream->tx.buffer.size() > stream->tx.cursor) || (stream->tx.fin && !stream->tx.finSent))
 							// Возвращаем поток в набор потоков с данными к отправке
 							this->pending(streamId);
 					}
@@ -4275,19 +4506,19 @@ bool awh::proto::quic::Connection::payload(const level_t level, const size_t bud
 		}
 	}
 	// Если есть исходящие CRYPTO-данные и в датаграмме осталось место
-	if((level != level_t::EARLY_DATA) && !item.txBuffer.empty() && (budget > (output.size() + CRYPTO_OVERHEAD))){
+	if((level != level_t::EARLY_DATA) && !item.tx.buffer.empty() && (budget > (output.size() + CRYPTO_OVERHEAD))){
 		// Вычисляем доступный размер данных CRYPTO-фрейма
-		const size_t chunk = ::min(item.txBuffer.size(), budget - output.size() - CRYPTO_OVERHEAD);
+		const size_t chunk = ::min(item.tx.buffer.size(), budget - output.size() - CRYPTO_OVERHEAD);
 		// Выполняем сборку фрейма CRYPTO
-		frame::serialize::crypto(output, item.txOffset, string_view(item.txBuffer.data(), chunk));
+		frame::serialize::crypto(output, item.tx.offset, string_view(item.tx.buffer.data(), chunk));
 		// Запоминаем отправленные CRYPTO-данные в учётной записи пакета
-		meta.crypto.emplace_back(item.txOffset, item.txBuffer.substr(0, chunk));
+		meta.crypto.emplace_back(item.tx.offset, item.tx.buffer.substr(0, chunk));
 		// Устанавливаем флаг наличия ack-eliciting фреймов
 		elicit = true;
 		// Продвигаем смещение потока криптографического хендшейка
-		item.txOffset += chunk;
+		item.tx.offset += chunk;
 		// Удаляем упакованные данные из буфера
-		item.txBuffer.erase(0, chunk);
+		item.tx.buffer.erase(0, chunk);
 	}
 	/**
 	 * Если собирается нагрузка уровня приложения либо ранних данных: ранние данные
@@ -4353,15 +4584,15 @@ bool awh::proto::quic::Connection::payload(const level_t level, const size_t bud
 			this->_path.responses.pop_front();
 		}
 		// Если требуется отправка обновлённого лимита данных соединения MAX_DATA
-		if(this->_flow.rxQueued && (budget > (output.size() + CONTROL_OVERHEAD))){
+		if(this->_flow.rx.queued && (budget > (output.size() + CONTROL_OVERHEAD))){
 			// Выполняем сборку фрейма MAX_DATA (RFC 9000 §19.9)
-			frame::serialize::single(output, frame_t::MAX_DATA, this->_flow.rxMax);
+			frame::serialize::single(output, frame_t::MAX_DATA, this->_flow.rx.max);
 			// Запоминаем управляющий фрейм в учётной записи пакета
 			meta.control.emplace_back(frame_t::MAX_DATA, 0);
 			// Устанавливаем флаг наличия ack-eliciting фреймов
 			elicit = true;
 			// Сбрасываем флаг необходимости отправки обновлённого лимита
-			this->_flow.rxQueued = false;
+			this->_flow.rx.queued = false;
 		}
 		// Если требуется отправка обновлённого лимита двунаправленных потоков MAX_STREAMS
 		if(this->_limits.bidiQueued && (budget > (output.size() + CONTROL_OVERHEAD))){
@@ -4426,23 +4657,23 @@ bool awh::proto::quic::Connection::payload(const level_t level, const size_t bud
 			}
 		}
 		// Если отправка данных соединения заблокирована лимитом удалённого эндпоинта
-		if(this->_flow.txBlocked && (budget > (output.size() + CONTROL_OVERHEAD))){
+		if(this->_flow.tx.blocked && (budget > (output.size() + CONTROL_OVERHEAD))){
 			// Если лимит данных соединения с момента блокировки поднят - блокировки больше нет
-			if(this->_flow.txData < this->_flow.txMax)
+			if(this->_flow.tx.data < this->_flow.tx.max)
 				// Снимаем флаг без отправки: позднее исчерпание нового лимита переармируется
-				this->_flow.txBlocked = false;
+				this->_flow.tx.blocked = false;
 			// Если отправка всё ещё упирается в текущий лимит данных соединения
 			else {
 				// Выполняем сборку фрейма DATA_BLOCKED (RFC 9000 §19.12)
-				frame::serialize::single(output, frame_t::DATA_BLOCKED, this->_flow.txMax);
+				frame::serialize::single(output, frame_t::DATA_BLOCKED, this->_flow.tx.max);
 				// Запоминаем управляющий фрейм в учётной записи пакета
 				meta.control.emplace_back(frame_t::DATA_BLOCKED, 0);
 				// Устанавливаем флаг наличия ack-eliciting фреймов
 				elicit = true;
 				// Сбрасываем флаг заблокированной отправки данных соединения
-				this->_flow.txBlocked = false;
+				this->_flow.tx.blocked = false;
 				// Запоминаем лимит, о блокировке которым уведомлён удалённый эндпоинт
-				this->_flow.txBlockedAt = this->_flow.txMax;
+				this->_flow.tx.blockedAt = this->_flow.tx.max;
 			}
 		}
 		/**
@@ -4483,90 +4714,91 @@ bool awh::proto::quic::Connection::payload(const level_t level, const size_t bud
 		/**
 		 * Перебираем список потоков приложения (управляющие фреймы потоков)
 		 */
-			size_t position = 0;
-			/**
-			 * Перебираем список потоков с ожидающими управляющими фреймами вместо всего
-			 * списка потоков: у отправителя данных он пуст, а обход всего списка на каждый
-			 * пакет давал бы стоимость, растущую с числом потоков. Устаревшие и обслуженные
-			 * записи отсеиваются по месту, как и в списке готовых к выдаче потоков
-			 */
-			for(size_t index = 0; index < this->_stream.control.size(); index++){
-				// Идентификатор потока с ожидающими управляющими фреймами
-				const uint64_t sid = this->_stream.control[index];
-				// Ищем поток по идентификатору
-				auto entry = this->_stream.list.find(sid);
-				// Если поток удалён - устаревшая запись не сохраняется
-				if(entry == this->_stream.list.end())
-					continue;
-				// Получаем состояние потока
-				auto & stream = entry->second;
-				// Пока в датаграмме есть место на управляющий фрейм потока
-				if(budget > (output.size() + STREAM_OVERHEAD)){
-					if(stream.rxMaxQueued){
-						// Выполняем сборку фрейма MAX_STREAM_DATA (RFC 9000 §19.10)
-						frame::serialize::pair(output, frame_t::MAX_STREAM_DATA, sid, stream.rxMax);
+		size_t position = 0;
+		/**
+		 * Перебираем список потоков с ожидающими управляющими фреймами вместо всего
+		 * списка потоков: у отправителя данных он пуст, а обход всего списка на каждый
+		 * пакет давал бы стоимость, растущую с числом потоков. Устаревшие и обслуженные
+		 * записи отсеиваются по месту, как и в списке готовых к выдаче потоков
+		 */
+		for(size_t index = 0; index < this->_stream.control.size(); index++){
+			// Идентификатор потока с ожидающими управляющими фреймами
+			const uint64_t sid = this->_stream.control[index];
+			// Ищем поток по идентификатору
+			auto entry = this->_stream.list.find(sid);
+			// Если поток удалён - устаревшая запись не сохраняется
+			if(entry == this->_stream.list.end())
+				continue;
+			// Получаем состояние потока
+			auto & stream = entry->second;
+			// Пока в датаграмме есть место на управляющий фрейм потока
+			if(budget > (output.size() + STREAM_OVERHEAD)){
+				// Если флаг необходимости отправки обновлённого лимита установлен
+				if(stream.rx.maxQueued){
+					// Выполняем сборку фрейма MAX_STREAM_DATA (RFC 9000 §19.10)
+					frame::serialize::pair(output, frame_t::MAX_STREAM_DATA, sid, stream.rx.max);
+					// Запоминаем управляющий фрейм в учётной записи пакета
+					meta.control.emplace_back(frame_t::MAX_STREAM_DATA, sid);
+					// Устанавливаем флаг наличия ack-eliciting фреймов
+					elicit = true;
+					// Сбрасываем флаг необходимости отправки обновлённого лимита
+					stream.rx.maxQueued = false;
+				}
+				// Если требуется отправка фрейма RESET_STREAM
+				if(stream.tx.reset && (budget > (output.size() + CONTROL_OVERHEAD))){
+					// Выполняем сборку фрейма RESET_STREAM с финальным размером отправленных данных (RFC 9000 §19.4)
+					frame::serialize::resetStream(output, sid, stream.tx.resetCode, stream.tx.offset);
+					// Запоминаем управляющий фрейм в учётной записи пакета
+					meta.control.emplace_back(frame_t::RESET_STREAM, sid);
+					// Устанавливаем флаг наличия ack-eliciting фреймов
+					elicit = true;
+					// Сбрасываем флаг необходимости отправки фрейма RESET_STREAM
+					stream.tx.reset = false;
+					// Устанавливаем флаг выполненной отправки фрейма RESET_STREAM
+					stream.tx.resetSent = true;
+				}
+				// Если требуется отправка фрейма STOP_SENDING
+				if(stream.stopQueued && (budget > (output.size() + CONTROL_OVERHEAD))){
+					// Выполняем сборку фрейма STOP_SENDING (RFC 9000 §19.5)
+					frame::serialize::stopSending(output, sid, stream.stopCode);
+					// Запоминаем управляющий фрейм в учётной записи пакета
+					meta.control.emplace_back(frame_t::STOP_SENDING, sid);
+					// Устанавливаем флаг наличия ack-eliciting фреймов
+					elicit = true;
+					// Устанавливаем флаг выполненной отправки фрейма STOP_SENDING
+					stream.stopSent = true;
+					// Сбрасываем флаг необходимости отправки фрейма STOP_SENDING
+					stream.stopQueued = false;
+				}
+				// Если отправка данных потока заблокирована лимитом удалённого эндпоинта
+				if(stream.tx.blocked && (budget > (output.size() + CONTROL_OVERHEAD))){
+					// Если лимит данных потока с момента блокировки поднят - блокировки больше нет
+					if(stream.tx.offset < stream.tx.max)
+						// Снимаем флаг без отправки: позднее исчерпание нового лимита переармируется
+						stream.tx.blocked = false;
+					// Если отправка всё ещё упирается в текущий лимит данных потока
+					else {
+						// Выполняем сборку фрейма STREAM_DATA_BLOCKED (RFC 9000 §19.13)
+						frame::serialize::pair(output, frame_t::STREAM_DATA_BLOCKED, sid, stream.tx.max);
 						// Запоминаем управляющий фрейм в учётной записи пакета
-						meta.control.emplace_back(frame_t::MAX_STREAM_DATA, sid);
+						meta.control.emplace_back(frame_t::STREAM_DATA_BLOCKED, sid);
 						// Устанавливаем флаг наличия ack-eliciting фреймов
 						elicit = true;
-						// Сбрасываем флаг необходимости отправки обновлённого лимита
-						stream.rxMaxQueued = false;
-					}
-					// Если требуется отправка фрейма RESET_STREAM
-					if(stream.txReset && (budget > (output.size() + CONTROL_OVERHEAD))){
-						// Выполняем сборку фрейма RESET_STREAM с финальным размером отправленных данных (RFC 9000 §19.4)
-						frame::serialize::resetStream(output, sid, stream.txResetCode, stream.txOffset);
-						// Запоминаем управляющий фрейм в учётной записи пакета
-						meta.control.emplace_back(frame_t::RESET_STREAM, sid);
-						// Устанавливаем флаг наличия ack-eliciting фреймов
-						elicit = true;
-						// Сбрасываем флаг необходимости отправки фрейма RESET_STREAM
-						stream.txReset = false;
-						// Устанавливаем флаг выполненной отправки фрейма RESET_STREAM
-						stream.txResetSent = true;
-					}
-					// Если требуется отправка фрейма STOP_SENDING
-					if(stream.stopQueued && (budget > (output.size() + CONTROL_OVERHEAD))){
-						// Выполняем сборку фрейма STOP_SENDING (RFC 9000 §19.5)
-						frame::serialize::stopSending(output, sid, stream.stopCode);
-						// Запоминаем управляющий фрейм в учётной записи пакета
-						meta.control.emplace_back(frame_t::STOP_SENDING, sid);
-						// Устанавливаем флаг наличия ack-eliciting фреймов
-						elicit = true;
-						// Сбрасываем флаг необходимости отправки фрейма STOP_SENDING
-						stream.stopQueued = false;
-						// Устанавливаем флаг выполненной отправки фрейма STOP_SENDING
-						stream.stopSent = true;
-					}
-					// Если отправка данных потока заблокирована лимитом удалённого эндпоинта
-					if(stream.txBlocked && (budget > (output.size() + CONTROL_OVERHEAD))){
-						// Если лимит данных потока с момента блокировки поднят - блокировки больше нет
-						if(stream.txOffset < stream.txMax)
-							// Снимаем флаг без отправки: позднее исчерпание нового лимита переармируется
-							stream.txBlocked = false;
-						// Если отправка всё ещё упирается в текущий лимит данных потока
-						else {
-							// Выполняем сборку фрейма STREAM_DATA_BLOCKED (RFC 9000 §19.13)
-							frame::serialize::pair(output, frame_t::STREAM_DATA_BLOCKED, sid, stream.txMax);
-							// Запоминаем управляющий фрейм в учётной записи пакета
-							meta.control.emplace_back(frame_t::STREAM_DATA_BLOCKED, sid);
-							// Устанавливаем флаг наличия ack-eliciting фреймов
-							elicit = true;
-							// Сбрасываем флаг заблокированной отправки данных потока
-							stream.txBlocked = false;
-							// Запоминаем лимит, о блокировке которым уведомлён удалённый эндпоинт
-							stream.txBlockedAt = stream.txMax;
-						}
+						// Сбрасываем флаг заблокированной отправки данных потока
+						stream.tx.blocked = false;
+						// Запоминаем лимит, о блокировке которым уведомлён удалённый эндпоинт
+						stream.tx.blockedAt = stream.tx.max;
 					}
 				}
-				// Сохраняем поток в списке, пока за ним есть неотправленные управляющие фреймы
-				if(stream.rxMaxQueued || stream.txReset || stream.stopQueued || stream.txBlocked)
-					this->_stream.control[position++] = sid;
-				// Иначе снимаем отметку присутствия потока в списке
-				else stream.controlPending = false;
 			}
-			// Удаляем устаревшие и обслуженные записи из списка ожидающих
-			this->_stream.control.resize(position);
+			// Сохраняем поток в списке, пока за ним есть неотправленные управляющие фреймы
+			if(stream.rx.maxQueued || stream.tx.reset || stream.stopQueued || stream.tx.blocked)
+				this->_stream.control[position++] = sid;
+			// Иначе снимаем отметку присутствия потока в списке
+			else stream.controlPending = false;
+		}
+		// Удаляем устаревшие и обслуженные записи из списка ожидающих
+		this->_stream.control.resize(position);
 		/**
 		 * Пока есть исходящие датаграммы приложения и в датаграмме осталось место.
 		 * Датаграммы отправляются вперёд данных потоков: доставка их ненадёжна,
@@ -4609,7 +4841,7 @@ bool awh::proto::quic::Connection::payload(const level_t level, const size_t bud
 			// Ищем поток по идентификатору
 			auto i = this->_stream.list.find(front.sid);
 			// Если поток сброшен - ретрансмиссия данных не требуется (RFC 9000 §3.1)
-			if((i == this->_stream.list.end()) || i->second.txReset || i->second.txResetSent){
+			if((i == this->_stream.list.end()) || i->second.tx.reset || i->second.tx.resetSent){
 				// Удаляем блок данных из очереди ретрансмиссии
 				this->_stream.retransmit.erase(this->_stream.retransmit.begin());
 				// Продолжаем обработку очереди
@@ -4623,16 +4855,18 @@ bool awh::proto::quic::Connection::payload(const level_t level, const size_t bud
 			frame::serialize::stream(output, front.sid, front.offset, string_view(front.data.data(), chunk), fin);
 			// Формируем блок данных для учётной записи пакета
 			chunk_t sent;
+			// Устанавливаем флаг завершения потока
+			sent.fin = fin;
+			// Устанавливаем длину отправленного блока
+			sent.size = chunk;
 			// Устанавливаем идентификатор потока
 			sent.sid = front.sid;
 			// Устанавливаем смещение данных в потоке
 			sent.offset = front.offset;
-			// Устанавливаем длину отправленного блока
-			sent.size = chunk;
-			// Устанавливаем флаг завершения потока
-			sent.fin = fin;
-			// Данные блока ретрансмиссии сохраняются: их источник в очереди ретрансмиссии
-			// вырезается по мере упаковки, поэтому перечитать их из буфера потока нельзя
+			/**
+			 * Данные блока ретрансмиссии сохраняются: их источник в очереди ретрансмиссии
+			 * вырезается по мере упаковки, поэтому перечитать их из буфера потока нельзя
+			 */
 			sent.data = front.data.substr(0, chunk);
 			// Запоминаем отправленный блок данных в учётной записи пакета
 			meta.stream.push(::move(sent));
@@ -4684,7 +4918,7 @@ bool awh::proto::quic::Connection::payload(const level_t level, const size_t bud
 			// Получаем состояние потока
 			auto & stream = position->second;
 			// Если отправка потока аварийно завершена - поток из набора отсеивается
-			if(stream.txReset || stream.txResetSent){
+			if(stream.tx.reset || stream.tx.resetSent){
 				// Удаляем поток из набора потоков с данными
 				this->_stream.writable.erase(wit);
 				// Переходим к следующему потоку
@@ -4695,29 +4929,29 @@ bool awh::proto::quic::Connection::payload(const level_t level, const size_t bud
 			 * отправки данными источника до верхней водяной метки. Источник пишет напрямую
 			 * в хвост буфера, поэтому приложение не держит копию всего тела (RFC 9000 §2.2)
 			 */
-			if(stream.txSource && !stream.txFin){
+			if(stream.tx.source && !stream.tx.fin){
 				// Текущий несобранный объём буфера отправки потока
-				const size_t backlog = (stream.txBuffer.size() - stream.txCursor);
+				const size_t backlog = (stream.tx.buffer.size() - stream.tx.cursor);
 				// Ёмкость запроса к источнику: место до верхней метки, при снятой метке - порция по умолчанию
 				const size_t cap = ((this->_sendHigh > 0) ? ((this->_sendHigh > backlog) ? (this->_sendHigh - backlog) : 0) : PULL_CHUNK);
 				// Если в буфере есть место под данные источника
 				if(cap > 0){
 					// Резервируем ёмкость буфера один раз под верхнюю метку (как в send())
-					if((this->_sendHigh > 0) && (stream.txBuffer.capacity() < this->_sendHigh))
+					if((this->_sendHigh > 0) && (stream.tx.buffer.capacity() < this->_sendHigh))
 						// Резервируем ёмкость буфера отправки под верхнюю водяную метку
-						stream.txBuffer.reserve(this->_sendHigh);
+						stream.tx.buffer.reserve(this->_sendHigh);
 					// Смещение хвоста буфера, с которого источник пишет данные
-					const size_t base = stream.txBuffer.size();
+					const size_t base = stream.tx.buffer.size();
 					// Расширяем буфер под запрашиваемый объём: источник пишет напрямую в его хвост
-					stream.txBuffer.resize(base + cap);
+					stream.tx.buffer.resize(base + cap);
 					// Флаг достижения конца тела источником
 					bool eof = false;
 					// Запрашиваем данные у источника напрямую в хвост буфера отправки
-					const int64_t got = stream.txSource(sid, reinterpret_cast <uint8_t *> (& stream.txBuffer[base]), cap, eof);
+					const int64_t got = stream.tx.source(sid, reinterpret_cast <uint8_t *> (& stream.tx.buffer[base]), cap, eof);
 					// Если источник сообщил об ошибке
 					if(got < 0){
 						// Откатываем расширение буфера
-						stream.txBuffer.resize(base);
+						stream.tx.buffer.resize(base);
 						// Аварийно завершаем поток фреймом RESET_STREAM (код приложения по умолчанию)
 						this->reset(sid, 0);
 						// Удаляем поток из набора потоков с данными
@@ -4726,24 +4960,24 @@ bool awh::proto::quic::Connection::payload(const level_t level, const size_t bud
 						continue;
 					}
 					// Усекаем буфер до фактически записанного источником объёма
-					stream.txBuffer.resize(base + static_cast <size_t> (got));
+					stream.tx.buffer.resize(base + static_cast <size_t> (got));
 					// Если источник исчерпан - помечаем завершение потока и снимаем источник
 					if(eof){
 						// Устанавливаем флаг постановки завершения потока
-						stream.txFin = true;
+						stream.tx.fin = true;
 						// Снимаем исчерпанный pull-источник
-						stream.txSource = nullptr;
+						stream.tx.source = nullptr;
 					}
 				}
 			}
 			// Вычисляем объём неупакованных данных потока
-			const size_t pending = (stream.txBuffer.size() - stream.txCursor);
+			const size_t pending = (stream.tx.buffer.size() - stream.tx.cursor);
 			// Если есть данные для отправки
 			if(pending > 0){
 				// Вычисляем доступное окно flow control потока
-				const uint64_t streamWindow = ((stream.txMax > stream.txOffset) ? (stream.txMax - stream.txOffset) : 0);
+				const uint64_t streamWindow = ((stream.tx.max > stream.tx.offset) ? (stream.tx.max - stream.tx.offset) : 0);
 				// Вычисляем доступное окно flow control соединения
-				const uint64_t connWindow = ((this->_flow.txMax > this->_flow.txData) ? (this->_flow.txMax - this->_flow.txData) : 0);
+				const uint64_t connWindow = ((this->_flow.tx.max > this->_flow.tx.data) ? (this->_flow.tx.max - this->_flow.tx.data) : 0);
 				// Вычисляем доступный размер данных фрейма STREAM
 				const size_t chunk = static_cast <size_t> (::min(::min(static_cast <uint64_t> (pending), ::min(streamWindow, connWindow)), static_cast <uint64_t> (budget - output.size() - STREAM_OVERHEAD)));
 				// Если данные заблокированы лимитом потока (RFC 9000 §19.13)
@@ -4753,9 +4987,9 @@ bool awh::proto::quic::Connection::payload(const level_t level, const size_t bud
 					 * значение лимита: пока удалённый эндпоинт не поднял лимит,
 					 * повторять сигнал бессмысленно (RFC 9000 §4.1)
 					 */
-					if(stream.txBlockedAt != stream.txMax){
+					if(stream.tx.blockedAt != stream.tx.max){
 						// Устанавливаем флаг заблокированной отправки данных потока
-						stream.txBlocked = true;
+						stream.tx.blocked = true;
 						// Ставим поток в список ожидающих управляющих фреймов
 						this->schedule(sid);
 					}
@@ -4767,9 +5001,9 @@ bool awh::proto::quic::Connection::payload(const level_t level, const size_t bud
 				// Если данные заблокированы лимитом соединения (RFC 9000 §19.12)
 				if((chunk == 0) && (connWindow == 0)){
 					// Уведомление отправляется однократно на каждое значение лимита
-					if(this->_flow.txBlockedAt != this->_flow.txMax)
+					if(this->_flow.tx.blockedAt != this->_flow.tx.max)
 						// Устанавливаем флаг заблокированной отправки данных соединения
-						this->_flow.txBlocked = true;
+						this->_flow.tx.blocked = true;
 					// Прекращаем упаковку данных потоков
 					break;
 				}
@@ -4778,43 +5012,47 @@ bool awh::proto::quic::Connection::payload(const level_t level, const size_t bud
 					// Прекращаем упаковку данных потоков
 					break;
 				// Определяем флаг завершения потока для фрагмента
-				const bool fin = (stream.txFin && (chunk == pending));
+				const bool fin = (stream.tx.fin && (chunk == pending));
 				// Выполняем сборку фрейма STREAM (RFC 9000 §19.8)
-				frame::serialize::stream(output, sid, stream.txOffset, string_view(stream.txBuffer.data() + stream.txCursor, chunk), fin);
+				frame::serialize::stream(output, sid, stream.tx.offset, string_view(stream.tx.buffer.data() + stream.tx.cursor, chunk), fin);
 				// Формируем блок данных для учётной записи пакета
 				chunk_t sent;
 				// Устанавливаем идентификатор потока
 				sent.sid = sid;
-				// Устанавливаем смещение данных в потоке
-				sent.offset = stream.txOffset;
-				// Устанавливаем длину отправленного блока
-				sent.size = chunk;
 				// Устанавливаем флаг завершения потока
 				sent.fin = fin;
+				// Устанавливаем длину отправленного блока
+				sent.size = chunk;
+				// Устанавливаем смещение данных в потоке
+				sent.offset = stream.tx.offset;
 				/**
-				 * Данные блока в учётную запись не копируются: она ссылается на буфер
-				 * отправки потока (sid+offset+size), а буфер удерживается до подтверждения.
-				 * Копия делается лишь при потере - перечитыванием из буфера в requeue()
+				 * @brief Запоминаем отправленный блок данных в учётной записи пакета
+				 *
+				 * @details Данные блока в учётную запись не копируются: она ссылается на буфер
+				 *          отправки потока (sid+offset+size), а буфер удерживается до подтверждения.
+				 *          Копия делается лишь при потере - перечитыванием из буфера в requeue().
+				 *
 				 */
-				// Запоминаем отправленный блок данных в учётной записи пакета
 				meta.stream.push(::move(sent));
 				// Устанавливаем флаг наличия ack-eliciting фреймов
 				elicit = true;
 				// Продвигаем смещение отправленных данных потока
-				stream.txOffset += chunk;
+				stream.tx.offset += chunk;
 				// Учитываем отправленные данные в flow control соединения
-				this->_flow.txData += chunk;
+				this->_flow.tx.data += chunk;
 				// Продвигаем курсор упакованных данных буфера
-				stream.txCursor += chunk;
+				stream.tx.cursor += chunk;
 				/**
-				 * Уплотняем буфер, когда потреблённая часть занимает не менее половины
-				 * и превышает порог: вырезание на каждый пакет давало бы сдвиг всего
-				 * остатка буфера и квадратичную стоимость на длинных передачах
+				 * @brief Смещение начала буфера отправки в потоке: отправленное смещение за вычетом курсора
+				 *
+				 * @details Уплотняем буфер, когда потреблённая часть занимает не менее половины
+				 *          и превышает порог: вырезание на каждый пакет давало бы сдвиг всего
+				 *          остатка буфера и квадратичную стоимость на длинных передачах.
+				 *
 				 */
-				// Смещение начала буфера отправки в потоке: отправленное смещение за вычетом курсора
-				const uint64_t base = (stream.txOffset - stream.txCursor);
+				const uint64_t base = (stream.tx.offset - stream.tx.cursor);
 				// Размер подтверждённого префикса, доступного к освобождению уплотнением
-				const size_t freeable = ((stream.txAcked > base) ? ::min(static_cast <size_t> (stream.txAcked - base), stream.txCursor) : 0);
+				const size_t freeable = ((stream.tx.acked > base) ? ::min(static_cast <size_t> (stream.tx.acked - base), stream.tx.cursor) : 0);
 				/**
 				 * Освобождаем только подтверждённую часть буфера: отправленные, но ещё не
 				 * подтверждённые данные удерживаются для ретрансмиссии по ссылке из учётной
@@ -4822,38 +5060,38 @@ bool awh::proto::quic::Connection::payload(const level_t level, const size_t bud
 				 * половины буфера и превышает порог: вырезание на каждый пакет давало бы
 				 * сдвиг всего остатка и квадратичную стоимость на длинных передачах
 				 */
-				if((freeable >= COMPACT_THRESHOLD) && ((freeable * 2) >= stream.txBuffer.size())){
+				if((freeable >= COMPACT_THRESHOLD) && ((freeable * 2) >= stream.tx.buffer.size())){
 					// Вырезаем подтверждённую часть буфера
-					stream.txBuffer.erase(0, freeable);
+					stream.tx.buffer.erase(0, freeable);
 					// Продвигаем курсор упакованных данных на освобождённый объём
-					stream.txCursor -= freeable;
+					stream.tx.cursor -= freeable;
 				}
 				// Если отправлено завершение потока
 				if(fin)
 					// Устанавливаем флаг выполненной отправки завершения потока
-					stream.txFinSent = true;
+					stream.tx.finSent = true;
 				/**
 				 * Если буфер, заполненный ранее до верхней метки, дренировался ниже нижней -
 				 * подаём одноразовый сигнал возобновления: поток попадает в drained(), и
 				 * приложение, получившее в send() частичный приём, досылает остаток данных.
 				 * Флаг writableNotified удерживает ровно один сигнал на одно заполнение
 				 */
-				if(!stream.writableNotified && (this->_sendHigh > 0) && ((stream.txBuffer.size() - stream.txCursor) <= this->_sendLow)){
+				if(!stream.writableNotified && (this->_sendHigh > 0) && ((stream.tx.buffer.size() - stream.tx.cursor) <= this->_sendLow)){
 					// Помечаем сигнал возобновления как поданный для текущего заполнения
 					stream.writableNotified = true;
 					// Ставим поток в список сигналов возобновления отправки
 					this->_stream.drained.push_back(sid);
 				}
 			// Если данных нет, но требуется отправка завершения потока (пустой фрейм с FIN)
-			} else if(stream.txFin && !stream.txFinSent){
+			} else if(stream.tx.fin && !stream.tx.finSent) {
 				// Выполняем сборку пустого фрейма STREAM с флагом FIN
-				frame::serialize::stream(output, sid, stream.txOffset, string_view(), true);
+				frame::serialize::stream(output, sid, stream.tx.offset, string_view(), true);
 				// Формируем блок данных для учётной записи пакета
 				chunk_t sent;
 				// Устанавливаем идентификатор потока
 				sent.sid = sid;
 				// Устанавливаем смещение данных в потоке
-				sent.offset = stream.txOffset;
+				sent.offset = stream.tx.offset;
 				// Устанавливаем флаг завершения потока
 				sent.fin = true;
 				// Запоминаем отправленный блок данных в учётной записи пакета
@@ -4861,10 +5099,10 @@ bool awh::proto::quic::Connection::payload(const level_t level, const size_t bud
 				// Устанавливаем флаг наличия ack-eliciting фреймов
 				elicit = true;
 				// Устанавливаем флаг выполненной отправки завершения потока
-				stream.txFinSent = true;
+				stream.tx.finSent = true;
 			}
 			// Если у потока не осталось данных к отправке и не ждёт данных pull-источник - отсеиваем
-			if((stream.txBuffer.size() == stream.txCursor) && !(stream.txFin && !stream.txFinSent) && !(stream.txSource && !stream.txFin))
+			if((stream.tx.buffer.size() == stream.tx.cursor) && !(stream.tx.fin && !stream.tx.finSent) && !(stream.tx.source && !stream.tx.fin))
 				// Удаляем слитый поток из набора потоков с данными
 				this->dequeue(sid);
 		}
@@ -4944,7 +5182,7 @@ bool awh::proto::quic::Connection::seal(string & output, const level_t level, st
 	// Получаем состояние пространства номеров пакетов
 	auto & item = this->_spaces[static_cast <size_t> (this->space(level))];
 	// Получаем номер отправляемого пакета
-	const uint64_t pn = item.txPn;
+	const uint64_t pn = item.tx.pn;
 	// Вычисляем размер кодирования номера пакета
 	const size_t pnSize = packet::packetNumberSize(pn, (item.hasAcked ? item.largestAcked : pn));
 	// Вычисляем значение поля Length: номер пакета + нагрузка + тег AEAD
@@ -4998,7 +5236,7 @@ bool awh::proto::quic::Connection::seal(string & output, const level_t level, st
 		// Выводим отрицательный результат
 		return false;
 	// Продвигаем номер следующего отправляемого пакета
-	item.txPn++;
+	item.tx.pn++;
 	// Если собран пакет уровня приложения
 	if(level == level_t::APPLICATION){
 		// Учитываем пакет в лимите конфиденциальности ключей текущей фазы (RFC 9001 §6.6)
@@ -5031,6 +5269,197 @@ awh::tls::coder::alpn_t awh::proto::quic::Connection::alpn() const noexcept {
 	return this->_crypto.handshake.alpn();
 }
 /**
+ * @brief Метод извлечения возобновляемой сессии соединения (RFC 9001 §4.6)
+ *
+ * @return сериализованная сессия (пусто - сессия недоступна)
+ *
+ */
+string awh::proto::quic::Connection::session() const noexcept {
+	// Извлекаем билет возобновления хендшейк-машины
+	const string ticket = this->_crypto.handshake.session();
+	// Если билет возобновления недоступен
+	if(ticket.empty())
+		// Выводим пустой результат
+		return ticket;
+	/**
+	 * Прикладываем к билету транспортные параметры удалённого узла: ранние данные
+	 * отправляются под лимитами прошлого соединения, поскольку новых до завершения
+	 * хендшейка ещё нет, и запомнить их обязан клиент (RFC 9001 §4.6.1)
+	 */
+	string params = "";
+	// Определяем роль удалённого узла (противоположна локальной)
+	const endpoint_t sender = ((this->_core.endpoint == endpoint_t::CLIENT) ? endpoint_t::SERVER : endpoint_t::CLIENT);
+	/**
+	 * Формируем запоминаемый набор параметров: из него исключаются значения,
+	 * специфичные для конкретного соединения - для нового соединения клиент обязан
+	 * использовать не запомненные, а полученные в хендшейке значения (RFC 9000 §7.4.1):
+	 * initial_source_connection_id, original_destination_connection_id,
+	 * retry_source_connection_id, stateless_reset_token, preferred_address, а также
+	 * ack_delay_exponent и max_ack_delay. Иначе запомненные per-connection параметры
+	 * (напр. retry_source_connection_id) при возобновлении сессии выдержали бы проверку
+	 * транспортных параметров нового соединения (§7.3) с чужими значениями
+	 */
+	proto::quic::params::params_t remembered = this->_transport.remote;
+	// Значения по умолчанию для сброса непереносимых скалярных параметров
+	const proto::quic::params::params_t defaults;
+	/**
+	 * Исключаем идентификаторы соединения и токен сброса, специфичные для соединения
+	 */
+	remembered.hasOdcid = false;
+	remembered.hasRetryScid = false;
+	remembered.hasResetToken = false;
+	remembered.hasInitialScid = false;
+	remembered.hasPreferredAddress = false;
+	/**
+	 * Сбрасываем к значениям по умолчанию параметры подтверждений, которые не запоминаются
+	 */
+	remembered.maxAckDelay = defaults.maxAckDelay;
+	remembered.ackDelayExponent = defaults.ackDelayExponent;
+	// Если сериализация транспортных параметров удалённого узла не выполнена
+	if(!proto::quic::params::serialize::encode(params, remembered, sender))
+		// Выводим пустой результат
+		return "";
+	// Результирующий билет возобновления с транспортными параметрами
+	string result = "";
+	// Резервируем память под билет возобновления
+	result.reserve(4 + params.size() + ticket.size());
+	/**
+	 * Дописываем размер транспортных параметров в сетевом порядке октетов
+	 */
+	for(uint8_t i = 0; i < 4; i++)
+		// Дописываем очередной октет размера транспортных параметров
+		result.push_back(static_cast <char> ((params.size() >> ((3 - i) * 8)) & 0xFF));
+	// Дописываем транспортные параметры удалённого узла
+	result.append(params);
+	// Дописываем билет возобновления
+	result.append(ticket);
+	// Выводим билет возобновления с транспортными параметрами
+	return result;
+}
+/**
+ * @brief Метод установки возобновляемой сессии соединения (RFC 9001 §4.6)
+ *
+ * @param session сериализованная сессия
+ * @return        результат установки
+ *
+ */
+bool awh::proto::quic::Connection::session(string_view session) noexcept {
+	// Если соединение уже начато
+	if(this->_core.state != state_t::NONE)
+		// Выводим отрицательный результат
+		return false;
+	// Если билет возобновления короче заголовка размера транспортных параметров
+	if(session.size() < 4)
+		// Выводим отрицательный результат
+		return false;
+	// Извлекаем размер транспортных параметров удалённого узла
+	size_t size = 0;
+	/**
+	 * Собираем размер транспортных параметров из сетевого порядка октетов
+	 */
+	for(uint8_t i = 0; i < 4; i++)
+		// Дописываем очередной октет размера транспортных параметров
+		size = ((size << 8) | static_cast <uint8_t> (session[i]));
+	// Если размер транспортных параметров выходит за границы билета
+	if((4 + size) > session.size())
+		// Выводим отрицательный результат
+		return false;
+	// Код ошибки разбора транспортных параметров
+	error_t error = error_t::NO_ERROR;
+	// Транспортные параметры удалённого узла прошлого соединения
+	proto::quic::params::params_t params;
+	// Определяем роль удалённого узла (противоположна локальной)
+	const endpoint_t sender = ((this->_core.endpoint == endpoint_t::CLIENT) ? endpoint_t::SERVER : endpoint_t::CLIENT);
+	// Если разбор транспортных параметров удалённого узла не выполнен
+	if(proto::quic::params::parser::decode(reinterpret_cast <const uint8_t *> (session.data() + 4), size, sender, params, error) != status_t::OK)
+		// Выводим отрицательный результат
+		return false;
+	/**
+	 * Применяем запомненные лимиты удалённого узла: под ними отправляются ранние
+	 * данные, а по завершении хендшейка они заменяются анонсированными в этом
+	 * соединении. Занижать анонсированные значения относительно запомненных
+	 * удалённый узел не вправе (RFC 9001 §4.6.1)
+	 */
+	this->_flow.tx.max = params.initialMaxData;
+	// Устанавливаем запомненный лимит на локально открываемые двунаправленные потоки
+	this->_limits.maxBidiRemote = params.initialMaxStreamsBidi;
+	// Устанавливаем запомненный лимит на локально открываемые однонаправленные потоки
+	this->_limits.maxUniRemote = params.initialMaxStreamsUni;
+	// Запоминаем транспортные параметры удалённого узла прошлого соединения
+	this->_transport.remote = params;
+	// Сохраняем запомненные параметры для проверки их незанижения после хендшейка (RFC 9001 §4.6.1)
+	this->_transport.remembered = params;
+	// Отмечаем установку возобновляемой сессии с запомненными параметрами
+	this->_transport.resumed = true;
+	// Устанавливаем возобновляемую сессию хендшейк-машине
+	return this->_crypto.handshake.session(session.substr(4 + size));
+}
+/**
+ * @brief Метод проверки принятия ранних данных удалённым узлом (RFC 9001 §4.6.2)
+ *
+ * @return результат проверки
+ *
+ */
+bool awh::proto::quic::Connection::early() const noexcept {
+	// Выводим результат принятия ранних данных хендшейк-машиной
+	return this->_crypto.handshake.early();
+}
+/**
+ * @brief Метод проверки готовности соединения к отправке данных приложения
+ *
+ * @details Установленное соединение отправляет данные обычным порядком. До его
+ *          установления отправка возможна только клиентом на возобновлённой
+ *          сессии: ключи защиты ранних данных выданы, лимиты взяты из прошлого
+ *          соединения, и данные уходят, не дожидаясь хендшейка (RFC 9001 §4.6).
+ *
+ * @return результат проверки
+ *
+ */
+bool awh::proto::quic::Connection::writable() const noexcept {
+	// Если соединение установлено
+	if(this->_core.state == state_t::CONNECTED)
+		// Выводим положительный результат
+		return true;
+	// Если соединение не выполняет хендшейк либо эндпоинт не является клиентом
+	if((this->_core.state != state_t::HANDSHAKING) || (this->_core.endpoint != endpoint_t::CLIENT))
+		// Выводим отрицательный результат
+		return false;
+	// Выводим результат наличия ключей защиты ранних данных
+	return (this->_crypto.handshake.encryption(level_t::EARLY_DATA) != nullptr);
+}
+/**
+ * @brief Метод установки водяных меток буфера отправки одного потока (backpressure)
+ *
+ * @param high верхняя водяная метка (ёмкость буфера отправки потока)
+ * @param low  нижняя водяная метка (порог сигнала возобновления writable)
+ *
+ */
+void awh::proto::quic::Connection::sendWaterMarks(const size_t high, const size_t low) noexcept {
+	// Устанавливаем верхнюю водяную метку буфера отправки одного потока
+	this->_sendHigh = high;
+	// Нижнюю метку удерживаем не выше верхней: иначе сигнал возобновления не подать
+	this->_sendLow = ::min(low, high);
+}
+/**
+ * @brief Метод регистрации отброшенного пакета
+ *
+ * @param reason причина отбрасывания пакета
+ *
+ */
+void awh::proto::quic::Connection::drop([[maybe_unused]] const char * reason) const noexcept {
+	/**
+	 * Если включён режим отладки
+	 */
+	#if defined(DEBUG_MODE)
+		// Записываем причину отбрасывания пакета в лог
+		log::debug(
+			"QUIC packet dropped: %s", __PRETTY_FUNCTION__,
+			{static_cast <uint16_t> (this->_core.endpoint), static_cast <uint16_t> (this->_core.state)},
+			log::flag_t::WARNING, reason
+		);
+	#endif
+}
+/**
  * @brief Метод установки локальных транспортных параметров (RFC 9000 §7.4)
  *
  * @param params локальные транспортные параметры
@@ -5048,19 +5477,19 @@ void awh::proto::quic::Connection::params(const proto::quic::params::params_t & 
 	 * потоков не ограничивается - лимит восполняется фреймами MAX_STREAMS по мере
 	 * завершения потоков. Границу задаёт вызывающий код методом streams() (RFC 9000 §4.6)
 	 */
-	this->_transport.local.initialMaxStreamsBidi = ::min(this->_transport.local.initialMaxStreamsBidi, this->_limits.cap);
 	this->_transport.local.initialMaxStreamsUni = ::min(this->_transport.local.initialMaxStreamsUni, this->_limits.cap);
+	this->_transport.local.initialMaxStreamsBidi = ::min(this->_transport.local.initialMaxStreamsBidi, this->_limits.cap);
 	/**
 	 * Применяем анонсируемые лимиты приёма сразу: они целиком определяются локальными
 	 * параметрами и требуются ещё до завершения хендшейка - ранние данные удалённый
 	 * узел отправляет под лимиты, анонсированные прошлым соединением, и разбираются
 	 * они на общих основаниях (RFC 9001 §4.6.1)
 	 */
-	this->_flow.rxMax = this->_transport.local.initialMaxData;
-	// Устанавливаем анонсированный лимит на двунаправленные потоки удалённого эндпоинта
-	this->_limits.maxBidiLocal = this->_transport.local.initialMaxStreamsBidi;
+	this->_flow.rx.max = this->_transport.local.initialMaxData;
 	// Устанавливаем анонсированный лимит на однонаправленные потоки удалённого эндпоинта
 	this->_limits.maxUniLocal = this->_transport.local.initialMaxStreamsUni;
+	// Устанавливаем анонсированный лимит на двунаправленные потоки удалённого эндпоинта
+	this->_limits.maxBidiLocal = this->_transport.local.initialMaxStreamsBidi;
 }
 /**
  * @brief Метод извлечения транспортных параметров удалённого узла (RFC 9000 §7.4)
@@ -5247,13 +5676,13 @@ awh::proto::quic::status_t awh::proto::quic::Connection::connect() noexcept {
 		// Выводим отрицательный результат
 		return status_t::ERROR;
 	// Выполняем генерацию идентификатора соединения локального эндпоинта
-	if(!::makeCid(this->_cids.identity.source))
+	if(!::__awh_make_cid__(this->_cids.identity.source))
 		// Выводим отрицательный результат
 		return status_t::ERROR;
 	// Отмечаем идентификатор введённым в обращение для маршрутизации
 	this->_cids.routing.added.push_back(this->_cids.identity.source);
 	// Выполняем генерацию идентификатора соединения удалённого эндпоинта
-	if(!::makeCid(this->_cids.identity.destination))
+	if(!::__awh_make_cid__(this->_cids.identity.destination))
 		// Выводим отрицательный результат
 		return status_t::ERROR;
 	// Запоминаем исходный DCID первого пакета Initial (RFC 9000 §7.3)
@@ -5391,8 +5820,10 @@ awh::proto::quic::status_t awh::proto::quic::Connection::read(const uint8_t * da
 		// Если пакет с длинным заголовком содержит поле версии (инварианты RFC 8999)
 		if(((bytes[0] & 0x80) != 0) && (avail >= 7)){
 			// Извлекаем версию протокола
-			const uint32_t version = ((static_cast <uint32_t> (bytes[1]) << 24) | (static_cast <uint32_t> (bytes[2]) << 16) |
-			                          (static_cast <uint32_t> (bytes[3]) << 8) | static_cast <uint32_t> (bytes[4]));
+			const uint32_t version = (
+				((static_cast <uint32_t> (bytes[1]) << 24) | (static_cast <uint32_t> (bytes[2]) << 16) |
+				(static_cast <uint32_t> (bytes[3]) << 8) | static_cast <uint32_t> (bytes[4]))
+			);
 			// Если версия пакета не поддерживается
 			if((version != VERSION_NEGOTIATION) && (version != VERSION_1)){
 				// Если сервер принял первый пакет достаточного размера (RFC 9000 §5.2.2/§6.1)
@@ -5457,7 +5888,7 @@ awh::proto::quic::status_t awh::proto::quic::Connection::read(const uint8_t * da
 			 */
 			for(size_t i = 0; i < SPACES; i++)
 				// Определяем наличие принятых пакетов
-				received = (received || this->_spaces[i].hasRx);
+				received = (received || this->_spaces[i].rx.has);
 			// Если эндпоинт не является клиентом в ожидании первого ответа (RFC 9000 §6.2/§17.2.5.2)
 			if((this->_core.endpoint != endpoint_t::CLIENT) || (this->_core.state != state_t::HANDSHAKING) || received || this->_cids.identity.retried){
 				// Регистрируем отброшенный пакет
@@ -5642,7 +6073,7 @@ awh::proto::quic::status_t awh::proto::quic::Connection::read(const uint8_t * da
 					// Запоминаем исходный DCID первого пакета Initial клиента
 					this->_cids.identity.original = header.dcid;
 					// Выполняем генерацию нового идентификатора соединения пакета Retry
-					if(!::makeCid(this->_cids.identity.retry))
+					if(!::__awh_make_cid__(this->_cids.identity.retry))
 						// Выводим отрицательный результат
 						return status_t::ERROR;
 					/**
@@ -5708,7 +6139,7 @@ awh::proto::quic::status_t awh::proto::quic::Connection::read(const uint8_t * da
 				 */
 				} else {
 					// Выполняем генерацию идентификатора соединения локального эндпоинта
-					if(!::makeCid(this->_cids.identity.source))
+					if(!::__awh_make_cid__(this->_cids.identity.source))
 						// Выводим отрицательный результат
 						return status_t::ERROR;
 					// Запоминаем исходный DCID первого пакета Initial клиента
@@ -5726,7 +6157,7 @@ awh::proto::quic::status_t awh::proto::quic::Connection::read(const uint8_t * da
 			// Если проверка адреса клиента не выполняется
 			} else {
 				// Выполняем генерацию идентификатора соединения локального эндпоинта
-				if(!::makeCid(this->_cids.identity.source))
+				if(!::__awh_make_cid__(this->_cids.identity.source))
 					// Выводим отрицательный результат
 					return status_t::ERROR;
 				// Отмечаем идентификатор введённым в обращение для маршрутизации
@@ -5825,7 +6256,7 @@ awh::proto::quic::status_t awh::proto::quic::Connection::read(const uint8_t * da
 			::memcpy(guarded + 1, buffer.data() + offset + header.pnOffset, MAX_PKT_NUM_SIZE);
 		}
 		// Выполняем снятие защиты пакета: защита заголовка и AEAD-расшифровка
-		if(crypto::open(reinterpret_cast <uint8_t *> (buffer.data()) + offset, header.size, header.pnOffset, (item.hasRx ? item.largestRx : 0), * keys, pn, plain, oerror) != status_t::OK){
+		if(crypto::open(reinterpret_cast <uint8_t *> (buffer.data()) + offset, header.size, header.pnOffset, (item.rx.has ? item.rx.largest : 0), * keys, pn, plain, oerror) != status_t::OK){
 			// Флаг успешного снятия защиты ключами другой фазы
 			bool unsealed = false;
 			/**
@@ -5845,7 +6276,7 @@ awh::proto::quic::status_t awh::proto::quic::Connection::read(const uint8_t * da
 					// Восстанавливаем защищённые октеты номера пакета
 					::memcpy(&buffer[offset + header.pnOffset], guarded + 1, MAX_PKT_NUM_SIZE);
 					// Выполняем снятие защиты ключами следующей фазы (обновление ключей пиром)
-					if(crypto::open(reinterpret_cast <uint8_t *> (buffer.data()) + offset, header.size, header.pnOffset, (item.hasRx ? item.largestRx : 0), this->_crypto.phase.nextRead, pn, plain, oerror) == status_t::OK){
+					if(crypto::open(reinterpret_cast <uint8_t *> (buffer.data()) + offset, header.size, header.pnOffset, (item.rx.has ? item.rx.largest : 0), this->_crypto.phase.nextRead, pn, plain, oerror) == status_t::OK){
 						// Выполняем переключение на следующую фазу ключей (RFC 9001 §6.2)
 						this->promote();
 						// Устанавливаем флаг успешного снятия защиты
@@ -5859,7 +6290,7 @@ awh::proto::quic::status_t awh::proto::quic::Connection::read(const uint8_t * da
 					// Восстанавливаем защищённые октеты номера пакета
 					::memcpy(&buffer[offset + header.pnOffset], guarded + 1, MAX_PKT_NUM_SIZE);
 					// Выполняем снятие защиты ключами предыдущей фазы (отставший пакет)
-					unsealed = (crypto::open(reinterpret_cast <uint8_t *> (buffer.data()) + offset, header.size, header.pnOffset, (item.hasRx ? item.largestRx : 0), this->_crypto.phase.prevRead, pn, plain, oerror) == status_t::OK);
+					unsealed = (crypto::open(reinterpret_cast <uint8_t *> (buffer.data()) + offset, header.size, header.pnOffset, (item.rx.has ? item.rx.largest : 0), this->_crypto.phase.prevRead, pn, plain, oerror) == status_t::OK);
 				}
 			}
 			/**
@@ -5942,7 +6373,7 @@ awh::proto::quic::status_t awh::proto::quic::Connection::read(const uint8_t * da
 		 */
 		const auto & appItem = this->_spaces[static_cast <size_t> (space_t::APPLICATION)];
 		// Признак наибольшего номера пакета уровня приложения
-		const bool largest = ((level == level_t::APPLICATION) && (!appItem.hasRx || (pn > appItem.largestRx)));
+		const bool largest = ((level == level_t::APPLICATION) && (!appItem.rx.has || (pn > appItem.rx.largest)));
 		// Регистрируем принятый номер пакета в диапазонах пространства
 		this->record(this->space(level), pn);
 		// Признак наличия непробирующего фрейма в пакете (RFC 9000 §9.1)
@@ -6228,7 +6659,7 @@ bool awh::proto::quic::Connection::write(string & output, const uint64_t now) no
 				// Получаем состояние пространства номеров пакетов уровня
 				const auto & item = this->_spaces[static_cast <size_t> (this->space(level))];
 				// Вычисляем размер кодирования номера пакета
-				const size_t pnSize = packet::packetNumberSize(item.txPn, (item.hasAcked ? item.largestAcked : item.txPn));
+				const size_t pnSize = packet::packetNumberSize(item.tx.pn, (item.hasAcked ? item.largestAcked : item.tx.pn));
 				// Вычисляем размер заголовка при двухоктетном поле Length (верно для датаграмм ~1200 октетов)
 				const size_t header = this->headerSize(level, MIN_INITIAL_SIZE, pnSize, this->_cids.identity.destination);
 				// Вычисляем накладной размер датаграммы без нагрузки последнего пакета
@@ -6291,7 +6722,7 @@ bool awh::proto::quic::Connection::write(string & output, const uint64_t now) no
 		// Выполняем сборку фрейма PATH_CHALLENGE (RFC 9000 §19.17)
 		frame::serialize::path(buffer, frame_t::PATH_CHALLENGE, this->_path.probe);
 		// Вычисляем размер кодирования номера отправляемого пакета
-		const size_t pnSize = packet::packetNumberSize(item.txPn, (item.hasAcked ? item.largestAcked : item.txPn));
+		const size_t pnSize = packet::packetNumberSize(item.tx.pn, (item.hasAcked ? item.largestAcked : item.tx.pn));
 		/**
 		 * Вычисляем точные накладные расходы пакета: заголовок с номером пакета
 		 * и тег AEAD. Оценка с запасом здесь неприменима - датаграмма обязана
@@ -6309,7 +6740,7 @@ bool awh::proto::quic::Connection::write(string & output, const uint64_t now) no
 		// Учётная запись пробирующего пакета
 		sent_t meta;
 		// Устанавливаем номер отправляемого пакета
-		meta.pn = item.txPn;
+		meta.pn = item.tx.pn;
 		/**
 		 * Устанавливаем флаг отправки пакета вне текущего пути: контроль перегрузки
 		 * и оценка задержки текущего пути к пробирующему пакету на другой адрес
@@ -6380,7 +6811,7 @@ bool awh::proto::quic::Connection::write(string & output, const uint64_t now) no
 		// Учётная запись зонда размера пути
 		sent_t meta;
 		// Устанавливаем номер отправляемого зонда
-		meta.pn = item.txPn;
+		meta.pn = item.tx.pn;
 		// Устанавливаем флаг отправки пакета зондом размера пути
 		meta.pmtu = true;
 		// Устанавливаем флаг отправки зонда с маркировкой поддержки ECN
@@ -6538,7 +6969,7 @@ bool awh::proto::quic::Connection::write(string & output, const uint64_t now) no
 				// Получаем размер собранной нагрузки уровня
 				const size_t length = this->_buffer.payload[static_cast <size_t> (spec.level)].size();
 				// Вычисляем размер кодирования номера пакета
-				const size_t pnSize = packet::packetNumberSize(item.txPn, (item.hasAcked ? item.largestAcked : item.txPn));
+				const size_t pnSize = packet::packetNumberSize(item.tx.pn, (item.hasAcked ? item.largestAcked : item.tx.pn));
 				// Суммируем точный размер пакета: заголовок + номер + нагрузка + тег AEAD
 				total += (this->headerSize(spec.level, pnSize + length + crypto::AEAD_TAG_SIZE, pnSize, this->_cids.identity.destination) + length + crypto::AEAD_TAG_SIZE);
 			}
@@ -6572,7 +7003,7 @@ bool awh::proto::quic::Connection::write(string & output, const uint64_t now) no
 		// Получаем состояние пространства номеров пакетов
 		const auto & item = this->_spaces[static_cast <size_t> (this->space(spec.level))];
 		// Запоминаем номер отправляемого пакета
-		spec.meta.pn = item.txPn;
+		spec.meta.pn = item.tx.pn;
 		// Смещение начала пакета в буфере датаграммы
 		const size_t start = output.size();
 		// Выполняем сборку и защиту пакета уровня
@@ -6854,10 +7285,10 @@ void awh::proto::quic::Connection::tick(const uint64_t now) noexcept {
 	if(this->stalled())
 		// Выходим из метода
 		return;
-	// Пространство с просроченным таймером PTO
-	space_t expired = space_t::INITIAL;
 	// Дедлайн просроченного таймера PTO
 	uint64_t earliest = 0;
+	// Пространство с просроченным таймером PTO
+	space_t expired = space_t::INITIAL;
 	/**
 	 * Перебираем пространства номеров пакетов
 	 */
@@ -6919,6 +7350,506 @@ void awh::proto::quic::Connection::tick(const uint64_t now) noexcept {
 			// Ставим отправку фрейма PATH_CHALLENGE в очередь
 			this->_path.queued = true;
 	}
+}
+/**
+ * @brief Метод открытия нового потока приложения (RFC 9000 §2.1)
+ *
+ * @param unidirectional флаг однонаправленного потока
+ * @return               идентификатор потока (INVALID_STREAM - открытие невозможно)
+ *
+ */
+uint64_t awh::proto::quic::Connection::open(const bool unidirectional) noexcept {
+	// Если соединение к отправке данных приложения не готово
+	if(!this->writable())
+		// Выводим недопустимый идентификатор потока
+		return INVALID_STREAM;
+	// Получаем счётчик открытых локально потоков
+	uint64_t & opened = (unidirectional ? this->_limits.openedUni : this->_limits.openedBidi);
+	// Получаем лимит удалённого эндпоинта на локально открываемые потоки
+	const uint64_t limit = (unidirectional ? this->_limits.maxUniRemote : this->_limits.maxBidiRemote);
+	// Если лимит потоков удалённого эндпоинта исчерпан (RFC 9000 §4.6)
+	if(opened >= limit){
+		/**
+		 * Сигнализируем удалённому эндпоинту блокировку лимитом потоков фреймом
+		 * STREAMS_BLOCKED - однократно на каждое значение лимита, чтобы не наводнять
+		 * повторами при частых попытках открытия (RFC 9000 §19.14)
+		 */
+		if(unidirectional){
+			// Если блокировка при текущем лимите ещё не сигнализирована
+			if(this->_limits.uniBlockedAt != limit)
+				// Устанавливаем флаг необходимости отправки STREAMS_BLOCKED
+				this->_limits.uniBlocked = true;
+		// Если блокировка двунаправленных потоков при текущем лимите ещё не сигнализирована
+		} else if(this->_limits.bidiBlockedAt != limit)
+			// Устанавливаем флаг необходимости отправки STREAMS_BLOCKED
+			this->_limits.bidiBlocked = true;
+		// Выводим недопустимый идентификатор потока
+		return INVALID_STREAM;
+	}
+	// Вычисляем идентификатор нового потока (RFC 9000 §2.1)
+	const uint64_t sid = ((opened << 2) | (unidirectional ? 0x02 : 0x00) | ((this->_core.endpoint == endpoint_t::SERVER) ? 0x01 : 0x00));
+	// Увеличиваем счётчик открытых локально потоков
+	opened++;
+	// Создаём состояние нового потока
+	auto ret = this->_stream.list.emplace(sid, stream_data_t());
+	// Устанавливаем начальный лимит приёма потока
+	ret.first->second.rx.max = this->rxWindow(sid);
+	// Устанавливаем начальный лимит отправки потока
+	ret.first->second.tx.max = this->txWindow(sid);
+	// Выводим идентификатор нового потока
+	return sid;
+}
+/**
+ * @brief Метод постановки данных потока в очередь отправки (RFC 9000 §2.2)
+ *
+ * @param sid  идентификатор потока
+ * @param data данные потока приложения
+ * @param fin  флаг завершения потока (FIN)
+ * @return     результат постановки (OK/ERROR)
+ *
+ */
+size_t awh::proto::quic::Connection::send(const uint64_t sid, string_view data, const bool fin) noexcept {
+	// Если соединение к отправке данных приложения не готово
+	if(!this->writable())
+		// Ничего не принято
+		return 0;
+	// Если отправка данных в поток локальным эндпоинтом недопустима
+	if(!this->sendable(sid))
+		// Ничего не принято
+		return 0;
+	// Ищем поток по идентификатору
+	auto i = this->_stream.list.find(sid);
+	// Если поток не найден
+	if(i == this->_stream.list.end())
+		// Ничего не принято
+		return 0;
+	// Если отправка потока завершена либо аварийно прекращена
+	if(i->second.tx.fin || i->second.tx.reset || i->second.tx.resetSent)
+		// Ничего не принято
+		return 0;
+	// Объём данных, принимаемый в очередь: по умолчанию все переданные данные
+	size_t accepted = data.size();
+	/**
+	 * Частичный приём по верхней водяной метке (backpressure): принимаем лишь столько,
+	 * сколько влезает до метки от текущего несобранного объёма буфера. Буферизировать
+	 * больше, чем движок способен держать в полёте, бессмысленно, а неограниченный буфер -
+	 * латентный источник неограниченного роста памяти. Остаток приложение дописывает
+	 * позже, по сигналу drained(). Верхняя метка ноль снимает ограничение
+	 */
+	if(this->_sendHigh > 0){
+		// Текущий несобранный объём буфера отправки потока
+		const size_t backlog = (i->second.tx.buffer.size() - i->second.tx.cursor);
+		// Свободное место до верхней водяной метки
+		const size_t room = ((this->_sendHigh > backlog) ? (this->_sendHigh - backlog) : 0);
+		// Ограничиваем приём свободным местом
+		accepted = ::min(accepted, room);
+		/**
+		 * Резервируем ёмкость буфера отправки один раз под верхнюю метку. Иначе дописывание
+		 * наращивало бы строку геометрически - чередой перевыделений с копированием, дающей
+		 * многократный кумулятивный расход памяти. Объём буфера метка и ограничивает, поэтому
+		 * единичный резерв под неё убирает перевыделения роста: выделение один раз на поток
+		 */
+		if((accepted > 0) && (i->second.tx.buffer.capacity() < this->_sendHigh))
+			// Резервируем ёмкость буфера отправки под верхнюю водяную метку
+			i->second.tx.buffer.reserve(this->_sendHigh);
+	}
+	// Дописываем принятую часть данных в буфер исходящих данных потока
+	if(accepted > 0)
+		// Дописываем принятые данные
+		i->second.tx.buffer.append(data.substr(0, accepted));
+	// Признак приёма переданных данных целиком (в т.ч. пустых - для одиночного FIN)
+	const bool complete = (accepted == data.size());
+	// Флаг завершения потока применяется только при приёме данных целиком
+	if(fin && complete)
+		// Устанавливаем флаг постановки завершения потока
+		i->second.tx.fin = true;
+	/**
+	 * Приём неполный - буфер достиг верхней метки: взводим сигнал возобновления, чтобы
+	 * при падении буфера ниже нижней метки поток попал в drained() и приложение досылало
+	 */
+	if(!complete)
+		// Взводим сигнал writable для текущего заполнения буфера
+		i->second.writableNotified = false;
+	// Если есть что отправлять (принятые данные либо одиночный FIN) - ставим поток в набор
+	if((accepted > 0) || (fin && complete))
+		// Ставим поток в набор потоков с данными к отправке
+		this->pending(sid);
+	// Выводим число принятых в очередь байт
+	return accepted;
+}
+/**
+ * @brief Метод назначения pull-источника данных потока (RFC 9000 §2.2)
+ *
+ * @param sid    идентификатор потока
+ * @param source pull-источник данных тела потока
+ *
+ */
+void awh::proto::quic::Connection::dataSource(const uint64_t sid, data_source_callback_t source) noexcept {
+	// Если отправка данных в поток локальным эндпоинтом недопустима
+	if(!this->sendable(sid))
+		// Выходим из метода
+		return;
+	// Ищем поток по идентификатору
+	auto i = this->_stream.list.find(sid);
+	// Если поток не найден либо отправка его уже завершена/прекращена
+	if((i == this->_stream.list.end()) || i->second.tx.fin || i->second.tx.reset || i->second.tx.resetSent)
+		// Выходим из метода
+		return;
+	// Запоминаем pull-источник данных тела потока
+	i->second.tx.source = ::move(source);
+	// Если источник задан - ставим поток в набор к отправке: движок начнёт дозаполнять буфер
+	if(i->second.tx.source)
+		// Ставим поток в набор потоков с данными к отправке
+		this->pending(sid);
+}
+/**
+ * @brief Метод отправки PING приложения (проверка живости, RFC 9000 §19.2)
+ *
+ * @param token токен для сопоставления с ответом
+ * @return      признак постановки PING к отправке
+ *
+ */
+bool awh::proto::quic::Connection::ping(const uint64_t token) noexcept {
+	// Проверка живости применима только к установленному соединению
+	if(this->_core.state != state_t::CONNECTED)
+		// Выводим отказ - соединение ещё не установлено либо уже закрывается
+		return false;
+	// Ставим токен в очередь на отправку в ближайшем пакете уровня приложения
+	this->_pingTokens.push_back(token);
+	// Выводим признак постановки PING в очередь
+	return true;
+}
+/**
+ * @brief Метод установки функции обратного вызова о подтверждении или потере PING приложения
+ *
+ * @param callback функция обратного вызова о подтверждении или потере PING приложения
+ *
+ */
+void awh::proto::quic::Connection::on(ping_callback_t callback) noexcept {
+	// Устанавливаем функцию обратного вызова
+	this->_pingCallback = ::move(callback);
+}
+/**
+ * @brief Метод постановки датаграммы приложения в очередь отправки (RFC 9221 §4)
+ *
+ * @param data данные датаграммы приложения
+ * @return     результат постановки (ERROR - датаграммы не поддерживаются либо размер превышен)
+ *
+ */
+awh::proto::quic::status_t awh::proto::quic::Connection::datagram(string_view data) noexcept {
+	// Если соединение к отправке данных приложения не готово
+	if(!this->writable())
+		// Выводим отрицательный результат
+		return status_t::ERROR;
+	// Получаем предельный размер данных отправляемой датаграммы
+	const size_t limit = this->datagrams();
+	// Если удалённый узел датаграммы не принимает либо размер превышает предел
+	if((limit == 0) || (data.size() > limit))
+		// Выводим отрицательный результат
+		return status_t::ERROR;
+	/**
+	 * Если очередь отправки заполнена: датаграммы flow control не подчиняются,
+	 * поэтому очередь ограничена сверху, а ненадёжность доставки позволяет
+	 * отбросить наиболее старую (RFC 9221 §5.3)
+	 */
+	if(this->_dgram.tx.size() >= MAX_QUEUED_DATAGRAMS)
+		// Отбрасываем наиболее старую датаграмму очереди отправки
+		this->_dgram.tx.pop_front();
+	// Ставим датаграмму приложения в очередь отправки
+	this->_dgram.tx.emplace_back(data);
+	// Выводим положительный результат
+	return status_t::OK;
+}
+/**
+ * @brief Метод извлечения принятой датаграммы приложения (RFC 9221 §4)
+ *
+ * @param output буфер принятой датаграммы приложения
+ * @return       результат извлечения (false - принятых датаграмм нет)
+ *
+ */
+bool awh::proto::quic::Connection::datagram(string & output) noexcept {
+	// Если принятых датаграмм приложения нет
+	if(this->_dgram.rx.empty())
+		// Выводим отрицательный результат
+		return false;
+	// Извлекаем наиболее раннюю принятую датаграмму приложения
+	output = ::move(this->_dgram.rx.front());
+	// Удаляем выданную датаграмму из очереди
+	this->_dgram.rx.pop_front();
+	// Выводим положительный результат
+	return true;
+}
+/**
+ * @brief Метод получения предельного размера отправляемой датаграммы (RFC 9221 §3)
+ *
+ * @return предельный размер данных отправляемой датаграммы в октетах
+ *
+ */
+size_t awh::proto::quic::Connection::datagrams() const noexcept {
+	// Получаем анонсированный удалённым узлом предел размера фрейма
+	const uint64_t limit = this->_transport.remote.maxDatagramFrameSize;
+	// Если удалённый узел приём датаграмм не анонсировал
+	if(limit == 0)
+		// Выводим нулевой предел - отправка датаграмм невозможна
+		return 0;
+	/**
+	 * Ограничиваем предел размером, помещающимся в одну исходящую датаграмму:
+	 * фрейм DATAGRAM не фрагментируется, и не помещающийся в пакет отправлен
+	 * быть не может (RFC 9221 §5)
+	 */
+	const size_t bound = ::min(static_cast <size_t> (limit), this->_pmtu.size);
+	// Предельные накладные расходы пакета уровня приложения с защитой
+	const size_t reserve = (DATAGRAM_OVERHEAD + CONTROL_OVERHEAD);
+	// Если предел не покрывает накладные расходы пакета и фрейма
+	if(bound <= reserve)
+		// Выводим нулевой предел - отправка датаграмм невозможна
+		return 0;
+	// Выводим предельный размер данных отправляемой датаграммы
+	return (bound - reserve);
+}
+/**
+ * @brief Метод получения списка потоков с освободившимся буфером отправки (сигнал writable)
+ *
+ * @param output список идентификаторов потоков, готовых принять данные
+ *
+ */
+void awh::proto::quic::Connection::drained(vector <uint64_t> & output) noexcept {
+	// Очищаем выходной список идентификаторов потоков
+	output.clear();
+	// Если сигналов возобновления нет - список пуст
+	if(this->_stream.drained.empty())
+		// Выходим из метода
+		return;
+	/**
+	 * Переносим накопленные сигналы в выходной список и очищаем внутренний: сигнал
+	 * возобновления одноразовый - на одно заполнение буфера приходится один сигнал,
+	 * повторная подача до следующего заполнения не нужна (флаг writableNotified)
+	 */
+	output.swap(this->_stream.drained);
+}
+/**
+ * @brief Метод получения списка потоков с данными для приложения
+ *
+ * @return список идентификаторов потоков с собранными данными либо завершением
+ *
+ */
+void awh::proto::quic::Connection::readable(vector <uint64_t> & output) noexcept {
+	// Очищаем список идентификаторов потоков
+	output.clear();
+	// Позиция записи сохраняемых записей списка готовых
+	auto position = this->_stream.readable.begin();
+	/**
+	 * Перебираем список готовых потоков, отсеивая устаревшие записи: поток мог
+	 * быть выдан приложению, сброшен либо удалён сборкой завершённых
+	 */
+	for(auto i = this->_stream.readable.begin(); i != this->_stream.readable.end(); ++i){
+		// Ищем поток по идентификатору
+		auto entry = this->_stream.list.find(* i);
+		// Если поток удалён либо более не готов к выдаче
+		if((entry == this->_stream.list.end()) || !this->ready(entry->second)){
+			// Если поток ещё существует
+			if(entry != this->_stream.list.end())
+				// Снимаем отметку о присутствии в списке готовых
+				entry->second.queued = false;
+			// Переходим к следующей записи - устаревшая запись не сохраняется
+			continue;
+		}
+		// Если позиция записи отстала от позиции чтения
+		if(position != i)
+			// Сдвигаем запись к позиции записи
+			(* position) = (* i);
+		// Продвигаем позицию записи
+		++position;
+		// Добавляем идентификатор потока в выходной список
+		output.push_back(* i);
+	}
+	// Удаляем устаревшие записи из списка готовых
+	this->_stream.readable.erase(position, this->_stream.readable.end());
+}
+/**
+ * @brief Метод выдачи собранных данных потока приложению (RFC 9000 §2.2)
+ *
+ * @param sid    идентификатор потока
+ * @param output собранные данные потока (дописываются)
+ * @param fin    флаг завершения потока удалённым эндпоинтом (FIN)
+ * @return       результат выдачи (OK/ERROR - поток неизвестен либо сброшен)
+ *
+ */
+awh::proto::quic::status_t awh::proto::quic::Connection::receive(const uint64_t sid, string & output, bool & fin) noexcept {
+	// Сбрасываем флаг завершения потока
+	fin = false;
+	// Ищем поток по идентификатору
+	auto i = this->_stream.list.find(sid);
+	// Если поток не найден либо приём данных недопустим
+	if((i == this->_stream.list.end()) || !this->receivable(sid))
+		// Выводим отрицательный результат
+		return status_t::ERROR;
+	// Получаем состояние потока
+	auto & stream = i->second;
+	// Если поток сброшен удалённым эндпоинтом
+	if(stream.rx.reset)
+		// Выводим отрицательный результат
+		return status_t::ERROR;
+	// Если есть собранные данные потока
+	if(!stream.rx.ready.empty()){
+		// Учитываем выданные данные в flow control соединения
+		this->_flow.rx.consumed += stream.rx.ready.size();
+		// Продвигаем учтённое смещение данных потока
+		stream.rx.counted += stream.rx.ready.size();
+		// Сливаем собранные данные в выходной буфер, возвращая блоки в пул
+		stream.rx.ready.drain(this->_blockPool, output);
+	}
+	// Если поток ещё не завершён - обновляем окно приёма потока
+	if(!stream.rx.fin){
+		// Получаем начальный лимит приёма потока (размер окна)
+		const uint64_t window = this->rxWindow(sid);
+		// Если потреблено больше половины окна приёма потока
+		if((stream.rx.max - stream.rx.offset) < (window / 2)){
+			// Продвигаем анонсированный лимит приёма потока
+			stream.rx.max = (stream.rx.offset + window);
+			// Устанавливаем флаг необходимости отправки обновлённого лимита MAX_STREAM_DATA
+			stream.rx.maxQueued = true;
+			// Ставим поток в список ожидающих управляющих фреймов
+			this->schedule(sid);
+		}
+	}
+	// Если потреблено больше половины окна приёма соединения
+	if((this->_flow.rx.max - this->_flow.rx.consumed) < (this->_transport.local.initialMaxData / 2)){
+		// Продвигаем анонсированный лимит приёма данных соединения
+		this->_flow.rx.max = (this->_flow.rx.consumed + this->_transport.local.initialMaxData);
+		// Устанавливаем флаг необходимости отправки обновлённого лимита MAX_DATA
+		this->_flow.rx.queued = true;
+	}
+	// Если поток завершён и все данные собраны и выданы
+	if(stream.rx.fin && (stream.rx.offset == stream.rx.final)){
+		// Устанавливаем флаг завершения потока
+		fin = true;
+		// Если завершение потока выдаётся впервые
+		if(!stream.rx.finDelivered){
+			// Устанавливаем флаг выданного завершения потока
+			stream.rx.finDelivered = true;
+			// Учитываем завершение потока удалённого эндпоинта в лимите MAX_STREAMS
+			this->credit(sid, stream);
+		}
+	}
+	// Обновляем готовность потока к выдаче данных приложению
+	this->notify(sid, stream);
+	// Выводим положительный результат
+	return status_t::OK;
+}
+/**
+ * @brief Метод аварийного завершения отправки потока (RFC 9000 §2.4)
+ *
+ * @param sid  идентификатор потока
+ * @param code код ошибки приложения
+ *
+ */
+void awh::proto::quic::Connection::reset(const uint64_t sid, const uint64_t code) noexcept {
+	// Если отправка данных в поток локальным эндпоинтом недопустима
+	if(!this->sendable(sid))
+		// Выходим из метода
+		return;
+	// Ищем поток по идентификатору
+	auto i = this->_stream.list.find(sid);
+	// Если поток не найден либо аварийное завершение уже выполнялось
+	if((i == this->_stream.list.end()) || i->second.tx.reset || i->second.tx.resetSent)
+		// Выходим из метода
+		return;
+	// Ставим отправку фрейма RESET_STREAM в очередь
+	i->second.tx.reset = true;
+	// Ставим поток в список ожидающих управляющих фреймов
+	this->schedule(sid);
+	// Устанавливаем код ошибки приложения фрейма RESET_STREAM
+	i->second.tx.resetCode = code;
+	// Отбрасываем неотправленные данные потока
+	i->second.tx.buffer.clear();
+	// Сбрасываем курсор упакованных данных буфера
+	i->second.tx.cursor = 0;
+	// Сбрасываем флаг постановки завершения потока
+	i->second.tx.fin = false;
+}
+/**
+ * @brief Метод запроса прекращения передачи удалённым эндпоинтом (RFC 9000 §3.5)
+ *
+ * @param sid  идентификатор потока
+ * @param code код ошибки приложения
+ *
+ */
+void awh::proto::quic::Connection::stop(const uint64_t sid, const uint64_t code) noexcept {
+	// Если приём данных потока локальным эндпоинтом недопустим
+	if(!this->receivable(sid))
+		// Выходим из метода
+		return;
+	// Ищем поток по идентификатору
+	auto i = this->_stream.list.find(sid);
+	// Если поток не найден либо запрос прекращения уже выполнялся
+	if((i == this->_stream.list.end()) || i->second.stopQueued || i->second.stopSent)
+		// Выходим из метода
+		return;
+	// Получаем состояние потока
+	auto & stream = i->second;
+	// Ставим отправку фрейма STOP_SENDING в очередь
+	stream.stopQueued = true;
+	// Ставим поток в список ожидающих управляющих фреймов
+	this->schedule(sid);
+	// Устанавливаем код ошибки приложения фрейма STOP_SENDING
+	stream.stopCode = code;
+	// Учитываем отброшенные данные как потреблённые в flow control соединения
+	this->consume(stream, stream.rx.high);
+	// Отбрасываем несобранные фрагменты данных потока
+	stream.rx.buffer.clear();
+	// Отбрасываем собранные данные потока
+	stream.rx.ready.clear(this->_blockPool);
+	/**
+	 * Если финальный размер потока уже принят - приём завершён и данные приложению
+	 * выданы не будут, поэтому лимит потоков возвращается здесь (RFC 9000 §4.6)
+	 */
+	if(stream.rx.fin)
+		// Учитываем завершение потока удалённого эндпоинта в лимите MAX_STREAMS
+		this->credit(sid, stream);
+	// Обновляем готовность потока к выдаче данных приложению
+	this->notify(sid, stream);
+}
+/**
+ * @brief Метод получения списка потоков, аварийно завершённых удалённым эндпоинтом
+ *
+ * @param output список идентификаторов сброшенных потоков (очищается)
+ *
+ */
+void awh::proto::quic::Connection::aborted(vector <uint64_t> & output) noexcept {
+	// Очищаем выходной список идентификаторов потоков
+	output.clear();
+	// Если извещений о сбросе нет - список пуст
+	if(this->_stream.reset.empty())
+		// Выходим из метода
+		return;
+	/**
+	 * Переносим накопленные извещения в выходной список и очищаем внутренний: извещение
+	 * о сбросе одноразовое - на один принятый RESET_STREAM приходится одно извещение,
+	 * повторная подача до следующего сброса не нужна
+	 */
+	output.swap(this->_stream.reset);
+}
+/**
+ * @brief Метод проверки аварийного завершения потока удалённым эндпоинтом
+ *
+ * @param sid  идентификатор потока
+ * @param code код ошибки приложения принятого фрейма RESET_STREAM
+ * @return     результат проверки (true - поток сброшен удалённым эндпоинтом)
+ *
+ */
+bool awh::proto::quic::Connection::aborted(const uint64_t sid, uint64_t & code) const noexcept {
+	// Ищем поток по идентификатору
+	auto i = this->_stream.list.find(sid);
+	// Если поток найден и сброшен удалённым эндпоинтом
+	if((i != this->_stream.list.end()) && i->second.rx.reset){
+		// Устанавливаем код ошибки приложения принятого фрейма RESET_STREAM
+		code = i->second.rx.resetCode;
+		// Выводим положительный результат
+		return true;
+	}
+	// Выводим отрицательный результат
+	return false;
 }
 /**
  * @brief Метод инициирования обновления ключей уровня приложения (RFC 9001 §6)
@@ -7002,48 +7933,10 @@ void awh::proto::quic::Connection::repath(const bool remote) noexcept {
 	}
 	// Восстанавливаем начальный порог замедленного старта
 	this->_congestion.threshold = VARINT_MAX;
-	// Завершаем период восстановления
-	this->_congestion.inRecovery = false;
-	// Сбрасываем время начала периода восстановления
-	this->_congestion.recovery = 0;
-	/**
-	 * Сбрасываем нижнюю границу периода устойчивой перегрузки: она хранит время
-	 * отправки наиболее позднего подтверждённого пакета прежнего пути, которое
-	 * предшествует любому пакету нового пути. Сохранённая, она отключила бы разрыв
-	 * периода по подтверждениям на новом пути ровно тогда, когда потери там наиболее
-	 * вероятны - на непроверенном канале (RFC 9002 §7.6)
-	 */
-	this->_congestion.acked = 0;
-	// Сбрасываем флаг наличия подтверждённых пакетов для оценки устойчивой перегрузки
-	this->_congestion.hasAcked = false;
 	// Сбрасываем флаг наличия измерения задержки приёма-передачи
 	this->_rtt.sampled = false;
-	// Сбрасываем последнюю измеренную задержку приёма-передачи
-	this->_rtt.latest = 0;
-	// Сбрасываем минимальную задержку приёма-передачи
-	this->_rtt.minimum = 0;
-	// Сбрасываем сглаженную задержку приёма-передачи
-	this->_rtt.smoothed = 0;
-	// Сбрасываем вариативность задержки приёма-передачи
-	this->_rtt.variation = 0;
-	// Сбрасываем счётчик срабатываний таймера PTO
-	this->_rtt.ptoCount = 0;
-	/**
-	 * Если сменился адрес удалённого эндпоинта: достижимости нового адреса ничто
-	 * не подтверждало, а сменить его мог и посторонний, подделавший адрес
-	 * отправителя - до проверки пути объём отправки на него ограничен трёхкратным
-	 * объёмом принятого, иначе соединение стало бы усилителем трафика на чужой
-	 * адрес. Смена лишь собственного адреса лимита не возвращает: адрес удалённого
-	 * эндпоинта остаётся прежним и проверенным (RFC 9000 §8.1/§9.3.1)
-	 */
-	if(remote){
-		// Сбрасываем флаг подтверждённого адреса удалённого эндпоинта
-		this->_amplify.validated = false;
-		// Обнуляем счётчик принятых от удалённого эндпоинта октетов
-		this->_amplify.received = 0;
-		// Обнуляем счётчик отправленных удалённому эндпоинту октетов
-		this->_amplify.sent = 0;
-	}
+	// Сбрасываем флаг необходимости отправки зонда
+	this->_pmtu.queued = false;
 	// Сбрасываем флаг подтверждённой достижимости пути
 	this->_path.validated = false;
 	/**
@@ -7056,6 +7949,50 @@ void awh::proto::quic::Connection::repath(const bool remote) noexcept {
 	 * и навсегда отключила маркировку (RFC 9000 §13.4.2)
 	 */
 	this->_marking.failed = false;
+	// Сбрасываем флаг наличия подтверждённых пакетов для оценки устойчивой перегрузки
+	this->_congestion.hasAcked = false;
+	// Завершаем период восстановления
+	this->_congestion.inRecovery = false;
+	// Сбрасываем эпоху сжатия CUBIC: новый путь начинает кривую заново
+	this->_congestion.cubic.active = false;
+	// Сбрасываем последнюю измеренную задержку приёма-передачи
+	this->_rtt.latest = 0;
+	// Сбрасываем минимальную задержку приёма-передачи
+	this->_rtt.minimum = 0;
+	// Сбрасываем счётчик срабатываний таймера PTO
+	this->_rtt.ptoCount = 0;
+	// Сбрасываем сглаженную задержку приёма-передачи
+	this->_rtt.smoothed = 0;
+	// Сбрасываем вариативность задержки приёма-передачи
+	this->_rtt.variation = 0;
+	// Сбрасываем размер собираемого зонда
+	this->_pmtu.probe = 0;
+	// Обнуляем количество отправленных попыток зонда
+	this->_pmtu.count = 0;
+	// Обнуляем счётчик детекции чёрной дыры пути
+	this->_pmtu.blackhole = 0;
+	/**
+	 * Сбрасываем нижнюю границу периода устойчивой перегрузки: она хранит время
+	 * отправки наиболее позднего подтверждённого пакета прежнего пути, которое
+	 * предшествует любому пакету нового пути. Сохранённая, она отключила бы разрыв
+	 * периода по подтверждениям на новом пути ровно тогда, когда потери там наиболее
+	 * вероятны - на непроверенном канале (RFC 9002 §7.6)
+	 */
+	this->_congestion.acked = 0;
+	// Сбрасываем время начала периода восстановления
+	this->_congestion.recovery = 0;
+	// Сбрасываем окно перед сокращением прежнего пути
+	this->_congestion.cubic.prior = 0;
+	// Сбрасываем время начала эпохи прежнего пути
+	this->_congestion.cubic.epoch = 0;
+	// Сбрасываем период K прежнего пути
+	this->_congestion.cubic.period = 0;
+	// Сбрасываем накопленную дробную часть прироста прежнего пути
+	this->_congestion.cubic.credit = 0;
+	// Сбрасываем максимальное окно прежнего пути
+	this->_congestion.cubic.maximum = 0;
+	// Сбрасываем Reno-дружественную оценку прежнего пути
+	this->_congestion.cubic.estimate = 0;
 	/**
 	 * Размер пути характеризует конкретный путь: на новом пути прежний
 	 * подтверждённый размер неприменим, и поиск начинается заново от размера,
@@ -7064,18 +8001,144 @@ void awh::proto::quic::Connection::repath(const bool remote) noexcept {
 	this->_pmtu.size = MAX_DATAGRAM_SIZE;
 	// Восстанавливаем верхнюю границу поиска до заданной вызывающим кодом
 	this->_pmtu.high = this->_pmtu.limit;
-	// Сбрасываем размер собираемого зонда
-	this->_pmtu.probe = 0;
-	// Обнуляем количество отправленных попыток зонда
-	this->_pmtu.count = 0;
-	// Обнуляем счётчик детекции чёрной дыры пути
-	this->_pmtu.blackhole = 0;
-	// Сбрасываем флаг необходимости отправки зонда
-	this->_pmtu.queued = false;
+	/**
+	 * Если сменился адрес удалённого эндпоинта: достижимости нового адреса ничто
+	 * не подтверждало, а сменить его мог и посторонний, подделавший адрес
+	 * отправителя - до проверки пути объём отправки на него ограничен трёхкратным
+	 * объёмом принятого, иначе соединение стало бы усилителем трафика на чужой
+	 * адрес. Смена лишь собственного адреса лимита не возвращает: адрес удалённого
+	 * эндпоинта остаётся прежним и проверенным (RFC 9000 §8.1/§9.3.1)
+	 */
+	if(remote){
+		// Обнуляем счётчик отправленных удалённому эндпоинту октетов
+		this->_amplify.sent = 0;
+		// Обнуляем счётчик принятых от удалённого эндпоинта октетов
+		this->_amplify.received = 0;
+		// Сбрасываем флаг подтверждённого адреса удалённого эндпоинта
+		this->_amplify.validated = false;
+	}
 	// Учитываем выполненную смену пути соединения
 	this->_path.migrations++;
 	// Начинаем поиск размера нового пути зондированием (RFC 8899)
 	this->discover();
+}
+/**
+ * @brief Метод завершения переезда на предпочтительный адрес (RFC 9000 §9.6.2)
+ *
+ */
+void awh::proto::quic::Connection::settle() noexcept {
+	// Сбрасываем флаг выполняемой проверки предпочтительного адреса
+	this->_path.relocating = false;
+	// Ставим прежний идентификатор в очередь вывода из обращения (RFC 9000 §5.1.2)
+	this->_cids.routing.retireQueue.push_back(this->_cids.routing.sequence);
+	/**
+	 * Перебираем список идентификаторов удалённого эндпоинта
+	 */
+	for(auto i = this->_cids.routing.remote.begin(); i != this->_cids.routing.remote.end(); ++i){
+		// Если найден прежний идентификатор
+		if(i->seq == this->_cids.routing.sequence){
+			// Удаляем прежний идентификатор из списка
+			this->_cids.routing.remote.erase(i);
+			// Прекращаем перебор
+			break;
+		}
+	}
+	/**
+	 * Перебираем список идентификаторов после удаления прежнего
+	 */
+	for(auto & item : this->_cids.routing.remote){
+		// Если найден идентификатор предпочтительного адреса
+		if(item.seq == 1){
+			// Переключаем идентификатор соединения удалённого эндпоинта
+			this->_cids.identity.destination = item.cid;
+			// Обновляем порядковый номер текущего идентификатора
+			this->_cids.routing.sequence = item.seq;
+			// Устанавливаем флаг использования идентификатора
+			item.used = true;
+			// Прекращаем перебор
+			break;
+		}
+	}
+	// Устанавливаем флаг выполненного переезда на предпочтительный адрес
+	this->_cids.identity.relocated = true;
+	/**
+	 * Выполняем сброс состояния пути соединения: предпочтительный адрес анонсирован
+	 * самим удалённым эндпоинтом в заверенных хендшейком параметрах, подделать его
+	 * посторонний не может, поэтому лимит анти-амплификации к нему неприменим
+	 */
+	this->repath(false);
+	/**
+	 * Восстанавливаем флаг подтверждённой достижимости пути: сброс состояния снял
+	 * его наравне с прочим состоянием прежнего пути, но достижимость нового адреса
+	 * только что подтверждена ответом на проверку - повторять её незачем
+	 */
+	this->_path.validated = true;
+	/**
+	 * Освобождаем адрес пути: соединение переезжает на предпочтительный адрес, и
+	 * первая пришедшая с него датаграмма станет первичным путём, а не поводом
+	 * счесть переезд подделанной сменой адреса
+	 */
+	this->_path.address.clear();
+	// Записываем в лог сообщение о переезде на предпочтительный адрес
+	log::print("QUIC connection relocated to the server preferred address", log::flag_t::INFO);
+}
+/**
+ * @brief Метод отказа от проверки достижимости пути (RFC 9000 §8.2.4)
+ *
+ * @param revert признак возврата на последний проверенный адрес
+ *
+ */
+void awh::proto::quic::Connection::abandon(const bool revert) noexcept {
+	// Сбрасываем флаг ожидания ответа на проверку пути
+	this->_path.pending = false;
+	// Сбрасываем флаг необходимости отправки фрейма PATH_CHALLENGE
+	this->_path.queued = false;
+	// Сбрасываем дедлайн отказа от проверки достижимости пути
+	this->_path.deadline = 0;
+	/**
+	 * Если проверялась достижимость предпочтительного адреса: переезд на него
+	 * отменяется, а соединение остаётся на текущем пути - переезжать дозволено
+	 * лишь на проверенный адрес (RFC 9000 §9.6.2)
+	 */
+	if(this->_path.relocating){
+		// Сбрасываем флаг выполняемой проверки предпочтительного адреса
+		this->_path.relocating = false;
+		// Записываем в лог сообщение об отмене переезда на предпочтительный адрес
+		log::print("QUIC preferred address is unreachable, connection stays on the current path", log::flag_t::WARNING);
+	/**
+	 * Если проверялась достижимость текущего пути: путь признаётся непригодным,
+	 * но соединение не завершается - непригодность пути его разрывом не является.
+	 * Адрес удалённого эндпоинта остаётся неподтверждённым, поэтому объём отправки
+	 * на него ограничен лимитом анти-амплификации (RFC 9000 §8.2.4/§9.3.1)
+	 *
+	 * Если проверялась достижимость нового адреса удалённого эндпоинта, а прежний
+	 * проверенный адрес известен: возвращаем соединение на него. Смену адреса
+	 * способен подделать находящийся на пути посторонний, и без возврата одна
+	 * поддельная датаграмма уводила бы соединение на недостижимый адрес насовсем
+	 * (RFC 9000 §9.3.2)
+	 */
+	} else if(revert && !this->_path.previous.empty() && (this->_path.previous != this->_path.address)) {
+		// Возвращаем соединение на последний проверенный адрес
+		this->_path.address = this->_path.previous;
+		// Восстанавливаем флаг подтверждённой достижимости пути
+		this->_path.validated = true;
+		/**
+		 * Восстанавливаем флаг подтверждённого адреса удалённого эндпоинта: прежний
+		 * адрес проверку уже проходил, повторять её незачем (RFC 9000 §9.3)
+		 */
+		this->_amplify.validated = true;
+		// Записываем в лог сообщение о возврате на последний проверенный адрес
+		log::print(
+			"QUIC path validation failed, connection reverted to the last validated address: %s",
+			log::flag_t::WARNING, this->_path.address.c_str()
+		);
+	/**
+	 * Если возвращаться некуда: путь признаётся непригодным, но соединение не
+	 * завершается - непригодность пути его разрывом не является. Адрес удалённого
+	 * эндпоинта остаётся неподтверждённым, поэтому объём отправки на него ограничен
+	 * лимитом анти-амплификации (RFC 9000 §8.2.4/§9.3.1)
+	 */
+	} else log::print("QUIC path validation failed, path is considered unusable", log::flag_t::WARNING);
 }
 /**
  * @brief Метод инициирования проверки достижимости пути (RFC 9000 §8.2)
@@ -7107,65 +8170,6 @@ bool awh::proto::quic::Connection::probe() noexcept {
 	this->_path.deadline = (this->_times.now + (3 * ::max(this->interval(space_t::APPLICATION), (3 * INITIAL_RTT))));
 	// Выводим положительный результат
 	return true;
-}
-/**
- * @brief Метод отказа от проверки достижимости пути (RFC 9000 §8.2.4)
- *
- * @param revert признак возврата на последний проверенный адрес
- *
- */
-void awh::proto::quic::Connection::abandon(const bool revert) noexcept {
-	// Сбрасываем флаг ожидания ответа на проверку пути
-	this->_path.pending = false;
-	// Сбрасываем флаг необходимости отправки фрейма PATH_CHALLENGE
-	this->_path.queued = false;
-	// Сбрасываем дедлайн отказа от проверки достижимости пути
-	this->_path.deadline = 0;
-	/**
-	 * Если проверялась достижимость предпочтительного адреса: переезд на него
-	 * отменяется, а соединение остаётся на текущем пути - переезжать дозволено
-	 * лишь на проверенный адрес (RFC 9000 §9.6.2)
-	 */
-	if(this->_path.relocating){
-		// Сбрасываем флаг выполняемой проверки предпочтительного адреса
-		this->_path.relocating = false;
-		// Записываем в лог сообщение об отмене переезда на предпочтительный адрес
-		log::print("QUIC preferred address is unreachable, connection stays on the current path", log::flag_t::WARNING);
-	/**
-	 * Если проверялась достижимость текущего пути: путь признаётся непригодным,
-	 * но соединение не завершается - непригодность пути его разрывом не является.
-	 * Адрес удалённого эндпоинта остаётся неподтверждённым, поэтому объём отправки
-	 * на него ограничен лимитом анти-амплификации (RFC 9000 §8.2.4/§9.3.1)
-	 */
-	/**
-	 * Если проверялась достижимость нового адреса удалённого эндпоинта, а прежний
-	 * проверенный адрес известен: возвращаем соединение на него. Смену адреса
-	 * способен подделать находящийся на пути посторонний, и без возврата одна
-	 * поддельная датаграмма уводила бы соединение на недостижимый адрес насовсем
-	 * (RFC 9000 §9.3.2)
-	 */
-	} else if(revert && !this->_path.previous.empty() && (this->_path.previous != this->_path.address)) {
-		// Возвращаем соединение на последний проверенный адрес
-		this->_path.address = this->_path.previous;
-		// Восстанавливаем флаг подтверждённой достижимости пути
-		this->_path.validated = true;
-		/**
-		 * Восстанавливаем флаг подтверждённого адреса удалённого эндпоинта: прежний
-		 * адрес проверку уже проходил, повторять её незачем (RFC 9000 §9.3)
-		 */
-		this->_amplify.validated = true;
-		// Записываем в лог сообщение о возврате на последний проверенный адрес
-		log::print(
-			"QUIC path validation failed, connection reverted to the last validated address: %s",
-			log::flag_t::WARNING, this->_path.address.c_str()
-		);
-	/**
-	 * Если возвращаться некуда: путь признаётся непригодным, но соединение не
-	 * завершается - непригодность пути его разрывом не является. Адрес удалённого
-	 * эндпоинта остаётся неподтверждённым, поэтому объём отправки на него ограничен
-	 * лимитом анти-амплификации (RFC 9000 §8.2.4/§9.3.1)
-	 */
-	} else log::print("QUIC path validation failed, path is considered unusable", log::flag_t::WARNING);
 }
 /**
  * @brief Метод получения состояния проверки достижимости пути (RFC 9000 §8.2)
@@ -7238,8 +8242,10 @@ bool awh::proto::quic::Connection::relocatable() const noexcept {
 	 * переезд возможен единожды на установленном соединении, повторный переезд
 	 * анонсированного адреса под собой не имеет (RFC 9000 §9.6)
 	 */
-	return ((this->_core.endpoint == endpoint_t::CLIENT) && (this->_core.state == state_t::CONNECTED) &&
-	        this->_transport.remote.hasPreferredAddress && !this->_cids.identity.relocated);
+	return (
+		((this->_core.endpoint == endpoint_t::CLIENT) && (this->_core.state == state_t::CONNECTED) &&
+		this->_transport.remote.hasPreferredAddress && !this->_cids.identity.relocated)
+	);
 }
 /**
  * @brief Метод извлечения предпочтительного адреса сервера (RFC 9000 §9.6)
@@ -7293,6 +8299,26 @@ bool awh::proto::quic::Connection::preferred(const bool ipv6, string & ip, uint1
 	return true;
 }
 /**
+ * @brief Метод получения адреса удалённого эндпоинта текущего пути (RFC 9000 §9.3)
+ *
+ * @return адрес удалённого эндпоинта в заданном вызывающим кодом представлении
+ *
+ */
+const awh::string & awh::proto::quic::Connection::path() const noexcept {
+	// Выводим адрес удалённого эндпоинта текущего пути
+	return this->_path.address;
+}
+/**
+ * @brief Метод получения адресата собранной датаграммы (RFC 9000 §9.6.2)
+ *
+ * @return результат проверки (true - датаграмма адресована предпочтительному адресу)
+ *
+ */
+bool awh::proto::quic::Connection::alternate() const noexcept {
+	// Выводим признак адресации собранной датаграммы предпочтительному адресу
+	return this->_path.alternate;
+}
+/**
  * @brief Метод переезда соединения на предпочтительный адрес сервера (RFC 9000 §9.6)
  *
  * @return результат инициирования переезда (false - переезд невозможен)
@@ -7329,14 +8355,14 @@ bool awh::proto::quic::Connection::relocate() noexcept {
 	if(!found)
 		// Выводим отрицательный результат
 		return false;
+	// Запоминаем состояние подтверждения достижимости текущего пути
+	const bool validated = this->_path.validated;
 	/**
 	 * Начинаем проверку достижимости предпочтительного адреса, не переключая на него
 	 * соединение: переезжать дозволено лишь на проверенный адрес, поэтому до ответа
 	 * удалённого эндпоинта соединение продолжает работать по текущему пути, а на
 	 * предпочтительный адрес уходят одни пробирующие датаграммы (RFC 9000 §9.6.2)
 	 */
-	// Запоминаем состояние подтверждения достижимости текущего пути
-	const bool validated = this->_path.validated;
 	if(!this->probe())
 		// Выводим отрицательный результат
 		return false;
@@ -7351,113 +8377,6 @@ bool awh::proto::quic::Connection::relocate() noexcept {
 	this->_path.relocating = true;
 	// Выводим положительный результат
 	return true;
-}
-/**
- * @brief Метод завершения переезда на предпочтительный адрес (RFC 9000 §9.6.2)
- *
- */
-void awh::proto::quic::Connection::settle() noexcept {
-	// Сбрасываем флаг выполняемой проверки предпочтительного адреса
-	this->_path.relocating = false;
-	// Ставим прежний идентификатор в очередь вывода из обращения (RFC 9000 §5.1.2)
-	this->_cids.routing.retireQueue.push_back(this->_cids.routing.sequence);
-	/**
-	 * Перебираем список идентификаторов удалённого эндпоинта
-	 */
-	for(auto i = this->_cids.routing.remote.begin(); i != this->_cids.routing.remote.end(); ++i){
-		// Если найден прежний идентификатор
-		if(i->seq == this->_cids.routing.sequence){
-			// Удаляем прежний идентификатор из списка
-			this->_cids.routing.remote.erase(i);
-			// Прекращаем перебор
-			break;
-		}
-	}
-	/**
-	 * Перебираем список идентификаторов после удаления прежнего
-	 */
-	for(auto & item : this->_cids.routing.remote){
-		// Если найден идентификатор предпочтительного адреса
-		if(item.seq == 1){
-			// Переключаем идентификатор соединения удалённого эндпоинта
-			this->_cids.identity.destination = item.cid;
-			// Обновляем порядковый номер текущего идентификатора
-			this->_cids.routing.sequence = item.seq;
-			// Устанавливаем флаг использования идентификатора
-			item.used = true;
-			// Прекращаем перебор
-			break;
-		}
-	}
-	// Устанавливаем флаг выполненного переезда на предпочтительный адрес
-	this->_cids.identity.relocated = true;
-	/**
-	 * Выполняем сброс состояния пути соединения: предпочтительный адрес анонсирован
-	 * самим удалённым эндпоинтом в заверенных хендшейком параметрах, подделать его
-	 * посторонний не может, поэтому лимит анти-амплификации к нему неприменим
-	 */
-	this->repath(false);
-	/**
-	 * Восстанавливаем флаг подтверждённой достижимости пути: сброс состояния снял
-	 * его наравне с прочим состоянием прежнего пути, но достижимость нового адреса
-	 * только что подтверждена ответом на проверку - повторять её незачем
-	 */
-	this->_path.validated = true;
-	/**
-	 * Освобождаем адрес пути: соединение переезжает на предпочтительный адрес, и
-	 * первая пришедшая с него датаграмма станет первичным путём, а не поводом
-	 * счесть переезд подделанной сменой адреса
-	 */
-	this->_path.address.clear();
-	// Записываем в лог сообщение о переезде на предпочтительный адрес
-	log::print("QUIC connection relocated to the server preferred address", log::flag_t::INFO);
-}
-/**
- * @brief Метод получения адреса удалённого эндпоинта текущего пути (RFC 9000 §9.3)
- *
- * @return адрес удалённого эндпоинта в заданном вызывающим кодом представлении
- *
- */
-const awh::string & awh::proto::quic::Connection::path() const noexcept {
-	// Выводим адрес удалённого эндпоинта текущего пути
-	return this->_path.address;
-}
-/**
- * @brief Метод получения адресата собранной датаграммы (RFC 9000 §9.6.2)
- *
- * @return результат проверки (true - датаграмма адресована предпочтительному адресу)
- *
- */
-bool awh::proto::quic::Connection::alternate() const noexcept {
-	// Выводим признак адресации собранной датаграммы предпочтительному адресу
-	return this->_path.alternate;
-}
-/**
- * @brief Метод получения подтверждённого размера исходящей датаграммы (RFC 8899)
- *
- * @return подтверждённый размер исходящей датаграммы в октетах
- *
- */
-size_t awh::proto::quic::Connection::pmtu() const noexcept {
-	// Выводим подтверждённый размер исходящей датаграммы
-	return this->_pmtu.size;
-}
-/**
- * @brief Метод установки верхней границы поиска размера пути (RFC 8899 §5.1)
- *
- * @param limit верхняя граница размера исходящей датаграммы в октетах
- *
- */
-void awh::proto::quic::Connection::pmtu(const size_t limit) noexcept {
-	/**
-	 * Опускаем заданную вызывающим кодом границу поиска: размер, который обязан
-	 * пропускать любой путь, границей снизу остаётся в любом случае (RFC 9000 §14.1)
-	 */
-	this->_pmtu.limit = ::max(::min(this->_pmtu.limit, limit), static_cast <size_t> (MAX_DATAGRAM_SIZE));
-	// Опускаем рабочую границу поиска до заданной вызывающим кодом
-	this->_pmtu.high = ::min(this->_pmtu.high, this->_pmtu.limit);
-	// Продвигаем поиск размера пути с учётом новой границы
-	this->discover();
 }
 /**
  * @brief Метод получения количества обслуживаемых потоков приложения
@@ -7492,6 +8411,33 @@ void awh::proto::quic::Connection::streams(const uint64_t limit) noexcept {
 uint64_t awh::proto::quic::Connection::migrations() const noexcept {
 	// Выводим количество выполненных смен пути соединения
 	return this->_path.migrations;
+}
+/**
+ * @brief Метод получения подтверждённого размера исходящей датаграммы (RFC 8899)
+ *
+ * @return подтверждённый размер исходящей датаграммы в октетах
+ *
+ */
+size_t awh::proto::quic::Connection::pmtu() const noexcept {
+	// Выводим подтверждённый размер исходящей датаграммы
+	return this->_pmtu.size;
+}
+/**
+ * @brief Метод установки верхней границы поиска размера пути (RFC 8899 §5.1)
+ *
+ * @param limit верхняя граница размера исходящей датаграммы в октетах
+ *
+ */
+void awh::proto::quic::Connection::pmtu(const size_t limit) noexcept {
+	/**
+	 * Опускаем заданную вызывающим кодом границу поиска: размер, который обязан
+	 * пропускать любой путь, границей снизу остаётся в любом случае (RFC 9000 §14.1)
+	 */
+	this->_pmtu.limit = ::max(::min(this->_pmtu.limit, limit), static_cast <size_t> (MAX_DATAGRAM_SIZE));
+	// Опускаем рабочую границу поиска до заданной вызывающим кодом
+	this->_pmtu.high = ::min(this->_pmtu.high, this->_pmtu.limit);
+	// Продвигаем поиск размера пути с учётом новой границы
+	this->discover();
 }
 /**
  * @brief Метод ротации идентификатора соединения удалённого эндпоинта (RFC 9000 §5.1.1)
@@ -7563,174 +8509,6 @@ bool awh::proto::quic::Connection::rotate() noexcept {
 	return true;
 }
 /**
- * @brief Метод формирования ключа сервера для кэша билетов возобновления (RFC 9001 §4.6)
- *
- * @return ключ сервера для кэша билетов возобновления
- *
- */
-string awh::proto::quic::Connection::sessionKey() const noexcept {
-	// Извлекаем доменное имя сервера (SNI) шаблона контекста безопасности
-	const string sni = tls::coder::sni::get(this->_ctx);
-	// Если доменное имя сервера установлено - используем его как ключ сервера
-	if(!sni.empty())
-		// Выводим доменное имя сервера в качестве ключа
-		return sni;
-	// Иначе используем опаковое представление адреса удалённого эндпоинта
-	return this->_core.address;
-}
-/**
- * @brief Метод сохранения полученного билета возобновления в кэш кодера (RFC 9001 §4.6)
- *
- */
-void awh::proto::quic::Connection::persist() noexcept {
-	// Если билет возобновления уже сохранён либо эндпоинт не является клиентом
-	if(this->_persisted || (this->_core.endpoint != endpoint_t::CLIENT))
-		// Выходим из метода
-		return;
-	// Извлекаем сериализованный билет возобновления сессии
-	const string session = this->session();
-	// Если билет возобновления сервером ещё не прислан
-	if(session.empty())
-		// Выходим из метода
-		return;
-	// Сохраняем билет возобновления в кэш кодера по ключу сервера
-	tls::coder::session::set(this->_ctx, this->sessionKey(), session);
-	// Отмечаем билет возобновления сохранённым (сохранение выполняется однократно)
-	this->_persisted = true;
-}
-/**
- * @brief Метод извлечения возобновляемой сессии соединения (RFC 9001 §4.6)
- *
- * @return сериализованная сессия (пусто - сессия недоступна)
- *
- */
-string awh::proto::quic::Connection::session() const noexcept {
-	// Извлекаем билет возобновления хендшейк-машины
-	const string ticket = this->_crypto.handshake.session();
-	// Если билет возобновления недоступен
-	if(ticket.empty())
-		// Выводим пустой результат
-		return ticket;
-	/**
-	 * Прикладываем к билету транспортные параметры удалённого узла: ранние данные
-	 * отправляются под лимитами прошлого соединения, поскольку новых до завершения
-	 * хендшейка ещё нет, и запомнить их обязан клиент (RFC 9001 §4.6.1)
-	 */
-	string params = "";
-	// Определяем роль удалённого узла (противоположна локальной)
-	const endpoint_t sender = ((this->_core.endpoint == endpoint_t::CLIENT) ? endpoint_t::SERVER : endpoint_t::CLIENT);
-	/**
-	 * Формируем запоминаемый набор параметров: из него исключаются значения,
-	 * специфичные для конкретного соединения - для нового соединения клиент обязан
-	 * использовать не запомненные, а полученные в хендшейке значения (RFC 9000 §7.4.1):
-	 * initial_source_connection_id, original_destination_connection_id,
-	 * retry_source_connection_id, stateless_reset_token, preferred_address, а также
-	 * ack_delay_exponent и max_ack_delay. Иначе запомненные per-connection параметры
-	 * (напр. retry_source_connection_id) при возобновлении сессии выдержали бы проверку
-	 * транспортных параметров нового соединения (§7.3) с чужими значениями
-	 */
-	proto::quic::params::params_t remembered = this->_transport.remote;
-	// Значения по умолчанию для сброса непереносимых скалярных параметров
-	const proto::quic::params::params_t defaults;
-	// Исключаем идентификаторы соединения и токен сброса, специфичные для соединения
-	remembered.hasOdcid = false;
-	remembered.hasInitialScid = false;
-	remembered.hasRetryScid = false;
-	remembered.hasResetToken = false;
-	remembered.hasPreferredAddress = false;
-	// Сбрасываем к значениям по умолчанию параметры подтверждений, которые не запоминаются
-	remembered.ackDelayExponent = defaults.ackDelayExponent;
-	remembered.maxAckDelay = defaults.maxAckDelay;
-	// Если сериализация транспортных параметров удалённого узла не выполнена
-	if(!proto::quic::params::serialize::encode(params, remembered, sender))
-		// Выводим пустой результат
-		return string();
-	// Результирующий билет возобновления с транспортными параметрами
-	string result = "";
-	// Резервируем память под билет возобновления
-	result.reserve(4 + params.size() + ticket.size());
-	/**
-	 * Дописываем размер транспортных параметров в сетевом порядке октетов
-	 */
-	for(uint8_t i = 0; i < 4; i++)
-		// Дописываем очередной октет размера транспортных параметров
-		result.push_back(static_cast <char> ((params.size() >> ((3 - i) * 8)) & 0xFF));
-	// Дописываем транспортные параметры удалённого узла
-	result.append(params);
-	// Дописываем билет возобновления
-	result.append(ticket);
-	// Выводим билет возобновления с транспортными параметрами
-	return result;
-}
-/**
- * @brief Метод установки возобновляемой сессии соединения (RFC 9001 §4.6)
- *
- * @param session сериализованная сессия
- * @return        результат установки
- *
- */
-bool awh::proto::quic::Connection::session(string_view session) noexcept {
-	// Если соединение уже начато
-	if(this->_core.state != state_t::NONE)
-		// Выводим отрицательный результат
-		return false;
-	// Если билет возобновления короче заголовка размера транспортных параметров
-	if(session.size() < 4)
-		// Выводим отрицательный результат
-		return false;
-	// Извлекаем размер транспортных параметров удалённого узла
-	size_t size = 0;
-	/**
-	 * Собираем размер транспортных параметров из сетевого порядка октетов
-	 */
-	for(uint8_t i = 0; i < 4; i++)
-		// Дописываем очередной октет размера транспортных параметров
-		size = ((size << 8) | static_cast <uint8_t> (session[i]));
-	// Если размер транспортных параметров выходит за границы билета
-	if((4 + size) > session.size())
-		// Выводим отрицательный результат
-		return false;
-	// Код ошибки разбора транспортных параметров
-	error_t error = error_t::NO_ERROR;
-	// Транспортные параметры удалённого узла прошлого соединения
-	proto::quic::params::params_t params;
-	// Определяем роль удалённого узла (противоположна локальной)
-	const endpoint_t sender = ((this->_core.endpoint == endpoint_t::CLIENT) ? endpoint_t::SERVER : endpoint_t::CLIENT);
-	// Если разбор транспортных параметров удалённого узла не выполнен
-	if(proto::quic::params::parser::decode(reinterpret_cast <const uint8_t *> (session.data() + 4), size, sender, params, error) != status_t::OK)
-		// Выводим отрицательный результат
-		return false;
-	/**
-	 * Применяем запомненные лимиты удалённого узла: под ними отправляются ранние
-	 * данные, а по завершении хендшейка они заменяются анонсированными в этом
-	 * соединении. Занижать анонсированные значения относительно запомненных
-	 * удалённый узел не вправе (RFC 9001 §4.6.1)
-	 */
-	this->_flow.txMax = params.initialMaxData;
-	// Устанавливаем запомненный лимит на локально открываемые двунаправленные потоки
-	this->_limits.maxBidiRemote = params.initialMaxStreamsBidi;
-	// Устанавливаем запомненный лимит на локально открываемые однонаправленные потоки
-	this->_limits.maxUniRemote = params.initialMaxStreamsUni;
-	// Запоминаем транспортные параметры удалённого узла прошлого соединения
-	this->_transport.remote = params;
-	// Сохраняем запомненные параметры для проверки их незанижения после хендшейка (RFC 9001 §4.6.1)
-	this->_transport.remembered = params;
-	// Отмечаем установку возобновляемой сессии с запомненными параметрами
-	this->_transport.resumed = true;
-	// Устанавливаем возобновляемую сессию хендшейк-машине
-	return this->_crypto.handshake.session(session.substr(4 + size));
-}
-/**
- * @brief Метод проверки принятия ранних данных удалённым узлом (RFC 9001 §4.6.2)
- *
- * @return результат проверки
- *
- */
-bool awh::proto::quic::Connection::early() const noexcept {
-	// Выводим результат принятия ранних данных хендшейк-машиной
-	return this->_crypto.handshake.early();
-}
-/**
  * @brief Метод получения окна перегрузки congestion control (RFC 9002 §7)
  *
  * @return окно перегрузки в октетах
@@ -7771,561 +8549,6 @@ void awh::proto::quic::Connection::close(const uint64_t code, string_view reason
 		// Устанавливаем состояние завершения соединения
 		this->_core.state = state_t::CLOSING;
 	}
-}
-/**
- * @brief Метод регистрации отброшенного пакета
- *
- * @param reason причина отбрасывания пакета
- *
- */
-void awh::proto::quic::Connection::drop([[maybe_unused]] const char * reason) const noexcept {
-	/**
-	 * Если включён режим отладки
-	 */
-	#if defined(DEBUG_MODE)
-		// Записываем причину отбрасывания пакета в лог
-		log::debug(
-			"QUIC packet dropped: %s", __PRETTY_FUNCTION__,
-			{static_cast <uint16_t> (this->_core.endpoint), static_cast <uint16_t> (this->_core.state)},
-			log::flag_t::WARNING, reason
-		);
-	#endif
-}
-/**
- * @brief Метод проверки готовности соединения к отправке данных приложения
- *
- * @details Установленное соединение отправляет данные обычным порядком. До его
- *          установления отправка возможна только клиентом на возобновлённой
- *          сессии: ключи защиты ранних данных выданы, лимиты взяты из прошлого
- *          соединения, и данные уходят, не дожидаясь хендшейка (RFC 9001 §4.6)
- *
- * @return результат проверки
- *
- */
-bool awh::proto::quic::Connection::writable() const noexcept {
-	// Если соединение установлено
-	if(this->_core.state == state_t::CONNECTED)
-		// Выводим положительный результат
-		return true;
-	// Если соединение не выполняет хендшейк либо эндпоинт не является клиентом
-	if((this->_core.state != state_t::HANDSHAKING) || (this->_core.endpoint != endpoint_t::CLIENT))
-		// Выводим отрицательный результат
-		return false;
-	// Выводим результат наличия ключей защиты ранних данных
-	return (this->_crypto.handshake.encryption(level_t::EARLY_DATA) != nullptr);
-}
-/**
- * @brief Метод установки водяных меток буфера отправки одного потока (backpressure)
- *
- * @param high верхняя водяная метка (ёмкость буфера отправки потока)
- * @param low  нижняя водяная метка (порог сигнала возобновления writable)
- *
- */
-void awh::proto::quic::Connection::sendWaterMarks(const size_t high, const size_t low) noexcept {
-	// Устанавливаем верхнюю водяную метку буфера отправки одного потока
-	this->_sendHigh = high;
-	// Нижнюю метку удерживаем не выше верхней: иначе сигнал возобновления не подать
-	this->_sendLow = ::min(low, high);
-}
-/**
- * @brief Метод назначения pull-источника данных потока (RFC 9000 §2.2)
- *
- * @param sid    идентификатор потока
- * @param source pull-источник данных тела потока
- *
- */
-void awh::proto::quic::Connection::dataSource(const uint64_t sid, data_source_callback_t source) noexcept {
-	// Если отправка данных в поток локальным эндпоинтом недопустима
-	if(!this->sendable(sid))
-		// Выходим из метода
-		return;
-	// Ищем поток по идентификатору
-	auto i = this->_stream.list.find(sid);
-	// Если поток не найден либо отправка его уже завершена/прекращена
-	if((i == this->_stream.list.end()) || i->second.txFin || i->second.txReset || i->second.txResetSent)
-		// Выходим из метода
-		return;
-	// Запоминаем pull-источник данных тела потока
-	i->second.txSource = ::move(source);
-	// Если источник задан - ставим поток в набор к отправке: движок начнёт дозаполнять буфер
-	if(i->second.txSource)
-		// Ставим поток в набор потоков с данными к отправке
-		this->pending(sid);
-}
-/**
- * @brief Метод открытия нового потока приложения (RFC 9000 §2.1)
- *
- * @param unidirectional флаг однонаправленного потока
- * @return               идентификатор потока (INVALID_STREAM - открытие невозможно)
- *
- */
-uint64_t awh::proto::quic::Connection::open(const bool unidirectional) noexcept {
-	// Если соединение к отправке данных приложения не готово
-	if(!this->writable())
-		// Выводим недопустимый идентификатор потока
-		return INVALID_STREAM;
-	// Получаем счётчик открытых локально потоков
-	uint64_t & opened = (unidirectional ? this->_limits.openedUni : this->_limits.openedBidi);
-	// Получаем лимит удалённого эндпоинта на локально открываемые потоки
-	const uint64_t limit = (unidirectional ? this->_limits.maxUniRemote : this->_limits.maxBidiRemote);
-	// Если лимит потоков удалённого эндпоинта исчерпан (RFC 9000 §4.6)
-	if(opened >= limit){
-		/**
-		 * Сигнализируем удалённому эндпоинту блокировку лимитом потоков фреймом
-		 * STREAMS_BLOCKED - однократно на каждое значение лимита, чтобы не наводнять
-		 * повторами при частых попытках открытия (RFC 9000 §19.14)
-		 */
-		if(unidirectional){
-			// Если блокировка при текущем лимите ещё не сигнализирована
-			if(this->_limits.uniBlockedAt != limit)
-				// Устанавливаем флаг необходимости отправки STREAMS_BLOCKED
-				this->_limits.uniBlocked = true;
-		// Если блокировка двунаправленных потоков при текущем лимите ещё не сигнализирована
-		} else if(this->_limits.bidiBlockedAt != limit)
-			// Устанавливаем флаг необходимости отправки STREAMS_BLOCKED
-			this->_limits.bidiBlocked = true;
-		// Выводим недопустимый идентификатор потока
-		return INVALID_STREAM;
-	}
-	// Вычисляем идентификатор нового потока (RFC 9000 §2.1)
-	const uint64_t sid = ((opened << 2) | (unidirectional ? 0x02 : 0x00) | ((this->_core.endpoint == endpoint_t::SERVER) ? 0x01 : 0x00));
-	// Увеличиваем счётчик открытых локально потоков
-	opened++;
-	// Создаём состояние нового потока
-	auto ret = this->_stream.list.emplace(sid, stream_data_t());
-	// Устанавливаем начальный лимит приёма потока
-	ret.first->second.rxMax = this->rxWindow(sid);
-	// Устанавливаем начальный лимит отправки потока
-	ret.first->second.txMax = this->txWindow(sid);
-	// Выводим идентификатор нового потока
-	return sid;
-}
-/**
- * @brief Метод отправки PING приложения (проверка живости, RFC 9000 §19.2)
- *
- * @param token токен для сопоставления с ответом
- * @return      признак постановки PING к отправке
- *
- */
-bool awh::proto::quic::Connection::ping(const uint64_t token) noexcept {
-	// Проверка живости применима только к установленному соединению
-	if(this->_core.state != state_t::CONNECTED)
-		// Выводим отказ - соединение ещё не установлено либо уже закрывается
-		return false;
-	// Ставим токен в очередь на отправку в ближайшем пакете уровня приложения
-	this->_pingTokens.push_back(token);
-	// Выводим признак постановки PING в очередь
-	return true;
-}
-/**
- * @brief Метод установки функции обратного вызова о подтверждении или потере PING приложения
- *
- * @param callback функция обратного вызова о подтверждении или потере PING приложения
- *
- */
-void awh::proto::quic::Connection::on(ping_callback_t callback) noexcept {
-	// Устанавливаем функцию обратного вызова
-	this->_pingCallback = ::move(callback);
-}
-/**
- * @brief Метод постановки данных потока в очередь отправки (RFC 9000 §2.2)
- *
- * @param sid  идентификатор потока
- * @param data данные потока приложения
- * @param fin  флаг завершения потока (FIN)
- * @return     результат постановки (OK/ERROR)
- *
- */
-size_t awh::proto::quic::Connection::send(const uint64_t sid, string_view data, const bool fin) noexcept {
-	// Если соединение к отправке данных приложения не готово
-	if(!this->writable())
-		// Ничего не принято
-		return 0;
-	// Если отправка данных в поток локальным эндпоинтом недопустима
-	if(!this->sendable(sid))
-		// Ничего не принято
-		return 0;
-	// Ищем поток по идентификатору
-	auto i = this->_stream.list.find(sid);
-	// Если поток не найден
-	if(i == this->_stream.list.end())
-		// Ничего не принято
-		return 0;
-	// Если отправка потока завершена либо аварийно прекращена
-	if(i->second.txFin || i->second.txReset || i->second.txResetSent)
-		// Ничего не принято
-		return 0;
-	// Объём данных, принимаемый в очередь: по умолчанию все переданные данные
-	size_t accepted = data.size();
-	/**
-	 * Частичный приём по верхней водяной метке (backpressure): принимаем лишь столько,
-	 * сколько влезает до метки от текущего несобранного объёма буфера. Буферизировать
-	 * больше, чем движок способен держать в полёте, бессмысленно, а неограниченный буфер -
-	 * латентный источник неограниченного роста памяти. Остаток приложение дописывает
-	 * позже, по сигналу drained(). Верхняя метка ноль снимает ограничение
-	 */
-	if(this->_sendHigh > 0){
-		// Текущий несобранный объём буфера отправки потока
-		const size_t backlog = (i->second.txBuffer.size() - i->second.txCursor);
-		// Свободное место до верхней водяной метки
-		const size_t room = ((this->_sendHigh > backlog) ? (this->_sendHigh - backlog) : 0);
-		// Ограничиваем приём свободным местом
-		accepted = ::min(accepted, room);
-		/**
-		 * Резервируем ёмкость буфера отправки один раз под верхнюю метку. Иначе дописывание
-		 * наращивало бы строку геометрически - чередой перевыделений с копированием, дающей
-		 * многократный кумулятивный расход памяти. Объём буфера метка и ограничивает, поэтому
-		 * единичный резерв под неё убирает перевыделения роста: выделение один раз на поток
-		 */
-		if((accepted > 0) && (i->second.txBuffer.capacity() < this->_sendHigh))
-			// Резервируем ёмкость буфера отправки под верхнюю водяную метку
-			i->second.txBuffer.reserve(this->_sendHigh);
-	}
-	// Дописываем принятую часть данных в буфер исходящих данных потока
-	if(accepted > 0)
-		// Дописываем принятые данные
-		i->second.txBuffer.append(data.substr(0, accepted));
-	// Признак приёма переданных данных целиком (в т.ч. пустых - для одиночного FIN)
-	const bool complete = (accepted == data.size());
-	// Флаг завершения потока применяется только при приёме данных целиком
-	if(fin && complete)
-		// Устанавливаем флаг постановки завершения потока
-		i->second.txFin = true;
-	/**
-	 * Приём неполный - буфер достиг верхней метки: взводим сигнал возобновления, чтобы
-	 * при падении буфера ниже нижней метки поток попал в drained() и приложение досылало
-	 */
-	if(!complete)
-		// Взводим сигнал writable для текущего заполнения буфера
-		i->second.writableNotified = false;
-	// Если есть что отправлять (принятые данные либо одиночный FIN) - ставим поток в набор
-	if((accepted > 0) || (fin && complete))
-		// Ставим поток в набор потоков с данными к отправке
-		this->pending(sid);
-	// Выводим число принятых в очередь байт
-	return accepted;
-}
-/**
- * @brief Метод постановки датаграммы приложения в очередь отправки (RFC 9221 §4)
- *
- * @param data данные датаграммы приложения
- * @return     результат постановки (ERROR - датаграммы не поддерживаются либо размер превышен)
- *
- */
-awh::proto::quic::status_t awh::proto::quic::Connection::datagram(string_view data) noexcept {
-	// Если соединение к отправке данных приложения не готово
-	if(!this->writable())
-		// Выводим отрицательный результат
-		return status_t::ERROR;
-	// Получаем предельный размер данных отправляемой датаграммы
-	const size_t limit = this->datagrams();
-	// Если удалённый узел датаграммы не принимает либо размер превышает предел
-	if((limit == 0) || (data.size() > limit))
-		// Выводим отрицательный результат
-		return status_t::ERROR;
-	/**
-	 * Если очередь отправки заполнена: датаграммы flow control не подчиняются,
-	 * поэтому очередь ограничена сверху, а ненадёжность доставки позволяет
-	 * отбросить наиболее старую (RFC 9221 §5.3)
-	 */
-	if(this->_dgram.tx.size() >= MAX_QUEUED_DATAGRAMS)
-		// Отбрасываем наиболее старую датаграмму очереди отправки
-		this->_dgram.tx.pop_front();
-	// Ставим датаграмму приложения в очередь отправки
-	this->_dgram.tx.emplace_back(data);
-	// Выводим положительный результат
-	return status_t::OK;
-}
-/**
- * @brief Метод извлечения принятой датаграммы приложения (RFC 9221 §4)
- *
- * @param output буфер принятой датаграммы приложения
- * @return       результат извлечения (false - принятых датаграмм нет)
- *
- */
-bool awh::proto::quic::Connection::datagram(string & output) noexcept {
-	// Если принятых датаграмм приложения нет
-	if(this->_dgram.rx.empty())
-		// Выводим отрицательный результат
-		return false;
-	// Извлекаем наиболее раннюю принятую датаграмму приложения
-	output = ::move(this->_dgram.rx.front());
-	// Удаляем выданную датаграмму из очереди
-	this->_dgram.rx.pop_front();
-	// Выводим положительный результат
-	return true;
-}
-/**
- * @brief Метод получения предельного размера отправляемой датаграммы (RFC 9221 §3)
- *
- * @return предельный размер данных отправляемой датаграммы в октетах
- *
- */
-size_t awh::proto::quic::Connection::datagrams() const noexcept {
-	// Получаем анонсированный удалённым узлом предел размера фрейма
-	const uint64_t limit = this->_transport.remote.maxDatagramFrameSize;
-	// Если удалённый узел приём датаграмм не анонсировал
-	if(limit == 0)
-		// Выводим нулевой предел - отправка датаграмм невозможна
-		return 0;
-	/**
-	 * Ограничиваем предел размером, помещающимся в одну исходящую датаграмму:
-	 * фрейм DATAGRAM не фрагментируется, и не помещающийся в пакет отправлен
-	 * быть не может (RFC 9221 §5)
-	 */
-	const size_t bound = ::min(static_cast <size_t> (limit), this->_pmtu.size);
-	// Предельные накладные расходы пакета уровня приложения с защитой
-	const size_t reserve = (DATAGRAM_OVERHEAD + CONTROL_OVERHEAD);
-	// Если предел не покрывает накладные расходы пакета и фрейма
-	if(bound <= reserve)
-		// Выводим нулевой предел - отправка датаграмм невозможна
-		return 0;
-	// Выводим предельный размер данных отправляемой датаграммы
-	return (bound - reserve);
-}
-/**
- * @brief Метод получения списка потоков с данными для приложения
- *
- * @return список идентификаторов потоков с собранными данными либо завершением
- *
- */
-void awh::proto::quic::Connection::readable(vector <uint64_t> & output) noexcept {
-	// Очищаем список идентификаторов потоков
-	output.clear();
-	// Позиция записи сохраняемых записей списка готовых
-	auto position = this->_stream.readable.begin();
-	/**
-	 * Перебираем список готовых потоков, отсеивая устаревшие записи: поток мог
-	 * быть выдан приложению, сброшен либо удалён сборкой завершённых
-	 */
-	for(auto i = this->_stream.readable.begin(); i != this->_stream.readable.end(); ++i){
-		// Ищем поток по идентификатору
-		auto entry = this->_stream.list.find(* i);
-		// Если поток удалён либо более не готов к выдаче
-		if((entry == this->_stream.list.end()) || !this->ready(entry->second)){
-			// Если поток ещё существует
-			if(entry != this->_stream.list.end())
-				// Снимаем отметку о присутствии в списке готовых
-				entry->second.queued = false;
-			// Переходим к следующей записи - устаревшая запись не сохраняется
-			continue;
-		}
-		// Если позиция записи отстала от позиции чтения
-		if(position != i)
-			// Сдвигаем запись к позиции записи
-			(* position) = (* i);
-		// Продвигаем позицию записи
-		++position;
-		// Добавляем идентификатор потока в выходной список
-		output.push_back(* i);
-	}
-	// Удаляем устаревшие записи из списка готовых
-	this->_stream.readable.erase(position, this->_stream.readable.end());
-}
-/**
- * @brief Метод получения списка потоков с освободившимся буфером отправки (сигнал writable)
- *
- * @param output список идентификаторов потоков, готовых принять данные
- *
- */
-void awh::proto::quic::Connection::drained(vector <uint64_t> & output) noexcept {
-	// Очищаем выходной список идентификаторов потоков
-	output.clear();
-	// Если сигналов возобновления нет - список пуст
-	if(this->_stream.drained.empty())
-		// Выходим из метода
-		return;
-	/**
-	 * Переносим накопленные сигналы в выходной список и очищаем внутренний: сигнал
-	 * возобновления одноразовый - на одно заполнение буфера приходится один сигнал,
-	 * повторная подача до следующего заполнения не нужна (флаг writableNotified)
-	 */
-	output.swap(this->_stream.drained);
-}
-/**
- * @brief Метод выдачи собранных данных потока приложению (RFC 9000 §2.2)
- *
- * @param sid    идентификатор потока
- * @param output собранные данные потока (дописываются)
- * @param fin    флаг завершения потока удалённым эндпоинтом (FIN)
- * @return       результат выдачи (OK/ERROR - поток неизвестен либо сброшен)
- *
- */
-awh::proto::quic::status_t awh::proto::quic::Connection::receive(const uint64_t sid, string & output, bool & fin) noexcept {
-	// Сбрасываем флаг завершения потока
-	fin = false;
-	// Ищем поток по идентификатору
-	auto i = this->_stream.list.find(sid);
-	// Если поток не найден либо приём данных недопустим
-	if((i == this->_stream.list.end()) || !this->receivable(sid))
-		// Выводим отрицательный результат
-		return status_t::ERROR;
-	// Получаем состояние потока
-	auto & stream = i->second;
-	// Если поток сброшен удалённым эндпоинтом
-	if(stream.rxReset)
-		// Выводим отрицательный результат
-		return status_t::ERROR;
-	// Если есть собранные данные потока
-	if(!stream.rxReady.empty()){
-		// Учитываем выданные данные в flow control соединения
-		this->_flow.rxConsumed += stream.rxReady.size();
-		// Продвигаем учтённое смещение данных потока
-		stream.rxCounted += stream.rxReady.size();
-		// Сливаем собранные данные в выходной буфер, возвращая блоки в пул
-		stream.rxReady.drain(this->_blockPool, output);
-	}
-	// Если поток ещё не завершён - обновляем окно приёма потока
-	if(!stream.rxFin){
-		// Получаем начальный лимит приёма потока (размер окна)
-		const uint64_t window = this->rxWindow(sid);
-		// Если потреблено больше половины окна приёма потока
-		if((stream.rxMax - stream.rxOffset) < (window / 2)){
-			// Продвигаем анонсированный лимит приёма потока
-			stream.rxMax = (stream.rxOffset + window);
-			// Устанавливаем флаг необходимости отправки обновлённого лимита MAX_STREAM_DATA
-			stream.rxMaxQueued = true;
-			// Ставим поток в список ожидающих управляющих фреймов
-			this->schedule(sid);
-		}
-	}
-	// Если потреблено больше половины окна приёма соединения
-	if((this->_flow.rxMax - this->_flow.rxConsumed) < (this->_transport.local.initialMaxData / 2)){
-		// Продвигаем анонсированный лимит приёма данных соединения
-		this->_flow.rxMax = (this->_flow.rxConsumed + this->_transport.local.initialMaxData);
-		// Устанавливаем флаг необходимости отправки обновлённого лимита MAX_DATA
-		this->_flow.rxQueued = true;
-	}
-	// Если поток завершён и все данные собраны и выданы
-	if(stream.rxFin && (stream.rxOffset == stream.rxFinal)){
-		// Устанавливаем флаг завершения потока
-		fin = true;
-		// Если завершение потока выдаётся впервые
-		if(!stream.rxFinDelivered){
-			// Устанавливаем флаг выданного завершения потока
-			stream.rxFinDelivered = true;
-			// Учитываем завершение потока удалённого эндпоинта в лимите MAX_STREAMS
-			this->credit(sid, stream);
-		}
-	}
-	// Обновляем готовность потока к выдаче данных приложению
-	this->notify(sid, stream);
-	// Выводим положительный результат
-	return status_t::OK;
-}
-/**
- * @brief Метод аварийного завершения отправки потока (RFC 9000 §2.4)
- *
- * @param sid  идентификатор потока
- * @param code код ошибки приложения
- *
- */
-void awh::proto::quic::Connection::reset(const uint64_t sid, const uint64_t code) noexcept {
-	// Если отправка данных в поток локальным эндпоинтом недопустима
-	if(!this->sendable(sid))
-		// Выходим из метода
-		return;
-	// Ищем поток по идентификатору
-	auto i = this->_stream.list.find(sid);
-	// Если поток не найден либо аварийное завершение уже выполнялось
-	if((i == this->_stream.list.end()) || i->second.txReset || i->second.txResetSent)
-		// Выходим из метода
-		return;
-	// Ставим отправку фрейма RESET_STREAM в очередь
-	i->second.txReset = true;
-	// Ставим поток в список ожидающих управляющих фреймов
-	this->schedule(sid);
-	// Устанавливаем код ошибки приложения фрейма RESET_STREAM
-	i->second.txResetCode = code;
-	// Отбрасываем неотправленные данные потока
-	i->second.txBuffer.clear();
-	// Сбрасываем курсор упакованных данных буфера
-	i->second.txCursor = 0;
-	// Сбрасываем флаг постановки завершения потока
-	i->second.txFin = false;
-}
-/**
- * @brief Метод запроса прекращения передачи удалённым эндпоинтом (RFC 9000 §3.5)
- *
- * @param sid  идентификатор потока
- * @param code код ошибки приложения
- *
- */
-void awh::proto::quic::Connection::stop(const uint64_t sid, const uint64_t code) noexcept {
-	// Если приём данных потока локальным эндпоинтом недопустим
-	if(!this->receivable(sid))
-		// Выходим из метода
-		return;
-	// Ищем поток по идентификатору
-	auto i = this->_stream.list.find(sid);
-	// Если поток не найден либо запрос прекращения уже выполнялся
-	if((i == this->_stream.list.end()) || i->second.stopQueued || i->second.stopSent)
-		// Выходим из метода
-		return;
-	// Получаем состояние потока
-	auto & stream = i->second;
-	// Ставим отправку фрейма STOP_SENDING в очередь
-	stream.stopQueued = true;
-	// Ставим поток в список ожидающих управляющих фреймов
-	this->schedule(sid);
-	// Устанавливаем код ошибки приложения фрейма STOP_SENDING
-	stream.stopCode = code;
-	// Учитываем отброшенные данные как потреблённые в flow control соединения
-	this->consume(stream, stream.rxHigh);
-	// Отбрасываем несобранные фрагменты данных потока
-	stream.rxBuffer.clear();
-	// Отбрасываем собранные данные потока
-	stream.rxReady.clear(this->_blockPool);
-	/**
-	 * Если финальный размер потока уже принят - приём завершён и данные приложению
-	 * выданы не будут, поэтому лимит потоков возвращается здесь (RFC 9000 §4.6)
-	 */
-	if(stream.rxFin)
-		// Учитываем завершение потока удалённого эндпоинта в лимите MAX_STREAMS
-		this->credit(sid, stream);
-	// Обновляем готовность потока к выдаче данных приложению
-	this->notify(sid, stream);
-}
-/**
- * @brief Метод получения списка потоков, аварийно завершённых удалённым эндпоинтом
- *
- * @param output список идентификаторов сброшенных потоков (очищается)
- *
- */
-void awh::proto::quic::Connection::aborted(vector <uint64_t> & output) noexcept {
-	// Очищаем выходной список идентификаторов потоков
-	output.clear();
-	// Если извещений о сбросе нет - список пуст
-	if(this->_stream.reset.empty())
-		// Выходим из метода
-		return;
-	/**
-	 * Переносим накопленные извещения в выходной список и очищаем внутренний: извещение
-	 * о сбросе одноразовое - на один принятый RESET_STREAM приходится одно извещение,
-	 * повторная подача до следующего сброса не нужна
-	 */
-	output.swap(this->_stream.reset);
-}
-/**
- * @brief Метод проверки аварийного завершения потока удалённым эндпоинтом
- *
- * @param sid  идентификатор потока
- * @param code код ошибки приложения принятого фрейма RESET_STREAM
- * @return     результат проверки (true - поток сброшен удалённым эндпоинтом)
- *
- */
-bool awh::proto::quic::Connection::aborted(const uint64_t sid, uint64_t & code) const noexcept {
-	// Ищем поток по идентификатору
-	auto i = this->_stream.list.find(sid);
-	// Если поток найден и сброшен удалённым эндпоинтом
-	if((i != this->_stream.list.end()) && i->second.rxReset){
-		// Устанавливаем код ошибки приложения принятого фрейма RESET_STREAM
-		code = i->second.rxResetCode;
-		// Выводим положительный результат
-		return true;
-	}
-	// Выводим отрицательный результат
-	return false;
 }
 /**
  * @brief Метод получения состояния соединения
@@ -8406,4 +8629,5 @@ const awh::proto::quic::handshake_t & awh::proto::quic::Connection::handshake() 
  *
  */
 awh::proto::quic::Connection::Connection(const endpoint_t endpoint, const tls::coder::id_t ctx) noexcept :
- _core(endpoint), _amplify(endpoint), _ctx(ctx), _persisted(false), _pingCallback(nullptr), _crypto(endpoint, ctx) {}
+ _persisted(false), _sendLow(0), _sendHigh(0), _ctx(ctx), _core(endpoint), _amplify(endpoint),
+ _crypto(endpoint, ctx), _pingCallback(nullptr) {}
