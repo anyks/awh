@@ -27,12 +27,12 @@
 /**
  * Подключаем заголовочные файлы проекта
  */
-#include "../../include/sys/macro/lib.hpp"
-#include "../../include/sys/macro/global.hpp"
-#include "../../include/sys/version.hpp"
-#include "../../include/container/binbox.hpp"
 #include "../../include/sys/fmk.hpp"
 #include "../../include/sys/log.hpp"
+#include "../../include/sys/version.hpp"
+#include "../../include/sys/macro/lib.hpp"
+#include "../../include/sys/macro/global.hpp"
+#include "../../include/container/binbox.hpp"
 
 /**
  * Используем стандартное пространство имён
@@ -144,7 +144,7 @@ namespace binbox {
 				// Получаем размер тела дампа (версия + количество записей + полезная нагрузка)
 				const uintmax_t bodySize = (sizeof(version) + sizeof(count) + payload);
 				// Получаем заголовок контейнера
-				const string header = awh::fmk::format("%s/%s", name.c_str(), static_cast <string> (version_t(version)).c_str());
+				const string header = fmk::format("%s/%s", name.c_str(), static_cast <string> (version_t(version)).c_str());
 				// Выполняем очистку результирующего буфера данных
 				result.clear();
 				// Резервируем память под весь дамп целиком, чтобы избежать повторных реаллокаций
@@ -182,13 +182,13 @@ namespace binbox {
 				 */
 				#if defined(DEBUG_MODE)
 					// Записываем ошибку в лог
-					awh::log::debug("%s", __PRETTY_FUNCTION__, {}, awh::log::flag_t::CRITICAL, error.what());
+					log::debug("%s", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL, error.what());
 				/**
 				 * Если режим отладки не включён
 				 */
 				#else
 					// Записываем ошибку в лог
-					awh::log::print("%s", awh::log::flag_t::CRITICAL, __FUNCTION__, error.what());
+					log::print("%s", log::flag_t::CRITICAL, __FUNCTION__, error.what());
 				#endif
 			}
 		}
@@ -210,18 +210,18 @@ namespace binbox {
 			 */
 			try {
 				// Получаем заголовок контейнера
-				const string header = awh::fmk::format("%s/%s", name.c_str(), static_cast <string> (version_t(version)).c_str());
+				const string header = fmk::format("%s/%s", name.c_str(), static_cast <string> (version_t(version)).c_str());
 				// Если размер буфера данных меньше размера заголовка контейнера
 				if(buffer.size() < header.size()){
 					// Записываем ошибку в лог
-					awh::log::print("%s", awh::log::flag_t::CRITICAL, "BinBox container header is invalid");
+					log::print("%s", log::flag_t::CRITICAL, "BinBox container header is invalid");
 					// Завершаем извлечение данных из бинарного контейнера
 					return;
 				}
 				// Если заголовок контейнера не совпадает с заголовком в буфере данных
 				if(!std::equal(header.begin(), header.end(), buffer.begin())){
 					// Записываем ошибку в лог
-					awh::log::print("%s", awh::log::flag_t::CRITICAL, "BinBox container header is invalid");
+					log::print("%s", log::flag_t::CRITICAL, "BinBox container header is invalid");
 					// Завершаем извлечение данных из бинарного контейнера
 					return;
 				}
@@ -234,7 +234,7 @@ namespace binbox {
 				// Если в буфере недостаточно данных для извлечения размера тела дампа
 				if((buffer.size() - offset) < sizeof(size)){
 					// Записываем ошибку в лог
-					awh::log::print("%s", awh::log::flag_t::CRITICAL, "BinBox container size is invalid");
+					log::print("%s", log::flag_t::CRITICAL, "BinBox container size is invalid");
 					// Завершаем извлечение данных из бинарного контейнера
 					return;
 				}
@@ -245,7 +245,7 @@ namespace binbox {
 				// Если размер бинарных данных не соответствует размеру полезной нагрузки в буфере данных
 				if(size != static_cast <uintmax_t> (buffer.size() - offset)){
 					// Записываем ошибку в лог
-					awh::log::print("%s", awh::log::flag_t::CRITICAL, "BinBox container size is invalid");
+					log::print("%s", log::flag_t::CRITICAL, "BinBox container size is invalid");
 					// Завершаем извлечение данных из бинарного контейнера
 					return;
 				}
@@ -256,7 +256,7 @@ namespace binbox {
 				// Если в буфере недостаточно данных для извлечения версии контейнера и количества записей
 				if((buffer.size() - offset) < (sizeof(version) + sizeof(count))){
 					// Записываем ошибку в лог
-					awh::log::print("%s", awh::log::flag_t::CRITICAL, "BinBox container size is invalid");
+					log::print("%s", log::flag_t::CRITICAL, "BinBox container size is invalid");
 					// Завершаем извлечение данных из бинарного контейнера
 					return;
 				}
@@ -267,7 +267,7 @@ namespace binbox {
 				// Если текущая версия контейнера выше предыдущего
 				if(version_t(AWH_VERSION) > version_t(version))
 					// Записываем ошибку в лог
-					awh::log::print("Extracted BinBox container v%s is lower than the current container v%s", awh::log::flag_t::WARNING, static_cast <string> (version_t(version)).c_str(), AWH_VERSION);
+					log::print("Extracted BinBox container v%s is lower than the current container v%s", log::flag_t::WARNING, static_cast <string> (version_t(version)).c_str(), AWH_VERSION);
 				// Выполняем извлечение количества записей бинарных данных
 				::memcpy(reinterpret_cast <void *> (&count), &buffer[0] + offset, sizeof(count));
 				// Выполняем смещение в буфере
@@ -283,7 +283,7 @@ namespace binbox {
 						// Если в буфере недостаточно данных для извлечения идентификатора и размера записи
 						if((buffer.size() - offset) < (sizeof(idw) + sizeof(size))){
 							// Записываем ошибку в лог
-							awh::log::print("%s", awh::log::flag_t::CRITICAL, "BinBox record entry cannot be retrieved");
+							log::print("%s", log::flag_t::CRITICAL, "BinBox record entry cannot be retrieved");
 							// Завершаем извлечение данных из бинарного контейнера
 							return;
 						}
@@ -300,7 +300,7 @@ namespace binbox {
 							// Если в буфере недостаточно данных для извлечения полезной нагрузки записи
 							if(static_cast <uintmax_t> (buffer.size() - offset) < size){
 								// Записываем ошибку в лог
-								awh::log::print("%s", awh::log::flag_t::CRITICAL, "BinBox record entry cannot be retrieved");
+								log::print("%s", log::flag_t::CRITICAL, "BinBox record entry cannot be retrieved");
 								// Завершаем извлечение данных из бинарного контейнера
 								return;
 							}
@@ -317,7 +317,7 @@ namespace binbox {
 						// Если запись бинарных данных не может быть извлечена
 						} else {
 							// Записываем ошибку в лог
-							awh::log::print("%s", awh::log::flag_t::CRITICAL, "BinBox record entry cannot be retrieved");
+							log::print("%s", log::flag_t::CRITICAL, "BinBox record entry cannot be retrieved");
 							// Завершаем извлечение данных из бинарного контейнера
 							return;
 						}
@@ -332,13 +332,13 @@ namespace binbox {
 				 */
 				#if defined(DEBUG_MODE)
 					// Записываем ошибку в лог
-					awh::log::debug("%s", __PRETTY_FUNCTION__, {buffer.size()}, awh::log::flag_t::CRITICAL, error.what());
+					log::debug("%s", __PRETTY_FUNCTION__, {buffer.size()}, log::flag_t::CRITICAL, error.what());
 				/**
 				 * Если режим отладки не включён
 				 */
 				#else
 					// Записываем ошибку в лог
-					awh::log::print("%s", awh::log::flag_t::CRITICAL, __FUNCTION__, error.what());
+					log::print("%s", log::flag_t::CRITICAL, __FUNCTION__, error.what());
 				#endif
 			}
 		}
@@ -403,13 +403,13 @@ awh::BinBox::Iterator & awh::BinBox::Iterator::operator ++ () noexcept {
 		 */
 		#if defined(DEBUG_MODE)
 			// Записываем ошибку в лог
-			awh::log::debug("%s", __PRETTY_FUNCTION__, {}, awh::log::flag_t::CRITICAL, error.what());
+			log::debug("%s", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL, error.what());
 		/**
 		 * Если режим отладки не включён
 		 */
 		#else
 			// Записываем ошибку в лог
-			awh::log::print("%s", awh::log::flag_t::CRITICAL, error.what());
+			log::print("%s", log::flag_t::CRITICAL, error.what());
 		#endif
 	}
 	// Возвращаем результат
@@ -629,13 +629,13 @@ uint64_t awh::BinBox::idw(string_view key) const noexcept {
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в лог
-				awh::log::debug("%s", __PRETTY_FUNCTION__, {key}, awh::log::flag_t::CRITICAL, error.what());
+				log::debug("%s", __PRETTY_FUNCTION__, {key}, log::flag_t::CRITICAL, error.what());
 			/**
 			 * Если режим отладки не включён
 			 */
 			#else
 				// Записываем ошибку в лог
-				awh::log::print("%s", awh::log::flag_t::CRITICAL, error.what());
+				log::print("%s", log::flag_t::CRITICAL, error.what());
 			#endif
 		}
 	}
@@ -711,7 +711,7 @@ size_t awh::BinBox::size(const uint64_t idw) const noexcept {
 						// Выполняем извлечение размера данных в контейнере
 						return i->second.size;
 					// Если контейнер по каким-то причинам оказался битым
-					else awh::log::print("Metadata [%llu] in container does not match content", awh::log::flag_t::CRITICAL, idw);
+					else log::print("Metadata [%llu] in container does not match content", log::flag_t::CRITICAL, idw);
 				}
 			}
 		/**
@@ -723,13 +723,13 @@ size_t awh::BinBox::size(const uint64_t idw) const noexcept {
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в лог
-				awh::log::debug("%s", __PRETTY_FUNCTION__, {idw}, awh::log::flag_t::CRITICAL, error.what());
+				log::debug("%s", __PRETTY_FUNCTION__, {idw}, log::flag_t::CRITICAL, error.what());
 			/**
 			 * Если режим отладки не включён
 			 */
 			#else
 				// Записываем ошибку в лог
-				awh::log::print("%s", awh::log::flag_t::CRITICAL, __FUNCTION__, error.what());
+				log::print("%s", log::flag_t::CRITICAL, __FUNCTION__, error.what());
 			#endif
 		}
 	}
@@ -772,7 +772,7 @@ void * awh::BinBox::get(const uint64_t idw) const noexcept {
 						// Выполняем извлечение запрашиваемых данных
 						return i->second.buffer.get();
 					// Если контейнер по каким-то причинам оказался битым
-					else awh::log::print("Metadata [%llu] in container does not match content", awh::log::flag_t::CRITICAL, idw);
+					else log::print("Metadata [%llu] in container does not match content", log::flag_t::CRITICAL, idw);
 				}
 			}
 		/**
@@ -784,13 +784,13 @@ void * awh::BinBox::get(const uint64_t idw) const noexcept {
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в лог
-				awh::log::debug("%s", __PRETTY_FUNCTION__, {idw}, awh::log::flag_t::CRITICAL, error.what());
+				log::debug("%s", __PRETTY_FUNCTION__, {idw}, log::flag_t::CRITICAL, error.what());
 			/**
 			 * Если режим отладки не включён
 			 */
 			#else
 				// Записываем ошибку в лог
-				awh::log::print("%s", awh::log::flag_t::CRITICAL, __FUNCTION__, error.what());
+				log::print("%s", log::flag_t::CRITICAL, __FUNCTION__, error.what());
 			#endif
 		}
 	}
@@ -839,6 +839,13 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::BinBox::get <string> (string
 template __AWH_SHARED_TEMPLATE_EXPORT__ vector <char> awh::BinBox::get <vector <char>> (string_view) noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint8_t> awh::BinBox::get <vector <uint8_t>> (string_view) noexcept;
 /**
+ * Если long long и unsigned long long являются самостоятельными типами
+ */
+#if defined(__AWH_DISTINCT_LONG_LONG_TYPES__)
+	template __AWH_SHARED_TEMPLATE_EXPORT__ long long awh::BinBox::get <long long> (string_view) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ unsigned long long awh::BinBox::get <unsigned long long> (string_view) noexcept;
+#endif
+/**
  * Если size_t и ssize_t являются самостоятельными типами
  */
 #if defined(__AWH_DISTINCT_SIZE_TYPES__)
@@ -883,7 +890,7 @@ T awh::BinBox::get(const uint64_t idw) noexcept {
 				// Выполняем получение данных
 				::binbox::extract(buffer, result);
 			// Если извлекаемые данные не поддерживаются, то выводим сообщение об ошибке
-			else awh::log::print("Data type to set [%llu] could not be determined", awh::log::flag_t::WARNING, idw);
+			else log::print("Data type to set [%llu] could not be determined", log::flag_t::WARNING, idw);
 		}
 	}
 	// Возвращаем результат
@@ -912,6 +919,13 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ double awh::BinBox::get <double> (const 
 template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::BinBox::get <string> (const uint64_t) noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ vector <char> awh::BinBox::get <vector <char>> (const uint64_t) noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint8_t> awh::BinBox::get <vector <uint8_t>> (const uint64_t) noexcept;
+/**
+ * Если long long и unsigned long long являются самостоятельными типами
+ */
+#if defined(__AWH_DISTINCT_LONG_LONG_TYPES__)
+	template __AWH_SHARED_TEMPLATE_EXPORT__ long long awh::BinBox::get <long long> (const uint64_t) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ unsigned long long awh::BinBox::get <unsigned long long> (const uint64_t) noexcept;
+#endif
 /**
  * Если size_t и ssize_t являются самостоятельными типами
  */
@@ -965,7 +979,7 @@ bool awh::BinBox::get(const uint64_t idw, vector <uint8_t> & buffer) noexcept {
 						// Выполняем извлечение запрашиваемых данных
 						buffer.insert(buffer.end(), i->second.buffer.get(), i->second.buffer.get() + i->second.size);
 					// Если контейнер по каким-то причинам оказался битым
-					else awh::log::print("Metadata [%llu] in container does not match content", awh::log::flag_t::CRITICAL, idw);
+					else log::print("Metadata [%llu] in container does not match content", log::flag_t::CRITICAL, idw);
 				}
 			}
 		/**
@@ -977,13 +991,13 @@ bool awh::BinBox::get(const uint64_t idw, vector <uint8_t> & buffer) noexcept {
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в лог
-				awh::log::debug("%s", __PRETTY_FUNCTION__, {idw, buffer.size()}, awh::log::flag_t::CRITICAL, error.what());
+				log::debug("%s", __PRETTY_FUNCTION__, {idw, buffer.size()}, log::flag_t::CRITICAL, error.what());
 			/**
 			 * Если режим отладки не включён
 			 */
 			#else
 				// Записываем ошибку в лог
-				awh::log::print("%s", awh::log::flag_t::CRITICAL, __FUNCTION__, error.what());
+				log::print("%s", log::flag_t::CRITICAL, __FUNCTION__, error.what());
 			#endif
 		}
 	}
@@ -1038,7 +1052,7 @@ bool awh::BinBox::get(const uint64_t idw, uint8_t ** buffer, size_t * size) noex
 						// Выполняем извлечение запрашиваемых данных
 						(* buffer) = i->second.buffer.get();
 					// Если контейнер по каким-то причинам оказался битым
-					} else awh::log::print("Metadata [%llu] in container does not match content", awh::log::flag_t::CRITICAL, idw);
+					} else log::print("Metadata [%llu] in container does not match content", log::flag_t::CRITICAL, idw);
 				}
 			}
 		/**
@@ -1050,13 +1064,13 @@ bool awh::BinBox::get(const uint64_t idw, uint8_t ** buffer, size_t * size) noex
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в лог
-				awh::log::debug("%s", __PRETTY_FUNCTION__, {idw}, awh::log::flag_t::CRITICAL, error.what());
+				log::debug("%s", __PRETTY_FUNCTION__, {idw}, log::flag_t::CRITICAL, error.what());
 			/**
 			 * Если режим отладки не включён
 			 */
 			#else
 				// Записываем ошибку в лог
-				awh::log::print("%s", awh::log::flag_t::CRITICAL, __FUNCTION__, error.what());
+				log::print("%s", log::flag_t::CRITICAL, __FUNCTION__, error.what());
 			#endif
 		}
 	}
@@ -1107,6 +1121,13 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <uint64_t> (const 
 template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <float> (const uint64_t, const float) noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <double> (const uint64_t, const double) noexcept;
 /**
+ * Если long long и unsigned long long являются самостоятельными типами
+ */
+#if defined(__AWH_DISTINCT_LONG_LONG_TYPES__)
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <long long> (const uint64_t, const long long) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <unsigned long long> (const uint64_t, const unsigned long long) noexcept;
+#endif
+/**
  * Если size_t и ssize_t являются самостоятельными типами
  */
 #if defined(__AWH_DISTINCT_SIZE_TYPES__)
@@ -1155,6 +1176,13 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <int64_t> (const u
 template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <uint64_t> (const uint64_t, const vector <uint64_t> &) noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <float> (const uint64_t, const vector <float> &) noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <double> (const uint64_t, const vector <double> &) noexcept;
+/**
+ * Если long long и unsigned long long являются самостоятельными типами
+ */
+#if defined(__AWH_DISTINCT_LONG_LONG_TYPES__)
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <long long> (const uint64_t, const vector <long long> &) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <unsigned long long> (const uint64_t, const vector <unsigned long long> &) noexcept;
+#endif
 /**
  * Если size_t и ssize_t являются самостоятельными типами
  */
@@ -1230,13 +1258,13 @@ bool awh::BinBox::add(const uint64_t idw, const void * buffer, const size_t size
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в лог
-				awh::log::debug("%s", __PRETTY_FUNCTION__, {idw, buffer, size}, awh::log::flag_t::CRITICAL, error.what());
+				log::debug("%s", __PRETTY_FUNCTION__, {idw, buffer, size}, log::flag_t::CRITICAL, error.what());
 			/**
 			 * Если режим отладки не включён
 			 */
 			#else
 				// Записываем ошибку в лог
-				awh::log::print("%s", awh::log::flag_t::CRITICAL, __FUNCTION__, error.what());
+				log::print("%s", log::flag_t::CRITICAL, __FUNCTION__, error.what());
 			#endif
 		}
 	}
@@ -1287,6 +1315,13 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <uint64_t> (string
 template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <float> (string_view, const float) noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <double> (string_view, const double) noexcept;
 /**
+ * Если long long и unsigned long long являются самостоятельными типами
+ */
+#if defined(__AWH_DISTINCT_LONG_LONG_TYPES__)
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <long long> (string_view, const long long) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <unsigned long long> (string_view, const unsigned long long) noexcept;
+#endif
+/**
  * Если size_t и ssize_t являются самостоятельными типами
  */
 #if defined(__AWH_DISTINCT_SIZE_TYPES__)
@@ -1335,6 +1370,13 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <int64_t> (string_
 template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <uint64_t> (string_view, const vector <uint64_t> &) noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <float> (string_view, const vector <float> &) noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <double> (string_view, const vector <double> &) noexcept;
+/**
+ * Если long long и unsigned long long являются самостоятельными типами
+ */
+#if defined(__AWH_DISTINCT_LONG_LONG_TYPES__)
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <long long> (string_view, const vector <long long> &) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::BinBox::add <unsigned long long> (string_view, const vector <unsigned long long> &) noexcept;
+#endif
 /**
  * Если size_t и ssize_t являются самостоятельными типами
  */
@@ -1434,13 +1476,13 @@ awh::BinBox::iterator_t awh::BinBox::find(string_view key) noexcept {
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в лог
-				awh::log::debug("%s", __PRETTY_FUNCTION__, {key}, awh::log::flag_t::CRITICAL, error.what());
+				log::debug("%s", __PRETTY_FUNCTION__, {key}, log::flag_t::CRITICAL, error.what());
 			/**
 			 * Если режим отладки не включён
 			 */
 			#else
 				// Записываем ошибку в лог
-				awh::log::print("%s", awh::log::flag_t::CRITICAL, error.what());
+				log::print("%s", log::flag_t::CRITICAL, error.what());
 			#endif
 		}
 	}
@@ -1472,13 +1514,13 @@ awh::BinBox::iterator_t awh::BinBox::find(const uint64_t idw) noexcept {
 			 */
 			#if defined(DEBUG_MODE)
 				// Записываем ошибку в лог
-				awh::log::debug("%s", __PRETTY_FUNCTION__, {idw}, awh::log::flag_t::CRITICAL, error.what());
+				log::debug("%s", __PRETTY_FUNCTION__, {idw}, log::flag_t::CRITICAL, error.what());
 			/**
 			 * Если режим отладки не включён
 			 */
 			#else
 				// Записываем ошибку в лог
-				awh::log::print("%s", awh::log::flag_t::CRITICAL, error.what());
+				log::print("%s", log::flag_t::CRITICAL, error.what());
 			#endif
 		}
 	}
@@ -1580,4 +1622,4 @@ awh::BinBox::BinBox() noexcept :
  * @brief Деструктор класса "BinBox"
  *
  */
-awh::BinBox::~BinBox() noexcept {}
+awh::BinBox::~BinBox() noexcept = default;

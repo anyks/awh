@@ -804,6 +804,59 @@
 
 /**
  * \~russian
+ * @brief Признак того, что long long и unsigned long long являются самостоятельными типами
+ *
+ * @details Шаблоны создаются явно, для каждого типа порознь. Обыкновенно long long
+ *          совпадает с int64_t, а unsigned long long с uint64_t, и создание их отдельно
+ *          оказалось бы повторным - сборка на это отвечает отказом. Но есть системы, где
+ *          типы эти самостоятельны, и там создание их необходимо, иначе не найдётся тела.
+ *
+ *          Проверено опытом через std::is_same:
+ *
+ *          - самостоятельны: Linux LP64, FreeBSD, DragonFly, NetBSD, Solaris,
+ *            OpenIndiana - там int64_t есть long, а long long шире его по имени вида
+ *          - совпадают: macOS, OpenBSD, Windows - там int64_t есть long long
+ *
+ * @note Признак выделен отдельно от DISTINCT_SIZE_TYPES затем, что составы систем у
+ *       них разные: macOS и OpenBSD держат size_t самостоятельным, а long long там
+ *       совпадает с разрядным видом, тогда как на Linux и BSD наоборот
+ *
+ * \~english
+ * @brief Indication that long long and unsigned long long are types of their own
+ *
+ * @details The templates are instantiated explicitly, for every type separately. Ordinarily
+ *          long long coincides with int64_t, and unsigned long long with uint64_t, and
+ *          instantiating them separately would turn out to be a repetition — the build answers
+ *          to that with a failure. But there are systems where those types are of their own,
+ *          and there instantiating them is necessary, otherwise no body will be found.
+ *
+ *          Checked by experience through std::is_same:
+ *
+ *          - of their own: Linux LP64, FreeBSD, DragonFly, NetBSD, Solaris,
+ *            OpenIndiana - there int64_t is long, and long long is wider by type name
+ *          - coincide: macOS, OpenBSD, Windows - there int64_t is long long
+ *
+ * @note The indication is set apart from DISTINCT_SIZE_TYPES because the system sets
+ *       differ: macOS and OpenBSD keep size_t of its own, while long long there
+ *       coincides with the bit-wide type, whereas on Linux and BSD it is the other way round
+ *
+ * \~
+ */
+#if defined(__linux__) || defined(__FreeBSD__) || defined(__DragonFly__) || defined(__NetBSD__) || defined(__sun__)
+	/**
+	 * \~russian
+	 * @brief Признак ставится лишь там, где long long самостоятелен
+	 *
+	 * \~english
+	 * @brief The indication is set only where long long is of its own
+	 *
+	 * \~
+	 */
+	#define __AWH_DISTINCT_LONG_LONG_TYPES__ 1
+#endif
+
+/**
+ * \~russian
  * @brief Признак того, что ядро само разводит подключения между процессами кластера
  *
  * @details Кластер держит по слушающему сокету на процесс, все они встают на один и тот

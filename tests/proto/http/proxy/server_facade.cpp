@@ -70,6 +70,17 @@
 #include "../../../../include/sys/log.hpp"
 
 /**
+ * Снимаем макросы MS Windows, сталкивающиеся с именами членов перечислений AWH
+ *
+ * @details Проверка называет члены STRICT, TEXT и FAILED в своём коде, а заголовки
+ *          AWH возвращают эти имена потребителю следом за своими объявлениями.
+ *          Потому файл защищает себя той же парой, как в tests/net/io/static.cpp:
+ *          снятие после всех подключений и возврат в самом конце файла
+ *
+ */
+#include "../../../../include/sys/macro/suppress.hpp"
+
+/**
  * Используем пространство имён AWH
  */
 using namespace awh;
@@ -986,3 +997,8 @@ TEST_F(HttpProxyServerFacadeTest, ServerProxyCtorFormsSafe){
 	// Прослушивание сервера с обоими доводами без события обязано отказать
 	ASSERT_FALSE(withBoth.listen(100));
 }
+
+/**
+ * Возвращаем макросы, снятые перед проверками выше
+ */
+#include "../../../../include/sys/macro/restore.hpp"

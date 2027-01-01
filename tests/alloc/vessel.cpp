@@ -575,8 +575,10 @@ TEST(AllocVesselTest, MoveAssignedVesselTransfersContent){
 	}));
 	// Содержимое обязано пережить перемещающее присваивание
 	EXPECT_TRUE(matched);
+	// Псевдоним приёмника для самоперемещения вне поля зрения компилятора
+	awh::alloc::vessel_t & self = target;
 	// Перемещаем приёмник сам в себя
-	target = std::move(target);
+	target = std::move(self);
 	// Самоприёмник обязан остаться заведённым
 	ASSERT_TRUE(target.exists());
 	// Занятое самоприёмника обязано остаться прежним

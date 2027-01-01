@@ -1233,8 +1233,10 @@ TEST_F(ParserFixture, MessageCopyMoveEqualityTest){
 	ASSERT_NE(empty, parser->message());
 	// Два пустых сообщения обязаны сравниваться равными
 	ASSERT_EQ(empty, parser_http_t::message_t());
+	// Псевдоним сообщения для самоприсваивания вне поля зрения компилятора
+	parser_http_t::message_t & self = assigned;
 	// Самоприсваивание копированием обязано сохранить сообщение
-	assigned = assigned;
+	assigned = self;
 	// Сообщение после самоприсваивания обязано совпасть с оригиналом
 	ASSERT_EQ(assigned, parser->message());
 }

@@ -495,10 +495,12 @@ TEST_F(QueueFixture, AssignmentAndEqualityQueueTest){
 	ASSERT_EQ(copied.count(), 0U);
 	// Проверяем неравенство перемещённой очереди опустевшей копии
 	ASSERT_FALSE(moved == copied);
+	// Псевдоним очереди для самоприсваиваний вне поля зрения компилятора
+	awh::queue_t & self = copied;
 	// Присваиваем очередь самой себе копированием: обязано быть безопасно
-	copied = copied;
+	copied = self;
 	// Присваиваем очередь самой себе перемещением: обязано быть безопасно
-	copied = std::move(copied);
+	copied = std::move(self);
 	// Проверяем пустую очередь после самоприсваиваний
 	ASSERT_EQ(copied.count(), 0U);
 	// Создаём четвёртую пустую очередь для сличения

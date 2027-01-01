@@ -30,11 +30,11 @@
 /**
  * Подключаем заголовочный файл проекта
  */
+#include "../../include/sys/fmk.hpp"
+#include "../../include/sys/log.hpp"
 #include "../../include/sys/macro/lib.hpp"
 #include "../../include/sys/macro/global.hpp"
 #include "../../include/container/queue.hpp"
-#include "../../include/sys/fmk.hpp"
-#include "../../include/sys/log.hpp"
 
 /**
  * Используем стандартное пространство имён
@@ -111,8 +111,8 @@ bool awh::Queue::rss(const size_t size) noexcept {
 						else {
 							// Формируем сообщение об ошибке
 							const string message = (
-								 "You are trying to map " + awh::fmk::bytes(static_cast <double> (this->_buffer.size() + (bytes - available))) +
-								 " of data into a " + awh::fmk::bytes(static_cast <double> (this->_max.memory)) +
+								 "You are trying to map " + fmk::bytes(static_cast <double> (this->_buffer.size() + (bytes - available))) +
+								 " of data into a " + fmk::bytes(static_cast <double> (this->_max.memory)) +
 								 " data buffer, which is impossible");
 							// Записываем ошибку в лог
 							this->error(__PRETTY_FUNCTION__, size, message.c_str());
@@ -127,8 +127,8 @@ bool awh::Queue::rss(const size_t size) noexcept {
 			else {
 				// Формируем сообщение об ошибке
 				const string message = (
-								 "You are trying to map " + awh::fmk::bytes(static_cast <double> (bytes)) +
-					 " of data into a " + awh::fmk::bytes(static_cast <double> (this->_max.memory)) +
+								 "You are trying to map " + fmk::bytes(static_cast <double> (bytes)) +
+					 " of data into a " + fmk::bytes(static_cast <double> (this->_max.memory)) +
 					 " data buffer, which is impossible");
 				// Записываем ошибку в лог
 				this->error(__PRETTY_FUNCTION__, size, message.c_str());
@@ -158,13 +158,13 @@ void awh::Queue::error([[maybe_unused]] const char * func, [[maybe_unused]] cons
 	 */
 	#if defined(DEBUG_MODE)
 		// Записываем ошибку в лог
-		awh::log::debug("%s", func, {size}, awh::log::flag_t::CRITICAL, message);
+		log::debug("%s", func, {size}, log::flag_t::CRITICAL, message);
 	/**
 	 * Если режим отладки не включён
 	 */
 	#else
 		// Записываем ошибку в лог
-		awh::log::print("%s", awh::log::flag_t::CRITICAL, message);
+		log::print("%s", log::flag_t::CRITICAL, message);
 	#endif
 }
 /**
@@ -325,6 +325,13 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Queue::Iterator <uint64_t> awh::Que
 template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Queue::Iterator <float> awh::Queue::end <float> () noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Queue::Iterator <double> awh::Queue::end <double> () noexcept;
 /**
+ * Если long long и unsigned long long являются самостоятельными типами
+ */
+#if defined(__AWH_DISTINCT_LONG_LONG_TYPES__)
+	template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Queue::Iterator <long long> awh::Queue::end <long long> () noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Queue::Iterator <unsigned long long> awh::Queue::end <unsigned long long> () noexcept;
+#endif
+/**
  * Реализация под операционные системы кроме Sun Solaris
  */
 #if !defined(__sun__)
@@ -367,6 +374,13 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Queue::Iterator <int64_t> awh::Queu
 template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Queue::Iterator <uint64_t> awh::Queue::begin <uint64_t> () noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Queue::Iterator <float> awh::Queue::begin <float> () noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Queue::Iterator <double> awh::Queue::begin <double> () noexcept;
+/**
+ * Если long long и unsigned long long являются самостоятельными типами
+ */
+#if defined(__AWH_DISTINCT_LONG_LONG_TYPES__)
+	template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Queue::Iterator <long long> awh::Queue::begin <long long> () noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Queue::Iterator <unsigned long long> awh::Queue::begin <unsigned long long> () noexcept;
+#endif
 /**
  * Реализация под операционные системы кроме Sun Solaris
  */
@@ -428,6 +442,13 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Queue::Const_Iterator <uint64_t> aw
 template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Queue::Const_Iterator <float> awh::Queue::end <float> () const noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Queue::Const_Iterator <double> awh::Queue::end <double> () const noexcept;
 /**
+ * Если long long и unsigned long long являются самостоятельными типами
+ */
+#if defined(__AWH_DISTINCT_LONG_LONG_TYPES__)
+	template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Queue::Const_Iterator <long long> awh::Queue::end <long long> () const noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Queue::Const_Iterator <unsigned long long> awh::Queue::end <unsigned long long> () const noexcept;
+#endif
+/**
  * Объявляем прототипы для метода получения конечного константного итератора
  */
 template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Queue::Const_Iterator <int8_t> awh::Queue::cend <int8_t> () const noexcept;
@@ -440,6 +461,13 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Queue::Const_Iterator <int64_t> awh
 template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Queue::Const_Iterator <uint64_t> awh::Queue::cend <uint64_t> () const noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Queue::Const_Iterator <float> awh::Queue::cend <float> () const noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Queue::Const_Iterator <double> awh::Queue::cend <double> () const noexcept;
+/**
+ * Если long long и unsigned long long являются самостоятельными типами
+ */
+#if defined(__AWH_DISTINCT_LONG_LONG_TYPES__)
+	template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Queue::Const_Iterator <long long> awh::Queue::cend <long long> () const noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Queue::Const_Iterator <unsigned long long> awh::Queue::cend <unsigned long long> () const noexcept;
+#endif
 /**
  * Реализация под операционные системы кроме Sun Solaris
  */
@@ -504,6 +532,13 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Queue::Const_Iterator <uint64_t> aw
 template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Queue::Const_Iterator <float> awh::Queue::begin <float> () const noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Queue::Const_Iterator <double> awh::Queue::begin <double> () const noexcept;
 /**
+ * Если long long и unsigned long long являются самостоятельными типами
+ */
+#if defined(__AWH_DISTINCT_LONG_LONG_TYPES__)
+	template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Queue::Const_Iterator <long long> awh::Queue::begin <long long> () const noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Queue::Const_Iterator <unsigned long long> awh::Queue::begin <unsigned long long> () const noexcept;
+#endif
+/**
  * Объявляем прототипы для метода получения начального константного итератора
  */
 template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Queue::Const_Iterator <int8_t> awh::Queue::cbegin <int8_t> () const noexcept;
@@ -516,6 +551,13 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Queue::Const_Iterator <int64_t> awh
 template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Queue::Const_Iterator <uint64_t> awh::Queue::cbegin <uint64_t> () const noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Queue::Const_Iterator <float> awh::Queue::cbegin <float> () const noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Queue::Const_Iterator <double> awh::Queue::cbegin <double> () const noexcept;
+/**
+ * Если long long и unsigned long long являются самостоятельными типами
+ */
+#if defined(__AWH_DISTINCT_LONG_LONG_TYPES__)
+	template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Queue::Const_Iterator <long long> awh::Queue::cbegin <long long> () const noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Queue::Const_Iterator <unsigned long long> awh::Queue::cbegin <unsigned long long> () const noexcept;
+#endif
 /**
  * Реализация под операционные системы кроме Sun Solaris
  */
@@ -1168,4 +1210,4 @@ awh::Queue::Queue(const queue_t & queue) noexcept {
  * @brief Деструктор класса "Queue"
  *
  */
-awh::Queue::~Queue() noexcept {}
+awh::Queue::~Queue() noexcept = default;

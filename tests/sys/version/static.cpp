@@ -193,8 +193,10 @@ TEST_F(VersionFixture, VersionParseRefusalTest){
 	assigned = version;
 	// Присвоенная версия обязана совпасть с источником
 	ASSERT_EQ(assigned.str(4), "5.6.7.8");
+	// Псевдоним версии для самоприсваивания вне поля зрения компилятора
+	awh::version_t & self = assigned;
 	// Самоприсваивание объектом обязано сохранить версию
-	assigned = assigned;
+	assigned = self;
 	// Версия после самоприсваивания обязана сохраниться
 	ASSERT_EQ(assigned.str(4), "5.6.7.8");
 	// Проверяем потоковый вывод версии

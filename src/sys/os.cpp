@@ -48,7 +48,7 @@
  */
 #elif defined(__FreeBSD__) || defined(__NetBSD__) || defined(__OpenBSD__)
 	/**
-	 * Системные заголовочные файлы
+	 * @brief Системные заголовочные файлы
 	 *
 	 * @note Заголовка sys/user.h у NetBSD нет вовсе: сведения о процессе описаны там
 	 *       в заголовке настроек ядра, откуда и берутся. У FreeBSD и OpenBSD он есть,
@@ -65,7 +65,7 @@
 		#include <sys/user.h>
 	#endif
 	/**
-	 * Если операционной системой является OpenBSD
+	 * @brief Если операционной системой является OpenBSD
 	 *
 	 * @note Разрешения названий настроек ядра у OpenBSD нет, и выполняется оно нами по
 	 *       таблицам названий, которые система отдаёт заголовками. Таблицы сетевой
@@ -153,7 +153,7 @@
  */
 #if defined(_WIN32) || defined(_WIN64)
 	/**
-	 * Подключаем единую точку подключения системных заголовков MS Windows
+	 * @brief Подключаем единую точку подключения системных заголовков MS Windows
 	 *
 	 * @note Подключается она прежде прочих заголовков MS Windows: те самостоятельными
 	 *       не являются и требуют, чтобы базовые типы были объявлены до них
@@ -204,745 +204,779 @@
 using namespace std;
 
 /**
- * Для операционной системы не являющейся MS Windows
+ * @brief Инкапсулируем статические функции в пространство имён
+ *
  */
-#if !defined(_WIN32) && !defined(_WIN64)
+namespace {
 	/**
-	 * @brief Функция получения строкового типа метаданных
-	 *
-	 * @param buffer буфер бинарных данных
-	 * @param result результат работф функции
-	 *
+	 * Пространство имён библиотеки
 	 */
-	static void metadata(const vector <char> & buffer, string & result) noexcept {
-		// Если буфер данных передан
-		if(!buffer.empty())
-			// Выполняем формирование строки
-			result.assign(buffer.begin(), buffer.end());
-	}
+	using namespace awh;
+
 	/**
-	 * @brief Шаблон функции чтения метаданных из бинарного контейнера
-	 *
-	 * @tparam T Тип данных выводимого результата
-	 *
+	 * Для операционной системы не являющейся MS Windows
 	 */
-	template <typename T>
-	/**
-	 * @brief Функция получения бинарного буфера метаданных
-	 *
-	 * @param buffer буфер бинарных данных
-	 * @param result результат работф функции
-	 *
-	 */
-	static void metadata(const vector <char> & buffer, vector <T> & result) noexcept {
-		// Если буфер данных передан
-		if(!buffer.empty()){
-			// Выделяем память для результирующего буфера данных
-			result.resize(buffer.size() / sizeof(T));
-			// Выполняем копирование только выровненного по размеру типа количества байт (защита от выхода за границы)
-			::memcpy(reinterpret_cast <char *> (result.data()), reinterpret_cast <const char *> (&buffer[0]), result.size() * sizeof(T));
-		}
-	}
-	/**
-	 * @brief Шаблон функции чтения метаданных из бинарного контейнера
-	 *
-	 * @tparam T Тип данных выводимого результата
-	 *
-	 */
-	template <typename T>
-	/**
-	 * @brief Функция получения основных типов метаданных
-	 *
-	 * @param buffer буфер бинарных данных
-	 * @param result результат работф функции
-	 *
-	 */
-	static void metadata(const vector <char> & buffer, T & result) noexcept {
-		// Если данные являются основными
-		if(!buffer.empty()){
-			// Определяем безопасное количество копируемых байт (не больше размера буфера и размера результата)
-			const size_t length = (buffer.size() < sizeof(result) ? buffer.size() : sizeof(result));
-			// Выполняем копирование полученных данных без выхода за границы буфера
-			::memcpy(&result, &buffer[0], length);
-		}
-	}
-	/**
-	 * Тип элемента списка групп пользователя для функции getgrouplist (на macOS прототип использует int32_t, на остальных системах gid_t)
-	 */
-	#if defined(__APPLE__) || defined(__MACH__)
+	#if !defined(_WIN32) && !defined(_WIN64)
 		/**
-		 * @brief Тип элемента списка групп пользователя для функции getgrouplist на macOS
-		 *
+		 * Тип элемента списка групп пользователя для функции getgrouplist (на macOS прототип использует int32_t, на остальных системах gid_t)
 		 */
-		typedef int32_t grouplist_t;
-	/**
-	 * Для операционной системы не являющейся macOS
-	 */
-	#else
+		#if defined(__APPLE__) || defined(__MACH__)
+			/**
+			 * @brief Тип элемента списка групп пользователя для функции getgrouplist на macOS
+			 *
+			 */
+			using grouplist_t = int32_t;
 		/**
-		 * @brief Тип элемента списка групп пользователя для функции getgrouplist для операционной системы не являющейся macOS
-		 *
+		 * Для операционной системы не являющейся macOS
 		 */
-		typedef gid_t grouplist_t;
-	#endif
-	/**
-	 * @brief Функция извлечения данных пользователя по его идентификатору с динамическим буфером
-	 *
-	 * @param uid    идентификатор пользователя
-	 * @param pwd    объект параметров пользователя
-	 * @param buffer буфер данных для извлечения
-	 * @param data   указатель на извлечённые данные пользователя
-	 * @return       результат извлечения данных
-	 *
-	 */
-	static bool getUserById(const uid_t uid, struct passwd & pwd, vector <char> & buffer, struct passwd ** data) noexcept {
-		// Получаем рекомендованный системой размер буфера данных
-		const long size = ::sysconf(_SC_GETPW_R_SIZE_MAX);
-		// Выделяем память для буфера данных (с запасным значением, если система не вернула размер)
-		buffer.resize((size > 0) ? static_cast <size_t> (size) : 1024);
-		// Результат извлечения данных
-		int32_t result = 0;
-		/**
-		 * Выполняем извлечение данных пользователя, увеличивая буфер при его нехватке
-		 */
-		while((result = ::getpwuid_r(uid, &pwd, &buffer[0], buffer.size(), data)) == ERANGE)
-			// Увеличиваем размер буфера данных вдвое
-			buffer.resize(buffer.size() * 2);
-		// Возвращаем результат извлечения данных
-		return ((result == 0) && (* data != nullptr));
-	}
-	/**
-	 * @brief Функция извлечения данных пользователя по его имени с динамическим буфером
-	 *
-	 * @param name   имя пользователя
-	 * @param pwd    объект параметров пользователя
-	 * @param buffer буфер данных для извлечения
-	 * @param data   указатель на извлечённые данные пользователя
-	 * @return       результат извлечения данных
-	 *
-	 */
-	static bool getUserByName(const char * name, struct passwd & pwd, vector <char> & buffer, struct passwd ** data) noexcept {
-		// Получаем рекомендованный системой размер буфера данных
-		const long size = ::sysconf(_SC_GETPW_R_SIZE_MAX);
-		// Выделяем память для буфера данных (с запасным значением, если система не вернула размер)
-		buffer.resize((size > 0) ? static_cast <size_t> (size) : 1024);
-		// Результат извлечения данных
-		int32_t result = 0;
-		/**
-		 * Выполняем извлечение данных пользователя, увеличивая буфер при его нехватке
-		 */
-		while((result = ::getpwnam_r(name, &pwd, &buffer[0], buffer.size(), data)) == ERANGE)
-			// Увеличиваем размер буфера данных вдвое
-			buffer.resize(buffer.size() * 2);
-		// Возвращаем результат извлечения данных
-		return ((result == 0) && (* data != nullptr));
-	}
-	/**
-	 * @brief Функция извлечения данных группы по её идентификатору с динамическим буфером
-	 *
-	 * @param gid    идентификатор группы пользователя
-	 * @param grp    объект параметров группы пользователя
-	 * @param buffer буфер данных для извлечения
-	 * @param data   указатель на извлечённые данные группы пользователя
-	 * @return       результат извлечения данных
-	 *
-	 */
-	static bool getGroupById(const gid_t gid, struct group & grp, vector <char> & buffer, struct group ** data) noexcept {
-		// Получаем рекомендованный системой размер буфера данных
-		const long size = ::sysconf(_SC_GETGR_R_SIZE_MAX);
-		// Выделяем память для буфера данных (с запасным значением, если система не вернула размер)
-		buffer.resize((size > 0) ? static_cast <size_t> (size) : 1024);
-		// Результат извлечения данных
-		int32_t result = 0;
-		/**
-		 * Выполняем извлечение данных группы, увеличивая буфер при его нехватке
-		 */
-		while((result = ::getgrgid_r(gid, &grp, &buffer[0], buffer.size(), data)) == ERANGE)
-			// Увеличиваем размер буфера данных вдвое
-			buffer.resize(buffer.size() * 2);
-		// Возвращаем результат извлечения данных
-		return ((result == 0) && (* data != nullptr));
-	}
-	/**
-	 * @brief Функция извлечения данных группы по её имени с динамическим буфером
-	 *
-	 * @param name   название группы пользователя
-	 * @param grp    объект параметров группы пользователя
-	 * @param buffer буфер данных для извлечения
-	 * @param data   указатель на извлечённые данные группы пользователя
-	 * @return       результат извлечения данных
-	 *
-	 */
-	static bool getGroupByName(const char * name, struct group & grp, vector <char> & buffer, struct group ** data) noexcept {
-		// Получаем рекомендованный системой размер буфера данных
-		const long size = ::sysconf(_SC_GETGR_R_SIZE_MAX);
-		// Выделяем память для буфера данных (с запасным значением, если система не вернула размер)
-		buffer.resize((size > 0) ? static_cast <size_t> (size) : 1024);
-		// Результат извлечения данных
-		int32_t result = 0;
-		/**
-		 * Выполняем извлечение данных группы, увеличивая буфер при его нехватке
-		 */
-		while((result = ::getgrnam_r(name, &grp, &buffer[0], buffer.size(), data)) == ERANGE)
-			// Увеличиваем размер буфера данных вдвое
-			buffer.resize(buffer.size() * 2);
-		// Возвращаем результат извлечения данных
-		return ((result == 0) && (* data != nullptr));
-	}
-	/**
-	 * Если операционной системой является OpenBSD
-	 */
-	#if defined(__OpenBSD__)
-		/**
-		 * Таблицы названий настроек ядра OpenBSD (CTL_NAMES и родственные) объявляют
-		 * поле ctl_name как char *, а заполняют его строковыми литералами. Исправить
-		 * это можно лишь в системных заголовках, поэтому предупреждение о записываемых
-		 * строках снимается только на время разбора названий
-		 */
-		#if defined(__clang__)
-			#pragma clang diagnostic push
-			#pragma clang diagnostic ignored "-Wwritable-strings"
-		/**
-		 * Для компилятора GCC
-		 */
-		#elif defined(__GNUC__)
-			#pragma GCC diagnostic push
-			#pragma GCC diagnostic ignored "-Wwrite-strings"
+		#else
+			/**
+			 * @brief Тип элемента списка групп пользователя для функции getgrouplist для операционной системы не являющейся macOS
+			 *
+			 */
+			using grouplist_t = gid_t;
 		#endif
+
 		/**
-		 * @brief Функция разрешения названия настройки ядра в числовой указатель
+		 * @brief Функция получения строкового типа метаданных
 		 *
-		 * @details Разрешения названий у OpenBSD нет: функции sysctlbyname там не
-		 *          существует, и обращаться к настройкам можно только числовым
-		 *          указателем. Название разбирается здесь самостоятельно - по тем же
-		 *          таблицам, которые система отдаёт заголовками и по которым разбирает
-		 *          названия её собственная утилита настройки ядра
-		 *
-		 *          Таблицы берутся из заголовков, а не переписываются сюда списком:
-		 *          переписанный список устареет с первым же выпуском, который настройку
-		 *          добавит или переименует, и расхождение это будет тихим
-		 *
-		 * @note Обход посторонней программой отвергнут намеренно. Запуск процесса на
-		 *       каждое обращение стоит несоизмеримо дороже разбора названия, а сведения
-		 *       эти доступны нам тем же путём, что и ей самой
-		 *
-		 * @warning Разрешаются ветви, отдающие таблицы названий: kern, vm, hw, machdep,
-		 *          debug, vfs и net для семейств IPv4 и IPv6. Ветви, чьих таблиц система
-		 *          заголовками не отдаёт, разрешить нечем, и обращение к ним отвечает
-		 *          отказом - но отказом честным, а не выдуманным значением
-		 *
-		 * @param name название настройки ядра
-		 * @param mib  числовой указатель настройки, заполняемый разбором
-		 * @param size количество заполненных частей числового указателя
-		 * @return     результат разрешения названия
+		 * @param buffer буфер бинарных данных
+		 * @param result результат работф функции
 		 *
 		 */
-		static bool resolve(string_view name, int32_t * mib, u_int & size) noexcept {
-			// Обнуляем количество заполненных частей числового указателя
-			size = 0;
-			// Если название настройки не передано, разрешать нечего
-			if(name.empty())
-				// Выводим отрицательный результат
-				return false;
-			// Разбираем название настройки на части по разделителю
-			vector <string> parts;
-			/**
-			 * Выполняем разбор названия настройки на части
-			 */
-			for(size_t start = 0; start <= name.size();){
-				// Ищем очередной разделитель частей названия
-				const size_t pos = name.find('.', start);
-				// Запоминаем очередную часть названия
-				parts.emplace_back(name.substr(start, ((pos == string_view::npos) ? name.size() : pos) - start));
-				// Если разделителей больше нет, разбор окончен
-				if(pos == string_view::npos)
-					// Выходим из цикла разбора
-					break;
-				// Переходим к части следующей
-				start = (pos + 1);
+		static __AWH_INLINE__ void __awh_metadata__(const vector <char> & buffer, string & result) noexcept {
+			// Если буфер данных передан
+			if(!buffer.empty())
+				// Выполняем формирование строки
+				result.assign(buffer.begin(), buffer.end());
+		}
+		/**
+		 * @brief Шаблон функции чтения метаданных из бинарного контейнера
+		 *
+		 * @tparam T Тип данных выводимого результата
+		 *
+		 */
+		template <typename T>
+		/**
+		 * @brief Функция получения бинарного буфера метаданных
+		 *
+		 * @param buffer буфер бинарных данных
+		 * @param result результат работф функции
+		 *
+		 */
+		static __AWH_INLINE__ void __awh_metadata__(const vector <char> & buffer, vector <T> & result) noexcept {
+			// Если буфер данных передан
+			if(!buffer.empty()){
+				// Выделяем память для результирующего буфера данных
+				result.resize(buffer.size() / sizeof(T));
+				// Выполняем копирование только выровненного по размеру типа количества байт (защита от выхода за границы)
+				::memcpy(reinterpret_cast <char *> (result.data()), reinterpret_cast <const char *> (&buffer[0]), result.size() * sizeof(T));
 			}
-			// Если частей названия не набралось либо их больше, чем вмещает указатель
-			if(parts.empty() || (parts.size() > static_cast <size_t> (CTL_MAXNAME)))
-				// Выводим отрицательный результат
-				return false;
+		}
+		/**
+		 * @brief Шаблон функции чтения метаданных из бинарного контейнера
+		 *
+		 * @tparam T Тип данных выводимого результата
+		 *
+		 */
+		template <typename T>
+		/**
+		 * @brief Функция получения основных типов метаданных
+		 *
+		 * @param buffer буфер бинарных данных
+		 * @param result результат работф функции
+		 *
+		 */
+		static __AWH_INLINE__ void __awh_metadata__(const vector <char> & buffer, T & result) noexcept {
+			// Если данные являются основными
+			if(!buffer.empty()){
+				// Определяем безопасное количество копируемых байт (не больше размера буфера и размера результата)
+				const size_t length = (buffer.size() < sizeof(result) ? buffer.size() : sizeof(result));
+				// Выполняем копирование полученных данных без выхода за границы буфера
+				::memcpy(&result, &buffer[0], length);
+			}
+		}
+		/**
+		 * @brief Функция извлечения данных пользователя по его идентификатору с динамическим буфером
+		 *
+		 * @param uid    идентификатор пользователя
+		 * @param pwd    объект параметров пользователя
+		 * @param buffer буфер данных для извлечения
+		 * @param data   указатель на извлечённые данные пользователя
+		 * @return       результат извлечения данных
+		 *
+		 */
+		static __AWH_INLINE__ bool __awh_get_user_by_id__(const uid_t uid, struct passwd & pwd, vector <char> & buffer, struct passwd ** data) noexcept {
+			// Получаем рекомендованный системой размер буфера данных
+			const long size = ::sysconf(_SC_GETPW_R_SIZE_MAX);
+			// Выделяем память для буфера данных (с запасным значением, если система не вернула размер)
+			buffer.resize((size > 0) ? static_cast <size_t> (size) : 1024);
+			// Результат извлечения данных
+			int32_t result = 0;
 			/**
-			 * @brief Функция поиска части названия в таблице названий
+			 * Выполняем извлечение данных пользователя, увеличивая буфер при его нехватке
+			 */
+			while((result = ::getpwuid_r(uid, &pwd, &buffer[0], buffer.size(), data)) == ERANGE)
+				// Увеличиваем размер буфера данных вдвое
+				buffer.resize(buffer.size() * 2);
+			// Возвращаем результат извлечения данных
+			return ((result == 0) && (* data != nullptr));
+		}
+		/**
+		 * @brief Функция извлечения данных пользователя по его имени с динамическим буфером
+		 *
+		 * @param name   имя пользователя
+		 * @param pwd    объект параметров пользователя
+		 * @param buffer буфер данных для извлечения
+		 * @param data   указатель на извлечённые данные пользователя
+		 * @return       результат извлечения данных
+		 *
+		 */
+		static __AWH_INLINE__ bool __awh_get_user_by_name__(const char * name, struct passwd & pwd, vector <char> & buffer, struct passwd ** data) noexcept {
+			// Получаем рекомендованный системой размер буфера данных
+			const long size = ::sysconf(_SC_GETPW_R_SIZE_MAX);
+			// Выделяем память для буфера данных (с запасным значением, если система не вернула размер)
+			buffer.resize((size > 0) ? static_cast <size_t> (size) : 1024);
+			// Результат извлечения данных
+			int32_t result = 0;
+			/**
+			 * Выполняем извлечение данных пользователя, увеличивая буфер при его нехватке
+			 */
+			while((result = ::getpwnam_r(name, &pwd, &buffer[0], buffer.size(), data)) == ERANGE)
+				// Увеличиваем размер буфера данных вдвое
+				buffer.resize(buffer.size() * 2);
+			// Возвращаем результат извлечения данных
+			return ((result == 0) && (* data != nullptr));
+		}
+		/**
+		 * @brief Функция извлечения данных группы по её идентификатору с динамическим буфером
+		 *
+		 * @param gid    идентификатор группы пользователя
+		 * @param grp    объект параметров группы пользователя
+		 * @param buffer буфер данных для извлечения
+		 * @param data   указатель на извлечённые данные группы пользователя
+		 * @return       результат извлечения данных
+		 *
+		 */
+		static __AWH_INLINE__ bool __awh_get_group_by_id__(const gid_t gid, struct group & grp, vector <char> & buffer, struct group ** data) noexcept {
+			// Получаем рекомендованный системой размер буфера данных
+			const long size = ::sysconf(_SC_GETGR_R_SIZE_MAX);
+			// Выделяем память для буфера данных (с запасным значением, если система не вернула размер)
+			buffer.resize((size > 0) ? static_cast <size_t> (size) : 1024);
+			// Результат извлечения данных
+			int32_t result = 0;
+			/**
+			 * Выполняем извлечение данных группы, увеличивая буфер при его нехватке
+			 */
+			while((result = ::getgrgid_r(gid, &grp, &buffer[0], buffer.size(), data)) == ERANGE)
+				// Увеличиваем размер буфера данных вдвое
+				buffer.resize(buffer.size() * 2);
+			// Возвращаем результат извлечения данных
+			return ((result == 0) && (* data != nullptr));
+		}
+		/**
+		 * @brief Функция извлечения данных группы по её имени с динамическим буфером
+		 *
+		 * @param name   название группы пользователя
+		 * @param grp    объект параметров группы пользователя
+		 * @param buffer буфер данных для извлечения
+		 * @param data   указатель на извлечённые данные группы пользователя
+		 * @return       результат извлечения данных
+		 *
+		 */
+		static __AWH_INLINE__ bool __awh_get_group_by_name__(const char * name, struct group & grp, vector <char> & buffer, struct group ** data) noexcept {
+			// Получаем рекомендованный системой размер буфера данных
+			const long size = ::sysconf(_SC_GETGR_R_SIZE_MAX);
+			// Выделяем память для буфера данных (с запасным значением, если система не вернула размер)
+			buffer.resize((size > 0) ? static_cast <size_t> (size) : 1024);
+			// Результат извлечения данных
+			int32_t result = 0;
+			/**
+			 * Выполняем извлечение данных группы, увеличивая буфер при его нехватке
+			 */
+			while((result = ::getgrnam_r(name, &grp, &buffer[0], buffer.size(), data)) == ERANGE)
+				// Увеличиваем размер буфера данных вдвое
+				buffer.resize(buffer.size() * 2);
+			// Возвращаем результат извлечения данных
+			return ((result == 0) && (* data != nullptr));
+		}
+
+		/**
+		 * Если операционной системой является OpenBSD
+		 */
+		#if defined(__OpenBSD__)
+			/**
+			 * Таблицы названий настроек ядра OpenBSD (CTL_NAMES и родственные) объявляют
+			 * поле ctl_name как char *, а заполняют его строковыми литералами. Исправить
+			 * это можно лишь в системных заголовках, поэтому предупреждение о записываемых
+			 * строках снимается только на время разбора названий
+			 */
+			#if defined(__clang__)
+				#pragma clang diagnostic push
+				#pragma clang diagnostic ignored "-Wwritable-strings"
+			/**
+			 * Для компилятора GCC
+			 */
+			#elif defined(__GNUC__)
+				#pragma GCC diagnostic push
+				#pragma GCC diagnostic ignored "-Wwrite-strings"
+			#endif
+
+			/**
+			 * @brief Функция разрешения названия настройки ядра в числовой указатель
 			 *
-			 * @param table таблица названий ветви
-			 * @param count количество записей таблицы названий
-			 * @param part  искомая часть названия
-			 * @return      номер записи в таблице либо −1, если запись не найдена
+			 * @details Разрешения названий у OpenBSD нет: функции sysctlbyname там не
+			 *          существует, и обращаться к настройкам можно только числовым
+			 *          указателем. Название разбирается здесь самостоятельно - по тем же
+			 *          таблицам, которые система отдаёт заголовками и по которым разбирает
+			 *          названия её собственная утилита настройки ядра.
+			 *
+			 *          Таблицы берутся из заголовков, а не переписываются сюда списком:
+			 *          переписанный список устареет с первым же выпуском, который настройку
+			 *          добавит или переименует, и расхождение это будет тихим.
+			 *
+			 * @note Обход посторонней программой отвергнут намеренно. Запуск процесса на
+			 *       каждое обращение стоит несоизмеримо дороже разбора названия, а сведения
+			 *       эти доступны нам тем же путём, что и ей самой
+			 *
+			 * @warning Разрешаются ветви, отдающие таблицы названий: kern, vm, hw, machdep,
+			 *          debug, vfs и net для семейств IPv4 и IPv6. Ветви, чьих таблиц система
+			 *          заголовками не отдаёт, разрешить нечем, и обращение к ним отвечает
+			 *          отказом - но отказом честным, а не выдуманным значением
+			 *
+			 * @param name название настройки ядра
+			 * @param mib  числовой указатель настройки, заполняемый разбором
+			 * @param size количество заполненных частей числового указателя
+			 * @return     результат разрешения названия
 			 *
 			 */
-			auto lookup = [](const struct ctlname * table, const size_t count, const string & part) noexcept -> int32_t {
+			static __AWH_INLINE__ bool __awh_resolve__(string_view name, int32_t * mib, u_int & size) noexcept {
+				// Обнуляем количество заполненных частей числового указателя
+				size = 0;
+				// Если название настройки не передано, разрешать нечего
+				if(name.empty())
+					// Выводим отрицательный результат
+					return false;
+				// Разбираем название настройки на части по разделителю
+				vector <string> parts;
 				/**
-				 * Выполняем перебор всех записей таблицы названий
+				 * Выполняем разбор названия настройки на части
 				 */
-				for(size_t i = 0; i < count; i++){
-					// Если запись таблицы пуста, пропускаем её
-					if(table[i].ctl_name == nullptr)
-						// Переходим к записи следующей
-						continue;
-					// Если название записи совпало с искомой частью
-					if(part.compare(table[i].ctl_name) == 0)
-						// Выводим номер найденной записи
-						return static_cast <int32_t> (i);
+				for(size_t start = 0; start <= name.size();){
+					// Ищем очередной разделитель частей названия
+					const size_t pos = name.find('.', start);
+					// Запоминаем очередную часть названия
+					parts.emplace_back(name.substr(start, ((pos == string_view::npos) ? name.size() : pos) - start));
+					// Если разделителей больше нет, разбор окончен
+					if(pos == string_view::npos)
+						// Выходим из цикла разбора
+						break;
+					// Переходим к части следующей
+					start = (pos + 1);
 				}
-				// Сообщаем, что запись не найдена
-				return -1;
-			};
-			// Таблица названий верхнего уровня
-			static const struct ctlname top[] = CTL_NAMES;
-			// Разрешаем часть названия верхнего уровня
-			const int32_t root = lookup(top, (sizeof(top) / sizeof(top[0])), parts[0]);
-			// Если часть названия верхнего уровня не разрешена
-			if(root < 0)
-				// Выводим отрицательный результат
-				return false;
-			// Запоминаем разрешённую часть названия верхнего уровня
-			mib[size++] = root;
-			// Если название состояло из одной части, разбор окончен
-			if(parts.size() == 1)
-				// Выводим положительный результат
-				return true;
-			/**
-			 * Определяем ветвь настроек ядра
-			 */
-			switch(root){
+				// Если частей названия не набралось либо их больше, чем вмещает указатель
+				if(parts.empty() || (parts.size() > static_cast <size_t> (CTL_MAXNAME)))
+					// Выводим отрицательный результат
+					return false;
 				/**
-				 * Ветвь сетевых настроек разбирается особо: за названием семейства
-				 * адресов идёт название протокола, а за ним - название самой настройки,
-				 * и таблицы на эти уровни лежат в заголовках сетевых, а не общих
+				 * @brief Функция поиска части названия в таблице названий
+				 *
+				 * @param table таблица названий ветви
+				 * @param count количество записей таблицы названий
+				 * @param part  искомая часть названия
+				 * @return      номер записи в таблице либо −1, если запись не найдена
+				 *
 				 */
-				case CTL_NET: {
-					// Разрешаем название семейства адресов
-					if(parts[1].compare("inet") == 0)
-						// Запоминаем семейство адресов IPv4
-						mib[size++] = PF_INET;
-					// Если названо семейство адресов IPv6
-					else if(parts[1].compare("inet6") == 0)
-						// Запоминаем семейство адресов IPv6
-						mib[size++] = PF_INET6;
-					// Если названо семейство, разрешить которое нечем
-					else return false;
-					// Если название на семействе адресов и оканчивается, разбор окончен
-					if(parts.size() == 2)
-						// Выводим положительный результат
-						return true;
-					// Таблица названий протоколов
-					static const struct ctlname protocols[] = CTL_IPPROTO_NAMES;
-					// Разрешаем название протокола
-					const int32_t protocol = lookup(protocols, (sizeof(protocols) / sizeof(protocols[0])), parts[2]);
-					// Если название протокола не разрешено
-					if(protocol < 0)
-						// Выводим отрицательный результат
-						return false;
-					// Запоминаем разрешённое название протокола
-					mib[size++] = protocol;
-					// Если название на протоколе и оканчивается, разбор окончен
-					if(parts.size() == 3)
-						// Выводим положительный результат
-						return true;
-					// Номер разрешённой настройки протокола
-					int32_t option = -1;
+				auto lookup = [](const struct ctlname * table, const size_t count, const string & part) noexcept -> int32_t {
 					/**
-					 * Определяем протокол, чья настройка разрешается
+					 * Выполняем перебор всех записей таблицы названий
 					 */
-					switch(protocol){
-						// Если настройка принадлежит протоколу TCP
-						case IPPROTO_TCP: {
-							// Таблица названий настроек протокола TCP
-							static const struct ctlname options[] = TCPCTL_NAMES;
-							// Разрешаем название настройки протокола TCP
-							option = lookup(options, (sizeof(options) / sizeof(options[0])), parts[3]);
-						} break;
-						// Если настройка принадлежит протоколу UDP
-						case IPPROTO_UDP: {
-							// Таблица названий настроек протокола UDP
-							static const struct ctlname options[] = UDPCTL_NAMES;
-							// Разрешаем название настройки протокола UDP
-							option = lookup(options, (sizeof(options) / sizeof(options[0])), parts[3]);
-						} break;
-						// Если настройка принадлежит протоколу IP
-						case IPPROTO_IP: {
-							// Таблица названий настроек протокола IP
-							static const struct ctlname options[] = IPCTL_NAMES;
-							// Разрешаем название настройки протокола IP
-							option = lookup(options, (sizeof(options) / sizeof(options[0])), parts[3]);
-						} break;
+					for(size_t i = 0; i < count; i++){
+						// Если запись таблицы пуста, пропускаем её
+						if(table[i].ctl_name == nullptr)
+							// Переходим к записи следующей
+							continue;
+						// Если название записи совпало с искомой частью
+						if(part.compare(table[i].ctl_name) == 0)
+							// Выводим номер найденной записи
+							return static_cast <int32_t> (i);
 					}
-					// Если название настройки протокола не разрешено
-					if(option < 0)
-						// Выводим отрицательный результат
-						return false;
-					// Запоминаем разрешённое название настройки протокола
-					mib[size++] = option;
+					// Сообщаем, что запись не найдена
+					return -1;
+				};
+				// Таблица названий верхнего уровня
+				static const struct ctlname top[] = CTL_NAMES;
+				// Разрешаем часть названия верхнего уровня
+				const int32_t root = lookup(top, (sizeof(top) / sizeof(top[0])), parts[0]);
+				// Если часть названия верхнего уровня не разрешена
+				if(root < 0)
+					// Выводим отрицательный результат
+					return false;
+				// Запоминаем разрешённую часть названия верхнего уровня
+				mib[size++] = root;
+				// Если название состояло из одной части, разбор окончен
+				if(parts.size() == 1)
 					// Выводим положительный результат
 					return true;
+				/**
+				 * Определяем ветвь настроек ядра
+				 */
+				switch(root){
+					/**
+					 * Ветвь сетевых настроек разбирается особо: за названием семейства
+					 * адресов идёт название протокола, а за ним - название самой настройки,
+					 * и таблицы на эти уровни лежат в заголовках сетевых, а не общих
+					 */
+					case CTL_NET: {
+						// Разрешаем название семейства адресов
+						if(parts[1].compare("inet") == 0)
+							// Запоминаем семейство адресов IPv4
+							mib[size++] = PF_INET;
+						// Если названо семейство адресов IPv6
+						else if(parts[1].compare("inet6") == 0)
+							// Запоминаем семейство адресов IPv6
+							mib[size++] = PF_INET6;
+						// Если названо семейство, разрешить которое нечем
+						else return false;
+						// Если название на семействе адресов и оканчивается, разбор окончен
+						if(parts.size() == 2)
+							// Выводим положительный результат
+							return true;
+						// Таблица названий протоколов
+						static const struct ctlname protocols[] = CTL_IPPROTO_NAMES;
+						// Разрешаем название протокола
+						const int32_t protocol = lookup(protocols, (sizeof(protocols) / sizeof(protocols[0])), parts[2]);
+						// Если название протокола не разрешено
+						if(protocol < 0)
+							// Выводим отрицательный результат
+							return false;
+						// Запоминаем разрешённое название протокола
+						mib[size++] = protocol;
+						// Если название на протоколе и оканчивается, разбор окончен
+						if(parts.size() == 3)
+							// Выводим положительный результат
+							return true;
+						// Номер разрешённой настройки протокола
+						int32_t option = -1;
+						/**
+						 * Определяем протокол, чья настройка разрешается
+						 */
+						switch(protocol){
+							// Если настройка принадлежит протоколу TCP
+							case IPPROTO_TCP: {
+								// Таблица названий настроек протокола TCP
+								static const struct ctlname options[] = TCPCTL_NAMES;
+								// Разрешаем название настройки протокола TCP
+								option = lookup(options, (sizeof(options) / sizeof(options[0])), parts[3]);
+							} break;
+							// Если настройка принадлежит протоколу UDP
+							case IPPROTO_UDP: {
+								// Таблица названий настроек протокола UDP
+								static const struct ctlname options[] = UDPCTL_NAMES;
+								// Разрешаем название настройки протокола UDP
+								option = lookup(options, (sizeof(options) / sizeof(options[0])), parts[3]);
+							} break;
+							// Если настройка принадлежит протоколу IP
+							case IPPROTO_IP: {
+								// Таблица названий настроек протокола IP
+								static const struct ctlname options[] = IPCTL_NAMES;
+								// Разрешаем название настройки протокола IP
+								option = lookup(options, (sizeof(options) / sizeof(options[0])), parts[3]);
+							} break;
+						}
+						// Если название настройки протокола не разрешено
+						if(option < 0)
+							// Выводим отрицательный результат
+							return false;
+						// Запоминаем разрешённое название настройки протокола
+						mib[size++] = option;
+						// Выводим положительный результат
+						return true;
+					}
+					// Если настройка принадлежит ветви настроек ядра
+					case CTL_KERN: {
+						// Таблица названий настроек ядра
+						static const struct ctlname options[] = CTL_KERN_NAMES;
+						// Разрешаем название настройки ядра
+						const int32_t option = lookup(options, (sizeof(options) / sizeof(options[0])), parts[1]);
+						// Если название настройки ядра не разрешено
+						if(option < 0)
+							// Выводим отрицательный результат
+							return false;
+						// Запоминаем разрешённое название настройки ядра
+						mib[size++] = option;
+						// Выводим положительный результат
+						return true;
+					}
+					// Если настройка принадлежит ветви настроек оборудования
+					case CTL_HW: {
+						// Таблица названий настроек оборудования
+						static const struct ctlname options[] = CTL_HW_NAMES;
+						// Разрешаем название настройки оборудования
+						const int32_t option = lookup(options, (sizeof(options) / sizeof(options[0])), parts[1]);
+						// Если название настройки оборудования не разрешено
+						if(option < 0)
+							// Выводим отрицательный результат
+							return false;
+						// Запоминаем разрешённое название настройки оборудования
+						mib[size++] = option;
+						// Выводим положительный результат
+						return true;
+					}
+					// Если настройка принадлежит ветви настроек виртуальной памяти
+					case CTL_VM: {
+						// Таблица названий настроек виртуальной памяти
+						static const struct ctlname options[] = CTL_VM_NAMES;
+						// Разрешаем название настройки виртуальной памяти
+						const int32_t option = lookup(options, (sizeof(options) / sizeof(options[0])), parts[1]);
+						// Если название настройки виртуальной памяти не разрешено
+						if(option < 0)
+							// Выводим отрицательный результат
+							return false;
+						// Запоминаем разрешённое название настройки виртуальной памяти
+						mib[size++] = option;
+						// Выводим положительный результат
+						return true;
+					}
 				}
-				// Если настройка принадлежит ветви настроек ядра
-				case CTL_KERN: {
-					// Таблица названий настроек ядра
-					static const struct ctlname options[] = CTL_KERN_NAMES;
-					// Разрешаем название настройки ядра
-					const int32_t option = lookup(options, (sizeof(options) / sizeof(options[0])), parts[1]);
-					// Если название настройки ядра не разрешено
-					if(option < 0)
-						// Выводим отрицательный результат
-						return false;
-					// Запоминаем разрешённое название настройки ядра
-					mib[size++] = option;
-					// Выводим положительный результат
-					return true;
-				}
-				// Если настройка принадлежит ветви настроек оборудования
-				case CTL_HW: {
-					// Таблица названий настроек оборудования
-					static const struct ctlname options[] = CTL_HW_NAMES;
-					// Разрешаем название настройки оборудования
-					const int32_t option = lookup(options, (sizeof(options) / sizeof(options[0])), parts[1]);
-					// Если название настройки оборудования не разрешено
-					if(option < 0)
-						// Выводим отрицательный результат
-						return false;
-					// Запоминаем разрешённое название настройки оборудования
-					mib[size++] = option;
-					// Выводим положительный результат
-					return true;
-				}
-				// Если настройка принадлежит ветви настроек виртуальной памяти
-				case CTL_VM: {
-					// Таблица названий настроек виртуальной памяти
-					static const struct ctlname options[] = CTL_VM_NAMES;
-					// Разрешаем название настройки виртуальной памяти
-					const int32_t option = lookup(options, (sizeof(options) / sizeof(options[0])), parts[1]);
-					// Если название настройки виртуальной памяти не разрешено
-					if(option < 0)
-						// Выводим отрицательный результат
-						return false;
-					// Запоминаем разрешённое название настройки виртуальной памяти
-					mib[size++] = option;
-					// Выводим положительный результат
-					return true;
-				}
+				// Выводим отрицательный результат
+				return false;
 			}
-			// Выводим отрицательный результат
-			return false;
-		}
-		/**
-		 * Возвращаем прежний набор предупреждений компилятора
-		 */
-		#if defined(__clang__)
-			#pragma clang diagnostic pop
-		/**
-		 * Для компилятора GCC
-		 */
-		#elif defined(__GNUC__)
-			#pragma GCC diagnostic pop
-		#endif
-	#endif
-	/**
-	 * @brief Функция извлечения настроек ядра операционной системы
-	 *
-	 * @param name   название записи для получения настроек
-	 * @param buffer бинарный буфер с извлечёнными значениями
-	 *
-	 */
-	static void sysctl(string_view name, vector <char> & buffer) noexcept {
-		// Если название параметра и тип извлекаемого значения переданы
-		if(!name.empty()){
-			// Выполняем очистку буфера данных
-			buffer.clear();
 			/**
-			 * Если мы работаем в macOS, FreeBSD, NetBSD или OpenBSD
+			 * Возвращаем прежний набор предупреждений компилятора
 			 */
-			#if defined(__OpenBSD__)
-				// Числовой указатель настройки ядра
-				int32_t mib[CTL_MAXNAME];
-				// Количество частей числового указателя
-				u_int parts = 0;
-				// Если название настройки разрешено в числовой указатель
-				if(resolve(name, mib, parts)){
+			#if defined(__clang__)
+				#pragma clang diagnostic pop
+			/**
+			 * Для компилятора GCC
+			 */
+			#elif defined(__GNUC__)
+				#pragma GCC diagnostic pop
+			#endif
+		#endif
+
+		/**
+		 * @brief Функция извлечения настроек ядра операционной системы
+		 *
+		 * @param name   название записи для получения настроек
+		 * @param buffer бинарный буфер с извлечёнными значениями
+		 *
+		 */
+		static __AWH_INLINE__ void __awh_sysctl__(string_view name, vector <char> & buffer) noexcept {
+			// Если название параметра и тип извлекаемого значения переданы
+			if(!name.empty()){
+				// Выполняем очистку буфера данных
+				buffer.clear();
+				/**
+				 * Если мы работаем в macOS, FreeBSD, NetBSD или OpenBSD
+				 */
+				#if defined(__OpenBSD__)
+					// Количество частей числового указателя
+					u_int parts = 0;
+					// Числовой указатель настройки ядра
+					int32_t mib[CTL_MAXNAME];
+					// Если название настройки разрешено в числовой указатель
+					if(__awh_resolve__(name, mib, parts)){
+						// Получаем размер буфера
+						size_t length = 0;
+						// Если размеры удачно получены
+						if(::sysctl(mib, parts, nullptr, &length, nullptr, 0) == 0){
+							// Выделяем в буфере нужное количество памяти
+							buffer.resize(length, 0);
+							// Запрашиваем искомые данные
+							if(::sysctl(mib, parts, &buffer[0], &length, nullptr, 0) < 0)
+								// Выполняем очистку буфера данных
+								buffer.clear();
+						}
+					}
+				/**
+				 * Если мы работаем в macOS, FreeBSD либо NetBSD
+				 */
+				#elif defined(__APPLE__) || defined(__MACH__) || defined(__FreeBSD__) || defined(__NetBSD__)
 					// Получаем размер буфера
 					size_t length = 0;
 					// Если размеры удачно получены
-					if(::sysctl(mib, parts, nullptr, &length, nullptr, 0) == 0){
+					if(::sysctlbyname(name.data(), nullptr, &length, nullptr, 0) == 0){
 						// Выделяем в буфере нужное количество памяти
 						buffer.resize(length, 0);
 						// Запрашиваем искомые данные
-						if(::sysctl(mib, parts, &buffer[0], &length, nullptr, 0) < 0)
+						if(::sysctlbyname(name.data(), &buffer[0], &length, nullptr, 0) < 0)
 							// Выполняем очистку буфера данных
 							buffer.clear();
 					}
-				}
-			/**
-			 * Если мы работаем в macOS, FreeBSD либо NetBSD
-			 */
-			#elif defined(__APPLE__) || defined(__MACH__) || defined(__FreeBSD__) || defined(__NetBSD__)
-				// Получаем размер буфера
-				size_t length = 0;
-				// Если размеры удачно получены
-				if(::sysctlbyname(name.data(), nullptr, &length, nullptr, 0) == 0){
-					// Выделяем в буфере нужное количество памяти
-					buffer.resize(length, 0);
-					// Запрашиваем искомые данные
-					if(::sysctlbyname(name.data(), &buffer[0], &length, nullptr, 0) < 0)
-						// Выполняем очистку буфера данных
-						buffer.clear();
-				}
-			/**
-			 * Если это Linux
-			 */
-			#elif defined(__linux__)
-				// Формируем путь к параметру ядра в виртуальной файловой системе /proc/sys
-				string path = "/proc/sys/";
 				/**
-				 * Преобразуем точечную нотацию параметра в путь файловой системы (net.core.somaxconn -> net/core/somaxconn)
+				 * Если это Linux
 				 */
-				for(const char letter : name)
-					// Заменяем разделитель точки на разделитель каталогов
-					path.append(1, (letter == '.') ? '/' : letter);
-				// Открываем файл параметра ядра на чтение
-				FILE * file = ::fopen(path.c_str(), "rb");
-				// Если файл параметра ядра удачно открыт
-				if(file != nullptr){
-					// Прочитанное значение параметра ядра
-					string result;
-					// Буфер для чтения данных
-					char chunk[256];
-					// Количество прочитанных байт
-					size_t bytes = 0;
+				#elif defined(__linux__)
 					/**
-					 * Считываем содержимое файла параметра ядра целиком
+					 * Если запрашивается число ядер под BSD-имени, отдаём онлайн-процессоры:
+					 * файла /proc/sys/hw/ncpu на Linux не существует, а скалярный и векторный
+					 * sysctl делят этот буфер как бинарное значение, не как текст
 					 */
-					while((bytes = ::fread(chunk, sizeof(char), sizeof(chunk), file)) > 0)
-						// Добавляем прочитанный блок данных к результату
-						result.append(chunk, bytes);
-					// Закрываем файл параметра ядра
-					::fclose(file);
-					// Если результат получен
-					if(!result.empty()){
-						// Очередь собранных данных
-						std::queue <std::pair <string, bool>> data;
-						/**
-						 * Выполняем перебор всего полученного результата
-						 */
-						for(const char item : result){
-							// Если символ является пробельным
-							if(awh::ascii::isSpace(item)){
-								// Если очередь уже не пустая
-								if(!data.empty()){
-									// Если запись является числом
-									if(data.back().second){
-										// Если текущая запись уже содержит данные, начинаем новую запись
-										if(!data.back().first.empty())
-											// Выполняем добавление новой пустой числовой записи в очередь
-											data.push(std::make_pair(string(""), true));
-									// Если запись является строкой, добавляем разделитель в запись
-									} else data.back().first.append(1, ' ');
-								}
-							// Если символ является числом
-							} else if(awh::ascii::isDigit(item) || ((item == '-') && (data.empty() || data.back().first.empty()))) {
-								// Если данных в очереди ещё нет
-								if(data.empty())
-									// Выполняем создание блока данных
-									data.push(std::make_pair(string(1, item), true));
-								// Если данные в очереди уже есть, добавляем полученный символ в запись
-								else data.back().first.append(1, item);
-							// Если символ является простым символом
-							} else {
-								// Если данных в очереди ещё нет
-								if(data.empty())
-									// Выполняем создание блока данных
-									data.push(std::make_pair(string(1, item), false));
-								// Если данные в очереди уже есть
-								else {
-									// Помечаем что запись не является числом
-									data.back().second = false;
-									// Добавляем полученный символ в запись
-									data.back().first.append(1, item);
-								}
-							}
+					if(name == "hw.ncpu"){
+						// Число онлайн-процессоров из sysconf
+						const long cores = ::sysconf(_SC_NPROCESSORS_ONLN);
+						// Если значение получено и положительно
+						if(cores > 0){
+							// Значение в бинарном виде uint32_t, как отдаёт чтение файла ниже
+							const uint32_t value = static_cast <uint32_t> (cores);
+							// Добавляем бинарное значение в буфер результата
+							buffer.insert(buffer.end(), reinterpret_cast <const char *> (&value), reinterpret_cast <const char *> (&value) + sizeof(value));
 						}
+						// Возвращаем результат извлечения
+						return;
+					}
+					// Формируем путь к параметру ядра в виртуальной файловой системе /proc/sys
+					string path = "/proc/sys/";
+					/**
+					 * Преобразуем точечную нотацию параметра в путь файловой системы (net.core.somaxconn -> net/core/somaxconn)
+					 */
+					for(const char letter : name)
+						// Заменяем разделитель точки на разделитель каталогов
+						path.append(1, (letter == '.') ? '/' : letter);
+					// Открываем файл параметра ядра на чтение
+					FILE * file = ::fopen(path.c_str(), "rb");
+					// Если файл параметра ядра удачно открыт
+					if(file != nullptr){
+						// Прочитанное значение параметра ядра
+						string result;
+						// Буфер для чтения данных
+						char chunk[256];
+						// Количество прочитанных байт
+						size_t bytes = 0;
 						/**
-						 * Выполняем перебор всей очереди собранных данных
+						 * Считываем содержимое файла параметра ядра целиком
 						 */
-						while(!data.empty()){
-							// Если запись существует
-							if(!data.front().first.empty()){
-								// Если запись является числом
-								if(data.front().second){
-									/**
-									 * Выполняем отлов ошибок
-									 */
-									try {
-										// Выполняем получение числа
-										const uint64_t value1 = ::stoull(data.front().first);
-										// Пытаемся уменьшить число
-										if(static_cast <uint64_t> (static_cast <uint32_t> (value1)) == value1){
-											// Выполняем преобразование в unsigned uint32_t
-											const uint32_t value2 = static_cast <uint32_t> (value1);
-											// Выполняем добавление новой записи в буфер
-											buffer.insert(buffer.end(), reinterpret_cast <const char *> (&value2), reinterpret_cast <const char *> (&value2) + sizeof(value2));
-										// Выполняем добавление новой записи в буфер
-										} else buffer.insert(buffer.end(), reinterpret_cast <const char *> (&value1), reinterpret_cast <const char *> (&value1) + sizeof(value1));
-									/**
-									 * Если возникает ошибка преобразования числа
-									 */
-									} catch(const exception &) {
-										// Значение по умолчанию при ошибке преобразования
-										const uint32_t value = 0;
-										// Выполняем добавление нулевой записи в буфер
-										buffer.insert(buffer.end(), reinterpret_cast <const char *> (&value), reinterpret_cast <const char *> (&value) + sizeof(value));
+						while((bytes = ::fread(chunk, sizeof(char), sizeof(chunk), file)) > 0)
+							// Добавляем прочитанный блок данных к результату
+							result.append(chunk, bytes);
+						// Закрываем файл параметра ядра
+						::fclose(file);
+						// Если результат получен
+						if(!result.empty()){
+							// Очередь собранных данных
+							queue <pair <string, bool>> data;
+							/**
+							 * Выполняем перебор всего полученного результата
+							 */
+							for(const char item : result){
+								// Если символ является пробельным
+								if(ascii::isSpace(item)){
+									// Если очередь уже не пустая
+									if(!data.empty()){
+										// Если запись является числом
+										if(data.back().second){
+											// Если текущая запись уже содержит данные, начинаем новую запись
+											if(!data.back().first.empty())
+												// Выполняем добавление новой пустой числовой записи в очередь
+												data.push(::make_pair(string{""}, true));
+										// Если запись является строкой, добавляем разделитель в запись
+										} else data.back().first.append(1, ' ');
 									}
-								// Если запись является текстом
+								// Если символ является числом
+								} else if(ascii::isDigit(item) || ((item == '-') && (data.empty() || data.back().first.empty()))) {
+									// Если данных в очереди ещё нет
+									if(data.empty())
+										// Выполняем создание блока данных
+										data.push(::make_pair(string(1, item), true));
+									// Если данные в очереди уже есть, добавляем полученный символ в запись
+									else data.back().first.append(1, item);
+								// Если символ является простым символом
 								} else {
-									// Если последний символ является пробельным, удаляем его
-									if(awh::ascii::isSpace(data.front().first.back()))
-										// Выполняем удаление последнего символа
-										data.front().first.pop_back();
-									// Выполняем добавление новой записи в буфер
-									buffer.insert(buffer.end(), data.front().first.begin(), data.front().first.end());
+									// Если данных в очереди ещё нет
+									if(data.empty())
+										// Выполняем создание блока данных
+										data.push(::make_pair(string(1, item), false));
+									// Если данные в очереди уже есть
+									else {
+										// Помечаем что запись не является числом
+										data.back().second = false;
+										// Добавляем полученный символ в запись
+										data.back().first.append(1, item);
+									}
 								}
 							}
-							// Удаляем используемую запись
-							data.pop();
+							/**
+							 * Выполняем перебор всей очереди собранных данных
+							 */
+							while(!data.empty()){
+								// Если запись существует
+								if(!data.front().first.empty()){
+									// Если запись является числом
+									if(data.front().second){
+										/**
+										 * Выполняем отлов ошибок
+										 */
+										try {
+											// Выполняем получение числа
+											const uint64_t value1 = ::stoull(data.front().first);
+											// Пытаемся уменьшить число
+											if(static_cast <uint64_t> (static_cast <uint32_t> (value1)) == value1){
+												// Выполняем преобразование в unsigned uint32_t
+												const uint32_t value2 = static_cast <uint32_t> (value1);
+												// Выполняем добавление новой записи в буфер
+												buffer.insert(buffer.end(), reinterpret_cast <const char *> (&value2), reinterpret_cast <const char *> (&value2) + sizeof(value2));
+											// Выполняем добавление новой записи в буфер
+											} else buffer.insert(buffer.end(), reinterpret_cast <const char *> (&value1), reinterpret_cast <const char *> (&value1) + sizeof(value1));
+										/**
+										 * Если возникает ошибка преобразования числа
+										 */
+										} catch(const exception &) {
+											// Значение по умолчанию при ошибке преобразования
+											const uint32_t value = 0;
+											// Выполняем добавление нулевой записи в буфер
+											buffer.insert(buffer.end(), reinterpret_cast <const char *> (&value), reinterpret_cast <const char *> (&value) + sizeof(value));
+										}
+									// Если запись является текстом
+									} else {
+										// Если последний символ является пробельным, удаляем его
+										if(ascii::isSpace(data.front().first.back()))
+											// Выполняем удаление последнего символа
+											data.front().first.pop_back();
+										// Выполняем добавление новой записи в буфер
+										buffer.insert(buffer.end(), data.front().first.begin(), data.front().first.end());
+									}
+								}
+								// Удаляем используемую запись
+								data.pop();
+							}
 						}
 					}
-				}
-			#endif
+				#endif
+			}
 		}
-	}
-	/**
-	 * @brief Функция установки настроек ядра операционной системы
-	 *
-	 * @param name   название записи для установки настроек
-	 * @param buffer буфер бинарных данных записи для установки настроек
-	 * @param size   размер буфера данных
-	 * @return       результат выполнения установки
-	 *
-	 */
-	static bool sysctl(string_view name, const void * buffer, const size_t size) noexcept {
-		// Если название параметра передано
-		if(!name.empty() && (buffer != nullptr) && (size > 0)){
-			/**
-			 * Если мы работаем в macOS, FreeBSD, NetBSD или OpenBSD
-			 */
-			#if defined(__OpenBSD__)
-				// Числовой указатель настройки ядра
-				int32_t mib[CTL_MAXNAME];
-				// Количество частей числового указателя
-				u_int parts = 0;
-				// Если название настройки разрешить не удалось, устанавливать нечего
-				if(!resolve(name, mib, parts))
-					// Выводим отрицательный результат
-					return false;
-				// Устанавливаем новые параметры настройки ядра
-				return (::sysctl(mib, parts, nullptr, 0, const_cast <uint8_t *> (reinterpret_cast <const uint8_t *> (buffer)), size) == 0);
-			/**
-			 * Если мы работаем в macOS, FreeBSD либо NetBSD
-			 */
-			#elif defined(__APPLE__) || defined(__MACH__) || defined(__FreeBSD__) || defined(__NetBSD__)
-				// Устанавливаем новые параметры настройки ядра
-				return (::sysctlbyname(name.data(), nullptr, 0, const_cast <uint8_t *> (reinterpret_cast <const uint8_t *> (buffer)), size) == 0);
-			/**
-			 * Операционной системой является Linux
-			 */
-			#elif defined(__linux__)
-				// Формируем путь к параметру ядра в виртуальной файловой системе /proc/sys
-				string path = "/proc/sys/";
+		/**
+		 * @brief Функция установки настроек ядра операционной системы
+		 *
+		 * @param name   название записи для установки настроек
+		 * @param buffer буфер бинарных данных записи для установки настроек
+		 * @param size   размер буфера данных
+		 * @return       результат выполнения установки
+		 *
+		 */
+		static __AWH_INLINE__ bool __awh_sysctl__(string_view name, const void * buffer, const size_t size) noexcept {
+			// Если название параметра передано
+			if(!name.empty() && (buffer != nullptr) && (size > 0)){
 				/**
-				 * Преобразуем точечную нотацию параметра в путь файловой системы (net.core.somaxconn -> net/core/somaxconn)
+				 * Если мы работаем в macOS, FreeBSD, NetBSD или OpenBSD
 				 */
-				for(const char letter : name)
-					// Заменяем разделитель точки на разделитель каталогов
-					path.append(1, (letter == '.') ? '/' : letter);
-				// Открываем файл параметра ядра на запись
-				FILE * file = ::fopen(path.c_str(), "wb");
-				// Если файл параметра ядра удачно открыт
-				if(file != nullptr){
-					// Выполняем запись значения параметра ядра
-					const size_t bytes = ::fwrite(buffer, sizeof(char), size, file);
+				#if defined(__OpenBSD__)
+					// Количество частей числового указателя
+					u_int parts = 0;
+					// Числовой указатель настройки ядра
+					int32_t mib[CTL_MAXNAME];
+					// Если название настройки разрешить не удалось, устанавливать нечего
+					if(!__awh_resolve__(name, mib, parts))
+						// Выводим отрицательный результат
+						return false;
+					// Устанавливаем новые параметры настройки ядра
+					return (::sysctl(mib, parts, nullptr, 0, const_cast <uint8_t *> (reinterpret_cast <const uint8_t *> (buffer)), size) == 0);
+				/**
+				 * Если мы работаем в macOS, FreeBSD либо NetBSD
+				 */
+				#elif defined(__APPLE__) || defined(__MACH__) || defined(__FreeBSD__) || defined(__NetBSD__)
+					// Устанавливаем новые параметры настройки ядра
+					return (::sysctlbyname(name.data(), nullptr, 0, const_cast <uint8_t *> (reinterpret_cast <const uint8_t *> (buffer)), size) == 0);
+				/**
+				 * Операционной системой является Linux
+				 */
+				#elif defined(__linux__)
+					// Формируем путь к параметру ядра в виртуальной файловой системе /proc/sys
+					string path = "/proc/sys/";
 					/**
-					 * Запись буферизована: fwrite лишь кладёт байты в буфер и сообщает успех, а ядро
-					 * проверяет значение при сбросе буфера в fclose и отвергает неверное там (EINVAL)
+					 * Преобразуем точечную нотацию параметра в путь файловой системы (net.core.somaxconn -> net/core/somaxconn)
 					 */
-					const bool closed = (::fclose(file) == 0);
-					// Сообщаем результат записи значения параметра ядра
-					return (closed && (bytes == size));
-				}
-				// Сообщаем, что значение параметра ядра не установлено
-				return false;
-			#endif
+					for(const char letter : name)
+						// Заменяем разделитель точки на разделитель каталогов
+						path.append(1, (letter == '.') ? '/' : letter);
+					// Открываем файл параметра ядра на запись
+					FILE * file = ::fopen(path.c_str(), "wb");
+					// Если файл параметра ядра удачно открыт
+					if(file != nullptr){
+						// Выполняем запись значения параметра ядра
+						const size_t bytes = ::fwrite(buffer, sizeof(char), size, file);
+						/**
+						 * Запись буферизована: fwrite лишь кладёт байты в буфер и сообщает успех, а ядро
+						 * проверяет значение при сбросе буфера в fclose и отвергает неверное там (EINVAL)
+						 */
+						const bool closed = (::fclose(file) == 0);
+						// Сообщаем результат записи значения параметра ядра
+						return (closed && (bytes == size));
+					}
+					// Сообщаем, что значение параметра ядра не установлено
+					return false;
+				#endif
+			}
+			// Сообщаем, что ничего не установленно
+			return false;
 		}
-		// Сообщаем, что ничего не установленно
-		return false;
-	}
-/**
- * Для операционной системы MS Windows
- */
-#else
 	/**
-	 * @brief Функция конвертация строки из wstring в string
-	 *
-	 * @param text текст для конвертации
-	 * @return     результат проверки
-	 *
+	 * Для операционной системы MS Windows
 	 */
-	static string convert(wstring_view text) noexcept {
-		// Переменная результата
-		string result = "";
-		// Если текст для конвертации передан
-		if(!text.empty()){
-			// Получаем размер результирующего буфера данных в кодировке UTF-8
-			const int32_t size = ::WideCharToMultiByte(CP_UTF8, 0, text.data(), static_cast <int32_t> (text.size()), 0, 0, nullptr, nullptr);
-			// Если размер буфера данных получен
-			if(size > 0){
-				// Выделяем данные для результирующего буфера данных
-				result.resize(static_cast <size_t> (size), 0);
-				// Если конвертация буфера текстовых данных в UTF-8 не выполнена
-				if(!::WideCharToMultiByte(CP_UTF8, 0, text.data(), static_cast <int32_t> (text.size()), result.data(), static_cast <int32_t> (result.size()), nullptr, nullptr)){
-					// Выполняем удаление результирующего буфера данных
-					result.clear();
-					// Выполняем удаление выделенной памяти
-					string().swap(result);
+	#else
+		/**
+		 * @brief Функция конвертация строки из wstring в string
+		 *
+		 * @param text текст для конвертации
+		 * @return     результат проверки
+		 *
+		 */
+		static __AWH_INLINE__ string __awh_convert__(wstring_view text) noexcept {
+			// Переменная результата
+			string result = "";
+			// Если текст для конвертации передан
+			if(!text.empty()){
+				// Получаем размер результирующего буфера данных в кодировке UTF-8
+				const int32_t size = ::WideCharToMultiByte(CP_UTF8, 0, text.data(), static_cast <int32_t> (text.size()), 0, 0, nullptr, nullptr);
+				// Если размер буфера данных получен
+				if(size > 0){
+					// Выделяем данные для результирующего буфера данных
+					result.resize(static_cast <size_t> (size), 0);
+					// Если конвертация буфера текстовых данных в UTF-8 не выполнена
+					if(!::WideCharToMultiByte(CP_UTF8, 0, text.data(), static_cast <int32_t> (text.size()), result.data(), static_cast <int32_t> (result.size()), nullptr, nullptr)){
+						// Выполняем удаление результирующего буфера данных
+						result.clear();
+						// Выполняем удаление выделенной памяти
+						string().swap(result);
+					}
 				}
 			}
+			// Возвращаем результат
+			return result;
 		}
-		// Возвращаем результат
-		return result;
-	}
-	/**
-	 * @brief Функция конвертация строки из string в wstring
-	 *
-	 * @param text текст для конвертации
-	 * @return     результат проверки
-	 *
-	 */
-	static wstring convert(string_view text) noexcept {
-		// Переменная результата
-		wstring result = L"";
-		// Если текст для конвертации передан
-		if(!text.empty()){
-			// Получаем размер результирующего буфера данных в кодировке UTF-8
-			const int32_t size = ::MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast <int32_t> (text.size()), 0, 0);
-			// Если размер буфера данных получен
-			if(size > 0){
-				// Выделяем данные для результирующего буфера данных
-				result.resize(static_cast <size_t> (size), 0);
-				// Если конвертация буфера текстовых данных в UTF-8 не выполнена
-				if(!::MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast <int32_t> (text.size()), result.data(), static_cast <int32_t> (result.size()))){
-					// Выполняем удаление результирующего буфера данных
-					result.clear();
-					// Выполняем удаление выделенной памяти
-					wstring().swap(result);
+		/**
+		 * @brief Функция конвертация строки из string в wstring
+		 *
+		 * @param text текст для конвертации
+		 * @return     результат проверки
+		 *
+		 */
+		static __AWH_INLINE__ wstring __awh_convert__(string_view text) noexcept {
+			// Переменная результата
+			wstring result = L"";
+			// Если текст для конвертации передан
+			if(!text.empty()){
+				// Получаем размер результирующего буфера данных в кодировке UTF-8
+				const int32_t size = ::MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast <int32_t> (text.size()), 0, 0);
+				// Если размер буфера данных получен
+				if(size > 0){
+					// Выделяем данные для результирующего буфера данных
+					result.resize(static_cast <size_t> (size), 0);
+					// Если конвертация буфера текстовых данных в UTF-8 не выполнена
+					if(!::MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast <int32_t> (text.size()), result.data(), static_cast <int32_t> (result.size()))){
+						// Выполняем удаление результирующего буфера данных
+						result.clear();
+						// Выполняем удаление выделенной памяти
+						wstring().swap(result);
+					}
 				}
 			}
+			// Возвращаем результат
+			return result;
 		}
-		// Возвращаем результат
-		return result;
-	}
-#endif
+	#endif
+};
+
 /**
  * @brief Функция проверки запуска приложения под суперпользователем
  *
@@ -1144,13 +1178,14 @@ size_t awh::os::rss(const rss_t mode) noexcept {
 			// Если необходимо получить текущее потребление памяти
 			case static_cast <uint8_t> (rss_t::CURRENT): {
 				/**
-				 * Спрашиваем свой распределитель, если он заслонил выделение памяти
+				 * @brief Спрашиваем свой распределитель, если он заслонил выделение памяти
 				 *
-				 * Свой отвечает тем, что занято ПРИКЛАДНЫМ кодом, а система - тем, что
-				 * занято процессом: во второе входят и код программы, и её стеки, и
-				 * память, взятая у системы про запас. Величины эти разные, и подменять
-				 * одну другой нельзя, - оттого системный путь остаётся запасным, на
-				 * случай незахваченного выделения
+				 * @details Свой отвечает тем, что занято ПРИКЛАДНЫМ кодом, а система - тем, что
+				 *          занято процессом: во второе входят и код программы, и её стеки, и
+				 *          память, взятая у системы про запас. Величины эти разные, и подменять
+				 *          одну другой нельзя, - оттого системный путь остаётся запасным, на
+				 *          случай незахваченного выделения.
+				 *
 				 */
 				if(alloc::allocator::captured()){
 					// Выполняем получение занятой прикладным кодом памяти
@@ -1179,13 +1214,13 @@ size_t awh::os::rss(const rss_t mode) noexcept {
 							 */
 							#if defined(DEBUG_MODE)
 								// Записываем ошибку в лог
-								log::debug("%s", __PRETTY_FUNCTION__, {static_cast <uint16_t> (mode)}, log::flag_t::CRITICAL, ::convert(message).c_str());
+								log::debug("%s", __PRETTY_FUNCTION__, {static_cast <uint16_t> (mode)}, log::flag_t::CRITICAL, ::__awh_convert__(message).c_str());
 							/**
 							 * Если режим отладки не включён
 							 */
 							#else
 								// Записываем ошибку в лог
-								log::print("%s", log::flag_t::CRITICAL, ::convert(message).c_str());
+								log::print("%s", log::flag_t::CRITICAL, ::__awh_convert__(message).c_str());
 							#endif
 						// Выполняем извлечение размера пика потребляемой памяти
 						} else result = static_cast <size_t> (info.WorkingSetSize);
@@ -1222,15 +1257,15 @@ size_t awh::os::rss(const rss_t mode) noexcept {
 					 */
 					#elif defined(__FreeBSD__) || defined(__NetBSD__) || defined(__OpenBSD__)
 						/**
-						 * Сведения о процессе описаны у каждой системы своей структурой, и
-						 * запрашиваются они по-разному
+						 * @brief Сведения о процессе описаны у каждой системы своей структурой, и
+						 *        запрашиваются они по-разному
 						 *
 						 * @details У FreeBSD запрос состоит из четырёх частей и отдаёт структуру
 						 *          kinfo_proc, где занятая память лежит в поле ki_rssize. У NetBSD
 						 *          и OpenBSD запрос состоит из шести: к отбору добавлены размер
 						 *          одной записи и их количество, - а поле зовётся p_vm_rssize.
 						 *          NetBSD вдобавок отдаёт структуру иную, kinfo_proc2: прежняя у
-						 *          него тоже есть, но заполняется не полностью
+						 *          него тоже есть, но заполняется не полностью.
 						 *
 						 * @note Единица измерения у всех одна - страницы памяти, - поэтому перевод
 						 *       в октеты общий для всех трёх
@@ -1423,13 +1458,13 @@ size_t awh::os::rss(const rss_t mode) noexcept {
 						 */
 						#if defined(DEBUG_MODE)
 							// Записываем ошибку в лог
-							log::debug("%s", __PRETTY_FUNCTION__, {static_cast <uint16_t> (mode)}, log::flag_t::CRITICAL, ::convert(message).c_str());
+							log::debug("%s", __PRETTY_FUNCTION__, {static_cast <uint16_t> (mode)}, log::flag_t::CRITICAL, ::__awh_convert__(message).c_str());
 						/**
 						 * Если режим отладки не включён
 						 */
 						#else
 							// Записываем ошибку в лог
-							log::print("%s", log::flag_t::CRITICAL, ::convert(message).c_str());
+							log::print("%s", log::flag_t::CRITICAL, ::__awh_convert__(message).c_str());
 						#endif
 					// Выполняем извлечение размера пика потребляемой памяти
 					} else result = static_cast <size_t> (info.PeakWorkingSetSize);
@@ -1590,13 +1625,14 @@ void awh::os::printStatsMemory() noexcept {
  */
 void awh::os::releaseFreeMemory() noexcept {
 	/**
-	 * Отдаём память своим распределителем, а не средствами системных
+	 * @brief Отдаём память своим распределителем, а не средствами системных
 	 *
-	 * Прежде здесь стояла лесенка из пяти ветвей - `ReleaseFreeMemory` у TcMalloc,
-	 * `malloc_trim` у glibc, `malloc_zone_pressure_relief` у macOS, `mallctl` у
-	 * jemalloc и `_heapmin` у MS Windows, - и каждая отдавала память по-своему, а
-	 * иные не отдавали вовсе. Свой распределитель отдаёт её одинаково всюду, и
-	 * знать, чем собран потребитель, для того не надо
+	 * @details Прежде здесь стояла лесенка из пяти ветвей - `ReleaseFreeMemory` у TcMalloc,
+	 *          `malloc_trim` у glibc, `malloc_zone_pressure_relief` у macOS, `mallctl` у
+	 *          jemalloc и `_heapmin` у MS Windows, - и каждая отдавала память по-своему, а
+	 *          иные не отдавали вовсе. Свой распределитель отдаёт её одинаково всюду, и
+	 *          знать, чем собран потребитель, для того не надо.
+	 *
 	 */
 	alloc::allocator::purge();
 }
@@ -1626,11 +1662,12 @@ bool awh::os::warmup(const size_t size) noexcept {
 			::madvise(mem, size, MADV_WILLNEED);
 		#endif
 		/**
-		 * Освобождаем: наш распределитель оставит взятое у системы у себя
+		 * @brief Освобождаем: наш распределитель оставит взятое у системы у себя
 		 *
-		 * Оставит по своей настройке отсрочки возврата, а не по случайности: взятые у
-		 * системы страницы уходят обратно не раньше, чем истечёт отсрочка, и до тех
-		 * пор занятая область остаётся тёплой
+		 * @details Оставит по своей настройке отсрочки возврата, а не по случайности: взятые у
+		 *          системы страницы уходят обратно не раньше, чем истечёт отсрочка, и до тех
+		 *          пор занятая область остаётся тёплой.
+		 *
 		 */
 		::free(mem);
 		// Возвращаем положительный результат
@@ -1668,12 +1705,13 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 	// Получаем действующие настройки распределителя
 	alloc::options_t options = alloc::allocator::options();
 	/**
-	 * Задаём отсрочку возврата памяти системе
+	 * @brief Задаём отсрочку возврата памяти системе
 	 *
-	 * Отрицательная отсрочка означает, что память системе не возвращается вовсе, -
-	 * это и есть блокировка возврата. Снятие блокировки возвращает отсрочку к
-	 * умолчанию модуля, а не к тому, что стояло до блокировки: помнить прежнее
-	 * значение значило бы завести второе место хранения настройки
+	 * @details Отрицательная отсрочка означает, что память системе не возвращается вовсе, -
+	 *          это и есть блокировка возврата. Снятие блокировки возвращает отсрочку к
+	 *          умолчанию модуля, а не к тому, что стояло до блокировки: помнить прежнее
+	 *          значение значило бы завести второе место хранения настройки.
+	 *
 	 */
 	options.purgeDelay = (mode ? -1 : alloc::options_t().purgeDelay);
 	// Задаём распределителю требуемые настройки
@@ -1721,7 +1759,7 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 		// Извлечённые данные пользователя
 		struct passwd * data = nullptr;
 		// Выполняем извлечение данных пользователя
-		if(::getUserById(::geteuid(), pwd, buffer, &data)){
+		if(::__awh_get_user_by_id__(::geteuid(), pwd, buffer, &data)){
 			// Количество групп пользователя
 			int32_t count = 0;
 			// Первый вызов: нам необходимо определить количество групп пользователя
@@ -1784,7 +1822,7 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 		// Извлечённые данные пользователя
 		struct passwd * data = nullptr;
 		// Выполняем извлечение данных пользователя
-		if(::getUserById(uid, pwd, buffer, &data))
+		if(::__awh_get_user_by_id__(uid, pwd, buffer, &data))
 			// Печатаем имя пользователя
 			return string(pwd.pw_name);
 		// Если данные пользователя не извлечены
@@ -1821,7 +1859,7 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 		// Извлечённые данные группы пользователя
 		struct group * data = nullptr;
 		// Выполняем извлечение данных группы пользователя
-		if(::getGroupById(gid, grp, buffer, &data))
+		if(::__awh_get_group_by_id__(gid, grp, buffer, &data))
 			// Печатаем имя пользователя
 			return string(grp.gr_name);
 		// Если данные пользователя не извлечены
@@ -1862,7 +1900,7 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 			// Формируем нуль-терминированное название группы пользователя
 			const string groupname(name);
 			// Выполняем извлечение данных группы пользователя
-			if(::getGroupByName(groupname.c_str(), grp, buffer, &data))
+			if(::__awh_get_group_by_name__(groupname.c_str(), grp, buffer, &data))
 				// Возвращаем идентификатор группы пользователя
 				return grp.gr_gid;
 			// Если данные группы пользователя не извлечены
@@ -1904,7 +1942,7 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 			// Формируем нуль-терминированное имя пользователя
 			const string username(name);
 			// Выполняем извлечение данных пользователя
-			if(::getUserByName(username.c_str(), pwd, buffer, &data))
+			if(::__awh_get_user_by_name__(username.c_str(), pwd, buffer, &data))
 				// Возвращаем идентификатор пользователя
 				return pwd.pw_uid;
 			// Если данные пользователя не извлечены
@@ -1946,7 +1984,7 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 			// Формируем нуль-терминированное имя пользователя
 			const string username(name);
 			// Выполняем извлечение данных пользователя
-			if(::getUserByName(username.c_str(), pwd, buffer, &data))
+			if(::__awh_get_user_by_name__(username.c_str(), pwd, buffer, &data))
 				// Возвращаем идентификатор группы пользователя
 				return pwd.pw_gid;
 			// Если данные пользователя не извлечены
@@ -1990,7 +2028,7 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 			// Формируем нуль-терминированное имя пользователя
 			const string username(user);
 			// Выполняем извлечение данных пользователя
-			if(::getUserByName(username.c_str(), pwd, buffer, &data)){
+			if(::__awh_get_user_by_name__(username.c_str(), pwd, buffer, &data)){
 				// Количество групп пользователя
 				int32_t count = 0;
 				// Первый вызов: нам необходимо определить количество групп пользователя
@@ -2142,7 +2180,7 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 			// Формируем нуль-терминированное имя пользователя
 			const string username(user);
 			// Выполняем извлечение данных пользователя
-			if(::getUserByName(username.c_str(), pwd, buffer, &data)){
+			if(::__awh_get_user_by_name__(username.c_str(), pwd, buffer, &data)){
 				// Сохраняем идентификатор пользователя до повторного использования буфера
 				const uid_t uid = pwd.pw_uid;
 				// Буфер данных для извлечения данных группы пользователя
@@ -2154,7 +2192,7 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 				// Формируем нуль-терминированное название группы пользователя
 				const string groupname(group);
 				// Выполняем извлечение данных группы пользователя
-				if(::getGroupByName(groupname.c_str(), grp, bufferGroup, &dataGroup))
+				if(::__awh_get_group_by_name__(groupname.c_str(), grp, bufferGroup, &dataGroup))
 					// Возвращаем установку права доступа
 					return chown(uid, grp.gr_gid);
 				// Если данные группы пользователя не извлечены
@@ -2221,13 +2259,13 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 				 */
 				#if defined(DEBUG_MODE)
 					// Записываем ошибку в лог
-					log::debug("%s", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL, ::convert(message).c_str());
+					log::debug("%s", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL, ::__awh_convert__(message).c_str());
 				/**
 				 * Если режим отладки не включён
 				 */
 				#else
 					// Записываем ошибку в лог
-					log::print("%s", log::flag_t::CRITICAL, ::convert(message).c_str());
+					log::print("%s", log::flag_t::CRITICAL, ::__awh_convert__(message).c_str());
 				#endif
 			}
 			// Возвращаем результат
@@ -2252,13 +2290,13 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 				 */
 				#if defined(DEBUG_MODE)
 					// Записываем ошибку в лог
-					log::debug("%s", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL, ::convert(message).c_str());
+					log::debug("%s", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL, ::__awh_convert__(message).c_str());
 				/**
 				 * Если режим отладки не включён
 				 */
 				#else
 					// Записываем ошибку в лог
-					log::print("%s", log::flag_t::CRITICAL, ::convert(message).c_str());
+					log::print("%s", log::flag_t::CRITICAL, ::__awh_convert__(message).c_str());
 				#endif
 			}
 			// Закрываем токен
@@ -2281,13 +2319,13 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 				 */
 				#if defined(DEBUG_MODE)
 					// Записываем ошибку в лог
-					log::debug("%s", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL, ::convert(message).c_str());
+					log::debug("%s", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL, ::__awh_convert__(message).c_str());
 				/**
 				 * Если режим отладки не включён
 				 */
 				#else
 					// Записываем ошибку в лог
-					log::print("%s", log::flag_t::CRITICAL, ::convert(message).c_str());
+					log::print("%s", log::flag_t::CRITICAL, ::__awh_convert__(message).c_str());
 				#endif
 			}
 			// Закрываем токен
@@ -2340,13 +2378,13 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 				 */
 				#if defined(DEBUG_MODE)
 					// Записываем ошибку в лог
-					log::debug("%s", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL, ::convert(message).c_str());
+					log::debug("%s", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL, ::__awh_convert__(message).c_str());
 				/**
 				 * Если режим отладки не включён
 				 */
 				#else
 					// Записываем ошибку в лог
-					log::print("%s", log::flag_t::CRITICAL, ::convert(message).c_str());
+					log::print("%s", log::flag_t::CRITICAL, ::__awh_convert__(message).c_str());
 				#endif
 			}
 			// Возвращаем результат
@@ -2371,13 +2409,13 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 				 */
 				#if defined(DEBUG_MODE)
 					// Записываем ошибку в лог
-					log::debug("%s", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL, ::convert(message).c_str());
+					log::debug("%s", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL, ::__awh_convert__(message).c_str());
 				/**
 				 * Если режим отладки не включён
 				 */
 				#else
 					// Записываем ошибку в лог
-					log::print("%s", log::flag_t::CRITICAL, ::convert(message).c_str());
+					log::print("%s", log::flag_t::CRITICAL, ::__awh_convert__(message).c_str());
 				#endif
 			}
 			// Закрываем токен
@@ -2400,13 +2438,13 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 				 */
 				#if defined(DEBUG_MODE)
 					// Записываем ошибку в лог
-					log::debug("%s", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL, ::convert(message).c_str());
+					log::debug("%s", __PRETTY_FUNCTION__, {}, log::flag_t::CRITICAL, ::__awh_convert__(message).c_str());
 				/**
 				 * Если режим отладки не включён
 				 */
 				#else
 					// Записываем ошибку в лог
-					log::print("%s", log::flag_t::CRITICAL, ::convert(message).c_str());
+					log::print("%s", log::flag_t::CRITICAL, ::__awh_convert__(message).c_str());
 				#endif
 			}
 			// Закрываем токен
@@ -2473,13 +2511,13 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						log::debug("%s", __PRETTY_FUNCTION__, {::convert(sid)}, log::flag_t::CRITICAL, ::convert(message).c_str());
+						log::debug("%s", __PRETTY_FUNCTION__, {::__awh_convert__(sid)}, log::flag_t::CRITICAL, ::__awh_convert__(message).c_str());
 					/**
 					 * Если режим отладки не включён
 					 */
 					#else
 						// Записываем ошибку в лог
-						log::print("%s", log::flag_t::CRITICAL, ::convert(message).c_str());
+						log::print("%s", log::flag_t::CRITICAL, ::__awh_convert__(message).c_str());
 					#endif
 					// Возвращаем результат
 					return result;
@@ -2499,9 +2537,9 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 						/**
 						 * Формат: "DOMAIN\Username" или просто "Username" для локальных учетных записей
 						 */
-						result = ::convert(domain) + "\\" + ::convert(name);
+						result = ::__awh_convert__(domain) + "\\" + ::__awh_convert__(name);
 					// Если доменное имя не получено
-					} else result = ::convert(name);
+					} else result = ::__awh_convert__(name);
 				}
 				// Освобождаем память выделенную под идентификатор пользователя
 				::LocalFree(pSid);
@@ -2518,13 +2556,13 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						log::debug("%s", __PRETTY_FUNCTION__, {::convert(sid)}, log::flag_t::CRITICAL, ::convert(message).c_str());
+						log::debug("%s", __PRETTY_FUNCTION__, {::__awh_convert__(sid)}, log::flag_t::CRITICAL, ::__awh_convert__(message).c_str());
 					/**
 					 * Если режим отладки не включён
 					 */
 					#else
 						// Записываем ошибку в лог
-						log::print("%s", log::flag_t::CRITICAL, ::convert(message).c_str());
+						log::print("%s", log::flag_t::CRITICAL, ::__awh_convert__(message).c_str());
 					#endif
 				}
 			}
@@ -2549,7 +2587,7 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 			// Размер SID-а пользователя/группы и домена пользователя
 			DWORD sidSize = 0, domainSize = 0;
 			// Выполняем конвертирование название пользователя/группы
-			wstring account = ::convert(name), actualDomain = L"";
+			wstring account = ::__awh_convert__(name), actualDomain = L"";
 			// Выполняем поиск разделителя
 			const size_t pos = account.find(L"\\");
 			// Если позиция разделителя доменного имя найдена
@@ -2572,13 +2610,13 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 				 */
 				#if defined(DEBUG_MODE)
 					// Записываем ошибку в лог
-					log::debug("%s", __PRETTY_FUNCTION__, {name}, log::flag_t::CRITICAL, ::convert(message).c_str());
+					log::debug("%s", __PRETTY_FUNCTION__, {name}, log::flag_t::CRITICAL, ::__awh_convert__(message).c_str());
 				/**
 				 * Если режим отладки не включён
 				 */
 				#else
 					// Записываем ошибку в лог
-					log::print("%s", log::flag_t::CRITICAL, ::convert(message).c_str());
+					log::print("%s", log::flag_t::CRITICAL, ::__awh_convert__(message).c_str());
 				#endif
 				// Возвращаем результат
 				return result;
@@ -2626,7 +2664,7 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 			// Размер SID-а пользователя и домена пользователя
 			DWORD sidSize = 0, domainSize = 0;
 			// Выполняем конвертирование название пользователя/группы
-			const wstring account = ::convert(user);
+			const wstring account = ::__awh_convert__(user);
 			// Первый вызов — получаем размеры буферов
 			::LookupAccountNameW(nullptr, account.c_str(), nullptr, &sidSize, nullptr, &domainSize, &sidType);
 			// Если мы получиши ошибку извлечения размеров буфера
@@ -2640,13 +2678,13 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 				 */
 				#if defined(DEBUG_MODE)
 					// Записываем ошибку в лог
-					log::debug("%s", __PRETTY_FUNCTION__, {user}, log::flag_t::CRITICAL, ::convert(message).c_str());
+					log::debug("%s", __PRETTY_FUNCTION__, {user}, log::flag_t::CRITICAL, ::__awh_convert__(message).c_str());
 				/**
 				 * Если режим отладки не включён
 				 */
 				#else
 					// Записываем ошибку в лог
-					log::print("%s", log::flag_t::CRITICAL, ::convert(message).c_str());
+					log::print("%s", log::flag_t::CRITICAL, ::__awh_convert__(message).c_str());
 				#endif
 				// Возвращаем результат
 				return result;
@@ -2663,11 +2701,14 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 				return result;
 			}
 			/**
-			 * Открываем процесс и получаем его токен
-			 * ⚠️ Это даст группы ДЛЯ ТЕКУЩЕГО ПРОЦЕССА.
-			 * Для получения групп ЛЮБОГО пользователя нужно использовать LogonUser + OpenProcessToken.
+			 * @brief Токен текущего процесса
+			 *
+			 * @warning Открываем процесс и получаем его токен
+			 *          ⚠️ Это даст группы ДЛЯ ТЕКУЩЕГО ПРОЦЕССА.
+			 *
+			 * @note Для получения групп ЛЮБОГО пользователя нужно использовать LogonUser + OpenProcessToken
+			 *
 			 */
-			// Токен текущего процесса
 			HANDLE token = nullptr;
 			// Открываем токен текущего процесса
 			if(!::OpenProcessToken(::GetCurrentProcess(), TOKEN_QUERY, &token)){
@@ -2682,13 +2723,13 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						log::debug("%s", __PRETTY_FUNCTION__, {user}, log::flag_t::CRITICAL, ::convert(message).c_str());
+						log::debug("%s", __PRETTY_FUNCTION__, {user}, log::flag_t::CRITICAL, ::__awh_convert__(message).c_str());
 					/**
 					 * Если режим отладки не включён
 					 */
 					#else
 						// Записываем ошибку в лог
-						log::print("%s", log::flag_t::CRITICAL, ::convert(message).c_str());
+						log::print("%s", log::flag_t::CRITICAL, ::__awh_convert__(message).c_str());
 					#endif
 				}
 				// Освобождаем ресурсы
@@ -2713,13 +2754,13 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						log::debug("%s", __PRETTY_FUNCTION__, {user}, log::flag_t::CRITICAL, ::convert(message).c_str());
+						log::debug("%s", __PRETTY_FUNCTION__, {user}, log::flag_t::CRITICAL, ::__awh_convert__(message).c_str());
 					/**
 					 * Если режим отладки не включён
 					 */
 					#else
 						// Записываем ошибку в лог
-						log::print("%s", log::flag_t::CRITICAL, ::convert(message).c_str());
+						log::print("%s", log::flag_t::CRITICAL, ::__awh_convert__(message).c_str());
 					#endif
 				}
 				// Закрываем токен
@@ -2744,13 +2785,13 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 					 */
 					#if defined(DEBUG_MODE)
 						// Записываем ошибку в лог
-						log::debug("%s", __PRETTY_FUNCTION__, {user}, log::flag_t::CRITICAL, ::convert(message).c_str());
+						log::debug("%s", __PRETTY_FUNCTION__, {user}, log::flag_t::CRITICAL, ::__awh_convert__(message).c_str());
 					/**
 					 * Если режим отладки не включён
 					 */
 					#else
 						// Записываем ошибку в лог
-						log::print("%s", log::flag_t::CRITICAL, ::convert(message).c_str());
+						log::print("%s", log::flag_t::CRITICAL, ::__awh_convert__(message).c_str());
 					#endif
 				}
 				// Закрываем токен
@@ -2816,11 +2857,11 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 			// Создаём буфер данных для извлечения данных
 			vector <char> buffer;
 			// Выполняем извлечение данных записи
-			::sysctl(name, buffer);
+			::__awh_sysctl__(name, buffer);
 			// Если данные буфера были извлечены удачно
 			if(!buffer.empty())
 				// Выполняем получение данных в соответствии с типом результата
-				::metadata(buffer, result);
+				::__awh_metadata__(buffer, result);
 		}
 		// Возвращаем результат
 		return result;
@@ -2840,7 +2881,14 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 	template __AWH_SHARED_TEMPLATE_EXPORT__ double awh::os::sysctl <double> (string_view) noexcept;
 	template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::os::sysctl <string> (string_view) noexcept;
 	/**
-	 * Если размер и знаковый размер являются самостоятельными видами
+	 * Если long long и unsigned long long являются самостоятельными типами
+	 */
+	#if defined(__AWH_DISTINCT_LONG_LONG_TYPES__)
+		template __AWH_SHARED_TEMPLATE_EXPORT__ long long awh::os::sysctl <long long> (string_view) noexcept;
+		template __AWH_SHARED_TEMPLATE_EXPORT__ unsigned long long awh::os::sysctl <unsigned long long> (string_view) noexcept;
+	#endif
+	/**
+	 * @brief Если размер и знаковый размер являются самостоятельными видами
 	 *
 	 * @note У библиотеки языка C в исполнении GNU размер совпадает по виду с целым
 	 *       числом отведённой разрядности, и отдельное объявление прототипов для него
@@ -2868,7 +2916,14 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 	template __AWH_SHARED_TEMPLATE_EXPORT__ vector <double> awh::os::sysctl <vector <double>> (string_view) noexcept;
 	template __AWH_SHARED_TEMPLATE_EXPORT__ vector <string> awh::os::sysctl <vector <string>> (string_view) noexcept;
 	/**
-	 * Если размер и знаковый размер являются самостоятельными видами
+	 * Если long long и unsigned long long являются самостоятельными типами
+	 */
+	#if defined(__AWH_DISTINCT_LONG_LONG_TYPES__)
+		template __AWH_SHARED_TEMPLATE_EXPORT__ vector <long long> awh::os::sysctl <vector <long long>> (string_view) noexcept;
+		template __AWH_SHARED_TEMPLATE_EXPORT__ vector <unsigned long long> awh::os::sysctl <vector <unsigned long long>> (string_view) noexcept;
+	#endif
+	/**
+	 * @brief Если размер и знаковый размер являются самостоятельными видами
 	 *
 	 * @note У библиотеки языка C в исполнении GNU размер совпадает по виду с целым
 	 *       числом отведённой разрядности, и отдельное объявление прототипов для него
@@ -2906,7 +2961,7 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 				// Выполняем преобразование числа в строку
 				const string param = std::to_string(value);
 				// Выполняем установку буфера бинарных данных
-				return ::sysctl(name, param.c_str(), param.size());
+				return ::__awh_sysctl__(name, param.c_str(), param.size());
 			/**
 			 * Если это другая операционная система
 			 */
@@ -2916,7 +2971,7 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 				// Выполняем установку результата по умолчанию
 				::memcpy(&buffer[0], &value, sizeof(value));
 				// Выполняем установку буфера бинарных данных
-				return ::sysctl(name, &buffer[0], buffer.size());
+				return ::__awh_sysctl__(name, &buffer[0], buffer.size());
 			#endif
 		}
 		// Сообщаем, что ничего не установленно
@@ -2936,7 +2991,14 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::os::sysctl <float> (string_view, const float) noexcept;
 	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::os::sysctl <double> (string_view, const double) noexcept;
 	/**
-	 * Если размер и знаковый размер являются самостоятельными видами
+	 * Если long long и unsigned long long являются самостоятельными типами
+	 */
+	#if defined(__AWH_DISTINCT_LONG_LONG_TYPES__)
+		template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::os::sysctl <long long> (string_view, const long long) noexcept;
+		template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::os::sysctl <unsigned long long> (string_view, const unsigned long long) noexcept;
+	#endif
+	/**
+	 * @brief Если размер и знаковый размер являются самостоятельными видами
 	 *
 	 * @note У библиотеки языка C в исполнении GNU размер совпадает по виду с целым
 	 *       числом отведённой разрядности, и отдельное объявление прототипов для него
@@ -2961,7 +3023,7 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 		// Если название записи для установки настроек передано
 		if(!name.empty())
 			// Выполняем установку буфера бинарных данных
-			return ::sysctl(name, value.data(), value.size());
+			return ::__awh_sysctl__(name, value.data(), value.size());
 		// Сообщаем, что ничего не установленно
 		return false;
 	}
@@ -2977,7 +3039,7 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 		// Если название записи для установки настроек передано
 		if(!name.empty())
 			// Выполняем установку буфера бинарных данных
-			return ::sysctl(name, value, ::strlen(value));
+			return ::__awh_sysctl__(name, value, ::strlen(value));
 		// Сообщаем, что ничего не установленно
 		return false;
 	}
@@ -3017,7 +3079,7 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 					param.append(std::to_string(item));
 				}
 				// Выполняем установку буфера бинарных данных
-				return ::sysctl(name, param.c_str(), param.size());
+				return ::__awh_sysctl__(name, param.c_str(), param.size());
 			/**
 			 * Если это другая операционная система
 			 */
@@ -3036,7 +3098,7 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 					offset += sizeof(item);
 				}
 				// Выполняем установку буфера бинарных данных
-				return ::sysctl(name, &buffer[0], buffer.size());
+				return ::__awh_sysctl__(name, &buffer[0], buffer.size());
 			#endif
 		}
 		// Сообщаем, что ничего не установленно
@@ -3056,7 +3118,14 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::os::sysctl <float> (string_view, const vector <float> &) noexcept;
 	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::os::sysctl <double> (string_view, const vector <double> &) noexcept;
 	/**
-	 * Если размер и знаковый размер являются самостоятельными видами
+	 * Если long long и unsigned long long являются самостоятельными типами
+	 */
+	#if defined(__AWH_DISTINCT_LONG_LONG_TYPES__)
+		template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::os::sysctl <long long> (string_view, const vector <long long> &) noexcept;
+		template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::os::sysctl <unsigned long long> (string_view, const vector <unsigned long long> &) noexcept;
+	#endif
+	/**
+	 * @brief Если размер и знаковый размер являются самостоятельными видами
 	 *
 	 * @note У библиотеки языка C в исполнении GNU размер совпадает по виду с целым
 	 *       числом отведённой разрядности, и отдельное объявление прототипов для него
@@ -3094,7 +3163,7 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 				param.append(item);
 			}
 			// Выполняем установку буфера бинарных данных
-			return ::sysctl(name, param.c_str(), param.size());
+			return ::__awh_sysctl__(name, param.c_str(), param.size());
 		}
 		// Сообщаем, что ничего не установленно
 		return false;
@@ -3124,7 +3193,7 @@ bool awh::os::disableReturnMemory(const bool mode) noexcept {
 				param.append(item);
 			}
 			// Выполняем установку буфера бинарных данных
-			return ::sysctl(name, param.c_str(), param.size());
+			return ::__awh_sysctl__(name, param.c_str(), param.size());
 		}
 		// Сообщаем, что ничего не установленно
 		return false;
@@ -3173,7 +3242,7 @@ string awh::os::exec(string_view cmd, const bool multiline) noexcept {
 			// Создаем буфер для чтения результата
 			wchar_t buffer[128];
 			// Создаем пайп для чтения результата работы модуля os
-			FILE * stream = ::_wpopen(::convert(cmd).c_str(), L"rt");
+			FILE * stream = ::_wpopen(::__awh_convert__(cmd).c_str(), L"rt");
 			// Если пайп открыт
 			if(stream){
 				/**
@@ -3181,7 +3250,7 @@ string awh::os::exec(string_view cmd, const bool multiline) noexcept {
 				 */
 				while(::fgetws(buffer, sizeof(buffer) / sizeof(buffer[0]), stream) != nullptr){
 					// Выполняем конвертирование в utf-8 строку
-					result.append(::move(::convert(buffer)));
+					result.append(::move(::__awh_convert__(buffer)));
 					// Если это не мультилайн
 					if(!multiline)
 						// Выходим из цикла

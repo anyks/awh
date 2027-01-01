@@ -7154,6 +7154,13 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Chrono::set(const float, const
 template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Chrono::set(const double, const unit_t) noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Chrono::set(const string, const unit_t) noexcept;
 /**
+ * Если long long и unsigned long long являются самостоятельными типами
+ */
+#if defined(__AWH_DISTINCT_LONG_LONG_TYPES__)
+	template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Chrono::set(const long long, const unit_t) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Chrono::set(const unsigned long long, const unit_t) noexcept;
+#endif
+/**
  * Если size_t и ssize_t являются самостоятельными типами
  */
 #if defined(__AWH_DISTINCT_SIZE_TYPES__)
@@ -8184,6 +8191,13 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ float awh::Chrono::get(const uint64_t, c
 template __AWH_SHARED_TEMPLATE_EXPORT__ double awh::Chrono::get(const uint64_t, const unit_t) const noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::Chrono::get(const uint64_t, const unit_t) const noexcept;
 /**
+ * Если long long и unsigned long long являются самостоятельными типами
+ */
+#if defined(__AWH_DISTINCT_LONG_LONG_TYPES__)
+	template __AWH_SHARED_TEMPLATE_EXPORT__ long long awh::Chrono::get(const uint64_t, const unit_t) const noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ unsigned long long awh::Chrono::get(const uint64_t, const unit_t) const noexcept;
+#endif
+/**
  * Если size_t и ssize_t являются самостоятельными типами
  */
 #if defined(__AWH_DISTINCT_SIZE_TYPES__)
@@ -8255,6 +8269,13 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ uint64_t awh::Chrono::get(const unit_t) 
 template __AWH_SHARED_TEMPLATE_EXPORT__ float awh::Chrono::get(const unit_t) const noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ double awh::Chrono::get(const unit_t) const noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::Chrono::get(const unit_t) const noexcept;
+/**
+ * Если long long и unsigned long long являются самостоятельными типами
+ */
+#if defined(__AWH_DISTINCT_LONG_LONG_TYPES__)
+	template __AWH_SHARED_TEMPLATE_EXPORT__ long long awh::Chrono::get(const unit_t) const noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ unsigned long long awh::Chrono::get(const unit_t) const noexcept;
+#endif
 /**
  * Если size_t и ssize_t являются самостоятельными типами
  */
@@ -8328,6 +8349,13 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ uint64_t awh::Chrono::get(const unit_t, 
 template __AWH_SHARED_TEMPLATE_EXPORT__ float awh::Chrono::get(const unit_t, const storage_t) const noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ double awh::Chrono::get(const unit_t, const storage_t) const noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::Chrono::get(const unit_t, const storage_t) const noexcept;
+/**
+ * Если long long и unsigned long long являются самостоятельными типами
+ */
+#if defined(__AWH_DISTINCT_LONG_LONG_TYPES__)
+	template __AWH_SHARED_TEMPLATE_EXPORT__ long long awh::Chrono::get(const unit_t, const storage_t) const noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ unsigned long long awh::Chrono::get(const unit_t, const storage_t) const noexcept;
+#endif
 /**
  * Если size_t и ssize_t являются самостоятельными типами
  */

@@ -231,13 +231,11 @@ TEST_F(DNSUnitFixture, FsDirNodeCreationEvent) {
 	server.setPort(pickTestPort(59200));
 	// Событие каталога обмена
 	event::id_t eid = 0;
-	// Флаг однократной остановки цикла (защита от повторного stop)
-	std::atomic <bool> finishing{false};
 	/**
 	 * Устанавливаем функцию обратного вызова событий каталога
 	 */
 	filesystem.on <void (const event::id_t, const event::action_t, const event::vnode_t, const std::string &)> (
-		"vnode", [&server, &outcome, &finishing, &dir](const event::id_t, const event::action_t, const event::vnode_t, const std::string & path) noexcept -> void {
+		"vnode", [&outcome, &dir](const event::id_t, const event::action_t, const event::vnode_t, const std::string & path) noexcept -> void {
 			// Проверяем, что событие относится к созданному файлу каталога
 			if(path.find("created.dat") != std::string::npos)
 				// Фиксируем приход события создания файла

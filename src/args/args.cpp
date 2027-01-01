@@ -2169,6 +2169,13 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ float awh::args::Args::get <float> (cons
 template __AWH_SHARED_TEMPLATE_EXPORT__ double awh::args::Args::get <double> (const string_view) const noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::args::Args::get <string> (const string_view) const noexcept;
 /**
+ * Если long long и unsigned long long являются самостоятельными типами
+ */
+#if defined(__AWH_DISTINCT_LONG_LONG_TYPES__)
+	template __AWH_SHARED_TEMPLATE_EXPORT__ long long awh::args::Args::get <long long> (const string_view) const noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ unsigned long long awh::args::Args::get <unsigned long long> (const string_view) const noexcept;
+#endif
+/**
  * @brief Шаблон метода извлечения значений вместимого параметра
  *
  * @tparam T тип извлекаемых значений
@@ -2228,6 +2235,13 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint64_t> awh::args::Args::arr <
 template __AWH_SHARED_TEMPLATE_EXPORT__ vector <float> awh::args::Args::arr <float> (const string_view) const noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ vector <double> awh::args::Args::arr <double> (const string_view) const noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ vector <string> awh::args::Args::arr <string> (const string_view) const noexcept;
+/**
+ * Если long long и unsigned long long являются самостоятельными типами
+ */
+#if defined(__AWH_DISTINCT_LONG_LONG_TYPES__)
+	template __AWH_SHARED_TEMPLATE_EXPORT__ vector <long long> awh::args::Args::arr <long long> (const string_view) const noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ vector <unsigned long long> awh::args::Args::arr <unsigned long long> (const string_view) const noexcept;
+#endif
 /**
  * @brief Метод извлечения позиционных доводов набора запуска
  *

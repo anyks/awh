@@ -154,7 +154,7 @@ TEST_F(DNSUnitFixture, NotifierDeliversMessage) {
 	/**
 	 * Устанавливаем функцию обратного вызова запуска сервера
 	 */
-	server.on <void (const event::status_t)> ("status", [&server, &notifier, &outcome, &eid](const event::status_t status) noexcept -> void {
+	server.on <void (const event::status_t)> ("status", [&server, &notifier, &eid](const event::status_t status) noexcept -> void {
 		// Если сервер запущен, переводим его в прослушивание и триггерим уведомление
 		if(status == event::status_t::LAUNCHED){
 			// Переводим сервер в режим прослушивания входящих соединений

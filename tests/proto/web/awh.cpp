@@ -4847,3 +4847,22 @@ TEST(AwhUnifiedTest, ClientSendMessageWithoutOpen){
 	// Пустая отправка без открытой сессии обязана отказать
 	ASSERT_FALSE(client.sendMessage("", 0, true));
 }
+
+/**
+ * @brief Метод проверки конструкторов единого клиента без открытой сессии
+ *
+ * @details Клиент, заведённый с шаблоном контекста и резолвером, обязан
+ *          создаваться и разрушаться без открытой сессии, а отправка
+ *          сообщения такому клиенту обязана отказывать предсказуемо
+ *
+ */
+TEST(AwhUnifiedTest, ClientCtorFormsWithoutOpen){
+	// Создаём DNS-резолвер клиента (обязан переживать фасад клиента)
+	awh::unit::dns_t dns(awh::event::family_t::IPV4);
+	// Создаём единого клиента с шаблоном контекста и резолвером
+	awh::client::awh_t withBoth(4242, &dns);
+	// Отправка сообщения клиенту с обоими доводами без открытой сессии обязана отказать
+	ASSERT_FALSE(withBoth.sendMessage("hello", 5, true));
+	// Повторная отправка сообщения обязана отказать так же
+	ASSERT_FALSE(withBoth.sendMessage("hello", 5, true));
+}

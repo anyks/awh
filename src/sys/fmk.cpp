@@ -3558,6 +3558,13 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ float awh::fmk::timestamp <float> (const
 template __AWH_SHARED_TEMPLATE_EXPORT__ double awh::fmk::timestamp <double> (const chrono_t) noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::fmk::timestamp <string> (const chrono_t) noexcept;
 /**
+ * Если long long и unsigned long long являются самостоятельными типами
+ */
+#if defined(__AWH_DISTINCT_LONG_LONG_TYPES__)
+	template __AWH_SHARED_TEMPLATE_EXPORT__ long long awh::fmk::timestamp <long long> (const chrono_t) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ unsigned long long awh::fmk::timestamp <unsigned long long> (const chrono_t) noexcept;
+#endif
+/**
  * Если size_t и ssize_t являются самостоятельными типами
  */
 #if defined(__AWH_DISTINCT_SIZE_TYPES__)
@@ -4477,6 +4484,13 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::fmk::size <uint64_t> (const 
 template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::fmk::size <float> (const float) noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::fmk::size <double> (const double) noexcept;
 /**
+ * Если long long и unsigned long long являются самостоятельными типами
+ */
+#if defined(__AWH_DISTINCT_LONG_LONG_TYPES__)
+	template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::fmk::size <long long> (const long long) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::fmk::size <unsigned long long> (const unsigned long long) noexcept;
+#endif
+/**
  * Если size_t и ssize_t являются самостоятельными типами
  */
 #if defined(__AWH_DISTINCT_SIZE_TYPES__)
@@ -4578,6 +4592,13 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::fmk::isGreater <int64_t> (cons
 template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::fmk::isGreater <uint64_t> (const uint64_t, const uint64_t) noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::fmk::isGreater <float> (const float, const float) noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::fmk::isGreater <double> (const double, const double) noexcept;
+/**
+ * Если long long и unsigned long long являются самостоятельными типами
+ */
+#if defined(__AWH_DISTINCT_LONG_LONG_TYPES__)
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::fmk::isGreater <long long> (const long long, const long long) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::fmk::isGreater <unsigned long long> (const unsigned long long, const unsigned long long) noexcept;
+#endif
 /**
  * Если size_t и ssize_t являются самостоятельными типами
  */
@@ -4686,6 +4707,13 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::fmk::itoa <int64_t> (const i
 template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::fmk::itoa <uint64_t> (const uint64_t, const uint8_t) noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::fmk::itoa <float> (const float, const uint8_t) noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::fmk::itoa <double> (const double, const uint8_t) noexcept;
+/**
+ * Если long long и unsigned long long являются самостоятельными типами
+ */
+#if defined(__AWH_DISTINCT_LONG_LONG_TYPES__)
+	template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::fmk::itoa <long long> (const long long, const uint8_t) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::fmk::itoa <unsigned long long> (const unsigned long long, const uint8_t) noexcept;
+#endif
 /**
  * Если size_t и ssize_t являются самостоятельными типами
  */
@@ -4899,7 +4927,7 @@ T awh::fmk::atoi(string_view value) noexcept {
 				result = static_cast <T> (number);
 		}
 	// Если мы получили на вход число
-	} else if constexpr (is_arithmetic_v <T>){
+	} else if constexpr (is_arithmetic_v <T>) {
 		// Возвращаем значение по умолчанию
 		result = static_cast <T> (0);
 		// Если строка для конвертации не пуста
@@ -4928,6 +4956,13 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ int64_t awh::fmk::atoi <int64_t> (string
 template __AWH_SHARED_TEMPLATE_EXPORT__ uint64_t awh::fmk::atoi <uint64_t> (string_view) noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ float awh::fmk::atoi <float> (string_view) noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ double awh::fmk::atoi <double> (string_view) noexcept;
+/**
+ * Если long long и unsigned long long являются самостоятельными типами
+ */
+#if defined(__AWH_DISTINCT_LONG_LONG_TYPES__)
+	template __AWH_SHARED_TEMPLATE_EXPORT__ long long awh::fmk::atoi <long long> (string_view) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ unsigned long long awh::fmk::atoi <unsigned long long> (string_view) noexcept;
+#endif
 /**
  * Если size_t и ssize_t являются самостоятельными типами
  */
@@ -4981,6 +5016,13 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ int64_t awh::fmk::atoi <int64_t> (string
 template __AWH_SHARED_TEMPLATE_EXPORT__ uint64_t awh::fmk::atoi <uint64_t> (string_view, const uint8_t) noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ float awh::fmk::atoi <float> (string_view, const uint8_t) noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ double awh::fmk::atoi <double> (string_view, const uint8_t) noexcept;
+/**
+ * Если long long и unsigned long long являются самостоятельными типами
+ */
+#if defined(__AWH_DISTINCT_LONG_LONG_TYPES__)
+	template __AWH_SHARED_TEMPLATE_EXPORT__ long long awh::fmk::atoi <long long> (string_view, const uint8_t) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ unsigned long long awh::fmk::atoi <unsigned long long> (string_view, const uint8_t) noexcept;
+#endif
 /**
  * Если size_t и ssize_t являются самостоятельными типами
  */
@@ -5237,6 +5279,13 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ uint64_t awh::fmk::atoi <uint64_t> (wstr
 template __AWH_SHARED_TEMPLATE_EXPORT__ float awh::fmk::atoi <float> (wstring_view) noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ double awh::fmk::atoi <double> (wstring_view) noexcept;
 /**
+ * Если long long и unsigned long long являются самостоятельными типами
+ */
+#if defined(__AWH_DISTINCT_LONG_LONG_TYPES__)
+	template __AWH_SHARED_TEMPLATE_EXPORT__ long long awh::fmk::atoi <long long> (wstring_view) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ unsigned long long awh::fmk::atoi <unsigned long long> (wstring_view) noexcept;
+#endif
+/**
  * Если size_t и ssize_t являются самостоятельными типами
  */
 #if defined(__AWH_DISTINCT_SIZE_TYPES__)
@@ -5289,6 +5338,13 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ int64_t awh::fmk::atoi <int64_t> (wstrin
 template __AWH_SHARED_TEMPLATE_EXPORT__ uint64_t awh::fmk::atoi <uint64_t> (wstring_view, const uint8_t) noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ float awh::fmk::atoi <float> (wstring_view, const uint8_t) noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ double awh::fmk::atoi <double> (wstring_view, const uint8_t) noexcept;
+/**
+ * Если long long и unsigned long long являются самостоятельными типами
+ */
+#if defined(__AWH_DISTINCT_LONG_LONG_TYPES__)
+	template __AWH_SHARED_TEMPLATE_EXPORT__ long long awh::fmk::atoi <long long> (wstring_view, const uint8_t) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ unsigned long long awh::fmk::atoi <unsigned long long> (wstring_view, const uint8_t) noexcept;
+#endif
 /**
  * Если size_t и ssize_t являются самостоятельными типами
  */
@@ -5595,7 +5651,7 @@ static string separated(const string & text, const char separator, const uint8_t
 		// Выводим запись числа без изменений
 		return text;
 	/**
-	 * Положение начала целой части записи
+	 * @brief Положение начала целой части записи
 	 *
 	 * @note Знак минуса в разделение не входит: разряды считаются от самого числа
 	 *
@@ -5616,7 +5672,7 @@ static string separated(const string & text, const char separator, const uint8_t
 	// Выполняем перенос знака числа в собираемую запись
 	result.assign(text, 0, begin);
 	/**
-	 * Количество разрядов в первой группе
+	 * @brief Количество разрядов в первой группе
 	 *
 	 * @note Группы считаются справа налево, оттого первая из них бывает неполной
 	 *
@@ -5654,7 +5710,7 @@ static string separated(const string & text, const char separator, const uint8_t
  */
 string awh::fmk::grouped(const double number, const int32_t precision, const char separator, const uint8_t size) noexcept {
 	/**
-	 * Выполняем запись числа безэкспоненциальной формой
+	 * @brief Выполняем запись числа безэкспоненциальной формой
 	 *
 	 * @note Форма эта от местности не зависит и разделителей разрядов не содержит:
 	 *       расставить их поверх неё дешевле и надёжнее, чем добывать их у местности
@@ -5707,6 +5763,13 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::fmk::grouped <int32_t> (cons
 template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::fmk::grouped <uint32_t> (const uint32_t, const char, const uint8_t) noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::fmk::grouped <int64_t> (const int64_t, const char, const uint8_t) noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::fmk::grouped <uint64_t> (const uint64_t, const char, const uint8_t) noexcept;
+/**
+ * Если long long и unsigned long long являются самостоятельными типами
+ */
+#if defined(__AWH_DISTINCT_LONG_LONG_TYPES__)
+	template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::fmk::grouped <long long> (const long long, const char, const uint8_t) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::fmk::grouped <unsigned long long> (const unsigned long long, const char, const uint8_t) noexcept;
+#endif
 /**
  * Если size_t и ssize_t являются самостоятельными типами
  */
@@ -6630,6 +6693,12 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::fmk::isBit <uint16_t> (const u
 template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::fmk::isBit <uint32_t> (const uint32_t, const uint32_t) noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::fmk::isBit <uint64_t> (const uint64_t, const uint64_t) noexcept;
 /**
+ * Если long long и unsigned long long являются самостоятельными типами
+ */
+#if defined(__AWH_DISTINCT_LONG_LONG_TYPES__)
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::fmk::isBit <unsigned long long> (const unsigned long long, const unsigned long long) noexcept;
+#endif
+/**
  * @brief Шаблон функции инверсии бита в указанной позиции
  *
  * @tparam T тип данных с которым работает функция
@@ -6712,6 +6781,12 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ uint8_t awh::fmk::flipBit <uint8_t> (con
 template __AWH_SHARED_TEMPLATE_EXPORT__ uint16_t awh::fmk::flipBit <uint16_t> (const uint16_t, const uint16_t) noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ uint32_t awh::fmk::flipBit <uint32_t> (const uint32_t, const uint32_t) noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ uint64_t awh::fmk::flipBit <uint64_t> (const uint64_t, const uint64_t) noexcept;
+/**
+ * Если long long и unsigned long long являются самостоятельными типами
+ */
+#if defined(__AWH_DISTINCT_LONG_LONG_TYPES__)
+	template __AWH_SHARED_TEMPLATE_EXPORT__ unsigned long long awh::fmk::flipBit <unsigned long long> (const unsigned long long, const unsigned long long) noexcept;
+#endif
 /**
  * @brief Шаблон функции сброса бита в указанной позиции
  *
@@ -6796,6 +6871,12 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ uint16_t awh::fmk::resetBit <uint16_t> (
 template __AWH_SHARED_TEMPLATE_EXPORT__ uint32_t awh::fmk::resetBit <uint32_t> (const uint32_t, const uint32_t) noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ uint64_t awh::fmk::resetBit <uint64_t> (const uint64_t, const uint64_t) noexcept;
 /**
+ * Если long long и unsigned long long являются самостоятельными типами
+ */
+#if defined(__AWH_DISTINCT_LONG_LONG_TYPES__)
+	template __AWH_SHARED_TEMPLATE_EXPORT__ unsigned long long awh::fmk::resetBit <unsigned long long> (const unsigned long long, const unsigned long long) noexcept;
+#endif
+/**
  * @brief Шаблон функции устанвки бита в указанную позицию
  *
  * @tparam T тип данных с которым работает функция
@@ -6879,6 +6960,12 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ uint16_t awh::fmk::setBit <uint16_t> (co
 template __AWH_SHARED_TEMPLATE_EXPORT__ uint32_t awh::fmk::setBit <uint32_t> (const uint32_t, const uint32_t) noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ uint64_t awh::fmk::setBit <uint64_t> (const uint64_t, const uint64_t) noexcept;
 /**
+ * Если long long и unsigned long long являются самостоятельными типами
+ */
+#if defined(__AWH_DISTINCT_LONG_LONG_TYPES__)
+	template __AWH_SHARED_TEMPLATE_EXPORT__ unsigned long long awh::fmk::setBit <unsigned long long> (const unsigned long long, const unsigned long long) noexcept;
+#endif
+/**
  * @brief Функция реализации функции формирования форматированной строки
  *
  * @param format формат строки вывода
@@ -6900,7 +6987,7 @@ string awh::fmk::detail::formatted(const char * format, ...) noexcept {
 		 */
 		try {
 			/**
-			 * Размер полученной строки
+			 * @brief Размер полученной строки
 			 *
 			 * @warning Тип обязан быть знаковым: функции семейства printf отвечают об
 			 *          отказе числом -1, и при беззнаковом типе оно обращалось в SIZE_MAX.
@@ -7001,7 +7088,7 @@ wstring awh::fmk::detail::formatted(const wchar_t * format, ...) noexcept {
 		 */
 		try {
 			/**
-			 * Размер полученной строки
+			 * @brief Размер полученной строки
 			 *
 			 * @warning Тип обязан быть знаковым: функции семейства printf отвечают об
 			 *          отказе числом -1, и при беззнаковом типе оно обращалось в SIZE_MAX.
@@ -7747,7 +7834,7 @@ void awh::fmk::setLocale(string_view locale) noexcept {
 	 */
 	if(!name.empty()){
 		/**
-		 * Выполняем установку локализации приложения
+		 * @brief Выполняем установку локализации приложения
 		 *
 		 * @note Разряд LC_ALL включает в себя и LC_CTYPE, и LC_COLLATE: отдельные их
 		 *       установки той же строкой ничего не меняли бы
@@ -7755,7 +7842,7 @@ void awh::fmk::setLocale(string_view locale) noexcept {
 		 */
 		const bool established = (::setlocale(LC_ALL, name.c_str()) != nullptr);
 		/**
-		 * Если локализацию приложения установить не удалось
+		 * @brief Если локализацию приложения установить не удалось
 		 *
 		 * @details Отказ приходит возвращённым нулевым указателем, а не исключением:
 		 *          setlocale - функция языка C, и бросать ей нечего. Прежде отказ
@@ -7931,7 +8018,7 @@ string awh::fmk::icon(const bool end) noexcept {
 		"🏁","🧾","💶","💷","💴","💵"
 	};
 	/**
-	 * Потокобезопасный генератор случайных чисел (заводится один раз на поток)
+	 * @brief Потокобезопасный генератор случайных чисел (заводится один раз на поток)
 	 *
 	 * @note Зерно мешается с опознавателем потока, а не с адресом самого генератора:
 	 *       потоки, заведённые в один и тот же миг, получают тогда разные зёрна.
@@ -7985,7 +8072,7 @@ double awh::fmk::bytes(const string_view str) noexcept {
 				// Если текущий символ не является цифрой
 				} else if(!ascii::isDigit(str[i])) {
 					/**
-					 * Если очередной символ является разделителем дробной части числа
+					 * @brief Если очередной символ является разделителем дробной части числа
 					 *
 					 * @details Разделитель принимается за часть числа, а не за начало
 					 *          обозначения размерности: запись вида «1.5 Mb» задаёт
@@ -8176,7 +8263,7 @@ size_t awh::fmk::bpsSize(const string_view str) noexcept {
 				// Если текущий символ не является цифрой
 				} else if(!ascii::isDigit(str[i])) {
 					/**
-					 * Если очередной символ является разделителем дробной части числа
+					 * @brief Если очередной символ является разделителем дробной части числа
 					 *
 					 * @details Разделитель принимается за часть числа, а не за начало
 					 *          обозначения размерности: запись вида «1.5 Mb» задаёт

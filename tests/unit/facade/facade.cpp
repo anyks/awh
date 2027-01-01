@@ -714,7 +714,7 @@ TEST_F(FacadeFixture, ClientLifecycle) {
 	/**
 	 * Устанавливаем функцию обратного вызова изменения статуса клиента
 	 */
-	client->on <void (const event::status_t)> ("status", [&client, &listener, &outcome, &finishing](const event::status_t status) noexcept -> void {
+	client->on <void (const event::status_t)> ("status", [&client](const event::status_t status) noexcept -> void {
 		// Если клиент запущен, подключаемся к уже слушающему собеседнику
 		if(status == event::status_t::LAUNCHED)
 			// Подключаем клиента к слушателю на локальной петле
@@ -3409,7 +3409,7 @@ TEST_F(FacadeFixture, DatagramEchoDeliveredWithoutListen) {
 	/**
 	 * Устанавливаем функцию обратного вызова изменения статуса сервера
 	 */
-	server->on <void (const event::status_t)> ("status", [&server, &client, &outcome](const event::status_t status) noexcept -> void {
+	server->on <void (const event::status_t)> ("status", [&client](const event::status_t status) noexcept -> void {
 		// Если сервер запущен, поднимаем клиента без объявления прослушивания
 		if(status == event::status_t::LAUNCHED)
 			// Поднимаем клиента неблокирующе в работающем цикле сервера
@@ -3418,7 +3418,7 @@ TEST_F(FacadeFixture, DatagramEchoDeliveredWithoutListen) {
 	/**
 	 * Устанавливаем функцию обратного вызова статуса клиента
 	 */
-	client->on <void (const event::status_t)> ("status", [&client, &outcome](const event::status_t status) noexcept -> void {
+	client->on <void (const event::status_t)> ("status", [&client](const event::status_t status) noexcept -> void {
 		// Если клиент запущен, подключаемся к датаграммному серверу
 		if(status == event::status_t::LAUNCHED)
 			// Подключаем клиента к серверу на локальной петле
@@ -3427,7 +3427,7 @@ TEST_F(FacadeFixture, DatagramEchoDeliveredWithoutListen) {
 	/**
 	 * Устанавливаем функцию обратного вызова установки соединения клиента
 	 */
-	client->on <void (const bool)> ("connect", [&client, &outcome](const bool ok) noexcept -> void {
+	client->on <void (const bool)> ("connect", [&client](const bool ok) noexcept -> void {
 		// Если соединение установлено, отправляем эталонное тело серверу
 		if(ok)
 			// Отправляем тело датаграммного эха серверу
@@ -3900,7 +3900,7 @@ TEST_F(FacadeFixture, ClientDeadPortRefusalReported) {
 	/**
 	 * Устанавливаем функцию обратного вызова изменения статуса сервера
 	 */
-	server->on <void (const event::status_t)> ("status", [&server, &client](const event::status_t status) noexcept -> void {
+	server->on <void (const event::status_t)> ("status", [&client](const event::status_t status) noexcept -> void {
 		// Если сервер запущен, поднимаем клиента без прослушивания
 		if(status == event::status_t::LAUNCHED)
 			// Поднимаем клиента неблокирующе в работающем цикле сервера
@@ -4050,7 +4050,7 @@ TEST_F(FacadeFixture, DatagramTrafficCallbackDelivered) {
 	/**
 	 * Устанавливаем функцию обратного вызова изменения статуса сервера
 	 */
-	server->on <void (const event::status_t)> ("status", [&server, &client](const event::status_t status) noexcept -> void {
+	server->on <void (const event::status_t)> ("status", [&client](const event::status_t status) noexcept -> void {
 		// Если сервер запущен, поднимаем клиента без объявления прослушивания
 		if(status == event::status_t::LAUNCHED)
 			// Поднимаем клиента неблокирующе в работающем цикле сервера
@@ -4206,7 +4206,7 @@ TEST_F(FacadeFixture, ServerPeerContextAndPauseAfterConnect) {
 	/**
 	 * Подписываем чтение сервером на соединённом клиенте: контекст, пауза и эхо
 	 */
-	server->on <void (const event::id_t, const uint8_t *, const size_t, void *)> ("read", [&server, &outcome, &finishing](const event::id_t cid, const uint8_t * buffer, const size_t size, void *) noexcept -> void {
+	server->on <void (const event::id_t, const uint8_t *, const size_t, void *)> ("read", [&server, &outcome](const event::id_t cid, const uint8_t * buffer, const size_t size, void *) noexcept -> void {
 		// Устанавливаем контекст принятого клиента после установки соединения
 		outcome.contextSet = server->setContext(cid, reinterpret_cast <void *> (static_cast <uintptr_t> (4242)));
 		// Приостанавливаем принятого клиента после установки соединения
@@ -5370,7 +5370,7 @@ TEST_F(FacadeFixture, ServerDestroyListenerWithLivePeer) {
 	/**
 	 * Устанавливаем функцию обратного вызова чтения эха клиентом
 	 */
-	client->on <void (const uint8_t *, const size_t)> ("read", [&server, &client, &outcome, &finishing, eid](const uint8_t * buffer, const size_t size) noexcept -> void {
+	client->on <void (const uint8_t *, const size_t)> ("read", [&server, &outcome, &finishing, eid](const uint8_t * buffer, const size_t size) noexcept -> void {
 		// Накапливаем эхо клиентом
 		outcome.body.append(reinterpret_cast <const char *> (buffer), size);
 		// Ожидаемое состояние флага завершения (проверка ещё не завершена)

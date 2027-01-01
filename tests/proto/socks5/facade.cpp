@@ -355,6 +355,10 @@ namespace {
 		bool secondMatched = false;
 		// Накопленное клиентом принятое
 		std::string received;
+		// Номер потока, которым клиент принял отражённую запись туннеля
+		uint64_t streamSid = 0;
+		// Признак получения клиентом записи туннеля откликом потока
+		bool streamed = false;
 	};
 	// Предел ожидания отклика цикла событий на остановку в секундах
 	static constexpr uint32_t SHUTDOWN_TIMEOUT = 5;
@@ -399,6 +403,8 @@ namespace {
 			bool _authOk;
 			// Протокол транспорта прогона (TCP либо SCTP)
 			event::protocol_t _transport;
+			// Признак туннеля записей потоков: цель живёт транспортом SCTP SOCK_SEQPACKET
+			bool _streamTunnel;
 		private:
 			// Объект DNS-резолвера клиента (обязан переживать фасад клиента)
 			awh::unit::dns_t _dns;
@@ -485,6 +491,19 @@ namespace {
 				// Возвращаем принятое эхом отправителю
 				this->_origin->send(eid, buffer, size);
 			}
+			/**
+			 * @brief Метод обработки принятого сервером-эхо сообщения потока
+			 *
+			 * @param cid  идентификатор принятого клиента
+			 * @param sid  номер потока принятого сообщения
+			 * @param data принятое сообщение потока
+			 * @param fin  признак завершения потока
+			 *
+			 */
+			void originStream(const event::id_t cid, const uint64_t sid, const std::string & data, const bool fin) noexcept {
+				// Отражаем принятое сообщение отправителю тем же потоком
+				this->_origin->send(cid, sid, data.data(), data.size(), fin);
+			}
 		private:
 			/**
 			 * @brief Метод обработки изменения статуса сервера SOCKS5 в роли прокси
@@ -542,8 +561,35 @@ namespace {
 					// Выходим из метода
 					return;
 				}
-				// Отправляем запрос пользователя сквозь туннель
-				this->_result.sendReturn = this->_client->send(this->_payload.data(), this->_payload.size());
+				// Если туннель несёт записи потоков — запрос уходит записью потока с завершением
+				if(this->_streamTunnel){
+					// Отправляем запрос пользователя записью потока сквозь туннель
+					this->_result.sendReturn = this->_client->send(static_cast <uint64_t> (7), this->_payload.data(), this->_payload.size(), true);
+				// Обычный туннель: запрос уходит потоком соединения
+				} else this->_result.sendReturn = this->_client->send(this->_payload.data(), this->_payload.size());
+			}
+			/**
+			 * @brief Метод обработки принятого клиентом сообщения потока туннеля
+			 *
+			 * @param sid  номер потока принятого сообщения
+			 * @param data принятое сообщение потока
+			 * @param fin  признак завершения потока
+			 *
+			 */
+			void clientStream(const uint64_t sid, const std::string & data, const bool) noexcept {
+				// Запоминаем номер потока принятой записи
+				this->_result.streamSid = sid;
+				// Помечаем получение записи откликом потока
+				this->_result.streamed = true;
+				// Накапливаем принятое клиентом
+				this->_result.received.append(data);
+				// Если клиент принял запись целиком
+				if(this->_result.received.size() >= this->_expected.size()){
+					// Запоминаем совпадение принятого клиентом с эталоном
+					this->_result.matched = (this->_result.received == this->_expected);
+					// Завершаем обмен и останавливаем цикл событий
+					this->finish();
+				}
 			}
 			/**
 			 * @brief Метод обработки принятого клиентом расшифрованного ответа
@@ -578,8 +624,8 @@ namespace {
 					this->_origin = std::make_unique <awh::server_t> (this->_security->server());
 				// Прогон без TLS к конечному узлу
 				else this->_origin = std::make_unique <awh::server_t> ();
-				// Создаём событие сервера-эхо потокового транспорта
-				this->_origin->init(event::family_t::IPV4, event::type_t::STREAM, this->_transport);
+				// Создаём событие сервера-эхо: туннель записей — SEQPACKET, иначе поток
+				this->_origin->init(event::family_t::IPV4, (this->_streamTunnel ? event::type_t::SEQPACKET : event::type_t::STREAM), this->_transport);
 				// Устанавливаем хост сервера-эхо на локальной петле
 				this->_origin->setHost("127.0.0.1");
 				// Устанавливаем порт прослушивания сервера-эхо
@@ -590,6 +636,8 @@ namespace {
 				this->_origin->on <void (const event::id_t, const event::id_t, const tls::coder::id_t)> ("accept", &Harness::originAccept, this, _1, _2, _3);
 				// Регистрируем коллбэк принятых сервером-эхо расшифрованных данных
 				this->_origin->on <void (const event::id_t, const uint8_t *, const size_t, void *)> ("read", &Harness::originRead, this, _1, _2, _3, _4);
+				// Регистрируем коллбэк принятых сервером-эхо сообщений потока
+				this->_origin->on <void (const event::id_t, const uint64_t, const std::string &, const bool)> ("stream", &Harness::originStream, this, _1, _2, _3, _4);
 				/**
 				 * Создаём фасад сервера SOCKS5 без DNS-резолвера: конечный узел туннеля
 				 * задан IP-литералом локальной петли, и разрешение имён прокси не нужно
@@ -597,8 +645,8 @@ namespace {
 				this->_proxy = std::make_unique <awh::server::socks5_t> ();
 				// Создаём событие прокси потокового транспорта
 				this->_proxy->init(event::family_t::IPV4, event::type_t::STREAM, this->_transport);
-				// Устанавливаем протокол транспорта исходящих соединений прокси
-				this->_proxy->targetTransport(event::type_t::STREAM, this->_transport);
+				// Устанавливаем транспорт исходящих соединений прокси по устройству прогона
+				this->_proxy->targetTransport((this->_streamTunnel ? event::type_t::SEQPACKET : event::type_t::STREAM), this->_transport);
 				// Устанавливаем хост прокси на локальной петле
 				this->_proxy->setHost("127.0.0.1");
 				// Устанавливаем порт прослушивания прокси
@@ -623,6 +671,8 @@ namespace {
 				this->_client = std::make_unique <awh::client::socks5_t> (this->_ctl, &this->_dns);
 				// Создаём событие клиента потокового транспорта
 				this->_client->init(event::family_t::IPV4, event::type_t::STREAM, this->_transport);
+				// Устанавливаем транспорт цели туннеля по устройству прогона: SEQPACKET включает записи потоков
+				this->_client->targetTransport((this->_streamTunnel ? event::type_t::SEQPACKET : event::type_t::STREAM), this->_transport);
 				// Устанавливаем опции клиента: все стороны на одном потоке цикла, блокирующая запись встала бы намертво
 				this->_client->setOptions(event::options::NO_SIGPIPE | event::options::NO_IO_BLOCK | event::options::TCP_NO_DELAY);
 				// Устанавливаем адрес прокси на локальной петле
@@ -637,6 +687,8 @@ namespace {
 				this->_client->on <void (const bool)> ("connect", &Harness::clientConnect, this, _1);
 				// Регистрируем коллбэк принятого клиентом расшифрованного ответа
 				this->_client->on <void (const uint8_t *, const size_t)> ("read", &Harness::clientRead, this, _1, _2);
+				// Регистрируем коллбэк принятых клиентом сообщений потока туннеля
+				this->_client->on <void (const uint64_t, const std::string &, const bool)> ("stream", &Harness::clientStream, this, _1, _2, _3);
 				// Обещание завершения работы фонового потока цикла событий
 				std::promise <void> finished;
 				// Ожидание завершения работы фонового потока цикла событий
@@ -695,11 +747,12 @@ namespace {
 			 * @param proxyPort  порт прослушивания прокси на локальной петле
 			 * @param security   тестовое окружение транспортной безопасности
 			 * @param transport  протокол транспорта прогона (TCP либо SCTP)
+			 * @param streamTunnel признак туннеля записей потоков поверх SCTP SOCK_SEQPACKET к цели
 			 *
 			 */
-			Harness(const bool tls, const bool authOk, const uint16_t originPort, const uint16_t proxyPort, Security * security, const event::protocol_t transport = event::protocol_t::TCP) noexcept :
+			Harness(const bool tls, const bool authOk, const uint16_t originPort, const uint16_t proxyPort, Security * security, const event::protocol_t transport = event::protocol_t::TCP, const bool streamTunnel = false) noexcept :
 			 _security(security), _originPort(originPort), _proxyPort(proxyPort),
-			 _tls(tls), _authOk(authOk), _transport(transport), _dns(awh::event::family_t::IPV4), _ctl(0),
+			 _tls(tls), _authOk(authOk), _transport(transport), _streamTunnel(streamTunnel), _dns(awh::event::family_t::IPV4), _ctl(0),
 			 _payload{""}, _expected{""}, _finishing(false) {
 				// Устанавливаем запрос пользователя сквозь туннель
 				this->_payload = "GET / HTTP/1.1\r\nHost: tunnel.target\r\nConnection: close\r\n\r\n";
@@ -1302,6 +1355,39 @@ TEST_F(Socks5FacadeTest, TunnelOverSocks5Sctp){
 	EXPECT_GT(result.sendReturn, 0u);
 	// Проверяем, что клиентский send() принял вторую датаграмму целиком
 	// Проверяем, что принятое клиентом эхо туннеля побайтово совпало с запросом
+	EXPECT_TRUE(result.matched);
+}
+/**
+ * @brief Тест туннеля записей потоков сквозь SOCKS5-прокси поверх SCTP SOCK_SEQPACKET
+ *
+ * @details Запрос клиента уходит записью потока с номером и признаком завершения,
+ *          прокси перекладывает записи целевому узлу сообщениями SCTP с тем же номером
+ *          потока, сервер-эхо отражает сообщение тем же потоком, и клиент обязан
+ *          принять отражённое откликом потока с тем же номером
+ *
+ */
+TEST_F(Socks5FacadeTest, TunnelRecordsOverSocks5Seqpacket){
+	// Проверяем готовность тестового окружения транспортной безопасности
+	ASSERT_TRUE(this->_security->ready()) << "security environment is not ready";
+	// Создаём интеграционное окружение фасада туннеля записей поверх SCTP SOCK_SEQPACKET к цели
+	Harness harness(false, true, this->pickPort(), this->pickPort(), this->_security.get(), event::protocol_t::SCTP, true);
+	// Запускаем прогон обмена записями потоков через SOCKS5-прокси
+	const result_t result = harness.execute(20000);
+	// Проверяем, что прогон не прерван сторожевым таймаутом
+	ASSERT_FALSE(result.timedOut) << "socks5 seqpacket tunnel exchange timed out";
+	// Проверяем, что туннель через прокси установлен
+	ASSERT_TRUE(result.connected);
+	// Проверяем, что обмен завершён штатно
+	ASSERT_TRUE(result.completed);
+	// Проверяем, что прокси вызвал коллбэк аутентификации клиента
+	EXPECT_TRUE(result.authSeen);
+	// Проверяем, что клиентская потоковая отправка приняла запрос целиком
+	EXPECT_GT(result.sendReturn, 0u);
+	// Проверяем, что клиент принял отражённое откликом потока
+	EXPECT_TRUE(result.streamed);
+	// Проверяем, что отражённая запись несёт отправленный номер потока
+	EXPECT_EQ(result.streamSid, static_cast <uint64_t> (7));
+	// Проверяем, что принятое клиентом эхо записи побайтово совпало с запросом
 	EXPECT_TRUE(result.matched);
 }
 #endif

@@ -694,9 +694,9 @@ TEST_F(DNSUnitFixture, IcmpPingUnknownIdRejected) {
 	// Инициализируем клиента
 	ASSERT_TRUE(icmp.init(awh::event::family_t::IPV4));
 	// Пинг с неизвестным идентификатором обязан запуститься синхронным обменом петли
-	ASSERT_TRUE(icmp.ping(424242, 1, awh::unit::icmp_t::mode_t::SYNC));
+	ASSERT_TRUE(icmp.ping(static_cast <awh::unit::icmp_t::id_t> (424242), 1, awh::unit::icmp_t::mode_t::SYNC));
 	// Асинхронный пинг после синхронного обязан отказать ожиданием либо запуститься штатно
-	(void) icmp.ping(424242, 1, awh::unit::icmp_t::mode_t::ASYNC);
+	(void) icmp.ping(static_cast <awh::unit::icmp_t::id_t> (424242), 1, awh::unit::icmp_t::mode_t::ASYNC);
 	// Пинг с нулевым идентификатором обязан отказать после ожидания
 	ASSERT_FALSE(icmp.ping(0, 1, awh::unit::icmp_t::mode_t::ASYNC));
 }

@@ -33,11 +33,11 @@
 /**
  * Подключаем заголовочный файл проекта
  */
+#include "../../include/sys/fmk.hpp"
+#include "../../include/sys/log.hpp"
 #include "../../include/sys/macro/lib.hpp"
 #include "../../include/sys/macro/global.hpp"
 #include "../../include/container/buffer.hpp"
-#include "../../include/sys/fmk.hpp"
-#include "../../include/sys/log.hpp"
 
 /**
  * Используем стандартное пространство имён
@@ -255,19 +255,19 @@ bool awh::Buffer::rss(const size_t size) noexcept {
  * @param flag    флаг важности сообщения
  *
  */
-void awh::Buffer::error([[maybe_unused]] const char * func, const char * message, const awh::log::flag_t flag) const noexcept {
+void awh::Buffer::error([[maybe_unused]] const char * func, const char * message, const log::flag_t flag) const noexcept {
 	/**
 	 * Если включён режим отладки
 	 */
 	#if defined(DEBUG_MODE)
 		// Записываем ошибку в лог
-		awh::log::debug("%s", func, {}, flag, message);
+		log::debug("%s", func, {}, flag, message);
 	/**
 	 * Если режим отладки не включён
 	 */
 	#else
 		// Записываем ошибку в лог
-		awh::log::print("%s", flag, message);
+		log::print("%s", flag, message);
 	#endif
 }
 /**
@@ -402,6 +402,13 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Iterator <uint64_t> awh::Bu
 template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Iterator <float> awh::Buffer::end <float> () noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Iterator <double> awh::Buffer::end <double> () noexcept;
 /**
+ * Если long long и unsigned long long являются самостоятельными типами
+ */
+#if defined(__AWH_DISTINCT_LONG_LONG_TYPES__)
+	template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Iterator <long long> awh::Buffer::end <long long> () noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Iterator <unsigned long long> awh::Buffer::end <unsigned long long> () noexcept;
+#endif
+/**
  * Реализация под операционные системы кроме Sun Solaris
  */
 #if !defined(__sun__)
@@ -444,6 +451,13 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Iterator <int64_t> awh::Buf
 template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Iterator <uint64_t> awh::Buffer::begin <uint64_t> () noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Iterator <float> awh::Buffer::begin <float> () noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Iterator <double> awh::Buffer::begin <double> () noexcept;
+/**
+ * Если long long и unsigned long long являются самостоятельными типами
+ */
+#if defined(__AWH_DISTINCT_LONG_LONG_TYPES__)
+	template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Iterator <long long> awh::Buffer::begin <long long> () noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Iterator <unsigned long long> awh::Buffer::begin <unsigned long long> () noexcept;
+#endif
 /**
  * Реализация под операционные системы кроме Sun Solaris
  */
@@ -505,6 +519,13 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <uint64_t> a
 template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <float> awh::Buffer::end <float> () const noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <double> awh::Buffer::end <double> () const noexcept;
 /**
+ * Если long long и unsigned long long являются самостоятельными типами
+ */
+#if defined(__AWH_DISTINCT_LONG_LONG_TYPES__)
+	template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <long long> awh::Buffer::end <long long> () const noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <unsigned long long> awh::Buffer::end <unsigned long long> () const noexcept;
+#endif
+/**
  * Объявляем прототипы для метода получения конечного константного итератора
  */
 template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <int8_t> awh::Buffer::cend <int8_t> () const noexcept;
@@ -517,6 +538,13 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <int64_t> aw
 template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <uint64_t> awh::Buffer::cend <uint64_t> () const noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <float> awh::Buffer::cend <float> () const noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <double> awh::Buffer::cend <double> () const noexcept;
+/**
+ * Если long long и unsigned long long являются самостоятельными типами
+ */
+#if defined(__AWH_DISTINCT_LONG_LONG_TYPES__)
+	template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <long long> awh::Buffer::cend <long long> () const noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <unsigned long long> awh::Buffer::cend <unsigned long long> () const noexcept;
+#endif
 /**
  * Реализация под операционные системы кроме Sun Solaris
  */
@@ -581,6 +609,13 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <uint64_t> a
 template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <float> awh::Buffer::begin <float> () const noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <double> awh::Buffer::begin <double> () const noexcept;
 /**
+ * Если long long и unsigned long long являются самостоятельными типами
+ */
+#if defined(__AWH_DISTINCT_LONG_LONG_TYPES__)
+	template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <long long> awh::Buffer::begin <long long> () const noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <unsigned long long> awh::Buffer::begin <unsigned long long> () const noexcept;
+#endif
+/**
  * Объявляем прототипы для метода получения начального константного итератора
  */
 template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <int8_t> awh::Buffer::cbegin <int8_t> () const noexcept;
@@ -593,6 +628,13 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <int64_t> aw
 template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <uint64_t> awh::Buffer::cbegin <uint64_t> () const noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <float> awh::Buffer::cbegin <float> () const noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <double> awh::Buffer::cbegin <double> () const noexcept;
+/**
+ * Если long long и unsigned long long являются самостоятельными типами
+ */
+#if defined(__AWH_DISTINCT_LONG_LONG_TYPES__)
+	template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <long long> awh::Buffer::cbegin <long long> () const noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ awh::Buffer::Const_Iterator <unsigned long long> awh::Buffer::cbegin <unsigned long long> () const noexcept;
+#endif
 /**
  * Реализация под операционные системы кроме Sun Solaris
  */
@@ -640,6 +682,13 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Buffer::pop <uint64_t> () noex
 template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Buffer::pop <float> () noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Buffer::pop <double> () noexcept;
 /**
+ * Если long long и unsigned long long являются самостоятельными типами
+ */
+#if defined(__AWH_DISTINCT_LONG_LONG_TYPES__)
+	template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Buffer::pop <long long> () noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::Buffer::pop <unsigned long long> () noexcept;
+#endif
+/**
  * Реализация под операционные системы кроме Sun Solaris
  */
 #if !defined(__sun__)
@@ -686,6 +735,13 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::Buffer::count <int64_t> () c
 template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::Buffer::count <uint64_t> () const noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::Buffer::count <float> () const noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::Buffer::count <double> () const noexcept;
+/**
+ * Если long long и unsigned long long являются самостоятельными типами
+ */
+#if defined(__AWH_DISTINCT_LONG_LONG_TYPES__)
+	template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::Buffer::count <long long> () const noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ size_t awh::Buffer::count <unsigned long long> () const noexcept;
+#endif
 /**
  * Реализация под операционные системы кроме Sun Solaris
  */
@@ -835,7 +891,7 @@ T awh::Buffer::at(const size_t index) const noexcept {
 			// Выполняем копирование данных контейнера
 			::memcpy(&result, &this->_buffer[0] + offset, size);
 		// Если данных нет в буфере
-		else this->error(__PRETTY_FUNCTION__, ("There is no data in the buffer at INDEX=" + to_string(index)).c_str(), awh::log::flag_t::WARNING);
+		else this->error(__PRETTY_FUNCTION__, ("There is no data in the buffer at INDEX=" + to_string(index)).c_str(), log::flag_t::WARNING);
 	}
 	// Возвращаем результат
 	return result;
@@ -892,7 +948,7 @@ void awh::Buffer::set(const T value, const size_t index) noexcept {
 			// Выполняем установку значения
 			::memcpy(&this->_buffer[0] + offset, &value, size);
 		// Если данных нет в буфере
-		else this->error(__PRETTY_FUNCTION__, ("There is no data in the buffer at INDEX=" + to_string(index)).c_str(), awh::log::flag_t::WARNING);
+		else this->error(__PRETTY_FUNCTION__, ("There is no data in the buffer at INDEX=" + to_string(index)).c_str(), log::flag_t::WARNING);
 	}
 }
 /**
@@ -985,8 +1041,8 @@ void * awh::Buffer::prepare(const size_t size) noexcept {
 		// Формируем сообщение об ошибке
 		string message = "There is not enough memory in the reserved buffer to add a new portion of data";
 			// Формируем подробное сообщение об ошибке
-			message = "You are trying to map " + awh::fmk::bytes(static_cast <double> (this->size() + size)) +
-			          " of data into a " + awh::fmk::bytes(static_cast <double> (this->_range.maxMemory)) + " data buffer, which is impossible";
+			message = "You are trying to map " + fmk::bytes(static_cast <double> (this->size() + size)) +
+			          " of data into a " + fmk::bytes(static_cast <double> (this->_range.maxMemory)) + " data buffer, which is impossible";
 		// Записываем ошибку в лог
 		this->error(__PRETTY_FUNCTION__, message.c_str());
 		// Возвращаем пустое значение
@@ -1087,6 +1143,13 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::Buffer::push(const int64_t) no
 template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::Buffer::push(const uint64_t) noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::Buffer::push(const float) noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::Buffer::push(const double) noexcept;
+/**
+ * Если long long и unsigned long long являются самостоятельными типами
+ */
+#if defined(__AWH_DISTINCT_LONG_LONG_TYPES__)
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::Buffer::push(const long long) noexcept;
+	template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::Buffer::push(const unsigned long long) noexcept;
+#endif
 /**
  * Реализация под операционные системы кроме Sun Solaris
  */

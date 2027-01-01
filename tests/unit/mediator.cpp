@@ -134,7 +134,7 @@ TEST_F(DNSUnitFixture, MediatorRelaysBetweenPeers) {
 	/**
 	 * Устанавливаем функцию обратного вызова запуска сервера-эхо
 	 */
-	origin.on <void (const event::status_t)> ("status", [&origin, &mediator, &originPort, &outcome, &mediatorId](const event::status_t status) noexcept -> void {
+	origin.on <void (const event::status_t)> ("status", [&origin, &mediator, &outcome, &mediatorId](const event::status_t status) noexcept -> void {
 		// Только при первом запуске ведём сценарий целиком
 		if(status != event::status_t::LAUNCHED)
 			// Выходим из функции: сценарий уже отработан
