@@ -77,6 +77,79 @@ TEST_F(AuthFixture, CreateDefaultsTest){
 }
 
 /**
+ * @brief Метод проверки настроек режима строгости и сроков жизни подписи
+ *
+ * @details Режим строгости, допуск часов, пределы жизни подписи и одноразового
+ *          значения обязаны устанавливаться и читаться обратно без изменений,
+ *          а штамп истечения подписи обязан попадать в Signature-Input
+ *
+ */
+TEST_F(AuthFixture, ModeAndLifetimeSettingsTest){
+	// Создаём модуль авторизации на стороне сервера
+	std::unique_ptr <auth_t> server = this->make(owner_t::SERVER);
+	// Режим строгости по умолчанию обязан быть простым
+	ASSERT_EQ(server->mode(), auth_t::mode_t::SIMPLE);
+	// Устанавливаем строгий режим строгости проверки
+	server->mode(auth_t::mode_t::STRICT);
+	// Режим строгости обязан прочитаться обратно
+	ASSERT_EQ(server->mode(), auth_t::mode_t::STRICT);
+	// Возвращаем простой режим строгости проверки
+	server->mode(auth_t::mode_t::SIMPLE);
+	// Устанавливаем допуск расхождения часов в секундах
+	server->clockSkew(120);
+	// Допуск расхождения часов обязан прочитаться обратно
+	ASSERT_EQ(server->clockSkew(), static_cast <uint64_t> (120));
+	// Устанавливаем предел жизни подписи без истечения
+	server->signMaxAge(300);
+	// Предел жизни подписи обязан прочитаться обратно
+	ASSERT_EQ(server->signMaxAge(), static_cast <uint64_t> (300));
+	// Устанавливаем предел жизни одноразового значения
+	server->nonceMaxAge(600);
+	// Предел жизни одноразового значения обязан прочитаться обратно
+	ASSERT_EQ(server->nonceMaxAge(), static_cast <uint64_t> (600));
+	// Сбрасываем предел жизни подписи нулём — без лимита
+	server->signMaxAge(0);
+	// Сброшенный предел жизни подписи обязан прочитаться нулём
+	ASSERT_EQ(server->signMaxAge(), static_cast <uint64_t> (0));
+	// Создаём модуль авторизации на стороне клиента
+	std::unique_ptr <auth_t> client = this->make(owner_t::CLIENT);
+	// Устанавливаем схему подписи HMAC с алгоритмом SHA-256
+	client->type(type_t::HMAC, hash_t::SHA256);
+	// Устанавливаем секретный ключ подписи
+	client->key("shared-secret-key");
+	// Устанавливаем идентификатор ключа подписи
+	client->keyId("test-key");
+	// Устанавливаем штамп истечения подписи
+	client->signExpires(4102444800ULL);
+	// Добавляем покрываемый подписью компонент метода запроса
+	client->component("@method", "POST");
+	// Добавляем покрываемый подписью компонент авторитета запроса
+	client->component("@authority", "example.com");
+	// Добавляем покрываемый подписью компонент пути запроса
+	client->component("@path", "/foo");
+	// Контейнер для набора заголовков подписи
+	std::vector <std::pair <std::string, std::string>> headers;
+	// Формируем набор заголовков подписи
+	client->headers(headers);
+	// Проверяем что заголовок Signature-Input содержит штамп истечения
+	ASSERT_NE(headers.at(0).second.find("expires=4102444800"), std::string::npos);
+	// Создаём DIGEST-клиента для проверки opaque
+	std::unique_ptr <auth_t> digest = this->make(owner_t::CLIENT);
+	// Устанавливаем схему DIGEST-авторизации
+	digest->type(type_t::DIGEST);
+	// Устанавливаем логин пользователя
+	digest->user("Mufasa");
+	// Устанавливаем пароль пользователя
+	digest->pass("Circle Of Life");
+	// Устанавливаем параметры HTTP-запроса
+	digest->uri("/dir/index.html");
+	// Разбираем вызов сервера с параметром opaque
+	ASSERT_TRUE(digest->parse("Digest realm=\"test-realm\", qop=\"auth\", nonce=\"abc123def\", opaque=\"op4que\", algorithm=MD5"));
+	// Разобранный opaque обязан отразиться в учётных данных
+	ASSERT_NE(digest->header().find("opaque=\"op4que\""), std::string::npos);
+}
+
+/**
  * @brief Метод проверки формирования учётных данных BASIC на стороне клиента
  *
  */
