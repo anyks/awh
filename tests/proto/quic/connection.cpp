@@ -3401,6 +3401,92 @@ TEST_F(QuicFixture, ConnectionAckRangeMergeTest){
 }
 
 /**
+ * @brief Тест точного бюджета фрейма ACK с большим числом диапазонов и ECN (RFC 9000 §19.3)
+ *
+ * @details Оценка размера ACK по постоянному запасу на диапазон обрезала бы
+ *          диапазоны, которые фактически помещаются в датаграмму. Проверяем, что
+ *          собранное подтверждение умещает все принятые диапазоны и счётчики ECN,
+ *          не выходя за пределы датаграммы
+ *
+ */
+TEST_F(QuicFixture, ConnectionAckBudgetTest){
+	// Создаём соединение клиента
+	connection_t client(endpoint_t::CLIENT, this->_security->context(endpoint_t::CLIENT));
+	// Создаём соединение сервера
+	connection_t server(endpoint_t::SERVER, this->_security->context(endpoint_t::SERVER));
+	// Подготавливаем соединение клиента
+	::setup(client);
+	// Подготавливаем соединение сервера
+	::setup(server);
+	// Начинаем соединение клиентом
+	ASSERT_EQ(client.connect(), status_t::OK);
+	// Тестовые часы в миллисекундах
+	uint64_t now = 1000;
+	// Устанавливаем соединение полностью
+	ASSERT_TRUE(::establish(client, server, now));
+	// Нагрузка пакета с ack-eliciting фреймом PING
+	std::string payload = "";
+	// Собираем фрейм PING
+	frame::serialize::ping(payload);
+	// Базовый номер внедряемых пакетов сервера
+	static constexpr uint64_t BASE = 10000;
+	// Число внедряемых пакетов с разрывами
+	static constexpr size_t COUNT = 32;
+	/**
+	 * Внедряем пакеты через один: каждый принятый номер образует отдельный диапазон
+	 * ACK, а маркировка ECT(0) добавляет в ответ счётчики ACK_ECN
+	 */
+	for(size_t i = 0; i < COUNT; i++)
+		// Доставляем клиенту пакет с номером BASE + 2*i и маркировкой ECT(0)
+		ASSERT_EQ(::inject(server, client, (BASE + (i * 2)), payload, now, awh::event::ecn_t::ECT0), status_t::OK);
+	// Буфер исходящей датаграммы клиента
+	std::string datagram = "";
+	// Извлекаем датаграмму с собранным подтверждением
+	ASSERT_TRUE(client.write(datagram, now));
+	// Проверяем что датаграмма не превышает предельный размер пути
+	ASSERT_LE(datagram.size(), static_cast <size_t> (connection_t::MAX_DATAGRAM_SIZE));
+	// Расшифрованная нагрузка пакета клиента
+	std::string plain = "";
+	// Снимаем защиту с пакета клиента
+	ASSERT_TRUE(::unseal(server, datagram, plain));
+	// Разобранный фрейм подтверждения
+	frame::ack_t frame;
+	// Количество потреблённых октетов фрейма
+	size_t consumed = 0;
+	// Код ошибки транспорта
+	awh::proto::quic::error_t error = awh::proto::quic::error_t::NO_ERROR;
+	// Разбираем фрейм подтверждения
+	ASSERT_EQ(frame::parser::ack(reinterpret_cast <const uint8_t *> (plain.data()), plain.size(), frame, consumed, error), status_t::OK);
+	// Проверяем что нагрузка содержит только разобранный фрейм ACK
+	ASSERT_EQ(consumed, plain.size());
+	// Проверяем что счётчики ECN возвращены в составе ACK_ECN
+	ASSERT_TRUE(frame.hasEcn);
+	// Проверяем что учтены все маркированные внедрённые пакеты
+	ASSERT_GE(frame.ect0, static_cast <uint64_t> (COUNT));
+	/**
+	 * Проверяем что в фрейм попали все внедрённые диапазоны: первый диапазон
+	 * содержит наибольший номер и передаётся всегда, остальные набираются до бюджета
+	 */
+	for(size_t i = 0; i < COUNT; i++){
+		// Номер очередного внедрённого пакета
+		const uint64_t number = (BASE + (i * 2));
+		// Признак найденного диапазона
+		bool found = false;
+		/**
+		 * Перебираем диапазоны собранного подтверждения
+		 */
+		for(auto & range : frame.ranges)
+			// Проверяем вхождение номера пакета в диапазон
+			found = (found || ((number >= range.low) && (number <= range.high)));
+		// Проверяем что диапазон внедрённого пакета попал в фрейм
+		ASSERT_TRUE(found);
+	}
+	// Проверяем отсутствие ошибки транспорта на обоих эндпоинтах
+	ASSERT_EQ(client.error(), awh::proto::quic::error_t::NO_ERROR);
+	ASSERT_EQ(server.error(), awh::proto::quic::error_t::NO_ERROR);
+}
+
+/**
  * @brief Тест хендшейка на переставляющем пакеты пути (RFC 9000 §7.5)
  *
  * @details Флайт хендшейка не помещается в одну датаграмму, и сеть вправе доставить

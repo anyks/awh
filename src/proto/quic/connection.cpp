@@ -4429,45 +4429,71 @@ bool awh::proto::quic::Connection::payload(const level_t level, const size_t bud
 	 * хотя бы на фрейм с одним диапазоном. Уровень ранних данных подтверждений
 	 * не несёт: они относятся к состоянию, согласуемому хендшейком (RFC 9000 §12.4)
 	 */
-	if((level != level_t::EARLY_DATA) && item.ackElicited && !item.ranges.empty() && (budget >= (CONTROL_OVERHEAD + 16))){
-		// Формируем фрейм подтверждения приёма пакетов
-		frame::ack_t frame;
-		// Вычисляем задержку подтверждения в миллисекундах
+	if((level != level_t::EARLY_DATA) && item.ackElicited && !item.ranges.empty()){
+		// Задержка подтверждения в миллисекундах
 		const uint64_t delay = ((this->_times.now > item.ackTime) ? (this->_times.now - item.ackTime) : 0);
+		// Задержка подтверждения в единицах ack_delay_exponent (RFC 9000 §13.2.5)
+		const uint64_t encoded = ((this->space(level) == space_t::APPLICATION) ? ((delay * 1000) >> this->_transport.local.ackDelayExponent) : (delay * 1000));
+		// Признак возврата счётчиков ECN в составе фрейма ACK_ECN
+		const bool ecn = ((item.ect0 > 0) || (item.ect1 > 0) || (item.ce > 0));
+		// Размер заголовка ACK с одним диапазоном в октетах (RFC 9000 §19.3)
+		size_t size = (1 + varint::size(item.ranges.front().high) + varint::size(encoded) + varint::size(0) + varint::size(item.ranges.front().high - item.ranges.front().low));
 		/**
-		 * Кодируем задержку в микросекундах с показателем степени. Показатель
-		 * ack_delay_exponent относится только к пространству приложения: в
-		 * пространствах Initial и Handshake задержка кодируется показателем 0, иначе
-		 * пир декодирует её в 2^exponent раз меньше отправленной (RFC 9000 §18.2/§13.2.5)
+		 * Счётчики ECN входят в тот же бюджет: без их учёта фрейм ACK_ECN с крупными
+		 * значениями мог бы выйти за предел датаграммы и погубить её целиком
 		 */
-		frame.delay = ((this->space(level) == space_t::APPLICATION) ? ((delay * 1000) >> this->_transport.local.ackDelayExponent) : (delay * 1000));
-		/**
-		 * Оцениваем количество диапазонов, помещающихся в бюджет: заголовок фрейма
-		 * занимает до 25 октетов, каждый дополнительный диапазон - до 16. Первый
-		 * диапазон содержит наибольший принятый номер и передаётся всегда, остальные
-		 * при нехватке места отбрасываются - фрейм ACK не обязан быть полным (RFC 9000 §13.2.3)
-		 */
-		const size_t count = ::min(((budget - CONTROL_OVERHEAD) / 16), item.ranges.size());
-		// Копируем диапазоны, помещающиеся в бюджет датаграммы
-		frame.ranges.assign(item.ranges.begin(), item.ranges.begin() + static_cast <ptrdiff_t> (count));
-		/**
-		 * Если в пространстве принимались маркированные пакеты, возвращаем счётчики
-		 * маркировок эхом: пир судит по их приросту о перегрузке пути (RFC 9000 §13.4.1)
-		 */
-		if((frame.hasEcn = ((item.ect0 > 0) || (item.ect1 > 0) || (item.ce > 0)))){
-			// Устанавливаем счётчик принятых пакетов с маркировкой ECT(0)
-			frame.ect0 = item.ect0;
-			// Устанавливаем счётчик принятых пакетов с маркировкой ECT(1)
-			frame.ect1 = item.ect1;
-			// Устанавливаем счётчик принятых пакетов с маркировкой CE
-			frame.ce = item.ce;
+		if(ecn)
+			// Добавляем размер трёх счётчиков ECN
+			size += (varint::size(item.ect0) + varint::size(item.ect1) + varint::size(item.ce));
+		// Если бюджета хватает хотя бы на первый диапазон
+		if(budget >= size){
+			// Количество диапазонов, помещающихся в бюджет (первый уже учтён)
+			size_t count = 1;
+			/**
+			 * Перебираем дополнительные диапазоны, прибавляя точный размер кодирования
+			 * разрыва, длины и возможного роста поля числа диапазонов (RFC 9000 §19.3)
+			 */
+			while(count < item.ranges.size()){
+				// Разрыв между предыдущим и очередным диапазонами
+				const uint64_t gap = (item.ranges[count - 1].low - item.ranges[count].high - 2);
+				// Длина очередного диапазона
+				const uint64_t length = (item.ranges[count].high - item.ranges[count].low);
+				// Прирост размера фрейма от очередного диапазона
+				const size_t extra = (varint::size(gap) + varint::size(length) + (varint::size(count) - varint::size(count - 1)));
+				// Если очередной диапазон не помещается в бюджет - прекращаем набор
+				if((size + extra) > budget)
+					// Прекращаем перебор диапазонов
+					break;
+				// Учитываем размер размещённого диапазона
+				size += extra;
+				// Считаем размещённый диапазон
+				count++;
+			}
+			// Формируем фрейм подтверждения приёма пакетов
+			frame::ack_t frame;
+			// Устанавливаем задержку подтверждения
+			frame.delay = encoded;
+			// Копируем диапазоны, помещающиеся в бюджет датаграммы
+			frame.ranges.assign(item.ranges.begin(), item.ranges.begin() + static_cast <ptrdiff_t> (count));
+			/**
+			 * Если в пространстве принимались маркированные пакеты, возвращаем счётчики
+			 * маркировок эхом: пир судит по их приросту о перегрузке пути (RFC 9000 §13.4.1)
+			 */
+			if((frame.hasEcn = ecn)){
+				// Устанавливаем счётчик принятых пакетов с маркировкой CE
+				frame.ce = item.ce;
+				// Устанавливаем счётчик принятых пакетов с маркировкой ECT(0)
+				frame.ect0 = item.ect0;
+				// Устанавливаем счётчик принятых пакетов с маркировкой ECT(1)
+				frame.ect1 = item.ect1;
+			}
+			// Собираем фрейм ACK
+			frame::serialize::ack(output, frame);
+			// Сбрасываем флаг необходимости отправки подтверждения
+			item.ackElicited = false;
+			// Сбрасываем флаг необходимости немедленного подтверждения
+			item.ackImmediate = false;
 		}
-		// Выполняем сборку фрейма ACK
-		frame::serialize::ack(output, frame);
-		// Сбрасываем флаг необходимости отправки подтверждения
-		item.ackElicited = false;
-		// Сбрасываем флаг необходимости немедленного подтверждения
-		item.ackImmediate = false;
 	}
 	// Если окно перегрузки исчерпано - отправляются только подтверждения (RFC 9002 §7)
 	if(limited){
