@@ -4289,6 +4289,248 @@ TEST_F(QuicFixture, CongestionControlTest){
 }
 
 /**
+ * @brief Тест выхода из замедленного старта и сокращения окна по CUBIC (RFC 9438 §4.6)
+ *
+ * @details Потеря в замедленном старте завершает его и сокращает окно с
+ *          множителем beta_cubic = 0.7, не опускаясь ниже минимального.
+ *          После восстановления кривая CUBIC продолжает рост окна
+ *
+ */
+TEST_F(QuicFixture, CubicLossReductionTest){
+	// Создаём соединение клиента
+	connection_t client(endpoint_t::CLIENT, this->_security->context(endpoint_t::CLIENT));
+	// Создаём соединение сервера
+	connection_t server(endpoint_t::SERVER, this->_security->context(endpoint_t::SERVER));
+	// Подготавливаем соединение клиента
+	::setup(client);
+	// Подготавливаем соединение сервера
+	::setup(server);
+	// Начинаем соединение клиентом
+	ASSERT_EQ(client.connect(), status_t::OK);
+	// Тестовые часы в миллисекундах
+	uint64_t now = 1000;
+	// Устанавливаем соединение полностью
+	ASSERT_TRUE(::establish(client, server, now));
+	// Открываем двунаправленный поток на клиенте
+	const uint64_t sid = client.open(false);
+	// Проверяем что поток открыт
+	ASSERT_NE(sid, connection_t::INVALID_STREAM);
+	// Ставим данные для роста окна в замедленном старте
+	ASSERT_EQ(client.send(sid, std::string(24000, 'a'), false), static_cast <size_t> (24000));
+	// Обмениваемся датаграммами до подтверждения отправленного
+	::pump(client, server, now);
+	// Запоминаем окно перегрузки выше начального
+	const uint64_t before = client.cwnd();
+	// Проверяем что окно перегрузки выросло выше начального
+	ASSERT_GT(before, 12000u);
+	// Ставим данные управляемого полёта пакетов
+	ASSERT_EQ(client.send(sid, std::string(8000, 'b'), false), static_cast <size_t> (8000));
+	// Собранные датаграммы управляемого полёта
+	std::vector <std::string> flight;
+	// Буфер исходящей датаграммы
+	std::string datagram = "";
+	/**
+	 * Извлекаем весь полёт датаграмм, не отдавая его серверу: первая датаграмма
+	 * будет потеряна, остальные доставим и подтвердим
+	 */
+	while(client.write(datagram, now)){
+		// Сохраняем датаграмму полёта
+		flight.push_back(datagram);
+		// Продвигаем тестовые часы
+		now += 1;
+	}
+	// Проверяем что полёт содержит потерянный пакет и не менее четырёх последующих
+	ASSERT_GE(flight.size(), static_cast <size_t> (5));
+	// Сумма размеров доставленных и подлежащих подтверждению пакетов
+	uint64_t delivered = 0;
+	/**
+	 * Доставляем серверу весь полёт, кроме первого пакета: разрыв в номерах
+	 * превысит порог детекта потерь (RFC 9002 §6.1.1)
+	 */
+	for(size_t i = 1; i < flight.size(); i++){
+		// Продвигаем тестовые часы
+		now += 5;
+		// Передаём датаграмму серверу
+		ASSERT_EQ(server.read(reinterpret_cast <const uint8_t *> (flight[i].data()), flight[i].size(), now), status_t::OK);
+		// Учитываем размер подтверждаемого пакета
+		delivered += flight[i].size();
+	}
+	/**
+	 * Передаём клиенту подтверждения сервера
+	 */
+	while(server.write(datagram, now)){
+		// Продвигаем тестовые часы
+		now += 5;
+		// Передаём подтверждение клиенту
+		ASSERT_EQ(client.read(reinterpret_cast <const uint8_t *> (datagram.data()), datagram.size(), now), status_t::OK);
+	}
+	// Окно перед сокращением: рост замедленного старта на подтверждённые октеты
+	const uint64_t grown = (before + delivered);
+	// Ожидаемое окно после сокращения по beta_cubic = 0.7 (RFC 9438 §4.6)
+	const uint64_t expected = std::max((((grown / 10) * 7) + (((grown % 10) * 7) / 10)), static_cast <uint64_t> (2400));
+	// Проверяем сокращение окна по CUBIC
+	ASSERT_EQ(client.cwnd(), expected);
+	// Продвигаем часы дальше момента начала периода восстановления
+	now += 100;
+	/**
+	 * Извлекаем и доставляем пакеты восстановления
+	 */
+	while(client.write(datagram, now)){
+		// Продвигаем тестовые часы
+		now += 5;
+		// Передаём датаграмму серверу
+		ASSERT_EQ(server.read(reinterpret_cast <const uint8_t *> (datagram.data()), datagram.size(), now), status_t::OK);
+	}
+	/**
+	 * Передаём подтверждения восстановления клиенту
+	 */
+	while(server.write(datagram, now)){
+		// Продвигаем тестовые часы
+		now += 5;
+		// Передаём подтверждение клиенту
+		ASSERT_EQ(client.read(reinterpret_cast <const uint8_t *> (datagram.data()), datagram.size(), now), status_t::OK);
+	}
+	// Проверяем что CUBIC продолжил рост окна после восстановления
+	ASSERT_GT(client.cwnd(), expected);
+	// Проверяем отсутствие ошибки транспорта на обоих эндпоинтах
+	ASSERT_EQ(client.error(), awh::proto::quic::error_t::NO_ERROR);
+	ASSERT_EQ(server.error(), awh::proto::quic::error_t::NO_ERROR);
+}
+
+/**
+ * @brief Тест отсчёта времени эпохи CUBIC от потери, а не от последнего ACK (RFC 9438 §4.2)
+ *
+ * @details Две одинаковые потери на одном и том же окне, но следующее подтверждение
+ *          приходит с разной задержкой от начала эпохи. Цель CUBIC на следующий RTT
+ *          выше у того эндпоинта, у которого эпоха длиннее, поэтому прирост окна
+ *          за подтверждение обязан быть больше
+ *
+ */
+TEST_F(QuicFixture, CubicEpochElapsedTest){
+	/**
+	 * @brief Функция прогона потери и последующего подтверждения через задержку
+	 *
+	 * @param delay    задержка от потери до восстановления в миллисекундах
+	 * @param reduced  окно перегрузки сразу после сокращения
+	 * @param growth   прирост окна на подтверждении после восстановления
+	 *
+	 */
+	auto run = [this](const uint64_t delay, uint64_t & reduced, uint64_t & growth) noexcept -> void {
+		// Очищаем кэш билетов клиента: оба прогона обязаны идти полным хендшейком
+		awh::tls::coder::session::set(this->_security->context(endpoint_t::CLIENT), "localhost", "");
+		// Создаём соединение клиента
+		connection_t client(endpoint_t::CLIENT, this->_security->context(endpoint_t::CLIENT));
+		// Создаём соединение сервера
+		connection_t server(endpoint_t::SERVER, this->_security->context(endpoint_t::SERVER));
+		// Подготавливаем соединение клиента
+		::setup(client);
+		// Подготавливаем соединение сервера
+		::setup(server);
+		// Начинаем соединение клиентом
+		ASSERT_EQ(client.connect(), status_t::OK);
+		// Тестовые часы в миллисекундах
+		uint64_t now = 1000;
+		// Устанавливаем соединение полностью
+		ASSERT_TRUE(::establish(client, server, now));
+		// Открываем двунаправленный поток на клиенте
+		const uint64_t sid = client.open(false);
+		// Проверяем что поток открыт
+		ASSERT_NE(sid, connection_t::INVALID_STREAM);
+		// Ставим данные для роста окна в замедленном старте
+		ASSERT_EQ(client.send(sid, std::string(24000, 'a'), false), static_cast <size_t> (24000));
+		// Обмениваемся датаграммами до подтверждения отправленного
+		::pump(client, server, now);
+		// Ставим данные управляемого полёта пакетов
+		ASSERT_EQ(client.send(sid, std::string(8000, 'b'), false), static_cast <size_t> (8000));
+		// Собранные датаграммы управляемого полёта
+		std::vector <std::string> flight;
+		// Буфер исходящей датаграммы
+		std::string datagram = "";
+		/**
+		 * Извлекаем весь полёт датаграмм, не отдавая его серверу
+		 */
+		while(client.write(datagram, now)){
+			// Сохраняем датаграмму полёта
+			flight.push_back(datagram);
+			// Продвигаем тестовые часы
+			now += 1;
+		}
+		// Проверяем что полёт содержит потерянный пакет и последующие
+		ASSERT_GE(flight.size(), static_cast <size_t> (5));
+		/**
+		 * Доставляем серверу весь полёт, кроме первого пакета
+		 */
+		for(size_t i = 1; i < flight.size(); i++){
+			// Продвигаем тестовые часы
+			now += 5;
+			// Передаём датаграмму серверу
+			ASSERT_EQ(server.read(reinterpret_cast <const uint8_t *> (flight[i].data()), flight[i].size(), now), status_t::OK);
+		}
+		/**
+		 * Передаём клиенту подтверждения сервера: потеря детектируется, окно сокращается
+		 */
+		while(server.write(datagram, now)){
+			// Продвигаем тестовые часы
+			now += 5;
+			// Передаём подтверждение клиенту
+			ASSERT_EQ(client.read(reinterpret_cast <const uint8_t *> (datagram.data()), datagram.size(), now), status_t::OK);
+		}
+		// Запоминаем окно перегрузки после сокращения
+		reduced = client.cwnd();
+		// Продвигаем часы на заданную задержку от начала эпохи
+		now += delay;
+		// Извлекаем и доставляем пакеты восстановления
+		bool recovered = false;
+		/**
+		 * Извлекаем и доставляем пакеты восстановления
+		 */
+		while(client.write(datagram, now)){
+			// Отмечаем отправку пакета восстановления
+			recovered = true;
+			// Продвигаем тестовые часы
+			now += 5;
+			// Передаём датаграмму серверу
+			ASSERT_EQ(server.read(reinterpret_cast <const uint8_t *> (datagram.data()), datagram.size(), now), status_t::OK);
+		}
+		// Проверяем что пакет восстановления отправлен
+		ASSERT_TRUE(recovered);
+		/**
+		 * Передаём подтверждения восстановления клиенту
+		 */
+		while(server.write(datagram, now)){
+			// Продвигаем тестовые часы
+			now += 5;
+			// Передаём подтверждение клиенту
+			ASSERT_EQ(client.read(reinterpret_cast <const uint8_t *> (datagram.data()), datagram.size(), now), status_t::OK);
+		}
+		// Вычисляем прирост окна на подтверждении после восстановления
+		growth = (client.cwnd() - reduced);
+	};
+	// Окно после потери и прирост при немедленном восстановлении
+	uint64_t immediateWindow = 0;
+	// Прирост окна при немедленном восстановлении
+	uint64_t immediateGrowth = 0;
+	// Окно после потери и прирост при задержанном восстановлении
+	uint64_t delayedWindow = 0;
+	// Прирост окна при задержанном восстановлении
+	uint64_t delayedGrowth = 0;
+	// Восстанавливаем соединение немедленно
+	run(1, immediateWindow, immediateGrowth);
+	// Восстанавливаем соединение через три секунды от начала эпохи
+	run(3000, delayedWindow, delayedGrowth);
+	// Проверяем что исходное сокращённое окно в обоих прогонах одинаково
+	ASSERT_EQ(immediateWindow, delayedWindow);
+	// Проверяем что окно в эпохе выросло в обоих прогонах
+	ASSERT_GT(immediateGrowth, 0u);
+	ASSERT_GT(delayedGrowth, 0u);
+	/**
+	 * Проверяем что прирост в более длинной эпохе больше: время отсчитывается
+	 * от начала эпохи сжатия, а не от последнего подтверждения
+	 */
+	ASSERT_GT(delayedGrowth, immediateGrowth);
+}
+
+/**
  * @brief Тест соблюдения лимита анти-амплификации сервером (RFC 9000 §8.1)
  *
  * @details До подтверждения адреса клиента сервер не вправе отправить более

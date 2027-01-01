@@ -2139,10 +2139,18 @@ TEST(CodecCsvWriter, NumberAcceptsLanguageKindsNotAliases) {
 	ASSERT_TRUE(writer.number(static_cast <short> (3)));
 	// Выполняем запись числа видом беззнакового целого языка
 	ASSERT_TRUE(writer.number(static_cast <unsigned long> (11)));
+	// Запись числа видом целого языка в четыре октета
+	ASSERT_TRUE(writer.number(static_cast <int> (13)));
+	// Запись числа видом длиннейшего целого языка
+	ASSERT_TRUE(writer.number(static_cast <long long> (15)));
+	// Запись числа видом беззнакового длиннейшего целого языка
+	ASSERT_TRUE(writer.number(static_cast <unsigned long long> (17)));
+	// Запись числа видом беззнакового целого языка в четыре октета
+	ASSERT_TRUE(writer.number(static_cast <unsigned int> (19)));
 	// Выполняем завершение текущей записи таблицы
 	writer.record();
 	// Выполняем проверку собранного текста
-	ASSERT_EQ(writer.text(), "9,7,5,3,11\r\n");
+	ASSERT_EQ(writer.text(), "9,7,5,3,11,13,15,17,19\r\n");
 }
 /**
  * @brief Проверка отказа записи при ограде, задать которую забыли

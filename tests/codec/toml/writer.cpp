@@ -2572,9 +2572,11 @@ TEST(CodecTomlWriter, EveryLanguageIntegerRecordIsWritten) {
 	 *
 	 */
 	ASSERT_TRUE(writer.number("j", static_cast <unsigned long long> (9007199254740993ULL)));
+	// Запись числа написанием беззнакового целого в четыре октета
+	ASSERT_TRUE(writer.number("k", static_cast <unsigned int> (11)));
 	// Выполняем проверку собранного текста
 	ASSERT_EQ(writer.text(), "a = 9\nb = 5\nc = 3\nd = 7\ne = -128\nf = 255\ng = 4294967295\n"
-		"h = 65535\ni = -9007199254740993\nj = 9007199254740993\n");
+		"h = 65535\ni = -9007199254740993\nj = 9007199254740993\nk = 11\n");
 }
 
 /**
