@@ -540,6 +540,61 @@ TEST_F(BinBoxFixture, BufferRoundtripTest){
 }
 
 /**
+ * @brief Проверка добавления и чтения записей узких скалярных типов
+ *
+ * @details Значения каждого скалярного типа обязаны укладываться по ключу и
+ *          по числовому идентификатору и читаться обратно тем же числом,
+ *          а списки чисел обязаны собираться целиком обеими формами add
+ *
+ */
+TEST_F(BinBoxFixture, NarrowScalarAddGetTest){
+	// Добавляем логическое значение по ключу
+	ASSERT_TRUE(this->_binbox->add("Flag", true));
+	// Логическое значение обязано читаться обратно
+	ASSERT_TRUE(this->_binbox->get <bool> ("Flag"));
+	// Добавляем символьное значение по ключу
+	ASSERT_TRUE(this->_binbox->add("Letter", static_cast <char> ('A')));
+	// Символьное значение обязано читаться обратно
+	ASSERT_EQ(this->_binbox->get <char> ("Letter"), static_cast <char> ('A'));
+	// Добавляем знаковое значение по числовому идентификатору
+	ASSERT_TRUE(this->_binbox->add(static_cast <uint64_t> (11), static_cast <signed char> (-7)));
+	// Знаковое значение обязано читаться обратно по идентификатору
+	ASSERT_EQ(this->_binbox->get <signed char> (static_cast <uint64_t> (11)), static_cast <signed char> (-7));
+	// Добавляем короткое значение по числовому идентификатору
+	ASSERT_TRUE(this->_binbox->add(static_cast <uint64_t> (12), static_cast <short> (300)));
+	// Короткое значение обязано читаться обратно по идентификатору
+	ASSERT_EQ(this->_binbox->get <short> (static_cast <uint64_t> (12)), static_cast <short> (300));
+	// Добавляем вещественное значение по числовому идентификатору
+	ASSERT_TRUE(this->_binbox->add(static_cast <uint64_t> (13), 1.5f));
+	// Вещественное значение обязано читаться обратно по идентификатору
+	ASSERT_FLOAT_EQ(this->_binbox->get <float> (static_cast <uint64_t> (13)), 1.5F);
+	// Добавляем точное вещественное значение по числовому идентификатору
+	ASSERT_TRUE(this->_binbox->add(static_cast <uint64_t> (14), 2.5));
+	// Точное вещественное значение обязано читаться обратно по идентификатору
+	ASSERT_DOUBLE_EQ(this->_binbox->get <double> (static_cast <uint64_t> (14)), 2.5);
+	// Добавляем наибольшее целое значение по числовому идентификатору
+	ASSERT_TRUE(this->_binbox->add(static_cast <uint64_t> (15), static_cast <long long> (5000000000LL)));
+	// Наибольшее целое значение обязано читаться обратно по идентификатору
+	ASSERT_EQ(this->_binbox->get <long long> (static_cast <uint64_t> (15)), static_cast <long long> (5000000000LL));
+	// Добавляем длинное значение по числовому идентификатору
+	ASSERT_TRUE(this->_binbox->add(static_cast <uint64_t> (16), static_cast <long> (70000L)));
+	// Длинное значение обязано читаться обратно по идентификатору
+	ASSERT_EQ(this->_binbox->get <long> (static_cast <uint64_t> (16)), static_cast <long> (70000L));
+	// Добавляем список целых значений по ключу
+	ASSERT_TRUE(this->_binbox->add("Ints", std::vector <int> {1, 2, 3}));
+	// Список целых значений обязан читаться обратно целиком
+	ASSERT_EQ(this->_binbox->get <std::vector <int>> ("Ints"), std::vector <int> ({1, 2, 3}));
+	// Добавляем список вещественных значений по числовому идентификатору
+	ASSERT_TRUE(this->_binbox->add(static_cast <uint64_t> (17), std::vector <double> {1.0, 2.0}));
+	// Список вещественных значений обязан читаться обратно целиком
+	ASSERT_EQ(this->_binbox->get <std::vector <double>> (static_cast <uint64_t> (17)), std::vector <double> ({1.0, 2.0}));
+	// Добавляем список коротких значений по числовому идентификатору
+	ASSERT_TRUE(this->_binbox->add(static_cast <uint64_t> (18), std::vector <short> {7, 8}));
+	// Список коротких значений обязан читаться обратно целиком
+	ASSERT_EQ(this->_binbox->get <std::vector <short>> (static_cast <uint64_t> (18)), std::vector <short> ({7, 8}));
+}
+
+/**
  * @brief Проверка сохранения контейнера в файл и загрузки обратно
  *
  */

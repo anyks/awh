@@ -838,6 +838,15 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ double awh::BinBox::get <double> (string
 template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::BinBox::get <string> (string_view) noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ vector <char> awh::BinBox::get <vector <char>> (string_view) noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint8_t> awh::BinBox::get <vector <uint8_t>> (string_view) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <int8_t> awh::BinBox::get <vector <int8_t>> (string_view) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <int16_t> awh::BinBox::get <vector <int16_t>> (string_view) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint16_t> awh::BinBox::get <vector <uint16_t>> (string_view) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <int32_t> awh::BinBox::get <vector <int32_t>> (string_view) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint32_t> awh::BinBox::get <vector <uint32_t>> (string_view) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <int64_t> awh::BinBox::get <vector <int64_t>> (string_view) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint64_t> awh::BinBox::get <vector <uint64_t>> (string_view) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <float> awh::BinBox::get <vector <float>> (string_view) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <double> awh::BinBox::get <vector <double>> (string_view) noexcept;
 /**
  * Если long long и unsigned long long являются самостоятельными типами
  */
@@ -919,6 +928,15 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ double awh::BinBox::get <double> (const 
 template __AWH_SHARED_TEMPLATE_EXPORT__ string awh::BinBox::get <string> (const uint64_t) noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ vector <char> awh::BinBox::get <vector <char>> (const uint64_t) noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint8_t> awh::BinBox::get <vector <uint8_t>> (const uint64_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <int8_t> awh::BinBox::get <vector <int8_t>> (const uint64_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <int16_t> awh::BinBox::get <vector <int16_t>> (const uint64_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint16_t> awh::BinBox::get <vector <uint16_t>> (const uint64_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <int32_t> awh::BinBox::get <vector <int32_t>> (const uint64_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint32_t> awh::BinBox::get <vector <uint32_t>> (const uint64_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <int64_t> awh::BinBox::get <vector <int64_t>> (const uint64_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <uint64_t> awh::BinBox::get <vector <uint64_t>> (const uint64_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <float> awh::BinBox::get <vector <float>> (const uint64_t) noexcept;
+template __AWH_SHARED_TEMPLATE_EXPORT__ vector <double> awh::BinBox::get <vector <double>> (const uint64_t) noexcept;
 /**
  * Если long long и unsigned long long являются самостоятельными типами
  */

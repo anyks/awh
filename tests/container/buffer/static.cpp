@@ -1040,4 +1040,18 @@ TEST_F(BufferFixture, NarrowIteratorsBufferTest){
 	ASSERT_NE(real.begin <float> (), real.end <float> ());
 	// Конец точного вещественного итератора обязан отличаться от начала
 	ASSERT_NE(real.begin <double> (), real.end <double> ());
+	// Первое значение обязано читаться константным началом узкого итератора
+	ASSERT_EQ(*static_cast <const awh::buffer_t &> (tiny).begin <signed char> (), static_cast <signed char> (7));
+	// Константное начало и конец узкого итератора обязаны различаться
+	ASSERT_NE(static_cast <const awh::buffer_t &> (tiny).begin <signed char> (), static_cast <const awh::buffer_t &> (tiny).end <signed char> ());
+	// Константное начало символьного итератора обязано отличаться от конца
+	ASSERT_NE(static_cast <const awh::buffer_t &> (tiny).begin <char> (), static_cast <const awh::buffer_t &> (tiny).end <char> ());
+	// Константное начало и конец наибольшего целого итератора обязаны различаться
+	ASSERT_NE(static_cast <const awh::buffer_t &> (wide).begin <long long> (), static_cast <const awh::buffer_t &> (wide).end <long long> ());
+	// Константное начало и конец вещественного итератора обязаны различаться
+	ASSERT_NE(static_cast <const awh::buffer_t &> (real).begin <float> (), static_cast <const awh::buffer_t &> (real).end <float> ());
+	// Константное начало и конец точного вещественного итератора обязаны различаться
+	ASSERT_NE(static_cast <const awh::buffer_t &> (precise).begin <double> (), static_cast <const awh::buffer_t &> (precise).end <double> ());
+	// Константное начало и конец целого итератора обязаны различаться
+	ASSERT_NE(static_cast <const awh::buffer_t &> (tiny).begin <int> (), static_cast <const awh::buffer_t &> (tiny).end <int> ());
 }

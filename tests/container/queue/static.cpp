@@ -689,4 +689,20 @@ TEST_F(QueueFixture, NarrowIteratorsQueueTest){
 	ASSERT_NE(this->_queue->begin <double> (), this->_queue->end <double> ());
 	// Начало символьного типа обязано отличаться от конца
 	ASSERT_NE(this->_queue->begin <char> (), this->_queue->end <char> ());
+	// Константное начало знакового октета обязано отличаться от конца
+	ASSERT_NE(static_cast <const awh::queue_t &> (*this->_queue).begin <signed char> (), static_cast <const awh::queue_t &> (*this->_queue).end <signed char> ());
+	// Константное начало короткого типа обязано отличаться от конца
+	ASSERT_NE(static_cast <const awh::queue_t &> (*this->_queue).begin <short> (), static_cast <const awh::queue_t &> (*this->_queue).end <short> ());
+	// Константное начало длинного типа обязано отличаться от конца
+	ASSERT_NE(static_cast <const awh::queue_t &> (*this->_queue).begin <long> (), static_cast <const awh::queue_t &> (*this->_queue).end <long> ());
+	// Константное начало наибольшего целого типа обязано отличаться от конца
+	ASSERT_NE(static_cast <const awh::queue_t &> (*this->_queue).begin <long long> (), static_cast <const awh::queue_t &> (*this->_queue).end <long long> ());
+	// Константное начало целого типа обязано отличаться от конца
+	ASSERT_NE(static_cast <const awh::queue_t &> (*this->_queue).begin <int> (), static_cast <const awh::queue_t &> (*this->_queue).end <int> ());
+	// Константное начало вещественного типа обязано отличаться от конца
+	ASSERT_NE(static_cast <const awh::queue_t &> (*this->_queue).begin <float> (), static_cast <const awh::queue_t &> (*this->_queue).end <float> ());
+	// Константное начало точного вещественного типа обязано отличаться от конца
+	ASSERT_NE(static_cast <const awh::queue_t &> (*this->_queue).begin <double> (), static_cast <const awh::queue_t &> (*this->_queue).end <double> ());
+	// Константное начало символьного типа обязано отличаться от конца
+	ASSERT_NE(static_cast <const awh::queue_t &> (*this->_queue).begin <char> (), static_cast <const awh::queue_t &> (*this->_queue).end <char> ());
 }
