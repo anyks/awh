@@ -2471,4 +2471,55 @@ TEST(Args, NarrowNumericGetsAndArrays) {
 	ASSERT_EQ(args.arr <double> ("item"), std::vector <double> ({1.0, 2.0, 3.0}));
 	// Список вещественных значений одинарной точности обязан собраться целиком
 	ASSERT_EQ(args.arr <float> ("item"), std::vector <float> ({1.0F, 2.0F, 3.0F}));
+	// Список знаковых октетов обязан собраться целиком
+	ASSERT_EQ(args.arr <signed char> ("item"), std::vector <signed char> ({1, 2, 3}));
+	// Список беззнаковых октетов обязан собраться целиком
+	ASSERT_EQ(args.arr <unsigned char> ("item"), std::vector <unsigned char> ({1, 2, 3}));
+	// Список коротких значений обязан собраться целиком
+	ASSERT_EQ(args.arr <short> ("item"), std::vector <short> ({1, 2, 3}));
+	// Список беззнаковых коротких значений обязан собраться целиком
+	ASSERT_EQ(args.arr <unsigned short> ("item"), std::vector <unsigned short> ({1, 2, 3}));
+	// Список целых значений в четыре октета обязан собраться целиком
+	ASSERT_EQ(args.arr <unsigned int> ("item"), std::vector <unsigned int> ({1U, 2U, 3U}));
+}
+
+/**
+ * @brief Проверка установки и чтения настроек разбора параметров
+ *
+ * @details Настройки лексера, установленные через lexing(settings), обязаны
+ *          читаться обратно через lexing() без изменений, а разбор с этими
+ *          настройками обязан проходить штатно
+ *
+ */
+TEST(Args, LexingSettingsRoundTrip) {
+	// Создаём объект сбора параметров запуска
+	args_t args;
+	// Целевые настройки разбора параметров
+	awh::args::lexer_t::settings_t settings;
+	// Отключаем признание записи «--» концом именованных параметров
+	settings.terminus = false;
+	// Отключаем взятие слова, похожего на отрицательное число, значением
+	settings.negative = false;
+	// Устанавливаем предельную длину имени параметра
+	settings.maxKey = 64;
+	// Устанавливаем предельную длину значения параметра
+	settings.maxValue = 128;
+	// Устанавливаем предельное число лексем у одного разбора
+	settings.maxTokens = 512;
+	// Устанавливаем настройки разбора параметров
+	args.lexing(settings);
+	// Признак конца именованных параметров обязан прочитаться обратно
+	ASSERT_FALSE(args.lexing().terminus);
+	// Признак взятия отрицательного числа значением обязан прочитаться обратно
+	ASSERT_FALSE(args.lexing().negative);
+	// Предельная длина имени обязана прочитаться обратно
+	ASSERT_EQ(args.lexing().maxKey, static_cast <size_t> (64));
+	// Предельная длина значения обязана прочитаться обратно
+	ASSERT_EQ(args.lexing().maxValue, static_cast <size_t> (128));
+	// Предельное число лексем обязано прочитаться обратно
+	ASSERT_EQ(args.lexing().maxTokens, static_cast <size_t> (512));
+	// Разбор с установленными настройками обязан пройти
+	ASSERT_TRUE(args.parse({"--key=value"}));
+	// Значение параметра обязано разобрать штатно
+	ASSERT_EQ(args.get <std::string> ("key"), "value");
 }

@@ -264,6 +264,77 @@ TEST(CodecIniReader, Windows) {
 	ASSERT_EQ(::dump(text, ini::reader_t::settings_t::windows()), "S[paths|]\nP[PATH=c:\\bin;c:\\sbin]\nP[quoted=\"value\"]\n");
 }
 /**
+ * @brief Проверка числового значения текущего свойства узкими типами
+ *
+ * @details Значение текущего свойства обязано извлекаться reader.value<T>
+ *          тем же числом для каждого скалярного типа, а переполнение
+ *          узкого типа обязано отвечать отказом разбора
+ *
+ */
+TEST(CodecIniReader, NumericValueTypes) {
+	// Разбираемый текст настроек с числовыми свойствами
+	const string text = "[main]\ntiny=7\nsmall=300\ncount=17\nbig=5000000000\nratio=1.5\nflag=true\n";
+	// Настройки потокового чтения по умолчанию
+	const ini::reader_t::settings_t settings;
+	// Объект потокового чтения текста настроек
+	ini::reader_t reader(settings);
+	// Передача текста настроек целиком в поток разбора
+	reader.feed(text);
+	// Собираемое значение знакового октета
+	signed char tiny = 0;
+	/**
+	 * Перебираем события разбора до первого числового свойства
+	 */
+	while(reader.next() && (reader.event() != ini::event_t::PROPERTY)) {}
+	// Текущим событием обязано быть свойство
+	ASSERT_EQ(reader.event(), ini::event_t::PROPERTY);
+	// Ключ текущего свойства обязан быть первым числовым
+	ASSERT_EQ(reader.key(), "tiny");
+	// Значение обязано читаться знаковым октетом
+	ASSERT_TRUE(reader.value <signed char> (tiny));
+	// Значение знакового октета обязано совпасть с записанным
+	ASSERT_EQ(tiny, static_cast <signed char> (7));
+	// Собираемое значение короткого типа
+	short small = 0;
+	// Переходим к следующему свойству
+	ASSERT_TRUE(reader.next());
+	// Значение обязано читаться коротким типом
+	ASSERT_TRUE(reader.value <short> (small));
+	// Значение короткого типа обязано совпасть с записанным
+	ASSERT_EQ(small, static_cast <short> (300));
+	// Собираемое значение целого типа
+	int count = 0;
+	// Переходим к следующему свойству
+	ASSERT_TRUE(reader.next());
+	// Значение обязано читаться целым типом
+	ASSERT_TRUE(reader.value <int> (count));
+	// Значение целого типа обязано совпасть с записанным
+	ASSERT_EQ(count, 17);
+	// Собираемое значение наибольшего целого типа
+	long long big = 0;
+	// Переходим к следующему свойству
+	ASSERT_TRUE(reader.next());
+	// Значение обязано читаться наибольшим целым типом
+	ASSERT_TRUE(reader.value <long long> (big));
+	// Значение наибольшего целого типа обязано совпасть с записанным
+	ASSERT_EQ(big, 5000000000LL);
+	// Собираемое значение дробного типа
+	double ratio = 0.0;
+	// Переходим к следующему свойству
+	ASSERT_TRUE(reader.next());
+	// Значение обязано читаться дробным типом
+	ASSERT_TRUE(reader.value <double> (ratio));
+	// Значение дробного типа обязано совпасть с записанным
+	ASSERT_DOUBLE_EQ(ratio, 1.5);
+	// Собираемое значение беззнакового короткого типа
+	unsigned short flag = 0;
+	// Переходим к следующему свойству
+	ASSERT_TRUE(reader.next());
+	// Логическое значение узким числом обязано отказать
+	ASSERT_FALSE(reader.value <unsigned short> (flag));
+}
+
+/**
  * @brief Проверка разбора наречия configparser языка Python
  *
  */
